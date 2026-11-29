@@ -133,9 +133,9 @@ function mount(root, opts) {
   // Real tracks streamed by ArkMusic (web/pages/_arkmusic.html): a playlist picked from the game clock and
   // whether you're driving, checked every few seconds. Settings > Music turns it off (save.settings.music).
   const MUSIC = {
-    day: ['dont-stress-out', 'cosmic', 'my-love-for-you', 'bright-road'],
-    night: ['high-notes', 'never-morning', 'cosmic'],
-    drive: ['midwest-western', 'how-do-you-love'],
+    day: ['dont-stress-out', 'cosmic', 'my-love-for-you', 'bright-road', 'a-boy-and-his-friends', 'gaming-of-the-shrew', 'game-time', 's-equals-zero'],
+    night: ['high-notes', 'never-morning', 'cosmic', 'a-moment', 'coming-home'],
+    drive: ['midwest-western', 'how-do-you-love', 'vortex', 'in-rogue', 'game-on-astronic', 'the-game-is-on'],
   };
   let musicT = 0, musicMood = '';
   function music(dt) {

@@ -420,7 +420,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=14d9d860dc">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=b5f8dfb801">
     <meta name="cft-asset" content="_/theme/cft-ui.js?v=64d50a0f79">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=7d8ea1593d">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=aa889509d5">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'
