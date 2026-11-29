@@ -250,7 +250,7 @@ function attach(G, api) {
   // target within ~37° and range (figments, piñatas, balloons). Lobbed shots get the arc that lands on the target.
   // Height (2026-11-23): the sight's point, else how far up you look (W.aimEl); looking up skips targets far below.
   function aimShot(w, speed, lob, g) {
-    const p = P(), from = { x: p.x, y: p.y + 1.45, z: p.z }, el = W.aimEl ? W.aimEl() : 0;
+    const p = P(), from = { x: p.x, y: p.y + W.charH(1.45), z: p.z }, el = W.aimEl ? W.aimEl() : 0;
     let fx, fz;
     if (W.isLocked && W.isLocked()) { fx = -Math.sin(W.cam.yaw); fz = -Math.cos(W.cam.yaw); } else { fx = -Math.sin(W.player.face); fz = -Math.cos(W.player.face); }
     let best = null, bs = -9;
@@ -374,7 +374,7 @@ function attach(G, api) {
       if (!C.shots.includes(s)) continue;
       s.t += dt;
       if (s.back && s.owner === 'you' && s.t > (s.range || 18) / (s.w.speed || 20)) { // the boomerang turns for home
-        const dx = p.x - s.obj.position.x, dy = p.y + 1.3 - s.obj.position.y, dz = p.z - s.obj.position.z, L = Math.hypot(dx, dy, dz) || 1, sp = (s.w.speed || 20) * 1.1;
+        const dx = p.x - s.obj.position.x, dy = p.y + W.charH(1.3) - s.obj.position.y, dz = p.z - s.obj.position.z, L = Math.hypot(dx, dy, dz) || 1, sp = (s.w.speed || 20) * 1.1;
         s.vx += (dx / L * sp - s.vx) * Math.min(1, dt * 4); s.vy += (dy / L * sp - s.vy) * Math.min(1, dt * 4); s.vz += (dz / L * sp - s.vz) * Math.min(1, dt * 4);
         if (!s.turned) { s.turned = true; s.hit = new Set(); }
         if (L < 1.4) { W.pop(p.x, p.y + 2.3, p.z, 'CATCH!', '#ffc21f', 0.7); removeShot(s); continue; }
@@ -395,7 +395,7 @@ function attach(G, api) {
         else { impact(s); continue; }
       }
       if (s.owner === 'foe') {
-        if (Math.hypot(o.x - p.x, o.z - p.z) < 0.85 && o.y > p.y - 0.2 && o.y < p.y + 2.1) shotHitsPlayer(s);
+        if (Math.hypot(o.x - p.x, o.z - p.z) < 0.85 && o.y > p.y - 0.2 && o.y < p.y + W.charH(2.1)) shotHitsPlayer(s);
         continue;
       }
       // yours: a MEGA figment (cft-camp.js), figments (also in the air), piñatas, balloons, balls, people, street furniture
@@ -479,7 +479,7 @@ function attach(G, api) {
     const R = m.def.ranged, p = P(), y0 = monY(m), pv = W.player.vel;
     const dmg = R.dmg * (m.atkK || (1 + D.TUNE.monsters.atkPerLevel * ((m.lvl || 1) - 1))) * (m.champ ? 1.4 : 1) * (T.enemyShots || 1);   // atkK: scaled to you (cft-fun F.scaleFor)
     const d0 = Math.hypot(p.x - m.x, p.z - m.z), speed = R.speed || 15, tF = d0 / speed * (R.lob ? 1.2 : 1);
-    const tx = p.x + pv.x * tF * 0.6, tz = p.z + pv.z * tF * 0.6, ty = p.y + 1.0;   // leads you a little: keep moving
+    const tx = p.x + pv.x * tF * 0.6, tz = p.z + pv.z * tF * 0.6, ty = p.y + W.charH(1.0);   // leads you a little: keep moving
     let vx, vy, vz, g;
     if (R.drop) { g = 18; const t = Math.sqrt(Math.max(0.2, 2 * (y0 - ty) / g)); vx = (tx - m.x) / t; vz = (tz - m.z) / t; vy = 0; }
     else if (R.lob) { g = 20; const vh = speed * 0.8, d = Math.hypot(tx - m.x, tz - m.z), t = Math.max(0.3, d / vh); vx = (tx - m.x) / d * vh; vz = (tz - m.z) / d * vh; vy = ((ty - y0) + 0.5 * g * t * t) / t; }
@@ -683,6 +683,7 @@ function attach(G, api) {
     }
     const mesh = m.mesh(); mesh.scale.setScalar(sc); g.add(mesh);
     g.userData = Object.assign(u, { mesh, phase: Math.random() * 6 });
+    g.scale.setScalar(W.CHAR_K || 1);   // critters + brainrot are characters too (2026-11-28)
     return g;
   }
   C.model = critterModel;  // screenshots

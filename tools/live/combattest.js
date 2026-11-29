@@ -99,7 +99,7 @@ window.__cmbOut = []; window.__cmbDone = false;
       const guardOf = () => [...F.guards.values()].find(q => Math.hypot(q.home.x - metro.pin.x, q.home.z - metro.pin.z) < 90);  // one per station, any entrance
       T.calm = false; for (let i = 0; i < 20 && !guardOf(); i++) sim(15); T.calm = true;
       const g = guardOf();
-      ok(!!g && g.obj.userData.size >= 2.3 && g.mhp > D.MONSTERS[g.kind].hp * 8, 'a guardian stands at the station: ' + (g && g.def.n) + ' (level ' + (g && g.lvl) + ', ' + (g && Math.round(g.mhp * 10)) + ' health)');
+      ok(!!g && g.obj.userData.size >= 2.3 * (W.CHAR_K || 1) && g.mhp > D.MONSTERS[g.kind].hp * 8, 'a guardian stands at the station: ' + (g && g.def.n) + ' (level ' + (g && g.lvl) + ', ' + (g && Math.round(g.mhp * 10)) + ' health)');
       W.teleport(metro.pin.x + 0.5, metro.pin.z + 0.5); sim(2);
       const pk = stairs();
       ok(!!pk && /guardian/.test(pk.t), 'the stairs are blocked while it stands: "' + (pk && pk.t) + '"');

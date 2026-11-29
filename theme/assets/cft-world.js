@@ -1070,7 +1070,14 @@ varying float vGL; varying vec2 vGUV;
   let allSubs = [], inflight = 0;
   const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
   const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, grounded: true, face: 0, phase: 0, speed: 0, heading: 0, moved: 0, footMoved: 0, slope: 0, pitch: 0 };
-  const cam = { yaw: 0, pitch: 0.32, dist: 7.5, cur: 7.5, lookT: 0, shake: 0, aimK: 0 };
+  // Character size (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel bigger"):
+  // people (W.person), animals (W.animal), figments (cft-fun spawnMonster) and the small rides (skateboard, scooter,
+  // bike, moped) are drawn at CHAR_K; the follow camera, speech bubbles, name tags and shot heights follow it.
+  // Cars, buildings, streets and MEGA figments keep their size. Gameplay distances (speed, reach, radius) are in metres.
+  const CHAR_K = 0.7, CAM_DIST = 7.5 * 0.75;
+  W.CHAR_K = CHAR_K;
+  W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
+  const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0 };
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -3833,7 +3840,7 @@ varying float vGL; varying vec2 vGUV;
     if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); }
     g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly });
     body.scale.x = 1 + ((look.build || 1) - 1) * 0.6;
-    g.scale.setScalar(look.h || 1);
+    g.scale.setScalar((look.h || 1) * CHAR_K);
     return g;
   }
   // Walk / run / idle and the poses (sit, ground, ride, pedal, air, wave, dance) for anything made by W.person or W.animal.
@@ -4160,6 +4167,7 @@ varying float vGL; varying vec2 vGUV;
       p.add(lm.mesh()); g.add(p); legs.push(p);
     }
     g.userData = { kind: 'animal', legs, head, tail, phase: Math.random() * 6 };
+    g.scale.setScalar(CHAR_K);
     return g;
   };
   // Monsters (cartoon figments: you bonk them, they pop into coins). Each has googly eyes and its own wobble.
@@ -4676,7 +4684,11 @@ varying float vGL; varying vec2 vGUV;
     const old = bubbles.find(b => b.obj === obj);
     if (old) { obj.remove(old.sp); bubbles.splice(bubbles.indexOf(old), 1); }
     const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d' });
-    sp.position.set(0, 2.45, 0);
+    // above the head of a person at any size (CHAR_K, kids): the bubble keeps its readable size and a 0.7 m gap
+    const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
+    if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
+    else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
+    else sp.position.set(0, 2.45, 0);
     obj.add(sp);
     bubbles.push({ obj, sp, t: secs || 3 });
   };
@@ -4722,7 +4734,7 @@ varying float vGL; varying vec2 vGUV;
   }
   // bare hands punch (2026-11-27, the user: "make the punching more like punching, rather than raising a hand"): jab and
   // cross, alternating fists; anything held is still swung overhead
-  W.swing = function (reach, arc) { swingT = 0.3; punching = !weaponKind; if (punching) punchSide = -punchSide; if (reach) arcFx(reach, arc || 160, player.pos.y + 1.05, 0xfff6d0, 0.26); };
+  W.swing = function (reach, arc) { swingT = 0.3; punching = !weaponKind; if (punching) punchSide = -punchSide; if (reach) arcFx(reach, arc || 160, player.pos.y + 1.05 * CHAR_K, 0xfff6d0, 0.26); };
   W.punchSide = () => punchSide;
   W.showReach = function (reach) { if (reach) arcFx(reach, 360, player.pos.y + 0.3, 0xffc21f, 1.6, true); };
   W.arcCount = () => arcs.length;
@@ -4809,11 +4821,12 @@ varying float vGL; varying vec2 vGUV;
     }
   }
   W.swinging = () => swingT > 0;
+  const SMALL_RIDE = { skateboard: 1, kickscooter: 1, bike: 1, moped: 1 };   // sized to the rider (CHAR_K); cars stay full size
   function applyRidePose() {
     if (!body) return;
     const k = ride.kind;
     body.visible = !(k === 'car' || k === 'suv' || k === 'sports');
-    body.position.set(0, k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : 0, k === 'moped' ? 0.15 : 0);
+    body.position.set(0, (k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : 0) * CHAR_K, k === 'moped' ? 0.15 * CHAR_K : 0);
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
@@ -4821,7 +4834,7 @@ varying float vGL; varying vec2 vGUV;
     if (player.carAir && ride.mode !== 'drive') { player.vy = Math.min(player.vy, 0); player.pitch = 0; }
     player.carAir = null; player.onRamp = null; player.boostT = 0;
     if (rideMesh) { avatar.remove(rideMesh); rideMesh = null; }
-    if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color); avatar.add(rideMesh); }
+    if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color); if (SMALL_RIDE[ride.kind]) rideMesh.scale.setScalar(CHAR_K); avatar.add(rideMesh); }
     player.heading = player.face;
     applyRidePose();
   };
@@ -4939,7 +4952,7 @@ varying float vGL; varying vec2 vGUV;
       let tethD = Infinity;
       if (teth) {
         teth.t = (teth.t || 0) + dt;
-        const dx = teth.x - player.pos.x, dy = teth.y - (player.pos.y + 1.1), dz = teth.z - player.pos.z;
+        const dx = teth.x - player.pos.x, dy = teth.y - (player.pos.y + 1.1 * CHAR_K), dz = teth.z - player.pos.z;
         tethD = Math.hypot(dx, dy, dz) || 1e-6;
         const sp = Math.min(teth.max || 30, (teth.v0 || 8) + (teth.acc || 60) * teth.t), sd = ctl ? sideIn * 2.5 : 0;
         if (ctl && input.jump) { // let go: keep the speed, add a hop (web-swing style)
@@ -5311,12 +5324,13 @@ varying float vGL; varying vec2 vGUV;
   };
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
-    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6), player.pos.z);
+    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K), player.pos.z);
     // aiming (2026-11-19): the camera slides over your right shoulder and closes in; the screen centre is the sight
     cam.aimK += ((W.aiming && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
     const ak = cam.aimK;
-    if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * ak; target.z -= Math.sin(cam.yaw) * 0.85 * ak; target.y += 0.15 * ak; }
-    const dist = W.showOff ? 3.4 : cam.dist * (ride.mode === 'drive' ? 1.35 : 1) * (1 - ak) + Math.min(cam.dist, 3.6) * ak;
+    if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
+    // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;
     const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const cp = Math.cos(pitch);
     const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
@@ -5554,9 +5568,10 @@ varying float vGL; varying vec2 vGUV;
     let obj = fig;
     if (wheels) { // the figure stands on (or sits over) its wheels inside a holder that does the moving
       obj = new THREE.Group();
-      fig.position.y = wheels === 'bike' ? 0.32 : 0.15;
+      fig.position.y = (wheels === 'bike' ? 0.32 : 0.15) * CHAR_K;
       if (wheels === 'skateboard') fig.rotation.y = Math.PI / 2 * 0.9;
-      obj.add(fig, W.vehicle(wheels, CAR_TINT[Math.random() * CAR_TINT.length | 0]));
+      const wm = W.vehicle(wheels, CAR_TINT[Math.random() * CAR_TINT.length | 0]); wm.scale.setScalar(CHAR_K);
+      obj.add(fig, wm);
     }
     const ped = { a, obj, fig, speed, pause: 0, look, id: Math.random() * 1e9 | 0, dog: null, chatted: 0, type };
     if (type === 'walk' && Math.random() < 0.14) { ped.dog = W.animal('dog', [0xc8894a, 0x2b2b2b, 0xf0e6d6, 0x8a5a2b, 0xd9b38c][Math.random() * 5 | 0]); scene.add(ped.dog); }
@@ -5876,7 +5891,7 @@ varying float vGL; varying vec2 vGUV;
     if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, 0.0024);
     else if (drag) { look(e.clientX - drag.x, e.clientY - drag.y, 0.005); drag.x = e.clientX; drag.y = e.clientY; }
   });
-  on(canvas, 'wheel', e => { e.preventDefault(); if (W.onWheel && W.onWheel(e.deltaY, e)) return; cam.dist = Math.max(2.5, Math.min(30, cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); }, { passive: false });   // W.onWheel: cft-aim (shooters)
+  on(canvas, 'wheel', e => { e.preventDefault(); if (W.onWheel && W.onWheel(e.deltaY, e)) return; cam.dist = Math.max(2.5 * CHAR_K, Math.min(30, cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); }, { passive: false });   // W.onWheel: cft-aim (shooters)
   // Touch: left half = joystick, right half = look. The game supplies the joystick elements.
   const touches = {};
   W.touchUI = { joy: null, knob: null };

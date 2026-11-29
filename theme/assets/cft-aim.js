@@ -315,7 +315,7 @@ function attach(G, api) {
     const p = P(), f = W.player.face, fx = -Math.sin(f), fz = -Math.cos(f);
     for (const up of [0.35, 0.65, 0.15, 0.95]) {
       const c = Math.cos(up), dy = Math.sin(up);
-      const h = W.rayCast(p.x, p.y + 1.5, p.z, fx * c, dy, fz * c, T.webRange, 0.3);
+      const h = W.rayCast(p.x, p.y + W.charH(1.5), p.z, fx * c, dy, fz * c, T.webRange, 0.3);
       if (h && h.kind === 'wall') return h;
     }
     return null;

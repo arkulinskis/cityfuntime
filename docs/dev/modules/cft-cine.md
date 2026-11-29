@@ -151,6 +151,8 @@ voices are muted (tests). Off: `settings.announcer === false`. Speaker id `annou
 
 ## 9. How to modify safely
 
+- **Character size (2026-11-28):** `makeShot` pulls every shot but `crane` in by `W.CHAR_K` (around the look point; `ots` around your head), `playerHead` is `1.62 * CHAR_K`, and `W.stageBefore` stands you `1.6 * CHAR_K` m from the giver. A new shot kind gets the same pull automatically.
+
 **Add or change a voiced mission line**
 1. Edit the mission in `cft-content.js` (`intro`, `outro`, or a step's `say`). Use `"Name: text"` with a `D.CAST` name to set the speaker; a step `say` without a name is the narrator.
 2. `node tools/live/content_check.mjs`.

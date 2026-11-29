@@ -210,7 +210,7 @@ C.attach = function (G) {
     if (h) { h.getWorldPosition(v); v.y += 0.12 * (fig.scale.y || 1); } else { fig.getWorldPosition(v); v.y += 1.5; }
     return v;
   }
-  function playerHead() { const p = W.player.pos; return V3(p.x, p.y + 1.62, p.z); }
+  function playerHead() { const p = W.player.pos; return V3(p.x, p.y + 1.62 * (W.CHAR_K || 1), p.z); }
   const flat = v => { v.y = 0; const l = Math.hypot(v.x, v.z) || 1; v.x /= l; v.z /= l; return v; };
   const faceYaw = (from, to) => Math.atan2(to.x - from.x, to.z - from.z) + Math.PI;   // a figure faces along its -z
   // pull the camera in front of a wall that stands between it and what it looks at
@@ -253,6 +253,10 @@ C.attach = function (G) {
       s = { a: ph.clone().addScaledVector(F, 2.1).addScaledVector(r2, 0.9).add(up(-0.05)), b: ph.clone().addScaledVector(F, 1.6).addScaledVector(r2, 0.6).add(up(0)), la: ph.clone().add(up(-0.1)), lb: ph.clone().add(up(-0.06)), fa: 40, fb: 36 };
     }
     s.kind = kind;
+    // characters are drawn at W.CHAR_K (2026-11-28): the camera comes in by the same factor so faces fill the shot as before
+    // (around what it looks at; over-the-shoulder around your head, so your shoulder stays in the frame)
+    const ck = W.CHAR_K || 1;
+    if (ck !== 1 && kind !== 'crane') for (const [k, l] of [['a', 'la'], ['b', 'lb']]) { const o = kind === 'ots' ? ph : s[l]; s[k] = o.clone().add(s[k].clone().sub(o).multiplyScalar(ck)); }
     // a tall phone screen sees less from side to side: wide shots step back so both people stay in the frame
     const aspect = (W.renderer && W.renderer.domElement.clientWidth / Math.max(1, W.renderer.domElement.clientHeight)) || (innerWidth / innerHeight);
     if ((kind === 'two' || kind === 'low') && aspect < 1.25) {
@@ -314,7 +318,7 @@ C.attach = function (G) {
     if (main.fig && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) > 28) main.fig = null;
     // face to face: you step to a set spot 1.6 m in front of them (2026-11-24, the user: the main character stood
     // "weirdly placed", wherever E was pressed: beside them, too close or metres away)
-    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig, 1.6);
+    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig, 1.6 * (W.CHAR_K || 1));
     sc.side = REDUCED ? 1 : pickSide(main);
     const figOf = id => (id === o.who ? main.fig : (G.actorOf ? G.actorOf(id, 28) : null));
     // input: next line / skip all

@@ -91,7 +91,7 @@ function attach(G, api) {
     dfg.style.strokeDashoffset = String(CIRC * (1 - (free() ? 1 : k)));
     donut.classList.toggle('low', k < 0.25 && !X.tired);
     donut.classList.toggle('tired', X.tired);
-    const q = W.project(pl.pos.x, pl.pos.y + 1.6, pl.pos.z);
+    const q = W.project(pl.pos.x, pl.pos.y + W.charH(1.6), pl.pos.z);
     if (q.behind) { donut.hidden = true; return; }
     donut.style.transform = 'translate(' + Math.round(q.x + 46) + 'px,' + Math.round(q.y) + 'px)';
   }

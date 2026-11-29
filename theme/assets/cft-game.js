@@ -1181,9 +1181,9 @@ function mount(root, opts) {
         obj.position.set(s.x, W.surfaceAt(s.x, s.z), s.z);
         obj.rotation.y = st.yaw; obj.userData.standYaw = st.yaw;
         const nm = W.label(e + ' ' + name, { size: 34, height: 0.5, bg: 'rgba(255,255,255,.92)', fg: '#1f1a3d', border: '#1f1a3d' });
-        nm.position.y = 2.35 / (obj.scale.y || 1); obj.add(nm);
+        nm.position.y = (0.6 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(nm);
         const mark = W.label('!', { bg: '#ffc21f', fg: '#1f1a3d', size: 60, height: 0.9, border: '#1f1a3d', depthTest: false });
-        mark.position.y = 3.2 / (obj.scale.y || 1); obj.add(mark);
+        mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(mark);
         W.scene.add(obj);
         rt.actors.set(key, { key, obj, x: s.x, z: s.z, who: s.who, turf: s.turf, nm, mark, phase: Math.random() * 6, slot, fixed: st.onStreet });
       }
@@ -1201,7 +1201,7 @@ function mount(root, opts) {
           if (a.markTxt !== txt) {
             a.obj.remove(a.mark);
             a.mark = W.label(txt, { bg: txt === '!' ? '#ffc21f' : '#ffffff', fg: '#1f1a3d', size: 60, height: 0.9, border: '#1f1a3d', depthTest: false });
-            a.mark.position.y = 3.2 / (a.obj.scale.y || 1); a.obj.add(a.mark); a.markTxt = txt;
+            a.mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1); a.obj.add(a.mark); a.markTxt = txt;
           }
         }
       }
@@ -1216,7 +1216,7 @@ function mount(root, opts) {
       }
       a.nm.visible = d < 45 && !W.cine;   // no name tags or ! marks in the shot
       if (a.mark && a.markShow !== undefined) a.mark.visible = a.markShow && !W.cine;
-      if (a.mark) { a.mark.position.y = 3.2 / (a.obj.scale.y || 1) + Math.sin(rt.t * 3 + a.phase) * 0.12; const s = Math.max(0.9, d / 30); a.mark.scale.set(0.9 * s * a.mark.material.map.userData.aspect, 0.9 * s, 1); }
+      if (a.mark) { a.mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1) + Math.sin(rt.t * 3 + a.phase) * 0.12; const s = Math.max(0.9, d / 30); a.mark.scale.set(0.9 * s * a.mark.material.map.userData.aspect, 0.9 * s, 1); }
     }
   }
 
@@ -2131,7 +2131,7 @@ function mount(root, opts) {
     const p = P(), g = rt.goal;
     rt.arrow.visible = !!g;
     if (!g) return;
-    rt.arrow.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 2.6) + Math.sin(rt.t * 4) * 0.06, p.z);
+    rt.arrow.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 0.9 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 4) * 0.06, p.z);
     rt.arrow.rotation.y = Math.atan2(-(g.x - p.x), -(g.z - p.z));
     g.d = Math.hypot(g.x - p.x, g.z - p.z);
   }

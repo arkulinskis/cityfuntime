@@ -87,7 +87,7 @@ window.__cineOut = []; window.__cineDone = false;
       { // 2026-11-24: givers stand outside, at a set spot; you step to a set spot in front of them
         const gp = max.obj.position, pp = W.player.pos, gap = Math.hypot(gp.x - pp.x, gp.z - pp.z);
         ok(W.clearAt(gp.x, gp.z, 0.4) && !W.roofAt(gp.x, gp.z), 'the giver stands outside, not inside a building');
-        ok(Math.abs(gap - 1.6) < 0.25 && W.clearAt(pp.x, pp.z, 0.3), 'you stand 1.6 m in front of the giver for the talk (' + gap.toFixed(2) + ' m)');
+        ok(Math.abs(gap - 1.6 * (W.CHAR_K || 1)) < 0.25 && W.clearAt(pp.x, pp.z, 0.3), 'you stand 1.6 m x CHAR_K in front of the giver for the talk (' + gap.toFixed(2) + ' m)');
         ok(Math.abs(gp.y - W.standAt(gp.x, gp.z)) < 0.05, 'the giver\'s feet are on the ground / pavement');
         const all = [...G.rt.actors.values()].filter(a => a.who !== 'boss');
         ok(all.every(a => W.clearAt(a.x, a.z, 0.3)), 'no mission giver is inside a wall (' + all.length + ' givers)');

@@ -145,6 +145,8 @@ Captured at attach time (a live Admin > Balance change needs a reload): `COST` (
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** the stamina donut is projected from `W.charH(1.6)` over you.
+
 - **Stamina cost of a new action:** add a kind to `COST` and a knob in `D.TUNE.wild`, then call `W.stam.can(kind)` /
   `W.stam.use(kind, dt)` from the action (keep the `if (stam)` guard: `W.stam` is null before attach and after destroy).
 - **New updraft source:** extend `updraftAt` (~L103); return a string used for the particle emoji.

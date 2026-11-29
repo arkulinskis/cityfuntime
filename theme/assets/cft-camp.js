@@ -381,7 +381,7 @@ function attach(G, api) {
     return f;
   }
   // is a thing at height y, d metres away, inside the jet (aimed f.up from shoulder height)?
-  const inJet = (p, f, d, y, slack) => Math.abs(y - (p.y + 1.35 + f.up * d)) < slack + d * 0.12;
+  const inJet = (p, f, d, y, slack) => Math.abs(y - (p.y + W.charH(1.35) + f.up * d)) < slack + d * 0.12;
   function aimFlat() {
     const p = P();
     if (W.aiming && W.aimPoint) { const dx = W.aimPoint.x - p.x, dz = W.aimPoint.z - p.z, d = Math.hypot(dx, dz); if (d > 0.5) return { x: dx / d, z: dz / d }; }  // the right-mouse sight (cft-aim.js)
@@ -412,7 +412,7 @@ function attach(G, api) {
     return true;
   };
   function waterBlast() {
-    const p = P(), f = aimDir(), y = p.y + 1.35;
+    const p = P(), f = aimDir(), y = p.y + W.charH(1.35);
     for (let d = 1.2; d < T.waterRange; d += 1.3) W.burst(p.x + f.x * d, y + f.up * d - d * 0.04, p.z + f.z * d, Math.random() < 0.6 ? '💧' : '💦', 1, { spread: 0.6 + d * 0.06, up: 1.2, size: 0.55, life: 0.45, grav: 6 });
     sfx('splash');
     let hits = 0;
@@ -508,7 +508,7 @@ function attach(G, api) {
     if (!spraying) return;
     if ((!inf && c.foam <= 0) || !onFoot() || quiet() || F.dying) { spraying = false; if (c.foam <= 0 && !inf) U.toast('🧯 The extinguisher is empty.'); return; }
     if (!inf) c.foam = Math.max(0, c.foam - 12 * dt);
-    const p = P(), f = aimDir(), y = p.y + 1.1;
+    const p = P(), f = aimDir(), y = p.y + W.charH(1.1);
     sprayFx -= dt;
     if (sprayFx <= 0) { sprayFx = 0.07; for (let d = 1; d < 7; d += 1.4) W.burst(p.x + f.x * d, y + f.up * d, p.z + f.z * d, Math.random() < 0.5 ? '☁️' : '⚪', 1, { spread: 0.5 + d * 0.15, up: 0.8, size: 0.6, life: 0.5, grav: 1 }); }
     for (const fi of K.fires.slice()) if (inCone(p, f, fi.x, fi.z, 8, 0.55) >= 0) douse(fi, 160 * dt);

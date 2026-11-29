@@ -434,7 +434,7 @@ function attach(G, api) {
     const TB = D.TUNE.bosses, def = Object.assign({}, base, { n: rr.n, hp: base.hp * TB.rareHp + TB.rareHpAdd, xp: base.xp * TB.rareXp, coins: [base.coins[0] * 2, base.coins[1] * 2], rare: true, night: false });
     const m = G.fun.spawnMonster(rr.kind, c.x, c.z, { def, hp: def.hp, event: 240, aggro: 22 });
     if (!m) return null;
-    m.obj.userData.size = (base.size || 1) * TB.rareSize; m.r *= TB.rareSize;
+    m.obj.userData.size = (base.size || 1) * TB.rareSize * (W.CHAR_K || 1); m.r *= TB.rareSize;
     // its silver name plate comes from cft-fun (rank 'rare')
     U.banner('💀 A rare monster: ' + rr.n, 'Silver name tag, deep pockets. It always drops something Rare or better.', 'fail');
     G.sfx.fail();

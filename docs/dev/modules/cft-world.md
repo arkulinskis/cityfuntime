@@ -136,7 +136,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 
 | Name | Signature | What it does | Called by |
 |---|---|---|---|
-| `W.person` (~L2985) | `(look?, npc?) -> Group` | A person; `userData` has `body, head, legL/R, kneeL/R, armL/R, elbowL/R, handL/R, kind:'person', kid, shield` | fun, game |
+| `W.person` (~L2985) | `(look?, npc?) -> Group` | A person, scaled `look.h * CHAR_K`; `userData` has `body, head, legL/R, kneeL/R, armL/R, elbowL/R, handL/R, kind:'person', kid, shield` | fun, game |
 | `W.randomLook` (~L2891), `W.isKid`, `W.SILLY`, `W.HAIR_STYLES` | | Random look from a seed; child test (`h < KID_H`) | fun, game, chaos |
 | `W.animate` (~L3169) | `(fig, speed, dt, pose?)` | Resets every joint, then walk/run/idle or a pose: sit, ground, ride, pedal, air, wave, dance (and others in the function) | chaos, cine, fun, game, hero |
 | `W.mouth` (~L3265) | `(fig, 0..1)` | Talking mouth for cut-scenes | cine |
@@ -369,9 +369,10 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `NAME_MAX`, `NAME_CAP` | 160, 0.56 | street-name texture cache, letter height = street width / 4 / NAME_CAP (names repeat along the street) |
 | `HN_PLATE`, `HN_MAX` | 0.3 m, 360 | house-number plate height, plates per sub-tile (`houseNumbers`) |
 | `CG_N`, `CGW.BLOCK` | 48, 2000 m | colour-block texture size (96 km), block size |
-| `KID_H` | 0.78 | look height under which a person is a child |
+| `KID_H` | 0.78 | look height under which a person is a child (compares `look.h`, before `CHAR_K`) |
+| `CHAR_K`, `CAM_DIST` | 0.7, 5.625 | character size (2026-11-28): `W.person`, `W.animal`, the small rides (`SMALL_RIDE`), cft-fun figments and cft-chaos critters are drawn at `CHAR_K`; `W.CHAR_K` / `W.charH(h)` for heights in other modules (eyes = `W.charH(1.6)`). `CAM_DIST` = the follow camera's default distance |
 | `SHADOW` | 4096 / 2048 | shadow map size |
-| `cam` defaults | pitch 0.32, dist 7.5 | state section (~L972); car x1.35, show-off 3.4, aim 3.6 in `updateCamera` |
+| `cam` defaults | pitch 0.32, dist `CAM_DIST` | state section; target at `1.6 * CHAR_K` on foot; cars keep the old 7.5 x 1.35 view; show-off 3.4 and aim 3.6 x `CHAR_K` in `updateCamera` |
 | `SKY`, `SKY_TOP`, `LIGHT` | key-hour tables | `W.setClock` |
 | `TRAFFIC`, `CAR_TINT`, `CAR_SPEC` | lists | traffic mix, paint colours, car profiles |
 | Spawn radii | peds 125 m (despawn 165), cars 190 m (despawn 230), birds 110 m (170) | `spawnPed`, `spawnCar`, `spawnFlock`, `updateLife`; night reduces life by up to 45% |

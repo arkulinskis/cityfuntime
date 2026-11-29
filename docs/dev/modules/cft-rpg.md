@@ -153,6 +153,8 @@ fan tips `5-15 × (1 + 0.05L)`.
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** a rare figment's `userData.size` = base size x `rareSize` x `W.CHAR_K` (it overwrites spawnMonster's size, so keep the factor).
+
 - **New bonus effect:** add the key to a talent `fx`, perk, or faction reward in `D.RPG`, then read it where it applies with
   `G.rpg ? G.rpg.bonus('<key>') : 0`. Call `G.rpg.mark()` after anything that changes equipment or talents outside this file.
 - **New loot source:** add `SOURCES.<name> = {chance, minQ}` and call `G.rpg.drop('<name>')`.

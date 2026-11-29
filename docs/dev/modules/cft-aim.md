@@ -142,6 +142,8 @@ Page script pattern (from aimtest.js): set `W.controls.enabled = true` after clo
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** the web ray starts at `W.charH(1.5)`.
+
 - **New shooter:** an item with `type: 'gear', slot: 'weapon', weapon: {ranged: 'proj', proj, rate, speed, ammo, dmg, reach, mesh, word}` (+ `W.propMesh` shape, content_check `MESHES`, a projectile look in cft-chaos). It joins the belt, shops, town drops and the wiki automatically; nothing to change here.
 - **New slot / power:** add the id to `SLOTS` and `NAMES`, a branch in `use()`, a `[data-pw="<id>"]` button in cft-ui markup, the key in cft-ui `SLOT_KEYS` (and the `Digit[1-5]` regex), and the power itself (cft-camp `K.power`).
 - **Change web feel:** `D.TUNE.aim.web*` first; arrival / mantle logic is in cft-world `updatePlayer` (the `W.tether` block), not here.

@@ -198,6 +198,8 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** water/foam jets start at `W.charH(1.35)` / `W.charH(1.1)`. MEGA figments are built with `W.monster` directly and keep their full size on purpose.
+
 - **Reorder or add a crazy thing:** edit `D.CAMPAIGN.WILD` (index = missions needed). For a new id, gate the feature with
   `G.allow('<id>')` where it spawns. Old saves: `tierTick` announces only newly reached indices (`seen`), veterans are unaffected.
 - **Change the mission cap:** `D.CAMPAIGN.CAP` (the last value applies from that tier on).

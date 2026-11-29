@@ -148,7 +148,7 @@ function attach(G, api) {
     if (w.ranged === 'proj' && G.chaos) return G.chaos.fire(w);
     if (w.ranged === 'shot') {
       // flat direction + climb (2026-11-23): toward the sight's point, else where you face, tilted by how far up you look
-      const p = P(), sp = W.emojiSprite(w.puff || '🫧', 0.7), y0 = p.y + 1.3;
+      const p = P(), sp = W.emojiSprite(w.puff || '🫧', 0.7), y0 = p.y + W.charH(1.3);
       let f = facing(), up = Math.tan(W.aimEl ? W.aimEl() : 0);
       if (W.aiming && W.aimPoint) { const ap = W.aimPoint, dd = Math.hypot(ap.x - p.x, ap.z - p.z); if (dd > 0.6) { f = { x: (ap.x - p.x) / dd, z: (ap.z - p.z) / dd }; up = (ap.y - y0) / dd; } }
       up = Math.max(-1.2, Math.min(4, up));
@@ -192,7 +192,7 @@ function attach(G, api) {
     let hits = 0;
     if (w.ranged === 'shot') {
       const sp = W.emojiSprite(w.puff || '🫧', 0.7);
-      sp.position.set(p.x + f.x * 0.8, p.y + 1.3, p.z + f.z * 0.8);
+      sp.position.set(p.x + f.x * 0.8, p.y + W.charH(1.3), p.z + f.z * 0.8);
       W.scene.add(sp);
       F.shots.push({ sp, x: sp.position.x, z: sp.position.z, vx: f.x * 26, vz: f.z * 26, left: w.reach, w });
       return true;
@@ -325,7 +325,7 @@ function attach(G, api) {
     o = o || {};
     const def = o.def || Object.assign({}, base, { n: F.localName(kind) });
     const lvl = o.lvl || monsterLevel(x, z) + (o.champ ? 1 : 0);
-    const size = (o.size || def.size || 1) * (o.champ ? TM.champSize : 1);
+    const size = (o.size || def.size || 1) * (o.champ ? TM.champSize : 1) * (W.CHAR_K || 1);   // figments are characters too: drawn at CHAR_K (2026-11-28)
     const obj = W.monster(kind);
     obj.userData.size = size; obj.scale.setScalar(size);
     const sc = F.scaleFor(lvl);
@@ -796,7 +796,7 @@ function attach(G, api) {
         const q = G.xz(c), d = Math.hypot(q.x - p.x, q.z - p.z), a = F.sweet.get(c.id);
         if (!a && d < 170) {
           const obj = W.realPerson(Object.assign(W.randomLook(c.id.length * 77 + c.name.charCodeAt(0)), c.look));
-          const tag = nameTag('💕 ' + c.name, 2.4 / (obj.scale.y || 1)); obj.add(tag);
+          const tag = nameTag('💕 ' + c.name, (0.2 + 1.75 * W.CHAR_K) / (obj.scale.y || 1)); obj.add(tag);
           place(obj, q.x, q.z, Math.random() * 6.28);
           W.scene.add(obj);
           F.sweet.set(c.id, { c, obj, x: q.x, z: q.z, hx: q.x, hz: q.z, tag, date: 0, wave: 0 });
@@ -905,7 +905,7 @@ function attach(G, api) {
     if (d.id === 'duchess') { const cart = W.propMesh('cart'); cart.position.set(1.3, 0, 0.2); cart.rotation.y = 0.5; obj.add(cart); }
     if (d.id === 'dolores') { const cat = W.animal('cat', 0x2b2b2b); cat.position.set(0.6, 0.06, 0.3); cat.rotation.y = 2; obj.add(cat); }
     if (d.id === 'gus') for (let i = 0; i < 3; i++) { const b = W.animal('pigeon'); b.position.set(-0.8 + i * 0.5, 0.06, -0.9 - (i % 2) * 0.3); b.rotation.y = i * 2; obj.add(b); }
-    const tag = nameTag(d.e + ' ' + d.n, 1.95); obj.add(tag);
+    const tag = nameTag(d.e + ' ' + d.n, 0.2 + 1.75 * W.CHAR_K); obj.add(tag);   // just over the head; speech bubbles go above it (W.say)
     const mark = W.emojiSprite('🧡', 0.7); mark.position.y = 2.55; obj.add(mark);
     place(obj, q.x, q.z, yaw);
     W.scene.add(obj);
