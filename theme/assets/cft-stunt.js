@@ -6,7 +6,7 @@
      alley (three rings of fire standing on the road). Each ramp has blue boost arrows before it (so you arrive at the
      speed it was built for: the rings hang where that speed takes you) and a bullseye pad where you should land.
    - IN THE AIR (physics in cft-world.js carVertical / carAirTick, W.ramps): W / S flip, A / D spin, Space barrel-rolls;
-     Space on the ground hops. Let go and the car levels itself. Land on four wheels = the stunt counts; land on the
+     Shift + Space on the ground hops (Space held = the handbrake drift). Let go and the car levels itself. Land on four wheels = the stunt counts; land on the
      roof = WIPEOUT (cartoon tumble, no damage). Landing after an odd half-spin = FAKIE (you roll on backwards).
    - SCORING: air time, flips, 180s, rolls, rings, bullseye, fakie, rooftop landings; more kinds of trick in one jump =
      a bigger multiplier, and launching again within D.TUNE.stunt.streakT seconds keeps a streak (x1.25 ... x2). Points ->
@@ -270,7 +270,7 @@ function attach(G, api) {
     let best = null, bd = Infinity; const p = P();
     for (const c of St.courses) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (!c.out && d < bd) { bd = d; best = c; } }
     if (best && W.guide) W.guide(best.pad ? best.pad.x : best.x, best.pad ? best.pad.z : best.z, { hue: 0.08, max: 90 });
-    tip('intro', '🏁 STUNT MODE! Ramps and rings of fire 🔥 pop up while you drive. Hit the blue arrows, launch, then in the air: W/S flip, A/D spin, Space barrel roll. Land on four wheels! (Space on the road = a hop.)');
+    tip('intro', '🏁 STUNT MODE! Ramps and rings of fire 🔥 pop up while you drive. Hit the blue arrows, launch, then in the air: W/S flip, A/D spin, Space barrel roll. Land on four wheels! (On the road: hold Space to drift, Shift + Space to hop.)');
   }
   function leave() {
     inCar = false; jump = null; streak = 0;

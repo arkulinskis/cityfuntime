@@ -114,8 +114,8 @@ window.__stuntOut = []; window.__stuntDone = false;
     sim(10); keys0();
     const hp0 = c('carhops');
     { const q = W.randomWalkSpot(pp.x, pp.z, 5, 200, (x, z, sg) => sg.car && sg.w >= 7 && sg.L >= 30); if (q) W.teleport(q.x, q.z, q.yaw); sim(3); }
-    inp.f = 1; sim(30); info('speed before the hop ' + W.player.speed.toFixed(1) + ' m/s'); inp.jump = true; sim(1);
-    ok(!!W.carAir() && W.carAir().why === 'hop' && c('carhops') === hp0 + 1, 'Space on the road = a little hop');
+    inp.f = 1; sim(30); info('speed before the hop ' + W.player.speed.toFixed(1) + ' m/s'); inp.sprint = true; inp.jump = true; sim(1); inp.sprint = false;
+    ok(!!W.carAir() && W.carAir().why === 'hop' && c('carhops') === hp0 + 1, 'Shift + Space on the road = a little hop');
     inp.f = 0; for (let i = 0; i < 120 && W.carAir(); i++) sim(1);
     ok(!W.carAir(), 'and you land');
 

@@ -4840,7 +4840,7 @@ varying float vGL; varying vec2 vGUV;
     player.carAir = null; player.onRamp = null; player.boostT = 0;
     if (rideMesh) { avatar.remove(rideMesh); rideMesh = null; }
     if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color); if (SMALL_RIDE[ride.kind]) rideMesh.scale.setScalar(CHAR_K); avatar.add(rideMesh); }
-    player.heading = player.face;
+    player.heading = player.face; player.moveYaw = null; player.drifting = player.sliding = false;
     applyRidePose();
   };
   W.ride = () => ride;
@@ -4899,10 +4899,13 @@ varying float vGL; varying vec2 vGUV;
     const fwdIn = ctl ? input.f - input.b + input.jy : 0, sideIn = ctl ? input.r - input.l + input.jx : 0;
     const sx = player.pos.x, sz = player.pos.z;
     if (ride.mode === 'drive') {
-      // car stunts (2026-11-19, cft-stunt.js): W.ramps launch you, Space hops, and in the air W/S flip, A/D spin, Space
-      // barrel-rolls (player.carAir). Land on four wheels or wipe out. Boost pads set player.boostT.
+      // car stunts (2026-11-19, cft-stunt.js): W.ramps launch you, Shift + Space hops, and in the air W/S flip, A/D spin,
+      // Space barrel-rolls (player.carAir). Land on four wheels or wipe out. Boost pads set player.boostT.
+      // Space held on the road is the handbrake (2026-12-02, play-test 23): sharper turns, the car slides (player.moveYaw =
+      // the way it travels lags the way it points), then grips again. Knobs: D.TUNE.stunt drift*.
       const air = player.carAir;
       const hx = -Math.sin(player.heading), hz = -Math.cos(player.heading), back = player.speed < 0 ? -1 : 1;
+      const hb = !air && ctl && input.hold && !input.sprint && Math.abs(player.speed) > STUNT.driftMin;
       if (!air) {
         const boost = ctl && (input.sprint || Math.abs(input.jy) > 0.95);
         player.slope = slopeAlong(hx * back, hz * back);
@@ -4913,10 +4916,18 @@ varying float vGL; varying vec2 vGUV;
         const rate = (Math.sign(target - player.speed) === Math.sign(player.speed) || player.speed === 0) ? ride.accel * (bst > 1 ? 3 : 1) : ride.accel * 2;
         player.speed += Math.max(-rate * dt, Math.min(rate * dt, target - player.speed));
         if (!fwdIn && bst === 1) player.speed *= Math.exp(-0.8 * dt);
+        if (hb) player.speed *= Math.exp(-STUNT.driftBrake * dt);
         const steer = Math.max(-1, Math.min(1, sideIn));
-        player.heading -= steer * ride.turn * dt * Math.max(-1, Math.min(1, player.speed / 6));
+        player.heading -= steer * ride.turn * (hb ? STUNT.driftTurn : 1) * dt * Math.max(-1, Math.min(1, player.speed / 6));
       } else carAirTick(air, dt, ctl, fwdIn, sideIn);
-      player.vel.set(-Math.sin(player.heading) * player.speed, 0, -Math.cos(player.heading) * player.speed);
+      { // grip: full on the road, a slow catch-up with the handbrake (the drift), none in the air
+        const gd = player.moveYaw == null ? 0 : angDiff(player.heading, player.moveYaw);
+        if (hb) player.sliding = true;   // only a handbrake starts a slide (teleports and steering never do)
+        if (player.moveYaw == null || Math.abs(gd) > 2.2 || !player.sliding) player.moveYaw = player.heading;
+        else if (!air) { player.moveYaw += gd * Math.min(1, dt * (hb ? STUNT.driftGrip : STUNT.regrip)); if (!hb && Math.abs(gd) < 0.05) player.sliding = false; }
+        player.drifting = hb && Math.abs(gd) > 0.15;
+      }
+      player.vel.set(-Math.sin(player.moveYaw) * player.speed, 0, -Math.cos(player.moveYaw) * player.speed);
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       if (collide(player.pos, ride.radius, player.pos.y)) { player.speed *= 0.6; if (Math.abs(player.speed) > 4) W.lastHit = performance.now(); }
       const lowAir = !air || player.pos.y - groundAt(player.pos.x, player.pos.z) < 1.4;
@@ -5183,7 +5194,7 @@ varying float vGL; varying vec2 vGUV;
   // doing car tricks. They appear as you get in the car. Get some air time, have some fun doing flips and jumping through
   // rings of fire"). cft-stunt.js places the ramps (W.ramps) and scores; the physics lives here.
   // ramp: {x, z (where it starts), ux, uz (the way it launches), L, H, w, gS, gE (ground at start / lip), vy (launch speed up), ref (speed it is built for)}
-  const STUNT = Object.assign({ airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 0.75, spinTol: 0.8, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
+  const STUNT = Object.assign({ driftTurn: 1.8, driftGrip: 1.3, regrip: 7, driftBrake: 0.45, driftMin: 4, airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 0.75, spinTol: 0.8, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
   W.STUNT = STUNT; W.GRAV = GRAV;
   W.ramps = [];
   const _sv = new THREE.Vector3();
@@ -5248,10 +5259,11 @@ varying float vGL; varying vec2 vGUV;
       if (was && (!rp || rp.r !== was) && along > 5 && was.lastA > was.L * 0.7) { // off the lip!
         const k = Math.max(0.4, Math.min(1.15, along / (was.ref || 25)));
         player.pos.y = was.gE + was.H; carLaunch(was.vy * k, 'ramp', was);
-      } else if (ctl && input.jump && Math.abs(player.speed) > 2) { // Space: a little hop (time for a barrel roll)
+      } else if (ctl && input.jump && (input.sprint || Math.abs(input.jy) > 0.95) && Math.abs(player.speed) > 2) { // Shift + Space: a little hop
         carLaunch(STUNT.hop, 'hop'); input.jump = false;
       } else if (player.pos.y > gy + 0.9) carLaunch(0, 'drop');   // off a roof or a bridge
       else { player.pos.y = gy; player.grounded = true; player.onRamp = rp ? rp.r : null; if (rp) rp.r.lastA = rp.a; }
+      if (!player.carAir) input.jump = false;   // Space on the road is the handbrake: the tap doesn't queue a barrel roll for later
       return;
     }
     player.vy -= GRAV * (W.gravMul || 1) * STUNT.airG * dt;
@@ -6268,6 +6280,12 @@ varying float vGL; varying vec2 vGUV;
     g.restore();
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dpr = S / 210;
     const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; };
+    for (const mk of o.markers || []) if (mk.line) { // the general direction to a map marker you're heading to (not the roads)
+      let [sx, sz] = toScreen(mk.x, mk.z); const d = Math.hypot(sx, sz), lim = R - 10 * dpr;
+      if (d > lim) { sx *= lim / d; sz *= lim / d; }
+      g.save(); g.setLineDash([5 * dpr, 5 * dpr]); g.lineWidth = 3 * dpr; g.strokeStyle = mk.color; g.globalAlpha = 0.85;
+      g.beginPath(); g.moveTo(R, R); g.lineTo(R + sx, R + sz); g.stroke(); g.restore();
+    }
     for (const mk of o.markers || []) {
       let [sx, sz] = toScreen(mk.x, mk.z);
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;

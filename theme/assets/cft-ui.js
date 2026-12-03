@@ -63,7 +63,7 @@ function create(G, root) {
         <div class="cft-timer" data-timer hidden></div>
         <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
           <canvas class="cft-mm" data-mm></canvas><span data-mmzoom></span>
-          <button type="button" class="cft-mmb cft-mmz" data-mmz title="Zoom the minimap (M)" aria-label="Zoom the minimap">±</button>
+          <button type="button" class="cft-mmb cft-mmz" data-mmz title="Zoom the minimap" aria-label="Zoom the minimap">±</button>
           <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
         </div>
       </div>
@@ -457,7 +457,7 @@ function create(G, root) {
     const ov = overlay('<div class="cft-card cft-help"><h3>' + (first ? '👋 Welcome to the city!' : '🎮 How to play') + '</h3>' +
       (first ? '<p>Cousin Max is waiting by the 🏠 flag with a big yellow <b>!</b> over his head. Walk up and talk to him to start your new life.</p>' : '') +
       '<div class="cft-keys">' + (t ? '<div><kbd>Left thumb</kbd> walk</div><div><kbd>Right thumb</kbd> look</div><div><kbd>Action button</kbd> talk, shop, tag</div><div><kbd>🖐️</kbd> bonk monsters (they come out at night)</div><div><kbd>🛡️</kbd> hold to block: just before a hit = PERFECT PARRY</div><div><kbd>📱</kbd> your phone (👕 Wardrobe: what you wear)</div><div><kbd>💧 🌩️ 🧯 🕸️ 🎯</kbd> water, lightning, extinguisher (hold), web (pulls you to the wall you face), your shooter (hold to keep firing)</div><div><kbd>⤒</kbd> jump: off walls, onto roofs, bounce off everything</div>'
-        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>Right mouse</kbd> held: aim with the sight · <kbd>left click</kbd> uses the slot you chose with <kbd>1</kbd>–<kbd>5</kbd> (💧 water, 🌩️ lightning, 🧯 extinguisher, 🕸️ web: sticks to walls and pulls you in, 🎯 your shooter: hold to keep firing, ammo from crates) · let go = back to bonking</div><div><kbd>Scroll wheel</kbd> while aiming (or with slot 5 chosen): switch shooters · otherwise (and <kbd>Ctrl</kbd> + wheel): camera zoom</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>P</kbd> phone: quests, map, bag, people</div><div><kbd>V</kbd> hop on / off your ride</div><div>In a car: ramps 🛹 and rings of fire 🔥 pop up · <kbd>Space</kbd> hop · in the air <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>1</kbd> water power · <kbd>2</kbd> lightning · <kbd>3</kbd> held: extinguisher</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
+        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>Right mouse</kbd> held: aim with the sight · <kbd>left click</kbd> uses the slot you chose with <kbd>1</kbd>–<kbd>5</kbd> (💧 water, 🌩️ lightning, 🧯 extinguisher, 🕸️ web: sticks to walls and pulls you in, 🎯 your shooter: hold to keep firing, ammo from crates) · let go = back to bonking</div><div><kbd>Scroll wheel</kbd> while aiming (or with slot 5 chosen): switch shooters · otherwise (and <kbd>Ctrl</kbd> + wheel): camera zoom</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>P</kbd> phone: quests, map, bag, people</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div><kbd>Space</kbd> held while driving: handbrake drift · in the air: barrel roll · <kbd>Shift</kbd> + <kbd>Space</kbd> hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹 and rings of fire 🔥 pop up · <kbd>Space</kbd> hop · in the air <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>1</kbd> water power · <kbd>2</kbd> lightning · <kbd>3</kbd> held: extinguisher</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
       '</div><p class="muted">Watch for the red <b>❗</b> over a figment: it is about to strike. When its ring turns gold, block. Big gold <b>letters</b> on the map are people with missions; E next to a parked car borrows it. The <b>gold arrow</b> over your head always points to your current goal. Ranged weapons need ammo 🎯 (crates around town); nosy people find ✨ secrets in the tight gaps between buildings. Coins 🪙, books 📚, roses 🌹, dumbbells 🏋️, shades 🕶️ and spray cans 🎨 make you richer and better at things.</p>' +
       // not data-go: that attribute is the app-wide "navigate to a page" link (web/core.js) and sent players to the home page
       '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center');
@@ -846,7 +846,8 @@ function create(G, root) {
         const id = s.track && s.m[s.track] && s.m[s.track].s === 'active' ? s.track : null;
         const goal = G.rt.goal;
         const q = $('[data-quest]');
-        if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
+        if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', 'Your map marker · M to change it' + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
+        else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
         else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
         else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (P) for quests and odd jobs'); q.classList.add('idle'); }
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
@@ -892,8 +893,10 @@ function create(G, root) {
     if (G.wild) G.wild.markers(markers);
     if (G.stunt) G.stunt.markers(markers);
     if (G.aim && G.aim.markers) G.aim.markers(markers);   // shooters lying around town
+    const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
+    if (ms) ms.list.forEach((m, i) => { const q = G.xz(m), on = ms.nav === i; markers.push({ x: q.x, z: q.z, color: on ? '#ff3d8b' : '#2bb3a3', r: on ? 8.5 : 7, letter: String(i + 1), ring: '#fff', edge: on, line: on, mark: i }); });
     const goal = G.rt.goal;
-    if (goal) markers.push({ x: goal.x, z: goal.z, color: '#6b4eff', r: 9, emoji: goal.e || '⭐', ring: '#ffc21f', edge: true });
+    if (goal && !goal.mark) markers.push({ x: goal.x, z: goal.z, color: '#6b4eff', r: 9, emoji: goal.e || '⭐', ring: '#ffc21f', edge: true });
     return { markers, rects };
   }
   function drawMinimap() {
@@ -931,7 +934,7 @@ function create(G, root) {
     if (!G.W || G.state() !== 'play') return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (stack.length) {
-      if (e.code === 'Escape' || ((e.code === 'KeyP' || e.code === 'Tab') && stack[stack.length - 1].el.classList.contains('cft-phone-wrap')) || (e.code === 'KeyI' && stack[stack.length - 1].el.classList.contains('cft-wardwrap'))) {
+      if (e.code === 'Escape' || ((e.code === 'KeyP' || e.code === 'Tab') && stack[stack.length - 1].el.classList.contains('cft-phone-wrap')) || (e.code === 'KeyI' && stack[stack.length - 1].el.classList.contains('cft-wardwrap')) || (e.code === 'KeyM' && stack[stack.length - 1].el.classList.contains('cft-fmap-wrap'))) {
         const top = stack[stack.length - 1];
         if (top.el.classList.contains('cft-dlg-wrap') || top.el.classList.contains('cft-fade') || top.el.classList.contains('cft-cine-wrap')) return;
         e.preventDefault(); top.close();
@@ -944,7 +947,7 @@ function create(G, root) {
     else if (e.code === 'KeyF') { if (!e.repeat) G.attack(); }
     else if (e.code === 'KeyG') { if (!e.repeat && G.fun) G.fun.setBlock(true); }
     else if (e.code === 'KeyQ') { if (!e.repeat && G.fun) G.fun.quaff(); }
-    else if (e.code === 'KeyM') toggleZoom();
+    else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
     else if (e.code === 'KeyN') U.mapSize();
     // 1-4 choose what the sight fires (2026-11-19): hold the right mouse button to aim, left click to use it
     else if (/^(Digit|Numpad)[1-5]$/.test(e.code)) { if (!e.repeat) { const k = SLOT_KEYS[+e.code.slice(-1) - 1]; if (G.aim) G.aim.select(k); else if (G.camp && k !== 'web' && k !== 'gun') G.camp.power(k, true); } }
@@ -981,7 +984,7 @@ function create(G, root) {
     if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
     else if (G.W.isLocked()) G.attack();
   });
-  $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms]')) return; U.phone('map'); });
+  $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
   $('[data-mms]').addEventListener('click', () => U.mapSize());
   $('[data-mcount]').addEventListener('click', () => U.phone('camp'));
@@ -1073,12 +1076,75 @@ function create(G, root) {
     if (!cv) return;
     const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-    const d = minimapData(), p = G.W.player.pos;
-    const s = save();
+    const d = bigMapData(), p = G.W.player.pos;
+    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects });
+  }
+  function bigMapData() {
+    const d = minimapData(), s = save();
     d.rects = [];
     for (const id of Object.keys(s.turf)) { const t = s.turf[id]; if (!t.spots) continue; const b = G.turfBounds(id); d.rects.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, fill: t.own ? 'rgba(107,78,255,.2)' : G.CREW[t.crew].color + '22', stroke: t.own ? '#6b4eff' : G.CREW[t.crew].color + '99', label: (t.own ? '🏳️‍🌈 ' : G.CREW[t.crew].e + ' ') + t.name }); }
-    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers.filter(m => m.r > 4), rects: d.rects });
+    d.markers = d.markers.filter(m => m.r > 4);
+    return d;
   }
+  // The full-screen map (2026-12-02, play-test 25): M or a click on the minimap. Drag to pan, wheel / ＋ － to zoom, tap
+  // the map to drop a numbered marker and head there (the gold arrow and the minimap point the way), tap a marker to head
+  // there, tap the one you're heading to to remove it. Up to 9 markers (the oldest goes). Markers: G.marks().
+  let fmScale = 0.6;
+  U.fullMap = function () {
+    if (!G.W || stack.length) return;
+    const c = { x: G.W.player.pos.x, z: G.W.player.pos.z };
+    const ov = overlay('<div class="cft-fmap"><canvas data-fm></canvas>' +
+      '<div class="cft-fm-top"><b>🗺️ Map</b><span data-fm-tip></span></div>' +
+      '<div class="cft-fm-btns"><button type="button" class="cft-pbtn" data-fm="close" title="Close (M or Esc)" aria-label="Close the map">✕</button><button type="button" class="cft-pbtn" data-fm="in" aria-label="Zoom in">＋</button><button type="button" class="cft-pbtn" data-fm="out" aria-label="Zoom out">－</button><button type="button" class="cft-pbtn" data-fm="me" title="Back to you" aria-label="Back to you">◎</button><button type="button" class="cft-pbtn" data-fm="clear" title="Remove all markers" aria-label="Remove all markers">🗑️</button></div></div>',
+      'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); G.dirty(); } });
+    const cv = ov.el.querySelector('canvas'), tip = ov.el.querySelector('[data-fm-tip]');
+    function draw() {
+      const r = cv.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
+      const d = bigMapData(), m = G.marks();
+      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects });
+      tip.textContent = m.nav != null ? 'Heading to marker ' + (m.nav + 1) + ' · tap it again to remove it' : 'Tap the map to drop a marker and head there · tap a marker to head there';
+    }
+    const changed = () => { G.rt.goalDirty = true; G.dirty(); draw(); };
+    function tap(sx, sy) {
+      const r = cv.getBoundingClientRect(), m = G.marks();
+      const wx = c.x + (sx - r.width / 2) / fmScale, wz = c.z + (sy - r.height / 2) / fmScale;
+      let hit = -1, hd = 22;
+      m.list.forEach((mk, i) => { const q = G.xz(mk), d = Math.hypot((q.x - wx) * fmScale, (q.z - wz) * fmScale); if (d < hd) { hd = d; hit = i; } });
+      if (hit >= 0 && m.nav === hit) { m.list.splice(hit, 1); m.nav = null; U.toast('📍 Marker removed'); }
+      else if (hit >= 0) { m.nav = hit; U.toast('📍 Heading to marker ' + (hit + 1) + '. Follow the arrow!'); }
+      else {
+        if (m.list.length >= 9) m.list.shift();
+        m.list.push(G.ll(wx, wz)); m.nav = m.list.length - 1;
+        U.toast('📍 Marker ' + m.list.length + ' dropped. Follow the arrow!');
+      }
+      changed();
+    }
+    let down = null;
+    cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!down.moved && Math.hypot(dx, dy) < 6) return;
+      down.moved = true; c.x -= dx / fmScale; c.z -= dy / fmScale; down.x = e.clientX; down.y = e.clientY; draw();
+    });
+    cv.addEventListener('pointerup', e => { if (down && !down.moved) { const r = cv.getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top); } down = null; });
+    cv.addEventListener('wheel', e => { e.preventDefault(); fmScale = Math.max(0.12, Math.min(3, fmScale * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); draw(); }, { passive: false });
+    ov.el.querySelector('.cft-fm-btns').addEventListener('click', e => {
+      const b = e.target.closest('[data-fm]'); if (!b) return;
+      const a = b.dataset.fm;
+      if (a === 'close') return ov.close();
+      if (a === 'in') fmScale = Math.min(3, fmScale * 1.5);
+      if (a === 'out') fmScale = Math.max(0.12, fmScale / 1.5);
+      if (a === 'me') { c.x = G.W.player.pos.x; c.z = G.W.player.pos.z; }
+      if (a === 'clear') { const m = G.marks(); m.list.length = 0; m.nav = null; return changed(); }
+      draw();
+    });
+    window.addEventListener('resize', draw);
+    U.fullMap.tap = tap; U.fullMap.ov = ov;   // for tests
+    requestAnimationFrame(draw);
+    return ov;
+  };
   VIEWS.me = function () {
     const s = save(), lv = G.level(), a = G.xpAt(lv), b = G.xpAt(lv + 1), sum = window.CFTGame.summary(s);
     const eq = D.WEAR_SLOTS.map(x => { const w = G.wornIn(x.id); return '<button type="button" class="cft-slot' + (w ? '' : ' empty') + '" data-act="wardrobe" data-id="' + x.id + '"><span>' + (w ? w.e : x.e) + '</span><small>' + esc(w ? w.n : x.n) + '</small></button>'; }).join('');
@@ -1243,7 +1309,7 @@ function create(G, root) {
     const v = G.stunt.summary();
     return '<div class="cft-pcard cft-aura"><b>🏁 Best stunt: ' + (v.best.pts ? v.best.pts.toLocaleString() + ' pts' : 'none yet') + '</b><span>' + (v.best.pts ? esc(v.best.name) : 'Get in a car and find a ramp') + ' · best air ' + v.bestAir + ' s</span>' +
       '<small>' + (v.inCar ? v.near + ' stunt spots around you right now (🔥 and 🌋 on the map).' : 'Get in any car (your own, or borrow a parked one with E) and ramps 🛹, MEGA ramps 🌋 and rings of fire 🔥 pop up along the streets.') + '</small></div>' +
-      '<div class="cft-sec"><h4>🕹️ How to do tricks</h4><p class="muted small">Drive over the blue arrows for a burst of speed, then off the ramp. In the air: <b>W / S</b> flip, <b>A / D</b> spin, <b>Space</b> barrel roll (on a phone: the stick and ⤒). Let go before you land and the car levels itself. Wheels down = it counts. Roof down = WIPEOUT. Space on the road = a little hop.</p>' +
+      '<div class="cft-sec"><h4>🕹️ How to do tricks</h4><p class="muted small">Drive over the blue arrows for a burst of speed, then off the ramp. In the air: <b>W / S</b> flip, <b>A / D</b> spin, <b>Space</b> barrel roll (on a phone: the stick and ⤒). Let go before you land and the car levels itself. Wheels down = it counts. Roof down = WIPEOUT. On the road: hold Space to drift (handbrake), Shift + Space for a little hop.</p>' +
       '<p class="muted small">Rings of fire hang where the arrows carry you. Land on the 🎯 for a bullseye. Mix tricks in one jump for a bigger multiplier, and launch again within a few seconds to keep a streak going.</p></div>' +
       '<div class="cft-sec"><h4>Stunts so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
   };

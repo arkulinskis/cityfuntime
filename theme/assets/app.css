@@ -1640,3 +1640,13 @@ anvil-dropzone { display: contents; }
 .cft-castb:active { transform: scale(.97); }
 .cft-castb:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
 .cft-castb.on { border-color: #6b4eff; background: rgba(107, 78, 255, .1); }
+
+/* ===== the full-screen map (2026-12-02, play-test 25): M or a click on the minimap; tap to drop markers */
+.cft-fmap-wrap { background: rgba(20, 16, 40, .55); z-index: 30; }
+.cft-fmap { position: absolute; inset: 12px; border-radius: 18px; overflow: hidden; border: 3px solid #1f1a3d; box-shadow: 4px 4px 0 #1f1a3d; background: #e6e2d9; }
+.cft-fmap canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.cft-fm-top { position: absolute; left: 12px; top: 12px; right: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; pointer-events: none; }
+.cft-fm-top b { background: #1f1a3d; color: #fff; border-radius: 999px; padding: 4px 12px; font-family: Fredoka, Nunito, system-ui; font-size: 1.05rem; }
+.cft-fm-top span { background: rgba(255, 255, 255, .92); color: #1f1a3d; border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: .85rem; }
+.cft-fm-btns { position: absolute; right: 12px; top: 12px; display: grid; gap: 8px; }
+.cft-fm-btns .cft-pbtn { width: 42px; height: 42px; }

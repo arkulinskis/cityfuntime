@@ -37,6 +37,7 @@ function newSave(o) {
     jobs: { day: 0, list: [] }, dyn: {}, stickers: {}, turf: {}, biz: {}, rel: {}, friends: {}, partner: null, engaged: false, married: false,
     kids: [], pets: [], counters: {}, metro: [], log: [], hourPaid: 0,
     fun: { hearts: 0, king: null, folk: {}, folkAt: {}, crushes: [], grudges: {}, feats: {} },  // street life (cft-fun.js)
+    marks: { list: [], nav: null },   // your map markers (the full-screen map, M)
     settings: { follow: { partner: true, kids: true, pets: true, friend: null }, quality: 'auto', sound: true },
   };
 }
@@ -539,7 +540,17 @@ function mount(root, opts) {
     dirty();
   }
   G.accept = accept;
-  G.track = id => { save.track = id; rt.pinGoal = null; dirty(); updateBeam(); };
+  G.track = id => { save.track = id; rt.pinGoal = null; if (save.marks) save.marks.nav = null; dirty(); updateBeam(); };
+  // Map markers (2026-12-02, play-test 25-26): save.marks.list [{lat, lon}] (numbered 1..9 in order), save.marks.nav =
+  // the one you're heading to. It outranks the tracked mission for the gold arrow; within 12 m you've arrived.
+  G.marks = () => save.marks || (save.marks = { list: [], nav: null });
+  function navGoal() {
+    const m = save.marks, mk = m && m.nav != null ? m.list[m.nav] : null;
+    if (!mk) return null;
+    const q = xz(mk);
+    if (dist(q, P()) < 12) { const n = m.nav + 1; m.nav = null; dirty(); U.toast('📍 You made it to marker ' + n + '!'); return null; }
+    return { x: q.x, z: q.z, label: 'Marker ' + (m.nav + 1), e: '📍', mark: true };
+  }
   G.abandon = id => {
     const m = getM(id);
     endStepRuntime(id);
@@ -2017,6 +2028,8 @@ function mount(root, opts) {
         return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
       if (step.do === 'sleep' && dist(homeSpot(), p) < 10) return { t: '😴 Sleep', fn: () => triggerStep(id) };
     }
+    // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
+    if (W.ride().mode === 'drive') return { t: '🚪 Get out', fn: () => G.toggleRide() };
     // people with missions
     let best = null, bd = 3.6;
     for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
@@ -2138,6 +2151,8 @@ function mount(root, opts) {
   function currentGoal() {
     if (rt.race) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1), e: '🏁' } : null; }
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
+    const nav = navGoal();
+    if (nav) return nav;
     const id = save.track;
     if (id && save.m[id] && save.m[id].s === 'active') return stepGoal(id);
     if (rt.pinGoal) {
