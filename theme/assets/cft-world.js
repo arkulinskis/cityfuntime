@@ -649,6 +649,10 @@ varying float vGL; varying vec2 vGUV;
   if (BUSH) { BUSH.forEach(g => SHARED.add(g)); SHARED.add(FLOWERS); }
   const shared = g => { SHARED.add(g); return g; };
   const propGeo = fn => { const m = new Merge(); fn(m); return shared(m.build()); };
+  // Cars, vans, taxis, buses: every car body is drawn at CAR_K (20% smaller since 2026-12-02, play-test). Parked-car
+  // geometry is scaled once here; W.vehicle scales its group; drive radii in D.VEHICLES and traffic spacing follow it.
+  const CAR_K = 0.8;
+  const carGeo = fn => propGeo(fn).scale(CAR_K, CAR_K, CAR_K);
 
   // ---- the decor layer (2026-11-18, "more colours, objects everywhere, fill the empty spaces"): colourful junk, plastic
   // wildlife and silly monuments on pavements, in parks and plazas, floating on the water, flags strung across side
@@ -942,10 +946,10 @@ varying float vGL; varying vec2 vGUV;
     box: propGeo(m => { m.box(0.5, 0.95, 0.44, 0x2b6cb0, 0, 0.62, 0); m.add(CYL8, 0x2b6cb0, 0, 1.08, 0, 0, 0, Math.PI / 2, 0.44, 0.5, 0.44); m.box(0.07, 0.3, 0.07, 0x33373f, -0.18, 0.15, 0); m.box(0.07, 0.3, 0.07, 0x33373f, 0.18, 0.15, 0); m.box(0.3, 0.05, 0.02, 0xf4f1ea, 0, 0.95, -0.23); }),
     // parked cars are white where the paint goes: each instance tints its own (glass and tyres are dark, so they stay dark).
     // car = three body styles (hatchback, saloon, SUV: e.sp says which), van = a panel van.
-    car: ['hatch', 'sedan', 'suv'].map(k => propGeo(m => carBody(m, k))),
-    van: propGeo(m => carBody(m, 'van')),
-    carLo: ['hatch', 'sedan', 'suv'].map(k => propGeo(m => carBox(m, CAR_SPEC[k], 0xffffff))),
-    vanLo: propGeo(m => carBox(m, CAR_SPEC.van, 0xffffff)),
+    car: ['hatch', 'sedan', 'suv'].map(k => carGeo(m => carBody(m, k))),
+    van: carGeo(m => carBody(m, 'van')),
+    carLo: ['hatch', 'sedan', 'suv'].map(k => carGeo(m => carBox(m, CAR_SPEC[k], 0xffffff))),
+    vanLo: carGeo(m => carBox(m, CAR_SPEC.van, 0xffffff)),
     sigPole: propGeo(m => { m.add(CYL, 0x33373f, 0, 2.0, 0, 0, 0, 0, 0.18, 4.0, 0.18); m.box(0.54, 1.56, 0.36, 0x1f2229, 0, 4.2, 0); m.box(0.7, 0.08, 0.5, 0xf2b134, 0, 5.02, 0); m.add(CYL, 0x1f2229, 0, 0.14, 0, 0, 0, 0, 0.44, 0.28, 0.44); }),
     sigLamp: shared(new THREE.SphereGeometry(0.19, 10, 8)),
     banner: propGeo(m => { m.box(0.05, 0.05, 1.0, 0x2a2e37, 0, 4.75, 0.52); m.box(0.05, 0.05, 1.0, 0x2a2e37, 0, 2.75, 0.52); m.box(0.05, 1.95, 0.88, 0xffffff, 0, 3.75, 0.6); m.box(0.055, 0.22, 0.88, 0xdddddd, 0, 2.95, 0.6); m.box(0.055, 0.22, 0.88, 0xdddddd, 0, 4.55, 0.6); }),
@@ -1076,6 +1080,7 @@ varying float vGL; varying vec2 vGUV;
   // Cars, buildings, streets and MEGA figments keep their size. Gameplay distances (speed, reach, radius) are in metres.
   const CHAR_K = 0.7, CAM_DIST = 7.5 * 0.75;
   W.CHAR_K = CHAR_K;
+  W.CAR_K = CAR_K;
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
   const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0 };
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
@@ -4549,7 +4554,7 @@ varying float vGL; varying vec2 vGUV;
       lm.box(Wd * 0.2, 0.12, 0.05, 0xff2a2a, -Wd * 0.32, base + H * 0.6, L / 2 + 0.02); lm.box(Wd * 0.2, 0.12, 0.05, 0xff2a2a, Wd * 0.32, base + H * 0.6, L / 2 + 0.02);
       if (kind === 'police') { lm.box(0.3, 0.14, 0.2, 0xff3b30, -0.22, base + H + cabH + 0.12, cabZ); lm.box(0.3, 0.14, 0.2, 0x3b82f6, 0.22, base + H + cabH + 0.12, cabZ); }
       const g0 = new THREE.Group(); g0.add(m.mesh(), new THREE.Mesh(lm.build(), MAT.glow));
-      g0.userData = { kind: 'vehicle', vkind: kind };
+      g0.userData = { kind: 'vehicle', vkind: kind }; g0.scale.setScalar(CAR_K);
       return g0;
     }
     else { // realistic cars, taxis, police cars, vans, the ice cream truck and buses
@@ -4578,7 +4583,7 @@ varying float vGL; varying vec2 vGUV;
         if (silly === 'suitcases') { const cs = [0x2b6cb0, 0xe8453c, 0x2f9e6e, 0xf2b134, 0x7b52c7]; for (let k = 0; k < 5; k++) m.box(0.75 - k * 0.08, 0.32, 0.5, cs[k], (k % 2 ? 0.08 : -0.06), y + 0.17 + k * 0.32, cz + (k % 3 - 1) * 0.08, 0, (k % 2 ? 0.25 : -0.2), 0); }
       }
       const g0 = new THREE.Group(); g0.add(m.mesh(), new THREE.Mesh(lm.build(), MAT.glow));
-      g0.userData = { kind: 'vehicle', vkind: kind, silly: silly || null };
+      g0.userData = { kind: 'vehicle', vkind: kind, silly: silly || null }; g0.scale.setScalar(CAR_K);
       return g0;
     }
     const mesh = m.mesh(); const g = new THREE.Group(); g.add(mesh);
@@ -4821,7 +4826,7 @@ varying float vGL; varying vec2 vGUV;
     }
   }
   W.swinging = () => swingT > 0;
-  const SMALL_RIDE = { skateboard: 1, kickscooter: 1, bike: 1, moped: 1 };   // sized to the rider (CHAR_K); cars stay full size
+  const SMALL_RIDE = { skateboard: 1, kickscooter: 1, bike: 1, moped: 1 };   // sized to the rider (CHAR_K); cars are CAR_K (W.vehicle)
   function applyRidePose() {
     if (!body) return;
     const k = ride.kind;
@@ -5596,7 +5601,7 @@ varying float vGL; varying vec2 vGUV;
     const q = segPoint(a);
     obj.position.set(q.x, q.y, q.z); obj.rotation.y = Math.atan2(-q.ux, -q.uz);
     scene.add(obj);
-    life.cars.push({ a, obj, kind, len: kind === 'bus' ? 7.6 : kind === 'truck' || kind === 'van' ? 4.8 : 4.1, speed: 0, max: (kind === 'bus' || kind === 'truck' ? 6 : kind === 'sports' ? 11 : 7.5) + Math.random() * 4, honk: 0 });
+    life.cars.push({ a, obj, kind, len: (kind === 'bus' ? 7.6 : kind === 'truck' || kind === 'van' ? 4.8 : 4.1) * CAR_K, speed: 0, max: (kind === 'bus' || kind === 'truck' ? 6 : kind === 'sports' ? 11 : 7.5) + Math.random() * 4, honk: 0 });
   }
   function spawnFlock() {
     const p = randomWalkSpot(player.pos.x, player.pos.z, 25, 110, (x, z, sg) => !sg.car);

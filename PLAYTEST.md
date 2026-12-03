@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 22. (traffic/cars) "make cars 20% smaller in size" → CAR_K = 0.8 in cft-world: traffic (taxis, vans, buses, ice cream truck, police), the car you drive and parked cars (instanced + loose) all drawn 20% smaller; drive radii in D.VEHICLES 1.0/1.1 → 0.8/0.9, traffic spacing scaled.
 - [x] 21. (tests) the street-life suite sometimes froze the page → the announcer's "never the same praise twice" retry loop spun forever when Math.random was stubbed (tests); now picks without a loop. Test harness: CFT_PROGRESS=<file> logs each check as it happens, ?noperf=1 keeps the quality governor out of software-rendered tests.
 - [x] 20. (performance) "the app seems heavier, framerate issues" → quality governor (resolution, shadow refresh, shadow reach, AO, grass, crowd step down under 45 fps and back up over 57), realistic people culled off-screen / far, far map squares stop casting shadows, small props and decor near-only: 6.1 M -> 4.4 M triangles, 912 -> 577 draw calls at full quality.
 - [x] 19. (story) "first 3 minutes: no achievements yet" → no achievements, discoveries, level-up or "done" banners while the fever dream runs.
