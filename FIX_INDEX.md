@@ -33,7 +33,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Figment models (animated monsters) | "ghost too big", "wrong monster for X" | cft-world `MON_MODELS`, `MON_H`, `monModel`, `W.animateMonster` | tools/monster_models.py | --gfx / --monsters |
 | Walking, sprint, jump | "too slow", "jump feels floaty" | cft-world `updatePlayer` | `D.WALK`, `GRAV` | --hero |
 | Camera | "camera too close / clips walls" | cft-world `updateCamera` | `cam` in create | --heroshots |
-| Rides, driving | "car turns badly", "bike too fast" | cft-world `updatePlayer` (drive branch), cft-game `setRide` `G.toggleRide` | `D.VEHICLES` | --hero |
+| Rides, driving, handbrake drift, getting out | "car turns badly", "bike too fast", "drift too slidey", "E doesn't get me out" | cft-world `updatePlayer` (drive branch: `hb` handbrake, grip block with `player.moveYaw` / `sliding`), cft-game `setRide` `G.toggleRide`, `findInteraction` ("🚪 Get out") | `D.VEHICLES`, `D.TUNE.stunt` drift* + regrip | --hero |
 | Borrowed cars | "can't borrow", "park spot wrong" | cft-hero `H.borrow` `H.park`, cft-world `W.borrowable` `W.borrowCar` `W.parkCar`, cft-game `findInteraction` | | --hero |
 | Smashing things | "lamp needs too many hits", "debris weird", "hydrant" | cft-world `W.hitProp` `debris` `updateSmash` `W.propNear`, cft-fun `smashProp` | `D.TUNE.smash` | --hero |
 | Fighting: monster attacks | "can't see it coming", "hits too hard" | cft-fun `windUp` `teleTick` `strike` `touch` `updateMonsters` | `D.TUNE.combat`, `D.MONSTERS` | --combat --hero |
@@ -49,8 +49,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Compliments, flirts, fans, gifts | "too often", "line is weird" | cft-hero `compliment` `startFan` `updateFan` `giveGift` `H.tick` | `D.TUNE.hype`, lines in `D.HYPE` | --hero |
 | Swagger, main character mode | "fills too fast", "mode too short" | cft-hero `swag` `mainMode` `H.event` | `D.TUNE.hype.swag`, `mainSecs` | --hero |
 | Mission letters, pointers | "pointer covers HUD", "letter wrong" | cft-hero `updateBlips3D` `updatePointers` `letterOf`, CSS `.cft-blip` | | --heroshots |
-| Minimap / big map | "markers clutter", "edge arrows" | cft-ui `minimapData`, cft-world `W.drawMinimap` `W.drawMap` | | --shots |
-| Gold arrow, quest card | "arrow points wrong" | cft-game `currentGoal` `updateArrow` `stepGoal`, cft-ui `U.hud` (quest card) | | --hero |
+| Minimap / big map / full-screen map + markers | "markers clutter", "edge arrows", "can't drop a marker" | cft-ui `minimapData` (marks: pink = heading there, `line`), `bigMapData`, `U.fullMap` (M, minimap click; `tap`), cft-world `W.drawMinimap` (dashed line) `W.drawMap`; cft-game `G.marks` `navGoal`, save.marks | | --shots |
+| Gold arrow, quest card | "arrow points wrong" | cft-game `currentGoal` (order: race > chase > map marker `navGoal` > tracked mission > pin > nearest giver) `updateArrow` `stepGoal`, cft-ui `U.hud` (quest card, marker card) | | --hero |
 | Missions: text, rewards, order | "typo", "reward too small", "unlocks too early" | cft-content `M(...)` / `S(...)` (search the id or title) | reward / req in the entry | content_check |
 | Missions: step logic | "step doesn't complete" | cft-game `updateMissions` `triggerStep` `talkTo` `completeMission` `beginStep` | | gametest (full) |
 | Quests page "???" | "shows too much / too little" | cft-kit `mystery` + `quests` view | | ui_test |
