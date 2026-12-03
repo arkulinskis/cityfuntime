@@ -1642,8 +1642,8 @@ anvil-dropzone { display: contents; }
 .cft-castb.on { border-color: #6b4eff; background: rgba(107, 78, 255, .1); }
 
 /* ===== the full-screen map (2026-12-02, play-test 25): M or a click on the minimap; tap to drop markers */
-.cft-fmap-wrap { background: rgba(20, 16, 40, .55); z-index: 30; }
-.cft-fmap { position: absolute; inset: 12px; border-radius: 18px; overflow: hidden; border: 3px solid #1f1a3d; box-shadow: 4px 4px 0 #1f1a3d; background: #e6e2d9; }
+.cft-fmap-wrap { background: #e6e2d9; z-index: 30; }
+.cft-fmap { position: fixed; inset: 0; overflow: hidden; background: #e6e2d9; }   /* edge to edge, the whole window */
 .cft-fmap canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
 .cft-fm-top { position: absolute; left: 12px; top: 12px; right: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; pointer-events: none; }
 .cft-fm-top b { background: #1f1a3d; color: #fff; border-radius: 999px; padding: 4px 12px; font-family: Fredoka, Nunito, system-ui; font-size: 1.05rem; }

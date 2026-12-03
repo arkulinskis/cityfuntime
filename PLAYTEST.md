@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 27. (map) "map is not full screen" → the map fills the whole window edge to edge (no frame), and the phone's Map app opens it too (it used to open the small phone map), as do M and a click on the minimap.
 - [x] 26. (gold arrow) "arrow on the head should point there if that marker is above a mission in relevance" → the marker you're heading to outranks the tracked mission (currentGoal: race > chase > marker > mission > pin > nearest giver); the quest card says "📍 Marker N · then back to <mission>"; within 12 m you've arrived and the arrow goes back to the mission; tracking a mission clears the marker. (commit 3d0ebbe)
 - [x] 25. (map) "full screen map with markers and navigate to them... general direction on the minimap" → U.fullMap (M or a click on the minimap): drag to pan, wheel / ＋ － to zoom, ◎ back to you, 🗑️ clear; tap the map = numbered marker you head to, tap a marker = head there, tap it again = remove (up to 9, saved in save.marks); the minimap shows it pink with a dashed line from you and an edge arrow. Minimap zoom stays on its ± button. (commit 3d0ebbe)
 - [x] 24. (driving) "if E gets you in E can get you out" → in any car (borrowed or your own) E shows "🚪 Get out" (after mission actions like starting a race, before talking). (commit 3d0ebbe)

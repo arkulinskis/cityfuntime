@@ -60,7 +60,8 @@ window.__boroOut = []; window.__boroDone = false;
     // achievements and the map
     ok(G.D.RPG.ACH.some(a => a.k === 'boros'), 'borough achievements exist: ' + G.D.RPG.ACH.filter(a => a.k === 'boros').map(a => a.n).join(', '));
     U.phone('map'); await sleep(600);
-    ok(!!document.querySelector('[data-bigmap]'), 'big map opens with the borough names drawn');
+    { const cv = document.querySelector('.cft-fmap canvas'), r = cv && cv.getBoundingClientRect();
+      ok(!!cv && r.width >= innerWidth - 2 && r.height >= innerHeight - 2, 'the phone Map app opens the full-screen map (' + (r ? Math.round(r.width) + 'x' + Math.round(r.height) : 'none') + ' of ' + innerWidth + 'x' + innerHeight + ')'); }
     U.closeAll();
   } catch (e) { ok(false, 'exception: ' + (e && e.stack || e)); }
   window.__boroDone = true;

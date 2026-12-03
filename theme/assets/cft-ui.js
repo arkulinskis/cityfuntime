@@ -1012,6 +1012,7 @@ function create(G, root) {
   ];
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
+    if (app === 'map') { if (phoneOv) phoneOv.close(); return U.fullMap(); }   // the map is always the full-screen one (2026-12-02)
     if (phoneOv) { if (app) render(app); return; }
     phoneOv = overlay('<div class="cft-phone"><div class="cft-phone-top"><button type="button" class="cft-pbtn" data-home>⌂</button><b data-ptitle>Phone</b><span class="cft-pmoney" data-pmoney></span><button type="button" class="cft-pbtn" data-close>✕</button></div><div class="cft-phone-body" data-pbody></div></div>',
       'cft-phone-wrap', { dismiss: true, onclose: () => { phoneOv = null; G.dirty(); } });
@@ -1024,6 +1025,7 @@ function create(G, root) {
   };
   function render(app) {
     if (!phoneOv) return;
+    if (app === 'map') { phoneOv.close(); U.fullMap(); return; }   // the phone's Map app opens the full-screen map
     phoneApp = app;
     const s = save(), body = phoneOv.el.querySelector('[data-pbody]');
     phoneOv.el.querySelector('[data-ptitle]').textContent = app ? APPS.find(a => a[0] === app)[2] : '📱 ' + s.name + '\'s phone';
