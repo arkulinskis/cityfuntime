@@ -1028,6 +1028,13 @@ importantly the face. Put graffiti on 10% of buildings."
   answer, the world asks `tile_backup` (server_code/Tiles.py; cap 3,000 MB; Admin > Map backup).
 
 ## Gotchas
+
+- **Characters are drawn at 70% (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel
+  bigger").** One knob, `CHAR_K` in cft-world.js (also `W.CHAR_K`, `W.charH(h)`): people, animals, figments (not MEGA),
+  critters/brainrot and the small rides (skateboard, scooter, bike, moped) shrink; cars, buildings, streets stay. The follow
+  camera sits at `CAM_DIST` (7.5 x 0.75) aiming at `1.6 * CHAR_K`; cars keep their old camera. Anything new placed at a
+  body height (a shot origin, a tag over a head, a hit box) must use `W.charH(1.4)` etc., never a bare 1.4. Gameplay numbers
+  (walk/sprint speed, reach, collision radius, jump) were left in metres on purpose.
 - **"Start over" (Settings > reset)** goes through cft-kit.js `mountGame` onReset: it sets `CFT.wiping` (persist/push
   do nothing), destroys the game, then `CFT.reset()` (removes this user's save, the guest save, photos and dex pictures
   on this device + server `reset_save`), then reloads. Order matters: the game's destroy() makes a last "exit" save, which

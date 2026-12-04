@@ -450,6 +450,8 @@ python tools/check.py                                   # node --check, asset ha
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** the gold mission arrow floats at `0.9 + 1.7 * W.CHAR_K` over you on foot (3.3 in a car); turf name tags and `!` marks use `1.75 * W.CHAR_K` + a gap.
+
 **Add a save field**: add it with its default to `newSave` (~L28). `migrate` copies missing **top-level** keys from `newSave`, so old saves get it automatically; a new key **inside** an existing object (`stats`, `settings`, `fun`...) is not filled except `stats` (numbers) and `settings` / `settings.follow` (merged) — add explicit code to `migrate` for anything else. Module state belongs in that module's own `save.<module>` and its `st()`. Remember the 400k-character server cap and that `server_code/DemoData.py` `demo_save` builds partial saves that rely on `migrate`. Renaming or moving a field always needs a `migrate` step (see `migrateWear` for the pattern).
 
 **Add a step type**: `beginStep` (setup + `ms.tg`), `updateMissions` (passive completion) and/or `triggerStep` + `findInteraction` (interactive), `stepGoal` (arrow), `stepIcon`, `G.stepText` (HUD), cft-kit `stepLabel` (Quests page), and teach `tools/live/content_check.mjs` about it. Add a gametest check.
@@ -495,3 +497,5 @@ Pitfalls:
 `castLook(id)`: a story character without an Actor Troop model (or the giver whose model you took) gets the closest
 realistic townsperson (`W.crowdFor(look, type, { match: true })`, see cft-world). `makeCastObj` builds your kids with
 `W.realPerson(look, 'kid')`; the crew bosses (turf scenes, the chase) with `W.realPerson`.
+
+`G.dreaming()` (2026-11-27): true during the opening's fever dream; `doSave` writes nothing then (see cft-camp).

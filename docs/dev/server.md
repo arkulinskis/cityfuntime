@@ -155,7 +155,7 @@ never comes back by itself; `state()` → `"never" | "loaded" | "removed"`; `cou
 ### Lifetime access (`Lifetime.py`, `lifetime_config.py`)
 
 `Lifetime.py` is the same file in every app (from `APP_MAKER/template-forms`; do not edit it here). It sells one $34
-payment through Stripe Checkout and is **off** until the App Secret `stripe_secret_key` is set: then `Lifetime.unlocked`
+payment through Stripe Checkout and is **off** until the App Secret `stripe_secret_key` is set: while it is off, `Lifetime.unlocked`
 is True for everyone and nothing changes. Public: `lifetime_status`, `lifetime_confirm`, the webhook
 `/_/api/lifetime/stripe`; signed in: `lifetime_checkout`; admin: `admin_lifetime`, `admin_lifetime_settings`,
 `admin_lifetime_action`, `admin_lifetime_grant` (Admin -> Overview -> "Lifetime sales ($34)"). Nothing in the game is

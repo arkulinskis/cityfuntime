@@ -378,7 +378,7 @@ function attach(G, api) {
     const line = fill(pick(HY.borrow));
     if (by) { W.holdPed(by, 2.5, 'wave'); W.say(by.obj, line, 3); }
     H.ticker(line, 'The owner', '🔑');
-    H.word('🚗 NICE RIDE!', 'mint', 'Drive into things to smash them · V to park');
+    H.word('🚗 NICE RIDE!', 'mint', 'Drive into things to smash them · E or V to get out');
     G.sfx.pick && G.sfx.pick();
     return true;
   };

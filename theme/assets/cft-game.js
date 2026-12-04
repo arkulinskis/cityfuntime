@@ -37,6 +37,7 @@ function newSave(o) {
     jobs: { day: 0, list: [] }, dyn: {}, stickers: {}, turf: {}, biz: {}, rel: {}, friends: {}, partner: null, engaged: false, married: false,
     kids: [], pets: [], counters: {}, metro: [], log: [], hourPaid: 0,
     fun: { hearts: 0, king: null, folk: {}, folkAt: {}, crushes: [], grudges: {}, feats: {} },  // street life (cft-fun.js)
+    marks: { list: [], nav: null },   // your map markers (the full-screen map, M)
     settings: { follow: { partner: true, kids: true, pets: true, friend: null }, quality: 'auto', sound: true },
   };
 }
@@ -133,9 +134,9 @@ function mount(root, opts) {
   // Real tracks streamed by ArkMusic (web/pages/_arkmusic.html): a playlist picked from the game clock and
   // whether you're driving, checked every few seconds. Settings > Music turns it off (save.settings.music).
   const MUSIC = {
-    day: ['dont-stress-out', 'cosmic', 'my-love-for-you', 'bright-road'],
-    night: ['high-notes', 'never-morning', 'cosmic'],
-    drive: ['midwest-western', 'how-do-you-love'],
+    day: ['dont-stress-out', 'cosmic', 'my-love-for-you', 'bright-road', 'a-boy-and-his-friends', 'gaming-of-the-shrew', 'game-time', 's-equals-zero'],
+    night: ['high-notes', 'never-morning', 'cosmic', 'a-moment', 'coming-home'],
+    drive: ['midwest-western', 'how-do-you-love', 'vortex', 'in-rogue', 'game-on-astronic', 'the-game-is-on'],
   };
   let musicT = 0, musicMood = '';
   function music(dt) {
@@ -539,7 +540,17 @@ function mount(root, opts) {
     dirty();
   }
   G.accept = accept;
-  G.track = id => { save.track = id; rt.pinGoal = null; dirty(); updateBeam(); };
+  G.track = id => { save.track = id; rt.pinGoal = null; if (save.marks) save.marks.nav = null; dirty(); updateBeam(); };
+  // Map markers (2026-12-02, play-test 25-26): save.marks.list [{lat, lon}] (numbered 1..9 in order), save.marks.nav =
+  // the one you're heading to. It outranks the tracked mission for the gold arrow; within 12 m you've arrived.
+  G.marks = () => save.marks || (save.marks = { list: [], nav: null });
+  function navGoal() {
+    const m = save.marks, mk = m && m.nav != null ? m.list[m.nav] : null;
+    if (!mk) return null;
+    const q = xz(mk);
+    if (dist(q, P()) < 12) { const n = m.nav + 1; m.nav = null; dirty(); U.toast('📍 You made it to marker ' + n + '!'); return null; }
+    return { x: q.x, z: q.z, label: 'Marker ' + (m.nav + 1), e: '📍', mark: true };
+  }
   G.abandon = id => {
     const m = getM(id);
     endStepRuntime(id);
@@ -1181,9 +1192,9 @@ function mount(root, opts) {
         obj.position.set(s.x, W.surfaceAt(s.x, s.z), s.z);
         obj.rotation.y = st.yaw; obj.userData.standYaw = st.yaw;
         const nm = W.label(e + ' ' + name, { size: 34, height: 0.5, bg: 'rgba(255,255,255,.92)', fg: '#1f1a3d', border: '#1f1a3d' });
-        nm.position.y = 2.35 / (obj.scale.y || 1); obj.add(nm);
+        nm.position.y = (0.6 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(nm);
         const mark = W.label('!', { bg: '#ffc21f', fg: '#1f1a3d', size: 60, height: 0.9, border: '#1f1a3d', depthTest: false });
-        mark.position.y = 3.2 / (obj.scale.y || 1); obj.add(mark);
+        mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(mark);
         W.scene.add(obj);
         rt.actors.set(key, { key, obj, x: s.x, z: s.z, who: s.who, turf: s.turf, nm, mark, phase: Math.random() * 6, slot, fixed: st.onStreet });
       }
@@ -1201,7 +1212,7 @@ function mount(root, opts) {
           if (a.markTxt !== txt) {
             a.obj.remove(a.mark);
             a.mark = W.label(txt, { bg: txt === '!' ? '#ffc21f' : '#ffffff', fg: '#1f1a3d', size: 60, height: 0.9, border: '#1f1a3d', depthTest: false });
-            a.mark.position.y = 3.2 / (a.obj.scale.y || 1); a.obj.add(a.mark); a.markTxt = txt;
+            a.mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1); a.obj.add(a.mark); a.markTxt = txt;
           }
         }
       }
@@ -1216,7 +1227,7 @@ function mount(root, opts) {
       }
       a.nm.visible = d < 45 && !W.cine;   // no name tags or ! marks in the shot
       if (a.mark && a.markShow !== undefined) a.mark.visible = a.markShow && !W.cine;
-      if (a.mark) { a.mark.position.y = 3.2 / (a.obj.scale.y || 1) + Math.sin(rt.t * 3 + a.phase) * 0.12; const s = Math.max(0.9, d / 30); a.mark.scale.set(0.9 * s * a.mark.material.map.userData.aspect, 0.9 * s, 1); }
+      if (a.mark) { a.mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1) + Math.sin(rt.t * 3 + a.phase) * 0.12; const s = Math.max(0.9, d / 30); a.mark.scale.set(0.9 * s * a.mark.material.map.userData.aspect, 0.9 * s, 1); }
     }
   }
 
@@ -2017,6 +2028,8 @@ function mount(root, opts) {
         return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
       if (step.do === 'sleep' && dist(homeSpot(), p) < 10) return { t: '😴 Sleep', fn: () => triggerStep(id) };
     }
+    // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
+    if (W.ride().mode === 'drive') return { t: '🚪 Get out', fn: () => G.toggleRide() };
     // people with missions
     let best = null, bd = 3.6;
     for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
@@ -2131,13 +2144,15 @@ function mount(root, opts) {
     const p = P(), g = rt.goal;
     rt.arrow.visible = !!g;
     if (!g) return;
-    rt.arrow.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 2.6) + Math.sin(rt.t * 4) * 0.06, p.z);
+    rt.arrow.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 0.9 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 4) * 0.06, p.z);
     rt.arrow.rotation.y = Math.atan2(-(g.x - p.x), -(g.z - p.z));
     g.d = Math.hypot(g.x - p.x, g.z - p.z);
   }
   function currentGoal() {
     if (rt.race) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1), e: '🏁' } : null; }
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
+    const nav = navGoal();
+    if (nav) return nav;
     const id = save.track;
     if (id && save.m[id] && save.m[id].s === 'active') return stepGoal(id);
     if (rt.pinGoal) {
@@ -2156,8 +2171,13 @@ function mount(root, opts) {
   // ------------------------------------------------------------------ saving
   function dirty(now) { rt.dirtyT = now ? 0.1 : Math.max(rt.dirtyT, 0) || 4; if (now) rt.dirtyT = 0.1; }
   G.dirty = dirty;
+  // The fever dream (the opening's three minutes, 2026-11-27, the user: "let's not save anything they do at that point"):
+  // nothing is written while it runs. Closing the game mid-dream comes back to the life as it was before it (the dream
+  // starts again). G.dreaming() is also read by the achievement / banner gates (cft-rpg tick, cft-ui U.banner).
+  G.dreaming = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());
   function doSave(reason) {
     if (!save || !W || state === 'start') return;
+    if (G.dreaming()) return;
     const p = P(), a = ll(p.x, p.z);
     save.pos = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, yaw: Math.round(W.player.face * 100) / 100 };
     save.updated = Date.now();

@@ -100,6 +100,14 @@ window.__heroOut = []; window.__heroDone = false;
       const b0 = c('borrowed');
       H.borrow(pc);
       ok(W.ride().mode === 'drive' && !!H.borrowed && c('borrowed') === b0 + 1 && !W.carAt(pc.x, pc.z, 0.2), 'borrowed it: driving, and its parking spot is empty');
+      // the handbrake (2026-12-02, play-test 23): Space held on the road slides the car, letting go grips again, no hop
+      { const slip = () => Math.abs(Math.atan2(Math.sin(W.player.heading - W.player.moveYaw), Math.cos(W.player.heading - W.player.moveYaw)));
+        W.controls.enabled = true; W.player.speed = 16; W.input.hold = true; W.input.jump = true; W.input.r = 1;
+        let mx = 0; for (let i = 0; i < 20; i++) { sim(1); mx = Math.max(mx, slip()); }
+        const hopped = !!W.carAir();
+        W.input.hold = false; W.input.r = 0; sim(40);
+        ok(mx > 0.2 && slip() < 0.06 && !hopped && !W.carAir(), 'Space held on the road drifts (slide ' + mx.toFixed(2) + ' rad, then ' + slip().toFixed(2) + '), no hop');
+        W.player.speed = 0; sim(2); }
       // drive into something
       // up to three tries: a wall or a parked car can stop the run-up
       const cs0 = c('carsmash'); let t = null;
@@ -115,7 +123,30 @@ window.__heroOut = []; window.__heroDone = false;
       W.player.speed = 0;
       G.toggleRide();
       ok(W.ride().mode === 'foot' && !H.borrowed && !!W.borrowable(pp.x, pp.z, 4), 'V parks it: on foot, and the car waits at the kerb to be borrowed again');
+      // E gets you out as it got you in (2026-12-02, play-test 24)
+      const pc2 = W.borrowable(pp.x, pp.z, 4);
+      if (pc2) { H.borrow(pc2); sim(2); G.rt.busy = false; G.interact(); sim(2);
+        ok(W.ride().mode === 'foot' && !H.borrowed && G.rt.interact && G.rt.interact.t === '🚪 Get out', 'E in the car: "🚪 Get out", on foot, car parked'); }
+      else ok(false, 'no parked car to try E with');
     } else ok(false, 'no parked car near the test spot');
+
+    // ---------- the full-screen map: tap = a marker you head to, it outranks the tracked mission (2026-12-02, play-test 25-26)
+    { U.closeAll(); const m = G.marks(); m.list.length = 0; m.nav = null;
+      const ov = U.fullMap(); await sleep(150);
+      const cv = document.querySelector('.cft-fmap canvas');
+      ok(!!ov && !!cv && cv.width > 100, 'the full-screen map opens (M / minimap click)');
+      if (cv) {
+        const r = cv.getBoundingClientRect();
+        U.fullMap.tap(r.width / 2 + 120, r.height / 2);
+        ok(m.list.length === 1 && m.nav === 0, 'tapping the map drops marker 1 and heads there');
+        ov.close(); G.rt.goalDirty = true; sim(3);
+        const goal = G.currentGoal();
+        ok(!!goal && goal.mark && goal.label === 'Marker 1', 'the gold arrow points at the marker before any mission (' + (goal && goal.label) + ')');
+        const ov2 = U.fullMap(); await sleep(100); U.fullMap.tap(r.width / 2 + 120, r.height / 2);
+        ok(m.list.length === 0 && m.nav === null, 'tapping the marker you head to removes it');
+        ov2.close();
+      }
+    }
 
     // ---------- Tom Hearton's: the name, the chain, the made-up ones
     const tim = { name: 'Tim Hortons', kind: 'cafe' }; W.placeFix(tim);

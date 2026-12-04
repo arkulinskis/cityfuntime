@@ -207,9 +207,9 @@ D.VEHICLES = {
   kickscooter: { mode: 'ride', walk: 10.5, run: 15, jump: 0, radius: 0.4, color: 0x3aa6b9 },
   bicycle: { mode: 'ride', kind: 'bike', walk: 12.5, run: 18, jump: 0, radius: 0.5, color: 0x2f9e6e },
   moped: { mode: 'drive', walk: 17, run: 23.5, radius: 0.6, turn: 2.6, accel: 9, color: 0x7fd1c7 },
-  car: { mode: 'drive', walk: 21, run: 30, radius: 1.0, turn: 2.0, accel: 11, color: 0xf2b134 },
-  suv: { mode: 'drive', walk: 21, run: 29, radius: 1.1, turn: 1.8, accel: 10, color: 0x2b6cb0 },
-  sports: { mode: 'drive', walk: 28, run: 44, radius: 1.0, turn: 2.2, accel: 17, color: 0xe8453c },
+  car: { mode: 'drive', walk: 21, run: 30, radius: 0.8, turn: 2.0, accel: 11, color: 0xf2b134 },
+  suv: { mode: 'drive', walk: 21, run: 29, radius: 0.9, turn: 1.8, accel: 10, color: 0x2b6cb0 },
+  sports: { mode: 'drive', walk: 28, run: 44, radius: 0.8, turn: 2.2, accel: 17, color: 0xe8453c },
 };
 D.WALK = { walk: 8.4, run: 15.5 };  // 2026-11-17: "the character needs to move faster by default" (was 6.2 / 12.5)
 
@@ -1744,7 +1744,7 @@ D.RPG.ACH.push(
 );
 S('s-stunts', 'Hold My Juice Box', 'kai', 'park', { m: ['c1-couch'], lvl: 2 }, ['Kai: You know what this city is missing? RAMPS. So I put some up. And rings of fire. Don\'t tell anyone.',
   'Kai: Get in a car (your own, or borrow a parked one with E). The ramps pop up when you do. Hit the blue arrows, fly, and in the air: W or S to flip, A or D to spin, Space to barrel roll. Wheels DOWN when you land.'],
-  [{ do: 'count', key: 'stunts', n: 3, text: 'Land 3 car stunts: launch off a ramp (or hop with Space), do a trick, land on four wheels' },
+  [{ do: 'count', key: 'stunts', n: 3, text: 'Land 3 car stunts: launch off a ramp (or hop with Shift + Space), do a trick, land on four wheels' },
    { do: 'count', key: 'firerings', n: 1, text: 'Drive through a ring of fire 🔥 (they hang over the ramps and stand in fire alleys)' }],
   ['Kai: You flew THROUGH FIRE. In a car. I am going to tell my grandchildren about you.'], { money: 250, xp: 500, stats: { cred: 2, style: 1 }, rel: { kai: 10 } });
 S('s-mega', 'Send It', 'kai', 'park', { m: ['s-stunts'], lvl: 4 }, ['Kai: Okay, small ramps are for babies. There are MEGA ramps 🌋 out there now. Three rings of fire, one after another.',
@@ -1935,7 +1935,9 @@ D.TUNE = {
     count: 7, countLow: 4,        // stunt courses kept around you while you drive
     minD: 45, maxD: 260, dropD: 420, apart: 70,   // where courses pop up (m), when far ones go, how far apart they stay
     airG: 0.6,                    // gravity in the air (x normal): floatier = more time for tricks
-    hop: 7.5,                     // Space on the ground: a little hop (m/s up)
+    hop: 7.5,                     // Shift + Space on the ground: a little hop (m/s up)
+    driftTurn: 1.8, driftGrip: 1.3, regrip: 7,   // Space held on the road = handbrake (2026-12-02): turn x, how fast the slide catches up (/s), grip back after
+    driftBrake: 0.45, driftMin: 4,  // handbrake slows you this much (/s); below this speed (m/s) Space does nothing
     flipRate: 8.4, spinRate: 7.4, rollRate: 10.5,   // trick speeds (radians per second): a flip takes about 0.75 s
     landTol: 0.75, spinTol: 0.8,  // how crooked a landing can be and still count (radians)
     assist: 2.2,                  // let go of the keys and the car levels itself out this fast

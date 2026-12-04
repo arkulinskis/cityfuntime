@@ -136,7 +136,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 
 | Name | Signature | What it does | Called by |
 |---|---|---|---|
-| `W.person` (~L2985) | `(look?, npc?) -> Group` | A person; `userData` has `body, head, legL/R, kneeL/R, armL/R, elbowL/R, handL/R, kind:'person', kid, shield` | fun, game |
+| `W.person` (~L2985) | `(look?, npc?) -> Group` | A person, scaled `look.h * CHAR_K`; `userData` has `body, head, legL/R, kneeL/R, armL/R, elbowL/R, handL/R, kind:'person', kid, shield` | fun, game |
 | `W.randomLook` (~L2891), `W.isKid`, `W.SILLY`, `W.HAIR_STYLES` | | Random look from a seed; child test (`h < KID_H`) | fun, game, chaos |
 | `W.animate` (~L3169) | `(fig, speed, dt, pose?)` | Resets every joint, then walk/run/idle or a pose: sit, ground, ride, pedal, air, wave, dance (and others in the function) | chaos, cine, fun, game, hero |
 | `W.mouth` (~L3265) | `(fig, 0..1)` | Talking mouth for cut-scenes | cine |
@@ -369,9 +369,10 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `NAME_MAX`, `NAME_CAP` | 160, 0.56 | street-name texture cache, letter height = street width / 4 / NAME_CAP (names repeat along the street) |
 | `HN_PLATE`, `HN_MAX` | 0.3 m, 360 | house-number plate height, plates per sub-tile (`houseNumbers`) |
 | `CG_N`, `CGW.BLOCK` | 48, 2000 m | colour-block texture size (96 km), block size |
-| `KID_H` | 0.78 | look height under which a person is a child |
+| `KID_H` | 0.78 | look height under which a person is a child (compares `look.h`, before `CHAR_K`) |
+| `CHAR_K`, `CAM_DIST` | 0.7, 5.625 | character size (2026-11-28): `W.person`, `W.animal`, the small rides (`SMALL_RIDE`), cft-fun figments and cft-chaos critters are drawn at `CHAR_K`; `W.CHAR_K` / `W.charH(h)` for heights in other modules (eyes = `W.charH(1.6)`). `CAM_DIST` = the follow camera's default distance |
 | `SHADOW` | 4096 / 2048 | shadow map size |
-| `cam` defaults | pitch 0.32, dist 7.5 | state section (~L972); car x1.35, show-off 3.4, aim 3.6 in `updateCamera` |
+| `cam` defaults | pitch 0.32, dist `CAM_DIST` | state section; target at `1.6 * CHAR_K` on foot; cars keep the old 7.5 x 1.35 view; show-off 3.4 and aim 3.6 x `CHAR_K` in `updateCamera` |
 | `SKY`, `SKY_TOP`, `LIGHT` | key-hour tables | `W.setClock` |
 | `TRAFFIC`, `CAR_TINT`, `CAR_SPEC` | lists | traffic mix, paint colours, car profiles |
 | Spawn radii | peds 125 m (despawn 165), cars 190 m (despawn 230), birds 110 m (170) | `spawnPed`, `spawnCar`, `spawnFlock`, `updateLife`; night reduces life by up to 45% |
@@ -527,3 +528,10 @@ What to look at:
 - **`W.groundCheck(x, z, r)`**: unbuilt / fallback sub-tiles, flat hills squares, failing street tiles, elevation repairs, the steepest step between two ground grid nodes (`maxStep`, `maxStepAt`). Used by `tools/live/holetest.js` (`game_test.py --holes`); `W.cleanHeights` is exposed for that test. `game_test.py --aerial` takes six pictures from 150-190 m up.
 - **Ground detail** (`updateDetail`, called in `W.frame`): grass clumps (9 blades, wind in the vertex shader, both faces lit from above) and pebbles (flat-shaded icosahedra) in `DET_CELL` cells within `DET_R` (32 m), fading over `DET_FADE`. `detCell` places them once per cell (seeded, cached up to `DET_KEEP`) when every sub-tile under the cell is built: never on buildings, roads, pavements, plazas or water; kinds and densities in `DET_KIND`, colours `DET_GRASS_COL` / `DET_PEB_COL`, the ground kind from `detKindAt` (`DET_PRI` decides overlaps; bare terrain = `yard`). Two InstancedMeshes (`DET_GRASS_MAX`, `DET_PEB_MAX`), refilled by `detFill` when you cross a 4 m step. Greyed with the nature layer (`greyify(..., 'b')`). Off on low quality or with `W.detailOff`; `W.groundDetail()` = counts.
 - **Everyone realistic**: `W.crowdFor(look, type, { match: true })` also weighs hair colour, shirt colour, beard, glasses and long hair (`D.CROWD_MODELS` `hc` `tc` `fb` `gl` `lh`, from `tools/cast_models/build.py --crowd-manifest`) and takes the single closest townsperson. `W.realPerson(look, type)` = that on a copy, then `W.person`. Used by `W.setLook` (your own look), cft-game `castLook` (story characters without an Actor Troop model) and `makeCastObj` (your kids), cft-fun sweethearts, street folk and shopkeepers, and the crew bosses. Silly passers-by get models too: `sillyTopper` puts the extra on the model's Head bone (`src.top` = crown height, measured once per model; face and belly extras map to a party hat or a cone via `TOPPER_OF`); the balloon stays in the hand. `game_test.py --crowdshots` pictures c5 / c6.
+
+## Performance pass and the punch (2026-11-27, second round)
+
+- **Quality governor** (`PERF`, `PERF_LEVELS`, `applyPerf`, `perfTick`, run from `draw`): frame times are averaged (`gov.ema`); about 2 s under 45 fps steps one level down, about 8 s over 57 fps one level up, never sooner than 6 s after a change. A level sets the pixel-ratio cap (1.5 at level 0, 0.7 at level 4), how often the shadow map is redrawn (`renderer.shadowMap.autoUpdate` is off; `draw` sets `needsUpdate` every `PERF.shadowEvery` frames), how far sub-tiles cast shadows (`PERF.shadowR`, in `lodSub` via `s.casters`), ambient occlusion (`POST.level`; cft-post's one-way `POST.adapt` watchdog is no longer called), the grass radius (`PERF.detailR` -> `DET_R`), how far realistic people are drawn and cast shadows (`PERF.modelR`, `PERF.modelShadowR`) and how many people walk around (`PERF.pedK` x `life.max`). `W.perf()` reads the state (fps included), `W.setPerf(n)` pins a level, `W.setPerf(null)` lets it adapt.
+- **Realistic people are culled**: `syncModels` hides a model outside the camera frustum (a 1.6 m sphere at the figure, `_frus`) or beyond `PERF.modelR`, and skips its bones while hidden; you are always drawn. Skinned meshes keep `frustumCulled = false` (their bind-pose bounds are wrong), so this is the only culling they get.
+- **Near-only small things**: benches, hydrants, bins, boxes and every decor piece except bunting are lod `hi` (hidden beyond `LOD_R`); lamps stay. Measured in the Plateau: 6.1 M -> 4.4 M triangles a frame, 912 -> 577 draw calls, before the governor lowers anything.
+- **Punch**: `W.swing` with nothing in the hand (`weaponKind` null) plays a punch (`punching`, `punchSide` alternates the fists): chambered at the chin, snapped straight out with a shoulder turn (`u.body.rotation.y`) and a lean, the other fist guarding the face. Anything held is still swung overhead.

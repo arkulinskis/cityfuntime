@@ -208,6 +208,8 @@ In a test or `--eval` script: `const G = window.__cft, F = G.fun;` set `window.C
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** `spawnMonster` multiplies `size` by `W.CHAR_K`, so `userData.size`, `m.r` and every `h * size` height (plates, hit boxes) follow it. Bubble shots start at `W.charH(1.3)`.
+
 - **Add a figment kind:** add `D.MONSTERS.<kind>` (`n, e, hp, speed, atk, steal, coins, xp, w`, optional `night`, `size`, `ranged`, `fly`, `weak`), a model branch in cft-world `W.monster` / `W.animateMonster`, names in `D.MONSTER_LOCAL[kind]` and every `D.CITY_MONSTERS[city]`, an entry in the `WEAK` table (cft-content ~L1926) if it has weaknesses. Keep `speed` below `D.WALK.run` (content_check enforces). The body radius `r` is hard-coded in `spawnMonster` (~L323: blob 1.6, brute/worm 0.85, else 0.6): add a case if the model is big. Run `content_check.mjs`, `--combat`, `--monsters DIR`.
 - **Add a weapon:** an item in `D.ITEMS` with `type: 'gear', slot: 'weapon', weapon: {dmg, reach, arc, cd, hits, knock, stun, mesh, word, puff?, ranged?}` (missing fields come from `D.WEAPON_DEFAULTS`), sell it from a `D.KINDS[...].sells`, a shape in cft-world `W.propMesh`, its mesh name in content_check `MESHES`. `ranged: 'proj' | 'shot'` makes it a shooter (goes to the cft-aim belt, needs ammo); `'cone'` is a blast handled in `F.attack`.
 - **Change the parry window / block strength:** `D.TUNE.combat.parry` and `.block` (not in code). Shields add through `R.bonus('block')` (x0.6 for the window); weapons through `weapon.block`. The gold ring timing in `teleTick` reads the same `F.parryWindow()`, so the visual stays in sync. cft-chaos adds +0.15 s for projectiles.
@@ -243,3 +245,5 @@ Pitfalls:
 ## 2026-11-27: realistic street people
 Sweethearts (`updateSweet` crush spawns), street folk (`spawnFolk`, `folkLook`) and shopkeepers who chase you are built
 with `W.realPerson` (the closest realistic townsperson to their look; cft-world). Low quality keeps the built figures.
+
+Bare hands are called "👊 Fists" since 2026-11-27 (`weapon()`), and the player punches with them (cft-world `W.swing`).

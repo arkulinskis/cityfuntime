@@ -200,6 +200,8 @@ immediately; nothing in this module caches a knob at attach time except `LOW` (s
 
 ## How to modify safely
 
+- **Character size (2026-11-28):** `critterModel` scales the critter/brainrot group by `W.CHAR_K`; your shots start at `W.charH(1.45)`, foe shots aim at `W.charH(1.3)` / `W.charH(1.0)` and hit you below `W.charH(2.1)`.
+
 - **New mayhem source:** call `G.chaos.add(...)` with a new kind name from anywhere (guard `if (G.chaos)`), and add that kind to
   `D.CHAOS.POINTS` (otherwise it is worth 10).
 - **New projectile kind (yours):** give the weapon `ranged: 'proj'` and a new `proj` kind in `D.ITEMS`; add a `case` in `projMesh`

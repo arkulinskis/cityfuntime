@@ -21,6 +21,9 @@
 
 const CELL = 1.5, CH = 32, BUCKET = 25;
 const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140;
+// The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
+// PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
+const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, modelR: 150, modelShadowR: 45, pedK: 1 };
 const GRAV = 26;
 const EXAG = 1.5;  // hills are drawn 1.5x taller than real, so gentle slopes still show
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TZ = 15, TZ_MIN = 8;
@@ -42,7 +45,7 @@ function create(opts) {
 
   // ---------------------------------------------------------------- renderer + scene
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1 : 1.5));   // the governor (PERF_LEVELS) lowers it when slow
   renderer.shadowMap.enabled = !LOW;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // high quality: post-processing (cft-post.js: ambient occlusion, bloom, filmic grade). P.level drops itself when slow.
@@ -646,6 +649,10 @@ varying float vGL; varying vec2 vGUV;
   if (BUSH) { BUSH.forEach(g => SHARED.add(g)); SHARED.add(FLOWERS); }
   const shared = g => { SHARED.add(g); return g; };
   const propGeo = fn => { const m = new Merge(); fn(m); return shared(m.build()); };
+  // Cars, vans, taxis, buses: every car body is drawn at CAR_K (20% smaller since 2026-12-02, play-test). Parked-car
+  // geometry is scaled once here; W.vehicle scales its group; drive radii in D.VEHICLES and traffic spacing follow it.
+  const CAR_K = 0.8;
+  const carGeo = fn => propGeo(fn).scale(CAR_K, CAR_K, CAR_K);
 
   // ---- the decor layer (2026-11-18, "more colours, objects everywhere, fill the empty spaces"): colourful junk, plastic
   // wildlife and silly monuments on pavements, in parks and plazas, floating on the water, flags strung across side
@@ -939,10 +946,10 @@ varying float vGL; varying vec2 vGUV;
     box: propGeo(m => { m.box(0.5, 0.95, 0.44, 0x2b6cb0, 0, 0.62, 0); m.add(CYL8, 0x2b6cb0, 0, 1.08, 0, 0, 0, Math.PI / 2, 0.44, 0.5, 0.44); m.box(0.07, 0.3, 0.07, 0x33373f, -0.18, 0.15, 0); m.box(0.07, 0.3, 0.07, 0x33373f, 0.18, 0.15, 0); m.box(0.3, 0.05, 0.02, 0xf4f1ea, 0, 0.95, -0.23); }),
     // parked cars are white where the paint goes: each instance tints its own (glass and tyres are dark, so they stay dark).
     // car = three body styles (hatchback, saloon, SUV: e.sp says which), van = a panel van.
-    car: ['hatch', 'sedan', 'suv'].map(k => propGeo(m => carBody(m, k))),
-    van: propGeo(m => carBody(m, 'van')),
-    carLo: ['hatch', 'sedan', 'suv'].map(k => propGeo(m => carBox(m, CAR_SPEC[k], 0xffffff))),
-    vanLo: propGeo(m => carBox(m, CAR_SPEC.van, 0xffffff)),
+    car: ['hatch', 'sedan', 'suv'].map(k => carGeo(m => carBody(m, k))),
+    van: carGeo(m => carBody(m, 'van')),
+    carLo: ['hatch', 'sedan', 'suv'].map(k => carGeo(m => carBox(m, CAR_SPEC[k], 0xffffff))),
+    vanLo: carGeo(m => carBox(m, CAR_SPEC.van, 0xffffff)),
     sigPole: propGeo(m => { m.add(CYL, 0x33373f, 0, 2.0, 0, 0, 0, 0, 0.18, 4.0, 0.18); m.box(0.54, 1.56, 0.36, 0x1f2229, 0, 4.2, 0); m.box(0.7, 0.08, 0.5, 0xf2b134, 0, 5.02, 0); m.add(CYL, 0x1f2229, 0, 0.14, 0, 0, 0, 0, 0.44, 0.28, 0.44); }),
     sigLamp: shared(new THREE.SphereGeometry(0.19, 10, 8)),
     banner: propGeo(m => { m.box(0.05, 0.05, 1.0, 0x2a2e37, 0, 4.75, 0.52); m.box(0.05, 0.05, 1.0, 0x2a2e37, 0, 2.75, 0.52); m.box(0.05, 1.95, 0.88, 0xffffff, 0, 3.75, 0.6); m.box(0.055, 0.22, 0.88, 0xdddddd, 0, 2.95, 0.6); m.box(0.055, 0.22, 0.88, 0xdddddd, 0, 4.55, 0.6); }),
@@ -1067,7 +1074,15 @@ varying float vGL; varying vec2 vGUV;
   let allSubs = [], inflight = 0;
   const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
   const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, grounded: true, face: 0, phase: 0, speed: 0, heading: 0, moved: 0, footMoved: 0, slope: 0, pitch: 0 };
-  const cam = { yaw: 0, pitch: 0.32, dist: 7.5, cur: 7.5, lookT: 0, shake: 0, aimK: 0 };
+  // Character size (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel bigger"):
+  // people (W.person), animals (W.animal), figments (cft-fun spawnMonster) and the small rides (skateboard, scooter,
+  // bike, moped) are drawn at CHAR_K; the follow camera, speech bubbles, name tags and shot heights follow it.
+  // Cars, buildings, streets and MEGA figments keep their size. Gameplay distances (speed, reach, radius) are in metres.
+  const CHAR_K = 0.7, CAM_DIST = 7.5 * 0.75;
+  W.CHAR_K = CHAR_K;
+  W.CAR_K = CAR_K;
+  W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
+  const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0 };
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -2695,7 +2710,8 @@ varying float vGL; varying vec2 vGUV;
       im.castShadow = !!shadow && !LOW; im.receiveShadow = false;
       return keep(kind, culled(im));
     };
-    for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true);
+    // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
+    for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && kind !== 'lamp' && !LOW) im.userData.lod = 'hi'; }
     if (pr.lamp) {
       inst('lamp', PROP.bulb, MAT.bulb, pr.lamp, 3, false);
       const pool = inst('lamp', PROP.pool, MAT.pool, pr.lamp, 3, false); if (pool) pool.renderOrder = 2;
@@ -2729,7 +2745,7 @@ varying float vGL; varying vec2 vGUV;
         if (tinted) im.setColorAt(i, dcol.setHex(list[i * 5 + 3]));
       }
       im.castShadow = !LOW && !flag && !kind.startsWith('chalk'); im.receiveShadow = false;
-      if (DECOR_HI.has(kind) && !LOW) im.userData.lod = 'hi';
+      if (!LOW && (DECOR_HI.has(kind) || !flag)) im.userData.lod = 'hi';   // every decor piece is a near-only detail (2026-11-27), bunting stays
       culled(im);
       if (DECOR_HP[kind]) keep(kind, im);
       return im;
@@ -2752,6 +2768,13 @@ varying float vGL; varying vec2 vGUV;
   function lodSub(s) {
     if (LOW || !s.group) return;
     const d = rectDist(s, player.pos.x, player.pos.z), near = s.near ? d < LOD_R + 20 : d < LOD_R;
+    // performance pass 2026-11-27: only sub-tiles that touch the shadow area (PERF.shadowR) cast shadows
+    const cast = s.cast ? d < PERF.shadowR + 20 : d < PERF.shadowR;
+    if (cast !== s.cast || s.castGroup !== s.group) {
+      if (s.castGroup !== s.group) { s.casters = []; s.group.traverse(o => { if (o.isMesh && o.castShadow) s.casters.push(o); }); s.castGroup = s.group; }
+      s.cast = cast;
+      for (const o of s.casters) o.castShadow = cast;
+    }
     if (near === s.near) return;
     s.near = near;
     for (const o of s.group.children) if (o.userData.lod) o.visible = (o.userData.lod === 'hi') === near;
@@ -3822,7 +3845,7 @@ varying float vGL; varying vec2 vGUV;
     if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); }
     g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly });
     body.scale.x = 1 + ((look.build || 1) - 1) * 0.6;
-    g.scale.setScalar(look.h || 1);
+    g.scale.setScalar((look.h || 1) * CHAR_K);
     return g;
   }
   // Walk / run / idle and the poses (sit, ground, ride, pedal, air, wave, dance) for anything made by W.person or W.animal.
@@ -4066,11 +4089,23 @@ varying float vGL; varying vec2 vGUV;
     o.castShadow = false;
     return o;
   }
+  const _frus = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 1.6), _gp = new THREE.Vector3();
   function syncModels(dt) {
+    camera.updateMatrixWorld();
+    _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cx = camera.position.x, cz = camera.position.z;
     for (const g of modelPeople) {
       const u = g.userData, m = u.model;
       if (!g.parent) { if (++m.miss > 240) modelPeople.delete(g); continue; }
       m.miss = 0;
+      g.getWorldPosition(_gp);
+      const d = Math.hypot(_gp.x - cx, _gp.z - cz);
+      _sph.center.set(_gp.x, _gp.y + 0.9, _gp.z);
+      const show = g === body || (d < PERF.modelR && _frus.intersectsSphere(_sph));
+      if (m.obj.visible !== show) m.obj.visible = show;
+      if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
+      const sh = !LOW && d < PERF.modelShadowR;
+      if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const B = m.bones;
       for (const [j, b] of MODEL_JOINTS) if (B[b] && u[j]) B[b].quaternion.copy(u[j].quaternion);
       const bp = u.body.position;
@@ -4137,6 +4172,7 @@ varying float vGL; varying vec2 vGUV;
       p.add(lm.mesh()); g.add(p); legs.push(p);
     }
     g.userData = { kind: 'animal', legs, head, tail, phase: Math.random() * 6 };
+    g.scale.setScalar(CHAR_K);
     return g;
   };
   // Monsters (cartoon figments: you bonk them, they pop into coins). Each has googly eyes and its own wobble.
@@ -4518,7 +4554,7 @@ varying float vGL; varying vec2 vGUV;
       lm.box(Wd * 0.2, 0.12, 0.05, 0xff2a2a, -Wd * 0.32, base + H * 0.6, L / 2 + 0.02); lm.box(Wd * 0.2, 0.12, 0.05, 0xff2a2a, Wd * 0.32, base + H * 0.6, L / 2 + 0.02);
       if (kind === 'police') { lm.box(0.3, 0.14, 0.2, 0xff3b30, -0.22, base + H + cabH + 0.12, cabZ); lm.box(0.3, 0.14, 0.2, 0x3b82f6, 0.22, base + H + cabH + 0.12, cabZ); }
       const g0 = new THREE.Group(); g0.add(m.mesh(), new THREE.Mesh(lm.build(), MAT.glow));
-      g0.userData = { kind: 'vehicle', vkind: kind };
+      g0.userData = { kind: 'vehicle', vkind: kind }; g0.scale.setScalar(CAR_K);
       return g0;
     }
     else { // realistic cars, taxis, police cars, vans, the ice cream truck and buses
@@ -4547,7 +4583,7 @@ varying float vGL; varying vec2 vGUV;
         if (silly === 'suitcases') { const cs = [0x2b6cb0, 0xe8453c, 0x2f9e6e, 0xf2b134, 0x7b52c7]; for (let k = 0; k < 5; k++) m.box(0.75 - k * 0.08, 0.32, 0.5, cs[k], (k % 2 ? 0.08 : -0.06), y + 0.17 + k * 0.32, cz + (k % 3 - 1) * 0.08, 0, (k % 2 ? 0.25 : -0.2), 0); }
       }
       const g0 = new THREE.Group(); g0.add(m.mesh(), new THREE.Mesh(lm.build(), MAT.glow));
-      g0.userData = { kind: 'vehicle', vkind: kind, silly: silly || null };
+      g0.userData = { kind: 'vehicle', vkind: kind, silly: silly || null }; g0.scale.setScalar(CAR_K);
       return g0;
     }
     const mesh = m.mesh(); const g = new THREE.Group(); g.add(mesh);
@@ -4653,7 +4689,11 @@ varying float vGL; varying vec2 vGUV;
     const old = bubbles.find(b => b.obj === obj);
     if (old) { obj.remove(old.sp); bubbles.splice(bubbles.indexOf(old), 1); }
     const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d' });
-    sp.position.set(0, 2.45, 0);
+    // above the head of a person at any size (CHAR_K, kids): the bubble keeps its readable size and a 0.7 m gap
+    const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
+    if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
+    else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
+    else sp.position.set(0, 2.45, 0);
     obj.add(sp);
     bubbles.push({ obj, sp, t: secs || 3 });
   };
@@ -4672,7 +4712,7 @@ varying float vGL; varying vec2 vGUV;
     applyRidePose();
     holdWeapon();
   };
-  let weaponKind = null, weaponMesh = null, swingT = 0;
+  let weaponKind = null, weaponMesh = null, swingT = 0, punchSide = 1, punching = false;
   function holdWeapon() {
     if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
     weaponMesh = null;
@@ -4697,7 +4737,10 @@ varying float vGL; varying vec2 vGUV;
     m.position.set(player.pos.x, y, player.pos.z); m.rotation.y = player.face + Math.PI / 2; m.renderOrder = 3;
     scene.add(m); arcs.push({ m, t: 0, life, ground });
   }
-  W.swing = function (reach, arc) { swingT = 0.3; if (reach) arcFx(reach, arc || 160, player.pos.y + 1.05, 0xfff6d0, 0.26); };
+  // bare hands punch (2026-11-27, the user: "make the punching more like punching, rather than raising a hand"): jab and
+  // cross, alternating fists; anything held is still swung overhead
+  W.swing = function (reach, arc) { swingT = 0.3; punching = !weaponKind; if (punching) punchSide = -punchSide; if (reach) arcFx(reach, arc || 160, player.pos.y + 1.05 * CHAR_K, 0xfff6d0, 0.26); };
+  W.punchSide = () => punchSide;
   W.showReach = function (reach) { if (reach) arcFx(reach, 360, player.pos.y + 0.3, 0xffc21f, 1.6, true); };
   W.arcCount = () => arcs.length;
   // The bonk reach on the ground, all the time (2026-11-21, the user: "a visual indication how far the melee attack reaches").
@@ -4783,11 +4826,12 @@ varying float vGL; varying vec2 vGUV;
     }
   }
   W.swinging = () => swingT > 0;
+  const SMALL_RIDE = { skateboard: 1, kickscooter: 1, bike: 1, moped: 1 };   // sized to the rider (CHAR_K); cars are CAR_K (W.vehicle)
   function applyRidePose() {
     if (!body) return;
     const k = ride.kind;
     body.visible = !(k === 'car' || k === 'suv' || k === 'sports');
-    body.position.set(0, k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : 0, k === 'moped' ? 0.15 : 0);
+    body.position.set(0, (k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : 0) * CHAR_K, k === 'moped' ? 0.15 * CHAR_K : 0);
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
@@ -4795,8 +4839,8 @@ varying float vGL; varying vec2 vGUV;
     if (player.carAir && ride.mode !== 'drive') { player.vy = Math.min(player.vy, 0); player.pitch = 0; }
     player.carAir = null; player.onRamp = null; player.boostT = 0;
     if (rideMesh) { avatar.remove(rideMesh); rideMesh = null; }
-    if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color); avatar.add(rideMesh); }
-    player.heading = player.face;
+    if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color); if (SMALL_RIDE[ride.kind]) rideMesh.scale.setScalar(CHAR_K); avatar.add(rideMesh); }
+    player.heading = player.face; player.moveYaw = null; player.drifting = player.sliding = false;
     applyRidePose();
   };
   W.ride = () => ride;
@@ -4855,10 +4899,13 @@ varying float vGL; varying vec2 vGUV;
     const fwdIn = ctl ? input.f - input.b + input.jy : 0, sideIn = ctl ? input.r - input.l + input.jx : 0;
     const sx = player.pos.x, sz = player.pos.z;
     if (ride.mode === 'drive') {
-      // car stunts (2026-11-19, cft-stunt.js): W.ramps launch you, Space hops, and in the air W/S flip, A/D spin, Space
-      // barrel-rolls (player.carAir). Land on four wheels or wipe out. Boost pads set player.boostT.
+      // car stunts (2026-11-19, cft-stunt.js): W.ramps launch you, Shift + Space hops, and in the air W/S flip, A/D spin,
+      // Space barrel-rolls (player.carAir). Land on four wheels or wipe out. Boost pads set player.boostT.
+      // Space held on the road is the handbrake (2026-12-02, play-test 23): sharper turns, the car slides (player.moveYaw =
+      // the way it travels lags the way it points), then grips again. Knobs: D.TUNE.stunt drift*.
       const air = player.carAir;
       const hx = -Math.sin(player.heading), hz = -Math.cos(player.heading), back = player.speed < 0 ? -1 : 1;
+      const hb = !air && ctl && input.hold && !input.sprint && Math.abs(player.speed) > STUNT.driftMin;
       if (!air) {
         const boost = ctl && (input.sprint || Math.abs(input.jy) > 0.95);
         player.slope = slopeAlong(hx * back, hz * back);
@@ -4869,10 +4916,18 @@ varying float vGL; varying vec2 vGUV;
         const rate = (Math.sign(target - player.speed) === Math.sign(player.speed) || player.speed === 0) ? ride.accel * (bst > 1 ? 3 : 1) : ride.accel * 2;
         player.speed += Math.max(-rate * dt, Math.min(rate * dt, target - player.speed));
         if (!fwdIn && bst === 1) player.speed *= Math.exp(-0.8 * dt);
+        if (hb) player.speed *= Math.exp(-STUNT.driftBrake * dt);
         const steer = Math.max(-1, Math.min(1, sideIn));
-        player.heading -= steer * ride.turn * dt * Math.max(-1, Math.min(1, player.speed / 6));
+        player.heading -= steer * ride.turn * (hb ? STUNT.driftTurn : 1) * dt * Math.max(-1, Math.min(1, player.speed / 6));
       } else carAirTick(air, dt, ctl, fwdIn, sideIn);
-      player.vel.set(-Math.sin(player.heading) * player.speed, 0, -Math.cos(player.heading) * player.speed);
+      { // grip: full on the road, a slow catch-up with the handbrake (the drift), none in the air
+        const gd = player.moveYaw == null ? 0 : angDiff(player.heading, player.moveYaw);
+        if (hb) player.sliding = true;   // only a handbrake starts a slide (teleports and steering never do)
+        if (player.moveYaw == null || Math.abs(gd) > 2.2 || !player.sliding) player.moveYaw = player.heading;
+        else if (!air) { player.moveYaw += gd * Math.min(1, dt * (hb ? STUNT.driftGrip : STUNT.regrip)); if (!hb && Math.abs(gd) < 0.05) player.sliding = false; }
+        player.drifting = hb && Math.abs(gd) > 0.15;
+      }
+      player.vel.set(-Math.sin(player.moveYaw) * player.speed, 0, -Math.cos(player.moveYaw) * player.speed);
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       if (collide(player.pos, ride.radius, player.pos.y)) { player.speed *= 0.6; if (Math.abs(player.speed) > 4) W.lastHit = performance.now(); }
       const lowAir = !air || player.pos.y - groundAt(player.pos.x, player.pos.z) < 1.4;
@@ -4913,7 +4968,7 @@ varying float vGL; varying vec2 vGUV;
       let tethD = Infinity;
       if (teth) {
         teth.t = (teth.t || 0) + dt;
-        const dx = teth.x - player.pos.x, dy = teth.y - (player.pos.y + 1.1), dz = teth.z - player.pos.z;
+        const dx = teth.x - player.pos.x, dy = teth.y - (player.pos.y + 1.1 * CHAR_K), dz = teth.z - player.pos.z;
         tethD = Math.hypot(dx, dy, dz) || 1e-6;
         const sp = Math.min(teth.max || 30, (teth.v0 || 8) + (teth.acc || 60) * teth.t), sd = ctl ? sideIn * 2.5 : 0;
         if (ctl && input.jump) { // let go: keep the speed, add a hop (web-swing style)
@@ -5081,7 +5136,20 @@ varying float vGL; varying vec2 vGUV;
       else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
       else { body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null); }
       if (k !== 'skateboard') body.rotation.y = 0;
-      if (swingT > 0) { // an overhead smash: up fast, down hard
+      if (swingT > 0 && punching) { // a punch: fist chambered at the chin, snapped straight out with a shoulder turn, back to guard
+        swingT -= dt;
+        const t = 1 - Math.max(0, swingT) / 0.3, u = body.userData, R = punchSide > 0;
+        const [arm, elbow, garm, gelbow, sz] = R ? [u.armR, u.elbowR, u.armL, u.elbowL, -1] : [u.armL, u.elbowL, u.armR, u.elbowR, 1];
+        // 0-0.2 chamber, 0.2-0.45 strike (fast, eased out), 0.45-0.65 hold, 0.65-1 back to the chin
+        const out = t < 0.2 ? 0 : t < 0.45 ? 1 - Math.pow(1 - (t - 0.2) / 0.25, 3) : t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
+        arm.rotation.x = 1.0 + 0.58 * out;                // from the chin to straight forward, shoulder height
+        arm.rotation.z = sz * (0.32 - 0.24 * out);       // the fist comes in to the centre line
+        elbow.rotation.x = 2.15 * (1 - out) + 0.06;      // the elbow straightens as it lands
+        garm.rotation.x = 1.25; garm.rotation.z = -sz * 0.42; gelbow.rotation.x = 2.1;   // the other fist guards the face
+        u.body.rotation.y = -sz * 0.32 * out;            // the shoulder drives the punch
+        u.body.rotation.x = -0.1 * out;                  // and a little lean in
+        if (swingT <= 0) { u.body.rotation.y = 0; u.body.rotation.x = 0; }
+      } else if (swingT > 0) { // an overhead smash: up fast, down hard
         swingT -= dt;
         const t = 1 - Math.max(0, swingT) / 0.3;
         body.userData.armR.rotation.x = t < 0.3 ? 0.5 + t / 0.3 * 2.5 : 3.0 - (t - 0.3) / 0.7 * 2.3;   // up over the head, then down in front
@@ -5126,7 +5194,7 @@ varying float vGL; varying vec2 vGUV;
   // doing car tricks. They appear as you get in the car. Get some air time, have some fun doing flips and jumping through
   // rings of fire"). cft-stunt.js places the ramps (W.ramps) and scores; the physics lives here.
   // ramp: {x, z (where it starts), ux, uz (the way it launches), L, H, w, gS, gE (ground at start / lip), vy (launch speed up), ref (speed it is built for)}
-  const STUNT = Object.assign({ airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 0.75, spinTol: 0.8, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
+  const STUNT = Object.assign({ driftTurn: 1.8, driftGrip: 1.3, regrip: 7, driftBrake: 0.45, driftMin: 4, airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 0.75, spinTol: 0.8, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
   W.STUNT = STUNT; W.GRAV = GRAV;
   W.ramps = [];
   const _sv = new THREE.Vector3();
@@ -5191,10 +5259,11 @@ varying float vGL; varying vec2 vGUV;
       if (was && (!rp || rp.r !== was) && along > 5 && was.lastA > was.L * 0.7) { // off the lip!
         const k = Math.max(0.4, Math.min(1.15, along / (was.ref || 25)));
         player.pos.y = was.gE + was.H; carLaunch(was.vy * k, 'ramp', was);
-      } else if (ctl && input.jump && Math.abs(player.speed) > 2) { // Space: a little hop (time for a barrel roll)
+      } else if (ctl && input.jump && (input.sprint || Math.abs(input.jy) > 0.95) && Math.abs(player.speed) > 2) { // Shift + Space: a little hop
         carLaunch(STUNT.hop, 'hop'); input.jump = false;
       } else if (player.pos.y > gy + 0.9) carLaunch(0, 'drop');   // off a roof or a bridge
       else { player.pos.y = gy; player.grounded = true; player.onRamp = rp ? rp.r : null; if (rp) rp.r.lastA = rp.a; }
+      if (!player.carAir) input.jump = false;   // Space on the road is the handbrake: the tap doesn't queue a barrel roll for later
       return;
     }
     player.vy -= GRAV * (W.gravMul || 1) * STUNT.airG * dt;
@@ -5272,12 +5341,13 @@ varying float vGL; varying vec2 vGUV;
   };
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
-    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6), player.pos.z);
+    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K), player.pos.z);
     // aiming (2026-11-19): the camera slides over your right shoulder and closes in; the screen centre is the sight
     cam.aimK += ((W.aiming && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
     const ak = cam.aimK;
-    if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * ak; target.z -= Math.sin(cam.yaw) * 0.85 * ak; target.y += 0.15 * ak; }
-    const dist = W.showOff ? 3.4 : cam.dist * (ride.mode === 'drive' ? 1.35 : 1) * (1 - ak) + Math.min(cam.dist, 3.6) * ak;
+    if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
+    // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;
     const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const cp = Math.cos(pitch);
     const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
@@ -5515,9 +5585,10 @@ varying float vGL; varying vec2 vGUV;
     let obj = fig;
     if (wheels) { // the figure stands on (or sits over) its wheels inside a holder that does the moving
       obj = new THREE.Group();
-      fig.position.y = wheels === 'bike' ? 0.32 : 0.15;
+      fig.position.y = (wheels === 'bike' ? 0.32 : 0.15) * CHAR_K;
       if (wheels === 'skateboard') fig.rotation.y = Math.PI / 2 * 0.9;
-      obj.add(fig, W.vehicle(wheels, CAR_TINT[Math.random() * CAR_TINT.length | 0]));
+      const wm = W.vehicle(wheels, CAR_TINT[Math.random() * CAR_TINT.length | 0]); wm.scale.setScalar(CHAR_K);
+      obj.add(fig, wm);
     }
     const ped = { a, obj, fig, speed, pause: 0, look, id: Math.random() * 1e9 | 0, dog: null, chatted: 0, type };
     if (type === 'walk' && Math.random() < 0.14) { ped.dog = W.animal('dog', [0xc8894a, 0x2b2b2b, 0xf0e6d6, 0x8a5a2b, 0xd9b38c][Math.random() * 5 | 0]); scene.add(ped.dog); }
@@ -5542,7 +5613,7 @@ varying float vGL; varying vec2 vGUV;
     const q = segPoint(a);
     obj.position.set(q.x, q.y, q.z); obj.rotation.y = Math.atan2(-q.ux, -q.uz);
     scene.add(obj);
-    life.cars.push({ a, obj, kind, len: kind === 'bus' ? 7.6 : kind === 'truck' || kind === 'van' ? 4.8 : 4.1, speed: 0, max: (kind === 'bus' || kind === 'truck' ? 6 : kind === 'sports' ? 11 : 7.5) + Math.random() * 4, honk: 0 });
+    life.cars.push({ a, obj, kind, len: (kind === 'bus' ? 7.6 : kind === 'truck' || kind === 'van' ? 4.8 : 4.1) * CAR_K, speed: 0, max: (kind === 'bus' || kind === 'truck' ? 6 : kind === 'sports' ? 11 : 7.5) + Math.random() * 4, honk: 0 });
   }
   function spawnFlock() {
     const p = randomWalkSpot(player.pos.x, player.pos.z, 25, 110, (x, z, sg) => !sg.car);
@@ -5837,7 +5908,7 @@ varying float vGL; varying vec2 vGUV;
     if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, 0.0024);
     else if (drag) { look(e.clientX - drag.x, e.clientY - drag.y, 0.005); drag.x = e.clientX; drag.y = e.clientY; }
   });
-  on(canvas, 'wheel', e => { e.preventDefault(); if (W.onWheel && W.onWheel(e.deltaY, e)) return; cam.dist = Math.max(2.5, Math.min(30, cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); }, { passive: false });   // W.onWheel: cft-aim (shooters)
+  on(canvas, 'wheel', e => { e.preventDefault(); if (W.onWheel && W.onWheel(e.deltaY, e)) return; cam.dist = Math.max(2.5 * CHAR_K, Math.min(30, cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); }, { passive: false });   // W.onWheel: cft-aim (shooters)
   // Touch: left half = joystick, right half = look. The game supplies the joystick elements.
   const touches = {};
   W.touchUI = { joy: null, knob: null };
@@ -5926,7 +5997,8 @@ varying float vGL; varying vec2 vGUV;
   // move when you come back) as soon as every sub-tile under it is built, and cached (DET_KEEP cells). Two InstancedMeshes
   // (one draw call each) are refilled from the cells within DET_R whenever you cross into another cell; tufts and pebbles
   // shrink to nothing over the last DET_FADE metres so the edge doesn't pop. Off on low quality. W.groundDetail() = stats.
-  const DET_CELL = 8, DET_R = 32, DET_FADE = 8, DET_KEEP = 400, DET_GRASS_MAX = 26000, DET_PEB_MAX = 7000;
+  let DET_R = 32;
+  const DET_CELL = 8, DET_FADE = 8, DET_KEEP = 400, DET_GRASS_MAX = 26000, DET_PEB_MAX = 7000;
   // per kind: [tufts, pebbles] per cell (64 m²), tuft height range, the pebble palette
   const DET_KIND = {
     grass: [420, 6, 0.17, 0.33], park: [420, 6, 0.17, 0.33], cemetery: [360, 10, 0.12, 0.24], pitch: [520, 0, 0.06, 0.1],
@@ -6063,7 +6135,8 @@ varying float vGL; varying vec2 vGUV;
     if (detPeb.instanceColor) detPeb.instanceColor.needsUpdate = true;
   }
   function updateDetail(dt) {
-    if (LOW || W.detailOff) { if (detGrass) detGrass.count = detPeb.count = 0; return; }
+    if (DET_R !== PERF.detailR) { DET_R = PERF.detailR; detKey = ''; }
+    if (LOW || W.detailOff || DET_R <= 0) { if (detGrass) detGrass.count = detPeb.count = 0; return; }
     detUniforms.uTime.value += dt;
     detailMeshes();
     const px = player.pos.x, pz = player.pos.z, key = Math.floor(px / 4) + ',' + Math.floor(pz / 4);
@@ -6093,11 +6166,53 @@ varying float vGL; varying vec2 vGUV;
   // every frame goes through here: post-processing on high quality, else straight to the screen
   let lastDraw = 0;
   let lastSync = 0;
+  // ---------------------------------------------------------------- the quality governor (2026-11-27)
+  // Frame times are averaged; ~2 s of frames under 45 fps steps one level down, ~8 s over 57 fps one level up (never sooner
+  // than 6 s after a change, so it doesn't flicker). Per level: render resolution (pixel ratio cap), how often the shadow
+  // map is redrawn, how far shadows reach, ambient occlusion (post level), grass radius, how far realistic people are
+  // drawn and cast shadows, and how many people walk around. Settings > Quality "low" still means LOW (no shadows at all).
+  // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
+  const PERF_LEVELS = [
+    { px: 1.5, shadowEvery: 1, shadowR: 170, post: 2, detailR: 32, modelR: 150, modelShadowR: 45, pedK: 1 },
+    { px: 1.25, shadowEvery: 2, shadowR: 150, post: 2, detailR: 28, modelR: 130, modelShadowR: 35, pedK: 1 },
+    { px: 1.0, shadowEvery: 2, shadowR: 130, post: 1, detailR: 22, modelR: 110, modelShadowR: 25, pedK: 0.85 },
+    { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, modelR: 90, modelShadowR: 18, pedK: 0.7 },
+    { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55 },
+  ];
+  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
+  function applyPerf(n) {
+    n = Math.max(0, Math.min(PERF_LEVELS.length - 1, n));
+    const L = PERF_LEVELS[n];
+    PERF.level = n;
+    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK });
+    const pr = Math.min(gov.dpr, LOW ? 1 : L.px);
+    if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
+    if (POST) POST.level = L.post;   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
+    life.max = Math.round((LOW ? TW.pedsLow : TW.peds) * L.pedK);
+    for (const s of allSubs) s.cast = undefined;   // lodSub re-decides shadows with the new reach
+    lodT = 0;
+    gov.since = 0;
+  }
+  function perfTick(dt) {
+    if (!(dt > 0) || dt > 0.5) return;   // pauses, tab switches
+    if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
+    gov.ema += (dt - gov.ema) * 0.08;
+    gov.since += dt;
+    if (gov.pinned != null || gov.since < 6) return;
+    if (gov.ema > 1 / 45) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
+    if (gov.slow > 2 && PERF.level < PERF_LEVELS.length - 1) { gov.slow = 0; applyPerf(PERF.level + 1); }
+    else if (gov.fast > 8 && PERF.level > 0) { gov.fast = 0; applyPerf(PERF.level - 1); }
+  }
+  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max }, PERF);
+  W.setPerf = n => { gov.pinned = n; if (n != null) applyPerf(n); };
+  if (!LOW) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
+  applyPerf(0);
   function draw(live) {
+    if (!LOW) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
+    if (live) { const now = performance.now(); if (gov.last) perfTick((now - gov.last) / 1000); gov.last = now; }
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
     if (!POST) { renderer.render(scene, camera); return; }
     POST.render(scene, camera);
-    if (live) { const now = performance.now(); if (lastDraw) POST.adapt((now - lastDraw) / 1000); lastDraw = now; }
   }
 
   // ---------------------------------------------------------------- little effects: bursts of emoji, comic words
@@ -6165,6 +6280,12 @@ varying float vGL; varying vec2 vGUV;
     g.restore();
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dpr = S / 210;
     const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; };
+    for (const mk of o.markers || []) if (mk.line) { // the general direction to a map marker you're heading to (not the roads)
+      let [sx, sz] = toScreen(mk.x, mk.z); const d = Math.hypot(sx, sz), lim = R - 10 * dpr;
+      if (d > lim) { sx *= lim / d; sz *= lim / d; }
+      g.save(); g.setLineDash([5 * dpr, 5 * dpr]); g.lineWidth = 3 * dpr; g.strokeStyle = mk.color; g.globalAlpha = 0.85;
+      g.beginPath(); g.moveTo(R, R); g.lineTo(R + sx, R + sz); g.stroke(); g.restore();
+    }
     for (const mk of o.markers || []) {
       let [sx, sz] = toScreen(mk.x, mk.z);
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;

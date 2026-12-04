@@ -434,7 +434,7 @@ function attach(G, api) {
     const TB = D.TUNE.bosses, def = Object.assign({}, base, { n: rr.n, hp: base.hp * TB.rareHp + TB.rareHpAdd, xp: base.xp * TB.rareXp, coins: [base.coins[0] * 2, base.coins[1] * 2], rare: true, night: false });
     const m = G.fun.spawnMonster(rr.kind, c.x, c.z, { def, hp: def.hp, event: 240, aggro: 22 });
     if (!m) return null;
-    m.obj.userData.size = (base.size || 1) * TB.rareSize; m.r *= TB.rareSize;
+    m.obj.userData.size = (base.size || 1) * TB.rareSize * (W.CHAR_K || 1); m.r *= TB.rareSize;
     // its silver name plate comes from cft-fun (rank 'rare')
     U.banner('💀 A rare monster: ' + rr.n, 'Silver name tag, deep pockets. It always drops something Rare or better.', 'fail');
     G.sfx.fail();
@@ -500,6 +500,7 @@ function attach(G, api) {
     if (!alive) return;
     if (beam) { beam.t += dt; beam.m.material.opacity = 0.55 * Math.max(0, 1 - beam.t / 2.2); beam.m.position.copy(W.player.pos); if (beam.t > 2.2) { W.scene.remove(beam.m); beam.m.geometry.dispose(); beam.m.material.dispose(); beam = null; } }
     if (paused) return;
+    if (G.dreaming && G.dreaming()) return;   // the fever dream: no achievements, discoveries, reputation or rares yet (2026-11-27)
     secT -= dt; slowT -= dt; rareT -= dt; tipT -= dt;
     if (secT <= 0) { secT = 1; explore(); repTick(); }
     if (slowT <= 0) { slowT = 2; achTick(); }
