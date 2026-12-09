@@ -217,7 +217,7 @@ this file too.
 
 `theme/assets/cft-debug.js` (`CFTDebug.attach(G)`, attached as `G.debug`) is off for everyone unless the address has
 `?debug=1` (remembered in localStorage `cityfuntime.debug`; `?debug=0` turns it off). Example:
-https://city-fun-time.anvil.app/?debug=1#play. A bug button (or the backquote key) opens a panel: time of day, money, level,
+https://cityfuntime.arvifun.com/?debug=1#play. A bug button (or the backquote key) opens a panel: time of day, money, level,
 god mode (`G.debugGod`), spawn figments, swagger, fans/gifts, jumps to outposts/metro/mission people/cars/home, and
 "Copy note info" (`info()`) to paste into `PLAYTEST.md`. It also works in the harness.
 

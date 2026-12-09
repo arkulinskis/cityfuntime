@@ -60,7 +60,7 @@ SEO = {
    "There are 165 missions: 85 story missions in nine chapters plus side missions."
   ]
  ],
- "site": "https://city-fun-time.anvil.app",
+ "site": "https://cityfuntime.arvifun.com",
  "updated": "2026-11-16",
  "icon": "icon-512.png",
  "colors": {

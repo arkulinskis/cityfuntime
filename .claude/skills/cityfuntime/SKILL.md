@@ -16,7 +16,7 @@ album, ranks, profile, auth, admin.
 
 **Where it lives:**
 - Folder `C:\Users\arkvi\Documents\CLAUDE\cityfuntime-forms\` = the git clone of **github.com/arkulinskis/cityfuntime**.
-  "git" layout: the folder *is* the Anvil app; Anvil pulls `master`; pushing is the deploy. Live: **https://city-fun-time.anvil.app**.
+  "git" layout: the folder *is* the Anvil app; Anvil pulls `master`; pushing is the deploy. Live: **https://cityfuntime.arvifun.com**.
 - Converted to native Anvil Forms on 2026-11-08 (branch `forms`), merged to master by the user (found 2026-11-11). The old
   JavaScript-template folder `cityfuntime` is retired (its tools/deploy.py refuses to run). The game engine files were not
   rewritten by the conversion: they moved from `assets/` to `theme/assets/`.

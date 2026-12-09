@@ -6,7 +6,7 @@
 around them with an offset instead of whole files.
 
 **What it is:** Your real neighbourhood, rebuilt in 3D from the map. Run errands, make friends, fall in love, open businesses and take over the blocks. 150+ missions at real places.
-**Live:** https://city-fun-time.anvil.app · **Repo:** github.com/arkulinskis/cityfuntime · **Layout:** native Anvil Forms · **Deploy:** master
+**Live:** https://cityfuntime.arvifun.com · **Repo:** github.com/arkulinskis/cityfuntime · **Layout:** native Anvil Forms · **Deploy:** master
 **Guide** (workflow, design rules, product knowledge): `.claude/skills/cityfuntime/SKILL.md`
 
 ## How to change it

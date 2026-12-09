@@ -2,7 +2,7 @@
 
 The folder `C:\Users\arkvi\Documents\CLAUDE\cityfuntime-forms` **is** the Anvil app (Anvil's "git" layout) and a clone of
 github.com/arkulinskis/cityfuntime. Anvil pulls the `master` branch; per README "Working on it", **`git push origin master`
-is the deploy**. Live address: https://city-fun-time.anvil.app. There is no build step: `anvil.yaml`, `client_code/`,
+is the deploy**. Live address: https://cityfuntime.arvifun.com. There is no build step: `anvil.yaml`, `client_code/`,
 `server_code/` and `theme/` are what Anvil runs. Related: [testing.md](testing.md), [server.md](server.md),
 [anvil-client.md](anvil-client.md).
 
