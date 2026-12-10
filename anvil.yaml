@@ -329,10 +329,9 @@ db_schema:
     server: full
     title: Users
 metadata:
-  description: Your real neighbourhood, rebuilt in 3D from the map. Run errands, make friends, fall in love, open businesses
-    and take over the blocks. 150+ missions at real places.
-  logo_img: asset:icon-512.png
-  title: 'City Fun Time: a life-sim game on your real streets in 3D'
+  description: "Your real neighbourhood, rebuilt in 3D from the map. Run errands, make friends, fall in love, open businesses and take over the blocks. 150+ missions at real places."
+  logo_img: "asset:icon-512.png"
+  title: "City Fun Time: a life-sim game on your real streets in 3D"
 name: City Fun Time
 native_deps:
   head_html: |
