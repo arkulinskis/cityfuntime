@@ -104,7 +104,12 @@
         var guest = CFT.local('guest');
         if (guest) { CFT.adopt = guest; }  // a game played before signing in: the page offers to keep it
         return null;
-      }, function () { return local; });
+      }, function (e) {
+        // Server unreachable: play this device's copy. With no copy here, don't start a blank life (its first
+        // sync would overwrite the real save on the server): fail so the page says so.
+        if (local) return local;
+        throw new Error('Your saved game could not be loaded (' + ((e && e.message) || 'no connection') + '). Check your connection and try again.');
+      });
     },
     // Called by the game whenever something changes (debounced there). Writes locally at once, to the server every 20 s.
     persist: function (save, reason) {
@@ -145,7 +150,9 @@
 
     // ---- for the Forms pages: load content + the save once, then ask for plain JSON views of it
     prepare: function () {
-      return CFT.data().then(function () { return CFT.loadSave(); }).then(function (s) {
+      return CFT.data().then(function () {
+        return CFT.loadSave().catch(function (e) { console.warn('save', e && e.message); return null; });  // pages only read it
+      }).then(function (s) {
         CFT.save = s ? window.CFTGame.migrate(s) : null;
         return true;
       });
