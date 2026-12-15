@@ -190,7 +190,8 @@ window.__chaosOut = []; window.__chaosDone = false;
     // ---------- hit-stop on a kill
     clear(); G.rt.hitstop = 0; f = fwd();
     m = F.spawnMonster('slime', pp.x + f.x * 1.5, pp.z + f.z * 1.5, { event: 600, lvl: 1, hp: 0.1 }); face(m.x, m.z); G.attack();
-    ok(G.rt.hitstop > 0, 'a kill freezes the action for a blink (hit-stop ' + G.rt.hitstop.toFixed(2) + ' s)');
+    let hsMax = G.rt.hitstop; for (let i = 0; i < 30 && !(hsMax > 0); i++) { sim(1); hsMax = Math.max(hsMax, G.rt.hitstop); }   // it lands at the swing's contact beat (2026-12-15)
+    ok(hsMax > 0, 'a kill freezes the action for a blink (hit-stop ' + hsMax.toFixed(2) + ' s)');
     G.rt.hitstop = 0;
 
     // ---------- the six new street events

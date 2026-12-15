@@ -59,6 +59,8 @@
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);      /* one authored entrance */
   /* durations: UI stays under 300ms, exits faster than entrances */
   --dur-press: 140ms; --dur-fast: 180ms; --dur-base: 220ms; --dur-slow: 320ms; --dur-hero: 640ms;
+  /* exits (2026-12-15, the user: "quick ease-in on close"): short and accelerating, never the slow CSS ease-in */
+  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0); --dur-exit: 150ms;
   /* 4px spacing scale */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
   --measure: 65ch;
@@ -541,7 +543,9 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 @keyframes cft-bump { 50% { transform: scale(1.12); } }
 .cft-bar { width: 90px; height: 10px; border-radius: 99px; background: #ece7ff; border: 2px solid #1f1a3d; overflow: hidden; }
 /* design-ok: layout-transition (the engine sets the HUD bar widths) */
-.cft-bar > i { display: block; height: 100%; width: 0; background: #6b4eff; transition: width var(--dur-slow) var(--ease-out); }
+/* fills move by transform, never width (2026-12-15: no layout work as they change); the HUD sets --p (0..1), bars drawn in
+   page markup keep their inline width (scale 1) */
+.cft-bar > i { display: block; height: 100%; width: 100%; background: #6b4eff; transform: scaleX(var(--p, 1)); transform-origin: left center; transition: transform var(--dur-slow) var(--ease-out); }
 .cft-bar.e > i { background: #ffc21f; } .cft-bar.h > i { background: #ff5c8a; } .cft-bar.rel > i { background: #ff5c8a; } .cft-bar.st > i { background: #20c997; } .cft-bar.xp > i { background: #6b4eff; }
 .cft-bar.big { width: 100%; height: 16px; margin-top: 10px; }
 /* borough chip (2026-11-17): the borough's name in its own colour, under the clock */
@@ -551,7 +555,7 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-boro b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cft-boro-new { animation: cft-pop .3s var(--ease-out); }
 .cft-banner.boro { background: var(--boro, #6b4eff); color: var(--boro-ink, #fff); } .cft-banner.boro span { color: inherit; opacity: .9; }
-.cft-fi { background: rgba(255,255,255,.95); border: 2px solid #1f1a3d; border-radius: 999px; padding: 5px 12px 5px 6px; font-weight: 700; font-size: .85rem; display: flex; align-items: center; gap: 6px; animation: cft-in .25s ease-out; transition: opacity .4s, transform .4s; box-shadow: 2px 2px 0 #1f1a3d; max-width: 70vw; }
+.cft-fi { background: rgba(255,255,255,.95); border: 2px solid #1f1a3d; border-radius: 999px; padding: 5px 12px 5px 6px; font-weight: 700; font-size: .85rem; display: flex; align-items: center; gap: 6px; animation: cft-in var(--dur-base) var(--ease-out); transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit); box-shadow: 2px 2px 0 #1f1a3d; max-width: 70vw; }
 .cft-fi span { font-size: 1.05rem; }
 .cft-fi.out { opacity: 0; transform: translateX(20px); }
 @keyframes cft-in { from { opacity: 0; transform: translateX(20px); } }
@@ -561,7 +565,8 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-joy { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; background: rgba(255,255,255,.25); border: 3px solid rgba(31,26,61,.5); display: none; pointer-events: none; }
 .cft-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: #ffc21f; border: 3px solid #1f1a3d; }
 .cft-banners { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: grid; gap: 8px; pointer-events: none; z-index: 5; width: min(520px, 92vw); }
-.cft-banner { background: #fff; border: 3px solid #1f1a3d; border-radius: 20px; box-shadow: 5px 5px 0 #1f1a3d; padding: 14px 20px; text-align: center; animation: cft-pop .3s cubic-bezier(.2,1.6,.4,1); transition: opacity .35s, transform .35s; }
+.cft-banner { background: #fff; border: 3px solid #1f1a3d; border-radius: 20px; box-shadow: 5px 5px 0 #1f1a3d; padding: 14px 20px; text-align: center; animation: cft-bin var(--dur-base) var(--ease-out) both; transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit); }
+@keyframes cft-bin { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 .cft-banner b { display: block; font: 700 1.35rem/1.2 var(--font-display); }
 .cft-banner span { display: block; color: #5f5980; font-weight: 600; margin-top: 4px; }
 .cft-banner.done { background: #ffc21f; } .cft-banner.done span { color: #3d2a00; }
@@ -569,14 +574,14 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-banner.friend { background: #ff5c8a; color: #fff; } .cft-banner.friend span { color: #fff0f4; }
 .cft-banner.fail { background: #fff0f2; }
 .cft-banner.day { background: #1f1a3d; color: #fff; } .cft-banner.day span { color: #cfc8f5; }
-.cft-banner.out { opacity: 0; transform: translateY(-10px); }
-.cft-toast { position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 20px); background: #1f1a3d; color: #fff; border-radius: 14px; padding: 10px 16px; font-weight: 700; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 6; max-width: min(520px, 90vw); text-align: center; }
-.cft-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.cft-banner.out { opacity: 0; transform: translateY(6px) scale(.97); }
+.cft-toast { position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 10px); background: #1f1a3d; color: #fff; border-radius: 14px; padding: 10px 16px; font-weight: 700; opacity: 0; transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit); pointer-events: none; z-index: 6; max-width: min(520px, 90vw); text-align: center; }
+.cft-toast.show { opacity: 1; transform: translate(-50%, 0); transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out); }
 .cft-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 .cft-ov { position: absolute; inset: 0; pointer-events: auto; }
 .cft-center { display: grid; place-items: center; padding: 16px; background: rgba(31,26,61,.35); overflow-y: auto; }
 .cft-mini { background: transparent; display: grid; place-items: center; }
-.cft-card { background: #fff; border: 3px solid #1f1a3d; border-radius: 22px; box-shadow: 6px 6px 0 #1f1a3d; padding: 20px; width: min(460px, 100%); max-height: calc(100% - 20px); overflow-y: auto; animation: cft-pop .2s ease-out; }
+.cft-card { background: #fff; border: 3px solid #1f1a3d; border-radius: 22px; box-shadow: 6px 6px 0 #1f1a3d; padding: 20px; width: min(460px, 100%); max-height: calc(100% - 20px); overflow-y: auto; animation: cft-pop var(--dur-base) var(--ease-out); }
 .cft-card h3 { font: 700 1.3rem/1.2 var(--font-display); margin: 0 0 10px; }
 .cft-card p { margin: 0 0 12px; }
 .cft-btn { font: 600 .95rem/1.1 var(--font-display); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; min-height: 42px; border-radius: 14px; border: 2.5px solid #1f1a3d; background: #fff; box-shadow: 3px 3px 0 #1f1a3d; cursor: pointer; }
@@ -594,7 +599,8 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-face { width: 64px; height: 64px; flex: none; border-radius: 50%; background: #ffc21f; border: 3px solid #1f1a3d; display: grid; place-items: center; font-size: 2.1rem; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .cft-face.big { width: 72px; height: 72px; }
 .cft-dlg-wrap { display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: linear-gradient(transparent 50%, rgba(31,26,61,.35)); }
-.cft-dlg { position: relative; width: min(720px, 100%); background: #fff; border: 3px solid #1f1a3d; border-radius: 24px; box-shadow: 6px 6px 0 #1f1a3d; padding: 18px 20px; cursor: pointer; animation: cft-pop .2s ease-out; margin-bottom: 8px; }
+.cft-dlg { position: relative; width: min(720px, 100%); background: #fff; border: 3px solid #1f1a3d; border-radius: 24px; box-shadow: 6px 6px 0 #1f1a3d; padding: 18px 20px; cursor: pointer; animation: cft-dlgin var(--dur-fast) var(--ease-out); margin-bottom: 8px; }
+@keyframes cft-dlgin { from { opacity: 0; transform: translateY(6px); } }   /* one line after the next: a short lift, no scale (2026-12-15) */
 .cft-dlg-in { display: flex; gap: 16px; align-items: flex-start; }
 .cft-dlg-body { flex: 1; min-width: 0; }
 .cft-dlg-name { display: block; font: 700 1.05rem/1.2 var(--font-display); color: #6b4eff; margin-bottom: 4px; }
@@ -653,14 +659,14 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-bar.hp > i { background: #ff3b30; } .cft-hp b { font: 700 .8rem var(--font-body); min-width: 2.2em; }
 .cft-foe { position: absolute; top: 124px; left: 50%; transform: translateX(-50%); width: min(380px, 70vw); background: #1f1a3d; color: #fff; border: 2.5px solid #1f1a3d; border-radius: 14px; padding: 6px 12px 8px; text-align: center; pointer-events: none; box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
 .cft-foe b { font: 700 .9rem/1.3 var(--font-display); display: block; } .cft-foe.champ b { color: #8fbaff; } .cft-foe.rare b { color: #e3e7ee; } .cft-foe.boss b, .cft-foe.guard b { color: #ffc21f; }
-.cft-bar.foe { width: 100%; height: 12px; background: #3a3354; border-color: #000; margin-top: 4px; } .cft-bar.foe > i { background: #ff3b30; transition: width var(--dur-fast) var(--ease-out); }
+.cft-bar.foe { width: 100%; height: 12px; background: #3a3354; border-color: #000; margin-top: 4px; } .cft-bar.foe > i { background: #ff3b30; transition: transform var(--dur-fast) var(--ease-out); }
 .cft-hurt { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px rgba(255,40,40,.7); opacity: 0; }
 .cft-hurt.low { opacity: .45; } .cft-hurt.go { animation: cft-hurt .5s ease-out; }
 @keyframes cft-hurt { from { opacity: 1; } to { opacity: 0; } }
 
 /* the long game: rarity colours (WoW's grey, white, green, blue, purple, orange, darkened for a light page), talents, rested XP */
 .cft-lvl { cursor: pointer; position: relative; font: inherit; color: inherit; }
-.cft-bar.xp { position: relative; } .cft-bar.xp > i { position: relative; } .cft-bar.xp > s { position: absolute; inset: 0 auto 0 0; width: 0; background: #7fb2ff; transition: width var(--dur-slow) var(--ease-out); }
+.cft-bar.xp { position: relative; } .cft-bar.xp > i { position: relative; } .cft-bar.xp > s { position: absolute; inset: 0 auto 0 0; width: 100%; background: #7fb2ff; transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform var(--dur-slow) var(--ease-out); }
 .cft-pts { position: absolute; right: -10px; top: -10px; background: #ff5c8a; color: #fff; border: 2px solid #1f1a3d; border-radius: 99px; padding: 1px 6px; font: 700 .75rem/1.3 var(--font-body); font-style: normal; animation: cft-bump 1.2s infinite; }
 .cft-loot { border-left: 5px solid var(--q, #4b4f5c); padding-left: 8px; border-radius: 6px; } .cft-loot b { color: var(--q, #1f1a3d); }
 .cft-loot.q0 { --q: #8a8a8a; } .cft-loot.q1 { --q: #4b4f5c; } .cft-loot.q2 { --q: #1a9e2a; } .cft-loot.q3 { --q: #0a6fd6; } .cft-loot.q4 { --q: #9b3de0; } .cft-loot.q5 { --q: #e0700a; background: #fff6ea; }
@@ -769,8 +775,16 @@ button.cft-slot { font: inherit; color: #1f1a3d; cursor: pointer; } .cft-slot.em
 .cft-addr-go { margin-top: 10px; }
 /* the phone */
 .cft-phone-wrap { display: grid; place-items: center; background: rgba(31,26,61,.4); padding: 12px; }
-.cft-phone { width: min(440px, 100%); height: min(760px, 100%); background: #fff8ea; border: 4px solid #1f1a3d; border-radius: 32px; box-shadow: 8px 8px 0 #1f1a3d; display: flex; flex-direction: column; overflow: hidden; animation: cft-phonein .25s cubic-bezier(.2,1.3,.4,1); }
-@keyframes cft-phonein { from { transform: translateY(40px); opacity: 0; } }
+.cft-phone { width: min(440px, 100%); height: min(760px, 100%); background: #fff8ea; border: 4px solid #1f1a3d; border-radius: 32px; box-shadow: 8px 8px 0 #1f1a3d; display: flex; flex-direction: column; overflow: hidden; animation: cft-phonein var(--dur-slow) var(--ease-drawer); }
+@keyframes cft-phonein { from { transform: translateY(28px) scale(.985); opacity: 0; } }
+.cft-phone-wrap { animation: cft-scrim var(--dur-fast) var(--ease-out); }
+@keyframes cft-scrim { from { background-color: rgba(31,26,61,0); } }
+/* closing (cft-ui leave): a listener-free copy of the panel drops away fast, accelerating, over the game */
+.cft-ghosts { position: absolute; inset: 0; pointer-events: none; z-index: 11; }
+.cft-leaving { position: absolute; inset: 0; pointer-events: none; animation: cft-scrimout var(--dur-exit) var(--ease-exit) both; }
+.cft-leaving > * { animation: cft-out var(--dur-exit) var(--ease-exit) both; }
+@keyframes cft-out { to { opacity: 0; transform: translateY(16px) scale(.97); } }
+@keyframes cft-scrimout { to { background-color: transparent; } }
 .cft-phone-top { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px; background: #6b4eff; color: #fff; border-bottom: 3px solid #1f1a3d; }
 .cft-phone-top b { flex: 1; font: 700 1.1rem/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cft-pmoney { background: #ffc21f; color: #1f1a3d; border: 2px solid #1f1a3d; border-radius: 99px; padding: 3px 10px; font: 700 .9rem var(--font-display); }
@@ -1231,7 +1245,7 @@ anvil-dropzone { display: contents; }
 .cft-mayhem > div { display: grid; gap: 3px; min-width: 0; }
 .cft-mayhem span { font: 800 .74rem/1 var(--font-body); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cft-mayhem em { font: 800 .8rem/1 var(--font-body); font-style: normal; color: #ffc21f; white-space: nowrap; }
-.cft-bar.mh { width: 92px; height: 6px; background: #3a3354; border-color: #000; } .cft-bar.mh > i { background: #ffc21f; transition: width var(--dur-fast) linear; }
+.cft-bar.mh { width: 92px; height: 6px; background: #3a3354; border-color: #000; } .cft-bar.mh > i { background: #ffc21f; transition: transform var(--dur-fast) linear; }
 .cft-mayhem[data-r="1"] > b { background: #38bdf8; } .cft-mayhem[data-r="2"] > b { background: #35e06a; } .cft-mayhem[data-r="3"] > b { background: #ffc21f; }
 .cft-mayhem[data-r="4"] > b { background: #ff5c8a; color: #fff; } .cft-mayhem[data-r="5"] > b { background: #9b5cf6; color: #fff; }
 .cft-mayhem[data-r="6"] > b { background: #ff3b30; color: #fff; animation: cft-glow .6s var(--ease-in-out) infinite alternate; }
@@ -1239,7 +1253,7 @@ anvil-dropzone { display: contents; }
 @keyframes cft-rank { 0% { transform: scale(.5) rotate(-12deg); } 60% { transform: scale(1.3) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
 .cft-fuel { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.92); border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 10px 3px 6px; }
 .cft-fuel[hidden] { display: none; }
-.cft-bar.fu { width: 70px; } .cft-bar.fu > i { background: #ff8a3d; transition: width var(--dur-fast) linear; }
+.cft-bar.fu { width: 70px; } .cft-bar.fu > i { background: #ff8a3d; transition: transform var(--dur-fast) linear; }
 .cft-fuel.low .cft-bar.fu > i { background: #ff3b30; }
 .cft-btns [data-fart] { background: #eaffdf; }
 .cft-chaosfx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -1337,7 +1351,7 @@ anvil-dropzone { display: contents; }
 .cft-boss { width: 100%; background: #2a0f22; color: #fff; border: 3px solid #1f1a3d; border-radius: 16px; padding: 7px 12px 8px; text-align: right; pointer-events: none; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
 .cft-boss[hidden] { display: none; }
 .cft-boss b { display: block; font: 800 .9rem/1.25 var(--font-display); color: #ffb3c7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cft-bar.boss { width: 100%; height: 14px; margin-top: 5px; background: #4a2236; border-color: #000; } .cft-bar.boss > i { background: #ff2d6b; transition: width var(--dur-fast) var(--ease-out); }
+.cft-bar.boss { width: 100%; height: 14px; margin-top: 5px; background: #4a2236; border-color: #000; } .cft-bar.boss > i { background: #ff2d6b; transition: transform var(--dur-fast) var(--ease-out); }
 .cft-boss small { display: block; margin-top: 4px; font: 700 .75rem/1.3 var(--font-body); color: #ffd9e3; }
 .cft-boss.open { border-color: #ffc21f; box-shadow: 0 0 0 3px #ffc21f, 4px 4px 0 3px rgba(0, 0, 0, .35); } .cft-boss.open small { color: #ffc21f; }
 .cft-bl { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
@@ -1625,9 +1639,13 @@ anvil-dropzone { display: contents; }
 .cft-colour { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 auto; min-height: 30px; padding: 3px 10px; border: 2px solid #1f1a3d; border-radius: 999px; background: #fff; color: #1f1a3d; font: 800 .78rem/1 var(--font-body); cursor: pointer; pointer-events: auto; box-shadow: 2px 2px 0 #1f1a3d; transition: transform var(--dur-press) var(--ease-out); }
 .cft-colour:hover { transform: translateY(-1px); } .cft-colour:active { transform: translate(1px, 1px); }
 .cft-colour:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+.cft-colour.gain { animation: cft-cgain 600ms var(--ease-out); }
+@keyframes cft-cgain { 0% { transform: scale(1); box-shadow: 2px 2px 0 #1f1a3d, 0 0 0 0 rgba(255, 194, 31, .75); } 30% { transform: scale(1.08); } 100% { transform: scale(1); box-shadow: 2px 2px 0 #1f1a3d, 0 0 0 10px rgba(255, 194, 31, 0); } }
+.cft-colour.done { background: #fff6d6; border-color: #b8860b; }
+@media (prefers-reduced-motion: reduce) { .cft-colour.gain { animation: none; } }
 .cft-cbars { display: grid; gap: 2px; width: 46px; }
 .cft-cbars i { display: block; height: 4px; border-radius: 9px; background: #e6e1f3; overflow: hidden; }
-.cft-cbars b { display: block; height: 100%; width: 0; transition: width var(--dur-slow) var(--ease-out); }
+.cft-cbars b { display: block; height: 100%; width: 100%; transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform var(--dur-slow) var(--ease-out); }
 .cft-cbars i:nth-child(1) b { background: #ff8a3d; } .cft-cbars i:nth-child(2) b { background: #6b4eff; } .cft-cbars i:nth-child(3) b { background: #20c997; }
 
 /* "Who are you?" in Your look: Actor Troop's characters (2026-11-24) */

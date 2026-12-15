@@ -366,7 +366,9 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `KERB_Y` | 0.13 m | pavement height; `standAt` adds the same |
 | `ROAD_STYLE[*].y` | 0.05-0.08 | road lift above the terrain (+0.03 in buildSub and `roadLiftCm`) |
 | `BORO_R`, `CITY_R`, `BORO_MIX`, `LOOK_GAP` | 6000, 25000, 0.5, 9000 | borough reach, city fallback, how much of the borough colour walls take, minimum distance between equal looks |
-| `NAME_MAX`, `NAME_CAP` | 160, 0.56 | street-name texture cache, letter height = street width / 4 / NAME_CAP (names repeat along the street) |
+| `NAME_MAX`, `NAME_K`, `NAME_MIN`, `NAME_MAXH`, `NAME_EVERY` | 160, 0.14, 0.75 m, 1.5 m, 46 m | street-name texture cache; letter height = street width x `NAME_K` clamped to min/max; one painted ribbon per `NAME_EVERY` metres, in a lane |
+| `DEPTH_STEP`, `PRIO` | 1.2e-6, table | ground layer order: every drape vertex carries `gprio`, the vertex shader pulls it toward the camera by `gprio * DEPTH_STEP * w`; decals use `biasMat(mat, PRIO.x)` |
+| `SWING`, `POSE_BLEND` | punch .34 s / weapon .4 s, 0.16 s | swing beats (anticipation `ant`, contact `hit`, follow-through `fol`, as fractions); pose crossfade time |
 | `HN_PLATE`, `HN_MAX` | 0.3 m, 360 | house-number plate height, plates per sub-tile (`houseNumbers`) |
 | `CG_N`, `CGW.BLOCK` | 48, 2000 m | colour-block texture size (96 km), block size |
 | `KID_H` | 0.78 | look height under which a person is a child (compares `look.h`, before `CHAR_K`) |
@@ -535,3 +537,32 @@ What to look at:
 - **Realistic people are culled**: `syncModels` hides a model outside the camera frustum (a 1.6 m sphere at the figure, `_frus`) or beyond `PERF.modelR`, and skips its bones while hidden; you are always drawn. Skinned meshes keep `frustumCulled = false` (their bind-pose bounds are wrong), so this is the only culling they get.
 - **Near-only small things**: benches, hydrants, bins, boxes and every decor piece except bunting are lod `hi` (hidden beyond `LOD_R`); lamps stay. Measured in the Plateau: 6.1 M -> 4.4 M triangles a frame, 912 -> 577 draw calls, before the governor lowers anything.
 - **Punch**: `W.swing` with nothing in the hand (`weaponKind` null) plays a punch (`punching`, `punchSide` alternates the fists): chambered at the chin, snapped straight out with a shoulder turn (`u.body.rotation.y`) and a lean, the other fist guarding the face. Anything held is still swung overhead.
+
+## Ground, shadows and motion pass (2026-12-15)
+
+- **No more z-fighting road layers.** Ground layers no longer rely on small lifts alone: the `Geo` drape keeps a per-vertex
+  priority (`geo.prio`, attribute `gprio`) taken from `PRIO` (verge < grass < park < footway < service < car < gutter <
+  marking < zebra < pave < kerb < blob < name < pool). The groundify vertex shader pulls each layer toward the camera by
+  `gprio * DEPTH_STEP * gl_Position.w`, so overlaps resolve the same way from every angle. Meshes that are not drapes
+  (contact shadows, street names, pools) use `biasMat(mat, k)`, which chains onto any existing `onBeforeCompile`.
+  The terrain mesh carries a zero `gprio` attribute. Each road also gets a small `rk` offset so crossing roads do not fight.
+- **Road edge:** a darker gutter strip, the kerb top starts 4.5 cm past the road edge, a 45° bevel on the kerb face, and a
+  dirt verge strip behind the pavement that fades into the terrain colour (`kerbBevel`, `gutterCol`, `vergeCol`).
+  Centre dashes skip junctions (`dashes` looks for a road beside the dash); edge lines skip side-street mouths.
+- **Terrain:** groundify adds an anti-tiling second sample (rotated, noise-blended) for layers with `anti:1`, two-scale
+  micro-variation, and bare yards (layer 6) mix weeds and dirt by noise. `cartoonRoad` is calmer: soft blotches, hairline
+  cracks, fine aggregate.
+- **Street names** are cream paint with a dark edge and worn chips, sized by `NAME_K`, placed in a lane, at
+  `roadStyle.y + 0.075` (road chords sit above the true hill in dips, so lower names got clipped).
+- **Contact shadows** (`buildBlobs`, `blobFor`, `updateBlobs`, `MAT.blob`/`MAT.blobRect`): static instanced blobs per
+  sub-tile for lamps, benches, hydrants, bins, boxes, parked cars (rect), trees and bushes; dynamic ones for people,
+  animals, monsters and moving vehicles. Alpha per instance lives in `instanceColor.r`. Smashed props hide theirs
+  (`hideBlob`). Opacity follows the day (`setClock`).
+- **Buildings:** per-building cornice depth, a stone plinth that reaches the lowest ground, string courses; cft-gfx's
+  facade shader adds pilasters, keystones, sill shadows, shutters and shopfront fascia colours.
+- **Combat beats:** `W.swing` follows `SWING` (anticipation, contact, follow-through, recovery); `W.impactIn()` says when
+  contact lands. cft-fun's `F.atImpact(fn)` defers hit visuals (flash `W.hitFlash`, starburst `W.impactFx`, knockback,
+  pops, sound, hit-stop) to that moment; damage is still worked out on the press. Monsters react through `hitReact`
+  (squash spring, tilt away, white flash); the player flinches (`W.flinch`).
+- **Character blending:** `W.animate` wraps the old pose code: smoothed speed, a spring lean and a 0.16 s crossfade when
+  the pose kind changes; walk has a hip roll, idle a weight shift that fades in as speed drops.

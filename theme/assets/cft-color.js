@@ -194,8 +194,13 @@ function attach(G, api) {
     const p = progress(cur || keyOf(P().x, P().z));
     const txt = p.done ? '🌈 Block restored' : '🎨 ' + Math.round(p.avg * 100) + '% colour';
     const t = el.querySelector('[data-colourtext]'); if (t && t.textContent !== txt) t.textContent = txt;
+    // colour went up: the chip pulses once (2026-12-15), so progress feels like a reward
+    const pct = Math.round(p.avg * 100), was = el._pct;
+    el._pct = pct;
+    if (was != null && pct > was) { el.classList.remove('gain'); void el.offsetWidth; el.classList.add('gain'); clearTimeout(el._gt); el._gt = setTimeout(() => el.classList.remove('gain'), 700); }
+    el.classList.toggle('done', !!p.done);
     const bars = el.querySelectorAll('[data-cbar]');
-    bars.forEach((b, i) => { const w = Math.round(p.lv[i] * 100) + '%'; if (b.style.width !== w) b.style.width = w; });
+    bars.forEach((b, i) => { const w = String(Math.round(p.lv[i] * 100) / 100); if (b.style.getPropertyValue('--p') !== w) b.style.setProperty('--p', w); });   // transform, not width (2026-12-15)
     const tip = '2 km block: 🏠 buildings ' + Math.round(p.lv[0] * 100) + '% (free ' + p.need[0] + ' more points of places) · 🛣️ streets ' + Math.round(p.lv[1] * 100) + '% (' + p.need[1] + ' more secrets) · 🌳 nature ' + Math.round(p.lv[2] * 100) + '% (' + p.need[2] + ' more figments)';
     if (el.title !== tip) el.title = tip;
   };

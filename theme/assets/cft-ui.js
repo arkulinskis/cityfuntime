@@ -115,11 +115,35 @@ function create(G, root) {
     const entry = { el, close: null, onEsc: o.onEsc };
     stack.push(entry);
     if (G.W) G.W.unlock();
-    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); el.remove(); if (o.onclose) o.onclose(); };
+    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); leave(el); el.remove(); if (o.onclose) o.onclose(); };
     if (o.dismiss) el.addEventListener('mousedown', e => { if (e.target === el) entry.close(); });
     return entry;
   }
   U.closeAll = () => { while (stack.length) stack[stack.length - 1].close(); };
+  // Closing (2026-12-15, the user: "fast ease-out on open and quick ease-in on close, animate transform and opacity...
+  // avoid overlapping/jittery transitions"): the real overlay goes at once (the game, its keys and its tests see it gone
+  // that frame), and a copy without listeners plays a quick exit in its own layer (.cft-ghosts, after everything else).
+  // Only panels and cards get one: dialogue lines swap straight to the next line, so two never animate over each other.
+  // the ghosts live in a shadow root: page-wide queries (the game's and the tests') never find a closing copy
+  let ghostSR = null;
+  function ghostRoot() {
+    if (ghostSR) return ghostSR;
+    const box = document.createElement('div'); box.className = 'cft-ghosts'; box.setAttribute('aria-hidden', 'true'); shell.appendChild(box);
+    ghostSR = box.attachShadow ? box.attachShadow({ mode: 'open' }) : box;
+    const css = document.querySelector('link[rel=stylesheet][href*="app.css"]');
+    if (css && ghostSR !== box) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = css.href; ghostSR.appendChild(l); }
+    return ghostSR;
+  }
+  ghostRoot();   // made up front, so its stylesheet is cached before the first close
+  function leave(el) {
+    if (!el.parentNode || el.classList.contains('cft-dlg-wrap') || !el.querySelector('.cft-phone, .cft-card, .cft-ward, .cft-shop')) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = ghostRoot();
+    const g = el.cloneNode(true);
+    g.className = el.className.replace(/\bcft-ov\b/, 'cft-leaving'); g.inert = true; g.removeAttribute('id');
+    box.appendChild(g);
+    setTimeout(() => g.remove(), 170);
+  }
   // for cft-cine.js: its own overlay (pauses the game like any dialog), "is it on top?", and the HUD fading out
   U.overlay = overlay;
   U.isTop = entry => stack[stack.length - 1] === entry;
@@ -141,7 +165,7 @@ function create(G, root) {
     it.innerHTML = '<span>' + esc(e) + '</span>' + esc(text);
     box.prepend(it);
     while (box.children.length > 5) box.lastChild.remove();
-    setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 400); }, 2600);
+    setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 160); }, 2600);
   };
   const bannerQ = [];
   let bannerBusy = false;
@@ -164,7 +188,8 @@ function create(G, root) {
     if (!box) { bannerQ.length = 0; bannerBusy = false; return; }   // the game was torn down while banners were queued
     box.appendChild(el);
     const long = b.kind === 'done' || b.kind === 'level' || /^(loot|ach)/.test(b.kind || '');
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); nextBanner(); }, 350); }, bannerQ.length > 2 ? 1700 : long ? 3600 : 3000);  // a queue moves faster
+    // leaves fast (150 ms, accelerating), and the next one only enters once this one is gone: one at a time, no overlap
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); nextBanner(); }, 160); }, bannerQ.length > 2 ? 1700 : long ? 3600 : 3000);  // a queue moves faster
   }
   U.prompt = function (text) {
     const b = $('[data-act]');
@@ -192,7 +217,7 @@ function create(G, root) {
     const el = $('[data-foe]');
     if (!o) { if (!el.hidden) el.hidden = true; return; }
     el.hidden = false; el.className = 'cft-foe ' + (o.rank || '');
-    setText('foe', '[data-foename]', o.name + ' · level ' + o.lvl); $('[data-foebar]').style.width = Math.round(o.pct * 100) + '%';
+    setText('foe', '[data-foename]', o.name + ' · level ' + o.lvl); $('[data-foebar]').style.setProperty('--p', Math.max(0, Math.min(1, (o.pct * 100) / 100)));
   };
   U.flash = function () { const f = $('[data-flash]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
   U.fade = async function (fn, text) {
@@ -221,7 +246,7 @@ function create(G, root) {
       const o = overlay('<div class="cft-prog"><b>' + esc(text) + '</b><div class="cft-bar big"><i></i></div></div>', 'cft-mini');
       const bar = o.el.querySelector('i');
       const t0 = performance.now();
-      const tick = () => { const t = (performance.now() - t0) / (secs * 1000); bar.style.width = Math.min(100, t * 100) + '%'; if (t < 1) requestAnimationFrame(tick); else { o.close(); res(); } };
+      const tick = () => { const t = (performance.now() - t0) / (secs * 1000); bar.style.setProperty('--p', Math.min(1, t)); if (t < 1) requestAnimationFrame(tick); else { o.close(); res(); } };
       tick();
     });
   };
@@ -821,11 +846,11 @@ function create(G, root) {
       setText('name', '[data-name]', s.name || 'You');
       const lv = G.level(), a = G.xpAt(lv), b = G.xpAt(lv + 1);
       setText('lvl', '[data-lvl]', String(lv));
-      $('[data-xpbar]').style.width = Math.round((s.xp - a) / (b - a) * 100) + '%';
-      if (G.fun && G.fun.maxHp) { const hp = G.fun.hp(), mx = G.fun.maxHp(); $('[data-hpbar]').style.width = Math.round(hp / mx * 100) + '%'; setText('hp', '[data-hptext]', Math.ceil(hp) + ''); $('[data-hurt]').classList.toggle('low', hp < mx * 0.25); }
-      if (s.rpg) $('[data-restbar]').style.width = Math.min(100, Math.round((s.xp - a + (s.rpg.rested || 0)) / (b - a) * 100)) + '%';  // rested XP: the blue part ahead of your bar
-      $('[data-ebar]').style.width = Math.round(s.energy / G.maxEnergy() * 100) + '%';
-      $('[data-hbar]').style.width = Math.round(s.happy) + '%';
+      $('[data-xpbar]').style.setProperty('--p', Math.max(0, Math.min(1, ((s.xp - a) / (b - a) * 100) / 100)));
+      if (G.fun && G.fun.maxHp) { const hp = G.fun.hp(), mx = G.fun.maxHp(); $('[data-hpbar]').style.setProperty('--p', Math.max(0, Math.min(1, (hp / mx * 100) / 100))); setText('hp', '[data-hptext]', Math.ceil(hp) + ''); $('[data-hurt]').classList.toggle('low', hp < mx * 0.25); }
+      if (s.rpg) $('[data-restbar]').style.setProperty('--p', Math.max(0, Math.min(1, ((s.xp - a + (s.rpg.rested || 0)) / (b - a) * 100) / 100)));  // rested XP: the blue part ahead of your bar
+      $('[data-ebar]').style.setProperty('--p', Math.max(0, Math.min(1, (s.energy / G.maxEnergy() * 100) / 100)));
+      $('[data-hbar]').style.setProperty('--p', Math.max(0, Math.min(1, (s.happy) / 100)));
       setText('hface', '[data-hface]', s.happy > 75 ? '😄' : s.happy > 50 ? '😊' : s.happy > 30 ? '😐' : '😟');
       const h = s.clock;
       const sky = h >= 6 && h < 18 ? '☀️' : h >= 18 && h < 21 ? '🌇' : '🌙';

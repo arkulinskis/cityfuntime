@@ -178,7 +178,7 @@ function attach(G, api) {
     meter.querySelector('[data-mrank]').textContent = R[1];
     meter.querySelector('[data-mname]').textContent = R[2];
     meter.querySelector('[data-mpts]').textContent = mh.pts.toLocaleString() + (mh.chain > 1 ? ' ×' + mh.chain : '');
-    meter.querySelector('[data-mbar]').style.width = Math.round(Math.max(0, mh.t / T.comboT) * 100) + '%';
+    meter.querySelector('[data-mbar]').style.setProperty('--p', Math.max(0, Math.min(1, (mh.t / T.comboT * 100) / 100)));
     meter.dataset.r = mh.rank;
     if (show && next) meter.title = (next[0] - mh.pts) + ' more for ' + next[1];
   }
@@ -203,7 +203,8 @@ function attach(G, api) {
       }
     };
   }
-  function hitstop(s) { if (s > 0) G.rt.hitstop = Math.max(G.rt.hitstop || 0, s); }
+  // on a bonk, the freeze waits for the swing to land (cft-fun atImpact: the contact frame); parries and the rest freeze now
+  function hitstop(s) { if (!(s > 0)) return; const go = () => { G.rt.hitstop = Math.max(G.rt.hitstop || 0, s); }; if (G.fun && G.fun.atImpact) G.fun.atImpact(go); else go(); }
   { // smashing a decor piece: its own counter (smash_gnome...), and a porta-potty lets out what was inside
     const prev = W.onSmash;
     W.onSmash = function (e) {
@@ -531,7 +532,7 @@ function attach(G, api) {
     brella.visible = flying === 'glide';
     fuelEl.hidden = g !== 'jet';
     if (W.player.grounded) fuel = Math.min(1, fuel + dt * T.jetRefill);
-    if (g === 'jet') fuelEl.querySelector('[data-fbar]').style.width = Math.round(fuel * 100) + '%';
+    if (g === 'jet') fuelEl.querySelector('[data-fbar]').style.setProperty('--p', Math.max(0, Math.min(1, (fuel * 100) / 100)));
     fuelEl.classList.toggle('low', fuel < 0.2);
     if (flying) {
       airAcc += dt;

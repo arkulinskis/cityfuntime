@@ -161,6 +161,21 @@ function attach(G, api) {
     }
     return false;
   };
+  // Melee hits land on the swing's contact frame (2026-12-15, the user: "anticipation, active strike, and recovery beats...
+  // brief hit-stop or impact feedback"). The damage counts when you press (as responsive as ever, and the rules and tests
+  // see it at once); what you SEE of it (flash, recoil, knockback, words, numbers, the bonk sound, hit-stop, the pop of a
+  // beaten figment) waits W.impactIn() seconds, the time cft-world's swing takes to reach its target. Only bonks
+  // (meleeNow, set by F.attack); shots and everything else show at once.
+  let meleeNow = false;
+  const atImpactQ = [];
+  function atImpact(fn) {
+    const d = meleeNow && W.impactIn ? W.impactIn() : 0;
+    if (d > 0.004) atImpactQ.push({ t: G.rt.t + d, fn }); else fn();
+  }
+  function impactTick() {
+    for (let i = 0; i < atImpactQ.length; i++) if (G.rt.t >= atImpactQ[i].t) { const q = atImpactQ.splice(i--, 1)[0]; try { q.fn(); } catch (e) { console.error('[cft] impact fx', e); } }
+  }
+  F.atImpact = fn => atImpact(fn);
   F.blockPower = () => clamp(CB.block + (G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0), 0.4, 0.92);   // + the weapon in hand (2026-11-21)
   F.parryWindow = () => CB.parry + ((G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0)) * 0.6;
   F.attack = function () {
@@ -199,16 +214,19 @@ function attach(G, api) {
     }
     const cone = w.ranged === 'cone';
     const countered = F.counter > G.rt.t;
-    for (const m of F.monsters) {
-      const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
-      if (d > w.reach + m.r || (d > 0.8 && (dx * f.x + dz * f.z) / d < (cone ? 0.55 : arcDot)) || (!cone && high(m))) continue;
-      const hw = Object.assign({}, w);
-      if (countered) { hw.dmg *= CB.counter; hw.word = 'COUNTER!'; hw.stun = (hw.stun || 0) + 1; }
-      else if (m.recover > 0) { hw.dmg *= CB.opening; hw.word = 'OPENING!'; }
-      hw.dmg *= 1 + CB.comboStep * Math.min(10, F.combo);
-      hitMonster(m, hw, f); hits++;
-      if (!cone && !spin && hits >= (w.hits || 3)) break;
-    }
+    meleeNow = !cone;
+    try {
+      for (const m of F.monsters) {
+        const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
+        if (d > w.reach + m.r || (d > 0.8 && (dx * f.x + dz * f.z) / d < (cone ? 0.55 : arcDot)) || (!cone && high(m))) continue;
+        const hw = Object.assign({}, w);
+        if (countered) { hw.dmg *= CB.counter; hw.word = 'COUNTER!'; hw.stun = (hw.stun || 0) + 1; }
+        else if (m.recover > 0) { hw.dmg *= CB.opening; hw.word = 'OPENING!'; }
+        hw.dmg *= 1 + CB.comboStep * Math.min(10, F.combo);
+        hitMonster(m, hw, f); hits++;
+        if (!cone && !spin && hits >= (w.hits || 3)) break;
+      }
+    } finally { meleeNow = false; }
     if (hits) {
       if (countered) F.counter = 0;
       F.combo = G.rt.t - lastHitT < CB.comboT ? F.combo + 1 : 1; lastHitT = G.rt.t;
@@ -224,7 +242,7 @@ function attach(G, api) {
     }
     if (cone) { W.burst(p.x + f.x * 2, p.y + 1.2, p.z + f.z * 2, w.puff || '💨', 7, { spread: 5, up: 1.5, size: 0.5, life: 0.7 }); for (const k of F.peels) if (dist2(k, p) < 7) { k.x += f.x * 5; k.z += f.z * 5; place(k.obj, k.x, k.z); } }
     if (hits) {
-      W.shake(0.22);
+      if (cone) W.shake(0.22); else { meleeNow = true; atImpact(() => W.shake(0.22)); meleeNow = false; }
       if (Math.random() < 0.2) { const by = W.nearestPed(p.x, p.z, 10); if (by) { W.holdPed(by, 2, null); sayAt(by.obj, pick(D.STATIC_LINES), 2.2); } }  // they can't see what you're fighting
       return true;
     }
@@ -356,13 +374,14 @@ function attach(G, api) {
     m.plate.userData.plate.set({ name: (m.def.e ? m.def.e + ' ' : '') + m.def.n, lvl: m.lvl || 1, pct: Math.max(0, m.hp / (m.mhp || m.hp || 1)), rank: rankOf(m) }, dt);
   }
   F.plateTick = plateTick;
-  function removeMonster(m, poof) {
-    if (m.plate) { m.plate.userData.plate.dispose(); m.plate = null; }
+  function removeMonster(m, poof, onImpact) {
+    if (m.plate) { if (m.plate.parent) m.plate.parent.remove(m.plate); m.plate.userData.plate.dispose(); m.plate = null; }
     removeTele(m);
     const i = F.monsters.indexOf(m);
     if (i >= 0) F.monsters.splice(i, 1);
-    if (poof) W.burst(m.x, m.obj.position.y + 0.8, m.z, '💨', 5, { spread: 2, up: 2, size: 0.6 });
-    W.removeObj(m.obj);
+    // a beaten figment stays on screen until the blow lands (onImpact: the contact frame), then pops
+    const gone = () => { if (poof) W.burst(m.x, m.obj.position.y + 0.8, m.z, '💨', 5, { spread: 2, up: 2, size: 0.6 }); W.removeObj(m.obj); };
+    if (onImpact) atImpact(gone); else gone();
   }
   const isNight = () => { const h = save().clock; return h >= 21.5 || h < 5; };
   function hitMonster(m, w, f) {
@@ -372,13 +391,20 @@ function attach(G, api) {
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     F.lastFoe = m; foeT = 0;
-    m.kx = f.x * (w.knock || 3) * 2.2; m.kz = f.z * (w.knock || 3) * 2.2;
-    m.obj.userData.hurt = 0.3;
+    const kx = f.x * (w.knock || 3) * 2.2, kz = f.z * (w.knock || 3) * 2.2, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow;
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
-    W.pop(m.x, y + 0.6, m.z, w.word, m.hp <= 0 ? '#ff5c8a' : '#ffc21f');
-    W.pop(m.x + 0.7, y + 1.35, m.z, String(Math.max(1, Math.round(w.dmg * 10))), /CRIT/.test(w.word) ? '#ffc21f' : '#ffffff', 0.7);  // damage numbers (x10)
-    if (w.puff) W.burst(m.x, y, m.z, w.puff, 5, { spread: 2.5, up: 2.5, size: 0.4 });
-    G.sfx.bonk();
+    atImpact(() => {   // on the contact frame (melee) or right now (everything else)
+      m.kx = kx; m.kz = kz;
+      m.obj.userData.hurt = 0.3;
+      if (W.hitFlash) W.hitFlash(m.obj, 1, f);
+      const yy = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
+      if (W.impactFx) W.impactFx(m.x - f.x * m.r * 0.6, m.obj.position.y + (yy - m.obj.position.y) * 0.55, m.z - f.z * m.r * 0.6, m.r, crit ? 0xffd23f : 0xffffff);
+      W.pop(m.x, yy + 0.6, m.z, word, killed ? '#ff5c8a' : '#ffc21f');
+      W.pop(m.x + 0.7, yy + 1.35, m.z, String(Math.max(1, Math.round(dmg * 10))), crit ? '#ffc21f' : '#ffffff', 0.7);  // damage numbers (x10)
+      if (w.puff) W.burst(m.x, yy, m.z, w.puff, 5, { spread: 2.5, up: 2.5, size: 0.4 });
+      G.sfx.bonk();
+      if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, crit ? 0.075 : 0.045);   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
+    });
     if (m.hp > 0) return;
     // popped: coins fly out (plus whatever it stole from you)
     m.dead = true;
@@ -393,9 +419,11 @@ function attach(G, api) {
     if (m.champ) api.bump('champions');
     if (m.guard) freeStation(m);
     if (F.lastFoe === m) F.lastFoe = null;
-    W.burst(m.x, y, m.z, '⭐', def.boss ? 16 : 7, { spread: 4, up: 5 });
-    W.burst(m.x, y, m.z, '🪙', def.boss ? 12 : 4, { spread: 3, up: 6, size: 0.45 });
-    W.shake(def.boss ? 0.6 : 0.3);
+    atImpact(() => {
+      W.burst(m.x, y, m.z, '⭐', def.boss ? 16 : 7, { spread: 4, up: 5 });
+      W.burst(m.x, y, m.z, '🪙', def.boss ? 12 : 4, { spread: 3, up: 6, size: 0.45 });
+      W.shake(def.boss ? 0.6 : 0.3);
+    });
     if (def.gem) api.spawnPickup('gem', m.x, m.z);
     if (def.boss) { api.bump('boss'); G.sfx.done(); U.banner('👑 King Blob is no more!', 'The night belongs to you. He left a gem behind.', 'done'); G.log('Dethroned King Blob', '👑'); U.confetti(); }
     else if (Math.random() < 0.06) G.addSticker();
@@ -407,7 +435,7 @@ function attach(G, api) {
     if (G.color) G.color.onKill(m);   // colour blocks: figments bonked in a block bring its trees and parks back
     hype('kill', { m });
     if (m.outpost && G.hero) G.hero.outpostKill(m);
-    removeMonster(m, true);
+    removeMonster(m, true, true);
     G.dirty();
   }
   function updateMonsters(dt) {
@@ -595,6 +623,7 @@ function attach(G, api) {
     const p = P();
     W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + Math.round(dmg), '#ff3b30', 0.7);
     if (U.hurt) U.hurt(); W.shake(0.35); G.sfx.bonk();
+    if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
     if (f.hp <= 0) die(src);
     return dmg;
@@ -1426,6 +1455,7 @@ function attach(G, api) {
   };
   F.tick = function (dt, paused) {
     if (!alive || paused) return;
+    impactTick();
     cool -= dt; slow -= dt;
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
     syncWeapon();

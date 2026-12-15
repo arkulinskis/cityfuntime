@@ -139,7 +139,7 @@ function attach(G, api) {
       bb.hidden = true;
       if (m) {
         setT('[data-bossname]', m.def.e + ' ' + m.def.n + ' · MEGA · level ' + m.lvl);
-        $('[data-bossbar]').style.width = Math.max(0, Math.round(m.hp / m.mhp * 100)) + '%';
+        $('[data-bossbar]').style.setProperty('--p', Math.max(0, Math.min(1, (m.hp / m.mhp * 100) / 100)));
         bb.classList.toggle('open', m.expose > 0);
         setT('[data-bosshint]', m.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : m.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : m.wave ? '⚠️ Shockwave: jump when it reaches you' : 'Jump its stomp, then hit the glowing heart. Water + lightning stuns it.');
       }

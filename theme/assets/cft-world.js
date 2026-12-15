@@ -238,14 +238,14 @@ function create(opts) {
   // `real` of the photo's own hues. m = metres one photo covers (their real size), k = how strong the detail is.
   // Without WebGL2, or until the photos load, the ground looks as it did before (plain colours).
   const TEX = [
-    { f: 'asphalt', m: 7.0, k: 1.0, real: 0, draw: cartoonRoad, nk: 0.45 },  // 0 car roads, service lanes, cycleways, road paint (drawn, not a photo)
+    { f: 'asphalt', m: 7.0, k: 0.8, real: 0, draw: cartoonRoad, nk: 0.35, anti: 1 },  // 0 car roads, service lanes, cycleways, road paint (drawn, not a photo)
     { f: 'sidewalk', m: 6.0, k: 1.0, real: 0.65, draw: cartoonPavement, nk: 0.7 },  // 1 pavements: drawn herringbone brick laid along the street (bricks 0.5 x 0.25 m)
-    { f: 'grass', m: 2.4, k: 0.95, real: 0.4 },     // 2 grass, parks, pitches, cemeteries
-    { f: 'forest', m: 3.0, k: 0.9, real: 0.45 },    // 3 woods
+    { f: 'grass', m: 2.4, k: 0.95, real: 0.4, anti: 1 },     // 2 grass, parks, pitches, cemeteries
+    { f: 'forest', m: 3.0, k: 0.9, real: 0.45, anti: 1 },    // 3 woods
     { f: 'bricks', m: 2.4, k: 0.9, real: 0.5 },     // 4 plazas, pedestrian streets, steps
-    { f: 'sand', m: 1.8, k: 0.9, real: 0.35 },      // 5 sand, playgrounds
-    { f: 'ground', m: 2.6, k: 0.85, real: 0.3 },    // 6 the terrain between everything (yards, lots)
-    { f: 'path', m: 2.0, k: 0.9, real: 0.2, nk: 0.7 },       // 7 footways, park paths (plain concrete, no slab joints)
+    { f: 'sand', m: 1.8, k: 0.9, real: 0.35, anti: 1 },      // 5 sand, playgrounds
+    { f: 'ground', m: 2.6, k: 0.85, real: 0.3, anti: 1 },    // 6 the terrain between everything (yards, lots)
+    { f: 'path', m: 2.0, k: 0.9, real: 0.2, nk: 0.7, anti: 1 },       // 7 footways, park paths (plain concrete, no slab joints)
   ];
   // Normal maps (2026-11-27): the photo layers' ground-<f>-n.jpg are rendered in Blender from the really displaced
   // Poly Haven surface (tools/ground_render.py); the drawn layers get theirs from the drawing (drawnNormals). They sit
@@ -260,26 +260,72 @@ function create(opts) {
     gMean: { value: TEX.map(() => new THREE.Vector3(1, 1, 1)) },
     gScale: { value: TEX.map(t => 1 / t.m) }, gK: { value: TEX.map(t => t.k) }, gReal: { value: TEX.map(t => t.real) },
     groundNrm: { value: blankArr }, gNOn: { value: 0 }, gNK: { value: TEX.map(t => t.nk == null ? 1 : t.nk) },
+    gAnti: { value: TEX.map(t => t.anti || 0) },
   };
+  // Draw priority (2026-12-15, the user: "the road often has layer on top of layer overlay creating weird clipping"):
+  // parks, roads, markings, kerbs and pavements overlap in one mesh a few centimetres apart, and far away (or on a slope,
+  // where two triangulations of the same hill disagree by a few cm) the depth buffer can't tell them apart, so they
+  // flickered through each other. Every drape vertex now carries \`gprio\` (Geo.prio, the PRIO table below) and is pulled
+  // towards the camera by gprio x DEPTH_STEP in clip space: a constant number of depth-buffer steps, so the higher layer
+  // wins at every distance. Decals that sit on top (names, light pools, contact shadows) use the same scale (biasMat).
+  const DEPTH_STEP = 1.2e-6;
+  const PRIO = { verge: 0.5, plaza: 1, grass: 2, cemetery: 2, park: 3, wood: 4, pitch: 5, playground: 5, sand: 5, water: 6,
+    footway: 7, steps: 7.5, cycleway: 8, pedestrian: 8.5, service: 9, car: 10, gutter: 11.6, marking: 12, zebra: 13,
+    pave: 14, kerb: 15.5, blob: 17, name: 18, pool: 19 };
+  // a material drawn at priority level k on top of the drapes (Meshes, InstancedMeshes, any built-in material)
+  function biasMat(mat, k, key) {
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(mat, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z -= ' + (k * DEPTH_STEP).toExponential(3) + ' * gl_Position.w;');
+    };
+    const pk = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
+    mat.customProgramCacheKey = () => (pk ? pk() : '') + '|bias' + k + (key || '');
+    return mat;
+  }
   function groundify(mat) {
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GU);
-      sh.vertexShader = 'attribute float glayer;\nattribute vec2 guv;\nvarying float vGL;\nvarying vec2 vGUV;\n' +
-        sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n\tvGL = glayer; vGUV = guv;');
+      sh.vertexShader = 'attribute float glayer;\nattribute vec2 guv;\nattribute float gprio;\nvarying float vGL;\nvarying vec2 vGUV;\n' +
+        sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n\tvGL = glayer; vGUV = guv;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z -= gprio * ' + DEPTH_STEP.toExponential(3) + ' * gl_Position.w;');
       sh.fragmentShader = `uniform highp sampler2DArray groundTex; uniform highp sampler2DArray groundNrm;
 uniform float gOn; uniform vec3 gMean[${NT}]; uniform float gScale[${NT}]; uniform float gK[${NT}]; uniform float gReal[${NT}];
-uniform float gNOn; uniform float gNK[${NT}];
+uniform float gNOn; uniform float gNK[${NT}]; uniform float gAnti[${NT}];
 varying float vGL; varying vec2 vGUV;
+float gvh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(gvh(i), gvh(i + vec2(1.0, 0.0)), f.x), mix(gvh(i + vec2(0.0, 1.0)), gvh(i + vec2(1.0, 1.0)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	if (gOn > 0.5 && vGL > -0.5) {
 		int L = int(vGL + 0.5);
 		vec2 uv = vGUV * gScale[L];
 		vec3 m = gMean[L];
 		vec3 t = texture(groundTex, vec3(uv, float(L))).rgb;
+		// anti-tiling (2026-12-15): organic layers read the photo twice, the second time turned and scaled, and a soft
+		// noise picks between them in patches a few photos wide, so the repeat never lines up into a grid
+		if (gAnti[L] > 0.5) {
+			vec3 t2 = texture(groundTex, vec3(mat2(0.42, -0.91, 0.91, 0.42) * uv * 0.83 + 0.53, float(L))).rgb;
+			float pick = gvn(vGUV * 0.09 + float(L) * 7.1) * 0.65 + gvn(vGUV * 0.31 + 3.7) * 0.35;
+			t = mix(t, t2, smoothstep(0.38, 0.62, pick));
+		}
 		// big soft patches (the same photo, ~14x larger and turned) so wide lawns and long roads don't repeat
 		vec3 big = texture(groundTex, vec3(mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.071 + 0.37, float(L))).rgb / m;
 		float patchy = mix(1.0, dot(big, vec3(0.3333)), 0.55);
+		// micro-variation: a few per cent of light and shade at 1-2 m and 8-10 m (wear, damp, sun-bleached spots)
+		patchy *= 0.95 + 0.07 * gvn(vGUV * 0.55 + 1.3) + 0.05 * gvn(vGUV * 0.11 + 9.1) - 0.025;
 		vec3 base = diffuseColor.rgb;
+		// bare yards and lots (layer 6): weedy grass and darker dirt grow in, in soft multi-scale patches, instead of one
+		// photo repeated edge to edge
+		if (L == 6) {
+			float w = gvn(vGUV * 0.07 + 2.3) * 0.55 + gvn(vGUV * 0.23 + 5.1) * 0.3 + gvn(vGUV * 0.9 + 8.7) * 0.15;
+			float weeds = smoothstep(0.46, 0.68, w), dirt = smoothstep(0.42, 0.24, w);
+			vec3 gt = texture(groundTex, vec3(vGUV * gScale[2], 2.0)).rgb / gMean[2];
+			vec3 dt = texture(groundTex, vec3(vGUV * gScale[5] * 0.8, 5.0)).rgb / gMean[5];
+			t = mix(t, gMean[6] * gt, weeds * 0.85);
+			t = mix(t, gMean[6] * dt * 0.92, dirt * 0.7);
+			base *= mix(vec3(1.0), vec3(0.9, 1.07, 0.82), weeds * 0.8) * mix(1.0, 0.86, dirt);
+		}
 		vec3 detail = mix(vec3(1.0), t / m, gK[L]) * patchy;
 		vec3 photo = t * (dot(base, vec3(0.3333)) / max(dot(m, vec3(0.3333)), 0.02)) * patchy;
 		diffuseColor.rgb = mix(base * detail, photo, gReal[L]);
@@ -295,6 +341,7 @@ varying float vGL; varying vec2 vGUV;
     mat.customProgramCacheKey = () => 'cft-ground';
   }
   groundify(MAT.terrain); groundify(MAT.drape);
+  biasMat(MAT.pool, PRIO.pool);
   // Loads the photos into the texture array (512 px on low quality) and measures each photo's average colour.
   function loadGround() {
     if (!renderer.capabilities.isWebGL2) return;
@@ -366,35 +413,31 @@ varying float vGL; varying vec2 vGUV;
   // pebbles and a few chunky outlined cracks and tar patches. Drawn once on a canvas, seamless (every shape is drawn
   // again one tile over on each side). The shader divides by its average colour, so roads keep ROAD_STYLE's colours.
   function cartoonRoad(S) {
+    // 2026-12-15 (the user: "cohesive and grounded rather than tiled or pasted-on"): still drawn, still a little cartoon,
+    // but quieter: many small soft blotches (worn asphalt), fine aggregate speckle instead of big outlined
+    // pebbles, thin hairline cracks and two faint sealed seams. Seamless like before.
     const c = document.createElement('canvas'); c.width = c.height = S;
     const g = c.getContext('2d'), u = S / 512;
     let seed = 7;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const wrap = fn => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
     g.fillStyle = '#6c7180'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 9; i++) { // big soft blotches, a shade lighter or darker
-      const x = rnd() * S, y = rnd() * S, r = (60 + rnd() * 90) * u, lt = rnd() < 0.5;
-      wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, lt ? 'rgba(150,156,175,0.35)' : 'rgba(60,64,78,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); });
+    for (let i = 0; i < 22; i++) { // soft blotches of wear and damp, a shade lighter or darker, at two sizes
+      const x = rnd() * S, y = rnd() * S, r = (i < 8 ? 90 + rnd() * 80 : 25 + rnd() * 40) * u, lt = rnd() < 0.5;
+      wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, lt ? 'rgba(140,146,162,0.22)' : 'rgba(58,62,74,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); });
     }
     g.lineJoin = g.lineCap = 'round';
-    for (let i = 0; i < 4; i++) { // tar patches: rounded blobs, darker, outlined
-      const x = rnd() * S, y = rnd() * S, w = (26 + rnd() * 30) * u, h = (14 + rnd() * 16) * u, a = rnd() * Math.PI;
-      wrap(() => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); g.fillStyle = '#585d6c'; g.fill(); g.lineWidth = 3 * u; g.strokeStyle = '#3a3e4b'; g.stroke(); g.restore(); });
-    }
-    for (let i = 0; i < 5; i++) { // cracks: a zigzag with a dark line and a light edge
+    for (let i = 0; i < 6; i++) { // hairline cracks with a faint light edge
       const pts = [[rnd() * S, rnd() * S]];
       let a = rnd() * Math.PI * 2;
-      for (let j = 0; j < 4; j++) { a += (rnd() - 0.5) * 1.6; const l = (14 + rnd() * 18) * u, q = pts[pts.length - 1]; pts.push([q[0] + Math.cos(a) * l, q[1] + Math.sin(a) * l]); }
+      for (let j = 0; j < 5; j++) { a += (rnd() - 0.5) * 1.4; const l = (10 + rnd() * 16) * u, q = pts[pts.length - 1]; pts.push([q[0] + Math.cos(a) * l, q[1] + Math.sin(a) * l]); }
       const line = (dx, dy) => { g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(p[0] + dx, p[1] + dy) : g.moveTo(p[0] + dx, p[1] + dy)); g.stroke(); };
-      wrap(() => { g.lineWidth = 2.5 * u; g.strokeStyle = 'rgba(170,176,194,0.7)'; line(1.5 * u, 1.5 * u); g.lineWidth = 4 * u; g.strokeStyle = '#33363f'; line(0, 0); });
+      wrap(() => { g.lineWidth = 1 * u; g.strokeStyle = 'rgba(160,166,182,0.35)'; line(0.8 * u, 0.8 * u); g.lineWidth = 1.6 * u; g.strokeStyle = 'rgba(38,41,50,0.75)'; line(0, 0); });
     }
-    for (let i = 0; i < 70; i++) { // pebbles: little rounded stones with an outline and a shine
-      const x = rnd() * S, y = rnd() * S, r = (2.5 + rnd() * 4.5) * u, a = rnd() * Math.PI, lt = rnd() < 0.7;
-      wrap(() => {
-        g.beginPath(); g.ellipse(x, y, r * 1.3, r, a, 0, Math.PI * 2);
-        g.fillStyle = lt ? '#9097aa' : '#555a68'; g.fill(); g.lineWidth = 1.6 * u; g.strokeStyle = '#3a3e4b'; g.stroke();
-        if (lt) { g.beginPath(); g.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.45)'; g.fill(); }
-      });
+    for (let i = 0; i < 1400; i++) { // aggregate: tiny stones, light and dark
+      const x = rnd() * S, y = rnd() * S, r = (0.5 + rnd() * 1.3) * u, lt = rnd() < 0.55;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+      g.fillStyle = lt ? 'rgba(160,165,180,0.55)' : 'rgba(45,48,58,0.55)'; g.fill();
     }
     return c;
   }
@@ -776,9 +819,12 @@ varying float vGL; varying vec2 vGUV;
 	${pick}
 	float wd = length(vCftW - cftWave.xy);
 	cs = max(cs, cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)));
+	float rim = cftWave.w * smoothstep(cftWave.z - 4.0, cftWave.z - 0.5, wd) * (1.0 - smoothstep(cftWave.z - 0.5, cftWave.z + 2.5, wd));
 	cs = clamp(max(cs, cftOff), 0.0, 1.0);
 	float cl = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
-	gl_FragColor.rgb = mix(vec3(cl), gl_FragColor.rgb, cs);
+	// freed colour pops: a little richer than the source against the grey (not with the full-colour setting)
+	gl_FragColor.rgb = max(mix(vec3(cl), gl_FragColor.rgb, cs * (1.0 + 0.16 * (1.0 - cftOff))), 0.0);
+	gl_FragColor.rgb += rim * 0.22 * (gl_FragColor.rgb + 0.08);
 }
 #include <fog_fragment>`);
   }
@@ -934,7 +980,7 @@ varying float vGL; varying vec2 vGUV;
   const PROP = {
     lamp: propGeo(m => { m.add(CYL6, 0x3a3f4a, 0, 2.7, 0, 0, 0, 0, 0.15, 5.4, 0.15); m.add(CYL6, 0x2a2e37, 0, 0.18, 0, 0, 0, 0, 0.34, 0.36, 0.34); m.box(0.1, 0.1, 1.5, 0x3a3f4a, 0, 5.36, -0.7); m.box(0.4, 0.14, 0.66, 0x2a2e37, 0, 5.32, -1.35); }),
     bulb: shared(new THREE.BoxGeometry(0.3, 0.08, 0.54).translate(0, 5.22, -1.35)),
-    pool: shared(new THREE.CircleGeometry(5.5, 18).rotateX(-Math.PI / 2).translate(0, 0.16, -1.35)),
+    pool: shared(new THREE.CircleGeometry(5.5, 18).rotateX(-Math.PI / 2).translate(0, 0.215, -1.35)),   // just over the 20 cm pavement (KERB_Y)
     halo: shared(new THREE.IcosahedronGeometry(0.75, 1).translate(0, 5.12, -1.35)),
     bench: propGeo(m => {
       if (LOW) { m.box(1.7, 0.08, 0.5, 0x9a6a3c, 0, 0.48, 0); m.box(1.7, 0.5, 0.07, 0x9a6a3c, 0, 0.82, 0.24, -0.15); }
@@ -981,6 +1027,128 @@ varying float vGL; varying vec2 vGUV;
     }
     return c;
   }
+  // ---------------------------------------------------------------- contact shadows (2026-12-15)
+  // The user: "give objects clear contact shadows and grounded wheel/base placement so nothing looks floating or clipped".
+  // The sun's shadow map is sharp but sparse (it only reaches PERF.shadowR, it shrinks to nothing under things at noon,
+  // and LOW has none), so everything standing on the street also gets a soft dark footprint right under it:
+  //  - static: street furniture, parked cars (a car-shaped one), trees (a dark patch at the trunk + a wide soft one under
+  //    the crown), bushes and decor. Two InstancedMeshes per sub-tile (round + car), built in buildSub (buildBlobs),
+  //    tilted to the slope, hidden with the thing when it's smashed (s.blobAt).
+  //  - moving: people, animals, figments, traffic, you. W.person / W.animal / W.monster / W.vehicle register themselves
+  //    (W.blob); updateBlobs puts each footprint on the surface under it every frame, smaller and fainter as it jumps.
+  // Strength per instance = the instance colour's red (blobMaterial multiplies the alpha by it). The whole layer fades a
+  // little at night (W.setClock: MAT.blob.opacity).
+  function blobTex(rect) {
+    const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d'), img = g.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1;
+      const d = rect ? Math.hypot(Math.max(0, Math.abs(u) - 0.5) / 0.5, Math.max(0, Math.abs(v) - 0.6) / 0.4) : Math.hypot(u, v);
+      const a = Math.pow(Math.max(0, 1 - d), 1.7);   // darkest in the middle, soft all the way out
+      img.data[(y * S + x) * 4 + 3] = Math.round(a * 255);
+    }
+    g.putImageData(img, 0, 0);
+    return new THREE.CanvasTexture(c);
+  }
+  function blobMaterial(rect) {
+    const m = new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTex(rect), transparent: true, depthWrite: false, opacity: 0.62, fog: false });
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#ifdef USE_COLOR\n\tdiffuseColor.a *= vColor.r;\n#endif'); };
+    m.customProgramCacheKey = () => 'cft-blob';
+    return biasMat(m, PRIO.blob, rect ? 'r' : 'o');
+  }
+  MAT.blob = blobMaterial(false); MAT.blobRect = blobMaterial(true);
+  const BLOB_GEO = shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.025, 0));
+  // footprint diameters of the decor kinds (metres at scale 1); unknown kinds get 1 m
+  const DECOR_FOOT = { duckbig: 2.6, statue: 2.2, couch: 2.3, cafe: 2.1, picnic: 2.5, potty: 1.5, vend: 1.4, mushroom: 1.6, donut: 2.2, sunflower: 0.6, crystal: 1.2, cart: 1.7, planter: 1.3, gnome: 0.6, flamingo: 0.5, cones: 0.9, balloons: 0.5 };
+  const _csm = new THREE.Matrix4(), _csq = new THREE.Quaternion(), _csq2 = new THREE.Quaternion(), _csv = new THREE.Vector3(), _css = new THREE.Vector3(), _csn = new THREE.Vector3(), _csc = new THREE.Color(), BLOB_UP = new THREE.Vector3(0, 1, 0);
+  // a footprint's matrix: centre (x, y, z), turned to yaw, w across (x) and l along (z), tilted to the ground's slope
+  function blobMatrix(x, y, z, yaw, w, l, tilt) {
+    _csq.setFromAxisAngle(BLOB_UP, yaw);
+    if (tilt) {
+      const r = Math.max(0.5, Math.min(2, Math.max(w, l) / 2));
+      _csn.set(groundAt(x - r, z) - groundAt(x + r, z), 2 * r, groundAt(x, z - r) - groundAt(x, z + r)).normalize();
+      _csq2.setFromUnitVectors(BLOB_UP, _csn); _csq.premultiply(_csq2);
+    }
+    return _csm.compose(_csv.set(x, y, z), _csq, _css.set(w, 1, l));
+  }
+  // the static footprints of one sub-tile (called by buildSub once its props are laid out)
+  function buildBlobs(s, ccx, ccy, ccz, culled) {
+    const round = [], rect = [], pr = s.props || {};
+    s.blobAt = new Map();
+    const add = (list, key, x, z, yaw, w, l, k) => { if (key) s.blobAt.set(key, [list === rect, list.length]); list.push([x, z, yaw, w, l, k, key]); };
+    const R = { lamp: [0.75, 0.6], bench: [2.1, 0.5], hydrant: [0.75, 0.55], bin: [0.95, 0.6], box: [0.8, 0.55] };
+    for (const kind in R) {
+      const L = pr[kind] || [];
+      for (let i = 0; i < L.length; i += 3) add(round, propKey(kind, L[i], L[i + 1]), L[i], L[i + 1], L[i + 2], R[kind][0], kind === 'bench' ? 0.85 : R[kind][0], R[kind][1]);
+    }
+    for (let v = 0; v < 4; v++) {
+      const L = v < 3 ? pr['car' + v] : pr.van, sp = CAR_SPEC[v < 3 ? ['hatch', 'sedan', 'suv'][v] : 'van'];
+      if (L) for (let i = 0; i < L.length; i += 4) add(rect, propKey(v < 3 ? 'car' : 'van', L[i], L[i + 1]), L[i], L[i + 1], L[i + 2], sp.Wd * CAR_K * 1.22, sp.L * CAR_K * 1.08, 0.8);
+    }
+    const n = s.trees.length / 2;
+    for (let i = 0; i < n; i++) {
+      const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = 0.75 + hash(hh) * 0.6, key = propKey('tree', sx, sz);
+      add(round, null, sx, sz, 0, 4.2 * size, 4.2 * size, 0.32);   // under the crown
+      add(round, key, sx, sz, 0, 1.3 * size, 1.3 * size, 0.7);      // at the trunk (smashed with the tree)
+    }
+    const bl = s.bushes || [];
+    for (let i = 0; i < bl.length; i += 4) { const x = bl[i], z = bl[i + 1], size = bl[i + 2] === 2 ? 1 : 0.75 + hash(Math.round(x * 11 + z * 5)) * 0.55; add(round, null, x, z, 0, 2.1 * size, 2.1 * size, 0.45); }
+    const dc = s.decor || {};
+    for (const k in dc) {
+      if (k === 'flag' || k.startsWith('chalk') || k === 'floatduck' || k === 'floatring') continue;
+      const L = dc[k];
+      for (let i = 0; i < L.length; i += 5) add(round, DECOR_HP[k] ? propKey(k, L[i], L[i + 1]) : null, L[i], L[i + 1], L[i + 2], (DECOR_FOOT[k] || 1) * L[i + 4], (DECOR_FOOT[k] || 1) * L[i + 4], 0.5);
+    }
+    s.blobIms = [];
+    for (const [list, mat] of [[round, MAT.blob], [rect, MAT.blobRect]]) {
+      if (!list.length) { s.blobIms.push(null); continue; }
+      const im = new THREE.InstancedMesh(cullGeo(BLOB_GEO), mat, list.length);
+      list.forEach((b, j) => {
+        const gone = b[6] && smashed.get(b[6]) === true;
+        blobMatrix(b[0] - ccx, standAt(b[0], b[1]) - ccy, b[1] - ccz, b[2], gone ? 0 : b[3], gone ? 0 : b[4], true);
+        im.setMatrixAt(j, _csm); im.setColorAt(j, _csc.setScalar(b[5]));
+      });
+      im.renderOrder = 1; im.castShadow = im.receiveShadow = false; im.raycast = () => {};
+      if (!LOW) im.userData.lod = 'hi';
+      s.blobIms.push(culled(im));
+    }
+  }
+  function hideBlob(e) {   // a smashed thing takes its footprint with it
+    const at = e.s && e.s.blobAt && e.s.blobAt.get(e.key), im = at && e.s.blobIms && e.s.blobIms[at[0] ? 1 : 0];
+    if (!im) return;
+    im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true;
+  }
+  // moving things: W.blob(obj, {r, w, l, k}) (r = radius; w/l = a car's width and length: car-shaped); registered once
+  const DYN_MAX = 220, DYN_RECT = 64, dynBlobs = [];
+  const dynRound = new THREE.InstancedMesh(BLOB_GEO, MAT.blob, DYN_MAX), dynRect = new THREE.InstancedMesh(BLOB_GEO, MAT.blobRect, DYN_RECT);
+  for (const im of [dynRound, dynRect]) { im.count = 0; im.frustumCulled = false; im.renderOrder = 1; im.raycast = () => {}; im.setColorAt(0, _csc.setScalar(0)); }
+  const _csw = new THREE.Vector3();
+  function updateBlobs() {
+    let nr = 0, nc = 0;
+    const px = player.pos.x, pz = player.pos.z;
+    for (let i = dynBlobs.length - 1; i >= 0; i--) {
+      const b = dynBlobs[i], o = b.o;
+      if (!o.parent) { if (b.seen || ++b.wait > 300) dynBlobs.splice(i, 1); continue; }   // removed (or never placed: given up after ~5 s)
+      b.seen = true;
+      if (!o.visible || (o.parent !== scene && !o.parent.visible)) continue;
+      if (o.parent === scene) _csw.copy(o.position); else { o.updateWorldMatrix(true, false); _csw.setFromMatrixPosition(o.matrixWorld); }
+      if (Math.abs(_csw.x - px) > 90 || Math.abs(_csw.z - pz) > 90) continue;
+      const rect = !!b.w, im = rect ? dynRect : dynRound;
+      if (rect ? nc >= DYN_RECT : nr >= DYN_MAX) continue;
+      const gy = standAt(_csw.x, _csw.z), up = Math.max(0, _csw.y - gy - (b.lift || 0));
+      if (up > 14) continue;
+      const fade = 1 / (1 + up * 0.35), sc = o.parent === scene ? (o.scale.x || 1) : 1, e = o.matrixWorld.elements;
+      const yaw = !rect ? 0 : o.parent === scene ? (o.rotation.y || 0) : Math.atan2(e[8], e[10]);
+      blobMatrix(_csw.x, gy, _csw.z, yaw, (rect ? b.w : b.r * 2) * sc * (0.6 + 0.4 * fade), (rect ? b.l : b.r * 2) * sc * (0.6 + 0.4 * fade), false);
+      const j = rect ? nc++ : nr++;
+      im.setMatrixAt(j, _csm); im.setColorAt(j, _csc.setScalar((b.k || 0.6) * fade));
+    }
+    dynRound.count = nr; dynRect.count = nc;
+    dynRound.instanceMatrix.needsUpdate = dynRect.instanceMatrix.needsUpdate = true;
+    if (dynRound.instanceColor) dynRound.instanceColor.needsUpdate = true;
+    if (dynRect.instanceColor) dynRect.instanceColor.needsUpdate = true;
+  }
+  function blobFor(o, opts) { if (o && !o.userData.blob) { o.userData.blob = true; dynBlobs.push(Object.assign({ o, r: 0.4, wait: 0 }, opts)); } return o; }
   const CAR_TINT = [0xe8453c, 0x2b6cb0, 0xf4f1ea, 0x3a4150, 0xf2b134, 0x3aa6b9, 0xb9c0c8, 0x2f9e6e, 0x7b52c7, 0xff8a3d, 0xef6aa5, 0x8a5a2b];
   const BIG = new Set(['tertiary', 'secondary', 'primary', 'trunk']);
 
@@ -989,11 +1157,11 @@ varying float vGL; varying vec2 vGUV;
     // ground = true: a photo-textured drape (MAT.drape). Set geo.layer (TL.*) before adding a surface; geo.fr = null lays
     // the photo in world x/z, or [ox, oz, ax, az, bx, bz, u0, v0] lays it along unit vector a (u) and across b (v).
     // withUV (walls) also carries `wa` = this.wv = [facade style, seed, street-floor band] for cft-gfx's facade shader
-    constructor(withUV, ground) { this.p = []; this.n = []; this.c = []; this.uv = withUV ? [] : null; this.wa = withUV ? [] : null; this.wv = [2, 0, 0]; this.gl = ground ? [] : null; this.guv = ground ? [] : null; this.layer = -1; this.fr = null; }
+    constructor(withUV, ground) { this.p = []; this.n = []; this.c = []; this.uv = withUV ? [] : null; this.wa = withUV ? [] : null; this.wv = [2, 0, 0]; this.gl = ground ? [] : null; this.guv = ground ? [] : null; this.gp = ground ? [] : null; this.layer = -1; this.fr = null; this.prio = 0; }
     vert(x, y, z, nx, ny, nz, col, u, v) {
       this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b); if (this.uv) { this.uv.push(u, v); this.wa.push(this.wv[0], this.wv[1], this.wv[2]); }
       if (this.gl) {
-        this.gl.push(this.layer);
+        this.gl.push(this.layer); this.gp.push(this.prio);
         const f = this.fr;
         if (f) { const rx = x - f[0], rz = z - f[1]; this.guv.push(f[6] + rx * f[2] + rz * f[3], f[7] + rx * f[4] + rz * f[5]); }
         else this.guv.push(x, z);
@@ -1042,6 +1210,11 @@ varying float vGL; varying vec2 vGUV;
       if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) <= 0) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; }
       this.dvert(ax, az, hf, lift, col); this.dvert(bx, bz, hf, lift, col); this.dvert(cx, cz, hf, lift, col);
     }
+    // one draped triangle with a colour per corner (gradients: gutters, verges), wound to face up like dtri
+    dtriC(ax, az, ca, bx, bz, cb, cx, cz, cc, hf, lift) {
+      if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) <= 0) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; t = cb; cb = cc; cc = t; }
+      this.dvert(ax, az, hf, lift, ca); this.dvert(bx, bz, hf, lift, cb); this.dvert(cx, cz, hf, lift, cc);
+    }
     dquad(x1, z1, x2, z2, x3, z3, x4, z4, hf, lift, col, maxE) { this.dtri(x1, z1, x2, z2, x3, z3, hf, lift, col, maxE); this.dtri(x1, z1, x3, z3, x4, z4, hf, lift, col, maxE); }
     dpolygon(outer, holes, hf, lift, col, maxE) {
       const toV = p => { const a = []; for (let i = 0; i < p.length; i += 2) a.push(new THREE.Vector2(p[i], p[i + 1])); return a; };
@@ -1060,7 +1233,7 @@ varying float vGL; varying vec2 vGUV;
       g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
       if (this.uv) { g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('wa', new THREE.Float32BufferAttribute(this.wa, 3)); }
-      if (this.gl) { g.setAttribute('glayer', new THREE.Float32BufferAttribute(this.gl, 1)); g.setAttribute('guv', new THREE.Float32BufferAttribute(this.guv, 2)); }
+      if (this.gl) { g.setAttribute('glayer', new THREE.Float32BufferAttribute(this.gl, 1)); g.setAttribute('guv', new THREE.Float32BufferAttribute(this.guv, 2)); g.setAttribute('gprio', new THREE.Float32BufferAttribute(this.gp, 1)); }
       g.computeBoundingSphere();
       return g;
     }
@@ -2163,6 +2336,7 @@ varying float vGL; varying vec2 vGUV;
     const fxl = SMASH_FX[e.k] || ['💥'];
     W.burst(e.x, y + 1.2, e.z, fxl[0], 5, { spread: 3, up: 5 });
     if (fxl[1]) W.burst(e.x, y + 1.2, e.z, fxl[1], 4, { spread: 2.5, up: 4, size: 0.45 });
+    if (!car) hideBlob(e);
     if (W.onSmash) W.onSmash(e);
     return car ? 'wreck' : 'smashed';
   };
@@ -2352,6 +2526,7 @@ varying float vGL; varying vec2 vGUV;
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('glayer', new THREE.BufferAttribute(lay, 1));
     g.setAttribute('guv', new THREE.BufferAttribute(guv, 2));
+    g.setAttribute('gprio', new THREE.BufferAttribute(new Float32Array(nv), 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, MAT.terrain);
@@ -2523,11 +2698,15 @@ varying float vGL; varying vec2 vGUV;
     for (const a of s.areas.concat(s.water)) {
       const st = AREA[a.k] || AREA.grass;
       col.setHex(st[0]);
-      flat.layer = st[3];
+      flat.layer = st[3]; flat.prio = PRIO[a.k] || PRIO.grass;
       flat.dpolygon(a.p, a.hs, groundAt, st[1] + 0.03, col, 2 * GS);
     }
+    let ri = 0;
     for (const r of s.roads) {
       const st = roadStyle(r.t), hw = r.w / 2, p = r.p, n = p.length / 2;
+      // draw priority: by kind, and a little per road so two crossing streets (or their pavements) never tie
+      const rk = (ri++ % 4) * 0.2, rp = (st === ROAD_STYLE.car ? PRIO.car : st === ROAD_STYLE.service ? PRIO.service : PRIO[r.t] || PRIO.footway) + rk;
+      flat.prio = rp;
       const lift = st.y + 0.03 + (r.br ? 0.006 : 0), hf = r.deck || groundAt;
       const marking = MAJOR.has(r.t) || r.t === 'tertiary';
       const lk = n > 1 ? lookAt((p[0] + p[2 * n - 2]) / 2, (p[1] + p[2 * n - 1]) / 2) : null;  // the borough's look
@@ -2544,45 +2723,73 @@ varying float vGL; varying vec2 vGUV;
           const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
           flat.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, st.col, hw > GS * 0.6 ? GS : 0);   // wide roads: split across too
         }
-        if (marking || bline) dashes(flat, x1, z1, dx / L, dz / L, L, hf, lift + 0.012, lk);
-        if (!LOW && !r.br && marking && hw > 3.2) { // solid white lines along the edges of bigger roads
+        flat.prio = PRIO.marking;
+        if (marking || bline) dashes(flat, x1, z1, dx / L, dz / L, L, hf, lift + 0.02, lk, hw);
+        if (!LOW && !r.br && marking && hw > 3.2) { // solid white lines along the edges of bigger roads (they stop at side streets)
           const ex = -dz / L, ez = dx / L;
           for (const sd of [1, -1]) {
             const o1 = (hw - 0.45) * sd, o2 = (hw - 0.6) * sd;
             for (let q = 0; q < k; q++) {
               const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
-              flat.dquad(ax + ex * o1, az + ez * o1, bx + ex * o1, bz + ez * o1, bx + ex * o2, bz + ez * o2, ax + ex * o2, az + ez * o2, hf, lift + 0.012, edgeCol);
+              if (roadAt((ax + bx) / 2 + ex * (hw + 1.2) * sd, (az + bz) / 2 + ez * (hw + 1.2) * sd)) continue;
+              flat.dquad(ax + ex * o1, az + ez * o1, bx + ex * o1, bz + ez * o1, bx + ex * o2, bz + ez * o2, ax + ex * o2, az + ez * o2, hf, lift + 0.02, edgeCol);
             }
           }
         }
+        flat.prio = rp;
         // pavements: a lighter strip with a kerb along every street with cars (not on bridges, not across other roads)
         if (!LOW && !r.br && CAR.has(r.t) && r.t !== 'service' && r.t !== 'track') {
           const ex = -dz / L, ez = dx / L, pw = r.t === 'residential' ? 2.0 : 2.6;
           flat.layer = TL.sidewalk;
           for (const sd of [1, -1]) {
-            const oi = hw * sd, oo = (hw + pw) * sd, ok = (hw + 0.22) * sd;
+            const oi = hw * sd, oo = (hw + pw) * sd, ok = (hw + 0.22) * sd, ob = (hw + 0.045) * sd, og = (hw - 0.5) * sd, ov = (hw + pw + 0.75) * sd;
             // bricks laid along the street, the first row starting at the kerb
             const fr = [x1, z1, dx / L, dz / L, ex * sd, ez * sd, run0, -hw];
             for (let q = 0; q < k; q++) {
               const t0 = q / k, t1 = (q + 1) / k, mx = x1 + dx * (t0 + t1) / 2 + ex * (hw + pw / 2) * sd, mz = z1 + dz * (t0 + t1) / 2 + ez * (hw + pw / 2) * sd;
               if (roadAt(mx, mz)) continue;  // another street crosses here: no pavement over it
               const ax = x1 + dx * t0, az = z1 + dz * t0, bx = x1 + dx * t1, bz = z1 + dz * t1;
-              flat.layer = TL.sidewalk; flat.fr = fr;
+              // the gutter (2026-12-15): the asphalt darkens into the kerb (grime, damp and the kerb's own shade), drawn as a
+              // strip whose inner edge is the road's colour, so it melts into the road and the kerb looks set into it
+              flat.layer = st.l; flat.fr = null; flat.prio = PRIO.gutter + rk * 0.5;
+              flat.dtriC(ax + ex * og, az + ez * og, st.col, bx + ex * og, bz + ez * og, st.col, bx + ex * oi, bz + ez * oi, gutterCol, hf, lift + 0.004);
+              flat.dtriC(ax + ex * og, az + ez * og, st.col, bx + ex * oi, bz + ez * oi, gutterCol, ax + ex * oi, az + ez * oi, gutterCol, hf, lift + 0.004);
+              { // a storm-drain grate in the gutter about every 31 m (each side its own rhythm): small street detail
+                const off = sd > 0 ? 0 : 15.5, n1 = Math.floor((run0 + off + L * t1) / 31);
+                if (n1 > Math.floor((run0 + off + L * t0) / 31)) {
+                  const t = (n1 * 31 - run0 - off) / L, ux = dx / L, uz = dz / L, cx = x1 + dx * t, cz = z1 + dz * t, o1 = (hw - 0.08) * sd, o2 = (hw - 0.5) * sd;
+                  flat.layer = -1; flat.prio = PRIO.marking;
+                  flat.dquad(cx - ux * 0.45 + ex * o1, cz - uz * 0.45 + ez * o1, cx + ux * 0.45 + ex * o1, cz + uz * 0.45 + ez * o1, cx + ux * 0.45 + ex * o2, cz + uz * 0.45 + ez * o2, cx - ux * 0.45 + ex * o2, cz - uz * 0.45 + ez * o2, hf, lift + 0.02, drainCol);
+                  for (let g = -2; g <= 2; g++) { const a = g * 0.16 - 0.025, b = a + 0.05, p1 = (hw - 0.14) * sd, p2 = (hw - 0.44) * sd;
+                    flat.dquad(cx + ux * a + ex * p1, cz + uz * a + ez * p1, cx + ux * b + ex * p1, cz + uz * b + ez * p1, cx + ux * b + ex * p2, cz + uz * b + ez * p2, cx + ux * a + ex * p2, cz + uz * a + ez * p2, hf, lift + 0.022, drainBar); }
+                }
+              }
+              flat.layer = TL.sidewalk; flat.fr = fr; flat.prio = PRIO.pave + rk;
               flat.dquad(ax + ex * ok, az + ez * ok, bx + ex * ok, bz + ez * ok, bx + ex * oo, bz + ez * oo, ax + ex * oo, az + ez * oo, groundAt, KERB_Y, lk ? lk.pc : paveCol);
               // the kerb: a smooth stone strip (plain concrete texture), the borough's colour every other 2.5 m
-              flat.layer = TL.path; flat.fr = null;
-              flat.dquad(ax + ex * oi, az + ez * oi, bx + ex * oi, bz + ez * oi, bx + ex * ok, bz + ez * ok, ax + ex * ok, az + ez * ok, groundAt, KERB_Y + 0.004, lk && Math.floor((run0 + L * (t0 + t1) / 2) / 2.5) % 2 ? lk.ac : kerbCol);
-              // its sides (2026-11-24, the raised pavement): the stone face down to the road, and the back edge down to the yard
+              flat.layer = TL.path; flat.fr = null; flat.prio = PRIO.kerb + rk;
+              const kc = lk && Math.floor((run0 + L * (t0 + t1) / 2) / 2.5) % 2 ? lk.ac : kerbCol;
+              flat.dquad(ax + ex * ob, az + ez * ob, bx + ex * ob, bz + ez * ob, bx + ex * ok, bz + ez * ok, ax + ex * ok, az + ez * ok, groundAt, KERB_Y + 0.004, kc);
+              // its sides (2026-11-24, the raised pavement): the stone face down to the road, and the back edge down to the yard.
+              // 2026-12-15: the top edge is bevelled (a 4.5 cm chamfer that catches the light), so the kerb reads as cut stone
               flat.layer = -1;
-              const ix = ex * oi, iz = ez * oi, wx = ex * oo, wz = ez * oo, gA = groundFace(ax + ix, az + iz), gB = groundFace(bx + ix, bz + iz);
-              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + lift - 0.01, bz + iz], [bx + ix, gB + KERB_Y + 0.004, bz + iz], kerbSide, -ex * sd, 0, -ez * sd);
-              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + KERB_Y + 0.004, bz + iz], [ax + ix, gA + KERB_Y + 0.004, az + iz], kerbSide, -ex * sd, 0, -ez * sd);
+              const ix = ex * oi, iz = ez * oi, bxo = ex * ob, bzo = ez * ob, wx = ex * oo, wz = ez * oo, gA = groundFace(ax + ix, az + iz), gB = groundFace(bx + ix, bz + iz);
+              const cA = groundFace(ax + bxo, az + bzo), cB = groundFace(bx + bxo, bz + bzo), kt = KERB_Y - 0.04;
+              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + lift - 0.01, bz + iz], [bx + ix, gB + kt, bz + iz], kerbSide, -ex * sd, 0, -ez * sd);
+              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + kt, bz + iz], [ax + ix, gA + kt, az + iz], kerbSide, -ex * sd, 0, -ez * sd);
+              flat.tri([ax + ix, gA + kt, az + iz], [bx + ix, gB + kt, bz + iz], [bx + bxo, cB + KERB_Y + 0.004, bz + bzo], kerbBevel, -ex * sd, 1, -ez * sd);
+              flat.tri([ax + ix, gA + kt, az + iz], [bx + bxo, cB + KERB_Y + 0.004, bz + bzo], [ax + bxo, cA + KERB_Y + 0.004, az + bzo], kerbBevel, -ex * sd, 1, -ez * sd);
               const hA = groundFace(ax + wx, az + wz), hB = groundFace(bx + wx, bz + wz);
               flat.tri([ax + wx, hA - 0.03, az + wz], [bx + wx, hB - 0.03, bz + wz], [bx + wx, hB + KERB_Y, bz + wz], kerbSide, ex * sd, 0, ez * sd);
               flat.tri([ax + wx, hA - 0.03, az + wz], [bx + wx, hB + KERB_Y, bz + wz], [ax + wx, hA + KERB_Y, az + wz], kerbSide, ex * sd, 0, ez * sd);
+              // behind the pavement: a soft verge of darker, trodden dirt that fades into the yard (only shows on bare ground:
+              // lawns and parks are drawn over it), so the paving doesn't end on a hard line
+              flat.layer = TL.ground; flat.prio = PRIO.verge;
+              flat.dtriC(ax + wx, az + wz, vergeCol, bx + wx, bz + wz, vergeCol, bx + ex * ov, bz + ez * ov, TERRAIN_COL, groundAt, 0.012);
+              flat.dtriC(ax + wx, az + wz, vergeCol, bx + ex * ov, bz + ez * ov, TERRAIN_COL, ax + ex * ov, az + ez * ov, TERRAIN_COL, groundAt, 0.012);
             }
           }
-          flat.layer = st.l; flat.fr = null;
+          flat.layer = st.l; flat.fr = null; flat.prio = rp;
         }
       }
       for (let i = 0; i < n; i++) {
@@ -2619,9 +2826,20 @@ varying float vGL; varying vec2 vGUV;
       const rcs = cssColor(b.r);
       if (rcs) { rc.set(rcs); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.6); } else { rc.copy(wc).lerp(gray, 0.55).multiplyScalar(0.85); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.45); }
       if (!LOW && b.area > 40) { // ledges: a cornice under the roof line, a band above the shopfronts
-        const lc = ccol.copy(wc).lerp(white, 0.42);
-        if (!b.g && b.h >= 5) cornice(roofs, b.p, top + 0.12, lc, b.h > 20 ? 0.42 : 0.3, b.h > 20 ? 0.7 : 0.5);
+        const lc = ccol.copy(wc).lerp(white, 0.42), hv = hash(idx * 5 + 17);
+        // 2026-12-15 (the user: "roof trim or ledges... enough variation across adjacent structures"): each building its own
+        // cornice depth and height, so a row of neighbours doesn't share one roof line
+        if (!b.g && b.h >= 5) cornice(roofs, b.p, top + 0.12, lc, (b.h > 20 ? 0.42 : 0.24) + hv * 0.22, (b.h > 20 ? 0.7 : 0.38) + hv * 0.3);
         if (gf) cornice(roofs, b.p, b.base + FLOOR_H + 0.12, lc, 0.2, 0.24);
+        // the plinth: a darker stone base course where the wall meets the street (it runs a little below the ground, so the
+        // building sits in the pavement instead of standing on it), and string courses between the floors on some
+        // brick, stucco and stone buildings: real ledges that catch the light and throw a line of shadow
+        const plH = gf ? 0.34 : 0.45 + hv * 0.25, pc = plinthC.copy(wc).lerp(stoneGrey, 0.55).multiplyScalar(0.8);
+        if (b.m <= 0.5 && fst !== 6) cornice(roofs, b.p, b.base + plH, pc, 0.06, plH + Math.max(0.3, b.base - b.lo + 0.3));
+        const floors = Math.floor((b.h + 0.4) / FLOOR_H), sc = hash(idx * 3 + 29);
+        if (b.m <= 0.5 && (fst <= 2 || fst === 5) && floors >= 2 && floors <= 7 && sc < 0.62) {
+          for (let f = gf ? 2 : 1; f < floors; f++) if (sc < 0.25 || f === (gf ? 2 : 1)) cornice(roofs, b.p, b.base + f * FLOOR_H + 0.06, lc, 0.06, 0.13);
+        }
       }
       if (b.g) gable(roofs, b.p, top, b.g, rc, wc);
       else {
@@ -2758,6 +2976,7 @@ varying float vGL; varying vec2 vGUV;
       if (d.b) decorInst(k, d.b, MAT.decor, list, false);
       if (d.glow) decorInst(k, d.glow, MAT.dglow, list, false);
     }
+    buildBlobs(s, ccx, ccy, ccz, culled);   // contact shadows under all of the above
     s.near = null;
     worldGroup.add(group);
     s.group = group;
@@ -2826,7 +3045,7 @@ varying float vGL; varying vec2 vGUV;
       }
     }
   }
-  const aoA = new THREE.Color(), aoC = new THREE.Color(), corA = new THREE.Color();
+  const aoA = new THREE.Color(), aoC = new THREE.Color(), corA = new THREE.Color(), plinthC = new THREE.Color(), stoneGrey = new THREE.Color(0x77736c);
   // Facade style for cft-gfx (high quality): 0 red brick, 1 buff brick, 2 stucco, 3 concrete panels, 4 lap siding,
   // 5 greystone, 6 glass curtain wall. Towers get glass or concrete, houses siding or brick, the rest follows the colour.
   const fsHSL = {};
@@ -2983,6 +3202,7 @@ varying float vGL; varying vec2 vGUV;
   // 2026-11-17 graphics pass: road edge lines, pavements and their kerb strip (KERB_Y = height above the ground: just above
   // the road surface, so people's feet don't sink into it)
   const edgeCol = new THREE.Color(0xeeeee6), paveCol = new THREE.Color(0xb8644c), kerbCol = new THREE.Color(0xd9d6cf), kerbSide = new THREE.Color(0xb4b0a8);
+  const kerbBevel = new THREE.Color(0xe8e5de), gutterCol = new THREE.Color(0x2e313b), vergeCol = new THREE.Color(0x6b6352), drainCol = new THREE.Color(0x17191e), drainBar = new THREE.Color(0x585b63);
   // Centre lines. The borough's look picks the colour and pattern (dash 3 m every 9 m, long 6 every 9, dots 0.6 every 2.4,
   // double = two solid lines), so each borough's streets read differently at a glance.
   const DASH = { dash: [3, 9, 0.09], long: [6, 9, 0.11], dots: [0.6, 2.4, 0.16], double: [0, 0, 0.07] };
@@ -2992,29 +3212,40 @@ varying float vGL; varying vec2 vGUV;
   // continuous text"): the letters are a quarter of the street wide, one reading direction per street (left to right on the
   // map, never turned round by the camera), and the name repeats all along the street with one word's length between
   // (the texture is "name + gap", repeated). The ribbon breaks at sharp corners and only ever shows whole names.
-  const NAME_MAX = 160, NAME_H = 128, NAME_CAP = 0.56, nameMats = new Map();
+  // 2026-12-15 (the user: "clean up oversized street text/decals so they follow perspective naturally without looking
+  // stretched or fighting spotlight/zone decals"): the letters are road-paint size (NAME_K x the street's width, 0.75 to
+  // 1.5 m tall, not half the street), worn cream paint with a thin dark edge instead of a yellow sticker, set in one lane
+  // beside the centre line (never over it), never squeezed (a long name gets a smaller font, not narrower letters), each
+  // name a separate stretch of paint every NAME_EVERY metres or so, and drawn at the decal priority (biasMat PRIO.name)
+  // so lamp pools and markers sit cleanly over or under it.
+  const NAME_MAX = 160, NAME_H = 128, NAME_K = 0.14, NAME_MIN = 0.75, NAME_MAXH = 1.5, NAME_EVERY = 46, nameMats = new Map();
   const nameTint = new THREE.Color(1, 1, 1);  // shared by every name's material, set by the time of day
   const nameSpots = W.nameSpots = [];  // where names lie (tests, debug)
   function nameMat(name) {
     let m = nameMats.get(name);
     if (m) { nameMats.delete(name); nameMats.set(name, m); return m; }
     const c = document.createElement('canvas'), g = c.getContext('2d');
-    const font = '900 ' + Math.round(NAME_H * 0.78) + 'px "Arial Rounded MT Bold", "Arial Black", "Trebuchet MS", system-ui, sans-serif';
-    g.font = font;
-    const nw = Math.ceil(g.measureText(name).width) + 24, gap = Math.ceil(g.measureText('Word').width), tw = nw + gap;
-    c.width = Math.min(2048, tw); c.height = NAME_H;
-    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.setTransform(Math.min(1, c.width / tw), 0, 0, 1, c.width / 2, NAME_H / 2 + 5);   // the name in the middle, half the gap each side
-    g.lineWidth = 16; g.strokeStyle = '#111'; g.strokeText(name, 0, 0);
-    g.fillStyle = '#ffd21f'; g.fillText(name, 0, 0);
+    let px = Math.round(NAME_H * 0.74);
+    const fontOf = q => '800 ' + q + 'px "Arial Rounded MT Bold", "Arial Black", "Trebuchet MS", system-ui, sans-serif';
+    g.font = fontOf(px);
+    let nw = Math.ceil(g.measureText(name).width) + 20;
+    if (nw > 2048) { px = Math.floor(px * 2028 / nw); g.font = fontOf(px); nw = Math.ceil(g.measureText(name).width) + 20; }   // smaller font, same shape
+    c.width = Math.min(2048, nw); c.height = NAME_H;
+    g.font = fontOf(px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.translate(c.width / 2, NAME_H / 2 + 4);
+    g.lineWidth = 7; g.strokeStyle = 'rgba(30,30,34,0.85)'; g.strokeText(name, 0, 0);
+    g.fillStyle = '#f1ecdc'; g.fillText(name, 0, 0);
+    // wear: little chips and scuffs where tyres run over the paint (seeded by the name, so a street always looks the same)
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out';
+    let sd = 0; for (const ch of name) sd = (sd * 31 + ch.charCodeAt(0)) | 0;
+    for (let i = 0; i < c.width * 0.22; i++) { const x = hash(sd + i * 3) * c.width, y = hash(sd + i * 3 + 1) * NAME_H, r = 1 + hash(sd + i * 3 + 2) * 3.5; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fillStyle = 'rgba(0,0,0,' + (0.35 + hash(sd + i) * 0.6).toFixed(2) + ')'; g.fill(); }
+    g.globalCompositeOperation = 'source-over';
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
     tex.anisotropy = Math.min(LOW ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
     // unlit paint, dimmed by W.setClock (nameTint): a lit material came out nearly black under the high-quality lighting
-    m = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
+    m = biasMat(new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide }), PRIO.name);
     m.color = nameTint;
-    m.userData.aspect = c.width / NAME_H;   // one name + gap, in letter heights
+    m.userData.aspect = c.width / NAME_H * (NAME_H * 0.74 / px);   // the name's length in letter heights (a smaller font = a longer name)
     nameMats.set(name, m);
     if (nameMats.size > NAME_MAX) { const [k, old] = nameMats.entries().next().value; nameMats.delete(k); old.map.dispose(); old.dispose(); }
     return m;
@@ -3037,9 +3268,13 @@ varying float vGL; varying vec2 vGUV;
       };
       const mid = at(total / 2), road = nearestRoad(s, mid[0], mid[1]);
       if (!road || !CAR.has(road.t) || road.t === 'track' || road.w < 4) continue;
-      const mat = nameMat(nm.n), Q = road.w / 4 / NAME_CAP, per = Q * mat.userData.aspect;   // letter height, one name + gap
+      const mat = nameMat(nm.n), Q = Math.max(NAME_MIN, Math.min(NAME_MAXH, road.w * NAME_K)), per = Q * mat.userData.aspect;   // letter height, one name
       const flip = p[2 * n - 2] - p[0] < 0;   // the whole street reads left to right on the map
-      const hf = road.deck || groundAt, lift = roadStyle(road.t).y + 0.06;
+      // 4.5 cm over the road surface: road triangles span 5 m and sit a few cm above the true hill in dips (a chord), so paint
+      // that follows the hill more closely must clear that, or it vanishes into the road in patches
+      const hf = road.deck || groundAt, lift = roadStyle(road.t).y + 0.075;
+      // in the lane to the left of the reading direction, clear of the centre line and the kerb; narrow streets: the middle
+      const lane = Math.min(road.w * 0.24, road.w / 2 - Q / 2 - 0.7), off = lane > Q * 0.5 + 0.25 ? lane : 0;
       // runs between sharp corners
       const runs = []; let r0 = 0;
       for (let i = 1; i < n - 1; i++) {
@@ -3065,31 +3300,35 @@ varying float vGL; varying vec2 vGUV;
         }
       }
       for (const [a0, a1] of parts) {
-        const e0 = a0 + (a0 > 0 ? Q * 0.5 : 1), e1 = a1 - (a1 < total ? Q * 0.5 : 1), reps = Math.floor((e1 - e0) / per);
-        if (reps < 1) continue;
-        const len = reps * per, s0 = e0 + (e1 - e0 - len) / 2, s1 = s0 + len;   // whole names only, centred in the run
-        const am = at((s0 + s1) / 2);
-        nameSpots.push({ n: nm.n, x: am[0], z: am[1], ux: flip ? -am[2] : am[2], uz: flip ? -am[3] : am[3], reps }); if (nameSpots.length > 400) nameSpots.shift();
-        const steps = Math.max(2, Math.ceil(len / 1.5)), pos = [], uv = [], idx = [];
-        for (let j = 0; j <= steps; j++) {
-          const d = s0 + len * j / steps, a = at(d), b = at(Math.max(a0, d - 1.2)), e = at(Math.min(a1, d + 1.2));
-          let ux = e[0] - b[0], uz = e[1] - b[1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
-          if (flip) { ux = -ux; uz = -uz; }
-          const nx = uz * Q / 2, nz = -ux * Q / 2, u = (flip ? s1 - d : d - s0) / per;
-          for (const [sx, v] of [[1, 1], [-1, 0]]) {
-            const x = a[0] + nx * sx, z = a[1] + nz * sx;
-            pos.push(x, (hf === groundAt ? groundFace(x, z) : hf(x, z)) + lift, z); uv.push(u, v);
+        const e0 = a0 + (a0 > 0 ? 3 : 1), e1 = a1 - (a1 < total ? 3 : 1), room = e1 - e0;
+        if (room < per) continue;
+        // whole names only: one every NAME_EVERY m (at least two name lengths apart), the set centred in the run
+        const step = Math.max(per * 2.2, NAME_EVERY), reps = 1 + Math.floor((room - per) / step), span = per + (reps - 1) * step, first = e0 + (room - span) / 2;
+        for (let r = 0; r < reps; r++) {
+          const s0 = first + r * step, s1 = s0 + per;
+          const am = at((s0 + s1) / 2);
+          nameSpots.push({ n: nm.n, x: am[0], z: am[1], ux: flip ? -am[2] : am[2], uz: flip ? -am[3] : am[3], reps, q: Q }); if (nameSpots.length > 400) nameSpots.shift();
+          const steps = Math.max(2, Math.ceil(per / 1.2)), pos = [], uv = [], idx = [];
+          for (let j = 0; j <= steps; j++) {
+            const d = s0 + per * j / steps, a = at(d), b = at(Math.max(a0, d - 1.2)), e = at(Math.min(a1, d + 1.2));
+            let ux = e[0] - b[0], uz = e[1] - b[1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+            if (flip) { ux = -ux; uz = -uz; }
+            const nx = uz * Q / 2, nz = -ux * Q / 2, cx = a[0] - uz * off, cz = a[1] + ux * off, u = (flip ? s1 - d : d - s0) / per;
+            for (const [sx, v] of [[1, 1], [-1, 0]]) {
+              const x = cx + nx * sx, z = cz + nz * sx;
+              pos.push(x, (hf === groundAt ? groundFace(x, z) : hf(x, z)) + lift, z); uv.push(u, v);
+            }
+            if (j) { const k = 2 * j; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
           }
-          if (j) { const k = 2 * j; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+          geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+          geo.setIndex(idx); geo.computeBoundingSphere();
+          const m = new THREE.Mesh(geo, mat);
+          m.receiveShadow = true; m.renderOrder = 1; m.raycast = () => {};
+          group.add(m);
         }
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-        geo.setIndex(idx); geo.computeBoundingSphere();
-        const m = new THREE.Mesh(geo, mat);
-        m.receiveShadow = true; m.renderOrder = 2; m.raycast = () => {};
-        group.add(m);
       }
     }
   }
@@ -3183,11 +3422,13 @@ varying float vGL; varying vec2 vGUV;
     }
     return bd < 2 ? best : null;
   }
-  function dashes(geo, x, z, ux, uz, L, hf, lift, lk) {
+  function dashes(geo, x, z, ux, uz, L, hf, lift, lk, rw) {
     const [len, step, hw] = DASH[lk ? lk.dash : 'dash'], col = lk ? lk.lc : dashCol;
     const line = (off, a, b) => {
       const nx = -uz * hw, nz = ux * hw, ox = -uz * off, oz = ux * off;
       const ax = x + ux * a + ox, az = z + uz * a + oz, bx = x + ux * b + ox, bz = z + uz * b + oz;
+      // no centre line across a junction (2026-12-15): a street on either side here = it crosses ours
+      if (rw) { const mx = (ax + bx) / 2, mz = (az + bz) / 2, o = rw + 1.2; if (roadAt(mx - uz * o, mz + ux * o) || roadAt(mx + uz * o, mz - ux * o)) return; }
       geo.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, col);
     };
     if (!len) { for (let s = 0; s < L; s += GS) { const e = Math.min(L, s + GS); line(0.16, s, e); line(-0.16, s, e); } return; }
@@ -3934,11 +4175,63 @@ varying float vGL; varying vec2 vGUV;
     B.position.y = Math.abs(c) * 0.06 * amp;
     B.rotation.x = -Math.min(0.3, speed / 36);
     B.rotation.y = -s * amp * 0.12;
+    B.rotation.z = c * amp * 0.035;   // the hips roll over the standing leg
     H.y = s * amp * 0.1;
-    if (amp < 0.05) { // standing: breathing, a look around now and then
-      const k = Math.sin(u.phase * 0.5);
-      AL.z = -ARM_Z - k * 0.012; AR.z = ARM_Z + k * 0.012; EL.x = ER.x = 0.14;
-      H.y = Math.sin(u.phase * 0.17) * 0.3; H.x = Math.sin(u.phase * 0.11) * 0.06;
+    // standing (2026-12-15: faded in as you slow down instead of switching on below a threshold, so stopping never
+    // jerks the head round): breathing, the weight shifting from foot to foot, a look around now and then
+    const iw = Math.max(0, 1 - amp / 0.18);
+    if (iw > 0) {
+      const k = Math.sin(u.phase * 0.5), sh = Math.sin(u.phase * 0.13);
+      AL.z += (-ARM_Z - k * 0.012 - AL.z) * iw; AR.z += (ARM_Z + k * 0.012 - AR.z) * iw; EL.x += (0.14 - EL.x) * iw; ER.x += (0.14 - ER.x) * iw;
+      H.y += (Math.sin(u.phase * 0.17) * 0.3 - H.y) * iw; H.x += (Math.sin(u.phase * 0.11) * 0.06 - H.x) * iw;
+      B.rotation.z += sh * 0.03 * iw; L.z += Math.max(0, sh) * 0.05 * iw; R.z -= Math.max(0, -sh) * 0.05 * iw;   // hip drops to the resting side
+      KL.x -= Math.max(0, -sh) * 0.08 * iw; KR.x -= Math.max(0, sh) * 0.08 * iw;                               // the free knee softens
+    }
+  };
+  // Smooth movement (2026-12-15, the user: "blend smoothly between idle, movement, and action states with natural weight
+  // shift, follow-through, and clean grounding"). W.animate above sets every joint for one pose; this wrapper:
+  //  - eases the speed it animates with (u.spd), so the stride winds up and down instead of starting or stopping in a frame;
+  //  - leans the body on a little spring when you speed up or brake (u.lean): forward into a start, back and then
+  //    settling past upright when you stop (follow-through);
+  //  - cross-fades for POSE_BLEND seconds from wherever the joints were (last frame, overrides like a punch included)
+  //    whenever the pose changes (walking, jumping, sitting, riding, talking...), so nothing snaps.
+  // Animals and the old figure-less objects pass straight through.
+  const POSE_BLEND = 0.16, JOINT_KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'head'];
+  function jointSnap(u, out) {
+    let i = 0;
+    for (const k of JOINT_KEYS) { const r = u[k].rotation; out[i++] = r.x; out[i++] = r.y; out[i++] = r.z; }
+    const B = u.body; out[i++] = B.rotation.x; out[i++] = B.rotation.y; out[i++] = B.rotation.z; out[i++] = B.position.y;
+    return out;
+  }
+  const animatePose = W.animate;
+  W.animate = function (g, speed, dt, pose) {
+    const u = g.userData;
+    if (u.kind === 'animal' || !u.legL || !u.body) return animatePose(g, speed, dt, pose);
+    dt = Math.min(dt, 0.1);
+    const key = pose || 'move';
+    if (u.poseKey !== key) {
+      if (u.poseKey !== undefined && dt > 0) { u.blendFrom = jointSnap(u, u.blendFrom || new Float32Array(JOINT_KEYS.length * 3 + 4)); u.blendT = 0; }
+      u.poseKey = key;
+    }
+    const sp0 = u.spd == null ? speed : u.spd;
+    u.spd = sp0 + (speed - sp0) * Math.min(1, dt * (speed > sp0 ? 10 : 7));
+    animatePose(g, key === 'move' ? u.spd : speed, dt, pose);
+    if (key === 'move' && dt > 0) {   // lean on a spring: accelerating tips you forward, braking back, then it settles
+      const acc = (u.spd - sp0) / dt, target = Math.max(-0.1, Math.min(0.12, acc * 0.006));
+      u.leanV = (u.leanV || 0) + ((target - (u.lean || 0)) * 140 - (u.leanV || 0) * 13) * dt;
+      u.lean = (u.lean || 0) + u.leanV * dt;
+      u.body.rotation.x -= u.lean;
+      u.head.rotation.x += u.lean * 0.5;   // the head stays level-ish: it counters the lean
+    } else { u.lean = 0; u.leanV = 0; }
+    if (u.blendFrom) {
+      u.blendT += dt;
+      const k = Math.min(1, u.blendT / POSE_BLEND), w = 1 - k * k * (3 - 2 * k);   // weight of the old pose, smoothstep
+      if (w <= 0.001) u.blendFrom = null;
+      else {
+        const f = u.blendFrom; let i = 0;
+        for (const jk of JOINT_KEYS) { const r = u[jk].rotation; r.x += (f[i++] - r.x) * w; r.y += (f[i++] - r.y) * w; r.z += (f[i++] - r.z) * w; }
+        const B = u.body; B.rotation.x += (f[i++] - B.rotation.x) * w; B.rotation.y += (f[i++] - B.rotation.y) * w; B.rotation.z += (f[i++] - B.rotation.z) * w; B.position.y += (f[i++] - B.position.y) * w;
+      }
     }
   };
   // Animals: dog, cat, pigeon, duck (realism pass 2026-11-17: rounded bodies, snouts, floppy or pointed ears, tails, wings).
@@ -4420,7 +4713,7 @@ varying float vGL; varying vec2 vGUV;
       const loco = want === 'walk' || want === 'run';
       mm.mixer.update(dt * (loco ? Math.max(0.6, Math.min(1.8, speed / (want === 'run' ? 5.5 : 2.6))) : 1));
       if (mm.name === 'ghost' || mm.name === 'ghostskull') b.position.y = 0.3 + Math.sin(u.phase * 0.6) * 0.18;   // ghosts drift
-      if (u.hurt > 0) { u.hurt -= dt; const f = 1 + Math.sin(u.hurt * 40) * 0.06; g.scale.setScalar((u.size || 1) * f); } else g.scale.setScalar(u.size || 1);
+      hitReact(g, u, b, dt);
       return;
     }
     const s = Math.sin(u.phase), k = u.mkind;
@@ -4434,8 +4727,78 @@ varying float vGL; varying vec2 vGUV;
     else if (k === 'wifi') { b.position.y = Math.sin(u.phase * 0.8) * 0.2; b.rotation.y = Math.sin(u.phase * 0.4) * 0.3; b.rotation.z = Math.sin(u.phase * 1.7) * 0.05; }
     else if (k === 'bin') { b.rotation.z = s * 0.1 * Math.min(1, speed); b.position.y = Math.abs(s) * 0.08 * Math.min(1, speed); if (u.lid) u.lid.rotation.x = -Math.max(0, Math.sin(u.phase * 0.7)) * 0.7; }
     else { b.rotation.z = s * 0.12 * Math.min(1, speed + 0.2); b.position.y = Math.abs(s) * 0.1 * Math.min(1, speed + 0.2); }
-    if (u.hurt > 0) { u.hurt -= dt; const f = 1 + Math.sin(u.hurt * 40) * 0.12; g.scale.setScalar((u.size || 1) * f); } else g.scale.setScalar(u.size || 1);
+    hitReact(g, u, b, dt);
   };
+  // A figment taking a hit (2026-12-15, the user: "a crisp recoil/flash on the monster and subtle hit reaction"): u.hurt
+  // (set to 0.3 by cft-fun's hitMonster on the contact frame) drives a squash that springs back with one overshoot and a
+  // tilt away from the blow (u.hitDir, from the attacker); W.hitFlash turns it white for a moment.
+  const _hrA = new THREE.Vector3(), WHITE = new THREE.Color(0xffffff);
+  function hitReact(g, u, b, dt) {
+    const sz = u.size || 1;
+    if (u.hurt > 0) {
+      u.hurt -= dt;
+      const t = Math.max(0, 0.3 - u.hurt), sq = Math.exp(-t * 16) * Math.cos(t * 34);   // 1 at the hit, springs through 0
+      const sy = 1 - 0.2 * sq, sxz = 1 / Math.sqrt(sy);
+      g.scale.set(sz * sxz, sz * sy, sz * sxz);
+      if (b) {   // lean away from the hit, around the feet
+        const d = u.hitDir, tilt = 0.42 * Math.exp(-t * 11) * Math.min(1, t * 40 + 0.4);
+        if (d) { _hrA.set(d.z, 0, -d.x).applyAxisAngle(BLOB_UP, -g.rotation.y); b.rotation.x = _hrA.x * tilt; b.rotation.z = _hrA.z * tilt; }
+      }
+      if (u.hurt <= 0 && b) { b.rotation.x = 0; b.rotation.z = 0; }
+    } else g.scale.setScalar(sz);
+    if (u.flash > 0) {
+      u.flash = Math.max(0, u.flash - dt * 8);
+      const f = u.flash * u.flash;
+      for (const m of u.flashMats || []) { m.emissive.copy(m.userData.e0).lerp(WHITE, f); m.emissiveIntensity = m.userData.ei0 + f * 1.6; }
+    }
+  }
+  // the white hit flash: the figment's materials are copied for it on its first hit (shared ones stay untouched)
+  W.hitFlash = function (o, k, dir) {
+    const u = o && o.userData;
+    if (!u) return;
+    if (dir) u.hitDir = { x: dir.x, z: dir.z };
+    if (!u.flashMats) {
+      u.flashMats = [];
+      o.traverse(n => {
+        if (!n.isMesh || !n.material) return;
+        const one = mt => {
+          if (!mt.emissive) return mt;
+          const c = mt.clone(); c.onBeforeCompile = mt.onBeforeCompile; c.customProgramCacheKey = mt.customProgramCacheKey;
+          c.userData.e0 = mt.emissive.clone(); c.userData.ei0 = mt.emissiveIntensity; c.userData.flashCopy = true;
+          u.flashMats.push(c); return c;
+        };
+        n.material = Array.isArray(n.material) ? n.material.map(one) : one(n.material);
+      });
+    }
+    u.flash = Math.max(u.flash || 0, k || 1);
+  };
+  // the impact burst on the contact frame: a bright ring and spikes that snap out and fade in a sixth of a second,
+  // sized to what was hit (r = its radius), drawn over everything so it reads on grey streets and on colour
+  let impactTex = null;
+  const impacts = [];
+  W.impactFx = function (x, y, z, r, col) {
+    if (!impactTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g2 = c.getContext('2d');
+      g2.translate(64, 64); g2.lineCap = 'round';
+      g2.strokeStyle = '#1f1a3d'; g2.lineWidth = 11; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; g2.beginPath(); g2.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); g2.lineTo(Math.cos(a) * (i % 2 ? 46 : 58), Math.sin(a) * (i % 2 ? 46 : 58)); g2.stroke(); }
+      g2.strokeStyle = '#ffffff'; g2.lineWidth = 6; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; g2.beginPath(); g2.moveTo(Math.cos(a) * 27, Math.sin(a) * 27); g2.lineTo(Math.cos(a) * (i % 2 ? 44 : 56), Math.sin(a) * (i % 2 ? 44 : 56)); g2.stroke(); }
+      g2.beginPath(); g2.arc(0, 0, 20, 0, Math.PI * 2); g2.lineWidth = 7; g2.strokeStyle = '#1f1a3d'; g2.stroke(); g2.lineWidth = 4; g2.strokeStyle = '#fff6d0'; g2.stroke();
+      impactTex = new THREE.CanvasTexture(c);
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: impactTex, color: col || 0xffffff, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    sp.position.set(x, y, z); sp.renderOrder = 9; sp.material.rotation = Math.random() * 6.28;
+    const s0 = Math.max(0.7, (r || 0.6) * 2.2);
+    sp.scale.setScalar(s0 * 0.5);
+    scene.add(sp); impacts.push({ sp, t: 0, s0 });
+    if (impacts.length > 12) { const o = impacts.shift(); scene.remove(o.sp); o.sp.material.dispose(); }
+  };
+  function updateImpacts(dt) {
+    for (let i = impacts.length - 1; i >= 0; i--) {
+      const o = impacts[i]; o.t += dt; const k = o.t / 0.17;
+      if (k >= 1) { scene.remove(o.sp); o.sp.material.dispose(); impacts.splice(i, 1); continue; }
+      o.sp.scale.setScalar(o.s0 * (0.55 + 0.65 * (1 - Math.pow(1 - k, 3)))); o.sp.material.opacity = 1 - k * k;
+    }
+  }
   // One tree (kind 0-3, see TREE) or bush (0-2, high quality only) as a plain mesh: screenshots and the play-test panel.
   W.treeMesh = function (k, col) {
     const T = TREE[k] || TREE[0], g = new THREE.Group(), c = new THREE.Mesh(T.crown, new THREE.MeshLambertMaterial({ color: col || [0x5e9a3e, 0x6aa046, 0x2f6e48, 0x9cc25a][k] || 0x5e9a3e, vertexColors: !LOW }));
@@ -4698,6 +5061,18 @@ varying float vGL; varying vec2 vGUV;
     bubbles.push({ obj, sp, t: secs || 3 });
   };
 
+  // contact shadows (see above) follow every figure, animal, figment and vehicle built from here on: sized once from the
+  // model's own footprint (vehicles: car-shaped, turned with it)
+  {
+    const box = new THREE.Box3(), sz = new THREE.Vector3();
+    const foot = o => { box.setFromObject(o); box.getSize(sz); return sz; };
+    const wrap = (name, opt) => { const f = W[name]; W[name] = function () { const o = f.apply(this, arguments); try { blobFor(o, opt(o, arguments)); } catch (e) { /* a footprint is decoration: never stop a model being made */ } return o; }; };
+    wrap('person', () => ({ r: 0.34 * CHAR_K, k: 0.62 }));
+    wrap('animal', o => { const v = foot(o); return { r: Math.max(0.15, Math.max(v.x, v.z) * 0.42), k: 0.5 }; });
+    wrap('monster', o => { const v = foot(o); return { r: Math.max(0.3, Math.min(2.4, Math.max(v.x, v.z) * 0.45)), k: 0.6 }; });
+    wrap('vehicle', o => { const v = foot(o); return v.z > 1.6 ? { w: v.x * 1.2, l: v.z * 1.08, k: 0.75 } : { r: Math.max(0.25, v.z * 0.45), k: 0.5 }; });
+  }
+  scene.add(dynRound, dynRect);
   // ---------------------------------------------------------------- the player's character + ride
   const avatar = new THREE.Group();
   avatar.rotation.order = 'YXZ'; // yaw, then the slope tilt for rides
@@ -4732,14 +5107,32 @@ varying float vGL; varying vec2 vGUV;
     if (!g) { const a = Math.min(Math.PI * 2, deg * Math.PI / 180); g = new THREE.RingGeometry(Math.max(0.3, r - Math.max(0.4, r * 0.3)), r, Math.max(8, Math.round(deg / 8)), 1, -a / 2, a); g.rotateX(-Math.PI / 2); arcGeos.set(key, g); }
     return g;
   }
-  function arcFx(r, deg, y, col, life, ground) {
-    const m = new THREE.Mesh(arcGeo(r, deg), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+  function arcFx(r, deg, y, col, life, ground, normal) {
+    const m = new THREE.Mesh(arcGeo(r, deg), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: normal ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
     m.position.set(player.pos.x, y, player.pos.z); m.rotation.y = player.face + Math.PI / 2; m.renderOrder = 3;
-    scene.add(m); arcs.push({ m, t: 0, life, ground });
+    scene.add(m); arcs.push({ m, t: 0, life, ground, k0: normal ? 0.62 : 0.42 });
   }
   // bare hands punch (2026-11-27, the user: "make the punching more like punching, rather than raising a hand"): jab and
-  // cross, alternating fists; anything held is still swung overhead
-  W.swing = function (reach, arc) { swingT = 0.3; punching = !weaponKind; if (punching) punchSide = -punchSide; if (reach) arcFx(reach, arc || 160, player.pos.y + 1.05 * CHAR_K, 0xfff6d0, 0.26); };
+  // cross, alternating fists; anything held is still swung overhead.
+  // 2026-12-15 (the user: "break the attack into clear anticipation, active strike, and recovery beats... brief hit-stop or
+  // impact feedback"): every swing has four beats (SWING: anticipation, strike, follow-through, recovery, as fractions of
+  // its length). The hit itself still counts the moment you press (the game stays as responsive as before), but what you
+  // see of it (the trail, words, flash, recoil, hit-stop) lands on the contact frame: W.impactIn() = seconds until then.
+  const SWING = { punch: { len: 0.34, ant: 0.14, hit: 0.26, fol: 0.5 }, weapon: { len: 0.4, ant: 0.17, hit: 0.28, fol: 0.55 } };
+  let swingLen = 0.3, swingSp = SWING.punch, pendingArc = null;
+  W.swing = function (reach, arc) {
+    punching = !weaponKind; swingSp = punching ? SWING.punch : SWING.weapon; swingLen = swingT = swingSp.len;
+    if (punching) punchSide = -punchSide;
+    pendingArc = reach ? { reach, arc: arc || 160 } : null;
+  };
+  W.impactIn = () => swingT > 0 ? Math.max(0, swingT - swingLen * (1 - swingSp.hit)) : 0;
+  function swingArcTick() {   // the trail appears on the contact frame: gold under, a bright core over (reads on grey and on colour)
+    if (!pendingArc || W.impactIn() > 0) return;
+    const y = player.pos.y + 1.05 * CHAR_K;
+    arcFx(pendingArc.reach, pendingArc.arc, y, 0xffc21f, 0.24, false, true);
+    arcFx(pendingArc.reach * 0.97, pendingArc.arc * 0.94, y + 0.02, 0xfff6d0, 0.2);
+    pendingArc = null;
+  }
   W.punchSide = () => punchSide;
   W.showReach = function (reach) { if (reach) arcFx(reach, 360, player.pos.y + 0.3, 0xffc21f, 1.6, true); };
   W.arcCount = () => arcs.length;
@@ -4805,12 +5198,14 @@ varying float vGL; varying vec2 vGUV;
   };
   W.guides = () => guides.length;
   function updateArcs(dt) {
+    swingArcTick();
+    updateImpacts(dt);
     updateReach();
     updateColorWaves(dt);
     for (let i = arcs.length - 1; i >= 0; i--) {
       const a = arcs[i]; a.t += dt; const k = a.t / a.life;
       if (k >= 1) { scene.remove(a.m); a.m.material.dispose(); arcs.splice(i, 1); continue; }
-      a.m.material.opacity = (a.ground ? 0.4 : 0.42) * (1 - k * k);
+      a.m.material.opacity = (a.ground ? 0.4 : a.k0 || 0.42) * (1 - k * k);
       if (!a.ground) a.m.scale.setScalar(0.85 + 0.15 * Math.min(1, k * 3)); else a.m.position.set(player.pos.x, a.m.position.y, player.pos.z);
     }
     for (let i = guides.length - 1; i >= 0; i--) {
@@ -4826,6 +5221,7 @@ varying float vGL; varying vec2 vGUV;
     }
   }
   W.swinging = () => swingT > 0;
+  W.flinch = (side) => { const u = body && body.userData; if (!u) return; u.flinch = 1; u.flinchSide = side || (Math.random() < 0.5 ? -1 : 1); };
   const SMALL_RIDE = { skateboard: 1, kickscooter: 1, bike: 1, moped: 1 };   // sized to the rider (CHAR_K); cars are CAR_K (W.vehicle)
   function applyRidePose() {
     if (!body) return;
@@ -5136,25 +5532,56 @@ varying float vGL; varying vec2 vGUV;
       else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
       else { body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null); }
       if (k !== 'skateboard') body.rotation.y = 0;
-      if (swingT > 0 && punching) { // a punch: fist chambered at the chin, snapped straight out with a shoulder turn, back to guard
+      if (swingT > 0) {
         swingT -= dt;
-        const t = 1 - Math.max(0, swingT) / 0.3, u = body.userData, R = punchSide > 0;
-        const [arm, elbow, garm, gelbow, sz] = R ? [u.armR, u.elbowR, u.armL, u.elbowL, -1] : [u.armL, u.elbowL, u.armR, u.elbowR, 1];
-        // 0-0.2 chamber, 0.2-0.45 strike (fast, eased out), 0.45-0.65 hold, 0.65-1 back to the chin
-        const out = t < 0.2 ? 0 : t < 0.45 ? 1 - Math.pow(1 - (t - 0.2) / 0.25, 3) : t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
-        arm.rotation.x = 1.0 + 0.58 * out;                // from the chin to straight forward, shoulder height
-        arm.rotation.z = sz * (0.32 - 0.24 * out);       // the fist comes in to the centre line
-        elbow.rotation.x = 2.15 * (1 - out) + 0.06;      // the elbow straightens as it lands
-        garm.rotation.x = 1.25; garm.rotation.z = -sz * 0.42; gelbow.rotation.x = 2.1;   // the other fist guards the face
-        u.body.rotation.y = -sz * 0.32 * out;            // the shoulder drives the punch
-        u.body.rotation.x = -0.1 * out;                  // and a little lean in
-        if (swingT <= 0) { u.body.rotation.y = 0; u.body.rotation.x = 0; }
-      } else if (swingT > 0) { // an overhead smash: up fast, down hard
-        swingT -= dt;
-        const t = 1 - Math.max(0, swingT) / 0.3;
-        body.userData.armR.rotation.x = t < 0.3 ? 0.5 + t / 0.3 * 2.5 : 3.0 - (t - 0.3) / 0.7 * 2.3;   // up over the head, then down in front
-        body.userData.armR.rotation.z = 0.08;
-        body.userData.elbowR.rotation.x = t < 0.3 ? 1.0 : 0.15;
+        const t = 1 - Math.max(0, swingT) / swingLen, u = body.userData, S = swingSp;
+        const eo = x => 1 - Math.pow(1 - x, 3), ei = x => x * x * x, eio = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        // the four beats: wind (pull back, 0..1..0), out (the strike, 0..1), over (follow-through past the target), back (recovery 0..1)
+        const wind = t < S.ant ? eo(t / S.ant) : t < S.hit ? 1 - (t - S.ant) / (S.hit - S.ant) : 0;
+        const out = t < S.ant ? 0 : t < S.hit ? eo((t - S.ant) / (S.hit - S.ant)) : 1;
+        const over = t >= S.hit && t < S.fol ? Math.sin((t - S.hit) / (S.fol - S.hit) * Math.PI) : 0;
+        const back = t < S.fol ? 0 : eio((t - S.fol) / (1 - S.fol));
+        const still = 1 - Math.min(1, player.speed / 3);   // standing: the feet set for it; walking: the legs keep walking
+        // what W.animate made of this frame (recovery eases back to it)
+        const A = [u.armR.rotation.x, u.armR.rotation.z, u.elbowR.rotation.x, u.armL.rotation.x, u.armL.rotation.z, u.elbowL.rotation.x];
+        if (punching) { // a punch: fist chambered at the chin, snapped straight out with a shoulder turn, back to guard
+          const R = punchSide > 0;
+          const [arm, elbow, garm, gelbow, sz] = R ? [u.armR, u.elbowR, u.armL, u.elbowL, -1] : [u.armL, u.elbowL, u.armR, u.elbowR, 1];
+          const reach = out * (1 - back);
+          arm.rotation.x = 1.0 + 0.58 * reach - 0.18 * wind;         // from the chin (pulled back a little) to straight forward
+          arm.rotation.z = sz * (0.32 - 0.24 * reach + 0.1 * wind);   // the fist comes in to the centre line
+          elbow.rotation.x = 2.15 * (1 - reach) + 0.06 + 0.25 * wind; // the elbow straightens as it lands
+          garm.rotation.x = 1.25; garm.rotation.z = -sz * 0.42; gelbow.rotation.x = 2.1;   // the other fist guards the face
+          if (back > 0) {   // recovery: ease from the guard back into whatever you were doing
+            const ix = R ? [0, 1, 2, 3, 4, 5] : [3, 4, 5, 0, 1, 2], k = back;
+            arm.rotation.x += (A[ix[0]] - arm.rotation.x) * k; arm.rotation.z += (A[ix[1]] - arm.rotation.z) * k; elbow.rotation.x += (A[ix[2]] - elbow.rotation.x) * k;
+            garm.rotation.x += (A[ix[3]] - garm.rotation.x) * k; garm.rotation.z += (A[ix[4]] - garm.rotation.z) * k; gelbow.rotation.x += (A[ix[5]] - gelbow.rotation.x) * k;
+          }
+          u.body.rotation.y = (sz * 0.2 * wind - sz * 0.34 * out - sz * 0.1 * over) * (1 - back);   // the shoulder loads, then drives the punch
+          u.body.rotation.x = (0.05 * wind - 0.12 * out - 0.05 * over) * (1 - back);              // a little lean in, carried past
+          u.body.position.y = -0.035 * wind * still;                                             // a small dip as it loads
+          if (still > 0) { const lead = R ? u.legL : u.legR, rear = R ? u.legR : u.legL, lk = R ? u.kneeL : u.kneeR; lead.rotation.x += (0.28 * out * (1 - back)) * still; rear.rotation.x += (-0.18 * out * (1 - back)) * still; lk.rotation.x += (-0.22 * (wind + out) * (1 - back)) * still; }
+        } else { // a weapon: raised up and back over the shoulder, brought down hard across the body, carried past the hip
+          const up = 0.5 + 2.65 * wind, hitA = 0.95;   // shoulder angle: 3.15 = straight up, ~1 = forward at the target
+          let ax = t < S.ant ? 0.5 + (3.15 - 0.5) * wind : t < S.hit ? 3.15 + (hitA - 3.15) * ei((t - S.ant) / (S.hit - S.ant)) * 0.6 + (hitA - 3.15) * 0.4 * ((t - S.ant) / (S.hit - S.ant)) : hitA - 0.95 * Math.min(1, (t - S.hit) / (S.fol - S.hit));
+          if (back > 0) ax += (A[0] - ax) * back;
+          u.armR.rotation.x = t < S.ant ? up : ax;
+          u.armR.rotation.z = 0.08 + 0.18 * wind - 0.12 * over;
+          u.elbowR.rotation.x = (t < S.hit ? 1.0 * (1 - out) + 0.35 * wind : 0.12) * (1 - back) + A[2] * back;
+          u.armL.rotation.x = (0.45 + 0.25 * out) * (1 - back) + A[3] * back; u.elbowL.rotation.x = (0.6 + 0.4 * wind) * (1 - back) + A[5] * back;   // the free hand balances
+          u.body.rotation.y = (0.28 * wind - 0.32 * out - 0.12 * over) * (1 - back);   // twist away, then round through the strike
+          u.body.rotation.x = (0.08 * wind - 0.2 * out - 0.06 * over) * (1 - back);
+          u.body.position.y = -0.05 * (wind + out * 0.6) * (1 - back) * still;
+          if (still > 0) { u.legL.rotation.x += 0.3 * out * (1 - back) * still; u.kneeL.rotation.x += -0.3 * (wind * 0.6 + out) * (1 - back) * still; u.kneeR.rotation.x += -0.25 * wind * (1 - back) * still; }
+        }
+        if (swingT <= 0) { u.body.rotation.y = 0; u.body.rotation.x = 0; u.body.position.y = 0; }
+      }
+      // a flinch when something hits you (W.flinch): the body snaps back and settles
+      if (body.userData.flinch > 0) {
+        const u = body.userData, f = u.flinch; u.flinch = Math.max(0, f - dt * 5);
+        const k = Math.sin(f * Math.PI) * f;
+        u.body.rotation.x += 0.22 * k; u.head.rotation.x += 0.18 * k; u.body.rotation.z += 0.06 * k * (u.flinchSide || 1);
+        u.armL.rotation.x += 0.35 * k; u.armR.rotation.x += 0.35 * k;
       }
       // aiming (hold the right mouse button, 2026-11-19): the arm points along the sight
       const ak = body.userData.aimK = (body.userData.aimK || 0) + ((W.aiming && !ride.kind && !player.climb ? 1 : 0) - (body.userData.aimK || 0)) * Math.min(1, dt * 16);
@@ -5463,6 +5890,7 @@ varying float vGL; varying vec2 vGUV;
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
     sun.intensity = L.sunI;
     nameTint.setScalar(0.4 + 0.55 * day);  // street names painted on the road
+    MAT.blob.opacity = MAT.blobRect.opacity = 0.34 + 0.28 * day;   // contact shadows: softer under the night sky (lamps light from above)
     sun.color.setHex(L.sun);  // moonlight is blue, sunrise pink-orange, noon white, golden hour orange
     const a = (h - 6) / 12 * Math.PI;  // sun travels east -> west
     // low sun = long shadows at sunrise and in the golden hour; at night the moon stands high in the south-west
@@ -5629,7 +6057,11 @@ varying float vGL; varying vec2 vGUV;
     }
     life.birds.push({ x: p.x, z: p.z, birds, gone: 0 });
   }
-  function removeObj(o) { scene.remove(o); o.traverse(c => { if (c.isMesh && c.geometry && !SHARED.has(c.geometry)) c.geometry.dispose(); }); }
+  function removeObj(o) {
+    scene.remove(o);
+    o.traverse(c => { if (c.isMesh && c.geometry && !SHARED.has(c.geometry)) c.geometry.dispose(); });
+    for (const m of (o.userData && o.userData.flashMats) || []) m.dispose();   // the hit-flash copies (W.hitFlash)
+  }
   W.removeObj = removeObj;
 
   // Traffic lights in 3D: a pole and a three-lamp head for every road into the corner, plus zebra crossings.
@@ -5639,6 +6071,7 @@ varying float vGL; varying vec2 vGUV;
     const poles = new THREE.InstancedMesh(PROP.sigPole, MAT.prop, cnt), lamps = new THREE.InstancedMesh(PROP.sigLamp, MAT.signal, cnt * 3);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const zebra = new Geo(false, true), white = new THREE.Color(0xf4f1ea);
+    zebra.prio = PRIO.zebra;
     zebra.layer = TL.asphalt;  // painted stripes keep the road's grain
     ends.forEach((en, i) => {
       const sg = en.sg, s = en.end === 1 ? -1 : 1;
@@ -6161,6 +6594,7 @@ varying float vGL; varying vec2 vGUV;
     updateCamera(dt);
     updateSky(dt);
     if (opts.render === false) return;
+    updateBlobs();
     draw(true);
   };
   // every frame goes through here: post-processing on high quality, else straight to the screen

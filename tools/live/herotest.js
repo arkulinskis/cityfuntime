@@ -126,7 +126,7 @@ window.__heroOut = []; window.__heroDone = false;
       // E gets you out as it got you in (2026-12-02, play-test 24)
       const pc2 = W.borrowable(pp.x, pp.z, 4);
       if (pc2) { H.borrow(pc2); sim(2); G.rt.busy = false; G.interact(); sim(2);
-        ok(W.ride().mode === 'foot' && !H.borrowed && G.rt.interact && G.rt.interact.t === '🚪 Get out', 'E in the car: "🚪 Get out", on foot, car parked'); }
+        ok(W.ride().mode === 'foot' && !H.borrowed && G.rt.interact && G.rt.interact.t === '🚪 Get out', 'E in the car: "🚪 Get out", on foot, car parked (' + W.ride().mode + ', ' + !!H.borrowed + ', ' + (G.rt.interact && G.rt.interact.t) + ')'); }
       else ok(false, 'no parked car to try E with');
     } else ok(false, 'no parked car near the test spot');
 
@@ -267,7 +267,7 @@ window.__heroOut = []; window.__heroDone = false;
       document.querySelector('[data-wspare]').click(); await sleep(60);
       ok(!!document.querySelector('.cft-ward-sheet.open') && /Spare loot/.test(document.querySelector('[data-wsheet]').textContent), 'the spare-loot list opens from the wardrobe');
       document.querySelector('[data-wx]').click(); await sleep(60);
-      ok(!document.querySelector('.cft-wardwrap') && !W.showOff, 'closing the wardrobe brings the normal camera back');
+      ok(!document.querySelector('.cft-wardwrap:not(.cft-leaving)') && !W.showOff, 'closing the wardrobe brings the normal camera back');
       U.phone('me'); await sleep(80);
       ok(document.querySelectorAll('.cft-slots [data-act="wardrobe"]').length === D.WEAR_SLOTS.length, 'the Me app shows every slot, each opens the wardrobe');
       U.closeAll();

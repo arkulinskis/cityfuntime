@@ -217,14 +217,47 @@ void facade(vec3 base) {
       door = true; ww = 1.05; wh = 2.25; sill = 0.04; o0 = vec2(CW * 0.5 - 0.52, sill);   // a front door
     }
     vec2 sz = vec2(ww, wh);
+    // 2026-12-15 (the user: "less like flat boxes with repeating window grids... varied ground-floor street fronts"):
+    // pilasters on about half the brick / stucco / stone buildings (every bay or every other one), stone keystones over
+    // brick windows, louvred shutters on some stucco and siding houses, and a fascia colour of its own for every shopfront
+    float pilEvery = gh21(vec2(seed, 21.0)) < 0.5 ? 1.0 : 2.0;
+    bool pil = (st <= 2 || st == 5) && gh21(vec2(seed, 22.0)) < 0.48;
+    if (pil && (mod(ci.x, pilEvery) < 0.5 && q.x < 0.2 || mod(ci.x + 1.0, pilEvery) < 0.5 && q.x > CW - 0.2)) {
+      float e = q.x < 0.2 ? q.x : CW - q.x;   // 0 at the bay edge (the pilaster's middle) .. 0.2 at its side
+      alb = mix(base, vec3(0.86, 0.83, 0.77), st <= 1 ? 0.55 : 0.18) * (0.92 + 0.08 * gn2(m * 6.0));
+      nt = normalize(vec3((q.x < 0.2 ? 1.0 : -1.0) * (e > 0.16 ? 0.7 : 0.0), 0.0, 1.0)); rough = 0.85;
+      if (fract(m.y / 0.6) < 0.06 && st <= 1) alb *= 0.82;   // rusticated joints on stone pilasters
+      gAlb = alb; gRough = rough; gMetal = 0.0; gEmi = vec3(0.0); gNT = nt;
+      return;
+    }
     // stone lintel and sill (brick and stone buildings), drawn on the wall
     if (!shopFloor && (st <= 1 || st == 5)) {
       vec2 lp = q - vec2(o0.x - 0.12, o0.y + wh);
-      if (lp.x > 0.0 && lp.x < ww + 0.24 && lp.y > 0.0 && lp.y < 0.2) { alb = mix(base, vec3(0.83, 0.8, 0.74), 0.8) * (0.9 + 0.1 * gn2(m * 20.0)); nt = vec3(0.0, lp.y < 0.03 ? -0.6 : lp.y > 0.17 ? 0.5 : 0.0, 1.0); rough = 0.8; }
+      float key = abs(lp.x - (ww + 0.24) * 0.5) < 0.11 && gh21(vec2(seed, 24.0)) < 0.6 ? 0.1 : 0.0;   // a keystone
+      if (lp.x > 0.0 && lp.x < ww + 0.24 && lp.y > 0.0 && lp.y < 0.2 + key) { alb = mix(base, vec3(0.83, 0.8, 0.74), 0.8) * (0.9 + 0.1 * gn2(m * 20.0)) * (key > 0.0 ? 1.06 : 1.0); nt = vec3(key > 0.0 && abs(abs(lp.x - (ww + 0.24) * 0.5) - 0.1) < 0.012 ? sign(lp.x - (ww + 0.24) * 0.5) * 0.6 : 0.0, lp.y < 0.03 ? -0.6 : lp.y > 0.17 + key ? 0.5 : 0.0, 1.0); rough = 0.8; }
       vec2 sp = q - vec2(o0.x - 0.08, o0.y - 0.09);
       if (!door && sp.x > 0.0 && sp.x < ww + 0.16 && sp.y > 0.0 && sp.y < 0.09) { alb = vec3(0.8, 0.78, 0.74); nt = vec3(0.0, sp.y > 0.06 ? 0.7 : -0.3, 1.0); rough = 0.8; }
+      // a soft shadow line under the sill on the wall below it
+      if (!door && sp.x > 0.0 && sp.x < ww + 0.16 && sp.y < 0.0 && sp.y > -0.14) alb *= 0.78 + 0.22 * (-sp.y / 0.14);
     }
-    if (shopFloor && q.y > 2.85) { alb = base * 0.55; nt = vec3(0.0, q.y < 2.9 ? -0.6 : 0.0, 1.0); }   // fascia
+    // shutters: a louvred panel either side of the window, in the house's paint colour
+    if (!shopFloor && !door && (st == 2 || st == 4) && gh21(vec2(seed, 23.0)) < 0.42) {
+      float sw = sz.x * 0.42, px = q.x - o0.x, py = q.y - o0.y;
+      if (py > 0.0 && py < sz.y && ((px < 0.0 && px > -sw) || (px > sz.x && px < sz.x + sw))) {
+        float pk = gh21(vec2(seed, 25.0));
+        vec3 sc = pk < 0.25 ? vec3(0.16, 0.32, 0.24) : pk < 0.5 ? vec3(0.18, 0.24, 0.38) : pk < 0.75 ? vec3(0.5, 0.16, 0.14) : vec3(0.88, 0.87, 0.83);
+        float lv = fract(py * 12.0), edge = min(min(abs(px), abs(px + sw)), min(abs(px - sz.x), abs(px - sz.x - sw)));
+        alb = sc * (edge < 0.04 ? 1.08 : 0.82 + 0.18 * smoothstep(0.1, 0.6, lv)); nt = vec3(0.0, edge < 0.04 ? 0.0 : (lv < 0.25 ? -0.5 : 0.2), 1.0); rough = 0.6;
+        gAlb = alb; gRough = rough; gMetal = 0.0; gEmi = vec3(0.0); gNT = nt;
+        return;
+      }
+    }
+    if (shopFloor && q.y > 2.85) {   // fascia: each shopfront its own paint, a lit sign strip at night
+      float fk = gh21(vec2(seed, 26.0));
+      vec3 fc = fk < 0.17 ? vec3(0.12, 0.26, 0.19) : fk < 0.34 ? vec3(0.38, 0.1, 0.12) : fk < 0.5 ? vec3(0.1, 0.15, 0.3) : fk < 0.66 ? vec3(0.08, 0.08, 0.09) : fk < 0.82 ? vec3(0.86, 0.82, 0.72) : base * 0.55;
+      alb = fc; nt = vec3(0.0, q.y < 2.9 ? -0.6 : 0.0, 1.0); rough = 0.5;
+      if (q.y > 2.98 && q.y < 3.18 && abs(q.x - CW * 0.5) < CW * 0.32) emi += vec3(1.0, 0.9, 0.7) * 0.35 * uNight;
+    }
     vec2 pw = q - o0;
     // the recess: look through the opening to the glass 0.14 m in; outside the opening there = the reveal
     float rd = shopFloor ? 0.08 : 0.14;

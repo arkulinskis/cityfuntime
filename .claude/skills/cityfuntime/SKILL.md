@@ -984,6 +984,23 @@ importantly the face. Put graffiti on 10% of buildings."
   own built look (a model wears its own clothes). `?nomodels=1` turns them off. Shots: `game_test.py --castshots`.
 - **The opening is 3 minutes** (`D.CAMPAIGN.INTRO_SECS` 180); the first MEGA comes at `INTRO_SECS * 0.25`.
 
+## Ground, shadows and motion pass (2026-12-15)
+
+The user: better graphics and animations, "fluid means fast response time", and roads stacked "layer on top of layer"
+clipped. What was done and where (details in docs/dev/modules/cft-world.md, last section; rows in FIX_INDEX.md):
+- **Layer order, not lifts:** drape vertices carry `gprio` (from `PRIO`), the groundify vertex shader pulls them toward the
+  camera; other ground decals use `biasMat`. A new ground layer = a `PRIO` entry, never another few millimetres of lift.
+  Road chords sit above the true hill in dips: decals meant to be visible on roads need about +2 cm (markings) to +7.5 cm
+  (names) over the road.
+- **Contact shadows** are instanced blobs (static per sub-tile + a dynamic pool); `W.person/animal/monster/vehicle` are
+  wrapped to register theirs. Smashing a prop hides its blob (`hideBlob`).
+- **Combat timing:** damage is decided on the press (tests and balance unchanged); visuals, knockback, sound and hit-stop
+  wait for the swing's contact beat via `F.atImpact`. cft-chaos `hitstop` goes through it too.
+- **UI motion:** open = `--ease-out` / `--ease-drawer`, close = `--ease-exit` in `--dur-exit` (150 ms); closing overlays
+  leave a ghost copy that fades (cft-ui `leave`); bars animate `transform: scaleX(var(--p))`, set `--p` 0..1.
+- Gotchas hit: the `_bq` temp name already existed in cft-world (contact-shadow temps are `_cs*`); asphalt "repair
+  patches" read as floating squares, so they were dropped; don't run two game_test suites at once (the second fails).
+
 ## Recipes
 
 - **New page:** copy a similar `client_code/Pages/<Name>/`, register it in `client_code/router.py`; new field on Life / Quests /

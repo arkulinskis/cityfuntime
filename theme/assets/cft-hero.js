@@ -509,7 +509,7 @@ function attach(G, api) {
       swagUi = 0.15;
       const h = st(), on = mainT > 0;
       swagEl.classList.toggle('on', on);
-      swagEl.querySelector('[data-swbar]').style.width = (on ? Math.round(mainT / 25 * 100) : Math.round(h.swag)) + '%';
+      swagEl.querySelector('[data-swbar]').style.setProperty('--p', Math.max(0, Math.min(1, (on ? mainT / 25 * 100 : h.swag) / 100)));
       const tx = on ? Math.ceil(mainT) + 's' : '';
       const b = swagEl.querySelector('[data-swtext]'); if (b.textContent !== tx) b.textContent = tx;
     }
