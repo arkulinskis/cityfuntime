@@ -335,7 +335,7 @@ metadata:
 name: City Fun Time
 native_deps:
   head_html: |
-    <script src="_/theme/legal-kit.js?v=0ae6799822"></script>
+    <script src="_/theme/legal-kit.js?v=4b7b3a2f03"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/cityfuntime.json and run seo.py, not here) -->
     <link rel="canonical" href="https://cityfuntime.arvifun.com/">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
