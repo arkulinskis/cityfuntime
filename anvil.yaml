@@ -396,7 +396,7 @@ native_deps:
     <link rel="stylesheet" href="_/theme/app.css?v=3c25bea0a9">
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=4541468fdb"></script>
+    <script src="_/theme/cft-kit.js?v=a294d9e34a"></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
     <meta name="cft-asset" content="_/theme/cft-post.js?v=b6107867ef">
@@ -405,7 +405,8 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-content.js?v=17dc154191">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=e580641d28">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=d7a34c25db">
+    <meta name="cft-asset" content="_/theme/cft-streets.js?v=0121e2b30d">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=8a1ef501e7">
     <meta name="cft-asset" content="_/theme/cft-fun.js?v=c3a2e2eb9b">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=6a04f8ff95">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=bc34797290">

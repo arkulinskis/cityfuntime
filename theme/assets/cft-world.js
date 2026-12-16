@@ -20,7 +20,7 @@
 'use strict';
 
 const CELL = 1.5, CH = 32, BUCKET = 25;
-const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140;
+const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140, CALM_R = 280;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
 const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, modelR: 150, modelShadowR: 45, pedK: 1 };
@@ -1323,7 +1323,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   let origin = null, gen = 0;
   const tiles = new Map();
   let allSubs = [], inflight = 0;
-  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
+  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), cchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
   const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, grounded: true, face: 0, phase: 0, speed: 0, heading: 0, moved: 0, footMoved: 0, slope: 0, pitch: 0 };
   // Character size (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel bigger"):
   // people (W.person), animals (W.animal), figments (cft-fun spawnMonster) and the small rides (skateboard, scooter,
@@ -1911,7 +1911,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const [d, s] of near) {
       if (d < SHOW_R) {
         if (performance.now() - t0 > bud) continue;
-        if (!s.reg) registerSub(s);
+        if (!s.reg) { registerSub(s); if (d > CALM_R && performance.now() - t0 > bud) continue; }
+        // further out, data, street plan and 3D each get their own frame when they are slow (2026-12-16); near you (and on
+        // the loading screen, which waits for 260 m) it all happens at once
+        if (!s.group && !s.plan && !LOW && terrainReady(s, true)) { streetPlan(s); if (d > CALM_R && performance.now() - t0 > bud) continue; }
         if (!s.group && terrainReady(s, true)) { const b0 = performance.now(); safeBuild(s); W.stats.builds++; W.stats.buildMs += performance.now() - b0; W.stats.maxMs = Math.max(W.stats.maxMs, performance.now() - b0); }
       } else if (d > HIDE_R && s.group) dropSub(s);
     }
@@ -1919,6 +1922,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!busy) for (const t of tiles.values()) {
       if (t.state === 'ready') continue;
       if (Math.hypot(Math.max(t.ox - px, 0, px - t.ox - M), Math.max(t.oz - pz, 0, pz - t.oz - M)) < SHOW_R) { busy = true; break; }
+    }
+    // all built: sub-tiles at the edge of the map that was loaded back then get their pavements joined to the map next door
+    if (!busy && !LOW && !boro.stale.size) for (const [d, s] of near) {
+      if (d >= SHOW_R) break;
+      if (s.openTiles && s.group && openTiles(s) < s.openTiles) { boro.stale.add(s); break; }
     }
   }
   // A sub-tile whose map data breaks the builder (a bad polygon, NaN heights) still gets its ground, so it is never a hole
@@ -1994,11 +2002,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const roadLiftCm = rd => Math.max(1, Math.round((roadStyle(rd.t).y + 0.03 + (rd.br ? 0.006 : 0)) * 100));
   // pavements (the raised strips with a kerb along streets with cars, drawn KERB_Y above the ground in buildSub): people
   // standing on them stand on top, not 13 cm into them (2026-11-18, "legs in the ground")
-  const paveAt = (x, z) => { if (LOW) return 0; const i = Math.floor(x / LCELL), j = Math.floor(z / LCELL), a = pchunks.get(ckey(i, j)); return a && a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] && !roadLift(x, z) ? 1 : 0; };   // fine grid (LCELL) like the road surface
+  const fineCell = (map, x, z) => { const i = Math.floor(x / LCELL), j = Math.floor(z / LCELL), a = map.get(ckey(i, j)); return a ? a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] : 0; };
+  // cchunks = the surface of streets with cars only: it cuts the pavement, a mapped footpath doesn't (2026-12-16)
+  const onStreet = (x, z) => fineCell(cchunks, x, z);
+  const paveAt = (x, z) => LOW ? 0 : fineCell(pchunks, x, z) && !onStreet(x, z) ? 1 : 0;   // fine grid (LCELL) like the road surface
   // KERB_Y = how high the pavement sits above the ground (13 cm until 2026-11-24, then 20 cm: the user wanted higher
   // sidewalks with a proper kerb). Everything standing on a pavement uses standAt, so feet stay on top of it.
   const KERB_Y = 0.2;
-  const standAt = (x, z) => { const r = roadLift(x, z); return groundAt(x, z) + (r || (paveAt(x, z) ? KERB_Y : 0)); };
+  const standAt = (x, z) => groundAt(x, z) + (paveAt(x, z) ? KERB_Y : roadLift(x, z));
   W.standAt = standAt; W.paveAt = paveAt;
   function rasterize(rings, fn, cell) {
     const CELL_ = cell || CELL;
@@ -2041,6 +2052,86 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return inside;
   }
 
+  // ---------------------------------------------------------------- streets: roads first, then where pavements meet them
+  const paveW = t => t === 'residential' ? 2.0 : 2.6;
+  // The roads of one sub-tile (positions, walking segments, footing grids). Separate from registerSub because a sub-tile's
+  // pavements depend on the streets next door.
+  function regRoads(s) {
+    if (s.roads) return;
+    const { ox, oz, s: k } = s.tile, r = s.rec;
+    const conv = p => { const o = new Array(p.length); for (let i = 0; i < p.length; i += 2) { o[i] = ox + p[i] * k; o[i + 1] = oz + p[i + 1] * k; } return o; };
+    s.roads = r.r.map(rd => ({ t: rd.t, w: rd.w, k: rd.k, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }));
+    s.walk = []; s.walkLen = 0;
+    for (const rd of s.roads) {
+      const p = rd.p, hw = rd.w / 2 + 0.4;
+      if (rd.br) rd.deck = deckFn(rd);
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
+        if (L < 0.01) continue;
+        if (rd.br) addToBuckets(bridgeBuckets, Math.min(x1, x2) - hw, Math.min(z1, z2) - hw, Math.max(x1, x2) + hw, Math.max(z1, z2) + hw, { x1, z1, x2, z2, hw: rd.w / 2, fn: rd.deck });
+        if (rd.k) {
+          s.walkLen += L;
+          const sg = { x1, z1, x2, z2, L, w: rd.w, t: rd.t, car: CAR.has(rd.t) && rd.w >= 5, acc: s.walkLen, br: rd.br ? 1 : 0 };
+          s.walk.push(sg);
+          addToBuckets(segBuckets, x1, z1, x1, z1, sg);
+          addToBuckets(segBuckets, x2, z2, x2, z2, sg);
+        }
+        const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
+        rasterize([[x1 + nx * hw, z1 + nz * hw, x2 + nx * hw, z2 + nz * hw, x2 - nx * hw, z2 - nz * hw, x1 - nx * hw, z1 - nz * hw]],
+          (i, j) => gridSet(rchunks, Uint8Array, i, j, 1));
+        if (CAR.has(rd.t)) { const dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]], (i, j) => gridSet(cchunks, Uint8Array, i, j, 1), LCELL); }
+        { const lc = roadLiftCm(rd), dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]],
+          (i, j) => gridSet(lchunks, Uint8Array, i, j, lc), LCELL); }   // the drawn lift in cm on a finer grid (the drawn width, not hw): standAt
+        if (!LOW && !rd.br && CAR.has(rd.t) && rd.t !== 'service' && rd.t !== 'track') { // the same pavement bands buildSub draws
+          const a = rd.w / 2, b = a + (paveW(rd.t));
+          for (const sd of [1, -1]) rasterize([[x1 + nx * a * sd, z1 + nz * a * sd, x2 + nx * a * sd, z2 + nz * a * sd, x2 + nx * b * sd, z2 + nz * b * sd, x1 + nx * b * sd, z1 + nz * b * sd]],
+            (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);
+        }
+      }
+      if (LOW || rd.br || !CAR.has(rd.t)) { // the round joints buildSub draws at every bend and end (disk): part of the road surface too (streets: streetPlan)
+        const lc = roadLiftCm(rd), dw = rd.w / 2;
+        for (let i = 0; i + 1 < p.length; i += 2) { const ring = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ring.push(p[i] + Math.cos(a) * dw, p[i + 1] + Math.sin(a) * dw); } rasterize([ring], (ii, jj) => gridSet(lchunks, Uint8Array, ii, jj, lc), LCELL); }
+      }
+    }
+  }
+  function boxOf(p, b) { for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; }
+  function roadBox(s) { // metres around every road of a sub-tile (they can reach well outside it)
+    if (!s.rbox) { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const rd of s.rec.r) boxOf(rd.p, b); s.rbox = [s.tile.ox + b[0] * s.tile.s, s.tile.oz + b[1] * s.tile.s, s.tile.ox + b[2] * s.tile.s, s.tile.oz + b[3] * s.tile.s]; }
+    return s.rbox;
+  }
+  const apart = (a, b, m) => a[0] > b[2] + m || a[2] < b[0] - m || a[1] > b[3] + m || a[3] < b[1] - m;
+  // Pavements, kerbs and corners of a sub-tile (cft-streets.js), worked out with the streets around it, so it all meets at
+  // the border. surfaces = true: only what feet need (raised footpaths, joints), before the hills are in.
+  function streetPlan(s, surfaces) {
+    const box = roadBox(s), list = [];
+    if (s.rec.r.length) for (const q of allSubs) {
+      if (!q.rec.r.length || apart(roadBox(q), box, 30)) continue;
+      regRoads(q);
+      q.roads.forEach((rd, id) => {
+        if (q !== s && apart(rd.box || (rd.box = boxOf(rd.p, [Infinity, Infinity, -Infinity, -Infinity])), box, 30)) return;
+        const car = CAR.has(rd.t);
+        if (!car && (rd.br || roadStyle(rd.t) !== ROAD_STYLE.footway)) return;
+        list.push({ id, uid: q.tile.k + ':' + q.idx, own: q === s, p: rd.p, w: rd.w, t: rd.t, cut: car, paved: car && !rd.br && rd.t !== 'service' && rd.t !== 'track', pw: paveW(rd.t), foot: !car,
+          gap: rd.br ? (x, z) => rd.deck(x, z) - groundAt(x, z) : null });
+      });
+    }
+    if (surfaces && !list.some(q => q.gap)) surfaces = false;   // no bridge near: the hills don't matter, so this plan is the one buildSub draws
+    const pl = window.CFTStreets.plan(list, { step: GS, surfaces });
+    for (const q of pl.paves) if (q.kind !== 'band') rasterize([q.poly], (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);   // bands: regRoads
+    for (const q of pl.joints.concat(pl.fillets || [])) { const lc = roadLiftCm(q.road); rasterize([q.poly], (i, j) => { gridSet(cchunks, Uint8Array, i, j, 1); gridSet(lchunks, Uint8Array, i, j, lc); }, LCELL); }
+    s.openTiles = openTiles(s);
+    if (!surfaces) s.plan = pl;
+    return pl;
+  }
+  // how many map tiles next to this sub-tile are not loaded yet: when one arrives, the sub-tile is rebuilt so that streets
+  // crossing the border get their pavements joined (pumpTiles)
+  function openTiles(s) {
+    const n = TM.SUB, i = s.idx % n, j = Math.floor(s.idx / n), dx = i === 0 ? -1 : i === n - 1 ? 1 : 0, dy = j === 0 ? -1 : j === n - 1 ? 1 : 0;
+    let c = 0;
+    for (const [a, b] of dx && dy ? [[dx, 0], [0, dy], [dx, dy]] : dx || dy ? [[dx, dy]] : []) { const t = tiles.get(TM.key(s.tile.x + a, s.tile.y + b)); if (!t || t.state !== 'ready') c++; }
+    return c;
+  }
+
   // ---------------------------------------------------------------- sub-tile: data
   function registerSub(s) {
     const { ox, oz, s: k } = s.tile, r = s.rec;
@@ -2061,38 +2152,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       return bd;
     });
-    s.roads = r.r.map(rd => ({ t: rd.t, w: rd.w, k: rd.k, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }));
-    s.walk = []; s.walkLen = 0;
-    for (const rd of s.roads) {
-      const p = rd.p, hw = rd.w / 2 + 0.4;
-      if (rd.br) rd.deck = deckFn(rd);
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
-        if (L < 0.01) continue;
-        if (rd.br) addToBuckets(bridgeBuckets, Math.min(x1, x2) - hw, Math.min(z1, z2) - hw, Math.max(x1, x2) + hw, Math.max(z1, z2) + hw, { x1, z1, x2, z2, hw: rd.w / 2, fn: rd.deck });
-        if (rd.k) {
-          s.walkLen += L;
-          const sg = { x1, z1, x2, z2, L, w: rd.w, t: rd.t, car: CAR.has(rd.t) && rd.w >= 5, acc: s.walkLen, br: rd.br ? 1 : 0 };
-          s.walk.push(sg);
-          addToBuckets(segBuckets, x1, z1, x1, z1, sg);
-          addToBuckets(segBuckets, x2, z2, x2, z2, sg);
-        }
-        const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
-        rasterize([[x1 + nx * hw, z1 + nz * hw, x2 + nx * hw, z2 + nz * hw, x2 - nx * hw, z2 - nz * hw, x1 - nx * hw, z1 - nz * hw]],
-          (i, j) => gridSet(rchunks, Uint8Array, i, j, 1));
-        { const lc = roadLiftCm(rd), dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]],
-          (i, j) => gridSet(lchunks, Uint8Array, i, j, lc), LCELL); }   // the drawn lift in cm on a finer grid (the drawn width, not hw): standAt
-        if (!LOW && !rd.br && CAR.has(rd.t) && rd.t !== 'service' && rd.t !== 'track') { // the same pavement bands buildSub draws
-          const a = rd.w / 2, b = a + (rd.t === 'residential' ? 2.0 : 2.6);
-          for (const sd of [1, -1]) rasterize([[x1 + nx * a * sd, z1 + nz * a * sd, x2 + nx * a * sd, z2 + nz * a * sd, x2 + nx * b * sd, z2 + nz * b * sd, x1 + nx * b * sd, z1 + nz * b * sd]],
-            (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);
-        }
-      }
-      { // the round joints buildSub draws at every bend and end (disk): part of the road surface too
-        const lc = roadLiftCm(rd), dw = rd.w / 2;
-        for (let i = 0; i + 1 < p.length; i += 2) { const ring = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ring.push(p[i] + Math.cos(a) * dw, p[i + 1] + Math.sin(a) * dw); } rasterize([ring], (ii, jj) => gridSet(lchunks, Uint8Array, ii, jj, lc), LCELL); }
-      }
-    }
+    regRoads(s);
+    if (!LOW) streetPlan(s, true);   // raised footpaths and round joints go into the footing grids before props are placed
     s.names = [];  // named car streets in this sub-tile, painted on the road by streetNames()
     for (const nm of r.nm) {
       const p = conv(nm.p);
@@ -2775,6 +2836,73 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     b.lo = lo; b.base = lo + Math.min(hi - lo, 6) * 0.5;
     return b;
   }
+  // Draws a street plan: road joints and rounded corners, the paving, a stone kerb along every edge that meets a road, and
+  // the low back wall with its verge where the paving meets the yards.
+  function layPavements(flat, s, plan) {
+    const fan = (p, hf, lift, col, maxE) => { for (let i = 2; i + 3 < p.length; i += 2) flat.dtri(p[0], p[1], p[i], p[i + 1], p[i + 2], p[i + 3], hf, lift, col, maxE); };
+    const roadOf = q => q.road.own ? s.roads[q.road.id] : null;
+    flat.fr = null;
+    for (const q of plan.joints.concat(plan.fillets)) {
+      const st = roadStyle(q.road.t), r = roadOf(q);
+      flat.layer = st.l; flat.prio = (st === ROAD_STYLE.car ? PRIO.car : PRIO.service) + (r ? r.rk : 0);
+      fan(q.poly, groundAt, st.y + 0.028, st.col, GS);
+    }
+    flat.layer = TL.sidewalk;
+    for (const q of plan.tops) {
+      const r = roadOf(q), g = q.s, ex = -g.uz * q.sd, ez = g.ux * q.sd, foot = q.road.foot;
+      flat.fr = [g.x, g.z, g.ux, g.uz, ex, ez, g.run, foot ? q.road.w / 2 : -q.road.w / 2];   // slabs laid along the street, the first row starting at the kerb
+      flat.prio = PRIO.pave + r.rk - (foot ? 0.8 : 0);
+      fan(q.poly, groundAt, KERB_Y, r.lk ? r.lk.pc : paveCol, 0);
+    }
+    for (const k of plan.kerbs) {
+      const st = roadStyle(k.road.t), r = roadOf(k), rk = r ? r.rk : 0, lift = st.y + 0.03, [ax, az, bx, bz] = [k.ax, k.az, k.bx, k.bz], [nax, naz] = k.na, [nbx, nbz] = k.nb, nx = nax + nbx, nz = naz + nbz;
+      // a strip along the kerb, o1..o2 metres behind its edge (negative = on the road)
+      const strip = (o1, o2, up, col) => flat.dquad(ax + nax * o1, az + naz * o1, bx + nbx * o1, bz + nbz * o1, bx + nbx * o2, bz + nbz * o2, ax + nax * o2, az + naz * o2, groundAt, up, col);
+      // the gutter (2026-12-15): the asphalt darkens into the kerb (grime, damp and the kerb's own shade), drawn as a
+      // strip whose inner edge is the road's colour, so it melts into the road and the kerb looks set into it
+      flat.layer = st.l; flat.fr = null; flat.prio = PRIO.gutter + rk * 0.5;
+      const gx = ax - nax * 0.5, gz = az - naz * 0.5, hx = bx - nbx * 0.5, hz = bz - nbz * 0.5;
+      flat.dtriC(gx, gz, st.col, hx, hz, st.col, bx, bz, gutterCol, groundAt, lift + 0.004);
+      flat.dtriC(gx, gz, st.col, bx, bz, gutterCol, ax, az, gutterCol, groundAt, lift + 0.004);
+      if (k.line && r && k.road.paved) {
+        const hw = k.road.w / 2, g = k.s;
+        if (MAJOR.has(r.t) || r.t === 'tertiary') if (hw > 3.2) { flat.prio = PRIO.marking; strip(-0.45, -0.6, lift + 0.02, edgeCol); }   // solid white edge lines: they stop where the kerb turns into a side street
+        // a storm-drain grate in the gutter about every 31 m (each side its own rhythm): small street detail
+        const off = g.run + (k.sd > 0 ? 0 : 15.5), n1 = Math.floor((off + k.t1) / 31), t = n1 * 31 - off;
+        if (n1 > Math.floor((off + k.t0) / 31) && t > k.t0 + 0.5 && t < k.t1 - 0.5) {
+          const cx = ax + g.ux * (t - k.t0), cz = az + g.uz * (t - k.t0);
+          const bar = (a, b, o1, o2, up, col) => flat.dquad(cx + g.ux * a - nax * o1, cz + g.uz * a - naz * o1, cx + g.ux * b - nax * o1, cz + g.uz * b - naz * o1, cx + g.ux * b - nax * o2, cz + g.uz * b - naz * o2, cx + g.ux * a - nax * o2, cz + g.uz * a - naz * o2, groundAt, up, col);
+          flat.layer = -1; flat.prio = PRIO.marking;
+          bar(-0.45, 0.45, 0.08, 0.5, lift + 0.02, drainCol);
+          for (let i = -2; i <= 2; i++) bar(i * 0.16 - 0.025, i * 0.16 + 0.025, 0.14, 0.44, lift + 0.022, drainBar);
+        }
+      }
+      // the kerb: a smooth stone strip (plain concrete texture), plain grey everywhere (2026-12-15); the borough shows in
+      // its walls, roofs, lines and banners
+      flat.layer = TL.path; flat.prio = PRIO.kerb + rk;
+      strip(0.045, 0.22, KERB_Y + 0.004, kerbCol);
+      // its stone face down to the road (2026-11-24); the top edge is bevelled (2026-12-15: a 4.5 cm chamfer that catches the light)
+      flat.layer = -1;
+      const gA = groundFace(ax, az), gB = groundFace(bx, bz), px = ax + nax * 0.045, pz = az + naz * 0.045, qx = bx + nbx * 0.045, qz = bz + nbz * 0.045, kt = KERB_Y - 0.04;
+      const cA = groundFace(px, pz) + KERB_Y + 0.004, cB = groundFace(qx, qz) + KERB_Y + 0.004, lo = lift - 0.01;
+      flat.tri([ax, gA + lo, az], [bx, gB + lo, bz], [bx, gB + kt, bz], kerbSide, -nx, 0, -nz);
+      flat.tri([ax, gA + lo, az], [bx, gB + kt, bz], [ax, gA + kt, az], kerbSide, -nx, 0, -nz);
+      flat.tri([ax, gA + kt, az], [bx, gB + kt, bz], [qx, cB, qz], kerbBevel, -nx, 1, -nz);
+      flat.tri([ax, gA + kt, az], [qx, cB, qz], [px, cA, pz], kerbBevel, -nx, 1, -nz);
+    }
+    for (const e of plan.backs) {
+      const r = roadOf(e), { ax, az, bx, bz, nx, nz } = e, hA = groundFace(ax, az), hB = groundFace(bx, bz), ox = nx * 0.75, oz = nz * 0.75;
+      flat.layer = -1; flat.fr = null; flat.prio = PRIO.pave - 1 + r.rk;   // under the paving's own priority, or it shows through from the street side
+      flat.tri([ax, hA - 0.03, az], [bx, hB - 0.03, bz], [bx, hB + KERB_Y, bz], kerbSide, nx, 0, nz);
+      flat.tri([ax, hA - 0.03, az], [bx, hB + KERB_Y, bz], [ax, hA + KERB_Y, az], kerbSide, nx, 0, nz);
+      // behind the pavement: a soft verge of darker, trodden dirt that fades into the yard (only shows on bare ground:
+      // lawns and parks are drawn over it), so the paving doesn't end on a hard line
+      flat.layer = TL.ground; flat.prio = PRIO.verge;
+      flat.dtriC(ax, az, vergeCol, bx, bz, vergeCol, bx + ox, bz + oz, TERRAIN_COL, groundAt, 0.012);
+      flat.dtriC(ax, az, vergeCol, bx + ox, bz + oz, TERRAIN_COL, ax + ox, az + oz, TERRAIN_COL, groundAt, 0.012);
+    }
+    flat.fr = null;
+  }
   function buildSub(s) {
     s.looks = subLooks(s);
     const group = new THREE.Group();
@@ -2788,14 +2916,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       flat.dpolygon(a.p, a.hs, groundAt, st[1] + 0.03, col, 2 * GS);
     }
     let ri = 0;
+    const plan = LOW ? null : s.plan && s.openTiles === openTiles(s) ? s.plan : streetPlan(s); s.plan = null;   // pavements, kerbs, corners (cft-streets.js)
     for (const r of s.roads) {
+      const id = ri;
       const st = roadStyle(r.t), hw = r.w / 2, p = r.p, n = p.length / 2;
       // draw priority: by kind, and a little per road so two crossing streets (or their pavements) never tie
       const rk = (ri++ % 4) * 0.2, rp = (st === ROAD_STYLE.car ? PRIO.car : st === ROAD_STYLE.service ? PRIO.service : PRIO[r.t] || PRIO.footway) + rk;
-      flat.prio = rp;
+      flat.prio = rp; r.rk = rk;
       const lift = st.y + 0.03 + (r.br ? 0.006 : 0), hf = r.deck || groundAt;
       const marking = MAJOR.has(r.t) || r.t === 'tertiary';
-      const lk = n > 1 ? lookAt((p[0] + p[2 * n - 2]) / 2, (p[1] + p[2 * n - 1]) / 2) : null;  // the borough's look
+      const lk = r.lk = n > 1 ? lookAt((p[0] + p[2 * n - 2]) / 2, (p[1] + p[2 * n - 1]) / 2) : null;  // the borough's look
       const bline = !marking && lk && r.t === 'residential' && hw >= 4;  // side streets get the borough's centre line too
       flat.layer = st.l; flat.fr = null;
       let run = 0;  // metres along the street so far: pavement slabs carry on from one segment to the next
@@ -2806,79 +2936,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const run0 = run; run += L;
         const nx = -dz / L * hw, nz = dx / L * hw, k = Math.max(1, Math.ceil(L / GS));
         for (let q = 0; q < k; q++) { // short pieces so the road follows the slope
+          if (plan && plan.raised.size && plan.raised.has(id + ':' + i + ':' + q)) continue;   // a footpath beside a street: drawn with the pavement
           const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
           if (st.l === TL.sidewalk) flat.fr = [x1, z1, dx / L, dz / L, -dz / L, dx / L, run0, hw];   // slabs follow the path, one slab across
           flat.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, st.col, hw > GS * 0.6 ? GS : 0);   // wide roads: split across too
         }
         flat.prio = PRIO.marking;
         if (marking || bline) dashes(flat, x1, z1, dx / L, dz / L, L, hf, lift + 0.02, lk, hw);
-        if (!LOW && !r.br && marking && hw > 3.2) { // solid white lines along the edges of bigger roads (they stop at side streets)
-          const ex = -dz / L, ez = dx / L;
-          for (const sd of [1, -1]) {
-            const o1 = (hw - 0.45) * sd, o2 = (hw - 0.6) * sd;
-            for (let q = 0; q < k; q++) {
-              const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
-              if (roadAt((ax + bx) / 2 + ex * (hw + 1.2) * sd, (az + bz) / 2 + ez * (hw + 1.2) * sd)) continue;
-              flat.dquad(ax + ex * o1, az + ez * o1, bx + ex * o1, bz + ez * o1, bx + ex * o2, bz + ez * o2, ax + ex * o2, az + ez * o2, hf, lift + 0.02, edgeCol);
-            }
-          }
-        }
         flat.prio = rp;
-        // pavements: a lighter strip with a kerb along every street with cars (not on bridges, not across other roads)
-        if (!LOW && !r.br && CAR.has(r.t) && r.t !== 'service' && r.t !== 'track') {
-          const ex = -dz / L, ez = dx / L, pw = r.t === 'residential' ? 2.0 : 2.6;
-          flat.layer = TL.sidewalk;
-          for (const sd of [1, -1]) {
-            const oi = hw * sd, oo = (hw + pw) * sd, ok = (hw + 0.22) * sd, ob = (hw + 0.045) * sd, og = (hw - 0.5) * sd, ov = (hw + pw + 0.75) * sd;
-            // bricks laid along the street, the first row starting at the kerb
-            const fr = [x1, z1, dx / L, dz / L, ex * sd, ez * sd, run0, -hw];
-            for (let q = 0; q < k; q++) {
-              const t0 = q / k, t1 = (q + 1) / k, mx = x1 + dx * (t0 + t1) / 2 + ex * (hw + pw / 2) * sd, mz = z1 + dz * (t0 + t1) / 2 + ez * (hw + pw / 2) * sd;
-              if (roadAt(mx, mz)) continue;  // another street crosses here: no pavement over it
-              const ax = x1 + dx * t0, az = z1 + dz * t0, bx = x1 + dx * t1, bz = z1 + dz * t1;
-              // the gutter (2026-12-15): the asphalt darkens into the kerb (grime, damp and the kerb's own shade), drawn as a
-              // strip whose inner edge is the road's colour, so it melts into the road and the kerb looks set into it
-              flat.layer = st.l; flat.fr = null; flat.prio = PRIO.gutter + rk * 0.5;
-              flat.dtriC(ax + ex * og, az + ez * og, st.col, bx + ex * og, bz + ez * og, st.col, bx + ex * oi, bz + ez * oi, gutterCol, hf, lift + 0.004);
-              flat.dtriC(ax + ex * og, az + ez * og, st.col, bx + ex * oi, bz + ez * oi, gutterCol, ax + ex * oi, az + ez * oi, gutterCol, hf, lift + 0.004);
-              { // a storm-drain grate in the gutter about every 31 m (each side its own rhythm): small street detail
-                const off = sd > 0 ? 0 : 15.5, n1 = Math.floor((run0 + off + L * t1) / 31);
-                if (n1 > Math.floor((run0 + off + L * t0) / 31)) {
-                  const t = (n1 * 31 - run0 - off) / L, ux = dx / L, uz = dz / L, cx = x1 + dx * t, cz = z1 + dz * t, o1 = (hw - 0.08) * sd, o2 = (hw - 0.5) * sd;
-                  flat.layer = -1; flat.prio = PRIO.marking;
-                  flat.dquad(cx - ux * 0.45 + ex * o1, cz - uz * 0.45 + ez * o1, cx + ux * 0.45 + ex * o1, cz + uz * 0.45 + ez * o1, cx + ux * 0.45 + ex * o2, cz + uz * 0.45 + ez * o2, cx - ux * 0.45 + ex * o2, cz - uz * 0.45 + ez * o2, hf, lift + 0.02, drainCol);
-                  for (let g = -2; g <= 2; g++) { const a = g * 0.16 - 0.025, b = a + 0.05, p1 = (hw - 0.14) * sd, p2 = (hw - 0.44) * sd;
-                    flat.dquad(cx + ux * a + ex * p1, cz + uz * a + ez * p1, cx + ux * b + ex * p1, cz + uz * b + ez * p1, cx + ux * b + ex * p2, cz + uz * b + ez * p2, cx + ux * a + ex * p2, cz + uz * a + ez * p2, hf, lift + 0.022, drainBar); }
-                }
-              }
-              flat.layer = TL.sidewalk; flat.fr = fr; flat.prio = PRIO.pave + rk;
-              flat.dquad(ax + ex * ok, az + ez * ok, bx + ex * ok, bz + ez * ok, bx + ex * oo, bz + ez * oo, ax + ex * oo, az + ez * oo, groundAt, KERB_Y, lk ? lk.pc : paveCol);
-              // the kerb: a smooth stone strip (plain concrete texture)
-              flat.layer = TL.path; flat.fr = null; flat.prio = PRIO.kerb + rk;
-              // plain grey stone everywhere (2026-12-15); the borough shows in its walls, roofs, lines and banners
-              flat.dquad(ax + ex * ob, az + ez * ob, bx + ex * ob, bz + ez * ob, bx + ex * ok, bz + ez * ok, ax + ex * ok, az + ez * ok, groundAt, KERB_Y + 0.004, kerbCol);
-              // its sides (2026-11-24, the raised pavement): the stone face down to the road, and the back edge down to the yard.
-              // 2026-12-15: the top edge is bevelled (a 4.5 cm chamfer that catches the light), so the kerb reads as cut stone
-              flat.layer = -1;
-              const ix = ex * oi, iz = ez * oi, bxo = ex * ob, bzo = ez * ob, wx = ex * oo, wz = ez * oo, gA = groundFace(ax + ix, az + iz), gB = groundFace(bx + ix, bz + iz);
-              const cA = groundFace(ax + bxo, az + bzo), cB = groundFace(bx + bxo, bz + bzo), kt = KERB_Y - 0.04;
-              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + lift - 0.01, bz + iz], [bx + ix, gB + kt, bz + iz], kerbSide, -ex * sd, 0, -ez * sd);
-              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + kt, bz + iz], [ax + ix, gA + kt, az + iz], kerbSide, -ex * sd, 0, -ez * sd);
-              flat.tri([ax + ix, gA + kt, az + iz], [bx + ix, gB + kt, bz + iz], [bx + bxo, cB + KERB_Y + 0.004, bz + bzo], kerbBevel, -ex * sd, 1, -ez * sd);
-              flat.tri([ax + ix, gA + kt, az + iz], [bx + bxo, cB + KERB_Y + 0.004, bz + bzo], [ax + bxo, cA + KERB_Y + 0.004, az + bzo], kerbBevel, -ex * sd, 1, -ez * sd);
-              const hA = groundFace(ax + wx, az + wz), hB = groundFace(bx + wx, bz + wz);
-              flat.tri([ax + wx, hA - 0.03, az + wz], [bx + wx, hB - 0.03, bz + wz], [bx + wx, hB + KERB_Y, bz + wz], kerbSide, ex * sd, 0, ez * sd);
-              flat.tri([ax + wx, hA - 0.03, az + wz], [bx + wx, hB + KERB_Y, bz + wz], [ax + wx, hA + KERB_Y, az + wz], kerbSide, ex * sd, 0, ez * sd);
-              // behind the pavement: a soft verge of darker, trodden dirt that fades into the yard (only shows on bare ground:
-              // lawns and parks are drawn over it), so the paving doesn't end on a hard line
-              flat.layer = TL.ground; flat.prio = PRIO.verge;
-              flat.dtriC(ax + wx, az + wz, vergeCol, bx + wx, bz + wz, vergeCol, bx + ex * ov, bz + ez * ov, TERRAIN_COL, groundAt, 0.012);
-              flat.dtriC(ax + wx, az + wz, vergeCol, bx + ex * ov, bz + ez * ov, TERRAIN_COL, ax + ex * ov, az + ez * ov, TERRAIN_COL, groundAt, 0.012);
-            }
-          }
-          flat.layer = st.l; flat.fr = null; flat.prio = rp;
-        }
       }
+      if (plan && !r.br && CAR.has(r.t)) continue;   // streets: round joints and ends come from the plan, fitted to what they join
       for (let i = 0; i < n; i++) {
         if (i > 0 && i < n - 1) {
           const ax = p[2 * i] - p[2 * i - 2], az = p[2 * i + 1] - p[2 * i - 1], bx = p[2 * i + 2] - p[2 * i], bz = p[2 * i + 3] - p[2 * i + 1];
@@ -2888,6 +2955,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         disk(flat, p[2 * i], p[2 * i + 1], hw, hf, lift - 0.002, st.col);
       }
     }
+    if (plan) layPavements(flat, s, plan);
     if (!flat.empty) { const m = new THREE.Mesh(flat.build(), MAT.drape); m.receiveShadow = true; group.add(m); }
     streetNames(s, group);
     houseNumbers(s, group);
@@ -3586,7 +3654,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const nx = -uz * hw, nz = ux * hw, ox = -uz * off, oz = ux * off;
       const ax = x + ux * a + ox, az = z + uz * a + oz, bx = x + ux * b + ox, bz = z + uz * b + oz;
       // no centre line across a junction (2026-12-15): a street on either side here = it crosses ours
-      if (rw) { const mx = (ax + bx) / 2, mz = (az + bz) / 2, o = rw + 1.2; if (roadAt(mx - uz * o, mz + ux * o) || roadAt(mx + uz * o, mz - ux * o)) return; }
+      if (rw) { const mx = (ax + bx) / 2, mz = (az + bz) / 2, o = rw + 1.2; if (onStreet(mx - uz * o, mz + ux * o) || onStreet(mx + uz * o, mz - ux * o)) return; }
       geo.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, col);
     };
     if (!len) { for (let s = 0; s < L; s += GS) { const e = Math.min(L, s + GS); line(0.16, s, e); line(-0.16, s, e); } return; }
@@ -6693,7 +6761,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const s of allSubs) if (s.group) dropSub(s);
     for (const t of tiles.values()) if (t.ph) dropSub({ group: t.ph });   // stand-in ground of failed tiles
     tiles.clear(); allSubs = []; inflight = 0; detCells.clear(); detKey = '';
-    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
+    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
     W.places.length = 0; W.placeIds.clear();
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();

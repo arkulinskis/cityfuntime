@@ -267,7 +267,7 @@ pedestrians move along these as **agents** `{sg, dir: ±1, t (metres along), off
 `segPoint`.
 
 **Grids** (chunked typed arrays, `CH` = 32 cells per chunk side, key `ckey`): `hchunks` (Float32, building top height,
-`CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.5 m), `pchunks` (pavement
+`CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.5 m), `cchunks` (surface of streets with cars, `LCELL`: it beats the pavement, a footpath does not), `pchunks` (pavement
 band mask, `LCELL`), `nodes` (terrain heights per `GS` grid node, 5 m high / 8 m low). **Buckets** (25 m cells, key
 `bkey`): `buckets` (solid buildings), `nameBuckets`, `segBuckets`, `bridgeBuckets`, `propBuckets` (smashables),
 `carBuckets` (parked and loose cars). `snodes` (4 m cells) holds street-corner nodes; `sigList` the nodes with lights.
@@ -473,7 +473,7 @@ What to look at:
 - **Shader cache keys**: `groundify` uses `cft-ground`, `greyify` appends
   `|cftgrey:<channel>`. Two materials with different patches and the same key share one program.
 - **Duplicated geometry rules that must stay in sync**: the road lift drawn in `buildSub` (`st.y + 0.03 + bridge 0.006`)
-  and `roadLiftCm`; pavement band widths (2.0 m residential / 2.6 m other) in `registerSub` (pchunks) and `buildSub`;
+  and `roadLiftCm`; pavement band widths in `paveW` (2.0 m residential / 2.6 m other), shapes in [cft-streets](cft-streets.md) through `streetPlan`, drawn by `layPavements`;
   the gable ridge choice in `gable` and `gableRise`; `FLOOR_H` / `WIN_W` and cft-gfx's facade grid. Breaking one gives
   "legs in the ground" or sinking into roofs (both were real bugs, see SKILL.md).
 - **Determinism**: `layProps`, `layDecor`, `plantTrees` and made-up shop seeds are hashed from tile x/y and sub-tile index

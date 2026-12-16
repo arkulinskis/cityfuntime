@@ -89,6 +89,8 @@ def main():
     step("start over wipes the life", r.returncode == 0, (r.stdout + r.stderr)[-2000:])
     r = run(["node", str(ROOT / "tools" / "testing" / "addr_test.js")], timeout=60)
     step("the start screen's address check (offline)", r.returncode == 0, (r.stdout + r.stderr)[-2000:])
+    r = run(["node", str(ROOT / "tools" / "testing" / "streets_test.js")], timeout=60)
+    step("pavements, kerbs and corners close everywhere (offline)", r.returncode == 0, (r.stdout + r.stderr)[-2000:])
     r = run([sys.executable, str(ROOT / "tools" / "testing" / "test_server.py")], timeout=600)
     step("server tests: " + (r.stdout.strip().splitlines() or ["?"])[-1], r.returncode == 0 and "ALL OK" in r.stdout,
          (r.stdout + r.stderr)[-3000:])

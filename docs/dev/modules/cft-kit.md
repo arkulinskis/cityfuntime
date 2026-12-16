@@ -147,4 +147,4 @@ The harness fake answers `tile_archive`, `tile_backup`, `get_balance`, `admin_ba
 - [ ] `python tools/assets.py` run; `python tools/check.py` passes; `ui_test.py` for page changes.
 
 ## 2026-11-27
-`ALL` loads `cft-addr.js` (the start screen's address check, [cft-addr](cft-addr.md)) after `cft-tiles.js`.
+`ALL` loads `cft-addr.js` (the start screen's address check, [cft-addr](cft-addr.md)) after `cft-tiles.js`, then `cft-streets.js` (pavement shapes, [cft-streets](cft-streets.md)).
