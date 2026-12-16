@@ -23,7 +23,7 @@ const CELL = 1.5, CH = 32, BUCKET = 25;
 const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
-const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, modelR: 150, modelShadowR: 45, pedK: 1 };
+const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 };
 const GRAV = 26;
 const EXAG = 1.5;  // hills are drawn 1.5x taller than real, so gentle slopes still show
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TZ = 15, TZ_MIN = 8;
@@ -214,8 +214,11 @@ function create(opts) {
     terrain: GFX ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.5 }) : new THREE.MeshLambertMaterial({ vertexColors: true }),   // photo-textured (groundify, below)
     // parks, water, roads draped on the hills: pulled towards the camera so they never flicker into the ground
     drape: new THREE[GFX ? 'MeshStandardMaterial' : 'MeshLambertMaterial'](Object.assign({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }, GFX ? { roughness: 0.9, envMapIntensity: 0.5 } : {})),
-    trunk: GFX ? GFX.pbr({ bark: true }) : new THREE.MeshLambertMaterial({ color: 0x6b4f37 }),   // bark texture (cft-gfx MAT_TEX)
-    crown: GFX ? GFX.pbr({ vertexColors: false, leaf: true }) : new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    trunk: GFX ? GFX.pbr({ bark: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }),   // bark texture (cft-gfx MAT_TEX)
+    crown: GFX ? GFX.pbr({ leaf: true, cards: true }) : new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }),   // leaf cards (leafify, below)
+    crownN: GFX ? GFX.pbr({ leaf: true, cards: true }) : null, trunkN: GFX ? GFX.pbr({ bark: true }) : null,                       // the detailed trees right around you (updateNearTrees)
+    bush: GFX ? GFX.pbr({ leaf: true, cards: true }) : null,
+    hedge: GFX ? GFX.pbr({ leaf: true }) : null,                                                                                   // clipped leaves: the topiary duck
     vc: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     bulb: new THREE.MeshBasicMaterial({ color: 0x9a9a8c }),          // street-lamp heads: grey by day, warm at night (setClock)
@@ -613,15 +616,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // ---------------------------------------------------------------- street furniture: shared shapes, drawn as instances per sub-tile
   // Everything faces -z (a lamp's arm, a bench's seat, a parked car's nose). SHARED geometries are never disposed with a sub-tile.
   //
-  // Trees (realism pass, 2026-11-17): four kinds, TREE[k] = {trunk, crown}, picked per spot by treeKind(): 0 broadleaf (maple,
-  // oak: a fork of limbs under a wide dome), 1 linden (a tall oval), 2 spruce (jagged tiers), 3 birch (white bark with dark
-  // marks, two stems, an airy crown). Crowns are lumpy leaf clumps (leafShell) whose normals point out from the crown's centre,
-  // so light falls on them softly like on real foliage, darker underneath and inside. MAT.crown tints the leaves per instance;
-  // MAT.trunk keeps the bark's own vertex colours. Bushes (BUSH: round, flowering, a topiary duck) fill gaps on residential
-  // streets and in parks. Low quality keeps the old single tree for every kind and no bushes.
+  // Trees (2026-12-16, the user: "update the models to be more realistic"): grown by cft-trees.js, real branches carrying
+  // leaf cards cut from leaf photos (leaf-cards.jpg). Four kinds, picked per spot by treeKind(): 0 broadleaf (maple),
+  // 1 linden, 2 spruce, 3 birch; {trunk, crown} each, at three levels:
+  //   TREE_HI  every twig, for the trees within PERF.treeR metres of you: one pool for the whole city (updateNearTrees)
+  //   TREE     the streets near you, instanced per sub-tile (inside treeR the shader folds them away: leafify's near)
+  //   TREE_LO  sub-tiles beyond LOD_R. Low quality draws only this level, a little fuller, as TREE.
+  // MAT.crown tints the leaves per instance; MAT.trunk keeps the bark's own vertex colours. Bushes (BUSH: round, flowering,
+  // a topiary duck) fill gaps on residential streets and in parks. leafShell = the lumpy clipped-hedge look (the duck).
   const lumpy = (x, y, z) => Math.sin(x * 2.3 + y * 1.1) * Math.sin(y * 2.9 + z * 1.7) * Math.sin(z * 2.1 + x * 2.7) + 0.45 * Math.sin(x * 5.3 - z * 4.1 + y * 3.7);
   const LEAF = [new THREE.IcosahedronGeometry(1, 0), new THREE.IcosahedronGeometry(1, 1)];  // already non-indexed
-  const CONE12 = new THREE.ConeGeometry(1, 1, 12, 1).toNonIndexed();
   // geo's vertices put at (x, y, z) scaled (sx, sy, sz), pushed in and out by lumpy noise (amt). crown = [cx, cy, cz, R, y0, y1]:
   // the crown's centre and radius (normals point away from it) and the heights where the shading goes from dark to light.
   function leafShell(m, geo, col, x, y, z, sx, sy, sz, amt, crown, seed) {
@@ -646,102 +650,75 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     _bd.multiplyScalar(1 / len); _bq.setFromUnitVectors(_up, _bd); _be.setFromQuaternion(_bq);
     m.add(geo, col, ax, ay, az, _be.x, _be.y, _be.z, r, len, r2 || r);
   }
-  const BARK = 0x6e5442, BARK_D = 0x56412f, BIRCH = 0xe9e5dc;
-  const TREE = (() => {
-    if (LOW) return [{ trunk: new THREE.CylinderGeometry(0.14, 0.2, 2.6, 6).translate(0, 1.3, 0), crown: new THREE.IcosahedronGeometry(1.7, 0).translate(0, 3.9, 0) }];
-    const out = [], r = k => hash(9001 + k), W1 = 0xffffff;
-    const tree = (fnT, fnC) => { const t = new Merge(), c = new Merge(); fnT(t); fnC(c); out.push({ trunk: t.build(), crown: c.build() }); };
-    // 0 broadleaf: a sturdy trunk forking into five limbs, a wide dome of clumps
-    tree(t => {
-      t.add(CONE, BARK_D, 0, 0.2, 0, 0, 0, 0, 0.72, 0.42, 0.72);
-      seg(t, TAPER, BARK, 0, 0, 0, 0.06, 2.5, 0.02, 0.25);
-      for (let k = 0; k < 5; k++) { const a = k * 1.257 + 0.3; seg(t, TAPER, BARK, 0.05, 2.3, 0.02, Math.cos(a) * 1.3, 3.7 + r(k) * 0.6, Math.sin(a) * 1.3, 0.13); }
-      seg(t, TAPER, BARK, 0.05, 2.4, 0, 0.1, 4.7, -0.05, 0.13);
-    }, c => {
-      const cr = [0, 4.6, 0, 2.6, 3.0, 6.6];
-      leafShell(c, LEAF[0], W1, 0, 4.5, 0, 1.55, 1.3, 1.55, 0.15, cr, 1);
-      for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.26, s = 1.05 + r(10 + k) * 0.25; leafShell(c, LEAF[1], W1, Math.cos(a) * 1.45, 4.05 + (k % 2) * 0.75, Math.sin(a) * 1.45, s, s * 0.82, s, 0.22, cr, k * 3.1); }
-      leafShell(c, LEAF[1], W1, 0.15, 5.55, -0.1, 1.15, 0.9, 1.15, 0.22, cr, 7);
-    });
-    // 1 linden: a straight trunk, a tall oval crown
-    tree(t => {
-      t.add(CONE, BARK_D, 0, 0.16, 0, 0, 0, 0, 0.55, 0.32, 0.55);
-      seg(t, TAPER, BARK, 0, 0, 0, 0, 3.2, 0, 0.2);
-      seg(t, TAPER, BARK, 0, 3.0, 0, 0.05, 6.0, 0.05, 0.12);
-      for (let k = 0; k < 3; k++) { const a = k * 2.09 + 0.5; seg(t, TAPER, BARK, 0, 2.8, 0, Math.cos(a) * 0.85, 4.1, Math.sin(a) * 0.85, 0.08); }
-    }, c => {
-      const cr = [0, 5.0, 0, 2.0, 2.9, 7.4];
-      leafShell(c, LEAF[0], W1, 0, 5.0, 0, 1.25, 1.9, 1.25, 0.12, cr, 2);
-      for (let k = 0; k < 6; k++) { const a = k * 1.047 + (k % 2) * 0.5, up = k % 2, s = 0.92 + r(20 + k) * 0.2; leafShell(c, LEAF[1], W1, Math.cos(a) * (up ? 0.8 : 0.95), up ? 5.5 : 4.0, Math.sin(a) * (up ? 0.8 : 0.95), s, s * 1.05, s, 0.2, cr, k * 2.3 + 1); }
-      leafShell(c, LEAF[1], W1, 0.05, 6.6, 0, 0.75, 0.8, 0.75, 0.2, cr, 9);
-    });
-    // 2 spruce: seven jagged tiers on a thin trunk
-    tree(t => {
-      t.add(CONE, BARK_D, 0, 0.12, 0, 0, 0, 0, 0.5, 0.24, 0.5);
-      seg(t, TAPER, BARK, 0, 0, 0, 0, 6.6, 0, 0.19);
-    }, c => {
-      const cr = [0, 3.8, 0, 2.3, 0.8, 7.8];
-      for (let k = 0; k < 7; k++) { const rr = 1.85 * (1 - k / 7.6) + 0.22; leafShell(c, CONE12, W1, 0, 1.55 + k * 0.84, 0, rr, 1.55, rr, 0.13, cr, k * 1.7); }
-      leafShell(c, CONE12, W1, 0, 7.6, 0, 0.3, 1.0, 0.3, 0.05, cr, 11);
-    });
-    // 3 birch: two white stems with dark marks, small airy clumps
-    tree(t => {
-      seg(t, TAPER, BIRCH, 0, 0, 0, 0.25, 5.4, 0.05, 0.13);
-      seg(t, TAPER, BIRCH, 0.05, 0.25, 0, -0.6, 4.7, 0.25, 0.09);
-      for (let k = 0; k < 9; k++) { // the dark marks on the bark
-        const f = 0.08 + k * 0.1, a = r(40 + k) * 6.28, rr = 0.13 * (1 - f * 0.38) + 0.004;
-        t.box(0.07 + r(50 + k) * 0.05, 0.03, 0.025, 0x2e2b28, 0.25 * f + Math.cos(a) * rr, 5.4 * f, 0.05 * f + Math.sin(a) * rr, 0, -a + Math.PI / 2, 0);
-      }
-      seg(t, TAPER, BIRCH, 0.2, 4.0, 0.04, 0.9, 5.2, -0.3, 0.05); seg(t, TAPER, BIRCH, -0.45, 3.8, 0.2, -1.0, 4.9, 0.5, 0.045);
-    }, c => {
-      const cr = [-0.1, 4.8, 0.1, 1.9, 3.0, 6.8];
-      for (let k = 0; k < 8; k++) { const a = k * 2.4, d = 0.35 + r(60 + k) * 0.65, s = 0.6 + r(70 + k) * 0.22; leafShell(c, LEAF[1], W1, -0.1 + Math.cos(a) * d, 3.55 + k * 0.4, 0.1 + Math.sin(a) * d, s, s * 0.85, s, 0.3, cr, k * 1.9 + 3); }
-    });
-    return out;
-  })();
-  if (!LOW) { MAT.crown.vertexColors = true; MAT.trunk.vertexColors = true; MAT.trunk.color.setHex(0xffffff); }
+  const GROWN = window.CFTTrees.build(THREE, { low: LOW }), TREE_HI = GROWN.TREE, TREE = LOW ? GROWN.LO : GROWN.MID;
   // Level of detail (high quality): beyond LOD_R metres from you a sub-tile swaps its trees and parked cars for light stand-ins
   // (TREE_LO, PROP.carLo / vanLo) and hides its bushes (updateLod). The full models only where you can see them.
-  const LOD_R = 140;
-  const TREE_LO = LOW ? null : (() => {
-    const W1 = 0xffffff, out = [], CONE6 = new THREE.ConeGeometry(1, 1, 7, 1).toNonIndexed();
-    const tree = (fnT, fnC) => { const t = new Merge(), c = new Merge(); fnT(t); fnC(c); out.push({ trunk: t.build(), crown: c.build() }); };
-    tree(t => seg(t, TAPER, BARK, 0, 0, 0, 0.05, 3.6, 0, 0.25), c => { const cr = [0, 4.6, 0, 2.6, 3.0, 6.6]; leafShell(c, LEAF[0], W1, 0, 4.5, 0, 2.35, 1.85, 2.35, 0.12, cr, 1); leafShell(c, LEAF[0], W1, 0.4, 5.5, 0.1, 1.4, 1.0, 1.4, 0.12, cr, 2); });
-    tree(t => seg(t, TAPER, BARK, 0, 0, 0, 0, 3.8, 0, 0.2), c => { const cr = [0, 5.0, 0, 2.0, 2.9, 7.4]; leafShell(c, LEAF[0], W1, 0, 5.0, 0, 1.65, 2.4, 1.65, 0.1, cr, 3); leafShell(c, LEAF[0], W1, 0, 6.5, 0, 0.9, 0.8, 0.9, 0.1, cr, 4); });
-    tree(t => seg(t, TAPER, BARK, 0, 0, 0, 0, 2.0, 0, 0.19), c => { const cr = [0, 3.8, 0, 2.3, 0.8, 7.8]; leafShell(c, CONE6, W1, 0, 2.3, 0, 1.95, 2.8, 1.95, 0.08, cr, 5); leafShell(c, CONE6, W1, 0, 4.4, 0, 1.4, 2.6, 1.4, 0.08, cr, 6); leafShell(c, CONE6, W1, 0, 6.4, 0, 0.8, 2.6, 0.8, 0.05, cr, 7); });
-    tree(t => { seg(t, TAPER, BIRCH, 0, 0, 0, 0.25, 4.6, 0.05, 0.13); seg(t, TAPER, BIRCH, 0.05, 0.25, 0, -0.55, 4.0, 0.25, 0.09); }, c => { const cr = [-0.1, 4.8, 0.1, 1.9, 3.0, 6.8]; leafShell(c, LEAF[0], W1, 0.1, 4.6, 0, 1.2, 1.4, 1.2, 0.18, cr, 8); leafShell(c, LEAF[0], W1, -0.5, 5.6, 0.3, 0.9, 1.0, 0.9, 0.18, cr, 9); });
-    return out;
-  })();
-  // Which tree grows here: wood = mostly spruce, park = a mix, street = broadleaf and linden with the odd birch. Low: one kind.
+  const LOD_R = 140, TREE_LO = LOW ? null : GROWN.LO;
+  // The leaf cards' texture and the few shader lines every tree material shares: the cut-out (kept full in small mip levels, or
+  // far crowns would thin out), brightness x tint, brown twigs, light on both sides of a card, a little wind; near = fold away
+  // the instances the pool draws in detail (TREEU.uNear: x, z, radius). Nothing shows until the photo has loaded.
+  const TREEU = { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uWind: { value: 0 } };
+  const leafTex = new THREE.TextureLoader().load((window.CFT_ASSET_BASE || '_/theme/') + 'leaf-cards.jpg?v=1', t => { leafMats.forEach(m => { m.visible = true; }); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; });
+  leafTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const leafMats = [];
+  function leafify(mat, o) {
+    if (!mat) return mat;
+    const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey();
+    if (o.cards) { mat.alphaMap = leafTex; mat.alphaTest = 0.42; mat.side = THREE.DoubleSide; mat.visible = !!leafTex.image; leafMats.push(mat); }
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      Object.assign(sh.uniforms, TREEU);
+      sh.vertexShader = 'uniform vec4 uNear; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+	#ifdef USE_INSTANCING
+	{ vec2 tw = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz;
+	${o.sway ? `float bend = max(0.0, position.y - 1.0) * 0.012;
+	transformed.xz += bend * vec2(sin(uWind * 0.9 + tw.x * 0.31), cos(uWind * 0.7 + tw.y * 0.27));
+	${o.cards ? 'transformed += normal * 0.018 * sin(uWind * 2.6 + position.x * 5.0 + position.z * 4.0 + tw.x);' : ''}` : ''}
+	${o.near ? 'if (distance(tw, uNear.xy) < uNear.z) transformed = vec3(0.0);' : ''} }
+	#endif`);
+      if (o.cards) sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', `{
+	vec2 lpx = vUv * 1024.0; float lm = max(0.0, 0.5 * log2(max(dot(dFdx(lpx), dFdx(lpx)), dot(dFdy(lpx), dFdy(lpx)))));
+	vec3 lc = texture2D(alphaMap, vUv).rgb;
+	diffuseColor.a *= min(1.0, lc.g * (1.0 + lm * 0.22));
+	diffuseColor.rgb = mix(diffuseColor.rgb * (0.12 + lc.r * 1.76), vec3(0.34, 0.26, 0.2), lc.b * 0.85); }`)
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;');
+    };
+    const key = key0 + '|leaf' + (o.cards ? 'c' : '') + (o.near ? 'n' : '') + (o.sway ? 's' : '');
+    mat.customProgramCacheKey = () => key;
+    return mat;
+  }
+  leafify(MAT.crown, { cards: true, near: !LOW, sway: !LOW }); leafify(MAT.crownN, { cards: true, sway: true }); leafify(MAT.bush, { cards: true });
+  if (!LOW) { leafify(MAT.trunk, { near: true, sway: true }); leafify(MAT.trunkN, { sway: true }); }
+  const crownLoose = col => leafify(new THREE.MeshLambertMaterial({ color: col, vertexColors: true }), { cards: true });   // one tree on its own (fallen, staged)
+  // Which tree grows here: wood = mostly spruce, park = a mix, street = broadleaf and linden with the odd birch. Low: maples and spruces.
   function treeKind(x, z, where) {
-    if (LOW) return 0;
     const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729);
+    if (LOW) return where !== 'street' && q < 0.35 ? 2 : 0;
     if (where === 'wood') return q < 0.42 ? 2 : q < 0.75 ? 0 : q < 0.9 ? 3 : 1;
     if (where === 'park') return q < 0.38 ? 0 : q < 0.6 ? 1 : q < 0.8 ? 3 : 2;
     return q < 0.5 ? 0 : q < 0.82 ? 1 : q < 0.95 ? 3 : 2;
   }
   // Bushes: 0 round, 1 flowering (FLOWERS = its blossoms, untinted), 2 a topiary duck (parks only). High quality only.
   const BUSH = LOW ? null : (() => {
-    const W1 = 0xffffff, cr = [0, 0.45, 0, 0.95, 0.0, 1.15];
-    const round = s => { const m = new Merge(); leafShell(m, LEAF[1], W1, 0, 0.5 * s, 0, 0.75, 0.56 * s, 0.75, 0.18, cr, 1); leafShell(m, LEAF[1], W1, 0.45, 0.42 * s, 0.2, 0.55, 0.45 * s, 0.55, 0.2, cr, 2); leafShell(m, LEAF[1], W1, -0.42, 0.45 * s, -0.25, 0.6, 0.48 * s, 0.6, 0.2, cr, 3); return m.build(); };
+    const W1 = 0xffffff;
     const duck = new Merge(), dc = [0, 0.8, 0, 1.0, 0.1, 1.5];
     leafShell(duck, LEAF[1], W1, 0, 0.6, 0.05, 0.55, 0.45, 0.8, 0.07, dc, 4);
     leafShell(duck, LEAF[1], W1, 0, 1.18, -0.45, 0.32, 0.32, 0.32, 0.06, dc, 5);
     leafShell(duck, LEAF[0], W1, 0, 1.12, -0.8, 0.14, 0.07, 0.2, 0.0, dc, 6);
     leafShell(duck, LEAF[0], W1, 0, 0.92, 0.78, 0.2, 0.26, 0.16, 0.05, dc, 7);
     duck.add(CYL8, 0x8a5a3c, 0, 0.08, 0, 0, 0, 0, 1.2, 0.16, 1.4);   // a trimmed bed
-    return [round(1), round(1.15), duck.build()];
+    return [GROWN.BUSH[0], GROWN.BUSH[1], duck.build()];
   })();
   const FLOWERS = LOW ? null : (() => {
     const m = new Merge(), cols = [0xffffff, 0xff8fb8, 0xffd23f, 0xb48cff, 0xff6b6b];
     for (let k = 0; k < 16; k++) {
-      const a = hash(300 + k) * 6.28, e = 0.15 + hash(320 + k) * 1.1, cx = k % 3 === 1 ? 0.45 : k % 3 === 2 ? -0.42 : 0, cz = k % 3 === 1 ? 0.2 : k % 3 === 2 ? -0.25 : 0, rr = k % 3 ? 0.58 : 0.78;
+      const a = hash(300 + k) * 6.28, e = 0.15 + hash(320 + k) * 1.1, cx = k % 3 === 1 ? 0.45 : k % 3 === 2 ? -0.42 : 0, cz = k % 3 === 1 ? 0.2 : k % 3 === 2 ? -0.25 : 0, rr = k % 3 ? 0.62 : 0.84;
       m.add(LEAF[0], cols[k % cols.length], cx + Math.cos(a) * Math.cos(e) * rr, 0.55 + Math.sin(e) * 0.6, cz + Math.sin(a) * Math.cos(e) * rr, 0, 0, 0, 0.07, 0.07, 0.07);
     }
     return m.build();
   })();
   const SHARED = new Set();
-  for (const t of TREE.concat(TREE_LO || [])) { SHARED.add(t.trunk); SHARED.add(t.crown); }
+  for (const t of TREE.concat(TREE_LO || [], TREE_HI || [])) { SHARED.add(t.trunk); SHARED.add(t.crown); }
   if (BUSH) { BUSH.forEach(g => SHARED.add(g)); SHARED.add(FLOWERS); }
   const shared = g => { SHARED.add(g); return g; };
   const propGeo = fn => { const m = new Merge(); fn(m); return shared(m.build()); };
@@ -913,7 +890,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
-  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['prop', 'g'], ['tint', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
+  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['tint', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
   let cgOx = 0, cgOz = 0;
@@ -2444,7 +2421,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   const geysers = [], fires = [], fallen = [];
   function fallTree(e, dir) { // a stand-in tree that tips over and sinks away
-    const T = TREE[e.sp || 0] || TREE[0], g = new THREE.Group(), t = new THREE.Mesh(T.trunk, MAT.trunk), c = new THREE.Mesh(T.crown, new THREE.MeshLambertMaterial({ color: 0x5e8f43, vertexColors: !LOW }));
+    const T = (TREE_HI || TREE)[e.sp || 0], g = new THREE.Group(), t = new THREE.Mesh(T.trunk, MAT.trunk), c = new THREE.Mesh(T.crown, crownLoose(0x5e8f43));
+    lodT = 0;   // the pool lets go of it
     g.add(t, c); g.position.set(e.x, groundAt(e.x, e.z) - 0.1, e.z);
     g.rotation.y = dir ? Math.atan2(dir.x, dir.z) : Math.random() * 6.28;
     scene.add(g);
@@ -2958,23 +2936,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (let i = 0; i < n; i++) cnt[s.treeK[i] || 0]++;
       const pairOf = (T, k) => cnt[k] ? [new THREE.InstancedMesh(cullGeo(T.trunk), MAT.trunk, cnt[k]), new THREE.InstancedMesh(cullGeo(T.crown), MAT.crown, cnt[k])] : null;
       const ims = TREE.map(pairOf), los = TREE_LO ? TREE_LO.map(pairOf) : null;
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler(), c = new THREE.Color();
       for (let i = 0; i < n; i++) {
-        const k = s.treeK[i] || 0, j = fill[k]++, sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = 0.75 + hash(hh) * 0.6;
-        e.set(0, hash(hh + 1) * 6.28, 0); q.setFromEuler(e); sc.set(size, size * (0.9 + hash(hh + 2) * 0.3), size);
-        if (smashed.has(propKey('tree', sx, sz))) sc.set(0, 0, 0);
-        v.set(sx - ccx, groundAt(sx, sz) - 0.1 - ccy, sz - ccz); m.compose(v, q, sc);
+        const k = s.treeK[i] || 0, j = fill[k]++, m = treeMatrix(s, i, ccx, ccy, ccz), c = treeTint(s, i);
         ims[k][0].setMatrixAt(j, m); ims[k][1].setMatrixAt(j, m);
         if (los) { los[k][0].setMatrixAt(j, m); los[k][1].setMatrixAt(j, m); }
-        const h3 = hash(hh + 3), h4 = hash(hh + 4), h5 = hash(hh + 5);
-        if (LOW) c.setHSL(0.24 + h3 * 0.08, 0.45 + h4 * 0.2, 0.3 + h5 * 0.12);
-        else if (k === 0 && hash(hh + 6) < 0.07) c.setHSL(0.02 + h3 * 0.07, 0.72, 0.5 + h5 * 0.06);    // the odd maple already turning red
-        else if (k === 0) c.setHSL(0.23 + h3 * 0.08, 0.36 + h4 * 0.18, 0.38 + h5 * 0.1);
-        else if (k === 1) c.setHSL(0.22 + h3 * 0.06, 0.38 + h4 * 0.14, 0.4 + h5 * 0.1);
-        else if (k === 2) c.setHSL(0.36 + h3 * 0.06, 0.3 + h4 * 0.12, 0.3 + h5 * 0.08);
-        else c.setHSL(0.17 + h3 * 0.06, 0.5 + h4 * 0.15, 0.52 + h5 * 0.1);
-        const tc = k !== 2 && (lookAt(sx, sz) || {}).tree;  // boroughs: 7 in 10 leafy trees wear the borough's colour (spruces stay green)
-        if (tc && hash(hh + 7) < 0.7) c.setHSL((tc[0] + (h3 - 0.5) * 0.05 + 1) % 1, tc[1] * (0.85 + h4 * 0.3), tc[2] * (0.88 + h5 * 0.24));
         ims[k][1].setColorAt(j, c); if (los) los[k][1].setColorAt(j, c);
       }
       ims.forEach((pair, k) => { if (pair) for (const im of pair) { im.castShadow = !LOW; im.userData.sp = k; if (los) im.userData.lod = 'hi'; keep('tree', culled(im)); } });
@@ -2987,7 +2952,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler(), c = new THREE.Color();
       byK.forEach((list, k) => {
         if (!list.length) return;
-        const im = new THREE.InstancedMesh(cullGeo(BUSH[k]), MAT.crown, list.length), fl = k === 1 ? new THREE.InstancedMesh(cullGeo(FLOWERS), MAT.prop, list.length) : null;
+        const im = new THREE.InstancedMesh(cullGeo(BUSH[k]), k === 2 ? MAT.hedge : MAT.bush, list.length), fl = k === 1 ? new THREE.InstancedMesh(cullGeo(FLOWERS), MAT.prop, list.length) : null;
         list.forEach((i, j) => {
           const x = bl[i], z = bl[i + 1], hh = Math.round(x * 11 + z * 5), size = k === 2 ? 1 : 0.75 + hash(hh) * 0.55;
           e.set(0, bl[i + 3], 0); q.setFromEuler(e); sc.set(size, size * (0.85 + hash(hh + 1) * 0.3), size);
@@ -3073,6 +3038,51 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
   }
+  // Tree i of sub-tile s: where it stands (relative to ox, oy, oz; scale 0 once smashed) and the colour of its leaves
+  const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tc = new THREE.Color();
+  function treeMatrix(s, i, ox, oy, oz) {
+    const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = 0.75 + hash(hh) * 0.6;
+    _tq.setFromAxisAngle(_up, hash(hh + 1) * 6.28); _ts.set(size, size * (0.9 + hash(hh + 2) * 0.3), size);
+    if (smashed.has(propKey('tree', sx, sz))) _ts.set(0, 0, 0);
+    return _tm.compose(_tv.set(sx - ox, groundAt(sx, sz) - 0.1 - oy, sz - oz), _tq, _ts);
+  }
+  function treeTint(s, i) {
+    const k = s.treeK[i] || 0, sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), c = _tc, h3 = hash(hh + 3), h4 = hash(hh + 4), h5 = hash(hh + 5);
+    if (k === 0 && hash(hh + 6) < 0.07) c.setHSL(0.03 + h3 * 0.06, 0.66, 0.42 + h5 * 0.06);    // the odd maple already turning red
+    else if (k === 0) c.setHSL(0.235 + h3 * 0.06, 0.4 + h4 * 0.14, 0.32 + h5 * 0.07);
+    else if (k === 1) c.setHSL(0.225 + h3 * 0.05, 0.42 + h4 * 0.12, 0.34 + h5 * 0.07);
+    else if (k === 2) c.setHSL(0.32 + h3 * 0.07, 0.22 + h4 * 0.1, 0.33 + h5 * 0.06);
+    else c.setHSL(0.19 + h3 * 0.05, 0.44 + h4 * 0.12, 0.41 + h5 * 0.08);
+    const tc = k !== 2 && (lookAt(sx, sz) || {}).tree;  // boroughs: 7 in 10 leafy trees wear the borough's colour (spruces stay green)
+    if (tc && hash(hh + 7) < 0.7) c.setHSL((tc[0] + (h3 - 0.5) * 0.05 + 1) % 1, tc[1] * (0.85 + h4 * 0.3), tc[2] * (0.88 + h5 * 0.24));
+    return c;
+  }
+  // The trees within PERF.treeR of you, drawn with every branch and leaf (TREE_HI): the nearest NEAR_MAX of them, refilled by
+  // updateLod. Their sub-tile instances fold away in the shader (leafify near) but still cast the shadows.
+  const NEAR_MAX = 80;
+  let nearPool = null;
+  function updateNearTrees() {
+    if (!TREE_HI) return;
+    const px = player.pos.x, pz = player.pos.z, list = [];
+    let R = PERF.treeR || 0;
+    if (R && !nearPool) nearPool = TREE_HI.map(T => [[T.trunk, MAT.trunkN], [T.crown, MAT.crownN]].map(([g, mat]) => {
+      const im = new THREE.InstancedMesh(g, mat, NEAR_MAX); im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.count = 0; im.raycast = () => {};
+      if (mat === MAT.crownN) im.setColorAt(0, _tc.set(1, 1, 1));
+      scene.add(im); return im;
+    }));
+    if (!nearPool) return;
+    if (R) for (const s of allSubs) {
+      if (!s.group || rectDist(s, px, pz) > R + 200) continue;   // roads, and the trees along them, reach past their sub-tile
+      for (let i = 0; i < s.trees.length; i += 2) { const d = Math.hypot(s.trees[i] - px, s.trees[i + 1] - pz); if (d < R) list.push([d, s, i / 2]); }
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    if (list.length > NEAR_MAX) { R = list[NEAR_MAX][0]; list.length = NEAR_MAX; }
+    const fill = [0, 0, 0, 0], oy = player.pos.y;
+    for (const [, s, i] of list) { const k = s.treeK[i] || 0, j = fill[k]++, [t, c] = nearPool[k], m = treeMatrix(s, i, px, oy, pz); t.setMatrixAt(j, m); c.setMatrixAt(j, m); c.setColorAt(j, treeTint(s, i)); }
+    nearPool.forEach((pair, k) => pair.forEach(im => { im.count = fill[k]; im.visible = fill[k] > 0; im.position.set(px, oy, pz); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }));
+    TREEU.uNear.value.set(px, pz, R, 0);
+    W.nearTrees = list.length;
+  }
   // Shows a sub-tile's full models (lod 'hi') near you, its stand-ins (lod 'lo') further away. Hysteresis: 20 m.
   function lodSub(s) {
     if (LOW || !s.group) return;
@@ -3092,7 +3102,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const o of s.group.children) if (o.userData.lod && o.userData.lod !== 'close') o.visible = (o.userData.lod === 'hi') === near;
   }
   let lodT = 0;
-  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); }
+  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); }
   function dropSub(s) {
     worldGroup.remove(s.group);
     s.group.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
@@ -4002,7 +4012,55 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return out;
   }
   W.headZ = headZ;
-  // A person, facing -z. userData: {body, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR, prop}:
+  // ---- roller skates (2026-12-16, the user: "let's give everyone 4 wheel (2 by 2) roller skates"): a laced high boot on a
+  // plate, two trucks, four wheels side by side in pairs, a toe stop. Modelled for a foot SKATE.W wide and SKATE.L long with
+  // the sole at y = 0 and the middle of the foot at z = 0 (toes to -z); the wheels touch the ground SKATE.H below the sole.
+  // Built figures wear it on footL / footR (buildPerson), realistic models on their foot bones, stretched to fit (wearSkates).
+  const SKATE = { W: 0.112, L: 0.262, H: 0.092 };
+  const SKATE_COLS = [[0xf4f1ea, 0xff5c8a], [0xf4f1ea, 0x38bdf8], [0x24262e, 0xe8453c], [0x7fd1c7, 0xffc21f], [0xef6aa5, 0xf4f1ea], [0x2b6cb0, 0xff8a3d], [0xc98a4b, 0x7b52c7], [0x7b52c7, 0x8fe36b]];   // [boot, wheels]
+  const skateGeos = new Map();
+  function loft(m, col, rings, n) {   // a skin over closed rings of n points ({x, y, z}), the last one capped
+    const pos = [], ix = [];
+    for (const r of rings) for (let j = 0; j < n; j++) { const p = r(j / n * Math.PI * 2); pos.push(p[0], p[1], p[2]); }
+    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n; ix.push(a, b, a + n, b, b + n, a + n); }
+    for (const [i0, flip] of [[0, true], [(rings.length - 1) * n, false]]) for (let j = 1; j < n - 1; j++) ix.push(i0, i0 + (flip ? j + 1 : j), i0 + (flip ? j : j + 1));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
+    m.add(g, col);
+  }
+  function skateGeo(boot, wheel) {
+    const key = boot + '|' + wheel;
+    let g = skateGeos.get(key);
+    if (g) return g;
+    const m = new Merge(), n = LOW ? 8 : 14, W2 = SKATE.W / 2, sole = 0x5b4030, metal = 0xb9c0c8, sgn = v => (v < 0 ? -1 : 1);
+    // the boot: cross-sections from heel to toe, [z, half width, height], flat underneath; then the cuff round the ankle
+    m.as(9);
+    loft(m, boot, [[0.128, 0.55, 0.06], [0.12, 0.8, 0.092], [0.085, 0.9, 0.112], [0.04, 0.88, 0.112], [0, 0.92, 0.098], [-0.045, 1, 0.08], [-0.085, 0.98, 0.066], [-0.115, 0.82, 0.054], [-0.13, 0.5, 0.036]]
+      .map(([z, w, h]) => a => { const c = Math.cos(a), s = Math.sin(a); return [sgn(c) * Math.pow(Math.abs(c), 0.75) * w * W2, s < 0 ? 0 : Math.pow(s, 0.8) * h, z]; }).reverse(), n);
+    loft(m, boot, [[0.06, 0.054, 0.07, 0.05], [0.1, 0.059, 0.074, 0.05], [0.14, 0.061, 0.074, 0.05], [0.172, 0.064, 0.076, 0.05], [0.18, 0.058, 0.07, 0.05]].map(([y, rx, rz, z]) => a => [Math.cos(a) * rx, y, z - Math.sin(a) * rz]), n);
+    m.add(CYL, wheel, 0, 0.168, 0.05, 0, 0, 0, 0.134, 0.016, 0.158);                                     // a stripe round the top, in the wheels' colour
+    m.as(6); m.box(0.034, 0.008, 0.1, 0xf4f1ea, 0, 0.094, -0.03, -0.42);                                   // tongue and laces
+    if (!LOW) for (let k = 0; k < 4; k++) m.box(0.05, 0.006, 0.008, boot === 0xf4f1ea ? 0x9a9a9a : 0xfafafa, 0, 0.111 - k * 0.0105, 0.004 - k * 0.023, -0.42);
+    m.as(0); m.box(SKATE.W * 0.9, 0.014, 0.17, sole, 0, -0.005, -0.04); m.box(SKATE.W * 0.8, 0.02, 0.07, sole, 0, -0.008, 0.088);   // sole and heel
+    m.as(3); m.box(0.052, 0.01, 0.235, metal, 0, -0.02, 0);                                                 // the plate
+    for (const z of [-0.078, 0.082]) {
+      m.box(0.034, 0.03, 0.034, metal, 0, -0.036, z, 0.3); m.add(CYL8, 0x8a9099, 0, -SKATE.H + 0.031, z, 0, 0, Math.PI / 2, 0.012, 0.128, 0.012);   // truck and axle
+      for (const sx of [-1, 1]) {
+        m.as(9); m.add(LOW ? CYL8 : CYL, wheel, sx * 0.046, -SKATE.H + 0.031, z, 0, 0, Math.PI / 2, 0.062, 0.034, 0.062);
+        m.as(3); m.add(CYL8, 0xe9edf0, sx * 0.0625, -SKATE.H + 0.031, z, 0, 0, Math.PI / 2, 0.028, 0.006, 0.028);   // hub
+      }
+    }
+    m.as(9); m.add(CYL8, wheel, 0, -0.045, -0.128, -0.55, 0, 0, 0.036, 0.034, 0.036);                       // toe stop
+    g = shared(m.build()); skateGeos.set(key, g);
+    return g;
+  }
+  // which pair: your own shoes' colour for the boot when you chose one, else one of SKATE_COLS by the look's seed
+  function skateFor(look, npc) {
+    const c = SKATE_COLS[(look.hs || 0) % SKATE_COLS.length];
+    const boot = npc || look.shoe == null ? c[0] : look.shoe;
+    return skateGeo(boot, colGap(boot, c[1]) < 0.15 ? 0xff5c8a : c[1]);   // never wheels the colour of the boot
+  }
+  // A person, facing -z. userData: {body, head, legL, legR, kneeL, kneeR, footL, footR (the skates), lift, armL, armR, elbowL, elbowR, handL, handR, prop}:
   // the body group holds a head and four limbs, each limb a pivot with a second pivot (knee / elbow) inside, so people can
   // walk, run, sit, pedal, wave and dance; handR/handL are in the palm (weapons attach there).
   // look: {skin, hair, shirt, pants, shoe, h, build, fig 0-1 (straight -> curvy), eye, style | long + hs, sleeve: 'short' |
@@ -4030,9 +4088,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function buildPerson(look, npc) {
     const P = npc ? (LOW ? PRIM_LO : PRIM_MID) : (LOW ? PRIM_MID : PRIM_HI);
     const { sph: P_SPH, sm: P_SM, cap: P_CAP, dome: P_DOME, skirt: P_SKIRT, ring: P_RING } = P;
-    const g = new THREE.Group(), body = new THREE.Group();
-    g.add(body);
-    const skin = look.skin, hair = look.hair, shirt = look.coat || look.shirt, pants = look.pants, shoe = look.shoe == null ? 0x222222 : look.shoe;
+    const g = new THREE.Group(), body = new THREE.Group(), lift = new THREE.Group();   // lift: the height of the skates under everything
+    lift.position.y = SKATE.H; g.add(lift); lift.add(body);
+    const skin = look.skin, hair = look.hair, shirt = look.coat || look.shirt, pants = look.pants;
     const kid = W.isKid(look), f = look.fig != null ? look.fig : 0.5, silly = look.silly || null;
     const part = (m, shadow) => { const mesh = m.mesh(); mesh.castShadow = !LOW && (shadow || !npc); return mesh; };
     // ---- torso
@@ -4196,7 +4254,6 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       return [pivot, joint, tip];
     };
     const bare = look.dress || look.shorts, thighR = 0.09 + 0.006 * f, shinR = 0.064;
-    const darkShoe = shoe === 0x222222 || shoe === 0x8a5a2b || shoe === 0x3a3f4a || shoe === 0x1f2937, sole = darkShoe ? 0x1a1a1a : 0xf0efea;
     const thigh = (m, len) => {
       m.add(P.thigh, look.dress || look.shorts ? skin : pants, 0, 0, 0, 0, 0, 0, thighR, len, thighR * 0.96);
       if (look.shorts && !look.dress) m.add(P.sleeve, pants, 0, 0, 0, 0, 0, 0, thighR * 1.08, len * 1.1, thighR * 1.05);
@@ -4204,15 +4261,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const shin = (m, len) => {
       m.add(P.shin, bare ? skin : pants, 0, 0, 0, 0, 0, 0, shinR, len, shinR * 1.02);
       if (bare) m.add(P_RING, 0xf4f1ea, 0, -len + 0.06, 0, 0, 0, 0, 0.085, 0.05, 0.085);                     // socks
-      m.add(P_SM, shoe, 0, -len - 0.03, -0.03, 0, 0, 0, 0.092, 0.08, 0.2);                                   // the shoe: upper, toe cap, heel, sole, tongue
-      m.add(P_SM, shoe, 0, -len - 0.042, -0.115, 0, 0, 0, 0.088, 0.062, 0.1);
-      m.add(P_SM, shade(shoe, 0.9), 0, -len - 0.036, 0.048, 0, 0, 0, 0.084, 0.07, 0.08);
-      m.box(0.094, 0.026, 0.25, sole, 0, -len - 0.07, -0.042);
-      if (!darkShoe) m.box(0.04, 0.012, 0.08, shade(shoe, 1.15), 0, -len - 0.004, -0.07, 0.55);
-      if (hi) for (let k = 0; k < 3; k++) m.box(0.05, 0.005, 0.007, darkShoe ? 0x9a9a9a : 0xfafafa, 0, -len - 0.004 - k * 0.012, -0.075 - k * 0.022, 0.55);   // laces
     };
-    const [legL, kneeL] = limb(-0.092, 0.92, 0.44, 0.41, thigh, shin);
-    const [legR, kneeR] = limb(0.092, 0.92, 0.44, 0.41, thigh, shin);
+    const [legL, kneeL, footL] = limb(-0.092, 0.92, 0.44, 0.41, thigh, shin);
+    const [legR, kneeR, footR] = limb(0.092, 0.92, 0.44, 0.41, thigh, shin);
+    const skGeo = skateFor(look, npc);
+    for (const ft of [footL, footR]) { const sk = new THREE.Mesh(skGeo, MAT.vc); sk.position.set(0, -0.07, -0.042); sk.castShadow = !LOW && !npc; ft.add(sk); }   // the ankle is 7 cm over the sole
     const sleeve = look.dress && look.sleeve == null ? 'none' : look.coat ? 'long' : look.sleeve || 'long';
     const armR0 = 0.059 - 0.005 * f, foreR = 0.049 - 0.004 * f;
     const upper = (m, len) => {
@@ -4242,7 +4295,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     let shield = null;
     if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); }
-    g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, handL, handR, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly });
+    g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, footL, footR, armL, armR, elbowL, elbowR, handL, handR, lift, liftH: SKATE.H, skGeo, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly });
     body.scale.x = 1 + ((look.build || 1) - 1) * 0.6;
     g.scale.setScalar((look.h || 1) * CHAR_K);
     return g;
@@ -4262,8 +4315,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (u.prop) u.prop.rotation.y += dt * (5 + speed * 4);
     if (u.balloon) u.balloon.rotation.z = Math.sin((u.phase || 0) * 0.7) * 0.12;
     const L = u.legL.rotation, R = u.legR.rotation, KL = u.kneeL.rotation, KR = u.kneeR.rotation, AL = u.armL.rotation, AR = u.armR.rotation, EL = u.elbowL.rotation, ER = u.elbowR.rotation, B = u.body, H = u.head.rotation;
-    L.z = R.z = 0; AL.z = -ARM_Z; AR.z = ARM_Z; EL.z = ER.z = 0; B.rotation.set(0, 0, 0); H.x = H.y = H.z = 0; B.position.y = 0;
-    if (pose === 'sit') { L.x = R.x = 1.45; KL.x = KR.x = -1.45; B.position.y = -0.45; AL.x = AR.x = 0.35; EL.x = ER.x = 0.5; return; }
+    L.y = R.y = L.z = R.z = 0; B.position.x = B.position.z = 0; if (u.footL) { u.footL.rotation.set(0, 0, 0); u.footR.rotation.set(0, 0, 0); } AL.z = -ARM_Z; AR.z = ARM_Z; EL.z = ER.z = 0; B.rotation.set(0, 0, 0); H.x = H.y = H.z = 0; B.position.y = 0;
+    if (pose === 'sit') { L.x = R.x = 1.66; KL.x = KR.x = -1.66; B.position.y = -0.45; AL.x = AR.x = 0.35; EL.x = ER.x = 0.5; return; }
     if (pose === 'ground') { // on a blanket, legs crossed, hands in the lap
       u.phase += dt;
       L.x = R.x = 1.4; L.z = -0.55; R.z = 0.55; KL.x = KR.x = -2.0; B.position.y = -0.74; B.rotation.x = -0.06;
@@ -4322,7 +4375,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       B.position.y = Math.abs(s) * 0.12; B.rotation.y = s * 0.3; H.z = s * 0.15;
       return;
     }
-    // walking and running: legs swing, the knee of the leg coming forward folds, arms counter-swing with bent elbows
+    if (u.footL) { skatePose(u, speed, dt); return; }
+    // walking and running (older figures without skates): legs swing, the knee of the leg coming forward folds, arms counter-swing
     u.phase += dt * (3 + speed * 1.25);
     const run = Math.min(1, Math.max(0, (speed - 6) / 5)), amp = Math.min(1, speed / 6) * (0.75 + run * 0.3);
     const s = Math.sin(u.phase), c = Math.cos(u.phase);
@@ -4346,6 +4400,82 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       KL.x -= Math.max(0, -sh) * 0.08 * iw; KR.x -= Math.max(0, sh) * 0.08 * iw;                               // the free knee softens
     }
   };
+  // ---- skating (2026-12-16, the user: "the walking animation is not good, so let's give everyone 4 wheel roller skates")
+  // A quad-skate stride instead of a walk: glide on one bent leg, push the other out to the side and behind, lift it, bring it
+  // back under you, change over. skatePose moves the hips, the trunk and the arms and says where each foot should be
+  // (u.ft: x sideways, y up, z back, pitch, yaw, measured on the ground under you); skateLegs then bends hip, knee and
+  // ankle so the foot really is there (two-bone inverse kinematics), so wheels stay flat on the ground whatever the body does.
+  // One foot over a stride, t = 0..1: [t, out, back, up, toe down, toe out] (metres and radians at full effort)
+  const STRIDE = [[0, 0.0, -0.1, 0, 0, 0.05], [0.28, 0.0, 0.0, 0, 0, 0.06], [0.5, 0.05, 0.1, 0, 0, 0.22], [0.7, 0.3, 0.33, 0, 0.04, 0.5], [0.8, 0.27, 0.42, 0.09, 0.38, 0.42], [0.91, 0.08, 0.16, 0.09, 0.12, 0.14], [1, 0.0, -0.1, 0, 0, 0.05]];
+  const HIP_X = 0.092, HIP_Y = 0.92, LEG_A = 0.44, LEG_B = 0.41, ANKLE = 0.07;
+  function strideAt(t, out) {   // Catmull-Rom through STRIDE, round and round
+    t -= Math.floor(t);
+    const n = STRIDE.length - 1;
+    let i = 0; while (i < n - 1 && t > STRIDE[i + 1][0]) i++;
+    const A = STRIDE[(i + n - 1) % n], B = STRIDE[i], C = STRIDE[i + 1], D = STRIDE[(i + 2) > n ? 1 : i + 2], k = (t - B[0]) / (C[0] - B[0]), k2 = k * k, k3 = k2 * k;
+    for (let c = 1; c < 6; c++) out[c - 1] = 0.5 * (2 * B[c] + (C[c] - A[c]) * k + (2 * A[c] - 5 * B[c] + 4 * C[c] - D[c]) * k2 + (3 * B[c] - A[c] - 3 * C[c] + D[c]) * k3);
+    out[2] = Math.max(0, out[2]);
+    return out;
+  }
+  const _st = [0, 0, 0, 0, 0];
+  function skatePose(u, speed, dt) {
+    const move = Math.min(1, speed / 1.2), run = Math.min(1, Math.max(0, (speed - 3) / 10)), amp = move * (0.5 + 0.5 * run);
+    u.phase += dt * (3 + Math.min(speed, 17) * 0.24);   // about 2 s a stride at a stroll, 1 s flat out
+    const ph = u.phase, s = Math.sin(ph), B = u.body, H = u.head.rotation;
+    const AL = u.armL.rotation, AR = u.armR.rotation, EL = u.elbowL.rotation, ER = u.elbowR.rotation;
+    // the trunk: over the gliding leg, low and leaning forward the faster you go, banking into bends (u.bank)
+    const lean = 0.05 * move + 0.3 * run, sway = s * amp, bank = u.bank || 0;
+    B.rotation.set(-lean, -s * amp * 0.16, sway * 0.09 + bank);
+    u.hip = u.hip || { x: 0, y: 0, z: 0 };
+    u.hip.x = -sway * 0.07 - bank * 0.5; u.hip.y = -0.022 - 0.035 * move - 0.085 * run - 0.02 * Math.cos(ph * 2) * amp; u.hip.z = 0.03 * run;
+    u.ft = u.ft || [{}, {}];
+    for (let i = 0; i < 2; i++) {
+      const f = u.ft[i], sd = i ? 1 : -1, q = strideAt(ph / 6.283185 + (i ? 0.5 : 0), _st);
+      f.x = sd * (0.1 - 0.02 * move + q[0] * amp); f.z = (i ? 0.035 : -0.035) * (1 - move) + q[1] * amp; f.y = q[2] * amp; f.pitch = -q[3] * amp; f.yaw = -sd * (0.14 * (1 - move) + q[4] * amp);
+    }
+    // the arms swing against the legs, a little out for balance, and the head looks where you're going
+    AL.x = -s * amp * 0.85 + 0.12 * move; AR.x = s * amp * 0.85 + 0.12 * move;
+    AL.z = -ARM_Z - 0.16 * amp - Math.max(0, s) * 0.12 * amp; AR.z = ARM_Z + 0.16 * amp + Math.max(0, -s) * 0.12 * amp;
+    EL.x = 0.14 + amp * (0.35 + run * 0.6); ER.x = EL.x;
+    H.x = lean * 0.75; H.y = s * amp * 0.12; H.z = -(sway * 0.06 + bank * 0.6);
+    // standing on your skates: breathing, the weight shifting, a look around now and then (faded in as you slow down)
+    const iw = 1 - move;
+    if (iw > 0) {
+      const k = Math.sin(ph * 0.5), sh = Math.sin(ph * 0.13);
+      AL.z -= k * 0.012 * iw; AR.z += k * 0.012 * iw;
+      H.y += Math.sin(ph * 0.17) * 0.3 * iw; H.x += Math.sin(ph * 0.11) * 0.06 * iw;
+      B.rotation.z += sh * 0.03 * iw; u.hip.x -= sh * 0.02 * iw; u.hip.y -= 0.004 * (1 + k) * iw;
+    }
+    hipsAt(u);
+  }
+  // Puts the body where the hips should be. A built figure turns about the ground, a realistic model about its hips.
+  const _sh = new THREE.Vector3(), _sq1 = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _se = new THREE.Euler(0, 0, 0, 'YXZ');
+  function hipsAt(u) {
+    const B = u.body, h = u.hip;
+    if (u.model) { B.position.set(h.x, h.y, h.z); return; }
+    _sh.set(0, HIP_Y, 0).applyQuaternion(B.quaternion);
+    B.position.set(h.x - _sh.x, h.y + HIP_Y - _sh.y, h.z - _sh.z);
+  }
+  function skateLegs(u) {
+    if (!u.ft || !u.footL) return;
+    const B = u.body;
+    for (let i = 0; i < 2; i++) {
+      const f = u.ft[i], leg = i ? u.legR : u.legL, knee = i ? u.kneeR : u.kneeL, foot = i ? u.footR : u.footL;
+      // the hip joint now, then the way to the ankle in the body's own frame
+      if (u.model) _sh.set(i ? HIP_X : -HIP_X, 0, 0).applyQuaternion(B.quaternion).add(B.position).setY(_sh.y + HIP_Y);
+      else _sh.set(i ? HIP_X : -HIP_X, HIP_Y, 0).applyQuaternion(B.quaternion).add(B.position);
+      _sh.set(f.x - _sh.x, f.y + ANKLE - _sh.y, f.z - _sh.z).applyQuaternion(_sq1.copy(B.quaternion).invert());
+      const d = Math.min(LEG_A + LEG_B - 0.002, Math.max(0.3, _sh.length())), kn = -Math.acos(Math.max(-1, Math.min(1, (d * d - LEG_A * LEG_A - LEG_B * LEG_B) / (2 * LEG_A * LEG_B))));
+      _sh.setLength(d);
+      const ey = -LEG_A - LEG_B * Math.cos(kn), ez = -LEG_B * Math.sin(kn), side = Math.asin(Math.max(-1, Math.min(1, _sh.x / -ey)));
+      const th = Math.atan2(_sh.z, _sh.y) - Math.atan2(ez, ey * Math.cos(side));
+      leg.rotation.set(Math.atan2(Math.sin(th), Math.cos(th)), 0, side);
+      knee.rotation.set(kn, 0, 0);
+      // the ankle undoes hip and knee, so the skate lies flat, turned out and tipped as the stride says
+      _sq1.copy(B.quaternion).multiply(leg.quaternion).multiply(knee.quaternion).invert();
+      foot.quaternion.copy(_sq1.multiply(_sq2.setFromEuler(_se.set(f.pitch, f.yaw, 0))));
+    }
+  }
   // Smooth movement (2026-12-15, the user: "blend smoothly between idle, movement, and action states with natural weight
   // shift, follow-through, and clean grounding"). W.animate above sets every joint for one pose; this wrapper:
   //  - eases the speed it animates with (u.spd), so the stride winds up and down instead of starting or stopping in a frame;
@@ -4354,23 +4484,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   //  - cross-fades for POSE_BLEND seconds from wherever the joints were (last frame, overrides like a punch included)
   //    whenever the pose changes (walking, jumping, sitting, riding, talking...), so nothing snaps.
   // Animals and the old figure-less objects pass straight through.
-  const POSE_BLEND = 0.16, JOINT_KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'head'];
+  const POSE_BLEND = 0.16, JOINT_KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR', 'armL', 'armR', 'elbowL', 'elbowR', 'head'];
   function jointSnap(u, out) {
     let i = 0;
     for (const k of JOINT_KEYS) { const r = u[k].rotation; out[i++] = r.x; out[i++] = r.y; out[i++] = r.z; }
-    const B = u.body; out[i++] = B.rotation.x; out[i++] = B.rotation.y; out[i++] = B.rotation.z; out[i++] = B.position.y;
+    const B = u.body; out[i++] = B.rotation.x; out[i++] = B.rotation.y; out[i++] = B.rotation.z; out[i++] = B.position.y; out[i++] = B.position.x; out[i++] = B.position.z;
     return out;
   }
   const animatePose = W.animate;
   W.animate = function (g, speed, dt, pose) {
     const u = g.userData;
-    if (u.kind === 'animal' || !u.legL || !u.body) return animatePose(g, speed, dt, pose);
+    if (u.kind === 'animal' || !u.footL || !u.body) return animatePose(g, speed, dt, pose);
     dt = Math.min(dt, 0.1);
     const key = pose || 'move';
     if (u.poseKey !== key) {
-      if (u.poseKey !== undefined && dt > 0) { u.blendFrom = jointSnap(u, u.blendFrom || new Float32Array(JOINT_KEYS.length * 3 + 4)); u.blendT = 0; }
+      if (u.poseKey !== undefined && dt > 0) { u.blendFrom = jointSnap(u, u.blendFrom || new Float32Array(JOINT_KEYS.length * 3 + 6)); u.blendT = 0; }
       u.poseKey = key;
     }
+    // on a board, a bike or the ground: no skates' height (and no skates on a board or a bike)
+    const off = pose === 'ride' || pose === 'pedal', low = off || pose === 'sit' || pose === 'ground';
+    u.lift.position.y = low ? 0 : u.liftH;
+    if (u.skOff !== off) { u.skOff = off; for (const ft of [u.footL, u.footR]) ft.visible = !off; }
     const sp0 = u.spd == null ? speed : u.spd;
     u.spd = sp0 + (speed - sp0) * Math.min(1, dt * (speed > sp0 ? 10 : 7));
     animatePose(g, key === 'move' ? u.spd : speed, dt, pose);
@@ -4380,6 +4514,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       u.lean = (u.lean || 0) + u.leanV * dt;
       u.body.rotation.x -= u.lean;
       u.head.rotation.x += u.lean * 0.5;   // the head stays level-ish: it counters the lean
+      if (u.hip) { hipsAt(u); skateLegs(u); }
     } else { u.lean = 0; u.leanV = 0; }
     if (u.blendFrom) {
       u.blendT += dt;
@@ -4388,7 +4523,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       else {
         const f = u.blendFrom; let i = 0;
         for (const jk of JOINT_KEYS) { const r = u[jk].rotation; r.x += (f[i++] - r.x) * w; r.y += (f[i++] - r.y) * w; r.z += (f[i++] - r.z) * w; }
-        const B = u.body; B.rotation.x += (f[i++] - B.rotation.x) * w; B.rotation.y += (f[i++] - B.rotation.y) * w; B.rotation.z += (f[i++] - B.rotation.z) * w; B.position.y += (f[i++] - B.position.y) * w;
+        const B = u.body; B.rotation.x += (f[i++] - B.rotation.x) * w; B.rotation.y += (f[i++] - B.rotation.y) * w; B.rotation.z += (f[i++] - B.rotation.z) * w; B.position.y += (f[i++] - B.position.y) * w; B.position.x += (f[i++] - B.position.x) * w; B.position.z += (f[i++] - B.position.z) * w;
       }
     }
   };
@@ -4423,7 +4558,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Troop rig uses our conventions (faces -z, right hand +x, +x swings a limb forward, elbows +x, knees -x). The mouth
   // (W.mouth) swings LipLower like Actor Troop does; the eyes blink now and then.
   const MODEL_JOINTS = [['body', 'Hips'], ['head', 'Head'], ['legL', 'LeftUpperLeg'], ['kneeL', 'LeftLowerLeg'], ['legR', 'RightUpperLeg'],
-    ['kneeR', 'RightLowerLeg'], ['armL', 'LeftUpperArm'], ['elbowL', 'LeftLowerArm'], ['armR', 'RightUpperArm'], ['elbowR', 'RightLowerArm']];
+    ['kneeR', 'RightLowerLeg'], ['footL', 'LeftFoot'], ['footR', 'RightFoot'], ['armL', 'LeftUpperArm'], ['elbowL', 'LeftLowerArm'], ['armR', 'RightUpperArm'], ['elbowR', 'RightLowerArm']];
   const castSrc = {}, castWait = {}, modelPeople = new Set(), _mv = new THREE.Vector3(), XAX = new THREE.Vector3(1, 0, 0);
   W.modelPeople = modelPeople;
   const modelBase = () => window.CFT_MODEL_BASE || ((window.CFT_VO_BASE || (window.ArkMusic && window.ArkMusic.base) || 'https://arkvital-media.addanapp.workers.dev/').replace(/music\/?$/, '') + 'models/cft/');
@@ -4473,6 +4608,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (mk) obj.scale.setScalar(mk);   // townspeople: g is scaled by look.h, the model has its own height (W.crowdFor)
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
+      wearSkates(u, src, obj, bones, g);
       if (u.silly && u.silly !== 'balloon' && bones.Head) {
         if (src.top == null) {   // the crown of the head above the Head bone, in metres (rest pose), measured once per model
           obj.updateMatrixWorld(true);
@@ -4485,6 +4621,43 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       modelPeople.add(g);
     });
   }
+  // A model's skates: its foot is measured once (the vertices that follow the foot bone, in that bone's own space), the skate
+  // is stretched round it and hung on the bone, and the figure stands as much higher as the wheels need.
+  function footBox(obj, bone) {
+    const box = new THREE.Box3(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), j4 = new THREE.Vector4(), w4 = new THREE.Vector4();
+    obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert();
+    obj.traverse(o => {
+      if (!o.isSkinnedMesh) return;
+      const at = o.skeleton.bones.indexOf(bone), J = o.geometry.attributes.skinIndex, S = o.geometry.attributes.skinWeight, P = o.geometry.attributes.position;
+      if (at < 0) return;
+      o.skeleton.update();
+      for (let i = 0; i < P.count; i++) {
+        j4.fromBufferAttribute(J, i); w4.fromBufferAttribute(S, i);
+        let w = 0; for (let c = 0; c < 4; c++) if (j4.getComponent(c) === at) w += w4.getComponent(c);
+        if (w > 0.6) box.expandByPoint(o.boneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv));
+      }
+    });
+    return box;
+  }
+  function wearSkates(u, src, obj, bones, g) {
+    if (!bones.LeftFoot || !bones.RightFoot || !u.footL) return;
+    u.model.skates = [];
+    for (const [name, i] of [['LeftFoot', 0], ['RightFoot', 1]]) {
+      const bone = bones[name], b = (src.feet || (src.feet = []))[i] || (src.feet[i] = footBox(obj, bone));
+      if (b.isEmpty()) return;
+      const sk = new THREE.Mesh(u.skGeo, MAT.vc), sx = (b.max.x - b.min.x + 0.012) / SKATE.W, sz = (b.max.z - b.min.z + 0.014) / SKATE.L, sy = (sx + sz) / 2;
+      sk.scale.set(sx, sy, sz); sk.position.set((b.min.x + b.max.x) / 2, b.min.y + 0.004, (b.min.z + b.max.z) / 2);
+      sk.frustumCulled = false; sk.castShadow = !LOW;
+      bone.add(sk); u.model.skates.push(sk);
+      if (!i) { // wheels on the ground: from the bone's height at rest (the model stands on y = 0), in the figure's units
+        const k = 1 / u.model.k, rest = bone.getWorldPosition(_mv).y - g.getWorldPosition(_gp).y;
+        const gs = Math.max(1e-6, g.getWorldScale(_ws).y);
+        u.lift.position.y = u.liftH = (SKATE.H * sy - sk.position.y) * k - rest / gs;
+        u.model.leg = (bones.LeftUpperLeg.getWorldPosition(_mv).y - _gp.y - rest) / gs / (LEG_A + LEG_B);   // longer or shorter legs than the built figure: it crouches that much more or less
+      }
+    }
+  }
+  const _ws = new THREE.Vector3();
   W.hasModel = g => !!(g && g.userData && g.userData.model);
   // Townspeople (2026-11-27): D.CROWD_MODELS = realistic MPFB passers-by built in Blender (tools/cast_models/mpfb/
   // build_crowd.py: one skinned mesh + one 1024 px atlas each). W.crowdFor(look, type) picks the one closest to a random
@@ -4558,9 +4731,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const sh = !LOW && d < PERF.modelShadowR;
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const B = m.bones;
+      m.obj.position.y = u.lift.position.y;
+      if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; } }
       for (const [j, b] of MODEL_JOINTS) if (B[b] && u[j]) B[b].quaternion.copy(u[j].quaternion);
       const bp = u.body.position;
-      B.Hips.position.set(m.hip.x + bp.x * m.k, m.hip.y + bp.y * m.k, m.hip.z + bp.z * m.k);
+      const bk = m.k * (m.leg || 1);
+      B.Hips.position.set(m.hip.x + bp.x * bk, m.hip.y + bp.y * bk, m.hip.z + bp.z * bk);
       if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - (u.mouthOpen || 0) * 0.27);
       m.blinkT -= dt;
       if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = 2.5 + Math.random() * 4; }
@@ -4983,12 +5159,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   // One tree (kind 0-3, see TREE) or bush (0-2, high quality only) as a plain mesh: screenshots and the play-test panel.
   W.treeMesh = function (k, col) {
-    const T = TREE[k] || TREE[0], g = new THREE.Group(), c = new THREE.Mesh(T.crown, new THREE.MeshLambertMaterial({ color: col || [0x5e9a3e, 0x6aa046, 0x2f6e48, 0x9cc25a][k] || 0x5e9a3e, vertexColors: !LOW }));
+    const T = (TREE_HI || TREE)[k] || TREE[0], g = new THREE.Group(), c = new THREE.Mesh(T.crown, crownLoose(col || [0x5e9a3e, 0x6aa046, 0x2f6e48, 0x9cc25a][k] || 0x5e9a3e));
     const t = new THREE.Mesh(T.trunk, MAT.trunk); t.castShadow = c.castShadow = !LOW; g.add(t, c); return g;
   };
   W.bushMesh = function (k) {
     const g = new THREE.Group(); if (!BUSH) return g;
-    g.add(new THREE.Mesh(BUSH[k] || BUSH[0], new THREE.MeshLambertMaterial({ color: k === 2 ? 0x4a8a3a : 0x5a9a40, vertexColors: true })));
+    g.add(new THREE.Mesh(BUSH[k] || BUSH[0], k === 2 ? new THREE.MeshLambertMaterial({ color: 0x4a8a3a, vertexColors: true }) : crownLoose(0x5a9a40)));
     if (k === 1) g.add(new THREE.Mesh(FLOWERS, MAT.prop));
     return g;
   };
@@ -5728,9 +5904,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       else if (k === 'bike') W.animate(body, Math.abs(player.speed), dt, 'pedal');
       else if (k === 'moped') W.animate(body, 0, dt, 'sit');
       else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
-      else { body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null); }
+      else { // lean into the bend: how fast you turn x how fast you go
+        const u = body.userData, turn = dt > 0 ? angDiff(player.face, u.face0 == null ? player.face : u.face0) / dt : 0;
+        u.bank = (u.bank || 0) + (Math.max(-0.26, Math.min(0.26, turn * player.speed * 0.008)) - (u.bank || 0)) * Math.min(1, dt * 7);
+        body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null);
+      }
+      body.userData.face0 = player.face;
       if (k !== 'skateboard') body.rotation.y = 0;
+      const stride = body.userData.poseKey === 'move' && !body.userData.blendFrom && !ride.kind, BR = body.userData.body.rotation, r0x = BR.x, r0y = BR.y;
+      let posed = false;   // something below moved the trunk: put the skates back on the ground
       if (swingT > 0) {
+        posed = true;
         swingT -= dt;
         const t = 1 - Math.max(0, swingT) / swingLen, u = body.userData, S = swingSp;
         const eo = x => 1 - Math.pow(1 - x, 3), ei = x => x * x * x, eio = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -5757,7 +5941,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           }
           u.body.rotation.y = (sz * 0.2 * wind - sz * 0.34 * out - sz * 0.1 * over) * (1 - back);   // the shoulder loads, then drives the punch
           u.body.rotation.x = (0.05 * wind - 0.12 * out - 0.05 * over) * (1 - back);              // a little lean in, carried past
-          u.body.position.y = -0.035 * wind * still;                                             // a small dip as it loads
+          if (!stride) u.body.position.y = -0.035 * wind * still; else u.hip.y -= 0.035 * wind * still;                                             // a small dip as it loads
           if (still > 0) { const lead = R ? u.legL : u.legR, rear = R ? u.legR : u.legL, lk = R ? u.kneeL : u.kneeR; lead.rotation.x += (0.28 * out * (1 - back)) * still; rear.rotation.x += (-0.18 * out * (1 - back)) * still; lk.rotation.x += (-0.22 * (wind + out) * (1 - back)) * still; }
         } else { // a weapon: raised up and back over the shoulder, brought down hard across the body, carried past the hip
           const up = 0.5 + 2.65 * wind, hitA = 0.95;   // shoulder angle: 3.15 = straight up, ~1 = forward at the target
@@ -5769,15 +5953,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           u.armL.rotation.x = (0.45 + 0.25 * out) * (1 - back) + A[3] * back; u.elbowL.rotation.x = (0.6 + 0.4 * wind) * (1 - back) + A[5] * back;   // the free hand balances
           u.body.rotation.y = (0.28 * wind - 0.32 * out - 0.12 * over) * (1 - back);   // twist away, then round through the strike
           u.body.rotation.x = (0.08 * wind - 0.2 * out - 0.06 * over) * (1 - back);
-          u.body.position.y = -0.05 * (wind + out * 0.6) * (1 - back) * still;
+          if (!stride) u.body.position.y = -0.05 * (wind + out * 0.6) * (1 - back) * still; else u.hip.y -= 0.05 * (wind + out * 0.6) * (1 - back) * still;
           if (still > 0) { u.legL.rotation.x += 0.3 * out * (1 - back) * still; u.kneeL.rotation.x += -0.3 * (wind * 0.6 + out) * (1 - back) * still; u.kneeR.rotation.x += -0.25 * wind * (1 - back) * still; }
         }
-        if (swingT <= 0) { u.body.rotation.y = 0; u.body.rotation.x = 0; u.body.position.y = 0; }
+        if (stride) { // on top of the stride's lean and twist; standing, a short lunge: the leading skate rolls forward
+          u.body.rotation.x += r0x; u.body.rotation.y += r0y;
+          const L = 0.16 * out * (1 - back) * still, lead = punching && punchSide < 0 ? 1 : 0; u.ft[lead].z -= L; u.ft[1 - lead].z += L * 0.6;
+        } else if (swingT <= 0) { u.body.rotation.y = 0; u.body.rotation.x = 0; u.body.position.y = 0; }
       }
       // a flinch when something hits you (W.flinch): the body snaps back and settles
       if (body.userData.flinch > 0) {
         const u = body.userData, f = u.flinch; u.flinch = Math.max(0, f - dt * 5);
         const k = Math.sin(f * Math.PI) * f;
+        posed = true;
         u.body.rotation.x += 0.22 * k; u.head.rotation.x += 0.18 * k; u.body.rotation.z += 0.06 * k * (u.flinchSide || 1);
         u.armL.rotation.x += 0.35 * k; u.armR.rotation.x += 0.35 * k;
       }
@@ -5795,8 +5983,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const u = body.userData;
         u.armL.rotation.x += (1.35 - u.armL.rotation.x) * bk; u.armL.rotation.z += (0.55 - u.armL.rotation.z) * bk; u.elbowL.rotation.x += (1.45 - u.elbowL.rotation.x) * bk;
         if (swingT <= 0) { u.armR.rotation.x += (1.2 - u.armR.rotation.x) * bk; u.armR.rotation.z += (-0.45 - u.armR.rotation.z) * bk; u.elbowR.rotation.x += (1.6 - u.elbowR.rotation.x) * bk; }
-        u.body.rotation.x += (-0.12 - u.body.rotation.x) * bk;
+        u.body.rotation.x += (-0.12 - u.body.rotation.x) * bk; posed = true;
       }
+      if (posed && stride && !W.tether) { hipsAt(body.userData); skateLegs(body.userData); }
       const sh = body.userData.shield;
       if (sh) { // carried on the forearm, raised in front when guarding
         sh.position.set(-0.43 + 0.36 * bk, 1.02 + 0.22 * bk, 0.03 - 0.5 * bk);
@@ -6896,6 +7085,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
+    TREEU.uWind.value += dt;
     updateLod(dt);
     updateDetail(dt);
     updateCamera(dt);
@@ -6914,18 +7104,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // drawn and cast shadows, and how many people walk around. Settings > Quality "low" still means LOW (no shadows at all).
   // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
   const PERF_LEVELS = [
-    { px: 1.5, shadowEvery: 1, shadowR: 170, post: 3, detailR: 32, modelR: 150, modelShadowR: 45, pedK: 1 },
-    { px: 1.25, shadowEvery: 2, shadowR: 150, post: 3, detailR: 28, modelR: 130, modelShadowR: 35, pedK: 1 },
-    { px: 1.0, shadowEvery: 2, shadowR: 130, post: 2, detailR: 22, modelR: 110, modelShadowR: 25, pedK: 0.85 },
-    { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, modelR: 90, modelShadowR: 18, pedK: 0.7 },
-    { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55 },
+    { px: 1.5, shadowEvery: 1, shadowR: 170, post: 3, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 },
+    { px: 1.25, shadowEvery: 2, shadowR: 150, post: 3, detailR: 28, treeR: 45, modelR: 130, modelShadowR: 35, pedK: 1 },
+    { px: 1.0, shadowEvery: 2, shadowR: 130, post: 2, detailR: 22, treeR: 36, modelR: 110, modelShadowR: 25, pedK: 0.85 },
+    { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, treeR: 26, modelR: 90, modelShadowR: 18, pedK: 0.7 },
+    { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, treeR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55 },
   ];
   const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
   function applyPerf(n) {
     n = Math.max(MEDIUM ? 2 : 0, Math.min(PERF_LEVELS.length - 1, n));   // Medium never climbs above level 2
     const L = PERF_LEVELS[n];
     PERF.level = n;
-    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK });
+    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, treeR: L.treeR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK });
     const pr = Math.min(gov.dpr, LOW ? 1 : L.px);
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
     if (POST) POST.level = L.post;   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)

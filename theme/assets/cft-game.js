@@ -1036,7 +1036,13 @@ function mount(root, opts) {
     return m;
   }
   function tokenGeo() {
-    if (!rt[TOKEN_GEO_KEY]) rt[TOKEN_GEO_KEY] = new W.THREE.CylinderGeometry(0.62, 0.62, 0.12, 28).rotateX(Math.PI / 2);
+    if (!rt[TOKEN_GEO_KEY]) {
+      const geo = rt[TOKEN_GEO_KEY] = new W.THREE.CylinderGeometry(0.62, 0.62, 0.12, 28).rotateX(Math.PI / 2);
+      // a cylinder's caps carry their picture a quarter turn round, so every token lay on its side (2026-12-16): the two
+      // faces get their picture upright and the right way round from the front and from the back
+      const P = geo.attributes.position, N = geo.attributes.normal, U2 = geo.attributes.uv;
+      for (let i = 0; i < P.count; i++) if (Math.abs(N.getZ(i)) > 0.9) U2.setXY(i, 0.5 + Math.sign(N.getZ(i)) * P.getX(i) / 1.24, 0.5 + P.getY(i) / 1.24);
+    }
     return rt[TOKEN_GEO_KEY];
   }
   function spawnPickup(type, x, z, mission, idx) {

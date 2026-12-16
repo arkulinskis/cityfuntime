@@ -84,6 +84,7 @@ theme/assets/
                       browser (localStorage cityfuntime.save.<user id|guest>) + the server (get_save / put_save), VIEWS = plain JSON for
                       the Life / Quests / Album pages, CFT.mountGame
   cft-tiles.js        TileMaker: MVT/protobuf decoder; process(buf, x, y) -> 4x4 sub-tiles {b buildings, r roads, a areas, wa water, nm, hn, po places}
+  cft-trees.js        CFTTrees.build(THREE, {low}) -> tree + bush geometry at three levels of detail (loaded before cft-world.js)
   cft-world.js        CFTWorld.create({canvas, quality}) -> W: tile streaming, terrain, buildings, roads, trees, the sky, street furniture
                       and parked cars, traffic lights, shop signs, people / traffic / pigeons (W.life), builders (person, animal, vehicle,
                       monster, propMesh, label, emojiSprite), the player + rides + weapon in hand, followers, camera, day/night, effects
@@ -164,6 +165,10 @@ mobs, events.
 - **Your look:** `playerLook()` in cft-game.js = defaults (tee, jeans, backpack) + `save.look` {skin, hair, shirt, style, glasses,
   beard, pack} + what you wear (outfit colour and details, shoe colour, headphones, helmet, crown). `U.lookEditor()` (phone →
   Settings / Me) edits `save.look` live; `W.showOff = true` turns the avatar to the camera and brings the camera close.
+- **Roller skates (2026-12-16):** no walk cycle any more. `skatePose` sets trunk and arms and a target per foot (`STRIDE`), `skateLegs`
+  solves hip / knee / ankle (IK) so wheels stay on the ground. `userData.lift` holds everything up by the skates' height,
+  `footL/R` are the ankles. Move the trunk after `W.animate`? Call `hipsAt` + `skateLegs` again (see `posed` in updatePlayer).
+- **Trees (2026-12-16):** `cft-trees.js` grows them; leaf cards use `leaf-cards.jpg` (`tools/tree_leaves.py`, ambientCG CC0 scans).
 - **Monsters and props:** `W.monster(kind)` + `W.animateMonster`; `W.propMesh(name)` (weapons, blanket, cart, peel, pad, ufo, crate...).
 
 ## Street life (cft-fun.js)

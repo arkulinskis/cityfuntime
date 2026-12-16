@@ -578,11 +578,12 @@ function create(THREE, renderer) {
   };
 
   // A vertex-coloured MeshStandardMaterial that reads the surface class `mk` (0 when a geometry has none).
-  // o: {color, transparent, opacity, rough (default for class 0), instanced: true when per-instance tints}
+  // o: {color, transparent, opacity, rough (default for class 0), instanced: true when per-instance tints, leaf / bark: one class
+  // for the whole material, cards: leaves that bring their own photo (cft-world leafify), so no leaf detail texture on top}
   X.pbr = function (o) {
     o = o || {};
     const mat = new THREE.MeshStandardMaterial({ vertexColors: o.vertexColors !== false, color: o.color == null ? 0xffffff : o.color, roughness: o.rough || 0.78, metalness: 0, envMapIntensity: ENV_K, transparent: !!o.transparent, opacity: o.opacity == null ? 1 : o.opacity });
-    const key = 'cft-pbr' + (o.leaf ? '-leaf' : o.bark ? '-bark' : '');
+    const key = 'cft-pbr' + (o.cards ? '-cards' : o.leaf ? '-leaf' : o.bark ? '-bark' : '');
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, MU);
       sh.vertexShader = 'attribute float mk;\nvarying float vMK; varying vec3 vLP; varying vec3 vLN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvMK = mk; vLP = position; vLN = objectNormal;');
@@ -591,7 +592,7 @@ function create(THREE, renderer) {
 	int K = int(vMK + 0.5);
 	${o.leaf ? 'K = 8;' : o.bark ? 'K = 11;' : ''}
 	{   // Blender-rendered detail texture for bark / leaves / wood / matte / metal
-		int L = K == 11 ? 0 : K == 8 ? 1 : K == 10 ? 2 : K == 0 ? 3 : K == 3 ? 4 : -1;
+		int L = K == 11 ? 0 : K == 8 ? ${o.cards ? -1 : 1} : K == 10 ? 2 : K == 0 ? 3 : K == 3 ? 4 : -1;
 		vec3 fwP = fwidth(vLP);
 		if (mOn > 0.5 && L >= 0) {
 			vec4 t = matSample(L, vLP, normalize(vLN));
@@ -605,7 +606,7 @@ function create(THREE, renderer) {
 	float dK = 1.0 - smoothstep(0.004, 0.02, fwL);
 	if (K == 6) diffuseColor.rgb *= 1.0 - dK * 0.09 * step(0.5, fract((vLP.x + vLP.y * 0.7 + vLP.z) * 90.0));   // cloth weave
 	if (K == 7) diffuseColor.rgb *= 0.86 + 0.22 * mix(0.5, gn2(vec2((vLP.x + vLP.z) * 160.0, vLP.y * 9.0)), dK);  // hair strands
-	if (K == 8) diffuseColor.rgb *= 0.78 + 0.4 * gn2(vLP.xz * 7.0 + vLP.y * 5.0);                               // leaves: lighter / darker clumps
+	${o.cards ? '' : 'if (K == 8) '}diffuseColor.rgb *= ${o.cards ? '1.0;   // ' : ''}0.78 + 0.4 * gn2(vLP.xz * 7.0 + vLP.y * 5.0);                               // leaves: lighter / darker clumps
 	if (K == 4) diffuseColor.rgb *= 0.97 + 0.05 * gn2(vLP.xy * 80.0);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 	roughnessFactor = K == 1 ? 0.26 : K == 2 ? 0.05 : K == 3 ? 0.28 : K == 4 ? 0.52 : K == 5 ? 0.12 : K == 6 ? 0.95 : K == 7 ? 0.42 : K == 8 ? 0.82 : K == 9 ? 0.38 : K == 10 ? 0.8 : K == 11 ? 0.92 : roughnessFactor;`)

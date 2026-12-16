@@ -138,7 +138,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 |---|---|---|---|
 | `W.person` (~L2985) | `(look?, npc?) -> Group` | A person, scaled `look.h * CHAR_K`; `userData` has `body, head, legL/R, kneeL/R, armL/R, elbowL/R, handL/R, kind:'person', kid, shield` | fun, game |
 | `W.randomLook` (~L2891), `W.isKid`, `W.SILLY`, `W.HAIR_STYLES` | | Random look from a seed; child test (`h < KID_H`) | fun, game, chaos |
-| `W.animate` (~L3169) | `(fig, speed, dt, pose?)` | Resets every joint, then walk/run/idle or a pose: sit, ground, ride, pedal, air, wave, dance (and others in the function) | chaos, cine, fun, game, hero |
+| `W.animate` (~L3169) | `(fig, speed, dt, pose?)` | Resets every joint, then skating/standing (`skatePose` + `skateLegs`, inverse kinematics) or a pose: sit, ground, ride, pedal, air, wave, dance (and others in the function) | chaos, cine, fun, game, hero |
 | `W.mouth` (~L3265) | `(fig, 0..1)` | Talking mouth for cut-scenes | cine |
 | `W.animal` (~L3281) | `(kind, color)` | dog, cat, pigeon, duck | chaos, fun, game |
 | `W.monster` (~L3334) / `W.animateMonster` (~L3564) / `W.monModels` | `(kind)` / `(g, dt, speed)` | Built figment, swapped for a glTF model when `MON_MODELS` has one loaded | camp, fun |
@@ -216,7 +216,7 @@ All inside `create(opts)` unless noted. Ranges from `tools/where.py --toc`.
 | 85-159 | sky | Gradient dome shader (`skyMat`), sun/moon sprites (`discTex`), stars, clouds; `updateSky` keeps them around the camera/player; `resize` |
 | 160-228 | materials | `cssColor`, `windowTextures` (day + night emissive window atlas), `MAT` (walls, plain, terrain, drape, trunk, crown, vc, glow, bulb, pool, signal, prop, tint, wreck, halo; decor + dglow added at ~L636) |
 | 229-415 | ground textures | `TEX` layers and `TL` names, `GU` uniforms, `groundify` shader patch (cache key `cft-ground`), `loadGround` (texture array from `ground-*.jpg`), the wet ground (`WET_PARS`, `WET_COLOR`, `wetify`), `ROAD_STYLE`, `roadStyle`, `AREA`, the `Merge` class, shared primitives |
-| 416-638 | street furniture shapes | `leafShell`, `seg`, `TREE` (4 kinds), `TREE_LO` (LOD stand-ins), `treeKind`, `BUSH`, `FLOWERS`, `SHARED` set, `propGeo`, the decor layer `DECOR` + `DECOR_HP` / `DECOR_HI` / `DECOR_TINTS` |
+| 416-638 | street furniture shapes | `leafShell`, `seg`, `TREE_HI` / `TREE` / `TREE_LO` (4 kinds x 3 levels, grown by [cft-trees](cft-trees.md)), `leafify`, `updateNearTrees`, `treeKind`, `BUSH`, `FLOWERS`, `SHARED` set, `propGeo`, the decor layer `DECOR` + `DECOR_HP` / `DECOR_HI` / `DECOR_TINTS` |
 | 639-881 | colour blocks + cars | `CGW` API, `cgPatch` / `greyify` (shader layer, every world material), `updateColorWaves`, `greyCol`; cars: `CAR_SPEC`, `extrudeSide`, `carShapeX`, `carShape`, `carLights`, `WHEEL`, `PROP` (lamp, bulb, pool, halo, bench, hydrant, bin, box, car, van, LOD cars, signal pole/lamp, banner), `carBody`, `carBox`, `cullGeo`, `CAR_TINT`, `BIG` |
 | 882-963 | flat-shaded geometry | The `Geo` class: flat polygons, triangles, and draped (`dvert` / `dtri` / `dquad` / `dpolygon`) surfaces that follow `groundAt` with a lift, splitting long edges (`maxE`); ground layers (`glayer`, `guv`) and wall attributes (`uv`, `wa`) |
 | 964-977 | state | `W` object, tile/sub-tile collections, grids and buckets, `player`, `cam`, `input`, `ride` |
@@ -361,6 +361,7 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `EXAG` | 1.5 | hill exaggeration |
 | `GS` | 5 m (low 8) | terrain grid; ground mesh and `groundAt` share it |
 | `CELL`, `LCELL`, `BUCKET`, `CH` | 1.5 m, 0.5 m, 25 m, 32 | grid cells, fine road grid, bucket size, chunk size |
+| `PERF.treeR` | 55 / 45 / 36 / 26 / 0 m by quality level | trees nearer than this are drawn with every branch (`updateNearTrees`) |
 | `LOD_R` | 140 m (+20 m hysteresis) | full trees/cars/bushes/small decor only nearer than this |
 | `FLOOR_H`, `WIN_W` | 3.3 m, 3.6 m | storey height and window bay (also assumed by cft-gfx's facade shader) |
 | `KERB_Y` | 0.13 m | pavement height; `standAt` adds the same |

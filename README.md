@@ -125,7 +125,7 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
   boosts; trampolines throw you at coins in the air. A 14th sticker set, **Shenanigans**, is earned by feats only.
 
 **The realism pass** (2026-11-17): realistic people (six and a half heads tall, shaped bodies, faces with irises, lids and lips,
-proper hands and shoes), four kinds of tree (broadleaf, linden, spruce, birch, the odd red maple), bushes and a topiary duck,
+proper hands and shoes), four kinds of tree with real branches and photographed leaves that sway in the wind (broadleaf, linden, spruce, birch, the odd red maple), bushes and a topiary duck,
 real car shapes (hatchbacks, saloons, SUVs, vans, sports cars, buses, the ice cream van) and rounder dogs, cats, pigeons and
 ducks. Still silly: about one passer-by in eleven wears a propeller beanie, a traffic cone, antlers, a rubber-duck ring or
 carries a balloon or a baguette, and about one car in twelve has a giant rubber duck, a sofa or a canoe on its roof. Full
@@ -148,6 +148,8 @@ detail near you, lighter stand-ins further away.
   the sign shows 😈). Clear them out: Tom Hearton's gives **+5 max energy** for good and a free double-double every day; a
   grocery gives **+5 max health** for good and a free snack bag every day (in all up to +100 energy and +150 health; at most
   two outpost fights at a time). Plus gear and a party.
+- **Roller skates:** everybody wears quad skates (two by two wheels) and skates instead of walking: glide, push, lean into
+  the bends. Your boots take the colour of your shoes. They come off on a board or a bike.
 - **Smash things:** bonk or drive into lamps, benches, bins, hydrants (a fountain), mailboxes, trees and parked cars (they
   burn out into wrecks). Coins fall out. Smashed things stay smashed for the rest of the visit and are back next time.
 - **Borrow any parked car:** E next to it ("keys are in it, superstar!"); V parks it at the kerb again. Drive into things to
@@ -492,6 +494,7 @@ theme/assets/cft-rpg.js       the long game: loot, talents, reputation, achievem
 theme/assets/cft-fun.js       street life: monsters + weapons, strangers and sweethearts, street folk and the crown, pranks and chasers,
                               banana peels, trampolines, street events
 theme/assets/cft-ui.js        HUD, dialogue, choices, phone apps, shop/business/home/bank/metro panels, dance-off, quiz, start screen
+theme/assets/cft-trees.js     grows the trees and bushes (branches + leaf cards from leaf-cards.jpg, three levels of detail)
 theme/assets/cft-world.js     the 3D city: tile streaming, buildings, roads, trees, sky, street furniture, parked cars, traffic lights,
                               shop signs, people, traffic, pigeons, monsters' and props' shapes, rides, day/night, minimap
 theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named places (poi layer)

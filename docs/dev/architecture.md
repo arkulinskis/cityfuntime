@@ -78,6 +78,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | # | File | Global | Role | Doc |
 |---|---|---|---|---|
 | 1 | three.min.js | `THREE` | three.js r149 (vendor, never edit) | – |
+| – | cft-trees.js | `CFTTrees` | tree and bush geometry, before cft-world | [cft-trees](modules/cft-trees.md) |
 | 2 | cft-post.js | `CFTPost` | post-processing (exposure, bloom, AO) | [cft-post](modules/cft-post.md) |
 | 3 | cft-gfx.js | `CFTGfx` | wall / roof / PBR materials | [cft-gfx](modules/cft-gfx.md) |
 | 4 | three-gltf.js | `THREE.GLTFLoader` | glTF loader for figment models (vendor) | – |

@@ -43,7 +43,7 @@ internal structure, state, flow, tunables, how to test, how to modify, review ch
 | [cft-content](modules/cft-content.md) — data dictionary | [cft-chaos](modules/cft-chaos.md) — toys, mayhem, flying | [cft-debug](modules/cft-debug.md) — `?debug=1` panel |
 | [cft-tiles](modules/cft-tiles.md) — map tile decoder | [cft-camp](modules/cft-camp.md) — campaign | [cft-addr](modules/cft-addr.md) — start screen address check |
 | [cft-gfx](modules/cft-gfx.md) — materials | [cft-wild](modules/cft-wild.md) — stamina, climbing | |
-| [cft-post](modules/cft-post.md) — post-processing | [cft-aim](modules/cft-aim.md) — shooter, web tether | |
+| [cft-post](modules/cft-post.md) — post-processing; [cft-trees](modules/cft-trees.md) — trees and bushes | [cft-aim](modules/cft-aim.md) — shooter, web tether | |
 | | [cft-color](modules/cft-color.md) — colour blocks | |
 | | [cft-stunt](modules/cft-stunt.md) — car stunts | |
 
