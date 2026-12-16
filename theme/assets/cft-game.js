@@ -2140,50 +2140,50 @@ function mount(root, opts) {
     }
     rt.goalDirty = true;
   }
-  // The mission arrow: a hologram (2026-12-15, the user's reference: "a glowing outlined yellow shaft + blue head"). One quad
-  // with the arrow drawn as a distance field: bright tube outline, faint see-through fill with light running to the tip.
-  // It rolls round its own axis towards the camera, so it never turns into a flat line.
+  // The mission arrow (2026-12-16, the user: "make the arrow more 3d"; before: one flat quad): a solid glassy arrow, a round
+  // gold shaft with ring ridges and a blue cone, lit from above with a hot rim, light running up it towards the tip. It is
+  // drawn over the city (no depth test), so its two convex halves are sorted by hand: the one further away first. The nose
+  // lifts when it points away from you and dips when it points at you, so you always see its length and not its back end.
   const holoT = { value: 0 };
   function makeArrow() {
     const THREE = W.THREE, g = new THREE.Group();
-    const mat = new THREE.ShaderMaterial({ uniforms: { t: holoT }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 p; uniform float t;
-        float box(vec2 q, vec2 b) { vec2 d = abs(q) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
-        float tri(vec2 q) {   // the head: tip at z = -1, base at z = -0.28, half width 0.4
-          q.x = abs(q.x); q.y += 1.0; vec2 e = vec2(0.4, 0.72);
-          vec2 a = q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0), b = q - vec2(clamp(q.x, 0.0, e.x), e.y);
-          float s = (q.x * e.y - q.y * e.x < 0.0 && q.y < e.y) ? -1.0 : 1.0;
-          return s * sqrt(min(dot(a, a), dot(b, b)));
-        }
+    const mat = (c0, c1) => new THREE.ShaderMaterial({ uniforms: { t: holoT, c0: { value: new THREE.Color(c0) }, c1: { value: new THREE.Color(c1) } }, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec3 vV; varying vec3 vW; void main() { vP = position; vN = normalize(normalMatrix * normal); vW = normalize(mat3(modelMatrix) * normal); vec4 m = modelViewMatrix * vec4(position, 1.0); vV = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+      fragmentShader: `varying vec3 vN; varying vec3 vP; varying vec3 vV; varying vec3 vW; uniform vec3 c0, c1; uniform float t;
         void main() {
-          float ds = box(p - vec2(0.0, 0.3), vec2(0.135, 0.5)) - 0.02, dh = tri(p) - 0.025;
-          bool head = dh < ds;
-          float d = min(ds, dh);
-          vec3 c = head ? vec3(0.24, 0.5, 1.0) : vec3(1.0, 0.76, 0.16);
-          float line = smoothstep(0.034, 0.012, abs(d)), glow = exp(-max(d, 0.0) * 13.0) * step(0.0, d) * 0.42;
-          float run = smoothstep(0.75, 1.0, fract(p.y * 1.4 + t * 1.3)), scan = 0.5 + 0.5 * sin(p.y * 70.0 + t * 4.0);
-          float fill = step(d, 0.0) * (0.34 + 0.3 * run + 0.06 * scan);
-          gl_FragColor = vec4(c * (1.0 + line * 0.55) + line * 0.28, clamp(line + fill + glow, 0.0, 0.97));
+          vec3 n = normalize(vN), v = normalize(vV); float f = 1.0 - max(dot(n, v), 0.0);
+          float sky = 0.5 + 0.5 * normalize(vW).y;                                     // bright on top, deep underneath: it has a body
+          vec3 h = normalize(v + normalize(vec3(-0.45, 0.8, 0.5)));
+          float spec = pow(max(dot(n, h), 0.0), 60.0) + 0.35 * pow(max(dot(n, h), 0.0), 9.0);
+          float run = (1.0 - smoothstep(0.0, 0.6, abs(fract(vP.z * 1.15 + t * 1.1) - 0.5) * 2.0));   // light running to the tip (-z), soft on both sides
+          vec3 c = mix(c1, c0, smoothstep(0.12, 0.85, sky)) * (0.62 + 0.62 * sky);
+          c += c0 * run * 0.5 + c0 * pow(f, 2.4) * 1.15 + vec3(1.0) * (spec * 0.85 + pow(f, 6.0) * 0.35);
+          gl_FragColor = vec4(c, 0.97);
         }` });
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.5).rotateX(-Math.PI / 2), mat);
-    q.renderOrder = 10; q.frustumCulled = false;
-    g.add(q); g.userData.q = q;
-    g.scale.setScalar(0.95);
+    // the shaft: turned on a lathe (a rounded end, three ridges), the head: a fat cone with a rounded rim and nose
+    const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg).rotateX(-Math.PI / 2);
+    const shaft = new THREE.Mesh(lathe([[0, -0.82], [0.07, -0.815], [0.115, -0.79], [0.14, -0.74], [0.14, -0.62], [0.158, -0.60], [0.158, -0.56], [0.14, -0.54], [0.14, -0.42], [0.158, -0.40], [0.158, -0.36], [0.14, -0.34], [0.14, 0.3]], 28), mat(0xffcf3a, 0xc96a00));
+    const head = new THREE.Mesh(lathe([[0, 0.2], [0.33, 0.2], [0.385, 0.215], [0.405, 0.25], [0.395, 0.295], [0.04, 1.0], [0.02, 1.025], [0, 1.03]], 32), mat(0x4f9dff, 0x1230b8));
+    for (const m of [shaft, head]) { m.frustumCulled = false; m.castShadow = false; g.add(m); }
+    g.rotation.order = 'YXZ';
+    g.userData = { shaft, head, tilt: 0 };
     W.scene.add(g);
     rt.arrow = g;
   }
   function updateArrow() {
     if (!rt.arrow) makeArrow();
-    const p = P(), g = rt.goal;
-    rt.arrow.visible = !!g;
+    const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
+    a.visible = !!g;
     if (!g) return;
-    rt.arrow.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 0.9 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 4) * 0.06, p.z);
-    rt.arrow.rotation.y = Math.atan2(-(g.x - p.x), -(g.z - p.z));
-    { // roll towards the camera (its direction in the arrow's own space)
-      const a = rt.arrow, c = W.camera.position, dx = c.x - a.position.x, dz = c.z - a.position.z, r = a.rotation.y;
-      a.userData.q.rotation.z = -Math.atan2(dx * Math.cos(r) - dz * Math.sin(r), Math.max(0.2, c.y - a.position.y)) * 0.85;
-    }
+    const push = 0.5 + 0.5 * Math.sin(rt.t * 4), yaw = Math.atan2(-(g.x - p.x), -(g.z - p.z)), fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // it nudges forward: "this way"
+    a.position.set(p.x + fx * push * 0.16, p.y + (W.ride().mode === 'drive' ? 3.3 : 1.05 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 2) * 0.04, p.z + fz * push * 0.16);
+    const c = W.camera.position, dx = a.position.x - c.x, dy = a.position.y - c.y, dz = a.position.z - c.z, L = Math.hypot(dx, dy, dz) || 1;
+    const away = (dx * fx + dz * fz) / L;   // 1 = points away from the camera, -1 = at it
+    u.tilt += (away * 0.62 - u.tilt) * 0.15;
+    a.rotation.set(u.tilt, yaw, Math.sin(rt.t * 2.3) * 0.05);
+    const s = (W.ride().mode === 'drive' ? 0.92 : 0.76) + 0.05 * push; a.scale.set(s * (1.03 - 0.06 * push), s * (1.03 - 0.06 * push), s);
+    const near = away * Math.cos(u.tilt) + dy / L * Math.sin(u.tilt) < 0;   // the head is the nearer half
+    u.shaft.renderOrder = near ? 10 : 11; u.head.renderOrder = near ? 11 : 10;
     g.d = Math.hypot(g.x - p.x, g.z - p.z);
   }
   function currentGoal() {

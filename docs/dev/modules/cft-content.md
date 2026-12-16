@@ -455,3 +455,7 @@ Area flags for content in update sections: `--fun` (weapons, monsters, street fo
 Besides `file g age kid tone h crowd`: `hc` hair colour, `tc` top colour, `lh` long hair, `fb` facial hair, `gl` glasses
 (generated from `tools/cast_models/mpfb/crowd_looks.py` `meta` by `build.py --crowd-manifest`, no Blender needed).
 cft-world `W.crowdFor` uses them to match a named look to the closest townsperson.
+
+## `D.TUNE.drive` (2026-12-16)
+
+Steering knobs read by cft-world (`DRIVE`); see [balance.md](../balance.md).

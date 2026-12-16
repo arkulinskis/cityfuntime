@@ -264,3 +264,7 @@ Pitfalls:
 
 ## 2026-11-27: banners in the fever dream
 `U.banner` drops `DREAM_QUIET` kinds (ach, level, boro, done) and "Discovered" banners while `G.dreaming()`.
+
+## Crazy hair (2026-12-16)
+
+`U.lookEditor` has a "Crazy hair" row (`data-wild`): Surprise me, the 12 names from `W.WILD_HAIR`, or None. Saved as `look.wild`.

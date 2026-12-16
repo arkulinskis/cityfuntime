@@ -267,7 +267,7 @@ pedestrians move along these as **agents** `{sg, dir: ±1, t (metres along), off
 `segPoint`.
 
 **Grids** (chunked typed arrays, `CH` = 32 cells per chunk side, key `ckey`): `hchunks` (Float32, building top height,
-`CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.5 m), `pchunks` (pavement
+`CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.5 m), `cchunks` (surface of streets with cars, `LCELL`: it beats the pavement, a footpath does not), `pchunks` (pavement
 band mask, `LCELL`), `nodes` (terrain heights per `GS` grid node, 5 m high / 8 m low). **Buckets** (25 m cells, key
 `bkey`): `buckets` (solid buildings), `nameBuckets`, `segBuckets`, `bridgeBuckets`, `propBuckets` (smashables),
 `carBuckets` (parked and loose cars). `snodes` (4 m cells) holds street-corner nodes; `sigList` the nodes with lights.
@@ -373,7 +373,7 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `HN_PLATE`, `HN_MAX` | 0.3 m, 360 | house-number plate height, plates per sub-tile (`houseNumbers`) |
 | `CG_N`, `CGW.BLOCK` | 48, 2000 m | colour-block texture size (96 km), block size |
 | `KID_H` | 0.78 | look height under which a person is a child (compares `look.h`, before `CHAR_K`) |
-| `CHAR_K`, `CAM_DIST` | 0.7, 5.625 | character size (2026-11-28): `W.person`, `W.animal`, the small rides (`SMALL_RIDE`), cft-fun figments and cft-chaos critters are drawn at `CHAR_K`; `W.CHAR_K` / `W.charH(h)` for heights in other modules (eyes = `W.charH(1.6)`). `CAM_DIST` = the follow camera's default distance |
+| `CHAR_K`, `CAM_DIST` | 0.77 (0.7 until 2026-12-16), 5.625 | character size (2026-11-28): `W.person`, `W.animal`, the small rides (`SMALL_RIDE`), cft-fun figments and cft-chaos critters are drawn at `CHAR_K`; `W.CHAR_K` / `W.charH(h)` for heights in other modules (eyes = `W.charH(1.6)`). `CAM_DIST` = the follow camera's default distance |
 | `SHADOW` | 4096 / 2048 | shadow map size |
 | `cam` defaults | pitch 0.32, dist `CAM_DIST` | state section; target at `1.6 * CHAR_K` on foot; cars keep the old 7.5 x 1.35 view; show-off 3.4 and aim 3.6 x `CHAR_K` in `updateCamera` |
 | `SKY`, `SKY_TOP`, `LIGHT` | key-hour tables | `W.setClock` |
@@ -474,7 +474,7 @@ What to look at:
 - **Shader cache keys**: `groundify` uses `cft-ground`, `greyify` appends
   `|cftgrey:<channel>`. Two materials with different patches and the same key share one program.
 - **Duplicated geometry rules that must stay in sync**: the road lift drawn in `buildSub` (`st.y + 0.03 + bridge 0.006`)
-  and `roadLiftCm`; pavement band widths (2.0 m residential / 2.6 m other) in `registerSub` (pchunks) and `buildSub`;
+  and `roadLiftCm`; pavement band widths in `paveW` (2.0 m residential / 2.6 m other), shapes in [cft-streets](cft-streets.md) through `streetPlan`, drawn by `layPavements`;
   the gable ridge choice in `gable` and `gableRise`; `FLOOR_H` / `WIN_W` and cft-gfx's facade grid. Breaking one gives
   "legs in the ground" or sinking into roofs (both were real bugs, see SKILL.md).
 - **Determinism**: `layProps`, `layDecor`, `plantTrees` and made-up shop seeds are hashed from tile x/y and sub-tile index
@@ -591,3 +591,18 @@ The user's reference was a photoreal rainy evening. High and Medium quality only
   Blender shapes from `props.glb` into `PROP` / `DECOR`; the boxes are stand-ins. `bevelBox` rounds the coded decor.
 - **Quality**: `quality: 'medium'` = high without mirror reflections, fewer drops, 1:1 pixels. `?gfx=low|medium|high` in the
   address tries a level without saving it.
+
+## Cars, steering, web pose, hair and air (2026-12-16)
+
+- **Cars**: `loadCars` reads `cars.glb` (High and Medium). `dressCar` puts body, lights, wheels and a headlamp beam on traffic,
+  your ride and loose cars; `W.rollCar` spins and steers the wheels and leans the body. Until the file is there (and on Low)
+  the coded cars stay.
+- **Parked cars** are instanced per sub-tile. `carsNear` draws those within `CAR_NEAR` (34 m) with the Blender model in a
+  second, short list (`im.userData.hi`, at most `CAR_MAX`) and scales them to 0 in the full list. Anything that changes a
+  parked car's matrix must go through `setInstance`, which calls `carsBack` first.
+- **Steering** (`DRIVE`, knobs `D.TUNE.drive`): the keys move `player.steer` towards full lock, speed makes it slower and
+  weaker, and `player.yawRate` eases the turn. The handbrake multiplies it (`drift`) and moves the wheel `flick` times faster.
+- **Web pose**: in `updatePlayer`, while `W.tether` is set the thighs go to 90 degrees from the torso and 120 degrees apart on a
+  spring (`webK` in the body's `userData`); the web hand alternates. `--aim` measures the angles.
+- **Hair**: `wearHair` hangs a cft-hair style on the head; `syncModels` swings it.
+- **Air**: `updateAir` and `wheelDust` feed cft-air; `W.haze` also pulls `scene.fog` closer.

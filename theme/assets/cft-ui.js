@@ -695,6 +695,7 @@ function create(G, root) {
     const sw = (name, list, key) => '<div class="cft-sw" data-sw="' + key + '"><span>' + name + '</span>' + list.map((c, k) => '<button type="button" style="background:' + c + '" data-c="' + c + '" class="' + (c === toHex(cur[key]) ? 'on' : '') + '" aria-label="' + name + ' ' + (k + 1) + '"></button>').join('') + '</div>';
     const ov = overlay('<div class="cft-card cft-look"><h3>🪞 Your look</h3>' + castPick(cur) + sw('Skin', SKIN, 'skin') + sw('Hair', HAIR, 'hair') + sw('Shirt', SHIRT, 'shirt') +
       '<div class="cft-sw cft-styles" data-styles><span>Style</span>' + STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (k === cur.style ? 'on' : '') + '" data-style="' + k + '">' + n + '</button>').join('') + '</div>' +
+      ((W.WILD_HAIR || []).length ? '<div class="cft-sw cft-styles" data-wilds><span>Crazy hair</span>' + [[-2, 'Surprise me']].concat(W.WILD_HAIR.map((n, k) => [k, n]), [[-1, 'None']]).map(([k, n]) => '<button type="button" class="cft-chipb ' + (k === (cur.wild == null ? -2 : cur.wild) ? 'on' : '') + '" data-wild="' + k + '">' + n + '</button>').join('') + '</div>' : '') +
       '<div class="cft-row"><label class="cft-check"><input type="checkbox" data-flag="glasses" ' + (cur.glasses ? 'checked' : '') + '> Glasses</label><label class="cft-check"><input type="checkbox" data-flag="beard" ' + (cur.beard ? 'checked' : '') + '> Beard</label>' +
       '<label class="cft-check"><input type="checkbox" data-flag="pack" ' + (cur.pack !== false ? 'checked' : '') + '> Backpack</label></div>' +
       '<p class="muted small">Outfits, shoes and headphones from the shops show on you too. An outfit sets your shirt colour.</p>' +
@@ -714,6 +715,7 @@ function create(G, root) {
         return;
       }
       if (c) { const row = c.closest('[data-sw]'); row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === c)); cur[row.dataset.sw] = hexN(c.dataset.c); apply(); }
+      else if (e.target.closest('[data-wild]')) { const w = e.target.closest('[data-wild]'), k = +w.dataset.wild; ov.el.querySelectorAll('[data-wild]').forEach(x => x.classList.toggle('on', x === w)); if (k === -2) delete cur.wild; else cur.wild = k; apply(); }
       else if (st) { ov.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === st)); cur.style = +st.dataset.style; apply(); }
       else if (e.target.closest('[data-x]')) ov.close();
     });

@@ -499,3 +499,8 @@ realistic townsperson (`W.crowdFor(look, type, { match: true })`, see cft-world)
 `W.realPerson(look, 'kid')`; the crew bosses (turf scenes, the chase) with `W.realPerson`.
 
 `G.dreaming()` (2026-11-27): true during the opening's fever dream; `doSave` writes nothing then (see cft-camp).
+
+## The 3D arrow (2026-12-16)
+
+`makeArrow` turns a gold shaft and a blue cone on a lathe. They draw over the city without a depth test, so `updateArrow` sorts the
+two by hand (`renderOrder`) and tilts the arrow so you always see its length. On foot it is 0.76 scale, in a car 0.92.

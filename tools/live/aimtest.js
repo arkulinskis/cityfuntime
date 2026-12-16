@@ -119,6 +119,16 @@ window.__aimOut = []; window.__aimDone = false;
       for (let i = 0; i < 20; i++) sim(1);
       ok(Math.hypot(setup.mx - pp.x, setup.mz - pp.z) > 1.8 && !W.player.climb, 'after the cut you fall instead of reaching the wall (' + dA.toFixed(1) + ' m when cut)');
       sim(40);
+      // the split on the web (2026-12-16): thighs 90 degrees to the torso, 120 degrees apart; folded away when the web ends
+      { const T3 = W.THREE, V = () => new T3.Vector3(), f = W.player.face, far = { x: pp.x - Math.sin(f) * 80, y: pp.y + 40, z: pp.z - Math.cos(f) * 80, v0: 5, acc: 0, max: 5, life: 99, t: 0 };
+        W.teleport(setup.sx, setup.sz); sim(3); let u = null; W.avatar.traverse(o => { if (o.userData && o.userData.legL) u = o.userData; });
+        pp.y += 3; for (let i = 0; i < 40; i++) { W.tether = far; sim(1); }
+        W.avatar.updateMatrixWorld(true);
+        const leg = k => u['knee' + k].getWorldPosition(V()).sub(u['leg' + k].getWorldPosition(V())).normalize(), up = V().set(0, 1, 0).transformDirection(u.body.matrixWorld), L = leg('L'), R = leg('R'), deg = c => Math.round(Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI);
+        const a = [deg(L.dot(R)), deg(L.dot(up)), deg(R.dot(up))];
+        W.tether = null; sim(60);
+        ok(Math.abs(a[0] - 120) < 6 && Math.abs(a[1] - 90) < 14 && Math.abs(a[2] - 90) < 14 && !u.webK, 'swinging on the web: legs ' + a[0] + ' deg apart, ' + a[1] + ' / ' + a[2] + ' deg to the torso, then folded away');
+        W.player.climb = null; }
       // climbing: Space jumps off the building, Shift + Space jumps up it
       const grab = () => { W.teleport(setup.mx + setup.nx * 0.6, setup.mz + setup.nz * 0.6); sim(2); pp.y += 2.5; W.player.grounded = false; W.player.vy = 0; W.player.climb = { nx: setup.nx, nz: setup.nz, t: 0, lost: 0 }; faceTo(setup.mx, setup.mz); W.input.f = 1; sim(3); };
       if (G.wild) G.wild.stam = D.TUNE.wild.stamMax;

@@ -67,7 +67,7 @@ Fields written at runtime: `CFT._last`, `CFT._t` (push debounce), `CFT.lastSync`
 **`ALL` — the engine load order** (~L38; each waits for the previous):
 
 ```
-three.min.js, cft-post.js, cft-gfx.js, three-gltf.js, cft-content.js, cft-tiles.js, cft-trees.js, cft-world.js, cft-ui.js,
+three.min.js, cft-post.js, cft-gfx.js, cft-air.js, cft-hair.js, three-gltf.js, cft-content.js, cft-tiles.js, cft-trees.js, cft-world.js, cft-ui.js,
 cft-fun.js, cft-rpg.js, cft-hero.js, cft-chaos.js, cft-camp.js, cft-wild.js, cft-aim.js, cft-color.js,
 cft-stunt.js, cft-vo.js, cft-cine.js, cft-debug.js, cft-game.js
 ```
@@ -147,4 +147,4 @@ The harness fake answers `tile_archive`, `tile_backup`, `get_balance`, `admin_ba
 - [ ] `python tools/assets.py` run; `python tools/check.py` passes; `ui_test.py` for page changes.
 
 ## 2026-11-27
-`ALL` loads `cft-addr.js` (the start screen's address check, [cft-addr](cft-addr.md)) after `cft-tiles.js`.
+`ALL` loads `cft-addr.js` (the start screen's address check, [cft-addr](cft-addr.md)) after `cft-tiles.js`, then `cft-streets.js` (pavement shapes, [cft-streets](cft-streets.md)).

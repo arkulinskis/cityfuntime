@@ -20,7 +20,7 @@
 'use strict';
 
 const CELL = 1.5, CH = 32, BUCKET = 25;
-const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140;
+const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140, CALM_R = 280;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
 const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 };
@@ -53,6 +53,8 @@ function create(opts) {
   if (POST) canvas.classList.add('cft-post');
   // high quality: detailed procedural materials + sky reflections (cft-gfx.js)
   const GFX = !LOW && window.CFTGfx ? window.CFTGfx.create(THREE, renderer) : null;
+  const CAR_NEAR = 34, CAR_MAX = 24;   // parked cars with the full model: metres, and the most per kind and sub-tile
+  let AIR = null;   // the air: dust, fog banks, puffs (cft-air.js; made with the weather, below)
   const scene = new THREE.Scene();
   const skyCol = new THREE.Color(0xaecde9);
   scene.background = skyCol.clone();
@@ -228,6 +230,7 @@ function create(opts) {
     // shared by tinted and untinted instances would draw every parked car white
     prop: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),
     tint: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),
+    car: GFX ? GFX.pbr({ car: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }),   // parked cars: only the paint (class 1) takes the instance's colour
     // a soft glow around every street-lamp head at night (additive, so it reads as bloom without post-processing)
     wreck: new THREE.MeshLambertMaterial({ color: 0x2b2a2e }),
     halo: new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
@@ -409,7 +412,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 		// photo repeated edge to edge
 		if (L == 6) {
 			float w = gvn(vGUV * 0.07 + 2.3) * 0.55 + gvn(vGUV * 0.23 + 5.1) * 0.3 + gvn(vGUV * 0.9 + 8.7) * 0.15;
-			float weeds = smoothstep(0.46, 0.68, w), dirt = smoothstep(0.42, 0.24, w);
+			float weeds = smoothstep(0.46, 0.68, w), dirt = (1.0 - smoothstep(0.24, 0.42, w));
 			vec3 gt = texture(groundTex, vec3(vGUV * gScale[2], 2.0)).rgb / gMean[2];
 			vec3 dt = texture(groundTex, vec3(vGUV * gScale[5] * 0.8, 5.0)).rgb / gMean[5];
 			t = mix(t, gMean[6] * gt, weeds * 0.85);
@@ -890,7 +893,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
-  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['tint', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
+  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
   let cgOx = 0, cgOz = 0;
@@ -1049,6 +1052,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // car = three body styles (hatchback, saloon, SUV: e.sp says which), van = a panel van.
     car: ['hatch', 'sedan', 'suv'].map(k => carGeo(m => carBody(m, k))),
     van: carGeo(m => carBody(m, 'van')),
+    // the modelled cars (cars.glb, loadCars) stand right around you; until they are in, the coded shapes do
+    carHi: ['hatch', 'sedan', 'suv'].map(() => shared(new THREE.BufferGeometry())), vanHi: shared(new THREE.BufferGeometry()),
     carLo: ['hatch', 'sedan', 'suv'].map(k => carGeo(m => carBox(m, CAR_SPEC[k], 0xffffff))),
     vanLo: carGeo(m => carBox(m, CAR_SPEC.van, 0xffffff)),
     sigPole: propGeo(m => { m.add(CYL, 0x33373f, 0, 2.0, 0, 0, 0, 0, 0.18, 4.0, 0.18); m.box(0.54, 1.56, 0.36, 0x1f2229, 0, 4.2, 0); m.box(0.7, 0.08, 0.5, 0xf2b134, 0, 5.02, 0); m.add(CYL, 0x1f2229, 0, 0.14, 0, 0, 0, 0, 0.44, 0.28, 0.44); }),
@@ -1300,13 +1305,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   let origin = null, gen = 0;
   const tiles = new Map();
   let allSubs = [], inflight = 0;
-  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
+  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), cchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
   const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, grounded: true, face: 0, phase: 0, speed: 0, heading: 0, moved: 0, footMoved: 0, slope: 0, pitch: 0 };
   // Character size (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel bigger"):
   // people (W.person), animals (W.animal), figments (cft-fun spawnMonster) and the small rides (skateboard, scooter,
   // bike, moped) are drawn at CHAR_K; the follow camera, speech bubbles, name tags and shot heights follow it.
+  // 2026-12-16: 0.7 -> 0.77 (the user: "increase characters size by 10%, too small compared to real life").
   // Cars, buildings, streets and MEGA figments keep their size. Gameplay distances (speed, reach, radius) are in metres.
-  const CHAR_K = 0.7, CAM_DIST = 7.5 * 0.75;
+  const CHAR_K = 0.77, CAM_DIST = 7.5 * 0.75;
   W.CHAR_K = CHAR_K;
   W.CAR_K = CAR_K;
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
@@ -1888,7 +1894,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const [d, s] of near) {
       if (d < SHOW_R) {
         if (performance.now() - t0 > bud) continue;
-        if (!s.reg) registerSub(s);
+        if (!s.reg) { registerSub(s); if (d > CALM_R && performance.now() - t0 > bud) continue; }
+        // further out, data, street plan and 3D each get their own frame when they are slow (2026-12-16); near you (and on
+        // the loading screen, which waits for 260 m) it all happens at once
+        if (!s.group && !s.plan && !LOW && terrainReady(s, true)) { streetPlan(s); if (d > CALM_R && performance.now() - t0 > bud) continue; }
         if (!s.group && terrainReady(s, true)) { const b0 = performance.now(); safeBuild(s); W.stats.builds++; W.stats.buildMs += performance.now() - b0; W.stats.maxMs = Math.max(W.stats.maxMs, performance.now() - b0); }
       } else if (d > HIDE_R && s.group) dropSub(s);
     }
@@ -1896,6 +1905,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!busy) for (const t of tiles.values()) {
       if (t.state === 'ready') continue;
       if (Math.hypot(Math.max(t.ox - px, 0, px - t.ox - M), Math.max(t.oz - pz, 0, pz - t.oz - M)) < SHOW_R) { busy = true; break; }
+    }
+    // all built: sub-tiles at the edge of the map that was loaded back then get their pavements joined to the map next door
+    if (!busy && !LOW && !boro.stale.size) for (const [d, s] of near) {
+      if (d >= SHOW_R) break;
+      if (s.openTiles && s.group && openTiles(s) < s.openTiles) { boro.stale.add(s); break; }
     }
   }
   // A sub-tile whose map data breaks the builder (a bad polygon, NaN heights) still gets its ground, so it is never a hole
@@ -1971,11 +1985,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const roadLiftCm = rd => Math.max(1, Math.round((roadStyle(rd.t).y + 0.03 + (rd.br ? 0.006 : 0)) * 100));
   // pavements (the raised strips with a kerb along streets with cars, drawn KERB_Y above the ground in buildSub): people
   // standing on them stand on top, not 13 cm into them (2026-11-18, "legs in the ground")
-  const paveAt = (x, z) => { if (LOW) return 0; const i = Math.floor(x / LCELL), j = Math.floor(z / LCELL), a = pchunks.get(ckey(i, j)); return a && a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] && !roadLift(x, z) ? 1 : 0; };   // fine grid (LCELL) like the road surface
+  const fineCell = (map, x, z) => { const i = Math.floor(x / LCELL), j = Math.floor(z / LCELL), a = map.get(ckey(i, j)); return a ? a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] : 0; };
+  // cchunks = the surface of streets with cars only: it cuts the pavement, a mapped footpath doesn't (2026-12-16)
+  const onStreet = (x, z) => fineCell(cchunks, x, z);
+  const paveAt = (x, z) => LOW ? 0 : fineCell(pchunks, x, z) && !onStreet(x, z) ? 1 : 0;   // fine grid (LCELL) like the road surface
   // KERB_Y = how high the pavement sits above the ground (13 cm until 2026-11-24, then 20 cm: the user wanted higher
   // sidewalks with a proper kerb). Everything standing on a pavement uses standAt, so feet stay on top of it.
   const KERB_Y = 0.2;
-  const standAt = (x, z) => { const r = roadLift(x, z); return groundAt(x, z) + (r || (paveAt(x, z) ? KERB_Y : 0)); };
+  const standAt = (x, z) => groundAt(x, z) + (paveAt(x, z) ? KERB_Y : roadLift(x, z));
   W.standAt = standAt; W.paveAt = paveAt;
   function rasterize(rings, fn, cell) {
     const CELL_ = cell || CELL;
@@ -2018,6 +2035,86 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return inside;
   }
 
+  // ---------------------------------------------------------------- streets: roads first, then where pavements meet them
+  const paveW = t => t === 'residential' ? 2.0 : 2.6;
+  // The roads of one sub-tile (positions, walking segments, footing grids). Separate from registerSub because a sub-tile's
+  // pavements depend on the streets next door.
+  function regRoads(s) {
+    if (s.roads) return;
+    const { ox, oz, s: k } = s.tile, r = s.rec;
+    const conv = p => { const o = new Array(p.length); for (let i = 0; i < p.length; i += 2) { o[i] = ox + p[i] * k; o[i + 1] = oz + p[i + 1] * k; } return o; };
+    s.roads = r.r.map(rd => ({ t: rd.t, w: rd.w, k: rd.k, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }));
+    s.walk = []; s.walkLen = 0;
+    for (const rd of s.roads) {
+      const p = rd.p, hw = rd.w / 2 + 0.4;
+      if (rd.br) rd.deck = deckFn(rd);
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
+        if (L < 0.01) continue;
+        if (rd.br) addToBuckets(bridgeBuckets, Math.min(x1, x2) - hw, Math.min(z1, z2) - hw, Math.max(x1, x2) + hw, Math.max(z1, z2) + hw, { x1, z1, x2, z2, hw: rd.w / 2, fn: rd.deck });
+        if (rd.k) {
+          s.walkLen += L;
+          const sg = { x1, z1, x2, z2, L, w: rd.w, t: rd.t, car: CAR.has(rd.t) && rd.w >= 5, acc: s.walkLen, br: rd.br ? 1 : 0 };
+          s.walk.push(sg);
+          addToBuckets(segBuckets, x1, z1, x1, z1, sg);
+          addToBuckets(segBuckets, x2, z2, x2, z2, sg);
+        }
+        const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
+        rasterize([[x1 + nx * hw, z1 + nz * hw, x2 + nx * hw, z2 + nz * hw, x2 - nx * hw, z2 - nz * hw, x1 - nx * hw, z1 - nz * hw]],
+          (i, j) => gridSet(rchunks, Uint8Array, i, j, 1));
+        if (CAR.has(rd.t)) { const dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]], (i, j) => gridSet(cchunks, Uint8Array, i, j, 1), LCELL); }
+        { const lc = roadLiftCm(rd), dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]],
+          (i, j) => gridSet(lchunks, Uint8Array, i, j, lc), LCELL); }   // the drawn lift in cm on a finer grid (the drawn width, not hw): standAt
+        if (!LOW && !rd.br && CAR.has(rd.t) && rd.t !== 'service' && rd.t !== 'track') { // the same pavement bands buildSub draws
+          const a = rd.w / 2, b = a + (paveW(rd.t));
+          for (const sd of [1, -1]) rasterize([[x1 + nx * a * sd, z1 + nz * a * sd, x2 + nx * a * sd, z2 + nz * a * sd, x2 + nx * b * sd, z2 + nz * b * sd, x1 + nx * b * sd, z1 + nz * b * sd]],
+            (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);
+        }
+      }
+      if (LOW || rd.br || !CAR.has(rd.t)) { // the round joints buildSub draws at every bend and end (disk): part of the road surface too (streets: streetPlan)
+        const lc = roadLiftCm(rd), dw = rd.w / 2;
+        for (let i = 0; i + 1 < p.length; i += 2) { const ring = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ring.push(p[i] + Math.cos(a) * dw, p[i + 1] + Math.sin(a) * dw); } rasterize([ring], (ii, jj) => gridSet(lchunks, Uint8Array, ii, jj, lc), LCELL); }
+      }
+    }
+  }
+  function boxOf(p, b) { for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; }
+  function roadBox(s) { // metres around every road of a sub-tile (they can reach well outside it)
+    if (!s.rbox) { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const rd of s.rec.r) boxOf(rd.p, b); s.rbox = [s.tile.ox + b[0] * s.tile.s, s.tile.oz + b[1] * s.tile.s, s.tile.ox + b[2] * s.tile.s, s.tile.oz + b[3] * s.tile.s]; }
+    return s.rbox;
+  }
+  const apart = (a, b, m) => a[0] > b[2] + m || a[2] < b[0] - m || a[1] > b[3] + m || a[3] < b[1] - m;
+  // Pavements, kerbs and corners of a sub-tile (cft-streets.js), worked out with the streets around it, so it all meets at
+  // the border. surfaces = true: only what feet need (raised footpaths, joints), before the hills are in.
+  function streetPlan(s, surfaces) {
+    const box = roadBox(s), list = [];
+    if (s.rec.r.length) for (const q of allSubs) {
+      if (!q.rec.r.length || apart(roadBox(q), box, 30)) continue;
+      regRoads(q);
+      q.roads.forEach((rd, id) => {
+        if (q !== s && apart(rd.box || (rd.box = boxOf(rd.p, [Infinity, Infinity, -Infinity, -Infinity])), box, 30)) return;
+        const car = CAR.has(rd.t);
+        if (!car && (rd.br || roadStyle(rd.t) !== ROAD_STYLE.footway)) return;
+        list.push({ id, uid: q.tile.k + ':' + q.idx, own: q === s, p: rd.p, w: rd.w, t: rd.t, cut: car, paved: car && !rd.br && rd.t !== 'service' && rd.t !== 'track', pw: paveW(rd.t), foot: !car,
+          gap: rd.br ? (x, z) => rd.deck(x, z) - groundAt(x, z) : null });
+      });
+    }
+    if (surfaces && !list.some(q => q.gap)) surfaces = false;   // no bridge near: the hills don't matter, so this plan is the one buildSub draws
+    const pl = window.CFTStreets.plan(list, { step: GS, surfaces });
+    for (const q of pl.paves) if (q.kind !== 'band') rasterize([q.poly], (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);   // bands: regRoads
+    for (const q of pl.joints.concat(pl.fillets || [])) { const lc = roadLiftCm(q.road); rasterize([q.poly], (i, j) => { gridSet(cchunks, Uint8Array, i, j, 1); gridSet(lchunks, Uint8Array, i, j, lc); }, LCELL); }
+    s.openTiles = openTiles(s);
+    if (!surfaces) s.plan = pl;
+    return pl;
+  }
+  // how many map tiles next to this sub-tile are not loaded yet: when one arrives, the sub-tile is rebuilt so that streets
+  // crossing the border get their pavements joined (pumpTiles)
+  function openTiles(s) {
+    const n = TM.SUB, i = s.idx % n, j = Math.floor(s.idx / n), dx = i === 0 ? -1 : i === n - 1 ? 1 : 0, dy = j === 0 ? -1 : j === n - 1 ? 1 : 0;
+    let c = 0;
+    for (const [a, b] of dx && dy ? [[dx, 0], [0, dy], [dx, dy]] : dx || dy ? [[dx, dy]] : []) { const t = tiles.get(TM.key(s.tile.x + a, s.tile.y + b)); if (!t || t.state !== 'ready') c++; }
+    return c;
+  }
+
   // ---------------------------------------------------------------- sub-tile: data
   function registerSub(s) {
     const { ox, oz, s: k } = s.tile, r = s.rec;
@@ -2038,38 +2135,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       return bd;
     });
-    s.roads = r.r.map(rd => ({ t: rd.t, w: rd.w, k: rd.k, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }));
-    s.walk = []; s.walkLen = 0;
-    for (const rd of s.roads) {
-      const p = rd.p, hw = rd.w / 2 + 0.4;
-      if (rd.br) rd.deck = deckFn(rd);
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
-        if (L < 0.01) continue;
-        if (rd.br) addToBuckets(bridgeBuckets, Math.min(x1, x2) - hw, Math.min(z1, z2) - hw, Math.max(x1, x2) + hw, Math.max(z1, z2) + hw, { x1, z1, x2, z2, hw: rd.w / 2, fn: rd.deck });
-        if (rd.k) {
-          s.walkLen += L;
-          const sg = { x1, z1, x2, z2, L, w: rd.w, t: rd.t, car: CAR.has(rd.t) && rd.w >= 5, acc: s.walkLen, br: rd.br ? 1 : 0 };
-          s.walk.push(sg);
-          addToBuckets(segBuckets, x1, z1, x1, z1, sg);
-          addToBuckets(segBuckets, x2, z2, x2, z2, sg);
-        }
-        const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
-        rasterize([[x1 + nx * hw, z1 + nz * hw, x2 + nx * hw, z2 + nz * hw, x2 - nx * hw, z2 - nz * hw, x1 - nx * hw, z1 - nz * hw]],
-          (i, j) => gridSet(rchunks, Uint8Array, i, j, 1));
-        { const lc = roadLiftCm(rd), dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]],
-          (i, j) => gridSet(lchunks, Uint8Array, i, j, lc), LCELL); }   // the drawn lift in cm on a finer grid (the drawn width, not hw): standAt
-        if (!LOW && !rd.br && CAR.has(rd.t) && rd.t !== 'service' && rd.t !== 'track') { // the same pavement bands buildSub draws
-          const a = rd.w / 2, b = a + (rd.t === 'residential' ? 2.0 : 2.6);
-          for (const sd of [1, -1]) rasterize([[x1 + nx * a * sd, z1 + nz * a * sd, x2 + nx * a * sd, z2 + nz * a * sd, x2 + nx * b * sd, z2 + nz * b * sd, x1 + nx * b * sd, z1 + nz * b * sd]],
-            (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);
-        }
-      }
-      { // the round joints buildSub draws at every bend and end (disk): part of the road surface too
-        const lc = roadLiftCm(rd), dw = rd.w / 2;
-        for (let i = 0; i + 1 < p.length; i += 2) { const ring = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ring.push(p[i] + Math.cos(a) * dw, p[i + 1] + Math.sin(a) * dw); } rasterize([ring], (ii, jj) => gridSet(lchunks, Uint8Array, ii, jj, lc), LCELL); }
-      }
-    }
+    regRoads(s);
+    if (!LOW) streetPlan(s, true);   // raised footpaths and round joints go into the footing grids before props are placed
     s.names = [];  // named car streets in this sub-tile, painted on the road by streetNames()
     for (const nm of r.nm) {
       const p = conv(nm.p);
@@ -2365,6 +2432,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const im of e.s.inst[e.k] || []) {
       if (im.userData.sp != null && im.userData.sp !== e.sp) continue;
       if (e.i >= im.count) continue;
+      if (im.userData.hi) { carsBack(im); lodT = 0; }   // a parked car: its real matrix goes back first
       fn(im);
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -2471,7 +2539,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return pc.tint || 0xe8453c;
   };
   W.parkCar = function (x, z, yaw, tint) {
-    const mesh = W.vehicle('car', tint);
+    const mesh = W.vehicle('car', tint, { still: true });
     mesh.position.set(x, groundAt(x, z), z); mesh.rotation.y = yaw;
     scene.add(mesh);
     const fx2 = -Math.sin(yaw), fz2 = -Math.cos(yaw);
@@ -2753,6 +2821,73 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     b.lo = lo; b.base = lo + Math.min(hi - lo, 6) * 0.5;
     return b;
   }
+  // Draws a street plan: road joints and rounded corners, the paving, a stone kerb along every edge that meets a road, and
+  // the low back wall with its verge where the paving meets the yards.
+  function layPavements(flat, s, plan) {
+    const fan = (p, hf, lift, col, maxE) => { for (let i = 2; i + 3 < p.length; i += 2) flat.dtri(p[0], p[1], p[i], p[i + 1], p[i + 2], p[i + 3], hf, lift, col, maxE); };
+    const roadOf = q => q.road.own ? s.roads[q.road.id] : null;
+    flat.fr = null;
+    for (const q of plan.joints.concat(plan.fillets)) {
+      const st = roadStyle(q.road.t), r = roadOf(q);
+      flat.layer = st.l; flat.prio = (st === ROAD_STYLE.car ? PRIO.car : PRIO.service) + (r ? r.rk : 0);
+      fan(q.poly, groundAt, st.y + 0.028, st.col, GS);
+    }
+    flat.layer = TL.sidewalk;
+    for (const q of plan.tops) {
+      const r = roadOf(q), g = q.s, ex = -g.uz * q.sd, ez = g.ux * q.sd, foot = q.road.foot;
+      flat.fr = [g.x, g.z, g.ux, g.uz, ex, ez, g.run, foot ? q.road.w / 2 : -q.road.w / 2];   // slabs laid along the street, the first row starting at the kerb
+      flat.prio = PRIO.pave + r.rk - (foot ? 0.8 : 0);
+      fan(q.poly, groundAt, KERB_Y, r.lk ? r.lk.pc : paveCol, 0);
+    }
+    for (const k of plan.kerbs) {
+      const st = roadStyle(k.road.t), r = roadOf(k), rk = r ? r.rk : 0, lift = st.y + 0.03, [ax, az, bx, bz] = [k.ax, k.az, k.bx, k.bz], [nax, naz] = k.na, [nbx, nbz] = k.nb, nx = nax + nbx, nz = naz + nbz;
+      // a strip along the kerb, o1..o2 metres behind its edge (negative = on the road)
+      const strip = (o1, o2, up, col) => flat.dquad(ax + nax * o1, az + naz * o1, bx + nbx * o1, bz + nbz * o1, bx + nbx * o2, bz + nbz * o2, ax + nax * o2, az + naz * o2, groundAt, up, col);
+      // the gutter (2026-12-15): the asphalt darkens into the kerb (grime, damp and the kerb's own shade), drawn as a
+      // strip whose inner edge is the road's colour, so it melts into the road and the kerb looks set into it
+      flat.layer = st.l; flat.fr = null; flat.prio = PRIO.gutter + rk * 0.5;
+      const gx = ax - nax * 0.5, gz = az - naz * 0.5, hx = bx - nbx * 0.5, hz = bz - nbz * 0.5;
+      flat.dtriC(gx, gz, st.col, hx, hz, st.col, bx, bz, gutterCol, groundAt, lift + 0.004);
+      flat.dtriC(gx, gz, st.col, bx, bz, gutterCol, ax, az, gutterCol, groundAt, lift + 0.004);
+      if (k.line && r && k.road.paved) {
+        const hw = k.road.w / 2, g = k.s;
+        if (MAJOR.has(r.t) || r.t === 'tertiary') if (hw > 3.2) { flat.prio = PRIO.marking; strip(-0.45, -0.6, lift + 0.02, edgeCol); }   // solid white edge lines: they stop where the kerb turns into a side street
+        // a storm-drain grate in the gutter about every 31 m (each side its own rhythm): small street detail
+        const off = g.run + (k.sd > 0 ? 0 : 15.5), n1 = Math.floor((off + k.t1) / 31), t = n1 * 31 - off;
+        if (n1 > Math.floor((off + k.t0) / 31) && t > k.t0 + 0.5 && t < k.t1 - 0.5) {
+          const cx = ax + g.ux * (t - k.t0), cz = az + g.uz * (t - k.t0);
+          const bar = (a, b, o1, o2, up, col) => flat.dquad(cx + g.ux * a - nax * o1, cz + g.uz * a - naz * o1, cx + g.ux * b - nax * o1, cz + g.uz * b - naz * o1, cx + g.ux * b - nax * o2, cz + g.uz * b - naz * o2, cx + g.ux * a - nax * o2, cz + g.uz * a - naz * o2, groundAt, up, col);
+          flat.layer = -1; flat.prio = PRIO.marking;
+          bar(-0.45, 0.45, 0.08, 0.5, lift + 0.02, drainCol);
+          for (let i = -2; i <= 2; i++) bar(i * 0.16 - 0.025, i * 0.16 + 0.025, 0.14, 0.44, lift + 0.022, drainBar);
+        }
+      }
+      // the kerb: a smooth stone strip (plain concrete texture), plain grey everywhere (2026-12-15); the borough shows in
+      // its walls, roofs, lines and banners
+      flat.layer = TL.path; flat.prio = PRIO.kerb + rk;
+      strip(0.045, 0.22, KERB_Y + 0.004, kerbCol);
+      // its stone face down to the road (2026-11-24); the top edge is bevelled (2026-12-15: a 4.5 cm chamfer that catches the light)
+      flat.layer = -1;
+      const gA = groundFace(ax, az), gB = groundFace(bx, bz), px = ax + nax * 0.045, pz = az + naz * 0.045, qx = bx + nbx * 0.045, qz = bz + nbz * 0.045, kt = KERB_Y - 0.04;
+      const cA = groundFace(px, pz) + KERB_Y + 0.004, cB = groundFace(qx, qz) + KERB_Y + 0.004, lo = lift - 0.01;
+      flat.tri([ax, gA + lo, az], [bx, gB + lo, bz], [bx, gB + kt, bz], kerbSide, -nx, 0, -nz);
+      flat.tri([ax, gA + lo, az], [bx, gB + kt, bz], [ax, gA + kt, az], kerbSide, -nx, 0, -nz);
+      flat.tri([ax, gA + kt, az], [bx, gB + kt, bz], [qx, cB, qz], kerbBevel, -nx, 1, -nz);
+      flat.tri([ax, gA + kt, az], [qx, cB, qz], [px, cA, pz], kerbBevel, -nx, 1, -nz);
+    }
+    for (const e of plan.backs) {
+      const r = roadOf(e), { ax, az, bx, bz, nx, nz } = e, hA = groundFace(ax, az), hB = groundFace(bx, bz), ox = nx * 0.75, oz = nz * 0.75;
+      flat.layer = -1; flat.fr = null; flat.prio = PRIO.pave - 1 + r.rk;   // under the paving's own priority, or it shows through from the street side
+      flat.tri([ax, hA - 0.03, az], [bx, hB - 0.03, bz], [bx, hB + KERB_Y, bz], kerbSide, nx, 0, nz);
+      flat.tri([ax, hA - 0.03, az], [bx, hB + KERB_Y, bz], [ax, hA + KERB_Y, az], kerbSide, nx, 0, nz);
+      // behind the pavement: a soft verge of darker, trodden dirt that fades into the yard (only shows on bare ground:
+      // lawns and parks are drawn over it), so the paving doesn't end on a hard line
+      flat.layer = TL.ground; flat.prio = PRIO.verge;
+      flat.dtriC(ax, az, vergeCol, bx, bz, vergeCol, bx + ox, bz + oz, TERRAIN_COL, groundAt, 0.012);
+      flat.dtriC(ax, az, vergeCol, bx + ox, bz + oz, TERRAIN_COL, ax + ox, az + oz, TERRAIN_COL, groundAt, 0.012);
+    }
+    flat.fr = null;
+  }
   function buildSub(s) {
     s.looks = subLooks(s);
     const group = new THREE.Group();
@@ -2766,14 +2901,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       flat.dpolygon(a.p, a.hs, groundAt, st[1] + 0.03, col, 2 * GS);
     }
     let ri = 0;
+    const plan = LOW ? null : s.plan && s.openTiles === openTiles(s) ? s.plan : streetPlan(s); s.plan = null;   // pavements, kerbs, corners (cft-streets.js)
     for (const r of s.roads) {
+      const id = ri;
       const st = roadStyle(r.t), hw = r.w / 2, p = r.p, n = p.length / 2;
       // draw priority: by kind, and a little per road so two crossing streets (or their pavements) never tie
       const rk = (ri++ % 4) * 0.2, rp = (st === ROAD_STYLE.car ? PRIO.car : st === ROAD_STYLE.service ? PRIO.service : PRIO[r.t] || PRIO.footway) + rk;
-      flat.prio = rp;
+      flat.prio = rp; r.rk = rk;
       const lift = st.y + 0.03 + (r.br ? 0.006 : 0), hf = r.deck || groundAt;
       const marking = MAJOR.has(r.t) || r.t === 'tertiary';
-      const lk = n > 1 ? lookAt((p[0] + p[2 * n - 2]) / 2, (p[1] + p[2 * n - 1]) / 2) : null;  // the borough's look
+      const lk = r.lk = n > 1 ? lookAt((p[0] + p[2 * n - 2]) / 2, (p[1] + p[2 * n - 1]) / 2) : null;  // the borough's look
       const bline = !marking && lk && r.t === 'residential' && hw >= 4;  // side streets get the borough's centre line too
       flat.layer = st.l; flat.fr = null;
       let run = 0;  // metres along the street so far: pavement slabs carry on from one segment to the next
@@ -2784,79 +2921,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const run0 = run; run += L;
         const nx = -dz / L * hw, nz = dx / L * hw, k = Math.max(1, Math.ceil(L / GS));
         for (let q = 0; q < k; q++) { // short pieces so the road follows the slope
+          if (plan && plan.raised.size && plan.raised.has(id + ':' + i + ':' + q)) continue;   // a footpath beside a street: drawn with the pavement
           const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
           if (st.l === TL.sidewalk) flat.fr = [x1, z1, dx / L, dz / L, -dz / L, dx / L, run0, hw];   // slabs follow the path, one slab across
           flat.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, st.col, hw > GS * 0.6 ? GS : 0);   // wide roads: split across too
         }
         flat.prio = PRIO.marking;
         if (marking || bline) dashes(flat, x1, z1, dx / L, dz / L, L, hf, lift + 0.02, lk, hw);
-        if (!LOW && !r.br && marking && hw > 3.2) { // solid white lines along the edges of bigger roads (they stop at side streets)
-          const ex = -dz / L, ez = dx / L;
-          for (const sd of [1, -1]) {
-            const o1 = (hw - 0.45) * sd, o2 = (hw - 0.6) * sd;
-            for (let q = 0; q < k; q++) {
-              const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
-              if (roadAt((ax + bx) / 2 + ex * (hw + 1.2) * sd, (az + bz) / 2 + ez * (hw + 1.2) * sd)) continue;
-              flat.dquad(ax + ex * o1, az + ez * o1, bx + ex * o1, bz + ez * o1, bx + ex * o2, bz + ez * o2, ax + ex * o2, az + ez * o2, hf, lift + 0.02, edgeCol);
-            }
-          }
-        }
         flat.prio = rp;
-        // pavements: a lighter strip with a kerb along every street with cars (not on bridges, not across other roads)
-        if (!LOW && !r.br && CAR.has(r.t) && r.t !== 'service' && r.t !== 'track') {
-          const ex = -dz / L, ez = dx / L, pw = r.t === 'residential' ? 2.0 : 2.6;
-          flat.layer = TL.sidewalk;
-          for (const sd of [1, -1]) {
-            const oi = hw * sd, oo = (hw + pw) * sd, ok = (hw + 0.22) * sd, ob = (hw + 0.045) * sd, og = (hw - 0.5) * sd, ov = (hw + pw + 0.75) * sd;
-            // bricks laid along the street, the first row starting at the kerb
-            const fr = [x1, z1, dx / L, dz / L, ex * sd, ez * sd, run0, -hw];
-            for (let q = 0; q < k; q++) {
-              const t0 = q / k, t1 = (q + 1) / k, mx = x1 + dx * (t0 + t1) / 2 + ex * (hw + pw / 2) * sd, mz = z1 + dz * (t0 + t1) / 2 + ez * (hw + pw / 2) * sd;
-              if (roadAt(mx, mz)) continue;  // another street crosses here: no pavement over it
-              const ax = x1 + dx * t0, az = z1 + dz * t0, bx = x1 + dx * t1, bz = z1 + dz * t1;
-              // the gutter (2026-12-15): the asphalt darkens into the kerb (grime, damp and the kerb's own shade), drawn as a
-              // strip whose inner edge is the road's colour, so it melts into the road and the kerb looks set into it
-              flat.layer = st.l; flat.fr = null; flat.prio = PRIO.gutter + rk * 0.5;
-              flat.dtriC(ax + ex * og, az + ez * og, st.col, bx + ex * og, bz + ez * og, st.col, bx + ex * oi, bz + ez * oi, gutterCol, hf, lift + 0.004);
-              flat.dtriC(ax + ex * og, az + ez * og, st.col, bx + ex * oi, bz + ez * oi, gutterCol, ax + ex * oi, az + ez * oi, gutterCol, hf, lift + 0.004);
-              { // a storm-drain grate in the gutter about every 31 m (each side its own rhythm): small street detail
-                const off = sd > 0 ? 0 : 15.5, n1 = Math.floor((run0 + off + L * t1) / 31);
-                if (n1 > Math.floor((run0 + off + L * t0) / 31)) {
-                  const t = (n1 * 31 - run0 - off) / L, ux = dx / L, uz = dz / L, cx = x1 + dx * t, cz = z1 + dz * t, o1 = (hw - 0.08) * sd, o2 = (hw - 0.5) * sd;
-                  flat.layer = -1; flat.prio = PRIO.marking;
-                  flat.dquad(cx - ux * 0.45 + ex * o1, cz - uz * 0.45 + ez * o1, cx + ux * 0.45 + ex * o1, cz + uz * 0.45 + ez * o1, cx + ux * 0.45 + ex * o2, cz + uz * 0.45 + ez * o2, cx - ux * 0.45 + ex * o2, cz - uz * 0.45 + ez * o2, hf, lift + 0.02, drainCol);
-                  for (let g = -2; g <= 2; g++) { const a = g * 0.16 - 0.025, b = a + 0.05, p1 = (hw - 0.14) * sd, p2 = (hw - 0.44) * sd;
-                    flat.dquad(cx + ux * a + ex * p1, cz + uz * a + ez * p1, cx + ux * b + ex * p1, cz + uz * b + ez * p1, cx + ux * b + ex * p2, cz + uz * b + ez * p2, cx + ux * a + ex * p2, cz + uz * a + ez * p2, hf, lift + 0.022, drainBar); }
-                }
-              }
-              flat.layer = TL.sidewalk; flat.fr = fr; flat.prio = PRIO.pave + rk;
-              flat.dquad(ax + ex * ok, az + ez * ok, bx + ex * ok, bz + ez * ok, bx + ex * oo, bz + ez * oo, ax + ex * oo, az + ez * oo, groundAt, KERB_Y, lk ? lk.pc : paveCol);
-              // the kerb: a smooth stone strip (plain concrete texture)
-              flat.layer = TL.path; flat.fr = null; flat.prio = PRIO.kerb + rk;
-              // plain grey stone everywhere (2026-12-15); the borough shows in its walls, roofs, lines and banners
-              flat.dquad(ax + ex * ob, az + ez * ob, bx + ex * ob, bz + ez * ob, bx + ex * ok, bz + ez * ok, ax + ex * ok, az + ez * ok, groundAt, KERB_Y + 0.004, kerbCol);
-              // its sides (2026-11-24, the raised pavement): the stone face down to the road, and the back edge down to the yard.
-              // 2026-12-15: the top edge is bevelled (a 4.5 cm chamfer that catches the light), so the kerb reads as cut stone
-              flat.layer = -1;
-              const ix = ex * oi, iz = ez * oi, bxo = ex * ob, bzo = ez * ob, wx = ex * oo, wz = ez * oo, gA = groundFace(ax + ix, az + iz), gB = groundFace(bx + ix, bz + iz);
-              const cA = groundFace(ax + bxo, az + bzo), cB = groundFace(bx + bxo, bz + bzo), kt = KERB_Y - 0.04;
-              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + lift - 0.01, bz + iz], [bx + ix, gB + kt, bz + iz], kerbSide, -ex * sd, 0, -ez * sd);
-              flat.tri([ax + ix, gA + lift - 0.01, az + iz], [bx + ix, gB + kt, bz + iz], [ax + ix, gA + kt, az + iz], kerbSide, -ex * sd, 0, -ez * sd);
-              flat.tri([ax + ix, gA + kt, az + iz], [bx + ix, gB + kt, bz + iz], [bx + bxo, cB + KERB_Y + 0.004, bz + bzo], kerbBevel, -ex * sd, 1, -ez * sd);
-              flat.tri([ax + ix, gA + kt, az + iz], [bx + bxo, cB + KERB_Y + 0.004, bz + bzo], [ax + bxo, cA + KERB_Y + 0.004, az + bzo], kerbBevel, -ex * sd, 1, -ez * sd);
-              const hA = groundFace(ax + wx, az + wz), hB = groundFace(bx + wx, bz + wz);
-              flat.tri([ax + wx, hA - 0.03, az + wz], [bx + wx, hB - 0.03, bz + wz], [bx + wx, hB + KERB_Y, bz + wz], kerbSide, ex * sd, 0, ez * sd);
-              flat.tri([ax + wx, hA - 0.03, az + wz], [bx + wx, hB + KERB_Y, bz + wz], [ax + wx, hA + KERB_Y, az + wz], kerbSide, ex * sd, 0, ez * sd);
-              // behind the pavement: a soft verge of darker, trodden dirt that fades into the yard (only shows on bare ground:
-              // lawns and parks are drawn over it), so the paving doesn't end on a hard line
-              flat.layer = TL.ground; flat.prio = PRIO.verge;
-              flat.dtriC(ax + wx, az + wz, vergeCol, bx + wx, bz + wz, vergeCol, bx + ex * ov, bz + ez * ov, TERRAIN_COL, groundAt, 0.012);
-              flat.dtriC(ax + wx, az + wz, vergeCol, bx + ex * ov, bz + ez * ov, TERRAIN_COL, ax + ex * ov, az + ez * ov, TERRAIN_COL, groundAt, 0.012);
-            }
-          }
-          flat.layer = st.l; flat.fr = null; flat.prio = rp;
-        }
       }
+      if (plan && !r.br && CAR.has(r.t)) continue;   // streets: round joints and ends come from the plan, fitted to what they join
       for (let i = 0; i < n; i++) {
         if (i > 0 && i < n - 1) {
           const ax = p[2 * i] - p[2 * i - 2], az = p[2 * i + 1] - p[2 * i - 1], bx = p[2 * i + 2] - p[2 * i], bz = p[2 * i + 3] - p[2 * i + 1];
@@ -2866,6 +2940,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         disk(flat, p[2 * i], p[2 * i + 1], hw, hf, lift - 0.002, st.col);
       }
     }
+    if (plan) layPavements(flat, s, plan);
     if (!flat.empty) { const m = new THREE.Mesh(flat.build(), MAT.drape); m.receiveShadow = true; group.add(m); }
     streetNames(s, group);
     houseNumbers(s, group);
@@ -2928,7 +3003,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const culled = im => { im.position.set(ccx, ccy, ccz); im.frustumCulled = true; group.add(im); return im; };
     // s.inst[kind] = the InstancedMeshes drawing that kind (instance i = item i of the kind's list), so smashing can hide
     // one (W.smash). Smashed things stay smashed while this world lives (the session), even when the sub-tile is rebuilt.
-    s.inst = {};
+    s.inst = {}; s.cars = null;
     const keep = (kind, im) => { (s.inst[kind] || (s.inst[kind] = [])).push(im); return im; };
     const n = s.trees.length / 2;
     if (n) {
@@ -2981,6 +3056,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       im.castShadow = !!shadow && !LOW; im.receiveShadow = false;
       return keep(kind, culled(im));
     };
+    // parked cars next to you are drawn with the Blender model: a second, short instance list per kind that carsNear fills
+    const nearCars = (im, geo) => {
+      const hi = new THREE.InstancedMesh(cullGeo(geo), MAT.car, Math.min(im.count, CAR_MAX));
+      hi.setColorAt(0, white); hi.count = 0; hi.castShadow = true; hi.receiveShadow = false; hi.userData.near = true; hi.raycast = () => {};
+      culled(hi); im.userData.hi = hi; im.userData.on = []; (s.cars = s.cars || []).push(im);
+    };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
     for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && kind !== 'lamp' && !LOW) im.userData.lod = 'hi'; }
     if (pr.hole && !LOW) { const im = inst('hole', PROP.hole, MAT.hole, pr.hole, 3, false); if (im) { im.userData.lod = 'hi'; im.receiveShadow = true; } }
@@ -3000,10 +3081,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
     }
     for (let v = 0; v < 3; v++) if (pr['car' + v]) {
-      const im = inst('car', PROP.car[v], MAT.tint, pr['car' + v], 4, true); if (im) { im.userData.sp = v; if (!LOW) im.userData.lod = 'hi'; }
+      const im = inst('car', PROP.car[v], MAT.car, pr['car' + v], 4, true); if (im) { im.userData.sp = v; if (!LOW) { im.userData.lod = 'hi'; nearCars(im, PROP.carHi[v]); } }
       const lo = !LOW && inst('car', PROP.carLo[v], MAT.tint, pr['car' + v], 4, true); if (lo) { lo.userData.sp = v; lo.userData.lod = 'lo'; }
     }
-    if (pr.van) { const im = inst('van', PROP.van, MAT.tint, pr.van, 4, true); if (im && !LOW) { im.userData.lod = 'hi'; const lo = inst('van', PROP.vanLo, MAT.tint, pr.van, 4, true); if (lo) lo.userData.lod = 'lo'; } }
+    if (pr.van) { const im = inst('van', PROP.van, MAT.car, pr.van, 4, true); if (im && !LOW) { im.userData.lod = 'hi'; nearCars(im, PROP.vanHi); const lo = inst('van', PROP.vanLo, MAT.tint, pr.van, 4, true); if (lo) lo.userData.lod = 'lo'; } }
     // the decor layer (layDecor): x, z, yaw, tint, scale per instance; smashed ones are drawn at scale 0
     const dc = s.decor || {}, dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dv = new THREE.Vector3(), ds = new THREE.Vector3(), dcol = new THREE.Color();
     const decorInst = (kind, geo, mat, list, tinted) => {
@@ -3097,9 +3178,73 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // the modelled street furniture is thousands of triangles apiece: only in the streets right around you (2026-12-15)
     const close = s.close ? d < 95 : d < 80;
     if (close !== s.close) { s.close = close; for (const o of s.group.children) if (o.userData.lod === 'close') o.visible = close; }
+    if (s.cars) carsNear(s, d);
     if (near === s.near) return;
     s.near = near;
-    for (const o of s.group.children) if (o.userData.lod && o.userData.lod !== 'close') o.visible = (o.userData.lod === 'hi') === near;
+    for (const o of s.group.children) {
+      const l = o.userData.lod;
+      if (l && l !== 'close') o.visible = (l === 'hi') === near;
+    }
+  }
+  // Parked cars: the Blender model (12,000 triangles) for those within CAR_NEAR metres, the coded body beyond. Per car, not per
+  // sub-tile (a sub-tile holds up to 100 cars). A car drawn by the near list is scaled to 0 in the full list; its matrix is kept in `sv`.
+  const _cz = new THREE.Matrix4().makeScale(0, 0, 0), _cm = new THREE.Matrix4(), _cc = new THREE.Color();
+  function carsBack(im) { // every car back in the full list (before a car is smashed or the near list changes)
+    const u = im.userData;
+    if (!u.on.length) return;
+    u.on.forEach((i, j) => im.setMatrixAt(i, u.sv[j]));
+    u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true;
+  }
+  function carsNear(s, d) {
+    for (const im of s.cars) {
+      const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
+      if (CARS.ready && d < CAR_NEAR + 4) for (let i = 0; i < im.count; i++) {
+        const j = u.on.indexOf(i), x = j >= 0 ? u.sv[j].elements[12] : A[i * 16 + 12], z = j >= 0 ? u.sv[j].elements[14] : A[i * 16 + 14], q = Math.hypot(x - px, z - pz);
+        if (q < (j >= 0 ? CAR_NEAR + 4 : CAR_NEAR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
+      }
+      on.sort((a, b) => a[0] - b[0]); on.length = Math.min(on.length, CAR_MAX);
+      const ids = on.map(a => a[1]).sort((a, b) => a - b);
+      if (ids.length === u.on.length && ids.every((i, j) => i === u.on[j])) continue;
+      carsBack(im);
+      u.on = ids; u.sv = ids.map(i => { im.getMatrixAt(i, _cm); return _cm.clone(); });
+      ids.forEach((i, j) => { hi.setMatrixAt(j, u.sv[j]); im.getColorAt(i, _cc); hi.setColorAt(j, _cc); im.setMatrixAt(i, _cz); });
+      hi.count = ids.length; hi.instanceMatrix.needsUpdate = hi.instanceColor.needsUpdate = im.instanceMatrix.needsUpdate = true;
+    }
+  }
+  // What tyres, feet and manholes stir up. Dust on a dry street, spray on a wet one.
+  const _dustWet = () => W.wetness() > 0.55;
+  function wheelDust(x, y, z, yaw, v, dt, car, k) {
+    const av = Math.abs(v);
+    if (av < 4 || Math.hypot(x - player.pos.x, z - player.pos.z) > 45 || Math.random() > dt * Math.min(34, av * 1.5) * k) return;
+    const wet = _dustWet(), fx = -Math.sin(yaw), fz = -Math.cos(yaw), b = car ? car.wb : 0.6, w = (car ? car.Wd : 0.2) * 0.42 * (Math.random() < 0.5 ? -1 : 1);
+    AIR.puff(x - fx * b - fz * w, y + 0.14, z - fz * b + fx * w, { size: wet ? 0.45 : 0.6, grow: wet ? 2 : 2.8, life: wet ? 0.55 : 1.3, up: wet ? 1.3 : 0.55, spread: 0.5, vx: fx * v * 0.22, vz: fz * v * 0.22,
+      col: k > 1.5 ? 0xd9d9dc : wet ? 0xb9c6d4 : 0xb3a68f, a: (k > 1.5 ? 0.34 : wet ? 0.26 : 0.17) * Math.min(1, av / 14) });
+  }
+  let stepT = 0, steamT = 0, wasAir = false, airVy = 0;
+  function updateAir(dt) {
+    if (!AIR) return;
+    const p = player.pos, sp = Math.hypot(player.vel.x, player.vel.z), wet = _dustWet();
+    if (ride.mode !== 'drive' && !W.cine) {
+      if (player.grounded && sp > 8 && (stepT -= dt * sp / 9) <= 0) { // running feet
+        stepT = 0.24;
+        AIR.puff(p.x, p.y + 0.06, p.z, { size: 0.22, grow: 2.2, life: 0.6, up: wet ? 0.8 : 0.35, spread: 0.35, col: wet ? 0xb9c6d4 : 0xb3a68f, a: 0.2 });
+      }
+      if (player.grounded && wasAir && airVy < -7) AIR.puff(p.x, p.y + 0.08, p.z, { n: 9, size: 0.34, grow: 2.4, life: 0.8, up: 0.4, spread: 1.7, col: wet ? 0xb9c6d4 : 0xb3a68f, a: 0.24 });   // a landing: a ring of dust
+      if (!player.grounded) airVy = player.vy;
+      wasAir = !player.grounded;
+    }
+    if ((steamT -= dt) <= 0) { // steam from the manhole covers: after dark, at dawn and in the rain
+      steamT = 0.16;
+      const amt = Math.max(W.night, rainNow, (W.haze || 0) * 1.2);
+      if (amt > 0.3) for (const s of allSubs) {
+        const L = s.props && s.props.hole;
+        if (!L || rectDist(s, p.x, p.z) > 45) continue;
+        for (let i = 0; i < L.length; i += 3) if (Math.hypot(L[i] - p.x, L[i + 1] - p.z) < 48 && hash(Math.round(L[i] * 3 + L[i + 1])) < 0.6 && Math.random() < 0.55) {
+          AIR.puff(L[i], standAt(L[i], L[i + 1]) + 0.1, L[i + 1], { size: 0.5, grow: 3.2, life: 2.8, up: 1.0, spread: 0.16, col: 0xd6dce4, a: 0.15 * amt });
+        }
+      }
+    }
+    AIR.tick(dt, { night: W.night, rain: rainNow, haze: W.haze || 0, sunDir, fog: scene.fog.color, ground: groundAt, px: p.x, py: p.y, pz: p.z });
   }
   let lodT = 0;
   function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); }
@@ -3107,7 +3252,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     worldGroup.remove(s.group);
     s.group.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     if (s.hnMat) { s.hnMat.map.dispose(); s.hnMat.dispose(); s.hnMat = null; }   // house-number plates
-    s.group = null;
+    s.group = s.cars = null;
   }
   // base = the height floors count from (window rows line up with it); gcol = the street floor's colour (or none)
   function addWalls(geo, p, y0, y1, col, base, gcol) {
@@ -3596,7 +3741,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const nx = -uz * hw, nz = ux * hw, ox = -uz * off, oz = ux * off;
       const ax = x + ux * a + ox, az = z + uz * a + oz, bx = x + ux * b + ox, bz = z + uz * b + oz;
       // no centre line across a junction (2026-12-15): a street on either side here = it crosses ours
-      if (rw) { const mx = (ax + bx) / 2, mz = (az + bz) / 2, o = rw + 1.2; if (roadAt(mx - uz * o, mz + ux * o) || roadAt(mx + uz * o, mz - ux * o)) return; }
+      if (rw) { const mx = (ax + bx) / 2, mz = (az + bz) / 2, o = rw + 1.2; if (onStreet(mx - uz * o, mz + ux * o) || onStreet(mx + uz * o, mz - ux * o)) return; }
       geo.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, col);
     };
     if (!len) { for (let s = 0; s < L; s += GS) { const e = Math.min(L, s + GS); line(0.16, s, e); line(-0.16, s, e); } return; }
@@ -3899,6 +4044,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const shade = (c, k) => { _c.set(c).multiplyScalar(k); return _c.getHex(); };
   const mix = (a, b, t) => { _c.set(a).lerp(new THREE.Color(b), t); return _c.getHex(); };
   const LONG_HAIR = [1, 3, 6, 2, 1, 6], SHORT_HAIR = [0, 4, 5, 0, 8, 0, 7, 4];
+  const HAIR = window.CFTHair ? window.CFTHair.create(THREE) : null;   // crazy hair for everyone (cft-hair.js, 2026-12-16)
+  W.WILD_HAIR = HAIR ? HAIR.STYLES : [];
   W.HAIR_STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
   const EYES = [0x5a3a22, 0x3b2616, 0x6b8e4e, 0x4a7ab0, 0x8a6a3a, 0x2c2c2c];
   // Silly extras about one passer-by in eleven wears (W.SILLY): the city is realistic, its people are not quite.
@@ -4082,7 +4229,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     let g;
     if (!GFX) g = buildPerson(look, npc);
     else { const prev = KOF; KOF = personKOF(look); try { g = buildPerson(look, npc); } finally { KOF = prev; } }
-    if (look.model && modelEntry(look.model)) wearModel(g, look.model, look.mk);   // a cast member or a townsperson (see "the cast as real people")
+    if (look.model && modelEntry(look.model)) wearModel(g, look.model, look.mk, look);   // a cast member or a townsperson (see "the cast as real people")
     return g;
   };
   function buildPerson(look, npc) {
@@ -4239,6 +4386,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (silly === 'cone' && !look.crown && !look.hat) { hm.add(CONE, 0xff6a1a, 0, 0.36, 0.005, 0, 0, 0, 0.17, 0.27, 0.17); hm.add(P_RING, 0xf4f1ea, 0, 0.35, 0.005, 0, 0, 0, 0.115, 0.035, 0.115); hm.box(0.2, 0.025, 0.2, 0xff6a1a, 0, 0.235, 0.005); }
     if (silly === 'antlers' && !look.crown) { hm.add(P_RING, 0x5b4636, 0, 0.215, 0.01, 0.15, 0, Math.PI / 2, 0.2, 0.015, 0.21); for (const sx of [-1, 1]) { seg(hm, TAPER, 0x8a5a2b, sx * 0.07, 0.22, 0.01, sx * 0.15, 0.37, 0.03, 0.014); seg(hm, TAPER, 0x8a5a2b, sx * 0.11, 0.29, 0.02, sx * 0.07, 0.36, -0.02, 0.008); seg(hm, TAPER, 0x8a5a2b, sx * 0.13, 0.33, 0.025, sx * 0.21, 0.37, 0.0, 0.008); } }
     head.add(part(hm, true));
+    const wild = wearHair(g, look, head, 0.245, 1, null, 1.12);
     let prop = null;
     if (silly === 'propeller' && !look.crown && !look.hat) { // spins faster the faster they walk (W.animate)
       const pm = new Merge(); pm.add(CYL8, 0x33373f, 0, 0.0, 0, 0, 0, 0, 0.012, 0.05, 0.012); pm.box(0.2, 0.006, 0.035, 0xffd23f, 0.09, 0.025, 0, 0.3, 0, 0); pm.box(0.2, 0.006, 0.035, 0x2b6cb0, -0.09, 0.025, 0, -0.3, 0, 0); pm.add(P_SM, 0xe8453c, 0, 0.03, 0, 0, 0, 0, 0.025, 0.02, 0.025);
@@ -4295,7 +4443,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     let shield = null;
     if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); }
-    g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, footL, footR, armL, armR, elbowL, elbowR, handL, handR, lift, liftH: SKATE.H, skGeo, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly });
+    g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, footL, footR, armL, armR, elbowL, elbowR, handL, handR, lift, liftH: SKATE.H, skGeo, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly, hair: wild });
     body.scale.x = 1 + ((look.build || 1) - 1) * 0.6;
     g.scale.setScalar((look.h || 1) * CHAR_K);
     return g;
@@ -4591,7 +4739,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   W.preloadCast = id => castModel(id, () => {});
   W.castReady = id => !!castSrc[id] && castSrc[id] !== 'fail';
-  function wearModel(g, id, mk) {
+  // Puts a hairdo on a head: parent = the head joint or the model's Head bone, top = the crown's height there, k = scale
+  function wearHair(g, look, parent, top, k, own, size) {
+    const p = HAIR && !opts.plainhair && HAIR.pick(look, own);
+    if (!p) return null;
+    const m = new THREE.Mesh(HAIR.geo(p.style, p.root, p.tip), MAT.vc), s = (size || 1) * k;
+    SHARED.add(m.geometry);
+    m.scale.setScalar(s); m.position.set(0, (top - HAIR.CROWN * (size || 1)) * k, 0.004 * k);
+    m.castShadow = !LOW;
+    m.userData.wild = p.style;
+    parent.add(m);
+    return m;
+  }
+  function wearModel(g, id, mk, look) {
     const u = g.userData, built = [];
     const keep = new Set([u.shield, u.prop, u.balloon].filter(Boolean));
     const walk = o => { if (keep.has(o)) return; if (o.isMesh) built.push(o); for (const c of o.children) walk(c); };
@@ -4609,13 +4769,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
       wearSkates(u, src, obj, bones, g);
-      if (u.silly && u.silly !== 'balloon' && bones.Head) {
+      if (bones.Head) {
         if (src.top == null) {   // the crown of the head above the Head bone, in metres (rest pose), measured once per model
           obj.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(obj), hp = bones.Head.getWorldPosition(new THREE.Vector3());
           src.top = Math.min(0.32, Math.max(0.12, (box.max.y - hp.y) / Math.max(1e-6, g.scale.y * (mk || 1)) * 0.94));
         }
-        const t = sillyTopper(u.silly, src.top);
+        const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
+        const kidK = me.kid ? 0.94 : 1;
+        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.top, u.model.k, me.hc != null ? me.hc : (look && look.hair), kidK);
+        const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
       modelPeople.add(g);
@@ -4737,6 +4900,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const bp = u.body.position;
       const bk = m.k * (m.leg || 1);
       B.Hips.position.set(m.hip.x + bp.x * bk, m.hip.y + bp.y * bk, m.hip.z + bp.z * bk);
+      if (u.hair) { // the hairdo lags behind the head: a little spring driven by how you move
+        const vx = m.lx == null ? 0 : (_gp.x - m.lx) / Math.max(dt, 0.004), vz = m.lx == null ? 0 : (_gp.z - m.lz) / Math.max(dt, 0.004), vy = m.lx == null ? 0 : (_gp.y - m.ly) / Math.max(dt, 0.004);
+        m.lx = _gp.x; m.ly = _gp.y; m.lz = _gp.z;
+        const sp = Math.min(9, Math.hypot(vx, vz)), tx = Math.min(0.3, sp * 0.022) + Math.max(-0.2, Math.min(0.2, vy * 0.02)) + Math.sin((u.phase || 0) * 2) * Math.min(0.05, sp * 0.01), h = Math.min(dt, 0.04);
+        m.hv = (m.hv || 0) + ((tx - (m.hx || 0)) * 120 - (m.hv || 0) * 9) * h; m.hx = Math.max(-0.4, Math.min(0.45, (m.hx || 0) + m.hv * h));
+        u.hair.rotation.x = m.hx; u.hair.rotation.z = Math.sin((u.phase || 0)) * Math.min(0.05, sp * 0.012);
+      }
       if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - (u.mouthOpen || 0) * 0.27);
       m.blinkT -= dt;
       if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = 2.5 + Math.random() * 4; }
@@ -4993,6 +5163,110 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.monModels = monSrc;
   // Street furniture from Blender (tools/prop_models.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
   // baked occlusion. The shapes are swapped inside the shared geometries, so everything already standing changes with them.
+  // ---------------------------------------------------------------- the modelled cars (2026-12-16, tools/car_models.py)
+  // cars.glb: b_<kind> bodies, l_<kind> light strips, two wheels. Parked cars = one instanced geometry per style (body +
+  // lights + four wheels); everything that drives = a chassis that rolls and pitches on its springs, wheels that turn
+  // (W.rollCar), lights in the glow material and, at night, the headlamps' light on the road (cft-air beam).
+  const CARS = { ready: false, g: {} }, carWait = new Set(), carPaint = new Map(), wheelAxle = new Map();
+  W.CARS = CARS;
+  function joinGeo(parts) { // [[geometry, matrix or null, flip]] -> one indexed geometry {position, normal, color, mk}
+    const P = [], N = [], C = [], M = [], I = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const [g, m] of parts) {
+      const A = g.attributes, at = P.length / 3, mk = A.mk;
+      if (m) nm.getNormalMatrix(m);
+      for (let i = 0; i < A.position.count; i++) {
+        v.fromBufferAttribute(A.position, i); if (m) v.applyMatrix4(m); P.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(A.normal, i); if (m) v.applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
+        C.push(A.color.getX(i), A.color.getY(i), A.color.getZ(i)); M.push(mk ? mk.getX(i) : 0);
+      }
+      if (g.index) for (let i = 0; i < g.index.count; i++) I.push(at + g.index.getX(i)); else for (let i = 0; i < A.position.count; i++) I.push(at + i);
+    }
+    const o = new THREE.BufferGeometry();
+    for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['mk', M, 1]]) o.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    o.setIndex(I); o.computeBoundingSphere();
+    return o;
+  }
+  const wheelMat = (s, sx, z, y) => new THREE.Matrix4().compose(new THREE.Vector3(sx * (s.Wd / 2 - 0.12), y, z), new THREE.Quaternion().setFromAxisAngle(BLOB_UP, sx > 0 ? 0 : Math.PI), new THREE.Vector3(s.wr, s.wr, s.wr));
+  const wheelOf = k => CARS.g[k === 'van' || k === 'bus' ? 'wheel_s' : 'wheel_a'];
+  function loadCars() {
+    if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
+    new THREE.GLTFLoader().load('_/theme/cars.glb?v=1', gl => {
+      if (destroyed) return;
+      gl.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const A = o.geometry.attributes, g = new THREE.BufferGeometry();
+        g.setAttribute('position', A.position); g.setAttribute('normal', A.normal); g.setAttribute('color', A._col); g.setAttribute('mk', A._mk); g.setIndex(o.geometry.index);
+        CARS.g[o.name] = g;
+      });
+      const K = new THREE.Matrix4().makeScale(CAR_K, CAR_K, CAR_K);
+      for (const [k, to] of [['hatch', PROP.carHi[0]], ['sedan', PROP.carHi[1]], ['suv', PROP.carHi[2]], ['van', PROP.vanHi]]) {
+        const s = CAR_SPEC[k], L2 = s.L / 2, w = wheelOf(k);
+        const g = joinGeo([[CARS.g['b_' + k], null], [CARS.g['l_' + k], null], ...[s.wf, s.wb].flatMap(a => [1, -1].map(sx => [w, wheelMat(s, sx, a - L2, s.wr)]))]).applyMatrix4(K);
+        for (const t of [to, cullGeos.get(to)]) if (t) { for (const n in g.attributes) t.setAttribute(n, g.attributes[n]); t.setIndex(g.index); if (t === to) t.computeBoundingSphere(); }
+      }
+      CARS.ready = true;
+      lodT = 0;
+      for (const w of carWait) if (w.g.parent) dressCar(w.g, w.kind, w.color, w.opts);   // the ones already on the road change clothes
+      carWait.clear();
+      if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+    }, undefined, e => console.warn('The car models did not load; the simple cars stay.', e && e.message));
+  }
+  function paintedBody(k, paint) { // the body with its paint mixed in (shared per colour)
+    const key = k + '|' + paint;
+    let g = carPaint.get(key);
+    if (!g) {
+      const b = CARS.g['b_' + k], C = b.attributes.color, M = b.attributes.mk, a = new Float32Array(C.count * 3), c = new THREE.Color(paint);
+      for (let i = 0; i < C.count; i++) { const t = Math.abs(M.getX(i) - 1) < 0.4; a[i * 3] = C.getX(i) * (t ? c.r : 1); a[i * 3 + 1] = C.getY(i) * (t ? c.g : 1); a[i * 3 + 2] = C.getZ(i) * (t ? c.b : 1); }
+      g = new THREE.BufferGeometry();
+      for (const n of ['position', 'normal', 'mk']) g.setAttribute(n, b.attributes[n]);
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setIndex(b.index); g.computeBoundingSphere();
+      carPaint.set(key, shared(g));
+    }
+    return g;
+  }
+  function axleGeo(k, sides) { // one or both wheels of an axle, turning round x at the origin
+    const key = k + '|' + sides.join();
+    if (!wheelAxle.has(key)) wheelAxle.set(key, shared(joinGeo(sides.map(sx => { const m = wheelMat(CAR_SPEC[k], sx, 0, 0); if (sides.length === 1) m.elements[12] = 0; return [wheelOf(k), m]; }))));
+    return wheelAxle.get(key);
+  }
+  // Fills group g0 with the modelled car: chassis (body, extras, lights) + axles. opts.steer: the front wheels turn (yours).
+  function dressCar(g0, kind, color, o) {
+    o = o || {};
+    const k = CAR_KIND[kind], s = CAR_SPEC[k], L2 = s.L / 2;
+    for (const c of g0.children.slice()) { g0.remove(c); c.traverse(q => { if (q.isMesh && q.geometry && !SHARED.has(q.geometry)) q.geometry.dispose(); }); }
+    const ch = new THREE.Group(), x = new Merge(), lm = new Merge();
+    const at = { cabZ: (s.rf + s.rb) / 2 - L2 };
+    carExtras(x, lm, kind, s, at, o.silly);
+    const mesh = (g, mat, sh) => { const m = new THREE.Mesh(g, mat); m.castShadow = !LOW && sh; return m; };
+    ch.add(mesh(paintedBody(k, carPaintOf(kind, color)), MAT.vc, true), mesh(shared(CARS.g['l_' + k]), MAT.glow, false));
+    if (x.p.length) ch.add(x.mesh());
+    if (lm.p.length) ch.add(new THREE.Mesh(lm.build(), MAT.glow));
+    g0.add(ch);
+    const wheels = [], steer = [];
+    const axle = (z, sides, lock) => {
+      const piv = new THREE.Group(), m = mesh(axleGeo(k, sides), MAT.vc, true);
+      piv.position.set(sides.length > 1 ? 0 : sides[0] * (s.Wd / 2 - 0.12), s.wr, z - L2); piv.add(m); g0.add(piv);
+      wheels.push(m); if (lock) steer.push(piv);
+    };
+    if (o.steer) { axle(s.wf, [1], true); axle(s.wf, [-1], true); } else axle(s.wf, [1, -1], false);
+    axle(s.wb, [1, -1], false);
+    if (AIR && !o.still) { const b = AIR.beam(8.5, 20); b.position.set(0, 0.09, -L2 + 0.1); g0.add(b); }
+    g0.userData.car = { ch, wheels, steer, wr: s.wr * CAR_K, spin: 0, roll: 0, rv: 0, pit: 0, pv: 0, L: s.L * CAR_K, Wd: s.Wd * CAR_K, wb: (s.wb - L2) * CAR_K };
+  }
+  // Wheels, steering and springs of a modelled car: v = speed (m/s, + = forwards), lock = front wheels (radians, + = left),
+  // side / fore = the push sideways (+ = towards the car's right) and forwards (m/s2) that the body leans against.
+  W.rollCar = function (g0, dt, v, lock, side, fore) {
+    const c = g0 && g0.userData.car;
+    if (!c || !(dt > 0)) return;
+    dt = Math.min(dt, 0.05);
+    c.spin = (c.spin - v * dt / c.wr) % (Math.PI * 2);
+    for (const w of c.wheels) w.rotation.x = c.spin;
+    for (const p of c.steer) p.rotation.y = lock || 0;
+    const tr = Math.max(-0.085, Math.min(0.085, (side || 0) * 0.0062)), tp = Math.max(-0.05, Math.min(0.06, (fore || 0) * 0.0042));
+    c.rv += ((tr - c.roll) * 90 - c.rv * 11) * dt; c.roll += c.rv * dt;
+    c.pv += ((tp - c.pit) * 90 - c.pv * 11) * dt; c.pit += c.pv * dt;
+    c.ch.rotation.set(c.pit, 0, c.roll);
+  };
   function loadProps() {
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
     new THREE.GLTFLoader().load('_/theme/props.glb?v=3', gl => {
@@ -5061,6 +5335,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   setTimeout(loadMonsters, 1200);
   setTimeout(loadProps, 300);
+  setTimeout(loadCars, 400);
   W.animateMonster = function (g, dt, speed) {
     const u = g.userData, b = u.body;
     u.phase += dt * (3 + speed * 1.6);
@@ -5244,6 +5519,29 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // daft strapped to the roof: a giant rubber duck, a mattress, a sofa, a Christmas tree, a canoe, a tower of suitcases.
   W.SILLY_CARS = ['duck', 'mattress', 'sofa', 'xmas', 'canoe', 'suitcases'];
   const CAR_KIND = { car: 'hatch', suv: 'suv', sports: 'sports', taxi: 'sedan', police: 'sedan', van: 'van', truck: 'van', bus: 'bus' };
+  const carPaintOf = (kind, col) => kind === 'taxi' ? 0xf7c21a : kind === 'police' ? 0xf4f1ea : kind === 'truck' ? 0xffd1e3 : kind === 'bus' ? [0x2b6cb0, 0xe8453c, 0x2f9e6e][(col || 0) % 3] : col;
+  // Signs, light bars, the ice cream van's cone and the silly roof loads: into m (lit) and lm (glowing).
+  function carExtras(m, lm, kind, s, at, silly) {
+    const top = s.roof + 0.03, cz = at.cabZ;
+    if (kind === 'taxi') { m.box(0.56, 0.16, 0.26, 0x1f1a3d, 0, top + 0.08, cz); lm.box(0.46, 0.1, 0.02, 0xfff1a8, 0, top + 0.08, cz - 0.135); for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) m.box(0.01, 0.07, 0.14, k % 2 ? 0x1f1a3d : 0xf4f1ea, sx * (s.Wd / 2 + 0.006), s.belt - 0.12, -1.2 + k * 0.14 + 0.6); }
+    if (kind === 'police') { for (const sx of [-1, 1]) m.box(0.012, 0.36, s.L * 0.5, 0x24324a, sx * (s.Wd / 2 + 0.004), s.sill + 0.33, 0.05); m.box(1.0, 0.05, 0.26, 0x2b2e34, 0, top + 0.02, cz); lm.box(0.42, 0.12, 0.22, 0xff3b30, -0.24, top + 0.1, cz); lm.box(0.42, 0.12, 0.22, 0x3b82f6, 0.24, top + 0.1, cz); }
+    if (kind === 'truck') { // an ice cream van: hatch, awning, the giant cone
+      m.add(CONE, 0xd9a05b, 0, top + 0.5, 0.6, Math.PI, 0, 0, 0.5, 0.9, 0.5); m.add(SPHERE, 0xff8fb8, 0, top + 1.08, 0.6, 0, 0, 0, 0.62, 0.62, 0.62); m.add(SPHERE, 0xd94a5a, 0, top + 1.42, 0.6, 0, 0, 0, 0.14, 0.14, 0.14);
+      m.box(0.02, 0.62, 1.4, 0x3a3d44, s.Wd / 2 + 0.008, s.belt + 0.4, 0.75); m.box(0.5, 0.03, 1.5, 0x9fe3d0, s.Wd / 2 + 0.24, s.roof - 0.12, 0.75, 0, 0, -0.35);
+      for (let k = 0; k < 5; k++) m.box(0.02, 0.1, 0.3, k % 2 ? 0xf4f1ea : 0xff8fb8, s.Wd / 2 + 0.47, s.roof - 0.26, 0.15 + k * 0.3, 0, 0, -0.35);
+    }
+    if (kind === 'bus') { m.box(1.3, 0.26, 0.04, 0x1f2229, 0, s.roof - 0.25, -s.L / 2 - 0.02); lm.box(1.1, 0.14, 0.02, 0xffb020, 0, s.roof - 0.25, -s.L / 2 - 0.045); for (const z of [-2.2, 1.0]) m.box(0.02, s.roof - s.sill - 0.4, 0.95, 0x3a3d44, s.Wd / 2 + 0.006, (s.roof + s.sill) / 2 - 0.15, z); }
+    if (silly && kind !== 'bus' && kind !== 'truck') { // roof rails, then the silly load
+      for (const sx of [-1, 1]) m.box(0.04, 0.05, (s.rb - s.rf) * 0.8, 0x2b2e34, sx * s.Wd * 0.33, top + 0.02, cz);
+      const y = top + 0.06;
+      if (silly === 'duck') { m.add(SPHERE, 0xffd23f, 0, y + 0.45, cz + 0.1, 0, 0, 0, 1.1, 0.8, 1.4); m.add(SPHERE, 0xffd23f, 0, y + 1.05, cz - 0.45, 0, 0, 0, 0.62, 0.62, 0.62); m.add(SPHERE, 0xff8a3d, 0, y + 0.98, cz - 0.82, 0, 0, 0, 0.32, 0.12, 0.34); for (const sx of [-1, 1]) m.add(SPHERE, 0x1c1a24, sx * 0.17, y + 1.15, cz - 0.7, 0, 0, 0, 0.08, 0.1, 0.06); m.add(SPHERE, 0xffd23f, 0, y + 0.75, cz + 0.75, -0.6, 0, 0, 0.3, 0.5, 0.2); }
+      if (silly === 'mattress') { m.box(1.5, 0.22, 2.0, 0xf4efe4, 0, y + 0.13, cz, 0.04, 0, 0.03); for (let k = -2; k <= 2; k++) m.box(1.52, 0.02, 0.04, 0x8fb3d9, 0, y + 0.25, cz + k * 0.38, 0.04); for (const z of [-0.6, 0.6]) m.box(s.Wd + 0.04, 0.03, 0.05, 0xe8453c, 0, y + 0.18, cz + z); }
+      if (silly === 'sofa') { m.box(1.6, 0.3, 0.8, 0x7b52c7, 0, y + 0.18, cz); m.box(1.6, 0.45, 0.2, 0x6a45ad, 0, y + 0.5, cz + 0.32); for (const sx of [-1, 1]) m.box(0.18, 0.4, 0.8, 0x6a45ad, sx * 0.8, y + 0.32, cz); m.box(0.3, 0.3, 0.12, 0xffd23f, 0.3, y + 0.45, cz + 0.12, -0.3, 0.3, 0); }
+      if (silly === 'xmas') { m.add(CONE, 0x2f7a45, 0, y + 0.3, cz, Math.PI / 2, 0, 0, 0.75, 2.4, 0.75); m.add(CYL8, 0x6b4f37, 0, y + 0.3, cz + 1.35, Math.PI / 2, 0, 0, 0.14, 0.4, 0.14); for (const z of [-0.4, 0.4]) m.box(s.Wd + 0.04, 0.03, 0.05, 0xe8453c, 0, y + 0.5, cz + z); }
+      if (silly === 'canoe') { m.add(SPHERE, 0xe8453c, 0, y + 0.18, cz, 0, 0, 0, 0.75, 0.32, 4.4); m.add(SPHERE, 0xf4f1ea, 0, y + 0.26, cz, 0, 0, 0, 0.6, 0.18, 4.1); }
+      if (silly === 'suitcases') { const cs = [0x2b6cb0, 0xe8453c, 0x2f9e6e, 0xf2b134, 0x7b52c7]; for (let k = 0; k < 5; k++) m.box(0.75 - k * 0.08, 0.32, 0.5, cs[k], (k % 2 ? 0.08 : -0.06), y + 0.17 + k * 0.32, cz + (k % 3 - 1) * 0.08, 0, (k % 2 ? 0.25 : -0.2), 0); }
+    }
+  }
   W.vehicle = function (kind, color, opts) {
     const m = new Merge(), col = color || 0xe8453c, dark = 0x222428, glass = 0x9fc3dd, chrome = 0xcfd3d6;
     const wheel = (x, y, z, r, w) => m.add(CYL, dark, x, y, z, 0, 0, Math.PI / 2, r * 2, w, r * 2);
@@ -5280,32 +5578,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       return g0;
     }
     else { // realistic cars, taxis, police cars, vans, the ice cream truck and buses
-      const s = CAR_SPEC[CAR_KIND[kind]];
-      const paint = kind === 'taxi' ? 0xf7c21a : kind === 'police' ? 0xf4f1ea : kind === 'truck' ? 0xffd1e3 : kind === 'bus' ? [0x2b6cb0, 0xe8453c, 0x2f9e6e][Math.floor(Math.random() * 3)] : col;
-      const at = carShape(m, s, paint, CAR_GLASS, true), top = s.roof + 0.03, cz = at.cabZ;
-      const lm = new Merge();
-      carLights(lm, at, s.Wd, kind === 'bus');
-      if (kind === 'taxi') { m.box(0.56, 0.16, 0.26, 0x1f1a3d, 0, top + 0.08, cz); lm.box(0.46, 0.1, 0.02, 0xfff1a8, 0, top + 0.08, cz - 0.135); for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) m.box(0.01, 0.07, 0.14, k % 2 ? 0x1f1a3d : 0xf4f1ea, sx * (s.Wd / 2 + 0.006), s.belt - 0.12, -1.2 + k * 0.14 + 0.6); }
-      if (kind === 'police') { for (const sx of [-1, 1]) m.box(0.012, 0.36, s.L * 0.5, 0x24324a, sx * (s.Wd / 2 + 0.004), s.sill + 0.33, 0.05); m.box(1.0, 0.05, 0.26, 0x2b2e34, 0, top + 0.02, cz); lm.box(0.42, 0.12, 0.22, 0xff3b30, -0.24, top + 0.1, cz); lm.box(0.42, 0.12, 0.22, 0x3b82f6, 0.24, top + 0.1, cz); }
-      if (kind === 'truck') { // an ice cream van: hatch, awning, the giant cone
-        m.add(CONE, 0xd9a05b, 0, top + 0.5, 0.6, Math.PI, 0, 0, 0.5, 0.9, 0.5); m.add(SPHERE, 0xff8fb8, 0, top + 1.08, 0.6, 0, 0, 0, 0.62, 0.62, 0.62); m.add(SPHERE, 0xd94a5a, 0, top + 1.42, 0.6, 0, 0, 0, 0.14, 0.14, 0.14);
-        m.box(0.02, 0.62, 1.4, 0x3a3d44, s.Wd / 2 + 0.008, s.belt + 0.4, 0.75); m.box(0.5, 0.03, 1.5, 0x9fe3d0, s.Wd / 2 + 0.24, s.roof - 0.12, 0.75, 0, 0, -0.35);
-        for (let k = 0; k < 5; k++) m.box(0.02, 0.1, 0.3, k % 2 ? 0xf4f1ea : 0xff8fb8, s.Wd / 2 + 0.47, s.roof - 0.26, 0.15 + k * 0.3, 0, 0, -0.35);
-      }
-      if (kind === 'bus') { m.box(1.3, 0.26, 0.04, 0x1f2229, 0, s.roof - 0.25, -s.L / 2 - 0.02); lm.box(1.1, 0.14, 0.02, 0xffb020, 0, s.roof - 0.25, -s.L / 2 - 0.045); for (const z of [-2.2, 1.0]) m.box(0.02, s.roof - s.sill - 0.4, 0.95, 0x3a3d44, s.Wd / 2 + 0.006, (s.roof + s.sill) / 2 - 0.15, z); }
-      const silly = opts && opts.silly;
-      if (silly && kind !== 'bus' && kind !== 'truck') { // roof rails, then the silly load
-        for (const sx of [-1, 1]) m.box(0.04, 0.05, (s.rb - s.rf) * 0.8, 0x2b2e34, sx * s.Wd * 0.33, top + 0.02, cz);
-        const y = top + 0.06;
-        if (silly === 'duck') { m.add(SPHERE, 0xffd23f, 0, y + 0.45, cz + 0.1, 0, 0, 0, 1.1, 0.8, 1.4); m.add(SPHERE, 0xffd23f, 0, y + 1.05, cz - 0.45, 0, 0, 0, 0.62, 0.62, 0.62); m.add(SPHERE, 0xff8a3d, 0, y + 0.98, cz - 0.82, 0, 0, 0, 0.32, 0.12, 0.34); for (const sx of [-1, 1]) m.add(SPHERE, 0x1c1a24, sx * 0.17, y + 1.15, cz - 0.7, 0, 0, 0, 0.08, 0.1, 0.06); m.add(SPHERE, 0xffd23f, 0, y + 0.75, cz + 0.75, -0.6, 0, 0, 0.3, 0.5, 0.2); }
-        if (silly === 'mattress') { m.box(1.5, 0.22, 2.0, 0xf4efe4, 0, y + 0.13, cz, 0.04, 0, 0.03); for (let k = -2; k <= 2; k++) m.box(1.52, 0.02, 0.04, 0x8fb3d9, 0, y + 0.25, cz + k * 0.38, 0.04); for (const z of [-0.6, 0.6]) m.box(s.Wd + 0.04, 0.03, 0.05, 0xe8453c, 0, y + 0.18, cz + z); }
-        if (silly === 'sofa') { m.box(1.6, 0.3, 0.8, 0x7b52c7, 0, y + 0.18, cz); m.box(1.6, 0.45, 0.2, 0x6a45ad, 0, y + 0.5, cz + 0.32); for (const sx of [-1, 1]) m.box(0.18, 0.4, 0.8, 0x6a45ad, sx * 0.8, y + 0.32, cz); m.box(0.3, 0.3, 0.12, 0xffd23f, 0.3, y + 0.45, cz + 0.12, -0.3, 0.3, 0); }
-        if (silly === 'xmas') { m.add(CONE, 0x2f7a45, 0, y + 0.3, cz, Math.PI / 2, 0, 0, 0.75, 2.4, 0.75); m.add(CYL8, 0x6b4f37, 0, y + 0.3, cz + 1.35, Math.PI / 2, 0, 0, 0.14, 0.4, 0.14); for (const z of [-0.4, 0.4]) m.box(s.Wd + 0.04, 0.03, 0.05, 0xe8453c, 0, y + 0.5, cz + z); }
-        if (silly === 'canoe') { m.add(SPHERE, 0xe8453c, 0, y + 0.18, cz, 0, 0, 0, 0.75, 0.32, 4.4); m.add(SPHERE, 0xf4f1ea, 0, y + 0.26, cz, 0, 0, 0, 0.6, 0.18, 4.1); }
-        if (silly === 'suitcases') { const cs = [0x2b6cb0, 0xe8453c, 0x2f9e6e, 0xf2b134, 0x7b52c7]; for (let k = 0; k < 5; k++) m.box(0.75 - k * 0.08, 0.32, 0.5, cs[k], (k % 2 ? 0.08 : -0.06), y + 0.17 + k * 0.32, cz + (k % 3 - 1) * 0.08, 0, (k % 2 ? 0.25 : -0.2), 0); }
-      }
-      const g0 = new THREE.Group(); g0.add(m.mesh(), new THREE.Mesh(lm.build(), MAT.glow));
+      const s = CAR_SPEC[CAR_KIND[kind]], silly = opts && opts.silly, g0 = new THREE.Group();
       g0.userData = { kind: 'vehicle', vkind: kind, silly: silly || null }; g0.scale.setScalar(CAR_K);
+      if (CARS.ready) { dressCar(g0, kind, col, opts); return g0; }
+      const at = carShape(m, s, carPaintOf(kind, col), CAR_GLASS, true), lm = new Merge();   // the coded shape, until cars.glb is in
+      carLights(lm, at, s.Wd, kind === 'bus');
+      carExtras(m, lm, kind, s, at, silly);
+      g0.add(m.mesh(), new THREE.Mesh(lm.build(), MAT.glow));
+      if (W.modelsOn()) carWait.add({ g: g0, kind, color: g0.userData.paint = carPaintOf(kind, col), opts });
       return g0;
     }
     const mesh = m.mesh(); const g = new THREE.Group(); g.add(mesh);
@@ -5609,8 +5889,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (player.carAir && ride.mode !== 'drive') { player.vy = Math.min(player.vy, 0); player.pitch = 0; }
     player.carAir = null; player.onRamp = null; player.boostT = 0;
     if (rideMesh) { avatar.remove(rideMesh); rideMesh = null; }
-    if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color); if (SMALL_RIDE[ride.kind]) rideMesh.scale.setScalar(CHAR_K); avatar.add(rideMesh); }
-    player.heading = player.face; player.moveYaw = null; player.drifting = player.sliding = false;
+    if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color, { steer: true }); if (SMALL_RIDE[ride.kind]) rideMesh.scale.setScalar(CHAR_K); avatar.add(rideMesh); }
+    player.heading = player.face; player.moveYaw = null; player.drifting = player.sliding = false; player.steer = player.yawRate = player.lastSpeed = 0;
     applyRidePose();
   };
   W.ride = () => ride;
@@ -5687,9 +5967,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         player.speed += Math.max(-rate * dt, Math.min(rate * dt, target - player.speed));
         if (!fwdIn && bst === 1) player.speed *= Math.exp(-0.8 * dt);
         if (hb) player.speed *= Math.exp(-STUNT.driftBrake * dt);
-        const steer = Math.max(-1, Math.min(1, sideIn));
-        player.heading -= steer * ride.turn * (hb ? STUNT.driftTurn : 1) * dt * Math.max(-1, Math.min(1, player.speed / 6));
-      } else carAirTick(air, dt, ctl, fwdIn, sideIn);
+        // steering (2026-12-16, the user: "right and left turn it too much and too fast, needs to be smooth"): the keys move
+        // the wheel towards full lock instead of setting it, the faster you go the slower it moves and the less it turns
+        // the car (like a real one), and the turn itself eases in and out. Knobs: D.TUNE.drive.
+        const want = Math.max(-1, Math.min(1, sideIn)), st = player.steer || 0, av = Math.abs(player.speed);
+        const back2 = want === 0 || want * st < 0;
+        const rate2 = (back2 ? DRIVE.steerOut : DRIVE.steerIn) * (hb ? DRIVE.flick : 1) / (1 + av / DRIVE.steerSlow);   // the handbrake flicks the car: the wheel goes over at once
+        player.steer = st + Math.max(-rate2 * dt, Math.min(rate2 * dt, want - st));
+        const wheel = player.steer * (0.6 + 0.4 * Math.abs(player.steer));   // fine near the middle
+        const yaw = -wheel * ride.turn * DRIVE.turnK / (1 + Math.pow(av / DRIVE.fade, DRIVE.fadePow)) * (hb ? STUNT.driftTurn * DRIVE.drift : 1) * Math.max(-1, Math.min(1, player.speed / 6));
+        player.yawRate = (player.yawRate || 0) + (yaw - (player.yawRate || 0)) * (1 - Math.exp(-DRIVE.settle * (hb ? 2 : 1) * dt));
+        player.heading += player.yawRate * dt;
+      } else { carAirTick(air, dt, ctl, fwdIn, sideIn); player.steer = player.yawRate = 0; }
       { // grip: full on the road, a slow catch-up with the handbrake (the drift), none in the air
         const gd = player.moveYaw == null ? 0 : angDiff(player.heading, player.moveYaw);
         if (hb) player.sliding = true;   // only a handbrake starts a slide (teleports and steering never do)
@@ -5713,7 +6002,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         player.pos.x += -pc.uz * push; player.pos.z += pc.ux * push; player.speed *= 0.97;
       }
       player.face = player.heading;
-      if (performance.now() - cam.lookT > 1500) cam.yaw += angDiff(player.heading, cam.yaw) * Math.min(1, dt * 2.5);
+      if (rideMesh && dt > 0) {
+        const acc = (player.speed - (player.lastSpeed || 0)) / dt; player.lastSpeed = player.speed;
+        W.rollCar(rideMesh, dt, player.speed, -(player.steer || 0) * 0.5, -(player.yawRate || 0) * player.speed, player.carAir ? 0 : acc);
+        if (AIR && !player.carAir) wheelDust(player.pos.x, player.pos.y, player.pos.z, player.heading, player.speed, dt, rideMesh.userData.car, player.drifting ? 3 : 1);
+      }
+      if (performance.now() - cam.lookT > 1500) cam.yaw += angDiff(player.heading + (player.yawRate || 0) * DRIVE.lookIn, cam.yaw) * (1 - Math.exp(-DRIVE.camFollow * dt));   // the view leans into the turn
       carVertical(dt, ctl);
       if (!player.carAir) player.pitch += (Math.atan(slopeAlong(hx, hz)) - player.pitch) * Math.min(1, dt * 8);
     } else {
@@ -5976,7 +6270,29 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         u.armR.rotation.x += (1.55 - pr - u.armR.rotation.x) * ak; u.armR.rotation.z += (-0.12 - u.armR.rotation.z) * ak; u.elbowR.rotation.x += (0.08 - u.elbowR.rotation.x) * ak;
         u.armL.rotation.x += (0.9 - u.armL.rotation.x) * ak; u.elbowL.rotation.x += (1.2 - u.elbowL.rotation.x) * ak;
       }
-      if (W.tether && !ride.kind) { const u = body.userData; u.armR.rotation.x = 2.6; u.elbowR.rotation.x = 0.1; u.legL.rotation.x = 0.6; u.kneeL.rotation.x = -1.1; u.legR.rotation.x = -0.2; u.kneeR.rotation.x = -0.5; }
+      { // on the web (2026-12-16, the user: "make the legs spread apart to a 90 degree angle with the torso and 120 degrees with
+        // each other"): a flying split. Both thighs level (90 degrees to the torso), 60 degrees out to each side, knees
+        // straight, toes flicking; the web hand up on the strand, the other flung out, the body swaying under it. It snaps
+        // open on a spring (a little past the angle, then settles) and folds away when you let go. The web hand alternates.
+        const u = body.userData, on = !!W.tether && !ride.kind && !player.climb;
+        if (on && !u.webOn) u.webHand = -(u.webHand || -1);
+        u.webOn = on;
+        if (on || u.webK > 0.004) {
+          u.webV = (u.webV || 0) + (((on ? 1 : 0) - (u.webK || 0)) * (on ? 190 : 260) - (u.webV || 0) * (on ? 20 : 30)) * Math.min(dt, 0.033);
+          u.webK = Math.max(0, Math.min(1.08, (u.webK || 0) + u.webV * Math.min(dt, 0.033)));
+          u.webT = on ? (u.webT || 0) + dt : 0;
+          const k = u.webK, k1 = Math.min(1, k), T = u.webT, to = (r, a, v) => { r[a] += (v - r[a]) * k1; };
+          u.legL.rotation.x += (Math.PI / 2 - u.legL.rotation.x) * k; u.legR.rotation.x += (Math.PI / 2 - u.legR.rotation.x) * k;
+          u.legL.rotation.z += (-Math.PI / 3 - u.legL.rotation.z) * k; u.legR.rotation.z += (Math.PI / 3 - u.legR.rotation.z) * k;
+          const kick = 0.07 + 0.07 * Math.sin(T * 8);
+          to(u.kneeL.rotation, 'x', -kick); to(u.kneeR.rotation, 'x', -0.14 + kick);
+          const R = u.webHand > 0, up = R ? u.armR : u.armL, ue = R ? u.elbowR : u.elbowL, out = R ? u.armL : u.armR, oe = R ? u.elbowL : u.elbowR, sd = R ? 1 : -1;
+          to(up.rotation, 'x', 2.85 + 0.08 * Math.sin(T * 3)); to(up.rotation, 'z', sd * 0.12); to(ue.rotation, 'x', 0.12);
+          to(out.rotation, 'x', 0.35 + 0.2 * Math.sin(T * 3.4)); to(out.rotation, 'z', -sd * (1.35 + 0.12 * Math.sin(T * 2.6))); to(oe.rotation, 'x', 0.25);
+          to(u.body.rotation, 'x', 0.1 + 0.05 * Math.sin(T * 2.2)); u.body.rotation.z += sd * 0.13 * Math.sin(T * 2.5) * k1; u.body.rotation.y += sd * 0.16 * k1;
+          u.head.rotation.x += 0.16 * k1;
+        } else if (u.webK) u.webK = u.webV = 0;
+      }
       // guarding (hold G or the shield button): fists or shield up in front of the face
       const bk = body.userData.block = (body.userData.block || 0) + ((W.blocking && !ride.kind ? 1 : 0) - (body.userData.block || 0)) * Math.min(1, dt * 18);
       if (bk > 0.02) {
@@ -6010,6 +6326,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // ramp: {x, z (where it starts), ux, uz (the way it launches), L, H, w, gS, gE (ground at start / lip), vy (launch speed up), ref (speed it is built for)}
   const STUNT = Object.assign({ driftTurn: 1.8, driftGrip: 1.3, regrip: 7, driftBrake: 0.45, driftMin: 4, airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 0.75, spinTol: 0.8, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
   W.STUNT = STUNT; W.GRAV = GRAV;
+  // how a car answers the keys (2026-12-16): steerIn / steerOut = full locks per second turning in / letting go, steerSlow =
+  // the speed (m/s) that halves them; turnK x the car's own `turn` (D.VEHICLES) = radians per second at low speed, halved at
+  // `fade` m/s; settle = how quickly the turn follows the wheel; drift = extra turn with the handbrake
+  const DRIVE = Object.assign({ steerIn: 3.4, steerOut: 5, steerSlow: 45, turnK: 0.72, fade: 26, fadePow: 1.6, settle: 8, drift: 1.7, flick: 3.5, camFollow: 3, lookIn: 0.16 }, (opts.tune && opts.tune.drive) || {});
+  W.DRIVE = DRIVE;
   W.ramps = [];
   const _sv = new THREE.Vector3();
   const TAU = Math.PI * 2;
@@ -6259,6 +6580,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Rainy evenings (2026-12-15, the user: "rainy evening atmosphere: warm shop lights, reflections, puddles, fog"): the
   // first evening and about two in three after it, from sunset until the small hours; a drizzle on wet days. The Streets
   // setting wins: Wet = it rains, Dry = it never does (storms still do). W.raining() = 0..1.
+  // dust, fog, spray, steam and headlamp light (cft-air.js, 2026-12-16; high and medium quality)
+  AIR = GFX && window.CFTAir ? window.CFTAir.create(THREE, { scene, camera, gfx: GFX, hash, medium: MEDIUM, size: () => canvas.height || 900 }) : null;
+  W.air = AIR;
   let rainNow = 0, rainLast = 0;
   W.raining = () => rainNow;
   function rainWant(h) {
@@ -6290,7 +6614,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           vA = step(sd.y * 0.37 + sd.x * 0.63, amt) * smoothstep(0.8, 2.5, d) * (1.0 - smoothstep(B * 0.32, B * 0.5, d)); vY = position.y;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: 'uniform vec3 col; varying float vA; varying float vY; varying vec3 vL; void main() { vec3 l = min(vL, vec3(1.6)); gl_FragColor = vec4(col + l * 0.5, vA * (0.24 + 0.24 * min(1.0, dot(l, vec3(0.4)))) * smoothstep(0.0, 0.25, vY) * smoothstep(1.0, 0.6, vY)); }' });
+      fragmentShader: 'uniform vec3 col; varying float vA; varying float vY; varying vec3 vL; void main() { vec3 l = min(vL, vec3(1.6)); gl_FragColor = vec4(col + l * 0.5, vA * (0.24 + 0.24 * min(1.0, dot(l, vec3(0.4)))) * smoothstep(0.0, 0.25, vY) * (1.0 - smoothstep(0.6, 1.0, vY))); }' });
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.raycast = () => {}; o.renderOrder = 6; o.visible = false; scene.add(o);
     return o;
   })();
@@ -6391,7 +6715,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (GFX) { GFX.U.uNight.value = W.night; GFX.U.uDay.value = day; }
     // mist: thicker at night and after rain (high quality)
     updateRain(h);
-    const mist = GFX ? rainNow : 0;   // rain hangs a veil between the houses
+    const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) : 0; W.haze = hz;
+    const mist = GFX ? Math.max(rainNow, hz * 0.85) : 0;   // rain, dawn mist and night haze hang a veil between the houses
     scene.fog.near = GFX ? (110 - W.night * 88) * (1 - 0.7 * mist) : 120 - W.night * 40; scene.fog.far = GFX ? (600 - W.night * 250) * (1 - 0.38 * mist) : 600 - W.night * 180;
     if (GFX) scene.fog.color.lerp(ca.setHex(0x3a4668), W.night * 0.42);
     // the dome: deep blue overhead by day, almost black at night, the horizon keeps the fog colour
@@ -6780,6 +7105,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       if (!block) c.waiting = false;
       const want = block ? 0 : c.max;
+      const v0 = c.speed, y0 = c.obj.rotation.y;
       c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
       c.honk -= dt;
       c.a.off += (laneOff(c.a.sg) - c.a.off) * Math.min(1, dt * 5);
@@ -6787,6 +7113,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const q = segPoint(c.a);
       c.obj.position.set(q.x, q.y, q.z);
       c.obj.rotation.y += angDiff(Math.atan2(-q.ux, -q.uz), c.obj.rotation.y) * Math.min(1, dt * 5);
+      if (dt > 0) W.rollCar(c.obj, dt, c.speed, 0, -angDiff(c.obj.rotation.y, y0) / dt * c.speed, (c.speed - v0) / dt);
+      if (AIR) wheelDust(q.x, q.y, q.z, c.obj.rotation.y, c.speed, dt, c.obj.userData.car, 0.35);
       if (!c.a.sg.br) c.obj.rotation.x = Math.atan((groundAt(q.x + q.ux * 1.8, q.z + q.uz * 1.8) - groundAt(q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
     }
     for (const f of life.birds) {
@@ -6882,7 +7210,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const s of allSubs) if (s.group) dropSub(s);
     for (const t of tiles.values()) if (t.ph) dropSub({ group: t.ph });   // stand-in ground of failed tiles
     tiles.clear(); allSubs = []; inflight = 0; detCells.clear(); detKey = '';
-    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
+    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
     W.places.length = 0; W.placeIds.clear();
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
@@ -7090,6 +7418,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     updateDetail(dt);
     updateCamera(dt);
     updateSky(dt);
+    updateAir(dt);
     if (opts.render === false) return;
     updateBlobs();
     draw(true);
