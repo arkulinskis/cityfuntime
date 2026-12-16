@@ -54,7 +54,7 @@ window.__colOut = []; window.__colDone = false;
     ok(fresh.every(v => v === 0) && W.blockColor(9, 9).every(v => v === 0), 'a block nobody has played starts with no colour');
     const origin = s.color.origin; s.color = { origin }; s.camp.secrets = {}; if (s.hero) s.hero.out = {}; C.apply('snap'); for (let i = 0; i < 10; i++) C.tick(0.5, false);
     const lv0 = W.blockColor(0, 0);
-    W.cam.pitch = 0.25; W.cam.dist = W.cam.cur = 9; window.CFT_TEST.norender = false;
+    W.cam.pitch = 0.25; W.cam.dist = W.cam.cur = 9; window.CFT_TEST.norender = false; s.clock = 12.5; W.setClock(12.5);   // by day: at night lamps and windows glow warm in grey blocks too
     const grey = satNow();
     W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1;
     const full = satNow();

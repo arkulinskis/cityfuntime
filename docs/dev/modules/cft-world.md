@@ -215,7 +215,7 @@ All inside `create(opts)` unless noted. Ranges from `tools/where.py --toc`.
 | 35-84 | renderer + scene | Renderer (pixel ratio cap 1 low / 1.75 high, shadows high only), `POST` and `GFX` creation, fog, camera (fov 62), hemi, `sun` (shadow map `SHADOW` 4096 or 2048, ±120 m box), `fill`, `sunDir` vs `sunPos`, `nightLight`, far `ground` plane, `worldGroup` |
 | 85-159 | sky | Gradient dome shader (`skyMat`), sun/moon sprites (`discTex`), stars, clouds; `updateSky` keeps them around the camera/player; `resize` |
 | 160-228 | materials | `cssColor`, `windowTextures` (day + night emissive window atlas), `MAT` (walls, plain, terrain, drape, trunk, crown, vc, glow, bulb, pool, signal, prop, tint, wreck, halo; decor + dglow added at ~L636) |
-| 229-415 | ground textures | `TEX` layers and `TL` names, `GU` uniforms, `groundify` shader patch (cache key `cft-ground`), `loadGround` (texture array from `ground-*.jpg`), `cartoonRoad` (asphalt drawn, not a photo), `ROAD_STYLE`, `roadStyle`, `AREA`, the `Merge` class, shared primitives |
+| 229-415 | ground textures | `TEX` layers and `TL` names, `GU` uniforms, `groundify` shader patch (cache key `cft-ground`), `loadGround` (texture array from `ground-*.jpg`), the wet ground (`WET_PARS`, `WET_COLOR`, `wetify`), `ROAD_STYLE`, `roadStyle`, `AREA`, the `Merge` class, shared primitives |
 | 416-638 | street furniture shapes | `leafShell`, `seg`, `TREE` (4 kinds), `TREE_LO` (LOD stand-ins), `treeKind`, `BUSH`, `FLOWERS`, `SHARED` set, `propGeo`, the decor layer `DECOR` + `DECOR_HP` / `DECOR_HI` / `DECOR_TINTS` |
 | 639-881 | colour blocks + cars | `CGW` API, `cgPatch` / `greyify` (shader layer, every world material), `updateColorWaves`, `greyCol`; cars: `CAR_SPEC`, `extrudeSide`, `carShapeX`, `carShape`, `carLights`, `WHEEL`, `PROP` (lamp, bulb, pool, halo, bench, hydrant, bin, box, car, van, LOD cars, signal pole/lamp, banner), `carBody`, `carBox`, `cullGeo`, `CAR_TINT`, `BIG` |
 | 882-963 | flat-shaded geometry | The `Geo` class: flat polygons, triangles, and draped (`dvert` / `dtri` / `dquad` / `dpolygon`) surfaces that follow `groundAt` with a lift, splitting long edges (`maxE`); ground layers (`glayer`, `guv`) and wall attributes (`uv`, `wa`) |
@@ -515,7 +515,7 @@ What to look at:
 
 ## Visual upgrade 2026-11-27 (Blender assets)
 
-- **Ground normal maps**: `TEX[i].nk` (strength), `GU.groundNrm` (second texture array, 512 px, 256 on low), `loadGroundNormals` (photo layers load `ground-<f>-n.jpg` from `tools/ground_render.py`, green flipped because the image's up is -v here; drawn layers get `drawnNormals`, a Sobel of the drawing's brightness). `groundify` tilts the lit normal in `normal_fragment_maps` (tangent x = world x, y = world z), fading with distance. `W.groundNormals` = loaded.
+- **Ground normal maps**: `TEX[i].nk` (strength), `GU.groundNrm` (second texture array, 512 px, 256 on low), `loadGroundMaps` (every layer loads `ground-<f>-n.jpg` from `tools/ground_render.py`, green flipped because the image's up is -v here). `groundify` tilts the lit normal in `normal_fragment_maps` (tangent x = world x, y = world z), fading with distance. `W.groundNormals` = loaded.
 - **Bark and classes**: `MAT.trunk` is `GFX.pbr({ bark: true })` on high quality. `PROP_K` gives Merge colours a surface class when no `kOf`/`KOF` is set (bench slats = 10 wood, dark street-furniture greys = 3 metal): those get the cft-gfx detail textures.
 - **Figment models**: `mon-*.glb` are re-textured in Blender by `tools/monster_render.py` (own UVs, baked colour x creature surface x AO, normal map); `loadMonsters` (`?v=2`) passes the glTF `normalMap` and roughness through.
 - **Cast models**: built in Blender (`tools/cast_models/mpfb/build_cast.py`, MPFB humans) since 2026-11-27; same bone names and rest convention, so `MODEL_JOINTS` / `syncModels` are unchanged.
@@ -550,8 +550,8 @@ What to look at:
   dirt verge strip behind the pavement that fades into the terrain colour (`kerbBevel`, `gutterCol`, `vergeCol`).
   Centre dashes skip junctions (`dashes` looks for a road beside the dash); edge lines skip side-street mouths.
 - **Terrain:** groundify adds an anti-tiling second sample (rotated, noise-blended) for layers with `anti:1`, two-scale
-  micro-variation, and bare yards (layer 6) mix weeds and dirt by noise. `cartoonRoad` is calmer: soft blotches, hairline
-  cracks, fine aggregate.
+  micro-variation, and bare yards (layer 6) mix weeds and dirt by noise. The drawn asphalt and pavement were replaced the same day by
+  real textures (next section).
 - **Street names** are cream paint with a dark edge and worn chips, sized by `NAME_K`, placed in a lane, at
   `roadStyle.y + 0.075` (road chords sit above the true hill in dips, so lower names got clipped).
 - **Contact shadows** (`buildBlobs`, `blobFor`, `updateBlobs`, `MAT.blob`/`MAT.blobRect`): static instanced blobs per
@@ -566,3 +566,27 @@ What to look at:
   (squash spring, tilt away, white flash); the player flinches (`W.flinch`).
 - **Character blending:** `W.animate` wraps the old pose code: smoothed speed, a spring lean and a 0.16 s crossfade when
   the pose kind changes; walk has a hip roll, idle a weight shift that fades in as speed drops.
+
+## Rainy city pass (2026-12-15, second round)
+
+The user's reference was a photoreal rainy evening. High and Medium quality only (`GFX`); Low keeps the plain look.
+
+- **Linear light**: cft-gfx rewrites three's shader chunks while a high-quality world lives (see cft-gfx.md). Frame buffer,
+  fog, sprites and MeshBasic stay in display colours, so do not add a second gamma step.
+- **Wet ground** (`wetify`, `WET_COLOR`): per pixel in world space: damp, puddles (noise + the layer's height map + a push to
+  the gutter; `pud` in `TEX`), leaves, drop rings. The pixel's alpha = 1 - mirror strength, read by cft-post's reflections.
+  `gShore` flattens the normal before the water turns glossy (otherwise the shoreline sparkles white).
+- **Depth order**: bare terrain is drawn 0.35 m further away and everything below `PRIO.service` 0.17 m, street names 0.22 m
+  nearer: road pieces are chords and the true hill pokes through them in dips.
+- **Weather**: `W.wetness()` (0..1, eased), `W.raining()` (0..1), `rainWant` (first evening, about two in three evenings
+  after it, drizzle on wet days), `updateRain` (called from `setClock`), `rainFall` (one mesh of `RAIN_N` drops that wraps
+  round the camera; drops near a lamp take its light). `W.wetMode` = the Streets setting. `W.rain` is the storm (cft-camp).
+  Rain also thickens the fog, hides the stars and widens the lamp glow (`MAT.halo`, `MAT.cone`).
+- **Lamps**: `updateLamps` hands the 16 nearest lamps and lit shop signs to `GFX.lamp` / `GFX.lampC`.
+- **Street level** (`streetFront`, called by `facadeExtras`): shopfront posts, moulding, cornice and swan-neck lamps,
+  rainwater pipes, zigzag fire escapes on brick and stone walk-ups (`W.escapes` lists where they hang).
+- **Street furniture**: ten everyday decor kinds (bags, bikes, news, aframe, meter, bollards, barrier, boxplanter, crates,
+  cabinet) exist only when `GFX` is on. `PAVE_MIX` = weights, `PAVE_AT` = distance behind the kerb. `loadProps` swaps the
+  Blender shapes from `props.glb` into `PROP` / `DECOR`; the boxes are stand-ins. `bevelBox` rounds the coded decor.
+- **Quality**: `quality: 'medium'` = high without mirror reflections, fewer drops, 1:1 pixels. `?gfx=low|medium|high` in the
+  address tries a level without saving it.

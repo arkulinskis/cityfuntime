@@ -30,6 +30,7 @@ const WALL_HEAD = NOISE + `
 uniform float uNight, uDay, uDbg;
 uniform vec3 uSkyTop, uSkyLow;
 varying vec3 vWA; varying vec3 vWP; varying vec3 vWN; varying vec2 vFU;
+uniform highp sampler2DArray wallTex; uniform highp sampler2DArray wallNrm; uniform float wOn; uniform vec3 wMean[6]; uniform float wScale[6];
 vec3 gAlb; float gRough; float gMetal; vec3 gEmi; vec3 gNT;
 const float FH = 3.3, CW = 3.6;
 
@@ -95,12 +96,13 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop
     if (shop > 0.5) {
       float y = h.y + sill, kind = gh21(vec2(seed, 13.0));
       if (kind < 0.4) {                 // shelves of goods (item size varies by shop)
-        float sw = 0.22 + 0.35 * gh21(vec2(seed, 14.0)), rh = 0.4 + 0.15 * gh21(vec2(seed, 15.0));
+        float sw = 0.09 + 0.14 * gh21(vec2(seed, 14.0)), rh = 0.34 + 0.12 * gh21(vec2(seed, 15.0));
         float shelf = step(0.3, y) * step(y, 2.2), rows = step(0.8, fract(y / rh));
         float ix = floor(h.x / sw), iy = floor(y / rh);
         vec3 goods = vec3(gh21(vec2(ix, iy) + seed * 3.0), gh21(vec2(ix + 17.0, iy) + seed * 5.0), gh21(vec2(ix, iy + 29.0) + seed * 7.0));
         float gap = step(0.12, fract(h.x / sw));
-        c = mix(c, mix(mix(vec3(0.3), goods * 0.75 + 0.15, gap), vec3(0.35, 0.3, 0.28), rows), shelf);
+        float tall = step(fract(y / rh), 0.42 + 0.36 * gh21(vec2(ix + 3.0, iy) + seed));   // goods of different heights, a dark gap above them
+        c = mix(c, mix(mix(vec3(0.16, 0.13, 0.11), goods * 0.7 + 0.18, gap * tall), vec3(0.42, 0.33, 0.26), rows), shelf);
       } else if (kind < 0.72) {         // a cafe: counter, menu board, warm wall, pendant lamps
         c = mix(vec3(0.62, 0.42, 0.3), vec3(0.85, 0.75, 0.6), gh21(vec2(seed, 16.0)));
         if (y < 1.05) c = vec3(0.3, 0.2, 0.15) * (0.9 + 0.1 * step(0.5, fract(h.x * 2.0)));
@@ -123,11 +125,18 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop
       float l = 1.0 - smoothstep(0.0, 0.5, length(vec2(h.x - sz.x * 0.5, h.z + D * 0.5)));
       c += l * (0.6 + lit);
     }
-  } else c = wallC * 0.82;              // side walls
+  } else {                              // side walls: shelves in shops, a skirting and a picture rail at home
+    c = wallC * 0.82;
+    float y = h.y + sill, zf = -h.z;
+    if (shop > 0.5) { float iz = floor(zf / 0.3), iy = floor(y / 0.45); if (y > 0.3 && y < 2.2) { c = vec3(gh21(vec2(iz, iy) + seed), gh21(vec2(iz + 7.0, iy) + seed), gh21(vec2(iz, iy + 5.0) + seed)) * 0.6 + 0.2; if (fract(y / 0.45) > 0.8 || fract(zf / 0.3) < 0.1) c = vec3(0.3, 0.24, 0.2); } }
+    else if (y < 0.12) c = vec3(0.85); else if (y > 1.35 && y < 1.95 && fract(zf / 1.6 + seed) < 0.35) c = vec3(0.3, 0.32, 0.36);
+  }
   float depth = clamp(-h.z / D, 0.0, 1.0);
   // daylight comes in through the window and fades towards the back; at night the lamps light it evenly
   float day = uDay * (0.34 - 0.16 * depth) * (shop > 0.5 ? 1.1 : 1.0);
-  vec3 lamp = (shop > 0.5 ? vec3(1.0, 0.97, 0.9) : (gh21(vec2(seed, 3.0)) > 0.3 ? vec3(1.0, 0.8, 0.52) : vec3(0.75, 0.85, 1.0))) * lit * (0.95 - 0.25 * depth);
+  // warm light indoors, brighter near the ceiling lamp and falling off into the corners (2026-12-15)
+  vec3 lamp = (shop > 0.5 ? vec3(1.0, 0.84, 0.6) : (gh21(vec2(seed, 3.0)) > 0.12 ? vec3(1.0, 0.78, 0.46) : vec3(0.78, 0.86, 1.0))) * lit * (1.12 - 0.35 * depth);
+  lamp *= mix(1.0, 0.45 + 0.75 * exp(-0.35 * dot(h - vec3(sz.x * 0.5, y1, -D * 0.5), h - vec3(sz.x * 0.5, y1, -D * 0.5)) * 0.35), 0.75);
   if (lit < 0.5 && gh21(vec2(seed, 5.0)) > 0.9) lamp += vec3(0.25, 0.4, 0.9) * uNight * (0.6 + 0.4 * sin(seed * 40.0));  // a TV
   return c * (day + lamp * 0.85);
 }
@@ -138,7 +147,7 @@ vec3 reflSky(vec3 vt) {
   float ry = -vt.y;
   vec3 sky = mix(uSkyLow, uSkyTop, clamp(ry * 1.6, 0.0, 1.0));
   vec3 city = mix(vec3(0.24, 0.23, 0.25), uSkyLow * 0.5, 0.3);
-  return mix(city, sky, smoothstep(-0.02, 0.22, ry)) * (0.9 - 0.55 * uNight);
+  return mix(city, sky, smoothstep(-0.02, 0.22, ry)) * (0.9 - 0.3 * uNight);
 }
 void facade(vec3 base) {
   int st = int(vWA.x + 0.5);
@@ -159,7 +168,33 @@ void facade(vec3 base) {
   vec3 alb = base;
   vec3 nt = vec3(0.0, 0.0, 1.0);
   float rough = 0.88;
-  if (st != 6) {
+  // the photographed wall (2026-12-15, WALL_TEX): colour, normal and roughness of real brick, plaster, concrete, boards, stone
+  int wl = clamp(st, 0, 5);
+  vec2 wuv = m / wScale[wl] + vec2(gh21(vec2(seed, 31.0)), st == 4 || st <= 1 ? 0.0 : gh21(vec2(seed, 32.0)));
+  vec3 wc = texture(wallTex, vec3(wuv, float(wl))).rgb, wn = texture(wallNrm, vec3(wuv, float(wl))).rgb;
+  if (st != 6 && wOn > 0.5) {
+    vec3 wm = wMean[wl];
+    float lb = dot(base, vec3(0.3333)), lm = max(dot(wm, vec3(0.3333)), 0.02);
+    vec3 own = base * mix(vec3(1.0), wc / wm, st == 2 ? 1.0 : 0.9), photo = wc * lb / lm;   // the house's paint on the photo's relief / the photo's own colours
+    alb = mix(own, photo, st <= 1 ? 0.5 : st == 5 ? 0.45 : 0.2);
+    nt = vec3((wn.xy * 2.0 - 1.0) * (st == 2 || st == 3 ? 1.3 : 1.1) * (1.0 - smoothstep(0.03, 0.12, fw)), 1.0); nt = normalize(nt);
+    rough = clamp(wn.b, 0.45, 1.0);
+    // dirt, wear and water (metres along / up the wall): soot rising from the street, streaks running down from every
+    // floor line, salt and patches on masonry, hairline cracks in plaster and concrete
+    float big = gfbm(m * vec2(0.31, 0.17) + seed * 17.0);
+    alb *= 0.78 + 0.34 * big;
+    float run = gn2(vec2(m.x * 5.5 + seed * 3.0, m.y * 0.22)) * 0.6 + gn2(vec2(m.x * 15.0, m.y * 0.5 + seed)) * 0.4;
+    float below = 1.0 - fract(cell.y);                       // 0 just under a floor line .. 1 at the floor
+    alb *= 1.0 - 0.34 * smoothstep(0.52, 0.8, run) * (1.0 - below * 0.6) * (0.4 + 0.6 * big);
+    alb = mix(alb, alb * vec3(0.5, 0.47, 0.43), (1.0 - smoothstep(0.1, 1.5 + 0.8 * gn2(m * 1.3), m.y)) * 0.62);
+    if (st <= 1 || st == 5) alb = mix(alb, vec3(lb * 1.25 + 0.08), smoothstep(0.66, 0.84, gfbm(m * 0.7 + seed * 5.0)) * 0.3);
+    if (st == 2 || st == 3) {
+      vec2 cq = m * 0.8 + seed * 9.0; cq += (vec2(gn2(m * 3.1), gn2(m * 3.1 + 7.0)) - 0.5) * 0.5;
+      float cr = abs(gn2(cq) - 0.5), where = smoothstep(0.5, 0.66, gn2(m * 0.23 + seed * 3.0));
+      float ck = (1.0 - smoothstep(0.004, 0.012 + fw, cr)) * where;
+      alb *= 1.0 - 0.6 * ck * detail;
+    }
+  } else if (st != 6) {
     float v2; float e = 0.006;
     float hx = wallH(st, m + vec2(e, 0.0), v2), hy = wallH(st, m + vec2(0.0, e), v2);
     float bump = st == 4 ? 0.018 : st == 2 ? 0.004 : 0.012;
@@ -278,16 +313,16 @@ void facade(vec3 base) {
         if (door && !shopFloor && pg.y < sz.y * 0.62 && !frame) { alb = mix(vec3(0.42, 0.24, 0.15), base * 0.5, gh21(vec2(seed, 12.0)) * 0.6); rough = 0.6; nt = vec3(0.0, 0.0, 1.0); }  // door panel
         else if (frame) { alb = frameC; rough = 0.5; }
         else {
-          lit = shopFloor ? 1.0 : step(gh21(ci * 1.91 + wseed), 0.42) * smoothstep(0.3, 0.7, uNight);
+          lit = shopFloor ? 1.0 : step(gh21(ci * 1.91 + wseed), 0.5) * smoothstep(0.3, 0.7, uNight);
           if (shopFloor) lit = mix(0.35, 1.0, smoothstep(0.3, 0.7, uNight));
           // blinds / curtains on part of the glass
           float bl = gh21(vec2(wseed, 8.0));
           float blind = shopFloor ? 0.0 : (bl < 0.45 ? 0.0 : bl < 0.8 ? 0.15 + 0.4 * gh21(vec2(wseed, 9.0)) : 0.85);
           if (pg.y > sz.y * (1.0 - blind)) {
-            vec3 bc = bl > 0.92 ? vec3(0.8, 0.45, 0.5) : vec3(0.92, 0.88, 0.8);
+            vec3 bc = bl > 0.96 ? vec3(0.8, 0.5, 0.46) : vec3(0.92, 0.88, 0.8);
             bc *= 1.0 - 0.12 * detail * step(0.5, fract(pg.y * 18.0));
             alb = bc * 0.6; rough = 0.8;
-            emi = bc * (0.08 * uDay + lit * 0.9 * vec3(1.0, 0.82, 0.6));
+            emi = bc * (0.08 * uDay + lit * (0.5 + 0.45 * pg.y / sz.y) * vec3(1.0, 0.76, 0.48));
           } else {
             vec3 rc = room(pg, sz, -vt, sill, wseed, lit, shopFloor ? 1.0 : 0.0);
             alb = vec3(0.02); rough = 0.03;
@@ -358,15 +393,106 @@ vec4 matSample(int L, vec3 p, vec3 n) {
 }
 `;
 // Detail textures (2026-11-27): name, metres per tile, colour strength, bump strength. Order = tools/material_render.py ORDER.
+// Wall photos (2026-12-15): name, metres per tile. Order = facade style 0..5 = tools/wall_textures.py SETS.
+const WALL_TEX = [['redbrick', 2.4], ['buffbrick', 2.1], ['stucco', 2.6], ['concrete', 2.7], ['siding', 1.9], ['stone', 2.6]];
 const MAT_TEX = [['bark', 0.9, 1.0, 0.06], ['leaves', 0.55, 0.85, 0.07], ['wood', 1.1, 0.85, 0.035], ['grime', 2.4, 0.35, 0.015], ['metal', 0.5, 0.5, 0.01]];
+
+// ------------------------------------------------------------------ linear light + street lamps (2026-12-15)
+// The user: "make it look as much as possible like the enhanced image". The game's colours are display (sRGB) values and
+// used to be lit as they were, which flattens light: soft shadows went chalky and lamps could not stand out. Now every lit
+// material (Lambert and Standard, also the ones other files make) is lit in linear light, by changing three.js's own
+// shader chunks while a high-quality world is alive: colours and light colours go linear, the sum goes back to display
+// colours at the end (the frame buffer, fog, sprites and cft-post.js still work in display colours). MeshBasic is untouched.
+// The same chunks add the lamps: cftLamp / cftLampC hold the LAMPS street lamps and shopfronts nearest to you (cft-world
+// updateLamps), so they light the ground, walls, cars and people, with highlights on wet surfaces.
+// cftKeep = how much of a pixel's light is lamp light or a lit window: the colour blocks (cgPatch) leave that part warm.
+// cftEnv = [seconds, wetness 0..1, night 0..1, rain 0..1]. Float32Arrays, because three clones plain arrays per material.
+const LAMPS = 16, LIN_K = '1.55';
+const CFT_PARS = `
+#define CFT_LIN
+uniform vec4 cftLamp[${LAMPS}]; uniform vec4 cftLampC[${LAMPS}]; uniform vec4 cftEnv;
+float cftKeep = 0.0; vec3 cftWarm = vec3(0.0);
+vec3 cftToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+vec3 cftLightLin(vec3 c) { return cftToLin(c * 0.31830989) * 3.14159265; }   // three multiplies light colours by PI
+`;
+const CFT_LAMPS = `
+	#if defined( RE_Direct )
+	{
+		vec3 wpL = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
+		vec3 before = reflectedLight.directDiffuse + reflectedLight.directSpecular;
+		for (int i = 0; i < ${LAMPS}; i++) {
+			vec3 dL = cftLamp[i].xyz - wpL; float d2 = dot(dL, dL), r2 = cftLampC[i].w;
+			if (cftLamp[i].w <= 0.0 || d2 > r2) continue;
+			float win = 1.0 - d2 / r2;
+			directLight.direction = normalize((viewMatrix * vec4(dL, 0.0)).xyz);
+			directLight.color = cftLampC[i].rgb * (cftLamp[i].w * win * win / (1.0 + d2 * 0.11));
+			directLight.visible = true;
+			RE_Direct(directLight, geometry, material, reflectedLight);
+		}
+		cftWarm = reflectedLight.directDiffuse + reflectedLight.directSpecular - before;
+	}
+	#endif
+`;
+let chunks0 = null;
+function linearChunks(THREE, on) {
+  const C = THREE.ShaderChunk;
+  if (!chunks0) chunks0 = { pars: C.lights_pars_begin, phys: C.lights_physical_fragment, lam: C.lights_lambert_fragment, end: C.lights_fragment_end, out: C.output_fragment };
+  if (!on) { C.lights_pars_begin = chunks0.pars; C.lights_physical_fragment = chunks0.phys; C.lights_lambert_fragment = chunks0.lam; C.lights_fragment_end = chunks0.end; C.output_fragment = chunks0.out; return; }
+  C.lights_pars_begin = CFT_PARS + chunks0.pars.replace('light.color = directionalLight.color;', 'light.color = cftLightLin(directionalLight.color);')
+    .replace('light.color = pointLight.color;', 'light.color = cftLightLin(pointLight.color);')
+    .replace('vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = cftLightLin(mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ));')
+    .replace('vec3 irradiance = ambientLightColor;', 'vec3 irradiance = cftLightLin(ambientLightColor);');
+  const pre = 'diffuseColor.rgb = cftToLin(diffuseColor.rgb);\ntotalEmissiveRadiance = cftToLin(totalEmissiveRadiance);\n';
+  C.lights_physical_fragment = pre + chunks0.phys;
+  C.lights_lambert_fragment = pre + chunks0.lam;
+  C.lights_fragment_end = CFT_LAMPS + chunks0.end;
+  C.output_fragment = `#ifdef CFT_LIN
+	cftKeep = clamp(dot(cftWarm + totalEmissiveRadiance * cftEnv.z, vec3(0.3333)) / max(dot(outgoingLight, vec3(0.3333)), 1e-4), 0.0, 1.0);
+	cftKeep = smoothstep(0.1, 0.75, cftKeep);
+	outgoingLight = pow(max(outgoingLight * ${LIN_K}, vec3(0.0)), vec3(0.45454545));
+#endif
+` + chunks0.out;
+}
 
 const ENV_K = 0.5;   // how much the sky's environment map lights and reflects (the hemisphere light does the rest)
 function create(THREE, renderer) {
   const X = {};
+  X.LAMPS = LAMPS;
+  X.lamp = new Float32Array(LAMPS * 4); X.lampC = new Float32Array(LAMPS * 4); X.env4 = new Float32Array([0, 0.5, 0, 0]);
+  linearChunks(THREE, true);
+  for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 } });
   const U = X.U = {
     uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
+  const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);
+  blankW.needsUpdate = true;
+  Object.assign(U, { wallTex: { value: blankW }, wallNrm: { value: blankW }, wOn: { value: 0 }, wMean: { value: WALL_TEX.map(() => new THREE.Vector3(1, 1, 1)) }, wScale: { value: WALL_TEX.map(t => t[1]) } });
+  // the wall photos, two texture arrays; until they are in, the facades draw their own simple bricks
+  (function loadWalls() {
+    const base = window.CFT_ASSET_BASE || '_/theme/';
+    const one = f => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = base + f + '?v=1'; });
+    const pack = (ims, S, aniso, mean) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = S;
+      const g = cv.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(S * S * 4 * ims.length);
+      g.translate(0, S); g.scale(1, -1);   // rows of a data texture run upwards, like the wall
+      ims.forEach((im, i) => {
+        g.drawImage(im, 0, 0, S, S); const p = g.getImageData(0, 0, S, S).data;
+        if (mean) { let a = 0, b = 0, c = 0, n = 0; for (let k = 0; k < p.length; k += 28) { a += p[k]; b += p[k + 1]; c += p[k + 2]; n++; } mean[i].set(a / n / 255, b / n / 255, c / n / 255); }
+        data.set(p, i * S * S * 4);
+      });
+      const t = new THREE.DataArrayTexture(data, S, S, ims.length);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+      t.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
+      return t;
+    };
+    Promise.all([...WALL_TEX.map(t => one('wall-' + t[0] + '.jpg')), ...WALL_TEX.map(t => one('wall-' + t[0] + '-n.jpg'))]).then(ims => {
+      if (ims.some(i => !i)) { console.warn('Wall photos did not load; the drawn walls stay.'); return; }
+      U.wallTex.value = pack(ims.slice(0, WALL_TEX.length), 1024, 8, U.wMean.value);
+      U.wallNrm.value = pack(ims.slice(WALL_TEX.length), 512, 4);
+      U.wOn.value = 1; X.wallsReady = true;
+    });
+  })();
   const blank = new THREE.DataArrayTexture(new Uint8Array(4 * MAT_TEX.length).fill(255), 1, 1, MAT_TEX.length);
   blank.needsUpdate = true;
   const MU = X.MU = {
@@ -421,7 +547,12 @@ function create(THREE, renderer) {
         '#include <begin_vertex>\n\tvWA = wa; vFU = uv; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = WALL_HEAD + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n\tfacade(diffuseColor.rgb);\n\tdiffuseColor.rgb = gAlb;')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = gRough;')
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+	{   // rain soaks into the wall: damp all over, wet and dark where it splashes up from the pavement
+		float dw = cftEnv.y * (0.22 + 0.78 * (1.0 - smoothstep(0.15, 1.5, vFU.y * 4.0 * FH + 0.4 * sin(vFU.x * 9.0) * sin(vFU.x * 3.1 + 2.0)))) * smoothstep(0.3, 0.6, gRough);
+		diffuseColor.rgb *= 1.0 - 0.38 * dw; gRough *= 1.0 - 0.5 * dw;
+	}
+	roughnessFactor = gRough;`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = gMetal;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + tangentNormal)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = gEmi;');
@@ -437,7 +568,9 @@ function create(THREE, renderer) {
         '#include <begin_vertex>\n\tvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = ROOF_HEAD + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n\troofSurface(diffuseColor.rgb);\n\tdiffuseColor.rgb = gAlb;')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = gRough;')
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+	{ float dw = cftEnv.y * smoothstep(0.35, 0.9, vWN.y); diffuseColor.rgb *= 1.0 - 0.25 * dw; gRough = mix(gRough, 0.34, dw * 0.75); }   // wet flat roofs and ledges
+	roughnessFactor = gRough;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + roofNormal);
     };
     mat.customProgramCacheKey = () => 'cft-roof';
@@ -508,14 +641,16 @@ function create(THREE, renderer) {
         // a band of buildings around the horizon, so reflections are not pure sky
         float city = step(h, 0.06 + 0.05 * step(0.5, fract(atan(d.z, d.x) * 6.0))) * step(-0.02, h);
         c = mix(c, ground * 1.1, city * 0.6);
+        c = pow(max(c, 0.0), vec3(2.2));   // reflections are added in linear light (linearChunks)
         float s = max(0.0, dot(d, normalize(sunDir)));
-        c += sunCol * (pow(s, 600.0) * 30.0 + pow(s, 12.0) * 0.4);
+        c += pow(sunCol, vec3(2.2)) * (pow(s, 600.0) * 30.0 + pow(s, 12.0) * 0.3);
         gl_FragColor = vec4(c, 1.0); }`,
   })));
   let envRT = null;
   X.envTexture = null;
   X.updateEnv = function (top, low, sunDir, sunCol, night) {
-    envU.top.value.copy(top); envU.low.value.copy(low);
+    const g = (c, o) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k = 0.38; return o.setRGB(c.r + (l - c.r) * k + night * 0.1, c.g + (l - c.g) * k + night * 0.12, c.b + (l - c.b) * k + night * 0.15); };   // less blue in the shade; a cloudy glow at night
+    g(top, envU.top.value); g(low, envU.low.value);
     envU.ground.value.setRGB(0.42, 0.41, 0.4).multiplyScalar(1 - night * 0.8);
     envU.sunDir.value.copy(sunDir); envU.sunCol.value.copy(sunCol).multiplyScalar(1 - night * 0.85);
     const prev = envRT;
@@ -524,7 +659,7 @@ function create(THREE, renderer) {
     if (prev) prev.dispose();
     return X.envTexture;
   };
-  X.dispose = () => { if (envRT) envRT.dispose(); pmrem.dispose(); };
+  X.dispose = () => { if (envRT) envRT.dispose(); pmrem.dispose(); linearChunks(THREE, false); };
   return X;
 }
 

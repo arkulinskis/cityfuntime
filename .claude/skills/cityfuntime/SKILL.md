@@ -1085,3 +1085,14 @@ The documents come from `C:/Users/arkvi/Documents/CLAUDE/APP_MAKER/legal-kit` (`
 Providers: anvil, google_fonts, openfreemap, mapterhorn, nominatim, photon, youtube_play, arkvital_media. Guest mode on;
 location permission optional ("Use where I am"). Street life added no personal data: sweethearts, street folk and shops are
 made-up characters kept inside the save. Ages 16+ (kit default); flirting stays PG.
+
+## Rainy city pass (2026-12-15)
+
+- The user's target is a photoreal rainy evening: wet dark asphalt, big slabs, puddles, warm lamps and windows, misty blue
+  air, dense street furniture. Grey colour blocks keep grey surfaces; only lamp light, lit windows and signs are warm there.
+- Assets: `tools/ground_render.py` (ground, `--masks`), `tools/wall_textures.py` (walls), `tools/prop_models.py` (Blender
+  street furniture -> `theme/assets/props.glb`). Bump the `?v=` in `loadGroundMaps`, `loadWalls`, `loadProps` after a re-render.
+- Everything lives behind `GFX` (High, Medium). Low (phones) is untouched: check it with `?gfx=low`.
+- Details and gotchas: docs/dev/modules/cft-world.md, "Rainy city pass".
+- Puddle, rain and lamp work needs a real GPU to judge: software WebGL screenshots are too slow and lower the post level.
+

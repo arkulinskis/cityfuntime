@@ -160,6 +160,12 @@ detail near you, lighter stand-ins further away.
 - **High-end look:** pavements with kerbs, edge lines on big roads, cornices and shopfront ledges, walls that darken towards
   the street, crisper windows with plants and rails, leafy trees, detailed cars (bumpers, lights, mirrors, hubcaps), lamp
   halos at night, a fill light, sharper shadows, a soft vignette and colour grade (high graphics; low keeps the light version).
+- **A rainy city at night (2026-12-15):** on High and Medium graphics the streets are wet asphalt and cast concrete slabs
+  with puddles that mirror lamps, shop windows and signs; walls are photographed brick, plaster, concrete, boards and stone
+  with soot, streaks and cracks; shopfronts have posts, cornices and lamps, walk-ups have fire escapes; bikes, bin bags,
+  newspaper boxes, chalk signs, meters, bollards, planters and crates fill the pavements; it rains on most evenings, with
+  mist and cones of light under the lamps. Settings: Graphics Auto / High / Medium / Low, Streets Weather / Wet / Dry.
+  Phones stay on Low.
 - **Grounded streets and punchier fights (2026-12-15):** road layers have a fixed drawing order (no more flicker or
   roads clipping through pavements), kerbs with a bevel, a darker gutter with drain grates and a dirt verge behind the
   pavement; grass and yards blend weeds and dirt at several scales so they don't tile; street names are small worn paint
@@ -427,7 +433,7 @@ doesn't answer, so every neighbourhood someone has played keeps working; places 
 
 The animated figments (blobs, ghosts, the pigeon, the ninja bandit, the fish, the blue demon, the orc, the alien) are from Quaternius' [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) pack (CC0, free for any use); `tools/monster_models.py` packs them into small GLB files.
 
-The road, pavement, grass, woods, plaza, sand and path textures are photos from [Poly Haven](https://polyhaven.com) (CC0, free for any use): asphalt_02, concrete_pavement, leafy_grass, forest_leaves_02, pavement_03, sand_01, grass_path_3, concrete_floor_01. `tools/ground_textures.py` downloads and prepares them.
+The road, pavement, grass, woods, plaza, sand, path and wall textures are photos from [Poly Haven](https://polyhaven.com) (CC0, free for any use): asphalt_02, concrete_pavement, leafy_grass, forest_leaves_02, pavement_03, sand_01, grass_path_3, concrete_floor_01. `tools/ground_textures.py` downloads and prepares them.
 
 <!-- libraries:start -->
 ## Libraries and outside services

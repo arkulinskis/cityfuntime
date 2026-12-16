@@ -2,11 +2,14 @@
    The world is drawn into an off-screen target (HDR half-float on WebGL2, 4x MSAA, with a depth texture), then:
      1. ambient occlusion (SAO-style, half resolution, from depth only) + a depth-aware blur
      2. bloom (bright pass + a 4-level down/up-sample chain), so lamps, neon, fire and the sun glow
-     3. one composite: AO, bloom, exposure + a filmic curve, contrast / saturation / warmth, vignette, dither (+ FXAA
+     3. wet-ground reflections (2026-12-15, level 3 = the High preset): the ground shader leaves 1 - mirror strength in the
+        alpha channel (cft-world wetify); there, a half-resolution pass marches the mirrored view ray through the depth
+        texture and picks up what it hits (lamps, windows, people), blurred a little downwards like real wet asphalt
+     4. one composite: AO, bloom, exposure + a filmic curve, contrast / saturation / warmth, vignette, dither (+ FXAA
         when the target has no MSAA)
    const P = CFTPost.create(renderer, {low})   P.setSize(w, h) / P.render(scene, camera) / P.set({...}) / P.dispose()
    P.params: exposure, ao (strength 0-1), aoR (metres), bloom (strength), thr (bloom threshold), sat, con, warm, vig.
-   P.level: 2 = everything, 1 = no AO, 0 = off (the world renders straight to the screen). P.adapt(dt) lowers the level
+   P.level: 3 = everything, 2 = no reflections, 1 = no AO either, 0 = off (the world renders straight to the screen). P.adapt(dt) lowers the level
    when frames are slow for a few seconds (and never raises it again in this session). */
 (function () {
 'use strict';
@@ -86,6 +89,61 @@ void main() {
   gl_FragColor = vec4(ao, ao, ao, 1.0);
 }`;
 
+const SSR_FS = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tColor, tDepth;
+uniform mat4 proj, projInv, camW;
+uniform vec3 upV;
+uniform float time;
+vec3 viewPos(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main() {
+  float m = 1.0 - texture2D(tColor, vUv).a;
+  gl_FragColor = vec4(0.0);
+  if (m < 0.012) return;
+  float d = texture2D(tDepth, vUv).x;
+  if (d >= 0.99999) return;
+  vec3 P = viewPos(vUv, d), V = normalize(P);
+  vec3 wp = (camW * vec4(P, 1.0)).xyz;
+  // slow ripples on the water: the mirrored world sways a little
+  vec2 rip = vec2(vn(wp.xz * 2.3 + time * 0.35), vn(wp.xz * 2.3 + 9.0 - time * 0.31)) - 0.5 + (vec2(vn(wp.xz * 9.0), vn(wp.xz * 9.0 + 4.0)) - 0.5) * 0.5;
+  mat3 vm = mat3(camW);
+  vec3 N = normalize(upV + (vec3(rip.x, 0.0, rip.y) * 0.035) * vm);
+  vec3 R = reflect(V, N);
+  if (dot(R, upV) < 0.0) R = reflect(V, upV);
+  float st = 0.12 + (-P.z) * 0.012, t = st * (0.4 + 0.9 * hash12(gl_FragCoord.xy)), tp = 0.0, hit = 0.0;
+  vec2 uv = vUv;
+  for (int i = 0; i < 34; i++) {
+    vec3 Q = P + R * t;
+    vec4 c = proj * vec4(Q, 1.0);
+    if (c.w <= 0.0) break;
+    uv = c.xy / c.w * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+    float sd = texture2D(tDepth, uv).x;
+    if (sd < 0.99999) {
+      float dz = viewPos(uv, sd).z - Q.z;            // > 0: the ray went behind what is drawn there
+      if (dz > 0.0 && dz < st * 2.2 + 0.25) {
+        float a = tp, b = t;                         // close in on the surface
+        for (int k = 0; k < 5; k++) {
+          float mid = (a + b) * 0.5; vec3 M = P + R * mid; vec4 mc = proj * vec4(M, 1.0); vec2 mu = mc.xy / mc.w * 0.5 + 0.5;
+          if (viewPos(mu, texture2D(tDepth, mu).x).z > M.z) { b = mid; uv = mu; } else a = mid;
+        }
+        hit = 1.0; break;
+      }
+    }
+    tp = t; t += st; st *= 1.16;
+  }
+  if (hit < 0.5) return;
+  vec2 e = smoothstep(vec2(0.0), vec2(0.09), uv) * smoothstep(vec2(0.0), vec2(0.09), 1.0 - uv);
+  vec4 s = texture2D(tColor, uv);
+  if (s.a < 0.98) { s.rgb *= 0.6; }                  // ground seen in the ground: keep it quiet
+  hit *= e.x * e.y;
+  gl_FragColor = vec4(min(pow(max(s.rgb, 0.0), vec3(2.2)), vec3(6.0)) * hit, hit);
+}`;
+
 const BRIGHT_FS = `
 precision highp float;
 varying vec2 vUv;
@@ -126,8 +184,9 @@ void main() {
 const COMP_FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tColor, tAO, tBloom;
-uniform vec2 px;
+uniform sampler2D tColor, tAO, tBloom, tRefl;
+uniform vec2 px, rpx;
+uniform float useRefl, reflK;
 uniform float aoK, bloomK, exposure, sat, con, warm, vig, fxaa, useAO;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 vec3 fetch(vec2 uv) { return texture2D(tColor, uv).rgb; }
@@ -150,7 +209,19 @@ void main() {
   if (useAO > 0.5) { float ao = texture2D(tAO, vUv).x; c *= mix(1.0, ao, aoK); }
   c += texture2D(tBloom, vUv).rgb * bloomK;
   // the scene is drawn in display (gamma) colours: go linear, expose, filmic curve, back
-  vec3 lin = pow(max(c, 0.0), vec3(2.2)) * exposure;
+  vec3 lin = pow(max(c, 0.0), vec3(2.2));
+  if (useRefl > 0.5) {
+    float m = 1.0 - texture2D(tColor, vUv).a;
+    if (m > 0.012) {   // mirror image, smeared downwards (rougher = more), over the ground's own sky reflection
+      vec4 r = texture2D(tRefl, vUv) * 0.28;
+      r += (texture2D(tRefl, vUv + rpx * vec2(0.5, 1.5)) + texture2D(tRefl, vUv - rpx * vec2(0.5, 1.5))) * 0.2;
+      r += (texture2D(tRefl, vUv + rpx * vec2(-0.5, 3.5)) + texture2D(tRefl, vUv - rpx * vec2(-0.5, 3.5))) * 0.11;
+      r += texture2D(tRefl, vUv + rpx * vec2(0.0, 6.0)) * 0.05 + texture2D(tRefl, vUv - rpx * vec2(0.0, 6.0)) * 0.05;
+      float k = m * reflK;
+      lin = lin * (1.0 - min(0.85, r.a * m * 1.2)) + r.rgb * k;
+    }
+  }
+  lin *= exposure;
   c = pow(aces(lin), vec3(1.0 / 2.2));
   float l = luma(c);
   c = mix(vec3(l), c, sat);
@@ -170,8 +241,8 @@ function create(renderer, opts) {
   const gl2 = renderer.capabilities.isWebGL2;
   const halfOK = gl2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
   const P = {
-    level: 2,
-    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26 },
+    level: 3,
+    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 1.15 },
     info: null,
   };
   const msaa = gl2 ? 4 : 0;
@@ -181,6 +252,7 @@ function create(renderer, opts) {
   depthTex.type = THREE.UnsignedIntType;
   const rtScene = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: msaa, depthTexture: depthTex, stencilBuffer: false });
   const rtAO = new THREE.WebGLRenderTarget(1, 1, lin), rtAO2 = new THREE.WebGLRenderTarget(1, 1, lin);
+  const rtR = new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType }, lin));
   const bloomType = halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const rtB = [0, 1, 2, 3, 4].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
   const rtU = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
@@ -192,10 +264,11 @@ function create(renderer, opts) {
   const mat = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false });
   const aoMat = mat(AO_FS, { tDepth: { value: depthTex }, res: { value: new THREE.Vector2() }, projInv: { value: new THREE.Matrix4() }, proj11: { value: 1 }, radius: { value: 1.4 }, near: { value: 0.3 }, far: { value: 2000 }, fade: { value: 220 } });
   const blurMat = mat(BLUR_FS, { tAO: { value: null }, tDepth: { value: depthTex }, dir: { value: new THREE.Vector2() }, near: { value: 0.3 }, far: { value: 2000 } });
+  const ssrMat = mat(SSR_FS, { tColor: { value: rtScene.texture }, tDepth: { value: depthTex }, proj: { value: null }, projInv: { value: null }, camW: { value: null }, upV: { value: new THREE.Vector3() }, time: { value: 0 } });
   const brightMat = mat(BRIGHT_FS, { tColor: { value: rtScene.texture }, px: { value: new THREE.Vector2() }, thr: { value: 0.8 } });
   const downMat = mat(DOWN_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
   const upMat = mat(UP_FS, { tSrc: { value: null }, tBase: { value: null }, px: { value: new THREE.Vector2() } });
-  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 } });
+  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 } });
 
   function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
 
@@ -204,7 +277,7 @@ function create(renderer, opts) {
     W = Math.max(1, w | 0); H = Math.max(1, h | 0);
     rtScene.setSize(W, H);
     const aw = Math.max(1, W >> 1), ah = Math.max(1, H >> 1);
-    rtAO.setSize(aw, ah); rtAO2.setSize(aw, ah);
+    rtAO.setSize(aw, ah); rtAO2.setSize(aw, ah); rtR.setSize(aw, ah);
     for (let i = 0; i < rtB.length; i++) rtB[i].setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)));
     for (let i = 0; i < rtU.length; i++) rtU[i].setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)));
   };
@@ -229,6 +302,13 @@ function create(renderer, opts) {
       blurMat.uniforms.tAO.value = rtAO.texture; blurMat.uniforms.dir.value.set(1.6 / rtAO.width, 0); pass(blurMat, rtAO2);
       blurMat.uniforms.tAO.value = rtAO2.texture; blurMat.uniforms.dir.value.set(0, 1.6 / rtAO.height); pass(blurMat, rtAO);
     }
+    const useRefl = P.level >= 3 && p.refl > 0.01 && P.wet !== 0;
+    if (useRefl) {
+      const u = ssrMat.uniforms;
+      u.proj.value = camera.projectionMatrix; u.projInv.value = camera.projectionMatrixInverse; u.camW.value = camera.matrixWorld;
+      u.upV.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse); u.time.value = (performance.now() / 1000) % 1000;
+      pass(ssrMat, rtR);
+    }
     // bloom chain
     brightMat.uniforms.px.value.set(1 / W, 1 / H); brightMat.uniforms.thr.value = p.thr;
     pass(brightMat, rtB[0]);
@@ -243,6 +323,7 @@ function create(renderer, opts) {
     c.px.value.set(1 / W, 1 / H);
     c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = p.bloom; c.exposure.value = p.exposure;
     c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
+    c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
     pass(compMat, null);
     renderer.info.autoReset = auto;
   };
@@ -258,8 +339,8 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
-    [rtScene, rtAO, rtAO2].concat(rtB, rtU).forEach(r => r.dispose());
-    [aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
+    [rtScene, rtAO, rtAO2, rtR].concat(rtB, rtU).forEach(r => r.dispose());
+    [ssrMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();
   };
   return P;

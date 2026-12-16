@@ -1200,9 +1200,10 @@ function mount(root, opts) {
       }
       for (const [key, a] of rt.actors) {
         const s = spots.get(key);
-        if (!a.fixed && W.standSpot && !a.obj.userData.cine) {   // no street was loaded when they appeared: find their place now
+        const walled = !!W.clearAt && !W.clearAt(a.x, a.z, 0.4);   // a building that loaded after they were placed
+        if ((!a.fixed || walled) && W.standSpot && !a.obj.userData.cine) {   // no street was loaded when they appeared: find their place now
           const st = W.standSpot(s.x, s.z, a.slot);
-          if (st.onStreet) { a.x = st.x; a.z = st.z; a.fixed = true; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; }
+          if (st.onStreet || (walled && W.clearAt(st.x, st.z, 0.4))) { a.x = st.x; a.z = st.z; a.fixed = st.onStreet; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; }
         }
         a.open = s.open; a.active = s.active; a.place = s.place;
         const show = s.open.length || s.active.length || s.who === 'boss';
@@ -2117,25 +2118,52 @@ function mount(root, opts) {
     if (!W) return;
     const THREE = W.THREE;
     if (!rt.beam) {
-      const g = new THREE.Group();
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 120, 12, 1, true).translate(0, 60, 0), new THREE.MeshBasicMaterial({ color: 0x6b4eff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending })));
-      const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6b4eff, transparent: true, opacity: 0.65, depthWrite: false }));
+      // light, not plastic (2026-12-15): the beam fades out upwards, the ring is a thin bright line with a soft glow inside
+      // and a pulse that runs outwards; both add light, so the street stays visible through them
+      const g = new THREE.Group(), col = { value: new THREE.Color(0x8a72ff) };
+      const add = fs => new THREE.ShaderMaterial({ uniforms: { col, t: holoT }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = position; vN = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); vV = -m.xyz; gl_Position = projectionMatrix * m; }',
+        fragmentShader: 'uniform vec3 col; uniform float t; varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { ' + fs + ' }' });
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 20, 1, true).translate(0, 30, 0), add(
+        'float f = abs(dot(normalize(vN), normalize(vV))); float a = pow(f, 2.2) * 0.62 * pow(1.0 - vP.y / 60.0, 2.0) * (0.85 + 0.15 * sin(vP.y * 3.0 - t * 5.0)); gl_FragColor = vec4(col * 1.2, a);')));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 3.4, 56, 1).rotateX(-Math.PI / 2), add(
+        'float r = length(vP.xz); float l = exp(-abs(r - 2.6) * 26.0) * 1.2 + exp(-abs(r - 2.6) * 5.0) * 0.3 * step(r, 2.6) + exp(-abs(r - 0.5 - 2.1 * fract(t * 0.5)) * 12.0) * 0.35 * (1.0 - fract(t * 0.5));' +
+        'float k = atan(vP.z, vP.x) * 7.0 + t * 0.8; l *= 0.72 + 0.28 * smoothstep(-0.2, 0.2, sin(k * 2.0)); gl_FragColor = vec4(col * 1.35, clamp(l, 0.0, 1.0));'));
       ring.position.y = 0.3; g.add(ring);
       W.scene.add(g); rt.beam = g;
     }
     rt.goalDirty = true;
   }
+  // The mission arrow: a hologram (2026-12-15, the user's reference: "a glowing outlined yellow shaft + blue head"). One quad
+  // with the arrow drawn as a distance field: bright tube outline, faint see-through fill with light running to the tip.
+  // It rolls round its own axis towards the camera, so it never turns into a flat line.
+  const holoT = { value: 0 };
   function makeArrow() {
     const THREE = W.THREE, g = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffc21f, depthTest: false, transparent: true, opacity: 0.95 });
-    const edge = new THREE.MeshBasicMaterial({ color: 0x3d2a9e, depthTest: false, transparent: true, opacity: 0.95 });
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.7), mat); shaft.position.z = 0.15;
-    const headG = new THREE.ConeGeometry(0.32, 0.55, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4);
-    const head = new THREE.Mesh(headG, mat); head.position.z = -0.45; head.scale.y = 0.35;
-    const outline = new THREE.Mesh(headG, edge); outline.position.z = -0.45; outline.scale.set(1.15, 0.3, 1.1);
-    g.add(outline, shaft, head);
-    g.traverse(o => { o.renderOrder = 10; });
-    g.scale.setScalar(1.4);
+    const mat = new THREE.ShaderMaterial({ uniforms: { t: holoT }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 p; uniform float t;
+        float box(vec2 q, vec2 b) { vec2 d = abs(q) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+        float tri(vec2 q) {   // the head: tip at z = -1, base at z = -0.28, half width 0.4
+          q.x = abs(q.x); q.y += 1.0; vec2 e = vec2(0.4, 0.72);
+          vec2 a = q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0), b = q - vec2(clamp(q.x, 0.0, e.x), e.y);
+          float s = (q.x * e.y - q.y * e.x < 0.0 && q.y < e.y) ? -1.0 : 1.0;
+          return s * sqrt(min(dot(a, a), dot(b, b)));
+        }
+        void main() {
+          float ds = box(p - vec2(0.0, 0.3), vec2(0.135, 0.5)) - 0.02, dh = tri(p) - 0.025;
+          bool head = dh < ds;
+          float d = min(ds, dh);
+          vec3 c = head ? vec3(0.24, 0.5, 1.0) : vec3(1.0, 0.76, 0.16);
+          float line = smoothstep(0.034, 0.012, abs(d)), glow = exp(-max(d, 0.0) * 13.0) * step(0.0, d) * 0.42;
+          float run = smoothstep(0.75, 1.0, fract(p.y * 1.4 + t * 1.3)), scan = 0.5 + 0.5 * sin(p.y * 70.0 + t * 4.0);
+          float fill = step(d, 0.0) * (0.34 + 0.3 * run + 0.06 * scan);
+          gl_FragColor = vec4(c * (1.0 + line * 0.55) + line * 0.28, clamp(line + fill + glow, 0.0, 0.97));
+        }` });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.5).rotateX(-Math.PI / 2), mat);
+    q.renderOrder = 10; q.frustumCulled = false;
+    g.add(q); g.userData.q = q;
+    g.scale.setScalar(0.95);
     W.scene.add(g);
     rt.arrow = g;
   }
@@ -2146,6 +2174,10 @@ function mount(root, opts) {
     if (!g) return;
     rt.arrow.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 0.9 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 4) * 0.06, p.z);
     rt.arrow.rotation.y = Math.atan2(-(g.x - p.x), -(g.z - p.z));
+    { // roll towards the camera (its direction in the arrow's own space)
+      const a = rt.arrow, c = W.camera.position, dx = c.x - a.position.x, dz = c.z - a.position.z, r = a.rotation.y;
+      a.userData.q.rotation.z = -Math.atan2(dx * Math.cos(r) - dz * Math.sin(r), Math.max(0.2, c.y - a.position.y)) * 0.85;
+    }
     g.d = Math.hypot(g.x - p.x, g.z - p.z);
   }
   function currentGoal() {
@@ -2204,6 +2236,7 @@ function mount(root, opts) {
       W.speedMul = speedMul();
       rt.chatCooldown -= dt;
     }
+    W.dayNo = save.day; W.wetMode = save.settings.wet || 'auto';   // wet streets (W.wetness)
     W.setClock(save.clock);
     music(dt);
     managePickups(dt);
@@ -2228,6 +2261,7 @@ function mount(root, opts) {
     rt.goalT = (rt.goalT || 0) - dt;
     if (rt.goalT <= 0 || rt.goalDirty) { rt.goalT = 0.25; rt.goalDirty = false; rt.goal = currentGoal(); }
     if (rt.beam) { rt.beam.visible = !!rt.goal && !rt.race && !W.cine; if (rt.goal) rt.beam.position.set(rt.goal.x, W.groundAt(rt.goal.x, rt.goal.z), rt.goal.z); }
+    holoT.value = rt.t;
     updateArrow();
     if (W.cine && rt.arrow) rt.arrow.visible = false;   // a mission cut-scene: no beam or arrow in the shot
     if (rt.flag) rt.flag.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
@@ -2255,7 +2289,8 @@ function mount(root, opts) {
 
   // ------------------------------------------------------------------ start
   async function startWorld() {
-    const q = save.settings.quality === 'auto' ? (opts.quality || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high')) : save.settings.quality;
+    const q = (/[?&]gfx=(low|medium|high)/.exec(location.search) || [])[1]   // ?gfx=low tries a level without saving it
+      || (save.settings.quality === 'auto' ? (opts.quality || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high')) : save.settings.quality);
     W = G.W = window.CFTWorld.create({ canvas: U.canvas, quality: q, tune: D.TUNE });
     W.touchUI.joy = U.joy; W.touchUI.knob = U.knob;
     // made-up shops in real buildings (the same building always gets the same shop) and the signs on every place

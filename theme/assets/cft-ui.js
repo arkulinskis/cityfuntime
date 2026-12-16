@@ -1422,9 +1422,10 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="colour" ' + (st.colour !== false ? 'checked' : '') + '> Colour comes back block by block (off = full colour everywhere)</label>' +
       '<div class="cft-row"><span>Compliments and hype</span><div class="cft-chips">' + [['max', 'Max'], ['some', 'Some'], ['off', 'Off']].map(q => '<button type="button" class="cft-chipb ' + ((st.hype || 'max') === q[0] ? 'on' : '') + '" data-act="hype" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
-      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + ['auto', 'high', 'low'].map(q => '<button type="button" class="cft-chipb ' + (st.quality === q ? 'on' : '') + '" data-act="quality" data-id="' + q + '">' + q + '</button>').join('') + '</div></div>' +
+      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(q => '<button type="button" class="cft-chipb ' + (st.quality === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
+      '<div class="cft-row"><span>Streets</span><div class="cft-chips">' + [['auto', 'Weather'], ['wet', 'Wet'], ['dry', 'Dry']].map(q => '<button type="button" class="cft-chipb ' + ((st.wet || 'auto') === q[0] ? 'on' : '') + '" data-act="wet" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
       '<div class="cft-row"><span>Map size (N)</span><div class="cft-chips">' + MAP_SIZES.map(q => '<button type="button" class="cft-chipb ' + ((st.mapSize || 'm') === q ? 'on' : '') + '" data-act="mapsize" data-id="' + q + '">' + MAP_NAMES[q] + '</button>').join('') + '</div></div>' +
-      '<p class="muted small">Graphics changes apply next time you open the game. "low" turns off shadows and draws fewer people, for phones and older laptops.</p></div>' +
+      '<p class="muted small">Graphics changes apply next time you open the game. High mirrors lamps and shops in the puddles; Medium keeps the same streets without the mirror images; Low turns off shadows and draws fewer people, for phones and older laptops.</p></div>' +
       '<div class="cft-sec"><h4>Home address</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>' +
       '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p></div>';
   };
@@ -1477,6 +1478,7 @@ function create(G, root) {
       case 'look': phoneOv.close(); U.lookEditor(); break;
       case 'pref': s.pref = s.pref === 'bf' ? 'gf' : 'bf'; G.refreshFollowers(); G.dirty(); U.refreshPhone(); break;
       case 'quality': s.settings.quality = id; G.dirty(); U.refreshPhone(); break;
+      case 'wet': s.settings.wet = id; G.dirty(); U.refreshPhone(); break;
       case 'hype': s.settings.hype = id; G.dirty(); U.refreshPhone(); break;
       case 'reset': if (await U.confirm('Start a brand-new life? Your money, missions, home and everything else will be gone for good.', 'Yes, start over')) G.reset(); break;
       case 'help': phoneOv.close(); U.help(); break;

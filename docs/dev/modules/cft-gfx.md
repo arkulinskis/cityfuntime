@@ -85,3 +85,14 @@ Shader compile errors show in the browser console as three.js program errors; th
 - [ ] Render targets disposed when replaced (`updateEnv` pattern).
 - [ ] `--gfx` screenshots checked by day and at night; low quality still renders.
 - [ ] `python tools/assets.py` run.
+
+## Linear light, lamps and wall photos (2026-12-15)
+
+- `linearChunks` patches `THREE.ShaderChunk` (lit materials compute in linear light and return display colours) and
+  `X.dispose` puts the originals back. Shared lamp and weather uniforms are typed arrays in `THREE.ShaderLib` (`X.lamp`,
+  `X.lampC`, `X.env4` = seconds, wetness, night, rain): three clones plain arrays per material, typed arrays stay shared.
+- `WALL_TEX`: six photographed walls (red brick, buff brick, plaster, concrete, boards, rock-faced stone), one per
+  `facadeStyle` 0..5, packed by `tools/wall_textures.py` into colour x AO and normal + roughness. `facade()` mixes the
+  house's own paint with the photo, then adds soot, rain streaks, salt and hairline cracks. The drawn patterns (`wallH`)
+  stay as the fallback until the photos are in.
+- Rain darkens walls near the pavement and makes ledges and flat roofs glossy (`cftEnv.y`).

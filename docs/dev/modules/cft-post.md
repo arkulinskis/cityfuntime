@@ -27,7 +27,7 @@ Not here: what the scene looks like (cft-world, cft-gfx), the day/night grade va
 | Name | Signature | What it does | Called by |
 |---|---|---|---|
 | `create` | `(renderer, opts?) -> P` (~L167) | Allocates targets and materials. `opts` is accepted but not read (the header mentions `{low}`) | cft-world |
-| `P.level` | 2 \| 1 \| 0 | 2 = AO + bloom + grade, 1 = no AO, 0 = render straight to the screen | `P.adapt`; tests read it (cft-world's comment also mentions the play-test panel, but cft-debug.js does not reference `W.post` today) |
+| `P.level` | 3 \| 2 \| 1 \| 0 | 3 = 2 + mirror reflections on wet ground (`SSR_FS`, half size, reads 1 - alpha of the scene as strength; `refl` in `P.params`), 2 = AO + bloom + grade, 1 = no AO, 0 = render straight to the screen | `P.adapt`; tests read it (cft-world's comment also mentions the play-test panel, but cft-debug.js does not reference `W.post` today) |
 | `P.params` | `{exposure 0.84, ao 0.9, aoR 1.5, bloom 0.45, thr 0.98, sat 1.1, con 1.04, warm 1, vig 0.26}` | Live grade values (defaults shown) | cft-world `W.setClock` (exposure, sat, warm) |
 | `P.info` | `{triangles, calls}` | Stats of the last scene render (not the post passes) | cft-world `W.renderInfo` |
 | `P.setSize` | `(w, h)` drawing-buffer pixels | Resizes every target (AO at half, bloom chain at 1/2..1/32) | cft-world resize |

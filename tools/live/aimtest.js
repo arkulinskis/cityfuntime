@@ -166,7 +166,7 @@ window.__aimOut = []; window.__aimDone = false;
     ok(!tryHit('w_pan', 5.6), 'the frying pan does not (reach 1.8 m)');
     ok(tryHit('w_pan', 1.6), 'the frying pan hits up close');
     ok(tryHit('w_tether', 3, true), 'the tetherball hits a figment behind you (360°)');
-    const a0 = W.arcCount(); sim(20); G.attack(); ok(W.arcCount() > a0 || W.arcCount() > 0, 'a swing draws its reach on screen');
+    const a0 = W.arcCount(); sim(20); G.attack(); sim(5); ok(W.arcCount() > a0 || W.arcCount() > 0, 'a swing draws its reach on screen');
     clear();
 
     // ---------- gabled roofs are solid

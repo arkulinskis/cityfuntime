@@ -1112,6 +1112,7 @@ function attach(G, api) {
     sprayTick(dt);
     fireTick(dt);
     stormTick(dt);
+    W.rain += ((K.storm ? 1 : 0) - W.rain) * Math.min(1, dt * 0.6);   // the streets get wet and puddles ring with drops
     for (const m of K.megas.slice()) megaTick(m, dt);
     megaSpawner(dt);
     analyseTick(dt);
