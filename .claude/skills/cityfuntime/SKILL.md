@@ -1096,3 +1096,15 @@ made-up characters kept inside the save. Ages 16+ (kit default); flirting stays 
 - Details and gotchas: docs/dev/modules/cft-world.md, "Rainy city pass".
 - Puddle, rain and lamp work needs a real GPU to judge: software WebGL screenshots are too slow and lower the post level.
 
+## Cars, arrow, web pose, steering, hair, air (2026-12-16)
+
+The user: better cars; "make the arrow more 3d"; web swing with legs "90 degree angle with the torso and 120 degrees with each
+other"; steering "needs to be smooth"; characters 10% bigger; "atmospheric effects like dust and fog"; "give everyone crazier hair".
+
+- **cft-air.js** (dust, fog banks, puffs, beams) and **cft-hair.js** (12 styles) are new modules; `cars.glb` comes from
+  `tools/car_models.py` (Blender). Details: docs/dev/modules/cft-air.md, cft-hair.md and the last section of cft-world.md.
+- `CHAR_K` is 0.77 (was 0.7). Steering knobs: `D.TUNE.drive`.
+- Shader traps found here: `smoothstep(high, low, x)` gives 0 on the user's card, and `pow` of a negative gives NaN, which the
+  bloom turns into black octagons. A dirt blend, the sky's lower half and the lamp cones had the first one since earlier rounds.
+- Screenshots: step the game with `G.stepSim(1)` in a loop when a pose matters; the page's own loop can stall while tiles load.
+- Never run two game_test suites at once: they time out and fail with empty or false errors.

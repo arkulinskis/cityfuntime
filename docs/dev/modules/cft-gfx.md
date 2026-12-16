@@ -96,3 +96,8 @@ Shader compile errors show in the browser console as three.js program errors; th
   house's own paint with the photo, then adds soot, rain streaks, salt and hairline cracks. The drawn patterns (`wallH`)
   stay as the fallback until the photos are in.
 - Rain darkens walls near the pavement and makes ledges and flat roofs glossy (`cftEnv.y`).
+
+## Car paint (2026-12-16)
+
+`pbr({ car: true })` tints only surface class 1 (paint) with the instance colour, so one body geometry has any paint while tyres,
+glass, chrome and lamps keep their own colours (cft-world `MAT.car`).

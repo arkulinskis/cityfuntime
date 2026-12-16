@@ -582,10 +582,11 @@ function create(THREE, renderer) {
   X.pbr = function (o) {
     o = o || {};
     const mat = new THREE.MeshStandardMaterial({ vertexColors: o.vertexColors !== false, color: o.color == null ? 0xffffff : o.color, roughness: o.rough || 0.78, metalness: 0, envMapIntensity: ENV_K, transparent: !!o.transparent, opacity: o.opacity == null ? 1 : o.opacity });
-    const key = 'cft-pbr' + (o.leaf ? '-leaf' : o.bark ? '-bark' : '');
+    const key = 'cft-pbr' + (o.leaf ? '-leaf' : o.bark ? '-bark' : o.car ? '-car' : '');
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, MU);
       sh.vertexShader = 'attribute float mk;\nvarying float vMK; varying vec3 vLP; varying vec3 vLN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvMK = mk; vLP = position; vLN = objectNormal;');
+      if (o.car) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n\tif (abs(mk - 1.0) > 0.4) vColor.xyz = color.xyz;');   // the instance's colour is for the paint only, not tyres, glass, chrome
       sh.fragmentShader = PBR_HEAD + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
 	int K = int(vMK + 0.5);
@@ -637,7 +638,7 @@ function create(THREE, renderer) {
     fragmentShader: `uniform vec3 top, low, ground, sunDir, sunCol; varying vec3 vD;
       void main() { vec3 d = normalize(vD); float h = d.y;
         vec3 sky = mix(low, top, smoothstep(0.0, 0.6, h));
-        vec3 c = h > 0.0 ? sky : mix(low * 0.8, ground, smoothstep(0.0, -0.25, h));
+        vec3 c = h > 0.0 ? sky : mix(low * 0.8, ground, (1.0 - smoothstep(-0.25, 0.0, h)));
         // a band of buildings around the horizon, so reflections are not pure sky
         float city = step(h, 0.06 + 0.05 * step(0.5, fract(atan(d.z, d.x) * 6.0))) * step(-0.02, h);
         c = mix(c, ground * 1.1, city * 0.6);

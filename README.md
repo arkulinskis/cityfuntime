@@ -38,6 +38,10 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
   home, furniture, family, friends and pets; multiplies income) and XP levels.
 - **Pickups** on the streets: coins, cash, coffee, books, roses, dumbbells, shades, spray cans, stars, sticker packs, rare gems.
 - **Shops** at real places (38 kinds, two of them only as made-up shops: joke shop, fortune teller): food, gifts, clothes and shoes (speed), phones (minimap radar), furniture, pets, classes, licences, vehicles.
+- **Cars** are modelled (hatchback, sedan, SUV, sports car, van, bus) with spinning, steering wheels, body lean and headlamps that
+  light the road at night. Steering eases in and out; Space still drifts.
+- **Air:** dust in the sunlight, low fog at dawn, at night and in rain, spray and dust behind tyres, steam from manholes.
+- **Crazy hair** for everyone: 12 styles, yours under Change your look. Swinging on the web opens a flying split.
 - **Rides:** skateboard, kick scooter, bicycle, Vespa-style scooter, compact car, family SUV, sports car (V to hop on/off; cars steer with A/D).
 - **Homes:** couch → basement studio → one-bedroom → two-bedroom → loft → townhouse → penthouse (the tallest real building nearby). Rent at midnight.
 - **People:** 14 possible friends with perks, a partner (girlfriend or boyfriend, the player chooses), engagement, wedding, up to 3 kids,

@@ -80,6 +80,8 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 1 | three.min.js | `THREE` | three.js r149 (vendor, never edit) | – |
 | 2 | cft-post.js | `CFTPost` | post-processing (exposure, bloom, AO) | [cft-post](modules/cft-post.md) |
 | 3 | cft-gfx.js | `CFTGfx` | wall / roof / PBR materials | [cft-gfx](modules/cft-gfx.md) |
+| 3a | cft-air.js | `CFTAir` | dust, fog banks, puffs, headlamp beams | [cft-air](modules/cft-air.md) |
+| 3b | cft-hair.js | `CFTHair` | crazy hair styles | [cft-hair](modules/cft-hair.md) |
 | 4 | three-gltf.js | `THREE.GLTFLoader` | glTF loader for figment models (vendor) | – |
 | 5 | cft-content.js | `CFT_DATA` (`D`) | every data table + `D.TUNE` balance knobs | [cft-content](modules/cft-content.md), [balance](balance.md) |
 | 6 | cft-tiles.js | `TileMaker` | MVT/protobuf decoder → sub-tiles | [cft-tiles](modules/cft-tiles.md) |

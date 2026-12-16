@@ -1931,6 +1931,16 @@ D.TUNE = {
     gunDrops: 4, gunDropMin: 60, gunDropMax: 300,   // shooters lying around town (2026-11-21): how many, between these distances
     gunAmmo: 8,                   // ammo inside a shooter you already own
   },
+  drive: {                        // steering in cft-world.js updatePlayer (2026-12-16: "right and left turn it too much and too fast")
+    steerIn: 3.4, steerOut: 5,    // how fast the wheel goes to full lock / back to the middle (locks per second)
+    steerSlow: 45,                // at this speed (m/s) the wheel moves half as fast
+    turnK: 0.72,                  // x the car's own turn (D.VEHICLES): radians per second at town speed
+    fade: 26, fadePow: 1.6,       // at `fade` m/s a car turns half as sharply; fadePow = how suddenly that comes
+    settle: 8,                    // how quickly the turn follows the wheel (/s): lower = heavier
+    drift: 1.7,                   // extra turn with the handbrake (on top of stunt.driftTurn)
+    flick: 3.5,                   // how much faster the wheel goes over while the handbrake is held
+    camFollow: 3, lookIn: 0.16,   // the camera: how fast it swings behind you, how far it looks into a turn (seconds ahead)
+  },
   stunt: {                        // cft-stunt.js + car air in cft-world.js (2026-11-19): ramps, rings of fire, car flips
     count: 7, countLow: 4,        // stunt courses kept around you while you drive
     minD: 45, maxD: 260, dropD: 420, apart: 70,   // where courses pop up (m), when far ones go, how far apart they stay

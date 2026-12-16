@@ -188,3 +188,10 @@ In-page checks: `python -I tools/live/game_test.py --eval FILE.js` runs your own
 - [ ] Server-side: nothing bypasses `clean`; `get_balance` stays numbers-only; admin functions keep `C.require_admin()`.
 - [ ] Ids/references in any data touched still resolve, voice lines regenerated if mission text changed (see [modules/cft-content.md](modules/cft-content.md)).
 - [ ] `node tools/live/content_check.mjs` passes, `python tools/assets.py` was run after editing cft-content.js, `python -I tools/live/game_test.py --balance` and `python tools/testing/test_server.py` pass, plus the flag for the group touched.
+
+## Driving: the `drive` group (2026-12-16)
+
+`steerIn` / `steerOut` = how fast the wheel goes over and comes back (/s), `steerSlow` = the speed (m/s) at which it moves half as
+fast, `turnK` = overall turn strength, `fade` / `fadePow` = how the turn weakens with speed, `settle` = how soft the turn starts
+and ends, `drift` / `flick` = extra turn and quicker wheel with the handbrake, `camFollow` / `lookIn` = the camera. "Turns too
+much": lower `turnK`. "Too twitchy": lower `steerIn` or `settle`.

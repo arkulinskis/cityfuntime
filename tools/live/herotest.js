@@ -108,6 +108,13 @@ window.__heroOut = []; window.__heroDone = false;
         W.input.hold = false; W.input.r = 0; sim(40);
         ok(mx > 0.2 && slip() < 0.06 && !hopped && !W.carAir(), 'Space held on the road drifts (slide ' + mx.toFixed(2) + ' rad, then ' + slip().toFixed(2) + '), no hop');
         W.player.speed = 0; sim(2); }
+      // smooth steering (2026-12-16): a tap nudges, a held key builds up, letting go straightens; no more than about 1 rad/s at speed
+      { const P = W.player, run = n => { for (let i = 0; i < n; i++) { P.speed = 20; sim(1); } };
+        W.controls.enabled = true; W.input.r = 0; P.steer = 0; P.yawRate = 0; run(5);
+        W.input.r = 1; run(2); const tap = Math.abs(P.yawRate); run(40); const held = Math.abs(P.yawRate);
+        W.input.r = 0; run(45); const after = Math.abs(P.yawRate);
+        ok(tap < held * 0.45 && held > 0.3 && held < 1.3 && after < 0.05, 'steering eases in and out: tap ' + tap.toFixed(2) + ', held ' + held.toFixed(2) + ', let go ' + after.toFixed(2) + ' rad/s at 20 m/s');
+        P.speed = 0; sim(2); }
       // drive into something
       // up to three tries: a wall or a parked car can stop the run-up
       const cs0 = c('carsmash'); let t = null;
