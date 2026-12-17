@@ -115,6 +115,12 @@ window.__heroOut = []; window.__heroDone = false;
         W.input.r = 0; run(45); const after = Math.abs(P.yawRate);
         ok(tap < held * 0.45 && held > 0.3 && held < 1.3 && after < 0.05, 'steering eases in and out: tap ' + tap.toFixed(2) + ', held ' + held.toFixed(2) + ', let go ' + after.toFixed(2) + ' rad/s at 20 m/s');
         P.speed = 0; sim(2); }
+      // a corner (2026-12-16, "i can't seem to turn on time at intersections"): 90 degrees from town speed within about a street's width
+      { const back = { x: pp.x, z: pp.z }, q = W.randomWalkSpot(pp.x, pp.z, 5, 200, (x, z, sg) => sg.car && W.clearAt(x, z, 2.5) && !W.carAt(x, z, 2) && !W.propNear(x, z, 4)) || back; W.teleport(q.x, q.z); sim(1);
+        const P = W.player, X = pp.x, Z = pp.z, h0 = P.heading; P.speed = 16; P.steer = P.yawRate = 0; P.moveYaw = null; P.sliding = false; W.input.f = W.input.r = 1;
+        let fwd = 0, n = 0; while (Math.abs(P.heading - h0) < Math.PI / 2 && n++ < 150) { pp.x = X; pp.z = Z; sim(1); fwd += (P.vel.x * -Math.sin(h0) + P.vel.z * -Math.cos(h0)) / 30; }
+        W.input.f = W.input.r = 0; P.speed = 0; sim(10);
+        ok(fwd < 19 && n < 60, 'a right-angle turn from 16 m/s takes ' + fwd.toFixed(1) + ' m of road and ' + (n / 30).toFixed(1) + ' s'); W.teleport(back.x, back.z); sim(2); }
       // drive into something
       // up to three tries: a wall or a parked car can stop the run-up
       const cs0 = c('carsmash'); let t = null;
@@ -132,8 +138,8 @@ window.__heroOut = []; window.__heroDone = false;
       ok(W.ride().mode === 'foot' && !H.borrowed && !!W.borrowable(pp.x, pp.z, 4), 'V parks it: on foot, and the car waits at the kerb to be borrowed again');
       // E gets you out as it got you in (2026-12-02, play-test 24)
       const pc2 = W.borrowable(pp.x, pp.z, 4);
-      if (pc2) { H.borrow(pc2); sim(2); G.rt.busy = false; G.interact(); sim(2);
-        ok(W.ride().mode === 'foot' && !H.borrowed && G.rt.interact && G.rt.interact.t === '🚪 Get out', 'E in the car: "🚪 Get out", on foot, car parked (' + W.ride().mode + ', ' + !!H.borrowed + ', ' + (G.rt.interact && G.rt.interact.t) + ')'); }
+      if (pc2) { H.borrow(pc2); sim(2); G.rt.busy = false; G.interact(); const did = G.rt.interact && G.rt.interact.t; sim(2);   // (read now: two frames later the prompt is about the parked car)
+        ok(W.ride().mode === 'foot' && !H.borrowed && did === '🚪 Get out', 'E in the car: "🚪 Get out", on foot, car parked (' + W.ride().mode + ', ' + !!H.borrowed + ', ' + did + ')'); }
       else ok(false, 'no parked car to try E with');
     } else ok(false, 'no parked car near the test spot');
 

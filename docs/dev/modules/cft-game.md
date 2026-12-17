@@ -504,3 +504,11 @@ realistic townsperson (`W.crowdFor(look, type, { match: true })`, see cft-world)
 
 `makeArrow` turns a gold shaft and a blue cone on a lathe. They draw over the city without a depth test, so `updateArrow` sorts the
 two by hand (`renderOrder`) and tilts the arrow so you always see its length. On foot it is 0.76 scale, in a car 0.92.
+
+## Where a "count" step points (2026-12-16)
+
+`countGoal(step)` gives every `count` step a goal for the arrow: the nearest figment, stranger, street folk, shop to prank,
+parked car, ramp, peel, fire, MEGA, secret, antenna or Dex creature. `nearestOf(key, list, posOf)` sticks to the target it chose
+(another must be 40% closer), so the arrow doesn't jump. A new `count` key needs a case here, or the mission has no arrow.
+`G.wants(key)` = an active mission counts that key now; `K.allow` in cft-camp.js and `updateMonsters` in cft-fun.js use it, so a
+figment mission always has figments. `faceGiver` puts you `TALK_GAP` x CHAR_K in front of whoever you talk to.

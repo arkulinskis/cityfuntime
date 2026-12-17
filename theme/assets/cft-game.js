@@ -562,6 +562,9 @@ function mount(root, opts) {
   };
   function curStep(id) { const ms = save.m[id], m = getM(id); return ms && m && ms.s === 'active' ? m.steps[ms.st] : null; }
   G.curStep = curStep;
+  // is an active mission counting this right now? (the world then makes sure there is something to count)
+  G.wants = key => G.activeMissions().some(id => { const q = curStep(id); return !!q && q.do === 'count' && q.key === key; });
+  const onFootish = () => W.ride().mode !== 'drive';
   const counter = k => save.counters[k] || 0;
   function bump(k, n) { save.counters[k] = counter(k) + (n || 1); }
   G.bump = bump;
@@ -674,11 +677,19 @@ function mount(root, opts) {
   }
   G.failStep = failStep;
   // Runs the interactive part of a step (dialog, quiz, dance, payment, photo...). Returns when done.
+  // Face to face before anyone speaks (2026-12-16, the user: "when getting a mission, move the main character directly in
+  // front of the mission giver with a gap between them"): the moment you press E, not only when the voiced scene starts.
+  function faceGiver(obj) {
+    if (!obj || !W.stageBefore || Math.hypot(obj.position.x - P().x, obj.position.z - P().z) > 14) return;
+    if (W.stageBefore(obj, TALK_GAP * (W.CHAR_K || 1))) W.cam.yaw = W.player.face + 0.5;   // over your shoulder
+  }
+  const TALK_GAP = 2;
   async function triggerStep(id) {
     const ms = save.m[id], m = getM(id), step = curStep(id);
     if (!step || rt.busy) return;
     const place = ms.tg && ms.tg.name;
     if (step.when && !inWindow(step.when)) { U.toast(G.text('Come back between ' + fmtH(step.when[0]) + ' and ' + fmtH(step.when[1]) + '.')); return; }
+    if (['talk', 'quiz', 'dance', 'pay'].includes(step.do)) faceGiver(G.actorOf(step.who || m.giver, 14));
     rt.busy = true;
     try {
       if (step.do === 'talk') {
@@ -836,10 +847,75 @@ function mount(root, opts) {
       case 'sleep': { const h = homeSpot(); return { x: h.x, z: h.z, label: 'home', e: '🏠' }; }
       case 'race': if (rt.race && rt.race.mission === id) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1) + '/' + rt.race.cps.length, e: '🏁' } : null; } return at(ms.tg, 'Start line', '🏁');
       case 'chase': if (rt.chase && rt.chase.mission === id) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' }; return at(ms.tg, ms.tg && ms.tg.name, '❗');
+      case 'count': return countGoal(step);
+      case 'chat': return pedGoal(q => !(q.chatted && rt.t - q.chatted < 60), 'someone to talk to', '💬');
+      case 'stat': return step.stat === 'cred' ? nearestTagTarget() : { style: 1, smarts: 1, happy: 1 }[step.stat] ? shopGoal({ style: 'clothes', smarts: 'books', happy: 'park' }[step.stat]) : null;
+      case 'have': case 'level': return giverGoal();   // money and levels come from missions
       default: return ms.tg ? at(ms.tg, ms.tg.name, stepIcon(step)) : null;
     }
   }
   G.stepGoal = stepGoal;
+  // Where a "do this n times" step can be done next (2026-12-16, the user: "quite often the arrow doesn't show where to go
+  // next like in the flirt mission or the fight a monster mission"): the nearest figment, stranger, shop, car, ramp... It
+  // sticks to the one it chose until that is gone or another is much closer, so the arrow doesn't jump about.
+  const G_STICK = {};
+  function nearestOf(key, list, posOf) {
+    const p = P();
+    let b = null, bd = 1e9;
+    for (const o of list || []) { const q = posOf(o), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 1e9; if (d * (G_STICK[key] === o ? 0.6 : 1) < bd) { bd = d * (G_STICK[key] === o ? 0.6 : 1); b = o; } }
+    G_STICK[key] = b;
+    return b;
+  }
+  const self = o => o;
+  const goalAt = (q, label, e) => (q ? { x: q.x, z: q.z, label, e } : null);
+  function shopGoal(kind) { const p = P(), pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 }); return pl ? { x: pl.pin.x, z: pl.pin.z, label: pl.name || D.KINDS[kind].n, e: D.KINDS[kind].e } : null; }
+  function pedGoal(ok, label, e) { const b = nearestOf('ped', W.peds().filter(q => q.obj.visible !== false && ok(q)), q => q.obj.position); return b ? goalAt(b.obj.position, label, e) : null; }
+  function giverGoal() { const b = nearestOf('giver', rt.spots ? [...rt.spots.values()].filter(q => q.open.length) : [], self); return b ? goalAt(b, (b.who === 'boss' ? 'Boss' : D.CAST[b.who].n) + ' has a mission', '!') : null; }
+  function carGoal() { const p = P(), c = W.nearestCar && W.nearestCar(p.x, p.z, 260); return goalAt(c, 'a parked car', '🚗'); }
+  // a made-up shop you can prank now: not one that has banned you, not an occupied one
+  const prankable = pl => !!(G.fun && G.fun.canPrank(pl) && !G.fun.shopGate(pl) && !(G.hero && G.hero.placeGate(pl)));
+  G.prankable = prankable;
+  function countGoal(step) {
+    const F = G.fun, k = step.key, p = P(), driving = W.ride().mode === 'drive';
+    if (!F) return null;
+    const foe = ok => { const b = nearestOf('foe', F.monsters.filter(m => !m.dead && ok(m)), self); return b ? goalAt(b, b.def.n, b.def.e) : null; };
+    const anyFoe = () => foe(m => !m.guard) || foe(m => Math.hypot(m.x - p.x, m.z - p.z) < 900);
+    const outposts = kind => { const pl = G.hero && nearestOf('out', G.hero.occupied(kind), q => q.pin); return pl ? goalAt(pl.pin, pl.name, '😈') : null; };
+    const ramp = mega => { if (!driving) return carGoal(); const c = G.stunt && nearestOf('ramp', G.stunt.courses.filter(q => !q.out && (!mega || q.kind === 'mega')), self); return c ? goalAt(c, 'a ramp', c.K.e) : null; };
+    switch (k) {
+      case 'bonks': case 'blocks': case 'parries': case 'maincharacter': return anyFoe();
+      case 'bonk_gull': return foe(m => m.kind === 'gull');
+      case 'boss': return foe(m => m.def.boss);
+      case 'shots': return Object.keys(save.owned).some(i => save.owned[i] && D.ITEMS[i] && D.ITEMS[i].weapon && /^(proj|shot)$/.test(D.ITEMS[i].weapon.ranged || '')) ? anyFoe() : shopGoal('toys');
+      case 'weapons': return shopGoal('bakery');
+      case 'flirts': case 'sweet': return pedGoal(q => !q.flirted && !F.noFlirt(q), 'a stranger', '😘');
+      case 'helped': case 'crowned': return goalAt(nearestOf('folk', F.folk.filter(a => !a.up), self), 'someone on the street', '🧡');
+      case 'escapes': { // while the owner is after you there is nowhere to go but away
+        if (F.chasers.length) return null;
+        const pl = nearestOf('prank', W.places.filter(q => q.virtual && Math.hypot(q.pin.x - p.x, q.pin.z - p.z) < 900 && prankable(q)), q => q.pin);
+        return pl ? goalAt(pl.pin, pl.name, '🤡') : null;
+      }
+      case 'slides': return goalAt(nearestOf('peel', F.peels, self), 'a banana peel', '🍌');
+      case 'bounces': return goalAt(nearestOf('pad', F.pads, self), 'a trampoline', '🤸') || carGoal();
+      case 'borrowed': return driving ? null : carGoal();
+      case 'carsmash': if (!driving) return carGoal(); // falls through
+      case 'smash': return goalAt(W.nearestSmash && W.nearestSmash(p.x, p.z, 120), 'something to smash', '💥');
+      case 'liberated': return outposts(null);
+      case 'lib_hearton': return outposts('hearton');
+      case 'lib_grocery': return outposts('grocery');
+      case 'ufos': return F.event && F.event.id === 'ufo' && F.event.x != null ? goalAt(F.event, 'the UFO', '🛸') : null;
+      case 'fires_out': return G.camp ? goalAt(nearestOf('fire', G.camp.fires, self), 'a fire', '🔥') : null;
+      case 'megas': return G.camp ? goalAt(nearestOf('mega', G.camp.megas.filter(m => !m.dead), self), 'a MEGA figment', '🦖') : null;
+      case 'secrets': { const got = (save.camp && save.camp.secrets) || {}; return G.camp ? goalAt(nearestOf('secret', (G.camp.spots || []).filter(q => !got[q.id]), self), 'a secret', '✨') : null; }
+      case 'views': return G.wild && G.wild.unseen ? goalAt(nearestOf('view', G.wild.unseen(), self), 'a rooftop antenna', '📡') : null;
+      case 'dex': return G.chaos ? goalAt(nearestOf('dex', G.chaos.unsnapped(), self), 'a creature to photograph', '📸') : null;
+      case 'hoops': return G.chaos ? goalAt(nearestOf('hoop', G.chaos.hoops, self), 'a sky hoop', '⭕') : null;
+      case 'airtime': return G.chaos && G.chaos.summary().fly ? null : shopGoal('hardware');
+      case 'stunts': case 'firerings': case 'flips': return ramp(false);
+      case 'megarings': return ramp(true);
+      default: return null;
+    }
+  }
   function stepIcon(step) {
     return { go: '📍', deliver: D.ITEMS[step.item] ? D.ITEMS[step.item].e : '📦', talk: '💬', photo: '📸', pay: '💳', dance: '💃', quiz: '❓', escort: '🚶', sleep: '😴' }[step.do] || '⭐';
   }
@@ -1204,6 +1280,9 @@ function mount(root, opts) {
         W.scene.add(obj);
         rt.actors.set(key, { key, obj, x: s.x, z: s.z, who: s.who, turf: s.turf, nm, mark, phase: Math.random() * 6, slot, fixed: st.onStreet });
       }
+      // people close together: each one's name and mark gets its own height, so they never cover each other (2026-12-16)
+      const tiers = [...rt.actors.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+      tiers.forEach((a, i) => { const used = new Set(tiers.slice(0, i).filter(b => Math.hypot(a.x - b.x, a.z - b.z) < 5).map(b => b.tier)); a.tier = 0; while (used.has(a.tier)) a.tier++; });
       for (const [key, a] of rt.actors) {
         const s = spots.get(key);
         const walled = !!W.clearAt && !W.clearAt(a.x, a.z, 0.4);   // a building that loaded after they were placed
@@ -1234,7 +1313,9 @@ function mount(root, opts) {
       }
       a.nm.visible = d < 45 && !W.cine;   // no name tags or ! marks in the shot
       if (a.mark && a.markShow !== undefined) a.mark.visible = a.markShow && !W.cine;
-      if (a.mark) { a.mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1) + Math.sin(rt.t * 3 + a.phase) * 0.12; const s = Math.max(0.9, d / 30); a.mark.scale.set(0.9 * s * a.mark.material.map.userData.aspect, 0.9 * s, 1); }
+      const up = (a.tier || 0) * 1.55;
+      a.nm.position.y = (0.6 + up + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1);
+      if (a.mark) { a.mark.renderOrder = 20 + (a.tier || 0) * 0.1; a.mark.position.y = (1.45 + up + 1.75 * W.CHAR_K) / (a.obj.scale.y || 1) + Math.sin(rt.t * 3 + a.phase) * 0.12; const s = Math.max(0.9, d / 30); a.mark.scale.set(0.9 * s * a.mark.material.map.userData.aspect, 0.9 * s, 1); }
     }
   }
 
@@ -1264,6 +1345,7 @@ function mount(root, opts) {
       const step = curStep(id);
       if (step && ['talk', 'quiz', 'dance', 'pay'].includes(step.do)) return triggerStep(id);
     }
+    faceGiver(a.obj);
     rt.busy = true;
     try {
       const opts = [];
@@ -2067,6 +2149,11 @@ function mount(root, opts) {
     // shops
     let pl = null, pd = 9;
     for (const q of G.allPlaces()) { const d = Math.hypot(q.pin.x - p.x, q.pin.z - p.z); if (d < pd) { pd = d; pl = q; } }
+    if (G.wants('escapes') && onFootish()) {   // Prank War: a shop you can prank wins over a real one next door, and E goes straight to the prank
+      let pr = null, rd = 9;
+      for (const q of W.places) { const d = q.virtual ? Math.hypot(q.pin.x - p.x, q.pin.z - p.z) : 99; if (d < rd && prankable(q)) { rd = d; pr = q; } }
+      if (pr && !G.fun.chasers.length) return { t: '🤡 Prank ' + pr.name, fn: () => G.fun.prank(pr) };
+    }
     if (pl) {
       if (pl.kind === 'metro' && metroOpen(pl)) visitMetro(pl);
       const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank

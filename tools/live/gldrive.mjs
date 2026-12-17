@@ -1,6 +1,6 @@
 // Like drive.mjs, but Chrome renders WebGL in software (SwiftShader), so the 3D game draws in tests and screenshots.
 // node tools/live/drive.mjs <url> <steps.json> <outdir>   (outdir gets log.txt, screenshots and a fresh Chrome profile)
-// steps: [{wait: ms} | {eval: "js"} | {shot: "name", full: true} | {waitFor: "js expr", timeout: ms}]
+// steps: [{wait: ms} | {eval: "js"} | {profile: "js"} (an eval with a CPU profile: where the time goes) | {shot: "name", full: true} | {waitFor: "js expr", timeout: ms}]
 // env CFT_GPU=1 draws on the real graphics card instead (much faster; frame rates mean something).
 // env WINDOW="390,844" sets the window size (default 1280,1000); SCALE=2 takes full-page shots at 2x pixels.
 import { spawn } from 'node:child_process';
@@ -16,7 +16,7 @@ const steps = JSON.parse(fs.readFileSync(stepsFile, 'utf8').split('$TEST_PASSWOR
 fs.mkdirSync(outDir, { recursive: true });
 const port = process.env.CDP_PORT ? +process.env.CDP_PORT : 9300 + Math.floor(Math.random() * 500);
 const chrome = process.env.CDP_PORT ? { kill() {} } : spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
-  '--headless=new', ...(process.env.CFT_GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), `--remote-debugging-port=${port}`, `--user-data-dir=${path.resolve(outDir, 'profile')}`,
+  '--headless=new', ...(process.env.CFT_GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--enable-webgl-draft-extensions', '--disable-features=UseEcoQoSForBackgroundProcess,CalculateNativeWinOcclusion'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), `--remote-debugging-port=${port}`, `--user-data-dir=${path.resolve(outDir, 'profile')}`,
   `--window-size=${process.env.WINDOW || '1280,1000'}`, '--no-first-run', '--disable-extensions', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = [];
@@ -59,6 +59,16 @@ try {
       const end = Date.now() + (st.timeout || 15000); let ok = false;
       while (Date.now() < end) { if (await evaluate(`!!(${st.waitFor})`) === true) { ok = true; break; } await sleep(300); }
       say(`[waitFor] ${st.waitFor} -> ${ok ? 'ok' : 'TIMEOUT'}`);
+    }
+    if (st.profile) { // a CPU profile of one eval: the functions that take the time (self ms, then inclusive ms)
+      await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 200 }); await send('Profiler.start');
+      say(`[eval] ${JSON.stringify(await evaluate(st.profile))}`.slice(0, 60000));
+      const { profile } = (await send('Profiler.stop')); const N = new Map(profile.nodes.map(n => [n.id, n])), self = new Map();
+      profile.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + (profile.timeDeltas[i] || 0) / 1000));
+      const nm = n => `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber + 1}`, S = {}, I = {};
+      const walk = (n, seen) => { let t = self.get(n.id) || 0; const k = nm(n), first = !seen.has(k); S[k] = (S[k] || 0) + t; const s2 = first ? new Set(seen).add(k) : seen; for (const c of n.children || []) t += walk(N.get(c), s2); if (first) I[k] = (I[k] || 0) + t; return t; };
+      walk(profile.nodes[0], new Set());
+      for (const [h, o] of [['self', S], ['inclusive', I]]) say(`[profile ${h}]\n` + Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 32).map(([k, v]) => `${v.toFixed(0).padStart(7)} ms  ${k}`).join('\n'));
     }
     if (st.eval) say(`[eval] ${JSON.stringify(await evaluate(st.eval))}`.slice(0, 60000));
     if (st.shot) {

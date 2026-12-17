@@ -116,7 +116,7 @@ window.__funOut = []; window.__funDone = false;
       if (u.model) u.model.obj.traverse(m => skip.add(m));   // the built figure only (a realistic townsperson's model is counted apart, 2026-11-27)
       ok(!!(u.head && u.kneeL && u.kneeR && u.elbowL && u.elbowR && u.handR), 'people have heads that turn, knees, elbows and hands');
       const t1 = tris(W.life.peds[0].fig);
-      ok(t1 > 1000 && t1 < 9500, 'a passer-by is built from ' + t1 + ' triangles (the old box figures had about 130; smoother since the 2026-11-19 graphics overhaul; the 2026-11-24 face pass: about 7,300 from 5,800)');
+      ok(t1 > 1000 && t1 < 10500, 'a passer-by is built from ' + t1 + ' triangles (the old box figures had about 130; smoother since the 2026-11-19 graphics overhaul; the 2026-11-24 face pass: about 7,300 from 5,800; 2026-12-16: roller skates, 9,200-9,600 by outfit)');
       // the face pass (2026-11-24): a sculpted head with the face on its surface; you get fingers and the finest face
       const hero = W.person(Object.assign(W.randomLook(5), { silly: null }), false), th = tris(hero);
       ok(th > t1 && th < 30000, 'you and the cast are more detailed than passers-by: ' + th + ' triangles vs ' + t1);
@@ -283,6 +283,20 @@ window.__funOut = []; window.__funDone = false;
     G.saveNow('now');
     const saved = JSON.parse(localStorage.getItem('cityfuntime.save.guest') || '{}');
     ok(saved.fun && saved.fun.king === 'King' && saved.fun.crushes.length === s.fun.crushes.length && JSON.stringify(saved).length < 400000, 'street life is in the save (' + JSON.stringify(saved).length + ' characters)');
+    // ---------- the arrow always has somewhere to go, E goes straight to the prank, face to face for a mission, signs apart (2026-12-16)
+    { const keep = s.m, tr = s.track, pp = W.player.pos; U.closeAll(); W.setRide(Object.assign({ mode: 'foot', walk: D.WALK.walk, run: D.WALK.run, jump: 8.5, radius: 0.4 }));
+      const go = async id => { s.m = { 'c1-couch': { s: 'done', done: 1 }, [id]: { s: 'active', st: 0, d: 1, p: 0, b: s.counters[id] || 0 } }; s.track = id; sim(2); };
+      await go('s-smooth'); const g1 = G.stepGoal('s-smooth'); ok(!!g1 && g1.e === '😘', 'the flirt mission: the arrow points at a stranger');
+      await go('s-night-shift'); T.calm = false; const ck = s.clock; s.clock = 11; for (let i = 0; i < 20 && !G.stepGoal('s-night-shift'); i++) sim(30); const g2 = G.stepGoal('s-night-shift'); T.calm = true; s.clock = ck;
+      ok(!!g2, 'the bonk mission: a figment is out, by day too, and the arrow points at it (' + (g2 && g2.label) + ')');
+      await go('s-prank-war'); for (const c of F.chasers.slice()) { W.removeObj(c.obj); } F.chasers.length = 0; const g3 = G.stepGoal('s-prank-war');
+      if (g3) { W.teleport(g3.x, g3.z); sim(2); } const it = G.peek(); ok(!!g3 && !!it && /^🤡 Prank/.test(it.t), 'the prank mission: the arrow leads to a shop you can prank and E pranks it ("' + (it && it.t) + '")');
+      s.m = keep; s.track = tr; sim(40);
+      const a = [...G.rt.actors.values()].find(x => x.who !== 'boss');
+      if (a) { W.teleport(a.x + 1.2, a.z + 1.6); G.rt.busy = false; G.talkTo(a); await sleep(120); const gap = Math.hypot(pp.x - a.obj.position.x, pp.z - a.obj.position.z); ok(Math.abs(gap - 2 * W.CHAR_K) < 0.15, 'E on a mission giver: you stand in front of them, ' + gap.toFixed(2) + ' m apart'); U.closeAll(); await sleep(120); G.rt.busy = false; }
+      const L = [...W.signs().values()].filter(q => q.wall); let bad = 0;
+      L.forEach((A, i) => L.slice(0, i).forEach(B => { const w = A.wall, o = B.wall; if (w.nx * o.nx + w.nz * o.nz < 0.96 || Math.abs((o.x - w.x) * w.nx + (o.z - w.z) * w.nz) > 0.7) return; if (Math.abs((o.x - w.x) * w.ux + (o.z - w.z) * w.uz) < (A.bw + B.bw) / 2 && Math.abs(A.top - B.top) < (A.bw + B.bw) / 8 && Math.abs(A.out - B.out) < 0.15) bad++; }));
+      ok(bad === 0, L.length + ' shop boards: none lies over another'); }
     ok(window.CFTGame.migrate({ home: s.home, name: 'Old', xp: 0, money: 1, stats: {} }).fun.hearts === 0, 'old saves get the new fields');
   } catch (e) { out.push('EXCEPTION ' + (e && e.stack || e)); }
   Math.random = rand;

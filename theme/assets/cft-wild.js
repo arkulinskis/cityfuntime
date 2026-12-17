@@ -241,6 +241,7 @@ function attach(G, api) {
     }
     return null;
   };
+  X.unseen = () => [...views.values()].filter(v => !st().views[v.c]);   // antennas you haven't tuned in (the mission arrow)
   X.markers = function (list) {
     const p = P(), w = st(), sec = (save().camp && save().camp.secrets) || {};
     for (const v of views.values()) if (!w.views[v.c] && Math.hypot(v.x - p.x, v.z - p.z) < 600) list.push({ x: v.x, z: v.z, color: '#ffc21f', r: 6, emoji: '📡', ring: '#1f1a3d', edge: Math.hypot(v.x - p.x, v.z - p.z) < 350 });

@@ -2425,6 +2425,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     return best;
   };
+  // the nearest thing to smash / parked car to borrow within R (the mission arrow; 2026-12-16)
+  const nearestIn = (B, x, z, R, ok) => { let b = null, bd = R; for (let gx = x - R; gx <= x + R; gx += BUCKET) for (let gz = z - R; gz <= z + R; gz += BUCKET) for (const e of B.get(bkey(gx, gz)) || []) { const d = Math.hypot(e.x - x, e.z - z); if (d < bd && ok(e)) { bd = d; b = e; } } return b; };
+  W.nearestSmash = (x, z, R) => nearestIn(propBuckets, x, z, R, e => !e.car && !smashed.has(e.key));
+  W.nearestCar = (x, z, R) => nearestIn(carBuckets, x, z, R, c => !c.gone && !(c.prop && smashed.get(c.prop.key) === 'wreck'));
   W.isSmashed = key => smashed.has(key);
   W.smashCount = () => smashed.size;
   function setInstance(e, fn) {
@@ -3115,9 +3119,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     buildBlobs(s, ccx, ccy, ccz, culled);   // contact shadows under all of the above
     s.near = s.close = null;
     worldGroup.add(group);
+    still(group);
     s.group = group;
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
+  }
+  // Nothing in a built sub-tile moves (instances have their own matrices): its 200 objects are placed once, not every frame
+  // (2026-12-16: recalculating thousands of unmoving objects was 2-4 ms a frame). A child added later places itself again.
+  function still(g) {
+    g.updateMatrixWorld(true);
+    let n = g.children.length;
+    g.updateMatrixWorld = function (f) { if (this.children.length !== n) { n = this.children.length; THREE.Object3D.prototype.updateMatrixWorld.call(this, true); } };
   }
   // Tree i of sub-tile s: where it stands (relative to ox, oy, oz; scale 0 once smashed) and the colour of its leaves
   const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tc = new THREE.Color();
@@ -3178,12 +3190,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // the modelled street furniture is thousands of triangles apiece: only in the streets right around you (2026-12-15)
     const close = s.close ? d < 95 : d < 80;
     if (close !== s.close) { s.close = close; for (const o of s.group.children) if (o.userData.lod === 'close') o.visible = close; }
+    const named = s.named ? d < 150 : d < 130;   // painted street names: gone before they are too small to read
+    if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod === 'name') o.visible = named; }
     if (s.cars) carsNear(s, d);
     if (near === s.near) return;
     s.near = near;
     for (const o of s.group.children) {
       const l = o.userData.lod;
-      if (l && l !== 'close') o.visible = (l === 'hi') === near;
+      if (l && l !== 'close' && l !== 'name') o.visible = (l === 'hi') === near;
     }
   }
   // Parked cars: the Blender model (12,000 triangles) for those within CAR_NEAR metres, the coded body beyond. Per car, not per
@@ -3565,6 +3579,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function streetNames(s, group) {
     if (!s.names || !s.names.length) return;
+    const byMat = new Map();   // one mesh per name in a sub-tile (2026-12-16: every repeat was its own draw, a quarter of all draws)
     for (const nm of s.names) {
       const p = nm.p, n = p.length / 2;
       if (n < 2) continue;
@@ -3621,7 +3636,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const s0 = first + r * step, s1 = s0 + per;
           const am = at((s0 + s1) / 2);
           nameSpots.push({ n: nm.n, x: am[0], z: am[1], ux: flip ? -am[2] : am[2], uz: flip ? -am[3] : am[3], reps, q: Q }); if (nameSpots.length > 400) nameSpots.shift();
-          const steps = Math.max(2, Math.ceil(per / 1.2)), pos = [], uv = [], idx = [];
+          if (!byMat.has(mat)) byMat.set(mat, { pos: [], uv: [], idx: [] });
+          const steps = Math.max(2, Math.ceil(per / 1.2)), { pos, uv, idx } = byMat.get(mat), v0 = pos.length / 3;
           for (let j = 0; j <= steps; j++) {
             const d = s0 + per * j / steps, a = at(d), b = at(Math.max(a0, d - 1.2)), e = at(Math.min(a1, d + 1.2));
             let ux = e[0] - b[0], uz = e[1] - b[1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
@@ -3631,18 +3647,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
               const x = cx + nx * sx, z = cz + nz * sx;
               pos.push(x, (hf === groundAt ? groundFace(x, z) : hf(x, z)) + lift, z); uv.push(u, v);
             }
-            if (j) { const k = 2 * j; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+            if (j) { const k = v0 + 2 * j; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
           }
-          const geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-          geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-          geo.setIndex(idx); geo.computeBoundingSphere();
-          const m = new THREE.Mesh(geo, mat);
-          m.receiveShadow = true; m.renderOrder = 1; m.raycast = () => {};
-          group.add(m);
         }
       }
+    }
+    for (const [mat, g] of byMat) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+      geo.setIndex(g.idx); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, mat);
+      m.receiveShadow = true; m.renderOrder = 1; m.raycast = () => {}; m.userData.lod = 'name';
+      group.add(m);
     }
   }
   // ---------------------------------------------------------------- house numbers on the walls (2026-11-24)
@@ -3892,9 +3910,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Puts you `d` metres in front of a figure for a talk (mission scenes): in front of where they stand facing (their
   // userData.standYaw, else their rotation), or a little to either side when a wall is there. On foot only.
   W.stageBefore = function (fig, d) {
-    if (!fig || ride.mode !== 'foot' || player.carAir) return false;
+    if (!fig || ride.mode === 'drive' || player.carAir) return false;
     const fx = fig.position.x, fz = fig.position.z, base = fig.userData && fig.userData.standYaw != null ? fig.userData.standYaw : fig.rotation.y;
-    for (const turn of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) {
+    for (const turn of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, 2.6, -2.6, Math.PI]) {
       const a = base + turn, px = fx - Math.sin(a) * d, pz = fz - Math.cos(a) * d;
       if (!clearAt(px, pz, 0.45)) continue;
       player.pos.set(px, surfaceAt(px, pz), pz); player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.grounded = true;
@@ -4890,6 +4908,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       _sph.center.set(_gp.x, _gp.y + 0.9, _gp.z);
       const show = g === body || (d < PERF.modelR && _frus.intersectsSphere(_sph));
       if (m.obj.visible !== show) m.obj.visible = show;
+      if (!m.lazy) { m.lazy = true; m.obj.updateMatrixWorld = function (f) { if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }   // out of sight: 60 bones that nobody needs
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
       const sh = !LOW && d < PERF.modelShadowR;
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
@@ -4938,7 +4957,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       body.add(CONE, beak, 0, 0.26 * s, -0.19 * s, -Math.PI / 2, 0, 0, 0.035 * s, 0.07 * s, kind === 'duck' ? 0.02 * s : 0.03 * s);
       for (const sx of [-1, 1]) body.add(SM, dark, sx * 0.04 * s, 0.285 * s, -0.15 * s, 0, 0, 0, 0.02 * s, 0.02 * s, 0.015 * s);
       for (const sx of [-1, 1]) body.box(0.012 * s, 0.07 * s, 0.012 * s, 0xd9734a, sx * 0.035 * s, 0.035 * s, 0);
-      const m = body.mesh(); g.add(m);
+      const m = body.mesh(); m.castShadow = false; g.add(m);   // a contact shadow is enough for a bird
       g.userData = { kind: 'animal', legs: [], phase: Math.random() * 6, bird: true, head: m };
       return g;
     }
@@ -4966,7 +4985,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const [x, z] of [[-0.075, -L / 2 + 0.08], [0.075, -L / 2 + 0.08], [-0.075, L / 2 - 0.08], [0.075, L / 2 - 0.08]]) {
       const p = new THREE.Group(); p.position.set(x, legH, z);
       const lm = new Merge(); lm.add(CAP, c, 0, -legH / 2 + 0.01, 0, 0, 0, 0, 0.065, legH * 0.42, 0.065); lm.add(SM, shade(c, 0.85), 0, -legH + 0.02, -0.02, 0, 0, 0, 0.07, 0.04, 0.09);
-      p.add(lm.mesh()); g.add(p); legs.push(p);
+      const leg = lm.mesh(); leg.castShadow = false; p.add(leg); g.add(p); legs.push(p);
     }
     g.userData = { kind: 'animal', legs, head, tail, phase: Math.random() * 6 };
     g.scale.setScalar(CHAR_K);
@@ -5244,7 +5263,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     g0.add(ch);
     const wheels = [], steer = [];
     const axle = (z, sides, lock) => {
-      const piv = new THREE.Group(), m = mesh(axleGeo(k, sides), MAT.vc, true);
+      const piv = new THREE.Group(), m = mesh(axleGeo(k, sides), MAT.vc, false);   // the body's shadow covers the wheels
       piv.position.set(sides.length > 1 ? 0 : sides[0] * (s.Wd / 2 - 0.12), s.wr, z - L2); piv.add(m); g0.add(piv);
       wheels.push(m); if (lock) steer.push(piv);
     };
@@ -5974,6 +5993,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const back2 = want === 0 || want * st < 0;
         const rate2 = (back2 ? DRIVE.steerOut : DRIVE.steerIn) * (hb ? DRIVE.flick : 1) / (1 + av / DRIVE.steerSlow);   // the handbrake flicks the car: the wheel goes over at once
         player.steer = st + Math.max(-rate2 * dt, Math.min(rate2 * dt, want - st));
+        // a held turn takes the speed off for you, like lifting before a corner (not while boosting or drifting)
+        const hold = Math.max(0, Math.abs(player.steer) - 0.5) * 2, vMax = Math.max(DRIVE.brakeV, top * (1 - DRIVE.brake * hold));
+        if (hold > 0 && !hb && bst === 1 && !boost && player.speed > vMax) player.speed = Math.max(vMax, player.speed - ride.accel * 2.2 * dt);
         const wheel = player.steer * (0.6 + 0.4 * Math.abs(player.steer));   // fine near the middle
         const yaw = -wheel * ride.turn * DRIVE.turnK / (1 + Math.pow(av / DRIVE.fade, DRIVE.fadePow)) * (hb ? STUNT.driftTurn * DRIVE.drift : 1) * Math.max(-1, Math.min(1, player.speed / 6));
         player.yawRate = (player.yawRate || 0) + (yaw - (player.yawRate || 0)) * (1 - Math.exp(-DRIVE.settle * (hb ? 2 : 1) * dt));
@@ -6328,8 +6350,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.STUNT = STUNT; W.GRAV = GRAV;
   // how a car answers the keys (2026-12-16): steerIn / steerOut = full locks per second turning in / letting go, steerSlow =
   // the speed (m/s) that halves them; turnK x the car's own `turn` (D.VEHICLES) = radians per second at low speed, halved at
-  // `fade` m/s; settle = how quickly the turn follows the wheel; drift = extra turn with the handbrake
-  const DRIVE = Object.assign({ steerIn: 3.4, steerOut: 5, steerSlow: 45, turnK: 0.72, fade: 26, fadePow: 1.6, settle: 8, drift: 1.7, flick: 3.5, camFollow: 3, lookIn: 0.16 }, (opts.tune && opts.tune.drive) || {});
+  // `fade` m/s; settle = how quickly the turn follows the wheel; brake / brakeV = a held turn slows the car by that share, not below brakeV; drift = extra turn with the handbrake
+  const DRIVE = Object.assign({ steerIn: 6.5, steerOut: 9, steerSlow: 80, turnK: 1.0, fade: 26, fadePow: 1.6, settle: 14, brake: 0.34, brakeV: 9, drift: 1.7, flick: 3.5, camFollow: 3, lookIn: 0.16 }, (opts.tune && opts.tune.drive) || {});
   W.DRIVE = DRIVE;
   W.ramps = [];
   const _sv = new THREE.Vector3();
@@ -6956,11 +6978,32 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const L = Math.sqrt(L2);
           let nx = dz / L, nz = -dx / L;
           if (inRings(b.rings, cx + nx * 0.7, cz + nz * 0.7)) { nx = -nx; nz = -nz; }
-          bd = d; best = { x: cx, z: cz, nx, nz, w: Math.min(4.4, L * 0.72), h: b.h, base: b.base || 0 };
+          bd = d; best = { x: cx, z: cz, nx, nz, w: Math.min(4.4, L * 0.72), h: b.h, base: b.base || 0, ux: dx / L, uz: dz / L, at: t * L, L };
         }
       }
     }
     return best;
+  }
+  // Two shops on one wall (2026-12-16, the user: "overlapping signs flicker as one is on top then the other, should have a
+  // permanent offset if they overlap"): the later board slides along the wall to a free stretch, else goes a row up, else
+  // stands out further than the others. Returns {along, up, out} in metres.
+  function signRoom(w, bw, top) {
+    const near = [];
+    for (const s of signs.values()) {
+      const o = s.wall;
+      if (!o || o.nx * w.nx + o.nz * w.nz < 0.96 || Math.abs((o.x - w.x) * w.nx + (o.z - w.z) * w.nz) > 0.7) continue;
+      const a = (o.x - w.x) * w.ux + (o.z - w.z) * w.uz;
+      if (Math.abs(a) < 14) near.push({ a, hw: s.bw / 2, y: s.top, out: s.out });
+    }
+    if (!near.length) return { along: 0, up: 0, out: 0 };
+    const hw = bw / 2, row = bw * 0.25 + 0.25, lo = hw + 0.1 - w.at, hi = w.L - hw - 0.1 - w.at;   // how far it can slide and stay on its wall
+    const free = (a, y) => near.every(q => Math.abs(q.a - a) > q.hw + hw + 0.75 || Math.abs(q.y - y) > q.hw * 0.25 + hw * 0.25 + 0.2);   // 0.75: the round sign at the board's end
+    for (let r = 0; r < 4; r++) {
+      const y = top + r * row;
+      if (r && y > w.base0 + w.h - 0.6) break;
+      for (let d = 0; d < 12; d += 0.5) for (const a of d ? [d, -d] : [0]) if ((a === 0 || (a >= lo && a <= hi)) && free(a, y)) return { along: a, up: r * row, out: 0 };
+    }
+    return { along: 0, up: 0, out: 0.22 + Math.max(...near.map(q => q.out)) };
   }
   function buildSign(pl, info) {
     const w = wallFor(pl), g = new THREE.Group();
@@ -6981,16 +7024,22 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: new THREE.Color(info.col).multiplyScalar(0.55) });
     const bw = w ? Math.max(2.4, w.w) : 3.0;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), [edge, edge, edge, edge, face, face]);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), [edge, face]);
+    board.geometry.clearGroups(); board.geometry.addGroup(0, 24, 0); board.geometry.addGroup(24, 12, 1);   // the four edges in one draw, both faces in another (was six)
     const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col);
+    let top0 = 0, out0 = 0;
     if (w) {
-      const gy = groundAt(w.x + w.nx * 1.2, w.z + w.nz * 1.2), top = Math.max(gy + 2.9, Math.min(gy + 3.6, w.base + w.h - 0.5));
-      g.position.set(w.x + w.nx * 0.12, gy, w.z + w.nz * 0.12);
+      const gy = groundAt(w.x + w.nx * 1.2, w.z + w.nz * 1.2);
+      let top = Math.max(gy + 2.9, Math.min(gy + 3.6, w.base + w.h - 0.5));
+      w.base0 = w.base;
+      const room = signRoom(w, bw, top);
+      w.x += w.ux * room.along; w.z += w.uz * room.along; top += room.up; top0 = top; out0 = room.out;
+      g.position.set(w.x + w.nx * (0.12 + room.out), gy, w.z + w.nz * (0.12 + room.out));
       g.rotation.y = Math.atan2(w.nx, w.nz);
       board.position.set(0, top - gy, 0.08);
-      if (w.h > 4.4) { // a striped awning under the board
+      if (w.h > 4.4 && !room.up) { // a striped awning under the board
         const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), new THREE.MeshLambertMaterial({ map: awningTex(info.col) }));
-        aw.position.set(0, top - gy - bw * 0.125 - 0.42, 0.62); aw.rotation.x = 0.36; aw.castShadow = !LOW;
+        aw.position.set(0, top - gy - bw * 0.125 - 0.42, 0.62); aw.rotation.x = 0.36; aw.castShadow = false; g.userData.aw = aw;   // a shadow only near you (updateSigns): 70 far awnings were 70 draws
         g.add(aw);
       }
       blade.position.set(bw / 2 + 0.1, top - gy + 0.95, 0.85);
@@ -7003,9 +7052,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       blade.position.set(0, 3.6, 0);
     }
     g.add(board, blade);
+    board.castShadow = blade.castShadow = false;
     scene.add(g);
     signTex++;
-    return { obj: g, tex, mats: [face, edge], pl };
+    return { obj: g, tex, mats: [face, edge], pl, wall: w, bw, top: top0, out: out0 };
   }
   const awnings = new Map();
   function awningTex(col) {
@@ -7028,6 +7078,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function updateSigns(px, pz) {
     if (!W.signInfo) return;
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
+    if (!LOW) for (const s of signs.values()) if (s.obj.userData.aw) s.obj.userData.aw.castShadow = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) < 45;
     if (signs.size >= (LOW ? 40 : 90)) return;
     const list = W.signList ? W.signList() : W.places;
     let made = 0;
@@ -7132,6 +7183,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const p of life.peds) { const d = Math.hypot(p.obj.position.x - x, p.obj.position.z - z); if (d < bd) { bd = d; best = p; } }
     return best;
   };
+  W.peds = () => life.peds;
   W.holdPed = function (p, secs, pose) { p.hold = secs; p.holdPose = pose; p.obj.rotation.y = Math.atan2(player.pos.x - p.obj.position.x, player.pos.z - p.obj.position.z) + Math.PI; };
 
   // ---------------------------------------------------------------- input (movement + camera)
@@ -7433,9 +7485,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // drawn and cast shadows, and how many people walk around. Settings > Quality "low" still means LOW (no shadows at all).
   // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
   const PERF_LEVELS = [
-    { px: 1.5, shadowEvery: 1, shadowR: 170, post: 3, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 },
-    { px: 1.25, shadowEvery: 2, shadowR: 150, post: 3, detailR: 28, treeR: 45, modelR: 130, modelShadowR: 35, pedK: 1 },
-    { px: 1.0, shadowEvery: 2, shadowR: 130, post: 2, detailR: 22, treeR: 36, modelR: 110, modelShadowR: 25, pedK: 0.85 },
+    { px: 1.5, shadowEvery: 2, shadowR: 140,   // 2026-12-16: shadows redrawn every other frame at full quality too; they were a third of the draws
+      post: 3, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 },
+    { px: 1.25, shadowEvery: 2, shadowR: 130, post: 3, detailR: 28, treeR: 45, modelR: 130, modelShadowR: 35, pedK: 1 },
+    { px: 1.0, shadowEvery: 3, shadowR: 120, post: 2, detailR: 22, treeR: 36, modelR: 110, modelShadowR: 25, pedK: 0.85 },
     { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, treeR: 26, modelR: 90, modelShadowR: 18, pedK: 0.7 },
     { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, treeR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55 },
   ];

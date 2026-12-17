@@ -194,4 +194,4 @@ In-page checks: `python -I tools/live/game_test.py --eval FILE.js` runs your own
 `steerIn` / `steerOut` = how fast the wheel goes over and comes back (/s), `steerSlow` = the speed (m/s) at which it moves half as
 fast, `turnK` = overall turn strength, `fade` / `fadePow` = how the turn weakens with speed, `settle` = how soft the turn starts
 and ends, `drift` / `flick` = extra turn and quicker wheel with the handbrake, `camFollow` / `lookIn` = the camera. "Turns too
-much": lower `turnK`. "Too twitchy": lower `steerIn` or `settle`.
+much": lower `turnK`. `brake` / `brakeV` = a held turn slows the car by that share, never below that speed (m/s). "Too twitchy": lower `steerIn` or `settle`.

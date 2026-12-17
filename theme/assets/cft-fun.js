@@ -445,14 +445,18 @@ function attach(G, api) {
       const wild = F.monsters.filter(m => !m.event && !m.def.boss && !m.guard).length, mood = s.happy >= 75 ? 0.6 : s.happy < 30 ? 1.4 : 1;
       // the campaign switches these on one by one (G.allow): night figments, then daytime ones, then shooters and flyers
       const want = Math.round((night ? (G.allow('night') ? (LOW ? TM.nightLow : TM.night) : 0) : (G.allow('day') ? (LOW ? TM.dayLow : TM.day) : 0)) * mood);
-      if (wild < want && !quiet()) {
-        const sp = W.randomWalkSpot(p.x, p.z, 30, 85, (x, z) => Math.hypot(x - home.x, z - home.z) > (night ? 30 : 90));
+      // a mission that needs one: always somebody to face, near home too, so the arrow has somewhere to point
+      const asked0 = ['bonks', 'blocks', 'parries', 'maincharacter'].some(G.wants), gull = G.wants('bonk_gull') && !F.monsters.some(m => m.kind === 'gull');
+      const close = F.monsters.filter(m => !m.event && !m.guard && Math.hypot(m.x - p.x, m.z - p.z) < 110).length;
+      if ((wild < want || gull || (asked0 && close < 2)) && !quiet()) {
+        const sp = W.randomWalkSpot(p.x, p.z, 30, 85, (x, z) => Math.hypot(x - home.x, z - home.z) > (night || asked0 || gull ? 25 : 90));
         if (sp) {
           const pool = Object.keys(D.MONSTERS).filter(k => D.MONSTERS[k].w > 0 && (night || !D.MONSTERS[k].night) && (G.allow('shooters') || !(D.MONSTERS[k].ranged || D.MONSTERS[k].fly)));
           let tot = 0; for (const k of pool) tot += D.MONSTERS[k].w;
           let r = Math.random() * tot, kind = pool[0];
           for (const k of pool) { if (r < D.MONSTERS[k].w) { kind = k; break; } r -= D.MONSTERS[k].w; }
-          if (G.level() >= 2 && G.allow('day') && Math.random() < TM.champChance) { // a champion pack: three, tougher, blue name tags, better pay
+          if (gull) kind = 'gull';
+          if (!gull && G.level() >= 2 && G.allow('day') && Math.random() < TM.champChance) { // a champion pack: three, tougher, blue name tags, better pay
             for (let i = 0; i < 3; i++) spawnMonster(kind, sp.x + rnd(-2, 2), sp.z + rnd(-2, 2), { champ: true, nightBorn: night });
             U.banner('🔵 Champions nearby', 'Three ' + F.localName(kind) + 's, tougher than usual. Worth it.', 'fail');
           } else spawnMonster(kind, sp.x, sp.z, { nightBorn: night });
@@ -1127,7 +1131,7 @@ function attach(G, api) {
       } else if (v === 'prank') { api.setBusy(false); return F.prank(pl); }
     } finally { api.setBusy(false); }
   }
-  F.canPrank = pl => !!pl && !!pl.virtual && !!D.KINDS[pl.kind] && pl.kind !== 'metro' && pl.kind !== 'park';
+  F.canPrank = pl => !!pl && !!pl.virtual && !!D.KINDS[pl.kind] && !['metro', 'park', 'bank'].includes(pl.kind);
   F.prank = async function (pl) {
     if (quiet() || !F.canPrank(pl)) return;
     if (F.chasers.length || G.rt.race || G.rt.chase) { U.toast('One chase at a time!'); return; }

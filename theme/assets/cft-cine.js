@@ -316,9 +316,9 @@ C.attach = function (G) {
     // the people in the scene
     const main = { id: o.who, fig: o.actor || (G.actorOf ? G.actorOf(o.who) : null) };
     if (main.fig && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) > 28) main.fig = null;
-    // face to face: you step to a set spot 1.6 m in front of them (2026-11-24, the user: the main character stood
+    // face to face: you step to a set spot 2 m (x CHAR_K) in front of them (2026-11-24, the user: the main character stood
     // "weirdly placed", wherever E was pressed: beside them, too close or metres away)
-    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig, 1.6 * (W.CHAR_K || 1));
+    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig, 2 * (W.CHAR_K || 1));
     sc.side = REDUCED ? 1 : pickSide(main);
     const figOf = id => (id === o.who ? main.fig : (G.actorOf ? G.actorOf(id, 28) : null));
     // input: next line / skip all

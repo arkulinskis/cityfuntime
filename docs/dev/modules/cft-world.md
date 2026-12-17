@@ -606,3 +606,14 @@ The user's reference was a photoreal rainy evening. High and Medium quality only
   spring (`webK` in the body's `userData`); the web hand alternates. `--aim` measures the angles.
 - **Hair**: `wearHair` hangs a cft-hair style on the head; `syncModels` swings it.
 - **Air**: `updateAir` and `wheelDust` feed cft-air; `W.haze` also pulls `scene.fog` closer.
+
+## What costs time (measured 2026-12-16)
+
+The game is limited by the processor: the number of draws and of objects whose position is recalculated, hardly by triangles or
+resolution. So: one mesh per painted name and sub-tile (`streetNames`, lod `name`, shown within 130 m); built sub-tiles are
+placed once (`still`); a hidden person's bones are skipped (`syncModels`, `m.lazy`); wheels, animal legs, birds and shop boards cast
+no shadow, awnings only within 45 m; shadows are redrawn every other frame at full quality. Anything that **moves** inside a
+sub-tile's group must call its own `updateMatrixWorld`. To measure: a `{"profile": "js"}` step in `tools/live/gldrive.mjs`
+with `CFT_GPU=1` prints the functions that take the time.
+
+Shop boards that would share a piece of wall are moved apart by `signRoom` (along the wall, a row up, else further out).

@@ -1148,6 +1148,7 @@ function attach(G, api) {
     if (potty && onFoot() && hideT <= 0) return { t: '🚽 Hide in the porta-potty', fn: () => hide(potty) };
     return null;
   };
+  C.unsnapped = () => C.rot.concat(C.critters).filter(c => !c.snapped && !st().dex[c.d.id]);   // not in the Dex yet (the mission arrow)
   C.markers = function (out) {
     for (const c of C.rot) out.push({ x: c.x, z: c.z, color: c.d.rar === 'legendary' ? '#ffd23f' : '#ff5c8a', r: 6.5, emoji: st().dex[c.d.id] ? c.d.e : '❓', ring: '#1f1a3d', edge: true });
     for (const q of C.pinatas) out.push({ x: q.bx, z: q.bz, color: '#ffc21f', r: 4, emoji: '🪅', ring: '#1f1a3d' });

@@ -1240,7 +1240,7 @@ D.CHATTER.push('Did you see that slime last night? Wobbly little menace.', 'Some
 // escapes, slides, bounces, ufos, boss, sweet (sweethearts right now), crowned, weapons (owned).
 S('s-armed', 'Armed and Ridiculous', 'dmitri', 'garage', { m: ['c1-couch'] }, ['Dmitri: The night streets? Full of wobbly things that steal coins. You need protection.',
   'Dmitri: Not a real weapon! This is a nice neighbourhood. A baguette. A rubber chicken. Something with dignity.'],
-  [{ do: 'count', key: 'weapons', abs: true, n: 1, text: 'Buy something silly to bonk with (bakeries sell baguettes 🥖)' }, { do: 'count', key: 'bonks', n: 2, text: 'Bonk 2 monsters with it (press F). They come out after dark 🌙' }],
+  [{ do: 'count', key: 'weapons', abs: true, n: 1, text: 'Buy something silly to bonk with (bakeries sell baguettes 🥖)' }, { do: 'count', key: 'bonks', n: 2, text: 'Bonk 2 monsters with it (press F). Follow the arrow 👾' }],
   ['Dmitri: Ha! A warrior. A very silly warrior.'], { money: 60, xp: 160, stats: { cred: 0.5 }, rel: { dmitri: 8 } });
 S('s-night-shift', 'Night Shift', 'bouchard', 'community', { m: ['s-armed'] }, ['Bouchard: Officially, monsters do not exist. Unofficially, one ate my donut.',
   'Bouchard: Clear five of them off my beat and I never saw you carrying that baguette.'],
@@ -1262,7 +1262,7 @@ S('s-heartthrob', 'Heartthrob', 'noor', 'museum', { m: ['s-smooth'] }, ['Noor: I
   [{ do: 'count', key: 'sweet', abs: true, n: 3, text: 'Have 3 sweethearts at the same time 💕' }], ['Noor: Got the shot. Also: I give this two weeks before the drama.'], { money: 120, xp: 300, stats: { charm: 1, style: 1 }, rel: { noor: 8 } });
 S('s-prank-war', 'Prank War', 'jay', 'tech', { lvl: 3 }, ['Jay: I have a theory: no shopkeeper in this town can outrun you. Science demands a test.',
   'Jay: Made-up shops only. The real ones have lawyers.'],
-  [{ do: 'count', key: 'escapes', n: 2, text: 'Prank 2 made-up shops and outrun the owners 🤡' }], ['Jay: Two for two. The theory holds. You are a menace and I respect it.'], { money: 100, xp: 240, stats: { cred: 1 }, rel: { jay: 8 } });
+  [{ do: 'count', key: 'escapes', n: 2, text: 'Prank 2 shops and outrun the owners: follow the arrow, press E 🤡' }], ['Jay: Two for two. The theory holds. You are a menace and I respect it.'], { money: 100, xp: 240, stats: { cred: 1 }, rel: { jay: 8 } });
 S('s-banana', 'Slip and Slide', 'kai', 'park', { m: ['c1-couch'] }, ['Kai: Dude. Somebody left banana peels all over town. You know what that means? FREE SPEED.',
   'Kai: Hit three peels at a run. Then find something bouncy: a trampoline, a parked car roof, whatever.'],
   [{ do: 'count', key: 'slides', n: 3, text: 'Slide on 3 banana peels 🍌' }, { do: 'count', key: 'bounces', n: 2, text: 'Bounce twice: trampolines or parked car roofs (jump on them) 🤸' }],
@@ -1931,12 +1931,14 @@ D.TUNE = {
     gunDrops: 4, gunDropMin: 60, gunDropMax: 300,   // shooters lying around town (2026-11-21): how many, between these distances
     gunAmmo: 8,                   // ammo inside a shooter you already own
   },
-  drive: {                        // steering in cft-world.js updatePlayer (2026-12-16: "right and left turn it too much and too fast")
-    steerIn: 3.4, steerOut: 5,    // how fast the wheel goes to full lock / back to the middle (locks per second)
-    steerSlow: 45,                // at this speed (m/s) the wheel moves half as fast
-    turnK: 0.72,                  // x the car's own turn (D.VEHICLES): radians per second at town speed
+  drive: {                        // steering in cft-world.js updatePlayer (2026-12-16: "right and left turn it too much and too fast",
+                                  // then: "turning should be more responsive, i can't seem to turn on time at intersections")
+    steerIn: 6.5, steerOut: 9,    // how fast the wheel goes to full lock / back to the middle (locks per second)
+    steerSlow: 80,                // at this speed (m/s) the wheel moves half as fast
+    turnK: 1.0,                   // x the car's own turn (D.VEHICLES): radians per second at town speed
     fade: 26, fadePow: 1.6,       // at `fade` m/s a car turns half as sharply; fadePow = how suddenly that comes
-    settle: 8,                    // how quickly the turn follows the wheel (/s): lower = heavier
+    settle: 14,                   // how quickly the turn follows the wheel (/s): lower = heavier
+    brake: 0.34, brakeV: 9,       // holding a full turn eases the car off: up to this share of its speed, never below brakeV (m/s), so it makes the corner
     drift: 1.7,                   // extra turn with the handbrake (on top of stunt.driftTurn)
     flick: 3.5,                   // how much faster the wheel goes over while the handbrake is held
     camFollow: 3, lookIn: 0.16,   // the camera: how fast it swings behind you, how far it looks into a turn (seconds ahead)

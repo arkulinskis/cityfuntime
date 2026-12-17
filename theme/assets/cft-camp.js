@@ -77,7 +77,9 @@ function attach(G, api) {
     const i = WILD_IDX[id];
     if (i == null) return true;
     if (i < tier) return true;
-    return (id === 'fire' && wants('fires_out')) || (id === 'mega' && wants('megas'));
+    // a mission about figments brings figments out, whatever the hour or the chapter (2026-12-16: "fight a monster" had none)
+    if ((id === 'night' || id === 'day') && ['bonks', 'blocks', 'parries', 'maincharacter'].some(wants)) return true;
+    return (id === 'fire' && wants('fires_out')) || (id === 'mega' && wants('megas')) || (id === 'shooters' && wants('bonk_gull')) || (id === 'critters' && wants('dex')) || (id === 'outposts' && ['liberated', 'lib_hearton', 'lib_grocery'].some(wants));
   };
   K.tier = () => tier;
   const MIDX = {}; D.MISSIONS.forEach((m, i) => { MIDX[m.id] = i; });

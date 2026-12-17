@@ -353,6 +353,7 @@ function attach(G, api) {
     if (packs.has(pl.id)) return Object.assign({}, info, { e: '😈', col: '#2b2a2e' });
     return info;
   };
+  H.occupied = kind => W.places.filter(pl => isOutpost(pl) && !st().out[pl.id] && (!kind || pl.kind === kind));   // the mission arrow
   H.markers = function (out) {
     const p = P(), h = st();
     for (const pl of W.places) {
@@ -395,6 +396,7 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ mission blips: light pillars, big letters, on-screen pointers
+  let blipRank = 0;
   const blips = new Map();  // spot key -> {beam, label, letter}
   const BEAM_G = new THREE.CylinderGeometry(0.55, 0.9, 70, 12, 1, true).translate(0, 35, 0);
   const BEAM_M = new THREE.MeshBasicMaterial({ color: 0xffc21f, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
@@ -421,17 +423,21 @@ function attach(G, api) {
         b = { beam, label, letter };
         blips.set(sp.key, b);
       }
+      // letters at one spot stand one above the other and keep their order (2026-12-16: they took turns being on top)
+      let tier = 0; for (const [k, o] of blips) { if (k === sp.key) break; if (want.has(k) && o.sp && Math.hypot(o.sp.x - sp.x, o.sp.z - sp.z) < 14) tier++; }
+      b.sp = sp; if (b.rank == null) b.rank = blipRank++;
+      b.label.renderOrder = 20 + (b.rank % 90) * 0.01;
       const gy = W.groundAt(sp.x, sp.z), sc = clamp(d / 22, 1, 9);
       b.beam.position.set(sp.x, gy, sp.z); b.beam.visible = d > 14;
       const bw = clamp(d / 90, 0.25, 2.4); b.beam.scale.set(bw, 1, bw);  // a thin thread up close, a fat pillar far away
-      b.label.position.set(sp.x, gy + 5 + sc * 0.9 + Math.sin(G.rt.t * 2 + sp.x) * 0.2, sp.z);
+      b.label.position.set(sp.x, gy + 5 + sc * (0.9 + tier * 1.75) + Math.sin(G.rt.t * 2 + sp.x) * 0.2, sp.z);
       b.label.scale.set(1.6 * sc * b.label.material.map.userData.aspect, 1.6 * sc, 1);
       b.label.visible = d > 14;
     }
     for (const [k, b] of blips) if (!want.has(k)) { W.scene.remove(b.beam, b.label); b.label.material.dispose(); blips.delete(k); }
   }
   // DOM pointers: the tracked goal + the nearest mission letters; off-screen ones hug the edge with an arrow
-  const ptrs = [];
+  const ptrs = [], lanes = new Map();
   function ptr(i) {
     if (!ptrs[i]) { const el = document.createElement('div'); el.className = 'cft-blip'; el.innerHTML = '<i class="cft-blip-arrow"></i><b></b><small></small>'; blipBox.appendChild(el); ptrs[i] = el; }
     return ptrs[i];
@@ -458,7 +464,11 @@ function attach(G, api) {
     const goal = G.rt.goal;
     if (goal) list.push({ x: goal.x, z: goal.z, t: goal.e && goal.e !== '!' ? goal.e : '★', goal: true });
     const spots = missionSpots().map(sp => ({ sp, d: Math.hypot(sp.x - p.x, sp.z - p.z) })).filter(o => o.d < 1200 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4);
-    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 8) list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp) });
+    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 8) list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key });
+    // A fixed order, not nearest first, and a lane of its own for a pointer that would cover another one (2026-12-16, the
+    // user: "overlapping signs flicker as one is on top then the other"). It keeps its lane until they are well apart.
+    list.sort((a, b) => (a.goal ? -1 : b.goal ? 1 : a.k < b.k ? -1 : 1));
+    const placed = [], LW = 46, LH = 62;
     const hide = quiet();
     let i = 0;
     for (const o of list) {
@@ -474,6 +484,11 @@ function attach(G, api) {
         el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad');
       }
       ({ x, y } = avoidHud(x, y, q.w, q.h));   // never on top of the HUD's cards, map or hotbar (2026-11-18)
+      const id = o.goal ? '*' : o.k, was = lanes.get(id) || 0, hits = (yy, m2) => placed.some(q => Math.abs(q.x - x) < LW + m2 && Math.abs(q.y - yy) < LH + m2);
+      let lane = 0;
+      if (hits(y, was ? 14 : 0)) for (const n of [was, 1, -1, 2, -2, 3, -3, 4, -4]) { const yy = y + n * LH; if (n && yy > top - 20 && yy < q.h - bot + 20 && !hits(yy, -2)) { lane = n; break; } }
+      lanes.set(id, lane); y += lane * LH;
+      placed.push({ x, y });
       el.hidden = false;
       el.className = 'cft-blip' + (o.goal ? ' goal' : '') + (off ? ' off' : '');
       el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
