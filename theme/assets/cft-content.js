@@ -60,7 +60,7 @@ D.KINDS = {
   books: { e: '📖', n: 'Bookshop', fake: ['Dog-Eared Books', 'Chapter & Verse', 'Page Turner'], sells: ['novel', 'textbook', 'pack', 'comic'] },
   library: { e: '🏛️', n: 'Library', fake: ['Public Library', 'Neighbourhood Library'], sells: ['study'] },
   tech: { e: '📱', n: 'Tech shop', fake: ['Gizmo Hut', 'Pixel Palace', 'Byte Me'], sells: ['phone2', 'phone3', 'headphones', 'fitband', 'console', 'laptop', 'camera'] },
-  pharmacy: { e: '💊', n: 'Pharmacy', fake: ['Pharma Plus', 'Remedy Corner'], sells: ['vitamins', 'energydrink', 'bandage'] },
+  pharmacy: { e: '💊', n: 'Pharmacy', fake: ['Pharma Plux', 'Remedy Corner'], sells: ['vitamins', 'energydrink', 'bandage'] },
   school: { e: '🏫', n: 'School', fake: ['City Community College', 'Night School'], sells: ['class', 'license_moped', 'license_car', 'mba'] },
   park: { e: '🌳', n: 'Park', fake: ['Pocket Park', 'Little Green'], sells: [] },
   cinema: { e: '🎬', n: 'Cinema & theatre', fake: ['The Bijou', 'Starlight Cinema'], sells: ['movie', 'show'] },
@@ -1455,6 +1455,38 @@ S('s-static', 'The Static', 'max', 'home', { m: ['c1-couch'] }, ['Max: Hey cuz..
 // Tom Hearton's: the coffee-and-donut chain. Every Tim Hortons on the map is shown under this name (D.HEARTON_RE), and
 // made-up ones open in real buildings so every city has a few. Liberate one from the figments: +max energy, free refills.
 D.HEARTON_RE = /tim\s*horton/i;
+// Real names, nudged (2026-12-18, the user: "change the name of every store just ever so slightly (2 letters or so) so
+// that we don't get in big legal trouble"). Every real shop, café, bank... from the map gets about two letters changed:
+// a vowel turned to the next one (a>e>i>o>u>a) or a look-alike consonant (c<>k, s<>z, b<>p, d<>t, m<>n, g<>j...), never
+// a word's first letter, so "Starbucks" still reads like a wink at the real one. The same name always comes out the
+// same. Public places (parks, schools, metro stations, libraries...) keep their real names: they are not brands.
+D.NUDGE_KEEP = new Set(['park', 'school', 'library', 'metro', 'community', 'landmark', 'post', 'stadium', 'clinic', 'museum', 'hearton']);
+D.nudgeName = function (name) {
+  if (!name) return name;
+  const V = 'aeiou', C = { c: 'k', k: 'c', s: 'z', z: 's', b: 'p', p: 'b', d: 't', t: 'd', m: 'n', n: 'm', g: 'j', j: 'g', v: 'f', f: 'v', r: 'l', l: 'r', x: 'ks', w: 'v' };
+  let h = 2166136261; for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const chars = [...name], vow = [], con = [];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i].toLowerCase();
+    if (!/[a-z]/.test(c) || i === 0 || !/[a-z]/i.test(chars[i - 1])) continue;   // never a word's first letter
+    (V.includes(c) ? vow : C[c] ? con : []).push(i);
+  }
+  const letters = chars.filter(c => /[a-z]/i.test(c)).length, want = letters <= 4 ? 1 : 2;
+  if (!vow.length && !con.length) for (let i = 1; i < chars.length; i++) { const c = chars[i].toLowerCase(); if (V.includes(c)) vow.push(i); else if (C[c]) con.push(i); }   // A&W, H&M: only word-first letters
+  const swap = i => { const c = chars[i], lo = c.toLowerCase(), up = c !== lo; let n = V.includes(lo) ? V[(V.indexOf(lo) + 1) % 5] : C[lo]; if (up) n = n.toUpperCase(); chars[i] = n; };
+  const bad = /fuck|shit|cunt|dick|cock|piss|slut|nigg|fag|porn|anal|anus|tit|whore|rape/i;
+  for (let tries = 0; tries < 6; tries++) {
+    const pick = [], pool = vow.length >= want ? vow.slice() : vow.concat(con);
+    let r = (h + tries * 7919) >>> 0;
+    while (pick.length < want && pool.length) { const j = r % pool.length; pick.push(pool.splice(j, 1)[0]); r = Math.imul(r ^ (r >>> 15), 2246822507) >>> 0; }
+    const keep = chars.slice();
+    pick.forEach(swap);
+    const out = chars.join('');
+    if (!bad.test(out) || bad.test(name)) return out;
+    for (let i = 0; i < keep.length; i++) chars[i] = keep[i];
+  }
+  return name;
+};
 D.KINDS.hearton = { e: '🍩', n: 'Tom Hearton\'s', fake: ['Tom Hearton\'s'], sells: ['doubledouble', 'tombits', 'coffee', 'tea', 'donut'] };
 D.SIGN_COLS.hearton = '#c8102e';
 D.SHOP_MIX.push(['hearton', 4]);

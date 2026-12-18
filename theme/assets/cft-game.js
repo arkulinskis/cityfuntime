@@ -2423,10 +2423,14 @@ function mount(root, opts) {
       return { kind, name: D.shopName(kind, hash(seed + 23)) };
     };
     // every Tim Hortons on the map is shown as Tom Hearton's (the user's request, for legal reasons), and is an outpost
+    // and every other real shop's name is nudged by about two letters (D.nudgeName, also for legal reasons)
     W.placeFix = pl => {
-      if (!pl.name || !D.HEARTON_RE.test(pl.name)) return;
-      if (['cafe', 'fastfood', 'bakery', 'restaurant'].includes(pl.kind) || !pl.kind) { pl.name = 'Tom Hearton\'s'; pl.kind = 'hearton'; }
-      else pl.name = pl.name.replace(/tim\s*hortons?/ig, 'Tom Hearton\'s');
+      if (!pl.name) return;
+      if (D.HEARTON_RE.test(pl.name)) {
+        if (['cafe', 'fastfood', 'bakery', 'restaurant'].includes(pl.kind) || !pl.kind) { pl.name = 'Tom Hearton\'s'; pl.kind = 'hearton'; return; }
+        pl.name = pl.name.replace(/tim\s*hortons?/ig, 'Tom Hearton\'s');
+      }
+      if (!D.NUDGE_KEEP.has(pl.kind)) pl.name = D.nudgeName(pl.name).replace(/Tom H\w+ton's/g, 'Tom Hearton\'s');
     };
     W.signList = () => G.allPlaces();
     W.signInfo = pl => {
