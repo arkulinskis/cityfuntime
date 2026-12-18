@@ -393,7 +393,7 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=e6c088306a">
+    <link rel="stylesheet" href="_/theme/app.css?v=1251b5f0ec">
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
     <script src="_/theme/cft-kit.js?v=b77606a201"></script>
@@ -413,7 +413,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-fun.js?v=075d14ac42">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=6a04f8ff95">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=de4fa1aeeb">
-    <meta name="cft-asset" content="_/theme/cft-chaos.js?v=d4c30dbb99">
+    <meta name="cft-asset" content="_/theme/cft-chaos.js?v=6522576526">
     <meta name="cft-asset" content="_/theme/cft-camp.js?v=2b9e950852">
     <meta name="cft-asset" content="_/theme/cft-wild.js?v=20c25eb587">
     <meta name="cft-asset" content="_/theme/cft-aim.js?v=117fd2a2e5">
@@ -425,8 +425,8 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-cine.js?v=af601b9a23">
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=9ba00a56ac">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=55fbf73151">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=54921afaa9">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=83ea221ed4">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=19a7a7526d">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=04e363f0c9">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

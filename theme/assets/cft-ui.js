@@ -76,12 +76,13 @@ function create(G, root) {
           <button type="button" class="cft-hb elem" data-pw="elem" title="Elemental attacks (1): 💧 🌩️ ❄️ 🔥 🪨 👻 · press 1 again or scroll while aiming to switch · one 🔮 token each" aria-label="Elemental attacks"><span data-pwicon="elem">💧</span><em data-pwn="elem"></em><kbd>1</kbd></button>
           <button type="button" class="cft-hb gun empty" data-pw="gun" title="Distance weapons (2): none yet. Find one around town (🎯 on the map)" aria-label="Distance weapons"><span data-gunicon>🎯</span><em data-pwn="gun"></em><kbd>2</kbd></button>
           <button type="button" class="cft-hb tool" data-pw="tool" title="Useful tools (3): 🧯 extinguisher, 🕸️ web grapple · press 3 again or scroll while aiming to switch" aria-label="Useful tools"><span data-pwicon="tool">🧯</span><em data-pwn="tool"></em><kbd>3</kbd></button>
+          <button type="button" class="cft-hb photo" data-photo title="Take a photo (P): snaps a creature for the Dex when one is close, otherwise a photo for your Album" aria-label="Take a photo"><span>📸</span><kbd>P</kbd></button>
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (Q)" aria-label="Heal"><span>🍵</span><kbd>Q</kbd></button>
         </div>
         <div class="cft-btns">
           <button type="button" data-block title="Block: hold (G). Time it just before a hit for a PERFECT PARRY" aria-label="Block">🛡️</button>
           <button type="button" data-ride title="Ride (V)" aria-label="Ride">🛹</button>
-          <button type="button" data-phone title="Phone (P)" aria-label="Phone">📱</button>
+          <button type="button" data-phone title="Phone (Tab)" aria-label="Phone">📱</button>
           <button type="button" data-jump class="cft-touch" title="Jump (wall jump off walls, bounce off everything)" aria-label="Jump">⤒</button>
         </div>
       </div>
@@ -482,7 +483,7 @@ function create(G, root) {
     const ov = overlay('<div class="cft-card cft-help"><h3>' + (first ? '👋 Welcome to the city!' : '🎮 How to play') + '</h3>' +
       (first ? '<p>Cousin Max is waiting by the 🏠 flag with a big yellow <b>!</b> over his head. Walk up and talk to him to start your new life.</p>' : '') +
       '<div class="cft-keys">' + (t ? '<div><kbd>Left thumb</kbd> walk</div><div><kbd>Right thumb</kbd> look</div><div><kbd>Action button</kbd> talk, shop, tag</div><div><kbd>🖐️</kbd> bonk monsters (they come out at night)</div><div><kbd>🛡️</kbd> hold to block: just before a hit = PERFECT PARRY</div><div><kbd>📱</kbd> your phone (👕 Wardrobe: what you wear)</div><div><kbd>💧 🌩️ 🧯 🕸️ 🎯</kbd> water, lightning, extinguisher (hold), web (pulls you to the wall you face), your shooter (hold to keep firing)</div><div><kbd>⤒</kbd> jump: off walls, onto roofs, bounce off everything</div>'
-        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>Right mouse</kbd> held: aim with the sight · <kbd>left click</kbd> uses the section you chose: <kbd>1</kbd> elements (💧 🌩️ ❄️ 🔥 🪨 👻, one 🔮 token each) · <kbd>2</kbd> distance weapons (hold to keep firing, ammo from crates) · <kbd>3</kbd> tools (🧯 extinguisher, 🕸️ web grapple) · let go = back to bonking</div><div><kbd>Scroll wheel</kbd> while aiming (or just after pressing 1, 2 or 3; the same key again works too): switch inside the section · otherwise (and <kbd>Ctrl</kbd> + wheel): camera zoom</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>P</kbd> phone: quests, map, bag, people</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div><kbd>Space</kbd> held while driving: handbrake drift · in the air: barrel roll · <kbd>Shift</kbd> + <kbd>Space</kbd> hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹 and rings of fire 🔥 pop up · <kbd>Space</kbd> hop · in the air <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
+        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>Right mouse</kbd> held: aim with the sight · <kbd>left click</kbd> uses the section you chose: <kbd>1</kbd> elements (💧 🌩️ ❄️ 🔥 🪨 👻, one 🔮 token each) · <kbd>2</kbd> distance weapons (hold to keep firing, ammo from crates) · <kbd>3</kbd> tools (🧯 extinguisher, 🕸️ web grapple) · let go = back to bonking</div><div><kbd>Scroll wheel</kbd> while aiming (or just after pressing 1, 2 or 3; the same key again works too): switch inside the section · otherwise (and <kbd>Ctrl</kbd> + wheel): camera zoom</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>Tab</kbd> or 📱 phone: quests, map, bag, people</div><div><kbd>P</kbd> or 📸 take a photo (a creature close by goes in the Dex)</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div><kbd>Space</kbd> held while driving: handbrake drift · in the air: barrel roll · <kbd>Shift</kbd> + <kbd>Space</kbd> hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹 and rings of fire 🔥 pop up · <kbd>Space</kbd> hop · in the air <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
       '</div><p class="muted">Watch for the red <b>❗</b> over a figment: it is about to strike. When its ring turns gold, block. Big gold <b>letters</b> on the map are people with missions; E next to a parked car borrows it. The <b>gold arrow</b> over your head always points to your current goal. Ranged weapons need ammo 🎯 (crates around town); nosy people find ✨ secrets in the tight gaps between buildings. Coins 🪙, books 📚, roses 🌹, dumbbells 🏋️, shades 🕶️ and spray cans 🎨 make you richer and better at things.</p>' +
       // not data-go: that attribute is the app-wide "navigate to a page" link (web/core.js) and sent players to the home page
       '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center');
@@ -876,7 +877,7 @@ function create(G, root) {
         if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', 'Your map marker · M to change it' + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
         else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
         else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
-        else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (P) for quests and odd jobs'); q.classList.add('idle'); }
+        else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (Tab) for quests and odd jobs'); q.classList.add('idle'); }
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
         $('[data-ride]').textContent = s.equip.ride ? D.ITEMS[s.equip.ride].e : '🚶';
         if (G.rpg) { const bd = G.rpg.badge(); setText('pts', '[data-pts]', bd ? '✨' + bd : ''); $('[data-pts]').hidden = !bd; }
@@ -963,7 +964,7 @@ function create(G, root) {
     if (!G.W || G.state() !== 'play') return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (stack.length) {
-      if (e.code === 'Escape' || ((e.code === 'KeyP' || e.code === 'Tab') && stack[stack.length - 1].el.classList.contains('cft-phone-wrap')) || (e.code === 'KeyI' && stack[stack.length - 1].el.classList.contains('cft-wardwrap')) || (e.code === 'KeyM' && stack[stack.length - 1].el.classList.contains('cft-fmap-wrap'))) {
+      if (e.code === 'Escape' || (e.code === 'Tab' && stack[stack.length - 1].el.classList.contains('cft-phone-wrap')) || (e.code === 'KeyI' && stack[stack.length - 1].el.classList.contains('cft-wardwrap')) || (e.code === 'KeyM' && stack[stack.length - 1].el.classList.contains('cft-fmap-wrap'))) {
         const top = stack[stack.length - 1];
         if (top.el.classList.contains('cft-dlg-wrap') || top.el.classList.contains('cft-fade') || top.el.classList.contains('cft-cine-wrap')) return;
         e.preventDefault(); top.close();
@@ -971,7 +972,8 @@ function create(G, root) {
       return;
     }
     if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); G.interact(); }
-    else if (e.code === 'KeyP' || e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
+    else if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
+    else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
     else if (e.code === 'KeyV') G.toggleRide();
     else if (e.code === 'KeyF') { if (!e.repeat) G.attack(); }
     else if (e.code === 'KeyG') { if (!e.repeat && G.fun) G.fun.setBlock(true); }
@@ -1003,6 +1005,7 @@ function create(G, root) {
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, unblock); }
   $('[data-act]').addEventListener('click', () => G.interact());
   $('[data-phone]').addEventListener('click', () => U.phone());
+  $('[data-photo]').addEventListener('click', e => { e.stopPropagation(); if (G.photo) G.photo(); });
   $('[data-ride]').addEventListener('click', () => G.toggleRide());
   $('[data-bonk]').addEventListener('click', () => G.attack());
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());

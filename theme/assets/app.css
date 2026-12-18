@@ -1503,7 +1503,7 @@ anvil-dropzone { display: contents; }
 .cft-hb.web { background: #f1f0f6; }
 .cft-hb.gun { background: #ffe9d6; }   /* slot 2: distance weapons (was slot 5 until 2026-12-18) */
 /* the three sections (2026-12-18): 1 elements, 2 distance weapons, 3 tools; the strip of a section's choices */
-.cft-hb.elem { background: #efe8ff; } .cft-hb.tool { background: #e3f5ff; }
+.cft-hb.elem { background: #efe8ff; } .cft-hb.tool { background: #e3f5ff; } .cft-hb.photo { background: #fff3c4; }
 .cft-hbpick { position: absolute; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: min(520px, 92vw);
   padding: 6px 8px; background: rgba(31, 26, 61, .82); border-radius: 14px; pointer-events: auto; color: #fff; font: 800 .75rem/1.2 var(--font-body); }
 .cft-hbpick[hidden] { display: none; }

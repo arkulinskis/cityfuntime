@@ -2130,6 +2130,21 @@ function mount(root, opts) {
     return url;   // the Dex keeps its own copy (cft-chaos.js snap)
   }
   G.takePhoto = takePhoto;
+  // P / the 📸 hotbar button (2026-12-18, the user: "taking a picture should be the button P, its own control icon"):
+  // a creature close by -> the Dex snap (pays like E does); anything else -> a free photo for the Album
+  let photoT = 0;
+  G.photo = function () {
+    if (rt.t < photoT) return;
+    photoT = rt.t + 1.2;
+    const c = G.chaos && G.chaos.snapTarget && G.chaos.snapTarget(P());
+    if (c) { G.chaos.snap(c); return; }
+    const street = W.streetAt(P().x, P().z);
+    takePhoto('📸 ' + (street || 'Out and about') + ' · day ' + save.day).then(url => {
+      if (!url) return;
+      bump('photos');
+      U.feed('📸', 'Photo saved to your Album' + (street ? ' (' + street + ')' : ''));
+    }).catch(() => {});
+  };
 
   // ------------------------------------------------------------------ interaction (E)
   function findInteraction() {

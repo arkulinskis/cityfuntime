@@ -1140,12 +1140,19 @@ function attach(G, api) {
   }
 
   // ------------------------------------------------------------------ hooks for the game
-  C.interaction = function (p) {
-    if (C.ev && C.ev.id === 'sixseven' && !C.ev.joined) return { t: '🖐️ Do the six-seven', fn: join67 };
+  // the creature a photo would catch: a weird one within 11 m, else an animal within 4.5 m (E and the P / 📸 button)
+  function snapTarget(p) {
     let best = null, bd = 99;
     for (const c of C.rot) { if (c.snapped) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < 11 && d < bd) { bd = d; best = c; } }
-    if (best) return { t: '📸 Snap the ' + (st().dex[best.d.id] ? best.d.n : '??? (new for your Dex!)'), fn: () => snap(best) };
+    if (best) return best;
     for (const c of C.critters) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < 4.5 && d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  C.snapTarget = snapTarget;
+  C.interaction = function (p) {
+    if (C.ev && C.ev.id === 'sixseven' && !C.ev.joined) return { t: '🖐️ Do the six-seven', fn: join67 };
+    const best = snapTarget(p);
+    if (best && C.rot.includes(best)) return { t: '📸 Snap the ' + (st().dex[best.d.id] ? best.d.n : '??? (new for your Dex!)'), fn: () => snap(best) };
     if (best) return { t: '📸 Snap the ' + best.d.n.toLowerCase().replace(/^a cow\? here\?$/, 'cow (?)') + (st().dex[best.d.id] ? '' : ' (new for your Dex!)'), fn: () => snap(best) };
     const potty = W.propNear && W.propNear(p.x, p.z, 2.2, { kind: 'potty' });
     if (potty && onFoot() && hideT <= 0) return { t: '🚽 Hide in the porta-potty', fn: () => hide(potty) };
