@@ -41,7 +41,7 @@ window.__aimOut = []; window.__aimDone = false;
     W.teleport(sp0.x, sp0.z); sim(40); G.setRide(null);
 
     // ---------- the HUD: a web slot, a hidden sight
-    ok(!!document.querySelector('[data-pw="web"]'), 'the hotbar has a 🕸️ web slot (4)');
+    ok(['elem', 'gun', 'tool'].every(k => document.querySelector('[data-pw="' + k + '"]')), 'the hotbar has the three sections: elements, distance weapons, tools');
     const sight = document.querySelector('[data-sight]');
     ok(sight && sight.hidden, 'the sight is hidden until you aim');
 
@@ -51,14 +51,15 @@ window.__aimOut = []; window.__aimDone = false;
     ok(!F.blocking, 'the right mouse button no longer blocks');
     sim(8);
     ok(W.cam.aimK > 0.6, 'the camera slides over the shoulder while aiming (aimK ' + W.cam.aimK.toFixed(2) + ')');
-    key('Digit4');
-    ok(A.slot() === 'web' && document.querySelector('[data-pw="web"]').classList.contains('sel'), 'key 4 chooses the web (the slot lights up)');
-    key('Digit1');
-    ok(A.slot() === 'water', 'key 1 chooses water');
-    K.test && K.test.st ? null : null;
-    s.camp.water = 5; const w0 = s.camp.water;
+    A.select('web');
+    ok(A.slot() === 'web' && A.section() === 'tool' && document.querySelector('[data-pw="tool"]').classList.contains('sel'), 'the web is in the tools section (3 lights up)');
+    key('Digit3'); sim(1);
+    ok(A.slot() !== 'web' && A.section() === 'tool', 'key 3 again steps to the next tool (' + A.slot() + ')');
+    A.select('water'); sim(240); key('Digit1');
+    ok(A.slot() === 'water' && A.section() === 'elem', 'key 1 chooses the elements (water)');
+    s.camp.elem = 5; const w0 = s.camp.elem;
     sim(2); mouse('mousedown', 0); sim(2);
-    ok(s.camp.water === w0 - 1, 'left click while aiming uses the chosen slot (water ' + w0 + ' -> ' + s.camp.water + ')');
+    ok(s.camp.elem === w0 - 1, 'left click while aiming uses the chosen element (tokens ' + w0 + ' -> ' + s.camp.elem + ')');
     ok(W.aimPoint && ['foe', 'wall', 'ground', 'sky'].includes(W.aimPoint.kind), 'the sight knows what it points at (' + (W.aimPoint && W.aimPoint.kind) + ')');
     window.dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
     ok(!A.on() && sight.hidden && !W.aiming, 'letting go of the right button puts the sight away');
@@ -84,7 +85,7 @@ window.__aimOut = []; window.__aimDone = false;
     if (setup) {
       W.teleport(setup.sx, setup.sz); sim(5);
       faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(3);
-      key('Digit4');
+      A.select('web');
       mouse('mousedown', 2); sim(6);
       A.test.aimTick();
       info('aim point: ' + (W.aimPoint && W.aimPoint.kind) + ' at ' + (W.aimPoint ? Math.round(Math.hypot(W.aimPoint.x - pp.x, W.aimPoint.z - pp.z)) + ' m' : '-'));
@@ -111,7 +112,7 @@ window.__aimOut = []; window.__aimDone = false;
       sim(40); W.player.climb = null;
       // letting go of the right button cuts the web
       W.teleport(setup.sx, setup.sz); sim(5); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(3);
-      key('Digit4'); mouse('mousedown', 2); sim(6); A.test.aimTick(); mouse('mousedown', 0);
+      A.select('web'); mouse('mousedown', 2); sim(6); A.test.aimTick(); mouse('mousedown', 0);
       for (let i = 0; i < 5; i++) sim(1);
       const pulling = !!W.tether, dA = Math.hypot(setup.mx - pp.x, setup.mz - pp.z);
       window.dispatchEvent(new MouseEvent('mouseup', { button: 2 })); sim(1);
@@ -146,7 +147,7 @@ window.__aimOut = []; window.__aimDone = false;
     }
     // a miss: point at the sky
     W.cam.pitch = 1.3; W.cam.yaw += Math.PI; sim(3); W.cam.pitch = -0.15; sim(2);
-    mouse('mousedown', 2); key('Digit4'); sim(3);
+    mouse('mousedown', 2); A.select('web'); sim(3);
     const ap = W.aimPoint; W.aimPoint = { x: pp.x, y: pp.y + 60, z: pp.z - 5, kind: 'sky' };
     A.test.shootWeb(); W.aimPoint = ap;
     for (let i = 0; i < 12; i++) sim(1);

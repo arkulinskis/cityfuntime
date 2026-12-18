@@ -1835,6 +1835,17 @@ D.CAMPAIGN = {
 D.PICKUPS.ammo = { e: '🎯', n: 'Ammo crate', bg: '#ffb26b', w: 0, camp: true, beam: true };
 D.PICKUPS.water = { e: '💧', n: 'Water orb', bg: '#9fdcff', w: 0, camp: true };
 D.PICKUPS.volt = { e: '🌩️', n: 'Lightning orb', bg: '#fff07a', w: 0, camp: true };
+// one elemental token pays for any element (2026-12-18, the user: "an elemental token instead" of water and lightning apart)
+D.PICKUPS.elem = { e: '🔮', n: 'Elemental token', bg: '#d8c8ff', w: 0, camp: true };
+// The six elements (slot 1, the scroll wheel walks them). What each does to figments: cft-camp.js K.power.
+D.ELEMENTS = [
+  { id: 'water', e: '💧', n: 'Water', d: 'Soaks and knocks figments back, puts out fires. Wet ones take double from lightning and freeze solid.' },
+  { id: 'volt', e: '🌩️', n: 'Lightning', d: 'A bolt from the sky that chains between figments. Free in a storm.' },
+  { id: 'ice', e: '❄️', n: 'Ice', d: 'Freezes figments in a block of ice for a few seconds. Earth shatters them, fire melts them.' },
+  { id: 'fire', e: '🔥', n: 'Fire', d: 'A fire blast that sets figments burning for a while. Careful: it can light the street.' },
+  { id: 'earth', e: '🪨', n: 'Earth', d: 'Rocks burst up under the crosshair and throw everything near it. Can\'t reach flyers.' },
+  { id: 'spirit', e: '👻', n: 'Spirit', d: 'A ghostly wave: figments get spooked and run from you, and it heals you a little.' },
+];
 D.PICKUPS.foam = { e: '🧯', n: 'Fire extinguisher', bg: '#ff9a8a', w: 0, camp: true, beam: true };
 D.RPG.ACH.push(
   { id: 'nosy3', cat: 'Campaign', e: '🔍', n: 'A Bit Nosy', d: 'Find 3 secrets in the tight gaps between buildings', k: 'secrets', c: 3, pts: 10 },
@@ -2006,7 +2017,10 @@ D.TUNE = {
     ammoCrates: 6, crateMin: 70, crateMax: 320,  // ammo crates kept around you, between these distances (so you run for them)
     waterMax: 30, voltMax: 20, foamMax: 100,     // power charges (foam = seconds x 10 of extinguisher spray)
     waterStart: 10, voltStart: 4, waterOrb: 6, voltOrb: 4, foamPick: 100, hydrant: 10,   // starting charges, orb / pickup / hydrant refills
-    orbs: 5,                      // water + lightning orbs kept around you
+    orbs: 5,                      // elemental tokens kept around you
+    elemMax: 40, elemStart: 14, elemOrb: 6,   // elemental tokens (one per use of any element, 2026-12-18)
+    iceRange: 13, iceDmg: 0.9, iceSecs: 3.2, fireRange: 13, fireDmg: 1.5, burnSecs: 4, burnDmg: 0.35,   // ice + fire blasts (dmg x your level growth)
+    earthRange: 18, earthR: 4.5, earthDmg: 2.4, spiritRange: 16, spiritDmg: 0.6, spookSecs: 5, spiritHeal: 6,   // earth burst under the crosshair, spirit wave
     waterRange: 14, waterKnock: 14, voltRange: 24, voltDmg: 3.2, voltChain: 3, wetMul: 2.5,   // powers (dmg x your level growth)
     fireMax: 28, fireMaxLow: 14, fireSpread: [2.5, 5], fireHurt: 6, fireEvery: [70, 140],   // fires at once, seconds between spreads, damage/s, random fires (when on)
     stormEvery: [240, 420], stormSecs: 45, strikeEvery: [1.6, 3.2],   // lightning storms
@@ -2015,12 +2029,21 @@ D.TUNE = {
   },
 };
 D.COMBAT = D.TUNE.combat;
+// the house gun and telekinesis (cft-house.js, 2026-12-18)
+D.TUNE.house = {
+  recharge: 30, introRecharge: 30,   // seconds between rounds (the user: "It takes 30 seconds to recharge")
+  rebuild: 60, restSecs: 8, flySecs: [6, 14],   // a knocked-down building is back after rebuild s; its chunks lie still restSecs, then float home taking flySecs
+  chunksMax: 12, speed: 70, range: 120,   // chunks per building, the round's speed (m/s), furthest building it reaches
+  introPower: 3, maxPower: 8,        // buildings a round knocks down in the opening; the most ever (one more per kaiju beaten)
+  tkRange: 26, tkThrow: 30, tkDmg: 4,   // telekinesis: reach (m), throw speed (m/s), damage of a thrown thing (x level growth)
+};
 
 // ======================================================== weaknesses (2026-11-21, the user: "a wiki... characters, their power levels,
 // weaknesses... all their specs... adjust the math to make the game balanced and challenging")
 // Every figment takes damage x weak[type]: bonk (melee, kicks, being driven into), shot (anything you fire), water, volt
 // (lightning, arcs), fire, stomp (landing on its head). 1 = normal, above 1 = WEAK!, below 1 = resists. Read by cft-fun hitMonster.
-D.DMG_TYPES = [['bonk', '🏏', 'Bonk'], ['shot', '🎯', 'Shots'], ['water', '💧', 'Water'], ['volt', '🌩️', 'Lightning'], ['fire', '🔥', 'Fire'], ['stomp', '🦶', 'Stomp']];
+D.DMG_TYPES = [['bonk', '🏏', 'Bonk'], ['shot', '🎯', 'Shots'], ['water', '💧', 'Water'], ['volt', '🌩️', 'Lightning'], ['fire', '🔥', 'Fire'], ['stomp', '🦶', 'Stomp'],
+  ['ice', '❄️', 'Ice'], ['earth', '🪨', 'Earth'], ['spirit', '👻', 'Spirit']];
 {
   const WEAK = {
     slime: { volt: 1.5, fire: 1.3, bonk: 0.8 }, cone: { fire: 1.5, water: 0.8 }, bin: { fire: 1.5, shot: 0.8 }, sock: { water: 1.5, bonk: 0.8 },
@@ -2029,6 +2052,10 @@ D.DMG_TYPES = [['bonk', '🏏', 'Bonk'], ['shot', '🎯', 'Shots'], ['water', '�
     worm: { fire: 1.3, shot: 0.8 }, gargoyle: { volt: 1.5, bonk: 0.7, shot: 0.7 }, brute: { water: 1.5, bonk: 0.75 },
     spitter: { bonk: 1.3, water: 1.2 }, tomato: { fire: 1.5, bonk: 1.1 }, gull: { shot: 1.5, stomp: 0.5 }, wifi: { water: 1.6, volt: 0.5 },
   };
+  // the newer elements (2026-12-18)
+  Object.entries({ slime: { ice: 1.5 }, spider: { ice: 1.3 }, wisp: { spirit: 0.5, earth: 1.4 }, gargoyle: { earth: 0.6, spirit: 1.3 }, brute: { earth: 1.3 }, goose: { spirit: 1.4 },
+    raccoon: { spirit: 1.4 }, wifi: { spirit: 1.6 }, gull: { earth: 0.4, ice: 1.3 }, pigeon: { earth: 0.5 }, worm: { earth: 1.5 }, cart: { ice: 0.7 }, tomato: { ice: 1.3 }, sock: { fire: 1.4 } })
+    .forEach(([k, v]) => { WEAK[k] = Object.assign(WEAK[k] || {}, v); });
   for (const k in D.MONSTERS) { const w = Object.assign({}, WEAK[k] || {}, D.MONSTERS[k].weak || {}); D.MONSTERS[k].weak = {}; for (const t of D.DMG_TYPES) D.MONSTERS[k].weak[t[0]] = w[t[0]] || 1; }
 }
 

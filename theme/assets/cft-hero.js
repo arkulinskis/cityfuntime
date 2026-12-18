@@ -50,7 +50,7 @@ function attach(G, api) {
     const h = s.hero;
     if (typeof h.swag !== 'number') h.swag = 0;
     if (typeof h.fans !== 'number') h.fans = 0;
-    for (const k of ['out', 'free']) if (!h[k] || typeof h[k] !== 'object') h[k] = {};
+    for (const k of ['out', 'free', 'seen']) if (!h[k] || typeof h[k] !== 'object') h[k] = {};
     return h;
   }
   const level = () => { const v = save().settings.hype; return v === 'off' ? 0 : v === 'some' ? 1 : 2; };
@@ -276,6 +276,19 @@ function attach(G, api) {
       if (packs.size >= TO.maxPacks || [...packs.values()].some(k => Math.hypot(k.pl.pin.x - pl.pin.x, k.pl.pin.z - pl.pin.z) < 50)) continue;  // two fights at most, one per corner
       spawnPack(pl);
     }
+    // mini-tasks (2026-12-18, the user: "if you passed a grocery store for example that was not liberated, it will be
+    // marked as a mini-mission"): an occupied place you came within TO.seeR of stays on the map (and in the full map's
+    // list) until you free it, wherever you go. save.hero.seen {id: {lat, lon, kind, name}}
+    const seen = st().seen;
+    for (const pl of W.places) {
+      if (!isOutpost(pl) || st().out[pl.id] || seen[pl.id]) continue;
+      if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > (TO.seeR || 60)) continue;
+      const ll = G.ll(pl.pin.x, pl.pin.z);
+      seen[pl.id] = { lat: ll.lat, lon: ll.lon, kind: pl.kind, name: pl.name || OUT[pl.kind].n };
+      U.feed('📍', 'Mini-task: free ' + seen[pl.id].name + ' ' + OUT[pl.kind].e + ' (it stays on your map: M)');
+      if (!st().seenTip) { st().seenTip = 1; U.toast('📍 Mini-task added! Places the figments hold stay on your map once you pass them. Open the map (M) to see them all and head to one.'); }
+      G.dirty();
+    }
     for (const [id, k] of packs) {
       k.mons = k.mons.filter(m => G.fun.monsters.includes(m) && !m.dead);
       if (Math.hypot(k.pl.pin.x - p.x, k.pl.pin.z - p.z) > 150) { for (const m of k.mons) G.fun.removeMonster(m, false); packs.delete(id); W.refreshSign(id); }
@@ -315,6 +328,7 @@ function attach(G, api) {
     const h = st(), o = OUT[pl.kind], s = save();
     packs.delete(pl.id);
     h.out[pl.id] = s.day;
+    if (h.seen[pl.id]) { delete h.seen[pl.id]; later(2400, () => U.feed('✅', 'Mini-task done: ' + (pl.name || o.n) + ' is free')); }
     if (G.color) G.color.freed(pl, 'outpost');   // colour blocks
     if (!h.outKind) h.outKind = {};
     h.outKind[pl.id] = pl.kind;
@@ -357,14 +371,27 @@ function attach(G, api) {
     return info;
   };
   H.occupied = kind => W.places.filter(pl => isOutpost(pl) && !st().out[pl.id] && (!kind || pl.kind === kind));   // the mission arrow
+  // the mini-tasks, nearest first: [{id, x, z, e, n, kind, d}]
+  H.miniTasks = function () {
+    const p = P(), h = st(), list = [];
+    for (const id of Object.keys(h.seen)) {
+      const t = h.seen[id];
+      if (h.out[id]) { delete h.seen[id]; continue; }
+      const q = G.xz(t), o = OUT[t.kind] || { e: '❔', n: 'Place' };
+      list.push({ id, x: q.x, z: q.z, e: o.e, n: 'Free ' + t.name, kind: t.kind, d: Math.hypot(q.x - p.x, q.z - p.z), held: packs.has(id) });
+    }
+    return list.sort((a, b) => a.d - b.d);
+  };
   H.markers = function (out) {
     const p = P(), h = st();
+    for (const t of H.miniTasks()) if (t.d > 700) out.push({ x: t.x, z: t.z, color: '#ff3b30', r: 6.5, emoji: t.e, ring: '#ffc21f', edge: t.d < 1500 });   // far mini-tasks too
     for (const pl of W.places) {
       if (!isOutpost(pl)) continue;
       const d = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
       if (d > 700) continue;
       const free = !!h.out[pl.id];
-      out.push({ x: pl.pin.x, z: pl.pin.z, color: free ? '#20c997' : '#ff3b30', r: free ? 5 : 6.5, emoji: OUT[pl.kind].e, ring: free ? '#fff' : '#1f1a3d', edge: !free && d < 450 });
+      const task = !free && !!h.seen[pl.id];   // a mini-task: a gold ring, and an edge arrow from further away
+      out.push({ x: pl.pin.x, z: pl.pin.z, color: free ? '#20c997' : '#ff3b30', r: free ? 5 : task ? 7.5 : 6.5, emoji: OUT[pl.kind].e, ring: free ? '#fff' : task ? '#ffc21f' : '#1f1a3d', edge: !free && d < (task ? 700 : 450) });
     }
   };
 

@@ -177,7 +177,7 @@ window.__wildOut = []; window.__wildDone = false;
     clear();
     const fi = K.spawnFire(pp.x + fwd().x * 5, pp.z + fwd().z * 5, 1);
     const ms = F.spawnMonster('slime', fi.x + 2, fi.z, { hp: 50 }); ms.aggro = 0; ms.stun = 0; sim(1);
-    s.camp.water = 5; K.power('water', true); sim(1);
+    s.camp.elem = 5; K.power('water', true); sim(1);
     ok(ms.stun > 2, 'water on a fire makes steam that blinds a figment next to it');
     clear(); F.heal(9999);
     const f2 = K.spawnFire(pp.x, pp.z, 1.4); X.soak(10); const hpS = F.hp(); sim(45);

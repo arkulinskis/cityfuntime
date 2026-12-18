@@ -34,7 +34,7 @@ window.__campOut = []; window.__campDone = false;
     for (const id of G.activeMissions()) G.abandon(id);
 
     // ---------- the HUD redesign + map size
-    const need = ['.cft-me', '.cft-vitals', '[data-hpbar]', '[data-restbar]', '.cft-missions', '[data-mcount]', '.cft-hotbar', '[data-pw="water"]', '[data-pw="volt"]', '[data-pw="foam"]', '[data-bonk]', '[data-mms]', '[data-boro]', '[data-foe]', '[data-boss]', '.cft-swag'];
+    const need = ['.cft-me', '.cft-vitals', '[data-hpbar]', '[data-restbar]', '.cft-missions', '[data-mcount]', '.cft-hotbar', '[data-pw="elem"]', '[data-pw="gun"]', '[data-pw="tool"]', '[data-bonk]', '[data-mms]', '[data-boro]', '[data-foe]', '[data-boss]', '.cft-swag'];
     const missing = need.filter(q => !document.querySelector(q));
     ok(!missing.length, 'the redesigned HUD has every piece (you, vitals, missions, hotbar, powers, map buttons, boss bar)' + (missing.length ? ': missing ' + missing.join(' ') : ''));
     ok(!!document.querySelector('.cft-vitals .cft-swag'), 'the swagger meter sits in the vitals card');
@@ -89,7 +89,7 @@ window.__campOut = []; window.__campDone = false;
     ok(foes.length >= 5 && foes.every(m => m.aggro >= 999), 'everything chases you: ' + foes.length + ' figments, aggro everywhere');
     ok(K.fires.length > 0 && !!K.storm, 'fires and a lightning storm during the opening (' + K.fires.length + ' fires)');
     const hp0 = F.hp(); F.hurt(999); ok(F.hp() === hp0 && !F.dying, 'you can\'t die during the opening');
-    ok(K.useAmmo({ ammo: 3 }) && /∞/.test(document.querySelector('[data-pwn="water"]').textContent), 'infinite ammo and powers during the opening');
+    ok(K.useAmmo({ ammo: 3 }) && /∞/.test(document.querySelector('[data-pwn="elem"]').textContent), 'infinite ammo and powers during the opening');
     // 2026-11-27: shooters right away, nothing saved, no achievements
     ok(G.aim && G.aim.guns().length >= 3 && G.aim.slot() === 'gun', 'a belt of shooters from the start of the dream (' + (G.aim ? G.aim.guns().length : 0) + ', slot ' + (G.aim && G.aim.slot()) + ')');
     { const before = s.updated; G.saveNow('test'); ok(s.updated === before && G.dreaming(), 'nothing is saved during the dream'); }
@@ -137,15 +137,31 @@ window.__campOut = []; window.__campDone = false;
     const fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face);
     info('before powers: state ' + G.state() + ', overlays ' + [...document.querySelectorAll('.cft-ov')].map(o => o.className).join('/') + ', busy ' + G.rt.busy + ', dying ' + !!F.dying + ', ride ' + W.ride().mode + ', cd ' + (K.test.pwCd ? K.test.pwCd() : '?'));
     let m = F.spawnMonster('brute', pp.x + fx * 5, pp.z + fz * 5, { hp: 400 });
-    s.camp.water = 3; const hpA = m.hp; K.power('water', true); sim(2);
-    ok(m.wet > G.rt.t && m.hp < hpA && s.camp.water === 2, 'water power soaks and knocks back a figment (and uses a charge)');
+    s.camp.elem = 3; const hpA = m.hp; K.power('water', true); sim(2);
+    ok(m.wet > G.rt.t && m.hp < hpA && s.camp.elem === 2, 'water power soaks and knocks back a figment (and uses an elemental token)');
     sim(20);
     const m2 = F.spawnMonster('brute', m.x + 2, m.z + 1, { hp: 400 }), hpB = m.hp, hpC = m2.hp, z0 = c('zaps');
-    s.camp.volt = 2; K.power('volt', true); sim(2);
+    s.camp.elem = 2; K.power('volt', true); sim(2);
     ok(c('zaps') >= 2 && m.hp < hpB && m2.hp < hpC, 'lightning chains between figments (' + (c('zaps') - z0) + ' zapped)');
     const wetHit = hpB - m.hp;
-    m.wet = 0; sim(20); const hpD = m.hp; s.camp.volt = 2; K.power('volt', true); sim(2);
+    m.wet = 0; sim(20); const hpD = m.hp; s.camp.elem = 2; K.power('volt', true); sim(2);
     ok(wetHit > (hpD - m.hp) * 1.5, 'wet figments take more from lightning (' + wetHit.toFixed(1) + ' vs ' + (hpD - m.hp).toFixed(1) + ')');
+    // the newer elements (2026-12-18): ice freezes, earth shatters a frozen one, fire sets one burning, spirit spooks
+    clear(); await ready();
+    const e1 = F.spawnMonster('brute', pp.x + fx * 5, pp.z + fz * 5, { hp: 400 }); e1.aggro = 0; sim(30);
+    s.camp.elem = 10; let hpX = e1.hp; K.power('ice', true); sim(2);
+    ok(e1.frozenT > G.rt.t && !!e1.iceMesh && e1.hp < hpX, 'ice freezes a figment in a block of ice');
+    const ex = e1.x, ez = e1.z; sim(30);
+    ok(Math.hypot(e1.x - ex, e1.z - ez) < 0.3, 'a frozen figment doesn\'t move');
+    sim(40); hpX = e1.hp; K.power('earth', true); sim(2);
+    ok(e1.hp < hpX && !(e1.frozenT > G.rt.t), 'earth shatters a frozen figment (' + (hpX - e1.hp).toFixed(1) + ' damage)');
+    sim(60); e1.stun = 0; hpX = e1.hp; K.power('fire', true); sim(2);
+    ok(e1.burnT > G.rt.t && e1.hp < hpX, 'fire sets a figment burning');
+    const hpBurn = e1.hp; sim(70);
+    ok(e1.hp < hpBurn, 'burning keeps hurting it');
+    sim(60); e1.stun = 0; K.power('spirit', true); sim(2);
+    ok(e1.spookT > G.rt.t, 'spirit spooks a figment');
+    ok(s.camp.elem === 6, 'each element costs one token (' + s.camp.elem + ' left of 10)');
     clear();
     const fi = K.spawnFire(pp.x + fx * 3, pp.z + fz * 3, 1);
     s.camp.foam = 100; const out0 = c('fires_out');

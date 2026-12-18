@@ -21,6 +21,14 @@
      slot, the scroll wheel switches shooters while aiming (or while slot 5 is chosen), left click fires, holding keeps firing.
      The hand keeps its bonk weapon. Shooters also lie around town (D.TUNE.aim.gunDrops), spinning on an orange beam.
 
+   - THREE SECTIONS (2026-12-18, the user: "3 sections that are scrollable: Elemental attacks, Distance weapons, Useful
+     tools"): 1 = the elements (💧 🌩️ ❄️ 🔥 🪨 👻, one elemental token a use, cft-camp K.power), 2 = the shooter belt, 3 =
+     the tools (🧯 extinguisher, 🕸️ web grapple; later the house gun and telekinesis). The key of the section you already
+     have steps to its next thing; the scroll wheel walks the section while you aim (or for 2.5 s after choosing one, while
+     the strip of its choices shows above the hotbar; the shooter section keeps the wheel as before). save.aim: {slot
+     'elem' | 'gun' | 'tool', elem, tool}. A.slot() still answers the thing in use ('water', 'web', 'gun'...), and
+     A.select takes a section or a thing (old names still work).
+
    const A = CFTAim.attach(G, api)   by cft-game.js after G.wild (G.aim = A). api: {bump}
    A.on() · A.setAim(on) · A.select(slot) · A.fire(down) · A.tap(slot, down) (touch) · A.slot() · A.tick(dt, paused) · A.destroy()
    World: W.aiming, W.aimPoint {x, y, z, kind: 'foe' | 'wall' | 'ground' | 'sky'}, W.aimRay, W.rayCast, W.tether, W.onTetherEnd,
@@ -34,11 +42,15 @@ function attach(G, api) {
   const save = () => G.save;
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const P = () => W.player.pos;
-  const SLOTS = ['water', 'volt', 'foam', 'web', 'gun'];
-  const NAMES = { water: '💧 Water', volt: '🌩️ Lightning', foam: '🧯 Extinguisher', web: '🕸️ Web', gun: '🎯 Shooter' };
+  const SECTIONS = ['elem', 'gun', 'tool'];
+  const ELEMS = D.ELEMENTS.map(e => e.id);
+  const TOOLS = ['foam', 'web'];   // + 'house' and 'tk' when the house gun / telekinesis are yours (A.addTool)
+  const NAMES = { water: '💧 Water', volt: '🌩️ Lightning', ice: '❄️ Ice', fire: '🔥 Fire', earth: '🪨 Earth', spirit: '👻 Spirit', foam: '🧯 Extinguisher', web: '🕸️ Web grapple', gun: '🎯 Shooter' };
+  const SEC_NAME = { elem: 'Elemental attacks', gun: 'Distance weapons', tool: 'Useful tools' };
+  const secOf = k => SECTIONS.includes(k) ? k : ELEMS.includes(k) ? 'elem' : k === 'gun' ? 'gun' : 'tool';
   const A = {};
   let alive = true, aiming = false, foamDown = false, webCd = 0, strand = null, scanT = 0, guideCd = 0, aimHit = null;
-  let gunDown = false, gunCd = 0, wheelAcc = 0, wheelT = 0, cacheT = 0;
+  let gunDown = false, toolDown = null, gunCd = 0, wheelAcc = 0, wheelT = 0, cacheT = 0;
   const caches = [];
   const isShooter = w => !!(w && (w.ranged === 'proj' || w.ranged === 'shot'));
   const announced = new WeakSet(), tagged = new Set();
@@ -48,7 +60,11 @@ function attach(G, api) {
   function st() {
     const s = save();
     if (!s.aim || typeof s.aim !== 'object') s.aim = {};
-    if (!SLOTS.includes(s.aim.slot)) s.aim.slot = 'water';
+    // the sections (2026-12-18): an older save's slot ('water', 'web'...) becomes its section with that thing chosen
+    if (!SECTIONS.includes(s.aim.slot)) { const old = s.aim.slot; s.aim.slot = old ? secOf(old) : 'elem'; if (ELEMS.includes(old)) s.aim.elem = old; else if (TOOLS.includes(old)) s.aim.tool = old; }
+    if (!ELEMS.includes(s.aim.elem)) s.aim.elem = 'water';
+    if (!Array.isArray(s.aim.tools)) s.aim.tools = [];
+    if (!tools(s.aim).includes(s.aim.tool)) s.aim.tool = 'foam';
     if (!s.aim.tips || typeof s.aim.tips !== 'object') s.aim.tips = {};
     // the shooter belt (2026-11-21): shooters live in slot 5, the hand keeps the bonk weapon. Old saves: a shooter worn in
     // the weapon slot moves to the belt once, and the best bonk weapon you own goes back in your hand.
@@ -65,6 +81,7 @@ function attach(G, api) {
     if (!s.aim.gun) { const b = belt(); s.aim.gun = b.length ? b[b.length - 1] : null; }
     return s.aim;
   }
+  function tools(a) { return TOOLS.concat((a || st()).tools.filter(t => !TOOLS.includes(t))); }
   // every shooter you own, cheapest first (the order the scroll wheel walks)
   function belt() {
     const s = save();
@@ -77,7 +94,23 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ slots + the sight
   A.on = () => aiming;
-  A.slot = () => st().slot;
+  const thing = a => a.slot === 'elem' ? a.elem : a.slot === 'tool' ? a.tool : 'gun';
+  A.slot = () => thing(st());          // what left click uses: 'water' ... 'spirit', 'gun', 'foam', 'web' (+ 'house', 'tk')
+  A.section = () => st().slot;         // 'elem' | 'gun' | 'tool'
+  A.elem = () => st().elem;
+  A.tool = () => st().tool;
+  A.tools = () => tools();
+  A.names = NAMES;
+  // a new tool (the house gun, telekinesis: cft-house.js): into section 3
+  A.addTool = function (k, name, chooseIt) {
+    const a = st();
+    if (name) NAMES[k] = name;
+    if (!a.tools.includes(k)) a.tools.push(k);
+    if (chooseIt) { a.slot = 'tool'; a.tool = k; markSlot(); showPick(); }
+    G.dirty();
+  };
+  A.dropTool = function (k) { const a = st(); a.tools = a.tools.filter(t => t !== k); if (a.tool === k) { a.tool = 'foam'; markSlot(); } G.dirty(); };
+  A.toolUse = {};   // k -> fn(down) for tools other modules add
   A.isShooter = isShooter;
   A.guns = () => belt();
   A.gun = () => st().gun;
@@ -87,15 +120,26 @@ function attach(G, api) {
   A.pickGun = function (id, quiet) {
     if (!D.ITEMS[id] || !isShooter(D.ITEMS[id].weapon) || !save().owned[id]) return false;
     const a = st(); a.gun = id; G.dirty(); syncGun();
-    if (!quiet) { const it = D.ITEMS[id], w = it.weapon; U.feed(it.e, it.n + ' in slot 5 · ' + w.reach + ' m · ' + (w.ammo || 1) + ' ammo a shot'); const p = P(); W.pop(p.x, p.y + 2.3, p.z, it.e + ' ' + it.n.toUpperCase(), '#ffb26b', 0.7); }
+    if (!quiet) { const it = D.ITEMS[id], w = it.weapon; U.feed(it.e, it.n + ' in slot 2 · ' + w.reach + ' m · ' + (w.ammo || 1) + ' ammo a shot'); const p = P(); W.pop(p.x, p.y + 2.3, p.z, it.e + ' ' + it.n.toUpperCase(), '#ffb26b', 0.7); }
     return true;
   };
+  // the scroll wheel / the section's key again: the next thing in the chosen section
   A.cycle = function (dir) {
+    const a = st();
+    if (a.slot !== 'gun') {
+      const list = a.slot === 'elem' ? ELEMS : tools(a), i = list.indexOf(thing(a)), k = list[((i < 0 ? 0 : i + (dir > 0 ? 1 : -1)) % list.length + list.length) % list.length];
+      if (foamDown) A.fire(false);
+      if (a.slot === 'elem') a.elem = k; else a.tool = k;
+      markSlot(); showPick(); G.dirty();
+      const p = P(); W.pop(p.x, p.y + 2.3, p.z, NAMES[k].toUpperCase(), a.slot === 'elem' ? '#b79cff' : '#9fdcff', 0.6);
+      if (G.sfx && G.sfx.swing) G.sfx.swing();
+      return true;
+    }
     const b = belt();
     if (!b.length) { U.toast('🎯 No shooters yet: they lie around town (🎯 on the map) and toy, gift and hardware shops sell them.'); return false; }
     const i = b.indexOf(st().gun), j = ((i < 0 ? 0 : i + (dir > 0 ? 1 : -1)) % b.length + b.length) % b.length;
-    if (st().slot !== 'gun') { st().slot = 'gun'; markSlot(); }
     A.pickGun(b[j]);
+    showPick();
     if (G.sfx && G.sfx.swing) G.sfx.swing();
     return true;
   };
@@ -105,44 +149,76 @@ function attach(G, api) {
     if (!it || !isShooter(it.weapon)) return false;
     s.owned[id] = true;
     A.pickGun(id, true);
-    tip('belt', '🎯 Shooters go in slot 5 (key 5). Hold the RIGHT mouse button to aim, LEFT click to fire (hold it to keep firing). Scroll the mouse wheel while aiming to switch shooters.');
+    tip('belt', '🎯 Shooters go in slot 2 (key 2). Hold the RIGHT mouse button to aim, LEFT click to fire (hold it to keep firing). Scroll the mouse wheel while aiming to switch shooters.');
     const n = belt().length;
-    U.feed(it.e, (how === 'found' ? 'Found: ' : 'Got: ') + it.n + ' (slot 5 · ' + n + ' shooter' + (n === 1 ? '' : 's') + ')');
+    U.feed(it.e, (how === 'found' ? 'Found: ' : 'Got: ') + it.n + ' (slot 2 · ' + n + ' shooter' + (n === 1 ? '' : 's') + ')');
     G.dirty();
     return true;
   };
-  function markSlot() { const k = st().slot; for (const b of shell.querySelectorAll('[data-pw]')) b.classList.toggle('sel', b.dataset.pw === k); }
-  A.select = function (k) {
-    if (!SLOTS.includes(k)) return;
+  function markSlot() {
     const a = st();
-    if (a.slot !== k && foamDown) A.fire(false);
-    a.slot = k; markSlot(); G.dirty();
-    if (k === 'gun') { const gw = gunWeapon(); U.feed(gw ? gw.e : '🎯', gw ? gw.n + ' ready: hold the right mouse button to aim, left click fires (scroll to switch)' : 'No shooter yet: find one around town (🎯 on the map)'); }
-    else U.feed(NAMES[k].split(' ')[0], NAMES[k].slice(NAMES[k].indexOf(' ') + 1) + ' ready: hold the right mouse button to aim, left click to use it');
+    for (const b of shell.querySelectorAll('[data-pw]')) b.classList.toggle('sel', b.dataset.pw === a.slot);
+    const ei = shell.querySelector('[data-pwicon="elem"]'), ti = shell.querySelector('[data-pwicon="tool"]');
+    const ic = k => NAMES[k] ? NAMES[k].split(' ')[0] : '❔';
+    if (ei && ei.textContent !== ic(a.elem)) ei.textContent = ic(a.elem);
+    if (ti && ti.textContent !== ic(a.tool)) ti.textContent = ic(a.tool);
+  }
+  // the strip of a section's choices above the hotbar: shows for a moment after choosing or scrolling; click / tap a choice
+  const pickEl = shell.querySelector('[data-hbpick]');
+  let pickT = 0;
+  function showPick() {
+    if (!pickEl) return;
+    const a = st(), list = a.slot === 'elem' ? ELEMS : a.slot === 'tool' ? tools(a) : belt(), cur = a.slot === 'gun' ? a.gun : thing(a);
+    const label = k => a.slot === 'gun' ? (D.ITEMS[k] ? D.ITEMS[k].e + ' ' + D.ITEMS[k].n : k) : NAMES[k];
+    pickEl.innerHTML = '<b>' + SEC_NAME[a.slot] + '</b>' + (list.length ? list.map(k => '<button type="button" data-pick="' + k + '" class="' + (k === cur ? 'on' : '') + '" title="' + label(k) + '">' + label(k).split(' ')[0] + '<small>' + label(k).slice(label(k).indexOf(' ') + 1) + '</small></button>').join('') : '<small>none yet</small>');
+    pickEl.hidden = false; pickT = 2.5;
+  }
+  if (pickEl) pickEl.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = b.dataset.pick, a = st();
+    if (a.slot === 'gun') A.pickGun(k); else { if (a.slot === 'elem') a.elem = k; else a.tool = k; markSlot(); G.dirty(); }
+    showPick();
+  });
+  A.select = function (k) {
+    if (!SECTIONS.includes(k) && !NAMES[k]) return;
+    const a = st(), sec = secOf(k), again = SECTIONS.includes(k) && a.slot === k && pickT > 0;
+    if (foamDown && (sec !== a.slot || !SECTIONS.includes(k))) A.fire(false);
+    if (again) { A.cycle(1); return; }   // the section's key again: its next thing
+    a.slot = sec;
+    if (!SECTIONS.includes(k)) { if (sec === 'elem') a.elem = k; else if (sec === 'tool') { if (!tools(a).includes(k)) return; a.tool = k; } }
+    markSlot(); showPick(); G.dirty();
+    const now = thing(a);
+    if (now === 'gun') { const gw = gunWeapon(); U.feed(gw ? gw.e : '🎯', gw ? gw.n + ' ready: hold the right mouse button to aim, left click fires (scroll to switch)' : 'No shooter yet: find one around town (🎯 on the map)'); }
+    else U.feed(NAMES[now].split(' ')[0], NAMES[now].slice(NAMES[now].indexOf(' ') + 1) + ' ready · ' + SEC_NAME[sec] + ': press ' + (SECTIONS.indexOf(sec) + 1) + ' again or scroll to switch');
     syncGun();
-    tip('slots', '🎯 ' + NAMES[k] + ' chosen. Hold the RIGHT mouse button to aim, then LEFT click to use it. Let go of the right button to bonk again.');
+    tip('sections', '🎯 Three sections: 1 elements, 2 distance weapons, 3 tools. Press the key again (or scroll while aiming) to switch inside one. Hold the RIGHT mouse button to aim, LEFT click to use it.');
   };
   A.setAim = function (on) {
     on = !!on && alive && !quiet() && onFoot() && !F.dying;
     if (on === aiming) return;
     aiming = on; W.aiming = on;
-    if (!on) { if (foamDown || gunDown) A.fire(false); W.aimPoint = null; aimHit = null; cutWeb(); }   // letting go of the right button cuts the web (2026-11-19)
+    if (!on) { if (foamDown || gunDown || toolDown) A.fire(false); W.aimPoint = null; aimHit = null; cutWeb(); }   // letting go of the right button cuts the web (2026-11-19)
     sight.hidden = !on; shell.classList.toggle('cft-aiming', on);
     syncGun();
-    if (on) { aimTick(); tip('aim', '🎯 Aiming! Left click = ' + NAMES[st().slot] + ' (choose with 1-5: water, lightning, extinguisher, web, shooter; the scroll wheel switches shooters). Let go of the right button to bonk again.'); }
+    if (on) { aimTick(); tip('aim', '🎯 Aiming! Left click = ' + NAMES[A.slot()] + ' (1 elements, 2 distance weapons, 3 tools; the scroll wheel switches inside the section). Let go of the right button to bonk again.'); }
   };
   A.fire = function (down) {
-    if (!down) { gunDown = false; if (foamDown) { foamDown = false; if (G.camp) G.camp.power('foam', false); } return false; }
+    if (!down) { gunDown = false; if (toolDown) { const t = toolDown; toolDown = null; if (A.toolUse[t]) A.toolUse[t](false); } if (foamDown) { foamDown = false; if (G.camp) G.camp.power('foam', false); } return false; }
     if (!aiming) return false;
     aimTick();
-    return use(st().slot);
+    return use(A.slot());
   };
   A.tap = function (k, down) {   // touch: the hotbar button chooses AND uses it
-    if (!down) { if (k === 'foam' || k === 'gun') A.fire(false); return false; }
-    if (st().slot !== k) { st().slot = k; markSlot(); G.dirty(); }
-    return use(k);
+    if (!down) { A.fire(false); return false; }
+    const a = st(), sec = secOf(k);
+    if (a.slot !== sec) { a.slot = sec; markSlot(); G.dirty(); }
+    if (!SECTIONS.includes(k)) { if (sec === 'elem') a.elem = k; else if (sec === 'tool' && tools(a).includes(k)) a.tool = k; markSlot(); }
+    showPick();
+    return use(A.slot());
   };
   function use(k) {
+    if (A.toolUse[k]) { toolDown = k; return A.toolUse[k](true); }
     if (k === 'web') return shootWeb();
     if (k === 'gun') { gunDown = true; return fireGun(); }
     if (!G.camp) return false;
@@ -172,11 +248,11 @@ function attach(G, api) {
     else if (h) W.aimPoint = { x: h.x, y: h.y, z: h.z, kind: h.kind };
     else { const t = Math.min(maxD, 45); W.aimPoint = { x: r.ox + r.dx * t, y: r.oy + r.dy * t, z: r.oz + r.dz * t, kind: 'sky' }; }
     // the crosshair: red on a figment, green on a wall the web can reach, grey otherwise
-    const k = st().slot, ap = W.aimPoint, p = P(), d = Math.hypot(ap.x - p.x, ap.y - p.y - 1.4, ap.z - p.z);
+    const k = A.slot(), ap = W.aimPoint, p = P(), d = Math.hypot(ap.x - p.x, ap.y - p.y - 1.4, ap.z - p.z);
     const webOk = k === 'web' && ap.kind === 'wall' && d <= T.webRange;
     const cls = 'cft-sight ' + (ap.kind === 'foe' ? 'foe' : webOk ? 'wall' : k === 'web' ? 'miss' : '') + ' s-' + k;
     if (sight.className !== cls) sight.className = cls;
-    const lbl = NAMES[k].split(' ')[0] + ' ' + (k === 'web' ? (ap.kind === 'foe' && d <= T.webRange ? 'web it!' : webOk ? Math.round(d) + ' m' : ap.kind === 'wall' ? 'too far' : 'no wall') : ap.kind === 'foe' ? Math.round(d) + ' m' : '');
+    const lbl = (NAMES[k] || '❔').split(' ')[0] + ' ' + (k === 'web' ? (ap.kind === 'foe' && d <= T.webRange ? 'web it!' : webOk ? Math.round(d) + ' m' : ap.kind === 'wall' ? 'too far' : 'no wall') : ap.kind === 'foe' ? Math.round(d) + ' m' : '');
     if (sightLbl.textContent !== lbl) sightLbl.textContent = lbl;
   }
 
@@ -211,14 +287,27 @@ function attach(G, api) {
     if (n && n.textContent !== t) n.textContent = t;
     if (n) n.classList.toggle('low', !!(w && c && !inf && c.ammo <= 5));
     b.classList.toggle('empty', !w);
-    const ttl = w ? 'Shooter (5): ' + w.n + ' · scroll the wheel while aiming to switch (' + belt().length + ' owned)' : 'Shooter (5): none yet. Find one around town (🎯 on the map)';
+    const ttl = w ? 'Distance weapons (2): ' + w.n + ' · scroll the wheel while aiming to switch (' + belt().length + ' owned)' : 'Distance weapons (2): none yet. Find one around town (🎯 on the map)';
+    if (b.title !== ttl) b.title = ttl;
+  }
+  // section 3's count: the extinguisher's foam, the web is free, other tools say their own (A.toolCount[k]())
+  A.toolCount = {};
+  function toolHud() {
+    const n = shell.querySelector('[data-pwn="tool"]'), b = shell.querySelector('[data-pw="tool"]'), k = st().tool;
+    if (!n || !b) return;
+    const c = G.camp && G.camp.charges ? G.camp.charges() : null, inf = !!(G.camp && G.camp.inIntro && G.camp.inIntro());
+    const t = A.toolCount[k] ? A.toolCount[k]() : k === 'foam' ? (inf ? '∞' : c ? Math.round(c.foam) + '%' : '') : '∞';
+    if (n.textContent !== t) n.textContent = t;
+    b.classList.toggle('empty', k === 'foam' && !inf && !!c && !(c.foam > 0));
+    const ttl = 'Useful tools (3): ' + NAMES[k] + ' · press 3 again or scroll while aiming to switch (' + tools().map(x => NAMES[x].split(' ')[0]).join(' ') + ')';
     if (b.title !== ttl) b.title = ttl;
   }
   // the scroll wheel switches shooters while you aim (or while slot 5 is chosen); otherwise it zooms the camera (Ctrl + wheel always zooms)
   W.onWheel = function (dy, e) {
     if (!alive || (e && e.ctrlKey) || quiet() || !onFoot()) return false;
-    if (!(aiming || st().slot === 'gun')) return false;
-    if (!belt().length) return false;
+    const a = st();
+    if (!(aiming || a.slot === 'gun' || pickT > 0)) return false;
+    if (a.slot === 'gun' && !belt().length) return false;
     const now = performance.now();
     if (now - wheelT > 250) wheelAcc = 0;
     wheelT = now; wheelAcc += dy;
@@ -260,7 +349,7 @@ function attach(G, api) {
     if (G.camp && G.camp.addAmmo) G.camp.addAmmo(T.gunAmmo);
     if (!s.owned[c.id]) {
       A.addGun(c.id, 'found');
-      U.banner(it.e + ' New shooter: ' + it.n + '!', 'It went in slot 5. Hold the right mouse button to aim, left click to fire. The scroll wheel switches shooters.', 'done');
+      U.banner(it.e + ' New shooter: ' + it.n + '!', 'It went in slot 2. Hold the right mouse button to aim, left click to fire. The scroll wheel switches shooters.', 'done');
       W.pop(p.x, p.y + 2.5, p.z, 'NEW SHOOTER!', '#ff8a3d', 1.1);
     } else {
       U.feed(it.e, 'Another ' + it.n + ': +' + T.gunAmmo + ' ammo');
@@ -436,10 +525,11 @@ function attach(G, api) {
     if (aiming) aimTick();
     if (webCd > 0) webCd -= dt;
     if (gunCd > 0) gunCd -= dt;
-    if (gunDown && aiming && st().slot === 'gun' && gunCd <= 0) fireGun();   // hold the left button: keep firing
+    if (gunDown && aiming && st().slot === 'gun' && gunCd <= 0) fireGun();
+    if (toolDown && A.toolUse.tick) A.toolUse.tick(toolDown, dt);   // hold the left button: keep firing
     strandTick(dt);
-    syncGun(); gunHud();
-    const wn = shell.querySelector('[data-pwn="web"]'); if (wn && wn.textContent !== '∞') wn.textContent = '∞';
+    syncGun(); gunHud(); toolHud();
+    if (pickT > 0 && (pickT -= dt) <= 0 && pickEl) pickEl.hidden = true;
     if (!shell.querySelector('[data-pw].sel')) markSlot();
     if (paused) return;
     cacheTick(dt);

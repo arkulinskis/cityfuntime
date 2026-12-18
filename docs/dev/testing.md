@@ -185,6 +185,7 @@ Screenshot flags (no checks; exit code 1 only if a step failed). Pictures land i
 | Flag | Pictures |
 |---|---|
 | `--perf` | `perfrun.js` (needs `CFT_GPU=1`; `CFT_PERF_SECS`, `CFT_PERF_DRIVE=1`, `PROFILE_TOP`) | the stall finder: 90 s sprinting along streets on the real GPU; fps, p50/p95/p99/max, every frame over 90 ms with its JS steps (`W.__perfMark`: tiles, life, t_reg, t_job ...), shader compiles, uploads, draw calls, triangles; a CPU profile (`cpu.cpuprofile` in OUTDIR) |
+| `python -I tools/live/game_test.py --house` | the house gun from a kaiju, knocked-down buildings (chunks, no height, no web), recharge, power, telekinesis, rebuilding | ~2 min |
 | `--shots` | `1-street`, `2-shop-sign`, `3-traffic-light`, `4-street-folk`, `5-phone`, `6-ufo`, `7-night-monsters`, `8-night-street`, `9-dusk-wide` |
 | `--people` | `p1-you`, `p2-lineup`, `p3-walkers`, `p4-cast`, `p5-look-editor`, `p6-run` |
 | `--models` | `m1-faces`, `m2-silly`, `m3-cars`, `m4-big-and-silly`, `m5-trees`, `m6-animals`, `m7-street` |

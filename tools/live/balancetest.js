@@ -42,7 +42,7 @@ window.__balOut = []; window.__balDone = false;
 
     // ---------- slot 5: the HUD button, key 5, buying a shooter puts it on the belt (not in your hand)
     const gb = document.querySelector('[data-pw="gun"]');
-    ok(!!gb && gb.querySelector('kbd').textContent === '5', 'the hotbar has a 🎯 shooter slot (5)');
+    ok(!!gb && gb.querySelector('kbd').textContent === '2', 'the hotbar has a 🎯 distance weapons section (2)');
     for (const id of Object.keys(s.owned)) if (D.ITEMS[id] && D.ITEMS[id].weapon && D.ITEMS[id].weapon.ranged) delete s.owned[id];
     s.owned.w_pan = true; s.equip.weapon = 'w_pan'; if (G.rpg) G.rpg.unequip('weapon');
     sim(3);
@@ -53,19 +53,22 @@ window.__balOut = []; window.__balDone = false;
     ok(A.guns().length === 3 && A.guns()[0] === 'w_straw', 'the belt holds every shooter you own, cheapest first (' + A.guns().join(', ') + ')');
     ok(!gb.classList.contains('empty') && gb.querySelector('[data-gunicon]').textContent === D.ITEMS[A.gun()].e, 'the slot shows the chosen shooter (' + gb.querySelector('[data-gunicon]').textContent + ')');
     ok(!G.slotOptions('weapon').some(o => o.it && o.it.weapon && o.it.weapon.ranged === 'proj'), 'the wardrobe weapon slot lists bonk weapons only');
-    key('Digit5'); sim(1);
-    ok(A.slot() === 'gun' && gb.classList.contains('sel'), 'key 5 chooses the shooter slot');
+    key('Digit2'); sim(1);
+    ok(A.slot() === 'gun' && gb.classList.contains('sel'), 'key 2 chooses the distance weapons');
 
     // ---------- the scroll wheel switches shooters (while aiming or with slot 5 chosen); otherwise it zooms
     const g0 = A.gun(); wheel(120); sim(1);
     const g1 = A.gun(); wheel(-120); sim(1);
     ok(g1 !== g0 && A.gun() === g0, 'the scroll wheel switches shooters and back (' + g0 + ' -> ' + g1 + ' -> ' + A.gun() + ')');
-    key('Digit1'); const d0 = W.cam.dist; wheel(120); sim(1);
-    ok(A.gun() === g0 && W.cam.dist !== d0, 'with another slot chosen and no sight, the wheel zooms the camera again');
+    key('Digit1'); const e0 = A.elem(), d0 = W.cam.dist; wheel(120); sim(1);
+    ok(A.gun() === g0 && A.elem() !== e0 && W.cam.dist === d0 && !document.querySelector('[data-hbpick]').hidden, 'right after pressing 1 the wheel walks the elements (' + e0 + ' -> ' + A.elem() + ', the strip shows)');
+    sim(240); wheel(120); sim(1);
+    ok(A.gun() === g0 && W.cam.dist !== d0, 'with the elements chosen and no sight, the wheel zooms the camera again');
     W.cam.dist = d0;
+    key('Digit2'); sim(240);
     mouse('mousedown', 2); sim(4);
     wheel(120); sim(1);
-    ok(A.on() && A.slot() === 'gun' && A.gun() !== g0, 'while aiming, the wheel switches shooters (and picks slot 5)');
+    ok(A.on() && A.slot() === 'gun' && A.gun() !== g0, 'while aiming with section 2, the wheel switches shooters');
     // ---------- the model in your hand while aiming with slot 5
     sim(2);
     ok(F.handOverride === D.ITEMS[A.gun()].weapon.mesh, 'aiming with slot 5 puts the shooter in your hand (' + F.handOverride + ')');
@@ -146,7 +149,7 @@ window.__balOut = []; window.__balDone = false;
     const hpW = wisp.hp; F.hitMonster(wisp, { dmg: 1, type: 'water', word: 'TEST' }); const waterDmg = hpW - wisp.hp;
     const hpV = wisp.hp; F.hitMonster(wisp, { dmg: 1, type: 'volt', word: 'TEST' }); const voltDmg = hpV - wisp.hp;
     ok(Math.abs(waterDmg - D.MONSTERS.wisp.weak.water) < 1e-6 && Math.abs(voltDmg - D.MONSTERS.wisp.weak.volt) < 1e-6, 'weaknesses count: a static wisp takes ×' + waterDmg + ' from water, ×' + voltDmg + ' from lightning');
-    ok(D.DMG_TYPES.length === 6 && Object.keys(D.MONSTERS).every(k => D.DMG_TYPES.every(t => typeof D.MONSTERS[k].weak[t[0]] === 'number')), 'every figment has all six weakness numbers');
+    ok(D.DMG_TYPES.length === 9 && Object.keys(D.MONSTERS).every(k => D.DMG_TYPES.every(t => typeof D.MONSTERS[k].weak[t[0]] === 'number')), 'every figment has all nine weakness numbers (2026-12-18: + ice, earth, spirit)');
     clear();
 
     // ---------- balance overrides: published + the live draft

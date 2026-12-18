@@ -1501,7 +1501,16 @@ anvil-dropzone { display: contents; }
 .cft-sight.miss > i { border-color: #b0a9c8; border-style: dashed; }
 .cft-hb.sel { box-shadow: 0 0 0 3px #ffc21f, 3px 3px 0 #1f1a3d; }
 .cft-hb.web { background: #f1f0f6; }
-.cft-hb.gun { background: #ffe9d6; }   /* slot 5: the shooter (2026-11-21) */
+.cft-hb.gun { background: #ffe9d6; }   /* slot 2: distance weapons (was slot 5 until 2026-12-18) */
+/* the three sections (2026-12-18): 1 elements, 2 distance weapons, 3 tools; the strip of a section's choices */
+.cft-hb.elem { background: #efe8ff; } .cft-hb.tool { background: #e3f5ff; }
+.cft-hbpick { position: absolute; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: min(520px, 92vw);
+  padding: 6px 8px; background: rgba(31, 26, 61, .82); border-radius: 14px; pointer-events: auto; color: #fff; font: 800 .75rem/1.2 var(--font-body); }
+.cft-hbpick[hidden] { display: none; }
+.cft-hbpick > b { margin-right: 4px; white-space: nowrap; }
+.cft-hbpick button { display: grid; justify-items: center; gap: 1px; min-width: 46px; padding: 3px 5px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,.12); color: #fff; font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.cft-hbpick button small { font: 700 .6rem/1.1 var(--font-body); opacity: .85; white-space: nowrap; }
+.cft-hbpick button.on { background: #ffc21f; color: #1f1a3d; border-color: #fff; }
 .cft-aiming .cft-hb.sel { transform: translateY(-3px); }
 .cft-dexhead small { display: block; margin-top: 6px; line-height: 1.4; }
 .cft-dexhead .cft-bar { width: 100%; margin-top: 6px; }
@@ -1679,6 +1688,14 @@ anvil-dropzone { display: contents; }
 .cft-fm-top b { background: #1f1a3d; color: #fff; border-radius: 999px; padding: 4px 12px; font-family: Fredoka, Nunito, system-ui; font-size: 1.05rem; }
 .cft-fm-top span { background: rgba(255, 255, 255, .92); color: #1f1a3d; border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: .85rem; }
 .cft-fm-btns { position: absolute; right: 12px; top: 12px; display: grid; gap: 8px; }
+/* mini-tasks on the full map (2026-12-18) */
+.cft-fm-tasks { position: absolute; left: 12px; bottom: 12px; width: min(290px, 70vw); max-height: 46%; overflow: auto; display: grid; gap: 5px; padding: 8px; background: rgba(255, 255, 255, .94); border: 2.5px solid #1f1a3d; border-radius: 14px; box-shadow: 3px 3px 0 #1f1a3d; }
+.cft-fm-tasks > b { font-family: Fredoka, Nunito, system-ui; font-size: .95rem; }
+.cft-fm-tasks > small { color: #4a4566; font-weight: 600; font-size: .78rem; line-height: 1.3; }
+.cft-fm-tasks button { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; text-align: left; padding: 4px 6px; border: 2px solid #1f1a3d; border-radius: 10px; background: #fff; cursor: pointer; font: 700 .82rem/1.2 var(--font-body); color: #1f1a3d; }
+.cft-fm-tasks button:hover { background: #fff6d6; }
+.cft-fm-tasks button span { font-size: 1.15rem; } .cft-fm-tasks i { font-style: normal; display: grid; } .cft-fm-tasks i small { font-weight: 600; color: #6b6585; font-size: .72rem; }
+.cft-fm-tasks em { font-style: normal; background: #ffc21f; border: 2px solid #1f1a3d; border-radius: 999px; padding: 1px 8px; font-weight: 800; }
 .cft-fm-btns .cft-pbtn { width: 42px; height: 42px; }
 /* the minimap moved to the top right (2026-12-18): the bottom left is free for your thumb, messages sit low in that corner */
 .cft:has(.cft-hud), .cft:has([data-size]) { --mm-out: 0px; }

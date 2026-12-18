@@ -548,12 +548,16 @@ function attach(G, api) {
         if (m.dead || !F.monsters.includes(m)) continue;
       }
       if ((m.stun > 0 || m.grab > 0 || d > (m.aggro || TM.aggro) + 3 || !onFoot() || F.dying) && m.wind > 0) { m.wind = 0; removeTele(m); }
-      if (m.stun > 0) { m.stun -= dt; m.obj.rotation.y += dt * 9; }
+      const iceT = m.frozenT > G.rt.t;   // frozen in a block of ice (cft-camp elements): no spinning, no moving
+      if (m.stun > 0) { m.stun -= dt; if (!iceT) m.obj.rotation.y += dt * 9; }
       else if (m.grab > 0) { // it got what it wanted: backs off for a moment
         m.grab -= dt; sp = def.speed * 0.8;
         walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
       } else if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > (m.leash || 30)) { // a guardian never strays far from its station
         sp = def.speed; walk(m, m.home.x, m.home.z, sp, dt, m.r); m.hp = Math.min(m.mhp, m.hp + m.mhp * 0.1 * dt);
+      } else if (m.spookT > G.rt.t) { // spooked by the spirit element (cft-camp): runs away from you, no striking
+        sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
+        if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
       } else if (d < (m.aggro || TM.aggro) && onFoot() && !quiet() && !F.dying && Math.hypot(p.x - home.x, p.z - home.z) > 14 && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
         const ranged = def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
         if (ranged !== false) sp = ranged;
@@ -575,7 +579,7 @@ function attach(G, api) {
         else walk(m, m.x + Math.cos(m.wanderA) * 4, m.z + Math.sin(m.wanderA) * 4, sp, dt, m.r);
       }
       m.obj.userData.act = m.wind > 0 ? 'wind' : null;   // animated figment models play their attack while winding up
-      W.animateMonster(m.obj, dt, sp);
+      if (!iceT) W.animateMonster(m.obj, dt, sp);
       m.say -= dt;
       if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.MONSTER_LINES), 1.8); }
     }

@@ -10,7 +10,8 @@
    The campaign:  K.introPending() / K.startIntro() (cft-game.js startWorld) · K.inIntro() · K.immortal() + K.shrug(n) (cft-fun.js F.hurt)
                   K.allow(id) (= G.allow: the crazy list D.CAMPAIGN.WILD, one more per finished mission) · K.capOpen(ids) (G.openMissions)
    Ammo:          K.useAmmo(w) (cft-fun.js F.attack, ranged weapons; out of ammo = you bonk with the launcher) · K.collect(pickup)
-   Powers:        K.power('water' | 'volt' | 'foam', down) (keys 1 / 2 / hold 3, the hotbar) · K.charges()
+   Powers:        K.power('water' | 'volt' | 'ice' | 'fire' | 'earth' | 'spirit' | 'foam', down) (cft-aim: slot 1 elements, slot 3
+                  tools) · K.charges(). Every element costs one elemental token (c.elem, 2026-12-18).
    Mega figments: K.meleeHit(p, f, w, lined) (F.attack) · K.shotHit(shot, pos) (cft-chaos.js updateShots) · K.spawnMega(x, z, def)
    Fire:          K.spawnFire(x, z, size) · W.onWreckFire · K.fires
    Secrets:       found by reading every block's building footprints for tight gaps (analyseSub) · K.interaction(p) (E)
@@ -55,8 +56,8 @@ function attach(G, api) {
     if (!c.intro) c.intro = 'done';
     if (typeof c.left !== 'number' || c.left > CP.INTRO_SECS) c.left = CP.INTRO_SECS;   // saves from the 5-minute days
     if (typeof c.ammo !== 'number') c.ammo = T.ammoStart;
-    if (typeof c.water !== 'number') c.water = T.waterStart;
-    if (typeof c.volt !== 'number') c.volt = T.voltStart;
+    // one pool of elemental tokens (2026-12-18): an older save's water + lightning charges become tokens
+    if (typeof c.elem !== 'number') c.elem = typeof c.water === 'number' ? Math.min(T.elemMax, c.water + (c.volt || 0)) : T.elemStart;
     if (typeof c.foam !== 'number') c.foam = 0;
     if (!c.secrets || typeof c.secrets !== 'object') c.secrets = {};
     if (!Array.isArray(c.shown)) c.shown = [];
@@ -123,10 +124,9 @@ function attach(G, api) {
     const w = (G.rpg && G.rpg.weapon()) || (D.ITEMS[save().equip.weapon] || {}).weapon, ranged = !!w && (w.ranged === 'proj' || w.ranged === 'shot');
     setT('[data-ammo]', ranged ? (inf ? '∞' : String(c.ammo)) : '');
     const am = $('[data-ammo]'); if (am) am.classList.toggle('low', ranged && !inf && c.ammo <= 5);
-    setT('[data-pwn="water"]', inf ? '∞' : String(c.water));
-    setT('[data-pwn="volt"]', inf || K.storm ? '∞' : String(c.volt));
-    setT('[data-pwn="foam"]', inf ? '∞' : Math.round(c.foam) + '%');
-    for (const k of ['water', 'volt', 'foam']) { const b = $('[data-pw="' + k + '"]'); if (b) b.classList.toggle('empty', !inf && !(k === 'volt' && K.storm) && !(c[k] > 0)); }
+    const el = G.aim && G.aim.elem ? G.aim.elem() : 'water', free = inf || (el === 'volt' && K.storm);
+    setT('[data-pwn="elem"]', free ? '∞' : String(c.elem));
+    { const b = $('[data-pw="elem"]'); if (b) b.classList.toggle('empty', !free && !(c.elem > 0)); }
     // missions on the map and the crazy list
     const shown = G.openMissions().filter(id => G.MISSION[id]).length + G.activeMissions().filter(id => G.MISSION[id]).length;
     const cap = CP.CAP[Math.min(tier, CP.CAP.length - 1)];
@@ -170,7 +170,7 @@ function attach(G, api) {
     introEl.hidden = false;
     dreamGuns();
     U.banner('🌀 WHAT IS HAPPENING', 'Everything is chasing you. Good news: you can\'t die. Survive three minutes of total chaos!', 'fail');
-    word('YOU CAN\'T DIE!', 'red', 'Shooters on 5 (scroll to switch, endless ammo), fight (F), splash (1), zap (2)', true);
+    word('YOU CAN\'T DIE!', 'red', 'Elements on 1, shooters on 2, tools on 3 (scroll to switch, all endless), fight (F)', true);
     G.sfx.fail();
     introEv = 6; introFire = 2; introPanic = 3; introMega = Math.min(introMega, Math.max(10, c.left - CP.INTRO_SECS * 0.75));   // the first MEGA a quarter of the way in introChamp = 30;
     startStorm(c.left + 5, true);
@@ -237,7 +237,7 @@ function attach(G, api) {
     for (const id of pickIds) s.owned[id] = true;
     G.aim.pickGun(pickIds[pickIds.length - 1], true);
     G.aim.select('gun');
-    U.feed('🎯', 'Dream shooters: ' + pickIds.map(id => D.ITEMS[id].e).join(' ') + ' on slot 5 · scroll to switch');
+    U.feed('🎯', 'Dream shooters: ' + pickIds.map(id => D.ITEMS[id].e).join(' ') + ' on slot 2 · scroll to switch');
   }
   K.dreamGuns = dreamGuns;
   K.dreamBefore = () => dreamSave;   // tests: the save as it was when the dream began
@@ -253,7 +253,7 @@ function attach(G, api) {
     if (s.rpg) s.rpg.rested = 0;
     s.energy = G.maxEnergy();
     if (s.fun) s.fun.hp = F.maxHp();
-    c.ammo = T.ammoStart; c.water = T.waterStart; c.volt = T.voltStart; c.foam = 0;
+    c.ammo = T.ammoStart; c.elem = T.elemStart; c.foam = 0;
     if (G.rpg && G.rpg.mark) G.rpg.mark();
     if (F.rideChanged) F.rideChanged();   // the weapon in your hand goes back to what you really own
     W.setLook(G.playerLook());
@@ -339,7 +339,7 @@ function attach(G, api) {
     }
     if (orbs.length < T.orbs) {
       const sp = W.randomWalkSpot(p.x, p.z, 40, 260, (x, z) => far(orbs, x, z, 45));
-      if (sp) orbs.push(api.spawnPickup(Math.random() < 0.55 ? 'water' : 'volt', sp.x, sp.z));
+      if (sp) orbs.push(api.spawnPickup('elem', sp.x, sp.z));
     }
     // extinguishers turn up near fires (and one somewhere around)
     const near = K.fires.find(f => Math.hypot(f.x - p.x, f.z - p.z) < 90 && far(foams, f.x, f.z, 30));
@@ -349,8 +349,10 @@ function attach(G, api) {
   K.collect = function (k) {
     const c = st(), p = P();
     if (k.type === 'ammo') { const n = T.ammoCrate + Math.floor(lvl() / 2); c.ammo = Math.min(T.ammoMax, c.ammo + n); U.feed('🎯', '+' + n + ' ammo (' + c.ammo + ')'); W.pop(p.x, p.y + 2.4, p.z, 'RELOADED!', '#ffb26b', 0.9); shooterHint(); }
-    else if (k.type === 'water') { c.water = Math.min(T.waterMax, c.water + T.waterOrb); U.feed('💧', 'Water power +' + T.waterOrb + ' (' + c.water + ')'); }
-    else if (k.type === 'volt') { c.volt = Math.min(T.voltMax, c.volt + T.voltOrb); U.feed('🌩️', 'Lightning power +' + T.voltOrb + ' (' + c.volt + ')'); }
+    else if (k.type === 'elem' || k.type === 'water' || k.type === 'volt') {
+      c.elem = Math.min(T.elemMax, c.elem + T.elemOrb); U.feed('🔮', 'Elemental tokens +' + T.elemOrb + ' (' + c.elem + ')');
+      if (!K._elemTip) { K._elemTip = 1; U.toast('🔮 Elemental tokens pay for every element: 💧 ❄️ 🔥 🌩️ 🪨 👻. Press 1 (again to switch, or scroll while aiming), hold the right mouse button, left click.'); }
+    }
     else if (k.type === 'foam') { c.foam = T.foamMax; U.feed('🧯', 'Fire extinguisher: full (hold 3 to spray)'); if (!K._foamTip) { K._foamTip = 1; U.toast('🧯 Got an extinguisher! Hold 3 (or the 🧯 button) to spray foam on fires.'); } }
     G.dirty();
   };
@@ -365,15 +367,15 @@ function attach(G, api) {
     if (!owned.length) {
       // since 2026-11-21 shooters sit in slot 5 (cft-aim), so the straw goes there instead of your hand
       if (G.aim) G.aim.addGun('w_straw', 'found'); else { s.owned.w_straw = true; if (!worn && !s.equip.weapon && G.wearShop) G.wearShop('w_straw'); }
-      U.banner('🥤 A Spitball straw was in the crate!', 'Ammo is for things that shoot. Press 5 for the shooter slot, hold the right mouse button to aim, left click to fire.', 'done');
+      U.banner('🥤 A Spitball straw was in the crate!', 'Ammo is for things that shoot. Press 2 for the shooter slot, hold the right mouse button to aim, left click to fire.', 'done');
       U.feed('🥤', 'More shooters lie around town (🎯 on the map) · shops: fast food 🥤🌭, toys 🎈🐔, gifts 🎉💨, groceries 🍌, clothes 👕, hardware 🥔🍄');
       G.dirty();
-    } else if (!K._wearTip) { K._wearTip = 1; U.toast('🎯 Ammo is for your shooters: press 5, hold the right mouse button to aim, left click to fire. The scroll wheel switches shooters.'); }
+    } else if (!K._wearTip) { K._wearTip = 1; U.toast('🎯 Ammo is for your shooters: press 2, hold the right mouse button to aim, left click to fire. The scroll wheel switches shooters.'); }
   }
   K.addAmmo = function (n) { const c = st(); c.ammo = Math.min(T.ammoMax, c.ammo + Math.max(0, n | 0)); G.dirty(); return c.ammo; };   // shooters found around town (cft-aim)
-  K.charges = () => { const c = st(); return { ammo: c.ammo, water: c.water, volt: c.volt, foam: c.foam }; };
+  K.charges = () => { const c = st(); return { ammo: c.ammo, elem: c.elem, water: c.elem, volt: c.elem, foam: c.foam }; };
 
-  // ------------------------------------------------------------------ powers: water (1), lightning (2), the extinguisher (hold 3)
+  // ------------------------------------------------------------------ powers: the six elements (slot 1), the extinguisher (a tool, slot 3)
   // {x, z} flat direction + up (rise per metre, 2026-11-23): the sight's point, else how far up you look (W.aimEl)
   function aimDir() {
     const f = aimFlat(), p = P();
@@ -404,11 +406,12 @@ function attach(G, api) {
     if (kind === 'foam') { spraying = !!down && st().foam > 0 || (!!down && K.inIntro()); if (down && !spraying) U.toast('🧯 No extinguisher. They turn up near fires (red beams).'); return spraying; }
     if (!down || pwCd > 0 || quiet() || F.dying) return false;
     if (!onFoot()) { U.toast('Hop off your ride first (V).'); return false; }
+    if (!ELEM_FN[kind]) return false;
     const c = st(), free = K.inIntro() || (kind === 'volt' && K.storm);
-    if (!free && !(c[kind] > 0)) { U.toast(kind === 'water' ? '💧 No water power left. Water orbs float around town; a hydrant fills you up (E).' : '🌩️ No lightning left. Lightning orbs float around town, and storms drop them.'); pwCd = 0.4; return false; }
-    if (!free) c[kind]--;
-    if (kind === 'water') { waterBlast(); pwCd = 0.35; }
-    else { zap(); pwCd = 0.55; }
+    if (!free && !(c.elem > 0)) { U.toast('🔮 No elemental tokens left. 🔮 tokens float around town, figments drop them, and a hydrant gives some (E).'); pwCd = 0.4; return false; }
+    if (!free) c.elem--;
+    ELEM_FN[kind]();
+    pwCd = ELEM_CD[kind];
     W.swing();
     G.dirty();
     return true;
@@ -504,6 +507,122 @@ function attach(G, api) {
     else if (Math.random() < fireChance * 0.4) K.spawnFire(x, z, 0.5);
     for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - x, m.z - z) < 3.5) F.hitMonster(m, { dmg: T.voltDmg * lvlMul() * 0.8, type: 'volt', knock: 6, stun: 1.4, word: 'ZAP!', puff: '⚡' }, { x: (m.x - x) || 0.1, z: (m.z - z) || 0.1 });
   }
+  // ---- the newer elements (2026-12-18, the user: "all elements are available ice, water, lighting, fire, earth, spirit. They
+  // should all do something to the enemies"). Ice freezes (a block of ice, no moving, no striking; earth shatters it, fire
+  // melts it), fire sets figments burning, earth bursts up under the crosshair, spirit spooks figments into running away and
+  // heals you. Damage grows with your level like every power.
+  const ICE_MAT = new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
+  const iced = [];
+  const mH = m => (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1);
+  const frozen = m => m.frozenT > G.rt.t;
+  function freeze(m, secs) {
+    m.frozenT = G.rt.t + secs; m.stun = Math.max(m.stun, secs); m.wind = 0; m.burnT = 0;
+    if (!m.iceMesh) {
+      const ic = new THREE.Mesh(ICE_GEO, ICE_MAT), s = m.obj.userData.size || 1, h = mH(m);
+      ic.scale.set((m.r + 0.35) / s, h * 0.62 / s, (m.r + 0.35) / s); ic.position.y = h * 0.5 / s; ic.rotation.y = Math.random() * 3;
+      m.obj.add(ic); m.iceMesh = ic; iced.push(m);
+    }
+  }
+  function thaw(m) { m.frozenT = 0; m.stun = Math.min(m.stun, 0.3); if (m.iceMesh) { m.obj.remove(m.iceMesh); m.iceMesh = null; } }
+  // a cone in front (or at the crosshair), along the jet's height: every figment in it
+  function inBlast(range, dot) {
+    const p = P(), f = aimDir(), out = [];
+    for (const m of F.monsters) {
+      if (m.dead) continue;
+      const d = inCone(p, f, m.x, m.z, range + m.r, dot);
+      if (d < 0 || !inJet(p, f, d, m.obj.position.y + mH(m) * 0.5, mH(m) * 0.6 + 1.2)) continue;
+      out.push(m);
+    }
+    return { p, f, list: out, megas: K.megas.filter(m => !m.dead && inCone(p, f, m.x, m.z, range + m.r, 0.5) >= 0) };
+  }
+  function trail(p, f, range, emojis, size) {
+    const y = p.y + W.charH(1.35);
+    for (let d = 1.2; d < range; d += 1.4) W.burst(p.x + f.x * d, y + f.up * d, p.z + f.z * d, pick(emojis), 1, { spread: 0.5 + d * 0.07, up: 0.8, size: size || 0.55, life: 0.5, grav: 2 });
+  }
+  function iceBlast() {
+    const b = inBlast(T.iceRange, 0.7);
+    trail(b.p, b.f, T.iceRange, ['❄️', '❄️', '💠']);
+    sfx('splash');
+    for (const m of b.list) {
+      const wet = m.wet > G.rt.t, secs = T.iceSecs * (wet ? 1.6 : 1) * (m.def.boss || m.guard ? 0.5 : 1);
+      F.hitMonster(m, { dmg: T.iceDmg * lvlMul(), type: 'ice', knock: 1, stun: 0, word: wet ? 'FROZEN SOLID!' : pick(['FROZEN!', 'BRRR!', 'CHILL OUT!']), puff: '❄️' }, b.f);
+      if (!m.dead) freeze(m, secs);
+    }
+    for (const m of b.megas) { m.wet = 0; hitMega(m, T.iceDmg * lvlMul() * 2, 'body', b.f, 'CHILLED!'); }
+    for (const fi of K.fires.slice()) if (inCone(b.p, b.f, fi.x, fi.z, T.iceRange, 0.6) >= 0) douse(fi, 50);
+    if (b.list.length) mayhem('hit');
+    api.bump('elem_ice');
+  }
+  function fireBlast() {
+    const b = inBlast(T.fireRange, 0.72);
+    trail(b.p, b.f, T.fireRange, ['🔥', '🔥', '💥']);
+    sfx('boom');
+    for (const m of b.list) {
+      if (frozen(m)) { thaw(m); if (G.wild) G.wild.steam(m.x, m.z); F.hitMonster(m, { dmg: T.fireDmg * lvlMul() * 1.6, type: 'fire', knock: 4, stun: 0.8, word: 'MELTDOWN!', puff: '💨' }, b.f); continue; }
+      const wet = m.wet > G.rt.t;
+      F.hitMonster(m, { dmg: T.fireDmg * lvlMul() * (wet ? 0.5 : 1), type: 'fire', knock: 5, stun: 0.6, word: wet ? 'SIZZLE!' : pick(['TOASTED!', 'FWOOSH!', 'SCORCHED!']), puff: '🔥' }, b.f);
+      if (wet) { m.wet = 0; if (G.wild) G.wild.steam(m.x, m.z); } else if (!m.dead) { m.burnT = G.rt.t + T.burnSecs; m.burnAcc = 0; }
+    }
+    for (const m of b.megas) hitMega(m, T.fireDmg * lvlMul() * (m.wet > G.rt.t ? 0.5 : 1.2), 'body', b.f, 'TOASTED!');
+    // a fire blast at nothing can light the street (only once fires are part of the city)
+    if (!b.list.length && !b.megas.length && (K.inIntro() || K.allow('fire')) && Math.random() < 0.25) K.spawnFire(b.p.x + b.f.x * 9, b.p.z + b.f.z * 9, 0.5);
+    if (b.list.length) mayhem('hit');
+    api.bump('elem_fire');
+  }
+  function earthBurst() {
+    const p = P(), f = aimDir();
+    const ap = W.aiming && W.aimPoint && W.aimPoint.kind !== 'sky' && Math.hypot(W.aimPoint.x - p.x, W.aimPoint.z - p.z) < T.earthRange ? W.aimPoint : null;
+    const tx = ap ? ap.x : p.x + f.x * 7, tz = ap ? ap.z : p.z + f.z * 7, ty = gy(tx, tz);
+    W.burst(tx, ty + 0.3, tz, '🪨', 12, { spread: T.earthR, up: 7, size: 0.75, life: 1.1, grav: 14 });
+    W.burst(tx, ty + 0.2, tz, '💨', 6, { spread: T.earthR * 0.8, up: 2, size: 0.9, life: 0.9, grav: -1 });
+    sfx('boom'); W.shake(0.35);
+    let hits = 0;
+    for (const m of F.monsters.slice()) {
+      if (m.dead) continue;
+      const d = Math.hypot(m.x - tx, m.z - tz);
+      if (d > T.earthR + m.r) continue;
+      if (m.def.fly && m.obj.position.y - gy(m.x, m.z) > 2.2) { W.pop(m.x, m.obj.position.y + 2, m.z, 'TOO HIGH!', '#c9b8a0', 0.7); continue; }   // rocks don't reach the flyers
+      const dir = { x: (m.x - tx) / (d || 1) || 0.1, z: (m.z - tz) / (d || 1) };
+      if (frozen(m)) { thaw(m); F.hitMonster(m, { dmg: T.earthDmg * lvlMul() * 2, type: 'earth', knock: 7, stun: 1.2, word: 'SHATTERED!', puff: '💠' }, dir); }
+      else F.hitMonster(m, { dmg: T.earthDmg * lvlMul(), type: 'earth', knock: 7, stun: 1.8, word: pick(['QUAKE!', 'ROCKED!', 'BOULDERED!']), puff: '🪨' }, dir);
+      hits++;
+    }
+    for (const m of K.megas) if (!m.dead && Math.hypot(m.x - tx, m.z - tz) < T.earthR + m.r) { hitMega(m, T.earthDmg * lvlMul(), 'body', f, 'QUAKE!'); hits++; }
+    const e = W.propNear(tx, tz, T.earthR * 0.6); if (e) F.smashProp(e, 3, null, false);
+    if (hits) mayhem('hit');
+    api.bump('elem_earth');
+  }
+  function spiritWave() {
+    const b = inBlast(T.spiritRange, 0.55);
+    trail(b.p, b.f, T.spiritRange, ['👻', '✨', '💜'], 0.6);
+    for (const m of b.list) {
+      F.hitMonster(m, { dmg: T.spiritDmg * lvlMul(), type: 'spirit', knock: 2, stun: 0.3, word: pick(['SPOOKED!', 'BOO!', 'HAUNTED!']), puff: '👻' }, b.f);
+      if (!m.dead && !m.def.boss) { m.spookT = G.rt.t + T.spookSecs; m.wind = 0; }
+    }
+    for (const m of b.megas) hitMega(m, T.spiritDmg * lvlMul() * 2, 'body', b.f, 'HAUNTED!');
+    for (const ped of W.life.peds) { const o = ped.obj.position; if (!ped.ctl && inCone(b.p, b.f, o.x, o.z, 10, 0.6) >= 0 && Math.random() < 0.5) W.say(ped.obj, pick(['Did it get cold in here?', 'I saw a ghost!', 'Spooky...', 'Ooooh!']), 1.8); }
+    F.heal(T.spiritHeal + b.list.length * 2);
+    W.pop(b.p.x, b.p.y + 2.5, b.p.z, '+' + Math.round(T.spiritHeal + b.list.length * 2) + ' ❤️', '#b79cff', 0.8);
+    if (b.list.length) mayhem('hit');
+    api.bump('elem_spirit');
+  }
+  const ELEM_FN = { water: () => waterBlast(), volt: () => zap(), ice: iceBlast, fire: fireBlast, earth: earthBurst, spirit: spiritWave };
+  const ELEM_CD = { water: 0.35, volt: 0.55, ice: 0.5, fire: 0.45, earth: 0.7, spirit: 0.6 };
+  // burning and frozen figments, each frame
+  let elemAcc = 0;
+  function elemTick(dt) {
+    for (let i = iced.length - 1; i >= 0; i--) { const m = iced[i]; if (m.dead || !F.monsters.includes(m) || !frozen(m)) { thaw(m); iced.splice(i, 1); } }
+    elemAcc += dt;
+    if (elemAcc < 0.5) return;
+    elemAcc = 0;
+    for (const m of F.monsters.slice()) {
+      if (m.dead || !(m.burnT > G.rt.t)) continue;
+      W.burst(m.x, m.obj.position.y + mH(m) * 0.8, m.z, '🔥', 2, { spread: m.r, up: 2, size: 0.45, life: 0.5 });
+      F.hitMonster(m, { dmg: T.burnDmg * lvlMul(), type: 'fire', knock: 0.5, stun: 0, word: 'BURN!', puff: null }, { x: 0, z: 1 });
+    }
+  }
+  K.elements = () => D.ELEMENTS;
   function inFoam(p, f, m) { const d = inCone(p, f, m.x, m.z, 5.5 + m.r, 0.6), mh = (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1); return d >= 0 && inJet(p, f, d, m.obj.position.y + mh * 0.5, mh * 0.6 + 1); }
   function sprayTick(dt) {
     const c = st(), inf = K.inIntro();
@@ -553,11 +672,31 @@ function attach(G, api) {
     if (f.hp > 0) return;
     removeFire(f, true);
     api.bump('fires_out');
-    G.addXp(8, 'explore');
+    // more praise for putting fires out (2026-12-18, the user: "more praise and feedback when there is a fire and the player
+    // puts it out"): a streak counter, a big word on screen with how many are left, the crowd cheers, and when the last one
+    // near you goes out: a "Fire's out!" banner with a reward (the announcer cheers it)
+    const now = G.rt.t;
+    K._fireStreak = now - (K._fireStreakT || -99) < 25 ? (K._fireStreak || 0) + 1 : 1; K._fireStreakT = now;
+    const streak = K._fireStreak, left = K.fires.filter(o => Math.hypot(o.x - f.x, o.z - f.z) < 35).length;
+    G.addXp(8 + 4 * Math.min(streak, 6), 'explore');
     mayhem('smash');
-    if (G.hero) G.hero.swag(3);
-    W.pop(f.x, gy(f.x, f.z) + 2, f.z, pick(['EXTINGUISHED!', 'PSSSHHH!', 'FIRE OUT!', 'HERO!']), '#9fdcff', 1);
-    const by = W.nearestPed(f.x, f.z, 18); if (by && Math.random() < 0.5) W.say(by.obj, pick(['My hero!', 'Thank you!!', 'Someone call... oh, you did it!', 'Legend!']), 2);
+    if (G.hero) G.hero.swag(3 + Math.min(streak, 5));
+    W.pop(f.x, gy(f.x, f.z) + 2, f.z, pick(['EXTINGUISHED!', 'PSSSHHH!', 'FIRE OUT!', 'HERO!']), '#9fdcff', 1.1);
+    W.burst(f.x, gy(f.x, f.z) + 1.2, f.z, pick(['✨', '💦', '⭐']), 6, { spread: 1.6, up: 3, size: 0.5 });
+    if (left) word(streak > 1 ? pick(['FIREFIGHTER', 'ON A ROLL', 'HOSE MASTER', 'FLAME TAMER']) + ' x' + streak : pick(['FIRE OUT!', 'PSSSHHH!', 'EXTINGUISHED!']), 'mint', left + (left === 1 ? ' fire' : ' fires') + ' left nearby');
+    const cheer = ['My hero!', 'Thank you!!', 'Someone call... oh, you did it!', 'Legend!', 'You saved the street!', 'BRAVO!', 'Get this one a medal!', 'Firefighter of the year!', 'My bakery is saved!', 'We love you!'];
+    const fans = W.life.peds.filter(q => !q.ctl && Math.hypot(q.obj.position.x - f.x, q.obj.position.z - f.z) < 22).slice(0, left ? 1 : 3);
+    fans.forEach((q, i) => later(250 + i * 450, () => { if (q.obj.parent) { W.say(q.obj, pick(cheer), 2.2); W.burst(q.obj.position.x, q.obj.position.y + 2.2, q.obj.position.z, '👏', 2, { spread: 0.4, up: 1.5, size: 0.4 }); } }));
+    if (!left) {
+      const cash = Math.round((12 + 6 * Math.min(streak, 8)) * (1 + lvl() * 0.1));
+      G.addMoney(cash);
+      word(streak > 2 ? 'BLAZE BUSTER!' : 'FIRE\'S OUT!', 'mint', 'The street is safe · +' + G.fmt$(cash), true);
+      U.banner('🚒 Fire\'s out!', pick(['The whole street is cheering for you.', 'Not even a scorch mark left. Well, a few.', 'The neighbours are making you a cake.', 'Somebody already wrote a song about you.']) +
+        ' · ' + streak + (streak === 1 ? ' fire' : ' fires') + ' put out · +' + G.fmt$(cash), 'done');
+      W.burst(f.x, gy(f.x, f.z) + 1.5, f.z, '🎉', 12, { spread: 3, up: 5, size: 0.6 });
+      G.sfx.done();
+      K._fireStreak = 0;
+    } else if (G.sfx.pick) G.sfx.pick();
   }
   let burnAcc = 0;
   function fireTick(dt) {
@@ -647,7 +786,7 @@ function attach(G, api) {
         if (Math.hypot(w.x - p.x, w.z - p.z) < 2.3 && p.y - y < 2) { F.hurt(F.maxHp() * 0.12 * (G.wild && G.wild.soaked() ? 2 : 1), null); W.pop(p.x, p.y + 2.6, p.z, 'ZAPPED!', '#fff07a', 1.2); }
         else if (Math.hypot(w.x - p.x, w.z - p.z) < 5) word('DODGED LIGHTNING!', 'violet');
         strikeGround(w.x, w.z, 0.35);
-        if (Math.random() < 0.3) api.spawnPickup('volt', w.x + rnd(-2, 2), w.z + rnd(-2, 2));
+        if (Math.random() < 0.3) api.spawnPickup('elem', w.x + rnd(-2, 2), w.z + rnd(-2, 2));
       }
     }
     S.next -= dt;
@@ -743,6 +882,7 @@ function attach(G, api) {
       G.log('Beat a MEGA figment: ' + m.def.n, '🦖');
     }
     if (G.hero) G.hero.event('kill', { m: { def: { boss: true }, champ: true, kind: 'mega' } });
+    if (G.house) G.house.onKaiju(m, x, z);   // a kaiju drops the house gun (and every one makes it stronger)
     U.banner('🦖 MEGA DOWN!', m.def.n + ' wobbles, sways... and pops into a shower of coins.' + (m.intro ? '' : ' Epic loot dropped.'), 'done');
     word('MEGA DOWN!', 'gold', m.def.n, true);
     U.confetti();
@@ -1056,7 +1196,7 @@ function attach(G, api) {
     if (kind === 'money') { const n = Math.round(rnd(25, 60) * (1 + L * 0.15)); G.addMoney(n); what = '+' + G.fmt$(n); }
     else if (kind === 'chest') { if (G.rpg) G.rpg.drop('chest'); api.bump('chests'); what = 'a piece of gear'; }
     else if (kind === 'ammo') { c.ammo = Math.min(T.ammoMax, c.ammo + 20); what = '+20 ammo 🎯'; }
-    else if (kind === 'powers') { c.water = Math.min(T.waterMax, c.water + T.waterOrb); c.volt = Math.min(T.voltMax, c.volt + T.voltOrb); what = '+' + T.waterOrb + ' 💧 and +' + T.voltOrb + ' 🌩️'; }
+    else if (kind === 'powers') { c.elem = Math.min(T.elemMax, c.elem + T.elemOrb * 2); what = '+' + T.elemOrb * 2 + ' elemental tokens 🔮'; }
     else if (kind === 'sticker') { G.addSticker(); what = 'a sticker'; }
     else { const n = 40 + 10 * L; G.addXp(n, 'explore'); what = '+' + n + ' XP'; }
     const found = Object.keys(c.secrets).length;
@@ -1071,9 +1211,9 @@ function attach(G, api) {
     if (quiet()) return null;
     for (const o of K.stash.values()) if (Math.hypot(o.sp.x - p.x, o.sp.z - p.z) < 2.1 && Math.abs(p.y - gy(o.sp.x, o.sp.z)) < 2) return { t: '✨ Peek into the gap', fn: () => openSecret(o) };
     const c = st();
-    if (c.water < T.waterMax && onFoot()) {
+    if (c.elem < T.elemMax && onFoot()) {
       const h = W.propNear(p.x, p.z, 2.2, { kind: 'hydrant' });
-      if (h && !(K._hyd && K._hyd[h.key] > G.rt.t)) return { t: '💧 Fill up your water power at the hydrant', fn: () => { (K._hyd = K._hyd || {})[h.key] = G.rt.t + 90; c.water = Math.min(T.waterMax, c.water + T.hydrant); if (G.wild) G.wild.soak(10); U.feed('💧', 'Water power ' + c.water + '/' + T.waterMax); W.burst(h.x, gy(h.x, h.z) + 1, h.z, '💧', 8, { spread: 1, up: 4 }); sfx('splash'); G.dirty(); } };
+      if (h && !(K._hyd && K._hyd[h.key] > G.rt.t)) return { t: '💧 Take elemental tokens from the hydrant', fn: () => { (K._hyd = K._hyd || {})[h.key] = G.rt.t + 90; c.elem = Math.min(T.elemMax, c.elem + T.hydrant); if (G.wild) G.wild.soak(10); U.feed('🔮', 'Elemental tokens ' + c.elem + '/' + T.elemMax); W.burst(h.x, gy(h.x, h.z) + 1, h.z, '💧', 8, { spread: 1, up: 4 }); sfx('splash'); G.dirty(); } };
     }
     return null;
   };
@@ -1085,7 +1225,7 @@ function attach(G, api) {
       orig(ev, o);
       if (ev !== 'kill' || !alive || !o || !o.m || o.m.kind === 'mega' || o.m.introFoe) return;
       const m = o.m, r = Math.random();
-      if (r < 0.16) api.spawnPickup('ammo', m.x, m.z); else if (r < 0.24) api.spawnPickup(Math.random() < 0.5 ? 'water' : 'volt', m.x, m.z);
+      if (r < 0.16) api.spawnPickup('ammo', m.x, m.z); else if (r < 0.24) api.spawnPickup('elem', m.x, m.z);
     };
   }
   K.markers = function (list) {
@@ -1098,7 +1238,7 @@ function attach(G, api) {
     const c = st();
     return { intro: c.intro, left: Math.max(0, Math.round(c.left)), tier, wild: CP.WILD.map((w, i) => Object.assign({ on: i < tier, next: i === tier }, w)),
       cap: CP.CAP[Math.min(tier, CP.CAP.length - 1)], secrets: Object.keys(c.secrets).length, nearSecrets: K.stash.size, megas: save().counters.megas || 0,
-      fires: save().counters.fires_out || 0, ammo: c.ammo, water: c.water, volt: c.volt, foam: Math.round(c.foam), max: { ammo: T.ammoMax, water: T.waterMax, volt: T.voltMax } };
+      fires: save().counters.fires_out || 0, ammo: c.ammo, elem: c.elem, foam: Math.round(c.foam), max: { ammo: T.ammoMax, elem: T.elemMax } };
   };
   K.tick = function (dt, paused) {
     if (!alive) return;
@@ -1112,6 +1252,7 @@ function attach(G, api) {
     introTick(dt);
     manageCrates(dt);
     sprayTick(dt);
+    elemTick(dt);
     fireTick(dt);
     stormTick(dt);
     W.rain += ((K.storm ? 1 : 0) - W.rain) * Math.min(1, dt * 0.6);   // the streets get wet and puddles ring with drops
@@ -1121,10 +1262,11 @@ function attach(G, api) {
     secretTick(dt);
   };
   K.bolt = bolt;   // lightning bolts for cft-wild.js (metal arcs)
-  K.test = { pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse };
+  K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse };
   K.destroy = function () {
     alive = false;
     for (const m of K.megas.slice()) removeMega(m);
+    for (const m of iced.slice()) thaw(m);
     for (const f of K.fires.slice()) removeFire(f, false);
     for (const o of K.stash.values()) W.scene.remove(o.obj);
     introEl.remove(); stormEl.remove();

@@ -70,13 +70,12 @@ function create(G, root) {
       </div>
       <div class="cft-br">
         <button class="cft-act" data-act type="button" hidden><kbd>E</kbd><span data-acttext></span></button>
+        <div class="cft-hbpick" data-hbpick hidden></div>
         <div class="cft-hotbar" data-hotbar>
           <button type="button" class="cft-hb main" data-bonk title="Attack (F, or click with the mouse captured)" aria-label="Attack"><span data-bonkicon>🖐️</span><em data-ammo></em><kbd>F</kbd></button>
-          <button type="button" class="cft-hb water" data-pw="water" title="Water power (1): soaks and knocks back figments, puts out fires. Refill: water orbs, hydrants (E)" aria-label="Water power"><span>💧</span><em data-pwn="water"></em><kbd>1</kbd></button>
-          <button type="button" class="cft-hb volt" data-pw="volt" title="Lightning power (2): zaps and chains between figments, double on wet ones. Refill: lightning orbs, storms" aria-label="Lightning power"><span>🌩️</span><em data-pwn="volt"></em><kbd>2</kbd></button>
-          <button type="button" class="cft-hb foam" data-pw="foam" title="Fire extinguisher (3, then hold right mouse + hold left click): puts out fires fast. Found near fires" aria-label="Fire extinguisher"><span>🧯</span><em data-pwn="foam"></em><kbd>3</kbd></button>
-          <button type="button" class="cft-hb web" data-pw="web" title="Web shooter (4, then hold right mouse + left click): sticks to a wall and pulls you to it. Jump to let go" aria-label="Web shooter"><span>🕸️</span><em data-pwn="web"></em><kbd>4</kbd></button>
-          <button type="button" class="cft-hb gun empty" data-pw="gun" title="Shooter (5): none yet. Find one around town (🎯 on the map)" aria-label="Shooter"><span data-gunicon>🎯</span><em data-pwn="gun"></em><kbd>5</kbd></button>
+          <button type="button" class="cft-hb elem" data-pw="elem" title="Elemental attacks (1): 💧 🌩️ ❄️ 🔥 🪨 👻 · press 1 again or scroll while aiming to switch · one 🔮 token each" aria-label="Elemental attacks"><span data-pwicon="elem">💧</span><em data-pwn="elem"></em><kbd>1</kbd></button>
+          <button type="button" class="cft-hb gun empty" data-pw="gun" title="Distance weapons (2): none yet. Find one around town (🎯 on the map)" aria-label="Distance weapons"><span data-gunicon>🎯</span><em data-pwn="gun"></em><kbd>2</kbd></button>
+          <button type="button" class="cft-hb tool" data-pw="tool" title="Useful tools (3): 🧯 extinguisher, 🕸️ web grapple · press 3 again or scroll while aiming to switch" aria-label="Useful tools"><span data-pwicon="tool">🧯</span><em data-pwn="tool"></em><kbd>3</kbd></button>
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (Q)" aria-label="Heal"><span>🍵</span><kbd>Q</kbd></button>
         </div>
         <div class="cft-btns">
@@ -483,7 +482,7 @@ function create(G, root) {
     const ov = overlay('<div class="cft-card cft-help"><h3>' + (first ? '👋 Welcome to the city!' : '🎮 How to play') + '</h3>' +
       (first ? '<p>Cousin Max is waiting by the 🏠 flag with a big yellow <b>!</b> over his head. Walk up and talk to him to start your new life.</p>' : '') +
       '<div class="cft-keys">' + (t ? '<div><kbd>Left thumb</kbd> walk</div><div><kbd>Right thumb</kbd> look</div><div><kbd>Action button</kbd> talk, shop, tag</div><div><kbd>🖐️</kbd> bonk monsters (they come out at night)</div><div><kbd>🛡️</kbd> hold to block: just before a hit = PERFECT PARRY</div><div><kbd>📱</kbd> your phone (👕 Wardrobe: what you wear)</div><div><kbd>💧 🌩️ 🧯 🕸️ 🎯</kbd> water, lightning, extinguisher (hold), web (pulls you to the wall you face), your shooter (hold to keep firing)</div><div><kbd>⤒</kbd> jump: off walls, onto roofs, bounce off everything</div>'
-        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>Right mouse</kbd> held: aim with the sight · <kbd>left click</kbd> uses the slot you chose with <kbd>1</kbd>–<kbd>5</kbd> (💧 water, 🌩️ lightning, 🧯 extinguisher, 🕸️ web: sticks to walls and pulls you in, 🎯 your shooter: hold to keep firing, ammo from crates) · let go = back to bonking</div><div><kbd>Scroll wheel</kbd> while aiming (or with slot 5 chosen): switch shooters · otherwise (and <kbd>Ctrl</kbd> + wheel): camera zoom</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>P</kbd> phone: quests, map, bag, people</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div><kbd>Space</kbd> held while driving: handbrake drift · in the air: barrel roll · <kbd>Shift</kbd> + <kbd>Space</kbd> hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹 and rings of fire 🔥 pop up · <kbd>Space</kbd> hop · in the air <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>1</kbd> water power · <kbd>2</kbd> lightning · <kbd>3</kbd> held: extinguisher</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
+        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>Right mouse</kbd> held: aim with the sight · <kbd>left click</kbd> uses the section you chose: <kbd>1</kbd> elements (💧 🌩️ ❄️ 🔥 🪨 👻, one 🔮 token each) · <kbd>2</kbd> distance weapons (hold to keep firing, ammo from crates) · <kbd>3</kbd> tools (🧯 extinguisher, 🕸️ web grapple) · let go = back to bonking</div><div><kbd>Scroll wheel</kbd> while aiming (or just after pressing 1, 2 or 3; the same key again works too): switch inside the section · otherwise (and <kbd>Ctrl</kbd> + wheel): camera zoom</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>P</kbd> phone: quests, map, bag, people</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div><kbd>Space</kbd> held while driving: handbrake drift · in the air: barrel roll · <kbd>Shift</kbd> + <kbd>Space</kbd> hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹 and rings of fire 🔥 pop up · <kbd>Space</kbd> hop · in the air <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
       '</div><p class="muted">Watch for the red <b>❗</b> over a figment: it is about to strike. When its ring turns gold, block. Big gold <b>letters</b> on the map are people with missions; E next to a parked car borrows it. The <b>gold arrow</b> over your head always points to your current goal. Ranged weapons need ammo 🎯 (crates around town); nosy people find ✨ secrets in the tight gaps between buildings. Coins 🪙, books 📚, roses 🌹, dumbbells 🏋️, shades 🕶️ and spray cans 🎨 make you richer and better at things.</p>' +
       // not data-go: that attribute is the app-wide "navigate to a page" link (web/core.js) and sent players to the home page
       '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center');
@@ -921,6 +920,7 @@ function create(G, root) {
     if (G.wild) G.wild.markers(markers);
     if (G.stunt) G.stunt.markers(markers);
     if (G.babies) G.babies.markers(markers);
+    if (G.house) G.house.markers(markers);   // 🏠 crates the kaijus dropped
     if (G.aim && G.aim.markers) G.aim.markers(markers);   // shooters lying around town
     const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
     if (ms) ms.list.forEach((m, i) => { const q = G.xz(m), on = ms.nav === i; markers.push({ x: q.x, z: q.z, color: on ? '#ff3d8b' : '#2bb3a3', r: on ? 8.5 : 7, letter: String(i + 1), ring: '#fff', edge: on, line: on, mark: i }); });
@@ -979,15 +979,15 @@ function create(G, root) {
     else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
     else if (e.code === 'KeyN') U.mapSize();
     // 1-4 choose what the sight fires (2026-11-19): hold the right mouse button to aim, left click to use it
-    else if (/^(Digit|Numpad)[1-5]$/.test(e.code)) { if (!e.repeat) { const k = SLOT_KEYS[+e.code.slice(-1) - 1]; if (G.aim) G.aim.select(k); else if (G.camp && k !== 'web' && k !== 'gun') G.camp.power(k, true); } }
+    else if (/^(Digit|Numpad)[1-3]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 1 elements, 2 distance weapons, 3 tools (2026-12-18)
     else if (e.code === 'KeyH') U.help();
     else if (e.code === 'KeyI') U.wardrobe();
     else if (e.code === 'KeyB') { if (!e.repeat && G.chaos) G.chaos.fart(); }
   }
   document.addEventListener('keydown', onKey);
   const unblock = () => { if (G.fun && G.fun.blocking) G.fun.setBlock(false); };
-  const SLOT_KEYS = ['water', 'volt', 'foam', 'web', 'gun'];
-  function onKeyUp(e) { if (e.code === 'KeyG') unblock(); if ((e.code === 'Digit3' || e.code === 'Numpad3') && G.camp && !G.aim) G.camp.power('foam', false); }
+  const SLOT_KEYS = ['elem', 'gun', 'tool'];
+  function onKeyUp(e) { if (e.code === 'KeyG') unblock(); }
   document.addEventListener('keyup', onKeyUp);
   const unaim = () => { if (G.aim) { G.aim.fire(false); G.aim.setAim(false); } };
   window.addEventListener('blur', unblock);
@@ -1024,9 +1024,8 @@ function create(G, root) {
       e.preventDefault();
       if (G.state() !== 'play' || stack.length) return;
       if (G.aim) { if (e.pointerType === 'mouse') G.aim.select(k); else G.aim.tap(k, true); }
-      else if (G.camp && k !== 'web' && k !== 'gun') G.camp.power(k, true);
     });
-    if (k === 'foam' || k === 'gun') for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (G.aim) G.aim.tap(k, false); else if (G.camp && k === 'foam') G.camp.power('foam', false); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, e => { if (G.aim && e.pointerType !== 'mouse') G.aim.tap(k, false); });
   }
   $('[data-quest]').addEventListener('click', () => U.phone('quests'));
   $('[data-colour]').addEventListener('click', () => U.phone('colour'));
@@ -1126,6 +1125,7 @@ function create(G, root) {
     const c = { x: G.W.player.pos.x, z: G.W.player.pos.z };
     const ov = overlay('<div class="cft-fmap"><canvas data-fm></canvas>' +
       '<div class="cft-fm-top"><b>🗺️ Map</b><span data-fm-tip></span></div>' +
+      '<div class="cft-fm-tasks" data-fm-tasks></div>' +
       '<div class="cft-fm-btns"><button type="button" class="cft-pbtn" data-fm="close" title="Close (M or Esc)" aria-label="Close the map">✕</button><button type="button" class="cft-pbtn" data-fm="in" aria-label="Zoom in">＋</button><button type="button" class="cft-pbtn" data-fm="out" aria-label="Zoom out">－</button><button type="button" class="cft-pbtn" data-fm="me" title="Back to you" aria-label="Back to you">◎</button><button type="button" class="cft-pbtn" data-fm="clear" title="Remove all markers" aria-label="Remove all markers">🗑️</button></div></div>',
       'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); G.dirty(); } });
     const cv = ov.el.querySelector('canvas'), tip = ov.el.querySelector('[data-fm-tip]');
@@ -1134,8 +1134,30 @@ function create(G, root) {
       cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
       const d = bigMapData(), m = G.marks();
       G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects });
-      tip.textContent = m.nav != null ? 'Heading to marker ' + (m.nav + 1) + ' · tap it again to remove it' : 'Tap the map to drop a marker and head there · tap a marker to head there';
+      tip.textContent = m.nav != null ? 'Heading to ' + (m.list[m.nav] && m.list[m.nav].label || 'marker ' + (m.nav + 1)) + ' · tap it again to remove it' : 'Tap the map to drop a marker and head there · tap a marker to head there';
+      tasks();
     }
+    // mini-tasks (2026-12-18): the places the figments hold that you passed, nearest first; Go = a marker there + the arrow
+    const taskEl = ov.el.querySelector('[data-fm-tasks]');
+    let taskKey = '';
+    function tasks() {
+      const list = G.hero && G.hero.miniTasks ? G.hero.miniTasks() : [];
+      const k = list.map(t => t.id + Math.round(t.d / 10)).join();
+      if (k === taskKey) return;
+      taskKey = k;
+      taskEl.innerHTML = '<b>📍 Mini-tasks</b>' + (list.length ? list.slice(0, 12).map(t => '<button type="button" data-task="' + esc(t.id) + '"><span>' + t.e + '</span><i>' + esc(t.n) + '<small>' + (t.d < 1000 ? Math.round(t.d) + ' m' : (t.d / 1000).toFixed(1) + ' km') + (t.held ? ' · figments inside!' : '') + '</small></i><em>Go</em></button>').join('')
+        : '<small>Pass a shop the figments hold (😈 on its sign, a red pin on the map) and it waits here until you free it.</small>');
+    }
+    taskEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-task]'); if (!b) return;
+      const t = (G.hero.miniTasks() || []).find(x => x.id === b.dataset.task); if (!t) return;
+      const m = G.marks(), ll = G.ll(t.x, t.z);
+      let i = m.list.findIndex(x => x.task === t.id);
+      if (i < 0) { if (m.list.length >= 9) m.list.shift(); m.list.push(Object.assign(ll, { label: t.n, e: t.e, task: t.id })); i = m.list.length - 1; }
+      m.nav = i; c.x = t.x; c.z = t.z;
+      U.toast('📍 Heading to ' + t.n + '. Follow the arrow!');
+      changed();
+    });
     const changed = () => { G.rt.goalDirty = true; G.dirty(); draw(); };
     function tap(sx, sy) {
       const r = cv.getBoundingClientRect(), m = G.marks();
@@ -1321,8 +1343,8 @@ function create(G, root) {
     return '<div class="cft-pcard cft-aura"><b>😎 ' + v.aura.toLocaleString() + ' aura</b><span>Best mayhem: ' + (v.best ? v.best.toLocaleString() + ' pts (rank ' + esc(v.bestRank) + ')' : 'none yet') + '</span>' +
       '<small>Chain chaos without stopping (bonks, smashes, stunts, piñatas, launches, photos) and watch the meter at the top climb D → SSS. Stop for a few seconds and it cashes in. Getting pooped on by a seagull costs aura. Such is life.</small></div>' +
       '<div class="cft-sec"><h4>📸 The Dex · ' + v.dexGot + ' / ' + v.dexAll + '</h4><p class="muted small">Snap creatures with E when one is close. Your photos and what is left: the 📸 Dex app.</p><button type="button" class="cft-btn sm" data-app="dex">Open the Dex</button></div>' +
-      '<div class="cft-sec"><h4>🎯 Shooters (slot 5)</h4>' + (v.ranged.length ? '<div class="cft-chips">' + v.ranged.map(k => '<button type="button" class="cft-chipb ' + ((G.aim ? G.aim.gun() : s.equip.weapon) === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</button>').join('') + '</div>' : '') +
-      '<p class="muted small">' + (v.ranged.length ? 'Tap one to put it in slot 5. Key 5 picks the slot; hold the right mouse button to aim and left click to fire (hold to keep firing); the scroll wheel switches shooters while you aim.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
+      '<div class="cft-sec"><h4>🎯 Shooters (slot 2)</h4>' + (v.ranged.length ? '<div class="cft-chips">' + v.ranged.map(k => '<button type="button" class="cft-chipb ' + ((G.aim ? G.aim.gun() : s.equip.weapon) === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</button>').join('') + '</div>' : '') +
+      '<p class="muted small">' + (v.ranged.length ? 'Tap one to put it in slot 2. Key 2 picks the slot; hold the right mouse button to aim and left click to fire (hold to keep firing); the scroll wheel switches shooters while you aim.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
       ' Figments throw things too: dodge, block, or block right as it lands to send it back. 🔁</p></div>' +
       '<div class="cft-sec"><h4>🛩️ Flying</h4><p class="muted small">' + fly + '</p></div>' +
       '<div class="cft-sec"><h4>Chaos so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
@@ -1364,9 +1386,9 @@ function create(G, root) {
         '<small>Every mission you finish switches on the next crazy thing below. The map never shows more than ' + v.cap + ' missions, so you always know what to do next.</small></div>';
     return head + '<div class="cft-sec"><h4>🤪 The crazy list</h4>' + v.wild.map(w => '<div class="cft-li ' + (w.on ? '' : 'locked') + '"><span>' + (w.on ? w.e : w.next ? '⏭️' : '🔒') + '</span><div><b>' + esc(w.n) + (w.next ? ' · after your next mission' : '') + '</b><small>' + esc(w.on || w.next ? w.d : '???') + '</small></div></div>').join('') + '</div>' +
       '<div class="cft-sec"><h4>🎒 Ammo and powers</h4><div class="cft-grid2">' +
-      '<div class="cft-mini"><small>🎯 Ammo (ranged weapons)</small><b>' + v.ammo + ' / ' + v.max.ammo + '</b></div><div class="cft-mini"><small>💧 Water power (1)</small><b>' + v.water + ' / ' + v.max.water + '</b></div>' +
-      '<div class="cft-mini"><small>🌩️ Lightning (2)</small><b>' + v.volt + ' / ' + v.max.volt + '</b></div><div class="cft-mini"><small>🧯 Extinguisher (hold 3)</small><b>' + v.foam + '%</b></div></div>' +
-      '<p class="muted small">Ammo crates 🎯 sit around town (orange beams): run for them. Water orbs 💧 and lightning orbs 🌩️ float about; hydrants fill your water (E). Extinguishers 🧯 turn up near fires. Wet figments take double from lightning.</p></div>' +
+      '<div class="cft-mini"><small>🎯 Ammo (distance weapons, 2)</small><b>' + v.ammo + ' / ' + v.max.ammo + '</b></div><div class="cft-mini"><small>🔮 Elemental tokens (1)</small><b>' + v.elem + ' / ' + v.max.elem + '</b></div>' +
+      '<div class="cft-mini"><small>🧯 Extinguisher (tools, 3)</small><b>' + v.foam + '%</b></div></div>' +
+      '<p class="muted small">Ammo crates 🎯 sit around town (orange beams): run for them. Elemental tokens 🔮 float about and pay for any element (💧 ❄️ 🔥 🌩️ 🪨 👻); hydrants give some (E). Extinguishers 🧯 turn up near fires. Wet figments take double from lightning and freeze solid.</p></div>' +
       '<div class="cft-sec"><h4>Your story so far</h4><div class="cft-grid2">' +
       '<div class="cft-mini"><small>🔍 Secrets found</small><b>' + v.secrets + '</b></div><div class="cft-mini"><small>🦖 MEGA figments beaten</small><b>' + v.megas + '</b></div>' +
       '<div class="cft-mini"><small>🔥 Fires put out</small><b>' + v.fires + '</b></div><div class="cft-mini"><small>🦘 Best bounce chain</small><b>' + (save().counters.bestchain || 0) + '</b></div></div>' +

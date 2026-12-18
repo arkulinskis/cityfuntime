@@ -237,3 +237,16 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - **The whole save is put back**: `dreamSnap` copies every key except `DREAM_KEEP` (camp, settings, clock, play time) into `dreamSave` (memory only, `K.dreamBefore()` for tests); `wakeUp` restores it, deletes keys the dream added, then refreshes the colour blocks. `DREAM_KEYS` + `camp.snap` remain only for old saves.
 - **No achievements yet**: cft-rpg `tick` does nothing while dreaming (achievements, discoveries, reputation, rares); cft-ui `U.banner` drops `ach` / `level` / `boro` / `done` banners and "Discovered" ones (`DREAM_QUIET`).
 - **Shooters right away**: `dreamGuns` puts five shooters from cheapest to fanciest on the slot-5 belt and selects slot 5; ammo is endless in the dream (`K.useAmmo`). Tests in camptest.js (`--camp`).
+
+## Six elements, one token (2026-12-18)
+- **Elemental tokens**: `c.elem` replaces the water and lightning charges (an older save's are added together). Tokens come from 🔮 orbs (`D.PICKUPS.elem`), figment drops, storms and hydrants (E). Every element costs one, and lightning is free in a storm. Numbers: `elemMax`, `elemStart`, `elemOrb` in `D.TUNE.camp`.
+- **The elements** (`K.power(kind, down)`, `ELEM_FN`, `ELEM_CD`, list `D.ELEMENTS`):
+  - water `waterBlast` and lightning `zap` work as before.
+  - ice `iceBlast` freezes a figment (`freeze`: a block of ice on it, no moving; a wet one stays frozen longer).
+  - fire `fireBlast` burns: damage every half second in `elemTick`. It melts a frozen figment, and a wet one only sizzles.
+  - earth `earthBurst` throws rocks up under the crosshair. It can't reach flyers and it shatters a frozen figment.
+  - spirit `spiritWave` makes figments run from you (`spookT`, handled in cft-fun's monster tick) and heals you.
+- **New weakness types**: `ice`, `earth`, `spirit` in `D.DMG_TYPES`.
+- **More praise for fires** (`douse`):
+  - each fire out: a streak count (25 s), XP and swagger growing with the streak, a word with the fires left, and a bystander cheering;
+  - the last fire nearby: a "Fire's out!" banner with cash, confetti and up to three fans cheering. The announcer reads it as a generic good-news banner.

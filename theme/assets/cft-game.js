@@ -575,8 +575,8 @@ function mount(root, opts) {
     const m = save.marks, mk = m && m.nav != null ? m.list[m.nav] : null;
     if (!mk) return null;
     const q = xz(mk);
-    if (dist(q, P()) < 12) { const n = m.nav + 1; m.nav = null; dirty(); U.toast('📍 You made it to marker ' + n + '!'); return null; }
-    return { x: q.x, z: q.z, label: 'Marker ' + (m.nav + 1), e: '📍', mark: true };
+    if (dist(q, P()) < 12) { const n = m.nav + 1; m.nav = null; dirty(); U.toast(mk.label ? '📍 You made it: ' + mk.label + '!' : '📍 You made it to marker ' + n + '!'); return null; }
+    return { x: q.x, z: q.z, label: mk.label || 'Marker ' + (m.nav + 1), e: mk.e || '📍', mark: true };
   }
   G.abandon = id => {
     const m = getM(id);
@@ -2376,6 +2376,7 @@ function mount(root, opts) {
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
     if (G.babies) G.babies.tick(dt, paused || rt.busy);
+    if (G.house) G.house.tick(dt, paused || rt.busy);
     rt.promptTimer -= dt;
     if (rt.promptTimer <= 0) { rt.promptTimer = 0.15; rt.interact = (paused || rt.busy) ? null : findInteraction(); U.prompt(rt.interact ? rt.interact.t : null); }
     // goal beam + arrow
@@ -2476,6 +2477,7 @@ function mount(root, opts) {
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
+    if (window.CFTHouse && G.aim) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
     if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
     if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
     if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1
@@ -2498,6 +2500,7 @@ function mount(root, opts) {
       U.loading('Warming up the city...');
       const extra = [];
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
+      if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
       const ms = await W.warmUp(extra, 9000);
       if (!alive) return;
@@ -2549,6 +2552,7 @@ function mount(root, opts) {
       if (G.color) G.color.destroy();
       if (G.stunt) G.stunt.destroy();
       if (G.babies) G.babies.destroy();
+      if (G.house) G.house.destroy();
       if (G.cine) G.cine.destroy();
       if (G.debug) G.debug.destroy();
       cancelAnimationFrame(raf);

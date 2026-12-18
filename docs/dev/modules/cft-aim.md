@@ -167,3 +167,17 @@ Pitfalls:
 - [ ] Input changes mirrored in cft-ui (`SLOT_KEYS`, mouse handlers, hotbar) and the help text.
 - [ ] `CFT_TEST.calm`/`guns` respected for self-spawning things.
 - [ ] Ran `--aim` and `--balance`, `check.py`, `python tools/assets.py`.
+
+## Three sections (2026-12-18)
+- The hotbar has three sections:
+  - `elem` (key 1): the six elements;
+  - `gun` (key 2): the shooter belt;
+  - `tool` (key 3): extinguisher, web grapple, plus tools other modules add with `A.addTool` (cft-house: house gun, telekinesis).
+- `save.aim.slot` is the section, and `save.aim.elem` / `save.aim.tool` the chosen thing. An older save's slot ('water', 'web'...) is turned into its section in `st()`.
+- `A.slot()` still answers the thing in use. `A.section()`, `A.elem()`, `A.tool()` and `A.tools()` are new.
+- Choosing:
+  - `A.select(k)` takes a section or a thing.
+  - Pressing the chosen section's key again steps to its next thing (`A.cycle`).
+  - The scroll wheel walks the section while you aim, or for 2.5 s after choosing, while the strip `[data-hbpick]` (`showPick`) shows the section's choices. Click a choice to take it.
+- `toolHud` writes section 3's count.
+- Tools from other modules plug in through `A.toolUse[k](down)` and `A.toolCount[k]()`.

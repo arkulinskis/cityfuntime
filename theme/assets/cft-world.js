@@ -2070,6 +2070,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
   }
   const bkey = (x, z) => Math.floor(x / BUCKET) * 1e6 + Math.floor(z / BUCKET);
+  const downB = new Set();   // ids of buildings the house gun knocked down (W.smashBuilding)
   function addToBuckets(map, x0, z0, x1, z1, item) {
     for (let i = Math.floor(x0 / BUCKET); i <= Math.floor(x1 / BUCKET); i++)
       for (let j = Math.floor(z0 / BUCKET); j <= Math.floor(z1 / BUCKET); j++) {
@@ -2195,11 +2196,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, cx = 0, cz = 0;
       for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); cx += p[i]; cz += p[i + 1]; }
       const bd = { id: s.tile.k + ':' + s.idx + ':' + bi, p, hs, rings, h: b.h, m: b.m, c: b.c, r: b.r, g: b.g, x0, x1, z0, z1,
-        cx: cx / (p.length / 2), cz: cz / (p.length / 2), area: Math.abs(signedArea(p)) };
+        cx: cx / (p.length / 2), cz: cz / (p.length / 2), area: Math.abs(signedArea(p)), sub: s, si: s.buildings.length };
+      bd.gone = downB.has(bd.id);   // knocked down by the house gun (cft-house.js) and not back yet
       if (b.m < 2.5) {
         addToBuckets(buckets, x0 - 1, z0 - 1, x1 + 1, z1 + 1, bd);
         const top = b.h + (b.g || 0);
-        rasterize(rings, (i, j) => gridSet(hchunks, Float32Array, i, j, top));
+        if (!bd.gone) rasterize(rings, (i, j) => gridSet(hchunks, Float32Array, i, j, top));
       }
       s.buildings.push(bd);
     }
@@ -3038,9 +3040,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     yield;
     const walls = new Geo(true), roofs = new Geo(false);
     const wc = new THREE.Color(), rc = new THREE.Color(), gray = new THREE.Color(0x8c8b88), hsl = {}, gfc = new THREE.Color(), shopfront = new THREE.Color(0x3b3344), ccol = new THREE.Color(), white = new THREE.Color(0xffffff);
+    const bRange = [];   // each building's vertices in the merged walls / roofs (the house gun hides one: W.smashBuilding)
     for (let idx = 0; idx < s.buildings.length; idx++) {
       const b = s.buildings[idx];
       if (due()) yield;
+      const w0 = walls.p.length / 3, r0 = roofs.p.length / 3;
       buildingBase(b);
       const y0 = b.m > 0.5 ? b.base + b.m : b.lo - 0.4, top = b.base + b.h;
       wc.set(cssColor(b.c) || '#b0a490');
@@ -3082,14 +3086,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         roofClutter(roofs, b, top, idx);
       }
       if (b.m > 0.5) roofs.polygon(b.p, b.hs, y0, rc, true);
+      bRange[idx] = [w0, walls.p.length / 3, r0, roofs.p.length / 3];
     }
     yield;
-    for (const [geo, mat] of [[walls, MAT.walls], [roofs, MAT.plain]]) {
+    const bm = { w: null, r: null, range: bRange };
+    for (const [geo, mat, key] of [[walls, MAT.walls, 'w'], [roofs, MAT.plain, 'r']]) {
       if (geo.empty) continue;
       const m = new THREE.Mesh(geo.build(), mat);
       m.castShadow = m.receiveShadow = !LOW;
-      group.add(m);
+      group.add(m); bm[key] = m;
     }
+    group.userData.bm = bm;
+    for (let i = 0; i < s.buildings.length; i++) if (s.buildings[i].gone) hideVerts(bm, i, true, false);
     yield;
     const gm2 = graffitiMesh(s);   // graffiti on about one building in ten
     if (gm2) group.add(gm2);
@@ -3901,7 +3909,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (!list) return hit;
       let moved = false;
       for (const b of list) {
-        if (pos.x < b.x0 - R || pos.x > b.x1 + R || pos.z < b.z0 - R || pos.z > b.z1 + R) continue;
+        if (b.gone || pos.x < b.x0 - R || pos.x > b.x1 + R || pos.z < b.z0 - R || pos.z > b.z1 + R) continue;
         if (footY != null && b.base != null && footY > roofTop(b, pos.x, pos.z) - 0.45) continue;
         let inside = false, best = Infinity, bx = 0, bz = 0;
         for (const p of b.rings) {
@@ -3943,7 +3951,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const list = buckets.get(bkey(x, z));
     if (!list) return null;
     for (const b of list) {
-      if (b.base == null || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+      if (b.base == null || b.gone || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
       if (inRings(b.rings, x, z)) return roofTop(b, x, z);
     }
     return null;
@@ -4107,7 +4115,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     terrain: () => ({ on: !terr.off && terr.h0 != null, off: terr.off, h0: terr.h0, exag: EXAG, grid: GS, tiles: terr.tiles.size, inflight: terr.inflight }),
     terrainReady: s => terrainReady(s), to15: (x, z) => to15(x, z),
     terrainTiles: () => terr.tiles,
-    inside: (x, z) => (buckets.get(bkey(x, z)) || []).some(b => b.m < 2.5 && inRings(b.rings, x, z)), subs: () => allSubs, tiles: () => tiles });
+    inside: (x, z) => (buckets.get(bkey(x, z)) || []).some(b => b.m < 2.5 && !b.gone && inRings(b.rings, x, z)), subs: () => allSubs, tiles: () => tiles });
   // Off the car lanes (2026-12-18, the user: "the car road should not have objects spawning on it, other than cars"):
   // a spot on or touching a lane moves out to the pavement beside the nearest car street, on the side it was on (the
   // other side if that is a wall). null when there is no open pavement there.
@@ -6688,6 +6696,67 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const aimDirV = new THREE.Vector3();
   // Along a ray (the sight): the first building or ground it meets within maxD. {x, y, z, d, kind: 'wall' | 'ground'} or null.
   // Steps 0.5 m, then halves the last step, so the point sits on the wall (good enough for a web to stick to).
+  // ---------------------------------------------------------------- knocking buildings down (2026-12-18, the house gun: cft-house.js)
+  // A building is part of its block's merged walls + roofs, so knocking one down folds its vertices to one point under the
+  // ground (only its slice of the buffer is sent to the GPU again) and putting it back copies them back. While it is down
+  // (b.gone) nothing collides with it, roofs and the web ignore it and the height grid forgets it; it is remembered by id,
+  // so a block rebuilt meanwhile stays knocked down. A reload brings everything back (nothing is saved).
+  function hideVerts(bm, idx, on, upload) {
+    const rg = bm && bm.range[idx];
+    if (!rg) return;
+    for (const [mesh, a, z] of [[bm.w, rg[0], rg[1]], [bm.r, rg[2], rg[3]]]) {
+      if (!mesh || z <= a) continue;
+      const attr = mesh.geometry.attributes.position, arr = attr.array, saved = mesh.userData.saved || (mesh.userData.saved = new Map());
+      if (on) {
+        if (saved.has(idx)) continue;
+        saved.set(idx, arr.slice(a * 3, z * 3));
+        const x = arr[a * 3], zz = arr[a * 3 + 2];
+        for (let i = a * 3; i < z * 3; i += 3) { arr[i] = x; arr[i + 1] = -999; arr[i + 2] = zz; }
+      } else {
+        const sv = saved.get(idx);
+        if (!sv) continue;
+        arr.set(sv, a * 3); saved.delete(idx);
+      }
+      if (upload) {
+        const u = attr.updateRange;
+        if (u.count < 0) { u.offset = a * 3; u.count = (z - a) * 3; }
+        else { const e = Math.max(u.offset + u.count, z * 3); u.offset = Math.min(u.offset, a * 3); u.count = e - u.offset; }
+        attr.needsUpdate = true;
+      }
+    }
+  }
+  function reHeight(b) {   // the height grid under b: cleared, then every standing neighbour drawn back in
+    rasterize(b.rings, (i, j) => { const k = ckey(i, j), a = hchunks.get(k); if (a) a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = 0; });
+    const seen = new Set();
+    for (let x = b.x0 - 2; x <= b.x1 + 2; x += BUCKET * 0.5) for (let z = b.z0 - 2; z <= b.z1 + 2; z += BUCKET * 0.5) {
+      for (const o of buckets.get(bkey(x, z)) || []) {
+        if (o.gone || o.m >= 2.5 || seen.has(o) || o.x1 < b.x0 - 1 || o.x0 > b.x1 + 1 || o.z1 < b.z0 - 1 || o.z0 > b.z1 + 1) continue;
+        seen.add(o); const top = o.h + (o.g || 0);
+        rasterize(o.rings, (i, j) => gridSet(hchunks, Float32Array, i, j, top));
+      }
+    }
+  }
+  W.smashBuilding = function (b, on) {
+    if (!b || !!b.gone === !!on) return false;
+    b.gone = !!on;
+    if (on) downB.add(b.id); else downB.delete(b.id);
+    if (b.sub && b.sub.group) hideVerts(b.sub.group.userData.bm, b.si, !!on, true);
+    if (b.m < 2.5) reHeight(b);
+    return true;
+  };
+  W.smashedCount = () => downB.size;
+  // the standing building whose footprint holds (x, z) (or is nearest within r), and every one within r of (x, z), nearest first
+  W.buildingAt = function (x, z, r) {
+    const list = W.standingNear(x, z, r || 0.01);
+    for (const b of list) if (inRings(b.rings, x, z)) return b;
+    return r ? list[0] || null : null;
+  };
+  W.standingNear = function (x, z, r) {   // (not W.buildingsNear: that one lists every registered building, built or not)
+    const out = new Set();
+    for (let qx = x - r - BUCKET; qx <= x + r + BUCKET; qx += BUCKET) for (let qz = z - r - BUCKET; qz <= z + r + BUCKET; qz += BUCKET)
+      for (const b of buckets.get(bkey(qx, qz)) || []) if (!b.gone && b.m < 2.5 && b.sub && b.sub.group && Math.max(b.x0 - x, x - b.x1, 0) ** 2 + Math.max(b.z0 - z, z - b.z1, 0) ** 2 <= r * r) out.add(b);
+    return [...out].sort((a, c) => Math.hypot(a.cx - x, a.cz - z) - Math.hypot(c.cx - x, c.cz - z));
+  };
   W.rayCast = function (ox, oy, oz, dx, dy, dz, maxD, from) {
     const hitAt = (x, y, z) => { const rf = roofAt(x, z); if (rf != null && y < rf) return 'wall'; if (y < surfaceAt(x, z, y + 0.5)) return 'ground'; return null; };
     let prev = from || 0;
