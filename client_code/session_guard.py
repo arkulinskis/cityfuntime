@@ -14,6 +14,8 @@ next server call then fails, and Anvil's default answer is a "Session expired, r
 startup.py calls session_guard.start() first. A second expiry within LOOP_MS of a reload falls back to Anvil's own box
 (no reload loops). Tests: window.__sg (tools/ui/session.js).
 """
+import time
+
 import anvil
 import anvil.js
 import anvil.server
@@ -30,7 +32,7 @@ _s: dict = {"on": False, "reloading": False, "away_since": 0, "last_touch": 0, "
 
 
 def _now():
-    return float(window.Date.now())
+    return time.time() * 1000.0  # plain Python clock: no JS call on every click
 
 
 def _store(name, value=None, remove=False):
@@ -180,21 +182,28 @@ def check_now():
 
 
 def _back(event=None):
-    """The person is back (tab visible, window focused or a click/key): check if they were gone long enough."""
-    now = _now()
-    away = _s["away_since"]
-    idle = now - (_s["last_touch"] or now)
-    _s["away_since"] = 0
-    _s["last_touch"] = now
-    if (away and now - away >= IDLE_MS) or idle >= IDLE_MS:
-        check_now()
+    """The person is back (tab visible, window focused or a click/key): check if they were gone long enough.
+    Runs on every click and key press, so it never raises (a game frame mid-update once made it throw)."""
+    try:
+        now = _now()
+        away = _s["away_since"]
+        idle = now - (_s["last_touch"] or now)
+        _s["away_since"] = 0
+        _s["last_touch"] = now
+        if (away and now - away >= IDLE_MS) or idle >= IDLE_MS:
+            check_now()
+    except Exception:
+        pass
 
 
-def _on_visibility(event):
-    if window.document.visibilityState == "hidden":
-        _s["away_since"] = _now()
-    else:
-        _back()
+def _on_visibility(event=None):
+    try:
+        if window.document.visibilityState == "hidden":
+            _s["away_since"] = _now()
+        else:
+            _back()
+    except Exception:
+        pass
 
 
 def start():
