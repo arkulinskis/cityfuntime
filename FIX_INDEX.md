@@ -190,3 +190,6 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | `python -I tools/ui_test.py` | the Anvil pages in Docker | ~5 min |
 
 A tiny text or number change: content_check + check.py is enough; a behaviour change: the matching game_test flag.
+| Baby minions (Little Hero App kids who fight for you) | "baby too slow", "make a baby never lights up", "babies too strong" | cft-babies `tick` `targetFor` `hit` `animate`, cft-fun `sweetMenu` (the 👶 option), cft-ui `babySquad`; models `tools/babies/bake.mjs` -> babies.glb | `LOVE_NEED`, `MAX_FOLLOW`, 0.55 in `hit` | by hand |
+| Enemy under-glow | "glow too red", "lights too strong" | cft-fun `foeGlow` `foeLightTick` (2 shared red point lights on the nearest figments) | intensity in `foeLightTick` | by hand |
+| Footsteps, jump, landing sounds | "steps too loud" | cft-game `soft` `feet` (G.sfx.feet), called from cft-world updatePlayer (`W.feet`) | volumes in `feet` | by hand |

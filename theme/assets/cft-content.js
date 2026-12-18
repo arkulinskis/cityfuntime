@@ -1604,8 +1604,8 @@ D.KINDS.hardware.sells.push('w_potato', 'w_gnome', 'jetpack');
 Object.assign(D.MONSTERS, {
   spitter: { n: 'Spitball gremlin', e: '🤢', hp: 2.5, speed: 3.6, atk: 4, steal: [0, 0], coins: [4, 7], xp: 20, w: 6, ranged: { r: 15, cd: [1.8, 2.8], proj: 'spit', dmg: 5, speed: 17 } },
   tomato: { n: 'Tomato tosser', e: '🍅', hp: 3, speed: 3.2, atk: 5, steal: [0, 0], coins: [5, 8], xp: 24, w: 5, ranged: { r: 18, cd: [2.2, 3.2], proj: 'tomato', dmg: 6, speed: 14, lob: true } },
-  gull: { n: 'Seagull sniper', e: '🕊️', hp: 2, speed: 6.2, atk: 4, steal: [1, 3], coins: [4, 7], xp: 22, w: 5, fly: 5.5, ranged: { r: 14, cd: [2.0, 3.0], proj: 'poop', dmg: 3, drop: true } },
-  wifi: { n: 'Wi-Fi wraith', e: '📶', hp: 3.5, speed: 3.4, atk: 5, steal: [0, 0], coins: [6, 9], xp: 28, w: 3, night: true, fly: 3.2, ranged: { r: 20, cd: [2.5, 3.5], proj: 'lag', dmg: 5, speed: 22, slow: 2.5 } },
+  gull: { n: 'Seagull sniper', e: '🕊️', hp: 2, speed: 6.2, atk: 4, steal: [1, 3], coins: [4, 7], xp: 22, w: 5, fly: 3.6, ranged: { r: 14, cd: [2.0, 3.0], proj: 'poop', dmg: 3, drop: true } },
+  wifi: { n: 'Wi-Fi wraith', e: '📶', hp: 3.5, speed: 3.4, atk: 5, steal: [0, 0], coins: [6, 9], xp: 28, w: 3, night: true, fly: 2.8, ranged: { r: 20, cd: [2.5, 3.5], proj: 'lag', dmg: 5, speed: 22, slow: 2.5 } },
 });
 Object.assign(D.CITY_MONSTERS.montreal, { spitter: 'Slush Spitter', tomato: 'Marché Tomato', gull: 'Old Port Gull', wifi: 'Dépanneur Wi-Fi Wraith' });
 Object.assign(D.CITY_MONSTERS.newyork, { spitter: 'Hot-Dog Cart Spitter', tomato: 'Broadway Tomato', gull: 'Coney Island Gull', wifi: 'Free-Wi-Fi Wraith' });

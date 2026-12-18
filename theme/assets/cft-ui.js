@@ -54,6 +54,12 @@ function create(G, root) {
       <!-- the four corners (2026-11-18, the user: "all info in the 4 corners, nothing in the middle column or the middle row";
            the map back in the bottom left): top right = where/when, mayhem, boss + foe bars, the feed -->
       <div class="cft-tr">
+        <!-- the minimap lives top right since 2026-12-18 (the user: "more space for mobile play": the bottom left is the thumb's) -->
+        <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
+          <canvas class="cft-mm" data-mm></canvas><span data-mmzoom></span>
+          <button type="button" class="cft-mmb cft-mmz" data-mmz title="Zoom the minimap" aria-label="Zoom the minimap">±</button>
+          <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
+        </div>
         <div class="cft-tc"><div class="cft-where"><div class="cft-clock" data-clock></div><div class="cft-boro" data-boro hidden title="The borough you're in: each one has its own colours, banners and road lines"><i></i><b></b></div></div><div class="cft-street" data-street></div><button type="button" class="cft-colour" data-colour hidden aria-label="Colour in this block"><span data-colourtext></span><span class="cft-cbars" aria-hidden="true"><i><b data-cbar></b></i><i><b data-cbar></b></i><i><b data-cbar></b></i></span></button></div>
         <div class="cft-boss" data-boss hidden><b data-bossname></b><div class="cft-bar boss"><i data-bossbar></i></div><small data-bosshint></small></div>
         <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
@@ -61,11 +67,6 @@ function create(G, root) {
       </div>
       <div class="cft-bl">
         <div class="cft-timer" data-timer hidden></div>
-        <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
-          <canvas class="cft-mm" data-mm></canvas><span data-mmzoom></span>
-          <button type="button" class="cft-mmb cft-mmz" data-mmz title="Zoom the minimap" aria-label="Zoom the minimap">±</button>
-          <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
-        </div>
       </div>
       <div class="cft-br">
         <button class="cft-act" data-act type="button" hidden><kbd>E</kbd><span data-acttext></span></button>
@@ -360,13 +361,13 @@ function create(G, root) {
       const sp = c ? speakerOf(o.text || '', o.who) : { e: '', name: o.title || '', text: o.text || '' };
       const ov = overlay('<div class="cft-card cft-choose">' + (c ? '<div class="cft-choose-head">' + portrait(c.e) + '<b>' + esc(c.n) + '</b></div>' : (o.title ? '<h3>' + esc(o.title) + '</h3>' : '')) +
         '<p>' + esc(c ? sp.text : o.text).replace(/\n/g, '<br>') + '</p><div class="cft-opts">' +
-        o.opts.map((x, k) => '<button type="button" class="cft-opt" data-k="' + k + '"><kbd>' + (k + 1) + '</kbd>' + esc(x.t) + '</button>').join('') + '</div></div>', 'cft-center', { dismiss: true, onclose: () => finish(null) });
+        o.opts.map((x, k) => '<button type="button" class="cft-opt' + (x.off ? ' off' : '') + '" data-k="' + k + '"' + (x.off ? ' aria-disabled="true"' : '') + '><kbd>' + (k + 1) + '</kbd>' + esc(x.t) + '</button>').join('') + '</div></div>', 'cft-center', { dismiss: true, onclose: () => finish(null) });
       let done = false;
       function finish(v) { if (done) return; done = true; document.removeEventListener('keydown', key, true); ov.close(); resolve(v); }
-      ov.el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) finish(o.opts[+b.dataset.k].v); });
+      ov.el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && !o.opts[+b.dataset.k].off) finish(o.opts[+b.dataset.k].v); });   // grey options (off) can't be picked
       function key(e) {
         if (stack[stack.length - 1] !== ov) return;
-        if (/^Digit[1-9]$/.test(e.code)) { const x = o.opts[+e.code.slice(5) - 1]; if (x) { e.preventDefault(); e.stopPropagation(); finish(x.v); } }
+        if (/^Digit[1-9]$/.test(e.code)) { const x = o.opts[+e.code.slice(5) - 1]; if (x && !x.off) { e.preventDefault(); e.stopPropagation(); finish(x.v); } }
         if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); }
       }
       document.addEventListener('keydown', key, true);
@@ -919,6 +920,7 @@ function create(G, root) {
     if (G.camp) G.camp.markers(markers);
     if (G.wild) G.wild.markers(markers);
     if (G.stunt) G.stunt.markers(markers);
+    if (G.babies) G.babies.markers(markers);
     if (G.aim && G.aim.markers) G.aim.markers(markers);   // shooters lying around town
     const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
     if (ms) ms.list.forEach((m, i) => { const q = G.xz(m), on = ms.nav === i; markers.push({ x: q.x, z: q.z, color: on ? '#ff3d8b' : '#2bb3a3', r: on ? 8.5 : 7, letter: String(i + 1), ring: '#fff', edge: on, line: on, mark: i }); });
@@ -1177,7 +1179,7 @@ function create(G, root) {
   VIEWS.me = function () {
     const s = save(), lv = G.level(), a = G.xpAt(lv), b = G.xpAt(lv + 1), sum = window.CFTGame.summary(s);
     const eq = D.WEAR_SLOTS.map(x => { const w = G.wornIn(x.id); return '<button type="button" class="cft-slot' + (w ? '' : ' empty') + '" data-act="wardrobe" data-id="' + x.id + '"><span>' + (w ? w.e : x.e) + '</span><small>' + esc(w ? w.n : x.n) + '</small></button>'; }).join('');
-    return '<div class="cft-me"><div class="cft-me-h"><button type="button" class="cft-face big" data-act="look" title="Change your look" aria-label="Change your look">🪞</button><div><b>' + esc(s.name) + (s.rpg && s.rpg.title ? ' <small class="cft-title">' + esc(s.rpg.title) + '</small>' : '') + '</b><span>Level ' + lv + ' · ' + (s.xp - a) + ' / ' + (b - a) + ' XP</span>' + bar(s.xp - a, b - a, 'xp') + '</div></div>' +
+    return '<div class="cft-mepage"><div class="cft-me-h"><button type="button" class="cft-face big" data-act="look" title="Change your look" aria-label="Change your look">🪞</button><div><b>' + esc(s.name) + (s.rpg && s.rpg.title ? ' <small class="cft-title">' + esc(s.rpg.title) + '</small>' : '') + '</b><span>Level ' + lv + ' · ' + (s.xp - a) + ' / ' + (b - a) + ' XP</span>' + bar(s.xp - a, b - a, 'xp') + '</div></div>' +
       '<div class="cft-grid2"><div class="cft-mini"><small>Cash</small><b>' + G.fmt$(s.money) + '</b></div><div class="cft-mini"><small>Net worth</small><b>' + G.fmt$(sum.worth) + '</b></div>' +
       '<div class="cft-mini"><small>⚡ Energy</small><b>' + Math.round(s.energy) + ' / ' + G.maxEnergy() + '</b></div><div class="cft-mini"><small>😊 Happiness</small><b>' + Math.round(s.happy) + '% → ' + Math.round(G.happyTarget()) + '%</b></div></div>' +
       '<div class="cft-sec"><h4>Stats</h4>' + D.STATS.map(st => { const v = G.stat(st.id); return '<div class="cft-stat"><span>' + st.e + '</span><div><b>' + st.name + ' ' + Math.floor(v) + '</b><small>' + esc(st.blurb) + '</small>' + bar(v % 1 || (v >= 1 ? 0 : 0), 1, 'st') + '</div></div>'; }).join('') + '</div>' +
@@ -1267,6 +1269,15 @@ function create(G, root) {
         return '<div class="cft-li"><span>' + (t.own ? '🏳️‍🌈' : c.e) + '</span><div><b>' + esc(t.name) + '</b><small>' + (t.own ? 'Yours · +' + G.fmt$(15 + 10 * G.turfRing(id)) + '/h' + (t.rival != null ? ' · 🚨 rival tag!' : '') : esc(c.n) + ' · ' + n + '/4 tagged · needs 🔥' + G.turfNeed(id) + ' · ' + { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' }[c.ch]) + '</small></div></div>'; }).join('') +
       (ids.length ? '' : '<p class="muted">Walk around to discover blocks.</p>');
   };
+  // Baby squad (cft-babies.js, 2026-12-18): every baby you had with a sweetheart; up to three walk with you
+  function babySquad() {
+    if (!G.babies) return '';
+    const list = G.babies.list(), on = list.filter(b => b.follow).length;
+    return '<div class="cft-sec"><h4>👶 Baby squad (' + on + ' / ' + G.babies.MAX_FOLLOW + ' with you)</h4>' + (list.length ? list.map(b =>
+      '<div class="cft-li"><span>👶</span><div><b>' + esc(b.name) + '</b><small>With ' + esc(b.fromName || 'a sweetheart') + ' · born day ' + b.born + ' · can\'t be hurt, bonks figments for you</small></div>' +
+      '<button type="button" class="cft-btn sm' + (b.follow ? ' primary' : '') + '" data-act="babyfollow" data-id="' + b.id + '">' + (b.follow ? 'With you' : 'At home') + '</button></div>').join('')
+      : '<p class="muted small">No babies yet. A sweetheart whose love reaches ' + G.babies.LOVE_NEED + ' can have one with you (one each): talk to them (E).</p>') + '</div>';
+  }
   VIEWS.street = function () {
     if (!G.fun) return '<div class="cft-empty">👑<p>The street is still waking up.</p></div>';
     const s = save(), v = G.fun.summary(), w = v.weapon;
@@ -1281,6 +1292,7 @@ function create(G, root) {
       (v.crushes.length ? v.crushes.map(c => '<div class="cft-li"><span>💕</span><div><b>' + esc(c.name) + ' ' + hearts(c.love) + '</b><small>' + c.dist + ' m away · ' + (c.seen > 1 ? 'misses you (' + c.seen + ' days)' : 'saw you ' + (c.seen ? 'yesterday' : 'today')) + '</small>' + bar(c.love, 100, 'rel') + '</div>' +
         '<button type="button" class="cft-btn sm" data-act="findcrush" data-id="' + c.id + '">🎯</button></div>').join('')
         : '<p class="muted">Nobody yet. Walk up to a stranger, press E and try a pick-up line. Charm and style help.</p>') + '</div>' +
+      babySquad() +
       '<div class="cft-sec"><h4>👾 Monsters · ' + esc(v.monsterTitle || 'Not a bonker yet') + '</h4><div class="cft-li"><span>' + w.e + '</span><div><b>' + esc(w.n) + '</b><small>Bonk ' + w.dmg + ' · reach ' + w.reach + ' m' + (w.ranged ? ' · ranged' : '') + ' · press F</small></div></div>' +
       (weapons.length > 1 || (weapons.length === 1 && s.equip.weapon !== weapons[0]) ? '<div class="cft-chips">' + weapons.map(k => '<button type="button" class="cft-chipb ' + (s.equip.weapon === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</button>').join('') + '</div>' : '') +
       '<p class="muted small">' + (v.night ? '🌙 It\'s night: ' + v.monstersOut + ' out there right now.' : '☀️ They come out after 21:30. Bakeries, toy shops and joke shops sell things to bonk with.') + '</p></div>' +
@@ -1449,6 +1461,7 @@ function create(G, root) {
     const s = save(), id = b.dataset.id, act = b.dataset.act;
     switch (act) {
       case 'track': G.track(id); U.refreshPhone(); break;
+      case 'babyfollow': if (G.babies) { G.babies.toggle(id); U.refreshPhone(); } break;
       case 'mapsize': U.mapSize(id); U.refreshPhone(); break;
       case 'abandon': if (await U.confirm('Drop "' + G.getM(id).title + '"? You can pick it up again later.', 'Drop it')) { G.abandon(id); U.refreshPhone(); } break;
       case 'goto': { const m = G.getM(id), sp = G.spotOf(m.giver, m.at); s.track = null; phoneOv.close(); U.toast('🎯 ' + D.CAST[m.giver].n + ' is at ' + (sp ? sp.name : 'their spot') + '. Follow the arrow!'); G.rt.pinGoal = sp; break; }

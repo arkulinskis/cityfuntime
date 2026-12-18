@@ -4895,6 +4895,21 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return o;
   }
   const _frus = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 1.6), _gp = new THREE.Vector3();
+  // The hairdo lags behind the head: a little spring driven by how you move (models and, since 2026-12-18, your own built
+  // figure: the user asked for hair that moves very slightly when moving). st keeps the spring's state; p = world position.
+  function hairSpring(u, st, p, dt) {
+    const k = 1 / Math.max(dt, 0.004), first = st.lx == null;
+    const vx = first ? 0 : (p.x - st.lx) * k, vz = first ? 0 : (p.z - st.lz) * k, vy = first ? 0 : (p.y - st.ly) * k;
+    st.lx = p.x; st.ly = p.y; st.lz = p.z;
+    const yaw = u.face0 != null ? u.face0 : 0, turn = st.ly0 == null ? 0 : Math.atan2(Math.sin(yaw - st.ly0), Math.cos(yaw - st.ly0)) * k; st.ly0 = yaw;
+    const sp = Math.min(9, Math.hypot(vx, vz)), h = Math.min(dt, 0.04);
+    const tx = Math.min(0.2, sp * 0.018) + Math.max(-0.15, Math.min(0.15, vy * 0.015)) + Math.sin((u.phase || 0) * 2) * Math.min(0.04, sp * 0.008);
+    const tz = Math.max(-0.08, Math.min(0.08, -turn * 0.02)) + Math.sin(u.phase || 0) * Math.min(0.04, sp * 0.01);
+    st.hv = (st.hv || 0) + ((tx - (st.hx || 0)) * 120 - (st.hv || 0) * 9) * h; st.hx = Math.max(-0.3, Math.min(0.35, (st.hx || 0) + st.hv * h));
+    st.zv = (st.zv || 0) + ((tz - (st.hz || 0)) * 90 - (st.zv || 0) * 8) * h; st.hz = Math.max(-0.12, Math.min(0.12, (st.hz || 0) + st.zv * h));
+    u.hair.rotation.x = st.hx; u.hair.rotation.z = st.hz;
+  }
+  const _hp = new THREE.Vector3();
   function syncModels(dt) {
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -4919,13 +4934,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const bp = u.body.position;
       const bk = m.k * (m.leg || 1);
       B.Hips.position.set(m.hip.x + bp.x * bk, m.hip.y + bp.y * bk, m.hip.z + bp.z * bk);
-      if (u.hair) { // the hairdo lags behind the head: a little spring driven by how you move
-        const vx = m.lx == null ? 0 : (_gp.x - m.lx) / Math.max(dt, 0.004), vz = m.lx == null ? 0 : (_gp.z - m.lz) / Math.max(dt, 0.004), vy = m.lx == null ? 0 : (_gp.y - m.ly) / Math.max(dt, 0.004);
-        m.lx = _gp.x; m.ly = _gp.y; m.lz = _gp.z;
-        const sp = Math.min(9, Math.hypot(vx, vz)), tx = Math.min(0.3, sp * 0.022) + Math.max(-0.2, Math.min(0.2, vy * 0.02)) + Math.sin((u.phase || 0) * 2) * Math.min(0.05, sp * 0.01), h = Math.min(dt, 0.04);
-        m.hv = (m.hv || 0) + ((tx - (m.hx || 0)) * 120 - (m.hv || 0) * 9) * h; m.hx = Math.max(-0.4, Math.min(0.45, (m.hx || 0) + m.hv * h));
-        u.hair.rotation.x = m.hx; u.hair.rotation.z = Math.sin((u.phase || 0)) * Math.min(0.05, sp * 0.012);
-      }
+      if (u.hair) hairSpring(u, m, _gp, dt);
       if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - (u.mouthOpen || 0) * 0.27);
       m.blinkT -= dt;
       if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = 2.5 + Math.random() * 4; }
@@ -5742,6 +5751,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     body = look && !look.model ? W.realPerson(look, 'player') : W.person(look);   // your own look = the closest realistic townsperson
     avatar.add(body);
     body.traverse(o => { if (o.isMesh) o.castShadow = !LOW; });
+    // you are never drawn twice (2026-12-18, the user saw the low-poly figure first, then the realistic one): while your
+    // realistic model loads, nothing is shown; the built figure only comes back if the model can't load (8 s at most)
+    const u0 = body.userData;
+    if (u0.modelId && !u0.model && W.modelsOn() && castSrc[u0.modelId] !== 'fail') {
+      const b = body, t0 = performance.now(); b.visible = false;
+      const wait = () => { if (body !== b) return; if (u0.model || castSrc[u0.modelId] === 'fail' || performance.now() - t0 > 8000) { b.visible = true; return; } setTimeout(wait, 80); };
+      wait();
+    }
     applyRidePose();
     holdWeapon();
   };
@@ -6143,9 +6160,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (W.onDodge) W.onDodge();
       }
       if (ctl && input.jump && ride.jump > 0) {
-        if (player.grounded) { player.vy = ride.jump; player.grounded = false; player.jumps = 1; }
+        if (player.grounded) { player.vy = ride.jump; player.grounded = false; player.jumps = 1; if (W.feet && ride.mode === 'foot') W.feet('jump'); }
         else if ((player.jumps || 0) < 2) { // a second jump in the air
-          player.vy = ride.jump * 0.92; player.jumps = 2;
+          player.vy = ride.jump * 0.92; player.jumps = 2; if (W.feet && ride.mode === 'foot') W.feet('jump2');
           W.burst(player.pos.x, player.pos.y + 0.2, player.pos.z, '💨', 4, { up: 0.5, spread: 1.6, size: 0.5, life: 0.5 });
           if (W.onJump2) W.onJump2();
         }
@@ -6195,6 +6212,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (player.pos.y <= gy || (player.grounded && player.vy <= 0 && player.pos.y - gy < 0.35 + hs0 * dt * 2)) { player.pos.y = gy; player.vy = 0; player.grounded = true; }
       else player.grounded = false;
       if (player.climb && player.grounded && player.vy <= 0) player.climb = null;
+      if (wasAir && player.grounded && W.feet && ride.mode === 'foot' && (player.fell || 0) > 0.18) W.feet('land', Math.min(1, (player.fell || 0) / 1.2));
       if (wasAir && player.grounded) { player.jumps = 0; player.chain = 0; if (player.fell > 0.45) W.burst(player.pos.x, gy + 0.1, player.pos.z, '💨', 3, { up: 0.3, spread: 2, size: 0.45, life: 0.45 }); player.fell = 0; }
       if (!player.grounded) player.fell = (player.fell || 0) + dt;
       const tilt = ride.mode === 'ride' && player.grounded ? Math.atan(slopeAlong(-Math.sin(player.face), -Math.cos(player.face))) : 0;
@@ -6208,6 +6226,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     input.jump = false;
     const moved = Math.hypot(player.pos.x - sx, player.pos.z - sz);
     if (moved < 5) { player.moved += moved; if (!ride.kind) player.footMoved += moved; }
+    // footsteps (2026-12-18): one soft tap per stride on foot, on the ground (the sound itself: cft-game W.feet)
+    if (moved < 5 && !ride.kind && player.grounded && !player.climb && W.feet) {
+      player.stepAcc = (player.stepAcc || 0) + moved;
+      const stride = Math.max(1.1, Math.min(4, player.speed * 0.27));
+      if (player.stepAcc > stride) { player.stepAcc = 0; W.feet(player.running ? 'run' : 'step'); }
+    } else if (!player.grounded) player.stepAcc = 0.6;
     // pose
     if (body) {
       const k = ride.kind;
@@ -6901,6 +6925,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const m of (o.userData && o.userData.flashMats) || []) m.dispose();   // the hit-flash copies (W.hitFlash)
   }
   W.removeObj = removeObj;
+  W.keepGeo = g => { SHARED.add(g); return g; };   // a geometry many objects share: removeObj leaves it alone
 
   // Traffic lights in 3D: a pole and a three-lamp head for every road into the corner, plus zebra crossings.
   const SIG_COL = [[0xff3b30, 0x3a1210], [0xffc21f, 0x3a2c0a], [0x35e06a, 0x0d3318]].map(p => p.map(h => new THREE.Color(h)));
@@ -7524,6 +7549,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!LOW) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
     if (live) { const now = performance.now(); if (gov.last) perfTick((now - gov.last) / 1000); gov.last = now; }
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
+    if (body && body.userData.hair && !body.userData.model) {   // your own built figure's hair sways too (one figure: free)
+      const now = performance.now(), u = body.userData; u.hst = u.hst || {};
+      hairSpring(u, u.hst, body.getWorldPosition(_hp), Math.min(0.1, u.hst.t ? (now - u.hst.t) / 1000 : 0.016)); u.hst.t = now;
+    }
     if (!POST) { renderer.render(scene, camera); return; }
     POST.render(scene, camera);
   }

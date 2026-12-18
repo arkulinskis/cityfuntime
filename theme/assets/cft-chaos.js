@@ -404,7 +404,7 @@ function attach(G, api) {
       if (G.camp && !s.hit.has('mega') && G.camp.shotHit(s, o)) { s.hit.add('mega'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       for (const m of F.monsters) {
         if (m.dead || s.hit.has(m)) continue;
-        const r = m.r + 0.55, my = monY(m), hh = (m.obj.userData.h || 1) * (m.obj.userData.size || 1) * 0.6 + 0.5;
+        const big = m.def.fly || m.def.ranged ? 0.35 : 0, r = m.r + 0.55 + big, my = monY(m), hh = (m.obj.userData.h || 1) * (m.obj.userData.size || 1) * 0.6 + 0.5 + big;   // small shooters and fliers: a fairer hit box
         if (Math.hypot(m.x - o.x, m.z - o.z) > r || Math.abs(my - o.y) > hh) continue;
         if (s.w.splash) { impact(s); done = true; break; }
         const sp = Math.hypot(s.vx, s.vz) || 1;
@@ -444,6 +444,9 @@ function attach(G, api) {
     const k = Math.min(d, sp * dt), e = { x: m.x + dx / d * k, z: m.z + dz / d * k };
     if (!m.def.fly) W.collide(e, m.r);
     m.x = e.x; m.z = e.z;
+    // the body goes where the figment is (2026-12-18: shooters moved their hit box but not their model, so a tomato
+    // tosser or a gull you could see was not where your bonks and shots landed: "untouchable")
+    m.obj.position.x = m.x; m.obj.position.z = m.z; if (!m.def.fly) m.obj.position.y = W.standAt(m.x, m.z);
     const want = Math.atan2(-dx, -dz); m.obj.rotation.y += Math.atan2(Math.sin(want - m.obj.rotation.y), Math.cos(want - m.obj.rotation.y)) * Math.min(1, dt * 8);
   }
   function aimTele(m, on) {
@@ -468,7 +471,7 @@ function attach(G, api) {
     }
     let sp = m.def.speed;
     if (m.def.fly) { // circle over you, a little behind
-      const a = G.rt.t * 0.6 + (m.born || 0), tx = p.x + Math.cos(a) * 4.5, tz = p.z + Math.sin(a) * 4.5;
+      const a = G.rt.t * 0.6 + (m.born || 0), tx = p.x + Math.cos(a) * 3.2, tz = p.z + Math.sin(a) * 3.2;   // close enough to bonk (was 4.5)
       walkTo(m, tx, tz, sp, dt);
     } else if (d > R.r * 0.8) walkTo(m, p.x, p.z, sp, dt);
     else if (d < R.r * 0.4) { sp *= 0.8; walkTo(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt); }   // keep their distance

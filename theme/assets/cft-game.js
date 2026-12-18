@@ -169,7 +169,34 @@ function mount(root, opts) {
       });
     } catch (e) { /* no audio */ }
   }
+  // Footsteps, jumps and landings (2026-12-18, the user: "small sounds ... very gentle and not intrusive at all"): short
+  // bursts of soft, low-passed noise, quieter than everything else, a little different every time.
+  let noiseBuf = null;
+  function soft(len, freq, vol, sweep, q) {
+    if (!save || !save.settings.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') return;
+      if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const t = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = noiseBuf; src.playbackRate.value = 0.8 + Math.random() * 0.4;
+      f.type = sweep ? 'bandpass' : 'lowpass'; f.Q.value = q || 0.7;
+      f.frequency.setValueAtTime(freq, t); if (sweep) f.frequency.exponentialRampToValueAtTime(freq * sweep, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.012, len * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(f); f.connect(g); g.connect(actx.destination);
+      src.start(t, Math.random() * 0.3); src.stop(t + len + 0.02);
+    } catch (e) { /* no audio */ }
+  }
+  const feet = (kind, k) => {
+    const r = 0.85 + Math.random() * 0.3;
+    if (kind === 'step') soft(0.07, 520 * r, 0.022);
+    else if (kind === 'run') soft(0.08, 700 * r, 0.03);
+    else if (kind === 'jump') soft(0.16, 380 * r, 0.018, 2.6, 1.2);
+    else if (kind === 'jump2') soft(0.2, 600 * r, 0.02, 2.4, 1.4);
+    else if (kind === 'land') { soft(0.11 + 0.08 * (k || 0), 300 * r, 0.025 + 0.025 * (k || 0)); }
+  };
   G.sfx = {
+    feet,
     coin: () => tone([[1046.5, 0], [1568, 0.07]]),
     pick: () => tone([[784, 0], [1175, 0.06]], 'sine'),
     cash: () => tone([[1318, 0, 0.15], [1760, 0.08, 0.3]], 'square', 0.06),
@@ -2348,6 +2375,7 @@ function mount(root, opts) {
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
+    if (G.babies) G.babies.tick(dt, paused || rt.busy);
     rt.promptTimer -= dt;
     if (rt.promptTimer <= 0) { rt.promptTimer = 0.15; rt.interact = (paused || rt.busy) ? null : findInteraction(); U.prompt(rt.interact ? rt.interact.t : null); }
     // goal beam + arrow
@@ -2386,6 +2414,7 @@ function mount(root, opts) {
       || (save.settings.quality === 'auto' ? (opts.quality || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high')) : save.settings.quality);
     W = G.W = window.CFTWorld.create({ canvas: U.canvas, quality: q, tune: D.TUNE });
     W.touchUI.joy = U.joy; W.touchUI.knob = U.knob;
+    W.feet = G.sfx.feet;   // footsteps, jumps, landings (cft-world updatePlayer calls it)
     // made-up shops in real buildings (the same building always gets the same shop) and the signs on every place
     const mixTotal = D.SHOP_MIX.reduce((a, m) => a + m[1], 0);
     W.makeShop = seed => {
@@ -2441,6 +2470,7 @@ function mount(root, opts) {
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
+    if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
     if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
     if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1
     // driving into things smashes them (borrowed cars and your own rides alike)
@@ -2501,6 +2531,7 @@ function mount(root, opts) {
       if (G.aim) G.aim.destroy();
       if (G.color) G.color.destroy();
       if (G.stunt) G.stunt.destroy();
+      if (G.babies) G.babies.destroy();
       if (G.cine) G.cine.destroy();
       if (G.debug) G.debug.destroy();
       cancelAnimationFrame(raf);

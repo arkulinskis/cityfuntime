@@ -150,6 +150,18 @@ function attach(G, api) {
       // flat direction + climb (2026-11-23): toward the sight's point, else where you face, tilted by how far up you look
       const p = P(), sp = W.emojiSprite(w.puff || '🫧', 0.7), y0 = p.y + W.charH(1.3);
       let f = facing(), up = Math.tan(W.aimEl ? W.aimEl() : 0);
+      // no sight: the bubble goes for the figment you face, at its height (gulls and wraiths fly; 2026-12-18)
+      if (!(W.aiming && W.aimPoint)) {
+        let best = null, bs = -9;
+        for (const m of F.monsters) {
+          if (m.dead) continue;
+          const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
+          if (d < 0.6 || d > w.reach + 2) continue;
+          const c = (dx * f.x + dz * f.z) / d; if (c < 0.82) continue;
+          const sc = c * 2 - d / (w.reach + 2); if (sc > bs) { bs = sc; best = { m, d, dx, dz }; }
+        }
+        if (best) { const m = best.m, my = m.obj.position.y + (m.obj.userData.h || 1) * (m.obj.userData.size || 1) * 0.55; f = { x: best.dx / best.d, z: best.dz / best.d }; up = (my - y0) / best.d; W.player.face = Math.atan2(-f.x, -f.z); }
+      }
       if (W.aiming && W.aimPoint) { const ap = W.aimPoint, dd = Math.hypot(ap.x - p.x, ap.z - p.z); if (dd > 0.6) { f = { x: (ap.x - p.x) / dd, z: (ap.z - p.z) / dd }; up = (ap.y - y0) / dd; } }
       up = Math.max(-1.2, Math.min(4, up));
       const k = 26 / Math.hypot(1, up);
@@ -186,7 +198,9 @@ function attach(G, api) {
     // aim assist: turn to the nearest figment in front of you (or right next to you), with a little lunge. Never when
     // one is already in reach and in front: that's the one you meant.
     let aim = null, ad = w.reach + 2.6;
-    const high = m => m.obj.position.y - p.y > 2.6;  // flying figments: out of reach (shoot them, or fly up there)
+    // flying figments hover low enough to bonk now (2026-12-18, the user: "birds that fly ... even if the hand weapon hits
+    // them, they are still alive"): only one far overhead is out of reach
+    const high = m => m.obj.position.y - p.y > (m.def.fly ? 4.8 : 2.6);
     const lined = F.monsters.some(m => { if (m.dead || high(m)) return false; const f0 = facing(), dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); return d < w.reach + m.r && (d < 0.8 || (dx * f0.x + dz * f0.z) / d > 0.5); });
     if (!lined) { const f0 = facing(); for (const m of F.monsters) { if (m.dead || high(m)) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) - m.r; if (d < ad && (d < w.reach * 0.6 || (dx * f0.x + dz * f0.z) / (d + m.r + 1e-6) > -0.2)) { ad = d; aim = m; } } }
     if (aim) { W.player.face = Math.atan2(-(aim.x - p.x), -(aim.z - p.z)); if (ad > w.reach * 0.8 && ad < w.reach + 2.6) { const L = Math.max(0, ad - w.reach * 0.7), f1 = facing(); p.x += f1.x * Math.min(L, 1.8); p.z += f1.z * Math.min(L, 1.8); W.collide(p, 0.4); } }
@@ -357,6 +371,7 @@ function attach(G, api) {
     // the name plate (name, level, health bar) floats over its head; champions, guardians, rares, captains and King Blob get its colour
     if (def.ranged && !o.aggro) m.aggro = def.ranged.r + 4;   // shooters notice you from further away
     m.plate = W.foePlate(); placePlate(m); obj.add(m.plate); plateTick(m, 0);
+    foeGlow(m);
     F.monsters.push(m);
     W.burst(x, obj.position.y + 0.8, z, '💨', 4, { spread: 1.5, up: 1.5, size: 0.5, life: 0.5 });
     return m;
@@ -438,7 +453,43 @@ function attach(G, api) {
     removeMonster(m, true, true);
     G.dirty();
   }
+  // ---- an eerie light under every figment (2026-12-18, the user: "a light under them, so it reflects on them and makes
+  // them look scarier"). Every figment gets a glowing pool on the ground (cheap, one shared material); the nearest ones get
+  // a real red light from below that lights their body (a fixed pool of lights, made at the start, so the shaders never
+  // rebuild). Low quality: one light.
+  const FOE_GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,70,90,0.95)'); g.addColorStop(0.45, 'rgba(255,40,70,0.45)'); g.addColorStop(1, 'rgba(255,0,40,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); return t;
+  })();
+  const FOE_GLOW_G = (W.keepGeo || (g => g))(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+  const FOE_GLOW_M = new THREE.MeshBasicMaterial({ map: FOE_GLOW_TEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  const foeLights = [];
+  for (let i = 0; i < (LOW ? 1 : 2); i++) { const L = new THREE.PointLight(0xff2a48, 0, 5.5, 1.3); W.scene.add(L); foeLights.push(L); }
+  function foeGlow(m) {
+    const sz = m.obj.userData.size || 1, r = Math.max(1.6, m.r * 3.2);
+    const g = new THREE.Mesh(FOE_GLOW_G, FOE_GLOW_M); g.renderOrder = 3; g.frustumCulled = false;
+    g.scale.set(r / sz, 1, r / sz); g.position.y = 0.06 / sz; m.obj.add(g); m.glow = g;
+  }
+  function foeLightTick() {
+    const p = P(), near = F.monsters.filter(m => !m.dead && m.obj.visible !== false).map(m => [Math.hypot(m.x - p.x, m.z - p.z), m]).filter(a => a[0] < 45).sort((a, b) => a[0] - b[0]);
+    const night = isNight(), k = night ? 1 : 0.65;
+    foeLights.forEach((L, i) => {
+      const e = near[i];
+      if (!e) { L.intensity = 0; return; }
+      const m = e[1], sz = m.obj.userData.size || 1, h = (m.obj.userData.h || 1.4) * sz, gy = W.standAt(m.x, m.z), y0 = m.obj.position.y;
+      // flyers: the light hangs under their belly; walkers: low in front of their feet, so it climbs their face
+      const f = m.obj.rotation.y, fx = -Math.sin(f), fz = -Math.cos(f);
+      L.position.set(m.x + fx * 0.45 * sz, (m.def.fly ? y0 - 0.15 : gy + 0.18), m.z + fz * 0.45 * sz);
+      L.distance = Math.max(4, h * 3.2);
+      L.intensity = (2.4 + Math.sin(G.rt.t * 5 + i) * 0.35) * k;
+    });
+    for (const m of F.monsters) if (m.glow) { m.glow.position.y = (W.standAt(m.x, m.z) - m.obj.position.y + 0.06) / (m.obj.userData.size || 1); m.glow.material.opacity = 1; }
+  }
   function updateMonsters(dt) {
+    foeLightTick();
     const p = P(), s = save(), night = isNight(), home = G.homeSpot();
     if (slow <= 0 && onStory() && !calm()) {
       // who is out: more at night, a couple by day (never close to home), fewer when you're happy, more when you're not
@@ -897,7 +948,10 @@ function attach(G, api) {
       const gifts = Object.keys(s.bag).filter(k => D.ITEMS[k] && D.ITEMS[k].type === 'gift');
       const opts = [{ t: '💬 Sweet talk', v: 'talk' }];
       if (gifts.length) opts.push({ t: '🎁 Give a gift', v: 'gift' });
-      opts.push({ t: '🚶 Go for a walk together', v: 'date' }, { t: '💔 It\'s not you, it\'s me', v: 'bye' }, { t: 'See you around', v: '' });
+      opts.push({ t: '🚶 Go for a walk together', v: 'date' });
+      // baby minions (cft-babies.js, 2026-12-18): grey until their love is high enough; one baby per sweetheart
+      if (G.babies) opts.push({ t: G.babies.label(c), v: 'baby', off: !G.babies.canMake(c) });
+      opts.push({ t: '💔 It\'s not you, it\'s me', v: 'bye' }, { t: 'See you around', v: '' });
       const v = await U.choose({ title: '💕 ' + c.name + '  ·  ' + '❤️'.repeat(Math.max(1, Math.round(c.love / 20))), text: c.name + ': ' + pick(s.day - c.seen > 2 ? D.FLIRT.miss : D.FLIRT.sweet), opts });
       if (v === 'talk') {
         if (c.talk === s.day) U.toast(c.name + ' giggles. (Sweet talk works once a day.)');
@@ -908,6 +962,10 @@ function attach(G, api) {
       } else if (v === 'date') {
         if ([...F.sweet.values()].some(x => x.date > 0)) U.toast('One date at a time! You are not THAT smooth.');
         else { a.date = 150; c.seen = s.day; U.banner('🚶 A walk with ' + c.name, 'Take them to a café, a park, ice cream, the cinema... and avoid your other sweethearts.', 'friend'); }
+      } else if (v === 'baby' && G.babies && G.babies.canMake(c)) {
+        sayAt(a.obj, pick(['A baby? With YOU? ...Yes!! 💕', 'I thought you\'d never ask!', 'Our very own tiny menace!']), 2.6);
+        W.burst(a.x, a.obj.position.y + 2.2, a.z, '💕', 12, { spread: 2, up: 3, grav: 1.5, life: 1.5 });
+        later(1800, () => { if (G.babies) G.babies.make(c, a.obj.position); });
       } else if (v === 'bye') {
         f.crushes.splice(f.crushes.indexOf(c), 1); countSweet();
         sayAt(a.obj, 'Fine. I\'m keeping the hoodie.', 2.8);

@@ -427,10 +427,17 @@ function attach(G, api) {
       let tier = 0; for (const [k, o] of blips) { if (k === sp.key) break; if (want.has(k) && o.sp && Math.hypot(o.sp.x - sp.x, o.sp.z - sp.z) < 14) tier++; }
       b.sp = sp; if (b.rank == null) b.rank = blipRank++;
       b.label.renderOrder = 20 + (b.rank % 90) * 0.01;
-      const gy = W.groundAt(sp.x, sp.z), sc = clamp(d / 22, 1, 9);
-      b.beam.position.set(sp.x, gy, sp.z); b.beam.visible = d > 14;
-      const bw = clamp(d / 90, 0.25, 2.4); b.beam.scale.set(bw, 1, bw);  // a thin thread up close, a fat pillar far away
-      b.label.position.set(sp.x, gy + 5 + sc * (0.9 + tier * 1.75) + Math.sin(G.rt.t * 2 + sp.x) * 0.2, sp.z);
+      // the pillar stands where the giver stands: on the pavement, never inside the building of the spot (2026-12-18)
+      const act = G.rt.actors && G.rt.actors.get(sp.key);
+      if (act) { b.at = { x: act.x, z: act.z }; b.fixed = act.fixed; }
+      else if ((!b.at || !b.fixed) && W.standSpot && (b.tryT || 0) < G.rt.t) {
+        const st = W.standSpot(sp.x, sp.z, 0); b.at = { x: st.x, z: st.z }; b.fixed = st.onStreet; b.tryT = G.rt.t + 2;
+      }
+      const bx = b.at ? b.at.x : sp.x, bz = b.at ? b.at.z : sp.z;
+      const gy = W.groundAt(bx, bz), sc = clamp(d / 22, 1, 9);
+      b.beam.position.set(bx, gy, bz); b.beam.visible = d > 14;
+      const bw = clamp(d / 45, 1.3, 4); b.beam.scale.set(bw, 1, bw);  // wide pillars (2026-12-18: the user found them too thin)
+      b.label.position.set(bx, gy + 5 + sc * (0.9 + tier * 1.75) + Math.sin(G.rt.t * 2 + sp.x) * 0.2, bz);
       b.label.scale.set(1.6 * sc * b.label.material.map.userData.aspect, 1.6 * sc, 1);
       b.label.visible = d > 14;
     }
