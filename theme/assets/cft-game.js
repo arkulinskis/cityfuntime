@@ -2445,13 +2445,15 @@ function mount(root, opts) {
     W.teleport(start.x, start.z, save.pos ? save.pos.yaw : 0);
     U.loading('Loading your neighbourhood...');
     const t0 = performance.now();
-    let ok = false;
+    let ok = false, lastBuilt = -1, lastProg = t0;
     while (alive) {
       W.pumpAt(start.x, start.z, 50);
       const st = W.loadStatus(start.x, start.z, 260);
       if (st.total && st.built === st.total && !st.pending) { ok = true; break; }
+      if (st.built !== lastBuilt) { lastBuilt = st.built; lastProg = performance.now(); }
       U.loading(st.errors && !st.total ? 'The map server isn\'t answering. Retrying...' : 'Loading your neighbourhood... ' + st.built + ' / ' + Math.max(st.total, 1) + ' blocks');
-      if (performance.now() - t0 > 50000) break;
+      // give up only when nothing has arrived for 30 s (a slow computer still building is not a broken map), or after 150 s
+      if (performance.now() - lastProg > 30000 || performance.now() - t0 > 150000) break;
       await new Promise(r => requestAnimationFrame(r));
     }
     if (!alive) return;
@@ -2486,6 +2488,17 @@ function mount(root, opts) {
     const away = Math.min(480, (Date.now() - (save.updated || Date.now())) / 60000);
     let off = 0;
     if (away > 2) for (const id of Object.keys(save.biz)) if (save.biz[id].mgr) off += G.bizIncome(id) * away / 60;
+    // draw one of everything once while the loading screen is up, so the GPU builds its shaders now and not mid-play
+    // (2026-12-18: first-time shaders froze the game for 2-5 s; cft-world W.warmUp)
+    if (W.warmUp && !W.softwareGL && !/[?&]nowarm=1/.test(location.search)) {   // software rendering: each shader takes seconds, skip
+      U.loading('Warming up the city...');
+      const extra = [];
+      try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
+      if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
+      const ms = await W.warmUp(extra, 9000);
+      if (!alive) return;
+      W.warmMs = Math.round(ms);   // the stall test (tools/live/perfrun.js) reports it
+    }
     U.loading(null);
     state = 'play';
     W.resize();

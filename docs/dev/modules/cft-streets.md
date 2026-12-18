@@ -37,3 +37,9 @@ Only roads marked `own` are returned; their neighbours are there so both sides o
 - Footing must match the drawing: `streetPlan` writes the same shapes to `pchunks`, `cchunks` and `lchunks`.
 - Low quality has no pavements and never calls this.
 - Cost: about 40 ms per sub-tile in node; ground triangles about 1.8x the old count (most of it paving that was missing).
+
+## Sliced planning (2026-12-18)
+
+`planSteps(roads, opts)` is `plan` as a generator: with `opts.due` (a function that says the frame's time is up) it stops
+(`yield`) at the top of its big loops, so cft-world can spread one sub-tile's streets over several frames
+(`streetPlanSteps`). `plan(roads, opts)` runs it to the end and returns the same object as before.

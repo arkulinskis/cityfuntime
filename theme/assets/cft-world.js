@@ -23,7 +23,7 @@ const CELL = 1.5, CH = 32, BUCKET = 25;
 const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140, CALM_R = 280;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
-const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 };
+const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1, closeR: 80 };
 const GRAV = 26;
 const EXAG = 1.5;  // hills are drawn 1.5x taller than real, so gentle slopes still show
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TZ = 15, TZ_MIN = 8;
@@ -48,6 +48,9 @@ function create(opts) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1 : 1.5));   // the governor (PERF_LEVELS) lowers it when slow
   renderer.shadowMap.enabled = !LOW;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // three.js asks the driver whether every new shader linked, which makes the page wait for the compile right there; only
+  // when play-testing (?debug=1) do we want those error reports (2026-12-18, stall hunting)
+  renderer.debug.checkShaderErrors = /[?&]debug=1/.test(location.search);
   // high quality: post-processing (cft-post.js: ambient occlusion, bloom, filmic grade). P.level drops itself when slow.
   const POST = !LOW && !opts.nopost && !/[?&]nopost=1/.test(location.search) && window.CFTPost && renderer.capabilities.isWebGL2 ? window.CFTPost.create(renderer) : null;
   if (POST) canvas.classList.add('cft-post');
@@ -153,8 +156,10 @@ function create(opts) {
     }
   }
 
+  let cssW = 1, cssH = 1;   // the canvas size on the page, kept by resize: W.project used to ask the browser every call (a layout each time)
   function resize() {
     const r = canvas.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cssW = w; cssH = h;
     renderer.setSize(w, h, false);
     if (POST) POST.setSize(canvas.width, canvas.height);
     camera.aspect = w / h;
@@ -1852,6 +1857,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   const rectDist = (s, x, z) => Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.z0 - z, 0, z - s.z1));
   let busy = false;
+  // the slice clock for the tile generators (buildSubSteps, registerSubSteps, streetPlanSteps, CFTStreets.planSteps): they
+  // stop (yield) once due() says 3 ms have gone since the stepper last ran them; run(it) runs one to the end without stopping
+  let sliceT = 0;
+  const due = () => performance.now() - sliceT > 3;
+  function run(it) { const k = sliceT; sliceT = Infinity; try { for (;;) { const r = it.next(); if (r.done) return r.value; } } finally { sliceT = k; } }
   function pumpTiles(px, pz, budget) {
     const M = origin.M, gx = origin.gx0 + px / M, gy = origin.gy0 + pz / M, rt = LOAD_R / M;
     const want = [];
@@ -1866,8 +1876,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const t = tiles.get(TM.key(x, y));
       if (!t || (t.state === 'error' && now > t.retryAt)) requestTile(x, y);
     }
-    pumpTerrain(px, pz);
-    pumpBoroughs(px, pz);
+    const mk = W.__perfMark, T = mk ? (k, f) => { const a = performance.now(); f(); mk(k, performance.now() - a); } : (k, f) => f();   // stall finder timers
+    T('t_terrain', () => pumpTerrain(px, pz));
+    T('t_boro', () => pumpBoroughs(px, pz));
     // A street tile that failed to load (retried with a back-off) gets plain ground meanwhile: without it, its 1.7 km square
     // showed the far floor, metres below the hills (2026-11-27).
     for (const t of tiles.values()) {
@@ -1882,11 +1893,21 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     ground.position.y = terr.minY - 1.5;
     const t0 = performance.now();
+    // eager: a big budget (the loading screen, travel, tests' stepSim) builds whole sub-tiles as before; slices are for
+    // play (budget 6 ms). Sliced loading on a slow PC (a frame a second) ran out of the loading screen's 50 s.
+    const eager = budget >= 40, end = eager ? Infinity : t0 + budget;
+    for (const s of jobs) { // half-built sub-tiles carry on first, a slice a frame (stepBuild)
+      if (performance.now() - t0 > budget) break;
+      const b0 = performance.now(), fresh = !s.jobOld;
+      if (stepBuild(s, end) && fresh) W.stats.builds++;
+      if (mk) mk('t_job', performance.now() - b0);
+      W.stats.buildMs += performance.now() - b0; W.stats.maxMs = Math.max(W.stats.maxMs, performance.now() - b0);
+    }
     for (const s of boro.stale) { // a borough's look arrived or changed: rebuild in place (the old group stays until the new one is up)
       if (performance.now() - t0 > budget) break;
       boro.stale.delete(s);
-      if (!s.group) continue;
-      const old = s.group; safeBuild(s); dropSub({ group: old }); s.canvas = drawSubMap(s);
+      if (!s.group || s.job) continue;
+      stepBuild(s, end, true);
     }
     const near = allSubs.map(s => [rectDist(s, px, pz), s]).sort((a, b) => a[0] - b[0]);
     // an unbuilt sub-tile within URGENT_R (you drove, flew or took the metro there): a bigger budget, so the hole closes now
@@ -1894,14 +1915,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const [d, s] of near) {
       if (d < SHOW_R) {
         if (performance.now() - t0 > bud) continue;
-        if (!s.reg) { registerSub(s); if (d > CALM_R && performance.now() - t0 > bud) continue; }
+        if (!s.reg || s.regJob) {
+          const r0 = performance.now(), ok = d < 40 || eager ? (registerSub(s), true) : stepReg(s, t0 + bud);
+          if (mk) mk('t_reg', performance.now() - r0);
+          if (!ok || (d > CALM_R && performance.now() - t0 > bud)) continue;
+        }
         // further out, data, street plan and 3D each get their own frame when they are slow (2026-12-16); near you (and on
         // the loading screen, which waits for 260 m) it all happens at once
-        if (!s.group && !s.plan && !LOW && terrainReady(s, true)) { streetPlan(s); if (d > CALM_R && performance.now() - t0 > bud) continue; }
-        if (!s.group && terrainReady(s, true)) { const b0 = performance.now(); safeBuild(s); W.stats.builds++; W.stats.buildMs += performance.now() - b0; W.stats.maxMs = Math.max(W.stats.maxMs, performance.now() - b0); }
-      } else if (d > HIDE_R && s.group) dropSub(s);
+        // a slice at a time (stepBuild), so one big sub-tile never holds up a frame; in one go only when you are standing
+        // in the hole (teleport, metro), where a frame's hitch beats falling through
+        if (!s.group && !s.job && terrainReady(s, true)) {
+          const b0 = performance.now();
+          if (d < 40 || eager) { safeBuild(s); W.stats.builds++; } else if (stepBuild(s, t0 + bud)) W.stats.builds++;
+          if (mk) mk(d < 40 || eager ? 't_whole' : 't_slice', performance.now() - b0);
+          W.stats.buildMs += performance.now() - b0; W.stats.maxMs = Math.max(W.stats.maxMs, performance.now() - b0);
+        } else if (!s.group && s.job && (d < 40 || eager)) safeBuild(s);
+      } else if (d > HIDE_R) {
+        if (s.job) { jobs.delete(s); s.job = null; s.jobOld = null; }   // left behind half built: forget it
+        if (s.group) dropSub(s);
+      }
     }
-    busy = near.some(([d, s]) => d < SHOW_R && !s.group);
+    busy = jobs.size > 0 || near.some(([d, s]) => d < SHOW_R && !s.group);
     if (!busy) for (const t of tiles.values()) {
       if (t.state === 'ready') continue;
       if (Math.hypot(Math.max(t.ox - px, 0, px - t.ox - M), Math.max(t.oz - pz, 0, pz - t.oz - M)) < SHOW_R) { busy = true; break; }
@@ -1915,15 +1949,32 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // A sub-tile whose map data breaks the builder (a bad polygon, NaN heights) still gets its ground, so it is never a hole
   // down to the far floor; the error is counted (W.groundCheck) and logged once per sub-tile.
   const buildErrors = [];
-  function safeBuild(s) {
-    try { buildSub(s); s.fallback = false; return; }
-    catch (e) {
-      if (!s.fallback) { console.warn('sub-tile', s.tile.k + '#' + s.idx, 'could not be built:', e && e.message); buildErrors.push({ k: s.tile.k + '#' + s.idx, err: String(e && e.message || e).slice(0, 120) }); }
-    }
+  function buildFailed(s, e) {
+    if (!s.fallback) { console.warn('sub-tile', s.tile.k + '#' + s.idx, 'could not be built:', e && e.message); buildErrors.push({ k: s.tile.k + '#' + s.idx, err: String(e && e.message || e).slice(0, 120) }); }
     const g = new THREE.Group(), gm = groundMesh(s);
     if (gm) g.add(gm);
     worldGroup.add(g);
     s.group = g; s.fallback = true;
+  }
+  function safeBuild(s) {
+    if (s.job) { jobs.delete(s); s.job = null; s.jobOld = null; }   // a half-done slice build: start again in one go
+    try { buildSub(s); s.fallback = false; return; }
+    catch (e) { buildFailed(s, e); }
+  }
+  // a sub-tile built a slice at a time (buildSubSteps): true when finished. A rebuild's old group stays on screen until
+  // the new one is up; remap = redraw its minimap picture at the end.
+  const jobs = new Set();
+  function stepBuild(s, until, remap) {
+    if (!s.job) { s.job = buildSubSteps(s); s.jobOld = s.group; s.jobMap = !!remap; jobs.add(s); }
+    const old = s.jobOld;
+    try {
+      for (;;) { sliceT = performance.now(); if (s.job.next().done) break; if (performance.now() > until) return false; }
+      s.fallback = false;
+    } catch (e) { if (old && s.group === old) s.group = null; buildFailed(s, e); }
+    jobs.delete(s); s.job = null; s.jobOld = null;
+    if (old && old !== s.group) dropSub({ group: old });
+    if (s.jobMap) { s.canvas = drawSubMap(s); s.jobMap = false; }
+    return true;
   }
   // The ground check (2026-11-27): everything that can leave a hole near (x, z), for tests and the play-test panel.
   //   unbuilt  sub-tiles within r that have no 3D yet       fallback  sub-tiles that broke the builder (ground only)
@@ -1950,13 +2001,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.isBusy = () => busy;
   W.stats = { builds: 0, buildMs: 0, maxMs: 0, standIns: 0 }; // how long turning sub-tiles into 3D takes (tests, tuning)
   // Registers (physics + data, no 3D) every loaded sub-tile within r of a point. Used to look further than SHOW_R.
-  W.registerAround = (x, z, r) => { for (const s of allSubs) if (!s.reg && rectDist(s, x, z) < r) registerSub(s); };
+  W.registerAround = (x, z, r) => { for (const s of allSubs) if ((!s.reg || s.regJob) && rectDist(s, x, z) < r) registerSub(s); };
   W.loadStatus = (x, z, r) => {
     const near = allSubs.filter(s => rectDist(s, x, z) < r);
     const all = [...tiles.values()], hills = [...terr.tiles.values()];
     return { built: near.filter(s => s.group).length, total: near.length, pending: all.filter(t => t.state === 'loading').length,
       errors: all.filter(t => t.state === 'error').length, hills: hills.filter(t => t.state === 'loading' || t.state === 'error').length };
   };
+  // each sub-tile near (x, z) and where it is in loading (tests; the stall finder)
+  W.subDebug = (x, z, r) => allSubs.filter(s => rectDist(s, x, z) < r).map(s => ({ k: s.tile.k + '#' + s.idx, d: Math.round(rectDist(s, x, z)), reg: !!s.reg, regJob: !!s.regJob, job: !!s.job, group: !!s.group, terrain: terrainReady(s, true), fallback: !!s.fallback }));
 
   // ---------------------------------------------------------------- grids
   const ckey = (i, j) => Math.floor(i / CH) * 1e6 + Math.floor(j / CH);
@@ -1993,7 +2046,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // sidewalks with a proper kerb). Everything standing on a pavement uses standAt, so feet stay on top of it.
   const KERB_Y = 0.2;
   const standAt = (x, z) => groundAt(x, z) + (paveAt(x, z) ? KERB_Y : roadLift(x, z));
-  W.standAt = standAt; W.paveAt = paveAt;
+  W.standAt = standAt; W.paveAt = paveAt; W.onStreet = (x, z) => !!onStreet(x, z);   // onStreet: the car lanes (props keep off them)
   function rasterize(rings, fn, cell) {
     const CELL_ = cell || CELL;
     let zmin = Infinity, zmax = -Infinity;
@@ -2085,7 +2138,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const apart = (a, b, m) => a[0] > b[2] + m || a[2] < b[0] - m || a[1] > b[3] + m || a[3] < b[1] - m;
   // Pavements, kerbs and corners of a sub-tile (cft-streets.js), worked out with the streets around it, so it all meets at
   // the border. surfaces = true: only what feet need (raised footpaths, joints), before the hills are in.
-  function streetPlan(s, surfaces) {
+  function streetPlan(s, surfaces) { return run(streetPlanSteps(s, surfaces)); }
+  function* streetPlanSteps(s, surfaces) {
     const box = roadBox(s), list = [];
     if (s.rec.r.length) for (const q of allSubs) {
       if (!q.rec.r.length || apart(roadBox(q), box, 30)) continue;
@@ -2099,9 +2153,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       });
     }
     if (surfaces && !list.some(q => q.gap)) surfaces = false;   // no bridge near: the hills don't matter, so this plan is the one buildSub draws
-    const pl = window.CFTStreets.plan(list, { step: GS, surfaces });
-    for (const q of pl.paves) if (q.kind !== 'band') rasterize([q.poly], (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);   // bands: regRoads
-    for (const q of pl.joints.concat(pl.fillets || [])) { const lc = roadLiftCm(q.road); rasterize([q.poly], (i, j) => { gridSet(cchunks, Uint8Array, i, j, 1); gridSet(lchunks, Uint8Array, i, j, lc); }, LCELL); }
+    const pl = yield* window.CFTStreets.planSteps(list, { step: GS, surfaces, due });
+    for (const q of pl.paves) { if (q.kind !== 'band') rasterize([q.poly], (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL); if (due()) yield; }   // bands: regRoads
+    for (const q of pl.joints.concat(pl.fillets || [])) { if (due()) yield; const lc = roadLiftCm(q.road); rasterize([q.poly], (i, j) => { gridSet(cchunks, Uint8Array, i, j, 1); gridSet(lchunks, Uint8Array, i, j, lc); }, LCELL); }
     s.openTiles = openTiles(s);
     if (!surfaces) s.plan = pl;
     return pl;
@@ -2116,10 +2170,24 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
 
   // ---------------------------------------------------------------- sub-tile: data
-  function registerSub(s) {
+  // Registering a sub-tile (its buildings into the height grid, streets, trees, props, places) took up to 550 ms in one
+  // frame (2026-12-18 stall finder), so it is a generator too: the tile pump runs it a slice a frame (stepReg) and builds
+  // the 3D only when it is done (s.regJob gone). registerSub(s) finishes it now (carrying on a half-done one: starting
+  // again would put every building into the grids twice).
+  function registerSub(s) { const it = s.regJob || registerSubSteps(s); s.regJob = null; run(it); }
+  function stepReg(s, until) {
+    if (!s.regJob) s.regJob = registerSubSteps(s);
+    for (;;) { sliceT = performance.now(); if (s.regJob.next().done) break; if (performance.now() > until) return false; }
+    s.regJob = null;
+    return true;
+  }
+  function* registerSubSteps(s) {
     const { ox, oz, s: k } = s.tile, r = s.rec;
     const conv = p => { const o = new Array(p.length); for (let i = 0; i < p.length; i += 2) { o[i] = ox + p[i] * k; o[i + 1] = oz + p[i + 1] * k; } return o; };
-    s.buildings = r.b.map((b, bi) => {
+    s.buildings = [];
+    for (let bi = 0; bi < r.b.length; bi++) {
+      const b = r.b[bi];
+      if (due()) yield;
       let p = conv(b.p);
       if (signedArea(p) > 0) p = reversed(p);
       const hs = b.hs ? b.hs.map(h => { const q = conv(h); return signedArea(q) < 0 ? reversed(q) : q; }) : null;
@@ -2133,10 +2201,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const top = b.h + (b.g || 0);
         rasterize(rings, (i, j) => gridSet(hchunks, Float32Array, i, j, top));
       }
-      return bd;
-    });
+      s.buildings.push(bd);
+    }
+    yield;
     regRoads(s);
-    if (!LOW) streetPlan(s, true);   // raised footpaths and round joints go into the footing grids before props are placed
+    if (!LOW) yield* streetPlanSteps(s, true);   // raised footpaths and round joints go into the footing grids before props are placed
+    yield;
     s.names = [];  // named car streets in this sub-tile, painted on the road by streetNames()
     for (const nm of r.nm) {
       const p = conv(nm.p);
@@ -2151,12 +2221,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     s.hn = [];
     for (let i = 0; i < r.hn.length; i += 3) s.hn.push({ x: ox + r.hn[i] * k, z: oz + r.hn[i + 1] * k, t: r.hn[i + 2] });
     s.trees = plantTrees(s);
+    yield;
     const tc = [0, 0, 0, 0];
     for (let i = 0; i < s.trees.length; i += 2) { const k = s.treeK[i / 2], li = tc[k]++; if (heightAt(s.trees[i], s.trees[i + 1]) === 0) indexProp(s, 'tree', li, s.trees[i], s.trees[i + 1], { sp: k }); }
     s.reg = true;
     for (const sg of s.walk) if (sg.car) { sg.n1 = nodeAt(sg.x1, sg.z1, sg, 1); sg.n2 = nodeAt(sg.x2, sg.z2, sg, 2); }
     s.props = layProps(s);
+    yield;
     s.decor = layDecor(s);
+    yield;
     // Named places: pin each to the nearest street point so people stand outside, not inside the walls
     const po = r.po || [];
     for (let i = 0; i < po.length; i += 4) {
@@ -2248,6 +2321,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     addToBuckets(propBuckets, x - 1.5, z - 1.5, x + 1.5, z + 1.5, e);
     return e;
   }
+  // a car lane at or around (x, z)? (onStreet: the fine grid of car streets, this sub-tile's and its neighbours'). Things
+  // standing on the pavement keep off it: at a junction the kerb of one street is the middle of the crossing one
+  // (2026-12-18, the user: "objects placed in the middle of the road").
+  const laneNear = (x, z, r) => !!(onStreet(x, z) || onStreet(x + r, z) || onStreet(x - r, z) || onStreet(x, z + r) || onStreet(x, z - r));
+  W.laneNear = laneNear;
   function layProps(s) {
     const P = { hole: [], lamp: [], bench: [], hydrant: [], bin: [], box: [], car: [], car0: [], car1: [], car2: [], van: [] };
     let seed = (s.tile.x * 613 + s.tile.y * 271 + s.idx * 97) | 0;
@@ -2265,7 +2343,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         for (let d = 34 - (acc % 34); d < L; d += 34) { // a lamp every 34 m, on alternating sides, its arm over the road
           side = -side;
           const x = x1 + ux * d - uz * (hw + 0.9) * side, z = z1 + uz * d + ux * (hw + 0.9) * side;
-          if (free(x, z)) put('lamp', x, z, Math.atan2(-uz * side, ux * side));
+          if (free(x, z) && !laneNear(x, z, 0.3)) put('lamp', x, z, Math.atan2(-uz * side, ux * side));
         }
         if (!LOW && L > 14 && hash(Math.round(x1 * 3 + z1 * 7)) < 0.7) { // a manhole cover in one lane
           const d = L * (0.3 + 0.4 * hash(Math.round(x1 * 5 + z1))), o = hw * (hash(Math.round(z1 * 9 + x1)) < 0.5 ? 0.42 : -0.42);
@@ -2275,7 +2353,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         for (let d = 5 + rnd() * 14; d < L - 4; d += 18 + rnd() * 26) {
           const sd = rnd() < 0.5 ? 1 : -1, q = rnd();
           const x = x1 + ux * d - uz * (hw + 1.4) * sd, z = z1 + uz * d + ux * (hw + 1.4) * sd;
-          if (!free(x, z) || roadAt(x, z)) continue;
+          if (!free(x, z) || roadAt(x, z) || laneNear(x, z, 0.4)) continue;
           put(q < 0.3 ? 'bench' : q < 0.58 ? 'bin' : q < 0.82 ? 'hydrant' : 'box', x, z, Math.atan2(-uz * sd, ux * sd));
         }
         if (rd.w >= 9 && L > 24 && !MAJOR.has(rd.t)) for (const sd of [1, -1]) { // cars parked along the kerb, nose with the traffic
@@ -2341,6 +2419,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           // buildings only: OSM sidewalks are footways, so the road grid covers most pavements (and the spot is already clear of this street's lanes)
           const r0 = chalk ? 1 : k === 'couch' || k === 'potty' || k === 'cafe' || k === 'boxplanter' || k === 'bikes' ? 1.0 : 0.55;
           if (heightAt(x, z) || heightAt(x + r0, z) || heightAt(x - r0, z) || heightAt(x, z + r0) || heightAt(x, z - r0)) continue;
+          if (!chalk && laneNear(x, z, Math.min(r0, Math.max(0.2, off - hw - 0.15)))) continue;   // a crossing street's lanes
           put(k, x, z, Math.atan2(-uz * sd, ux * sd) + (k === 'gnome' || k === 'flamingo' ? (rnd() - 0.5) * 1.5 : 0), k === 'gnome' ? 0.9 + rnd() * 0.5 : 1);
         }
         if (rd.t === 'residential' && rd.w >= 6 && L > 18 && rnd() < 0.45 * dens) { // bunting: a line of little flags from kerb to kerb, sagging in the middle
@@ -2892,7 +2971,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     flat.fr = null;
   }
-  function buildSub(s) {
+  // Building a sub-tile takes 50-900 ms (2026-12-18 stall finder: one build in one frame was the hitch you feel while
+  // running). So it is a generator: it stops (yield) after the streets, every few buildings and between layers, and the
+  // tile pump runs it a slice a frame (stepBuild) until done. Nothing goes on screen until the end, when the finished
+  // group replaces the old one. buildSub(s) runs it in one go (loading screen, tests, a hole right next to you).
+  function buildSub(s) { run(buildSubSteps(s)); }
+  function* buildSubSteps(s) {
     s.looks = subLooks(s);
     const group = new THREE.Group();
     const gm = groundMesh(s);
@@ -2905,8 +2989,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       flat.dpolygon(a.p, a.hs, groundAt, st[1] + 0.03, col, 2 * GS);
     }
     let ri = 0;
-    const plan = LOW ? null : s.plan && s.openTiles === openTiles(s) ? s.plan : streetPlan(s); s.plan = null;   // pavements, kerbs, corners (cft-streets.js)
+    const plan = LOW ? null : s.plan && s.openTiles === openTiles(s) ? s.plan : yield* streetPlanSteps(s); s.plan = null;   // pavements, kerbs, corners (cft-streets.js)
     for (const r of s.roads) {
+      if (due()) yield;
       const id = ri;
       const st = roadStyle(r.t), hw = r.w / 2, p = r.p, n = p.length / 2;
       // draw priority: by kind, and a little per road so two crossing streets (or their pavements) never tie
@@ -2944,13 +3029,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         disk(flat, p[2 * i], p[2 * i + 1], hw, hf, lift - 0.002, st.col);
       }
     }
+    yield;
     if (plan) layPavements(flat, s, plan);
     if (!flat.empty) { const m = new THREE.Mesh(flat.build(), MAT.drape); m.receiveShadow = true; group.add(m); }
+    yield;
     streetNames(s, group);
     houseNumbers(s, group);
+    yield;
     const walls = new Geo(true), roofs = new Geo(false);
     const wc = new THREE.Color(), rc = new THREE.Color(), gray = new THREE.Color(0x8c8b88), hsl = {}, gfc = new THREE.Color(), shopfront = new THREE.Color(0x3b3344), ccol = new THREE.Color(), white = new THREE.Color(0xffffff);
-    s.buildings.forEach((b, idx) => {
+    for (let idx = 0; idx < s.buildings.length; idx++) {
+      const b = s.buildings[idx];
+      if (due()) yield;
       buildingBase(b);
       const y0 = b.m > 0.5 ? b.base + b.m : b.lo - 0.4, top = b.base + b.h;
       wc.set(cssColor(b.c) || '#b0a490');
@@ -2992,13 +3082,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         roofClutter(roofs, b, top, idx);
       }
       if (b.m > 0.5) roofs.polygon(b.p, b.hs, y0, rc, true);
-    });
+    }
+    yield;
     for (const [geo, mat] of [[walls, MAT.walls], [roofs, MAT.plain]]) {
       if (geo.empty) continue;
       const m = new THREE.Mesh(geo.build(), mat);
       m.castShadow = m.receiveShadow = !LOW;
       group.add(m);
     }
+    yield;
     const gm2 = graffitiMesh(s);   // graffiti on about one building in ten
     if (gm2) group.add(gm2);
     // Trees, street furniture and parked cars are instanced per sub-tile. three r149 never culls an InstancedMesh, so
@@ -3007,8 +3099,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const culled = im => { im.position.set(ccx, ccy, ccz); im.frustumCulled = true; group.add(im); return im; };
     // s.inst[kind] = the InstancedMeshes drawing that kind (instance i = item i of the kind's list), so smashing can hide
     // one (W.smash). Smashed things stay smashed while this world lives (the session), even when the sub-tile is rebuilt.
-    s.inst = {}; s.cars = null;
-    const keep = (kind, im) => { (s.inst[kind] || (s.inst[kind] = [])).push(im); return im; };
+    const sInst = {}; let sCars = null;   // given to s at the end: the old group (still on screen) keeps using its own
+    const keep = (kind, im) => { (sInst[kind] || (sInst[kind] = [])).push(im); return im; };
     const n = s.trees.length / 2;
     if (n) {
       const cnt = TREE.map(() => 0), fill = TREE.map(() => 0);
@@ -3024,6 +3116,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       ims.forEach((pair, k) => { if (pair) for (const im of pair) { im.castShadow = !LOW; im.userData.sp = k; if (los) im.userData.lod = 'hi'; keep('tree', culled(im)); } });
       if (los) los.forEach((pair, k) => { if (pair) for (const im of pair) { im.castShadow = true; im.userData.sp = k; im.userData.lod = 'lo'; keep('tree', culled(im)); } });
     }
+    yield;
     const bl = s.bushes || [];
     if (BUSH && bl.length) { // bushes: not smashable, so not kept per kind
       const byK = [[], [], []];
@@ -3044,6 +3137,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (fl) { fl.userData.lod = 'hi'; culled(fl); }
       });
     }
+    yield;
     const pr = s.props || {};
     const inst = (kind, geo, mat, list, stride, shadow) => {
       const cnt = list.length / stride;
@@ -3064,7 +3158,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const nearCars = (im, geo) => {
       const hi = new THREE.InstancedMesh(cullGeo(geo), MAT.car, Math.min(im.count, CAR_MAX));
       hi.setColorAt(0, white); hi.count = 0; hi.castShadow = true; hi.receiveShadow = false; hi.userData.near = true; hi.raycast = () => {};
-      culled(hi); im.userData.hi = hi; im.userData.on = []; (s.cars = s.cars || []).push(im);
+      culled(hi); im.userData.hi = hi; im.userData.on = []; (sCars = sCars || []).push(im);
     };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
     for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && kind !== 'lamp' && !LOW) im.userData.lod = 'hi'; }
@@ -3090,6 +3184,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     if (pr.van) { const im = inst('van', PROP.van, MAT.car, pr.van, 4, true); if (im && !LOW) { im.userData.lod = 'hi'; nearCars(im, PROP.vanHi); const lo = inst('van', PROP.vanLo, MAT.tint, pr.van, 4, true); if (lo) lo.userData.lod = 'lo'; } }
     // the decor layer (layDecor): x, z, yaw, tint, scale per instance; smashed ones are drawn at scale 0
+    yield;
     const dc = s.decor || {}, dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dv = new THREE.Vector3(), ds = new THREE.Vector3(), dcol = new THREE.Color();
     const decorInst = (kind, geo, mat, list, tinted) => {
       const cnt = list.length / 5;
@@ -3116,10 +3211,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (d.b) decorInst(k, d.b, MAT.decor, list, false);
       if (d.glow) decorInst(k, d.glow, MAT.dglow, list, false);
     }
+    yield;
     buildBlobs(s, ccx, ccy, ccz, culled);   // contact shadows under all of the above
     s.near = s.close = null;
     worldGroup.add(group);
     still(group);
+    s.inst = sInst; s.cars = sCars;
     s.group = group;
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
@@ -3188,7 +3285,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (const o of s.casters) o.castShadow = cast;
     }
     // the modelled street furniture is thousands of triangles apiece: only in the streets right around you (2026-12-15)
-    const close = s.close ? d < 95 : d < 80;
+    const close = s.close ? d < PERF.closeR + 15 : d < PERF.closeR;
     if (close !== s.close) { s.close = close; for (const o of s.group.children) if (o.userData.lod === 'close') o.visible = close; }
     const named = s.named ? d < 150 : d < 130;   // painted street names: gone before they are too small to read
     if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod === 'name') o.visible = named; }
@@ -4011,6 +4108,38 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     terrainReady: s => terrainReady(s), to15: (x, z) => to15(x, z),
     terrainTiles: () => terr.tiles,
     inside: (x, z) => (buckets.get(bkey(x, z)) || []).some(b => b.m < 2.5 && inRings(b.rings, x, z)), subs: () => allSubs, tiles: () => tiles });
+  // Off the car lanes (2026-12-18, the user: "the car road should not have objects spawning on it, other than cars"):
+  // a spot on or touching a lane moves out to the pavement beside the nearest car street, on the side it was on (the
+  // other side if that is a wall). null when there is no open pavement there.
+  function offLane(x, z) {
+    if (!laneNear(x, z, 0.6)) return { x, z };
+    const w = nearestWalk(x, z, 30, true);
+    if (!w) return null;
+    const dx = -Math.sin(w.yaw), dz = -Math.cos(w.yaw), nx = -dz, nz = dx, side = (x - w.x) * nx + (z - w.z) * nz >= 0 ? 1 : -1;
+    for (const sd of [side, -side]) for (const extra of [1.3, 2.1, 0.8]) {
+      const o = (w.w || 6) / 2 + extra, kx = w.x + nx * o * sd, kz = w.z + nz * o * sd;
+      if (!laneNear(kx, kz, 0.5) && clearAt(kx, kz, 0.6)) return { x: kx, z: kz };
+    }
+    return null;
+  }
+  W.offLane = offLane;
+  // what the game's modules use: never in a lane (traffic and passers-by use the street one, randomWalkSpot)
+  // A filter that reads the street, (x, z, sg) => sg.car ..., is choosing a road on purpose (stunt ramps, tests): that
+  // spot stays on the street.
+  W.randomWalkSpot = function (cx, cz, minD, maxD, filter, rnd) {
+    if (filter && filter.length >= 3) return randomWalkSpot(cx, cz, minD, maxD, filter, rnd);
+    for (let t = 0; t < 8; t++) {
+      const sp = randomWalkSpot(cx, cz, minD, maxD, filter, rnd);
+      if (!sp) return null;
+      const q = offLane(sp.x, sp.z);
+      if (!q) continue;
+      const d = Math.hypot(q.x - cx, q.z - cz);
+      if (d < minD * 0.9 || d > maxD * 1.05 || (filter && !filter(q.x, q.z))) continue;
+      sp.x = q.x; sp.z = q.z; sp.car = false;
+      return sp;
+    }
+    return null;
+  };
 
   // ---------------------------------------------------------------- builders: people, animals, vehicles, labels
   const SKINS = [0xf1c9a5, 0xe9b98f, 0xd39d6c, 0xb57b4a, 0x8d5a33, 0x6b4126, 0xf6d7c0];
@@ -4909,6 +5038,57 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     st.zv = (st.zv || 0) + ((tz - (st.hz || 0)) * 90 - (st.zv || 0) * 8) * h; st.hz = Math.max(-0.12, Math.min(0.12, (st.hz || 0) + st.zv * h));
     u.hair.rotation.x = st.hx; u.hair.rotation.z = st.hz;
   }
+  // Your own hair bends (2026-12-18, the user: "I didn't notice hair moving... my expectation is that it folds or bends, or
+  // has some kind of momentum"). The hairdo tilting as one piece (hairSpring) barely showed, so your hair gets its own
+  // copy of its material whose vertex shader moves each point by uBend times how far out from the scalp it is (0 on the
+  // skull, 1 out at the tips, squared so a lock curves instead of tilting), and turns the tips round the head (uTwist) when
+  // you turn. A damped spring with some bounce drives it: the tips trail when you run, swing on when you stop, lift as you
+  // jump and flop down when you land. Hair space = the skull's (cft-hair: origin mid-skull, RX/CROWN/RZ its half sizes).
+  const HAIR_BEND = `
+    { float hd = length(transformed / vec3(0.083, 0.105, 0.102));
+      float bw = clamp((hd - 1.04) * 1.15, 0.0, 1.0);
+      bw = max(bw, clamp((0.03 - transformed.y) * 5.0, 0.0, 1.0) * clamp((hd - 0.92) * 4.0, 0.0, 1.0));
+      bw = bw * bw;
+      float bc = cos(uTwist * bw), bs = sin(uTwist * bw);
+      transformed.xz = vec2(bc * transformed.x - bs * transformed.z, bs * transformed.x + bc * transformed.z);
+      transformed += uBend * bw; }
+`;
+  function bendHair(m) {
+    const base = m.material, mat = base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTwist: { value: 0 } };
+    mat.onBeforeCompile = function (sh, r) {
+      if (base.onBeforeCompile) base.onBeforeCompile.call(this, sh, r);
+      sh.uniforms.uBend = U.uBend; sh.uniforms.uTwist = U.uTwist;
+      sh.vertexShader = 'uniform vec3 uBend;\nuniform float uTwist;\n' + sh.vertexShader.replace('#include <project_vertex>', HAIR_BEND + '#include <project_vertex>');
+    };
+    const key = base.customProgramCacheKey ? base.customProgramCacheKey.bind(base) : () => '';
+    mat.customProgramCacheKey = () => key() + '|hairbend';
+    m.material = mat;
+    m.rotation.set(0, 0, 0);
+    return (m.userData.bend = { U, o: new THREE.Vector3(), ov: new THREE.Vector3(), pa: null, pv: new THREE.Vector3(), yaw: null, tw: 0, twv: 0 });
+  }
+  const _hbv = new THREE.Vector3(), _hba = new THREE.Vector3(), _hbt = new THREE.Vector3(), _hbq = new THREE.Quaternion(), _hbs = new THREE.Vector3(), _hbd = new THREE.Vector3(), _hbf = new THREE.Vector3();
+  function hairBend(hair, dt) {
+    const b = hair.userData.bend || bendHair(hair), h = Math.min(Math.max(dt, 0.001), 0.05);
+    hair.getWorldPosition(_hbf); hair.getWorldQuaternion(_hbq); hair.getWorldScale(_hbs);
+    const yaw = Math.atan2(_hbd.set(0, 0, 1).applyQuaternion(_hbq).x, _hbd.z);
+    if (!b.pa) { b.pa = _hbf.clone(); b.yaw = yaw; }
+    const v = _hbv.copy(_hbf).sub(b.pa).divideScalar(h);
+    if (v.lengthSq() > 2500) v.set(0, 0, 0);   // a teleport, not a run
+    const acc = _hba.copy(v).sub(b.pv).divideScalar(h).clampLength(0, 60);
+    b.pv.copy(v); b.pa.copy(_hbf);
+    // where the tips want to be: trailing the way you move (air), a little up as you fall and down as you rise
+    _hbt.set(-v.x * 0.012, -v.y * 0.009, -v.z * 0.012).clampLength(0, 0.12);
+    // spring (k 70, damping 6.5: it overshoots, so it swings), pushed back by how the head speeds up or stops
+    b.ov.x += ((_hbt.x - b.o.x) * 70 - b.ov.x * 6.5 - acc.x * 0.9) * h;
+    b.ov.y += ((_hbt.y - b.o.y) * 70 - b.ov.y * 6.5 - acc.y * 0.9) * h;
+    b.ov.z += ((_hbt.z - b.o.z) * 70 - b.ov.z * 6.5 - acc.z * 0.9) * h;
+    b.o.addScaledVector(b.ov, h).clampLength(0, 0.15);
+    const yr = angDiff(yaw, b.yaw) / h; b.yaw = yaw;
+    const tt = Math.max(-0.4, Math.min(0.4, -yr * 0.07));
+    b.twv += ((tt - b.tw) * 55 - b.twv * 6) * h; b.tw = Math.max(-0.5, Math.min(0.5, b.tw + b.twv * h));
+    b.U.uBend.value.copy(b.o).applyQuaternion(_hbq.invert()).divideScalar(_hbs.x || 1);
+    b.U.uTwist.value = b.tw;
+  }
   const _hp = new THREE.Vector3();
   function syncModels(dt) {
     camera.updateMatrixWorld();
@@ -4934,7 +5114,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const bp = u.body.position;
       const bk = m.k * (m.leg || 1);
       B.Hips.position.set(m.hip.x + bp.x * bk, m.hip.y + bp.y * bk, m.hip.z + bp.z * bk);
-      if (u.hair) hairSpring(u, m, _gp, dt);
+      if (u.hair) { if (g === body) hairBend(u.hair, dt); else hairSpring(u, m, _gp, dt); }
       if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - (u.mouthOpen || 0) * 0.27);
       m.blinkT -= dt;
       if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = 2.5 + Math.random() * 4; }
@@ -6743,9 +6923,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     W.light = L;
     // high quality is lit in linear light, where dim lights get much dimmer: night gets a lift (the glow of a cloudy city sky)
     const lowSun = smooth(16.4, 18.2, h) * (1 - smooth(19.4, 20.8, h)) + smooth(5.4, 6.2, h) * (1 - smooth(7, 8.6, h));   // the sun is nearly level: the bright sky lights the street
-    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1);   // high quality: the sky's environment map does much of the fill
+    // shadows you can see (2026-12-18, the user: "there are no shadows"): they were there, but the sky's fill was nearly as
+    // strong as the sun, so a patch in shade was hardly darker. By day the sun now does more and the sky less (lit ground
+    // about as bright as before, shade clearly darker); the night is as it was.
+    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? 0.3 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
-    sun.intensity = L.sunI + (GFX ? 0.14 * W.night : 0);
+    sun.intensity = L.sunI * (1 + (GFX ? 0.35 : 0.2) * day) + (GFX ? 0.14 * W.night : 0);
     nameTint.setScalar(0.4 + 0.55 * day);  // street names painted on the road
     MAT.blob.opacity = MAT.blobRect.opacity = 0.34 + 0.28 * day;   // contact shadows: softer under the night sky (lamps light from above)
     sun.color.setHex(L.sun);  // moonlight is blue, sunrise pink-orange, noon white, golden hour orange
@@ -7143,8 +7326,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       // busy by day, quieter late at night (that's when the monsters come out)
       const mul = (W.lifeMul == null ? 1 : W.lifeMul) * (1 - 0.45 * smooth(0.75, 1, W.night));
-      for (let k = 0; k < 3 && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
-      for (let k = 0; k < 2 && life.cars.length < life.maxCars * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
+      // one new person and one car a tick once the street has a few (each is a model build: 3 + 2 at once was a hitch while
+      // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
+      for (let k = 0; k < (life.peds.length < 10 ? 3 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
+      for (let k = 0; k < (life.cars.length < 5 ? 2 : 1) && life.cars.length < life.maxCars * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
     for (const p of life.peds) {
@@ -7286,7 +7471,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     gen++;
     for (const s of allSubs) if (s.group) dropSub(s);
     for (const t of tiles.values()) if (t.ph) dropSub({ group: t.ph });   // stand-in ground of failed tiles
-    tiles.clear(); allSubs = []; inflight = 0; detCells.clear(); detKey = '';
+    tiles.clear(); allSubs = []; jobs.clear(); inflight = 0; detCells.clear(); detKey = '';
     buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
     W.places.length = 0; W.placeIds.clear();
@@ -7479,26 +7664,28 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   W.groundDetail = () => ({ grass: detGrass ? detGrass.count : 0, pebbles: detPeb ? detPeb.count : 0, cells: detCells.size, pending: detPending });
   W.refreshDetail = () => { detCells.clear(); detKey = ''; };
+  // tools/live/perfrun.js sets W.__perfMark: then every step of the frame is timed (stall hunting); otherwise free
+  const PM = (k, f) => { if (!W.__perfMark) return f(); const t = performance.now(); f(); W.__perfMark(k, performance.now() - t); };
   W.frame = function (dt, opts) {
     if (!origin) return;
     opts = opts || {};
-    if (opts.simulate !== false) updatePlayer(dt);
-    pumpTiles(player.pos.x, player.pos.z, opts.budget || 6);
-    if (opts.life !== false) updateLife(dt);
+    if (opts.simulate !== false) PM('player', () => updatePlayer(dt));
+    PM('tiles', () => pumpTiles(player.pos.x, player.pos.z, opts.budget || 6));
+    if (opts.life !== false) PM('life', () => updateLife(dt));
     updateFollowers(dt);
     for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
     TREEU.uWind.value += dt;
-    updateLod(dt);
-    updateDetail(dt);
+    PM('lod', () => updateLod(dt));
+    PM('detail', () => updateDetail(dt));
     updateCamera(dt);
-    updateSky(dt);
-    updateAir(dt);
+    PM('sky', () => updateSky(dt));
+    PM('air', () => updateAir(dt));
     if (opts.render === false) return;
-    updateBlobs();
-    draw(true);
+    PM('blobs', () => updateBlobs());
+    PM('draw', () => draw(true));
   };
   // every frame goes through here: post-processing on high quality, else straight to the screen
   let lastDraw = 0;
@@ -7511,18 +7698,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
   const PERF_LEVELS = [
     { px: 1.5, shadowEvery: 2, shadowR: 140,   // 2026-12-16: shadows redrawn every other frame at full quality too; they were a third of the draws
-      post: 3, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1 },
-    { px: 1.25, shadowEvery: 2, shadowR: 130, post: 3, detailR: 28, treeR: 45, modelR: 130, modelShadowR: 35, pedK: 1 },
-    { px: 1.0, shadowEvery: 3, shadowR: 120, post: 2, detailR: 22, treeR: 36, modelR: 110, modelShadowR: 25, pedK: 0.85 },
-    { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, treeR: 26, modelR: 90, modelShadowR: 18, pedK: 0.7 },
-    { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, treeR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55 },
+      post: 3, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1, closeR: 80 },
+    // closeR: the modelled street furniture (5-8 thousand triangles apiece, about a million within 80 m: 2026-12-18 census)
+    { px: 1.25, shadowEvery: 2, shadowR: 130, post: 3, detailR: 28, treeR: 45, modelR: 130, modelShadowR: 35, pedK: 1, closeR: 60 },
+    { px: 1.0, shadowEvery: 3, shadowR: 120, post: 2, detailR: 22, treeR: 36, modelR: 110, modelShadowR: 25, pedK: 0.85, closeR: 45 },
+    { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, treeR: 26, modelR: 90, modelShadowR: 18, pedK: 0.7, closeR: 30 },
+    { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, treeR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55, closeR: 20 },
   ];
   const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
   function applyPerf(n) {
     n = Math.max(MEDIUM ? 2 : 0, Math.min(PERF_LEVELS.length - 1, n));   // Medium never climbs above level 2
     const L = PERF_LEVELS[n];
     PERF.level = n;
-    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, treeR: L.treeR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK });
+    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, treeR: L.treeR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK, closeR: L.closeR });
     const pr = Math.min(gov.dpr, LOW ? 1 : L.px);
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
     if (POST) POST.level = L.post;   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
@@ -7551,7 +7739,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
     if (body && body.userData.hair && !body.userData.model) {   // your own built figure's hair sways too (one figure: free)
       const now = performance.now(), u = body.userData; u.hst = u.hst || {};
-      hairSpring(u, u.hst, body.getWorldPosition(_hp), Math.min(0.1, u.hst.t ? (now - u.hst.t) / 1000 : 0.016)); u.hst.t = now;
+      hairBend(u.hair, Math.min(0.1, u.hst.t ? (now - u.hst.t) / 1000 : 0.016)); u.hst.t = now;
     }
     if (!POST) { renderer.render(scene, camera); return; }
     POST.render(scene, camera);
@@ -7595,10 +7783,78 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const _pj = new THREE.Vector3();
   W.project = function (x, y, z) {
     _pj.set(x, y, z).project(camera);
-    const r = canvas.getBoundingClientRect(), behind = _pj.z > 1;
-    return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * r.width, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * r.height, behind, w: r.width, h: r.height };
+    const behind = _pj.z > 1;
+    return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * cssW, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * cssH, behind, w: cssW, h: cssH };
   };
   W.render = () => { updateCamera(0.016); updateSky(0); draw(); };
+  // Shader warm-up (2026-12-18, the user: "occasional 0 fps"). The stall finder (tools/live/perfrun.js) showed 2-5 s frames
+  // the first time a kind of thing was drawn: the GPU driver (ANGLE on Windows) builds a shader, and the variant for the
+  // shadow pass, only when something first needs it, e.g. the first realistic person within shadow range. So while the
+  // loading screen is still up, one of everything (a realistic adult and kid, every figment model, a car of each kind,
+  // an emoji and a label, plus whatever the game adds: extra) is drawn in front of the camera, shadows included, and
+  // taken away again. Resolves when done (at most `max` ms of waiting for the models to download).
+  W.warmUp = function (extra, max) {
+    max = max || 9000;
+    const t0 = performance.now(), objs = [];
+    const people = [], add = o => { if (o) objs.push(o); return o; };
+    if (!LOW && W.modelsOn() && Object.keys(W.crowdModels()).length) {
+      for (const [seed, h] of [[7, 1], [11, 0.55]]) { try { people.push(add(W.realPerson(Object.assign(W.randomLook(seed), { h }), h < 1 ? 'kid' : null))); } catch (e) { /* no models */ } }
+    }
+    const monNames = [...new Set(Object.values(MON_MODELS).flat())];
+    const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n]) && (!body || body.userData.model || !body.userData.modelId);
+    return new Promise(resolve => {
+      const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0 };
+      const done = () => { for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
+      const go = () => {
+        info.wait = Math.round(performance.now() - t0);
+        try {
+          for (const k of Object.keys(MON_MODELS)) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
+          for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
+          try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
+          for (const o of extra || []) add(o);
+          const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), sx = -fz, sz = fx;
+          objs.forEach((o, i) => {
+            const row = Math.floor(i / 6), col = i % 6 - 2.5, x = player.pos.x + fx * (5 + row * 2.5) + sx * col * 1.4, z = player.pos.z + fz * (5 + row * 2.5) + sz * col * 1.4;
+            o.position.set(x, groundAt(x, z), z);
+            o.traverse(c => { if (c.isMesh) { c.castShadow = !LOW; c.frustumCulled = false; } });
+            if (!o.parent) scene.add(o);
+          });
+          renderer.compile(scene, camera);   // only queues the shaders: nothing waits for them yet
+        } catch (e) { console.warn('[cft] warm-up', e); done(); return; }
+        // KHR_parallel_shader_compile: the driver builds them on its own threads; we ask "finished?" (which never blocks)
+        // between short sleeps, so the loading screen keeps moving, and draw only when all are built
+        const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), c0 = performance.now();
+        const progs = () => (renderer.info.programs || []).map(p => p.program).filter(Boolean);
+        info.programs = progs().length;
+        const drawAll = () => {
+          info.compile = Math.round(performance.now() - c0);
+          const d0 = performance.now();
+          try {
+            // every post pass once too: reflections only run when the street is wet and AO from level 2 up, so rain or a
+            // quality change would otherwise build those shaders mid-play
+            const PS = POST && { level: POST.level, wet: POST.wet, ao: POST.params.ao, refl: POST.params.refl };
+            if (PS) { POST.level = 3; POST.wet = 1; POST.params.ao = Math.max(0.2, PS.ao || 0); POST.params.refl = Math.max(0.2, PS.refl || 0); }
+            try { for (let i = 0; i < 3; i++) { if (!LOW) renderer.shadowMap.needsUpdate = true; draw(); } }
+            finally { if (PS) { POST.level = PS.level; POST.wet = PS.wet; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
+            gl.finish();   // wait for the driver to really build everything (the shadow and post shaders made by these draws)
+          } catch (e) { console.warn('[cft] warm-up', e); }
+          info.draw = Math.round(performance.now() - d0);
+          done();
+        };
+        if (!ext) { drawAll(); return; }
+        const poll = () => {
+          if (destroyed) return done();
+          if (performance.now() - c0 > 20000 || progs().every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) drawAll();
+          else setTimeout(poll, 30);
+        };
+        poll();
+      };
+      const wait = () => { if (destroyed) return resolve(0); if (ready() || performance.now() - t0 > max) go(); else setTimeout(wait, 100); };
+      wait();
+    });
+  };
+  // no graphics card (SwiftShader, the tests' headless Chrome): building every shader up front takes minutes there
+  W.softwareGL = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch (e) { return false; } })();
   W.renderInfo = () => POST && POST.info ? Object.assign({}, POST.info) : ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls });
   W.gfx = GFX;     // null on low quality (tests flip GFX.U.uDbg to see the facade shader's inputs)
   W.post = POST;   // null on low quality / WebGL1; tests and the play-test panel read POST.level / POST.params  // the last frame (tests, tuning)

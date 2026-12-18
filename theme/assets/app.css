@@ -1294,6 +1294,9 @@ anvil-dropzone { display: contents; }
    corners" below. --mm = the minimap size (small / medium / large). */
 .cft-hud { --mm: 200px; }
 .cft-hud:has([data-size="s"]) { --mm: 140px; } .cft-hud:has([data-size="l"]) { --mm: 280px; }
+/* short windows (laptops at 700-760 px): the map is top right now, so the clock and street chips under it stay out of the middle row */
+@media (max-height: 760px) { .cft-hud { --mm: 130px; } .cft-hud:has([data-size="s"]) { --mm: 110px; } .cft-hud:has([data-size="l"]) { --mm: 200px; }
+  .cft-street { display: none; } .cft-feed > :nth-child(n+2) { display: none; } }
 .cft-hcard { background: #fff; border: 2.5px solid #1f1a3d; border-radius: 16px; box-shadow: 3px 3px 0 #1f1a3d; }
 .cft-tl { position: absolute; left: 12px; top: 12px; width: min(300px, 32vw); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .cft-tl > * { pointer-events: auto; }

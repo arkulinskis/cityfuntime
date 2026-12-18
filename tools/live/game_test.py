@@ -450,7 +450,11 @@ ADDR = [
     {"shot": "addr3-moved-in"},
 ]
 
-if evalfile:
+if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and list every long frame, with a CPU profile
+    _qs = "window.CFT_PERF_SECS = %s; window.CFT_PERF_DRIVE = %s;" % (__import__("os").environ.get("CFT_PERF_SECS", "90"), "1" if __import__("os").environ.get("CFT_PERF_DRIVE") else "0")
+    steps = START + [{"wait": 4000}, {"eval": _qs}, {"profile": (HERE / "perfrun.js").read_text(encoding="utf-8")}, {"shot": "perf"}]
+    evalfile = "perf"
+elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
 elif "--campshots" in flags:
     steps = START + CAMPSHOTS
@@ -549,6 +553,8 @@ for line in r.stdout.splitlines():
                 passes += 1
             elif not item.startswith("INFO"):
                 fails += 1
+    elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
+        print(line)
     elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):

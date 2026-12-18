@@ -95,13 +95,18 @@ const holds = (k, p, tol) => { for (let i = 0, n = k.length, j = n - 2; i < n; j
 // points of an arc round (x, z) from angle a, turning by d (radians)
 function arc(x, z, r, a, d, step) { const n = Math.max(1, Math.ceil(Math.abs(d) / (step || 0.21))), o = []; for (let i = 0; i <= n; i++) { const t = a + d * i / n; o.push(x + Math.cos(t) * r, z + Math.sin(t) * r); } return o; }
 
-function plan(roads, opts) {
+// planSteps: the same as a generator that stops (yield) whenever opts.due() says the frame's time is up, so the game can
+// spread one sub-tile's streets over several frames (2026-12-18: 250 ms in one go was a hitch). plan() runs it to the end.
+function plan(roads, opts) { const it = planSteps(roads, Object.assign({}, opts, { due: null })); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+function* planSteps(roads, opts) {
+  const due = (opts && opts.due) || (() => false);
   const step = (opts && opts.step) || 5, only = opts && opts.surfaces;
   // the stretch u..v of a line in pieces of at most `step` metres, so it follows the hill
   const splits = (u, v) => { const n = Math.max(1, Math.ceil((v - u) / step - 1e-6)), o = []; for (let i = 0; i <= n; i++) o.push(u + (v - u) * i / n); return o; };
   const cuts = new Index(), paves = new Index(), lines = [], arcs = [], backs0 = [], joints = [], pv = [], raised = new Set();
   let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
   for (const r of roads) {
+    if (due()) yield;
     const s = r.seg = [], p = r.p;
     for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = Math.hypot(dx, dz); if (L >= 0.01) s.push({ x: p[i], z: p[i + 1], X: p[i + 2], Z: p[i + 3], ux: dx / L, uz: dz / L, L, i: i / 2 }); }
     let run = 0; for (const q of s) { q.run = run; run += q.L; }
@@ -116,6 +121,7 @@ function plan(roads, opts) {
 
   // ---- the road surface: segments and the outside of bends
   for (const r of roads) {
+    if (due()) yield;
     if (!r.cut) continue;
     const hw = r.w / 2, S = r.seg;
     for (const s of S) {
@@ -155,6 +161,7 @@ function plan(roads, opts) {
   // ---- road ends: round, no wider than what they join; the pavement goes round dead ends and width changes, not junctions
   const segs = cuts;
   for (const r of roads) {
+    if (due()) yield;
     if (!r.cut || r.gap || !r.seg.length) continue;
     for (const end of [0, 1]) {
       const s = end ? r.seg[r.seg.length - 1] : r.seg[0], x = end ? s.X : s.x, z = end ? s.Z : s.z, fx = end ? s.ux : -s.ux, fz = end ? s.uz : -s.uz;
@@ -174,6 +181,7 @@ function plan(roads, opts) {
   }
   // ---- pavements: a band along each side, and footpaths close to a street
   for (const r of roads) if (r.paved && r.cut && !r.gap) for (const s of r.seg) {
+    if (due()) yield;
     if (!r.own && !touches(s.x, s.z, s.X, s.Z, 12)) continue;
     const hw = r.w / 2, o = hw + r.pw, nx = -s.uz, nz = s.ux;
     for (const sd of [1, -1]) {
@@ -185,6 +193,7 @@ function plan(roads, opts) {
     }
   }
   for (const r of roads) if (r.foot) {
+    if (due()) yield;
     const hw = r.w / 2, discs = new Map();
     for (const s of r.seg) {
       if (!r.own && !touches(s.x, s.z, s.X, s.Z, 6)) continue;
@@ -233,6 +242,7 @@ function plan(roads, opts) {
   }
   const kl = [];
   for (const e of lines) {
+    if (due()) yield;
     const L = Math.hypot(e.bx - e.ax, e.bz - e.az), dx = (e.bx - e.ax) / L, dz = (e.bz - e.az) / L;
     for (const [a, b] of open(e, true)) if ((b - a) * L > 0.04) kl.push({ e, dx, dz, a: a * L, b: b * L, ta: 0, tb: 0 });
   }
@@ -244,6 +254,7 @@ function plan(roads, opts) {
   const all = []; for (const k of kl) all.push(put(k, k.a, 1), put(k, k.b, -1));
   all.forEach((c, i) => { c.i = i; });
   for (const c of all) for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const o of ends.get((Math.round(c.x) + gx) * 1e6 + Math.round(c.z) + gz) || []) {
+    if (due()) yield;
     if (o.i <= c.i || o.k === c.k || Math.hypot(o.x - c.x, o.z - c.z) > 0.15) continue;
     if (c.k.e.nx * o.dx + c.k.e.nz * o.dz < 0.2 || o.k.e.nx * c.dx + o.k.e.nz * c.dz < 0.2) continue;   // only corners that stick out into the road
     const th = Math.acos(Math.max(-1, Math.min(1, c.dx * o.dx + c.dz * o.dz)));
@@ -273,6 +284,7 @@ function plan(roads, opts) {
   // ---- output
   const kerbs = [];
   for (const k of kl) {
+    if (due()) yield;
     const e = k.e; if (!e.road.own) continue;
     const a = k.a + k.ta, b = k.b - k.tb; if (b - a < 0.02) continue;
     const at = splits(a, b), nn = [e.nx, e.nz];
@@ -280,6 +292,7 @@ function plan(roads, opts) {
       kerbs.push({ road: e.road, s: e.s, sd: e.sd, line: !e.flat, t0: u, t1: v, ax: e.ax + k.dx * u, az: e.az + k.dz * u, bx: e.ax + k.dx * v, bz: e.az + k.dz * v, na: nn, nb: nn }); }
   }
   for (const e of arcs) {
+    if (due()) yield;
     if (e.done) { kerbs.push(e); continue; }
     if (!e.road.own) continue;
     for (const [a, b] of open(e, true)) {
@@ -291,6 +304,7 @@ function plan(roads, opts) {
   const tops = [];
   for (const it of allCuts) tc.add({ poly: it.big, seg: it.seg, r: it.r });
   for (const it of ownPaves) {
+    if (due()) yield;
     let ps = [it.poly];
     if (it.kind === 'band') {   // short pieces, so the pavement follows the hill
       const s = it.s, hw = it.road.w / 2, nx = -s.uz * it.sd, nz = s.ux * it.sd, at = splits(0, s.L); ps = [];
@@ -307,6 +321,7 @@ function plan(roads, opts) {
   }
   const backs = [];
   for (const e of backs0) {
+    if (due()) yield;
     const L = Math.hypot(e.bx - e.ax, e.bz - e.az);
     for (const [a, b] of open(e, false)) {
       if ((b - a) * L < 0.05) continue;
@@ -318,5 +333,5 @@ function plan(roads, opts) {
   return { tops, kerbs, backs, fillets, joints, paves: ownPaves, raised };
 }
 
-root.CFTStreets = { plan, minus, inside, area };
+root.CFTStreets = { plan, planSteps, minus, inside, area };
 })(typeof window !== 'undefined' ? window : globalThis);

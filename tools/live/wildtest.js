@@ -57,7 +57,7 @@ window.__wildOut = []; window.__wildDone = false;
     }
     ok(!bad.length, 'the HUD stays in the four corners at ' + vw + 'x' + vh + (bad.length ? ': ' + bad.join('; ') : ''));
     const mmr = document.querySelector('[data-mmwrap]').getBoundingClientRect();
-    ok(mmr.left < vw * 0.4 && mmr.bottom > vh * 0.6, 'the minimap is back in the bottom left');
+    ok(mmr.left > vw * 0.6 && mmr.top < vh * 0.4, 'the minimap sits in the top right');   // moved 2026-12-18 (thumb room bottom left)
     const hw = document.querySelector('.cft-hype').getBoundingClientRect();
     ok(hw.top < vh * 0.4, 'the hype words sit high (top ' + Math.round(hw.top) + ' px)');
     K.test.removeMega(mg); clear(); if (o) G.abandon(o); U.clearBanners(); await ready();

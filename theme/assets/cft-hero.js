@@ -38,6 +38,10 @@ function attach(G, api) {
   const H = {};
   let alive = true, compT = 9, fanT = 70 + Math.random() * 60, giftT = 150 + Math.random() * 90, slowT = 0, outT = 0, blipT = 0, mainT = 0, mainFx = 0, swagUi = 0;
   let killStreak = 0, killT = -99, smashStreak = 0, smashT = -99, mainLight = null, fan = null;
+  // made at the start, dark: a light added in the middle of play makes every shader in the scene rebuild (a multi-second freeze)
+  // in the scene, not on the avatar: the avatar hides when the camera is close, a hidden parent drops its light from the count
+  // and every shader in the city recompiles at once (the 0-fps freezes, 2026-12-18)
+  { mainLight = new THREE.PointLight(0xffd36b, 0, 14, 1.6); W.scene.add(mainLight); }
   const packs = new Map();  // placeId -> {pl, mons: [], started}
 
   function st() {
@@ -117,7 +121,6 @@ function attach(G, api) {
     bump('maincharacter');
     H.word(pick(HY.mainOn), 'violet', '25 seconds: faster, stronger, adored', true);
     U.confetti(); G.sfx.level();
-    if (!mainLight) { mainLight = new THREE.PointLight(0xffd36b, 0, 14, 1.6); mainLight.position.set(0, 2.2, 0); W.avatar.add(mainLight); }
     const p = P();
     W.burst(p.x, p.y + 1, p.z, '✨', 16, { spread: 4, up: 6 });
     for (const ped of W.life.peds) { const o = ped.obj.position; if (Math.hypot(o.x - p.x, o.z - p.z) < 30 && !ped.ctl) { W.holdPed(ped, 3, Math.random() < 0.5 ? 'dance' : 'wave'); if (Math.random() < 0.4) W.say(ped.obj, fill(pick(HY.mainLines)), 2.6); } }
@@ -516,7 +519,7 @@ function attach(G, api) {
     updateFan(dt);
     if (mainT > 0) {
       mainT -= dt; mainFx -= dt;
-      if (mainLight) mainLight.intensity = 1.6 + Math.sin(G.rt.t * 6) * 0.3;
+      if (mainLight) { mainLight.intensity = 1.6 + Math.sin(G.rt.t * 6) * 0.3; const ap = W.avatar.position; mainLight.position.set(ap.x, ap.y + 2.2, ap.z); }
       if (mainFx <= 0) {
         mainFx = 0.35; const p = P();
         W.burst(p.x, p.y + 1.2, p.z, Math.random() < 0.5 ? '✨' : '⭐', 1, { spread: 1.6, up: 2.5, size: 0.45, life: 0.8 });

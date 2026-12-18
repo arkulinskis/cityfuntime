@@ -617,3 +617,48 @@ sub-tile's group must call its own `updateMatrixWorld`. To measure: a `{"profile
 with `CFT_GPU=1` prints the functions that take the time.
 
 Shop boards that would share a piece of wall are moved apart by `signRoom` (along the wall, a row up, else further out).
+
+## Stalls, shadows, hair and clear roads (2026-12-18)
+
+The user: "occasional 0 fps" on an RTX 4070, "there are no shadows", hair that should bend, objects in the road. Found
+with the stall finder (`game_test.py --perf`, `tools/live/perfrun.js`: sprints along streets for 90 s on the real GPU and
+lists every long frame with what it did: JS steps, shader compiles, GPU uploads, draw calls, triangles).
+
+- **The 0-fps freezes were shader rebuilds.** three.js puts the number of visible lights into every shader. Your
+  swagger light (`mainLight`, cft-hero) hung on `W.avatar`, which hides when the camera comes close (`avatar.visible =
+  cam.cur > 1.1`); a hidden parent drops its light, so every material in the city recompiled at once: 4.7 s and once
+  32 s on this PC (D3D shader compiles are slow, the wet street makes them bigger). **Rule: never add, remove, hide or
+  parent a light to something that hides during play; dim it (intensity 0) instead.** Lights now: hemi, sun, fill,
+  `nightLight`, `mainLight` (in the scene, follows you), two figment glow lights (cft-fun, made at attach).
+- **`W.warmUp(extra, max)`** (called by cft-game while "Warming up the city..." shows): one of everything (a realistic
+  adult and kid, every figment model, a car of each kind, emoji, label, your baby, the foe plate) is drawn once in front
+  of the camera, shadows included, and every post pass is forced once (reflections, AO): no first-time shader mid-play.
+  `KHR_parallel_shader_compile` is polled so the loading screen keeps moving. `W.warmInfo` / `W.warmMs` say how long.
+  `renderer.debug.checkShaderErrors` is on only with `?debug=1` (it makes the page wait for each compile).
+  Skipped on software rendering (`W.softwareGL`: SwiftShader, the tests' headless Chrome, where each shader takes
+  seconds) and with `?nowarm=1`.
+- **Tile building is sliced.** `buildSubSteps`, `registerSubSteps`, `streetPlanSteps` and `CFTStreets.planSteps` are
+  generators that `yield` when `due()` says 3 ms of the frame are gone; `stepBuild` / `stepReg` run them within the
+  pump's budget (`jobs` = half-built sub-tiles, carried on first). A rebuild keeps the old group on screen until the new
+  one is up; `s.inst` / `s.cars` change only at the end. `buildSub(s)` / `registerSub(s)` / `streetPlan(s)` still run one
+  to the end: a pump budget of 40 ms or more is `eager` (the loading screen, travel, tests' `stepSim`), and a hole within
+  40 m of you. The loading screen (cft-game) gives up only after 30 s without a new block, or 150 s (was a flat 50 s).
+  `W.subDebug(x, z, r)` lists each sub-tile's state. Worst frame while sprinting: 4.7 s -> 0.27 s; frames
+  over 250 ms: 13-35 -> 1 per 90 s.
+- Smaller: one new passer-by and one car per life tick once a street has a few (each is a model build); `W.project`
+  uses the canvas size kept by `resize` (it asked the browser for layout every call); the minimap redraws 15 times a second.
+- **Shadows were there but washed out**: the sky fill (hemi + the sky's environment map) was nearly as strong as the
+  sun. By day `W.setClock` now gives the sun 35% more and the hemi 30% less on high quality (20% / 15% on low), so shade
+  is clearly darker and lit ground about as bright. Night unchanged. The environment map stays (the wet street's sky).
+- **Street furniture by quality**: `PERF.closeR` (80 / 60 / 45 / 30 / 20 m per level) is where the heavy pavement
+  clutter (lod `close`, 5-8 thousand triangles apiece) shows; it was a fixed 80 m.
+- **Hair that bends** (`bendHair`, `hairBend`, `HAIR_BEND`): your hairdo gets its own copy of its material; the vertex
+  shader moves each point by `uBend` times how far out from the scalp it is (squared, so a lock curves) and turns the tips
+  round the head (`uTwist`). A damped spring (k 70, damping 6.5) driven by the head's speed and acceleration gives the
+  momentum: trailing as you run, swinging on when you stop, flopping on landing. Other people keep `hairSpring`.
+- **Clear car lanes**: `laneNear(x, z, r)` (`W.laneNear`) asks the fine car-street grid (`onStreet`, `W.onStreet`).
+  Lamps, benches/bins/hydrants and the pavement decor keep off it (at a junction one street's kerb is the middle of the
+  crossing one). `W.offLane(x, z)` moves a spot in a lane onto the pavement beside it; `W.randomWalkSpot` (what the
+  modules use) and cft-fun `streetSpot` go through it, so pickups, crates, toys and events land on pavements. A filter
+  that reads the street, `(x, z, sg) => sg.car ...`, still gets a spot on the road (stunt ramps, tests); traffic and
+  passers-by use the inner `randomWalkSpot`.

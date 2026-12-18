@@ -891,7 +891,7 @@ function create(G, root) {
         $('[data-qarrow]').style.transform = 'rotate(' + Math.atan2(dx * cy - dz * sy, -(dx * sy + dz * cy)) + 'rad)';
       }
       mmT -= dt;
-      if (mmT <= 0) { mmT = shell.classList.contains('touch') ? 0.1 : 0.04; drawMinimap(); }
+      if (mmT <= 0) { mmT = shell.classList.contains('touch') ? 0.1 : 0.066; drawMinimap(); }
     },
   };
   function minimapData() {

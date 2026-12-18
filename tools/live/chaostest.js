@@ -119,7 +119,8 @@ window.__chaosOut = []; window.__chaosDone = false;
     ok(alt > 2.8, 'a Seagull sniper flies above the street (' + alt.toFixed(1) + ' m up)');
     m.swoop = 0; m.swoopCd = 99; m.alt = m.def.fly; m.obj.position.y = W.groundAt(m.x, m.z) + m.def.fly; m.x = pp.x + fwd().x * 1.5; m.z = pp.z + fwd().z * 1.5; m.stun = 5;
     hp0 = m.hp; G.attack();
-    ok(m.hp === hp0, 'bare hands can\'t reach it up there');
+    ok(m.hp < hp0, 'bare hands bonk it when it hovers low');   // 2026-12-18: flyers hover lower and can be bonked (no more "untouchable" gull)
+    hp0 = m.hp;
     equipW('w_straw'); sim(15); await ready(); m.stun = 5; face(m.x, m.z); G.attack(); for (let i = 0; i < 40 && C.shots.length; i++) sim(1);
     ok(m.hp < hp0, 'a spitball straw can');
     clear();

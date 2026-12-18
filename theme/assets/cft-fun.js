@@ -81,7 +81,10 @@ function attach(G, api) {
       let left = a + Math.random() * (b - a);
       while (left > 0) { W.agentAdvance(ag, Math.min(12, left), false); left -= 12; }
       const q = W.agentPoint(ag), d = Math.hypot(q.x - x, q.z - z);
-      if (d >= a * 0.6 && d <= b * 1.2 && !W.heightAt(q.x, q.z)) return { x: q.x, z: q.z, yaw: Math.atan2(-q.ux, -q.uz) };
+      if (d >= a * 0.6 && d <= b * 1.2 && !W.heightAt(q.x, q.z)) {
+        const o = W.offLane ? W.offLane(q.x, q.z) : q;   // on the pavement, not in a car lane (2026-12-18)
+        if (o) return { x: o.x, z: o.z, yaw: Math.atan2(-q.ux, -q.uz) };
+      }
     }
     return W.randomWalkSpot(x, z, a * 0.6, b * 1.2);
   }

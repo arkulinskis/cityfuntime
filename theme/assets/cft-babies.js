@@ -97,6 +97,8 @@ function attach(G, api) {
     b.follow = !b.follow; refreshT = 0; G.dirty();
   };
   Bb.MAX_FOLLOW = MAX_FOLLOW;
+  // one baby for the loading screen's shader warm-up (cft-world W.warmUp), only for players who have babies with them
+  Bb.sample = cb => { if (!babies().some(b => b.follow)) return cb(null); load(models => cb(makeObj({ name: 'Baby' }, models).obj)); };
 
   // ---- the squad in the world
   function sync() {

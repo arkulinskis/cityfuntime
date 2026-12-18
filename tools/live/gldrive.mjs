@@ -63,12 +63,12 @@ try {
     if (st.profile) { // a CPU profile of one eval: the functions that take the time (self ms, then inclusive ms)
       await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 200 }); await send('Profiler.start');
       say(`[eval] ${JSON.stringify(await evaluate(st.profile))}`.slice(0, 60000));
-      const { profile } = (await send('Profiler.stop')); const N = new Map(profile.nodes.map(n => [n.id, n])), self = new Map();
+      const { profile } = (await send('Profiler.stop')); try { fs.writeFileSync(path.join(outDir, 'cpu.cpuprofile'), JSON.stringify(profile)); } catch (e) { /* no out dir */ } const N = new Map(profile.nodes.map(n => [n.id, n])), self = new Map();
       profile.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + (profile.timeDeltas[i] || 0) / 1000));
       const nm = n => `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber + 1}`, S = {}, I = {};
       const walk = (n, seen) => { let t = self.get(n.id) || 0; const k = nm(n), first = !seen.has(k); S[k] = (S[k] || 0) + t; const s2 = first ? new Set(seen).add(k) : seen; for (const c of n.children || []) t += walk(N.get(c), s2); if (first) I[k] = (I[k] || 0) + t; return t; };
       walk(profile.nodes[0], new Set());
-      for (const [h, o] of [['self', S], ['inclusive', I]]) say(`[profile ${h}]\n` + Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 32).map(([k, v]) => `${v.toFixed(0).padStart(7)} ms  ${k}`).join('\n'));
+      for (const [h, o] of [['self', S], ['inclusive', I]]) say(`[profile ${h}]\n` + Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, +(process.env.PROFILE_TOP || 32)).map(([k, v]) => `${v.toFixed(0).padStart(7)} ms  ${k}`).join('\n'));
     }
     if (st.eval) say(`[eval] ${JSON.stringify(await evaluate(st.eval))}`.slice(0, 60000));
     if (st.shot) {
