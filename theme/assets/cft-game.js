@@ -2244,7 +2244,7 @@ function mount(root, opts) {
     dirty();
   }
   G.peek = () => findInteraction();
-  G.attack = () => (G.fun && state === 'play' ? G.fun.attack() : false);
+  G.attack = yaw => (G.fun && state === 'play' ? G.fun.attack(yaw) : false);   // yaw: face that way first (left click)
   G.chatPed = chatPed;
   G.interact = function () { if (rt.busy || U.isOpen() || state !== 'play') return; const it = findInteraction(); rt.interact = it; if (it) it.fn(); };
 

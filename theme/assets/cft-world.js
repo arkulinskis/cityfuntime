@@ -6408,6 +6408,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const hs = Math.hypot(player.vel.x, player.vel.z);
       player.speed = hs;
       if (W.aiming && ride.mode === 'foot' && !player.climb) player.face += angDiff(cam.yaw, player.face) * Math.min(1, dt * 22);   // aiming: you face the sight
+      else if (player.holdT > 0 && ride.mode === 'foot') { player.holdT -= dt; player.face += angDiff(player.holdYaw, player.face) * Math.min(1, dt * 30); }   // a left-click bonk keeps you facing it through the swing (W.faceFor)
       else if (hs > 0.3) { const da = angDiff(Math.atan2(-player.vel.x, -player.vel.z), player.face); player.face += da * Math.min(1, dt * (ride.mode === 'ride' ? 6 : 14)); }
       player.running = running && hs > 1;
     }
@@ -7485,6 +7486,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.lock = function () { if (!lockSupported) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
   W.unlock = function () { if (document.pointerLockElement === canvas) document.exitPointerLock(); };
   W.isLocked = () => document.pointerLockElement === canvas;
+  // turn to this yaw now and keep facing it for secs even while walking (left-click bonks, 2026-12-18)
+  W.faceFor = function (yaw, secs) { player.face = player.holdYaw = yaw; player.holdT = secs || 0.45; };
   on(canvas, 'mousedown', e => {
     if (!W.controls.enabled) return;
     if (lockSupported && document.pointerLockElement !== canvas && W.wantLock !== false) W.lock();

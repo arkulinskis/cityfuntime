@@ -193,10 +193,13 @@ function attach(G, api) {
   F.atImpact = fn => atImpact(fn);
   F.blockPower = () => clamp(CB.block + (G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0), 0.4, 0.92);   // + the weapon in hand (2026-11-21)
   F.parryWindow = () => CB.parry + ((G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0)) * 0.6;
-  F.attack = function () {
+  // yaw (a left click, 2026-12-18, the user: "face where I clicked, first face then do the action"): turn that way first,
+  // so the aim assist below picks a figment in front of where you clicked, and hold that facing through the swing
+  F.attack = function (yaw) {
     if (!alive || quiet() || cool > 0) return false;
     if (!onFoot()) { U.toast('Hop off your ride to bonk things (V), or just drive into them.'); cool = 0.6; return false; }
     if (F.blocking) return false;
+    if (yaw != null && W.faceFor) W.faceFor(yaw);
     const w = G.rpg ? G.rpg.modWeapon(weapon()) : weapon(), p = P();
     // aim assist: turn to the nearest figment in front of you (or right next to you), with a little lunge. Never when
     // one is already in reach and in front: that's the one you meant.
@@ -206,7 +209,7 @@ function attach(G, api) {
     const high = m => m.obj.position.y - p.y > (m.def.fly ? 4.8 : 2.6);
     const lined = F.monsters.some(m => { if (m.dead || high(m)) return false; const f0 = facing(), dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); return d < w.reach + m.r && (d < 0.8 || (dx * f0.x + dz * f0.z) / d > 0.5); });
     if (!lined) { const f0 = facing(); for (const m of F.monsters) { if (m.dead || high(m)) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) - m.r; if (d < ad && (d < w.reach * 0.6 || (dx * f0.x + dz * f0.z) / (d + m.r + 1e-6) > -0.2)) { ad = d; aim = m; } } }
-    if (aim) { W.player.face = Math.atan2(-(aim.x - p.x), -(aim.z - p.z)); if (ad > w.reach * 0.8 && ad < w.reach + 2.6) { const L = Math.max(0, ad - w.reach * 0.7), f1 = facing(); p.x += f1.x * Math.min(L, 1.8); p.z += f1.z * Math.min(L, 1.8); W.collide(p, 0.4); } }
+    if (aim) { W.player.face = Math.atan2(-(aim.x - p.x), -(aim.z - p.z)); if (yaw != null && W.faceFor) W.faceFor(W.player.face); if (ad > w.reach * 0.8 && ad < w.reach + 2.6) { const L = Math.max(0, ad - w.reach * 0.7), f1 = facing(); p.x += f1.x * Math.min(L, 1.8); p.z += f1.z * Math.min(L, 1.8); W.collide(p, 0.4); } }
     const f = facing();
     w.dmg *= D.calc.dmgMul(G.level());  // you grow stronger with every level (monsters do too): D.TUNE.player.dmgPerLevel
     if (G.hero) w.dmg *= G.hero.dmgMul();  // main character mode

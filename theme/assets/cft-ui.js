@@ -1014,7 +1014,7 @@ function create(G, root) {
   U.canvas.addEventListener('mousedown', e => {
     if (e.button !== 0 || !G.W || G.state() !== 'play' || stack.length) return;
     if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
-    else if (G.W.isLocked()) G.attack();
+    else if (G.W.isLocked()) G.attack(G.W.cam.yaw);   // face where the crosshair points, then bonk (2026-12-18)
   });
   $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
