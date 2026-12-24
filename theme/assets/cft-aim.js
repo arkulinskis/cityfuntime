@@ -545,7 +545,7 @@ function attach(G, api) {
     W.scene.add(line); W.scene.add(end);
     strand = { line, end, x: target.x, y: target.y, z: target.z, kind, m: target.m || null, len: 0, t: 0, stuck: false, fade: 0 };
     webCd = T.webCd;
-    W.swing();
+    W.castPose('web');
     if (G.sfx) G.sfx.swing();
     W.pop(hp.x, hp.y + 0.6, hp.z, pick(['THWIP!', 'THWIP!', 'FWSSH!', 'PEW-WEB!']), '#ffffff', 0.6);
     api.bump('webs');

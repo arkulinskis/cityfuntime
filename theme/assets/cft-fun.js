@@ -171,7 +171,7 @@ function attach(G, api) {
       sp.position.set(p.x + f.x * 0.8, y0, p.z + f.z * 0.8);
       W.scene.add(sp);
       F.shots.push({ sp, x: sp.position.x, y: y0, z: sp.position.z, vx: f.x * k, vy: up * k, vz: f.z * k, left: w.reach, w });
-      W.swing(); G.sfx.swing();
+      W.shootPose(w.mesh, 0.4, w.rar); G.sfx.swing();
       return true;
     }
     return false;
@@ -181,7 +181,10 @@ function attach(G, api) {
   // see it at once); what you SEE of it (flash, recoil, knockback, words, numbers, the bonk sound, hit-stop, the pop of a
   // beaten figment) waits W.impactIn() seconds, the time cft-world's swing takes to reach its target. Only bonks
   // (meleeNow, set by F.attack); shots and everything else show at once.
-  let meleeNow = false;
+  let meleeNow = false, buffered = null;
+  const BUFFER = 0.22;   // seconds: how early the next press may come
+  const RAR = [0xffc21f, 0x5fe08a, 0x55aaff, 0xc07bff, 0xffa31a];   // ribbon colour by rarity (shop things and fists: gold)
+  F.swingCol = w => w.type && w.type !== 'bonk' && { water: 0x58c8ff, volt: 0xffe45c, ice: 0xb4f2ff, fire: 0xff7a2a, earth: 0xd09a56, spirit: 0xb79cff }[w.type] || RAR[w.q || 0] || RAR[0];
   const atImpactQ = [];
   function atImpact(fn) {
     const d = meleeNow && W.impactIn ? W.impactIn() : 0;
@@ -196,7 +199,9 @@ function attach(G, api) {
   // yaw (a left click, 2026-12-18, the user: "face where I clicked, first face then do the action"): turn that way first,
   // so the aim assist below picks a figment in front of where you clicked, and hold that facing through the swing
   F.attack = function (yaw) {
-    if (!alive || quiet() || cool > 0) return false;
+    if (!alive || quiet()) return false;
+    if (cool > 0) { if (cool < BUFFER && onFoot() && !F.blocking) buffered = { yaw, t: G.rt.t }; return false; }   // a press a touch early waits its turn
+    buffered = null;
     if (!onFoot()) { U.toast('Hop off your ride to bonk things (V), or just drive into them.'); cool = 0.6; return false; }
     if (F.blocking) return false;
     if (yaw != null && W.faceFor) W.faceFor(yaw);
@@ -217,12 +222,12 @@ function attach(G, api) {
     if ((w.ranged === 'proj' || w.ranged === 'shot') && G.camp && !G.camp.useAmmo(w)) { cool = 0.45; return false; }
     if (w.ranged === 'proj' && G.chaos) { cool = w.rate || 0.5; return G.chaos.fire(w); }  // real projectiles (cft-chaos.js)
     // a MEGA figment's weak spot (or its huge body) in reach (cft-camp.js)
-    if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(); G.sfx.swing(); return true; }
+    if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     const flurry = !w.ranged && G.wild && G.wild.flurryOn();   // after a perfect dodge: rapid, harder hits
     if (flurry) { w.dmg *= 1.6; w.word = pick(['FLURRY!', 'HIYAA!', 'ORA!', 'BOP BOP BOP!']); w.reach += 1.2; G.wild.flurryHit(); }
     cool = (w.ranged === 'shot' ? 0.32 : (w.cd || 0.42)) * (flurry ? 0.12 : 1);
-    const arc = w.arc || (w.ranged === 'cone' ? 66 : 160), arcDot = Math.cos(arc / 2 * Math.PI / 180), spin = arc >= 300;
-    W.swing(w.ranged ? 0 : w.reach + REACH_BODY, arc);
+    const arc = w.arc || (w.ranged === 'cone' ? 66 : 160), arcDot = Math.cos(arc / 2 * Math.PI / 180), spin = arc >= 300, countered0 = F.counter > G.rt.t;
+    if (w.ranged) W.shootPose(w.mesh, 0.5); else W.swing(w.reach + REACH_BODY, arc, { fast: flurry, col: countered0 ? 0xffd23f : F.swingCol(w) });
     G.sfx.swing();
     let hits = 0;
     if (w.ranged === 'shot') {
@@ -414,19 +419,21 @@ function attach(G, api) {
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     F.lastFoe = m; foeT = 0;
-    const kk = poise ? 0 : (w.knock || 3) * 2.2, kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow;
+    const kk = poise ? 0 : (w.knock || 3) * 2.2, kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
       m.kx = kx; m.kz = kz;
       m.obj.userData.hurt = 0.3;
       if (W.hitFlash) W.hitFlash(m.obj, 1, f);
       const yy = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
-      if (W.impactFx) W.impactFx(m.x - f.x * m.r * 0.6, m.obj.position.y + (yy - m.obj.position.y) * 0.55, m.z - f.z * m.r * 0.6, m.r, crit ? 0xffd23f : 0xffffff);
+      const ix = m.x - f.x * m.r * 0.6, iy = m.obj.position.y + (yy - m.obj.position.y) * 0.55, iz = m.z - f.z * m.r * 0.6;
+      if (melee && W.strike) { W.strike.hit(ix, iy, iz, { r: m.r, dir: f, crit, fin, kill: killed, col: sw ? sw.col : 0xffc21f }); W.launchFoe(m.obj, fin && !poise); }
+      else if (W.impactFx) W.impactFx(ix, iy, iz, m.r, crit ? 0xffd23f : 0xffffff);
       W.pop(m.x, yy + 0.6, m.z, word, killed ? '#ff5c8a' : '#ffc21f');
       W.pop(m.x + 0.7, yy + 1.35, m.z, String(Math.max(1, Math.round(dmg * 10))), crit ? '#ffc21f' : '#ffffff', 0.7);  // damage numbers (x10)
       if (w.puff) W.burst(m.x, yy, m.z, w.puff, 5, { spread: 2.5, up: 2.5, size: 0.4 });
       G.sfx.bonk();
-      if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, crit ? 0.075 : 0.045);   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
+      if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, fin ? 0.1 : crit ? 0.08 : 0.045 * (sw ? sw.heavy : 1));   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
     });
     if (m.hp > 0) return;
     // popped: coins fly out (plus whatever it stole from you)
@@ -1550,6 +1557,7 @@ function attach(G, api) {
     if (!alive || paused) return;
     impactTick();
     cool -= dt; slow -= dt;
+    if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
     syncWeapon();
     if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? F.reachInfo() : null);   // the bonk reach on the ground
