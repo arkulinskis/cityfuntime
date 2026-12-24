@@ -306,7 +306,7 @@ class Fig:
             arr = arr.copy(); arr[..., 3] = 1; im.pixels.foreach_set(arr.ravel()); im.filepath_raw = os.path.join(tmp, f"{self.name}-{name}.jpg"); im.file_format = "JPEG"; im.save(quality=q); return im
         half = lambda a: a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 4).mean((1, 3))
         orm = np.ones((size // 2, size // 2, 4), np.float32); orm[..., 1] = got["rough"][..., 0]; orm[..., 2] = got["metal"][..., 0]
-        maps = {"col": save("col", col, size, getattr(self, "q", 76), True), "nrm": save("nrm", half(got["nrm"]), size // 2, 70, False), "orm": save("orm", half(orm), size // 4, 70, False)}
+        maps = {"col": save("col", col, size, getattr(self, "q", 76 if size < 1024 else 58), True), "nrm": save("nrm", half(got["nrm"]), size // 2, 70 if size < 1024 else 60, False), "orm": save("orm", half(orm), size // 4, 70, False)}
         if glow.max() > 0.05: maps["glow"] = save("glow", half(got["glow"]), size // 2, 72, True)
         # one material for the export and the pictures
         m = bpy.data.materials.new(self.name); m.use_nodes = True; nt = m.node_tree; b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")

@@ -196,7 +196,7 @@ def jelly():
 
 def stairs():
     """Escalapede: twelve steps, forty legs, one emergency-stop button for a nose. Mind the gap."""
-    f = K.Fig("stairs", 1.5); f.q = 60   # the widest unwrap of them all
+    f = K.Fig("stairs", 1.5); f.q = 54   # the widest unwrap of them all
     N = 5; ys = [-0.3 + 0.44 * i for i in range(N)]; zs = [0.66, 0.5, 0.37, 0.28, 0.22]
     f.bone("root", (0, 0.4, 0.4), (0, 0.4, 0.8)); steel, dark, yel = f.mat("#b4bcc6", "metal"), f.mat("#474d59", "metal"), f.mat("#ffcc00", "paint", 0, 0.8)
     rubber, rail, red = f.mat("#17181d", "rubber"), f.mat("#d3202f", "rubber"), f.mat("#ff2424", "glow", 0.65)
