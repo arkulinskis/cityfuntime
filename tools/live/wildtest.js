@@ -144,9 +144,9 @@ window.__wildOut = []; window.__wildDone = false;
       W.input.f = 1; for (let i = 0; i < 20; i++) sim(1);
       ok(W.fly.pitch < -0.4, 'flying forward you lean into it (' + W.fly.pitch.toFixed(2) + ' rad)'); W.input.f = 0; X.stam = T.stamMax;
     }
-    const fire = K.spawnFire(pp.x, pp.z, 1.2), vy0 = W.player.vy;
+    const drift = Math.hypot(W.player.vel.x, W.player.vel.z); W.player.vel.x = W.player.vel.z = 0; const fire = K.spawnFire(pp.x, pp.z, 1.2), vy0 = W.player.vy, fx0 = pp.x, fz0 = pp.z;
     for (let i = 0; i < 45; i++) sim(1);
-    ok(W.player.vy > vy0 + 2.5, 'a fire below blows you up (updraft: ' + vy0.toFixed(1) + ' -> ' + W.player.vy.toFixed(1) + ' m/s)');
+    ok(W.player.vy > vy0 + 2.5, 'a fire below blows you up (updraft: ' + vy0.toFixed(1) + ' -> ' + W.player.vy.toFixed(1) + ' m/s; ' + Math.hypot(pp.x - fx0, pp.z - fz0).toFixed(1) + ' m from it, was drifting at ' + drift.toFixed(1) + ' m/s, height ' + (pp.y - W.groundAt(pp.x, pp.z)).toFixed(1) + ', gear ' + s.equip.back + ')');
     W.input.hold = false; K.test.douse(fire, 1e9);
     for (let i = 0; i < 200 && !W.player.grounded; i++) sim(1);
     sim(20); X.stam = T.stamMax;

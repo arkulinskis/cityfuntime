@@ -19,7 +19,7 @@
   --c-accent: #ffc21f;      /* sunny gold */
   --c-pink: #ff5c8a; --c-mint: #20c997; --c-sky: #3b82f6;
   --c-pink-ink: #1f1a3d;    /* text on pink fills */
-  --c-good: #128a5c; --c-good-soft: #dcf7ea;
+  --c-good: #0f7f54; --c-good-soft: #dcf7ea;
   --c-warn: #8f5300; --c-warn-soft: #fff0cc;
   --c-bad: #c42f45;  --c-bad-soft: #ffe3e8;
   --c-on-status: #fff;
@@ -479,7 +479,7 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .lp-faq details[open] summary::after { content: "–"; }
 .lp-faq details p { color: var(--c-muted); margin: 0 0 16px; }
 .lp-band { background: var(--c-brand); color: var(--c-brand-ink); border: 2px solid var(--c-edge); box-shadow: 6px 6px 0 var(--c-edge); border-radius: 26px; padding: 40px; display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.lp-band h2 { color: inherit; margin: 0 0 6px; } .lp-band p { margin: 0; opacity: .9; font-weight: 600; }
+.lp-band h2 { color: inherit; margin: 0 0 6px; } .lp-band p { margin: 0; font-weight: 600; }
 @media (max-width: 860px) {
   .lp-hero { padding-top: 30px; }
   .lp-street svg { height: 260px; }
@@ -1533,7 +1533,7 @@ anvil-dropzone { display: contents; }
 .cft-wh-dot { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ffc21f; border: 2px solid #1f1a3d; z-index: 2; }
 .cft-wh-name { position: absolute; left: 50%; bottom: calc(50% + 34px); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap; padding: 6px 12px; border-radius: 12px; background: #1f1a3d; z-index: 2; }
 .cft-wh-name b { font-size: .95rem; line-height: 1.15; } .cft-wh-name small { font-size: .75rem; opacity: .85; }
-.cft-wheeling .cft-sight { display: none; }
+.cft-wheeling .cft-sight, .cft-wheeling .cft-blip { display: none; }
 .cft-dexhead small { display: block; margin-top: 6px; line-height: 1.4; }
 .cft-dexhead .cft-bar { width: 100%; margin-top: 6px; }
 .cft-dexg { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; margin-top: 10px; }
