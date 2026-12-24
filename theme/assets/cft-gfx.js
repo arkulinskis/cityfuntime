@@ -27,7 +27,7 @@ float gfbm(vec2 p) { return gn2(p) * 0.55 + gn2(p * 2.07 + 13.1) * 0.3 + gn2(p *
 
 // ------------------------------------------------------------------ facades
 const WALL_HEAD = NOISE + `
-uniform float uNight, uDay, uDbg;
+uniform float uNight, uDay, uDbg, uTime, uFx;
 uniform vec3 uSkyTop, uSkyLow;
 varying vec3 vWA; varying vec3 vWP; varying vec3 vWN; varying vec2 vFU;
 uniform highp sampler2DArray wallTex; uniform highp sampler2DArray wallNrm; uniform float wOn; uniform vec3 wMean[6]; uniform float wScale[6];
@@ -99,10 +99,14 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop
         float sw = 0.09 + 0.14 * gh21(vec2(seed, 14.0)), rh = 0.34 + 0.12 * gh21(vec2(seed, 15.0));
         float shelf = step(0.3, y) * step(y, 2.2), rows = step(0.8, fract(y / rh));
         float ix = floor(h.x / sw), iy = floor(y / rh);
-        vec3 goods = vec3(gh21(vec2(ix, iy) + seed * 3.0), gh21(vec2(ix + 17.0, iy) + seed * 5.0), gh21(vec2(ix, iy + 29.0) + seed * 7.0));
+        // packets, tins and bottles in a shop's few colours, with a pale label and a shine (it was a quilt of random colours)
+        float gk = gh21(vec2(floor(ix / 3.0) + seed * 3.0, iy)), gu = fract(h.x / sw), gv = fract(y / rh);
+        vec3 goods = gk < 0.2 ? vec3(0.72, 0.2, 0.15) : gk < 0.4 ? vec3(0.85, 0.62, 0.24) : gk < 0.55 ? vec3(0.24, 0.42, 0.3) : gk < 0.7 ? vec3(0.22, 0.34, 0.52) : gk < 0.85 ? vec3(0.8, 0.74, 0.62) : vec3(0.45, 0.28, 0.18);
+        goods *= 0.75 + 0.4 * gh21(vec2(ix, iy) + seed); if (abs(gv - 0.24) < 0.09) goods = mix(goods, vec3(0.92, 0.88, 0.8), 0.75);
+        goods *= 0.6 + 0.8 * smoothstep(0.0, 0.35, gu) * (1.0 - smoothstep(0.6, 1.0, gu));
         float gap = step(0.12, fract(h.x / sw));
         float tall = step(fract(y / rh), 0.42 + 0.36 * gh21(vec2(ix + 3.0, iy) + seed));   // goods of different heights, a dark gap above them
-        c = mix(c, mix(mix(vec3(0.16, 0.13, 0.11), goods * 0.7 + 0.18, gap * tall), vec3(0.42, 0.33, 0.26), rows), shelf);
+        c = mix(c, mix(mix(vec3(0.16, 0.13, 0.11), goods, gap * tall), vec3(0.42, 0.33, 0.26), rows), shelf);
       } else if (kind < 0.72) {         // a cafe: counter, menu board, warm wall, pendant lamps
         c = mix(vec3(0.62, 0.42, 0.3), vec3(0.85, 0.75, 0.6), gh21(vec2(seed, 16.0)));
         if (y < 1.05) c = vec3(0.3, 0.2, 0.15) * (0.9 + 0.1 * step(0.5, fract(h.x * 2.0)));
@@ -128,7 +132,7 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop
   } else {                              // side walls: shelves in shops, a skirting and a picture rail at home
     c = wallC * 0.82;
     float y = h.y + sill, zf = -h.z;
-    if (shop > 0.5) { float iz = floor(zf / 0.3), iy = floor(y / 0.45); if (y > 0.3 && y < 2.2) { c = vec3(gh21(vec2(iz, iy) + seed), gh21(vec2(iz + 7.0, iy) + seed), gh21(vec2(iz, iy + 5.0) + seed)) * 0.6 + 0.2; if (fract(y / 0.45) > 0.8 || fract(zf / 0.3) < 0.1) c = vec3(0.3, 0.24, 0.2); } }
+    if (shop > 0.5) { float iz = floor(zf / 0.3), iy = floor(y / 0.45); if (y > 0.3 && y < 2.2) { float sk = gh21(vec2(iz, iy) + seed), sj = floor(zf / 0.1), sg = 0.7 + 0.45 * gh21(vec2(sj, iy)); c = (sk < 0.25 ? vec3(0.66, 0.22, 0.16) : sk < 0.5 ? vec3(0.78, 0.6, 0.3) : sk < 0.7 ? vec3(0.26, 0.4, 0.32) : sk < 0.85 ? vec3(0.76, 0.7, 0.6) : vec3(0.24, 0.32, 0.46)) * sg; if (fract(y / 0.45) > 0.8 || fract(zf / 0.1) < 0.1) c = vec3(0.24, 0.18, 0.14); else if (fract(y / 0.45) > 0.42 + 0.3 * gh21(vec2(sj + 2.0, iy))) c = vec3(0.17, 0.14, 0.12); } }
     else if (y < 0.12) c = vec3(0.85); else if (y > 1.35 && y < 1.95 && fract(zf / 1.6 + seed) < 0.35) c = vec3(0.3, 0.32, 0.36);
   }
   float depth = clamp(-h.z / D, 0.0, 1.0);
@@ -137,7 +141,16 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop
   // warm light indoors, brighter near the ceiling lamp and falling off into the corners (2026-12-15)
   vec3 lamp = (shop > 0.5 ? vec3(1.0, 0.84, 0.6) : (gh21(vec2(seed, 3.0)) > 0.12 ? vec3(1.0, 0.78, 0.46) : vec3(0.78, 0.86, 1.0))) * lit * (1.12 - 0.35 * depth);
   lamp *= mix(1.0, 0.45 + 0.75 * exp(-0.35 * dot(h - vec3(sz.x * 0.5, y1, -D * 0.5), h - vec3(sz.x * 0.5, y1, -D * 0.5)) * 0.35), 0.75);
-  if (lit < 0.5 && gh21(vec2(seed, 5.0)) > 0.9) lamp += vec3(0.25, 0.4, 0.9) * uNight * (0.6 + 0.4 * sin(seed * 40.0));  // a TV
+  if (shop < 0.5) {
+    float pk = gh21(vec2(seed, 27.0));   // after dark: TVs that flicker, a few rooms with a party going on (2026-12-24)
+    if (lit < 0.5 && pk > 0.82) lamp += vec3(0.25, 0.42, 0.95) * uNight * (0.5 + 0.35 * gn2(vec2(uTime * 3.1, seed * 40.0)) + 0.25 * gn2(vec2(uTime * 11.0, seed * 9.0)));
+    else if (pk < 0.07) { vec3 pc = 0.5 + 0.5 * cos(6.2832 * (floor(uTime * 1.6 + seed * 9.0) * 0.29 + vec3(0.0, 0.33, 0.67))); lamp = mix(lamp, pc * 1.5, uNight * 0.85); }
+    else if (surf == 0 && lit > 0.5 && pk > 0.6) {   // someone standing in the room, swaying a little
+      float sx = (h.x - (sz.x * (0.25 + 0.5 * gh21(vec2(seed, 28.0))) + 0.12 * sin(uTime * 0.7 + seed * 50.0))), sy = h.y + sill;
+      float who = max(1.0 - smoothstep(0.1, 0.13, length(vec2(sx, (sy - 1.62) * 0.85))), (1.0 - smoothstep(0.17, 0.22, abs(sx) + max(0.0, sy - 1.25) * 0.35)) * step(sy, 1.46));
+      lamp *= 1.0 - 0.8 * who;
+    }
+  }
   return c * (day + lamp * 0.85);
 }
 
@@ -193,6 +206,33 @@ void facade(vec3 base) {
       float cr = abs(gn2(cq) - 0.5), where = smoothstep(0.5, 0.66, gn2(m * 0.23 + seed * 3.0));
       float ck = (1.0 - smoothstep(0.004, 0.012 + fw, cr)) * where;
       alb *= 1.0 - 0.6 * ck * detail;
+    }
+    // peeling paint (2026-12-24, the look round): boards show grey-brown wood, plaster shows its brick; more on some houses,
+    // most of it low down and under the floor lines. A lifted edge catches the light.
+    float wear = (1.0 - smoothstep(0.05, 0.1, fw)) * step(0.5, uFx);   // too small to see far away: skipped there (and on fxq 0)
+    if (wear > 0.0 && (st == 4 || st == 2)) {
+      float old = gh21(vec2(seed, 41.0));
+      float pn = gfbm(m * vec2(2.1, 3.4) + seed * 7.0) * 0.55 + gn2(m * vec2(11.0, 19.0) + seed) * 0.33 + 0.16 * (gn2(m * 0.45 + seed * 3.0) - 0.4) + 0.07 * (1.0 - smoothstep(0.3, 2.6, m.y)) + 0.05 * below;
+      float th = 0.72 - 0.1 * old, pk = smoothstep(th, th + 0.018, pn) * step(0.3, old) * wear;
+      float lip = smoothstep(th - 0.03, th, pn) * (1.0 - smoothstep(th, th + 0.02, pn)) * step(0.3, old) * wear;
+      vec3 under;
+      if (st == 4) { float gr = gn2(vec2(m.x * 2.2, m.y * 46.0)); under = mix(vec3(0.34, 0.27, 0.21), vec3(0.56, 0.5, 0.43), gr); }
+      else { float v3; float bh = wallH(0, m, v3); under = mix(vec3(0.62, 0.58, 0.52), vec3(0.55, 0.27, 0.2) * v3, bh); }
+      alb = mix(alb, under, pk * 0.92); alb *= 1.0 + 0.16 * lip; nt = normalize(nt + vec3(0.0, lip * 0.5 - pk * 0.1, 0.0)); rough = mix(rough, 0.95, pk);
+    }
+    // rust tears from old fixings (concrete, stone, boards)
+    if (wear > 0.0 && st >= 3) {
+      vec2 rc = vec2(floor(m.x / 1.8), floor(m.y / FH)); float rk = gh21(rc + seed * 11.0);
+      if (rk > 0.72) { float rx = fract(m.x / 1.8) - 0.5 - (rk - 0.86) * 2.0, ry = fract(m.y / FH);
+        float tear = (1.0 - smoothstep(0.0, 0.05 + 0.05 * gn2(vec2(m.x * 20.0, 3.0)), abs(rx))) * smoothstep(0.15, 0.85, ry) * (1.0 - smoothstep(0.85, 0.87, ry));
+        alb = mix(alb, vec3(0.46, 0.22, 0.09), tear * wear * 0.55 * (0.5 + 0.5 * gn2(m * vec2(30.0, 3.0)))); }
+    }
+    // moss where the wall stays damp: the joints and hollows of the first metre, a little under each floor band
+    if (wear > 0.0) {
+      float ms = gfbm(m * vec2(1.7, 2.6) + seed * 23.0) + 0.34 * (1.0 - smoothstep(0.05, 1.3, m.y)) + 0.1 * smoothstep(0.92, 1.0, below) - 0.2 * step(0.55, gh21(vec2(seed, 43.0)));
+      float hol = 1.0 - smoothstep(0.25, 0.75, dot(wc, vec3(0.3333)) / max(dot(wm, vec3(0.3333)), 0.05) * 0.55);
+      float mo = smoothstep(0.64, 0.86, ms + 0.16 * hol) * wear;
+      alb = mix(alb, mix(vec3(0.16, 0.24, 0.07), vec3(0.4, 0.46, 0.16), gn2(m * 31.0)) * (0.7 + 0.6 * gn2(m * 9.0)), mo * 0.72); rough = mix(rough, 1.0, mo);
     }
   } else if (st != 6) {
     float v2; float e = 0.006;
@@ -370,7 +410,13 @@ void roofSurface(vec3 base) {
     float tab = fract(along / 0.33 + gh21(vec2(row, 1.0)) * 0.5);
     float gap = smoothstep(0.0, 0.04, min(tab, 1.0 - tab));
     float vr = 0.82 + 0.3 * gh21(vec2(floor(along / 0.33 + gh21(vec2(row, 1.0)) * 0.5), row));
-    gAlb = base * mix(1.0, vr * (0.75 + 0.25 * gap) * (0.8 + 0.2 * f), detail);
+    float tk = gh21(vec2(floor(along / 0.33 + gh21(vec2(row, 1.0)) * 0.5) + 5.0, row + 9.0)), tf = 1.0 - smoothstep(0.05, 0.3, fw);
+    // every tile its own shade: warmer or cooler, the odd new or faded one (2026-12-24); kept until a tile is a pixel wide
+    vec3 tv = mix(vec3(0.84, 0.92, 1.12), vec3(1.16, 0.98, 0.8), tk) * (tk > 0.93 ? 1.35 : tk < 0.06 ? 0.62 : 1.0) * mix(vr, 1.0, 0.35);
+    float blot = gfbm(vWP.xz * 0.35);
+    gAlb = base * mix(vec3(1.0), tv, tf * 0.8) * mix(1.0, (0.62 + 0.38 * gap) * (0.72 + 0.28 * f), detail) * (0.82 + 0.3 * blot);
+    float mo = smoothstep(0.6, 0.8, gfbm(vWP.xz * 0.8 + 4.0) + 0.12 * (1.0 - gap) * detail);
+    gAlb = mix(gAlb, vec3(0.3, 0.37, 0.14) * (0.7 + 0.6 * gn2(vWP.xz * 17.0)), mo * 0.55);
     gNT = normalize(vec3(0.0, (0.5 - f) * 0.6 * detail, 1.0));
     gRough = 0.85;
   } else {                                // ledges, huts, tanks: weathered paint / concrete
@@ -411,6 +457,7 @@ const LAMPS = 16, LIN_K = '1.55';
 const CFT_PARS = `
 #define CFT_LIN
 uniform vec4 cftLamp[${LAMPS}]; uniform vec4 cftLampC[${LAMPS}]; uniform vec4 cftEnv;
+uniform vec4 cftSun, cftSunC, cftHaze, cftHzC;   // the look round (2026-12-24), filled by cft-world fxTick: see X.sun4 below
 float cftKeep = 0.0; vec3 cftWarm = vec3(0.0);
 vec3 cftToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 vec3 cftLightLin(vec3 c) { return cftToLin(c * 0.31830989) * 3.14159265; }   // three multiplies light colours by PI
@@ -433,11 +480,46 @@ const CFT_LAMPS = `
 	}
 	#endif
 `;
+// Haze (2026-12-24): the fog veil is thicker near the street than above the roofs, and takes the sun's colour when you look
+// towards it. Only lit materials (labels, signs and lamps stay clear). Same colour rule as the sky dome's horizon.
+const HAZE_FOG = `#ifdef USE_FOG
+	float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+	#ifdef CFT_LIN
+	{
+		vec3 rel = -(vec4(vViewPosition, 0.0) * viewMatrix).xyz; float dv = length(rel);
+		float low = exp(-max(cameraPosition.y + rel.y - cftHaze.y, 0.0) / 15.0);
+		fogFactor = 1.0 - (1.0 - fogFactor) * (1.0 - cftHaze.x * (0.3 + 0.7 * low) * (1.0 - exp(-max(dv - 14.0, 0.0) / 130.0)));
+		float tw = max(dot(rel / max(dv, 0.01), cftSun.xyz), 0.0);
+		vec3 fc = mix(fogColor, cftHzC.rgb, cftHzC.w * (0.25 * tw + 0.75 * tw * tw * tw * tw));
+		gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fogFactor);
+	}
+	#else
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+	#endif
+#endif`;
+// Rim light + light through thin things (2026-12-24). A material opts in with material.defines.CFT_RIM / CFT_SSS (cloth,
+// capes, banners): the edge turned to the sun or moon catches its colour; backlit cloth glows with its own.
+const RIM = `#ifdef CFT_RIM
+	{
+		vec3 vV = normalize(vViewPosition), nW = (vec4(normal, 0.0) * viewMatrix).xyz;
+		float fr = 1.0 - clamp(dot(normal, vV), 0.0, 1.0), sd = clamp(dot(nW, cftSun.xyz) * 0.6 + 0.5, 0.0, 1.0);
+		fr *= fr * fr;
+		outgoingLight += cftSunC.rgb * (fr * cftSunC.w * (0.22 + 0.78 * sd) * (0.6 + 0.8 * clamp(nW.y * 0.5 + 0.5, 0.0, 1.0)) * (0.35 + diffuseColor.rgb));
+	}
+#endif
+#ifdef CFT_SSS
+	{
+		vec3 rW = -(vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz; float bl = max(dot(rW, cftSun.xyz), 0.0);
+		outgoingLight += diffuseColor.rgb * cftSunC.rgb * (bl * bl * bl * cftSun.w * 0.9);
+	}
+#endif
+`;
 let chunks0 = null;
 function linearChunks(THREE, on) {
   const C = THREE.ShaderChunk;
-  if (!chunks0) chunks0 = { pars: C.lights_pars_begin, phys: C.lights_physical_fragment, lam: C.lights_lambert_fragment, end: C.lights_fragment_end, out: C.output_fragment };
-  if (!on) { C.lights_pars_begin = chunks0.pars; C.lights_physical_fragment = chunks0.phys; C.lights_lambert_fragment = chunks0.lam; C.lights_fragment_end = chunks0.end; C.output_fragment = chunks0.out; return; }
+  if (!chunks0) chunks0 = { pars: C.lights_pars_begin, phys: C.lights_physical_fragment, lam: C.lights_lambert_fragment, end: C.lights_fragment_end, out: C.output_fragment, fog: C.fog_fragment };
+  if (!on) { C.lights_pars_begin = chunks0.pars; C.lights_physical_fragment = chunks0.phys; C.lights_lambert_fragment = chunks0.lam; C.lights_fragment_end = chunks0.end; C.output_fragment = chunks0.out; C.fog_fragment = chunks0.fog; return; }
+  C.fog_fragment = HAZE_FOG;
   C.lights_pars_begin = CFT_PARS + chunks0.pars.replace('light.color = directionalLight.color;', 'light.color = cftLightLin(directionalLight.color);')
     .replace('light.color = pointLight.color;', 'light.color = cftLightLin(pointLight.color);')
     .replace('vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = cftLightLin(mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ));')
@@ -446,7 +528,7 @@ function linearChunks(THREE, on) {
   C.lights_physical_fragment = pre + chunks0.phys;
   C.lights_lambert_fragment = pre + chunks0.lam;
   C.lights_fragment_end = CFT_LAMPS + chunks0.end;
-  C.output_fragment = `#ifdef CFT_LIN
+  C.output_fragment = RIM + `#ifdef CFT_LIN
 	cftKeep = clamp(dot(cftWarm + totalEmissiveRadiance * cftEnv.z, vec3(0.3333)) / max(dot(outgoingLight, vec3(0.3333)), 1e-4), 0.0, 1.0);
 	cftKeep = smoothstep(0.1, 0.75, cftKeep);
 	outgoingLight = pow(max(outgoingLight * ${LIN_K}, vec3(0.0)), vec3(0.45454545));
@@ -459,10 +541,14 @@ function create(THREE, renderer) {
   const X = {};
   X.LAMPS = LAMPS;
   X.lamp = new Float32Array(LAMPS * 4); X.lampC = new Float32Array(LAMPS * 4); X.env4 = new Float32Array([0, 0.5, 0, 0]);
+  // sun4 = direction to the sun (by night the moon) + how strong its light is; sunC = its colour (linear) + rim strength;
+  // haze4 = [amount, street height, -, -]; hazeC = the haze's colour towards the sun (display) + how much
+  X.sun4 = new Float32Array([0, 1, 0, 0]); X.sunC = new Float32Array([1, 1, 1, 0]); X.haze4 = new Float32Array(4); X.hazeC = new Float32Array(4);
+  X.rim = (mat, sss) => { if (!mat || mat.isMeshBasicMaterial) return mat; mat.defines = Object.assign(mat.defines || {}, { CFT_RIM: '' }, sss ? { CFT_SSS: '' } : null); mat.needsUpdate = true; return mat; };
   linearChunks(THREE, true);
-  for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 } });
+  for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC } });
   const U = X.U = {
-    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
   const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);
@@ -623,7 +709,11 @@ function create(THREE, renderer) {
 	metalnessFactor = K == 3 ? 0.9 : K == 1 ? 0.12 : 0.0;`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 	if (K == 4) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.16, 0.05, 0.03) * ${o.leaf ? '0.0' : '1.0'};   // a little warmth in the shadows of skin
-	if (K == 8) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.05, 0.09, 0.02);`);
+	if (K == 8) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.05, 0.09, 0.02);
+	if (K == 8 || K == 6 || K == 7) {   // the sun shining through (2026-12-24): backlit leaves glow yellow-green, cloth and hair a little
+		vec3 rW = -(vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz; float bl = max(dot(rW, cftSun.xyz), 0.0);
+		reflectedLight.directDiffuse += diffuseColor.rgb * cftSunC.rgb * (K == 8 ? vec3(1.15, 1.2, 0.45) * 1.7 : vec3(0.55)) * (bl * bl * (0.25 + 0.75 * bl * bl) * cftSun.w);
+	}`);
     };
     mat.customProgramCacheKey = () => key;
     return mat;
@@ -651,7 +741,7 @@ function create(THREE, renderer) {
   let envRT = null;
   X.envTexture = null;
   X.updateEnv = function (top, low, sunDir, sunCol, night) {
-    const g = (c, o) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k = 0.38; return o.setRGB(c.r + (l - c.r) * k + night * 0.1, c.g + (l - c.g) * k + night * 0.12, c.b + (l - c.b) * k + night * 0.15); };   // less blue in the shade; a cloudy glow at night
+    const g = (c, o) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k = 0.56; return o.setRGB(c.r + (l - c.r) * k + night * 0.1, c.g + (l - c.g) * k + night * 0.12, c.b + (l - c.b) * k + night * 0.15); };   // less blue in the shade; a cloudy glow at night
     g(top, envU.top.value); g(low, envU.low.value);
     envU.ground.value.setRGB(0.42, 0.41, 0.4).multiplyScalar(1 - night * 0.8);
     envU.sunDir.value.copy(sunDir); envU.sunCol.value.copy(sunCol).multiplyScalar(1 - night * 0.85);

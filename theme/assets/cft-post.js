@@ -22,7 +22,7 @@ varying vec2 vUv;
 uniform sampler2D tDepth;
 uniform vec2 res;          // AO target size
 uniform mat4 projInv;
-uniform float proj11, radius, near, far, fade;
+uniform float proj11, radius, near, far, fade, nS;
 float depthAt(vec2 uv) { return texture2D(tDepth, uv).x; }
 vec3 viewPos(vec2 uv, float d) {
   vec4 c = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
@@ -51,7 +51,8 @@ void main() {
   float ang = hash12(gl_FragCoord.xy) * 6.2831853, sum = 0.0;
   const int N_S = 12;
   for (int i = 0; i < N_S; i++) {
-    float a = (float(i) + 0.5) / float(N_S);
+    if (float(i) >= nS) break;                           // half the samples on fxq 2 and below
+    float a = (float(i) + 0.5) / nS;
     float rr = a * a;                                    // more samples near the centre
     float th = ang + a * 6.2831853 * 3.0;
     vec2 o = vec2(cos(th), sin(th)) * rr * ssR * px;
@@ -63,7 +64,7 @@ void main() {
     float fall = max(0.0, 1.0 - vv / (r * r));
     sum += fall * max(0.0, vn - 0.012 * dist) / (vv + 0.02);
   }
-  float ao = max(0.0, 1.0 - 2.2 * sum / float(N_S));
+  float ao = max(0.0, 1.0 - 2.2 * sum / nS);
   ao = mix(ao, 1.0, smoothstep(fade * 0.55, fade, dist));
   gl_FragColor = vec4(ao, ao, ao, 1.0);
 }`;
@@ -144,6 +145,38 @@ void main() {
   gl_FragColor = vec4(min(pow(max(s.rgb, 0.0), vec3(2.2)), vec3(6.0)) * hit, hit);
 }`;
 
+// God rays (2026-12-24): from every pixel towards the sun on the screen, how much open sky lies on the way (quarter size, one
+// pass + a smoothing pass). Buildings, trees and people cut the shafts out by themselves.
+const RAY_FS = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tDepth;
+uniform vec2 sun; uniform float aspect, amt;
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  vec2 d = sun - vUv; float L = length(d * vec2(aspect, 1.0));
+  vec2 stp = d * min(1.0, 0.75 / max(L, 1e-3)) / 22.0;
+  vec2 uv = vUv + stp * hash12(gl_FragCoord.xy);
+  float s = 0.0, w = 1.0, ws = 0.0;
+  for (int i = 0; i < 22; i++) {
+    vec2 q = clamp(uv, vec2(0.002), vec2(0.998));
+    float o = length((uv - sun) * vec2(aspect, 1.0));
+    s += step(0.99999, texture2D(tDepth, q).x) * w * exp(-o * o * 3.2); ws += w;
+    w *= 0.955; uv += stp;
+  }
+  float g = s / ws * exp(-L * 0.9);
+  gl_FragColor = vec4(vec3(g * amt), 1.0);
+}`;
+const RAYBLUR_FS = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tSrc; uniform vec2 sun;
+void main() {
+  vec2 stp = (sun - vUv) * 0.018; float s = 0.0;
+  for (int i = -3; i <= 3; i++) s += texture2D(tSrc, vUv + stp * float(i)).x;
+  gl_FragColor = vec4(vec3(s / 7.0), 1.0);
+}`;
+
 const BRIGHT_FS = `
 precision highp float;
 varying vec2 vUv;
@@ -184,7 +217,8 @@ void main() {
 const COMP_FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tColor, tAO, tBloom, tRefl;
+uniform sampler2D tColor, tAO, tBloom, tRefl, tRay;
+uniform vec3 rayC, shT, hiT; uniform float useRay, grade;
 uniform vec2 px, rpx;
 uniform float useRefl, reflK;
 uniform float aoK, bloomK, exposure, sat, con, warm, vig, fxaa, useAO;
@@ -206,7 +240,7 @@ vec3 fxaaColor(vec2 uv) {
 }
 void main() {
   vec3 c = fxaa > 0.5 ? fxaaColor(vUv) : fetch(vUv);
-  if (useAO > 0.5) { float ao = texture2D(tAO, vUv).x; c *= mix(1.0, ao, aoK); }
+  if (useAO > 0.5) { float ao = mix(1.0, texture2D(tAO, vUv).x, aoK); c *= ao + (1.0 - ao) * ao * vec3(0.05, 0.05, 0.16); }   // shade in a corner is a little blue, not black
   c += texture2D(tBloom, vUv).rgb * bloomK;
   // the scene is drawn in display (gamma) colours: go linear, expose, filmic curve, back
   vec3 lin = pow(max(c, 0.0), vec3(2.2));
@@ -221,12 +255,14 @@ void main() {
       lin = lin * (1.0 - min(0.85, r.a * m * 1.2)) + r.rgb * k;
     }
   }
+  if (useRay > 0.5) { float r = texture2D(tRay, vUv).x; lin += rayC * r * (1.0 - 0.45 * clamp(dot(lin, vec3(0.3333)), 0.0, 1.0)); }
   lin *= exposure;
   c = pow(aces(lin), vec3(1.0 / 2.2));
   float l = luma(c);
   c = mix(vec3(l), c, sat);
   c = (c - 0.5) * con + 0.5;
   c += vec3(0.012, 0.004, -0.014) * warm;
+  { float t = clamp(l, 0.0, 1.0); c += grade * (shT * (1.0 - t) * (1.0 - t) + hiT * t * t * (1.0 - 0.5 * t)); }   // split tone: the shadows' colour, the lights' colour
   vec2 q = vUv - 0.5;
   c *= 1.0 - vig * smoothstep(0.32, 0.92, dot(q, q) * 2.2);
   // tiny dither so the sky gradient never bands
@@ -243,6 +279,9 @@ function create(renderer, opts) {
   const P = {
     level: 3,
     params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 0 }   /* refl 0 = no mirror reflections since 2026-12-24 (speed; set it back to 1.15 for the old look) */,
+    // the look round (2026-12-24): fxq 3 = all, 2 = no god rays + half the AO samples, 1 = the grade only, 0 = the plain picture
+    // (cft-world fxTick copies PERF.fxq here). sun = {dir (world), col [linear], k 0..1}; shT / hiT = split-tone colours of the hour
+    fxq: 3, sun: { dir: new THREE.Vector3(0, 1, 0), col: [1, 0.8, 0.5], k: 0 }, shT: [0, 0, 0], hiT: [0, 0, 0],
     info: null,
   };
   const msaa = gl2 ? 4 : 0;
@@ -257,18 +296,22 @@ function create(renderer, opts) {
   const rtB = [0, 1, 2, 3, 4].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
   const rtU = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
 
+  const rtRay = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
   const quadScene = new THREE.Scene(), quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
   quad.frustumCulled = false;
   quadScene.add(quad);
   const mat = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false });
-  const aoMat = mat(AO_FS, { tDepth: { value: depthTex }, res: { value: new THREE.Vector2() }, projInv: { value: new THREE.Matrix4() }, proj11: { value: 1 }, radius: { value: 1.4 }, near: { value: 0.3 }, far: { value: 2000 }, fade: { value: 220 } });
+  const aoMat = mat(AO_FS, { tDepth: { value: depthTex }, res: { value: new THREE.Vector2() }, projInv: { value: new THREE.Matrix4() }, proj11: { value: 1 }, radius: { value: 1.4 }, near: { value: 0.3 }, far: { value: 2000 }, fade: { value: 220 }, nS: { value: 12 } });
+  const rayMat = mat(RAY_FS, { tDepth: { value: depthTex }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 }, amt: { value: 1 } });
+  const rayBlurMat = mat(RAYBLUR_FS, { tSrc: { value: rtRay[0].texture }, sun: { value: new THREE.Vector2() } });
   const blurMat = mat(BLUR_FS, { tAO: { value: null }, tDepth: { value: depthTex }, dir: { value: new THREE.Vector2() }, near: { value: 0.3 }, far: { value: 2000 } });
   const ssrMat = mat(SSR_FS, { tColor: { value: rtScene.texture }, tDepth: { value: depthTex }, proj: { value: null }, projInv: { value: null }, camW: { value: null }, upV: { value: new THREE.Vector3() }, time: { value: 0 } });
   const brightMat = mat(BRIGHT_FS, { tColor: { value: rtScene.texture }, px: { value: new THREE.Vector2() }, thr: { value: 0.8 } });
   const downMat = mat(DOWN_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
   const upMat = mat(UP_FS, { tSrc: { value: null }, tBase: { value: null }, px: { value: new THREE.Vector2() } });
-  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 } });
+  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 }, tRay: { value: rtRay[1].texture }, rayC: { value: new THREE.Vector3() }, useRay: { value: 0 }, shT: { value: new THREE.Vector3() }, hiT: { value: new THREE.Vector3() }, grade: { value: 1 } });
+  const _sv = new THREE.Vector3();
 
   function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
 
@@ -278,6 +321,7 @@ function create(renderer, opts) {
     rtScene.setSize(W, H);
     const aw = Math.max(1, W >> 1), ah = Math.max(1, H >> 1);
     rtAO.setSize(aw, ah); rtAO2.setSize(aw, ah); rtR.setSize(aw, ah);
+    rtRay.forEach(r => r.setSize(Math.max(1, W >> 2), Math.max(1, H >> 2)));
     for (let i = 0; i < rtB.length; i++) rtB[i].setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)));
     for (let i = 0; i < rtU.length; i++) rtU[i].setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)));
   };
@@ -296,7 +340,7 @@ function create(renderer, opts) {
       u.res.value.set(rtAO.width, rtAO.height);
       u.projInv.value.copy(camera.projectionMatrixInverse);
       u.proj11.value = camera.projectionMatrix.elements[5];
-      u.radius.value = p.aoR; u.near.value = camera.near; u.far.value = camera.far;
+      u.radius.value = p.aoR; u.nS.value = P.fxq >= 3 ? 12 : 6; u.near.value = camera.near; u.far.value = camera.far;
       pass(aoMat, rtAO);
       blurMat.uniforms.near.value = camera.near; blurMat.uniforms.far.value = camera.far;
       blurMat.uniforms.tAO.value = rtAO.texture; blurMat.uniforms.dir.value.set(1.6 / rtAO.width, 0); pass(blurMat, rtAO2);
@@ -308,6 +352,20 @@ function create(renderer, opts) {
       u.proj.value = camera.projectionMatrix; u.projInv.value = camera.projectionMatrixInverse; u.camW.value = camera.matrixWorld;
       u.upV.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse); u.time.value = (performance.now() / 1000) % 1000;
       pass(ssrMat, rtR);
+    }
+    // god rays: only while the sun is on the screen or not far outside it
+    let rayK = 0;
+    if (P.fxq >= 3 && P.sun.k > 0.01) {
+      _sv.copy(P.sun.dir).transformDirection(camera.matrixWorldInverse);
+      if (_sv.z < -0.05) {
+        const e = camera.projectionMatrix.elements, sx = e[0] * _sv.x / -_sv.z * 0.5 + 0.5, sy = e[5] * _sv.y / -_sv.z * 0.5 + 0.5;
+        const out = Math.max(0, Math.abs(sx - 0.5) - 0.5, Math.abs(sy - 0.5) - 0.5);
+        rayK = P.sun.k * Math.max(0, 1 - out / 0.7);
+        if (rayK > 0.01) {
+          rayMat.uniforms.sun.value.set(sx, sy); rayMat.uniforms.aspect.value = W / H; rayMat.uniforms.amt.value = 1; pass(rayMat, rtRay[0]);
+          rayBlurMat.uniforms.sun.value.set(sx, sy); pass(rayBlurMat, rtRay[1]);
+        }
+      }
     }
     // bloom chain
     brightMat.uniforms.px.value.set(1 / W, 1 / H); brightMat.uniforms.thr.value = p.thr;
@@ -321,6 +379,7 @@ function create(renderer, opts) {
     }
     const c = compMat.uniforms;
     c.px.value.set(1 / W, 1 / H);
+    c.useRay.value = rayK > 0.01 ? 1 : 0; c.rayC.value.fromArray(P.sun.col).multiplyScalar(rayK); c.grade.value = P.fxq >= 1 ? 1 : 0; c.shT.value.fromArray(P.shT); c.hiT.value.fromArray(P.hiT);
     c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = p.bloom; c.exposure.value = p.exposure;
     c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
@@ -339,8 +398,8 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
-    [rtScene, rtAO, rtAO2, rtR].concat(rtB, rtU).forEach(r => r.dispose());
-    [ssrMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
+    [rtScene, rtAO, rtAO2, rtR].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
+    [ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();
   };
   return P;
