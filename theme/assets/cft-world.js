@@ -92,27 +92,50 @@ function create(opts) {
 
   // ---------------------------------------------------------------- sky: gradient dome, sun, moon, stars, drifting clouds
   const skyTop = new THREE.Color(0x4f8fe0);
+  // The look round (2026-12-24): one shader draws the whole sky: scattering-like colours (haze at the horizon that glows round
+  // the sun, a middle band that turns rose when the sun is low, deep blue overhead), sun and moon discs, a milky way and
+  // clouds with lit edges. It replaces the cloud meshes and the sun / moon sprites (some 80 draw calls). Drawn after everything
+  // solid, so only the visible sky costs anything. The horizon follows the same rule as the haze in cft-gfx (HAZE_FOG).
+  const skyMid = new THREE.Color(0x8fb8ee), cloudLit = new THREE.Color(0xffffff), cloudShade = new THREE.Color(0x9fb0c8);
+  const fxSun = GFX ? GFX.sun4 : new Float32Array(4), fxHzC = GFX ? GFX.hazeC : new Float32Array(4);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: skyTop }, low: { value: skyCol } },
-    vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 low; varying float h; void main() { float t = smoothstep(0.02, 0.62, h); gl_FragColor = vec4(mix(low, top, t), 1.0); }',
+    uniforms: { top: { value: skyTop }, mid: { value: skyMid }, low: { value: skyCol }, cftSun: { value: fxSun }, hzC: { value: fxHzC }, sunD: { value: new THREE.Vector3(0, 1, 0) }, moonD: { value: new THREE.Vector3(0, 1, 0) },
+      sunC: { value: new THREE.Color(1, 0.9, 0.7) }, cLit: { value: cloudLit }, cShade: { value: cloudShade }, k: { value: new THREE.Vector4(1, 0, 0, 0.45) } },   // k = sun on, night, time, cloud cover
+    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k; varying vec3 vD;
+      float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float cl(vec2 p) { float a = n2(p) * 0.5; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.27; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.15; p = mat2(1.6, 1.2, -1.2, 1.6) * p; return a + n2(p) * ${LOW ? '0.0' : '0.08'}; }
+      void main() {
+        vec3 d = normalize(vD); float h = d.y, sd = max(dot(d, sunD), 0.0), tw = max(dot(d, cftSun.xyz), 0.0);
+        vec3 hc = mix(low, hzC.rgb, hzC.w * (0.25 * tw + 0.75 * tw * tw * tw * tw));
+        vec3 c = mix(hc, mid, smoothstep(0.01, 0.3, h));
+        c = mix(c, top, smoothstep(0.16, 0.8, h));
+        float s8 = sd * sd; s8 *= s8; s8 *= s8; float s64 = s8 * s8; s64 *= s64; s64 *= s64;
+        c += sunC * (s8 * 0.16 + s64 * 0.4) * k.x;
+        c += vec3(1.0, 0.95, 0.82) * smoothstep(0.99905, 0.9994, sd) * 5.0 * k.x;
+        float md = dot(d, moonD);
+        if (md > 0.9) {
+          float disc = smoothstep(0.99915, 0.99935, md);
+          vec2 mp = (d - moonD * md).xz * 46.0;
+          c = mix(c, vec3(1.25, 1.27, 1.2) * (0.72 + 0.4 * n2(mp * 2.0 + 3.0)), disc * k.y);
+          c += vec3(0.45, 0.55, 0.9) * (pow(max(md, 0.0), 900.0) * 0.5 + pow(max(md, 0.0), 60.0) * 0.16) * k.y;
+        }
+        if (h > 0.015) {
+          if (k.y > 0.3) { float b = 1.0 - smoothstep(0.0, 0.34, abs(dot(d, normalize(vec3(0.5, 0.45, -0.74))))); c += vec3(0.16, 0.14, 0.3) * b * (n2(d.xz * 9.0) * 0.6 + n2(d.zy * 23.0) * 0.4) * (k.y - 0.3) * 0.8 * smoothstep(0.05, 0.4, h); }
+          vec2 uv = d.xz / (h + 0.16) * 1.25 + vec2(k.z * 0.011, k.z * 0.006);
+          vec2 to = cftSun.xz / (max(cftSun.y, 0.0) + 0.35); to *= 0.17 / max(length(to), 0.6);
+          float a = cl(uv), dens = smoothstep(1.0 - k.w, 1.26 - k.w, a), lit = clamp(0.52 + (a - cl(uv + to)) * 3.4, 0.0, 1.0);
+          vec3 cc = mix(cShade, cLit, lit) + sunC * (s8 * 0.5 + 0.08) * (1.0 - dens) * dens * 3.0 * k.x;
+          c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94);
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }`,
   });
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1700, 24, 12), skyMat);
-  skyDome.renderOrder = -10; skyDome.frustumCulled = false;
+  skyDome.renderOrder = 4; skyDome.frustumCulled = false; skyDome.raycast = () => {};
   scene.add(skyDome);
-  function discTex(inner, outer) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-    gr.addColorStop(0, inner); gr.addColorStop(0.32, inner); gr.addColorStop(0.42, outer); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }
-  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#fffbe6', 'rgba(255,214,120,.55)'), transparent: true, depthWrite: false, fog: false }));
-  sunSprite.scale.set(260, 260, 1);
-  const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#f4f6ff', 'rgba(190,205,255,.35)'), transparent: true, depthWrite: false, fog: false }));
-  moonSprite.scale.set(150, 150, 1);
-  scene.add(sunSprite, moonSprite);
   const starGeo = new THREE.BufferGeometry();
   {
     const sp = [];
@@ -126,33 +149,38 @@ function create(opts) {
   const stars = new THREE.Points(starGeo, starMat);
   stars.frustumCulled = false;
   scene.add(stars);
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, transparent: true, opacity: 0.93, fog: false, depthWrite: false });
-  const clouds = [];
-  {
-    const puff = new THREE.IcosahedronGeometry(1, 1);
-    for (let i = 0; i < (LOW ? 7 : 16); i++) {
-      const g = new THREE.Group(), n = 4 + Math.floor(hash(i * 11 + 5) * 4);
-      for (let k = 0; k < n; k++) {
-        const m = new THREE.Mesh(puff, cloudMat), s = 16 + hash(i * 31 + k * 7) * 22;
-        m.scale.set(s * 1.5, s * 0.55, s);
-        m.position.set((k - n / 2) * 20 + hash(i + k * 13) * 10, hash(i * 5 + k) * 7, (hash(i * 17 + k * 3) - 0.5) * 26);
-        g.add(m);
-      }
-      g.userData = { x: (hash(i * 7 + 1) - 0.5) * 2200, z: (hash(i * 7 + 2) - 0.5) * 2200, y: 170 + hash(i * 7 + 3) * 130, v: 2.5 + hash(i * 7 + 4) * 3 };
-      scene.add(g); clouds.push(g);
-    }
-  }
+  let skyT = 40;
   function updateSky(dt) {
-    const c = camera.position;
-    skyDome.position.copy(c); stars.position.copy(c);
-    sunSprite.position.set(c.x + sunPos.x * 1400, c.y + sunPos.y * 1400, c.z + sunPos.z * 1400);
-    moonSprite.position.set(c.x - sunPos.x * 1400, c.y + Math.max(0.25, -sunPos.y + 0.5) * 1100, c.z - sunPos.z * 1400);
-    for (const g of clouds) {
-      const u = g.userData;
-      u.x += u.v * dt;
-      if (u.x - player.pos.x > 1100) u.x -= 2200; else if (u.x - player.pos.x < -1100) u.x += 2200;
-      if (u.z - player.pos.z > 1100) u.z -= 2200; else if (u.z - player.pos.z < -1100) u.z += 2200;
-      g.position.set(u.x, u.y, u.z);
+    skyDome.position.copy(camera.position); stars.position.copy(camera.position);
+    skyT += dt; skyMat.uniforms.k.value.z = skyT % 4000;
+    fxTick(dt);
+  }
+  // ---- the look round's shared values, every frame (2026-12-24). PERF.fxq = effects quality: 3 = all (also when unset), 2 = no
+  // god rays and half the AO samples (cft-post), 1 = the cheap ones only (rim, haze, grade), 0 = none. All uniforms, so it can
+  // change in the middle of play. W.setAura(0..1) = how strong the colour you carry is (tests: 0); CGU.cftAura is read by cgPatch.
+  let auraK = 1, auraY = null;
+  const _fc = new THREE.Color();
+  function fxTick(dt) {
+    const q = PERF.fxq == null ? 3 : PERF.fxq, wet = GFX ? rainNow : 0, L = W.light;
+    // the colour you carry
+    const br = Math.sin(skyT * 1.7), A = CGU.cftAura.value;
+    A.set(player.pos.x, player.pos.z, 20 + br * 0.7, CGU.cftOff.value > 0.5 ? 0 : auraK); CGU.cftAuraT.value.set(skyT % 1000, q >= 1 ? 0.75 + 0.25 * br : 0);
+    if (!GFX || !L) return;
+    const lin = (c, k, o) => { o[0] = Math.pow(c.r, 2.2) * k; o[1] = Math.pow(c.g, 2.2) * k; o[2] = Math.pow(c.b, 2.2) * k; };
+    const up = smooth(-0.05, 0.1, sunPos.y), low = up * (1 - smooth(0.25, 0.62, sunPos.y)), m = skyMat.uniforms.moonD.value;
+    const S = GFX.sun4, day = up > 0, k = (day ? up : smooth(0.05, 0.3, -sunPos.y) * 0.4) * (1 - 0.75 * wet);
+    const D = day ? sunPos : m;
+    S[0] = D.x; S[1] = D.y; S[2] = D.z; S[3] = k;
+    _fc.setHex(L.sun); if (!day) _fc.setHex(0x9db4ff);
+    lin(_fc, 1, GFX.sunC); GFX.sunC[3] = q >= 1 ? (day ? 0.55 + 0.5 * low : 0.5) * (0.35 + 0.65 * k / (day ? 1 : 0.4)) : 0;
+    if (auraY == null || Math.abs(player.pos.y - auraY) > 30) auraY = player.pos.y;
+    auraY += (player.pos.y - auraY) * Math.min(1, dt * 0.8);
+    GFX.haze4[0] = q >= 1 ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
+    GFX.hazeC[3] = q >= 1 ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
+    GFX.U.uTime.value = skyT % 1000;
+    if (POST) {
+      POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
+      lin(_fc, 1.5, POST.sun.col);
     }
   }
 
@@ -304,7 +332,7 @@ function create(opts) {
   //  - gRefl goes out in the pixel's alpha (1 - strength): cft-post.js traces the mirror image there (screen-space reflections)
   const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}];
 varying vec3 vGW; varying vec3 vGN; varying float vGP;
-float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0; vec3 gRip = vec3(0.0);
+float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0, gSpk = 0.0; vec3 gRip = vec3(0.0);
 vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 	vec2 c = floor(p), f = fract(p) - 0.5; float h = gvh(c + 3.1), ph = fract(t * (0.7 + 0.5 * h) + h * 9.0);
 	vec2 d = f - (vec2(gvh(c + 7.7), gvh(c + 1.9)) - 0.5) * 0.5; float r = length(d);
@@ -358,6 +386,19 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 			if (cftEnv.w > 0.01 && lod < 0.05) r += (gRings(wp * 3.1, t) + gRings(wp * 4.7 + 5.0, t * 1.2)) * 0.10 * cftEnv.w;
 			gRip = vec3(r.x, 0.0, r.y);
 		}
+		// real water (PRIO.water): moving waves that catch the sky, a net of sunlight on the bottom, glints (2026-12-24)
+		if (vGL < -0.5 && abs(vGP - 6.0) < 0.3) {
+			float t = cftEnv.x, nr = 1.0 - smoothstep(0.05, 0.4, lod);
+			vec2 a = wp * 0.9 + vec2(t * 0.22, t * 0.13), b = mat2(0.8, -0.6, 0.6, 0.8) * wp * 2.1 - vec2(t * 0.3, -t * 0.17);
+			vec2 w = vec2(gvn(a) - gvn(a + vec2(0.35, 0.0)), gvn(a) - gvn(a + vec2(0.0, 0.35))) * 0.55 + vec2(gvn(b) - gvn(b + vec2(0.4, 0.0)), gvn(b) - gvn(b + vec2(0.0, 0.4))) * 0.4 * nr;
+			vec2 q = wp * 0.62 + w * 0.5, i = q; float c = 1.0;
+			for (int n = 0; n < 3; n++) { float tt = t * 0.5 * (1.0 - 3.5 / float(n + 1)); i = q + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x)); c += 1.0 / max(length(vec2(q.x / (sin(i.x + tt) / 0.03), q.y / (cos(i.y + tt) / 0.03))), 1e-3); }
+			c = 1.17 - pow(abs(c / 4.0), 1.4); c = pow(abs(c), 8.0);
+			float deep = gvn(wp * 0.05 + 2.0);
+			diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.95, 0.95), diffuseColor.rgb * vec3(0.2, 0.42, 0.6), deep) + min(c, 1.0) * vec3(0.3, 0.5, 0.42) * nr * (0.3 + 0.7 * cftSun.w);
+			float gl = gvh(floor(wp * 7.0 + w * 9.0)); gSpk = step(0.985, gl) * smoothstep(0.55, 1.0, sin(t * (2.0 + gl * 40.0) + gl * 900.0)) * nr * cftSun.w;
+			gRgh = 0.09; gShore = 1.0; gRip = vec3(w.x, 0.0, w.y) * 1.6;
+		}
 	}`;
   function wetify(sh) {
     sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN; varying float vGP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN = objectNormal; vGP = gprio;');
@@ -366,7 +407,8 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
       .replace('#include <roughnessmap_fragment>', WET_COLOR + '\n#include <roughnessmap_fragment>\n\troughnessFactor = gRgh;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	// the water lies flat before it turns to a mirror: rough stones under a thin glossy film sparkled white all along the shore
-	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));`)
+	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));
+	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6;`)
       .replace('#include <premultiplied_alpha_fragment>', `{
 		float nv = clamp(dot(normalize(vGN), normalize(cameraPosition - vGW)), 0.0, 1.0);
 		float fr = 0.05 + 0.95 * pow(1.0 - nv, 3.6);
@@ -854,8 +896,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const cgData = new Uint8Array(CG_N * CG_N * 4);
   const cgTex = new THREE.DataTexture(cgData, CG_N, CG_N, THREE.RGBAFormat);
   cgTex.magFilter = cgTex.minFilter = THREE.NearestFilter; cgTex.needsUpdate = true;
-  const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 } };
-  const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; varying vec2 vCftW;
+  const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 },
+    // the colour you carry (2026-12-24): x, z, radius, strength; T = time, how bright its edge is (fxTick)
+    cftAura: { value: new THREE.Vector4(0, 0, 20, 1) }, cftAuraT: { value: new THREE.Vector2() } };
+  CGW.fxq = q => { if (q !== undefined) PERF.fxq = q; return PERF.fxq == null ? 3 : PERF.fxq; };   // effects quality 0-3 (tests, the perf levels)
+  CGW.setAura = k => { auraK = k; CGU.cftAura.value.w = k; };
+  const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; uniform vec4 cftAura; uniform vec2 cftAuraT; varying vec2 vCftW;
 `;
   function cgPatch(sh, ch) {
     if (!sh.vertexShader.includes('#include <project_vertex>') || !sh.fragmentShader.includes('#include <fog_fragment>')) return;
@@ -876,16 +922,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	float wd = length(vCftW - cftWave.xy);
 	cs = max(cs, cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)));
 	float rim = cftWave.w * smoothstep(cftWave.z - 4.0, cftWave.z - 0.5, wd) * (1.0 - smoothstep(cftWave.z - 0.5, cftWave.z + 2.5, wd));
+	// living colour: a pool of full colour moves with you; its edge is ragged and glows softly
+	vec2 ad = vCftW - cftAura.xy; float ar = length(ad), aglow = 0.0;
+	if (ar < 40.0 && cftAura.w > 0.0) {
+		float at = cftAuraT.x, an = sin(vCftW.x * 0.61 + at * 0.5) * sin(vCftW.y * 0.53 - at * 0.37) * 1.7 + sin(vCftW.x * 1.7 - at * 0.8 + vCftW.y * 0.9) * 0.6 + sin(vCftW.y * 3.1 + at + vCftW.x * 2.3) * 0.22;
+		float ae = ar + an - cftAura.z, was = clamp(cs, 0.0, 1.0);
+		cs = max(cs, (1.0 - smoothstep(-5.0, 0.0, ae)) * cftAura.w);
+		aglow = (exp(-ae * ae * 5.0) + 0.3 * exp(-abs(ae) * 0.9)) * cftAuraT.y * cftAura.w * (1.0 - was) * (1.0 - cftOff);
+	}
 	cs = clamp(max(cs, cftOff), 0.0, 1.0);
 	float cl = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
 	// freed colour pops: a little richer than the source against the grey (not with the full-colour setting)
-	vec3 gy = vec3(cl);
+	// silver, not dead grey (2026-12-24): more contrast, cool shadows, bright highlights
+	float cv = clamp(cl, 0.0, 1.0); cv = mix(cl, cv * cv * (3.0 - 2.0 * cv), 0.45);
+	vec3 gy = cv * mix(vec3(0.94, 0.985, 1.08), vec3(1.0), cv);
 	#ifdef CFT_LIN
 	// lamps and lit windows glow warm in a grey block too (2026-12-15): amber light on grey things, never their own paint
 	gy *= mix(vec3(1.0), vec3(1.38, 0.97, 0.5), cftKeep);
 	#endif
 	gl_FragColor.rgb = max(mix(gy, gl_FragColor.rgb, cs * (1.0 + 0.16 * (1.0 - cftOff))), 0.0);
 	gl_FragColor.rgb += rim * 0.22 * (gl_FragColor.rgb + 0.08);
+	gl_FragColor.rgb += aglow * vec3(1.0, 0.66, 0.3) * (0.1 + 0.55 * cl);
 }
 #include <fog_fragment>`);
   }
@@ -898,6 +955,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
+  if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
   for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
@@ -929,7 +987,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     CGU.cftWave.value.set(best.x, best.z, 6 + best.max * (1 - Math.pow(1 - k, 2)), 1 - k * k);
   }
   CGW.skySat = 1;   // the sky's colour (the block you stand in), read by setClock
-  const greyCol = c => { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114; return c.lerp(_c.setRGB(l, l, l), 1 - (CGU.cftOff.value > 0.5 ? 1 : W.skySat)); };
+
 
   // ---- cars (realism pass, 2026-11-17): a real side profile (bonnet, windscreen rake, roof, boot or hatch, wheel arches)
   // extruded with rounded edges, then narrowed towards the roof (tumblehome) and rounded at the corners in plan; a glass
@@ -4893,6 +4951,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; m.map.needsUpdate = true; }   // this game draws in display colours
         if (m.envMapIntensity != null) m.envMapIntensity = 0.5;
         m.metalness = 0;
+        if (GFX) GFX.rim(m);
         if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; }   // one atlas material: hair cards and brows cut out
       });
       castSrc[id] = { scene: gl.scene };
@@ -5076,7 +5135,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       transformed += off; transformed.y -= 0.35 * dot(off.xz, off.xz) / 0.15; }   // swinging out also swings a little down
 `;
   function bendHair(m) {
-    const base = m.material, mat = base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uTwist: { value: 0 }, uWave: { value: 0 }, uHT: { value: 0 } };
+    const base = m.material, mat = GFX ? GFX.rim(base.clone()) : base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uTwist: { value: 0 }, uWave: { value: 0 }, uHT: { value: 0 } };
     mat.onBeforeCompile = function (sh, r) {
       if (base.onBeforeCompile) base.onBeforeCompile.call(this, sh, r);
       for (const k in U) sh.uniforms[k] = U[k];
@@ -5538,6 +5597,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (map) { map.encoding = THREE.LinearEncoding; map.anisotropy = 4; map.needsUpdate = true; }   // this game draws in display colours
         o.material = GFX ? new THREE.MeshStandardMaterial({ map, normalMap, roughness: normalMap ? old.roughness : 0.5, metalness: 0, envMapIntensity: 0.6, side: old.side })
           : new THREE.MeshLambertMaterial({ map, side: old.side });
+        if (GFX) GFX.rim(o.material);
         old.dispose();
       });
       const box = new THREE.Box3().setFromObject(sc);
@@ -7007,8 +7067,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
 
   // ---------------------------------------------------------------- day and night
-  const SKY = [[0, 0x0d1236], [4.5, 0x151c48], [6, 0x6e5a8f], [7, 0xf3b58d], [8.5, 0xaecde9], [16.5, 0xaecde9], [18.5, 0xf6a46c], [19.6, 0x9a5d8f], [20.8, 0x2a2660], [22, 0x0d1236], [24, 0x0d1236]];
-  const SKY_TOP = [[0, 0x040618], [4.5, 0x0a1030], [6, 0x2b3f86], [7.2, 0x4f86d8], [9, 0x3f84e6], [16.5, 0x3f84e6], [18.5, 0x4a5fb0], [19.8, 0x2a2a70], [21, 0x0a1030], [22, 0x040618], [24, 0x040618]];
+  const SKY = [[0, 0x0d1236], [4.5, 0x151c48], [6, 0x6e5a8f], [7, 0xffbe92], [8.5, 0xcfe0ee], [10.5, 0xb6d8f2], [15.5, 0xb6d8f2], [17, 0xf0d2b0], [18.5, 0xffa268], [19.6, 0xb8687c], [20.8, 0x322a68], [22, 0x0d1236], [24, 0x0d1236]];
+  const SKY_TOP = [[0, 0x040618], [4.5, 0x0a1030], [6, 0x2b3f86], [7.2, 0x4a80d4], [9, 0x2f74dc], [15.5, 0x2468d6], [17, 0x3a72cc], [18.5, 0x4459b4], [19.8, 0x2a2672], [21, 0x0a1030], [22, 0x040618], [24, 0x040618]];
   const ca = new THREE.Color(), cb = new THREE.Color();
   // The light through the day (2026-11-21, the user: "change lighting throughout the day... it needs to be more apparent").
   // Key hours: [hour, sun colour, sun strength, sky light colour, ground bounce colour, sky light strength, exposure x, warmth,
@@ -7016,20 +7076,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // afternoon, an orange golden hour, a red sunset, a purple dusk, then the blue hour. Exposure / warmth / saturation go to
   // the post-processing grade on high quality (cft-post.js); low quality gets the colours of the lights and the fog.
   const LIGHT = [
-    [0, 0x7f98ff, 0.14, 0x5a6cc0, 0x1c1a30, 0.42, 0.80, -3.5, 0.78],
-    [4.6, 0x8a98ff, 0.16, 0x5f6ab8, 0x221e36, 0.44, 0.81, -3, 0.8],
+    [0, 0x8fa6ff, 0.2, 0x6478cc, 0x2a2840, 0.52, 0.9, -3, 0.86],
+    [4.6, 0x8a98ff, 0.2, 0x6874c4, 0x2c2842, 0.52, 0.9, -3, 0.8],
     [5.6, 0xb59cff, 0.2, 0x8a86d0, 0x3a3048, 0.5, 0.88, -1.5, 0.9],
-    [6.5, 0xff8456, 0.5, 0xffb8a0, 0x5a4040, 0.56, 0.95, 4.5, 1.14],
-    [7.6, 0xffad70, 0.68, 0xffd8b8, 0x6a5a48, 0.62, 1.0, 3, 1.08],
-    [9.5, 0xfff2de, 0.76, 0xe6f0ff, 0x6e685d, 0.68, 1.03, 0.8, 1.02],
-    [12.5, 0xffffff, 0.84, 0xf0f6ff, 0x7a7466, 0.74, 1.08, 0, 0.95],
-    [15.5, 0xfff0d0, 0.78, 0xf2eedf, 0x76705e, 0.7, 1.05, 1.5, 1.02],
-    [17.6, 0xffa052, 0.74, 0xffd2a0, 0x6a5040, 0.62, 1.0, 5.5, 1.17],
-    [18.8, 0xff6a3d, 0.52, 0xff9e8c, 0x503448, 0.55, 0.95, 4.5, 1.2],
-    [19.7, 0xc46aa6, 0.3, 0xa07ac8, 0x302848, 0.48, 0.9, 0.5, 1.02],
-    [20.7, 0x7a8cff, 0.18, 0x6a74c8, 0x22203a, 0.44, 0.84, -2.5, 0.85],
-    [22, 0x7f98ff, 0.14, 0x5a6cc0, 0x1c1a30, 0.42, 0.80, -3.5, 0.78],
-    [24, 0x7f98ff, 0.14, 0x5a6cc0, 0x1c1a30, 0.42, 0.80, -3.5, 0.78],
+    [6.5, 0xff8456, 0.56, 0xe8b8c0, 0x6a4c44, 0.7, 1.02, 3.5, 1.1],
+    [7.6, 0xffad70, 0.76, 0xdcd4ec, 0x7a6a54, 0.74, 1.05, 2.5, 1.06],
+    [9.5, 0xffeccd, 0.84, 0xd3e4ff, 0x7c7464, 0.8, 1.03, 0.8, 1.02],
+    [12.5, 0xfffaf0, 0.88, 0xdde9ff, 0x857d6c, 0.84, 1.08, 0, 0.95],
+    [15.5, 0xffeac0, 0.84, 0xe0e4f2, 0x827a66, 0.82, 1.05, 1.5, 1.02],
+    [17.6, 0xffa052, 0.86, 0xe8d4cc, 0x8a7058, 0.9, 1.1, 4, 1.12],
+    [18.8, 0xff7a45, 0.6, 0xdcb4ae, 0x745a54, 0.86, 1.1, 3, 1.06],
+    [19.7, 0xc46aa6, 0.32, 0xa09cc8, 0x4c4456, 0.74, 1.05, 0.5, 0.96],
+    [20.7, 0x8a9aff, 0.22, 0x727cd0, 0x302c48, 0.56, 0.94, -2, 0.9],
+    [22, 0x8fa6ff, 0.2, 0x6478cc, 0x2a2840, 0.52, 0.9, -3, 0.86],
+    [24, 0x8fa6ff, 0.2, 0x6478cc, 0x2a2840, 0.52, 0.9, -3, 0.86],
   ];
   const lc = new THREE.Color(), ld = new THREE.Color();
   let postBase = null;
@@ -7040,7 +7100,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const col = k => lc.setHex(A[k]).lerp(ld.setHex(B[k]), t).getHex();
     return { sun: col(1), sunI: mix(A[2], B[2]), sky: col(3), gnd: col(4), skyI: mix(A[5], B[5]), exp: mix(A[6], B[6]), warm: mix(A[7], B[7]), sat: mix(A[8], B[8]) };
   }
-  W.lightAt = lightAt; W.sunDir = sunDir;   // tests read the sun height
+  const skyCol0 = c => { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114; return c.lerp(_c.setRGB(l, l, l), CGU.cftOff.value > 0.5 ? 0 : 0.22 * (1 - W.skySat)); };
+  W.lightAt = lightAt; W.sunDir = sunDir; W.skySun = () => sunPos;   // tests read the sun height
   W.night = 0;
   W.setClock = function (h) {
     h = ((h % 24) + 24) % 24;
@@ -7049,7 +7110,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const t = (h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]);
     ca.setHex(SKY[i][1]); cb.setHex(SKY[i + 1][1]);
     skyCol.copy(ca).lerp(cb, t);
-    greyCol(skyCol);   // colour blocks: the sky is as grey as the block you stand in
+    skyCol0(skyCol);   // since 2026-12-24 the sky keeps its colours over a grey block (a touch paler until the block is freed)
     scene.background.copy(skyCol);
     scene.fog.color.copy(skyCol);
     const day = smooth(5.5, 8, h) * (1 - smooth(18.3, 21, h));
@@ -7073,7 +7134,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     else sunDir.set(-0.35, 0.8, 0.5).normalize();
     if (POST) { // the colour grade follows the hour
       if (!postBase) postBase = { exposure: POST.params.exposure, sat: POST.params.sat };
-      POST.params.exposure = postBase.exposure * L.exp; POST.params.sat = postBase.sat * L.sat; POST.params.warm = L.warm * (L.warm > 0 && CGU.cftOff.value <= 0.5 ? 0.08 + 0.92 * W.skySat : 1);   // a grey block keeps a hint of the warm hour, not an olive wash
+      POST.params.exposure = postBase.exposure * L.exp; POST.params.sat = postBase.sat * L.sat; POST.params.warm = L.warm * (L.warm > 0 && CGU.cftOff.value <= 0.5 ? 0.25 + 0.75 * W.skySat : 1);   // a silver block keeps a hint of the warm hour, not an olive wash
+      POST.params.bloom = 0.45 + 0.08 * W.night;
     }
     MAT.walls.emissiveIntensity = Math.max(0, (W.night - 0.3) * 1.3);
     if (GFX) { GFX.U.uNight.value = W.night; GFX.U.uDay.value = day; }
@@ -7089,23 +7151,32 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const tt = (h - SKY_TOP[i][0]) / (SKY_TOP[i + 1][0] - SKY_TOP[i][0]);
     ca.setHex(SKY_TOP[i][1]); cb.setHex(SKY_TOP[i + 1][1]);
     skyTop.copy(ca).lerp(cb, tt);
-    greyCol(skyTop);
+    skyCol0(skyTop);
     sunPos.set(Math.cos(a) * 0.75, Math.sin(a), 0.42).normalize();
-    sunSprite.visible = sunPos.y > -0.12;
-    sunSprite.material.color.setHex(h < 8 || h > 17.2 ? 0xffb37a : 0xffffff);
-    moonSprite.visible = W.night > 0.35;
-    moonSprite.material.opacity = Math.min(1, (W.night - 0.35) * 2.5) * (1 - 0.75 * (GFX ? rainNow : 0));
+    {   // the dome's sun, moon and clouds (2026-12-24)
+      const u = skyMat.uniforms, wet = GFX ? rainNow : 0, up = smooth(-0.1, 0.06, sunPos.y);
+      u.sunD.value.copy(sunPos); u.moonD.value.set(-sunPos.x * 1400, Math.max(0.25, -sunPos.y + 0.5) * 1100, -sunPos.z * 1400).normalize();
+      u.sunC.value.setHex(L.sun).lerp(_c.setRGB(1, 0.96, 0.88), 0.25);
+      u.k.value.x = up * (1 - 0.92 * wet); u.k.value.y = Math.min(1, Math.max(0, (W.night - 0.35) * 2.5)) * (1 - 0.75 * wet); u.k.value.w = Math.min(0.72, 0.42 + 0.08 * Math.sin((W.dayNo || 0) * 2.1) + 0.25 * wet);
+      // the middle band: rose while the sun is low
+      skyMid.copy(skyCol).lerp(skyTop, 0.5).lerp(cb.setHex(0xf0808e), 0.4 * lowSun);
+      cloudLit.setRGB(1.02, 1.02, 1.02).lerp(u.sunC.value, 0.25 + 0.6 * lowSun).multiplyScalar(1 - 0.8 * W.night).lerp(cb.setHex(0x4a5790), W.night * 0.45);
+      cloudShade.copy(skyCol).lerp(cb.setHex(0x7f93b8), 0.5).lerp(cb.setHex(0x8a5a90), 0.5 * lowSun).multiplyScalar((1 - 0.72 * W.night) * (1 - 0.35 * wet));
+      // the haze towards the sun: the horizon's colour washed with sunlight; at night a hint of moon
+      if (GFX) { cb.copy(skyCol).lerp(_c.setHex(L.sun), 0.35 + 0.4 * lowSun).multiplyScalar(1.05 + 0.14 * lowSun); if (W.night > 0.8) cb.copy(skyCol).lerp(_c.setHex(0x7d92d8), 0.3); GFX.hazeC[0] = cb.r; GFX.hazeC[1] = cb.g; GFX.hazeC[2] = cb.b; }
+      if (POST) {   // split tone of the hour: cool shadows, warm lights; stronger in the golden hour, blue at night
+        const w = [day * (1 - Math.min(1, lowSun)), Math.min(1, lowSun), W.night * (1 - Math.min(1, lowSun))], mixT = (a, b, c) => a.map((v, j) => v * w[0] + b[j] * w[1] + c[j] * w[2]);
+        POST.shT = mixT([-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);
+      }
+    }
     starMat.opacity = Math.max(0, (W.night - 0.45) * 1.8) * (1 - Math.min(1, (GFX ? rainNow : 0) * 1.6));   // no stars through rain clouds
     stars.visible = starMat.opacity > 0.01;
-    cloudMat.color.setRGB(1, 1, 1).lerp(skyCol, 0.25 + W.night * 0.45).multiplyScalar(1 - W.night * 0.45);
     // street lamps, light pools and lit shop signs
     const glow = smooth(0.35, 0.75, W.night);
     MAT.bulb.color.setHex(0x9a9a8c).lerp(cb.setHex(0xfff0b8), glow);
     MAT.pool.opacity = glow * (GFX ? 0.3 : 0.42);
     MAT.halo.opacity = glow * (0.3 + 0.16 * rainNow); if (MAT.cone) { MAT.cone.opacity = glow * (0.05 + 0.13 * rainNow); MAT.cone.visible = glow > 0.02; } MAT.halo.visible = glow > 0.02;
     nightLight.intensity = glow * (GFX ? 0.7 : 1.15);   // high quality has real lamps (updateLamps)
-    cloudMat.opacity = 0.93 - W.night * 0.6;
-    cloudMat.emissive.copy(cloudMat.color); cloudMat.emissiveIntensity = 0.5 * (1 - W.night);
     MAT.pool.visible = glow > 0.02;
     W.glow = glow;
     if (GFX) { GFX.U.uSkyTop.value.copy(skyTop); GFX.U.uSkyLow.value.copy(skyCol); }

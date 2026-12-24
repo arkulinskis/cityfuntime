@@ -37,6 +37,7 @@
     python -I tools/live/game_test.py --models [OUTDIR]   no tests: the 3D models up close (faces, silly extras, every vehicle, trees, bushes, animals)
     python -I tools/live/game_test.py --gfx [OUTDIR]      no tests: the graphics overhaul (facades up close, a street, roofs from above, cars, you, dusk, night)
                                                           CFT_QS="&nopost=1" in the environment = the same without post-processing
+    python -I tools/live/game_test.py --lookshots [OUTDIR] no tests: light, sky, god rays, the colour you carry, facades, through the day
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
 It serves the game from theme/assets with tools/live/harness.py (a plain page, no Anvil), starts a fresh guest game in
@@ -370,6 +371,25 @@ GFX = (
 )
 
 
+# The look round (2026-12-24): light, sky, the colour you carry, materials. No HUD; `sun(e)` turns the camera to the sun.
+LOOK_PRE = ("if (!document.getElementById('nohud')) { const st = document.createElement('style'); st.id = 'nohud'; st.textContent = '.cft-hud, .cft-banners, .cft-toast, .cft-layer { display: none !important }'; document.head.append(st); }"
+            "s.m['c1-couch'] = { s: 'done', done: 1 }; W.showOff = false; const at = q => { W.teleport(q.x, q.z, q.yaw); };"
+            "window.__lk = window.__lk || W.randomWalkSpot(0, 0, 20, 320, (x, z, sg) => sg.car && sg.w >= 9) || W.nearestWalk(0, 0, 200);"
+            "const hr = h => { s.clock = h; W.setClock(h); }; const toSun = () => { const d = W.skySun(); W.cam.yaw = Math.atan2(-d.x, -d.z); };")
+LOOKSHOTS = (
+    scene("l1-first", LOOK_PRE + "hr(8.2); at(window.__lk); W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = 6;", 60)
+    + scene("l2-sun-morning", LOOK_PRE + "hr(7.4); at(window.__lk); toSun(); W.cam.pitch = -0.12; W.cam.dist = W.cam.cur = 6;", 20)
+    + scene("l3-noon", LOOK_PRE + "hr(12.5); at(window.__lk); W.cam.pitch = 0.16; W.cam.dist = W.cam.cur = 11;", 20)
+    + scene("l4-golden", LOOK_PRE + "hr(17.9); at(window.__lk); toSun(); W.cam.pitch = -0.06; W.cam.dist = W.cam.cur = 6;", 20)
+    + scene("l5-golden-lit", LOOK_PRE + "hr(17.9); at(window.__lk); toSun(); W.cam.yaw += 2.6; W.cam.pitch = 0.08; W.cam.dist = W.cam.cur = 6;", 20)
+    + scene("l6-dusk", LOOK_PRE + "hr(19.3); at(window.__lk); W.cam.pitch = 0.05; W.cam.dist = W.cam.cur = 8;", 20)
+    + scene("l7-night", LOOK_PRE + "hr(22.5); at(window.__lk); W.cam.pitch = 0.06; W.cam.dist = W.cam.cur = 6;", 40)
+    + scene("l8-high", LOOK_PRE + "hr(10); at(window.__lk); W.cam.pitch = 0.62; W.cam.dist = W.cam.cur = 46;", 20)
+    + scene("l9-facade", LOOK_PRE + "hr(15); const b = near(W.buildingsNear(p.x, p.z, 160).filter(b => b.h >= 6 && b.area > 60), b => ({ x: b.p[0], z: b.p[1] })); at(W.nearestWalk(b.p[0], b.p[1], 60)); look(b.p[0], b.p[1], 3, -0.1); W.avatar.visible = false;", 20)
+    + scene("l10-close", LOOK_PRE + "W.avatar.visible = true; hr(17.6); at(window.__lk); toSun(); W.cam.yaw += 0.7; W.cam.pitch = 0.05; W.cam.dist = W.cam.cur = 3;", 20)
+    + scene("l11-full", LOOK_PRE + "W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1; hr(9.5); at(window.__lk); W.cam.pitch = 0.12; W.cam.dist = W.cam.cur = 9;", 2)
+)
+
 # The aim update (2026-11-19): the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
 AIM_PRE = "const A = G.aim, K = G.camp; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11.5; window.CFT_TEST.calm = true;"           "const wallSetup = () => { for (const b of W.buildingsNear(p.x, p.z, 200).filter(b => b.base != null && b.h >= 8 && b.area > 150)) { const q = b.p, n = q.length / 2; for (let i = 0, k = n - 1; i < n; k = i++) { const x1 = q[2 * k], z1 = q[2 * k + 1], x2 = q[2 * i], z2 = q[2 * i + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < 10) continue; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; let nx = (z2 - z1) / L, nz = -(x2 - x1) / L; if (W.roofAt(mx + nx * 1.5, mz + nz * 1.5) != null) { nx = -nx; nz = -nz; } let open = true; for (let t = 1.5; t < 17; t += 1) if (W.roofAt(mx + nx * t, mz + nz * t) != null) open = false; if (open) return { mx, mz, nx, nz }; } } return null; };"
 AIMSHOTS = (
@@ -510,6 +530,8 @@ elif "--models" in flags:
     steps = START + MODELS
 elif "--gfx" in flags:
     steps = START + GFX
+elif "--lookshots" in flags:
+    steps = START + LOOKSHOTS
 elif "--long" in flags:
     steps = START + LONG
 elif "--monsters" in flags:
@@ -584,13 +606,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

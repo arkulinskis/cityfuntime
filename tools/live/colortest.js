@@ -55,10 +55,12 @@ window.__colOut = []; window.__colDone = false;
     const origin = s.color.origin; s.color = { origin }; s.camp.secrets = {}; if (s.hero) s.hero.out = {}; C.apply('snap'); for (let i = 0; i < 10; i++) C.tick(0.5, false);
     const lv0 = W.blockColor(0, 0);
     W.cam.pitch = 0.25; W.cam.dist = W.cam.cur = 9; window.CFT_TEST.norender = false; s.clock = 12.5; W.setClock(12.5);   // by day: at night lamps and windows glow warm in grey blocks too
+    W.setAura(0);   // the pool of colour round you (2026-12-24) is not the block's
     const grey = satNow();
     W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1;
     const full = satNow();
-    W.setBlockColor(0, 0, lv0); W.skySat = lv0[3]; window.CFT_TEST.norender = true;
+    W.setBlockColor(0, 0, lv0); W.skySat = lv0[3]; W.setAura(1); const carried = satNow(); W.setAura(1); window.CFT_TEST.norender = true;
+    ok(carried > grey + 0.02, 'you carry colour with you: the street round you is colourful in a grey block (' + carried.toFixed(2) + ')');
     info('rendered saturation: grey block ' + grey.toFixed(3) + ', full colour ' + full.toFixed(3));
     ok(full > grey * 2 + 0.03, 'the rendered city goes grey in a grey block and colourful in a full one (' + grey.toFixed(2) + ' -> ' + full.toFixed(2) + ')');
     ok(W.greyify && document.querySelector('[data-colour]'), 'the 🎨 chip is in the HUD');
