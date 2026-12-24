@@ -326,6 +326,9 @@ function create(renderer, opts) {
     for (let i = 0; i < rtU.length; i++) rtU[i].setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)));
   };
   P.set = o => Object.assign(P.params, o || {});
+  // edge smoothing samples (4, 2, 0 = FXAA in the last pass instead); P.bloomOn = false skips the glow (cft-world applyPerf)
+  P.bloomOn = true;
+  P.setSamples = n => { n = gl2 ? n : 0; if (rtScene.samples === n) return; rtScene.samples = n; rtScene.dispose(); };
 
   P.render = function (scene, camera) {
     if (P.level <= 0) { renderer.setRenderTarget(null); renderer.render(scene, camera); P.info = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }; return; }
@@ -368,6 +371,8 @@ function create(renderer, opts) {
       }
     }
     // bloom chain
+    const useBloom = P.bloomOn && p.bloom > 0.01;
+    if (useBloom) {
     brightMat.uniforms.px.value.set(1 / W, 1 / H); brightMat.uniforms.thr.value = p.thr;
     pass(brightMat, rtB[0]);
     for (let i = 1; i < rtB.length; i++) { downMat.uniforms.tSrc.value = rtB[i - 1].texture; downMat.uniforms.px.value.set(1 / rtB[i - 1].width, 1 / rtB[i - 1].height); pass(downMat, rtB[i]); }
@@ -377,10 +382,11 @@ function create(renderer, opts) {
       upMat.uniforms.tSrc.value = src.texture; upMat.uniforms.tBase.value = rtB[i].texture; upMat.uniforms.px.value.set(1 / src.width, 1 / src.height);
       pass(upMat, rtU[i]);
     }
+    }
     const c = compMat.uniforms;
     c.px.value.set(1 / W, 1 / H);
     c.useRay.value = rayK > 0.01 ? 1 : 0; c.rayC.value.fromArray(P.sun.col).multiplyScalar(rayK); c.grade.value = P.fxq >= 1 ? 1 : 0; c.shT.value.fromArray(P.shT); c.hiT.value.fromArray(P.hiT);
-    c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = p.bloom; c.exposure.value = p.exposure;
+    c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = useBloom ? p.bloom : 0; c.fxaa.value = rtScene.samples ? 0 : 1; c.exposure.value = p.exposure;
     c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
     pass(compMat, null);

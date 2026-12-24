@@ -52,8 +52,10 @@ try {
     }
   });
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+  if (process.env.CFT_NARROW) { const [w, h] = process.env.CFT_NARROW.split(',').map(Number); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); }   // a real window is never narrower than 500 px: CFT_NARROW=390,844 is
   await send('Page.navigate', { url });
   for (const st of steps) {
+    if (st.cpu) await send('Emulation.setCPUThrottlingRate', { rate: st.cpu });
     if (st.wait) await sleep(st.wait);
     if (st.waitFor) {
       const end = Date.now() + (st.timeout || 15000); let ok = false;

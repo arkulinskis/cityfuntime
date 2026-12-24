@@ -58,6 +58,7 @@ function create(G, root) {
         <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
           <canvas class="cft-mm" data-mm></canvas><div class="cft-mbs" data-mmbadges aria-hidden="true"></div><span data-mmzoom></span>
           <button type="button" class="cft-mmb cft-mmz" data-mmz title="Zoom the minimap" aria-label="Zoom the minimap">±</button>
+          <button type="button" class="cft-mmb cft-gfxb" data-gfx title="Graphics: prettier or faster (O)" aria-label="Graphics settings">✨</button>
           <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
         </div>
         <div class="cft-tc"><div class="cft-where"><div class="cft-clock" data-clock></div><div class="cft-boro" data-boro hidden title="The borough you're in: each one has its own colours, banners and road lines"><i></i><b></b></div></div><div class="cft-street" data-street></div><button type="button" class="cft-colour" data-colour hidden aria-label="Colour in this block"><span data-colourtext></span><span class="cft-cbars" aria-hidden="true"><i><b data-cbar></b></i><i><b data-cbar></b></i><i><b data-cbar></b></i></span></button></div>
@@ -149,6 +150,43 @@ function create(G, root) {
   U.overlay = overlay;
   U.isTop = entry => stack[stack.length - 1] === entry;
   U.cineMode = on => { if (on) shell.setAttribute('data-cine', ''); else shell.removeAttribute('data-cine'); };
+
+  // ------------------------------------------------------------------ graphics (2026-12-24)
+  // The user: "a button on top for graphics settings, so it launches super pretty then you can reduce graphics for speed".
+  // ✨ by the map (or O): presets + a few switches over the live picture, applied at once (G.setGfx -> W.setGfx).
+  const GFX_NAMES = [['auto', '🤖', 'Auto', 'Pretty first, faster if needed'], ['gorgeous', '✨', 'Gorgeous', 'Everything on'], ['pretty', '🌆', 'Pretty', 'A little lighter'], ['smooth', '🏃', 'Smooth', 'For most laptops'], ['potato', '🥔', 'Potato', 'Speed above all']];
+  const GFX_ROWS = [['res', 'Sharpness', [['low', 'Soft'], ['mid', 'Medium'], ['high', 'Sharp'], ['max', 'Extra']]], ['shadows', 'Shadows', [['off', 'Off'], ['on', 'On']]], ['glow', 'Glow and light', [['off', 'Off'], ['on', 'On']]],
+    ['crowd', 'People and traffic', [['few', 'Few'], ['some', 'Some'], ['busy', 'Busy']]], ['detail', 'Detail and distance', [['near', 'Near'], ['mid', 'Medium'], ['far', 'Far']]]];
+  const gfxNow = p => ({ res: p.px <= 0.62 ? 'low' : p.px < 0.95 ? 'mid' : p.px <= 1.3 ? 'high' : 'max', shadows: p.shadows ? 'on' : 'off', glow: p.bloom !== false && p.post > 0 ? 'on' : 'off', crowd: p.pedK <= 0.4 ? 'few' : p.pedK <= 0.7 ? 'some' : 'busy', detail: p.k <= 0.45 ? 'near' : p.k <= 0.8 ? 'mid' : 'far' });
+  let gfxOv = null;
+  U.gfxPanel = function () {
+    if (gfxOv) { gfxOv.close(); return null; }
+    if (!G.W || !G.W.perf) return null;
+    const ov = gfxOv = overlay('<div class="cft-card cft-gfx" role="dialog" aria-label="Graphics settings"><header><b>Graphics</b><span class="cft-fps" data-fps></span><button type="button" class="cft-x" data-gx aria-label="Close">✕</button></header><div data-gbody></div></div>', 'cft-gfxwrap', { dismiss: true, onclose: () => { clearInterval(tick); gfxOv = null; } });
+    const body = ov.el.querySelector('[data-gbody]'), fps = ov.el.querySelector('[data-fps]');
+    const draw = () => {
+      const cur = G.gfxOf(), p = G.W.perf(), now = gfxNow(p);
+      body.innerHTML = '<div class="cft-gpre">' + GFX_NAMES.map(q => '<button type="button" data-gp="' + q[0] + '" aria-pressed="' + (cur.preset === q[0]) + '"><i>' + q[1] + '</i><b>' + q[2] + '</b><small>' + q[3] + '</small></button>').join('') + '</div>' +
+        GFX_ROWS.filter(r => !p.low || (r[0] !== 'shadows' && r[0] !== 'glow')).map(r => '<div class="cft-grow"><span>' + r[1] + '</span><div class="cft-seg" role="group" aria-label="' + r[1] + '">' + r[2].map(o => '<button type="button" data-gs="' + r[0] + '" data-gv="' + o[0] + '" aria-pressed="' + (now[r[0]] === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>').join('') +
+        (p.low ? '<p class="small">Phones get a lighter city. Pretty and Gorgeous build the full one the next time you open the game.</p>' : '');
+    };
+    // redraw, then put the keyboard back where it was (the buttons are new)
+    const again = sel => { draw(); const b = body.querySelector(sel); if (b) b.focus({ preventScroll: true }); show(); };
+    const show = () => { const p = G.W.perf(); fps.textContent = p.fps + ' fps'; fps.dataset.q = p.fps >= 50 ? 'good' : p.fps >= 30 ? 'ok' : 'bad'; };
+    const tick = setInterval(show, 500);
+    ov.el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.gx != null) return ov.close();
+      if (b.dataset.gp) { G.setGfx({ preset: b.dataset.gp, sw: {} }); G.sfx && G.sfx.click && G.sfx.click(); again('[data-gp="' + b.dataset.gp + '"]'); }
+      else if (b.dataset.gs) { G.setGfx({ sw: Object.assign({}, G.gfxOf().sw, { [b.dataset.gs]: b.dataset.gv }) }); again('[data-gs="' + b.dataset.gs + '"][data-gv="' + b.dataset.gv + '"]'); }
+    });
+    ov.el.addEventListener('keydown', e => { if (e.code === 'KeyO') { e.preventDefault(); e.stopPropagation(); ov.close(); } });
+    draw(); show();
+    const on = body.querySelector('[aria-pressed="true"]'); if (on) on.focus({ preventScroll: true });
+    return ov;
+  };
+  // the game lowered the graphics by itself: say so once, and show where to change it
+  U.gfxNudge = function () { U.toast('Made the city a little lighter so it runs smoothly. Change it with ✨ by the map.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
 
   // ------------------------------------------------------------------ small notices
   let toastT = 0;
@@ -1049,6 +1087,7 @@ function create(G, root) {
     else if (e.code === 'KeyQ') { if (!e.repeat && G.fun) G.fun.quaff(); }
     else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
     else if (e.code === 'KeyN') U.mapSize();
+    else if (e.code === 'KeyO') { e.preventDefault(); U.gfxPanel(); }   // graphics
     // 1-4 choose what the sight fires (2026-11-19): hold the right mouse button to aim, left click to use it
     else if (/^(Digit|Numpad)[1-3]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 1 elements, 2 distance weapons, 3 tools (2026-12-18)
     else if (e.code === 'KeyR') { if (!e.repeat) midDown(); }   // R = the middle mouse button (laptops)
@@ -1090,9 +1129,10 @@ function create(G, root) {
     if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
     else if (G.W.isLocked()) G.attack(G.W.cam.yaw);   // face where the crosshair points, then bonk (2026-12-18)
   });
-  $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms]')) return; U.fullMap(); });
+  $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms],[data-gfx]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
   $('[data-mms]').addEventListener('click', () => U.mapSize());
+  $('[data-gfx]').addEventListener('click', () => U.gfxPanel());
   $('[data-mcount]').addEventListener('click', () => U.phone('camp'));
   $('[data-mlist]').addEventListener('click', e => { const r = e.target.closest('[data-mid]'); if (!r) return; const id = r.dataset.mid, s = save(); if (id && s.m[id] && s.m[id].s === 'active') { G.track(id); U.toast('🎯 Tracking: ' + G.getM(id).title); } else U.phone('quests'); });
   for (const b of shell.querySelectorAll('[data-pw]')) { // the hotbar: a mouse click chooses the slot; a finger chooses AND uses it (hold the extinguisher)
@@ -1556,10 +1596,10 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="colour" ' + (st.colour !== false ? 'checked' : '') + '> Colour comes back block by block (off = full colour everywhere)</label>' +
       '<div class="cft-row"><span>Compliments and hype</span><div class="cft-chips">' + [['max', 'Max'], ['some', 'Some'], ['off', 'Off']].map(q => '<button type="button" class="cft-chipb ' + ((st.hype || 'max') === q[0] ? 'on' : '') + '" data-act="hype" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
-      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(q => '<button type="button" class="cft-chipb ' + (st.quality === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
+      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + GFX_NAMES.map(q => '<button type="button" class="cft-chipb ' + (G.gfxOf().preset === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + ' ' + q[2] + '</button>').join('') + '<button type="button" class="cft-chipb" data-act="gfxmore">More…</button></div></div>' +
       '<div class="cft-row"><span>Streets</span><div class="cft-chips">' + [['auto', 'Weather'], ['wet', 'Wet'], ['dry', 'Dry']].map(q => '<button type="button" class="cft-chipb ' + ((st.wet || 'auto') === q[0] ? 'on' : '') + '" data-act="wet" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
       '<div class="cft-row"><span>Map size (N)</span><div class="cft-chips">' + MAP_SIZES.map(q => '<button type="button" class="cft-chipb ' + ((st.mapSize || 'm') === q ? 'on' : '') + '" data-act="mapsize" data-id="' + q + '">' + MAP_NAMES[q] + '</button>').join('') + '</div></div>' +
-      '<p class="muted small">Graphics changes apply next time you open the game. High mirrors lamps and shops in the puddles; Medium keeps the same streets without the mirror images; Low turns off shadows and draws fewer people, for phones and older laptops.</p></div>' +
+      '<p class="muted small">Graphics change at once. Auto starts pretty and steps down only when the game slows. Smooth suits laptops without a graphics card, Potato is for when speed is all that matters. The ✨ button by the map (or O) opens the same choices with a live frame rate.</p></div>' +
       '<div class="cft-sec"><h4>Home address</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>' +
       '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p></div>';
   };
@@ -1612,7 +1652,8 @@ function create(G, root) {
       case 'rename': { const n = await U.ask('Your name', s.name); if (n && n.trim()) { s.name = n.trim().slice(0, 20); G.dirty(); } U.refreshPhone(); break; }
       case 'look': phoneOv.close(); U.lookEditor(); break;
       case 'pref': s.pref = s.pref === 'bf' ? 'gf' : 'bf'; G.refreshFollowers(); G.dirty(); U.refreshPhone(); break;
-      case 'quality': s.settings.quality = id; G.dirty(); U.refreshPhone(); break;
+      case 'quality': G.setGfx({ preset: id, sw: {} }); U.refreshPhone(); break;
+      case 'gfxmore': if (phoneOv) phoneOv.close(); U.gfxPanel(); break;
       case 'wet': s.settings.wet = id; G.dirty(); U.refreshPhone(); break;
       case 'hype': s.settings.hype = id; G.dirty(); U.refreshPhone(); break;
       case 'reset': if (await U.confirm('Start a brand-new life? Your money, missions, home and everything else will be gone for good.', 'Yes, start over')) G.reset(); break;

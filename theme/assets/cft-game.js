@@ -2451,11 +2451,20 @@ function mount(root, opts) {
   }
   G.stepSim = function (n, render) { for (let i = 0; i < n; i++) { tick(1 / 30, false); W.frame(1 / 30, { budget: 1e9, render: !!render }); } };
 
+  // graphics choice: save.settings.gfx {preset, sw}. Before 2026-12-24 it was settings.quality (auto / high / medium / low).
+  const GFX_OLD = { high: 'gorgeous', medium: 'pretty', low: 'potato', auto: 'auto' };
+  G.gfxOf = () => { const s = save.settings; return { preset: 'auto', sw: {}, ...(s.gfx || { preset: GFX_OLD[s.quality] || 'auto' }) }; };
+  G.setGfx = o => { save.settings.gfx = Object.assign(G.gfxOf(), o); if (W && W.setGfx) W.setGfx(save.settings.gfx); G.dirty(); return save.settings.gfx; };
+
   // ------------------------------------------------------------------ start
   async function startWorld() {
-    const q = (/[?&]gfx=(low|medium|high)/.exec(location.search) || [])[1]   // ?gfx=low tries a level without saving it
-      || (save.settings.quality === 'auto' ? (opts.quality || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high')) : save.settings.quality);
+    // the full city, except on phones ('low' = a lighter one, built once); everything else changes live (W.setGfx).
+    // ?gfx=low|gorgeous|pretty|smooth|potato (or the older medium, high) tries one without saving it
+    const qs = (/[?&]gfx=(\w+)/.exec(location.search) || [])[1], gx = G.gfxOf();
+    const q = qs === 'low' ? 'low' : qs ? 'high' : opts.quality || (matchMedia('(pointer: coarse)').matches && gx.preset !== 'gorgeous' && gx.preset !== 'pretty' ? 'low' : 'high');
     W = G.W = window.CFTWorld.create({ canvas: U.canvas, quality: q, tune: D.TUNE });
+    W.onSlow = (lv, n) => { if (n === 1 && !rt.gfxTold) { rt.gfxTold = true; U.gfxNudge(); } };
+    W.setGfx(qs && qs !== 'low' ? { preset: GFX_OLD[qs] || qs } : gx);
     W.touchUI.joy = U.joy; W.touchUI.knob = U.knob;
     W.feet = G.sfx.feet;   // footsteps, jumps, landings (cft-world updatePlayer calls it)
     // made-up shops in real buildings (the same building always gets the same shop) and the signs on every place

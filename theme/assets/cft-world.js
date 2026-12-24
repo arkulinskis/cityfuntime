@@ -23,7 +23,7 @@ const CELL = 1.5, CH = 32, BUCKET = 25;
 const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140, CALM_R = 280;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
-const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1, closeR: 80 };
+const PERF = { level: 0, k: 1, fxq: 3, shadows: true, shadowR: 105, shadowEvery: 3, detailR: 28, treeR: 44, treeN: 36, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, carR: 34, carN: 24 };
 const GRAV = 26;
 const EXAG = 1.5;  // hills are drawn 1.5x taller than real, so gentle slopes still show
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TZ = 15, TZ_MIN = 8;
@@ -44,7 +44,7 @@ function create(opts) {
   const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); listeners.push([el, ev, fn, o]); };
 
   // ---------------------------------------------------------------- renderer + scene
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW && !window.CFTPost, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1 : 1.5));   // the governor (PERF_LEVELS) lowers it when slow
   renderer.shadowMap.enabled = !LOW;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -56,7 +56,7 @@ function create(opts) {
   if (POST) canvas.classList.add('cft-post');
   // high quality: detailed procedural materials + sky reflections (cft-gfx.js)
   const GFX = !LOW && window.CFTGfx ? window.CFTGfx.create(THREE, renderer) : null;
-  const CAR_NEAR = 34, CAR_MAX = 24;   // parked cars with the full model: metres, and the most per kind and sub-tile
+  const CAR_MAX = 24;   // parked cars with the full model: the most per kind and sub-tile (how near: PERF.carR)
   let AIR = null;   // the air: dust, fog banks, puffs (cft-air.js; made with the weather, below)
   const scene = new THREE.Scene();
   const skyCol = new THREE.Color(0xaecde9);
@@ -1138,7 +1138,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (const [x, z] of [[-Wd / 2, s.wf - L / 2], [Wd / 2, s.wf - L / 2], [-Wd / 2, s.wb - L / 2], [Wd / 2, s.wb - L / 2]]) m.add(CYL6, 0x222428, x, s.wr, z, 0, 0, Math.PI / 2, s.wr * 2, 0.26, s.wr * 2);
     }
   }
-  const CULL = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 420), cullGeos = new Map();
+  const CULL = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 420), cullGeos = new Map(), cullSrc = new Map();
   function cullGeo(g) {
     let c = cullGeos.get(g);
     if (!c) {
@@ -1146,7 +1146,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (const k of Object.keys(g.attributes)) c.setAttribute(k, g.attributes[k]);
       if (g.index) c.setIndex(g.index);
       c.boundingSphere = CULL;
-      cullGeos.set(g, shared(c));
+      cullGeos.set(g, shared(c)); cullSrc.set(c, g);
     }
     return c;
   }
@@ -1239,7 +1239,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function hideBlob(e) {   // a smashed thing takes its footprint with it
     const at = e.s && e.s.blobAt && e.s.blobAt.get(e.key), im = at && e.s.blobIms && e.s.blobIms[at[0] ? 1 : 0];
     if (!im) return;
-    im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true;
+    im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true; poolT = null;
   }
   // moving things: W.blob(obj, {r, w, l, k}) (r = radius; w/l = a car's width and length: car-shaped); registered once
   const DYN_MAX = 220, DYN_RECT = 64, dynBlobs = [];
@@ -1280,16 +1280,25 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // ground = true: a photo-textured drape (MAT.drape). Set geo.layer (TL.*) before adding a surface; geo.fr = null lays
     // the photo in world x/z, or [ox, oz, ax, az, bx, bz, u0, v0] lays it along unit vector a (u) and across b (v).
     // withUV (walls) also carries `wa` = this.wv = [facade style, seed, street-floor band] for cft-gfx's facade shader
-    constructor(withUV, ground) { this.p = []; this.n = []; this.c = []; this.uv = withUV ? [] : null; this.wa = withUV ? [] : null; this.wv = [2, 0, 0]; this.gl = ground ? [] : null; this.guv = ground ? [] : null; this.gp = ground ? [] : null; this.layer = -1; this.fr = null; this.prio = 0; }
+    constructor(withUV, ground) { this.ix = []; this.base = 0; this.p = []; this.n = []; this.c = []; this.uv = withUV ? [] : null; this.wa = withUV ? [] : null; this.wv = [2, 0, 0]; this.gl = ground ? [] : null; this.guv = ground ? [] : null; this.gp = ground ? [] : null; this.layer = -1; this.fr = null; this.prio = 0; }
+    // Indexed (2026-12-24): a corner that one of the last few vertices already is gets reused, so a wall is 4 vertices, not
+    // 6. mark() starts a building: it never shares corners with the one before (hideVerts moves a building's own range).
     vert(x, y, z, nx, ny, nz, col, u, v) {
-      this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b); if (this.uv) { this.uv.push(u, v); this.wa.push(this.wv[0], this.wv[1], this.wv[2]); }
-      if (this.gl) {
-        this.gl.push(this.layer); this.gp.push(this.prio);
-        const f = this.fr;
-        if (f) { const rx = x - f[0], rz = z - f[1]; this.guv.push(f[6] + rx * f[2] + rz * f[3], f[7] + rx * f[4] + rz * f[5]); }
-        else this.guv.push(x, z);
+      const p = this.p, n = this.n, c = this.c, nv = p.length / 3, wv = this.wv;
+      let gu = 0, gw = 0;
+      if (this.gl) { const f = this.fr; if (f) { const rx = x - f[0], rz = z - f[1]; gu = f[6] + rx * f[2] + rz * f[3]; gw = f[7] + rx * f[4] + rz * f[5]; } else { gu = x; gw = z; } }
+      for (let j = nv - 1, e = Math.max(this.base, nv - 6); j >= e; j--) {
+        const k = j * 3;
+        if (p[k] !== x || p[k + 1] !== y || p[k + 2] !== z || n[k] !== nx || n[k + 1] !== ny || n[k + 2] !== nz || c[k] !== col.r || c[k + 1] !== col.g || c[k + 2] !== col.b) continue;
+        if (this.uv && (this.uv[j * 2] !== u || this.uv[j * 2 + 1] !== v || this.wa[k] !== wv[0] || this.wa[k + 1] !== wv[1] || this.wa[k + 2] !== wv[2])) continue;
+        if (this.gl && (this.gl[j] !== this.layer || this.gp[j] !== this.prio || this.guv[j * 2] !== gu || this.guv[j * 2 + 1] !== gw)) continue;
+        this.ix.push(j); return;
       }
+      this.ix.push(nv);
+      p.push(x, y, z); n.push(nx, ny, nz); c.push(col.r, col.g, col.b); if (this.uv) { this.uv.push(u, v); this.wa.push(wv[0], wv[1], wv[2]); }
+      if (this.gl) { this.gl.push(this.layer); this.gp.push(this.prio); this.guv.push(gu, gw); }
     }
+    mark() { return (this.base = this.p.length / 3); }
     flat(ax, az, bx, bz, cx, cz, y, col, down) {
       const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az) > 0;
       if (up === !!down) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; }
@@ -1357,6 +1366,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
       if (this.uv) { g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('wa', new THREE.Float32BufferAttribute(this.wa, 3)); }
       if (this.gl) { g.setAttribute('glayer', new THREE.Float32BufferAttribute(this.gl, 1)); g.setAttribute('guv', new THREE.Float32BufferAttribute(this.guv, 2)); g.setAttribute('gprio', new THREE.Float32BufferAttribute(this.gp, 1)); }
+      g.setIndex(this.ix);
       g.computeBoundingSphere();
       return g;
     }
@@ -2579,6 +2589,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       fn(im);
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      poolT = null;
     }
   }
   const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _sq = new THREE.Quaternion(), _ss = new THREE.Vector3();
@@ -3096,13 +3107,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     streetNames(s, group);
     houseNumbers(s, group);
     yield;
-    const walls = new Geo(true), roofs = new Geo(false);
+    const walls = new Geo(true), roofs = new Geo(false), chunks = new Map();   // chunks: balconies, fire escapes, shopfront mouldings, per 64 m cell, drawn near you only (PERF.extraR)
     const wc = new THREE.Color(), rc = new THREE.Color(), gray = new THREE.Color(0x8c8b88), hsl = {}, gfc = new THREE.Color(), shopfront = new THREE.Color(0x3b3344), ccol = new THREE.Color(), white = new THREE.Color(0xffffff);
     const bRange = [];   // each building's vertices in the merged walls / roofs (the house gun hides one: W.smashBuilding)
     for (let idx = 0; idx < s.buildings.length; idx++) {
       const b = s.buildings[idx];
       if (due()) yield;
-      const w0 = walls.p.length / 3, r0 = roofs.p.length / 3;
+      const w0 = walls.mark(), r0 = roofs.mark();
       buildingBase(b);
       const y0 = b.m > 0.5 ? b.base + b.m : b.lo - 0.4, top = b.base + b.h;
       wc.set(cssColor(b.c) || '#b0a490');
@@ -3119,7 +3130,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // street floor: shop windows where a shop is (or about one building in four on a shopping street), else plain windows
       walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? 1 : 0];
       for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf);
-      if (GFX && b.m <= 0.5) facadeExtras(roofs, b, idx, fst, top, walls.wv[2]);
+      let xg = null, x0 = 0;
+      if (GFX && b.m <= 0.5) {
+        const ck = Math.floor((b.cx - s.x0) / 64) + ',' + Math.floor((b.cz - s.z0) / 64);
+        xg = chunks.get(ck); if (!xg) chunks.set(ck, xg = new Geo(false));
+        x0 = xg.mark(); facadeExtras(xg, b, idx, fst, top, walls.wv[2]);
+      }
       const rcs = cssColor(b.r);
       if (rcs) { rc.set(rcs); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.6); } else { rc.copy(wc).lerp(gray, 0.55).multiplyScalar(0.85); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.45); }
       if (!LOW && b.area > 40) { // ledges: a cornice under the roof line, a band above the shopfronts
@@ -3144,16 +3160,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         roofClutter(roofs, b, top, idx);
       }
       if (b.m > 0.5) roofs.polygon(b.p, b.hs, y0, rc, true);
-      bRange[idx] = [w0, walls.p.length / 3, r0, roofs.p.length / 3];
+      bRange[idx] = [[walls, w0, walls.p.length / 3], [roofs, r0, roofs.p.length / 3]]; if (xg && xg.p.length / 3 > x0) bRange[idx].push([xg, x0, xg.p.length / 3]);
     }
     yield;
-    const bm = { w: null, r: null, range: bRange };
-    for (const [geo, mat, key] of [[walls, MAT.walls, 'w'], [roofs, MAT.plain, 'r']]) {
+    const bm = { mesh: new Map(), range: bRange }, extras = [];
+    for (const [geo, mat] of [[walls, MAT.walls], [roofs, MAT.plain], ...[...chunks.values()].map(g => [g, MAT.plain])]) {
       if (geo.empty) continue;
+      if (due()) yield;
       const m = new THREE.Mesh(geo.build(), mat);
       m.castShadow = m.receiveShadow = !LOW;
-      group.add(m); bm[key] = m;
+      group.add(m); bm.mesh.set(geo, m);
+      if (geo !== walls && geo !== roofs) { m.visible = false; extras.push(m); }
     }
+    for (const L of bRange) if (L) for (const q of L) q[0] = bm.mesh.get(q[0]);   // from here on: [mesh, first vertex, last]
     group.userData.bm = bm;
     for (let i = 0; i < s.buildings.length; i++) if (s.buildings[i].gone) hideVerts(bm, i, true, false);
     yield;
@@ -3162,7 +3181,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // Trees, street furniture and parked cars are instanced per sub-tile. three r149 never culls an InstancedMesh, so
     // each one sits at the sub-tile's centre with a bounding sphere the size of the sub-tile (cullGeo): out of view, not drawn.
     const ccx = (s.x0 + s.x1) / 2, ccz = (s.z0 + s.z1) / 2, ccy = groundAt(ccx, ccz);
-    const culled = im => { im.position.set(ccx, ccy, ccz); im.frustumCulled = true; group.add(im); return im; };
+    const sPool = [], culled = im => { im.position.set(ccx, ccy, ccz); sPool.push(im); return im; };   // never drawn itself: updatePools deals its instances out by distance
     // s.inst[kind] = the InstancedMeshes drawing that kind (instance i = item i of the kind's list), so smashing can hide
     // one (W.smash). Smashed things stay smashed while this world lives (the session), even when the sub-tile is rebuilt.
     const sInst = {}; let sCars = null;   // given to s at the end: the old group (still on screen) keeps using its own
@@ -3279,11 +3298,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     yield;
     buildBlobs(s, ccx, ccy, ccz, culled);   // contact shadows under all of the above
-    s.near = s.close = null;
+    s.near = null;
     worldGroup.add(group);
     still(group);
-    s.inst = sInst; s.cars = sCars;
-    s.group = group;
+    s.inst = sInst; s.cars = sCars; s.pool = sPool; s.extras = extras; s.xOn = null;
+    s.group = group; poolT = null;
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
   }
@@ -3332,37 +3351,176 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (let i = 0; i < s.trees.length; i += 2) { const d = Math.hypot(s.trees[i] - px, s.trees[i + 1] - pz); if (d < R) list.push([d, s, i / 2]); }
     }
     list.sort((a, b) => a[0] - b[0]);
-    if (list.length > NEAR_MAX) { R = list[NEAR_MAX][0]; list.length = NEAR_MAX; }
+    if (list.length > PERF.treeN) { R = list[PERF.treeN][0]; list.length = PERF.treeN; }
     const fill = [0, 0, 0, 0], oy = player.pos.y;
     for (const [, s, i] of list) { const k = s.treeK[i] || 0, j = fill[k]++, [t, c] = nearPool[k], m = treeMatrix(s, i, px, oy, pz); t.setMatrixAt(j, m); c.setMatrixAt(j, m); c.setColorAt(j, treeTint(s, i)); }
     nearPool.forEach((pair, k) => pair.forEach(im => { im.count = fill[k]; im.visible = fill[k] > 0; im.position.set(px, oy, pz); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }));
     TREEU.uNear.value.set(px, pz, R, 0);
     W.nearTrees = list.length;
   }
-  // Shows a sub-tile's full models (lod 'hi') near you, its stand-ins (lod 'lo') further away. Hysteresis: 20 m.
+  // Per sub-tile: hidden when it is past the view distance, shadows only within PERF.shadowR, painted street names and house
+  // numbers near you, facade detail (balconies, fire escapes, shopfront mouldings: s.extras) per 64 m cell within PERF.extraR.
+  // Trees, furniture, cars and decor are not here: updatePools picks their level of detail one by one.
   function lodSub(s) {
-    if (LOW || !s.group) return;
-    const d = rectDist(s, player.pos.x, player.pos.z), near = s.near ? d < LOD_R + 20 : d < LOD_R;
-    // performance pass 2026-11-27: only sub-tiles that touch the shadow area (PERF.shadowR) cast shadows
-    const cast = s.cast ? d < PERF.shadowR + 20 : d < PERF.shadowR;
+    if (!s.group) return;
+    const px = player.pos.x, pz = player.pos.z, d = rectDist(s, px, pz), far = PERF.viewR || 1e9;
+    s.far = s.far ? d > far - 15 : d > far;
+    if (s.group.visible === s.far) { s.group.visible = !s.far; poolT = null; }
+    if (LOW) return;
+    const cast = PERF.shadows !== false && (s.cast ? d < PERF.shadowR + 20 : d < PERF.shadowR);
     if (cast !== s.cast || s.castGroup !== s.group) {
-      if (s.castGroup !== s.group) { s.casters = []; s.group.traverse(o => { if (o.isMesh && o.castShadow) s.casters.push(o); }); s.castGroup = s.group; }
+      if (s.castGroup !== s.group) { s.casters = []; s.group.traverse(o => { if (o.isMesh && o.castShadow && !(s.extras || []).includes(o)) s.casters.push(o); }); s.castGroup = s.group; }
       s.cast = cast;
       for (const o of s.casters) o.castShadow = cast;
     }
-    // the modelled street furniture is thousands of triangles apiece: only in the streets right around you (2026-12-15)
-    const close = s.close ? d < PERF.closeR + 15 : d < PERF.closeR;
-    if (close !== s.close) { s.close = close; for (const o of s.group.children) if (o.userData.lod === 'close') o.visible = close; }
-    const named = s.named ? d < 150 : d < 130;   // painted street names: gone before they are too small to read
-    if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod === 'name') o.visible = named; }
-    if (s.cars) carsNear(s, d);
-    if (near === s.near) return;
-    s.near = near;
-    for (const o of s.group.children) {
-      const l = o.userData.lod;
-      if (l && l !== 'close' && l !== 'name') o.visible = (l === 'hi') === near;
+    for (const m of s.extras || []) {
+      const b = m.geometry.boundingSphere, q = Math.max(0, Math.hypot(b.center.x - px, b.center.z - pz) - b.radius * 0.7);
+      m.visible = q < PERF.extraR + (m.visible ? 8 : 0); m.castShadow = cast && q < PERF.extraR * 0.4;
     }
+    const named = s.named ? d < PERF.nameR + 20 : d < PERF.nameR;   // painted street names: gone before they are too small to read
+    if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod) o.visible = named; }
+    if (s.cars) carsNear(s, d);
   }
+  // ---------------------------------------------------------------- the pools (2026-12-24)
+  // The frame was limited by triangles (6-9 million, drawn at every quality level): a sub-tile is 400 m wide and switched its
+  // 600 lamps, trees and cars between models all at once. Now every shape has ONE instanced mesh for the whole city per
+  // level of detail (pool), refilled with the instances that are near enough and inside (or just outside) the picture
+  // whenever the camera has moved 2.5 m or turned a few degrees. The sub-tiles keep their own lists (s.pool, never drawn), so
+  // smashing still changes "instance i". Bands (poolBands): full model + shadow, a welded light version (loGeo) made here from
+  // any model, no shadow further out, gone past the last. PERF.k scales every distance.
+  const POOLS = new Map(), loGeos = new Map();
+  let poolT = null, poolInfo = { pools: 0, inst: 0, fills: 0 };
+  // A light stand-in for any vertex-coloured model: corners in the same small cube become one. Creases keep their normals
+  // and paint its colour. The cube shrinks until the shape keeps its surface (thin posts and rails would vanish otherwise).
+  function loGeo(g) {
+    const P = g.attributes.position, had = loGeos.get(g);
+    if (had && had.at === P) return had.lo;
+    const N = g.attributes.normal, C = g.attributes.color, M = g.attributes.mk, I = g.index, n = I ? I.count : P.count;
+    let lo = g;
+    if (n >= 3 * 150 && C && N && !g.attributes.uv && !g.attributes.puv) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const v = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : a.getZ(i);
+      const tri = (x, a, b, c) => { const ux = x[b] - x[a], uy = x[b + 1] - x[a + 1], uz = x[b + 2] - x[a + 2], vx = x[c] - x[a], vy = x[c + 1] - x[a + 1], vz = x[c + 2] - x[a + 2]; return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); };
+      const all = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) for (let k = 0; k < 3; k++) all[i * 3 + k] = v(P, i, k);
+      let area = 0; for (let t = 0; t < n; t += 3) { const q = [0, 1, 2].map(k => (I ? I.getX(t + k) : t + k) * 3); area += tri(all, q[0], q[1], q[2]); }
+      for (let cell = g.boundingSphere.radius / 5, tryN = 0; tryN < 7; tryN++, cell *= 0.68) {
+        const cells = new Map(), verts = new Map(), at = new Uint32Array(P.count), sum = [], out = { p: [], n: [], c: [], m: [], ce: [] };
+        for (let i = 0; i < P.count; i++) {
+          const x = all[i * 3], y = all[i * 3 + 1], z = all[i * 3 + 2], ck = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+          let ci = cells.get(ck); if (ci == null) { cells.set(ck, ci = sum.length / 4); sum.push(0, 0, 0, 0); }
+          sum[ci * 4] += x; sum[ci * 4 + 1] += y; sum[ci * 4 + 2] += z; sum[ci * 4 + 3]++;
+          const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), f = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5, m = M ? M.getX(i) : 0;
+          const vk = ci + '|' + f + '|' + m + '|' + Math.round(C.getX(i) * 5) + Math.round(C.getY(i) * 5) + Math.round(C.getZ(i) * 5);
+          let vi = verts.get(vk); if (vi == null) { verts.set(vk, vi = out.m.length); out.n.push(0, 0, 0); out.c.push(0, 0, 0); out.m.push(m); out.ce.push(ci, 0); }
+          out.n[vi * 3] += nx; out.n[vi * 3 + 1] += ny; out.n[vi * 3 + 2] += nz; out.c[vi * 3] += C.getX(i); out.c[vi * 3 + 1] += C.getY(i); out.c[vi * 3 + 2] += C.getZ(i); out.ce[vi * 2 + 1]++;
+          at[i] = vi;
+        }
+        for (let i = 0; i < out.m.length; i++) {
+          const ci = out.ce[i * 2] * 4, q = out.ce[i * 2 + 1], l = Math.hypot(out.n[i * 3], out.n[i * 3 + 1], out.n[i * 3 + 2]) || 1;
+          for (let k = 0; k < 3; k++) { out.p.push(sum[ci + k] / sum[ci + 3]); out.n[i * 3 + k] /= l; out.c[i * 3 + k] /= q; }
+        }
+        const ix = [], seen = new Set(); let area2 = 0;
+        for (let t = 0; t < n; t += 3) {
+          const a = at[I ? I.getX(t) : t], b = at[I ? I.getX(t + 1) : t + 1], c = at[I ? I.getX(t + 2) : t + 2], A = out.ce[a * 2], B = out.ce[b * 2], D = out.ce[c * 2];
+          if (A === B || B === D || A === D) continue;
+          const key = (A < B && A < D ? A + ',' + B + ',' + D : B < D ? B + ',' + D + ',' + A : D + ',' + A + ',' + B);
+          if (seen.has(key)) continue; seen.add(key);
+          area2 += tri(out.p, a * 3, b * 3, c * 3); ix.push(a, b, c);
+        }
+        if (ix.length > n * 0.55) break;      // no real saving left: the model stays
+        if (area2 < area * 0.7) continue;
+        lo = new THREE.BufferGeometry();
+        lo.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); lo.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); lo.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3));
+        if (M) lo.setAttribute('mk', new THREE.Float32BufferAttribute(out.m, 1));
+        lo.setIndex(ix); lo.boundingSphere = g.boundingSphere.clone(); shared(lo);
+        break;
+      }
+    }
+    loGeos.set(g, { at: P, lo });
+    return lo;
+  }
+  // [geometry, from, to, shadow] for one list, in metres at full quality
+  const clampR = (v, a, b) => Math.max(a, Math.min(b, v));
+  function poolBands(im) {
+    const g = cullSrc.get(im.geometry) || im.geometry, u = im.userData, m = im.material, sh = im.castShadow;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const b = g.boundingSphere.radius;
+    if (u.near) return [[g, 0, 90, sh]];                                                       // the Blender cars right by you (carsNear picks them)
+    if (m === MAT.trunk || m === MAT.crown) return LOW ? [[g, 0, 420, false]] : u.lod === 'lo' ? [[g, 62, 115, sh], [g, 115, 460, false]] : [[g, 0, 62, sh]];
+    if (m === MAT.bush || m === MAT.hedge) return [[g, 0, 45, sh], [g, 45, 105, false]];
+    if (u.sp != null || u.hi) return u.lod === 'lo' ? [[g, 72, 105, sh], [g, 105, 420, false]] : u.lod ? [[g, 0, 72, sh]] : [[g, 0, 420, sh]];      // parked cars
+    if (u.lod === 'lo') return [[g, 72, 105, sh], [g, 105, 420, false]];                        // vans
+    if (m === MAT.blob || m === MAT.blobRect) return [[g, 0, m === MAT.blob ? 75 : 110, false]];
+    if (m === MAT.pool || m === MAT.bulb || m === MAT.halo) return [[g, 0, 420, false]];
+    if (m === MAT.hole) return [[g, 0, 60, false]];
+    if (m.transparent) return [[g, 0, 130, false]];
+    const lamp = b > 1.8 && m === MAT.prop, full = clampR(b * 20, 13, 45), cast = clampR(b * 34, 26, 70), far = lamp ? 420 : u.lod ? clampR(b * 75, 45, 140) : 260, lo = LOW ? g : loGeo(g);
+    return [[g, 0, full, sh], [lo, full, Math.max(full, cast), sh], [lo, Math.max(full, cast), far, false]];
+  }
+  function poolOf(g, im, sh, need) {
+    const m = im.material, key = g.id + '|' + m.id + '|' + (sh ? 1 : 0) + (im.receiveShadow ? 1 : 0) + (im.instanceColor ? 1 : 0) + im.renderOrder;
+    let p = POOLS.get(key);
+    if (!p || p.cap < need) {
+      const cap = Math.max(32, need * 1.5 | 0, p ? p.cap * 2 : 0), n = new THREE.InstancedMesh(g, m, cap), old = p;
+      if (im.instanceColor) { n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); n.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+      n.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      n.frustumCulled = false; n.raycast = () => {}; n.renderOrder = im.renderOrder; n.receiveShadow = im.receiveShadow; n.castShadow = sh; n.userData.pool = key;
+      n.matrixAutoUpdate = false;
+      if (old) { n.instanceMatrix.array.set(old.im.instanceMatrix.array); if (n.instanceColor) n.instanceColor.array.set(old.im.instanceColor.array); worldGroup.remove(old.im); old.im.dispose(); }
+      p = { im: n, cap, n: old ? old.n : 0 };
+      POOLS.set(key, p); worldGroup.add(n);
+    }
+    return p;
+  }
+  const _pf = new THREE.Vector3(), _pr = new THREE.Vector3();
+  function updatePools() {
+    const cp = camera.position, k = PERF.k || 1;
+    camera.updateMatrixWorld();
+    _pf.set(0, 0, -1).transformDirection(camera.matrixWorld); _pr.set(1, 0, 0).transformDirection(camera.matrixWorld);
+    if (poolT && poolT.k === k && Math.hypot(cp.x - poolT.x, cp.y - poolT.y, cp.z - poolT.z) < 2.5 && _pf.dot(poolT.f) > 0.994) return;   // 6 degrees
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.2, wide = half > 1.35, cA = Math.cos(half), sA = Math.sin(half);
+    poolT = { x: cp.x, y: cp.y, z: cp.z, f: _pf.clone(), k };
+    const ox = Math.round(cp.x / 16) * 16, oy = Math.round(cp.y / 16) * 16, oz = Math.round(cp.z / 16) * 16;
+    for (const p of POOLS.values()) p.n = 0;
+    for (const s of allSubs) {
+      if (!s.pool || !s.group || !s.group.visible) continue;
+      const sd = rectDist(s, cp.x, cp.z);
+      for (const im of s.pool) {
+        const u = im.userData, g0 = (cullSrc.get(im.geometry) || im.geometry).attributes.position;
+        if (!u.bands || u.bandsAt !== g0) { u.bands = poolBands(im); u.bandsAt = g0; }
+        const B = u.bands, last = B[B.length - 1][2] * k;
+        if (sd > last || !im.count) continue;
+        const A = im.instanceMatrix.array, C = im.instanceColor && im.instanceColor.array, X = im.position.x, Y = im.position.y, Z = im.position.z, br = Math.min(9, B[0][0].boundingSphere.radius * 1.3);
+        for (let i = 0, a = 0; i < im.count; i++, a += 16) {
+          const x = A[a + 12] + X, z = A[a + 14] + Z, dx = x - cp.x, dz = z - cp.z, d = Math.sqrt(dx * dx + dz * dz);
+          if (d >= last || (A[a + 5] === 0 && A[a] === 0 && A[a + 2] === 0)) continue;   // too far, or smashed
+          let q = 0; while (q < B.length && d >= B[q][2] * k) q++;
+          const bd = B[q];
+          if (!bd || d < bd[1] * k) continue;
+          const y = A[a + 13] + Y, dy = y - cp.y, sh = bd[3] && PERF.shadows !== false;
+          if (!wide && d > (sh ? 45 : 7)) {   // outside the picture (its shadow may still fall in when it is close)
+            const f = dx * _pf.x + dy * _pf.y + dz * _pf.z, r = Math.abs(dx * _pr.x + dy * _pr.y + dz * _pr.z);
+            if (r * cA - f * sA > br) continue;
+          }
+          const p = poolOf(bd[0], im, sh, 1), n = p.n < p.cap ? p : poolOf(bd[0], im, sh, p.n + 1), T = n.im.instanceMatrix.array, t = n.n * 16;
+          for (let e = 0; e < 12; e++) T[t + e] = A[a + e];
+          T[t + 12] = x - ox; T[t + 13] = y - oy; T[t + 14] = z - oz; T[t + 15] = 1;
+          if (C) { const c = n.im.instanceColor.array, w = n.n * 3; c[w] = C[i * 3]; c[w + 1] = C[i * 3 + 1]; c[w + 2] = C[i * 3 + 2]; }
+          n.n++;
+        }
+      }
+    }
+    let inst = 0, live = 0;
+    for (const p of POOLS.values()) {
+      const im = p.im; im.count = p.n; im.visible = p.n > 0; if (!p.n) continue;
+      live++; inst += p.n;
+      im.matrix.makeTranslation(ox, oy, oz); im.matrixWorld.copy(im.matrix);
+      im.instanceMatrix.updateRange.count = p.n * 16; im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) { im.instanceColor.updateRange.count = p.n * 3; im.instanceColor.needsUpdate = true; }
+    }
+    poolInfo = { pools: live, inst, fills: poolInfo.fills + 1 };
+  }
+  W.pools = () => Object.assign({ all: POOLS.size, list: POOLS }, poolInfo);
   // Parked cars: the Blender model (12,000 triangles) for those within CAR_NEAR metres, the coded body beyond. Per car, not per
   // sub-tile (a sub-tile holds up to 100 cars). A car drawn by the near list is scaled to 0 in the full list; its matrix is kept in `sv`.
   const _cz = new THREE.Matrix4().makeScale(0, 0, 0), _cm = new THREE.Matrix4(), _cc = new THREE.Color();
@@ -3370,22 +3528,22 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const u = im.userData;
     if (!u.on.length) return;
     u.on.forEach((i, j) => im.setMatrixAt(i, u.sv[j]));
-    u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true;
+    u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true; poolT = null;
   }
   function carsNear(s, d) {
     for (const im of s.cars) {
       const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
-      if (CARS.ready && d < CAR_NEAR + 4) for (let i = 0; i < im.count; i++) {
+      if (CARS.ready && d < PERF.carR + 4) for (let i = 0; i < im.count; i++) {
         const j = u.on.indexOf(i), x = j >= 0 ? u.sv[j].elements[12] : A[i * 16 + 12], z = j >= 0 ? u.sv[j].elements[14] : A[i * 16 + 14], q = Math.hypot(x - px, z - pz);
-        if (q < (j >= 0 ? CAR_NEAR + 4 : CAR_NEAR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
+        if (q < (j >= 0 ? PERF.carR + 4 : PERF.carR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
       }
-      on.sort((a, b) => a[0] - b[0]); on.length = Math.min(on.length, CAR_MAX);
+      on.sort((a, b) => a[0] - b[0]); on.length = Math.min(on.length, CAR_MAX, PERF.carN);
       const ids = on.map(a => a[1]).sort((a, b) => a - b);
       if (ids.length === u.on.length && ids.every((i, j) => i === u.on[j])) continue;
       carsBack(im);
       u.on = ids; u.sv = ids.map(i => { im.getMatrixAt(i, _cm); return _cm.clone(); });
       ids.forEach((i, j) => { hi.setMatrixAt(j, u.sv[j]); im.getColorAt(i, _cc); hi.setColorAt(j, _cc); im.setMatrixAt(i, _cz); });
-      hi.count = ids.length; hi.instanceMatrix.needsUpdate = hi.instanceColor.needsUpdate = im.instanceMatrix.needsUpdate = true;
+      poolT = null; hi.count = ids.length; hi.instanceMatrix.needsUpdate = hi.instanceColor.needsUpdate = im.instanceMatrix.needsUpdate = true;
     }
   }
   // What tyres, feet and manholes stir up. Dust on a dry street, spray on a wet one.
@@ -3424,12 +3582,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     AIR.tick(dt, { night: W.night, rain: rainNow, haze: W.haze || 0, sunDir, fog: scene.fog.color, ground: groundAt, px: p.x, py: p.y, pz: p.z });
   }
   let lodT = 0;
-  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); }
+  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); if (!recvOn) setReceive(false); }
   function dropSub(s) {
     worldGroup.remove(s.group);
     s.group.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     if (s.hnMat) { s.hnMat.map.dispose(); s.hnMat.dispose(); s.hnMat = null; }   // house-number plates
-    s.group = s.cars = null;
+    if (s.pool) { for (const im of s.pool) im.dispose(); s.pool = null; poolT = null; }
+    s.group = s.cars = s.extras = null;
   }
   // base = the height floors count from (window rows line up with it); gcol = the street floor's colour (or none)
   function addWalls(geo, p, y0, y1, col, base, gcol) {
@@ -4962,9 +5121,33 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (GFX) GFX.rim(m);
         if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; }   // one atlas material: hair cards and brows cut out
       });
+      gl.scene.traverse(o => { if (o.isSkinnedMesh) { const lo = loSkin(o.geometry); if (lo) { const pair = [o.geometry, lo]; loGeoOf.set(o.geometry, pair); loGeoOf.set(lo, pair); } } });
       castSrc[id] = { scene: gl.scene };
       cbs.forEach(f => f(castSrc[id]));
     }, undefined, () => { castSrc[id] = 'fail'; delete castWait[id]; });
+  }
+  // A person further than PERF.modelLoR: the same figure with corners closer than ~1/60 of its height welded together, per bone
+  // and per patch of its texture (15,000 triangles -> about 3,000). Same skeleton, so only the geometry is swapped.
+  function loSkin(g) {
+    const P = g.attributes.position, S = g.attributes.skinIndex, Wt = g.attributes.skinWeight, U = g.attributes.uv, N = g.attributes.normal, I = g.index, n = I ? I.count : P.count;
+    if (!S || !N || n < 3 * 2500) return null;
+    g.computeBoundingBox();
+    const sz = g.boundingBox.getSize(new THREE.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 62, map = new Map(), at = new Uint32Array(P.count), o = { p: [], n: [], u: [], s: [], w: [], q: [] };
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), u = U ? U.getX(i) : 0, v = U ? U.getY(i) : 0;
+      const key = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell) + ',' + S.getX(i) + ',' + Math.floor(u * 14) + ',' + Math.floor(v * 14);
+      let k = map.get(key);
+      if (k == null) { map.set(key, k = o.q.length); o.p.push(0, 0, 0); o.n.push(0, 0, 0); o.u.push(0, 0); o.q.push(0); o.s.push(S.getX(i), S.getY(i), S.getZ(i), S.getW(i)); o.w.push(Wt.getX(i), Wt.getY(i), Wt.getZ(i), Wt.getW(i)); }
+      o.p[k * 3] += x; o.p[k * 3 + 1] += y; o.p[k * 3 + 2] += z; o.n[k * 3] += nx; o.n[k * 3 + 1] += ny; o.n[k * 3 + 2] += nz; o.u[k * 2] += u; o.u[k * 2 + 1] += v; o.q[k]++; at[i] = k;
+    }
+    for (let k = 0; k < o.q.length; k++) { const l = Math.hypot(o.n[k * 3], o.n[k * 3 + 1], o.n[k * 3 + 2]) || 1; for (let e = 0; e < 3; e++) { o.p[k * 3 + e] /= o.q[k]; o.n[k * 3 + e] /= l; } o.u[k * 2] /= o.q[k]; o.u[k * 2 + 1] /= o.q[k]; }
+    const ix = [];
+    for (let t = 0; t < n; t += 3) { const a = at[I ? I.getX(t) : t], b = at[I ? I.getX(t + 1) : t + 1], c = at[I ? I.getX(t + 2) : t + 2]; if (a !== b && b !== c && a !== c) ix.push(a, b, c); }
+    if (ix.length > n * 0.6) return null;
+    const lo = new THREE.BufferGeometry(), F = (k, a, m) => lo.setAttribute(k, new THREE.Float32BufferAttribute(a, m));
+    F('position', o.p, 3); F('normal', o.n, 3); if (U) F('uv', o.u, 2); F('skinWeight', o.w, 4); lo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.s, 4)); lo.setIndex(ix);
+    lo.boundingSphere = g.boundingSphere;
+    return shared(lo);
   }
   W.preloadCast = id => castModel(id, () => {});
   W.castReady = id => !!castSrc[id] && castSrc[id] !== 'fail';
@@ -5183,7 +5366,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     b.U.uWave.value = b.wv;
     b.U.uTwist.value = b.tw;
   }
+  const loGeoOf = new Map();   // full skin geometry -> [full, light] (userData doesn't survive a clone with geometries in it)
+  function loOf(o) { return loGeoOf.get(o.geometry) || null; }
   const _hp = new THREE.Vector3();
+  function anySeen(o) {   // does anything under this joint get drawn?
+    if (!o.visible) return false;
+    if (o.isMesh || o.isSprite || o.isPoints || o.isLine) return true;
+    for (const c of o.children) if (anySeen(c)) return true;
+    return false;
+  }
   function syncModels(dt) {
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -5198,8 +5389,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const show = g === body || (d < PERF.modelR && _frus.intersectsSphere(_sph));
       if (m.obj.visible !== show) m.obj.visible = show;
       if (!m.lazy) { m.lazy = true; m.obj.updateMatrixWorld = function (f) { if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }   // out of sight: 60 bones that nobody needs
+      // the built figure under a model is all hidden: its 30 joints need no matrices, unless something visible hangs on it (a prop, a balloon)
+      if (g !== body && u.lift) {
+        if (!m.liftOwn) { m.liftOwn = true; m.liftT = Math.random() * 30 | 0; u.lift.updateMatrixWorld = function (f) { if (!m.still) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }
+        if (--m.liftT <= 0) { m.liftT = 30; m.bare = !anySeen(u.lift); }
+        m.still = m.bare && (d > 14 || !show);
+      }
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
-      const sh = !LOW && d < PERF.modelShadowR;
+      const lo = g !== body && d > PERF.modelLoR + (m.lo ? 0 : 2);
+      if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
+      const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const B = m.bones;
       m.obj.position.y = u.lift.position.y;
@@ -6056,7 +6255,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // model's own footprint (vehicles: car-shaped, turned with it)
   {
     const box = new THREE.Box3(), sz = new THREE.Vector3();
-    const foot = o => { box.setFromObject(o); box.getSize(sz); return sz; };
+    const foot = o => { o.updateWorldMatrix(true, true); box.makeEmpty(); o.traverse(q => { if (q.isMesh && !q.material.transparent) box.expandByObject(q); }); if (box.isEmpty()) box.setFromObject(o); box.getSize(sz); return sz; };   // not the headlight beams: they made a car's shadow 12 m long
     const wrap = (name, opt) => { const f = W[name]; W[name] = function () { const o = f.apply(this, arguments); try { blobFor(o, opt(o, arguments)); } catch (e) { /* a footprint is decoration: never stop a model being made */ } return o; }; };
     wrap('person', () => ({ r: 0.34 * CHAR_K, k: 0.62 }));
     wrap('animal', o => { const v = foot(o); return { r: Math.max(0.15, Math.max(v.x, v.z) * 0.42), k: 0.5 }; });
@@ -6929,7 +7128,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function hideVerts(bm, idx, on, upload) {
     const rg = bm && bm.range[idx];
     if (!rg) return;
-    for (const [mesh, a, z] of [[bm.w, rg[0], rg[1]], [bm.r, rg[2], rg[3]]]) {
+    for (const [mesh, a, z] of rg) {
       if (!mesh || z <= a) continue;
       const attr = mesh.geometry.attributes.position, arr = attr.array, saved = mesh.userData.saved || (mesh.userData.saved = new Map());
       if (on) {
@@ -7243,6 +7442,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) : 0; W.haze = hz;
     const mist = GFX ? Math.max(rainNow, hz * 0.85) : 0;   // rain, dawn mist and night haze hang a veil between the houses
     scene.fog.near = GFX ? (110 - W.night * 88) * (1 - 0.7 * mist) : 120 - W.night * 40; scene.fog.far = GFX ? (600 - W.night * 250) * (1 - 0.38 * mist) : 600 - W.night * 180;
+    if (scene.fog.far > PERF.viewR * 0.94) { scene.fog.far = PERF.viewR * 0.94; scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.45); }   // a short view (Smooth, Potato) ends in haze, not at an edge
     if (GFX) scene.fog.color.lerp(ca.setHex(0x3a4668), W.night * 0.42);
     // the dome: deep blue overhead by day, almost black at night, the horizon keeps the fog colour
     i = 0;
@@ -7533,12 +7733,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     cg.font = '78px ' + EMOJI_FONT; cg.fillText(info.e, 12, 66);
     cg.fillStyle = '#fff6e4'; cg.font = '800 54px Fredoka, Nunito, system-ui';
     cg.shadowColor = info.col; cg.shadowBlur = 18; cg.fillText(info.name, 118, 66, 368); cg.shadowBlur = 0; cg.fillText(info.name, 118, 66, 368);
+    const ec = new THREE.Color(info.col).multiplyScalar(0.55);   // the board's edges take their colour from a strip of the same picture, so a sign is one draw, not two
+    cg.fillStyle = '#' + ec.getHexString(); cg.fillRect(0, 0, 512, 4); cg.fillRect(0, 124, 512, 4);
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: new THREE.Color(info.col).multiplyScalar(0.55) });
+    const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: ec });
     const bw = w ? Math.max(2.4, w.w) : 3.0;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), [edge, face]);
-    board.geometry.clearGroups(); board.geometry.addGroup(0, 24, 0); board.geometry.addGroup(24, 12, 1);   // the four edges in one draw, both faces in another (was six)
+    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), face);
+    board.geometry.clearGroups();
+    for (let i = 0, uv = board.geometry.attributes.uv; i < 16; i++) uv.setXY(i, 0.5, 0.012);   // the first 16 corners are the four edges
     const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col);
     let top0 = 0, out0 = 0;
     if (w) {
@@ -7591,7 +7794,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function updateSigns(px, pz) {
     if (!W.signInfo) return;
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
-    if (!LOW) for (const s of signs.values()) if (s.obj.userData.aw) s.obj.userData.aw.castShadow = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) < 45;
+    for (const s of signs.values()) {
+      const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw;
+      s.obj.visible = d < PERF.signR;
+      if (aw) { aw.visible = d < PERF.signR * 0.6; if (!LOW) aw.castShadow = d < 45; }
+    }
     if (signs.size >= (LOW ? 40 : 90)) return;
     const list = W.signList ? W.signList() : W.places;
     let made = 0;
@@ -7634,7 +7841,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // one new person and one car a tick once the street has a few (each is a model build: 3 + 2 at once was a hitch while
       // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
       for (let k = 0; k < (life.peds.length < 10 ? 3 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
-      for (let k = 0; k < (life.cars.length < 5 ? 2 : 1) && life.cars.length < life.maxCars * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
+      for (let k = 0; k < (life.cars.length < 5 ? 2 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
     for (const p of life.peds) {
@@ -8003,47 +8210,97 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // map is redrawn, how far shadows reach, ambient occlusion (post level), grass radius, how far realistic people are
   // drawn and cast shadows, and how many people walk around. Settings > Quality "low" still means LOW (no shadows at all).
   // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
+  // 2026-12-24: six levels behind four names in the graphics panel (cft-ui.js U.gfxPanel, W.setGfx). k scales every distance
+  // at which a model swaps for a lighter one or goes (updatePools); extraR = balconies and fire escapes; treeR / treeN =
+  // the trees with every leaf; msaa = edge smoothing samples; bloom off below Smooth; fxq is read by the light effects:
+  // 3 all, 2 no god rays, 1 only the cheap ones, 0 none. Shadows off = nothing receives them (no shader is rebuilt).
   const PERF_LEVELS = [
-    // 2026-12-24, the user: "cut the reflections to make the game snappy; that is where its fun is": no mirror pass (cft-post
-    // params.refl = 0), a little less resolution, shorter shadows drawn every third frame, fewer far models
-    { px: 1.25, shadowEvery: 3, shadowR: 105,   // 2026-12-16: shadows redrawn every other frame at full quality too; they were a third of the draws
-      post: 2, detailR: 28, treeR: 48, modelR: 110, modelShadowR: 28, pedK: 0.9, closeR: 55 },
-    // closeR: the modelled street furniture (5-8 thousand triangles apiece, about a million within 80 m: 2026-12-18 census)
-    { px: 1.1, shadowEvery: 3, shadowR: 95, post: 2, detailR: 24, treeR: 40, modelR: 95, modelShadowR: 22, pedK: 0.85, closeR: 45 },
-    { px: 1.0, shadowEvery: 3, shadowR: 85, post: 2, detailR: 20, treeR: 32, modelR: 80, modelShadowR: 16, pedK: 0.75, closeR: 36 },
-    { px: 0.85, shadowEvery: 4, shadowR: 75, post: 1, detailR: 12, treeR: 22, modelR: 65, modelShadowR: 10, pedK: 0.6, closeR: 26 },
-    { px: 0.7, shadowEvery: 5, shadowR: 60, post: 0, detailR: 0, treeR: 0, modelR: 50, modelShadowR: 0, pedK: 0.45, closeR: 18 },
+    { px: 1.25, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 105, shadowPx: 4096, k: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, detailR: 28, treeR: 44, treeN: 36, carR: 34, carN: 24, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1 },
+    { px: 1.1, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 95, shadowPx: 4096, k: 0.88, extraR: 95, nameR: 115, signR: 200, viewR: 900, detailR: 24, treeR: 34, treeN: 24, carR: 26, carN: 12, modelR: 95, modelShadowR: 22, modelLoR: 13, pedK: 0.85, carK: 1 },
+    { px: 1.0, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 16, modelLoR: 10, pedK: 0.75, carK: 0.9 },
+    { px: 0.85, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 9, modelLoR: 6, pedK: 0.55, carK: 0.75 },
+    { px: 0.72, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 0, modelLoR: 0, pedK: 0.45, carK: 0.6 },
+    { px: 0.6, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: false, shadowEvery: 0, shadowR: 0, shadowPx: 512, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
   ];
-  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
+  const GFX_PRESETS = { gorgeous: 0, pretty: 2, smooth: 3, potato: 5 };
+  // the switches in the panel: each overrides one part of the level; null / missing = as the preset
+  const GFX_SWITCH = {
+    res: { low: { px: 0.6 }, mid: { px: 0.85 }, high: { px: 1 }, max: { px: 1.5 } },
+    shadows: { off: { shadows: false }, on: L => (L.shadows ? {} : { shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024 }) },
+    glow: { off: { fxq: 0, bloom: false, post: 1 }, on: { fxq: 3, bloom: true, post: 2 } },
+    crowd: { few: { pedK: 0.3, carK: 0.4 }, some: { pedK: 0.6, carK: 0.75 }, busy: { pedK: 1, carK: 1.1 } },
+    detail: { near: { k: 0.35, extraR: 22, viewR: 280, detailR: 0, treeR: 0, treeN: 0 }, mid: { k: 0.7, extraR: 70, viewR: 520, detailR: 14, treeR: 18, treeN: 10 }, far: { k: 1.1, extraR: 125, viewR: 900, detailR: 28, treeR: 44, treeN: 36 } },
+  };
+  const glName = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } })();
+  // a graphics chip inside the processor: Intel (not the Arc A / B cards), AMD "Radeon(TM) Graphics" / Vega 3-11 / 600M-800M.
+  // `gpu` = ?igpu=1 pretends to be one (tests)
+  const integrated = n => /[?&]igpu=1/.test(location.search) || (/Intel/i.test(n) && !/Arc(\(TM\))? ?[AB]\d/i.test(n)) || /Radeon(\(TM\))? (R\d )?(Graphics|Vega \d+ Graphics|[678]\d0M)/i.test(n) || /Mali|Adreno|PowerVR/i.test(n);
+  const IGPU = integrated(glName);
+  const gfxSel = { preset: 'auto', sw: {} };
+  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, played: 0, drops: 0, ups: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
+  let recvOn = true, shadowPx = 0;
+  // Shadows off: every mesh stops receiving (one uniform per draw, the shaders stay). Meshes made later: lodT looks again.
+  function setReceive(on) {
+    recvOn = on;
+    scene.traverse(o => { if (!o.isMesh) return; if (!on && o.receiveShadow) { o.receiveShadow = false; o.userData.recv = true; } else if (on && o.userData.recv) { o.receiveShadow = true; o.userData.recv = false; } });
+  }
   function applyPerf(n) {
-    n = Math.max(MEDIUM ? 2 : 0, Math.min(PERF_LEVELS.length - 1, n));   // Medium never climbs above level 2
-    const L = PERF_LEVELS[n];
-    PERF.level = n;
-    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, treeR: L.treeR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK, closeR: L.closeR });
-    const pr = Math.min(gov.dpr, LOW ? 1 : L.px);
+    n = Math.max(0, Math.min(PERF_LEVELS.length - 1, n));
+    const L = Object.assign({}, PERF_LEVELS[n]);
+    for (const k in gfxSel.sw) { const v = GFX_SWITCH[k] && GFX_SWITCH[k][gfxSel.sw[k]]; if (v) Object.assign(L, typeof v === 'function' ? v(L) : v); }
+    if (LOW) Object.assign(L, { shadows: false, treeR: 0, treeN: 0, detailR: 0, px: Math.min(1, L.px), carR: 0, carN: 0 });
+    L.bloom = L.bloom !== false;
+    const was = PERF.shadows;
+    Object.assign(PERF, L, { level: n });
+    const pr = Math.min(gov.dpr, L.px);
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
-    if (POST) POST.level = L.post;   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
+    if (POST) { POST.level = L.post; POST.bloomOn = L.bloom !== false; if (POST.setSamples) POST.setSamples(L.msaa); }   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
     life.max = Math.round((LOW ? TW.pedsLow : TW.peds) * L.pedK);
+    while (life.cars.length > Math.max(3, life.maxCars * L.carK + 2)) { const far = life.cars.reduce((a, c, i) => { const q = c.obj ? c.obj.position : c, d = Math.hypot(q.x - player.pos.x, q.z - player.pos.z); return d > a[0] ? [d, i] : a; }, [70, -1]); if (far[1] < 0) break; const c = life.cars.splice(far[1], 1)[0]; removeObj(c.obj); }
+    if (!LOW) {
+      if (L.shadowPx !== shadowPx && L.shadows) { shadowPx = L.shadowPx; const z = Math.min(SHADOW, shadowPx); if (sun.shadow.mapSize.x !== z) { sun.shadow.mapSize.set(z, z); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; } }
+      if (L.shadows !== was || L.shadows !== recvOn) setReceive(L.shadows);
+      if (L.shadows && !was) renderer.shadowMap.needsUpdate = true;
+    }
     for (const s of allSubs) s.cast = undefined;   // lodSub re-decides shadows with the new reach
-    lodT = 0;
+    lodT = 0; poolT = null;
     gov.since = 0;
+    if (W.onPerf) W.onPerf(n);
   }
   function perfTick(dt) {
     if (!(dt > 0) || dt > 0.5) return;   // pauses, tab switches
-    if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
     gov.ema += (dt - gov.ema) * 0.08;
-    gov.since += dt;
-    if (gov.pinned != null || gov.since < 3) return;
-    if (gov.ema > 1 / 52) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
-    if (gov.slow > 1.2 && PERF.level < PERF_LEVELS.length - 1) { gov.slow = 0; applyPerf(PERF.level + 1); }
-    else if (gov.fast > 8 && PERF.level > (MEDIUM ? 2 : 0)) { gov.fast = 0; applyPerf(PERF.level - 1); }
+    if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
+    gov.since += dt; gov.played += dt;
+    if (gov.pinned != null || gov.since < (gov.drops && gov.played < 25 ? 1.5 : 3)) return;
+    if (gov.ema > 1 / 50) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
+    if (gov.slow > (gov.played < 25 ? 0.8 : 1.2) && PERF.level < PERF_LEVELS.length - 1) {
+      gov.slow = 0; gov.drops++;
+      // far too slow: two steps at once, so a weak laptop gets there in a few seconds
+      applyPerf(PERF.level + (gov.ema > 1 / 28 && PERF.level < PERF_LEVELS.length - 2 ? 2 : 1));
+      if (W.onSlow) W.onSlow(PERF.level, gov.drops);
+    } else if (gov.fast > 8 * (1 + gov.ups) && PERF.level > 0) { gov.fast = 0; gov.ups++; applyPerf(PERF.level - 1); }   // each climb waits longer than the last: no see-saw
   }
-  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max }, PERF);
+  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max, preset: gfxSel.preset, sw: Object.assign({}, gfxSel.sw), igpu: IGPU, gpu: glName, low: LOW }, PERF);
   W.setPerf = n => { gov.pinned = n; if (n != null) applyPerf(n); };
+  W.isIntegrated = integrated;
+  W.perfTest = (dt, n) => { const o = gov.off, t = window.CFT_TEST; gov.off = false; window.CFT_TEST = Object.assign({}, t, { perf: true }); for (let i = 0; i < n; i++) perfTick(dt); gov.off = o; window.CFT_TEST = t; };   // tests: n frames that took dt
+  // The graphics panel's choice, applied at once: {preset: 'auto' | 'gorgeous' | 'pretty' | 'smooth' | 'potato', sw: {res, shadows,
+  // glow, crowd, detail}}. auto starts at the top (an integrated chip: at Smooth) and follows the frame rate.
+  W.setGfx = o => {
+    o = o || {};
+    if (o.sw) gfxSel.sw = Object.assign({}, o.sw);
+    const pre = o.preset || gfxSel.preset, moved = pre !== gfxSel.preset || !gfxSel.set;
+    gfxSel.preset = GFX_PRESETS[pre] != null ? pre : 'auto'; gfxSel.set = true;
+    if (gfxSel.preset === 'auto') { gov.pinned = null; if (moved) Object.assign(gov, { slow: 0, fast: 0, drops: 0, ups: 0, played: 0 }); applyPerf(moved ? (IGPU ? 3 : 0) : PERF.level); }
+    else { gov.pinned = GFX_PRESETS[gfxSel.preset]; applyPerf(gov.pinned); }
+    return W.perf();
+  };
   if (!LOW) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
   applyPerf(0);
   function draw(live) {
-    if (!LOW) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
+    updatePools();
+    if (!LOW && PERF.shadows) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
     if (live) { const now = performance.now(); if (gov.last) perfTick((now - gov.last) / 1000); gov.last = now; }
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
     if (body && body.userData.hair && !body.userData.model) {   // your own built figure's hair sways too (one figure: free)
