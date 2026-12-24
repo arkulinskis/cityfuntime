@@ -216,4 +216,4 @@ A tiny text or number change: content_check + check.py is enough; a behaviour ch
 | Shadows too faint / too dark | "no shadows", "shade too black" | cft-world `W.setClock` (sun x1.35 / hemi x0.7 by day on high quality) | the two factors next to `day` | `game_test.py --eval` + a screenshot at 14:30 |
 | Hair motion | "hair doesn't move", "hair moves too much" | cft-world `hairBend` (spring), `HAIR_BEND` (shader weights), `bendHair`; other people `hairSpring` | k 70 / damping 6.5 / drag 0.012 in `hairBend` | by hand |
 | Things in the car lanes | "objects in the middle of the road" | cft-world `laneNear`, `offLane`, `W.randomWalkSpot` (the modules' one), `layProps`, `layDecor`; cft-fun `streetSpot` | margins in `laneNear` calls | `game_test.py --chaos` (decor), by hand |
-| Street clutter pops in too near/far | "bikes appear late" | cft-world `PERF_LEVELS` `closeR`, `lodSub` | closeR per level | by hand |
+| Street clutter pops in too near/far | "bikes appear late" | cft-world `PERF_LEVELS`, `culled`, `updatePools` | `PERF.k` per level | by hand |
