@@ -826,11 +826,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     part('boxplanter', m => { m.box(1.95, 0.64, 0.66, 0xffffff, 0, 0.32, 0); }, m => { m.box(1.8, 0.4, 0.5, 0x3f6b34, 0, 0.84, 0); });
     part('crates', null, m => { m.box(0.6, 0.3, 0.4, 0x9b6f43, -0.33, 0.15, 0); m.box(0.6, 0.3, 0.4, 0x8d6238, 0.34, 0.15, 0); });
     part('cabinet', null, m => { m.box(1.0, 1.4, 0.42, 0x7f8a80, 0, 0.7, 0); });
+    // street landmarks (2026-12-24, the user: "the goal is to impress with this game"): tools/city_models.py -> city.glb, h_* the
+    // piece and hg_* its glowing parts (loadCity); a small plinth stands in until then. placeHeroes puts them about.
+    for (const [k, w, h, d, c] of [['truck', 5, 2.6, 2, 0xf06a4a], ['stand', 2.7, 2.3, 1.2, 0x2f5d50], ['fountain', 4, 0.5, 4, 0xb9b1a2], ['terrace', 4.6, 0.1, 3.1, 0x9a7048], ['bigcat', 2, 3.6, 1.8, 0xf2a03a], ['arcade', 2.4, 1, 0.3, 0xd0352f], ['mural', 4.5, 3, 0.2, 0xf4efe2], ['booth', 1, 2.7, 1, 0xc8281f], ['piano', 1.6, 1.3, 0.6, 0x4a6fd0]]) {
+      part(k, null, m => { m.box(w, h, d, c, 0, k === 'arcade' ? 2.3 : h / 2, 0); });
+      if (k !== 'bigcat') DECOR[k].glow = shared(new THREE.CircleGeometry(0.01, 3));
+    }
   }
   BEVEL = false;
   const DECOR_KINDS = Object.keys(DECOR);
   // hits to break each (x weapon); kinds not listed can't be smashed (chalk, flags, floats)
-  const DECOR_HP = { bags: 1, bikes: 2, news: 2, aframe: 1, meter: 2, bollards: 3, barrier: 1, boxplanter: 3, crates: 1, cabinet: 3, planter: 2, cafe: 2, cones: 1, gnome: 1, flamingo: 1, vend: 3, balloons: 1, couch: 2, potty: 3, cart: 1, mushroom: 2, duckbig: 4, statue: 5, donut: 3, crystal: 2, sunflower: 1, picnic: 1 };
+  const DECOR_HP = { truck: 5, stand: 3, fountain: 6, terrace: 3, bigcat: 3, arcade: 3, mural: 4, booth: 3, piano: 3, bags: 1, bikes: 2, news: 2, aframe: 1, meter: 2, bollards: 3, barrier: 1, boxplanter: 3, crates: 1, cabinet: 3, planter: 2, cafe: 2, cones: 1, gnome: 1, flamingo: 1, vend: 3, balloons: 1, couch: 2, potty: 3, cart: 1, mushroom: 2, duckbig: 4, statue: 5, donut: 3, crystal: 2, sunflower: 1, picnic: 1 };
   const DECOR_HI = new Set(['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter', 'cafe', 'cones', 'gnome', 'flamingo', 'cart', 'sunflower', 'picnic', 'chalk0', 'chalk1', 'chalk2', 'couch']);  // only near you
   const DECOR_TINTS = { boxplanter: [0x8f8b84, 0x5b6068, 0xa39c8e, 0x6a5a4a], planter: [0xb0aaa0, 0x8f8b84, 0xb5714f, 0x5b6068, 0xc7bfae, 0x6f7f78], cafe: [0xe8453c, 0x35a05a, 0x2b6cb0, 0xff5c8a, 0xffc21f], gnome: [0xe8453c, 0x2b6cb0, 0x9b5cf6, 0xffc21f],
     vend: [0xe8453c, 0x2b6cb0, 0x35a05a, 0x9b5cf6, 0xff8a3d], couch: [0xc9a227, 0x6b8e23, 0xd98fb0, 0x8b4513, 0x5f9ea0], potty: [0x2b6cb0, 0x35a05a, 0xff8a3d, 0x9b5cf6],
@@ -839,6 +845,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   MAT.hole = GFX ? biasMat(GFX.pbr(), PRIO.name, 'h') : null;   // manhole covers: in the road, over its markings
   MAT.decor = GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true });   // decor's own colours, instanced, never tinted
   MAT.dglow = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const KITON = !!(GFX && THREE.GLTFLoader && !opts.nomodels && !/[?&]nomodels=1/.test(location.search));
+  MAT.kit = GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true });   // the architecture kit (KIT)
 
   // ---------------------------------------------------------------- colour blocks (2026-11-21, the user: "separate any map into
   // squares of 2 by 2 km. Inside each block everything starts off grayscale; as you unlock grocery stores, metros and shops the
@@ -898,7 +906,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
-  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
+  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
   let cgOx = 0, cgOz = 0;
@@ -1039,6 +1047,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return new THREE.LatheGeometry(pts, 11).toNonIndexed();
   })();
   const PROP = {
+    lampLo: LOW ? null : propGeo(m => { m.add(CYL6, 0x3a3f4a, 0, 2.7, 0, 0, 0, 0, 0.13, 5.4, 0.13); m.box(0.08, 0.08, 1.4, 0x3a3f4a, 0, 5.36, -0.7); m.box(0.4, 0.12, 0.6, 0x2a2e37, 0, 5.32, -1.35); }),   // a block away
     lamp: propGeo(m => { m.add(CYL6, 0x3a3f4a, 0, 2.7, 0, 0, 0, 0, 0.15, 5.4, 0.15); m.add(CYL6, 0x2a2e37, 0, 0.18, 0, 0, 0, 0, 0.34, 0.36, 0.34); m.box(0.1, 0.1, 1.5, 0x3a3f4a, 0, 5.36, -0.7); m.box(0.4, 0.14, 0.66, 0x2a2e37, 0, 5.32, -1.35); }),
     bulb: shared(LOW ? new THREE.BoxGeometry(0.3, 0.08, 0.54).translate(0, 5.22, -1.35) : new THREE.SphereGeometry(0.27, 14, 8).scale(1, 0.34, 1).translate(0, 5.15, -1.35)),
     hole: shared(new THREE.CircleGeometry(0.01, 3).rotateX(-Math.PI / 2)),   // nothing until props.glb is in (loadProps)
@@ -1124,7 +1133,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   MAT.blob = blobMaterial(false); MAT.blobRect = blobMaterial(true);
   const BLOB_GEO = shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.025, 0));
   // footprint diameters of the decor kinds (metres at scale 1); unknown kinds get 1 m
-  const DECOR_FOOT = { bags: 1.7, bikes: 1.9, news: 1.7, aframe: 0.9, meter: 0.35, bollards: 1.2, barrier: 1.7, boxplanter: 2.1, crates: 1.5, cabinet: 1.4, duckbig: 2.6, statue: 2.2, couch: 2.3, cafe: 2.1, picnic: 2.5, potty: 1.5, vend: 1.4, mushroom: 1.6, donut: 2.2, sunflower: 0.6, crystal: 1.2, cart: 1.7, planter: 1.3, gnome: 0.6, flamingo: 0.5, cones: 0.9, balloons: 0.5 };
+  const DECOR_FOOT = { truck: 5.2, stand: 3, fountain: 4.8, terrace: 5, bigcat: 3.2, arcade: 1.4, mural: 4.4, booth: 1.4, piano: 1.9, bags: 1.7, bikes: 1.9, news: 1.7, aframe: 0.9, meter: 0.35, bollards: 1.2, barrier: 1.7, boxplanter: 2.1, crates: 1.5, cabinet: 1.4, duckbig: 2.6, statue: 2.2, couch: 2.3, cafe: 2.1, picnic: 2.5, potty: 1.5, vend: 1.4, mushroom: 1.6, donut: 2.2, sunflower: 0.6, crystal: 1.2, cart: 1.7, planter: 1.3, gnome: 0.6, flamingo: 0.5, cones: 0.9, balloons: 0.5 };
   const _csm = new THREE.Matrix4(), _csq = new THREE.Quaternion(), _csq2 = new THREE.Quaternion(), _csv = new THREE.Vector3(), _css = new THREE.Vector3(), _csn = new THREE.Vector3(), _csc = new THREE.Color(), BLOB_UP = new THREE.Vector3(0, 1, 0);
   // a footprint's matrix: centre (x, y, z), turned to yaw, w across (x) and l along (z), tilted to the ground's slope
   function blobMatrix(x, y, z, yaw, w, l, tilt) {
@@ -1152,7 +1161,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     const n = s.trees.length / 2;
     for (let i = 0; i < n; i++) {
-      const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = 0.75 + hash(hh) * 0.6, key = propKey('tree', sx, sz);
+      const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = (0.75 + hash(hh) * 0.6) * ((s.treeQ && s.treeQ.get(i)) || 1), key = propKey('tree', sx, sz);
       add(round, null, sx, sz, 0, 4.2 * size, 4.2 * size, 0.32);   // under the crown
       add(round, key, sx, sz, 0, 1.3 * size, 1.3 * size, 0.7);      // at the trunk (smashed with the tree)
     }
@@ -2224,7 +2233,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (let i = 0; i < r.hn.length; i += 3) s.hn.push({ x: ox + r.hn[i] * k, z: oz + r.hn[i + 1] * k, t: r.hn[i + 2] });
     s.trees = plantTrees(s);
     yield;
-    const tc = [0, 0, 0, 0];
+    const tc = [0, 0, 0, 0, 0];
     for (let i = 0; i < s.trees.length; i += 2) { const k = s.treeK[i / 2], li = tc[k]++; if (heightAt(s.trees[i], s.trees[i + 1]) === 0) indexProp(s, 'tree', li, s.trees[i], s.trees[i + 1], { sp: k }); }
     s.reg = true;
     for (const sg of s.walk) if (sg.car) { sg.n1 = nodeAt(sg.x1, sg.z1, sg, 1); sg.n2 = nodeAt(sg.x2, sg.z2, sg, 2); }
@@ -2390,10 +2399,57 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     wood: { rate: 1100, mix: [['mushroom', 20, 'ring'], ['crystal', 14], ['gnome', 8, 'gang']] },
     sand: { rate: 900, mix: [['duckbig', 8], ['crystal', 6], ['balloons', 4]] },
   };
-  const PAVE_HEAVY = new Set(['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter']);
+  const PAVE_HEAVY = new Set(['truck', 'stand', 'fountain', 'terrace', 'arcade', 'mural', 'booth', 'piano', 'gnome', 'flamingo', 'cones', 'cart', 'picnic', 'chalk0', 'chalk1', 'chalk2', 'cafe', 'couch',   // knee-high things: gone before the next corner (2026-12-24, fewer draw calls)
+    'bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter']);
   const PAVE_AT = { meter: 0.42, bollards: 0.4, bikes: 0.95, news: 0.6, cabinet: 0.75, boxplanter: 1.0 };   // metres behind the kerb for the things that always stand at the kerb
+  // Street landmarks (2026-12-24): one kind on the pavements and two on open ground per sub-tile, at most HERO_EACH of each, so
+  // they stay a surprise (and a few draw calls). Never in a lane, against a wall, on a shop's doorstep, under a tree or at home.
+  const HERO_PAVE = ['stand', 'booth', 'piano', 'arcade'], HERO_OPEN = ['truck', 'fountain', 'terrace', 'mural', 'bigcat'], HERO_R = { stand: 1.6, booth: 0.8, piano: 1.1, arcade: 1.2, truck: 2.9, fountain: 2.5, terrace: 2.7, mural: 2.3, bigcat: 1.8 }, HERO_EACH = 2;
+  function placeHeroes(s, put) {
+    const spots = [];
+    if (!GFX) return spots;
+    let seed = (s.tile.x * 577 + s.tile.y * 263 + s.idx * 41 + 3) | 0;
+    const rnd = () => hash(seed++), po = s.rec.po || [], k0 = s.tile.s, keep = [];
+    for (let i = 0; i < po.length; i += 4) { const x = s.tile.ox + po[i] * k0, z = s.tile.oz + po[i + 1] * k0, pin = nearestWalkLocal(x, z, 45, s); keep.push([x, z]); if (pin) keep.push([pin.x, pin.z]); }
+    const clear = (x, z, R) => {
+      if (Math.hypot(x, z) < R + 7 || laneNear(x, z, 0.5)) return false;
+      for (let a = 0; a < 8; a++) for (const q of [0.55, 1]) { const u = x + Math.cos(a * 0.785) * R * q, v = z + Math.sin(a * 0.785) * R * q; if (heightAt(u, v) || onStreet(u, v)) return false; }
+      for (const [u, v] of keep) if (Math.hypot(u - x, v - z) < R + 2.5) return false;
+      for (const [u, v, r] of spots) if (Math.hypot(u - x, v - z) < R + r + 14) return false;
+      for (let i = 0; i < s.trees.length; i += 2) if (Math.hypot(s.trees[i] - x, s.trees[i + 1] - z) < R + (R > 1.7 ? 2.4 : 0.8)) return false;
+      for (const k of ['lamp', 'bench', 'hydrant', 'bin', 'box']) { const L = (s.props && s.props[k]) || []; for (let i = 0; i < L.length; i += 3) if (Math.hypot(L[i] - x, L[i + 1] - z) < R + 0.5) return false; }
+      return Math.abs(groundAt(x + R, z) - groundAt(x - R, z)) + Math.abs(groundAt(x, z + R) - groundAt(x, z - R)) < R * 0.24 && !carAt(x, z, R);
+    };
+    const pick = (L, i) => L[(Math.floor(hash(s.tile.x * 31 + s.tile.y * 17 + s.idx * 7) * 97) + i) % L.length];
+    const roads = s.roads.filter(r => !r.br && (r.t === 'residential' || BIG.has(r.t)));
+    for (let w = 0; w < 1 && roads.length; w++) { // on the pavement, back to the houses
+      const k = pick(HERO_PAVE, w), R = HERO_R[k];
+      for (let t = 0, got = 0; t < 70 && got < HERO_EACH; t++) {
+        const rd = roads[Math.floor(rnd() * roads.length)], i = 2 * Math.floor(rnd() * (rd.p.length / 2 - 1)), x1 = rd.p[i], z1 = rd.p[i + 1], dx = rd.p[i + 2] - x1, dz = rd.p[i + 3] - z1, L = Math.hypot(dx, dz);
+        if (!(L > 8)) continue;
+        const sd = rnd() < 0.5 ? 1 : -1, d = 3 + rnd() * (L - 6), off = rd.w / 2 + 0.55 + R * 0.75, x = x1 + dx / L * d - dz / L * off * sd, z = z1 + dz / L * d + dx / L * off * sd;
+        if (!clear(x, z, R)) continue;
+        put(k, x, z, k === 'arcade' ? Math.atan2(dx, dz) : Math.atan2(-dz * sd, dx * sd), 1); spots.push([x, z, R]); got++;
+      }
+    }
+    for (let w = 0; w < 2; w++) { // squares, parks, lawns and yards, looking at the nearest street
+      const k = pick(HERO_OPEN, w * 2), R = HERO_R[k];
+      for (let t = 0, got = 0; t < 160 && got < HERO_EACH; t++) {
+        const x = s.x0 + rnd() * (s.x1 - s.x0), z = s.z0 + rnd() * (s.z1 - s.z0);
+        if (heightAt(x, z) || onStreet(x, z) || !clear(x, z, R) || detKindAt(s, x, z) === 'water' || detKindAt(s, x, z) === 'pitch') continue;
+        let yaw = null;
+        for (let r = R; r < 22 && yaw == null; r += 2) for (let a = 0; a < 16; a++) if (onStreet(x + Math.cos(a * 0.393) * r, z + Math.sin(a * 0.393) * r)) { yaw = Math.atan2(-Math.cos(a * 0.393), -Math.sin(a * 0.393)); break; }
+        if (yaw == null && t < 80) continue;   // where somebody walks past, if there is such a place
+        put(k, x, z, yaw == null ? rnd() * 6.283 : yaw, 1); spots.push([x, z, R]); got++;
+      }
+    }
+    return spots;
+  }
+  // the ones near a point (tests, screenshots)
+  W.heroesNear = (x, z, r) => { const out = []; for (const s of allSubs) if (s.decor) for (const k of HERO_PAVE.concat(HERO_OPEN)) { const L = s.decor[k] || []; for (let i = 0; i < L.length; i += 5) { const d = Math.hypot(L[i] - x, L[i + 1] - z); if (d < r) out.push({ k, x: L[i], z: L[i + 1], yaw: L[i + 2], d }); } } return out.sort((a, b) => a.d - b.d); };
   function layDecor(s) {
     const P = {};
+    let heroAt = [];
     for (const k of DECOR_KINDS) P[k] = [];
     let seed = (s.tile.x * 389 + s.tile.y * 733 + s.idx * 59 + 7) | 0;
     const rnd = () => hash(seed++);
@@ -2404,9 +2460,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     let total = 0;
     const put = (k, x, z, yaw, sc) => {
       if (total++ > 900) return;
+      for (const h of heroAt) if (Math.hypot(h[0] - x, h[1] - z) < h[2] + 0.8) return;   // room for the landmarks
       if (DECOR_HP[k]) indexProp(s, k, P[k].length / 5, x, z);
       P[k].push(x, z, yaw, tintOf(k), sc || 1);
     };
+    heroAt = placeHeroes(s, put);
     // 1. pavements: along residential and bigger streets, a little further from the kerb than the benches; flags across side streets
     for (const rd of s.roads) {
       if (rd.br || !(rd.t === 'residential' || BIG.has(rd.t))) continue;
@@ -2480,16 +2538,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 
   // ---------------------------------------------------------------- smashing things (session only) + borrowed cars
   const PROP_HP = Object.assign({}, DECOR_HP, (opts.tune && opts.tune.smash && opts.tune.smash.hp) || { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 });  // D.TUNE.smash.hp (+ the decor layer's)
-  const DEBRIS_COL = { bags: [0x1c1e22, 0x9a7448, 0xf4f1ea], bikes: [0x2f7f8f, 0xb4332a, 0xb9c0c8], news: [0xb4332a, 0x23548a, 0xf4f1ea], aframe: [0x24282c, 0x8d6238], meter: [0x4a5058, 0xb9c0c8], bollards: [0x30343a],
+  const DEBRIS_COL = { truck: [0xf06a4a, 0xf7efe0, 0xf0b93a], stand: [0x2f5d50, 0xf4f1ea, 0xe8453c], fountain: [0xb9b1a2, 0x6f9a86, 0xbfe9f7], terrace: [0x9a7048, 0xe8674a, 0x3f9a8c], bigcat: [0xf2a03a, 0xfbe3bd, 0x7a4fd0], arcade: [0xd0352f, 0x7af0ff, 0x9bff6a], mural: [0xc79a3a, 0xf4efe2, 0xe0607a], booth: [0xc8281f, 0x4fb8d8, 0xff8a2a], piano: [0x4a6fd0, 0xf7f5ee, 0x17191c],
+    bags: [0x1c1e22, 0x9a7448, 0xf4f1ea], bikes: [0x2f7f8f, 0xb4332a, 0xb9c0c8], news: [0xb4332a, 0x23548a, 0xf4f1ea], aframe: [0x24282c, 0x8d6238], meter: [0x4a5058, 0xb9c0c8], bollards: [0x30343a],
     barrier: [0xe9e4d8, 0xd8662a], boxplanter: [0x8f8b84, 0x3f6b34, 0x5b4030], crates: [0x9b6f43, 0xd9802c, 0xb4332a], cabinet: [0x7f8a80, 0x5a635c], bin: [0x2f8f5b, 0x226b44, 0xf4f1ea], box: [0x2b6cb0, 0xf4f1ea], hydrant: [0xe23b2e, 0xf2b134], bench: [0x9a6a3c, 0xa8774a, 0x33373f],
     lamp: [0x3a3f4a, 0x2a2e37, 0xfff0b8], tree: [0x6b4f37, 0x4f8a3a, 0x6c9a4e], car: [0x2b2a2e, 0x9fc3dd, 0x3a3d44], van: [0x2b2a2e, 0x9fc3dd, 0x3a3d44],
     planter: [0xe8453c, 0x5b4030, 0xff5c8a], cafe: [0xf4f1ea, 0x33373f, 0x35a05a], cones: [0xff7a1a, 0xffffff], gnome: [0xe8453c, 0x2b6cb0, 0xffffff], flamingo: [0xff7ab8, 0xf25a9a], vend: [0xe8453c, 0xbfe8ff, 0xffc21f],
     balloons: [0xff5c8a, 0xffc21f, 0x38bdf8], couch: [0xc9a227, 0xf4f1ea], potty: [0x2b6cb0, 0x6b4f37, 0xf4f1ea], cart: [0xb9c0c8, 0xff5c8a], mushroom: [0xe8453c, 0xffffff, 0xf4ecd8], duckbig: [0xffd23f, 0xff8a1a],
     statue: [0xb9b2a4, 0x6fae94, 0xd4af37], donut: [0xd9a05b, 0xff8fb8, 0x35e06a], crystal: [0xff7ad9, 0x7ae8ff, 0xb48cff], sunflower: [0xffc21f, 0x3f8f3a], picnic: [0xe8453c, 0xffffff, 0xc9a26a] };
-  const SMASH_FX = { bags: ['🗑️', '🍌'], bikes: ['🚲', '🔔'], news: ['📰', '🪙'], aframe: ['📋'], meter: ['🪙', '🪙'], bollards: ['⛓️'], barrier: ['🚧'], boxplanter: ['🌿', '🌸'], crates: ['🍊', '🍎'], cabinet: ['⚡', '✨'], bin: ['🗑️', '📰', '🍌'], box: ['✉️', '📨'], hydrant: ['💦', '💧'], bench: ['🪵'], lamp: ['⚡', '✨'], tree: ['🍃', '🍂'], car: ['💥', '🔥'], van: ['💥', '🔥'],
+  const SMASH_FX = { truck: ['🍟', '🧀', '💥'], stand: ['📰', '🦝'], fountain: ['💦', '🪙', '👑'], terrace: ['☕', '🥐', '💡'], bigcat: ['🎈', '🐱', '💨'], arcade: ['👾', '⚡'], mural: ['🎨', '🏄'], booth: ['🐟', '🐠', '💦'], piano: ['🎵', '🎹', '🐈'], bags: ['🗑️', '🍌'], bikes: ['🚲', '🔔'], news: ['📰', '🪙'], aframe: ['📋'], meter: ['🪙', '🪙'], bollards: ['⛓️'], barrier: ['🚧'], boxplanter: ['🌿', '🌸'], crates: ['🍊', '🍎'], cabinet: ['⚡', '✨'], bin: ['🗑️', '📰', '🍌'], box: ['✉️', '📨'], hydrant: ['💦', '💧'], bench: ['🪵'], lamp: ['⚡', '✨'], tree: ['🍃', '🍂'], car: ['💥', '🔥'], van: ['💥', '🔥'],
     planter: ['🌸', '🌼'], cafe: ['☕', '🥐'], cones: ['🚧'], gnome: ['🍄', '✨'], flamingo: ['🦩', '🪶'], vend: ['🥤', '🪙'], balloons: ['🎈', '🎉'], couch: ['🛋️', '🪙'], potty: ['💩', '🧻'],
     cart: ['🛒', '🥫'], mushroom: ['🍄', '✨'], duckbig: ['🦆', '💦'], statue: ['🪨', '🐦'], donut: ['🍩', '✨'], crystal: ['💎', '✨'], sunflower: ['🌻', '🌱'], picnic: ['🍉', '🥪'] };
-  const SMASH_Y = { lamp: 2.6, tree: 2.2, balloons: 2.8, duckbig: 2.2, statue: 2.4, donut: 2.0, mushroom: 1.4, potty: 1.4, vend: 1.2, sunflower: 1.8, crystal: 1.0 };
+  const SMASH_Y = { truck: 2, fountain: 2, bigcat: 2.4, arcade: 2.4, mural: 1.8, booth: 1.5, lamp: 2.6, tree: 2.2, balloons: 2.8, duckbig: 2.2, statue: 2.4, donut: 2.0, mushroom: 1.4, potty: 1.4, vend: 1.2, sunflower: 1.8, crystal: 1.0 };
   const propHp = new Map();
   // the nearest thing you can smash within r of (x, z): {k, x, z, key, ...} or null. opts.cars: include parked cars
   W.propNear = function (x, z, r, opts) {
@@ -2668,9 +2727,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function plantTrees(s) {
     const out = [], kinds = [], bush = [];
     s.treeK = kinds; s.bushes = bush;
+    const slim = s.treeQ = new Map();   // tree number -> size factor, for the narrow pavements (2026-12-24: most streets had no trees at all)
     const okB = (x, z) => !LOW && bush.length < 6000 && heightAt(x, z) === 0 && heightAt(x + 1, z) === 0 && heightAt(x - 1, z) === 0 && heightAt(x, z + 1) === 0 && heightAt(x, z - 1) === 0 && !roadAt(x, z) && !roadAt(x + 0.9, z) && !roadAt(x - 0.9, z) && !roadAt(x, z + 0.9) && !roadAt(x, z - 0.9);
     const ok = (x, z) => heightAt(x, z) === 0 && heightAt(x + 2, z) === 0 && heightAt(x - 2, z) === 0 && heightAt(x, z + 2) === 0 && heightAt(x, z - 2) === 0 &&
       !roadAt(x, z) && !roadAt(x + 1, z) && !roadAt(x - 1, z) && !roadAt(x, z + 1) && !roadAt(x, z - 1);
+    // each sub-tile keeps to three kinds along its streets and yards (a draw call per kind): maples, one more leafy one, one special
+    const trio = [0, hash(s.tile.x * 7 + s.tile.y * 3 + s.idx) < 0.5 ? 1 : 3, hash(s.tile.x * 5 + s.tile.y * 11 + s.idx * 3) < 0.7 ? 4 : 2], kindAt = (x, z) => { const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729); return LOW ? treeKind(x, z, 'street') : trio[q < 0.45 ? 0 : q < 0.82 ? 1 : 2]; };
     let seed = (s.tile.x * 131 + s.tile.y * 977 + Math.round(s.x0)) | 0;
     const rnd = () => hash(seed++);
     for (const rd of s.roads) {
@@ -2683,13 +2745,23 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         for (let d = 6 + rnd() * 6; d < L - 6; d += 11 + rnd() * 6) for (const side of [-1, 1]) {
           if (rnd() < 0.3) continue;
           const x = x1 + ux * d - uz * off * side, z = z1 + uz * d + ux * off * side;
-          if (ok(x, z)) { out.push(x, z); kinds.push(treeKind(x, z, 'street')); }
+          if (ok(x, z)) { out.push(x, z); kinds.push(kindAt(x, z)); }
+          else if (!LOW) { // a narrow pavement: a young tree at the kerb
+            const o2 = rd.w / 2 + 0.95, a = x1 + ux * d - uz * o2 * side, b = z1 + uz * d + ux * o2 * side;
+            if (!heightAt(a, b) && !heightAt(a + 1.5, b) && !heightAt(a - 1.5, b) && !heightAt(a, b + 1.5) && !heightAt(a, b - 1.5) && !laneNear(a, b, 0.45)) { slim.set(out.length / 2, 0.68); out.push(a, b); { const k = kindAt(a, b); kinds.push(k === 2 ? 0 : k); } }
+          }
           if (rd.t === 'residential' && rnd() < 0.4) { // a bush between the trees, a little further from the kerb
             const bd = d + (rnd() < 0.5 ? -1 : 1) * (2.6 + rnd() * 1.4), bo = off + 0.6 + rnd() * 1.2, bx = x1 + ux * bd - uz * bo * side, bz = z1 + uz * bd + ux * bo * side;
             if (okB(bx, bz)) bush.push(bx, bz, rnd() < 0.3 ? 1 : 0, rnd() * 6.28);
           }
         }
       }
+    }
+    if (!LOW) for (let t = 0, got = 0; t < 260 && got < 45; t++) { // yards and lanes: a tree wherever there is room for one
+      const x = s.x0 + rnd() * (s.x1 - s.x0), z = s.z0 + rnd() * (s.z1 - s.z0);
+      if (heightAt(x, z) || !ok(x, z) || heightAt(x + 3, z) || heightAt(x - 3, z) || heightAt(x, z + 3) || heightAt(x, z - 3) || laneNear(x, z, 1.2) || Math.hypot(x, z) < 6 || detKindAt(s, x, z) !== 'yard') continue;
+      out.push(x, z); kinds.push(kindAt(x, z)); got++;
+      if (rnd() < 0.6 && okB(x + 2.2, z + 1.1)) bush.push(x + 2.2, z + 1.1, rnd() < 0.4 ? 1 : 0, rnd() * 6.28);
     }
     for (const a of s.areas) {
       const dens = a.k === 'wood' ? 1 / 90 : a.k === 'park' || a.k === 'cemetery' ? 1 / 350 : 0;
@@ -3040,6 +3112,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     yield;
     const walls = new Geo(true), roofs = new Geo(false);
     const wc = new THREE.Color(), rc = new THREE.Color(), gray = new THREE.Color(0x8c8b88), hsl = {}, gfc = new THREE.Color(), shopfront = new THREE.Color(0x3b3344), ccol = new THREE.Color(), white = new THREE.Color(0xffffff);
+    const kit = [];
     const bRange = [];   // each building's vertices in the merged walls / roofs (the house gun hides one: W.smashBuilding)
     for (let idx = 0; idx < s.buildings.length; idx++) {
       const b = s.buildings[idx];
@@ -3061,14 +3134,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // street floor: shop windows where a shop is (or about one building in four on a shopping street), else plain windows
       walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? 1 : 0];
       for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf);
-      if (GFX && b.m <= 0.5) facadeExtras(roofs, b, idx, fst, top, walls.wv[2]);
+      const kitHere = KITON && b.m <= 0.5, ornate = kitHere && (fst <= 1 || fst === 5) && !b.g && b.h >= 5 && b.h < 30 && hash(idx * 19 + 5) < 0.55;
+      if (kitHere) facadeKit(kit, b, idx, fst, top, walls.wv[2], wc, ornate);
+      else if (GFX && b.m <= 0.5) facadeExtras(roofs, b, idx, fst, top, walls.wv[2]);
       const rcs = cssColor(b.r);
       if (rcs) { rc.set(rcs); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.6); } else { rc.copy(wc).lerp(gray, 0.55).multiplyScalar(0.85); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.45); }
+      if (kitHere && !b.g && b.area > 60) rc.lerp(FLAT_ROOFS[Math.floor(hash(idx * 29 + Math.round(b.cx)) * FLAT_ROOFS.length)], 0.7);   // tar, gravel, white membrane, the odd green roof
       if (!LOW && b.area > 40) { // ledges: a cornice under the roof line, a band above the shopfronts
         const lc = ccol.copy(wc).lerp(white, 0.42), hv = hash(idx * 5 + 17);
         // 2026-12-15 (the user: "roof trim or ledges... enough variation across adjacent structures"): each building its own
         // cornice depth and height, so a row of neighbours doesn't share one roof line
-        if (!b.g && b.h >= 5) cornice(roofs, b.p, top + 0.12, lc, (b.h > 20 ? 0.42 : 0.24) + hv * 0.22, (b.h > 20 ? 0.7 : 0.38) + hv * 0.3);
+        if (ornate) cornice(roofs, b.p, top + 0.05, lc, 0.3, 0.16); else if (!b.g && b.h >= 5) cornice(roofs, b.p, top + 0.12, lc, (b.h > 20 ? 0.42 : 0.24) + hv * 0.22, (b.h > 20 ? 0.7 : 0.38) + hv * 0.3);
         if (gf) cornice(roofs, b.p, b.base + FLOOR_H + 0.12, lc, 0.2, 0.24);
         // the plinth: a darker stone base course where the wall meets the street (it runs a little below the ground, so the
         // building sits in the pavement instead of standing on it), and string courses between the floors on some
@@ -3080,10 +3156,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           for (let f = gf ? 2 : 1; f < floors; f++) if (sc < 0.25 || f === (gf ? 2 : 1)) cornice(roofs, b.p, b.base + f * FLOOR_H + 0.06, lc, 0.06, 0.13);
         }
       }
-      if (b.g) gable(roofs, b.p, top, b.g, rc, wc);
+      if (b.g) { gable(roofs, b.p, top, b.g, rc, wc); if (kitHere) gableKit(kit, b, top, idx, wc); }
       else {
         roofs.polygon(b.p, b.hs, top, rc);
-        roofClutter(roofs, b, top, idx);
+        if (kitHere) roofKit(kit, b, top, idx, wc); else roofClutter(roofs, b, top, idx);
       }
       if (b.m > 0.5) roofs.polygon(b.p, b.hs, y0, rc, true);
       bRange[idx] = [w0, walls.p.length / 3, r0, roofs.p.length / 3];
@@ -3169,7 +3245,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       culled(hi); im.userData.hi = hi; im.userData.on = []; (sCars = sCars || []).push(im);
     };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
-    for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && kind !== 'lamp' && !LOW) im.userData.lod = 'hi'; }
+    for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && !LOW) im.userData.lod = kind === 'bench' ? 'hi' : 'close'; }
+    if (pr.lamp && !LOW) { const im = inst('lamp', PROP.lampLo, MAT.prop, pr.lamp, 3, true); if (im) im.userData.lod = 'far'; }   // 'far' = where 'close' is not
     if (pr.hole && !LOW) { const im = inst('hole', PROP.hole, MAT.hole, pr.hole, 3, false); if (im) { im.userData.lod = 'hi'; im.receiveShadow = true; } }
     if (pr.lamp) {
       inst('lamp', PROP.bulb, MAT.bulb, pr.lamp, 3, false);
@@ -3179,6 +3256,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // borough banners: one per lamp (instance i = lamp i, so smashing a lamp hides its banner), in the borough's two colours
       const ban = inst('lamp', PROP.banner, MAT.tint, pr.lamp, 3, false);
       if (ban) {
+        if (!LOW) ban.userData.lod = 'hi';
         const c = new THREE.Color(), BRAND = new THREE.Color(0x6b4eff);
         for (let i = 0; i < pr.lamp.length / 3; i++) {
           const lk = lookAt(pr.lamp[i * 3], pr.lamp[i * 3 + 1]);
@@ -3225,7 +3303,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     worldGroup.add(group);
     still(group);
     s.inst = sInst; s.cars = sCars;
-    s.group = group;
+    s.group = group; s.kit = kit; kitKey = '';
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
   }
@@ -3239,7 +3317,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Tree i of sub-tile s: where it stands (relative to ox, oy, oz; scale 0 once smashed) and the colour of its leaves
   const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tc = new THREE.Color();
   function treeMatrix(s, i, ox, oy, oz) {
-    const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = 0.75 + hash(hh) * 0.6;
+    const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = (0.75 + hash(hh) * 0.6) * ((s.treeQ && s.treeQ.get(i)) || 1);
     _tq.setFromAxisAngle(_up, hash(hh + 1) * 6.28); _ts.set(size, size * (0.9 + hash(hh + 2) * 0.3), size);
     if (smashed.has(propKey('tree', sx, sz))) _ts.set(0, 0, 0);
     return _tm.compose(_tv.set(sx - ox, groundAt(sx, sz) - 0.1 - oy, sz - oz), _tq, _ts);
@@ -3249,7 +3327,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (k === 0 && hash(hh + 6) < 0.07) c.setHSL(0.03 + h3 * 0.06, 0.66, 0.42 + h5 * 0.06);    // the odd maple already turning red
     else if (k === 0) c.setHSL(0.235 + h3 * 0.06, 0.4 + h4 * 0.14, 0.32 + h5 * 0.07);
     else if (k === 1) c.setHSL(0.225 + h3 * 0.05, 0.42 + h4 * 0.12, 0.34 + h5 * 0.07);
-    else if (k === 2) c.setHSL(0.32 + h3 * 0.07, 0.22 + h4 * 0.1, 0.33 + h5 * 0.06);
+    else if (k === 2) c.setHSL(0.29 + h3 * 0.08, 0.16 + h4 * 0.09, 0.33 + h5 * 0.06);
     else if (k === 4) { if (h3 < 0.25) c.setHSL(0.97, 0.25, 0.82 + h5 * 0.06); else c.setHSL(0.93 + h3 * 0.04, 0.55 + h4 * 0.2, 0.66 + h5 * 0.1); return c; }   // blossom: white or pinks, in every borough
     else c.setHSL(0.19 + h3 * 0.05, 0.44 + h4 * 0.12, 0.41 + h5 * 0.08);
     const tc = k !== 2 && (lookAt(sx, sz) || {}).tree;  // boroughs: 7 in 10 leafy trees wear the borough's colour (spruces stay green)
@@ -3285,6 +3363,36 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     TREEU.uNear.value.set(px, pz, R, 0);
     W.nearTrees = list.length;
   }
+  // ---------------------------------------------------------------- the architecture kit (2026-12-24)
+  // The user: "use Blender... the goal is to impress". Balconies, fire escapes, outdoor stairs, bay windows, shopfronts, cornices
+  // and everything on the roofs are modelled pieces (tools/city_models.py). buildSub only notes where they go (s.kit, by
+  // facadeKit / roofKit); one pool per piece for the whole city draws the nearest ones (like updateNearTrees), so a street
+  // costs a draw call per kind however many buildings it has, and PERF.closeR / modelR shed them on the lower levels.
+  // [piece, ring: 0 street level (closeR), 1 roofs and silhouettes (modelR), most at once, casts a shadow]
+  const KIT = [['balcony', 0, 150, 1], ['escape', 0, 90, 1], ['stair', 0, 30, 1], ['ac', 0, 80], ['pipe', 0, 70], ['post', 0, 160], ['fascia', 0, 130], ['cornice', 0, 260], ['winbox', 0, 70], ['baywin', 0, 90, 1], ['baycap', 0, 40], ['baybase', 0, 40],
+    ['dormer', 1, 60, 1], ['tank', 1, 26, 1], ['sky', 1, 60], ['cond', 1, 70], ['vents', 1, 70], ['hut', 1, 50], ['antenna', 1, 40], ['chimney', 1, 90], ['parapet', 1, 900], ['terrace', 1, 20], ['tooth', 0, 6], ['specs', 0, 6]];
+  const KIT_I = {}; KIT.forEach((k, i) => { KIT_I[k[0]] = i; });
+  let kitPool = null, kitKey = '';
+  W.kitStats = () => kitPool ? KIT.map((k, i) => [k[0], kitPool[i].count]).filter(k => k[1]) : null;
+  W.kitNear = (name, x, z) => { let best = null, bd = 1e9; const i = KIT_I[name]; for (const s of allSubs) for (const e of (s.kit || [])) if (e[0] === i) { const d = Math.hypot(e[1] - x, e[3] - z); if (d < bd) { bd = d; best = { x: e[1], y: e[2], z: e[3], yaw: e[4], d }; } } return best; };
+  function updateKit() {
+    if (!kitPool) return;
+    const px = player.pos.x, pz = player.pos.z, RR = [PERF.closeR * 1.25, PERF.modelR * 1.15], key = Math.round(px / 4) + ',' + Math.round(pz / 4) + ',' + RR;
+    if (key === kitKey) return;
+    kitKey = key;
+    const lists = KIT.map(() => []), far = Math.max(RR[0], RR[1]);
+    for (const s of allSubs) {
+      if (!s.group || !s.kit || rectDist(s, px, pz) > far) continue;
+      for (const e of s.kit) { const d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[KIT[e[0]][1]] && !s.buildings[e[9]].gone) lists[e[0]].push([d, e]); }
+    }
+    const oy = player.pos.y;
+    lists.forEach((L, k) => {
+      const im = kitPool[k], cap = KIT[k][2];
+      if (L.length > cap) { L.sort((a, b) => a[0] - b[0]); L.length = cap; }
+      L.forEach(([, e], j) => { _tq.setFromAxisAngle(_up, e[4]); im.setMatrixAt(j, _tm.compose(_tv.set(e[1] - px, e[2] - oy, e[3] - pz), _tq, _ts.set(e[5], e[6], e[7]))); im.setColorAt(j, _tc.setHex(e[8])); });
+      im.count = L.length; im.visible = L.length > 0; im.position.set(px, oy, pz); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+    });
+  }
   // Shows a sub-tile's full models (lod 'hi') near you, its stand-ins (lod 'lo') further away. Hysteresis: 20 m.
   function lodSub(s) {
     if (LOW || !s.group) return;
@@ -3298,7 +3406,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     // the modelled street furniture is thousands of triangles apiece: only in the streets right around you (2026-12-15)
     const close = s.close ? d < PERF.closeR + 15 : d < PERF.closeR;
-    if (close !== s.close) { s.close = close; for (const o of s.group.children) if (o.userData.lod === 'close') o.visible = close; }
+    if (close !== s.close) { s.close = close; for (const o of s.group.children) { const l = o.userData.lod; if (l === 'close' || l === 'far') o.visible = (l === 'close') === close; } }
     const named = s.named ? d < 150 : d < 130;   // painted street names: gone before they are too small to read
     if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod === 'name') o.visible = named; }
     if (s.cars) carsNear(s, d);
@@ -3306,7 +3414,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     s.near = near;
     for (const o of s.group.children) {
       const l = o.userData.lod;
-      if (l && l !== 'close' && l !== 'name') o.visible = (l === 'hi') === near;
+      if (l && l !== 'close' && l !== 'far' && l !== 'name') o.visible = (l === 'hi') === near;
     }
   }
   // Parked cars: the Blender model (12,000 triangles) for those within CAR_NEAR metres, the coded body beyond. Per car, not per
@@ -3370,12 +3478,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     AIR.tick(dt, { night: W.night, rain: rainNow, haze: W.haze || 0, sunDir, fog: scene.fog.color, ground: groundAt, px: p.x, py: p.y, pz: p.z });
   }
   let lodT = 0;
-  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); }
+  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); updateKit(); }
   function dropSub(s) {
     worldGroup.remove(s.group);
     s.group.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     if (s.hnMat) { s.hnMat.map.dispose(); s.hnMat.dispose(); s.hnMat = null; }   // house-number plates
-    s.group = s.cars = null;
+    s.group = s.cars = s.kit = null; kitKey = '';
   }
   // base = the height floors count from (window rows line up with it); gcol = the street floor's colour (or none)
   function addWalls(geo, p, y0, y1, col, base, gcol) {
@@ -3472,7 +3580,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Facade extras (high quality, 2026-11-19): balconies with iron railings and, on some, a Montreal-style outdoor staircase
   // down to the street; window air conditioners; chimneys on pitched roofs. Only on walls that face a street and have no
   // neighbour against them. Drawn in the roofs geometry (cft-gfx roof material: weathered paint on the sides).
-  const BAL_SLAB = new THREE.Color(0x9c978d), BAL_IRON = [new THREE.Color(0x24262b), new THREE.Color(0xe9e6df), new THREE.Color(0x2f5d4a)], AC_COL = new THREE.Color(0xd9d8d2), AC_DARK = new THREE.Color(0x5d6066), CHIM = new THREE.Color(0x8a4a38);
+  const WHITE1 = new THREE.Color(0xffffff), BAL_SLAB = new THREE.Color(0x9c978d), BAL_IRON = [new THREE.Color(0x24262b), new THREE.Color(0xe9e6df), new THREE.Color(0x2f5d4a)], AC_COL = new THREE.Color(0xd9d8d2), AC_DARK = new THREE.Color(0x5d6066), CHIM = new THREE.Color(0x8a4a38);
   // Real relief at street level (2026-12-15, the user: "build actual city architecture: windows, storefronts"): shopfronts get
   // timber or iron posts between the bays, a moulding under the fascia, a deep cornice over it and swan-neck lamps; most
   // buildings a rainwater pipe down one edge; brick and stone walk-ups without balconies a zigzag iron fire escape.
@@ -3585,6 +3693,103 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           }
         }
       }
+    }
+  }
+  // Where the modelled pieces go (KIT). Each entry: [piece, x, y, z, yaw, sx, sy, sz, tint, building]
+  const FLAT_ROOFS = [0x4d4b4b, 0x8d877c, 0xb4b2ab, 0x6d7f52, 0x716d68, 0x9a8f80].map(h => new THREE.Color(h)), TRIM = [0xf1ece0, 0xe9e2d0, 0x2f4a3e, 0x3a2f2b, 0xd8cdb8, 0x5a2a28].map(h => new THREE.Color(h)), kcA = new THREE.Color(), kcB = new THREE.Color();
+  const kitPut = (K, idx, name, x, y, z, yaw, sx, sy, sz, col) => { K.push([KIT_I[name], x, y, z, yaw, sx, sy, sz, col == null ? 0xffffff : col.isColor ? col.getHex() : col, idx]); };
+  function facadeKit(K, b, idx, st, top, shopBand, wc, ornate) {
+    const r0 = hash(idx * 17 + Math.round(b.cx * 5 + b.cz)), floors = Math.floor((b.h + 0.4) / FLOOR_H), hh = idx * 13 + Math.round(b.cz * 3);
+    const homely = st !== 3 && st !== 6 && floors >= 2 && b.h <= 24, balconies = homely && r0 < 0.4, stairs = balconies && r0 < 0.24 && floors <= 4 && !shopBand;
+    const escape = !b.g && (st <= 1 || st === 5) && r0 >= 0.4 && r0 < 0.62 && floors >= 3 && floors <= 8, bays = homely && !balconies && !escape && r0 < 0.86 && floors <= 5 && st !== 4;
+    const iron = BAL_IRON[Math.floor(hash(idx + 9) * 3)], trim = TRIM[Math.floor(hash(hh + 1) * TRIM.length)], front = FRONT_COLS[Math.floor(hash(idx * 23 + 4) * FRONT_COLS.length)];
+    kcA.copy(front).lerp(WHITE1, 0.12); kcB.copy(wc).lerp(WHITE1, 0.45);
+    const ring = b.rings[0], n = ring.length / 2;
+    let pipe = st !== 6 && b.h < 26 && hash(idx * 41 + 2) < 0.75, stairDone = !stairs, escDone = !escape, sign = shopBand && hash(hh + 7) < 0.22;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x1 = ring[2 * i], z1 = ring[2 * i + 1], dx = ring[2 * j] - x1, dz = ring[2 * j + 1] - z1, L = Math.hypot(dx, dz);
+      if (L < 3) continue;
+      const ux = dx / L, uz = dz / L, nx = -uz, nz = ux, mx = x1 + dx / 2, mz = z1 + dz / 2;
+      if (builtAt(mx + nx * 1.5, mz + nz * 1.5, b)) continue;
+      let street = false;
+      for (const k of [3, 6, 9]) if (roadAt(mx + nx * k, mz + nz * k)) { street = true; break; }
+      if (!street) continue;
+      const yaw = Math.atan2(-nx, -nz), nb = Math.max(1, Math.round(L / WIN_W)), cw = L / nb;
+      const at = (name, a, y, sx, sy, sz, col, d) => kitPut(K, idx, name, x1 + ux * a + nx * (d || 0), y, z1 + uz * a + nz * (d || 0), yaw, sx, sy, sz, col);
+      const y00 = Math.max(b.base - 1.6, Math.min(b.base, groundAt(mx + nx * 0.5, mz + nz * 0.5) - 0.1));
+      if (ornate) { const m = Math.max(1, Math.round(L / 1.2)), w = L / m; for (let q = 0; q < m; q++) at('cornice', (q + 0.5) * w, top + 0.12, w / 1.2, 1, 1, kcB); }
+      if (L < 4.5) continue;
+      if (shopBand && st !== 6) {
+        for (let q = 0; q <= nb; q++) at('post', Math.min(L - 0.16, Math.max(0.16, q * cw)), y00, 1, (3.2 + b.base - y00) / 3.2, 1, kcA);
+        for (let q = 0; q < nb; q++) at('fascia', (q + 0.5) * cw, b.base, cw / 3.6, 1, 1, kcA);
+        if (sign && floors >= 2) { sign = false; at(hash(hh + 8) < 0.5 ? 'tooth' : 'specs', 0.5, b.base + 4.3, 1, 1, 1); }
+      }
+      if (pipe) { pipe = false; const a = hash(idx * 43) < 0.5 ? 0.28 : L - 0.28, h = top - 0.35 - y00, m = Math.max(1, Math.round(h / 3)); for (let q = 0; q < m; q++) at('pipe', a, y00 + q * h / m, 1, h / m, 1, PIPE_COL); }
+      const foot = a => b.base - Math.max(-0.4, Math.min(1.4, b.base - groundAt(x1 + ux * a + nx, z1 + uz * a + nz)));   // where the ground is, a metres along
+      const taken = new Set();   // bays with something built in front of them
+      if (!escDone && L > 7) {
+        escDone = true; if ((W.escapes = W.escapes || []).push([mx, mz, nx, nz]) > 60) W.escapes.shift();
+        const w = Math.min(1, (L - 0.6) / 5), q = Math.floor(nb / 2), c = Math.min(L - 2.6 * w, Math.max(2.6 * w, (q + 0.5) * cw));
+        for (let f = 1; f < floors; f++) at('escape', c, b.base + f * FLOOR_H, w, 1, 1, BAL_IRON[0]);
+        for (let o = 0; o < nb; o++) if (Math.abs((o + 0.5) * cw - c) < 2.6 * w + 0.7) taken.add(o);
+      }
+      if (balconies) {
+        const sc = cw * 0.84 / 3, wide = nb > 2;
+        for (let q = 0; q < nb; q++) {
+          if (wide && (q + (r0 * 10 | 0)) % 2) continue;
+          const a = (q + 0.5) * cw; taken.add(q);
+          for (let f = 1; f < floors; f++) at('balcony', a, b.base + f * FLOOR_H, sc, 1, 1, iron);
+          if (!stairDone && a + 1.5 * sc + 4.4 < L) { stairDone = true; const y = foot(a + 1.5 * sc + 4) + 0.03; at('stair', a + 1.5 * sc, y, 1, (b.base + FLOOR_H - y) / 3.3, 1, iron); }
+        }
+      }
+      if (bays) for (let q = nb > 2 ? 1 - (hh & 1) : 0; q < nb; q += 2) {
+        if (cw < 2.8) break;
+        const a = (q + 0.5) * cw, f0 = 1; taken.add(q);
+        at('baybase', a, b.base + f0 * FLOOR_H, 1, 1, 1, kcB);
+        for (let f = f0; f < floors; f++) at('baywin', a, b.base + f * FLOOR_H, 1, 1, 1, trim);
+        at('baycap', a, b.base + floors * FLOOR_H, 1, b.h > floors * FLOOR_H + 0.5 ? 1 : 0.7, 1);
+      }
+      for (let q = 0; q < nb; q++) if (!taken.has(q)) for (let f = 1; f < floors; f++) {
+        const h = hash(hh + q * 7 + f * 31 + i * 3);
+        if (st <= 2 && f < 5 && h < 0.16) at('winbox', (q + 0.5) * cw, b.base + f * FLOOR_H + 0.86, 1, 1, 1);
+        else if (homely && h > 0.88) at('ac', (q + 0.5) * cw, b.base + f * FLOOR_H + 0.86, 1, 1, 1);
+      }
+    }
+  }
+  function roofKit(K, b, top, idx, wc) {
+    const p = b.p, n = p.length / 2, hh = idx * 7 + Math.round(b.cx);
+    if (b.area < 45 || b.h < 4) return;
+    kcA.copy(wc).lerp(WHITE1, 0.12);
+    const ph = 0.7 + hash(hh + 40) * 0.7;
+    for (let i = 0; i < n; i++) { // the low wall round the edge
+      const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dz = p[2 * j + 1] - p[2 * i + 1], L = Math.hypot(dx, dz);
+      if (L < 0.5) continue;
+      kitPut(K, idx, 'parapet', p[2 * i] + dx / 2, top, p[2 * i + 1] + dz / 2, Math.atan2(dz / L, -dx / L), L, ph, 1, kcA);
+    }
+    const w = b.x1 - b.x0, d = b.z1 - b.z0, fits = (x, z, r) => { for (let a = 0; a < 8; a++) if (!inRings(b.rings, x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false; return true; };
+    let yaw = 0, best = 0;   // things stand square to the longest wall
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dz = p[2 * j + 1] - p[2 * i + 1], L = Math.hypot(dx, dz); if (L > best) { best = L; yaw = Math.atan2(dz / L, -dx / L); } }
+    const put = [], want = Math.min(7, 1 + Math.floor(b.area / 75)), R = { hut: 2.3, tank: 1.6, sky: 1.5, cond: 1.2, vents: 1.4, antenna: 1.2, chimney: 0.8, terrace: 2.4 };
+    const mix = b.h > 24 ? ['cond', 'cond', 'hut', 'vents', 'antenna', 'vents', 'tank', 'cond'] : ['hut', 'chimney', 'sky', 'vents', 'cond', 'tank', 'vents', 'antenna', 'terrace', 'chimney', 'sky'];
+    for (let t = 0, got = 0; t < want * 4 && got < want; t++) {
+      const k = mix[Math.floor(hash(hh + t * 5 + 1) * mix.length)], r = R[k], x = b.cx + (hash(hh + t * 5 + 2) - 0.5) * w * 0.86, z = b.cz + (hash(hh + t * 5 + 3) - 0.5) * d * 0.86;
+      if ((k === 'hut' || k === 'tank' || k === 'terrace') && put.some(q => q[3] === k)) continue;
+      if (!fits(x, z, r + 0.35) || put.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r)) continue;
+      put.push([x, z, r, k]); got++;
+      kitPut(K, idx, k, x, top + (k === 'chimney' ? 0.35 : 0), z, yaw + Math.floor(hash(hh + t * 5 + 4) * 4) * Math.PI / 2, 1, 1, 1, k === 'chimney' ? kcB.copy(wc).lerp(CHIM, 0.6) : 0xffffff);
+    }
+  }
+  function gableKit(K, b, y, idx, wc) { // dormers in the slopes, a chimney at the ridge
+    const p = b.p, P = i => [p[2 * (i % 4)], p[2 * (i % 4) + 1]], s = Math.hypot(p[2] - p[0], p[3] - p[1]) >= Math.hypot(p[4] - p[2], p[5] - p[3]) ? 0 : 1, hh = idx * 11 + Math.round(b.cx);
+    const E = [[P(s), P(s + 1)], [P(s + 2), P(s + 3)]], half = Math.hypot(P(s + 2)[0] - P(s + 1)[0], P(s + 2)[1] - P(s + 1)[1]) / 2;
+    if (b.area < 35) return;
+    { const [A, B] = E[0], [C, D] = E[1], t = 0.2 + hash(hh) * 0.6, x = (A[0] + D[0]) / 2 * (1 - t) + (B[0] + C[0]) / 2 * t, z = (A[1] + D[1]) / 2 * (1 - t) + (B[1] + C[1]) / 2 * t;
+      kitPut(K, idx, 'chimney', x, y + b.g - 0.1, z, Math.atan2(B[0] - A[0], B[1] - A[1]), 1, 1, 1, kcA.copy(wc).lerp(CHIM, 0.65)); }
+    if (b.g < 1.7 || half < 2.6) return;
+    kcB.copy(wc).lerp(WHITE1, 0.4);
+    for (const [A, B] of E) {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, m = Math.min(4, Math.floor(L / 4.2)), k = Math.min(1, b.g / 2.8), f = 0.14;
+      for (let q = 0; q < m; q++) { const a = (q + 0.5) * L / m; kitPut(K, idx, 'dormer', A[0] + dx / L * a - nx * half * f, y + b.g * f - 0.15, A[1] + dz / L * a - nz * half * f, Math.atan2(-nx, -nz), k, k, Math.min(1.2, half * 0.75 / 2.4), kcB); }
     }
   }
   // An upright box in a flat-shaded Geo (roof huts, tanks, antennas)
@@ -5508,21 +5713,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   function loadProps() {
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
-    new THREE.GLTFLoader().load('_/theme/props.glb?v=3', gl => {
+    new THREE.GLTFLoader().load('_/theme/props.glb?v=4', gl => {
       if (destroyed) return;
-      const to = { lamp: PROP.lamp, bench: PROP.bench, hydrant: PROP.hydrant, bin: PROP.bin, box: PROP.box, manhole: PROP.hole, planter_a: DECOR.planter.a, planter_b: DECOR.planter.b, da_boxplanter: DECOR.boxplanter.a };
+      const to = { lamp: PROP.lamp, lamp_lo: PROP.lampLo, bench: PROP.bench, hydrant: PROP.hydrant, bin: PROP.bin, box: PROP.box, manhole: PROP.hole, planter_a: DECOR.planter.a, planter_b: DECOR.planter.b, da_boxplanter: DECOR.boxplanter.a };
       for (const k of ['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet']) to['d_' + k] = DECOR[k].b;
-      gl.scene.traverse(o => {
-        const g = o.isMesh && to[o.name];
-        if (!g) return;
-        const A = o.geometry.attributes, put = { position: A.position, normal: A.normal, color: A._col, mk: A._mk };
-        for (const t of [g, cullGeos.get(g)]) {
-          if (!t) continue;
-          for (const k in put) t.setAttribute(k, put[k]);
-          t.setIndex(o.geometry.index);
-          if (t === g) t.computeBoundingSphere();
-        }
-      });
+      gl.scene.traverse(o => { if (o.isMesh && to[o.name]) swapGeo(to[o.name], unpackGeo(o)); });   // packed since 2026-12-24 (glb_pack.py)
       W.propModels = true;
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Street furniture models did not load; the simple shapes stay.', e && e.message));
@@ -5552,6 +5747,25 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       W.treeModels = true;
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Tree models did not load; the simple trees stay.', e && e.message));
+  }
+  // The architecture kit and the street landmarks (tools/city_models.py -> city.glb, 2026-12-24)
+  function loadCity() {
+    if (!KITON) return;
+    new THREE.GLTFLoader().load('_/theme/city.glb?v=2', gl => {
+      if (destroyed) return;
+      const geos = {};
+      gl.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const m = /^(k|h|hg)_(\w+)$/.exec(o.name);
+        if (!m) return;
+        const g = unpackGeo(o);
+        if (m[1] !== 'k') { if (DECOR[m[2]]) swapGeo(DECOR[m[2]][m[1] === 'h' ? 'b' : 'glow'], g); return; }
+        const A = g.attributes; geos[m[2]] = shared(new THREE.BufferGeometry().setAttribute('position', A.position).setAttribute('normal', A.normal).setAttribute('color', A._col).setAttribute('mk', A._mk).setIndex(g.index));
+      });
+      kitPool = KIT.map(([name, , cap, cast]) => { const im = new THREE.InstancedMesh(geos[name], MAT.kit, cap); im.setColorAt(0, _c.set(0xffffff)); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = !!cast; im.receiveShadow = false; im.raycast = () => {}; scene.add(im); return im; });
+      kitKey = ''; W.cityModels = true;
+      if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+    }, undefined, e => console.warn('City models did not load; walls and roofs stay plain.', e && e.message));
   }
   function loadMonsters() {
     if (!THREE.GLTFLoader || !THREE.SkeletonUtils || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
@@ -5599,7 +5813,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     mm.cur = a;
   }
   setTimeout(loadMonsters, 1200);
-  setTimeout(loadProps, 300); setTimeout(loadTrees, 60);
+  setTimeout(loadProps, 300); setTimeout(loadTrees, 60); setTimeout(loadCity, 120);
   setTimeout(loadCars, 400);
   W.animateMonster = function (g, dt, speed) {
     const u = g.userData, b = u.body;
@@ -6800,6 +7014,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function hideVerts(bm, idx, on, upload) {
     const rg = bm && bm.range[idx];
     if (!rg) return;
+    kitKey = '';   // its balconies and roof things go and come back with it
     for (const [mesh, a, z] of [[bm.w, rg[0], rg[1]], [bm.r, rg[2], rg[3]]]) {
       if (!mesh || z <= a) continue;
       const attr = mesh.geometry.attributes.position, arr = attr.array, saved = mesh.userData.saved || (mesh.userData.saved = new Map());
@@ -7688,24 +7903,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // per kind: [tufts, pebbles] per cell (64 m²), tuft height range, the pebble palette
   const DET_KIND = {
     grass: [420, 6, 0.17, 0.33], park: [420, 6, 0.17, 0.33], cemetery: [360, 10, 0.12, 0.24], pitch: [520, 0, 0.06, 0.1],
-    wood: [300, 40, 0.16, 0.34], yard: [240, 24, 0.12, 0.24], sand: [0, 80, 0, 0], playground: [12, 60, 0.1, 0.18],
+    wood: [300, 40, 0.16, 0.34], yard: [240, 14, 0.09, 0.2], sand: [0, 60, 0, 0], playground: [12, 50, 0.08, 0.14],
   };
-  const DET_PEB_COL = { sand: [0xcdbb93, 0xb8a37a, 0xe0d2b0, 0x9c8b6a], playground: [0xcdbb93, 0xa89574, 0x8f8a80], wood: [0x6b5a48, 0x7d7468, 0x5a5048, 0x8a7a62], def: [0x8f8a82, 0x77736c, 0xa39d92, 0x6a655e, 0x9b8f7c] };
-  const DET_GRASS_COL = { wood: [0x4a6e32, 0x5b7a3a, 0x6b7a3a], pitch: [0x4f8f3a, 0x5a9a44], yard: [0x6d8f45, 0x7f9a4e, 0x8a9a52, 0x6a8a40], def: [0x5f9442, 0x6fa24c, 0x7aa852, 0x58893c] };
-  let detGrass = null, detPeb = null, detMat = null;
+  const DET_PEB_COL = { sand: [0xcdbb93, 0xb8a37a, 0xe0d2b0, 0x9c8b6a], playground: [0xcdbb93, 0xa89574, 0x8f8a80], wood: [0x6b5a48, 0x7d7468, 0x5a5048, 0x8a7a62], def: [0xb3ada2, 0x9b958b, 0xc4bdb0, 0x8d867c, 0xb8a98f] };
+  const DET_GRASS_COL = { wood: [0x668b45, 0x7b9a50, 0x8f9a50], pitch: [0x6cac50, 0x78b65a], yard: [0x9db865, 0xb0bf72, 0xbdc27c, 0x94b05c], def: [0x86bb5c, 0x98c868, 0xa8cc70, 0x7cb052] };
+  let detGrass = null, detPeb = null, detMat = null, detSmall = null;
+  const DET_SMALL_MAX = 2600;
+  // flowers, clover, fallen leaves per cell; their colours (2026-12-24)
+  const DET_SMALL = { grass: [16, 40, 6], park: [20, 40, 10], cemetery: [12, 30, 14], wood: [8, 26, 60], yard: [12, 34, 16], playground: [2, 4, 4], pitch: [3, 12, 0] };
+  const DET_SMALL_COL = [[0xffffff, 0xffe05a, 0xf6a6d0, 0xb79cf2, 0xffffff, 0xff8f6a, 0xfff3b8], [0x5f9a48, 0x6faa50, 0x4f8a40], [0xc9803a, 0xa8602e, 0xd9a545, 0x9a4a30, 0x8a9a48, 0xb5653a]];
   const detCells = new Map(), detUniforms = { uTime: { value: 0 } };
   let detKey = '', detT = 0, detPending = 0;
   function detailMeshes() {
     if (detGrass) return;
-    // a clump: 9 blades spread over ~0.2 m, leaning outwards, dark at the root and light at the tip, normals up (lit like the lawn under it)
-    // vertex colours are light (the instance colour gives the green): root a little darker than the tip
-    const pos = [], col = [], nrm = [], dark = new THREE.Color(0x9aa88a), tip = new THREE.Color(0xfffbe8);
-    for (let b = 0; b < 9; b++) {
-      const a = b * 2.39996, r = 0.025 + (b / 9) * 0.085, lean = 0.05 + (b % 3) * 0.03, w = 0.026, h = 0.6 + ((b * 7) % 5) * 0.1;
-      const cx = Math.cos(a) * r, cz = Math.sin(a) * r, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
-      pos.push(cx - px, 0, cz - pz, cx + px, 0, cz + pz, cx + Math.cos(a) * lean, h, cz + Math.sin(a) * lean);
-      for (const c of [dark, dark, tip]) col.push(c.r, c.g, c.b);
-      for (let k = 0; k < 3; k++) nrm.push(0, 1, 0);
+    // a clump (2026-12-24, was 9 stiff spikes): 6 thin blades that bend outwards, half of them jointed, a little darker at the
+    // root; normals mostly up, tipped outwards for a soft roundness. Vertex colours are light, the instance colour gives the green.
+    const pos = [], col = [], nrm = [], dark = new THREE.Color(0xb7bf9c), tip = new THREE.Color(0xfffdea), mid = dark.clone().lerp(tip, 0.6);
+    for (let b = 0; b < 6; b++) {
+      const a = b * 2.39996, r = 0.02 + (b / 6) * 0.12, lean = 0.10 + (b % 3) * 0.09, w = 0.017, h = 0.55 + ((b * 5) % 7) * 0.075, ca = Math.cos(a), sa = Math.sin(a), cx = ca * r, cz = sa * r, px = -sa * w, pz = ca * w;
+      const mx = cx + ca * lean * 0.35, mz = cz + sa * lean * 0.35, my = h * 0.55, tx = cx + ca * lean * 1.5, tz = cz + sa * lean * 1.5;
+      const A = [cx - px, 0, cz - pz], B = [cx + px, 0, cz + pz], C = [mx + px * 0.8, my, mz + pz * 0.8], D = [mx - px * 0.8, my, mz - pz * 0.8], T = [tx, h, tz];
+      for (const [v, c] of b % 2 ? [[A, dark], [B, dark], [T, tip]] : [[A, dark], [B, dark], [C, mid], [A, dark], [C, mid], [D, mid], [D, mid], [C, mid], [T, tip]]) { pos.push(...v); col.push(c.r, c.g, c.b); nrm.push(ca * 0.3, 0.95, sa * 0.3); }
     }
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -7730,11 +7948,21 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     detMat.customProgramCacheKey = () => 'cft-grass';
     greyify(detMat, 'b');   // grey like the trees until the block's nature comes back (colour blocks)
     detGrass = new THREE.InstancedMesh(gg, detMat, DET_GRASS_MAX);
-    const pg = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
-    pg.computeVertexNormals();   // flat faces: chipped stones
+    const pg = new THREE.IcosahedronGeometry(1, 0), pa = pg.attributes.position;   // small rounded stones (they were black boulders)
+    for (let i = 0; i < pa.count; i++) { const q = 1 + (hash(Math.round(pa.getX(i) * 50) * 31 + Math.round(pa.getY(i) * 50) * 17 + Math.round(pa.getZ(i) * 50)) - 0.5) * 0.22; pa.setXYZ(i, pa.getX(i) * q, pa.getY(i) * q, pa.getZ(i) * q); }
+    for (let i = 0; i < pa.count; i++) { const l = Math.hypot(pa.getX(i), pa.getY(i), pa.getZ(i)); pg.attributes.normal.setXYZ(i, pa.getX(i) / l, pa.getY(i) / l * 0.6 + 1.1, pa.getZ(i) / l); }
     const pm = greyify(new THREE.MeshLambertMaterial({ color: 0xffffff }), 'b');   // nature, like the grass
     detPeb = new THREE.InstancedMesh(pg, pm, DET_PEB_MAX);
-    for (const m of [detGrass, detPeb]) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+    // small things in the grass: [flower heads, clover, fallen leaves], flat little shapes that take the instance colour
+    const flat = (f, y0) => { const P = [], C = [], N = []; f((x1, y1, z1, x2, y2, z2, x3, y3, z3, c) => { P.push(x1, y1, z1, x2, y2, z2, x3, y3, z3); for (let k = 0; k < 3; k++) { C.push(c, c, c); N.push(0, 1, 0); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g; };
+    const SHAPES = [
+      flat(t => { for (let k = 0; k < 6; k++) { const a = k * 1.047, c = k % 2 ? 1 : 0.9; t(0, 1, 0, Math.cos(a - 0.42) * 0.3, 1.09, Math.sin(a - 0.42) * 0.3, Math.cos(a + 0.42) * 0.3, 1.09, Math.sin(a + 0.42) * 0.3, c); } t(-0.09, 1.07, -0.06, 0.09, 1.07, -0.06, 0, 1.07, 0.1, 0.55); t(-0.02, 0, 0, 0.02, 0, 0, 0, 1, 0, 0.42); }),
+      flat(t => { for (let q = 0; q < 4; q++) { const ox = Math.cos(q * 2.2) * 0.75 * (q ? 1 : 0), oz = Math.sin(q * 2.2) * 0.75 * (q ? 1 : 0), y = 0.55 + (q % 2) * 0.3; for (let k = 0; k < 3; k++) { const a = k * 2.094 + q, c = 0.88 + (k % 2) * 0.12, u = (r, d) => [ox + Math.cos(a + d) * r, y + r * 0.18, oz + Math.sin(a + d) * r]; t(ox, y, oz, ...u(0.42, -0.6), ...u(0.5, 0), c); t(ox, y, oz, ...u(0.5, 0), ...u(0.42, 0.6), c * 0.9); } } }),
+      flat(t => { t(-1, 0.1, 0, 0, 0.35, -0.55, 0, 0.1, 0, 1); t(0, 0.35, -0.55, 1, 0.3, 0, 0, 0.1, 0, 0.92); t(-1, 0.1, 0, 0, 0.1, 0, 0, 0.3, 0.55, 0.84); t(0, 0.1, 0, 1, 0.3, 0, 0, 0.3, 0.55, 0.78); }),
+    ];
+    detSmall = SHAPES.map(g => new THREE.InstancedMesh(g, detMat, DET_SMALL_MAX));
+    for (const m of detSmall) m.setColorAt(0, _c.set(0xffffff));
+    for (const m of [detGrass, detPeb, ...detSmall]) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
     detGrass.setColorAt(0, _c.set(0xffffff)); detPeb.setColorAt(0, _c.set(0xffffff));   // creates instanceColor
     detGrass.instanceColor.setUsage(THREE.DynamicDrawUsage); detPeb.instanceColor.setUsage(THREE.DynamicDrawUsage);
   }
@@ -7775,15 +8003,28 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       } else {
         if (r1 * maxP > d[1]) continue;
         const pal = DET_PEB_COL[k] || DET_PEB_COL.def;
-        p.push(x, y, z, r2 * 6.283, 0.03 + r3 * r3 * 0.09, pal[Math.floor(r3 * 97) % pal.length]);
+        p.push(x, y, z, r2 * 6.283, 0.012 + r3 * r3 * r3 * 0.042, pal[Math.floor(r3 * 97) % pal.length]);
       }
     }
-    return { g, p };
+    // drifts: flowers and clover grow in patches (one centre per cell and kind), leaves lie anywhere
+    const q = [[], [], []], sd = [...probe].map(k => DET_SMALL[k]).filter(Boolean);
+    if (sd.length) for (let t = 0; t < 3; t++) {
+      const cnt = Math.max(...sd.map(e => e[t])), ccx2 = x0 + rnd() * DET_CELL, ccz2 = z0 + rnd() * DET_CELL, tone = Math.floor(rnd() * 97);
+      for (let n = 0; n < cnt; n++) {
+        const w = t < 2 && n % 4 ? 1.7 : 0, a = rnd() * 6.283, r = Math.sqrt(rnd()) * w, x = w ? ccx2 + Math.cos(a) * r : x0 + rnd() * DET_CELL, z = w ? ccz2 + Math.sin(a) * r : z0 + rnd() * DET_CELL, h = rnd();
+        if (!clear(x, z)) continue;
+        const k = kindOf(x, z);
+        if (!DET_SMALL[k] || n > DET_SMALL[k][t]) continue;
+        const pal = DET_SMALL_COL[t];
+        q[t].push(x, groundAt(x, z) + (AREA[k] ? AREA[k][1] + 0.03 : 0) + 0.004, z, a, t === 0 ? 0.11 + h * 0.09 : t === 1 ? 0.055 + h * 0.035 : 0.045 + h * 0.03, pal[(t === 0 && n % 4 ? tone : Math.floor(h * 97)) % pal.length]);
+      }
+    }
+    return { g, p, q };
   }
   const _dq = new THREE.Quaternion(), _dy = new THREE.Vector3(0, 1, 0), _dv = new THREE.Vector3(), _ds = new THREE.Vector3(), _dm = new THREE.Matrix4(), _de = new THREE.Euler();
   function detFill(px, pz) {
     const ci0 = Math.floor((px - DET_R) / DET_CELL), ci1 = Math.floor((px + DET_R) / DET_CELL), cj0 = Math.floor((pz - DET_R) / DET_CELL), cj1 = Math.floor((pz + DET_R) / DET_CELL);
-    let ng = 0, np = 0, made = 0;
+    let ng = 0, np = 0, made = 0; const ns = [0, 0, 0];
     detPending = 0;
     const put = (mesh, arr, i, max, cnt, peb) => {
       for (let k = 0; k < arr.length && cnt < max; k += 6) {
@@ -7814,7 +8055,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       ng = put(detGrass, c.g, 0, DET_GRASS_MAX, ng, false);
       np = put(detPeb, c.p, 0, DET_PEB_MAX, np, true);
+      detSmall.forEach((m, t) => { ns[t] = put(m, c.q[t], 0, DET_SMALL_MAX, ns[t], false); });
     }
+    detSmall.forEach((m, t) => { m.count = ns[t]; m.visible = ns[t] > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
     detGrass.count = ng; detPeb.count = np;
     detGrass.instanceMatrix.needsUpdate = detPeb.instanceMatrix.needsUpdate = true;
     if (detGrass.instanceColor) detGrass.instanceColor.needsUpdate = true;
@@ -7822,7 +8065,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function updateDetail(dt) {
     if (DET_R !== PERF.detailR) { DET_R = PERF.detailR; detKey = ''; }
-    if (LOW || W.detailOff || DET_R <= 0) { if (detGrass) detGrass.count = detPeb.count = 0; return; }
+    if (LOW || W.detailOff || DET_R <= 0) { if (detGrass) { detGrass.count = detPeb.count = 0; for (const m of detSmall) m.count = 0; } return; }
     detUniforms.uTime.value += dt;
     detailMeshes();
     const px = player.pos.x, pz = player.pos.z, key = Math.floor(px / 4) + ',' + Math.floor(pz / 4);

@@ -352,13 +352,13 @@ void roofSurface(vec3 base) {
   gNT = vec3(0.0, 0.0, 1.0); gRough = 0.92; gAlb = base;
   if (N.y > 0.96) {                       // flat roof: membrane sheets with seams, gravel speckle, puddle stains
     vec2 p = vWP.xz;
-    float seam = 1.0 - (1.0 - smoothstep(0.0, 0.03, abs(fract(p.x / 1.0) - 0.5) * 1.0 - 0.47)) * 0.25;
+    float seam = 1.0 - (1.0 - smoothstep(0.0, 0.03, abs(fract(p.x / 1.0) - 0.5) * 1.0 - 0.47)) * 0.10;   // seams are a hint, not stripes (2026-12-24)
     float g = gn2(p * 22.0) * 0.5 + gn2(p * 47.0) * 0.5;
     float big = gfbm(p * 0.12);
     float stain = gfbm(p * 0.45 + 7.0);                                   // water stains and patched sheets, seen from far
     float sheet = gh21(floor(p / vec2(1.0, 6.0)));
-    float edge = 1.0 - 0.18 * (1.0 - smoothstep(0.0, max(0.04, fw * 1.5), min(fract(p.x), 1.0 - fract(p.x))));
-    gAlb = base * mix(1.0, (0.86 + 0.22 * g) * seam, detail) * (0.8 + 0.3 * big) * (0.78 + 0.32 * stain) * (0.94 + 0.1 * sheet) * edge;
+    float edge = 1.0 - 0.06 * (1.0 - smoothstep(0.0, max(0.04, fw * 1.5), min(fract(p.x), 1.0 - fract(p.x))));
+    gAlb = base * mix(1.0, (0.86 + 0.22 * g) * seam, detail) * (0.8 + 0.3 * big) * (0.78 + 0.32 * stain) * (0.97 + 0.05 * sheet) * edge;
     gRough = 0.95 - 0.35 * smoothstep(0.62, 0.8, big);
     gNT = normalize(vec3((gn2(p * 22.0 + 3.0) - 0.5) * 0.3 * detail, (gn2(p * 22.0 + 9.0) - 0.5) * 0.3 * detail, 1.0));
   } else if (N.y > 0.2) {                 // pitched roof: shingle rows down the slope

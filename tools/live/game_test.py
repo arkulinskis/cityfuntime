@@ -37,7 +37,7 @@
     python -I tools/live/game_test.py --models [OUTDIR]   no tests: the 3D models up close (faces, silly extras, every vehicle, trees, bushes, animals)
     python -I tools/live/game_test.py --gfx [OUTDIR]      no tests: the graphics overhaul (facades up close, a street, roofs from above, cars, you, dusk, night)
                                                           CFT_QS="&nopost=1" in the environment = the same without post-processing
-    python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls
+    python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls (--more: the landmarks and the building pieces too)
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
 It serves the game from theme/assets with tools/live/harness.py (a plain page, no Anvil), starts a fresh guest game in
@@ -389,8 +389,12 @@ WORLD_PRE = ("s.m['c1-couch'] = { s: 'done', done: 1 }; s.settings.colour = fals
              "const segs = []; for (const g of [[0, 0], [90, 60], [-120, 40], [40, -140]]) { const q = W.nearestWalk(g[0], g[1], 200); if (q) segs.push(q); }")
 
 
+WORLD_RI = "if (!window.__ri) { window.__ri = []; const f = () => { const r = window.__cft.W.renderInfo(); window.__ri.push([r.triangles, r.calls]); requestAnimationFrame(f); }; f(); } window.__ri.length = 0; "
+
+
 def world(name, js, steps=60, wait=4500):
-    return scene(name, WORLD_PRE + js, steps, wait) + [{"eval": "JSON.stringify(Object.assign({ shot: '%s' }, window.__cft.W.renderInfo()))" % name}]
+    # triangles / draw calls as min-max over the last frames (the shadow map is redrawn every third frame only)
+    return scene(name, WORLD_RI + WORLD_PRE + js, steps, wait) + [{"eval": "(() => { const L = window.__ri.slice(-12), t = L.map(q => q[0]), c = L.map(q => q[1]); return JSON.stringify({ shot: '%s', tris: [Math.min(...t), Math.max(...t)], calls: [Math.min(...c), Math.max(...c)] }); })()" % name}]
 
 
 WORLD_PARK = ("let P = null, pd = 1e9; for (const a of W.areasNear ? W.areasNear(0, 0, 900) : []) if (a.k === 'park' || a.k === 'grass') { const d = Math.hypot(a.x, a.z); if (a.area > 1200 && d < pd) { pd = d; P = a; } } if (!P) P = { x: 0, z: 0 };")
@@ -404,6 +408,14 @@ WORLDSHOTS = (
     + world("w7-grey", "s.clock = 14; s.settings.colour = true; W.colorOff(false); go(0, 0, 0.55, 0.1, 7);", 60)
     + world("w8-trees", "s.clock = 14; W.avatar.visible = false; go(0, 0, 0.55, 0.05, 6);" + MO + "[0, 1, 2, 3, 4].forEach((k, i, L) => put(W.treeMesh(k), 13, (i - (L.length - 1) / 2) * 5.2));", 20)
 )
+
+WORLD_LM = "s.clock = %s; W.avatar.visible = false; const L = W.heroesNear(0, 0, 900).filter(h => h.k === '%s')[0]; if (L) { W.teleport(L.x, L.z); const y = W.surfaceAt ? W.surfaceAt(L.x, L.z) : p.y, D = %s, a = L.yaw + 0.5; eye(L.x - Math.sin(a) * D, 1.9, L.z - Math.cos(a) * D, L.x, 1.6, L.z, 50); }"
+LANDSHOTS = sum((world("l%d-%s" % (i, k), WORLD_LM % (14, k, d), 150, 3500) for i, (k, d) in enumerate(
+    [("truck", 7), ("stand", 5), ("fountain", 7.5), ("terrace", 7), ("bigcat", 8), ("arcade", 6), ("mural", 6), ("booth", 4.5), ("piano", 4.5)])), []) + world(
+    "n1-truck", WORLD_LM % (21.8, "truck", 7), 60) + world("n2-terrace", WORLD_LM % (21.8, "terrace", 7), 60) + world("n3-arcade", WORLD_LM % (21.8, "arcade", 6), 60)
+WORLD_KIT = "s.clock = 14; W.avatar.visible = false; const K = W.kitNear('%s', 0, 0); if (K) { W.teleport(K.x - Math.sin(K.yaw) * 6, K.z - Math.cos(K.yaw) * 6); const a = K.yaw + 0.55, g = W.player.pos.y; eye(K.x - Math.sin(a) * %s, K.y - g + %s, K.z - Math.cos(a) * %s, K.x, K.y - g + %s, K.z, 55); }"
+KITSHOTS = sum((world("k%d-%s" % (i, k), WORLD_KIT % (k, d, up, d, look), 150, 3500) for i, (k, d, up, look) in enumerate(
+    [("stair", 9, 1.7, 2.5), ("escape", 11, -1, 1.5), ("baywin", 9, -1.5, 1.5), ("fascia", 8, 1.7, 2.5), ("dormer", 12, 4, 0), ("tank", 14, 6, 1), ("terrace", 9, 4, 0.5), ("cornice", 8, -4, -1)])), [])
 
 # The fight round (2026-12-24): the shapes on the ground, the two dodges, the wheel, the opening
 FIGHT_PRE = AIM_PRE + "window.CFT_TEST.moves = true; window.CFT_TEST.calm = true; G.rt.slowmo = 0; const M = G.moves; const clr = () => { M.clearAll(); for (const m of F.monsters.slice()) F.removeMonster(m); }; clr(); s.clock = 13; if (!window.__fs) { for (let i = 0; i < 900 && !window.__fs; i++) { const q = W.randomWalkSpot(0, 0, 20, 320, (x, z, sg) => sg.car && sg.w >= 9); if (q) { let f = true; for (let a = 0; a < 6.28; a += 0.5) for (let d = 1; d < 9; d += 2) if (!W.clearAt(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, 0.6)) f = false; if (f) window.__fs = q; } } } const fs = window.__fs || W.nearestWalk(0, 0, 200); W.teleport(fs.x, fs.z, fs.yaw); W.player.dodge = null; const yw = fs.yaw; W.cam.yaw = yw; W.player.face = yw; W.cam.pitch = 0.62; W.cam.dist = W.cam.cur = 11; G.stepSim(3); const fx = -Math.sin(yw), fz = -Math.cos(yw); const hold = () => { G.rt.slowmo = 60; G.rt.slowK = 0.002; }; const at = (k, d, id, n) => { const m = F.spawnMonster(k, p.x + fx * d, p.z + fz * d, { hp: 9999 }); m.aggro = 999; m.mcd = 99; G.stepSim(1); M.force(m, id); G.stepSim(n); return m; };"
@@ -534,7 +546,7 @@ elif "--people" in flags:
 elif "--models" in flags:
     steps = START + MODELS
 elif "--worldshots" in flags:
-    steps = START + WORLDSHOTS
+    steps = START + WORLDSHOTS + (LANDSHOTS + KITSHOTS if "--more" in flags else [])
 elif "--gfx" in flags:
     steps = START + GFX
 elif "--long" in flags:

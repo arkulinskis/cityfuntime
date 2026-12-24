@@ -549,15 +549,31 @@ def bake(objs):
         q.hide_render = False
 
 
+# triangles each piece may keep (2026-12-24: a street holds dozens of them, and nobody counts the spokes)
+SLIM = {"lamp": 520, "bench": 900, "hydrant": 700, "bin": 700, "box": 800, "planter_a": 500, "planter_b": 1300, "d_bags": 1300, "d_bikes": 2300, "d_news": 1100, "d_boxplanter": 1700,
+        "d_crates": 1200, "d_meter": 500, "d_bollards": 600, "d_barrier": 500, "d_aframe": 500, "d_cabinet": 600, "da_boxplanter": 400}
+
+
+def slim(o, most):
+    """Collapse the smallest details until `most` triangles are left (the baked colours ride along)."""
+    n = sum(len(f.vertices) - 2 for f in o.data.polygons)
+    if n > most:
+        m = o.modifiers.new("d", "DECIMATE"); m.ratio = most / n
+        bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier="d")
+    print("SLIM", o.name, n, "->", sum(len(f.vertices) - 2 for f in o.data.polygons))
+
+
 def main():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import glb_pack
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [f().join() for f in (lamp, bench, hydrant, bin_, box, pot, plants, manhole) + STREET]
     bake(objs)
+    lo = objs[0].copy(); lo.data = objs[0].data.copy(); lo.name = "lamp_lo"; bpy.context.scene.collection.objects.link(lo); slim(lo, 90)   # the same lamp a block away
     for o in objs:
-        o.data.materials.clear()
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_attributes=True, export_materials="NONE", export_texcoords=False, export_normals=True, export_yup=True, export_animations=False)
-    print("WROTE", OUT, os.path.getsize(OUT) // 1024, "KB")
+        slim(o, SLIM.get(o.name, 10 ** 9))
+    print("WROTE", OUT, glb_pack.write(OUT, {o.name: glb_pack.from_blender(o) for o in objs + [lo]}) // 1024, "KB")
 
 
 if __name__ == "__main__":
