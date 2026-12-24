@@ -31,6 +31,9 @@ window.__colOut = []; window.__colDone = false;
     const src = U.canvas, cv = document.createElement('canvas'); cv.width = 96; cv.height = 60;
     const g = cv.getContext('2d'); g.drawImage(src, src.width * 0.2, src.height * 0.15, src.width * 0.6, src.height * 0.45, 0, 0, 96, 60);
     const px = g.getImageData(0, 0, 96, 60).data; let t = 0, n = 0;
+    // the overall cast first (a silver block is a little blue all over): what counts is colours that differ from it
+    const c = [0, 0, 0]; for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) c[k] += px[i + k];
+    const m = (c[0] + c[1] + c[2]) / 3 || 1; for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * m / (c[k] || 1);
     for (let i = 0; i < px.length; i += 4) { const mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]); if (mx > 20) { t += (mx - mn) / mx; n++; } }
     return n ? t / n : 0;
   }
@@ -56,10 +59,13 @@ window.__colOut = []; window.__colDone = false;
     const lv0 = W.blockColor(0, 0);
     W.cam.pitch = 0.25; W.cam.dist = W.cam.cur = 9; window.CFT_TEST.norender = false; s.clock = 12.5; W.setClock(12.5);   // by day: at night lamps and windows glow warm in grey blocks too
     W.setAura(0);   // the pool of colour round you (2026-12-24) is not the block's
+    // only the city counts: the sky and the haze keep their colour over a grey block since 2026-12-24 (black = left out by satNow)
+    const dome = W.scene.children.find(o => o.renderOrder === 4 && o.material && o.material.uniforms && o.material.uniforms.hzC), bg = W.scene.background, fogC = W.scene.fog.color.getHex(), fq = W.fxq();
+    dome.visible = false; W.scene.background = null; W.fxq(0); W.render(); W.scene.fog.color.setHex(0);
     const grey = satNow();
     W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1;
     const full = satNow();
-    W.setBlockColor(0, 0, lv0); W.skySat = lv0[3]; W.setAura(1); const carried = satNow(); W.setAura(1); window.CFT_TEST.norender = true;
+    W.setBlockColor(0, 0, lv0); W.skySat = lv0[3]; W.setAura(1); const carried = satNow(); dome.visible = true; W.scene.background = bg; W.scene.fog.color.setHex(fogC); W.fxq(fq); window.CFT_TEST.norender = true;
     ok(carried > grey + 0.02, 'you carry colour with you: the street round you is colourful in a grey block (' + carried.toFixed(2) + ')');
     info('rendered saturation: grey block ' + grey.toFixed(3) + ', full colour ' + full.toFixed(3));
     ok(full > grey * 2 + 0.03, 'the rendered city goes grey in a grey block and colourful in a full one (' + grey.toFixed(2) + ' -> ' + full.toFixed(2) + ')');

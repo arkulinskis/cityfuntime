@@ -27,7 +27,7 @@ float gfbm(vec2 p) { return gn2(p) * 0.55 + gn2(p * 2.07 + 13.1) * 0.3 + gn2(p *
 
 // ------------------------------------------------------------------ facades
 const WALL_HEAD = NOISE + `
-uniform float uNight, uDay, uDbg, uTime;
+uniform float uNight, uDay, uDbg, uTime, uFx;
 uniform vec3 uSkyTop, uSkyLow;
 varying vec3 vWA; varying vec3 vWP; varying vec3 vWN; varying vec2 vFU;
 uniform highp sampler2DArray wallTex; uniform highp sampler2DArray wallNrm; uniform float wOn; uniform vec3 wMean[6]; uniform float wScale[6];
@@ -209,28 +209,29 @@ void facade(vec3 base) {
     }
     // peeling paint (2026-12-24, the look round): boards show grey-brown wood, plaster shows its brick; more on some houses,
     // most of it low down and under the floor lines. A lifted edge catches the light.
-    if (st == 4 || st == 2) {
+    float wear = (1.0 - smoothstep(0.05, 0.1, fw)) * step(0.5, uFx);   // too small to see far away: skipped there (and on fxq 0)
+    if (wear > 0.0 && (st == 4 || st == 2)) {
       float old = gh21(vec2(seed, 41.0));
       float pn = gfbm(m * vec2(2.1, 3.4) + seed * 7.0) * 0.55 + gn2(m * vec2(11.0, 19.0) + seed) * 0.33 + 0.16 * (gn2(m * 0.45 + seed * 3.0) - 0.4) + 0.07 * (1.0 - smoothstep(0.3, 2.6, m.y)) + 0.05 * below;
-      float th = 0.72 - 0.1 * old, pk = smoothstep(th, th + 0.018, pn) * step(0.3, old);
-      float lip = smoothstep(th - 0.03, th, pn) * (1.0 - smoothstep(th, th + 0.02, pn)) * step(0.3, old);
+      float th = 0.72 - 0.1 * old, pk = smoothstep(th, th + 0.018, pn) * step(0.3, old) * wear;
+      float lip = smoothstep(th - 0.03, th, pn) * (1.0 - smoothstep(th, th + 0.02, pn)) * step(0.3, old) * wear;
       vec3 under;
       if (st == 4) { float gr = gn2(vec2(m.x * 2.2, m.y * 46.0)); under = mix(vec3(0.34, 0.27, 0.21), vec3(0.56, 0.5, 0.43), gr); }
       else { float v3; float bh = wallH(0, m, v3); under = mix(vec3(0.62, 0.58, 0.52), vec3(0.55, 0.27, 0.2) * v3, bh); }
       alb = mix(alb, under, pk * 0.92); alb *= 1.0 + 0.16 * lip; nt = normalize(nt + vec3(0.0, lip * 0.5 - pk * 0.1, 0.0)); rough = mix(rough, 0.95, pk);
     }
     // rust tears from old fixings (concrete, stone, boards)
-    if (st >= 3) {
+    if (wear > 0.0 && st >= 3) {
       vec2 rc = vec2(floor(m.x / 1.8), floor(m.y / FH)); float rk = gh21(rc + seed * 11.0);
       if (rk > 0.72) { float rx = fract(m.x / 1.8) - 0.5 - (rk - 0.86) * 2.0, ry = fract(m.y / FH);
         float tear = (1.0 - smoothstep(0.0, 0.05 + 0.05 * gn2(vec2(m.x * 20.0, 3.0)), abs(rx))) * smoothstep(0.15, 0.85, ry) * (1.0 - smoothstep(0.85, 0.87, ry));
-        alb = mix(alb, vec3(0.46, 0.22, 0.09), tear * 0.55 * (0.5 + 0.5 * gn2(m * vec2(30.0, 3.0)))); }
+        alb = mix(alb, vec3(0.46, 0.22, 0.09), tear * wear * 0.55 * (0.5 + 0.5 * gn2(m * vec2(30.0, 3.0)))); }
     }
     // moss where the wall stays damp: the joints and hollows of the first metre, a little under each floor band
-    {
+    if (wear > 0.0) {
       float ms = gfbm(m * vec2(1.7, 2.6) + seed * 23.0) + 0.34 * (1.0 - smoothstep(0.05, 1.3, m.y)) + 0.1 * smoothstep(0.92, 1.0, below) - 0.2 * step(0.55, gh21(vec2(seed, 43.0)));
       float hol = 1.0 - smoothstep(0.25, 0.75, dot(wc, vec3(0.3333)) / max(dot(wm, vec3(0.3333)), 0.05) * 0.55);
-      float mo = smoothstep(0.64, 0.86, ms + 0.16 * hol);
+      float mo = smoothstep(0.64, 0.86, ms + 0.16 * hol) * wear;
       alb = mix(alb, mix(vec3(0.16, 0.24, 0.07), vec3(0.4, 0.46, 0.16), gn2(m * 31.0)) * (0.7 + 0.6 * gn2(m * 9.0)), mo * 0.72); rough = mix(rough, 1.0, mo);
     }
   } else if (st != 6) {
@@ -547,7 +548,7 @@ function create(THREE, renderer) {
   linearChunks(THREE, true);
   for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC } });
   const U = X.U = {
-    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
   const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);

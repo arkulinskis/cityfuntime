@@ -177,7 +177,7 @@ function create(opts) {
     auraY += (player.pos.y - auraY) * Math.min(1, dt * 0.8);
     GFX.haze4[0] = q >= 1 ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
     GFX.hazeC[3] = q >= 1 ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
-    GFX.U.uTime.value = skyT % 1000;
+    GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = q >= 1 ? 1 : 0;
     if (POST) {
       POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
       lin(_fc, 1.5, POST.sun.col);
@@ -935,7 +935,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	// freed colour pops: a little richer than the source against the grey (not with the full-colour setting)
 	// silver, not dead grey (2026-12-24): more contrast, cool shadows, bright highlights
 	float cv = clamp(cl, 0.0, 1.0); cv = mix(cl, cv * cv * (3.0 - 2.0 * cv), 0.45);
-	vec3 gy = cv * mix(vec3(0.94, 0.985, 1.08), vec3(1.0), cv);
+	vec3 gy = cv * mix(vec3(0.968, 0.992, 1.04), vec3(1.0), cv);
 	#ifdef CFT_LIN
 	// lamps and lit windows glow warm in a grey block too (2026-12-15): amber light on grey things, never their own paint
 	gy *= mix(vec3(1.0), vec3(1.38, 0.97, 0.5), cftKeep);
@@ -7082,7 +7082,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     [6.5, 0xff8456, 0.56, 0xe8b8c0, 0x6a4c44, 0.7, 1.02, 3.5, 1.1],
     [7.6, 0xffad70, 0.76, 0xdcd4ec, 0x7a6a54, 0.74, 1.05, 2.5, 1.06],
     [9.5, 0xffeccd, 0.84, 0xd3e4ff, 0x7c7464, 0.8, 1.03, 0.8, 1.02],
-    [12.5, 0xfffaf0, 0.88, 0xdde9ff, 0x857d6c, 0.84, 1.08, 0, 0.95],
+    [12.5, 0xffffff, 0.88, 0xdde9ff, 0x857d6c, 0.84, 1.08, 0, 0.95],
     [15.5, 0xffeac0, 0.84, 0xe0e4f2, 0x827a66, 0.82, 1.05, 1.5, 1.02],
     [17.6, 0xffa052, 0.86, 0xe8d4cc, 0x8a7058, 0.9, 1.1, 4, 1.12],
     [18.8, 0xff7a45, 0.6, 0xdcb4ae, 0x745a54, 0.86, 1.1, 3, 1.06],
