@@ -171,6 +171,7 @@ after.png.
 | `--camp` | `camptest.js` (`__campDone` / `__campOut`) | HUD + map size, crazy list + mission cap, the immortal opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world |
 | `--wild` | `wildtest.js` (`__wildDone` / `__wildOut`) | four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, antennas |
 | `--aim` | `aimtest.js` (`__aimDone` / `__aimOut`) | right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, Dex gallery |
+| `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
 | `--stunt` | `stunttest.js` (`__stuntDone` / `__stuntOut`) | courses popping up in a car, boost, ramps, ring of fire, flips, rolls, wipeout, hop, fire alley, Stunts app |
 | `--cine` | `cinetest.js` (`__cineDone` / `__cineOut`) | every mission line voiced, intro as a scene, chapter + title cards, subtitles, skip, phone calls, MISSION COMPLETE, the setting |
 | `--balance` | `balancetest.js` (`__balDone` / `__balOut`) | slot 5 shooter belt + wheel, shooters in town, bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, daylight |
@@ -197,6 +198,7 @@ Screenshot flags (no checks; exit code 1 only if a step failed). Pictures land i
 | `--chaosshots` | `c1-street` … `c9-night` (street, park, dex, toys, sky, jetpack, fight, phone, night) |
 | `--campshots` | `k1-hud`, `k2-opening`, `k3-mega`, `k4-fire`, `k5-secret`, `k6-roof`, `k7-phone` |
 | `--aimshots` | `a1-sight-web`, `a2-web-pull`, `a3-swing-360`, `a4-rainbow-guide`, `a5-dex` |
+| `--fightshots` | attack shapes, side jump, low roll, the wheel, focusing, the quiet minute and the hurricane |
 | `--stuntshots` | `s1-pop-up`, `s2-ring-of-fire`, `s3-backflip`, `s4-mega`, `s5-fire-alley`, `s6-phone` |
 | `--cineshots` | `c0-setup`, `c1-chapter-card`, `c2-title-card`, `c3-close-up`, `c4-over-the-shoulder`, `c5-third-shot`, `c6-setup`, `c6-phone-call`, `c7-setup`, `c7-outro-line`, `c8-mission-complete` |
 | `--boroshots` | `b1-home`, `b2-next`, `b3-next-above`, `b4-third`, `b5-map` |

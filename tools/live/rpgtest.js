@@ -139,7 +139,7 @@ window.__rpgOut = []; window.__rpgDone = false;
 
     // ---------- level up, mission reward choice
     const lv = G.level();
-    G.addXp(G.xpAt(lv + 1) - s.xp + 5, 'quest'); await sleep(100);
+    G.addXp(Math.ceil((G.xpAt(lv + 1) - s.xp + 5) / G.xpMul()), 'quest'); await sleep(100);
     ok(G.level() === lv + 1 && R.points() >= 1, 'level ' + (lv + 1) + ': a new talent point');
     const mis = D.MISSIONS.find(x => x.ch === 3);
     s.rpg.pending = [];

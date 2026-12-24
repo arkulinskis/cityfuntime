@@ -137,7 +137,7 @@ detail near you, lighter stand-ins further away.
 
 **The main character update** (2026-11-17; for people unwinding after a tough day: everyone adores you):
 - **Blocks and parries:** every figment winds up before it strikes (a red ❗ and a ring on the ground that shrinks to its
-  reach and turns gold at the last moment). Hold **G**, the **right mouse button** or **🛡️** to block most of the damage
+  reach and turns gold at the last moment). Hold **G** or **🛡️** to block most of the damage
   (heavy hitters can still break through); block in that last moment for a **PERFECT PARRY**: no damage, the figment reels,
   your next hit is a **COUNTER** (×2.5). Step out of reach to dodge; hits while it recovers are **OPENINGS**; quick hits build
   combos; a little aim assist and lunge. Luck plays a part too (lucky dodges, guard breaks, crits). A bit more Diablo:
@@ -234,7 +234,7 @@ Goose Game, combo ranks like Tony Hawk and Devil May Cry):
 **The campaign update (2026-11-18):** "secrets in the tight gaps between buildings, a redesigned HUD with a map size, limited
 ranged attacks, mega monsters, a campaign that starts in chaos and then calms down, everything jumpable and bouncy, fire,
 extinguishers, water and lightning powers".
-- **The opening:** a new game starts with three minutes on a countdown, a few streets from home, where you **can't die** and
+- **The opening:** a new game flies down to your own street. A quiet minute counts down (with control hints) while the evening falls and a funnel shows over the roofs, then the **hurricane of nonsense** hits: three minutes on a countdown where you **can't die** and
   every figment in town chases you: champions, King Blob, a MEGA figment, fires, a lightning storm, street events one after
   another. When the clock hits zero you wake up at the address you typed, drenched in sweat: cousin Max explains it
   was all a fever dream. Nothing from it is kept (no gear, loot, stickers, achievements or XP): you start at level 1 with $0
@@ -290,6 +290,10 @@ extinguishers, water and lightning powers".
 - Mission Signal Boost; achievements Wall Crawler, Mary Poppins Who?, Too Slow, Five Bars, Conductor.
 
 **The aim update (2026-11-19):**
+- **Attacks you can read (2026-12-24):** every figment has 2 to 4 attacks (47 in all) and draws each one on the ground first. Red: get out of the shape. Blue: jump over it. Violet: roll under it. Only a few attack at once, and right after a miss they are open.
+- **Dodge:** **A / D + Space** is a tucked side jump, with **Shift** a low roll. Nothing touches you in the middle of it.
+- **The wheel:** hold the **middle mouse button** (or **R**) and drag: right for weapons, left for elements and tools. While you focus (right button), **left click** fires the shooter and **middle click** (or R) uses the element or tool.
+- **Street School:** three short missions from Max teach dodging, the wheel and reading the floor.
 - **Right mouse = a sight.** Hold it: the camera slides over your shoulder, a crosshair appears and you face where it points.
   Left click uses the slot you chose with **1–4** (💧 water, 🌩️ lightning, 🧯 extinguisher (hold), 🕸️ web), aimed exactly at
   the crosshair; let go of the right button and left click bonks again. Blocking is **G** / the 🛡️ button only. Ranged

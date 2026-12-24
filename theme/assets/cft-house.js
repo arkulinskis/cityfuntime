@@ -330,7 +330,7 @@ function attach(G, api) {
       W.burst(c.x, W.standAt(c.x, c.z) + 1.2, c.z, '🏠', 8, { spread: 2, up: 4, size: 0.6 });
       if (G.sfx && G.sfx.level) G.sfx.level();
       if (h.kaiju === 1) {
-        U.banner('🏠 THE HOUSE GUN!', 'Key 3 (tools), hold the right mouse button, left click: a building bursts into chunks and puts itself back in a minute. Telekinesis 🌀 comes with it: hold left click to lift a chunk or a figment, let go to throw.', 'done');
+        U.banner('🏠 THE HOUSE GUN!', 'Hold the right mouse button to focus, middle click (or R): a building bursts into chunks and puts itself back in a minute. Telekinesis 🌀 comes with it (middle mouse wheel, left side): hold middle click to lift a chunk or a figment, let go to throw.', 'done');
         A.addTool('house', '🏠 House gun', true); A.addTool('tk', '🌀 Telekinesis');
       } else {
         U.banner('🏠 House gun power ' + Math.min(T.maxPower, h.kaiju) + '!', 'Every round now knocks down ' + Math.min(T.maxPower, h.kaiju) + ' buildings.' + (h.kaiju > T.maxPower ? ' (That\'s its top power.)' : ''), 'done');

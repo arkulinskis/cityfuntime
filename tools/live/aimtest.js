@@ -58,8 +58,8 @@ window.__aimOut = []; window.__aimDone = false;
     A.select('water'); sim(240); key('Digit1');
     ok(A.slot() === 'water' && A.section() === 'elem', 'key 1 chooses the elements (water)');
     s.camp.elem = 5; const w0 = s.camp.elem;
-    sim(2); mouse('mousedown', 0); sim(2);
-    ok(s.camp.elem === w0 - 1, 'left click while aiming uses the chosen element (tokens ' + w0 + ' -> ' + s.camp.elem + ')');
+    sim(2); mouse('mousedown', 1); sim(2);
+    ok(s.camp.elem === w0 - 1, 'middle click while aiming uses the chosen element (tokens ' + w0 + ' -> ' + s.camp.elem + ')');
     ok(W.aimPoint && ['foe', 'wall', 'ground', 'sky'].includes(W.aimPoint.kind), 'the sight knows what it points at (' + (W.aimPoint && W.aimPoint.kind) + ')');
     window.dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
     ok(!A.on() && sight.hidden && !W.aiming, 'letting go of the right button puts the sight away');
@@ -91,7 +91,7 @@ window.__aimOut = []; window.__aimDone = false;
       info('aim point: ' + (W.aimPoint && W.aimPoint.kind) + ' at ' + (W.aimPoint ? Math.round(Math.hypot(W.aimPoint.x - pp.x, W.aimPoint.z - pp.z)) + ' m' : '-'));
       ok(W.aimPoint && W.aimPoint.kind === 'wall' && sight.classList.contains('wall'), 'aimed at a wall in reach: the sight turns green');
       const d0 = Math.hypot(setup.mx - pp.x, setup.mz - pp.z), pulls0 = c('webpulls');
-      mouse('mousedown', 0);
+      mouse('mousedown', 1);
       let maxUp = 0, ended = null; const y0 = pp.y;
       const prevEnd = W.onTetherEnd; W.onTetherEnd = how => { ended = how; prevEnd(how); };
       for (let i = 0; i < 90 && !ended; i++) { sim(1); maxUp = Math.max(maxUp, pp.y - y0); }
@@ -112,7 +112,7 @@ window.__aimOut = []; window.__aimDone = false;
       sim(40); W.player.climb = null;
       // letting go of the right button cuts the web
       W.teleport(setup.sx, setup.sz); sim(5); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(3);
-      A.select('web'); mouse('mousedown', 2); sim(6); A.test.aimTick(); mouse('mousedown', 0);
+      A.select('web'); mouse('mousedown', 2); sim(6); A.test.aimTick(); mouse('mousedown', 1);
       for (let i = 0; i < 5; i++) sim(1);
       const pulling = !!W.tether, dA = Math.hypot(setup.mx - pp.x, setup.mz - pp.z);
       window.dispatchEvent(new MouseEvent('mouseup', { button: 2 })); sim(1);

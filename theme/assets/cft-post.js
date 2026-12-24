@@ -242,7 +242,7 @@ function create(renderer, opts) {
   const halfOK = gl2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
   const P = {
     level: 3,
-    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 1.15 },
+    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 0 }   /* refl 0 = no mirror reflections since 2026-12-24 (speed; set it back to 1.15 for the old look) */,
     info: null,
   };
   const msaa = gl2 ? 4 : 0;

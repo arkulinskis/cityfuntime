@@ -122,7 +122,13 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ perfect dodge -> slow motion + a flurry of free hits
-  W.onDodge = function () { dodgeT = G.rt.t; api.bump('dodgehops'); tip('dodge', '💨 Dodge hop! Do it right before a hit lands (when the ❗ ring turns gold) for a PERFECT DODGE and a flurry of free hits.'); };
+  W.onDodge = function (kind) {
+    dodgeT = G.rt.t; api.bump('dodgehops');
+    if (kind) { // the dodge (2026-12-24, cft-world W.dodge): 'roll' | 'side' | 'back'
+      api.bump(kind === 'roll' ? 'lowrolls' : 'sidejumps'); if (G.sfx && G.sfx.swing) G.sfx.swing();
+      tip('dodge2', kind === 'roll' ? '🌀 A low roll! It goes under violet swings. Right before any hit lands = PERFECT DODGE.' : '🤸 A tucked side jump! Hold Shift for a low roll instead. Right before a hit lands = PERFECT DODGE.');
+      return;
+    } tip('dodge', '💨 Dodge hop! Do it right before a hit lands (when the ❗ ring turns gold) for a PERFECT DODGE and a flurry of free hits.'); };
   function slowmo(secs, k) { G.rt.slowmo = Math.max(G.rt.slowmo || 0, secs); G.rt.slowK = k; }
   X.perfectDodge = function (m) {
     if (G.rt.t - dodgeT > T.dodgeWindow) return false;

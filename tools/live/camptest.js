@@ -79,7 +79,13 @@ window.__campOut = []; window.__campDone = false;
     for (let i = 0; i < 400 && s.camp.intro !== 'run'; i++) await sleep(150);
     for (let i = 0; i < 400 && G.state() !== 'play'; i++) await sleep(150);
     await p0;
-    ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) > 150, 'the opening starts away from home (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m)');
+    ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) < 70 && K.calmBefore() && s.camp.calm > 50, 'the opening starts on your own street (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m from home) with a quiet minute (' + Math.round(s.camp.calm) + ' s)');
+    ok(!G.allow('night') && !G.allow('fire') && !F.monsters.some(m => m.introFoe) && !K.storm, 'nothing dangerous in the quiet minute');
+    await ready(); s.clock = 17.6; for (let i = 0; i < 1500 && s.camp.calm > 14; i++) sim(1);
+    ok(!!K.hurricaneAt() && s.clock > 20 && s.camp.left === 180, 'the evening falls and a funnel shows over the roofs; the three minutes have not started');
+    s.camp.calm = 0.1; sim(8);
+    ok(!K.calmBefore() && !!K.storm && /can't die/i.test(document.querySelector('[data-isub]').textContent), 'then the hurricane of nonsense: chaos on your own street');
+    { const h = K.hurricaneAt(); W.player.vy = 0; h.x = pp.x + 1; h.z = pp.z; h.hitCd = 0; let top = 0; const y0 = pp.y; for (let i = 0; i < 25; i++) { sim(1); top = Math.max(top, pp.y - y0); } ok(top > 4, 'the funnel throws you in the air (' + top.toFixed(1) + ' m)'); }
     ok(G.openMissions().length === 0, 'no missions on the map during the opening');
     ok(!document.querySelector('.cft-intro').hidden && /\d:\d\d/.test(document.querySelector('.cft-intro b').textContent), 'a big countdown shows (' + document.querySelector('.cft-intro b').textContent + ')');
     await ready();
@@ -111,7 +117,7 @@ window.__campOut = []; window.__campDone = false;
     ok(s.xp === 0 && G.level() === 1 && s.money === 0, 'back to level 1 (no XP) with $0 (level ' + G.level() + ', $' + s.money + ')');
     ok(!!s.owned.w_tshirt === before.tshirt && s.equip.weapon !== 'w_tshirt' && (s.rpg.loot || []).length === before.loot && JSON.stringify(s.stickers) === before.stickers && (c('bonks') || 0) === before.bonks,
       'nothing from the dream is kept: weapon, loot, stickers and counters are back to what they were (tshirt ' + !!s.owned.w_tshirt + '/' + before.tshirt + ', weapon ' + s.equip.weapon + ', loot ' + (s.rpg.loot || []).length + '/' + before.loot + ', stickers ' + (JSON.stringify(s.stickers) === before.stickers) + ', bonks ' + c('bonks') + '/' + before.bonks + ')');
-    ok(!F.monsters.some(m => m.introFoe) && !K.storm && document.querySelector('.cft-intro').hidden && Math.abs(s.clock - 8) < 0.5, 'and the world is peaceful: no figments, no storm, a calm morning');
+    ok(!F.monsters.some(m => m.introFoe) && !K.storm && !K.hurricaneAt() && document.querySelector('.cft-intro').hidden && Math.abs(s.clock - 8) < 0.5, 'and the world is peaceful: no figments, no storm, a calm morning');
     for (let i = 0; i < 80 && !document.querySelector('.cft-help'); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) { const o = d.querySelector('[data-k]:not(.lock)'); if (o) o.click(); else d.click(); } }
     ok(!!document.querySelector('.cft-help'), 'then the controls card welcomes you home');
     await ready();

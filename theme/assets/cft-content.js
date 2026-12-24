@@ -405,6 +405,30 @@ M('c1-couch', 1, 'Welcome to the Couch', 'max', 'home', {}, [
   "Follow the gold arrow over your head. It always points to what you're looking for.",
 ], [{ do: 'collect', what: 'coin', n: 5, text: 'Collect 5 coins 🪙' }],
 ['See? The city pays you just for walking around. Keep your eyes open: books, roses, dumbbells... it all makes you better at something.'], { money: 20, xp: 30 });
+// Street school (2026-12-24, the user: "there should be some missions explaining the controls"): one at a time, from Max,
+// right after the couch. Every step counts something you do, on a keyboard and mouse or on a phone.
+M('c1-dodge', 1, 'Street School: Dodge', 'max', 'home', { m: ['c1-couch'] }, [
+  'You have the reflexes of a parked car. No offence. This city throws things at people, so today you learn to NOT BE THERE.',
+  'Hold left or right and jump: you tuck up into a ball and hop sideways. Do it with Shift held and you roll low along the ground instead.',
+  'Nothing can touch you in the middle of it. I once dodged an entire birthday party.',
+], [{ do: 'count', key: 'sidejumps', n: 3, text: 'Side jump: hold A or D and press Space (phone: push sideways + ⤒)' },
+  { do: 'count', key: 'lowrolls', n: 3, text: 'Low roll: hold Shift and A or D, press Space (phone: push all the way sideways + ⤒)' }],
+['Look at you, a tumbleweed with goals! Next lesson: hands. You have two, and we are going to use both.'], { xp: 60, money: 10 });
+M('c1-wheel', 1, 'Street School: Both Hands', 'max', 'home', { m: ['c1-dodge'], gear: 'w_straw' }, [
+  'Here, take my spitball straw. It is a family heirloom. Now: hold the MIDDLE mouse button and a wheel opens. Drag right for weapons, left for elements and tools, let go to take one.',
+  'Then hold the RIGHT button to focus. LEFT click fires the shooter, MIDDLE click uses the thing from the left side. At the same time! Like a very confused octopus.',
+  'Take the web grapple from the left side and try it on a wall. No middle button? The R key does the same.',
+], [{ do: 'count', key: 'wheelpicks', n: 2, text: 'Pick 2 things from the wheel: hold middle mouse (or R) and drag (phone: tap a thing above the hotbar)' },
+  { do: 'count', key: 'aimshots', n: 4, text: 'Hold right mouse and left click: shoot 4 times (phone: tap your shooter)' },
+  { do: 'count', key: 'webpulls', n: 1, text: 'Choose the web 🕸️, hold right mouse, middle click (or R) at a wall' }],
+['You stuck yourself to a building on purpose! Mom would be so confused. One more lesson, and it is the important one.'], { xp: 80, money: 15 });
+M('c1-floor', 1, 'Street School: Read the Floor', 'max', 'home', { m: ['c1-wheel'] }, [
+  'Okay, the wobbly things. The figments. They always draw where they are going to hit. It is very polite of them, really.',
+  'RED on the ground: get out of the shape, or dodge as it lands. BLUE is a wave: jump over it. VIOLET is a swing at your head: roll under it.',
+  'And right after they miss, they stand there feeling silly. That is when you bonk.',
+], [{ do: 'count', key: 'teledodges', n: 4, text: 'Dodge 4 marked attacks: get out of the shape before it lands' },
+  { do: 'count', key: 'bonks', n: 3, text: 'Bonk 3 figments (right after they miss is best)' }],
+['And that is the whole course! You graduate. There is no certificate, I ran out of napkins. Go get them, cuz.'], { xp: 120, money: 25, stats: { fit: 0.5 } });
 M('c1-coffee', 1, 'Fuel Up', 'max', 'home', { m: ['c1-couch'] }, [
   "You look tired. Running around takes energy, see that ⚡ bar? When it's empty you can't sprint.",
   'Go to {place} and grab a coffee. Tell them Max sent you. Actually, maybe don\'t, I owe them money.',
@@ -1791,6 +1815,8 @@ S('s-mega', 'Send It', 'kai', 'park', { m: ['s-stunts'], lvl: 4 }, ['Kai: Okay, 
 // total chaos, then home to a peaceful world, 1 mission, then 3, never more than 5; the world starts calm and every mission
 // adds a crazy thing; everything jumpable and bouncy; fire and extinguishers; water and lightning powers."
 D.CAMPAIGN = {
+  CALM_SECS: 60,                  // 2026-12-24: a quiet minute on your own street first, counting down to the hurricane
+  CALM_CLOCK: [17.6, 21.8],       // the evening passes in that minute (game hours)
   INTRO_SECS: 180,                // the opening: three immortal minutes (was 5 until 2026-11-24) of everything chasing you
   CAP: [1, 3, 5],                 // missions on the map after 0 / 1 / 2+ missions done (never more than the last)
   // the crazy list: every story or side mission you finish switches on the next one (the world starts calm)
@@ -1884,6 +1910,82 @@ S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Ma
 // ======================================================== D.TUNE: the knobs (2026-11-17)
 // Every balance number a play-test note is likely to touch lives here: change it here, not in the engine files.
 // (Speeds of you and your rides: D.WALK / D.VEHICLES above. Prices: D.ITEMS. Monster stats: D.MONSTERS.)
+// ------------------------------------------------------------------------------------------------ attack patterns (cft-moves.js)
+// 2026-12-24. kinds: which attacks each figment knows (no more than one at a time, not the same twice in a row).
+// list: t = the type (charge | leap | lob | spin | cone | sweep | rays | stamp | blink | burrow), d [min, max] distance it is
+// used from, tell = seconds of warning, mul = x the figment's usual hit, hue = 'jump' (blue: jump it) | 'roll' (violet: roll
+// under it) | nothing (red: get out), push = how hard it throws you (m/s), n = times in a row, rest = seconds it is open
+// afterwards. The rest is per type: r radius, len / w lane, arc degrees, speed, shots / fly / arc / goo (bombs), R / v (waves).
+D.MOVES = {
+  tokens: [2, 4],        // how many attack you at once: normally, in the opening dream
+  rest: [1.4, 3.2],      // seconds between two patterns of the same figment
+  heavy: ['pigeon', 'blob', 'cart', 'worm', 'gargoyle', 'brute'],   // these aren't interrupted by ordinary bonks
+  kinds: {
+    slime: ['hop', 'goo'], cone: ['skid', 'conespin', 'conerain'], bin: ['trash', 'lidrush', 'stink'], sock: ['boo', 'sockwhip', 'spook'],
+    pigeon: ['bigdive', 'gust', 'crumbs'], blob: ['kingslam', 'royalgoo', 'kingstamp'], goose: ['gooserun', 'honk', 'wingbeat'],
+    rat: ['pounce', 'ratzig'], raccoon: ['snatch', 'canthrow', 'tailsweep'], wisp: ['boo', 'static', 'orbitlow'],
+    cart: ['bigcharge', 'cartspin', 'coins'], spider: ['webshot', 'spiderleap', 'legs'], worm: ['burrow', 'wormwave', 'wormspit'],
+    gargoyle: ['bigdive', 'stonebreath', 'wingsweep'], brute: ['bricks', 'quake', 'fistlane', 'backhand'],
+    spitter: ['bigspit', 'hop'], tomato: ['salsa', 'hop'], gull: ['dive'], wifi: ['deadzone', 'pingstar'],
+    other: ['pounce', 'hop'],
+  },
+  list: {
+    // small ones: short, quick, easy to read
+    hop: { t: 'leap', d: [2.5, 9], tell: 0.75, r: 1.9, air: 0.5, h: 2.6, mul: 1, rest: 1.1, say: ['Bloop!', 'Hup!'] },
+    goo: { t: 'lob', d: [4, 14], tell: 0.5, shots: 2, r: 1.7, fly: 0.95, arc: 4, e: '🟢', boom: '💚', goo: 4, mul: 0.7 },
+    skid: { t: 'charge', d: [3, 11], tell: 0.75, len: 12, speed: 17, mul: 1.1, push: 7, rest: 1.1 },
+    conespin: { t: 'spin', d: [0, 5], tell: 0.65, r: 1.5, speed: 6.2, secs: 2.2, mul: 0.8, push: 6 },
+    conerain: { t: 'lob', d: [5, 15], tell: 0.55, shots: 4, spread: 3.2, r: 1.5, fly: 1.0, arc: 8, e: '🚧', mul: 0.8 },
+    trash: { t: 'lob', d: [4, 15], tell: 0.5, shots: 3, spread: 2.6, r: 1.7, fly: 0.95, arc: 5, e: '🗑️', boom: '🍌', mul: 0.8, say: ['Take out the trash!', 'Special delivery!'] },
+    lidrush: { t: 'charge', d: [3, 10], tell: 0.8, len: 10, speed: 14, n: 2, mul: 1, push: 6 },
+    stink: { t: 'cone', d: [0, 5], tell: 0.8, r: 5, arc: 80, e: '🤢', mul: 0.8, rest: 1.2 },
+    boo: { t: 'blink', d: [3, 14], tell: 0.6, after: 0.8, r: 2.0, mul: 1.1, rest: 1.2 },
+    sockwhip: { t: 'rays', d: [2, 8], tell: 0.8, rays: 1, len: 8.5, w: 1.6, e: '🧦', mul: 0.9 },
+    spook: { t: 'sweep', d: [0, 4], tell: 0.95, r: 3.4, hue: 'roll', e: '👻', mul: 1 },
+    pounce: { t: 'leap', d: [2.5, 8], tell: 0.55, r: 1.4, air: 0.36, h: 1.6, n: 2, again: 0.8, mul: 0.8, rest: 0.9 },
+    ratzig: { t: 'charge', d: [2, 9], tell: 0.5, len: 7, speed: 18, n: 3, again: 0.75, mul: 0.7, push: 3 },
+    snatch: { t: 'charge', d: [3, 11], tell: 0.7, len: 12, speed: 18, mul: 0.7, steal: true, push: 4, say: ['Yoink!', 'Mine!'] },
+    canthrow: { t: 'lob', d: [5, 15], tell: 0.5, shots: 2, r: 1.6, fly: 0.85, arc: 4, e: '🥫', mul: 0.8 },
+    tailsweep: { t: 'sweep', d: [0, 4], tell: 0.85, r: 2.9, hue: 'jump', e: '🌀', mul: 0.8 },
+    static: { t: 'rays', d: [3, 12], tell: 0.9, rays: 3, gapA: 0.42, len: 12, w: 1.2, e: '⚡', mul: 1 },
+    orbitlow: { t: 'sweep', d: [0, 5], tell: 0.95, r: 3.8, hue: 'roll', e: '✨', mul: 1 },
+    // the goose is a menace
+    gooserun: { t: 'charge', d: [2, 13], tell: 0.6, len: 10, speed: 19, n: 3, again: 0.7, mul: 0.9, push: 5, say: ['HONK!'] },
+    honk: { t: 'cone', d: [0, 7], tell: 0.75, r: 7, arc: 60, e: '📢', snd: 'honk', mul: 0.5, push: 13, say: ['HOOOONK!'] },
+    wingbeat: { t: 'sweep', d: [0, 3.5], tell: 0.8, r: 2.8, hue: 'roll', e: '🪶', mul: 0.9 },
+    // webs and wires
+    webshot: { t: 'rays', d: [4, 13], tell: 0.7, rays: 1, len: 14, w: 1.5, e: '🕸️', mul: 0.4, root: 1.5, rest: 0.5 },
+    spiderleap: { t: 'leap', d: [3, 11], tell: 0.7, r: 2.1, air: 0.45, h: 4, mul: 1.1 },
+    legs: { t: 'rays', d: [0, 6], tell: 1.0, rays: 8, star: true, gapA: 0.7854, len: 6, w: 0.9, e: '💥', mul: 1 },
+    // big ones: slower, wider, they hurt
+    bigdive: { t: 'leap', d: [2, 14], tell: 0.6, r: 2.8, air: 0.5, hang: 1.0, h: 9, wave: 7, v: 9, mul: 1.3, rest: 1.6 },
+    gust: { t: 'cone', d: [0, 8], tell: 0.95, r: 7.5, arc: 95, e: '💨', mul: 0.6, push: 15 },
+    crumbs: { t: 'lob', d: [4, 16], tell: 0.6, shots: 5, spread: 4, gap: 0.12, r: 1.7, fly: 1.05, arc: 7, e: '🥖', mul: 0.7 },
+    bigcharge: { t: 'charge', d: [4, 16], tell: 1.0, len: 18, w: 1.8, speed: 21, mul: 1.4, push: 12, rest: 1.5 },
+    cartspin: { t: 'spin', d: [0, 6], tell: 0.8, r: 2.0, speed: 6.4, secs: 2.8, mul: 0.9, push: 9 },
+    coins: { t: 'rays', d: [3, 11], tell: 0.9, rays: 5, gapA: 0.34, len: 11, w: 1.0, e: '🪙', mul: 0.8 },
+    burrow: { t: 'burrow', d: [2, 16], tell: 0.7, r: 2.4, speed: 7.4, secs: 2.4, mul: 1.4, push: 12, rest: 1.7 },
+    wormwave: { t: 'stamp', d: [0, 9], tell: 0.9, hue: 'jump', R: 12, v: 8.5, n: 2, again: 0.8, mul: 1, rest: 1.3 },
+    wormspit: { t: 'lob', d: [5, 16], tell: 0.6, shots: 3, spread: 3, r: 1.9, fly: 1.0, arc: 6, e: '🟤', goo: 4, mul: 0.8 },
+    stonebreath: { t: 'cone', d: [0, 9], tell: 1.05, r: 9, arc: 50, e: '🪨', mul: 1.2, rest: 1.4 },
+    wingsweep: { t: 'sweep', d: [0, 6], tell: 1.0, r: 4.6, hue: 'roll', e: '🪶', mul: 1.1, rest: 1.2 },
+    bricks: { t: 'lob', d: [5, 18], tell: 0.7, shots: 3, spread: 3.6, r: 2.2, fly: 1.1, arc: 7, e: '🧱', mul: 1, push: 6 },
+    quake: { t: 'leap', d: [2, 9], tell: 1.0, r: 2.8, air: 0.6, h: 2.8, wave: 10, v: 8.5, mul: 1.2, rest: 1.7 },
+    fistlane: { t: 'rays', d: [0, 10], tell: 0.95, rays: 1, len: 10, w: 2.6, e: '💥', mul: 1.3, push: 9, rest: 1.3 },
+    backhand: { t: 'sweep', d: [0, 5], tell: 0.9, r: 3.6, hue: 'roll', e: '✊', mul: 1.1, push: 8, rest: 1.2 },
+    // the shooters' specials, and one for the flyers
+    bigspit: { t: 'lob', d: [4, 15], tell: 0.5, shots: 3, spread: 2.4, r: 1.6, fly: 0.9, arc: 4, e: '🤢', goo: 3.5, mul: 0.8 },
+    salsa: { t: 'lob', d: [4, 18], tell: 0.6, shots: 5, spread: 3.6, gap: 0.1, r: 1.5, fly: 1.0, arc: 7, e: '🍅', mul: 0.7 },
+    dive: { t: 'leap', d: [2, 12], tell: 0.7, r: 1.7, air: 0.4, h: 1, mul: 1, steal: true, rest: 1.3, say: ['SKRAAA!'] },
+    deadzone: { t: 'cone', d: [2, 11], tell: 0.95, r: 11, arc: 42, e: '📶', mul: 1 },
+    pingstar: { t: 'rays', d: [0, 9], tell: 1.0, rays: 6, star: true, gapA: 1.0472, len: 9, w: 1.1, e: '📶', mul: 1 },
+    // King Blob
+    kingslam: { t: 'leap', d: [3, 16], tell: 0.8, r: 3.6, air: 0.7, hang: 0.7, h: 8, wave: 13, v: 9, mul: 1.3, rest: 1.8, say: ['BOW!'] },
+    royalgoo: { t: 'lob', d: [4, 20], tell: 0.7, shots: 6, spread: 4.5, gap: 0.1, r: 2.1, fly: 1.15, arc: 8, e: '🟣', goo: 5, mul: 0.8, say: ['Have some JAM!'] },
+    kingstamp: { t: 'stamp', d: [0, 12], tell: 0.9, hue: 'jump', R: 15, v: 9, n: 3, again: 0.6, mul: 0.9, rest: 1.8, say: ['DANCE!'] },
+  },
+};
+
 D.TUNE = {
   combat: {                       // cft-fun.js: wind-up, block, parry (also read as D.COMBAT)
     wind: [0.55, 1.05],           // seconds a figment winds up before it strikes (random in this range)
@@ -1914,6 +2016,7 @@ D.TUNE = {
     champHp: 2.5, champAtk: 1.4, champXp: 2.5, champSize: 1.15,   // a champion (blue name tag) vs an ordinary figment
   },
   player: {                       // you, level by level (2026-11-21: tunable from Admin > Balance)
+    xpGain: 0.5,                  // all XP is multiplied by this (2026-12-24, the user: "slow down leveling up by about 50% so it is more impactful")
     xpBase: 60, xpExp: 1.8,       // XP needed to reach level L = xpBase x (L - 1) ^ xpExp (the server's leaderboard uses the published values too)
     hpBase: 60, hpPerLevel: 8, hpPerFit: 3,   // max health = hpBase + hpPerLevel x level + hpPerFit x Fitness (+ gear, outposts)
     dmgPerLevel: 0.15,            // your hits grow by this share per level (x weapon damage)

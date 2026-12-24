@@ -234,7 +234,7 @@ function mount(root, opts) {
   G.relMul = () => 1 + stat('charm') * 0.03;
   G.happyMul = () => 0.8 + save.happy / 250;
   G.incomeMul = id => (1 + stat('smarts') * 0.02) * G.happyMul() * (1 + setBonus('income') + (isFriend('priya') ? 0.1 : 0) + (isFriend('tomas') && FOOD_BIZ.has(id) ? 0.15 : 0) + (G.rpg ? G.rpg.bonus('income') : 0));
-  G.xpMul = () => 1 + stat('smarts') * 0.01 + setBonus('xp') + (isFriend('okafor') ? 0.1 : 0);
+  G.xpMul = () => (1 + stat('smarts') * 0.01 + setBonus('xp') + (isFriend('okafor') ? 0.1 : 0)) * D.TUNE.player.xpGain;   // xpGain 0.5: levels come half as fast (2026-12-24)
   G.foodMul = () => 1 + setBonus('food') + (isFriend('benny') ? 0.2 : 0);
   G.priceOf = id => {
     const it = D.ITEMS[id];
@@ -253,6 +253,7 @@ function mount(root, opts) {
     if (G.hero) m *= G.hero.speedMul();  // main character mode
     if (G.chaos) m *= G.chaos.speedMul();  // lag spikes, gliding
     if (G.wild) m *= G.wild.speedMul();   // out of stamina: a slow walk
+    if (G.moves) m *= G.moves.speedMul();   // goo puddles, a web round your feet
     return m;
   }
   G.happyTarget = function () {
@@ -476,7 +477,25 @@ function mount(root, opts) {
   }
   G.hilltop = hilltop;
   // Target spec -> {lat, lon, name, kind}
-  function resolveTarget(spec, m, step) {
+  function resolveTarget(spec, m, step) { return freeSpot(resolveTarget0(spec, m, step)); }
+  // Every mission place must be somewhere you can walk to (2026-12-24, the user: "gets stuck inside the building ...
+  // making it inaccessible"): a target inside a footprint moves to the nearest street, once that street is loaded.
+  function freeSpot(t) {
+    if (!t || !W || t.free) return t;
+    const q = xz(t);
+    if (W.clearAt(q.x, q.z, 0.4)) return t;
+    const w = W.nearestWalk(q.x, q.z, 90) || W.nearestWalk(q.x, q.z, 250);
+    if (w) Object.assign(t, ll(w.x, w.z));
+    return t;
+  }
+  G.freeSpot = freeSpot;
+  // the ones already running (older saves, or buildings that loaded later)
+  function freeTargets() {
+    for (const id of G.openMissions()) { const m = getM(id), sp = m && save.spots[m.giver + '@' + m.at]; if (sp) freeSpot(sp); }   // and the people with a mission for you
+    for (const id of G.activeMissions()) { const ms = save.m[id]; if (ms.tg && ms.tg.lat != null) { const a = ms.tg.lat, b = ms.tg.lon; freeSpot(ms.tg); if (a !== ms.tg.lat || b !== ms.tg.lon) { rt.goalDirty = true; dirty(); } } }
+  }
+  G.freeTargets = freeTargets;
+  function resolveTarget0(spec, m, step) {
     const p = P();
     const mk = (x, z, name, kind) => Object.assign(ll(x, z), { name, kind });
     if (spec === 'hilltop') { const t = hilltop(); if (t) return Object.assign({}, t); spec = 'park'; }
@@ -526,7 +545,7 @@ function mount(root, opts) {
       const p = P();
       const pl = findPlace(at, p.x, p.z, { min: 20, max: 900 });
       const a = ll(pl.pin.x, pl.pin.z);
-      save.spots[key] = { lat: a.lat, lon: a.lon, name: pl.name, kind: at };
+      save.spots[key] = freeSpot({ lat: a.lat, lon: a.lon, name: pl.name, kind: at });
       dirty();
     }
     return save.spots[key];
@@ -535,8 +554,11 @@ function mount(root, opts) {
   function homeSpot() {
     if (!rt.homeXZ || rt.homeKey !== save.apt.lat + ',' + save.apt.lon) {
       const a = xz(save.apt);
-      const w = W.nearestWalk(a.x, a.z, 80) || a;
-      rt.homeXZ = { x: w.x, z: w.z, bx: a.x, bz: a.z }; rt.homeKey = save.apt.lat + ',' + save.apt.lon;
+      // in front of the house, on the street. While its streets aren't loaded there is no answer: keep asking (the raw
+      // address, the middle of the house, used to be remembered for good: Max stood inside the building; 2026-12-24)
+      const w = W.nearestWalk(a.x, a.z, 80, true) || W.nearestWalk(a.x, a.z, 160);
+      rt.homeXZ = { x: w ? w.x : a.x, z: w ? w.z : a.z, bx: a.x, bz: a.z };
+      if (w) rt.homeKey = save.apt.lat + ',' + save.apt.lon;
     }
     return rt.homeXZ;
   }
@@ -563,6 +585,7 @@ function mount(root, opts) {
     save.m[id] = { s: 'active', st: 0, d: save.day };
     if (!save.track || !save.m[save.track] || save.m[save.track].s !== 'active') save.track = id;
     log('Started: ' + m.title, '📜');
+    if (m.req && m.req.gear && G.aim && !G.aim.guns().length) G.aim.addGun(m.req.gear, 'found');   // a lesson about shooting starts with a shooter
     beginStep(id);
     dirty();
   }
@@ -1235,7 +1258,7 @@ function mount(root, opts) {
     if (pk.sticker) { addSticker(); G.sfx.pick(); }
     if (pk.happy) addHappy(pk.happy);
     if (pk.camp && G.camp) G.camp.collect(k);  // ammo crates, water and lightning orbs, extinguishers (cft-camp.js)
-    if (!pk.xp) save.xp += 1;
+    if (!pk.xp && Math.random() < D.TUNE.player.xpGain) save.xp += 1;
     dirty();
   }
 
@@ -1282,6 +1305,7 @@ function mount(root, opts) {
     const p = P();
     if (rt.actorTimer <= 0) {
       rt.actorTimer = 1;
+      freeTargets();
       const spots = actorSpots();
       rt.spots = spots;
       for (const [key, a] of rt.actors) {
@@ -2183,7 +2207,7 @@ function mount(root, opts) {
     for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (Math.hypot(q.x - p.x, q.z - p.z) < 8) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
     // home
     const h = homeSpot();
-    if (Math.hypot(h.x - p.x, h.z - p.z) < 8) return { t: '🏠 Home', fn: () => U.homePanel() };
+    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < 8) return { t: '🏠 Home', fn: () => U.homePanel() };
     // a parked car you're touching: borrow it (GTA-style; cft-hero.js)
     const onFootNow = W.ride().mode === 'foot';
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);
@@ -2387,6 +2411,7 @@ function mount(root, opts) {
     if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
+    if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
@@ -2489,6 +2514,7 @@ function mount(root, opts) {
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
+    if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
@@ -2515,6 +2541,7 @@ function mount(root, opts) {
       U.loading('Warming up the city...');
       const extra = [];
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
+      if (G.moves) extra.push(G.moves.sample());
       if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
       const ms = await W.warmUp(extra, 9000);
@@ -2557,6 +2584,7 @@ function mount(root, opts) {
       alive = false;
       window.removeEventListener('storage', onBalance);
       if (window.ArkMusic) window.ArkMusic.stop();
+      if (G.moves) G.moves.destroy();
       if (G.fun) G.fun.destroy();
       if (G.rpg) G.rpg.destroy();
       if (G.hero) G.hero.destroy();

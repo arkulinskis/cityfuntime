@@ -498,7 +498,7 @@ crazy thing. Everything jumpable and bouncy. Fire and extinguishers. Water power
   opening shows none.
 - **`G.storyOn()`** replaces the "c1-couch done" check (`onStory`) in cft-fun / cft-chaos / cft-hero: also true in the opening.
 - **The opening:** `startWorld` calls `G.camp.startIntro()` when `introPending()` (the harness URL `nointro=1` skips it):
-  `G.travel(spot 220-360 m from home, message)`, clock 21.8, `cft-panic` class, the countdown `.cft-intro`, a storm for the
+  (since 2026-12-24 on your own street after a quiet minute, see "The fight round")   `G.travel(spot 220-360 m from home, message)`, clock 21.8, `cft-panic` class, the countdown `.cft-intro`, a storm for the
   whole opening. `introTick`: figments with `{aggro: 999, event, introFoe: true}` (14 / low 8), champion packs, King Blob, a
   MEGA at ~75 s (one third health, no rewards), an event every 22 s, fires, panic ticker lines. `F.hurt` returns 0 while
   `G.camp.immortal()` (`K.shrug` pops IMMORTAL!). Ammo and powers are free (∞). `endIntro`: clears everything, travels to `save.home`
@@ -647,6 +647,23 @@ loaded before cft-world.js (cft-kit.js `ALL`, harness.py `ENGINE`, a `cft-asset`
 - **Not verified on a real GPU:** frame rate with MeshStandard everywhere + post + facade shader (software WebGL only). If a
   real machine stutters: the watchdog drops AO then post by itself; next steps are `W.post.params.ao = 0`, a lower
   `setPixelRatio` cap, or `ENV_K`. Phones (auto = low quality) only get the models.
+
+## The fight round (cft-moves.js, the wheel, the opening on your street, 2026-12-24)
+
+The user: snappy beats fidelity; every figment needs several attacks that show where they land; dodging is the answer.
+
+- **Attacks:** `G.moves` (docs/dev/modules/cft-moves.md), data `D.MOVES`. The old `F.windUp` / `F.strike` close hit is the filler.
+  `F.takeHit(m, {mul, steal, far})` is the way for a pattern to hit you.
+- **Dodge:** A / D (or the stick) + Space = `W.dodge` side jump; with Shift (stick pushed all the way) a low roll; S + Space hops
+  back when `W.threat()`. `W.iframe()` = untouchable. Counters `sidejumps`, `lowrolls` (`rolls` is the car's barrel roll).
+- **Controls:** left = bonk; hold right = focus: left `A.fire` (shooter), middle or R `A.useOff` (element or tool, `A.off()`);
+  middle or R without focus = `A.wheel` (right weapons, left elements + tools, one side per drag). Keys 1-3 still work.
+- **Opening:** no travel any more: `flyDown`, `c.calm` = `D.CAMPAIGN.CALM_SECS` on your own street (`K.calmBefore()`, only harmless
+  things allowed), then `hurricane()` and the three minutes. The dream is in full colour, the city you wake up in is grey.
+- **Street School:** `c1-dodge` -> `c1-wheel` (`req.gear` lends a shooter on accept) -> `c1-floor`.
+- **XP** x `D.TUNE.player.xpGain`; **reflections** off (`params.refl` 0 in cft-post, `gPudK` 0 in cft-world).
+- **Home spot:** `G.homeSpot` is only remembered once its street is loaded; `G.freeSpot` moves targets out of buildings.
+- **Tests:** `--moves`, `--fightshots`. Not verified: feel with a real mouse, a real phone.
 
 ## The aim update (cft-aim.js + aim camera / web tether / reach arcs / guides in cft-world.js, 2026-11-19)
 

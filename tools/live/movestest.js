@@ -1,0 +1,129 @@
+// The fight round (2026-12-24), run inside the game page by tools/live/game_test.py (--moves, and in the full run): the
+// dodge (side jump, low roll, nothing touches you), every attack pattern (draws its shape, lands on you when you stand
+// still, misses when you step out, jump or roll), turns between attackers, poise, the middle-mouse wheel, both hands while
+// focusing, half XP, and mission givers you can walk to. Results in window.__movesOut, done flag window.__movesDone.
+window.__movesOut = []; window.__movesDone = false;
+(async () => {
+  const out = window.__movesOut, T0 = Date.now();
+  const ok = (c, m) => out.push((c ? 'PASS ' : 'FAIL ') + m + '  [' + Math.round((Date.now() - T0) / 1000) + 's]');
+  const info = m => out.push('INFO ' + m);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const G = window.__cft, W = G.W, U = G.ui, s = G.save, D = G.D, F = G.fun, A = G.aim, M = G.moves, L = D.MOVES.list;
+  const sim = n => G.stepSim(n);
+  window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { norender: true, calm: true, noLuck: true, outposts: false, moves: true });
+  delete window.CFT_TEST.campaign;
+  const pp = W.player.pos, c = k => s.counters[k] || 0;
+  const clear = () => { M.clearAll(); for (const m of F.monsters.slice()) F.removeMonster(m); };
+  const mouse = (type, button) => (type === 'mouseup' ? window : U.canvas).dispatchEvent(new MouseEvent(type, { button, bubbles: true, cancelable: true }));
+  const key = (type, code) => document.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+  try {
+    U.closeAll(); G.rt.busy = false; W.controls.enabled = true;
+    ok(!!M && M.types.length >= 9, 'the attack module is attached, ' + (M ? M.types.length : 0) + ' types of attack');
+    for (const id of G.activeMissions()) G.abandon(id);
+    s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 12;
+    const home = G.homeSpot();
+    // an open bit of street, so nothing charges into a wall
+    const free = (x, z, r) => { for (let a = 0; a < 6.28; a += 0.4) for (let d = 1; d <= r; d += 1.5) if (!W.clearAt(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.6)) return false; return true; };
+    let sp = null; for (let i = 0; i < 1500 && !sp; i++) { const q = W.randomWalkSpot(home.x, home.z, 30, 400); if (q && free(q.x, q.z, i < 900 ? 11 : 6)) sp = q; }
+    ok(!!sp, 'an open spot to fight on'); if (!sp) sp = home;
+    const back = () => { W.teleport(sp.x, sp.z, 0); W.player.vel.x = W.player.vel.z = W.player.vy = 0; W.player.dodge = null; W.player.dodgeCd = 0; W.input.jump = false; if (s.fun) s.fun.hp = F.maxHp(); s.rpg.x = s.rpg.x; sim(4); };
+    back();
+
+    // ---------- the data
+    const kinds = Object.keys(D.MONSTERS).concat(['spitter', 'tomato', 'gull', 'wifi']);
+    const thin = kinds.filter(k => !(D.MOVES.kinds[k] || []).length || (k !== 'gull' && D.MOVES.kinds[k].length < 2));
+    ok(!thin.length, 'every figment has several attacks' + (thin.length ? ': not ' + thin.join(', ') : ''));
+    const bad = Object.entries(D.MOVES.kinds).flatMap(([k, l]) => l.filter(id => !L[id] || !M.types.includes(L[id].t)).map(id => k + '/' + id));
+    ok(!bad.length, 'every attack exists' + (bad.length ? ': not ' + bad.join(', ') : ''));
+
+    // ---------- the dodge
+    const dodge = (side, low) => { back(); const x = pp.x, z = pp.z; W.cam.yaw = 0; const sj = c('sidejumps'), lr = c('lowrolls'); W.input.r = side > 0 ? 1 : 0; W.input.l = side < 0 ? 1 : 0; W.input.sprint = low; W.input.jump = true; sim(1); const g = W.dodging(), roll = g && g.roll; let top = 0; const hp = F.hp(); const hurt = F.hurt(20); const hp1 = F.hp(); for (let i = 0; i < 24; i++) { sim(1); top = Math.max(top, pp.y - W.standAt(pp.x, pp.z)); } W.input.r = W.input.l = 0; W.input.sprint = false; sim(4); return { g: !!g, roll, dx: pp.x - x, dz: pp.z - z, top, safe: hp1 === hp && !hurt, sj: c('sidejumps') - sj, lr: c('lowrolls') - lr }; };
+    const a = dodge(1, false), b = dodge(-1, true);
+    ok(a.g && !a.roll && a.dx > 3 && a.top > 0.6 && a.sj === 1, 'D + Space: a side jump to the right (' + a.dx.toFixed(1) + ' m, ' + a.top.toFixed(1) + ' m up)');
+    ok(b.g && b.roll && b.dx < -3 && b.top < 0.4 && b.lr === 1, 'Shift + A + Space: a low roll to the left (' + b.dx.toFixed(1) + ' m, ' + b.top.toFixed(1) + ' m up)');
+    ok(a.safe && b.safe, 'nothing hurts you in the middle of a dodge');
+
+    // ---------- every attack: stand still = it reaches you; get out of the way = it doesn't
+    const kindOf = id => Object.keys(D.MOVES.kinds).find(k => D.MOVES.kinds[k].includes(id) && (D.MONSTERS[k] || (D.CHAOS.SHOOTERS || []).some(q => q.id === k)));
+    const hidden = new Set(), still = [], unseen = [], unsafe = [], stuck = [], noKind = [];
+    for (const id of Object.keys(L)) {
+      const K = L[id], kind = kindOf(id) || 'slime'; if (!kindOf(id)) noKind.push(id);
+      for (const run of ['still', 'away']) {
+        clear(); back(); M.mercy = 0;
+        const d = Math.min(K.d[1], Math.max(K.d[0], K.t === 'cone' || K.t === 'sweep' || K.t === 'rays' || K.t === 'spin' ? K.d[1] * 0.45 : 5)), m = F.spawnMonster(kind, sp.x, sp.z - d, { hp: 9999 });
+        if (!m) { still.push(id + ' (no spawn)'); continue; }
+        m.aggro = 999; m.mcd = 99; m.x = sp.x; m.z = sp.z - Math.max(d, 1.4); m.obj.position.set(m.x, m.obj.position.y, m.z); sim(1); m.stun = 0; m.wind = 0; m.recover = 0;
+        const hp0 = F.hp(); let saw = 0, t = 0, low = hp0;
+        M.force(m, id);
+        for (; t < 330; t++) {
+          // the figment's plain close hit isn't what we test
+          if (!m.mv) { m.mcd = 99; m.recover = 9; }
+          if (M.teles.some(q => !q.mesh.visible || q.mesh.parent !== W.scene)) hidden.add(id);
+          if (run === 'still') { if (K.t !== 'leap' || t < 20) { pp.x = sp.x; pp.z = sp.z; } }
+          else { // walk well clear of every shape, as a player would
+            if (K.hang) { pp.x += 7 / 30; if (M.waves.length) pp.y = W.standAt(pp.x, pp.z) + 1.3; sim(1); saw = 1; low = Math.min(low, F.hp()); if (!m.mv && !M.waves.length && t > 5) break; continue; }   // it hangs over you: keep running, jump its wave
+            const q = M.teles.find(q => M.inside(q, pp.x, pp.z, 1.2));
+            if (M.waves.length || K.t === 'stamp') { pp.x = sp.x + 30; pp.z = sp.z + 30; }
+            else if (q || K.t === 'spin') { const an = Math.atan2(pp.z - m.z, pp.x - m.x) + 1.57; pp.x += Math.cos(an) * 12; pp.z += Math.sin(an) * 12; }   // aside, not down the lane
+          }
+          sim(1); saw = Math.max(saw, M.teles.length); low = Math.min(low, F.hp());
+          if (!m.mv && !M.bombs.length && !M.waves.length && t > 5) break;
+        }
+        if (t >= 330) stuck.push(id);
+        if (run === 'still') { if (!saw) unseen.push(id); if (low >= hp0 - 0.01) still.push(id); } else if (low < hp0 - 0.01) unsafe.push(id);
+      }
+      await sleep(0);
+    }
+    ok(!noKind.length, 'every attack belongs to a figment' + (noKind.length ? ': not ' + noKind.join(', ') : ''));
+    ok(!unseen.length, 'all ' + Object.keys(L).length + ' attacks draw their shape on the ground first' + (unseen.length ? ': not ' + unseen.join(', ') : ''));
+    ok(!hidden.size, 'and the shapes are really drawn' + (hidden.size ? ': not ' + [...hidden].join(', ') : ''));
+    ok(!still.length, 'standing still, every attack hits you' + (still.length ? ': not ' + still.join(', ') : ''));
+    ok(!unsafe.length, 'out of the shape, none of them do' + (unsafe.length ? ': except ' + unsafe.join(', ') : ''));
+    ok(!stuck.length, 'every attack ends' + (stuck.length ? ': not ' + stuck.join(', ') : ''));
+
+    // ---------- the colours: jump the blue, roll under the violet; a miss counts
+    clear(); back(); { const m = F.spawnMonster('brute', sp.x, sp.z - 3, { hp: 9999 }); m.mcd = 99; m.recover = 9; const t0 = c('teledodges'), hp = F.hp();
+      M.mercy = 0; W.player.pos.y += 1.2; const r1 = M.test.land(m, true, { hue: 'jump', mul: 1 }); back(); W.dodge(1, 0, 1, true); W.player.dodge.t = 0.42; const r2 = M.test.land(m, true, { hue: 'roll', mul: 1 });
+      ok(r1 === 'dodge' && r2 === 'dodge' && F.hp() === hp && c('teledodges') >= t0 + 1, 'a jump clears a blue wave, a roll goes under a violet swing'); }
+    { back(); M.mercy = 0; const m = F.monsters[0], hp = F.hp(), r = M.test.land(m, true, { hue: 'hit', mul: 1 }); ok((r === 'hit') && F.hp() < hp, 'and a red one hurts if you are in it (' + r + ')'); }
+
+    // ---------- turns: a crowd attacks a few at a time
+    clear(); back(); for (let i = 0; i < 7; i++) { const m = F.spawnMonster(['slime', 'sock', 'rat', 'raccoon'][i % 4], sp.x + Math.cos(i * 0.9) * 6, sp.z + Math.sin(i * 0.9) * 6, { hp: 9999 }); m.aggro = 999; m.mcd = 0; }
+    { let most = 0, seen = new Set(); for (let i = 0; i < 500; i++) { sim(1); s.fun.hp = F.maxHp(); most = Math.max(most, F.monsters.filter(m => m.mv || m.wind > 0).length); for (const m of F.monsters) if (m.mv) seen.add(m.mv.id); }
+      ok(most >= 1 && most <= D.MOVES.tokens[0] + 1, 'seven figments: at most ' + most + ' attack at once'); ok(seen.size >= 4, 'and they mix it up: ' + [...seen].join(', ')); }
+
+    // ---------- poise
+    clear(); back(); { const f = { x: 0, z: -1 }, m = F.spawnMonster('brute', sp.x, sp.z - 4, { hp: 9999 }), r = F.spawnMonster('rat', sp.x + 4, sp.z - 2, { hp: 9999 }); sim(1); M.force(m, 'fistlane'); M.force(r, 'pounce'); F.hitMonster(m, { dmg: 1, knock: 3, word: 'BONK' }, f); F.hitMonster(r, { dmg: 1, knock: 3, word: 'BONK' }, f); sim(1);
+      ok(!!m.mv && !r.mv, 'a bonk stops a small figment\'s attack, a big one carries on'); }
+    clear();
+
+    // ---------- the wheel and both hands
+    back(); s.owned.w_straw = true; s.owned.w_balloon = true; s.camp.ammo = 50; s.camp.elem = 9; A.test.st(); A.pickGun('w_straw', true); A.select('ice');
+    const el = document.querySelector('.cft-wheel');
+    mouse('mousedown', 1); ok(A.wheeling() && !el.hidden && el.querySelectorAll('.cft-wh-arrow').length === 2, 'holding the middle button opens the wheel with two arrows');
+    const items = A.wheelTest.items();
+    ok(items.filter(i => i.side === 'L').length >= 8 && items.filter(i => i.side === 'R' && i.kind === 'gun').length >= 2 && items.every(i => i.side === (i.x < 0 ? 'L' : 'R')), 'elements and tools on the left (' + items.filter(i => i.side === 'L').length + '), weapons on the right (' + items.filter(i => i.side === 'R').length + ')');
+    const near = items.every(i => items.every(j => i === j || Math.hypot(i.x - j.x, i.y - j.y) > 40)); ok(near, 'nothing on the wheel overlaps');
+    const yaw = W.cam.yaw, bal = items.find(i => i.id === 'w_balloon'), wp = c('wheelpicks'); W.lookHook(bal.x, bal.y); ok(W.cam.yaw === yaw && A.wheelTest.on() === bal, 'dragging moves the wheel, not the camera');
+    mouse('mouseup', 1); ok(!A.wheeling() && el.hidden && A.gun() === 'w_balloon' && A.off() === 'ice' && c('wheelpicks') === wp + 1, 'letting go takes the weapon and leaves the element alone');
+    key('keydown', 'KeyR'); const web = A.wheelTest.items().find(i => i.id === 'web'); W.lookHook(web.x, web.y); key('keyup', 'KeyR'); ok(A.off() === 'web' && A.gun() === 'w_balloon', 'R does the same: the web on the left, the balloons stay');
+    mouse('mousedown', 1); mouse('mouseup', 1); ok(A.off() === 'web', 'letting go in the middle changes nothing');
+    A.select('ice'); sim(20); mouse('mousedown', 2); sim(3); const am = s.camp.ammo, es = s.camp.elem, sh = c('shots');
+    window.CFT_TEST.ammo = true; mouse('mousedown', 0); sim(2); mouse('mouseup', 0); mouse('mousedown', 1); sim(2); mouse('mouseup', 1);
+    ok(A.on() && c('shots') > sh && s.camp.elem === es - 1 && !A.wheeling(), 'focusing: left fires the shooter (' + (c('shots') - sh) + '), middle uses the element (' + es + ' -> ' + s.camp.elem + '), no wheel'); void am;
+    mouse('mouseup', 2); ok(!A.on(), 'and letting go of the right button ends it');
+
+    // ---------- XP, givers
+    ok(Math.abs(G.xpMul() / (G.xpMul() / D.TUNE.player.xpGain) - 0.5) < 1e-9, 'XP comes in at half speed'); info('xpMul ' + G.xpMul().toFixed(3));
+    sim(120);
+    const blocked = []; const h0 = G.homeSpot(); if (!W.clearAt(h0.x, h0.z, 0.3)) blocked.push('home');
+    for (const id of G.openMissions()) { const m = G.getM(id), q = G.spotOf(m.giver, m.at); if (!q) continue; const p = G.xz(q); if (W.buildingsNear(p.x, p.z, 1).length && !W.clearAt(p.x, p.z, 0.2)) blocked.push(id); }
+    for (const [k, act] of G.rt.actors) if (!W.clearAt(act.obj.position.x, act.obj.position.z, 0.15)) blocked.push('actor ' + k);
+    ok(!blocked.length, 'every mission person stands where you can reach them' + (blocked.length ? ': not ' + blocked.join(', ') : ''));
+    { const bs = W.buildingsNear(h0.x, h0.z, 200).filter(q => q.area > 80), q = bs.map(q => { let x = 0, z = 0, n = q.p.length / 2; for (let i = 0; i < n; i++) { x += q.p[2 * i] / n; z += q.p[2 * i + 1] / n; } return { x, z }; }).find(q => !W.clearAt(q.x, q.z, 0.4));
+      if (q) { const t = G.freeSpot(Object.assign({}, G.ll ? G.ll(q.x, q.z) : W.ll(q.x, q.z))), r = G.xz(t); ok(W.clearAt(r.x, r.z, 0.3), 'a target inside a building moves out to the street'); } else info('no building to test freeSpot with'); }
+    clear();
+  } catch (e) { out.push('FAIL crashed: ' + (e && e.stack || e)); }
+  window.CFT_TEST.moves = false;
+  window.__movesDone = true;
+})();

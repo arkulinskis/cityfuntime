@@ -1422,6 +1422,8 @@ anvil-dropzone { display: contents; }
 .cft-intro[hidden] { display: none; }
 .cft-intro b { font: 900 clamp(1.8rem, 4vw, 2.8rem)/1 var(--font-display); color: #ffc21f; -webkit-text-stroke: 2.5px #1f1a3d; paint-order: stroke fill; text-shadow: 4px 4px 0 #1f1a3d; }
 .cft-intro span { background: #ff3b30; color: #fff; border: 2.5px solid #1f1a3d; border-radius: 14px; padding: 4px 12px; font: 800 .8rem/1.25 var(--font-body); box-shadow: 3px 3px 0 #1f1a3d; }
+/* the quiet minute before the hurricane (2026-12-24) */
+.cft-intro.calm span { background: #fff; color: #1f1a3d; max-width: 280px; }
 .cft-intro.low b { color: #ff5c8a; animation: cft-bump .5s var(--ease-in-out) infinite; }
 .cft-panic .cft-street { display: none; }
 .cft-panic::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 130px rgba(255, 40, 60, .5); animation: cft-panic 1.1s var(--ease-in-out) infinite alternate; }
@@ -1512,6 +1514,26 @@ anvil-dropzone { display: contents; }
 .cft-hbpick button small { font: 700 .6rem/1.1 var(--font-body); opacity: .85; white-space: nowrap; }
 .cft-hbpick button.on { background: #ffc21f; color: #1f1a3d; border-color: #fff; }
 .cft-aiming .cft-hb.sel { transform: translateY(-3px); }
+/* the wheel (2026-12-24, cft-aim.js): hold the middle mouse button, drag right for weapons, left for elements and tools */
+.cft-hb.mid { box-shadow: 0 0 0 3px #35c7ff, 3px 3px 0 #1f1a3d; }
+.cft-hb.sel.mid { box-shadow: 0 0 0 3px #35c7ff, 0 0 0 5px #ffc21f, 3px 3px 0 #1f1a3d; }
+.cft-wheel { position: absolute; inset: 0; z-index: 6; pointer-events: none; color: #fff; font-family: var(--font-body); background: radial-gradient(circle at 50% 50%, rgba(31, 26, 61, .62) 0, rgba(31, 26, 61, .45) 300px, rgba(31, 26, 61, 0) 440px); }
+.cft-wheel[hidden] { display: none; }
+.cft-wh-arrow { position: absolute; top: 50%; width: 64px; height: 40px; margin-top: -20px; }
+.cft-wh-arrow svg { width: 100%; height: 100%; fill: #fff; stroke: #1f1a3d; stroke-width: 3; stroke-linejoin: round; transition: fill var(--dur-fast) var(--ease-out); }
+.cft-wh-arrow.r { left: calc(50% + 22px); } .cft-wh-arrow.l { right: calc(50% + 22px); }
+.cft-wh-arrow.l svg { transform: scaleX(-1); }
+.cft-wh-arrow b { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .72rem; line-height: 1; padding: 3px 7px; border-radius: 999px; background: #1f1a3d; }
+.cft-wheel[data-side="R"] .r svg { fill: #ffb26b; } .cft-wheel[data-side="L"] .l svg { fill: #7fd8ff; }
+.cft-wheel[data-side="R"] .l, .cft-wheel[data-side="L"] .r, .cft-wheel[data-side="R"] .cft-wh-i.L, .cft-wheel[data-side="L"] .cft-wh-i.R { opacity: .3; }
+.cft-wh-i { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; font-size: 1.35rem; line-height: 1; border-radius: 50%; background: #fff; border: 2px solid #1f1a3d; transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.cft-wh-i.L { background: #e3f5ff; } .cft-wh-i.R { background: #ffe9d6; }
+.cft-wh-i.cur { box-shadow: 0 0 0 3px #ffc21f; }
+.cft-wh-i.on { transform: scale(1.38); z-index: 1; box-shadow: 0 0 0 4px #fff, 0 0 0 7px #1f1a3d; }
+.cft-wh-dot { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ffc21f; border: 2px solid #1f1a3d; z-index: 2; }
+.cft-wh-name { position: absolute; left: 50%; bottom: calc(50% + 34px); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap; padding: 6px 12px; border-radius: 12px; background: #1f1a3d; z-index: 2; }
+.cft-wh-name b { font-size: .95rem; line-height: 1.15; } .cft-wh-name small { font-size: .75rem; opacity: .85; }
+.cft-wheeling .cft-sight { display: none; }
 .cft-dexhead small { display: block; margin-top: 6px; line-height: 1.4; }
 .cft-dexhead .cft-bar { width: 100%; margin-top: 6px; }
 .cft-dexg { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; margin-top: 10px; }

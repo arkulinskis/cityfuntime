@@ -26,6 +26,14 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 42. (loot/gear) "slow down levelling by about 50%" → all XP x 0.5 (D.TUNE.player.xpGain).
+- [x] 41. (your look) "hair with more motion" → a second spring for the tips, waves, bigger bend.
+- [x] 40. (missions) "missions explaining the controls" → Street School: Dodge, Both Hands, Read the Floor (voiced).
+- [x] 39. (monsters) "multiple telegraphed attacks, dodge them" → cft-moves.js: 47 attacks of 10 types, red / blue / violet shapes; A or D + Space side jump, with Shift a low roll.
+- [x] 38. (controls) "middle mouse menu, two arrows; right held: left = weapon, middle = tool" → the drag wheel (middle or R), left fires and middle uses the element or tool while focusing.
+- [x] 37. (missions) "the mission at the primary house is stuck inside the building" → the home spot was remembered before its street had loaded; mission places inside a building now move to the street, also in running games.
+- [x] 36. (performance) "cut the reflections, snappy over fidelity" → no screen-space reflections or mirror puddles, sky reflections refreshed rarely, lighter quality levels that step down sooner.
+- [x] 35. (start) "appear on their street, then a 1 minute countdown to a hurricane of nonsense" → fly-down to your own street, a quiet minute with control hints while the evening falls and a funnel appears, then the hurricane and the three chaotic minutes on your own street.
 - [x] 34. (performance) "some performance issues started cropping up" → measured: the processor, not the graphics card. Painted street names were a quarter of all draws (one mesh per name now, gone beyond 130 m), shadows redraw every other frame and reach 140 m, unmoving objects are no longer recalculated, hidden people's bones neither. About 38 → 30 ms a frame on the test PC.
 - [x] 33. (rides/cars) "turning should be more responsive, i can't seem to turn on time at intersections" → D.TUNE.drive: quicker wheel, sharper turn, a held turn eases the car off (`brake`). A 90 degree turn from town speed: about 30 m of road → 13 m.
 - [x] 32. (missions) "when getting a mission, move the main character directly in front of the mission giver with a gap" → `faceGiver` the moment E is pressed, every talk (before: only once a voiced scene started).

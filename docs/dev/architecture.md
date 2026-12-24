@@ -96,6 +96,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 12 | cft-chaos.js | `CFTChaos` | decor toys, mayhem, ranged, flying, Dex | [cft-chaos](modules/cft-chaos.md) |
 | 13 | cft-camp.js | `CFTCamp` | campaign: intro, crazy list, cap, ammo, powers, MEGA | [cft-camp](modules/cft-camp.md) |
 | 14 | cft-wild.js | `CFTWild` | stamina, climbing, updrafts, dodge | [cft-wild](modules/cft-wild.md) |
+| 14b | cft-moves.js | `CFTMoves` | figment attack patterns, shapes on the ground (since 2026-12-24) | [cft-moves](modules/cft-moves.md) |
 | 15 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
 | 16 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
 | 17 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
@@ -123,11 +124,11 @@ refreshes hashes of existing entries only; it never adds one.
 
 ### Attach and tick order
 
-`startWorld` (cft-game.js) attaches modules **in this order**: fun → rpg → hero → chaos → camp → wild → aim → color →
+`startWorld` (cft-game.js) attaches modules **in this order**: fun → rpg → hero → chaos → camp → wild → moves → aim → color →
 stunt → cine → debug. Chaos onward (except cine and debug) attach only `if (G.fun)`. Order matters: cft-wild wraps
 `W.flyHook`, `G.chaos.fire` and `G.camp.power` when it attaches, and `G.hero.event` is wrapped by chaos and then camp.
 
-`tick(dt)` calls `G.<module>.tick(dt, paused || rt.busy)` in the same order (fun, rpg, hero, chaos, camp, wild, aim,
+`tick(dt)` calls `G.<module>.tick(dt, paused || rt.busy)` in the same order (fun, rpg, hero, chaos, camp, wild, moves, aim,
 color, stunt). cine and debug are not ticked. `destroy` tears down in the same order and then cine and debug.
 
 ### There is no event bus
@@ -156,7 +157,7 @@ meter) and feed minimap markers through a `markers(list)` method. See [modules/c
   `W.surfaceAt`.
 - **Low quality** is detected everywhere as `!W.renderer.shadowMap.enabled`.
 - **Display units:** figment health and your hits are shown ×10; your own health is shown raw.
-- **Each module owns `save.<module>`** (fun, rpg, hero, chaos, camp, wild, aim, color, stunt, cine) and creates it lazily
+- **Each module owns `save.<module>`** (fun, rpg, hero, chaos, camp, wild, moves, aim, color, stunt, cine) and creates it lazily
   in its own `st()`. `migrate` in cft-game fills only missing top-level keys.
 - **Every engine file is an IIFE** that sets one `window.X` global; no modules, no bundler, no build step.
 - **Test flags:** `window.CFT_TEST` (set by the live tests): `calm`, `noLuck`, `campaign`, `cine`, `ammo`, `guns`,

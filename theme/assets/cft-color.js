@@ -89,7 +89,8 @@ function attach(G, api) {
   C.block = (x, z) => progress(keyOf(x == null ? P().x : x, z == null ? P().z : z));
   C.progress = progress;
   const floorSat = v => T.minSat + (1 - T.minSat) * v;
-  function target(key) { const p = progress(key); return [floorSat(p.lv[0]), floorSat(p.lv[1]), floorSat(p.lv[2]), floorSat(p.avg)]; }
+  function target(key) { if (G.camp && G.camp.inIntro && G.camp.inIntro()) return [1, 1, 1, 1];   // the opening dream is in full colour (2026-12-24)
+    const p = progress(key); return [floorSat(p.lv[0]), floorSat(p.lv[1]), floorSat(p.lv[2]), floorSat(p.avg)]; }
 
   // scan the places that are loaded: totals per block, freed ones into the save (so they count after they unload too)
   function scan() {

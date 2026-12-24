@@ -397,7 +397,7 @@ function attach(G, api) {
   F.plateTick = plateTick;
   function removeMonster(m, poof, onImpact) {
     if (m.plate) { if (m.plate.parent) m.plate.parent.remove(m.plate); m.plate.userData.plate.dispose(); m.plate = null; }
-    removeTele(m);
+    removeTele(m); if (G.moves) G.moves.cancel(m);
     const i = F.monsters.indexOf(m);
     if (i >= 0) F.monsters.splice(i, 1);
     // a beaten figment stays on screen until the blow lands (onImpact: the contact frame), then pops
@@ -406,13 +406,15 @@ function attach(G, api) {
   }
   const isNight = () => { const h = save().clock; return h >= 21.5 || h < 5; };
   function hitMonster(m, w, f) {
-    if (m.dead) return;
+    if (m.dead || m.hidden) return;   // hidden: under the street (cft-moves burrow)
     // weaknesses (D.MONSTERS[kind].weak, 2026-11-21): bonk / shot / water / volt / fire / stomp
     const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
+    const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w);
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
+    if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     F.lastFoe = m; foeT = 0;
-    const kx = f.x * (w.knock || 3) * 2.2, kz = f.z * (w.knock || 3) * 2.2, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow;
+    const kk = poise ? 0 : (w.knock || 3) * 2.2, kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow;
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
       m.kx = kx; m.kz = kz;
@@ -503,7 +505,7 @@ function attach(G, api) {
       // the campaign switches these on one by one (G.allow): night figments, then daytime ones, then shooters and flyers
       const want = Math.round((night ? (G.allow('night') ? (LOW ? TM.nightLow : TM.night) : 0) : (G.allow('day') ? (LOW ? TM.dayLow : TM.day) : 0)) * mood);
       // a mission that needs one: always somebody to face, near home too, so the arrow has somewhere to point
-      const asked0 = ['bonks', 'blocks', 'parries', 'maincharacter'].some(G.wants), gull = G.wants('bonk_gull') && !F.monsters.some(m => m.kind === 'gull');
+      const asked0 = ['bonks', 'blocks', 'parries', 'teledodges', 'perfectdodges', 'maincharacter'].some(G.wants), gull = G.wants('bonk_gull') && !F.monsters.some(m => m.kind === 'gull');
       const close = F.monsters.filter(m => !m.event && !m.guard && Math.hypot(m.x - p.x, m.z - p.z) < 110).length;
       if ((wild < want || gull || (asked0 && close < 2)) && !quiet()) {
         const sp = W.randomWalkSpot(p.x, p.z, 30, 85, (x, z) => Math.hypot(x - home.x, z - home.z) > (night || asked0 || gull ? 25 : 90));
@@ -550,26 +552,33 @@ function attach(G, api) {
         api.bump('runover'); W.shake(0.35);
         if (m.dead || !F.monsters.includes(m)) continue;
       }
+      if (m.mv && (m.stun > 0 || !onFoot() || F.dying || d > 45)) G.moves.cancel(m);
       if ((m.stun > 0 || m.grab > 0 || d > (m.aggro || TM.aggro) + 3 || !onFoot() || F.dying) && m.wind > 0) { m.wind = 0; removeTele(m); }
       const iceT = m.frozenT > G.rt.t;   // frozen in a block of ice (cft-camp elements): no spinning, no moving
       if (m.stun > 0) { m.stun -= dt; if (!iceT) m.obj.rotation.y += dt * 9; }
       else if (m.grab > 0) { // it got what it wanted: backs off for a moment
         m.grab -= dt; sp = def.speed * 0.8;
         walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
+      } else if (m.mv) { // an attack pattern is running (cft-moves.js)
+        sp = quiet() ? 0 : G.moves.run(m, dt);
+        if (!F.monsters.includes(m)) continue;
       } else if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > (m.leash || 30)) { // a guardian never strays far from its station
         sp = def.speed; walk(m, m.home.x, m.home.z, sp, dt, m.r); m.hp = Math.min(m.mhp, m.hp + m.mhp * 0.1 * dt);
       } else if (m.spookT > G.rt.t) { // spooked by the spirit element (cft-camp): runs away from you, no striking
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
         if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
       } else if (d < (m.aggro || TM.aggro) && onFoot() && !quiet() && !F.dying && Math.hypot(p.x - home.x, p.z - home.z) > 14 && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
-        const ranged = def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
-        if (ranged !== false) sp = ranged;
+        const began = !!G.moves && G.moves.think(m, d, dt);   // time for one of its attack patterns?
+        const ranged = !began && def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
+        if (began) sp = 0;
+        else if (ranged !== false) sp = ranged;
         else if (m.wind > 0) { // winding up: it plants its feet and telegraphs, then strikes
           m.wind -= dt; sp = 0;
           const want = Math.atan2(-(p.x - m.x), -(p.z - m.z)); m.obj.rotation.y += Math.atan2(Math.sin(want - m.obj.rotation.y), Math.cos(want - m.obj.rotation.y)) * Math.min(1, dt * 10);
           teleTick(m);
           if (m.wind <= 0) { strike(m); if (!F.monsters.includes(m)) continue; }
         } else if (m.recover > 0) { m.recover -= dt; sp = def.speed * 0.25; walk(m, p.x, p.z, sp, dt, m.r); }
+        else if (G.moves && d < m.r + 6.5 && !(window.CFT_TEST && !window.CFT_TEST.moves) && G.moves.crowded(m)) sp = G.moves.orbit(m, d, dt);   // others are attacking: circle, wait for a turn
         else {
           sp = def.speed;
           if (d > m.r + CB.reach * 0.7) walk(m, p.x, p.z, sp, dt, m.r);
@@ -581,8 +590,9 @@ function attach(G, api) {
         if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > 6) walk(m, m.home.x, m.home.z, sp, dt, m.r);
         else walk(m, m.x + Math.cos(m.wanderA) * 4, m.z + Math.sin(m.wanderA) * 4, sp, dt, m.r);
       }
-      m.obj.userData.act = m.wind > 0 ? 'wind' : null;   // animated figment models play their attack while winding up
+      m.obj.userData.act = m.wind > 0 || m.mv ? 'wind' : null;   // animated figment models play their attack while winding up
       if (!iceT) W.animateMonster(m.obj, dt, sp);
+      if (m.mv && !iceT) G.moves.pose(m, dt);
       m.say -= dt;
       if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.MONSTER_LINES), 1.8); }
     }
@@ -627,6 +637,12 @@ function attach(G, api) {
       W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
       hype('dodge'); return 'dodge';
     }
+    if (W.iframe && W.iframe()) { api.bump('dodges'); W.pop(p.x, p.y + 2.3, p.z, pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9); hype('dodge'); return 'dodge'; }
+    return resolveHit(m, {});
+  }
+  // it reached you: block, parry, luck, or ouch
+  function resolveHit(m, o) {
+    const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z) || 1, lx = (p.x - m.x) / d, lz = (p.z - m.z) / d, mul = o.mul || 1;
     if (F.blocking) {
       api.bump('blocks');
       if (G.rt.t - F.blockStart <= F.parryWindow()) { // PERFECT PARRY
@@ -642,12 +658,12 @@ function attach(G, api) {
       const heavy = m.champ || m.guard || m.def.boss || m.def.rare;
       if (Math.random() < (heavy ? CB.guardBreak[0] : CB.guardBreak[1]) && !(window.CFT_TEST && window.CFT_TEST.noLuck)) { // the dice: a big hit can still crash through
         W.pop(p.x, p.y + 2.4, p.z, 'GUARD BREAK!', '#ff8a3d', 0.9);
-        F.hurt((m.atk || 5) * 0.7, m); F.blockStart = G.rt.t + 99;
+        F.hurt((m.atk || 5) * 0.7 * mul, m); F.blockStart = G.rt.t + 99;
         return 'break';
       }
       W.pop(p.x, p.y + 2.4, p.z, pick(['BLOCKED!', 'NOPE!', 'DENIED!', 'NOT TODAY!']), '#9fd0ff', 0.85);
       W.burst(p.x - lx * 0.6, p.y + 1.3, p.z - lz * 0.6, '💥', 3, { spread: 1.5, up: 1.5, size: 0.4 });
-      F.hurt((m.atk || 5) * (1 - F.blockPower()), m);
+      F.hurt((m.atk || 5) * mul * (1 - F.blockPower()), m);
       hype('block');
       return 'block';
     }
@@ -657,14 +673,18 @@ function attach(G, api) {
       W.pop(p.x, p.y + 2.4, p.z, 'LUCKY DODGE!', '#20c997', 0.9);
       hype('dodge'); return 'lucky';
     }
-    touch(m);
+    touch(m, o);
     return 'hit';
   }
   F.strike = strike;  // tests
-  function touch(m) {
+  // An attack pattern's hit (cft-moves.js) has reached you: the same block, parry and luck as a close strike.
+  // o: {mul: x its usual hit, steal: takes money too, far: it doesn't back off after it}
+  F.takeHit = (m, o) => resolveHit(m, o || {});
+  function touch(m, o) {
+    o = o || {};
     const s = save(), p = P();
-    m.grab = m.guard ? 1.1 : 1.6;
-    const st = m.def.steal || [0, 0];
+    if (!o.far) m.grab = m.guard ? 1.1 : 1.6;
+    const st = (!o.far || o.steal) && m.def.steal || [0, 0];
     let amt = 0;
     if (st[1] > 0) {
       amt = Math.min(Math.floor(s.money), Math.round(rnd(st[0], st[1]) * Math.max(0, 1 - (G.rpg ? G.rpg.bonus('steal') : 0))));
@@ -672,7 +692,7 @@ function attach(G, api) {
     }
     W.pop(p.x, p.y + 2.4, p.z, m.kind === 'goose' ? 'HONK!' : amt ? 'YOINK!' : pick(['BAM!', 'OOF!', 'WHAM!', 'THUD!']), '#ff5c8a');
     if (m.kind === 'goose') m.touched = true;
-    F.hurt(m.atk || 5, m);
+    F.hurt((m.atk || 5) * (o.mul || 1), m);
     G.dirty();
   }
   // ------------------------------------------------------------------ health: armour, regeneration, healing, blacking out
@@ -681,6 +701,7 @@ function attach(G, api) {
   F.hp = hp;
   F.armor = () => Math.round((G.rpg ? G.rpg.bonus('armor') : 0) + (onFoot() ? weapon().def || 0 : 0));   // + the weapon in hand's defence (2026-11-21)
   F.hurt = function (n, src) {
+    if (W.iframe && W.iframe() && !F.dying) return 0;   // in the middle of a dodge nothing touches you (2026-12-24)
     if (F.dying || !alive || G.debugGod) return 0;  // G.debugGod: the play-test panel's god mode
     if (G.camp && G.camp.immortal()) { G.camp.shrug(n); return 0; }  // the campaign's opening: you can't be hurt
     const f = fun(), dmg = Math.max(1, n * 100 / (100 + F.armor()));

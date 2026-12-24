@@ -272,7 +272,7 @@ function create(opts) {
     gMean: { value: TEX.map(() => new THREE.Vector3(1, 1, 1)) },
     gScale: { value: TEX.map(t => 1 / t.m) }, gK: { value: TEX.map(t => t.k) }, gReal: { value: TEX.map(t => t.real) },
     groundNrm: { value: blankArr }, gNOn: { value: 0 }, gNK: { value: TEX.map(t => t.nk == null ? 1 : t.nk) },
-    gAnti: { value: TEX.map(t => t.anti || 0) }, groundMsk: { value: blankArr }, gMOn: { value: 0 }, gPudK: { value: TEX.map(t => t.pud || 0) },
+    gAnti: { value: TEX.map(t => t.anti || 0) }, groundMsk: { value: blankArr }, gMOn: { value: 0 }, gPudK: { value: TEX.map(() => 0) },   /* no mirror puddles since 2026-12-24 (was t.pud || 0); wet streets still darken */
   };
   // Draw priority (2026-12-15, the user: "the road often has layer on top of layer overlay creating weird clipping"):
   // parks, roads, markings, kerbs and pavements overlap in one mesh a few centimetres apart, and far away (or on a slope,
@@ -3996,18 +3996,25 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Returns {x, z, yaw, onStreet} (yaw = a figure facing the street; figures face their -z), never inside a wall: with no
   // street loaded yet it pushes (x, z) out of any building and onStreet is false (the caller tries again later).
   W.standSpot = function (x, z, slot) {
-    const w = nearestWalk(x, z, 60, true) || nearestWalk(x, z, 40);
-    if (w) {
+    // every street around, nearest first (2026-12-24, the user: "gets stuck inside the building and is not on the street"):
+    // the nearest one used to be the only one tried, and a full kerb there pushed the giver into a yard or a wall
+    const near1 = nearestWalk(x, z, 60, true) || nearestWalk(x, z, 40), w = near1 || nearestWalk(x, z, 160, true) || nearestWalk(x, z, 160);
+    const tries = w ? [w] : [];
+    if (w) for (let a = 0; a < 8; a++) { const q = nearestWalk(x + Math.cos(a * 0.785) * 30, z + Math.sin(a * 0.785) * 30, 45, true); if (q && tries.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 4)) tries.push(q); }
+    for (const w of tries) {
       const ux = -Math.sin(w.yaw), uz = -Math.cos(w.yaw), nx = -uz, nz = ux;   // along the street, and across it
       const sd = (x - w.x) * nx + (z - w.z) * nz < 0 ? -1 : 1, hw = (w.w || 6) / 2;
       const face = Math.atan2(-sd * nx, -sd * nz) + Math.PI;   // towards the street
       const s0 = (slot || 0) * 1.6;
-      for (const along of [s0, s0 + 2, s0 - 2, s0 + 4, s0 - 4, s0 + 7, s0 - 7])
+      for (const along of [s0, s0 + 2, s0 - 2, s0 + 4, s0 - 4, s0 + 7, s0 - 7, s0 + 11, s0 - 11])
         for (const off of [hw + 1.1, hw + 0.7, hw + 1.7]) {
           const px = w.x + ux * along + nx * off * sd, pz = w.z + uz * along + nz * off * sd;
           if (clearAt(px, pz, 0.55) && !roadAt(px, pz)) return { x: px, z: pz, yaw: face, onStreet: true };
         }
     }
+    // no free kerb at all: the middle of the street (nearestWalk never answers from inside a building), else (nothing loaded
+    // yet) pushed out of the wall for now; the caller tries again
+    if (w && clearAt(w.x, w.z, 0.3)) return { x: w.x, z: w.z, yaw: w.yaw, onStreet: true };
     const pos = { x, z };
     collide(pos, 0.6);
     return { x: pos.x, z: pos.z, yaw: w ? Math.atan2(pos.x - w.x, pos.z - w.z) : 0, onStreet: false };
@@ -5040,9 +5047,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     st.lx = p.x; st.ly = p.y; st.lz = p.z;
     const yaw = u.face0 != null ? u.face0 : 0, turn = st.ly0 == null ? 0 : Math.atan2(Math.sin(yaw - st.ly0), Math.cos(yaw - st.ly0)) * k; st.ly0 = yaw;
     const sp = Math.min(9, Math.hypot(vx, vz)), h = Math.min(dt, 0.04);
-    const tx = Math.min(0.2, sp * 0.018) + Math.max(-0.15, Math.min(0.15, vy * 0.015)) + Math.sin((u.phase || 0) * 2) * Math.min(0.04, sp * 0.008);
+    const tx = Math.min(0.3, sp * 0.027) + Math.max(-0.15, Math.min(0.15, vy * 0.015)) + Math.sin((u.phase || 0) * 2) * Math.min(0.04, sp * 0.008);
     const tz = Math.max(-0.08, Math.min(0.08, -turn * 0.02)) + Math.sin(u.phase || 0) * Math.min(0.04, sp * 0.01);
-    st.hv = (st.hv || 0) + ((tx - (st.hx || 0)) * 120 - (st.hv || 0) * 9) * h; st.hx = Math.max(-0.3, Math.min(0.35, (st.hx || 0) + st.hv * h));
+    st.hv = (st.hv || 0) + ((tx - (st.hx || 0)) * 120 - (st.hv || 0) * 9) * h; st.hx = Math.max(-0.38, Math.min(0.45, (st.hx || 0) + st.hv * h));
     st.zv = (st.zv || 0) + ((tz - (st.hz || 0)) * 90 - (st.zv || 0) * 8) * h; st.hz = Math.max(-0.12, Math.min(0.12, (st.hz || 0) + st.zv * h));
     u.hair.rotation.x = st.hx; u.hair.rotation.z = st.hz;
   }
@@ -5059,20 +5066,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       bw = bw * bw;
       float bc = cos(uTwist * bw), bs = sin(uTwist * bw);
       transformed.xz = vec2(bc * transformed.x - bs * transformed.z, bs * transformed.x + bc * transformed.z);
-      transformed += uBend * bw; }
+      // 2026-12-24, the user: "make it move better, with more motion": the tips follow late (uTip, a second, looser spring), a
+      // wave runs down every lock while you move (uWave: strength, uHT: time) and each lock has its own beat
+      float lk = sin(transformed.x * 61.0 + transformed.z * 47.0) * 1.7, tp = bw * bw;
+      vec3 off = uBend * bw * (1.0 + 0.22 * sin(lk * 2.0)) + uTip * tp;
+      off += vec3(sin(uHT * 9.0 + lk + hd * 5.0), 0.45 * sin(uHT * 12.0 + lk * 1.7), cos(uHT * 7.7 + lk + hd * 4.0)) * uWave * bw;
+      float ol = length(off), mx = 0.05 + 0.75 * max(hd - 0.9, 0.0) * 0.1 + 0.13 * bw;
+      if (ol > mx) off *= mx / ol;                        // never further than a lock is long
+      transformed += off; transformed.y -= 0.35 * dot(off.xz, off.xz) / 0.15; }   // swinging out also swings a little down
 `;
   function bendHair(m) {
-    const base = m.material, mat = base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTwist: { value: 0 } };
+    const base = m.material, mat = base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uTwist: { value: 0 }, uWave: { value: 0 }, uHT: { value: 0 } };
     mat.onBeforeCompile = function (sh, r) {
       if (base.onBeforeCompile) base.onBeforeCompile.call(this, sh, r);
-      sh.uniforms.uBend = U.uBend; sh.uniforms.uTwist = U.uTwist;
-      sh.vertexShader = 'uniform vec3 uBend;\nuniform float uTwist;\n' + sh.vertexShader.replace('#include <project_vertex>', HAIR_BEND + '#include <project_vertex>');
+      for (const k in U) sh.uniforms[k] = U[k];
+      sh.vertexShader = 'uniform vec3 uBend, uTip;\nuniform float uTwist, uWave, uHT;\n' + sh.vertexShader.replace('#include <project_vertex>', HAIR_BEND + '#include <project_vertex>');
     };
     const key = base.customProgramCacheKey ? base.customProgramCacheKey.bind(base) : () => '';
-    mat.customProgramCacheKey = () => key() + '|hairbend';
+    mat.customProgramCacheKey = () => key() + '|hairbend2';
     m.material = mat;
     m.rotation.set(0, 0, 0);
-    return (m.userData.bend = { U, o: new THREE.Vector3(), ov: new THREE.Vector3(), pa: null, pv: new THREE.Vector3(), yaw: null, tw: 0, twv: 0 });
+    return (m.userData.bend = { U, o: new THREE.Vector3(), ov: new THREE.Vector3(), q: new THREE.Vector3(), qv: new THREE.Vector3(), wv: 0, pa: null, pv: new THREE.Vector3(), yaw: null, tw: 0, twv: 0 });
   }
   const _hbv = new THREE.Vector3(), _hba = new THREE.Vector3(), _hbt = new THREE.Vector3(), _hbq = new THREE.Quaternion(), _hbs = new THREE.Vector3(), _hbd = new THREE.Vector3(), _hbf = new THREE.Vector3();
   function hairBend(hair, dt) {
@@ -5085,16 +5099,21 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const acc = _hba.copy(v).sub(b.pv).divideScalar(h).clampLength(0, 60);
     b.pv.copy(v); b.pa.copy(_hbf);
     // where the tips want to be: trailing the way you move (air), a little up as you fall and down as you rise
-    _hbt.set(-v.x * 0.012, -v.y * 0.009, -v.z * 0.012).clampLength(0, 0.12);
+    _hbt.set(-v.x * 0.017, -v.y * 0.015, -v.z * 0.017).clampLength(0, 0.17);
     // spring (k 70, damping 6.5: it overshoots, so it swings), pushed back by how the head speeds up or stops
-    b.ov.x += ((_hbt.x - b.o.x) * 70 - b.ov.x * 6.5 - acc.x * 0.9) * h;
-    b.ov.y += ((_hbt.y - b.o.y) * 70 - b.ov.y * 6.5 - acc.y * 0.9) * h;
-    b.ov.z += ((_hbt.z - b.o.z) * 70 - b.ov.z * 6.5 - acc.z * 0.9) * h;
-    b.o.addScaledVector(b.ov, h).clampLength(0, 0.15);
+    for (const a of ['x', 'y', 'z']) b.ov[a] += ((_hbt[a] - b.o[a]) * 62 - b.ov[a] * 4.6 - acc[a] * 1.25) * h;
+    b.o.addScaledVector(b.ov, h).clampLength(0, 0.22);
+    // the tips: a looser spring hung on the first one, so they arrive late, overshoot and whip round
+    for (const a of ['x', 'y', 'z']) b.qv[a] += ((b.o[a] * 0.9 - b.q[a]) * 34 - b.qv[a] * 2.9 - acc[a] * 0.55) * h;
+    b.q.addScaledVector(b.qv, h).clampLength(0, 0.24);
+    b.U.uHT.value = (b.U.uHT.value + h) % 628.318;
+    b.wv += ((0.0035 + Math.min(1, v.length() / 14) * 0.017) - b.wv) * Math.min(1, h * 5);   // standing: a breath of wind
     const yr = angDiff(yaw, b.yaw) / h; b.yaw = yaw;
-    const tt = Math.max(-0.4, Math.min(0.4, -yr * 0.07));
-    b.twv += ((tt - b.tw) * 55 - b.twv * 6) * h; b.tw = Math.max(-0.5, Math.min(0.5, b.tw + b.twv * h));
+    const tt = Math.max(-0.75, Math.min(0.75, -yr * 0.12));
+    b.twv += ((tt - b.tw) * 48 - b.twv * 4.4) * h; b.tw = Math.max(-0.9, Math.min(0.9, b.tw + b.twv * h));
     b.U.uBend.value.copy(b.o).applyQuaternion(_hbq.invert()).divideScalar(_hbs.x || 1);
+    b.U.uTip.value.copy(b.q).applyQuaternion(_hbq).divideScalar(_hbs.x || 1);
+    b.U.uWave.value = b.wv;
     b.U.uTwist.value = b.tw;
   }
   const _hp = new THREE.Vector3();
@@ -6168,6 +6187,29 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const k = ride.mode === 'ride' ? [2.2, 0.55, 1.45] : ride.mode === 'drive' ? [0.9, 0.75, 1.2] : [0.6, 0.8, 1.15];
     return Math.max(k[1], Math.min(k[2], 1 - sl * k[0]));
   }
+  // side: -1 left, 1 right, 0 backwards; low = the roll. Returns false when you can't.
+  W.dodge = function (dx, dz, side, low) {
+    const L = Math.hypot(dx, dz);
+    if (L < 0.05 || ride.mode !== 'foot' || player.dodge) return false;
+    player.dodge = { x: dx / L, z: dz / L, side, roll: !!low, t: 0, T: low ? 0.5 : 0.54, k: 0 };
+    player.face = player.holdYaw = cam.yaw; player.holdT = player.dodge.T + 0.05;   // you keep facing the fight
+    input.jump = false;
+    if (!low) { player.vy = 6.8; player.grounded = false; player.jumps = 1; }
+    W.burst(player.pos.x, player.pos.y + 0.2, player.pos.z, '💨', 4, { up: 0.5, spread: 1.6, size: 0.5, life: 0.4 });
+    if (W.onDodge) W.onDodge(low ? 'roll' : side ? 'side' : 'back');
+    return true;
+  };
+  W.dodging = () => player.dodge;
+  W.iframe = () => { const g = player.dodge; return !!g && g.t < (g.roll ? 0.4 : 0.36); };
+  // Curled up in a ball: knees to the chest, arms round the shins (k 0..1). Drawn after every other pose.
+  function tuck(u, k) {
+    const to = (r, a, v) => { r[a] += (v - r[a]) * k; };
+    to(u.legL.rotation, 'x', 2.15); to(u.legR.rotation, 'x', 2.05); to(u.legL.rotation, 'z', -0.1); to(u.legR.rotation, 'z', 0.1);
+    to(u.kneeL.rotation, 'x', -2.3); to(u.kneeR.rotation, 'x', -2.35);
+    to(u.armL.rotation, 'x', 1.15); to(u.armR.rotation, 'x', 1.15); to(u.armL.rotation, 'z', 0.32); to(u.armR.rotation, 'z', -0.32);
+    to(u.elbowL.rotation, 'x', 1.25); to(u.elbowR.rotation, 'x', 1.25);
+    to(u.body.rotation, 'x', -0.55); to(u.body.rotation, 'y', 0); to(u.head.rotation, 'x', -0.6);
+  }
   function updatePlayer(dt) {
     const ctl = W.controls.enabled;
     const fwdIn = ctl ? input.f - input.b + input.jy : 0, sideIn = ctl ? input.r - input.l + input.jx : 0;
@@ -6270,6 +6312,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           player.vy = dy / tethD * sp + 1.2; player.grounded = false;
         }
       }
+      if (player.dodge) { // the dodge owns your speed until it ends (or a wall, the web or a climb takes over)
+        const g = player.dodge; g.t += dt;
+        if (cl || teth || !ctl || g.t >= g.T || (!g.roll && player.grounded && g.t > 0.12)) { player.dodge = null; player.dodgeCd = 0.1; }
+        else { const v = g.roll ? 16 - 9 * (g.t / g.T) : 11.5; player.vel.x = g.x * v; player.vel.z = g.z * v; }
+      }
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       const preX = player.pos.x, preZ = player.pos.z;
       const wallHit = collide(player.pos, ride.radius, player.pos.y);
@@ -6338,6 +6385,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           if (W.onWallJump) W.onWallJump();
         }
       }
+      // THE DODGE (2026-12-24, the user: "holding right or left and pressing space should provide a dodge animation to the side.
+      // If the user is holding shift the roll should be low, if not it should be a side jump where the character balls up"):
+      // A or D (or the thumb stick to the side) + Space. Shift = a low roll, else a tucked side jump. Pure S + Space hops
+      // backwards when something is about to hit you (W.threat, cft-moves.js). A moment of it can't be hit (W.iframe).
+      if (player.dodgeCd > 0) player.dodgeCd -= dt;
+      if (ctl && input.jump && player.grounded && ride.mode === 'foot' && !player.climb && !W.tether && !W.blocking && !player.dodge && !(player.dodgeCd > 0)) {
+        const aside = Math.abs(sideIn) > 0.45 && fwdIn < 0.4 && Math.abs(sideIn) > fwdIn, back = !aside && fwdIn < -0.5 && !!(W.threat && W.threat());
+        if (aside || back) W.dodge(dirX, dirZ, back ? 0 : Math.sign(sideIn), input.sprint || Math.abs(input.jx) > 0.92);   // a thumb pushed all the way = the low roll
+      }
       // a perfect-dodge hop: jump while blocking = a quick hop away (sideways with A/D, else backwards). cft-wild.js times it.
       if (ctl && input.jump && W.blocking && player.grounded && !player.climb) {
         let hx = dirX, hz = dirZ;
@@ -6350,6 +6406,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (ctl && input.jump && ride.jump > 0) {
         if (player.grounded) { player.vy = ride.jump; player.grounded = false; player.jumps = 1; if (W.feet && ride.mode === 'foot') W.feet('jump'); }
         else if ((player.jumps || 0) < 2) { // a second jump in the air
+          player.dodge = null;
           player.vy = ride.jump * 0.92; player.jumps = 2; if (W.feet && ride.mode === 'foot') W.feet('jump2');
           W.burst(player.pos.x, player.pos.y + 0.2, player.pos.z, '💨', 4, { up: 0.5, spread: 1.6, size: 0.5, life: 0.5 });
           if (W.onJump2) W.onJump2();
@@ -6429,7 +6486,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const u = body.userData, ph = player.climb.t * (Math.abs(player.vy) > 0.3 || Math.abs(sideIn) > 0.2 ? 9 : 0);
         u.armL.rotation.x = 2.7 + Math.sin(ph) * 0.35; u.armR.rotation.x = 2.7 - Math.sin(ph) * 0.35; u.elbowL.rotation.x = 0.5; u.elbowR.rotation.x = 0.5;
         u.legL.rotation.x = 0.5 + Math.sin(ph + 1.6) * 0.35; u.legR.rotation.x = 0.5 - Math.sin(ph + 1.6) * 0.35; u.kneeL.rotation.x = -0.9; u.kneeR.rotation.x = -0.9;
-      } else if (!player.grounded) W.animate(body, 0, dt, 'air');
+      } else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
       else if (k === 'bike') W.animate(body, Math.abs(player.speed), dt, 'pedal');
       else if (k === 'moped') W.animate(body, 0, dt, 'sit');
       else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
@@ -6537,6 +6594,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         u.body.rotation.x += (-0.12 - u.body.rotation.x) * bk; posed = true;
       }
       if (posed && stride && !W.tether) { hipsAt(body.userData); skateLegs(body.userData); }
+      if (player.dodge) { const g = player.dodge, q = g.t / g.T; g.k = Math.min(1, q / 0.16) * Math.min(1, (1 - q) / 0.2); tuck(body.userData, Math.max(0, g.k)); }
       const sh = body.userData.shield;
       if (sh) { // carried on the forearm, raised in front when guarding
         sh.position.set(-0.43 + 0.36 * bk, 1.02 + 0.22 * bk, 0.03 - 0.5 * bk);
@@ -6547,6 +6605,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     avatar.rotation.y = player.face;
     avatar.rotation.x = player.pitch;
     avatar.rotation.z = 0;
+    if (player.dodge && ride.mode === 'foot') { // one full turn round the middle of the ball: sideways, or backwards
+      const g = player.dodge, q = Math.min(1, g.t / g.T), e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, a = e * Math.PI * 2, c = 1.0 * CHAR_K;
+      avatar.rotation.set(g.side ? 0 : a, player.face, g.side ? -g.side * a : 0);
+      const v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
+      avatar.position.x -= v.x; avatar.position.z -= v.z;
+      avatar.position.y += c - v.y + (g.roll ? (0.52 - 1.0) * CHAR_K * Math.max(0, g.k) : 0);   // the roll stays close to the ground
+    }
     const ca = ride.mode === 'drive' && player.carAir;
     if (ca) { // flips, spins and rolls turn the car around its middle, not its wheels
       avatar.rotation.set(player.pitch + ca.pitch, player.face + ca.spin, ca.roll);
@@ -7045,7 +7110,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     W.glow = glow;
     if (GFX) { GFX.U.uSkyTop.value.copy(skyTop); GFX.U.uSkyLow.value.copy(skyCol); }
     // reflections: re-render the sky into the environment map when the hour has moved on (a game quarter hour = 15 s)
-    if (GFX && (envH == null || Math.abs(angDiff(h / 24 * 6.2832, envH / 24 * 6.2832)) > 0.065)) {
+    if (GFX && (envH == null || Math.abs(angDiff(h / 24 * 6.2832, envH / 24 * 6.2832)) > 0.4)) {   // every hour and a half since 2026-12-24 (was every quarter hour: a hitch every 15 s)
       envH = h;
       scene.environment = GFX.updateEnv(skyTop, skyCol, sunDir, sun.color, W.night);
     }
@@ -7480,7 +7545,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (e.code === 'Space') input.hold = false;
   });
   on(window, 'blur', () => { input.f = input.b = input.l = input.r = 0; input.sprint = false; input.hold = false; });
-  function look(dx, dy, s) { cam.yaw -= dx * s; cam.pitch = Math.max(-1.25, Math.min(1.35, cam.pitch + dy * s)); cam.lookT = performance.now(); }   // below -0.2 the camera stays low and tilts up to the sky (updateCamera)
+  function look(dx, dy, s) { if (W.lookHook && W.lookHook(dx, dy)) return; cam.yaw -= dx * s; cam.pitch = Math.max(-1.25, Math.min(1.35, cam.pitch + dy * s)); cam.lookT = performance.now(); }   // below -0.2 the camera stays low and tilts up to the sky (updateCamera)
   let drag = null;
   const lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
   W.lock = function () { if (!lockSupported) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
@@ -7769,13 +7834,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // drawn and cast shadows, and how many people walk around. Settings > Quality "low" still means LOW (no shadows at all).
   // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
   const PERF_LEVELS = [
-    { px: 1.5, shadowEvery: 2, shadowR: 140,   // 2026-12-16: shadows redrawn every other frame at full quality too; they were a third of the draws
-      post: 3, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1, closeR: 80 },
+    // 2026-12-24, the user: "cut the reflections to make the game snappy; that is where its fun is": no mirror pass (cft-post
+    // params.refl = 0), a little less resolution, shorter shadows drawn every third frame, fewer far models
+    { px: 1.25, shadowEvery: 3, shadowR: 105,   // 2026-12-16: shadows redrawn every other frame at full quality too; they were a third of the draws
+      post: 2, detailR: 28, treeR: 48, modelR: 110, modelShadowR: 28, pedK: 0.9, closeR: 55 },
     // closeR: the modelled street furniture (5-8 thousand triangles apiece, about a million within 80 m: 2026-12-18 census)
-    { px: 1.25, shadowEvery: 2, shadowR: 130, post: 3, detailR: 28, treeR: 45, modelR: 130, modelShadowR: 35, pedK: 1, closeR: 60 },
-    { px: 1.0, shadowEvery: 3, shadowR: 120, post: 2, detailR: 22, treeR: 36, modelR: 110, modelShadowR: 25, pedK: 0.85, closeR: 45 },
-    { px: 0.85, shadowEvery: 3, shadowR: 120, post: 1, detailR: 14, treeR: 26, modelR: 90, modelShadowR: 18, pedK: 0.7, closeR: 30 },
-    { px: 0.7, shadowEvery: 4, shadowR: 110, post: 0, detailR: 0, treeR: 0, modelR: 75, modelShadowR: 0, pedK: 0.55, closeR: 20 },
+    { px: 1.1, shadowEvery: 3, shadowR: 95, post: 2, detailR: 24, treeR: 40, modelR: 95, modelShadowR: 22, pedK: 0.85, closeR: 45 },
+    { px: 1.0, shadowEvery: 3, shadowR: 85, post: 2, detailR: 20, treeR: 32, modelR: 80, modelShadowR: 16, pedK: 0.75, closeR: 36 },
+    { px: 0.85, shadowEvery: 4, shadowR: 75, post: 1, detailR: 12, treeR: 22, modelR: 65, modelShadowR: 10, pedK: 0.6, closeR: 26 },
+    { px: 0.7, shadowEvery: 5, shadowR: 60, post: 0, detailR: 0, treeR: 0, modelR: 50, modelShadowR: 0, pedK: 0.45, closeR: 18 },
   ];
   const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
   function applyPerf(n) {
@@ -7796,9 +7863,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
     gov.ema += (dt - gov.ema) * 0.08;
     gov.since += dt;
-    if (gov.pinned != null || gov.since < 6) return;
-    if (gov.ema > 1 / 45) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
-    if (gov.slow > 2 && PERF.level < PERF_LEVELS.length - 1) { gov.slow = 0; applyPerf(PERF.level + 1); }
+    if (gov.pinned != null || gov.since < 3) return;
+    if (gov.ema > 1 / 52) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
+    if (gov.slow > 1.2 && PERF.level < PERF_LEVELS.length - 1) { gov.slow = 0; applyPerf(PERF.level + 1); }
     else if (gov.fast > 8 && PERF.level > (MEDIUM ? 2 : 0)) { gov.fast = 0; applyPerf(PERF.level - 1); }
   }
   W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max }, PERF);
@@ -7905,7 +7972,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             // every post pass once too: reflections only run when the street is wet and AO from level 2 up, so rain or a
             // quality change would otherwise build those shaders mid-play
             const PS = POST && { level: POST.level, wet: POST.wet, ao: POST.params.ao, refl: POST.params.refl };
-            if (PS) { POST.level = 3; POST.wet = 1; POST.params.ao = Math.max(0.2, PS.ao || 0); POST.params.refl = Math.max(0.2, PS.refl || 0); }
+            if (PS) { POST.level = 3; POST.wet = 1; POST.params.ao = Math.max(0.2, PS.ao || 0); }
             try { for (let i = 0; i < 3; i++) { if (!LOW) renderer.shadowMap.needsUpdate = true; draw(); } }
             finally { if (PS) { POST.level = PS.level; POST.wet = PS.wet; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
             gl.finish();   // wait for the driver to really build everything (the shadow and post shaders made by these draws)

@@ -10,6 +10,8 @@
     python -I tools/live/game_test.py --house [OUTDIR]    only housetest.js (the house gun from a kaiju, knocked-down buildings, recharge, power, telekinesis, rebuilding)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
+    python -I tools/live/game_test.py --moves [OUTDIR]    only movestest.js (dodge, every attack pattern, turns, the middle-mouse wheel, both hands while focusing, half XP, reachable givers)
+    python -I tools/live/game_test.py --fightshots [OUTDIR] no tests: attack shapes, side jump, low roll, the wheel, focusing, the opening (quiet minute, hurricane)
     python -I tools/live/game_test.py --aimshots [OUTDIR] no tests: the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
     python -I tools/live/game_test.py --color [OUTDIR]   only colortest.js (2 km colour blocks that start grey + their three layers, name plates over figments, looking up, every weapon's numbers, the raised reach arc)
@@ -372,10 +374,29 @@ GFX = (
 AIM_PRE = "const A = G.aim, K = G.camp; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11.5; window.CFT_TEST.calm = true;"           "const wallSetup = () => { for (const b of W.buildingsNear(p.x, p.z, 200).filter(b => b.base != null && b.h >= 8 && b.area > 150)) { const q = b.p, n = q.length / 2; for (let i = 0, k = n - 1; i < n; k = i++) { const x1 = q[2 * k], z1 = q[2 * k + 1], x2 = q[2 * i], z2 = q[2 * i + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < 10) continue; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; let nx = (z2 - z1) / L, nz = -(x2 - x1) / L; if (W.roofAt(mx + nx * 1.5, mz + nz * 1.5) != null) { nx = -nx; nz = -nz; } let open = true; for (let t = 1.5; t < 17; t += 1) if (W.roofAt(mx + nx * t, mz + nz * t) != null) open = false; if (open) return { mx, mz, nx, nz }; } } return null; };"
 AIMSHOTS = (
     scene("a1-sight-web", AIM_PRE + "const w = wallSetup(); window.__w = w; W.teleport(w.mx + w.nx * 16, w.mz + w.nz * 16); G.stepSim(10); look(w.mx, w.mz, 7.5, -0.05); A.select('web'); A.setAim(true); G.stepSim(12); A.test.aimTick(); G.ui.hud.frame(1);", 2)
-    + scene("a2-web-pull", AIM_PRE + "A.test.aimTick(); A.fire(true); G.stepSim(9); A.setAim(false); G.rt.slowmo = 30; G.rt.slowK = 0.02;", 0)
+    + scene("a2-web-pull", AIM_PRE + "A.test.aimTick(); A.useOff(true); G.stepSim(9); A.setAim(false); G.rt.slowmo = 30; G.rt.slowK = 0.02;", 0)
     + scene("a3-swing-360", AIM_PRE + "G.rt.slowmo = 0; W.tether = null; W.player.climb = null; const q = W.randomWalkSpot(0, 0, 40, 200, (x, z, sg) => sg.car && sg.w >= 9) || W.nearestWalk(0, 0, 200); W.teleport(q.x, q.z, q.yaw); G.stepSim(30); s.owned.w_tether = 1; G.wearShop('w_tether'); G.stepSim(60); W.cam.pitch = 0.6; W.cam.dist = W.cam.cur = 9; G.stepSim(3); G.attack(); G.rt.slowmo = 30; G.rt.slowK = 0.01;", 0)
     + scene("a4-rainbow-guide", AIM_PRE + "G.rt.slowmo = 0; G.stepSim(30); const fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face); const m = F.spawnMonster('brute', p.x + fx * 34, p.z + fz * 34, { event: 300 }); m.aggro = 0; A.test.guideCd = 0; W.cam.pitch = 0.55; W.cam.dist = W.cam.cur = 11; G.stepSim(26); G.rt.slowmo = 30; G.rt.slowK = 0.03;", 0)
     + scene("a5-dex", AIM_PRE + "G.rt.slowmo = 0; const ids = CFT_DATA.CHAOS.CRITTERS.slice(0, 5).map(c => c.id).concat([CFT_DATA.CHAOS.BRAINROT[0].id]); s.chaos.dex = {}; ids.forEach((id, i) => s.chaos.dex[id] = i + 1); G.ui.phone('dex');", 2)
+)
+
+# The fight round (2026-12-24): the shapes on the ground, the two dodges, the wheel, the opening
+FIGHT_PRE = AIM_PRE + "window.CFT_TEST.moves = true; window.CFT_TEST.calm = true; G.rt.slowmo = 0; const M = G.moves; const clr = () => { M.clearAll(); for (const m of F.monsters.slice()) F.removeMonster(m); }; clr(); s.clock = 13; if (!window.__fs) { for (let i = 0; i < 900 && !window.__fs; i++) { const q = W.randomWalkSpot(0, 0, 20, 320, (x, z, sg) => sg.car && sg.w >= 9); if (q) { let f = true; for (let a = 0; a < 6.28; a += 0.5) for (let d = 1; d < 9; d += 2) if (!W.clearAt(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, 0.6)) f = false; if (f) window.__fs = q; } } } const fs = window.__fs || W.nearestWalk(0, 0, 200); W.teleport(fs.x, fs.z, fs.yaw); W.player.dodge = null; const yw = fs.yaw; W.cam.yaw = yw; W.player.face = yw; W.cam.pitch = 0.62; W.cam.dist = W.cam.cur = 11; G.stepSim(3); const fx = -Math.sin(yw), fz = -Math.cos(yw); const hold = () => { G.rt.slowmo = 60; G.rt.slowK = 0.002; }; const at = (k, d, id, n) => { const m = F.spawnMonster(k, p.x + fx * d, p.z + fz * d, { hp: 9999 }); m.aggro = 999; m.mcd = 99; G.stepSim(1); M.force(m, id); G.stepSim(n); return m; };"
+FIGHTSHOTS = (
+    scene("f1-charge-lane", FIGHT_PRE + "at('cart', 8, 'bigcharge', 20); hold();", 0)
+    + scene("f2-dive-circle", FIGHT_PRE + "at('pigeon', 9, 'bigdive', 38); hold();", 0)
+    + scene("f3-cone", FIGHT_PRE + "at('gargoyle', 7, 'stonebreath', 22); hold();", 0)
+    + scene("f4-roll-sweep", FIGHT_PRE + "at('brute', 4, 'backhand', 20); hold();", 0)
+    + scene("f5-wave", FIGHT_PRE + "at('worm', 8, 'wormwave', 40); hold();", 0)
+    + scene("f6-star", FIGHT_PRE + "at('spider', 5, 'legs', 24); hold();", 0)
+    + scene("f7-bombs", FIGHT_PRE + "at('bin', 10, 'trash', 34); hold();", 0)
+    + scene("f8-side-jump", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(Math.cos(yw), -Math.sin(yw), 1, false); G.stepSim(7); W.cam.yaw = yw; hold();", 0)
+    + scene("f9-low-roll", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(-Math.cos(yw), Math.sin(yw), -1, true); G.stepSim(6); W.cam.yaw = yw; hold();", 0)
+    + scene("g1-wheel", FIGHT_PRE + "W.cam.pitch = 0.2; for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_pan', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.setAim(false); A.wheel(true); const it = A.wheelTest.items().find(i => i.kind === 'gun'); W.lookHook(it.x, it.y);", 0)
+    + scene("g2-focus", FIGHT_PRE + "A.wheel(false, true); W.cam.pitch = 0.08; A.select('web'); at('slime', 7, 'hop', 10); A.setAim(true); G.stepSim(5); hold();", 0)
+    + scene("h1-quiet-minute", FIGHT_PRE + "A.setAim(false); clr(); delete window.CFT_TEST.moves; const h = G.homeSpot(); W.teleport(h.x, h.z); W.cam.pitch = 0.12; s.camp.intro = 'todo'; s.camp.left = 180; G.camp.startIntro(); G.stepSim(60);", 0, 1500)
+    + scene("h2-it-comes", "W.cam.pitch = -0.05; for (let i = 0; i < 1300 && G.save.camp.calm > 9; i++) G.stepSim(1); const h = G.camp.hurricaneAt(); if (h) { W.cam.yaw = Math.atan2(-(h.x - p.x), -(h.z - p.z)); } G.stepSim(1);", 0, 900)
+    + scene("h3-hurricane", "window.CFT_TEST.calm = false; window.CFT_TEST.moves = true; for (let i = 0; i < 900 && G.save.camp.left > 171; i++) G.stepSim(1); const h = G.camp.hurricaneAt(); if (h) { W.cam.yaw = Math.atan2(-(h.x - p.x), -(h.z - p.z)); } W.cam.pitch = 0.1; G.stepSim(1);", 0, 900)
 )
 
 # The stunt update (2026-11-19): ramps and rings of fire that pop up when you get in a car
@@ -461,6 +482,8 @@ elif "--campshots" in flags:
     steps = START + CAMPSHOTS
 elif "--aimshots" in flags:
     steps = START + AIMSHOTS
+elif "--fightshots" in flags:
+    steps = START + FIGHTSHOTS
 elif "--stuntshots" in flags:
     steps = START + STUNTSHOTS
 elif "--cineshots" in flags:
@@ -513,6 +536,8 @@ else:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
     elif "--aim" in flags:
         steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
+    elif "--moves" in flags:
+        steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
     elif "--stunt" in flags:
         steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
     elif "--cine" in flags:
@@ -536,6 +561,7 @@ else:
             steps += script("camptest.js", "__campDone", "__campOut", 900000)
             steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
+            steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
             steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
             steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
             steps += script("balancetest.js", "__balDone", "__balOut", 600000)
@@ -558,13 +584,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)
