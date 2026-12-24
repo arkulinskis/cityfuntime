@@ -5,16 +5,18 @@
      MID[k]                     the same skeleton and crown with fewer, larger cards: the rest of the streets near you
      LO[k]                      a trunk and a few dozen big cards: far away (and everything on low quality)
      BUSH[0..1]                 a round bush of leaf cards (1 = a little taller, it carries the flowers)
-   k: 0 broadleaf (maple), 1 linden, 2 spruce, 3 birch. Faces nowhere: the world turns and scales each one.
+   k: 0 broadleaf (maple), 1 linden, 2 spruce, 3 birch, 4 crab apple. Faces nowhere: the world turns and scales each one.
 
    A tree grows as a skeleton of bent, tapering limbs (grow), tubes are drawn around it (tube) and cards are hung on the
    outer twigs (hang). A card is one quad showing a whole leafy twig from leaf-cards.jpg (tools/tree_leaves.py: red =
    brightness, green = cut-out, blue = twig). The three levels use the same limbs and the same card list (every n-th card,
    larger), so a tree keeps its shape when it changes level. Card normals point out of the crown, so light rolls over the
    whole tree softly; vertex colours darken the inside and the underside. Everything is seeded: the same trees every time. */
+/* Since 2026-12-24 these are the low-quality trees and, on high quality, only the stand-ins for the first seconds: the real
+   ones are grown in Blender (tools/tree_models.py -> trees.glb) and swapped into the same geometries by cft-world loadTrees. */
 (function () {
 'use strict';
-const CELL = [[0, 0.5], [0.5, 0.5], [0, 0], [0.5, 0]];   // leaf-cards.jpg: lower left corner of each kind's cell in uv
+const CELL = [[0, 0.5], [1 / 3, 0.5], [2 / 3, 0.5], [0, 0], [1 / 3, 0], [2 / 3, 0]];   // leaf-cards.jpg (3 x 2 cells): lower left corner of each kind's cell in uv
 
 function build(THREE, o) {
   const low = !!(o && o.low), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -155,7 +157,7 @@ function build(THREE, o) {
         const up = Math.min(1, Math.max(0, (q.y - sp.y0) / (sp.y1 - sp.y0)));
         const axis = k === 2 ? sp.rad * Math.max(0.12, 1 - q.y / 8.4) : sp.rad, out = Math.min(1, k === 2 ? Math.hypot(q.x, q.z) / axis : q.distanceTo(sp.c) / sp.rad);
         const s = Math.min(1.08, 0.56 + 0.2 * up + 0.32 * out * out) * a.b;   // lit in linear light: 0.56 is already a deep shade
-        p.push(q.x, q.y, q.z); n.push(nn.x, nn.y, nn.z); c.push(s, s, s); uv.push(u0 + (sx + 0.5) * 0.5, v0 + sy * 0.5);
+        p.push(q.x, q.y, q.z); n.push(nn.x, nn.y, nn.z); c.push(s, s, s); uv.push(u0 + (sx + 0.5) / 3, v0 + sy * 0.5);
       }
       ix.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -173,11 +175,12 @@ function build(THREE, o) {
       const a = i * 2.4, e = Math.acos(1 - (i + 0.5) / 64 * 0.95), d = V(Math.cos(a) * Math.sin(e), Math.cos(e) + 0.12, Math.sin(a) * Math.sin(e));
       cards.push({ p: V(d.x * 0.34 + rr(-0.12, 0.12), Math.max(0.02, d.y * 0.34 * tall - 0.05), d.z * 0.34 + rr(-0.12, 0.12)), d: d.add(V(rr(-0.25, 0.25), rr(0, 0.3), rr(-0.25, 0.25))).normalize(), s: rr(0.5, 0.72), a: R() * 6.283, b: rr(0.85, 1.12) });
     }
-    return crown({ cards, c: V(0, 0.25, 0), rad: 0.95, y0: -0.2, y1: 1.1 }, 3, 1, 1);
+    return crown({ cards, c: V(0, 0.25, 0), rad: 0.95, y0: -0.2, y1: 1.1 }, 5, 1, 1);
   }
 
-  const SP = [0, 1, 2, 3].map(species), lv = (i, every, big) => SP.map((s, k) => ({ trunk: trunk(s, i), crown: crown(s, k, every, big) }));
-  const out = { MID: low ? null : lv(1, 4, 1.62), LO: lv(2, low ? 8 : 13, low ? 2.05 : 2.5), TREE: low ? null : lv(0, 1, 1), BUSH: low ? null : [bush(1, 17), bush(1.15, 91)] };
+  // kind 4 (the crab apple) borrows the maple's skeleton, smaller
+  const SP = [0, 1, 2, 3, 0].map(species), lv = (i, every, big) => SP.map((s, k) => { const t = { trunk: trunk(s, i), crown: crown(s, k, every, big) }; if (k === 4) { t.trunk.scale(0.8, 0.68, 0.8); t.crown.scale(0.8, 0.68, 0.8); } return t; });
+  const out = { MID: low ? null : lv(2, 13, 2.5), LO: lv(2, low ? 8 : 13, low ? 2.05 : 2.5), TREE: low ? null : lv(2, 13, 2.5), BUSH: low ? null : [bush(1, 17), bush(1.15, 91)] };
   const tris = g => g.index.count / 3;
   out.stats = {}; for (const k of ['TREE', 'MID', 'LO']) if (out[k]) out.stats[k] = out[k].map(t => [tris(t.trunk), tris(t.crown)]);
   return out;

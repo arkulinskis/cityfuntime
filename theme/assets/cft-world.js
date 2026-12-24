@@ -666,7 +666,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // far crowns would thin out), brightness x tint, brown twigs, light on both sides of a card, a little wind; near = fold away
   // the instances the pool draws in detail (TREEU.uNear: x, z, radius). Nothing shows until the photo has loaded.
   const TREEU = { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uWind: { value: 0 } };
-  const leafTex = new THREE.TextureLoader().load((window.CFT_ASSET_BASE || '_/theme/') + 'leaf-cards.jpg?v=1', t => { leafMats.forEach(m => { m.visible = true; }); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; });
+  const leafTex = new THREE.TextureLoader().load((window.CFT_ASSET_BASE || '_/theme/') + 'leaf-cards.jpg?v=2', t => { leafMats.forEach(m => { m.visible = true; }); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; });
   leafTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const leafMats = [];
   function leafify(mat, o) {
@@ -685,7 +685,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	${o.near ? 'if (distance(tw, uNear.xy) < uNear.z) transformed = vec3(0.0);' : ''} }
 	#endif`);
       if (o.cards) sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', `{
-	vec2 lpx = vUv * 1024.0; float lm = max(0.0, 0.5 * log2(max(dot(dFdx(lpx), dFdx(lpx)), dot(dFdy(lpx), dFdy(lpx)))));
+	vec2 lpx = vUv * vec2(1536.0, 1024.0); float lm = max(0.0, 0.5 * log2(max(dot(dFdx(lpx), dFdx(lpx)), dot(dFdy(lpx), dFdy(lpx)))));
 	vec3 lc = texture2D(alphaMap, vUv).rgb;
 	diffuseColor.a *= min(1.0, lc.g * (1.0 + lm * 0.22));
 	diffuseColor.rgb = mix(diffuseColor.rgb * (0.12 + lc.r * 1.76), vec3(0.34, 0.26, 0.2), lc.b * 0.85); }`)
@@ -702,9 +702,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function treeKind(x, z, where) {
     const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729);
     if (LOW) return where !== 'street' && q < 0.35 ? 2 : 0;
-    if (where === 'wood') return q < 0.42 ? 2 : q < 0.75 ? 0 : q < 0.9 ? 3 : 1;
-    if (where === 'park') return q < 0.38 ? 0 : q < 0.6 ? 1 : q < 0.8 ? 3 : 2;
-    return q < 0.5 ? 0 : q < 0.82 ? 1 : q < 0.95 ? 3 : 2;
+    if (where === 'wood') return q < 0.42 ? 2 : q < 0.72 ? 0 : q < 0.87 ? 3 : q < 0.96 ? 1 : 4;
+    if (where === 'park') return q < 0.3 ? 0 : q < 0.5 ? 1 : q < 0.66 ? 3 : q < 0.82 ? 2 : 4;
+    return q < 0.42 ? 0 : q < 0.7 ? 1 : q < 0.82 ? 3 : q < 0.86 ? 2 : 4;   // 4 = a crab apple in blossom
   }
   // Bushes: 0 round, 1 flowering (FLOWERS = its blossoms, untinted), 2 a topiary duck (parks only). High quality only.
   const BUSH = LOW ? null : (() => {
@@ -3250,6 +3250,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     else if (k === 0) c.setHSL(0.235 + h3 * 0.06, 0.4 + h4 * 0.14, 0.32 + h5 * 0.07);
     else if (k === 1) c.setHSL(0.225 + h3 * 0.05, 0.42 + h4 * 0.12, 0.34 + h5 * 0.07);
     else if (k === 2) c.setHSL(0.32 + h3 * 0.07, 0.22 + h4 * 0.1, 0.33 + h5 * 0.06);
+    else if (k === 4) { if (h3 < 0.25) c.setHSL(0.97, 0.25, 0.82 + h5 * 0.06); else c.setHSL(0.93 + h3 * 0.04, 0.55 + h4 * 0.2, 0.66 + h5 * 0.1); return c; }   // blossom: white or pinks, in every borough
     else c.setHSL(0.19 + h3 * 0.05, 0.44 + h4 * 0.12, 0.41 + h5 * 0.08);
     const tc = k !== 2 && (lookAt(sx, sz) || {}).tree;  // boroughs: 7 in 10 leafy trees wear the borough's colour (spruces stay green)
     if (tc && hash(hh + 7) < 0.7) c.setHSL((tc[0] + (h3 - 0.5) * 0.05 + 1) % 1, tc[1] * (0.85 + h4 * 0.3), tc[2] * (0.88 + h5 * 0.24));
@@ -3259,6 +3260,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // updateLod. Their sub-tile instances fold away in the shader (leafify near) but still cast the shadows.
   const NEAR_MAX = 80;
   let nearPool = null;
+  // for screenshots and tests: the parks / lawns near a point, and an open bit of yard next to a building
+  W.areasNear = (x, z, r) => { const out = []; for (const s of allSubs) if (s.reg && rectDist(s, x, z) < r) for (const a of s.areas) { let cx = 0, cz = 0; const n = a.p.length / 2; for (let i = 0; i < n; i++) { cx += a.p[2 * i] / n; cz += a.p[2 * i + 1] / n; } out.push({ k: a.k, x: cx, z: cz, area: Math.abs(signedArea(a.p)) }); } return out; };
+  W.yardSpot = (x, z) => { for (let r = 4; r < 160; r += 3) for (let a = 0; a < 6.28; a += 0.5) { const q = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; let ok = true; for (let d = 0; d < 8 && ok; d += 1) { const u = q.x + d * 0.86, v = q.z + d * 0.51; ok = !heightAt(u, v) && !roadAt(u, v) && !paveAt(u, v); } if (ok) return q; } return null; };
   function updateNearTrees() {
     if (!TREE_HI) return;
     const px = player.pos.x, pz = player.pos.z, list = [];
@@ -3275,7 +3279,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     list.sort((a, b) => a[0] - b[0]);
     if (list.length > NEAR_MAX) { R = list[NEAR_MAX][0]; list.length = NEAR_MAX; }
-    const fill = [0, 0, 0, 0], oy = player.pos.y;
+    const fill = TREE_HI.map(() => 0), oy = player.pos.y;
     for (const [, s, i] of list) { const k = s.treeK[i] || 0, j = fill[k]++, [t, c] = nearPool[k], m = treeMatrix(s, i, px, oy, pz); t.setMatrixAt(j, m); c.setMatrixAt(j, m); c.setColorAt(j, treeTint(s, i)); }
     nearPool.forEach((pair, k) => pair.forEach(im => { im.count = fill[k]; im.visible = fill[k] > 0; im.position.set(px, oy, pz); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }));
     TREEU.uNear.value.set(px, pz, R, 0);
@@ -5523,6 +5527,32 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Street furniture models did not load; the simple shapes stay.', e && e.message));
   }
+  // Shapes packed by tools/glb_pack.py: int16 positions in steps of the node's extras.q metres
+  function unpackGeo(o) {
+    const g = o.geometry, P = g.attributes.position, q = o.userData.q || 1, f = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) { f[i * 3] = P.getX(i) * q; f[i * 3 + 1] = P.getY(i) * q; f[i * 3 + 2] = P.getZ(i) * q; }
+    g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.computeBoundingSphere();
+    return g;
+  }
+  function swapGeo(t, g) { // the new shape into a shared geometry (and its culling twin), so everything already standing changes
+    const A = g.attributes, put = { position: A.position, normal: A.normal, color: A._col, mk: A._mk, uv: A.uv };
+    for (const x of [t, cullGeos.get(t)]) { if (!x) continue; for (const k in put) if (put[k]) x.setAttribute(k, put[k]); x.setIndex(g.index); if (x === t) x.computeBoundingSphere(); }
+  }
+  // The trees and bushes from Blender (tools/tree_models.py -> trees.glb, 2026-12-24): t<kind>_<level> wood, c<kind>_<level> leaf cards
+  function loadTrees() {
+    if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
+    new THREE.GLTFLoader().load('_/theme/trees.glb?v=1', gl => {
+      if (destroyed) return;
+      const lv = { hi: TREE_HI, mid: TREE, lo: TREE_LO };
+      gl.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const m = /^([tc])(\d)_(hi|mid|lo)$/.exec(o.name), b = /^b(\d)$/.exec(o.name);
+        if (m) swapGeo(lv[m[3]][+m[2]][m[1] === 't' ? 'trunk' : 'crown'], unpackGeo(o)); else if (b) swapGeo(BUSH[+b[1]], unpackGeo(o));
+      });
+      W.treeModels = true;
+      if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+    }, undefined, e => console.warn('Tree models did not load; the simple trees stay.', e && e.message));
+  }
   function loadMonsters() {
     if (!THREE.GLTFLoader || !THREE.SkeletonUtils || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
     const loader = new THREE.GLTFLoader();
@@ -5569,7 +5599,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     mm.cur = a;
   }
   setTimeout(loadMonsters, 1200);
-  setTimeout(loadProps, 300);
+  setTimeout(loadProps, 300); setTimeout(loadTrees, 60);
   setTimeout(loadCars, 400);
   W.animateMonster = function (g, dt, speed) {
     const u = g.userData, b = u.body;
@@ -5669,7 +5699,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   // One tree (kind 0-3, see TREE) or bush (0-2, high quality only) as a plain mesh: screenshots and the play-test panel.
   W.treeMesh = function (k, col) {
-    const T = (TREE_HI || TREE)[k] || TREE[0], g = new THREE.Group(), c = new THREE.Mesh(T.crown, crownLoose(col || [0x5e9a3e, 0x6aa046, 0x2f6e48, 0x9cc25a][k] || 0x5e9a3e));
+    const T = (TREE_HI || TREE)[k] || TREE[0], g = new THREE.Group(), c = new THREE.Mesh(T.crown, crownLoose(col || [0x5e9a3e, 0x6aa046, 0x2f6e48, 0x9cc25a, 0xf0a3bd][k] || 0x5e9a3e));
     const t = new THREE.Mesh(T.trunk, MAT.trunk); t.castShadow = c.castShadow = !LOW; g.add(t, c); return g;
   };
   W.bushMesh = function (k) {

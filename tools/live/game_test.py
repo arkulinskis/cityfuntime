@@ -37,6 +37,7 @@
     python -I tools/live/game_test.py --models [OUTDIR]   no tests: the 3D models up close (faces, silly extras, every vehicle, trees, bushes, animals)
     python -I tools/live/game_test.py --gfx [OUTDIR]      no tests: the graphics overhaul (facades up close, a street, roofs from above, cars, you, dusk, night)
                                                           CFT_QS="&nopost=1" in the environment = the same without post-processing
+    python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
 It serves the game from theme/assets with tools/live/harness.py (a plain page, no Anvil), starts a fresh guest game in
@@ -380,6 +381,30 @@ AIMSHOTS = (
     + scene("a5-dex", AIM_PRE + "G.rt.slowmo = 0; const ids = CFT_DATA.CHAOS.CRITTERS.slice(0, 5).map(c => c.id).concat([CFT_DATA.CHAOS.BRAINROT[0].id]); s.chaos.dex = {}; ids.forEach((id, i) => s.chaos.dex[id] = i + 1); G.ui.phone('dex');", 2)
 )
 
+# The city's shapes (2026-12-24, trees, roofs, facades, litter, street pieces): always the same spots, in full colour, HUD off.
+# Each scene ends with an [eval] line: triangles and draw calls of the last frame there.
+WORLD_PRE = ("s.m['c1-couch'] = { s: 'done', done: 1 }; s.settings.colour = false; s.settings.wet = 'dry'; W.colorOff(true); if (!document.getElementById('wsx')) { const st = document.createElement('style'); st.id = 'wsx'; st.textContent = '.cft-game > div, .cft-hud, .cft-hud * { visibility: hidden !important } .cft-canvas { visibility: visible !important }'; document.head.appendChild(st); }"
+             "const go = (x, z, yaw, pitch, dist) => { const q = W.nearestWalk(x, z, 200) || { x, z, yaw: 0 }; W.teleport(q.x, q.z); W.cam.yaw = yaw == null ? q.yaw : yaw; W.cam.pitch = pitch; W.cam.dist = W.cam.cur = dist; W.player.face = W.cam.yaw; };"
+             "const eye = (x, y, z, lx, ly, lz, fov) => { W.cine = { pos: { x, y: W.groundAt(x, z) + y, z }, look: { x: lx, y: W.groundAt(lx, lz) + ly, z: lz }, fov: fov || 55 }; };"
+             "const segs = []; for (const g of [[0, 0], [90, 60], [-120, 40], [40, -140]]) { const q = W.nearestWalk(g[0], g[1], 200); if (q) segs.push(q); }")
+
+
+def world(name, js, steps=60, wait=4500):
+    return scene(name, WORLD_PRE + js, steps, wait) + [{"eval": "JSON.stringify(Object.assign({ shot: '%s' }, window.__cft.W.renderInfo()))" % name}]
+
+
+WORLD_PARK = ("let P = null, pd = 1e9; for (const a of W.areasNear ? W.areasNear(0, 0, 900) : []) if (a.k === 'park' || a.k === 'grass') { const d = Math.hypot(a.x, a.z); if (a.area > 1200 && d < pd) { pd = d; P = a; } } if (!P) P = { x: 0, z: 0 };")
+WORLDSHOTS = (
+    world("w1-street", "s.clock = 14; go(0, 0, 0.55, 0.1, 7);", 400)
+    + world("w2-along", "s.clock = 14; go(90, 60, 2.2, 0.06, 5);", 200)
+    + world("w3-yard", "s.clock = 14; W.avatar.visible = false; const Y = W.yardSpot ? W.yardSpot(20, 30) : null; const q = Y || segs[0]; W.teleport(q.x, q.z); eye(q.x, 0.9, q.z, q.x + 5, 0.1, q.z + 3, 50);", 200)
+    + world("w4-roofs", "s.clock = 14; go(0, 0, 0.55, 0.1, 7); eye(p.x + 30, 46, p.z + 40, p.x - 25, 6, p.z - 30, 55);", 60)
+    + world("w5-park", "s.clock = 14; W.cine = null; " + WORLD_PARK + " W.teleport(P.x, P.z); W.cam.yaw = 0.8; W.cam.pitch = 0.08; W.cam.dist = W.cam.cur = 7;", 500)
+    + world("w6-night", "s.clock = 21.8; W.cine = null; W.avatar.visible = true; go(0, 0, 0.55, 0.08, 7);", 300)
+    + world("w7-grey", "s.clock = 14; s.settings.colour = true; W.colorOff(false); go(0, 0, 0.55, 0.1, 7);", 60)
+    + world("w8-trees", "s.clock = 14; W.avatar.visible = false; go(0, 0, 0.55, 0.05, 6);" + MO + "[0, 1, 2, 3, 4].forEach((k, i, L) => put(W.treeMesh(k), 13, (i - (L.length - 1) / 2) * 5.2));", 20)
+)
+
 # The fight round (2026-12-24): the shapes on the ground, the two dodges, the wheel, the opening
 FIGHT_PRE = AIM_PRE + "window.CFT_TEST.moves = true; window.CFT_TEST.calm = true; G.rt.slowmo = 0; const M = G.moves; const clr = () => { M.clearAll(); for (const m of F.monsters.slice()) F.removeMonster(m); }; clr(); s.clock = 13; if (!window.__fs) { for (let i = 0; i < 900 && !window.__fs; i++) { const q = W.randomWalkSpot(0, 0, 20, 320, (x, z, sg) => sg.car && sg.w >= 9); if (q) { let f = true; for (let a = 0; a < 6.28; a += 0.5) for (let d = 1; d < 9; d += 2) if (!W.clearAt(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, 0.6)) f = false; if (f) window.__fs = q; } } } const fs = window.__fs || W.nearestWalk(0, 0, 200); W.teleport(fs.x, fs.z, fs.yaw); W.player.dodge = null; const yw = fs.yaw; W.cam.yaw = yw; W.player.face = yw; W.cam.pitch = 0.62; W.cam.dist = W.cam.cur = 11; G.stepSim(3); const fx = -Math.sin(yw), fz = -Math.cos(yw); const hold = () => { G.rt.slowmo = 60; G.rt.slowK = 0.002; }; const at = (k, d, id, n) => { const m = F.spawnMonster(k, p.x + fx * d, p.z + fz * d, { hp: 9999 }); m.aggro = 999; m.mcd = 99; G.stepSim(1); M.force(m, id); G.stepSim(n); return m; };"
 FIGHTSHOTS = (
@@ -508,6 +533,8 @@ elif "--people" in flags:
     steps = START + PEOPLE
 elif "--models" in flags:
     steps = START + MODELS
+elif "--worldshots" in flags:
+    steps = START + WORLDSHOTS
 elif "--gfx" in flags:
     steps = START + GFX
 elif "--long" in flags:
@@ -584,13 +611,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)
