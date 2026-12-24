@@ -480,6 +480,8 @@ if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and
     evalfile = "perf"
 elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
+    if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
+        steps += [{"cpu": float(__import__("os").environ["CFT_CPU"])}, {"eval": evalfile}]
 elif "--campshots" in flags:
     steps = START + CAMPSHOTS
 elif "--aimshots" in flags:

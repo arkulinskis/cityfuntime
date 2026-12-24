@@ -1746,4 +1746,5 @@ anvil-dropzone { display: contents; }
 .cft-gpre button:active { transform: scale(.97); } .cft-gfx button:focus-visible { outline: 3px solid #ffc21f; outline-offset: -3px; }
 @media (hover: hover) { .cft-gpre button[aria-pressed="false"]:hover, .cft-seg button[aria-pressed="false"]:hover { background: #f2eeff; } }
 @media (max-width: 640px) { .cft-gfxb { left: -30px; } .cft-ov.cft-gfxwrap { align-items: flex-end; justify-content: center; padding: 8px; } .cft-gfx { max-height: 74vh; max-height: 74dvh; } .cft-seg button { min-height: 40px; } }
+@media (max-width: 640px) { .cft-gfx .cft-grow + .cft-grow { margin-top: 6px; } }
 @media (prefers-reduced-motion: reduce) { .cft-gfxb.pulse { animation: none; background: #ffc21f; } }
