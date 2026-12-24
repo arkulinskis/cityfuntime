@@ -209,7 +209,7 @@ window.__campOut = []; window.__campDone = false;
     const w = Object.assign({}, D.SLAP, { dmg: 1 }), h0 = mega.hp;
     K.meleeHit(pp, { x: 1, z: 0 }, w, false); const bodyHit = h0 - mega.hp;
     mega.state = 'dizzy'; mega.expose = 5; sim(2);
-    ok(mega.heart.visible && Math.abs(mega.hy - (W.groundAt(mega.hx, mega.hz) + 1.5)) < 0.1, 'when it\'s dizzy its glowing heart pops out at arm\'s height');
+    ok(mega.heart.visible && Math.abs(mega.hy - (W.standAt(mega.hx, mega.hz) + 1.5)) < 0.1, 'when it\'s dizzy its glowing heart pops out at arm\'s height');
     const h1 = mega.hp; K.meleeHit(pp, { x: 1, z: 0 }, w, false); const heartHit = h1 - mega.hp;
     ok(heartHit > bodyHit * 10, 'the weak spot takes far more than its body (' + heartHit.toFixed(2) + ' vs ' + bodyHit.toFixed(2) + ')');
     sim(6); ok(mega.label && mega.label.userData.plate && mega.label.visible && document.querySelector('[data-boss]').hidden, 'the MEGA shows its health on a plate over its head (no HUD boss bar)');
