@@ -665,6 +665,29 @@ The user: snappy beats fidelity; every figment needs several attacks that show w
 - **Home spot:** `G.homeSpot` is only remembered once its street is loaded; `G.freeSpot` moves targets out of buildings.
 - **Tests:** `--moves`, `--fightshots`. Not verified: feel with a real mouse, a real phone.
 
+## The look round (2026-12-24)
+
+The user: "improve the graphics... impress... not too heavy for laptops with integrated GPUs... launches super pretty, then you
+can reduce graphics for speed", more monsters, mission letters on the map, cooler attacks, shot paths, jacket wings for gliding.
+Ideas from two reels: name one effect and the exact place it belongs, instead of "make it realistic".
+
+- **Graphics settings:** the sparkle button by the minimap (key O), `U.gfxPanel`; presets Gorgeous / Pretty / Smooth / Potato + Auto, saved in
+  `save.settings.gfx`, applied live by `W.setGfx`. `PERF_LEVELS`, `GFX_PRESETS` in cft-world. Costly effects read `PERF.fxq` (3 to 0).
+  Never change the number of shadow lights or draw straight to the screen at one level: every shader recompiles (seconds of freeze).
+- **Pools:** anything instanced goes through `culled()`; `updatePools()` fills one pool per shape for the whole city.
+- **Light:** `fxTick`, one sky shader `skyMat`, light rays in cft-post, haze, rim light `GFX.rim`, time-of-day grade. The colour you carry
+  (`W.setAura`, 20 m around you) is only visual: block percentages are unchanged. Grey blocks are "silver". No mirror pass (user's rule).
+- **Figments:** 8 new kinds + 8 remodelled, from `tools/figment_models.py`. `D.MONSTERS[k].lvl` = your level before they come,
+  `W.needMonster` loads the big ones late. Raise the `?v=` when a model changes.
+- **Attacks:** cft-strike.js. **Glide:** cft-cape.js. Both have a page in docs/dev/modules.
+- **Maps:** `U.missionMarks` + `placeBadges`: gold letters on both maps, clamped to the border with an arrow and distance. One letter per giver
+  everywhere (`letterOf`).
+- **Shot paths:** `D.PATHS`, `D.pathOf`, `D.pathIcon`; the preview while aiming is `C.aimPath`, the same maths as the shot.
+- **City kit:** trees and building pieces from Blender: `tools/tree_models.py`, `tools/city_models.py`, `tools/leaf_render.py`, `tools/glb_pack.py`.
+- **Voice:** run tools/voice_missions.py only on the merged code: it deletes clips no line uses. r2_deploy.py's trial flag is `--dry-run`.
+- **Tests:** `--gfxset`, `--strike`; pictures `--gfxsetshots`, `--lookshots`, `--capeshots`, `--strikeshots`, `--worldshots`.
+- Not verified: a real integrated graphics chip, a real phone.
+
 ## The aim update (cft-aim.js + aim camera / web tether / reach arcs / guides in cft-world.js, 2026-11-19)
 
 The user: "remove block on the right mouse key; instead the right mouse key creates a sight; depending on what is in your

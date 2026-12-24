@@ -33,7 +33,7 @@
 **It does NOT:** decide whether a weapon is ranged or consume ammo (cft-fun.js `F.attack` + cft-camp.js `K.useAmmo`);
 damage monsters itself (always through `F.hitMonster`); spawn ranged figments (cft-fun.js spawn pool, gated by
 `G.allow('shooters')`); run the street-event timer (cft-fun.js `updateEvent`); draw decor (cft-world.js `layDecor`);
-own the umbrella that everyone has (cft-wild.js wraps `W.flyHook`); persist the meter (runtime only).
+own the gliding jacket that everyone has (cft-wild.js wraps `W.flyHook`); persist the meter (runtime only).
 
 ## Public API
 
@@ -220,7 +220,7 @@ immediately; nothing in this module caches a knob at attach time except `LOW` (s
 
 **Pitfalls**
 - `W.flyHook` is set here and **wrapped by cft-wild.js** (`prevFly`). Don't reassign `W.flyHook` elsewhere without
-  chaining, or the umbrella or jetpack disappears.
+  chaining, or the gliding jacket or jetpack disappears.
 - `G.hero.event` is wrapped twice (here, then by cft-camp.js). Always call the original first.
 - `C.add` silently does nothing before the first mission (`onStory()` false) or outside `state === 'play'`; tests must mark
   `c1-couch` done.

@@ -277,7 +277,7 @@ extinguishers, water and lightning powers".
 - **Climb any building:** walk into a wall to grab it, hold forward to go up, Space jumps off the building, Shift + Space jumps up the wall,
   a roof edge pulls you over. A **stamina donut** next to you (only when it isn't full) pays for climbing, gliding and
   slow motion; empty = you let go and walk slowly for a bit.
-- **An umbrella by default:** hold Space while falling to glide; **updrafts** rise from fires and sewer manholes.
+- **Everyone can glide:** hold Space while falling to glide; **updrafts** rise from fires and sewer manholes.
 - **Perfect dodge:** block + jump (a hop away) just before a hit: slow motion and a **flurry** of fast, hard, free hits.
 - **Bullet time:** shoot or use a power high in the air and time slows for a moment.
 - **Chemistry:** lightning jumps through metal (lamps, bins, mailboxes, hydrants, cars) to figments next to it; water on
@@ -290,6 +290,13 @@ extinguishers, water and lightning powers".
 - Mission Signal Boost; achievements Wall Crawler, Mary Poppins Who?, Too Slow, Five Bars, Conductor.
 
 **The aim update (2026-11-19):**
+- **A prettier city (2026-12-24):** a real sky with sun rays, haze and golden evenings, trees, rooftops and street pieces modelled in Blender, and colour that follows you through the grey city.
+- **Graphics button (2026-12-24):** ✨ by the minimap (or O): Gorgeous, Pretty, Smooth, Potato or Auto, plus a live frame rate. Changes apply at once.
+- **16 new monster models (2026-12-24):** eight new kinds, such as the Pothole Chomper and the Stoplight Cyclops, and eight remodelled ones. New attacks: a wall with a gap, a closing ring, marks that chase you, and a red light you must stand still for.
+- **Attack combos (2026-12-24):** punches and weapon swings chain into a finisher, with trails and sparks. Sprinting, jumping and dodging have their own first hit.
+- **Jacket wings (2026-12-24):** hold Space while falling and your jacket opens into wings. The Swoop Jacket from a clothes shop is the fancy version.
+- **Mission letters on the maps (2026-12-24):** they stick to the border with an arrow and a distance when they are far away. Tap one on the big map to follow it.
+- **Shot paths (2026-12-24):** distance weapons are marked Straight, Lobbed, Spread or Returns, and aiming shows the path.
 - **Attacks you can read (2026-12-24):** every figment has 2 to 4 attacks (47 in all) and draws each one on the ground first. Red: get out of the shape. Blue: jump over it. Violet: roll under it. Only a few attack at once, and right after a miss they are open.
 - **Dodge:** **A / D + Space** is a tucked side jump, with **Shift** a low roll. Nothing touches you in the middle of it.
 - **The wheel:** hold the **middle mouse button** (or **R**) and drag: right for weapons, left for elements and tools. While you focus (right button), **left click** fires the shooter and **middle click** (or R) uses the element or tool.

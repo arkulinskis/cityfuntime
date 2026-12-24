@@ -28,6 +28,12 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Area | A note like... | Look at | Knob / data | Test |
 |---|---|---|---|---|
 | Look / exposure / bloom / AO | "too dark", "washed out", "too much glow" | cft-post.js `create` (params) | `W.post.params` | --gfx |
+| Graphics presets, Auto, speed | "slow on my laptop", "looks worse on its own" | cft-world `PERF_LEVELS` `GFX_PRESETS` `perfTick` `updatePools`, cft-ui `U.gfxPanel` | `PERF.fxq` | --gfxset |
+| Sky, sun rays, haze, colour around you | "too hazy", "colour circle too small" | cft-world `skyMat` `fxTick` `cgPatch` `W.setClock`, cft-post | | --lookshots |
+| Your attack animations, sparks, trails | "punch looks odd", "too many sparks" | cft-strike `MV` `CHAINS` | `CLASS`, `GUNS` | --strike |
+| Gliding jacket | "wings clip", "wrong colour" | cft-cape, cft-world `flyTick`, cft-wild | `D.TUNE.wild` | --wild |
+| Mission letters on the maps | "letter missing", "letters overlap" | cft-ui `U.missionMarks` `placeBadges`, cft-hero `letterOf` | | --aim |
+| Straight / lobbed badges, aim preview | "path is wrong" | cft-content `D.PATHS`, cft-chaos `C.aimPath`, cft-aim `pathTick` | | --aim |
 | Building facades, windows, shop windows | "windows look flat", "too many shops", "brick too strong" | cft-gfx.js `wallMaterial` (WALL_HEAD: `facade`, `room`, `wallH`), cft-world `facadeStyle` | `ENV_K`, shop share in buildSub `walls.wv` | --gfx |
 | Balconies, outdoor stairs, AC units, chimneys | "stairs in the way", "too many balconies" | cft-world `facadeExtras` | r0 thresholds | --gfx |
 | Figment models (animated monsters) | "ghost too big", "wrong monster for X" | cft-world `MON_MODELS`, `MON_H`, `monModel`, `W.animateMonster` | tools/monster_models.py | --gfx / --monsters |

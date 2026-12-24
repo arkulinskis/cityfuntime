@@ -130,7 +130,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.colorWave` | `(x, z, {life, max})` | A ring of full colour running outward | color |
 | `W.colorOff` / `W.colorIsOff` | `(bool)` / `()` | Full colour everywhere (setting) | color |
 | `W.greyify` | `(material, channel)` | Adds the grey layer to any material ('r', 'g', 'b' or 'ground') | colortest; use it for new world materials |
-| `W.skySat` | number | Sky saturation, written by cft-color.js, read by `greyCol` in setClock | color |
+| `W.skySat` | number | Sky saturation, written by cft-color.js, read by the sky colours in `W.setClock` | color |
 
 ### Builders
 
@@ -199,7 +199,7 @@ Pattern in the code: `if (W.onX) W.onX(...)` at the event site, or a plain flag 
 | `W.onCarAir(a)`, `W.onCarTrick(kind, n, a)`, `W.onCarLand(info)`, `W.onCarSettle(a)` | stunt | `carLaunch`, `carAirTick`, `carVertical` | Stunt scoring |
 | `W.cine {pos, look, fov, face, pose}` | cine | `updateCamera` -> `cineCamera` | Cut-scene camera; null = normal camera |
 | `W.showOff` | ui | `updateCamera`, `updateReach` | Wardrobe: avatar turns to a close camera |
-| `W.skySat` | color | `greyCol` (setClock) | Sky saturation of the block you stand in |
+| `W.skySat` | color | `W.setClock` | Sky saturation of the block you stand in |
 
 Read by the world but **set by no module today** (dead hooks, safe to use for new features): `W.onPlace`, `W.onHonk`,
 `W.onBirds`, `W.lifeMul`, `W.onJump2`, `W.wantLock`. Conversely cft-chaos.js reads `W.MAT_VC` and balancetest.js reads
@@ -213,11 +213,11 @@ All inside `create(opts)` unless noted. Ranges from `tools/where.py --toc`.
 |---|---|---|
 | 19-34 | module top | Constants (`CELL`, `CH`, `BUCKET`, `SHOW_R`, `HIDE_R`, `LOAD_R`, `GRAV`, `EXAG`, terrain URL/zooms, emoji font); helpers `hash`, `signedArea`, `reversed`, `smooth`, `angDiff` |
 | 35-84 | renderer + scene | Renderer (pixel ratio cap 1 low / 1.75 high, shadows high only), `POST` and `GFX` creation, fog, camera (fov 62), hemi, `sun` (shadow map `SHADOW` 4096 or 2048, ±120 m box), `fill`, `sunDir` vs `sunPos`, `nightLight`, far `ground` plane, `worldGroup` |
-| 85-159 | sky | Gradient dome shader (`skyMat`), sun/moon sprites (`discTex`), stars, clouds; `updateSky` keeps them around the camera/player; `resize` |
+| 85-159 | sky | Gradient dome shader (`skyMat`), sun, moon, stars and clouds in the same shader; `updateSky` keeps them around the camera/player; `resize` |
 | 160-228 | materials | `cssColor`, `windowTextures` (day + night emissive window atlas), `MAT` (walls, plain, terrain, drape, trunk, crown, vc, glow, bulb, pool, signal, prop, tint, wreck, halo; decor + dglow added at ~L636) |
 | 229-415 | ground textures | `TEX` layers and `TL` names, `GU` uniforms, `groundify` shader patch (cache key `cft-ground`), `loadGround` (texture array from `ground-*.jpg`), the wet ground (`WET_PARS`, `WET_COLOR`, `wetify`), `ROAD_STYLE`, `roadStyle`, `AREA`, the `Merge` class, shared primitives |
 | 416-638 | street furniture shapes | `leafShell`, `seg`, `TREE_HI` / `TREE` / `TREE_LO` (4 kinds x 3 levels, grown by [cft-trees](cft-trees.md)), `leafify`, `updateNearTrees`, `treeKind`, `BUSH`, `FLOWERS`, `SHARED` set, `propGeo`, the decor layer `DECOR` + `DECOR_HP` / `DECOR_HI` / `DECOR_TINTS` |
-| 639-881 | colour blocks + cars | `CGW` API, `cgPatch` / `greyify` (shader layer, every world material), `updateColorWaves`, `greyCol`; cars: `CAR_SPEC`, `extrudeSide`, `carShapeX`, `carShape`, `carLights`, `WHEEL`, `PROP` (lamp, bulb, pool, halo, bench, hydrant, bin, box, car, van, LOD cars, signal pole/lamp, banner), `carBody`, `carBox`, `cullGeo`, `CAR_TINT`, `BIG` |
+| 639-881 | colour blocks + cars | `CGW` API, `cgPatch` / `greyify` (shader layer, every world material), `updateColorWaves`; cars: `CAR_SPEC`, `extrudeSide`, `carShapeX`, `carShape`, `carLights`, `WHEEL`, `PROP` (lamp, bulb, pool, halo, bench, hydrant, bin, box, car, van, LOD cars, signal pole/lamp, banner), `carBody`, `carBox`, `cullGeo`, `CAR_TINT`, `BIG` |
 | 882-963 | flat-shaded geometry | The `Geo` class: flat polygons, triangles, and draped (`dvert` / `dtri` / `dquad` / `dpolygon`) surfaces that follow `groundAt` with a lift, splitting long edges (`maxE`); ground layers (`glayer`, `guv`) and wall attributes (`uv`, `wa`) |
 | 964-977 | state | `W` object, tile/sub-tile collections, grids and buckets, `player`, `cam`, `input`, `ride` |
 | 978-1060 | tile sources | IndexedDB (`db`, `idb`, store `tiles` in database `cityfuntime`), `tileUrl` (TileJSON cached a day in localStorage), `fetchT` (10 s abort), `fetchTile` (upstream, else backup), `tileBuffer`, `fromBackup` |
@@ -369,7 +369,7 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `BORO_R`, `CITY_R`, `BORO_MIX`, `LOOK_GAP` | 6000, 25000, 0.5, 9000 | borough reach, city fallback, how much of the borough colour walls take, minimum distance between equal looks |
 | `NAME_MAX`, `NAME_K`, `NAME_MIN`, `NAME_MAXH`, `NAME_EVERY` | 160, 0.14, 0.75 m, 1.5 m, 46 m | street-name texture cache; letter height = street width x `NAME_K` clamped to min/max; one painted ribbon per `NAME_EVERY` metres, in a lane |
 | `DEPTH_STEP`, `PRIO` | 1.2e-6, table | ground layer order: every drape vertex carries `gprio`, the vertex shader pulls it toward the camera by `gprio * DEPTH_STEP * w`; decals use `biasMat(mat, PRIO.x)` |
-| `SWING`, `POSE_BLEND` | punch .34 s / weapon .4 s, 0.16 s | swing beats (anticipation `ant`, contact `hit`, follow-through `fol`, as fractions); pose crossfade time |
+| `POSE_BLEND` | 0.16 s | pose crossfade time (attack moves: cft-strike.js) |
 | `HN_PLATE`, `HN_MAX` | 0.3 m, 360 | house-number plate height, plates per sub-tile (`houseNumbers`) |
 | `CG_N`, `CGW.BLOCK` | 48, 2000 m | colour-block texture size (96 km), block size |
 | `KID_H` | 0.78 | look height under which a person is a child (compares `look.h`, before `CHAR_K`) |
@@ -650,8 +650,8 @@ lists every long frame with what it did: JS steps, shader compiles, GPU uploads,
 - **Shadows were there but washed out**: the sky fill (hemi + the sky's environment map) was nearly as strong as the
   sun. By day `W.setClock` now gives the sun 35% more and the hemi 30% less on high quality (20% / 15% on low), so shade
   is clearly darker and lit ground about as bright. Night unchanged. The environment map stays (the wet street's sky).
-- **Street furniture by quality**: `PERF.closeR` (80 / 60 / 45 / 30 / 20 m per level) is where the heavy pavement
-  clutter (lod `close`, 5-8 thousand triangles apiece) shows; it was a fixed 80 m.
+- **Street furniture by quality**: since 2026-12-24 one shared pool per shape for the whole city (`culled`, `updatePools`),
+  refilled with what is near and in view: full model, light stand-in (`loGeo`), nothing. `PERF.k` scales the distances.
 - **Hair that bends** (`bendHair`, `hairBend`, `HAIR_BEND`): your hairdo gets its own copy of its material; the vertex
   shader moves each point by `uBend` times how far out from the scalp it is (squared, so a lock curves) and turns the tips
   round the head (`uTwist`). A damped spring (k 70, damping 6.5) driven by the head's speed and acceleration gives the
