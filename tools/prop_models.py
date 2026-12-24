@@ -570,10 +570,9 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = [f().join() for f in (lamp, bench, hydrant, bin_, box, pot, plants, manhole) + STREET]
     bake(objs)
-    lo = objs[0].copy(); lo.data = objs[0].data.copy(); lo.name = "lamp_lo"; bpy.context.scene.collection.objects.link(lo); slim(lo, 90)   # the same lamp a block away
     for o in objs:
         slim(o, SLIM.get(o.name, 10 ** 9))
-    print("WROTE", OUT, glb_pack.write(OUT, {o.name: glb_pack.from_blender(o) for o in objs + [lo]}) // 1024, "KB")
+    print("WROTE", OUT, glb_pack.write(OUT, {o.name: glb_pack.from_blender(o) for o in objs}) // 1024, "KB")
 
 
 if __name__ == "__main__":

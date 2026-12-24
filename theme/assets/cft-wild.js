@@ -3,7 +3,8 @@
    (mechanics and feel only: no names, art or story) became, in this order:
    - climb any building (hold forward against a wall; cft-world.js updatePlayer) with a STAMINA DONUT next to you that only
      shows when it isn't full; jump off (Space), a burst up the wall (Shift + Space); empty = you let go and walk slowly for a bit
-   - an umbrella by default: hold Space while falling to glide (gear jetpacks / glide-brellas still win); UPDRAFTS rise
+   - your jacket opens like a cape: hold Space while falling to glide (2026-12-24, cft-cape.js draws it, W.glide drives it; it
+     was an umbrella before; the Bean jetpack and the shop's glider jacket still win); UPDRAFTS rise
      from fires and sewer manholes
    - a perfect dodge: jump while blocking (a hop away) just before a hit lands -> slow motion + a FLURRY of free hits
    - slow motion when you shoot or use a power high in the air (costs stamina)
@@ -17,7 +18,7 @@
    const X = CFTWild.attach(G, api)   by cft-game.js after G.camp (G.wild = X). api: {bump, bumpTo, spawnPickup, setBusy}
    X.tick(dt, paused) · X.speedMul() (tired) · X.perfectDodge(m) (cft-fun.js strike) · X.flurryOn() / X.flurryHit() (F.attack)
    X.conduct(x, z, dmg) / X.steam(x, z) (cft-camp.js) · X.soaked() / X.soak(s) · X.interaction(p) · X.markers(list) · X.destroy()
-   World hooks: W.stam {can(kind), use(kind, dt)} · W.onClimb / onClimbJump / onDodge / onTired · W.flyHook (wrapped: the umbrella)
+   World hooks: W.stam {can(kind), use(kind, dt)} · W.onClimb / onClimbJump / onDodge / onTired · W.flyHook (wrapped: the glide)
    Data: D.TUNE.wild (cft-content.js). State: save.wild {views {cell: day}}. Counters: climbed, glided, perfectdodges, airshots,
    arcs, views. Tests: tools/live/wildtest.js (game_test.py --wild). */
 (function () {
@@ -96,10 +97,9 @@ function attach(G, api) {
     donut.style.transform = 'translate(' + Math.round(q.x + 46) + 'px,' + Math.round(q.y) + 'px)';
   }
 
-  // ------------------------------------------------------------------ the umbrella: glide by default, ride updrafts
-  const brella = W.emojiSprite('☂️', 1.7);
-  brella.position.set(0, 2.75, 0); brella.visible = false;
-  W.avatar.add(brella);
+  // ------------------------------------------------------------------ the jacket cape: glide by default, ride updrafts
+  W.onGlide = (open, pro) => { if (G.sfx && G.sfx.whoomp) G.sfx.whoomp(open, pro); if (open) { const p = P(); W.burst(p.x, p.y + 0.8, p.z, '💨', 3, { spread: 2.2, up: 0.6, size: 0.5, life: 0.45 }); } };
+  const lift = (pl, dt, draft) => { pl.vy += (T.draftUp - pl.vy) * Math.min(1, dt * 3); if (Math.random() < dt * 8) W.burst(pl.pos.x, pl.pos.y - 1, pl.pos.z, draft === 'fire' ? '🔥' : '💨', 1, { spread: 1, up: 6, size: 0.5, life: 0.6, grav: -2 }); };
   function updraftAt(x, z, y) {
     for (const f of (G.camp && G.camp.fires) || []) { if (Math.hypot(f.x - x, f.z - z) < 1.6 + f.size * 0.5 && y < gy(f.x, f.z) + 8 + f.size * 5) return 'fire'; }
     for (const h of (G.chaos && G.chaos.holes) || []) { if (Math.hypot(h.x - x, h.z - z) < 1.8 && y < gy(h.x, h.z) + 15) return 'vent'; }
@@ -108,15 +108,22 @@ function attach(G, api) {
   const prevFly = W.flyHook;
   W.flyHook = function (dt, pl, inp, grav, ctl) {
     const g = prevFly ? prevFly(dt, pl, inp, grav, ctl) : grav;
-    gliding = false;
-    if ((G.chaos && G.chaos.flying()) || !ctl || pl.grounded || W.ride().mode !== 'foot') return g;
-    const high = pl.pos.y - gy(pl.pos.x, pl.pos.z);
-    if (high > 4 && pl.vy < -6 && !st().tips.glide) tip('glide', '☂️ Hold Space while falling to open your umbrella and glide. Fires and manholes blow you upwards.');
+    gliding = false; W.glide = null;
+    const jet = G.chaos && G.chaos.flying(), high = pl.pos.y - gy(pl.pos.x, pl.pos.z);
+    if (jet === 'glide') { // the shop's glider jacket: no stamina, and updrafts lift it too
+      const draft = updraftAt(pl.pos.x, pl.pos.z, pl.pos.y);
+      W.glide = { pro: true, draft, high };
+      if (draft) { lift(pl, dt, draft); return 0; }
+      return g;
+    }
+    if (jet || !ctl || pl.grounded || W.ride().mode !== 'foot') return g;
+    if (high > 4 && pl.vy < -6 && !st().tips.glide) tip('glide', '🦇 Hold Space while falling: your jacket opens like a cape and you glide. Fires and manholes blow you upwards.');
     if (!inp.hold || pl.vy > 0.5 || high < 1.2 || !W.stam.can('glide')) return g;
     gliding = true;
     W.stam.use('glide', dt);
     const draft = updraftAt(pl.pos.x, pl.pos.z, pl.pos.y);
-    if (draft) { pl.vy += (T.draftUp - pl.vy) * Math.min(1, dt * 3); if (Math.random() < dt * 8) W.burst(pl.pos.x, pl.pos.y - 1, pl.pos.z, draft === 'fire' ? '🔥' : '💨', 1, { spread: 1, up: 6, size: 0.5, life: 0.6, grav: -2 }); return 0; }
+    W.glide = { pro: false, draft, high };
+    if (draft) { lift(pl, dt, draft); return 0; }
     if (pl.vy < -T.glideSink) pl.vy += (-T.glideSink - pl.vy) * Math.min(1, dt * 8);
     return grav * 0.15;
   };
@@ -271,7 +278,7 @@ function attach(G, api) {
   X.tick = function (dt, paused) {
     if (!alive) return;
     const pl = W.player;
-    brella.visible = gliding;
+    if (pl.climb || W.tether || pl.grounded) { gliding = false; W.glide = null; }
     shell.classList.toggle('cft-slowmo', (G.rt.slowmo || 0) > 0);
     drawDonut(dt);
     if (paused) return;
@@ -288,7 +295,7 @@ function attach(G, api) {
   X.destroy = function () {
     alive = false;
     for (const v of views.values()) W.scene.remove(v.obj);
-    W.avatar.remove(brella); donut.remove();
+    W.glide = null; W.onGlide = null; donut.remove();
     shell.classList.remove('cft-slowmo');
     W.stam = null; W.onClimb = null; W.onClimbJump = null; W.onDodge = null; W.onTired = null; W.flyHook = prevFly;
   };

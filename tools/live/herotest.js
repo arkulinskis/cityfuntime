@@ -228,7 +228,7 @@ window.__heroOut = []; window.__heroDone = false;
     const spots = [...(G.rt.spots || new Map()).values()].filter(x => x.open && x.open.length);
     info(spots.length + ' people with missions');
     if (spots.length) {
-      ok(H.test.blips.size > 0 && [...H.test.blips.values()].every(b => /^[A-Z⚔]$/.test(b.letter)), 'a light pillar and a big letter over everyone with a mission (' + [...H.test.blips.values()].map(b => b.letter).join(' ') + ')');
+      ok(H.test.blips.size > 0 && [...H.test.blips.values()].every(b => /^[A-Z⚔][a-z]?$/.test(b.letter)), 'a light pillar and a big letter over everyone with a mission (' + [...H.test.blips.values()].map(b => b.letter).join(' ') + ')');
       H.test.updatePointers();
       const shown = [...document.querySelectorAll('.cft-blip')].filter(x => !x.hidden);
       ok(shown.length > 0, 'on-screen pointers with the distance (' + shown.map(x => x.textContent).join(', ') + ')');

@@ -112,17 +112,17 @@ def pipe():
     p = Prop("k_pipe"); p.lathe([(.05, 0), (.05, 1)], W, 3, 6, T((0, .1, 0)));  p.box(.2, .18, .035, 0, .1, .955, W, 3, 0); p.box(.15, .15, .006, 0, .08, .33, W, 3, 0); p.box(.15, .15, .006, 0, .08, .66, W, 3, 0); return p
 
 
-def post():
+def pilaster(p, x):
     """Between two shopfront bays: a panelled timber pilaster with a capital and the console that carries the fascia."""
-    p = Prop("k_post"); p.box(.30, .15, .5, 0, .075, .25, W, 9, 0); p.box(.22, .11, 2.1, 0, .055, 1.55, W, 9, 0); p.box(.12, .02, .75, 0, .115, 1.05, W, 9, 0); p.box(.12, .02, .75, 0, .115, 2.0, W, 9, 0)
-    p.box(.30, .17, .06, 0, .085, 2.62, W, 9, 0); p.box(.26, .14, .05, 0, .07, 2.7, W, 9, 0)
-    for i in range(4): p.box(.2, .09 + .05 * i, .12, 0, (.09 + .05 * i) / 2, 2.8 + .115 * i, W, 9, 0)
-    ball(p, 0, .13, 2.86, .06, .05, .06, 0xc9a24a, 3, 7, 4); return p
+    p.box(.30, .15, .5, x, .075, .25, W, 9, 0); p.box(.22, .11, 2.1, x, .055, 1.55, W, 9, 0); p.box(.12, .02, 1.7, x, .115, 1.5, W, 9, 0); p.box(.30, .17, .06, x, .085, 2.62, W, 9, 0)
+    for i in range(3): p.box(.2, .11 + .07 * i, .15, x, (.11 + .07 * i) / 2, 2.8 + .15 * i, W, 9, 0)
+    ball(p, x, .13, 2.86, .06, .05, .06, 0xc9a24a, 3, 5, 3)
 
 
-def fascia():
-    p = Prop("k_fascia"); p.box(3.6, .24, .06, 0, .12, 3.25, W, 9, 0); p.box(3.6, .32, .05, 0, .16, 3.31, W, 9, 0); p.box(3.6, .12, .05, 0, .06, 2.83, W, 9, 0)
-    for i in range(16): p.box(.11, .08, .07, -1.69 + i * .2253, .17, 3.185, W, 9, 0)
+def front():
+    """One 3.6 m shopfront bay: fascia, dentils, a lamp, a pilaster at each end (the next bay's falls on the same spot)."""
+    p = Prop("k_front"); pilaster(p, -1.8); pilaster(p, 1.8); p.box(3.6, .24, .06, 0, .12, 3.25, W, 9, 0); p.box(3.6, .32, .05, 0, .16, 3.31, W, 9, 0); p.box(3.6, .12, .05, 0, .06, 2.83, W, 9, 0)
+    for i in range(9): p.box(.16, .08, .07, -1.6 + i * .4, .17, 3.185, W, 9, 0)
     p.tube([(0, .02, 3.62), (0, .2, 3.78), (0, .46, 3.74), (0, .54, 3.6)], .018, IRON, 3, 5); p.lathe([(.03, 3.6), (.06, 3.57), (.17, 3.44), (.165, 3.435), (.05, 3.55)], IRON, 3, 10, T((0, .54, 0))); return p
 
 
@@ -139,8 +139,8 @@ def winbox():
     p = Prop("k_winbox"); p.box(1.5, .26, .22, 0, .16, -.02, 0x6e4a30, 10, .012)
     for x in (-.55, .55): p.box(.04, .2, .16, x, .11, -.2, IRON, 3, 0)
     C = (0xe0466a, 0xf2f0ea, 0xf0b52e, 0xd86aa8, 0x8a5ad0)
-    for i in range(6): ball(p, -.62 + i * .25, .17, .14, .17, .15, .13, (0x4c7a34, 0x5d8a3c)[i % 2], 8, 6, 4)
-    for i in range(12): ball(p, -.68 + i * .124, .17 + .09 * math.sin(i * 2.1), .24 + .05 * math.sin(i * 1.3), .058, .058, .05, C[i % 5], 8, 5, 3)
+    for i in range(6): ball(p, -.62 + i * .25, .17, .14, .17, .15, .13, (0x4c7a34, 0x5d8a3c)[i % 2], 8, 5, 3)
+    for i in range(12): ball(p, -.68 + i * .124, .17 + .09 * math.sin(i * 2.1), .24 + .05 * math.sin(i * 1.3), .062, .062, .055, C[i % 5], 8, 4, 2)
     for i in range(5): p.leaf((-.6 + i * .3, .26, .1), PI / 2 + .3 * math.sin(i * 3), .3, .11, .02, .34, 0x4c7a34, 8, 3)
     return p
 
@@ -156,21 +156,20 @@ def baywin():
         b(L, .07, .05, L / 2, -.02, 1.86, W, 10); b(L + .04, .16, .06, L / 2, .02, .88, W, 10); b(L + .08, .22, .09, L / 2, .04, 3.2, W, 10)
         b(L - .3, .012, .5, L / 2, -.032, 2.52, 0xd9cfae, 6)   # a half-drawn blind
     for z in (.02, 3.27): poly(p, [(x, y) for x, y in pts], .06, T((0, 0, z)) @ Rot(-PI / 2, 4, "X") @ Matrix.Diagonal((1, 1, -1, 1)), W, 10)
-    return p
+    baycap(p, 3.3); baybase(p); return p
 
 
-def baycap():
-    p = Prop("k_baycap"); pts = [(-1.36, -.02), (-.78, .92), (.78, .92), (1.36, -.02)]; vs = [(x, y, 0) for x, y in pts] + [(x * .5, y * .45, .75) for x, y in pts] + [(0, -.02, 1.35)]
+def baycap(p, z0):
+    """The little roof; between two storeys only its rim shows, as a moulding."""
+    pts = [(-1.36, -.02), (-.78, .92), (.78, .92), (1.36, -.02)]; vs = [(x, y, z0) for x, y in pts] + [(x * .5, y * .45, z0 + .75) for x, y in pts] + [(0, -.02, z0 + 1.35)]
     me = bpy.data.meshes.new("m"); me.from_pydata(vs, [], [(0, 4, 5, 1)[::-1], (1, 5, 6, 2)[::-1], (2, 6, 7, 3)[::-1], (4, 8, 5)[::-1], (5, 8, 6)[::-1], (6, 8, 7)[::-1]]); me.update(); p.obj(me, 0x4f6f68, 3, False)
-    ball(p, 0, .02, 1.42, .07, .07, .1, 0xc9a24a, 3, 8, 5); cyl(p, 0, .02, 1.5, .012, .35, 0xc9a24a, 3, 5)
-    return p
+    ball(p, 0, .02, z0 + 1.42, .07, .07, .1, 0xc9a24a, 3, 6, 4)
 
 
-def baybase():
-    p = Prop("k_baybase"); pts = [(-1.25, 0), (-.72, .8), (.72, .8), (1.25, 0)]
+def baybase(p):
+    pts = [(-1.25, 0), (-.72, .8), (.72, .8), (1.25, 0)]
     for a, b, z0, z1 in ((1.0, .82, 0, -.22), (.76, .5, -.22, -.55), (.44, .2, -.55, -.85)):
         vs = [(x * a, y * a, z0) for x, y in pts] + [(x * b, y * b, z1) for x, y in pts] ; me = bpy.data.meshes.new("m"); me.from_pydata(vs, [], [(0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (4, 7, 6, 5)]); me.update(); me.flip_normals(); p.obj(me, W, 0, False)
-    return p
 
 
 # ------------------------------------------------------------------ on the roofs
@@ -184,8 +183,14 @@ def dormer():
     poly(p, [(-.85, 1.5), (.85, 1.5), (0, 2.22)], .04, T((0, .0, 0)), W, 10); ball(p, 0, .24, 2.3, .06, .06, .09, 0xc9a24a, 3, 6, 4); return p
 
 
+def shift(p, n0, m):
+    """Move the parts added since part n0."""
+    for o, _, _ in p.parts[n0:]: o.data.transform(m)
+
+
 def tank():
-    p = Prop("k_tank"); n = 14
+    """A water tank on its stair hut."""
+    p = Prop("k_tank"); n = 12
     for i in range(n):
         a = i / n * 2 * PI; p.box(.46, .06, 2.2, math.cos(a) * 1.0, math.sin(a) * 1.0, 2.3, (0x8a5f3e, 0x7a5236, 0x966a46)[i % 3], 10, 0, Rot(a + PI / 2, 4, "Z"))
     for z in (1.45, 1.95, 2.5, 3.1): p.lathe([(1.045, z), (1.06, z), (1.06, z + .05), (1.045, z + .05)], IRON, 3, 14)
@@ -195,8 +200,8 @@ def tank():
         p.box(.08, 1.6, .1, x, 0, 1.18, IRON, 3, 0); p.tube([(x, -.62, .1), (x, .62, 1.1)], .025, IRON, 3, 4)
     p.box(1.7, .08, .08, 0, .62, 1.14, IRON, 3, 0); p.box(1.7, .08, .08, 0, -.62, 1.14, IRON, 3, 0)
     for s in (-.16, .16): p.box(.03, .03, 3.3, s, 1.14, 1.7, IRON, 3, 0)
-    for i in range(9): p.box(.32, .025, .025, 0, 1.14, .3 + i * .35, IRON, 3, 0)
-    return p
+    for i in range(6): p.box(.32, .025, .025, 0, 1.14, .3 + i * .5, IRON, 3, 0)
+    shift(p, 0, T((0, 0, 2.5)) @ Matrix.Diagonal((1, 1, .8, 1))); hut(p); return p
 
 
 def skylight():
@@ -205,29 +210,29 @@ def skylight():
     p.box(.05, 1.42, .06, 1.16, 0, .43, W, 9, 0, Rot(.2, 4, "X")); p.box(2.4, .06, .34, 0, -.7, .4, 0x8a8f94, 3, 0); return p
 
 
-def cond():
-    p = Prop("k_cond"); p.box(1.5, .95, .95, 0, 0, .62, 0xc9ccc9, 9, .02)
+def cond(p):
+    p.box(1.5, .95, .95, 0, 0, .62, 0xc9ccc9, 9, .02)
     for x in (-.55, .55): p.box(.1, 1.1, .15, x, 0, .075, 0x5a5f63, 0, 0)
     for x in (-.37, .37):
         p.lathe([(.31, 1.09), (.33, 1.09), (.33, 1.16), (.3, 1.16)], 0x55595d, 3, 12, T((x, 0, 0))); disc_top(p, x, 0, 1.105, .3, 0x25282b)
         for i in range(4): p.box(.27, .09, .012, x + math.cos(i * PI / 2) * .14, math.sin(i * PI / 2) * .14, 1.125, 0x8a8f94, 3, 0, Rot(i * PI / 2, 4, "Z") @ Rot(.3, 4, "X"))
     for i in range(7): p.box(1.3, .02, .05, 0, .485, .3 + i * .1, 0x9a9e9b, 9, 0)
-    p.tube([(.75, -.2, .4), (1.1, -.2, .4), (1.15, -.2, .1), (1.15, -.2, 0)], .05, 0xb5794a, 3, 6); return p
+    p.tube([(.75, -.2, .4), (1.1, -.2, .4), (1.15, -.2, .1), (1.15, -.2, 0)], .05, 0xb5794a, 3, 6)
 
 
 def disc_top(p, x, y, z, r, col, seg=10):
     me = bpy.data.meshes.new("m"); me.from_pydata([(x + math.cos(i / seg * 2 * PI) * r, y + math.sin(i / seg * 2 * PI) * r, z) for i in range(seg)], [], [tuple(range(seg))]); me.update(); return p.obj(me, col, 0, False)
 
 
-def vents():
-    p = Prop("k_vents"); p.lathe([(.14, 0), (.14, .7), (.26, .72), (.3, .85), (.26, .98), (.1, 1.06), (0.0001, 1.07)], 0xb4b8ba, 3, 12)
+def vents(p):
+    p.lathe([(.14, 0), (.14, .7), (.26, .72), (.3, .85), (.26, .98), (.1, 1.06), (0.0001, 1.07)], 0xb4b8ba, 3, 12)
     for i in range(8): a = i / 8 * 2 * PI; p.box(.02, .1, .24, math.cos(a) * .29, math.sin(a) * .29, .85, 0x8d9294, 3, 0, Rot(a + .6, 4, "Z"))
-    p.tube([(.8, .2, 0), (.8, .2, .8), (.8, .38, .98), (.8, .58, .9)], .09, 0x9aa0a4, 3, 8); cyl(p, .45, -.5, 0, .06, .55, 0x70757a, 3, 7); cyl(p, .7, -.55, 0, .05, .4, 0x70757a, 3, 7); dish(p); return p
+    p.tube([(.8, .2, 0), (.8, .2, .8), (.8, .38, .98), (.8, .58, .9)], .09, 0x9aa0a4, 3, 8); cyl(p, .45, -.5, 0, .06, .55, 0x70757a, 3, 7); cyl(p, .7, -.55, 0, .05, .4, 0x70757a, 3, 7); dish(p)
 
 
-def hut():
-    p = Prop("k_hut"); p.box(2.6, 3.0, 2.4, 0, 0, 1.2, 0xb0a294, 0, 0); p.box(2.9, 3.3, .14, 0, 0, 2.47, 0x5d5a57, 0, .01); p.box(.95, .06, 2.0, .3, 1.51, 1.0, 0x7a3b30, 9, .01); p.box(.1, .08, 2.1, -.23, 1.52, 1.05, W, 9, 0); p.box(.1, .08, 2.1, .83, 1.52, 1.05, W, 9, 0); p.box(1.15, .08, .1, .3, 1.52, 2.08, W, 9, 0)
-    ball(p, .65, 1.57, 1.0, .04, .04, .04, 0xc9a24a, 3, 6, 4); p.box(.55, .05, .45, -.8, 1.51, 1.5, 0x35424e, 2, 0); p.box(.5, .4, .25, -.8, 1.7, .125, 0x6f8a52, 8, 0); return p
+def hut(p):
+    p.box(2.6, 3.0, 2.4, 0, 0, 1.2, 0xb0a294, 0, 0); p.box(2.9, 3.3, .14, 0, 0, 2.47, 0x5d5a57, 0, .01); p.box(.95, .06, 2.0, .3, 1.51, 1.0, 0x7a3b30, 9, .01); p.box(.1, .08, 2.1, -.23, 1.52, 1.05, W, 9, 0); p.box(.1, .08, 2.1, .83, 1.52, 1.05, W, 9, 0); p.box(1.15, .08, .1, .3, 1.52, 2.08, W, 9, 0)
+    ball(p, .65, 1.57, 1.0, .04, .04, .04, 0xc9a24a, 3, 6, 4); p.box(.55, .05, .45, -.8, 1.51, 1.5, 0x35424e, 2, 0); p.box(.5, .4, .25, -.8, 1.7, .125, 0x6f8a52, 8, 0)
 
 
 def dish(p):
@@ -235,12 +240,17 @@ def dish(p):
     p.lathe([(0.0001, 0), (.22, .03), (.4, .11), (.52, .21), (.53, .2), (.4, .08), (.22, 0), (0.0001, -.03)], 0xd8dad8, 9, 14, m); q = [m @ Vector(v) for v in ((.45, 0, .16), (0, 0, .52), (-.45, 0, .16))]; p.tube(q, .014, 0x70757a, 3, 4); ball(p, *(m @ Vector((0, 0, .52))), .06, .06, .06, 0x33373d, 9, 6, 4)
 
 
-def antenna():
-    p = Prop("k_antenna"); cyl(p, 0, 0, 0, .03, 3.2, 0x9a9ea2, 3, 6)
+def antenna(p):
+    cyl(p, 0, 0, 0, .03, 3.2, 0x9a9ea2, 3, 6)
     for i, (z, L) in enumerate(((3.1, .5), (2.95, .7), (2.8, .9), (2.65, 1.1))): p.box(.02, .02, .02, 0, 0, z, 0x9a9ea2, 3, 0); p.box(L, .016, .016, 0, .28 - i * .2, 2.95, 0xb9bdc0, 3, 0)
     p.box(.025, 1.0, .025, 0, 0, 2.95, 0xb9bdc0, 3, 0)
     for a in (0, 2.1, 4.2): p.tube([(0, 0, 2.2), (math.cos(a) * 1.1, math.sin(a) * 1.1, 0)], .008, 0x55595d, 3, 3)
-    ball(p, 0, .02, 3.32, .12, .16, .11, 0x6d7480, 7, 7, 5); ball(p, 0, .16, 3.44, .07, .07, .07, 0x4f5662, 7, 6, 4); p.box(.03, .06, .02, 0, .25, 3.44, 0xe0a23a, 9, 0); return p   # a pigeon with a view
+    ball(p, 0, .02, 3.32, .12, .16, .11, 0x6d7480, 7, 7, 5); ball(p, 0, .16, 3.44, .07, .07, .07, 0x4f5662, 7, 6, 4); p.box(.03, .06, .02, 0, .25, 3.44, 0xe0a23a, 9, 0)   # a pigeon with a view
+
+
+def plant():
+    """The working corner of a roof: air conditioning, vents, a dish and an aerial, about 2 m round."""
+    p = Prop("k_plant"); cond(p); shift(p, 0, T((-.7, 1.0, 0))); n = len(p.parts); vents(p); shift(p, n, T((0, -.75, 0))); n = len(p.parts); antenna(p); shift(p, n, T((1.05, .75, 0)) @ Matrix.Diagonal((.7, .7, 1, 1))); return p
 
 
 def chimney():
@@ -273,18 +283,12 @@ def tooth():
     for x, y in ((-.14, .65), (.14, .65), (-.14, 1.05), (.14, 1.05)): p.lathe([(.18, .1), (.15, -.2), (.06, -.5), (.0001, -.54)], 0xf7f5ee, 9, 8, T((x, y, 0)))
     for y in (.65, 1.05): ball(p, 0, y, .42, .26, .17, .14, 0xf7f5ee, 9, 8, 5)
     for s in (-1, 1): ball(p, s * .33, .72, .18, .03, .06, .08, 0x23262b, 9, 7, 5); ball(p, s * .33, .98, .18, .03, .06, .08, 0x23262b, 9, 7, 5); p.box(.03, .16, .04, s * .35, .85, .0, 0xd0486a, 9, 0)
+    for s in (-1, 1):   # it reads the small print
+        for y in (.68, 1.02): p.tube([(s * .37, y + math.cos(a) * .15, .18 + math.sin(a) * .15) for a in [i / 8 * 2 * PI for i in range(9)]], .03, 0xe8402f, 9, 4)
     return p
 
 
-def specs():
-    p = Prop("k_specs"); p.box(.05, 1.9, .05, 0, .95, .72, IRON, 3, 0); m = Rot(PI / 2, 4, "Y")
-    for y in (.55, 1.4):
-        p.tube([(0, y + math.cos(a) * .34, .28 + math.sin(a) * .3) for a in [i / 12 * 2 * PI for i in range(13)]], .06, 0xe8402f, 9, 6); p.lathe([(.0001, -.015), (.31, -.015), (.31, .015), (.0001, .015)], 0x5aa8c8, 2, 12, T((0, y, .28)) @ m)
-        ball(p, .02, y, .28, .06, .13, .13, 0x16181c, 5, 8, 5); ball(p, .06, y + .05, .34, .03, .04, .04, 0xffffff, 9, 5, 4)
-    p.tube([(0, .88, .34), (0, .975, .42), (0, 1.07, .34)], .05, 0xe8402f, 9, 6); return p
-
-
-KIT = (balcony, escape, stair, ac, pipe, post, fascia, cornice, winbox, baywin, baycap, baybase, dormer, tank, skylight, cond, vents, hut, antenna, chimney, parapet, terrace, tooth, specs)
+KIT = (balcony, escape, stair, ac, pipe, front, cornice, winbox, baywin, dormer, tank, skylight, plant, chimney, parapet, terrace, tooth)
 
 
 # ------------------------------------------------------------------ street landmarks: (piece, glowing parts)

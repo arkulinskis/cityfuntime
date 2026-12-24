@@ -1722,3 +1722,65 @@ anvil-dropzone { display: contents; }
 /* the minimap moved to the top right (2026-12-18): the bottom left is free for your thumb, messages sit low in that corner */
 .cft:has(.cft-hud), .cft:has([data-size]) { --mm-out: 0px; }
 .cft-tr .cft-mmwrap { flex: none; margin: 4px 4px 2px 0; }
+
+/* ---------- mission letters on both maps (2026-12-24): cft-ui placeBadges */
+.cft-mbs { position: absolute; inset: 0; pointer-events: none; }
+.cft-mbs.big { overflow: hidden; }
+.cft-mb { --r: 11px; display: grid; place-items: center; box-sizing: border-box; width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; background: #ffc21f; color: #1f1a3d; border: 2px solid #1f1a3d; box-shadow: 0 0 0 1.5px #fff; font: 800 calc(var(--r) * 1.2)/1 Fredoka, Nunito, system-ui; font-style: normal; padding: 0; }
+.cft-mbs .cft-mb { position: absolute; left: 50%; top: 50%; margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); }
+.cft-mb b { font: inherit; position: relative; }
+.cft-mb.two { font-size: calc(var(--r) * .98); letter-spacing: -.03em; }
+.cft-mb.act { background: #fff; }
+.cft-mb.on { background: #6b4eff; color: #fff; z-index: 2; }
+.cft-mb svg { position: absolute; width: calc(var(--r) * 1.1); height: calc(var(--r) * 1.1); left: 50%; top: 50%; margin: calc(var(--r) * -.55) 0 0 calc(var(--r) * -.55); transform: rotate(var(--a)) translateX(calc(var(--r) * 1.42)); fill: #ffc21f; stroke: #1f1a3d; stroke-width: 2.6; stroke-linejoin: round; overflow: visible; display: none; }
+.cft-mb.edge svg, .cft-mbs.big .cft-mb svg { display: block; }
+.cft-mb.act svg { fill: #fff; } .cft-mb.on svg { fill: #6b4eff; }
+.cft-mb small { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) translate(calc(var(--ax) * var(--r) * -2.1), calc(var(--ay) * var(--r) * -1.75)); white-space: nowrap; font: 800 .62rem/1 var(--font-body); padding: 2px 5px; border-radius: 999px; background: #1f1a3d; color: #fff; }
+.cft-mbs.big .cft-mb small { font-size: .74rem; padding: 3px 6px; }
+.cft-mb small:empty { display: none; }
+button.cft-mb { cursor: pointer; pointer-events: auto; }
+button.cft-mb::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }   /* a finger-sized target */
+button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus-visible { outline: 3px solid #6b4eff; outline-offset: 3px; }
+.cft-mbs .cft-mb.on::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #6b4eff; animation: cft-mbping 1.5s ease-out infinite; }
+@keyframes cft-mbping { from { transform: scale(1); opacity: .95; } to { transform: scale(1.75); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cft-mbs .cft-mb.on::before { animation: none; } }
+.cft-fm-top .cft-fm-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; } .cft-fm-legend .cft-mb { --r: 9px; }
+.cft-fm-tasks .cft-mb { --r: 12px; display: grid; } .cft-fm-tasks button.on { background: #efeaff; }
+.cft-qarrow { position: relative; }
+.cft-ql { position: absolute; right: -7px; bottom: -7px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 999px; background: #6b4eff; color: #fff; border: 2px solid #1f1a3d; font: 800 .68rem/14px Fredoka, Nunito, system-ui; font-style: normal; text-align: center; }
+.cft-ql[hidden] { display: none; }
+
+/* ---------- how a shooter's shot flies (2026-12-24): D.PATHS, one shape + colour + word everywhere */
+.cft-path { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; padding: 1px 5px; border-radius: 999px; background: #1f1a3d; color: #fff; line-height: 1; }
+.cft-path svg { width: 20px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cft-path b { font: 800 .72rem/1 var(--font-body); color: #fff; }
+.cft-path.p-straight { color: #5fd6ff; } .cft-path.p-lobbed { color: #ffb84d; } .cft-path.p-spread { color: #ff8ad8; } .cft-path.p-returns { color: #6ff09a; }
+.cft-hb > .cft-path { position: absolute; right: -7px; top: -8px; padding: 2px 4px; border: 1.5px solid #fff; } .cft-hb > .cft-path svg { width: 18px; height: 12px; }
+.cft-hbpick .cft-path { padding: 2px 5px; } .cft-hbpick .cft-path b { font-size: .6rem; }
+.cft-wh-i > .cft-path { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 2px 4px; border: 1.5px solid #fff; } .cft-wh-i > .cft-path svg { width: 17px; height: 11px; }
+.cft-wh-name small { display: inline-flex; align-items: center; gap: 5px; opacity: 1; } .cft-wh-name .cft-path { padding: 0; }
+/* graphics panel (2026-12-24): the ✨ button by the map, presets + switches in the bottom of the picture so the city stays in view */
+.cft-gfxb { left: -40px; }
+.cft-gfxb.pulse { animation: cft-gfxpulse 900ms var(--ease-out) 5; }
+@keyframes cft-gfxpulse { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.22); background: #ffc21f; } }
+.cft-ov.cft-gfxwrap { background: none; backdrop-filter: none; display: flex; align-items: flex-start; justify-content: flex-end; padding: 12px; }
+.cft-gfx { width: min(372px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; margin: 0; padding: 12px 14px 14px; text-align: left; }
+.cft-gfx header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cft-gfx header b { font: 600 1.2rem/1 Fredoka, Nunito, system-ui; flex: 1; }
+.cft-gfx .cft-x { position: static; flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 2px solid #1f1a3d; border-radius: 50%; background: #fff; color: #1f1a3d; font: 800 .9rem/1 var(--font-body); cursor: pointer; }
+.cft-fps { font: 800 .85rem/1 var(--font-body); font-variant-numeric: tabular-nums; color: #1f1a3d; border: 2px solid #1f1a3d; border-radius: 99px; padding: 5px 10px; background: #c9f5e3; }
+.cft-fps[data-q="ok"] { background: #ffe9a8; } .cft-fps[data-q="bad"] { background: #ffd0da; }
+.cft-gpre { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.cft-gpre button { display: grid; grid-template-columns: 26px 1fr; column-gap: 7px; align-items: center; text-align: left; min-height: 48px; padding: 6px 9px; border: 2px solid #1f1a3d; border-radius: 12px; background: #fff; color: #1f1a3d; cursor: pointer; transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease; }
+.cft-gpre button:first-child { grid-column: 1 / -1; }
+.cft-gpre i { font-style: normal; font-size: 1.3rem; grid-row: 1 / 3; } .cft-gpre b { font: 600 .98rem/1.2 Fredoka, Nunito, system-ui; } .cft-gpre small { font: 600 .74rem/1.25 var(--font-body); color: #5a5475; }
+.cft-gpre button[aria-pressed="true"], .cft-seg button[aria-pressed="true"] { background: #6b4eff; color: #fff; } .cft-gpre button[aria-pressed="true"] small { color: #eee9ff; }
+.cft-grow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; font: 700 .86rem/1.2 var(--font-body); }
+.cft-seg { display: flex; border: 2px solid #1f1a3d; border-radius: 10px; overflow: hidden; flex: none; }
+.cft-seg button { border: 0; border-left: 2px solid #1f1a3d; background: #fff; color: #1f1a3d; padding: 0 9px; min-height: 32px; font: 700 .8rem/1 var(--font-body); cursor: pointer; }
+.cft-seg button:first-child { border-left: 0; }
+.cft-gpre button:active { transform: scale(.97); } .cft-gfx button:focus-visible { outline: 3px solid #ffc21f; outline-offset: -3px; }
+@media (hover: hover) { .cft-gpre button[aria-pressed="false"]:hover, .cft-seg button[aria-pressed="false"]:hover { background: #f2eeff; } }
+@media (max-width: 640px) { .cft-gfxb { left: -30px; } .cft-ov.cft-gfxwrap { align-items: flex-end; justify-content: center; padding: 8px; } .cft-gfx { max-height: 74vh; max-height: 74dvh; } .cft-seg button { min-height: 40px; } }
+@media (max-width: 640px) { .cft-gfx .cft-grow + .cft-grow { margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) { .cft-gfxb.pulse { animation: none; background: #ffc21f; } }

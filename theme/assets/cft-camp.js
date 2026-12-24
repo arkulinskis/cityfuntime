@@ -296,7 +296,7 @@ function attach(G, api) {
     startStorm(c.left + 5, true);
     G.dirty();
   };
-  const FOES = () => Object.keys(D.MONSTERS).filter(k => !D.MONSTERS[k].boss);
+  const FOES = () => Object.keys(D.MONSTERS).filter(k => !D.MONSTERS[k].boss && (!W.monsterReady || W.monsterReady(k)));   // the dream borrows every figment whose model is in
   function introTick(dt) {
     const c = st();
     hurricaneTick(dt);

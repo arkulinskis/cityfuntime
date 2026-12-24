@@ -118,11 +118,11 @@ function create(THREE, o) {
   // ---- headlamps on the road
   const beamU = { k: { value: 0 } };
   const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: beamU, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
-    vertexShader: 'varying vec2 vU; varying float vD; void main() { vU = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }',
+    vertexShader: 'varying vec2 vU; varying float vD; void main() { vU = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; vec4 q = projectionMatrix * vec4(m.xyz * (1.0 - 0.9 / max(length(m.xyz), 2.0)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }',
     fragmentShader: `varying vec2 vU; varying float vD; uniform float k;
       void main() { float y = vU.y, w = 0.07 + 0.26 * y, q = (vU.x - 0.5 + 0.10 + 0.04 * y) / w, r = (vU.x - 0.5 - 0.10 - 0.04 * y) / w, l = exp(-q * q * 2.6) + exp(-r * r * 2.6);   // q * q, not pow: pow of a negative is NaN, which the bloom spreads over the screen
         float a = l * smoothstep(0.0, 0.10, y) * pow(max(1.0 - y, 0.0), 1.5) * smoothstep(0.0, 0.16, vU.x) * (1.0 - smoothstep(0.84, 1.0, vU.x)) * (1.0 - smoothstep(60.0, 120.0, vD));
-        gl_FragColor = vec4(vec3(1.0, 0.91, 0.72), a * k * 1.15); }` });
+        gl_FragColor = vec4(vec3(1.0, 0.86, 0.6), a * k * 0.72); }` });
   const beamGeo = new Map();
   function beam(w, l) {
     const key = w + '|' + l;

@@ -11,7 +11,10 @@
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
     python -I tools/live/game_test.py --moves [OUTDIR]    only movestest.js (dodge, every attack pattern, turns, the middle-mouse wheel, both hands while focusing, half XP, reachable givers)
+    python -I tools/live/game_test.py --gfxset [OUTDIR]   only gfxsettest.js (the graphics button and panel, every preset live, auto, phone settings, pooled objects)
+    python -I tools/live/game_test.py --gfxsetshots [OUTDIR] no tests: the graphics panel and the same street on every preset (WINDOW=390,844 = phone size)
     python -I tools/live/game_test.py --fightshots [OUTDIR] no tests: attack shapes, side jump, low roll, the wheel, focusing, the opening (quiet minute, hurricane)
+    python -I tools/live/game_test.py --capeshots [OUTDIR] no tests: the jacket cape from all sides, mission letters on both maps, the wheel's path badges, aiming each kind of path
     python -I tools/live/game_test.py --aimshots [OUTDIR] no tests: the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
     python -I tools/live/game_test.py --color [OUTDIR]   only colortest.js (2 km colour blocks that start grey + their three layers, name plates over figments, looking up, every weapon's numbers, the raised reach arc)
@@ -38,6 +41,7 @@
     python -I tools/live/game_test.py --gfx [OUTDIR]      no tests: the graphics overhaul (facades up close, a street, roofs from above, cars, you, dusk, night)
                                                           CFT_QS="&nopost=1" in the environment = the same without post-processing
     python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls (--more: the landmarks and the building pieces too)
+    python -I tools/live/game_test.py --lookshots [OUTDIR] no tests: light, sky, god rays, the colour you carry, facades, through the day
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
 It serves the game from theme/assets with tools/live/harness.py (a plain page, no Anvil), starts a fresh guest game in
@@ -181,12 +185,20 @@ LONG = (
 )
 
 # Combat: the 15 monster types in a row, a metro guardian, a fight with the health and foe bars, loot gear on you.
+# the bigger figment models load only when they can turn up (cft-fun canSpawn): ask for all of them, wait
+ALL_FIGMENTS = [{"eval": "Object.keys(CFT_DATA.MONSTERS).forEach(k => window.__cft.W.needMonster(k))"},
+                {"waitFor": "Object.keys(CFT_DATA.MONSTERS).every(k => window.__cft.W.monsterReady(k))", "timeout": 60000}]
 MONSTERS = (
-    scene("c1-lineup", "s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11; const home = G.homeSpot(); const q = W.randomWalkSpot(home.x, home.z, 150, 260, (x, z, sg) => sg.car && sg.w >= 11) || W.nearestWalk(home.x, home.z, 200); W.teleport(q.x, q.z, q.yaw);"
+    ALL_FIGMENTS
+    + scene("c1-lineup", "s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11; const home = G.homeSpot(); const q = W.randomWalkSpot(home.x, home.z, 150, 260, (x, z, sg) => sg.car && sg.w >= 11) || W.nearestWalk(home.x, home.z, 200); W.teleport(q.x, q.z, q.yaw);"
           "G.stepSim(200); W.cam.pitch = 0.12; W.cam.dist = W.cam.cur = 3; const f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) };"
-          "Object.keys(G.D.MONSTERS).forEach((k, i) => { const row = i < 8 ? 0 : 1, col = (i < 8 ? i - 3.5 : i - 11) * 2.1, dd = 9 + row * 4.5; const m = G.fun.spawnMonster(k, p.x + f.x * dd + f.z * col, p.z + f.z * dd - f.x * col, { event: 600, aggro: 0, lvl: 1 }); m.obj.rotation.y = W.cam.yaw; m.wanderA = 0; });"
-          "W.avatar.visible = false;", 2, 1500)
-    + scene("c2-guardian", "for (const m of G.fun.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); const mt = W.places.filter(x => x.kind === 'metro' && !x.virtual && !G.fun.metroOpen(x)).sort((a, b) => Math.hypot(a.pin.x - p.x, a.pin.z - p.z) - Math.hypot(b.pin.x - p.x, b.pin.z - p.z))[0];"
+          "window.__line = (ks, per, gap, d0) => { G.rt.slowmo = 0; G.stepSim(2); for (const m of F.monsters.slice()) F.removeMonster(m); const f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) }; ks.forEach((k, i) => { const row = Math.floor(i / per), col = (i % per - (per - 1) / 2) * gap, dd = d0 + row * 3.6; const m = F.spawnMonster(k, p.x + f.x * dd - f.z * col, p.z + f.z * dd + f.x * col, { event: 600, aggro: 0, lvl: 1 }); if (m) { m.obj.rotation.y = W.cam.yaw + Math.PI + 0.35; m.wanderA = 0; m.mcd = 99; } }); G.stepSim(3); W.avatar.visible = false; G.rt.slowmo = 60; G.rt.slowK = 0.002; };"
+          "window.__line(Object.keys(G.D.MONSTERS), 9, 2.2, 9);"
+          "W.avatar.visible = false;", 0, 900)
+    + scene("c1b-new-a", "W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = 2; window.__line(['pothole', 'jelly', 'meter', 'hermit'], 4, 3.2, 6.5);", 0, 900)
+    + scene("c1c-new-b", "window.__line(['squeeze', 'stairs', 'stoplight', 'plow'], 4, 3.9, 8);", 0, 900)
+    + scene("c1d-classics", "window.__line(['cone', 'bin', 'cart', 'tomato', 'wifi', 'rat', 'spider', 'goose'], 8, 2.1, 7.5);", 0, 900)
+    + scene("c2-guardian", "G.rt.slowmo = 0; for (const m of G.fun.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); const mt = W.places.filter(x => x.kind === 'metro' && !x.virtual && !G.fun.metroOpen(x)).sort((a, b) => Math.hypot(a.pin.x - p.x, a.pin.z - p.z) - Math.hypot(b.pin.x - p.x, b.pin.z - p.z))[0];"
             "if (mt) { const w = W.nearestWalk(mt.pin.x + 14, mt.pin.z + 6, 30) || { x: mt.pin.x + 14, z: mt.pin.z }; W.teleport(w.x, w.z); window.CFT_TEST.calm = false; for (let i = 0; i < 20 && !G.fun.guards.has(mt.id); i++) G.stepSim(15); window.CFT_TEST.calm = true; const g = G.fun.guards.get(mt.id); if (g) { g.aggro = 0; look(g.x, g.z, 9, 0.18); } }", 3, 1500)
     + scene("c3-fight", "for (const m of G.fun.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); W.avatar.visible = true; const f = { x: -Math.sin(W.player.face), z: -Math.cos(W.player.face) };"
             "for (let i = 0; i < 3; i++) G.fun.spawnMonster('gargoyle', p.x + f.x * (3 + i) + f.z * (i - 1) * 1.5, p.z + f.z * (3 + i) - f.x * (i - 1) * 1.5, { event: 300, champ: true }); G.fun.hurt(45);"
@@ -371,6 +383,25 @@ GFX = (
 )
 
 
+# The look round (2026-12-24): light, sky, the colour you carry, materials. No HUD; `sun(e)` turns the camera to the sun.
+LOOK_PRE = ("if (!document.getElementById('nohud')) { const st = document.createElement('style'); st.id = 'nohud'; st.textContent = '.cft-hud, .cft-banners, .cft-toast, .cft-layer { display: none !important }'; document.head.append(st); }"
+            "s.m['c1-couch'] = { s: 'done', done: 1 }; W.showOff = false; const at = q => { W.teleport(q.x, q.z, q.yaw); };"
+            "window.__lk = window.__lk || W.randomWalkSpot(0, 0, 20, 320, (x, z, sg) => sg.car && sg.w >= 9) || W.nearestWalk(0, 0, 200);"
+            "const hr = h => { s.clock = h; W.setClock(h); }; const toSun = () => { const d = W.skySun(); W.cam.yaw = Math.atan2(-d.x, -d.z); };")
+LOOKSHOTS = (
+    scene("l1-first", LOOK_PRE + "hr(8.2); at(window.__lk); W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = 6;", 60)
+    + scene("l2-sun-morning", LOOK_PRE + "hr(7.4); at(window.__lk); toSun(); W.cam.pitch = -0.12; W.cam.dist = W.cam.cur = 6;", 20)
+    + scene("l3-noon", LOOK_PRE + "hr(12.5); at(window.__lk); W.cam.pitch = 0.16; W.cam.dist = W.cam.cur = 11;", 20)
+    + scene("l4-golden", LOOK_PRE + "hr(17.9); at(window.__lk); toSun(); W.cam.pitch = -0.06; W.cam.dist = W.cam.cur = 6;", 20)
+    + scene("l5-golden-lit", LOOK_PRE + "hr(17.9); at(window.__lk); toSun(); W.cam.yaw += 2.6; W.cam.pitch = 0.08; W.cam.dist = W.cam.cur = 6;", 20)
+    + scene("l6-dusk", LOOK_PRE + "hr(19.3); at(window.__lk); W.cam.pitch = 0.05; W.cam.dist = W.cam.cur = 8;", 20)
+    + scene("l7-night", LOOK_PRE + "hr(22.5); at(window.__lk); W.cam.pitch = 0.06; W.cam.dist = W.cam.cur = 6;", 40)
+    + scene("l8-high", LOOK_PRE + "hr(10); at(window.__lk); W.cam.pitch = 0.62; W.cam.dist = W.cam.cur = 46;", 20)
+    + scene("l9-facade", LOOK_PRE + "hr(15); const b = near(W.buildingsNear(p.x, p.z, 160).filter(b => b.h >= 6 && b.area > 60), b => ({ x: b.p[0], z: b.p[1] })); at(W.nearestWalk(b.p[0], b.p[1], 60)); look(b.p[0], b.p[1], 3, -0.1); W.avatar.visible = false;", 20)
+    + scene("l10-close", LOOK_PRE + "W.avatar.visible = true; hr(17.6); at(window.__lk); toSun(); W.cam.yaw += 0.7; W.cam.pitch = 0.05; W.cam.dist = W.cam.cur = 3;", 20)
+    + scene("l11-full", LOOK_PRE + "W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1; hr(9.5); at(window.__lk); W.cam.pitch = 0.12; W.cam.dist = W.cam.cur = 9;", 2)
+)
+
 # The aim update (2026-11-19): the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
 AIM_PRE = "const A = G.aim, K = G.camp; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11.5; window.CFT_TEST.calm = true;"           "const wallSetup = () => { for (const b of W.buildingsNear(p.x, p.z, 200).filter(b => b.base != null && b.h >= 8 && b.area > 150)) { const q = b.p, n = q.length / 2; for (let i = 0, k = n - 1; i < n; k = i++) { const x1 = q[2 * k], z1 = q[2 * k + 1], x2 = q[2 * i], z2 = q[2 * i + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < 10) continue; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; let nx = (z2 - z1) / L, nz = -(x2 - x1) / L; if (W.roofAt(mx + nx * 1.5, mz + nz * 1.5) != null) { nx = -nx; nz = -nz; } let open = true; for (let t = 1.5; t < 17; t += 1) if (W.roofAt(mx + nx * t, mz + nz * t) != null) open = false; if (open) return { mx, mz, nx, nz }; } } return null; };"
 AIMSHOTS = (
@@ -427,6 +458,15 @@ FIGHTSHOTS = (
     + scene("f5-wave", FIGHT_PRE + "at('worm', 8, 'wormwave', 40); hold();", 0)
     + scene("f6-star", FIGHT_PRE + "at('spider', 5, 'legs', 24); hold();", 0)
     + scene("f7-bombs", FIGHT_PRE + "at('bin', 10, 'trash', 34); hold();", 0)
+    # 2026-12-24, the new figments and the four newer kinds of attack
+    + ALL_FIGMENTS
+    + scene("n1-mind-the-gap", FIGHT_PRE + "at('stairs', 9, 'mindgap', 48); hold();", 0, 2500)
+    + scene("n2-closing-ring", FIGHT_PRE + "at('squeeze', 7, 'bigsqueeze', 38); hold();", 0)
+    + scene("n3-crack-chase", FIGHT_PRE + "at('pothole', 8, 'crackchain', 24); for (let i = 0; i < 26; i++) { p.x += fz * 0.16; p.z -= fx * 0.16; G.stepSim(1); } hold();", 0)
+    + scene("n4-red-light", FIGHT_PRE + "at('stoplight', 7, 'redlight', 42); hold();", 0)
+    + scene("n5-snow-wall", FIGHT_PRE + "at('plow', 11, 'snowwall', 46); hold();", 0)
+    + scene("n6-meter-cross", FIGHT_PRE + "at('meter', 5, 'crosscut', 22); hold();", 0)
+    + scene("n7-crowd", FIGHT_PRE + "['pothole', 'jelly', 'meter', 'hermit', 'squeeze', 'cone', 'rat'].forEach((k, i) => { const m = F.spawnMonster(k, p.x + fx * 6 + i * 0.1, p.z + fz * 6, { hp: 9999 }); m.aggro = 999; m.mcd = 99; }); G.stepSim(150); hold();", 0)
     + scene("f8-side-jump", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(Math.cos(yw), -Math.sin(yw), 1, false); G.stepSim(7); W.cam.yaw = yw; hold();", 0)
     + scene("f9-low-roll", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(-Math.cos(yw), Math.sin(yw), -1, true); G.stepSim(6); W.cam.yaw = yw; hold();", 0)
     + scene("g1-wheel", FIGHT_PRE + "W.cam.pitch = 0.2; for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_pan', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.setAim(false); A.wheel(true); const it = A.wheelTest.items().find(i => i.kind === 'gun'); W.lookHook(it.x, it.y);", 0)
@@ -434,6 +474,31 @@ FIGHTSHOTS = (
     + scene("h1-quiet-minute", FIGHT_PRE + "A.setAim(false); clr(); delete window.CFT_TEST.moves; const h = G.homeSpot(); W.teleport(h.x, h.z); W.cam.pitch = 0.12; s.camp.intro = 'todo'; s.camp.left = 180; G.camp.startIntro(); G.stepSim(60);", 0, 1500)
     + scene("h2-it-comes", "W.cam.pitch = -0.05; for (let i = 0; i < 1300 && G.save.camp.calm > 9; i++) G.stepSim(1); const h = G.camp.hurricaneAt(); if (h) { W.cam.yaw = Math.atan2(-(h.x - p.x), -(h.z - p.z)); } G.stepSim(1);", 0, 900)
     + scene("h3-hurricane", "window.CFT_TEST.calm = false; window.CFT_TEST.moves = true; for (let i = 0; i < 900 && G.save.camp.left > 171; i++) G.stepSim(1); const h = G.camp.hurricaneAt(); if (h) { W.cam.yaw = Math.atan2(-(h.x - p.x), -(h.z - p.z)); } W.cam.pitch = 0.1; G.stepSim(1);", 0, 900)
+)
+
+# The jacket cape, mission letters and shot paths (2026-12-24)
+CAPE_PRE = FIGHT_PRE + "delete window.CFT_TEST.moves; s.settings.colour = false; const T = D => D; const fly = (steps, o) => { o = o || {}; G.setRide(null); W.teleport(fs.x, fs.z, fs.yaw); W.cam.yaw = yw; W.player.pos.y += o.y || 13; W.player.vy = -4; W.player.grounded = false; W.input.f = o.still ? 0 : 1; W.input.sprint = true; W.input.hold = true; if (G.wild) G.wild.stam = 100; for (let i = 0; i < steps; i++) { W.cam.yaw += o.turn || 0; G.stepSim(1); } W.input.hold = false; W.input.f = 0; W.cam.dist = W.cam.cur = o.d || 4.2; W.cam.yaw += o.yaw || 0; W.cam.pitch = o.pitch == null ? 0.25 : o.pitch; G.rt.slowmo = 60; G.rt.slowK = 0.0005; W.input.hold = true; };"
+CAPESHOTS = (
+    scene("a0-warm", CAPE_PRE + "fly(20);", 0)
+    + scene("a1-behind", CAPE_PRE + "fly(34);", 0)
+    + scene("a2-side", CAPE_PRE + "fly(34, { yaw: 1.6, pitch: 0.05 });", 0)
+    + scene("a3-below-front", CAPE_PRE + "fly(30, { yaw: 2.6, pitch: -0.6, y: 16 });", 0)
+    + scene("a4-turning", CAPE_PRE + "fly(34, { turn: 0.07 });", 0)
+    + scene("a5-half-open", CAPE_PRE + "fly(4);", 0)
+    + scene("a6-flare", CAPE_PRE + "fly(26, { still: 1, yaw: 0.6 });", 0)
+    + scene("a7-pro", CAPE_PRE + "s.owned.glidebrella = true; if (s.equip.back !== 'glidebrella') G.wearShop('glidebrella'); fly(34, { pitch: 0.35 });", 0)
+    + scene("a8-pro-folded", CAPE_PRE + "W.input.hold = false; W.input.f = 1; W.cam.yaw = yw; G.stepSim(18); W.input.f = 0; W.cam.yaw += 0.5; W.cam.dist = W.cam.cur = 3; W.cam.pitch = 0.1; G.rt.slowmo = 60; G.rt.slowK = 0.0005;", 0)
+    + scene("a9-cast", CAPE_PRE + "delete s.equip.back; s.look = Object.assign({}, s.look, { model: 'kenji' }); W.setLook(G.playerLook());", 0, 6000)
+    + scene("b1-cast-glide", CAPE_PRE + "fly(34);", 0)
+    + scene("b2-built-glide", CAPE_PRE + "W.setLook(Object.assign({}, G.playerLook(), { model: null })); const mo = W.modelsOn; W.modelsOn = () => false; W.setLook(Object.assign({}, G.playerLook(), { model: null })); W.modelsOn = mo; fly(34);", 0)
+    + scene("c1-minimap", CAPE_PRE + "W.input.hold = false; G.rt.slowmo = 0; W.teleport(fs.x, fs.z, fs.yaw); G.stepSim(30);", 0, 900)
+    + scene("c2-bigmap", "G.rt.slowmo = 0; G.ui.closeAll(); G.ui.fullMap();", 1, 900)
+    + scene("d1-wheel", CAPE_PRE + "W.input.hold = false; G.ui.closeAll(); W.teleport(fs.x, fs.z, fs.yaw); for (const k of ['w_straw', 'w_balloon', 'w_confetti', 'w_boomerang', 'w_whoopee', 'w_tshirt', 'w_mustard', 'w_potato', 'w_gnome', 'w_chickenl']) s.owned[k] = true; G.stepSim(3); A.setAim(false); A.wheel(true); const it = A.wheelTest.items().find(i => i.id === 'w_potato'); W.lookHook(it.x, it.y);", 0)
+    + scene("d2-straight", CAPE_PRE + "A.wheel(false, true); W.input.hold = false; A.select('gun'); A.pickGun('w_mustard'); W.cam.pitch = 0.05; A.setAim(true); G.stepSim(8); hold();", 0)
+    + scene("d3-lob", CAPE_PRE + "W.input.hold = false; A.pickGun('w_potato'); W.cam.pitch = 0.16; A.setAim(true); G.stepSim(8); hold();", 0)
+    + scene("d4-spread", CAPE_PRE + "W.input.hold = false; A.pickGun('w_confetti'); W.cam.pitch = 0.12; A.setAim(true); G.stepSim(8); hold();", 0)
+    + scene("d5-returns", CAPE_PRE + "W.input.hold = false; A.pickGun('w_boomerang'); W.cam.pitch = 0.12; A.setAim(true); G.stepSim(8); hold();", 0)
+    + scene("d6-shop", "G.aim.setAim(false); G.rt.slowmo = 0; G.ui.closeAll(); G.ui.phone('chaos');", 1, 900)
 )
 
 # The stunt update (2026-11-19): ramps and rings of fire that pop up when you get in a car
@@ -515,10 +580,20 @@ if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and
     evalfile = "perf"
 elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
+    if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
+        steps += [{"cpu": float(__import__("os").environ["CFT_CPU"])}, {"eval": evalfile}]
 elif "--campshots" in flags:
     steps = START + CAMPSHOTS
 elif "--aimshots" in flags:
     steps = START + AIMSHOTS
+elif "--capeshots" in flags:
+    steps = START + CAPESHOTS
+elif "--gfxsetshots" in flags:
+    _go = "(() => { const G = window.__cft, W = G.W; G.ui.closeAll(); G.rt.busy = false; G.save.clock = %s; const q = W.randomWalkSpot(0, 0, 10, 160, (x, z, sg) => sg.car && sg.w >= 8) || W.nearestWalk(0, 0, 200); const f = window.__gs = window.__gs || q; W.teleport(f.x, f.z, f.yaw); W.cam.yaw = f.yaw; W.cam.pitch = 0.16; G.ui.toast(''); return 'ok'; })()"
+    steps = START + [{"wait": 6000}, {"eval": _go % 14}]
+    for _p in ("gorgeous", "pretty", "smooth", "potato"):
+        steps += [{"eval": "(() => { const G = window.__cft; G.ui.closeAll(); G.setGfx({ preset: '%s', sw: {} }); return JSON.stringify(G.W.perf()); })()" % _p}, {"wait": 2500}, {"shot": "gs-" + _p}]
+    steps += [{"eval": _go % 21.5}, {"wait": 1500}, {"shot": "gs-potato-night"}, {"eval": "(() => { const G = window.__cft; G.setGfx({ preset: 'smooth', sw: {} }); return 1; })()"}, {"wait": 2000}, {"shot": "gs-smooth-night"}, {"eval": "(() => { const G = window.__cft; G.setGfx({ preset: 'gorgeous', sw: {} }); G.ui.gfxPanel(); return 1; })()"}, {"wait": 1500}, {"shot": "gs-panel"}]
 elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
 elif "--stuntshots" in flags:
@@ -549,6 +624,8 @@ elif "--worldshots" in flags:
     steps = START + WORLDSHOTS + (LANDSHOTS + KITSHOTS if "--more" in flags else [])
 elif "--gfx" in flags:
     steps = START + GFX
+elif "--lookshots" in flags:
+    steps = START + LOOKSHOTS
 elif "--long" in flags:
     steps = START + LONG
 elif "--monsters" in flags:
@@ -575,6 +652,8 @@ else:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
     elif "--aim" in flags:
         steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
+    elif "--gfxset" in flags:
+        steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
     elif "--moves" in flags:
         steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
     elif "--stunt" in flags:
@@ -601,6 +680,7 @@ else:
             steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
             steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
+            steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
             steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
             steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
             steps += script("balancetest.js", "__balDone", "__balOut", 600000)
@@ -623,13 +703,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

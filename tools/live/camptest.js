@@ -159,13 +159,14 @@ window.__campOut = []; window.__campDone = false;
     ok(e1.frozenT > G.rt.t && !!e1.iceMesh && e1.hp < hpX, 'ice freezes a figment in a block of ice');
     const ex = e1.x, ez = e1.z; sim(30);
     ok(Math.hypot(e1.x - ex, e1.z - ez) < 0.3, 'a frozen figment doesn\'t move');
+    const back = () => { if (F.monsters.indexOf(e1) >= 0) { e1.x = pp.x + fx * 5; e1.z = pp.z + fz * 5; } };   // figments circle you now: put it in front again
     sim(40); hpX = e1.hp; K.power('earth', true); sim(2);
     ok(e1.hp < hpX && !(e1.frozenT > G.rt.t), 'earth shatters a frozen figment (' + (hpX - e1.hp).toFixed(1) + ' damage)');
-    sim(60); e1.stun = 0; hpX = e1.hp; K.power('fire', true); sim(2);
+    sim(60); e1.stun = 0; back(); hpX = e1.hp; K.power('fire', true); sim(2);
     ok(e1.burnT > G.rt.t && e1.hp < hpX, 'fire sets a figment burning');
     const hpBurn = e1.hp; sim(70);
     ok(e1.hp < hpBurn, 'burning keeps hurting it');
-    sim(60); e1.stun = 0; K.power('spirit', true); sim(2);
+    sim(60); e1.stun = 0; back(); K.power('spirit', true); sim(2);
     ok(e1.spookT > G.rt.t, 'spirit spooks a figment');
     ok(s.camp.elem === 6, 'each element costs one token (' + s.camp.elem + ' left of 10)');
     clear();

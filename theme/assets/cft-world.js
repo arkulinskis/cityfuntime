@@ -23,7 +23,7 @@ const CELL = 1.5, CH = 32, BUCKET = 25;
 const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140, CALM_R = 280;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
-const PERF = { level: 0, shadowR: 170, shadowEvery: 1, detailR: 32, treeR: 55, modelR: 150, modelShadowR: 45, pedK: 1, closeR: 80 };
+const PERF = { level: 0, k: 1, fxq: 3, shadows: true, shadowR: 105, shadowEvery: 3, detailR: 28, treeR: 44, treeN: 36, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, carR: 34, carN: 24 };
 const GRAV = 26;
 const EXAG = 1.5;  // hills are drawn 1.5x taller than real, so gentle slopes still show
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TZ = 15, TZ_MIN = 8;
@@ -44,7 +44,7 @@ function create(opts) {
   const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); listeners.push([el, ev, fn, o]); };
 
   // ---------------------------------------------------------------- renderer + scene
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW && !window.CFTPost, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1 : 1.5));   // the governor (PERF_LEVELS) lowers it when slow
   renderer.shadowMap.enabled = !LOW;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -56,7 +56,7 @@ function create(opts) {
   if (POST) canvas.classList.add('cft-post');
   // high quality: detailed procedural materials + sky reflections (cft-gfx.js)
   const GFX = !LOW && window.CFTGfx ? window.CFTGfx.create(THREE, renderer) : null;
-  const CAR_NEAR = 34, CAR_MAX = 24;   // parked cars with the full model: metres, and the most per kind and sub-tile
+  const CAR_MAX = 24;   // parked cars with the full model: the most per kind and sub-tile (how near: PERF.carR)
   let AIR = null;   // the air: dust, fog banks, puffs (cft-air.js; made with the weather, below)
   const scene = new THREE.Scene();
   const skyCol = new THREE.Color(0xaecde9);
@@ -92,27 +92,50 @@ function create(opts) {
 
   // ---------------------------------------------------------------- sky: gradient dome, sun, moon, stars, drifting clouds
   const skyTop = new THREE.Color(0x4f8fe0);
+  // The look round (2026-12-24): one shader draws the whole sky: scattering-like colours (haze at the horizon that glows round
+  // the sun, a middle band that turns rose when the sun is low, deep blue overhead), sun and moon discs, a milky way and
+  // clouds with lit edges. It replaces the cloud meshes and the sun / moon sprites (some 80 draw calls). Drawn after everything
+  // solid, so only the visible sky costs anything. The horizon follows the same rule as the haze in cft-gfx (HAZE_FOG).
+  const skyMid = new THREE.Color(0x8fb8ee), cloudLit = new THREE.Color(0xffffff), cloudShade = new THREE.Color(0x9fb0c8);
+  const fxSun = GFX ? GFX.sun4 : new Float32Array(4), fxHzC = GFX ? GFX.hazeC : new Float32Array(4);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: skyTop }, low: { value: skyCol } },
-    vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 low; varying float h; void main() { float t = smoothstep(0.02, 0.62, h); gl_FragColor = vec4(mix(low, top, t), 1.0); }',
+    uniforms: { top: { value: skyTop }, mid: { value: skyMid }, low: { value: skyCol }, cftSun: { value: fxSun }, hzC: { value: fxHzC }, sunD: { value: new THREE.Vector3(0, 1, 0) }, moonD: { value: new THREE.Vector3(0, 1, 0) },
+      sunC: { value: new THREE.Color(1, 0.9, 0.7) }, cLit: { value: cloudLit }, cShade: { value: cloudShade }, k: { value: new THREE.Vector4(1, 0, 0, 0.45) } },   // k = sun on, night, time, cloud cover
+    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k; varying vec3 vD;
+      float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float cl(vec2 p) { float a = n2(p) * 0.5; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.27; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.15; p = mat2(1.6, 1.2, -1.2, 1.6) * p; return a + n2(p) * ${LOW ? '0.0' : '0.08'}; }
+      void main() {
+        vec3 d = normalize(vD); float h = d.y, sd = max(dot(d, sunD), 0.0), tw = max(dot(d, cftSun.xyz), 0.0);
+        vec3 hc = mix(low, hzC.rgb, hzC.w * (0.25 * tw + 0.75 * tw * tw * tw * tw));
+        vec3 c = mix(hc, mid, smoothstep(0.01, 0.3, h));
+        c = mix(c, top, smoothstep(0.16, 0.8, h));
+        float s8 = sd * sd; s8 *= s8; s8 *= s8; float s64 = s8 * s8; s64 *= s64; s64 *= s64;
+        c += sunC * (s8 * 0.16 + s64 * 0.4) * k.x;
+        c += vec3(1.0, 0.95, 0.82) * smoothstep(0.99905, 0.9994, sd) * 5.0 * k.x;
+        float md = dot(d, moonD);
+        if (md > 0.9) {
+          float disc = smoothstep(0.99915, 0.99935, md);
+          vec2 mp = (d - moonD * md).xz * 46.0;
+          c = mix(c, vec3(1.25, 1.27, 1.2) * (0.72 + 0.4 * n2(mp * 2.0 + 3.0)), disc * k.y);
+          c += vec3(0.45, 0.55, 0.9) * (pow(max(md, 0.0), 900.0) * 0.5 + pow(max(md, 0.0), 60.0) * 0.16) * k.y;
+        }
+        if (h > 0.015) {
+          if (k.y > 0.3) { float b = 1.0 - smoothstep(0.0, 0.34, abs(dot(d, normalize(vec3(0.5, 0.45, -0.74))))); c += vec3(0.16, 0.14, 0.3) * b * (n2(d.xz * 9.0) * 0.6 + n2(d.zy * 23.0) * 0.4) * (k.y - 0.3) * 0.8 * smoothstep(0.05, 0.4, h); }
+          vec2 uv = d.xz / (h + 0.16) * 1.25 + vec2(k.z * 0.011, k.z * 0.006);
+          vec2 to = cftSun.xz / (max(cftSun.y, 0.0) + 0.35); to *= 0.17 / max(length(to), 0.6);
+          float a = cl(uv), dens = smoothstep(1.0 - k.w, 1.26 - k.w, a), lit = clamp(0.52 + (a - cl(uv + to)) * 3.4, 0.0, 1.0);
+          vec3 cc = mix(cShade, cLit, lit) + sunC * (s8 * 0.5 + 0.08) * (1.0 - dens) * dens * 3.0 * k.x;
+          c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94);
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }`,
   });
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1700, 24, 12), skyMat);
-  skyDome.renderOrder = -10; skyDome.frustumCulled = false;
+  skyDome.renderOrder = 4; skyDome.frustumCulled = false; skyDome.raycast = () => {};
   scene.add(skyDome);
-  function discTex(inner, outer) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-    gr.addColorStop(0, inner); gr.addColorStop(0.32, inner); gr.addColorStop(0.42, outer); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }
-  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#fffbe6', 'rgba(255,214,120,.55)'), transparent: true, depthWrite: false, fog: false }));
-  sunSprite.scale.set(260, 260, 1);
-  const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#f4f6ff', 'rgba(190,205,255,.35)'), transparent: true, depthWrite: false, fog: false }));
-  moonSprite.scale.set(150, 150, 1);
-  scene.add(sunSprite, moonSprite);
   const starGeo = new THREE.BufferGeometry();
   {
     const sp = [];
@@ -126,33 +149,38 @@ function create(opts) {
   const stars = new THREE.Points(starGeo, starMat);
   stars.frustumCulled = false;
   scene.add(stars);
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, transparent: true, opacity: 0.93, fog: false, depthWrite: false });
-  const clouds = [];
-  {
-    const puff = new THREE.IcosahedronGeometry(1, 1);
-    for (let i = 0; i < (LOW ? 7 : 16); i++) {
-      const g = new THREE.Group(), n = 4 + Math.floor(hash(i * 11 + 5) * 4);
-      for (let k = 0; k < n; k++) {
-        const m = new THREE.Mesh(puff, cloudMat), s = 16 + hash(i * 31 + k * 7) * 22;
-        m.scale.set(s * 1.5, s * 0.55, s);
-        m.position.set((k - n / 2) * 20 + hash(i + k * 13) * 10, hash(i * 5 + k) * 7, (hash(i * 17 + k * 3) - 0.5) * 26);
-        g.add(m);
-      }
-      g.userData = { x: (hash(i * 7 + 1) - 0.5) * 2200, z: (hash(i * 7 + 2) - 0.5) * 2200, y: 170 + hash(i * 7 + 3) * 130, v: 2.5 + hash(i * 7 + 4) * 3 };
-      scene.add(g); clouds.push(g);
-    }
-  }
+  let skyT = 40;
   function updateSky(dt) {
-    const c = camera.position;
-    skyDome.position.copy(c); stars.position.copy(c);
-    sunSprite.position.set(c.x + sunPos.x * 1400, c.y + sunPos.y * 1400, c.z + sunPos.z * 1400);
-    moonSprite.position.set(c.x - sunPos.x * 1400, c.y + Math.max(0.25, -sunPos.y + 0.5) * 1100, c.z - sunPos.z * 1400);
-    for (const g of clouds) {
-      const u = g.userData;
-      u.x += u.v * dt;
-      if (u.x - player.pos.x > 1100) u.x -= 2200; else if (u.x - player.pos.x < -1100) u.x += 2200;
-      if (u.z - player.pos.z > 1100) u.z -= 2200; else if (u.z - player.pos.z < -1100) u.z += 2200;
-      g.position.set(u.x, u.y, u.z);
+    skyDome.position.copy(camera.position); stars.position.copy(camera.position);
+    skyT += dt; skyMat.uniforms.k.value.z = skyT % 4000;
+    fxTick(dt);
+  }
+  // ---- the look round's shared values, every frame (2026-12-24). PERF.fxq = effects quality: 3 = all (also when unset), 2 = no
+  // god rays and half the AO samples (cft-post), 1 = the cheap ones only (rim, haze, grade), 0 = none. All uniforms, so it can
+  // change in the middle of play. W.setAura(0..1) = how strong the colour you carry is (tests: 0); CGU.cftAura is read by cgPatch.
+  let auraK = 1, auraY = null;
+  const _fc = new THREE.Color();
+  function fxTick(dt) {
+    const q = PERF.fxq == null ? 3 : PERF.fxq, wet = GFX ? rainNow : 0, L = W.light;
+    // the colour you carry
+    const br = Math.sin(skyT * 1.7), A = CGU.cftAura.value;
+    A.set(player.pos.x, player.pos.z, 20 + br * 0.7, CGU.cftOff.value > 0.5 ? 0 : auraK); CGU.cftAuraT.value.set(skyT % 1000, q >= 1 ? 0.75 + 0.25 * br : 0);
+    if (!GFX || !L) return;
+    const lin = (c, k, o) => { o[0] = Math.pow(c.r, 2.2) * k; o[1] = Math.pow(c.g, 2.2) * k; o[2] = Math.pow(c.b, 2.2) * k; };
+    const up = smooth(-0.05, 0.1, sunPos.y), low = up * (1 - smooth(0.25, 0.62, sunPos.y)), m = skyMat.uniforms.moonD.value;
+    const S = GFX.sun4, day = up > 0, k = (day ? up : smooth(0.05, 0.3, -sunPos.y) * 0.4) * (1 - 0.75 * wet);
+    const D = day ? sunPos : m;
+    S[0] = D.x; S[1] = D.y; S[2] = D.z; S[3] = k;
+    _fc.setHex(L.sun); if (!day) _fc.setHex(0x9db4ff);
+    lin(_fc, 1, GFX.sunC); GFX.sunC[3] = q >= 1 ? (day ? 0.55 + 0.5 * low : 0.5) * (0.35 + 0.65 * k / (day ? 1 : 0.4)) : 0;
+    if (auraY == null || Math.abs(player.pos.y - auraY) > 30) auraY = player.pos.y;
+    auraY += (player.pos.y - auraY) * Math.min(1, dt * 0.8);
+    GFX.haze4[0] = q >= 1 ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
+    GFX.hazeC[3] = q >= 1 ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
+    GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = q >= 1 ? 1 : 0;
+    if (POST) {
+      POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
+      lin(_fc, 1.5, POST.sun.col);
     }
   }
 
@@ -304,7 +332,7 @@ function create(opts) {
   //  - gRefl goes out in the pixel's alpha (1 - strength): cft-post.js traces the mirror image there (screen-space reflections)
   const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}];
 varying vec3 vGW; varying vec3 vGN; varying float vGP;
-float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0; vec3 gRip = vec3(0.0);
+float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0, gSpk = 0.0; vec3 gRip = vec3(0.0);
 vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 	vec2 c = floor(p), f = fract(p) - 0.5; float h = gvh(c + 3.1), ph = fract(t * (0.7 + 0.5 * h) + h * 9.0);
 	vec2 d = f - (vec2(gvh(c + 7.7), gvh(c + 1.9)) - 0.5) * 0.5; float r = length(d);
@@ -358,6 +386,19 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 			if (cftEnv.w > 0.01 && lod < 0.05) r += (gRings(wp * 3.1, t) + gRings(wp * 4.7 + 5.0, t * 1.2)) * 0.10 * cftEnv.w;
 			gRip = vec3(r.x, 0.0, r.y);
 		}
+		// real water (PRIO.water): moving waves that catch the sky, a net of sunlight on the bottom, glints (2026-12-24)
+		if (vGL < -0.5 && abs(vGP - 6.0) < 0.3) {
+			float t = cftEnv.x, nr = 1.0 - smoothstep(0.05, 0.4, lod);
+			vec2 a = wp * 0.9 + vec2(t * 0.22, t * 0.13), b = mat2(0.8, -0.6, 0.6, 0.8) * wp * 2.1 - vec2(t * 0.3, -t * 0.17);
+			vec2 w = vec2(gvn(a) - gvn(a + vec2(0.35, 0.0)), gvn(a) - gvn(a + vec2(0.0, 0.35))) * 0.55 + vec2(gvn(b) - gvn(b + vec2(0.4, 0.0)), gvn(b) - gvn(b + vec2(0.0, 0.4))) * 0.4 * nr;
+			vec2 q = wp * 0.62 + w * 0.5, i = q; float c = 1.0;
+			for (int n = 0; n < 3; n++) { float tt = t * 0.5 * (1.0 - 3.5 / float(n + 1)); i = q + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x)); c += 1.0 / max(length(vec2(q.x / (sin(i.x + tt) / 0.03), q.y / (cos(i.y + tt) / 0.03))), 1e-3); }
+			c = 1.17 - pow(abs(c / 4.0), 1.4); c = pow(abs(c), 8.0);
+			float deep = gvn(wp * 0.05 + 2.0);
+			diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.95, 0.95), diffuseColor.rgb * vec3(0.2, 0.42, 0.6), deep) + min(c, 1.0) * vec3(0.3, 0.5, 0.42) * nr * (0.3 + 0.7 * cftSun.w);
+			float gl = gvh(floor(wp * 7.0 + w * 9.0)); gSpk = step(0.985, gl) * smoothstep(0.55, 1.0, sin(t * (2.0 + gl * 40.0) + gl * 900.0)) * nr * cftSun.w;
+			gRgh = 0.09; gShore = 1.0; gRip = vec3(w.x, 0.0, w.y) * 1.6;
+		}
 	}`;
   function wetify(sh) {
     sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN; varying float vGP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN = objectNormal; vGP = gprio;');
@@ -366,7 +407,8 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
       .replace('#include <roughnessmap_fragment>', WET_COLOR + '\n#include <roughnessmap_fragment>\n\troughnessFactor = gRgh;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	// the water lies flat before it turns to a mirror: rough stones under a thin glossy film sparkled white all along the shore
-	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));`)
+	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));
+	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6;`)
       .replace('#include <premultiplied_alpha_fragment>', `{
 		float nv = clamp(dot(normalize(vGN), normalize(cameraPosition - vGW)), 0.0, 1.0);
 		float fr = 0.05 + 0.95 * pow(1.0 - nv, 3.6);
@@ -830,7 +872,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // piece and hg_* its glowing parts (loadCity); a small plinth stands in until then. placeHeroes puts them about.
     for (const [k, w, h, d, c] of [['truck', 5, 2.6, 2, 0xf06a4a], ['stand', 2.7, 2.3, 1.2, 0x2f5d50], ['fountain', 4, 0.5, 4, 0xb9b1a2], ['terrace', 4.6, 0.1, 3.1, 0x9a7048], ['bigcat', 2, 3.6, 1.8, 0xf2a03a], ['arcade', 2.4, 1, 0.3, 0xd0352f], ['mural', 4.5, 3, 0.2, 0xf4efe2], ['booth', 1, 2.7, 1, 0xc8281f], ['piano', 1.6, 1.3, 0.6, 0x4a6fd0]]) {
       part(k, null, m => { m.box(w, h, d, c, 0, k === 'arcade' ? 2.3 : h / 2, 0); });
-      if (k !== 'bigcat') DECOR[k].glow = shared(new THREE.CircleGeometry(0.01, 3));
+      if (k !== 'bigcat') { DECOR[k].glow = shared(new THREE.CircleGeometry(0.01, 3)); DECOR[k].glow.deleteAttribute('uv'); }
     }
   }
   BEVEL = false;
@@ -862,8 +904,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const cgData = new Uint8Array(CG_N * CG_N * 4);
   const cgTex = new THREE.DataTexture(cgData, CG_N, CG_N, THREE.RGBAFormat);
   cgTex.magFilter = cgTex.minFilter = THREE.NearestFilter; cgTex.needsUpdate = true;
-  const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 } };
-  const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; varying vec2 vCftW;
+  const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 },
+    // the colour you carry (2026-12-24): x, z, radius, strength; T = time, how bright its edge is (fxTick)
+    cftAura: { value: new THREE.Vector4(0, 0, 20, 1) }, cftAuraT: { value: new THREE.Vector2() } };
+  CGW.fxq = q => { if (q !== undefined) PERF.fxq = q; return PERF.fxq == null ? 3 : PERF.fxq; };   // effects quality 0-3 (tests, the perf levels)
+  CGW.setAura = k => { auraK = k; CGU.cftAura.value.w = k; };
+  const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; uniform vec4 cftAura; uniform vec2 cftAuraT; varying vec2 vCftW;
 `;
   function cgPatch(sh, ch) {
     if (!sh.vertexShader.includes('#include <project_vertex>') || !sh.fragmentShader.includes('#include <fog_fragment>')) return;
@@ -884,16 +930,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	float wd = length(vCftW - cftWave.xy);
 	cs = max(cs, cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)));
 	float rim = cftWave.w * smoothstep(cftWave.z - 4.0, cftWave.z - 0.5, wd) * (1.0 - smoothstep(cftWave.z - 0.5, cftWave.z + 2.5, wd));
+	// living colour: a pool of full colour moves with you; its edge is ragged and glows softly
+	vec2 ad = vCftW - cftAura.xy; float ar = length(ad), aglow = 0.0;
+	if (ar < 40.0 && cftAura.w > 0.0) {
+		float at = cftAuraT.x, an = sin(vCftW.x * 0.61 + at * 0.5) * sin(vCftW.y * 0.53 - at * 0.37) * 1.7 + sin(vCftW.x * 1.7 - at * 0.8 + vCftW.y * 0.9) * 0.6 + sin(vCftW.y * 3.1 + at + vCftW.x * 2.3) * 0.22;
+		float ae = ar + an - cftAura.z, was = clamp(cs, 0.0, 1.0);
+		cs = max(cs, (1.0 - smoothstep(-5.0, 0.0, ae)) * cftAura.w);
+		aglow = (exp(-ae * ae * 5.0) + 0.3 * exp(-abs(ae) * 0.9)) * cftAuraT.y * cftAura.w * (1.0 - was) * (1.0 - cftOff);
+	}
 	cs = clamp(max(cs, cftOff), 0.0, 1.0);
 	float cl = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
 	// freed colour pops: a little richer than the source against the grey (not with the full-colour setting)
-	vec3 gy = vec3(cl);
+	// silver, not dead grey (2026-12-24): more contrast, cool shadows, bright highlights
+	float cv = clamp(cl, 0.0, 1.0); cv = mix(cl, cv * cv * (3.0 - 2.0 * cv), 0.45);
+	vec3 gy = cv * mix(vec3(0.968, 0.992, 1.04), vec3(1.0), cv);
 	#ifdef CFT_LIN
 	// lamps and lit windows glow warm in a grey block too (2026-12-15): amber light on grey things, never their own paint
 	gy *= mix(vec3(1.0), vec3(1.38, 0.97, 0.5), cftKeep);
 	#endif
 	gl_FragColor.rgb = max(mix(gy, gl_FragColor.rgb, cs * (1.0 + 0.16 * (1.0 - cftOff))), 0.0);
 	gl_FragColor.rgb += rim * 0.22 * (gl_FragColor.rgb + 0.08);
+	gl_FragColor.rgb += aglow * vec3(1.0, 0.66, 0.3) * (0.1 + 0.55 * cl);
 }
 #include <fog_fragment>`);
   }
@@ -906,6 +963,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
+  if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
   for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
@@ -937,7 +995,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     CGU.cftWave.value.set(best.x, best.z, 6 + best.max * (1 - Math.pow(1 - k, 2)), 1 - k * k);
   }
   CGW.skySat = 1;   // the sky's colour (the block you stand in), read by setClock
-  const greyCol = c => { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114; return c.lerp(_c.setRGB(l, l, l), 1 - (CGU.cftOff.value > 0.5 ? 1 : W.skySat)); };
+
 
   // ---- cars (realism pass, 2026-11-17): a real side profile (bonnet, windscreen rake, roof, boot or hatch, wheel arches)
   // extruded with rounded edges, then narrowed towards the roof (tumblehome) and rounded at the corners in plan; a glass
@@ -1047,7 +1105,6 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return new THREE.LatheGeometry(pts, 11).toNonIndexed();
   })();
   const PROP = {
-    lampLo: LOW ? null : propGeo(m => { m.add(CYL6, 0x3a3f4a, 0, 2.7, 0, 0, 0, 0, 0.13, 5.4, 0.13); m.box(0.08, 0.08, 1.4, 0x3a3f4a, 0, 5.36, -0.7); m.box(0.4, 0.12, 0.6, 0x2a2e37, 0, 5.32, -1.35); }),   // a block away
     lamp: propGeo(m => { m.add(CYL6, 0x3a3f4a, 0, 2.7, 0, 0, 0, 0, 0.15, 5.4, 0.15); m.add(CYL6, 0x2a2e37, 0, 0.18, 0, 0, 0, 0, 0.34, 0.36, 0.34); m.box(0.1, 0.1, 1.5, 0x3a3f4a, 0, 5.36, -0.7); m.box(0.4, 0.14, 0.66, 0x2a2e37, 0, 5.32, -1.35); }),
     bulb: shared(LOW ? new THREE.BoxGeometry(0.3, 0.08, 0.54).translate(0, 5.22, -1.35) : new THREE.SphereGeometry(0.27, 14, 8).scale(1, 0.34, 1).translate(0, 5.15, -1.35)),
     hole: shared(new THREE.CircleGeometry(0.01, 3).rotateX(-Math.PI / 2)),   // nothing until props.glb is in (loadProps)
@@ -1089,7 +1146,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (const [x, z] of [[-Wd / 2, s.wf - L / 2], [Wd / 2, s.wf - L / 2], [-Wd / 2, s.wb - L / 2], [Wd / 2, s.wb - L / 2]]) m.add(CYL6, 0x222428, x, s.wr, z, 0, 0, Math.PI / 2, s.wr * 2, 0.26, s.wr * 2);
     }
   }
-  const CULL = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 420), cullGeos = new Map();
+  const CULL = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 420), cullGeos = new Map(), cullSrc = new Map();
   function cullGeo(g) {
     let c = cullGeos.get(g);
     if (!c) {
@@ -1097,7 +1154,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (const k of Object.keys(g.attributes)) c.setAttribute(k, g.attributes[k]);
       if (g.index) c.setIndex(g.index);
       c.boundingSphere = CULL;
-      cullGeos.set(g, shared(c));
+      cullGeos.set(g, shared(c)); cullSrc.set(c, g);
     }
     return c;
   }
@@ -1190,7 +1247,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function hideBlob(e) {   // a smashed thing takes its footprint with it
     const at = e.s && e.s.blobAt && e.s.blobAt.get(e.key), im = at && e.s.blobIms && e.s.blobIms[at[0] ? 1 : 0];
     if (!im) return;
-    im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true;
+    im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true; poolT = null;
   }
   // moving things: W.blob(obj, {r, w, l, k}) (r = radius; w/l = a car's width and length: car-shaped); registered once
   const DYN_MAX = 220, DYN_RECT = 64, dynBlobs = [];
@@ -1231,16 +1288,25 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // ground = true: a photo-textured drape (MAT.drape). Set geo.layer (TL.*) before adding a surface; geo.fr = null lays
     // the photo in world x/z, or [ox, oz, ax, az, bx, bz, u0, v0] lays it along unit vector a (u) and across b (v).
     // withUV (walls) also carries `wa` = this.wv = [facade style, seed, street-floor band] for cft-gfx's facade shader
-    constructor(withUV, ground) { this.p = []; this.n = []; this.c = []; this.uv = withUV ? [] : null; this.wa = withUV ? [] : null; this.wv = [2, 0, 0]; this.gl = ground ? [] : null; this.guv = ground ? [] : null; this.gp = ground ? [] : null; this.layer = -1; this.fr = null; this.prio = 0; }
+    constructor(withUV, ground) { this.ix = []; this.base = 0; this.p = []; this.n = []; this.c = []; this.uv = withUV ? [] : null; this.wa = withUV ? [] : null; this.wv = [2, 0, 0]; this.gl = ground ? [] : null; this.guv = ground ? [] : null; this.gp = ground ? [] : null; this.layer = -1; this.fr = null; this.prio = 0; }
+    // Indexed (2026-12-24): a corner that one of the last few vertices already is gets reused, so a wall is 4 vertices, not
+    // 6. mark() starts a building: it never shares corners with the one before (hideVerts moves a building's own range).
     vert(x, y, z, nx, ny, nz, col, u, v) {
-      this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b); if (this.uv) { this.uv.push(u, v); this.wa.push(this.wv[0], this.wv[1], this.wv[2]); }
-      if (this.gl) {
-        this.gl.push(this.layer); this.gp.push(this.prio);
-        const f = this.fr;
-        if (f) { const rx = x - f[0], rz = z - f[1]; this.guv.push(f[6] + rx * f[2] + rz * f[3], f[7] + rx * f[4] + rz * f[5]); }
-        else this.guv.push(x, z);
+      const p = this.p, n = this.n, c = this.c, nv = p.length / 3, wv = this.wv;
+      let gu = 0, gw = 0;
+      if (this.gl) { const f = this.fr; if (f) { const rx = x - f[0], rz = z - f[1]; gu = f[6] + rx * f[2] + rz * f[3]; gw = f[7] + rx * f[4] + rz * f[5]; } else { gu = x; gw = z; } }
+      for (let j = nv - 1, e = Math.max(this.base, nv - 6); j >= e; j--) {
+        const k = j * 3;
+        if (p[k] !== x || p[k + 1] !== y || p[k + 2] !== z || n[k] !== nx || n[k + 1] !== ny || n[k + 2] !== nz || c[k] !== col.r || c[k + 1] !== col.g || c[k + 2] !== col.b) continue;
+        if (this.uv && (this.uv[j * 2] !== u || this.uv[j * 2 + 1] !== v || this.wa[k] !== wv[0] || this.wa[k + 1] !== wv[1] || this.wa[k + 2] !== wv[2])) continue;
+        if (this.gl && (this.gl[j] !== this.layer || this.gp[j] !== this.prio || this.guv[j * 2] !== gu || this.guv[j * 2 + 1] !== gw)) continue;
+        this.ix.push(j); return;
       }
+      this.ix.push(nv);
+      p.push(x, y, z); n.push(nx, ny, nz); c.push(col.r, col.g, col.b); if (this.uv) { this.uv.push(u, v); this.wa.push(wv[0], wv[1], wv[2]); }
+      if (this.gl) { this.gl.push(this.layer); this.gp.push(this.prio); this.guv.push(gu, gw); }
     }
+    mark() { return (this.base = this.p.length / 3); }
     flat(ax, az, bx, bz, cx, cz, y, col, down) {
       const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az) > 0;
       if (up === !!down) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; }
@@ -1308,6 +1374,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
       if (this.uv) { g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('wa', new THREE.Float32BufferAttribute(this.wa, 3)); }
       if (this.gl) { g.setAttribute('glayer', new THREE.Float32BufferAttribute(this.gl, 1)); g.setAttribute('guv', new THREE.Float32BufferAttribute(this.guv, 2)); g.setAttribute('gprio', new THREE.Float32BufferAttribute(this.gp, 1)); }
+      g.setIndex(this.ix);
       g.computeBoundingSphere();
       return g;
     }
@@ -2399,8 +2466,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     wood: { rate: 1100, mix: [['mushroom', 20, 'ring'], ['crystal', 14], ['gnome', 8, 'gang']] },
     sand: { rate: 900, mix: [['duckbig', 8], ['crystal', 6], ['balloons', 4]] },
   };
-  const PAVE_HEAVY = new Set(['truck', 'stand', 'fountain', 'terrace', 'arcade', 'mural', 'booth', 'piano', 'gnome', 'flamingo', 'cones', 'cart', 'picnic', 'chalk0', 'chalk1', 'chalk2', 'cafe', 'couch',   // knee-high things: gone before the next corner (2026-12-24, fewer draw calls)
-    'bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter']);
+  const PAVE_HEAVY = new Set(['truck', 'stand', 'fountain', 'terrace', 'arcade', 'mural', 'booth', 'piano', 'bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter']);
   const PAVE_AT = { meter: 0.42, bollards: 0.4, bikes: 0.95, news: 0.6, cabinet: 0.75, boxplanter: 1.0 };   // metres behind the kerb for the things that always stand at the kerb
   // Street landmarks (2026-12-24): one kind on the pavements and two on open ground per sub-tile, at most HERO_EACH of each, so
   // they stay a surprise (and a few draw calls). Never in a lane, against a wall, on a shop's doorstep, under a tree or at home.
@@ -2580,6 +2646,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       fn(im);
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      poolT = null;
     }
   }
   const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _sq = new THREE.Quaternion(), _ss = new THREE.Vector3();
@@ -2731,8 +2798,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const okB = (x, z) => !LOW && bush.length < 6000 && heightAt(x, z) === 0 && heightAt(x + 1, z) === 0 && heightAt(x - 1, z) === 0 && heightAt(x, z + 1) === 0 && heightAt(x, z - 1) === 0 && !roadAt(x, z) && !roadAt(x + 0.9, z) && !roadAt(x - 0.9, z) && !roadAt(x, z + 0.9) && !roadAt(x, z - 0.9);
     const ok = (x, z) => heightAt(x, z) === 0 && heightAt(x + 2, z) === 0 && heightAt(x - 2, z) === 0 && heightAt(x, z + 2) === 0 && heightAt(x, z - 2) === 0 &&
       !roadAt(x, z) && !roadAt(x + 1, z) && !roadAt(x - 1, z) && !roadAt(x, z + 1) && !roadAt(x, z - 1);
-    // each sub-tile keeps to three kinds along its streets and yards (a draw call per kind): maples, one more leafy one, one special
-    const trio = [0, hash(s.tile.x * 7 + s.tile.y * 3 + s.idx) < 0.5 ? 1 : 3, hash(s.tile.x * 5 + s.tile.y * 11 + s.idx * 3) < 0.7 ? 4 : 2], kindAt = (x, z) => { const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729); return LOW ? treeKind(x, z, 'street') : trio[q < 0.45 ? 0 : q < 0.82 ? 1 : 2]; };
+    // each neighbourhood (1.2 km) keeps to three kinds along its streets and yards (a draw call per kind): maples, one more leafy one, one special
+    const nbh = Math.round(s.x0 / 1200) * 7 + Math.round(s.z0 / 1200) * 31, trio = [0, hash(nbh) < 0.5 ? 1 : 3, hash(nbh + 5) < 0.7 ? 4 : 2], kindAt = (x, z) => { const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729); return LOW ? treeKind(x, z, 'street') : trio[q < 0.45 ? 0 : q < 0.82 ? 1 : 2]; };
     let seed = (s.tile.x * 131 + s.tile.y * 977 + Math.round(s.x0)) | 0;
     const rnd = () => hash(seed++);
     for (const rd of s.roads) {
@@ -3110,14 +3177,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     streetNames(s, group);
     houseNumbers(s, group);
     yield;
-    const walls = new Geo(true), roofs = new Geo(false);
+    const walls = new Geo(true), roofs = new Geo(false), chunks = new Map();   // chunks: balconies, fire escapes, shopfront mouldings, per 64 m cell, drawn near you only (PERF.extraR)
     const wc = new THREE.Color(), rc = new THREE.Color(), gray = new THREE.Color(0x8c8b88), hsl = {}, gfc = new THREE.Color(), shopfront = new THREE.Color(0x3b3344), ccol = new THREE.Color(), white = new THREE.Color(0xffffff);
     const kit = [];
     const bRange = [];   // each building's vertices in the merged walls / roofs (the house gun hides one: W.smashBuilding)
     for (let idx = 0; idx < s.buildings.length; idx++) {
       const b = s.buildings[idx];
       if (due()) yield;
-      const w0 = walls.p.length / 3, r0 = roofs.p.length / 3;
+      const w0 = walls.mark(), r0 = roofs.mark();
       buildingBase(b);
       const y0 = b.m > 0.5 ? b.base + b.m : b.lo - 0.4, top = b.base + b.h;
       wc.set(cssColor(b.c) || '#b0a490');
@@ -3135,8 +3202,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? 1 : 0];
       for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf);
       const kitHere = KITON && b.m <= 0.5, ornate = kitHere && (fst <= 1 || fst === 5) && !b.g && b.h >= 5 && b.h < 30 && hash(idx * 19 + 5) < 0.55;
-      if (kitHere) facadeKit(kit, b, idx, fst, top, walls.wv[2], wc, ornate);
-      else if (GFX && b.m <= 0.5) facadeExtras(roofs, b, idx, fst, top, walls.wv[2]);
+      let xg = null, x0 = 0;
+      if (kitHere) facadeKit(kit, b, idx, fst, top, walls.wv[2], wc, ornate);   // modelled pieces (KIT): no merged chunks
+      else if (GFX && b.m <= 0.5) {
+        const ck = Math.floor((b.cx - s.x0) / 64) + ',' + Math.floor((b.cz - s.z0) / 64);
+        xg = chunks.get(ck); if (!xg) chunks.set(ck, xg = new Geo(false));
+        x0 = xg.mark(); facadeExtras(xg, b, idx, fst, top, walls.wv[2]);
+      }
       const rcs = cssColor(b.r);
       if (rcs) { rc.set(rcs); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.6); } else { rc.copy(wc).lerp(gray, 0.55).multiplyScalar(0.85); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.45); }
       if (kitHere && !b.g && b.area > 60) rc.lerp(FLAT_ROOFS[Math.floor(hash(idx * 29 + Math.round(b.cx)) * FLAT_ROOFS.length)], 0.7);   // tar, gravel, white membrane, the odd green roof
@@ -3162,16 +3234,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (kitHere) roofKit(kit, b, top, idx, wc); else roofClutter(roofs, b, top, idx);
       }
       if (b.m > 0.5) roofs.polygon(b.p, b.hs, y0, rc, true);
-      bRange[idx] = [w0, walls.p.length / 3, r0, roofs.p.length / 3];
+      bRange[idx] = [[walls, w0, walls.p.length / 3], [roofs, r0, roofs.p.length / 3]]; if (xg && xg.p.length / 3 > x0) bRange[idx].push([xg, x0, xg.p.length / 3]);
     }
     yield;
-    const bm = { w: null, r: null, range: bRange };
-    for (const [geo, mat, key] of [[walls, MAT.walls, 'w'], [roofs, MAT.plain, 'r']]) {
+    const bm = { mesh: new Map(), range: bRange }, extras = [];
+    for (const [geo, mat] of [[walls, MAT.walls], [roofs, MAT.plain], ...[...chunks.values()].map(g => [g, MAT.plain])]) {
       if (geo.empty) continue;
+      if (due()) yield;
       const m = new THREE.Mesh(geo.build(), mat);
       m.castShadow = m.receiveShadow = !LOW;
-      group.add(m); bm[key] = m;
+      group.add(m); bm.mesh.set(geo, m);
+      if (geo !== walls && geo !== roofs) { m.visible = false; extras.push(m); }
     }
+    for (const L of bRange) if (L) for (const q of L) q[0] = bm.mesh.get(q[0]);   // from here on: [mesh, first vertex, last]
     group.userData.bm = bm;
     for (let i = 0; i < s.buildings.length; i++) if (s.buildings[i].gone) hideVerts(bm, i, true, false);
     yield;
@@ -3180,7 +3255,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // Trees, street furniture and parked cars are instanced per sub-tile. three r149 never culls an InstancedMesh, so
     // each one sits at the sub-tile's centre with a bounding sphere the size of the sub-tile (cullGeo): out of view, not drawn.
     const ccx = (s.x0 + s.x1) / 2, ccz = (s.z0 + s.z1) / 2, ccy = groundAt(ccx, ccz);
-    const culled = im => { im.position.set(ccx, ccy, ccz); im.frustumCulled = true; group.add(im); return im; };
+    const sPool = [], culled = im => { im.position.set(ccx, ccy, ccz); sPool.push(im); return im; };   // never drawn itself: updatePools deals its instances out by distance
     // s.inst[kind] = the InstancedMeshes drawing that kind (instance i = item i of the kind's list), so smashing can hide
     // one (W.smash). Smashed things stay smashed while this world lives (the session), even when the sub-tile is rebuilt.
     const sInst = {}; let sCars = null;   // given to s at the end: the old group (still on screen) keeps using its own
@@ -3245,8 +3320,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       culled(hi); im.userData.hi = hi; im.userData.on = []; (sCars = sCars || []).push(im);
     };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
-    for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && !LOW) im.userData.lod = kind === 'bench' ? 'hi' : 'close'; }
-    if (pr.lamp && !LOW) { const im = inst('lamp', PROP.lampLo, MAT.prop, pr.lamp, 3, true); if (im) im.userData.lod = 'far'; }   // 'far' = where 'close' is not
+    for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && !LOW) im.userData.lod = kind === 'lamp' ? undefined : 'hi'; }
     if (pr.hole && !LOW) { const im = inst('hole', PROP.hole, MAT.hole, pr.hole, 3, false); if (im) { im.userData.lod = 'hi'; im.receiveShadow = true; } }
     if (pr.lamp) {
       inst('lamp', PROP.bulb, MAT.bulb, pr.lamp, 3, false);
@@ -3256,7 +3330,6 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // borough banners: one per lamp (instance i = lamp i, so smashing a lamp hides its banner), in the borough's two colours
       const ban = inst('lamp', PROP.banner, MAT.tint, pr.lamp, 3, false);
       if (ban) {
-        if (!LOW) ban.userData.lod = 'hi';
         const c = new THREE.Color(), BRAND = new THREE.Color(0x6b4eff);
         for (let i = 0; i < pr.lamp.length / 3; i++) {
           const lk = lookAt(pr.lamp[i * 3], pr.lamp[i * 3 + 1]);
@@ -3285,6 +3358,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       im.castShadow = !LOW && !flag && !kind.startsWith('chalk') && kind !== 'crates' && !(kind === 'boxplanter' && !tinted); im.receiveShadow = false;
       if (!LOW && (DECOR_HI.has(kind) || !flag)) im.userData.lod = PAVE_HEAVY.has(kind) ? 'close' : 'hi';   // every decor piece is a near-only detail (2026-11-27), bunting stays
+      if (HERO_R[kind]) im.userData.hero = mat === MAT.dglow ? 'glow' : 'lit';
       culled(im);
       if (DECOR_HP[kind]) keep(kind, im);
       return im;
@@ -3299,11 +3373,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     yield;
     buildBlobs(s, ccx, ccy, ccz, culled);   // contact shadows under all of the above
-    s.near = s.close = null;
+    s.near = null;
     worldGroup.add(group);
     still(group);
-    s.inst = sInst; s.cars = sCars;
-    s.group = group; s.kit = kit; kitKey = '';
+    s.inst = sInst; s.cars = sCars; s.pool = sPool; s.extras = extras; s.xOn = null;
+    s.group = group; s.kit = kit; poolT = null;
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
   }
@@ -3356,7 +3430,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (let i = 0; i < s.trees.length; i += 2) { const d = Math.hypot(s.trees[i] - px, s.trees[i + 1] - pz); if (d < R) list.push([d, s, i / 2]); }
     }
     list.sort((a, b) => a[0] - b[0]);
-    if (list.length > NEAR_MAX) { R = list[NEAR_MAX][0]; list.length = NEAR_MAX; }
+    if (list.length > PERF.treeN) { R = list[PERF.treeN][0]; list.length = PERF.treeN; }
     const fill = TREE_HI.map(() => 0), oy = player.pos.y;
     for (const [, s, i] of list) { const k = s.treeK[i] || 0, j = fill[k]++, [t, c] = nearPool[k], m = treeMatrix(s, i, px, oy, pz); t.setMatrixAt(j, m); c.setMatrixAt(j, m); c.setColorAt(j, treeTint(s, i)); }
     nearPool.forEach((pair, k) => pair.forEach(im => { im.count = fill[k]; im.visible = fill[k] > 0; im.position.set(px, oy, pz); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }));
@@ -3367,56 +3441,200 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // The user: "use Blender... the goal is to impress". Balconies, fire escapes, outdoor stairs, bay windows, shopfronts, cornices
   // and everything on the roofs are modelled pieces (tools/city_models.py). buildSub only notes where they go (s.kit, by
   // facadeKit / roofKit); one pool per piece for the whole city draws the nearest ones (like updateNearTrees), so a street
-  // costs a draw call per kind however many buildings it has, and PERF.closeR / modelR shed them on the lower levels.
-  // [piece, ring: 0 street level (closeR), 1 roofs and silhouettes (modelR), most at once, casts a shadow]
-  const KIT = [['balcony', 0, 150, 1], ['escape', 0, 90, 1], ['stair', 0, 30, 1], ['ac', 0, 80], ['pipe', 0, 70], ['post', 0, 160], ['fascia', 0, 130], ['cornice', 0, 260], ['winbox', 0, 70], ['baywin', 0, 90, 1], ['baycap', 0, 40], ['baybase', 0, 40],
-    ['dormer', 1, 60, 1], ['tank', 1, 26, 1], ['sky', 1, 60], ['cond', 1, 70], ['vents', 1, 70], ['hut', 1, 50], ['antenna', 1, 40], ['chimney', 1, 90], ['parapet', 1, 900], ['terrace', 1, 20], ['tooth', 0, 6], ['specs', 0, 6]];
+  // costs a draw call per kind however many buildings it has.
+  // [piece, ring: 0 street level, 1 roofs and silhouettes (further), most at once, casts a shadow]
+  const KIT = [['balcony', 0, 120, 1], ['escape', 0, 70, 1], ['stair', 0, 24], ['ac', 0, 50], ['pipe', 0, 50], ['front', 0, 110], ['cornice', 0, 140], ['winbox', 0, 45], ['baywin', 0, 70, 1],
+    ['dormer', 1, 60], ['tank', 1, 26, 1], ['sky', 1, 50], ['plant', 1, 45], ['chimney', 1, 70], ['parapet', 1, 900], ['terrace', 1, 20], ['tooth', 0, 6]];
   const KIT_I = {}; KIT.forEach((k, i) => { KIT_I[k[0]] = i; });
-  let kitPool = null, kitKey = '';
+  let kitPool = null;
   W.kitStats = () => kitPool ? KIT.map((k, i) => [k[0], kitPool[i].count]).filter(k => k[1]) : null;
   W.kitNear = (name, x, z) => { let best = null, bd = 1e9; const i = KIT_I[name]; for (const s of allSubs) for (const e of (s.kit || [])) if (e[0] === i) { const d = Math.hypot(e[1] - x, e[3] - z); if (d < bd) { bd = d; best = { x: e[1], y: e[2], z: e[3], yaw: e[4], d }; } } return best; };
-  function updateKit() {
+  // Called by updatePools whenever it refills (you moved or turned): only pieces in the picture, or near enough to throw a shadow
+  // into it. Distances follow PERF.extraR; Smooth and Potato draw no kit at all.
+  function updateKit(seen) {
     if (!kitPool) return;
-    const px = player.pos.x, pz = player.pos.z, RR = [PERF.closeR * 1.25, PERF.modelR * 1.15], key = Math.round(px / 4) + ',' + Math.round(pz / 4) + ',' + RR;
-    if (key === kitKey) return;
-    kitKey = key;
-    const lists = KIT.map(() => []), far = Math.max(RR[0], RR[1]);
-    for (const s of allSubs) {
-      if (!s.group || !s.kit || rectDist(s, px, pz) > far) continue;
-      for (const e of s.kit) { const d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[KIT[e[0]][1]] && !s.buildings[e[9]].gone) lists[e[0]].push([d, e]); }
+    const px = camera.position.x, pz = camera.position.z, E = PERF.extraR >= 60 ? PERF.extraR : 0, RR = [E * 0.72, E * 1.15], lists = KIT.map(() => []);
+    if (E) for (const s of allSubs) {
+      if (!s.group || !s.group.visible || !s.kit || rectDist(s, px, pz) > RR[1]) continue;
+      for (const e of s.kit) { const K = KIT[e[0]], d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[K[1]] && !s.buildings[e[9]].gone && (d < (K[3] && PERF.shadows ? 30 : 7) || seen(e[1], e[2], e[3], K[0] === 'parapet' ? e[5] / 2 + 1 : 4))) lists[e[0]].push([d, e]); }
     }
     const oy = player.pos.y;
     lists.forEach((L, k) => {
       const im = kitPool[k], cap = KIT[k][2];
       if (L.length > cap) { L.sort((a, b) => a[0] - b[0]); L.length = cap; }
+      im.count = L.length; im.visible = L.length > 0; im.castShadow = !!KIT[k][3] && PERF.shadows !== false;
+      if (!L.length) return;
       L.forEach(([, e], j) => { _tq.setFromAxisAngle(_up, e[4]); im.setMatrixAt(j, _tm.compose(_tv.set(e[1] - px, e[2] - oy, e[3] - pz), _tq, _ts.set(e[5], e[6], e[7]))); im.setColorAt(j, _tc.setHex(e[8])); });
-      im.count = L.length; im.visible = L.length > 0; im.position.set(px, oy, pz); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+      im.position.set(px, oy, pz); im.updateMatrixWorld(); im.instanceMatrix.updateRange.count = L.length * 16; im.instanceColor.updateRange.count = L.length * 3; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
     });
   }
-  // Shows a sub-tile's full models (lod 'hi') near you, its stand-ins (lod 'lo') further away. Hysteresis: 20 m.
+  // Per sub-tile: hidden when it is past the view distance, shadows only within PERF.shadowR, painted street names and house
+  // numbers near you, facade detail (balconies, fire escapes, shopfront mouldings: s.extras) per 64 m cell within PERF.extraR.
+  // Trees, furniture, cars and decor are not here: updatePools picks their level of detail one by one.
   function lodSub(s) {
-    if (LOW || !s.group) return;
-    const d = rectDist(s, player.pos.x, player.pos.z), near = s.near ? d < LOD_R + 20 : d < LOD_R;
-    // performance pass 2026-11-27: only sub-tiles that touch the shadow area (PERF.shadowR) cast shadows
-    const cast = s.cast ? d < PERF.shadowR + 20 : d < PERF.shadowR;
+    if (!s.group) return;
+    const px = player.pos.x, pz = player.pos.z, d = rectDist(s, px, pz), far = PERF.viewR || 1e9;
+    s.far = s.far ? d > far - 15 : d > far;
+    if (s.group.visible === s.far) { s.group.visible = !s.far; poolT = null; }
+    if (LOW) return;
+    const cast = PERF.shadows !== false && (s.cast ? d < PERF.shadowR + 20 : d < PERF.shadowR);
     if (cast !== s.cast || s.castGroup !== s.group) {
-      if (s.castGroup !== s.group) { s.casters = []; s.group.traverse(o => { if (o.isMesh && o.castShadow) s.casters.push(o); }); s.castGroup = s.group; }
+      if (s.castGroup !== s.group) { s.casters = []; s.group.traverse(o => { if (o.isMesh && o.castShadow && !(s.extras || []).includes(o)) s.casters.push(o); }); s.castGroup = s.group; }
       s.cast = cast;
       for (const o of s.casters) o.castShadow = cast;
     }
-    // the modelled street furniture is thousands of triangles apiece: only in the streets right around you (2026-12-15)
-    const close = s.close ? d < PERF.closeR + 15 : d < PERF.closeR;
-    if (close !== s.close) { s.close = close; for (const o of s.group.children) { const l = o.userData.lod; if (l === 'close' || l === 'far') o.visible = (l === 'close') === close; } }
-    const named = s.named ? d < 150 : d < 130;   // painted street names: gone before they are too small to read
-    if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod === 'name') o.visible = named; }
-    if (s.cars) carsNear(s, d);
-    if (near === s.near) return;
-    s.near = near;
-    for (const o of s.group.children) {
-      const l = o.userData.lod;
-      if (l && l !== 'close' && l !== 'far' && l !== 'name') o.visible = (l === 'hi') === near;
+    for (const m of s.extras || []) {
+      const b = m.geometry.boundingSphere, q = Math.max(0, Math.hypot(b.center.x - px, b.center.z - pz) - b.radius * 0.7);
+      m.visible = q < PERF.extraR + (m.visible ? 8 : 0); m.castShadow = cast && q < PERF.extraR * 0.4;
     }
+    const named = s.named ? d < PERF.nameR + 20 : d < PERF.nameR;   // painted street names: gone before they are too small to read
+    if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod) o.visible = named; }
+    if (s.cars) carsNear(s, d);
   }
+  // ---------------------------------------------------------------- the pools (2026-12-24)
+  // The frame was limited by triangles (6-9 million, drawn at every quality level): a sub-tile is 400 m wide and switched its
+  // 600 lamps, trees and cars between models all at once. Now every shape has ONE instanced mesh for the whole city per
+  // level of detail (pool), refilled with the instances that are near enough and inside (or just outside) the picture
+  // whenever the camera has moved 2.5 m or turned a few degrees. The sub-tiles keep their own lists (s.pool, never drawn), so
+  // smashing still changes "instance i". Bands (poolBands): full model + shadow, a welded light version (loGeo) made here from
+  // any model, no shadow further out, gone past the last. PERF.k scales every distance.
+  const POOLS = new Map(), loGeos = new Map();
+  let poolT = null, poolInfo = { pools: 0, inst: 0, fills: 0 };
+  // A light stand-in for any vertex-coloured model: corners in the same small cube become one. Creases keep their normals
+  // and paint its colour. The cube shrinks until the shape keeps its surface (thin posts and rails would vanish otherwise).
+  function loGeo(g) {
+    const P = g.attributes.position, had = loGeos.get(g);
+    if (had && had.at === P) return had.lo;
+    const N = g.attributes.normal, C = g.attributes.color, M = g.attributes.mk, I = g.index, n = I ? I.count : P.count;
+    let lo = g;
+    if (n >= 3 * 150 && C && N && !g.attributes.uv && !g.attributes.puv) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const v = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : a.getZ(i);
+      const tri = (x, a, b, c) => { const ux = x[b] - x[a], uy = x[b + 1] - x[a + 1], uz = x[b + 2] - x[a + 2], vx = x[c] - x[a], vy = x[c + 1] - x[a + 1], vz = x[c + 2] - x[a + 2]; return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); };
+      const all = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) for (let k = 0; k < 3; k++) all[i * 3 + k] = v(P, i, k);
+      let area = 0; for (let t = 0; t < n; t += 3) { const q = [0, 1, 2].map(k => (I ? I.getX(t + k) : t + k) * 3); area += tri(all, q[0], q[1], q[2]); }
+      for (let cell = g.boundingSphere.radius / 5, tryN = 0; tryN < 7; tryN++, cell *= 0.68) {
+        const cells = new Map(), verts = new Map(), at = new Uint32Array(P.count), sum = [], out = { p: [], n: [], c: [], m: [], ce: [] };
+        for (let i = 0; i < P.count; i++) {
+          const x = all[i * 3], y = all[i * 3 + 1], z = all[i * 3 + 2], ck = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+          let ci = cells.get(ck); if (ci == null) { cells.set(ck, ci = sum.length / 4); sum.push(0, 0, 0, 0); }
+          sum[ci * 4] += x; sum[ci * 4 + 1] += y; sum[ci * 4 + 2] += z; sum[ci * 4 + 3]++;
+          const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), f = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5, m = M ? M.getX(i) : 0;
+          const vk = ci + '|' + f + '|' + m + '|' + Math.round(C.getX(i) * 5) + Math.round(C.getY(i) * 5) + Math.round(C.getZ(i) * 5);
+          let vi = verts.get(vk); if (vi == null) { verts.set(vk, vi = out.m.length); out.n.push(0, 0, 0); out.c.push(0, 0, 0); out.m.push(m); out.ce.push(ci, 0); }
+          out.n[vi * 3] += nx; out.n[vi * 3 + 1] += ny; out.n[vi * 3 + 2] += nz; out.c[vi * 3] += C.getX(i); out.c[vi * 3 + 1] += C.getY(i); out.c[vi * 3 + 2] += C.getZ(i); out.ce[vi * 2 + 1]++;
+          at[i] = vi;
+        }
+        for (let i = 0; i < out.m.length; i++) {
+          const ci = out.ce[i * 2] * 4, q = out.ce[i * 2 + 1], l = Math.hypot(out.n[i * 3], out.n[i * 3 + 1], out.n[i * 3 + 2]) || 1;
+          for (let k = 0; k < 3; k++) { out.p.push(sum[ci + k] / sum[ci + 3]); out.n[i * 3 + k] /= l; out.c[i * 3 + k] /= q; }
+        }
+        const ix = [], seen = new Set(); let area2 = 0;
+        for (let t = 0; t < n; t += 3) {
+          const a = at[I ? I.getX(t) : t], b = at[I ? I.getX(t + 1) : t + 1], c = at[I ? I.getX(t + 2) : t + 2], A = out.ce[a * 2], B = out.ce[b * 2], D = out.ce[c * 2];
+          if (A === B || B === D || A === D) continue;
+          const key = (A < B && A < D ? A + ',' + B + ',' + D : B < D ? B + ',' + D + ',' + A : D + ',' + A + ',' + B);
+          if (seen.has(key)) continue; seen.add(key);
+          area2 += tri(out.p, a * 3, b * 3, c * 3); ix.push(a, b, c);
+        }
+        if (ix.length > n * 0.55) break;      // no real saving left: the model stays
+        if (area2 < area * 0.7) continue;
+        lo = new THREE.BufferGeometry();
+        lo.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); lo.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); lo.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3));
+        if (M) lo.setAttribute('mk', new THREE.Float32BufferAttribute(out.m, 1));
+        lo.setIndex(ix); lo.boundingSphere = g.boundingSphere.clone(); shared(lo);
+        break;
+      }
+    }
+    loGeos.set(g, { at: P, lo });
+    return lo;
+  }
+  // Beyond 115 m a tree is a leafy ball or a spruce: two shapes for all kinds (each kind costs two draw calls)
+  const farTree = (k, m) => TREE_LO[k === 2 ? 2 : 0][m === MAT.trunk ? 'trunk' : 'crown'];
+  // [geometry, from, to, shadow] for one list, in metres at full quality
+  const clampR = (v, a, b) => Math.max(a, Math.min(b, v));
+  function poolBands(im) {
+    const g = cullSrc.get(im.geometry) || im.geometry, u = im.userData, m = im.material, sh = im.castShadow;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const b = g.boundingSphere.radius, low = (PERF.k || 1) < 0.6;   // Smooth and Potato: fewer kinds, so fewer draw calls
+    if (u.hero) return low ? [[u.hero === 'glow' || LOW ? g : loGeo(g), 0, u.hero === 'glow' ? 45 : 130, false]] : [[g, 0, 45, sh], [LOW ? g : loGeo(g), 45, 120, false]];
+    if (u.near) return [[g, 0, 90, sh]];                                                       // the Blender cars right by you (carsNear picks them)
+    if (m === MAT.trunk || m === MAT.crown) return LOW ? [[g, 0, 420, false]] : u.lod === 'lo' ? [[low ? farTree(u.sp, m) : g, 62, 115, sh], [farTree(u.sp, m), 115, 460, false]] : [[low ? TREE[u.sp === 2 ? 2 : 0][m === MAT.trunk ? 'trunk' : 'crown'] : g, 0, 62, sh]];
+    if (m === MAT.bush || m === MAT.hedge) return [[g, 0, 45, sh], [g, 45, 105, false]];
+    if (u.sp != null || u.hi) return u.lod === 'lo' ? [[g, 72, 105, sh], [g, 105, 420, false]] : u.lod ? [[g, 0, 72, sh]] : [[g, 0, 420, sh]];      // parked cars
+    if (u.lod === 'lo') return [[g, 72, 105, sh], [g, 105, 420, false]];                        // vans
+    if (m === MAT.blob || m === MAT.blobRect) return [[g, 0, m === MAT.blob ? 75 : 110, false]];
+    if (m === MAT.pool || m === MAT.bulb || m === MAT.halo) return [[g, 0, 420, false]];
+    if (m === MAT.hole) return [[g, 0, 60, false]];
+    if (m.transparent) return [[g, 0, 130, false]];
+    const lamp = b > 1.8 && m === MAT.prop, full = clampR(b * 20, 13, 45), cast = clampR(b * 34, 26, 70), far = lamp ? 420 : u.lod ? clampR(b * 75, 45, 140) : 260, lo = LOW ? g : loGeo(g);
+    return [[g, 0, full, sh], [lo, full, Math.max(full, cast), sh], [lo, Math.max(full, cast), far, false]];
+  }
+  function poolOf(g, im, sh, need) {
+    const m = im.material, key = g.id + '|' + m.id + '|' + (sh ? 1 : 0) + (im.receiveShadow ? 1 : 0) + (im.instanceColor ? 1 : 0) + im.renderOrder;
+    let p = POOLS.get(key);
+    if (!p || p.cap < need) {
+      const cap = Math.max(32, need * 1.5 | 0, p ? p.cap * 2 : 0), n = new THREE.InstancedMesh(g, m, cap), old = p;
+      if (im.instanceColor) { n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); n.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+      n.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      n.frustumCulled = false; n.raycast = () => {}; n.renderOrder = im.renderOrder; n.receiveShadow = im.receiveShadow; n.castShadow = sh; n.userData.pool = key;
+      n.matrixAutoUpdate = false;
+      if (old) { n.instanceMatrix.array.set(old.im.instanceMatrix.array); if (n.instanceColor) n.instanceColor.array.set(old.im.instanceColor.array); worldGroup.remove(old.im); old.im.dispose(); }
+      p = { im: n, cap, n: old ? old.n : 0 };
+      POOLS.set(key, p); worldGroup.add(n);
+    }
+    return p;
+  }
+  const _pf = new THREE.Vector3(), _pr = new THREE.Vector3();
+  function updatePools() {
+    const cp = camera.position, k = PERF.k || 1;
+    camera.updateMatrixWorld();
+    _pf.set(0, 0, -1).transformDirection(camera.matrixWorld); _pr.set(1, 0, 0).transformDirection(camera.matrixWorld);
+    if (poolT && poolT.k === k && Math.hypot(cp.x - poolT.x, cp.y - poolT.y, cp.z - poolT.z) < 2.5 && _pf.dot(poolT.f) > 0.994) return;   // 6 degrees
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.2, wide = half > 1.35, cA = Math.cos(half), sA = Math.sin(half);
+    poolT = { x: cp.x, y: cp.y, z: cp.z, f: _pf.clone(), k };
+    const ox = Math.round(cp.x / 16) * 16, oy = Math.round(cp.y / 16) * 16, oz = Math.round(cp.z / 16) * 16;
+    for (const p of POOLS.values()) p.n = 0;
+    for (const s of allSubs) {
+      if (!s.pool || !s.group || !s.group.visible) continue;
+      const sd = rectDist(s, cp.x, cp.z);
+      for (const im of s.pool) {
+        const u = im.userData, g0 = (cullSrc.get(im.geometry) || im.geometry).attributes.position;
+        if (!u.bands || u.bandsAt !== g0 || u.bandsLow !== k < 0.6) { u.bands = poolBands(im); u.bandsAt = g0; u.bandsLow = k < 0.6; }
+        const B = u.bands, last = B[B.length - 1][2] * k;
+        if (sd > last || !im.count) continue;
+        const A = im.instanceMatrix.array, C = im.instanceColor && im.instanceColor.array, X = im.position.x, Y = im.position.y, Z = im.position.z, br = Math.min(9, B[0][0].boundingSphere.radius * 1.3);
+        for (let i = 0, a = 0; i < im.count; i++, a += 16) {
+          const x = A[a + 12] + X, z = A[a + 14] + Z, dx = x - cp.x, dz = z - cp.z, d = Math.sqrt(dx * dx + dz * dz);
+          if (d >= last || (A[a + 5] === 0 && A[a] === 0 && A[a + 2] === 0)) continue;   // too far, or smashed
+          let q = 0; while (q < B.length && d >= B[q][2] * k) q++;
+          const bd = B[q];
+          if (!bd || d < bd[1] * k) continue;
+          const y = A[a + 13] + Y, dy = y - cp.y, sh = bd[3] && PERF.shadows !== false;
+          if (!wide && d > (sh ? 45 : 7)) {   // outside the picture (its shadow may still fall in when it is close)
+            const f = dx * _pf.x + dy * _pf.y + dz * _pf.z, r = Math.abs(dx * _pr.x + dy * _pr.y + dz * _pr.z);
+            if (r * cA - f * sA > br) continue;
+          }
+          const p = poolOf(bd[0], im, sh, 1), n = p.n < p.cap ? p : poolOf(bd[0], im, sh, p.n + 1), T = n.im.instanceMatrix.array, t = n.n * 16;
+          for (let e = 0; e < 12; e++) T[t + e] = A[a + e];
+          T[t + 12] = x - ox; T[t + 13] = y - oy; T[t + 14] = z - oz; T[t + 15] = 1;
+          if (C) { const c = n.im.instanceColor.array, w = n.n * 3; c[w] = C[i * 3]; c[w + 1] = C[i * 3 + 1]; c[w + 2] = C[i * 3 + 2]; }
+          n.n++;
+        }
+      }
+    }
+    let inst = 0, live = 0;
+    for (const p of POOLS.values()) {
+      const im = p.im; im.count = p.n; im.visible = p.n > 0; if (!p.n) continue;
+      live++; inst += p.n;
+      im.matrix.makeTranslation(ox, oy, oz); im.matrixWorld.copy(im.matrix);
+      im.instanceMatrix.updateRange.count = p.n * 16; im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) { im.instanceColor.updateRange.count = p.n * 3; im.instanceColor.needsUpdate = true; }
+    }
+    poolInfo = { pools: live, inst, fills: poolInfo.fills + 1 };
+    updateKit((x, y, z, br) => { if (wide) return true; const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z; return Math.abs(dx * _pr.x + dy * _pr.y + dz * _pr.z) * cA - (dx * _pf.x + dy * _pf.y + dz * _pf.z) * sA <= br; });
+  }
+  W.pools = () => Object.assign({ all: POOLS.size, list: POOLS }, poolInfo);
   // Parked cars: the Blender model (12,000 triangles) for those within CAR_NEAR metres, the coded body beyond. Per car, not per
   // sub-tile (a sub-tile holds up to 100 cars). A car drawn by the near list is scaled to 0 in the full list; its matrix is kept in `sv`.
   const _cz = new THREE.Matrix4().makeScale(0, 0, 0), _cm = new THREE.Matrix4(), _cc = new THREE.Color();
@@ -3424,22 +3642,22 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const u = im.userData;
     if (!u.on.length) return;
     u.on.forEach((i, j) => im.setMatrixAt(i, u.sv[j]));
-    u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true;
+    u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true; poolT = null;
   }
   function carsNear(s, d) {
     for (const im of s.cars) {
       const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
-      if (CARS.ready && d < CAR_NEAR + 4) for (let i = 0; i < im.count; i++) {
+      if (CARS.ready && d < PERF.carR + 4) for (let i = 0; i < im.count; i++) {
         const j = u.on.indexOf(i), x = j >= 0 ? u.sv[j].elements[12] : A[i * 16 + 12], z = j >= 0 ? u.sv[j].elements[14] : A[i * 16 + 14], q = Math.hypot(x - px, z - pz);
-        if (q < (j >= 0 ? CAR_NEAR + 4 : CAR_NEAR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
+        if (q < (j >= 0 ? PERF.carR + 4 : PERF.carR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
       }
-      on.sort((a, b) => a[0] - b[0]); on.length = Math.min(on.length, CAR_MAX);
+      on.sort((a, b) => a[0] - b[0]); on.length = Math.min(on.length, CAR_MAX, PERF.carN);
       const ids = on.map(a => a[1]).sort((a, b) => a - b);
       if (ids.length === u.on.length && ids.every((i, j) => i === u.on[j])) continue;
       carsBack(im);
       u.on = ids; u.sv = ids.map(i => { im.getMatrixAt(i, _cm); return _cm.clone(); });
       ids.forEach((i, j) => { hi.setMatrixAt(j, u.sv[j]); im.getColorAt(i, _cc); hi.setColorAt(j, _cc); im.setMatrixAt(i, _cz); });
-      hi.count = ids.length; hi.instanceMatrix.needsUpdate = hi.instanceColor.needsUpdate = im.instanceMatrix.needsUpdate = true;
+      poolT = null; hi.count = ids.length; hi.instanceMatrix.needsUpdate = hi.instanceColor.needsUpdate = im.instanceMatrix.needsUpdate = true;
     }
   }
   // What tyres, feet and manholes stir up. Dust on a dry street, spray on a wet one.
@@ -3478,12 +3696,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     AIR.tick(dt, { night: W.night, rain: rainNow, haze: W.haze || 0, sunDir, fog: scene.fog.color, ground: groundAt, px: p.x, py: p.y, pz: p.z });
   }
   let lodT = 0;
-  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); updateKit(); }
+  function updateLod(dt) { lodT -= dt; if (lodT > 0) return; lodT = 0.4; for (const s of allSubs) lodSub(s); updateNearTrees(); if (!recvOn) setReceive(false); }
   function dropSub(s) {
     worldGroup.remove(s.group);
     s.group.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     if (s.hnMat) { s.hnMat.map.dispose(); s.hnMat.dispose(); s.hnMat = null; }   // house-number plates
-    s.group = s.cars = s.kit = null; kitKey = '';
+    if (s.pool) { for (const im of s.pool) im.dispose(); s.pool = null; poolT = null; }
+    s.group = s.cars = s.extras = s.kit = null;
   }
   // base = the height floors count from (window rows line up with it); gcol = the street floor's colour (or none)
   function addWalls(geo, p, y0, y1, col, base, gcol) {
@@ -3720,9 +3939,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (ornate) { const m = Math.max(1, Math.round(L / 1.2)), w = L / m; for (let q = 0; q < m; q++) at('cornice', (q + 0.5) * w, top + 0.12, w / 1.2, 1, 1, kcB); }
       if (L < 4.5) continue;
       if (shopBand && st !== 6) {
-        for (let q = 0; q <= nb; q++) at('post', Math.min(L - 0.16, Math.max(0.16, q * cw)), y00, 1, (3.2 + b.base - y00) / 3.2, 1, kcA);
-        for (let q = 0; q < nb; q++) at('fascia', (q + 0.5) * cw, b.base, cw / 3.6, 1, 1, kcA);
-        if (sign && floors >= 2) { sign = false; at(hash(hh + 8) < 0.5 ? 'tooth' : 'specs', 0.5, b.base + 4.3, 1, 1, 1); }
+        for (let q = 0; q < nb; q++) at('front', (q + 0.5) * cw, y00, cw / 3.6, (3.2 + b.base - y00) / 3.2, 1, kcA);
+        if (sign && floors >= 2) { sign = false; at('tooth', 0.5, b.base + 4.3, 1, 1, 1); }
       }
       if (pipe) { pipe = false; const a = hash(idx * 43) < 0.5 ? 0.28 : L - 0.28, h = top - 0.35 - y00, m = Math.max(1, Math.round(h / 3)); for (let q = 0; q < m; q++) at('pipe', a, y00 + q * h / m, 1, h / m, 1, PIPE_COL); }
       const foot = a => b.base - Math.max(-0.4, Math.min(1.4, b.base - groundAt(x1 + ux * a + nx, z1 + uz * a + nz)));   // where the ground is, a metres along
@@ -3744,10 +3962,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       if (bays) for (let q = nb > 2 ? 1 - (hh & 1) : 0; q < nb; q += 2) {
         if (cw < 2.8) break;
-        const a = (q + 0.5) * cw, f0 = 1; taken.add(q);
-        at('baybase', a, b.base + f0 * FLOOR_H, 1, 1, 1, kcB);
-        for (let f = f0; f < floors; f++) at('baywin', a, b.base + f * FLOOR_H, 1, 1, 1, trim);
-        at('baycap', a, b.base + floors * FLOOR_H, 1, b.h > floors * FLOOR_H + 0.5 ? 1 : 0.7, 1);
+        const a = (q + 0.5) * cw; taken.add(q);
+        for (let f = 1; f < floors; f++) at('baywin', a, b.base + f * FLOOR_H, 1, 1, 1, trim);
       }
       for (let q = 0; q < nb; q++) if (!taken.has(q)) for (let f = 1; f < floors; f++) {
         const h = hash(hh + q * 7 + f * 31 + i * 3);
@@ -3769,11 +3985,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const w = b.x1 - b.x0, d = b.z1 - b.z0, fits = (x, z, r) => { for (let a = 0; a < 8; a++) if (!inRings(b.rings, x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r)) return false; return true; };
     let yaw = 0, best = 0;   // things stand square to the longest wall
     for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dz = p[2 * j + 1] - p[2 * i + 1], L = Math.hypot(dx, dz); if (L > best) { best = L; yaw = Math.atan2(dz / L, -dx / L); } }
-    const put = [], want = Math.min(7, 1 + Math.floor(b.area / 75)), R = { hut: 2.3, tank: 1.6, sky: 1.5, cond: 1.2, vents: 1.4, antenna: 1.2, chimney: 0.8, terrace: 2.4 };
-    const mix = b.h > 24 ? ['cond', 'cond', 'hut', 'vents', 'antenna', 'vents', 'tank', 'cond'] : ['hut', 'chimney', 'sky', 'vents', 'cond', 'tank', 'vents', 'antenna', 'terrace', 'chimney', 'sky'];
+    const put = [], want = Math.min(7, 1 + Math.floor(b.area / 75)), R = { tank: 2.1, sky: 1.5, plant: 2.1, chimney: 0.8, terrace: 2.4 };
+    const mix = b.h > 24 ? ['plant', 'sky', 'tank', 'plant'] : ['tank', 'chimney', 'sky', 'plant', 'terrace', 'chimney', 'sky'];
     for (let t = 0, got = 0; t < want * 4 && got < want; t++) {
       const k = mix[Math.floor(hash(hh + t * 5 + 1) * mix.length)], r = R[k], x = b.cx + (hash(hh + t * 5 + 2) - 0.5) * w * 0.86, z = b.cz + (hash(hh + t * 5 + 3) - 0.5) * d * 0.86;
-      if ((k === 'hut' || k === 'tank' || k === 'terrace') && put.some(q => q[3] === k)) continue;
+      if ((k === 'tank' || k === 'terrace') && put.some(q => q[3] === k)) continue;
       if (!fits(x, z, r + 0.35) || put.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r)) continue;
       put.push([x, z, r, k]); got++;
       kitPut(K, idx, k, x, top + (k === 'chimney' ? 0.35 : 0), z, yaw + Math.floor(hash(hh + t * 5 + 4) * 4) * Math.PI / 2, 1, 1, 1, k === 'chimney' ? kcB.copy(wc).lerp(CHIM, 0.6) : 0xffffff);
@@ -4851,6 +5067,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       return;
     }
     if (pose === 'air') { L.x = 0.75; KL.x = -1.0; R.x = -0.3; KR.x = -0.55; AL.x = 2.5; AR.x = 2.7; AL.z = -0.35; AR.z = 0.35; EL.x = ER.x = 0.3; return; }
+    if (pose === 'glide') { // the jacket is open (cft-cape.js): arms wide, a long body, legs trailing; the head's lift is set with the lean
+      u.phase += dt;
+      const s = Math.sin(u.phase * 2.1), s2 = Math.sin(u.phase * 1.3 + 1);
+      AL.z = -1.7 - s * 0.05; AR.z = 1.7 + s * 0.05; AL.x = AR.x = 0.1; EL.x = ER.x = 0.1; EL.z = -0.12; ER.z = 0.12;
+      L.x = -0.1 + s2 * 0.06; R.x = -0.02 - s2 * 0.06; L.z = -0.09; R.z = 0.09; KL.x = -0.24 - s2 * 0.08; KR.x = -0.42 + s2 * 0.08;
+      if (u.footL) { u.footL.rotation.x = -0.55; u.footR.rotation.x = -0.5; }
+      return;
+    }
     if (pose === 'wave') {
       u.phase += dt * 6;
       const s = Math.sin(u.phase);
@@ -5102,11 +5326,36 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; m.map.needsUpdate = true; }   // this game draws in display colours
         if (m.envMapIntensity != null) m.envMapIntensity = 0.5;
         m.metalness = 0;
+        if (GFX) GFX.rim(m);
         if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; }   // one atlas material: hair cards and brows cut out
       });
+      gl.scene.traverse(o => { if (o.isSkinnedMesh) { const lo = loSkin(o.geometry); if (lo) { const pair = [o.geometry, lo]; loGeoOf.set(o.geometry, pair); loGeoOf.set(lo, pair); } } });
       castSrc[id] = { scene: gl.scene };
       cbs.forEach(f => f(castSrc[id]));
     }, undefined, () => { castSrc[id] = 'fail'; delete castWait[id]; });
+  }
+  // A person further than PERF.modelLoR: the same figure with corners closer than ~1/60 of its height welded together, per bone
+  // and per patch of its texture (15,000 triangles -> about 3,000). Same skeleton, so only the geometry is swapped.
+  function loSkin(g) {
+    const P = g.attributes.position, S = g.attributes.skinIndex, Wt = g.attributes.skinWeight, U = g.attributes.uv, N = g.attributes.normal, I = g.index, n = I ? I.count : P.count;
+    if (!S || !N || n < 3 * 2500) return null;
+    g.computeBoundingBox();
+    const sz = g.boundingBox.getSize(new THREE.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 62, map = new Map(), at = new Uint32Array(P.count), o = { p: [], n: [], u: [], s: [], w: [], q: [] };
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), u = U ? U.getX(i) : 0, v = U ? U.getY(i) : 0;
+      const key = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell) + ',' + S.getX(i) + ',' + Math.floor(u * 14) + ',' + Math.floor(v * 14);
+      let k = map.get(key);
+      if (k == null) { map.set(key, k = o.q.length); o.p.push(0, 0, 0); o.n.push(0, 0, 0); o.u.push(0, 0); o.q.push(0); o.s.push(S.getX(i), S.getY(i), S.getZ(i), S.getW(i)); o.w.push(Wt.getX(i), Wt.getY(i), Wt.getZ(i), Wt.getW(i)); }
+      o.p[k * 3] += x; o.p[k * 3 + 1] += y; o.p[k * 3 + 2] += z; o.n[k * 3] += nx; o.n[k * 3 + 1] += ny; o.n[k * 3 + 2] += nz; o.u[k * 2] += u; o.u[k * 2 + 1] += v; o.q[k]++; at[i] = k;
+    }
+    for (let k = 0; k < o.q.length; k++) { const l = Math.hypot(o.n[k * 3], o.n[k * 3 + 1], o.n[k * 3 + 2]) || 1; for (let e = 0; e < 3; e++) { o.p[k * 3 + e] /= o.q[k]; o.n[k * 3 + e] /= l; } o.u[k * 2] /= o.q[k]; o.u[k * 2 + 1] /= o.q[k]; }
+    const ix = [];
+    for (let t = 0; t < n; t += 3) { const a = at[I ? I.getX(t) : t], b = at[I ? I.getX(t + 1) : t + 1], c = at[I ? I.getX(t + 2) : t + 2]; if (a !== b && b !== c && a !== c) ix.push(a, b, c); }
+    if (ix.length > n * 0.6) return null;
+    const lo = new THREE.BufferGeometry(), F = (k, a, m) => lo.setAttribute(k, new THREE.Float32BufferAttribute(a, m));
+    F('position', o.p, 3); F('normal', o.n, 3); if (U) F('uv', o.u, 2); F('skinWeight', o.w, 4); lo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.s, 4)); lo.setIndex(ix);
+    lo.boundingSphere = g.boundingSphere;
+    return shared(lo);
   }
   W.preloadCast = id => castModel(id, () => {});
   W.castReady = id => !!castSrc[id] && castSrc[id] !== 'fail';
@@ -5285,7 +5534,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       transformed += off; transformed.y -= 0.35 * dot(off.xz, off.xz) / 0.15; }   // swinging out also swings a little down
 `;
   function bendHair(m) {
-    const base = m.material, mat = base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uTwist: { value: 0 }, uWave: { value: 0 }, uHT: { value: 0 } };
+    const base = m.material, mat = GFX ? GFX.rim(base.clone()) : base.clone(), U = { uBend: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uTwist: { value: 0 }, uWave: { value: 0 }, uHT: { value: 0 } };
     mat.onBeforeCompile = function (sh, r) {
       if (base.onBeforeCompile) base.onBeforeCompile.call(this, sh, r);
       for (const k in U) sh.uniforms[k] = U[k];
@@ -5325,7 +5574,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     b.U.uWave.value = b.wv;
     b.U.uTwist.value = b.tw;
   }
+  const loGeoOf = new Map();   // full skin geometry -> [full, light] (userData doesn't survive a clone with geometries in it)
+  function loOf(o) { return loGeoOf.get(o.geometry) || null; }
   const _hp = new THREE.Vector3();
+  function anySeen(o) {   // does anything under this joint get drawn?
+    if (!o.visible) return false;
+    if (o.isMesh || o.isSprite || o.isPoints || o.isLine) return true;
+    for (const c of o.children) if (anySeen(c)) return true;
+    return false;
+  }
   function syncModels(dt) {
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -5340,8 +5597,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const show = g === body || (d < PERF.modelR && _frus.intersectsSphere(_sph));
       if (m.obj.visible !== show) m.obj.visible = show;
       if (!m.lazy) { m.lazy = true; m.obj.updateMatrixWorld = function (f) { if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }   // out of sight: 60 bones that nobody needs
+      // the built figure under a model is all hidden: its 30 joints need no matrices, unless something visible hangs on it (a prop, a balloon)
+      if (g !== body && u.lift) {
+        if (!m.liftOwn) { m.liftOwn = true; m.liftT = Math.random() * 30 | 0; u.lift.updateMatrixWorld = function (f) { if (!m.still) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }
+        if (--m.liftT <= 0) { m.liftT = 30; m.bare = !anySeen(u.lift); }
+        m.still = m.bare && (d > 14 || !show);
+      }
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
-      const sh = !LOW && d < PERF.modelShadowR;
+      const lo = g !== body && d > PERF.modelLoR + (m.lo ? 0 : 2);
+      if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
+      const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const B = m.bones;
       m.obj.position.y = u.lift.position.y;
@@ -5420,7 +5685,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // kind: slime | bin | cone | sock | pigeon | goose | blob (the big purple boss) | rat | raccoon | wisp | cart | spider | worm | gargoyle | brute. W.animateMonster(g, dt, speed) moves it.
   const eye = (m, x, y, z, r) => { m.add(SPHERE, 0xffffff, x, y, z, 0, 0, 0, r, r, r); m.add(SPHERE, 0x111111, x, y, z - r * 0.36, 0, 0, 0, r * 0.5, r * 0.5, r * 0.4); };
   const slimeMat = GFX ? GFX.pbr({ transparent: true, opacity: 0.86, rough: 0.15 }) : new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.86 });
-  W.monster = function (kind) {
+  W.monster = function (as) {
+    const g0 = builtOrModel(STAND_IN[as] && !MON_MODELS[as].some(n => monSrc[n]) ? STAND_IN[as] : as);
+    g0.userData.mkind = as;
+    return g0;
+  };
+  function builtOrModel(kind) {
     const g = new THREE.Group(), body = new THREE.Group(), m = new Merge();
     g.add(body);
     let mat = MAT.vc, h = 1, lid = null, wings = null;
@@ -5593,7 +5863,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     body.add(mesh);
     g.userData = { kind: 'monster', mkind: kind, body, lid, wings, phase: Math.random() * 6, h, hurt: 0 };
     return g;
-  };
+  }
   // ---- figment models (2026-11-19 graphics overhaul): Quaternius "Ultimate Monsters" (CC0), packed by tools/monster_models.py
   // into theme/assets/mon-*.glb. MON_MODELS = monster kind -> model files (one picked at random); MON_H = height in metres.
   // Kinds not listed (bin, cone, cart, tomato, wifi, rat, spider, goose) keep their built models: they are jokes about
@@ -5601,8 +5871,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // figment is the built one. W.animateMonster plays the clips: idle / walk / run, the attack while it winds up
   // (userData.act = 'wind', set by cft-fun), a flinch when hurt.
   const MON_MODELS = { slime: ['greenblob', 'pinkblob', 'spikyblob'], blob: ['spikyblob'], sock: ['ghost'], wisp: ['ghostskull'], pigeon: ['fatpigeon'],
-    gull: ['pigeon'], raccoon: ['ninja'], worm: ['fish'], gargoyle: ['bluedemon'], brute: ['orc'], spitter: ['alien'] };
-  const MON_H = { greenblob: 1.05, pinkblob: 1.05, spikyblob: 1.15, fatpigeon: 1.5, ghost: 1.55, ghostskull: 1.6, pigeon: 1.25, ninja: 1.75, fish: 1.85, bluedemon: 2.0, orc: 2.15, alien: 1.6 };
+    gull: ['pigeon'], raccoon: ['ninja'], worm: ['fish'], gargoyle: ['bluedemon'], brute: ['orc'], spitter: ['alien'],
+    // our own, sculpted in Blender by tools/figment_models.py (2026-12-24): the old boxes remade, then the city's absurdities
+    cone: ['cone'], bin: ['bin'], cart: ['cart'], tomato: ['tomato'], wifi: ['wifi'], rat: ['rat'], spider: ['spider'], goose: ['goose'],
+    pothole: ['pothole'], jelly: ['jelly'], meter: ['meter'], hermit: ['hermit'], squeeze: ['squeeze'], stairs: ['stairs'], stoplight: ['stoplight'], plow: ['plow'] };
+  // loaded only when somebody asks (W.needMonster, from cft-fun canSpawn by your level); the rest load after the start
+  const MON_LAZY = new Set(['hermit', 'squeeze', 'stairs', 'stoplight', 'plow']);
+  // until a new kind's model is in (or without models) it borrows an old built body
+  const STAND_IN = { pothole: 'slime', jelly: 'wisp', meter: 'cone', hermit: 'cart', squeeze: 'wifi', stairs: 'cart', stoplight: 'brute', plow: 'brute' };
+  const MON_H = { greenblob: 1.05, pinkblob: 1.05, spikyblob: 1.15, fatpigeon: 1.5, ghost: 1.55, ghostskull: 1.6, pigeon: 1.25, ninja: 1.75, fish: 1.85, bluedemon: 2.0, orc: 2.15, alien: 1.6,
+    cone: 1.3, bin: 1.4, cart: 1.65, tomato: 1.35, wifi: 1.8, rat: 1.0, spider: 1.15, goose: 1.75, pothole: 1.35, jelly: 1.9, meter: 2.1, hermit: 2.1, squeeze: 1.7, stairs: 1.65, stoplight: 2.5, plow: 2.3 };
   const monSrc = {};
   W.monModels = monSrc;
   // Street furniture from Blender (tools/prop_models.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
@@ -5715,7 +5993,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
     new THREE.GLTFLoader().load('_/theme/props.glb?v=4', gl => {
       if (destroyed) return;
-      const to = { lamp: PROP.lamp, lamp_lo: PROP.lampLo, bench: PROP.bench, hydrant: PROP.hydrant, bin: PROP.bin, box: PROP.box, manhole: PROP.hole, planter_a: DECOR.planter.a, planter_b: DECOR.planter.b, da_boxplanter: DECOR.boxplanter.a };
+      const to = { lamp: PROP.lamp, bench: PROP.bench, hydrant: PROP.hydrant, bin: PROP.bin, box: PROP.box, manhole: PROP.hole, planter_a: DECOR.planter.a, planter_b: DECOR.planter.b, da_boxplanter: DECOR.boxplanter.a };
       for (const k of ['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet']) to['d_' + k] = DECOR[k].b;
       gl.scene.traverse(o => { if (o.isMesh && to[o.name]) swapGeo(to[o.name], unpackGeo(o)); });   // packed since 2026-12-24 (glb_pack.py)
       W.propModels = true;
@@ -5751,7 +6029,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // The architecture kit and the street landmarks (tools/city_models.py -> city.glb, 2026-12-24)
   function loadCity() {
     if (!KITON) return;
-    new THREE.GLTFLoader().load('_/theme/city.glb?v=2', gl => {
+    new THREE.GLTFLoader().load('_/theme/city.glb?v=3', gl => {
       if (destroyed) return;
       const geos = {};
       gl.scene.traverse(o => {
@@ -5763,33 +6041,57 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const A = g.attributes; geos[m[2]] = shared(new THREE.BufferGeometry().setAttribute('position', A.position).setAttribute('normal', A.normal).setAttribute('color', A._col).setAttribute('mk', A._mk).setIndex(g.index));
       });
       kitPool = KIT.map(([name, , cap, cast]) => { const im = new THREE.InstancedMesh(geos[name], MAT.kit, cap); im.setColorAt(0, _c.set(0xffffff)); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = !!cast; im.receiveShadow = false; im.raycast = () => {}; scene.add(im); return im; });
-      kitKey = ''; W.cityModels = true;
+      poolT = null; W.cityModels = true;
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('City models did not load; walls and roofs stay plain.', e && e.message));
   }
   function loadMonsters() {
     if (!THREE.GLTFLoader || !THREE.SkeletonUtils || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
-    const loader = new THREE.GLTFLoader();
-    const names = [...new Set(Object.values(MON_MODELS).flat())];
-    names.forEach(name => loader.load('_/theme/mon-' + name + '.glb?v=2', gl => {
+    monLoader = new THREE.GLTFLoader();
+    for (const k of Object.keys(MON_MODELS)) if (!MON_LAZY.has(k)) for (const n of MON_MODELS[k]) loadMon(n, false);
+    for (const k of monWanted) W.needMonster(k);
+  }
+  // one at a time, small ones first in line; an asked-for one jumps the queue
+  let monLoader = null; const monQ = [], monAsked = new Set(), monWanted = new Set(), monFailed = new Set(); let monBusy = 0;
+  function loadMon(name, first) { if (monAsked.has(name)) return; monAsked.add(name); if (first) monQ.unshift(name); else monQ.push(name); nextMon(); }
+  W.needMonster = kind => { const l = MON_MODELS[kind]; if (!l || (l.every(n => monAsked.has(n)))) return; if (!monLoader) { monWanted.add(kind); return; } for (const n of l) loadMon(n, true); };
+  // true when its model is in, or when it will never come (no models, failed): then the stand-in is all there is
+  W.monsterReady = kind => !STAND_IN[kind] || !monLoader || MON_MODELS[kind].some(n => monSrc[n] || monFailed.has(n));
+  let noGlow = null;
+  // The glow map is added on top of the material's emissive colour (which stays free for the white hit flash, W.hitFlash)
+  const glowFix = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n totalEmissiveRadiance += texture2D( emissiveMap, vUv ).rgb * 1.7;\n#endif'); };
+  function nextMon() {
+    if (monBusy >= 4 || !monQ.length || destroyed) return;
+    const name = monQ.shift(); monBusy++;
+    const over = () => { monBusy--; nextMon(); };
+    monLoader.load('_/theme/mon-' + name + '.glb?v=3', gl => {
       if (destroyed) return;
-      const sc = gl.scene;
+      const sc = gl.scene, texs = [];
       sc.traverse(o => {
         if (!o.isMesh) return;
         o.castShadow = !LOW; o.frustumCulled = false;   // skinned: the bind-pose bounds lag behind the animation
-        // since 2026-11-27 each model carries a Blender-baked colour map + normal map + roughness (tools/monster_render.py)
-        const old = o.material, map = old.map, normalMap = old.normalMap || null;
-        if (map) { map.encoding = THREE.LinearEncoding; map.anisotropy = 4; map.needsUpdate = true; }   // this game draws in display colours
-        o.material = GFX ? new THREE.MeshStandardMaterial({ map, normalMap, roughness: normalMap ? old.roughness : 0.5, metalness: 0, envMapIntensity: 0.6, side: old.side })
-          : new THREE.MeshLambertMaterial({ map, side: old.side });
+        // since 2026-11-27 each model carries a Blender-baked colour map + normal map + roughness (tools/monster_render.py);
+        // our own (tools/figment_kit.py) also a roughness + metal map and a glow map
+        const old = o.material, map = old.map, normalMap = old.normalMap || null, orm = old.metalnessMap || null;
+        let glow = old.emissiveMap || null;
+        if (orm && !glow) glow = noGlow || (noGlow = Object.assign(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1), { needsUpdate: true }));   // so all of ours share one shader
+        for (const t of [map, glow]) if (t && t !== noGlow) { t.encoding = THREE.LinearEncoding; t.anisotropy = 4; t.needsUpdate = true; }   // this game draws in display colours
+        o.material = GFX ? new THREE.MeshStandardMaterial(Object.assign({ map, normalMap, roughness: orm ? 1 : normalMap ? old.roughness : 0.5, metalness: orm ? 1 : 0, envMapIntensity: orm ? 0.9 : 0.6, side: orm ? THREE.FrontSide : old.side }, orm ? { roughnessMap: orm, metalnessMap: orm, emissiveMap: glow } : {}))
+          : new THREE.MeshLambertMaterial(Object.assign({ map, side: orm ? THREE.FrontSide : old.side }, orm ? { emissiveMap: glow } : {}));
+        if (orm) { o.material.onBeforeCompile = glowFix; o.material.customProgramCacheKey = () => 'cft-figment-glow'; }
+        if (GFX) GFX.rim(o.material);   // sets defines only, so it sits next to glowFix
+        texs.push(map, normalMap, orm, glow);
         old.dispose();
       });
       const box = new THREE.Box3().setFromObject(sc);
       const clip = n => gl.animations.find(a => a.name === n) || null;
       const any = (...ns) => { for (const n of ns) { const c = clip(n); if (c) return c; } return null; };
-      monSrc[name] = { scene: sc, h0: Math.max(0.2, box.max.y - box.min.y), y0: box.min.y,
+      const rec = { scene: sc, h0: Math.max(0.2, box.max.y - box.min.y), y0: box.min.y,
         clips: { idle: any('Idle', 'Flying_Idle'), walk: any('Walk', 'Flying_Idle'), run: any('Run', 'Fast_Flying', 'Walk'), atk: any('Punch', 'Bite_Front', 'Headbutt', 'Weapon'), hit: any('HitReact', 'HitRecieve') } };
-    }, undefined, () => { /* a missing model: that figment stays the built one */ }));
+      // its pictures go to the graphics card one per breath, not all in the frame it first appears
+      const up = () => { if (destroyed) return; const t = texs.shift(); if (t) { try { renderer.initTexture(t); } catch (e) { /* the first draw does it */ } setTimeout(up, 40); return; } monSrc[name] = rec; over(); };
+      up();
+    }, undefined, () => { monFailed.add(name); over(); /* a missing model: that figment stays the built one */ });
   }
   function monModel(kind) {
     const list = (MON_MODELS[kind] || []).filter(n => monSrc[n]);
@@ -5801,9 +6103,21 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const mixer = new THREE.AnimationMixer(obj), acts = {};
     for (const c in src.clips) if (src.clips[c]) { acts[c] = mixer.clipAction(src.clips[c]); if (c === 'atk' || c === 'hit') { acts[c].setLoop(THREE.LoopOnce, 1); acts[c].clampWhenFinished = true; } }
     const mm = { obj, mixer, acts, cur: null, h, name };
+    if (kind === 'stoplight') mm.lamps = lampsFor(obj);
     playMon(mm, 'idle', 0);
     mixer.update(Math.random() * 2);
     return mm;
+  }
+  // the Stoplight Cyclops' three eyes: u.lamp (0 red, 1 amber, 2 green; set by cft-moves) says what it is about to do
+  const LAMP_C = [0xff2a1f, 0xffb300, 0x2bff6a]; let lampTex = null, lampMats = null;
+  function lampsFor(obj) {
+    const head = obj.getObjectByName('head'); if (!head) return null;
+    if (!lampTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d'), gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.32, 'rgba(255,255,255,.85)'); gr.addColorStop(0.42, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+      lampTex = new THREE.CanvasTexture(c); lampMats = LAMP_C.map(q => new THREE.SpriteMaterial({ map: lampTex, color: q, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    }
+    return lampMats.map((mt, i) => { const s = new THREE.Sprite(mt); s.position.set(0, 0.78 - i * 0.35, 0.37); s.scale.setScalar(0.62); s.visible = false; head.add(s); return s; });
   }
   function playMon(mm, c, fade) {
     const a = mm.acts[c] || mm.acts.idle;
@@ -5820,6 +6134,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     u.phase += dt * (3 + speed * 1.6);
     if (u.model) {
       const mm = u.model, A = mm.acts;
+      if (mm.lamps) { const on = u.lamp != null ? u.lamp : Math.floor(u.phase * 0.12) % 3; mm.lamps.forEach((l, i) => { l.visible = i === on; if (i === on) l.scale.setScalar(u.lamp != null ? 0.85 + 0.2 * Math.sin(u.phase * 5) : 0.5); }); }
       const want = u.hurt > 0 && A.hit ? 'hit' : u.act === 'wind' && A.atk ? 'atk' : speed > 4.2 ? 'run' : speed > 0.25 ? 'walk' : 'idle';
       playMon(mm, want, 0.18);
       const loco = want === 'walk' || want === 'run';
@@ -6183,7 +6498,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // model's own footprint (vehicles: car-shaped, turned with it)
   {
     const box = new THREE.Box3(), sz = new THREE.Vector3();
-    const foot = o => { box.setFromObject(o); box.getSize(sz); return sz; };
+    const foot = o => { o.updateWorldMatrix(true, true); box.makeEmpty(); o.traverse(q => { if (q.isMesh && !q.material.transparent) box.expandByObject(q); }); if (box.isEmpty()) box.setFromObject(o); box.getSize(sz); return sz; };   // not the headlight beams: they made a car's shadow 12 m long
     const wrap = (name, opt) => { const f = W[name]; W[name] = function () { const o = f.apply(this, arguments); try { blobFor(o, opt(o, arguments)); } catch (e) { /* a footprint is decoration: never stop a model being made */ } return o; }; };
     wrap('person', () => ({ r: 0.34 * CHAR_K, k: 0.62 }));
     wrap('animal', o => { const v = foot(o); return { r: Math.max(0.15, Math.max(v.x, v.z) * 0.42), k: 0.5 }; });
@@ -6199,6 +6514,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   let body = null, rideMesh = null;
   W.setLook = function (look) {
     if (body) { avatar.remove(body); }
+    capeShirt = (look && look.shirt) || 0x3b5bdb;
     body = look && !look.model ? W.realPerson(look, 'player') : W.person(look);   // your own look = the closest realistic townsperson
     avatar.add(body);
     body.traverse(o => { if (o.isMesh) o.castShadow = !LOW; });
@@ -6213,6 +6529,39 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     applyRidePose();
     holdWeapon();
   };
+  // ---- the jacket cape (2026-12-24, cft-cape.js): W.glide = {pro, draft, high} while you glide (cft-wild sets it every
+  // frame), W.capeWorn = the shop's glider jacket is on (folded, it hangs as a short cape). fly.k is how open it is, on a
+  // spring: open in about a quarter of a second with a crack past the end, shut quicker. fly.pitch / roll = the lean and the
+  // bank of the whole figure. W.onGlide(open) = the cloth just opened or folded (sound).
+  const fly = { k: 0, v: 0, pitch: 0, roll: 0, flare: 0, on: false, pro: false }, CAPE = window.CFTCape ? window.CFTCape.create(THREE, { scene }) : null;
+  const CAST_TOP = { ava: 0xa3161c, diego: 0x2a2a2d, grace: 0x5d3a7a, kenji: 0xe0b02c, lena: 0x3f7a46, marcus: 0x2f4277, nora: 0xe2751e, otis: 0x5a3d26, raj: 0xdcdce2, zoe: 0xe8689e, vitalijs: 0x2b2b31 };   // the tops in tools/cast_models/mpfb/build_cast.py
+  W.fly = fly; W.cape = CAPE; W.glide = null; W.capeWorn = false;
+  function topColour() {
+    const id = body && body.userData.modelId, e = id && modelEntry(id);
+    return CAST_TOP[id] != null ? CAST_TOP[id] : e && e.tc != null ? e.tc : capeShirt;
+  }
+  let capeShirt = 0x3b5bdb;
+  function flyTick(dt) {
+    const g = W.glide, on = !!g && !player.grounded && !player.climb && !player.dodge && !W.tether && ride.mode === 'foot', h = Math.min(dt, 0.033);
+    if (on !== fly.on) { fly.on = on; if (on) fly.pro = !!g.pro; if (W.onGlide) W.onGlide(on, fly.pro); }
+    fly.v += (((on ? 1 : 0) - fly.k) * (on ? 420 : 300) - fly.v * (on ? 27 : 35)) * h;
+    fly.k = Math.max(0, Math.min(1.12, fly.k + fly.v * h));
+    if (!on && fly.k < 0.004) { fly.k = fly.v = 0; }
+    const hs = Math.hypot(player.vel.x, player.vel.z), turn = dt > 0 && body && body.userData.face0 != null ? angDiff(player.face, body.userData.face0) / dt : 0;
+    const wantFl = on ? Math.max(g.draft ? 0.75 : 0, Math.min(1, Math.max(0, (3.4 - g.high) / 2)), hs < 2 ? 0.45 : 0) : 0;
+    fly.flare += (wantFl - fly.flare) * Math.min(1, dt * 7);
+    const wantP = on ? (-0.3 - 0.75 * Math.min(1, hs / 9)) * (1 - fly.flare * 0.72) : 0;
+    fly.pitch += (wantP - fly.pitch) * Math.min(1, dt * (on ? 7 : 14));
+    const wantR = on ? Math.max(-0.85, Math.min(0.85, turn * 0.3)) : 0;
+    fly.roll += (wantR - fly.roll) * Math.min(1, dt * (on ? 5 : 14));
+  }
+  function capeDraw(dt) {
+    if (!CAPE) return;
+    const c = topColour(), pro = fly.k > 0.02 ? fly.pro : W.capeWorn, showing = !!body && body.visible && avatar.visible && !ride.kind;
+    if (fly.col !== c) { fly.col = c; fly.lin = CAPE.lining(c); }
+    CAPE.update(dt, body, { k: fly.k, pro, worn: W.capeWorn, col: pro ? 0x2b2350 : c, lin: pro ? 0xffc21f : fly.lin, flare: fly.flare, turn: fly.roll, show: showing,
+      speed: Math.hypot(player.vel.x, player.vel.z, fly.k > 0.1 ? player.vy : 0) });
+  }
   let weaponKind = null, weaponMesh = null, swingT = 0, punchSide = 1, punching = false;
   function holdWeapon() {
     if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
@@ -6722,6 +7071,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const stride = Math.max(1.1, Math.min(4, player.speed * 0.27));
       if (player.stepAcc > stride) { player.stepAcc = 0; W.feet(player.running ? 'run' : 'step'); }
     } else if (!player.grounded) player.stepAcc = 0.6;
+    flyTick(dt);
     // pose
     if (body) {
       const k = ride.kind;
@@ -6730,7 +7080,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const u = body.userData, ph = player.climb.t * (Math.abs(player.vy) > 0.3 || Math.abs(sideIn) > 0.2 ? 9 : 0);
         u.armL.rotation.x = 2.7 + Math.sin(ph) * 0.35; u.armR.rotation.x = 2.7 - Math.sin(ph) * 0.35; u.elbowL.rotation.x = 0.5; u.elbowR.rotation.x = 0.5;
         u.legL.rotation.x = 0.5 + Math.sin(ph + 1.6) * 0.35; u.legR.rotation.x = 0.5 - Math.sin(ph + 1.6) * 0.35; u.kneeL.rotation.x = -0.9; u.kneeR.rotation.x = -0.9;
-      } else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
+      } else if (fly.k > 0.25 && !player.grounded && !player.dodge) W.animate(body, 0, dt, 'glide');
+      else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
       else if (k === 'bike') W.animate(body, Math.abs(player.speed), dt, 'pedal');
       else if (k === 'moped') W.animate(body, 0, dt, 'sit');
       else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
@@ -6740,6 +7091,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null);
       }
       body.userData.face0 = player.face;
+      if (fly.k > 0.02 && fly.k <= 1.5) body.userData.head.rotation.x += Math.max(0, -fly.pitch) * 0.62 * Math.min(1, fly.k);   // eyes on where you are going
       if (k !== 'skateboard') body.rotation.y = 0;
       const stride = body.userData.poseKey === 'move' && !body.userData.blendFrom && !ride.kind, BR = body.userData.body.rotation, r0x = BR.x, r0y = BR.y;
       let posed = false;   // something below moved the trunk: put the skates back on the ground
@@ -6849,6 +7201,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     avatar.rotation.y = player.face;
     avatar.rotation.x = player.pitch;
     avatar.rotation.z = 0;
+    if (fly.k > 0.01 && ride.mode === 'foot' && !player.dodge && !player.climb) { // gliding: the whole figure leans and banks round its middle
+      const c = 1.0 * CHAR_K; avatar.rotation.set(fly.pitch, player.face, fly.roll);
+      const v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
+      avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
+    }
     if (player.dodge && ride.mode === 'foot') { // one full turn round the middle of the ball: sideways, or backwards
       const g = player.dodge, q = Math.min(1, g.t / g.T), e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, a = e * Math.PI * 2, c = 1.0 * CHAR_K;
       avatar.rotation.set(g.side ? 0 : a, player.face, g.side ? -g.side * a : 0);
@@ -7014,8 +7371,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function hideVerts(bm, idx, on, upload) {
     const rg = bm && bm.range[idx];
     if (!rg) return;
-    kitKey = '';   // its balconies and roof things go and come back with it
-    for (const [mesh, a, z] of [[bm.w, rg[0], rg[1]], [bm.r, rg[2], rg[3]]]) {
+    for (const [mesh, a, z] of rg) {
       if (!mesh || z <= a) continue;
       const attr = mesh.geometry.attributes.position, arr = attr.array, saved = mesh.userData.saved || (mesh.userData.saved = new Map());
       if (on) {
@@ -7051,7 +7407,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!b || !!b.gone === !!on) return false;
     b.gone = !!on;
     if (on) downB.add(b.id); else downB.delete(b.id);
-    if (b.sub && b.sub.group) hideVerts(b.sub.group.userData.bm, b.si, !!on, true);
+    if (b.sub && b.sub.group) { poolT = null; hideVerts(b.sub.group.userData.bm, b.si, !!on, true); }
     if (b.m < 2.5) reHeight(b);
     return true;
   };
@@ -7088,7 +7444,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const ak = cam.aimK;
     if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;   // gliding: the camera drops back to show the wings
     const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const cp = Math.cos(pitch);
     const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
@@ -7112,7 +7468,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     // the view widens a little when you go fast
     const sp = Math.abs(ride.mode === 'drive' ? player.speed : Math.hypot(player.vel.x, player.vel.z));
-    const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85))) * (1 - ak) + 50 * ak;
+    const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85)) + 7 * Math.min(1, fly.k)) * (1 - ak) + 50 * ak;
     if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
     avatar.visible = cam.cur > 1.1;
     camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: cam.cur };
@@ -7252,8 +7608,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
 
   // ---------------------------------------------------------------- day and night
-  const SKY = [[0, 0x0d1236], [4.5, 0x151c48], [6, 0x6e5a8f], [7, 0xf3b58d], [8.5, 0xaecde9], [16.5, 0xaecde9], [18.5, 0xf6a46c], [19.6, 0x9a5d8f], [20.8, 0x2a2660], [22, 0x0d1236], [24, 0x0d1236]];
-  const SKY_TOP = [[0, 0x040618], [4.5, 0x0a1030], [6, 0x2b3f86], [7.2, 0x4f86d8], [9, 0x3f84e6], [16.5, 0x3f84e6], [18.5, 0x4a5fb0], [19.8, 0x2a2a70], [21, 0x0a1030], [22, 0x040618], [24, 0x040618]];
+  const SKY = [[0, 0x0d1236], [4.5, 0x151c48], [6, 0x6e5a8f], [7, 0xffbe92], [8.5, 0xcfe0ee], [10.5, 0xb6d8f2], [15.5, 0xb6d8f2], [17, 0xf0d2b0], [18.5, 0xffa268], [19.6, 0xb8687c], [20.8, 0x322a68], [22, 0x0d1236], [24, 0x0d1236]];
+  const SKY_TOP = [[0, 0x040618], [4.5, 0x0a1030], [6, 0x2b3f86], [7.2, 0x4a80d4], [9, 0x2f74dc], [15.5, 0x2468d6], [17, 0x3a72cc], [18.5, 0x4459b4], [19.8, 0x2a2672], [21, 0x0a1030], [22, 0x040618], [24, 0x040618]];
   const ca = new THREE.Color(), cb = new THREE.Color();
   // The light through the day (2026-11-21, the user: "change lighting throughout the day... it needs to be more apparent").
   // Key hours: [hour, sun colour, sun strength, sky light colour, ground bounce colour, sky light strength, exposure x, warmth,
@@ -7261,20 +7617,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // afternoon, an orange golden hour, a red sunset, a purple dusk, then the blue hour. Exposure / warmth / saturation go to
   // the post-processing grade on high quality (cft-post.js); low quality gets the colours of the lights and the fog.
   const LIGHT = [
-    [0, 0x7f98ff, 0.14, 0x5a6cc0, 0x1c1a30, 0.42, 0.80, -3.5, 0.78],
-    [4.6, 0x8a98ff, 0.16, 0x5f6ab8, 0x221e36, 0.44, 0.81, -3, 0.8],
+    [0, 0x8fa6ff, 0.2, 0x6478cc, 0x2a2840, 0.52, 0.9, -3, 0.86],
+    [4.6, 0x8a98ff, 0.2, 0x6874c4, 0x2c2842, 0.52, 0.9, -3, 0.8],
     [5.6, 0xb59cff, 0.2, 0x8a86d0, 0x3a3048, 0.5, 0.88, -1.5, 0.9],
-    [6.5, 0xff8456, 0.5, 0xffb8a0, 0x5a4040, 0.56, 0.95, 4.5, 1.14],
-    [7.6, 0xffad70, 0.68, 0xffd8b8, 0x6a5a48, 0.62, 1.0, 3, 1.08],
-    [9.5, 0xfff2de, 0.76, 0xe6f0ff, 0x6e685d, 0.68, 1.03, 0.8, 1.02],
-    [12.5, 0xffffff, 0.84, 0xf0f6ff, 0x7a7466, 0.74, 1.08, 0, 0.95],
-    [15.5, 0xfff0d0, 0.78, 0xf2eedf, 0x76705e, 0.7, 1.05, 1.5, 1.02],
-    [17.6, 0xffa052, 0.74, 0xffd2a0, 0x6a5040, 0.62, 1.0, 5.5, 1.17],
-    [18.8, 0xff6a3d, 0.52, 0xff9e8c, 0x503448, 0.55, 0.95, 4.5, 1.2],
-    [19.7, 0xc46aa6, 0.3, 0xa07ac8, 0x302848, 0.48, 0.9, 0.5, 1.02],
-    [20.7, 0x7a8cff, 0.18, 0x6a74c8, 0x22203a, 0.44, 0.84, -2.5, 0.85],
-    [22, 0x7f98ff, 0.14, 0x5a6cc0, 0x1c1a30, 0.42, 0.80, -3.5, 0.78],
-    [24, 0x7f98ff, 0.14, 0x5a6cc0, 0x1c1a30, 0.42, 0.80, -3.5, 0.78],
+    [6.5, 0xff8456, 0.56, 0xe8b8c0, 0x6a4c44, 0.7, 1.02, 3.5, 1.1],
+    [7.6, 0xffad70, 0.76, 0xdcd4ec, 0x7a6a54, 0.74, 1.05, 2.5, 1.06],
+    [9.5, 0xffeccd, 0.84, 0xd3e4ff, 0x7c7464, 0.8, 1.03, 0.8, 1.02],
+    [12.5, 0xffffff, 0.88, 0xdde9ff, 0x857d6c, 0.84, 1.08, 0, 0.95],
+    [15.5, 0xffeac0, 0.84, 0xe0e4f2, 0x827a66, 0.82, 1.05, 1.5, 1.02],
+    [17.6, 0xffa052, 0.86, 0xe8d4cc, 0x8a7058, 0.9, 1.1, 4, 1.12],
+    [18.8, 0xff7a45, 0.6, 0xdcb4ae, 0x745a54, 0.86, 1.1, 3, 1.06],
+    [19.7, 0xc46aa6, 0.32, 0xa09cc8, 0x4c4456, 0.74, 1.05, 0.5, 0.96],
+    [20.7, 0x8a9aff, 0.22, 0x727cd0, 0x302c48, 0.56, 0.94, -2, 0.9],
+    [22, 0x8fa6ff, 0.2, 0x6478cc, 0x2a2840, 0.52, 0.9, -3, 0.86],
+    [24, 0x8fa6ff, 0.2, 0x6478cc, 0x2a2840, 0.52, 0.9, -3, 0.86],
   ];
   const lc = new THREE.Color(), ld = new THREE.Color();
   let postBase = null;
@@ -7285,7 +7641,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const col = k => lc.setHex(A[k]).lerp(ld.setHex(B[k]), t).getHex();
     return { sun: col(1), sunI: mix(A[2], B[2]), sky: col(3), gnd: col(4), skyI: mix(A[5], B[5]), exp: mix(A[6], B[6]), warm: mix(A[7], B[7]), sat: mix(A[8], B[8]) };
   }
-  W.lightAt = lightAt; W.sunDir = sunDir;   // tests read the sun height
+  const skyCol0 = c => { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114; return c.lerp(_c.setRGB(l, l, l), CGU.cftOff.value > 0.5 ? 0 : 0.22 * (1 - W.skySat)); };
+  W.lightAt = lightAt; W.sunDir = sunDir; W.skySun = () => sunPos;   // tests read the sun height
   W.night = 0;
   W.setClock = function (h) {
     h = ((h % 24) + 24) % 24;
@@ -7294,7 +7651,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const t = (h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]);
     ca.setHex(SKY[i][1]); cb.setHex(SKY[i + 1][1]);
     skyCol.copy(ca).lerp(cb, t);
-    greyCol(skyCol);   // colour blocks: the sky is as grey as the block you stand in
+    skyCol0(skyCol);   // since 2026-12-24 the sky keeps its colours over a grey block (a touch paler until the block is freed)
     scene.background.copy(skyCol);
     scene.fog.color.copy(skyCol);
     const day = smooth(5.5, 8, h) * (1 - smooth(18.3, 21, h));
@@ -7318,7 +7675,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     else sunDir.set(-0.35, 0.8, 0.5).normalize();
     if (POST) { // the colour grade follows the hour
       if (!postBase) postBase = { exposure: POST.params.exposure, sat: POST.params.sat };
-      POST.params.exposure = postBase.exposure * L.exp; POST.params.sat = postBase.sat * L.sat; POST.params.warm = L.warm * (L.warm > 0 && CGU.cftOff.value <= 0.5 ? 0.08 + 0.92 * W.skySat : 1);   // a grey block keeps a hint of the warm hour, not an olive wash
+      POST.params.exposure = postBase.exposure * L.exp; POST.params.sat = postBase.sat * L.sat; POST.params.warm = L.warm * (L.warm > 0 && CGU.cftOff.value <= 0.5 ? 0.25 + 0.75 * W.skySat : 1);   // a silver block keeps a hint of the warm hour, not an olive wash
+      POST.params.bloom = 0.45 + 0.08 * W.night;
     }
     MAT.walls.emissiveIntensity = Math.max(0, (W.night - 0.3) * 1.3);
     if (GFX) { GFX.U.uNight.value = W.night; GFX.U.uDay.value = day; }
@@ -7327,6 +7685,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) : 0; W.haze = hz;
     const mist = GFX ? Math.max(rainNow, hz * 0.85) : 0;   // rain, dawn mist and night haze hang a veil between the houses
     scene.fog.near = GFX ? (110 - W.night * 88) * (1 - 0.7 * mist) : 120 - W.night * 40; scene.fog.far = GFX ? (600 - W.night * 250) * (1 - 0.38 * mist) : 600 - W.night * 180;
+    if (scene.fog.far > PERF.viewR * 0.94) { scene.fog.far = PERF.viewR * 0.94; scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.45); }   // a short view (Smooth, Potato) ends in haze, not at an edge
     if (GFX) scene.fog.color.lerp(ca.setHex(0x3a4668), W.night * 0.42);
     // the dome: deep blue overhead by day, almost black at night, the horizon keeps the fog colour
     i = 0;
@@ -7334,23 +7693,32 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const tt = (h - SKY_TOP[i][0]) / (SKY_TOP[i + 1][0] - SKY_TOP[i][0]);
     ca.setHex(SKY_TOP[i][1]); cb.setHex(SKY_TOP[i + 1][1]);
     skyTop.copy(ca).lerp(cb, tt);
-    greyCol(skyTop);
+    skyCol0(skyTop);
     sunPos.set(Math.cos(a) * 0.75, Math.sin(a), 0.42).normalize();
-    sunSprite.visible = sunPos.y > -0.12;
-    sunSprite.material.color.setHex(h < 8 || h > 17.2 ? 0xffb37a : 0xffffff);
-    moonSprite.visible = W.night > 0.35;
-    moonSprite.material.opacity = Math.min(1, (W.night - 0.35) * 2.5) * (1 - 0.75 * (GFX ? rainNow : 0));
+    {   // the dome's sun, moon and clouds (2026-12-24)
+      const u = skyMat.uniforms, wet = GFX ? rainNow : 0, up = smooth(-0.1, 0.06, sunPos.y);
+      u.sunD.value.copy(sunPos); u.moonD.value.set(-sunPos.x * 1400, Math.max(0.25, -sunPos.y + 0.5) * 1100, -sunPos.z * 1400).normalize();
+      u.sunC.value.setHex(L.sun).lerp(_c.setRGB(1, 0.96, 0.88), 0.25);
+      u.k.value.x = up * (1 - 0.92 * wet); u.k.value.y = Math.min(1, Math.max(0, (W.night - 0.35) * 2.5)) * (1 - 0.75 * wet); u.k.value.w = Math.min(0.72, 0.42 + 0.08 * Math.sin((W.dayNo || 0) * 2.1) + 0.25 * wet);
+      // the middle band: rose while the sun is low
+      skyMid.copy(skyCol).lerp(skyTop, 0.5).lerp(cb.setHex(0xf0808e), 0.4 * lowSun);
+      cloudLit.setRGB(1.02, 1.02, 1.02).lerp(u.sunC.value, 0.25 + 0.6 * lowSun).multiplyScalar(1 - 0.8 * W.night).lerp(cb.setHex(0x4a5790), W.night * 0.45);
+      cloudShade.copy(skyCol).lerp(cb.setHex(0x7f93b8), 0.5).lerp(cb.setHex(0x8a5a90), 0.5 * lowSun).multiplyScalar((1 - 0.72 * W.night) * (1 - 0.35 * wet));
+      // the haze towards the sun: the horizon's colour washed with sunlight; at night a hint of moon
+      if (GFX) { cb.copy(skyCol).lerp(_c.setHex(L.sun), 0.35 + 0.4 * lowSun).multiplyScalar(1.05 + 0.14 * lowSun); if (W.night > 0.8) cb.copy(skyCol).lerp(_c.setHex(0x7d92d8), 0.3); GFX.hazeC[0] = cb.r; GFX.hazeC[1] = cb.g; GFX.hazeC[2] = cb.b; }
+      if (POST) {   // split tone of the hour: cool shadows, warm lights; stronger in the golden hour, blue at night
+        const w = [day * (1 - Math.min(1, lowSun)), Math.min(1, lowSun), W.night * (1 - Math.min(1, lowSun))], mixT = (a, b, c) => a.map((v, j) => v * w[0] + b[j] * w[1] + c[j] * w[2]);
+        POST.shT = mixT([-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);
+      }
+    }
     starMat.opacity = Math.max(0, (W.night - 0.45) * 1.8) * (1 - Math.min(1, (GFX ? rainNow : 0) * 1.6));   // no stars through rain clouds
     stars.visible = starMat.opacity > 0.01;
-    cloudMat.color.setRGB(1, 1, 1).lerp(skyCol, 0.25 + W.night * 0.45).multiplyScalar(1 - W.night * 0.45);
     // street lamps, light pools and lit shop signs
     const glow = smooth(0.35, 0.75, W.night);
     MAT.bulb.color.setHex(0x9a9a8c).lerp(cb.setHex(0xfff0b8), glow);
     MAT.pool.opacity = glow * (GFX ? 0.3 : 0.42);
     MAT.halo.opacity = glow * (0.3 + 0.16 * rainNow); if (MAT.cone) { MAT.cone.opacity = glow * (0.05 + 0.13 * rainNow); MAT.cone.visible = glow > 0.02; } MAT.halo.visible = glow > 0.02;
     nightLight.intensity = glow * (GFX ? 0.7 : 1.15);   // high quality has real lamps (updateLamps)
-    cloudMat.opacity = 0.93 - W.night * 0.6;
-    cloudMat.emissive.copy(cloudMat.color); cloudMat.emissiveIntensity = 0.5 * (1 - W.night);
     MAT.pool.visible = glow > 0.02;
     W.glow = glow;
     if (GFX) { GFX.U.uSkyTop.value.copy(skyTop); GFX.U.uSkyLow.value.copy(skyCol); }
@@ -7608,12 +7976,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     cg.font = '78px ' + EMOJI_FONT; cg.fillText(info.e, 12, 66);
     cg.fillStyle = '#fff6e4'; cg.font = '800 54px Fredoka, Nunito, system-ui';
     cg.shadowColor = info.col; cg.shadowBlur = 18; cg.fillText(info.name, 118, 66, 368); cg.shadowBlur = 0; cg.fillText(info.name, 118, 66, 368);
+    const ec = new THREE.Color(info.col).multiplyScalar(0.55);   // the board's edges take their colour from a strip of the same picture, so a sign is one draw, not two
+    cg.fillStyle = '#' + ec.getHexString(); cg.fillRect(0, 0, 512, 4); cg.fillRect(0, 124, 512, 4);
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: new THREE.Color(info.col).multiplyScalar(0.55) });
+    const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: ec });
     const bw = w ? Math.max(2.4, w.w) : 3.0;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), [edge, face]);
-    board.geometry.clearGroups(); board.geometry.addGroup(0, 24, 0); board.geometry.addGroup(24, 12, 1);   // the four edges in one draw, both faces in another (was six)
+    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), face);
+    board.geometry.clearGroups();
+    for (let i = 0, uv = board.geometry.attributes.uv; i < 16; i++) uv.setXY(i, 0.5, 0.012);   // the first 16 corners are the four edges
     const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col);
     let top0 = 0, out0 = 0;
     if (w) {
@@ -7666,7 +8037,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function updateSigns(px, pz) {
     if (!W.signInfo) return;
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
-    if (!LOW) for (const s of signs.values()) if (s.obj.userData.aw) s.obj.userData.aw.castShadow = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) < 45;
+    for (const s of signs.values()) {
+      const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw;
+      s.obj.visible = d < PERF.signR;
+      if (aw) { aw.visible = d < PERF.signR * 0.6; if (!LOW) aw.castShadow = d < 45; }
+    }
     if (signs.size >= (LOW ? 40 : 90)) return;
     const list = W.signList ? W.signList() : W.places;
     let made = 0;
@@ -7709,7 +8084,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // one new person and one car a tick once the street has a few (each is a model build: 3 + 2 at once was a hitch while
       // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
       for (let k = 0; k < (life.peds.length < 10 ? 3 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
-      for (let k = 0; k < (life.cars.length < 5 ? 2 : 1) && life.cars.length < life.maxCars * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
+      for (let k = 0; k < (life.cars.length < 5 ? 2 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
     for (const p of life.peds) {
@@ -8099,60 +8474,111 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // every frame goes through here: post-processing on high quality, else straight to the screen
   let lastDraw = 0;
-  let lastSync = 0;
+  let lastSync = 0, capeT = 0;
   // ---------------------------------------------------------------- the quality governor (2026-11-27)
   // Frame times are averaged; ~2 s of frames under 45 fps steps one level down, ~8 s over 57 fps one level up (never sooner
   // than 6 s after a change, so it doesn't flicker). Per level: render resolution (pixel ratio cap), how often the shadow
   // map is redrawn, how far shadows reach, ambient occlusion (post level), grass radius, how far realistic people are
   // drawn and cast shadows, and how many people walk around. Settings > Quality "low" still means LOW (no shadows at all).
   // W.perf() = the state; W.setPerf(n) pins a level (tests, the play-test panel); W.setPerf(null) lets it adapt again.
+  // 2026-12-24: six levels behind four names in the graphics panel (cft-ui.js U.gfxPanel, W.setGfx). k scales every distance
+  // at which a model swaps for a lighter one or goes (updatePools); extraR = balconies and fire escapes; treeR / treeN =
+  // the trees with every leaf; msaa = edge smoothing samples; bloom off below Smooth; fxq is read by the light effects:
+  // 3 all, 2 no god rays, 1 only the cheap ones, 0 none. Shadows off = nothing receives them (no shader is rebuilt).
   const PERF_LEVELS = [
-    // 2026-12-24, the user: "cut the reflections to make the game snappy; that is where its fun is": no mirror pass (cft-post
-    // params.refl = 0), a little less resolution, shorter shadows drawn every third frame, fewer far models
-    { px: 1.25, shadowEvery: 3, shadowR: 105,   // 2026-12-16: shadows redrawn every other frame at full quality too; they were a third of the draws
-      post: 2, detailR: 28, treeR: 48, modelR: 110, modelShadowR: 28, pedK: 0.9, closeR: 55 },
-    // closeR: the modelled street furniture (5-8 thousand triangles apiece, about a million within 80 m: 2026-12-18 census)
-    { px: 1.1, shadowEvery: 3, shadowR: 95, post: 2, detailR: 24, treeR: 40, modelR: 95, modelShadowR: 22, pedK: 0.85, closeR: 45 },
-    { px: 1.0, shadowEvery: 3, shadowR: 85, post: 2, detailR: 20, treeR: 32, modelR: 80, modelShadowR: 16, pedK: 0.75, closeR: 36 },
-    { px: 0.85, shadowEvery: 4, shadowR: 75, post: 1, detailR: 12, treeR: 22, modelR: 65, modelShadowR: 10, pedK: 0.6, closeR: 26 },
-    { px: 0.7, shadowEvery: 5, shadowR: 60, post: 0, detailR: 0, treeR: 0, modelR: 50, modelShadowR: 0, pedK: 0.45, closeR: 18 },
+    { px: 1.25, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 105, shadowPx: 4096, k: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, detailR: 28, treeR: 44, treeN: 36, carR: 34, carN: 24, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1 },
+    { px: 1.1, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 95, shadowPx: 4096, k: 0.88, extraR: 95, nameR: 115, signR: 200, viewR: 900, detailR: 24, treeR: 34, treeN: 24, carR: 26, carN: 12, modelR: 95, modelShadowR: 22, modelLoR: 13, pedK: 0.85, carK: 1 },
+    { px: 1.0, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 16, modelLoR: 10, pedK: 0.75, carK: 0.9 },
+    { px: 0.85, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 9, modelLoR: 6, pedK: 0.55, carK: 0.75 },
+    { px: 0.72, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 0, modelLoR: 0, pedK: 0.45, carK: 0.6 },
+    { px: 0.6, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: false, shadowEvery: 0, shadowR: 0, shadowPx: 512, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
   ];
-  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
+  const GFX_PRESETS = { gorgeous: 0, pretty: 2, smooth: 3, potato: 5 };
+  // the switches in the panel: each overrides one part of the level; null / missing = as the preset
+  const GFX_SWITCH = {
+    res: { low: { px: 0.6 }, mid: { px: 0.85 }, high: { px: 1 }, max: { px: 1.5 } },
+    shadows: { off: { shadows: false }, on: L => (L.shadows ? {} : { shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024 }) },
+    glow: { off: { fxq: 0, bloom: false, post: 1 }, on: { fxq: 3, bloom: true, post: 2 } },
+    crowd: { few: { pedK: 0.3, carK: 0.4 }, some: { pedK: 0.6, carK: 0.75 }, busy: { pedK: 1, carK: 1.1 } },
+    detail: { near: { k: 0.35, extraR: 22, viewR: 280, detailR: 0, treeR: 0, treeN: 0 }, mid: { k: 0.7, extraR: 70, viewR: 520, detailR: 14, treeR: 18, treeN: 10 }, far: { k: 1.1, extraR: 125, viewR: 900, detailR: 28, treeR: 44, treeN: 36 } },
+  };
+  const glName = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } })();
+  // a graphics chip inside the processor: Intel (not the Arc A / B cards), AMD "Radeon(TM) Graphics" / Vega 3-11 / 600M-800M.
+  // `gpu` = ?igpu=1 pretends to be one (tests)
+  const integrated = n => /[?&]igpu=1/.test(location.search) || (/Intel/i.test(n) && !/Arc(\(TM\))? ?[AB]\d/i.test(n)) || /Radeon(\(TM\))? (R\d )?(Graphics|Vega \d+ Graphics|[678]\d0M)/i.test(n) || /Mali|Adreno|PowerVR/i.test(n);
+  const IGPU = integrated(glName);
+  const gfxSel = { preset: 'auto', sw: {} };
+  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, played: 0, drops: 0, ups: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
+  let recvOn = true, shadowPx = 0;
+  // Shadows off: every mesh stops receiving (one uniform per draw, the shaders stay). Meshes made later: lodT looks again.
+  function setReceive(on) {
+    recvOn = on;
+    scene.traverse(o => { if (!o.isMesh) return; if (!on && o.receiveShadow) { o.receiveShadow = false; o.userData.recv = true; } else if (on && o.userData.recv) { o.receiveShadow = true; o.userData.recv = false; } });
+  }
   function applyPerf(n) {
-    n = Math.max(MEDIUM ? 2 : 0, Math.min(PERF_LEVELS.length - 1, n));   // Medium never climbs above level 2
-    const L = PERF_LEVELS[n];
-    PERF.level = n;
-    Object.assign(PERF, { shadowR: L.shadowR, shadowEvery: L.shadowEvery, detailR: L.detailR, treeR: L.treeR, modelR: L.modelR, modelShadowR: L.modelShadowR, pedK: L.pedK, closeR: L.closeR });
-    const pr = Math.min(gov.dpr, LOW ? 1 : L.px);
+    n = Math.max(0, Math.min(PERF_LEVELS.length - 1, n));
+    const L = Object.assign({}, PERF_LEVELS[n]);
+    for (const k in gfxSel.sw) { const v = GFX_SWITCH[k] && GFX_SWITCH[k][gfxSel.sw[k]]; if (v) Object.assign(L, typeof v === 'function' ? v(L) : v); }
+    if (LOW) Object.assign(L, { shadows: false, treeR: 0, treeN: 0, detailR: 0, px: Math.min(1, L.px), carR: 0, carN: 0 });
+    L.bloom = L.bloom !== false;
+    const was = PERF.shadows;
+    Object.assign(PERF, L, { level: n });
+    const pr = Math.min(gov.dpr, L.px);
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
-    if (POST) POST.level = L.post;   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
+    if (POST) { POST.level = L.post; POST.bloomOn = L.bloom !== false; if (POST.setSamples) POST.setSamples(L.msaa); }   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
     life.max = Math.round((LOW ? TW.pedsLow : TW.peds) * L.pedK);
+    while (life.cars.length > Math.max(3, life.maxCars * L.carK + 2)) { const far = life.cars.reduce((a, c, i) => { const q = c.obj ? c.obj.position : c, d = Math.hypot(q.x - player.pos.x, q.z - player.pos.z); return d > a[0] ? [d, i] : a; }, [70, -1]); if (far[1] < 0) break; const c = life.cars.splice(far[1], 1)[0]; removeObj(c.obj); }
+    if (!LOW) {
+      if (L.shadowPx !== shadowPx && L.shadows) { shadowPx = L.shadowPx; const z = Math.min(SHADOW, shadowPx); if (sun.shadow.mapSize.x !== z) { sun.shadow.mapSize.set(z, z); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; } }
+      if (L.shadows !== was || L.shadows !== recvOn) setReceive(L.shadows);
+      if (L.shadows && !was) renderer.shadowMap.needsUpdate = true;
+    }
     for (const s of allSubs) s.cast = undefined;   // lodSub re-decides shadows with the new reach
-    lodT = 0;
+    lodT = 0; poolT = null;
     gov.since = 0;
+    if (W.onPerf) W.onPerf(n);
   }
   function perfTick(dt) {
     if (!(dt > 0) || dt > 0.5) return;   // pauses, tab switches
-    if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
     gov.ema += (dt - gov.ema) * 0.08;
-    gov.since += dt;
-    if (gov.pinned != null || gov.since < 3) return;
-    if (gov.ema > 1 / 52) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
-    if (gov.slow > 1.2 && PERF.level < PERF_LEVELS.length - 1) { gov.slow = 0; applyPerf(PERF.level + 1); }
-    else if (gov.fast > 8 && PERF.level > (MEDIUM ? 2 : 0)) { gov.fast = 0; applyPerf(PERF.level - 1); }
+    if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
+    gov.since += dt; gov.played += dt;
+    if (gov.pinned != null || gov.since < (gov.drops && gov.played < 25 ? 1.5 : 3)) return;
+    if (gov.ema > 1 / 50) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
+    if (gov.slow > (gov.played < 25 ? 0.8 : 1.2) && PERF.level < PERF_LEVELS.length - 1) {
+      gov.slow = 0; gov.drops++;
+      // far too slow: two steps at once, so a weak laptop gets there in a few seconds
+      applyPerf(PERF.level + (gov.ema > 1 / 28 && PERF.level < PERF_LEVELS.length - 2 ? 2 : 1));
+      if (W.onSlow) W.onSlow(PERF.level, gov.drops);
+    } else if (gov.fast > 8 * (1 + gov.ups) && PERF.level > 0) { gov.fast = 0; gov.ups++; applyPerf(PERF.level - 1); }   // each climb waits longer than the last: no see-saw
   }
-  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max }, PERF);
+  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max, preset: gfxSel.preset, sw: Object.assign({}, gfxSel.sw), igpu: IGPU, gpu: glName, low: LOW }, PERF);
   W.setPerf = n => { gov.pinned = n; if (n != null) applyPerf(n); };
+  W.isIntegrated = integrated;
+  W.perfTest = (dt, n) => { const o = gov.off, t = window.CFT_TEST; gov.off = false; window.CFT_TEST = Object.assign({}, t, { perf: true }); for (let i = 0; i < n; i++) perfTick(dt); gov.off = o; window.CFT_TEST = t; };   // tests: n frames that took dt
+  // The graphics panel's choice, applied at once: {preset: 'auto' | 'gorgeous' | 'pretty' | 'smooth' | 'potato', sw: {res, shadows,
+  // glow, crowd, detail}}. auto starts at the top (an integrated chip: at Smooth) and follows the frame rate.
+  W.setGfx = o => {
+    o = o || {};
+    if (o.sw) gfxSel.sw = Object.assign({}, o.sw);
+    const pre = o.preset || gfxSel.preset, moved = pre !== gfxSel.preset || !gfxSel.set;
+    gfxSel.preset = GFX_PRESETS[pre] != null ? pre : 'auto'; gfxSel.set = true;
+    if (gfxSel.preset === 'auto') { gov.pinned = null; if (moved) Object.assign(gov, { slow: 0, fast: 0, drops: 0, ups: 0, played: 0 }); applyPerf(moved ? (IGPU ? 3 : 0) : PERF.level); }
+    else { gov.pinned = GFX_PRESETS[gfxSel.preset]; applyPerf(gov.pinned); }
+    return W.perf();
+  };
   if (!LOW) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
   applyPerf(0);
   function draw(live) {
-    if (!LOW) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
+    updatePools();
+    if (!LOW && PERF.shadows) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
     if (live) { const now = performance.now(); if (gov.last) perfTick((now - gov.last) / 1000); gov.last = now; }
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
     if (body && body.userData.hair && !body.userData.model) {   // your own built figure's hair sways too (one figure: free)
       const now = performance.now(), u = body.userData; u.hst = u.hst || {};
       hairBend(u.hair, Math.min(0.1, u.hst.t ? (now - u.hst.t) / 1000 : 0.016)); u.hst.t = now;
     }
+    { const now = performance.now(); capeDraw(Math.min(0.05, capeT ? (now - capeT) / 1000 : 0.016)); capeT = now; }   // after the models' bones are set
     if (!POST) { renderer.render(scene, camera); return; }
     POST.render(scene, camera);
   }
@@ -8212,15 +8638,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!LOW && W.modelsOn() && Object.keys(W.crowdModels()).length) {
       for (const [seed, h] of [[7, 1], [11, 0.55]]) { try { people.push(add(W.realPerson(Object.assign(W.randomLook(seed), { h }), h < 1 ? 'kid' : null))); } catch (e) { /* no models */ } }
     }
-    const monNames = [...new Set(Object.values(MON_MODELS).flat())];
-    const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n]) && (!body || body.userData.model || !body.userData.modelId);
+    const monNames = [...new Set(Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k)).flatMap(k => MON_MODELS[k]))];
+    const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n] || monFailed.has(n)) && (!body || body.userData.model || !body.userData.modelId);
     return new Promise(resolve => {
       const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0 };
       const done = () => { for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
       const go = () => {
         info.wait = Math.round(performance.now() - t0);
         try {
-          for (const k of Object.keys(MON_MODELS)) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
+          for (const k of Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k))) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
           for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
           try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
           for (const o of extra || []) add(o);
@@ -8301,7 +8727,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;
       if (edge && !mk.edge) continue;
       if (edge) { sx *= lim / d; sz *= lim / d; }
-      const x = R + sx, y = R + sz, r = (mk.r || 5) * dpr * (edge ? 0.8 : 1);
+      const x = R + sx, y = R + sz, r = (mk.r || 5) * dpr * (edge ? (mk.letter ? 0.8 : 0.62) : 1);   // far shops and events: small on the rim, the mission letters (cft-ui placeBadges) sit over them
       if (edge && mk.letter) { // off the map: a little arrow points the way (GTA-style)
         const a = Math.atan2(sz, sx);
         g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(r + 6 * dpr, 0); g.lineTo(r - 1, -4.5 * dpr); g.lineTo(r - 1, 4.5 * dpr); g.closePath();
@@ -8369,6 +8795,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const [el, ev, fn, o] of listeners) el.removeEventListener(ev, fn, o);
     W.unlock();
     if (POST) POST.dispose();
+    if (CAPE) CAPE.dispose();
     if (GFX) GFX.dispose();   // also gives three.js its own light shaders back (a low-quality world may follow)
     try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* ignore */ }
     gen++;
