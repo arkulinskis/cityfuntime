@@ -962,7 +962,7 @@ function create(G, root) {
     const p = G.W.player.pos;
     let set = badgeSets.get(box); if (!set) badgeSets.set(box, set = new Map());
     const L = marks.map(m => { const [x, y] = o.project(m.x, m.z), edge = !o.inside(x, y), q = { m, x, y, ox: x, oy: y, edge, r: o.r * (m.on ? 1.28 : 1) }; if (edge) [q.x, q.y] = o.border(x, y); else if (o.stem) q.y -= q.r + o.stem; return q; });
-    for (let pass = 0; pass < 14; pass++) {
+    for (let pass = 0; pass < 60; pass++) {   // a dozen letters need about 30
       let moved = false;
       for (let i = 0; i < L.length; i++) {
         const a = L[i];

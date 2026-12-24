@@ -376,7 +376,7 @@ function attach(G, api) {
       go(m, v) { v.x0 = m.x; v.z0 = m.z; v.y0 = m.def.fly ? m.alt || m.def.fly : 0; sfx('whoosh'); if (v.K.hang) W.pop(m.x, m.obj.position.y + 2, m.z, 'UP...', '#ffffff', 0.7); },
       act(m, v, dt) {
         const K = v.K, q = v.q[0], hang = K.hang || 0, T0 = K.air || 0.5, tot = T0 + hang, k = Math.min(1, v.t / tot);
-        if (hang && v.t < tot - 0.38) { const a = lead(0.1), s = Math.min(1, dt * 3.2); q.x += (a.x - q.x) * s; q.z += (a.z - q.z) * s; lay(q); if (inside(q, P().x, P().z)) q.near = true; }
+        if (hang && v.t < tot - 0.45) { const a = lead(0.1), s = Math.min(1, dt * 3.2); q.x += (a.x - q.x) * s; q.z += (a.z - q.z) * s; lay(q); if (inside(q, P().x, P().z)) q.near = true; }
         const move = hang ? clamp(v.t / (tot - 0.2), 0, 1) : k, h = K.h || 2.4;
         m.x = v.x0 + (q.x - v.x0) * move; m.z = v.z0 + (q.z - v.z0) * move;
         const y = hang ? (v.t < tot - 0.2 ? h * Math.sin(Math.min(1, v.t / 0.35) * Math.PI / 2) : h * Math.pow((tot - v.t) / 0.2, 1)) : Math.sin(k * Math.PI) * h + v.y0 * (1 - k);

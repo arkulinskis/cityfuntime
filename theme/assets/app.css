@@ -1511,7 +1511,7 @@ anvil-dropzone { display: contents; }
 .cft-hbpick[hidden] { display: none; }
 .cft-hbpick > b { margin-right: 4px; white-space: nowrap; }
 .cft-hbpick button { display: grid; justify-items: center; gap: 1px; min-width: 46px; padding: 3px 5px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,.12); color: #fff; font-size: 1.15rem; line-height: 1; cursor: pointer; }
-.cft-hbpick button small { font: 700 .6rem/1.1 var(--font-body); opacity: .85; white-space: nowrap; }
+.cft-hbpick button small { font: 700 .7rem/1.1 var(--font-body); opacity: .85; white-space: nowrap; }
 .cft-hbpick button.on { background: #ffc21f; color: #1f1a3d; border-color: #fff; }
 .cft-aiming .cft-hb.sel { transform: translateY(-3px); }
 /* the wheel (2026-12-24, cft-aim.js): hold the middle mouse button, drag right for weapons, left for elements and tools */
@@ -1735,7 +1735,7 @@ anvil-dropzone { display: contents; }
 .cft-mb svg { position: absolute; width: calc(var(--r) * 1.1); height: calc(var(--r) * 1.1); left: 50%; top: 50%; margin: calc(var(--r) * -.55) 0 0 calc(var(--r) * -.55); transform: rotate(var(--a)) translateX(calc(var(--r) * 1.42)); fill: #ffc21f; stroke: #1f1a3d; stroke-width: 2.6; stroke-linejoin: round; overflow: visible; display: none; }
 .cft-mb.edge svg, .cft-mbs.big .cft-mb svg { display: block; }
 .cft-mb.act svg { fill: #fff; } .cft-mb.on svg { fill: #6b4eff; }
-.cft-mb small { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) translate(calc(var(--ax) * var(--r) * -2.1), calc(var(--ay) * var(--r) * -1.75)); white-space: nowrap; font: 800 .62rem/1 var(--font-body); padding: 2px 5px; border-radius: 999px; background: #1f1a3d; color: #fff; }
+.cft-mb small { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) translate(calc(var(--ax) * var(--r) * -2.1), calc(var(--ay) * var(--r) * -1.75)); white-space: nowrap; font: 800 .7rem/1 var(--font-body); padding: 2px 5px; border-radius: 999px; background: #1f1a3d; color: #fff; }
 .cft-mbs.big .cft-mb small { font-size: .74rem; padding: 3px 6px; }
 .cft-mb small:empty { display: none; }
 button.cft-mb { cursor: pointer; pointer-events: auto; }
@@ -1756,7 +1756,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-path b { font: 800 .72rem/1 var(--font-body); color: #fff; }
 .cft-path.p-straight { color: #5fd6ff; } .cft-path.p-lobbed { color: #ffb84d; } .cft-path.p-spread { color: #ff8ad8; } .cft-path.p-returns { color: #6ff09a; }
 .cft-hb > .cft-path { position: absolute; right: -7px; top: -8px; padding: 2px 4px; border: 1.5px solid #fff; } .cft-hb > .cft-path svg { width: 18px; height: 12px; }
-.cft-hbpick .cft-path { padding: 2px 5px; } .cft-hbpick .cft-path b { font-size: .6rem; }
+.cft-hbpick .cft-path { padding: 2px 5px; } .cft-hbpick .cft-path b { font-size: .7rem; }
 .cft-wh-i > .cft-path { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 2px 4px; border: 1.5px solid #fff; } .cft-wh-i > .cft-path svg { width: 17px; height: 11px; }
 .cft-wh-name small { display: inline-flex; align-items: center; gap: 5px; opacity: 1; } .cft-wh-name .cft-path { padding: 0; }
 /* graphics panel (2026-12-24): the ✨ button by the map, presets + switches in the bottom of the picture so the city stays in view */

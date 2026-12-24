@@ -65,7 +65,7 @@ window.__movesOut = []; window.__movesDone = false;
           else if (K.t === 'wall' && run === 'away') { const v = m.mv; if (v && v.wall) { const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); pp.x = v.x0 + fx * 6 - fz * v.off; pp.z = v.z0 + fz * 6 + fx * v.off; } }   // through the hole
           else if (run === 'still') { if (K.t !== 'leap' || t < 20) { pp.x = sp.x; pp.z = sp.z; } }
           else { // walk well clear of every shape, as a player would
-            if (K.hang) { pp.x += 7 / 30; if (M.waves.length) pp.y = W.standAt(pp.x, pp.z) + 1.3; sim(1); saw = 1; low = Math.min(low, F.hp()); if (!m.mv && !M.waves.length && t > 5) break; continue; }   // it hangs over you: keep running, jump its wave
+            if (K.hang) { pp.x += D.WALK.walk / 30; if (M.waves.length) pp.y = W.standAt(pp.x, pp.z) + 1.3; sim(1); saw = 1; low = Math.min(low, F.hp()); if (!m.mv && !M.waves.length && t > 5) break; continue; }   // it hangs over you: keep running, jump its wave
             const q = M.teles.find(q => M.inside(q, pp.x, pp.z, 1.2));
             if (M.waves.length || K.t === 'stamp') { pp.x = sp.x + 30; pp.z = sp.z + 30; }
             else if (q || K.t === 'spin') { const an = Math.atan2(pp.z - m.z, pp.x - m.x) + 1.57; pp.x += Math.cos(an) * 12; pp.z += Math.sin(an) * 12; }   // aside, not down the lane
