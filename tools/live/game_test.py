@@ -180,12 +180,20 @@ LONG = (
 )
 
 # Combat: the 15 monster types in a row, a metro guardian, a fight with the health and foe bars, loot gear on you.
+# the bigger figment models load only when they can turn up (cft-fun canSpawn): ask for all of them, wait
+ALL_FIGMENTS = [{"eval": "Object.keys(CFT_DATA.MONSTERS).forEach(k => window.__cft.W.needMonster(k))"},
+                {"waitFor": "Object.keys(CFT_DATA.MONSTERS).every(k => window.__cft.W.monsterReady(k))", "timeout": 60000}]
 MONSTERS = (
-    scene("c1-lineup", "s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11; const home = G.homeSpot(); const q = W.randomWalkSpot(home.x, home.z, 150, 260, (x, z, sg) => sg.car && sg.w >= 11) || W.nearestWalk(home.x, home.z, 200); W.teleport(q.x, q.z, q.yaw);"
+    ALL_FIGMENTS
+    + scene("c1-lineup", "s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11; const home = G.homeSpot(); const q = W.randomWalkSpot(home.x, home.z, 150, 260, (x, z, sg) => sg.car && sg.w >= 11) || W.nearestWalk(home.x, home.z, 200); W.teleport(q.x, q.z, q.yaw);"
           "G.stepSim(200); W.cam.pitch = 0.12; W.cam.dist = W.cam.cur = 3; const f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) };"
-          "Object.keys(G.D.MONSTERS).forEach((k, i) => { const row = i < 8 ? 0 : 1, col = (i < 8 ? i - 3.5 : i - 11) * 2.1, dd = 9 + row * 4.5; const m = G.fun.spawnMonster(k, p.x + f.x * dd + f.z * col, p.z + f.z * dd - f.x * col, { event: 600, aggro: 0, lvl: 1 }); m.obj.rotation.y = W.cam.yaw; m.wanderA = 0; });"
-          "W.avatar.visible = false;", 2, 1500)
-    + scene("c2-guardian", "for (const m of G.fun.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); const mt = W.places.filter(x => x.kind === 'metro' && !x.virtual && !G.fun.metroOpen(x)).sort((a, b) => Math.hypot(a.pin.x - p.x, a.pin.z - p.z) - Math.hypot(b.pin.x - p.x, b.pin.z - p.z))[0];"
+          "window.__line = (ks, per, gap, d0) => { G.rt.slowmo = 0; G.stepSim(2); for (const m of F.monsters.slice()) F.removeMonster(m); const f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) }; ks.forEach((k, i) => { const row = Math.floor(i / per), col = (i % per - (per - 1) / 2) * gap, dd = d0 + row * 3.6; const m = F.spawnMonster(k, p.x + f.x * dd - f.z * col, p.z + f.z * dd + f.x * col, { event: 600, aggro: 0, lvl: 1 }); if (m) { m.obj.rotation.y = W.cam.yaw + Math.PI + 0.35; m.wanderA = 0; m.mcd = 99; } }); G.stepSim(3); W.avatar.visible = false; G.rt.slowmo = 60; G.rt.slowK = 0.002; };"
+          "window.__line(Object.keys(G.D.MONSTERS), 9, 2.2, 9);"
+          "W.avatar.visible = false;", 0, 900)
+    + scene("c1b-new-a", "W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = 2; window.__line(['pothole', 'jelly', 'meter', 'hermit'], 4, 3.2, 6.5);", 0, 900)
+    + scene("c1c-new-b", "window.__line(['squeeze', 'stairs', 'stoplight', 'plow'], 4, 3.9, 8);", 0, 900)
+    + scene("c1d-classics", "window.__line(['cone', 'bin', 'cart', 'tomato', 'wifi', 'rat', 'spider', 'goose'], 8, 2.1, 7.5);", 0, 900)
+    + scene("c2-guardian", "G.rt.slowmo = 0; for (const m of G.fun.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); const mt = W.places.filter(x => x.kind === 'metro' && !x.virtual && !G.fun.metroOpen(x)).sort((a, b) => Math.hypot(a.pin.x - p.x, a.pin.z - p.z) - Math.hypot(b.pin.x - p.x, b.pin.z - p.z))[0];"
             "if (mt) { const w = W.nearestWalk(mt.pin.x + 14, mt.pin.z + 6, 30) || { x: mt.pin.x + 14, z: mt.pin.z }; W.teleport(w.x, w.z); window.CFT_TEST.calm = false; for (let i = 0; i < 20 && !G.fun.guards.has(mt.id); i++) G.stepSim(15); window.CFT_TEST.calm = true; const g = G.fun.guards.get(mt.id); if (g) { g.aggro = 0; look(g.x, g.z, 9, 0.18); } }", 3, 1500)
     + scene("c3-fight", "for (const m of G.fun.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); W.avatar.visible = true; const f = { x: -Math.sin(W.player.face), z: -Math.cos(W.player.face) };"
             "for (let i = 0; i < 3; i++) G.fun.spawnMonster('gargoyle', p.x + f.x * (3 + i) + f.z * (i - 1) * 1.5, p.z + f.z * (3 + i) - f.x * (i - 1) * 1.5, { event: 300, champ: true }); G.fun.hurt(45);"
@@ -390,6 +398,15 @@ FIGHTSHOTS = (
     + scene("f5-wave", FIGHT_PRE + "at('worm', 8, 'wormwave', 40); hold();", 0)
     + scene("f6-star", FIGHT_PRE + "at('spider', 5, 'legs', 24); hold();", 0)
     + scene("f7-bombs", FIGHT_PRE + "at('bin', 10, 'trash', 34); hold();", 0)
+    # 2026-12-24, the new figments and the four newer kinds of attack
+    + ALL_FIGMENTS
+    + scene("n1-mind-the-gap", FIGHT_PRE + "at('stairs', 9, 'mindgap', 48); hold();", 0, 2500)
+    + scene("n2-closing-ring", FIGHT_PRE + "at('squeeze', 7, 'bigsqueeze', 38); hold();", 0)
+    + scene("n3-crack-chase", FIGHT_PRE + "at('pothole', 8, 'crackchain', 24); for (let i = 0; i < 26; i++) { p.x += fz * 0.16; p.z -= fx * 0.16; G.stepSim(1); } hold();", 0)
+    + scene("n4-red-light", FIGHT_PRE + "at('stoplight', 7, 'redlight', 42); hold();", 0)
+    + scene("n5-snow-wall", FIGHT_PRE + "at('plow', 11, 'snowwall', 46); hold();", 0)
+    + scene("n6-meter-cross", FIGHT_PRE + "at('meter', 5, 'crosscut', 22); hold();", 0)
+    + scene("n7-crowd", FIGHT_PRE + "['pothole', 'jelly', 'meter', 'hermit', 'squeeze', 'cone', 'rat'].forEach((k, i) => { const m = F.spawnMonster(k, p.x + fx * 6 + i * 0.1, p.z + fz * 6, { hp: 9999 }); m.aggro = 999; m.mcd = 99; }); G.stepSim(150); hold();", 0)
     + scene("f8-side-jump", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(Math.cos(yw), -Math.sin(yw), 1, false); G.stepSim(7); W.cam.yaw = yw; hold();", 0)
     + scene("f9-low-roll", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(-Math.cos(yw), Math.sin(yw), -1, true); G.stepSim(6); W.cam.yaw = yw; hold();", 0)
     + scene("g1-wheel", FIGHT_PRE + "W.cam.pitch = 0.2; for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_pan', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.setAim(false); A.wheel(true); const it = A.wheelTest.items().find(i => i.kind === 'gun'); W.lookHook(it.x, it.y);", 0)

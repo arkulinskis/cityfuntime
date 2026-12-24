@@ -5211,7 +5211,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // kind: slime | bin | cone | sock | pigeon | goose | blob (the big purple boss) | rat | raccoon | wisp | cart | spider | worm | gargoyle | brute. W.animateMonster(g, dt, speed) moves it.
   const eye = (m, x, y, z, r) => { m.add(SPHERE, 0xffffff, x, y, z, 0, 0, 0, r, r, r); m.add(SPHERE, 0x111111, x, y, z - r * 0.36, 0, 0, 0, r * 0.5, r * 0.5, r * 0.4); };
   const slimeMat = GFX ? GFX.pbr({ transparent: true, opacity: 0.86, rough: 0.15 }) : new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.86 });
-  W.monster = function (kind) {
+  W.monster = function (as) {
+    const g0 = builtOrModel(STAND_IN[as] && !MON_MODELS[as].some(n => monSrc[n]) ? STAND_IN[as] : as);
+    g0.userData.mkind = as;
+    return g0;
+  };
+  function builtOrModel(kind) {
     const g = new THREE.Group(), body = new THREE.Group(), m = new Merge();
     g.add(body);
     let mat = MAT.vc, h = 1, lid = null, wings = null;
@@ -5384,7 +5389,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     body.add(mesh);
     g.userData = { kind: 'monster', mkind: kind, body, lid, wings, phase: Math.random() * 6, h, hurt: 0 };
     return g;
-  };
+  }
   // ---- figment models (2026-11-19 graphics overhaul): Quaternius "Ultimate Monsters" (CC0), packed by tools/monster_models.py
   // into theme/assets/mon-*.glb. MON_MODELS = monster kind -> model files (one picked at random); MON_H = height in metres.
   // Kinds not listed (bin, cone, cart, tomato, wifi, rat, spider, goose) keep their built models: they are jokes about
@@ -5392,8 +5397,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // figment is the built one. W.animateMonster plays the clips: idle / walk / run, the attack while it winds up
   // (userData.act = 'wind', set by cft-fun), a flinch when hurt.
   const MON_MODELS = { slime: ['greenblob', 'pinkblob', 'spikyblob'], blob: ['spikyblob'], sock: ['ghost'], wisp: ['ghostskull'], pigeon: ['fatpigeon'],
-    gull: ['pigeon'], raccoon: ['ninja'], worm: ['fish'], gargoyle: ['bluedemon'], brute: ['orc'], spitter: ['alien'] };
-  const MON_H = { greenblob: 1.05, pinkblob: 1.05, spikyblob: 1.15, fatpigeon: 1.5, ghost: 1.55, ghostskull: 1.6, pigeon: 1.25, ninja: 1.75, fish: 1.85, bluedemon: 2.0, orc: 2.15, alien: 1.6 };
+    gull: ['pigeon'], raccoon: ['ninja'], worm: ['fish'], gargoyle: ['bluedemon'], brute: ['orc'], spitter: ['alien'],
+    // our own, sculpted in Blender by tools/figment_models.py (2026-12-24): the old boxes remade, then the city's absurdities
+    cone: ['cone'], bin: ['bin'], cart: ['cart'], tomato: ['tomato'], wifi: ['wifi'], rat: ['rat'], spider: ['spider'], goose: ['goose'],
+    pothole: ['pothole'], jelly: ['jelly'], meter: ['meter'], hermit: ['hermit'], squeeze: ['squeeze'], stairs: ['stairs'], stoplight: ['stoplight'], plow: ['plow'] };
+  // loaded only when somebody asks (W.needMonster, from cft-fun canSpawn by your level); the rest load after the start
+  const MON_LAZY = new Set(['hermit', 'squeeze', 'stairs', 'stoplight', 'plow']);
+  // until a new kind's model is in (or without models) it borrows an old built body
+  const STAND_IN = { pothole: 'slime', jelly: 'wisp', meter: 'cone', hermit: 'cart', squeeze: 'wifi', stairs: 'cart', stoplight: 'brute', plow: 'brute' };
+  const MON_H = { greenblob: 1.05, pinkblob: 1.05, spikyblob: 1.15, fatpigeon: 1.5, ghost: 1.55, ghostskull: 1.6, pigeon: 1.25, ninja: 1.75, fish: 1.85, bluedemon: 2.0, orc: 2.15, alien: 1.6,
+    cone: 1.3, bin: 1.4, cart: 1.65, tomato: 1.35, wifi: 1.8, rat: 1.0, spider: 1.15, goose: 1.75, pothole: 1.35, jelly: 1.9, meter: 2.1, hermit: 2.1, squeeze: 1.7, stairs: 1.65, stoplight: 2.5, plow: 2.3 };
   const monSrc = {};
   W.monModels = monSrc;
   // Street furniture from Blender (tools/prop_models.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
@@ -5525,27 +5538,50 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function loadMonsters() {
     if (!THREE.GLTFLoader || !THREE.SkeletonUtils || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
-    const loader = new THREE.GLTFLoader();
-    const names = [...new Set(Object.values(MON_MODELS).flat())];
-    names.forEach(name => loader.load('_/theme/mon-' + name + '.glb?v=2', gl => {
+    monLoader = new THREE.GLTFLoader();
+    for (const k of Object.keys(MON_MODELS)) if (!MON_LAZY.has(k)) for (const n of MON_MODELS[k]) loadMon(n, false);
+    for (const k of monWanted) W.needMonster(k);
+  }
+  // one at a time, small ones first in line; an asked-for one jumps the queue
+  let monLoader = null; const monQ = [], monAsked = new Set(), monWanted = new Set(), monFailed = new Set(); let monBusy = 0;
+  function loadMon(name, first) { if (monAsked.has(name)) return; monAsked.add(name); if (first) monQ.unshift(name); else monQ.push(name); nextMon(); }
+  W.needMonster = kind => { const l = MON_MODELS[kind]; if (!l || (l.every(n => monAsked.has(n)))) return; if (!monLoader) { monWanted.add(kind); return; } for (const n of l) loadMon(n, true); };
+  // true when its model is in, or when it will never come (no models, failed): then the stand-in is all there is
+  W.monsterReady = kind => !STAND_IN[kind] || !monLoader || MON_MODELS[kind].some(n => monSrc[n] || monFailed.has(n));
+  let noGlow = null;
+  // The glow map is added on top of the material's emissive colour (which stays free for the white hit flash, W.hitFlash)
+  const glowFix = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n totalEmissiveRadiance += texture2D( emissiveMap, vUv ).rgb * 1.7;\n#endif'); };
+  function nextMon() {
+    if (monBusy >= 4 || !monQ.length || destroyed) return;
+    const name = monQ.shift(); monBusy++;
+    const over = () => { monBusy--; nextMon(); };
+    monLoader.load('_/theme/mon-' + name + '.glb?v=3', gl => {
       if (destroyed) return;
-      const sc = gl.scene;
+      const sc = gl.scene, texs = [];
       sc.traverse(o => {
         if (!o.isMesh) return;
         o.castShadow = !LOW; o.frustumCulled = false;   // skinned: the bind-pose bounds lag behind the animation
-        // since 2026-11-27 each model carries a Blender-baked colour map + normal map + roughness (tools/monster_render.py)
-        const old = o.material, map = old.map, normalMap = old.normalMap || null;
-        if (map) { map.encoding = THREE.LinearEncoding; map.anisotropy = 4; map.needsUpdate = true; }   // this game draws in display colours
-        o.material = GFX ? new THREE.MeshStandardMaterial({ map, normalMap, roughness: normalMap ? old.roughness : 0.5, metalness: 0, envMapIntensity: 0.6, side: old.side })
-          : new THREE.MeshLambertMaterial({ map, side: old.side });
+        // since 2026-11-27 each model carries a Blender-baked colour map + normal map + roughness (tools/monster_render.py);
+        // our own (tools/figment_kit.py) also a roughness + metal map and a glow map
+        const old = o.material, map = old.map, normalMap = old.normalMap || null, orm = old.metalnessMap || null;
+        let glow = old.emissiveMap || null;
+        if (orm && !glow) glow = noGlow || (noGlow = Object.assign(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1), { needsUpdate: true }));   // so all of ours share one shader
+        for (const t of [map, glow]) if (t && t !== noGlow) { t.encoding = THREE.LinearEncoding; t.anisotropy = 4; t.needsUpdate = true; }   // this game draws in display colours
+        o.material = GFX ? new THREE.MeshStandardMaterial(Object.assign({ map, normalMap, roughness: orm ? 1 : normalMap ? old.roughness : 0.5, metalness: orm ? 1 : 0, envMapIntensity: orm ? 0.9 : 0.6, side: orm ? THREE.FrontSide : old.side }, orm ? { roughnessMap: orm, metalnessMap: orm, emissiveMap: glow } : {}))
+          : new THREE.MeshLambertMaterial(Object.assign({ map, side: orm ? THREE.FrontSide : old.side }, orm ? { emissiveMap: glow } : {}));
+        if (orm) { o.material.onBeforeCompile = glowFix; o.material.customProgramCacheKey = () => 'cft-figment-glow'; }
+        texs.push(map, normalMap, orm, glow);
         old.dispose();
       });
       const box = new THREE.Box3().setFromObject(sc);
       const clip = n => gl.animations.find(a => a.name === n) || null;
       const any = (...ns) => { for (const n of ns) { const c = clip(n); if (c) return c; } return null; };
-      monSrc[name] = { scene: sc, h0: Math.max(0.2, box.max.y - box.min.y), y0: box.min.y,
+      const rec = { scene: sc, h0: Math.max(0.2, box.max.y - box.min.y), y0: box.min.y,
         clips: { idle: any('Idle', 'Flying_Idle'), walk: any('Walk', 'Flying_Idle'), run: any('Run', 'Fast_Flying', 'Walk'), atk: any('Punch', 'Bite_Front', 'Headbutt', 'Weapon'), hit: any('HitReact', 'HitRecieve') } };
-    }, undefined, () => { /* a missing model: that figment stays the built one */ }));
+      // its pictures go to the graphics card one per breath, not all in the frame it first appears
+      const up = () => { if (destroyed) return; const t = texs.shift(); if (t) { try { renderer.initTexture(t); } catch (e) { /* the first draw does it */ } setTimeout(up, 40); return; } monSrc[name] = rec; over(); };
+      up();
+    }, undefined, () => { monFailed.add(name); over(); /* a missing model: that figment stays the built one */ });
   }
   function monModel(kind) {
     const list = (MON_MODELS[kind] || []).filter(n => monSrc[n]);
@@ -5557,9 +5593,21 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const mixer = new THREE.AnimationMixer(obj), acts = {};
     for (const c in src.clips) if (src.clips[c]) { acts[c] = mixer.clipAction(src.clips[c]); if (c === 'atk' || c === 'hit') { acts[c].setLoop(THREE.LoopOnce, 1); acts[c].clampWhenFinished = true; } }
     const mm = { obj, mixer, acts, cur: null, h, name };
+    if (kind === 'stoplight') mm.lamps = lampsFor(obj);
     playMon(mm, 'idle', 0);
     mixer.update(Math.random() * 2);
     return mm;
+  }
+  // the Stoplight Cyclops' three eyes: u.lamp (0 red, 1 amber, 2 green; set by cft-moves) says what it is about to do
+  const LAMP_C = [0xff2a1f, 0xffb300, 0x2bff6a]; let lampTex = null, lampMats = null;
+  function lampsFor(obj) {
+    const head = obj.getObjectByName('head'); if (!head) return null;
+    if (!lampTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d'), gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.32, 'rgba(255,255,255,.85)'); gr.addColorStop(0.42, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+      lampTex = new THREE.CanvasTexture(c); lampMats = LAMP_C.map(q => new THREE.SpriteMaterial({ map: lampTex, color: q, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    }
+    return lampMats.map((mt, i) => { const s = new THREE.Sprite(mt); s.position.set(0, 0.78 - i * 0.35, 0.37); s.scale.setScalar(0.62); s.visible = false; head.add(s); return s; });
   }
   function playMon(mm, c, fade) {
     const a = mm.acts[c] || mm.acts.idle;
@@ -5576,6 +5624,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     u.phase += dt * (3 + speed * 1.6);
     if (u.model) {
       const mm = u.model, A = mm.acts;
+      if (mm.lamps) { const on = u.lamp != null ? u.lamp : Math.floor(u.phase * 0.12) % 3; mm.lamps.forEach((l, i) => { l.visible = i === on; if (i === on) l.scale.setScalar(u.lamp != null ? 0.85 + 0.2 * Math.sin(u.phase * 5) : 0.5); }); }
       const want = u.hurt > 0 && A.hit ? 'hit' : u.act === 'wind' && A.atk ? 'atk' : speed > 4.2 ? 'run' : speed > 0.25 ? 'walk' : 'idle';
       playMon(mm, want, 0.18);
       const loco = want === 'walk' || want === 'run';
@@ -7939,15 +7988,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!LOW && W.modelsOn() && Object.keys(W.crowdModels()).length) {
       for (const [seed, h] of [[7, 1], [11, 0.55]]) { try { people.push(add(W.realPerson(Object.assign(W.randomLook(seed), { h }), h < 1 ? 'kid' : null))); } catch (e) { /* no models */ } }
     }
-    const monNames = [...new Set(Object.values(MON_MODELS).flat())];
-    const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n]) && (!body || body.userData.model || !body.userData.modelId);
+    const monNames = [...new Set(Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k)).flatMap(k => MON_MODELS[k]))];
+    const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n] || monFailed.has(n)) && (!body || body.userData.model || !body.userData.modelId);
     return new Promise(resolve => {
       const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0 };
       const done = () => { for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
       const go = () => {
         info.wait = Math.round(performance.now() - t0);
         try {
-          for (const k of Object.keys(MON_MODELS)) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
+          for (const k of Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k))) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
           for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
           try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
           for (const o of extra || []) add(o);

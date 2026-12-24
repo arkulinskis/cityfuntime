@@ -298,7 +298,7 @@ function attach(G, api) {
     const F = G.fun, o = OUT[pl.kind];
     if (!F) return;
     const h = save().clock, night = h >= 21.5 || h < 5;
-    const kinds = Object.keys(D.MONSTERS).filter(k => D.MONSTERS[k].w > 0 && !D.MONSTERS[k].boss && (night || !D.MONSTERS[k].night));
+    const kinds = Object.keys(D.MONSTERS).filter(k => !D.MONSTERS[k].boss && F.canSpawn(k, night));
     const n = TO.packMin + Math.min(TO.packMax - TO.packMin, Math.floor(G.level() / 3)), mons = [];
     const home = { x: pl.pin.x, z: pl.pin.z };
     for (let i = 0; i < n; i++) {

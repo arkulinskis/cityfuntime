@@ -357,7 +357,16 @@ function attach(G, api) {
     const gear = clamp((w.dmg + (w.add || 0)) * (1 + (G.rpg ? G.rpg.bonus('dmg') : 0)) / (D.SLAP.dmg + (D.SLAP.add || 0)), 1, 40);
     return D.calc.scale(L, lvl || L, gear, F.maxHp(), F.armor());   // the formula lives in cft-content.js (the Balance wiki shows it)
   };
+  // who can turn up now: by night / day, your level (def.lvl), and only once its model is in (the big ones load when you get
+  // near their level, so they never pop in as a stand-in or cost a new player a download)
+  F.canSpawn = function (k, night) {
+    const b = D.MONSTERS[k], L = G.level();
+    if (!b || !(b.w > 0) || (b.night && !night)) return false;
+    if (b.lvl && L + 1 >= b.lvl && W.needMonster) W.needMonster(k);
+    return (!b.lvl || L >= b.lvl) && (!W.monsterReady || W.monsterReady(k));
+  };
   function spawnMonster(kind, x, z, o) {
+    if (W.needMonster) W.needMonster(kind);
     const base = D.MONSTERS[kind];
     if (!base) return null;
     o = o || {};
@@ -370,7 +379,7 @@ function attach(G, api) {
     const hp = (o.hp || def.hp) * sc.hp * (o.champ ? TM.champHp : 1);
     const atk = (def.atk || 6) * sc.atk * (o.champ ? TM.champAtk : 1) * (o.atkMul || 1);
     const m = Object.assign({ kind, obj, x, z, carry: 0, state: 'idle', t: 0, stun: 0, kx: 0, kz: 0, grab: 0, wanderA: Math.random() * 6.28,
-      r: (kind === 'blob' ? 1.6 : kind === 'brute' || kind === 'worm' ? 0.85 : 0.6) * size, born: G.rt.t, say: 2 + Math.random() * 6 }, o,
+      r: (def.r || (kind === 'blob' ? 1.6 : kind === 'brute' || kind === 'worm' ? 0.85 : 0.6)) * size, born: G.rt.t, say: 2 + Math.random() * 6 }, o,
       { def, hp, mhp: hp, atk, atkK: sc.atk, lvl, xpv: D.calc.xpFor(def, lvl, o.champ) });
     place(obj, x, z, Math.random() * 6.28);
     W.scene.add(obj);
@@ -510,7 +519,7 @@ function attach(G, api) {
       if ((wild < want || gull || (asked0 && close < 2)) && !quiet()) {
         const sp = W.randomWalkSpot(p.x, p.z, 30, 85, (x, z) => Math.hypot(x - home.x, z - home.z) > (night || asked0 || gull ? 25 : 90));
         if (sp) {
-          const pool = Object.keys(D.MONSTERS).filter(k => D.MONSTERS[k].w > 0 && (night || !D.MONSTERS[k].night) && (G.allow('shooters') || !(D.MONSTERS[k].ranged || D.MONSTERS[k].fly)));
+          const pool = Object.keys(D.MONSTERS).filter(k => F.canSpawn(k, night) && (G.allow('shooters') || !(D.MONSTERS[k].ranged || D.MONSTERS[k].fly)));
           let tot = 0; for (const k of pool) tot += D.MONSTERS[k].w;
           let r = Math.random() * tot, kind = pool[0];
           for (const k of pool) { if (r < D.MONSTERS[k].w) { kind = k; break; } r -= D.MONSTERS[k].w; }
@@ -578,7 +587,7 @@ function attach(G, api) {
           teleTick(m);
           if (m.wind <= 0) { strike(m); if (!F.monsters.includes(m)) continue; }
         } else if (m.recover > 0) { m.recover -= dt; sp = def.speed * 0.25; walk(m, p.x, p.z, sp, dt, m.r); }
-        else if (G.moves && d < m.r + 6.5 && !(window.CFT_TEST && !window.CFT_TEST.moves) && G.moves.crowded(m)) sp = G.moves.orbit(m, d, dt);   // others are attacking: circle, wait for a turn
+        else if (G.moves && d < m.r + 9 && !(window.CFT_TEST && !window.CFT_TEST.moves) && (G.moves.full(m, d) || (d < m.r + 6.5 && G.moves.crowded(m)))) sp = G.moves.orbit(m, d, dt);   // others are attacking: circle, wait for a turn
         else {
           sp = def.speed;
           if (d > m.r + CB.reach * 0.7) walk(m, p.x, p.z, sp, dt, m.r);
@@ -594,7 +603,27 @@ function attach(G, api) {
       if (!iceT) W.animateMonster(m.obj, dt, sp);
       if (m.mv && !iceT) G.moves.pose(m, dt);
       m.say -= dt;
-      if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.MONSTER_LINES), 1.8); }
+      if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.KIND_LINES[m.kind] || D.MONSTER_LINES), 1.8); }
+    }
+    spread(dt);
+  }
+  // They keep a little air between each other (2026-12-24: "they pile up into one blob"): neighbours push apart, the bigger
+  // one moves less. Not the ones in the middle of an attack, a knock-back or a guard post.
+  function spread(dt) {
+    if (!dt || (window.CFT_TEST && !window.CFT_TEST.moves)) return;
+    const p = P(), L = F.monsters.filter(m => !m.dead && !m.hidden && Math.abs(m.x - p.x) < 40 && Math.abs(m.z - p.z) < 40), air = D.MOVES.space;
+    const still = m => m.guard || (m.mv && m.mv.phase === 'act') || Math.abs(m.kx) + Math.abs(m.kz) > 1;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j], want = a.r + b.r + air; let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d >= want) continue;
+      if (d < 0.05) { const q = i * 2.4; dx = Math.cos(q); dz = Math.sin(q); d = 1; }
+      const push = Math.min(want - d, 1.5) * Math.min(1, dt * 5), ka = still(a) ? 0 : still(b) ? 1 : b.r / (a.r + b.r), kb = still(b) ? 0 : still(a) ? 1 : a.r / (a.r + b.r);
+      for (const [m, k] of [[a, -ka], [b, kb]]) {
+        if (!k) continue;
+        const e = { x: m.x + dx / d * push * k, z: m.z + dz / d * push * k };
+        if (!m.def.fly) W.collide(e, m.r);
+        m.x = e.x; m.z = e.z; m.obj.position.x = e.x; m.obj.position.z = e.z; if (!m.def.fly && !(m.mv && m.mv.y > 0)) m.obj.position.y = W.standAt(e.x, e.z);
+      }
     }
   }
   // ---- the wind-up: a red ❗ over its head and a ring on the ground that shrinks to its reach as the strike lands

@@ -1122,7 +1122,7 @@ D.MONSTER_LOCAL = {
   brute: ['Brick Brute', 'Masonry Brute', 'Rubble Brute', 'Wall Brute'],
 };
 // metro guardians: a big monster at every station entrance; beat it and the station joins your metro network
-D.GUARDIANS = { brute: 'Turnstile Titan', worm: 'Tunnel Wyrm', gargoyle: 'Platform Gargoyle', cart: 'Rush-Hour Juggernaut', spider: 'Escalator Weaver' };
+D.GUARDIANS = { stairs: 'Out-of-Order Escalapede', stoplight: 'Signal-Failure Cyclops', brute: 'Turnstile Titan', worm: 'Tunnel Wyrm', gargoyle: 'Platform Gargoyle', cart: 'Rush-Hour Juggernaut', spider: 'Escalator Weaver' };
 // what passers-by say when you fight things they can't see (kindly)
 D.STATIC_LINES = ['Nice shadow-boxing!', 'Ooh, karate?', 'Rough day? Me too.', 'You good? ...You got this.', 'Is that a new workout?', 'Whatever it is, you won.'];
 D.MONSTER_LINES = ['Blorp!', 'Grrr!', 'Mine! MINE!', 'Coins... coooins...', 'Boo!', 'Nom nom nom', 'Rawr (small)', 'Gimme!'];
@@ -1370,7 +1370,8 @@ D.RPG = {
   ],
   // named rare monsters (a silver name tag): tougher, worth a lot, guaranteed Rare loot
   RARES: [{ kind: 'bin', n: 'Gutterbeard the Bin King' }, { kind: 'slime', n: 'Countess Slimeula' }, { kind: 'cone', n: 'Sir Conesworth III' },
-    { kind: 'sock', n: 'The Odd Sock' }, { kind: 'slime', n: 'Wobblor the Unwobbled' }, { kind: 'pigeon', n: 'Big Kevin' }, { kind: 'bin', n: 'Lady Recyclia' }, { kind: 'cone', n: 'Detour Dave' }],
+    { kind: 'sock', n: 'The Odd Sock' }, { kind: 'slime', n: 'Wobblor the Unwobbled' }, { kind: 'pigeon', n: 'Big Kevin' }, { kind: 'bin', n: 'Lady Recyclia' }, { kind: 'cone', n: 'Detour Dave' },
+    { kind: 'meter', n: 'Sergeant Overdue' }, { kind: 'jelly', n: 'Bag Full of Other Bags' }, { kind: 'pothole', n: 'The One They Never Fix' }, { kind: 'hermit', n: 'Frank Furter' }],
   // achievements: k = what is counted (a counter, or a special: level, streets, blocks, missions, worth, biz, turfs, married, kids,
   // friends, sweet, sets, exalted, capstone, rarenames, legendary), n = how many, pts, title (optional)
   ACH: [
@@ -1675,6 +1676,42 @@ Object.assign(D.MONSTER_LOCAL, {
 });
 D.MONSTER_LINES.push('Ptoo!', 'Incoming!', 'One bar of signal...', 'SKRAAA!', 'Catch!');
 
+// ---- the city's own absurdities (2026-12-24, modelled in tools/figment_models.py). lvl = your level before they turn up;
+// r = how wide they are (metres, before size). Their attacks are in D.MOVES.
+Object.assign(D.MONSTERS, {
+  pothole: { n: 'Pothole chomper', e: '🕳️', hp: 4, speed: 3.6, atk: 8, steal: [0, 0], coins: [5, 8], xp: 26, w: 6, r: 0.85, weak: { water: 1.4, fire: 0.7, stomp: 1.4, earth: 0.6, volt: 1.2 } },
+  jelly: { n: 'Shopping bagfish', e: '🛍️', hp: 2.5, speed: 3.4, atk: 6, steal: [2, 5], coins: [5, 8], xp: 22, w: 6, r: 0.6, weak: { shot: 1.5, fire: 1.5, water: 0.5, bonk: 0.9 } },
+  meter: { n: 'Meter mantis', e: '🅿️', hp: 4, speed: 5.4, atk: 9, steal: [3, 9], coins: [7, 11], xp: 30, w: 4.5, lvl: 2, r: 0.7, weak: { volt: 1.6, bonk: 1.1, water: 0.8 } },
+  hermit: { n: 'Hot-dog hermit', e: '🌭', hp: 5, speed: 4.2, atk: 10, steal: [0, 0], coins: [7, 11], xp: 34, w: 3.5, lvl: 3, r: 0.85, weak: { water: 0.7, volt: 1.4, fire: 1.3, stomp: 0.7 } },
+  squeeze: { n: 'Accordion bat', e: '🪗', hp: 3.5, speed: 5.2, atk: 9, steal: [0, 0], coins: [6, 10], xp: 32, w: 4, lvl: 3, night: true, r: 0.65, weak: { water: 1.6, shot: 1.3, spirit: 1.3, bonk: 0.9 } },
+  stairs: { n: 'Escalapede', e: '🪜', hp: 7, speed: 4.6, atk: 13, steal: [0, 0], coins: [9, 14], xp: 48, w: 2, lvl: 4, r: 1.05, weak: { volt: 1.6, water: 1.2, bonk: 0.8 } },
+  stoplight: { n: 'Stoplight cyclops', e: '🚦', hp: 8, speed: 3.8, atk: 14, steal: [0, 0], coins: [10, 15], xp: 55, w: 1.8, lvl: 4, r: 0.8, size: 1.1, weak: { volt: 1.5, shot: 1.3, bonk: 0.75, fire: 0.8 } },
+  plow: { n: 'Snowplough rhino', e: '🦏', hp: 11, speed: 4.4, atk: 18, steal: [0, 0], coins: [14, 20], xp: 80, w: 1, lvl: 6, r: 1.25, size: 1.15, weak: { fire: 1.6, ice: 0.3, bonk: 0.7, earth: 1.2 } },
+});
+Object.assign(D.CITY_MONSTERS.montreal, { pothole: 'Nid-de-Poule Chomper', jelly: 'Dépanneur Bagfish', meter: 'Ticket-Agent Mantis', hermit: 'Steamie Hermit', squeeze: 'Tam-Tams Accordion Bat', stairs: 'Berri Escalapede', stoplight: 'No-Right-on-Red Cyclops', plow: 'Déneigement Rhino' });
+Object.assign(D.CITY_MONSTERS.newyork, { pothole: 'BQE Pothole Chomper', jelly: 'Thank-You-Bag Bagfish', meter: 'Alternate-Side Mantis', hermit: 'Two-Dollar Hot-Dog Hermit', squeeze: 'Subway-Platform Accordion Bat', stairs: 'Out-of-Service Escalapede', stoplight: 'Don\'t-Walk Cyclops', plow: 'Blizzard Plow Rhino' });
+Object.assign(D.CITY_MONSTERS.paris, { pothole: 'Cobblestone Chomper', jelly: 'Baguette-Bag Bagfish', meter: 'Horodateur Mantis', hermit: 'Croque Hermit', squeeze: 'Montmartre Accordion Bat', stairs: 'Châtelet Escalapede', stoplight: 'Étoile Cyclops', plow: 'Boulevard Rhino' });
+Object.assign(D.CITY_MONSTERS.london, { pothole: 'Council Pothole Chomper', jelly: 'Ten-Pence Bagfish', meter: 'Pay-and-Display Mantis', hermit: 'Market-Stall Hermit', squeeze: 'Busker Accordion Bat', stairs: 'Stand-on-the-Right Escalapede', stoplight: 'Zebra-Crossing Cyclops', plow: 'One-Inch-of-Snow Rhino' });
+Object.assign(D.CITY_MONSTERS.riga, { pothole: 'Springtime Pothole Chomper', jelly: 'Market-Bag Bagfish', meter: 'Zone-A Mantis', hermit: 'Desiņa Hermit', squeeze: 'Song-Festival Accordion Bat', stairs: 'Station Escalapede', stoplight: 'Tram-Crossing Cyclops', plow: 'January Rhino' });
+Object.assign(D.CITY_MONSTERS.tokyo, { pothole: 'Manhole-Art Chomper', jelly: 'Konbini-Bag Bagfish', meter: 'Coin-Parking Mantis', hermit: 'Takoyaki-Cart Hermit', squeeze: 'Arcade Accordion Bat', stairs: 'Shinjuku Escalapede', stoplight: 'Scramble-Crossing Cyclops', plow: 'Night-Shift Roadworks Rhino' });
+Object.assign(D.MONSTER_LOCAL, {
+  pothole: ['Pothole Chomper', 'Axle Eater', 'Road Mouth', 'Suspension Muncher'], jelly: ['Shopping Bagfish', 'Plastic Drifter', 'Carrier-Bag Jelly', 'Receipt Medusa'],
+  meter: ['Meter Mantis', 'Overdue Mantis', 'Ticket Stalker', 'Two-Hour-Max Mantis'], hermit: ['Hot-Dog Hermit', 'Food-Cart Crab', 'Mustard Hermit', 'Lunch-Rush Crab'],
+  squeeze: ['Accordion Bat', 'Busker Bat', 'Polka Bat', 'Wedding-Band Bat'], stairs: ['Escalapede', 'Mall Centipede', 'Step Creeper', 'Emergency-Stop Crawler'],
+  stoplight: ['Stoplight Cyclops', 'Crossroads Cyclops', 'Red-Light Giant', 'Amber Gambler'], plow: ['Snowplough Rhino', 'Salt-Truck Rhino', 'Six-A.M. Rhino', 'Driveway Burier'],
+});
+// what each of the new ones mutters (the others use D.MONSTER_LINES)
+D.KIND_LINES = {
+  pothole: ['Seven thousand hubcaps.', 'Your suspension smells lovely.', 'They filled me in once. ONCE.', 'Report me. Go on. Report me.'],
+  jelly: ['THANK YOU THANK YOU', 'Do you need a bag?', 'Five cents each.', 'I live in a drawer of my cousins.', '*crinkle*'],
+  meter: ['EXPIRED.', 'You were two minutes late.', 'Exact change only.', 'I also accept tears.', 'Tick. Tick. Ticket.'],
+  hermit: ['Everything on it?', 'Mustard. No questions.', 'The rent is very reasonable.', 'Snip snip, who\'s next?', 'That is not relish.'],
+  squeeze: ['*wheeze*', 'I know ONE song.', 'No, I do not take requests.', 'And now, the long version!', 'Tips are mandatory.'],
+  stairs: ['Stand on the right.', 'Mind the gap.', 'Out of order since 2019.', 'Please hold my handrail.', 'Nobody presses my nose.'],
+  stoplight: ['GREEN! No wait.', 'You call that a full stop?', 'I saw that.', 'Yellow means PANIC.', 'I change when I feel like it.'],
+  plow: ['Whose car is THAT?', 'You just shovelled? Cute.', 'BEEP. BEEP. BEEP.', 'It is 4 a.m. and I am AWAKE.'],
+};
+
 D.EVENTS.push(
   { id: 'ohio', n: '🌀 Only in Ohio...', sub: 'Gravity just clocked out for a bit. Jump!', w: 3, chaos: true },
   { id: 'glitch', n: '🖥️ The simulation is lagging', sub: 'Everyone froze in a T-pose. Reality.exe has stopped responding.', w: 3, chaos: true },
@@ -1845,6 +1882,8 @@ D.CAMPAIGN = {
     { id: 'wyrm', kind: 'worm', size: 12, n: 'The Pothole Wyrm', e: '🪱', breath: 'fire', line: 'Every pothole is a little bit me.' },
     { id: 'cart', kind: 'cart', size: 12, n: 'Shopping Cart Colossus', e: '🛒', breath: 'honk', line: 'One wobbly wheel. FOREVER.' },
     { id: 'gargoyle', kind: 'gargoyle', size: 11, n: 'The Cathedral Gargoyle', e: '🗿', breath: 'fire', line: 'I have watched this city for three hundred years. It is LOUD.' },
+    { id: 'plow', kind: 'plow', size: 10, n: 'The Four A.M. Snowplough', e: '🦏', breath: 'honk', line: 'BEEP. BEEP. BEEP. (Your car is under there somewhere.)' },
+    { id: 'signal', kind: 'stoplight', size: 9, n: 'The Longest Red Light', e: '🚦', breath: 'fire', line: 'You will wait. EVERYONE waits.' },
   ],
   // what a secret stash in a tight gap between buildings can hold (weights), and notes people left there
   SECRET_LOOT: [['money', 30], ['chest', 18], ['ammo', 16], ['powers', 14], ['sticker', 8], ['xp', 14]],
@@ -1912,14 +1951,16 @@ S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Ma
 // (Speeds of you and your rides: D.WALK / D.VEHICLES above. Prices: D.ITEMS. Monster stats: D.MONSTERS.)
 // ------------------------------------------------------------------------------------------------ attack patterns (cft-moves.js)
 // 2026-12-24. kinds: which attacks each figment knows (no more than one at a time, not the same twice in a row).
-// list: t = the type (charge | leap | lob | spin | cone | sweep | rays | stamp | blink | burrow), d [min, max] distance it is
+// list: t = the type (charge | leap | lob | spin | cone | sweep | rays | stamp | blink | burrow | wall | closing | chase | freeze), d [min, max] distance it is
 // used from, tell = seconds of warning, mul = x the figment's usual hit, hue = 'jump' (blue: jump it) | 'roll' (violet: roll
 // under it) | nothing (red: get out), push = how hard it throws you (m/s), n = times in a row, rest = seconds it is open
 // afterwards. The rest is per type: r radius, len / w lane, arc degrees, speed, shots / fly / arc / goo (bombs), R / v (waves).
 D.MOVES = {
   tokens: [2, 4],        // how many attack you at once: normally, in the opening dream
+  close: [3, 5],         // how many come right up to you; the rest wait in a loose ring (cft-moves full / orbit)
+  space: 0.9,            // metres of air they keep between each other (cft-fun spread)
   rest: [1.4, 3.2],      // seconds between two patterns of the same figment
-  heavy: ['pigeon', 'blob', 'cart', 'worm', 'gargoyle', 'brute'],   // these aren't interrupted by ordinary bonks
+  heavy: ['pigeon', 'blob', 'cart', 'worm', 'gargoyle', 'brute', 'stairs', 'stoplight', 'plow'],   // these aren't interrupted by ordinary bonks
   kinds: {
     slime: ['hop', 'goo'], cone: ['skid', 'conespin', 'conerain'], bin: ['trash', 'lidrush', 'stink'], sock: ['boo', 'sockwhip', 'spook'],
     pigeon: ['bigdive', 'gust', 'crumbs'], blob: ['kingslam', 'royalgoo', 'kingstamp'], goose: ['gooserun', 'honk', 'wingbeat'],
@@ -1927,6 +1968,9 @@ D.MOVES = {
     cart: ['bigcharge', 'cartspin', 'coins'], spider: ['webshot', 'spiderleap', 'legs'], worm: ['burrow', 'wormwave', 'wormspit'],
     gargoyle: ['bigdive', 'stonebreath', 'wingsweep'], brute: ['bricks', 'quake', 'fistlane', 'backhand'],
     spitter: ['bigspit', 'hop'], tomato: ['salsa', 'hop'], gull: ['dive'], wifi: ['deadzone', 'pingstar'],
+    pothole: ['sinkhole', 'crackchain', 'gulp'], jelly: ['bagwall', 'receiptwhip', 'stingspin'], meter: ['timesup', 'crosscut', 'ticketrain'],
+    hermit: ['mustard', 'clawsnap', 'brolly'], squeeze: ['bigsqueeze', 'polka', 'batdive'], stairs: ['mindgap', 'stairrush', 'stepwave'],
+    stoplight: ['redlight', 'ambercross', 'greengo', 'signalswing'], plow: ['plowcharge', 'snowwall', 'saltspray', 'snowballs'],
     other: ['pounce', 'hop'],
   },
   list: {
@@ -1979,6 +2023,34 @@ D.MOVES = {
     dive: { t: 'leap', d: [2, 12], tell: 0.7, r: 1.7, air: 0.4, h: 1, mul: 1, steal: true, rest: 1.3, say: ['SKRAAA!'] },
     deadzone: { t: 'cone', d: [2, 11], tell: 0.95, r: 11, arc: 42, e: '📶', mul: 1 },
     pingstar: { t: 'rays', d: [0, 9], tell: 1.0, rays: 6, star: true, gapA: 1.0472, len: 9, w: 1.1, e: '📶', mul: 1 },
+    // the city's own (2026-12-24), with four newer types: wall (runs at you with a hole in it), closing (a ring that shuts:
+    // dash out through it), chase (marks that keep landing where you just were: keep running), freeze (don't move a muscle)
+    sinkhole: { t: 'burrow', d: [2, 15], tell: 0.7, r: 2.2, speed: 7.2, secs: 2.1, mul: 1.3, push: 11, rest: 1.6, say: ['Going down!'] },
+    crackchain: { t: 'chase', d: [3, 14], tell: 0.7, marks: 7, every: 0.34, fuse: 0.72, r: 1.35, e: '🕳️', boom: '🪨', mul: 0.8, push: 5, rest: 1.4 },
+    gulp: { t: 'cone', d: [0, 5], tell: 0.85, r: 4.6, arc: 85, e: '🦷', mul: 1.1, push: 6, rest: 1.2, say: ['AAAAH-'] },
+    bagwall: { t: 'wall', d: [4, 14], tell: 1.0, w: 13, gap: 3.2, len: 17, v: 8.5, e: '🛍️', mul: 0.9, push: 7, rest: 1.3, say: ['Clean-up on aisle YOU!'] },
+    receiptwhip: { t: 'sweep', d: [0, 4.5], tell: 0.9, r: 3.6, hue: 'roll', e: '🧾', mul: 0.9 },
+    stingspin: { t: 'spin', d: [0, 6], tell: 0.7, r: 1.5, speed: 5.6, secs: 2.2, mul: 0.8, push: 5 },
+    timesup: { t: 'closing', d: [2, 12], tell: 1.0, r: 5.2, v: 6.5, e: '⏰', mul: 1.2, rest: 1.5, say: ['TIME\'S UP!', 'EXPIRED!'] },
+    crosscut: { t: 'rays', d: [0, 7], tell: 0.8, rays: 2, gapA: 0.36, len: 8, w: 1.9, e: '✂️', mul: 1.1, push: 5, n: 2, again: 0.7, rest: 1.1 },
+    ticketrain: { t: 'lob', d: [4, 15], tell: 0.55, shots: 4, spread: 2.8, r: 1.5, fly: 0.95, arc: 6, e: '🎫', boom: '💸', mul: 0.7, say: ['That\'ll be $80.'] },
+    mustard: { t: 'lob', d: [4, 16], tell: 0.6, shots: 3, spread: 2.8, r: 1.8, fly: 1.0, arc: 5, e: '🌭', boom: '🟡', goo: 4, mul: 0.8, say: ['ORDER UP!'] },
+    clawsnap: { t: 'cone', d: [0, 5], tell: 0.75, r: 4.8, arc: 60, e: '🦀', mul: 1.1, push: 8, n: 2, again: 0.75, rest: 1.1 },
+    brolly: { t: 'spin', d: [0, 7], tell: 0.75, r: 1.8, speed: 6.4, secs: 2.4, mul: 0.9, push: 8 },
+    bigsqueeze: { t: 'closing', d: [2, 13], tell: 0.95, r: 5.8, v: 7.5, n: 2, again: 0.7, e: '🎶', mul: 1, rest: 1.5, say: ['And a-ONE, and a-TWO!'] },
+    polka: { t: 'cone', d: [0, 9], tell: 0.85, r: 8.5, arc: 55, e: '🎵', snd: 'honk', mul: 0.7, push: 12 },
+    batdive: { t: 'leap', d: [2, 12], tell: 0.6, r: 1.9, air: 0.4, hang: 0.5, h: 5, mul: 1.1, rest: 1.2 },
+    mindgap: { t: 'wall', d: [3, 15], tell: 1.05, w: 14, gap: 2.8, len: 19, v: 9, n: 2, again: 0.75, e: '🪜', mul: 1.1, push: 9, rest: 1.5, say: ['MIND THE GAP!'] },
+    stairrush: { t: 'charge', d: [3, 13], tell: 0.85, len: 15, w: 1.5, speed: 18, mul: 1.3, push: 9, n: 2, again: 0.7, rest: 1.4 },
+    stepwave: { t: 'stamp', d: [0, 9], tell: 0.85, hue: 'jump', R: 11, v: 8.5, n: 3, again: 0.55, mul: 0.9, rest: 1.3 },
+    redlight: { t: 'freeze', d: [0, 13], tell: 1.15, r: 13, secs: 1.0, hue: 'still', lamp: 0, mul: 1.2, rest: 1.6, say: ['RED LIGHT!'] },
+    ambercross: { t: 'rays', d: [0, 11], tell: 0.95, rays: 4, star: true, gapA: 1.5708, len: 12, w: 2.2, e: '🟡', lamp: 1, mul: 1.2, push: 7, rest: 1.2 },
+    greengo: { t: 'charge', d: [4, 15], tell: 0.8, len: 16, w: 1.6, speed: 20, lamp: 2, mul: 1.3, push: 11, rest: 1.5, say: ['GREEN! GO GO GO!'] },
+    signalswing: { t: 'sweep', d: [0, 5], tell: 0.9, r: 3.9, hue: 'roll', e: '🚸', lamp: 1, mul: 1.1, push: 8, rest: 1.2 },
+    plowcharge: { t: 'charge', d: [4, 18], tell: 1.05, len: 21, w: 2.6, speed: 22, mul: 1.5, push: 15, rest: 1.7, say: ['BEEP BEEP!'] },
+    snowwall: { t: 'wall', d: [4, 17], tell: 1.1, w: 16, gap: 3.4, len: 21, v: 9.5, e: '❄️', mul: 1.2, push: 10, rest: 1.5 },
+    saltspray: { t: 'cone', d: [0, 9], tell: 0.95, r: 9, arc: 75, e: '🧂', mul: 0.9, push: 7, rest: 1.2, say: ['A pinch of salt!'] },
+    snowballs: { t: 'chase', d: [4, 18], tell: 0.7, marks: 8, every: 0.32, fuse: 0.75, r: 1.7, e: '⚪', boom: '❄️', mul: 0.9, push: 6, rest: 1.4 },
     // King Blob
     kingslam: { t: 'leap', d: [3, 16], tell: 0.8, r: 3.6, air: 0.7, hang: 0.7, h: 8, wave: 13, v: 9, mul: 1.3, rest: 1.8, say: ['BOW!'] },
     royalgoo: { t: 'lob', d: [4, 20], tell: 0.7, shots: 6, spread: 4.5, gap: 0.1, r: 2.1, fly: 1.15, arc: 8, e: '🟣', goo: 5, mul: 0.8, say: ['Have some JAM!'] },

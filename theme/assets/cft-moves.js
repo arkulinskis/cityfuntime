@@ -7,6 +7,8 @@
        red    = get out of the shape (or dodge through the hit)
        blue   = a wave along the ground: JUMP over it
        violet = a swing at head height: ROLL under it (Shift + A or D + Space)
+       orange = a ring that shuts on you: DASH out through it
+       yellow = red light: DON'T MOVE while it looks
      The shape follows you, then LOCKS (a flash and a tick) for the last stretch: that is the moment to dodge.
    - Dodge right before a hit = the old perfect dodge (slow motion + flurry, cft-wild.js). G still blocks and parries.
    - Only a few figments attack at once (D.MOVES.tokens); the others circle you, so a crowd stays readable.
@@ -31,9 +33,9 @@ function attach(G, api) {
   const gy = (x, z) => W.standAt(x, z);
   const ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
   const sfx = k => { if (G.chaos && G.chaos.sfx && G.chaos.sfx[k]) G.chaos.sfx[k](); };
-  const M = { teles: [], bombs: [], waves: [], puddles: [] };
+  const M = { teles: [], bombs: [], waves: [], puddles: [], walls: [] };
   let alive = true, rootT = 0, slowT = 0, tipT = 0;
-  const HUE = { hit: 0xff2e43, jump: 0x28c8ff, roll: 0xb45cff, goo: 0x6fe04a, web: 0xf4f1ff };
+  const HUE = { hit: 0xff2e43, jump: 0x28c8ff, roll: 0xb45cff, goo: 0x6fe04a, web: 0xf4f1ff, dash: 0xff8a1a, still: 0xffd21f };
 
   // ------------------------------------------------------------------ shapes on the ground
   // A 11 x 11 grid laid over the terrain (so it follows hills and kerbs), drawn by one shader: a bright edge, a glow that
@@ -54,6 +56,8 @@ function attach(G, api) {
       if (pat < 0.5) p = kind > 2.5 ? up(0.72, 0.8, fract(vL.y * 0.55 + abs(vL.x) * 0.5 - t * 2.4)) : 0.0;           // lanes: chevrons running forward
       else if (pat < 1.5) p = up(0.7, 0.85, fract(l * 0.8 - t * 1.6));                                       // jump: rings running out
       else if (pat < 2.5) p = up(0.5, 0.56, fract((vL.x + vL.y) * 0.6 - t * 0.8));                           // roll: stripes
+      else if (pat > 4.5) p = up(0.93, 0.97, abs(sin(vL.x * 1.4))) + up(0.93, 0.97, abs(sin(vL.y * 1.4)));             // still: a grid, nothing moves
+      else if (pat > 3.5) p = up(0.7, 0.85, fract(l * 0.8 + t * 1.8));                                       // dash: rings running in
       else p = 0.5 * up(0.2, 0.8, sin(vL.x * 3.1 + t) * sin(vL.y * 2.7 - t * 0.8));                            // goo
       float late = up(0.78, 0.8, k), blink = late * (0.5 + 0.5 * sin(t * 38.0));
       float o = 0.17 + 0.3 * full + 0.22 * p + 0.75 * edge + 0.2 * blink;
@@ -73,11 +77,11 @@ function attach(G, api) {
     mesh.frustumCulled = false; mesh.renderOrder = 4;
     return { mesh, shape: 'circle' };
   }
-  const KIND = { circle: 0, ring: 1, cone: 2, lane: 3 }, PAT = { hit: 0, jump: 1, roll: 2, goo: 3, web: 0 };
+  const KIND = { circle: 0, ring: 1, cone: 2, lane: 3 }, PAT = { hit: 0, jump: 1, roll: 2, goo: 3, web: 0, dash: 4, still: 5 };
   // o: {shape, hue, x, z, yaw, r, r0 (ring: inner), arc (cone: degrees), len, w (lane)}; yaw = a figure's facing (-z)
   function tele(o) {
     const q = pool.pop() || newTele();
-    Object.assign(q, { r: 1, r0: 0, arc: 90, len: 1, w: 1, yaw: 0, k: 0, a: 1, near: false, dx: null }, o);
+    Object.assign(q, { r: 1, r0: 0, arc: 90, len: 1, w: 1, yaw: 0, k: 0, a: 1, near: false, dx: null, hue: 'hit', y: null, t0: 0, s: 0 }, o);
     q.mesh.material.uniforms.col.value.setHex(HUE[q.hue] || HUE.hit);
     q.mesh.material.uniforms.kind.value = KIND[q.shape]; q.mesh.material.uniforms.pat.value = PAT[q.hue] || 0;
     lay(q, true); W.scene.add(q.mesh); M.teles.push(q);
@@ -116,7 +120,7 @@ function attach(G, api) {
   function dodged(how) {
     api.bump('teledodges'); api.bump('dodges');
     const p = P();
-    W.pop(p.x, p.y + 2.3, p.z, how === 'jump' ? pick(['OVER IT!', 'HOP!', 'SKIPPED IT!']) : how === 'roll' ? pick(['UNDER IT!', 'LIMBO!', 'TOO LOW!']) : pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
+    W.pop(p.x, p.y + 2.3, p.z, how === 'jump' ? pick(['OVER IT!', 'HOP!', 'SKIPPED IT!']) : how === 'roll' ? pick(['UNDER IT!', 'LIMBO!', 'TOO LOW!']) : how === 'still' ? pick(['STATUE!', 'WHO, ME?', 'NOT A TWITCH!']) : how === 'gap' ? pick(['THROUGH THE GAP!', 'THREADED IT!', 'MIND THE GAP!']) : pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
     if (G.hero) G.hero.event('dodge', {});
   }
   // o: {hue, mul (x the figment's hit), push (m/s), from {x, z}, steal, root, y (ground height of the hit)}
@@ -222,9 +226,16 @@ function attach(G, api) {
   }
   const limit = () => T.tokens[G.camp && G.camp.inIntro && G.camp.inIntro() ? 1 : 0];
   M.crowded = m => !(m.def.boss || m.guard) && tokens(m) >= limit();
-  // waiting for a turn: circle at a few metres, facing you
+  // only a few come right up to you; the others hang back in a loose ring until somebody makes room
+  M.full = function (m, d) {
+    if (m.def.boss || m.guard) return false;
+    const p = P(), lim = T.close[G.camp && G.camp.inIntro && G.camp.inIntro() ? 1 : 0]; let n = 0;
+    for (const o of F.monsters) if (o !== m && !o.dead && !o.guard) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < 6.5 && (e < d - 0.3 || (e < d + 0.3 && o.born < m.born))) n++; }
+    return n >= lim;
+  };
+  // waiting for a turn: circle at a few metres (small ones nearer, big ones further out), facing you
   M.orbit = function (m, d, dt) {
-    const p = P(), want = m.r + 4.6, dx = (p.x - m.x) / (d || 1), dz = (p.z - m.z) / (d || 1), side = Math.sin((m.born || 0) * 7.3) > 0 ? 1 : -1, sp = m.def.speed * 0.6;
+    const p = P(), want = m.r * 1.6 + 4.2 + (Math.sin((m.born || 0) * 3.1) + 1) * 0.9, dx = (p.x - m.x) / (d || 1), dz = (p.z - m.z) / (d || 1), side = Math.sin((m.born || 0) * 7.3) > 0 ? 1 : -1, sp = m.def.speed * 0.6;
     const in_ = clamp((d - want) * 0.5, -1, 1), e = { x: m.x + (dx * in_ - dz * side * 0.8) * sp * dt, z: m.z + (dz * in_ + dx * side * 0.8) * sp * dt };
     W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m); turn(m, p.x, p.z, dt * 8);
     return sp;
@@ -245,21 +256,22 @@ function attach(G, api) {
   M.force = function (m, id) { M.cancel(m); m.stun = 0; m.recover = 0; m.wind = 0; begin(m, id); return m.mv; };
   function begin(m, id) {
     const K = L[id];
+    if (K.lamp != null) m.obj.userData.lamp = K.lamp;   // the Stoplight Cyclops says it with its eyes
     m.lastMv = id;
     m.mv = { id, K, B: TYPES[K.t], phase: 'tell', t: 0, T: K.tell * (angry(m) ? 0.8 : 1) * (m.champ ? 0.92 : 1), n: (K.n || 1) + (angry(m) && K.n ? 1 : 0), q: [], y: 0, x0: m.x, z0: m.z };
     sign(m, K);
     m.mv.B.tell(m, m.mv);
     if (K.say) W.say(m.obj, pick(K.say), 1.2);
-    if (tipT < 3 && (!M._tipHue || !M._tipHue[K.hue || 'hit'])) {   // the first of each colour: what it means
+    if (tipT < 5 && (!M._tipHue || !M._tipHue[K.hue || 'hit'])) {   // the first of each colour: what it means
       M._tipHue = M._tipHue || {}; M._tipHue[K.hue || 'hit'] = 1; tipT++;
       const s = G.save.fun || (G.save.fun = {}); s.hues = s.hues || {};
-      if (!s.hues[K.hue || 'hit']) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).' }[K.hue || 'hit']); }
+      if (!s.hues[K.hue || 'hit']) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.' }[K.hue || 'hit']); }
     }
   }
   // the sign over its head: ❗, or what to do
   function sign(m, K) {
     unsign(m);
-    const c = { jump: ['⤴ JUMP', '#1687c9'], roll: ['⤵ ROLL', '#7a35d6'] }[K.hue] || ['!', '#ff3b30'], s = m.obj.userData.size || 1;
+    const c = { jump: ['⤴ JUMP', '#1687c9'], roll: ['⤵ ROLL', '#7a35d6'], dash: ['⇥ DASH OUT', '#d9620e'], still: ['✋ FREEZE', '#b98600'] }[K.hue] || ['!', '#ff3b30'], s = m.obj.userData.size || 1;
     m.mvTag = W.label(c[0], { bg: c[1], fg: '#ffffff', size: 54, height: K.hue ? 0.6 : 0.75, border: '#1f1a3d', depthTest: false });
     m.mvTag.position.y = ((m.obj.userData.h || 1.6) + 0.9) / s; m.obj.add(m.mvTag);
   }
@@ -269,6 +281,8 @@ function attach(G, api) {
     const v = m.mv;
     unsign(m);
     if (!v) return;
+    if (v.wall) unwall(v.wall);
+    m.obj.userData.lamp = null;
     clear(m, v); m.mv = null; m.hidden = false; m.obj.visible = true;
     if (!m.def.fly) m.obj.position.y = gy(m.x, m.z);
     if (m.plate) m.plate.visible = true;
@@ -344,7 +358,7 @@ function attach(G, api) {
         m.x = e.x; m.z = e.z; put(m); m.obj.rotation.y = v.yaw;
         if (q) q.a = Math.max(0, 1 - v.t * sp / v.K.len);
         if (Math.random() < dt * 14) W.burst(m.x, m.obj.position.y + 0.2, m.z, '💨', 1, { spread: 0.8, up: 0.8, size: 0.5, life: 0.4 });
-        if (!v.hit && Math.hypot(p.x - m.x, p.z - m.z) < m.r + 0.8 && Math.abs(p.y - m.obj.position.y) < 1.7) { v.hit = true; land(m, true, O(v.K)); if (m.mv !== v) return 0; }
+        if (!v.hit && (!q || inside(q, p.x, p.z, 0.5)) && Math.hypot(p.x - m.x, p.z - m.z) < m.r + 0.8 && Math.abs(p.y - m.obj.position.y) < 1.7) { v.hit = true; land(m, true, O(v.K)); if (m.mv !== v) return 0; }
         if (lost > sp * dt * 0.6 && v.t > 0.08) {
           W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(['BONK! WALL!', 'WRONG WAY!', 'SPLAT!']), '#ffc21f', 1); W.shake(0.25); sfx('thump');
           if (q && q.near && !v.hit) dodged();
@@ -459,7 +473,103 @@ function attach(G, api) {
         return -1;
       },
     },
+    // a wall as wide as the street runs at you, with one hole in it: go through the hole (or dash through the wall)
+    wall: {
+      tell(m, v) {
+        const p = P(), K = v.K; v.side = Math.random() < 0.5 ? -1 : 1; v.off = v.side * (K.gap * 0.5 + 1.3 + Math.random() * 1.2);   // never straight ahead of you
+        for (const s of [-1, 1]) v.q.push(Object.assign(tele({ shape: 'lane', x: m.x, z: m.z, yaw: faceYaw(m, p.x, p.z), len: K.len, w: 1 }), { s }));
+        this.lay(m, v, faceYaw(m, p.x, p.z));
+      },
+      lay(m, v, yaw) {   // two lanes, left and right of the hole
+        const K = v.K, f = fwd(yaw), rx = -f.z, rz = f.x, a = K.w / 2; v.yaw = yaw;
+        for (const q of v.q) { const e0 = q.s < 0 ? -a : v.off + K.gap / 2, e1 = q.s < 0 ? v.off - K.gap / 2 : a, c = (e0 + e1) / 2; q.w = Math.max(0.2, e1 - e0); q.yaw = yaw; q.x = m.x + rx * c; q.z = m.z + rz * c; q.dx = null; }
+      },
+      aim(m, v, dt) { const p = P(), y = v.yaw + ang(faceYaw(m, p.x, p.z), v.yaw) * Math.min(1, dt * 7); turn(m, p.x, p.z, dt * 9); if (Math.abs(ang(y, v.yaw)) > 0.004) this.lay(m, v, y); },
+      go(m, v) { v.x0 = m.x; v.z0 = m.z; v.wall = newWall(v); sfx('whoosh'); W.shake(0.15); },
+      act(m, v, dt) {
+        const K = v.K, p = P(), f = fwd(v.yaw), rx = -f.z, rz = f.x, a = v.t * K.v, last = v.a || 0; v.a = a;
+        layWall(v, a, Math.min(1, v.t * 6, Math.max(0, (K.len - a) / 2)));
+        const dx = p.x - v.x0, dz = p.z - v.z0, along = dx * f.x + dz * f.z, u = dx * rx + dz * rz;
+        for (const q of v.q) { q.k = 1; q.a = clamp((K.len - a) / 3, 0, 1) * 0.55; }
+        if (!v.hit && along > last - 0.5 && along < a + 0.5) {
+          if (Math.abs(u) < K.w / 2 + PAD) {
+            if (Math.abs(u - v.off) < K.gap / 2 - PAD) { v.hit = true; dodged('gap'); }
+            else { const r = land(m, true, Object.assign(O(K), { from: { x: p.x - f.x, z: p.z - f.z }, air: 2.2 })); if (m.mv !== v) return 0; if (r !== 'none' && r !== 'miss') v.hit = true; }
+          }
+        }
+        if (a < K.len) return 0.1;
+        unwall(v.wall); v.wall = null; return -1;
+      },
+    },
+    // a ring round the spot where you stand; it shuts. Get out before it starts, or dash through it as it comes
+    closing: {
+      tell(m, v) { const p = P(); v.q.push(tele({ shape: 'ring', hue: 'dash', x: p.x, z: p.z, r: v.K.r, r0: v.K.r - 1 }), tele({ shape: 'circle', hue: 'dash', x: p.x, z: p.z, r: v.K.r - 1 })); v.q[1].a = 0.45; },
+      aim(m, v, dt) { const p = P(), k = Math.min(1, dt * 6); turn(m, p.x, p.z, dt * 9); for (const q of v.q) { q.x += (p.x - q.x) * k; q.z += (p.z - q.z) * k; } },
+      go(m, v) { sfx('whoosh'); const q = v.q[0]; v.cx = q.x; v.cz = q.z; },
+      act(m, v, dt) {
+        const K = v.K, p = P(), q = v.q[0], c = v.q[1], R = K.r - v.t * K.v, d = Math.hypot(p.x - v.cx, p.z - v.cz);
+        void dt;
+        if (R > 0.5) {
+          q.r = R; q.r0 = Math.max(0, R - 1); q.k = 1; lay(q); c.r = Math.max(0.3, R - 1); c.k = 1 - R / K.r; lay(c);
+          if (Math.random() < 0.35) { const a = Math.random() * 6.283; W.burst(v.cx + Math.cos(a) * R, gy(v.cx, v.cz) + 0.5, v.cz + Math.sin(a) * R, K.e || '✨', 1, { spread: 0.3, up: 1, size: 0.5, life: 0.35 }); }
+          if (!v.hit && !v.out && d < R + PAD && d > R - 1 - PAD) { const r = land(m, true, Object.assign(O(K), { from: { x: v.cx + (p.x - v.cx) * 3, z: v.cz + (p.z - v.cz) * 3 }, push: 3 })); if (m.mv !== v) return 0; if (r === 'dodge') v.out = true; else if (r !== 'none' && r !== 'miss' && r !== 'mercy') v.hit = true; }
+          if (d > R + 0.6) v.out = true;
+          return 0.1;
+        }
+        W.burst(v.cx, gy(v.cx, v.cz) + 0.6, v.cz, '💥', LOW ? 3 : 7, { spread: 3, up: 4, size: 0.7 }); W.shake(0.3); sfx('boom');
+        if (!v.hit && d < 1.6) land(m, true, O(K)); else if (v.out && !v.hit && (q.near || c.near)) dodged();
+        return -1;
+      },
+    },
+    // marks that land where you are, one after the other: keep running, don't stop, don't turn back
+    chase: {
+      tell(m, v) { const p = P(); v.list = []; v.left = v.K.marks + (angry(m) ? 2 : 0); void p; },
+      aim(m, v, dt) { const p = P(); turn(m, p.x, p.z, dt * 9); },
+      go(m, v) { v.next = 0; sfx('thump'); },
+      act(m, v, dt) {
+        const K = v.K, p = P(); v.next -= dt; turn(m, p.x, p.z, dt * 6);
+        if (v.left > 0 && v.next <= 0) { v.left--; v.next += K.every; const q = tele({ shape: 'circle', x: p.x, z: p.z, r: K.r }); q.t0 = v.t; q.near = true; v.q.push(q); if (G.sfx.tick) G.sfx.tick(); }
+        for (let i = v.q.length - 1; i >= 0; i--) {
+          const q = v.q[i]; q.k = Math.min(1, (v.t - q.t0) / K.fuse); if (q.k < 1) continue;
+          v.q.splice(i, 1); drop(q);
+          W.burst(q.x, gy(q.x, q.z) + 0.2, q.z, K.boom || '💥', LOW ? 2 : 4, { spread: 1.6, up: 5, size: 0.55, life: 0.55 }); W.shake(0.12); sfx('thump');
+          if (inside(q, p.x, p.z, PAD)) { land(m, true, Object.assign(O(K), { from: q })); if (m.mv !== v) return 0; v.hit = true; }
+        }
+        if (v.left > 0 || v.q.length) return 0.1;
+        if (!v.hit) dodged();
+        return -1;
+      },
+    },
+    // red light: whoever moves inside the circle while it looks gets a ticket
+    freeze: {
+      tell(m, v) { v.q.push(tele({ shape: 'circle', hue: 'still', x: m.x, z: m.z, r: v.K.r })); v.q[0].a = 0.6; },
+      aim(m, v, dt) { const p = P(); turn(m, p.x, p.z, dt * 8); },
+      go(m, v) { const p = P(); v.px = p.x; v.pz = p.z; v.py = p.y; v.moved = 0; sfx('honk'); W.pop(m.x, m.obj.position.y + 2.6, m.z, 'RED LIGHT!', '#ff3b30', 1); v.q[0].mesh.material.uniforms.col.value.setHex(HUE.hit); },
+      act(m, v, dt) {
+        const K = v.K, p = P(), q = v.q[0], sp = Math.hypot(p.x - v.px, p.z - v.pz) / Math.max(dt, 0.001), up = Math.abs(p.y - v.py) / Math.max(dt, 0.001);
+        v.px = p.x; v.pz = p.z; v.py = p.y; q.k = v.t / K.secs; q.a = 0.85;
+        const in_ = inside(q, p.x, p.z); if (in_) q.near = true;
+        if (v.t > 0.22 && !v.hit) { v.moved = in_ && (sp > 1.4 || up > 1.4) ? v.moved + dt : 0; if (v.moved > 0.06) { const r = land(m, true, Object.assign(O(K), { air: 99, push: 4 })); if (m.mv !== v) return 0; if (r === 'hit' || r === 'block' || r === 'parry' || r === 'break') { v.hit = true; if (r === 'hit') W.pop(p.x, p.y + 2.8, p.z, pick(['TICKET!', 'CAUGHT YOU!', 'I SAW THAT!']), '#ff3b30', 1); } } }
+        if (v.t < K.secs) return 0.1;
+        if (!v.hit && q.near && in_) dodged('still');
+        return -1;
+      },
+    },
   };
+  // the running wall: emoji shoulder to shoulder over a glowing sheet, with the hole left open
+  const WALL_G = new THREE.PlaneGeometry(1, 1), WALL_M = new THREE.MeshBasicMaterial({ color: 0xff3b4e, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false, fog: false });
+  function newWall(v) {
+    const K = v.K, g = { sp: [], pl: [] }, a = K.w / 2;
+    for (let u = -a + 0.6; u < a; u += 1.15) if (Math.abs(u - v.off) > K.gap / 2 + 0.25) { const s = W.emojiSprite(K.e || '🧱', 1.7); s.userData.u = u; s.renderOrder = 7; s.material.opacity = 0; W.scene.add(s); g.sp.push(s); }
+    for (const s of [-1, 1]) { const e0 = s < 0 ? -a : v.off + K.gap / 2, e1 = s < 0 ? v.off - K.gap / 2 : a; if (e1 - e0 < 0.3) continue; const q = new THREE.Mesh(WALL_G, WALL_M); q.scale.set(e1 - e0, 2, 1); q.userData.u = (e0 + e1) / 2; q.rotation.y = v.yaw; q.renderOrder = 5; W.scene.add(q); g.pl.push(q); }
+    M.walls.push(g); return g;
+  }
+  function layWall(v, a, k) {
+    const g = v.wall, f = fwd(v.yaw), rx = -f.z, rz = f.x; if (!g) return;
+    for (const s of g.sp) { const x = v.x0 + f.x * a + rx * s.userData.u, z = v.z0 + f.z * a + rz * s.userData.u; s.position.set(x, gy(x, z) + 0.75 + Math.abs(Math.sin(v.t * 11 + s.userData.u)) * 0.25, z); s.material.opacity = k; }
+    for (const s of g.pl) { const x = v.x0 + f.x * a + rx * s.userData.u, z = v.z0 + f.z * a + rz * s.userData.u; s.position.set(x, gy(x, z) + 1, z); s.scale.y = 2 * Math.max(0.05, k); }
+  }
+  function unwall(g) { const i = M.walls.indexOf(g); if (i >= 0) M.walls.splice(i, 1); for (const s of g.sp) { W.scene.remove(s); s.material.dispose(); } for (const s of g.pl) W.scene.remove(s); }
   M.types = Object.keys(TYPES);
 
   // something is about to hit you (cft-world: S + Space hops backwards; cft-ui)
@@ -476,7 +586,7 @@ function attach(G, api) {
   };
   M.throwAt = (from, K, x, z) => bomb(from, K, x, z, 0);   // the hurricane throws things (cft-camp.js); from.prop = true
   M.test = { tele, drop, land, wave, bomb, puddle, tokens, big };
-  M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };
+  M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); WALL_G.dispose(); WALL_M.dispose(); for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };
   return M;
 }
 
