@@ -1,4 +1,4 @@
-# cft-wild.js — open-air play: stamina, umbrella glide + updrafts, perfect dodge, air slow-mo, chemistry, antennas
+# cft-wild.js — open-air play: stamina, jacket glide glide + updrafts, perfect dodge, air slow-mo, chemistry, antennas
 
 ## At a glance
 
@@ -18,7 +18,7 @@
 ## Responsibilities
 
 - **Stamina donut** used by climbing, hanging, climb-jumps, gliding and air slow-mo; running empty makes you "tired".
-- **Default umbrella glide** for everyone (wraps `W.flyHook`; gear flight from cft-chaos.js wins) and **updrafts** over
+- **Default jacket glide glide** for everyone (wraps `W.flyHook`; gear flight from cft-chaos.js wins) and **updrafts** over
   fires (cft-camp.js) and sewer manholes (cft-chaos.js).
 - **Perfect dodge:** a dodge hop just before a figment strike → slow motion + a flurry of stronger hits.
 - **Air slow-mo** when you shoot or use a power high in the air (wraps `G.chaos.fire` and `G.camp.power`).
@@ -69,7 +69,7 @@
 |---|---|---|
 | setup, `st()`, `tip` | L26-L48 | `free`, `tip`, `st` |
 | stamina | L50-L98 | `COST`, `W.stam`, `X.speedMul`, `staminaTick`, `drawDonut` |
-| umbrella + updrafts | L99-L123 | `updraftAt`, `W.flyHook` wrapper |
+| jacket glide + updrafts | L99-L123 | `updraftAt`, `W.flyHook` wrapper |
 | perfect dodge + flurry | L124-L141 | `W.onDodge`, `slowmo`, `X.perfectDodge`, `X.flurryOn`, `X.flurryHit` |
 | air slow-mo | L142-L155 | `airAim`, the two wrappers |
 | chemistry | L156-L182 | `METAL`, `X.conduct`, `X.steam`, `X.soak`, `X.soaked` |
@@ -126,7 +126,7 @@ the antenna height, you within 1.2 m vertically, 14 m horizontally). `tuneIn` re
 | `airAim` | in `COST.airaim` but not read by `airAim()` (which uses `airAimCost`) |
 | `airAimCost`, `airAimHeight`, `airAimSecs`, `airK` | air slow-mo |
 | `tiredSpeed`, `tiredUntil` | exhaustion |
-| `glideSink`, `draftUp` | umbrella fall speed, updraft climb speed |
+| `glideSink`, `draftUp` | jacket glide fall speed, updraft climb speed |
 | `dodgeWindow`, `flurrySecs`, `flurryHits`, `slowK` | perfect dodge |
 | `arcRange`, `arcHit`, `steamR`, `steamBlind` | chemistry |
 | `viewCell`, `viewMinH`, `giggleR` | antennas, giggles |
@@ -137,7 +137,7 @@ Captured at attach time (a live Admin > Balance change needs a reload): `COST` (
 
 ## How to test
 
-- `python -I tools/live/game_test.py --wild` — four-corner HUD layout, pavement footing, climbing + donut + tired, umbrella
+- `python -I tools/live/game_test.py --wild` — four-corner HUD layout, pavement footing, climbing + donut + tired, jacket glide
   + updraft, perfect dodge + flurry, air slow-mo, chemistry, antennas.
 - Slow-mo and hit-stop only act in the real `frame`; under `G.stepSim` check `G.rt.slowmo` / counters instead of timing.
 - Browser: `?debug=1`. There is no dedicated "wild" row; use Campaign → Fire (updrafts, steam), Storm (soaked), Chaos →
@@ -157,7 +157,7 @@ Captured at attach time (a live Admin > Balance change needs a reload): `COST` (
 
 **Pitfalls**
 - Attach order matters: it captures `W.flyHook`, `G.chaos.fire` and `G.camp.power` once. Re-attaching chaos/camp after wild
-  (or replacing those functions later) silently drops the umbrella or air slow-mo.
+  (or replacing those functions later) silently drops the jacket glide or air slow-mo.
 - `X.destroy` restores `W.flyHook = prevFly` (the chaos hook) after cft-chaos.js already nulled it; harmless today because the
   whole world is destroyed right after (cft-game.js `destroy`), but don't rely on `W.flyHook` being null after destroy.
 - `X.stam` is the number; `W.stam` is the gate object. Tests assign `G.wild.stam`.

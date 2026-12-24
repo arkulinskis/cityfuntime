@@ -534,7 +534,7 @@ function attach(G, api) {
     if (!free) c.elem--;
     ELEM_FN[kind]();
     pwCd = ELEM_CD[kind];
-    W.swing();
+    W.castPose(kind);
     G.dirty();
     return true;
   };

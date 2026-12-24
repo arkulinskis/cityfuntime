@@ -27,7 +27,9 @@ Red = leave the shape. Blue (`hue: 'jump'`) = be in the air. Violet (`hue: 'roll
 says the same in words, so colour is never the only hint. Any dodge (`W.iframe`) also avoids everything.
 
 Types: `charge` `leap` (with `hang` it hovers over you, with `wave` it sends a ring) `lob` (`goo` leaves a slow puddle)
-`spin` `cone` `sweep` `rays` `stamp` `blink` `burrow`.
+`spin` `cone` `sweep` `rays` `stamp` `blink` `burrow`, and since the look round `wall` (run through the gap), `closing` (a ring that
+shrinks: dash out through it), `chase` (marks follow you: keep running), `freeze` (red light: stand still). Orange = dash out,
+yellow = don't move. `spread` in cft-fun.js keeps figments apart (`D.MOVES.space`, `D.MOVES.close`).
 
 ## Recipes
 
