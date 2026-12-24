@@ -27,7 +27,7 @@ window.__strikeOut = []; window.__strikeDone = false;
     ok(name() !== 'hook', 'a press long before the end is not kept'); back(); G.attack(); step(18); const early = G.attack(); step(14);
     ok(early === false && name() === 'hook', 'a press a moment early comes out as soon as it can (' + name() + ')');
     // ---------- openers
-    back(); arm('w_pan'); W.cam.yaw = 0; W.input.f = 1; W.input.sprint = true; step(60); G.attack(); ok(name() === 'dash', 'running: a sliding cut (' + name() + ', ' + W.player.speed.toFixed(1) + ' m/s)'); W.input.f = 0; W.input.sprint = false;
+    back(); arm('w_pan'); W.cam.yaw = 0; W.input.f = 1; W.input.sprint = true; step(26); G.attack(); ok(name() === 'dash', 'running: a sliding cut (' + name() + ', ' + W.player.speed.toFixed(1) + ' m/s)'); W.input.f = 0; W.input.sprint = false;
     back(); W.input.jump = true; step(12); const y0 = pp.y; G.attack(); ok(name() === 'diveslam', 'in the air: a dive (' + name() + ')'); const sl = ST.slams || 0; let land = 0; while (!W.player.grounded && land < 90) { step(1); land++; } step(3);
     ok(land < 30 && (ST.slams || 0) > sl, 'it comes down fast and cracks the ground (' + land + ' frames)');
     back(); W.dodge(1, 0, 1, false); step(36); G.attack(); ok(name() === 'rise', 'out of a dodge: up from the floor (' + name() + ')');
