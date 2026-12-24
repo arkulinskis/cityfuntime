@@ -175,7 +175,7 @@ function attach(G, api) {
     const d = Math.hypot(t.x - p.x, t.y - y0, t.z - p.z);
     shots.push({ m, from: new THREE.Vector3(p.x, y0, p.z), to: new THREE.Vector3(t.x, t.y, t.z), t: 0, dur: Math.max(0.12, d / T.speed), b: t.b, n: power() });
     cd = intro() ? T.introRecharge : T.recharge; readySaid = false;
-    W.swing(); W.shake(0.15);
+    W.shootPose('cannon', 1); W.shake(0.15);
     if (G.sfx && G.sfx.swing) G.sfx.swing();
     return true;
   }
@@ -250,7 +250,7 @@ function attach(G, api) {
     else if (held.m) { const m = held.m; m.thrownT = G.rt.t + 4; flying.push({ m, v, y: m.obj.position.y }); }
     held = null;
     api.bump('tk_throws');
-    W.swing();
+    W.castPose('spirit');
     const q = P(); W.pop(q.x, q.y + 2.4, q.z, pick(['YEET!', 'MIND POWER!', 'FWOOSH!']), '#b79cff', 0.7);
     return true;
   }

@@ -13,6 +13,8 @@
     python -I tools/live/game_test.py --moves [OUTDIR]    only movestest.js (dodge, every attack pattern, turns, the middle-mouse wheel, both hands while focusing, half XP, reachable givers)
     python -I tools/live/game_test.py --gfxset [OUTDIR]   only gfxsettest.js (the graphics button and panel, every preset live, auto, phone settings, pooled objects)
     python -I tools/live/game_test.py --gfxsetshots [OUTDIR] no tests: the graphics panel and the same street on every preset (WINDOW=390,844 = phone size)
+    python -I tools/live/game_test.py --strike [OUTDIR]   only striketest.js (your attack chains, the buffered press, dodge cancel, ribbon + sparks, openers, shooting + casting poses, both bodies)
+    python -I tools/live/game_test.py --strikeshots [OUTDIR] no tests: filmstrips of the attack chains (fists, one-handed, two-handed, poking, openers, casting)
     python -I tools/live/game_test.py --fightshots [OUTDIR] no tests: attack shapes, side jump, low roll, the wheel, focusing, the opening (quiet minute, hurricane)
     python -I tools/live/game_test.py --capeshots [OUTDIR] no tests: the jacket cape from all sides, mission letters on both maps, the wheel's path badges, aiming each kind of path
     python -I tools/live/game_test.py --aimshots [OUTDIR] no tests: the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
@@ -463,6 +465,18 @@ CAPESHOTS = (
     + scene("d5-returns", CAPE_PRE + "W.input.hold = false; A.pickGun('w_boomerang'); W.cam.pitch = 0.12; A.setAim(true); G.stepSim(8); hold();", 0)
     + scene("d6-shop", "G.aim.setAim(false); G.rt.slowmo = 0; G.ui.closeAll(); G.ui.phone('chaos');", 1, 900)
 )
+def strip(name, w=None, view='"side"', gap=28):   # one row per blow of the chain; gap = frames between presses
+    rows = ",".join('{w: %s, view: %s, foe: "brute", press: %s, skip: %d, every: %d}' % (json.dumps(w), view, [gap * i for i in range(k + 1)], max(0, gap * k - 1), 3 if k == 3 else 2) for k in range(4))
+    return [{"eval": "window.JOB = {cols: 14, cw: 190, ch: 250, rows: [%s]};" % rows + (HERE / "strikestrip.js").read_text(encoding="utf-8")}, {"wait": 300}, {"shot": name}]
+
+
+def strip_rows(name, rows):
+    return [{"eval": "window.JOB = {cols: 14, cw: 190, ch: 250, rows: [%s]};" % rows + (HERE / "strikestrip.js").read_text(encoding="utf-8")}, {"wait": 300}, {"shot": name}]
+
+
+STRIKESHOTS = strip("s1-fists") + strip("s2-fists-behind", None, "null") + strip("s3-chicken", "w_chicken") + strip("s4-guitar", "w_guitar", gap=38) + strip("s5-guitar-behind", "w_guitar", "null", 38) + strip("s6-plunger", "w_plunger") \
+    + strip_rows("s7-openers", ",".join('{w: %s, view: "side", every: 2, press: [0], pre: "%s"}' % q for q in (("null", "W.cam.yaw = 0; W.input.f = 1; W.input.sprint = true; G.stepSim(40); W.input.f = 0;"), ('"w_guitar"', "W.cam.yaw = 0; W.input.f = 1; W.input.sprint = true; G.stepSim(40); W.input.f = 0;"), ('"w_guitar"', "W.input.jump = true; G.stepSim(7); W.input.jump = false;"), ("null", "W.input.jump = true; G.stepSim(7); W.input.jump = false;")))) \
+    + strip_rows("s8-casting", ",".join('{view: "front", every: 2, press: [0], act: "W.castPose(\'%s\'); return true;"}' % k for k in ("water", "volt", "ice", "fire", "earth", "spirit")))
 
 # The stunt update (2026-11-19): ramps and rings of fire that pop up when you get in a car
 STUNT_PRE = "G.rt.slowmo = 0; const St = G.stunt, TS = CFT_DATA.TUNE.stunt; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11.5; window.CFT_TEST.calm = true; s.owned.car = true;"             "const findC = (kind) => { for (let i = 0; i < 400; i++) { const q = W.randomWalkSpot(p.x, p.z, 10, 420, (x, z, sg) => sg.car && sg.w >= 7 && !sg.br && sg.L >= 30); if (!q) continue; const ux = -Math.sin(q.yaw), uz = -Math.cos(q.yaw); const c = St.spawn(kind, q.x, q.z, ux, uz) || St.spawn(kind, q.x, q.z, -ux, -uz); if (c) return c; } return null; };"             "const fly = (c, frac, fn) => { G.ui.closeAll(); G.rt.busy = false; W.controls.enabled = true; const r = c.ramp; W.teleport(r.x - c.ux * 32, r.z - c.uz * 32, Math.atan2(-c.ux, -c.uz)); G.stepSim(3); W.input.f = 1; for (let i = 0; i < 160 && !W.carAir(); i++) G.stepSim(1); W.input.f = 0; const a = W.carAir(); if (a && fn) fn(a); const tA = r.vy / (W.GRAV * TS.airG); G.stepSim(Math.max(1, Math.round(tA * frac * 30))); };"             "const side = (c, back, up, off) => { const nx = -c.uz, nz = c.ux; W.cam.yaw = Math.atan2(nx * (off || 1), nz * (off || 1)) + (back || 0); W.cam.pitch = up == null ? 0.12 : up; W.cam.dist = W.cam.cur = 16; W.cam.lookT = performance.now() + 1e6; };"
@@ -559,6 +573,8 @@ elif "--gfxsetshots" in flags:
     steps += [{"eval": _go % 21.5}, {"wait": 1500}, {"shot": "gs-potato-night"}, {"eval": "(() => { const G = window.__cft; G.setGfx({ preset: 'smooth', sw: {} }); return 1; })()"}, {"wait": 2000}, {"shot": "gs-smooth-night"}, {"eval": "(() => { const G = window.__cft; G.setGfx({ preset: 'gorgeous', sw: {} }); G.ui.gfxPanel(); return 1; })()"}, {"wait": 1500}, {"shot": "gs-panel"}]
 elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
+elif "--strikeshots" in flags:
+    steps = START + STRIKESHOTS
 elif "--stuntshots" in flags:
     steps = START + STUNTSHOTS
 elif "--cineshots" in flags:
@@ -615,6 +631,8 @@ else:
         steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
     elif "--gfxset" in flags:
         steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
+    elif "--strike" in flags:
+        steps += script("striketest.js", "__strikeDone", "__strikeOut", 600000)
     elif "--moves" in flags:
         steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
     elif "--stunt" in flags:
@@ -664,13 +682,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

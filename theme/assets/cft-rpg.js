@@ -217,7 +217,7 @@ function attach(G, api) {
     return o;
   }
   const weaponId = () => { const it = item(st().eq.weapon); return it ? it.id : null; };
-  function weapon() { const it = item(st().eq.weapon); if (!it) return null; const b = D.ITEMS[it.base]; return Object.assign({}, b.weapon, { dmg: it.dmg, e: it.e, n: it.n, mesh: b.weapon.mesh }); }
+  function weapon() { const it = item(st().eq.weapon); if (!it) return null; const b = D.ITEMS[it.base]; return Object.assign({}, b.weapon, { dmg: it.dmg, e: it.e, n: it.n, q: it.q, mesh: b.weapon.mesh }); }
 
   // ------------------------------------------------------------------ talents
   const spentIn = b => X.TALENTS.filter(t => t.b === b).reduce((a, t) => a + (st().tal[t.id] || 0), 0);

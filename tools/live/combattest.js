@@ -125,7 +125,8 @@ window.__cmbOut = []; window.__cmbDone = false;
     await drain();
     const st = station ? G.xz(s.metro.find(m => Math.hypot(G.xz(m).x - station.pin.x, G.xz(m).z - station.pin.z) < 90)) : home;
     ok(c('deaths') === deaths + 1 && !F.dying && F.hp() === F.maxHp(), 'blacked out, came to with full health');
-    ok(Math.hypot(pp.x - st.x, pp.z - st.z) < Math.hypot(pp.x - home.x, pp.z - home.z) + 1 && Math.hypot(pp.x - st.x, pp.z - st.z) < 60, 'came to at the nearest freed station (' + Math.round(Math.hypot(pp.x - st.x, pp.z - st.z)) + ' m away)');
+    const hs = G.homeSpot(), atHome = Math.hypot(hs.x - fell.x, hs.z - fell.z) <= Math.hypot(st.x - fell.x, st.z - fell.z), due = atHome ? hs : st;   // the station or home, whichever is nearer to where you fell (the spot is random)
+    ok(Math.hypot(pp.x - due.x, pp.z - due.z) < 60, 'came to at ' + (atHome ? 'home, nearer than the freed station' : 'the nearest freed station') + ' (' + Math.round(Math.hypot(pp.x - due.x, pp.z - due.z)) + ' m away)');
     ok(s.fun.wallet && s.fun.wallet.amount === 20, 'the wallet (10% of $200: $20) stays where you fell');
     const m1 = s.money;
     const look0 = W.randomWalkSpot(fell.x, fell.z, 12, 30) || { x: fell.x + 15, z: fell.z }; W.teleport(look0.x, look0.z); sim(40);

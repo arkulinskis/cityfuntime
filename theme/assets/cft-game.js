@@ -2453,7 +2453,7 @@ function mount(root, opts) {
     W.frame(dt, { simulate: !paused && !rt.busy, render: !(window.CFT_TEST && window.CFT_TEST.norender) });
     U.hud.frame(dt);
   }
-  G.stepSim = function (n, render) { for (let i = 0; i < n; i++) { tick(1 / 30, false); W.frame(1 / 30, { budget: 1e9, render: !!render }); } };
+  G.stepSim = function (n, render, step) { const h = step || 1 / 30; for (let i = 0; i < n; i++) { tick(h, false); W.frame(h, { budget: 1e9, render: !!render }); } };
 
   // graphics choice: save.settings.gfx {preset, sw}. Before 2026-12-24 it was settings.quality (auto / high / medium / low).
   const GFX_OLD = { high: 'gorgeous', medium: 'pretty', low: 'potato', auto: 'auto' };

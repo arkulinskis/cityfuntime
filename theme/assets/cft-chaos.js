@@ -287,7 +287,7 @@ function attach(G, api) {
       spawnShot({ kind: w.proj, owner: 'you', w: Object.assign({}, w), x: a.from.x + vx / len * 0.8, y: a.from.y, z: a.from.z + vz / len * 0.8, vx, vy, vz, g, bounce: w.bounce || 0, pierce: w.pierce || 0,
         back: !!w.back, range: w.reach, life: w.back ? 5 : 4, spin: w.proj === 'boomerang' ? 18 : w.proj === 'whoopee' || w.proj === 'potato' || w.proj === 'gnome' || w.proj === 'chicken' || w.proj === 'tshirt' ? 6 : 0 });
     }
-    W.swing();
+    W.shootPose(w.mesh, Math.min(1, w.dmg / 5), w.rar);
     const p = P(), fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face);
     W.burst(p.x + fx * 1.1, p.y + 1.45, p.z + fz * 1.1, w.puff || '💨', 3, { spread: 1, up: 1, size: 0.4, life: 0.4 });
     W.shake(clamp(w.dmg * 0.04, 0.03, 0.25));

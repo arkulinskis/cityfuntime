@@ -4842,7 +4842,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (u.prop) u.prop.rotation.y += dt * (5 + speed * 4);
     if (u.balloon) u.balloon.rotation.z = Math.sin((u.phase || 0) * 0.7) * 0.12;
     const L = u.legL.rotation, R = u.legR.rotation, KL = u.kneeL.rotation, KR = u.kneeR.rotation, AL = u.armL.rotation, AR = u.armR.rotation, EL = u.elbowL.rotation, ER = u.elbowR.rotation, B = u.body, H = u.head.rotation;
-    L.y = R.y = L.z = R.z = 0; B.position.x = B.position.z = 0; if (u.footL) { u.footL.rotation.set(0, 0, 0); u.footR.rotation.set(0, 0, 0); } AL.z = -ARM_Z; AR.z = ARM_Z; EL.z = ER.z = 0; B.rotation.set(0, 0, 0); H.x = H.y = H.z = 0; B.position.y = 0;
+    L.y = R.y = L.z = R.z = 0; B.position.x = B.position.z = 0; if (u.footL) { u.footL.rotation.set(0, 0, 0); u.footR.rotation.set(0, 0, 0); } AL.z = -ARM_Z; AR.z = ARM_Z; AL.y = AR.y = 0; EL.y = EL.z = ER.y = ER.z = 0; B.rotation.set(0, 0, 0); H.x = H.y = H.z = 0; B.position.y = 0;
     if (pose === 'sit') { L.x = R.x = 1.66; KL.x = KR.x = -1.66; B.position.y = -0.45; AL.x = AR.x = 0.35; EL.x = ER.x = 0.5; return; }
     if (pose === 'ground') { // on a blanket, legs crossed, hands in the lap
       u.phase += dt;
@@ -5375,6 +5375,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const c of o.children) if (anySeen(c)) return true;
     return false;
   }
+  const _twq = new THREE.Quaternion(), _twi = new THREE.Quaternion(), _twe = new THREE.Euler();
   function syncModels(dt) {
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -5404,6 +5405,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       m.obj.position.y = u.lift.position.y;
       if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; } }
       for (const [j, b] of MODEL_JOINTS) if (B[b] && u[j]) B[b].quaternion.copy(u[j].quaternion);
+      if (u.tw && (u.tw.x || u.tw.y) && B.Spine && B.Chest) {   // a blow turns and bends through the spine: the hips give back a share, spine and chest take it (cft-strike.js)
+        _twq.setFromEuler(_twe.set(u.tw.x, u.tw.y, 0)); B.Hips.quaternion.multiply(_twi.copy(_twq).invert());
+        for (const l of ['LeftUpperLeg', 'RightUpperLeg']) if (B[l]) B[l].quaternion.premultiply(_twq);
+        _twe.set(u.tw.x / 2, u.tw.y / 2, 0); B.Spine.quaternion.setFromEuler(_twe); B.Chest.quaternion.copy(B.Spine.quaternion); m.twisted = true;
+      } else if (m.twisted) { m.twisted = false; B.Spine.quaternion.identity(); B.Chest.quaternion.identity(); }
+      if (u.fist || m.fisted) { const f = u.fist || 0; m.fisted = f > 0; for (const h of ['RightHand', 'LeftHand']) if (B[h]) B[h].scale.set(1 + f * 0.25, 1 - f * 0.42, 1 + f * 0.25); }   // no finger bones: the open hand draws up into a fist
       const bp = u.body.position;
       const bk = m.k * (m.leg || 1);
       B.Hips.position.set(m.hip.x + bp.x * bk, m.hip.y + bp.y * bk, m.hip.z + bp.z * bk);
@@ -5922,14 +5929,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (u.hurt > 0) {
       u.hurt -= dt;
       const t = Math.max(0, 0.3 - u.hurt), sq = Math.exp(-t * 16) * Math.cos(t * 34);   // 1 at the hit, springs through 0
-      const sy = 1 - 0.2 * sq, sxz = 1 / Math.sqrt(sy);
+      const sy = 1 - (u.hitBig ? 0.38 : 0.24) * sq, sxz = 1 / Math.sqrt(sy);
       g.scale.set(sz * sxz, sz * sy, sz * sxz);
       if (b) {   // lean away from the hit, around the feet
-        const d = u.hitDir, tilt = 0.42 * Math.exp(-t * 11) * Math.min(1, t * 40 + 0.4);
+        const d = u.hitDir, tilt = (u.hitBig ? 0.8 : 0.5) * Math.exp(-t * (u.hitBig ? 7 : 11)) * Math.min(1, t * 40 + 0.4);
         if (d) { _hrA.set(d.z, 0, -d.x).applyAxisAngle(BLOB_UP, -g.rotation.y); b.rotation.x = _hrA.x * tilt; b.rotation.z = _hrA.z * tilt; }
       }
       if (u.hurt <= 0 && b) { b.rotation.x = 0; b.rotation.z = 0; }
     } else g.scale.setScalar(sz);
+    if (u.hop && b) {   // a finisher launches it: up, turning over a little, and down with a squash (only what you see moves)
+      const h = u.hop; h.t += dt; const k = h.t / h.T;
+      if (k >= 1) { u.hop = null; if (u.model) b.position.y = h.y0; b.rotation.z = 0; u.hurt = Math.max(u.hurt, 0.26); u.hitBig = false; }
+      else { b.position.y = (u.model ? h.y0 : b.position.y) + h.h * 4 * k * (1 - k); b.rotation.z += Math.sin(k * Math.PI) * 0.5 * h.s; }
+    }
     if (u.flash > 0) {
       u.flash = Math.max(0, u.flash - dt * 8);
       const f = u.flash * u.flash;
@@ -5955,6 +5967,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       });
     }
     u.flash = Math.max(u.flash || 0, k || 1);
+  };
+  W.launchFoe = function (o, big) {   // big = a finisher
+    const u = o && o.userData; if (!u) return;
+    u.hitBig = !!big;
+    if (big && !u.hop) u.hop = { t: 0, T: 0.42, h: 0.75, y0: u.body ? u.body.position.y : 0, s: Math.random() < 0.5 ? -1 : 1 };
   };
   // the impact burst on the contact frame: a bright ring and spikes that snap out and fade in a sixth of a second,
   // sized to what was hit (r = its radius), drawn over everything so it reads on grey streets and on colour
@@ -6319,7 +6336,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     CAPE.update(dt, body, { k: fly.k, pro, worn: W.capeWorn, col: pro ? 0x2b2350 : c, lin: pro ? 0xffc21f : fly.lin, flare: fly.flare, turn: fly.roll, show: showing,
       speed: Math.hypot(player.vel.x, player.vel.z, fly.k > 0.1 ? player.vy : 0) });
   }
-  let weaponKind = null, weaponMesh = null, swingT = 0, punchSide = 1, punching = false;
+  let weaponKind = null, weaponMesh = null;
   function holdWeapon() {
     if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
     weaponMesh = null;
@@ -6350,24 +6367,26 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // impact feedback"): every swing has four beats (SWING: anticipation, strike, follow-through, recovery, as fractions of
   // its length). The hit itself still counts the moment you press (the game stays as responsive as before), but what you
   // see of it (the trail, words, flash, recoil, hit-stop) lands on the contact frame: W.impactIn() = seconds until then.
-  const SWING = { punch: { len: 0.34, ant: 0.14, hit: 0.26, fol: 0.5 }, weapon: { len: 0.4, ant: 0.17, hit: 0.28, fol: 0.55 } };
-  let swingLen = 0.3, swingSp = SWING.punch, pendingArc = null;
-  W.swing = function (reach, arc) {
-    punching = !weaponKind; swingSp = punching ? SWING.punch : SWING.weapon; swingLen = swingT = swingSp.len;
-    if (punching) punchSide = -punchSide;
-    pendingArc = reach ? { reach, arc: arc || 160 } : null;
+  // 2026-12-24: the poses, chains, ribbon and sparks live in cft-strike.js (STRIKE); W.swing(reach, arc, {cd, fast, col})
+  // starts the next blow of the chain. Without a reach it is a throw. W.shootPose(mesh, power, colour) = recoil + muzzle
+  // flash, W.castPose(element) = that element's gesture.
+  const STRIKE = window.CFTStrike.create({ THREE, scene, camera, player, CHAR_K, LOW, PERF, hipsAt, skateLegs, standAt,
+    kick: (fov, shake) => { cam.punch = Math.max(cam.punch || 0, fov); if (shake) W.shake(shake); }, shake: a => W.shake(a),
+    dust: (x, y, z) => { if (AIR && AIR.puff) AIR.puff(x, y + 0.15, z, { n: 7, size: 0.5, grow: 2.2, life: 0.7, up: 0.7, spread: 2.6 }); else W.burst(x, y + 0.2, z, '💨', 3, { spread: 2.4, up: 0.6, size: 0.6, life: 0.4 }); } });
+  W.strike = STRIKE;
+  W.swing = function (reach, arc, o) {
+    if (!reach) { STRIKE.cast('throw'); return; }
+    const g = player.dodge, air = !player.grounded && !g && !player.climb && player.pos.y - standAt(player.pos.x, player.pos.z) > 0.7;
+    STRIKE.swing(Object.assign({ kind: weaponKind, reach, arc: arc || 160, air, dodge: !!g || player.dodgeAgo > 0, sprint: player.running && player.speed > 9 && player.grounded }, o));
+    if (air && !input.hold && !W.tether && player.vy < 6) player.diveT = 0.12;   // an attack in the air comes down with you
   };
-  W.impactIn = () => swingT > 0 ? Math.max(0, swingT - swingLen * (1 - swingSp.hit)) : 0;
-  function swingArcTick() {   // the trail appears on the contact frame: gold under, a bright core over (reads on grey and on colour)
-    if (!pendingArc || W.impactIn() > 0) return;
-    const y = player.pos.y + 1.05 * CHAR_K;
-    arcFx(pendingArc.reach, pendingArc.arc, y, 0xffc21f, 0.24, false, true);
-    arcFx(pendingArc.reach * 0.97, pendingArc.arc * 0.94, y + 0.02, 0xfff6d0, 0.2);
-    pendingArc = null;
-  }
-  W.punchSide = () => punchSide;
+  W.shootPose = (kind, power, col) => STRIKE.shoot(kind || weaponKind, power, col);
+  W.castPose = kind => STRIKE.cast(kind);
+  W.impactIn = () => STRIKE.impactIn();
+  W.swingInfo = () => STRIKE.info();
+  W.punchSide = () => { const i = STRIKE.info(); return i && /hook/.test(i.name) ? -1 : 1; };
   W.showReach = function (reach) { if (reach) arcFx(reach, 360, player.pos.y + 0.3, 0xffc21f, 1.6, true); };
-  W.arcCount = () => arcs.length;
+  W.arcCount = () => arcs.length + (STRIKE.waves ? 1 : 0);
   // The bonk reach on the ground, all the time (2026-11-21, the user: "a visual indication how far the melee attack reaches").
   // cft-fun.js feeds W.reachMarker({r, arc, hot, ranged}) every tick (r = the real hit distance for an ordinary figment,
   // arc = the weapon's swing in degrees). A faint fan + a gold edge in front of you; pink and pulsing when a figment is
@@ -6445,7 +6464,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   W.guides = () => guides.length;
   function updateArcs(dt) {
-    swingArcTick();
+    STRIKE.tick(dt);
     updateImpacts(dt);
     updateReach();
     updateColorWaves(dt);
@@ -6467,7 +6486,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (!alive) { for (const c of g.list) { scene.remove(c.m); c.m.material.dispose(); } guides.splice(i, 1); }
     }
   }
-  W.swinging = () => swingT > 0;
+  W.swinging = () => STRIKE.busy();
   W.flinch = (side) => { const u = body && body.userData; if (!u) return; u.flinch = 1; u.flinchSide = side || (Math.random() < 0.5 ? -1 : 1); };
   const SMALL_RIDE = { skateboard: 1, kickscooter: 1, bike: 1, moped: 1 };   // sized to the rider (CHAR_K); cars are CAR_K (W.vehicle)
   function applyRidePose() {
@@ -6543,7 +6562,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (L < 0.05 || ride.mode !== 'foot' || player.dodge) return false;
     player.dodge = { x: dx / L, z: dz / L, side, roll: !!low, t: 0, T: low ? 0.5 : 0.54, k: 0 };
     player.face = player.holdYaw = cam.yaw; player.holdT = player.dodge.T + 0.05;   // you keep facing the fight
-    input.jump = false;
+    player.dodgeAgo = player.dodge.T + 0.35;   // how long the next blow still counts as "out of a dodge"
+    input.jump = false; STRIKE.cancel();   // a dodge cuts any recovery short
     if (!low) { player.vy = 6.8; player.grounded = false; player.jumps = 1; }
     W.burst(player.pos.x, player.pos.y + 0.2, player.pos.z, '💨', 4, { up: 0.5, spread: 1.6, size: 0.5, life: 0.4 });
     if (W.onDodge) W.onDodge(low ? 'roll' : side ? 'side' : 'back');
@@ -6850,56 +6870,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       body.userData.face0 = player.face;
       if (fly.k > 0.02 && fly.k <= 1.5) body.userData.head.rotation.x += Math.max(0, -fly.pitch) * 0.62 * Math.min(1, fly.k);   // eyes on where you are going
       if (k !== 'skateboard') body.rotation.y = 0;
-      const stride = body.userData.poseKey === 'move' && !body.userData.blendFrom && !ride.kind, BR = body.userData.body.rotation, r0x = BR.x, r0y = BR.y;
+      const stride = body.userData.poseKey === 'move' && !body.userData.blendFrom && !ride.kind;
       let posed = false;   // something below moved the trunk: put the skates back on the ground
-      if (swingT > 0) {
-        posed = true;
-        swingT -= dt;
-        const t = 1 - Math.max(0, swingT) / swingLen, u = body.userData, S = swingSp;
-        const eo = x => 1 - Math.pow(1 - x, 3), ei = x => x * x * x, eio = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-        // the four beats: wind (pull back, 0..1..0), out (the strike, 0..1), over (follow-through past the target), back (recovery 0..1)
-        const wind = t < S.ant ? eo(t / S.ant) : t < S.hit ? 1 - (t - S.ant) / (S.hit - S.ant) : 0;
-        const out = t < S.ant ? 0 : t < S.hit ? eo((t - S.ant) / (S.hit - S.ant)) : 1;
-        const over = t >= S.hit && t < S.fol ? Math.sin((t - S.hit) / (S.fol - S.hit) * Math.PI) : 0;
-        const back = t < S.fol ? 0 : eio((t - S.fol) / (1 - S.fol));
-        const still = 1 - Math.min(1, player.speed / 3);   // standing: the feet set for it; walking: the legs keep walking
-        // what W.animate made of this frame (recovery eases back to it)
-        const A = [u.armR.rotation.x, u.armR.rotation.z, u.elbowR.rotation.x, u.armL.rotation.x, u.armL.rotation.z, u.elbowL.rotation.x];
-        if (punching) { // a punch: fist chambered at the chin, snapped straight out with a shoulder turn, back to guard
-          const R = punchSide > 0;
-          const [arm, elbow, garm, gelbow, sz] = R ? [u.armR, u.elbowR, u.armL, u.elbowL, -1] : [u.armL, u.elbowL, u.armR, u.elbowR, 1];
-          const reach = out * (1 - back);
-          arm.rotation.x = 1.0 + 0.58 * reach - 0.18 * wind;         // from the chin (pulled back a little) to straight forward
-          arm.rotation.z = sz * (0.32 - 0.24 * reach + 0.1 * wind);   // the fist comes in to the centre line
-          elbow.rotation.x = 2.15 * (1 - reach) + 0.06 + 0.25 * wind; // the elbow straightens as it lands
-          garm.rotation.x = 1.25; garm.rotation.z = -sz * 0.42; gelbow.rotation.x = 2.1;   // the other fist guards the face
-          if (back > 0) {   // recovery: ease from the guard back into whatever you were doing
-            const ix = R ? [0, 1, 2, 3, 4, 5] : [3, 4, 5, 0, 1, 2], k = back;
-            arm.rotation.x += (A[ix[0]] - arm.rotation.x) * k; arm.rotation.z += (A[ix[1]] - arm.rotation.z) * k; elbow.rotation.x += (A[ix[2]] - elbow.rotation.x) * k;
-            garm.rotation.x += (A[ix[3]] - garm.rotation.x) * k; garm.rotation.z += (A[ix[4]] - garm.rotation.z) * k; gelbow.rotation.x += (A[ix[5]] - gelbow.rotation.x) * k;
-          }
-          u.body.rotation.y = (sz * 0.2 * wind - sz * 0.34 * out - sz * 0.1 * over) * (1 - back);   // the shoulder loads, then drives the punch
-          u.body.rotation.x = (0.05 * wind - 0.12 * out - 0.05 * over) * (1 - back);              // a little lean in, carried past
-          if (!stride) u.body.position.y = -0.035 * wind * still; else u.hip.y -= 0.035 * wind * still;                                             // a small dip as it loads
-          if (still > 0) { const lead = R ? u.legL : u.legR, rear = R ? u.legR : u.legL, lk = R ? u.kneeL : u.kneeR; lead.rotation.x += (0.28 * out * (1 - back)) * still; rear.rotation.x += (-0.18 * out * (1 - back)) * still; lk.rotation.x += (-0.22 * (wind + out) * (1 - back)) * still; }
-        } else { // a weapon: raised up and back over the shoulder, brought down hard across the body, carried past the hip
-          const up = 0.5 + 2.65 * wind, hitA = 0.95;   // shoulder angle: 3.15 = straight up, ~1 = forward at the target
-          let ax = t < S.ant ? 0.5 + (3.15 - 0.5) * wind : t < S.hit ? 3.15 + (hitA - 3.15) * ei((t - S.ant) / (S.hit - S.ant)) * 0.6 + (hitA - 3.15) * 0.4 * ((t - S.ant) / (S.hit - S.ant)) : hitA - 0.95 * Math.min(1, (t - S.hit) / (S.fol - S.hit));
-          if (back > 0) ax += (A[0] - ax) * back;
-          u.armR.rotation.x = t < S.ant ? up : ax;
-          u.armR.rotation.z = 0.08 + 0.18 * wind - 0.12 * over;
-          u.elbowR.rotation.x = (t < S.hit ? 1.0 * (1 - out) + 0.35 * wind : 0.12) * (1 - back) + A[2] * back;
-          u.armL.rotation.x = (0.45 + 0.25 * out) * (1 - back) + A[3] * back; u.elbowL.rotation.x = (0.6 + 0.4 * wind) * (1 - back) + A[5] * back;   // the free hand balances
-          u.body.rotation.y = (0.28 * wind - 0.32 * out - 0.12 * over) * (1 - back);   // twist away, then round through the strike
-          u.body.rotation.x = (0.08 * wind - 0.2 * out - 0.06 * over) * (1 - back);
-          if (!stride) u.body.position.y = -0.05 * (wind + out * 0.6) * (1 - back) * still; else u.hip.y -= 0.05 * (wind + out * 0.6) * (1 - back) * still;
-          if (still > 0) { u.legL.rotation.x += 0.3 * out * (1 - back) * still; u.kneeL.rotation.x += -0.3 * (wind * 0.6 + out) * (1 - back) * still; u.kneeR.rotation.x += -0.25 * wind * (1 - back) * still; }
-        }
-        if (stride) { // on top of the stride's lean and twist; standing, a short lunge: the leading skate rolls forward
-          u.body.rotation.x += r0x; u.body.rotation.y += r0y;
-          const L = 0.16 * out * (1 - back) * still, lead = punching && punchSide < 0 ? 1 : 0; u.ft[lead].z -= L; u.ft[1 - lead].z += L * 0.6;
-        } else if (swingT <= 0) { u.body.rotation.y = 0; u.body.rotation.x = 0; u.body.position.y = 0; }
-      }
+      if (player.dodgeAgo > 0) player.dodgeAgo -= dt;
+      if (player.diveT > 0) { player.diveT -= dt; if (player.diveT <= 0 && !player.grounded && !input.hold && !W.tether) player.vy = Math.min(player.vy, -15); }
+      STRIKE.pose(body.userData, body, dt, { speed: player.speed, stride: body.userData.poseKey === 'move', air: !player.grounded || !!player.dodge, weapon: weaponMesh, dodgeK: player.dodge ? player.dodge.k : 0 });
+      const strikeW = STRIKE.weight();
       // a flinch when something hits you (W.flinch): the body snaps back and settles
       if (body.userData.flinch > 0) {
         const u = body.userData, f = u.flinch; u.flinch = Math.max(0, f - dt * 5);
@@ -6910,11 +6886,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       // aiming (hold the right mouse button, 2026-11-19): the arm points along the sight
       const ak = body.userData.aimK = (body.userData.aimK || 0) + ((W.aiming && !ride.kind && !player.climb ? 1 : 0) - (body.userData.aimK || 0)) * Math.min(1, dt * 16);
-      if (ak > 0.02 && swingT <= 0) {
-        const u = body.userData, pr = Math.max(-1.35, Math.min(0.9, cam.pitch - 0.3));
-        u.armR.rotation.x += (1.55 - pr - u.armR.rotation.x) * ak; u.armR.rotation.z += (-0.12 - u.armR.rotation.z) * ak; u.elbowR.rotation.x += (0.08 - u.elbowR.rotation.x) * ak;
-        u.armL.rotation.x += (0.9 - u.armL.rotation.x) * ak; u.elbowL.rotation.x += (1.2 - u.elbowL.rotation.x) * ak;
-      }
+      if (!ride.kind && !player.climb && STRIKE.aimPose(body.userData, body, ak, -Math.max(-1.35, Math.min(0.9, cam.pitch - 0.3)), weaponKind, weaponMesh)) posed = true;
       { // on the web (2026-12-16, the user: "make the legs spread apart to a 90 degree angle with the torso and 120 degrees with
         // each other"): a flying split. Both thighs level (90 degrees to the torso), 60 degrees out to each side, knees
         // straight, toes flicking; the web hand up on the strand, the other flung out, the body swaying under it. It snaps
@@ -6943,10 +6915,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (bk > 0.02) {
         const u = body.userData;
         u.armL.rotation.x += (1.35 - u.armL.rotation.x) * bk; u.armL.rotation.z += (0.55 - u.armL.rotation.z) * bk; u.elbowL.rotation.x += (1.45 - u.elbowL.rotation.x) * bk;
-        if (swingT <= 0) { u.armR.rotation.x += (1.2 - u.armR.rotation.x) * bk; u.armR.rotation.z += (-0.45 - u.armR.rotation.z) * bk; u.elbowR.rotation.x += (1.6 - u.elbowR.rotation.x) * bk; }
+        if (strikeW < 0.5) { u.armR.rotation.x += (1.2 - u.armR.rotation.x) * bk; u.armR.rotation.z += (-0.45 - u.armR.rotation.z) * bk; u.elbowR.rotation.x += (1.6 - u.elbowR.rotation.x) * bk; }
         u.body.rotation.x += (-0.12 - u.body.rotation.x) * bk; posed = true;
       }
-      if (posed && stride && !W.tether) { hipsAt(body.userData); skateLegs(body.userData); }
+      if (posed && stride && !W.tether && strikeW < 0.05) { hipsAt(body.userData); skateLegs(body.userData); }
       if (player.dodge) { const g = player.dodge, q = g.t / g.T; g.k = Math.min(1, q / 0.16) * Math.min(1, (1 - q) / 0.2); tuck(body.userData, Math.max(0, g.k)); }
       const sh = body.userData.shield;
       if (sh) { // carried on the forearm, raised in front when guarding
@@ -6976,6 +6948,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const c = STUNT.pivot, v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
       avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
     }
+    if (body && ride.mode === 'foot') STRIKE.trailTick(body.userData, weaponMesh);
   }
 
   // ---------------------------------------------------------------- car stunts (2026-11-19, the user: "add more things for
@@ -7226,7 +7199,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // the view widens a little when you go fast
     const sp = Math.abs(ride.mode === 'drive' ? player.speed : Math.hypot(player.vel.x, player.vel.z));
     const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85)) + 7 * Math.min(1, fly.k)) * (1 - ak) + 50 * ak;
-    if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+    // a blow lands: the view snaps in a few degrees and springs back (cam.punch, cft-strike.js)
+    const pun = cam.punch > 0.02 ? (cam.punch *= Math.exp(-13 * dt)) : (cam.punch = 0), f0 = camera.fov + (cam.pun0 || 0), f1 = Math.abs(fov - f0) > 0.05 ? f0 + (fov - f0) * Math.min(1, dt * 4) : f0;
+    if (Math.abs(f1 - pun - camera.fov) > 0.01) { camera.fov = f1 - pun; camera.updateProjectionMatrix(); }
+    cam.pun0 = pun;
     avatar.visible = cam.cur > 1.1;
     camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: cam.cur };
     if (W.showOff) { avatar.rotation.y = cam.yaw + Math.PI + Math.sin(performance.now() / 1400) * 0.5; avatar.rotation.x = 0; if (body && !ride.kind) W.animate(body, 0, dt); }
@@ -7247,6 +7223,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const c = W.cine;
     camera.position.set(c.pos.x, Math.max(groundAt(c.pos.x, c.pos.z) + 0.3, c.pos.y), c.pos.z);
     camera.lookAt(c.look.x, c.look.y, c.look.z);
+    cam.pun0 = cam.punch = 0;
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     avatar.visible = true;
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
@@ -8371,7 +8348,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n] || monFailed.has(n)) && (!body || body.userData.model || !body.userData.modelId);
     return new Promise(resolve => {
       const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0 };
-      const done = () => { for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
+      const done = () => { STRIKE.warm(false); for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
       const go = () => {
         info.wait = Math.round(performance.now() - t0);
         try {
@@ -8386,7 +8363,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             o.traverse(c => { if (c.isMesh) { c.castShadow = !LOW; c.frustumCulled = false; } });
             if (!o.parent) scene.add(o);
           });
-          renderer.compile(scene, camera);   // only queues the shaders: nothing waits for them yet
+          STRIKE.warm(true); renderer.compile(scene, camera);   // only queues the shaders: nothing waits for them yet
         } catch (e) { console.warn('[cft] warm-up', e); done(); return; }
         // KHR_parallel_shader_compile: the driver builds them on its own threads; we ask "finished?" (which never blocks)
         // between short sleeps, so the loading screen keeps moving, and draw only when all are built
@@ -8525,6 +8502,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     W.unlock();
     if (POST) POST.dispose();
     if (CAPE) CAPE.dispose();
+    STRIKE.dispose();
     if (GFX) GFX.dispose();   // also gives three.js its own light shaders back (a low-quality world may follow)
     try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* ignore */ }
     gen++;
