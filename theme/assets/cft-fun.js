@@ -500,8 +500,8 @@ function attach(G, api) {
       // flyers: the light hangs under their belly; walkers: low in front of their feet, so it climbs their face
       const f = m.obj.rotation.y, fx = -Math.sin(f), fz = -Math.cos(f);
       L.position.set(m.x + fx * 0.45 * sz, (m.def.fly ? y0 - 0.15 : gy + 0.18), m.z + fz * 0.45 * sz);
-      L.distance = Math.max(4, h * 3.2);
-      L.intensity = (2.4 + Math.sin(G.rt.t * 5 + i) * 0.35) * k;
+      L.distance = Math.max(3, h * 2);
+      L.intensity = (1.15 + Math.sin(G.rt.t * 5 + i) * 0.2) * k;   // lights the figment, not the house behind it (2026-12-24)
     });
     for (const m of F.monsters) if (m.glow) { m.glow.position.y = (W.standAt(m.x, m.z) - m.obj.position.y + 0.06) / (m.obj.userData.size || 1); m.glow.material.opacity = 1; }
   }

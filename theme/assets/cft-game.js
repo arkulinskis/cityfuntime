@@ -2286,10 +2286,10 @@ function mount(root, opts) {
         vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = position; vN = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); vV = -m.xyz; gl_Position = projectionMatrix * m; }',
         fragmentShader: 'uniform vec3 col; uniform float t; varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { ' + fs + ' }' });
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 20, 1, true).translate(0, 30, 0), add(
-        'float f = abs(dot(normalize(vN), normalize(vV))); float a = pow(f, 2.2) * 0.62 * pow(1.0 - vP.y / 60.0, 2.0) * (0.85 + 0.15 * sin(vP.y * 3.0 - t * 5.0)); gl_FragColor = vec4(col * 1.2, a);')));
+        'float f = abs(dot(normalize(vN), normalize(vV))); float a = pow(f, 2.2) * 0.62 * pow(1.0 - vP.y / 60.0, 2.0) * (0.85 + 0.15 * sin(vP.y * 3.0 - t * 5.0)); gl_FragColor = vec4(col, a * 0.6 * smoothstep(3.0, 14.0, length(vV)));')));
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 3.4, 56, 1).rotateX(-Math.PI / 2), add(
         'float r = length(vP.xz); float l = exp(-abs(r - 2.6) * 26.0) * 1.2 + exp(-abs(r - 2.6) * 5.0) * 0.3 * step(r, 2.6) + exp(-abs(r - 0.5 - 2.1 * fract(t * 0.5)) * 12.0) * 0.35 * (1.0 - fract(t * 0.5));' +
-        'float k = atan(vP.z, vP.x) * 7.0 + t * 0.8; l *= 0.72 + 0.28 * smoothstep(-0.2, 0.2, sin(k * 2.0)); gl_FragColor = vec4(col * 1.35, clamp(l, 0.0, 1.0));'));
+        'float k = atan(vP.z, vP.x) * 7.0 + t * 0.8; l *= 0.72 + 0.28 * smoothstep(-0.2, 0.2, sin(k * 2.0)); gl_FragColor = vec4(col, clamp(l, 0.0, 1.0) * 0.7);'));
       ring.position.y = 0.3; g.add(ring);
       W.scene.add(g); rt.beam = g;
     }
@@ -2336,7 +2336,11 @@ function mount(root, opts) {
     const away = (dx * fx + dz * fz) / L;   // 1 = points away from the camera, -1 = at it
     u.tilt += (away * 0.62 - u.tilt) * 0.15;
     a.rotation.set(u.tilt, yaw, Math.sin(rt.t * 2.3) * 0.05);
-    const s = (W.ride().mode === 'drive' ? 0.92 : 0.76) + 0.05 * push; a.scale.set(s * (1.03 - 0.06 * push), s * (1.03 - 0.06 * push), s);
+    // 2026-12-24: about the same size on screen wherever the camera is (it filled half the picture up close), and gone while you aim
+    u.k = (u.k == null ? 1 : u.k) + ((W.aiming ? 0 : 1) - (u.k == null ? 1 : u.k)) * 0.2;
+    const s = ((W.ride().mode === 'drive' ? 0.72 : 0.5) + 0.04 * push) * Math.min(1, L / (W.ride().mode === 'drive' ? 7 : 5)) * u.k;
+    if (u.k < 0.03) { a.visible = false; g.d = Math.hypot(g.x - p.x, g.z - p.z); return; }
+     a.scale.set(s * (1.03 - 0.06 * push), s * (1.03 - 0.06 * push), s);
     const near = away * Math.cos(u.tilt) + dy / L * Math.sin(u.tilt) < 0;   // the head is the nearer half
     u.shaft.renderOrder = near ? 10 : 11; u.head.renderOrder = near ? 11 : 10;
     g.d = Math.hypot(g.x - p.x, g.z - p.z);

@@ -429,7 +429,7 @@ function attach(G, api) {
   let blipRank = 0;
   const blips = new Map();  // spot key -> {beam, label, letter}
   const BEAM_G = new THREE.CylinderGeometry(0.55, 0.9, 70, 12, 1, true).translate(0, 35, 0);
-  const BEAM_M = new THREE.MeshBasicMaterial({ color: 0xffc21f, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+  const BEAM_M = new THREE.MeshBasicMaterial({ color: 0xffc21f, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
   // One letter per person, the same everywhere (3D sign, pointers, cards, both maps), 2026-12-24: the initial of the name
   // you call them by (Cousin Max = M). Whoever comes later in the cast with a taken initial gets two letters (Kai = Ka).
   const LETTER = {};
