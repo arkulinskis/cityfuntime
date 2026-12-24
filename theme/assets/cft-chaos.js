@@ -11,7 +11,7 @@
    - toys before rules: piñatas, giant beach balls, sewer launch manholes, whoopee cushions, wacky waving tube men
    - ranged weapons with real projectiles (arcs, splashes, bounces, a boomerang), and ranged / flying figments whose shots
      you can dodge, block, or PARRY straight back at them (skill + chance, like the melee wind-up)
-   - flying: the Bean jetpack (hold Space in the air) and the Glide-brella, golden sky hoops to fly through
+   - flying: the Bean jetpack (hold Space in the air) and the Swoop Jacket glider, golden sky hoops to fly through
    - discovery + collection: animal neighbours and 12 "street brainrot" creatures to photograph for the Dex (E)
    - surprise: six new street events (low gravity, the T-pose glitch, cats and dogs, cheese meteors, SIX SEVEN, balloons),
      blimps with silly banners, hot-air balloons, a sky whale, meme chatter from passers-by, a fart button (B)
@@ -250,7 +250,8 @@ function attach(G, api) {
   // Where a shot goes: the camera's direction with the mouse captured, else where you face; then nudged onto the best
   // target within ~37° and range (figments, piñatas, balloons). Lobbed shots get the arc that lands on the target.
   // Height (2026-11-23): the sight's point, else how far up you look (W.aimEl); looking up skips targets far below.
-  function aimShot(w, speed, lob, g) {
+  const gravOf = w => w.lob ? 22 : w.proj === 'mustard' ? 0 : 5;
+  function aimShot(w, speed, lob, g, dry) {
     const p = P(), from = { x: p.x, y: p.y + W.charH(1.45), z: p.z }, el = W.aimEl ? W.aimEl() : 0;
     let fx, fz;
     if (W.isLocked && W.isLocked()) { fx = -Math.sin(W.cam.yaw); fz = -Math.cos(W.cam.yaw); } else { fx = -Math.sin(W.player.face); fz = -Math.cos(W.player.face); }
@@ -265,7 +266,7 @@ function attach(G, api) {
       if (dd > 0.6) { best = null; tx = ap.x; ty = ap.y; tz = ap.z; d = Math.min(dd, w.reach * 1.3); fx = (tx - p.x) / dd; fz = (tz - p.z) / dd; if (dd > d) { tx = p.x + fx * d; tz = p.z + fz * d; ty = from.y + (ap.y - from.y) * d / dd; } }
     }
     if (tx != null) { /* aimed */ }
-    else if (best) { tx = best.x; ty = best.y; tz = best.z; d = best.d; fx = (tx - p.x) / d; fz = (tz - p.z) / d; W.player.face = Math.atan2(-fx, -fz); }
+    else if (best) { tx = best.x; ty = best.y; tz = best.z; d = best.d; fx = (tx - p.x) / d; fz = (tz - p.z) / d; if (!dry) W.player.face = Math.atan2(-fx, -fz); }
     else { d = Math.min(w.reach * 0.75, 18); tx = p.x + fx * d; tz = p.z + fz * d; ty = Math.max(gy(tx, tz) + 0.4, from.y + Math.min(22, Math.tan(el) * d)); }   // at most 22 m up: lobs stay on screen
     if (lob) {
       const vh = speed * 0.82, t = Math.max(0.25, d / vh), vy = ((ty - from.y) + 0.5 * g * t * t) / t;
@@ -277,7 +278,7 @@ function attach(G, api) {
   }
   C.fire = function (w) {
     if (!onFoot()) return false;
-    const n = w.pellets || 1, g = w.lob ? 22 : w.proj === 'mustard' ? 0 : 5;
+    const n = w.pellets || 1, g = gravOf(w);
     const a = aimShot(w, w.speed || 22, !!w.lob, g);
     for (let i = 0; i < n; i++) {
       let vx = a.vx, vz = a.vz, vy = a.vy;
@@ -293,6 +294,34 @@ function attach(G, api) {
     if (w.proj === 'gnome' || w.proj === 'potato' || w.proj === 'tshirt') SFX.thump(); else if (w.proj === 'whoopee') fartSound(0.25, 0.12); else SFX.pew();
     api.bump('shots');
     return true;
+  };
+  // Where C.fire(w) would go right now (2026-12-24, drawn by cft-aim pathTick): the same aim, the same steps as updateShots.
+  // -> {kind (D.PATHS), splash, lines: [{pts: [x, y, z, ...], hit: {x, y, z, kind: 'foe' | 'wall' | 'ground'} | null}]}
+  C.aimPath = function (w) {
+    const g = gravOf(w), n = w.pellets || 1, a = aimShot(w, w.speed || 22, !!w.lob, g, true), out = { kind: D.pathOf(w), splash: w.splash || 0, lines: [] }, H = 1 / 30;
+    const p = P(), near = F.monsters.filter(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < w.reach + 20);
+    for (let i = 0; i < n; i++) {
+      let vx = a.vx, vz = a.vz, vy = a.vy;
+      if (n > 1) { const ang = (i / (n - 1) - 0.5) * (w.spread || 0.3) * 2, c = Math.cos(ang), s = Math.sin(ang); vx = a.vx * c - a.vz * s; vz = a.vx * s + a.vz * c; vy += 0.2; }
+      const len = Math.hypot(vx, vz) || 1, pts = [], tEnd = w.back ? 3 : 2.6;
+      let x = a.from.x + vx / len * 0.8, y = a.from.y, z = a.from.z + vz / len * 0.8, hit = null;
+      pts.push(x, y, z);
+      for (let t = H; t < tEnd && !hit; t += H) {
+        if (w.back && t > (w.reach || 18) / (w.speed || 20)) {
+          const dx = p.x - x, dy = p.y + W.charH(1.3) - y, dz = p.z - z, L = Math.hypot(dx, dy, dz) || 1, sp = (w.speed || 20) * 1.1, k = Math.min(1, H * 4);
+          vx += (dx / L * sp - vx) * k; vy += (dy / L * sp - vy) * k; vz += (dz / L * sp - vz) * k;
+          if (L < 1.4) break;
+        } else vy -= g * H;
+        x += vx * H; y += vy * H; z += vz * H;
+        const gr = gy(x, z), hb = W.heightAt(x, z);
+        if (hb && y < gr + hb) { if (w.back) break; hit = { x: x - vx * H, y, z: z - vz * H, kind: 'wall' }; }
+        else if (y <= gr + 0.15) { if (w.back) { vy = Math.abs(vy) * 0.3; y = gr + 0.16; } else hit = { x, y: gr, z, kind: 'ground' }; }
+        else if (!w.back) for (const m of near) if (Math.hypot(m.x - x, m.z - z) < m.r + 0.6 && Math.abs(monY(m) - y) < (m.obj.userData.h || 1) * (m.obj.userData.size || 1) * 0.6 + 0.5) { hit = { x, y: w.splash ? gr : y, z, kind: 'foe' }; break; }
+        pts.push(x, y, z);
+      }
+      out.lines.push({ pts, hit });
+    }
+    return out;
   };
   function hitProps(x, z, y, dmg, dir) { // a shot that lands on a smashable thing
     if (!W.propNear || y - gy(x, z) > 3.2) return false;
@@ -502,16 +531,13 @@ function attach(G, api) {
     }
   }
 
-  // ------------------------------------------------------------------ flying (you): the Bean jetpack and the Glide-brella
+  // ------------------------------------------------------------------ flying (you): the Bean jetpack and the Swoop Jacket (drawn by cft-cape.js)
   const flyGear = () => { const b = save().equip.back, it = b && D.ITEMS[b]; return it && it.fly || null; };
   const jetMesh = build(m => {
     for (const sx of [-1, 1]) { m.add(CYL, 0xd2691e, sx * 0.14, 0, 0, 0, 0, 0, 0.24, 0.5, 0.24); m.add(CYL, 0xffc21f, sx * 0.14, 0.02, 0, 0, 0, 0, 0.25, 0.16, 0.25); m.add(CYL, 0x8a5a2b, sx * 0.14, 0.02, -0.122, Math.PI / 2, 0, 0, 0.1, 0.01, 0.1); m.add(CONE, 0x5b5f66, sx * 0.14, -0.33, 0, Math.PI, 0, 0, 0.18, 0.16, 0.18); }
     m.box(0.5, 0.08, 0.06, 0x33373f, 0, 0.12, -0.13);
   });
   jetMesh.position.set(0, 1.12, 0.26); jetMesh.visible = false; W.avatar.add(jetMesh);
-  const brella = new THREE.Group();
-  { const cols = [0xff5c8a, 0xffc21f, 0x38bdf8, 0x35e06a]; const m = new W.Merge(); m.add(CYL, 0x33373f, 0, -0.55, 0, 0, 0, 0, 0.04, 1.1, 0.04); for (let k = 0; k < 8; k++) m.add(CONE, cols[k % 4], Math.cos(k * 0.785) * 0.3, 0.15, Math.sin(k * 0.785) * 0.3, 0, -k * 0.785, 0, 0.9, 0.5, 0.9); brella.add(m.mesh()); }
-  brella.position.set(0.25, 2.55, 0); brella.visible = false; W.avatar.add(brella);
   let jetFx = 0, jetToot = 0;
   W.flyHook = function (dt, pl, inp, grav, ctl) {
     const g = flyGear();
@@ -532,7 +558,7 @@ function attach(G, api) {
   function flightTick(dt) {
     const g = flyGear(), p = P();
     jetMesh.visible = g === 'jet' && onFoot();
-    brella.visible = flying === 'glide';
+    W.capeWorn = g === 'glide';   // folded, the glider jacket hangs as a short cape (cft-cape.js)
     fuelEl.hidden = g !== 'jet';
     if (W.player.grounded) fuel = Math.min(1, fuel + dt * T.jetRefill);
     if (g === 'jet') fuelEl.querySelector('[data-fbar]').style.setProperty('--p', Math.max(0, Math.min(1, (fuel * 100) / 100)));

@@ -56,7 +56,7 @@ function attach(G) {
     ['Chaos', [   // the chaos update (cft-chaos.js)
       ['🎯 Ranged weapons', () => { story(); for (const k of Object.keys(D.ITEMS)) if (D.ITEMS[k].weapon && D.ITEMS[k].weapon.ranged === 'proj') s().owned[k] = true; if (G.aim) { G.aim.pickGun('w_balloon', true); G.aim.select('gun'); } if (G.camp && G.camp.addAmmo) G.camp.addAmmo(60); U.toast('🐞 Every shooter is in slot 5: hold the right mouse button, scroll to switch, left click to fire'); }],
       ['🫘 Jetpack', () => { story(); s().owned.jetpack = true; G.wearShop('jetpack'); }],
-      ['☂️ Glide-brella', () => { story(); s().owned.glidebrella = true; G.wearShop('glidebrella'); }],
+      ['🦇 Swoop Jacket', () => { story(); s().owned.glidebrella = true; G.wearShop('glidebrella'); }],
       ['🍅 Shooters', () => { story(); const p = P(), f = facing(); ['tomato', 'spitter', 'gull', 'wifi'].forEach((k, i) => G.fun.spawnMonster(k, p.x + f.x * (9 + i * 2) + f.z * (i - 1.5) * 4, p.z + f.z * (9 + i * 2) - f.x * (i - 1.5) * 4)); }],
       ['❓ Brainrot', () => { story(); if (!G.chaos) return; const p = P(), f = facing(), b = D.CHAOS.BRAINROT[Math.floor(Math.random() * D.CHAOS.BRAINROT.length)]; G.chaos.spawnRot(b.id, p.x + f.x * 7, p.z + f.z * 7); U.toast('🐞 ' + b.n); }],
       ['🪅 Toys', () => { story(); if (!G.chaos) return; const p = P(), f = facing(); G.chaos.spawnPinata(p.x + f.x * 5 + f.z * 3, p.z + f.z * 5 - f.x * 3); G.chaos.spawnBall(p.x + f.x * 4 - f.z * 2, p.z + f.z * 4 + f.x * 2); G.chaos.spawnHole(p.x + f.x * 8, p.z + f.z * 8); G.chaos.spawnCushion(p.x + f.x * 2.5, p.z + f.z * 2.5); }],

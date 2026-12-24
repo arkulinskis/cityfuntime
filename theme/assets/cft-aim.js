@@ -133,8 +133,8 @@ function attach(G, api) {
   // choose a shooter for slot 5 (the wardrobe, the Chaos app, the wheel, a pickup)
   A.pickGun = function (id, quiet) {
     if (!D.ITEMS[id] || !isShooter(D.ITEMS[id].weapon) || !save().owned[id]) return false;
-    const a = st(); a.gun = id; G.dirty(); syncGun();
-    if (!quiet) { const it = D.ITEMS[id], w = it.weapon; U.feed(it.e, it.n + ' in slot 2 · ' + w.reach + ' m · ' + (w.ammo || 1) + ' ammo a shot'); const p = P(); W.pop(p.x, p.y + 2.3, p.z, it.e + ' ' + it.n.toUpperCase(), '#ffb26b', 0.7); }
+    const a = st(); a.gun = id; G.dirty(); syncGun(); if (pickEl && !pickEl.hidden && a.slot === 'gun') showPick();
+    if (!quiet) { const it = D.ITEMS[id], w = it.weapon; U.feed(it.e, it.n + ' in slot 2 · ' + w.reach + ' m · ' + (w.ammo || 1) + ' ammo a shot'); const p = P(); if (!aiming) W.pop(p.x, p.y + 2.3, p.z, it.e + ' ' + it.n.toUpperCase(), '#ffb26b', 0.7); }   // (over the shoulder the word would fill the screen)
     return true;
   };
   // the scroll wheel / the section's key again: the next thing in the chosen section
@@ -145,7 +145,7 @@ function attach(G, api) {
       A.useOff(false);
       if (a.slot === 'elem') a.elem = k; else a.tool = k;
       markSlot(); showPick(); G.dirty();
-      const p = P(); W.pop(p.x, p.y + 2.3, p.z, nm(k).toUpperCase(), a.slot === 'elem' ? '#b79cff' : '#9fdcff', 0.6);
+      const p = P(); if (!aiming) W.pop(p.x, p.y + 2.3, p.z, nm(k).toUpperCase(), a.slot === 'elem' ? '#b79cff' : '#9fdcff', 0.6);
       if (G.sfx && G.sfx.swing) G.sfx.swing();
       return true;
     }
@@ -184,7 +184,7 @@ function attach(G, api) {
     if (!pickEl) return;
     const a = st(), list = a.slot === 'elem' ? ELEMS : a.slot === 'tool' ? tools(a) : belt(), cur = a.slot === 'gun' ? a.gun : thing(a);
     const label = k => a.slot === 'gun' ? (D.ITEMS[k] ? D.ITEMS[k].e + ' ' + D.ITEMS[k].n : k) : nm(k);
-    pickEl.innerHTML = '<b>' + SEC_NAME[a.slot] + '</b>' + (list.length ? list.map(k => '<button type="button" data-pick="' + k + '" class="' + (k === cur ? 'on' : '') + '" title="' + label(k) + '">' + label(k).split(' ')[0] + '<small>' + label(k).slice(label(k).indexOf(' ') + 1) + '</small></button>').join('') : '<small>none yet</small>');
+    pickEl.innerHTML = '<b>' + SEC_NAME[a.slot] + '</b>' + (list.length ? list.map(k => '<button type="button" data-pick="' + k + '" class="' + (k === cur ? 'on' : '') + '" title="' + label(k) + '">' + label(k).split(' ')[0] + '<small>' + label(k).slice(label(k).indexOf(' ') + 1) + '</small>' + (a.slot === 'gun' ? D.pathIcon(D.pathOf(D.ITEMS[k].weapon), true) : '') + '</button>').join('') : '<small>none yet</small>');
     pickEl.hidden = false; pickT = 2.5;
   }
   if (pickEl) pickEl.addEventListener('pointerdown', e => {
@@ -280,7 +280,7 @@ function attach(G, api) {
     const webOk = k === 'web' && ap.kind === 'wall' && d <= T.webRange;
     const cls = 'cft-sight ' + (ap.kind === 'foe' ? 'foe' : webOk ? 'wall' : k === 'web' ? 'miss' : '') + ' s-' + k;
     if (sight.className !== cls) sight.className = cls;
-    const lbl = (gw ? gw.e : '👊') + (ap.kind === 'foe' ? ' ' + Math.round(d) + ' m' : '') + '  ' + (NAMES[k] || '❔').split(' ')[0] + ' ' + (k === 'web' ? (ap.kind === 'foe' && d <= T.webRange ? 'web it!' : webOk ? Math.round(d) + ' m' : ap.kind === 'wall' ? 'too far' : 'no wall') : '');
+    const lbl = (gw ? gw.e : '👊') + (ap.kind === 'foe' ? ' ' + Math.round(d) + ' m' : gw ? ' ' + D.PATHS[D.pathOf(gw)].n : '') + '  ' + (NAMES[k] || '❔').split(' ')[0] + ' ' + (k === 'web' ? (ap.kind === 'foe' && d <= T.webRange ? 'web it!' : webOk ? Math.round(d) + ' m' : ap.kind === 'wall' ? 'too far' : 'no wall') : '');
     if (sightLbl.textContent !== lbl) sightLbl.textContent = lbl;
   }
 
@@ -314,8 +314,9 @@ function attach(G, api) {
     const t = !w ? '' : inf ? '∞' : c ? String(c.ammo) : '';
     if (n && n.textContent !== t) n.textContent = t;
     if (n) n.classList.toggle('low', !!(w && c && !inf && c.ammo <= 5));
+    const pk = w ? D.pathOf(w) : ''; if (b.dataset.path !== pk) { b.dataset.path = pk; const o = b.querySelector('.cft-path'); if (o) o.remove(); b.insertAdjacentHTML('beforeend', D.pathIcon(pk)); }
     b.classList.toggle('empty', !w);
-    const ttl = w ? 'Distance weapons (2): ' + w.n + ' · scroll the wheel while aiming to switch (' + belt().length + ' owned)' : 'Distance weapons (2): none yet. Find one around town (🎯 on the map)';
+    const ttl = w ? 'Distance weapons (2): ' + w.n + ' (' + D.PATHS[pk].n.toLowerCase() + ': ' + D.PATHS[pk].d + ')' + ' · scroll the wheel while aiming to switch (' + belt().length + ' owned)' : 'Distance weapons (2): none yet. Find one around town (🎯 on the map)';
     if (b.title !== ttl) b.title = ttl;
   }
   // section 3's count: the extinguisher's foam, the web is free, other tools say their own (A.toolCount[k]())
@@ -356,16 +357,17 @@ function attach(G, api) {
     const hand = G.slotOptions('weapon'), dmg = o => (o.it.weapon ? o.it.weapon.dmg : o.it.dmg) || 0;
     R.push({ kind: 'fist', id: '', e: '👊', n: 'Bare hands', sub: 'close', on: !hand.some(o => o.on), g: 0 });
     for (const o of hand.slice().sort((x, y) => (y.on ? 1 : 0) - (x.on ? 1 : 0) || dmg(y) - dmg(x)).slice(0, 11)) R.push({ kind: o.src, id: o.id, e: o.e, n: o.n, sub: 'close · hits ' + Math.round(dmg(o) * 10) / 10, on: !!o.on, g: 0 });
-    for (const id of belt()) { const it = D.ITEMS[id]; R.push({ kind: 'gun', id, e: it.e, n: it.n, sub: 'distance · ' + it.weapon.reach + ' m', on: a.gun === id, g: 1 }); }
+    const PK = Object.keys(D.PATHS), pk = id => PK.indexOf(D.pathOf(D.ITEMS[id].weapon));   // the shooters stand together by how they fly
+    for (const id of belt().sort((x, y) => pk(x) - pk(y))) { const it = D.ITEMS[id], w = it.weapon, path = D.pathOf(w); R.push({ kind: 'gun', id, e: it.e, n: it.n, path, sub: D.PATHS[path].n + ' · ' + w.reach + ' m' + (w.splash ? ' · splash ' + w.splash + ' m' : ''), on: a.gun === id, g: 1 }); }
     const k = Math.min(1, shell.clientHeight / 700, shell.clientWidth / 760);
     const place = (list, dir) => {
       let ring = 0;
       for (const g of [0, 1]) {
         let left = list.filter(i => i.g === g);
         while (left.length) {
-          const r = RINGS[Math.min(ring, 3)] + Math.max(0, ring - 3) * 58, cap = Math.max(1, Math.floor(r * 2.44 / GAP) + 1), row = left.slice(0, cap), step = Math.min(GAP * 1.25 / r, 2.44 / Math.max(1, row.length - 1));
+          const r = RINGS[Math.min(ring, 3)] + Math.max(0, ring - 3) * 58, cap = Math.max(1, Math.floor(r * 2.44 / GAP) + 1), row = left.slice(0, cap), at = []; let c = 0; row.forEach((it, i) => { if (i) c += it.path && it.path !== row[i - 1].path ? 1.35 : 1; at.push(c); }); const step = Math.min(GAP * 1.25 / r, 2.6 / Math.max(1, c));   // a little air between the kinds
           left = left.slice(cap); ring++;
-          row.forEach((it, i) => { const an = (i - (row.length - 1) / 2) * step; it.x = dir * Math.cos(an) * r * k; it.y = Math.sin(an) * r * k; it.side = dir < 0 ? 'L' : 'R'; });
+          row.forEach((it, i) => { const an = (at[i] - c / 2) * step; it.x = dir * Math.cos(an) * r * k; it.y = Math.sin(an) * r * k; it.side = dir < 0 ? 'L' : 'R'; });
         }
       }
     };
@@ -378,7 +380,7 @@ function attach(G, api) {
       wheel = { x: 0, y: 0, side: '', items: wheelItems(), on: null };
       const arrow = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 14h34V3l26 17-26 17V26H2z"/></svg>', esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       wheelEl.innerHTML = '<div class="cft-wh-arrow l">' + arrow + '<b>Elements + tools</b></div><div class="cft-wh-arrow r">' + arrow + '<b>Weapons</b></div>' +
-        wheel.items.map((it, i) => '<span class="cft-wh-i ' + it.side + (it.on ? ' cur' : '') + '" data-i="' + i + '" style="left:calc(50% + ' + it.x.toFixed(1) + 'px);top:calc(50% + ' + it.y.toFixed(1) + 'px)">' + esc(it.e) + '</span>').join('') +
+        wheel.items.map((it, i) => '<span class="cft-wh-i ' + it.side + (it.on ? ' cur' : '') + '" data-i="' + i + '" style="left:calc(50% + ' + it.x.toFixed(1) + 'px);top:calc(50% + ' + it.y.toFixed(1) + 'px)">' + esc(it.e) + D.pathIcon(it.path) + '</span>').join('') +
         '<i class="cft-wh-dot"></i><div class="cft-wh-name"><b>Drag left or right</b><small>let go to take it</small></div>';
       wheelEl.dataset.side = ''; wheelEl.hidden = false; shell.classList.add('cft-wheeling');
       W.lookHook = (dx, dy) => { wheelDrag(dx, dy); return true; };
@@ -412,7 +414,7 @@ function attach(G, api) {
     const i = w.items.indexOf(best);
     for (const el of wheelEl.querySelectorAll('.cft-wh-i')) el.classList.toggle('on', +el.dataset.i === i);
     const nEl = wheelEl.querySelector('.cft-wh-name');
-    nEl.firstChild.textContent = best ? best.n : 'Drag left or right'; nEl.lastChild.textContent = best ? best.sub : 'let go to take it';
+    nEl.firstChild.textContent = best ? best.n : 'Drag left or right'; nEl.lastChild.innerHTML = best ? D.pathIcon(best.path) + String(best.sub).replace(/</g, '&lt;') : 'let go to take it';
     if (best && G.sfx && G.sfx.tick) G.sfx.tick();
   }
   function take(it) {
@@ -428,6 +430,63 @@ function attach(G, api) {
     tip('wheel', it.side === 'L' ? '🎡 Hold RIGHT to focus, then MIDDLE click (or R) uses ' + it.n + '.' : it.kind === 'gun' ? '🎡 Hold RIGHT to focus, then LEFT click fires it.' : '🎡 In your hand: LEFT click swings it.');
   }
   A.wheelTest = { drag: (x, y) => { if (wheel) wheelDrag(x, y); }, items: () => (wheel ? wheel.items : []), on: () => wheel && wheel.on };
+
+  // ------------------------------------------------------------------ the path of the next shot (2026-12-24, see D.PATHS)
+  // While you focus: a straight shot is a thin glowing line to where it hits, a lob a trail of dots marching to a ring as
+  // wide as its splash, a spread a fan of lines, a boomerang the loop it flies. The path itself is the real one
+  // (G.chaos.aimPath, 20 times a second); five pooled meshes, nothing made while you play.
+  const PATH = (() => {
+    const mat = o => new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }, o));
+    const g = new THREE.Group(), DOTS = 46, LINES = 20;
+    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat({ opacity: 0.95 }), DOTS), lines = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.35, 1, 6, 1, true).translate(0, 0.5, 0), mat({ opacity: 0.55 }), LINES);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), mat({ opacity: 0.95, side: THREE.DoubleSide, depthTest: false })), disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40), mat({ opacity: 0.16, side: THREE.DoubleSide, depthTest: false })), mark = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 24), mat({ opacity: 0.95, side: THREE.DoubleSide, depthTest: false }));
+    ring.add(disc); g.add(dots, lines, ring, mark); g.visible = false;
+    for (const m of [dots, lines, ring, disc, mark]) { m.frustumCulled = false; m.renderOrder = 6; }
+    W.scene.add(g);
+    return { g, dots, lines, ring, disc, mark, DOTS, LINES, t: 0, path: null };
+  })();
+  const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _ps = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function pathTick(dt) {
+    const w = aiming && !quiet() && G.chaos && G.chaos.aimPath ? gunWeapon() : null;
+    if (!w || !W.aimPoint) { PATH.g.visible = false; PATH.path = null; PATH.t = 0; return; }
+    PATH.t -= dt;
+    if (PATH.t <= 0) { PATH.t = 0.05; PATH.path = w.ranged === 'shot' ? bubblePath(w) : G.chaos.aimPath(w); PATH.path.r = w.splash || 0; }
+    const q = PATH.path, tt = performance.now() / 1000, dotted = q.kind === 'lobbed' || q.kind === 'returns', col = D.PATHS[q.kind].c;
+    PATH.g.visible = true;
+    for (const m of [PATH.dots, PATH.lines, PATH.ring, PATH.disc, PATH.mark]) m.material.color.set(col);
+    PATH.dots.visible = dotted; PATH.lines.visible = !dotted;
+    const main = q.lines[q.lines.length >> 1], hit = main && main.hit;
+    if (dotted) { // evenly spaced along the path, marching the way it flies
+      const pts = main.pts, L = [0]; for (let i = 3; i < pts.length; i += 3) L.push(L[L.length - 1] + Math.hypot(pts[i] - pts[i - 3], pts[i + 1] - pts[i - 2], pts[i + 2] - pts[i - 1]));
+      const all = L[L.length - 1], gap = Math.max(0.42, all / (PATH.DOTS - 1)), ph = (tt * 3.2) % gap; let n = 0, i = 1;
+      for (let d = ph + 0.35; d < all && n < PATH.DOTS; d += gap) {
+        while (i < L.length - 1 && L[i] < d) i++;
+        const k = Math.min(1, Math.max(0, (d - L[i - 1]) / Math.max(1e-5, L[i] - L[i - 1]))), a = (i - 1) * 3, r = (0.028 + 0.03 * d / all) * Math.min(1, d / 1.2);
+        _pm.makeScale(r, r, r).setPosition(pts[a] + (pts[a + 3] - pts[a]) * k, pts[a + 1] + (pts[a + 4] - pts[a + 1]) * k, pts[a + 2] + (pts[a + 5] - pts[a + 2]) * k);
+        PATH.dots.setMatrixAt(n++, _pm);
+      }
+      PATH.dots.count = n; PATH.dots.instanceMatrix.needsUpdate = true;
+    } else {
+      let n = 0; const per = Math.max(1, Math.floor(PATH.LINES / q.lines.length)), segs = Math.min(3, per);
+      for (const l of q.lines) { const m = l.pts.length / 3 - 1; if (m < 1) continue;
+        for (let s = 0; s < segs && n < PATH.LINES; s++) {
+          const a = Math.round(m * s / segs) * 3, b = Math.round(m * (s + 1) / segs) * 3; if (a === b) continue;
+          _pa.set(l.pts[a], l.pts[a + 1], l.pts[a + 2]); _pb.set(l.pts[b], l.pts[b + 1], l.pts[b + 2]).sub(_pa); const len = _pb.length(), r = (q.kind === 'spread' ? 0.017 : 0.028) + 0.005 * Math.sin(tt * 9);
+          _pq.setFromUnitVectors(UP, _pb.divideScalar(len || 1)); PATH.lines.setMatrixAt(n++, _pm.compose(_pa, _pq, _ps.set(r, len, r)));
+        } }
+      PATH.lines.count = n; PATH.lines.instanceMatrix.needsUpdate = true;
+    }
+    // where it lands: the splash circle on the ground, or a small ring facing you
+    const flat = !!hit && q.kind === 'lobbed' && hit.kind !== 'wall', small = !!hit && !flat;
+    PATH.ring.visible = flat; PATH.mark.visible = small;
+    if (flat) { const r = Math.max(0.55, q.r) * (1 + 0.03 * Math.sin(tt * 7)); PATH.ring.position.set(hit.x, W.standAt(hit.x, hit.z) + 0.07, hit.z); PATH.ring.rotation.set(-Math.PI / 2, 0, 0); PATH.ring.scale.setScalar(r); }
+    if (small) { const c = W.camera.position, r = 0.012 * Math.hypot(c.x - hit.x, c.y - hit.y, c.z - hit.z) * (1.1 + 0.2 * Math.sin(tt * 9)); PATH.mark.position.set(hit.x, hit.y, hit.z); PATH.mark.quaternion.copy(W.camera.quaternion); PATH.mark.scale.setScalar(Math.max(0.09, r)); }
+  }
+  function bubblePath(w) { // cft-fun F.shoot's straight bubbles
+    const p = P(), ap = W.aimPoint, y0 = p.y + W.charH(1.3), dx = ap.x - p.x, dz = ap.z - p.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(1, w.reach / Math.hypot(dx, ap.y - y0, dz));
+    return { kind: 'straight', lines: [{ pts: [p.x + dx / dd * 0.8, y0, p.z + dz / dd * 0.8, p.x + dx * k, y0 + (ap.y - y0) * k, p.z + dz * k], hit: k >= 1 && ap.kind !== 'sky' ? { x: ap.x, y: ap.y, z: ap.z, kind: ap.kind } : null }] };
+  }
+  A.pathTest = () => (PATH.g.visible && PATH.path ? { kind: PATH.path.kind, lines: PATH.path.lines, ring: PATH.ring.visible, ringR: PATH.ring.scale.x, dots: PATH.dots.visible ? PATH.dots.count : 0, drawn: PATH.lines.visible ? PATH.lines.count : 0 } : null);
 
   // shooters lying around town: a floating model of the real thing on a glowing ring, a beam you can see from afar
   function pickGunKind() {
@@ -641,7 +700,7 @@ function attach(G, api) {
     if (gunCd > 0) gunCd -= dt;
     if (gunDown && (aiming || W.TOUCH) && gunCd <= 0) fireGun();
     if (toolDown && A.toolUse.tick) A.toolUse.tick(toolDown, dt);   // hold the left button: keep firing
-    strandTick(dt); wheelTick();
+    strandTick(dt); wheelTick(); pathTick(dt);
     syncGun(); gunHud(); toolHud();
     if (pickT > 0 && (pickT -= dt) <= 0 && pickEl) pickEl.hidden = true;
     if (!shell.querySelector('[data-pw].sel')) markSlot();
@@ -654,6 +713,7 @@ function attach(G, api) {
   A.test = { st, aimTick, shootWeb, wallAhead, guideTo, belt, fireGun, cacheTick, takeCache, get strand() { return strand; }, get guideCd() { return guideCd; }, set guideCd(v) { guideCd = v; }, get gunCd() { return gunCd; }, set gunCd(v) { gunCd = v; }, get gunDown() { return gunDown; }, announced };
   A.destroy = function () {
     alive = false;
+    W.scene.remove(PATH.g); for (const m of [PATH.dots, PATH.lines, PATH.ring, PATH.disc, PATH.mark]) { m.geometry.dispose(); m.material.dispose(); } PATH.dots.dispose(); PATH.lines.dispose();
     dropStrand();
     for (const c of caches.slice()) dropCache(c);
     if (wheel) A.wheel(false, true); wheelEl.remove();

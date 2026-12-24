@@ -1,6 +1,6 @@
 // The open-air update (2026-11-18), run inside the game page by tools/live/game_test.py (--wild, and last in the full run):
 // the four-corner HUD (nothing in the middle column or the middle row), standing on pavements (no legs in the ground),
-// climbing + the stamina donut, getting tired, the umbrella glide + updrafts, the perfect dodge -> slow motion + flurry,
+// climbing + the stamina donut, getting tired, the glide on your open jacket + updrafts, the perfect dodge -> slow motion + flurry,
 // slow motion when shooting in the air, chemistry (metal arcs, steam, soaked = fireproof), rooftop antennas.
 // Results in window.__wildOut, done flag window.__wildDone.
 window.__wildOut = []; window.__wildDone = false;
@@ -126,18 +126,31 @@ window.__wildOut = []; window.__wildDone = false;
       sim(60); X.stam = T.stamMax;
     } else info('no building between 6 and 16 m found to climb');
 
-    // ---------- the umbrella: glide down, updrafts lift you
+    // ---------- the jacket opens like a cape (2026-12-24): glide down, updrafts lift you
     await ready(); clear();
     W.teleport(sp0.x, sp0.z); sim(5);
     pp.y += 11; W.player.vy = 0; W.player.grounded = false; W.input.hold = true;
     for (let i = 0; i < 30; i++) sim(1);
-    ok(X.test.gliding && W.player.vy > -T.glideSink - 0.6 && X.stam < T.stamMax, 'holding Space while falling opens the umbrella (falling at ' + W.player.vy.toFixed(1) + ' m/s)');
+    ok(X.test.gliding && W.player.vy > -T.glideSink - 0.6 && X.stam < T.stamMax, 'holding Space while falling opens your jacket (falling at ' + W.player.vy.toFixed(1) + ' m/s)');
+    {
+      W.frame(0.001, { simulate: false, render: true }); const cape = W.cape, g = cape.group, b = new W.THREE.Box3().setFromBufferAttribute(g.children[0].geometry.attributes.position), w = b.max.clone().sub(b.min), wide = Math.hypot(w.x, w.z), u = W.avatar;
+      ok(W.fly.k > 0.9 && g.visible && wide > 1.6, 'the jacket is open: two wings, ' + wide.toFixed(2) + ' m across (open ' + W.fly.k.toFixed(2) + ')');
+      let bu = null; u.traverse(o => { if (!bu && o.userData && o.userData.armL) bu = o.userData; });
+      const at = k => bu[k].getWorldPosition(new W.THREE.Vector3()); u.updateMatrixWorld(true);
+      const span = at('handL').distanceTo(at('handR')), sh = at('armL').distanceTo(at('armR'));
+      ok(span > sh * 2.4, 'arms spread wide (hands ' + span.toFixed(2) + ' m apart, shoulders ' + sh.toFixed(2) + ' m)');
+      let brella = 0; W.scene.traverse(o => { if (o.visible && o.isSprite && o.userData && o.userData.emoji === '☂️') brella++; });
+      ok(!brella && [...g.children[0].geometry.attributes.position.array].every(Number.isFinite), 'no umbrella over your head, and every point of the cloth is a real number');
+      W.input.f = 1; for (let i = 0; i < 20; i++) sim(1);
+      ok(W.fly.pitch < -0.4, 'flying forward you lean into it (' + W.fly.pitch.toFixed(2) + ' rad)'); W.input.f = 0; X.stam = T.stamMax;
+    }
     const fire = K.spawnFire(pp.x, pp.z, 1.2), vy0 = W.player.vy;
     for (let i = 0; i < 45; i++) sim(1);
     ok(W.player.vy > vy0 + 2.5, 'a fire below blows you up (updraft: ' + vy0.toFixed(1) + ' -> ' + W.player.vy.toFixed(1) + ' m/s)');
     W.input.hold = false; K.test.douse(fire, 1e9);
     for (let i = 0; i < 200 && !W.player.grounded; i++) sim(1);
     sim(20); X.stam = T.stamMax;
+    W.frame(0.001, { simulate: false, render: true }); ok(W.fly.k < 0.05 && (!W.cape.group.visible || W.capeWorn), 'on the ground the jacket is shut again (open ' + W.fly.k.toFixed(2) + ')');
 
     // ---------- the perfect dodge: hop away just before a hit -> slow motion + flurry
     await ready(); clear(); F.heal(9999);
