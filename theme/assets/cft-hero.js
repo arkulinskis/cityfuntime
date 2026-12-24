@@ -430,7 +430,18 @@ function attach(G, api) {
   const blips = new Map();  // spot key -> {beam, label, letter}
   const BEAM_G = new THREE.CylinderGeometry(0.55, 0.9, 70, 12, 1, true).translate(0, 35, 0);
   const BEAM_M = new THREE.MeshBasicMaterial({ color: 0xffc21f, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-  const letterOf = sp => sp.who === 'boss' ? '⚔' : ((D.CAST[sp.who] || {}).n || '?').replace(/^(Officer|Chef|Dr\.?|Grandpa|Mayor)\s+/, '').charAt(0).toUpperCase();
+  // One letter per person, the same everywhere (3D sign, pointers, cards, both maps), 2026-12-24: the initial of the name
+  // you call them by (Cousin Max = M). Whoever comes later in the cast with a taken initial gets two letters (Kai = Ka).
+  const LETTER = {};
+  {
+    const givers = new Set(D.MISSIONS.map(m => m.giver)), taken = new Set();
+    for (const id of Object.keys(D.CAST).sort((a, b) => givers.has(b) - givers.has(a))) {
+      const n = D.CAST[id].n.replace(/^(Cousin|Coach|Nonna|Professor|Officer|Chef|Dr\.?|Grandpa|Mayor|Lost|Sneaky)\s+/, ''), one = n.charAt(0).toUpperCase();
+      let l = one; for (let i = 1; taken.has(l) && i < n.length; i++) if (/[a-z]/i.test(n[i])) l = one + n[i].toLowerCase();
+      taken.add(l); LETTER[id] = l;
+    }
+  }
+  const letterOf = sp => sp.who === 'boss' ? '⚔' : LETTER[sp.who] || '?';
   H.letterOf = letterOf;
   function missionSpots() {
     const out = [];
@@ -438,6 +449,14 @@ function attach(G, api) {
     for (const sp of G.rt.spots.values()) if (sp.open && sp.open.length) out.push(sp);
     return out;
   }
+  // the mission a goal belongs to: its giver's letter (null = the goal is no mission: a map marker, a race, a shop)
+  H.goalLetter = function (goal) {
+    if (!goal || goal.mark) return null;
+    const dist = q => Math.hypot(q.x - goal.x, q.z - goal.z), sp = missionSpots().filter(q => dist(q) < 12).sort((a, b) => dist(a) - dist(b))[0], s = save(), id = s.track;   // the nearest: two givers can stand side by side
+    if (id && s.m[id] && s.m[id].s === 'active' && !G.rt.race && !G.rt.chase) { const m = G.getM(id); return m ? { l: letterOf({ who: m.giver }), key: sp && sp.who === m.giver ? sp.key : null, id } : null; }
+    return sp ? { l: letterOf(sp), key: sp.key, id: sp.open[0] } : null;
+  };
+  const pointed = new Set();   // the spots that have a pointer on the screen: their big 3D letter would only double it
   function updateBlips3D() {
     const p = P(), want = new Set();
     for (const sp of missionSpots()) {
@@ -469,7 +488,7 @@ function attach(G, api) {
       const bw = clamp(d / 45, 1.3, 4); b.beam.scale.set(bw, 1, bw);  // wide pillars (2026-12-18: the user found them too thin)
       b.label.position.set(bx, gy + 5 + sc * (0.9 + tier * 1.75) + Math.sin(G.rt.t * 2 + sp.x) * 0.2, bz);
       b.label.scale.set(1.6 * sc * b.label.material.map.userData.aspect, 1.6 * sc, 1);
-      b.label.visible = d > 14;
+      b.label.visible = d > 14 && !pointed.has(sp.key);
     }
     for (const [k, b] of blips) if (!want.has(k)) { W.scene.remove(b.beam, b.label); b.label.material.dispose(); blips.delete(k); }
   }
@@ -498,10 +517,11 @@ function attach(G, api) {
   }
   function updatePointers() {
     const p = P(), list = [];
-    const goal = G.rt.goal;
-    if (goal) list.push({ x: goal.x, z: goal.z, t: goal.e && goal.e !== '!' ? goal.e : '★', goal: true });
+    const goal = G.rt.goal, gl = H.goalLetter(goal);
+    pointed.clear();
+    if (goal) { list.push({ x: goal.x, z: goal.z, t: gl ? gl.l : goal.e && goal.e !== '!' ? goal.e : '★', goal: true }); if (gl && gl.key) pointed.add(gl.key); }
     const spots = missionSpots().map(sp => ({ sp, d: Math.hypot(sp.x - p.x, sp.z - p.z) })).filter(o => o.d < 1200 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4);
-    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 8) list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key });
+    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 12) { list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key }); pointed.add(o.sp.key); }
     // A fixed order, not nearest first, and a lane of its own for a pointer that would cover another one (2026-12-16, the
     // user: "overlapping signs flicker as one is on top then the other"). It keeps its lane until they are well apart.
     list.sort((a, b) => (a.goal ? -1 : b.goal ? 1 : a.k < b.k ? -1 : 1));
@@ -523,7 +543,8 @@ function attach(G, api) {
       ({ x, y } = avoidHud(x, y, q.w, q.h));   // never on top of the HUD's cards, map or hotbar (2026-11-18)
       const id = o.goal ? '*' : o.k, was = lanes.get(id) || 0, hits = (yy, m2) => placed.some(q => Math.abs(q.x - x) < LW + m2 && Math.abs(q.y - yy) < LH + m2);
       let lane = 0;
-      if (hits(y, was ? 14 : 0)) for (const n of [was, 1, -1, 2, -2, 3, -3, 4, -4]) { const yy = y + n * LH; if (n && yy > top - 20 && yy < q.h - bot + 20 && !hits(yy, -2)) { lane = n; break; } }
+      const onHud = yy => hudRects.some(r => x > r.l && x < r.r && yy > r.t && yy < r.b);
+      if (hits(y, was ? 14 : 0)) for (const n of [was, 1, -1, 2, -2, 3, -3, 4, -4]) { const yy = y + n * LH; if (n && yy > top - 20 && yy < q.h - bot + 20 && !hits(yy, -2) && !onHud(yy)) { lane = n; break; } }
       lanes.set(id, lane); y += lane * LH;
       placed.push({ x, y });
       el.hidden = false;

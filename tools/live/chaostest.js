@@ -1,6 +1,6 @@
 // The chaos update (2026-11-18), run inside the game page by tools/live/game_test.py (in the full run, or alone with
 // --chaos): the decor layer, the mayhem meter + aura, ranged weapons (projectiles, splash, a boomerang), ranged and flying
-// figments (their shots hurt, a block stops most, a perfect parry sends them back), the jetpack and the glide-brella,
+// figments (their shots hurt, a block stops most, a perfect parry sends them back), the jetpack and the Swoop Jacket (item glidebrella),
 // the fart button, the Dex (critters + brainrot), piñatas, beach balls, sewer launchers, whoopee cushions, a porta-potty,
 // the six new street events, hit-stop and the Chaos phone app. Results in window.__chaosOut, done flag window.__chaosDone.
 window.__chaosOut = []; window.__chaosDone = false;
@@ -125,7 +125,7 @@ window.__chaosOut = []; window.__chaosDone = false;
     ok(m.hp < hp0, 'a spitball straw can');
     clear();
 
-    // ---------- flying: the Bean jetpack and the Glide-brella
+    // ---------- flying: the Bean jetpack and the Swoop Jacket
     s.owned.jetpack = true; G.wearShop('jetpack'); sim(2);
     ok(s.equip.back === 'jetpack' && !document.querySelector('.cft-fuel').hidden, 'the Bean jetpack goes on your back (fuel gauge on the HUD)');
     const g0 = pp.y, air0 = c('airtime');
@@ -138,7 +138,7 @@ window.__chaosOut = []; window.__chaosDone = false;
     s.owned.glidebrella = true; G.wearShop('glidebrella'); sim(2);
     pp.y += 30; W.player.grounded = false; W.player.vy = 0; W.input.hold = true;
     let maxFall = 0; for (let i = 0; i < 40; i++) { sim(1); maxFall = Math.max(maxFall, -W.player.vy); }
-    ok(maxFall < 4 && C.flying() === 'glide', 'the glide-brella turns a fall into a float (' + maxFall.toFixed(1) + ' m/s down)');
+    ok(maxFall < 4 && C.flying() === 'glide', 'the Swoop Jacket turns a fall into a float (' + maxFall.toFixed(1) + ' m/s down)');
     W.input.hold = false; for (let i = 0; i < 200 && !W.player.grounded; i++) sim(1);
     delete s.equip.back; sim(2);
 

@@ -1646,8 +1646,19 @@ Object.assign(D.ITEMS, {
   w_gnome: { n: 'Gnome bazooka', e: '🍄', p: 1500, type: 'gear', slot: 'weapon', req: { lvl: 8 }, weapon: { ammo: 4, dmg: 6, reach: 35, knock: 16, stun: 1.5, ranged: 'proj', proj: 'gnome', rate: 1.6, speed: 22, lob: true, splash: 5.5, mesh: 'gnomezooka', word: 'GNOMED!', puff: '🍄' } },
   // flying (back slot, so it's a choice against a backpack or a lucky sock): hold Space in the air
   jetpack: { n: 'Bean jetpack', e: '🫘', p: 900, type: 'gear', slot: 'back', req: { lvl: 3 }, fly: 'jet', stats: { style: 1 } },
-  glidebrella: { n: 'Glide-brella', e: '☂️', p: 180, type: 'gear', slot: 'back', fly: 'glide', stats: { style: 1 } },
+  glidebrella: { n: 'Swoop Jacket', e: '🦇', p: 180, type: 'gear', slot: 'back', fly: 'glide', stats: { style: 1 } },
 });
+// How a distance weapon's shot flies (2026-12-24, the user: "identify which distance weapons are straight line attacks, and
+// which one are parabolic visually so it helps weapon selection"): one shape, colour and word everywhere (the wheel, the
+// hotbar, the strip, shops, the wardrobe, and the path drawn while you aim: cft-aim pathTick).
+D.PATHS = {
+  straight: { n: 'Straight', c: '#38c6ff', d: 'flies straight to the crosshair', svg: '<path d="M2 8h15"/><path d="m13 3 7 5-7 5z" fill="currentColor"/>' },
+  lobbed: { n: 'Lobbed', c: '#ff9f1c', d: 'arcs over things and lands on the ring', svg: '<path d="M2 12C5 0 13 0 17 10" stroke-dasharray="3.2 2.4"/><ellipse cx="17.5" cy="13" rx="5" ry="1.8"/>' },
+  spread: { n: 'Spread', c: '#ff5cc8', d: 'a fan of shots, best up close', svg: '<path d="M2 8h18M2 8 19 2M2 8l17 6"/>' },
+  returns: { n: 'Returns', c: '#2fd66f', d: 'flies out, comes back, hits both ways', svg: '<path d="M4 13C16 15 23 9 19 5S7 2 6 7"/><path d="m2.5 6 3.7 4.5L9.5 6z" fill="currentColor"/>' },
+};
+D.pathOf = w => !w || !(w.ranged === 'proj' || w.ranged === 'shot') ? null : w.back ? 'returns' : (w.pellets || 1) > 1 ? 'spread' : w.lob ? 'lobbed' : 'straight';
+D.pathIcon = (k, word) => k ? '<span class="cft-path p-' + k + '" title="' + D.PATHS[k].n + ': ' + D.PATHS[k].d + '"><svg viewBox="0 0 24 16" aria-hidden="true">' + D.PATHS[k].svg + '</svg>' + (word ? '<b>' + D.PATHS[k].n + '</b>' : '') + '</span>' : '';
 D.KINDS.fastfood.sells.push('w_straw', 'w_mustard');
 D.KINDS.toys.sells.push('w_balloon', 'w_chickenl');
 D.KINDS.gift.sells.push('w_confetti', 'w_whoopee');
@@ -1745,8 +1756,8 @@ S('s-brainrot2', 'The Brainrot Thesis', 'okafor', 'library', { m: ['s-brainrot']
   [{ do: 'count', key: 'dex', abs: true, n: 10, text: 'Fill the Dex with 10 creatures (rare ones fly, some only come out at night)' }],
   ['Okafor: Published. Peer-reviewed by a frog. I owe you a footnote.'], { money: 500, xp: 1200, stats: { smarts: 3 }, rel: { okafor: 15 } });
 S('s-beans', 'Beans of Glory', 'max', 'home', { m: ['s-hold-line'] }, ['Max: So a guy at the hardware store built a jetpack that runs on beans. Just beans. I need someone brave. Or someone who likes beans.',
-  'Max: Or a glide-brella from a clothes shop, if you\'re a coward. A stylish coward.'],
-  [{ do: 'count', key: 'airtime', n: 30, text: 'Spend 30 seconds flying: a Bean jetpack 🫘 (hardware) or a Glide-brella ☂️ (clothes), hold Space in the air' }, { do: 'count', key: 'hoops', n: 5, text: 'Fly through 5 golden sky hoops ⭕ (they appear once you can fly)' }],
+  'Max: Or a glider jacket from a clothes shop, if you\'re a coward. A stylish coward.'],
+  [{ do: 'count', key: 'airtime', n: 30, text: 'Spend 30 seconds flying: a Bean jetpack 🫘 (hardware) or a Swoop Jacket 🦇 (clothes), hold Space in the air' }, { do: 'count', key: 'hoops', n: 5, text: 'Fly through 5 golden sky hoops ⭕ (they appear once you can fly)' }],
   ['Max: You smell like a burrito and you look like a legend. Respect.'], { money: 300, xp: 600, stats: { fit: 1, style: 1 }, rel: { max: 10 } });
 S('s-unhinged', 'Absolutely Unhinged', 'kai', 'park', { m: ['s-wrecking-ball'] }, ['Kai: Okay. Smashing one thing is cute. Smashing EVERYTHING in one go? That\'s art. Watch the meter at the top.',
   'Kai: Keep the chaos going without stopping: bonk, smash, fly, launch, pop. Hit rank A. Then S.'],
@@ -1885,13 +1896,13 @@ D.RPG.ACH.push(
 );
 D.RPG.ACH.push(
   { id: 'climb100', cat: 'Open air', e: '🧗', n: 'Wall Crawler', d: 'Climb 100 metres of buildings', k: 'climbed', c: 100, pts: 10 },
-  { id: 'glide60', cat: 'Open air', e: '☂️', n: 'Mary Poppins Who?', d: 'Glide for 60 seconds with your umbrella', k: 'glided', c: 60, pts: 10 },
+  { id: 'glide60', cat: 'Open air', e: '🦇', n: 'Caped Commuter', d: 'Glide for 60 seconds on your open jacket', k: 'glided', c: 60, pts: 10 },
   { id: 'pdodge10', cat: 'Open air', e: '💨', n: 'Too Slow', d: 'Pull off 10 perfect dodges', k: 'perfectdodges', c: 10, pts: 25, title: 'the Untouchable' },
   { id: 'views5', cat: 'Open air', e: '📡', n: 'Five Bars', d: 'Tune in at 5 rooftop antennas', k: 'views', c: 5, pts: 10, title: 'the Wi-Fi Wizard' },
   { id: 'arcs10', cat: 'Open air', e: '⚡', n: 'Conductor', d: 'Zap 10 figments through metal', k: 'arcs', c: 10, pts: 10 },
 );
 S('s-signal', 'Signal Boost', 'max', 'home', { m: ['c1-couch'] }, ['Max: See that antenna on the tallest roof around here? The 📡 on your map?',
-  'Max: Climb up there (just keep walking into the wall: yes, really) and tune in. You’ll see the whole neighbourhood. Glide down with your umbrella: hold Space while you fall.'],
+  'Max: Climb up there (just keep walking into the wall: yes, really) and tune in. You’ll see the whole neighbourhood. Glide down on your jacket: hold Space while you fall.'],
   [{ do: 'count', key: 'views', n: 1, text: 'Climb to a rooftop antenna 📡 (walk into a wall to climb) and press E to tune in' }],
   ['Max: Five bars! And you didn’t even fall off. Much.'], { money: 100, xp: 240, stats: { fit: 1 }, rel: { max: 6 } });
 S('s-nosy', 'Nosy Parker', 'max', 'home', { m: ['c1-couch'] }, ['Max: Okay, so. Between the buildings there are these tiny gaps. Alleys you can barely fit in.',
@@ -2052,7 +2063,7 @@ D.TUNE = {
     pinatas: 4, balls: 3, manholes: 3, cushions: 4, tubes: 5,   // toys around you (within ~150 m)
     chatter: [5, 9],              // seconds between meme lines from passers-by
     jetFuel: 7, jetThrust: 40, jetUp: 10, jetRefill: 0.35,      // jetpack: seconds of thrust, push, top climb speed, refill per second on the ground (share)
-    glideFall: 2.2, glideSpeed: 1.25,                           // glide-brella: fall speed, speed boost
+    glideFall: 2.2, glideSpeed: 1.25,                           // Swoop Jacket: fall speed, speed boost
     hitstop: { kill: 0.05, big: 0.12, parry: 0.1 },             // seconds the action freezes on a hit (juice)
     enemyShots: 1,                // enemy projectile damage multiplier
   },
@@ -2062,7 +2073,7 @@ D.TUNE = {
     climb: 9, hang: 1.5, climbJump: 12, glide: 4,      // stamina per second climbing / hanging on a wall / gliding; per climb-jump
     airAim: 25, airAimCost: 10, airAimHeight: 1.5, airAimSecs: 0.9, airK: 0.3,   // slow motion when you shoot high in the air
     tiredSpeed: 0.6, tiredUntil: 0.3,                  // out of stamina: walk at 60% until the donut is 30% full
-    glideSink: 2.2, draftUp: 10,                       // umbrella: fall speed, updraft climb speed (fires, manholes)
+    glideSink: 2.2, draftUp: 10,                       // the jacket cape: fall speed, updraft climb speed (fires, manholes)
     dodgeWindow: 0.38, flurrySecs: 1.6, flurryHits: 6, slowK: 0.25,   // perfect dodge: seconds before a hit, slow motion, free hits
     arcRange: 4.5, arcHit: 2.6, steamR: 4.5, steamBlind: 3,           // chemistry: metal arcs, steam
     viewCell: 400, viewMinH: 10, giggleR: 10,                          // rooftop antennas (one per 400 m square), secret giggles

@@ -4642,6 +4642,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       return;
     }
     if (pose === 'air') { L.x = 0.75; KL.x = -1.0; R.x = -0.3; KR.x = -0.55; AL.x = 2.5; AR.x = 2.7; AL.z = -0.35; AR.z = 0.35; EL.x = ER.x = 0.3; return; }
+    if (pose === 'glide') { // the jacket is open (cft-cape.js): arms wide, a long body, legs trailing; the head's lift is set with the lean
+      u.phase += dt;
+      const s = Math.sin(u.phase * 2.1), s2 = Math.sin(u.phase * 1.3 + 1);
+      AL.z = -1.7 - s * 0.05; AR.z = 1.7 + s * 0.05; AL.x = AR.x = 0.1; EL.x = ER.x = 0.1; EL.z = -0.12; ER.z = 0.12;
+      L.x = -0.1 + s2 * 0.06; R.x = -0.02 - s2 * 0.06; L.z = -0.09; R.z = 0.09; KL.x = -0.24 - s2 * 0.08; KR.x = -0.42 + s2 * 0.08;
+      if (u.footL) { u.footL.rotation.x = -0.55; u.footR.rotation.x = -0.5; }
+      return;
+    }
     if (pose === 'wave') {
       u.phase += dt * 6;
       const s = Math.sin(u.phase);
@@ -5955,6 +5963,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   let body = null, rideMesh = null;
   W.setLook = function (look) {
     if (body) { avatar.remove(body); }
+    capeShirt = (look && look.shirt) || 0x3b5bdb;
     body = look && !look.model ? W.realPerson(look, 'player') : W.person(look);   // your own look = the closest realistic townsperson
     avatar.add(body);
     body.traverse(o => { if (o.isMesh) o.castShadow = !LOW; });
@@ -5969,6 +5978,39 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     applyRidePose();
     holdWeapon();
   };
+  // ---- the jacket cape (2026-12-24, cft-cape.js): W.glide = {pro, draft, high} while you glide (cft-wild sets it every
+  // frame), W.capeWorn = the shop's glider jacket is on (folded, it hangs as a short cape). fly.k is how open it is, on a
+  // spring: open in about a quarter of a second with a crack past the end, shut quicker. fly.pitch / roll = the lean and the
+  // bank of the whole figure. W.onGlide(open) = the cloth just opened or folded (sound).
+  const fly = { k: 0, v: 0, pitch: 0, roll: 0, flare: 0, on: false, pro: false }, CAPE = window.CFTCape ? window.CFTCape.create(THREE, { scene }) : null;
+  const CAST_TOP = { ava: 0xa3161c, diego: 0x2a2a2d, grace: 0x5d3a7a, kenji: 0xe0b02c, lena: 0x3f7a46, marcus: 0x2f4277, nora: 0xe2751e, otis: 0x5a3d26, raj: 0xdcdce2, zoe: 0xe8689e, vitalijs: 0x2b2b31 };   // the tops in tools/cast_models/mpfb/build_cast.py
+  W.fly = fly; W.cape = CAPE; W.glide = null; W.capeWorn = false;
+  function topColour() {
+    const id = body && body.userData.modelId, e = id && modelEntry(id);
+    return CAST_TOP[id] != null ? CAST_TOP[id] : e && e.tc != null ? e.tc : capeShirt;
+  }
+  let capeShirt = 0x3b5bdb;
+  function flyTick(dt) {
+    const g = W.glide, on = !!g && !player.grounded && !player.climb && !player.dodge && !W.tether && ride.mode === 'foot', h = Math.min(dt, 0.033);
+    if (on !== fly.on) { fly.on = on; if (on) fly.pro = !!g.pro; if (W.onGlide) W.onGlide(on, fly.pro); }
+    fly.v += (((on ? 1 : 0) - fly.k) * (on ? 420 : 300) - fly.v * (on ? 27 : 35)) * h;
+    fly.k = Math.max(0, Math.min(1.12, fly.k + fly.v * h));
+    if (!on && fly.k < 0.004) { fly.k = fly.v = 0; }
+    const hs = Math.hypot(player.vel.x, player.vel.z), turn = dt > 0 && body && body.userData.face0 != null ? angDiff(player.face, body.userData.face0) / dt : 0;
+    const wantFl = on ? Math.max(g.draft ? 0.75 : 0, Math.min(1, Math.max(0, (3.4 - g.high) / 2)), hs < 2 ? 0.45 : 0) : 0;
+    fly.flare += (wantFl - fly.flare) * Math.min(1, dt * 7);
+    const wantP = on ? (-0.3 - 0.75 * Math.min(1, hs / 9)) * (1 - fly.flare * 0.72) : 0;
+    fly.pitch += (wantP - fly.pitch) * Math.min(1, dt * (on ? 7 : 14));
+    const wantR = on ? Math.max(-0.85, Math.min(0.85, turn * 0.3)) : 0;
+    fly.roll += (wantR - fly.roll) * Math.min(1, dt * (on ? 5 : 14));
+  }
+  function capeDraw(dt) {
+    if (!CAPE) return;
+    const c = topColour(), pro = fly.k > 0.02 ? fly.pro : W.capeWorn, showing = !!body && body.visible && avatar.visible && !ride.kind;
+    if (fly.col !== c) { fly.col = c; fly.lin = CAPE.lining(c); }
+    CAPE.update(dt, body, { k: fly.k, pro, worn: W.capeWorn, col: pro ? 0x2b2350 : c, lin: pro ? 0xffc21f : fly.lin, flare: fly.flare, turn: fly.roll, show: showing,
+      speed: Math.hypot(player.vel.x, player.vel.z, fly.k > 0.1 ? player.vy : 0) });
+  }
   let weaponKind = null, weaponMesh = null, swingT = 0, punchSide = 1, punching = false;
   function holdWeapon() {
     if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
@@ -6478,6 +6520,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const stride = Math.max(1.1, Math.min(4, player.speed * 0.27));
       if (player.stepAcc > stride) { player.stepAcc = 0; W.feet(player.running ? 'run' : 'step'); }
     } else if (!player.grounded) player.stepAcc = 0.6;
+    flyTick(dt);
     // pose
     if (body) {
       const k = ride.kind;
@@ -6486,7 +6529,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const u = body.userData, ph = player.climb.t * (Math.abs(player.vy) > 0.3 || Math.abs(sideIn) > 0.2 ? 9 : 0);
         u.armL.rotation.x = 2.7 + Math.sin(ph) * 0.35; u.armR.rotation.x = 2.7 - Math.sin(ph) * 0.35; u.elbowL.rotation.x = 0.5; u.elbowR.rotation.x = 0.5;
         u.legL.rotation.x = 0.5 + Math.sin(ph + 1.6) * 0.35; u.legR.rotation.x = 0.5 - Math.sin(ph + 1.6) * 0.35; u.kneeL.rotation.x = -0.9; u.kneeR.rotation.x = -0.9;
-      } else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
+      } else if (fly.k > 0.25 && !player.grounded && !player.dodge) W.animate(body, 0, dt, 'glide');
+      else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
       else if (k === 'bike') W.animate(body, Math.abs(player.speed), dt, 'pedal');
       else if (k === 'moped') W.animate(body, 0, dt, 'sit');
       else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
@@ -6496,6 +6540,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null);
       }
       body.userData.face0 = player.face;
+      if (fly.k > 0.02 && fly.k <= 1.5) body.userData.head.rotation.x += Math.max(0, -fly.pitch) * 0.62 * Math.min(1, fly.k);   // eyes on where you are going
       if (k !== 'skateboard') body.rotation.y = 0;
       const stride = body.userData.poseKey === 'move' && !body.userData.blendFrom && !ride.kind, BR = body.userData.body.rotation, r0x = BR.x, r0y = BR.y;
       let posed = false;   // something below moved the trunk: put the skates back on the ground
@@ -6605,6 +6650,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     avatar.rotation.y = player.face;
     avatar.rotation.x = player.pitch;
     avatar.rotation.z = 0;
+    if (fly.k > 0.01 && ride.mode === 'foot' && !player.dodge && !player.climb) { // gliding: the whole figure leans and banks round its middle
+      const c = 1.0 * CHAR_K; avatar.rotation.set(fly.pitch, player.face, fly.roll);
+      const v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
+      avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
+    }
     if (player.dodge && ride.mode === 'foot') { // one full turn round the middle of the ball: sideways, or backwards
       const g = player.dodge, q = Math.min(1, g.t / g.T), e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, a = e * Math.PI * 2, c = 1.0 * CHAR_K;
       avatar.rotation.set(g.side ? 0 : a, player.face, g.side ? -g.side * a : 0);
@@ -6843,7 +6893,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const ak = cam.aimK;
     if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;   // gliding: the camera drops back to show the wings
     const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const cp = Math.cos(pitch);
     const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
@@ -6867,7 +6917,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     // the view widens a little when you go fast
     const sp = Math.abs(ride.mode === 'drive' ? player.speed : Math.hypot(player.vel.x, player.vel.z));
-    const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85))) * (1 - ak) + 50 * ak;
+    const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85)) + 7 * Math.min(1, fly.k)) * (1 - ak) + 50 * ak;
     if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
     avatar.visible = cam.cur > 1.1;
     camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: cam.cur };
@@ -7826,7 +7876,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // every frame goes through here: post-processing on high quality, else straight to the screen
   let lastDraw = 0;
-  let lastSync = 0;
+  let lastSync = 0, capeT = 0;
   // ---------------------------------------------------------------- the quality governor (2026-11-27)
   // Frame times are averaged; ~2 s of frames under 45 fps steps one level down, ~8 s over 57 fps one level up (never sooner
   // than 6 s after a change, so it doesn't flicker). Per level: render resolution (pixel ratio cap), how often the shadow
@@ -7880,6 +7930,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const now = performance.now(), u = body.userData; u.hst = u.hst || {};
       hairBend(u.hair, Math.min(0.1, u.hst.t ? (now - u.hst.t) / 1000 : 0.016)); u.hst.t = now;
     }
+    { const now = performance.now(); capeDraw(Math.min(0.05, capeT ? (now - capeT) / 1000 : 0.016)); capeT = now; }   // after the models' bones are set
     if (!POST) { renderer.render(scene, camera); return; }
     POST.render(scene, camera);
   }
@@ -8028,7 +8079,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;
       if (edge && !mk.edge) continue;
       if (edge) { sx *= lim / d; sz *= lim / d; }
-      const x = R + sx, y = R + sz, r = (mk.r || 5) * dpr * (edge ? 0.8 : 1);
+      const x = R + sx, y = R + sz, r = (mk.r || 5) * dpr * (edge ? (mk.letter ? 0.8 : 0.62) : 1);   // far shops and events: small on the rim, the mission letters (cft-ui placeBadges) sit over them
       if (edge && mk.letter) { // off the map: a little arrow points the way (GTA-style)
         const a = Math.atan2(sz, sx);
         g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(r + 6 * dpr, 0); g.lineTo(r - 1, -4.5 * dpr); g.lineTo(r - 1, 4.5 * dpr); g.closePath();
@@ -8096,6 +8147,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const [el, ev, fn, o] of listeners) el.removeEventListener(ev, fn, o);
     W.unlock();
     if (POST) POST.dispose();
+    if (CAPE) CAPE.dispose();
     if (GFX) GFX.dispose();   // also gives three.js its own light shaders back (a low-quality world may follow)
     try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* ignore */ }
     gen++;

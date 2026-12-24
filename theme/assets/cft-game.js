@@ -205,6 +205,8 @@ function mount(root, opts) {
     tick: () => tone([[880, 0, 0.08]], 'square', 0.05),
     snap: () => tone([[2000, 0, 0.05], [1200, 0.04, 0.08]], 'square', 0.05),
     level: () => tone([[523, 0], [784, 0.12], [1046, 0.24], [1318, 0.36, 0.7]], 'triangle', 0.2),
+    // the jacket cape (2026-12-24): a deep whoomp and a crack of cloth when it opens, a quick rustle when it folds
+    whoomp: (open, pro) => { if (open) { soft(0.34, 150, 0.16, 2.2, 0.8); soft(0.1, 1500, 0.05, 0.5, 1.1); if (pro) tone([[330, 0.05, 0.12], [494, 0.1, 0.2]], 'sine', 0.04); } else { soft(0.13, 900, 0.035, 0.4, 1); } },
     swing: () => tone([[520, 0, 0.07], [300, 0.04, 0.09]], 'sine', 0.05),
     bonk: () => tone([[196, 0, 0.12], [131, 0.05, 0.2]], 'square', 0.09),
     boing: () => tone([[262, 0, 0.1], [392, 0.07, 0.1], [587, 0.14, 0.25]], 'sine', 0.14),

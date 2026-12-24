@@ -222,6 +222,69 @@ window.__aimOut = []; window.__aimDone = false;
     ok(c('shots') > sh0 && s.camp.ammo < am0, 'slot 5 shoots it and uses ammo (' + am0 + ' -> ' + s.camp.ammo + ')');
     U.clearBanners();
 
+    // ---------- how each shooter flies (2026-12-24): D.PATHS, the badges, and the path drawn while you aim = the real shot
+    {
+      const Ch = G.chaos, kinds = { w_mustard: 'straight', w_straw: 'straight', w_potato: 'lobbed', w_confetti: 'spread', w_boomerang: 'returns' };
+      const wrong = Object.keys(kinds).filter(id => D.pathOf(D.ITEMS[id].weapon) !== kinds[id]);
+      ok(!wrong.length, 'each distance weapon knows how it flies' + (wrong.length ? ': wrong ' + wrong.map(id => id + ' ' + D.pathOf(D.ITEMS[id].weapon)) : ''));
+      const none = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].weapon && /^(proj|shot)$/.test(D.ITEMS[id].weapon.ranged || '') && !D.pathOf(D.ITEMS[id].weapon));
+      ok(!none.length, 'no shooter is without a path kind');
+      for (const id of Object.keys(kinds)) s.owned[id] = 1;
+      W.teleport(sp0.x, sp0.z); sim(10); clear();
+      let best = null; for (let a = 0; a < 16; a++) { const y = a * Math.PI / 8; let d = 2; while (d < 34 && !W.heightAt(pp.x - Math.sin(y) * d, pp.z - Math.cos(y) * d)) d++; if (!best || d > best.d) best = { y, d }; }
+      window.CFT_TEST.ammo = true; s.camp.ammo = 99;
+      for (const id of ['w_mustard', 'w_potato', 'w_confetti', 'w_boomerang']) {
+        const w = D.ITEMS[id].weapon; A.setAim(false); sim(30); for (const q of Ch.shots.slice()) q.t = 1e9; sim(2); clear();
+        A.pickGun(id); W.player.face = W.cam.yaw = best.y; W.cam.pitch = 0.1; A.setAim(true); sim(12); clear(); A.test.aimTick(); sim(1);
+        const v = A.pathTest(), path = Ch.aimPath(w), l = path.lines[path.lines.length >> 1], n0 = Ch.shots.length;
+        ok(v && v.kind === kinds[id] && (v.dots > 5 || v.drawn > 0), 'aiming the ' + D.ITEMS[id].n + ' draws its path (' + (v ? v.kind + ', ' + (v.dots || v.drawn) + ' pieces' : 'nothing') + ')');
+        Ch.fire(w); const q = Ch.shots[n0 + (path.lines.length >> 1)]; let far = 0, seen = 0;
+        for (let i = 0; i < 80 && q && Ch.shots.includes(q); i++) { // every place the real shot passes lies on the drawn line, up to where it lands
+          const o = q.obj.position; let m = 1e9; for (let k = 0; k < l.pts.length; k += 3) m = Math.min(m, Math.hypot(l.pts[k] - o.x, l.pts[k + 1] - o.y, l.pts[k + 2] - o.z));
+          if (l.hit && Math.hypot(l.hit.x - o.x, l.hit.z - o.z) < 0.9) break;
+          far = Math.max(far, m); seen++; sim(1);
+        }
+        ok(q && seen > 3 && far < 1, 'the real ' + D.ITEMS[id].n + ' follows the drawn path (' + seen + ' steps, at most ' + far.toFixed(2) + ' m off)');
+        if (w.splash && l.hit && l.hit.kind === 'ground') ok(v.ring && Math.abs(v.ringR - w.splash) < w.splash * 0.05, 'the landing ring is as wide as the splash (' + v.ringR.toFixed(1) + ' m)');
+      }
+      delete window.CFT_TEST.ammo;
+      A.setAim(false); sim(2);
+      ok(!A.pathTest(), 'the path goes away with the sight');
+      A.wheel(true); await sleep(30);
+      const it = A.wheelTest.items().filter(i => i.path), ks = it.map(i => i.path), groups = ks.filter((k, i) => k !== ks[i - 1]).length;
+      ok(it.length >= 5 && groups === new Set(ks).size && document.querySelectorAll('.cft-wh-i .cft-path').length === it.length, 'the wheel groups the shooters by how they fly, each with its badge (' + ks.join(' ') + ')');
+      A.wheel(false, true);
+    }
+
+    // ---------- mission letters on both maps (2026-12-24)
+    {
+      await ready(); U.closeAll(); W.teleport(sp0.x, sp0.z); sim(30); await sleep(400); U.drawMinimap();
+      const marks = U.missionMarks(), wrap = document.querySelector('[data-mm]').getBoundingClientRect(), R = wrap.width / 2;
+      const read = sel => [...document.querySelectorAll(sel + ' .cft-mb')].map(e => { const b = e.getBoundingClientRect(); return { l: e.querySelector('b').textContent, x: b.left + b.width / 2, y: b.top + b.height / 2, r: b.width / 2, edge: e.classList.contains('edge'), key: e.dataset.key, e }; });
+      const mini = read('[data-mmbadges]');
+      ok(marks.length > 0 && mini.length === marks.length, 'every waiting mission has its letter on the minimap (' + mini.map(q => q.l).join(' ') + ')');
+      const stray = mini.filter(q => Math.hypot(q.x - wrap.left - R, q.y - wrap.top - R) > R + 3);
+      ok(!stray.length && mini.every(q => q.r >= 8), 'none leaves the map, and they are big enough to read (' + (mini[0] ? (mini[0].r * 2).toFixed(0) : 0) + ' px)');
+      const clash = L => { let n = 0; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (Math.hypot(L[i].x - L[j].x, L[i].y - L[j].y) < (L[i].r + L[j].r) * 0.8) n++; return n; };
+      ok(!clash(mini), 'letters on the minimap do not cover each other');
+      ok(marks.filter(q => q.on).length <= 1, 'at most one letter is the one you follow');
+      const lets = new Map(); for (const m of D.MISSIONS) lets.set(m.giver, G.hero.letterOf({ who: m.giver }));
+      ok(new Set(lets.values()).size === lets.size, 'every mission giver has a letter of their own (' + [...lets.values()].join(' ') + ')');
+      U.fullMap(); await sleep(500);
+      const big = read('[data-fm-badges]'), vw = innerWidth, vh = innerHeight;
+      ok(big.length === marks.length && big.every(q => q.x > 0 && q.x < vw && q.y > 0 && q.y < vh) && !clash(big), 'the big map shows them all inside the window, none covered (' + big.length + ', ' + big.filter(q => q.edge).length + ' on the border)');
+      const tr = document.querySelector('[data-fm-tasks]').getBoundingClientRect();
+      ok(big.every(q => q.x - q.r >= tr.right || q.y + q.r <= tr.top), 'no letter hides behind the mission list');
+      const far = big.find(q => q.edge) || big[0];
+      if (far) {
+        far.e.click(); await sleep(400);
+        const goal = G.currentGoal(), mk = U.missionMarks().find(q => q.key === far.key), now = read('[data-fm-badges]').find(q => q.key === far.key);
+        ok(goal && mk && Math.hypot(goal.x - mk.x, goal.z - mk.z) < 15, 'clicking the letter ' + far.l + ' on the big map leads you there');
+        ok(now && !now.edge && now.e.classList.contains('on'), 'and the map moves to it, marked as the one you follow');
+      }
+      U.closeAll(); G.rt.pinGoal = null; sim(2);
+    }
+
     // ---------- the Dex gallery
     U.phone('dex'); await sleep(200);
     ok(!!document.querySelector('.cft-dexg') && /creatures/.test(document.querySelector('.cft-dexhead').textContent), 'phone -> 📸 Dex shows every creature and your progress');
