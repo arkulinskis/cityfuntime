@@ -61,7 +61,79 @@ SEO = {
   ]
  ],
  "site": "https://cityfuntime.arvifun.com",
- "updated": "2026-12-09",
+ "guides": [
+  {
+   "path": "/play-in-your-own-neighbourhood",
+   "title": "A game set in your own neighbourhood: how it works",
+   "description": "How a game can rebuild your real street in 3D from open map data, what is accurate, what is made up, and how to start playing around your own address.",
+   "intro": [
+    "Most city games invent a city. City Fun Time asks for an address and builds the neighbourhood around it, so you can walk past your own front door, meet a pigeon and deliver groceries to the corner shop."
+   ],
+   "sections": [
+    {
+     "h2": "Where the streets come from",
+     "paras": [
+      "The map is OpenStreetMap, a free map of the world edited by volunteers. It knows where buildings stand, how streets run, where parks are and often what a shop is called. The hills come from Mapterhorn, an open elevation dataset."
+     ]
+    },
+    {
+     "h2": "What is real and what is invented",
+     "paras": [],
+     "table": {
+      "head": [
+       "From the map",
+       "Made up by the game"
+      ],
+      "rows": [
+       [
+        "Building outlines and streets",
+        "People, traffic, dogs and pigeons"
+       ],
+       [
+        "Parks, hills, house numbers",
+        "Missions, crews and love stories"
+       ],
+       [
+        "Names of shops on the map",
+        "What happens inside them"
+       ]
+      ]
+     },
+     "after": [
+      "If a building near you is missing or has an old name, it is probably so on OpenStreetMap too. Anyone can correct the map there."
+     ]
+    },
+    {
+     "h2": "Good places to try",
+     "paras": [
+      "Dense, well-mapped neighbourhoods look best: old town centres, shopping streets and places with a park and a hill. Then try the street you grew up on, or the hotel from your last holiday."
+     ]
+    },
+    {
+     "h2": "Your first hour",
+     "paras": [
+      "You arrive with $20 and a backpack, and sleep on Cousin Max's couch. Run errands, do odd jobs, open a lemonade stand and get to know people. There are 165 missions, 85 of them in a nine-chapter story, played at real places near you. After dark, cartoon monsters come out, and a baguette is a perfectly good answer."
+     ]
+    }
+   ],
+   "faq": [
+    [
+     "Does the game store where I live?",
+     "You can type any address, so you don't have to use your own. Guests' saves stay in their browser."
+    ],
+    [
+     "Does it work outside big cities?",
+     "Yes, anywhere OpenStreetMap has data. In the countryside there are simply fewer buildings and shops to visit."
+    ]
+   ]
+  }
+ ],
+ "hub": [
+  "ArviFun",
+  "https://arvifun.com/",
+  "Games, creative studios and apps for doing things together with friends and family."
+ ],
+ "updated": "2026-12-23",
  "icon": "icon-512.png",
  "colors": {
   "bg": "#6b4eff",
@@ -146,6 +218,8 @@ def llms_txt(o):
     pages = [[g["title"], g["path"]] for g in guides()] + list(s.get("pages") or [])
     if pages:  # more pages worth reading: [title, path]
         out += ["## Pages", ""] + ["- [%s](%s%s)" % (n, o, p) for n, p in pages] + [""]
+    for sec in s.get("hub_sections") or []:
+        out += ["## %s" % sec["name"], ""] + ["- [%s](%s): %s" % (n, u, d) for n, u, d in sec["apps"]] + [""]
     if s.get("same_as"):
         out += ["## %s elsewhere" % s["name"], ""] + ["- %s" % u for u in s["same_as"]] + [""]
     if s.get("keywords"):
@@ -317,9 +391,22 @@ Questions: <a href="mailto:arkvital@outlook.com">arkvital@outlook.com</a>. A sho
        "desc": e(s["description"]), "kw": e(", ".join(s.get("keywords", []))), "o": e(o), "icon": e(s.get("icon", "og-image.png")),
        "ld": _ld(o), "style": _style(), "title": e(s["title"]), "paras": paras, "who": who,
        "dis": ("<p>%s</p>" % e(s["disambiguation"])) if s.get("disambiguation") else "",
-       "guide_block": _guide_list(o) + "\n" if guides() else "",
+       "guide_block": (_guide_list(o) + "\n" if guides() else "") + _apps_list() + _hub_link(),
        "feat_block": ("<h2>What you can do</h2><ul>%s</ul>" % feats) if feats else "",
        "faq_block": ("<h2>Questions</h2>%s" % faq) if faq else ""}
+
+
+def _apps_list():
+    """Hub sites only (from portfolio.json): plain links to every app of the hub, so crawlers find them without JavaScript."""
+    e = html.escape
+    return "".join("<h2>%s</h2><ul>%s</ul>\n" % (e(sec["name"]), "".join(
+        '<li><a href="%s">%s</a>: %s</li>' % (e(u), e(n), e(d)) for n, u, d in sec["apps"])) for sec in SEO.get("hub_sections") or [])
+
+
+def _hub_link():
+    """Apps that belong to a hub (portfolio.json): one plain link back to it."""
+    h, e = SEO.get("hub"), html.escape
+    return '<p>%s is part of <a href="%s">%s</a>: %s</p>\n' % (e(SEO["name"]), e(h[1]), e(h[0]), e(h[2])) if h else ""
 
 
 def _guide_list(o, skip=None):
