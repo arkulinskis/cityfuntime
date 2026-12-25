@@ -409,7 +409,8 @@ function attach(G, api) {
   function placePlate(m) {
     const sz = m.obj.userData.size || 1, h = (m.obj.userData.h || 1.4) * sz;
     m.plate.position.y = (h + 0.55) / sz;
-    m.plate.scale.set(m.plate.userData.h * 400 / 116 / sz, m.plate.userData.h / sz, 1);
+    const c = W.camera.position, k = Math.max(0.2, Math.min(1, Math.hypot(m.x - c.x, m.obj.position.y + h - c.y, m.z - c.z) / 6));   // right in front of the lens it doesn't grow any more (2026-12-25)
+    m.plate.scale.set(m.plate.userData.h * 400 / 116 / sz * k, m.plate.userData.h / sz * k, 1);
   }
   function plateTick(m, dt) {
     if (!m.plate) return;
@@ -885,7 +886,7 @@ function attach(G, api) {
       if (!m.plate) continue;
       const near = !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 55;
       m.plate.visible = near;
-      if (near) { if (m.obj.userData.size !== m.plateSz || m.obj.userData.h !== m.plateH) { m.plateSz = m.obj.userData.size; m.plateH = m.obj.userData.h; placePlate(m); } plateTick(m, step); }
+      if (near) { placePlate(m); plateTick(m, step); }
     }
   }
 
