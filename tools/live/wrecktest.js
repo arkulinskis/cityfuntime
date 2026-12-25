@@ -21,7 +21,7 @@ window.__wreckOut = []; window.__wreckDone = false;
     for (const st of Object.keys(D.WRECK.START)) {
       const b = all.find(q => !q.gone && (st === 'domino' ? q.h > 13 : q.h > 4.5 && q.h < 14)) || all.find(q => !q.gone); if (!b) { info('no building for ' + st); continue; }
       const pt = high(b), h0 = W.heightAt(pt.x, pt.z), r = X.start(b, { style: st, from: { x: b.cx + 5, z: b.cz }, why: 'you' });
-      ok(r && b.gone && r.mesh.geometry.groups.length >= 2 && r.mesh.material[0] === W.MAT.walls, st + ': ' + (r ? r.chunks.length : 0) + ' pieces wearing the building\'s own walls');
+      ok(r && b.gone && r.mesh.geometry.groups.length >= 2 && r.mesh.material[0] === W.MAT.wallsLoose, st + ': ' + (r ? r.chunks.length : 0) + ' pieces wearing the building\'s own walls');
       if (!r) continue;
       sim(30 * 6); ok(r.phase === 'go' && good(r), st + ': it broke and every piece is somewhere sensible');
       r.t = TH.rebuild - 14; sim(30 * 14 + 10); ok(!b.gone && !X.downs.includes(r) && h0 > 0 && W.heightAt(pt.x, pt.z) > 0, st + ': the building is back (' + h0.toFixed(1) + ' m)');

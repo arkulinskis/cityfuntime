@@ -515,6 +515,7 @@ function attach(G, api) {
     }
     return { x, y };
   }
+  H.avoidHud = avoidHud;   // cft-camp's MEGA pointer
   function updatePointers() {
     const p = P(), list = [];
     const goal = G.rt.goal, gl = H.goalLetter(goal);

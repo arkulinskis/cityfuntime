@@ -68,7 +68,7 @@ function attach(G, api) {
     const c = document.createElement('canvas'); c.width = c.height = 512; let n = 7; const R = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; R();
     DRAW[k](c.getContext('2d'), R);
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
-    INSIDE[k] = t; MATS[k] = [W.MAT.walls, new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.32 }), W.MAT.plain];
+    INSIDE[k] = t; MATS[k] = [W.MAT.wallsLoose, W.seeThrough(new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.32 })), W.MAT.plainLoose];
   }
 
   // ------------------------------------------------------------------ a building's own box: turned like its longest wall
@@ -395,7 +395,7 @@ function attach(G, api) {
     W.pop(p.x, p.y + 1.2, p.z, pick(TX.KICK), '#ffc21f', 0.8); sfx(c.soft > 0.5 ? 'squeak' : 'thump'); api.bump('chunkkicks');
   }
   // standing on pieces (W.plats: cft-world foot physics)
-  const _f = { y: 0, vx: 0, vz: 0, land: null };
+  const _f = { y: 0, vx: 0, vz: 0, land: null }, lensL = [], _lq = new Q4(), _lv = new V3(); let lensN = 0;
   const plat = {
     floor(x, z, y) {
       let best = null;
@@ -412,6 +412,24 @@ function attach(G, api) {
       }
       if (best) best.land = landOn;
       return best;
+    },
+    // the camera (cft-world camRoom) keeps out of pieces: lens() collects those near you, inLens() asks about one point
+    lens(x, y, z, r) {
+      lensN = 0;
+      for (const rec of downs) {
+        if (rec.gone || rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
+        for (const c of rec.chunks) { const p = c.m.position, R = r + c.r; if (c.state !== 'fly' && c.r > 0.8 && Math.abs(p.x - x) < R && Math.abs(p.y - y) < R && Math.abs(p.z - z) < R) lensL[lensN++] = c; }
+      }
+      return lensN;
+    },
+    inLens(x, y, z) {
+      for (let i = 0; i < lensN; i++) {
+        const c = lensL[i], p = c.m.position, dx = x - p.x, dy = y - p.y, dz = z - p.z, R = c.r * 1.75 + 0.35;
+        if (dx * dx + dy * dy + dz * dz > R * R) continue;
+        _lq.copy(c.m.quaternion).invert(); _lv.set(dx, dy, dz).applyQuaternion(_lq);
+        if (Math.abs(_lv.x) < c.hx + 0.35 && Math.abs(_lv.y) < c.hy + 0.35 && Math.abs(_lv.z) < c.hz + 0.35) return true;
+      }
+      return false;
     },
   };
   function landOn(fall) {

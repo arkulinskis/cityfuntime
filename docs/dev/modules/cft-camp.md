@@ -155,6 +155,11 @@ ride, kills dream pickups; Max's dialog; `U.help(true)`.
   `G.rpg.drop('boss')`, 14 coin/cash pickups, `G.hero.event('kill', …boss)`.
 - `megaSpawner` (~L846): one at a time, only if `K.allow('mega')` or a mission wants one (timer ×5), never within 150 m of
   home, 90-140 m away, every `megaEvery` s. Leaves past 480 m (or 150 m after 420 s).
+- **Seeing it (2026-12-25):** it is never born in or behind a house within 90 m (`openPlace`), and while a house hides it
+  (`m.open` false, a line from your head) it walks faster to a place in plain view (`m.go`) and holds its attacks (10 s at
+  most). `megaView`: the entrance (a 0.9 s camera turn, hands free only, any mouse movement ends it), `W.bossNear` /
+  `W.bossAhead` (camera back and up, cft-world), the pointer `[data-megamark]`, the HUD boss bar while its plate is out of the
+  picture, the heart tip only when the heart is in the picture. `K.megaNear(r)` = the nearest living one (slower regen, cft-fun).
 
 ### Secrets
 
@@ -178,7 +183,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `waterRange`, `waterKnock`, `voltRange`, `voltDmg`, `voltChain`, `wetMul` | powers (damage × `D.calc.dmgMul(level)`) |
 | `fireMax`, `fireMaxLow`, `fireSpread`, `fireHurt`, `fireEvery` | fire |
 | `stormEvery`, `stormSecs`, `strikeEvery` | storms |
-| `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed` | MEGA figments |
+| `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
 | `secretsPerTile`, `secretSee`, `secretGap` | secrets |
 | `D.CAMPAIGN.INTRO_SECS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
 | `ammo` on a weapon in `D.ITEMS` | ammo cost per shot (default 1) |
@@ -219,7 +224,7 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - The opening's foes carry `introFoe` / `event` lifetimes; kill drops skip them (no ammo farming in the dream).
 - `W.stompHook` etc. are set to null in `K.destroy`; don't capture them elsewhere.
 - Tests without `CFT_TEST.campaign` bypass the cap and gates: a feature that "works in tests" may still be gated in play.
-- The legacy boss bar `[data-boss]` is forced hidden (~L136); MEGA info is on `W.foePlate` name plates.
+- The boss bar `[data-boss]` only shows while the nearest MEGA's plate (`W.foePlate`) is out of the picture.
 
 ## Review checklist for AI-made diffs
 

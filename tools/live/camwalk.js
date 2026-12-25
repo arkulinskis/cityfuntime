@@ -1,0 +1,57 @@
+// The camera check (2026-12-25): walks along walls on several streets and counts how often you can't see yourself.
+// window.__camWalk({walls, shots}) -> {hidden, covered, inWall, minBody, frames, jump, ms}: hidden = share of frames with under 20% of the
+// body on the picture, covered = under 55%; inWall = the camera stood inside a building; jump = the biggest camera move in one frame
+// on top of your own (m); ms = updateCamera per frame. It draws the city small, once with you in plain pink, and counts pixels.
+// Used by camptest.js (--camp); by hand: paste it into the page, then __camWalk({walls: 12}). Needs a graphics card.
+window.__camWalk = function (o) {
+  o = Object.assign({ walls: 10, steps: 40, every: 5, w: 256, h: 144 }, o);
+  const G = window.__cft, W = G.W, THREE = W.THREE, R = W.renderer, pp = W.player.pos, home = { x: pp.x, z: pp.z };
+  const rt = new THREE.WebGLRenderTarget(o.w, o.h), px = new Uint8Array(o.w * o.h * 4), pink = new THREE.MeshBasicMaterial({ color: 0xff00ff, fog: false, toneMapped: false, side: THREE.DoubleSide });
+  const count = () => { R.readRenderTargetPixels(rt, 0, 0, o.w, o.h, px); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 240 && px[i + 1] < 12 && px[i + 2] > 240) n++; return n; };
+  const seen = () => { // share of the body you see, and how many pixels all of it would be
+    if (!W.avatar.visible) return [0, 0];
+    const old = [], off = [], a0 = R.shadowMap.autoUpdate; W.avatar.traverse(m => { if (m.isMesh && m.visible) { old.push([m, m.material]); m.material = pink; } });
+    R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count();
+    for (const c of W.scene.children) if (c.visible && c !== W.avatar) { off.push(c); c.visible = false; }
+    const bg = W.scene.background; W.scene.background = null; R.clear(); R.render(W.scene, W.camera); const b = count(); W.scene.background = bg;
+    for (const c of off) c.visible = true; for (const [m, k] of old) m.material = k; R.setRenderTarget(null); R.shadowMap.autoUpdate = a0;
+    return [b ? Math.min(1, a / b) : 0, b];
+  };
+  // the walls: the longest side of the nearest buildings, walked from outside
+  const walls = [];
+  for (const b of W.standingNear(home.x, home.z, 220)) {
+    if (walls.some(w => Math.hypot(w.mx - b.cx, w.mz - b.cz) < 40)) continue;
+    const p = b.rings[0], n = p.length / 2; let L = 0, best = null;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dz = p[2 * j + 1] - p[2 * i + 1], l = Math.hypot(dx, dz); if (l < Math.max(6, L)) continue;
+      for (const s of [1, -1]) { const nx = -dz / l * s, nz = dx / l * s, mx = p[2 * i] + dx / 2, mz = p[2 * i + 1] + dz / 2; let ok = true; for (const d of [0.7, 1.6, 3]) for (const k of [0.15, 0.5, 0.85]) if (W.roofAt(p[2 * i] + dx * k + nx * d, p[2 * i + 1] + dz * k + nz * d) != null) ok = false; if (ok) { L = l; best = { x: p[2 * i], z: p[2 * i + 1], dx: dx / l, dz: dz / l, nx, nz, l, mx, mz }; } } }
+    if (best) walls.push(best); if (walls.length >= o.walls) break;
+  }
+  const res = { walls: walls.length, frames: 0, hidden: 0, covered: 0, inWall: 0, minBody: 1, jump: 0, ms: 0, by: {} }; let sum = 0;
+  // looking along the wall, half away from it, straight out of it (the camera is pushed into the bricks), and half into it
+  const LOOK = { along: 0, half: 0.8, back: Math.PI / 2, into: -0.8 };
+  walls.forEach((w, wi) => { for (const k in LOOK) {
+    const c = Math.cos(LOOK[k]), s = Math.sin(LOOK[k]), fx = w.dx * c + w.nx * s, fz = w.dz * c + w.nz * s;
+    W.teleport(w.x + w.dx * 1.2 + w.nx * 0.55, w.z + w.dz * 1.2 + w.nz * 0.55); W.player.vel.set ? W.player.vel.set(0, 0, 0) : 0; W.player.climb = null;
+    W.cam.yaw = Math.atan2(-fx, -fz); W.cam.pitch = 0.32; W.cam.cur = W.cam.dist; W.controls.enabled = true; G.stepSim(12);
+    let c0 = 0, last = null, h = 0, n = 0;
+    for (let i = 0; i < o.steps; i++) {
+      // walk along the wall whatever the camera looks at: turn the wish into camera axes
+      const sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw); W.input.f = -(w.dx * sy + w.dz * cy) - (k === 'along' ? 0 : 0); W.input.r = w.dx * cy - w.dz * sy;
+      if ((pp.x - w.x) * w.dx + (pp.z - w.z) * w.dz > w.l - 1) W.input.f = W.input.r = 0;
+      const p0 = { x: pp.x, y: pp.y, z: pp.z }; G.stepSim(1); const q = W.camera.position;
+      if (last) { const j = Math.hypot(q.x - last.x - (pp.x - p0.x), q.y - last.y - (pp.y - p0.y), q.z - last.z - (pp.z - p0.z)); if (j > res.jump) { res.jump = j; res.jumpAt = [wi, k, i, +c0.toFixed(2), +W.cam.cur.toFixed(2)]; } }
+      c0 = W.cam.cur;
+      last = q.clone(); const rf = W.roofAt(q.x, q.z);
+      if (rf != null && q.y < rf) res.inWall++;
+      if (i % o.every) continue;
+      const v = seen(); res.frames++; n++; sum += v[0]; if (v[0] < 0.2) { res.hidden++; h++; } if (v[0] < 0.55) res.covered++; res.minBody = Math.min(res.minBody, v[0]);
+      if (o.log) res.log = (res.log || []).concat([[wi, k, i, +v[0].toFixed(2), v[1], +W.cam.cur.toFixed(2)]]);
+    }
+    W.input.f = W.input.r = 0; const a = res.by[k] || (res.by[k] = [0, 0]); a[0] += h; a[1] += n;
+  } });
+  if (W.testCamera) { const t = performance.now(); for (let i = 0; i < 2000; i++) W.testCamera(0.0005); res.ms = +((performance.now() - t) / 2000).toFixed(4); }
+  W.teleport(home.x, home.z); rt.dispose(); pink.dispose();
+  res.inWall = +(res.inWall / (walls.length * 4 * o.steps)).toFixed(3); res.seen = +(sum / Math.max(1, res.frames)).toFixed(3);
+  res.hidden = +(res.hidden / Math.max(1, res.frames)).toFixed(3); res.covered = +(res.covered / Math.max(1, res.frames)).toFixed(3); res.minBody = +res.minBody.toFixed(2); res.jump = +res.jump.toFixed(2);
+  return res;
+};
