@@ -872,7 +872,7 @@ function mount(root, opts) {
     endStepRuntime(id); clearMissionPickups(id);
     if (step.item) giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0)));
     const tried = !step.item || !ms.tg || ms.d0 == null || +ms.p > 0 || dist(xz(ms.tg), P()) < ms.d0 * GT.tried;   // you did set off
-    const r = tried && m.reward || {}, parts = applyReward({ money: Math.round((r.money || 0) * GT.late), xp: Math.round((r.xp || 0) * GT.late) }, m.title);
+    const r = m.reward || {}, parts = tried ? applyReward({ money: r.money, xp: r.xp, share: GT.late }, m.title) : [];
     log('Late, but done: ' + m.title, '⏱️');
     delete save.dyn[id]; delete save.m[id];
     if (save.track === id) save.track = G.activeMissions()[0] || null;
