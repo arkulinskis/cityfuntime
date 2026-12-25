@@ -2279,8 +2279,9 @@ D.TUNE = {
     fall: 1.1,                    // ...by this share per second (1.1 = two thirds gone every second)
   },
   start: {                        // the first five minutes (cft-camp.js, cft-story.js, cft-ui.js; toxic round 1)
-    formAfter: 9,                 // seconds you can walk around before Dream Form 1-B
-    formStill: 1, formLast: 5,    // ...then only after this long standing or walking calmly (no jump, no swing); not found by this many seconds before the storm: taken as agreed
+    formAfter: 9, formIdle: 2, formClear: 6,   // Dream Form 1-B (toxic round 3): not before this many seconds, then once your hands were off everything this long with no piñata this near (m)...
+    formStill: 1.5, formLast: 5,  // ...or all piñatas popped and this long without a punch or a jump; neither by this many seconds before the storm: taken as agreed
+    pinPull: 3,                   // a punch this near a piñata (m) turns you to it and lands
     keysSecs: 45,                 // the five-keys card goes away after this (or once you used them all)
     keyGuard: 0.6,                // after a dialog E / Enter do nothing until the key was up this long (seconds): mashing never opens the next thing
   },
@@ -2350,6 +2351,7 @@ D.TUNE = {
     swing: 1.1, lift: 0.95,       // the most it goes round you / up by itself (radians), when a wall is in the way
     ease: 0.2, pull: 12, back: 3, // seconds to swing round; how fast it comes in / goes back out (per second)
     boss: 0.45, bossUp: 0.3,      // a MEGA is near: this much further back, and it looks up by this much (radians)
+    tall: 1.9, tallR: 6, tallBack: 0.4, tallSecs: 1,   // a figment drawn at least this tall (m; you are 1.4, so it towers over you) this near: that share further back, for at least so long (toxic round 3)
   },
   drive: {                        // steering in cft-world.js updatePlayer (2026-12-16: "right and left turn it too much and too fast",
                                   // then: "turning should be more responsive, i can't seem to turn on time at intersections")
@@ -2452,6 +2454,7 @@ D.TUNE.wreck = {
   crackMax: 8, bonk: 0.55, stomp: 0.8, car: 0.09,     // knocks a big building takes; what a bonk, a roof stomp and a car (x speed into the wall) count for
   heal: 45, chainSecs: 4, chainCash: 400, chainXp: 700,
   towerDmg: 9, wallDmg: 3, megaEvery: 2.6,            // a falling tower / wall on a figment (x level growth); a MEGA flattens one building per this many s
+  small: 0.45, lie: 5,                                // loose pieces shrink to this (x their cut size) as they fly; lying still this long (s) they sink into the street until it is time to go home
   people: 6, wrongChance: 0.55, wrongSecs: 45,        // umbrellas in the air; how often a building comes back wrong, and for how long
 };
 D.WRECK = {

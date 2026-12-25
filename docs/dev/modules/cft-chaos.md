@@ -65,7 +65,7 @@ All members live on the object `C` returned by `attach`.
 | `C.snap` | `(c)` | photograph a critter/brainrot | `C.interaction` | L796 |
 | `C.dexPics` | `() → {id: dataUrl}` | Dex photos from localStorage | cft-ui.js `VIEWS.dex` | L800 |
 | `C.spawnCritter` / `C.spawnRot` | `(id, x, z)` | spawn one creature | debug panel, tests | L697 / L705 |
-| `C.spawnPinata` `C.spawnBall` `C.spawnHole` `C.spawnCushion` `C.spawnTube` `C.spawnSky` | `(x, z[, yaw])`, `spawnSky(kind, x, y, z)` | place one toy / sky object | debug panel, tests, screenshots | L841-L1019 |
+| `C.spawnPinata` `C.spawnBall` `C.spawnHole` `C.spawnCushion` `C.spawnTube` `C.spawnSky` | `(x, z[, yaw])` (piñata: `, low` = at chest height), `spawnSky(kind, x, y, z)` | place one toy / sky object | debug panel, tests, screenshots | L841-L1019 |
 | `C.pinataHit` | `(q, n)` | damage a piñata | internal | L832 |
 | `C.model` | `(id)` | build a critter/brainrot model | screenshots | L687 |
 | `C.sfx` | `{pew, thump, splash, pop, squeak, boom, whoosh, honk}` | synth sounds | cft-camp.js `sfx`, cft-wild.js `giggleTick` | L103 |

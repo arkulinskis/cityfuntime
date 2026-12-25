@@ -27,6 +27,9 @@ window.__wreckOut = []; window.__wreckDone = false;
       r.t = TH.rebuild - 14; sim(30 * 14 + 10); ok(!b.gone && !X.downs.includes(r) && h0 > 0 && W.heightAt(pt.x, pt.z) > 0, st + ': the building is back (' + h0.toFixed(1) + ' m)');
       reset();
     }
+    // the street clears up: the pieces are small and sink away, then come back up with their house (toxic round 3)
+    { const b = all.find(q => !q.gone && q.h > 4.5 && q.h < 12), r = X.start(b, { style: 'jack', why: 'you' }); W.teleport(b.cx + 45, b.cz); sim(30 * 6); const big = Math.max(...r.chunks.filter(c => c.state === 'rest').map(c => c.r * c.size)), lay = r.chunks.filter(c => c.state === 'rest').length; for (const c of r.chunks) c.back = 40; sim(30 * 9);
+      const left = r.chunks.filter(c => c.state === 'rest' || c.state === 'fly').length; ok(big < 2.2 && lay > 0 && left === 0, 'pieces are at most ' + (big * 2).toFixed(1) + ' m on their longest side and the street is clear after 15 s (' + lay + ' lay there, ' + left + ' left)'); r.t = TH.rebuild - 14; sim(30 * 14 + 10); ok(!b.gone, 'the house still puts itself back'); reset(); }
     // a tower lands on its neighbour
     { const t = all.filter(q => q.h > 9).map(q => [q, W.standingNear(q.cx, q.cz, q.h * 0.8).find(n => n !== q && Math.hypot(n.cx - q.cx, n.cz - q.cz) < q.h * 0.9)]).find(q => q[1]);
       if (t) { X.chain.n = 0; const d = Math.hypot(t[1].cx - t[0].cx, t[1].cz - t[0].cz); X.start(t[0], { style: 'domino', dir: { x: (t[1].cx - t[0].cx) / d, z: (t[1].cz - t[0].cz) / d }, why: 'you' }); sim(30 * 4); ok(X.chain.n >= 2 || cnt('wreckchain') >= 2, 'a falling tower takes a neighbour with it (chain ' + Math.max(X.chain.n, cnt('wreckchain')) + ')'); sim(30 * 9); ok(cnt('wreckchain') >= 2, 'the chain is remembered (best ' + cnt('wreckchain') + ')'); reset(); } else info('no tower with a neighbour here'); }

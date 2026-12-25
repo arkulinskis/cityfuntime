@@ -81,7 +81,15 @@ window.__campOut = []; window.__campDone = false;
     await p0;
     ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) < 70 && K.calmBefore() && s.camp.calm > D.CAMPAIGN.CALM_SECS - 10, 'the opening starts on your own street (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m from home) with a quiet bit first (' + Math.round(s.camp.calm) + ' s)');
     ok(!G.allow('night') && !G.allow('fire') && !F.monsters.some(m => m.introFoe) && !K.storm, 'nothing dangerous in the quiet minute');
-    { const w = G.chaos.pinatas.filter(q => q.warm); ok(w.length === D.CAMPAIGN.WARMUP && !!K.calmGoal(), 'three piñatas to warm up on, the arrow shows the next one'); for (const q of w) G.chaos.pinataHit(q, 9); ok(s.camp.warm === D.CAMPAIGN.WARMUP && !K.calmGoal(), 'all popped: warmed up'); }
+    { const w = G.chaos.pinatas.filter(q => q.warm); ok(w.length === D.CAMPAIGN.WARMUP && !!K.calmGoal(), 'three piñatas to warm up on, the arrow shows the next one');
+      // a punch from 2.2 m, your back to it, still finds it; they hang at your chest (toxic round 3)
+      const q0 = w[0], a0 = Math.atan2(q0.bx - q0.x, q0.bz - q0.z), x0 = pp.x, z0 = pp.z, n0 = s.camp.warm || 0; W.teleport(q0.x - Math.sin(a0) * 2.2, q0.z - Math.cos(a0) * 2.2); sim(20); const d0 = Math.hypot(q0.x - pp.x, q0.z - pp.z); face(2 * pp.x - q0.x, 2 * pp.z - q0.z); let hits = 0; while (s.camp.warm === n0 && hits < 5) { F.attack(); hits++; sim(20); }
+      ok(q0.y - pp.y < 1.5 && s.camp.warm === n0 + 1 && hits <= 2, 'a piñata hangs at your chest (' + (q0.y - pp.y).toFixed(2) + ' m) and pops after ' + hits + ' punch(es) from ' + d0.toFixed(1) + ' m, facing away'); W.teleport(x0, z0);
+      for (const q of w.filter(q => G.chaos.pinatas.includes(q))) G.chaos.pinataHit(q, 9); ok(s.camp.warm === D.CAMPAIGN.WARMUP && !K.calmGoal(), 'all popped: warmed up');
+      // the goose form: never between slow clicks (1.2 s), only when you stop
+      const c0 = s.camp.calm; let cut = false; for (let i = 0; i < 9 * 30; i++) { s.camp.calm = 11; /* no waiting for banners: they run on the real clock */ if (i % 36 === 0) { window.dispatchEvent(new MouseEvent('mousedown')); F.attack(); } sim(1); cut = cut || G.story.agreed(); }
+      let quietT = 0; while (!G.story.agreed() && quietT < 150) { sim(1); quietT++; }
+      ok(!cut && G.story.agreed() && quietT > 30 && s.camp.calm > D.TUNE.start.formLast, 'the goose form waits for a slow clicker (a punch every 1.2 s for 9 s) and comes ' + (quietT / 30).toFixed(1) + ' s after you stop'); s.camp.calm = c0; }
     await ready(); s.clock = 17.6; for (let i = 0; i < 1500 && s.camp.calm > 9; i++) sim(1);
     ok(!!K.hurricaneAt() && s.clock > 20 && s.camp.left === D.CAMPAIGN.INTRO_SECS, 'the evening falls and a funnel shows over the roofs; the storm has not started');
     s.camp.calm = 0.1; sim(8);
@@ -243,6 +251,14 @@ window.__campOut = []; window.__campDone = false;
     clear(); await ready();
     if (/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) info('camera walk skipped (software drawing)');
     else { const cw = window.__camWalk({ walls: 8, every: 8, spots: 5 }); info('camera walk ' + JSON.stringify(cw)); for (const [k, n] of [['awning', 'under shop awnings'], ['tree', 'right behind trees']]) if (cw[k]) ok(!cw[k].hidden && cw[k].seen > 0.7, 'standing ' + n + ': you see ' + Math.round(cw[k].seen * 100) + '% of yourself, hidden in ' + cw[k].hidden + ' of ' + cw[k].n + ' views'); ok(cw.walls > 2 && cw.hidden <= 0.03 && cw.inWall === 0 && cw.ms < 0.3, 'walking along ' + cw.walls + ' walls, looking every way: you are out of sight in ' + Math.round(cw.hidden * 100) + '% of the frames (62% before 2026-12-25), the camera is never in a house, ' + cw.ms + ' ms a frame'); }
+    // ---------- a big figment between you and the camera, and the pieces of a house
+    clear(); await ready(); for (const k of ['stoplight', 'gargoyle', 'brute']) W.needMonster(k); for (let i = 0; i < 60 && !['stoplight', 'gargoyle', 'brute'].every(k => W.monsterReady(k)); i++) await sleep(200);
+    if (!/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) {
+      const hp0 = s.fun.hp, cf = window.__camFight({ secs: 8, houses: 3 }); s.fun.hp = hp0; info('camera fights ' + JSON.stringify(cf)); if (G.wreck) for (const r of G.wreck.downs.slice()) G.wreck.standUp(r, true);
+      for (const k of ['stoplight', 'gargoyle', 'brute']) ok(cf[k + '-front'] && cf[k + '-front'].hidden <= 0.05 && cf[k + '-front'].seen > 0.6, 'a ' + k + ' right in front of the camera: you see ' + Math.round(cf[k + '-front'].seen * 100) + '% of yourself (6 to 10% for the tall ones before)');
+      ok(cf['stoplight-front'].back > cf['gargoyle-front'].back * 1.2, 'the camera steps back for the tall one (' + cf['stoplight-front'].back + ' m, else ' + cf['gargoyle-front'].back + ')');
+      ok(cf.house && cf.house.hidden <= 0.1, 'in the pieces of a house you are out of sight in ' + Math.round(cf.house.hidden * 100) + '% of the views');
+    }
     // ---------- MEGA figments
     clear(); await ready();
     const L0 = G.level(), xp0 = s.xp;

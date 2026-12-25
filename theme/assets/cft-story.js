@@ -842,21 +842,27 @@ function attach(G, api) {
     api.setBusy(true);
     try { const v = await U.choose({ title: T.AGREE.title, text: T.AGREE.text, opts: T.AGREE.opts.map(o => ({ v: o[0], t: o[1] })) }); c.agreed = v || 'yes'; if (v === 'read') U.toast(T.AGREE.read); G.dirty(); } finally { api.setBusy(false); }
   }
-  // Dream Form 1-B comes once you have walked around for a bit (D.TUNE.start.formAfter), in a calm second (formStill): standing or
-  // walking, no jump, no swing, no block, with no banner or big word on the screen (it stops waiting for those near the end).
-  // No calm second before the storm (formLast): no form, it counts as agreed (2026-12-25)
-  let freeT = 0, stillT = 0;
+  // Dream Form 1-B never interrupts (2026-12-25, toxic round 3; D.TUNE.start). It comes when all warm-up piñatas are popped and you
+  // threw no punch and made no jump for formStill seconds, or when you touched nothing at all (keys, clicks, looking around) for
+  // formIdle seconds with no piñata within formClear metres. Never over a banner or a big word (it stops waiting for those near
+  // the end). Neither before the storm (formLast): no form, it counts as agreed
+  let freeT = 0, stillT = 0, lookT = 0, lookY = 0, lookP = 0;
   function formTime(dt) {
     const C = G.camp, c = save().camp;
     if (!C || !C.calmBefore() || W.cine) return false;
     const S0 = D.TUNE.start, pl = W.player, i = W.input;
     freeT += dt;
-    const easy = pl.grounded && !pl.climb && !i.jump && W.ride().mode === 'foot' && Math.hypot(pl.vel.x, pl.vel.z) < D.WALK.walk + 0.6 && !G.fun.blocking && !W.aiming && !W.dodging() && !(W.swinging && W.swinging()) && !U.isOpen();
+    const easy = pl.grounded && !pl.climb && !i.jump && W.ride().mode === 'foot' && !G.fun.blocking && !W.aiming && !W.dodging() && !(W.swinging && W.swinging()) && !U.isOpen();
     stillT = easy ? stillT + dt : 0;
     if (c.calm < S0.formLast) { agreed = true; if (!testing() && !c.agreed) c.agreed = 'yes'; return false; }
-    if (freeT < S0.formAfter || stillT < S0.formStill) return false;
+    if (Math.abs(W.cam.yaw - lookY) + Math.abs(W.cam.pitch - lookP) > 0.002) lookT = 0; else lookT += dt;
+    lookY = W.cam.yaw; lookP = W.cam.pitch;
+    const p = pl.pos, popped = (c.warm || 0) >= D.CAMPAIGN.WARMUP;
+    const idle = freeT > S0.formAfter && Math.min(lookT, stillT, G.fun.handsOff()) >= S0.formIdle && !G.chaos.pinatas.some(q => Math.hypot(q.x - p.x, q.z - p.z) < S0.formClear);
+    if (!(popped && stillT >= S0.formStill) && !idle) return false;
     return c.calm < 12 || !U.canvas.parentElement.querySelector('.cft-banners > *, .cft-hype > *');
   }
+  S.agreed = () => agreed;   // for the tests
   S.tick = function (dt, paused) {
     if (!alive) return;
     if (G.dreaming()) { if (!agreed && !paused && G.state() === 'play' && formTime(dt)) agree(); blocksTick(dt, false); snailGone(); return; }

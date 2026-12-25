@@ -52,8 +52,11 @@ function attach(G, api) {
   F.active = () => (window.CFT_TEST && !window.CFT_TEST.idle) || G.rt.t - inputT < CR.idle;
   F.earned = ev => ev === 'mission' || ev === 'level' || (F.mine() && (ev === 'kill' || F.active()));   // hype events (cft-chaos.js)
   const onInput = () => { inputT = G.rt.t; };
+  F.handsOff = () => G.rt.t - inputT;   // seconds since the last key, click or stick
   for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.addEventListener(ev, onInput, { capture: true, passive: true });
   function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold || F.blocking || (G.aim && G.aim.on())) onInput(); }
+  // a figment that towers over you is close: the camera steps back (cft-world updateCamera, D.TUNE.camera.tall*); seconds left
+  function tallTick() { const C = D.TUNE.camera, p = P(); for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < C.tallR && (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) >= C.tall) { W.tallNear = G.rt.t + C.tallSecs; break; } W.tallOn = W.tallNear > G.rt.t; }
   F.blocking = false; F.blockStart = -99; F.combo = 0; F.counter = 0;
   let lastHitT = -99;
   let alive = true, cool = 0, slow = 0, propT = 0, eventT = 45 + Math.random() * 25, shopT = 0, rivalCool = 0, weaponOn, weaponHeld, lastHurt = -99, foeT = 0, guardT = 0;
@@ -235,6 +238,8 @@ function attach(G, api) {
     const lined = F.monsters.some(m => { if (m.dead || high(m)) return false; const f0 = facing(), dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); return d < w.reach + m.r && (d < 0.8 || (dx * f0.x + dz * f0.z) / d > 0.5); });
     if (!lined) { const f0 = facing(); for (const m of F.monsters) { if (m.dead || high(m)) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) - m.r; if (d < ad && (d < w.reach * 0.6 || (dx * f0.x + dz * f0.z) / (d + m.r + 1e-6) > -0.2)) { ad = d; aim = m; } } }
     if (aim) { W.player.face = Math.atan2(-(aim.x - p.x), -(aim.z - p.z)); if (yaw != null && W.faceFor) W.faceFor(W.player.face); if (ad > w.reach * 0.8 && ad < w.reach + 2.6) { const L = Math.max(0, ad - w.reach * 0.7), f1 = facing(); p.x += f1.x * Math.min(L, 1.8); p.z += f1.z * Math.min(L, 1.8); W.collide(p, 0.4); } }
+    // no figment about: a piñata close by gets the same help (toxic round 3: 15 clicks past one)
+    if (!lined && !aim && !w.ranged && G.chaos) { const q = G.chaos.pinataAim(p, facing()); if (q) { const d = Math.hypot(q.x - p.x, q.z - p.z); W.player.face = Math.atan2(-(q.x - p.x), -(q.z - p.z)); if (yaw != null && W.faceFor) W.faceFor(W.player.face); const L = Math.min(1.8, d - 1), f1 = facing(); if (L > 0) { p.x += f1.x * L; p.z += f1.z * L; W.collide(p, 0.4); } } }
     const f = facing();
     w.dmg *= D.calc.dmgMul(G.level());  // you grow stronger with every level (monsters do too): D.TUNE.player.dmgPerLevel
     if (G.hero) w.dmg *= G.hero.dmgMul();  // main character mode
@@ -1694,7 +1699,7 @@ function attach(G, api) {
   };
   F.tick = function (dt, paused) {
     if (!alive || paused) return;
-    inputTick(); impactTick(); holdTick();
+    inputTick(); impactTick(); holdTick(); tallTick();
     cool -= dt; slow -= dt;
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }

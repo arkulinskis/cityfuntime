@@ -901,16 +901,17 @@ function attach(G, api) {
   function savePic(id, url) { const p = C.dexPics(); p[id] = url; try { localStorage.setItem(picKey(), JSON.stringify(p)); } catch (e) { /* storage full or blocked: the photo stays for this visit */ } }
 
   // ------------------------------------------------------------------ toys: piñatas, beach balls, sewer launchers, whoopee cushions, tube men
-  function pinataModel(col) {
-    const g = new THREE.Group(), post = new W.Merge();
-    post.add(CYL, 0x8a5a2b, 0, 2.0, 0, 0, 0, 0, 0.14, 4.0, 0.14); post.box(1.6, 0.12, 0.12, 0x8a5a2b, 0.7, 3.95, 0); post.box(0.02, 0.9, 0.02, 0xf4f1ea, 1.4, 3.5, 0);
+  const PIN_LOW = 1.4;   // the opening's and the first mission's hang this much lower: at your chest (toxic round 3)
+  function pinataModel(col, low) {
+    const g = new THREE.Group(), post = new W.Merge(), top = 3.95 - (low ? PIN_LOW : 0);
+    post.add(CYL, 0x8a5a2b, 0, top / 2 + 0.025, 0, 0, 0, 0, 0.14, top + 0.05, 0.14); post.box(1.6, 0.12, 0.12, 0x8a5a2b, 0.7, top, 0); post.box(0.02, 0.9, 0.02, 0xf4f1ea, 1.4, top - 0.45, 0);
     g.add(post.mesh());
     const hang = new THREE.Group(), m = new W.Merge(), cols = CH.PINATA_COLS;
     m.box(1.0, 0.5, 0.5, col, 0, 0, 0); for (let k = 0; k < 5; k++) m.box(0.08, 0.52, 0.52, cols[(k + 1) % cols.length], -0.4 + k * 0.2, 0, 0);
     m.box(0.3, 0.55, 0.3, col, -0.55, 0.3, 0); m.box(0.4, 0.3, 0.3, col, -0.78, 0.55, 0); eye(m, -0.95, 0.62, -0.1, 0.05); eye(m, -0.95, 0.62, 0.1, 0.05);
     m.add(CONE, col, -0.65, 0.85, -0.08, 0, 0, 0.3, 0.08, 0.25, 0.08); m.add(CONE, col, -0.65, 0.85, 0.08, 0, 0, 0.3, 0.08, 0.25, 0.08);
     for (const [x, z] of [[-0.35, -0.15], [-0.35, 0.15], [0.35, -0.15], [0.35, 0.15]]) m.box(0.12, 0.35, 0.12, col, x, -0.38, z); m.box(0.3, 0.1, 0.1, cols[2], 0.55, 0.1, 0, 0, 0, -0.5);
-    const mesh = m.mesh(); mesh.position.y = -0.6; hang.add(mesh); hang.position.set(1.4, 3.05, 0);
+    const mesh = m.mesh(); mesh.position.y = -0.6; hang.add(mesh); hang.position.set(1.4, top - 0.9, 0);
     g.add(hang); g.userData.hang = hang;
     return g;
   }
@@ -931,15 +932,21 @@ function attach(G, api) {
     G.dirty();
   }
   C.pinataHit = pinataHit;
-  function spawnPinata(x, z, yaw) {
-    const obj = pinataModel(pick(CH.PINATA_COLS));
+  function spawnPinata(x, z, yaw, low) {
+    const obj = pinataModel(pick(CH.PINATA_COLS), low);
     yaw = yaw == null ? Math.random() * 6.28 : yaw;
     obj.position.set(x, gy(x, z), z); obj.rotation.y = yaw; W.scene.add(obj);
-    const q = { obj, bx: x, bz: z, x: x + Math.cos(-yaw) * 1.4, z: z + Math.sin(-yaw) * 1.4, y: gy(x, z) + 2.45, hp: 3, swing: 0 };   // x, z = where it hangs (the arm's end)
+    const q = { obj, bx: x, bz: z, x: x + Math.cos(-yaw) * 1.4, z: z + Math.sin(-yaw) * 1.4, y: gy(x, z) + 2.45 - (low ? PIN_LOW : 0), hp: 3, swing: 0, low: !!low };   // x, z = where it hangs (the arm's end)
     C.pinatas.push(q);
     return q;
   }
   C.spawnPinata = spawnPinata;
+  // the piñata a punch turns to (cft-fun F.attack): the nearest within D.TUNE.start.pinPull, a street one only in front of you
+  C.pinataAim = function (p, f) {
+    let b = null, bd = D.TUNE.start.pinPull;
+    for (const q of C.pinatas) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(q.y - (p.y + 1.6)) < 1.8 && (q.low || (dx * f.x + dz * f.z) / (d || 1) > -0.2)) { bd = d; b = q; } }
+    return b;
+  };
   const ballGeo = (() => { const geo = new THREE.IcosahedronGeometry(1, 2).toNonIndexed(), P2 = geo.attributes.position, cols = [0xff5c8a, 0xffffff, 0x38bdf8, 0xffffff, 0xffc21f, 0xffffff], c = new THREE.Color(), arr = [];
     for (let i = 0; i < P2.count; i += 3) { const x = (P2.getX(i) + P2.getX(i + 1) + P2.getX(i + 2)) / 3, y = (P2.getY(i) + P2.getY(i + 1) + P2.getY(i + 2)) / 3, z = (P2.getZ(i) + P2.getZ(i + 1) + P2.getZ(i + 2)) / 3;
       const sec = Math.abs(y) > 0.9 ? 1 : Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 6) % 6; c.setHex(Math.abs(y) > 0.9 ? 0xffffff : cols[sec]); for (let k = 0; k < 3; k++) arr.push(c.r, c.g, c.b); }

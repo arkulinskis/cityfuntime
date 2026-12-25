@@ -1,5 +1,5 @@
 // What does a fight cost? (2026-12-25, toxic round 1: "mash one button, take zero damage".) Three bots fight the same packs
-// without drawing anything: mash (only bonks, never moves), idle (stands there), smart (dodges what is about to land, bonks
+// without drawing anything: mash (only bonks, never moves), calm (the same, slowly), idle (stands there), smart (dodges what is about to land, bonks
 // in between). Prints the health lost in % of the full bar, the seconds the pack lasted and how long until the first hit.
 //   run it in the game page, then await window.__fightcost(o)   o: {runs, kinds, packs}   -> {lines, res}
 // movestest.js uses it for its "a fight needs you" checks; by itself: game_test.py --fightcost.
@@ -23,6 +23,7 @@ window.__fightcost = async (o) => {
   };
   const BOTS = {
     mash: t => { if (t % 6 === 0) F.attack(); },
+    calm: t => { if (t % 20 === 0) F.attack(); },   // a tired player: a punch every 0.67 s
     idle: () => {},
     smart: t => { if (threat()) { if (!W.dodging() && !(W.player.dodgeCd > 0)) W.dodge(Math.cos(W.cam.yaw), -Math.sin(W.cam.yaw), t % 2 ? 1 : -1, false); } else if (t % 6 === 0) F.attack(); },
   };

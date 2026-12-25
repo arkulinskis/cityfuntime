@@ -70,3 +70,47 @@ window.__camWalk = function (o) {
   res.hidden = +(res.hidden / Math.max(1, res.frames)).toFixed(3); res.covered = +(res.covered / Math.max(1, res.frames)).toFixed(3); res.minBody = +res.minBody.toFixed(2); res.jump = +res.jump.toFixed(2);
   return res;
 };
+
+// Big things in the way (2026-12-25, toxic round 3): fights with large figments that come at you from the camera's side, and standing in
+// what is left of a house. window.__camFight({kinds, houses, views}) -> per kind (and kind-front: right between the lens and you) {n, seen, hidden, covered, back}: shares of sampled views
+// as above; back = the camera's average distance. house: the same among the pieces, at several seconds after it broke.
+window.__camFight = function (o) {
+  o = Object.assign({ kinds: ['stoplight', 'gargoyle', 'brute'], secs: 14, houses: 4, w: 256, h: 144 }, o);
+  const G = window.__cft, W = G.W, F = G.fun, THREE = W.THREE, R = W.renderer, pp = W.player.pos, home = { x: pp.x, z: pp.z };
+  const rt = new THREE.WebGLRenderTarget(o.w, o.h), px = new Uint8Array(o.w * o.h * 4), pink = new THREE.MeshBasicMaterial({ color: 0xff00ff, fog: false, toneMapped: false, side: THREE.DoubleSide });
+  const count = () => { R.readRenderTargetPixels(rt, 0, 0, o.w, o.h, px); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 240 && px[i + 1] < 12 && px[i + 2] > 240) n++; return n; };
+  const seen = () => {
+    if (!W.avatar.visible) return 0;
+    const old = [], off = [], a0 = R.shadowMap.autoUpdate; W.avatar.traverse(m => { if (m.isMesh && m.visible) { old.push([m, m.material]); m.material = pink; } });
+    R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count();
+    for (const c of W.scene.children) if (c.visible && c !== W.avatar) { off.push(c); c.visible = false; }
+    const bg = W.scene.background; W.scene.background = null; R.clear(); R.render(W.scene, W.camera); const b = count(); W.scene.background = bg;
+    for (const c of off) c.visible = true; for (const [m, k] of old) m.material = k; R.setRenderTarget(null); R.shadowMap.autoUpdate = a0;
+    return b ? Math.min(1, a / b) : 0;
+  };
+  const res = {}, add = (k, back) => { const v = seen(), a = res[k] || (res[k] = { n: 0, seen: 0, hidden: 0, covered: 0, back: 0 }); a.n++; a.seen += v; a.back += back; if (v < 0.2) a.hidden++; if (v < 0.55) a.covered++; };
+  const well = () => { const f = G.save.fun; if (f) f.hp = 999; W.player.vel.set(0, 0, 0); };
+  let spot = home; for (let r = 0, ok = false; r < 80 && !ok; r += 4) for (let a = 0; a < 6.28 && !ok; a += 0.4) { const x = home.x + Math.cos(a) * r, z = home.z + Math.sin(a) * r; if (W.clearAt(x, z, 7)) { spot = { x, z }; ok = true; } }
+  for (const kind of o.kinds) {
+    for (const m of F.monsters.slice()) F.removeMonster(m);
+    W.teleport(spot.x, spot.z); W.cam.pitch = 0.32; W.cam.cur = W.cam.dist; W.controls.enabled = true; let m = null;
+    for (let i = 0; i < o.secs * 30; i++) {
+      const yaw = Math.floor(i / 60) * 0.9;
+      if (i % 60 === 0) { if (m) F.removeMonster(m); W.cam.yaw = yaw; pp.x = spot.x; pp.z = spot.z; m = F.spawnMonster(kind, pp.x + Math.sin(yaw) * 2.6, pp.z + Math.cos(yaw) * 2.6, { lvl: 2, aggro: 30, event: 1e9 }); if (m) m.hp = m.mhp = 1e6; }
+      well(); if (!o.still && i % 18 === 9) F.attack();
+      G.stepSim(1); if (i % 60 >= 12 && i % 6 === 0) add(kind, W.cam.cur);
+    }
+    if (m) F.removeMonster(m);
+    // the picture of the complaint: it stands right between the camera and you
+    for (let i = 0; i < 24; i++) { W.cam.yaw = i * 0.7; pp.x = spot.x; pp.z = spot.z; const d = 1.3 + (i % 4) * 0.4; m = F.spawnMonster(kind, pp.x + Math.sin(W.cam.yaw) * d, pp.z + Math.cos(W.cam.yaw) * d, { lvl: 2, champ: i % 3 === 0, event: 1e9 }); if (!m) continue; const x = m.x, z = m.z; for (let k = 0; k < 24; k++) { m.stun = 9; m.x = x; m.z = z; well(); G.stepSim(1); } add(kind + '-front', W.cam.cur); F.removeMonster(m); }
+  }
+  const X = G.wreck, tried = new Set();
+  if (X && o.houses) for (const b of W.standingNear(home.x, home.z, 160)) {
+    if (tried.size >= o.houses) break; const st = X.styleOf(b); if (tried.has(st) || b.h > 14) continue;
+    tried.add(st); for (const m of F.monsters.slice()) F.removeMonster(m);
+    X.knock(b, { why: 'you', delay: 0, from: { x: b.cx + 6, z: b.cz } }); W.teleport(b.cx, b.cz); G.stepSim(30 * 3);
+    for (let t = 0; t < 10; t++) { for (let k = 0; k < 6; k++) { W.teleport(b.cx + Math.cos(t * 2.4) * t * 0.6, b.cz + Math.sin(t * 2.4) * t * 0.6); well(); W.cam.yaw = k * Math.PI / 3; W.cam.pitch = 0.32; G.stepSim(12); add('house', W.cam.cur); add('house-' + st, W.cam.cur); } }
+  }
+  for (const k in res) { const a = res[k]; for (const q of ['seen', 'back', 'hidden', 'covered']) a[q] = +(a[q] / a.n).toFixed(2); }
+  W.teleport(home.x, home.z); rt.dispose(); pink.dispose(); return res;
+};

@@ -310,18 +310,21 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ the pieces
   const R1 = q => [2 * (q.x * q.y + q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)];   // how much of each local axis points up
-  const tallOf = c => { const r = R1(c.m.quaternion); return Math.abs(r[0]) * c.hx + Math.abs(r[1]) * c.hy + Math.abs(r[2]) * c.hz; };
+  const tallOf = c => { const r = R1(c.m.quaternion); return (Math.abs(r[0]) * c.hx + Math.abs(r[1]) * c.hy + Math.abs(r[2]) * c.hz) * c.size; };
   function settle(c) {   // lie down on the nearest face
     const r = R1(c.m.quaternion), i = Math.abs(r[0]) > Math.abs(r[1]) ? (Math.abs(r[0]) > Math.abs(r[2]) ? 0 : 2) : Math.abs(r[1]) > Math.abs(r[2]) ? 1 : 2;
     _v.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0).applyQuaternion(c.m.quaternion);
     _v2.set(0, _v.y < 0 ? -1 : 1, 0); _q.setFromUnitVectors(_v, _v2);
-    c.q1 = _q.clone().multiply(c.m.quaternion); c.state = 'rest'; c.lie = 0; c.thrown = false; c.v.set(0, 0, 0); c.half = [c.hx, c.hy, c.hz][i];
+    c.q1 = _q.clone().multiply(c.m.quaternion); c.state = 'rest'; c.lie = 0; c.thrown = false; c.v.set(0, 0, 0); c.half = [c.hx, c.hy, c.hz][i] * c.size; c.still = 0;
   }
+  // you on top of it?
+  const onIt = (c, p) => { const q = P(), t = p.y + tallOf(c); return Math.abs(q.x - p.x) < c.r * c.size && Math.abs(q.z - p.z) < c.r * c.size && q.y > t - 0.5 && q.y < t + 1.5; };
   function tickChunk(rec, c, dt) {
     const m = c.m, p = m.position;
     if (c.kick > 0) c.kick -= dt;
     c.sqv += (-c.sq * 260 - c.sqv * 9) * dt; c.sq = clamp(c.sq + c.sqv * dt, -0.35, 0.55);
     if (c.lift) return;
+    if ((c.state === 'fly' || c.state === 'float') && c.size > T.small) c.size = Math.max(T.small, c.size - dt * 0.9);   // smaller while it flies: the street stays open (toxic round 3)
     switch (c.state) {
       case 'wait':
         p.set(c.home.x + rnd(-0.2, 0.2), c.home.y, c.home.z + rnd(-0.2, 0.2));
@@ -362,12 +365,17 @@ function attach(G, api) {
         _v.set(0, c.home.y - c.pv.y, 0).applyQuaternion(_q); p.set(c.pv.x + _v.x, c.pv.y + _v.y + 0.25, c.pv.z + _v.z); m.quaternion.copy(_q).multiply(rec.ob.q);
         if (!c.slam && k >= 1) { c.slam = true; W.burst(p.x, p.y + 0.3, p.z, '💨', 3, { spread: 3, up: 2, size: 1.3, life: 0.8 }); if (!rec.slam) { rec.slam = true; sfx('boom'); W.shake(0.3); }
           if (c.hmax > 1) for (const f2 of F.monsters.slice()) if (!f2.dead && Math.hypot(f2.x - p.x, f2.z - p.z) < c.r + 1) F.hitMonster(f2, { dmg: T.wallDmg * D.calc.dmgMul(G.level()), type: 'stomp', knock: 3, stun: 1.5, word: 'WALLOPED!', puff: '💨' }, c.hd); }
-        if (c.ht > 1.7) { c.state = 'rest'; c.q1 = m.quaternion.clone(); c.lie = 1; c.half = 0.25; c.stay = true; }
+        if (c.ht > 1.7) { c.state = 'rest'; c.q1 = m.quaternion.clone(); c.lie = 1; c.half = 0.25; c.stay = true; c.still = 0; }
         break;
       }
       case 'rest':
         if (c.lie < 1 && c.q1) { c.lie = Math.min(1, c.lie + dt * 4); m.quaternion.slerp(c.q1, Math.min(1, dt * 14)); const g = W.groundAt(p.x, p.z) + c.half; p.y += (g - p.y) * Math.min(1, dt * 14); }
         if (rec.t >= c.back) goHome(rec, c);
+        else if ((c.still += dt) > T.lie && !onIt(c, p)) { c.state = 'sink'; c.deep = (tallOf(c) * 2 + 0.4); c.still = 0; }
+        break;
+      case 'sink':   // the street swallows it, with a wobble; it comes back up when its building does
+        c.still += dt; p.y -= c.deep * dt / 1.1; c.sqv += dt * 14;
+        if (c.still > 1.1) { c.state = 'puff'; c.size = 0; c.hold = 0; c.stay = false; p.y = W.groundAt(p.x, p.z); if (Math.random() < 0.4) W.burst(p.x, p.y + 0.3, p.z, '💨', 1, { spread: 0.8, up: 1.5, size: 0.7, life: 0.6 }); }
         break;
       case 'puff':   // out of the way of a MEGA's open heart (X.clearAt): gone until its time to go home
         c.size = Math.max(0, c.size - dt * 6);
@@ -375,7 +383,7 @@ function attach(G, api) {
         break;
       case 'home': {   // floating back on an arc, slowing into place
         c.bt += dt; const k = Math.min(1, c.bt / c.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        p.lerpVectors(c.from, c.home, e); p.y += Math.sin(Math.PI * e) * 4; m.quaternion.slerpQuaternions(c.q0, rec.ob.q, e); c.size += (1 - c.size) * Math.min(1, dt * 2);
+        p.lerpVectors(c.from, c.home, e); p.y += Math.sin(Math.PI * e) * 4; m.quaternion.slerpQuaternions(c.q0, rec.ob.q, e); c.size = c.s0 + (1 - c.s0) * e * e;   // small on its way, full size when it clicks in
         if (Math.random() < dt) W.burst(p.x, p.y, p.z, '✨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.6 });
         if (k >= 1) { c.state = 'set'; c.size = 1; p.copy(c.home); m.quaternion.copy(rec.ob.q); c.sqv += 2; }
         break;
@@ -400,13 +408,13 @@ function attach(G, api) {
     if (n) sfx('pop');
     return n;
   };
-  function goHome(rec, c) { c.state = 'home'; c.from = c.m.position.clone(); c.q0 = c.m.quaternion.clone(); c.bt = 0; c.dur = Math.min(c.dur, Math.max(1.2, TH.rebuild - 1 - rec.t)); }
+  function goHome(rec, c) { c.state = 'home'; c.s0 = c.size; c.from = c.m.position.clone(); c.q0 = c.m.quaternion.clone(); c.bt = 0; c.dur = Math.min(c.dur, Math.max(1.2, TH.rebuild - 1 - rec.t)); }
   // run or drive into a piece: off it goes (and it hits figments like a thrown one)
   function kickCheck(c, p) {
     const u = W.player, me = u.pos, car = W.ride().mode === 'drive', v = car ? Math.abs(u.speed) : Math.hypot(u.vel.x, u.vel.z);
     if (c.kick > 0 || c.stay || v < (car ? 5 : 4)) return;
     const dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz), t = tallOf(c);
-    if (d > c.r * 0.75 + (car ? 1.6 : 0.5) || me.y > p.y + t * 0.5 || me.y + 1.6 < p.y - t) return;
+    if (d > c.r * c.size * 0.75 + (car ? 1.6 : 0.5) || me.y > p.y + t * 0.5 || me.y + 1.6 < p.y - t) return;
     const vx = u.vel.x / (Math.hypot(u.vel.x, u.vel.z) || 1), vz = u.vel.z / (Math.hypot(u.vel.x, u.vel.z) || 1);
     if (dx * vx + dz * vz < 0) return;
     const k = car ? v * 1.15 : 7 + v * 0.7;
@@ -423,8 +431,8 @@ function attach(G, api) {
       for (const rec of downs) {
         if (rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
         for (const c of rec.chunks) {
-          if (c.state === 'set' || c.lift || c.state === 'wait' || c.state === 'hinge' || c.state === 'puff') continue;
-          const p = c.m.position, rr = c.stay ? c.r : c.r * 0.85;
+          if (c.state === 'set' || c.lift || c.state === 'wait' || c.state === 'hinge' || c.state === 'puff' || c.state === 'sink') continue;
+          const p = c.m.position, rr = (c.stay ? c.r : c.r * 0.85) * c.size;
           if (Math.abs(p.x - x) > rr || Math.abs(p.z - z) > rr) continue;
           const top = p.y + tallOf(c) * (1 - c.sq);
           if (y < top - 0.75 || (best && top <= best.y)) continue;
@@ -439,7 +447,7 @@ function attach(G, api) {
       lensN = 0;
       for (const rec of downs) {
         if (rec.gone || rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
-        for (const c of rec.chunks) { const p = c.m.position, R = r + c.r; if (c.state !== 'fly' && c.state !== 'puff' && c.r > 0.8 && Math.abs(p.x - x) < R && Math.abs(p.y - y) < R && Math.abs(p.z - z) < R) lensL[lensN++] = c; }
+        for (const c of rec.chunks) { const p = c.m.position, R = r + c.r; if (c.state !== 'fly' && c.state !== 'puff' && c.r * c.size > 0.8 && Math.abs(p.x - x) < R && Math.abs(p.y - y) < R && Math.abs(p.z - z) < R) lensL[lensN++] = c; }
       }
       return lensN;
     },
@@ -448,7 +456,7 @@ function attach(G, api) {
         const c = lensL[i], p = c.m.position, dx = x - p.x, dy = y - p.y, dz = z - p.z, R = c.r * 1.75 + 0.35;
         if (dx * dx + dy * dy + dz * dz > R * R) continue;
         _lq.copy(c.m.quaternion).invert(); _lv.set(dx, dy, dz).applyQuaternion(_lq);
-        if (Math.abs(_lv.x) < c.hx + 0.35 && Math.abs(_lv.y) < c.hy + 0.35 && Math.abs(_lv.z) < c.hz + 0.35) return true;
+        if (Math.abs(_lv.x) < c.hx * c.size + 0.35 && Math.abs(_lv.y) < c.hy * c.size + 0.35 && Math.abs(_lv.z) < c.hz * c.size + 0.35) return true;
       }
       return false;
     },
@@ -682,7 +690,7 @@ function attach(G, api) {
       const rec = downs[i]; rec.t += dt;
       if (rec.phase === 'act') F.by(rec.src, () => act(rec, dt)); else for (const c of rec.chunks) F.by(c.thrown ? c.src || null : rec.src, () => tickChunk(rec, c, dt));   // a piece you kicked or threw is yours
       if (rec.t >= TH.rebuild || (rec.t >= TH.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) { X.standUp(rec); continue; }
-      const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || (c.state === 'puff' && c.size > 0) || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
+      const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || c.state === 'sink' || (c.state === 'puff' && c.size > 0) || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
       if (busy || !rec.still) draw(rec);   // everything lies still: nothing to move
       rec.still = !busy;
       if (rec.mesh.castShadow !== undefined && !LOW) rec.mesh.castShadow = Math.hypot(rec.b.cx - p.x, rec.b.cz - p.z) < 90;
