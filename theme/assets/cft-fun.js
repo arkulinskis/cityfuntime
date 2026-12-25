@@ -246,10 +246,12 @@ function attach(G, api) {
     // a MEGA figment's weak spot (or its huge body) in reach (cft-camp.js)
     if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     const flurry = !w.ranged && G.wild && G.wild.flurryOn();   // after a perfect dodge: rapid, harder hits
-    if (flurry) { w.dmg *= 1.6; w.word = pick(['FLURRY!', 'HIYAA!', 'ORA!', 'BOP BOP BOP!']); w.reach += 1.2; G.wild.flurryHit(); }
+    if (chargeGo && !w.ranged) { const Q = D.TUNE.talents.charge; Object.assign(w, { dmg: w.dmg * Q.dmg, stun: (w.stun || 0) + Q.stun, knock: (w.knock || 3) * 1.8, reach: w.reach + Q.reach, arc: Math.max(w.arc || 160, 200), hits: 6, charged: true, word: 'KABONK!' }); }
+    if (flurry) { w.flurry = true; w.dmg *= 1.6; w.word = pick(['FLURRY!', 'HIYAA!', 'ORA!', 'BOP BOP BOP!']); w.reach += 1.2; G.wild.flurryHit(); }
     cool = (w.ranged === 'shot' ? 0.32 : (w.cd || 0.42)) * (flurry ? 0.12 : 1);
     const arc = w.arc || (w.ranged === 'cone' ? 66 : 160), arcDot = Math.cos(arc / 2 * Math.PI / 180), spin = arc >= 300, countered0 = F.counter > G.rt.t;
-    if (w.ranged) W.shootPose(w.mesh, 0.5); else W.swing(w.reach + REACH_BODY, arc, { fast: flurry, col: countered0 ? 0xffd23f : F.swingCol(w) });
+    if (w.ranged) W.shootPose(w.mesh, 0.5); else W.swing(w.reach + REACH_BODY, arc, Object.assign({ fast: flurry, col: countered0 || w.charged ? 0xffd23f : F.swingCol(w) }, w.charged ? { dodge: true } : null));   // charged: the uppercut
+    if (w.charged && W.strike) { meleeNow = true; atImpact(() => { W.strike.slam(p.x + f.x * 1.6, p.z + f.z * 1.6, 2.4, 0xffd23f); }); meleeNow = false; }   // it cracks the ground, hit or miss
     G.sfx.swing();
     let hits = 0;
     if (w.ranged === 'shot') {
@@ -307,6 +309,25 @@ function attach(G, api) {
     }
     return true;
   };
+  // Charged Punch (a Brawler talent): the bonk button held; let go once it sparkles (cft-ui.js: F, the left click, the 🖐️ button)
+  let holdAt = 0, holdFx = 0, chargeGo = false;
+  F.hold = function (on) {
+    if (on) { holdAt = G.rpg && G.rpg.has('charge') && onFoot() && !quiet() ? G.rt.t : 0; holdFx = 0; return; }
+    const full = holdAt && G.rt.t - holdAt >= D.TUNE.talents.charge.secs; holdAt = 0;
+    if (!full || quiet() || F.blocking) return;
+    chargeGo = true; cool = 0; try { F.attack(W.isLocked && W.isLocked() ? W.cam.yaw : null); } finally { chargeGo = false; }
+  };
+  F.charging = () => holdAt ? Math.min(1, (G.rt.t - holdAt) / D.TUNE.talents.charge.secs) : 0;
+  function holdTick() {
+    if (!holdAt) return;
+    if (G.rt.t - holdAt > 8) { holdAt = 0; return; }   // let go outside the window
+    if (F.blocking || !onFoot() || F.dying || weapon().ranged) { holdAt = 0; return; }
+    const k = F.charging(), p = P(); if (k < 0.35 || G.rt.t < holdFx) return;
+    holdFx = G.rt.t + (k < 1 ? 0.14 : 0.3);
+    if (k >= 1 && holdFx < 1e9 && !F.chargeSaid) { F.chargeSaid = 1; W.pop(p.x, p.y + 2.5, p.z, 'LET GO!', '#ffd23f', 0.9); G.sfx.tick(); }
+    if (k < 1) F.chargeSaid = 0;
+    W.burst(p.x, p.y + 1.3, p.z, k < 1 ? '✨' : '💥', k < 1 ? 1 : 2, { spread: 1, up: 0.8, size: 0.3 + k * 0.2, life: 0.35 });
+  }
   // Smashing street furniture, trees and parked cars: it stays broken until the next visit (cft-world.js W.hitProp)
   function smashProp(e, dmg, f, byCar) {
     const r = W.hitProp(e, dmg, f);
@@ -320,7 +341,7 @@ function attach(G, api) {
     W.pop(e.x, y + 2.4, e.z, r === 'wreck' ? 'KABOOM!' : pick(D.HYPE ? D.HYPE.smash : ['SMASH!']), r === 'wreck' ? '#ff8a3d' : '#ffc21f', r === 'wreck' ? 1.4 : 1.0);
     // a little something falls out: coins from bins and mailboxes, more from cars
     const coins = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
-    for (let i = 0; i < coins; i++) { const a = Math.random() * 6.28; api.spawnPickup('coin', e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6); }
+    for (let i = 0; i < coins; i++) { const a = Math.random() * 6.28; G.spawnLoot('coin', e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6, { from: e }); }
     if (r === 'wreck') { G.addXp(6, 'explore'); const by = W.nearestPed(e.x, e.z, 25); if (by) { W.holdPed(by, 2.2, 'air'); sayAt(by.obj, pick(['WHOA!', 'That was AWESOME!', 'Do it again!', 'Insurance will cover it!']), 2.2); } }
     hype('smash', { kind: e.k, wreck: r === 'wreck', car: byCar });
     G.dirty();
@@ -458,7 +479,7 @@ function attach(G, api) {
     if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
-    if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; }   // m.youT: you hit it; if something else finishes it soon, it's still yours
+    if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
     const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || '');
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
@@ -475,6 +496,7 @@ function attach(G, api) {
       G.sfx.bonk();
       if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, fin ? 0.1 : crit ? 0.08 : 0.045 * (sw ? sw.heavy : 1));   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
     });
+    if (fin && F.mine() && G.rpg) G.rpg.onFinisher(m);   // talents: Piñata Punch, Swoon Punch
     if (m.hp > 0) return;
     // popped: coins fly out (plus whatever it stole from you)
     m.dead = true;
@@ -494,7 +516,7 @@ function attach(G, api) {
     const def = m.def;
     api.bump('bonks'); api.bump('bonk_' + m.kind);
     const n = Math.round(rnd(def.coins[0], def.coins[1]) / 2 * (m.champ ? 1.6 : 1) * (m.guard ? 1.8 : 1));
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; let cx = m.x + Math.cos(a) * r, cz = m.z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { cx = m.x; cz = m.z; } api.spawnPickup(def.cash && i === 0 ? 'cash' : 'coin', cx, cz); }
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; let cx = m.x + Math.cos(a) * r, cz = m.z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { cx = m.x; cz = m.z; } G.spawnLoot(def.cash && i === 0 ? 'cash' : 'coin', cx, cz, { from: m }); }
     if (m.carry > 0) { save().money += m.carry; U.feed('💰', 'Got your ' + fmt$(m.carry) + ' back'); U.hud.bump('money'); }
     G.addXp(m.xpv || def.xp, 'monster');
     G.addStat('cred', def.boss || m.guard ? 0.5 : 0.05, true);
@@ -507,7 +529,7 @@ function attach(G, api) {
       W.burst(m.x, y, m.z, '🪙', def.boss ? 12 : 4, { spread: 3, up: 6, size: 0.45 });
       W.shake(def.boss ? 0.6 : 0.3);
     });
-    if (def.gem) api.spawnPickup('gem', m.x, m.z);
+    if (def.gem) G.spawnLoot('gem', m.x, m.z);
     if (def.boss) { api.bump('boss'); G.sfx.done(); U.banner('👑 King Blob is no more!', 'The night belongs to you. He left a gem behind.', 'done'); G.log('Dethroned King Blob', '👑'); U.confetti(); }
     else if (Math.random() < 0.06) G.addSticker();
     feat('bonker');
@@ -610,7 +632,7 @@ function attach(G, api) {
       if (!onFoot() && Math.abs(W.player.speed) > CB.runOver && d < m.r + 1.6 && !(m.runT > G.rt.t)) { // driving into one
         m.runT = G.rt.t + 0.8;
         const hx = -Math.sin(W.player.heading), hz = -Math.cos(W.player.heading);
-        hitMonster(m, { dmg: Math.abs(W.player.speed) * 0.28 * D.calc.dmgMul(G.level()), type: 'bonk', knock: 9, stun: 1.2, word: pick(['SPLAT!', 'BEEP BEEP!', 'VROOM!', 'BOINK!']) }, { x: hx, z: hz });
+        hitMonster(m, { dmg: Math.abs(W.player.speed) * 0.28 * D.calc.dmgMul(G.level()), type: 'bonk', move: 'car', knock: 9, stun: 1.2, word: pick(['SPLAT!', 'BEEP BEEP!', 'VROOM!', 'BOINK!']) }, { x: hx, z: hz });
         api.bump('runover'); W.shake(0.35);
         if (m.dead || !F.monsters.includes(m)) continue;
       }
@@ -754,7 +776,7 @@ function attach(G, api) {
     if (Math.random() < CB.luckyDodge + G.stat('fit') * 0.004 + (G.rpg ? G.rpg.bonus('speed') : 0) * 0.8 && !(window.CFT_TEST && window.CFT_TEST.noLuck)) {
       api.bump('dodges');
       W.pop(p.x, p.y + 2.4, p.z, 'LUCKY DODGE!', '#20c997', 0.9);
-      hype('dodge'); return 'lucky';
+      hype('dodge', { lucky: true }); return 'lucky';
     }
     touch(m, o);
     return 'hit';
@@ -791,6 +813,7 @@ function attach(G, api) {
     f.hp = Math.max(0, hp() - dmg); lastHurt = G.rt.t;
     const p = P();
     W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + Math.round(dmg), '#ff3b30', 0.7);
+    if (G.chaos && !F.blocking) G.chaos.struck();   // the mayhem rank drops a step
     if (U.hurt) U.hurt(); W.shake(0.35); G.sfx.bonk();
     if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
@@ -1613,14 +1636,14 @@ function attach(G, api) {
   const gplace = {};
   F.markers = function (out) {
     const f = fun(), p = P();
-    for (const a of F.folk) out.push({ x: a.x, z: a.z, color: '#ff8a3d', r: 5, emoji: '🧡', ring: '#fff' });
-    for (const c of f.crushes) { const q = G.xz(c); out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 5.5, emoji: '💕', ring: '#fff' }); }
-    for (const m of F.monsters) { if (m.guard) continue; out.push({ x: m.x, z: m.z, color: m.def.boss ? '#9b5cf6' : m.def.rare ? '#d6dbe3' : m.champ ? '#3b82f6' : '#35e06a', r: m.def.boss || m.def.rare ? 8 : 4, emoji: m.def.boss ? '👑' : m.def.rare ? '💀' : '', ring: '#1f1a3d', edge: !!(m.def.boss || m.def.rare) }); }
-    for (const pl of W.places) if (pl.kind === 'metro' && !pl.virtual && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 700) { const open = F.metroOpen(pl); out.push({ x: pl.pin.x, z: pl.pin.z, color: open ? '#1971c2' : '#ff3b30', r: 6.5, emoji: open ? '🚇' : '💀', ring: '#fff', edge: !open }); }
+    for (const a of F.folk) out.push({ x: a.x, z: a.z, color: '#ff8a3d', r: 5, emoji: '🧡', ring: '#fff', kind: 'people' });
+    for (const c of f.crushes) { const q = G.xz(c); out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 5.5, emoji: '💕', ring: '#fff', kind: 'people' }); }
+    for (const m of F.monsters) { if (m.guard) continue; out.push({ x: m.x, z: m.z, color: m.def.boss ? '#9b5cf6' : m.def.rare ? '#d6dbe3' : m.champ ? '#3b82f6' : '#35e06a', r: m.def.boss || m.def.rare ? 8 : 4, emoji: m.def.boss ? '👑' : m.def.rare ? '💀' : '', ring: '#1f1a3d', edge: !!(m.def.boss || m.def.rare), kind: 'fight', top: !!(m.def.boss || m.def.rare) }); }
+    for (const pl of W.places) if (pl.kind === 'metro' && !pl.virtual && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 700) { const open = F.metroOpen(pl); out.push({ x: pl.pin.x, z: pl.pin.z, color: open ? '#1971c2' : '#ff3b30', r: 6.5, emoji: open ? '🚇' : '💀', ring: '#fff', edge: !open, kind: 'move' }); }
     if (f.wallet) { const q = G.xz(f.wallet); out.push({ x: q.x, z: q.z, color: '#ffd54a', r: 7, emoji: '👛', ring: '#1f1a3d', edge: true }); }
     for (const c of F.chasers) out.push({ x: c.x, z: c.z, color: '#ff3b30', r: 6, emoji: '💢', ring: '#fff', edge: true });
-    for (const q of F.pads) out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 3.5, ring: '#1f1a3d' });
-    for (const id of Object.keys(f.grudges)) { const pl = gplace[id] || (gplace[id] = W.places.find(x => x.id === id)); if (pl && f.grudges[id] > save().day && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 500) out.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: '💢', ring: '#ff3b30' }); }
+    for (const q of F.pads) out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 3.5, ring: '#1f1a3d', kind: 'secret' });
+    for (const id of Object.keys(f.grudges)) { const pl = gplace[id] || (gplace[id] = W.places.find(x => x.id === id)); if (pl && f.grudges[id] > save().day && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 500) out.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: '💢', ring: '#ff3b30', kind: 'shop' }); }
     const ev = F.event;
     if (ev && ev.x != null) out.push({ x: ev.x, z: ev.z, color: '#ffc21f', r: 8, emoji: ev.e, ring: '#1f1a3d', edge: true });
     if (f.king) for (const k of G.rt.pickups) if (!k.dead && k.type === 'gem') out.push({ x: k.x, z: k.z, color: '#c9f1ff', r: 6, emoji: '💎', ring: '#1f1a3d', edge: true });
@@ -1654,7 +1677,7 @@ function attach(G, api) {
   };
   F.tick = function (dt, paused) {
     if (!alive || paused) return;
-    inputTick(); impactTick();
+    inputTick(); impactTick(); holdTick();
     cool -= dt; slow -= dt;
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }

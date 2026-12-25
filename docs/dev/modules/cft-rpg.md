@@ -20,7 +20,8 @@
 - **One bonus aggregator** `bonus(key)`: talents + equipped charms/gear + faction tier rewards, cached 2 s.
 - **Loot:** rolls quality with a pity timer, builds charms (`make`) and visible gear (`makeGear`), the 30-slot bag, auto-equip into
   empty slots, sell, compare (`upgrade`), how gear looks on you (`lookParts`), the loot weapon (`weapon`).
-- **Talents:** points from levels, three branches with tiers, respec.
+- **Talents:** points from levels, three branches with tiers, respec. Tier 1 = new moves (`act: true`): `W.onJump2` (Cash Splash), `bowlTick` (Bowling Dodge),
+  `onFinisher(m)` (Piñata / Swoon Punch, called by cft-fun `hitMonster`), `onRank(i)` (Fan Club, called by cft-chaos), Charged Punch = cft-fun `F.hold`. `has(id)` = the rank you own (0 in the dream).
 - **Reputation:** five factions fed by counter deltas, tier rewards (bonuses, items, titles).
 - **Achievements + titles**, **rested XP**, **level-up beam/text**, **discovery** (boroughs, streets, blocks → XP + chests),
   **named rare monsters**, **mission reward pick** (one of three), **weapon modifiers** (damage bonus, crits).

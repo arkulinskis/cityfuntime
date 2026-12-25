@@ -204,6 +204,7 @@ Consequences:
 
 - A module can rely on every module **before** it being attached during its own `attach` (e.g. hero can read `G.rpg`), not on later ones (they exist by the first `tick`). Some module header comments say "after G.hero" for debug; the real position is last.
 - Modules are attached **after** the world has loaded and after `placeHomeFlag` / `buildBizSign`, but **before** `refreshAvailability`, `refreshFollowers`, resuming active steps (`beginStep` for steps with no `p` yet; deadlines reset), the offline-income banner and the intro. `G.camp.introPending()` / `startIntro()` run at the very end of `startWorld`.
+- What a fight drops goes through `G.spawnLoot(type, x, z, {from, r})` (small, no beam, flies to you; `D.TUNE.loot`), not `spawnPickup`; `travel` picks up what is left.
 - `api` closures are the only way a module can write `rt.busy` (`setBusy`), set an absolute counter (`bumpTo(k, n)`), spawn a coin-style pickup (`spawnPickup(type, x, z, mission?, idx?)`) or change `state`. `bump` is also public as `G.bump`.
 - Every module keeps its own save sub-object and creates it lazily in its own `st()` function (`save.fun`, `save.rpg`, `save.hero`, `save.chaos`, `save.camp`, `save.wild`, `save.aim`, `save.color`, `save.stunt`, `save.cine`); `migrate` only knows `fun` (from `newSave`). `save.camp = {intro: 'todo'}` is set by `U.onReady` for new games only; cft-camp's `st()` treats a missing `camp` as an old save (`intro: 'done', veteran: true`).
 

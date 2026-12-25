@@ -766,7 +766,7 @@ function attach(G, api) {
     for (const m of F.monsters.slice()) {
       if (m.dead || !(m.burnT > G.rt.t)) continue;
       W.burst(m.x, m.obj.position.y + mH(m) * 0.8, m.z, '🔥', 2, { spread: m.r, up: 2, size: 0.45, life: 0.5 });
-      F.hitMonster(m, { dmg: T.burnDmg * lvlMul(), type: 'fire', knock: 0.5, stun: 0, word: 'BURN!', puff: null }, { x: 0, z: 1 });
+      F.hitMonster(m, { dmg: T.burnDmg * lvlMul(), auto: true, type: 'fire', knock: 0.5, stun: 0, word: 'BURN!', puff: null }, { x: 0, z: 1 });
     }
   }
   K.elements = () => D.ELEMENTS;
@@ -1057,7 +1057,7 @@ function attach(G, api) {
     W.shake(1); if (U.flash) U.flash(); sfx('boom');
     if (lost) { G.dirty(); return; }
     G.rt.hitstop = Math.max(G.rt.hitstop || 0, 0.2);
-    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = 3 + Math.random() * 6; let cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { const q = W.nearestWalk(cx, cz, 15); if (q) { cx = q.x; cz = q.z; } } api.spawnPickup(i % 5 === 0 ? 'cash' : 'coin', cx, cz); }
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = 3 + Math.random() * 6; let cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { const q = W.nearestWalk(cx, cz, 15); if (q) { cx = q.x; cz = q.z; } } G.spawnLoot(i % 5 === 0 ? 'cash' : 'coin', cx, cz, { from: { x, z }, r: D.TUNE.loot.megaR }); }
     if (!m.intro) {
       api.bump('megas');
       G.addXp(300 + 45 * L, 'monster');
@@ -1477,7 +1477,7 @@ function attach(G, api) {
       orig(ev, o);
       if (ev !== 'kill' || !alive || !o || !o.m || o.m.kind === 'mega' || o.m.introFoe) return;
       const m = o.m, r = Math.random();
-      if (r < 0.16) api.spawnPickup('ammo', m.x, m.z); else if (r < 0.24) api.spawnPickup('elem', m.x, m.z);
+      if (r < 0.16) G.spawnLoot('ammo', m.x, m.z); else if (r < 0.24) G.spawnLoot('elem', m.x, m.z);
     };
   }
   K.markers = function (list) {

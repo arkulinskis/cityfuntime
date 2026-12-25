@@ -7457,7 +7457,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (player.dodge) { // the dodge owns your speed until it ends (or a wall, the web or a climb takes over)
         const g = player.dodge; g.t += dt;
         if (cl || teth || !ctl || g.t >= g.T || (!g.roll && player.grounded && g.t > 0.12)) { player.dodge = null; player.dodgeCd = 0.1; }
-        else { const v = g.roll ? 16 - 9 * (g.t / g.T) : 11.5; player.vel.x = g.x * v; player.vel.z = g.z * v; }
+        else { const v = (g.roll ? 16 - 9 * (g.t / g.T) : 11.5) * (g.far || 1); player.vel.x = g.x * v; player.vel.z = g.z * v; }
       }
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       const preX = player.pos.x, preZ = player.pos.z;

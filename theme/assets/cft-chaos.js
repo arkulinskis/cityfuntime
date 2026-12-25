@@ -135,15 +135,60 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ the mayhem meter
-  const mh = { pts: 0, chain: 0, t: 0, rank: 0 }, CREDIT = D.TUNE.credit;
-  C.add = function (kind, mult) {
-    if (!onStory() || G.state() !== 'play' || !F.mine() || !F.active()) return;   // only what you did (cft-fun.js F.mine)
-    const base = (CH.POINTS[kind] || 10) * (mult || 1);
-    mh.chain++; mh.t = T.comboT;
-    mh.pts += Math.round(base * (1 + Math.min(4, mh.chain * 0.1)));
+  // Style, not mashing (2026-12-25, toxic round 2: "mash one button, get an S rank"; Devil May Cry's rule). Every hit is a move
+  // (C.hit gets its name from cft-fun hitMonster). A move repeated is worth less each time (T.stale); a skill (a dodge, a parry,
+  // an element, a shot, a throw, a stomp, anything not in BASIC) makes the others fresh again, a finisher a little. The points of
+  // a combo or a knock-out follow the move that did it. Rank A and up also need some variety (T.variety). A hit you take costs a rank.
+  const mh = { pts: 0, chain: 0, t: 0, rank: 0, flow: 0, top: 0, safe: 0, stale: {}, kinds: new Set(), last: null }, CREDIT = D.TUNE.credit;
+  const BASIC = new Set(['bonk', 'fin', 'rush', 'smash', 'block', 'luck', 'air', 'hit']), PLAIN = new Set(['bonk', 'fin', 'rush', 'block', 'luck', 'air']);
+  const FOLLOW = { hit: 1, combo: 1, kill: 1, bigKill: 1 };
+  let staleT = -99;
+  const mine = () => onStory() && G.state() === 'play' && F.mine() && F.active();   // only what you did (cft-fun.js F.mine)
+  function fresh() { mh.pts = mh.chain = mh.rank = mh.t = mh.flow = mh.top = 0; mh.stale = {}; mh.kinds.clear(); mh.last = null; }
+  function use(key) {   // -> how fresh this move is (1 = new, T.staleMin = worn out)
+    const t = G.rt.t, L = mh.last;
+    if (L && L.key === key && t - L.t < 0.12) { L.same++; return L.k; }   // one swing that hits three figments is one move
+    const n = mh.stale[key] || 0, k = Math.max(T.staleMin, Math.pow(T.stale, n));
+    if (k > 0.5) for (const o in mh.stale) if (o !== key) mh.stale[o] = BASIC.has(key) ? Math.max(0, mh.stale[o] - (key === 'fin' ? 0.5 : 0)) : 0;
+    mh.stale[key] = n + 1; mh.last = { key, t, k, same: 0 };
+    if (!PLAIN.has(key)) mh.kinds.add(key);
+    if (k < 0.3 && PLAIN.has(key) && t - staleT > T.staleSay) {   // now and then, in words
+      staleT = t; const c = st();
+      if (!c.staleTip) { c.staleTip = 1; U.tip('🥱 The same bonk again and again scores less and less. Mix in a dodge, a jump attack, an element or a shot: the mayhem rank climbs, and S pays extra.', () => { delete c.staleTip; }); }
+      else word('SAME OLD BONK', 'mint', 'Mix in a dodge, a shot or an element');
+    }
+    return k;
+  }
+  function award(pts, k, follows) {   // follows: the points of a combo or a knock-out, not a move of their own
+    mh.chain++; mh.t = T.comboT; if (!follows) mh.flow += k;
+    mh.pts += Math.round(pts * k * (1 + Math.min(4, mh.flow * T.flow)));
+    mh.held = false;
+    for (const r in T.variety) if (mh.kinds.size < T.variety[r] && mh.pts >= CH.RANKS[r][0]) { mh.pts = CH.RANKS[r][0] - 1; mh.held = true; break; }
     let r = 0;
     for (let i = 0; i < CH.RANKS.length; i++) if (mh.pts >= CH.RANKS[i][0]) r = i;
-    if (r > mh.rank) { mh.rank = r; rankUp(r); }
+    if (r > mh.rank) { mh.rank = r; if (r > mh.top) { mh.top = r; rankUp(r); } }
+    drawMeter(true);
+  }
+  C.add = function (kind, mult) {
+    if (!mine()) return;
+    const L = mh.last, k = FOLLOW[kind] ? (L && G.rt.t - L.t < 0.6 ? L.k : kind === 'hit' ? use(kind) : 1) : use(kind);
+    award((CH.POINTS[kind] || 10) * (mult || 1), kind === 'kill' || kind === 'bigKill' ? Math.max(T.killMin, k) : k, FOLLOW[kind] && L && k === L.k);
+  };
+  // a hit on a figment: o = {melee, sw (W.swingInfo), weak: its weakness}; w.auto = something that hits by itself (a burn, a turret, a pet)
+  C.hit = function (w, o) {
+    if (w.auto || !mine()) return;
+    const sw = o.sw, ty = w.type || 'bonk';
+    const key = o.melee ? (w.flurry ? 'flurry' : /COUNTER/.test(w.word || '') ? 'counter' : w.charged ? 'charged' : sw && sw.dive ? 'dive' : sw && sw.fin ? 'fin' : sw && /superman|dash|lunge/.test(sw.name) && sw.step === 0 ? 'rush' : 'bonk')
+      : w.move || (w.ranged === 'cone' ? 'blast' : ty === 'bonk' ? 'throw' : ty);
+    const k = use(key), more = mh.last.same > 0;   // the second and third figment of one swing: a little on top
+    award(((CH.MOVES[key] || CH.MOVES.other) + (o.weak && !o.melee ? CH.POINTS.weak : 0)) * (more ? 0.3 : 1), k, more);
+  };
+  // you got hit: one rank down (once per T.safe seconds)
+  C.struck = function () {
+    if (!mh.pts || G.rt.t < mh.safe) return;
+    mh.safe = G.rt.t + T.safe; mh.flow *= 0.6;
+    if (mh.rank > 0) { const a = CH.RANKS[mh.rank - 1][0], b = CH.RANKS[mh.rank][0]; mh.rank--; mh.pts = Math.round((a + b) / 2); meter.classList.remove('down'); void meter.offsetWidth; meter.classList.add('down'); }
+    else mh.pts = Math.round(mh.pts * 0.6);
     drawMeter(true);
   };
   function rankUp(r) {
@@ -154,34 +199,38 @@ function attach(G, api) {
     if (L === 'SS') { api.bump('rankSS'); U.confetti(); }
     if (L === 'SSS') { api.bump('rankSSS'); C.aura(CH.AURA.rankSSS); U.confetti(); G.log('Hit mayhem rank SSS', '🤯'); }
     if (r >= 4) G.sfx.level(); else G.sfx.tick();
+    if (G.rpg) G.rpg.onRank(r);
     meter.classList.remove('up'); void meter.offsetWidth; meter.classList.add('up');
   }
   function bank() {
-    const pts = mh.pts, R = CH.RANKS[mh.rank];
-    mh.pts = 0; mh.chain = 0; mh.rank = 0; mh.t = 0;
+    const pts = mh.pts, rk = mh.rank, R = CH.RANKS[rk];
+    fresh();
     drawMeter(false);
     if (pts < 60) return;
     const c = st();
     if (pts > c.best) { c.best = pts; c.bestRank = R[1]; }
-    const cash = Math.round(Math.min(500, pts / 25) * (1 + G.level() * 0.05));
+    const cash = Math.round(Math.min(500, pts / 25) * (1 + G.level() * 0.05) * (1 + (T.sCash[rk] || 0)));
     G.addMoney(cash, 'mayhem ' + R[1] + ' (' + pts.toLocaleString() + ' pts)');
     G.addXp(Math.round(pts / 14), 'explore');
+    if (T.sLoot[rk] && G.rpg && !(G.dreaming && G.dreaming()) && Math.random() < T.sLoot[rk]) G.rpg.drop('style');   // S or better: something extra
     C.aura(Math.round(pts / 25), pts < 900);
     G.dirty();
   }
   C.bank = bank;
   C.reset = function () {   // waking up: the dream's rank, its shots and its mess on the screen go, nothing is paid out
-    mh.pts = mh.chain = mh.rank = mh.t = 0; drawMeter(false);
+    fresh(); drawMeter(false);
     for (const s of C.shots.slice()) removeShot(s);
     lagT = 0; lagEl.hidden = true; splatEl.className = 'cft-splat';
   };
-  C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], chain: mh.chain, t: mh.t });
+  C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], chain: mh.chain, t: mh.t, fresh: mh.last ? mh.last.k : 1, move: mh.last ? mh.last.key : null, kinds: [...mh.kinds], held: !!mh.held });
   function drawMeter(show) {
     if (!mh.pts) { meter.hidden = true; return; }
     meter.hidden = false;
     const R = CH.RANKS[mh.rank], next = CH.RANKS[mh.rank + 1];
     meter.querySelector('[data-mrank]').textContent = R[1];
-    meter.querySelector('[data-mname]').textContent = R[2];
+    const old = !!mh.last && mh.last.k < 0.3;
+    meter.querySelector('[data-mname]').textContent = mh.held ? 'Mix it up for ' + next[1] : old ? 'Same move, few points' : R[2];
+    meter.classList.toggle('stale', old || !!mh.held);
     meter.querySelector('[data-mpts]').textContent = mh.pts.toLocaleString() + (mh.chain > 1 ? ' ×' + mh.chain : '');
     meter.querySelector('[data-mbar]').style.setProperty('--p', Math.max(0, Math.min(1, (mh.t / T.comboT * 100) / 100)));
     meter.dataset.r = mh.rank;
@@ -199,7 +248,7 @@ function attach(G, api) {
       switch (ev) {
         case 'kill': { const m = o.m || {}, big = m.champ || m.guard || (m.def && (m.def.boss || m.def.rare)) || m.outpost; C.add(big ? 'bigKill' : 'kill'); C.aura(big ? CH.AURA.bigKill : CH.AURA.kill, !big); hitstop(big ? T.hitstop.big : T.hitstop.kill); break; }
         case 'parry': C.add('parry'); C.aura(CH.AURA.parry); hitstop(T.hitstop.parry); break;
-        case 'dodge': C.add('dodge'); break;
+        case 'dodge': C.add(o.lucky ? 'luck' : 'dodge'); break;
         case 'block': C.add('block'); break;
         case 'combo': C.add('combo'); break;
         case 'smash': C.add(o.wreck ? 'wreck' : 'smash'); break;
@@ -219,7 +268,7 @@ function attach(G, api) {
       if (e.k === 'potty') stinkBomb(e.x, e.z, false);
       if (!F.mine()) return;
       if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
-      if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) api.spawnPickup('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5)); }
+      if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) G.spawnLoot('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5), { from: e }); }
       if (e.k === 'gnome' && Math.random() < 0.2) later(400, () => { const p = P(); W.pop(e.x, gy(e.x, e.z) + 2, e.z, pick(['The gnomes will remember this.', 'A gnome has fallen.', 'Gnome-icide!']), '#ff8fb8', 0.7); if (Math.hypot(e.x - p.x, e.z - p.z) < 30) C.aura(-5); });
     };
   }
@@ -872,7 +921,7 @@ function attach(G, api) {
     const i = C.pinatas.indexOf(q); if (i >= 0) C.pinatas.splice(i, 1);
     W.burst(q.x, q.y, q.z, '🍬', 10, { spread: 4, up: 6 }); W.burst(q.x, q.y, q.z, '🍭', 6, { spread: 3, up: 5, size: 0.5 }); W.burst(q.x, q.y, q.z, '🎉', 6, { spread: 3, up: 4 });
     W.pop(q.x, q.y + 1.6, q.z, 'PIÑATA!', '#ff5c8a', 1.3); SFX.pop(); W.shake(0.2);
-    for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2.5; api.spawnPickup(k === 0 && Math.random() < 0.3 ? 'cash' : 'coin', q.bx + Math.cos(a) * r, q.bz + Math.sin(a) * r); }
+    for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2.5; G.spawnLoot(k === 0 && Math.random() < 0.3 ? 'cash' : 'coin', q.bx + Math.cos(a) * r, q.bz + Math.sin(a) * r, { from: { x: q.bx, z: q.bz } }); }
     api.bump('pinatas'); C.add('pinata');
     if (G.rpg && Math.random() < 0.15) G.rpg.drop('crate');
     if (Math.random() < 0.12 && F.spawnMonster && !(window.CFT_TEST && window.CFT_TEST.noLuck)) { const mm = F.spawnMonster(pick(['slime', 'cone', 'rat']), q.bx, q.bz, { champ: true }); if (mm) W.pop(q.bx, q.y + 2.5, q.bz, 'IT WAS A MIMIC!', '#ff3b30', 1.2); }
@@ -1074,7 +1123,7 @@ function attach(G, api) {
     if (b.dead) return;
     b.dead = true; SFX.pop();
     W.burst(b.x, b.y, b.z, '🎉', 4, { spread: 1.5, up: 2, size: 0.45 }); W.pop(b.x, b.y + 0.8, b.z, 'POP!', '#ff5c8a', 0.8);
-    api.spawnPickup('coin', b.x, b.z); C.add('hit'); api.bump('popped');
+    G.spawnLoot('coin', b.x, b.z); C.add('hit'); api.bump('popped');
     drop(b.obj);
   }
   C.startEvent = function (id, ev) {
@@ -1226,12 +1275,12 @@ function attach(G, api) {
     if (paused) return;
     fartCd -= dt;
     if (lagT > 0) { lagT -= dt; if (lagT <= 0) lagEl.hidden = true; }
-    if (F.dying && !wasDying) { C.aura(CH.AURA.blackout); mh.pts = 0; mh.chain = 0; mh.rank = 0; mh.t = 0; }
+    if (F.dying && !wasDying) { C.aura(CH.AURA.blackout); fresh(); drawMeter(false); }
     wasDying = !!F.dying;
     if (mh.pts > 0 && !F.active()) {   // hands off: the rank drains away
       mh.pts = Math.floor(mh.pts * Math.exp(-CREDIT.fall * dt));
       while (mh.rank > 0 && mh.pts < CH.RANKS[mh.rank][0]) mh.rank--;
-      if (mh.pts < 20) { mh.pts = mh.chain = mh.rank = mh.t = 0; }
+      if (mh.pts < 20) fresh();
     }
     if (mh.t > 0) { mh.t -= dt; if (mh.t <= 0) bank(); }
     updateShots(dt);

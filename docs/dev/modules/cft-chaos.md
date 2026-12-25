@@ -18,7 +18,9 @@
 ## Responsibilities
 
 - **Juice:** hit-stop (`G.rt.hitstop`), screen shake, pop-up words, its own Web Audio synth (`SFX`, `fartSound`).
-- **Mayhem meter:** a combo score with letter ranks D → SSS that cashes in (money, XP, aura) when you stop.
+- **Mayhem meter:** a combo score with letter ranks D → SSS that cashes in (money, XP, aura) when you stop. Style counts (2026-12-25): every hit is a move
+  (`C.hit(w, {melee, sw, weak})` from cft-fun `hitMonster`; `w.move` names it, `w.auto` = no move: burns, turrets, pets); a repeated move shrinks (`stale`), a skill makes
+  the others fresh, A and S need `variety` kinds, a hit you take costs a rank (`C.struck`), S and up pay extra (`sCash`, `sLoot`).
 - **Aura:** a meme number in `save.chaos.aura`, up for cool things, down for silly misfortunes.
 - **Decor smash hooks:** wraps `W.onSmash` to count `smash_<kind>` for decor pieces (the decor layer itself lives in cft-world.js).
 - **Projectiles** (yours and figments'): spawning, flight, collision, splash, reflection by perfect parry.
