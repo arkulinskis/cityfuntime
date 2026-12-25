@@ -1295,7 +1295,7 @@ function create(G, root) {
       }
       const goal = G.rt.goal;
       if (goal) {
-        const p = W.player.pos, sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw), dx = goal.x - p.x, dz = goal.z - p.z;
+        const p = W.player.pos, sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw), to = (G.way && G.way.aim) || goal, dx = to.x - p.x, dz = to.z - p.z;   // the same way as the 3D arrow
         $('[data-qarrow]').style.transform = 'rotate(' + Math.atan2(dx * cy - dz * sy, -(dx * sy + dz * cy)) + 'rad)';
       }
       mmT -= dt;
@@ -1352,7 +1352,7 @@ function create(G, root) {
       const cls = 'cft-mb' + (m.on ? ' on' : m.open ? '' : ' act') + (q.edge ? ' edge' : '') + (m.l.length > 1 ? ' two' : ''); if (el.className !== cls) el.className = cls;
       el.dataset.key = m.key;
       const an = Math.atan2(q.oy - (q.edge ? 0 : q.y), q.ox - (q.edge ? 0 : q.x)), lx = q.x - Math.cos(an) * q.r * 2.1, ly = q.y - Math.sin(an) * q.r * 1.75;   // (lx, ly) = where its distance is written
-      const d = Math.hypot(m.x - p.x, m.z - p.z), far = (q.edge && (m.on || o.dist)) || (o.stem && m.on), dt = far && !said.some(w => Math.abs(w.x - q.x) < 44 && Math.abs(w.y - q.y) < 26) && !L.some(w => w !== q && Math.abs(w.x - lx) < w.r + 16 && Math.abs(w.y - ly) < w.r + 7) ? fmtDist(d) : '';
+      const g0 = m.on && G.rt.goal, d = g0 && g0.d != null && Math.hypot(g0.x - m.x, g0.z - m.z) < 12 ? g0.d : Math.hypot(m.x - p.x, m.z - p.z), far = (q.edge && (m.on || o.dist)) || (o.stem && m.on), dt = far && !said.some(w => Math.abs(w.x - q.x) < 44 && Math.abs(w.y - q.y) < 26) && !L.some(w => w !== q && Math.abs(w.x - lx) < w.r + 16 && Math.abs(w.y - ly) < w.r + 7) ? fmtDist(d) : '';
       if (dt) said.push(q);
       if (el.children[1].textContent !== m.l) el.children[1].textContent = m.l;
       if (el.children[2].textContent !== dt) el.children[2].textContent = dt;
@@ -1414,7 +1414,7 @@ function create(G, root) {
     if (!mm.width || mm.width < 10) sizeMinimap();
     const d = minimapData(true);
     calmPins(d.markers);
-    G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects });
+    G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
     const R = mmGeo.R; if (!R) return;
     const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 3;
     placeBadges($('[data-mmbadges]'), missionMarks(), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
@@ -1651,7 +1651,7 @@ function create(G, root) {
     const r = U.rect(cv), dpr = pxK();
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const d = bigMapData(), p = G.W.player.pos;
-    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects });
+    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
   }
   function fmData(badges) {
     const d = minimapData(badges), s = save();
@@ -1688,7 +1688,7 @@ function create(G, root) {
       '<div class="cft-fm-top"><b>🗺️ Map</b><span data-fm-tip></span><div class="cft-fm-chips" data-fm-chips role="group" aria-label="What the map shows">' + MAP_KINDS.map(k => '<button type="button" class="cft-chipb" data-kind="' + k[0] + '"><span aria-hidden="true">' + k[1] + '</span> ' + k[2] + '</button>').join('') + '</div></div>' +
       '<div class="cft-fm-tasks" data-fm-tasks></div>' +
       '<div class="cft-fm-btns"><button type="button" class="cft-pbtn" data-fm="close" title="Close (M or Esc)" aria-label="Close the map">✕</button><button type="button" class="cft-pbtn" data-fm="in" aria-label="Zoom in">＋</button><button type="button" class="cft-pbtn" data-fm="out" aria-label="Zoom out">－</button><button type="button" class="cft-pbtn" data-fm="me" title="Back to you" aria-label="Back to you">◎</button><button type="button" class="cft-pbtn" data-fm="clear" title="Remove all markers" aria-label="Remove all markers">🗑️</button></div></div>',
-      'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); G.dirty(); } });
+      'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); if (G.way) G.way.onNew = null; G.dirty(); } });
     const cv = ov.el.querySelector('canvas'), tip = ov.el.querySelector('[data-fm-tip]');
     const chips = ov.el.querySelector('[data-fm-chips]');
     chips.addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (!b) return; fmKind = b.dataset.kind === fmKind ? 'all' : b.dataset.kind; draw(); });
@@ -1698,7 +1698,7 @@ function create(G, root) {
       for (const b of chips.children) { const on = b.dataset.kind === fmKind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
       const d = fmData(true), m = G.marks();
       d.markers = mapPins(d.markers);
-      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects });
+      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
       const top = U.rect(ov.el.querySelector('.cft-fm-top')), tk = U.rect(ov.el.querySelector('[data-fm-tasks]')), hw = r.width / 2, hh = r.height / 2;
       const x0 = -hw + 24, x1 = hw - 78, y0 = top.bottom - r.top - hh + 26, y1 = hh - 34, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, px = tk.right - r.left - hw + 26, py = tk.top - r.top - hh - 32;
       placeBadges(ov.el.querySelector('[data-fm-badges]'), missionMarks(), { tag: 'button', r: 15, gap: 22, dist: true, stem: 9,
@@ -1782,6 +1782,7 @@ function create(G, root) {
       draw();
     });
     window.addEventListener('resize', draw);
+    if (G.way) G.way.onNew = draw;   // the way to a new goal is found a moment after the tap
     U.fullMap.tap = tap; U.fullMap.ov = ov;   // for tests
     requestAnimationFrame(draw);
     return ov;

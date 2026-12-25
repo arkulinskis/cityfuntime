@@ -55,5 +55,25 @@ ok(!paved(r, 1, 0) && !r.kerbs.some(k => Math.abs(k.az) < 3 && k.ax > 0 && k.ax 
 { const mk = o => [street([-40, 0, 0, 0], 9, { uid: 'a', own: o !== 'b' }), street([0, 0, 40, 0], 9, { uid: 'b', own: o !== 'a' }), street([0, 0, 0, 40], 9, { uid: 'b', own: o !== 'a' })];
   const a = plan(mk('a')), b = plan(mk('b')), w = plan(mk()), sum = q => q.tops.reduce((n, t) => n + area(t.poly), 0);
   ok(Math.abs(sum(a) + sum(b) - sum(w)) < 0.01 && a.kerbs.length + b.kerbs.length === w.kerbs.length, 'sub-tiles fit together: same paving and kerbs as one piece'); }
+// the way along the streets (net, wayLine): a grid of long straight streets that cross without a shared point, one bridge
+{ const { net, wayLine } = globalThis.CFTStreets, all = it => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
+  const n = net(), rd = (p, t = 'residential', w = 9, x = {}) => Object.assign({ p, t, w }, x), g = [];
+  for (let i = 0; i <= 6; i++) g.push(rd([i * 100, 0, i * 100, 600]), rd([0, i * 100, 600, i * 100]));
+  g.push(rd([650, 0, 650, 600], 'primary', 14), rd([50, 300, 50, 500], 'service', 5), rd([600, 250, 700, 250], 'residential', 9, { br: 1, be: [600, 250, 700, 250] }), rd([700, 250, 900, 250]));
+  all(n.add(g));
+  let r = all(n.find({ x: 20, z: 5 }, { x: 420, z: 295 }, {}));
+  ok(r && Math.abs(r.len - 680) < 25, 'a way over the grid is as long as its streets (' + (r && Math.round(r.len)) + ' m, 494 m through the air)');
+  ok(r && r.pts.every((p, i) => !i || Math.min(Math.abs(p.x - r.pts[i - 1].x), Math.abs(p.z - r.pts[i - 1].z)) < 0.1), 'it never leaves the streets');
+  const kerb = wayLine(r.pts, { from: { x: 20, z: 5 }, foot: true }), road = wayLine(r.pts, { from: { x: 20, z: 5 } });
+  ok(road.length <= 6 && kerb.length <= 7, 'only the corners are left (' + road.length + ', on foot ' + kerb.length + ')');
+  ok(kerb.slice(1, -1).every(p => { const e = v => Math.abs(v - Math.round(v / 100) * 100); return Math.abs(e(p.x) - 5.7) < 0.3 && Math.abs(e(p.z) - 5.7) < 0.3; }), 'on foot it turns on the pavement corners');
+  r = all(n.find({ x: 850, z: 250 }, { x: 650, z: 100 }, { car: true }));
+  ok(!r || r.len > 260, 'a bridge does not join the street under it (' + (r && Math.round(r.len)) + ' m)');
+  ok(all(n.find({ x: 0, z: 0 }, { x: 2000, z: 2000 }, {})) === null, 'no street there: no way');
+  // houses fill every block: you only see along a street
+  const see = (x, z, a, b) => { const L = Math.hypot(a - x, b - z); for (let i = 1; i < L; i += 2) { const u = x + (a - x) * i / L, v = z + (b - z) * i / L, e = q => Math.abs(q - Math.round(q / 100) * 100); if (e(u) > 9 && e(v) > 9 && u < 600) return false; } return true; };
+  let k = 1; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647; let bad = 0, few = 0;
+  for (let i = 0; i < 30; i++) { const x = 100 + 100 * (i % 4), z = 130 + 7 * i, c = n.course(x, z, { n: 5, min: 50, max: 110, see, ok: () => true, rnd }); if (c.length < 5) few++; c.forEach((q, j) => { const f = j ? c[j - 1] : { x, z }; if (!see(f.x, f.z, q.x, q.z)) bad++; }); }
+  ok(!bad && !few, 'race checkpoints: each seen from the one before, all five there (30 races, ' + bad + ' hidden, ' + few + ' short)'); }
 console.log(fails ? 'STREETS TEST FAILED (' + fails + ')' : 'STREETS TEST PASSED');
 process.exit(fails ? 1 : 0);

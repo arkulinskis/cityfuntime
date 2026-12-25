@@ -1347,6 +1347,17 @@ function mount(root, opts) {
   G.refreshFollowers = refreshFollowers;
 
   // ------------------------------------------------------------------ race + chase
+  function raceAlong(o, step, car) {
+    if (!W.wayStep) return []; W.wayStep(12); const net = W.wayNet();   // you have only just arrived: the nearest streets first, once
+    const see = (x, z, a, b) => { const L = Math.hypot(a - x, b - z) || 1, nx = -(b - z) / L * 1.3, nz = (a - x) / L * 1.3; return !W.houseBetween(x, z, a, b) && !W.houseBetween(x + nx, z + nz, a + nx, b + nz) && !W.houseBetween(x - nx, z - nz, a - nx, b - nz); };
+    const L = net.course(o.x, o.z, { n: o.n, min: step[0], max: step[1], car, see, ok: (x, z) => W.clearAt(x, z, 1.6), score: o.hill ? (x, z) => W.groundAt(x, z) : null }), out = [];
+    L.forEach((c, i) => {   // on foot they stand on the pavement
+      const q = { x: c.x, z: c.z }, a = out[i - 1] || o, b = L[i + 1], r = c.s.w / 2 + 1.4;
+      if (!car && c.s.street) for (const sd of [1, -1]) { const x = c.x - c.s.uz * r * sd, z = c.z + c.s.ux * r * sd; if (W.clearAt(x, z, 1.2) && !W.onStreet(x, z) && see(a.x, a.z, x, z) && (!b || see(x, z, b.x, b.z))) { q.x = x; q.z = z; break; } }
+      out.push(q);
+    });
+    return out;
+  }
   function startRace(o) {
     stopRace();
     const ride = save.equip.ride, mode = ride ? W.ride().mode : 'foot';
@@ -1356,7 +1367,11 @@ function mount(root, opts) {
     const cps = [];
     let px = o.x, pz = o.z;
     const step = o.ride === 'drive' ? [90, 170] : [50, 110];
-    for (let i = 0; i < o.n; i++) {
+    // along the streets, each checkpoint in plain sight of the one before (toxic round 3, M3); the old throw of the dice only
+    // while the streets aren't known yet
+    const laid = raceAlong(o, step, mode === 'drive');
+    if (laid.length > 1) cps.push(...laid);
+    else for (let i = 0; i < o.n; i++) {
       const ok = (x, z, sg) => (o.ride !== 'drive' || sg.car) && cps.every(c => Math.hypot(c.x - x, c.z - z) > 45) && Math.hypot(o.x - x, o.z - z) > 30 * Math.min(i, 2);
       let s = null;
       if (o.hill) { // uphill race: of a dozen candidates, the highest one
@@ -2651,6 +2666,108 @@ function mount(root, opts) {
     }
     rt.goalDirty = true;
   }
+  // ------------------------------------------------------------------ the way (toxic round 3, M3 + M7)
+  // Which goal is active comes from currentGoal (rt.goal); this finds the way to it over the streets (cft-streets.js net,
+  // W.wayStep), a millisecond a frame, and says where the arrow points (aim), how far it really is (left) and the line for the maps
+  // (map). No way (yet), up on a roof, in the air, or the goal in plain sight: straight at it, as before.
+  G.way = (() => {
+    const T = D.TUNE.way, Y = { line: null, len: 0, to: null, rest: null, car: false, i: 0, k: 1, at: null, off: 0, straight: true, left: 0, aim: null, ms: 0, onNew: null, asked: -99, found: 0 };
+    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, foeT = -99, foes = false;
+    const now = () => performance.now() / 1000, D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), news = () => { if (Y.onNew) Y.onNew(); };
+    const drop = () => { const had = Y.line; Y.line = Y.to = Y.rest = Y.at = null; if (had) news(); };
+    function ask(g, car) {
+      const net = W.wayNet(), p = P(); if (!net || !net.version) return;
+      const a = { x: p.x, z: p.z }; let b = { x: g.x, z: g.z }, rest = null;
+      if (!W.wayHas(b.x, b.z) || !net.near(b.x, b.z, 90, car, 1).length) {   // beyond the loaded city: to the last street on this side of it
+        const L = D2(a, b); let q = null;
+        for (let d = Math.min(L - 50, 1000); d > 120; d -= 50) { const x = a.x + (b.x - a.x) * d / L, z = a.z + (b.z - a.z) * d / L; if (W.wayHas(x, z) && net.near(x, z, 60, car, 1).length) { q = { x, z }; break; } }
+        if (!q) return; rest = b; b = q;
+      }
+      Y.asked = now(); version = net.version;
+      jobTo = { g: { x: g.x, z: g.z, label: g.label }, a, b, rest, car, t: 0, slow: 0, n: 0 };
+      job = net.find(a, b, { car, R: rest ? 60 : 90, wall: W.houseBetween, dir: car && Math.abs(W.player.speed) > 3 ? { x: -Math.sin(W.player.heading), z: -Math.cos(W.player.heading) } : null });
+    }
+    function done(r) {
+      const J = jobTo; job = null; Y.last = { ms: J.t, slow: J.slow, frames: J.n, seen: r ? r.seen : 0, len: r ? Math.round(r.len) : 0, air: Math.round(D2(J.a, J.b)) };
+      if (!r) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }
+      const line = CFTStreets.wayLine(r.pts, { from: J.a, foot: !J.car, clear: (x, z) => W.clearAt(x, z, 0.4) }), e = line[line.length - 1];
+      if (!J.rest && D2(e, J.g) > 1) line.push({ x: J.g.x, z: J.g.z });
+      let len = 0; for (let i = 1; i < line.length; i++) len += D2(line[i - 1], line[i]);
+      const air = D2(J.a, J.b);
+      if (!J.rest && air < 150 && len > air * 3.5 + 40) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // round the whole block to a yard next door: just point at it
+      Object.assign(Y, { line, len, to: J.g, rest: J.rest, car: J.car, i: 0, k: 1, at: null }); Y.found++; failed = null; follow(); news();
+    }
+    // where you are on the line, how far is left, which corner is next
+    function follow() {
+      const p = P(), L = Y.line; let b = null, bs = 1e9, run = 0; const was = Y.at ? Y.at.run : 0;
+      for (let i = 0; i + 1 < L.length; i++) {
+        const a = L[i], c = L[i + 1], l = D2(a, c) || 1e-3, t = clamp(((p.x - a.x) * (c.x - a.x) + (p.z - a.z) * (c.z - a.z)) / l / l, 0, 1), x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t, off = Math.hypot(x - p.x, z - p.z), s = off + 0.03 * Math.abs(run + t * l - was);
+        if (s < bs) { bs = s; b = { x, z, i, run: run + t * l, off }; } run += l;
+      }
+      Y.at = b; Y.off = b.off;
+      const pass = Y.car ? T.passCar + Math.abs(W.player.speed || 0) * T.passSpeed : T.pass;
+      if (b.i + 1 < Y.k - 1) Y.k = b.i + 1;   // you went back
+      Y.k = Math.max(Y.k, b.i + 1); while (Y.k < L.length - 1 && D2(p, L[Y.k]) < pass) Y.k++;
+      Y.left = (b.off > 6 ? b.off : 0) + Y.len - b.run + (Y.rest ? D2(L[L.length - 1], Y.rest) : 0);
+    }
+    function look(g) {
+      const p = P(), car = W.ride().mode === 'drive', t = now(), d = D2(p, g), net = W.wayNet && W.wayNet();
+      const same = Y.to && D2(Y.to, g) < 6 && Y.car === car, moving = Y.to && Y.to.label === g.label && D2(Y.to, g) < 60 && Y.car === car;
+      if (Y.to && !same && !moving) { drop(); seen = 0; }
+      const h = !car && p.y > W.groundAt(p.x, p.z) + 4 && (!W.player.grounded || !!W.player.climb || W.roofAt(p.x, p.z) != null);
+      highT = clamp(highT + (h ? 0.1 : -0.1), 0, 0.6);
+      const high = highT > 0.3;
+      if (Y.line) follow();
+      if (!job && !high && d > T.near && net) {
+        const gap = t - Y.asked > T.again, fresh = net.version !== version;
+        if (!Y.line) { if (!failed || D2(failed.g, g) > 6 || (gap && (fresh || D2(failed, p) > 40) && t - Y.asked > 4)) ask(g, car); }
+        else if (gap && (!same || Y.off > T.off || (Y.off > 8 && W.houseBetween(p.x, p.z, Y.at.x, Y.at.z) > 2) || (Y.rest && fresh && t - Y.asked > 3) || (Y.rest && Y.len - Y.at.run < 200 && t - Y.asked > 5))) ask(g, car);
+      }
+      const L = d || 1, back = Math.min(2.5, d / 2), inSight = d < (rt.race ? 180 : car ? T.sightCar : T.sight) && !W.houseBetween(p.x, p.z, g.x + (p.x - g.x) / L * back, g.z + (p.z - g.z) / L * back) && !(Y.line && Y.left > d * 2.2 + 20);
+      if (inSight) seen = t;
+      Y.sight = t - seen < 0.8;
+      Y.straight = !Y.line || high || d < T.near || Y.sight;
+      if (Y.straight) Y.left = d;
+      Y.aim = Y.straight || Y.k >= Y.line.length ? { x: g.x, z: g.z } : Y.line[Y.k];
+    }
+    // M7: the arrow and the pin step aside while figments fight you or you are building; not in a race or a chase, and not when
+    // the figment itself is where you should go and it isn't here yet
+    function aside(g) {
+      const p = P(), F = G.fun, C = G.camp, t = rt.t; let hit = false, own = null;
+      if (F && W.ride().mode !== 'drive' && !(C && C.calmBefore && C.calmBefore())) {
+        for (const m of F.monsters) { if (m.dead) continue; const d = D2(m, p), mad = m.mad > t || m.wind > 0 || m.mv; if (d < (foes || mad ? T.fightOut : T.fight)) hit = true; if (g && D2(m, g) < 3) own = d; }
+        for (const m of (C && C.megas) || []) { if (m.dead) continue; const d = D2(m, p); if (d < T.megaOut) hit = true; if (g && D2(m, g) < 6) own = d - m.r; }
+      }
+      foes = hit; if (hit) foeT = t; if (foeT > t) foeT = -99;
+      Y.fight = t - foeT < T.back && !rt.race && !rt.chase && !(own != null && own > 11);
+      Y.build = !!(G.build && G.build.on && G.build.on()); if (Y.build) buildT = t; if (buildT > t) buildT = -99;
+      Y.hide = Y.fight || t - buildT < T.back;
+    }
+    let buildT = -99;
+    Y.tick = function (dt) {
+      const t0 = performance.now(), g = rt.goal; tickT -= dt;
+      if (!g) { job = null; failed = null; if (Y.to) drop(); Y.aim = null; }
+      if (tickT <= 0) { tickT = 0.1; aside(g); if (g) look(g); }
+      if (job) {
+        const a = performance.now(); let r = null; do r = job.next(); while (!r.done && performance.now() - a < T.frameMs);
+        const ms = performance.now() - a; jobTo.t += ms; jobTo.n++; jobTo.slow = Math.max(jobTo.slow, ms);
+        if (r.done) done(r.value);
+      } else if (W.wayStep) W.wayStep(T.frameMs);
+      Y.ms = performance.now() - t0; if (Y.onMs) Y.onMs(Y.ms);
+      if (g) g.d = Y.aim ? Y.left : D2(g, P());
+    };
+    // the line for the maps: from you to the goal, a race's checkpoints one after the other
+    Y.map = function () {
+      const g = rt.goal, p = P(); if (!g) return null;
+      let pts = null, rest = null;
+      if (Y.line && Y.at && !(Y.sight && D2(p, g) < 40)) { pts = Y.line.slice(Y.at.i + 1); if (Y.off > 3) pts.unshift({ x: Y.at.x, z: Y.at.z }); if (Y.off < T.off) pts.unshift({ x: p.x, z: p.z }); rest = Y.rest; }
+      else if (Y.sight) pts = [{ x: p.x, z: p.z }, { x: g.x, z: g.z }];
+      if (!pts) return null;
+      if (rt.race) pts = pts.concat(rt.race.cps.slice(rt.race.i + 1));
+      return { pts, rest, color: g.mark ? '#ff3d8b' : '#6b4eff' };
+    };
+    return Y;
+  })();
   // The mission arrow (2026-12-16, the user: "make the arrow more 3d"; before: one flat quad): a solid glassy arrow, a round
   // gold shaft with ring ridges and a blue cone, lit from above with a hot rim, light running up it towards the tip. It is
   // drawn over the city (no depth test), so its two convex halves are sorted by hand: the one further away first. The nose
@@ -2686,20 +2803,20 @@ function mount(root, opts) {
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
     a.visible = !!g;
     if (!g) return;
-    const push = 0.5 + 0.5 * Math.sin(rt.t * 4), yaw = Math.atan2(-(g.x - p.x), -(g.z - p.z)), fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // it nudges forward: "this way"
+    const to = G.way.aim || g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * 0.2;   // the next corner, turning over smoothly
+    const push = 0.5 + 0.5 * Math.sin(rt.t * 4), yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // it nudges forward: "this way"
     a.position.set(p.x + fx * push * 0.16, p.y + (W.ride().mode === 'drive' ? 3.3 : 1.05 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 2) * 0.04, p.z + fz * push * 0.16);
     const c = W.camera.position, dx = a.position.x - c.x, dy = a.position.y - c.y, dz = a.position.z - c.z, L = Math.hypot(dx, dy, dz) || 1;
     const away = (dx * fx + dz * fz) / L;   // 1 = points away from the camera, -1 = at it
     u.tilt += (away * 0.62 - u.tilt) * 0.15;
     a.rotation.set(u.tilt, yaw, Math.sin(rt.t * 2.3) * 0.05);
     // 2026-12-24: about the same size on screen wherever the camera is (it filled half the picture up close), and gone while you aim
-    u.k = (u.k == null ? 1 : u.k) + ((W.aiming ? 0 : 1) - (u.k == null ? 1 : u.k)) * 0.2;
+    u.k = (u.k == null ? 1 : u.k) + ((W.aiming || G.way.hide ? 0 : 1) - (u.k == null ? 1 : u.k)) * 0.2;
     const s = ((W.ride().mode === 'drive' ? 0.72 : 0.5) + 0.04 * push) * Math.min(1, L / (W.ride().mode === 'drive' ? 7 : 5)) * u.k;
-    if (u.k < 0.03) { a.visible = false; g.d = Math.hypot(g.x - p.x, g.z - p.z); return; }
+    if (u.k < 0.03) { a.visible = false; return; }
      a.scale.set(s * (1.03 - 0.06 * push), s * (1.03 - 0.06 * push), s);
     const near = away * Math.cos(u.tilt) + dy / L * Math.sin(u.tilt) < 0;   // the head is the nearer half
     u.shaft.renderOrder = near ? 10 : 11; u.head.renderOrder = near ? 11 : 10;
-    g.d = Math.hypot(g.x - p.x, g.z - p.z);
   }
   function currentGoal() {
     if (rt.race) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1), e: '🏁' } : null; }
@@ -2808,6 +2925,7 @@ function mount(root, opts) {
     if (rt.goalT <= 0 || rt.goalDirty) { const past = 0.25 - rt.goalT; rt.goalT = 0.25; rt.goalDirty = false; goalTick(past); }
     if (rt.beam) { rt.beam.visible = !!rt.goal && !rt.race && !W.cine; if (rt.goal) rt.beam.position.set(rt.goal.x, W.groundAt(rt.goal.x, rt.goal.z), rt.goal.z); }
     holoT.value = rt.t;
+    G.way.tick(dt);
     updateArrow();
     if (W.cine && rt.arrow) rt.arrow.visible = false;   // a mission cut-scene: no beam or arrow in the shot
     if (rt.flag) rt.flag.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;

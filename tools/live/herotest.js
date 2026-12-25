@@ -247,6 +247,28 @@ window.__heroOut = []; window.__heroDone = false;
     while ((s.hero.gifts || 0) === g0 && tries++ < 6) { sim(60); H.test.fan(true); for (let i = 0; i < 40 && (s.hero.gifts || 0) === g0; i++) sim(4); }
     ok((s.hero.gifts || 0) > g0, 'an admirer brought a present (gear: ' + ((s.rpg.loot[s.rpg.loot.length - 1] || {}).n || '?') + (s.rpg.loot.length > loot0 ? '' : ', bag was full') + ')');
 
+    // ---------- the way over the streets, races in plain sight, arrow and pin aside in a fight and while building (toxic round 3, M3 + M7)
+    { const T = D.TUNE.way, Y = G.way, p = W.player.pos, m = G.marks(), was = Object.assign({}, W.player.pos), track = s.track, q = W.nearestWalk(p.x, p.z, 100, true) || p, idle = window.CFT_TEST && window.CFT_TEST.idle;
+      W.teleport(q.x, q.z); let slow = 0, n = 0; while (!W.wayStep(3) && n++ < 3000);
+      const net = W.wayNet(), D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      let t = null; for (let i = 0; i < 40 && !t; i++) { const c = W.randomWalkSpot(p.x, p.z, 200, 320, (x, z, sg) => sg.car); if (c && W.houseBetween(p.x, p.z, c.x, c.z) > 20) t = c; }
+      Y.onMs = v => { n++; if (v > 2) slow++; }; n = 0; s.track = null; if (t) G.markAt(t.x, t.z); for (let i = 0; i < 40 && !Y.line; i++) sim(3);
+      const L = Y.line || [], g = G.rt.goal, mid = L.slice(1, -1).filter(v => net.near(v.x, v.z, 14, false, 1).length).length;
+      ok(L.length > 2 && mid === L.length - 2 && !Y.straight && g.d >= D2(p, g) - 1 && Math.abs(g.d - Y.left) < 1, 'behind the houses: the way follows the streets round ' + (L.length - 2) + ' corners, ' + Math.round(g ? g.d : 0) + ' m on the card, ' + Math.round(g ? D2(p, g) : 0) + ' m through the air');
+      ok(L.length > 2 && Y.aim && D2(Y.aim, g) > 1 && Y.map() && Y.map().pts.length > 2, 'the arrow shows the next corner and the maps get the line');
+      if (Y.line) { const k = Y.line[Y.line.length - 2]; W.teleport(k.x, k.z); sim(20); ok(m.nav == null || Y.straight || Y.aim && D2(Y.aim, g) < 40, 'near the end it points at the goal' + (m.nav == null ? ' (you are there)' : '')); }
+      ok(slow <= Math.max(1, n * 0.02), 'looking for the way: ' + slow + ' of ' + n + ' frames over 2 ms');
+      m.list.length = 0; m.nav = null; W.teleport(q.x, q.z);
+      let hid = 0, all = 0, few = 0; for (let i = 0; i < 12; i++) { const a = W.randomWalkSpot(p.x, p.z, 0, 150, (x, z, sg) => sg.car && sg.w >= 7); if (!a) continue; const c = net.course(a.x, a.z, { n: 3, min: 50, max: 110, see: (x, z, u, v) => !W.houseBetween(x, z, u, v), ok: (x, z) => W.clearAt(x, z, 1.6) }); if (c.length < 2) few++; let f = a; for (const v of c) { all++; if (W.houseBetween(f.x, f.z, v.x, v.z)) hid++; f = v; } }
+      ok(all > 20 && !hid && few < 3, 'race checkpoints: each in sight of the one before (' + hid + ' of ' + all + ' hidden, ' + few + ' of 12 without a course)');
+      // aside
+      for (const x of F.monsters.slice()) { x.dead = true; W.removeObj(x.obj); } F.monsters.length = 0; sim(150);
+      G.markAt(p.x + 60, p.z + 10); sim(30); const pin = () => [...document.querySelectorAll('.cft-blip.goal')].some(x => !x.hidden), before = [G.rt.arrow.visible, pin()];
+      const foe = F.spawnMonster('slime', p.x + 6, p.z + 2); sim(40); const during = [G.rt.arrow.visible, pin()];
+      foe.dead = true; F.monsters.splice(F.monsters.indexOf(foe), 1); W.removeObj(foe.obj); sim(60); const soon = pin(); sim(110); const after = [G.rt.arrow.visible, pin()];
+      ok(before.every(Boolean) && !during.some(Boolean) && !soon && after.every(Boolean), 'a fight: the arrow and the pin step aside and are back after 2 s (' + JSON.stringify([before, during, soon, after]) + ')');
+      if (G.build && G.build.toggle) { G.build.toggle(true); sim(30); const b = [G.rt.arrow.visible, pin()], on = G.build.on(); G.build.toggle(false); sim(170); ok(on && !b.some(Boolean) && pin(), 'building: gone while the cards are open, back after'); }
+      Y.onMs = null; m.list.length = 0; m.nav = null; s.track = track; W.teleport(was.x, was.z); G.rt.goalDirty = true; sim(5); }
     // ---------- GTA mission blips
     G.rt.actorTimer = 0; G.rt.goalT = 0; sim(12);
     const spots = [...(G.rt.spots || new Map()).values()].filter(x => x.open && x.open.length);

@@ -413,6 +413,14 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 
 **People and their plan:** `rt.spots` entries carry `x, z` = where the person really stands and `px, pz` = the planned place (`updateActors`); point at `x, z` only.
 
+**The way** (`G.way`, toxic round 3, knobs `D.TUNE.way`): `currentGoal` says where, `G.way` how to get there. Every frame `G.way.tick`
+gives `frameMs` to `W.wayStep` (laying the streets into the net) or to a running search; ten times a second it follows the line. It
+gives `aim` (the next corner, or the goal itself when it is near, in plain sight, you are up on a roof or in the air, or there is
+no way), `left` (= `rt.goal.d`, the metres on the card and the pin: over the streets), `map()` (the line for both maps; dashed beyond the loaded
+city) and `hide` (figments fight you or you are building, + `back` s; never in a race or chase, nor when the figment is the goal and
+still away). A new way is looked for with a new goal, on or off a car's wheel, or `off` m from the line; nothing is said about leaving it.
+Races: `raceAlong` lays the checkpoints with the net's `course`; the old random spots are only the fallback.
+
 **Goal arrow** (`currentGoal` ~L2116): race checkpoint → chase target → tracked active mission `stepGoal` → `rt.pinGoal` (cleared within 10 m) → nearest giver with an open mission.
 
 **A goal never gets lost** (2026-12-25): `goalTick` sets `rt.goal`; a followed step with a place (`G.needsPlace`) and no goal for `D.TUNE.goal.again` s goes through `placeAgain`. `keepPickups` (every 0.5 s) puts a book or coffee down when none lies around and brings mission things back; `openSpot` is ground that always exists; `stickPlace` / `nearGiver` keep the same shop / person (another person at most every `D.TUNE.goal.swap` s).
