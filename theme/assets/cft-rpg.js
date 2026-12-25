@@ -111,7 +111,7 @@ function attach(G, api) {
   // magic affixes like Diablo's ("Sturdy Puffer Coat of the Sprinter"), a colour that shows how rare it is.
   function makeGear(q, il, slot, o) {
     const r = st(), id = 'L' + (r.n++), k = X.QUALITY[q].k, list = X.GEAR[slot];
-    const b = (o.base && list.find(x => x.id === o.base)) || pick(list);
+    const b = (o.base && list.find(x => x.id === o.base)) || pick(slot === 'weapon' ? list.filter(x => (D.ITEMS[x.id].req || {}).lvl <= G.level()) : list);   // weapons keep to the ladder (D.ARSENAL)
     const it = { id, slot, base: b.id, q, il, st: {}, px: null, col: pick(X.GEAR_COLS[q]), e: b.e };
     if (slot === 'weapon') { const w = D.ITEMS[b.id].weapon; it.dmg = +(w.dmg * (0.85 + il * 0.05) * [1, 1, 1.15, 1.35, 1.6, 2][q]).toFixed(2); it.e = D.ITEMS[b.id].e; }
     else {

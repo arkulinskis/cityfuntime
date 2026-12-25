@@ -340,6 +340,10 @@ function mount(root, opts) {
     if (isNew && setDone(set.id)) { U.banner('🎴 Set complete!', set.n + ' · ' + set.bonusText, 'level'); log('Completed sticker set ' + set.n, '🎴'); G.sfx.done(); }
     return s;
   }
+  function giveGear(id) {   // somebody hands you something to wear: it goes straight on, what was there goes to the wardrobe
+    const it = D.ITEMS[id], was = wornIn(it.slot); save.owned[id] = true; wearShop(id);
+    log('Got the ' + it.n, it.e); return () => U.banner(it.e + ' ' + it.n + '!', U.itemLine(it) + (was && was.id !== id ? ' · ' + was.n + ' went to your wardrobe' : ''), 'done');
+  }
   G.addSticker = addSticker; G.giveSticker = giveSticker; G.addMoney = addMoney; G.addXp = addXp; G.addStat = addStat; G.addHappy = addHappy; G.addEnergy = addEnergy;
   G.addRel = addRel; G.giveItem = giveItem; G.makeFriend = makeFriend; G.has = has; G.owned = owned; G.isFriend = isFriend; G.setDone = setDone;
   function applyReward(r, title) {
@@ -696,8 +700,10 @@ function mount(root, opts) {
     ms.st++;
     ms.deadline = null;
     G.sfx.pick();
-    if (step.get) { if (step.get.energy) addEnergy(step.get.energy); if (step.get.money) addMoney(step.get.money); }
+    let shown = null;   // it's yours before the scene (a reload can't lose it), the banner comes after
+    if (step.get) { if (step.get.energy) addEnergy(step.get.energy); if (step.get.money) addMoney(step.get.money); if (step.get.gear) shown = giveGear(step.get.gear); }
     if (step.say && !quiet) await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null });
+    if (shown) shown();
     if (ms.st >= m.steps.length) return completeMission(id);
     U.feed('✅', G.text(step.text || 'Step done', { place: ms.tg && ms.tg.name, n: '' }));
     beginStep(id);
@@ -753,7 +759,8 @@ function mount(root, opts) {
     try {
       if (step.do === 'choice') { if (G.story) await G.story.choice(id, step, place); }
       else if (step.do === 'talk') {
-        const ok = await U.dialog({ who: step.who, lines: (step.say || []).map(l => G.text(l, { place })), ask: step.ask ? {
+        // without a question it plays like every other mission scene, voice and all (2026-12-25: these were silent)
+        const ok = !step.ask && step.say ? (await sayLines({ who: step.who || m.giver, raw: step.say, ctx: { place }, kind: 'say', m: MISSION[id] ? m : null, actor: G.actorOf(step.who || m.giver, 14) }), true) : await U.dialog({ who: step.who, lines: (step.say || []).map(l => G.text(l, { place })), ask: step.ask ? {
           q: G.text(step.ask.q), opts: step.ask.opts.map(o => ({ t: G.text(o[0]), need: o[1], reply: G.text(o[2], { place }), good: o[3] })) } : null });
         if (step.ask && !ok) { addRel(step.who, -2); return; }
         if (step.who && D.CAST[step.who]) addRel(step.who, 3);
@@ -970,6 +977,7 @@ function mount(root, opts) {
       case 'fires_out': return G.camp ? goalAt(nearestOf('fire', G.camp.fires, self), 'a fire', '🔥') : null;
       case 'megas': return G.camp ? goalAt(nearestOf('mega', G.camp.megas.filter(m => !m.dead), self), 'a MEGA figment', '🦖') : null;
       case 'secrets': { const got = (save.camp && save.camp.secrets) || {}; return G.camp ? goalAt(nearestOf('secret', (G.camp.spots || []).filter(q => !got[q.id]), self), 'a secret', '✨') : null; }
+      case 'magnetpicks': return G.magnet() ? goalAt(nearestOf('pick', rt.pickups.filter(q => !q.dead && !q.mission), self), 'something to pull in', '🧲') : null;
       case 'views': return G.wild && G.wild.unseen ? goalAt(nearestOf('view', G.wild.unseen(), self), 'a rooftop antenna', '📡') : null;
       case 'dex': return G.chaos ? goalAt(nearestOf('dex', G.chaos.unsnapped(), self), 'a creature to photograph', '📸') : null;
       case 'hoops': return G.chaos ? goalAt(nearestOf('hoop', G.chaos.hoops, self), 'a sky hoop', '⭕') : null;
@@ -1204,6 +1212,7 @@ function mount(root, opts) {
     rt.pickups.push(k);
     return k;
   }
+  G.spawnPickup = spawnPickup;
   function removePickup(k) { W.scene.remove(k.mesh); if (k.beam) W.scene.remove(k.beam); }
   function spawnMissionPickups(id) {
     const ms = save.m[id], step = curStep(id);
@@ -1225,6 +1234,8 @@ function mount(root, opts) {
     for (let i = 0; i < PICK_W.length; i++) { if (r < w[i]) return PICK_W[i]; r -= w[i]; }
     return 'coin';
   }
+  // the magnet (2026-12-25): the strongest one you wear, in metres (0 = none)
+  G.magnet = () => { let m = 0; for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.magnet > m) m = it.magnet; } return m; };
   let pickTimer = 0;
   function managePickups(dt) {
     const p = P();
@@ -1240,7 +1251,7 @@ function mount(root, opts) {
       }
     }
     const reach = save.equip.ride ? (W.ride().mode === 'drive' ? 3.2 : 2.2) : 1.6;
-    const tt = rt.t;
+    const tt = rt.t, mag = G.magnet();
     for (let i = rt.pickups.length - 1; i >= 0; i--) {
       const k = rt.pickups[i];
       if (k.dead) {
@@ -1251,7 +1262,15 @@ function mount(root, opts) {
       }
       k.mesh.rotation.y = tt * 2.6 + k.phase;
       k.mesh.position.y = k.gy + 1.15 + Math.sin(tt * 3 + k.phase) * 0.14;
-      if (Math.hypot(k.x - p.x, k.z - p.z) < reach && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) collect(k);
+      const far = Math.hypot(k.x - p.x, k.z - p.z);
+      if (mag && (far < (k.pull ? mag * 2.5 : mag) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
+        if (!k.pull) { k.pull = 0.0001; if (k.beam) { W.scene.remove(k.beam); k.beam = null; } }
+        k.pull += dt; const v = Math.min(far, (3 + k.pull * 26 + (W.player.speed || 0)) * dt);
+        if (far > 0.01) { k.x -= (k.x - p.x) / far * v; k.z -= (k.z - p.z) / far * v; }
+        k.gy += (p.y - k.gy) * Math.min(1, dt * 7);
+        k.mesh.position.x = k.x; k.mesh.position.z = k.z; k.mesh.rotation.y += k.pull * 14;
+      } else if (k.pull) { k.pull = 0; k.gy = W.surfaceAt(k.x, k.z); }   // you got away (a teleport, a rooftop): it drops where it is; a mission's thing never gives up
+      if (Math.hypot(k.x - p.x, k.z - p.z) < reach && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull) bump('magnetpicks'); collect(k); }
     }
   }
   function collect(k) {
@@ -1599,7 +1618,7 @@ function mount(root, opts) {
     const add = (k, v) => { if (v) f[k] = Math.round(((f[k] || 0) + v) * 100) / 100; };
     if (o.src === 'shop') {
       for (const k in it.stats || {}) add(k, it.stats[k]);
-      add('speed', (it.speed || 0) * 100);
+      add('speed', (it.speed || 0) * 100); add('magnet', it.magnet);
       if (it.weapon) add('bonk', it.weapon.dmg);
     } else {
       for (const k in it.st || {}) add(k, it.st[k]);

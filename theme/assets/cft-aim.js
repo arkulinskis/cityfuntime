@@ -490,7 +490,7 @@ function attach(G, api) {
 
   // shooters lying around town: a floating model of the real thing on a glowing ring, a beam you can see from afar
   function pickGunKind() {
-    const L = G.level(), s = save(), list = Object.keys(D.ITEMS).filter(id => { const it = D.ITEMS[id]; return it.type === 'gear' && isShooter(it.weapon) && !(it.req && it.req.lvl > L + 2); });
+    const L = G.level(), s = save(), list = Object.keys(D.ITEMS).filter(id => { const it = D.ITEMS[id]; return it.type === 'gear' && isShooter(it.weapon) && (s.owned[id] || !(it.req && it.req.lvl > L)); });   // the shops' ladder (D.ARSENAL) counts here too
     if (!list.length) return null;
     let tot = 0; const w = list.map(id => { const v = (s.owned[id] ? 1 : 3) / Math.sqrt(Math.max(10, D.ITEMS[id].p)); tot += v; return v; });
     let r = Math.random() * tot;

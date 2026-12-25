@@ -643,7 +643,7 @@ function create(G, root) {
   // Your live character in the middle (W.showOff), a slot per body part around it (D.WEAR_SLOTS) and three charms under it.
   // Tap a slot: everything that fits it, from shops and from loot, with what each would change. Every slot holds ONE thing
   // (G.wearShop / G.rpg.equip clear the other), so a cap and a helmet, or a shield and a camera, are a real choice.
-  const FX_LABEL = { fit: '💪', charm: '💬', smarts: '🧠', style: '🕶️', cred: '🔥', armour: '🛡️ armour', life: '❤️', speed: '% speed', block: '% block', bonk: '👊 bonk' };
+  const FX_LABEL = { fit: '💪', charm: '💬', smarts: '🧠', style: '🕶️', cred: '🔥', armour: '🛡️ armour', life: '❤️', speed: '% speed', block: '% block', bonk: '👊 bonk', magnet: '🧲 m' };
   function fxChips(f, base) {
     const out = [];
     for (const k of Object.keys(Object.assign({}, base, f))) {
@@ -1401,6 +1401,7 @@ function create(G, root) {
       '<div class="cft-sec"><h4>🛹 Rides</h4>' + (rides.length ? '<div class="cft-chips"><button type="button" class="cft-chipb ' + (!s.equip.ride ? 'on' : '') + '" data-act="ride" data-id="">🚶 On foot</button>' + rides.map(k => '<button type="button" class="cft-chipb ' + (s.equip.ride === k ? 'on' : '') + '" data-act="ride" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</button>').join('') + '</div>' : '<p class="muted">No rides yet. Skateboards are $120 at bike & board shops.</p>') + '</div>' +
       '<div class="cft-sec"><h4>👕 Clothes and gear</h4><div class="cft-li"><span>👕</span><div><b>' + gear + ' piece' + (gear === 1 ? '' : 's') + ' of gear</b><small>Clothes, shoes, weapons, shields and charms live in the Wardrobe: one thing per slot.</small></div><button type="button" class="cft-btn sm primary" data-act="wardrobe" data-id="">Open</button></div></div>';
   };
+  U.itemLine = itemLine;
   function itemLine(it) {
     const p = [];
     if (it.energy) p.push((it.energy > 0 ? '+' : '') + it.energy + ' ⚡');
@@ -1408,6 +1409,7 @@ function create(G, root) {
     if (it.rel) p.push('+' + it.rel + ' ❤️ as a gift');
     if (it.stats) for (const k in it.stats) p.push('+' + it.stats[k] + ' ' + D.STATS.find(s => s.id === k).e);
     if (it.speed) p.push('+' + Math.round(it.speed * 100) + '% speed');
+    if (it.magnet) p.push('🧲 Pulls in coins and pickups from ' + it.magnet + ' m');
     if (it.weapon) p.push('Bonk ' + it.weapon.dmg + ' · reach ' + it.weapon.reach + ' m' + (D.pathOf(it.weapon) ? ' · ' + D.pathIcon(D.pathOf(it.weapon), true) + (it.weapon.splash ? ' · splash ' + it.weapon.splash + ' m' : '') : it.weapon.ranged ? ' · ranged' : '') + (it.weapon.stun ? ' · stuns' : ''));
     if (it.fortune) p.push('Something will happen. Probably');
     if (it.radar) p.push(it.radar > 1 ? 'Map shows blocks + shops' : 'Map shows shops');
@@ -1752,9 +1754,11 @@ function create(G, root) {
   U.shopPanel = function (pl) {
     const k = D.KINDS[pl.kind];
     const draw = ov => {
-      const s = save();
-      ov.el.querySelector('[data-items]').innerHTML = k.sells.map(id => {
-        const it = D.ITEMS[id], why = G.canBuy(id), price = G.priceOf(id);
+      const s = save(), L = G.level(), lock = id => { const r = D.ITEMS[id].req; return D.ITEMS[id].weapon && r && r.lvl > L && !G.owned(id) ? r.lvl : 0; };   // above your level: on show, not for sale yet (D.ARSENAL)
+      const later = k.sells.filter(lock).sort((a, b) => lock(a) - lock(b)), first = later[0];
+      ov.el.querySelector('[data-items]').innerHTML = k.sells.filter(id => !lock(id)).concat(later).map(id => {
+        const it = D.ITEMS[id], why = G.canBuy(id), price = G.priceOf(id), lk = lock(id);
+        if (lk) return (id === first ? '<p class="cft-later">🔒 For later. You are level ' + L + '.</p>' : '') + '<div class="cft-li lock"><span>' + it.e + '</span><div><b>' + esc(it.n) + ' · ' + G.fmt$(price) + '</b><small>' + itemLine(it) + '</small></div><button type="button" class="cft-btn sm" data-buy="' + id + '" disabled>🔒 Level ' + lk + '</button></div>';
         const free = G.isFriend('rosa') && (pl.kind === 'bakery' || pl.kind === 'cafe') && (it.type === 'food' || it.type === 'snack');
         return '<div class="cft-li"><span>' + it.e + '</span><div><b>' + esc(it.n) + '</b><small>' + itemLine(it) + '</small></div><button type="button" class="cft-btn sm ' + (why ? '' : 'primary') + '" data-buy="' + id + '" ' + (why && why !== 'Not enough money' ? 'disabled' : '') + ' title="' + esc(why || '') + '">' +
           (why && why !== 'Not enough money' ? esc(why) : free ? 'Free 💕' : price ? G.fmt$(price) : 'Free') + '</button></div>';

@@ -76,7 +76,7 @@ D.KINDS = {
   stadium: { e: '🏟️', n: 'Stadium', fake: ['City Stadium'], sells: ['game'] },
   landmark: { e: '🗽', n: 'Landmark', fake: ['The Old Clock Tower', 'Lookout Point'], sells: [] },
   music: { e: '🎸', n: 'Music shop', fake: ['Strings Attached', 'Vinyl Countdown'], sells: ['guitar', 'records'] },
-  jewelry: { e: '💍', n: 'Jeweller', fake: ['Carats & Co.', 'Sparkle Lane'], sells: ['ring', 'necklace', 'watch'] },
+  jewelry: { e: '💍', n: 'Jeweller', fake: ['Carats & Co.', 'Sparkle Lane'], sells: ['ring', 'necklace', 'watch', 'magnetwatch'] },
   toys: { e: '🧸', n: 'Toy shop', fake: ['Toy Box', 'Fun Factory'], sells: ['toy', 'kite', 'plushie'] },
   pet: { e: '🐾', n: 'Pet shop', fake: ['Paws & Claws', 'The Barkery'], sells: ['dog', 'cat', 'treats'] },
   furniture: { e: '🛋️', n: 'Furniture', fake: ['Sofa So Good', 'Nest & Co.'], sells: ['plant_home', 'sofa', 'tv', 'bed', 'art', 'crib', 'aquarium', 'piano', 'hottub'] },
@@ -1549,12 +1549,15 @@ D.WEAR_SLOTS = [
   { id: 'feet', n: 'Feet', e: '👟', side: 'L', hint: 'Fast shop sneakers, or tougher loot boots.' },
   { id: 'weapon', n: 'Main hand', e: '✊', side: 'R', hint: 'Something to bonk figments with. Joke shops, bakeries, loot.' },
   { id: 'hand', n: 'Free hand', e: '🛡️', side: 'R', hint: 'A shield blocks better; a camera makes you smarter and cooler.' },
-  { id: 'wrist', n: 'Wrist', e: '⌚', side: 'R', hint: 'A fitness band or a gold watch.' },
+  { id: 'wrist', n: 'Wrist', e: '⌚', side: 'R', hint: 'A fitness band, a gold watch, or Jay\'s magnet watch 🧲.' },
   { id: 'pocket', n: 'Pocket', e: '📱', side: 'R', hint: 'Your phone. Better phones show more on the map.' },
 ];
 Object.assign(D.ITEMS, {
   snapback: { n: 'Snapback cap', e: '🧢', p: 30, type: 'gear', slot: 'head', stats: { style: 2 } },
   sunnies: { n: 'Sunglasses', e: '🕶️', p: 55, type: 'gear', slot: 'face', stats: { style: 3 } },
+  // magnet: metres. Coins and everything else you can pick up fly to you from that far (G.magnet, cft-game.js managePickups).
+  // Any gear can have it; the best one you wear counts. This one is Jay's: the mission s-magnet hands it over, it's never sold.
+  magnetwatch: { n: 'Magnet watch', e: '🧲', p: 600, type: 'gear', slot: 'wrist', magnet: 10, stats: { cred: 1 }, req: { m: 's-magnet' } },
   fitband: { n: 'Fitness band', e: '⌚', p: 120, type: 'gear', slot: 'wrist', stats: { fit: 2 }, speed: 0.03 },
 });
 D.TIPS.push('One thing per slot: phone → Wardrobe (or I) shows your character with every slot. A helmet or a cap? A shield or a camera? Your call.');
@@ -1747,6 +1750,16 @@ D.FOES = {
   bulkShare: 0.4,        // how many come in another size
 };
 for (const [k, l] of D.FOES.ladder) D.MONSTERS[k].lvl = l;
+// ---- the weapon ladder (2026-12-25, the user: "gate some weapons based on level, like you gate monsters today, so they appear
+// in the shops but can't be bought yet"). [weapon, level] -> D.ITEMS[k].req.lvl (Admin > Balance > Weapons). Shops show a
+// locked one with its level (U.shopPanel), loot and shooters lying around town keep to it too (cft-rpg.js makeGear,
+// cft-aim.js). What you already own stays yours.
+D.ARSENAL = [['w_baguette', 1], ['w_chicken', 1], ['w_pillow', 1], ['w_straw', 1], ['w_noodle', 1], ['w_selfie', 1], ['w_fish', 3], ['w_balloon', 4],
+  ['w_plunger', 5], ['w_pan', 7], ['w_boomerang', 8], ['w_rake', 10], ['w_yoyo', 12], ['w_whoopee', 14], ['w_confetti', 16], ['w_tether', 18],
+  ['w_tshirt', 21], ['w_blower', 25], ['w_bubble', 30], ['w_chickenl', 35], ['w_potato', 42], ['w_guitar', 50], ['w_mustard', 60], ['w_gnome', 75]];
+for (const [k, l] of D.ARSENAL) D.ITEMS[k].req = Object.assign({}, D.ITEMS[k].req, { lvl: l });
+D.TIPS.push('Shops show weapons you can\'t buy yet, with the level they open at. The Gnome bazooka waits for level 75. It is patient. It is a gnome.',
+  'Jay is building something that pulls coins out of the street and into your pocket 🧲. He hangs out at the tech shop.');
 // what each of the new ones mutters (the others use D.MONSTER_LINES)
 D.KIND_LINES = {
   pothole: ['Seven thousand hubcaps.', 'Your suspension smells lovely.', 'They filled me in once. ONCE.', 'Report me. Go on. Report me.'],
@@ -1854,6 +1867,18 @@ D.CHAOS = {
   TUBE_COLS: [0xff5c8a, 0xffc21f, 0x35e06a, 0x38bdf8, 0x9b5cf6, 0xff8a3d, 0xe8453c],
   PINATA_COLS: [0xff5c8a, 0xffc21f, 0x35e06a, 0x38bdf8, 0x9b5cf6],
 };
+
+// The first gear with a magnet (2026-12-25): the watch is handed over in the middle, so the last step is playing with it
+S('s-magnet', 'Animal Magnetism', 'jay', 'tech', { m: ['c4-jay'] }, ['Jay: Okay, question. In every game ever made, you walk past a coin and it flies into your pocket. In real life I have to bend down. Like a farmer.',
+  'Jay: So I built a loot magnet. Version one is stuck to a bus. It is a very nice bus. I wave when it goes by.',
+  'Jay: Version two goes in a watch, and I am four parts short. They fell off version one. Follow the bus route. Figuratively.'],
+  [{ do: 'collect', what: 'part', n: 4, near: 'here', text: 'Find 4 magnet parts ⚙️' },
+    { do: 'talk', who: 'jay', at: 'tech', text: 'Bring the parts to Jay', get: { gear: 'magnetwatch' }, say: ['Jay: Perfect. Hold out your arm. Click. Now, do not hug a refrigerator. I cannot stress this enough.',
+      'Jay: Coins, coffee, gems, whatever is lying around: get close, and it comes to you. Go for a walk. Look casual.'] },
+    { do: 'count', key: 'magnetpicks', n: 8, text: 'Walk near things and let the watch pull in 8 of them 🧲' }],
+  ['Jay: It works! Everybody said I would never attract anything. Who is laughing now? Still everybody. But I have coins.',
+    'Jay: Funny thing, though. I wore it all week, and I stopped chasing stuff. I just got close and paid attention. It turns out most good things come to you like that. People, too.',
+    'Jay: Anyway. Keep the watch. If a bus follows you home, that one is mine.'], { money: 120, xp: 320, stats: { cred: 1 }, rel: { jay: 12 } });
 
 // Missions for the chaos update (givers who already know you, at their usual spots)
 S('s-pew', 'Pew Pew Diplomacy', 'bouchard', 'community', { m: ['s-morning-rush'] }, ['Bouchard: Citizen. Figments have started throwing things. Tomatoes. Goo. And the seagulls... I won\'t say what the seagulls throw.',

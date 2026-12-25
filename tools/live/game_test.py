@@ -12,6 +12,7 @@
     python -I tools/live/game_test.py --house [OUTDIR]    only housetest.js (the house gun from a kaiju, knocked-down buildings, recharge, power, telekinesis, rebuilding)
     python -I tools/live/game_test.py --story [OUTDIR]    only storytest.js (the three villains: takeovers and their colours, the snail, every mission of chapters 11-13 played, the endings)
     CFT_GPU=1 python -I tools/live/game_test.py --storyshots [OUTDIR]   pictures of the villains' streets, the snail, the office, the scenes and the phone page
+    python -I tools/live/game_test.py --magnet [OUTDIR]   only magnettest.js (the magnet watch, its mission, the weapon ladder in shops, loot and the street)
     python -I tools/live/game_test.py --foes [OUTDIR]     only foestest.js (the figment ladder: 3 kinds at level 1, all at 200, introductions, crews, colours, sizes)
     CFT_GPU=1 python -I tools/live/game_test.py --foeshots [OUTDIR]   pictures: every colour and size, day and night, an introduction, the phone page
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
@@ -676,6 +677,14 @@ FOESHOTS = [{"wait": 5000}, {"eval": _fs % ""}, {"wait": 5000},
     {"eval": "(() => { const G = window.__cft, s = G.save; G.ui.closeAll(); s.xp = G.xpAt(30); for (const k of ['slime', 'rat', 'cone', 'bin', 'sock', 'raccoon']) s.counters['bonk_' + k] = 12; G.ui.phone('foes'); return 1; })()"}, {"wait": 700}, {"shot": "foes-phone"},
     {"eval": "(() => { const b = document.querySelector('[data-pbody]'); b.scrollTop = 1e5; return 1; })()"}, {"wait": 400}, {"shot": "foes-phone2"}]
 
+_ms = "(() => { const G = window.__cft, W = G.W, s = G.save, p = W.player.pos; window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, outposts: false }); G.ui.closeAll(); G.rt.busy = false; s.owned.magnetwatch = s.owned.watch = s.owned.fitband = true; s.xp = G.xpAt(4); s.money = 900; s.m['c1-couch'] = { s: 'done', done: 1 }; %s; return 1; })()"
+MAGNETSHOTS = [{"wait": 5000}, {"eval": _ms % "G.ui.shopPanel({ kind: 'hardware', name: 'Nuts & Bolts', virtual: true, pin: { x: p.x, z: p.z } })"}, {"wait": 600}, {"shot": "magnet-shop"},
+    {"eval": "(() => { document.querySelector('.cft-shop-items').lastElementChild.scrollIntoView(); return 1; })()"}, {"wait": 400}, {"shot": "magnet-shop2"},
+    {"eval": _ms % "G.ui.shopPanel({ kind: 'jewelry', name: 'Carats & Co.', virtual: true, pin: { x: p.x, z: p.z } })"}, {"wait": 500}, {"shot": "magnet-jeweller"},
+    {"eval": _ms % "G.wearShop('watch'); G.ui.wardrobe('wrist')"}, {"wait": 900}, {"shot": "magnet-wardrobe"},
+    {"eval": _ms % "G.wearShop('magnetwatch'); s.equip.wrist = null; ['coin', 'gem', 'coffee', 'star', 'coin', 'book', 'coin', 'rose'].forEach((t, i) => { const a = i * 0.785; G.spawnPickup(t, p.x + Math.cos(a) * 9, p.z + Math.sin(a) * 9); })"}, {"wait": 500}, {"shot": "magnet-before"},
+    {"eval": "(() => { window.__cft.save.equip.wrist = 'magnetwatch'; return 1; })()"}, {"wait": 260}, {"shot": "magnet-pull"}]
+
 if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and list every long frame, with a CPU profile
     _qs = "window.CFT_PERF_SECS = %s; window.CFT_PERF_DRIVE = %s;" % (__import__("os").environ.get("CFT_PERF_SECS", "90"), "1" if __import__("os").environ.get("CFT_PERF_DRIVE") else "0")
     steps = START + [{"wait": 4000}, {"eval": _qs}, {"profile": (HERE / "perfrun.js").read_text(encoding="utf-8")}, {"shot": "perf"}]
@@ -702,6 +711,8 @@ elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
 elif "--strikeshots" in flags:
     steps = START + STRIKESHOTS
+elif "--magnetshots" in flags:
+    steps = START + MAGNETSHOTS
 elif "--foeshots" in flags:
     steps = START + FOESHOTS
 elif "--storyshots" in flags:
@@ -762,6 +773,8 @@ else:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
     elif "--story" in flags:
         steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
+    elif "--magnet" in flags:
+        steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
     elif "--foes" in flags:
         steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
     elif "--wacky" in flags:
@@ -802,6 +815,7 @@ else:
             steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
             steps += script("camptest.js", "__campDone", "__campOut", 900000)
             steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+            steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
             steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
             steps += script("storytest.js", "__storyDone", "__storyOut", 900000)

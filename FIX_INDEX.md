@@ -85,6 +85,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Car shapes, silly roof loads, car size | "wheels too small", "roof duck clips", "cars too big" | cft-world `CAR_SPEC` `carShape` `carLights` `W.vehicle`, `W.SILLY_CARS` (chance in `spawnCar`); size: `CAR_K` (next to `propGeo`: `carGeo` for parked cars, group scale in W.vehicle, traffic `len`) + drive `radius` in D.VEHICLES | `CAR_K` | --models |
 | Animals | "dog looks odd" | cft-world `W.animal` | | --models |
 | People and traffic | "streets empty", "cars stuck", "bounce on moving cars" | cft-world `updateLife` `spawnPed` `spawnCar`; traffic physics: `W.trafficAt` `W.rockTraffic` `outOfTraffic` (used in `updatePlayer`, `carVertical`), words cft-fun `W.onTraffic` | `D.TUNE.world` | --shots |
+| Weapon levels in shops | "that weapon opens too late" | cft-content `D.ARSENAL`, cft-ui `U.shopPanel` | `D.ITEMS.<w>.req.lvl` (Admin > Balance > Weapons) | --magnet |
+| The magnet (coins fly to you) | "pulls too far" | cft-game `managePickups`, `G.magnet` | `D.ITEMS.magnetwatch.magnet` (metres) | --magnet |
 | Shops, buying | "can't buy", "price" | cft-ui `U.shopPanel`, cft-game `G.buy` | `D.ITEMS`, `D.KINDS[kind].sells` | gametest |
 | Businesses, turf, homes | | cft-game (`G.buyBiz`, turf: `updateTurf`, homes: `U.homePanel`) | `D.BUSINESSES`, `D.CREWS`, `D.APARTMENTS` | gametest |
 | HUD chips, buttons | "button too small on phone" | cft-ui markup at the top of `create`, `U.hud.frame`; CSS `/* ===== the HUD redesign` block (end of app.css) | | --campshots, ui_test --shots |

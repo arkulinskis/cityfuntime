@@ -22,9 +22,11 @@ const COUNTERS = new Set(['stunts', 'firerings', 'megarings', 'flips', 'rolls', 
   'shots', 'bonk_gull', 'dex', 'airtime', 'hoops', 'rankA', 'rankS', 'rankSS', 'rankSSS', 'farts', 'pinatas', 'launches', 'reflects', 'cushions', 'aura',  // the chaos update
   'bonks', 'helped', 'flirts', 'escapes', 'slides', 'bounces', 'ufos', 'boss', 'sweet', 'crowned', 'weapons', 'pranks', 'dates', 'jokes',
   'blocks', 'parries', 'lib_hearton', 'lib_grocery', 'liberated', 'smash', 'borrowed', 'carsmash', 'maincharacter',
-  'sidejumps', 'lowrolls', 'wheelpicks', 'aimshots', 'tooluses', 'webpulls', 'teledodges',
+  'magnetpicks', 'sidejumps', 'lowrolls', 'wheelpicks', 'aimshots', 'tooluses', 'webpulls', 'teledodges',
   'scrap', 'built', 'built_flag', 'flung', 'cannoned', 'raids', 'houses_down', 'chunkkicks', 'wreckchain']);  // build and destroy (2026-12-24); before it: the fight round (2026-12-24)
 const OWN = new Set(['apt', 'biz', 'bizid', 'turf', 'friends', 'kids', 'managers', 'upgrades', 'stickers', 'sets']);
+for (const [k, it] of Object.entries(D.ITEMS)) if (it.weapon && !(D.ARSENAL.some(a => a[0] === k) && it.req.lvl >= 1)) bad.push('weapon without a level (D.ARSENAL): ' + k);
+for (const m of D.MISSIONS) for (const s of m.steps) if (s.get && s.get.gear && !(D.ITEMS[s.get.gear] && D.ITEMS[s.get.gear].type === 'gear')) bad.push(m.id + ': hands over unknown gear ' + s.get.gear);
 const kind = (k, where) => { if (k && !D.KINDS[k] && !TARGETS.includes(k)) bad.push(where + ': unknown place ' + k); };
 const STORY_ACTS = new Set(['unfine', 'basement', 'review', 'tail', 'duel', 'sit', 'meet', 'diary', 'rescue', 'lastmetre']), KEYS = {};   // cft-story.js
 for (const m of D.MISSIONS) {

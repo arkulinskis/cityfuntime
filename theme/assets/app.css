@@ -857,6 +857,8 @@ button.cft-slot { font: inherit; color: #1f1a3d; cursor: pointer; } .cft-slot.em
 .cft-shop-h > div { flex: 1; min-width: 0; display: grid; } .cft-shop-h b { font: 700 1.15rem/1.2 var(--font-display); } .cft-shop-h small { color: #5f5980; font-size: .8rem; }
 .cft-disc { background: #ece7ff; border-radius: 10px; padding: 6px 10px; font-weight: 700; font-size: .85rem; }
 .cft-shop-items .cft-btn { min-width: 70px; }
+.cft-shop-items .cft-li.lock { background: #eeecf5; border-style: dashed; } .cft-shop-items .cft-li.lock > span:first-child { filter: grayscale(1); }
+.cft-shop-items .cft-li.lock .cft-btn:disabled { opacity: 1; color: #4b4570; background: #fff; box-shadow: none; } .cft-later { margin: 12px 2px 8px; font-weight: 800; font-size: .92rem; }
 @media (max-width: 720px) {
   .cft-banners { top: 18%; } .cft-banner b { font-size: 1.1rem; }
   .cft-start-in { grid-template-columns: 1fr; gap: 10px; } .cft-start-hero { padding-top: 0; } .cft-start-hero h2 { font-size: 2rem; } .cft-start-hero > span { font-size: 2.6rem; }
