@@ -351,6 +351,11 @@ function create(G, root) {
   const stack = [];
   let closedT = -1e9;   // when the last dialog closed: the key that ended it must not start the next thing (keyGuard)
   const guarded = () => performance.now() - closedT < D.TUNE.start.keyGuard * 1000;
+  // Mashing (toxic round 2): the keys that click through a talk only work in the world again once they were up for a moment.
+  const talkKeys = { on: false, up: -1e9, ok: true }, isTalkKey = e => e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space';
+  const talkDown = e => { if (!isTalkKey(e) || e.repeat) return; talkKeys.ok = !talkKeys.on || (!talkKeys.held && !guarded() && performance.now() - talkKeys.up >= D.TUNE.start.keyGuard * 1000); if (talkKeys.ok) talkKeys.on = false; talkKeys.held = true; };
+  const talkUp = e => { if (isTalkKey(e)) { talkKeys.held = false; talkKeys.up = performance.now(); } };
+  window.addEventListener('keydown', talkDown, true); window.addEventListener('keyup', talkUp, true);
   U.isOpen = () => stack.length > 0;
   function overlay(html, cls, o) {
     o = o || {};
@@ -362,7 +367,7 @@ function create(G, root) {
     const entry = { el, close: null, onEsc: o.onEsc };
     stack.push(entry);
     if (G.W) G.W.unlock();
-    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); closedT = performance.now(); leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
+    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); closedT = performance.now(); talkKeys.on = true; leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
     if (o.dismiss) el.addEventListener('mousedown', e => { if (e.target === el) entry.close(); });
     return entry;
   }
@@ -1362,7 +1367,7 @@ function create(G, root) {
       return;
     }
     if (G.build && G.build.key(e)) return;   // C = build; while building R, T, 1-9 and Esc are its keys (cft-build.js)
-    if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat && !guarded()) G.interact(); }
+    if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat && talkKeys.ok) G.interact(); }
     else if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
     else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
     else if (e.code === 'KeyV') G.toggleRide();
@@ -2093,7 +2098,7 @@ function create(G, root) {
     words.destroy();
     if (keysCard) keysCard.close();
     document.removeEventListener('keydown', onKey);
-    document.removeEventListener('keyup', onKeyUp);
+    document.removeEventListener('keyup', onKeyUp); window.removeEventListener('keydown', talkDown, true); window.removeEventListener('keyup', talkUp, true);
     window.removeEventListener('blur', unblock);
     window.removeEventListener('blur', unaim);
     window.removeEventListener('mouseup', onMouseUp);

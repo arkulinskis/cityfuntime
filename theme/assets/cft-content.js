@@ -2248,7 +2248,7 @@ D.TUNE = {
   start: {                        // the first five minutes (cft-camp.js, cft-story.js, cft-ui.js; toxic round 1)
     formAfter: 9,                 // seconds you can walk around before Dream Form 1-B
     keysSecs: 45,                 // the five-keys card goes away after this (or once you used them all)
-    keyGuard: 0.4,                // seconds after a dialog in which E / Enter / Space don't start the next thing
+    keyGuard: 0.6,                // after a dialog E / Enter do nothing until the key was up this long (seconds): mashing never opens the next thing
   },
   smash: {                        // cft-world.js / cft-fun.js
     hp: { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 },   // hits (x weapon) to break
@@ -2355,8 +2355,12 @@ D.TUNE = {
   },
 };
 // who and what E reaches (cft-game.js, 2026-12-25), metres
-D.TUNE.near = { talk: 5, home: 3 };   // a person with something to say, your front door
-D.TUNE.trail = { first: 11, gap: 16 };  // the first mission's coins: metres from Max to the first one, then from one to the next
+D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
+// climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
+// straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
+// every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)
+D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };
+D.TUNE.trail = { first: 11, gap: 16, wall: 3 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things)
 D.COMBAT = D.TUNE.combat;
 // words on screen (the director at the top of cft-ui.js, 2026-12-25)
 D.TUNE.words = {

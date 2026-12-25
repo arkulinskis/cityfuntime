@@ -159,6 +159,18 @@ window.__movesOut = []; window.__movesDone = false;
       ok(tr.length === 5 && gaps[0] <= 15 && gaps.every(g => g < 20) && seen, 'the first coins start close and each is in sight of the one before (' + gaps.map(g => g.toFixed(0)).join(', ') + ' m)'); }
     { const p0 = { x: pp.x, z: pp.z }; let road = 0, n = 0; for (let x = -9; x <= 9; x += 1.5) for (let z = -9; z <= 9; z += 1.5) { pp.x = h0.x + x; pp.z = h0.z + z; if (!W.onStreet(pp.x, pp.z)) continue; n++; if (/Home/.test((G.peek() || {}).t || '')) road++; }
       pp.x = p0.x; pp.z = p0.z; const dr = G.homeDoor(); ok(n > 10 && (!road || W.onStreet(dr.x, dr.z)), 'E never opens Home from the road (' + road + ' of ' + n + ' spots)'); }
+    { const st = G.xz(G.spotOf('max', 'home')), q = W.standSpot(st.x, st.z, 1), tr = G.coinTrail(q, 5), bad = tr.filter(c => !W.clearAt(c.x, c.z, 2));
+      ok(tr.length && bad.length < 2, 'the first coins keep away from the walls (' + tr.filter(c => W.clearAt(c.x, c.z, 3)).length + ' of ' + tr.length + ' have 3 m, ' + bad.length + ' under 2 m)'); }
+    { const p0 = { x: pp.x, z: pp.z }; let n = 0, road = 0, shop = null;   // shops answer at their front, never from the road in front of it
+      for (const pl of G.allPlaces()) { const f = G.frontOf(pl); if (!f.wall || W.onStreet(f.x, f.z) || !D.KINDS[pl.kind].sells.length) continue; pp.x = f.x; pp.z = f.z; W.player.face = Math.atan2(f.wall.nx, f.wall.nz); const it = G.peek(); if (!shop && it && it.t.includes(pl.name)) shop = f;
+        for (let d = 2; d < 14; d += 1) { pp.x = f.x + f.wall.nx * d; pp.z = f.z + f.wall.nz * d; if (!W.onStreet(pp.x, pp.z)) continue; n++; if ((G.peek() || { t: '' }).t.includes(pl.name)) road++; } }
+      ok(shop && n > 5 && !road, 'shops open at their front, never from the road (' + road + ' of ' + n + ' spots)');
+      if (shop) { // mashing E through a talk never opens the shop behind it
+        W.teleport(shop.x, shop.z); W.player.face = Math.atan2(shop.wall.nx, shop.wall.nz); let hits = 0; const real = G.interact; G.interact = () => { hits++; };
+        const press = async (down, up) => { const o = { code: 'KeyE', key: 'e', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); await sleep(down); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); await sleep(up); };
+        U.closeAll(); U.dialog({ name: 'Max', lines: ['One.', 'Two.'] }); await sleep(60); for (let i = 0; i < 16; i++) await press(50, 90); const mashed = hits; await sleep(D.TUNE.start.keyGuard * 1000 + 150); await press(50, 50); G.interact = real;
+        ok(!U.isOpen() && !mashed && hits === 1, 'mashing E through a talk opens nothing behind it (' + mashed + '), a calm press after it works (' + (hits - mashed) + ')'); }
+      W.teleport(p0.x, p0.z); }
     clear();
   } catch (e) { out.push('FAIL crashed: ' + (e && e.stack || e)); }
   window.CFT_TEST.moves = false;

@@ -92,7 +92,7 @@ What it does **not** do (and who does):
 | `G.text` | `(s, ctx?)` (~L338) | Replaces `{name} {place} {home} {street} {pt} {he} {He} {him} {his} {kid} {biz} {n}` | cine, fun, ui |
 | `G.xz` / `G.ll` | `(ll)` / `(x, z)` | lat/lon ↔ world metres (wraps `W.toXZ` / `W.toLL`) | camp, color, debug, fun, ui |
 | `G.allPlaces`, `G.placesOf(kind)`, `G.findPlace(kind, x, z, o)` | | Real map places + this save's virtual places | color, debug, fun, ui |
-| `G.hilltop`, `G.resolveTarget(spec, m, step)`, `G.spotOf(who, at)`, `G.homeSpot()` (the middle of your street), `G.homeDoor()` (the open ground before your wall: E for Home, the flag), `G.targetXZ(id)` (a step's target; a person's real place once they stand there), `G.coinTrail(c, n)` (a step with `trail: 1`) | | Mission target resolution (see Missions) | ui, camp, fun, hero, rpg, tests |
+| `G.hilltop`, `G.resolveTarget(spec, m, step)`, `G.spotOf(who, at)`, `G.homeSpot()` (the middle of your street), `G.homeDoor()` (the open ground before your wall: E for Home, the flag), `G.targetXZ(id)` (a step's target; a person's real place once they stand there), `G.frontOf(place)` (the ground before the wall a shop's sign hangs on: E for shops, shop arrows), `G.coinTrail(c, n)` (a step with `trail: 1`) | | Mission target resolution (see Missions) | ui, camp, fun, hero, rpg, tests |
 | `G.getM(id)` | | `MISSION[id]` or `save.dyn[id]` | ui |
 | `G.activeMissions()` / `G.openMissions()` | | Ids; open list is capped by `G.camp.capOpen` | camp, debug, ui |
 | `G.storyOn()` | | First mission `c1-couch` done, or the campaign intro is running | aim, camp, chaos, color, fun, hero |

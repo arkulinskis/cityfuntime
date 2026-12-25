@@ -125,6 +125,19 @@ window.__wildOut = []; window.__wildDone = false;
       stopInput(); for (let i = 0; i < 60 && X.tired; i++) sim(5);
       ok(!X.tired && X.stam >= T.stamMax * T.tiredUntil, 'standing on the ground refills the donut (' + Math.round(X.stam) + ')');
       sim(60); X.stam = T.stamMax;
+      // walls are not glue (toxic round 2): at an angle you slide along, in a fight nothing grabs you, hands off = down
+      const at = turn => { stopInput(); W.input.sprint = false; W.player.climb = null; W.teleport(wall.x, wall.z); W.player.vel.set(0, 0, 0); W.player.noClimb = 0; sim(4); W.cam.yaw = Math.atan2(wall.nx, wall.nz) + turn; W.player.face = W.cam.yaw; X.stam = T.stamMax; X.tired = false; };
+      const grabs = (n, each) => { W.input.f = 1; for (let i = 0; i < n; i++) { if (each) each(); sim(1); if (W.player.climb) return i + 1; } return 0; };
+      const above = () => pp.y - W.standAt(pp.x, pp.z), TC = D.TUNE.climb;
+      at(0.85); ok(!grabs(24), 'running along a wall at an angle never sticks to it');
+      at(0); ok(!grabs(40, () => { W.player.noClimb = TC.hitWait; }), 'just hit: no wall grabs you');
+      at(0); W.blocking = true; const gb = grabs(40); W.blocking = false; ok(!gb, 'blocking against a wall: you stay on the ground');
+      at(0); let gr = grabs(60); ok(gr > 0, 'pushing straight at it still grabs it (after ' + gr + ' steps)');
+      sim(4); const lowY = above(); stopInput(); let n = 0; for (; n < 80 && (W.player.climb || !W.player.grounded); n++) sim(1);
+      ok(lowY < TC.dropH && !W.player.climb && W.player.grounded, 'let go ' + lowY.toFixed(1) + ' m up: you step off (' + n + ' steps)');
+      at(0); grabs(60); for (let i = 0; i < 200 && above() < 4; i++) sim(1); const hiY = above(); stopInput(); W.input.sprint = true; sim(30); const held = above(), on = !!W.player.climb;
+      ok(on && Math.abs(held - hiY) < 0.6, 'Shift held: you hang on at ' + held.toFixed(1) + ' m'); W.input.sprint = false; let fast = 0; for (n = 0; n < 200 && !W.player.grounded; n++) { sim(1); if (W.player.climb) fast = Math.max(fast, -W.player.vy); }
+      ok(W.player.grounded && fast > 1 && fast <= TC.slide + 0.1, 'every key up at ' + held.toFixed(1) + ' m: you slide down at ' + fast.toFixed(1) + ' m/s and stand on the street'); stopInput(); X.stam = T.stamMax;
     } else info('no building between 6 and 16 m found to climb');
 
     // ---------- the jacket opens like a cape (2026-12-24): glide down, updrafts lift you

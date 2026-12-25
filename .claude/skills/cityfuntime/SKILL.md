@@ -574,8 +574,8 @@ plan: `docs/open-air-report.md` (mechanics only; no names/art; durability and co
   registerSub with the same bands buildSub draws: car roads except service/track, not bridges, high quality only) ->
   `W.paveAt`, `W.standAt(x, z)` = ground + 0.13 on a pavement; `surfaceAt` and `segPoint` (people, traffic) use it. Roads
   too since 2026-11-21 (The shooter + balance update: `lchunks`, `roadLift`).
-- **Climbing (cft-world.js updatePlayer):** `player.climb` {nx, nz, t, lost}; grab = push into a wall (`into` > 0.55, forward)
-  in the air, or for 0.22 s from the ground, and `W.stam.can('climb')`; while climbing: velocity pinned into the wall + sideways,
+- **Climbing (cft-world.js updatePlayer):** `player.climb` {nx, nz, t, lost}; grab = push straight into a wall (`D.TUNE.climb`: `into` > 0.8, forward)
+  in the air, or for 0.35 s from the ground, never in a fight (`player.noClimb`); every key up for 0.5 s = step off / slide down, and `W.stam.can('climb')`; while climbing: velocity pinned into the wall + sideways,
   vy toward 1.6 up / 2.4 down, no gravity, `stam.use('climb' | 'hang', dt)`; over the top when `roofAt` behind the wall is
   < 1.1 m above; Space = jump off the building (up + 8.5 m/s away, A/D steer, counts as a wall jump, `player.noGrab` 0.5 s so you don't
   stick straight back; 2026-11-19), Shift + Space = climb-jump (`stam.use('climbjump')`); lost contact

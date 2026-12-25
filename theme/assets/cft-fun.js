@@ -784,6 +784,7 @@ function attach(G, api) {
   F.armor = () => Math.round((G.rpg ? G.rpg.bonus('armor') : 0) + (onFoot() ? weapon().def || 0 : 0));   // + the weapon in hand's defence (2026-11-21)
   F.hurt = function (n, src) {
     if (W.iframe && W.iframe() && !F.dying) return 0;   // in the middle of a dodge nothing touches you (2026-12-24)
+    W.player.noClimb = Math.max(W.player.noClimb || 0, D.TUNE.climb.hitWait);   // hit: no wall grabs you now (cft-world updatePlayer)
     if (F.dying || !alive || G.debugGod) return 0;  // G.debugGod: the play-test panel's god mode
     if (G.camp && G.camp.immortal()) { G.camp.shrug(n); return 0; }  // the campaign's opening: you can't be hurt
     const f = fun(), dmg = Math.max(1, n * 100 / (100 + F.armor()));

@@ -262,7 +262,7 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ the rest of the hooks
-  W.onClimb = function () { tip('climb', '🧗 Climbing! Keep pushing forward to go up (it costs stamina: the donut). Space = jump off the wall, Shift + Space = jump up it.'); };
+  W.onClimb = function () { tip('climb', '🧗 Climbing! Keep pushing forward to go up (it costs stamina: the donut). Let go and you slide down, hold Shift to hang on. Space = jump off, Shift + Space = jump up.'); };
   W.onClimbJump = function () { const p = P(); W.burst(p.x, p.y + 0.5, p.z, '💨', 3, { spread: 1, up: 1, size: 0.45, life: 0.4 }); };
   W.onTired = function () { const p = P(); W.pop(p.x, p.y + 2.4, p.z, pick(['AAAAH!', 'GRIP FAILED', 'NOODLE ARMS!']), '#b0a9c8', 0.9); };
   function giggleTick() {
