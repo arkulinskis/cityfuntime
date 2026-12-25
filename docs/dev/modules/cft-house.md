@@ -6,7 +6,7 @@
 |---|---|
 | File | `theme/assets/cft-house.js` |
 | Global exported | `window.CFTHouse = { attach }` |
-| Attached as | `G.house = CFTHouse.attach(G, { bump })` in cft-game.js `startWorld`, only `if (G.aim)`, after G.stunt |
+| Attached as | `G.house = CFTHouse.attach(G, { bump })` in cft-game.js `startWorld`, only `if (G.aim && G.wreck)`, after G.wreck |
 | Ticked by | cft-game frame: `G.house.tick(dt, paused \|\| rt.busy)` |
 | Destroyed by | cft-game `destroy()` -> `G.house.destroy()` (every building stands again) |
 | Data | `D.TUNE.house` (cft-content.js): `recharge`, `rebuild`, `restSecs`, `flySecs`, `chunksMax`, `speed`, `range`, `introPower`, `maxPower`, `tkRange`, `tkThrow`, `tkDmg` |
@@ -17,7 +17,7 @@
 
 - Two tools in the hotbar's section 3 (cft-aim `A.addTool`, `A.toolUse`, `A.toolCount`): 🏠 the house gun and 🌀 telekinesis. They are yours once a MEGA figment (a kaiju) is beaten and its 🏠 crate picked up (`H.onKaiju` from cft-camp `megaDie`, `crateTick`), and during the opening's three minutes (`introPower`). `syncTools` adds or drops them.
 - The house gun (`fireHouse`, `targetBuilding`, `shotTick`): one round at the building under the crosshair (or the nearest in front within 35 m). It knocks down that building plus the nearest others up to the gun's power (`power()` = kaijus beaten, up to `maxPower`), then recharges for `recharge` seconds. Figments are not hurt.
-- A knocked-down building (`knockDown`): cft-world `W.smashBuilding(b, true)` hides it. Its chunks are boxes whose broken sides use the weird dream texture (`weirdTexture`, `WEIRD`; the outer sides use `wallMat`). The chunks fly, settle, and from `restSecs` float back one by one (`chunkTick`). At `rebuild` seconds `standUp` brings the building back.
+- A knocked-down building belongs to [cft-wreck](cft-wreck.md) since 2026-12-24 (`G.wreck.knock`): the six ways it goes, its pieces and the rebuild.
 - Telekinesis (`tkGrab`, `heldTick`, `tkThrow`, `thrownHits`, `flyingTick`): while you hold left click, the chunk or figment nearest the crosshair floats in front of you. It can't lift MEGAs or bosses. Letting go, or letting go of the aim, throws it where you aim. Whatever it hits takes `tkDmg`. A thrown figment also takes a bump when it lands.
 - Minimap markers for the crates (`H.markers`). `H.sample()` gives the shader warm-up one chunk and the round (cft-game warm-up `extra`).
 

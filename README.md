@@ -325,6 +325,16 @@ extinguishers, water and lightning powers".
 - Fixed: a console error ("Cannot read properties of null (reading 'appendChild')") when a banner or dialog arrived after
   leaving the game.
 
+**Destroy and build (2026-12-24):**
+- **Every building goes down in its own way:** houses wobble like jelly, towers tip onto their neighbours, shops pop like
+  popcorn, some float off like balloons, some were only a film set, some are a jack-in-the-box. Bonk a wall until it cracks
+  through, ram it, stomp on the roof, throw a piece at it, use the house gun, or let a MEGA figment walk through.
+- Run or drive into the pieces to kick them, bounce on the jelly ones, ride the floating ones. Residents float down under
+  umbrellas and score you out of ten. It all comes back within a minute, sometimes slightly wrong.
+- **What you smash is building material.** Press **C** (🔨 on a phone): blocks, walls, ramps, dream bridges, trampolines, fans,
+  a cannon that fires you, zappers, pie throwers, an inflatable you, sticky goo, campfires.
+- **Plant a flag on a roof and it is your base:** what you build there stays. The **storm siren** calls three waves to defend.
+
 **The stunt update (2026-11-19):**
 - **Get in any car and a stunt course pops up** along the streets around you (your own car, a moped, or a borrowed one):
   about 7 spots between 45 and 260 m, refreshed as you drive, gone when you get out. Ramps 🛹, ramps with a **ring of fire**

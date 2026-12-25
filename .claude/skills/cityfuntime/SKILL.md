@@ -748,6 +748,15 @@ am I collecting? Spiderwebs: in the right-left click combo it shoots out and pul
 - **Tests:** `game_test.py --aim` (aimtest.js, 50 checks, last in the full run); pictures `--aimshots DIR`.
 - **Not verified on a real device:** web feel with a real mouse, the shoulder camera in tight streets, guides on hills.
 
+## Destroy and build (cft-wreck.js, cft-build.js, 2026-12-24)
+
+- The user: "implement the best version you can for the build and destroy features. have fun with it". One loop: what breaks
+  becomes material. Read [cft-wreck](../../../docs/dev/modules/cft-wreck.md) and [cft-build](../../../docs/dev/modules/cft-build.md) first.
+- Everything goes through `G.wreck.knock` / `G.wreck.crack`; cft-house keeps only the gun and telekinesis.
+- Solid or walkable things that aren't on the map register in `W.plats`. The rooftop base is never knocked down.
+- Destruction never hurts the player. Traffic waits for built pieces, then squeezes past; it is never destroyed.
+- Tests `--wreck` and `--build`; missions s-scrap, s-roof, s-siren (Dmitri), s-demolition (Kai).
+
 ## The stunt update (cft-stunt.js + car air in cft-world.js, 2026-11-19)
 
 The user: "Add more things for doing car tricks. They appear as you get in the car. Get some air time, have some fun doing
