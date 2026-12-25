@@ -204,6 +204,11 @@ window.__heroOut = []; window.__heroDone = false;
     await sleep(60);
     ok([...document.querySelectorAll('.cft-tk span')].some(x => x.textContent.includes(s.name)), 'compliments slide across the screen, by name ("' + ((document.querySelector('.cft-tk span') || {}).textContent || '') + '")');
     s.settings.hype = 'off'; const nw = document.querySelectorAll('.cft-hw').length; H.word('TEST', 'gold'); ok(document.querySelectorAll('.cft-hw').length === nw, 'Settings → hype Off: no words'); s.settings.hype = 'max';
+    // a new level is one calm sequence (toxic round 3): the word, then one card, then what waited; an answer gets its turn
+    { await still(); const q = z => document.querySelectorAll(z).length, wd = U.words.test, note = () => !!wd.note(); let most = 0, seq = [];
+      U.banner('Level 9!', '1 talent point: a or b · new colour: Spicy · now for sale: a hat', 'level'); H.word('LEVEL UP!', 'violet', 'Level 9', true); U.toast('An answer'); U.tip('A long tip that can wait'); H.ticker('You look sharp!', 'Maya');
+      for (let i = 0; i < 160 && !(seq.includes('card') && !q('.cft-banner') && !wd.queue.length && !q('.cft-hw')); i++) { const on = [q('.cft-hw') && 'word', q('.cft-banner') && 'card', wd.note() && (wd.note().tip ? 'tip' : 'answer')].filter(Boolean); most = Math.max(most, on.filter(x => x !== 'answer').length, on.includes('card') ? on.length : 0); for (const x of on) if (!seq.includes(x)) seq.push(x); await sleep(100); }
+      ok(most === 1 && seq.indexOf('word') < seq.indexOf('card') && seq.includes('card'), 'a new level: ' + seq.join(', then ') + ', never two at once (' + most + ')'); }
     // the director (cft-ui.js, 2026-12-25): in a fight one headline at a time, dangers first, late jokes dropped, tips wait, no repeats
     { const wd = U.words, q = z => document.querySelectorAll(z), clear = still;
       await clear();

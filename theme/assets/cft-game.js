@@ -1143,11 +1143,13 @@ function mount(root, opts) {
     if (!c) return W.randomLook(id.length * 977);
     if (id === 'sam' && save.pref === 'bf' && c.lookB) return Object.assign(W.randomLook(5), c.lookB);
     const look = Object.assign(W.randomLook(id.length * 131 + id.charCodeAt(0)), c.look || {}), mid = castModelFor(id);
-    if (mid) { look.model = mid; look.h = 1; }   // the model has its own height
-    else if (!c.kid) W.crowdFor(look, c.elder ? 'elder' : null, { match: true });   // no Actor Troop model: the closest townsperson
+    const own = D.OWN_LOOK[id];
+    if (mid) { look.model = mid; look.h = 1; if (own && W.modelsOn()) W.ownHair(look, own); }   // the model has its own height
+    else if (!c.kid) W.crowdFor(look, c.elder ? 'elder' : null, { match: true, own });   // no Actor Troop model: the closest townsperson
     return look;
   }
   G.castLook = castLook;
+  G.bossObj = crew => W.realPerson(Object.assign(W.randomLook(crew.id.length * 99), crew.look), null, D.OWN_LOOK['crew:' + crew.id]);   // a crew's boss
   // after you change who you are: the givers are made again (one of them may get a model back, or lose it)
   G.refreshCast = () => { faces.clear(); for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
   // Faces (2026-12-25, "Cousin Max has two heads"): a head shot of the very figure that stands in the street, one per person,
@@ -1377,11 +1379,14 @@ function mount(root, opts) {
       beam.position.set(x, gy, z);
       W.scene.add(beam);
     }
-    const k = { type, x, z, gy, mesh, beam, mission, idx, phase: Math.random() * 6.28, dead: 0 };
+    const k = { type, x, z, gy, mesh, beam, mission, idx, phase: Math.random() * 6.28, dead: 0, sz: 1, hi: 1.15 };
     rt.pickups.push(k);
+    if (D.PICKUPS[type].wallet) G.dropped(k);
     return k;
   }
   G.spawnPickup = spawnPickup;
+  // something that fell out of a pocket (your wallet, the coin thief's coin): hand size, low, and the beam still shows where (2026-12-25)
+  G.dropped = k => { k.sz = LT.dropSize; k.hi = LT.dropHigh; k.mesh.scale.setScalar(k.sz); k.mesh.position.y = k.gy + k.hi; return k; };
   // What a fight (or a smashed piñata) leaves behind (2026-12-25, toxic round 2: "loot the size of a fridge that just hangs
   // there"): a third of the size, low, no beam, and after half a second it flies to you. o.from {x, z} = it pops out of there,
   // o.r = it comes from further away (a MEGA is big). Numbers: D.TUNE.loot.
@@ -1436,7 +1441,7 @@ function mount(root, opts) {
       const k = rt.pickups[i];
       if (k.dead) {
         k.dead += dt; const t = k.dead / 0.35;
-        k.mesh.position.y = k.gy + (k.loot ? LT.high : 1.15) + t * 2.2; k.mesh.scale.setScalar(Math.max(0.01, 1 - t) * (k.loot ? LT.size : 1)); k.mesh.rotation.y += dt * 30;
+        k.mesh.position.y = k.gy + (k.loot ? LT.high : k.hi) + t * 2.2; k.mesh.scale.setScalar(Math.max(0.01, 1 - t) * (k.loot ? LT.size : k.sz)); k.mesh.rotation.y += dt * 30;
         if (t >= 1) { removePickup(k); rt.pickups.splice(i, 1); }
         continue;
       }
@@ -1447,7 +1452,7 @@ function mount(root, opts) {
         const q = Math.min(1, age / LT.wait);   // out of the figment in a little arc
         k.mesh.position.set(k.fx + (k.x - k.fx) * q, k.gy + LT.high + Math.sin(q * Math.PI) * LT.hop + Math.sin(tt * 3 + k.phase) * 0.05, k.fz + (k.z - k.fz) * q);
         if (age < LT.wait) continue;
-      } else k.mesh.position.y = k.gy + 1.15 + Math.sin(tt * 3 + k.phase) * 0.14;
+      } else k.mesh.position.y = k.gy + k.hi + Math.sin(tt * 3 + k.phase) * 0.14 * k.sz;
       const far = Math.hypot(k.x - p.x, k.z - p.z);
       const mg = k.loot ? Math.max(k.lr, mag * LT.magnet) + (W.player.speed || 0) * 0.6 : mag;   // loot comes by itself; a magnet makes it come from further, and pulls the street's things too
       if (mg && (far < (k.pull ? mg * 2.5 : mg) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
@@ -1549,7 +1554,7 @@ function mount(root, opts) {
       for (const [key, s] of spots) {
         if (rt.actors.has(key) || Math.hypot(s.x - p.x, s.z - p.z) > 240) continue;
         let obj, name, e;
-        if (s.who === 'boss') { const crew = CREW[turfCrew(s.turf)]; obj = W.realPerson(Object.assign(W.randomLook(crew.id.length * 99), crew.look)); name = crew.boss; e = crew.e; }
+        if (s.who === 'boss') { const crew = CREW[turfCrew(s.turf)]; obj = G.bossObj(crew); name = crew.boss; e = crew.e; }
         else { obj = makeCastObj(s.who); name = D.CAST[s.who].n; e = D.CAST[s.who].e; }
         // a fixed place on the pavement in front of their spot, facing the street (2026-11-24: the old random nudge put
         // givers inside shops); people sharing a spot stand a slot apart along the kerb
@@ -2260,7 +2265,7 @@ function mount(root, opts) {
       else if (crew.ch === 'quiz') res = await U.quiz(crew.id === 'latte' ? D.QUIZ.coffee : crew.id === 'oldmoney' ? D.QUIZ.posh : D.QUIZ.trivia, 3, { n: crew.boss, e: crew.e });
       else if (crew.ch === 'cred') res = true;
       else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Talk to them to try again.', 'fail') }); return; }
-      else if (crew.ch === 'chase') { startChase({ obj: W.realPerson(Object.assign(W.randomLook(9), crew.look)), name: crew.boss, taunt: crew.taunt.split('!')[0] + '!', speed: 6 + ring * 0.6, time: 60, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Talk to them to try again.', 'fail') }); return; }
+      else if (crew.ch === 'chase') { startChase({ obj: G.bossObj(crew), name: crew.boss, taunt: crew.taunt.split('!')[0] + '!', speed: 6 + ring * 0.6, time: 60, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Talk to them to try again.', 'fail') }); return; }
     } finally { rt.busy = false; }
     if (res) winTurf(id); else if (res === false) U.banner(crew.boss + ' wins this round', 'Try again when you\'re ready.', 'fail');
   }

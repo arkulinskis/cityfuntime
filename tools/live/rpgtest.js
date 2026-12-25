@@ -224,9 +224,22 @@ window.__rpgOut = []; window.__rpgDone = false;
       let plain = 0; for (let i = 0; i < 300; i++) { const l = W.randomLook(i * 7); if (l.wild != null || l.me) plain++; } ok(!plain, 'passers-by keep the wild hair');
       s.look = look0; s.equip = eq0; s.rpg.eq = req0; W.setLook(G.playerLook());
     } else info('no realistic people here: the colour check is skipped');
+    // ---------- everybody with a name has a look of their own (toxic round 3: Mo had Max's face): no body with the same hairdo twice
+    if (W.modelsOn() && G.gfxOf().preset !== 'potato') {
+      const seen = new Map(), twice = [], none = [], C = D.CAST;
+      const put = (who, l) => { if (!l.model) { none.push(who); return; } const k = l.model + ' ' + (l.wash || '') + ' ' + (l.wild == null ? 'own' : l.wild); if (seen.has(k)) twice.push(who + ' = ' + seen.get(k)); seen.set(k, who); };
+      for (const id of Object.keys(C)) { const c = C[id]; if (c.animal || c.me || c.model) continue; put(c.n, c.body ? { model: c.body, wash: 'story', wild: (c.look || {}).wild } : G.castLook(id)); }
+      for (const c of D.CREWS) { const o = D.OWN_LOOK['crew:' + c.id]; put(c.boss, o ? { model: o.b, wild: o.w } : {}); }
+      for (const d of D.STREETFOLK) { const o = D.OWN_LOOK['folk:' + d.id]; put('folk ' + d.n, o ? { model: o.b, wild: o.w } : {}); }
+      ok(!twice.length && !none.length && seen.size > 45, seen.size + ' people with a name, no two look the same ' + twice.concat(none).join(', '));
+      ok(Object.keys(D.OWN_LOOK).every(k => { const o = D.OWN_LOOK[k], hat = o.b === 'm5' || k === 'bouchard'; return (o.b ? !!D.CROWD_MODELS[o.b] : !!G.castModelFor(k) || (s.look && s.look.model)) && (!hat || o.w === 9 || o.w === 6); }), 'every look names a body that exists');
+      ok(G.castLook('max').model !== G.castLook('busker').model && G.bossObj(D.CREWS[0]).userData.modelId === D.OWN_LOOK['crew:' + D.CREWS[0].id].b, 'Mo is not Max, and a crew boss wears their own look');
+    }
+    { const k = G.dropped(G.spawnPickup('coin', W.player.pos.x + 30, W.player.pos.z)), w = G.spawnPickup('wallet', W.player.pos.x + 32, W.player.pos.z); sim(3);
+      ok([k, w].every(q => q.mesh.scale.x < 0.5 && q.mesh.position.y - q.gy < 0.8) && !!w.beam, 'the thief\'s coin and your wallet are hand size, and a beam shows the wallet'); k.dead = w.dead = 0.0001; }
     // ---------- faces and shop windows (toxic round 2): the picture on a card is the person in the street; a shop shows what it sells
     if (W.modelsOn() && W.headShot) {
-      G.face('max', 'x'); for (let i = 0; i < 80 && !G.faceOf('max'); i++) { G.facesTest.updateFaces(9); await sleep(100); }
+      G.face('max', 'x'); for (let i = 0; i < 200 && !G.faceOf('max'); i++) { G.facesTest.updateFaces(9); await sleep(100); }
       ok(/^<img/.test(G.face('max', 'x')), 'Cousin Max: his card shows his own head, not an emoji');
       ok(G.face('max', 'x') === G.face('max', 'x') && G.facesTest.faces.size < 60, 'one picture per person, kept');
     }

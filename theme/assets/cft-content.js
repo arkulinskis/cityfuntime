@@ -358,6 +358,26 @@ D.CROWD_MODELS = {
   k4: { file: "crowd-k4-c86f34e0.glb", g: 0, age: 10, kid: true, tone: 0.82, h: 1.37, hc: 0xd6b06a, tc: 0xf2c230, lh: false, fb: false, gl: false, crowd: 1 },
 };
 // crowd-models:end
+// Everybody with a name has a look of their own (2026-12-25, toxic round 3: "Mo wears Max's face"): no two share a body AND a hairdo.
+// Keys: a D.CAST id, 'crew:' + a crew's id (its boss), 'folk:' + a street folk's id. b = the body (D.CROWD_MODELS; givers played by
+// an Actor Troop character keep that one), w = the hairdo (cft-hair.js STYLES index; bodies with a hat, m5 and otis: 9 or 6),
+// dye + m = its colour and how it sits (MODES: 0 balayage, 1 streaks, 2 dip-dye, 3 all of it, 4 rainbow; dye -1 = their own),
+// gl = glasses, fb = a beard, sh = another shirt colour (when somebody else has the same body). Cousin Max and Coach Kim stay
+// as they are. Test: --rpg (looks). On low quality everybody wears their built look.
+D.OWN_LOOK = {
+  rosa: { w: 13, dye: -1 }, okafor: { w: 9, dye: 0xf7f3ff, m: 0 }, priya: { w: 12, dye: -1 }, dmitri: { w: 15, dye: 0xff8a1f, m: 2 }, luna: { w: 10, dye: 0xff3d8b, m: 3 },
+  kai: { w: 8, dye: 0xffd21f, m: 1 }, jay: { w: 2, dye: 0x8b5cff, m: 2 }, zoe: { w: 0, dye: 0x8b5cff, m: 0 }, sam: { w: 4, dye: 0xff3d8b, m: 2 }, bouchard: { w: 9, dye: -1 },
+  busker: { b: 'm2', w: 1, dye: 0xffd21f, m: 3, gl: 1 }, noor: { b: 'w4', w: 7, dye: 0x22d3c5, m: 2 }, benny: { b: 'm3', w: 5, dye: 0xff8a1f, m: 0, fb: 1 }, ollie: { b: 'm1', w: 14, dye: 0xff8a1f, m: 0 },
+  tomas: { b: 'm11', w: 3, dye: 0xf7f3ff, m: 3, fb: 1 }, chad: { b: 'm10', w: 11, dye: 0xffd21f, m: 0, gl: 1 }, tourist: { b: 'w8', w: 8, dye: -1 }, grandpa: { b: 'm12', w: 15, dye: -1, gl: 1 },
+  thief: { b: 'm6', w: 17, dye: -1 }, mayor: { b: 'w5', w: 13, dye: 0xff4b3e, m: 0, gl: 1 },
+  'crew:pigeons': { b: 'm7', w: 11, dye: 0x22d3c5, m: 0, gl: 1 }, 'crew:latte': { b: 'w2', w: 3, dye: 0xd9a85c, m: 1 }, 'crew:skaterats': { b: 'm11', w: 2, dye: 0xff3d8b, m: 3, sh: 0xef6aa5 },
+  'crew:grannies': { b: 'w6', w: 10, dye: 0x8b5cff, m: 3 }, 'crew:buskers': { b: 'm8', w: 8, dye: 0xff8a1f, m: 0, sh: 0xf59e0b, fb: 1 }, 'crew:squirrels': { b: 'm6', w: 15, dye: 0xff8a1f, m: 3, sh: 0xb45309 },
+  'crew:spandex': { b: 'm1', w: 1, dye: 0x4ade4a, m: 3, sh: 0x22c55e }, 'crew:donuts': { b: 'm3', w: 3, dye: 0xff3d8b, m: 4, sh: 0x24324a }, 'crew:murals': { b: 'w1', w: 5, dye: 0x22d3c5, m: 4 },
+  'crew:dogpark': { b: 'm10', w: 10, dye: -1, sh: 0x84cc16 }, 'crew:influencers': { b: 'w13', w: 12, dye: 0xff3d8b, m: 2, gl: 1 }, 'crew:oldmoney': { b: 'm5', w: 9, dye: -1, gl: 1, sh: 0x4a2a4f },
+  'folk:marcel': { b: 'm9', w: 7, dye: -1, gl: 1, fb: 1 }, 'folk:dolores': { b: 'w9', w: 14, dye: -1 }, 'folk:ray': { b: 'm13', w: 12, dye: 0x3b9dff, m: 2, fb: 1 }, 'folk:pete': { b: 'm8', w: 17, dye: 0x8b5cff, m: 1, gl: 1, fb: 1 },
+  'folk:tina': { b: 'w7', w: 0, dye: 0xff4b3e, m: 0 }, 'folk:gus': { b: 'm12', w: 13, dye: -1, fb: 1, sh: 0x6b7280 }, 'folk:mags': { b: 'w12', w: 4, dye: 0x8b5cff, m: 1, gl: 1 }, 'folk:lint': { b: 'm4', w: 9, dye: 0xffd21f, m: 0, gl: 1 },
+  'folk:sunny': { b: 'w11', w: 2, dye: 0xffd21f, m: 0 }, 'folk:duchess': { b: 'w3', w: 11, dye: 0x8b5cff, m: 0 },
+};
 D.FRIENDS = ['bouchard', 'max', 'kai', 'jay', 'noor', 'benny', 'zoe', 'ollie', 'luna', 'dmitri', 'kim', 'okafor', 'priya', 'tomas', 'rosa'];
 D.FRIEND_PERKS = {
   max: 'Rent is 20% cheaper', kai: 'Rides 5% faster', jay: '+1 phone radar range', noor: 'Photos pay $25', benny: 'Food gives 20% more energy',
@@ -2296,6 +2316,7 @@ D.TUNE = {
   },
   loot: {                         // what a fight drops (cft-game.js G.spawnLoot, 2026-12-25)
     size: 0.34, high: 0.42, hop: 0.9,   // x a street coin; how high it floats (m); the arc it pops out in
+    dropSize: 0.44, dropHigh: 0.6,      // your dropped wallet and the coin thief's coin (G.dropped): x a street coin, how high (m)
     wait: 0.5, r: 8, megaR: 16,   // seconds before it flies to you, from how far (m); what a MEGA drops
     magnet: 1.5,                  // wearing a magnet: loot comes from its metres x this
     life: 60,                     // seconds, then what you left behind goes
@@ -2419,6 +2440,7 @@ D.TUNE.words = {
   appGap: 45,                                // seconds between two new apps on the phone (cft-ui.js APP_WHEN)
   near: 14, busy: 3, megaNear: 60, calm: 4,   // a figment this near (m) that is after you = a fight; this many (or a MEGA) = a busy one; over after calm s
   jokeMin: 0.7, queue: 8, newsKeep: 15, wordKeep: 5,   // a newer joke replaces one older than this (s); banners that may wait; s before waiting news is stale (levels, loot and "done" never are)
+  cardWait: 25,                               // the card of a new level waits for the end of the fight, at most this long (s)
   tipQuiet: 10, tipGap: 8, tipKeep: 60,       // no tips in the first s of a fight, then one every s; an unshown tip gives up after s and comes another time
   words: 2, nums: 2, far: 4, again: 1.5,      // comic words and damage numbers near you at once, further away; the same word again after s
   wordPx: 52, numPx: 40, wordWide: 0.2,       // tallest word / number (pixels at 1280 x 720), widest word (share of the screen)
