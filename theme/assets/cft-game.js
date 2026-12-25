@@ -1319,6 +1319,17 @@ function mount(root, opts) {
     return k;
   }
   G.spawnPickup = spawnPickup;
+  // What a fight (or a smashed piñata) leaves behind (2026-12-25, toxic round 2: "loot the size of a fridge that just hangs
+  // there"): a third of the size, low, no beam, and after half a second it flies to you. o.from {x, z} = it pops out of there,
+  // o.r = it comes from further away (a MEGA is big). Numbers: D.TUNE.loot.
+  const LT = D.TUNE.loot;
+  G.spawnLoot = spawnPickup.loot = function (type, x, z, o) {
+    const k = spawnPickup(type, x, z); o = o || {};
+    if (k.beam) { W.scene.remove(k.beam); k.beam = null; }
+    k.loot = rt.t; k.lr = o.r || LT.r; k.fx = o.from ? o.from.x : x; k.fz = o.from ? o.from.z : z;
+    k.mesh.scale.setScalar(LT.size); k.mesh.position.set(k.fx, k.gy + LT.high, k.fz);
+    return k;
+  };
   function removePickup(k) { W.scene.remove(k.mesh); if (k.beam) W.scene.remove(k.beam); }
   function spawnMissionPickups(id) {
     const ms = save.m[id], step = curStep(id);
@@ -1349,7 +1360,7 @@ function mount(root, opts) {
     if (pickTimer <= 0) {
       pickTimer = 0.8;
       for (let i = rt.pickups.length - 1; i >= 0; i--) { const k = rt.pickups[i]; if (!k.mission && !k.dead && dist(k, p) > 600) { removePickup(k); rt.pickups.splice(i, 1); } }
-      const live = rt.pickups.filter(k => !k.mission && !k.dead).length;
+      const live = rt.pickups.filter(k => !k.mission && !k.dead && !k.loot).length;
       const want = W.TOUCH ? 22 : 26;
       for (let t = 0; t < (live < 8 ? 6 : 2) && live + t < want; t++) {
         const s = W.randomWalkSpot(p.x, p.z, live < 6 ? 15 : 60, 360, (x, z) => rt.pickups.every(k => k.dead || Math.hypot(k.x - x, k.z - z) > 30));
@@ -1362,21 +1373,28 @@ function mount(root, opts) {
       const k = rt.pickups[i];
       if (k.dead) {
         k.dead += dt; const t = k.dead / 0.35;
-        k.mesh.position.y = k.gy + 1.15 + t * 2.2; k.mesh.scale.setScalar(Math.max(0.01, 1 - t)); k.mesh.rotation.y += dt * 30;
+        k.mesh.position.y = k.gy + (k.loot ? LT.high : 1.15) + t * 2.2; k.mesh.scale.setScalar(Math.max(0.01, 1 - t) * (k.loot ? LT.size : 1)); k.mesh.rotation.y += dt * 30;
         if (t >= 1) { removePickup(k); rt.pickups.splice(i, 1); }
         continue;
       }
       k.mesh.rotation.y = tt * 2.6 + k.phase;
-      k.mesh.position.y = k.gy + 1.15 + Math.sin(tt * 3 + k.phase) * 0.14;
+      const age = k.loot ? tt - k.loot : 0;
+      if (k.loot) {
+        if (age > LT.life) { k.dead = 0.0001; continue; }
+        const q = Math.min(1, age / LT.wait);   // out of the figment in a little arc
+        k.mesh.position.set(k.fx + (k.x - k.fx) * q, k.gy + LT.high + Math.sin(q * Math.PI) * LT.hop + Math.sin(tt * 3 + k.phase) * 0.05, k.fz + (k.z - k.fz) * q);
+        if (age < LT.wait) continue;
+      } else k.mesh.position.y = k.gy + 1.15 + Math.sin(tt * 3 + k.phase) * 0.14;
       const far = Math.hypot(k.x - p.x, k.z - p.z);
-      if (mag && (far < (k.pull ? mag * 2.5 : mag) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
+      const mg = k.loot ? Math.max(k.lr, mag * LT.magnet) + (W.player.speed || 0) * 0.6 : mag;   // loot comes by itself; a magnet makes it come from further, and pulls the street's things too
+      if (mg && (far < (k.pull ? mg * 2.5 : mg) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
         if (!k.pull) { k.pull = 0.0001; if (k.beam) { W.scene.remove(k.beam); k.beam = null; } }
         k.pull += dt; const v = Math.min(far, (3 + k.pull * 26 + (W.player.speed || 0)) * dt);
         if (far > 0.01) { k.x -= (k.x - p.x) / far * v; k.z -= (k.z - p.z) / far * v; }
         k.gy += (p.y - k.gy) * Math.min(1, dt * 7);
         k.mesh.position.x = k.x; k.mesh.position.z = k.z; k.mesh.rotation.y += k.pull * 14;
       } else if (k.pull) { k.pull = 0; k.gy = W.surfaceAt(k.x, k.z); }   // you got away (a teleport, a rooftop): it drops where it is; a mission's thing never gives up
-      if (Math.hypot(k.x - p.x, k.z - p.z) < reach && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull) bump('magnetpicks'); collect(k); }
+      if (Math.hypot(k.x - p.x, k.z - p.z) < reach && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull && mag) bump('magnetpicks'); collect(k); }
     }
   }
   function collect(k) {
@@ -2212,6 +2230,7 @@ function mount(root, opts) {
     await travel(xz(st));
   };
   async function travel(q, msg) {
+    for (const k of rt.pickups) if (k.loot && !k.dead) collect(k);   // blacked out, or off on the metro: what the fight left is yours, nothing hangs there
     state = 'loading';
     U.loading(msg || '🚇 Riding the metro...');
     W.teleport(q.x, q.z);

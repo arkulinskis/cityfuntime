@@ -362,14 +362,14 @@ function attach(G, api) {
   };
   H.markers = function (out) {
     const p = P(), h = st();
-    for (const t of H.miniTasks()) if (t.d > 700) out.push({ x: t.x, z: t.z, color: '#ff3b30', r: 6.5, emoji: t.e, ring: '#ffc21f', edge: t.d < 1500 });   // far mini-tasks too
+    for (const t of H.miniTasks()) if (t.d > 700) out.push({ x: t.x, z: t.z, color: '#ff3b30', r: 6.5, emoji: t.e, ring: '#ffc21f', edge: t.d < 1500, kind: 'fight', top: true });   // far mini-tasks too
     for (const pl of W.places) {
       if (!isOutpost(pl)) continue;
       const d = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
       if (d > 700) continue;
       const free = !!h.out[pl.id];
       const task = !free && !!h.seen[pl.id];   // a mini-task: a gold ring, and an edge arrow from further away
-      out.push({ x: pl.pin.x, z: pl.pin.z, color: free ? '#20c997' : '#ff3b30', r: free ? 5 : task ? 7.5 : 6.5, emoji: OUT[pl.kind].e, ring: free ? '#fff' : task ? '#ffc21f' : '#1f1a3d', edge: !free && d < (task ? 700 : 450) });
+      out.push({ x: pl.pin.x, z: pl.pin.z, color: free ? '#20c997' : '#ff3b30', r: free ? 5 : task ? 7.5 : 6.5, emoji: OUT[pl.kind].e, ring: free ? '#fff' : task ? '#ffc21f' : '#1f1a3d', edge: !free && d < (task ? 700 : 450), kind: free ? 'shop' : 'fight', top: task });
     }
   };
 

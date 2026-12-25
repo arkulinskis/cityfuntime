@@ -187,7 +187,7 @@ window.__campOut = []; window.__campDone = false;
       ok(c('bonks') === +a.split(',')[0] + 1 && G.chaos.mayhem().pts > 0, 'one you hit first is yours, whatever finishes it');
       F.by({ t: G.rt.t - 60, own: true }, () => hit(foe())); ok(c('bonks') === +a.split(',')[0] + 2, 'a fire you lit pays as long as you play');
       const w = K.fires.length; F.byWorld(() => K.spawnFire(pp.x + 9, pp.z + 9, 1)); const wf = K.fires[w]; ok(!wf || F.by(wf.src, () => !F.mine()), 'a wild fire is nobody\'s');
-      for (let i = 0; i < 12; i++) G.chaos.add('smash'); const p0 = G.chaos.mayhem().pts; window.CFT_TEST.idle = true; G.chaos.add('smash');
+      for (let i = 0; i < 12; i++) G.chaos.add(i % 2 ? 'smash' : 'ball'); const p0 = G.chaos.mayhem().pts; window.CFT_TEST.idle = true; G.chaos.add('smash');
       sim(60); ok(G.chaos.mayhem().pts < p0 / 2, 'hands off: no more points and the rank drains (' + p0 + ' -> ' + G.chaos.mayhem().pts + ' in a second)');
       window.CFT_TEST.idle = false; G.chaos.reset(); clear();
     }

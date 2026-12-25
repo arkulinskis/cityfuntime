@@ -1308,7 +1308,7 @@ D.RPG = {
   ],
   // where loot comes from: chance of a drop, lowest quality
   SOURCES: { monster: { chance: 0.22, minQ: 0 }, pigeon: { chance: 1, minQ: 2 }, rare: { chance: 1, minQ: 3 }, boss: { chance: 1, minQ: 4 },
-    chest: { chance: 1, minQ: 1 }, crate: { chance: 1, minQ: 2 }, quest: { chance: 1, minQ: 2 } },
+    style: { chance: 1, minQ: 1 }, chest: { chance: 1, minQ: 1 }, crate: { chance: 1, minQ: 2 }, quest: { chance: 1, minQ: 2 } },
   JUNK: [['🧾', 'Soggy receipt'], ['🥨', 'Half a pretzel'], ['🥄', 'Bent spoon'], ['🪶', 'Grey pigeon feather'], ['🎟️', 'Expired coupon'], ['🎧', 'One earbud'],
     ['🗝️', 'Key to nothing'], ['🧦', 'A single sock'], ['🥤', 'Empty can'], ['🔩', 'Mystery bolt'], ['🧻', 'Napkin with a phone number'], ['🍬', 'Linty candy']],
   CHARMS: [['🧢', 'Bottle Cap'], ['🦆', 'Rubber Duck'], ['🎲', 'Lucky Die'], ['🪙', 'Subway Token'], ['📼', 'Mixtape'], ['🧿', 'Evil-Eye Bead'], ['🔑', 'Brass Keychain'],
@@ -1324,25 +1324,33 @@ D.RPG = {
   // talents: a point every level from 2. A tier opens after TIER_COST points in that branch.
   BRANCHES: [{ id: 'hustle', n: 'Hustler', e: '💼', blurb: 'Money, business and loot.' }, { id: 'charm', n: 'Charmer', e: '💬', blurb: 'People, love and the street.' },
     { id: 'brawl', n: 'Brawler', e: '👊', blurb: 'Monsters, speed and bonking.' }],
+  // The first tier of a branch is new things to do (act: true, played by cft-rpg.js "talent moves", numbers in D.TUNE.talents);
+  // the percentages come after it (2026-12-25, toxic round 2: "Level up! Enjoy your 4% more coin money").
   TALENTS: [
-    { id: 'pinch', b: 'hustle', tier: 1, max: 3, e: '🪙', n: 'Penny Pincher', d: '+{4}% money from coins', fx: { coin: 0.04 } },
-    { id: 'haggle', b: 'hustle', tier: 1, max: 2, e: '🏷️', n: 'Haggler', d: 'Shops are {3}% cheaper', fx: { discount: 0.03 } },
+    { id: 'splash', b: 'hustle', tier: 1, max: 2, act: true, e: '💸', n: 'Cash Splash', d: 'Jump twice: coins explode out of your shoes and blow the figments around you away. Second point: a bigger bang', fx: {} },
+    { id: 'pinata', b: 'hustle', tier: 1, max: 1, act: true, e: '🪅', n: 'Piñata Punch', d: 'The last blow of a combo shakes a coin out of the figment', fx: {} },
+    { id: 'pinch', b: 'hustle', tier: 2, max: 3, e: '🪙', n: 'Penny Pincher', d: '+{4}% money from coins', fx: { coin: 0.04 } },
+    { id: 'haggle', b: 'hustle', tier: 2, max: 2, e: '🏷️', n: 'Haggler', d: 'Shops are {3}% cheaper', fx: { discount: 0.03 } },
     { id: 'side', b: 'hustle', tier: 2, max: 3, e: '📈', n: 'Side Hustle', d: 'Businesses earn {5}% more', fx: { income: 0.05 } },
     { id: 'study', b: 'hustle', tier: 2, max: 2, e: '📚', n: 'Quick Study', d: '+{5}% XP from everything', fx: { xp: 0.05 } },
     { id: 'nose', b: 'hustle', tier: 3, max: 2, e: '👃', n: 'Treasure Nose', d: '+{10}% loot chance', fx: { loot: 0.1 } },
     { id: 'invest', b: 'hustle', tier: 3, max: 2, e: '🏦', n: 'Investor', d: 'Savings earn +{0.5}% a day', fx: { interest: 0.005 } },
     { id: 'shark', b: 'hustle', tier: 4, max: 2, e: '🦈', n: 'Deal Shark', d: 'Loot sells for {25}% more', fx: { sell: 0.25 } },
     { id: 'mogul', b: 'hustle', tier: 5, max: 1, e: '🎩', n: 'Mogul', d: 'Everything 10% cheaper, businesses +10%, turf +20%', fx: { discount: 0.1, income: 0.1, turf: 0.2, cap: 1 } },
-    { id: 'smooth', b: 'charm', tier: 1, max: 3, e: '😎', n: 'Smooth Talker', d: '+{0.5} Charm', fx: { stat_charm: 0.5 } },
-    { id: 'dress', b: 'charm', tier: 1, max: 2, e: '👔', n: 'Sharp Dresser', d: '+{0.5} Style', fx: { stat_style: 0.5 } },
+    { id: 'swoon', b: 'charm', tier: 1, max: 2, act: true, e: '💘', n: 'Swoon Punch', d: 'The last blow of a combo sends out hearts: figments near it stop and swoon. Second point: more of them, for longer', fx: {} },
+    { id: 'fans', b: 'charm', tier: 1, max: 1, act: true, e: '📣', n: 'Fan Club', d: 'Reach mayhem rank A or better and somebody throws you a snack: health and energy', fx: {} },
+    { id: 'smooth', b: 'charm', tier: 2, max: 3, e: '😎', n: 'Smooth Talker', d: '+{0.5} Charm', fx: { stat_charm: 0.5 } },
+    { id: 'dress', b: 'charm', tier: 2, max: 2, e: '👔', n: 'Sharp Dresser', d: '+{0.5} Style', fx: { stat_style: 0.5 } },
     { id: 'neighbour', b: 'charm', tier: 2, max: 3, e: '🏘️', n: 'Good Neighbour', d: 'Reputation gains +{10}%', fx: { rep: 0.1 } },
     { id: 'magnet', b: 'charm', tier: 2, max: 2, e: '🧲', n: 'Magnetic', d: 'Pick-up lines land {6}% more often', fx: { flirt: 0.06 } },
     { id: 'party', b: 'charm', tier: 3, max: 2, e: '🎉', n: 'Life of the Party', d: '+{3} happiness', fx: { happy: 3 } },
     { id: 'heart', b: 'charm', tier: 3, max: 1, e: '💞', n: 'Heartkeeper', d: 'Sweethearts miss you half as fast', fx: { fade: 1 } },
     { id: 'tongue', b: 'charm', tier: 4, max: 1, e: '👅', n: 'Silver Tongue', d: 'Pranks cost no reputation; bans last one day', fx: { forgive: 1 } },
     { id: 'icon', b: 'charm', tier: 5, max: 1, e: '🌟', n: 'Local Icon', d: '+3 Charm and Style; fans tip you on the street', fx: { stat_charm: 3, stat_style: 3, tips: 1, cap: 1 } },
-    { id: 'hands', b: 'brawl', tier: 1, max: 3, e: '🥊', n: 'Heavy Hands', d: 'Bonks hit {10}% harder', fx: { dmg: 0.1 } },
-    { id: 'feet', b: 'brawl', tier: 1, max: 3, e: '👟', n: 'Fleet Feet', d: '+{2}% speed', fx: { speed: 0.02 } },
+    { id: 'bowl', b: 'brawl', tier: 1, max: 2, act: true, e: '🎳', n: 'Bowling Dodge', d: 'Your dodge goes further and bowls over the figments in its way. Second point: further and harder', fx: {} },
+    { id: 'charge', b: 'brawl', tier: 1, max: 1, act: true, e: '👊', n: 'Charged Punch', d: 'Hold the bonk button until it sparkles, then let go: KABONK', fx: {} },
+    { id: 'hands', b: 'brawl', tier: 2, max: 3, e: '🥊', n: 'Heavy Hands', d: 'Bonks hit {10}% harder', fx: { dmg: 0.1 } },
+    { id: 'feet', b: 'brawl', tier: 2, max: 3, e: '👟', n: 'Fleet Feet', d: '+{2}% speed', fx: { speed: 0.02 } },
     { id: 'wallet', b: 'brawl', tier: 2, max: 2, e: '👛', n: 'Iron Wallet', d: 'Monsters grab {25}% fewer coins', fx: { steal: 0.25 } },
     { id: 'scav', b: 'brawl', tier: 2, max: 2, e: '🦝', n: 'Scavenger', d: '+{10}% loot chance', fx: { loot: 0.1 } },
     { id: 'wind', b: 'brawl', tier: 3, max: 1, e: '💨', n: 'Second Wind', d: 'Sprinting uses 30% less energy', fx: { drain: 0.3 } },
@@ -1824,7 +1832,9 @@ D.WACKY = {
 D.CHAOS = {
   // the mayhem meter: chain chaos without stopping; [points, letter, name]
   RANKS: [[0, 'D', 'Dull'], [150, 'C', 'Chaotic'], [400, 'B', 'Bonkers'], [900, 'A', 'Absolutely Unhinged'], [1800, 'S', 'Sigma Mayhem'], [3200, 'SS', 'Certified Brainrot'], [5500, 'SSS', 'OHIO FINAL BOSS']],
-  POINTS: { kill: 60, bigKill: 200, parry: 120, dodge: 30, block: 10, smash: 40, wreck: 150, combo: 25, hit: 15, pinata: 120, ball: 40, launch: 80, hoop: 70, photo: 150, fart: 30, stink: 90, peel: 50, bounce: 40, reflect: 200, air: 12, cushion: 45, stunt: 100, firering: 150 },
+  POINTS: { kill: 60, bigKill: 200, parry: 120, dodge: 75, luck: 5, weak: 30, block: 10, smash: 40, wreck: 150, combo: 25, hit: 15, pinata: 120, ball: 40, launch: 80, hoop: 70, photo: 150, fart: 30, stink: 90, peel: 50, bounce: 40, reflect: 200, air: 12, cushion: 45, stunt: 100, firering: 150 },
+  // what a hit is worth when the move is fresh (cft-chaos.js C.hit); repeated it shrinks (D.TUNE.chaos.stale)
+  MOVES: { bonk: 14, fin: 28, rush: 20, dive: 75, stomp: 75, counter: 80, flurry: 30, charged: 80, shot: 55, blast: 55, throw: 75, bowl: 60, splash: 60, water: 60, ice: 60, fire: 60, volt: 60, earth: 60, spirit: 60, car: 50, other: 50 },
   // aura: a number that only goes up for cool things (and down for very uncool ones). Purely for the meme.
   AURA: { kill: 10, bigKill: 100, parry: 50, reflect: 150, photo: 100, legendary: 1000, mission: 500, level: 250, hoop: 30, rankS: 670, rankSSS: 6700, stink: 67,
     poop: -100, blackout: -1000, tomato: -50, lag: -25, peel: 20 },
@@ -2254,8 +2264,27 @@ D.TUNE = {
     hp: { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 },   // hits (x weapon) to break
     weaponMul: 2.2,               // how hard a swing hits things (x weapon damage)
   },
+  talents: {                      // the first talents (cft-rpg.js "talent moves", cft-fun.js F.hold)
+    splash: { r: [3.5, 5], dmg: [0.5, 0.9], cd: 2.5 },      // Cash Splash: metres, damage (x your level), seconds between two
+    swoon: { r: [3, 4.5], secs: [1.6, 2.4], big: 0.5 },     // Swoon Punch: metres, seconds; champions and bosses x big
+    bowl: { far: [1.3, 1.55], dmg: [0.4, 0.7], r: 1.1 },    // Bowling Dodge: x as far, damage (x your level), how wide
+    charge: { secs: 0.6, dmg: 2.4, stun: 1.6, reach: 0.8 }, // Charged Punch: hold this long, x damage, seconds dizzy, extra metres
+    fans: { heal: 0.2, energy: 15 },                        // Fan Club: share of your health, energy
+  },
+  loot: {                         // what a fight drops (cft-game.js G.spawnLoot, 2026-12-25)
+    size: 0.34, high: 0.42, hop: 0.9,   // x a street coin; how high it floats (m); the arc it pops out in
+    wait: 0.5, r: 8, megaR: 16,   // seconds before it flies to you, from how far (m); what a MEGA drops
+    magnet: 1.5,                  // wearing a magnet: loot comes from its metres x this
+    life: 60,                     // seconds, then what you left behind goes
+  },
   chaos: {                        // cft-chaos.js (2026-11-18)
     comboT: 4.5,                  // seconds without new chaos before the mayhem meter cashes in
+    stale: 0.7, staleMin: 0.08, killMin: 0.2,   // the same move again: x this each time, never under staleMin (a knock-out: killMin)
+    staleSay: 40,                 // seconds between two "same old bonk" remarks
+    flow: 0.2,                   // every fresh move makes the next ones worth this much more (up to x5)
+    variety: { 3: 2, 4: 3 },      // rank number (3 = A, 4 = S and up): different moves you need besides plain bonks and finishers
+    safe: 1.5,                    // a hit costs one rank, at most once in so many seconds
+    sCash: { 4: 0.25, 5: 0.5, 6: 1 }, sLoot: { 4: 0.35, 5: 0.6, 6: 1 },   // S, SS, SSS when the fight ends: more coins, a chance of loot
     critters: 6, crittersLow: 3,  // animal neighbours around you
     brainrot: [40, 75],           // seconds between rare creatures (one or two out at a time)
     pinatas: 4, balls: 3, manholes: 3, cushions: 4, tubes: 5,   // toys around you (within ~150 m)
@@ -2364,6 +2393,7 @@ D.TUNE.trail = { first: 11, gap: 16, wall: 3 };  // the first mission's coins: m
 D.COMBAT = D.TUNE.combat;
 // words on screen (the director at the top of cft-ui.js, 2026-12-25)
 D.TUNE.words = {
+  appGap: 45,                                // seconds between two new apps on the phone (cft-ui.js APP_WHEN)
   near: 14, busy: 3, megaNear: 60, calm: 4,   // a figment this near (m) that is after you = a fight; this many (or a MEGA) = a busy one; over after calm s
   jokeMin: 0.7, queue: 8, newsKeep: 15, wordKeep: 5,   // a newer joke replaces one older than this (s); banners that may wait; s before waiting news is stale (levels, loot and "done" never are)
   tipQuiet: 10, tipGap: 8, tipKeep: 60,       // no tips in the first s of a fight, then one every s; an unshown tip gives up after s and comes another time

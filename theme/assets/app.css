@@ -697,6 +697,7 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-branch { display: grid; gap: 6px; margin: 10px 0 14px; } .cft-branch-h { font: 700 1rem var(--font-display); } .cft-branch-h small { font: 400 .8rem var(--font-body); color: #6b6585; }
 .cft-tal { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; text-align: left; background: #fff; border: 2px solid #1f1a3d; border-radius: 12px; padding: 7px 10px; cursor: pointer; font: inherit; color: #1f1a3d; transition: transform var(--dur-fast) var(--ease-out); }
 .cft-tal > span { grid-row: span 2; font-size: 1.3rem; } .cft-tal > b { font: 700 .9rem var(--font-display); } .cft-tal > em { font: 700 .8rem var(--font-body); font-style: normal; }
+.cft-tal > b > i { font: 800 .66rem var(--font-body); font-style: normal; background: #ffc21f; border: 1.5px solid #1f1a3d; border-radius: 99px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; }
 .cft-tal > small { grid-column: 2 / 4; color: #5b5675; font-size: .78rem; }
 .cft-tal.got { background: #f1edff; } .cft-tal.can { box-shadow: 3px 3px 0 #6b4eff; } .cft-tal.can:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #6b4eff; }
 .cft-tal.locked { opacity: .55; cursor: default; } .cft-tal:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
@@ -1286,6 +1287,8 @@ anvil-dropzone { display: contents; }
 .cft-mayhem[data-r="4"] > b { background: #ff5c8a; color: #fff; } .cft-mayhem[data-r="5"] > b { background: #9b5cf6; color: #fff; }
 .cft-mayhem[data-r="6"] > b { background: #ff3b30; color: #fff; animation: cft-glow .6s var(--ease-in-out) infinite alternate; }
 .cft-mayhem.up > b { animation: cft-rank var(--dur-slow) var(--ease-out); }
+.cft-mayhem.down > b { animation: cft-rankdown var(--dur-slow) var(--ease-out); } .cft-mayhem.stale span { color: #b9b3d6; } .cft-mayhem.stale .mh > i { background: #8a86a8; }
+@keyframes cft-rankdown { from { transform: translateY(-7px); } to { transform: none; } }
 @keyframes cft-rank { 0% { transform: scale(.5) rotate(-12deg); } 60% { transform: scale(1.3) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
 .cft-fuel { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.92); border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 10px 3px 6px; }
 .cft-fuel[hidden] { display: none; }
@@ -1794,6 +1797,11 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @keyframes cft-mbping { from { transform: scale(1); opacity: .95; } to { transform: scale(1.75); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cft-mbs .cft-mb.on::before { animation: none; } }
 .cft-fm-top .cft-fm-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; } .cft-fm-legend .cft-mb { --r: 9px; }
+.cft-fm-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; } .cft-fm-chips .cft-chipb { pointer-events: auto; box-shadow: 2px 2px 0 #1f1a3d; min-height: 34px; white-space: nowrap; }
+.cft-fm-top .cft-chipb span { background: none; border: 0; padding: 0; font-size: 1em; } .cft-fm-chips .cft-chipb:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+.cft-fm-key { position: sticky; bottom: -8px; margin: 3px -8px -8px; padding: 6px 8px 8px; background: #fff; border-top: 2px dashed #cfc9e6; display: grid; gap: 4px; font: 600 .76rem/1.35 var(--font-body); color: #4a4566; } .cft-fm-tasks .cft-fm-key .cft-mb { --r: 8px; display: inline-grid; vertical-align: middle; }
+.cft-allapps { margin-top: 12px; } .cft-allapps small { color: #5b5675; }
+@media (max-width: 720px) { .cft-fm-chips { flex-wrap: nowrap; overflow-x: auto; pointer-events: auto; padding-bottom: 4px; scrollbar-width: none; } }
 .cft-fm-tasks .cft-mb { --r: 12px; display: grid; } .cft-fm-tasks button.on { background: #efeaff; }
 .cft-qarrow { position: relative; }
 .cft-ql { position: absolute; right: -7px; bottom: -7px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 999px; background: #6b4eff; color: #fff; border: 2px solid #1f1a3d; font: 800 .68rem/14px Fredoka, Nunito, system-ui; font-style: normal; text-align: center; }

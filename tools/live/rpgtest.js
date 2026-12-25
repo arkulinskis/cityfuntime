@@ -67,17 +67,34 @@ window.__rpgOut = []; window.__rpgDone = false;
     const pts = R.points();
     ok(pts === G.level() - 1, 'a talent point per level: ' + pts + ' at level ' + G.level());
     ok(!R.learn('mogul'), 'a fifth-tier talent is locked until the branch has 12 points');
+    ok(X.BRANCHES.every(b => { const t = X.TALENTS.filter(q => q.b === b.id && q.tier === 1); return t.length && t.every(q => q.act && !/%/.test(q.d)); }), 'every branch starts with new things to do, not percentages');
+    ok(/Cash Splash|Swoon Punch|Bowling Dodge/.test(R.levelText(3)) && /Character/.test(R.levelText(3)), 'level up says what the point can buy: ' + R.levelText(3).slice(0, 90));
+    s.rpg.tal = { pinch: 1, feet: 2 }; R.mark(); ok(R.learn('pinch') && s.rpg.tal.pinch === 2 && R.bonus('coin') > 0 && !R.learn('haggle'), 'an old save keeps its points and can go on with a talent it has'); s.rpg.tal = {}; R.mark();
+    { // the moves themselves
+      const F = G.fun, p = W.player.pos, foe = (d, o) => { const m = F.spawnMonster('bin', p.x + d, p.z, Object.assign({ hp: 500 }, o)); m.stun = 0; return m; }, clear = () => { for (const m of F.monsters.slice()) F.removeMonster(m); };
+      const home = G.homeSpot(); let sp = null; for (let i = 0; i < 900 && !sp; i++) { const q = W.randomWalkSpot(home.x, home.z, 30, 300); if (q && [0, 1, 2, 3, 4, 5, 6, 7].every(a => [2, 4, 6, 8].every(d => W.clearAt(q.x + Math.cos(a * 0.785) * d, q.z + Math.sin(a * 0.785) * d, 0.6)))) sp = q; }
+      if (sp) W.teleport(sp.x, sp.z, 0); G.setRide(null); W.cam.yaw = 0; sim(20); clear();
+      R.learn('splash'); let m = foe(2.5), h0 = m.hp; W.onJump2(); ok(m.hp < h0 && m.stun > 0.5, 'Cash Splash: a double jump blows them away (' + (h0 - m.hp).toFixed(1) + ' damage)'); clear();
+      R.learn('swoon'); m = foe(2); const m2 = foe(3.5), big = foe(0.5, { champ: true }); R.onFinisher(m); ok(m2.stun > 1 && big.stun > 0.4 && big.stun < m2.stun, 'Swoon Punch: the ones beside it stop for ' + m2.stun.toFixed(1) + ' s, a champion for ' + big.stun.toFixed(1)); clear();
+      const dash = () => { W.teleport(sp ? sp.x : p.x, sp ? sp.z : p.z, 0); sim(10); const x = p.x; W.dodge(1, 0, 1, true); sim(30); return Math.abs(p.x - x); }, d0 = dash(); R.learn('bowl'); const d1 = dash(); W.teleport(sp ? sp.x : p.x, sp ? sp.z : p.z, 0); sim(10); m = foe(2.5); h0 = m.hp; W.dodge(1, 0, 1, true); sim(20);
+      ok(d1 > d0 * 1.15 && m.hp < h0, 'Bowling Dodge: ' + d0.toFixed(1) + ' m -> ' + d1.toFixed(1) + ' m, and it knocks over what is in the way'); clear();
+      const punch = secs => { clear(); W.player.face = -Math.PI / 2; const q = foe(1.6), a = q.hp; F.combo = 0; F.attack(); F.hold(true); sim(Math.round(secs * 30)); const b = q.hp; q.x = p.x + 1.6; q.z = p.z; W.player.face = -Math.PI / 2; F.hold(false); return [a - b, b - q.hp]; };
+      ok(punch(1)[1] === 0, 'holding the button does nothing before you learn it'); R.learn('charge'); const c = punch(1), c2 = punch(0.3); ok(c[1] > c[0] * 1.8 && c2[1] === 0, 'Charged Punch: ' + c[0].toFixed(1) + ' for a bonk, ' + c[1].toFixed(1) + ' when you hold a second and let go, nothing for a short hold'); clear();
+      R.learn('fans'); s.fun.hp = 10; R.onRank(3); ok(s.fun.hp > 15, 'Fan Club: rank A brings a snack (health 10 -> ' + Math.round(s.fun.hp) + ')'); R.learn('pinata'); const n = G.rt.pickups.length; m = foe(3); R.onFinisher(m); ok(G.rt.pickups.length === n + 1, 'Piñata Punch: a finisher shakes a coin out'); clear();
+      s.fun.hp = F.maxHp(); s.rpg.tal = {}; R.mark(); U.closeAll(); G.rt.busy = false;
+    }
+    for (const id of ['bowl', 'bowl', 'charge']) R.learn(id);
     sim(3); const sp0 = W.speedMul;
     R.learn('feet'); R.learn('feet'); R.learn('feet'); sim(3);
     ok(s.rpg.tal.feet === 3 && W.speedMul > sp0 * 1.04, 'Fleet Feet 3/3: speed x' + (W.speedMul / sp0).toFixed(3));
     R.learn('hands'); R.learn('hands'); R.learn('hands');
-    ok(R.learn('wallet'), 'three points in a branch open its second tier');
+    ok(R.learn('wallet'), 'three points in a branch opened its second tier');
     const w = R.modWeapon({ dmg: 1, word: 'BONK!' });
     ok(w.dmg >= 1.3, 'Heavy Hands: bonks hit ' + Math.round(w.dmg * 100) + '%');
-    ok(R.points() === pts - 7, 'points spent: ' + (pts - R.points()));
+    ok(R.points() === pts - 10, 'points spent: ' + (pts - R.points()));
     s.money += 1000; R.respec();
     ok(R.points() === pts && !s.rpg.tal.feet, 'reset talents gives every point back (free the first time)');
-    for (let i = 0; i < 9; i++) ['hands', 'feet', 'wallet', 'scav', 'wind', 'bounty', 'crit'].some(id => R.learn(id));
+    for (let i = 0; i < 9; i++) ['bowl', 'charge', 'hands', 'feet', 'wallet', 'scav', 'wind', 'bounty', 'crit'].some(id => R.learn(id));
     info('brawler build: ' + Object.keys(s.rpg.tal).map(k => k + ' ' + s.rpg.tal[k]).join(', ') + ' · crit ' + R.bonus('crit') + ' · loot +' + R.bonus('loot'));
 
     // ---------- rested XP
@@ -151,6 +168,19 @@ window.__rpgOut = []; window.__rpgDone = false;
     const pc = R.claim(); await drain(/Rare|Uncommon/); await pc;
     ok(s.rpg.pending.length === 0 && s.rpg.loot.length === lb + 1, 'picked a reward: it is in your bag');
 
+    // ---------- the phone starts small (toxic round 2)
+    { const keep = { apps: s.apps, all: s.settings.allApps, xp: s.xp, c: s.counters, day: s.day, m: s.m, st: s.stickers, rel: s.rel, fr: s.friends, ach: s.rpg.ach, turf: s.turf, biz: s.biz, fun: s.fun, money: s.money, pa: s.partner };
+      const shown = () => { U.closeAll(); U.phone(); const l = [...document.querySelectorAll('.cft-app')].map(e => e.dataset.app); return l; };
+      Object.assign(s, { apps: undefined, xp: 0, counters: {}, day: 1, m: {}, stickers: {}, rel: {}, friends: {}, turf: {}, biz: {}, money: 20, partner: null, fun: { crushes: [], grudges: {}, folk: {}, folkAt: {}, feats: {}, hearts: 0 } }); s.rpg.ach = {}; s.settings.allApps = false;
+      const a = shown(); ok(a.length === 6 && ['quests', 'map', 'settings'].every(k => a.includes(k)), 'a new phone has six apps: ' + a.join(', '));
+      ok(/Controls/.test(document.querySelector('[data-pbody]').textContent), 'help is there');
+      const sw = document.querySelector('[data-set="allApps"]'); sw.click(); await sleep(60); ok(document.querySelectorAll('.cft-app').length === 24, '"Show all apps" shows the 24'); document.querySelector('[data-set="allApps"]').click(); U.closeAll();
+      s.counters.bonks = 1; U.phone('foes'); ok(shown().includes('foes'), 'an app you opened from somewhere else stays on the phone');
+      Object.assign(s, { apps: undefined, xp: G.xpAt(12) }); ok(shown().length === 24, 'a save from before keeps every app');
+      U.closeAll(); s.apps = keep.apps; Object.assign(s, { xp: keep.xp, counters: keep.c, day: keep.day, m: keep.m, stickers: keep.st, rel: keep.rel, friends: keep.fr, turf: keep.turf, biz: keep.biz, fun: keep.fun, money: keep.money, partner: keep.pa }); s.rpg.ach = keep.ach; s.settings.allApps = keep.all;
+      const far = U.mapView('all', 0.6).pins, near = U.mapView('all', 1).pins, fights = U.mapView('fight', 0.3).pins, shops = U.mapView('shop', 0.3).pins; U.mapView('all', 0.6);
+      ok(far.length < near.length && !far.some(q => q.emoji === '💀' && q.kind === 'move') && far.length < 25, 'the map from afar: ' + far.length + ' pins, zoomed in ' + near.length); ok(fights.every(q => q.kind === 'fight' || q.kind === 'keep' || !q.kind) && shops.filter(q => q.kind === 'shop').length > 5, 'the buttons: ' + fights.length + ' for fights, ' + shops.length + ' for shops, at any zoom');
+    }
     // ---------- phone apps and HUD
     for (const app of ['hero', 'rep', 'ach']) { U.phone(app); await sleep(150); const b = document.querySelector('[data-pbody]'); ok(b && b.textContent.length > 200, 'the ' + app + ' app opens (' + b.textContent.length + ' characters)'); }
     U.phone('hero'); await sleep(100);

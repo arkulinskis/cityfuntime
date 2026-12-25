@@ -223,7 +223,8 @@ cft-ui reads no `D.TUNE` numbers. It reads content tables: `D.CAST` (names, emoj
 2. Add `VIEWS.myapp = function () { ... return html; }` near the related views. Return a `.cft-empty` card if your `G.<module>` may be missing. Escape every player/content string with `esc()`.
 3. Buttons: `data-act="myaction" data-id="..."` and a `case 'myaction':` in `onPhoneClick` (~1213); call `U.refreshPhone()` after changing state, `G.dirty()` after writing the save.
 4. Optional badge: add to the `badge` object in `homeScreen`.
-5. Add the id to a test (gametest.js line ~181 list or your feature's suite) and check the phone at 390 px.
+5. When does it turn up? Add it to `APP_WHEN` (condition, tip) or to `DAY1`. No entry = it shows at once.
+6. Add the id to a test (gametest.js line ~181 list or your feature's suite) and check the phone at 390 px.
 
 **Add a HUD counter**
 1. Add markup inside the right corner in the template (lines 26-98), with a `data-*` hook and a `title`/`aria-label`. Keep it in a corner: the four-corner rule (nothing in the middle 40-60% column or row) is enforced by `--wild`.

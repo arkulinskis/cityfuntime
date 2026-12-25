@@ -338,7 +338,7 @@ function attach(G, api) {
           break;
         }
         case 'zapper':
-          if (q.cd <= 0) { const m = foe(q, T.zapR); if (m) { q.cd = 1.5; const y = m.obj.position.y + 0.9; if (G.camp && G.camp.bolt) G.camp.bolt(q.x, q.y + 2.3, q.z, m.x, y, m.z, 0.16); F.hitMonster(m, { dmg: T.zapDmg * lvlMul(), type: 'volt', knock: 2, stun: 0.7, word: 'ZAP!', puff: '⚡' }, { x: m.x - q.x, z: m.z - q.z }); q.wv += 2; } else q.cd = 0.25; }
+          if (q.cd <= 0) { const m = foe(q, T.zapR); if (m) { q.cd = 1.5; const y = m.obj.position.y + 0.9; if (G.camp && G.camp.bolt) G.camp.bolt(q.x, q.y + 2.3, q.z, m.x, y, m.z, 0.16); F.hitMonster(m, { dmg: T.zapDmg * lvlMul(), auto: true, type: 'volt', knock: 2, stun: 0.7, word: 'ZAP!', puff: '⚡' }, { x: m.x - q.x, z: m.z - q.z }); q.wv += 2; } else q.cd = 0.25; }
           break;
         case 'pie': {
           const m = foe(q, T.pieR, 3.5); if (m) { const a = Math.atan2(-(m.x - q.x), -(m.z - q.z)); q.face += Math.atan2(Math.sin(a - q.face), Math.cos(a - q.face)) * Math.min(1, dt * 8); if (q.cd <= 0) { q.cd = q.cd0 = 2.2; throwPie(q, m); } }
@@ -370,7 +370,7 @@ function attach(G, api) {
       if (k < 1) continue;
       W.scene.remove(s.sp); s.sp.material.dispose(); pies.splice(i, 1);
       W.burst(s.x1, s.y1, s.z1, '🍒', 4, { spread: 2.5, up: 4, size: 0.4 }); W.burst(s.x1, s.y1, s.z1, '☁️', 3, { spread: 1.6, up: 1, size: 0.8, life: 0.5 }); sfx('splash');
-      for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - s.x1, m.z - s.z1) < 2.6 + m.r) F.hitMonster(m, { dmg: T.pieDmg * lvlMul(), type: 'shot', knock: 3, stun: 1.3, word: pick(['PIE!', 'SPLAT!', 'DESSERT!']), puff: '🍒' }, { x: (m.x - s.x1) || 0.1, z: (m.z - s.z1) || 0.1 });
+      for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - s.x1, m.z - s.z1) < 2.6 + m.r) F.hitMonster(m, { dmg: T.pieDmg * lvlMul(), auto: true, type: 'shot', knock: 3, stun: 1.3, word: pick(['PIE!', 'SPLAT!', 'DESSERT!']), puff: '🍒' }, { x: (m.x - s.x1) || 0.1, z: (m.z - s.z1) || 0.1 });
     }
   }
 
