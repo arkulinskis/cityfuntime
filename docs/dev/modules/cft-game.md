@@ -204,7 +204,7 @@ sequenceDiagram
 Consequences:
 
 - A module can rely on every module **before** it being attached during its own `attach` (e.g. hero can read `G.rpg`), not on later ones (they exist by the first `tick`). Some module header comments say "after G.hero" for debug; the real position is last.
-- Modules are attached **after** the world has loaded and after `placeHomeFlag` / `buildBizSign`, but **before** `refreshAvailability`, `refreshFollowers`, resuming active steps (`beginStep` for steps with no `p` yet; deadlines reset), the offline-income banner and the intro. `G.camp.introPending()` / `startIntro()` run at the very end of `startWorld`.
+- Modules are attached **after** the world has loaded and after `placeHomeFlag` / `buildBizSign`, but **before** `refreshAvailability`, `refreshFollowers`, resuming active steps (`beginStep` for steps with no `p` yet; a clock goes on where it stood), the offline-income banner and the intro. `G.camp.introPending()` / `startIntro()` run at the very end of `startWorld`.
 - What a fight drops goes through `G.spawnLoot(type, x, z, {from, r})` (small, no beam, flies to you; `D.TUNE.loot`), not `spawnPickup`; `travel` picks up what is left.
 - `api` closures are the only way a module can write `rt.busy` (`setBusy`), set an absolute counter (`bumpTo(k, n)`), spawn a coin-style pickup (`spawnPickup(type, x, z, mission?, idx?)`) or change `state`. `bump` is also public as `G.bump`.
 - Every module keeps its own save sub-object and creates it lazily in its own `st()` function (`save.fun`, `save.rpg`, `save.hero`, `save.chaos`, `save.camp`, `save.wild`, `save.aim`, `save.color`, `save.stunt`, `save.cine`); `migrate` only knows `fun` (from `newSave`). `save.camp = {intro: 'todo'}` is set by `U.onReady` for new games only; cft-camp's `st()` treats a missing `camp` as an old save (`intro: 'done', veteran: true`).
@@ -269,7 +269,7 @@ flowchart TD
 
 `tick(dt, paused)` (~L2148) in order:
 
-1. `rt.t += dt` (always, even when paused — mission deadlines, race and chase timers measure `rt.t`, so they keep running while a phone overlay is open).
+1. `rt.t += dt` (always, even when paused). Timed steps count down `ms.left` (saved; it waits while a window or scene is open); race and chase clocks move their `t0` along while paused.
 2. If not paused: clock (`save.clock += dt/60`), `save.gameMin += dt`, `save.playMs`, `accrue(dt)` (income), `newDay()` past 24:00, energy drain, `W.noRun`, tired toast, happiness drift, `W.speedMul = speedMul()`, `rt.chatCooldown`.
 3. `W.setClock(save.clock)`, `music(dt)`, `managePickups`, `updateActors`, `updateMissions`, `updateRace`, `updateChase`, `updateTurf`, `updateSigns`.
 4. Module ticks (order above).
@@ -308,7 +308,7 @@ A change in cft-ui.js or cft-world.js that renames or changes one of these break
 
 1. The player accepts a mission whose step is `{do: 'deliver', item: 'package', to: 'bakery', n: 2, time: 180}` (`talkTo` → `accept` → `beginStep`).
 2. `beginStep` gives 2 packages (`giveItem`), sets `ms.tg = resolveTarget('bakery', m, step)` (a random one of the nearest bakeries because `do` is `deliver`; a made-up one via `createVirtual` if none is mapped), `ms.tg.r = 8`, `ms.deadline = rt.t + 180`, calls `dirty()` and `updateBeam()`.
-3. Every frame `updateMissions` checks the deadline (→ `failStep`: packages removed, step restarted) and the distance to `ms.tg` (× 1.6 when driving). On arrival: `ms.p++`, one package removed, `bump('rush')` if it is a rush mission, then either a new target or `completeStep`.
+3. Every frame `updateMissions` checks the clock (`ms.left` at zero → `failStep`: packages removed, step restarted; a job ends in `lateJob`) and the distance to `ms.tg` (× 1.6 when driving). On arrival: `ms.p++`, one package removed, `bump('rush')` if it is a rush mission, then either a new target or `completeStep`.
 4. `completeStep` clears runtime bits, removes leftover quest items, increments `ms.st`, applies `step.get`, plays `step.say` (voiced through `G.cine` for story missions), then `beginStep` for the next step or `completeMission` (rewards, counters, outro, banner, `G.hero.event('mission')`, `refreshAvailability`, `dirty(true)`).
 5. Meanwhile `currentGoal` → `stepGoal` → `ms.tg` drives the beam and arrow, and `G.stepParts` gives the HUD `[text, counter]` (`G.stepText` = both; `G.hintText` keeps only the keyboard or only the phone hint of a text, the written text itself never changes).
 
@@ -359,7 +359,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `settings` | `{follow: {partner, kids, pets, friend}, quality, sound, ...}` | Also (not in `newSave`, default = on when missing): `music`, `colour`, `cine`, `voice`, `reach`, `hype`, `mapSize` |
 | `rpg`, `hero`, `chaos`, `camp`, `wild`, `aim`, `color`, `stunt`, `cine` | objects | Owned by those modules (created lazily) |
 
-**Mission state `ms` = `save.m[id]`** (persisted, so keep it small): `s` (`'open'|'active'|'done'`), `st` (step index), `d` (day accepted), `done` (day), `p` (progress: count, or visited kinds array), `b` (counter baseline), `tg` (target `{lat, lon, name, kind, r}`), `items` (`[[lat, lon, got]]` for scattered collect items), `deadline` (in `rt.t` seconds; reset on load), `armed`, `t0`, and one-shot note flags `whenNote`, `famNote`, `waitNote`.
+**Mission state `ms` = `save.m[id]`** (persisted, so keep it small): `s` (`'open'|'active'|'done'`), `st` (step index), `d` (day accepted), `done` (day), `p` (progress: count, or visited kinds array), `b` (counter baseline), `tg` (target `{lat, lon, name, kind, r}`), `items` (`[[lat, lon, got]]` for scattered collect items), `left` (seconds on a timed step, null = none), `wait` (that clock waits until you follow the mission), `armed`, `t0`, and one-shot note flags `whenNote`, `famNote`, `waitNote`.
 
 **Counters written here** (`bump`): `earned`, `earnedAtDay`, `missions`, `jobs`, `rush`, `chats`, `chat_<castId>` (gameMin of last chat), `tags`, `defends`, `turfs`, `races`, `photos`, `pickups`, `pk_<pickupType>`, `coins`, `chests`, `spent`, `buy_<itemId>`. Modules add many more (bonks, weapons, blocks, colourwaves...). `count` steps read any counter by `key`.
 
@@ -414,6 +414,10 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 **People and their plan:** `rt.spots` entries carry `x, z` = where the person really stands and `px, pz` = the planned place (`updateActors`); point at `x, z` only.
 
 **Goal arrow** (`currentGoal` ~L2116): race checkpoint → chase target → tracked active mission `stepGoal` → `rt.pinGoal` (cleared within 10 m) → nearest giver with an open mission.
+
+**A goal never gets lost** (2026-12-25): `goalTick` sets `rt.goal`; a followed step with a place (`G.needsPlace`) and no goal for `D.TUNE.goal.again` s goes through `placeAgain`. `keepPickups` (every 0.5 s) puts a book or coffee down when none lies around and brings mission things back; `openSpot` is ground that always exists; `stickPlace` / `nearGiver` keep the same shop / person (another person at most every `D.TUNE.goal.swap` s).
+
+**Timed steps**: `ms.left`, shown by `G.stepClock` in the goal card; addresses within `reachOf`; at zero an odd job or rush hour ends (`lateJob`, share `D.TUNE.goal.late`, text `step.late`), a story mission starts a fresh clock (`failStep`; not followed: `ms.wait`).
 
 ## Money, XP, energy and time math
 

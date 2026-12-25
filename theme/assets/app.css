@@ -1372,6 +1372,7 @@ anvil-dropzone { display: contents; }
 .cft-qtext span { font-size: .78rem; color: #5f5980; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .cft-qright { flex: none; display: grid; justify-items: end; gap: 5px; } .cft-qright :empty { display: none; }
 .cft-qright strong { font: 800 1.05rem/1 var(--font-display); color: #1f1a3d; background: #ffc21f; border-radius: 8px; padding: 4px 7px; white-space: nowrap; }
+.cft-qright .cft-qtime { font-variant-numeric: tabular-nums; } .cft-qright .cft-qtime.low { background: #d92d20; color: #fff; }
 .cft-quest em { font: 800 .82rem/1 var(--font-display); font-style: normal; color: #6b4eff; white-space: nowrap; }
 .cft-mlist { display: grid; gap: 4px; }
 .cft-mlist:empty { display: none; }

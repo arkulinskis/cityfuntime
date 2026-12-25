@@ -3,6 +3,7 @@
     python -I tools/live/game_test.py [OUTDIR]            the whole game: gametest.js (missions, shops, turf...), funtest.js, rpgtest.js
     python -I tools/live/game_test.py --fun [OUTDIR]      only funtest.js (monsters, weapons, strangers, street folk, pranks, events)
     python -I tools/live/game_test.py --combat [OUTDIR]   only combattest.js (monsters, health, guardians, gear you wear)
+    python -I tools/live/game_test.py --goals [OUTDIR]    only goaltest.js (every mission step has a goal, timed jobs, the followed goal stays; CFT_START="lat,lon" = a village)
     python -I tools/live/game_test.py --hero [OUTDIR]     only herotest.js (speed, block/parry, smashing, borrowed cars, outposts, hype, blips)
     python -I tools/live/game_test.py --heroshots [OUTDIR] no tests: the main character update (graphics, a parry, the hype, an outpost, a wreck, blips, night)
     python -I tools/live/game_test.py --chaos [OUTDIR]    only chaostest.js (decor, mayhem, ranged weapons + figments, flying, the Dex, toys, events)
@@ -785,6 +786,8 @@ else:
     steps = START + [{"shot": "start"}]
     if "--combat" in flags:
         steps += script("combattest.js", "__cmbDone", "__cmbOut", 500000)
+    elif "--goals" in flags:
+        steps += script("goaltest.js", "__goalDone", "__goalOut", 600000)
     elif "--hero" in flags:
         steps += script("herotest.js", "__heroDone", "__heroOut", 600000)
     elif "--holes" in flags:

@@ -166,6 +166,7 @@ after.png.
 | `--combat` | `combattest.js` (`__cmbDone` / `__cmbOut`) | 15 monster types, levels, champions, health/armour, healing, foe bar, blacking out, metro guardians, loot gear on you |
 | `--rpg` | `rpgtest.js` (`__rpgDone` / `__rpgOut`) | loot + rarity, charms, pity timer, talents, rested XP, discovery + chests, reputation, achievements + titles, rares, reward choices |
 | `--hero` | `herotest.js` (`__heroDone` / `__heroOut`) | walking speed, wind-up/block/parry/dodge, smashing, borrowed cars, outposts, hype + swagger, mission blips, shields, mystery missions |
+| `--goals` | `goaltest.js` (`__goalDone` / `__goalOut`) | every mission step with a place has a goal, books and mission things come back, timed jobs, the followed goal stays; `CFT_START="45.0536,-72.8358"` = a small village. Not in the full run |
 | `--boro` | `borotest.js` (`__boroDone` / `__boroOut`) | borough names from the zoom-11 tile, looks, HUD chip, banners, discovery |
 | `--chaos` | `chaostest.js` (`__chaosDone` / `__chaosOut`) | decor, mayhem meter, ranged weapons + figments, jetpack/glide, fart button, the Dex, toys, chaos events, hit-stop, Chaos app |
 | `--camp` | `camptest.js` (`__campDone` / `__campOut`) | HUD + map size, crazy list + mission cap, the immortal opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world |

@@ -328,7 +328,7 @@ function create(G, root) {
         <div class="cft-missions">
           <button class="cft-quest" data-quest type="button">
             <span class="cft-qarrow"><svg viewBox="0 0 24 24" data-qarrow><path d="M12 2 20 21 12 16.5 4 21z"/></svg><i class="cft-ql" data-qletter hidden></i></span>
-            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><span class="cft-qright"><strong data-qcount></strong><em data-qdist></em></span>
+            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><span class="cft-qright"><strong class="cft-qtime" data-qtime></strong><strong data-qcount></strong><em data-qdist></em></span>
           </button>
           <div class="cft-mlist" data-mlist></div>
           <button type="button" class="cft-mcount" data-mcount title="Missions on the map, and how weird the city has become (open the Campaign app)"></button>
@@ -1276,6 +1276,7 @@ function create(G, root) {
         else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone ' + (th ? '📱' : '(Tab)') + ' for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps
         setText('qc', '[data-qcount]', count);
+        { const ck = id && !(goal && goal.mark) ? G.stepClock(id) : null, n = ck == null ? 0 : Math.ceil(ck); setText('qtm', '[data-qtime]', ck == null ? '' : '⏱ ' + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0')); $('[data-qtime]').classList.toggle('low', ck != null && ck <= 20); }   // against the clock
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
         $('[data-ride]').textContent = s.equip.ride ? D.ITEMS[s.equip.ride].e : '🚶';
         if (G.rpg) { const bd = G.rpg.badge(); setText('pts', '[data-pts]', bd ? '✨' + bd : ''); $('[data-pts]').hidden = !bd; }

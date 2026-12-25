@@ -981,10 +981,10 @@ D.QUIZ = QUIZ;
 D.JOBS = [
   { t: 'Courier run', e: '📦', steps: [{ do: 'deliver', item: 'package', to: 'addr', n: 2, text: 'Deliver 2 packages ({n} left)' }], pay: [30, 60] },
   { t: 'Flyer drop', e: '📄', steps: [{ do: 'deliver', item: 'flyers', to: 'addr', n: 3, text: 'Drop 3 flyers ({n} left)' }], pay: [35, 70] },
-  { t: 'Pizza delivery', e: '🍕', steps: [{ do: 'deliver', item: 'pizza', to: 'addr', n: 1, time: 120, text: 'Deliver a hot pizza in 2 minutes' }], pay: [40, 80] },
+  { t: 'Pizza delivery', e: '🍕', steps: [{ do: 'deliver', item: 'pizza', to: 'addr', n: 1, time: 120, text: 'Deliver a hot pizza in 2 minutes', late: ['🍕 The pizza went cold', 'They came and fetched it. Cold pizza is still pizza!'] }], pay: [40, 80] },
   { t: 'Dog walk', e: '🐕', steps: [{ do: 'escort', who: 'rex', to: 'park', text: 'Walk a dog to {place}' }], pay: [30, 55] },
   { t: 'Medicine run', e: '💊', steps: [{ do: 'go', to: 'pharmacy', text: 'Pick up medicine at {place}' }, { do: 'deliver', item: 'medicine', to: 'addr', n: 1, text: 'Deliver the medicine' }], pay: [45, 85] },
-  { t: 'Coffee run', e: '☕', steps: [{ do: 'go', to: 'cafe', text: 'Pick up a coffee order at {place}' }, { do: 'deliver', item: 'package', to: 'addr', n: 1, time: 150, text: 'Deliver it while it\'s hot' }], pay: [35, 65] },
+  { t: 'Coffee run', e: '☕', steps: [{ do: 'go', to: 'cafe', text: 'Pick up a coffee order at {place}' }, { do: 'deliver', item: 'package', to: 'addr', n: 1, time: 150, text: 'Deliver it while it\'s hot', late: ['☕ Now it\'s iced coffee', 'They came and fetched it, and quite liked it.'] }], pay: [35, 65] },
   { t: 'Lost & found', e: '🔍', steps: [{ do: 'collect', what: 'clue', n: 3, near: 'here', text: 'Find 3 lost items 🔍' }], pay: [40, 75] },
   { t: 'Survey', e: '📋', steps: [{ do: 'chat', n: 4, text: 'Interview 4 people on the street' }], pay: [30, 60] },
   { t: 'Photo gig', e: '📸', steps: [{ do: 'photo', of: 'landmark', text: 'Photograph {place}' }], pay: [35, 70] },
@@ -2239,6 +2239,13 @@ D.TUNE = {
     regenDelay: 5, regen: 0.025,  // you heal regen x max health per second, after regenDelay seconds out of a fight
     hpGrow: 0.15,                 // figment health growth per level of yours (= player.dmgPerLevel: the same hits to win at every level)
     champHp: 2, champAtk: 1.05, champXp: 2.5, champSize: 1.15,   // a champion (blue name tag) vs an ordinary figment. Its hits land through your bonks (MOVES.grit), so there is less of each (hp 2.5, atk 1.4 before 2026-12-25)
+  },
+  goal: {                         // what the arrow follows (cft-game.js goalTick, nearGiver, reachOf, lateJob; toxic round 3)
+    again: 3,                     // seconds a followed step may be without a goal, then its place is chosen again
+    swap: 30,                     // nothing followed: a nearer person with a mission takes over at most this often (seconds)
+    pace: 4, nearest: 120,        // timed deliveries: an address is at most pace x seconds away, in a straight line (you walk 8 m/s), but never nearer than this limit
+    late: 0.5,                    // a job that ran out of time pays this share
+    book: [50, 180],              // a mission wants a book, a coffee... and none lies around: one is put this far from you (metres)
   },
   player: {                       // you, level by level (2026-11-21: tunable from Admin > Balance)
     xpGain: 0.5,                  // all XP is multiplied by this (2026-12-24, the user: "slow down leveling up by about 50% so it is more impactful")
