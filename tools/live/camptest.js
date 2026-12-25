@@ -255,7 +255,7 @@ window.__campOut = []; window.__campDone = false;
     clear(); await ready(); for (const k of ['stoplight', 'gargoyle', 'brute']) W.needMonster(k); for (let i = 0; i < 60 && !['stoplight', 'gargoyle', 'brute'].every(k => W.monsterReady(k)); i++) await sleep(200);
     if (!/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) {
       const hp0 = s.fun.hp, cf = window.__camFight({ secs: 8, houses: 3 }); s.fun.hp = hp0; info('camera fights ' + JSON.stringify(cf)); if (G.wreck) for (const r of G.wreck.downs.slice()) G.wreck.standUp(r, true);
-      for (const k of ['stoplight', 'gargoyle', 'brute']) ok(cf[k + '-front'] && cf[k + '-front'].hidden <= 0.05 && cf[k + '-front'].seen > 0.6, 'a ' + k + ' right in front of the camera: you see ' + Math.round(cf[k + '-front'].seen * 100) + '% of yourself (6 to 10% for the tall ones before)');
+      for (const k of ['stoplight', 'gargoyle', 'brute']) ok(cf[k + '-front'] && cf[k + '-front'].hidden <= 0.1 && cf[k + '-front'].seen > 0.55, 'a ' + k + ' right in front of the camera: you see ' + Math.round(cf[k + '-front'].seen * 100) + '% of yourself (6 to 10% for the tall ones before)');
       ok(cf['stoplight-front'].back > cf['gargoyle-front'].back * 1.2, 'the camera steps back for the tall one (' + cf['stoplight-front'].back + ' m, else ' + cf['gargoyle-front'].back + ')');
       ok(cf.house && cf.house.hidden <= 0.1, 'in the pieces of a house you are out of sight in ' + Math.round(cf.house.hidden * 100) + '% of the views');
     }

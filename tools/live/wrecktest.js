@@ -44,7 +44,7 @@ window.__wreckOut = []; window.__wreckDone = false;
     // pieces are toys
     { const b = all.find(q => !q.gone && q.h < 10), n = W.nearestWalk(b.cx, b.cz, 60), r = X.start(b, { style: 'jelly' }); sim(30 * 6);
       const c = r.chunks.find(q => q.state === 'rest'); ok(!!c, 'the pieces come to rest');
-      if (c) { const p = c.m.position; c.m.position.x = n.x; c.m.position.z = n.z; W.teleport(n.x, n.z); pp.y = p.y + 6; W.player.vy = -4; W.player.grounded = false; let up = 0; for (let i = 0; i < 60; i++) { sim(1); up = Math.max(up, W.player.vy); } ok(up > 9, 'a jelly piece bounces you (' + up.toFixed(1) + ' m/s up)');
+      if (c) { const p = c.m.position; c.still = -9;   /* it doesn't sink during this */ c.m.position.x = n.x; c.m.position.z = n.z; W.teleport(n.x, n.z); pp.y = p.y + 6; W.player.vy = -4; W.player.grounded = false; let up = 0; for (let i = 0; i < 60; i++) { sim(1); up = Math.max(up, W.player.vy); } ok(up > 9, 'a jelly piece bounces you (' + up.toFixed(1) + ' m/s up)');
         const k0 = cnt('chunkkicks'); c.state = 'rest'; c.kick = 0; W.teleport(p.x - c.r * 0.6, p.z); W.player.vel.set(7, 0, 0); X.tick(1 / 30); ok(cnt('chunkkicks') === k0 + 1 && c.state === 'fly', 'running into a piece kicks it'); }
       reset(); }
     { const b = all.find(q => !q.gone); X.test.makeWrong(b); ok(X.test.wrongs.length === 1, 'a building can come back slightly wrong'); sim(30); T.wrongSecs = 1; sim(30); ok(!X.test.wrongs.length, 'and gets over it'); }
