@@ -23,7 +23,7 @@ flowchart LR
       KIT[cft-kit.js<br/>window.CFT] --> GAME[cft-game.js<br/>G = rules + loop]
       GAME --> W[cft-world.js<br/>W = 3D city]
       GAME --> U[cft-ui.js<br/>U = HUD/phone/dialogs]
-      GAME --> MODS[attach modules<br/>fun rpg hero chaos camp wild aim color stunt cine debug]
+      GAME --> MODS[attach modules<br/>fun rpg hero chaos camp wild aim color stunt wreck house build cine debug]
       DATA[cft-content.js<br/>window.CFT_DATA = D] -.read by.-> GAME & W & U & MODS
     end
     GC -- mount_game --> CP -- CFT.mountGame --> KIT
@@ -102,6 +102,9 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 15 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
 | 16 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
 | 17 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
+| 17b | cft-wreck.js | `CFTWreck` | how buildings go down, cracks, chains (since 2026-12-24) | [cft-wreck](modules/cft-wreck.md) |
+| 17c | cft-house.js | `CFTHouse` | house gun, telekinesis | [cft-house](modules/cft-house.md) |
+| 17d | cft-build.js | `CFTBuild` | building, gadgets, rooftop base, siren (since 2026-12-24) | [cft-build](modules/cft-build.md) |
 | 18 | cft-vo.js | `CFT_VO` | generated voice clip table (never hand-edit) | [cft-cine](modules/cft-cine.md) |
 | 19 | cft-cine.js | `CFTCine` | voiced cinematic scenes | [cft-cine](modules/cft-cine.md) |
 | 20 | cft-debug.js | `CFTDebug` | play-test panel (`?debug=1`) | [cft-debug](modules/cft-debug.md) |
@@ -127,11 +130,11 @@ refreshes hashes of existing entries only; it never adds one.
 ### Attach and tick order
 
 `startWorld` (cft-game.js) attaches modules **in this order**: fun → rpg → hero → chaos → camp → wild → moves → aim → color →
-stunt → cine → debug. Chaos onward (except cine and debug) attach only `if (G.fun)`. Order matters: cft-wild wraps
+stunt → wreck → house → build → cine → debug. Chaos onward (except cine and debug) attach only `if (G.fun)`. Order matters: cft-wild wraps
 `W.flyHook`, `G.chaos.fire` and `G.camp.power` when it attaches, and `G.hero.event` is wrapped by chaos and then camp.
 
 `tick(dt)` calls `G.<module>.tick(dt, paused || rt.busy)` in the same order (fun, rpg, hero, chaos, camp, wild, moves, aim,
-color, stunt). cine and debug are not ticked. `destroy` tears down in the same order and then cine and debug.
+color, stunt, wreck, house, build). cine and debug are not ticked. `destroy` tears down in the same order and then cine and debug.
 
 ### There is no event bus
 
