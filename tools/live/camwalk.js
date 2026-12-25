@@ -11,11 +11,19 @@ window.__camWalk = function (o) {
   const seen = () => { // share of the body you see, and how many pixels all of it would be
     if (!W.avatar.visible) return [0, 0];
     const old = [], off = [], a0 = R.shadowMap.autoUpdate; W.avatar.traverse(m => { if (m.isMesh && m.visible) { old.push([m, m.material]); m.material = pink; } });
-    R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count();
+    // a faint beam of light in front of you only tints you: it doesn't count (it turns the pink into another colour)
+    const faint = W.scene.children.filter(c => c.visible && c.isMesh && c.material && c.material.transparent && c.material.opacity < 0.6); faint.forEach(c => { c.visible = false; });
+    R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count(); faint.forEach(c => { c.visible = true; });
     for (const c of W.scene.children) if (c.visible && c !== W.avatar) { off.push(c); c.visible = false; }
     const bg = W.scene.background; W.scene.background = null; R.clear(); R.render(W.scene, W.camera); const b = count(); W.scene.background = bg;
     for (const c of off) c.visible = true; for (const [m, k] of old) m.material = k; R.setRenderTarget(null); R.shadowMap.autoUpdate = a0;
     return [b ? Math.min(1, a / b) : 0, b];
+  };
+  // what is in the way: every visible thing the line from the lens to your chest goes through
+  const why = (wi, k, i, v) => {
+    const c = W.camera.position, to = new THREE.Vector3(pp.x, pp.y + 0.9, pp.z), d = to.distanceTo(c), rc = new THREE.Raycaster(c.clone(), to.clone().sub(c).normalize(), 0, d); rc.camera = W.camera;
+    let l = []; try { l = rc.intersectObjects(W.scene.children.filter(q => q !== W.avatar && q.visible), true); } catch (e) { l = [{ object: { type: 'error ' + e.message }, distance: 0 }]; }
+    return { at: [wi, k, i], px: v[1], shown: W.avatar.visible, y: +(pp.y - W.groundAt(pp.x, pp.z)).toFixed(1), cam: +d.toFixed(2), camY: +(c.y - pp.y).toFixed(1), climb: !!W.player.climb, ride: W.ride().mode, cine: !!W.cine, near: G.rt.pickups.filter(q => Math.hypot(q.x - pp.x, q.z - pp.z) < 6).map(q => q.type), things: l.slice(0, 6).map(q => [+q.distance.toFixed(2), q.object.type, q.object.name || (q.object.geometry && q.object.geometry.type) || '', q.object.material && (q.object.material.type || 'many') + ' ' + (q.object.material.transparent ? 'see-through ' + q.object.material.opacity : 'solid'), q.object.parent && (q.object.parent.name || Object.keys(q.object.parent.userData || {}).slice(0, 6).join())]) };
   };
   // the walls: the longest side of the nearest buildings, walked from outside
   const walls = [];
@@ -44,7 +52,7 @@ window.__camWalk = function (o) {
       last = q.clone(); const rf = W.roofAt(q.x, q.z);
       if (rf != null && q.y < rf) res.inWall++;
       if (i % o.every) continue;
-      const v = seen(); res.frames++; n++; sum += v[0]; if (v[0] < 0.2) { res.hidden++; h++; } if (v[0] < 0.55) res.covered++; res.minBody = Math.min(res.minBody, v[0]);
+      const v = seen(); res.frames++; n++; sum += v[0]; if (v[0] < 0.2) { res.hidden++; h++; if (!res.why || res.why.length < 2) (res.why = res.why || []).push(why(wi, k, i, v)); } if (v[0] < 0.55) res.covered++; res.minBody = Math.min(res.minBody, v[0]);
       if (o.log) res.log = (res.log || []).concat([[wi, k, i, +v[0].toFixed(2), v[1], +W.cam.cur.toFixed(2)]]);
     }
     W.input.f = W.input.r = 0; const a = res.by[k] || (res.by[k] = [0, 0]); a[0] += h; a[1] += n;
@@ -82,7 +90,8 @@ window.__camFight = function (o) {
   const seen = () => {
     if (!W.avatar.visible) return 0;
     const old = [], off = [], a0 = R.shadowMap.autoUpdate; W.avatar.traverse(m => { if (m.isMesh && m.visible) { old.push([m, m.material]); m.material = pink; } });
-    R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count();
+    const faint = W.scene.children.filter(c => c.visible && c.isMesh && c.material && c.material.transparent && c.material.opacity < 0.6); faint.forEach(c => { c.visible = false; });
+    R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count(); faint.forEach(c => { c.visible = true; });
     for (const c of W.scene.children) if (c.visible && c !== W.avatar) { off.push(c); c.visible = false; }
     const bg = W.scene.background; W.scene.background = null; R.clear(); R.render(W.scene, W.camera); const b = count(); W.scene.background = bg;
     for (const c of off) c.visible = true; for (const [m, k] of old) m.material = k; R.setRenderTarget(null); R.shadowMap.autoUpdate = a0;

@@ -2695,6 +2695,7 @@ function mount(root, opts) {
       if (!r) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }
       const line = CFTStreets.wayLine(r.pts, { from: J.a, foot: !J.car, clear: (x, z) => W.clearAt(x, z, 0.4) }), e = line[line.length - 1];
       if (!J.rest && D2(e, J.g) > 1) line.push({ x: J.g.x, z: J.g.z });
+      if (line.length < 2) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // you are there already
       let len = 0; for (let i = 1; i < line.length; i++) len += D2(line[i - 1], line[i]);
       const air = D2(J.a, J.b);
       if (!J.rest && air < 150 && len > air * 3.5 + 40) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // round the whole block to a yard next door: just point at it
@@ -2707,6 +2708,7 @@ function mount(root, opts) {
         const a = L[i], c = L[i + 1], l = D2(a, c) || 1e-3, t = clamp(((p.x - a.x) * (c.x - a.x) + (p.z - a.z) * (c.z - a.z)) / l / l, 0, 1), x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t, off = Math.hypot(x - p.x, z - p.z), s = off + 0.03 * Math.abs(run + t * l - was);
         if (s < bs) { bs = s; b = { x, z, i, run: run + t * l, off }; } run += l;
       }
+      if (!b) { drop(); return; }   // a way of one point (you stand on it): nothing to follow
       Y.at = b; Y.off = b.off;
       const pass = Y.car ? T.passCar + Math.abs(W.player.speed || 0) * T.passSpeed : T.pass;
       if (b.i + 1 < Y.k - 1) Y.k = b.i + 1;   // you went back
