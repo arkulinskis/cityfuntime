@@ -12,7 +12,7 @@
      sides show the city's weird inside (a swirling dream texture). Nothing else is hurt. Power = MEGA figments (kaijus)
      beaten, up to T.maxPower; one round, then T.recharge seconds. Each kaiju drops a 🏠 crate where it fell (a beam on
      the map); walking into it is the power-up. The opening's three minutes lend you the gun at power T.introPower.
-   - A KNOCKED-DOWN BUILDING (W.smashBuilding in cft-world): no collisions, no roof, no web, its shop still works (the
+   - A KNOCKED-DOWN BUILDING (since 2026-12-24 in cft-wreck.js, G.wreck): no collisions, no roof, no web, its shop still works (the
      place and its sign stay). The chunks tumble and settle, then from T.restSecs float back one by one and click into
      place; at T.rebuild seconds the real building is back. A reload or a new game brings every building back.
    - TELEKINESIS (tools, key 3, comes with the house gun): hold the left button while aiming to lift the chunk or figment
@@ -34,7 +34,7 @@ function attach(G, api) {
   const P = () => W.player.pos;
   const H = {};
   let alive = true, cd = 0, had = false, readySaid = true, tkCd = 0;
-  const downs = [], shots = [], crates = [], flying = [];
+  const shots = [], crates = [], flying = [];
   let held = null;
   function st() { const s = save(); if (!s.house || typeof s.house !== 'object') s.house = { kaiju: 0 }; if (typeof s.house.kaiju !== 'number') s.house.kaiju = 0; return s.house; }
   const intro = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());
@@ -44,111 +44,16 @@ function attach(G, api) {
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
 
-  // ---- the weird inside of a building: a swirling dream (rainbow stripes, eyes, spirals), scrolled every frame
-  function weirdTexture() {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    const bg = g.createLinearGradient(0, 0, 256, 256); bg.addColorStop(0, '#3a0f5c'); bg.addColorStop(0.5, '#0f5c58'); bg.addColorStop(1, '#5c0f3a');
-    g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 14; i++) {   // wobbly rainbow stripes
-      g.strokeStyle = 'hsl(' + (i * 26) + ', 90%, 62%)'; g.lineWidth = 6; g.beginPath();
-      for (let x = -10; x <= 266; x += 8) g.lineTo(x, i * 19 + Math.sin(x / 18 + i) * 9);
-      g.stroke();
-    }
-    const eye = (x, y, r) => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x, y, r, r * 0.62, 0, 0, 7); g.fill(); g.fillStyle = '#1f1a3d'; g.beginPath(); g.arc(x + r * 0.15, y, r * 0.38, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + r * 0.3, y - r * 0.15, r * 0.1, 0, 7); g.fill(); };
-    for (const [x, y, r] of [[48, 60, 22], [180, 40, 15], [120, 150, 28], [40, 200, 14], [210, 190, 20], [230, 110, 10]]) eye(x, y, r);
-    g.strokeStyle = '#ffe14d'; g.lineWidth = 4; g.beginPath();   // a spiral
-    for (let a = 0; a < 18; a += 0.2) g.lineTo(190 + Math.cos(a) * a * 2.2, 240 - 18 + Math.sin(a) * a * 2.2);
-    g.stroke();
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5);
-    if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
-    return t;
-  }
-  const weirdTex = weirdTexture();
-  const WEIRD = new THREE.MeshBasicMaterial({ map: weirdTex });
-  const wallMats = new Map();
-  const wallMat = hex => { let m = wallMats.get(hex); if (!m) { m = new THREE.MeshLambertMaterial({ color: hex }); wallMats.set(hex, m); } return m; };
+  const X = G.wreck, downs = X.downs;   // knocking buildings down, their pieces and the rebuild: cft-wreck.js (2026-12-24)
   const ROUND = new THREE.MeshBasicMaterial({ color: 0xff5cc8 });
   const ROUND_GEO = new THREE.IcosahedronGeometry(0.45, 1);
   const BEAM = new THREE.MeshBasicMaterial({ color: 0xff5cc8, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending });
   const BEAM_GEO = new THREE.CylinderGeometry(0.22, 0.22, 30, 8, 1, true).translate(0, 15, 0);
 
-  // a chunk: a box whose sides facing out of the building are wall, the broken ones weird (material 0 / 1 per face)
-  function chunkMesh(sx, sy, sz, out, col) {
-    const geo = new THREE.BoxGeometry(sx, sy, sz);
-    geo.groups.forEach((gr, i) => { gr.materialIndex = out[i] ? 0 : 1; });   // BoxGeometry faces: +x, -x, +y, -y, +z, -z
-    const m = new THREE.Mesh(geo, [wallMat(col), WEIRD]);
-    m.castShadow = true; m.receiveShadow = true;
-    return m;
-  }
-  H.sample = () => { const g = new THREE.Group(); g.add(chunkMesh(1, 1, 1, [1, 0, 1, 0, 1, 0], 0xb0a490)); const r = new THREE.Mesh(ROUND_GEO, ROUND); r.position.x = 1.5; g.add(r); const b = new THREE.Mesh(BEAM_GEO, BEAM); b.position.x = -1.5; g.add(b); return g; };
-
-  // ---- knocking a building down: big chunks fly, settle, and float back over T.rebuild seconds
-  function knockDown(b, from) {
-    if (!b || b.gone || !W.smashBuilding(b, true)) return false;
-    const base = b.base != null ? b.base : W.groundAt(b.cx, b.cz), h = Math.max(3, b.h || 6);
-    const w = b.x1 - b.x0, d = b.z1 - b.z0;
-    let nx = Math.max(1, Math.min(3, Math.round(w / 6))), nz = Math.max(1, Math.min(3, Math.round(d / 6))), ny = Math.max(1, Math.min(3, Math.round(h / 5)));
-    while (nx * ny * nz > T.chunksMax) { if (ny > 1) ny--; else if (nx >= nz && nx > 1) nx--; else nz--; }
-    const sx = w / nx, sy = h / ny, sz = d / nz, col = new THREE.Color().set(b.c && /^#|^rgb/.test(b.c) ? b.c : '#b0a490').getHex();
-    const rec = { b, t: 0, chunks: [] };
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
-      const out = [i === nx - 1, i === 0, j === ny - 1, j === 0, k === nz - 1, k === 0];
-      const m = chunkMesh(sx * 0.98, sy * 0.98, sz * 0.98, out, col);
-      const hx = b.x0 + (i + 0.5) * sx, hy = base + (j + 0.5) * sy, hz = b.z0 + (k + 0.5) * sz;
-      m.position.set(hx, hy, hz);
-      W.scene.add(m);
-      const ox = hx - (from ? from.x : b.cx), oz = hz - (from ? from.z : b.cz), ol = Math.hypot(ox, oz) || 1;
-      const sp = rnd(4, 11);
-      rec.chunks.push({ m, home: new THREE.Vector3(hx, hy, hz), half: sy / 2, r: Math.max(sx, sy, sz) / 2,
-        v: new THREE.Vector3(ox / ol * sp + rnd(-2, 2), rnd(5, 12) + j * 2, oz / ol * sp + rnd(-2, 2)),
-        w: new THREE.Vector3(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)), state: 'fly', back: T.restSecs + Math.random() * (T.rebuild - T.restSecs - T.flySecs[1] - 2), from: null, q0: null, dur: rnd(T.flySecs[0], T.flySecs[1]), bt: 0 });
-    }
-    downs.push(rec);
-    W.burst(b.cx, base + h * 0.5, b.cz, pick(['💥', '🏚️', '✨']), 14, { spread: Math.max(w, d) * 0.6, up: 8, size: 1.1 });
-    W.burst(b.cx, base + 1, b.cz, '💨', 10, { spread: Math.max(w, d) * 0.7, up: 3, size: 1.4, life: 1.4, grav: -1 });
-    if (G.chaos && G.chaos.sfx && G.chaos.sfx.boom) G.chaos.sfx.boom();
-    api.bump('houses_down');
-    return true;
-  }
-  const _q = new THREE.Quaternion(), _e = new THREE.Euler(), ID_Q = new THREE.Quaternion();
-  function chunkTick(rec, c, dt) {
-    const m = c.m;
-    if (c === (held && held.c)) return;
-    if (c.state === 'fly') {   // tumbling: gravity, a bounce on the ground, then lying still
-      c.v.y -= 22 * dt;
-      m.position.addScaledVector(c.v, dt);
-      _e.set(c.w.x * dt, c.w.y * dt, c.w.z * dt); _q.setFromEuler(_e); m.quaternion.multiply(_q);
-      if (c.thrown) thrownHits(c.m.position, c.r, c, c.v);
-      const g = W.groundAt(m.position.x, m.position.z) + c.half * 0.6;
-      if (m.position.y < g) {
-        m.position.y = g;
-        if (Math.abs(c.v.y) > 3) { c.v.y = -c.v.y * 0.3; c.v.x *= 0.6; c.v.z *= 0.6; c.w.multiplyScalar(0.5); }
-        else { c.state = 'rest'; c.thrown = false; c.v.set(0, 0, 0); }
-      }
-      return;
-    }
-    if (c.state === 'rest' && rec.t >= c.back) { c.state = 'home'; c.from = m.position.clone(); c.q0 = m.quaternion.clone(); c.bt = 0; c.dur = Math.min(c.dur, Math.max(1.5, T.rebuild - 1 - rec.t)); }
-    if (c.state === 'home') {   // floating back on an arc, turning straight, slowing into place
-      c.bt += dt;
-      const k = Math.min(1, c.bt / c.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      m.position.lerpVectors(c.from, c.home, e); m.position.y += Math.sin(Math.PI * e) * 4;
-      m.quaternion.slerpQuaternions(c.q0, ID_Q, e);
-      if (Math.random() < dt * 2) W.burst(m.position.x, m.position.y, m.position.z, '✨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.6 });
-      if (k >= 1) { c.state = 'set'; m.position.copy(c.home); m.quaternion.identity(); }
-    }
-  }
-  function standUp(rec, quietly) {
-    for (const c of rec.chunks) { W.scene.remove(c.m); c.m.geometry.dispose(); }
-    if (held && rec.chunks.includes(held.c)) held = null;
-    W.smashBuilding(rec.b, false);
-    const i = downs.indexOf(rec); if (i >= 0) downs.splice(i, 1);
-    if (quietly) return;
-    const b = rec.b, p = P();
-    W.burst(b.cx, (b.base || 0) + (b.h || 6) * 0.6, b.cz, '✨', 10, { spread: 4, up: 3, size: 0.6 });
-    if (Math.hypot(b.cx - p.x, b.cz - p.z) < 60) W.pop(b.cx, (b.base || 0) + (b.h || 6) + 1.5, b.cz, pick(['BACK TO NORMAL!', 'REBUILT!', 'AS IF NOTHING HAPPENED']), '#b79cff', 1);
-  }
+  H.sample = () => { const g = X.sample(); const r = new THREE.Mesh(ROUND_GEO, ROUND); r.position.x = 1.5; g.add(r); const b = new THREE.Mesh(BEAM_GEO, BEAM); b.position.x = -1.5; g.add(b); return g; };
+  H.letGo = rec => { if (held && held.c && rec.chunks.includes(held.c)) held = null; };
+  H.cool = s => { if (cd > 0) cd = Math.max(0.01, cd - s); };   // a long demolition chain recharges the gun
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
   // ---- firing: the round flies to the building under the crosshair (or the nearest in front)
   function targetBuilding() {
@@ -190,10 +95,9 @@ function attach(G, api) {
       W.scene.remove(s.m); shots.splice(i, 1);
       // the building it hit, then the nearest others standing, up to the gun's power
       const list = [s.b].concat(W.standingNear(s.b.cx, s.b.cz, 40).filter(o => o !== s.b)).slice(0, s.n);
-      let n = 0;
-      list.forEach((b, j) => setTimeout(() => { if (alive && knockDown(b, { x: s.to.x, z: s.to.z })) n++; }, j * 140));
+      list.forEach((b, j) => X.knock(b, { from: { x: s.to.x, z: s.to.z }, why: 'gun', delay: j * 0.14 }));
       W.shake(0.6);
-      setTimeout(() => { if (!alive) return; word(list.length > 1 ? list.length + ' HOUSES DOWN!' : pick(['KABOOM!', 'HOUSE DOWN!', 'WHERE DID IT GO?']), 'violet', 'They put themselves back in a minute', list.length > 2); }, 200);
+      setTimeout(() => { if (!alive) return; word(list.length > 1 ? list.length + ' HOUSES!' : pick(['KABOOM!', 'DIRECT HIT!', 'THERE IT GOES!']), 'violet', 'They put themselves back in a minute', list.length > 2); }, 200);
       if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.toast('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, key 3 again) throws the chunks.'), 1200); }
     }
   }
@@ -219,7 +123,7 @@ function attach(G, api) {
     for (const m of F.monsters) if (!m.dead && !m.def.boss && !(m.thrownT > G.rt.t)) consider(m.x, m.obj.position.y + 0.8, m.z, m.r + 0.3, { m }, 2);   // a figment wins over rubble next to it
     if (!best) { U.toast('🌀 Nothing to lift there: aim at a figment or a chunk of a knocked-down building.'); return false; }
     held = best; held.aimed = !!W.aiming;   // touch has no sight: then only letting go of the button throws
-    if (held.c) { held.c.state = 'fly'; held.c.v.set(0, 0, 0); held.c.thrown = false; }
+    if (held.c) { held.c.state = 'fly'; held.c.lift = true; held.c.stay = false; held.c.v.set(0, 0, 0); held.c.thrown = false; }
     if (held.m) { held.m.wind = 0; held.m.kx = held.m.kz = 0; W.pop(held.m.x, held.m.obj.position.y + 2.2, held.m.z, pick(['HEY!', 'PUT ME DOWN!', 'WHEEE?']), '#b79cff', 0.7); }
     return true;
   }
@@ -246,7 +150,7 @@ function attach(G, api) {
     const r = ray(), p = P();
     const dx = r ? r.dx : -Math.sin(W.player.face), dy = r ? r.dy : 0, dz = r ? r.dz : -Math.cos(W.player.face);
     const v = new THREE.Vector3(dx, dy + 0.12, dz).normalize().multiplyScalar(T.tkThrow);
-    if (held.c) { held.c.state = 'fly'; held.c.thrown = true; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
+    if (held.c) { held.c.state = 'fly'; held.c.lift = false; held.c.hit = null; held.c.thrown = true; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
     else if (held.m) { const m = held.m; m.thrownT = G.rt.t + 4; flying.push({ m, v, y: m.obj.position.y }); }
     held = null;
     api.bump('tk_throws');
@@ -347,26 +251,20 @@ function attach(G, api) {
   H.tick = function (dt, paused) {
     if (!alive) return;
     syncTools();
-    weirdTex.offset.x += dt * 0.05; weirdTex.offset.y += dt * 0.03;
     if (cd > 0) { cd -= dt; if (cd <= 0 && !readySaid && has()) { readySaid = true; U.feed('🏠', 'House gun recharged (x' + power() + ')'); } }
     if (tkCd > 0) tkCd -= dt;
     if (held && ((held.aimed && !A.on()) || quiet())) tkThrow();   // let go of the right button: it flies where you aim
     heldTick(dt);
     shotTick(dt);
-    for (let i = downs.length - 1; i >= 0; i--) {
-      const rec = downs[i];
-      rec.t += dt;
-      for (const c of rec.chunks) chunkTick(rec, c, dt);
-      if (rec.t >= T.rebuild || (rec.t >= T.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) standUp(rec);
-    }
     flyingTick(dt);
     if (!paused) crateTick(dt);
   };
-  H.test = { knockDown, standUp, downs, crates, fireHouse, tkGrab, tkThrow, targetBuilding, get held() { return held; }, get cd() { return cd; }, set cd(v) { cd = v; }, st };
+  H.thrownHits = thrownHits;
+  H.fling = (m, vx, vy, vz) => { if (m.dead || flying.some(f => f.m === m)) return; m.thrownT = G.rt.t + 4; m.wind = 0; flying.push({ m, v: new THREE.Vector3(vx, vy, vz), y: m.obj.position.y + 0.2 }); };   // a trampoline, a fan (cft-build.js)
+  H.test = { knockDown: (b, from) => X.start(b, { from }), standUp: X.standUp, downs, crates, fireHouse, tkGrab, tkThrow, targetBuilding, get held() { return held; }, get cd() { return cd; }, set cd(v) { cd = v; }, st };
   H.power = power; H.has = has;
   H.destroy = function () {
     alive = false;
-    for (const rec of downs.slice()) standUp(rec, true);   // a new game or leaving: every building stands again
     for (const s of shots) W.scene.remove(s.m);
     for (const c of crates) W.scene.remove(c.g);
     shots.length = 0; crates.length = 0; held = null;

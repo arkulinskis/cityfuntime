@@ -277,6 +277,7 @@ function attach(G, api) {
     if (thing) { smashProp(thing, w.dmg * D.TUNE.smash.weaponMul, f, false); return true; }
     const ped = W.nearestPed(p.x + f.x * 1.2, p.z + f.z * 1.2, 1.9);
     if (ped && !cone) { bonkPed(ped, w); return true; }
+    if (!cone && !W.carAt(p.x + f.x * 1.4, p.z + f.z * 1.4, 0.3) && G.wreck && G.wreck.bonk(p, f, w)) return true;   // a wall: it cracks (cft-wreck.js)
     const car = W.carAt(p.x + f.x * 1.4, p.z + f.z * 1.4, 0.3);
     if (car) {
       W.pop(car.x, W.groundAt(car.x, car.z) + 2.6, car.z, 'WEE-OO! WEE-OO!', '#ff5c8a'); G.sfx.alarm(); api.bump('alarms'); W.shake(0.1);
@@ -471,6 +472,7 @@ function attach(G, api) {
     const total = save().counters.bonks || 0, title = D.MONSTER_TITLES.find(t => t[0] === total);
     if (title && total > 1) U.banner('👾 ' + title[1], total + ' monsters bonked.', 'level');
     if (G.rpg) G.rpg.onKill(m);  // loot
+    if (G.build) G.build.onKill(m);   // goo for building
     if (G.color) G.color.onKill(m);   // colour blocks: figments bonked in a block bring its trees and parks back
     hype('kill', { m });
     if (m.outpost && G.hero) G.hero.outpostKill(m);
@@ -583,6 +585,7 @@ function attach(G, api) {
       } else if (m.spookT > G.rt.t) { // spooked by the spirit element (cft-camp): runs away from you, no striking
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
         if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
+      } else if (G.build && (sp = G.build.lure(m, d, dt, walk)) !== false) { /* a decoy, a siren or a piece in its way (cft-build.js) */
       } else if (d < (m.aggro || TM.aggro) && onFoot() && !quiet() && !F.dying && Math.hypot(p.x - home.x, p.z - home.z) > 14 && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
         const began = !!G.moves && G.moves.think(m, d, dt);   // time for one of its attack patterns?
         const ranged = !began && def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)

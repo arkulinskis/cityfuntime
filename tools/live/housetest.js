@@ -50,7 +50,7 @@ window.__houseOut = []; window.__houseDone = false;
       sim(15); await sleep(400); sim(2);
       ok(target.gone && H.test.downs.length === 1, 'the round knocks the building down (power 1: one building)');
       const rec = H.test.downs[0];
-      ok(rec && rec.chunks.length >= 1 && rec.chunks.every(c => Array.isArray(c.m.material) && c.m.material[1].map), rec ? rec.chunks.length + ' big chunks, their broken sides weird-textured' : 'no chunks');
+      ok(rec && rec.chunks.length >= 1 && Array.isArray(rec.mesh.material) && rec.mesh.material[1].map, rec ? rec.chunks.length + ' big chunks, their broken sides weird-textured' : 'no chunks');
       ok(h0 > 0 && W.heightAt(ins.x, ins.z) === 0 && W.buildingAt(ins.x, ins.z) !== target, 'while it is down there is no building there (height ' + h0.toFixed(1) + ' -> ' + W.heightAt(ins.x, ins.z) + ')');
       const r = W.rayCast(ins.x, (target.base || 0) + 1.5, ins.z - 0.01, 0, 0, 1, 0.02, 0);
       ok(!r || r.kind !== 'wall', 'the web finds no wall there');

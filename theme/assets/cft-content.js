@@ -2238,6 +2238,104 @@ D.TUNE.house = {
   tkRange: 26, tkThrow: 30, tkDmg: 4,   // telekinesis: reach (m), throw speed (m/s), damage of a thrown thing (x level growth)
 };
 
+// destruction (cft-wreck.js, 2026-12-24): how buildings go down
+D.TUNE.wreck = {
+  pieces: 300, piecesLow: 110, per: 36, perLow: 14,   // pieces lying about in the whole city; per building
+  max: 16, maxLow: 8, gap: 0.12,                      // buildings down at once; seconds between two starting
+  crackMax: 8, bonk: 0.55, stomp: 0.8, car: 0.09,     // knocks a big building takes; what a bonk, a roof stomp and a car (x speed into the wall) count for
+  heal: 45, chainSecs: 4, chainCash: 400, chainXp: 700,
+  towerDmg: 9, wallDmg: 3, megaEvery: 2.6,            // a falling tower / wall on a figment (x level growth); a MEGA flattens one building per this many s
+  people: 6, wrongChance: 0.55, wrongSecs: 45,        // umbrellas in the air; how often a building comes back wrong, and for how long
+};
+D.WRECK = {
+  NAMES: { jelly: '🍮 Jelly', domino: '🁢 Domino', popcorn: '🍿 Popcorn', balloon: '🎈 Balloon', stage: '🎬 Stage set', jack: '🤡 Jack-in-the-box' },
+  COL: { jelly: '#7dffb0', domino: '#ffc21f', popcorn: '#ffe9a8', balloon: '#5ce1ff', stage: '#ff9be0', jack: '#ff5cc8' },
+  START: { jelly: ['WOBBLE!', 'IT\'S JELLY!', 'BLOBLOBLOB'], domino: ['TIMBERRR!', 'IT\'S TIPPING!', 'MIND YOUR HEADS!'], popcorn: ['IT\'S HEATING UP!', 'POP... POP...', 'SMELLS LIKE BUTTER!'], balloon: ['IT\'S SWELLING UP!', 'PFFFFFT!', 'HOLD ON TO IT!'],
+    stage: ['IT WAS A SET?!', 'CUT! CUT!', 'CARDBOARD!'], jack: ['♪ DOO DEE DOO ♪', 'IT\'S WINDING UP...', 'DON\'T OPEN IT!'] },
+  PUFF: { jelly: ['🍮', '🟢', '💚'], domino: ['💥', '🏚️'], popcorn: ['🍿', '🍿', '🧈'], balloon: ['🎈', '✨'], stage: ['🎬', '⭐', '💨'], jack: ['🎉', '🎊', '⭐'] },
+  CRACK: ['CRACK!', 'CRRRACK!', 'ONE MORE!'],
+  KICK: ['GOAL!', 'PUNT!', 'BOOT!', 'FORE!', 'HOOF!'],
+  CHAIN: [[2, 'DOUBLE TROUBLE!', 'mint'], [3, 'DOMINO EFFECT!', 'gold'], [5, 'URBAN PLANNING!', 'pink'], [8, 'CITY COUNCIL IS CALLING!', 'violet'], [12, 'WHO NEEDS A SKYLINE?', 'red']],
+  WHO: ['👵', '🧔', '👩‍🦰', '👨‍🍳', '🧑‍🎤', '🕵️', '👶', '🐈', '🐕', '🧛', '🤵', '🧜‍♀️'],
+  LOVED: ['Best eviction ever!', 'AGAIN! AGAIN!', 'Ten years I waited for this view!', 'I felt ALIVE!'],
+  MEH: ['I was in the bath.', 'My soup!', 'Was that load-bearing?', 'I\'ll need that back.', 'Five more minutes...'],
+  HATED: ['I JUST vacuumed!', 'My landlord will hear about this.', 'Zero stars.', 'I had guests!'],
+  INSIDE: ['🦆', '🕺', '🛁', '🦑', '🎂', '🧙', '🦖', '👽', '🐙', '🎷'],
+  CAUGHT: ['...THIS IS NOT WHAT IT LOOKS LIKE', 'DO YOU MIND?!', 'WE WERE REHEARSING!', 'KNOCK FIRST!', 'CLOSE THE WALL!'],
+  JACK: ['🤡', '🐔', '🃏', '🦄', '👹', '🐸'], POPGOES: ['POP GOES THE WEASEL!', 'SURPRISE!', 'PEEKABOO!', 'TA-DAAA!'],
+  WRONG: ['HMM. CLOSE ENOUGH.', 'WAS IT ALWAYS LIKE THAT?', 'NAILED IT!', 'THEY LOST THE BLUEPRINTS'],
+};
+// building (cft-build.js, 2026-12-24)
+D.TUNE.build = {
+  streetSecs: 180, streetMax: 40, baseMax: 80, matMax: 250, basePayMax: 180,   // pieces on the street: how long, how many; the rooftop base; most of one material; most the visitors leave per morning
+  fanH: 15, zapR: 11, zapDmg: 1.1, pieR: 20, pieDmg: 1.7, decoyR: 18, fireHeal: 5, patience: 5,   // gadgets (dmg x level growth); s a driver waits before squeezing past
+  raidDelay: 20, raidGap: 38,   // the storm siren: s before the first wave, between waves
+};
+D.BUILD = {
+  MATS: { wood: { e: '🪵', n: 'wood' }, metal: { e: '🔩', n: 'metal' }, brick: { e: '🧱', n: 'brick' }, goo: { e: '🟢', n: 'goo' } },
+  TABS: ['🧱 Build', '⚙️ Gadgets', '🏴 Base & décor'],
+  // w x l = cells of 2 m, h = how high its top is (0 = not solid), thin = a thin one (m), hp = seconds a figment needs to chew through, r = its reach
+  PIECES: [
+    { id: 'block', tab: 0, e: '📦', n: 'Block', d: 'Stack them. Climb them. Hide behind them.', cost: { wood: 2 }, w: 1, l: 1, h: 2, hp: 9 },
+    { id: 'wall', tab: 0, e: '🧱', n: 'Wall', d: 'Figments have to chew through it.', cost: { brick: 3 }, w: 1, l: 1, h: 2.5, thin: 0.6, hp: 16 },
+    { id: 'ramp', tab: 0, e: '📐', n: 'Ramp', d: 'Walk up it, or hit it with a car.', cost: { wood: 3 }, w: 1, l: 2, h: 2, hp: 8 },
+    { id: 'bridge', tab: 0, e: '🌈', n: 'Dream bridge', d: 'Eight metres out from your feet. Roof to roof, no questions asked.', cost: { wood: 3, goo: 1 }, w: 1, l: 4, h: 0.3, hp: 8, tip: 'It starts at your feet: stand on the edge of a roof and point across the gap.' },
+    { id: 'tramp', tab: 1, e: '🤸', n: 'Trampoline', d: 'Bounces you onto roofs. Figments too, less gracefully.', cost: { goo: 2, metal: 1 }, w: 1, l: 1, h: 0.58, hp: 6 },
+    { id: 'fan', tab: 1, e: '🌀', n: 'Giant fan', d: 'A column of wind: ride it up, glide off the top.', cost: { metal: 3 }, w: 1, l: 1, h: 0.46, hp: 7 },
+    { id: 'cannon', tab: 1, e: '🎪', n: 'You-cannon', d: 'Hop on and it fires you the way it points.', cost: { metal: 4, goo: 1 }, w: 1, l: 1, h: 1.15, hp: 9, tip: 'Hop on top and hold still for a moment. Landing on figments counts.' },
+    { id: 'zapper', tab: 1, e: '⚡', n: 'Zapper', d: 'Zaps the nearest figment all by itself.', cost: { metal: 3, goo: 2 }, w: 1, l: 1, h: 2.3, hp: 8, r: 11, noStack: 1 },
+    { id: 'pie', tab: 1, e: '🥧', n: 'Pie thrower', d: 'Lobs pies a long way. Splash damage, whipped cream.', cost: { wood: 3, goo: 2 }, w: 1, l: 1, h: 1.0, hp: 8, r: 20, noStack: 1 },
+    { id: 'decoy', tab: 1, e: '🤪', n: 'Inflatable you', d: 'Figments go for it instead of you.', cost: { wood: 1, goo: 2 }, w: 1, l: 1, h: 2, hp: 12, r: 18 },
+    { id: 'glue', tab: 1, e: '🟢', n: 'Sticky goo', d: 'Figments crawl across it. You don\'t.', cost: { goo: 2 }, w: 1, l: 1, h: 0, hp: 99, noStack: 1 },
+    { id: 'fire', tab: 1, e: '🔥', n: 'Campfire', d: 'Heals you while you sit by it.', cost: { wood: 3 }, w: 1, l: 1, h: 0, hp: 6, r: 3.4, noStack: 1 },
+    { id: 'siren', tab: 1, e: '📯', n: 'Storm siren', d: 'Calls three waves of figments. Keep it standing for a big reward.', cost: { metal: 2, goo: 2 }, w: 1, l: 1, h: 2.6, hp: 40, noStack: 1 },
+    { id: 'flag', tab: 2, e: '🏴', n: 'Base flag', d: 'Plant it on a roof: that roof is yours, and what you build there stays for good.', cost: { wood: 2 }, w: 1, l: 1, h: 0.3, hp: 99 },
+    { id: 'trophy', tab: 2, e: '🏆', n: 'Trophy', d: 'For the best thing that ever happened on this roof.', cost: { money: 500 }, w: 1, l: 1, h: 1.5, hp: 9, charm: 25 },
+    { id: 'disco', tab: 2, e: '🪩', n: 'Disco ball', d: 'The neighbours love it. Probably.', cost: { money: 300, metal: 2 }, w: 1, l: 1, h: 0.2, hp: 9, charm: 18 },
+    { id: 'couch', tab: 2, e: '🛋️', n: 'Couch', d: 'The best seat in the city.', cost: { money: 120 }, w: 1, l: 1, h: 0.6, hp: 6, charm: 9 },
+    { id: 'gnome', tab: 2, e: '🍄', n: 'Gnome', d: 'He watches. He knows.', cost: { money: 40 }, w: 1, l: 1, h: 0.8, hp: 4, charm: 5 },
+    { id: 'flamingo', tab: 2, e: '🦩', n: 'Flamingo', d: 'Stands on one leg out of spite.', cost: { money: 30 }, w: 1, l: 1, h: 0, hp: 4, charm: 4 },
+    { id: 'sunflower', tab: 2, e: '🌻', n: 'Sunflower', d: 'A roof garden starts with one.', cost: { money: 25 }, w: 1, l: 1, h: 0, hp: 4, charm: 4 },
+    { id: 'balloons', tab: 2, e: '🎈', n: 'Balloons', d: 'Tied down. For now.', cost: { money: 35 }, w: 1, l: 1, h: 0, hp: 3, charm: 5 },
+    { id: 'duckbig', tab: 2, e: '🦆', n: 'Giant duck', d: 'It is a duck. It is giant.', cost: { money: 250 }, w: 1, l: 1, h: 1.6, hp: 12, charm: 16 },
+    { id: 'statue', tab: 2, e: '🗿', n: 'Statue', d: 'Of somebody important. Maybe you.', cost: { money: 400 }, w: 1, l: 1, h: 2, hp: 14, charm: 22 },
+  ],
+  DRIVERS: ['Who builds a WALL on a ROAD?', 'Coming through!', 'I\'m late for a thing!', 'Mind the paint!', 'Is this art?'],
+};
+D.RPG.ACH.push(
+  { id: 'wreck1', cat: 'Build & Destroy', e: '🏚️', n: 'Oops', d: 'Knock a building down', k: 'houses_down', c: 1, pts: 10 },
+  { id: 'wreck50', cat: 'Build & Destroy', e: '🧨', n: 'Urban Renewal', d: 'Knock 50 buildings down', k: 'houses_down', c: 50, pts: 25, title: 'the Demolisher' },
+  { id: 'chain5', cat: 'Build & Destroy', e: '🁢', n: 'Domino Effect', d: 'Knock down 5 buildings in one chain', k: 'wreckchain', c: 5, pts: 25 },
+  { id: 'built1', cat: 'Build & Destroy', e: '🔨', n: 'Some Assembly Required', d: 'Build something', k: 'built', c: 1, pts: 10 },
+  { id: 'built200', cat: 'Build & Destroy', e: '🏗️', n: 'Master Builder', d: 'Place 200 pieces', k: 'built', c: 200, pts: 25, title: 'the Architect' },
+  { id: 'tower12', cat: 'Build & Destroy', e: '📏', n: 'Structurally Questionable', d: 'Build a tower 12 m high', k: 'buildheight', c: 12, pts: 10 },
+  { id: 'cannon10', cat: 'Build & Destroy', e: '🎪', n: 'Human Cannonball', d: 'Get fired out of the cannon 10 times', k: 'cannoned', c: 10, pts: 10 },
+  { id: 'raid1', cat: 'Build & Destroy', e: '📯', n: 'Hold the Roof', d: 'Beat a storm at the siren', k: 'raids', c: 1, pts: 10 },
+  { id: 'raid5', cat: 'Build & Destroy', e: '⛈️', n: 'Stormproof', d: 'Beat a level 5 storm', k: 'raidbest', c: 5, pts: 25, title: 'the Stormproof' },
+);
+S('s-scrap', 'Some Assembly Required', 'dmitri', 'hardware', { m: ['c1-couch'] }, ['Dmitri: You break many things. Good. I watch. Bench, bin, wall. But then you leave the pieces! This hurts me.',
+  'Dmitri: Everything you smash is material now. Press C, or the hammer button on a phone. Look where you want it, click. Is not science.'],
+  [{ do: 'count', key: 'scrap', n: 10, text: 'Smash things and collect 10 materials 🪵🔩🧱 (benches, bins, trees, even walls crack if you keep at it)' },
+   { do: 'count', key: 'built', n: 4, text: 'Build 4 pieces: C (🔨 on a phone), look, click' },
+   { do: 'count', key: 'flung', n: 1, text: 'Build a trampoline 🤸 or a giant fan 🌀 (Gadgets tab, T) and let it throw you up' }],
+  ['Dmitri: Is crooked. Is ugly. Is standing! Now we are both builders.'], { money: 150, xp: 350, stats: { smarts: 1, cred: 1 }, rel: { dmitri: 10 } });
+S('s-roof', 'A Roof of One\'s Own', 'dmitri', 'hardware', { m: ['s-scrap'] }, ['Dmitri: On the street, everything you build falls apart after three minutes. City rules. But roof? Nobody checks the roof.',
+  'Dmitri: Go up, any roof. Plant the flag, last tab. What you build there stays. Forever. Like my first Lada.'],
+  [{ do: 'count', key: 'built_flag', n: 1, text: 'Get onto a roof and plant your base flag 🏴 (C, then the last tab)' },
+   { do: 'count', key: 'built', n: 5, text: 'Make it yours: build 5 more pieces' }],
+  ['Dmitri: Now you have address in the sky. People will come to look. Some leave money. I take ten percent. Joke. Five.'], { money: 250, xp: 500, stats: { cred: 2 }, rel: { dmitri: 10 } });
+S('s-demolition', 'Creative Demolition', 'kai', 'park', { m: ['s-scrap'], lvl: 3 }, ['Kai: Did you know every building in this town falls down in its own way? Some go like jelly. Some go like POPCORN.',
+  'Kai: Towers are the best. They fall on the next one. And that one falls on the next one. It all puts itself back, I checked.'],
+  [{ do: 'count', key: 'houses_down', n: 3, text: 'Knock down 3 buildings: bonk a wall until it cracks through, ram it with a car, stomp on the roof, or use the house gun' },
+   { do: 'count', key: 'chunkkicks', n: 3, text: 'Run into 3 of the pieces to kick them' }],
+  ['Kai: The old lady gave you a nine out of ten! She NEVER gives a nine!'], { money: 300, xp: 700, stats: { cred: 2 }, rel: { kai: 10 } });
+S('s-siren', 'Storm Season', 'dmitri', 'hardware', { m: ['s-roof'], lvl: 4 }, ['Dmitri: The hurricane, you remember? It is still up there. It listens. I made a horn that insults it.',
+  'Dmitri: Put the horn down, build around it, and when it answers, we hold. Walls in front. Pies behind. This is all my military knowledge.'],
+  [{ do: 'count', key: 'raids', n: 1, text: 'Place the storm siren 📯 and keep it standing through three waves (walls, sticky goo, zappers, pies)' }],
+  ['Dmitri: It blinked. The STORM blinked! I will put this on a T-shirt.'], { money: 500, xp: 1100, stats: { cred: 2, smarts: 1 }, rel: { dmitri: 12 } });
+D.TIPS.push('Smash things, then press C: everything you break is building material.', 'Bonk a wall a few times and it cracks. A few more and the whole house goes, in its own special way.',
+  'Towers fall away from whoever pushed them. Aim them at each other.', 'Plant a base flag 🏴 on a roof and what you build there stays for good.');
+
 // ======================================================== weaknesses (2026-11-21, the user: "a wiki... characters, their power levels,
 // weaknesses... all their specs... adjust the math to make the game balanced and challenging")
 // Every figment takes damage x weak[type]: bonk (melee, kicks, being driven into), shot (anything you fire), water, volt

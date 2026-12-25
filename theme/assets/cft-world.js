@@ -1396,6 +1396,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const CHAR_K = 0.77, CAM_DIST = 7.5 * 0.75;
   W.CHAR_K = CHAR_K;
   W.CAR_K = CAR_K;
+  W.MAT = MAT; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
   const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0 };
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
@@ -3227,6 +3228,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const fst = facadeStyle(b, idx, wc);
       // street floor: shop windows where a shop is (or about one building in four on a shopping street), else plain windows
       walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? 1 : 0];
+      b.fac = { wa: walls.wv, wc: wc.getHex(), rc: 0 };   // what its walls look like (cft-wreck.js)
       for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf);
       const kitHere = KITON && b.m <= 0.5, ornate = kitHere && (fst <= 1 || fst === 5) && !b.g && b.h >= 5 && b.h < 30 && hash(idx * 19 + 5) < 0.55;
       let xg = null, x0 = 0;
@@ -3255,6 +3257,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           for (let f = gf ? 2 : 1; f < floors; f++) if (sc < 0.25 || f === (gf ? 2 : 1)) cornice(roofs, b.p, b.base + f * FLOOR_H + 0.06, lc, 0.06, 0.13);
         }
       }
+      b.fac.rc = rc.getHex();
       if (b.g) { gable(roofs, b.p, top, b.g, rc, wc); if (kitHere) gableKit(kit, b, top, idx, wc); }
       else {
         roofs.polygon(b.p, b.hs, top, rc);
@@ -4353,7 +4356,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 
   // ---------------------------------------------------------------- queries
   // footY (the campaign update, 2026-11-18: "everything jumpable"): feet above a building's roof walk over it, not into it
+  // things that aren't part of the map but are solid or can be stood on: {floor(x, z, y) -> {y, vx, vz, land(fall) -> bounce speed}
+  // | null, push(pos, R, footY) -> true when it moved pos out} (2026-12-24: cft-build.js pieces, cft-wreck.js chunks)
+  W.plats = [];
+  function platFloor(x, z, y) { let r = null; for (const q of W.plats) { const f = q.floor && q.floor(x, z, y); if (f && (!r || f.y > r.y)) r = f; } return r; }
+  W.platFloor = platFloor;
+  // the edge you can pull yourself up onto at (x, z): a roof, or the top of something built there
+  function edgeAt(x, z) { let r = roofAt(x, z); for (const q of W.plats) { const t = q.top ? q.top(x, z, player.pos.y) : null; if (t != null && (r == null || t > r)) r = t; } return r; }
   function collide(pos, R, footY) {
+    let hit = collideMap(pos, R, footY);
+    for (const q of W.plats) if (q.push && q.push(pos, R || ride.radius, footY)) hit = true;
+    return hit;
+  }
+  function collideMap(pos, R, footY) {
     R = R || ride.radius;
     let hit = false;
     for (let it = 0; it < 3; it++) {
@@ -6881,6 +6896,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const l = Math.hypot(px, pz); if (l < 1e-5) return;
     const nx = px / l, nz = pz / l, vn = player.vel.x * nx + player.vel.z * nz; if (vn >= 0) return;
     const v = Math.abs(player.speed), sg = player.speed < 0 ? -1 : 1, tx = player.vel.x - nx * vn, tz = player.vel.z - nz * vn, tl = Math.hypot(tx, tz);
+    if (v > 6 && -vn > 5 && W.onCarWall) W.onCarWall(-vn, player.pos.x - nx * 1.2, player.pos.z - nz * 1.2);   // walls crack (cft-wreck.js)
     if (v > 4 && -vn > 3) { W.lastHit = performance.now(); cam.shake = Math.max(cam.shake, Math.min(0.4, -vn * 0.018)); }
     if (-vn > v * 0.82) { // nose-on
       if (player.drift) endDrift(0);
@@ -7107,7 +7123,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (teth && W.tether === teth && (tethD < 1.6 || (wallHit && wnl > 1e-4 && tethD < 5.5) || teth.t > (teth.life || 3.2))) {
         W.tether = null;
         const nx = wallHit && wnl > 1e-4 ? wnx : 0, nz = wallHit && wnl > 1e-4 ? wnz : 0;
-        const rf = nx || nz ? roofAt(player.pos.x - nx * 0.7, player.pos.z - nz * 0.7) : null;
+        const rf = nx || nz ? edgeAt(player.pos.x - nx * 0.7, player.pos.z - nz * 0.7) : null;
         let how = 'drop';
         if (rf != null && rf - player.pos.y < 2.4 && rf - player.pos.y > -1) { // the web stuck near the top: up and over
           player.pos.x -= nx * 0.8; player.pos.z -= nz * 0.8; player.pos.y = rf + 0.05; player.vy = 2.5; player.jumps = 1; how = 'roof';
@@ -7119,7 +7135,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (cl) {
         cl.t += dt;
         if (wallHit && wnl > 1e-4) { cl.nx = wnx; cl.nz = wnz; cl.lost = 0; } else cl.lost += dt;
-        const rf = roofAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
+        const rf = edgeAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
         const up = ctl ? fwdIn : 0;
         if (rf != null && rf - player.pos.y < 1.1 && up > 0) { // over the top
           player.pos.x -= cl.nx * 0.75; player.pos.z -= cl.nz * 0.75; player.pos.y = rf + 0.05; player.vy = 2; player.jumps = 1; player.climb = null;
@@ -7144,14 +7160,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       } else if (wallHit && wnl > 1e-4 && ctl && into > 0.55 && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !W.blocking && !(player.noGrab > 0)) {
         // grab the wall: straight away in the air, after a short push from the ground (so brushing a wall doesn't stick)
         player.climbPush = player.grounded ? (player.climbPush || 0) + dt : 1;
-        const rf0 = roofAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
+        const rf0 = edgeAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
         if (player.climbPush > 0.22 && !(rf0 != null && rf0 - player.pos.y < 1.7 && !player.grounded)) {
           player.climb = { nx: wnx, nz: wnz, t: 0, lost: 0 }; player.vy = 0; player.grounded = false; player.pos.y += 0.05; player.climbPush = 0;
           if (W.onClimb) W.onClimb();
         }
       } else player.climbPush = 0;
       if (!player.climb && wallHit && wnl > 1e-4 && !player.grounded) {
-        const rf = roofAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
+        const rf = edgeAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
         if (rf != null && rf - player.pos.y < 1.7 && rf - player.pos.y > -0.5 && player.vy > -6 && ctl && (fwdIn || sideIn)) { // mantle onto the roof
           player.pos.x -= wnx * 0.75; player.pos.z -= wnz * 0.75; player.pos.y = rf + 0.05; player.vy = 2; player.jumps = 1;
           if (W.onMantle) W.onMantle();
@@ -7198,6 +7214,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const hs0 = Math.hypot(player.vel.x, player.vel.z);
       const roofY = roofAt(player.pos.x, player.pos.z), onRoof = roofY != null && player.pos.y > roofY - 0.6;
       if (onRoof) gy = Math.max(gy, roofY);
+      const plt = W.plats.length ? platFloor(player.pos.x, player.pos.z, player.pos.y) : null;
+      if (plt && plt.y > gy) {   // a built piece or a chunk under your feet: it carries you, or throws you up
+        gy = plt.y; player.pos.x += (plt.vx || 0) * dt; player.pos.z += (plt.vz || 0) * dt;
+        if (plt.land && player.vy < -1 && player.pos.y <= gy) { const up = plt.land(-player.vy); if (up > 0) { player.vy = up; player.pos.y = gy + 0.06; player.grounded = false; player.jumps = 1; player.chain = (player.chain || 0) + 1; player.fell = 0; } }
+      }
       // bouncy (campaign update): falling onto a figment's head stomps it, onto a bench / bin / hydrant / gnome... bounces you
       // higher with every bounce in a row; a hard landing on a roof bounces too. The ground stays solid.
       if (player.vy < -2 && !player.grounded) {
@@ -7458,6 +7479,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (rf != null && player.pos.y > rf - 0.6) gy = Math.max(gy, rf);   // a car on a roof (landed there)
     const rp = W.ramps.length ? rampAt(x, z, player.pos.y) : null;
     if (rp && rp.y > gy) gy = rp.y;
+    const plt = !rp && W.plats.length ? platFloor(x, z, player.pos.y) : null;
+    if (plt && plt.y > gy) gy = plt.y;
     let a = player.carAir;
     if (!a) {
       const was = player.onRamp, along = was ? player.vel.x * was.ux + player.vel.z * was.uz : 0;
@@ -8312,6 +8335,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       let block = false;
       const ah = c.len / 2 + 2, ax = pt.x + pt.ux * ah, az = pt.z + pt.uz * ah;
       if (Math.hypot(ax - px, az - pz) < 4.2 && player.pos.y - pt.y < 2) block = true;
+      if (!block && W.trafficBlock && W.trafficBlock(ax, az, c, dt)) block = true;   // something built on the road (cft-build.js)
       if (!block) for (const o of life.cars) { if (o !== c && Math.hypot(o.obj.position.x - ax, o.obj.position.z - az) < 1.5 + o.len / 2) { block = true; break; } }
       if (block && c.honk <= 0 && Math.hypot(ax - px, az - pz) < 4.2) { c.honk = 6; W.say(c.obj, ['Beep beep!', 'Honk!', 'Coming through!', 'Hey, the road!', 'Move it, pal!', 'HOOOONK!'][Math.random() * 6 | 0], 1.6); if (W.onHonk) W.onHonk(c); }
       // traffic lights: stop at the line on red (and on yellow, unless already crossing)

@@ -7,6 +7,8 @@
     python -I tools/live/game_test.py --heroshots [OUTDIR] no tests: the main character update (graphics, a parry, the hype, an outpost, a wreck, blips, night)
     python -I tools/live/game_test.py --chaos [OUTDIR]    only chaostest.js (decor, mayhem, ranged weapons + figments, flying, the Dex, toys, events)
     python -I tools/live/game_test.py --camp [OUTDIR]     only camptest.js (HUD + map size, crazy list + mission cap, the opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world)
+    python -I tools/live/game_test.py --wreck [OUTDIR]    only wrecktest.js (six ways a building goes, cracks, chains, pieces to kick and bounce on)
+    python -I tools/live/game_test.py --build [OUTDIR]    only buildtest.js (materials, build mode, gadgets, the rooftop base, the storm siren)
     python -I tools/live/game_test.py --house [OUTDIR]    only housetest.js (the house gun from a kaiju, knocked-down buildings, recharge, power, telekinesis, rebuilding)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -689,6 +691,10 @@ else:
         steps += script("colortest.js", "__colDone", "__colOut", 600000)
     elif "--house" in flags:
         steps += script("housetest.js", "__houseDone", "__houseOut", 600000)
+    elif "--wreck" in flags:
+        steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
+    elif "--build" in flags:
+        steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
     else:
         if "--fun" not in flags:
             steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
@@ -708,6 +714,8 @@ else:
             steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
             steps += script("balancetest.js", "__balDone", "__balOut", 600000)
             steps += script("colortest.js", "__colDone", "__colOut", 600000)
+            steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
+            steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
     steps += [{"wait": 1500}, {"shot": "after"}]
 
 sf = out / "steps.json"

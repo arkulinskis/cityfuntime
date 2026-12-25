@@ -985,6 +985,16 @@ function attach(G, api) {
     if (weak) { W.burst(m.hx, m.hy, m.hz, '💥', 6, { spread: 2, up: 3 }); W.shake(0.18); mayhem('hit'); if (G.hero) G.hero.swag(1.5); }
     if (m.hp <= 0) killMega(m);
   }
+  // something big landed on them (a tower, a thrown piece, a trap): where(x, z, r) -> true when it is hit. A tower makes them dizzy.
+  K.wreckHit = function (where, what, dmg) {
+    let n = 0;
+    for (const m of K.megas.slice()) {
+      if (m.dead || !where(m.x, m.z, m.r)) continue;
+      n++; hitMega(m, (dmg || (what === 'tower' ? 9 : 2.5)) * lvlMul() / T.megaArmor, 'body', null, what === 'tower' ? 'TIMBER!' : 'BONK!');
+      if (!m.dead && what === 'tower' && m.state !== 'dizzy') dizzy(m, 'TIMBER!');
+    }
+    return n;
+  };
   function killMega(m) {
     m.dead = true; m.state = 'dying'; m.t = 0;
     const x = m.x, z = m.z, y = gy(x, z), L = lvl();
@@ -1032,6 +1042,8 @@ function attach(G, api) {
         W.shake(clamp(0.5 - d / 140, 0, 0.5));
         for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = Math.random() * m.r * 0.7, e = W.propNear(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 3, { cars: true }); if (e) W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) }); }
         if (d < 60) sfx('thump');
+        if (G.wreck && !m.intro) G.wreck.mega(m, m.x, m.z, m.r * 0.5);   // it walks through houses (cft-wreck.js)
+        if (G.build) G.build.trample(m.x, m.z, m.r * 0.9);
       }
       m.cd -= dt;
       if (m.cd <= 0 && d < 42 && !quiet() && !F.dying) {
@@ -1055,6 +1067,8 @@ function attach(G, api) {
         }
         for (const q of F.monsters.slice()) if (!q.dead && Math.hypot(q.x - tx, q.z - tz) < R) F.hitMonster(q, { dmg: 1.5 * lvlMul(), type: 'stomp', knock: 8, stun: 1, word: 'SQUASH!', puff: '💨' }, { x: (q.x - tx) || 0.1, z: (q.z - tz) || 0.1 });
         for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, e = W.propNear(tx + Math.cos(a) * R * 0.6, tz + Math.sin(a) * R * 0.6, 4, { cars: true }); if (e) W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) }); }
+        if (G.wreck) G.wreck.mega(m, tx, tz, R * 0.8, true);
+        if (G.build) G.build.trample(tx, tz, R);
         for (const r2 of m.rings) W.scene.remove(r2.mesh); m.rings = [];
         dizzy(m);   // after a stomp it's stuck and dizzy: the weak spot pops out
       }
@@ -1071,6 +1085,8 @@ function attach(G, api) {
         W.burst(rk.x1, rk.y1 + 0.5, rk.z1, '💥', 10, { spread: 4, up: 6, size: 1 }); W.shake(clamp(0.8 - Math.hypot(rk.x1 - p.x, rk.z1 - p.z) / 40, 0.1, 0.8)); sfx('boom');
         if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) F.hurt(m.atk * 0.65, null); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 8) word('MISSED ME!', 'mint');
         const e = W.propNear(rk.x1, rk.z1, 4, { cars: true }); if (e) W.hitProp(e, 99, null);
+        if (G.wreck) { const wb = W.buildingAt(rk.x1, rk.z1, 3); if (wb) G.wreck.crack(wb, 2, { x: rk.x1, y: rk.y1 + 1.5, z: rk.z1 }, 'mega'); }
+        if (G.build) G.build.trample(rk.x1, rk.z1, 3.5);
         if (m.def.breath === 'fire' || Math.random() < 0.25) K.spawnFire(rk.x1, rk.z1, 0.8);
         m.state = 'walk'; m.cd = rnd(2.5, 4);
       }
@@ -1143,6 +1159,7 @@ function attach(G, api) {
     }
     return false;
   };
+  K.bolt = bolt;
   K.shotHit = function (s, o) {
     for (const m of K.megas) {
       if (m.dead) continue;

@@ -1024,6 +1024,7 @@ function create(G, root) {
     if (G.wild) G.wild.markers(markers);
     if (G.stunt) G.stunt.markers(markers);
     if (G.babies) G.babies.markers(markers);
+    if (G.build) G.build.markers(markers);   // 🏴 your rooftop base, 📯 the siren
     if (G.house) G.house.markers(markers);   // 🏠 crates the kaijus dropped
     if (G.aim && G.aim.markers) G.aim.markers(markers);   // shooters lying around town
     const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
@@ -1079,6 +1080,7 @@ function create(G, root) {
       }
       return;
     }
+    if (G.build && G.build.key(e)) return;   // C = build; while building R, T, 1-9 and Esc are its keys (cft-build.js)
     if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); G.interact(); }
     else if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
     else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
@@ -1111,7 +1113,7 @@ function create(G, root) {
   // The right mouse button, held, aims (2026-11-19, the user: "remove block on right mouse... right mouse creates a sight;
   // the left click does what's active in the 1 2 3 panel while you hold it; releasing goes back to bonk"). Block: G / 🛡️.
   U.canvas.addEventListener('contextmenu', e => e.preventDefault());
-  U.canvas.addEventListener('mousedown', e => { if (e.button === 2 && G.W && G.state() === 'play' && !stack.length && G.aim) { e.preventDefault(); G.aim.setAim(true); } else if (e.button === 1) { e.preventDefault(); midDown(); } });
+  U.canvas.addEventListener('mousedown', e => { if (G.build && G.build.on()) { e.preventDefault(); if (e.button === 2) G.build.remove(); return; } if (e.button === 2 && G.W && G.state() === 'play' && !stack.length && G.aim) { e.preventDefault(); G.aim.setAim(true); } else if (e.button === 1) { e.preventDefault(); midDown(); } });
   const onMouseUp = e => { if (e.button === 2) unaim(); else if (e.button === 1) midUp(); else if (e.button === 0 && G.aim) G.aim.fire(false); };
   window.addEventListener('mouseup', onMouseUp);
   { const b = $('[data-block]');
@@ -1127,6 +1129,7 @@ function create(G, root) {
   // a left click: with the sight up, fire the shooter; else (mouse captured) bonk
   U.canvas.addEventListener('mousedown', e => {
     if (e.button !== 0 || !G.W || G.state() !== 'play' || stack.length) return;
+    if (G.build && G.build.on()) { if (G.W.isLocked()) G.build.place(); return; }   // building: a click places the piece
     if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
     else if (G.W.isLocked()) G.attack(G.W.cam.yaw);   // face where the crosshair points, then bonk (2026-12-18)
   });
@@ -1154,7 +1157,7 @@ function create(G, root) {
   // ------------------------------------------------------------------ the phone
   const APPS = [
     ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
-    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
+    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
   ];
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
@@ -1517,6 +1520,17 @@ function create(G, root) {
       '<p class="muted small">Rings of fire hang where the arrows carry you. Land on the 🎯 for a bullseye. Mix tricks in one jump for a bigger multiplier, and do the next thing (jump, loop, drift, close call) within a few seconds to keep a streak going.</p></div>' +
       '<div class="cft-sec"><h4>Stunts so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
   };
+  // ---- build and destroy (cft-build.js + cft-wreck.js, 2026-12-24): materials, your rooftop base, the six ways a building goes
+  VIEWS.build = function () {
+    if (!G.build) return '<div class="cft-empty">🔨<p>The builders are still loading.</p></div>';
+    const v = G.build.summary(), grid = l => '<div class="cft-grid2">' + l.map(x => '<div class="cft-mini"><small>' + esc(x[0]) + '</small><b>' + esc(String(x[1])) + '</b></div>').join('') + '</div>';
+    return (v.base ? '<div class="cft-pcard cft-aura"><b>🏴 Your base: ' + v.base.n + ' of ' + v.base.max + ' pieces</b><span>Visitors leave about ' + G.fmt$(v.base.pay) + ' every morning. More décor, more visitors.</span><div class="cft-row"><button type="button" class="cft-btn primary" data-act="gobase">Go up to my base</button></div></div>'
+      : '<div class="cft-pcard cft-aura"><b>🏴 No base yet</b><span>Get onto any roof, press C and plant the flag (last tab). What you build there stays for good.</span></div>') +
+      '<div class="cft-sec"><h4>Materials</h4>' + grid(v.mats) + '<p class="muted small">Smash benches and trees for wood, bins, lamps and cars for metal, buildings for brick, and figments for goo. You can carry ' + v.max + ' of each.</p></div>' +
+      '<div class="cft-sec"><h4>How to build</h4><p class="muted small"><b>C</b> (🔨 on a phone) starts and stops. Look where you want it and click. <b>Right click</b> takes a piece back, the <b>wheel</b> or <b>1-9</b> chooses, <b>T</b> changes tab, <b>R</b> turns. Street pieces last three minutes.</p></div>' +
+      '<div class="cft-sec"><h4>How to knock things down</h4><p class="muted small">Bonk a wall until it cracks through, drive into it, stomp on the roof, throw a piece at it, or let a MEGA figment walk through it. Everything puts itself back within a minute, more or less.</p>' + grid(v.ways) + '</div>' +
+      '<div class="cft-sec"><h4>So far</h4>' + grid(v.stats) + '</div>';
+  };
   // ---- the campaign (cft-camp.js, 2026-11-18): the crazy list, missions on the map, secrets, ammo and powers, mega figments
   VIEWS.camp = function () {
     if (!G.camp) return '<div class="cft-empty">🌀<p>The campaign is still loading.</p></div>';
@@ -1623,6 +1637,7 @@ function create(G, root) {
     if (!b) return;
     const s = save(), id = b.dataset.id, act = b.dataset.act;
     switch (act) {
+      case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;
       case 'track': G.track(id); U.refreshPhone(); break;
       case 'babyfollow': if (G.babies) { G.babies.toggle(id); U.refreshPhone(); } break;
       case 'mapsize': U.mapSize(id); U.refreshPhone(); break;

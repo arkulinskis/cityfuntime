@@ -950,6 +950,7 @@ function mount(root, opts) {
       case 'bounces': return goalAt(nearestOf('pad', F.pads, self), 'a trampoline', '🤸') || carGoal();
       case 'borrowed': return driving ? null : carGoal();
       case 'carsmash': if (!driving) return carGoal(); // falls through
+      case 'scrap':
       case 'smash': return goalAt(W.nearestSmash && W.nearestSmash(p.x, p.z, 120), 'something to smash', '💥');
       case 'liberated': return outposts(null);
       case 'lib_hearton': return outposts('hearton');
@@ -964,6 +965,7 @@ function mount(root, opts) {
       case 'airtime': return G.chaos && G.chaos.summary().fly ? null : shopGoal('hardware');
       case 'stunts': case 'firerings': case 'flips': return ramp(false);
       case 'megarings': return ramp(true);
+      case 'chunkkicks': case 'houses_down': { const b = W.standingNear(p.x, p.z, 60)[0], w = b && G.wreck && G.wreck.wallPoint(b, p.x, p.z); return w ? goalAt({ x: w.x, z: w.z }, 'a wall to knock on', '🧱') : null; }
       default: return null;
     }
   }
@@ -2422,6 +2424,8 @@ function mount(root, opts) {
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
     if (G.babies) G.babies.tick(dt, paused || rt.busy);
     if (G.house) G.house.tick(dt, paused || rt.busy);
+    if (G.wreck) G.wreck.tick(dt, paused);
+    if (G.build) G.build.tick(dt, paused || rt.busy);
     rt.promptTimer -= dt;
     if (rt.promptTimer <= 0) { rt.promptTimer = 0.15; rt.interact = (paused || rt.busy) ? null : findInteraction(); U.prompt(rt.interact ? rt.interact.t : null); }
     // goal beam + arrow
@@ -2532,8 +2536,10 @@ function mount(root, opts) {
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
-    if (window.CFTHouse && G.aim) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
+    if (window.CFTWreck && G.fun) G.wreck = window.CFTWreck.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // knocking buildings down, six ways (cft-wreck.js, 2026-12-24)
+    if (window.CFTHouse && G.aim && G.wreck) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
     if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
+    if (window.CFTBuild && G.aim) G.build = window.CFTBuild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup });   // building things (cft-build.js, 2026-12-24)
     if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
     if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1
     // driving into things smashes them (borrowed cars and your own rides alike)
@@ -2557,6 +2563,7 @@ function mount(root, opts) {
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
       if (G.moves) extra.push(G.moves.sample());
       if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
+      if (G.build) extra.push(G.build.sample());
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
       const ms = await W.warmUp(extra, 9000);
       if (!alive) return;
@@ -2610,6 +2617,8 @@ function mount(root, opts) {
       if (G.stunt) G.stunt.destroy();
       if (G.babies) G.babies.destroy();
       if (G.house) G.house.destroy();
+      if (G.build) G.build.destroy();
+      if (G.wreck) G.wreck.destroy();
       if (G.cine) G.cine.destroy();
       if (G.debug) G.debug.destroy();
       cancelAnimationFrame(raf);
