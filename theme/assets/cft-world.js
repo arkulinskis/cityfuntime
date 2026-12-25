@@ -7575,6 +7575,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       const plat = W.standOn ? W.standOn(player.pos.x, player.pos.z, player.pos.y) : null, onPlat = plat != null && player.pos.y > plat - 0.6;   // something of cft-wacky.js to stand on (its top, world y)
       if (onPlat) gy = Math.max(gy, plat);
+      // nobody bounces for ever (2026-12-25): a fourth in a row with your hands off the keys and you hop off to the side
+      const hopOff = (x, z) => {
+        const i = input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.jump || i.hold) { player.idleB = 0; return; }
+        if ((player.idleB = (player.idleB || 0) + 1) < 4) return;
+        const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz) || 1; player.vy = 7; player.vel.x = (dx / d || 1) * 6; player.vel.z = dz / d * 6; player.idleB = 0;
+      };
       // bouncy (campaign update): falling onto a figment's head stomps it, onto a bench / bin / hydrant / gnome... bounces you
       // higher with every bounce in a row; a hard landing on a roof bounces too. The ground stays solid.
       if (player.vy < -2 && !player.grounded) {
@@ -7584,7 +7590,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const e = W.propNear(player.pos.x, player.pos.z, 0.75);
           if (e && e.k !== 'tree' && e.k !== 'lamp') {
             player.chain = (player.chain || 0) + 1;
-            player.vy = Math.min(26, Math.max(11.5, -player.vy * 0.8) * Math.min(1.6, 1 + 0.12 * player.chain)); player.jumps = 1;
+            player.vy = Math.min(26, Math.max(11.5, -player.vy * 0.8) * Math.min(1.6, 1 + 0.12 * player.chain)); player.jumps = 1; hopOff(e.x, e.z);
             W.burst(player.pos.x, player.pos.y, player.pos.z, '⭐', 4, { spread: 2, size: 0.4 });
             if (W.onPropBounce) W.onPropBounce(e, player.chain);
           }
@@ -7599,7 +7605,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3);
       if (pc) {
         if (player.vy < -1 && player.pos.y - gy < 1.7 && player.pos.y - gy > 0.8) {
-          player.vy = 12.5; player.jumps = 1; player.grounded = false;
+          player.vy = 12.5; player.jumps = 1; player.grounded = false; hopOff(pc.x, pc.z);
           W.burst(player.pos.x, gy + 1.5, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
           if (W.onBounce) W.onBounce(pc);
         } else if (player.pos.y - gy < 0.8) {
@@ -7616,7 +7622,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const fall = -player.vy;
           player.chain = (player.chain || 0) + 1; player.pos.y = tc.top + 0.02;
           player.vy = Math.min(26, Math.max(12.5, fall * 0.75) * Math.min(1.5, 1 + 0.1 * (player.chain - 1))); player.jumps = 1; player.grounded = false; player.fell = 0;
-          player.vel.x += tc.ux * c.speed * 0.6; player.vel.z += tc.uz * c.speed * 0.6;
+          player.vel.x += tc.ux * c.speed * 0.6; player.vel.z += tc.uz * c.speed * 0.6; hopOff(player.pos.x + tc.uz * tc.across, player.pos.z - tc.ux * tc.across);
           W.rockTraffic(c, { down: 1.4 + fall * 0.08, pitch: -tc.along / tc.hl * 1.5, roll: -tc.across / tc.hw * 1.8 });
           W.burst(player.pos.x, tc.top + 0.1, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
           if (W.onTraffic) W.onTraffic(c, 'bounce', player.chain);
