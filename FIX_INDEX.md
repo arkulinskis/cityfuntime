@@ -28,6 +28,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Area | A note like... | Look at | Knob / data | Test |
 |---|---|---|---|---|
 | Look / exposure / bloom / AO | "too dark", "washed out", "too much glow" | cft-post.js `create` (params) | `W.post.params` | --gfx |
+| Interface size on big screens (1080p, 1440p, 4K) | "menus are tiny", "too big", "the pointer is off on 4K" | cft-kit `CFT.fit`, cft-ui `U.fit` `U.rect` `U.pt`, app.css `--ui` `--pg` | Settings > Interface size | --scale |
 | Graphics presets, Auto, speed | "slow on my laptop", "looks worse on its own" | cft-world `PERF_LEVELS` `GFX_PRESETS` `perfTick` `updatePools`, cft-ui `U.gfxPanel` | `PERF.fxq` | --gfxset |
 | Sky, sun rays, haze, colour around you | "too hazy", "colour circle too small" | cft-world `skyMat` `fxTick` `cgPatch` `W.setClock`, cft-post | | --lookshots |
 | Your attack animations, sparks, trails | "punch looks odd", "too many sparks" | cft-strike `MV` `CHAINS` | `CLASS`, `GUNS` | --strike |

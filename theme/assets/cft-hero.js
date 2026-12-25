@@ -504,9 +504,9 @@ function attach(G, api) {
     const now = performance.now();
     if (now - hudRectT > 500) {
       hudRectT = now;
-      const sr = shell.getBoundingClientRect();
+      const sr = U.rect(shell);
       hudRects = ['.cft-tl', '.cft-tr', '.cft-bl', '.cft-br', '.cft-hbpick'].map(q => shell.querySelector(q)).filter(e => e && e.offsetParent !== null)
-        .map(e => { const r = e.getBoundingClientRect(); return { l: r.left - sr.left - 24, t: r.top - sr.top - 24, r: r.right - sr.left + 24, b: r.bottom - sr.top + 30 }; }).filter(r => r.r > r.l && r.b > r.t);
+        .map(e => { const r = U.rect(e); return { l: r.left - sr.left - 24, t: r.top - sr.top - 24, r: r.right - sr.left + 24, b: r.bottom - sr.top + 30 }; }).filter(r => r.r > r.l && r.b > r.t);
     }
     for (let k = 0; k < 2; k++) for (const r of hudRects) {
       if (x < r.l || x > r.r || y < r.t || y > r.b) continue;

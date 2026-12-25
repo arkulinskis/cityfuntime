@@ -38,6 +38,7 @@ Does NOT:
 | Name | Signature | What it does | Called by |
 |---|---|---|---|
 | `U.canvas`, `U.joy`, `U.knob` | elements | The 3D canvas, touch joystick and knob. `U.canvas.parentElement` is the `.cft` shell other modules use | cft-game, cft-world input, cft-chaos/aim/debug (shell) |
+| `U.k`, `U.fit()`, `U.rect(el)`, `U.pt(event)` | number, `-> k`, `{left, top, right, bottom, width, height}`, `{x, y}` | Big screens: how much bigger the interface is drawn, and page pixels -> interface pixels. See "Big screens" at the end | cft-hero, cft-game (`W.uiK`) |
 | `U.isOpen()` | `-> bool` | Any overlay open (pauses the game) | cft-game, cft-fun, cft-hero, ... |
 | `U.overlay(html, cls, o)` | `-> entry {el, close, onEsc}` | Public alias of the internal `overlay()`; `o.dismiss` (backdrop mousedown closes), `o.onclose` | cft-cine `buildOverlay` |
 | `U.isTop(entry)` | `-> bool` | Is this overlay the top of the stack | cft-cine key handler |
@@ -268,3 +269,27 @@ Pitfalls:
 ## Crazy hair (2026-12-16)
 
 `U.lookEditor` has a "Crazy hair" row (`data-wild`): Surprise me, the 12 names from `W.WILD_HAIR`, or None. Saved as `look.wild`.
+
+## Big screens (2026-12-24)
+
+Everything inside `.cft` is drawn `U.k` times bigger with the CSS `zoom` property (`--ui`), so a 1080p, 1440p or 4K window
+has the proportions of a laptop's. Only `.cft-canvas` (the 3D picture) is zoomed back to 1.
+
+- `CFT.fit(w, h, size, browserZoom)` (cft-kit.js) = `min(w / 1536, h / 820)`, between 1 and 3, times Settings > Interface
+  size (`save.settings.uiSize`: s 0.88, m 1, l 1.15, xl 1.3), leaving at least 1024 x 560 to lay things out in. Windows up to
+  1000 wide or 560 high (phones) always get exactly 1. `U.fit()` applies it on resize, at the start and when the setting changes.
+- The Anvil pages use the same function through `--pg` on `<html>` (`.ui-shell`, Anvil dialogs, notices, Privacy & Terms). The
+  play page has no `.ui-shell`, so nothing is zoomed twice.
+
+Rules for new interface code:
+
+1. CSS: `px` and `rem` as always. Never `vw` / `vh` / `dvh` in a `.cft-*` rule: `calc(40 * var(--vw))`, `--vh`, `--dvh`.
+2. Phone layouts stay `@media (max-width: 720px)`, `(max-height: 500px)`. For "short" or "wide" on a computer use the classes on the
+   shell: `:where(.eh760) .cft-thing` (760 interface px high at most; 720, 760, 780, 900), `:where(.ew1180)` (at least that wide;
+   721, 1180). Another number: add it in `U.fit`.
+3. JS that places things: `W.project` already returns interface pixels (`x, y, w, h`). Use `U.rect(el)` and `U.pt(event)`, not
+   `getBoundingClientRect()` and `clientX`; `innerWidth / U.k`, not `innerWidth`. `clientWidth` / `offsetWidth` are fine as they are.
+4. A canvas in the interface: backing pixels = interface size x `U.k` x `min(devicePixelRatio, 2)`, redrawn on resize.
+5. New elements go inside the shell (`U.canvas.parentElement`), never in `document.body`.
+
+Tests: `--scale` (scaletest.js at seven window sizes), pictures: `--scaleshots`.

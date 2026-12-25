@@ -8437,7 +8437,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (t.clientX < window.innerWidth * 0.45 && !Object.values(touches).some(v => v.joy)) {
         touches[t.identifier] = { joy: true, ox: t.clientX, oy: t.clientY };
         const j = W.touchUI.joy;
-        if (j) { j.style.display = 'block'; j.style.left = t.clientX + 'px'; j.style.top = t.clientY + 'px'; }
+        if (j) { j.style.display = 'block'; j.style.left = t.clientX / W.uiK + 'px'; j.style.top = t.clientY / W.uiK + 'px'; }
       } else touches[t.identifier] = { joy: false, x: t.clientX, y: t.clientY };
     }
     e.preventDefault();
@@ -8448,10 +8448,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (!s) continue;
       if (s.joy) {
         let dx = t.clientX - s.ox, dy = t.clientY - s.oy;
-        const d = Math.hypot(dx, dy), max = 55;
+        const d = Math.hypot(dx, dy), max = 55 * W.uiK;
         if (d > max) { dx *= max / d; dy *= max / d; }
         input.jx = dx / max; input.jy = -dy / max;
-        if (W.touchUI.knob) W.touchUI.knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        if (W.touchUI.knob) W.touchUI.knob.style.transform = 'translate(' + dx / W.uiK + 'px,' + dy / W.uiK + 'px)';
       } else { look(t.clientX - s.x, t.clientY - s.y, 0.006); s.x = t.clientX; s.y = t.clientY; }
     }
     e.preventDefault();
@@ -8728,13 +8728,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // at which a model swaps for a lighter one or goes (updatePools); extraR = balconies and fire escapes; treeR / treeN =
   // the trees with every leaf; msaa = edge smoothing samples; bloom off below Smooth; fxq is read by the light effects:
   // 3 all, 2 no god rays, 1 only the cheap ones, 0 none. Shadows off = nothing receives them (no shader is rebuilt).
+  // Big screens (2026-12-24): px alone drew 8 million pixels on a 4K screen at every level down to 'smooth', so stepping down took
+  // the shadows and the trees away and hardly any work. mp = the most million pixels a level draws (1080p and 1440p stay
+  // under it at 100% scaling). Auto on 4K starts at 5.6 (about 85% sharp) and goes to every pixel after 8 s at full speed
+  // (gov.full); Gorgeous picked by hand and the Sharpness switch have no limit.
   const PERF_LEVELS = [
-    { px: 1.25, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 105, shadowPx: 4096, k: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, detailR: 28, treeR: 44, treeN: 36, carR: 34, carN: 24, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1 },
-    { px: 1.1, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 95, shadowPx: 4096, k: 0.88, extraR: 95, nameR: 115, signR: 200, viewR: 900, detailR: 24, treeR: 34, treeN: 24, carR: 26, carN: 12, modelR: 95, modelShadowR: 22, modelLoR: 13, pedK: 0.85, carK: 1 },
-    { px: 1.0, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 16, modelLoR: 10, pedK: 0.75, carK: 0.9 },
-    { px: 0.85, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 9, modelLoR: 6, pedK: 0.55, carK: 0.75 },
-    { px: 0.72, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 0, modelLoR: 0, pedK: 0.45, carK: 0.6 },
-    { px: 0.6, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: false, shadowEvery: 0, shadowR: 0, shadowPx: 512, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
+    { px: 1.25, mp: 5.6, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 105, shadowPx: 4096, k: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, detailR: 28, treeR: 44, treeN: 36, carR: 34, carN: 24, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1 },
+    { px: 1.1, mp: 4.4, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 95, shadowPx: 4096, k: 0.88, extraR: 95, nameR: 115, signR: 200, viewR: 900, detailR: 24, treeR: 34, treeN: 24, carR: 26, carN: 12, modelR: 95, modelShadowR: 22, modelLoR: 13, pedK: 0.85, carK: 1 },
+    { px: 1.0, mp: 3.4, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 16, modelLoR: 10, pedK: 0.75, carK: 0.9 },
+    { px: 0.85, mp: 2.4, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 9, modelLoR: 6, pedK: 0.55, carK: 0.75 },
+    { px: 0.72, mp: 1.7, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 0, modelLoR: 0, pedK: 0.45, carK: 0.6 },
+    { px: 0.6, mp: 1.2, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: false, shadowEvery: 0, shadowR: 0, shadowPx: 512, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
   ];
   const GFX_PRESETS = { gorgeous: 0, pretty: 2, smooth: 3, potato: 5 };
   // the switches in the panel: each overrides one part of the level; null / missing = as the preset
@@ -8751,8 +8755,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const integrated = n => /[?&]igpu=1/.test(location.search) || (/Intel/i.test(n) && !/Arc(\(TM\))? ?[AB]\d/i.test(n)) || /Radeon(\(TM\))? (R\d )?(Graphics|Vega \d+ Graphics|[678]\d0M)/i.test(n) || /Mali|Adreno|PowerVR/i.test(n);
   const IGPU = integrated(glName);
   const gfxSel = { preset: 'auto', sw: {} };
-  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, played: 0, drops: 0, ups: 0, dpr: window.devicePixelRatio || 1, off: /[?&]noperf=1/.test(location.search) };
+  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, played: 0, drops: 0, ups: 0, full: false, off: /[?&]noperf=1/.test(location.search) };
   let recvOn = true, shadowPx = 0;
+  // the pixel ratio a level draws at in this window: its px, held under its million pixels
+  const pxCap = L => (gfxSel.sw.res || gfxSel.preset === 'gorgeous' || (gov.full && PERF.level === 0) ? L.px : Math.min(L.px, Math.sqrt(L.mp * 1e6 / (cssW * cssH))));
+  const pxNow = () => Math.min(window.devicePixelRatio || 1, PERF.px);
+  function refit() {   // the window changed (or moved to another screen): the same level, its limit for this size
+    const L = PERF_LEVELS[PERF.level], sw = GFX_SWITCH.res[gfxSel.sw.res]; if (!L) return;
+    PERF.px = pxCap(Object.assign({}, L, sw)); if (LOW) PERF.px = Math.min(1, PERF.px);
+    if (Math.abs(renderer.getPixelRatio() - pxNow()) > 0.01) { renderer.setPixelRatio(pxNow()); resize(); }
+  }
+  on(window, 'resize', refit);
   // Shadows off: every mesh stops receiving (one uniform per draw, the shaders stay). Meshes made later: lodT looks again.
   function setReceive(on) {
     recvOn = on;
@@ -8765,9 +8778,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (LOW) Object.assign(L, { shadows: false, treeR: 0, treeN: 0, detailR: 0, px: Math.min(1, L.px), carR: 0, carN: 0 });
     L.bloom = L.bloom !== false;
     const was = PERF.shadows;
+    if (n) gov.full = false;
     Object.assign(PERF, L, { level: n });
-    const pr = Math.min(gov.dpr, L.px);
-    if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
+    refit();
     if (POST) { POST.level = L.post; POST.bloomOn = L.bloom !== false; if (POST.setSamples) POST.setSamples(L.msaa); }   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
     life.max = Math.round((LOW ? TW.pedsLow : TW.peds) * L.pedK);
     while (life.cars.length > Math.max(3, life.maxCars * L.carK + 2)) { const far = life.cars.reduce((a, c, i) => { const q = c.obj ? c.obj.position : c, d = Math.hypot(q.x - player.pos.x, q.z - player.pos.z); return d > a[0] ? [d, i] : a; }, [70, -1]); if (far[1] < 0) break; const c = life.cars.splice(far[1], 1)[0]; removeObj(c.obj); }
@@ -8788,12 +8801,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     gov.since += dt; gov.played += dt;
     if (gov.pinned != null || gov.since < (gov.drops && gov.played < 25 ? 1.5 : 3)) return;
     if (gov.ema > 1 / 50) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
-    if (gov.slow > (gov.played < 25 ? 0.8 : 1.2) && PERF.level < PERF_LEVELS.length - 1) {
+    if (gov.slow > 0.8 && gov.full) { gov.slow = 0; gov.full = false; gov.ups++; gov.since = 0; refit(); }   // every pixel was too much: back to the limit, nothing else goes
+    else if (gov.slow > (gov.played < 25 ? 0.8 : 1.2) && PERF.level < PERF_LEVELS.length - 1) {
       gov.slow = 0; gov.drops++;
       // far too slow: two steps at once, so a weak laptop gets there in a few seconds
       applyPerf(PERF.level + (gov.ema > 1 / 28 && PERF.level < PERF_LEVELS.length - 2 ? 2 : 1));
       if (W.onSlow) W.onSlow(PERF.level, gov.drops);
     } else if (gov.fast > 8 * (1 + gov.ups) && PERF.level > 0) { gov.fast = 0; gov.ups++; applyPerf(PERF.level - 1); }   // each climb waits longer than the last: no see-saw
+    else if (gov.fast > 8 * (1 + gov.ups) && !PERF.level && !gov.full) { gov.fast = 0; gov.full = true; gov.since = 0; refit(); }
   }
   W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max, preset: gfxSel.preset, sw: Object.assign({}, gfxSel.sw), igpu: IGPU, gpu: glName, low: LOW }, PERF);
   W.setPerf = n => { gov.pinned = n; if (n != null) applyPerf(n); };
@@ -8806,7 +8821,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (o.sw) gfxSel.sw = Object.assign({}, o.sw);
     const pre = o.preset || gfxSel.preset, moved = pre !== gfxSel.preset || !gfxSel.set;
     gfxSel.preset = GFX_PRESETS[pre] != null ? pre : 'auto'; gfxSel.set = true;
-    if (gfxSel.preset === 'auto') { gov.pinned = null; if (moved) Object.assign(gov, { slow: 0, fast: 0, drops: 0, ups: 0, played: 0 }); applyPerf(moved ? (IGPU ? 3 : 0) : PERF.level); }
+    if (gfxSel.preset === 'auto') { gov.pinned = null; if (moved) Object.assign(gov, { full: false, slow: 0, fast: 0, drops: 0, ups: 0, played: 0 }); applyPerf(moved ? (IGPU ? 3 : 0) : PERF.level); }
     else { gov.pinned = GFX_PRESETS[gfxSel.preset]; applyPerf(gov.pinned); }
     return W.perf();
   };
@@ -8860,12 +8875,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
   }
   W.shake = a => { cam.shake = Math.max(cam.shake || 0, a); };
-  // world point -> canvas pixels {x, y, behind} (for on-screen pointers)
+  // world point -> interface pixels {x, y, behind, w, h} for things drawn over the city: the page's pixels divided by the
+  // interface scale (W.uiK, set by cft-ui.js U.fit), so they go straight into a transform or left / top inside .cft
+  W.uiK = 1;
   const _pj = new THREE.Vector3();
   W.project = function (x, y, z) {
     _pj.set(x, y, z).project(camera);
     const behind = _pj.z > 1;
-    return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * cssW, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * cssH, behind, w: cssW, h: cssH };
+    return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * cssW / W.uiK, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * cssH / W.uiK, behind, w: cssW / W.uiK, h: cssH / W.uiK };
   };
   W.render = () => { updateCamera(0.016); updateSky(0); draw(); };
   // Shader warm-up (2026-12-18, the user: "occasional 0 fps"). The stall finder (tools/live/perfrun.js) showed 2-5 s frames
