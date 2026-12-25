@@ -2672,7 +2672,7 @@ function mount(root, opts) {
   // (map). No way (yet), up on a roof, in the air, or the goal in plain sight: straight at it, as before.
   G.way = (() => {
     const T = D.TUNE.way, Y = { line: null, len: 0, to: null, rest: null, car: false, i: 0, k: 1, at: null, off: 0, straight: true, left: 0, aim: null, ms: 0, onNew: null, asked: -99, found: 0 };
-    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, foeT = -99, foes = false;
+    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, lastG = null, foeT = -99, foes = false;
     const now = () => performance.now() / 1000, D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), news = () => { if (Y.onNew) Y.onNew(); };
     const drop = () => { const had = Y.line; Y.line = Y.to = Y.rest = Y.at = null; if (had) news(); };
     function ask(g, car) {
@@ -2714,6 +2714,7 @@ function mount(root, opts) {
       const p = P(), car = W.ride().mode === 'drive', t = now(), d = D2(p, g), net = W.wayNet && W.wayNet();
       const same = Y.to && D2(Y.to, g) < 6 && Y.car === car, moving = Y.to && Y.to.label === g.label && D2(Y.to, g) < 60 && Y.car === car;
       if (Y.to && !same && !moving) { drop(); seen = 0; }
+      if (!lastG || D2(lastG, g) > 60) seen = 0; lastG = { x: g.x, z: g.z };   // another goal: that you saw the last one says nothing
       const h = !car && p.y > W.groundAt(p.x, p.z) + 4 && (!W.player.grounded || !!W.player.climb || W.roofAt(p.x, p.z) != null);
       highT = clamp(highT + (h ? 0.1 : -0.1), 0, 0.6);
       const high = highT > 0.3;
