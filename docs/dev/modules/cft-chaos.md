@@ -48,7 +48,7 @@ All members live on the object `C` returned by `attach`.
 | `C.add` | `(kind, mult?)` | add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on, state is `play` and it was the player's doing (`F.mine`, `F.active` in cft-fun.js) | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
 | `C.aura` | `(n, quietly?)` | change aura; positive also bumps counter `aura` | internally | L127 |
 | `C.bank` | `()` | cash in the meter now | chaostest.js | L172 |
-| `C.reset` | `()` | rank, shots, splats gone, nothing paid (waking up) | cft-camp `cleanDream` | |
+| `C.reset` `C.clearToys` | `()` | rank, shots, splats gone, nothing paid (waking up, blacking out); the toys gone (waking up) | cft-camp `cleanDream`, cft-fun `die` | |
 | `C.mayhem` | `() → {pts, rank, chain, t}` | meter snapshot | cft-debug.js `info`, tests | L173 |
 | `C.fart` | `() → bool` | the B button (2.2 s cooldown) | cft-ui.js (KeyB, 💨 button) | L573 |
 | `C.interaction` | `(p) → {t, fn} \| null` | E prompt: join six-seven, snap a brainrot (< 11 m) or critter (< 4.5 m), hide in a porta-potty | cft-game.js `findInteraction` (after wild + camp) | L1137 |

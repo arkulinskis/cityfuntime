@@ -50,7 +50,7 @@ window.__scaleTest = (() => {
     for (let i = 0; i < 80 && (wd.test.cur.word || wd.test.cur.banner || wd.test.note() || $('.cft-tk') || wd.level()); i++) await sleep(150);
     U.timer('12 in the line · best 15', 42);
     G.hero.ticker('Because you have got "fine" written all over you, and I mean every single bit of you.', 'Jamie', '💬'); G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find the ❓ on the minimap · snap it with E', true);
-    U.banner('🌀 HURRICANE OF NONSENSE', 'Everything is chasing you. Good news: you can\'t die. Survive three minutes of total chaos!', 'fail'); U.toast('🎯 Three sections: 1 elements, 2 distance weapons, 3 tools.');
+    U.banner('🌀 HURRICANE OF NONSENSE', 'Everything is chasing you. Good news: you can\'t die. Survive 90 seconds of total chaos!', 'fail'); U.toast('🎯 Three sections: 1 elements, 2 distance weapons, 3 tools.');
     await sleep(700);
     const parts = { ticker: '.cft-tk', headline: '.cft-hw b', line: '.cft-hw span', banner: '.cft-banner', toast: '.cft-toast.show', timer: '[data-timer]', card: '.cft-me', quest: '.cft-quest', map: '[data-mmwrap]' }, r = {}, bad = [];
     for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (!(phone() && k === 'ticker')) bad.push('no ' + k); }

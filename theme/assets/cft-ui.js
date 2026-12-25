@@ -78,6 +78,8 @@ function director(G, U, shell) {
     for (const pri of [DANGER, NEWS]) for (let i = 0; i < queue.length; i++) if (queue[i].pri === pri && !inWay(queue[i]).length) { show(queue.splice(i, 1)[0]); return next(); }
   }
   S.clear = () => { queue.length = 0; };
+  // everything said so far is over (the dream ends): headlines, tips, notes, the feed and the ticker
+  S.wipe = () => { queue.length = tips.length = 0; for (const c of [cur.word, cur.banner]) if (c) take(c); hideNote(); for (const q of ['[data-feed]', '[data-ticker]']) { const b = $(q); if (b) b.textContent = ''; } };
 
   S.banner = function (title, sub, kind, color) {
     const k = kind || '', box = $('[data-banners]'); if (!box) return;
@@ -96,7 +98,7 @@ function director(G, U, shell) {
   let tilt = 0;
   S.word = function (text, tone, sub, big) {
     const box = $('[data-hype]'); if (!box) return;
-    const count = /^\d+!$/.test(text), pri = count || /^(ONE MINUTE LEFT|TIME)!$/.test(text) ? DANGER : big || /^\d+ LEFT!$/.test(text) ? NEWS : JOKE;
+    const count = /^\d+!$/.test(text), pri = count || /^(\d+ SECONDS LEFT|TIME)!$/.test(text) ? DANGER : big || /^\d+ LEFT!$/.test(text) ? NEWS : JOKE;
     headline({ type: 'word', pri, keep: big ? T.wordKeep : 1.5, ms: count ? 980 : big ? 2300 : 1700, build() {
       const el = document.createElement('div');
       el.className = 'cft-hw ' + (tone || 'gold') + (big ? ' big' : '');
@@ -114,7 +116,7 @@ function director(G, U, shell) {
   // ---- notes: answers at once, tips when there is time to read them
   let note = null, tipT = -99; const tips = [];
   const readMs = t => Math.max(3000, Math.min(6500, 1400 + t.length * 34));   // a long tip stays longer
-  function hideNote() { const el = $('[data-toast]'); if (el) el.classList.remove('show'); if (note) clearTimeout(note.timer); note = null; }
+  function hideNote() { const el = $('[data-toast]'); if (el) { el.classList.remove('show'); setTimeout(() => { if (!note) el.textContent = ''; }, 300); } if (note) clearTimeout(note.timer); note = null; }
   function setNote(n) {
     const el = $('[data-toast]'); if (!el) return;
     if (note) { clearTimeout(note.timer); if (note.tip && !n.tip && now() - note.at < note.ms / 2000) tips.unshift(note); }   // a tip you couldn't finish comes back
@@ -1189,8 +1191,8 @@ function create(G, root) {
         const goal = G.rt.goal;
         const q = $('[data-quest]');
         if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', 'Your map marker · M to change it' + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
-        else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
-        else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
+        else if (id) { const st = G.stepText(id), one = shell.classList.contains('touch') && s.m[id].items && G.camp && G.camp.coinGoal && G.camp.coinGoal(id); setText('qt', '[data-qtitle]', one ? st : G.getM(id).title); setText('qs', '[data-qstep]', st);   /* phones hide the second line */ q.classList.remove('idle'); }
+        else if (goal && !goal.card) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
         else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', gc.s); q.classList.add('idle'); }
         else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (Tab) for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps

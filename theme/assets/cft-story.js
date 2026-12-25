@@ -842,15 +842,20 @@ function attach(G, api) {
     api.setBusy(true);
     try { const v = await U.choose({ title: T.AGREE.title, text: T.AGREE.text, opts: T.AGREE.opts.map(o => ({ v: o[0], t: o[1] })) }); c.agreed = v || 'yes'; if (v === 'read') U.toast(T.AGREE.read); G.dirty(); } finally { api.setBusy(false); }
   }
-  // Dream Form 1-B comes once you have walked around for a bit (D.TUNE.start.formAfter), feet on the ground, with no banner or big
-  // word on the screen; the last quarter of the quiet minute it stops waiting for those (2026-12-25)
-  let freeT = 0;
+  // Dream Form 1-B comes once you have walked around for a bit (D.TUNE.start.formAfter), in a calm second (formStill): standing or
+  // walking, no jump, no swing, no block, with no banner or big word on the screen (it stops waiting for those near the end).
+  // No calm second before the storm (formLast): no form, it counts as agreed (2026-12-25)
+  let freeT = 0, stillT = 0;
   function formTime(dt) {
     const C = G.camp, c = save().camp;
     if (!C || !C.calmBefore() || W.cine) return false;
+    const S0 = D.TUNE.start, pl = W.player, i = W.input;
     freeT += dt;
-    if (freeT < D.TUNE.start.formAfter || c.calm < 6 || !W.player.grounded || W.player.climb || U.isOpen()) return false;
-    return c.calm < 15 || !U.canvas.parentElement.querySelector('.cft-banners > *, .cft-hype > *');
+    const easy = pl.grounded && !pl.climb && !i.jump && W.ride().mode === 'foot' && Math.hypot(pl.vel.x, pl.vel.z) < D.WALK.walk + 0.6 && !G.fun.blocking && !W.aiming && !W.dodging() && !(W.swinging && W.swinging()) && !U.isOpen();
+    stillT = easy ? stillT + dt : 0;
+    if (c.calm < S0.formLast) { agreed = true; if (!testing() && !c.agreed) c.agreed = 'yes'; return false; }
+    if (freeT < S0.formAfter || stillT < S0.formStill) return false;
+    return c.calm < 12 || !U.canvas.parentElement.querySelector('.cft-banners > *, .cft-hype > *');
   }
   S.tick = function (dt, paused) {
     if (!alive) return;

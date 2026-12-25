@@ -119,12 +119,17 @@ window.__cmbOut = []; window.__cmbDone = false;
     clear();
     if (station) { const q = W.randomWalkSpot(station.pin.x, station.pin.z, 60, 120) || { x: station.pin.x + 80, z: station.pin.z }; W.teleport(q.x, q.z); sim(5); }
     s.money = 200; s.fun.wallet = null;
+    // the first one ever is on the house
+    s.counters.deaths = 0; s.fun.hp = 1; { const at = { x: pp.x, z: pp.z }; F.hurt(999); for (let i = 0; i < 300 && F.dying; i++) await sleep(100); await drain(); ok(s.money === 200 && !s.fun.wallet, 'the very first blackout costs no money'); W.teleport(at.x, at.z); sim(5); }
     const fell = { x: pp.x, z: pp.z }, deaths = c('deaths');
-    s.fun.hp = 1; F.hurt(999);
+    clear(); for (let i = 0; i < 3; i++) F.spawnMonster('slime', pp.x + 4 + i, pp.z + 2);
+    G.hero.swag(200); for (let i = 0; i < 12; i++) G.chaos.add('bigKill'); const xp0 = s.xp, pts0 = G.chaos.mayhem().pts, main0 = G.hero.mainOn();
+    const foe0 = F.monsters[0]; s.fun.hp = 1; F.hurt(999); if (foe0) F.hitMonster(foe0, { dmg: 999, word: 'X' }, { x: 0, z: 1 });
     for (let i = 0; i < 300 && F.dying; i++) await sleep(100);
     await drain();
     const st = station ? G.xz(s.metro.find(m => Math.hypot(G.xz(m).x - station.pin.x, G.xz(m).z - station.pin.z) < 90)) : home;
-    ok(c('deaths') === deaths + 1 && !F.dying && F.hp() === F.maxHp(), 'blacked out, came to with full health');
+    ok(c('deaths') === deaths + 1 && !F.dying && Math.abs(F.hp() / F.maxHp() - D.TUNE.blackout.hp) < 0.12, 'blacked out, came to with half your health (' + Math.round(F.hp()) + '/' + F.maxHp() + ')');
+    ok(main0 && pts0 > 0 && !G.hero.mainOn() && G.chaos.mayhem().pts === 0 && s.xp === xp0 && s.money === 180, 'and it pays nothing: main character mode and the mayhem (' + pts0 + ') are gone, no XP, no money');
     const hs = G.homeSpot(), atHome = Math.hypot(hs.x - fell.x, hs.z - fell.z) <= Math.hypot(st.x - fell.x, st.z - fell.z), due = atHome ? hs : st;   // the station or home, whichever is nearer to where you fell (the spot is random)
     ok(Math.hypot(pp.x - due.x, pp.z - due.z) < 60, 'came to at ' + (atHome ? 'home, nearer than the freed station' : 'the nearest freed station') + ' (' + Math.round(Math.hypot(pp.x - due.x, pp.z - due.z)) + ' m away)');
     ok(s.fun.wallet && s.fun.wallet.amount === 20, 'the wallet (10% of $200: $20) stays where you fell');
@@ -132,6 +137,7 @@ window.__cmbOut = []; window.__cmbDone = false;
     const look0 = W.randomWalkSpot(fell.x, fell.z, 12, 30) || { x: fell.x + 15, z: fell.z }; W.teleport(look0.x, look0.z); sim(40);
     const wp = G.rt.pickups.find(k => k.type === 'wallet' && !k.dead);
     ok(!!wp, 'it shows up on the street when you come back (👛 on the map)');
+    { const g = F.monsters.filter(m => m.walletFoe); ok(g.length >= 2 && g.every(m => m.leash <= D.TUNE.blackout.leash && Math.hypot(m.x - fell.x, m.z - fell.z) < 30), 'the figments that beat you stand round it, on a leash (' + g.length + ')'); clear(); }
     if (wp) { W.teleport(wp.x, wp.z); sim(4); ok(s.money >= m1 + 20 && !s.fun.wallet, 'picked it up: $20 back'); }
 
     // ---------- gear you can see

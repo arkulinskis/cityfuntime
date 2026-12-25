@@ -83,7 +83,8 @@ What it does **not** do (and who does):
 | `G.happyTarget` | `()` (~L230) | Where happiness drifts to (0–100) | tick, ui |
 | `G.log` | `(text, emoji)` | Diary line, keeps 40 | camp, chaos, color, fun, hero, rpg |
 | `G.addMoney` | `(n, why?)` | Adds, floors at 0, counts `counters.earned`, feed line if `why`, `dirty()` | camp, chaos, color, fun, hero, rpg, stunt |
-| `G.addXp` | `(n, src?)` | XP with multipliers + rested; level-up banner, `G.rpg.onLevel`, `G.hero.event('level')`, refills energy | camp, chaos, color, debug, fun, hero, rpg, stunt, wild |
+| `G.xpPay` | `(n, src?) -> XP` | what n XP really pays: use it for every number you show | `addXp`, `rewardLine`, `CFTGame.xpPay` (cft-kit) |
+| `G.addXp` | `(n, src?) -> XP got` | XP with multipliers + rested; show the returned number; level-up banner, `G.rpg.onLevel`, `G.hero.event('level')`, refills energy | camp, chaos, color, debug, fun, hero, rpg, stunt, wild |
 | `G.addStat` | `(id, n, quiet?)` | Stat up (2 decimals), feed on whole-number rise | fun |
 | `G.addHappy` / `G.addEnergy` | `(n)` | Clamped; energy gain also heals `G.fun.heal(n×0.7)` | chaos, fun, hero, ui |
 | `G.addRel` | `(castId, n)` | Relationship 0–100 (positive × `G.relMul()`); a `D.FRIENDS` member crossing 60 becomes a friend | fun, ui |

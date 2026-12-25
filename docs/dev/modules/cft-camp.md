@@ -17,7 +17,7 @@
 
 ## Responsibilities
 
-- **The opening** ("fever dream"): 3 immortal minutes of everything chasing you, then waking at home with level 1 and $0.
+- **The opening** ("fever dream"): 90 immortal seconds of everything chasing you (`D.CAMPAIGN.INTRO_SECS`, high points in `BEATS`), then waking at home with level 1, $0 and one souvenir.
 - **The crazy list:** `K.allow(id)` = which of `D.CAMPAIGN.WILD` is switched on, one more per finished mission (`tier`).
 - **The mission cap:** `K.capOpen(ids)` limits story/side missions on the map to `D.CAMPAIGN.CAP[min(tier, 2)]` (1, 3, 5).
 - **Ammo** for shooters (crates, drops, secrets), **powers** water (1), lightning (2), extinguisher (hold 3).
@@ -135,13 +135,21 @@ flowchart TD
 
 `K.startIntro` (~L150): takes the dream snapshot, travels 220-360 m from home, clock 21.8, `cft-panic` class, countdown,
 a storm for the whole opening. `introTick` (~L175): keeps `introFoes` figments with `{aggro: 999, introFoe: true}`, a
-champion pack every 45 s, King Blob after 50 s, a MEGA at ~75 s with 0.35 health and no rewards, a random street event every
-22 s, fires every 2.5-4.5 s, panic ticker lines. All powers/ammo are free (∞). `endIntro` (~L233): removes everything,
+champion pack, King Blob, a MEGA (0.35 health, no rewards) and street events at the seconds in `D.CAMPAIGN.BEATS`, fires every 2.5-4.5 s, panic ticker lines. All powers/ammo are free (∞). `endIntro` (~L233): removes everything,
 travels to `save.home`, clock 8, `wakeUp` restores `DREAM_KEYS` (`bag, owned, equip, rpg, stickers, counters, hero, chaos,
 fun, m, track, jobs, dyn`), sets xp, money, savings, rested to 0, full energy/health, starting ammo/powers, refreshes look and
 ride, kills dream pickups; Max's dialog; `U.keysCard()` (five keys, non-blocking). `cleanDream` (before the journey home): `G.wreck.reset`,
 `G.house.reset`, `G.hero.wake`, `G.chaos.reset`, `W.restoreStreet` (smashed things whole again); `G.build.wake` after `wakeUp`.
-`K.goalCard()` = what the goal card says during the opening. Fires carry `src` (whose doing, see cft-fun.md): the opening's are nobody's.
+`K.goalCard()` = what the goal card says during the opening. Upright phones hide the card's second line, so on touch the title itself is the instruction (here, and in cft-ui.js for the coin moments).
+`warmUp` (2026-12-25): three piñatas (`q.warm`, `q.onPop`) down your street in the quiet part; all popped (`camp.warm`) = the storm
+starts with main character mode; `K.calmGoal()` points the arrow. The best mayhem rank of the storm (`camp.rank`) becomes `camp.gift`,
+and after Max's talk `souvenir()` offers three things of `D.CAMPAIGN.SOUVENIRS` (one press, `G.giveGear`); closed the game before
+picking: `K.tick` asks again. `U.words.wipe()` clears every word of the dream.
+**First mission coins:** `K.coinMoments(items)` (from `beginStep`) sets `how` per coin: `pinata`, `foe`, `roof`, `hole` or none;
+saved as `ms.items[i][3]`. `momentTick` makes the thing within 100 m (also after a reload) and drops the coin as an ordinary pickup when
+it is popped or bonked; no room, no car: a plain coin. `K.coinGoal(id)` = the next coin for the arrow and the goal card. Suites: only
+with `CFT_TEST.moments`.
+ Fires carry `src` (whose doing, see cft-fun.md): the opening's are nobody's.
 
 ### MEGA figments
 
@@ -187,7 +195,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `stormEvery`, `stormSecs`, `strikeEvery` | storms |
 | `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
 | `secretsPerTile`, `secretSee`, `secretGap` | secrets |
-| `D.CAMPAIGN.INTRO_SECS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
+| `D.CAMPAIGN.INTRO_SECS`, `BEATS`, `CALM_SECS`, `WARMUP`, `SOUVENIRS`, `COINS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
 | `ammo` on a weapon in `D.ITEMS` | ammo cost per shot (default 1) |
 
 Captured at attach time (a live Balance change won't affect them until reload): the first `fireT` and `stormT` timers, and

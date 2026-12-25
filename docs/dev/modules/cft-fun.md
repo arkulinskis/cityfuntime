@@ -19,7 +19,7 @@
 - **Figments (monsters):** spawning (night/day spawner, champion packs, King Blob, metro guardians), level + stat scaling, AI (wander, chase, wind-up/telegraph/strike, recover, leash), name plates, removal at sunrise/distance.
 - **Your melee + simple ranged attacks:** `F.attack` (weapon choice, aim assist, combos, counters, openings, arcs, reach), `F.shoot` (slot-5 shooters fired by cft-aim), bubble `shot` projectiles (`updateShots`).
 - **Defence:** block (`F.setBlock`), perfect parry window, guard break, lucky dodge, out-of-reach dodge.
-- **Player health:** `save.fun.hp`, max HP, armour, regeneration, healing (`F.heal`, `F.quaff`), blacking out (`die`) and the dropped wallet.
+- **Player health:** `save.fun.hp`, max HP, armour, regeneration, healing (`F.heal`, `F.quaff`), blacking out (`die`: `D.TUNE.blackout`; half health, mayhem and main character mode gone unpaid, nothing lit before it is yours any more, `wokeT`) and the dropped wallet (`save.fun.wallet.foes`: the figments `walletTick` puts round it on a leash). The first blackout costs no money.
 - **Metro guardians:** one per real station, freeing stations (`save.fun.cleared`).
 - **Street life:** strangers (joke/flirt), sweethearts (`save.fun.crushes`, dates, drama), street folk (hearts, the crown), angry shopkeepers / rivals (chasers, pranks, bans), banana peels, trampolines + air coins, random street events (money rain, flash mob, UFO, goose, slimes, Pigeonzilla, crate, dogs; chaos events delegated to cft-chaos), fortunes.
 - **Smashing props** with a swing or a car (`smashProp`, also used by cft-game `W.onDriveHit`).

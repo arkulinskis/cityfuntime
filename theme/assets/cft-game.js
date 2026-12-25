@@ -280,10 +280,13 @@ function mount(root, opts) {
     U.hud.bump('money');
     dirty();
   }
-  // src: 'quest' (mission rewards: never doubled by rest, as in WoW), 'monster', 'explore', or nothing (pickups, jobs...)
+  // What n XP really pays, with every multiplier in it: the ONE function behind addXp and every number on a card (2026-12-25)
+  G.xpPay = (n, src) => Math.round(n * G.xpMul() * (G.rpg ? G.rpg.xpMul(src) : 1));
+  // src: 'quest' (mission rewards: never doubled by rest, as in WoW), 'monster', 'explore', or nothing (pickups, jobs...). Returns what you got.
   function addXp(n, src) {
+    if (G.fun && G.fun.dying && src !== 'quest') return 0;   // a blackout pays nothing
     const before = levelOf(save.xp);
-    let gain = Math.round(n * G.xpMul() * (G.rpg ? G.rpg.xpMul(src) : 1));
+    let gain = G.xpPay(n, src);
     if (G.rpg && src !== 'quest') gain += G.rpg.rested(gain);
     save.xp += gain;
     const after = levelOf(save.xp);
@@ -296,6 +299,7 @@ function mount(root, opts) {
       save.energy = G.maxEnergy();
     }
     U.hud.bump('xp');
+    return gain;
   }
   function addStat(id, n, quiet) {
     const before = Math.floor(save.stats[id]);
@@ -344,12 +348,13 @@ function mount(root, opts) {
     const it = D.ITEMS[id], was = wornIn(it.slot); save.owned[id] = true; wearShop(id);
     log('Got the ' + it.n, it.e); return () => U.banner(it.e + ' ' + it.n + '!', U.itemLine(it) + (was && was.id !== id ? ' · ' + was.n + ' went to your wardrobe' : ''), 'done');
   }
+  G.giveGear = giveGear;
   G.addSticker = addSticker; G.giveSticker = giveSticker; G.addMoney = addMoney; G.addXp = addXp; G.addStat = addStat; G.addHappy = addHappy; G.addEnergy = addEnergy;
   G.addRel = addRel; G.giveItem = giveItem; G.makeFriend = makeFriend; G.has = has; G.owned = owned; G.isFriend = isFriend; G.setDone = setDone;
   function applyReward(r, title) {
     const parts = [];
     if (r.money) { addMoney(r.money); parts.push('💵 ' + fmt$(r.money)); }
-    if (r.xp) { addXp(r.xp, 'quest'); parts.push('⭐ ' + Math.round(r.xp * G.xpMul()) + ' XP'); }
+    if (r.xp) parts.push('⭐ ' + addXp(r.xp, 'quest') + ' XP');
     for (const k of Object.keys(r.stats || {})) { addStat(k, r.stats[k], true); const st = D.STATS.find(s => s.id === k); parts.push(st.e + ' +' + r.stats[k] + ' ' + st.name); }
     for (const k of Object.keys(r.items || {})) { giveItem(k, r.items[k]); if (r.items[k] > 0) parts.push(D.ITEMS[k].e + ' ' + D.ITEMS[k].n); }
     for (const k of Object.keys(r.rel || {})) { addRel(k, r.rel[k]); parts.push('❤️ ' + D.CAST[k].n); }
@@ -699,7 +704,8 @@ function mount(root, opts) {
               W.randomWalkSpot(c.x, c.z, 20, 500) || { x: c.x + rnd(-80, 80), z: c.z + rnd(-80, 80) };
             items.push(s);
           }
-          ms.items = items.map(q => { const a = ll(q.x, q.z); return [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, 0]; });
+          if (step.trail && G.camp && G.camp.coinMoments) G.camp.coinMoments(items);   // each coin its own little moment: q.how (cft-camp.js)
+          ms.items = items.map(q => { const a = ll(q.x, q.z), it = [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, 0]; if (q.how) it.push(q.how); return it; });   // [3]: the moment it waits in
           spawnMissionPickups(id);
         }
         break;
@@ -886,7 +892,7 @@ function mount(root, opts) {
           if (ms.p.length >= step.kinds.length) completeStep(id);
           break;
         case 'collect':
-          if (ms.items) { if (ms.items.every(q => q[2])) completeStep(id); }
+          if (ms.items) { if (ms.items.every(q => q[2]) && (!step.trail || W.player.grounded)) completeStep(id); }   // the trail's last coin is up in the air: enjoy the flight first
           else if (ms.p >= step.n) completeStep(id);
           break;
         case 'buy': if (slow && (owned(step.item) || has(step.item) || counter('buy_' + step.item) > ms.b || (D.ITEMS[step.item].pet && save.pets.some(q => q.kind === D.ITEMS[step.item].pet)))) completeStep(id); break;
@@ -954,6 +960,7 @@ function mount(root, opts) {
     const nearestPick = type => { let b = null, bd = 1e9; for (const k of rt.pickups) { if (k.dead || k.type !== type || (k.mission && k.mission !== id)) continue; const d = dist(k, p); if (d < bd) { bd = d; b = k; } } return b; };
     switch (step.do) {
       case 'collect': {
+        if (ms.items && step.trail && G.camp && G.camp.coinGoal) { const g = G.camp.coinGoal(id); if (g) return at({ x: g.x, z: g.z }, g.label, g.e); }
         if (ms.items) { let b = null, bd = 1e9; for (const q of ms.items) { if (q[2]) continue; const a = xz({ lat: q[0], lon: q[1] }); const d = dist(a, p); if (d < bd) { bd = d; b = a; } } return at(b, D.PICKUPS[step.what].n, D.PICKUPS[step.what].e); }
         const k = nearestPick(step.what); return k ? at({ x: k.x, z: k.z }, D.PICKUPS[step.what].n, D.PICKUPS[step.what].e) : null;
       }
@@ -1064,6 +1071,7 @@ function mount(root, opts) {
     if (step.do === 'deliver') n = (step.n || 1) - ms.p;
     if (step.do === 'story' && G.story) n = G.story.left(id, step, ms);
     let t = G.text(step.text || step.do, { place: ms.tg && ms.tg.name, n });
+    if (step.trail && ms.items && G.camp && G.camp.coinGoal) { const g = G.camp.coinGoal(id); if (g) t = g.e + ' ' + g.label; }   // what to do for this very coin
     if (step.do === 'collect') t += ms.items ? ' · ' + ms.items.filter(q => q[2]).length + '/' + step.n : ' · ' + Math.min(ms.p, step.n) + '/' + step.n;
     if (step.do === 'visit') t += ' · ' + ms.p.length + '/' + step.kinds.length;
     if (step.do === 'walk') t += ' · ' + Math.min(step.m, Math.round(W.player.footMoved - ms.b)) + '/' + step.m + ' m';
@@ -1282,7 +1290,7 @@ function mount(root, opts) {
     const ms = save.m[id], step = curStep(id);
     if (!ms || !ms.items || !step) return;
     clearMissionPickups(id);
-    ms.items.forEach((q, i) => { if (!q[2]) { const a = xz({ lat: q[0], lon: q[1] }); spawnPickup(step.what, a.x, a.z, id, i); } });
+    ms.items.forEach((q, i) => { if (!q[2] && !q[3]) { const a = xz({ lat: q[0], lon: q[1] }); spawnPickup(step.what, a.x, a.z, id, i); } });
   }
   function clearMissionPickups(id) {
     for (let i = rt.pickups.length - 1; i >= 0; i--) { const k = rt.pickups[i]; if (k.mission === id) { removePickup(k); rt.pickups.splice(i, 1); } }
@@ -1290,10 +1298,10 @@ function mount(root, opts) {
   const PICK_W = Object.keys(D.PICKUPS).filter(k => D.PICKUPS[k].w > 0);
   function randomType() {
     const luck = setBonus('luck');
-    const want = new Set();
+    const want = new Set(), trail = G.activeMissions().some(id => { const s = curStep(id); return s && s.trail; });   // no loose coins beside the trail: which one counts must be clear
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && D.PICKUPS[s.what].w > 0) want.add(s.what); }
     let tot = 0;
-    const w = PICK_W.map(k => { let v = D.PICKUPS[k].w; if (want.has(k)) v *= 4; if (luck && (k === 'gem' || k === 'pack' || k === 'cash')) v *= 1 + luck * 4; if (k === 'spray' && Object.keys(save.turf).length) v *= 1.5; tot += v; return v; });
+    const w = PICK_W.map(k => { let v = D.PICKUPS[k].w; if (want.has(k)) v *= trail ? 0 : 4; if (luck && (k === 'gem' || k === 'pack' || k === 'cash')) v *= 1 + luck * 4; if (k === 'spray' && Object.keys(save.turf).length) v *= 1.5; tot += v; return v; });
     let r = Math.random() * tot;
     for (let i = 0; i < PICK_W.length; i++) { if (r < w[i]) return PICK_W[i]; r -= w[i]; }
     return 'coin';
@@ -1334,7 +1342,7 @@ function mount(root, opts) {
         k.gy += (p.y - k.gy) * Math.min(1, dt * 7);
         k.mesh.position.x = k.x; k.mesh.position.z = k.z; k.mesh.rotation.y += k.pull * 14;
       } else if (k.pull) { k.pull = 0; k.gy = W.surfaceAt(k.x, k.z); }   // you got away (a teleport, a rooftop): it drops where it is; a mission's thing never gives up
-      if (Math.hypot(k.x - p.x, k.z - p.z) < reach && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull) bump('magnetpicks'); collect(k); }
+      if (Math.hypot(k.x - p.x, k.z - p.z) < Math.max(reach, k.reach || 0) && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull) bump('magnetpicks'); collect(k); }
     }
   }
   function collect(k) {
@@ -1349,7 +1357,7 @@ function mount(root, opts) {
     } else for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type) {
       const it = save.m[id].items;
       if (!it) { save.m[id].p++; continue; }
-      if (!s.trail) continue;
+      if (!s.trail || it.some(q => q.length > 3)) continue;   // coins that wait in their own little moments (cft-camp.js): only those count, the arrow and the card say which
       let j = it.length - 1; while (j >= 0 && it[j][2]) j--;   // a coin found on the way counts too: the trail gets one shorter at the far end
       if (j >= 0) { it[j][2] = 1; U.feed(pk.e, pk.n + ' (' + it.filter(q => q[2]).length + '/' + it.length + ')'); for (const q of rt.pickups) if (q.mission === id && q.idx === j && !q.dead) q.dead = 0.0001; rt.goalDirty = true; }
     } }
@@ -1359,7 +1367,7 @@ function mount(root, opts) {
     if (pk.energy) { addEnergy(pk.energy * G.foodMul()); U.feed(pk.e, '+' + Math.round(pk.energy * G.foodMul()) + ' ⚡'); G.sfx.pick(); }
     if (pk.stat) { addStat(pk.stat, 0.25); G.sfx.pick(); }
     if (pk.item) giveItem(pk.item, 1);
-    if (pk.xp) { addXp(pk.xp); U.feed(pk.e, '+' + pk.xp + ' XP'); G.sfx.pick(); }
+    if (pk.xp) { U.feed(pk.e, '+' + addXp(pk.xp) + ' XP'); G.sfx.pick(); }
     if (pk.sticker) { addSticker(); G.sfx.pick(); }
     if (pk.happy) addHappy(pk.happy);
     if (pk.camp && G.camp) G.camp.collect(k);  // ammo crates, water and lightning orbs, extinguishers (cft-camp.js)
@@ -1541,7 +1549,7 @@ function mount(root, opts) {
   function rewardLine(r) {
     const parts = [];
     if (r.money) parts.push(fmt$(r.money));
-    if (r.xp) parts.push(r.xp + ' XP');
+    if (r.xp) parts.push(G.xpPay(r.xp, 'quest') + ' XP');
     for (const k of Object.keys(r.stats || {})) parts.push(D.STATS.find(s => s.id === k).e);
     if (r.friend) parts.push('🤝');
     if (r.partner) parts.push('💘');
@@ -2465,6 +2473,8 @@ function mount(root, opts) {
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
     const nav = navGoal();
     if (nav) return nav;
+    const warm = G.camp && G.camp.calmGoal && G.camp.calmGoal();   // the opening's quiet part
+    if (warm) return warm;
     const id = save.track;
     if (id && save.m[id] && save.m[id].s === 'active') return stepGoal(id);
     if (rt.pinGoal) {
@@ -2483,7 +2493,7 @@ function mount(root, opts) {
   // ------------------------------------------------------------------ saving
   function dirty(now) { rt.dirtyT = now ? 0.1 : Math.max(rt.dirtyT, 0) || 4; if (now) rt.dirtyT = 0.1; }
   G.dirty = dirty;
-  // The fever dream (the opening's three minutes, 2026-11-27, the user: "let's not save anything they do at that point"):
+  // The fever dream (the opening's storm, 2026-11-27, the user: "let's not save anything they do at that point"):
   // nothing is written while it runs. Closing the game mid-dream comes back to the life as it was before it (the dream
   // starts again). G.dreaming() is also read by the achievement / banner gates (cft-rpg tick, cft-ui U.banner).
   G.dreaming = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());
@@ -2776,5 +2786,7 @@ function mount(root, opts) {
   };
 }
 
-window.CFTGame = { mount, newSave, migrate, summary, missionBoard, levelOf, xpAt, reqMet, STICKERS, MISSION, BIZ, CREW, fmt$ };
+// the same on the Quests pages: what a mission pays (G.xpPay while a game runs, else the plain rate)
+const xpPay = (s, n) => (window.__cft && window.__cft.xpPay ? window.__cft.xpPay(n, 'quest') : Math.round(n * D.TUNE.player.xpGain * (1 + (((s && s.stats) || {}).smarts || 0) * 0.01)));
+window.CFTGame = { xpPay, mount, newSave, migrate, summary, missionBoard, levelOf, xpAt, reqMet, STICKERS, MISSION, BIZ, CREW, fmt$ };
 })();

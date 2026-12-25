@@ -87,8 +87,8 @@ function mount(root, opts) {
     return { m, mhp, atk: cut, hits, survive: Math.ceil(hp / Math.max(1e-6, cut)), secs: hits * (w.cd || 0.42), xp: C.xpFor(m, lvl) };
   }
   const ordinary = () => Object.keys(D.MONSTERS).filter(k => D.MONSTERS[k].w > 0 && !D.MONSTERS[k].boss);
-  function avgXp(L) { let t = 0, n = 0; for (const k of ordinary()) { const m = D.MONSTERS[k]; t += C.xpFor(m, L) * m.w; n += m.w; } return n ? t / n : 0; }
-  const missionXp = (() => { const xs = D.MISSIONS.map(m => m.reward && m.reward.xp).filter(v => v > 0); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0; })();
+  function avgXp(L) { let t = 0, n = 0; for (const k of ordinary()) { const m = D.MONSTERS[k]; t += C.xpFor(m, L) * m.w; n += m.w; } return n ? t / n * D.TUNE.player.xpGain : 0; }
+  const missionXp = (() => { const xs = D.MISSIONS.map(m => m.reward && m.reward.xp).filter(v => v > 0); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length * D.TUNE.player.xpGain : 0; })();
   function ctxBar(withLevel) {
     return '<div class="wk-ctx">' +
       (withLevel ? '<label>Your level <input type="text" inputmode="numeric" data-ctx="L" value="' + ctx.L + '"></label>' : '') +

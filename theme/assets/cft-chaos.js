@@ -175,7 +175,8 @@ function attach(G, api) {
     for (const s of C.shots.slice()) removeShot(s);
     lagT = 0; lagEl.hidden = true; splatEl.className = 'cft-splat';
   };
-  C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], chain: mh.chain, t: mh.t });
+  C.clearToys = function () { for (const l of [C.pinatas, C.balls, C.holes, C.cushions, C.tubes]) for (const o of l.splice(0)) drop(o.obj); };   // the dream's toys
+  C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], i: mh.rank, chain: mh.chain, t: mh.t });
   function drawMeter(show) {
     if (!mh.pts) { meter.hidden = true; return; }
     meter.hidden = false;
@@ -872,8 +873,9 @@ function attach(G, api) {
     const i = C.pinatas.indexOf(q); if (i >= 0) C.pinatas.splice(i, 1);
     W.burst(q.x, q.y, q.z, '🍬', 10, { spread: 4, up: 6 }); W.burst(q.x, q.y, q.z, '🍭', 6, { spread: 3, up: 5, size: 0.5 }); W.burst(q.x, q.y, q.z, '🎉', 6, { spread: 3, up: 4 });
     W.pop(q.x, q.y + 1.6, q.z, 'PIÑATA!', '#ff5c8a', 1.3); SFX.pop(); W.shake(0.2);
-    for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2.5; api.spawnPickup(k === 0 && Math.random() < 0.3 ? 'cash' : 'coin', q.bx + Math.cos(a) * r, q.bz + Math.sin(a) * r); }
     api.bump('pinatas'); C.add('pinata');
+    if (q.onPop) { drop(q.obj); q.onPop(q); G.dirty(); return; }   // the opening's and the first mission's (cft-camp.js): no loose coins, no mimic
+    for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2.5; api.spawnPickup(k === 0 && Math.random() < 0.3 ? 'cash' : 'coin', q.bx + Math.cos(a) * r, q.bz + Math.sin(a) * r); }
     if (G.rpg && Math.random() < 0.15) G.rpg.drop('crate');
     if (Math.random() < 0.12 && F.spawnMonster && !(window.CFT_TEST && window.CFT_TEST.noLuck)) { const mm = F.spawnMonster(pick(['slime', 'cone', 'rat']), q.bx, q.bz, { champ: true }); if (mm) W.pop(q.bx, q.y + 2.5, q.bz, 'IT WAS A MIMIC!', '#ff3b30', 1.2); }
     drop(q.obj);

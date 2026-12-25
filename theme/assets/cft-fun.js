@@ -46,7 +46,8 @@ function attach(G, api) {
   F.ifPlaying = fn => F.by({ t: -1e9, own: true }, fn);   // things you only steer or fall into: yours while you play
   F.source = () => by || { t: G.rt.t, own: true };
   // what you lit yourself stays yours while you play; what it spread to only for secs
-  F.mine = () => !by || G.rt.t - by.t < CR.secs || (!!by.own && F.active());
+  let wokeT = -1;   // what you lit before a blackout isn't yours any more after it
+  F.mine = () => !F.dying && !(by && by.t > 0 && by.t < wokeT) && (!by || G.rt.t - by.t < CR.secs || (!!by.own && F.active()));
   // hands on the controls in the last few seconds? (the test suites play without keys, unless they say idle)
   F.active = () => (window.CFT_TEST && !window.CFT_TEST.idle) || G.rt.t - inputT < CR.idle;
   F.earned = ev => ev === 'mission' || ev === 'level' || (F.mine() && (ev === 'kill' || F.active()));   // hype events (cft-chaos.js)
@@ -478,7 +479,7 @@ function attach(G, api) {
     if (m.hp > 0) return;
     // popped: coins fly out (plus whatever it stole from you)
     m.dead = true;
-    if (F.mine() || G.rt.t - (m.youT == null ? -1e9 : m.youT) < CR.secs) F.by(null, () => beaten(m, y)); else lost(m);
+    if (F.mine() || (!F.dying && G.rt.t - (m.youT == null ? -1e9 : m.youT) < CR.secs)) F.by(null, () => beaten(m, y)); else lost(m);
   }
   // it went down without you (fire, lightning, a MEGA's foot): it pops and leaves nothing. What it stole from you comes back,
   // and an outpost or a station still counts it (or it could never be finished).
@@ -496,9 +497,9 @@ function attach(G, api) {
     const n = Math.round(rnd(def.coins[0], def.coins[1]) / 2 * (m.champ ? 1.6 : 1) * (m.guard ? 1.8 : 1));
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; let cx = m.x + Math.cos(a) * r, cz = m.z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { cx = m.x; cz = m.z; } api.spawnPickup(def.cash && i === 0 ? 'cash' : 'coin', cx, cz); }
     if (m.carry > 0) { save().money += m.carry; U.feed('💰', 'Got your ' + fmt$(m.carry) + ' back'); U.hud.bump('money'); }
-    G.addXp(m.xpv || def.xp, 'monster');
+    const xpGot = G.addXp(m.xpv || def.xp, 'monster');
     G.addStat('cred', def.boss || m.guard ? 0.5 : 0.05, true);
-    U.feed(def.e, 'Bonked: ' + def.n + ' (level ' + (m.lvl || 1) + ') · +' + Math.round((m.xpv || def.xp) * G.xpMul()) + ' XP');
+    U.feed(def.e, 'Bonked: ' + def.n + ' (level ' + (m.lvl || 1) + ') · +' + xpGot + ' XP');
     if (m.champ) api.bump('champions');
     if (m.guard) freeStation(m);
     if (F.lastFoe === m) F.lastFoe = null;
@@ -827,9 +828,16 @@ function attach(G, api) {
     if (F.dying) return;
     F.dying = true;
     const s = save(), f = fun(), p = P();
+    const first = !(s.counters.deaths > 0), BO = D.TUNE.blackout;
     api.bump('deaths');
-    const lost = Math.floor(s.money * 0.1);
-    if (lost > 0) { s.money -= lost; const a = G.ll(p.x, p.z); f.wallet = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, amount: (f.wallet ? f.wallet.amount : 0) + lost }; }
+    // it pays nothing: the rank goes without a payout, main character mode ends, no praise for what is still burning
+    if (G.chaos) G.chaos.reset();
+    if (G.hero) G.hero.wake();
+    const lost = first ? 0 : Math.floor(s.money * BO.lose);   // the first one is on the house
+    // the figments that beat you stay round your wallet (walletTick puts them there)
+    const stay = lost ? F.monsters.filter(m => !m.dead && !m.guard && !m.captain && !m.outpost && !m.def.boss && !m.def.rare && Math.hypot(m.x - p.x, m.z - p.z) < BO.near)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, BO.foes).map(m => [m.kind, m.champ ? 1 : 0, Math.round(Math.max(0.2, m.hp / m.mhp) * 100) / 100]) : [];
+    if (lost > 0) { s.money -= lost; const a = G.ll(p.x, p.z); f.wallet = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, amount: (f.wallet ? f.wallet.amount : 0) + lost, foes: stay }; }
     W.burst(p.x, p.y + 1, p.z, '💫', 10, { spread: 2, up: 3 });
     for (const m of F.monsters.slice()) { if (m.guard) { m.hp = m.mhp; m.x = m.home.x; m.z = m.home.z; } else if (Math.hypot(m.x - p.x, m.z - p.z) < 120) removeMonster(m, true); }
     for (const c of F.chasers.slice()) endChase(c, false);
@@ -840,16 +848,25 @@ function attach(G, api) {
     api.setBusy(true);
     try { await U.fade(() => {}, '💫 ...everything goes quiet'); await G.travel(to); }
     finally { api.setBusy(false); }
-    f.hp = F.maxHp(); F.dying = false; F.lastFoe = null;
-    U.banner('💫 You blacked out', 'You come to at ' + where + '. ' + (lost ? 'Your wallet fell out where you went down: ' + fmt$(f.wallet.amount) + ' (👛 on the map).' : 'Take it easy for a bit.'), 'fail');
+    f.hp = F.maxHp() * BO.hp; F.dying = false; F.lastFoe = null; lastHurt = wokeT = G.rt.t;
+    if (G.camp) for (const m of G.camp.megas) m.youT = null;
+    U.banner('💫 You blacked out', 'You come to at ' + where + '. ' + (lost ? 'Your wallet fell out where you went down: ' + fmt$(f.wallet.amount) + ' (👛 on the map).' + (stay.length ? ' The figments are standing guard round it.' : '') : first ? 'Everybody trips once: nothing lost. Catch your breath first.' : 'Take it easy for a bit.'), 'fail');
     G.log('Blacked out and came to at ' + where, '💫');
     G.dirty(true);
   }
   // your dropped wallet waits where you fell
   function walletTick() {
     const f = fun();
-    if (!f.wallet || G.rt.pickups.some(k => k.type === 'wallet' && !k.dead)) return;
-    const q = G.xz(f.wallet), p = P();
+    if (!f.wallet || F.dying) return;
+    const q = G.xz(f.wallet), p = P(), d = Math.hypot(q.x - p.x, q.z - p.z), foes = f.wallet.foes;
+    if (foes && foes.length && d < 110 && !quiet()) {   // standing round it, on a leash: they never come for you where you wake up
+      const BO = D.TUNE.blackout, leash = clamp(d - 12, 5, BO.leash); f.wallet.foes = null;
+      foes.forEach((e, i) => {
+        const a = i / foes.length * 6.283 + 0.5; let x = q.x + Math.cos(a) * 3.5, z = q.z + Math.sin(a) * 3.5; if (!W.clearAt(x, z, 0.6)) { x = q.x; z = q.z; }
+        const m = spawnMonster(e[0], x, z, { champ: !!e[1], home: { x: q.x, z: q.z }, leash, event: BO.stay, walletFoe: true }); if (m) m.hp *= e[2];
+      });
+    }
+    if (G.rt.pickups.some(k => k.type === 'wallet' && !k.dead)) return;
     if (Math.hypot(q.x - p.x, q.z - p.z) < 350) api.spawnPickup('wallet', q.x, q.z);
   }
   F.gotWallet = function () {

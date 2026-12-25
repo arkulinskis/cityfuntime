@@ -386,8 +386,8 @@ function attach(G, api) {
       if (r.boros.length < 500) r.boros.push(bd.n);
       if (r.boros.length > 1) {
         const xp = 60 + G.level() * 10;
-        G.addXp(xp, 'explore');
-        U.banner('🏙️ New borough: ' + bd.n, '+' + Math.round(xp * G.xpMul()) + ' XP · look for the ' + bd.look.n.toLowerCase() + ' banners on the lamp posts', 'boro', bd.look);
+        const got = G.addXp(xp, 'explore');
+        U.banner('🏙️ New borough: ' + bd.n, '+' + got + ' XP · look for the ' + bd.look.n.toLowerCase() + ' banners on the lamp posts', 'boro', bd.look);
         G.log('Discovered ' + bd.n, '🏙️');
         return;
       }
@@ -403,15 +403,15 @@ function attach(G, api) {
       streetSet.add(name);
       if (r.streets.length < 2000) r.streets.push(name);
       const xp = 6 + G.level() * 2;
-      if (r.streets.length > 1) { G.addXp(xp, 'explore'); U.feed('🧭', 'Discovered ' + name + ' · +' + Math.round(xp * G.xpMul() * xpMul('explore')) + ' XP'); }
+      if (r.streets.length > 1) U.feed('🧭', 'Discovered ' + name + ' · +' + G.addXp(xp, 'explore') + ' XP');
     }
     const b = G.turfIdOf(p.x, p.z);
     if (!r.blocks.includes(b)) {
       r.blocks.push(b);
       if (r.blocks.length > 1) {
         const t = s.turf[b], label = (t && t.name) || name || 'a new block', xp = 25 + G.level() * 5;
-        G.addXp(xp, 'explore');
-        U.banner('🗺️ Discovered: ' + label, '+' + Math.round(xp * G.xpMul()) + ' XP · there is a treasure chest 🧰 somewhere on this block', 'day');
+        const got = G.addXp(xp, 'explore');
+        U.banner('🗺️ Discovered: ' + label, '+' + got + ' XP · there is a treasure chest 🧰 somewhere on this block', 'day');
         const c = (G.fun && G.fun.streetSpot) ? G.fun.streetSpot(p.x, p.z, 25, 70) : W.randomWalkSpot(p.x, p.z, 25, 70);
         if (c) api.spawnPickup('chest', c.x, c.z);
       }
