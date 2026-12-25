@@ -302,6 +302,7 @@ function attach(G, api) {
   B.gain = gain;
   { const prev = W.onSmash; W.onSmash = function (e) {
     if (prev) prev(e); if (!e || !e.k || !alive) return;
+    if (!G.fun.mine()) return;   // a storm or a MEGA broke it, not you
     const p = P(); if (Math.hypot(e.x - p.x, e.z - p.z) > 45) return;
     if (METAL[e.k]) gain('metal', METAL[e.k]); else if (STONE[e.k]) gain('brick', STONE[e.k]); else gain('wood', WOODY[e.k] || 1);
     tip('scrap', '🪵🔩🧱🟢 Everything you smash turns into building material. Press C (🔨 on a phone) to build with it.');
@@ -521,6 +522,7 @@ function attach(G, api) {
   };
   B.sample = function () { const g = new THREE.Group(), i = new THREE.InstancedMesh(geo('block'), W.MAT.vc, 1); i.setMatrixAt(0, _m.identity()); i.castShadow = !LOW; g.add(i); const a = new THREE.Mesh(geo('block'), G_OK); a.position.x = 2.5; g.add(a); for (const k in SHAPES) geo(k); return g; };
   B.test = { pieces, make, gone, crumble, st, target, startRaid, endRaid, get raid() { return raid; }, get aim() { return aim; }, get flight() { return flight; }, saveBase, loadBase, forget() { for (const q of pieces.slice()) gone(q); loaded = false; }, set turn(v) { turn = v; } };
+  B.wake = function () { for (const q of pieces.slice()) gone(q); loaded = false; chips(); };   // the dream's walls and gadgets go; your real base (save.build) comes back by itself
   B.destroy = function () {
     alive = false; for (const q of pieces.slice()) gone(q); for (const k in inst) W.scene.remove(inst[k]); W.scene.remove(ghost); W.scene.remove(ring); for (const s of pies) W.scene.remove(s.sp);
     const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); W.trafficBlock = null; W.onWheel = null; barEl.remove(); chipEl.remove(); raidEl.remove(); openBtn.remove(); shell.classList.remove('building');

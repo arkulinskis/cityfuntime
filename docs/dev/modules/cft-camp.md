@@ -139,7 +139,9 @@ champion pack every 45 s, King Blob after 50 s, a MEGA at ~75 s with 0.35 health
 22 s, fires every 2.5-4.5 s, panic ticker lines. All powers/ammo are free (∞). `endIntro` (~L233): removes everything,
 travels to `save.home`, clock 8, `wakeUp` restores `DREAM_KEYS` (`bag, owned, equip, rpg, stickers, counters, hero, chaos,
 fun, m, track, jobs, dyn`), sets xp, money, savings, rested to 0, full energy/health, starting ammo/powers, refreshes look and
-ride, kills dream pickups; Max's dialog; `U.help(true)`.
+ride, kills dream pickups; Max's dialog; `U.keysCard()` (five keys, non-blocking). `cleanDream` (before the journey home): `G.wreck.reset`,
+`G.house.reset`, `G.hero.wake`, `G.chaos.reset`, `W.restoreStreet` (smashed things whole again); `G.build.wake` after `wakeUp`.
+`K.goalCard()` = what the goal card says during the opening. Fires carry `src` (whose doing, see cft-fun.md): the opening's are nobody's.
 
 ### MEGA figments
 

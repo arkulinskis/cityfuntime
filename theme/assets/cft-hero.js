@@ -91,6 +91,7 @@ function attach(G, api) {
     if (h.swag >= 100) mainMode();
   }
   H.swag = swag;
+  H.wake = () => { if (mainT > 0) { mainT = 0; if (mainLight) mainLight.intensity = 0; } killStreak = smashStreak = 0; hypeBox.innerHTML = ''; };   // main character mode and streaks end with the dream
   function mainMode() {
     const h = st();
     h.swag = 0; h.mains = (h.mains || 0) + 1;

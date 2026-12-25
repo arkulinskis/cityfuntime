@@ -63,7 +63,8 @@ Does NOT:
 | `U.ask(label, dflt)` | `-> Promise<string or null>` | Text input card (max 32 chars) | phone rename, cft-game (baby name ~334, business name ~1534) |
 | `U.dance(n, speed)` | `-> Promise<score 0..1>` | Arrow-timing minigame; `>= 0.7` counts as a win at the callers | cft-game steps (~692), turf (~1852), cft-fun (~1345) |
 | `U.quiz(qs, need, who)` | `qs = [[question, [answers], rightIndex]]` -> `Promise<bool>` | Shuffled quiz of `max(need+1, 3)` questions | cft-game steps (~695), turf (~1853) |
-| `U.help(first)` | | Controls card (touch or keyboard list); `first` = welcome text | cft-game (~2296), cft-camp (~270), `H` key, phone |
+| `U.help()` | | All controls, grouped (`HELP_KEYS`, `HELP_TOUCH`); never opens by itself | `H` key, phone |
+| `U.keysCard()` | | Five keys on a small card that blocks nothing; ticks them off, leaves by itself (`D.TUNE.start.keysSecs`) | cft-game `startWorld`, cft-camp `endIntro` |
 | `U.startScreen(me)` | `-> Promise<{name, look, home}>` | New-game form: name, skin/hair/shirt/style, glasses/beard, address search, "Use where I am", 6 preset neighbourhoods (`PLACES`) | cft-game `U.onReady` (~2301) |
 | `U.wardrobe(slot?)` | | Opens the wardrobe (or switches its slot sheet if open) | `I` key, phone (Wardrobe app, Me, Bag, Character) |
 | `U.wardrobeOpen()` | `-> bool` | Is the wardrobe open | no caller found outside cft-ui (kept for tests / modules) |
@@ -236,7 +237,7 @@ Use `U.dialog({who, lines, ask: {q, opts: [{t, reply, good, need: {charm: 3}}]}}
 Copy `U.bankPanel`: an `overlay(..., 'cft-center', {dismiss: true})`, a `draw(ov)` that rebuilds `[data-body]`, one delegated click listener on `ov.el`, a `[data-x]` close button. Call it from the interaction in cft-game.
 
 **Add a key binding**
-Add a branch in `onKey` (no-overlay part) and, if held, a release in `onKeyUp` and on `window` `blur`. Add the key to both lists in `U.help` (keyboard and touch), and a touch button if it matters on phones. Remove any new document/window listener in `U.destroy`.
+Add a branch in `onKey` (no-overlay part) and, if held, a release in `onKeyUp` and on `window` `blur`. Add the key to `HELP_KEYS` and `HELP_TOUCH` (`U.help`), and a touch button if it matters on phones. Remove any new document/window listener in `U.destroy`.
 
 Pitfalls:
 - **Escaping:** every interpolated string must go through `esc()` (names, content text, place names from OSM). Numbers from `G.fmt$` are safe. `U.feed` and `U.banner` escape for you; `innerHTML` you build does not.

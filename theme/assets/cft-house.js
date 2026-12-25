@@ -150,7 +150,7 @@ function attach(G, api) {
     const r = ray(), p = P();
     const dx = r ? r.dx : -Math.sin(W.player.face), dy = r ? r.dy : 0, dz = r ? r.dz : -Math.cos(W.player.face);
     const v = new THREE.Vector3(dx, dy + 0.12, dz).normalize().multiplyScalar(T.tkThrow);
-    if (held.c) { held.c.state = 'fly'; held.c.lift = false; held.c.hit = null; held.c.thrown = true; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
+    if (held.c) { held.c.state = 'fly'; held.c.lift = false; held.c.hit = null; held.c.thrown = true; held.c.src = null; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
     else if (held.m) { const m = held.m; m.thrownT = G.rt.t + 4; flying.push({ m, v, y: m.obj.position.y }); }
     held = null;
     api.bump('tk_throws');
@@ -258,6 +258,10 @@ function attach(G, api) {
     shotTick(dt);
     flyingTick(dt);
     if (!paused) crateTick(dt);
+  };
+  H.reset = function () {   // waking up: nothing in the air, nothing held
+    for (const s of shots) W.scene.remove(s.m);
+    shots.length = 0; flying.length = 0; held = null; cd = 0; readySaid = true;
   };
   H.thrownHits = thrownHits;
   H.fling = (m, vx, vy, vz) => { if (m.dead || flying.some(f => f.m === m)) return; m.thrownT = G.rt.t + 4; m.wind = 0; flying.push({ m, v: new THREE.Vector3(vx, vy, vz), y: m.obj.position.y + 0.2 }); };   // a trampoline, a fan (cft-build.js)

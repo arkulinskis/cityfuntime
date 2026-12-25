@@ -2720,7 +2720,7 @@ function mount(root, opts) {
     if (off > 1) { save.money += off; U.banner('🧑‍💼 Welcome back!', 'Your managers earned ' + fmt$(off) + ' while you were away.', 'done'); }
     if (save.camp && save.camp.intro === 'todo' && /[?&]nointro=1/.test(location.search)) save.camp.intro = 'done';  // the test harness skips the opening
     if (G.camp && G.camp.introPending()) G.camp.startIntro();   // a new game: five immortal minutes of chaos first
-    else if (!save.m['c1-couch'] || save.m['c1-couch'].s === 'open') U.help(true);
+    else if (!save.m['c1-couch'] || save.m['c1-couch'].s === 'open') U.keysCard();
     else U.banner('☀️ Day ' + save.day, 'Welcome back, ' + save.name + '!', 'day');
     dirty();
   }

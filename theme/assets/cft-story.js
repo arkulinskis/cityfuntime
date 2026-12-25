@@ -842,9 +842,19 @@ function attach(G, api) {
     api.setBusy(true);
     try { const v = await U.choose({ title: T.AGREE.title, text: T.AGREE.text, opts: T.AGREE.opts.map(o => ({ v: o[0], t: o[1] })) }); c.agreed = v || 'yes'; if (v === 'read') U.toast(T.AGREE.read); G.dirty(); } finally { api.setBusy(false); }
   }
+  // Dream Form 1-B comes once you have walked around for a bit (D.TUNE.start.formAfter), feet on the ground, with no banner or big
+  // word on the screen; the last quarter of the quiet minute it stops waiting for those (2026-12-25)
+  let freeT = 0;
+  function formTime(dt) {
+    const C = G.camp, c = save().camp;
+    if (!C || !C.calmBefore() || W.cine) return false;
+    freeT += dt;
+    if (freeT < D.TUNE.start.formAfter || c.calm < 6 || !W.player.grounded || W.player.climb || U.isOpen()) return false;
+    return c.calm < 15 || !U.canvas.parentElement.querySelector('.cft-banners > *, .cft-hype > *');
+  }
   S.tick = function (dt, paused) {
     if (!alive) return;
-    if (G.dreaming()) { if (!agreed && !paused && G.state() === 'play') agree(); blocksTick(dt, false); snailGone(); return; }
+    if (G.dreaming()) { if (!agreed && !paused && G.state() === 'play' && formTime(dt)) agree(); blocksTick(dt, false); snailGone(); return; }
     if (!paused) for (let i = laterList.length - 1; i >= 0; i--) { const q = laterList[i]; q[0] -= dt; if (q[0] <= 0) { laterList.splice(i, 1); q[1](); } }
     slowT -= dt; const slow = slowT <= 0; if (slow) slowT = 0.5;
     blocksTick(paused ? 0 : dt, slow);
@@ -858,7 +868,7 @@ function attach(G, api) {
   };
   S.sample = function () { const g = new THREE.Group(); g.add(propModel('fine'), propModel('club'), kioskModel(), S.office()); return g; };
   S.destroy = function () { alive = false; for (const k in live) clearLive(k); for (const id in run) endAct(id); for (const w in S.figs) dropFig(w); snailGone(); if (snail.shade) W.scene.remove(snail.shade); if (snail.chip) snail.chip.remove(); if (snail.edge) snail.edge.remove(); if (deco) W.removeObj(deco); G.actorOf = actorOf0; W.skyTint.k = 0; };
-  S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
+  S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, formTime, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
   return S;
 }
 

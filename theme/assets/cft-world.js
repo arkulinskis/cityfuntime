@@ -2858,6 +2858,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (W.onSmash) W.onSmash(e);
     return car ? 'wreck' : 'smashed';
   };
+  // The street as it was (waking up from the dream, cft-camp.js): everything smashed or wrecked is whole again, marks and loose
+  // bits go. The blocks it happened in are built anew, so call it before a loading screen (G.travel).
+  W.restoreStreet = function () {
+    const hurt = new Set(); for (const list of propBuckets.values()) for (const e of list) if (smashed.has(e.key)) hurt.add(e);
+    for (const s of allSubs) if (s.group && !s.job && [...hurt].some(e => rectDist(s, e.x, e.z) < 1)) dropSub(s);
+    const n = smashed.size;
+    for (const e of hurt) if (e.car && e.car.gone && !e.loose) e.car.gone = false;   // a borrowed car is back at its kerb
+    smashed.clear(); propHp.clear();
+    for (const pc of looseCars) { if (!pc.gone) removeObj(pc.loose); pc.gone = true; smashed.set(pc.prop.key, 'gone'); } looseCars.length = 0;   // cars you left somewhere marks.length = 0; fires.length = geysers.length = 0;
+    for (const d of debrisList) scene.remove(d.m); debrisList.length = 0;
+    for (const f of fallen) scene.remove(f.g); fallen.length = 0;
+    return n;
+  };
   // chunks that fly, tumble, bounce and shrink away
   const debrisList = [], debrisGeo = shared(new THREE.BoxGeometry(1, 1, 1)), debrisMats = new Map();
   const debrisMat = col => { let m = debrisMats.get(col); if (!m) { m = new THREE.MeshLambertMaterial({ color: col }); debrisMats.set(col, m); } return m; };

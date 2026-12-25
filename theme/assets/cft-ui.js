@@ -345,6 +345,8 @@ function create(G, root) {
 
   // ------------------------------------------------------------------ overlays
   const stack = [];
+  let closedT = -1e9;   // when the last dialog closed: the key that ended it must not start the next thing (keyGuard)
+  const guarded = () => performance.now() - closedT < D.TUNE.start.keyGuard * 1000;
   U.isOpen = () => stack.length > 0;
   function overlay(html, cls, o) {
     o = o || {};
@@ -356,7 +358,7 @@ function create(G, root) {
     const entry = { el, close: null, onEsc: o.onEsc };
     stack.push(entry);
     if (G.W) G.W.unlock();
-    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
+    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); closedT = performance.now(); leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
     if (o.dismiss) el.addEventListener('mousedown', e => { if (e.target === el) entry.close(); });
     return entry;
   }
@@ -742,16 +744,55 @@ function create(G, root) {
   };
 
   // ------------------------------------------------------------------ help + start screen
-  U.help = function (first) {
+  // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
+  const HELP_KEYS = [
+    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
+    ['Fighting', [['F or click', 'bonk; the gold arc is how far it reaches'], ['G held', 'block; just before a hit = PERFECT PARRY'], ['Q', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
+    ['Weapons, elements, tools', [['Right mouse held', 'focus: left click fires, middle click (or R) uses the element or tool'], ['Middle mouse or R held', 'the wheel: right for weapons, left for elements and tools'], ['1 2 3', 'elements, distance weapons, tools; again = the next one']]],
+    ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
+    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Wheel', 'camera zoom']]],
+  ];
+  const HELP_TOUCH = [
+    ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
+    ['Fighting', [['🖐️', 'bonk'], ['🛡️ held', 'block; just before a hit = PERFECT PARRY'], ['🍵', 'heal'], ['💧 🎯 🧯', 'elements, distance weapon (hold: keeps firing), tools']]],
+    ['Driving', [['Stick all the way up', 'nitro'], ['⤒ held + steer', 'drift, let go for a burst']]],
+    ['Around town', [['The big button', 'talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo']]],
+  ];
+  U.help = function () {
     const t = shell.classList.contains('touch');
-    const ov = overlay('<div class="cft-card cft-help"><h3>' + (first ? '👋 Welcome to the city!' : '🎮 How to play') + '</h3>' +
-      (first ? '<p>Cousin Max is waiting by the 🏠 flag with a big yellow <b>!</b> over his head. Walk up and talk to him to start your new life.</p>' : '') +
-      '<div class="cft-keys">' + (t ? '<div><kbd>Left thumb</kbd> walk</div><div><kbd>Right thumb</kbd> look</div><div><kbd>Action button</kbd> talk, shop, tag</div><div><kbd>🖐️</kbd> bonk monsters (they come out at night)</div><div><kbd>🛡️</kbd> hold to block: just before a hit = PERFECT PARRY</div><div><kbd>📱</kbd> your phone (👕 Wardrobe: what you wear)</div><div><kbd>💧 🌩️ 🧯 🕸️ 🎯</kbd> water, lightning, extinguisher (hold), web (pulls you to the wall you face), your shooter (hold to keep firing)</div><div><kbd>🔨</kbd> build with what you smashed</div><div><kbd>⤒</kbd> jump: off walls, onto roofs, bounce off everything</div><div>Driving: stick all the way up = nitro · hold <kbd>⤒</kbd> and steer = drift, let go for a burst of speed</div>'
-        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>A</kbd> or <kbd>D</kbd> + <kbd>Space</kbd>: dodge with a tucked side jump · add <kbd>Shift</kbd>: a low roll. Nothing touches you in the middle of it</div><div>Shapes on the ground show where a hit lands: <b>red</b> get out, <b>blue</b> jump over, <b>violet</b> roll under</div><div><kbd>Middle mouse</kbd> (or <kbd>R</kbd>) held: the wheel. Drag right for weapons, left for elements and tools, let go to take it</div><div><kbd>Right mouse</kbd> held: focus with the sight · <kbd>left click</kbd> fires your shooter (hold to keep firing, ammo from crates) · <kbd>middle click</kbd> (or <kbd>R</kbd>) uses the element (one 🔮 token) or tool (🧯 🕸️) · let go = back to bonking</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elements, distance weapons, tools: the same key again steps through them</div><div><kbd>Scroll wheel</kbd>: camera zoom · while focusing it steps through the section chosen last</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>C</kbd> build with what you smashed: look, click, stack (walls crack if you keep bonking them)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>Tab</kbd> or 📱 phone: quests, map, bag, people</div><div><kbd>P</kbd> or 📸 take a photo (a creature close by goes in the Dex)</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div>Driving: <kbd>Shift</kbd> nitro · <kbd>Space</kbd> held + <kbd>A</kbd>/<kbd>D</kbd> drift, let go for a burst of speed (blue, orange, pink sparks) · <kbd>Shift</kbd> + <kbd>Space</kbd> going straight: hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹, loops ➰, corkscrews 🌀, springs 🦘 and rings of fire 🔥 pop up · in the air tap <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
-      '</div><p class="muted">Watch for the red <b>❗</b> over a figment: it is about to strike. When its ring turns gold, block. Big gold <b>letters</b> on the map are people with missions; E next to a parked car borrows it. The <b>gold arrow</b> over your head always points to your current goal. Ranged weapons need ammo 🎯 (crates around town); nosy people find ✨ secrets in the tight gaps between buildings. Coins 🪙, books 📚, roses 🌹, dumbbells 🏋️, shades 🕶️ and spray cans 🎨 make you richer and better at things.</p>' +
+    if (keysCard) keysCard.close();
+    const ov = overlay('<div class="cft-card cft-help"><h3>🎮 All controls</h3>' +
+      (t ? HELP_TOUCH : HELP_KEYS).map(g => '<h4>' + g[0] + '</h4><div class="cft-keys">' + g[1].map(k => '<div><kbd>' + esc(k[0]) + '</kbd><span>' + esc(k[1]) + '</span></div>').join('') + '</div>').join('') +
+      '<p class="muted">The gold arrow points to your goal. Gold letters on the map are people with missions.</p>' +
       // not data-go: that attribute is the app-wide "navigate to a page" link (web/core.js) and sent players to the home page
-      '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center');
+      '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-letsgo]').onclick = e => { e.stopPropagation(); ov.close(); if (G.W && !t) G.W.lock(); };
+  };
+  // Waking up (2026-12-25, toxic round 1: "a 507-word wall in my face"): five keys on a small card in the corner that never
+  // blocks anything. Each one ticks off as you use it; it leaves when all five are done or after D.TUNE.start.keysSecs of play.
+  let keysCard = null;
+  U.keysCard = function () {
+    if (keysCard) return;
+    const t = shell.classList.contains('touch'), el = document.createElement('div');
+    el.className = 'cft-keycard';
+    const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', '🖐️', 'attack'], ['talk', 'Big button', 'talk'], ['phone', '📱', 'phone']]
+      : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'F', 'attack'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
+    el.innerHTML = rows.map(r => '<div data-kk="' + r[0] + '"><kbd>' + r[1] + '</kbd> ' + r[2] + '</div>').join('') + (t ? '<small>All controls: 📱 🎮</small>' : '<small><kbd>H</kbd> all controls</small>');
+    ($('.cft-hud') || shell).appendChild(el);
+    let left = D.TUNE.start.keysSecs, was = performance.now(), gone = false;
+    const tick = k => { const r = el.querySelector('[data-kk="' + k + '"]'); if (r) r.classList.add('ok'); };
+    const onKeyDown = e => { if (stack.length && e.code !== 'Tab') return; if (e.code === 'Space') tick('jump'); else if (e.code === 'KeyF') tick('hit'); else if (e.code === 'KeyE') tick('talk'); };
+    const onDown = e => { if (stack.length) return; const q = s => e.target.closest && e.target.closest(s); if (q('[data-jump]')) tick('jump'); else if (q('[data-bonk]') || (!t && e.button === 0 && G.W && G.W.isLocked())) tick('hit'); else if (q('[data-act]')) tick('talk'); };
+    document.addEventListener('keydown', onKeyDown, true); document.addEventListener('pointerdown', onDown, true);
+    const iv = setInterval(() => {
+      const now = performance.now(), dt = Math.min(0.5, (now - was) / 1000); was = now;
+      if (phoneOv) tick('phone');
+      if (stack.length || !G.W || G.state() !== 'play') return;   // under a dialog the clock stands still
+      const i = G.W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy) tick('move');
+      left -= dt;
+      if (left <= 0 || !el.querySelector('[data-kk]:not(.ok)')) keysCard.close();
+    }, 150);
+    keysCard = { el, close: () => { if (gone) return; gone = true; clearInterval(iv); document.removeEventListener('keydown', onKeyDown, true); document.removeEventListener('pointerdown', onDown, true); el.classList.add('out'); setTimeout(() => el.remove(), 250); keysCard = null; } };
   };
   U.startScreen = function (me) {
     return new Promise(resolve => {
@@ -1150,6 +1191,7 @@ function create(G, root) {
         if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', 'Your map marker · M to change it' + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
         else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
         else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
+        else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', gc.s); q.classList.add('idle'); }
         else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (Tab) for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
@@ -1314,7 +1356,7 @@ function create(G, root) {
       return;
     }
     if (G.build && G.build.key(e)) return;   // C = build; while building R, T, 1-9 and Esc are its keys (cft-build.js)
-    if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); G.interact(); }
+    if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat && !guarded()) G.interact(); }
     else if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
     else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
     else if (e.code === 'KeyV') G.toggleRide();
@@ -1352,7 +1394,7 @@ function create(G, root) {
   { const b = $('[data-block]');
     b.addEventListener('pointerdown', e => { e.preventDefault(); if (G.fun && G.state() === 'play' && !stack.length) G.fun.setBlock(true); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, unblock); }
-  $('[data-act]').addEventListener('click', () => G.interact());
+  $('[data-act]').addEventListener('click', () => { if (!guarded()) G.interact(); });
   $('[data-phone]').addEventListener('click', () => U.phone());
   $('[data-photo]').addEventListener('click', e => { e.stopPropagation(); if (G.photo) G.photo(); });
   $('[data-ride]').addEventListener('click', () => G.toggleRide());
@@ -2043,6 +2085,7 @@ function create(G, root) {
   U.applySettings = function () { const s = save(); U.fit(); if (s && s.settings.mapSize) $('[data-mmwrap]').dataset.size = s.settings.mapSize; requestAnimationFrame(sizeMinimap); };
   U.destroy = function () {
     words.destroy();
+    if (keysCard) keysCard.close();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', unblock);

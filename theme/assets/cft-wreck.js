@@ -200,7 +200,7 @@ function attach(G, api) {
     const style = o.style || X.styleOf(b), list = cells(b, style), h = heightOf(b), y0 = baseOf(b), ob = obb(b);
     if (!W.smashBuilding(b, true)) return null;
     healCrack(b); unwrong(b);
-    const rec = { b, t: 0, style, phase: 'act', at: 0, chunks: [], warp: null, y0, h, ob, hits: 0, from: o.from || { x: b.cx, z: b.cz }, why: o.why || '' };
+    const rec = { b, t: 0, style, phase: 'act', at: 0, chunks: [], warp: null, y0, h, ob, hits: 0, from: o.from || { x: b.cx, z: b.cz }, why: o.why || '', src: F.source() };
     rec.mesh = makeMesh(b, list, style); W.scene.add(rec.mesh);
     for (const c of list) {
       const x = ob.cx + c.a * ob.ax - c.c * ob.az, z = ob.cz + c.a * ob.az + c.c * ob.ax;
@@ -221,12 +221,12 @@ function attach(G, api) {
     downs.push(rec);
     rec.actT = { jelly: 1.15, domino: 9, popcorn: 0.9, balloon: 1.1, stage: 0.7, jack: 1.0 }[style] || 0.8;
     draw(rec);
-    api.bump('houses_down'); api.bump('wreck_' + style);
+    if (F.mine()) { api.bump('houses_down'); api.bump('wreck_' + style); }
     const p = P(), near = Math.hypot(b.cx - p.x, b.cz - p.z);
     W.burst(b.cx, y0 + 1, b.cz, '💨', 7, { spread: Math.max(ob.w, ob.d) * 0.6, up: 2.5, size: 1.3, life: 1.2, grav: -1 });
     if (near < 90) { W.pop(b.cx, y0 + h + 1.5, b.cz, pick(TX.START[style]), TX.COL[style], clamp(near / 22, 1, 3)); if (near < 60) sfx(style === 'jelly' || style === 'balloon' ? 'squeak' : 'thump'); }
     chainUp(b, o.why);
-    if (G.build && G.build.onWreck) G.build.onWreck(b, near);
+    if (G.build && G.build.onWreck && F.mine()) G.build.onWreck(b, near);
     if (o.why === 'you' || o.why === 'gun' || o.why === 'car' || near < 45) residents(rec);
     return rec;
   }
@@ -390,6 +390,7 @@ function attach(G, api) {
     const vx = u.vel.x / (Math.hypot(u.vel.x, u.vel.z) || 1), vz = u.vel.z / (Math.hypot(u.vel.x, u.vel.z) || 1);
     if (dx * vx + dz * vz < 0) return;
     const k = car ? v * 1.15 : 7 + v * 0.7;
+    c.src = F.active() ? null : { t: -1e9 };   // thrown into it by the hurricane, hands off: not your kick
     c.kick = 0.5; c.state = 'fly'; c.thrown = true; c.hit = null; c.v.set((vx * 0.8 + dx / (d || 1) * 0.4) * k, car ? 5 + v * 0.2 : 6.5, (vz * 0.8 + dz / (d || 1) * 0.4) * k); c.w.set(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)); c.sqv += 4 * c.soft;
     if (car) u.speed *= 0.9;
     W.pop(p.x, p.y + 1.2, p.z, pick(TX.KICK), '#ffc21f', 0.8); sfx(c.soft > 0.5 ? 'squeak' : 'thump'); api.bump('chunkkicks');
@@ -521,18 +522,18 @@ function attach(G, api) {
     if (!sure && (m.wreckT || 0) > now()) return false;
     const b = W.standingNear(x, z, r).find(q => !safe(q)); if (!b) return false;
     m.wreckT = now() + T.megaEvery;
-    X.knock(b, { from: { x: m.x, z: m.z }, why: 'mega' });
+    F.byWorld(() => X.knock(b, { from: { x: m.x, z: m.z }, why: 'mega' }));
     return true;
   };
 
   // ------------------------------------------------------------------ the queue, the chain
-  X.knock = function (b, o) { if (!b || b.gone || safe(b) || queue.some(q => q.b === b)) return false; if (downs.length + queue.length >= (LOW ? T.maxLow : T.max)) return false; queue.push({ b, o: o || {}, t: (o && o.delay) || 0 }); return true; };
+  X.knock = function (b, o) { if (!b || b.gone || safe(b) || queue.some(q => q.b === b)) return false; if (downs.length + queue.length >= (LOW ? T.maxLow : T.max)) return false; queue.push({ b, o: o || {}, t: (o && o.delay) || 0, src: F.source() }); return true; };   // src: whose doing (cft-fun F.mine)
   function queueTick(dt) {
     qT -= dt;
     for (const q of queue) q.t -= dt;
     if (qT > 0) return;
     const i = queue.findIndex(q => q.t <= 0); if (i < 0) return;
-    const q = queue.splice(i, 1)[0]; qT = T.gap; start(q.b, q.o);
+    const q = queue.splice(i, 1)[0]; qT = T.gap; F.by(q.src, () => start(q.b, q.o));
   }
   function chainUp(b, why) {
     chain.n++; chain.t = T.chainSecs; chain.you = chain.you || why === 'you' || why === 'gun' || why === 'car' || why === 'quake';
@@ -659,7 +660,7 @@ function attach(G, api) {
     const p = P();
     for (let i = downs.length - 1; i >= 0; i--) {
       const rec = downs[i]; rec.t += dt;
-      if (rec.phase === 'act') act(rec, dt); else for (const c of rec.chunks) tickChunk(rec, c, dt);
+      if (rec.phase === 'act') F.by(rec.src, () => act(rec, dt)); else for (const c of rec.chunks) F.by(c.thrown ? c.src || null : rec.src, () => tickChunk(rec, c, dt));   // a piece you kicked or threw is yours
       if (rec.t >= TH.rebuild || (rec.t >= TH.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) { X.standUp(rec); continue; }
       const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
       if (busy || !rec.still) draw(rec);   // everything lies still: nothing to move
@@ -681,14 +682,18 @@ function attach(G, api) {
     const c = new THREE.Mesh(CRACK_G, CRACK_M); c.position.x = 1.5; g.add(c); const s = new THREE.Mesh(coil, COIL_M); s.position.x = -2; g.add(s); const h = wrongMesh('hat'); h.position.x = 3; g.add(h);
     return g;
   };
-  X.downs = downs; X.chain = chain; X.start = start; X.INSIDE = INSIDE;
-  X.test = { cracks, queue, people, wrongs, guys, need, makeWrong, plat };
-  X.destroy = function () {
-    alive = false; queue.length = 0;
-    for (const r of downs.slice()) X.standUp(r, true);   // a new game or leaving: every building stands again
+  // waking up from the dream: every building stands again as it was, no pieces, cracks, hats or people left, no chain paid
+  X.reset = function () {
+    queue.length = 0; chain.n = 0; chain.you = false;
+    for (const r of downs.slice()) X.standUp(r, true);
     for (const k of [...cracks.values()]) healCrack(k.b);
     for (const o of people) dropG(o.g); for (const k of guys) dropG(k.g); unwrong(null);
     people.length = guys.length = 0;
+  };
+  X.downs = downs; X.chain = chain; X.start = start; X.INSIDE = INSIDE;
+  X.test = { cracks, queue, people, wrongs, guys, need, makeWrong, plat };
+  X.destroy = function () {
+    alive = false; X.reset();   // a new game or leaving: every building stands again
     if (W.plats) { const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); }
     W.onCarWall = null; W.onPropBounce = null;
   };

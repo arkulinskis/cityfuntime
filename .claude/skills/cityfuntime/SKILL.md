@@ -508,7 +508,7 @@ crazy thing. Everything jumpable and bouncy. Fire and extinguishers. Water power
   `DREAM_KEYS` (bag, owned, equip, rpg, stickers, counters, hero, chaos, fun, m, track, jobs, dyn) from `save.camp.snap` (taken
   at the first `startIntro`), sets xp 0 (= level 1, the lowest), money/savings 0, rested 0, full energy/health, starting
   ammo/powers, refreshes look/weapon/ride, removes the dream's pickups; Max's dialog says it was a fever dream; banner;
-  `U.help(true)`. A reload mid-opening resumes it (with the time left).
+  `U.keysCard()`. A reload mid-opening resumes it (with the time left).
 - **Ammo:** `F.attack` asks `G.camp.useAmmo(w)` for `ranged: 'proj' | 'shot'`; cost `weapon.ammo` (1 by default: heavy
   launchers 2-4); out = the weapon becomes a melee bonk. Crates: `manageCrates` keeps `ammoCrates` between `crateMin` and
   `crateMax`; orbs; extinguishers near fires. Kill drops via a `G.hero.event` wrapper. Older test suites shoot for free
