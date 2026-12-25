@@ -59,7 +59,7 @@ All on the object `F` returned by `attach` (`G.fun`). Line numbers are approxima
 | `F.armor` (~L577) | `() -> int` | `R.bonus('armor') + weapon().def` (weapon only on foot/ride). | `F.hurt`, `F.scaleFor` |
 | `F.hurt` (~L578) | `(n, src?) -> dmg` | Damage you: ignored while dying / `G.debugGod` / cft-camp `immortal()` (calls `K.shrug`). `dmg = max(1, n*100/(100+armor))`. Calls `die()` at 0. | `strike`, `touch`, cft-chaos (enemy shots), cft-camp (fire, zaps, MEGA attacks) |
 | `F.heal` (~L590) | `(n)` | Heal up to max. | cft-game `addEnergy` (0.7 x energy, ~L274), sleep (~L1947, `heal(1e9)`), cft-hero (outposts), cft-debug |
-| `F.quaff` (~L592) | `() -> bool` | Q / 🍵: eat/drink the bag item whose heal + 0.7 x energy is closest to the missing HP. | cft-ui (Q key, `[data-quaff]`) |
+| `F.quaff` (~L592) | `() -> bool` | Q / 🍵: eat/drink the bag item whose heal + 0.7 x energy is closest to the missing HP; with full health the one closest to the missing energy. Says what it gave. | cft-ui (Q key, `[data-quaff]`) |
 | `F.dying` | bool | True during the black-out fade. Many modules check it. | cft-chaos, cft-camp, cft-aim |
 | `F.gotWallet` (~L635) | `()` | Give back `save.fun.wallet.amount`. | cft-game pickup handler (~L1095) |
 | `F.metroOpen` (~L645) | `(place) -> bool` | Virtual, cleared, or within 90 m of a station in `save.metro`. | cft-game `metroOpen` (~L1882), cft-color |
@@ -84,6 +84,7 @@ All on the object `F` returned by `attach` (`G.fun`). Line numbers are approxima
 | `F.newDay` (~L1388) | `(parts)` | Grudges expire, sweethearts fade / give gifts, royal tribute. | cft-game new day (~L1935) |
 | `F.summary` (~L1402) | `() -> object` | Phone "Street life" app data. | cft-ui |
 | `F.speedMul` / `F.happyBonus` (~L1365-1366) | `()` | Banana/fortune boost; +2 happy per crush (max 8), +4 if crowned. | cft-game `speedMul` (~L223), `happyTarget` (~L235) |
+| `F.worth` | `(kind) -> 0..1` | How much the same thing still pays (money and XP only): 1, then x `D.TUNE.pay.stale` for each one within `secs`. Calling it counts one. | `smashProp`, cft-stunt `award`, cft-wreck chains (cft-chaos gets it as `worth`) |
 | `F.smashProp` (~L257) | `(e, dmg, f, byCar)` | Hit a street prop via `W.hitProp`; counters, coins, words, hype. | `F.attack`, cft-game `W.onDriveHit` (~L2277), cft-chaos, cft-camp |
 | `F.streetSpot` (~L335) | `(x, z, a, b)` | A street point a..b m away. | cft-rpg, cft-chaos |
 | `F.rideChanged` (~L1437) | `()` | Forces `syncWeapon` to refresh the hand model. | cft-game `setRide`, cft-hero borrow/park, cft-camp |

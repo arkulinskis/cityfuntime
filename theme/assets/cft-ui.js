@@ -1636,7 +1636,7 @@ function create(G, root) {
         const m = G.getM(id), c = D.CAST[m.giver], sp = G.spotOf(m.giver, m.at);
         return '<div class="cft-li"><span>' + G.face(m.giver, c.e) + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
       }).join('') : '<p class="muted">Nobody needs you right now. Level up, explore, try odd jobs.</p>') + '</div>' +
-      '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + G.fmt$(j.pay) + '</small></div>' +
+      '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + G.fmt$(G.payOf({ money: j.pay }).money) + '</small></div>' +
         (j.taken ? '<span class="cft-tag">Taken</span>' : '<button type="button" class="cft-btn sm primary" data-act="job" data-id="' + j.i + '">Take</button>') + '</div>').join('') + '</div>' +
       '<div class="cft-sec"><h4>Story</h4><p class="muted">' + done + ' of ' + D.MISSIONS.length + ' missions done. See them all on the Quests page.</p>' + bar(done, D.MISSIONS.length) + '</div>';
   };

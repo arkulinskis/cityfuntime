@@ -104,7 +104,7 @@ Scoring (`W.onCarLand`): wipeout (`!info.clean`) -> counter, streak reset, "WIPE
 | `boostMul`, `boostSecs` | 1.3, 1.6 | boost arrows; `plan` uses `run x boostMul x 0.97` as the design speed |
 | `pivot` | 0.75 | car middle height (rings are aimed at it) |
 | `minAir` | 0.8 | trickless jump threshold |
-| `ptsPerCoin`, `cashCap`, `ptsPerXp` | 30, 450, 14 | rewards |
+| `ptsPerCoin`, `cashCap`, `ptsPerXp` | 110, 160, 55 | rewards; the same kind of stunt again within a minute pays less (`F.worth`) |
 | `streakT` | 6 | seconds to launch again and keep the streak |
 | `D.STUNT.KINDS[kind]` | kicker / ramp / mega / alley | `L, H, w, vy, rings (fractions of apex time), R, weight`; alley: `alley` (count), `gap` |
 | `D.STUNT.PTS` | air 120, flip 500, half 200, roll 350, ring 600, ringGround 250, eye 400, fakie 300, roof 500, big 150, singe 80 | points |
@@ -124,6 +124,7 @@ There is no stunt section in the `?debug=1` panel; use "Go to -> 🚗 Parked car
 
 ## How to modify safely
 
+- **Crash (2026-12-25)**: cft-world `carCrash` (nose-on into a wall from `D.TUNE.drive.crashV`) calls `W.onCarCrash(v, x, y, z, nx, nz, k)` here: freeze, sparks, bump sound, a word. `lost()` = speed halved within `drive.praise` s: no praise, and the last words (`said`) are taken back.
 - **Since 2026-12-24** also `loop` (`W.loops`, `loopGeo`, cft-world `tryLoop` / `loopTick`), `corkscrew` (ramp + `twist`), `spring` (`c.spring`, launched in `touchTick`), drifts, close calls and the dashboard (`W.onDrift`, `W.onDriftTier`, `W.onCarLoop`, `closeTick`, `sparkTick`, `hud`, all scored by `feat`). Every course registers `c.lane` in `W.stuntLanes`; `unhook(c)` removes ramp, loop and lane.
 - **New stunt piece / course kind:** add `D.STUNT.KINDS.<kind>` (`n, e, L, H, w, vy, rings, R, weight`, or `alley`/`gap` for ground rings). `plan` and `build` handle ramps with rings generically. A genuinely new shape (e.g. a loop) needs: geometry in `build`, a world-side surface (cft-world `rampAt` only knows wedges in `W.ramps`), a touch check in `touchTick`, and points in `D.STUNT.PTS` + a branch in `W.onCarLand`.
 - **Rings too high/low:** they are placed where the planned arc is at `K.rings[i] x apex time`, at the design speed `ref`; change `vy`, `boostMul` or the fractions, not the y directly. If players arrive slower than `ref` they pass under the rings: that is why boost pads exist.

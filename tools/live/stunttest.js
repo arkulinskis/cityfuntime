@@ -171,6 +171,21 @@ window.__stuntOut = []; window.__stuntDone = false;
       const q = W.randomWalkSpot(pp.x, pp.z, 10, 300, (x, z, sg) => W.borrowable(x, z, 25)), k = q && W.borrowable(q.x, q.z, 25);
       if (k) { const d = 9; W.teleport(k.x - k.uz * d, k.z + k.ux * d, 0); P.heading = P.moveYaw = Math.atan2(-(k.x - pp.x), -(k.z - pp.z)); P.speed = 8; inp.f = 1; let still = 0, worst = 0; for (let i = 0; i < 150; i++) { const x = pp.x, z = pp.z; sim(1); still = Math.hypot(pp.x - x, pp.z - z) < 0.02 ? still + 1 : 0; worst = Math.max(worst, still); }
         keys0(); ok(worst < 55, 'head-on into the side of a parked car: never stuck for long (at most ' + (worst / 30).toFixed(1) + ' s)'); } else info('no parked car near'); }
+    { // nose-on into a wall at speed: a crash (toxic round 3), and no praise for a drift that ends in one
+      let hit = null; const why = [0, 0, 0, 0]; for (let i = 0; i < 3000 && !hit; i++) { why[0]++; const q = W.randomWalkSpot(pp.x, pp.z, 10, 400, (x, z, sg) => sg.car && sg.w >= 7); if (!q) continue; why[1]++;
+        for (const e of [1, -1]) { const a = q.yaw + e * Math.PI / 2, fx = -Math.sin(a), fz = -Math.cos(a); let d = 0; while (d < 24 && !W.heightAt(q.x + fx * d, q.z + fz * d)) d += 0.25; if (d < 24) why[2]++; let free = d > 5 && d < 20 && !!W.buildingAt(q.x + fx * (d + 0.5), q.z + fz * (d + 0.5), 0.5); if (free) why[3]++; for (let k = 0; k < d && free; k++) if (W.propNear(q.x + fx * k, q.z + fz * k, 2.2, { cars: true })) free = false; if (free) { hit = { x: q.x, z: q.z, a }; break; } } }
+      if (hit) {
+        W.teleport(hit.x, hit.z, hit.a); sim(2); W.teleport(hit.x, hit.z, hit.a); P.heading = P.moveYaw = hit.a; P.speed = 28; inp.f = 1; G.rt.hitstop = 0;
+        const said = [], pop0 = W.pop, d1 = c('drifts'), old = W.onCarCrash; let crashed = 0; W.onCarCrash = function (v) { crashed = v; return old.apply(this, arguments); }; W.pop = function (x, y, z, t) { const f = pop0.apply(this, arguments); said.push([t, f]); return f; };
+        P.drift = { dir: 1, t: 1, ch: 1.2, tier: 1 }; inp.hold = true; let low = 0, stop = 0; for (let i = 0; i < 40; i++) { sim(1); if (P.drift) P.moveYaw = P.heading = hit.a; low = Math.min(low, P.speed); stop = Math.max(stop, G.rt.hitstop || 0); } inp.hold = false;
+        ok(crashed > D.TUNE.drive.crashV && low < -3 && stop > 0, 'into a wall at ' + Math.round(crashed * 3.6) + ' km/h: a short freeze, and it bounces back (' + low.toFixed(1) + ' m/s)');
+        ok(!said.some(q => D.STUNT.DRIFT.includes(q[0])) && c('drifts') === d1, 'no praise for a drift into a wall (' + said.map(q => q[0]).join(', ') + ')');
+        sim(60); ok(Math.abs(P.speed) > 3, 'and it drives on: ' + P.speed.toFixed(0) + ' m/s two seconds later'); keys0();
+        // praise that was already on the screen goes when the speed halves right after it
+        const q = W.randomWalkSpot(pp.x, pp.z, 10, 300, (x, z, sg) => sg.car && sg.w >= 7 && sg.L > 40); if (q) W.teleport(q.x, q.z, q.yaw); inp.f = 1; P.speed = 20; sim(20); said.length = 0; W.onDrift(1);
+        const f = (said.find(q => D.STUNT.DRIFT.includes(q[0])) || [])[1], v = P.speed; if (f) { P.speed = 0; inp.f = 0; sim(2); ok(f.t >= f.life, 'a full stop right after a drift takes the words back (' + v.toFixed(0) + ' m/s -> ' + P.speed.toFixed(0) + ')'); } else info('the drift words had no room on the screen: not checked');
+        W.pop = pop0; W.onCarCrash = old; keys0();
+      } else info('no free wall near: the crash was not checked (' + why.join(' ') + ')'); }
     { // nitro and the dashboard
       const q = W.randomWalkSpot(pp.x, pp.z, 5, 300, (x, z, sg) => sg.car && sg.w >= 7) || { x: pp.x, z: pp.z, yaw: 0 }; W.teleport(q.x, q.z, q.yaw); sim(2); const X = pp.x, Z = pp.z; P.nitro = 1; inp.f = 1; inp.sprint = true;
       for (let i = 0; i < 60; i++) { pp.x = X; pp.z = Z; sim(1); } const fast = P.speed, left = P.nitro, box = document.querySelector('[data-drive]');

@@ -139,12 +139,12 @@ function attach(G, api) {
   // (C.hit gets its name from cft-fun hitMonster). A move repeated is worth less each time (T.stale); a skill (a dodge, a parry,
   // an element, a shot, a throw, a stomp, anything not in BASIC) makes the others fresh again, a finisher a little. The points of
   // a combo or a knock-out follow the move that did it. Rank A and up also need some variety (T.variety). A hit you take costs a rank.
-  const mh = { pts: 0, chain: 0, t: 0, rank: 0, flow: 0, top: 0, safe: 0, stale: {}, kinds: new Set(), last: null }, CREDIT = D.TUNE.credit;
+  const mh = { pts: 0, chain: 0, t: 0, rank: 0, flow: 0, top: 0, safe: 0, raw: 0, earn: 0, show: 0, stale: {}, kinds: new Set(), last: null }, CREDIT = D.TUNE.credit;
   const BASIC = new Set(['bonk', 'fin', 'rush', 'smash', 'block', 'luck', 'air', 'hit']), PLAIN = new Set(['bonk', 'fin', 'rush', 'block', 'luck', 'air']);
   const FOLLOW = { hit: 1, combo: 1, kill: 1, bigKill: 1 };
   let staleT = -99;
   const mine = () => onStory() && G.state() === 'play' && F.mine() && F.active();   // only what you did (cft-fun.js F.mine)
-  function fresh() { mh.pts = mh.chain = mh.rank = mh.t = mh.flow = mh.top = 0; mh.stale = {}; mh.kinds.clear(); mh.last = null; }
+  function fresh() { mh.pts = mh.chain = mh.rank = mh.t = mh.flow = mh.top = mh.raw = mh.earn = mh.show = 0; mh.stale = {}; mh.kinds.clear(); mh.last = null; }
   function use(key) {   // -> how fresh this move is (1 = new, T.staleMin = worn out)
     const t = G.rt.t, L = mh.last;
     if (L && L.key === key && t - L.t < 0.12) { L.same++; return L.k; }   // one swing that hits three figments is one move
@@ -159,9 +159,10 @@ function attach(G, api) {
     }
     return k;
   }
-  function award(pts, k, follows) {   // follows: the points of a combo or a knock-out, not a move of their own
+  function award(pts, k, follows, worth) {   // follows: the points of a combo or a knock-out, not a move of their own; worth: how much of it pays (cft-fun F.worth)
     mh.chain++; mh.t = T.comboT; if (!follows) mh.flow += k;
-    mh.pts += Math.round(pts * k * (1 + Math.min(4, mh.flow * T.flow)));
+    const got = Math.round(pts * k * (1 + Math.min(4, mh.flow * T.flow)));
+    mh.pts += got; mh.raw += got; if (worth == null) mh.earn += got; else mh.show += got * worth;
     mh.held = false;
     for (const r in T.variety) if (mh.kinds.size < T.variety[r] && mh.pts >= CH.RANKS[r][0]) { mh.pts = CH.RANKS[r][0] - 1; mh.held = true; break; }
     let r = 0;
@@ -169,10 +170,11 @@ function attach(G, api) {
     if (r > mh.rank) { mh.rank = r; if (r > mh.top) { mh.top = r; rankUp(r); } }
     drawMeter(true);
   }
-  C.add = function (kind, mult) {
+  C.add = function (kind, mult, worth) {
     if (!mine()) return;
+    if (worth == null && W.ride().mode === 'drive' && !/ill$/.test(kind)) worth = F.worth('car ' + kind);   // a ring of fire, a bounce, a ball: in a car it is all show
     const L = mh.last, k = FOLLOW[kind] ? (L && G.rt.t - L.t < 0.6 ? L.k : kind === 'hit' ? use(kind) : 1) : use(kind);
-    award((CH.POINTS[kind] || 10) * (mult || 1), kind === 'kill' || kind === 'bigKill' ? Math.max(T.killMin, k) : k, FOLLOW[kind] && L && k === L.k);
+    award((CH.POINTS[kind] || 10) * (mult || 1), kind === 'kill' || kind === 'bigKill' ? Math.max(T.killMin, k) : k, FOLLOW[kind] && L && k === L.k, worth);
   };
   // a hit on a figment: o = {melee, sw (W.swingInfo), weak: its weakness}; w.auto = something that hits by itself (a burn, a turret, a pet)
   C.hit = function (w, o) {
@@ -203,16 +205,18 @@ function attach(G, api) {
     meter.classList.remove('up'); void meter.offsetWidth; meter.classList.add('up');
   }
   function bank() {
-    const pts = mh.pts, rk = mh.rank, R = CH.RANKS[rk];
+    const pts = mh.pts, rk = mh.rank, R = CH.RANKS[rk], raw = mh.raw || 1;
+    // what pays: the fight's share as ever; smashing and car stunts only what was new, and at most D.TUNE.pay.show* a time
+    const fight = pts * mh.earn / raw, show = pts * mh.show / raw, pay = Math.min(1, (mh.earn + mh.show) / raw), PAY = D.TUNE.pay;
     fresh();
     drawMeter(false);
     if (pts < 60) return;
     const c = st();
     if (pts > c.best) { c.best = pts; c.bestRank = R[1]; }
-    const cash = Math.round(Math.min(500, pts / 25) * (1 + G.level() * 0.05) * (1 + (T.sCash[rk] || 0)));
-    G.addMoney(cash, 'mayhem ' + R[1] + ' (' + pts.toLocaleString() + ' pts)');
-    G.addXp(Math.round(pts / 14), 'explore');
-    if (T.sLoot[rk] && G.rpg && !(G.dreaming && G.dreaming()) && Math.random() < T.sLoot[rk]) G.rpg.drop('style');   // S or better: something extra
+    const cash = Math.round((Math.min(500, fight / 25) + Math.min(PAY.showCash, show / 25)) * (1 + G.level() * 0.05) * (1 + (T.sCash[rk] || 0)));
+    if (cash > 0) G.addMoney(cash, 'mayhem ' + R[1] + ' (' + pts.toLocaleString() + ' pts)');
+    G.addXp(Math.round(fight / 14 + Math.min(PAY.showXp, show / 14)), 'explore');
+    if (T.sLoot[rk] && G.rpg && !(G.dreaming && G.dreaming()) && Math.random() < T.sLoot[rk] * pay) G.rpg.drop('style');   // S or better: something extra
     C.aura(Math.round(pts / 25), pts < 900);
     G.dirty();
   }
@@ -252,7 +256,7 @@ function attach(G, api) {
         case 'dodge': C.add(o.lucky ? 'luck' : 'dodge'); break;
         case 'block': C.add('block'); break;
         case 'combo': C.add('combo'); break;
-        case 'smash': C.add(o.wreck ? 'wreck' : 'smash'); break;
+        case 'smash': C.add(o.wreck ? 'wreck' : 'smash', 1, o.worth); break;
         case 'mission': C.aura(CH.AURA.mission); break;
         case 'level': C.aura(CH.AURA.level); break;
         default: break;

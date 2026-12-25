@@ -47,7 +47,7 @@ All members live on the object `C` returned by `attach`.
 | `C.fire` | `(w) → bool` | fire a projectile weapon (`w.ranged === 'proj'`); false when driving | cft-fun.js `F.attack` (two branches); wrapped by cft-wild.js `airAim` | L276 |
 | `C.meleeHit` | `(p, f, w) → bool` | a melee swing that hit no figment: piñata, ball (kick), event balloon, tube man | cft-fun.js `F.attack` | L956 |
 | `C.rangedAI` | `(m, d, dt) → number \| false` | movement + aim for a figment with `def.ranged`; returns a speed when it handled the figment, `false` = let melee chase run, `0` while aiming | cft-fun.js `updateMonsters` | L451 |
-| `C.add` | `(kind, mult?)` | add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on, state is `play` and it was the player's doing (`F.mine`, `F.active` in cft-fun.js) | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
+| `C.add` | `(kind, mult?, worth?)` | (worth 0..1 = how much of it pays: smashing and car stunts pass cft-fun `F.worth`; the points and the rank ignore it) add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on, state is `play` and it was the player's doing (`F.mine`, `F.active` in cft-fun.js) | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
 | `C.aura` | `(n, quietly?)` | change aura; positive also bumps counter `aura` | internally | L127 |
 | `C.bank` | `()` | cash in the meter now | chaostest.js | L172 |
 | `C.reset` `C.clearToys` | `()` | rank, shots, splats gone, nothing paid (waking up, blacking out); the toys gone (waking up) | cft-camp `cleanDream`, cft-fun `die` | |
@@ -151,7 +151,8 @@ sky 520 m, hoops 260 m).
 
 `C.add(kind)` (~L139): `pts += round(POINTS[kind] × mult × (1 + min(4, chain × 0.1)))`, `chain++`, timer reset to
 `T.comboT`; a rank up calls `rankUp` (word, sound, confetti, counters, aura for S / SSS). When the timer runs out `bank`
-(~L159): nothing under 60 points; otherwise money `min(500, pts / 25) × (1 + level × 0.05)`, XP `pts / 14` (source
+(~L159): nothing under 60 points; otherwise money `(min(500, fight / 25) + min(D.TUNE.pay.showCash, show / 25)) × (1 + level × 0.05)`, XP `fight / 14 + min(showXp, show / 14)`,
+where `fight` is the fight's share of the points and `show` what smashing and stunts still pay (source
 `'explore'`), aura `pts / 25` (quiet under 900), records `best`/`bestRank`. Blacking out (`F.dying`) wipes the meter and
 costs `AURA.blackout`.
 

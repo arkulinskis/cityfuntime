@@ -347,7 +347,7 @@
       if (req.partner) reqs.push('💘 Be in a relationship');
       if (req.stat) Object.keys(req.stat).forEach(function (k) { reqs.push('📊 ' + k + ' ' + req.stat[k]); });
       if (!save) reqs.unshift('🎮 Start a game: press Play and move in');
-      var r = M.reward || {}, out = [];
+      var r = G.payOf(save, M.reward), out = [];
       if (r.money) out.push({ text: '💵 ' + money(r.money), tone: 'gold' });
       if (r.xp) out.push({ text: '⭐ ' + G.xpPay(save, r.xp) + ' XP', tone: 'grape' });
       Object.keys(r.stats || {}).forEach(function (k) { var x = D.STATS.filter(function (y) { return y.id === k; })[0] || { e: '📊', name: k }; out.push({ text: x.e + ' +' + r.stats[k] + ' ' + x.name, tone: '' }); });

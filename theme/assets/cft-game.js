@@ -212,6 +212,7 @@ function mount(root, opts) {
     boing: () => tone([[262, 0, 0.1], [392, 0.07, 0.1], [587, 0.14, 0.25]], 'sine', 0.14),
     slide: () => tone([[880, 0, 0.12], [660, 0.08, 0.12], [440, 0.16, 0.25]], 'sine', 0.1),
     low: k => tone([[k > 2 ? 110 : 82, 0, k > 2 ? 0.35 : 0.9]], 'triangle', 0.06 + 0.03 * k),   // the snail's one note (cft-story.js)
+    bump: k => { soft(0.3, 260, 0.2 + 0.12 * k, 0.4, 0.8); tone([[92, 0, 0.16], [58, 0.05, 0.24]], 'triangle', 0.16); tone([[620, 0.02, 0.05], [410, 0.07, 0.08]], 'square', 0.025); },   // a car into a wall: thump and a tinny rattle
     alarm: () => tone([[880, 0, 0.14], [660, 0.16, 0.14], [880, 0.32, 0.14], [660, 0.48, 0.14]], 'square', 0.05),
   };
 
@@ -250,7 +251,7 @@ function mount(root, opts) {
     const ride = save.equip.ride;
     if (!ride) for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.speed) m += it.speed; }  // shoes, a fitness band
     else if (isFriend('kai')) m += 0.05;
-    if (save.energy <= 0 && !ride) m *= 0.8;
+    if (rt.spent && !ride) m *= 0.8;
     if (G.fun) m *= G.fun.speedMul();
     if (G.rpg) m *= 1 + G.rpg.bonus('speed');
     if (G.hero) m *= G.hero.speedMul();  // main character mode
@@ -351,7 +352,9 @@ function mount(root, opts) {
   G.giveGear = giveGear;
   G.addSticker = addSticker; G.giveSticker = giveSticker; G.addMoney = addMoney; G.addXp = addXp; G.addStat = addStat; G.addHappy = addHappy; G.addEnergy = addEnergy;
   G.addRel = addRel; G.giveItem = giveItem; G.makeFriend = makeFriend; G.has = has; G.owned = owned; G.isFriend = isFriend; G.setDone = setDone;
+  G.payOf = r => D.calc.pay(r || {}, G.level());   // the ONE answer to "what does this mission or job pay?": every offer shows it, applyReward pays it (D.TUNE.pay)
   function applyReward(r, title) {
+    r = G.payOf(r);
     const parts = [];
     if (r.money) { addMoney(r.money); parts.push('💵 ' + fmt$(r.money)); }
     if (r.xp) parts.push('⭐ ' + addXp(r.xp, 'quest') + ' XP');
@@ -1783,7 +1786,7 @@ function mount(root, opts) {
   }
   G.talkTo = talkTo;
   function rewardLine(r) {
-    const parts = [];
+    r = G.payOf(r); const parts = [];
     if (r.money) parts.push(fmt$(r.money));
     if (r.xp) parts.push(G.xpPay(r.xp, 'quest') + ' XP');
     for (const k of Object.keys(r.stats || {})) parts.push(D.STATS.find(s => s.id === k).e);
@@ -2484,7 +2487,7 @@ function mount(root, opts) {
       save.jobs = { day: save.day, list: [] };
       const lv = G.level();
       const pool = D.JOBS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-      save.jobs.list = pool.map((j, i) => ({ i, t: j.t, e: j.e, steps: j.steps, pay: Math.round(rnd(j.pay[0], j.pay[1]) * (1 + lv * 0.15)), taken: false }));
+      save.jobs.list = pool.map((j, i) => ({ i, t: j.t, e: j.e, steps: j.steps, pay: Math.round(rnd(j.pay[0], j.pay[1]) * (1 + lv * 0.15))   /* + D.TUNE.pay: show G.payOf */, taken: false }));
     }
     return save.jobs.list;
   };
@@ -2882,10 +2885,13 @@ function mount(root, opts) {
       accrue(dt);
       if (save.clock >= 24) newDay();
       const running = W.player.running && !save.equip.ride;
-      save.energy = clamp(save.energy - (running ? 0.85 * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : 0.035) * dt, 0, G.maxEnergy());
-      W.noRun = save.energy <= 0 && !save.equip.ride;
-      if (save.energy <= 0 && !rt.tiredNote) { rt.tiredNote = 1; U.toast('😮‍💨 Out of energy! Grab a coffee ☕ or something to eat.'); }
-      if (save.energy > 10) rt.tiredNote = 0;
+      const E = D.TUNE.energy, full = G.maxEnergy(), you = W.player;
+      save.energy = clamp(save.energy - (running ? E.run * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : E.idle) * dt, 0, full);
+      rt.restT = running || you.climb || you.dodge || W.blocking || (W.swinging && W.swinging()) ? 0 : (rt.restT || 0) + dt;   // a breather: the first part comes back by itself
+      if (rt.restT > E.wait && save.energy < full * E.upTo) save.energy = Math.min(full * E.upTo, save.energy + full * E.upTo / E.secs * dt);
+      if (save.energy <= 0) rt.spent = true; else if (save.energy >= full * E.again) rt.spent = false;
+      W.noRun = !!rt.spent && !save.equip.ride;
+      if (rt.spent && !(rt.t - rt.tiredNote < 240)) { rt.tiredNote = rt.t; U.toast('😮‍💨 Out of breath! Walk a few seconds and it comes back. Coffee ☕ and food fill the whole bar.'); }
       const target = G.happyTarget();
       save.happy += clamp(target - save.happy, -1, 1) * dt / 40;
       W.speedMul = speedMul();
@@ -3155,5 +3161,6 @@ function mount(root, opts) {
 
 // the same on the Quests pages: what a mission pays (G.xpPay while a game runs, else the plain rate)
 const xpPay = (s, n) => (window.__cft && window.__cft.xpPay ? window.__cft.xpPay(n, 'quest') : Math.round(n * D.TUNE.player.xpGain * (1 + (((s && s.stats) || {}).smarts || 0) * 0.01)));
-window.CFTGame = { xpPay, mount, newSave, migrate, summary, missionBoard, levelOf, xpAt, reqMet, STICKERS, MISSION, BIZ, CREW, fmt$ };
+const payOf = (s, r) => D.calc.pay(r || {}, levelOf((s && s.xp) || 0));
+window.CFTGame = { xpPay, payOf, mount, newSave, migrate, summary, missionBoard, levelOf, xpAt, reqMet, STICKERS, MISSION, BIZ, CREW, fmt$ };
 })();
