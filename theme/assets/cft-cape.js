@@ -79,6 +79,7 @@ function create(THREE, o) {
   const outer = new THREE.Mesh(geo, cloth(false)), inner = new THREE.Mesh(geo, cloth(true));
   const sleeveMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); sleeveMat.color = U.uCol.value;
   const sleeves = new THREE.Mesh(tgeo, sleeveMat);
+  if (o.gfx) { o.gfx.rim(outer.material, true); o.gfx.rim(inner.material, true); o.gfx.rim(sleeveMat); }   // the sun shines through the open cloth (cft-gfx RIM, 2026-12-25)
   const group = new THREE.Group(); group.add(outer, inner, sleeves);
   for (const m of [outer, inner, sleeves]) { m.frustumCulled = false; m.receiveShadow = false; }
   outer.castShadow = true; group.visible = false; o.scene.add(group);

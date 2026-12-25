@@ -144,7 +144,7 @@ function create(THREE, o) {
     const px = (o.size ? o.size() : 900) / (2 * Math.tan(camera.fov * Math.PI / 360));
     const dry = 1 - Math.min(1, e.rain * 1.6), day = 1 - e.night;
     mm.uniforms.t.value = time % 2000; mm.uniforms.px.value = px; mm.uniforms.sun.value.copy(e.sunDir); mm.uniforms.sunK.value = day;
-    state.motes = mm.uniforms.amt.value = dry * (0.55 + 0.45 * day); motes.visible = state.motes > 0.02;
+    state.motes = mm.uniforms.amt.value = dry * (0.55 + 0.45 * day); motes.visible = state.mist !== false && state.motes > 0.02;
     state.haze = e.haze;
     // banks: the slots live in a wrapped square round you; a slot that wrapped asks for its ground again
     const wx = time * 0.55, wz = time * 0.3;
@@ -157,7 +157,7 @@ function create(THREE, o) {
     fpA.needsUpdate = true;
     _col.copy(e.fog).lerp(WHITE, 0.07 + 0.38 * day);
     fm.uniforms.col.value.copy(_col); fm.uniforms.t.value = time % 2000;
-    state.banks = fm.uniforms.amt.value = Math.min(0.5 + 0.3 * e.night, 0.04 + e.haze * 1.05); banks.visible = state.banks > 0.02;
+    state.banks = fm.uniforms.amt.value = Math.min(0.5 + 0.3 * e.night, 0.04 + e.haze * 1.05); banks.visible = state.mist !== false && state.banks > 0.02;
     // puffs
     km.uniforms.px.value = px; km.uniforms.light.value = 0.26 + 0.74 * day;
     let live = 0;

@@ -48,12 +48,18 @@ try {
       if (!/JQMIGRATE|Message not recognised|Service Worker/.test(text)) say(`[console.${m.params.type}] ${text}`);
     } else if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails; say(`[EXCEPTION] ${d.exception?.description || d.text}`);
+      if (process.env.CFT_FAILFAST) { chrome.kill(); process.exit(1); }   // stop at the first crash instead of waiting out every timeout
     } else if (m.method === 'Log.entryAdded') {
       const e = m.params.entry; if (e.level === 'error') say(`[log.${e.level}] ${e.text} ${e.url || ''}`);
     }
   });
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
   if (process.env.CFT_NARROW) { const [w, h] = process.env.CFT_NARROW.split(',').map(Number); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); }   // a real window is never narrower than 500 px: CFT_NARROW=390,844 is
+  // env CFT_PHONE=1: a touch phone (coarse pointer); CFT_PHONE=crashed: the same, and its last start never got through
+  if (process.env.CFT_PHONE) {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    if (process.env.CFT_PHONE === 'crashed') await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('cityfuntime.gfxboot', '1'); } catch (e) {}" });
+  }
   await send('Page.navigate', { url });
   for (const st of steps) {
     if (st.cpu) await send('Emulation.setCPUThrottlingRate', { rate: st.cpu });

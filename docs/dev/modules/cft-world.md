@@ -590,6 +590,7 @@ The user's reference was a photoreal rainy evening. High and Medium quality only
 - **Street furniture**: ten everyday decor kinds (bags, bikes, news, aframe, meter, bollards, barrier, boxplanter, crates,
   cabinet) exist only when `GFX` is on. `PAVE_MIX` = weights, `PAVE_AT` = distance behind the kerb. `loadProps` swaps the
   Blender shapes from `props.glb` into `PROP` / `DECOR`; the boxes are stand-ins. `bevelBox` rounds the coded decor.
+- **Switches** (2026-12-25): `FX_LIST` / `FXO` / `W.fxOn(key)`, one per effect, default on; `W.decal({...})` leaves a mark; `restTick` lowers only the sharpness while the default is untouched.
 - **Quality**: `quality: 'medium'` = high without mirror reflections, fewer drops, 1:1 pixels. `?gfx=low|medium|high` in the
   address tries a level without saving it.
 

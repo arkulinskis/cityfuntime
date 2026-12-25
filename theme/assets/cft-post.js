@@ -9,7 +9,7 @@
         when the target has no MSAA)
    const P = CFTPost.create(renderer, {low})   P.setSize(w, h) / P.render(scene, camera) / P.set({...}) / P.dispose()
    P.params: exposure, ao (strength 0-1), aoR (metres), bloom (strength), thr (bloom threshold), sat, con, warm, vig.
-   P.level: 3 = everything, 2 = no reflections, 1 = no AO either, 0 = off (the world renders straight to the screen). P.adapt(dt) lowers the level
+   P.level: 1 or more = on (P.on says which effects), 0 = off (the world renders straight to the screen). P.adapt(dt) lowers the level
    when frames are slow for a few seconds (and never raises it again in this session). */
 (function () {
 'use strict';
@@ -177,6 +177,54 @@ void main() {
   gl_FragColor = vec4(vec3(s / 7.0), 1.0);
 }`;
 
+// Projected marks (2026-12-25): paint, scorch, wet splashes and stickers. Each is a box in the world; every pixel already
+// drawn inside it is painted along the box's axis, so a mark bends over kerbs, bins, sills and steps like a real one.
+// They go into their own picture; the composite lays it over the scene with the light that is already there.
+const DECAL_VS = `
+attribute vec4 iP, iN, iC; attribute vec2 iK;
+varying vec3 vO, vN, vT, vB; varying vec4 vC; varying vec3 vS;
+void main() {
+  vN = normalize(iN.xyz); vT = normalize(cross(abs(vN.y) > 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), vN)); vB = cross(vN, vT);
+  vO = iP.xyz; vC = iC; vS = vec3(iP.w, iN.w, iK.x + iK.y * 0.999);
+  gl_Position = projectionMatrix * viewMatrix * vec4(iP.xyz + (vT * position.x + vB * position.y) * iP.w + vN * position.z * iN.w, 1.0);
+}`;
+const DECAL_FS = `
+precision highp float;
+varying vec3 vO, vN, vT, vB; varying vec4 vC; varying vec3 vS;
+uniform sampler2D tDepth; uniform vec2 res; uniform mat4 projInv, camW;
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / res; float d = texture2D(tDepth, uv).x;
+  vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vec3 w = (camW * vec4(v.xyz / v.w, 1.0)).xyz;
+  vec3 g = cross(dFdx(w), dFdy(w)); g /= max(length(g), 1e-9);
+  if (dot(g, camW[3].xyz - w) < 0.0) g = -g;
+  vec3 r = w - vO; vec2 p = vec2(dot(r, vT), dot(r, vB)) / vS.x; float z = abs(dot(r, vN)) / vS.y;
+  if (d >= 0.99999 || z > 1.0 || max(abs(p.x), abs(p.y)) > 1.0) discard;
+  float kind = floor(vS.z), sd = fract(vS.z) * 91.7, a = 0.0, L = length(p); vec3 col = vC.rgb;
+  if (kind < 0.5) {                                  // scorch: soot with a ragged edge, ash in the middle
+    float n = vn(p * 3.1 + sd) * 0.6 + vn(p * 8.3 + sd) * 0.4;
+    a = (1.0 - smoothstep(0.35, 0.95, L + (n - 0.5) * 0.7)) * 0.9; col = mix(col, vec3(0.32, 0.3, 0.28), smoothstep(0.55, 0.8, n) * 0.5 * (1.0 - L));
+  } else if (kind < 2.5) {                           // 1 paint, 2 water: a blob with arms, and drops thrown out round it
+    float an = atan(p.y, p.x), arm = pow(vn(vec2(an * 2.6 + sd, sd)) * 0.55 + vn(vec2(-an * 5.2 + sd, sd + 4.0)) * 0.45, 2.0);
+    float e = 0.36 + 0.62 * arm * smoothstep(3.14159, 2.7, abs(an)) + 0.05 * vn(p * 9.0 + sd);
+    a = 1.0 - smoothstep(e - 0.03, e, L);
+    vec2 c = floor(p * 6.0 + sd), f = fract(p * 6.0 + sd) - 0.5; float h = h21(c);
+    a = max(a, step(0.72, h) * (1.0 - smoothstep(0.1 + 0.25 * fract(h * 7.0), 0.14 + 0.25 * fract(h * 7.0), length(f))) * (1.0 - smoothstep(0.7, 0.95, L)));
+    if (kind < 1.5) col *= 0.86 + 0.3 * smoothstep(e - 0.16, e - 0.04, L) + 0.12 * vn(p * 5.0 + sd); else a *= 0.5;
+  } else {                                           // 3 a sticker: white edge, a star / heart / smile inside
+    float big = 1.0 - smoothstep(0.93, 0.96, L), in_ = 1.0 - smoothstep(0.8, 0.83, L), k = fract(vS.z) * 3.0, s;
+    if (k < 1.0) { float an = atan(p.x, p.y); s = 1.0 - smoothstep(0.0, 0.05, L - mix(0.28, 0.62, abs(fract(an / 1.25664 + 0.5) - 0.5) < 0.5 ? 1.0 - 2.0 * abs(fract(an / 1.25664 + 0.5) - 0.5) : 0.0)); }
+    else if (k < 2.0) { vec2 q = vec2(abs(p.x), p.y + 0.12) * 1.75; float hh = q.y - sqrt(q.x) * 0.72; s = 1.0 - smoothstep(0.78, 0.86, sqrt(q.x * q.x + hh * hh)); }
+    else { s = max(1.0 - smoothstep(0.09, 0.12, length(vec2(abs(p.x) - 0.27, p.y - 0.2))), (1.0 - smoothstep(0.05, 0.08, abs(L - 0.48))) * step(p.y, -0.08)); }
+    col = mix(vec3(0.96), mix(col, k < 2.0 ? vec3(1.0) : vec3(0.1, 0.08, 0.2), s), in_); col *= 0.9 + 0.12 * vn(p * 7.0 + sd);
+    a = big * (0.94 - 0.5 * smoothstep(0.62, 0.8, vn(p * 3.0 + sd)));      // worn through in places
+  }
+  a *= vC.a * smoothstep(0.12, 0.4, dot(g, vN)) * (1.0 - smoothstep(0.75, 1.0, z)) * (1.0 - smoothstep(48.0, 68.0, length(camW[3].xyz - w)));
+  gl_FragColor = vec4(col * a, a);
+}`;
+
 const BRIGHT_FS = `
 precision highp float;
 varying vec2 vUv;
@@ -217,7 +265,7 @@ void main() {
 const COMP_FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tColor, tAO, tBloom, tRefl, tRay;
+uniform sampler2D tColor, tAO, tBloom, tRefl, tRay, tDecal; uniform float useDecal, decalAmb;
 uniform vec3 rayC, shT, hiT; uniform float useRay, grade;
 uniform vec2 px, rpx;
 uniform float useRefl, reflK;
@@ -240,6 +288,7 @@ vec3 fxaaColor(vec2 uv) {
 }
 void main() {
   vec3 c = fxaa > 0.5 ? fxaaColor(vUv) : fetch(vUv);
+  if (useDecal > 0.5) { vec4 d = texture2D(tDecal, vUv); c = c * (1.0 - d.a) + d.rgb * (decalAmb * (0.5 + 0.75 * min(luma(c), 1.0))); }
   if (useAO > 0.5) { float ao = mix(1.0, texture2D(tAO, vUv).x, aoK); c *= ao + (1.0 - ao) * ao * vec3(0.05, 0.05, 0.16); }   // shade in a corner is a little blue, not black
   c += texture2D(tBloom, vUv).rgb * bloomK;
   // the scene is drawn in display (gamma) colours: go linear, expose, filmic curve, back
@@ -278,9 +327,11 @@ function create(renderer, opts) {
   const halfOK = gl2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
   const P = {
     level: 3,
-    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 0 }   /* refl 0 = no mirror reflections since 2026-12-24 (speed; set it back to 1.15 for the old look) */,
+    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 1.15 },
     // the look round (2026-12-24): fxq 3 = all, 2 = no god rays + half the AO samples, 1 = the grade only, 0 = the plain picture
     // (cft-world fxTick copies PERF.fxq here). sun = {dir (world), col [linear], k 0..1}; shT / hiT = split-tone colours of the hour
+    // on = the switches of the graphics panel (2026-12-25, cft-world FX_LIST): each off one skips its pass
+    on: { ao: true, rays: true, mirror: true, decals: true, grade: true }, decals: [], decalAmb: 1,
     fxq: 3, sun: { dir: new THREE.Vector3(0, 1, 0), col: [1, 0.8, 0.5], k: 0 }, shT: [0, 0, 0], hiT: [0, 0, 0],
     info: null,
   };
@@ -297,6 +348,7 @@ function create(renderer, opts) {
   const rtU = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
 
   const rtRay = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, Object.assign({ type: bloomType }, lin)));
+  const rtDecal = new THREE.WebGLRenderTarget(1, 1, lin);
   const quadScene = new THREE.Scene(), quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
   quad.frustumCulled = false;
@@ -310,7 +362,26 @@ function create(renderer, opts) {
   const brightMat = mat(BRIGHT_FS, { tColor: { value: rtScene.texture }, px: { value: new THREE.Vector2() }, thr: { value: 0.8 } });
   const downMat = mat(DOWN_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
   const upMat = mat(UP_FS, { tSrc: { value: null }, tBase: { value: null }, px: { value: new THREE.Vector2() } });
-  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 }, tRay: { value: rtRay[1].texture }, rayC: { value: new THREE.Vector3() }, useRay: { value: 0 }, shT: { value: new THREE.Vector3() }, hiT: { value: new THREE.Vector3() }, grade: { value: 1 } });
+  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 }, tRay: { value: rtRay[1].texture }, rayC: { value: new THREE.Vector3() }, useRay: { value: 0 }, tDecal: { value: rtDecal.texture }, useDecal: { value: 0 }, decalAmb: { value: 1 }, shT: { value: new THREE.Vector3() }, hiT: { value: new THREE.Vector3() }, grade: { value: 1 } });
+  // the marks, all in one draw: P.decals = [{x, y, z, nx, ny, nz, size, depth, r, g, b, a, kind, seed}]
+  const DN = 96, dGeo = new THREE.InstancedBufferGeometry(), dAt = {}, dBox = new THREE.BoxGeometry(2, 2, 2);
+  dGeo.setIndex(dBox.index); dGeo.setAttribute('position', dBox.attributes.position);
+  for (const [n, s] of [['iP', 4], ['iN', 4], ['iC', 4], ['iK', 2]]) { dAt[n] = new THREE.InstancedBufferAttribute(new Float32Array(DN * s), s).setUsage(THREE.DynamicDrawUsage); dGeo.setAttribute(n, dAt[n]); }
+  const dMat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: DECAL_FS, uniforms: { tDepth: { value: depthTex }, res: { value: new THREE.Vector2() }, projInv: { value: new THREE.Matrix4() }, camW: { value: new THREE.Matrix4() } },
+    side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  dMat.extensions.derivatives = true;
+  const dMesh = new THREE.Mesh(dGeo, dMat), dScene = new THREE.Scene(); dMesh.frustumCulled = false; dScene.add(dMesh);
+  const _cc = new THREE.Color();
+  function drawDecals(camera) {
+    const n = Math.min(DN, P.decals.length);
+    for (let i = 0; i < n; i++) { const q = P.decals[i]; dAt.iP.setXYZW(i, q.x, q.y, q.z, q.size); dAt.iN.setXYZW(i, q.nx, q.ny, q.nz, q.depth); dAt.iC.setXYZW(i, q.r, q.g, q.b, q.a); dAt.iK.setXY(i, q.kind, q.seed); }
+    for (const k in dAt) dAt[k].needsUpdate = true;
+    dGeo.instanceCount = n;
+    if (rtDecal.width !== W || rtDecal.height !== H) rtDecal.setSize(W, H);
+    dMat.uniforms.res.value.set(W, H); dMat.uniforms.projInv.value.copy(camera.projectionMatrixInverse); dMat.uniforms.camW.value.copy(camera.matrixWorld);
+    renderer.getClearColor(_cc); const ca = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rtDecal); renderer.clear(); renderer.render(dScene, camera); renderer.setClearColor(_cc, ca);
+  }
   const _sv = new THREE.Vector3();
 
   function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
@@ -337,7 +408,7 @@ function create(renderer, opts) {
     renderer.setRenderTarget(rtScene);
     renderer.render(scene, camera);
     P.info = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
-    const useAO = P.level >= 2 && p.ao > 0.01;
+    const useAO = P.level >= 1 && P.on.ao && p.ao > 0.01;
     if (useAO) {
       const u = aoMat.uniforms;
       u.res.value.set(rtAO.width, rtAO.height);
@@ -349,7 +420,9 @@ function create(renderer, opts) {
       blurMat.uniforms.tAO.value = rtAO.texture; blurMat.uniforms.dir.value.set(1.6 / rtAO.width, 0); pass(blurMat, rtAO2);
       blurMat.uniforms.tAO.value = rtAO2.texture; blurMat.uniforms.dir.value.set(0, 1.6 / rtAO.height); pass(blurMat, rtAO);
     }
-    const useRefl = P.level >= 3 && p.refl > 0.01 && P.wet !== 0;
+    const useDecal = P.on.decals && (P.decals.length > 0 || P.warm);
+    if (useDecal) drawDecals(camera);
+    const useRefl = P.on.mirror && p.refl > 0.01;
     if (useRefl) {
       const u = ssrMat.uniforms;
       u.proj.value = camera.projectionMatrix; u.projInv.value = camera.projectionMatrixInverse; u.camW.value = camera.matrixWorld;
@@ -358,7 +431,7 @@ function create(renderer, opts) {
     }
     // god rays: only while the sun is on the screen or not far outside it
     let rayK = 0;
-    if (P.fxq >= 3 && P.sun.k > 0.01) {
+    if (P.on.rays && P.sun.k > 0.01) {
       _sv.copy(P.sun.dir).transformDirection(camera.matrixWorldInverse);
       if (_sv.z < -0.05) {
         const e = camera.projectionMatrix.elements, sx = e[0] * _sv.x / -_sv.z * 0.5 + 0.5, sy = e[5] * _sv.y / -_sv.z * 0.5 + 0.5;
@@ -385,7 +458,7 @@ function create(renderer, opts) {
     }
     const c = compMat.uniforms;
     c.px.value.set(1 / W, 1 / H);
-    c.useRay.value = rayK > 0.01 ? 1 : 0; c.rayC.value.fromArray(P.sun.col).multiplyScalar(rayK); c.grade.value = P.fxq >= 1 ? 1 : 0; c.shT.value.fromArray(P.shT); c.hiT.value.fromArray(P.hiT);
+    c.useRay.value = rayK > 0.01 ? 1 : 0; c.rayC.value.fromArray(P.sun.col).multiplyScalar(rayK); c.grade.value = P.on.grade ? 1 : 0; c.useDecal.value = useDecal ? 1 : 0; c.decalAmb.value = P.decalAmb; c.shT.value.fromArray(P.shT); c.hiT.value.fromArray(P.hiT);
     c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = useBloom ? p.bloom : 0; c.fxaa.value = rtScene.samples ? 0 : 1; c.exposure.value = p.exposure;
     c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
@@ -404,8 +477,8 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
-    [rtScene, rtAO, rtAO2, rtR].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
-    [ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
+    [rtScene, rtAO, rtAO2, rtR, rtDecal].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
+    [dGeo, dBox, dMat, ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();
   };
   return P;

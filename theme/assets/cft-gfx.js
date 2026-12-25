@@ -27,7 +27,7 @@ float gfbm(vec2 p) { return gn2(p) * 0.55 + gn2(p * 2.07 + 13.1) * 0.3 + gn2(p *
 
 // ------------------------------------------------------------------ facades
 const WALL_HEAD = NOISE + `
-uniform float uNight, uDay, uDbg, uTime, uFx;
+uniform float uNight, uDay, uDbg, uTime, uFx, uRoom;
 uniform vec3 uSkyTop, uSkyLow;
 varying vec3 vWA; varying vec3 vWP; varying vec3 vWN; varying vec2 vFU;
 uniform highp sampler2DArray wallTex; uniform highp sampler2DArray wallNrm; uniform float wOn; uniform vec3 wMean[6]; uniform float wScale[6];
@@ -74,6 +74,7 @@ float wallH(int st, vec2 m, out float vr) {
 // the fake room behind a window: p = point on the glass (metres from the opening's bottom-left), sz = opening size,
 // d = view ray in tangent space (into the wall: d.z < 0)
 vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop) {
+  if (uRoom < 0.5) return vec3(0.17, 0.19, 0.22) * uDay + vec3(1.0, 0.76, 0.46) * lit * (shop > 0.5 ? 0.75 : 0.6);   // rooms switched off: plain dark or lit glass
   float pad = shop > 0.5 ? 0.3 : 0.9;
   float x0 = -pad, x1 = sz.x + pad, y0 = -sill, y1 = FH - 0.35 - sill, D = shop > 0.5 ? 6.0 : 3.2 + 2.2 * gh21(vec2(seed, 2.0));
   d.z = min(d.z, -0.02);
@@ -426,6 +427,35 @@ void roofSurface(vec3 base) {
 }
 `;
 
+// ------------------------------------------------------------------ fire (2026-12-25)
+// The reel's advice: fire has to give light and never sit still. One quad that turns to the camera; noise climbing through a
+// flame shape, dark red at the edge to white-hot in the middle, brighter than white so the bloom catches it, embers on top.
+const FLAME_VS = `
+uniform float uTime; varying vec2 vF; varying float vSd;
+void main() {
+  vec3 o = modelMatrix[3].xyz; float sx = length(modelMatrix[0].xyz), sy = length(modelMatrix[1].xyz);
+  vec3 to = cameraPosition - o; vec3 rt = normalize(vec3(to.z, 0.0, -to.x) + vec3(1e-4, 0.0, 0.0));
+  vF = vec2(position.x, position.y); vSd = fract(o.x * 0.713 + o.z * 0.377) * 40.0;
+  vec3 w = o + rt * position.x * 1.15 * sx + vec3(0.0, (position.y * 2.9 - 0.12) * sy, 0.0) + normalize(vec3(to.x, 0.0, to.z) + 1e-4) * 0.25 * sx;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}`;
+const FLAME_FS = NOISE + `
+uniform float uTime; varying vec2 vF; varying float vSd;
+void main() {
+  float t = uTime, x = vF.x, y = vF.y;
+  float n = gfbm(vec2(x * 1.7 + vSd, y * 2.1 - t * 1.7)), n2 = gfbm(vec2(x * 4.2 - vSd, y * 4.6 - t * 3.1));
+  x += (n - 0.5) * 1.1 * y + 0.12 * y * sin(t * 2.3 + vSd);
+  float wd = 0.72 * pow(max(1.0 - y, 0.0), 0.75) * (0.55 + 0.45 * smoothstep(0.0, 0.18, y)) + 0.02;
+  float f = 1.0 - abs(x) / wd + (n2 - 0.5) * 1.5 - y * 0.45;
+  float a = smoothstep(0.02, 0.32, f) * smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.82, 1.0, y));
+  float T = clamp(f * (1.15 - 0.75 * y), 0.0, 1.0);
+  vec3 c = mix(vec3(0.75, 0.07, 0.01), vec3(1.25, 0.42, 0.05), smoothstep(0.03, 0.35, T));
+  c = mix(c, vec3(1.75, 1.05, 0.28), smoothstep(0.3, 0.68, T)); c = mix(c, vec3(2.3, 1.95, 1.2), smoothstep(0.68, 1.0, T));
+  vec2 e = vec2(vF.x * 7.0 + sin(y * 9.0 + t * 2.0 + vSd) * 0.7, y * 7.0 - t * 2.6), ei = floor(e); float h = gh21(ei + vSd);
+  float em = step(0.86, h) * (1.0 - smoothstep(0.03, 0.1, length(fract(e) - 0.5))) * smoothstep(0.2, 0.45, y) * (1.0 - smoothstep(0.7, 1.0, y)) * step(abs(vF.x), 0.75);
+  gl_FragColor = vec4(c * a * 0.95 + vec3(2.2, 0.9, 0.2) * em, max(a * 0.86, em));
+}`;
+
 // ------------------------------------------------------------------ surface classes for merged models
 const PBR_HEAD = NOISE + `
 varying float vMK; varying vec3 vLP; varying vec3 vLN;
@@ -457,7 +487,7 @@ const LAMPS = 16, LIN_K = '1.55';
 const CFT_PARS = `
 #define CFT_LIN
 uniform vec4 cftLamp[${LAMPS}]; uniform vec4 cftLampC[${LAMPS}]; uniform vec4 cftEnv;
-uniform vec4 cftSun, cftSunC, cftHaze, cftHzC;   // the look round (2026-12-24), filled by cft-world fxTick: see X.sun4 below
+uniform vec4 cftFx; uniform vec4 cftSun, cftSunC, cftHaze, cftHzC;   // the look round (2026-12-24), filled by cft-world fxTick: see X.sun4 below
 float cftKeep = 0.0; vec3 cftWarm = vec3(0.0);
 vec3 cftToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 vec3 cftLightLin(vec3 c) { return cftToLin(c * 0.31830989) * 3.14159265; }   // three multiplies light colours by PI
@@ -514,7 +544,7 @@ const RIM = `#ifndef CFT_RIMW
 #ifdef CFT_SSS
 	{
 		vec3 rW = -(vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz; float bl = max(dot(rW, cftSun.xyz), 0.0);
-		outgoingLight += diffuseColor.rgb * cftSunC.rgb * (bl * bl * bl * cftSun.w * 0.9);
+		outgoingLight += diffuseColor.rgb * cftSunC.rgb * (bl * bl * bl * cftSun.w * 1.2 * cftFx.x);
 	}
 #endif
 `;
@@ -548,11 +578,12 @@ function create(THREE, renderer) {
   // sun4 = direction to the sun (by night the moon) + how strong its light is; sunC = its colour (linear) + rim strength;
   // haze4 = [amount, street height, -, -]; hazeC = the haze's colour towards the sun (display) + how much
   X.sun4 = new Float32Array([0, 1, 0, 0]); X.sunC = new Float32Array([1, 1, 1, 0]); X.haze4 = new Float32Array(4); X.hazeC = new Float32Array(4);
+  X.fx4 = new Float32Array([1, 0, 0, 0]);   // [light through cloth and leaves on / off, -, -, -]
   X.rim = (mat, sss) => { if (!mat || mat.isMeshBasicMaterial) return mat; mat.defines = Object.assign(mat.defines || {}, { CFT_RIM: '' }, sss ? { CFT_SSS: '' } : null); mat.needsUpdate = true; return mat; };
   linearChunks(THREE, true);
-  for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC } });
+  for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC }, cftFx: { value: X.fx4 } });
   const U = X.U = {
-    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uRoom: { value: 1 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
   const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);
@@ -716,12 +747,19 @@ function create(THREE, renderer) {
 	if (K == 8) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.05, 0.09, 0.02);
 	if (K == 8 || K == 6 || K == 7) {   // the sun shining through (2026-12-24): backlit leaves glow yellow-green, cloth and hair a little
 		vec3 rW = -(vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz; float bl = max(dot(rW, cftSun.xyz), 0.0);
-		reflectedLight.directDiffuse += diffuseColor.rgb * cftSunC.rgb * (K == 8 ? vec3(1.15, 1.2, 0.45) * 1.7 : vec3(0.55)) * (bl * bl * (0.25 + 0.75 * bl * bl) * cftSun.w);
+		reflectedLight.directDiffuse += diffuseColor.rgb * cftSunC.rgb * (K == 8 ? vec3(1.15, 1.2, 0.45) * 1.7 : K == 6 ? vec3(0.95) : vec3(0.55)) * (bl * bl * (0.25 + 0.75 * bl * bl) * cftSun.w * cftFx.x);
 	}`);
     };
     mat.customProgramCacheKey = () => key;
     return mat;
   };
+
+  // a flame: X.flame() = a mesh about 2.4 x 2.9 m, standing on its origin; its size follows the scale
+  const flameGeo = new THREE.BufferGeometry();
+  flameGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); flameGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  const flameMat = new THREE.ShaderMaterial({ vertexShader: FLAME_VS, fragmentShader: FLAME_FS, uniforms: { uTime: U.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  X.flame = () => { const m = new THREE.Mesh(flameGeo, flameMat); m.frustumCulled = false; m.renderOrder = 6; m.userData.shared = true; return m; };
 
   // ---------------------------------------------------------------- environment map (sky reflections)
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -755,7 +793,7 @@ function create(THREE, renderer) {
     if (prev) prev.dispose();
     return X.envTexture;
   };
-  X.dispose = () => { if (envRT) envRT.dispose(); pmrem.dispose(); linearChunks(THREE, false); };
+  X.dispose = () => { flameGeo.dispose(); flameMat.dispose(); if (envRT) envRT.dispose(); pmrem.dispose(); linearChunks(THREE, false); };
   return X;
 }
 

@@ -663,7 +663,7 @@ The user: snappy beats fidelity; every figment needs several attacks that show w
 - **Opening:** no travel any more: `flyDown`, `c.calm` = `D.CAMPAIGN.CALM_SECS` on your own street (`K.calmBefore()`, only harmless
   things allowed), then `hurricane()` and the three minutes. The dream is in full colour, the city you wake up in is grey.
 - **Street School:** `c1-dodge` -> `c1-wheel` (`req.gear` lends a shooter on accept) -> `c1-floor`.
-- **XP** x `D.TUNE.player.xpGain`; **reflections** off (`params.refl` 0 in cft-post, `gPudK` 0 in cft-world).
+- **XP** x `D.TUNE.player.xpGain`.
 - **Home spot:** `G.homeSpot` is only remembered once its street is loaded; `G.freeSpot` moves targets out of buildings.
 - **Tests:** `--moves`, `--fightshots`. Not verified: feel with a real mouse, a real phone.
 
@@ -678,7 +678,7 @@ Ideas from two reels: name one effect and the exact place it belongs, instead of
   Never change the number of shadow lights or draw straight to the screen at one level: every shader recompiles (seconds of freeze).
 - **Pools:** anything instanced goes through `culled()`; `updatePools()` fills one pool per shape for the whole city.
 - **Light:** `fxTick`, one sky shader `skyMat`, light rays in cft-post, haze, rim light `GFX.rim`, time-of-day grade. The colour you carry
-  (`W.setAura`, 20 m around you) is only visual: block percentages are unchanged. Grey blocks are "silver". No mirror pass (user's rule).
+  (`W.setAura`, 20 m around you) is only visual: block percentages are unchanged. Grey blocks are "silver". The mirror is back since 2026-12-25 (see "Every effect on").
 - **Figments:** 8 new kinds + 8 remodelled, from `tools/figment_models.py`. `D.MONSTERS[k].lvl` = your level before they come,
   `W.needMonster` loads the big ones late. Raise the `?v=` when a model changes.
 - **Attacks:** cft-strike.js. **Glide:** cft-cape.js. Both have a page in docs/dev/modules.
@@ -689,6 +689,25 @@ Ideas from two reels: name one effect and the exact place it belongs, instead of
 - **Voice:** run tools/voice_missions.py only on the merged code: it deletes clips no line uses. r2_deploy.py's trial flag is `--dry-run`.
 - **Tests:** `--gfxset`, `--strike`; pictures `--gfxsetshots`, `--lookshots`, `--capeshots`, `--strikeshots`, `--worldshots`.
 - Not verified: a real integrated graphics chip, a real phone.
+
+## Every effect on, each with a switch (2026-12-25)
+
+The user, after an audit against the two graphics reels: "integrate everything that is missing. Then every graphic setting enabled, but
+you can disable it in the settings menu". This replaces the older "no mirror reflections" rule and the lighter default on phones.
+
+- **Switches:** `FX_LIST` in cft-world (key, name in the panel, `min` = the fxq from which a preset has it). `FXO[key]` is the live value,
+  `W.fxOn(key)` for other files, saved as `settings.gfx.sw['fx_' + key]`. A new effect = one line there + reading FXO (a uniform, or a pass
+  skipped through `POST.on`; never a rebuilt shader) + a line in `seen` in gfxsettest.js.
+- **Default:** `G.gfxOf()` gives `{preset: 'gorgeous', def: true}` until somebody chooses (an old Auto save moves over once; `v: 2` = chosen
+  in the new panel). With `def`, slow frames only lower the sharpness (`restTick`, `gov.rk`, down to 60%), never an effect.
+- **Phones** get the full city too. `boot` in cft-game leaves a note in localStorage (`cityfuntime.gfxboot`) while it starts; finding the note
+  next time (the browser killed the page) = the light city once, with a toast. Smooth and Potato on a phone build the light city.
+- **The new effects:** deep ground (`RELIEF`: parallax through the photo's height map, 26 m, own shadows), mirror (`SSR_FS`: screen-space, water
+  through `gWat`, puddles through `gPudK`), glowing water (`gNight`, rings round `gFoot`), living fire (`GFX.flame()`, `W.fireSpots` = its light),
+  light through cloth (`CFT_SSS` on the cape, class 6 on pennants), projected marks (`W.decal`, cft-post `DECAL_FS`; stickers in `decalTick`).
+- **Limits:** the mirror only shows what is on the screen; displacement is in the pixel, the outline of the ground stays flat.
+- **Tests:** `--gfxset`; pictures `--fxshots` (`--only=x1,x2`, `CFT_START="45.5262,-73.5695"` for water). `CFT_PHONE=1` / `crashed` = a touch
+  phone, `CFT_FAILFAST=1` stops at the first crash. Not verified: a real phone, an integrated graphics chip.
 
 ## The aim update (cft-aim.js + aim camera / web tether / reach arcs / guides in cft-world.js, 2026-11-19)
 

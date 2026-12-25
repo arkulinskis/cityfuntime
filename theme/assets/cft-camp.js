@@ -771,6 +771,8 @@ function attach(G, api) {
     const parts = [[0, 0, 0, 1.0, 0], [0.32, 0, 0.15, 0.7, 1], [-0.28, 0, -0.2, 0.75, 1], [0.05, 0, -0.05, 0.55, 2], [-0.1, 0, 0.25, 0.5, 2]];
     for (const [x, y, z, s, mi] of parts) { const m = new THREE.Mesh(FLAME_GEO, FLAME_MATS[mi]); m.position.set(x, y, z); m.scale.set(s, s * 1.3, s); m.userData.s = s; g.add(m); }
     const sc = new THREE.Mesh(SCORCH_GEO, SCORCH); sc.position.y = 0.04; sc.scale.setScalar(1.1); g.add(sc);
+    if (W.gfx) { const f = W.gfx.flame(); f.userData.flame = true; g.add(f); }   // the real flame (cft-gfx FLAME_FS); the cones stay for the light city and the switch
+    g.userData.sc = sc; g.userData.look = null;
     return g;
   }
   K.spawnFire = function (x, z, size) {
@@ -824,6 +826,7 @@ function attach(G, api) {
     } else if (G.sfx.pick) G.sfx.pick();
   }
   let burnAcc = 0;
+  W.fireSpots = () => K.fires;   // they light the street at night (cft-world updateLamps)
   function fireTick(dt) {
     const p = P(), spreadOn = K.inIntro() || K.allow('fire');
     for (let i = K.fires.length - 1; i >= 0; i--) {
@@ -833,7 +836,11 @@ function attach(G, api) {
       f.size = Math.min(1.9, f.size + dt * 0.02);
       const k = f.size * (f.t < 0.5 ? f.t * 2 : 1) * (f.t > f.life - 4 ? (f.life - f.t) / 4 : 1);
       f.obj.scale.setScalar(Math.max(0.05, k));
-      f.obj.children.forEach((m, j) => { if (m.userData.s) { const q = 1 + Math.sin(G.rt.t * (9 + j * 3) + f.ph + j) * 0.18; m.scale.set(m.userData.s * (2 - q) * 0.9, m.userData.s * 1.3 * q, m.userData.s * (2 - q) * 0.9); m.rotation.y += dt * (1 + j); } });
+      const live = !!W.fxOn && W.fxOn('fire');
+      if (f.obj.userData.look !== live) { f.obj.userData.look = live; for (const m of f.obj.children) if (m.userData.s) m.visible = !live; else if (m.userData.flame) m.visible = live; }
+      f.obj.userData.sc.visible = !(W.fxOn && W.fxOn('decals'));   // the projected scorch mark takes over
+      if (!f.mark && f.t > 0.6 && !f.obj.userData.sc.visible) f.mark = W.decal({ x: f.x, y: gy(f.x, f.z), z: f.z, size: 1.5 * Math.max(0.8, f.size), depth: 0.7, kind: 0, life: Math.max(20, f.life - f.t + 40) });
+      if (!live) f.obj.children.forEach((m, j) => { if (m.userData.s) { const q = 1 + Math.sin(G.rt.t * (9 + j * 3) + f.ph + j) * 0.18; m.scale.set(m.userData.s * (2 - q) * 0.9, m.userData.s * 1.3 * q, m.userData.s * (2 - q) * 0.9); m.rotation.y += dt * (1 + j); } });
       if (Math.random() < dt * 1.6 * f.size) W.burst(f.x + rnd(-0.4, 0.4), gy(f.x, f.z) + 1.8 * f.size, f.z + rnd(-0.4, 0.4), Math.random() < 0.3 ? '🔥' : '💨', 1, { spread: 0.4, up: 2.4, size: 0.7 * f.size, life: 1.5, grav: -0.6 });
       // it spreads (when fires are on), burns what it stands on, and hurts figments in it
       f.spread -= dt;

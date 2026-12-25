@@ -295,6 +295,10 @@ extinguishers, water and lightning powers".
 
 **The aim update (2026-11-19):**
 - **A prettier city (2026-12-24):** a real sky with sun rays, haze and golden evenings, trees, rooftops and street pieces modelled in Blender, and colour that follows you through the grey city.
+- **Every effect on, each with a switch (2026-12-25):** the city starts with everything on, on phones too. ✨ (or O, or Settings > Every effect…)
+  switches each of 15 effects off or on over the live picture. New: ground with real depth, lakes and puddles that mirror the street, water that
+  glows at night, fire that flickers and lights the street, sun through the cape and pennants, paint, scorch marks and stickers that bend over what
+  they land on. On a slow computer the picture gets a little softer first; the effects stay.
 - **Graphics button (2026-12-24):** ✨ by the minimap (or O): Gorgeous, Pretty, Smooth, Potato or Auto, plus a live frame rate. Changes apply at once.
 - **16 new monster models (2026-12-24):** eight new kinds, such as the Pothole Chomper and the Stoplight Cyclops, and eight remodelled ones. New attacks: a wall with a gap, a closing ring, marks that chase you, and a red light you must stand still for.
 - **Attack combos (2026-12-24):** punches and weapon swings chain into a finisher, with trails and sparks. Sprinting, jumping and dodging have their own first hit.

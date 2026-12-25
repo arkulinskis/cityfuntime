@@ -2503,15 +2503,35 @@ function mount(root, opts) {
 
   // graphics choice: save.settings.gfx {preset, sw}. Before 2026-12-24 it was settings.quality (auto / high / medium / low).
   const GFX_OLD = { high: 'gorgeous', medium: 'pretty', low: 'potato', auto: 'auto' };
-  G.gfxOf = () => { const s = save.settings; return { preset: 'auto', sw: {}, ...(s.gfx || { preset: GFX_OLD[s.quality] || 'auto' }) }; };
-  G.setGfx = o => { save.settings.gfx = Object.assign(G.gfxOf(), o); if (W && W.setGfx) W.setGfx(save.settings.gfx); G.dirty(); return save.settings.gfx; };
+  // Since 2026-12-25 everything is on until you choose otherwise ({preset: 'gorgeous', def: true}). A save still on the old
+  // default, Auto, moves over once (v 2 = chosen in the new panel, so a new Auto stays Auto); a preset somebody picked stays.
+  G.gfxOf = () => {
+    const s = save.settings, g = s.gfx || { preset: GFX_OLD[s.quality] || 'auto' };
+    return g.preset === 'auto' && g.v !== 2 ? { preset: 'gorgeous', sw: Object.assign({}, g.sw), def: true } : { preset: 'auto', sw: {}, ...g };
+  };
+  G.setGfx = o => {
+    const was = G.gfxOf(), n = Object.assign({}, was, o, { v: 2 }); n.def = !!was.def && !o.preset;   // a switch keeps the default's care for speed, a preset is your word
+    save.settings.gfx = n;
+    if (W && W.setGfx) W.setGfx(n); G.dirty(); return n;
+  };
 
   // ------------------------------------------------------------------ start
+  // A phone that runs out of memory kills the page without a word, and the switches can't be reached. So a full-city start on a
+  // phone leaves a note, taken away after 10 s of play or when the page closes normally; finding the note = go light once.
+  const boot = {
+    K: 'cityfuntime.gfxboot',
+    died() { try { return localStorage.getItem(this.K) === '1'; } catch (e) { return false; } },   // no storage: no note, the full city
+    begin() { try { localStorage.setItem(this.K, '1'); } catch (e) { return; } addEventListener('pagehide', () => this.done(), { once: true }); },
+    done() { try { localStorage.removeItem(this.K); } catch (e) { /* nothing was stored */ } },
+  };
   async function startWorld() {
-    // the full city, except on phones ('low' = a lighter one, built once); everything else changes live (W.setGfx).
+    // The full city everywhere. On phones Smooth and Potato build the light one ('low', built once), and so does a phone whose
+    // last start never got through (the browser killed the page: BOOT below); everything else changes live (W.setGfx).
     // ?gfx=low|gorgeous|pretty|smooth|potato (or the older medium, high) tries one without saving it
     const qs = (/[?&]gfx=(\w+)/.exec(location.search) || [])[1], gx = G.gfxOf();
-    const q = qs === 'low' ? 'low' : qs ? 'high' : opts.quality || (matchMedia('(pointer: coarse)').matches && gx.preset !== 'gorgeous' && gx.preset !== 'pretty' ? 'low' : 'high');
+    const phone = matchMedia('(pointer: coarse)').matches, died = phone && boot.died();
+    const q = qs === 'low' ? 'low' : qs ? 'high' : opts.quality || (phone && (gx.preset === 'smooth' || gx.preset === 'potato' || died) ? 'low' : 'high');
+    if (phone) { if (q === 'high') boot.begin(); else boot.done(); }
     W = G.W = window.CFTWorld.create({ canvas: U.canvas, quality: q, tune: D.TUNE });
     W.onSlow = (lv, n) => { if (n === 1 && !rt.gfxTold) { rt.gfxTold = true; U.gfxNudge(); } };
     W.setGfx(qs && qs !== 'low' ? { preset: GFX_OLD[qs] || qs } : gx);
@@ -2620,6 +2640,8 @@ function mount(root, opts) {
     U.loading(null);
     state = 'play';
     W.resize();
+    if (phone) setTimeout(() => { if (alive) boot.done(); }, 10000);
+    if (died && W.perf().low) U.toast('The full graphics were too much for this phone last time, so this is the lighter city. Open the game again to retry.');
     if (U.applySettings) U.applySettings();  // the saved map size
     if (off > 1) { save.money += off; U.banner('🧑‍💼 Welcome back!', 'Your managers earned ' + fmt$(off) + ' while you were away.', 'done'); }
     if (save.camp && save.camp.intro === 'todo' && /[?&]nointro=1/.test(location.search)) save.camp.intro = 'done';  // the test harness skips the opening

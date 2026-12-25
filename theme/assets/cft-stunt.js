@@ -151,6 +151,7 @@ function attach(G, api) {
       f.position.set(Math.cos(a) * (R + 0.15), Math.sin(a) * (R + 0.15), 0);
       f.userData.ph = Math.random() * 6.28; f.userData.s = 1.05 + Math.random() * 0.4;
       spin.add(f); flames.push(f);
+      if (W.gfx) { const q = W.gfx.flame(); q.position.copy(f.position); q.userData.ph = f.userData.ph; q.userData.s = 0.62 * f.userData.s; q.userData.live = true; spin.add(q); flames.push(q); }
     }
     g.add(spin);
     g.userData.spin = spin; g.userData.flames = flames;
@@ -317,7 +318,8 @@ function attach(G, api) {
       if (c.spring) { const q = c.spring; q.sq = Math.max(0, q.sq - dt * 2.5); q.obj.scale.y *= 1 + 0.06 * Math.sin(t * 5) + Math.sin(q.sq * 18) * q.sq * 0.9; q.up.position.y = 2.2 + 0.25 * Math.sin(t * 5); }
       for (const r of c.rings) { // the fire licks and turns
         const sp = r.obj.userData.spin; sp.rotation.z += dt * (r.hit ? 2.4 : 0.7);
-        for (const f of r.obj.userData.flames) { const s = f.userData.s * (1 + 0.22 * Math.sin(t * 11 + f.userData.ph)); f.scale.set(s, s * 1.15, 1); }
+        const live = !!W.fxOn && W.fxOn('fire');
+        for (const f of r.obj.userData.flames) { if (W.gfx) f.visible = !!f.userData.live === live; const s = f.userData.s * (1 + 0.22 * Math.sin(t * 11 + f.userData.ph)); f.scale.set(s, s * 1.15, 1); }
       }
     }
   }

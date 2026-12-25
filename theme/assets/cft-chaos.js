@@ -341,8 +341,18 @@ function attach(G, api) {
     W.burst(o.x, o.y + 1.6, o.z, s.w && s.w.puff || '💦', 3, { spread: 1, up: 2, size: 0.4 });
     api.bump('pedbonks');
   }
+  // what a shot leaves behind where it lands: [kind (1 paint, 2 water, 0 scorch), colour, size]
+  const MARK = { balloon: [2, 0x23303c, 1.5], mustard: [1, 0xf0b400, 0.6], confetti: [1, 0xff5c8a, 0.55], spit: [1, 0x7fd13b, 0.55], tshirt: null, potato: [0, 0x1a1210, 1.3], gnome: [0, 0x1a1210, 1.8], tomato: [1, 0xd8301f, 0.8], poop: [1, 0xf1efe6, 0.6], whoopee: [1, 0x8fbf4a, 1.0] };
+  function leaveMark(s) {
+    const k = MARK[s.kind], o = s.obj.position; if (!k || !W.decal) return;
+    const g = gy(o.x, o.z), hb = W.heightAt(o.x, o.z), v = Math.hypot(s.vx, s.vz) || 1, x = o.x + s.vx / v * 0.5, z = o.z + s.vz / v * 0.5;
+    const b = hb && o.y < g + hb ? 0 : W.heightAt(x, z) && o.y < gy(x, z) + W.heightAt(x, z) ? 1 : -1;
+    if (b >= 0 && o.y > g + 0.3) W.decal({ x: o.x, y: o.y, z: o.z, nx: -s.vx / v, ny: 0, nz: -s.vz / v, size: k[2], depth: 1.3, color: k[1], kind: k[0], life: 60 });
+    else if (o.y < g + 2.4) W.decal({ x: o.x, y: g, z: o.z, size: k[2], depth: 0.5, color: k[1], kind: k[0], life: 60 });
+  }
   function impact(s) {
     const x = s.obj.position.x, y = s.obj.position.y, z = s.obj.position.z, w = s.w || {};
+    leaveMark(s);
     if (s.owner === 'you') {
       if (w.splash) {
         for (const m of F.monsters.slice()) { if (m.dead) continue; const d = Math.hypot(m.x - x, m.z - z); if (d > w.splash + m.r || Math.abs(monY(m) - y) > w.splash + 1) continue; const k = 1 - d / (w.splash + m.r) * 0.5, dir = { x: (m.x - x) / (d || 1), z: (m.z - z) / (d || 1) }; F.hitMonster(m, Object.assign({}, w, { dmg: w.dmg * k, type: 'shot' }), dir); C.add('hit'); }

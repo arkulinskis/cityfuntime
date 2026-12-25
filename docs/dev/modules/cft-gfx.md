@@ -18,6 +18,8 @@
 - `roofMaterial()`: flat roofs (membrane, seams, gravel, stains), pitched roofs (shingle rows), plain sides.
 - `pbr(o)`: a vertex-coloured `MeshStandardMaterial` that reads a per-vertex surface class attribute `mk` (0 matte, 1 car paint, 2 glass, 3 metal, 4 skin, 5 wet/eyes, 6 cloth, 7 hair, 8 leaves, 9 plastic, 10 wood, 11 bark) for roughness/metalness and small procedural details.
 - Detail textures (2026-11-27): `MAT_TEX` = bark, leaves, wood, grime, metal, rendered in Blender by `tools/material_render.py` into `theme/assets/mat-<name>.jpg` (colour) + `mat-<name>-h.jpg` (height). `loadMat` packs them into one `DataArrayTexture` (RGB colour, A height) and measures each layer's mean colour (`X.MU.mMean`); `X.matReady` once loaded. In `pbr`, classes 11/8/10/0/3 map to layers 0-4: `matSample` projects triplanar in object space (`vLP`, `vLN`), the colour is multiplied by `t.rgb / mean` at strength `mK` (the vertex colour stays the colour), and the height becomes a screen-space bump (`gMH`, `gMB`; three's perturbNormalArb maths), faded out when a texel is smaller than a pixel (otherwise it sparkles).
+- Fire (`X.flame()`): a camera-facing quad with a noise flame brighter than white, so bloom catches it.
+- `X.fx4[0]`: light through cloth and leaves on / off.
 - An environment map (`updateEnv`): a tiny sky scene rendered through `PMREMGenerator` for reflections.
 
 Not here: geometry and the `wa` / `mk` attributes (cft-world.js; surface classes are assigned by its merge helpers around the "Surface classes" comment ~L363), the day/night lighting itself (cft-world `W.setClock`), post-processing (cft-post.js), colour blocks greying (cft-world `greyify` wraps these materials' `onBeforeCompile` afterwards).

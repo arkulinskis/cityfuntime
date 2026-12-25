@@ -1795,6 +1795,12 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-wh-name small { display: inline-flex; align-items: center; gap: 5px; opacity: 1; } .cft-wh-name .cft-path { padding: 0; }
 /* graphics panel (2026-12-24): the ✨ button by the map, presets + switches in the bottom of the picture so the city stays in view */
 .cft-gfxb { left: -40px; }
+.cft-gfxh { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; } .cft-gfxh b { font: 600 1rem/1 Fredoka, Nunito, system-ui; }
+.cft-gfxs button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 36px; padding: 3px 4px; border: 0; border-top: 1px solid #e4def5; background: none; color: #1f1a3d; text-align: left; font: 700 .86rem/1.2 var(--font-body); cursor: pointer; }
+.cft-gfxs i { flex: none; position: relative; width: 40px; height: 22px; border: 2px solid #1f1a3d; border-radius: 12px; background: #fff; transition: background-color var(--dur-fast) ease; }
+.cft-gfxs i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #1f1a3d; transition: transform var(--dur-fast) var(--ease-out); }
+.cft-gfxs button[aria-checked="true"] i { background: #6b4eff; } .cft-gfxs button[aria-checked="true"] i::after { background: #fff; transform: translateX(18px); }
+@media (max-width: 640px) { .cft-gfxs button { min-height: 44px; } }
 .cft-gfxb.pulse { animation: cft-gfxpulse 900ms var(--ease-out) 5; }
 @keyframes cft-gfxpulse { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.22); background: #ffc21f; } }
 .cft-ov.cft-gfxwrap { background: none; backdrop-filter: none; display: flex; align-items: flex-start; justify-content: flex-end; padding: 12px; }

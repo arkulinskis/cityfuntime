@@ -184,10 +184,10 @@ function create(G, root) {
   // ------------------------------------------------------------------ graphics (2026-12-24)
   // The user: "a button on top for graphics settings, so it launches super pretty then you can reduce graphics for speed".
   // ✨ by the map (or O): presets + a few switches over the live picture, applied at once (G.setGfx -> W.setGfx).
-  const GFX_NAMES = [['auto', '🤖', 'Auto', 'Pretty first, faster if needed'], ['gorgeous', '✨', 'Gorgeous', 'Everything on'], ['pretty', '🌆', 'Pretty', 'A little lighter'], ['smooth', '🏃', 'Smooth', 'For most laptops'], ['potato', '🥔', 'Potato', 'Speed above all']];
-  const GFX_ROWS = [['res', 'Sharpness', [['low', 'Soft'], ['mid', 'Medium'], ['high', 'Sharp'], ['max', 'Extra']]], ['shadows', 'Shadows', [['off', 'Off'], ['on', 'On']]], ['glow', 'Glow and light', [['off', 'Off'], ['on', 'On']]],
+  const GFX_NAMES = [['auto', '🤖', 'Auto', 'Pretty first, faster if needed'], ['gorgeous', '✨', 'Gorgeous', 'Every effect on'], ['pretty', '🌆', 'Pretty', 'A little lighter'], ['smooth', '🏃', 'Smooth', 'For most laptops'], ['potato', '🥔', 'Potato', 'Speed above all']];
+  const GFX_ROWS = [['res', 'Sharpness', [['low', 'Soft'], ['mid', 'Medium'], ['high', 'Sharp'], ['max', 'Extra']]], ['shadows', 'Shadows', [['off', 'Off'], ['on', 'On']]],
     ['crowd', 'People and traffic', [['few', 'Few'], ['some', 'Some'], ['busy', 'Busy']]], ['detail', 'Detail and distance', [['near', 'Near'], ['mid', 'Medium'], ['far', 'Far']]]];
-  const gfxNow = p => ({ res: p.px <= 0.62 ? 'low' : p.px < 0.95 ? 'mid' : p.px <= 1.3 ? 'high' : 'max', shadows: p.shadows ? 'on' : 'off', glow: p.bloom !== false && p.post > 0 ? 'on' : 'off', crowd: p.pedK <= 0.4 ? 'few' : p.pedK <= 0.7 ? 'some' : 'busy', detail: p.k <= 0.45 ? 'near' : p.k <= 0.8 ? 'mid' : 'far' });
+  const gfxNow = p => ({ res: p.px <= 0.62 ? 'low' : p.px < 0.95 ? 'mid' : p.px <= 1.3 ? 'high' : 'max', shadows: p.shadows ? 'on' : 'off', crowd: p.pedK <= 0.4 ? 'few' : p.pedK <= 0.7 ? 'some' : 'busy', detail: p.k <= 0.45 ? 'near' : p.k <= 0.8 ? 'mid' : 'far' });
   let gfxOv = null;
   U.gfxPanel = function () {
     if (gfxOv) { gfxOv.close(); return null; }
@@ -197,8 +197,10 @@ function create(G, root) {
     const draw = () => {
       const cur = G.gfxOf(), p = G.W.perf(), now = gfxNow(p);
       body.innerHTML = '<div class="cft-gpre">' + GFX_NAMES.map(q => '<button type="button" data-gp="' + q[0] + '" aria-pressed="' + (cur.preset === q[0]) + '"><i>' + q[1] + '</i><b>' + q[2] + '</b><small>' + q[3] + '</small></button>').join('') + '</div>' +
-        GFX_ROWS.filter(r => !p.low || (r[0] !== 'shadows' && r[0] !== 'glow')).map(r => '<div class="cft-grow"><span>' + r[1] + '</span><div class="cft-seg" role="group" aria-label="' + r[1] + '">' + r[2].map(o => '<button type="button" data-gs="' + r[0] + '" data-gv="' + o[0] + '" aria-pressed="' + (now[r[0]] === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>').join('') +
-        (p.low ? '<p class="small">Phones get a lighter city. Pretty and Gorgeous build the full one the next time you open the game.</p>' : '');
+        GFX_ROWS.filter(r => !p.low || r[0] !== 'shadows').map(r => '<div class="cft-grow"><span>' + r[1] + '</span><div class="cft-seg" role="group" aria-label="' + r[1] + '">' + r[2].map(o => '<button type="button" data-gs="' + r[0] + '" data-gv="' + o[0] + '" aria-pressed="' + (now[r[0]] === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>').join('') +
+        (p.low ? '<p class="small">This is the lighter city, without the effects. Choose Gorgeous or Pretty and open the game again for the full one.</p>' :
+          '<div class="cft-gfxh"><b>Effects</b><span class="cft-seg"><button type="button" data-ga="on">All on</button><button type="button" data-ga="off">All off</button></span></div><div class="cft-gfxs">' +
+          G.W.fxList.map(f => '<button type="button" role="switch" data-ge="' + f.k + '" aria-checked="' + !!(p.fx && p.fx[f.k]) + '"><span>' + f.n + '</span><i aria-hidden="true"></i></button>').join('') + '</div>');
     };
     // redraw, then put the keyboard back where it was (the buttons are new)
     const again = sel => { draw(); const b = body.querySelector(sel); if (b) b.focus({ preventScroll: true }); show(); };
@@ -208,6 +210,11 @@ function create(G, root) {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.gx != null) return ov.close();
       if (b.dataset.gp) { G.setGfx({ preset: b.dataset.gp, sw: {} }); G.sfx && G.sfx.click && G.sfx.click(); again('[data-gp="' + b.dataset.gp + '"]'); }
+      else if (b.dataset.ge || b.dataset.ga) {
+        const sw = Object.assign({}, G.gfxOf().sw), k = b.dataset.ge, fx = G.W.perf().fx; delete sw.glow;   // the old one-for-all switch
+        if (k) sw['fx_' + k] = fx[k] ? 'off' : 'on'; else for (const f of G.W.fxList) sw['fx_' + f.k] = b.dataset.ga;
+        G.setGfx({ sw }); again(k ? '[data-ge="' + k + '"]' : '[data-ga="' + b.dataset.ga + '"]');
+      }
       else if (b.dataset.gs) { G.setGfx({ sw: Object.assign({}, G.gfxOf().sw, { [b.dataset.gs]: b.dataset.gv }) }); again('[data-gs="' + b.dataset.gs + '"][data-gv="' + b.dataset.gv + '"]'); }
     });
     ov.el.addEventListener('keydown', e => { if (e.code === 'KeyO') { e.preventDefault(); e.stopPropagation(); ov.close(); } });
@@ -216,7 +223,7 @@ function create(G, root) {
     return ov;
   };
   // the game lowered the graphics by itself: say so once, and show where to change it
-  U.gfxNudge = function () { U.toast('Made the city a little lighter so it runs smoothly. Change it with ✨ by the map.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
+  U.gfxNudge = function () { U.toast('Running slowly? Switch a few effects off with ✨ by the map, or pick Smooth.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
 
   // ------------------------------------------------------------------ small notices
   let toastT = 0;
@@ -1667,11 +1674,11 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="colour" ' + (st.colour !== false ? 'checked' : '') + '> Colour comes back block by block (off = full colour everywhere)</label>' +
       '<div class="cft-row"><span>Compliments and hype</span><div class="cft-chips">' + [['max', 'Max'], ['some', 'Some'], ['off', 'Off']].map(q => '<button type="button" class="cft-chipb ' + ((st.hype || 'max') === q[0] ? 'on' : '') + '" data-act="hype" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
-      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + GFX_NAMES.map(q => '<button type="button" class="cft-chipb ' + (G.gfxOf().preset === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + ' ' + q[2] + '</button>').join('') + '<button type="button" class="cft-chipb" data-act="gfxmore">More…</button></div></div>' +
+      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + GFX_NAMES.map(q => '<button type="button" class="cft-chipb ' + (G.gfxOf().preset === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + ' ' + q[2] + '</button>').join('') + '<button type="button" class="cft-chipb" data-act="gfxmore">Every effect…</button></div></div>' +
       '<div class="cft-row"><span>Streets</span><div class="cft-chips">' + [['auto', 'Weather'], ['wet', 'Wet'], ['dry', 'Dry']].map(q => '<button type="button" class="cft-chipb ' + ((st.wet || 'auto') === q[0] ? 'on' : '') + '" data-act="wet" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
       (innerWidth <= 1000 || innerHeight <= 560 ? '' : '<div class="cft-row"><span>Interface size</span><div class="cft-chips">' + Object.keys(UI_SIZES).map(q => '<button type="button" class="cft-chipb ' + ((st.uiSize || 'm') === q ? 'on' : '') + '" data-act="uisize" data-id="' + q + '">' + UI_NAMES[q] + '</button>').join('') + '</div></div>') +
       '<div class="cft-row"><span>Map size (N)</span><div class="cft-chips">' + MAP_SIZES.map(q => '<button type="button" class="cft-chipb ' + ((st.mapSize || 'm') === q ? 'on' : '') + '" data-act="mapsize" data-id="' + q + '">' + MAP_NAMES[q] + '</button>').join('') + '</div></div>' +
-      '<p class="muted small">Graphics change at once. Auto starts pretty and steps down only when the game slows. Smooth suits laptops without a graphics card, Potato is for when speed is all that matters. The ✨ button by the map (or O) opens the same choices with a live frame rate.</p></div>' +
+      '<p class="muted small">Every effect is on to begin with. Every effect… (or the ✨ button by the map, or O) switches each one off or on over the live picture. Auto steps down by itself when the game slows. Smooth suits laptops without a graphics card, Potato is for when speed is all that matters.</p></div>' +
       '<div class="cft-sec"><h4>Home address</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>' +
       '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p></div>';
   };

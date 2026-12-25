@@ -15,6 +15,17 @@ window.__gfxOut = []; window.__gfxDone = false;
   const picture = () => { G.stepSim(2, true); const c = document.createElement('canvas'); c.width = 64; c.height = 40; const g = c.getContext('2d'); W.render(); g.drawImage(R.domElement, 0, 0, 64, 40); const d = g.getImageData(0, 0, 64, 40).data; let m = 0, v = 0; for (let i = 0; i < d.length; i += 4) m += d[i]; m /= d.length / 4; for (let i = 0; i < d.length; i += 4) v += (d[i] - m) ** 2; return { m, sd: Math.sqrt(v / (d.length / 4)), tris: W.renderInfo().triangles, calls: W.renderInfo().calls }; };
   try {
     U.closeAll(); G.rt.busy = false; s.clock = 12;
+    // 2026-12-25: everything is on until somebody chooses otherwise; an old Auto save moves over once
+    { const keep = s.settings.gfx, q0 = s.settings.quality, all = p => W.fxList.every(f => p.fx[f.k]);
+      delete s.settings.gfx; s.settings.quality = 'auto'; let g = G.gfxOf(); W.setGfx(g); ok(g.preset === 'gorgeous' && g.def && all(W.perf()) && W.perf().shadows, 'a new game starts with every one of the ' + W.fxList.length + ' effects on, and shadows');
+      s.settings.gfx = { preset: 'auto', sw: {} }; ok(G.gfxOf().preset === 'gorgeous', 'a save on the old default (Auto) gets everything too');
+      s.settings.gfx = { preset: 'smooth', sw: {} }; ok(G.gfxOf().preset === 'smooth' && !G.gfxOf().def, 'a preset somebody picked before stays');
+      delete s.settings.gfx; W.setGfx(G.gfxOf()); const px = W.perf().px; W.perfTest(1 / 20, 400); const slow = W.perf();
+      ok(slow.px < px && all(slow) && slow.level === 0, 'slow frames with the default: fewer pixels (' + px.toFixed(2) + ' -> ' + slow.px.toFixed(2) + '), every effect still on');
+      W.perfTest(1 / 100, 6000); ok(W.perf().px > slow.px, 'and sharp again when there is time: ' + W.perf().px.toFixed(2));
+      G.setGfx({ sw: { fx_fire: 'off' } }); g = G.gfxOf(); ok(g.def && !W.perf().fx.fire && W.perf().fx.mirror, 'switching one effect off leaves the others and the care for speed');
+      G.setGfx({ preset: 'auto', sw: {} }); ok(G.gfxOf().preset === 'auto', 'Auto chosen in the new panel stays Auto');
+      s.settings.gfx = keep; s.settings.quality = q0; if (!keep) delete s.settings.gfx; W.setGfx(G.gfxOf()); }
     const btn = $('[data-gfx]'), r = btn.getBoundingClientRect();
     ok(r.width >= 24 && r.top < innerHeight * 0.3 && r.right <= innerWidth && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === btn, 'the graphics button is at the top of the screen and nothing covers it');
     btn.click(); ok(!!$('.cft-gfx') && document.querySelectorAll('.cft-gfx [data-gp]').length === 5, 'it opens the panel with Auto and four presets');
@@ -34,6 +45,24 @@ window.__gfxOut = []; window.__gfxDone = false;
     $('.cft-gfx [data-gs="shadows"][data-gv="on"]').click(); ok(W.perf().shadows && picture().sd > 8, 'the shadow switch overrides the preset');
     $('.cft-gfx [data-gs="crowd"][data-gv="busy"]').click(); ok(W.perf().pedK === 1 && W.perf().shadows && s.settings.gfx.sw.crowd === 'busy', 'people and traffic: Busy, and the shadows stay on');
     $('.cft-gfx [data-gp="gorgeous"]').click(); ok(!Object.keys(s.settings.gfx.sw).length, 'choosing a preset clears the switches');
+    // each effect: its switch works alone, still draws, builds no shader, and is saved
+    { picture(); const P = W.post, U4 = W.gfx.U, prog0 = R.info.programs.length, seen = {
+        mirror: () => P.on.mirror, decals: () => P.on.decals, ao: () => P.on.ao, rays: () => P.on.rays, grade: () => P.on.grade, bloom: () => P.bloomOn, wear: () => U4.uFx.value > 0, rooms: () => U4.uRoom.value > 0,
+        through: () => W.gfx.fx4[0] > 0, rim: () => W.gfx.sunC[3] > 0, mist: () => W.gfx.haze4[0] > 0, relief: () => W.groundU.gDisp.value > 0, caustics: () => W.groundU.gCau.value > 0, sealight: () => W.groundU.gBio.value > 0, fire: () => W.fxOn('fire') };
+      ok(W.fxList.every(f => seen[f.k]) && Object.keys(seen).length === W.fxList.length, 'the test knows every effect');
+      const bad = [];
+      for (const f of W.fxList) { const sel = '.cft-gfx [data-ge="' + f.k + '"]'; const a = !!seen[f.k]() && $(sel).getAttribute('aria-checked') === 'true';
+        $(sel).click(); const q = picture(), b = !seen[f.k]() && $(sel).getAttribute('aria-checked') === 'false' && s.settings.gfx.sw['fx_' + f.k] === 'off' && q.sd > 8;
+        $(sel).click(); picture(); if (!a || !b || !seen[f.k]()) bad.push(f.k + ':' + a + b + !!seen[f.k]()); }
+      ok(!bad.length, 'every effect goes off and on by its own switch' + (bad.length ? ': ' + bad : ''));
+      ok(R.info.programs.length - prog0 <= 1, 'the switches build no shaders: ' + prog0 + ' -> ' + R.info.programs.length);
+      $('.cft-gfx [data-ga="off"]').click(); ok(W.fxList.every(f => !W.perf().fx[f.k]) && picture().sd > 8, 'All off'); $('.cft-gfx [data-ga="on"]').click(); ok(W.fxList.every(f => W.perf().fx[f.k]) && picture().sd > 8, 'All on'); }
+    { // fire, marks, stickers
+      const n0 = W.decals().marks, f = G.camp.spawnFire(W.player.pos.x + 6, W.player.pos.z + 6, 1.2); G.stepSim(40, true);
+      const fl = f && f.obj.children.find(m => m.userData.flame), cone = f && f.obj.children.find(m => m.userData.s);
+      ok(f && fl.visible && !cone.visible && W.decals().marks > n0, 'a fire burns with the living flame and scorches the ground');
+      G.setGfx({ sw: { fx_fire: 'off' } }); G.stepSim(3); ok(!fl.visible && cone.visible, 'with the switch off the old flames are back'); G.setGfx({ sw: {} }); f.t = f.life + 1; G.stepSim(2);
+      for (let i = 0; i < 70; i++) W.decal({ x: i, y: 0, z: 0, kind: 1, color: 0xff0000 }); ok(W.decals().marks === 48, 'at most 48 marks'); }
     $('.cft-gfx [data-gx]').click(); ok(!$('.cft-gfx'), 'the panel closes');
     key('KeyO'); ok(!!$('.cft-gfx'), 'O opens it too'); U.closeAll();
     // the phone's Settings page shows the same choice
@@ -42,13 +71,13 @@ window.__gfxOut = []; window.__gfxDone = false;
     const ph = $('[data-act="quality"][data-id="smooth"]'); if (ph) ph.click(); ok(W.perf().preset === 'smooth' && s.settings.gfx.preset === 'smooth', 'choosing in the phone applies at once'); U.closeAll();
     // saves from before the panel
     const keep = s.settings.gfx, q0 = s.settings.quality; delete s.settings.gfx;
-    ok([['high', 'gorgeous'], ['medium', 'pretty'], ['low', 'potato'], ['auto', 'auto']].every(([a, b]) => { s.settings.quality = a; return G.gfxOf().preset === b; }), 'older saves keep their choice'); s.settings.quality = q0; s.settings.gfx = keep;
+    ok([['high', 'gorgeous'], ['medium', 'pretty'], ['low', 'potato'], ['auto', 'gorgeous']].every(([a, b]) => { s.settings.quality = a; return G.gfxOf().preset === b; }), 'older saves keep their choice'); s.settings.quality = q0; s.settings.gfx = keep;
     // auto: starts at the top, steps down on slow frames, tells you once
     G.setGfx({ preset: 'auto', sw: {} }); const top = W.perf().level; ok(top === (W.perf().igpu ? 3 : 0), 'Auto starts at the top on this card (level ' + top + ', ' + W.perf().gpu.slice(0, 60) + ')');
     ok(W.isIntegrated('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)') && W.isIntegrated('ANGLE (Intel, Intel(R) UHD Graphics 620)') && W.isIntegrated('ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)') && W.isIntegrated('ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics)') && !W.isIntegrated('ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU)') && !W.isIntegrated('ANGLE (AMD, AMD Radeon RX 6600 XT)') && !W.isIntegrated('ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)') && !W.isIntegrated('ANGLE (Apple, ANGLE Metal Renderer: Apple M2)'), 'integrated graphics chips are recognised, graphics cards are not');
     let told = 0; const old = W.onSlow; W.onSlow = (l, n) => { told++; old(l, n); }; W.perfTest(1 / 20, 200);
     ok(W.perf().level > top && told >= 1, 'slow frames bring the level down: ' + W.perf().level + ' after 10 slow seconds');
-    ok(/lighter/.test($('[data-toast]').textContent) && btn.classList.contains('pulse'), 'and it says so, pointing at the button');
+    ok(/Switch a few effects off/.test($('[data-toast]').textContent) && btn.classList.contains('pulse'), 'and it says so, pointing at the button');
     const low = W.perf().level; W.perfTest(1 / 100, 2500); ok(W.perf().level < low, 'fast frames bring it back up: ' + W.perf().level); W.onSlow = old;
     G.setGfx({ preset: 'smooth', sw: {} }); W.perfTest(1 / 15, 200); ok(W.perf().level === 3, 'a preset you chose is never changed for you');
     // objects: each picks its own model by distance

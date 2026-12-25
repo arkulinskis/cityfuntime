@@ -53,6 +53,7 @@
     python -I tools/live/game_test.py --gfx [OUTDIR]      no tests: the graphics overhaul (facades up close, a street, roofs from above, cars, you, dusk, night)
                                                           CFT_QS="&nopost=1" in the environment = the same without post-processing
     python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls (--more: the landmarks and the building pieces too)
+    python -I tools/live/game_test.py --fxshots [OUTDIR]  no tests: each effect of 2026-12-25 on and off (needs water: CFT_START="45.5262,-73.5695")
     python -I tools/live/game_test.py --lookshots [OUTDIR] no tests: light, sky, god rays, the colour you carry, facades, through the day
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
@@ -414,6 +415,25 @@ LOOKSHOTS = (
     + scene("l11-full", LOOK_PRE + "W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1; hr(9.5); at(window.__lk); W.cam.pitch = 0.12; W.cam.dist = W.cam.cur = 9;", 2)
 )
 
+# --fxshots: every effect of 2026-12-25 on, then off, from the same spot (water by day + night, ground, fire, marks, cape, panel)
+FX_PRE = LOOK_PRE + "const on = (...k) => G.setGfx({ preset: 'gorgeous', sw: {} }), off = k => G.setGfx({ sw: { ['fx_' + k]: 'off' } }); W.wetMode = 'dry'; W.setBlockColor(0, 0, [1, 1, 1, 1]); W.skySat = 1; W.avatar.visible = true;" \
+    "const pond = () => { if (window.__pond) return window.__pond; const w = W.nearestWater(p.x, p.z, 900); return (window.__pond = w); };" \
+    "const toPond = d => { const w = pond(), q = W.nearestWalk(w.x, w.z, 200) || w, a = Math.atan2(-(w.x - q.x), -(w.z - q.z)); W.teleport(q.x, q.z, a); W.cam.yaw = a; W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = d || 7; };"
+FXSHOTS = (
+    scene("x1-water-day", FX_PRE + "on(); hr(16.5); toPond();", 60)
+    + scene("x1-water-day-nomirror", FX_PRE + "off('mirror'); hr(16.5); toPond();", 10)
+    + scene("x2-water-night", FX_PRE + "on(); hr(23); toPond();", 30)
+    + scene("x2-water-night-off", FX_PRE + "off('sealight'); hr(23); toPond();", 10)
+    + scene("x3-ground", FX_PRE + "on(); hr(16.2); const q = window.__sw = window.__sw || W.randomWalkSpot(p.x, p.z, 5, 120, (x, z, sg) => !sg.car) || W.nearestWalk(p.x, p.z, 200); at(q); toSun(); W.cam.yaw += 0.6; W.cam.pitch = 0.3; W.cam.dist = W.cam.cur = 1.7;", 20)
+    + scene("x3-ground-off", FX_PRE + "off('relief'); hr(16.2); const q = window.__sw = window.__sw || W.randomWalkSpot(p.x, p.z, 5, 120, (x, z, sg) => !sg.car) || W.nearestWalk(p.x, p.z, 200); at(q); toSun(); W.cam.yaw += 0.6; W.cam.pitch = 0.3; W.cam.dist = W.cam.cur = 1.7;", 10)
+    + scene("x4-fire-day", FX_PRE + "on(); hr(13); at(window.__lk); const f = -Math.sin(W.cam.yaw), g = -Math.cos(W.cam.yaw); for (const [d, e, k] of [[7, 0, 1.4], [9, 2.4, 1], [10, -2.6, 0.7]]) G.camp.spawnFire(p.x + f * d + g * e, p.z + g * d - f * e, k); W.cam.pitch = 0.12; W.cam.dist = W.cam.cur = 5;", 40)
+    + scene("x5-fire-night", FX_PRE + "hr(22.5); W.cam.pitch = 0.12;", 40)
+    + scene("x5-fire-night-off", FX_PRE + "off('fire'); hr(22.5); W.cam.pitch = 0.12;", 10)
+    + scene("x6-marks", FX_PRE + "on(); for (const q of G.camp.fires.slice()) q.t = q.life + 1; hr(12); const e = ['cabinet', 'box', 'bin', 'news'].map(k => W.nearestKind(p.x, p.z, 200, k)).find(Boolean) || W.nearestSmash(p.x, p.z, 120); W.teleport(e.x + 2.2, e.z + 2.2, 0); look(e.x, e.z, 0.6, 0.25); W.cam.dist = W.cam.cur = 3; W.avatar.visible = false; const y = W.groundAt(e.x, e.z); [[0.4, 0.5, 0xff5c8a], [-0.6, 0.2, 0x20c997]].forEach(([a, b, c], i) => W.decal({ x: e.x + a, y: y + (i ? 0 : 0.7), z: e.z + b, nx: i ? 0 : 0.7, ny: i ? 1 : 0, nz: i ? 0 : 0.7, size: 0.7, depth: 1, color: c, kind: 1 })); W.decal({ x: e.x + 1, y, z: e.z - 1, size: 1, kind: 0 });", 20)
+    + scene("x8-rain-night", FX_PRE + "W.glide = null; W.wetMode = 'wet'; hr(21); at(window.__lk); W.cam.pitch = 0.06; W.cam.dist = W.cam.cur = 6;", 60)
+    + scene("x9-panel", "const st = document.getElementById('nohud'); if (st) st.remove(); G.setGfx({ preset: 'gorgeous', sw: {} }); G.ui.closeAll(); G.ui.gfxPanel();", 10)
+)
+
 # The aim update (2026-11-19): the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
 AIM_PRE = "const A = G.aim, K = G.camp; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11.5; window.CFT_TEST.calm = true;"           "const wallSetup = () => { for (const b of W.buildingsNear(p.x, p.z, 200).filter(b => b.base != null && b.h >= 8 && b.area > 150)) { const q = b.p, n = q.length / 2; for (let i = 0, k = n - 1; i < n; k = i++) { const x1 = q[2 * k], z1 = q[2 * k + 1], x2 = q[2 * i], z2 = q[2 * i + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < 10) continue; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; let nx = (z2 - z1) / L, nz = -(x2 - x1) / L; if (W.roofAt(mx + nx * 1.5, mz + nz * 1.5) != null) { nx = -nx; nz = -nz; } let open = true; for (let t = 1.5; t < 17; t += 1) if (W.roofAt(mx + nx * t, mz + nz * t) != null) open = false; if (open) return { mx, mz, nx, nz }; } } return null; };"
 AIMSHOTS = (
@@ -697,6 +717,9 @@ elif "--campshots" in flags:
     steps = START + CAMPSHOTS
 elif "--aimshots" in flags:
     steps = START + AIMSHOTS
+elif "--fxshots" in flags:
+    _only = [a[len("--only="):] for a in flags if a.startswith("--only=")]   # --only=x4,x5: just those scenes (run two halves side by side)
+    steps = START + [st for i in range(0, len(FXSHOTS), 3) if not _only or FXSHOTS[i + 2]["shot"].split("-")[0] in _only[0].split(",") for st in FXSHOTS[i:i + 3]]
 elif "--capeshots" in flags:
     steps = START + CAPESHOTS
 elif "--gfxsetshots" in flags:
@@ -847,13 +870,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

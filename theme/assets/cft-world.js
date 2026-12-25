@@ -158,6 +158,47 @@ function create(opts) {
   // ---- the look round's shared values, every frame (2026-12-24). PERF.fxq = effects quality: 3 = all (also when unset), 2 = no
   // god rays and half the AO samples (cft-post), 1 = the cheap ones only (rim, haze, grade), 0 = none. All uniforms, so it can
   // change in the middle of play. W.setAura(0..1) = how strong the colour you carry is (tests: 0); CGU.cftAura is read by cgPatch.
+  // Every effect with its own switch in the graphics panel (2026-12-25, the user: "every graphic setting enabled, but you can
+  // disable it in the settings menu"). Saved as settings.gfx.sw['fx_' + key]; without a switch the level decides: on when
+  // its fxq is at least `min` (3 Gorgeous, 2 Pretty, 1 Smooth, 0 Potato).
+  const FX_LIST = [
+    { k: 'mirror', n: 'Mirror water and puddles', min: 3 }, { k: 'relief', n: 'Deep ground', min: 3 }, { k: 'fire', n: 'Living fire', min: 1 },
+    { k: 'sealight', n: 'Glowing water at night', min: 1 }, { k: 'through', n: 'Light through cloth and leaves', min: 1 }, { k: 'decals', n: 'Paint, scorch marks, stickers', min: 2 },
+    { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
+    { k: 'mist', n: 'Mist and haze', min: 1 }, { k: 'rim', n: 'Bright edges in the sun', min: 1 }, { k: 'wear', n: 'Peeling paint and moss', min: 1 }, { k: 'rooms', n: 'Rooms behind windows', min: 0 }, { k: 'grade', n: 'Colours of the hour', min: 1 },
+  ];
+  const FXO = {}; FX_LIST.forEach(f => { FXO[f.k] = true; });
+  let fxSeen = false;
+  const fxOf = (L, sw) => { for (const f of FX_LIST) { const v = sw['fx_' + f.k]; FXO[f.k] = v ? v === 'on' : f.k === 'bloom' ? L.bloom !== false : (L.fxq == null ? 3 : L.fxq) >= f.min; } };
+  // Marks on the world (cft-post DECAL_FS). W.decal = addMark({x, y, z, nx, ny, nz, size, depth, color, kind, life}): kind 0 scorch, 1 paint, 2 water,
+  // 3 sticker; n = the way the surface faces. The oldest of 48 goes first. Stickers on bins, boxes and cabinets are always
+  // the same ones: worked out from the spot, found again every second.
+  const marks = [], stickers = [], STICK_ON = new Set(['bin', 'box', 'cabinet', 'news', 'vend', 'potty', 'booth']), STICK_COL = [0xff5c8a, 0x6b4eff, 0xffc21f, 0x20c997, 0xe8453c, 0x38bdf8];
+  let stickT = 0;
+  const addMark = o => {
+    if (!POST || !FXO.decals) return null;
+    const c = new THREE.Color(o.color == null ? 0x1a1210 : o.color), l = Math.hypot(o.nx || 0, o.ny == null ? 1 : o.ny, o.nz || 0) || 1;
+    const d = { x: o.x, y: o.y, z: o.z, nx: (o.nx || 0) / l, ny: (o.ny == null ? 1 : o.ny) / l, nz: (o.nz || 0) / l, size: o.size || 1, depth: o.depth || 0.6, r: c.r, g: c.g, b: c.b, a: 1, kind: o.kind || 0, seed: Math.random(), t: 0, life: o.life || 45 };
+    marks.push(d); if (marks.length > 48) marks.shift();
+    return d;
+  };
+  function decalTick(dt) {
+    const L = POST.decals, px = camera.position.x, pz = camera.position.z; L.length = 0;
+    for (let i = marks.length - 1; i >= 0; i--) { const d = marks[i]; d.t += dt; if (d.t > d.life) { marks.splice(i, 1); continue; } d.a = Math.min(1, (d.life - d.t) / 6); }
+    if (!FXO.decals) return;
+    stickT -= dt;
+    if (stickT <= 0) {
+      stickT = 1; stickers.length = 0;
+      for (let gx = px - 45; gx <= px + 45; gx += BUCKET) for (let gz = pz - 45; gz <= pz + 45; gz += BUCKET) for (const e of propBuckets.get(bkey(gx, gz)) || []) {
+        if (stickers.length >= 40 || !STICK_ON.has(e.k) || smashed.has(e.key)) continue;
+        const h = hash(e.x * 13.1 + e.z * 7.7); if (h > 0.55) continue;
+        const n = h < 0.2 ? 2 : 1;
+        for (let k = 0; k < n; k++) { const q = hash(e.x * 3.3 + e.z * 5.1 + k * 17.7), a = hash(e.x + e.z * 2.3 + k * 9.1) * 6.283, nx = Math.cos(a), nz = Math.sin(a); _c.setHex(STICK_COL[Math.floor(q * 6)]);
+          stickers.push({ x: e.x + nx * 0.3, y: groundAt(e.x, e.z) + 0.62 + 0.35 * q, z: e.z + nz * 0.3, nx, ny: 0, nz, size: 0.13 + 0.07 * h, depth: 0.45, r: _c.r, g: _c.g, b: _c.b, a: 1, kind: 3, seed: (q * 7) % 1 }); }
+      }
+    }
+    for (const list of [marks, stickers]) for (const d of list) if (L.length < 96 && Math.hypot(d.x - px, d.z - pz) < 68) L.push(d);
+  }
   let auraK = 1, auraY = null;
   const _fc = new THREE.Color();
   function fxTick(dt) {
@@ -172,13 +213,18 @@ function create(opts) {
     const D = day ? sunPos : m;
     S[0] = D.x; S[1] = D.y; S[2] = D.z; S[3] = k;
     _fc.setHex(L.sun); if (!day) _fc.setHex(0x9db4ff);
-    lin(_fc, 1, GFX.sunC); GFX.sunC[3] = q >= 1 ? (day ? 0.55 + 0.5 * low : 0.5) * (0.35 + 0.65 * k / (day ? 1 : 0.4)) : 0;
+    lin(_fc, 1, GFX.sunC); GFX.sunC[3] = FXO.rim ? (day ? 0.55 + 0.5 * low : 0.5) * (0.35 + 0.65 * k / (day ? 1 : 0.4)) : 0;
     if (auraY == null || Math.abs(player.pos.y - auraY) > 30) auraY = player.pos.y;
     auraY += (player.pos.y - auraY) * Math.min(1, dt * 0.8);
-    GFX.haze4[0] = q >= 1 ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
-    GFX.hazeC[3] = q >= 1 ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
-    GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = q >= 1 ? 1 : 0;
+    GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
+    GFX.hazeC[3] = FXO.mist ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
+    GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = FXO.wear ? 1 : 0; GFX.U.uRoom.value = FXO.rooms ? 1 : 0; GFX.fx4[0] = FXO.through ? 1 : 0;
+    GU.gDisp.value = FXO.relief ? 1 : 0; GU.gCau.value = FXO.caustics ? 1 : 0; GU.gBio.value = FXO.sealight ? 1 : 0;
+    const mir = FXO.mirror ? 1 : 0; if (GU.gMir.value !== mir || !fxSeen) { fxSeen = true; GU.gMir.value = mir; TEX.forEach((t, i) => { GU.gPudK.value[i] = mir * (t.pud || 0); }); }
+    { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
+    if (AIR) AIR.state.mist = FXO.mist;
     if (POST) {
+      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
       POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
       lin(_fc, 1.5, POST.sun.col);
     }
@@ -278,14 +324,14 @@ function create(opts) {
   // `real` of the photo's own hues. m = metres one photo covers (their real size), k = how strong the detail is.
   // Without WebGL2, or until the photos load, the ground looks as it did before (plain colours).
   const TEX = [
-    { f: 'asphalt', m: 4.2, k: 0.95, real: 0.25, nk: 0.8, anti: 1, pud: 1 },  // 0 car roads, service lanes, cycleways, road paint
-    { f: 'sidewalk', m: 6.0, k: 1.0, real: 0.5, nk: 1.0, pud: 0.86 },  // 1 pavements and footways: cast concrete slabs 1.5 x 2 m, laid along the street (modelled in Blender)
-    { f: 'grass', m: 2.4, k: 0.95, real: 0.4, anti: 1, pud: 0.2 },     // 2 grass, parks, pitches, cemeteries
-    { f: 'forest', m: 3.0, k: 0.9, real: 0.45, anti: 1, pud: 0.1 },    // 3 woods
-    { f: 'bricks', m: 2.4, k: 0.9, real: 0.5, pud: 0.8 },     // 4 plazas, pedestrian streets, steps
-    { f: 'sand', m: 1.8, k: 0.9, real: 0.35, anti: 1, pud: 0.15 },      // 5 sand, playgrounds
-    { f: 'ground', m: 2.6, k: 0.85, real: 0.3, anti: 1, pud: 0.75 },    // 6 the terrain between everything (yards, lots)
-    { f: 'path', m: 2.0, k: 0.9, real: 0.2, nk: 0.7, anti: 1, pud: 0.6 },       // 7 kerb stones, steps' edges (plain concrete, no slab joints)
+    { f: 'asphalt', m: 4.2, k: 0.95, real: 0.25, nk: 0.8, anti: 1, pud: 1, dep: 0.014 },  // 0 car roads, service lanes, cycleways, road paint
+    { f: 'sidewalk', m: 6.0, k: 1.0, real: 0.5, nk: 1.0, pud: 0.86, dep: 0.03 },  // 1 pavements and footways: cast concrete slabs 1.5 x 2 m, laid along the street (modelled in Blender)
+    { f: 'grass', m: 2.4, k: 0.95, real: 0.4, anti: 1, pud: 0.2, dep: 0.07 },     // 2 grass, parks, pitches, cemeteries
+    { f: 'forest', m: 3.0, k: 0.9, real: 0.45, anti: 1, pud: 0.1, dep: 0.08 },    // 3 woods
+    { f: 'bricks', m: 2.4, k: 0.9, real: 0.5, pud: 0.8, dep: 0.045 },     // 4 plazas, pedestrian streets, steps
+    { f: 'sand', m: 1.8, k: 0.9, real: 0.35, anti: 1, pud: 0.15, dep: 0.035 },      // 5 sand, playgrounds
+    { f: 'ground', m: 2.6, k: 0.85, real: 0.3, anti: 1, pud: 0.75, dep: 0.06 },    // 6 the terrain between everything (yards, lots)
+    { f: 'path', m: 2.0, k: 0.9, real: 0.2, nk: 0.7, anti: 1, pud: 0.6, dep: 0.012 },       // 7 kerb stones, steps' edges (plain concrete, no slab joints)
   ];
   // Normal maps (2026-11-27): the photo layers' ground-<f>-n.jpg are rendered in Blender from the really displaced
   // Poly Haven surface (tools/ground_render.py); red = u, green = v). They sit
@@ -300,7 +346,10 @@ function create(opts) {
     gMean: { value: TEX.map(() => new THREE.Vector3(1, 1, 1)) },
     gScale: { value: TEX.map(t => 1 / t.m) }, gK: { value: TEX.map(t => t.k) }, gReal: { value: TEX.map(t => t.real) },
     groundNrm: { value: blankArr }, gNOn: { value: 0 }, gNK: { value: TEX.map(t => t.nk == null ? 1 : t.nk) },
-    gAnti: { value: TEX.map(t => t.anti || 0) }, groundMsk: { value: blankArr }, gMOn: { value: 0 }, gPudK: { value: TEX.map(() => 0) },   /* no mirror puddles since 2026-12-24 (was t.pud || 0); wet streets still darken */
+    gAnti: { value: TEX.map(t => t.anti || 0) }, groundMsk: { value: blankArr }, gMOn: { value: 0 }, gPudK: { value: TEX.map(t => t.pud || 0) },   // mirror puddles: 0 while the Mirror switch is off (fxTick)
+    // 2026-12-25: gDep = how deep each photo's surface really is (metres), gDisp / gCau / gBio / gMir = the panel's switches,
+    // gFoot = [x, z, how much you stir the water, -]
+    gDep: { value: TEX.map(t => t.dep) }, gDisp: { value: 1 }, gCau: { value: 1 }, gBio: { value: 1 }, gMir: { value: 1 }, gFoot: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   // Draw priority (2026-12-15, the user: "the road often has layer on top of layer overlay creating weird clipping"):
   // parks, roads, markings, kerbs and pavements overlap in one mesh a few centimetres apart, and far away (or on a slope,
@@ -330,7 +379,8 @@ function create(opts) {
   //    water a layer holds. Flat (no photo normals), dark, near mirror-smooth, with ripples and, in rain, drop rings
   //  - leaves: a few fallen leaves on paved layers, one per 0.45 m cell where the noise says so
   //  - gRefl goes out in the pixel's alpha (1 - strength): cft-post.js traces the mirror image there (screen-space reflections)
-  const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}];
+  const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}]; uniform float gDep[${NT}]; uniform float gDisp, gCau, gBio, gMir; uniform vec4 gFoot;
+float gWat = 0.0, gNight = 0.0;
 varying vec3 vGW; varying vec3 vGN; varying float vGP;
 float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0, gSpk = 0.0; vec3 gRip = vec3(0.0);
 vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
@@ -343,7 +393,7 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 	{
 		int WL = int(vGL + 0.5); float has = step(-0.5, vGL), wet = cftEnv.y, hgt = 0.5;
 		vec2 wp = vGW.xz;
-		if (has > 0.5 && gMOn > 0.5) { vec2 mk = texture(groundMsk, vec3(vGUV * gScale[WL], float(WL))).rg; hgt = mk.r; gRgh = mix(0.75, 1.0, mk.g); }
+		if (has > 0.5 && gMOn > 0.5) { vec2 mk = texture(groundMsk, vec3(gUV * gScale[WL], float(WL))).rg; hgt = mk.r; gRgh = mix(0.75, 1.0, mk.g); }
 		float paved = (WL == 0 || WL == 1 || WL == 4 || WL == 7) ? has : 0.0;
 		float lod = length(fwidth(wp));
 		// fallen leaves
@@ -378,7 +428,7 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 		diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.62, gPud);
 		gRgh = mix(gRgh, 0.34 + 0.3 * hgt, gDamp * (paved > 0.5 ? 0.9 : 0.45));
 		gRgh = mix(gRgh, max(gRgh, 0.5), gShore * (1.0 - gPud));
-		gRgh = mix(gRgh, 0.07, smoothstep(0.45, 0.95, gPud));
+		gRgh = mix(gRgh, 0.07, smoothstep(0.02, 0.35, gPud));   // smooth right up to the shore (a half-rough rim drew a gold line round every puddle)
 		gRgh = clamp(gRgh + smoothstep(0.03, 0.25, lod) * 0.1, 0.05, 1.0);
 		if (gPud > 0.01) {
 			float t = cftEnv.x;
@@ -395,9 +445,46 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 			for (int n = 0; n < 3; n++) { float tt = t * 0.5 * (1.0 - 3.5 / float(n + 1)); i = q + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x)); c += 1.0 / max(length(vec2(q.x / (sin(i.x + tt) / 0.03), q.y / (cos(i.y + tt) / 0.03))), 1e-3); }
 			c = 1.17 - pow(abs(c / 4.0), 1.4); c = pow(abs(c), 8.0);
 			float deep = gvn(wp * 0.05 + 2.0);
-			diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.95, 0.95), diffuseColor.rgb * vec3(0.2, 0.42, 0.6), deep) + min(c, 1.0) * vec3(0.3, 0.5, 0.42) * nr * (0.3 + 0.7 * cftSun.w);
-			float gl = gvh(floor(wp * 7.0 + w * 9.0)); gSpk = step(0.985, gl) * smoothstep(0.55, 1.0, sin(t * (2.0 + gl * 40.0) + gl * 900.0)) * nr * cftSun.w;
+			diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.95, 0.95), diffuseColor.rgb * vec3(0.2, 0.42, 0.6), deep) + gCau * min(c, 1.0) * vec3(0.3, 0.5, 0.42) * nr * (0.3 + 0.7 * cftSun.w);
+			float gl = gvh(floor(wp * 7.0 + w * 9.0)); gSpk = step(0.985, gl) * smoothstep(0.55, 1.0, sin(t * (2.0 + gl * 40.0) + gl * 900.0)) * nr * cftSun.w * gCau; gWat = 1.0;
+			// glowing water at night (2026-12-25): tiny living lights that wake where the water moves, along the wave
+			// crests, in drifting swarms, and most of all in rings round you
+			if (gBio > 0.5 && cftEnv.z > 0.05) {
+				float sw = smoothstep(0.42, 0.72, gvn(wp * 0.11 + t * 0.02) * 0.6 + gvn(wp * 0.33 - t * 0.03) * 0.4);
+				float cr = pow(clamp(1.0 - abs(gvn(a * 1.4 + w * 2.0) - 0.5) * 7.0, 0.0, 1.0), 2.0), dt2 = length(wp - gFoot.xy);
+				float st = gvh(floor(wp * 5.0)); vec2 sf = fract(wp * 5.0) - 0.5;
+				float dots = step(0.8, st) * (1.0 - smoothstep(0.1, 0.3, length(sf))) * (0.35 + 0.65 * sin(t * (1.0 + st * 3.0) + st * 80.0) * sin(t * 0.7 + st * 31.0)) * nr;
+				float ring = pow(0.5 + 0.5 * sin(dt2 * 3.2 - t * 5.0), 6.0) * exp(-dt2 * 0.22) * gFoot.z;
+				gNight = 1.3 * cftEnv.z * (sw * (cr * 0.75 + max(dots, 0.0) * 1.3) + 0.05 * sw + ring * 1.1);
+			}
 			gRgh = 0.09; gShore = 1.0; gRip = vec3(w.x, 0.0, w.y) * 1.6;
+		}
+	}`;
+  // Real depth in the ground (2026-12-25, displacement): within 26 m of the eye the view ray is walked down through the photo's
+  // height map until it meets the surface, so slabs stand out of their joints, grass and gravel hide what is behind them, and
+  // a short second walk towards the sun gives the bumps their own shadows. The triangles stay flat: no extra geometry.
+  const RELIEF = `
+	{
+		vec2 wx = dFdx(vGW.xz), wy = dFdy(vGW.xz), ux = dFdx(vGUV), uy = dFdy(vGUV);
+		float det = wx.x * wy.y - wy.x * wx.y, eye = length(cameraPosition - vGW);
+		if (gDisp > 0.5 && gMOn > 0.5 && vGL > -0.5 && eye < 26.0 && abs(det) > 1e-14) {
+			int DL = int(vGL + 0.5); float s = gScale[DL], fade = 1.0 - smoothstep(13.0, 26.0, eye), dep = gDep[DL] * fade;
+			vec3 vd = (cameraPosition - vGW) / eye; vec2 sh = -vd.xz / max(vd.y, 0.22) * dep;
+			vec2 duv = (ux * (sh.x * wy.y - sh.y * wy.x) + uy * (sh.y * wx.x - sh.x * wx.y)) / det * s;
+			vec2 u0 = vGUV * s, gx = ux * s, gy = uy * s; mat2 R = mat2(1.0); vec2 ofs = vec2(0.0);
+			if (gAnti[DL] > 0.5 && gvn(vGUV * 0.09 + float(DL) * 7.1) * 0.65 + gvn(vGUV * 0.31 + 3.7) * 0.35 > 0.5) { R = mat2(0.42, -0.91, 0.91, 0.42) * 0.83; ofs = vec2(0.53); }   // the same photo the colour uses here
+			#define GH(p) textureGrad(groundMsk, vec3(R * (p) + ofs, float(DL)), R * gx, R * gy).r
+			float N = mix(18.0, 8.0, clamp(vd.y, 0.0, 1.0)), k = 0.0, pk = 0.0, ph = 0.0, h = 1.0 - GH(u0);
+			for (int i = 0; i < 18; i++) { if (k >= h || float(i) >= N) break; pk = k; ph = h; k += 1.0 / N; h = 1.0 - GH(u0 + duv * k); }
+			float g1 = ph - pk, g2 = k - h; if (k > 0.0) k = mix(pk, k, clamp(g1 / max(g1 + g2, 1e-4), 0.0, 1.0));
+			gUV = vGUV + duv * k / s;
+			if (eye < 14.0 && cftSun.w > 0.05 && cftSun.y > 0.06) {
+				vec2 ss = cftSun.xz / max(cftSun.y, 0.25) * dep; vec2 su = (ux * (ss.x * wy.y - ss.y * wy.x) + uy * (ss.y * wx.x - ss.x * wx.y)) / det * s;
+				float o = 0.0; vec2 p0 = u0 + duv * k;
+				for (int i = 1; i <= 5; i++) { float q = float(i) / 5.0 * k; o = max(o, (k - q) - (1.0 - GH(p0 + su * q)) - 0.04); }
+				diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.0, 0.22, o) * cftSun.w * (1.0 - smoothstep(9.0, 14.0, eye));
+			}
+			diffuseColor.rgb *= 1.0 - 0.22 * k * fade;   // less sky reaches the bottom of a joint
 		}
 	}`;
   function wetify(sh) {
@@ -408,11 +495,11 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	// the water lies flat before it turns to a mirror: rough stones under a thin glossy film sparkled white all along the shore
 	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));
-	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6;`)
+	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6 + gNight * mix(vec3(0.03, 0.55, 0.85), vec3(0.2, 1.35, 1.15), min(gNight, 1.0));`)
       .replace('#include <premultiplied_alpha_fragment>', `{
 		float nv = clamp(dot(normalize(vGN), normalize(cameraPosition - vGW)), 0.0, 1.0);
 		float fr = 0.05 + 0.95 * pow(1.0 - nv, 3.6);
-		float rs = fr * max(gPud, gDamp * 0.42 * (1.0 - smoothstep(0.3, 0.75, gRgh)));
+		float rs = gMir * fr * max(max(gPud, gWat * 0.9), gDamp * 0.42 * (1.0 - smoothstep(0.3, 0.75, gRgh)));
 		#ifdef USE_FOG
 		rs *= 1.0 - fogFactor;
 		#endif
@@ -433,13 +520,15 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 uniform float gOn; uniform vec3 gMean[${NT}]; uniform float gScale[${NT}]; uniform float gK[${NT}]; uniform float gReal[${NT}];
 uniform float gNOn; uniform float gNK[${NT}]; uniform float gAnti[${NT}];
 varying float vGL; varying vec2 vGUV;
+vec2 gUV;
 float gvh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(gvh(i), gvh(i + vec2(1.0, 0.0)), f.x), mix(gvh(i + vec2(0.0, 1.0)), gvh(i + vec2(1.0, 1.0)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	gUV = vGUV;${GFX ? RELIEF : ''}
 	if (gOn > 0.5 && vGL > -0.5) {
 		int L = int(vGL + 0.5);
-		vec2 uv = vGUV * gScale[L];
+		vec2 uv = gUV * gScale[L];
 		vec3 m = gMean[L];
 		vec3 t = texture(groundTex, vec3(uv, float(L))).rgb;
 		// anti-tiling (2026-12-15): organic layers read the photo twice, the second time turned and scaled, and a soft
@@ -472,7 +561,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	if (gNOn > 0.5 && vGL > -0.5) {
 		int NL = int(vGL + 0.5);
-		vec3 tn = texture(groundNrm, vec3(vGUV * gScale[NL], float(NL))).xyz * 2.0 - 1.0;
+		vec3 tn = texture(groundNrm, vec3(gUV * gScale[NL], float(NL))).xyz * 2.0 - 1.0;
 		// tangent x = ground u (world x), y = ground v (world z); fade the detail out far away (it only shimmers there)
 		float nf = gNK[NL] * (1.0 - smoothstep(0.02, 0.08, length(fwidth(vGUV * gScale[NL]))));
 		normal = normalize(normal + mat3(viewMatrix) * vec3(tn.x, 0.0, tn.y) * nf);
@@ -851,7 +940,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       d(0.65, -0.55, 0.65, 0.1); m.box(0.1, 0.012, 1.15, c, 0.72, 0.006, 0, 0, -0.35, 0); });                                        // 7
     def('floatduck', null, m => { const Y = 0xffd23f; m.add(SPHERE, Y, 0, 0.45, 0.2, 0, 0, 0, 1.6, 1.0, 2.0); m.add(SPHERE, Y, 0, 1.25, -0.55, 0, 0, 0, 0.95, 0.95, 0.95); m.add(SPHERE, 0xff8a1a, 0, 1.15, -1.05, 0, 0, 0, 0.5, 0.2, 0.5); eye(m, -0.25, 1.4, -0.9, 0.14); eye(m, 0.25, 1.4, -0.9, 0.14); });
     def('floatring', m => { m.add(TORUS, W1, 0, 0.3, 0, Math.PI / 2, 0, 0, 1.0, 1.0, 0.8); }, m => { for (let k = 0; k < 6; k++) { const a = k * 1.047; m.add(SPHERE, 0xffffff, Math.cos(a) * 1.0, 0.55, Math.sin(a) * 1.0, 0, 0, 0, 0.42, 0.18, 0.42); } });
-    def('flag', m => { m.add(TRI, W1, 0, -0.2, 0, Math.PI / 2, 0, 0, 0.5, 0.03, 0.62); }, m => { m.box(0.62, 0.025, 0.025, 0xf4f1ea, 0, 0, 0); });   // a pennant hanging point-down, and its bit of string
+    def('flag', m => { m.as(6); m.add(TRI, W1, 0, -0.2, 0, Math.PI / 2, 0, 0, 0.5, 0.03, 0.62); }, m => { m.box(0.62, 0.025, 0.025, 0xf4f1ea, 0, 0, 0); });   // a pennant hanging point-down, and its bit of string
     return out;
   })();
   // the everyday street (2026-12-15, the user: "richer and denser"): modelled in Blender (tools/prop_models.py, d_* in
@@ -2687,8 +2776,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return best;
   };
   // the nearest thing to smash / parked car to borrow within R (the mission arrow; 2026-12-16)
+  // the nearest open water within R, a point a little inside it (tests, pictures)
+  W.nearestWater = (x, z, R) => { let b = null, bd = R; for (const s of allSubs) for (const w of s.water || []) { const q = w.p; let cx = 0, cz = 0; for (let i = 0; i < q.length; i += 2) { cx += q[i]; cz += q[i + 1]; } cx /= q.length / 2; cz /= q.length / 2; for (let i = 0; i < q.length; i += 2) { const d = Math.hypot(q[i] - x, q[i + 1] - z); if (d < bd) { bd = d; b = { x: q[i] + (cx - q[i]) * 0.3, z: q[i + 1] + (cz - q[i + 1]) * 0.3 }; } } } return b; };
   const nearestIn = (B, x, z, R, ok) => { let b = null, bd = R; for (let gx = x - R; gx <= x + R; gx += BUCKET) for (let gz = z - R; gz <= z + R; gz += BUCKET) for (const e of B.get(bkey(gx, gz)) || []) { const d = Math.hypot(e.x - x, e.z - z); if (d < bd && ok(e)) { bd = d; b = e; } } return b; };
   W.nearestSmash = (x, z, R) => nearestIn(propBuckets, x, z, R, e => !e.car && !smashed.has(e.key));
+  W.nearestKind = (x, z, R, k) => nearestIn(propBuckets, x, z, R, e => e.k === k && !smashed.has(e.key));
   W.nearestCar = (x, z, R) => nearestIn(carBuckets, x, z, R, c => !c.gone && !(c.prop && smashed.get(c.prop.key) === 'wreck'));
   W.isSmashed = key => smashed.has(key);
   W.smashCount = () => smashed.size;
@@ -6715,7 +6807,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // frame), W.capeWorn = the shop's glider jacket is on (folded, it hangs as a short cape). fly.k is how open it is, on a
   // spring: open in about a quarter of a second with a crack past the end, shut quicker. fly.pitch / roll = the lean and the
   // bank of the whole figure. W.onGlide(open) = the cloth just opened or folded (sound).
-  const fly = { k: 0, v: 0, pitch: 0, roll: 0, flare: 0, on: false, pro: false }, CAPE = window.CFTCape ? window.CFTCape.create(THREE, { scene }) : null;
+  const fly = { k: 0, v: 0, pitch: 0, roll: 0, flare: 0, on: false, pro: false }, CAPE = window.CFTCape ? window.CFTCape.create(THREE, { scene, gfx: GFX }) : null;
   const CAST_TOP = { ava: 0xa3161c, diego: 0x2a2a2d, grace: 0x5d3a7a, kenji: 0xe0b02c, lena: 0x3f7a46, marcus: 0x2f4277, nora: 0xe2751e, otis: 0x5a3d26, raj: 0xdcdce2, zoe: 0xe8689e, vitalijs: 0x2b2b31 };   // the tops in tools/cast_models/mpfb/build_cast.py
   W.fly = fly; W.cape = CAPE; W.glide = null; W.capeWorn = false;
   function topColour() {
@@ -7868,6 +7960,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const o = sg.obj.position, r = sg.obj.rotation.y, x = o.x + Math.sin(r) * 1.5, z = o.z + Math.cos(r) * 1.5, d = Math.hypot(x - cx, z - cz) + 8;
       if (d < 60) lampList.push({ d, x, z, y: o.y + 2.5, k: 0.4, shop: 1 });
     }
+    if (FXO.fire) for (const f of W.fireSpots ? W.fireSpots() : []) { const d = Math.hypot(f.x - cx, f.z - cz) * 0.6; if (d < 60) lampList.push({ d, x: f.x, z: f.z, h: 1.3 * f.size, k: (0.3 + 0.35 * f.size) * (0.8 + 0.35 * Math.random()), shop: 0, fire: 1 }); }
     lampList.sort((a, b) => a.d - b.d);
     const N = GFX.LAMPS, far = lampList.length > N ? lampList[N].d : 70;
     for (let i = 0; i < N; i++) {
@@ -7875,7 +7968,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (!q) { A[j + 3] = 0; continue; }
       A[j] = q.x; A[j + 1] = q.y != null ? q.y : groundAt(q.x, q.z) + q.h; A[j + 2] = q.z;
       A[j + 3] = glow * q.k * 30 * Math.min(1, Math.max(0, (far - q.d) / (far * 0.25)));
-      C[j] = 1; C[j + 1] = q.shop ? 0.66 : 0.56; C[j + 2] = q.shop ? 0.36 : 0.22; C[j + 3] = q.shop ? 90 : 420;   // linear colour, reach squared
+      C[j] = 1; C[j + 1] = q.fire ? 0.3 : q.shop ? 0.66 : 0.56; C[j + 2] = q.fire ? 0.05 : q.shop ? 0.36 : 0.22; C[j + 3] = q.fire ? 170 : q.shop ? 90 : 420;   // linear colour, reach squared
     }
   }
   // How wet the streets are, 0 dry .. 1 pouring: settings 'wet' / 'dry' pin it; otherwise dew makes nights damp, some days
@@ -8059,7 +8152,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const glow = smooth(0.35, 0.75, W.night);
     MAT.bulb.color.setHex(0x9a9a8c).lerp(cb.setHex(0xfff0b8), glow);
     MAT.pool.opacity = glow * (GFX ? 0.3 : 0.42);
-    MAT.halo.opacity = glow * (0.3 + 0.16 * rainNow); if (MAT.cone) { MAT.cone.opacity = glow * (0.05 + 0.13 * rainNow); MAT.cone.visible = glow > 0.02; } MAT.halo.visible = glow > 0.02;
+    MAT.halo.opacity = glow * (0.3 + 0.16 * rainNow); if (MAT.cone) { MAT.cone.opacity = glow * (0.05 + 0.13 * rainNow); MAT.cone.visible = glow > 0.02 && FXO.mist; } MAT.halo.visible = glow > 0.02;
     nightLight.intensity = glow * (GFX ? 0.7 : 1.15);   // high quality has real lamps (updateLamps)
     MAT.pool.visible = glow > 0.02;
     W.glow = glow;
@@ -8883,11 +8976,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // `gpu` = ?igpu=1 pretends to be one (tests)
   const integrated = n => /[?&]igpu=1/.test(location.search) || (/Intel/i.test(n) && !/Arc(\(TM\))? ?[AB]\d/i.test(n)) || /Radeon(\(TM\))? (R\d )?(Graphics|Vega \d+ Graphics|[678]\d0M)/i.test(n) || /Mali|Adreno|PowerVR/i.test(n);
   const IGPU = integrated(glName);
-  const gfxSel = { preset: 'auto', sw: {} };
-  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, played: 0, drops: 0, ups: 0, full: false, off: /[?&]noperf=1/.test(location.search) };
+  const gfxSel = { preset: 'auto', sw: {}, def: false };   // def: nobody chose yet, so it is the default (everything on)
+  const gov = { ema: 1 / 60, slow: 0, fast: 0, since: 0, pinned: null, frames: 0, last: 0, played: 0, drops: 0, ups: 0, full: false, off: /[?&]noperf=1/.test(location.search), rk: 1 };
   let recvOn = true, shadowPx = 0;
   // the pixel ratio a level draws at in this window: its px, held under its million pixels
-  const pxCap = L => (gfxSel.sw.res || gfxSel.preset === 'gorgeous' || (gov.full && PERF.level === 0) ? L.px : Math.min(L.px, Math.sqrt(L.mp * 1e6 / (cssW * cssH))));
+  // (the default is Gorgeous too, but it keeps the limit, and its sharpness alone follows the frame rate: gov.rk)
+  const pxCap = L => (gfxSel.sw.res || (gfxSel.preset === 'gorgeous' && !gfxSel.def) || (gov.full && PERF.level === 0) ? L.px : Math.min(L.px, Math.sqrt(L.mp * 1e6 / (cssW * cssH)))) * (gfxSel.def && !gfxSel.sw.res ? gov.rk : 1);
   const pxNow = () => Math.min(window.devicePixelRatio || 1, PERF.px);
   function refit() {   // the window changed (or moved to another screen): the same level, its limit for this size
     const L = PERF_LEVELS[PERF.level], sw = GFX_SWITCH.res[gfxSel.sw.res]; if (!L) return;
@@ -8905,7 +8999,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const L = Object.assign({}, PERF_LEVELS[n]);
     for (const k in gfxSel.sw) { const v = GFX_SWITCH[k] && GFX_SWITCH[k][gfxSel.sw[k]]; if (v) Object.assign(L, typeof v === 'function' ? v(L) : v); }
     if (LOW) Object.assign(L, { shadows: false, treeR: 0, treeN: 0, detailR: 0, px: Math.min(1, L.px), carR: 0, carN: 0 });
-    L.bloom = L.bloom !== false;
+    L.bloom = L.bloom !== false; fxOf(L, gfxSel.sw); L.bloom = FXO.bloom; L.fx = Object.assign({}, FXO);
     const was = PERF.shadows;
     if (n) gov.full = false;
     Object.assign(PERF, L, { level: n });
@@ -8923,11 +9017,23 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     gov.since = 0;
     if (W.onPerf) W.onPerf(n);
   }
+  // The default keeps every effect on: when frames are slow it only draws fewer pixels (down to 60%), and says once where the
+  // switches are if that is still not enough. It sharpens again when there is time to spare.
+  function restTick(dt) {
+    if (gov.since < 2) return;
+    if (gov.ema > 1 / 45) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else gov.slow = gov.fast = 0;
+    if (gov.slow > 1.2) {
+      gov.slow = 0; gov.since = 0;
+      if (gov.rk > 0.61) { gov.rk = Math.max(0.6, gov.rk * (gov.ema > 1 / 28 ? 0.72 : 0.86)); refit(); }
+      else if (gov.ema > 1 / 32) { gov.drops++; if (W.onSlow) W.onSlow(PERF.level, gov.drops); }
+    } else if (gov.fast > 8 * (1 + gov.ups) && gov.rk < 1) { gov.fast = 0; gov.since = 0; gov.ups++; gov.rk = Math.min(1, gov.rk * 1.16); refit(); }
+  }
   function perfTick(dt) {
     if (!(dt > 0) || dt > 0.5) return;   // pauses, tab switches
     gov.ema += (dt - gov.ema) * 0.08;
     if (gov.off || (window.CFT_TEST && !window.CFT_TEST.perf)) return;   // the test harness (?noperf=1) renders in software: frame times mean nothing there
     gov.since += dt; gov.played += dt;
+    if (gfxSel.def && gov.pinned != null && !gfxSel.sw.res) { restTick(dt); return; }
     if (gov.pinned != null || gov.since < (gov.drops && gov.played < 25 ? 1.5 : 3)) return;
     if (gov.ema > 1 / 50) { gov.slow += dt; gov.fast = 0; } else if (gov.ema < 1 / 57) { gov.fast += dt; gov.slow = 0; } else { gov.slow = Math.max(0, gov.slow - dt); gov.fast = Math.max(0, gov.fast - dt); }
     if (gov.slow > 0.8 && gov.full) { gov.slow = 0; gov.full = false; gov.ups++; gov.since = 0; refit(); }   // every pixel was too much: back to the limit, nothing else goes
@@ -8939,7 +9045,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     } else if (gov.fast > 8 * (1 + gov.ups) && PERF.level > 0) { gov.fast = 0; gov.ups++; applyPerf(PERF.level - 1); }   // each climb waits longer than the last: no see-saw
     else if (gov.fast > 8 * (1 + gov.ups) && !PERF.level && !gov.full) { gov.fast = 0; gov.full = true; gov.since = 0; refit(); }
   }
-  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max, preset: gfxSel.preset, sw: Object.assign({}, gfxSel.sw), igpu: IGPU, gpu: glName, low: LOW }, PERF);
+  W.groundU = GU;   // the ground shader's values (tests)
+  W.fxList = FX_LIST; W.fxOn = k => !!GFX && FXO[k] !== false; W.decal = addMark;
+  W.decals = () => ({ marks: marks.length, stickers: stickers.length, drawn: POST ? POST.decals.length : 0 });
+  W.perf = () => Object.assign({ fps: Math.round(1 / gov.ema), pixelRatio: renderer.getPixelRatio(), post: POST ? POST.level : -1, pinned: gov.pinned, peds: life.max, preset: gfxSel.preset, def: gfxSel.def, rk: gov.rk, sw: Object.assign({}, gfxSel.sw), igpu: IGPU, gpu: glName, low: LOW }, PERF);
   W.setPerf = n => { gov.pinned = n; if (n != null) applyPerf(n); };
   W.isIntegrated = integrated;
   W.perfTest = (dt, n) => { const o = gov.off, t = window.CFT_TEST; gov.off = false; window.CFT_TEST = Object.assign({}, t, { perf: true }); for (let i = 0; i < n; i++) perfTick(dt); gov.off = o; window.CFT_TEST = t; };   // tests: n frames that took dt
@@ -8949,6 +9058,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     o = o || {};
     if (o.sw) gfxSel.sw = Object.assign({}, o.sw);
     const pre = o.preset || gfxSel.preset, moved = pre !== gfxSel.preset || !gfxSel.set;
+    if (!!o.def !== gfxSel.def) gov.rk = 1;
+    gfxSel.def = !!o.def;
     gfxSel.preset = GFX_PRESETS[pre] != null ? pre : 'auto'; gfxSel.set = true;
     if (gfxSel.preset === 'auto') { gov.pinned = null; if (moved) Object.assign(gov, { full: false, slow: 0, fast: 0, drops: 0, ups: 0, played: 0 }); applyPerf(moved ? (IGPU ? 3 : 0) : PERF.level); }
     else { gov.pinned = GFX_PRESETS[gfxSel.preset]; applyPerf(gov.pinned); }
@@ -9047,6 +9158,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             o.traverse(c => { if (c.isMesh) { c.castShadow = !LOW; c.frustumCulled = false; } });
             if (!o.parent) scene.add(o);
           });
+          if (GFX) { const f = GFX.flame(); f.position.set(player.pos.x + fx * 6, groundAt(player.pos.x + fx * 6, player.pos.z + fz * 6), player.pos.z + fz * 6); scene.add(f); objs.push(f); }
           STRIKE.warm(true); renderer.compile(scene, camera);   // only queues the shaders: nothing waits for them yet
         } catch (e) { console.warn('[cft] warm-up', e); done(); return; }
         // KHR_parallel_shader_compile: the driver builds them on its own threads; we ask "finished?" (which never blocks)
@@ -9058,12 +9170,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           info.compile = Math.round(performance.now() - c0);
           const d0 = performance.now();
           try {
-            // every post pass once too: reflections only run when the street is wet and AO from level 2 up, so rain or a
-            // quality change would otherwise build those shaders mid-play
-            const PS = POST && { level: POST.level, wet: POST.wet, ao: POST.params.ao, refl: POST.params.refl };
-            if (PS) { POST.level = 3; POST.wet = 1; POST.params.ao = Math.max(0.2, PS.ao || 0); }
+            // every post pass once too, also the ones switched off, so a switch never builds a shader mid-play
+            const PS = POST && { level: POST.level, ao: POST.params.ao, refl: POST.params.refl };
+            if (PS) { PS.on = Object.assign({}, POST.on); POST.level = 3; POST.warm = true; for (const k in POST.on) POST.on[k] = true; POST.params.ao = Math.max(0.2, PS.ao || 0); }
             try { for (let i = 0; i < 3; i++) { if (!LOW) renderer.shadowMap.needsUpdate = true; draw(); } }
-            finally { if (PS) { POST.level = PS.level; POST.wet = PS.wet; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
+            finally { if (PS) { POST.warm = false; Object.assign(POST.on, PS.on); POST.level = PS.level; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
             gl.finish();   // wait for the driver to really build everything (the shadow and post shaders made by these draws)
           } catch (e) { console.warn('[cft] warm-up', e); }
           info.draw = Math.round(performance.now() - d0);
