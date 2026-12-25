@@ -1810,7 +1810,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @media (prefers-reduced-motion: reduce) { .cft-gfxb.pulse { animation: none; background: #ffc21f; } }
 
 /* ---- building (cft-build.js, 2026-12-24): the piece bar at the bottom, what you picked up, the storm */
-.cft-build { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100% - 28px)); padding: 10px 12px; background: rgba(31, 26, 61, .9); color: #fff; border: 2.5px solid #1f1a3d; border-radius: 20px; pointer-events: auto; font-family: var(--font-body, inherit); }
+.cft-build { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(780px, calc(100% - 28px)); padding: 10px 12px; background: rgba(31, 26, 61, .9); color: #fff; border: 2.5px solid #1f1a3d; border-radius: 20px; pointer-events: auto; font-family: var(--font-body, inherit); }
 .cft-build[hidden], .cft-scrap[hidden], .cft-raid[hidden] { display: none; }
 .cft-bd-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .cft-bd-mats { display: flex; gap: 10px; font-size: .95rem; white-space: nowrap; } .cft-bd-mats b { margin-left: 3px; font-variant-numeric: tabular-nums; }
@@ -1818,7 +1818,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-bd-tabs button { padding: 6px 11px; border: 0; border-radius: 10px; background: transparent; color: #d9d4f2; font: 600 .84rem/1.2 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; } .cft-bd-tabs button.on { background: #ffc21f; color: #1f1a3d; }
 .cft-bd-x { width: 34px; height: 34px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 1rem; cursor: pointer; flex: none; }
 .cft-bd-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; position: relative; } .cft-bd-row::-webkit-scrollbar { display: none; }
-.cft-bd-p { position: relative; flex: 1 0 78px; max-width: 108px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; border: 2px solid transparent; border-radius: 13px; background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; font-family: inherit; }
+.cft-bd-p { position: relative; flex: 1 0 70px; max-width: 108px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; border: 2px solid transparent; border-radius: 13px; background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; font-family: inherit; }
 .cft-bd-p > span { font-size: 1.55rem; line-height: 1.15; } .cft-bd-p > b { font-size: .74rem; line-height: 1.15; text-align: center; } .cft-bd-p > small { display: flex; gap: 5px; font-size: .74rem; } .cft-bd-p i { font-style: normal; } .cft-bd-p i.no { color: #ff9aa5; font-weight: 700; }
 .cft-bd-p kbd { position: absolute; top: 4px; left: 5px; font-size: .62rem; opacity: .7; background: none; border: 0; padding: 0; box-shadow: none; color: inherit; }
 .cft-bd-p:hover { background: rgba(255, 255, 255, .2); } .cft-bd-p.on { background: #fff; color: #1f1a3d; border-color: #ffc21f; } .cft-bd-p.on i.no { color: #c92f45; } .cft-bd-p.poor > span { opacity: .45; }
@@ -1832,6 +1832,6 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-raid { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(320px, 60%); padding: 9px 14px; text-align: center; color: #fff; background: rgba(31, 26, 61, .86); border-radius: 16px; } .cft-raid small { display: block; margin-top: 4px; } .cft-raid .cft-bar { margin-top: 6px; }
 @media (max-width: 720px) {
   .cft-build { bottom: 6px; padding: 8px; border-radius: 16px; width: calc(100% - 12px); } .cft-bd-top { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; } .cft-bd-mats { gap: 8px; font-size: .84rem; flex: 1; } .cft-bd-tabs { order: 3; width: 100%; margin: 0; } .cft-bd-tabs button { flex: 1; min-height: 36px; padding: 6px 4px; font-size: .78rem; }
-  .cft-bd-p { flex: 0 0 74px; } .cft-bd-info { font-size: .78rem; } .building .cft-br { visibility: hidden; } .cft-scrap { bottom: 178px; }
+  .cft-bd-p { flex: 0 0 74px; } .cft-bd-info { font-size: .78rem; } .building .cft-br { visibility: hidden; } .cft-scrap { bottom: 178px; } .building .cft-toast, .building .cft-banners { bottom: 290px; }
 }
 @media (max-height: 480px) { .cft-bd-info, .cft-bd-keys { display: none; } .cft-build { padding: 6px 8px; } .cft-bd-p { padding: 4px 4px; } .cft-bd-touch { margin-top: 5px; } .building .cft-br { visibility: hidden; } }
