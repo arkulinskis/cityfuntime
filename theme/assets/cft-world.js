@@ -2866,7 +2866,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const n = smashed.size;
     for (const e of hurt) if (e.car && e.car.gone && !e.loose) e.car.gone = false;   // a borrowed car is back at its kerb
     smashed.clear(); propHp.clear();
-    for (const pc of looseCars) { if (!pc.gone) removeObj(pc.loose); pc.gone = true; smashed.set(pc.prop.key, 'gone'); } looseCars.length = 0;   // cars you left somewhere marks.length = 0; fires.length = geysers.length = 0;
+    for (const pc of looseCars) { if (!pc.gone) removeObj(pc.loose); pc.gone = true; smashed.set(pc.prop.key, 'gone'); } looseCars.length = 0;   // cars you left somewhere
+    marks.length = fires.length = geysers.length = 0;
     for (const d of debrisList) scene.remove(d.m); debrisList.length = 0;
     for (const f of fallen) scene.remove(f.g); fallen.length = 0;
     return n;
