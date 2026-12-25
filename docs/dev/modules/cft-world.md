@@ -285,7 +285,15 @@ state 'loading'|'ready'|'flat'|'error'), src (decode promises by z/x/y), infligh
 **Ride** (`ride`, via `W.ride()`): defaults `{mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4}` in the state
 section, `turn: 1.9, accel: 9` added by `W.setRide`; the game passes its own numbers (`D.WALK`, `D.VEHICLES`).
 **Camera** (`W.cam`): `yaw`, `pitch` (clamped −1.25..1.35 in `look`), `dist` (wanted, 7.5, wheel 2.5..30), `cur` (actual
-after wall pull-in), `lookT` (last manual look; the car camera swings behind after 1.5 s), `shake`, `aimK`.
+after wall pull-in), `lookT` (last manual look; the car camera swings behind after 1.5 s), `shake`, `aimK`, `oy` / `op` (how
+far the picture is turned / raised by itself; `wy` / `wp` where to), `bossK` (a MEGA is near, from `W.bossNear`).
+**Keeping you in view (2026-12-25):** `camRoom` walks the line from your head to the lens against exact footprints (`roofAt`) and
+hills; when it is short, `camSearch` (every 0.09 s, on foot only) tries 28 directions to the side and higher up and the camera
+eases to the best one. `cam.yaw` stays the control direction; only the picture turns. No room at all: over your head
+(`D.TUNE.camera.near`). `seeThrough(mat)` (`W.seeThrough`) adds a dotted hole round your body, and a clear zone at the lens, to
+a material (uniforms `SEE`, no extra program per frame); use it for anything new that can stand between you and the camera,
+not for facades or the ground (it costs early depth rejection). `MAT.wallsLoose` / `plainLoose` = copies for cft-wreck pieces.
+Measured by `tools/live/camwalk.js` (`__camWalk`): out of sight in 62% of the frames along walls before, 0% after.
 
 **Life** (`W.life`): `{peds, cars, birds, max, maxCars, flocks, t}`. Ped `{a, obj, fig, speed, pause, look, id, dog,
 chatted, type}` (`type`: walk, jog, kid, elder, skate, bike; `obj` may be a holder with wheels, animate `fig`); flags
@@ -627,8 +635,8 @@ with the stall finder (`game_test.py --perf`, `tools/live/perfrun.js`: sprints a
 lists every long frame with what it did: JS steps, shader compiles, GPU uploads, draw calls, triangles).
 
 - **The 0-fps freezes were shader rebuilds.** three.js puts the number of visible lights into every shader. Your
-  swagger light (`mainLight`, cft-hero) hung on `W.avatar`, which hides when the camera comes close (`avatar.visible =
-  cam.cur > 1.1`); a hidden parent drops its light, so every material in the city recompiled at once: 4.7 s and once
+  swagger light (`mainLight`, cft-hero) hung on `W.avatar`, which hid when the camera came close (`avatar.visible =
+  cam.cur > 1.1` then); a hidden parent drops its light, so every material in the city recompiled at once: 4.7 s and once
   32 s on this PC (D3D shader compiles are slow, the wet street makes them bigger). **Rule: never add, remove, hide or
   parent a light to something that hides during play; dim it (intensity 0) instead.** Lights now: hemi, sun, fill,
   `nightLight`, `mainLight` (in the scene, follows you), two figment glow lights (cft-fun, made at attach).

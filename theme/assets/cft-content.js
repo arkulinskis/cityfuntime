@@ -2272,6 +2272,12 @@ D.TUNE = {
     gunDrops: 4, gunDropMin: 60, gunDropMax: 300,   // shooters lying around town (2026-11-21): how many, between these distances
     gunAmmo: 8,                   // ammo inside a shooter you already own
   },
+  camera: {                       // the follow camera (cft-world.js updateCamera, 2026-12-25): it looks for a place where you see yourself
+    enough: 3.4, near: 1.45,      // metres behind you that count as a good view; closer than `near` it rises over your head instead
+    swing: 1.1, lift: 0.95,       // the most it goes round you / up by itself (radians), when a wall is in the way
+    ease: 0.2, pull: 12, back: 3, // seconds to swing round; how fast it comes in / goes back out (per second)
+    boss: 0.45, bossUp: 0.3,      // a MEGA is near: this much further back, and it looks up by this much (radians)
+  },
   drive: {                        // steering in cft-world.js updatePlayer (2026-12-16: "right and left turn it too much and too fast",
                                   // then: "turning should be more responsive, i can't seem to turn on time at intersections")
     steerIn: 6.5, steerOut: 9,    // how fast the wheel goes to full lock / back to the middle (locks per second)
@@ -2328,6 +2334,8 @@ D.TUNE = {
     fireMax: 28, fireMaxLow: 14, fireSpread: [2.5, 5], fireHurt: 6, fireEvery: [70, 140],   // fires at once, seconds between spreads, damage/s, random fires (when on)
     stormEvery: [240, 420], stormSecs: 45, strikeEvery: [1.6, 3.2],   // lightning storms
     megaEvery: [420, 720], megaHits: 36, megaWeak: 3, megaArmor: 0.15, megaAtk: 0.17, megaSpeed: 3.4,   // mega: hits of a basic weapon on the weak spot to kill, damage x on it, x off it, hit = share of base health
+    megaReach: 48, megaHeal: 0.33,   // this near a living MEGA you heal by yourself at megaHeal x the usual speed (cft-fun regen)
+    megaStop: 21, megaHide: 1.7,     // it comes this near and stops there, but only where you can see it; walks megaHide x faster while a house hides it
     secretsPerTile: 2, secretSee: 38, secretGap: [1.0, 4.2],   // secrets: best spots per block, metres you can see one from, gap widths that count as tight
   },
 };

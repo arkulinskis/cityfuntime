@@ -194,6 +194,10 @@ window.__campOut = []; window.__campDone = false;
     info('the storm smashed ' + (W.smashCount() - sm0) + ' things');
     window.CFT_TEST.calm = true; F.heal(9999);
 
+    // ---------- the camera keeps you in the picture along walls (needs a real graphics card: it draws and counts pixels)
+    clear(); await ready();
+    if (/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) info('camera walk skipped (software drawing)');
+    else { const cw = window.__camWalk({ walls: 8, every: 8 }); info('camera walk ' + JSON.stringify(cw)); ok(cw.walls > 2 && cw.hidden <= 0.03 && cw.inWall === 0 && cw.ms < 0.3, 'walking along ' + cw.walls + ' walls, looking every way: you are out of sight in ' + Math.round(cw.hidden * 100) + '% of the frames (62% before 2026-12-25), the camera is never in a house, ' + cw.ms + ' ms a frame'); }
     // ---------- MEGA figments
     clear(); await ready();
     const L0 = G.level(), xp0 = s.xp;
@@ -212,7 +216,22 @@ window.__campOut = []; window.__campDone = false;
     ok(mega.heart.visible && Math.abs(mega.hy - (W.standAt(mega.hx, mega.hz) + 1.5)) < 0.1, 'when it\'s dizzy its glowing heart pops out at arm\'s height');
     const h1 = mega.hp; K.meleeHit(pp, { x: 1, z: 0 }, w, false); const heartHit = h1 - mega.hp;
     ok(heartHit > bodyHit * 10, 'the weak spot takes far more than its body (' + heartHit.toFixed(2) + ' vs ' + bodyHit.toFixed(2) + ')');
-    sim(6); ok(mega.label && mega.label.userData.plate && mega.label.visible && document.querySelector('[data-boss]').hidden, 'the MEGA shows its health on a plate over its head (no HUD boss bar)');
+    sim(6); ok(mega.label && mega.label.userData.plate && mega.label.visible, 'the MEGA shows its health on a plate over its head');
+    // seeing it (2026-12-25): look away = its health on the HUD bar and a pointer at the edge of the screen; the camera steps back
+    const bar = document.querySelector('[data-boss]'), mark = document.querySelector('[data-megamark]'), away = Math.atan2(mega.x - pp.x, mega.z - pp.z);
+    mega.met = 1; mega.expose = 0; mega.state = 'walk'; W.cam.yaw = away; W.cam.lookT = performance.now(); sim(12); W.cam.yaw = away; sim(8);
+    ok(!bar.hidden && mark && !mark.hidden && mark.classList.contains('off'), 'looking away from a MEGA: its health on the boss bar, a pointer at the edge of the screen');
+    ok(W.bossNear && W.cam.bossK > 0.3, 'the camera steps back beside a MEGA (' + W.cam.bossK.toFixed(2) + ')');
+    mega.met = 0; W.cam.lookT = 0; sim(40);
+    { const o = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)) - W.cam.yaw; ok(Math.abs(Math.atan2(Math.sin(o), Math.cos(o))) < 0.15, 'its entrance: the camera turns to it by itself'); }
+    mega.met = 0; W.cam.yaw = away; W.cam.lookT = 0; sim(9); W.cam.lookT = performance.now() + 1; { const y = W.cam.yaw; sim(12); ok(Math.abs(W.cam.yaw - y) < 1e-6, 'a mouse movement stops that turn'); }
+    mega.met = 1;
+    { // healing by yourself is slower beside it
+      const gain = () => { s.fun.hp = F.maxHp() * 0.3; sim(20); return F.hp() - F.maxHp() * 0.3; };
+      sim(170); const near = gain(); mega.x += 200; const far = gain(); mega.x -= 200; sim(1);
+      ok(near > 0 && Math.abs(near / far - T.megaHeal) < 0.08, 'healing by yourself beside a MEGA runs at ' + (near / far).toFixed(2) + ' of the usual speed');
+    }
+    mega.state = 'dizzy'; mega.expose = 5; sim(1);
     // a stomp: on the ground = hurt, in the air = JUMPED IT
     mega.expose = 0; mega.state = 'walk'; sim(2);
     F.heal(9999); let hpS = F.hp();

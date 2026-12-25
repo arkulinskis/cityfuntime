@@ -101,7 +101,8 @@ if _start:
 
 
 def script(name, done, result, wait):
-    return [{"eval": (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
+    extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk
+    return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 
 # For the screenshots: skip ahead (first mission done, armed, crowned), then stage one scene per picture.

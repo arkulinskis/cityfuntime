@@ -138,15 +138,15 @@ function attach(G, api) {
     const cap = CP.CAP[Math.min(tier, CP.CAP.length - 1)];
     setT('[data-mcount]', inf ? (K.calmBefore() ? '🏠 Home, sweet home' : '🌀 The opening: survive') : '📍 ' + Math.min(shown, cap) + '/' + cap + ' on the map  ·  🌀 ' + Math.min(tier, CP.WILD.length) + '/' + CP.WILD.length + ' weird');
     // the boss bar: the nearest MEGA figment
-    // MEGA plates over their heads (the old HUD boss bar stays hidden since 2026-11-21)
+    // MEGA plates over their heads (2026-11-21); the HUD bar steps in while the nearest one's plate is out of the picture (2026-12-25)
     for (const q of K.megas) if (!q.dead && q.label.userData.plate) q.label.userData.plate.set({ name: q.def.e + ' ' + q.def.n + ' · MEGA', lvl: q.lvl, pct: Math.max(0, q.hp / q.mhp), rank: 'mega',
       sub: q.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : q.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : q.wave ? '⚠️ Shockwave: jump when it reaches you' : 'Jump its stomp, then hit the glowing heart' }, 0.25);
     const bb = $('[data-boss]');
     if (bb) {
-      const m = null;
-      bb.hidden = true;
+      const m = plateOn || W.cine ? null : K.megaNear(90);
+      bb.hidden = !m;
       if (m) {
-        setT('[data-bossname]', m.def.e + ' ' + m.def.n + ' · MEGA · level ' + m.lvl);
+        setT('[data-bossname]', m.expose > 0 ? '💥 Weak spot open: hit the heart!' : m.state === 'stomp' ? '⚠️ Stomp coming: jump!' : m.def.e + ' ' + m.def.n + ' · level ' + m.lvl);   // one line: the middle row stays free
         $('[data-bossbar]').style.setProperty('--p', Math.max(0, Math.min(1, (m.hp / m.mhp * 100) / 100)));
         bb.classList.toggle('open', m.expose > 0);
         setT('[data-bosshint]', m.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : m.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : m.wave ? '⚠️ Shockwave: jump when it reaches you' : 'Jump its stomp, then hit the glowing heart. Water + lightning stuns it.');
@@ -940,7 +940,23 @@ function attach(G, api) {
   // ------------------------------------------------------------------ MEGA figments: bigger than buildings, a weak spot that pops out
   const HEART_GEO = new THREE.SphereGeometry(1, 18, 14);
   function baseHp(L) { return 60 + 8 * L + 3; }
+  // can you see something that high there? (a line from your head, over the houses)
+  function clearLine(x, y, z, pad) {
+    const p = P(), oy = p.y + W.charH(1.6), dx = x - p.x, dy = y - oy, dz = z - p.z, L = Math.hypot(dx, dy, dz) || 1;
+    return !W.rayCast(p.x, oy, p.z, dx / L, dy / L, dz / L, Math.max(0.6, L - (pad || 0)));
+  }
+  // a place for something that big: outside the houses, in plain view of you, about R away, the nearest one to (x, z)
+  function openPlace(x, z, R, h) {
+    const p = P(); let best = null, bd = 1e9;
+    for (const r of [R, R * 0.75, R * 1.25]) for (let i = 0; i < 20; i++) {
+      const a = i / 20 * 6.283, qx = p.x + Math.cos(a) * r, qz = p.z + Math.sin(a) * r, d = Math.hypot(qx - x, qz - z) + Math.abs(r - R) + 9 * (1 - Math.cos(Math.atan2(-(qx - p.x), -(qz - p.z)) - W.cam.yaw));   // rather in front of you than behind
+      if (d < bd && W.roofAt(qx, qz) == null && clearLine(qx, gy(qx, qz) + h * 0.2, qz)) { bd = d; best = { x: qx, z: qz }; }
+    }
+    return best;
+  }
+  K.megaNear = r => { const p = P(); let b = null, bd = r; for (const m of K.megas) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (!m.dead && d < bd) { bd = d; b = m; } } return b; };
   K.spawnMega = function (x, z, def, intro) {
+    { const d = Math.hypot(x - P().x, z - P().z); if (d > 14 && d < 90 && (W.roofAt(x, z) != null || !clearLine(x, gy(x, z) + 6, z))) { const q = openPlace(x, z, d, 12); if (q) { x = q.x; z = q.z; } } }   // never born inside or behind a house
     def = def || pick(G.foes ? G.foes.megas() : CP.MEGA);   // only kinds you have reached
     const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
@@ -961,7 +977,7 @@ function attach(G, api) {
     const ref = D.SLAP.dmg * 1.6 * D.calc.dmgMul(L);
     const mhp = T.megaHits * ref * T.megaWeak * (intro ? 0.35 : 1);
     const m = { def, obj, heart, label, tag, x, z, hp: mhp, mhp, atk: T.megaAtk * baseHp(L), lvl: L + 3, size, h: (obj.userData.h || 1.6) * size, r: size * 0.55,
-      state: 'walk', t: 0, cd: 4, expose: 0, wet: 0, stepT: 0, n: 0, intro: !!intro, hx: x, hy: 0, hz: z, rings: [] };
+      state: 'walk', t: 0, cd: 4, expose: 0, wet: 0, stepT: 0, n: 0, intro: !!intro, hx: x, hy: 0, hz: z, rings: [], open: true, openT: 0, hid: 0, go: null, met: 0 };   // open = in plain view of you; hid = seconds it wasn't; go = where it will be; met = its entrance (megaView)
     K.megas.push(m);
     U.banner(def.e + ' MEGA FIGMENT: ' + def.n, def.line + ' Jump its stomp, then hit the glowing heart while it\'s dizzy.', 'fail');
     word('MEGA FIGMENT!', 'red', def.n, true);
@@ -980,7 +996,6 @@ function attach(G, api) {
     for (const r of m.rings) W.scene.remove(r.mesh); m.rings = [];
     W.pop(m.x, gy(m.x, m.z) + m.h + 2, m.z, why || 'DIZZY!', '#ffc21f', 2.5);
     W.burst(m.x, gy(m.x, m.z) + m.h, m.z, '💫', 10, { spread: m.r, up: 3, size: 1.6, life: 1.6 });
-    if (!K._weakTip) { K._weakTip = 1; U.toast('💥 Its glowing heart popped out! Hit it NOW: F, lightning (2) or any shot.'); }
   }
   function hitMega(m, dmg, part, dir, wd) {
     if (m.dead) return;
@@ -1042,10 +1057,13 @@ function attach(G, api) {
     if (d > 480 || (m.t > 420 && d > 150)) { removeMega(m); return; }
     const want = Math.atan2(-(p.x - m.x), -(p.z - m.z));
     let sp = 0;
+    m.openT -= dt; if (m.openT <= 0) { m.openT = 0.3; m.open = clearLine(m.x, g0 + m.h * 0.3, m.z, m.r); if (!m.open && d < 60 && (!m.go || m.goT < G.rt.t)) { m.go = openPlace(m.x, m.z, T.megaStop, m.h); m.goT = G.rt.t + 3; } if (m.open) m.go = null; }
+    m.hid = m.open ? 0 : m.hid + dt;
     m.obj.rotation.x += ((m.state === 'dizzy' ? 0.35 : 0) - m.obj.rotation.x) * Math.min(1, dt * 4);
     if (m.state === 'walk') {
-      m.obj.rotation.y += Math.atan2(Math.sin(want - m.obj.rotation.y), Math.cos(want - m.obj.rotation.y)) * Math.min(1, dt * 1.5);
-      if (d > 16) { sp = T.megaSpeed * (m.intro ? 1.25 : 1); m.x += -Math.sin(m.obj.rotation.y) * sp * dt; m.z += -Math.cos(m.obj.rotation.y) * sp * dt; }
+      const to = m.go ? Math.atan2(-(m.go.x - m.x), -(m.go.z - m.z)) : want;   // a house hides it: it walks round (or through) to where you can see it
+      m.obj.rotation.y += Math.atan2(Math.sin(to - m.obj.rotation.y), Math.cos(to - m.obj.rotation.y)) * Math.min(1, dt * (m.go ? 3 : 1.5));
+      if (m.go ? Math.hypot(m.go.x - m.x, m.go.z - m.z) > 1.5 : d > (m.open ? T.megaStop : 12)) { sp = T.megaSpeed * (m.intro ? 1.25 : 1) * (m.open ? 1 : T.megaHide); m.x += -Math.sin(m.obj.rotation.y) * sp * dt; m.z += -Math.cos(m.obj.rotation.y) * sp * dt; }
       m.stepT -= dt;
       if (m.stepT <= 0 && sp > 0) { // every step flattens what's under its feet
         m.stepT = 0.85;
@@ -1056,9 +1074,9 @@ function attach(G, api) {
         if (G.build) G.build.trample(m.x, m.z, m.r * 0.9);
       }
       m.cd -= dt;
-      if (m.cd <= 0 && d < 42 && !quiet() && !F.dying) {
+      if (m.cd <= 0 && d < 42 && (m.open || m.hid > 10) && !quiet() && !F.dying) {   // no blows out of nowhere from behind a house
         m.n++;
-        const kind = m.n % 3 === 0 || d < 20 ? 'stomp' : pick(['stomp', 'throw', 'breath']);
+        const kind = m.n % 3 === 0 || d < T.megaStop + 1.5 ? 'stomp' : pick(['stomp', 'throw', 'breath']);
         startAttack(m, kind);
       }
     } else if (m.state === 'stomp') {
@@ -1179,6 +1197,58 @@ function attach(G, api) {
     }
     return false;
   };
+  // ---- seeing it (2026-12-25, "Then a giant goose showed up and I never once saw it"): the camera turns to it when it comes
+  // near, steps back and looks up while it is there; a pointer at the edge of the screen while you can't see it; its health on
+  // the boss bar (HUD) whenever the plate over its head isn't in the picture.
+  const _mv = new THREE.Vector3(), mark = document.createElement('div');
+  mark.className = 'cft-blip mega'; mark.hidden = true; mark.dataset.megamark = ''; mark.setAttribute('aria-hidden', 'true');
+  mark.innerHTML = '<i class="cft-blip-arrow"></i><b></b><small></small>';
+  let viewT = 0, turn = null, plateOn = false, seesIt = false;
+  const camSees = (x, y, z, pad) => { // in the picture, and no house in front of it
+    const c = W.camera.position, q = W.project(x, y, z); if (q.behind || q.x < 0 || q.x > q.w || q.y < 0 || q.y > q.h) return false;
+    _mv.set(x - c.x, y - c.y, z - c.z); const L = _mv.length() || 1; _mv.divideScalar(L);
+    return !W.rayCast(c.x, c.y, c.z, _mv.x, _mv.y, _mv.z, Math.max(0.6, L - (pad || 0)));
+  };
+  function megaView(dt, paused) {
+    const m = K.megaNear(160), p = P(), d = m ? Math.hypot(m.x - p.x, m.z - p.z) : 1e9, cam = W.cam, foot = onFoot();
+    W.bossNear = !!m && d < 60;
+    const yawTo = m ? Math.atan2(-(m.x - p.x), -(m.z - p.z)) : 0, off = m ? Math.atan2(Math.sin(yawTo - cam.yaw), Math.cos(yawTo - cam.yaw)) : 0;
+    W.bossAhead = W.bossNear && m.open ? clamp((1.1 - Math.abs(off)) / 0.4, 0, 1) * clamp((60 - d) / 15, 0, 1) : 0;
+    if (!m) { mark.hidden = true; plateOn = seesIt = false; turn = null; return; }
+    viewT -= dt;
+    if (viewT <= 0) {
+      viewT = 0.12; const y = gy(m.x, m.z);
+      seesIt = camSees(m.x, y + m.h * 0.35, m.z, m.r) || camSees(m.x, y + m.h * 0.75, m.z, m.r);
+      plateOn = m.label.visible && camSees(m.x, y + m.h + 3.5, m.z, m.r);
+      if (!K._weakTip && m.expose > 1 && d < 40 && camSees(m.hx, m.hy, m.hz, 0.6)) { K._weakTip = 1; U.toast('💥 Its glowing heart popped out! Hit it NOW: F, lightning (2) or any shot.'); }
+    }
+    // the entrance: a second's look at it, only while your hands are free; any mouse movement ends it
+    const i = W.input, hands = i.f || i.b || i.l || i.r || i.jump || W.aiming || !foot || W.cine || W.showOff || (W.swinging && W.swinging()) || F.blocking || F.dying || W.player.climb || !W.player.grounded;
+    if (!m.met && !paused && d < 75 && m.open && !turn) {
+      m.wait = (m.wait || 0) + dt; m.seen = seesIt ? (m.seen || 0) + dt : 0;   // already looking at it for 3 s: no need
+      if (m.seen > 3 || m.wait > 25) m.met = 1; else if (seesIt) turn = null; else if (!hands && performance.now() - cam.lookT > 400) { m.met = 1; turn = { m, t: 0, y0: cam.yaw, p0: cam.pitch, look: cam.lookT }; }
+    }
+    if (turn) {
+      if (turn.m !== m || hands || cam.lookT !== turn.look) turn = null;
+      else if (!paused) {
+        turn.t += dt; const k = Math.min(1, turn.t / 0.9), e = k * k * (3 - 2 * k);
+        cam.yaw = turn.y0 + Math.atan2(Math.sin(yawTo - turn.y0), Math.cos(yawTo - turn.y0)) * e; cam.pitch = turn.p0 + (0.2 - turn.p0) * e;
+        if (k >= 1) turn = null;
+      }
+    }
+    // the pointer
+    if (!mark.isConnected) { const box = $('[data-blips]'); if (!box) return; box.appendChild(mark); }
+    mark.hidden = seesIt || quiet() || !!W.cine;
+    if (mark.hidden) return;
+    const q = W.project(m.x, gy(m.x, m.z) + m.h * 0.5, m.z), e = 40, top = 110, bot = 165, cx = q.w / 2, cy = q.h / 2;
+    let x = q.x, y = q.y; if (q.behind) y = q.h + 200;   // behind you: the bottom edge, on its side
+    const out = q.behind || x < e || x > q.w - e || y < top || y > q.h - bot;
+    if (out) { const dx = x - cx, dy = y - cy, k = Math.min((cx - e) / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? cy - top : q.h - bot - cy) / Math.max(1e-3, Math.abs(dy))); x = cx + dx * k; y = cy + dy * k; mark.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); }
+    if (G.hero && G.hero.avoidHud) ({ x, y } = G.hero.avoidHud(x, y, q.w, q.h));
+    mark.classList.toggle('off', out); mark.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    if (mark.children[1].textContent !== m.def.e) mark.children[1].textContent = m.def.e;
+    const t = Math.round(d) + ' m'; if (mark.children[2].textContent !== t) mark.children[2].textContent = t;
+  }
   function megaSpawner(dt) {
     if (K.inIntro() || calm() || quiet() || !G.storyOn() || K.megas.some(m => !m.dead)) return;
     const c = st(), need = wants('megas');
@@ -1188,7 +1258,7 @@ function attach(G, api) {
     if (c.megaT > 0) return;
     const p = P(), home = G.homeSpot();
     if (Math.hypot(p.x - home.x, p.z - home.z) < 150) { c.megaT = 20; return; }   // home stays calm
-    const sp = W.randomWalkSpot(p.x, p.z, 90, 140);
+    let sp = null; for (let i = 0; i < 6; i++) { const q = W.randomWalkSpot(p.x, p.z, 90, 140); if (q) sp = q; if (q && clearLine(q.x, gy(q.x, q.z) + 10, q.z)) break; }   // down the street rather than behind the houses
     if (!sp) { c.megaT = 15; return; }
     c.megaT = rnd(T.megaEvery[0], T.megaEvery[1]);
     K.spawnMega(sp.x, sp.z);
@@ -1395,6 +1465,7 @@ function attach(G, api) {
     if (!alive) return;
     for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.t += dt; if (b.t > 0.22) { W.scene.remove(b.g); bolts.splice(i, 1); } }
     hudT -= dt;
+    megaView(dt, paused);
     if (hudT <= 0) { hudT = 0.15; hud(); }
     if (paused) return;
     shrugT -= dt; pwCd -= dt;
@@ -1416,6 +1487,7 @@ function attach(G, api) {
   K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse };
   K.destroy = function () {
     alive = false; dropHurricane();
+    mark.remove(); W.bossNear = false; W.bossAhead = 0;
     for (const m of K.megas.slice()) removeMega(m);
     for (const m of iced.slice()) thaw(m);
     for (const f of K.fires.slice()) removeFire(f, false);

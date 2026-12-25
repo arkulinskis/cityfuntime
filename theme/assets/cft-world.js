@@ -1073,6 +1073,35 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
   for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
+  // ---------------------------------------------------------------- see-through (2026-12-25, "a tree covers him"): what stands
+  // between the camera and you gets a soft hole of fine dots around your body, and nothing is drawn right in front of the lens.
+  // Trees, bushes, street furniture, parked cars, house details and loose pieces of buildings; not the houses themselves.
+  // SEE is shared by all of them and set once a frame (updateCamera): a = where your body is on the picture (-1..1), how far
+  // away, on / off; b = 1 / the hole's half width and half height, from where to where the lens is kept clear (metres).
+  const SEE = { cftSeeA: { value: new THREE.Vector4(0, 0, 0, 0) }, cftSeeB: { value: new THREE.Vector4(1, 1, 0.5, 1.3) } };
+  function seeThrough(mat) {
+    if (!mat || mat.userData.cftSee) return mat;
+    const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      Object.assign(sh.uniforms, SEE);
+      const e = sh.vertexShader.lastIndexOf('}');
+      sh.vertexShader = 'varying vec3 vSee;\n' + sh.vertexShader.slice(0, e) + '\tvSee = gl_Position.xyw;\n}';
+      sh.fragmentShader = `varying vec3 vSee; uniform vec4 cftSeeA; uniform vec4 cftSeeB;
+` + sh.fragmentShader.replace('void main() {', `void main() {
+	if (cftSeeA.w > 0.01 && vSee.z < cftSeeA.z) {
+		vec2 sq = (vSee.xy / max(vSee.z, 0.01) - cftSeeA.xy) * cftSeeB.xy;
+		float sk = max((1.0 - smoothstep(0.5, 1.0, length(sq))) * (1.0 - smoothstep(cftSeeA.z * 0.85, cftSeeA.z, vSee.z)), 1.0 - smoothstep(cftSeeB.z, cftSeeB.w, vSee.z)) * cftSeeA.w;
+		if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < sk * 0.94) discard;
+	}`);
+    };
+    mat.customProgramCacheKey = () => key0 + '|cftsee';
+    mat.userData.cftSee = true; mat.needsUpdate = true;
+    return mat;
+  }
+  // loose pieces of a knocked-down building (cft-wreck) wear their own copy of the walls and roofs: the standing houses stay solid
+  MAT.wallsLoose = GFX ? greyify(GFX.wallMaterial(), 'r') : MAT.walls; MAT.plainLoose = GFX ? greyify(GFX.roofMaterial(), 'r') : MAT.plain;
+  for (const k of ['trunk', 'crown', 'trunkN', 'crownN', 'bush', 'hedge', 'prop', 'kit', 'tint', 'car', 'wreck', 'decor', 'dglow', 'vc', 'wallsLoose', 'plainLoose']) if (GFX || !/Loose/.test(k)) seeThrough(MAT[k]);
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
   let cgOx = 0, cgOz = 0;
   const cgBlock = (x, z) => [Math.floor((x - cgOx + 1000) / 2000), Math.floor((z - cgOz + 1000) / 2000)];
@@ -1512,9 +1541,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const CHAR_K = 0.77, CAM_DIST = 7.5 * 0.75;
   W.CHAR_K = CHAR_K;
   W.CAR_K = CAR_K;
-  W.MAT = MAT; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
+  W.MAT = MAT; W.seeThrough = seeThrough; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
-  const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0 };
+  const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0, oy: 0, op: 0, wy: 0, wp: 0, vy: 0, vp: 0, lookIn: 0, shoulder: 0, bossK: 0 };   // oy / op: how far the picture is turned / raised to keep you in view (updateCamera), wy / wp where to, vy / vp speed
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -7781,10 +7810,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (yaw != null) { player.face = player.heading = yaw; cam.yaw = yaw; }
     trail.length = 0;
     for (const f of followers) f.obj.position.set(x + 1, standAt(x + 1, z + 1), z + 1);
-    cam.cur = cam.dist;
+    cam.cur = cam.dist; cam.oy = cam.op = cam.wy = cam.wp = cam.vy = cam.vp = 0;
   };
 
-  const aimDirV = new THREE.Vector3();
+  const aimDirV = new THREE.Vector3(), _see = new THREE.Vector3();
   // Along a ray (the sight): the first building or ground it meets within maxD. {x, y, z, d, kind: 'wall' | 'ground'} or null.
   // Steps 0.5 m, then halves the last step, so the point sits on the wall (good enough for a web to stick to).
   // ---------------------------------------------------------------- knocking buildings down (2026-12-18, the house gun: cft-house.js)
@@ -7860,6 +7889,46 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     return null;
   };
+  // ---- finding room for the camera (2026-12-25, "I stand near a wall and my guy stops existing"). The line from your head to
+  // the camera is walked in steps against houses and hills (camRoom); when it is short, a few directions a little to the side
+  // and higher up are tried (camSearch) and the camera eases round to the best one: cam.oy / cam.op, added to cam.yaw / cam.pitch
+  // for the picture only. cam.yaw stays what your keys and shots follow. Knobs: D.TUNE.camera.
+  const CAMV = Object.assign({ side: 0.32, step: 0.4, gap: 0.08, enough: 3.4, keep: 0.1, swing: 1.1, lift: 0.95, ease: 0.2, pull: 12, back: 3, near: 1.45, boss: 0.45, bossUp: 0.3 }, (opts.tune && opts.tune.camera) || {});
+  const camTry = [];
+  for (const po of [0, 0.35, 0.65, 1]) for (const yo of [0, 0.35, -0.35, 0.7, -0.7, 1, -1]) camTry.push([yo, po]);
+  let camPieces = 0;   // loose pieces close to you (cft-wreck `lens`): they are see-through, so they only count for choosing a side
+  function camRoom(T, yaw, pitch, dist, loose) {   // metres free from T (your head) towards the camera, at most dist
+    const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp, sx = Math.cos(yaw) * CAMV.side, sz = -Math.sin(yaw) * CAMV.side, st = Math.max(CAMV.step, dist / 26);
+    const hit = t => {
+      const x = T.x + dx * t, y = T.y + dy * t, z = T.z + dz * t;
+      if (groundAt(x, z) > y - 0.42) return true;
+      let r = roofAt(x, z); if (r != null && r > y - 0.35) return true;
+      const n = Math.max(0, t - 0.3), nx = T.x + dx * n, nz = T.z + dz * n, ny = T.y + dy * n - 0.35;   // left and right edge of the lens, 0.3 m in front of it (camera.near)
+      r = roofAt(nx + sx, nz + sz); if (r != null && r > ny) return true;
+      r = roofAt(nx - sx, nz - sz); if (r != null && r > ny) return true;
+      if (loose && camPieces) for (const q of W.plats) if (q.inLens && q.inLens(x, y, z)) return true;
+      return false;
+    };
+    let p = 0;
+    for (let t = Math.min(0.3, dist); ; t = Math.min(dist, t + st)) {
+      if (hit(t)) { let a = p, b = t; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (hit(m)) b = m; else a = m; } return Math.max(0, a - CAMV.gap); }
+      if (t >= dist) return dist;
+      p = t;
+    }
+  }
+  function camSearch(T, pitch, dist, free0) {
+    const enough = Math.min(dist, CAMV.enough);
+    let best = null, bs = -9;
+    for (const [y, p] of camTry) {
+      const yo = y * CAMV.swing, po = Math.max(0, Math.min(p * CAMV.lift, 1.22 - pitch));
+      if (p && po < (p - 0.3) * CAMV.lift) continue;   // already looking down that steeply
+      const f = !y && !p ? free0 : camRoom(T, cam.yaw + yo, pitch + po, dist, true);
+      const n = 1 - Math.min(1, f / enough), s = 1 - n * n + 0.12 * f / dist - 0.2 * Math.abs(y) - 0.2 * p + (Math.abs(yo - cam.wy) < 0.01 && Math.abs(po - cam.wp) < 0.12 ? CAMV.keep : 0) - (yo * cam.oy < -0.02 ? 0.12 : 0);
+      if (s > bs) { bs = s; best = [yo, po]; }
+    }
+    cam.wy = best[0]; cam.wp = best[1];
+  }
+  const camEase = (x, v, to, dt) => { const w = 2 / CAMV.ease, e = Math.exp(-w * dt), d = x - to, k = (v + w * d) * dt; return [to + (d + k) * e, (v - w * k) * e]; };   // a spring that never overshoots
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
     const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K * (W.bigK || 1)), player.pos.z);   // W.bigK: how many times your own size you are (cft-wacky.js)
@@ -7872,24 +7941,40 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // aiming (2026-11-19): the camera slides over your right shoulder and closes in; the screen centre is the sight
     cam.aimK += ((W.aiming && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
     const ak = cam.aimK;
-    if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
+    if (ak > 0.001) { // the shoulder point never goes into a wall on your right
+      const ux = Math.cos(cam.yaw), uz = -Math.sin(cam.yaw); let r = 0.85 * CHAR_K;
+      while (r > 0.05 && (roofAt(target.x + ux * (r + 0.36), target.z + uz * (r + 0.36)) || -1e9) > target.y - 0.3) r -= 0.08;
+      cam.shoulder += (Math.max(0, r) - cam.shoulder) * Math.min(1, dt * 14);
+      target.x += ux * cam.shoulder * ak; target.z += uz * cam.shoulder * ak; target.y += 0.15 * CHAR_K * ak;
+    } else cam.shoulder = 0.85 * CHAR_K;
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0);   // gliding: the camera drops back to show the wings
-    const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
-    const cp = Math.cos(pitch);
-    const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
-    let maxD = dist;
-    for (let i = 1; i <= 18; i++) { // pull the camera in when a wall or a hill is in the way
-      const t = i / 18 * dist, x = target.x + dx * t, z = target.z + dz * t, y = target.y + dy * t, g = groundAt(x, z), hb = heightAt(x, z);
-      if ((hb && g + hb > y - 0.4) || g > y - 0.5) { maxD = Math.max(0.8, t - 0.7); break; }
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0) + (cam.bossK > 0.001 && !W.showOff ? cam.dist * CAMV.boss * cam.bossK * (1 - ak) : 0);   // gliding: the camera drops back to show the wings; bossK: a MEGA is near
+    cam.bossK += ((W.bossNear ? 1 : 0) - cam.bossK) * Math.min(1, dt * 1.5);   // W.bossNear: set by cft-camp while a MEGA is near
+    let pitch = Math.max(cam.pitch, -0.2); const tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
+    const free = ride.mode !== 'drive' && ak < 0.3 && fly.k < 0.3;   // the camera may look for a better place itself
+    cam.lookIn -= dt;
+    if (cam.lookIn <= 0) {
+      cam.lookIn = 0.09; camPieces = 0; for (const q of W.plats) if (q.lens) camPieces += q.lens(target.x, target.y, target.z, dist);
+      if (free) { const f0 = camRoom(target, cam.yaw, pitch, dist, true); if (f0 > dist * 0.97) cam.wy = cam.wp = 0; else camSearch(target, pitch, dist, f0); }
     }
-    cam.cur = maxD < cam.cur ? maxD : cam.cur + (maxD - cam.cur) * (1 - Math.exp(-3 * dt));
-    const cx = target.x + dx * cam.cur, cz = target.z + dz * cam.cur;
-    camera.position.set(cx, Math.max(groundAt(cx, cz) + 0.45, target.y + dy * cam.cur), cz);
+    if (!free) cam.wy = cam.wp = 0;
+    const wp = cam.wp > 0.01 || !free ? cam.wp : Math.min(0, Math.max(-0.15 - pitch, -CAMV.bossUp * (W.bossAhead || 0)));   // a MEGA in front of you: the picture looks up at it (W.bossAhead 0..1, cft-camp)
+    [cam.oy, cam.vy] = camEase(cam.oy, cam.vy, cam.wy, dt); [cam.op, cam.vp] = camEase(cam.op, cam.vp, wp, dt);
+    const yaw = cam.yaw + cam.oy; pitch = Math.min(Math.max(pitch, 1.35), pitch + cam.op);
+    // how far back: never through a wall (hard); a wall just beside the line already pulls it in gently, so it doesn't jump
+    const hard = camRoom(target, yaw, pitch, dist, false); let soft = hard;
+    if (hard > 1 && ak < 0.5) soft = Math.min(hard, hard * 0.5 + (camRoom(target, yaw + 0.16, pitch, dist, false) + camRoom(target, yaw - 0.16, pitch, dist, false)) * 0.25);
+    if (camPieces && free) soft = Math.min(soft, Math.max(1.8, camRoom(target, yaw, pitch, dist, true)));
+    cam.cur += (soft - cam.cur) * (1 - Math.exp(-(soft < cam.cur ? CAMV.pull : CAMV.back) * dt));
+    cam.cur = Math.max(0.1, Math.min(cam.cur, hard));
+    const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
+    const cx = target.x + dx * cam.cur, cz = target.z + dz * cam.cur, up = Math.max(0, CAMV.near * Math.max(1, W.bigK || 1) - cam.cur) * 1.15 * (1 - ak);   // no room at all: over your head, looking down
+    camera.position.set(cx, Math.max(groundAt(cx, cz) + 0.45, target.y + dy * cam.cur + up), cz);
     if (cam.shake > 0.001) { // a bonk, a landing, a monster: the view jolts and settles
       camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake * 0.7; camera.position.z += (Math.random() - 0.5) * cam.shake;
       cam.shake *= Math.exp(-9 * dt);
     }
+    if (cam.op > 0.01) { target.x -= Math.sin(yaw) * cam.op * 0.5; target.z -= Math.cos(yaw) * cam.op * 0.5; }   // raised over you: it looks a little ahead
     camera.lookAt(target);
     if (tilt > 0.001) { // up to the sky: the same direction, raised by the extra pitch (flying figments, balloons, the whale)
       const ddx = target.x - camera.position.x, ddz = target.z - camera.position.z, hd = Math.hypot(ddx, ddz) || 1e-6;
@@ -7903,9 +7988,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const pun = cam.punch > 0.02 ? (cam.punch *= Math.exp(-13 * dt)) : (cam.punch = 0), f0 = camera.fov + (cam.pun0 || 0), f1 = Math.abs(fov - f0) > 0.05 ? f0 + (fov - f0) * Math.min(1, dt * 4) : f0;
     if (Math.abs(f1 - pun - camera.fov) > 0.01) { camera.fov = f1 - pun; camera.updateProjectionMatrix(); }
     cam.pun0 = pun;
-    avatar.visible = cam.cur > 1.1;
-    camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: cam.cur };
-    if (W.showOff) { avatar.rotation.y = cam.yaw + Math.PI + Math.sin(performance.now() / 1400) * 0.5; avatar.rotation.x = 0; if (body && !ride.kind) W.animate(body, 0, dt); }
+    const lens = Math.hypot(camera.position.x - target.x, camera.position.y - target.y, camera.position.z - target.z);
+    avatar.visible = lens > 0.8 || ak > 0.5 && cam.shoulder > 0.35;   // only with the lens in your own head
+    { // the hole in whatever stands in front of you (seeThrough): round your body, up to just before it
+      const drv = ride.mode === 'drive', k = drv ? 1 : CHAR_K * (W.bigK || 1); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+      _see.set(player.pos.x, player.pos.y + (drv ? 0.9 : 0.95 * k), player.pos.z).applyMatrix4(camera.matrixWorldInverse); const z = -_see.z, h = 1 / Math.max(0.5, z) / Math.tan(camera.fov * Math.PI / 360);
+      SEE.cftSeeA.value.set(_see.x * h / camera.aspect, _see.y * h, z - (drv ? 3.2 : 0.75 * Math.max(1, W.bigK || 1)), W.showOff || player.loop ? 0 : 1);
+      SEE.cftSeeB.value.x = camera.aspect / (h * (drv ? 2.6 : 1.45 * k)); SEE.cftSeeB.value.y = 1 / (h * (drv ? 1.7 : 1.7 * k));
+    }
+    camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: lens };
+    if (W.showOff) { avatar.rotation.y = cam.yaw + cam.oy + Math.PI + Math.sin(performance.now() / 1400) * 0.5; avatar.rotation.x = 0; if (body && !ride.kind) W.animate(body, 0, dt); }
     followLight();
   }
   // How far up or down you are looking, in radians (+ = up), for ranged weapons without the sight (2026-11-23, the user:
@@ -7929,6 +8021,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
     if (body && !ride.kind) W.animate(body, 0, dt, c.pose || null);
     cam.cur = cam.dist;   // the normal camera comes back at full distance
+    SEE.cftSeeA.value.w = 0;
     followLight();
   }
   // The street lamps and shopfronts that really light the street (high quality, 2026-12-15): the GFX.LAMPS nearest to a
@@ -9124,6 +9217,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const behind = _pj.z > 1;
     return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * cssW / W.uiK, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * cssH / W.uiK, behind, w: cssW / W.uiK, h: cssH / W.uiK };
   };
+  W.testCamera = updateCamera;   // tools/live/camwalk.js times it
   W.render = () => { updateCamera(0.016); updateSky(0); draw(); };
   // Shader warm-up (2026-12-18, the user: "occasional 0 fps"). The stall finder (tools/live/perfrun.js) showed 2-5 s frames
   // the first time a kind of thing was drawn: the GPU driver (ANGLE on Windows) builds a shader, and the variant for the

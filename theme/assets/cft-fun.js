@@ -1633,7 +1633,7 @@ function attach(G, api) {
     updateProps(dt);
     updateEvent(dt);
     foeTick(dt);
-    if (!F.dying && G.rt.t - lastHurt > TM.regenDelay) F.heal(F.maxHp() * TM.regen * dt);  // catching your breath
+    if (!F.dying && G.rt.t - lastHurt > TM.regenDelay) F.heal(F.maxHp() * TM.regen * dt * (G.camp && G.camp.megaNear(D.TUNE.camp.megaReach) ? D.TUNE.camp.megaHeal : 1));  // catching your breath (slower beside a MEGA)
     if (hp() > F.maxHp()) fun().hp = F.maxHp();
     guardT -= dt;
     if (guardT <= 0) { guardT = 1; guardTick(); walletTick(); }
