@@ -107,6 +107,22 @@ window.__movesOut = []; window.__movesDone = false;
       ok(!!m.mv && !r.mv, 'a bonk stops a small figment\'s attack, a big one carries on'); }
     clear();
 
+    // ---------- a fight needs you (2026-12-25): champions finish their wind-up, flinch once, and come to your doorstep once bonked
+    back(); { const f = { x: 0, z: -1 }, hit = (m, o) => F.hitMonster(m, Object.assign({ dmg: 0.01, knock: 3, word: 'BONK' }, o), f), wind = m => { m.stun = m.recover = m.wind = 0; m.mv = null; F.windUp(m); sim(1); };
+      const ch = F.spawnMonster('rat', sp.x + 1, sp.z - 2, { hp: 9999, champ: true }), or = F.spawnMonster('rat', sp.x - 1, sp.z - 2, { hp: 9999 }); for (const m of [ch, or]) { m.mcd = 99; wind(m); hit(m); } sim(1);
+      ok(ch.wind > 0 && !(or.wind > 0), 'a light bonk stops an ordinary wind-up, not a champion\'s');
+      wind(ch); hit(ch, { type: 'volt', stun: 1.6 }); sim(1); const a = ch.wind > 0; wind(ch); hit(ch, { word: 'COUNTER!', stun: 1 }); sim(1); ok(!a && !(ch.wind > 0), 'lightning and a counter still do');
+      ch.wind = 0; ch.stun = 0; ch.gritT = 0; hit(ch); const s1 = ch.stun; ch.stun = 0; hit(ch); ok(s1 > 0 && ch.stun === 0 && ch.gritT > G.rt.t, 'and between attacks it flinches once, not at every bonk'); }
+    clear(); { const h = G.homeSpot(); W.teleport(h.x, h.z, 0); sim(4); let q = null; for (let i = 0; i < 300 && !q; i++) { const c0 = W.randomWalkSpot(h.x, h.z, 2, 9); if (c0) q = c0; } if (q) W.teleport(q.x, q.z, 0); sim(4);
+      const near = m => { let t = 0; for (; t < 240; t++) { sim(1); s.fun.hp = F.maxHp(); if (m.mv || m.wind > 0) break; } return t; };
+      const m = F.spawnMonster('rat', pp.x + 2, pp.z + 1, { hp: 9999 }); m.mcd = 0; const calm = near(m); F.hitMonster(m, { dmg: 0.01, knock: 1, word: 'BONK' }, { x: 1, z: 0 }); m.stun = 0; const mad = near(m);
+      ok(calm >= 240 && mad < 240, 'at home nothing starts on you, but what you bonk fights back (after ' + (mad / 30).toFixed(1) + ' s)'); }
+    clear(); back();
+    if (window.__fightcost) { const r = await window.__fightcost({ runs: 12, at: sp, packs: [['champs', 3, true, 'mash', 60], ['champs', 3, true, 'smart', 25], ['ordinary', 1, false, 'mash', 40]] }); r.lines.forEach(info);
+      ok(r.res['champs mash'].lost > 18 && r.res['champs mash'].lost < 70, 'mashing through a champion pack costs a good part of your health (' + r.res['champs mash'].lost.toFixed(0) + '%)');
+      ok(r.res['champs smart'].lost < 12, 'dodging well costs almost none (' + r.res['champs smart'].lost.toFixed(0) + '%)'); ok(r.res['ordinary mash'].lost < 30, 'an ordinary pack stays easy (' + r.res['ordinary mash'].lost.toFixed(0) + '%)'); }
+    clear();
+
     // ---------- the wheel and both hands
     back(); s.owned.w_straw = true; s.owned.w_balloon = true; s.camp.ammo = 50; s.camp.elem = 9; A.test.st(); A.pickGun('w_straw', true); A.select('ice');
     const el = document.querySelector('.cft-wheel');

@@ -526,8 +526,10 @@ function create(THREE) {
       // the nearest real hair colour, so people share shapes instead of each building their own
       const root = natural(own != null ? own : c(look.hair));
       const s2 = seed * 5 + style * 3, p = s2 % 14, mode = look.dyeM != null ? look.dyeM : p < 4 ? (style === 3 || style === 11 ? 0 : 5) : p < 9 ? 0 : p < 11 ? 1 : 2;
+      // you, with no dye chosen: your own colour, a little lighter at the tips (2026-12-25: "dark brown came out red and black"); -2 = surprise me
+      if (look.me && look.dye == null && look.dyeM == null) look = Object.assign({}, look, { dye: -1 });
       let tip = look.dye != null && look.dye >= 0 ? look.dye : p >= 12 ? DYES[s2 % DYES.length] : SOFT[s2 % SOFT.length];
-      if (look.dye === -1 || (look.dye == null && mode === 5)) { const [r, g, b] = rgb(root), f = 1.16 + 0.5 * (1 - r / 255), up = (v, a) => Math.min(255, Math.round(v * f + a)); tip = (up(r, 16) << 16) | (up(g, 9) << 8) | up(b * 0.92, 3); return { style, root, tip, mode: 5, cover }; }
+      if (look.dye === -1 || (look.dye == null && mode === 5)) { const [r, g, b] = rgb(root), f = (1.16 + 0.5 * (1 - r / 255)) * (look.me ? 0.85 : 1), up = (v, a) => Math.min(255, Math.round(v * f + a)); tip = (up(r, 16) << 16) | (up(g, 9) << 8) | up(b * 0.92, 3); return { style, root, tip, mode: 5, cover }; }
       return { style, root, tip, mode, cover };
     },
   };

@@ -17,7 +17,7 @@
 
    const M = CFTMoves.attach(G, api)   by cft-game.js after G.wild (G.moves = M). api: {bump}
    M.think(m, d, dt) -> true when it just started an attack · M.run(m, dt) (each frame while m.mv) · M.pose(m, dt) after the
-   model was animated · M.cancel(m) · M.poise(m, w) -> true = this hit does not interrupt · M.crowded(m) / M.orbit(m, d, dt)
+   model was animated · M.cancel(m) · M.poise(m, w, fin) -> true = this hit does not interrupt · M.crowded(m) / M.orbit(m, d, dt)
    M.tick(dt) (bombs, waves, puddles) · M.speedMul() (goo, webs) · M.force(m, id) (tests) · M.sample() (shader warm-up)
    Counters: teledodges (you were in a shape and it missed you). Tests: tools/live/movestest.js (game_test.py --moves). */
 (function () {
@@ -217,6 +217,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ who attacks, and with what
   const big = m => !!(m.def.boss || m.guard || m.def.rare || m.champ || m.captain || T.heavy.includes(m.kind));
   const angry = m => big(m) && m.hp < m.mhp * 0.5;
+  const elite = M.elite = m => !!(m.def.boss || m.guard || m.def.rare || m.champ || m.captain);   // not the heavy ordinary kinds
   const busy = m => !!m.mv || m.wind > 0;
   function tokens(m) {
     const p = P();
@@ -286,14 +287,21 @@ function attach(G, api) {
     clear(m, v); m.mv = null; m.hidden = false; m.obj.visible = true;
     if (!m.def.fly) m.obj.position.y = gy(m.x, m.z);
     if (m.plate) m.plate.visible = true;
-    m.mcd = rnd(T.rest[0], T.rest[1]);
+    m.mcd = rnd(T.rest[0], T.rest[1]) * (m.champ ? T.breath : 1);
   };
-  // does this hit leave the attack going? Big figments shrug off ordinary bonks; nobody is knocked out of the air
-  M.poise = function (m, w) {
-    const v = m.mv;
-    if (!v) return false;
-    if (v.phase === 'act' && (v.y > 0.5 || v.K.t === 'burrow')) return true;
-    return big(m) && !(/COUNTER/.test(w.word || '') || (w.stun || 0) >= 1.5);
+  // does this hit leave the attack going? Big figments shrug off ordinary bonks; nobody is knocked out of the air. Champions,
+  // guardians and other elites also finish their plain wind-up through them (2026-12-25), and between attacks a light bonk
+  // makes them flinch only once every T.grit seconds, so mashing can't keep them from ever starting one. What still stops
+  // any of them: a counter, a finisher (fin), a stunning hit, water, lightning, ice.
+  M.poise = function (m, w, fin) {
+    const v = m.mv, now = G.rt.t;
+    if (v && v.phase === 'act' && (v.y > 0.5 || v.K.t === 'burrow')) return true;
+    if (fin || /COUNTER/.test(w.word || '') || (w.stun || 0) >= 1.5 || /^(water|volt|ice)$/.test(w.type || '')) return false;
+    if (v) return big(m);
+    if (!elite(m)) return false;
+    if (m.wind > 0 || m.gritT > now) return true;
+    m.gritT = now + 0.5 + (w.stun || 0) + T.grit;
+    return false;
   };
   function finish(m, rest) {
     const v = m.mv;
@@ -303,7 +311,7 @@ function attach(G, api) {
       v.B.tell(m, v); return;
     }
     M.cancel(m);
-    m.recover = rest > 0 ? 0 : v.K.rest || 1;
+    m.recover = rest > 0 ? 0 : (v.K.rest || 1) * (m.champ ? T.breath : 1);
     if (rest > 0) m.stun = Math.max(m.stun, rest);
   }
   M.run = function (m, dt) {

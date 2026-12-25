@@ -2083,6 +2083,8 @@ D.MOVES = {
   close: [3, 5],         // how many come right up to you; the rest wait in a loose ring (cft-moves full / orbit)
   space: 0.9,            // metres of air they keep between each other (cft-fun spread)
   rest: [1.4, 3.2],      // seconds between two patterns of the same figment
+  grit: 1.4,             // champions, guardians, rares, captains, bosses: after a light bonk made them flinch, seconds in which the next ones don't
+  breath: 2.2,           // ...and a champion is open this much longer after each attack: finish it, dodge it, bonk it
   heavy: ['pigeon', 'blob', 'cart', 'worm', 'gargoyle', 'brute', 'stairs', 'stoplight', 'plow'],   // these aren't interrupted by ordinary bonks
   kinds: {
     slime: ['hop', 'goo'], cone: ['skid', 'conespin', 'conerain'], bin: ['trash', 'lidrush', 'stink'], sock: ['boo', 'sockwhip', 'spook'],
@@ -2201,6 +2203,8 @@ D.TUNE = {
     day: 3, dayLow: 2,            // ... by day (never near home)
     champChance: 0.07,            // chance a spawn is a champion pack of three
     aggro: 17,                    // metres at which a figment notices you
+    homeSafe: 14,                 // metres round your home where no figment starts a fight...
+    grudge: 40, madAggro: 32,     // ...but bonk one and it and its pack come for you anywhere, from madAggro metres, until grudge seconds after your last bonk
     hpPerLevel: 0.18, atkPerLevel: 0.1,   // growth per monster level above (or below) yours
     gearShare: 0.5,               // how much of your weapon + damage bonus figment health follows (0 = none, 1 = all of it)
     lifeShare: 0.85, armorShare: 0.6,     // how much of your max health / armour their hits follow
@@ -2208,7 +2212,7 @@ D.TUNE = {
     levelEvery: 400,              // metres from home per extra monster level
     regenDelay: 5, regen: 0.025,  // you heal regen x max health per second, after regenDelay seconds out of a fight
     hpGrow: 0.15,                 // figment health growth per level of yours (= player.dmgPerLevel: the same hits to win at every level)
-    champHp: 2.5, champAtk: 1.4, champXp: 2.5, champSize: 1.15,   // a champion (blue name tag) vs an ordinary figment
+    champHp: 2, champAtk: 1.05, champXp: 2.5, champSize: 1.15,   // a champion (blue name tag) vs an ordinary figment. Its hits land through your bonks (MOVES.grit), so there is less of each (hp 2.5, atk 1.4 before 2026-12-25)
   },
   player: {                       // you, level by level (2026-11-21: tunable from Admin > Balance)
     xpGain: 0.5,                  // all XP is multiplied by this (2026-12-24, the user: "slow down leveling up by about 50% so it is more impactful")

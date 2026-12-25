@@ -17,7 +17,7 @@ const HAIR = ['#1d1d1d', '#3a2618', '#6b4423', '#b98545', '#e1c06a', '#b24a2a', 
 const SHIRT = ['#e8453c', '#2b6cb0', '#2f9e6e', '#f2b134', '#7b52c7', '#ef6aa5', '#1f2937', '#3aa6b9', '#ff8a3d'];
 const hexN = h => parseInt(h.slice(1), 16);
 const DYE = ['#ff3d8b', '#ff4b3e', '#ff8a1f', '#ffd21f', '#4ade4a', '#22d3c5', '#3b9dff', '#8b5cff', '#f7f3ff', '#b8693a', '#96384a'];   // hair dye: loud ones first
-const dyeOn = c => c.dyeM != null ? c.dyeM : c.dye === -1 ? -1 : -2;
+const dyeOn = c => c.dyeM != null ? c.dyeM : c.dye === -2 ? -2 : -1;   // no dye unless you ask for one
 const STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
 const toHex = n => '#' + ('000000' + (n >>> 0).toString(16)).slice(-6);
 
@@ -795,7 +795,7 @@ function create(G, root) {
       else if (e.target.closest('[data-wild]')) { const w = e.target.closest('[data-wild]'), k = +w.dataset.wild; ov.el.querySelectorAll('[data-wild]').forEach(x => x.classList.toggle('on', x === w)); if (k === -2) delete cur.wild; else cur.wild = k; apply(); }
       else if (e.target.closest('[data-dyem]')) {   // how the dye sits: -2 = whatever comes, -1 = your own colour
         const w = e.target.closest('[data-dyem]'), k = +w.dataset.dyem;
-        if (k < 0) { delete cur.dyeM; if (k === -2) delete cur.dye; else cur.dye = -1; ov.el.querySelectorAll('[data-sw="dye"] button').forEach(x => x.classList.remove('on')); } else { cur.dyeM = k; if (cur.dye === -1) delete cur.dye; }
+        if (k < 0) { delete cur.dyeM; cur.dye = k; ov.el.querySelectorAll('[data-sw="dye"] button').forEach(x => x.classList.remove('on')); } else { cur.dyeM = k; if (cur.dye < 0) delete cur.dye; }
         ov.el.querySelectorAll('[data-dyem]').forEach(x => x.classList.toggle('on', +x.dataset.dyem === dyeOn(cur))); apply();
       }
       else if (st) { ov.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === st)); cur.style = +st.dataset.style; apply(); }

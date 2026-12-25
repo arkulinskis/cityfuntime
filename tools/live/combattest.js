@@ -54,7 +54,7 @@ window.__cmbOut = []; window.__cmbDone = false;
     const near = F.monsterLevel(home.x + 5, home.z), far = F.monsterLevel(home.x + 2000, home.z);
     ok(far > near, 'monsters get tougher the further you roam: level ' + near + ' at home, ' + far + ' two km out (you are ' + G.level() + ')');
     const nm = F.spawnMonster('bin', pp.x + 6, pp.z, { event: 30, lvl: 5 }), ch = F.spawnMonster('bin', pp.x + 6, pp.z + 2, { event: 30, lvl: 5, champ: true });
-    ok(Math.abs(ch.mhp - nm.mhp * 2.5) < 0.01 && ch.atk > nm.atk, 'a champion has 2.5x the health and hits harder');
+    ok(Math.abs(ch.mhp - nm.mhp * D.TUNE.monsters.champHp) < 0.01 && ch.atk > nm.atk, 'a champion has ' + D.TUNE.monsters.champHp + 'x the health and hits harder');
     nm.t = ch.t = 99; sim(2);
 
     // ---------- health, armour, healing
