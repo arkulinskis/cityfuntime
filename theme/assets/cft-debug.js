@@ -72,6 +72,12 @@ function attach(G) {
       ['🌀 Next crazy thing', () => { const next = D.MISSIONS.find(m => !s().m[m.id] || s().m[m.id].s !== 'done'); if (next) { s().m[next.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + next.title); } }],
       ['🔍 Nearest secret', () => { if (!G.camp) return; const p = P(), q = G.camp.spots.filter(x => !s().camp.secrets[x.id]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (q) { W.teleport(q.x - q.uz * 3, q.z + q.ux * 3); U.toast('🐞 Secret ' + q.id + ' (gap ' + q.gap.toFixed(1) + ' m)'); } else U.toast('🐞 No secret found yet: walk around'); }],
     ]],
+    ['Villains', [   // the story round (cft-story.js)
+      ...['fine', 'star', 'club'].map(k => [D.STORY.SIDES[k].e + ' Takes this block', () => { story(); if (!G.story) return; const p = P(), v = G.story.takeOver(k, p.x, p.z); U.toast('🐞 ' + (v ? D.STORY.SIDES[k].n + ' is here' : 'No room for the props here')); }]),
+      ['🐌 Snail at 40 m', () => { story(); if (G.story) { const p = P(), f = facing(); G.story.putSnail(p.x + f.x * 40, p.z + f.z * 40); } }],
+      ['🌅 Next villain move', () => { story(); if (G.story) { G.story.force = true; G.story.newDay([]); G.story.force = false; U.toast('🐞 One game day of villainy'); } }],
+      ['⏭️ Skip villain mission', () => { const n = D.MISSIONS.find(m => m.vil && (!s().m[m.id] || s().m[m.id].s !== 'done')); if (n) { s().m[n.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + n.title); } }],
+    ]],
     ['Go to', [
       ['🍩 Tom Hearton\'s', () => { const pl = near(W.places.filter(q => q.kind === 'hearton'), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); else U.toast('🐞 None loaded here'); }],
       ['🛒 Grocery', () => { const pl = near(W.places.filter(q => q.kind === 'grocery' && !(s().hero.out || {})[q.id]), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); }],

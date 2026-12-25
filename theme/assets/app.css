@@ -1839,3 +1839,12 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
   .cft-bd-p { flex: 0 0 74px; } .cft-bd-info { font-size: .78rem; } .building .cft-br { visibility: hidden; } .cft-scrap { bottom: 178px; } .building .cft-banners { bottom: 268px; } .building .cft-toast { bottom: 276px; }
 }
 @media (max-height: 480px) { .cft-bd-info, .cft-bd-keys { display: none; } .cft-build { padding: 6px 8px; } .cft-bd-p { padding: 4px 4px; } .cft-bd-touch { margin-top: 5px; } .building .cft-br { visibility: hidden; } }
+/* ---- the three villains (cft-story.js, 2026-12-25): the snail's chip under the clock and the edge of the screen when it's close */
+.cft-snailchip { display: block; margin: 4px 0 0 auto; padding: 4px 11px; border: 2px solid #1f1a3d; border-radius: 999px; background: #fff; color: #1f1a3d; font: 700 .8rem/1.3 var(--font-body); font-variant-numeric: tabular-nums; cursor: pointer; pointer-events: auto; transition: background-color var(--dur-fast) var(--ease-out); }
+.cft-snailchip[hidden] { display: none; } .cft-snailchip[data-lvl="2"] { background: #ffc21f; } .cft-snailchip[data-lvl="3"] { background: #d92b4b; color: #fff; animation: cft-snailpulse .7s ease-in-out infinite; }
+.cft-snailchip:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+@keyframes cft-snailpulse { 50% { transform: scale(1.06); } }
+.cft-snailedge { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 24px rgba(150, 50, 110, .75); transition: opacity var(--dur-base) var(--ease-out); z-index: 1; }
+@media (max-width: 720px) { body:has(.cft-snailchip:not([hidden])) .cft-ticker { top: max(34%, 256px); }
+  .cft-snailchip { font-size: .72rem; padding: 3px 9px; } .cft-snailedge { box-shadow: inset 0 0 60px 14px rgba(150, 50, 110, .75); } }
+@media (prefers-reduced-motion: reduce) { .cft-snailchip[data-lvl="3"] { animation: none; } }

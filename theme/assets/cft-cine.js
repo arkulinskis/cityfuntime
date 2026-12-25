@@ -35,6 +35,7 @@ C.speaker = function (raw, who, D, kind) {
   if (m) {
     const name = m[1].trim().replace(/\s*\([^)]*\)$/, '');   // "Sam (in a text)" = Sam
     if (name === '{kid}') return { id: 'kid', text: m[2] };
+    if (name === 'Narrator') return { id: 'narrator', text: m[2] };
     if (name === 'Everyone') return { id: 'everyone', text: m[2] };
     const id = Object.keys(D.CAST).find(k => D.CAST[k].n === name || D.CAST[k].n.split(' ').pop() === name || D.CAST[k].n.split(' ')[0] === name || k === name.toLowerCase());
     if (id) return { id, text: m[2] };
@@ -51,7 +52,7 @@ C.introPlace = function (m, D) {
 };
 const ORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 C.chapterRaw = ch => 'Chapter ' + ch.id + ': ' + ch.n + '. ' + ch.blurb;
-C.chapterSay = ch => (ch.id === 10 ? 'And around the block... ' : 'Chapter ' + ORD[ch.id] + '. ' + ch.n + '. ') + ch.blurb;
+C.chapterSay = ch => (ch.id === 10 ? 'And around the block... ' : ch.id > 10 ? ch.n + '. ' : 'Chapter ' + ORD[ch.id] + '. ' + ch.n + '. ') + ch.blurb;
 C.NUM = ORD;
 
 // ------------------------------------------------------------------ the announcer (2026-11-24)
@@ -380,7 +381,7 @@ C.attach = function (G) {
         const ch = o.chapter, raw = C.chapterRaw(ch), clip = Cn.clip('narrator', raw, '');
         card.hidden = false;
         card.className = 'cft-cine-card chapter';
-        card.innerHTML = '<small>' + (ch.id === 10 ? 'Side stories' : 'Chapter ' + C.NUM[ch.id]) + '</small><strong><span>' + esc(ch.e) + '</span> ' + esc(ch.n) + '</strong><p>' + esc(ch.blurb) + '</p>';
+        card.innerHTML = '<small>' + (ch.id === 10 ? 'Side stories' : ch.id > 10 ? 'A villain' : 'Chapter ' + C.NUM[ch.id]) + '</small><strong><span>' + esc(ch.e) + '</span> ' + esc(ch.n) + '</strong><p>' + esc(ch.blurb) + '</p>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('boom');
         speaker = null; pose = null;
@@ -402,7 +403,7 @@ C.attach = function (G) {
         const ci = castInfo(o.who);
         card.hidden = false;
         card.className = 'cft-cine-card title';
-        card.innerHTML = '<small>' + esc(ch ? (ch.id === 10 ? 'Around the Block' : 'Chapter ' + ch.id + ' · ' + ch.n) : 'Mission') + '</small><strong>' + esc(o.m.title) + '</strong><em>' + esc(ci.e + ' with ' + ci.n) + '</em>';
+        card.innerHTML = '<small>' + esc(ch ? (ch.id === 10 ? 'Around the Block' : ch.id > 10 ? ch.e + ' ' + ch.n : 'Chapter ' + ch.id + ' · ' + ch.n) : 'Mission') + '</small><strong>' + esc(o.m.title) + '</strong><em>' + esc(ci.e + ' with ' + ci.n) + '</em>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('boom');
         setShot(main.fig ? 'two' : 'hero', main, 3.2);

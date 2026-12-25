@@ -218,9 +218,12 @@ function attach(G, api) {
     const f = facing();
     w.dmg *= D.calc.dmgMul(G.level());  // you grow stronger with every level (monsters do too): D.TUNE.player.dmgPerLevel
     if (G.hero) w.dmg *= G.hero.dmgMul();  // main character mode
+    if (G.story) w.dmg *= G.story.dmgMul();
     // ranged weapons need ammo (cft-camp.js): crates around town, figment drops, secrets
     if ((w.ranged === 'proj' || w.ranged === 'shot') && G.camp && !G.camp.useAmmo(w)) { cool = 0.45; return false; }
     if (w.ranged === 'proj' && G.chaos) { cool = w.rate || 0.5; return G.chaos.fire(w); }  // real projectiles (cft-chaos.js)
+    // the villains' things: a beige sheet, a cutout, a lamp, an Adjuster, yourself (cft-story.js)
+    if (!w.ranged && !lined && G.story && G.story.meleeHit(p, f, w)) { cool = 0.36; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     // a MEGA figment's weak spot (or its huge body) in reach (cft-camp.js)
     if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     const flurry = !w.ranged && G.wild && G.wild.flurryOn();   // after a perfect dodge: rapid, harder hits
@@ -521,7 +524,7 @@ function attach(G, api) {
       // who is out: more at night, a couple by day (never close to home), fewer when you're happy, more when you're not
       const wild = F.monsters.filter(m => !m.event && !m.def.boss && !m.guard).length, mood = s.happy >= 75 ? 0.6 : s.happy < 30 ? 1.4 : 1;
       // the campaign switches these on one by one (G.allow): night figments, then daytime ones, then shooters and flyers
-      const want = Math.round((night ? (G.allow('night') ? (LOW ? TM.nightLow : TM.night) : 0) : (G.allow('day') ? (LOW ? TM.dayLow : TM.day) : 0)) * mood);
+      const want = Math.round((night ? (G.allow('night') ? (LOW ? TM.nightLow : TM.night) : 0) : (G.allow('day') ? (LOW ? TM.dayLow : TM.day) : 0)) * mood * (G.story ? G.story.figMul(night) : 1));
       // a mission that needs one: always somebody to face, near home too, so the arrow has somewhere to point
       const asked0 = ['bonks', 'blocks', 'parries', 'teledodges', 'perfectdodges', 'maincharacter'].some(G.wants), gull = G.wants('bonk_gull') && !F.monsters.some(m => m.kind === 'gull');
       const close = F.monsters.filter(m => !m.event && !m.guard && Math.hypot(m.x - p.x, m.z - p.z) < 110).length;
@@ -752,6 +755,16 @@ function attach(G, api) {
     api.bump('hurt', Math.round(dmg));
     if (f.hp <= 0) die(src);
     return dmg;
+  };
+  // a bite that hurts but never ends your day (the snail, cft-story.js): takes n, always leaves you `keep`; armour doesn't help
+  F.bite = function (n, keep) {
+    if (F.dying || !alive || G.debugGod || (G.camp && G.camp.immortal())) return 0;
+    const f = fun(), h = hp(), to = Math.max(Math.min(h, keep || 1), h - n), dmg = h - to;
+    f.hp = to; lastHurt = G.rt.t;
+    const p = P();
+    W.pop(p.x - 0.6, p.y + 2.2, p.z, '-' + Math.max(1, Math.round(dmg)), '#ff3b30', 1.1);
+    if (U.hurt) U.hurt(); G.sfx.fail(); if (W.flinch) W.flinch();
+    return Math.max(0.5, dmg);
   };
   F.heal = function (n) { if (!(n > 0)) return; const f = fun(); f.hp = Math.min(F.maxHp(), hp() + n); };
   // Q / the 🍵 button: the best healing thing in your bag

@@ -211,6 +211,7 @@ function mount(root, opts) {
     bonk: () => tone([[196, 0, 0.12], [131, 0.05, 0.2]], 'square', 0.09),
     boing: () => tone([[262, 0, 0.1], [392, 0.07, 0.1], [587, 0.14, 0.25]], 'sine', 0.14),
     slide: () => tone([[880, 0, 0.12], [660, 0.08, 0.12], [440, 0.16, 0.25]], 'sine', 0.1),
+    low: k => tone([[k > 2 ? 110 : 82, 0, k > 2 ? 0.35 : 0.9]], 'triangle', 0.06 + 0.03 * k),   // the snail's one note (cft-story.js)
     alarm: () => tone([[880, 0, 0.14], [660, 0.16, 0.14], [880, 0.32, 0.14], [660, 0.48, 0.14]], 'square', 0.05),
   };
 
@@ -236,7 +237,7 @@ function mount(root, opts) {
   G.relMul = () => 1 + stat('charm') * 0.03;
   G.happyMul = () => 0.8 + save.happy / 250;
   G.incomeMul = id => (1 + stat('smarts') * 0.02) * G.happyMul() * (1 + setBonus('income') + (isFriend('priya') ? 0.1 : 0) + (isFriend('tomas') && FOOD_BIZ.has(id) ? 0.15 : 0) + (G.rpg ? G.rpg.bonus('income') : 0));
-  G.xpMul = () => (1 + stat('smarts') * 0.01 + setBonus('xp') + (isFriend('okafor') ? 0.1 : 0)) * D.TUNE.player.xpGain;   // xpGain 0.5: levels come half as fast (2026-12-24)
+  G.xpMul = () => (1 + stat('smarts') * 0.01 + setBonus('xp') + (isFriend('okafor') ? 0.1 : 0)) * D.TUNE.player.xpGain * (G.story ? G.story.xpMul() : 1);   // xpGain 0.5: levels come half as fast (2026-12-24)
   G.foodMul = () => 1 + setBonus('food') + (isFriend('benny') ? 0.2 : 0);
   G.priceOf = id => {
     const it = D.ITEMS[id];
@@ -257,6 +258,7 @@ function mount(root, opts) {
     if (G.wild) m *= G.wild.speedMul();   // out of stamina: a slow walk
     if (G.moves) m *= G.moves.speedMul();   // goo puddles, a web round your feet
     if (G.wacky) m *= G.wacky.speedMul();   // house-sized legs
+    if (G.story) m *= G.story.speedMul();   // still running from the snail
     return m;
   }
   G.happyTarget = function () {
@@ -577,6 +579,7 @@ function mount(root, opts) {
   G.storyOn = () => !!((save.m['c1-couch'] && save.m['c1-couch'].s === 'done') || (G.camp && G.camp.inIntro()));
   // a crazy thing from the campaign's list (D.CAMPAIGN.WILD) is switched on: every finished mission adds one
   G.allow = f => !G.camp || G.camp.allow(f);
+  G.refreshAvailability = () => refreshAvailability();
   function refreshAvailability() {
     let added = 0;
     for (const m of D.MISSIONS) if (!save.m[m.id] && reqMet(save, m)) { save.m[m.id] = { s: 'open' }; added++; }
@@ -596,6 +599,7 @@ function mount(root, opts) {
   G.track = id => { save.track = id; rt.pinGoal = null; if (save.marks) save.marks.nav = null; dirty(); updateBeam(); };
   // Map markers (2026-12-02, play-test 25-26): save.marks.list [{lat, lon}] (numbered 1..9 in order), save.marks.nav =
   // the one you're heading to. It outranks the tracked mission for the gold arrow; within 12 m you've arrived.
+  G.markAt = (x, z) => { const m = G.marks(); m.list.push(ll(x, z)); if (m.list.length > 9) m.list.shift(); m.nav = m.list.length - 1; save.track = null; rt.pinGoal = null; dirty(); updateBeam(); };
   G.marks = () => save.marks || (save.marks = { list: [], nav: null });
   function navGoal() {
     const m = save.marks, mk = m && m.nav != null ? m.list[m.nav] : null;
@@ -654,7 +658,8 @@ function mount(root, opts) {
       case 'race': { const a = ll(p.x, p.z); ms.tg = Object.assign(a, { name: 'the start line', kind: 'race' }); break; }
       case 'chase': ms.tg = resolveTarget(step.at === 'here' ? 'here' : step.at, m, step); break;
       case 'escort': ms.tg = resolveTarget(step.to, m, step); startEscort(id, step); break;
-      case 'talk':
+      case 'story': if (step.at) ms.tg = resolveTarget(step.at, m, step); if (G.story) G.story.begin(id, step, ms); break;   // cft-story.js
+      case 'talk': case 'choice':
         if (step.at === 'here') ms.tg = resolveTarget('here', m, step);
         else {
           const key = step.who + '@' + step.at;
@@ -678,6 +683,7 @@ function mount(root, opts) {
     if ((step.at === 'here' && ['talk', 'pay', 'dance', 'quiz'].includes(step.do))) setTimeout(() => { if (alive && save.m[id] && save.m[id].st === ms.st) triggerStep(id); }, 600);
   }
   function endStepRuntime(id) {
+    if (G.story) G.story.endAct(id);
     if (rt.escorts[id]) { delete rt.escorts[id]; refreshFollowers(); }
     if (rt.race && rt.race.mission === id) stopRace();
     if (rt.chase && rt.chase.mission === id) stopChase();
@@ -712,6 +718,7 @@ function mount(root, opts) {
     if (m.outro && m.outro.length) await sayLines({ who: m.giver, raw: m.outro, kind: 'outro', m: MISSION[id] ? m : null });
     U.banner('🏆 ' + m.title, parts.join(' · ') || 'Mission complete!', 'done');
     if (G.hero) G.hero.event('mission', { m });
+    if (G.story) G.story.onMission(m);
     if (save.dyn[id]) { delete save.dyn[id]; delete save.m[id]; }
     refreshAvailability();
     dirty(true);
@@ -741,10 +748,11 @@ function mount(root, opts) {
     if (!step || rt.busy) return;
     const place = ms.tg && ms.tg.name;
     if (step.when && !inWindow(step.when)) { U.toast(G.text('Come back between ' + fmtH(step.when[0]) + ' and ' + fmtH(step.when[1]) + '.')); return; }
-    if (['talk', 'quiz', 'dance', 'pay'].includes(step.do)) faceGiver(G.actorOf(step.who || m.giver, 14));
+    if (['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do)) faceGiver(G.actorOf(step.who || m.giver, 14));
     rt.busy = true;
     try {
-      if (step.do === 'talk') {
+      if (step.do === 'choice') { if (G.story) await G.story.choice(id, step, place); }
+      else if (step.do === 'talk') {
         const ok = await U.dialog({ who: step.who, lines: (step.say || []).map(l => G.text(l, { place })), ask: step.ask ? {
           q: G.text(step.ask.q), opts: step.ask.opts.map(o => ({ t: G.text(o[0]), need: o[1], reply: G.text(o[2], { place }), good: o[3] })) } : null });
         if (step.ask && !ok) { addRel(step.who, -2); return; }
@@ -844,6 +852,7 @@ function mount(root, opts) {
           } else if (ed > 22 && slow && !inCar) { if (!ms.waitNote || rt.t - ms.waitNote > 8) { ms.waitNote = rt.t; U.toast('Slow down, ' + e.name + ' can\'t keep up!'); } }
           break;
         }
+        case 'story': if (G.story) G.story.step(id, step, ms, dt); break;
         default: break;
       }
     }
@@ -903,6 +912,7 @@ function mount(root, opts) {
       case 'chat': return pedGoal(q => !(q.chatted && rt.t - q.chatted < 60), 'someone to talk to', '💬');
       case 'stat': return step.stat === 'cred' ? nearestTagTarget() : { style: 1, smarts: 1, happy: 1 }[step.stat] ? shopGoal({ style: 'clothes', smarts: 'books', happy: 'park' }[step.stat]) : null;
       case 'have': case 'level': return giverGoal();   // money and levels come from missions
+      case 'story': return G.story ? G.story.goal(id, step, ms) : null;
       default: return ms.tg ? at(ms.tg, ms.tg.name, stepIcon(step)) : null;
     }
   }
@@ -971,7 +981,7 @@ function mount(root, opts) {
     }
   }
   function stepIcon(step) {
-    return { go: '📍', deliver: D.ITEMS[step.item] ? D.ITEMS[step.item].e : '📦', talk: '💬', photo: '📸', pay: '💳', dance: '💃', quiz: '❓', escort: '🚶', sleep: '😴' }[step.do] || '⭐';
+    return { go: '📍', deliver: D.ITEMS[step.item] ? D.ITEMS[step.item].e : '📦', talk: '💬', choice: '💬', photo: '📸', pay: '💳', dance: '💃', quiz: '❓', escort: '🚶', sleep: '😴' }[step.do] || '⭐';
   }
   G.stepIcon = stepIcon;
   // A nice description of a step for the HUD
@@ -980,6 +990,7 @@ function mount(root, opts) {
     if (!step) return '';
     let n = '';
     if (step.do === 'deliver') n = (step.n || 1) - ms.p;
+    if (step.do === 'story' && G.story) n = G.story.left(id, step, ms);
     let t = G.text(step.text || step.do, { place: ms.tg && ms.tg.name, n });
     if (step.do === 'collect') t += ms.items ? ' · ' + ms.items.filter(q => q[2]).length + '/' + step.n : ' · ' + Math.min(ms.p, step.n) + '/' + step.n;
     if (step.do === 'visit') t += ' · ' + ms.p.length + '/' + step.kinds.length;
@@ -1018,7 +1029,8 @@ function mount(root, opts) {
   // after you change who you are: the givers are made again (one of them may get a model back, or lose it)
   G.refreshCast = () => { for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
   function makeCastObj(id) {
-    const c = D.CAST[id];
+    const c = D.CAST[id], own = G.story && G.story.castObj(id);
+    if (own) return own;   // you (better lit), a snail, a goose
     if (c && c.animal) return W.animal(c.animal, c.color);
     if (id === 'kid' || (id && id.startsWith('kid:'))) {
       const k = save.kids[id === 'kid' ? 0 : +id.split(':')[1]] || { seed: 1, name: 'Kid' };
@@ -1026,6 +1038,7 @@ function mount(root, opts) {
     }
     return W.person(castLook(id));
   }
+  G.makeCastObj = makeCastObj;
   function startEscort(id, step) {
     const who = step.who === 'kid' ? 'kid' : step.who;
     const existing = rt.followers.find(f => f.who === who);
@@ -1283,7 +1296,7 @@ function mount(root, opts) {
     for (const id of G.activeMissions()) {
       const step = curStep(id), m = getM(id), ms = save.m[id];
       if (!step) continue;
-      if (step.do === 'talk' && step.at !== 'here' && ms.tg) {
+      if ((step.do === 'talk' || step.do === 'choice') && step.at !== 'here' && ms.tg) {
         if (rt.followers.some(f => f.who === step.who)) continue;
         const key = step.who + '@' + step.at, q = xz(ms.tg);
         let e = out.get(key);
@@ -1398,7 +1411,7 @@ function mount(root, opts) {
     const who = a.who, c = D.CAST[who];
     for (const id of (a.active || [])) {  // steps waiting for this person
       const step = curStep(id);
-      if (step && ['talk', 'quiz', 'dance', 'pay'].includes(step.do)) return triggerStep(id);
+      if (step && ['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do)) return triggerStep(id);
     }
     faceGiver(a.obj);
     rt.busy = true;
@@ -2110,6 +2123,7 @@ function mount(root, opts) {
       const earned = Math.round((save.counters.earned || 0) - (save.counters.earnedAtDay || 0));
       save.counters.earnedAtDay = save.counters.earned || 0;
       if (G.fun) G.fun.newDay(parts);
+      if (G.story) G.story.newDay(parts);   // the villains' one move a day (cft-story.js)
       if (earned > 0) parts.unshift('earned ' + fmt$(earned));
       U.banner('☀️ Day ' + save.day, parts.join(' · ') || 'A brand new day in the neighbourhood.', 'day');
       save.jobs = { day: 0, list: [] };
@@ -2193,6 +2207,8 @@ function mount(root, opts) {
     let best = null, bd = 3.6;
     for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
     if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
+    const sti = G.story && G.story.interaction(p);   // a beige sheet, a sunset lamp, a friend with a trumpet (cft-story.js)
+    if (sti) return sti;
     // street folk, sweethearts, a flash mob (cft-fun.js)
     const fi = G.fun && G.fun.interaction(p);
     if (fi) return fi;
@@ -2425,6 +2441,7 @@ function mount(root, opts) {
     if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
+    if (G.story) G.story.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
     if (G.babies) G.babies.tick(dt, paused || rt.busy);
     if (G.house) G.house.tick(dt, paused || rt.busy);
@@ -2540,6 +2557,7 @@ function mount(root, opts) {
     if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
+    if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
     if (window.CFTWreck && G.fun) G.wreck = window.CFTWreck.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // knocking buildings down, six ways (cft-wreck.js, 2026-12-24)
     if (window.CFTHouse && G.aim && G.wreck) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
@@ -2568,6 +2586,7 @@ function mount(root, opts) {
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
       if (G.moves) extra.push(G.moves.sample());
       if (G.wacky) extra.push(G.wacky.sample());
+      if (G.story) extra.push(G.story.sample());
       if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
       if (G.build) extra.push(G.build.sample());
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
@@ -2620,6 +2639,7 @@ function mount(root, opts) {
       if (G.camp) G.camp.destroy();
       if (G.wild) G.wild.destroy();
       if (G.aim) G.aim.destroy();
+      if (G.story) { G.story.destroy(); G.story = null; }
       if (G.color) G.color.destroy();
       if (G.stunt) G.stunt.destroy();
       if (G.babies) G.babies.destroy();

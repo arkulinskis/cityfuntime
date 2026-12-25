@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 globalThis.window = {};
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-content.js'));
+createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-story-data.js'));
 const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));
@@ -15,7 +16,7 @@ if (ids.size !== D.MISSIONS.length) bad.push('duplicate mission ids');
 const TARGETS = ['giver', 'who', 'home', 'here', 'addr', 'tall', 'water', 'spot', 'hilltop'];
 const STICKER_IDS = new Set();
 for (const s of D.STICKER_SETS) for (const [id] of s.items) { if (STICKER_IDS.has(id)) bad.push('duplicate sticker id ' + id); STICKER_IDS.add(id); }
-const DOS = new Set(['go', 'talk', 'collect', 'deliver', 'buy', 'have', 'stat', 'level', 'own', 'pay', 'escort', 'chase', 'race', 'photo', 'visit', 'dance', 'quiz', 'sleep', 'walk', 'chat', 'tag', 'defend', 'rush', 'count']);
+const DOS = new Set(['go', 'talk', 'collect', 'deliver', 'buy', 'have', 'stat', 'level', 'own', 'pay', 'escort', 'chase', 'race', 'photo', 'visit', 'dance', 'quiz', 'sleep', 'walk', 'chat', 'tag', 'defend', 'rush', 'count', 'choice', 'story']);
 const COUNTERS = new Set(['stunts', 'firerings', 'megarings', 'flips', 'rolls', 'bullseyes',  // the stunt update
   'views', 'climbed', 'glided', 'perfectdodges', 'arcs', 'airshots', 'flurryhits', 'dodgehops', 'secrets', 'fires_out', 'megas', 'zaps', 'walljumps', 'bestchain', 'stomps',  // the campaign update
   'shots', 'bonk_gull', 'dex', 'airtime', 'hoops', 'rankA', 'rankS', 'rankSS', 'rankSSS', 'farts', 'pinatas', 'launches', 'reflects', 'cushions', 'aura',  // the chaos update
@@ -25,6 +26,7 @@ const COUNTERS = new Set(['stunts', 'firerings', 'megarings', 'flips', 'rolls', 
   'scrap', 'built', 'built_flag', 'flung', 'cannoned', 'raids', 'houses_down', 'chunkkicks', 'wreckchain']);  // build and destroy (2026-12-24); before it: the fight round (2026-12-24)
 const OWN = new Set(['apt', 'biz', 'bizid', 'turf', 'friends', 'kids', 'managers', 'upgrades', 'stickers', 'sets']);
 const kind = (k, where) => { if (k && !D.KINDS[k] && !TARGETS.includes(k)) bad.push(where + ': unknown place ' + k); };
+const STORY_ACTS = new Set(['unfine', 'basement', 'review', 'tail', 'duel', 'sit', 'meet', 'diary', 'rescue', 'lastmetre']), KEYS = {};   // cft-story.js
 for (const m of D.MISSIONS) {
   const w = m.id;
   for (const r of m.req.m || []) if (!ids.has(r)) bad.push(w + ': requires unknown ' + r);
@@ -44,6 +46,13 @@ for (const m of D.MISSIONS) {
     if (s.do === 'stat' && s.stat !== 'happy' && !D.STATS.some(x => x.id === s.stat)) bad.push(at + ': unknown stat ' + s.stat);
     if (s.to === 'who' && !s.who) bad.push(at + ': to who needs who');
     if (s.do === 'count' && !(COUNTERS.has(s.key) && s.n > 0)) bad.push(at + ': count needs a known key and n');
+    if (s.do === 'story' && !STORY_ACTS.has(s.act)) bad.push(at + ': unknown act ' + s.act);
+    if (s.do === 'choice') {
+      if (!s.who || !s.at || !(s.say && s.say.length)) bad.push(at + ': a scene needs who, at, say');
+      if (s.q && !(s.key && s.opts && s.opts.length >= 2 && s.opts.every(o => o.v && o.t && o.reply && o.reply.length))) bad.push(at + ': a choice needs a key and options with v, t, reply');
+      if (s.key) { if (KEYS[s.key]) bad.push(at + ': choice key twice: ' + s.key); KEYS[s.key] = new Set(s.opts.map(o => o.v)); }
+    }
+    for (const l of s.say || []) { const c = /^\?(\w+)=(\w+)\|/.exec(l); if (l[0] === '?' && !(c && KEYS[c[1]] && KEYS[c[1]].has(c[2]))) bad.push(at + ': line about a choice nobody could have made yet: ' + l.slice(0, 40)); if (/\b(death|die|dying|dead)\b/i.test(l)) bad.push(at + ': the story never says that word: ' + l); }
     [s.to, s.at, s.of].forEach(k => kind(k, at));
     (s.kinds || []).forEach(k => kind(k, at));
     if (s.ask) s.ask.opts.forEach(o => { if (o.length !== 4) bad.push(at + ': answer needs [text, need, reply, good]'); });
@@ -57,6 +66,7 @@ for (const m of D.MISSIONS) {
 }
 for (const k of Object.keys(D.KINDS)) for (const it of D.KINDS[k].sells) if (!D.ITEMS[it]) bad.push('KINDS.' + k + ' sells unknown ' + it);
 for (const [id, it] of Object.entries(D.ITEMS)) if (it.type === 'vehicle' && !D.VEHICLES[id]) bad.push('vehicle without speeds: ' + id);
+for (const side of Object.keys(D.STORY.SIDES)) { const e = D.STORY.END[side], x = D.STORY.ENDS[side]; if (!KEYS[e]) bad.push('no ending choice ' + e); else for (const v of KEYS[e]) if (!x[v]) bad.push('ending without words: ' + side + ' ' + v); for (const id of D.STORY.LINES[side]) if (!ids.has(id)) bad.push('villain line: unknown mission ' + id); }
 // the wacky update: weapons, monsters, made-up shops, signs, events, street folk
 const MESHES = new Set(['baguette', 'chicken', 'pillow', 'noodle', 'fish', 'plunger', 'guitar', 'blower', 'bubble', 'pan', 'selfie', 'rake', 'yoyo', 'tether',
   'straw', 'launcher', 'cannon', 'boomer', 'sniper', 'popper', 'grenade', 'potato', 'chickenl', 'gnomezooka']);  // the chaos update's ranged weapons

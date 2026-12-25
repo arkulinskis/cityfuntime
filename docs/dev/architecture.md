@@ -102,6 +102,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 5b | cft-cape.js | `CFTCape` | the gliding jacket (since 2026-12-24) | [cft-cape](modules/cft-cape.md) |
 | 15 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
 | 16 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
+| 16b | cft-story-data.js, cft-story.js | `CFTStory` | the three villains: takeovers, the snail, scenes with decisions (since 2026-12-25) | [cft-story](modules/cft-story.md) |
 | 17 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
 | 17b | cft-wreck.js | `CFTWreck` | how buildings go down, cracks, chains (since 2026-12-24) | [cft-wreck](modules/cft-wreck.md) |
 | 17c | cft-house.js | `CFTHouse` | house gun, telekinesis | [cft-house](modules/cft-house.md) |

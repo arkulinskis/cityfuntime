@@ -37,10 +37,14 @@ window.__cineOut = []; window.__cineDone = false;
     let lines = 0, missing = [], paired = 0;
     for (const m of D.MISSIONS) {
       const pl = C.introPlace(m, D);
-      const each = (raw, place, kind) => { const sp = C.speaker(raw, m.giver, D, kind); if (sp.id === 'everyone') return; lines++; if (C.paired(sp.id, raw)) paired++; if (!Cn.clip(sp.id, raw, place)) missing.push(m.id + ': ' + raw.slice(0, 40)); };
+      const each = (raw, place, kind, who) => { const sp = C.speaker(raw, who || m.giver, D, kind); if (sp.id === 'everyone') return; lines++; if (C.paired(sp.id, raw)) paired++; if (!Cn.clip(sp.id, raw, place)) missing.push(m.id + ': ' + raw.slice(0, 40)); };
       (m.intro || []).forEach(l => each(l, pl, 'intro'));
       (m.outro || []).forEach(l => each(l, '', 'outro'));
-      m.steps.forEach(st => (st.say || []).forEach(l => each(l, '', 'say')));
+      m.steps.forEach(st => {
+        if (st.do !== 'choice') return (st.say || []).forEach(l => each(l, '', 'say'));
+        // a voiced scene (cft-story.js): the person standing there speaks, and every answer has a reply
+        (st.say || []).concat(...(st.opts || []).map(o => o.reply || [])).forEach(l => { if (l !== '{diary}') each(l.replace(/^\?\w+=\w+\|/, ''), '', 'scene', st.who); });
+      });
     }
     ok(missing.length === 0, 'every one of ' + lines + ' mission lines has a voice clip' + (missing.length ? ' (missing: ' + missing.slice(0, 3).join(' | ') + ')' : ''));
     ok(D.CHAPTERS.every(ch => Cn.clip('narrator', C.chapterRaw(ch), '')), 'the narrator reads all ' + D.CHAPTERS.length + ' chapter cards');

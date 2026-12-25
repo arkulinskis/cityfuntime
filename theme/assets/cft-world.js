@@ -901,8 +901,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // (W.setBlockColor) and sends colour waves when something is freed (W.colorWave). W.colorOff(true) = full colour (setting).
   const CGW = {};   // the colour-block API, copied onto W once W exists (below)
   const CG_N = 48;   // texels across: 48 blocks = 96 km around home
-  const cgData = new Uint8Array(CG_N * CG_N * 4);
-  const cgTex = new THREE.DataTexture(cgData, CG_N, CG_N, THREE.RGBAFormat);
+  // the second half of the same texture holds a villain's colours per block (cft-story.js, 2026-12-25): rgb = tint / 2, a = how much
+  const cgData = new Uint8Array(CG_N * CG_N * 8);
+  const cgTex = new THREE.DataTexture(cgData, CG_N, CG_N * 2, THREE.RGBAFormat);
   cgTex.magFilter = cgTex.minFilter = THREE.NearestFilter; cgTex.needsUpdate = true;
   const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 },
     // the colour you carry (2026-12-24): x, z, radius, strength; T = time, how bright its edge is (fxTick)
@@ -930,7 +931,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       : 'float cs = lv.' + ch + ';';
     sh.fragmentShader = CG_FRAG + sh.fragmentShader.replace('#include <fog_fragment>', `{
 	vec2 bi = floor((vCftW - cftGrid.zw + cftGrid.x * 0.5) / cftGrid.x) + floor(cftGrid.y * 0.5);
-	vec4 lv = (bi.x < 0.0 || bi.y < 0.0 || bi.x >= cftGrid.y || bi.y >= cftGrid.y) ? vec4(0.0) : texture2D(cftSat, (bi + 0.5) / cftGrid.y);
+	bool bin = bi.x >= 0.0 && bi.y >= 0.0 && bi.x < cftGrid.y && bi.y < cftGrid.y;
+	vec2 buv = vec2((bi.x + 0.5) / cftGrid.y, (bi.y + 0.5) / (cftGrid.y * 2.0));
+	vec4 lv = bin ? texture2D(cftSat, buv) : vec4(0.0);
+	vec4 vt = bin ? texture2D(cftSat, buv + vec2(0.0, 0.5)) : vec4(0.0);
+	float mine = 0.0, held = 0.0;
 	${pick}
 	float wd = length(vCftW - cftWave.xy);
 	cs = max(cs, cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)));
@@ -940,7 +945,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	if (ar < 40.0 && cftAura.w > 0.0) {
 		float at = cftAuraT.x, an = sin(vCftW.x * 0.61 + at * 0.5) * sin(vCftW.y * 0.53 - at * 0.37) * 1.7 + sin(vCftW.x * 1.7 - at * 0.8 + vCftW.y * 0.9) * 0.6 + sin(vCftW.y * 3.1 + at + vCftW.x * 2.3) * 0.22;
 		float ae = ar + an - cftAura.z, was = clamp(cs, 0.0, 1.0);
-		cs = max(cs, (1.0 - smoothstep(-5.0, 0.0, ae)) * cftAura.w);
+		mine = (1.0 - smoothstep(-5.0, 0.0, ae)) * cftAura.w;
+		cs = max(cs, mine);
+		held = (1.0 - smoothstep(-3.0, 0.0, ae + cftAura.z * 0.62)) * cftAura.w;   // on a villain's street the pool is squeezed small
 		aglow = (exp(-ae * ae * 5.0) + 0.3 * exp(-abs(ae) * 0.9)) * cftAuraT.y * cftAura.w * (1.0 - was) * (1.0 - cftOff);
 	}
 	cs = clamp(max(cs, cftOff), 0.0, 1.0);
@@ -954,6 +961,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 	gy *= mix(vec3(1.0), vec3(1.38, 0.97, 0.5), cftKeep);
 	#endif
 	gl_FragColor.rgb = max(mix(gy, gl_FragColor.rgb, cs * (1.0 + 0.16 * (1.0 - cftOff))), 0.0);
+	// a villain's colours lie over everything except the pool you carry with you and a passing wave of colour
+	if (vt.a > 0.0) {
+		float vk = vt.a * (1.0 - held) * (1.0 - clamp(cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)), 0.0, 1.0));
+		float vl = pow(max(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0001), 0.88);
+		gl_FragColor.rgb = mix(gl_FragColor.rgb, vl * vt.rgb * 2.0, vk);
+	}
 	gl_FragColor.rgb += rim * 0.22 * (gl_FragColor.rgb + 0.08);
 	gl_FragColor.rgb += aglow * vec3(1.0, 0.66, 0.3) * (0.1 + 0.55 * cl);
 }
@@ -986,6 +999,15 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (let c = 0; c < 4; c++) cgData[o + c] = Math.max(0, Math.min(255, Math.round((lv[c] || 0) * 255)));
     cgTex.needsUpdate = true;
   };
+  // a villain's tint over block (bx, bz): [r, g, b, amount], r/g/b up to 2. The block's own levels stay as they are.
+  CGW.setBlockTint = function (bx, bz, t) {
+    const i = bx + (CG_N >> 1), j = bz + (CG_N >> 1);
+    if (i < 0 || j < 0 || i >= CG_N || j >= CG_N) return;
+    const o = ((j + CG_N) * CG_N + i) * 4;
+    for (let c = 0; c < 4; c++) cgData[o + c] = Math.max(0, Math.min(255, Math.round((t[c] || 0) * (c < 3 ? 127.5 : 255))));
+    cgTex.needsUpdate = true;
+  };
+  CGW.skyTint = { r: 1, g: 1, b: 1, k: 0 };   // the sky over a taken block leans towards the villain's colour
   CGW.blockColor = function (bx, bz) { const i = bx + (CG_N >> 1), j = bz + (CG_N >> 1); if (i < 0 || j < 0 || i >= CG_N || j >= CG_N) return [0, 0, 0, 0]; const o = (j * CG_N + i) * 4; return [cgData[o] / 255, cgData[o + 1] / 255, cgData[o + 2] / 255, cgData[o + 3] / 255]; };
   CGW.colorOff = function (off) { CGU.cftOff.value = off ? 1 : 0; };
   CGW.colorIsOff = () => CGU.cftOff.value > 0.5;
@@ -7934,7 +7956,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const col = k => lc.setHex(A[k]).lerp(ld.setHex(B[k]), t).getHex();
     return { sun: col(1), sunI: mix(A[2], B[2]), sky: col(3), gnd: col(4), skyI: mix(A[5], B[5]), exp: mix(A[6], B[6]), warm: mix(A[7], B[7]), sat: mix(A[8], B[8]) };
   }
-  const skyCol0 = c => { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114; return c.lerp(_c.setRGB(l, l, l), CGU.cftOff.value > 0.5 ? 0 : 0.22 * (1 - W.skySat)); };
+  const skyCol0 = c => { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114; c.lerp(_c.setRGB(l, l, l), CGU.cftOff.value > 0.5 ? 0 : 0.22 * (1 - W.skySat)); const v = W.skyTint; return v && v.k > 0.001 ? c.lerp(_c.setRGB(l * v.r * 1.15, l * v.g * 1.15, l * v.b * 1.15), v.k) : c; };
   W.lightAt = lightAt; W.sunDir = sunDir; W.skySun = () => sunPos;   // tests read the sun height
   W.night = 0;
   W.setClock = function (h) {

@@ -34,8 +34,8 @@
     return loaded[name];
   }
   function chain(list) { return list.reduce(function (p, n) { return p.then(function () { return script(n); }); }, Promise.resolve()); }
-  var DATA = ['cft-content.js', 'cft-game.js'];
-  var ALL = ['three.min.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-tiles.js', 'cft-addr.js', 'cft-streets.js', 'cft-trees.js', 'cft-strike.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-moves.js', 'cft-wacky.js', 'cft-aim.js', 'cft-color.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
+  var DATA = ['cft-content.js', 'cft-story-data.js', 'cft-game.js'];
+  var ALL = ['three.min.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-story-data.js', 'cft-tiles.js', 'cft-addr.js', 'cft-streets.js', 'cft-trees.js', 'cft-strike.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-moves.js', 'cft-wacky.js', 'cft-aim.js', 'cft-color.js', 'cft-story.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
 
   function get(k, dflt) { try { var v = localStorage.getItem(STORE + k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } }
   function set(k, v) { try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
@@ -254,7 +254,7 @@
       .replace(/\{he\}/g, bf ? 'he' : 'she').replace(/\{him\}/g, bf ? 'him' : 'her').replace(/\{his\}/g, bf ? 'his' : 'her');
   }
   function stepLabel(st, s) {
-    var t = (st.text || st.do).replace(/\{place\}/g, 'a nearby spot').replace(/\{n\}/g, '').replace(/\{pt\}/g, s && s.pref === 'bf' ? 'boyfriend' : 'girlfriend')
+    var t = (st.text || st.do).replace(/\{place\}/g, 'a nearby spot').replace(/\{n\}/g, st.do === 'story' ? st.n || '' : '').replace(/\{pt\}/g, s && s.pref === 'bf' ? 'boyfriend' : 'girlfriend')
       .replace(/\{kid\}/g, s && s.kids[0] ? s.kids[0].name : 'your kid').replace(/\{he\}/g, 'they').replace(/\{him\}|\{his\}/g, 'them').replace(/\{name\}/g, s ? s.name : 'you');
     return t.replace(/\s*\(\s*left\)/, '');
   }

@@ -92,9 +92,10 @@ function attach(G, api) {
   K.capOpen = function (all) {
     if (bypass()) return all;
     if (K.inIntro()) return [];
-    const s = save(), c = st(), story = all.filter(id => G.MISSION[id]), other = all.filter(id => !G.MISSION[id]);
+    // the villains' missions (chapters 11-13, m.vil) are always on the map: at most one per villain, on top of the cap
+    const s = save(), c = st(), story = all.filter(id => G.MISSION[id] && !G.MISSION[id].vil), other = all.filter(id => !G.MISSION[id] || G.MISSION[id].vil);
     const done = tier, cap = CP.CAP[Math.min(done, CP.CAP.length - 1)];
-    const active = G.activeMissions().filter(id => G.MISSION[id]).length, room = Math.max(0, cap - active);
+    const active = G.activeMissions().filter(id => G.MISSION[id] && !G.MISSION[id].vil).length, room = Math.max(0, cap - active);
     const set = new Set(story);
     c.shown = c.shown.filter(id => set.has(id));   // sticky: what's on the map stays on the map until it's taken
     story.sort((a, b) => MIDX[a] - MIDX[b]);
@@ -932,7 +933,7 @@ function attach(G, api) {
   function baseHp(L) { return 60 + 8 * L + 3; }
   K.spawnMega = function (x, z, def, intro) {
     def = def || pick(CP.MEGA);
-    const L = lvl(), obj = W.monster(def.kind), size = def.size;
+    const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
     obj.traverse(c => { if (c.isMesh) c.castShadow = !LOW; });
     obj.position.set(x, gy(x, z), z);
@@ -1123,7 +1124,7 @@ function attach(G, api) {
     }
     m.obj.position.x = m.x; m.obj.position.z = m.z;
     if (m.state !== 'stomp') m.obj.position.y = g0;
-    W.animateMonster(m.obj, dt, sp * 0.4);
+    if (m.obj.userData.office) G.story.animOffice(m.obj, dt, sp); else W.animateMonster(m.obj, dt, sp * 0.4);
     m.label.position.set(m.x, g0 + m.h + 3.5, m.z);
     m.label.visible = d < 260;
   }
@@ -1151,6 +1152,7 @@ function attach(G, api) {
       W.pop(m.x, gy(m.x, m.z) + m.h + 1, m.z, m.def.breath === 'fire' ? '🔥🔥🔥' : '😤', '#ffffff', 2.4);
     }
   }
+  K.megaKit = { dizzy, kill: killMega, remove: removeMega };   // the walking head office (cft-story.js)
   K.meleeHit = function (p, f, w, lined) {
     for (const m of K.megas) {
       if (m.dead) continue;
@@ -1325,6 +1327,7 @@ function attach(G, api) {
   function openSecret(o) {
     const c = st(), s = save(), p = P(), L = lvl();
     c.secrets[o.sp.id] = s.day;
+    if (G.story) G.story.onSecret();
     if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the streets back
     W.scene.remove(o.obj); K.stash.delete(o.sp.id);
     api.bump('secrets');

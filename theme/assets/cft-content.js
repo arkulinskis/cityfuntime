@@ -1810,7 +1810,7 @@ D.CHAOS = {
     { id: 'frog', n: 'Frog', e: '🐸', speed: 2.5, hop: true, flee: 4, say: ['Ribbit.', 'Ribbit?', '*judges you*'] },
     { id: 'capybara', n: 'Capybara', e: '🦫', speed: 0.6, flee: 0, say: ['*unbothered*', 'Chillin\'.', '*vibes*'] },
     { id: 'crab', n: 'Crab', e: '🦀', speed: 2.2, sideways: true, flee: 3, say: ['🦀 🦀 🦀', '*clack clack*', 'Crab rave time.'] },
-    { id: 'snail', n: 'The Snail', e: '🐌', speed: 0.35, follow: true, flee: 0, say: ['I\'m coming for you.', '...slowly.', 'You can\'t outrun me forever.'] },
+    { id: 'snail', n: 'A snail (no relation)', e: '🐌', speed: 0.35, follow: true, flee: 0, say: ['Not that snail.', 'Different snail.', 'We are not all like that.', 'I just like you.'] },
     { id: 'duck', n: 'Duck family', e: '🦆', speed: 2.6, follow: true, flee: 0, say: ['Quack!', 'Quack quack!', '*waddle waddle*'] },
     { id: 'cow', n: 'A cow? Here?', e: '🐄', speed: 0.9, flee: 0, say: ['Moo?', 'Moooo.', 'I live here, actually.'] },
     { id: 'possum', n: 'Possum', e: '🐀', speed: 2.8, flee: 5, dead: true, say: ['*plays dead*', 'Hiss!', 'I\'m not here.'] },

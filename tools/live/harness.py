@@ -14,7 +14,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 ASSETS = ROOT / "theme" / "assets"
-ENGINE = ["three.min.js", "cft-post.js", "cft-gfx.js", "cft-air.js", "cft-hair.js", "cft-cape.js", "three-gltf.js", "cft-content.js", "cft-tiles.js", "cft-addr.js", "cft-streets.js", "cft-trees.js", "cft-strike.js", "cft-world.js", "cft-ui.js", "cft-fun.js", "cft-rpg.js", "cft-hero.js", "cft-chaos.js", "cft-camp.js", "cft-wild.js", "cft-moves.js", "cft-wacky.js", "cft-aim.js", "cft-color.js", "cft-stunt.js", "cft-wreck.js", "cft-house.js", "cft-build.js", "cft-babies.js", "cft-vo.js", "cft-cine.js", "cft-debug.js", "cft-game.js"]
+ENGINE = ["three.min.js", "cft-post.js", "cft-gfx.js", "cft-air.js", "cft-hair.js", "cft-cape.js", "three-gltf.js", "cft-content.js", "cft-story-data.js", "cft-tiles.js", "cft-addr.js", "cft-streets.js", "cft-trees.js", "cft-strike.js", "cft-world.js", "cft-ui.js", "cft-fun.js", "cft-rpg.js", "cft-hero.js", "cft-chaos.js", "cft-camp.js", "cft-wild.js", "cft-moves.js", "cft-wacky.js", "cft-aim.js", "cft-color.js", "cft-story.js", "cft-stunt.js", "cft-wreck.js", "cft-house.js", "cft-build.js", "cft-babies.js", "cft-vo.js", "cft-cine.js", "cft-debug.js", "cft-game.js"]
 LOCAL_MODELS = pathlib.Path(os.environ["CFT_LOCAL_MODELS"]).resolve() if os.environ.get("CFT_LOCAL_MODELS") else None
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg"}
 

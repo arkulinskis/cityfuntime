@@ -1056,6 +1056,7 @@ function create(G, root) {
     if (G.fun) G.fun.markers(markers);
     if (G.chaos) G.chaos.markers(markers);
     if (G.wacky) G.wacky.markers(markers);
+    if (G.story) { G.story.markers(markers); G.story.rects(rects); }   // taken blocks, the snail
     if (G.camp) G.camp.markers(markers);
     if (G.wild) G.wild.markers(markers);
     if (G.stunt) G.stunt.markers(markers);
@@ -1193,7 +1194,7 @@ function create(G, root) {
   // ------------------------------------------------------------------ the phone
   const APPS = [
     ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
-    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
+    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
   ];
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
@@ -1270,6 +1271,7 @@ function create(G, root) {
     const d = minimapData(badges), s = save();
     d.rects = [];
     for (const id of Object.keys(s.turf)) { const t = s.turf[id]; if (!t.spots) continue; const b = G.turfBounds(id); d.rects.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, fill: t.own ? 'rgba(107,78,255,.2)' : G.CREW[t.crew].color + '22', stroke: t.own ? '#6b4eff' : G.CREW[t.crew].color + '99', label: (t.own ? '🏳️‍🌈 ' : G.CREW[t.crew].e + ' ') + t.name }); }
+    if (G.story) G.story.rects(d.rects);   // a villain's 2 km block
     d.markers = d.markers.filter(m => m.r > 4);
     return d;
   }
@@ -1528,6 +1530,8 @@ function create(G, root) {
       '<div class="cft-sec"><h4>Chaos so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
   };
   // ---- colour blocks (cft-color.js, 2026-11-21): 2 km squares that start grey and get their colour back layer by layer
+  // the three villains (cft-story.js, 2026-12-25)
+  VIEWS.story = () => (G.story ? G.story.view(esc) : '<div class="cft-empty">🎭<p>The villains are still getting dressed.</p></div>');
   VIEWS.colour = function () {
     if (!G.color) return '<div class="cft-empty">🎨<p>The colours are still loading.</p></div>';
     const v = G.color.summary(), h = v.here, T = v.T;
@@ -1674,6 +1678,7 @@ function create(G, root) {
     if (!b) return;
     const s = save(), id = b.dataset.id, act = b.dataset.act;
     switch (act) {
+      case 'story': if (G.story.act(b.dataset.v)) phoneOv.close(); else U.refreshPhone(); break;
       case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;
       case 'track': G.track(id); U.refreshPhone(); break;
       case 'babyfollow': if (G.babies) { G.babies.toggle(id); U.refreshPhone(); } break;

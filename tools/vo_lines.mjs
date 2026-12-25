@@ -12,7 +12,7 @@ const assets = path.join(here, '..', 'theme', 'assets');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word
@@ -59,7 +59,11 @@ for (const m of D.MISSIONS) {
   const pl = C.introPlace(m, D);
   for (const l of m.intro || []) add(m.giver, l, pl);
   for (const l of m.outro || []) add(m.giver, l, '');
-  for (const s of m.steps) for (const l of s.say || []) add(m.giver, l, '', 'say');
+  for (const s of m.steps) {
+    if (s.do !== 'choice') { for (const l of s.say || []) add(m.giver, l, '', 'say'); continue; }
+    // a voiced scene (cft-story.js): whoever stands there speaks, and every answer has a reply; {place} never appears in them
+    for (const l of (s.say || []).concat(...(s.opts || []).map(o => o.reply))) if (l !== '{diary}') add(s.who, l.replace(/^\?\w+=\w+\|/, ''), '', 'scene');
+  }
 }
 for (const ch of D.CHAPTERS) {
   const raw = C.chapterRaw(ch);

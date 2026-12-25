@@ -45,6 +45,7 @@ internal structure, state, flow, tunables, how to test, how to modify, review ch
 | [cft-gfx](modules/cft-gfx.md) — materials | [cft-wild](modules/cft-wild.md) — stamina, climbing | |
 | [cft-post](modules/cft-post.md) — post-processing; [cft-trees](modules/cft-trees.md) — trees and bushes | [cft-aim](modules/cft-aim.md) — shooter, web tether | |
 | | [cft-color](modules/cft-color.md) — colour blocks | |
+| | [cft-story](modules/cft-story.md) — the three villains | |
 | [cft-air](modules/cft-air.md) — dust, fog, headlamps | [cft-stunt](modules/cft-stunt.md) — car stunts | |
 | [cft-hair](modules/cft-hair.md) — crazy hair | | |
 

@@ -10,6 +10,8 @@
     python -I tools/live/game_test.py --wreck [OUTDIR]    only wrecktest.js (six ways a building goes, cracks, chains, pieces to kick and bounce on)
     python -I tools/live/game_test.py --build [OUTDIR]    only buildtest.js (materials, build mode, gadgets, the rooftop base, the storm siren)
     python -I tools/live/game_test.py --house [OUTDIR]    only housetest.js (the house gun from a kaiju, knocked-down buildings, recharge, power, telekinesis, rebuilding)
+    python -I tools/live/game_test.py --story [OUTDIR]    only storytest.js (the three villains: takeovers and their colours, the snail, every mission of chapters 11-13 played, the endings)
+    CFT_GPU=1 python -I tools/live/game_test.py --storyshots [OUTDIR]   pictures of the villains' streets, the snail, the office, the scenes and the phone page
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -638,6 +640,29 @@ ADDR = [
     {"shot": "addr3-moved-in"},
 ]
 
+# --storyshots: the villains' streets, props, boss, snail and phone page (real frames, CFT_GPU=1)
+_sg = "(() => { const G = window.__cft, W = G.W, S = G.story, F = G.fun, s = G.save, D = G.D; window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true }); G.ui.closeAll(); G.rt.busy = false; for (const m of F.monsters.slice()) F.removeMonster(m); s.m['c1-couch'] = { s: 'done', done: 1 }; %s return 1; })()"
+_block = "for (const k of Object.keys(S.state().blocks)) S.freeBlock(k, true); s.clock = %s; const h = G.homeSpot(), sp = window.__sp || (window.__sp = W.randomWalkSpot(h.x, h.z, 60, 220, (x, z, sg) => sg.car && sg.w > 7) || W.nearestWalk(h.x + 80, h.z, 200)); W.teleport(sp.x, sp.z, 0); S.takeOver('%s', sp.x, sp.z, { quiet: true });"
+_look = "const L = Object.values(S.test.live)[0], q = L && (L.kiosk && %s ? { x: L.kiosk.position.x, z: L.kiosk.position.z, yaw: L.kiosk.rotation.y } : { x: L.props[%d].x, z: L.props[%d].z, yaw: L.props[%d].obj.rotation.y }); if (q) { W.teleport(q.x - Math.sin(q.yaw) * 5, q.z - Math.cos(q.yaw) * 5, 0); W.player.face = W.cam.yaw = Math.atan2(-(q.x - W.player.pos.x), -(q.z - W.player.pos.z)); W.cam.pitch = 0.18; W.cam.dist = 6; }"
+STORYSHOTS = [{"wait": 5000}]
+for _side, _h in (("fine", 13), ("star", 13), ("club", 15)):
+    STORYSHOTS += [{"eval": _sg % (_block % (_h, _side))}, {"wait": 4500}, {"eval": _sg % (_look % ("false", 0, 0, 0))}, {"wait": 1500}, {"shot": "story-" + _side}]
+    STORYSHOTS += [{"eval": _sg % "const sp = window.__sp; W.teleport(sp.x, sp.z, sp.yaw || 0); W.cam.yaw = sp.yaw || 0; W.cam.pitch = 0.12; W.cam.dist = 8;"}, {"wait": 1500}, {"shot": "story-wide-" + _side}]
+    if _side == "fine":
+        STORYSHOTS += [{"eval": _sg % (_look % ("true", 0, 0, 0))}, {"wait": 1200}, {"shot": "story-kiosk"}]
+STORYSHOTS += [
+    {"eval": _sg % "for (const k of Object.keys(S.state().blocks)) S.freeBlock(k, true); s.m.s1 = { s: 'done', done: 1 }; W.teleport(window.__sp.x, window.__sp.z, 0); F.heal(999); S.snail.lvl = 0;"}, {"wait": 2500},
+    {"eval": _sg % "const f = W.cam.yaw = 0.4, p = W.player.pos; W.cam.pitch = 0.45; S.putSnail(p.x - Math.sin(f - 0.3) * 10, p.z - Math.cos(f - 0.3) * 10);"}, {"wait": 2500}, {"shot": "story-snail"},
+    {"eval": _sg % "S.state().snail.asked = s.day; S.putSnail(W.player.pos.x + 0.6, W.player.pos.z);"}, {"wait": 900}, {"shot": "story-bite"},
+    {"eval": _sg % "S.state().quiet = true; S.state().snail.asked = s.day; s.clock = 12; const p = W.player.pos, q = W.randomWalkSpot(p.x, p.z, 30, 44) || p; const y = window.__sp.yaw || 0; void q; W.teleport(window.__sp.x, window.__sp.z, y); G.camp.spawnMega(p.x - Math.sin(y) * 34, p.z - Math.cos(y) * 34, D.STORY.OFFICE); W.cam.yaw = y; W.cam.pitch = 0.02;"}, {"wait": 2500}, {"shot": "story-office"},
+    {"eval": _sg % "for (const m of G.camp.megas.slice()) G.camp.megaKit.remove(m); S.state().quiet = false; for (const id of G.activeMissions()) G.abandon(id); delete s.m.f1; s.xp = 1e5; W.teleport(window.__sp.x, window.__sp.z, 0); G.accept('f1');"}, {"wait": 800},
+    {"eval": _sg % "const g = G.stepGoal('f1'), w = W.nearestWalk(g.x, g.z, 40) || g; W.teleport(w.x + 3, w.z, 0); window.CFT_TEST.cine = true;"}, {"wait": 3500}, {"eval": "(() => { window.__cft.triggerStep('f1'); return 1; })()"}, {"wait": 4500}, {"shot": "story-scene"},
+    {"eval": "(async () => { const G = window.__cft; for (let i = 0; i < 40 && !document.querySelector('.cft-choose'); i++) { if (G.cine) G.cine.skip(); await new Promise(r => setTimeout(r, 150)); } return 1; })()"}, {"wait": 600}, {"shot": "story-choice"}, {"eval": "(() => { const G = window.__cft; if (G.cine) G.cine.skip(); G.ui.closeAll(); window.CFT_TEST.cine = false; return 1; })()"}, {"wait": 1200},
+    {"eval": _sg % (_block % (13, "club"))}, {"wait": 1500}, {"eval": "(() => { window.__cft.ui.phone('story'); return 1; })()"}, {"wait": 700}, {"shot": "story-phone"},
+    {"eval": "(() => { const U = window.__cft.ui; U.closeAll(); U.fullMap(); return 1; })()"}, {"wait": 1800}, {"shot": "story-map"},
+    {"eval": _sg % "S.state().quiet = true; const sp = window.__sp, y = sp.yaw || 0; for (const k of Object.keys(S.state().blocks)) S.freeBlock(k, true); W.teleport(sp.x, sp.z, y); W.cam.yaw = y; W.cam.pitch = 0.5; W.cam.dist = 3; ['fine', 'adjuster', 'evergreen', 'marcel', 'star', 'goose', 'snail'].forEach((c, i) => { const o = G.makeCastObj(c), a = (i - 3) * 1.25, d = 4; const x = sp.x - Math.sin(y) * d + Math.cos(y) * a, z = sp.z - Math.cos(y) * d - Math.sin(y) * a; o.position.set(x, W.standAt(x, z), z); o.rotation.y = y + Math.PI; W.scene.add(o); });"}, {"wait": 4000}, {"shot": "story-cast"},
+]
+
 if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and list every long frame, with a CPU profile
     _qs = "window.CFT_PERF_SECS = %s; window.CFT_PERF_DRIVE = %s;" % (__import__("os").environ.get("CFT_PERF_SECS", "90"), "1" if __import__("os").environ.get("CFT_PERF_DRIVE") else "0")
     steps = START + [{"wait": 4000}, {"eval": _qs}, {"profile": (HERE / "perfrun.js").read_text(encoding="utf-8")}, {"shot": "perf"}]
@@ -664,6 +689,8 @@ elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
 elif "--strikeshots" in flags:
     steps = START + STRIKESHOTS
+elif "--storyshots" in flags:
+    steps = START + STORYSHOTS
 elif "--stuntshots" in flags:
     steps = START + STUNTSHOTS
 elif "--cineshots" in flags:
@@ -718,6 +745,8 @@ else:
         steps += script("camptest.js", "__campDone", "__campOut", 900000)
     elif "--wild" in flags:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+    elif "--story" in flags:
+        steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
     elif "--wacky" in flags:
         steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
     elif "--aim" in flags:
@@ -757,6 +786,7 @@ else:
             steps += script("camptest.js", "__campDone", "__campOut", 900000)
             steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
+            steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
             steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
             steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)

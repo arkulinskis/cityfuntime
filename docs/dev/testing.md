@@ -174,6 +174,7 @@ after.png.
 | `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
 | `--wreck` | `wrecktest.js` (`__wreckDone` / `__wreckOut`) | the six ways a building goes, cracks from bonks, cars and stomps, a tower taking a neighbour, kicking and bouncing on pieces |
 | `--build` | `buildtest.js` (`__buildDone` / `__buildOut`) | materials, build mode, every gadget, figments chewing, traffic waiting, the rooftop base, the storm siren |
+| `--story` | `storytest.js` (`__storyDone` / `__storyOut`) | the villains played by a bot: takeovers, tint, props, the snail's warnings and bite, all 19 missions, the endings |
 | `--wacky` | `wackytest.js` (`__wackyDone` / `__wackyOut`) | the ten wacky events played by a bot: start, twist, score, pay, end, nothing left behind |
 | `--stunt` | `stunttest.js` (`__stuntDone` / `__stuntOut`) | courses popping up in a car, boost, ramps, ring of fire, flips, rolls, wipeout, hop, fire alley, Stunts app |
 | `--cine` | `cinetest.js` (`__cineDone` / `__cineOut`) | every mission line voiced, intro as a scene, chapter + title cards, subtitles, skip, phone calls, MISSION COMPLETE, the setting |

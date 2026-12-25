@@ -325,6 +325,16 @@ extinguishers, water and lightning powers".
 - Fixed: a console error ("Cannot read properties of null (reading 'appendChild')") when a banner or dialog arrived after
   leaving the game.
 
+**Three villains (2026-12-25):**
+- **Fine, Inc.** sells quiet and wraps the city in beige. **The Main Character** has your face, better lighting, and finishes
+  your missions for you. **The Snail** is slow, polite and always walking towards you. 19 voiced missions with decisions the
+  city remembers, nine endings and one last supper.
+- **They take over streets:** a whole block turns beige, gold or sunset pink. Pull down any three of their props (E, a punch
+  or a shot) and it is yours again. No fights to redo, and your earned colour was underneath all along.
+- **The snail** warns you at 70, 28 and 10 metres. Its touch eats a big bite of health but never ends your day. Once a day it
+  asks what today was for, and it keeps the answers.
+- Phone > **Villains** 🎭: where each of them stands, the taken streets, and **Not tonight**, which switches it all off for a while.
+
 **Hair, big screens and ten wacky events (2026-12-24):**
 - **18 silly hairdos that look like real hair** (tidal wave with a surfing duck, beehive with a bird living in it, a cat, a
   question-mark braid...), with a dye picker in Your look.
@@ -533,6 +543,7 @@ theme/assets/cft-world.js     the 3D city: tile streaming, buildings, roads, tre
 theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named places (poi layer)
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
+theme/assets/cft-story.js     the three villains: taken streets, the snail, scenes with decisions, endings (text in cft-story-data.js)
 theme/assets/cft-wiki.js      Admin > Balance: the wiki of characters and numbers, editable, live test + publish
 theme/assets/three.min.js     three.js r149
 client_code/    Layouts/Shell, Pages (Landing, Play, Life, Quests, Album, Ranks, Auth, Profile, Admin), Items, Dialogs, Components (Game, Bar),

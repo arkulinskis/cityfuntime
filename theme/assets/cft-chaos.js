@@ -430,6 +430,7 @@ function attach(G, api) {
       }
       // yours: a MEGA figment (cft-camp.js), figments (also in the air), piñatas, balloons, balls, people, street furniture
       let done = false;
+      if (G.story && !s.hit.has('story') && G.story.shotHit(s, o)) { s.hit.add('story'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       if (G.camp && !s.hit.has('mega') && G.camp.shotHit(s, o)) { s.hit.add('mega'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       for (const m of F.monsters) {
         if (m.dead || s.hit.has(m)) continue;
@@ -774,7 +775,7 @@ function attach(G, api) {
       if (d.id === 'possum' && dp < 3 && !c.dead) { c.dead = 4; W.say(c.obj, '*plays dead*', 2.5); continue; }
       if (d.follow && (d.id === 'snail' || dp < 9)) { // the snail always comes for you; ducklings follow you once you're close
         c.tx = p.x; c.tz = p.z; sp = d.speed * (d.id === 'duck' ? 1.6 : 1);
-        if (d.id === 'snail' && dp < 0.9 && !(c.got > G.rt.t)) { c.got = G.rt.t + 20; W.say(c.obj, 'Got you.', 2.5); W.pop(p.x, p.y + 2.6, p.z, 'THE SNAIL GOT YOU', '#c06a90', 0.9); C.aura(-1); }
+        if (d.id === 'snail' && dp < 0.9 && !(c.got > G.rt.t)) { c.got = G.rt.t + 20; W.say(c.obj, 'Hug.', 2.5); W.pop(p.x, p.y + 2.6, p.z, 'SNAIL HUG', '#c06a90', 0.9); C.aura(1); }
       } else if (d.flee && dp < d.flee) { c.tx = c.x + (c.x - p.x) * 2; c.tz = c.z + (c.z - p.z) * 2; sp = d.speed * 2; }
       else if (c.kind === 'rot' && dp < 5) { c.tx = c.x + (c.x - p.x); c.tz = c.z + (c.z - p.z); sp = 2.2; }   // shy
       else { c.wait -= dt; if (c.wait <= 0) { c.wait = rnd(2, 6); const a = rnd(0, 6.283), r = rnd(2, 8); c.tx = c.x + Math.cos(a) * r; c.tz = c.z + Math.sin(a) * r; } sp = (d.speed || 2) * (c.kind === 'rot' ? 1.4 : 0.7); }
