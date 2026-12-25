@@ -547,7 +547,8 @@ function mount(root, opts) {
   G.resolveTarget = resolveTarget;
   // Where a cast member stands for missions given at a kind of place (stable per save)
   function spotOf(who, at) {
-    if (at === 'home') { const h = homeSpot(); const off = (hash(who.length * 7 + who.charCodeAt(0)) - 0.5) * 6; return Object.assign(ll(h.x + off, h.z + 2.5), { name: save.apt.label, kind: 'home', home: true }); }
+    if (at === 'home') { const h = homeDoor(), off = 4 + (hash(who.length * 7 + who.charCodeAt(0)) - 0.5) * 3, k = Math.hypot(h.x - h.wx, h.z - h.wz) > 4 ? 0.6 : 0; return Object.assign(ll(h.wx + h.ux * off + (h.x - h.wx) * k, h.wz + h.uz * off + (h.z - h.wz) * k), {   // on the pavement of your house, a few steps ahead of you when you step out
+      name: save.apt.label, kind: 'home', home: true }); }
     const key = who + '@' + at;
     if (!save.spots[key]) {
       if (!W) return null;
@@ -572,6 +573,21 @@ function mount(root, opts) {
     return rt.homeXZ;
   }
   G.homeSpot = homeSpot;
+  // Your front door (2026-12-25): homeSpot() is the middle of the street; this is the open ground right before the wall of the
+  // house. E opens Home only here. {x, z} the door, {wx, wz} the pavement where you step out, {ux, uz} the way you look then.
+  function homeDoor() {
+    const h = homeSpot(), key = h.x + ',' + h.z;
+    if (rt.door && rt.door.key === key) return rt.door;
+    const w = W.nearestWalk(h.bx, h.bz, 300) || { x: h.x, z: h.z, yaw: 0 }, d = Math.hypot(h.bx - h.x, h.bz - h.z);
+    const reach = (ux, uz) => { for (let r = 1; r < 18; r += 0.5) if (!W.clearAt(h.x + ux * r, h.z + uz * r, 0.4)) return r - 0.5; return 99; };   // metres of open ground that way
+    let ux = (h.bx - h.x) / (d || 1), uz = (h.bz - h.z) / (d || 1), r = 0;
+    if (d > 1.5) { r = reach(ux, uz); if (r > 18) r = d; }   // an address out in the open: on to the wall behind it
+    else { ux = Math.cos(w.yaw); uz = -Math.sin(w.yaw); const a = reach(ux, uz), b = reach(-ux, -uz); if (b < a) { ux = -ux; uz = -uz; } r = Math.min(a, b); if (r > 18) r = 5; }   // the address is on the street itself: the nearer wall
+    const o = { key, x: h.x + ux * r, z: h.z + uz * r, wx: w.x, wz: w.z, ux: -Math.sin(w.yaw), uz: -Math.cos(w.yaw) };
+    if (state === 'play' && rt.homeKey === save.apt.lat + ',' + save.apt.lon) rt.door = o;
+    return o;
+  }
+  G.homeDoor = homeDoor;
 
   // ------------------------------------------------------------------ missions
   function getM(id) { return MISSION[id] || save.dyn[id]; }
@@ -629,6 +645,43 @@ function mount(root, opts) {
   const counter = k => save.counters[k] || 0;
   function bump(k, n) { save.counters[k] = counter(k) + (n || 1); }
   G.bump = bump;
+  // A trail of things to pick up (the first mission, 2026-12-25): the first one a few steps from (c.x, c.z), then one after the
+  // other along the pavement, each in plain sight of the one before (no wall between them) and further from the start.
+  function coinTrail(c, n) {
+    const T = D.TUNE.trail, out = [], walls = (a, b) => { const L = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z)); let road = 0; for (let i = 1; i < L; i++) { const x = a.x + (b.x - a.x) * i / L, z = a.z + (b.z - a.z) * i / L; if (!W.clearAt(x, z, 0.3)) return -1; if (W.onStreet(x, z)) road++; } return road; };
+    // the good places for the next one, best first and well apart
+    const nexts = (at, dir, gap) => {
+      const good = [];
+      const look = (x, z) => {
+        const d = Math.hypot(x - at.x, z - at.z);
+        if (d < gap * 0.6 || d > gap * 1.15 || W.onStreet(x, z) || !W.clearAt(x, z, 0.8) || W.carAt(x, z, 0.8) || out.some(q => Math.hypot(q.x - x, q.z - z) < T.gap * 0.6)) return;
+        const r = walls(at, { x, z }); if (r < 0) return;
+        good.push({ x, z, v: Math.abs(d - gap) * 0.5 + (dir ? (1 - ((x - at.x) * dir.x + (z - at.z) * dir.z) / d) * 9 : 0) + r * 0.8 + (W.propNear(x, z, 1.3) ? 5 : 0) });
+      };
+      for (const s of W.subsNear(at.x, at.z, gap * 1.3)) for (const g of s.walk || []) {
+        const dx = g.x2 - g.x1, dz = g.z2 - g.z1, L = Math.hypot(dx, dz) || 1, off = g.w / 2 + 1.2;
+        const m = ((at.x - g.x1) * dx + (at.z - g.z1) * dz) / L; if (m < -gap * 1.2 || m > L + gap * 1.2) continue;
+        for (let t = Math.max(0, m - gap * 1.2); t <= Math.min(L, m + gap * 1.2); t += 2) { const x = g.x1 + dx / L * t, z = g.z1 + dz / L * t; if (g.car) for (const sd of [1, -1]) look(x - dz / L * off * sd, z + dx / L * off * sd); else look(x, z); }
+      }
+      const pick4 = []; for (const q of good.sort((a, b) => a.v - b.v)) if (pick4.length < 4 && pick4.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 5)) pick4.push(q);
+      return pick4;
+    };
+    let longest = [], tries = 0;
+    const walk = (at, dir) => {
+      if (out.length > longest.length) longest = out.slice();
+      if (out.length >= n) return true;
+      for (const q of nexts(at, dir, out.length ? T.gap : T.first)) {
+        if (++tries > 60) return false;
+        const d = Math.hypot(q.x - at.x, q.z - at.z); out.push({ x: q.x, z: q.z });
+        if (walk(q, { x: (q.x - at.x) / d, z: (q.z - at.z) / d })) return true;
+        out.pop();   // a dead end: back one step and round another corner
+      }
+      return false;
+    };
+    walk({ x: c.x, z: c.z }, null);
+    return longest;   // shorter than n only where nothing else is in sight: the rest is scattered around, as before
+  }
+  G.coinTrail = coinTrail;
   function beginStep(id) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
     if (!step) return completeMission(id);
@@ -637,11 +690,11 @@ function mount(root, opts) {
     switch (step.do) {
       case 'collect': {
         const pk = D.PICKUPS[step.what];
-        if (pk && !pk.w) { // mission-only things scattered around
+        if (pk && (!pk.w || step.trail)) { // mission-only things scattered around, or a trail to follow
           let c = p;
-          if (step.near === 'giver') { const s = spotOf(m.giver, m.at); if (s) c = xz(s); }
-          const items = [];
-          for (let i = 0; i < step.n; i++) {
+          if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + m.at) || spotOf(m.giver, m.at); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
+          const items = step.trail ? coinTrail(c, step.n) : [];
+          for (let i = items.length; i < step.n; i++) {
             const s = W.randomWalkSpot(c.x, c.z, step.far ? 250 : 45, step.far ? 600 : 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35)) ||
               W.randomWalkSpot(c.x, c.z, 20, 500) || { x: c.x + rnd(-80, 80), z: c.z + rnd(-80, 80) };
             items.push(s);
@@ -808,7 +861,7 @@ function mount(root, opts) {
       if (!step) continue;
       if (ms.deadline && rt.t > ms.deadline) { failStep(id, 'Out of time!'); continue; }
       const tg = ms.tg && xz(ms.tg);
-      const near = r => tg && dist(tg, p) < (r || ms.tg.r || 8) * (save.equip.ride && W.ride().mode === 'drive' ? 1.6 : 1);
+      const who = tg && targetXZ(id), near = r => tg && Math.min(dist(tg, p), dist(who, p)) < (r || ms.tg.r || 8) * (save.equip.ride && W.ride().mode === 'drive' ? 1.6 : 1);
       switch (step.do) {
         case 'go':
           if (near()) {
@@ -882,6 +935,17 @@ function mount(root, opts) {
   }
   G.ownCount = ownCount;
   // The arrow's goal: {x, z, label, e}
+  // Where the target of a step really is: a person stands on a free bit of kerb near their planned place (W.standSpot), so the
+  // arrow, the ring and the maps ask the person, and the plan only while nobody is there yet (2026-12-25)
+  function targetXZ(id) {
+    const ms = save.m[id], step = curStep(id), m = getM(id);
+    if (!ms || !ms.tg || !step) return null;
+    const q = xz(ms.tg), spec = step.to || step.at || step.of || 'giver';
+    const key = step.do === 'talk' || step.do === 'choice' ? step.who + '@' + step.at : spec === 'giver' ? m.giver + '@' + m.at : spec === 'who' ? save.castAt[step.who] : null;
+    const a = key && !['race', 'chase', 'escort', 'sleep'].includes(step.do) && step.at !== 'here' && rt.actors.get(key);
+    return a ? { x: a.x, z: a.z, person: true } : q;
+  }
+  G.targetXZ = targetXZ;
   function stepGoal(id) {
     const ms = save.m[id], step = curStep(id), m = getM(id);
     if (!step) return null;
@@ -912,7 +976,7 @@ function mount(root, opts) {
       }
       case 'defend': { const r = rivalTarget(); return r; }
       case 'rush': { const b = nearestBiz(); return b ? { x: b.x, z: b.z, label: b.name, e: BIZ[b.id].e } : null; }
-      case 'sleep': { const h = homeSpot(); return { x: h.x, z: h.z, label: 'home', e: '🏠' }; }
+      case 'sleep': { const h = homeDoor(); return { x: h.x, z: h.z, label: 'home', e: '🏠' }; }
       case 'race': if (rt.race && rt.race.mission === id) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1) + '/' + rt.race.cps.length, e: '🏁' } : null; } return at(ms.tg, 'Start line', '🏁');
       case 'chase': if (rt.chase && rt.chase.mission === id) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' }; return at(ms.tg, ms.tg && ms.tg.name, '❗');
       case 'count': return countGoal(step);
@@ -920,7 +984,7 @@ function mount(root, opts) {
       case 'stat': return step.stat === 'cred' ? nearestTagTarget() : { style: 1, smarts: 1, happy: 1 }[step.stat] ? shopGoal({ style: 'clothes', smarts: 'books', happy: 'park' }[step.stat]) : null;
       case 'have': case 'level': return giverGoal();   // money and levels come from missions
       case 'story': return G.story ? G.story.goal(id, step, ms) : null;
-      default: return ms.tg ? at(ms.tg, ms.tg.name, stepIcon(step)) : null;
+      default: return ms.tg ? at(targetXZ(id), ms.tg.name, stepIcon(step)) : null;
     }
   }
   G.stepGoal = stepGoal;
@@ -1281,9 +1345,14 @@ function mount(root, opts) {
     if (k.mission) {
       const ms = save.m[k.mission];
       if (ms && ms.items && ms.items[k.idx]) { ms.items[k.idx][2] = 1; U.feed(pk.e, pk.n + ' (' + ms.items.filter(q => q[2]).length + '/' + ms.items.length + ')'); G.sfx.pick(); dirty(); }
-      return;
-    }
-    for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type && !save.m[id].items) save.m[id].p++; }
+      const st = curStep(k.mission); if (!st || !st.trail) return;   // a coin of the trail is a real coin
+    } else for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type) {
+      const it = save.m[id].items;
+      if (!it) { save.m[id].p++; continue; }
+      if (!s.trail) continue;
+      let j = it.length - 1; while (j >= 0 && it[j][2]) j--;   // a coin found on the way counts too: the trail gets one shorter at the far end
+      if (j >= 0) { it[j][2] = 1; U.feed(pk.e, pk.n + ' (' + it.filter(q => q[2]).length + '/' + it.length + ')'); for (const q of rt.pickups) if (q.mission === id && q.idx === j && !q.dead) q.dead = 0.0001; rt.goalDirty = true; }
+    } }
     if (pk.loot) { bump('chests'); if (G.rpg) G.rpg.drop('chest'); }
     if (pk.wallet && G.fun) G.fun.gotWallet();
     if (pk.money) { const amt = Math.round(rnd(pk.money[0], pk.money[1]) * (1 + G.level() * 0.06) * (1 + (G.rpg ? G.rpg.bonus('coin') : 0))); save.money += amt; bump('coins', k.type === 'coin' ? 1 : 0); U.feed(pk.e, '+' + fmt$(amt)); U.hud.bump('money'); G.sfx.coin(); }
@@ -1317,7 +1386,7 @@ function mount(root, opts) {
       if (!step) continue;
       if ((step.do === 'talk' || step.do === 'choice') && step.at !== 'here' && ms.tg) {
         if (rt.followers.some(f => f.who === step.who)) continue;
-        const key = step.who + '@' + step.at, q = xz(ms.tg);
+        const key = step.who + '@' + step.at, q = xz(step.at === 'home' ? spotOf(step.who, 'home') : ms.tg);
         let e = out.get(key);
         if (!e) { e = { key, who: step.who, x: q.x, z: q.z, open: [], active: [], place: ms.tg.name }; out.set(key, e); }
         e.active.push(id);
@@ -1344,9 +1413,14 @@ function mount(root, opts) {
       freeTargets();
       const spots = actorSpots();
       rt.spots = spots;
+      // px, pz = the planned place, x, z = where the person really stands: everything that points at people reads x, z
+      // (2026-12-25: this list is rebuilt every second and used to go back to the plan, so the ring stood on an empty kerb)
+      const stand = (s, a) => { s.x = a.x; s.z = a.z; };
+      for (const s of spots.values()) { s.px = s.x; s.pz = s.z; }
       for (const [key, a] of rt.actors) {
         const s = spots.get(key);
-        if (!s || Math.hypot(a.x - p.x, a.z - p.z) > 300) { W.scene.remove(a.obj); rt.actors.delete(key); }
+        if (s) stand(s, a);
+        if (!s || Math.hypot(a.x - p.x, a.z - p.z) > 300) { W.scene.remove(a.obj); rt.actors.delete(key); if (s) { s.x = s.px; s.z = s.pz; } }
       }
       for (const [key, s] of spots) {
         if (rt.actors.has(key) || Math.hypot(s.x - p.x, s.z - p.z) > 240) continue;
@@ -1366,6 +1440,7 @@ function mount(root, opts) {
         mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(mark);
         W.scene.add(obj);
         rt.actors.set(key, { key, obj, x: s.x, z: s.z, who: s.who, turf: s.turf, nm, mark, phase: Math.random() * 6, slot, fixed: st.onStreet });
+        rt.goalDirty = true;
       }
       // people close together: each one's name and mark gets its own height, so they never cover each other (2026-12-16)
       const tiers = [...rt.actors.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
@@ -1374,8 +1449,8 @@ function mount(root, opts) {
         const s = spots.get(key);
         const walled = !!W.clearAt && !W.clearAt(a.x, a.z, 0.4);   // a building that loaded after they were placed
         if ((!a.fixed || walled) && W.standSpot && !a.obj.userData.cine) {   // no street was loaded when they appeared: find their place now
-          const st = W.standSpot(s.x, s.z, a.slot);
-          if (st.onStreet || (walled && W.clearAt(st.x, st.z, 0.4))) { a.x = st.x; a.z = st.z; a.fixed = st.onStreet; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; }
+          const st = W.standSpot(s.px, s.pz, a.slot);
+          if (st.onStreet || (walled && W.clearAt(st.x, st.z, 0.4))) { a.x = st.x; a.z = st.z; a.fixed = st.onStreet; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; stand(s, a); rt.goalDirty = true; }
         }
         a.open = s.open; a.active = s.active; a.place = s.place;
         const show = s.open.length || s.active.length || s.who === 'boss';
@@ -1721,9 +1796,8 @@ function mount(root, opts) {
       g.add(pole, cloth, beam); g.userData.cloth = cloth;
       W.scene.add(g); rt.flag = g;
     }
-    const h = homeSpot(), dx = h.bx - h.x, dz = h.bz - h.z, d = Math.hypot(dx, dz);
-    let fx = h.x + (d > 0.5 ? dx / d * Math.min(2.5, d) : 2.5), fz = h.z + (d > 0.5 ? dz / d * Math.min(2.5, d) : 0);
-    if (W.heightAt(fx, fz)) { fx = h.x + (fx - h.x) * 0.4; fz = h.z + (fz - h.z) * 0.4; }
+    const h = homeSpot(), o = homeDoor(), d = Math.hypot(o.x - h.x, o.z - h.z), k = d > 2 ? (d - 0.8) / d : 1;   // beside the door, off the road (2026-12-25)
+    const fx = h.x + (o.x - h.x) * k, fz = h.z + (o.z - h.z) * k;
     rt.flag.position.set(fx, W.standAt(fx, fz), fz);
   }
 
@@ -2003,7 +2077,7 @@ function mount(root, opts) {
       if (!t.spots || t.own) continue;
       t.spots.forEach((s, k) => { if (t.tags[k]) return; const q = xz({ lat: s[0], lon: s[1] }); const d = dist(q, p); if (d < bd) { bd = d; best = { x: q.x, z: q.z, label: 'Tag the ' + CREW[t.crew].n + ' poster', e: '🎨' }; } });
     }
-    if (!best) for (const id of Object.keys(save.turf)) { const t = save.turf[id]; if (!t.own && t.tags && t.tags.every(Boolean)) { const c = turfCenter(id); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[t.crew].boss, e: '⚔️' }; } }
+    if (!best) for (const id of Object.keys(save.turf)) { const t = save.turf[id]; if (!t.own && t.tags && t.tags.every(Boolean)) { const c = (rt.spots && rt.spots.get('boss@' + id)) || turfCenter(id); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[t.crew].boss, e: '⚔️' }; } }
     return best;
   }
   function rivalTarget() {
@@ -2218,13 +2292,13 @@ function mount(root, opts) {
         return { t: step.do === 'race' ? '🏁 Start the race' : '❗ Start the chase', fn: () => triggerStep(id) };
       if (['photo', 'pay', 'dance', 'quiz'].includes(step.do) && step.at !== 'giver' && ms.tg && dist(xz(ms.tg), p) < (step.do === 'photo' ? 16 : 10))
         return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
-      if (step.do === 'sleep' && dist(homeSpot(), p) < 10) return { t: '😴 Sleep', fn: () => triggerStep(id) };
+      if (step.do === 'sleep' && dist(homeDoor(), p) < 7) return { t: '😴 Sleep', fn: () => triggerStep(id) };
     }
     // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
     if (W.ride().mode === 'drive') return { t: '🚪 Get out', fn: () => G.toggleRide() };
     // people with missions
-    let best = null, bd = 3.6;
-    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
+    let best = null, bd = 99;   // somebody with something to say is heard from further away, so they win over your own door
+    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
     if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
     if (don) return don;
@@ -2246,9 +2320,9 @@ function mount(root, opts) {
     }
     // your businesses
     for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (Math.hypot(q.x - p.x, q.z - p.z) < 8) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
-    // home
-    const h = homeSpot();
-    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < 8) return { t: '🏠 Home', fn: () => U.homePanel() };
+    // home: at the door, never from the road
+    const h = homeDoor();
+    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) return { t: '🏠 Home', fn: () => U.homePanel() };
     // a parked car you're touching: borrow it (GTA-style; cft-hero.js)
     const onFootNow = W.ride().mode === 'foot';
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);

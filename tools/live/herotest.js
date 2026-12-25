@@ -232,6 +232,16 @@ window.__heroOut = []; window.__heroDone = false;
       H.test.updatePointers();
       const shown = [...document.querySelectorAll('.cft-blip')].filter(x => !x.hidden);
       ok(shown.length > 0, 'on-screen pointers with the distance (' + shown.map(x => x.textContent).join(', ') + ')');
+      { // 2026-12-25: a target behind you sits on the lower edge, on the side the gold arrow and the card's arrow show
+        const g0 = G.rt.goal, yaw0 = W.cam.yaw, bad = [];
+        for (const a of [1.9, 2.6, 3.1, -2.6, -1.9]) {   // how far round to the right (radians) the target is
+          const w = W.cam.yaw - a, el = () => document.querySelector('.cft-blip.goal');
+          G.rt.goal = { x: pp.x - Math.sin(w) * 60, z: pp.z - Math.cos(w) * 60, label: 'x', e: '★' }; W.render(); H.test.updatePointers();
+          const m = el() && !el().hidden && el().style.transform.match(/-?\d+/g), an = m && parseFloat(el().style.getPropertyValue('--a')) + Math.PI / 2, df = m ? Math.abs(Math.atan2(Math.sin(an - a), Math.cos(an - a))) : 9;
+          if (df > 0.15 || !/off/.test(el().className)) bad.push(a + ': off by ' + df.toFixed(2));
+        }
+        G.rt.goal = g0; W.cam.yaw = yaw0;
+        ok(!bad.length, 'a target behind you is shown behind you' + (bad.length ? ' (' + bad.join(', ') + ')' : '')); }
     }
     const cv = document.createElement('canvas'); cv.width = cv.height = 210;
     let drew = true; try { W.drawMinimap(cv, { radius: 150, markers: [{ x: pp.x + 900, z: pp.z, letter: 'M', edge: true, color: '#ffc21f' }, { x: pp.x + 20, z: pp.z, letter: 'B', color: '#ffc21f' }] }); } catch (err) { drew = false; info(String(err)); }

@@ -4577,29 +4577,42 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const clearAt = (x, z, r) => !heightAt(x, z) && !heightAt(x + r, z) && !heightAt(x - r, z) && !heightAt(x, z + r) && !heightAt(x, z - r);
   W.clearAt = (x, z, r) => clearAt(x, z, r == null ? 0.5 : r);
   // A fixed place to stand for someone tied to a spot (mission givers, turf bosses; 2026-11-24, the user: "people giving
-  // missions are inside the building ... they need to have a specific place"). On the pavement of the nearest street with
-  // cars, on the side of (x, z), facing the street; slot (an integer) spreads several people 1.6 m apart along the kerb.
+  // missions are inside the building ... they need to have a specific place"). On the pavement of a street with cars,
+  // facing the street; slot (an integer) spreads several people 1.6 m apart along the kerb.
   // Returns {x, z, yaw, onStreet} (yaw = a figure facing the street; figures face their -z), never inside a wall: with no
   // street loaded yet it pushes (x, z) out of any building and onStreet is false (the caller tries again later).
+  // 2026-12-25: the BEST free kerb around, not the first one found. A mapped sidewalk used to count as "road", so on every
+  // street that has one the kerb was refused and people ended up in the alley behind the house (Max 38 m from your door).
+  // Metres from (x, z) decide; the far side of the street, a back alley and every metre of wall in between cost extra.
   W.standSpot = function (x, z, slot) {
-    // every street around, nearest first (2026-12-24, the user: "gets stuck inside the building and is not on the street"):
-    // the nearest one used to be the only one tried, and a full kerb there pushed the giver into a yard or a wall
-    const near1 = nearestWalk(x, z, 60, true) || nearestWalk(x, z, 40), w = near1 || nearestWalk(x, z, 160, true) || nearestWalk(x, z, 160);
-    const tries = w ? [w] : [];
-    if (w) for (let a = 0; a < 8; a++) { const q = nearestWalk(x + Math.cos(a * 0.785) * 30, z + Math.sin(a * 0.785) * 30, 45, true); if (q && tries.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 4)) tries.push(q); }
-    for (const w of tries) {
-      const ux = -Math.sin(w.yaw), uz = -Math.cos(w.yaw), nx = -uz, nz = ux;   // along the street, and across it
-      const sd = (x - w.x) * nx + (z - w.z) * nz < 0 ? -1 : 1, hw = (w.w || 6) / 2;
-      const face = Math.atan2(-sd * nx, -sd * nz) + Math.PI;   // towards the street
-      const s0 = (slot || 0) * 1.6;
-      for (const along of [s0, s0 + 2, s0 - 2, s0 + 4, s0 - 4, s0 + 7, s0 - 7, s0 + 11, s0 - 11])
-        for (const off of [hw + 1.1, hw + 0.7, hw + 1.7]) {
-          const px = w.x + ux * along + nx * off * sd, pz = w.z + uz * along + nz * off * sd;
-          if (clearAt(px, pz, 0.55) && !roadAt(px, pz)) return { x: px, z: pz, yaw: face, onStreet: true };
+    const s0 = (slot || 0) * 1.6;
+    const wallsTo = (px, pz) => { const L = Math.hypot(px - x, pz - z), n = Math.ceil(L); let c = 0; for (let i = 1; i < n; i++) if (heightAt(px + (x - px) * i / n, pz + (z - pz) * i / n)) c++; return c; };
+    const around = (R, carOnly) => {
+      let best = null, bs = 1e9;
+      for (const s of allSubs) {
+        if (!s.reg || rectDist(s, x, z) > R) continue;
+        for (const sg of s.walk) {
+          if (carOnly && !sg.car && sg.t !== 'pedestrian') continue;
+          const dx = sg.x2 - sg.x1, dz = sg.z2 - sg.z1, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+          const t = Math.max(0, Math.min(L, (x - sg.x1) * ux + (z - sg.z1) * uz)), wx = sg.x1 + t * ux, wz = sg.z1 + t * uz, d = Math.hypot(wx - x, wz - z), hw = (sg.w || 6) / 2;
+          if (d > R || d - hw - 2 > bs) continue;
+          const own = (x - wx) * nx + (z - wz) * nz < 0 ? -1 : 1, alley = sg.t === 'service' || sg.t === 'track' ? 14 : sg.car ? 0 : 6;
+          for (const sd of [own, -own]) for (const k of [0, 2, -2, 4, -4, 7, -7, 11, -11]) for (const off of [hw + 1.1, hw + 0.7, hw + 1.7]) {
+            const px = wx + ux * (s0 + k) + nx * off * sd, pz = wz + uz * (s0 + k) + nz * off * sd;
+            let c = Math.hypot(px - x - ux * s0, pz - z - uz * s0) + alley + (sd === own ? 0 : 5);
+            if (c >= bs || !clearAt(px, pz, 0.55) || onStreet(px, pz) || carAt(px, pz, 0.3)) continue;
+            c += wallsTo(px, pz) * 1.5 + (c < bs && W.propNear(px, pz, 0.9) ? 3 : 0);   // not in the middle of a café table
+            if (c < bs) { bs = c; best = { x: px, z: pz, yaw: Math.atan2(-sd * nx, -sd * nz) + Math.PI, onStreet: true }; }
+          }
         }
-    }
+      }
+      return best;
+    };
+    const kerb = around(60, true) || around(40) || around(160, true) || around(160);
+    if (kerb) return kerb;
     // no free kerb at all: the middle of the street (nearestWalk never answers from inside a building), else (nothing loaded
     // yet) pushed out of the wall for now; the caller tries again
+    const w = nearestWalk(x, z, 160, true) || nearestWalk(x, z, 160);
     if (w && clearAt(w.x, w.z, 0.3)) return { x: w.x, z: w.z, yaw: w.yaw, onStreet: true };
     const pos = { x, z };
     collide(pos, 0.6);

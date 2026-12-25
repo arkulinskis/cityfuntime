@@ -992,7 +992,7 @@ function create(G, root) {
     }
     for (const id of G.activeMissions()) { // where your other running missions want you
       const m = G.getM(id), tr = s.track === id; let q = null;
-      if (tr) q = goal && gl && !goal.mark ? goal : null; else if (s.m[id].tg) q = G.xz(s.m[id].tg);
+      if (tr) q = goal && gl && !goal.mark ? goal : null; else if (s.m[id].tg) q = G.targetXZ(id);
       if (!m || !q || out.some(o => tr ? o.on : Math.hypot(o.x - q.x, o.z - q.z) < 12)) continue;
       out.push({ key: 'm:' + id, x: q.x, z: q.z, l: G.hero ? G.hero.letterOf({ who: m.giver }) : '!', id, open: false, t: m.title, who: D.CAST[m.giver].n, place: G.stepText(id), on: tr });
     }

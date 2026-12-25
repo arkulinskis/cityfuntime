@@ -1061,8 +1061,8 @@ importantly the face. Put graffiti on 10% of buildings."
 
 ## Givers, kerbs, the opening (2026-11-24)
 
-- **Mission givers stand at a fixed place:** `W.standSpot(x, z, slot)` (cft-world, after `nearestWalk`) puts them on the pavement of the
-  nearest car street on the side of their spot, facing the street, `slot` (from the actor key's hash, -2..2) x 1.6 m along the kerb, never in a
+- **Mission givers stand at a fixed place:** `W.standSpot(x, z, slot)` (cft-world, after `nearestWalk`) puts them on the best free kerb of a
+  car street (metres from their spot; the far side, an alley or walls in between cost extra; test kerbs with `onStreet`, never `roadAt`: that one counts mapped sidewalks), facing the street, `slot` (from the actor key's hash, -2..2) x 1.6 m along the kerb, never in a
   building (`clearAt` on the building grid). No street loaded yet: pushed out of walls, `fixed: false`, `updateActors` retries every second.
   Idle givers turn back to `userData.standYaw`. Turf bosses use it too. In a scene `W.stageBefore(fig, 1.6)` moves you (on foot) in front of
   them, or up to 1.4 rad to either side when a wall is there.

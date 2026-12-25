@@ -132,6 +132,17 @@ window.__movesOut = []; window.__movesDone = false;
     ok(!blocked.length, 'every mission person stands where you can reach them' + (blocked.length ? ': not ' + blocked.join(', ') : ''));
     { const bs = W.buildingsNear(h0.x, h0.z, 200).filter(q => q.area > 80), q = bs.map(q => { let x = 0, z = 0, n = q.p.length / 2; for (let i = 0; i < n; i++) { x += q.p[2 * i] / n; z += q.p[2 * i + 1] / n; } return { x, z }; }).find(q => !W.clearAt(q.x, q.z, 0.4));
       if (q) { const t = G.freeSpot(Object.assign({}, G.ll ? G.ll(q.x, q.z) : W.ll(q.x, q.z))), r = G.xz(t); ok(W.clearAt(r.x, r.z, 0.3), 'a target inside a building moves out to the street'); } else info('no building to test freeSpot with'); }
+    // ---------- 2026-12-25: what points at a person points at where they stand; Home is the door; the first coins are a trail
+    W.teleport(h0.x, h0.z); sim(100);
+    { const off = [...G.rt.actors.values()].filter(q => { const s0 = G.rt.spots.get(q.key); return s0 && Math.hypot(s0.x - q.x, s0.z - q.z) > 0.01; });
+      ok(G.rt.actors.size > 0 && !off.length, 'the arrow, ring and maps point at the person, not at a planned spot (' + G.rt.actors.size + ' people' + (off.length ? ', wrong: ' + off.map(q => q.key).join(', ') : '') + ')'); }
+    { const st = G.xz(G.spotOf('max', 'home')), q = W.standSpot(st.x, st.z, 1), dr = G.homeDoor(), d = Math.min(Math.hypot(q.x - dr.x, q.z - dr.z), Math.hypot(q.x - dr.wx, q.z - dr.wz));
+      ok(q.onStreet && !W.onStreet(q.x, q.z) && W.clearAt(q.x, q.z, 0.5) && d < 13, 'Max stands on the pavement by your door (' + d.toFixed(1) + ' m)');
+      const tr = G.coinTrail(q, 5), gaps = tr.map((c, i) => { const a = i ? tr[i - 1] : q; return Math.hypot(c.x - a.x, c.z - a.z); });
+      const seen = tr.every((c, i) => { const a = i ? tr[i - 1] : q; for (let k = 1; k < 20; k++) if (!W.clearAt(a.x + (c.x - a.x) * k / 20, a.z + (c.z - a.z) * k / 20, 0.2)) return false; return true; });
+      ok(tr.length === 5 && gaps[0] <= 15 && gaps.every(g => g < 20) && seen, 'the first coins start close and each is in sight of the one before (' + gaps.map(g => g.toFixed(0)).join(', ') + ' m)'); }
+    { const p0 = { x: pp.x, z: pp.z }; let road = 0, n = 0; for (let x = -9; x <= 9; x += 1.5) for (let z = -9; z <= 9; z += 1.5) { pp.x = h0.x + x; pp.z = h0.z + z; if (!W.onStreet(pp.x, pp.z)) continue; n++; if (/Home/.test((G.peek() || {}).t || '')) road++; }
+      pp.x = p0.x; pp.z = p0.z; const dr = G.homeDoor(); ok(n > 10 && (!road || W.onStreet(dr.x, dr.z)), 'E never opens Home from the road (' + road + ' of ' + n + ' spots)'); }
     clear();
   } catch (e) { out.push('FAIL crashed: ' + (e && e.stack || e)); }
   window.CFT_TEST.moves = false;

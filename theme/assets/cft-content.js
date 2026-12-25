@@ -403,7 +403,7 @@ M('c1-couch', 1, 'Welcome to the Couch', 'max', 'home', {}, [
   'Cuz! You made it! Welcome to the big city. My couch is your couch. Literally, that is the only furniture.',
   'First lesson: this neighbourhood is full of loose change. People drop it everywhere. Go grab 5 coins and get a feel for the streets.',
   "Follow the gold arrow over your head. It always points to what you're looking for.",
-], [{ do: 'collect', what: 'coin', n: 5, text: 'Collect 5 coins 🪙' }],
+], [{ do: 'collect', what: 'coin', n: 5, near: 'giver', trail: 1, text: 'Collect 5 coins 🪙' }],
 ['See? The city pays you just for walking around. Keep your eyes open: books, roses, dumbbells... it all makes you better at something.'], { money: 20, xp: 30 });
 // Street school (2026-12-24, the user: "there should be some missions explaining the controls"): one at a time, from Max,
 // right after the couch. Every step counts something you do, on a keyboard and mouse or on a phone.
@@ -2331,6 +2331,9 @@ D.TUNE = {
     secretsPerTile: 2, secretSee: 38, secretGap: [1.0, 4.2],   // secrets: best spots per block, metres you can see one from, gap widths that count as tight
   },
 };
+// who and what E reaches (cft-game.js, 2026-12-25), metres
+D.TUNE.near = { talk: 5, home: 3 };   // a person with something to say, your front door
+D.TUNE.trail = { first: 11, gap: 16 };  // the first mission's coins: metres from Max to the first one, then from one to the next
 D.COMBAT = D.TUNE.combat;
 // the house gun and telekinesis (cft-house.js, 2026-12-18)
 D.TUNE.house = {

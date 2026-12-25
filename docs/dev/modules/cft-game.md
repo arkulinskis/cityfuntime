@@ -92,7 +92,7 @@ What it does **not** do (and who does):
 | `G.text` | `(s, ctx?)` (~L338) | Replaces `{name} {place} {home} {street} {pt} {he} {He} {him} {his} {kid} {biz} {n}` | cine, fun, ui |
 | `G.xz` / `G.ll` | `(ll)` / `(x, z)` | lat/lon ↔ world metres (wraps `W.toXZ` / `W.toLL`) | camp, color, debug, fun, ui |
 | `G.allPlaces`, `G.placesOf(kind)`, `G.findPlace(kind, x, z, o)` | | Real map places + this save's virtual places | color, debug, fun, ui |
-| `G.hilltop`, `G.resolveTarget(spec, m, step)`, `G.spotOf(who, at)`, `G.homeSpot()` | | Mission target resolution (see Missions) | ui, camp, fun, hero, rpg, tests |
+| `G.hilltop`, `G.resolveTarget(spec, m, step)`, `G.spotOf(who, at)`, `G.homeSpot()` (the middle of your street), `G.homeDoor()` (the open ground before your wall: E for Home, the flag), `G.targetXZ(id)` (a step's target; a person's real place once they stand there), `G.coinTrail(c, n)` (a step with `trail: 1`) | | Mission target resolution (see Missions) | ui, camp, fun, hero, rpg, tests |
 | `G.getM(id)` | | `MISSION[id]` or `save.dyn[id]` | ui |
 | `G.activeMissions()` / `G.openMissions()` | | Ids; open list is capped by `G.camp.capOpen` | camp, debug, ui |
 | `G.storyOn()` | | First mission `c1-couch` done, or the campaign intro is running | aim, camp, chaos, color, fun, hero |
@@ -408,6 +408,8 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 10. A follower within 2.6 m → `talkTo`.
 11. `G.wild.interaction`, `G.camp.interaction`, `G.chaos.interaction`.
 12. A pedestrian within 2.6 m → `chatPed` (when a `chat` step is active or no `G.fun`) else `G.fun.pedMenu`.
+
+**People and their plan:** `rt.spots` entries carry `x, z` = where the person really stands and `px, pz` = the planned place (`updateActors`); point at `x, z` only.
 
 **Goal arrow** (`currentGoal` ~L2116): race checkpoint → chase target → tracked active mission `stepGoal` → `rt.pinGoal` (cleared within 10 m) → nearest giver with an open mission.
 

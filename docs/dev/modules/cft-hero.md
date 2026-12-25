@@ -146,6 +146,7 @@ Pitfalls:
 - Bonuses count from `save.hero.outKind`, so old saves without it give no bonus for those places (`outKind` was added later; `liberate` writes it).
 - `H.word` / `H.ticker` silently do nothing with hype off; don't use them for information the player must see (use `U.banner` / `U.feed`).
 - `H.borrow` does not touch `save.equip.ride`; anything that changes rides must call `H.park()` first if `H.borrowed` (cft-game `setRide` does).
+- A target behind you (`back` in `updatePointers`) takes its direction from the player, not from the projected point: `W.project` has already turned that one over.
 - Pointers are DOM; keep them out of the screen centre and HUD corners (`avoidHud`).
 
 ## Review checklist for AI-made diffs

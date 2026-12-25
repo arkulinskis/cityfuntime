@@ -532,9 +532,16 @@ function attach(G, api) {
       const el = ptr(i++), d = Math.hypot(o.x - p.x, o.z - p.z);
       if (hide || d < 6) { el.hidden = true; continue; }
       const q = W.project(o.x, W.groundAt(o.x, o.z) + 3.2, o.z), m = 34, top = 96, bot = 150;
-      let x = q.x, y = q.y, off = q.behind || x < m || x > q.w - m || y < top || y > q.h - bot;
-      if (q.behind) { x = q.w - x; y = q.h - y; }
+      // Behind the camera (2026-12-25: such a target was drawn ahead of you, its picture was turned over twice): it goes to the
+      // lower half of the edge, in the direction seen from YOU, the same one the card's arrow and the gold arrow show.
+      const cam = W.camera.position, e = W.camera.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1;
+      const out = q.x < m || q.x > q.w - m || q.y < top || q.y > q.h - bot;
+      let back = q.behind || (o.x - cam.x) * e[8] + (o.z - cam.z) * e[10] > 0;
+      const ahead = -((o.x - p.x) * e[8] + (o.z - p.z) * e[10]) / fl, right = ((o.x - p.x) * e[10] - (o.z - p.z) * e[8]) / fl;
+      back = back || (out && ahead < 0);
       const cx = q.w / 2, cy = q.h / 2;
+      let x = back ? cx + right : q.x, y = back ? cy - ahead : q.y;
+      const off = back || out;
       if (off) { // push to the screen edge along the line from the centre
         const dx = x - cx, dy = y - cy, sx = (q.w / 2 - m) / Math.max(1e-3, Math.abs(dx)), sy = ((dy < 0 ? cy - top : q.h - bot - cy)) / Math.max(1e-3, Math.abs(dy)), k = Math.min(sx, sy);
         x = cx + dx * k; y = cy + dy * k;
