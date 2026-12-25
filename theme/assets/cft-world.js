@@ -8519,6 +8519,35 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return best;
   };
   W.agentAdvance = advance; W.agentPoint = segPoint;
+  // ---- the streets as one net to find your way in (cft-streets.js `net`; toxic round 3, M3). The map data of a sub-tile is
+  // enough (it needs no 3D), so the net reaches as far as the tiles do. The game asks for wayStep every frame (cft-game.js "the way").
+  let wayNet = null, wayJob = null, wayIdle = 0;
+  const WAY_R = 900;
+  function* wayAdd(s) {
+    const { ox, oz, s: k } = s.tile, conv = p => { const o = new Array(p.length); for (let i = 0; i < p.length; i += 2) { o[i] = ox + p[i] * k; o[i + 1] = oz + p[i + 1] * k; } return o; }, list = [];
+    for (const rd of s.rec.r) { list.push({ t: rd.t, w: rd.w, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }); if (!(list.length & 31)) yield; }
+    yield* wayNet.add(list);
+    s.way = true;
+  }
+  // lays the streets around you into the net, nearest first, for at most ms; true = nothing left to do
+  W.wayStep = function (ms) {
+    const t0 = performance.now(), px = player.pos.x, pz = player.pos.z;
+    if (!wayNet) wayNet = CFTStreets.net();
+    while (performance.now() - t0 < ms) {
+      if (!wayJob) {
+        if (t0 < wayIdle) return true;
+        let b = null, bd = WAY_R; for (const s of allSubs) if (!s.way) { const d = rectDist(s, px, pz); if (d < bd) { bd = d; b = s; } }
+        if (!b) { wayIdle = t0 + 1000; return true; }
+        wayJob = wayAdd(b);
+      }
+      for (let i = 0; i < 4; i++) if (wayJob.next().done) { wayJob = null; break; }
+    }
+    return false;
+  };
+  W.wayNet = () => wayNet;
+  W.wayHas = (x, z) => allSubs.some(s => s.way && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1);
+  // metres of house on the straight line between two places (0 = you can see one from the other)
+  W.houseBetween = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(L); let c = 0; for (let i = 0; i <= n; i++) if (heightAt(x1 + (x2 - x1) * i / (n || 1), z1 + (z2 - z1) * i / (n || 1))) c++; return c; };
   function spawnPed(minD) {
     const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 125);
     if (!p) return;
@@ -9000,7 +9029,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     W.places.length = 0; W.placeIds.clear();
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
     for (const n of sigList) dropSignal(n);
-    snodes.clear(); sigList.length = 0; carBuckets.clear();
+    snodes.clear(); sigList.length = 0; carBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;
     for (const id of [...signs.keys()]) dropSign(id);
     for (const p of life.peds) { removeObj(p.obj); if (p.dog) removeObj(p.dog); }
     for (const c of life.cars) removeObj(c.obj);
@@ -9574,7 +9603,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.post = POST;   // null on low quality / WebGL1; tests and the play-test panel read POST.level / POST.params  // the last frame (tests, tuning)
   W.resize = resize;
 
-  // Rotating minimap. opts: {radius, markers:[{x,z,color,emoji,r,ring,edge}], rects:[{x0,z0,x1,z1,fill,stroke}], heading}
+  // the way to your goal on a map (o.way = {pts, color, rest: {x, z}}): a coloured line with a white edge over the streets, dashed
+  // for the part beyond the loaded city. at(x, z) = its place on the canvas, w = the line's width
+  function drawWay(g, way, at, w) {
+    if (!way || way.pts.length < 2) return;
+    g.save(); g.lineJoin = g.lineCap = 'round'; g.beginPath();
+    way.pts.forEach((p, i) => { const q = at(p.x, p.z); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+    g.lineWidth = w * 1.7; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+    g.lineWidth = w; g.strokeStyle = way.color; g.stroke();
+    if (way.rest) { const e = way.pts[way.pts.length - 1], a = at(e.x, e.z), b = at(way.rest.x, way.rest.z); g.beginPath(); g.setLineDash([w * 1.6, w * 2]); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.globalAlpha = 0.8; g.stroke(); }
+    g.restore();
+  }
+  // Rotating minimap. opts: {radius, way, markers:[{x,z,color,emoji,r,ring,edge}], rects:[{x0,z0,x1,z1,fill,stroke}], heading}
   W.drawMinimap = function (mm, o) {
     const g = mm.getContext('2d'), S = mm.width, R = S / 2;
     const k = R / o.radius, px = player.pos.x, pz = player.pos.z, yaw = cam.yaw;
@@ -9592,7 +9632,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     g.restore();
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dpr = S / 210;
     const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; };
-    for (const mk of o.markers || []) if (mk.line) { // the general direction to a map marker you're heading to (not the roads)
+    drawWay(g, o.way, (x, z) => { const q = toScreen(x, z); return [R + q[0], R + q[1]]; }, 4.5 * dpr);
+    if (!o.way) for (const mk of o.markers || []) if (mk.line) { // no way over the streets: the general direction to a map marker you're heading to
       let [sx, sz] = toScreen(mk.x, mk.z); const d = Math.hypot(sx, sz), lim = R - 10 * dpr;
       if (d > lim) { sx *= lim / d; sz *= lim / d; }
       g.save(); g.setLineDash([5 * dpr, 5 * dpr]); g.lineWidth = 3 * dpr; g.strokeStyle = mk.color; g.globalAlpha = 0.85;
@@ -9640,6 +9681,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const r of o.rects || []) { g.fillStyle = r.fill; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); if (r.stroke) { g.strokeStyle = r.stroke; g.lineWidth = 2 / k; g.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); } if (r.label && k > 0.25) { g.font = '700 ' + (12 / k) + 'px Nunito, system-ui'; g.fillStyle = 'rgba(31,26,61,.75)'; g.textAlign = 'center'; g.fillText(r.label, (r.x0 + r.x1) / 2, r.z0 + 16 / k); } }
     g.restore();
     const dpr = Math.max(1, Wd / 600);
+    drawWay(g, o.way, (x, z) => [Wd / 2 + (x - o.cx) * k, H / 2 + (z - o.cz) * k], 4 * dpr);
     for (const mk of (o.markers || [])) {
       const x = Wd / 2 + (mk.x - o.cx) * k, y = H / 2 + (mk.z - o.cz) * k;
       if (x < -20 || y < -20 || x > Wd + 20 || y > H + 20) continue;

@@ -2424,6 +2424,14 @@ D.TUNE.words = {
   wordPx: 52, numPx: 40, wordWide: 0.2,       // tallest word / number (pixels at 1280 x 720), widest word (share of the screen)
   flash: 0.35, flashGap: 1,                   // the white flash: how strong, at most one every s
 };
+// the way to your goal over the streets, and when the arrow steps aside (cft-game.js "the way", toxic round 3, 2026-12-25)
+D.TUNE.way = {
+  frameMs: 1,                                 // at most this much of a frame goes into looking for it (ms)
+  near: 14, sight: 90, sightCar: 60,          // the arrow points straight at a goal this near (m), or in plain sight from this near on foot / in a car
+  pass: 6, passCar: 10, passSpeed: 0.4,       // a corner this near (m, + seconds of your speed) is done: the arrow shows the next one
+  off: 25, again: 1.5,                        // this far off the line (m) a new way is looked for, at most one every s
+  fight: 14, fightOut: 20, megaOut: 45, back: 2,   // a figment (MEGA) this near that is after you hides the arrow and the pin; they are back this many s after
+};
 // every label in the city: speech bubbles, names, plates, signs (cft-world.js labelIn, 2026-12-25). Pixels at 1280 x 720
 D.TUNE.labels = {
   px: 220, tall: 64, line: 24, wide: 0.42,    // widest, tallest (or this much per line of text), never more than this share of a narrow window

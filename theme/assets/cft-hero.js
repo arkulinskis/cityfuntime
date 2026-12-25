@@ -505,11 +505,11 @@ function attach(G, api) {
     // user: "overlapping signs flicker as one is on top then the other"). It keeps its lane until they are well apart.
     list.sort((a, b) => (a.goal ? -1 : b.goal ? 1 : a.k < b.k ? -1 : 1));
     const placed = [], LW = 46, LH = 62;
-    const hide = quiet();
+    const hide = quiet(), aside = !!(G.way && G.way.hide);   // aside: figments fight you or you are building (toxic round 3, M7)
     let i = 0;
     for (const o of list) {
       const el = ptr(i++), d = Math.hypot(o.x - p.x, o.z - p.z);
-      if (hide || d < 6) { el.hidden = true; continue; }
+      if (hide || aside || d < 6) { el.hidden = true; if (aside && !o.goal) pointed.add(o.k); continue; }
       const q = W.project(o.x, W.groundAt(o.x, o.z) + 3.2, o.z), m = 34, top = 96, bot = 150;
       // Behind the camera (2026-12-25: such a target was drawn ahead of you, its picture was turned over twice): it goes to the
       // lower half of the edge, in the direction seen from YOU, the same one the card's arrow and the gold arrow show.
@@ -541,7 +541,7 @@ function attach(G, api) {
       el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
       const b = el.querySelector('b'), sm = el.querySelector('small');
       if (b.textContent !== o.t) b.textContent = o.t;
-      const dt = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
+      const m1 = o.goal && goal.d != null ? goal.d : d, dt = m1 < 1000 ? Math.round(m1) + ' m' : (m1 / 1000).toFixed(1) + ' km';   // your goal: over the streets, the same number as on the card
       if (sm.textContent !== dt) sm.textContent = dt;
     }
     for (; i < ptrs.length; i++) ptrs[i].hidden = true;

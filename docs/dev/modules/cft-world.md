@@ -175,6 +175,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.burst` (~L5125) / `W.pop` (~L5136) / `W.shake` | | Emoji burst, comic word, camera shake | many |
 | `W.project` (~L5158) | `(x, y, z) -> {x, y, behind, w, h}` | World point to interface pixels (page pixels / `W.uiK`, see cft-ui.md "Big screens"): straight into a `transform` inside `.cft` | hero, wild |
 | `W.drawMinimap` (~L5170) / `W.drawMap` (~L5214) | `(canvas, {radius, markers, rects, ...})` / `(canvas, {cx, cz, scale, markers, rects, boroughs})` | Rotating minimap / north-up big map | ui |
+| `W.wayStep(ms)`, `W.wayNet()`, `W.wayHas(x, z)`, `W.houseBetween(x1, z1, x2, z2)` | | The street net for finding the way (cft-streets.js `net`), laid from the tiles' data within `WAY_R`; is this spot in it; metres of house on a straight line (0 = in sight) | game |
 | `W.life`, `W.nearestPed`, `W.holdPed`, `W.agentOn`, `W.agentAdvance`, `W.agentPoint` | | Life arrays and the street-graph agent helpers (see Ambient life) | camp, chaos, fun, game, hero, rpg |
 | `W.lastHit`, `W.night`, `W.glow`, `W.light`, `W.aimRay`, `W.groundTextures` | values | Last wall hit time in a car; night 0..1; lamp glow; current light row; the camera ray (read by cft-aim); ground photos loaded | aim, tests |
 
