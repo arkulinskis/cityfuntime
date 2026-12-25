@@ -98,7 +98,7 @@ function attach(G, api) {
       list.forEach((b, j) => X.knock(b, { from: { x: s.to.x, z: s.to.z }, why: 'gun', delay: j * 0.14 }));
       W.shake(0.6);
       setTimeout(() => { if (!alive) return; word(list.length > 1 ? list.length + ' HOUSES!' : pick(['KABOOM!', 'DIRECT HIT!', 'THERE IT GOES!']), 'violet', 'They put themselves back in a minute', list.length > 2); }, 200);
-      if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.toast('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, key 3 again) throws the chunks.'), 1200); }
+      if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.tip('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, key 3 again) throws the chunks.'), 1200); }
     }
   }
 
@@ -204,7 +204,7 @@ function attach(G, api) {
       if (intro()) U.feed('🏠', 'For the first three minutes: the HOUSE GUN and TELEKINESIS (tools, key 3)');
     } else {
       A.dropTool('house'); A.dropTool('tk'); held = null;
-      U.toast('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');
+      U.tip('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');
     }
   }
 

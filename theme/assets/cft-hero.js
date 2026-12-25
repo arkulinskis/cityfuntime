@@ -65,7 +65,7 @@ function attach(G, api) {
   layer.innerHTML = '<div class="cft-blips" data-blips></div><div class="cft-ticker" data-ticker></div><div class="cft-hype" data-hype></div>';
   shell.insertBefore(layer, U.canvas.nextSibling);
   if (!LOW && !W.post) { const v = document.createElement('div'); v.className = 'cft-vignette'; shell.insertBefore(v, layer); }  // a soft vignette: the "graded" look
-  const hypeBox = layer.querySelector('[data-hype]'), tickBox = layer.querySelector('[data-ticker]'), blipBox = layer.querySelector('[data-blips]');
+  const blipBox = layer.querySelector('[data-blips]');
   const tl = shell.querySelector('.cft-tl');
   const swagEl = document.createElement('button');
   swagEl.type = 'button'; swagEl.className = 'cft-meter cft-swag'; swagEl.title = 'Swagger: fill it up for MAIN CHARACTER MODE';
@@ -74,33 +74,10 @@ function attach(G, api) {
   swagEl.addEventListener('click', () => U.toast(H.mainOn() ? '✨ MAIN CHARACTER MODE! Everyone is watching.' : '✨ Swagger ' + Math.round(st().swag) + '/100. Fight, parry, smash and get adored. Full = MAIN CHARACTER MODE.'));
 
   // H.word('UNSTOPPABLE!', 'gold' | 'pink' | 'mint' | 'red' | 'violet', 'a smaller line')
-  let wordN = 0;
-  H.word = function (text, tone, sub, big) {
-    if (!level() || !alive) return;
-    if (hypeBox.children.length >= 3) hypeBox.firstChild.remove();
-    const el = document.createElement('div');
-    el.className = 'cft-hw ' + (tone || 'gold') + (big ? ' big' : '');
-    el.style.setProperty('--tilt', ((wordN++ % 2 ? 1 : -1) * (2 + Math.random() * 3)).toFixed(1) + 'deg');
-    el.innerHTML = '<b></b>' + (sub ? '<span></span>' : '');
-    el.querySelector('b').textContent = text;
-    if (sub) el.querySelector('span').textContent = sub;
-    hypeBox.appendChild(el);
-    setTimeout(() => el.remove(), big ? 2300 : 1700);
-  };
-  // H.ticker('You look amazing!', 'Maya'): a compliment slides across the screen
-  let lane = 0;
-  H.ticker = function (text, who, e) {
-    if (!level() || !alive) return;
-    if (tickBox.children.length >= 4) tickBox.firstChild.remove();
-    const el = document.createElement('div');
-    el.className = 'cft-tk l' + (lane++ % 3);
-    el.innerHTML = '<i></i><b></b><span></span>';
-    el.querySelector('i').textContent = e || '💬';
-    el.querySelector('b').textContent = who ? who + ':' : '';
-    el.querySelector('span').textContent = fill(text);
-    tickBox.appendChild(el);
-    setTimeout(() => el.remove(), 7600);
-  };
+  // The director (cft-ui.js) decides whether there is room for it: big = news, the rest are jokes that never wait.
+  H.word = function (text, tone, sub, big) { if (level() && alive) U.words.word(text, tone, sub, big); };
+  // H.ticker('You look amazing!', 'Maya'): a compliment at the top of the screen
+  H.ticker = function (text, who, e) { if (level() && alive) U.words.ticker(fill(text), who, e); };
   const someone = () => pick(D.CRUSH_NAMES || ['Someone']);
 
   // ------------------------------------------------------------------ swagger and main character mode
@@ -286,7 +263,7 @@ function attach(G, api) {
       const ll = G.ll(pl.pin.x, pl.pin.z);
       seen[pl.id] = { lat: ll.lat, lon: ll.lon, kind: pl.kind, name: pl.name || OUT[pl.kind].n };
       U.feed('📍', 'Mini-task: free ' + seen[pl.id].name + ' ' + OUT[pl.kind].e + ' (it stays on your map: M)');
-      if (!st().seenTip) { st().seenTip = 1; U.toast('📍 Mini-task added! Places the figments hold stay on your map once you pass them. Open the map (M) to see them all and head to one.'); }
+      if (!st().seenTip) { st().seenTip = 1; U.tip('📍 Mini-task added! Places the figments hold stay on your map once you pass them. Open the map (M) to see them all and head to one.'); }
       G.dirty();
     }
     for (const [id, k] of packs) {

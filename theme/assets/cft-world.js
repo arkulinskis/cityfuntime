@@ -8631,7 +8631,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     cam.yaw -= dx * s; cam.pitch = Math.max(-1.25, Math.min(1.35, cam.pitch + dy * s)); cam.lookT = performance.now(); }   // below -0.2 the camera stays low and tilts up to the sky (updateCamera)
   let drag = null;
-  const lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
+  const lockSupported = W.lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
   W.lock = function () { if (!lockSupported) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
   W.unlock = function () { if (document.pointerLockElement === canvas) document.exitPointerLock(); };
   W.isLocked = () => document.pointerLockElement === canvas;
@@ -9097,10 +9097,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // W.pop(x, y, z, 'BONK!', '#ffc21f'): a comic word that rises and fades
   W.pop = function (x, y, z, text, color, size) {
     if (fx.length >= 170) return;
+    const dir = W.popGate ? W.popGate(fx.filter(f => f.word), x, y, z, String(text)) : null;   // the director (cft-ui.js): how many, no repeats
+    if (W.popGate && !dir) return;
     const sp = W.label(text, { bg: 'rgba(31,26,61,.0)', fg: color || '#ffc21f', stroke: '#1f1a3d', size: 64, height: size || 1.0, depthTest: false });
     sp.position.set(x, y, z);
     scene.add(sp);
-    fx.push({ sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y });
+    fx.push({ sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y, dir, x, y, z });
   };
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -9109,10 +9111,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const k = f.t / f.life;
       if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
       f.vy -= f.g * dt;
-      f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt;
+      if (f.dir) { f.y += f.vy * dt; f.sp.position.set(f.x, f.y, f.z); }   // placed below, from where it really is
+      else { f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
       f.sp.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
       if (f.word) { const s = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15) * 0.5); f.sp.scale.set(f.w * s, f.h * s, 1); }
     }
+    if (W.placeWords) { const ws = fx.filter(f => f.dir); if (ws.length) W.placeWords(ws); }
   }
   W.shake = a => { cam.shake = Math.max(cam.shake || 0, a); };
   // world point -> interface pixels {x, y, behind, w, h} for things drawn over the city: the page's pixels divided by the

@@ -291,8 +291,8 @@ Diablo 2 monsters + gear, GTA missions slowly disclosed + cars destroying things
   `H.energyBonus()` (read by `G.maxEnergy`) / `H.hpBonus()` (read by `F.maxHp`), capped by `D.OUTPOSTS[kind].cap` (100 / 150:
   a city has dozens of groceries), free item, a chest drop, a party. At most two packs at once (`packs.size`).
   `H.placeGate(pl)` = the E prompt (occupied / free treat once a day in `save.hero.free`). `H.signInfo` shows 😈 / ⭐ on signs.
-- **The hype** (`D.HYPE`): `H.word(text, tone, sub, big)` (DOM `.cft-hw`, max 3), `H.ticker(text, who, emoji)` (`.cft-tk`, three
-  lanes sliding across), `H.event(name, o)` from the game: kill (streaks), parry, dodge, block, combo, smash, mission, level.
+- **The hype** (`D.HYPE`): `H.word(text, tone, sub, big)` (DOM `.cft-hw`, one at a time: the `director` in cft-ui.js), `H.ticker(text, who, emoji)` (`.cft-tk`, one
+  at a time, none in a busy fight). One-time explanations use `U.tip(text, undo)`, not `U.toast`. `H.event(name, o)` from the game: kill (streaks), parry, dodge, block, combo, smash, mission, level.
   Ambient compliments every 6-11 s (Max), fans (`save.hero.fans`) every 80-140 s, admirers' gifts (gear incl. shields) every
   170-260 s, both by a passer-by who runs over (`ped.ctl`). Swagger `save.hero.swag` 0-100 → `mainMode()` 25 s:
   `H.speedMul()` 1.25 (in `speedMul`), `H.dmgMul()` 1.5 (in `F.attack`), a golden point light on the avatar.

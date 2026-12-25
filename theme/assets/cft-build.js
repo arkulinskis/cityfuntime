@@ -46,7 +46,7 @@ function attach(G, api) {
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const sfx = k => { const s = G.chaos && G.chaos.sfx; if (s && s[k]) s[k](); };
   const lvlMul = () => D.calc.dmgMul(G.level());
-  const tip = (k, text) => { const b = st(); b.tips = b.tips || {}; if (b.tips[k]) return; b.tips[k] = 1; U.toast(text); G.dirty(); };
+  const tip = (k, text) => { const b = st(); b.tips = b.tips || {}; if (b.tips[k]) return; b.tips[k] = 1; U.tip(text, () => { delete b.tips[k]; }); G.dirty(); };
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
 
   // ------------------------------------------------------------------ the shapes (one geometry per part, drawn as instances)

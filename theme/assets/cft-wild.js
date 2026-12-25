@@ -37,7 +37,7 @@ function attach(G, api) {
   const mayhem = k => { if (G.chaos) G.chaos.add(k); };
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
   const free = () => !!(G.camp && G.camp.inIntro());   // the opening: stamina is free
-  const tip = (k, text) => { const s = st(); if (s.tips[k]) return; s.tips[k] = 1; U.toast(text); G.dirty(); };
+  const tip = (k, text) => { const s = st(); if (s.tips[k]) return; s.tips[k] = 1; U.tip(text, () => { delete s.tips[k]; }); G.dirty(); };
   function st() {
     const s = save();
     if (!s.wild || typeof s.wild !== 'object') s.wild = {};

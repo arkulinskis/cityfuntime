@@ -144,7 +144,7 @@ Pitfalls:
 - Tone rules: compliments and flirts are PG, never about bodies; no flirts when `save.married` or with kids (`G.fun.noFlirt`). Tim Hortons is always "Tom Hearton's"; outposts are liberations, never mockery of the business.
 - Outposts must never spawn within `homeCalm` of home; the older test suites rely on `CFT_TEST.outposts = false`.
 - Bonuses count from `save.hero.outKind`, so old saves without it give no bonus for those places (`outKind` was added later; `liberate` writes it).
-- `H.word` / `H.ticker` silently do nothing with hype off; don't use them for information the player must see (use `U.banner` / `U.feed`).
+- `H.word` / `H.ticker` go through the director (cft-ui.js) and silently do nothing with hype off; don't use them for information the player must see (use `U.banner` / `U.feed`).
 - `H.borrow` does not touch `save.equip.ride`; anything that changes rides must call `H.park()` first if `H.borrowed` (cft-game `setRide` does).
 - Pointers are DOM; keep them out of the screen centre and HUD corners (`avoidHud`).
 

@@ -1004,7 +1004,7 @@ D.PED_TIPS = ['Here, for your trouble! (+$2)', 'You dropped this! (+$1)', 'Take 
 D.TIPS = [
   'The gold arrow over your head points to your goal. The minimap shows everything around you.',
   'Hold Shift to sprint (it uses energy). Coffee and food bring energy back.',
-  'Press E near people, shops and markers. Press P for your phone. Press V to ride.',
+  'Press E near people, shops and markers. Press Tab for your phone. Press V to ride.',
   'Stat pickups (📚 🌹 🏋️ 🕶️ 🎨) each add a quarter point. Shops and classes add more.',
   'Businesses fill their till every hour. Visit them to collect, or hire a manager.',
   'Taking over a block: tag its 4 crew posters, then beat the boss.',
@@ -1594,7 +1594,7 @@ D.HYPE = {
   outpost: ['LIBERATED!', 'TERRITORY FREED!', 'THE PEOPLE CHEER!', 'HERO OF THE BLOCK!'],
   borrow: ['Keys are in it, superstar! Have fun!', 'Take her for a spin, {name}! Bring her back... eventually!', 'For you? Anything! Drive safe-ish!', 'You need a car? Take mine! I insist!'],
 };
-D.TIPS.push('Watch for the red ❗: a figment is winding up. Hold G (or right-click, or 🛡️) just before it hits for a PERFECT PARRY.',
+D.TIPS.push('Watch for the red ❗: a figment is winding up. Hold G (or 🛡️) just before it hits for a PERFECT PARRY.',
   'Figments have taken over Tom Hearton\'s 🍩 and grocery stores 🛒. Clear them out: more energy and more health, for good.',
   'Press E next to a parked car to borrow it. Smash stuff: it stays smashed until you come back.',
   'Fill your ✨ Swagger by fighting, smashing and being adored. Full = MAIN CHARACTER MODE.');
@@ -1603,7 +1603,7 @@ D.CHATTER.push('Did you hear? Somebody freed a Tom Hearton\'s from the figments!
 // New missions for the update: they teach the new things one by one
 S('s-hold-line', 'Hold the Line', 'max', 'home', { m: ['s-static'] }, ['Max: Okay, champ, fighting tip. The figments always wind up before they hit. See the red ❗?',
   'Max: Hold G (or right-click, or the 🛡️ button) right before they swing. Time it perfectly and they bounce right off you.'],
-  [{ do: 'count', key: 'blocks', n: 3, text: 'Block 3 attacks (hold G / right-click / 🛡️)' }, { do: 'count', key: 'parries', n: 1, text: 'Land a PERFECT PARRY (block just before the hit)' }],
+  [{ do: 'count', key: 'blocks', n: 3, text: 'Block 3 attacks (hold G / 🛡️)' }, { do: 'count', key: 'parries', n: 1, text: 'Land a PERFECT PARRY (block just before the hit)' }],
   ['Max: Did you see your face? Pure main character. I\'m so proud of you.'], { money: 60, xp: 260, stats: { fit: 1 }, rel: { max: 8 } });
 S('s-morning-rush', 'Morning Rush', 'bouchard', 'community', { m: ['c1-sleep'] }, ['Bouchard: Citizen. We have a situation. Figments have taken over a Tom Hearton\'s.',
   'Bouchard: No coffee. No Tom-Bits. The whole precinct is in shock. You\'re the only one who can see them. Go.'],
@@ -1984,7 +1984,7 @@ D.CAMPAIGN = {
     { id: 'sky', e: '🎈', n: 'Things in the sky', d: 'Blimps with banners, hot-air balloons, and something that might be a whale.' },
     { id: 'night', e: '🌙', n: 'Night figments', d: 'After 21:30 the Static takes shape. Bonk them (F), block (G), parry.' },
     { id: 'events', e: '🎉', n: 'Street events', d: 'Money rain, flash mobs, UFOs, geese. Every minute or two, something.' },
-    { id: 'fire', e: '🔥', n: 'Fires', d: 'Fires start around town and SPREAD. Water power (1), extinguishers (hold 3) or hydrants put them out.' },
+    { id: 'fire', e: '🔥', n: 'Fires', d: 'Fires start around town and SPREAD. Water power (1), extinguishers (3) or hydrants put them out.' },
     { id: 'outposts', e: '😈', n: 'Occupied outposts', d: 'Figments took over Tom Hearton\'s and the groceries. Free them for max energy and health.' },
     { id: 'day', e: '☀️', n: 'Daytime figments', d: 'Now they\'re out by day too (never near home). Champions in packs of three.' },
     { id: 'shooters', e: '🎯', n: 'Shooters and flyers', d: 'Figments that spit, throw tomatoes and dive-bomb. Parry their shots right back.' },
@@ -2062,7 +2062,7 @@ S('s-nosy', 'Nosy Parker', 'max', 'home', { m: ['c1-couch'] }, ['Max: Okay, so. 
   ['Max: You found a note about the pigeons? I KNEW IT.'], { money: 120, xp: 260, stats: { smarts: 1 }, rel: { max: 8 } });
 S('s-firefighter', 'Smoke Signals', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, ['Max: Something is burning. Again. This city, I swear.',
   'Max: Grab a fire extinguisher 🧯 (they turn up near fires) or use your water power (1). Put out three fires before they spread.'],
-  [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: water power (1), an extinguisher (hold 3) or splash them from a hydrant' }],
+  [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: water power (1), an extinguisher (3) or splash them from a hydrant' }],
   ['Max: You smell like a campfire and a hero. Mostly campfire.'], { money: 220, xp: 420, stats: { fit: 1, cred: 1 }, rel: { max: 8 } });
 S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Max: Don\'t panic. But there is a figment the size of an office tower walking down the street.',
   'Max: Big things have a weak spot. When it stomps and gets dizzy, a glowing heart pops out. HIT THAT. Jump over the shockwave.'],
@@ -2332,6 +2332,15 @@ D.TUNE = {
   },
 };
 D.COMBAT = D.TUNE.combat;
+// words on screen (the director at the top of cft-ui.js, 2026-12-25)
+D.TUNE.words = {
+  near: 14, busy: 3, megaNear: 60, calm: 4,   // a figment this near (m) that is after you = a fight; this many (or a MEGA) = a busy one; over after calm s
+  jokeMin: 0.7, queue: 8, newsKeep: 15, wordKeep: 5,   // a newer joke replaces one older than this (s); banners that may wait; s before waiting news is stale (levels, loot and "done" never are)
+  tipQuiet: 10, tipGap: 8, tipKeep: 60,       // no tips in the first s of a fight, then one every s; an unshown tip gives up after s and comes another time
+  words: 2, nums: 2, far: 4, again: 1.5,      // comic words and damage numbers near you at once, further away; the same word again after s
+  wordPx: 52, numPx: 40, wordWide: 0.2,       // tallest word / number (pixels at 1280 x 720), widest word (share of the screen)
+  flash: 0.35, flashGap: 1,                   // the white flash: how strong, at most one every s
+};
 // the house gun and telekinesis (cft-house.js, 2026-12-18)
 D.TUNE.house = {
   recharge: 30, introRecharge: 30,   // seconds between rounds (the user: "It takes 30 seconds to recharge")
