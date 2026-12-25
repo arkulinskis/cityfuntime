@@ -1322,11 +1322,13 @@ function attach(G, api) {
   K.meleeHit = function (p, f, w, lined) {
     for (const m of K.megas) {
       if (m.dead) continue;
+      let lunge = false;
       if (m.expose > 0) {   // a step short of the heart: you lunge at it, like at a figment (2026-12-25: 12 punches hit the air)
         const dx = m.hx - p.x, dz = m.hz - p.z, d = Math.hypot(dx, dz), far = d - w.reach - 1.4;
-        if (far > 0 && far < T.megaLunge && (dx * f.x + dz * f.z) / d > 0.3) { p.x += dx / d * far; p.z += dz / d * far; W.collide(p, 0.4); }
+        if (far > 0 && far < T.megaLunge && (dx * f.x + dz * f.z) / d > 0.3) { p.x += dx / d * far; p.z += dz / d * far; W.collide(p, 0.4); lunge = true; }
       }
-      if (m.expose > 0 && Math.hypot(m.hx - p.x, m.hz - p.z) < w.reach + 1.5) { W.player.face = Math.atan2(-(m.hx - p.x), -(m.hz - p.z)); hitMega(m, w.dmg, 'heart', f, w.word); return true; }
+      if (m.expose > 0 && Math.hypot(m.hx - p.x, m.hz - p.z) < w.reach + (lunge ? 1.5 + T.megaLunge : 1.5)) {   // a lunge lands, also when a wall nudges you aside
+        W.player.face = Math.atan2(-(m.hx - p.x), -(m.hz - p.z)); hitMega(m, w.dmg, 'heart', f, w.word); return true; }
       if (!lined && Math.hypot(m.x - p.x, m.z - p.z) < m.r + w.reach + 0.8) { hitMega(m, w.dmg, 'body', f, w.word); return true; }
     }
     return false;

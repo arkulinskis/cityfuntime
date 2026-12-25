@@ -2238,7 +2238,7 @@ function mount(root, opts) {
     await travel(xz(st));
   };
   async function travel(q, msg) {
-    for (const k of rt.pickups) if (k.loot && !k.dead) collect(k);   // blacked out, or off on the metro: what the fight left is yours, nothing hangs there
+    for (const k of rt.pickups) if (k.loot && !k.dead) { if (G.fun && G.fun.dying) k.dead = 0.0001; else collect(k); }   // off on the metro: what the fight left is yours; blacked out: it's gone (D.TUNE.blackout: dying pays nothing)
     state = 'loading';
     U.loading(msg || '🚇 Riding the metro...');
     W.teleport(q.x, q.z);
