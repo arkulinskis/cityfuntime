@@ -129,8 +129,8 @@ function attach(G, api) {
     if (V.intro === m) V.intro = null;
     V.lastIntro = G.rt.t;
     const xp = Math.round((m.xpv || m.def.xp) * X.introXp);
-    G.addXp(xp, 'monster');
-    U.banner('👾 Figured out: ' + m.def.n, '+' + Math.round(xp * G.xpMul()) + ' XP. ' + V.weakText(m.def) + '. It joins the usual crowd now (phone: Figments).', 'done');
+    const got = G.addXp(xp, 'monster');
+    U.banner('👾 Figured out: ' + m.def.n, '+' + got + ' XP. ' + V.weakText(m.def) + '. It joins the usual crowd now (phone: Figments).', 'done');
     G.dirty();
   };
 

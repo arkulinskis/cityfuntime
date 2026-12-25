@@ -1982,9 +1982,24 @@ S('s-mega', 'Send It', 'kai', 'park', { m: ['s-stunts'], lvl: 4 }, ['Kai: Okay, 
 // total chaos, then home to a peaceful world, 1 mission, then 3, never more than 5; the world starts calm and every mission
 // adds a crazy thing; everything jumpable and bouncy; fire and extinguishers; water and lightning powers."
 D.CAMPAIGN = {
-  CALM_SECS: 60,                  // 2026-12-24: a quiet minute on your own street first, counting down to the hurricane
-  CALM_CLOCK: [17.6, 21.8],       // the evening passes in that minute (game hours)
-  INTRO_SECS: 180,                // the opening: three immortal minutes (was 5 until 2026-11-24) of everything chasing you
+  CALM_SECS: 35,                  // the quiet part on your own street first, counting down to the hurricane (60 until 2026-12-25: "one minute of waiting")
+  WARMUP: 3,                      // piñatas on your street in that quiet part: pop them all and the storm starts with main character mode
+  CALM_CLOCK: [17.6, 21.8],       // the evening passes in that time (game hours)
+  INTRO_SECS: 90,                 // the opening: 90 immortal seconds of everything chasing you (3 minutes until 2026-12-25, 5 until 2026-11-24)
+  // its high points: seconds into the storm for the first MEGA, champion pack, King Blob and street event; how long until the next one; the last call
+  BEATS: { mega: 20, megaNext: 32, champs: 14, champsNext: 26, boss: 38, event: 5, eventNext: 14, call: 30 },
+  // the ONE thing you keep from the dream (2026-12-25): three to choose from, by the best mayhem rank you had in it (0 D, 1 C, 2 B, 3 A, 4 S...)
+  SOUVENIRS: [
+    { rank: 0, items:   /* [item, what it does] */ [['w_baguette', 'a weapon, sort of. Longer reach than your hand'], ['tee', 'a shirt, already on you. +1 style'], ['fakenose', 'a disguise. +1 charm, +1 street cred']] },
+    { rank: 1, items: [['w_noodle', 'a weapon: hits twice as hard, from 4 m away'], ['w_straw', 'a shooter: quick little spitballs'], ['sneakers1', 'you run 6% faster']] },
+    { rank: 3, items: [['w_yoyo', 'a weapon: hits from 6 m away and stuns'], ['w_boomerang', 'a shooter: it flies back and hits twice'], ['sneakers2', 'you run 12% faster']] },
+    { rank: 4, items: [['w_guitar', 'a weapon: four times your punch, all around you'], ['w_tshirt', 'a shooter: knocks them across the street'], ['glidebrella', 'wings: jump, then hold Space to glide']] },
+  ],
+  // the first mission's coins, each its own moment (cft-camp.js K.coinMoments): what the goal card says
+  COINS: {
+    line: ['🪙', 'Grab the coin'], pinata: ['🪅', 'Whack the piñata'], foe: ['🟢', 'Bonk the coin thief'],
+    roof: ['🚗', 'Jump on the car: BOING'], hole: ['🕳️', 'Step on the manhole'],
+  },
   CAP: [1, 3, 5],                 // missions on the map after 0 / 1 / 2+ missions done (never more than the last)
   // the crazy list: every story or side mission you finish switches on the next one (the world starts calm)
   WILD: [
@@ -2257,8 +2272,15 @@ D.TUNE = {
   },
   start: {                        // the first five minutes (cft-camp.js, cft-story.js, cft-ui.js; toxic round 1)
     formAfter: 9,                 // seconds you can walk around before Dream Form 1-B
+    formStill: 1, formLast: 5,    // ...then only after this long standing or walking calmly (no jump, no swing); not found by this many seconds before the storm: taken as agreed
     keysSecs: 45,                 // the five-keys card goes away after this (or once you used them all)
     keyGuard: 0.6,                // after a dialog E / Enter do nothing until the key was up this long (seconds): mashing never opens the next thing
+  },
+  blackout: {                     // cft-fun.js die (2026-12-25, toxic round 2: "dying is the best healing item")
+    hp: 0.5,                      // you come to with this share of your health
+    lose: 0.1,                    // share of your money in the wallet you drop (the very first blackout: nothing)
+    near: 45, foes: 4,            // figments this near (m) stay round the wallet, at most so many
+    leash: 14, stay: 240,         // how far they stray from it (m, less when you come to close by) and for how long (s)
   },
   smash: {                        // cft-world.js / cft-fun.js
     hp: { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 },   // hits (x weapon) to break
@@ -2364,7 +2386,7 @@ D.TUNE = {
     rewardCash: 300, rewardXp: 400,   // BLOCK RESTORED (all three layers full): money and XP (+15% / +10% per level)
   },
   camp: {                         // cft-camp.js (2026-11-18): the campaign, secrets, ammo, powers, fire, storms, mega figments
-    introFoes: 14, introFoesLow: 8,   // figments chasing you at once in the opening three minutes
+    introFoes: 14, introFoesLow: 8,   // figments chasing you at once in the opening's hurricane
     ammoStart: 20, ammoMax: 60, ammoCrate: 12,   // shots for ranged weapons (heavy ones cost more: weapon.ammo)
     ammoCrates: 6, crateMin: 70, crateMax: 320,  // ammo crates kept around you, between these distances (so you run for them)
     waterMax: 30, voltMax: 20, foamMax: 100,     // power charges (foam = seconds x 10 of extinguisher spray)
@@ -2389,7 +2411,7 @@ D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with somethi
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)
 D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };
-D.TUNE.trail = { first: 11, gap: 16, wall: 3 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things)
+D.TUNE.trail = { first: 11, gap: 16, wall: 3, carNear: 22, roofUp: 3, holeUp: 5, reach: 2.8, thiefHp: 0.7 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things); a parked car this near carries the 4th; how high the coins over the car and the manhole hang, and their reach; the coin thief's health
 D.COMBAT = D.TUNE.combat;
 // words on screen (the director at the top of cft-ui.js, 2026-12-25)
 D.TUNE.words = {

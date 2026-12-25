@@ -11,7 +11,7 @@
      glowing round flies there; the building and (power - 1) of its nearest neighbours burst into big chunks whose broken
      sides show the city's weird inside (a swirling dream texture). Nothing else is hurt. Power = MEGA figments (kaijus)
      beaten, up to T.maxPower; one round, then T.recharge seconds. Each kaiju drops a 🏠 crate where it fell (a beam on
-     the map); walking into it is the power-up. The opening's three minutes lend you the gun at power T.introPower.
+     the map); walking into it is the power-up. The opening's hurricane lends you the gun at power T.introPower.
    - A KNOCKED-DOWN BUILDING (since 2026-12-24 in cft-wreck.js, G.wreck): no collisions, no roof, no web, its shop still works (the
      place and its sign stay). The chunks tumble and settle, then from T.restSecs float back one by one and click into
      place; at T.rebuild seconds the real building is back. A reload or a new game brings every building back.
@@ -201,7 +201,7 @@ function attach(G, api) {
     had = now;
     if (now) {
       A.addTool('house', '🏠 House gun'); A.addTool('tk', '🌀 Telekinesis');
-      if (intro()) U.feed('🏠', 'For the first three minutes: the HOUSE GUN and TELEKINESIS (tools, key 3)');
+      if (intro()) U.feed('🏠', 'As long as the storm lasts: the HOUSE GUN and TELEKINESIS (tools, key 3)');
     } else {
       A.dropTool('house'); A.dropTool('tk'); held = null;
       U.tip('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');

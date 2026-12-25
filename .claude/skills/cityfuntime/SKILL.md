@@ -482,7 +482,7 @@ the sky), and silly-but-kind humour.
 The user: "leave little secrets around town: analyse the map and find where there are tight locations between buildings, so
 nosy people can get them. Redesign the HUD completely; add ability to change map size. Ranged attacks limited in quantity,
 run around town to get more. Mega monsters bigger than buildings, hard to kill, weak spots temporarily exposed, scaled to
-your level, gear helps. A campaign: first 3 minutes a countdown, immortal, every monster chases you, complete chaos; then
+your level, gear helps. A campaign: first 90 seconds a countdown, immortal, every monster chases you, complete chaos; then
 next to home, peaceful, 1 mission, then 3, never more than 5 on the map; the world starts calm and every mission adds a
 crazy thing. Everything jumpable and bouncy. Fire and extinguishers. Water powers and lightning powers."
 - **cft-camp.js** (`G.camp`, attached after G.chaos; api {bump, bumpTo, spawnPickup, setBusy, travel, setState}); data
@@ -661,7 +661,7 @@ The user: snappy beats fidelity; every figment needs several attacks that show w
 - **Controls:** left = bonk; hold right = focus: left `A.fire` (shooter), middle or R `A.useOff` (element or tool, `A.off()`);
   middle or R without focus = `A.wheel` (right weapons, left elements + tools, one side per drag). Keys 1-3 still work.
 - **Opening:** no travel any more: `flyDown`, `c.calm` = `D.CAMPAIGN.CALM_SECS` on your own street (`K.calmBefore()`, only harmless
-  things allowed), then `hurricane()` and the three minutes. The dream is in full colour, the city you wake up in is grey.
+  things allowed), then `hurricane()` and its 90 seconds. The dream is in full colour, the city you wake up in is grey.
 - **Street School:** `c1-dodge` -> `c1-wheel` (`req.gear` lends a shooter on accept) -> `c1-floor`.
 - **XP** x `D.TUNE.player.xpGain`.
 - **Home spot:** `G.homeSpot` is only remembered once its street is loaded; `G.freeSpot` moves targets out of buildings.
@@ -1083,7 +1083,7 @@ importantly the face. Put graffiti on 10% of buildings."
   pose and attack works unchanged. Skinned + quantized: `frustumCulled = false` (bounds are wrong). Givers: `GIVER` in
   build.py; `castModelFor(id)` skips the one you are; `G.refreshCast()` after a change. Shop outfits/hats only change your
   own built look (a model wears its own clothes). `?nomodels=1` turns them off. Shots: `game_test.py --castshots`.
-- **The opening is 3 minutes** (`D.CAMPAIGN.INTRO_SECS` 180); the first MEGA comes at `INTRO_SECS * 0.25`.
+- **The opening is 90 seconds** (`D.CAMPAIGN.INTRO_SECS`); its high points are `D.CAMPAIGN.BEATS`. One souvenir survives (`SOUVENIRS`).
 
 ## Ground, shadows and motion pass (2026-12-15)
 
