@@ -172,6 +172,7 @@ after.png.
 | `--wild` | `wildtest.js` (`__wildDone` / `__wildOut`) | four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, antennas |
 | `--aim` | `aimtest.js` (`__aimDone` / `__aimOut`) | right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, Dex gallery |
 | `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
+| `--fightcost` | `fightcost.js` (`window.__fightcost(o)`) | no tests, numbers: % of health the same champion and ordinary packs cost a masher, a dodger and somebody standing still (movestest.js checks three of them) |
 | `--wreck` | `wrecktest.js` (`__wreckDone` / `__wreckOut`) | the six ways a building goes, cracks from bonks, cars and stomps, a tower taking a neighbour, kicking and bouncing on pieces |
 | `--build` | `buildtest.js` (`__buildDone` / `__buildOut`) | materials, build mode, every gadget, figments chewing, traffic waiting, the rooftop base, the storm siren |
 | `--story` | `storytest.js` (`__storyDone` / `__storyOut`) | the villains played by a bot: takeovers, tint, props, the snail's warnings and bite, all 19 missions, the endings |

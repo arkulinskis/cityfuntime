@@ -5634,7 +5634,84 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (let i = 0; i < pts.length; i += 3) { const q = pts[i + 1] - y; if (q > 0.02) hw = Math.max(hw, Math.abs(pts[i])); if (q > 0.05) { f = Math.min(f, pts[i + 2]); b = Math.max(b, pts[i + 2]); } }
     const c = (x, a, z) => Math.min(z, Math.max(a, x));
     if (hat) return { y, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
-    return { y, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+    return { y, nose, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+  }
+  // Your own colours on a townsperson's body (2026-12-25: "my character isn't mine"). A townsperson is one mesh with one picture
+  // (build_crowd.py: skin bottom left, clothes and hair in cells of their own), so you get your own copy of that picture:
+  // every triangle is sorted once per model by the bones it hangs on (skin, shirt, hair; at the hips the colour decides shirt
+  // or trousers), then each part keeps its light and shade and takes the colour you chose. look.me = this is the player.
+  const SKIN_BAKE = 0.57;   // how bright a hand is in those pictures, next to the swatch that looks the same in the game
+  const meTex = new Map();   // 'model|skin|shirt|hair' -> picture; the last few are kept, so the look editor doesn't pile them up
+  function mePaint(src) {   // -> {w, h, px (the original), part: 0 leave, 1 skin, 2 shirt, 3 hair, mean: [, hands, shirt, hair]} or null
+    if (src.paint !== undefined) return src.paint;
+    src.paint = null;
+    let o = null; src.scene.traverse(q => { if (q.isSkinnedMesh && !o) o = q; });
+    const im = o && o.material.map && o.material.map.image, uv = o && o.geometry.attributes.uv;
+    if (!im || !uv) return null;
+    const w = im.width, h = im.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+    let px; try { px = cx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+    const g = o.geometry, J = g.attributes.skinIndex, S = g.attributes.skinWeight, I = g.index, n = uv.count, names = o.skeleton.bones.map(b => /Head|Neck|Lid|Lip/.test(b.name) ? 0 : /Chest|Spine|Arm/.test(b.name) ? 1 : /Hips/.test(b.name) ? 2 : /Hand/.test(b.name) ? 3 : 4);
+    const grp = new Uint8Array(n), sum = [0, 0, 0, 0, 0];
+    for (let i = 0; i < n; i++) { sum.fill(0); for (const [a, b] of [[J.getX(i), S.getX(i)], [J.getY(i), S.getY(i)], [J.getZ(i), S.getZ(i)], [J.getW(i), S.getW(i)]]) sum[names[a]] += b; grp[i] = sum.indexOf(Math.max(...sum)); if (grp[i] === 4 && sum[1] + sum[2] > 0.12 * (sum[0] + sum[1] + sum[2] + sum[3] + sum[4])) grp[i] = 2; }   // a shirt's hem can hang on the leg bones
+    const T = I ? I.count / 3 : n / 3, at = I ? k => I.getX(k) : k => k, cell = i => (uv.getX(i) > 0.5 ? 1 : 0) + (uv.getY(i) > 0.5 ? 2 : 0), heads = [0, 0, 0, 0], legs = [0, 0, 0, 0], hands = [0, 0, 0, 0];   // the picture's four quarters
+    for (let t = 0; t < T; t++) { const a = at(t * 3), c = cell(a); if (grp[a] === 0) heads[c]++; else if (grp[a] === 4) legs[c]++; else if (grp[a] === 3) hands[c]++; }
+    const skinCell = hands.indexOf(Math.max(...hands)), hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c], raw = new Uint8Array(w * h);   // 1 skin, 2 shirt, 3 hair, 4 trousers, 5 shirt or trousers, 6 a hand (the skin to measure)
+    for (let t = 0; t < T; t++) {
+      const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2), q = cell(a), k = [grp[a], grp[b], grp[c]].sort()[1];
+      const v = q === skinCell ? (k === 3 ? 6 : 1) : hairCell(q) ? 3 : k === 1 ? 2 : k === 2 ? 5 : k === 4 ? 4 : 0;
+      if (!v) continue;
+      const ax = uv.getX(a) * w, ay = uv.getY(a) * h, bx = uv.getX(b) * w, by = uv.getY(b) * h, dx = uv.getX(c) * w, dy = uv.getY(c) * h, A = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay);
+      if (Math.abs(A) < 1e-6) continue;
+      const pad = 1.5 * Math.max(Math.hypot(bx - ax, by - ay), Math.hypot(dx - ax, dy - ay), Math.hypot(dx - bx, dy - by)) / Math.abs(A);   // a pixel and a half over the edge
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by, dy) - 2)), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by, dy) + 2)); y <= y1; y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, dx) - 2)), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx, dx) + 2)); x <= x1; x++) {
+        const l1 = ((bx - x - 0.5) * (dy - y - 0.5) - (dx - x - 0.5) * (by - y - 0.5)) / A, l2 = ((dx - x - 0.5) * (ay - y - 0.5) - (ax - x - 0.5) * (dy - y - 0.5)) / A, l3 = 1 - l1 - l2;
+        if (l1 < -pad || l2 < -pad || l3 < -pad) continue;
+        if (!raw[y * w + x] || (l1 >= 0 && l2 >= 0 && l3 >= 0)) raw[y * w + x] = v;
+      }
+    }
+    const M = Array.from({ length: 7 }, () => [0, 0, 0, 0]);
+    for (let i = 0; i < raw.length; i++) { const m = M[raw[i]]; if (px[i * 4 + 3] < 90) continue; m[0] += px[i * 4]; m[1] += px[i * 4 + 1]; m[2] += px[i * 4 + 2]; m[3]++; }
+    for (const m of M) for (let c = 0; c < 3; c++) m[c] /= m[3] || 1;
+    const lum3 = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b + 8;
+    const far = (i, m) => { const a = lum3(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]), b = lum3(m[0], m[1], m[2]); let q = 0; for (let c = 0; c < 3; c++) q += (px[i * 4 + c] / a - m[c] / b) ** 2; return Math.sqrt(q) * 110 + Math.abs(a - b) * 0.5; };   // the hue counts most: shade doesn't turn trousers into a shirt
+    const part = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) { const v = raw[i]; part[i] = v === 6 ? 1 : v === 5 ? (far(i, M[2]) < far(i, M[4]) ? 2 : 0) : v === 4 ? 0 : v; }
+    let nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) nn++;
+    const idx = new Uint32Array(nn); nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) idx[nn++] = i;
+    return (src.paint = { w, h, px, part, idx, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3]] });
+  }
+  function meColours(obj, src, id, look) {
+    const P = mePaint(src);
+    if (!P) return;
+    const want = [0, look.skin, look.shirt, look.hair], key = id + want.join('|');
+    let tex = meTex.get(key), map0 = null;
+    obj.traverse(o => { if (o.isSkinnedMesh && !map0) map0 = o.material.map; });
+    if (!tex) {
+      const out = new Uint8Array(P.px), lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], T = want.map(c => c == null ? null : [c >> 16 & 255, c >> 8 & 255, c & 255]), E = modelEntry(id), rgb = c => [c >> 16 & 255, c >> 8 & 255, c & 255], L = P.mean.map(m => m ? Math.max(6, lum(m)) : 1);
+      if (E.tc != null) L[2] = Math.max(12, L[2] * 0.6 + lum(rgb(E.tc)) * 0.4);   // the baked picture is a little darker than the cloth's own colour: keep some of that
+      const skinK = [0, 1, 2].map(c => T[1] ? Math.min(2, Math.max(0.35, SKIN_BAKE * (0.5 * lum(T[1]) / L[1] + 0.5 * T[1][c] / Math.max(12, P.mean[1][c])))) : 1), px = P.px;
+      for (const i of P.idx) {
+        const j = i * 4, v = P.part[i], t = T[v];
+        if (!t) continue;
+        if (v === 1) { for (let c = 0; c < 3; c++) out[j + c] = Math.min(255, px[j + c] * skinK[c]); continue; }   // skin: lips and cheeks keep their own hue
+        const k = px[j + 3] ? Math.min(1.7, Math.max(0.25, (px[j] * 0.299 + px[j + 1] * 0.587 + px[j + 2] * 0.114) / L[v])) : 1, up = Math.max(0, k - 1) * 0.35;   // folds and strands
+        for (let c = 0; c < 3; c++) out[j + c] = Math.min(255, t[c] * k * (1 - up) + 255 * up * 0.4);
+      }
+      tex = new THREE.DataTexture(out, P.w, P.h, THREE.RGBAFormat);
+      Object.assign(tex, { flipY: false, encoding: map0.encoding, anisotropy: map0.anisotropy, wrapS: map0.wrapS, wrapT: map0.wrapT, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+      if (meTex.size > 3) { const [k0, t0] = meTex.entries().next().value; meTex.delete(k0); t0.dispose(); }
+    } else meTex.delete(key);
+    meTex.set(key, tex);
+    obj.traverse(o => { if (o.isSkinnedMesh) { const m = o.material.clone(); m.map = tex; o.material = GFX ? GFX.rim(m) : m; } });
+  }
+  W.meTest = () => { const u = body && body.userData; let m = null; if (u && u.model) u.model.obj.traverse(o => { if (o.isSkinnedMesh) m = o; }); return { id: u && u.modelId, ready: !!(u && u.model), hair: u && u.hair, map: m && m.material.map, paint: u && castSrc[u.modelId] && castSrc[u.modelId].paint }; };   // tests
+  // glasses for a townsperson who came without: two rims, a bridge and the arms, at eye level
+  function meGlasses(fit) {
+    const m = new Merge(), { ring: P_RING } = PRIM_MID, z = fit.nose + 0.012, y = fit.y - 0.004, c = 0x1f2430;
+    for (const s of [-1, 1]) { m.add(P_RING, c, s * 0.033, y, z, Math.PI / 2, 0, 0, 0.052, 0.012, 0.044); m.box(0.004, 0.005, 0.085, c, s * 0.069, y + 0.006, z + 0.046); m.box(0.012, 0.005, 0.005, c, s * 0.063, y + 0.006, z + 0.003); }
+    m.box(0.018, 0.005, 0.005, c, 0, y + 0.004, z);
+    const o = m.mesh(); o.castShadow = false; return o;
   }
   // the hair the Actor Troop characters come with: the roots of a hairdo match it
   const CAST_HAIR = { ava: 0x1a1412, diego: 0x1c1512, grace: 0xc8c4be, kenji: 0x15110f, lena: 0xd2ab6c, marcus: 0x120f0e, nora: 0x241812, otis: 0xa8a49e, raj: 0x15110f, zoe: 0x241812, vitalijs: 0x34221a };
@@ -5653,6 +5730,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (u.mouth) u.mouth.visible = false;
       const holder = obj.getObjectByName('Body') || obj;
       if (mk) obj.scale.setScalar(mk);   // townspeople: g is scaled by look.h, the model has its own height (W.crowdFor)
+      if (look && look.me && modelEntry(id).crowd) meColours(obj, src, id, look);   // you: the colours you chose
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
       wearSkates(u, src, obj, bones, g);
@@ -5664,7 +5742,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         }
         const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
         if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
-        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));
+        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));
+        if (look && look.me && look.glasses && me.crowd && !me.gl && src.fit.nose) { const gl = meGlasses(src.fit); gl.scale.setScalar(u.model.k); bones.Head.add(gl); }
         const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
@@ -5726,16 +5805,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.crowdFor = function (look, type, how) {
     const M = W.crowdModels(), ids = Object.keys(M);
     if (!ids.length || LOW || !W.modelsOn() || look.model) return null;
-    const match = !!(how && how.match), grey = look.hair === 0xd9d4cc || look.hair === 0xc8c4be;
+    const match = !!(how && how.match), me = !!look.me, mine = !me && !match && body ? body.userData.modelId : null, grey = look.hair === 0xd9d4cc || look.hair === 0xc8c4be;
     const kid = W.isKid(look, type), fem = !!(look.dress || look.long), old = type === 'elder' || (match && grey), tone = skinTone(look.skin);
     const gap = id => {
       const m = M[id];
       let d = Math.abs(m.tone - tone) + (old ? (m.age >= 60 ? 0 : 0.4) : (m.age >= 60 ? 0.25 : 0));
-      if (match) d += 0.5 * colGap(m.hc, look.hair) + 0.35 * colGap(m.tc, look.shirt) + (look.beard ? (m.fb ? 0 : 0.3) : (m.fb ? 0.12 : 0))
+      if (me) d += (m.age >= 60 ? 0.3 : m.age > 35 ? 0.1 : 0) + (skinTone(m.tc) < 0.25 ? 0.15 : 0) + (look.beard ? (m.fb ? 0 : 0.5) : (m.fb ? 0.3 : 0)) + (id === 'm5' ? 1 : 0);   // you: a young face that takes your colours well (a black shirt hardly does); hair, shirt and skin are painted (meColours)
+      else if (match) d += 0.5 * colGap(m.hc, look.hair) + 0.35 * colGap(m.tc, look.shirt) + (look.beard ? (m.fb ? 0 : 0.3) : (m.fb ? 0.12 : 0))
         + (look.glasses ? (m.gl ? 0 : 0.15) : (m.gl ? 0.08 : 0)) + (m.lh != null && !!m.lh !== !!look.long ? 0.12 : 0);
       return d;
     };
-    const best = ids.filter(id => !!M[id].kid === kid && (kid || (M[id].g === 0) === fem))
+    const best = ids.filter(id => id !== mine && !!M[id].kid === kid && (kid || (M[id].g === 0) === fem))
       .map(id => [gap(id), id]).sort((a, b) => a[0] - b[0]).slice(0, match ? 1 : 3);
     if (!best.length) return null;
     const id = best[(look.hs || 0) % best.length][1];
@@ -5744,7 +5824,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return id;
   };
   // W.realPerson(look, type): W.person with the closest realistic townsperson (a copy of look: saves keep the built look)
-  W.realPerson = (look, type) => { const l = Object.assign({}, look); W.crowdFor(l, type, { match: true }); return W.person(l); };
+  // (type 'player': your own look, with your colours; no passer-by gets the same body, see `mine`)
+  W.realPerson = (look, type) => { const l = Object.assign({}, look); if (type === 'player') l.me = true; W.crowdFor(l, type, { match: true }); return W.person(l); };
   // A silly extra on a realistic model (2026-11-27): a party hat, a traffic cone, antlers, a propeller cap or a flower,
   // parented to the model's Head bone (its rest frame matches the figure's head: +y up, -z forward). top = the crown of
   // the head above the bone, measured once per model. Face and belly extras (moustache, nose glasses, duck ring,
@@ -6854,7 +6935,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.fly = fly; W.cape = CAPE; W.glide = null; W.capeWorn = false;
   function topColour() {
     const id = body && body.userData.modelId, e = id && modelEntry(id);
-    return CAST_TOP[id] != null ? CAST_TOP[id] : e && e.tc != null ? e.tc : capeShirt;
+    return CAST_TOP[id] != null ? CAST_TOP[id] : e && e.crowd ? capeShirt : e && e.tc != null ? e.tc : capeShirt;
   }
   let capeShirt = 0x3b5bdb;
   function flyTick(dt) {

@@ -166,6 +166,26 @@ window.__rpgOut = []; window.__rpgDone = false;
     const saved = JSON.parse(localStorage.getItem('cityfuntime.save.guest') || '{}');
     ok(saved.rpg && saved.rpg.loot.length === s.rpg.loot.length && saved.rpg.title === 'the Heartthrob' && !saved.rpg.streetSet, 'the long game is in the save (' + JSON.stringify(saved.rpg).length + ' characters)');
     ok(JSON.stringify(saved).length < 400000, 'the whole save stays small: ' + JSON.stringify(saved).length + ' characters');
+    // ---------- you look like you (2026-12-25): the colours you chose are the ones you wear, and nobody else walks round in your body
+    if (W.modelsOn() && Object.keys(W.crowdModels()).length && W.renderer.shadowMap.enabled) {
+      const look0 = s.look, eq0 = s.equip, req0 = s.rpg.eq; s.equip = {}; s.rpg.eq = {};
+      const see = async o => {   // -> the average colour of each painted part of the player's own picture
+        s.look = Object.assign({ skin: 0xe9b98f, hair: 0x3a2618, shirt: 0xe8453c, style: 0, long: false }, o); W.setLook(G.playerLook());
+        for (let i = 0; i < 100 && !W.meTest().ready; i++) await sleep(100);
+        const t = W.meTest(), q = [0, 1, 2, 3].map(() => [0, 0, 0, 0]); if (!t.paint || !t.map || !t.map.image.data) return null;
+        for (const i of t.paint.idx) { const m = q[t.paint.part[i]]; for (let k = 0; k < 3; k++) m[k] += t.map.image.data[i * 4 + k]; m[3]++; }
+        const col = t.hair && t.hair.geometry.attributes.color.array, avg = m => m.slice(0, 3).map(v => Math.round(v / m[3]));
+        return { id: t.id, skin: avg(q[1]), shirt: avg(q[2]), top: col ? [0, 1, 2].map(k => { let v = 0; for (let i = k; i < col.length; i += 3) v += col[i]; return Math.round(v / (col.length / 3)); }) : [0, 0, 0] };
+      };
+      const a = await see({}), b2 = await see({ shirt: 0x2b6cb0, hair: 0xe1c06a, skin: 0x8d5a33 });
+      ok(a && a.shirt[0] > a.shirt[1] * 2 && a.shirt[0] > a.shirt[2] * 2, 'a red shirt is red on you' + (a ? ' (' + a.id + ': ' + a.shirt + ')' : ''));
+      ok(b2 && b2.shirt[2] > b2.shirt[0] * 2, 'and a blue one blue' + (b2 ? ' (' + b2.id + ': ' + b2.shirt + ')' : ''));
+      ok(a && b2 && a.top[0] < 130 && b2.top[0] > 130 && b2.top[0] > a.top[0] * 1.6, 'dark brown hair stays dark brown, blond is blond (' + (a && a.top) + ' / ' + (b2 && b2.top) + ')');
+      ok(a && b2 && a.skin[0] > b2.skin[0] * 1.2, 'and your skin is the one you picked (' + (a && a.skin) + ' / ' + (b2 && b2.skin) + ')');
+      const me = W.meTest().id; let twins = 0; for (let i = 0; i < 300; i++) if (W.crowdFor(W.randomLook(i * 13), 'walk') === me) twins++;
+      ok(twins === 0, 'no new passer-by gets your body (' + me + ')');
+      s.look = look0; s.equip = eq0; s.rpg.eq = req0; W.setLook(G.playerLook());
+    } else info('no realistic people here: the colour check is skipped');
   } catch (e) { out.push('EXCEPTION ' + (e && e.stack || e)); }
   Math.random = rand;
   window.CFT_TEST.norender = false; window.CFT_TEST.calm = false;

@@ -23,6 +23,11 @@
    parrying and luck work as before. After a hit nothing else lands for 0.7 s (`mercy`).
 4. **Open:** `m.recover` (the `rest` of the attack), or a stun when a charge ended in a wall or a spin ran out.
 
+**Elites** (`M.elite`: champions, guardians, rares, captains, bosses; 2026-12-25) finish a wind-up, plain or pattern, through light bonks,
+and between attacks flinch only once per `grit` seconds (`m.gritT`). A counter, a combo finisher, a stun of 1.5 s or more, water,
+lightning and ice still stop them (`M.poise`). After an attack a champion stays open `breath` times longer. Ordinary figments drop a
+plain wind-up at any bonk, as before. `--fightcost` (fightcost.js) prints what the same fights cost three bots.
+
 Red = leave the shape. Blue (`hue: 'jump'`) = be in the air. Violet (`hue: 'roll'`) = a low roll. The sign over the figment
 says the same in words, so colour is never the only hint. Any dodge (`W.iframe`) also avoids everything.
 

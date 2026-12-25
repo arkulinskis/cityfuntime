@@ -431,11 +431,13 @@ function attach(G, api) {
     // weaknesses (D.MONSTERS[kind].weak, 2026-11-21): bonk / shot / water / volt / fire / stomp
     const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
-    const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w);
+    const melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
+    const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
+    for (const o of F.monsters) if (o === m || ((o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     F.lastFoe = m; foeT = 0;
-    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
+    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || '');
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
       m.kx = kx; m.kz = kz;
@@ -593,7 +595,7 @@ function attach(G, api) {
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
         if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
       } else if (G.build && (sp = G.build.lure(m, d, dt, walk)) !== false) { /* a decoy, a siren or a piece in its way (cft-build.js) */
-      } else if (d < (m.aggro || TM.aggro) && onFoot() && !quiet() && !F.dying && Math.hypot(p.x - home.x, p.z - home.z) > 14 && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
+      } else if (d < Math.max(m.aggro || TM.aggro, m.mad > G.rt.t ? TM.madAggro : 0) && onFoot() && !quiet() && !F.dying && (m.mad > G.rt.t || Math.hypot(p.x - home.x, p.z - home.z) > TM.homeSafe) && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
         const began = !!G.moves && G.moves.think(m, d, dt);   // time for one of its attack patterns?
         const ranged = !began && def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
         if (began) sp = 0;
@@ -673,7 +675,7 @@ function attach(G, api) {
   F.windUp = windUp;  // tests
   function strike(m) {
     removeTele(m);
-    m.recover = CB.recover;
+    m.recover = CB.recover * (m.champ ? D.MOVES.breath : 1);
     const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z), reach = m.r + CB.reach;
     const lx = (p.x - m.x) / (d || 1), lz = (p.z - m.z) / (d || 1); m.kx = lx * 3; m.kz = lz * 3;  // the lunge
     if (F.dying || !onFoot() || quiet()) return 'none';
