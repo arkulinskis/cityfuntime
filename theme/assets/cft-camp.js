@@ -204,7 +204,7 @@ function attach(G, api) {
     G.coinTrail({ x: p.x, z: p.z }, CP.WARMUP).forEach((q, i, all) => {
       const h = hang(q.x, q.z, i ? all[i - 1] : p); if (h == null) return;
       if (!i) W.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
-      const o = C.spawnPinata(q.x, q.z, h); o.hp = 1; o.warm = true;
+      const o = C.spawnPinata(q.x, q.z, h, true); o.hp = 1; o.warm = true;
       o.onPop = () => { const c = st(); if (!K.calmBefore()) return; c.warm = (c.warm || 0) + 1; if (c.warm === CP.WARMUP) word('WARMED UP!', 'gold', 'You start the storm as the main character', true); };
     });
   }
@@ -527,7 +527,7 @@ function attach(G, api) {
   }
   function makeMoment(how, a, id, i) {
     const N = D.TUNE.trail, high = up => { const k = G.spawnPickup('coin', a.x, a.z, id, i); k.gy += up; k.reach = N.reach; return k; };
-    if (how === 'pinata') { const h = hang(a.x, a.z, P()); if (h == null) return null; const o = { pin: G.chaos.spawnPinata(a.x, a.z, h) }; o.pin.hp = 2; o.pin.onPop = () => { o.open = true; }; return o; }
+    if (how === 'pinata') { const h = hang(a.x, a.z, P()); if (h == null) return null; const o = { pin: G.chaos.spawnPinata(a.x, a.z, h, true) }; o.pin.hp = 2; o.pin.onPop = () => { o.open = true; }; return o; }
     if (how === 'foe') {
       const b = D.MONSTERS.slime, m = F.spawnMonster('slime', a.x, a.z, { def: Object.assign({}, b, { n: 'Coin thief', coins: [0, 0], hp: b.hp * N.thiefHp }), lvl: 1, atkMul: 0.5, aggro: 9, home: { x: a.x, z: a.z }, leash: 9, event: 1e9 });
       if (!m) return null;

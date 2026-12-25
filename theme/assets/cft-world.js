@@ -6511,6 +6511,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           : new THREE.MeshLambertMaterial(Object.assign({ map, side: orm ? THREE.FrontSide : old.side }, orm ? { emissiveMap: glow } : {}));
         if (orm) { o.material.onBeforeCompile = glowFix; o.material.customProgramCacheKey = () => 'cft-figment-glow'; }
         if (GFX) GFX.rim(o.material);   // sets defines only, so it sits next to glowFix
+        seeThrough(o.material);   // between the camera and you: you see yourself through it (2026-12-25, toxic round 3); its white-flash and tint copies take it along
         texs.push(map, normalMap, orm, glow);
         old.dispose();
       });
@@ -8156,8 +8157,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       target.x += ux * cam.shoulder * ak; target.z += uz * cam.shoulder * ak; target.y += 0.15 * CHAR_K * ak;
     } else cam.shoulder = 0.85 * CHAR_K;
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0) + (cam.bossK > 0.001 && !W.showOff ? cam.dist * CAMV.boss * cam.bossK * (1 - ak) : 0);   // gliding: the camera drops back to show the wings; bossK: a MEGA is near
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0) + (!W.showOff ? cam.dist * Math.max(CAMV.boss * cam.bossK, CAMV.tallBack * (cam.tallK || 0)) * (1 - ak) : 0);   // gliding: the camera drops back to show the wings; bossK: a MEGA is near
     cam.bossK += ((W.bossNear ? 1 : 0) - cam.bossK) * Math.min(1, dt * 1.5);   // W.bossNear: set by cft-camp while a MEGA is near
+    [cam.tallK, cam.tallV] = camEase(cam.tallK || 0, cam.tallV || 0, W.tallOn && !W.bossNear && ride.mode !== 'drive' ? 1 : 0, dt * 0.35);   // W.tallOn: a figment that towers over you is close (cft-fun tallTick)
     let pitch = Math.max(cam.pitch, -0.2); const tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const free = ride.mode !== 'drive' && ak < 0.3 && fly.k < 0.3;   // the camera may look for a better place itself
     cam.lookIn -= dt;
