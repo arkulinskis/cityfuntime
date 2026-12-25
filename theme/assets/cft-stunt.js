@@ -47,7 +47,7 @@ function attach(G, api) {
     return s.stunt;
   }
   st();
-  const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.toast(text); G.dirty(); };
+  const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.tip(text, () => { delete a.tips[k]; }); G.dirty(); };
   const counter = k => G.save.counters[k] || 0;
 
   // ------------------------------------------------------------------ looks (shared textures and materials)

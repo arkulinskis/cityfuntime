@@ -361,7 +361,7 @@ function attach(G, api) {
     const s = save();
     for (const id of pickIds) s.owned[id] = true;
     G.aim.pickGun(pickIds[pickIds.length - 1], true);
-    G.aim.select('gun');
+    G.aim.select('gun', true);
     U.feed('🎯', 'Dream shooters: ' + pickIds.map(id => D.ITEMS[id].e).join(' ') + ' · hold middle mouse and drag right to switch');
   }
   K.dreamGuns = dreamGuns;
@@ -476,9 +476,9 @@ function attach(G, api) {
     if (k.type === 'ammo') { const n = T.ammoCrate + Math.floor(lvl() / 2); c.ammo = Math.min(T.ammoMax, c.ammo + n); U.feed('🎯', '+' + n + ' ammo (' + c.ammo + ')'); W.pop(p.x, p.y + 2.4, p.z, 'RELOADED!', '#ffb26b', 0.9); shooterHint(); }
     else if (k.type === 'elem' || k.type === 'water' || k.type === 'volt') {
       c.elem = Math.min(T.elemMax, c.elem + T.elemOrb); U.feed('🔮', 'Elemental tokens +' + T.elemOrb + ' (' + c.elem + ')');
-      if (!K._elemTip) { K._elemTip = 1; U.toast('🔮 Elemental tokens pay for every element: 💧 ❄️ 🔥 🌩️ 🪨 👻. Hold the middle mouse button and drag left to choose one, then hold right to focus and middle click.'); }
+      if (!K._elemTip) { K._elemTip = 1; U.tip('🔮 Elemental tokens pay for every element: 💧 ❄️ 🔥 🌩️ 🪨 👻. Hold the middle mouse button and drag left to choose one, then hold right to focus and middle click.', () => { K._elemTip = 0; }); }
     }
-    else if (k.type === 'foam') { c.foam = T.foamMax; U.feed('🧯', 'Fire extinguisher: full (hold 3 to spray)'); if (!K._foamTip) { K._foamTip = 1; U.toast('🧯 Got an extinguisher! Hold 3 (or the 🧯 button) to spray foam on fires.'); } }
+    else if (k.type === 'foam') { c.foam = T.foamMax; U.feed('🧯', 'Fire extinguisher: full (key 3)'); if (!K._foamTip) { K._foamTip = 1; U.tip(shell.classList.contains('touch') ? '🧯 Got an extinguisher! Hold the 🧯 button to spray foam on fires.' : '🧯 Got an extinguisher! Press 3, hold the RIGHT mouse button to focus, then hold MIDDLE (or R) to spray foam on fires.', () => { K._foamTip = 0; }); } }
     G.dirty();
   };
   // Ammo is only for things that shoot (2026-11-19, the user: "I pick up arrows around town but I don't know how to shoot").
@@ -487,7 +487,7 @@ function attach(G, api) {
   const isShooter = w => !!(w && (w.ranged === 'proj' || w.ranged === 'shot'));
   function shooterHint() {
     const s = save(), worn = G.rpg && G.rpg.weapon(), inHand = worn || (D.ITEMS[s.equip.weapon] && D.ITEMS[s.equip.weapon].weapon);
-    if (isShooter(inHand)) { if (!K._shootTip) { K._shootTip = 1; U.toast('🎯 F shoots your ' + (worn ? worn.n : D.ITEMS[s.equip.weapon].n) + '. Hold the right mouse button first to aim it at the crosshair.'); } return; }
+    if (isShooter(inHand)) { if (!K._shootTip) { K._shootTip = 1; U.tip('🎯 F shoots your ' + (worn ? worn.n : D.ITEMS[s.equip.weapon].n) + '. Hold the right mouse button first to aim it at the crosshair.'); } return; }
     const owned = Object.keys(s.owned).filter(id => s.owned[id] && D.ITEMS[id] && isShooter(D.ITEMS[id].weapon));
     if (!owned.length) {
       // since 2026-11-21 shooters sit in slot 5 (cft-aim), so the straw goes there instead of your hand
@@ -495,7 +495,7 @@ function attach(G, api) {
       U.banner('🥤 A Spitball straw was in the crate!', 'Ammo is for things that shoot. Hold the right mouse button to focus, left click to fire.', 'done');
       U.feed('🥤', 'More shooters lie around town (🎯 on the map) · shops: fast food 🥤🌭, toys 🎈🐔, gifts 🎉💨, groceries 🍌, clothes 👕, hardware 🥔🍄');
       G.dirty();
-    } else if (!K._wearTip) { K._wearTip = 1; U.toast('🎯 Ammo is for your shooters: hold the right mouse button to focus, left click to fire. Hold the middle button and drag right to switch.'); }
+    } else if (!K._wearTip) { K._wearTip = 1; U.tip('🎯 Ammo is for your shooters: hold the right mouse button to focus, left click to fire. Hold the middle button and drag right to switch.'); }
   }
   K.addAmmo = function (n) { const c = st(); c.ammo = Math.min(T.ammoMax, c.ammo + Math.max(0, n | 0)); G.dirty(); return c.ammo; };   // shooters found around town (cft-aim)
   K.charges = () => { const c = st(); return { ammo: c.ammo, elem: c.elem, water: c.elem, volt: c.elem, foam: c.foam }; };
@@ -875,7 +875,7 @@ function attach(G, api) {
           const x = e ? e.x : sp.x, z = e ? e.z : sp.z;
           K.spawnFire(x, z, 1.1); K.spawnFire(x + 1.5, z + 0.8, 0.6);
           const street = W.streetAt(x, z);
-          U.banner('🔥 Something\'s burning!', (pick(['A barbecue got out of hand', 'A bin caught fire', 'Someone microwaved a fork', 'A very spicy hot sauce incident']) + (street ? ' on ' + street : ' nearby') + '. It spreads! Water power (1), an extinguisher (hold 3) or a hydrant.'), 'fail');
+          U.banner('🔥 Something\'s burning!', (pick(['A barbecue got out of hand', 'A bin caught fire', 'Someone microwaved a fork', 'A very spicy hot sauce incident']) + (street ? ' on ' + street : ' nearby') + '. It spreads! Water power (1), an extinguisher (3) or a hydrant.'), 'fail');
         }
       }
     }
@@ -1220,7 +1220,7 @@ function attach(G, api) {
       viewT = 0.12; const y = gy(m.x, m.z);
       seesIt = camSees(m.x, y + m.h * 0.35, m.z, m.r) || camSees(m.x, y + m.h * 0.75, m.z, m.r);
       plateOn = m.label.visible && camSees(m.x, y + m.h + 3.5, m.z, m.r);
-      if (!K._weakTip && m.expose > 1 && d < 40 && camSees(m.hx, m.hy, m.hz, 0.6)) { K._weakTip = 1; U.toast('💥 Its glowing heart popped out! Hit it NOW: F, lightning (2) or any shot.'); }
+      if (!K._weakTip && m.expose > 1 && d < 40 && camSees(m.hx, m.hy, m.hz, 0.6)) { K._weakTip = 1; U.toast('💥 Its glowing heart popped out! Hit it NOW: F, any shot, or lightning (1).'); }
     }
     // the entrance: a second's look at it, only while your hands are free; any mouse movement ends it
     const i = W.input, hands = i.f || i.b || i.l || i.r || i.jump || W.aiming || !foot || W.cine || W.showOff || (W.swinging && W.swinging()) || F.blocking || F.dying || W.player.climb || !W.player.grounded;
@@ -1293,7 +1293,7 @@ function attach(G, api) {
   W.onWallJump = function () {
     api.bump('walljumps'); mayhem('air');
     const n = save().counters.walljumps || 0;
-    if (n === 1) U.toast('🧗 Wall jump! Jump again every time you hit a wall in the air. Grab a roof edge to climb up.');
+    if (n === 1) U.tip('🧗 Wall jump! Jump again every time you hit a wall in the air. Grab a roof edge to climb up.');
     if (Math.random() < 0.25) { const p = P(); W.pop(p.x, p.y + 2.3, p.z, pick(['PARKOUR!', 'WALL KICK!', 'NINJA!']), '#b79cff', 0.8); }
   };
   W.onMantle = function () { const p = P(); W.pop(p.x, p.y + 2.2, p.z, pick(['UP WE GO!', 'ROOFTOP!', 'CLIMB!']), '#b79cff', 0.8); api.bump('mantles'); };

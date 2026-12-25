@@ -100,7 +100,7 @@ function attach(G, api) {
     return Object.keys(s.owned || {}).filter(id => s.owned[id] && D.ITEMS[id] && D.ITEMS[id].type === 'gear' && isShooter(D.ITEMS[id].weapon)).sort((a, b) => D.ITEMS[a].p - D.ITEMS[b].p);
   }
   st();
-  const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.toast(text); G.dirty(); };
+  const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.tip(text, () => { delete a.tips[k]; }); G.dirty(); };
   const shell = U.canvas.parentElement;
   const sight = shell.querySelector('[data-sight]'), sightLbl = shell.querySelector('[data-sightlbl]');
 
@@ -194,16 +194,17 @@ function attach(G, api) {
     if (a.slot === 'gun') A.pickGun(k); else { if (a.slot === 'elem') a.elem = k; else a.tool = k; markSlot(); G.dirty(); }
     showPick(); api.bump('wheelpicks');
   });
-  A.select = function (k) {
+  A.select = function (k, quietly) {   // quietly: the game chose it, not you: no strip, no feed line
     if (!SECTIONS.includes(k) && !NAMES[k]) return;
     const a = st(), sec = secOf(k), again = SECTIONS.includes(k) && a.slot === k && pickT > 0;
     if (sec !== a.slot || !SECTIONS.includes(k)) A.useOff(false);
     if (again) { A.cycle(1); return; }   // the section's key again: its next thing
     a.slot = sec;
     if (!SECTIONS.includes(k)) { if (sec === 'elem') a.elem = k; else if (sec === 'tool') { if (!tools(a).includes(k)) return; a.tool = k; } }
-    markSlot(); showPick(); G.dirty();
+    markSlot(); if (!quietly) showPick(); G.dirty();
     const now = thing(a);
-    if (now === 'gun') { const gw = gunWeapon(); U.feed(gw ? gw.e : '🎯', gw ? gw.n + ' ready: hold the right mouse button, left click fires' : 'No shooter yet: find one around town (🎯 on the map)'); }
+    if (quietly) { /* nothing to say */ }
+    else if (now === 'gun') { const gw = gunWeapon(); U.feed(gw ? gw.e : '🎯', gw ? gw.n + ' ready: hold the right mouse button, left click fires' : 'No shooter yet: find one around town (🎯 on the map)'); }
     else U.feed(nm(now).split(' ')[0], nm(now).slice(nm(now).indexOf(' ') + 1) + ' ready: hold the right mouse button, middle click (or R) uses it');
     syncGun();
     tip('sections', '🎯 Three sections: 1 elements, 2 distance weapons, 3 tools. Quicker: hold the MIDDLE mouse button (or R) and drag right for weapons, left for elements and tools. Hold RIGHT to focus: LEFT click fires, MIDDLE click uses the element or tool.');

@@ -194,6 +194,9 @@ window.__heroOut = []; window.__heroDone = false;
     s.settings.hype = 'max';
     sim(30 * 26);  // let any streak and main character mode run out, and the party at the outpost end
     const away = W.randomWalkSpot(pp.x, pp.z, 150, 260) || { x: pp.x + 150, z: pp.z }; W.teleport(away.x, away.z); sim(60);
+    // the director counts real seconds, sim() doesn't: let the words, the ticker and the fight before this end first
+    const still = async () => { const t = U.words.test; U.clearBanners(); for (let i = 0; i < 100 && (t.cur.word || t.cur.banner || document.querySelector('.cft-tk') || U.words.level()); i++) await sleep(100); };
+    await still();
     H.event('kill', { m: {} }); H.event('kill', { m: {} });
     await sleep(60);
     ok([...document.querySelectorAll('.cft-hw b')].some(b => /DOUBLE BONK/.test(b.textContent)), 'two quick bonks: DOUBLE BONK! across the screen');
@@ -201,6 +204,22 @@ window.__heroOut = []; window.__heroDone = false;
     await sleep(60);
     ok([...document.querySelectorAll('.cft-tk span')].some(x => x.textContent.includes(s.name)), 'compliments slide across the screen, by name ("' + ((document.querySelector('.cft-tk span') || {}).textContent || '') + '")');
     s.settings.hype = 'off'; const nw = document.querySelectorAll('.cft-hw').length; H.word('TEST', 'gold'); ok(document.querySelectorAll('.cft-hw').length === nw, 'Settings → hype Off: no words'); s.settings.hype = 'max';
+    // the director (cft-ui.js, 2026-12-25): in a fight one headline at a time, dangers first, late jokes dropped, tips wait, no repeats
+    { const wd = U.words, q = z => document.querySelectorAll(z), clear = still;
+      await clear();
+      const ms = [0, 1, 2, 3].map(i => F.spawnMonster('slime', pp.x + 5 + i, pp.z + 5, { hp: 1e5, atkMul: 0, event: 300 })), calm0 = G.state() === 'play';
+      await sleep(200);
+      ok(!calm0 || wd.level() === 2, 'four figments around you = a busy fight (' + wd.level() + ')');
+      H.word('JOKE ONE!', 'pink'); H.word('JOKE TWO!', 'pink'); U.banner('News', 'x', 'done'); U.banner('⚠️ Danger', 'x', 'fail'); H.word('JOKE THREE!', 'pink'); H.ticker('psst', 'Maya');
+      ok(q('.cft-hw').length + q('.cft-banner').length === 1 && /Danger/.test(q('.cft-banner')[0].textContent) && !q('.cft-tk').length, 'two jokes, news, a danger, a joke and a compliment at once: only the danger shows');
+      let undone = 0; U.tip('A tip in a fight', () => { undone++; }); ok(!/A tip in a fight/.test(document.querySelector('.cft-toast.show') ? document.querySelector('.cft-toast').textContent : ''), 'no tip in the first seconds of a fight');
+      U.toast('You need $5.'); ok(/You need/.test(document.querySelector('.cft-toast.show').textContent), 'an answer to a key press shows at once');
+      let back = false; for (let i = 0; i < 60 && !back; i++) { await sleep(100); back = [...q('.cft-banner')].some(b => /News/.test(b.textContent)); } ok(back, 'the news comes after the danger, the jokes do not');
+      const flying = () => W.scene.children.filter(o => o.isSprite && o.renderOrder === 20).length, n0 = flying();
+      for (let i = 0; i < 5; i++) W.pop(pp.x, pp.y + 2.4, pp.z, 'RESISTS', '#ffffff', 0.7); const n1 = flying() - n0;
+      for (const t of ['ONE!', 'TWO!', 'THREE!', 'FOUR!']) W.pop(pp.x, pp.y + 2.4, pp.z, t, '#ffffff', 0.7); const n2 = flying() - n0;
+      ok(n1 <= 1 && n2 <= 2, 'the same comic word five times = ' + n1 + ', five different ones at once = ' + n2);
+      for (const m of ms) F.removeMonster(m, true); wd.test.tips.length = 0; await clear(); }
     const cp0 = c('compliments');
     for (let i = 0; i < 12 && c('compliments') === cp0; i++) { // stand near someone first
       const ped = W.life.peds.filter(q => !q.ctl).sort((a, b) => Math.hypot(a.obj.position.x - pp.x, a.obj.position.z - pp.z) - Math.hypot(b.obj.position.x - pp.x, b.obj.position.z - pp.z))[0];

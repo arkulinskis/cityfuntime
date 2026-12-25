@@ -21,6 +21,216 @@ const dyeOn = c => c.dyeM != null ? c.dyeM : c.dye === -1 ? -1 : -2;
 const STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
 const toHex = n => '#' + ('000000' + (n >>> 0).toString(16)).slice(-6);
 
+// ================================================================== the director: every short-lived word on screen goes through here
+// (2026-12-25, toxic round 1: "RESISTS, CAN'T TOUCH THIS, SLAP and COMBO x3 print on top of each other"). The numbers: D.TUNE.words.
+// Callers keep using U.banner, U.toast, U.tip, U.feed, W.pop and G.hero.word / .ticker; this decides what shows, where and when:
+//   headline  big words (top middle) + banners (bottom left): one of each, in a fight one in all. A danger shows at once, news
+//             waits its turn, a joke shows only when the place is free (it is never kept for later).
+//   note      toast = an answer to you or a warning: at once. tip = something to learn: waits for a quiet moment.
+//   ticker    one compliment at a time, none in a busy fight.
+//   world     W.pop: two words and two numbers near you, the same word once, never on your body or on each other (place).
+function director(G, U, shell) {
+  const T = G.D.TUNE.words, $ = q => shell.querySelector(q), now = () => performance.now() / 1000;
+  const S = { fight: 0, since: -99 };
+  const DANGER = 3, NEWS = 2, JOKE = 1;
+
+  // ---- how busy is it? 0 calm, 1 a fight, 2 a busy one. A fight lasts until nobody has been near for T.calm seconds.
+  let seenT = -99, busyT = -99, readT = -99, stormy = false;
+  function read() {
+    const t = now(), F = G.fun, W = G.W;
+    if (t - readT < 0.15) return S.fight;
+    readT = t;
+    if (!F || !W || G.state() !== 'play') return (S.fight = 0);
+    const p = W.player.pos, aggro = G.D.TUNE.monsters.aggro; let n = 0;
+    for (const m of F.monsters) if (!m.dead) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < T.near && d < (m.aggro || aggro) + 3) n++; }
+    const mega = !!G.camp && G.camp.megas.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.megaNear);
+    const storm = !!G.camp && G.camp.inIntro() && !G.camp.calmBefore();
+    if (n || mega || storm) { if (t - seenT > T.calm || (storm && !stormy)) S.since = t; seenT = t; }   // the hurricane is a new fight
+    stormy = storm;
+    if (n >= T.busy || mega) busyT = t;
+    return (S.fight = t - busyT < T.calm ? 2 : t - seenT < T.calm ? 1 : 0);
+  }
+  S.level = read;
+
+  // ---- headlines
+  const cur = { word: null, banner: null }, queue = [];
+  const inWay = it => (read() ? [cur.word, cur.banner] : [cur[it.type]]).filter(Boolean);
+  function take(c) { clearTimeout(c.timer); if (c.el) c.el.remove(); if (cur[c.type] === c) cur[c.type] = null; }
+  function headline(it) {
+    it.at = now();
+    const way = inWay(it);
+    if (way.length && it.pri === JOKE) { if (way.some(c => c.pri > JOKE || it.at - c.shown < T.jokeMin)) return; }
+    else if (way.length && it.pri === NEWS && way.some(c => c.pri > JOKE)) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS), 1); return; }
+    for (const c of way) { take(c); if (c.pri > JOKE && it.at - c.shown < 1) queue.unshift(c); }   // cut short before anybody could read it: again later
+    show(it);
+  }
+  function show(it) {
+    cur[it.type] = it; it.shown = now();
+    const el = it.el = it.build(); if (!el) { cur[it.type] = null; return; }
+    it.timer = setTimeout(() => {
+      if (it.type === 'banner') el.classList.add('out');   // leaves fast (150 ms), and the next one only enters once this one is gone
+      it.timer = setTimeout(() => { take(it); next(); }, it.type === 'banner' ? 160 : 0);
+    }, it.type === 'banner' && queue.length > 2 ? 1700 : it.ms);   // a queue moves faster
+  }
+  function next() {
+    const t = now();
+    for (let i = queue.length - 1; i >= 0; i--) if (t - queue[i].at > queue[i].keep) queue.splice(i, 1);
+    for (const pri of [DANGER, NEWS]) for (let i = 0; i < queue.length; i++) if (queue[i].pri === pri && !inWay(queue[i]).length) { show(queue.splice(i, 1)[0]); return next(); }
+  }
+  S.clear = () => { queue.length = 0; };
+
+  S.banner = function (title, sub, kind, color) {
+    const k = kind || '', box = $('[data-banners]'); if (!box) return;
+    const keep = /^(ach|level|loot|friend|done)/.test(k) ? 1e9 : k === 'fail' ? 6 : T.newsKeep;
+    headline({ type: 'banner', pri: k === 'fail' ? DANGER : NEWS, keep, ms: /^(done|level|loot|ach)/.test(k) ? 3600 : 3000, build() {
+      const el = document.createElement('div');
+      el.className = 'cft-banner ' + k;
+      el.innerHTML = '<b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '');
+      if (color) { el.style.setProperty('--boro', color.css || color); if (color.ink) el.style.setProperty('--boro-ink', color.ink); }  // borough banners wear the borough's colour
+      box.appendChild(el);
+      shell.style.setProperty('--bnh', el.offsetHeight + 'px');   // a toast sits above it
+      return el;
+    } });
+  };
+  // S.word(text, tone, a smaller line, big): big = news, a countdown = at once, anything else = a joke
+  let tilt = 0;
+  S.word = function (text, tone, sub, big) {
+    const box = $('[data-hype]'); if (!box) return;
+    const count = /^\d+!$/.test(text), pri = count || /^(ONE MINUTE LEFT|TIME)!$/.test(text) ? DANGER : big || /^\d+ LEFT!$/.test(text) ? NEWS : JOKE;
+    headline({ type: 'word', pri, keep: big ? T.wordKeep : 1.5, ms: count ? 980 : big ? 2300 : 1700, build() {
+      const el = document.createElement('div');
+      el.className = 'cft-hw ' + (tone || 'gold') + (big ? ' big' : '');
+      el.style.setProperty('--tilt', ((tilt++ % 2 ? 1 : -1) * (1 + Math.random() * 1.5)).toFixed(1) + 'deg');
+      el.innerHTML = '<b></b>' + (sub ? '<span></span>' : '');
+      const b = el.querySelector('b'); b.textContent = text;
+      if (sub) el.querySelector('span').textContent = sub;
+      box.appendChild(el);
+      const w = b.scrollWidth, room = box.clientWidth * 0.96;   // one line between the two corners, however long
+      if (w > room) b.style.fontSize = Math.max(0.5, room / w) * parseFloat(getComputedStyle(b).fontSize) + 'px';
+      return el;
+    } });
+  };
+
+  // ---- notes: answers at once, tips when there is time to read them
+  let note = null, tipT = -99; const tips = [];
+  const readMs = t => Math.max(3000, Math.min(6500, 1400 + t.length * 34));   // a long tip stays longer
+  function hideNote() { const el = $('[data-toast]'); if (el) el.classList.remove('show'); if (note) clearTimeout(note.timer); note = null; }
+  function setNote(n) {
+    const el = $('[data-toast]'); if (!el) return;
+    if (note) { clearTimeout(note.timer); if (note.tip && !n.tip && now() - note.at < note.ms / 2000) tips.unshift(note); }   // a tip you couldn't finish comes back
+    note = n; n.at = now(); el.textContent = n.text; el.classList.toggle('tip', !!n.tip); el.classList.add('show');
+    n.timer = setTimeout(hideNote, n.ms);
+  }
+  S.toast = text => setNote({ text: String(text), ms: Math.min(5000, readMs(String(text))) });
+  // undo: called when the tip was never shown, so it can come another time
+  S.tip = function (text, undo) { tips.push({ text, undo, tip: true, asked: now(), ms: readMs(text) }); while (tips.length > 3) drop(0); readT = -99; pump(); };   // a fresh look: the fight may have begun this very moment
+  const drop = i => { const t = tips.splice(i, 1)[0]; if (t && t.undo) t.undo(); };
+  function pump() {
+    const t = now(), f = read(), layer = $('[data-layer]');
+    for (let i = tips.length - 1; i >= 0; i--) if (t - tips[i].asked > T.tipKeep) drop(i);
+    if (!tips.length || note || cur.banner || queue.length || (layer && layer.children.length) || G.state() !== 'play') return;
+    if (f && (t - S.since < T.tipQuiet || t - tipT < T.tipGap)) return;
+    tipT = t; setNote(tips.shift());
+  }
+
+  // ---- the feed (top right): the same line twice counts up
+  S.feed = function (e, text) {
+    const box = $('[data-feed]'); if (!box) return;
+    const top = box.firstElementChild, key = e + '|' + text;
+    if (top && top.dataset.k === key && !top.classList.contains('out')) { const n = top.dataset.n = (+top.dataset.n || 1) + 1; let b = top.querySelector('b'); if (!b) top.appendChild(b = document.createElement('b')); b.textContent = '×' + n; return; }
+    const it = document.createElement('div');
+    it.className = 'cft-fi'; it.dataset.k = key;
+    it.innerHTML = '<span>' + esc(e) + '</span>' + esc(text);
+    box.prepend(it);
+    while (box.children.length > (read() ? 2 : 5)) box.lastChild.remove();
+    setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 160); }, 2600);
+  };
+
+  // ---- the ticker (top middle): one compliment at a time, a joke by nature
+  S.ticker = function (text, who, e) {
+    const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1) return;
+    const el = document.createElement('div');
+    el.className = 'cft-tk';
+    el.innerHTML = '<i></i><p><b></b> <span></span></p>';
+    el.querySelector('i').textContent = e || '💬';
+    el.querySelector('b').textContent = who ? who + ':' : '';
+    el.querySelector('span').textContent = text;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  };
+
+  let flashT = -99;
+  S.flash = function () {
+    const f = $('[data-flash]'), t = now(); if (!f || t - flashT < T.flashGap) return;
+    flashT = t; f.style.setProperty('--fl', Math.min(0.6, T.flash)); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  };
+
+  // ---- comic words in the world. gate: may this one appear? list = the words flying now (cft-world fx entries)
+  const said = new Map(), MUST = /⚠️|DODGE!|STOMP|RED LIGHT|PARRY|GUARD BREAK|WEAK SPOT|RELOADED|AMMO|SHOOTER|NO WALL/;
+  let side = 1;
+  function gate(list, x, y, z, text) {
+    const t = now(), p = G.W.player.pos, near = Math.hypot(x - p.x, z - p.z) < T.near, num = /^[-+]?\d+$/.test(text), must = MUST.test(text);
+    if (!num && t - (said.get(text) || -99) < T.again) return null;   // "RESISTS" once, not five times
+    const rivals = list.filter(f => f.dir.near === near && f.dir.num === num && f.t < f.life), max = near ? (num ? T.nums : T.words) : T.far;
+    if (rivals.length >= max) {   // the oldest makes room once it has been read; otherwise the new one is dropped
+      const old = rivals.filter(f => must || (!f.dir.must && f.t > f.life * 0.4)).sort((a, b) => b.t - a.t)[0];
+      if (!old) return null;
+      old.life = old.t;
+    }
+    if (!num) { said.set(text, t); if (said.size > 60) said.clear(); }
+    return { near, num, must, side: (side = -side), at: 0 };
+  }
+  // place: every frame, in interface pixels: not taller or wider than T allows, beside your body and beside each other
+  const RT = new window.THREE.Vector3(), UP = new window.THREE.Vector3(), FW = new window.THREE.Vector3(), V = new window.THREE.Vector3();
+  let laneB = 0;
+  const hit = (a, b) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
+  function place(list) {
+    if (!list.length) return;
+    const W = G.W, cam = W.camera, p = W.player.pos;
+    cam.matrixWorld.extractBasis(RT, UP, FW);
+    const tan = Math.tan(cam.fov * Math.PI / 360), taken = [];
+    const foot = W.project(p.x, p.y, p.z), head = W.project(p.x, p.y + 1.9, p.z);
+    const body = foot.behind ? null : { x: head.x, y: (foot.y + head.y) / 2, h: Math.abs(foot.y - head.y) / 2 + 4, w: Math.abs(foot.y - head.y) * 0.2 + 6 };
+    if (laneB) taken.push({ x: foot.w / 2, y: laneB / 2, w: foot.w * 0.24, h: laneB / 2 });
+    for (const f of list) {
+      const o = f.sp.position, q = W.project(o.x, o.y, o.z); if (q.behind) continue;
+      const deep = Math.max(0.3, -V.copy(o).sub(cam.position).dot(FW)), px = q.h / (2 * tan * deep);   // interface pixels per metre there
+      const k = Math.min(1, (f.dir.num ? T.numPx : T.wordPx) / (f.h * px), T.wordWide * q.w / (f.w * px));
+      f.sp.scale.multiplyScalar(k);
+      const r = { x: q.x, y: q.y, w: f.w * px * k / 2, h: f.h * px * k * 0.4 };
+      const bx = body ? body.w + r.w + 4 : 0, s = f.dir.side, top = body ? body.y - body.h : 0;
+      const spots = !body || !f.dir.near ? [[q.x, q.y], [q.x, q.y - r.h * 2.2], [q.x, q.y + r.h * 2.2]]
+        : [[q.x, q.y], [q.x, Math.min(q.y, top - r.h - 2)], [body.x + s * bx, top + r.h], [body.x - s * bx, top + r.h], [body.x + s * bx, top + r.h * 3.4], [body.x - s * bx, top + r.h * 3.4], [body.x + s * bx, top + r.h * 6], [body.x - s * bx, top + r.h * 6]];
+      const free = i => { r.x = spots[i][0]; r.y = spots[i][1]; return r.y > r.h && !(body && hit(r, body)) && !taken.some(b => hit(r, b)); };
+      let i = f.dir.at < spots.length && free(f.dir.at) ? f.dir.at : spots.findIndex((_, j) => free(j));   // stay where you are while it is free
+      if (i < 0) { f.sp.material.opacity = 0; continue; }   // nowhere to go: rather nothing than soup
+      f.dir.at = i; r.x = spots[i][0]; r.y = spots[i][1]; taken.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+      o.addScaledVector(RT, (r.x - q.x) / px).addScaledVector(UP, (q.y - r.y) / px);
+    }
+  }
+
+  // the slow tick: tips, the bottom-left stack, where the headline ends, and the "Click to look around" label
+  const mouse = document.createElement('div'); mouse.className = 'cft-mouse'; mouse.hidden = true; mouse.textContent = '🖱️ Click to look around';
+  shell.insertBefore(mouse, $('[data-layer]'));
+  const fine = !shell.classList.contains('touch') && !matchMedia('(pointer: coarse)').matches;
+  let freeT = 0;
+  function tick() {
+    const W = G.W; if (!W || !shell.isConnected) return;
+    if (!W.popGate) { W.popGate = gate; W.placeWords = place; }
+    pump(); if (queue.length) next();
+    const tm = $('[data-timer]'); shell.style.setProperty('--tmh', tm && !tm.hidden ? tm.offsetHeight + 10 + 'px' : '0px');
+    laneB = cur.word && cur.word.el ? cur.word.el.offsetTop + cur.word.el.parentElement.offsetTop + cur.word.el.offsetHeight + 4 : 0;
+    const free = fine && G.state() === 'play' && !U.menuOpen() && !W.isLocked() && !W.cine && !G.rt.busy && W.wantLock !== false && W.lockSupported;
+    freeT = free ? freeT + 1 : 0;
+    if (mouse.hidden === freeT > 1) mouse.hidden = freeT <= 1;
+  }
+  const timer = setInterval(tick, 150);
+  S.mouseGone = () => { freeT = 0; mouse.hidden = true; };
+  S.destroy = () => { clearInterval(timer); hideNote(); queue.length = tips.length = 0; };
+  S.test = { cur, queue, tips, gate, note: () => note };
+  return S;
+}
+
 function create(G, root) {
   const D = G.D;
   const U = {};
@@ -146,9 +356,16 @@ function create(G, root) {
     const entry = { el, close: null, onEsc: o.onEsc };
     stack.push(entry);
     if (G.W) G.W.unlock();
-    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); leave(el); el.remove(); if (o.onclose) o.onclose(); };
+    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
     if (o.dismiss) el.addEventListener('mousedown', e => { if (e.target === el) entry.close(); });
     return entry;
+  }
+  // The mouse comes back by itself (2026-12-25): it was captured before the sheet opened, and the sheet was closed with its X, a
+  // choice or a key other than Escape (after Escape the browser wants a click first: the "Click to look around" label says so).
+  let hadMouse = false;
+  function backToMouse() {
+    if (!hadMouse) return;
+    setTimeout(() => { if (hadMouse && !stack.length && G.W && G.state() === 'play' && !G.rt.busy && !G.W.cine) G.W.lock(); }, 60);   // a dialog may be followed by the next one
   }
   U.closeAll = () => { while (stack.length) stack[stack.length - 1].close(); };
   // Closing (2026-12-15, the user: "fast ease-out on open and quick ease-in on close, animate transform and opacity...
@@ -178,6 +395,7 @@ function create(G, root) {
   }
   // for cft-cine.js: its own overlay (pauses the game like any dialog), "is it on top?", and the HUD fading out
   U.overlay = overlay;
+  U.menuOpen = () => stack.length > 0;
   U.isTop = entry => stack[stack.length - 1] === entry;
   U.cineMode = on => { if (on) shell.setAttribute('data-cine', ''); else shell.removeAttribute('data-cine'); };
 
@@ -223,50 +441,21 @@ function create(G, root) {
     return ov;
   };
   // the game lowered the graphics by itself: say so once, and show where to change it
-  U.gfxNudge = function () { U.toast('Running slowly? Switch a few effects off with ✨ by the map, or pick Smooth.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
+  U.gfxNudge = function () { U.tip('Running slowly? Switch a few effects off with ✨ by the map, or pick Smooth.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
 
   // ------------------------------------------------------------------ small notices
-  let toastT = 0;
-  U.toast = function (text) {
-    const el = $('[data-toast]');
-    if (!el) return;
-    el.textContent = text; el.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3000);
-  };
-  U.feed = function (e, text) {
-    const box = $('[data-feed]');
-    if (!box) return;
-    const it = document.createElement('div');
-    it.className = 'cft-fi';
-    it.innerHTML = '<span>' + esc(e) + '</span>' + esc(text);
-    box.prepend(it);
-    while (box.children.length > 5) box.lastChild.remove();
-    setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 160); }, 2600);
-  };
-  const bannerQ = [];
-  let bannerBusy = false;
-  U.clearBanners = () => { bannerQ.length = 0; };  // tests: start from an empty queue
+  // All of them go through the director (top of this file): it decides what shows, where and when.
+  const words = U.words = director(G, U, shell);
+  U.toast = text => words.toast(text);             // an answer or a warning: at once
+  U.tip = (text, undo) => words.tip(text, undo);   // something to learn: when it is quiet; undo() if it never got shown
+  U.feed = (e, text) => words.feed(e, text);
+  U.clearBanners = () => words.clear();            // tests: start from an empty queue
   // the fever dream (G.dreaming, 2026-11-27): no achievement, level, borough, discovery or "done" banners while it runs
   const DREAM_QUIET = { ach: 1, level: 1, boro: 1, done: 1 };
   U.banner = function (title, sub, kind, color) {
     if (G.dreaming && G.dreaming() && (DREAM_QUIET[kind] || /Discovered/.test(title || ''))) return;
-    bannerQ.push({ title, sub, kind, color }); if (!bannerBusy) nextBanner();
+    words.banner(title, sub, kind, color);
   };
-  function nextBanner() {
-    const b = bannerQ.shift();
-    if (!b) { bannerBusy = false; return; }
-    bannerBusy = true;
-    const el = document.createElement('div');
-    el.className = 'cft-banner ' + (b.kind || '');
-    el.innerHTML = '<b>' + esc(b.title) + '</b>' + (b.sub ? '<span>' + esc(b.sub) + '</span>' : '');
-    if (b.color) { el.style.setProperty('--boro', b.color.css || b.color); if (b.color.ink) el.style.setProperty('--boro-ink', b.color.ink); }  // borough banners wear the borough's colour
-    const box = $('[data-banners]');
-    if (!box) { bannerQ.length = 0; bannerBusy = false; return; }   // the game was torn down while banners were queued
-    box.appendChild(el);
-    const long = b.kind === 'done' || b.kind === 'level' || /^(loot|ach)/.test(b.kind || '');
-    // leaves fast (150 ms, accelerating), and the next one only enters once this one is gone: one at a time, no overlap
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); nextBanner(); }, 160); }, bannerQ.length > 2 ? 1700 : long ? 3600 : 3000);  // a queue moves faster
-  }
   U.prompt = function (text) {
     const b = $('[data-act]');
     if (!text) { b.hidden = true; return; }
@@ -295,7 +484,7 @@ function create(G, root) {
     el.hidden = false; el.className = 'cft-foe ' + (o.rank || '');
     setText('foe', '[data-foename]', o.name + ' · level ' + o.lvl); $('[data-foebar]').style.setProperty('--p', Math.max(0, Math.min(1, (o.pct * 100) / 100)));
   };
-  U.flash = function () { const f = $('[data-flash]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
+  U.flash = () => words.flash();
   U.fade = async function (fn, text) {
     const o = overlay('<div class="cft-fadetext">' + esc(text || '') + '</div>', 'cft-fade');
     await new Promise(r => setTimeout(r, 900));
@@ -1120,7 +1309,7 @@ function create(G, root) {
       if (e.code === 'Escape' || (e.code === 'Tab' && stack[stack.length - 1].el.classList.contains('cft-phone-wrap')) || (e.code === 'KeyI' && stack[stack.length - 1].el.classList.contains('cft-wardwrap')) || (e.code === 'KeyM' && stack[stack.length - 1].el.classList.contains('cft-fmap-wrap'))) {
         const top = stack[stack.length - 1];
         if (top.el.classList.contains('cft-dlg-wrap') || top.el.classList.contains('cft-fade') || top.el.classList.contains('cft-cine-wrap')) return;
-        e.preventDefault(); top.close();
+        e.preventDefault(); if (e.code === 'Escape') hadMouse = false; top.close();
       }
       return;
     }
@@ -1196,7 +1385,8 @@ function create(G, root) {
   $('[data-colour]').addEventListener('click', () => U.phone('colour'));
   $('[data-jump]').addEventListener('touchstart', e => { if (G.W) { G.W.input.jump = true; G.W.input.hold = true; } e.preventDefault(); }, { passive: false });
   for (const ev of ['touchend', 'touchcancel']) $('[data-jump]').addEventListener(ev, () => { if (G.W) G.W.input.hold = false; });  // held: jetpack thrust, gliding
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { hadMouse = true; words.mouseGone(); if (stack.length && G.W) G.W.unlock(); }   // a sheet opened while the browser was still capturing
+    if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; });
 
   // ------------------------------------------------------------------ the phone
   const APPS = [
@@ -1852,6 +2042,7 @@ function create(G, root) {
   U.init = function () { sizeMinimap(); setTimeout(() => U.onReady && U.onReady(), 0); };
   U.applySettings = function () { const s = save(); U.fit(); if (s && s.settings.mapSize) $('[data-mmwrap]').dataset.size = s.settings.mapSize; requestAnimationFrame(sizeMinimap); };
   U.destroy = function () {
+    words.destroy();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', unblock);

@@ -645,7 +645,7 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-spin { font-size: 4rem; animation: cft-bounce 1.2s ease-in-out infinite; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 @keyframes cft-bounce { 50% { transform: translateY(-14px) rotate(-6deg); } }
 .cft-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; }
-.cft-flash.go { animation: cft-flash .5s; } @keyframes cft-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.cft-flash.go { animation: cft-flash .4s; } @keyframes cft-flash { 0% { opacity: var(--fl, .35); } 100% { opacity: 0; } }
 .cft-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 25; width: 100%; height: 100%; }
 .cft-help { width: min(520px, 100%); }
 .cft-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 6px 0 14px; font-weight: 600; font-size: .92rem; }
@@ -1436,7 +1436,7 @@ anvil-dropzone { display: contents; }
 .cft-tr { overflow: hidden; padding: 0 4px 6px 0; }   /* the feed and bars never spill into the middle row */
 .cft-mrow:nth-child(n+3), .cft-mrow.more { display: none; }
 :where(.eh900) .cft-mrow:nth-child(n+2) { display: none; }
-:where(.eh780) .cft-mlist { display: none; } :where(.eh780) .cft-qtext span { -webkit-line-clamp: 1; }
+:where(.eh780) .cft-mlist { display: none; }
 .cft-feed > :nth-child(n+4) { display: none; }
 .cft:has([data-size="s"]) { --mm-out: 140px; } .cft:has([data-size="l"]) { --mm-out: 280px; }
 .cft-hype { top: 9%; }
@@ -1865,3 +1865,25 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @media (max-width: 720px) { body:has(.cft-snailchip:not([hidden])) .cft-ticker { top: max(34%, 256px); }
   .cft-snailchip { font-size: .72rem; padding: 3px 9px; } .cft-snailedge { box-shadow: inset 0 0 60px 14px rgba(150, 50, 110, .75); } }
 @media (prefers-reduced-motion: reduce) { .cft-snailchip[data-lvl="3"] { animation: none; } }
+
+/* ---- the director (cft-ui.js, 2026-12-25, toxic round 1): every short-lived word has its own lane, between the corners and above
+   your head: ticker, then ONE headline; banner, then a toast or tip above it, bottom left (above a running timer) ---- */
+.cft-tk { left: 50%; top: 0; width: max-content; max-width: 100%; white-space: normal; border-radius: 18px; animation: cft-tk 5s var(--ease-out) both; }
+.cft-tk p { margin: 0; line-height: 1.2; }
+@keyframes cft-tk { 0% { opacity: 0; transform: translateX(calc(-50% + 90px)); } 7% { opacity: 1; transform: translateX(-50%); } 93% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(calc(-50% - 60px)); } }
+.cft-hw b { white-space: nowrap; }
+.cft-toast.tip { font-weight: 600; font-size: .92rem; line-height: 1.35; }
+.cft-fi b { margin-left: 2px; color: #6b4eff; }
+.cft-banners, .cft-toast { margin-bottom: var(--tmh, 0px); }
+.cft-mouse { position: absolute; left: 50%; bottom: 142px; transform: translateX(-50%); z-index: 4; pointer-events: none; white-space: nowrap; background: rgba(31, 26, 61, .88); color: #fff; border: 2px solid #ffc21f; border-radius: 999px; padding: 7px 16px; font: 700 .95rem/1.2 var(--font-body); animation: cft-in var(--dur-base) var(--ease-out); }
+.cft-mouse[hidden] { display: none; }
+@media (min-width: 721px) {
+  .cft-hype { top: 70px; width: min(760px, 100 * var(--vw) - min(300px, 32 * var(--vw)) - min(340px, 30 * var(--vw)) - 56px); left: calc(50% + (min(300px, 32 * var(--vw)) - min(340px, 30 * var(--vw))) / 2); }
+}
+.cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(24px + var(--bnh, 88px)); }
+@media (max-width: 720px) { .cft-hype { top: calc(29% + 56px); } .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(34px + var(--bnh, 88px)); } }
+@media (max-height: 500px) and (orientation: landscape) {   /* a phone on its side: the toast beside the banner, not on top of your card */
+  .cft-hype { top: 66px; }
+  .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { left: 326px; bottom: 12px; max-width: 210px; }
+}
+@media (prefers-reduced-motion: reduce) { .cft-tk { animation: cft-fade 5s ease both; transform: translateX(-50%); } }

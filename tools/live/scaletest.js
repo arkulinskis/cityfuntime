@@ -44,6 +44,23 @@ window.__scaleTest = (() => {
     G.rt.pinGoal = null; s.track = track; G.rt.goal = G.currentGoal();
   });
 
+  // the director's lanes (cft-ui.js, 2026-12-25): ticker, headline, banner, toast and the timer never lie on each other or on your card
+  T.lanes = list(async ok => {
+    quiet(); const wd = U.words, box = $('[data-hype]'); if (!box) return ok(false, 'no headline lane');
+    for (let i = 0; i < 80 && (wd.test.cur.word || wd.test.cur.banner || wd.test.note() || $('.cft-tk') || wd.level()); i++) await sleep(150);
+    U.timer('12 in the line · best 15', 42);
+    G.hero.ticker('Because you have got "fine" written all over you, and I mean every single bit of you.', 'Jamie', '💬'); G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find the ❓ on the minimap · snap it with E', true);
+    U.banner('🌀 HURRICANE OF NONSENSE', 'Everything is chasing you. Good news: you can\'t die. Survive three minutes of total chaos!', 'fail'); U.toast('🎯 Three sections: 1 elements, 2 distance weapons, 3 tools.');
+    await sleep(700);
+    const parts = { ticker: '.cft-tk', headline: '.cft-hw b', line: '.cft-hw span', banner: '.cft-banner', toast: '.cft-toast.show', timer: '[data-timer]', card: '.cft-me', quest: '.cft-quest', map: '[data-mmwrap]' }, r = {}, bad = [];
+    for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (!(phone() && k === 'ticker')) bad.push('no ' + k); }
+    const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (a !== 'headline' || b !== 'line') if (A.left < B.right - 8 && B.left < A.right - 8 && A.top < B.bottom - 8 && B.top < A.bottom - 8) bad.push(a + ' on ' + b); }));
+    for (const k of ks) if (!inside(r[k])) bad.push(k + ' cut off');
+    ok(!bad.length, 'ticker, headline, banner, toast and timer have a lane each ' + bad.join(', '));
+    ok(phone() || r.line && r.line.bottom < innerHeight * 0.36, 'the headline stays in the upper third (ends at ' + (r.line ? (r.line.bottom / innerHeight * 100).toFixed(0) : '?') + '%)');
+    U.timer(null); quiet();
+  });
+
   // the full map: a real click (the driver's mouse) 14% right of and 11% above the middle drops a marker exactly there
   let spot = null;
   T.mapOpen = list(async ok => {

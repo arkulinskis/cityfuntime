@@ -824,7 +824,7 @@ function attach(G, api) {
       U.banner('📸 New in the Dex: ' + d.e + ' ' + d.n, d.line || pick(d.say), rar === 'legendary' ? 'level' : 'done');
       C.aura(rar === 'legendary' ? CH.AURA.legendary : CH.AURA.photo);
       if (rar === 'legendary') { U.confetti(); G.log('Photographed the ' + d.n, '👑'); }
-    } else { G.addMoney(3, 'for another photo of ' + d.n); }
+    } else { G.addMoney(3, 'for another photo of ' + d.n.replace(/^A(?= )/, 'a')); }
     C.add('photo');
     W.burst(c.x, c.obj.position.y + 1.2, c.z, '📸', 3, { spread: 1, up: 2, size: 0.6 });
     // a real photo (2026-11-19, the user: "is there a gallery? how am I collecting something?"): the first snap of each
@@ -1190,7 +1190,7 @@ function attach(G, api) {
     if (C.ev && C.ev.id === 'sixseven' && !C.ev.joined) return { t: '🖐️ Do the six-seven', fn: join67 };
     const best = snapTarget(p);
     if (best && C.rot.includes(best)) return { t: '📸 Snap the ' + (st().dex[best.d.id] ? best.d.n : '??? (new for your Dex!)'), fn: () => snap(best) };
-    if (best) return { t: '📸 Snap the ' + best.d.n.toLowerCase().replace(/^a cow\? here\?$/, 'cow (?)') + (st().dex[best.d.id] ? '' : ' (new for your Dex!)'), fn: () => snap(best) };
+    if (best) return { t: '📸 Snap the ' + best.d.n.toLowerCase().replace(/^a cow\? here\?$/, 'cow (?)').replace(/^(an?|the) /, '') + (st().dex[best.d.id] ? '' : ' (new for your Dex!)'), fn: () => snap(best) };
     const potty = W.propNear && W.propNear(p.x, p.z, 2.2, { kind: 'potty' });
     if (potty && onFoot() && hideT <= 0) return { t: '🚽 Hide in the porta-potty', fn: () => hide(potty) };
     return null;

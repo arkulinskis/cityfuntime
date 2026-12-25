@@ -90,7 +90,7 @@ Use `python -I tools/where.py --toc theme/assets/cft-ui.js` for exact current ra
 | 7-20 | constants | `PLACES` (6 preset neighbourhoods), `SKIN`, `HAIR`, `SHIRT` palettes, `STYLES` (9 hair styles), `hexN`, `toHex` |
 | 22-103 | `create` + DOM template | The `.cft` shell: `.cft-hud` with `.cft-tl` (you card `.cft-me`, vitals `[data-meters]`, missions `.cft-missions`), `.cft-tr` (`.cft-tc` clock/borough/street/colour chip, `[data-boss]`, `[data-foe]`, `[data-feed]`), `.cft-bl` (`[data-timer]`, minimap `[data-mmwrap]`), `.cft-br` (`[data-act]`, `.cft-hotbar` slots `[data-bonk]` + `[data-pw=water/volt/foam/web/gun]` + `[data-quaff]`, `.cft-btns` block/ride/phone/jump). Then `[data-sight]`, `.cft-joy`, `[data-banners]`, `[data-toast]`, `[data-layer]`, `[data-loading]`, flash, hurt, confetti. Adds class `touch` on coarse pointers |
 | 105-126 | overlays | `stack`, `overlay(html, cls, o)`, `U.isOpen`, `U.closeAll`, `U.overlay`, `U.isTop`, `U.cineMode`. Opening an overlay calls `G.W.unlock()` (releases pointer lock) |
-| 128-239 | small notices | `U.toast`, `U.feed`, banner queue (`bannerQ`, `nextBanner`), `U.prompt`, `U.timer`, `U.loading`, `U.hurt`, `U.foe`, `U.flash`, `U.fade`, `U.countdown`, `U.progress`, `U.confetti` + `confStep` |
+| 128-239 | small notices | `U.toast`, `U.tip`, `U.feed`, `U.banner` (all through `director`), `U.prompt`, `U.timer`, `U.loading`, `U.hurt`, `U.foe`, `U.flash`, `U.fade`, `U.countdown`, `U.progress`, `U.confetti` + `confStep` |
 | 241-355 | dialogue | `speakerOf(line, who)`, `portrait(e)`, `U.dialog`, `U.choose`, `U.confirm`, `U.ask` |
 | 357-447 | minigames | `U.dance` (`nextBeat`, `judge`, `loop`, `end`, `key`), `U.quiz` (`show`, `pickAns`, `end`, `key`) |
 | 449-516 | help + start screen | `U.help`, `U.startScreen` |
@@ -158,8 +158,8 @@ Home screen badges (`homeScreen`, ~894): quests (active + open), people (friends
 | Variable | Meaning |
 |---|---|
 | `stack` | Overlay entries, top = last. Drives `U.isOpen`, key routing, `U.isTop` |
-| `bannerQ`, `bannerBusy` | Banner queue; a queue longer than 2 moves faster (1.7 s each) |
-| `toastT` | Toast hide timer |
+| `words` (`U.words`) | The `director`: headline queue, tips, ticker, comic words. A queue longer than 2 moves faster (1.7 s each) |
+| `hadMouse` | The mouse was captured before a sheet opened: `backToMouse` takes it again (not after Escape) |
 | `conf` | Confetti particles |
 | `last` | `setText` cache (key -> last text) so the HUD only touches the DOM on change |
 | `mmRadius`, `hudT`, `mmT` | Minimap radius (150/380/70 m), slow-HUD timer (0.3 s), minimap redraw timer (0.04 s desktop, 0.1 s touch) |
@@ -293,3 +293,17 @@ Rules for new interface code:
 5. New elements go inside the shell (`U.canvas.parentElement`), never in `document.body`.
 
 Tests: `--scale` (scaletest.js at seven window sizes), pictures: `--scaleshots`.
+
+## The director (2026-12-25, toxic round 1)
+
+`director(G, U, shell)` at the top of cft-ui.js decides what short-lived words show; numbers in `D.TUNE.words`.
+
+- **How busy** (`U.words.level()`): 0 calm, 1 a fight, 2 a busy one (3 figments after you, or a MEGA).
+- **Headlines**: `U.banner` and `G.hero.word`. Calm: one of each. In a fight: one in all. Banner kind `fail` and countdowns = danger, at once;
+  other banners and `big` words = news, they wait; other words = jokes, dropped when there is no room.
+- **`U.toast`** = an answer to a key press or a warning: at once. **`U.tip(text, undo)`** = something to learn: never in the first 10 s of a
+  fight; `undo` runs when it was never shown (take the "seen" mark back). New one-time explanations must use `U.tip`.
+- **Ticker**: one at a time, silent in a busy fight. **Feed**: the same line twice becomes ×2. **`U.flash`**: capped.
+- **`W.pop`** asks `gate` (two words + two numbers near you, no repeats) and `place` keeps them off your body, off the headline and apart.
+- **Mouse label**: `.cft-mouse`, only on a mouse device while you play with nothing open and the mouse free.
+- Measure: paste `tools/live/wordcount.js`, `__words.start()`, fight, `__words.report()`.

@@ -61,7 +61,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Outposts (Tom Hearton's, groceries) | "pack too big", "no free coffee", "sign wrong" | cft-hero `outpostTick` `spawnPack` `H.outpostKill` `liberate` `H.placeGate` `H.signInfo` `H.markers` | `D.TUNE.outposts`, `D.OUTPOSTS` | --hero |
 | Tim Hortons name | "I saw Tim Hortons" | cft-game `startWorld` (`W.placeFix`), cft-content `D.HEARTON_RE` `D.shopName` | | --hero |
 | Real shop names nudged (about 2 letters, legal) | "name too changed", "real brand still readable", "a park got renamed" | cft-content `D.nudgeName` `D.NUDGE_KEEP`, cft-game `W.placeFix` | | --hero |
-| Hype words, ticker | "words too big / cover the screen", "ticker overlaps" | cft-hero `H.word` `H.ticker`, CSS `.cft-hw` `.cft-tk` in app.css | | --heroshots |
+| Words on screen: headlines, banners, toasts, tips, ticker, feed, comic words, white flash | "words cover the fight", "words on top of each other", "tip came too late / too often", "flash too bright" | cft-ui `director` (top of the file; `headline` `pump` `gate` `place`), callers: `H.word` `H.ticker` `W.pop`; CSS "the director" at the end of app.css | `D.TUNE.words` | --hero, --scale; tools/live/wordcount.js measures it |
+| Mouse not captured after a menu, "Click to look around" | "camera doesn't move", "have to click again" | cft-ui `backToMouse` `hadMouse`, the label in `director` (`tick`), `.cft-mouse` | | |
 | Compliments, flirts, fans, gifts | "too often", "line is weird" | cft-hero `compliment` `startFan` `updateFan` `giveGift` `H.tick` | `D.TUNE.hype`, lines in `D.HYPE` | --hero |
 | Swagger, main character mode | "fills too fast", "mode too short" | cft-hero `swag` `mainMode` `H.event` | `D.TUNE.hype.swag`, `mainSecs` | --hero |
 | Mission letters, pointers | "pointer covers HUD", "letter wrong" | cft-hero `updateBlips3D` `updatePointers` `letterOf`, CSS `.cft-blip` | | --heroshots |
