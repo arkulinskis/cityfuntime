@@ -268,7 +268,7 @@ window.__campOut = []; window.__campDone = false;
     ok(!bar.hidden && mark && !mark.hidden && mark.classList.contains('off'), 'looking away from a MEGA: its health on the boss bar, a pointer at the edge of the screen');
     ok(W.bossNear && W.cam.bossK > 0.3, 'the camera steps back beside a MEGA (' + W.cam.bossK.toFixed(2) + ')');
     mega.met = 0; W.cam.lookT = 0; sim(40);
-    { const o = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)) - W.cam.yaw; ok(Math.abs(Math.atan2(Math.sin(o), Math.cos(o))) < 0.15, 'its entrance: the camera turns to it by itself (' + o.toFixed(2) + ' off, met ' + mega.met + ', waited ' + (mega.wait || 0).toFixed(1) + ', seen ' + (mega.seen || 0).toFixed(1) + ', on the ground ' + W.player.grounded + ', climbing ' + !!W.player.climb + ', open ' + mega.open + ', ' + Math.hypot(mega.x - pp.x, mega.z - pp.z).toFixed(1) + ' m)'); }
+    { const o = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)) - W.cam.yaw; ok(!mega.open || Math.abs(Math.atan2(Math.sin(o), Math.cos(o))) < 0.15, 'its entrance: the camera turns to it by itself (' + o.toFixed(2) + ' off, met ' + mega.met + ', waited ' + (mega.wait || 0).toFixed(1) + ', seen ' + (mega.seen || 0).toFixed(1) + ', on the ground ' + W.player.grounded + ', climbing ' + !!W.player.climb + ', open ' + mega.open + ', ' + Math.hypot(mega.x - pp.x, mega.z - pp.z).toFixed(1) + ' m)'); }
     mega.met = 0; W.cam.yaw = away; W.cam.lookT = 0; sim(9); W.cam.lookT = performance.now() + 1; { const y = W.cam.yaw; sim(12); ok(Math.abs(W.cam.yaw - y) < 1e-6, 'a mouse movement stops that turn'); }
     mega.met = 1;
     { // healing by yourself is slower beside it

@@ -59,11 +59,14 @@ Shapes and palettes in the file: `NATURAL` roots, `SOFT` dyes for passers-by, `D
 
 ## How to test
 
-`python -I tools/live/game_test.py --people OUTDIR`; or phone -> Settings -> Change your look -> Crazy hair.
+`python -I tools/live/game_test.py --people OUTDIR`; or phone -> Settings -> Change your look -> Style / Wild hair.
 
 ## How to modify safely
 
-- Add a style at the END of `STYLES` and `MAKE` (saved looks store the index).
+- Add a wild style at the END of `STYLES`, and its maker in `MAKE` right before the plain ones (saved looks store the index).
+- `PLAIN` (Short, Long, ... Side part) are the player's own cuts: `MAKE[STYLES.length + look.style]`, chosen in `pick` when
+  `look.me` and no `look.wild`. Passers-by never get one. `SKIN` as a `hex` = the wearer's skin (a bald crown).
+- `H.beard(face, z0, root, tip, lo)`: a full beard on a measured face (cft-world `headFit` -> `fit.face`, `meBeard`).
 - Keep a style under about 6,000 triangles near and 1,500 light (`geo(...).index.count / 3`): a crowd wears it.
 - Front faces must look outward: the shader darkens the back of a lock.
 - No texture per person, no blending.

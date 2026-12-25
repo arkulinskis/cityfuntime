@@ -10,6 +10,7 @@
 
    const H = CFTHair.create(THREE)
      H.STYLES            names, index = style (saved looks store the index: only ever add at the end)
+     H.PLAIN             the ordinary hairdos, for the player only: style = STYLES.length + index (pick: look.me without look.wild)
      H.CROWN, RX, RZ     the skull it is built round: origin = mid-skull (eye level), crown at y = CROWN, faces -z
      H.geo(style, root, tip, {mode, cover, lo}) -> BufferGeometry, cached: never dispose it. mode = MODES (how the dye sits),
                          cover = grows out from under a hat, lo = the light version for people further away.
@@ -27,6 +28,10 @@
 const CROWN = 0.105, RX = 0.083, RZ = 0.102, PI = Math.PI;   // the skull: half width, height over the middle, half depth
 const STYLES = ['Giant afro', 'Sky-high mohawk', 'Final-boss spikes', 'Soft-serve swirl', 'Antenna braids', 'Troll doll', 'Pineapple dreads', 'Corkscrew perm', 'Wind tunnel', 'Mad professor', 'Pompom buns', 'Peacock crown',
   'Tidal wave', 'Beehive with a tenant', 'Cat on the head', 'Mullet cape', 'Perfect bowl', 'Question-mark braid'];
+// the ordinary hairdos (2026-12-25, toxic round 2: "I picked Short and got spikes"): what YOU get for each Style on the start
+// screen. They sit after the wild ones in MAKE, so passers-by (seed % STYLES.length) never get one. Same order as W.HAIR_STYLES.
+const PLAIN = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
+const SKIN = 0x2000000;   // a "colour" for a hairdo's bald patch: the skin of whoever wears it
 const HATTED = [9, 6];   // the styles that leave the top of the head free
 const MODES = ['Balayage', 'Streaks', 'Dip-dye', 'All of it', 'Rainbow', 'Sun-kissed'];
 // passers-by: colours a real salon sells. Loud ones: the player's swatches, and about one passer-by in seven.
@@ -228,6 +233,30 @@ function create(THREE) {
       const x = (i + 0.5) / n * 2 - 1, az = PI + x * (q.wide || 0.95) + (R() - 0.5) * 0.12, a = skull(az, 0.45 + 0.1 * R(), 1.1), b = skull(az, 0.92, 1.24 + 0.05 * R()), e = skull(az + (q.sweep || 0) * 0.4, 1.12, 1.27 + 0.05 * R()); e.y = Math.max(m.faceY + 0.004 + 0.012 * R(), e.y - (q.drop || 0));
       m.ribbon(spline([a, b, e], 5), { w: q.w || 0.02, k1: q.k == null ? 0.7 : q.k, loose: 0.12, root: 0.35, sh: 0.92 + 0.16 * R(), keep: i % 2 === 0 });
     }
+  }
+  // the ordinary hairdos' parts: short locks lying on the skull, combed away from one point (the whorl)
+  function crop(m, n, q) {
+    const R = m.R;
+    for (let i = 0; i < n; i++) {
+      const az = q.az ? (R() - 0.5) * 2 * q.az : i * 2.39996, low = hairline(az), e = low * (m.cover ? 0.74 + 0.1 * R() : 0.12 + 0.62 * Math.sqrt((i + 0.5) / n)), p = [];
+      for (let j = 0; j <= 4; j++) p.push(skull(az, Math.min(low * 0.99, e + q.L * j / 4), q.k + 0.012 * Math.sin(j / 4 * PI)));
+      m.ribbon(p, { w: 0.019, k1: 0.3, root: 0.2, loose: 0, sh: 0.92 + 0.2 * R(), keep: i % 2 === 0 });
+    }
+  }
+  // combed back tight to one point C
+  function back(m, C) {
+    m.cap({ th: () => 1.08 }); m.edge({ len: 0.6 });
+    if (m.cover) { crop(m, 40, { k: 1.09, L: 0.4 }); return; }
+    for (let l = 0; l < 2; l++) for (let i = 0; i < 26; i++) { const az = (i + l * 0.5) / 26 * 2 * PI, s = skull(az, hairline(az) * (l ? 0.66 : 0.96), 1.05), e = C.clone().lerp(V(0, 0, 0.004), 0.12); if (s.distanceTo(e) < 0.03) continue; m.ribbon(between(s, e, 7, 1.1 + 0.02 * l, 0.015), { w: 0.02, k1: 0.15, loose: 0, root: 0.12, sh: 0.9 + 0.2 * m.R(), keep: i % 2 === 0 }); }
+  }
+  // hair that falls straight from the crown to y = bottom, open over the face from `open` radians on (measured from the back)
+  function fall(m, bottom, open, n, flip) {
+    const R = m.R, low = az => bottom - 0.012 * Math.cos(az * 2);
+    // v 0..1: over the head to its widest line, then down
+    const at = (az, v, o) => { const a = Math.atan2(Math.sin(az), Math.cos(az)); if (v < 0.4) { const p = skull(a, 1.45 * v / 0.4, m.cover && v < 0.3 ? 0.97 : 1.15 + (o || 0)); return p; } const t = (v - 0.4) / 0.6, w = 1.15 + (o || 0) + 0.1 * Math.sin(t * PI * 0.8), p = skull(a, 1.45, w); p.y = lerp(p.y, low(a), t); p.z += 0.02 * t * Math.max(0, Math.cos(a)) - (flip || 0) * t * t; if (flip) { p.x *= 1 - 0.1 * t * t; } return p; };
+    m.shell((u, v) => at((u - 0.5) * 2 * open, 0.02 + v * 0.96), { nu: 24, nv: 12, open: true, c: V(0, 0, 0), rep: 1.4, vol: 0.35, vary: 0.8, k: (u, v) => v * 0.6, sh: (u, v) => 0.9 - 0.08 * v });
+    m.shell((u, v) => at((u - 0.5) * 2 * open, 0.42 + v * 0.54, -0.09), { nu: 14, nv: 5, open: true, flipN: true, c: V(0, -0.05, 0), rep: 1, vol: 0, sh: () => 0.4 });   // the inside, dark
+    for (let i = 0; i < n; i++) { const az = ((i + 0.5) / n - 0.5) * 2 * open, v0 = m.cover ? 0.34 : 0.03 + 0.16 * (i % 3), p = []; for (let j = 0; j <= 8; j++) { const v = lerp(v0, 0.97 + 0.03 * R() * (j === 8), j / 8); p.push(at(az + 0.03 * Math.sin(v * 7 + i), v, 0.02 + 0.012 * (i % 2))); } m.ribbon(p, { w: 0.021, c: V(0, p[5].y, 0), k0: v0, k1: 0.75, root: 0.08, loose: 0.25, vol: 0.5, sh: 0.9 + 0.2 * R(), keep: i % 3 === 0 }); }
   }
   const MAKE = [
     (m, R) => { // giant afro: one big cloud of tight curls, a little lumpy, with a comb lost in it
@@ -473,6 +502,50 @@ function create(THREE) {
       const e = c[8]; m.scrunchie(e, V(0.2, -1, 0), 0.016, 0x8b5cff);
       for (let k = 0; k < 9; k++) m.ribbon(path(e, V(0.12 + Math.sin(k * 0.7) * 0.42, -1, Math.cos(k * 0.7) * 0.42), 0.075 + 0.02 * R(), -0.35, null, 4), { w: 0.014, c: e, k0: 0.95, k1: 1, loose: 0.5, root: 0.2 });
     },
+    // ---- the ordinary ones (PLAIN): no jokes, close to the head
+    (m, R) => { // short: combed forward, a tidy fringe
+      m.cap({ th: (az, e) => 1.13 - 0.05 * e }); m.edge({ len: 0.5 });
+      crop(m, 64, { from: V(0.012, 0.115, 0.05), k: 1.12, L: 0.55 });
+      if (!m.cover) bangs(m, 9, { sweep: -0.35, w: 0.018, k: 0.3, wide: 0.8 });
+    },
+    (m, R) => { m.cap({ th: () => 1.13 }); m.edge({ len: 0.6 }); fall(m, -0.27, 1.95, 62); },   // long: down over the shoulders
+    (m, R) => { // bun: everything combed up to a knot at the back
+      const C = V(0, 0.128, 0.088); back(m, C);
+      if (m.cover) return;
+      m.shell((u, v) => { const th = v * PI, a = u * 2 * PI; return V(C.x + Math.sin(th) * Math.sin(a) * 0.044, C.y + Math.cos(th) * 0.04, C.z + Math.sin(th) * Math.cos(a) * 0.044); }, { nu: 12, nv: 8, c: C, sh: () => 0.8, vary: 0.8 });
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * PI, p = []; for (let j = 0; j <= 6; j++) { const th = 0.25 + j / 6 * 2.3, b = a + j * 0.28; p.push(V(C.x + Math.sin(th) * Math.sin(b) * 0.047, C.y + Math.cos(th) * 0.043, C.z + Math.sin(th) * Math.cos(b) * 0.047)); } m.ribbon(p, { w: 0.016, c: C, k1: 0.25, root: 0.1, loose: 0, vol: 0.7, sh: 0.9 + 0.2 * R(), keep: i % 2 === 0 }); }
+    },
+    (m, R) => { // ponytail: pulled back, the tail down to the shoulder blades
+      const C = V(0, 0.075, 0.118); back(m, C);
+      m.scrunchie(C.clone().add(V(0, 0, 0.006)), V(0, 0.1, 1), 0.017, 0x2b6cb0);
+      const tail = spline([C, V(0, 0.082, 0.155), V(0, 0.03, 0.185), V(0, -0.07, 0.18), V(0, -0.17, 0.165)], 14), wd = t => 0.034 * curve([[0, 0.45], [0.3, 1], [0.7, 0.92], [1, 0.3]], t);
+      m.tube(tail, wd, 9, { k1: 0.5, rep: 1.2, c: V(0, 0, 0.17), vol: 0.5, loose: 0.3 });
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * PI; m.ribbon(tail.filter((q, j) => j % 2 === 0).map((p, j, A) => { const t = j / (A.length - 1), w = wd(t) * 1.06; return V(p.x + Math.sin(a) * w, p.y - (j === A.length - 1 ? 0.03 * R() : 0), p.z + Math.cos(a) * w); }), { w: 0.013, c: V(0, 0, 0.17), k1: 0.6, root: 0.2, loose: 0.4, vol: 0.6, sh: 0.9 + 0.2 * R(), keep: i % 2 === 0 }); }
+    },
+    (m, R) => { // curly: a neat round head of curls
+      const C = V(0, 0.03, 0.012), k = (az, v) => 1.2 + 0.2 * Math.sin(Math.min(1, v * 1.15) * PI) * (1 - 0.35 * Math.max(0, -Math.cos(az))), S = (az, v, o) => skull(az, Math.max(0.02, hairline(az) * v), m.cover && v < 0.75 ? 0.97 : k(az, v) + (o || 0)); m.C = C;
+      m.shell((u, v) => { const az = u * 2 * PI; return v < 0.86 ? S(az, v / 0.86) : S(az, 1).lerp(skull(az, hairline(az), 0.99), (v - 0.86) / 0.14); }, { nu: 24, nv: 11, c: C, col: C_CURL, rep: 3, vol: 0.5, vary: 0.9, k: () => 0.3, sh: (u, v) => 0.95 - 0.4 * smooth(0.82, 1, v) });
+      m.fuzz(230, i => { const az = i * 2.39996, v = Math.sqrt((i + 0.5) / 230) * 0.98, p = S(az, m.cover ? 0.78 + 0.2 * v : v, 0.02); return { p, d: p.clone().sub(C).normalize() }; }, { len: 0.034, w: 0.02, k: 0.35 });
+    },
+    (m, R) => { // spiky: a short gelled crop, finger-long points
+      m.cap({ th: () => 1.08 }); m.edge({ len: 0.5 });
+      if (m.cover) { crop(m, 40, { from: V(0, 0.115, 0.03), k: 1.1, L: 0.45 }); return; }
+      for (let i = 0; i < 74; i++) { const az = i * 2.39996, v = Math.sqrt((i + 0.5) / 74), p = skull(az, hairline(az) * v * 0.94, 1.02), d = V(p.x * 6, 0.75 - 0.45 * v, p.z * 5 - 0.12).normalize(); m.ribbon(path(p, d, (0.05 - 0.02 * v) * (0.85 + 0.3 * R()), 0.1, null, 3), { w: 0.018, k1: 0.5, root: 0.45, loose: 0.05, cup: 0.6, prof: t => 1 - 0.85 * t, sh: 0.95 + 0.2 * R(), keep: i % 2 === 0 }); }
+    },
+    (m, R) => { m.cap({ th: () => 1.15 }); m.edge({ len: 0.5 }); fall(m, -0.088, 2.12, 58, 0.01); if (!m.cover) bangs(m, 11, { w: 0.019, k: 0.3, wide: 0.75 }); },   // bob: to the jaw, with a fringe
+    (m, R) => { // thin on top: a shiny crown, short sides
+      const hi = 1.12;
+      if (!m.cover) m.shell((u, v) => skull(u * 2 * PI, Math.max(0.01, 1.24 * v), 1.035 - 0.07 * smooth(0.84, 1, v)), { nu: 24, nv: 8, c: V(0, 0, 0), hex: SKIN, b: 0 });
+      m.shell((u, v) => { const az = (u - 0.5) * 2 * 2.1, low = hairline(az), a = Math.min(low * 0.9, hi); return skull(az, lerp(a, low, v), v < 0.05 || v > 0.95 ? 1.0 : 1.09); }, { nu: 18, nv: 4, open: true, sh: () => 0.78, vary: 0.8 });
+      for (let i = 0; i < 54; i++) { const az = (i / 53 - 0.5) * 2 * 2.05, low = hairline(az), e = lerp(Math.min(low * 0.88, hi), low * 0.93, R()), s = Math.sign(az) || 1, p = []; for (let j = 0; j <= 3; j++) p.push(skull(az - s * 0.07 * j, e + 0.09 * j, 1.09 + 0.02 * Math.sin(j))); m.ribbon(p, { w: 0.017, k1: 0.2, root: 0.15, loose: 0, sh: 0.92 + 0.18 * R() }); }
+    },
+    (m, R) => { // side part: combed over from one side, a clean line
+      m.cap({ th: (az, e) => 1.14 - 0.05 * e }); m.edge({ len: 0.5 });
+      if (m.cover) { crop(m, 44, { from: V(0.03, 0.11, 0.03), k: 1.1, L: 0.5 }); return; }
+      for (let l = 0; l < 2; l++) for (let i = 0; i < 24; i++) { const z = lerp(-0.082, 0.06, (i + 0.5 * l) / 23), a = V(0.044, 0.092 - 4 * z * z, z), az = Math.atan2(-RX, z * (1.1 + 0.4 * R())), b = skull(az, hairline(az) * (l ? 0.8 : 0.96), 1.09); m.ribbon(between(a, b, 7, 1.13 + 0.02 * l, z < 0 ? 0.09 : 0.03), { w: 0.016, k1: 0.35, root: 0.3, loose: 0.03, sh: 0.92 + 0.18 * R(), keep: i % 2 === 0 }); }
+      for (let i = 0; i < 20; i++) { const z = lerp(-0.078, 0.07, i / 19), a = V(0.048, 0.09 - 4 * z * z, z), az = Math.atan2(RX, z * 1.2), b = skull(az, hairline(az) * 0.95, 1.08); m.ribbon(between(a, b, 5, 1.12), { w: 0.016, k1: 0.25, root: 0.3, loose: 0, sh: 0.9 + 0.18 * R(), keep: i % 2 === 0 }); }
+      crop(m, 26, { from: V(0, 0.112, 0.06), k: 1.12, L: 0.5, az: 1.3 });
+    },
   ];
 
   // how much dye a point takes: k = how far along the lock, r1 r2 = the lock's own luck
@@ -484,6 +557,7 @@ function create(THREE) {
     (k, r1, r2) => smooth(0.03, 0.25, k) * 0.92,                                                  // rainbow
     (k, r1, r2) => smooth(0.1, 1, k) * (0.35 + 0.65 * r1),                                        // sun-kissed
   ];
+  const shadeSkin = c => rgb(c).reduce((a, v, i) => a << 8 | Math.round(v * [0.9, 0.8, 0.7][i]), 0);   // next to the face it sits on
   const _a = new THREE.Color(), _b = new THREE.Color(), _h = new THREE.Color();
   function base(style, cover, lo) {
     const key = style + (cover ? 'c' : '') + (lo ? 'l' : '');
@@ -492,21 +566,38 @@ function create(THREE) {
     return b;
   }
 
+  // a full beard and moustache grown on a measured face: face(az, y) -> how far the skin is from the middle line (az 0 = the
+  // nose, + = right; y from the nose tip, metres), z0 = where that line is. In the Head bone's metres, origin = the nose tip's height.
+  function beard(face, z0, root, tip, lo) {
+    const R = rnd(4242), m = Maker(R, { lo }); m.faceY = -9; m.C = V(0, -0.03, z0); m.sway = 0;
+    const top = az => curve([[0, -0.05], [0.3, -0.046], [0.52, -0.022], [0.9, -0.012], [1.35, 0.03]], Math.abs(az)), bot = az => curve([[0, -0.098], [0.5, -0.09], [1.0, -0.066], [1.35, -0.035]], Math.abs(az));
+    const at = (az, v, o) => { const y = lerp(top(az), bot(az), v), r = face(az, Math.max(-0.078, y)) + (o || 0) + 0.003 + 0.005 * smooth(0.5, 1, Math.abs(az)) + 0.009 * Math.sin(PI * clamp(v * 0.8 + 0.06, 0, 1)); return V(Math.sin(az) * r, y, z0 - Math.cos(az) * r); };
+    m.shell((u, v) => { const az = (u - 0.5) * 2.7; return v < 0.85 ? at(az, v / 0.85) : at(az, 1).lerp(V(0, bot(az) + 0.004, z0 - 0.03), (v - 0.85) / 0.15 * 0.7); }, { nu: 22, nv: 8, open: true, c: V(0, -0.03, z0), rep: 0.5, vary: 0.8, k: () => 0, sh: (u, v) => 0.8 - 0.1 * v, b: 0 });
+    for (let i = 0; i < 60; i++) { const az = (i / 59 - 0.5) * 2.6, v0 = 0.3 * (i % 3) - 0.02, p = []; for (let j = 0; j <= 3; j++) p.push(at(az * (1 - 0.03 * j), Math.min(1.08, v0 + 0.5 * j / 3), 0.003 + 0.001 * j)); m.ribbon(p, { w: 0.009, k1: 0.3, root: 0.1, loose: 0, b: 0, sh: 0.92 + 0.2 * R(), keep: i % 2 === 0 }); }
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const p = []; for (let j = 0; j <= 4; j++) { const t = j / 4, az = s * lerp(0.03, 0.5, t), y = lerp(-0.0175 - 0.0022 * i, -0.036 - 0.003 * i, t * t), r = face(az, y) + 0.0065 * (1 - 0.5 * t); p.push(V(Math.sin(az) * r, y, z0 - Math.cos(az) * r)); } m.ribbon(p, { w: 0.0055, k1: 0.2, root: 0.1, loose: 0, b: 0, sh: 0.9 + 0.2 * R(), keep: true, prof: t => 1 - 0.45 * t }); }
+    const b = m.build(), n = b.K.length, C = new Uint8Array(n * 3), a = rgb(root), t = rgb(tip);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) C[i * 3 + c] = Math.min(255, lerp(a[c], t[c], b.K[i] * 0.4) * b.SH[i]);
+    const g = new THREE.BufferGeometry();
+    for (const [k, v] of [['position', b.pos], ['normal', b.nor], ['uv', b.uv], ['ht', b.ht], ['hw', b.hw], ['mk', b.mk]]) g.setAttribute(k, v);
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); g.setIndex(b.index); g.computeBoundingSphere();
+    return g;
+  }
+
   const H = {
-    STYLES, CROWN, RX, RZ, MODES, DYES,
+    beard, natural, STYLES, PLAIN, CROWN, RX, RZ, MODES, DYES,
     texture(low) {
       if (!tex) { tex = new THREE.CanvasTexture(paintAtlas(low ? 128 : 256)); tex.flipY = false; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4; }
       return tex;
     },
     geo(style, root, tip, o) {
       o = o || {}; style = ((style | 0) % MAKE.length + MAKE.length) % MAKE.length;
-      const mode = o.mode || 0, key = [style, root, tip, mode, o.cover ? 1 : 0, o.lo ? 1 : 0].join('|');
+      const mode = o.mode || 0, key = [style, root, tip, mode, o.cover ? 1 : 0, o.lo ? 1 : 0, style === STYLES.length + 7 ? o.skin : 0].join('|');
       let g = cache.get(key);
       if (!g) {
         const b = base(style, o.cover, o.lo), n = b.K.length, C = new Uint8Array(n * 3), f = DYE[mode] || DYE[0], put = (i, r, g2, b2) => { C[i * 3] = Math.min(255, r * 255); C[i * 3 + 1] = Math.min(255, g2 * 255); C[i * 3 + 2] = Math.min(255, b2 * 255); };
         _a.setHex(root); _b.setHex(tip).multiplyScalar(0.88);
         for (let i = 0; i < n; i++) {
-          if (b.HX[i] >= 0) { _h.setHex(b.HX[i]); put(i, _h.r, _h.g, _h.b); continue; }
+          if (b.HX[i] >= 0) { _h.setHex(b.HX[i] === SKIN ? (shadeSkin(o.skin == null ? 0xe9b98f : o.skin)) : b.HX[i]); put(i, _h.r, _h.g, _h.b); continue; }
           const id = b.ID[i], r1 = Math.abs(id * 13.7 % 1), r2 = Math.abs(id * 29.3 % 1), r3 = Math.abs(id * 53.9 % 1), d = clamp(f(b.K[i], r1, r2), 0, 1), l = 0.91 + 0.18 * r3, w = (r2 - 0.5) * 0.05, t = mode === 4 ? _b.setHSL((b.P[i * 3] * 2.3 + b.P[i * 3 + 1] * 1.9 + r2 * 0.12 + 1) % 1, 0.72, 0.55) : _b;
           const q = l * b.SH[i]; put(i, lerp(_a.r, t.r, d) * q * (1 + w), lerp(_a.g, t.g, d) * q, lerp(_a.b, t.b, d) * q * (1 - w));
         }
@@ -518,22 +609,24 @@ function create(THREE) {
       return g;
     },
     pick(look, own) {   // own = the model's real hair colour (the root matches what shows underneath)
+      if (look && look.me && look.wild < 0) look = Object.assign({}, look, { wild: null });   // the old "None": the plain Style now
       if (!look || look.wild === -1 || look.silly === 'cone' || look.silly === 'antlers' || look.silly === 'propeller') return null;
       const c = v => v == null ? 0 : v, cover = !!(look.hat || look.beanie || look.crown || look.hatted || look.silly === 'party');
       const seed = look.hs != null ? look.hs * 7 + (c(look.shirt) % 97) : (c(look.hair) % 89) + (c(look.shirt) % 97) + 5;
       let style = look.wild != null ? look.wild : seed % STYLES.length;
-      if (cover) style = HATTED[seed % 2];
+      if (look.me && look.wild == null) style = STYLES.length + (c(look.style) % PLAIN.length + PLAIN.length) % PLAIN.length;   // you: what you picked is what you get
+      else if (cover) style = HATTED[seed % 2];
       // the nearest real hair colour, so people share shapes instead of each building their own
       const root = natural(own != null ? own : c(look.hair));
       const s2 = seed * 5 + style * 3, p = s2 % 14, mode = look.dyeM != null ? look.dyeM : p < 4 ? (style === 3 || style === 11 ? 0 : 5) : p < 9 ? 0 : p < 11 ? 1 : 2;
       // you, with no dye chosen: your own colour, a little lighter at the tips (2026-12-25: "dark brown came out red and black"); -2 = surprise me
       if (look.me && look.dye == null && look.dyeM == null) look = Object.assign({}, look, { dye: -1 });
       let tip = look.dye != null && look.dye >= 0 ? look.dye : p >= 12 ? DYES[s2 % DYES.length] : SOFT[s2 % SOFT.length];
-      if (look.dye === -1 || (look.dye == null && mode === 5)) { const [r, g, b] = rgb(root), f = (1.16 + 0.5 * (1 - r / 255)) * (look.me ? 0.85 : 1), up = (v, a) => Math.min(255, Math.round(v * f + a)); tip = (up(r, 16) << 16) | (up(g, 9) << 8) | up(b * 0.92, 3); return { style, root, tip, mode: 5, cover }; }
-      return { style, root, tip, mode, cover };
+      if (look.dye === -1 || (look.dye == null && mode === 5)) { const [r, g, b] = rgb(root), f = (1.16 + 0.5 * (1 - r / 255)) * (look.me ? 0.85 : 1), up = (v, a) => Math.min(255, Math.round(v * f + a)); tip = (up(r, 16) << 16) | (up(g, 9) << 8) | up(b * 0.92, 3); return { style, root, tip, mode: 5, cover, skin: look.skin }; }
+      return { style, root, tip, mode, cover, skin: look.skin };
     },
   };
   return H;
 }
-window.CFTHair = { create, STYLES };
+window.CFTHair = { create, STYLES, PLAIN };
 })();

@@ -277,7 +277,7 @@ D.STICKER_SETS = [
 
 // People. look: see CFTWorld.person. at: where they hang out. likes: gift item ids they love.
 D.CAST = {
-  max: { n: 'Cousin Max', e: '🧔', role: 'Your cousin, a laid-back musician', look: { skin: 0xe9b98f, hair: 0x6b4423, shirt: 0x6d8b3a, pants: 0x5b4636, beard: true, hat: 0xf2b134 }, likes: ['records', 'guitar', 'burger'] },
+  max: { n: 'Cousin Max', e: '🧔🏿', role: 'Your cousin, a laid-back musician', look: { skin: 0xe9b98f, hair: 0x6b4423, shirt: 0x6d8b3a, pants: 0x5b4636, beard: true, hat: 0xf2b134 }, likes: ['records', 'guitar', 'burger'] },
   rosa: { n: 'Nonna Rosa', e: '👵', role: 'The heart of the neighbourhood', look: { skin: 0xf1c9a5, hair: 0xd9d4cc, shirt: 0x9b2c4f, pants: 0x5b4636, dress: true, glasses: true, apron: 0xf4f1ea, h: 0.9 }, likes: ['cannoli', 'bouquet', 'orchid'] },
   kim: { n: 'Coach Kim', e: '🏃‍♀️', role: 'Personal trainer who never stops', look: { skin: 0xd39d6c, hair: 0x1d1d1d, shirt: 0xff6b4a, pants: 0x1f2937, long: true, hat: 0xff6b4a }, likes: ['protein', 'apple'] },
   okafor: { n: 'Professor Okafor', e: '👨‍🏫', role: 'Librarian, professor, walking encyclopedia', look: { skin: 0x6b4126, hair: 0x8a8a8a, shirt: 0x7b52c7, pants: 0x24324a, glasses: true, beard: true }, likes: ['novel', 'textbook', 'chocolates'] },
@@ -2209,6 +2209,7 @@ D.MOVES = {
 };
 
 D.TUNE = {
+  faces: { near: 60, every: 0.45, calm: 24 },   // head shots for dialogs and name plates: people this near get theirs in advance (m), seconds between two, no figment this near (m)
   combat: {                       // cft-fun.js: wind-up, block, parry (also read as D.COMBAT)
     wind: [0.55, 1.05],           // seconds a figment winds up before it strikes (random in this range)
     reach: 1.9,                   // how far a strike reaches (metres beyond the figment's body)

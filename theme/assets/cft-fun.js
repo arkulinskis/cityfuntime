@@ -1116,7 +1116,7 @@ function attach(G, api) {
       // baby minions (cft-babies.js, 2026-12-18): grey until their love is high enough; one baby per sweetheart
       if (G.babies) opts.push({ t: G.babies.label(c), v: 'baby', off: !G.babies.canMake(c) });
       opts.push({ t: '💔 It\'s not you, it\'s me', v: 'bye' }, { t: 'See you around', v: '' });
-      const v = await U.choose({ title: '💕 ' + c.name + '  ·  ' + '❤️'.repeat(Math.max(1, Math.round(c.love / 20))), text: c.name + ': ' + pick(s.day - c.seen > 2 ? D.FLIRT.miss : D.FLIRT.sweet), opts });
+      const v = await U.choose({ name: c.name, e: '💕', extra: '❤️'.repeat(Math.max(1, Math.round(c.love / 20))), text: pick(s.day - c.seen > 2 ? D.FLIRT.miss : D.FLIRT.sweet), opts });
       if (v === 'talk') {
         if (c.talk === s.day) U.toast(c.name + ' giggles. (Sweet talk works once a day.)');
         else { c.talk = s.day; c.seen = s.day; c.love = clamp(c.love + 8 + G.stat('charm') * 0.3, 0, 100); G.addHappy(2); W.burst(a.x, a.obj.position.y + 2.2, a.z, '💕', 5, { spread: 1.2, up: 2.5, grav: 1.5, life: 1.2 }); U.feed('💕', c.name + ' is smitten'); }
@@ -1221,7 +1221,7 @@ function attach(G, api) {
       if (f.king) opts.push({ t: '👑 Hold court', v: 'court' });
       opts.push({ t: '🙈 Sorry, not today', v: 'no' }, { t: '😤 "Get a job!"', v: 'rude' });
       const hi = f.king ? pick(D.FOLK_KING) : rec.got > 0 ? pick(D.FOLK_THANKS) : d.hi;
-      const v = await U.choose({ title: d.e + ' ' + d.n + '  ·  🧡 ' + f.hearts, text: d.n + ': ' + hi, opts });
+      const v = await U.choose({ name: d.n, e: d.e, extra: '🧡 ' + f.hearts, text: hi, opts });
       const give = (hearts, line) => {
         const room = Math.max(0, 4 - rec.got), add = Math.min(room, hearts);
         rec.got += add; rec.total += add; f.hearts += add;

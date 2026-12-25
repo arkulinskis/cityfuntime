@@ -321,7 +321,7 @@ function mount(root, opts) {
     save.friends[id] = true;
     save.rel[id] = Math.max(save.rel[id] || 0, 60);
     const c = D.CAST[id];
-    U.banner(c.e + ' New friend!', c.n + ' · ' + (D.FRIEND_PERKS[id] || ''), 'friend');
+    U.banner('🤝 New friend!', c.n + ' · ' + (D.FRIEND_PERKS[id] || ''), 'friend');
     log('Became friends with ' + c.n, '🤝');
   }
   function giveItem(id, n) { save.bag[id] = (save.bag[id] || 0) + n; if (save.bag[id] <= 0) delete save.bag[id]; }
@@ -1149,7 +1149,62 @@ function mount(root, opts) {
   }
   G.castLook = castLook;
   // after you change who you are: the givers are made again (one of them may get a model back, or lose it)
-  G.refreshCast = () => { for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
+  G.refreshCast = () => { faces.clear(); for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
+  // Faces (2026-12-25, "Cousin Max has two heads"): a head shot of the very figure that stands in the street, one per person,
+  // taken once (W.headShot) and kept. The emoji only holds the place until then. Key = a D.CAST id, 'me' for you, or the name of
+  // a crew boss, a sweetheart or somebody of the street folk. G.face(key, emoji) -> HTML that fills itself in.
+  // People within D.TUNE.faces.near metres get theirs before you talk to them; a list that shows somebody who isn't on the
+  // street asks for one, and that figure is made for the picture only.
+  const faces = new Map(), faceWant = new Set(); let faceT = 2, faceBusy = false;   // faces: key -> {url, cv, n}, or {no: tries}
+  const esc1 = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const faceKey = k => { if (k !== 'me') return k; const l = playerLook(); return 'me|' + ['skin', 'hair', 'shirt', 'style', 'wild', 'glasses', 'beard', 'model', 'hat', 'crown', 'beanie', 'phones', 'dye', 'dyeM'].map(q => l[q]).join(); };
+  G.faceOf = k => { const f = faces.get(faceKey(k)); return f && f.url ? f : null; };
+  G.face = (k, e) => {
+    if (!k || (D.CAST[k] && D.CAST[k].animal)) return esc1(e);
+    const f = G.faceOf(k); if (f) return '<img class="cft-fimg" alt="" src="' + f.url + '">';
+    faceWant.add(k);
+    return '<bdi data-face="' + esc1(k) + '">' + esc1(e) + '</bdi>';
+  };
+  // everybody on the street who has a name: [key, figure, name label, its words without the emoji]
+  function facePeople() {
+    const out = [], F = G.fun, b = W.myBody && W.myBody();
+    for (const a of rt.actors.values()) { const c = D.CAST[a.who]; if (a.who === 'boss') out.push([CREW[turfCrew(a.turf)].boss, a.obj, a.nm, CREW[turfCrew(a.turf)].boss]); else if (c && !c.animal) out.push([a.who, a.obj, a.nm, c.n]); }
+    if (F && F.sweet) for (const a of F.sweet.values()) out.push([a.c.name, a.obj, a.tag, a.c.name, '💕 ']);
+    if (F && F.folk) for (const a of F.folk) out.push([a.d.n, a.fig, a.tag, a.d.n]);
+    if (b) out.push(['me', b]);
+    return out.filter(q => q[1] && q[1].userData.kind === 'person');
+  }
+  function tagFace(q) { const f = G.faceOf(q[0]), l = q[2]; if (!f || !l || l.userData.face === f.url) return; l.userData.face = f.url; W.relabel(l, (q[4] || '') + q[3], { size: 34, height: 0.5, bg: 'rgba(255,255,255,.92)', fg: '#1f1a3d', border: '#1f1a3d', face: f.cv, faceKey: q[0] }); }
+  function updateFaces(dt) {
+    faceT -= dt; if (faceT > 0 || faceBusy || !W.headShot) return;
+    const T = D.TUNE.faces, p = P(), F = G.fun;
+    faceT = T.every;
+    if (F && F.monsters && F.monsters.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.calm)) return;   // never in a fight
+    const all = facePeople();
+    for (const q of all) tagFace(q);
+    const left = q => { const f = faces.get(faceKey(q)); return !f || (f.no && f.no < 6); };
+    let hit = null, made = null, bd = T.near;
+    for (const q of all) { if (!left(q[0])) continue; const u = q[1].userData; if (u.model && !faceWant.has(q[0])) { u.seenFor = (u.seenFor || 0) + 1; if (u.seenFor < 5) continue; }   // let the street draw them first: their shaders and textures are ready then
+      const w = q[1].getWorldPosition(new W.THREE.Vector3()), d = faceWant.has(q[0]) ? -1 : Math.hypot(w.x - p.x, w.z - p.z); if (d < bd && (q[0] !== 'me' || faceWant.has('me'))) { bd = d; hit = q; } }
+    if (!hit) for (const k of faceWant) { const c = D.CAST[k]; if (!c || c.animal || (G.story && G.story.castObj(k)) || !left(k)) { if (!all.some(q => q[0] === k)) faceWant.delete(k); continue; } made = W.person(castLook(k)); hit = [k, made]; break; }
+    if (!hit) return;
+    faceBusy = true;
+    const key = faceKey(hit[0]);
+    const shoot = async () => {
+      if (made) { made.position.set(p.x, -60, p.z); made.visible = true; W.scene.add(made); W.animate(made, 0, 0.016); for (let i = 0; i < 60 && made.userData.modelId && !made.userData.model; i++) await new Promise(res => setTimeout(res, 150)); await W.preUpload(made); }
+      else await W.preUpload(hit[1]);
+      return W.headShot(hit[1]);
+    };
+    shoot().then(cv => {
+      if (made) W.scene.remove(made);
+      faceBusy = false;
+      if (!cv) { const f = faces.get(key) || { no: 0 }; f.no++; faces.set(key, f); return; }
+      const f = { cv, url: cv.toDataURL('image/png') }; faces.set(key, f); faceWant.delete(hit[0]);
+      for (const el of root.querySelectorAll('[data-face]')) if (el.dataset.face === hit[0]) el.outerHTML = '<img class="cft-fimg" alt="" src="' + f.url + '">';
+      if (!made) tagFace(hit);
+    }, () => { faceBusy = false; if (made) W.scene.remove(made); });
+  }
+  G.facesTest = { faces, updateFaces, facePeople };   // tests
   function makeCastObj(id) {
     const c = D.CAST[id], own = G.story && G.story.castObj(id);
     if (own) return own;   // you (better lit), a snail, a goose
@@ -1474,6 +1529,7 @@ function mount(root, opts) {
     return out;
   }
   function updateActors(dt) {
+    updateFaces(dt);
     rt.actorTimer -= dt;
     const p = P();
     if (rt.actorTimer <= 0) {
@@ -1618,10 +1674,10 @@ function mount(root, opts) {
   }
   function greet(who) {
     const r = save.rel[who] || 0, c = D.CAST[who];
-    if (who === save.partner) return c.e + ' ' + c.n + ': ' + pick(['Hey you! 💕', 'There you are!', 'Missed you today.', 'What are we doing tonight?']);
-    if (save.friends[who]) return c.e + ' ' + c.n + ': ' + pick(['Hey, friend!', 'Good to see you!', 'What\'s up?']);
-    if (r > 30) return c.e + ' ' + c.n + ': ' + pick(['Oh hi!', 'Hello again!', 'Nice to see you.']);
-    return c.e + ' ' + c.n + ' · ' + c.role;
+    if (who === save.partner) return c.n + ': ' + pick(['Hey you! 💕', 'There you are!', 'Missed you today.', 'What are we doing tonight?']);
+    if (save.friends[who]) return c.n + ': ' + pick(['Hey, friend!', 'Good to see you!', 'What\'s up?']);
+    if (r > 30) return c.n + ': ' + pick(['Oh hi!', 'Hello again!', 'Nice to see you.']);
+    return c.n + ' · ' + c.role;
   }
   function chatLine(who) {
     const lines = {
@@ -2196,7 +2252,7 @@ function mount(root, opts) {
     let res = null;
     try {
       const need = G.turfNeed(id);
-      const v = await U.choose({ who: null, title: crew.e + ' ' + crew.boss, text: crew.boss + ': ' + crew.taunt + '\n\nThis block needs Street cred ' + need + '. You have ' + Math.floor(stat('cred')) + '.',
+      const v = await U.choose({ who: null, name: crew.boss, e: crew.e, text: crew.taunt + '\n\nThis block needs Street cred ' + need + '. You have ' + Math.floor(stat('cred')) + '.',
         opts: [{ t: '⚔️ Challenge (' + { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' }[crew.ch] + ')', v: 'go' }, { t: 'Not yet', v: 'n' }] });
       if (v !== 'go') return;
       if (stat('cred') < need) { await U.dialog({ who: null, name: crew.boss, e: crew.e, lines: [crew.boss + ': Come back when the street knows your name. (Street cred ' + need + ')'] }); return; }
