@@ -1003,7 +1003,7 @@ D.PED_TIPS = ['Here, for your trouble! (+$2)', 'You dropped this! (+$1)', 'Take 
 
 D.TIPS = [
   'The gold arrow over your head points to your goal. The minimap shows everything around you.',
-  'Hold Shift to sprint (it uses energy). Coffee and food bring energy back.',
+  'Hold Shift to sprint (it uses energy). Take it easy for a moment and most of it comes back; coffee, food and sleep fill it up.',
   'Press E near people, shops and markers. Press Tab for your phone. Press V to ride.',
   'Stat pickups (📚 🌹 🏋️ 🕶️ 🎨) each add a quarter point. Shops and classes add more.',
   'Businesses fill their till every hour. Visit them to collect, or hire a manager.',
@@ -1949,6 +1949,7 @@ D.STUNT = {
   WIPEOUT: ['The car is fine. Your dignity is not.', 'Wheels go DOWN, bestie.', 'Physics: 1. You: 0.', 'The pigeons saw that.',
     'Was that a parallel-parking attempt?', '2/10 landing. 10/10 commitment.', 'Certified crash-test dummy moment.',
     'Insurance has left the chat.', 'You meant to do that. Right?', 'Roof side down is a choice.'],
+  CRASH: ['BONK!', 'WHO PUT THAT THERE?', 'WALL: 1, YOU: 0', 'IT\'LL BUFF OUT!', 'CRUNCH!'],
   DRIFT: ['NICE DRIFT!', 'BIG DRIFT!', 'HUGE DRIFT!'], LOOP: ['LOOP THE LOOP!', 'UPSIDE DOWN!', 'GRAVITY? NO.', 'WHEEEEE!'], CLOSE: ['CLOSE CALL!', 'SO CLOSE!', 'PAINT SWAP!', 'THREADED IT!'],
   AIR: ['AIR!', 'YEET!', 'SEND IT!', 'WHEEE!', 'LIFTOFF!'],
 };
@@ -2359,6 +2360,9 @@ D.TUNE = {
     slip: 0.42, slipSteer: 0.18,  // how far the nose points into the corner (rad), more when you steer in
     tiers: [0.8, 1.7, 2.8],       // drift charge (s) for a small, big and huge burst when you let go
     nitroMul: 1.2, nitroUse: 0.34, nitroFill: 0.06,   // Shift: extra top speed while the gauge lasts, share used / refilled per second
+    crashV: 13.9, crashSecs: 0.5, crashBack: 9, crashTurn: 0.6,   // nose-on into a wall from this speed (m/s; 13.9 = 50 km/h): a crash. Seconds the gas does nothing, m/s it bounces back at most, how far it turns towards the road meanwhile
+    crashStop: 0.09, crashShake: 0.4, dent: 0.4, dentMax: 0.7,    // the freeze (s), the shake (none with reduced motion), how deep one dent goes and all of them together (m; gone when you park)
+    praise: 0.5,                  // no "NICE DRIFT!" when the speed halves within this many seconds
     airSteer: 0.45, loopV: 24,    // steering in the air (rad/s), least speed round a loop (m/s)
   },
   stunt: {                        // cft-stunt.js + car air in cft-world.js (2026-11-19): ramps, rings of fire, car flips
@@ -2373,7 +2377,7 @@ D.TUNE = {
     boostMul: 1.3, boostSecs: 1.6,   // blue arrows: top speed x, seconds
     pivot: 0.75,                  // flips turn around this height (the car's middle)
     minAir: 0.8,                  // a jump without tricks needs this much air time to score
-    ptsPerCoin: 38, cashCap: 450, ptsPerXp: 20,   // rewards (30 / 14 before loops, drifts and close calls scored too)
+    ptsPerCoin: 110, cashCap: 160, ptsPerXp: 55,   // rewards (38 / 450 / 20 before 2026-12-25: a street of ramps paid eight times a mission)
     closeR: 1.5, closeV: 13,      // a close call: passing a car in traffic within closeR m of its side at this speed (m/s) or more
     streakT: 7,                   // seconds after a landing to launch again and keep the streak (x1.25, x1.5 ... x2)
   },
@@ -2407,6 +2411,15 @@ D.TUNE = {
   },
 };
 // who and what E reaches (cft-game.js, 2026-12-25), metres
+// your energy (cft-game.js tick, toxic round 3: "energy zero, forever"): used per second sprinting / otherwise; after `wait` s without
+// sprinting, climbing or fighting it comes back by itself, from empty to upTo (share of the full bar) in `secs` seconds. Food, coffee and
+// sleep give the rest. Empty = no sprint until `again` of the bar is back
+D.TUNE.energy = { run: 0.85, idle: 0.035, wait: 1, secs: 6, upTo: 0.6, again: 0.2 };
+// what things pay (toxic round 3: "holding W is the best job in the city"). A mission or a job pays its own reward + cash / xp (before the
+// XP multipliers), and that extra grows by cashUp / xpUp per level: D.calc.pay, G.payOf. The same kind of thing smashed (or the same
+// car stunt) again within `secs` pays x stale each time, never under staleMin: F.worth. showCash / showXp:
+// the most a mayhem combo pays for its smashing and stunts together (what the fight earned comes on top). Bang, words and rank stay the same
+D.TUNE.pay = { cash: 80, cashUp: 0.15, xp: 170, xpUp: 0.08, secs: 60, stale: 0.5, staleMin: 0.03, showCash: 25, showXp: 60 };
 D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
@@ -2443,7 +2456,7 @@ D.TUNE.wreck = {
   pieces: 300, piecesLow: 110, per: 36, perLow: 14,   // pieces lying about in the whole city; per building
   max: 16, maxLow: 8, gap: 0.12,                      // buildings down at once; seconds between two starting
   crackMax: 8, bonk: 0.55, stomp: 0.8, car: 0.09,     // knocks a big building takes; what a bonk, a roof stomp and a car (x speed into the wall) count for
-  heal: 45, chainSecs: 4, chainCash: 400, chainXp: 700,
+  heal: 45, chainSecs: 4, chainCash: 160, chainXp: 260,   // (400 / 700 before 2026-12-25: a street of houses paid more than any mission)
   towerDmg: 9, wallDmg: 3, megaEvery: 2.6,            // a falling tower / wall on a figment (x level growth); a MEGA flattens one building per this many s
   people: 6, wrongChance: 0.55, wrongSecs: 45,        // umbrellas in the air; how often a building comes back wrong, and for how long
 };
@@ -2582,6 +2595,13 @@ for (const k in D.WEAPON_DEFAULTS.melee) if (typeof D.SLAP[k] !== 'number') D.SL
 D.calc = {
   P: () => D.TUNE.player,
   xpAt(l) { const P = D.TUNE.player; return Math.round(P.xpBase * Math.pow(Math.max(0, l - 1), P.xpExp)); },
+  // what a mission's (or job's) reward really pays at level L, money to the nearest 5; r.share = only this part of it
+  pay(r, L) {
+    const P = D.TUNE.pay, up = Math.max(0, (L || 1) - 1), k = r && r.share != null ? r.share : 1, o = Object.assign({}, r);
+    if (o.money > 0) o.money = Math.round((o.money + P.cash * (1 + P.cashUp * up)) * k / 5) * 5;
+    if (o.xp > 0) o.xp = (o.xp + P.xp * (1 + P.xpUp * up)) * k;
+    delete o.share; return o;
+  },
   levelOf(xp) {
     const P = D.TUNE.player; xp = Math.max(0, +xp || 0);
     let l = Math.max(1, Math.floor(1 + Math.pow(xp / Math.max(1, P.xpBase), 1 / Math.max(0.2, P.xpExp))) - 1);

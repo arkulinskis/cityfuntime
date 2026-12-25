@@ -70,6 +70,17 @@ window.__cmbOut = []; window.__cmbDone = false;
     const h1 = F.hp(); F.quaff();
     ok(F.hp() >= h1 + 39 && !s.bag.tea, 'Q drinks a calm tea: +' + Math.round(F.hp() - h1));
     s.fun.hp = F.maxHp();
+    { // energy (toxic round 3): it comes back by itself up to 60%, the drink on Q works for it too
+      const q = W.randomWalkSpot(pp.x, pp.z, 5, 200, (x, z, sg) => sg.car && sg.w >= 7), E = D.TUNE.energy, full = G.maxEnergy(); if (q) W.teleport(q.x, q.z, q.yaw); sim(5);
+      s.energy = 0; G.rt.restT = 0; sim(2); const tired = W.noRun; sim(Math.round((E.wait + E.secs) * 30) + 10);
+      ok(tired && !W.noRun && s.energy > full * (E.upTo - 0.05) && s.energy <= full * E.upTo + 0.5, 'out of energy: ' + (E.wait + E.secs) + ' s of rest bring it back to ' + Math.round(s.energy) + ' of ' + full + ', food gives the rest');
+      s.bag.energybar = 1; const e0 = s.energy; ok(F.quaff() && s.energy > e0 + 20 && !s.bag.energybar, 'Q with full health but low energy: +' + Math.round(s.energy - e0) + ' energy');
+      s.energy = full; s.bag.tea = 1; ok(!F.quaff() && s.bag.tea === 1, 'Q with everything full keeps the drink'); delete s.bag.tea; }
+    { // what things pay (D.TUNE.pay): the offer = what you get, and the same thing smashed again pays less
+      const L = G.level(), r1 = D.calc.pay({ money: 20, xp: 30 }, 1), r9 = D.calc.pay({ money: 20, xp: 30 }, 9), big = D.calc.pay({ money: 60, xp: 80 }, 1);
+      ok(r1.money === 100 && Math.round(r1.xp * D.TUNE.player.xpGain) === 100 && r9.money > r1.money && big.money > r1.money && big.xp > r1.xp, 'the first mission pays $' + r1.money + ' and ' + Math.round(r1.xp * D.TUNE.player.xpGain) + ' XP, more at a higher level, a bigger one still more');
+      ok(window.CFTGame.payOf(s, { money: 20, xp: 30 }).money === G.payOf({ money: 20, xp: 30 }).money, 'the Quests page and the game agree on it at level ' + L);
+      const w = [1, 2, 3, 4].map(() => F.worth('test')); ok(w[0] === 1 && w[3] < 0.2 && F.worth('test2') === 1, 'the same thing again pays ' + w.map(k => Math.round(k * 100) + '%').join(', ') + '; something else pays in full'); }
 
     // ---------- monsters hit you; the foe bar
     T.calm = true;

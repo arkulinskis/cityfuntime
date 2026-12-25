@@ -431,7 +431,7 @@ function attach(G, api) {
   const helpable = () => D.MISSIONS.filter(m => m.ch === 10 && !m.vil && save().m[m.id] && save().m[m.id].s === 'open').map(m => m.id);
   function help(parts) {
     const s = st(), l = helpable(); if (!l.length) return;
-    const id = pick(l), m = G.getM(id), c = Math.round(((m.reward || {}).money || 40) / 2);
+    const id = pick(l), m = G.getM(id), c = Math.round(G.payOf({ money: (m.reward || {}).money || 40 }).money / 2);
     save().m[id] = { s: 'done', done: day(), by: 'star' }; s.helped.push(id); save().money += c;
     const t = T.HELPED.replace('{t}', m.title);
     U.feed('🌟', t); ticker('"You\'re welcome."', 'The Main Character', '🌟'); G.log('Somebody finished "' + m.title + '" for you', '🌟');

@@ -525,11 +525,13 @@ function attach(G, api) {
   { const prev = W.onCarWall;   // a car into a wall
     W.onCarWall = function (v, x, z) {
       if (prev) prev(v, x, z);
-      if (v < 9) return;
-      const b = W.buildingAt(x, z, 3.5); if (!b || (X.carT || 0) > now()) return;
+      if (v < 9) return null;
+      const b = W.buildingAt(x, z, 3.5); if (!b || (X.carT || 0) > now()) return null;
       X.carT = now() + 0.5;
       const q = wallPoint(b, x, z) || { x, z, nx: 0, nz: 0 };
-      if (X.crack(b, v * T.car, { x: q.x, y: W.groundAt(x, z) + 1.2, z: q.z, nx: q.nx, nz: q.nz }, 'car') === 'down') W.player.speed = Math.max(W.player.speed, 8);
+      const r = X.crack(b, v * T.car, { x: q.x, y: W.groundAt(x, z) + 1.2, z: q.z, nx: q.nx, nz: q.nz }, 'car');
+      if (r === 'down') W.player.speed = Math.max(W.player.speed, 8);
+      return r;   // 'down' = you go through it: no crash (cft-world.js carWall)
     }; }
   const prevBounce = W.onPropBounce;   // stomping on a roof
   W.onPropBounce = function (e, n) {
@@ -558,7 +560,7 @@ function attach(G, api) {
   function chainUp(b, why) {
     chain.n++; chain.t = T.chainSecs; chain.you = chain.you || why === 'you' || why === 'gun' || why === 'car' || why === 'quake';
     const p = P(); if (Math.hypot(b.cx - p.x, b.cz - p.z) > 150) return;
-    if (G.chaos && chain.you) G.chaos.add('smash', 1 + Math.min(4, chain.n));   // what a MEGA knocks over isn't your mayhem
+    if (G.chaos && chain.you) G.chaos.add('smash', 1 + Math.min(4, chain.n), F.worth('house'));   // what a MEGA knocks over isn't your mayhem
     const L = TX.CHAIN.filter(q => q[0] === chain.n)[0];
     if (L) { word(L[1], L[2], chain.n + ' buildings in a row', chain.n >= 5); if (chain.n >= 5) { sfx('boom'); U.confetti && U.confetti(); } }
   }
@@ -567,7 +569,7 @@ function attach(G, api) {
     const mine = chain.you; chain.you = false;
     if (!mine) return;
     if (n > (s.counters.wreckchain || 0)) { api.bumpTo('wreckchain', n); if (n >= 3) U.feed('🏚️', 'Best chain: ' + n + ' buildings'); }
-    if (n >= 2) { G.addMoney(Math.min(T.chainCash, n * n * 6), 'demolition chain x' + n); G.addXp(Math.min(T.chainXp, n * n * 9), 'explore'); }
+    if (n >= 2) { const k = F.worth('chain'); G.addMoney(Math.ceil(Math.min(T.chainCash, n * n * 6) * k), 'demolition chain x' + n); G.addXp(Math.min(T.chainXp, n * n * 9) * k, 'explore'); }
     if (n >= 4 && G.house && G.house.cool) { G.house.cool(Math.min(24, n * 3)); U.feed('🏠', 'Chain x' + n + ': the house gun recharges faster'); }
     if (n) G.dirty();
   }

@@ -329,6 +329,14 @@ function attach(G, api) {
     if (k < 1) F.chargeSaid = 0;
     W.burst(p.x, p.y + 1.3, p.z, k < 1 ? '✨' : '💥', k < 1 ? 1 : 2, { spread: 1, up: 0.8, size: 0.3 + k * 0.2, life: 0.35 });
   }
+  // the same thing again within a minute is worth less (D.TUNE.pay): 1 for the first, x stale for each one after it. For money and XP
+  // only: smashing here (kind = the thing), car stunts (cft-stunt.js), houses and their chains (cft-wreck.js)
+  const done = {};
+  F.worth = function (kind) {
+    const PAY = D.TUNE.pay, t = G.rt.t, l = done[kind] = (done[kind] || []).filter(q => t - q < PAY.secs && q <= t);
+    const k = Math.max(PAY.staleMin, Math.pow(PAY.stale, l.length)); l.push(t);
+    return k;
+  };
   // Smashing street furniture, trees and parked cars: it stays broken until the next visit (cft-world.js W.hitProp)
   function smashProp(e, dmg, f, byCar) {
     const r = W.hitProp(e, dmg, f);
@@ -341,10 +349,12 @@ function attach(G, api) {
     if (r === 'wreck') api.bump('wrecks');
     W.pop(e.x, y + 2.4, e.z, r === 'wreck' ? 'KABOOM!' : pick(D.HYPE ? D.HYPE.smash : ['SMASH!']), r === 'wreck' ? '#ff8a3d' : '#ffc21f', r === 'wreck' ? 1.4 : 1.0);
     // a little something falls out: coins from bins and mailboxes, more from cars
-    const coins = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
+    const k = F.worth(r === 'wreck' ? 'wreck' : e.k), all = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
+    let coins = 0; for (let i = 0; i < all; i++) if (Math.random() < k) coins++;
+    if (k < 0.2 && !save().counters.smashtip) { save().counters.smashtip = 1; U.tip('🪙 The same thing smashed again and again pays less and less for a minute. Smash something else, or do a mission: those pay best.', () => { delete save().counters.smashtip; }); }
     for (let i = 0; i < coins; i++) { const a = Math.random() * 6.28; G.spawnLoot('coin', e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6, { from: e }); }
-    if (r === 'wreck') { G.addXp(6, 'explore'); const by = W.nearestPed(e.x, e.z, 25); if (by) { W.holdPed(by, 2.2, 'air'); sayAt(by.obj, pick(['WHOA!', 'That was AWESOME!', 'Do it again!', 'Insurance will cover it!']), 2.2); } }
-    hype('smash', { kind: e.k, wreck: r === 'wreck', car: byCar });
+    if (r === 'wreck') { if (k > 0.1) G.addXp(6 * k, 'explore'); const by = W.nearestPed(e.x, e.z, 25); if (by) { W.holdPed(by, 2.2, 'air'); sayAt(by.obj, pick(['WHOA!', 'That was AWESOME!', 'Do it again!', 'Insurance will cover it!']), 2.2); } }
+    hype('smash', { kind: e.k, wreck: r === 'wreck', car: byCar, worth: k });
     G.dirty();
     return r;
   }
@@ -835,15 +845,19 @@ function attach(G, api) {
   // Q / the 🍵 button: the best healing thing in your bag
   F.quaff = function () {
     const s = save();
-    if (hp() >= F.maxHp() - 0.5) { U.toast('You feel fine already.'); return false; }
+    const max = G.maxEnergy(), hurt = hp() < F.maxHp() - 0.5, tired = s.energy < max - 1;
+    if (!hurt && !tired) { U.toast('You are full: ❤️ ' + Math.round(hp()) + '/' + F.maxHp() + ' · ⚡ ' + Math.round(s.energy) + '/' + max + '. Keep it for later.'); return false; }
     const opts = Object.keys(s.bag).filter(k => s.bag[k] > 0 && D.ITEMS[k] && (D.ITEMS[k].heal || (D.ITEMS[k].type === 'snack' && D.ITEMS[k].energy > 0)));
     if (!opts.length) { U.toast('Nothing to eat or drink. Cafés sell calm tea 🍵 and smoothies 🫐; groceries sell juice boxes 🧃.'); return false; }
     const need = F.maxHp() - hp(), val = k => (D.ITEMS[k].heal || 0) + (D.ITEMS[k].energy || 0) * 0.7;
-    const k = opts.sort((a, b) => Math.abs(val(a) - need) - Math.abs(val(b) - need))[0], it = D.ITEMS[k];
+    // hurt: what fits the missing health best; only tired: what fits the missing energy best
+    const off = k => hurt ? Math.abs(val(k) - need) : Math.abs((D.ITEMS[k].energy || 0) - (max - s.energy));
+    const k = opts.sort((a, b) => off(a) - off(b))[0], it = D.ITEMS[k], h0 = hp(), e0 = s.energy;
     G.giveItem(k, -1);
     if (it.energy) G.addEnergy(it.energy);
     F.heal(it.heal || 0);
-    U.feed(it.e, it.n + ' · ❤️ ' + Math.round(hp()) + '/' + F.maxHp());
+    const dh = Math.round(hp() - h0), de = Math.round(s.energy - e0);
+    U.feed(it.e, it.n + (dh > 0 ? ' · +' + dh + ' ❤️' : '') + (de > 0 ? ' · +' + de + ' ⚡' : ''));
     G.sfx.pick(); G.dirty();
     return true;
   };

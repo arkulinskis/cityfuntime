@@ -7220,7 +7220,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
-    player.loop = null; player.drift = null; player.nitroOn = false; player.stuckT = 0;
+    player.loop = null; player.drift = null; player.nitroOn = false; player.stuckT = 0; player.crash = null; mendCar();
     ride = Object.assign({ mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, turn: 1.9, accel: 9 }, spec || {});
     if (player.carAir && ride.mode !== 'drive') { player.vy = Math.min(player.vy, 0); player.pitch = 0; }
     player.carAir = null; player.onRamp = null; player.boostT = 0; player.loop = null; player.drift = null; player.sliding = false; player.moveYaw = null;
@@ -7327,17 +7327,52 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (tier > 0) { player.boostT = Math.max(player.boostT || 0, tier * 0.5); player.speed = Math.min(ride.run * STUNT.boostMul, player.speed + 2 + tier * 2); player.nitro = Math.min(1, player.nitro + tier * 0.12); }
     if (W.onDrift) W.onDrift(tier, dr.t);
   }
+  const STILL = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // a cartoon dent in the nose of the car you drive: its own copy of the shape, pushed in where it hit (a crash into a wall). Parking it mends it
+  function dentCar(k) {
+    const kind = ride.kind; if (!rideMesh || !(kind === 'car' || kind === 'suv' || kind === 'sports')) return;
+    const u = rideMesh.userData, deep = Math.min(DRIVE.dent * k, DRIVE.dentMax - (u.dented || 0)); if (deep < 0.03) return;
+    u.dented = (u.dented || 0) + deep;
+    const root = u.car ? u.car.ch : rideMesh, at = (Math.random() - 0.5) * 0.9, v = new THREE.Vector3(), list = [];
+    rideMesh.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(); let nose = 1e9;
+    root.traverse(q => { if (!q.isMesh || !q.geometry || !q.geometry.attributes.position || q.material.transparent) return; const m = inv.clone().multiply(q.matrixWorld); list.push([q, m]); q.geometry.computeBoundingBox(); const b = q.geometry.boundingBox.clone().applyMatrix4(m); nose = Math.min(nose, b.min.z); });
+    for (const [q, m] of list) {
+      if (!q.userData.dent) { q.geometry = q.geometry.clone(); q.userData.dent = true; }   // the shape is shared with every car in town
+      const g = q.geometry, a = g.attributes.position, back = m.clone().invert();
+      for (let i = 0; i < a.count; i++) {
+        v.fromBufferAttribute(a, i).applyMatrix4(m); const f = 1 - (v.z - nose) / 1.15; if (f <= 0) continue;
+        const w = Math.exp(-(v.x - at) * (v.x - at) * 2.2), s = f * f * (3 - 2 * f);
+        v.z += deep * s * (0.45 + 0.75 * w); v.y += deep * 0.28 * Math.sin(f * 3.1) * w;   // in, and the bonnet buckles up
+        v.applyMatrix4(back); a.setXYZ(i, v.x, v.y, v.z);
+      }
+      a.needsUpdate = true; g.computeBoundingSphere();
+    }
+  }
+  const mendCar = () => { if (rideMesh && rideMesh.userData.dented) rideMesh.traverse(q => { if (q.userData.dent) q.geometry.dispose(); }); };
+  // Nose-on into a wall at speed (D.TUNE.drive.crash*): it bounces back, the gas does nothing for a moment while it turns towards the
+  // road, and it drives on. Freeze, sparks, sound: W.onCarCrash (cft-stunt.js)
+  function carCrash(v, nx, nz) {
+    const k = Math.min(1, v / 32), q = nearestWalk(player.pos.x, player.pos.z, 25, true);
+    let d = q ? angDiff(q.yaw, player.heading) : 0; if (Math.abs(d) > Math.PI / 2) d = angDiff(q.yaw + Math.PI, player.heading);
+    player.crash = { t: DRIVE.crashSecs, turn: d * DRIVE.crashTurn };
+    player.speed = -Math.min(DRIVE.crashBack, v * 0.32); player.boostT = 0; player.nitroOn = false; player.sliding = false; player.moveYaw = player.heading;
+    if (!STILL) cam.shake = Math.max(cam.shake, DRIVE.crashShake * (0.6 + 0.4 * k));
+    dentCar(0.5 + 0.5 * k);
+    if (W.onCarCrash) W.onCarCrash(v, player.pos.x - nx * 1.1, player.pos.y, player.pos.z - nz * 1.1, nx, nz, k);
+  }
   // Against a wall (px, pz = how far it pushed you out): a scrape slides you along it and keeps your speed, only a nose-on hit stops you.
   function carWall(px, pz, dt) {
     const l = Math.hypot(px, pz); if (l < 1e-5) return;
     const nx = px / l, nz = pz / l, vn = player.vel.x * nx + player.vel.z * nz; if (vn >= 0) return;
     const v = Math.abs(player.speed), sg = player.speed < 0 ? -1 : 1, tx = player.vel.x - nx * vn, tz = player.vel.z - nz * vn, tl = Math.hypot(tx, tz);
-    if (v > 6 && -vn > 5 && W.onCarWall) W.onCarWall(-vn, player.pos.x - nx * 1.2, player.pos.z - nz * 1.2);   // walls crack (cft-wreck.js)
-    if (v > 4 && -vn > 3) { W.lastHit = performance.now(); cam.shake = Math.max(cam.shake, Math.min(0.4, -vn * 0.018)); }
+    let through = false;
+    if (v > 6 && -vn > 5 && W.onCarWall) through = W.onCarWall(-vn, player.pos.x - nx * 1.2, player.pos.z - nz * 1.2) === 'down';   // walls crack (cft-wreck.js)
+    if (v > 4 && -vn > 3) { W.lastHit = performance.now(); if (!STILL) cam.shake = Math.max(cam.shake, Math.min(0.4, -vn * 0.018)); }
     if (-vn > v * 0.82) { // nose-on
       if (player.drift) endDrift(0);
       const q = sg > 0 ? nearestWalk(player.pos.x, player.pos.z, 14, true) : null; let d = q ? angDiff(q.yaw, player.heading) : 9;
       if (Math.abs(d) > Math.PI / 2) d = q ? angDiff(q.yaw + Math.PI, player.heading) : 9;
+      if (sg > 0 && v >= DRIVE.crashV && !player.carAir && !through && !(q && Math.abs(d) < 0.4)) return carCrash(v, nx, nz);   // (along the street into a notch: the nudge below)
       if (q && Math.abs(d) < 1.15) { // a notch or a corner while driving along a street: it nudges you back round towards the road
         player.heading += d * 0.55; player.moveYaw = player.heading; player.sliding = false; player.speed = v * 0.6;
         player.pos.x += nx * 0.15; player.pos.z += nz * 0.15;
@@ -7372,7 +7407,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function updatePlayer(dt) {
     const ctl = W.controls.enabled;
-    const fwdIn = ctl ? input.f - input.b + input.jy : 0, sideIn = ctl ? input.r - input.l + input.jx : 0;
+    const cr = player.crash;   // the moment after a crash: no gas, the nose comes round to the road
+    if (cr) { cr.t -= dt; const s = Math.min(1, dt / DRIVE.crashSecs); player.heading += cr.turn * s; if (cr.t <= 0 || ride.mode !== 'drive') player.crash = null; }
+    const fwdIn = !ctl || cr ? 0 : input.f - input.b + input.jy, sideIn = ctl ? input.r - input.l + input.jx : 0;
     const sx = player.pos.x, sz = player.pos.z;
     if (ride.mode === 'drive') {
       // car stunts (2026-11-19, cft-stunt.js): W.ramps launch you, Shift + Space hops, and in the air W/S flip, A/D spin,
@@ -7413,7 +7450,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         player.steer = st + Math.max(-rate2 * dt, Math.min(rate2 * dt, want - st));
         let dr = player.drift;
         if (!dr && spaceHeld && Math.abs(want) > 0.3 && player.speed > DRIVE.driftFrom) dr = player.drift = { dir: Math.sign(want), t: 0, ch: 0, tier: 0 };
-        if (dr && (!spaceHeld || player.speed < 5)) { endDrift(spaceHeld ? 0 : dr.tier); dr = null; }
+        if (dr && (!spaceHeld || player.speed < 5)) { endDrift(spaceHeld || player.speed < 5 ? 0 : dr.tier); dr = null; }   // stopped by something: that was no drift
         if (dr) {
           const into = player.steer * dr.dir;   // 1 = steering into the corner, -1 = out of it
           dr.t += dt; dr.ch += dt * (0.75 + 0.5 * Math.max(0, into));
@@ -7438,7 +7475,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           if (Math.abs(want) < 0.15 && player.speed > 5) player.heading += driveAssist(dt);
         }
         // stuck with the gas down (nose in a corner, behind a bench): lifted back onto the street, pointing along it
-        player.stuckT = fwdIn > 0.5 && Math.min(av, player.went == null ? av : player.went) < 1.3 ? (player.stuckT || 0) + dt : 0;
+        const at = player.stuckAt;   // measured over the ground: in a corner it shivers between 0 and 3 m/s without getting anywhere
+        if (fwdIn > 0.5 && av < 5 && at && Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 1.5) player.stuckT = (player.stuckT || 0) + dt;
+        else { player.stuckT = 0; player.stuckAt = { x: player.pos.x, z: player.pos.z }; }
         if (player.stuckT > 1.3) {
           player.stuckT = -3; const q = nearestWalk(player.pos.x, player.pos.z, 40, true);
           if (q) { const yw = Math.abs(angDiff(q.yaw, player.heading)) < Math.PI / 2 ? q.yaw : q.yaw + Math.PI; W.teleport(q.x, q.z, yw); player.moveYaw = null; player.sliding = false; W.burst(q.x, player.pos.y + 0.5, q.z, '✨', 6, { spread: 2.5, size: 0.5 }); }
@@ -7496,6 +7535,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (dt > 0) player.went = Math.hypot(player.pos.x - fx0, player.pos.z - fz0) / dt;   // what it really covered, whatever the speed says
       player.face = player.heading;
       if (rideMesh && dt > 0) {
+        const c = player.crash, p = c ? 1 - c.t / DRIVE.crashSecs : 1; rideMesh.scale.z = rideMesh.scale.x * (c && !STILL ? 1 - 0.26 * Math.exp(-5 * p) * Math.cos(13 * p) : 1);   // squashed like a tin, and back
         const acc = (player.speed - (player.lastSpeed || 0)) / dt; player.lastSpeed = player.speed;
         W.rollCar(rideMesh, dt, player.speed, -(player.steer || 0) * 0.5, -(player.yawRate || 0) * player.speed, player.carAir ? 0 : acc);
         if (AIR && !player.carAir) wheelDust(player.pos.x, player.pos.y, player.pos.z, player.heading, player.speed, dt, rideMesh.userData.car, player.drifting ? 4 : 1);
@@ -9470,7 +9510,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const sp = W.label(text, { bg: 'rgba(31,26,61,.0)', fg: color || '#ffc21f', stroke: '#1f1a3d', size: 64, height: size || 1.0, depthTest: false, sign: true });
     sp.position.set(x, y, z);
     scene.add(sp);
-    fx.push({ sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y, dir, x, y, z });
+    const f = { sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y, dir, x, y, z };
+    fx.push(f); return f;   // f.t = f.life takes it back
   };
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
