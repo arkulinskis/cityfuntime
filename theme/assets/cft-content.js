@@ -2244,7 +2244,7 @@ D.TUNE = {
     again: 3,                     // seconds a followed step may be without a goal, then its place is chosen again
     swap: 30,                     // nothing followed: a nearer person with a mission takes over at most this often (seconds)
     pace: 4, nearest: 120,        // timed deliveries: an address is at most pace x seconds away, in a straight line (you walk 8 m/s), but never nearer than this limit
-    late: 0.5,                    // a job that ran out of time pays this share
+    late: 0.5, tried: 0.75,       // a job that ran out of time pays this share, if you got nearer than this share of the way
     book: [50, 180],              // a mission wants a book, a coffee... and none lies around: one is put this far from you (metres)
   },
   player: {                       // you, level by level (2026-11-21: tunable from Admin > Balance)

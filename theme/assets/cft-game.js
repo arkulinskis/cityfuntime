@@ -731,7 +731,7 @@ function mount(root, opts) {
         }
         break;
       }
-      case 'deliver': giveItem(step.item, step.n || 1); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); break;
+      case 'deliver': giveItem(step.item, step.n || 1); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.d0 = Math.round(dist(xz(ms.tg), P())); break;
       case 'visit': ms.p = []; if (step.time) visitPlan(step); break;
       case 'walk': ms.b = W.player.footMoved; break;
       case 'chat': ms.b = counter('chats'); break;
@@ -868,11 +868,12 @@ function mount(root, opts) {
     const m = getM(id), ms = save.m[id], step = curStep(id), late = step.late || (m.rush ? ['⏱️ Rush hour is over', 'The last ones came to the door themselves. Not bad at all!'] : ['⏱️ A bit late, still kind', 'They met you half way and said thank you.']);
     endStepRuntime(id); clearMissionPickups(id);
     if (step.item) giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0)));
-    const r = m.reward || {}, parts = applyReward({ money: Math.round((r.money || 0) * GT.late), xp: Math.round((r.xp || 0) * GT.late) }, m.title);
+    const tried = !step.item || !ms.tg || ms.d0 == null || +ms.p > 0 || dist(xz(ms.tg), P()) < ms.d0 * GT.tried;   // you did set off
+    const r = tried && m.reward || {}, parts = applyReward({ money: Math.round((r.money || 0) * GT.late), xp: Math.round((r.xp || 0) * GT.late) }, m.title);
     log('Late, but done: ' + m.title, '⏱️');
     delete save.dyn[id]; delete save.m[id];
     if (save.track === id) save.track = G.activeMissions()[0] || null;
-    U.banner(late[0], late[1] + ' ' + (GT.late === 0.5 ? 'Half pay: ' : 'Your pay: ') + parts.join(' · '), 'late');
+    U.banner(late[0], late[1] + ' ' + (tried ? (GT.late === 0.5 ? 'Half pay: ' : 'Your pay: ') + parts.join(' · ') : 'No pay this time: it never left your street.'), 'late');
     updateBeam(); dirty(true);
   }
   // seconds left on a mission's clock, null = no clock (or a race / chase, which shows its own)

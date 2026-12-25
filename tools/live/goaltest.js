@@ -75,8 +75,10 @@ window.__goalOut = []; window.__goalDone = false;
     const c0 = s.m[pz].left; rt.busy = true; sim(60); rt.busy = false; ok(Math.abs(s.m[pz].left - c0) < 0.1, 'the clock waits while a window or a scene is open');
     { const q = W.randomWalkSpot(p.x, p.z, 200, 400, (x, z) => { const a = G.xz(s.m[pz].tg); return Math.hypot(a.x - x, a.z - z) > 60; }); if (q) W.teleport(q.x, q.z); }
     sim(30 * 60); ok(s.m[pz] && JSON.stringify(s.m[pz].tg) === tg0, 'a minute later the address is the same');
+    { const a = G.xz(s.m[pz].tg), q = W.nearestWalk(a.x + (home.x - a.x) * 0.3, a.z + (home.z - a.z) * 0.3, 80); if (q && far(a) > d0 * 0.7) W.teleport(a.x + (q.x - a.x) * 0.5, a.z + (q.z - a.z) * 0.5); if (far(a) < 15) W.teleport(q.x, q.z); }   // on your way, not there
     sim(30 * 62); ok(!s.m[pz] && !s.dyn[pz] && !s.bag.pizza, 'at zero the job is over');
     ok(s.money - m0 >= 24, 'and paid half: +$' + Math.round(s.money - m0) + ' of $50');
+    { W.teleport(home.x, home.z); sim(10); const id = job('Pizza delivery'); sim(3); const m1 = s.money; s.m[id].left = 0.05; sim(5); ok(!s.m[id] && s.money === m1, 'standing still with the pizza pays nothing'); }
 
     // ---------- timed mission steps: in reach, and a miss starts a fresh clock
     for (const m of D.MISSIONS) m.steps.forEach((q, st) => {
