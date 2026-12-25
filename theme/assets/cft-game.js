@@ -2207,6 +2207,8 @@ function mount(root, opts) {
     let best = null, bd = 3.6;
     for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
     if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
+    const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
+    if (don) return don;
     const sti = G.story && G.story.interaction(p);   // a beige sheet, a sunset lamp, a friend with a trumpet (cft-story.js)
     if (sti) return sti;
     // street folk, sweethearts, a flash mob (cft-fun.js)

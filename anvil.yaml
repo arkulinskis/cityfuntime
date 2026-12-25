@@ -440,7 +440,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-wild.js?v=64333ee612">
     <meta name="cft-asset" content="_/theme/cft-moves.js?v=616a5bd81f">
     <meta name="cft-asset" content="_/theme/cft-foes.js?v=acc7f42b27">
-    <meta name="cft-asset" content="_/theme/cft-wacky.js?v=72076c2258">
+    <meta name="cft-asset" content="_/theme/cft-wacky.js?v=c2fbf11696">
     <meta name="cft-asset" content="_/theme/cft-strike.js?v=ef7e269f4d">
     <meta name="cft-asset" content="_/theme/cft-aim.js?v=62298cb3f1">
     <meta name="cft-asset" content="_/theme/cft-color.js?v=ded0491e1f">
@@ -456,7 +456,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=45cb331b66">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=0250a13a65">
     <meta name="cft-asset" content="_/theme/cft-ui.js?v=b0d8d35855">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=882c21e29c">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=02290f5955">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

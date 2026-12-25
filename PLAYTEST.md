@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 53. (events) "when pigeon don comes to me for bread or money, i can't face him to bribe him. if i face him he goes behind my back" → cft-wacky.js EV.wmafia: his spot was "4.6 m behind where you look", out of the 3.2 m paying range. Now he walks up to 3.6 m, stands his ground and follows past 8 m (`DON`); facing him, paying comes before shop doors and parked cars (`M.faced`)
 - [x] 52. (monsters) "randomly finding them is not the best way to use them... different sizes and different colors... at first only like 3 enemy types but at level 200 or so you get all of them" → cft-foes.js: a level ladder (3 kinds at level 1, 25 at 200), introductions, neighbourhood crews, ten colours and four sizes with a trait each, the Figments page on the phone.
 - [x] 50. (smashing) "implement the best version you can for the build and destroy features. have fun with it" → cft-wreck.js: six ways a building goes down, walls crack from bonks, cars, stomps, thrown pieces, MEGAs; chains; residents with umbrellas. cft-build.js: what breaks becomes material, C (🔨) = 23 pieces and gadgets, rooftop base behind a 🏴 flag, 📯 storm siren with three waves.
 - [x] 49. (events) "come up with 10 more wacky things that can happen in this game" → cft-wacky.js: house-sized you, the floor is lava, dancing city, Pigeon Mafia, cars on strike, bubble wrap street, giant hand, giant kitten, runaway meatball, conga line.

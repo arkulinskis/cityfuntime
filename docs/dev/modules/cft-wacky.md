@@ -21,7 +21,7 @@
 | `wgiant` | you grow to the size of a house | kick traffic, stomp, jump = a shockwave |
 | `wlava` | the floor is lava | hop over donut floats and couches (or off things); touching it bounces you up |
 | `wbeat` | buildings, trees, cars and people dance on a disco floor | jump or swing when the ring closes |
-| `wmafia` | the Pigeon Mafia lands | five baguettes for the Don, or slip him cash; else you are flown a street away (jump = wriggle free) |
+| `wmafia` | the Pigeon Mafia lands | five baguettes for the Don, or slip him cash (he walks up to you and stands his ground, distances in `DON`; face him and E pays him before any shop door, `M.faced`); else you are flown a street away (jump = wriggle free) |
 | `wstrike` | cars stand up on legs and refuse to drive | run underneath to tickle them, bounce on the roof |
 | `wbubble` | the street is bubble wrap, the roll goes on ahead of you | run and jump on it; golden bubbles launch you |
 | `whand` | a giant gloved hand plays with the city | high fives (swing or jump into it), dodge the poking finger |

@@ -82,6 +82,18 @@ window.__wackyOut = []; window.__wackyDone = false;
       const odd = W.life.cars.filter(q => q.max < 3 && ev.cars && ev.cars.has && ev.cars.has(q)); if (odd.length) why.push('slow cars'); const st = W.life.peds.filter(q => q.ctl && !F.event); if (st.length && id !== 'wball') why.push(st.length + ' people still held');
       ok(!why.length, id + ': nothing left behind' + (why.length ? ': ' + why.join(', ') : '')); const g = W.standAt(p.x, p.z); for (let k = 0; k < 12 && !pl.grounded && !pl.climb; k++) sim(40); if (pl.climb) info(id + ': the bot was climbing a wall at the end'); ok(pl.grounded || pl.climb, id + ': you stand on your own feet again' + (pl.grounded ? '' : ' (y ' + (p.y - W.standAt(p.x, p.z)).toFixed(2) + ' over the ground, vy ' + pl.vy.toFixed(1) + ', climb ' + !!pl.climb + ')'));
     }
+    // the Don can be faced and paid: he comes to you, looking about never moves him, and he follows when you leave
+    {
+      let ev = null; for (let k = 0; k < 6 && !ev; k++) { go(); if (k) sim(200); if (F.startEvent('wmafia')) ev = F.event; }
+      const b = ev && ev.birds[0], m0 = s.money; if (!ev) ok(false, 'the Don comes back'); else {
+        s.money = Math.max(s.money, ev.fee * 3); sim(230); ok(far(b, p) < 4.6 && !!K.interaction(p), 'the Don walks up to you and can be paid (' + far(b, p).toFixed(1) + ' m)');
+        const x = b.x, z = b.z; let moved = 0, lost = 0; for (let i = 0; i < 90; i++) { pl.face += 0.14; W.cam.yaw += 0.14; keys(); sim(1); moved = Math.max(moved, Math.hypot(b.x - x, b.z - z)); if (!K.interaction(p)) lost++; }
+        ok(moved < 0.6 && !lost, 'turn all the way round: he stays put and payable (moved ' + moved.toFixed(2) + ' m, ' + lost + ' frames out of reach)');
+        let q = null; for (let k = 0; k < 40 && !q; k++) q = F.streetSpot(p.x, p.z, 12, 24); if (!q) ok(false, 'a spot to walk off to'); else { W.teleport(q.x, q.z, 0); let best = 1e9; for (let i = 0; i < 180; i++) { sim(1); best = Math.min(best, far(b, p)); } ok(best < 8, 'walk off and he follows (' + best.toFixed(1) + ' m)'); }
+        look(b.x, b.z); for (let i = 0; i < 120 && !K.interaction(p); i++) { look(b.x, b.z); keys({ f: 1 }); sim(1); } keys(); pl.face = Math.atan2(-(b.x - p.x), -(b.z - p.z)); ok(!!K.faced(p), 'face him and he comes before shop doors'); pl.face += Math.PI; ok(!K.faced(p), 'turn your back and the shop door wins again'); const pr = K.interaction(p), cash = s.money; ok(!!pr, 'walk at him and he lets you'); if (pr) { pr.fn(); ok(ev.done && s.money < cash, 'slip him cash and the deal is done'); }
+        if (F.event === ev) F.endEvent(); sim(220);
+      } s.money = Math.max(s.money, m0);
+    }
     // stopped half-way, and won for certain: every one pays its prize once
     for (const id of IDS) {
       let ev = null; for (let k = 0; k < 6 && !ev; k++) { go(); if (k) sim(200); if (id === 'wconga') crowd(); if (F.startEvent(id)) ev = F.event; } if (!ev) { ok(false, id + ' starts again'); continue; }

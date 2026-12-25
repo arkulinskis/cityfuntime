@@ -418,12 +418,13 @@ function attach(G, api) {
   };
 
   // ---- 4. the Pigeon Mafia
+  const DON = { near: 3.6, pay: 4.6, leash: 8 };   // metres: he stops this close, takes cash this close, and follows once you are further off than the leash
   EV.wmafia = {
     e: '🥖', foot: true, short: 'the Pigeon Mafia', label: ev => '🥖 ' + ev.n + ' / ' + ev.goal + ' baguettes for the Don',
     start(ev) {
       ev.birds = []; ev.loaves = []; const p = P(), f = W.player.face, n = LOW ? 4 : 6;
       for (let i = 0; i < n; i++) { const o = put(ev, pigeon(i === 0)), a = f + (i ? (i % 2 ? 1 : -1) * (0.35 + (i >> 1) * 0.28) : 0), d = i ? 6.5 + (i >> 1) : 5.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; const k = i ? 1.25 : 2.5, mouth = new THREE.Object3D(); o.scale.setScalar(k); mouth.scale.setScalar(1 / k); mouth.position.y = 1.55 - 2.45 / k; o.add(mouth); o.mouth = mouth; ev.birds.push({ o, i, x, z, h: 16 + i * 2.5, ph: i * 1.3, k: 1, yaw: 0 }); }
-      ev.fee = Math.max(10, Math.round(12 * lvl())); csfx('whoosh'); return true;
+      ev.go = true; ev.ux = -Math.sin(f); ev.uz = -Math.cos(f); ev.fee = Math.max(10, Math.round(12 * lvl())); csfx('whoosh'); return true;
     },
     tick(ev, dt) {
       const p = P(), pl = W.player;
@@ -438,12 +439,15 @@ function attach(G, api) {
       ev.x = best ? best.x : null; ev.z = best ? best.z : null;
       if (ev.n >= ev.goal && !ev.done) EV.wmafia.deal(ev);
       if (!ev.done && !ev.lift && ev.t > ev.secs - 6) { ev.lift = { t: 0, x: p.x, y: p.y, z: p.z, to: F.streetSpot(p.x, p.z, 14, 26) || { x: p.x, z: p.z } }; W.say(ev.birds[0].o.mouth, 'Boys. Show our friend the view.', 3); G.sfx.slide(); }
-      const fx = -Math.sin(pl.face), fz = -Math.cos(pl.face);
       for (const b of ev.birds) {
         b.ph += dt; let tx, tz, ty, fly = 0;
         if (ev.done) { fly = 1; b.h += dt * (3 + b.i); tx = b.x + Math.cos(b.i * 1.1) * 7 * dt * 30; tz = b.z + Math.sin(b.i * 1.1) * 7 * dt * 30; }
         else if (ev.lift) { const a = b.i * 6.283 / ev.birds.length; fly = 1; tx = p.x + Math.cos(a) * 1.5; tz = p.z + Math.sin(a) * 1.5; b.h = near(b.h, p.y - gy(b.x, b.z) + (b.i ? 1.1 : 2.6), 6, dt); }
-        else { const row = (b.i + 1) >> 1, s = b.i % 2 ? 1 : -1; tx = p.x - fx * (b.i ? 3 + row * 1.3 : 4.6) - fz * s * (b.i ? row * 1.4 : 0); tz = p.z - fz * (b.i ? 3 + row * 1.3 : 4.6) + fx * s * (b.i ? row * 1.4 : 0); if (ev.t < 4.2) { tx = b.x; tz = b.z; } b.h = Math.max(0, b.h - dt * 11); fly = b.h > 0.1 ? 1 : 0; }
+        else {   // the Don walks up to you and stands his ground: where you LOOK never moves him (you have to be able to face him to pay him); his boys fan out behind him
+          if (!b.i) { const ax = b.x - p.x, az = b.z - p.z, ad = Math.hypot(ax, az) || 1; if (ad > DON.leash) ev.go = true; else if (ad < DON.near + 0.4) ev.go = false; tx = b.x; tz = b.z; if (ev.go && ev.t > 2.4) { ev.ux = ax / ad; ev.uz = az / ad; tx = p.x + ev.ux * DON.near; tz = p.z + ev.uz * DON.near; } }
+          else { const row = (b.i + 1) >> 1, s = b.i % 2 ? 1 : -1, c = ev.birds[0]; tx = c.x + ev.ux * row * 1.1 - ev.uz * s * (0.9 + row * 1.2); tz = c.z + ev.uz * row * 1.1 + ev.ux * s * (0.9 + row * 1.2); if (ev.t < 2.4) { tx = b.x; tz = b.z; } }
+          b.h = Math.max(0, b.h - dt * 11); fly = b.h > 0.1 ? 1 : 0;
+        }
         const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), v = Math.min(d, (ev.lift || ev.done ? 16 : d > 9 ? 13 : 7) * dt); if (d > 0.35) { b.x += dx / d * v; b.z += dz / d * v; if (!fly) W.collide(b, 0.5); }
         const look = d > 0.6 && !ev.lift ? face(dx, dz) : face(p.x - b.x, p.z - b.z); b.yaw += Math.atan2(Math.sin(look - b.yaw), Math.cos(look - b.yaw)) * Math.min(1, dt * 9); b.k = near(b.k, fly, 8, dt);
         ty = gy(b.x, b.z) + b.h; const walk = !fly && d > 0.5 ? 1 : 0; b.o.position.set(b.x, ty + Math.abs(Math.sin(b.ph * 9)) * 0.1 * walk * b.o.scale.x, b.z); b.o.rotation.set(walk * Math.sin(b.ph * 18) * 0.05, b.yaw, walk * Math.sin(b.ph * 9) * 0.16); b.o.flap(b.ph, b.k);
@@ -457,7 +461,7 @@ function attach(G, api) {
       if (l.t > T1 || (l.t > 1 && pl.vy > 5 && W.input.hold)) { l.over = true; launch(l.t > T1 ? 5 : 3); ev.secs = Math.min(ev.secs, ev.t + 1.5); W.pop(pl.pos.x, pl.pos.y + 2.4, pl.pos.z, 'ESCORTED', '#c9d1e0', 1.1); W.burst(pl.pos.x, pl.pos.y + 1, pl.pos.z, '🪶', 8, { spread: 3, up: 3, grav: 2, life: 1.4 }); return; }
       pl.pos.set(x, y, z); pl.vel.set(0, 0, 0); pl.vy = 0; pl.grounded = false; pl.fell = 0; pl.climb = null; W.avatar.position.copy(pl.pos);
     },
-    prompt(ev, p) { const b = ev.birds[0]; if (!ev.done && !ev.lift && ev.t > 2 && Math.hypot(b.x - p.x, b.z - p.z) < 3.2 && G.save.money >= ev.fee) return { t: '💵 Slip the Don ' + G.fmt$(ev.fee) + ' (skip the bread)', fn: () => { if (ev.done || ev.lift || M.ev !== ev) return; G.addMoney(-ev.fee, 'for the Don'); EV.wmafia.deal(ev, true); } }; return null; },
+    prompt(ev, p) { const b = ev.birds[0]; if (!ev.done && !ev.lift && ev.t > 2 && Math.hypot(b.x - p.x, b.z - p.z) < DON.pay && G.save.money >= ev.fee) return { t: '💵 Slip the Don ' + G.fmt$(ev.fee) + ' (skip the bread)', fn: () => { if (ev.done || ev.lift || M.ev !== ev) return; G.addMoney(-ev.fee, 'for the Don'); EV.wmafia.deal(ev, true); } }; return null; },
     marks(ev, out) { for (const l of ev.loaves) if (!l.got) out.push({ x: l.x, z: l.z, color: '#f2b134', r: 7, emoji: '🥖', ring: '#1f1a3d', edge: true }); },
     end(ev) { for (const l of ev.loaves) if (!l.got) unflat(l.ring); if (ev.lift && !ev.lift.over) { const p = P(), g = floorAt(p.x, p.z); if (p.y < g) p.y = g; } },
   };
@@ -741,6 +745,8 @@ function attach(G, api) {
     if (ev.hud && !G.rt.race && !G.rt.chase && !F.chasers.length) U.timer(null);
     const cash = Math.round(Math.min(T.cap, ev.tips) * lvl()); if (cash > 0) G.addMoney(cash, 'from ' + ev.short); G.addXp(T.xp); if (cash > 0) G.sfx.coin(); G.dirty();
   };
+  // looking straight at the Don: paying him comes before a shop door or a parked car (cft-game.js findInteraction)
+  M.faced = p => { const ev = M.ev, b = ev && ev.id === 'wmafia' && ev.birds[0], f = W.player.face; if (!b) return null; const x = b.x - p.x, z = b.z - p.z; return (-Math.sin(f) * x - Math.cos(f) * z) / (Math.hypot(x, z) || 1) > 0.6 ? M.interaction(p) : null; };
   M.interaction = p => { const ev = M.ev, E = ev && EV[ev.id]; return E && E.prompt ? E.prompt(ev, p) : null; };
   M.markers = out => { const ev = M.ev, E = ev && EV[ev.id]; if (E && E.marks) E.marks(ev, out); };
   M.speedMul = () => (W.bigK > 1 ? 1 + (W.bigK - 1) * 0.2 : 1);
