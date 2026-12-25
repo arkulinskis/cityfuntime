@@ -12,10 +12,10 @@ function world(signedIn) {
   const server = { save: null, calls: [] };
   const localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   const scripts = [];
-  const document = { querySelectorAll: () => [], createElement: () => ({}), head: { appendChild: s => { scripts.push(s); setTimeout(s.onload, 0); } },
+  const document = { querySelectorAll: () => [], createElement: () => ({}), documentElement: { style: { setProperty() {} }, clientWidth: 1280 }, head: { appendChild: s => { scripts.push(s); setTimeout(s.onload, 0); } },
     addEventListener() {}, removeEventListener() {}, hidden: false };
   const win = { localStorage, document, setTimeout, clearTimeout, console, alert: m => { win.alerted = m; } };
-  win.window = win;
+  win.window = win; win.innerWidth = 1280; win.innerHeight = 720; win.addEventListener = win.removeEventListener = () => {};
   win.CFT_HOST = { call(fn, args) {
     server.calls.push(fn); const a = JSON.parse(args);
     if (fn === 'get_save') return JSON.stringify({ result: { save: server.save } });

@@ -470,6 +470,10 @@ function attach(G, api) {
     return r;
   }
   X.wallPoint = wallPoint;
+  // something huge landed here (cft-wacky: the giant's jump, the kitten's pounce): the nearest n buildings within r crack
+  X.quake = function (x, y, z, r, amt, n) {
+    for (const b of W.standingNear(x, z, r).slice(0, n)) { const q = wallPoint(b, x, z); if (q && !safe(b)) X.crack(b, amt, { x: q.x, y, z: q.z, nx: q.nx, nz: q.nz }, 'quake'); }
+  };
   // your own two hands: a bonk with nothing else in front of it (cft-fun F.attack)
   X.bonk = function (p, f, w) {
     const r = Math.min(3, (w.reach || 2)), x = p.x + f.x * r, z = p.z + f.z * r, b = W.buildingAt(x, z, 0.1) || W.buildingAt(p.x + f.x, p.z + f.z, 0.8);
@@ -513,9 +517,9 @@ function attach(G, api) {
     const q = queue.splice(i, 1)[0]; qT = T.gap; start(q.b, q.o);
   }
   function chainUp(b, why) {
-    chain.n++; chain.t = T.chainSecs; chain.you = chain.you || why === 'you' || why === 'gun' || why === 'car';
+    chain.n++; chain.t = T.chainSecs; chain.you = chain.you || why === 'you' || why === 'gun' || why === 'car' || why === 'quake';
     const p = P(); if (Math.hypot(b.cx - p.x, b.cz - p.z) > 150) return;
-    if (G.chaos) G.chaos.add('smash', 1 + Math.min(4, chain.n));
+    if (G.chaos && chain.you) G.chaos.add('smash', 1 + Math.min(4, chain.n));   // what a MEGA knocks over isn't your mayhem
     const L = TX.CHAIN.filter(q => q[0] === chain.n)[0];
     if (L) { word(L[1], L[2], chain.n + ' buildings in a row', chain.n >= 5); if (chain.n >= 5) { sfx('boom'); U.confetti && U.confetti(); } }
   }

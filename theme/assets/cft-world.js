@@ -7194,7 +7194,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const stam = W.stam;
       if (teth && W.tether === teth && (tethD < 1.6 || (wallHit && wnl > 1e-4 && tethD < 5.5) || teth.t > (teth.life || 3.2))) {
         W.tether = null;
-        const nx = wallHit && wnl > 1e-4 ? wnx : 0, nz = wallHit && wnl > 1e-4 ? wnz : 0;
+        let nx = wallHit && wnl > 1e-4 ? wnx : 0, nz = wallHit && wnl > 1e-4 ? wnz : 0;
+        if (!nx && !nz) {   // there a frame before touching it: feel for the wall one step ahead
+          const hx = teth.x - player.pos.x, hz = teth.z - player.pos.z, hl = Math.hypot(hx, hz) || 1, q = { x: player.pos.x + hx / hl * 1.2, z: player.pos.z + hz / hl * 1.2 }, qx = q.x, qz = q.z;
+          if (collide(q, ride.radius, player.pos.y)) { const ql = Math.hypot(q.x - qx, q.z - qz); if (ql > 1e-4) { nx = (q.x - qx) / ql; nz = (q.z - qz) / ql; player.pos.x = q.x; player.pos.z = q.z; } }
+        }
         const rf = nx || nz ? edgeAt(player.pos.x - nx * 0.7, player.pos.z - nz * 0.7) : null;
         let how = 'drop';
         if (rf != null && rf - player.pos.y < 2.4 && rf - player.pos.y > -1) { // the web stuck near the top: up and over

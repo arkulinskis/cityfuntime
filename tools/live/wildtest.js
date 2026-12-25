@@ -56,6 +56,7 @@ window.__wildOut = []; window.__wildDone = false;
       }
     }
     ok(!bad.length, 'the HUD stays in the four corners at ' + vw + 'x' + vh + (bad.length ? ': ' + bad.join('; ') : ''));
+    if (bad.length) info('top right: ' + [...document.querySelector('.cft-tr').children].map(e => { const r = e.getBoundingClientRect(); return e.className + ' ' + Math.round(r.top) + '-' + Math.round(r.bottom) + ' "' + (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 50) + '"'; }).join(' | ') + ' · ' + [...document.querySelector('.cft-tc').children].map(e => e.className + ' ' + Math.round(e.getBoundingClientRect().height)).join(', '));
     const mmr = document.querySelector('[data-mmwrap]').getBoundingClientRect();
     ok(mmr.left > vw * 0.6 && mmr.top < vh * 0.4, 'the minimap sits in the top right');   // moved 2026-12-18 (thumb room bottom left)
     const hw = document.querySelector('.cft-hype').getBoundingClientRect();

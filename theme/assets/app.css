@@ -1309,7 +1309,7 @@ anvil-dropzone { display: contents; }
 .cft-hud:has([data-size="s"]) { --mm: 140px; } .cft-hud:has([data-size="l"]) { --mm: 280px; }
 /* short windows (laptops at 700-760 px): the map is top right now, so the clock and street chips under it stay out of the middle row */
 :where(.eh760) .cft-hud { --mm: 130px; } :where(.eh760) .cft-hud:has([data-size="s"]) { --mm: 110px; } :where(.eh760) .cft-hud:has([data-size="l"]) { --mm: 200px; }
-  :where(.eh760) .cft-street { display: none; } :where(.eh760) .cft-feed > :nth-child(n+2) { display: none; }
+  :where(.eh760) .cft-street { display: none; } :where(.eh760) .cft-feed > :nth-child(n+2) { display: none; } :where(.eh760) :is(.cft-boss, .cft-foe):not([hidden]) ~ .cft-feed, :where(.eh760) .cft-tc:has(> .cft-mayhem:not([hidden])) ~ .cft-feed { display: none; }
 .cft-hcard { background: #fff; border: 2.5px solid #1f1a3d; border-radius: 16px; box-shadow: 3px 3px 0 #1f1a3d; }
 .cft-tl { position: absolute; left: 12px; top: 12px; width: min(300px, 32 * var(--vw)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .cft-tl > * { pointer-events: auto; }
@@ -1801,7 +1801,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-gpre button[aria-pressed="true"], .cft-seg button[aria-pressed="true"] { background: #6b4eff; color: #fff; } .cft-gpre button[aria-pressed="true"] small { color: #eee9ff; }
 .cft-grow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; font: 700 .86rem/1.2 var(--font-body); }
 .cft-seg { display: flex; border: 2px solid #1f1a3d; border-radius: 10px; overflow: hidden; flex: none; }
-.cft-seg button { border: 0; border-left: 2px solid #1f1a3d; background: #fff; color: #1f1a3d; padding: 0 9px; min-height: 32px; font: 700 .8rem/1 var(--font-body); cursor: pointer; }
+.cft-seg button { border: 0; border-left: 2px solid #1f1a3d; /* design-ok: side-tab (divider in a segmented control) */ background: #fff; color: #1f1a3d; padding: 0 9px; min-height: 32px; font: 700 .8rem/1 var(--font-body); cursor: pointer; }
 .cft-seg button:first-child { border-left: 0; }
 .cft-gpre button:active { transform: scale(.97); } .cft-gfx button:focus-visible { outline: 3px solid #ffc21f; outline-offset: -3px; }
 @media (hover: hover) { .cft-gpre button[aria-pressed="false"]:hover, .cft-seg button[aria-pressed="false"]:hover { background: #f2eeff; } }
@@ -1820,7 +1820,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-bd-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; position: relative; } .cft-bd-row::-webkit-scrollbar { display: none; }
 .cft-bd-p { position: relative; flex: 1 0 70px; max-width: 108px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; border: 2px solid transparent; border-radius: 13px; background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; font-family: inherit; }
 .cft-bd-p > span { font-size: 1.55rem; line-height: 1.15; } .cft-bd-p > b { font-size: .74rem; line-height: 1.15; text-align: center; } .cft-bd-p > small { display: flex; gap: 5px; font-size: .74rem; } .cft-bd-p i { font-style: normal; } .cft-bd-p i.no { color: #ff9aa5; font-weight: 700; }
-.cft-bd-p kbd { position: absolute; top: 4px; left: 5px; font-size: .62rem; opacity: .7; background: none; border: 0; padding: 0; box-shadow: none; color: inherit; }
+.cft-bd-p kbd { position: absolute; top: 4px; left: 5px; font-size: .7rem; opacity: .7; background: none; border: 0; padding: 0; box-shadow: none; color: inherit; }
 .cft-bd-p:hover { background: rgba(255, 255, 255, .2); } .cft-bd-p.on { background: #fff; color: #1f1a3d; border-color: #ffc21f; } .cft-bd-p.on i.no { color: #c92f45; } .cft-bd-p.poor > span { opacity: .45; }
 .cft-build button:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
 .cft-bd-info { margin-top: 7px; font-size: .86rem; min-height: 1.3em; } .cft-bd-info b { margin-right: 4px; } .cft-bd-info em { font-style: normal; font-weight: 700; color: #8df0b4; margin-left: 8px; } .cft-bd-info em.no { color: #ffb3bb; }

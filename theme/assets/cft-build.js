@@ -469,7 +469,7 @@ function attach(G, api) {
   function choose(id) { if (!K[id]) return; cur = id; tab = K[id].tab; bar(); if (G.sfx && G.sfx.tick) G.sfx.tick(); }
   B.choose = choose;
   function chips() { chipEl.innerHTML = Object.keys(MATS).filter(k => got[k]).map(k => '<span>' + MATS[k].e + ' +' + got[k] + '</span>').join(''); chipEl.hidden = on || !chipEl.innerHTML; }
-  B.on = () => on;
+  B.on = () => on; B.raiding = () => !!raid;
   B.toggle = function (v) {
     v = v == null ? !on : !!v; if (v === on) return on;
     if (v && (quiet() || G.rt.race)) return false;

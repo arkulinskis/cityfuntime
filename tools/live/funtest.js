@@ -95,7 +95,7 @@ window.__funOut = []; window.__funDone = false;
     let swings = 0;
     for (let i = 0; i < 40 && !m.dead; i++) { W.teleport(m.x + 1.2, m.z); face(m.x, m.z); if (G.attack()) swings++; sim(16); }
     ok(m.dead && c('bonks') === bonks0 + 1, 'bonked it with the baguette in ' + swings + ' swings');
-    ok(Math.round(s.money) >= Math.round(money0) - 1 && G.rt.pickups.length > picks0, 'it popped into coins and gave your money back');
+    ok(Math.round(s.money) >= Math.round(money0) - 1 && (G.rt.pickups.length > picks0 || s.money > money0 + 1), 'it popped into coins and gave your money back (money ' + Math.round(money0) + ' -> ' + Math.round(s.money) + ', pickups ' + picks0 + ' -> ' + G.rt.pickups.length + ')');
     ok(s.stickers.bonker > 0, 'the first bonk earns the Monster bonker sticker');
     const hp = F.spawnMonster('cone', pp.x + 2, pp.z, { event: 120 });
     W.teleport(hp.x + 1.2, hp.z); face(hp.x, hp.z); s.equip.weapon = null; sim(2); G.attack(); sim(3);

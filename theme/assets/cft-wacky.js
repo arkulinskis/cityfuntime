@@ -329,6 +329,7 @@ function attach(G, api) {
           for (const c of carsNear(r, p.x, p.z)) if (!cars.has(c)) EV.wgiant.kick(ev, c, 1 - dist(c, p.x, p.z) / r * 0.6);
           for (const q of folkNear(13, p.x, p.z).slice(0, 8)) { const o = q.obj.position, d = Math.hypot(o.x - p.x, o.z - p.z) || 1; tossPed(q, (o.x - p.x) / d * 4, 8, (o.z - p.z) / d * 4, pick(L.kicked)); tip(ev, 1); }
           W.pop(p.x, p.y + 3, p.z, 'THOOOM!', '#ffc21f', 2.2);
+          if (G.wreck) G.wreck.quake(p.x, p.y + 3, p.z, 16, 2.2, 2);   // the houses beside you feel it
         } else if (ev.step > 2.6) {
           ev.step = 0; ev.side = -ev.side; const s = ev.side * 0.11 * K, x = p.x + Math.cos(pl.face) * s, z = p.z - Math.sin(pl.face) * s;
           shake(0.22); csfx('thump'); W.burst(x, p.y + 0.3, z, '💨', 3, { spread: 3, up: 1, size: 1.1, life: 0.6 }); EV.wgiant.under(ev, x, z, 1.6, 2);
@@ -626,6 +627,7 @@ function attach(G, api) {
       const p = P(), y = floorAt(x, z); shake(0.55); csfx('thump'); ringFx(x, z, 7, 0xffd9a0); W.burst(x, y + 0.5, z, '💨', 7, { spread: 6, up: 2, size: 1.3 }); W.burst(x, y + 1, z, '🐾', 4, { spread: 4, up: 5, size: 0.8 });
       for (const q of ev.yarn) if (!q.got && Math.hypot(q.x - x, q.z - z) < 5.5) { q.got = true; take(ev, q.o); W.burst(x, y + 1, z, '🧶', 9, { spread: 6, up: 8, size: 0.9, life: 1.3 }); blip(ev.n * 2 + 3); G.sfx.pick(); tip(ev, 5, pick(['POUNCE!', 'GOT IT!', 'MURDER MITTENS!']), x, y + 5, z); score(ev, 1, 'CAT PERSON!', 'the kitten would die for you'); }
       let n = 0; for (let i = 0; i < 4; i++) { const e = W.propNear(x, z, 3); if (!e) break; F.smashProp(e, 99, { x: rnd(-1, 1), z: rnd(-1, 1) }, false); n++; } if (n) tip(ev, n);
+      if (G.wreck) G.wreck.quake(x, y + 2, z, 7, 1.2, 1);
       for (const c of carsNear(5.5, x, z)) { const o = c.obj.position, d = Math.hypot(o.x - x, o.z - z) || 1; tossCar(c, (o.x - x) / d * 7, 10, (o.z - z) / d * 7, 5); W.say(c.obj, pick(L.kicked), 1.6); tip(ev, 3, 'BATTED!', o.x, o.y + 3, o.z); mayhem('bounce'); }
       for (const q of folkNear(5, x, z)) { const o = q.obj.position; tossPed(q, (o.x - x) * 1.2, 9, (o.z - z) * 1.2, pick(L.kicked)); }
       for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - x, m.z - z) < 5) F.hitMonster(m, { dmg: 6, type: 'stomp', knock: 4, stun: 2, word: 'MEOW!', puff: '🐾' }, { x: m.x - x, z: m.z - z });
@@ -665,7 +667,11 @@ function attach(G, api) {
       if (Math.hypot(b.vx, b.vz) > 2.5) for (const q of folkNear(b.R + 0.6, b.x, b.z)) { if (ev.folk.length >= 6) { tossPed(q, b.vx, 7, b.vz, pick(L.kicked)); continue; } grab(q); const o = q.obj.position; _v.set(o.x - b.x, o.y + 0.3 - b.y, o.z - b.z).normalize().applyQuaternion(_q.copy(b.q).invert()); ev.folk.push({ q, dir: _v.clone() }); W.say(q.obj, pick(L.stuck), 2); EV.wball.grow(ev, 0.8); EV.wball.got(ev, 'PASSENGER', o.x, o.y, o.z); }
       for (const c of carsNear(b.R + 3, b.x, b.z)) { const o = c.obj.position, ddx = o.x - b.x, ddz = o.z - b.z, dd = Math.hypot(ddx, ddz) || 1; if (dd < b.R + 1.5 && (!cars.has(c) || cars.get(c).down)) { tossCar(c, ddx / dd * 6, 8, ddz / dd * 6, 4); W.say(c.obj, pick(L.kicked), 1.6); EV.wball.got(ev, 'BONK', o.x, o.y, o.z); G.sfx.bonk(); shake(0.3); } }
       for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - b.x, m.z - b.z) < b.R + m.r) F.hitMonster(m, { dmg: 3, type: 'stomp', knock: 6, stun: 1.5, word: 'SPLAT!', puff: '🍅' }, { x: b.vx, z: b.vz });
-      if (ev.on) { p.x = b.x; p.z = b.z; } ev.trail = (ev.trail || 0) + d; if (ev.trail > 1.6) { ev.trail = 0; W.burst(b.x, gy(b.x, b.z) + 0.2, b.z, pick(['🍅', '🌿', '💨']), 1, { spread: 1.4, up: 2, size: 0.45 }); if (ev.on) synth().chirp(90, 60, 0.1, 'sine', 0.06); }
+      if (ev.on) {
+        p.x = b.x; p.z = b.z; pl.climb = null; pl.noGrab = 0.3;   // no grabbing walls from up there: the ball would hang with you
+        if (Math.hypot(b.x - (ev.sx || 0), b.z - (ev.sz || 0)) > 2 || !(W.input.f || W.input.b || W.input.l || W.input.r || W.input.jx || W.input.jy)) { ev.sx = b.x; ev.sz = b.z; ev.wedge = 0; }
+        else if ((ev.wedge = (ev.wedge || 0) + dt) > 2.5) { const q = F.streetSpot(b.x, b.z, 4, 22); ev.wedge = 0; if (q) { b.x = p.x = q.x; b.z = p.z = q.z; b.vx = b.vz = 0; b.y = gy(q.x, q.z) + b.R + 2; W.burst(q.x, b.y, q.z, '🍅', 6, { spread: 5, up: 4, size: 0.6 }); csfx('pop'); } }
+      } ev.trail = (ev.trail || 0) + d; if (ev.trail > 1.6) { ev.trail = 0; W.burst(b.x, gy(b.x, b.z) + 0.2, b.z, pick(['🍅', '🌿', '💨']), 1, { spread: 1.4, up: 2, size: 0.45 }); if (ev.on) synth().chirp(90, 60, 0.1, 'sine', 0.06); }
       chatter(folkNear(26, b.x, b.z), L.ball, 2, dt);
     },
     after(ev, dt) {
@@ -715,7 +721,7 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ what cft-fun.js and cft-game.js call
-  M.fits = id => { const E = EV[id]; return !!E && (!E.foot || onFoot()) && !W.player.climb && (!E.can || E.can()); };
+  M.fits = id => { const E = EV[id]; return !!E && !(G.build && (G.build.on() || G.build.raiding())) && (!E.foot || onFoot()) && !W.player.climb && (!E.can || E.can()); };
   M.startEvent = function (id, ev) {
     const E = EV[id]; if (!E || M.ev || !M.fits(id)) return false;
     Object.assign(ev, { secs: T.secs[id], goal: T.goal[id], e: E.e, short: E.short, n: 0, tips: 0, mine: [], won: false }); if (shrink) { shrink = 0; size(1); }

@@ -1042,7 +1042,7 @@ function attach(G, api) {
         W.shake(clamp(0.5 - d / 140, 0, 0.5));
         for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = Math.random() * m.r * 0.7, e = W.propNear(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 3, { cars: true }); if (e) W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) }); }
         if (d < 60) sfx('thump');
-        if (G.wreck && !m.intro) G.wreck.mega(m, m.x, m.z, m.r * 0.5);   // it walks through houses (cft-wreck.js)
+        if (G.wreck && !m.intro && !(window.CFT_TEST && window.CFT_TEST.calm)) G.wreck.mega(m, m.x, m.z, m.r * 0.5);   // it walks through houses (cft-wreck.js)
         if (G.build) G.build.trample(m.x, m.z, m.r * 0.9);
       }
       m.cd -= dt;

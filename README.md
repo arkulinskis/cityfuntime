@@ -325,6 +325,13 @@ extinguishers, water and lightning powers".
 - Fixed: a console error ("Cannot read properties of null (reading 'appendChild')") when a banner or dialog arrived after
   leaving the game.
 
+**Hair, big screens and ten wacky events (2026-12-24):**
+- **18 silly hairdos that look like real hair** (tidal wave with a surfing duck, beehive with a bird living in it, a cat, a
+  question-mark braid...), with a dye picker in Your look.
+- **The interface grows with the screen** (1080p, 1440p, 4K); Settings > Interface size makes it smaller or larger.
+- **Ten more things that can happen:** you grow to the size of a house, the floor turns to lava, the city dances, the Pigeon
+  Mafia wants bread, cars go on strike, the street is bubble wrap, a giant hand, a giant kitten, a runaway meatball, a conga line.
+
 **Destroy and build (2026-12-24):**
 - **Every building goes down in its own way:** houses wobble like jelly, towers tip onto their neighbours, shops pop like
   popcorn, some float off like balloons, some were only a film set, some are a jack-in-the-box. Bonk a wall until it cracks
