@@ -52,6 +52,7 @@ window.__stuntOut = []; window.__stuntDone = false;
 
     // ---------- a controlled ramp: boost, launch, through the ring, land
     const cnt0 = TS.count, cntL = TS.countLow; TS.count = 0; TS.countLow = 0;   // no new random courses during the checks
+    W.life.maxCars = 0; for (const c of W.life.cars.splice(0)) W.removeObj(c.obj);   // an empty road: traffic is solid since 2026-12-24
     wipeCourses();
     let course = null;
     for (let i = 0; i < 400 && !course; i++) {

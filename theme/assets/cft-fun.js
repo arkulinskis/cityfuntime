@@ -1373,6 +1373,16 @@ function attach(G, api) {
   function removeProp(k) { W.removeObj(k.obj); for (const c of k.coins || []) { W.scene.remove(c); c.material.dispose(); } }
   W.onBounce = () => { api.bump('bounces'); const p = P(); W.pop(p.x, p.y + 2.5, p.z, 'BOING!', '#ff5c8a'); G.sfx.boing(); };
 
+  // cars in traffic (cft-world W.trafficAt): what = 'bounce' (n = bounces in a row) | 'crash' (your car, n = m/s) | 'bonk' (it drove into you)
+  const DRIVER = { bounce: ['My roof!', 'Is that a person?!', 'This is not a trampoline!', 'That\'s not a bouncy castle!', 'Do it again!', 'Ten out of ten!'],
+    crash: ['My bumper!', 'It\'s a rental!', 'Bumper cars! Yes!', 'I just washed it!', 'Hey! Easy!'], bonk: ['Sorry! So sorry!', 'You came out of nowhere!', 'Oops!'] };
+  W.onTraffic = (c, what, n) => {
+    const p = P();
+    if (what === 'bounce') { api.bump('bounces'); W.pop(p.x, p.y + 2.5, p.z, n > 1 ? 'BOING x' + n + '!' : 'BOING!', n > 3 ? '#ffc21f' : '#ff5c8a', Math.min(1.4, 0.8 + n * 0.1)); if (n > (save().counters.bestchain || 0)) api.bumpTo('bestchain', n); G.sfx.boing(); }
+    else W.pop(p.x, p.y + 2.3, p.z, what === 'bonk' ? 'BONK!' : 'CRUNCH!', '#ff9f43', 0.9), G.sfx.boing();
+    if (!(c.sayT > performance.now())) { c.sayT = performance.now() + 2500; W.say(c.obj, pick(DRIVER[what]), 1.8); }
+  };
+
   // ------------------------------------------------------------------ random street events
   function startEvent(id) {
     const def = D.EVENTS.find(e => e.id === id), p = P(), home = G.homeSpot();

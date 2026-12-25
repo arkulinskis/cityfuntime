@@ -26,6 +26,8 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 44. (people/traffic) "give the cars that are driven on the road physics too so i can bounce on them. they should still be unable to be exploded or stolen" → W.trafficAt / W.rockTraffic: roofs bounce you (higher in a row, the car's speed carries you), cars dip, rock and get shoved, solid from the side, one that drives into you throws you up (no damage); your car shoves them.
+- [x] 43. (missions) "place the protagonist a half a person length of distance directly in front of the quest giver when the mission explanation begins" → W.TALK_GAP (1.04 m centre to centre, was 1.54) in W.stageBefore; over-the-shoulder camera further to the side.
 - [x] 42. (loot/gear) "slow down levelling by about 50%" → all XP x 0.5 (D.TUNE.player.xpGain).
 - [x] 41. (your look) "hair with more motion" → a second spring for the tips, waves, bigger bend.
 - [x] 40. (missions) "missions explaining the controls" → Street School: Dodge, Both Hands, Read the Floor (voiced).

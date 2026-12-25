@@ -237,8 +237,8 @@ C.attach = function (G) {
     } else if (kind === 'close' && sp) {   // the speaker, from just past your shoulder
       const F = toS.clone().negate();
       s = { a: sp.clone().addScaledVector(F, 1.55).addScaledVector(right, 0.5).add(up(-0.05)), b: sp.clone().addScaledVector(F, 1.2).addScaledVector(right, 0.38).add(up(-0.02)), la: sp.clone().add(up(-0.06)), lb: sp.clone().add(up(-0.04)), fa: 36, fb: 32 };
-    } else if (kind === 'ots' && sp) {     // over your shoulder at the speaker
-      s = { a: ph.clone().addScaledVector(toS, -0.95).addScaledVector(right, 0.55).add(up(0.14)), b: ph.clone().addScaledVector(toS, -0.8).addScaledVector(right, 0.42).add(up(0.1)), la: sp.clone().add(up(-0.1)), lb: sp.clone().add(up(-0.08)), fa: 44, fb: 41 };
+    } else if (kind === 'ots' && sp) {     // past your shoulder at the speaker (well to the side: you stand close, and your hair would hide them)
+      s = { a: ph.clone().addScaledVector(toS, -0.62).addScaledVector(right, 1.12).add(up(0.12)), b: ph.clone().addScaledVector(toS, -0.5).addScaledVector(right, 0.95).add(up(0.08)), la: sp.clone().add(up(-0.1)), lb: sp.clone().add(up(-0.08)), fa: 44, fb: 41 };
     } else if (kind === 'low' && sp) {     // a low hero angle on both of you
       const M = sp.clone().lerp(ph, 0.5), F = toS.clone().negate();
       const a = sp.clone().addScaledVector(F, 2.6).addScaledVector(right, 1.6); a.y = M.y - 1.25;
@@ -316,9 +316,9 @@ C.attach = function (G) {
     // the people in the scene
     const main = { id: o.who, fig: o.actor || (G.actorOf ? G.actorOf(o.who) : null) };
     if (main.fig && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) > 28) main.fig = null;
-    // face to face: you step to a set spot 2 m (x CHAR_K) in front of them (2026-11-24, the user: the main character stood
+    // face to face: you step to a set spot right in front of them, half a person apart (W.TALK_GAP) (2026-11-24, the user: the main character stood
     // "weirdly placed", wherever E was pressed: beside them, too close or metres away)
-    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig, 2 * (W.CHAR_K || 1));
+    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig);
     sc.side = REDUCED ? 1 : pickSide(main);
     const figOf = id => (id === o.who ? main.fig : (G.actorOf ? G.actorOf(id, 28) : null));
     // input: next line / skip all

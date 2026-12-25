@@ -251,6 +251,28 @@ window.__funOut = []; window.__funDone = false;
       const b0 = c('bounces'); W.teleport(pc.x, pc.z); pp.y = W.groundAt(pc.x, pc.z) + 2.4; W.player.vy = -3; W.player.grounded = false; sim(14);
       ok(c('bounces') === b0 + 1, 'landing on a parked car roof bounces you');
     }
+    { // cars in traffic (2026-12-24): bounce on the roof, solid from the side, shoved by your car, never taken or smashed
+      const sp = W.randomWalkSpot(pp.x, pp.z, 0, 260, (x, z, sg) => sg.car && sg.w >= 7 && !sg.br); if (sp) go(sp.x, sp.z);
+      for (let i = 0; i < 40 && !W.life.cars.length; i++) sim(30);
+      const tc = W.life.cars[0]; ok(!!tc, 'there is traffic to bounce on');
+      if (tc) {
+        const q = tc.obj.position, on = () => { W.teleport(q.x, q.z); pp.y = q.y + tc.box.h + 0.5; W.player.vy = -6; W.player.grounded = false; };
+        const b0 = c('bounces'); on(); let up = 0, dip = 0; for (let i = 0; i < 10 && up < 5; i++) { sim(1); up = Math.max(up, W.player.vy); }
+        for (let i = 0; i < 8; i++) { sim(1); dip = Math.min(dip, tc.hy || 0); }
+        ok(c('bounces') === b0 + 1 && up > 9, 'landing on a moving ' + tc.kind + ' bounces you (vy ' + up.toFixed(1) + ', roof ' + tc.box.h.toFixed(2) + ' m)');
+        ok(dip < -0.02, 'and it sinks on its springs (' + dip.toFixed(2) + ' m)');
+        const ry = tc.obj.rotation.y; W.teleport(q.x - Math.cos(ry) * tc.box.hw * 0.7, q.z + Math.sin(ry) * tc.box.hw * 0.7); sim(1);
+        ok(!W.trafficAt(pp.x, pp.z, 0.1), 'from the side it is solid');
+        W.rockTraffic(tc, { vx: 6, vz: 0, spin: 2 }); sim(4); const off = Math.hypot(tc.ox, tc.oz); sim(150);
+        ok(off > 0.2 && Math.hypot(tc.ox, tc.oz) < 0.15 && W.life.cars.includes(tc), 'a shove moves it ' + off.toFixed(2) + ' m, then it is back in its lane, still driving');
+        { // it drives into you: up and away, no damage
+          let m = tc; for (let i = 0; i < 80 && !(m.speed > 3); i++) { U.closeAll(); sim(10); m = W.life.cars.slice().sort((e, f) => f.speed - e.speed)[0]; }
+          const r = m.obj.rotation.y, o = m.obj.position; W.player.vel.set(0, 0, 0); W.teleport(o.x - Math.sin(r) * (m.box.hl + 0.2), o.z - Math.cos(r) * (m.box.hl + 0.2)); sim(1);
+          ok(m.speed <= 2.5 || W.player.vy > 5, 'a car driving into you throws you up (vy ' + W.player.vy.toFixed(1) + ')'); sim(40);
+        }
+        ok(!W.propNear(q.x, q.z, 1, { cars: true }) || W.propNear(q.x, q.z, 1, { cars: true }).obj !== tc.obj, 'it can not be smashed or borrowed');
+      }
+    }
 
     // ---------- street events
     U.closeAll(); go(h0 ? h0.x + 30 : 30, h0 ? h0.z : 0); sim(30);
@@ -293,7 +315,7 @@ window.__funOut = []; window.__funDone = false;
       if (g3) { W.teleport(g3.x, g3.z); sim(2); } const it = G.peek(); ok(!!g3 && !!it && /^🤡 Prank/.test(it.t), 'the prank mission: the arrow leads to a shop you can prank and E pranks it ("' + (it && it.t) + '")');
       s.m = keep; s.track = tr; sim(40);
       const a = [...G.rt.actors.values()].find(x => x.who !== 'boss');
-      if (a) { W.teleport(a.x + 1.2, a.z + 1.6); G.rt.busy = false; G.talkTo(a); await sleep(120); const gap = Math.hypot(pp.x - a.obj.position.x, pp.z - a.obj.position.z); ok(Math.abs(gap - 2 * W.CHAR_K) < 0.15, 'E on a mission giver: you stand in front of them, ' + gap.toFixed(2) + ' m apart'); U.closeAll(); await sleep(120); G.rt.busy = false; }
+      if (a) { W.teleport(a.x + 1.2, a.z + 1.6); G.rt.busy = false; G.talkTo(a); await sleep(120); const gap = Math.hypot(pp.x - a.obj.position.x, pp.z - a.obj.position.z); ok(Math.abs(gap - W.TALK_GAP) < 0.15, 'E on a mission giver: you stand in front of them, ' + gap.toFixed(2) + ' m apart'); U.closeAll(); await sleep(120); G.rt.busy = false; }
       const L = [...W.signs().values()].filter(q => q.wall); let bad = 0;
       L.forEach((A, i) => L.slice(0, i).forEach(B => { const w = A.wall, o = B.wall; if (w.nx * o.nx + w.nz * o.nz < 0.96 || Math.abs((o.x - w.x) * w.nx + (o.z - w.z) * w.nz) > 0.7) return; if (Math.abs((o.x - w.x) * w.ux + (o.z - w.z) * w.uz) < (A.bw + B.bw) / 2 && Math.abs(A.top - B.top) < (A.bw + B.bw) / 8 && Math.abs(A.out - B.out) < 0.15) bad++; }));
       ok(bad === 0, L.length + ' shop boards: none lies over another'); }

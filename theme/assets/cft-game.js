@@ -733,9 +733,8 @@ function mount(root, opts) {
   // front of the mission giver with a gap between them"): the moment you press E, not only when the voiced scene starts.
   function faceGiver(obj) {
     if (!obj || !W.stageBefore || Math.hypot(obj.position.x - P().x, obj.position.z - P().z) > 14) return;
-    if (W.stageBefore(obj, TALK_GAP * (W.CHAR_K || 1))) W.cam.yaw = W.player.face + 0.5;   // over your shoulder
+    if (W.stageBefore(obj)) W.cam.yaw = W.player.face + 0.5;   // over your shoulder
   }
-  const TALK_GAP = 2;
   async function triggerStep(id) {
     const ms = save.m[id], m = getM(id), step = curStep(id);
     if (!step || rt.busy) return;

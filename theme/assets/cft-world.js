@@ -2601,6 +2601,33 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return null;
   }
   W.carAt = carAt;
+  // A car driving in traffic at (x, z)? {c, along, across, hl, hw, top (world y of the bonnet or roof under that point), ux, uz}.
+  // They are solid and springy (2026-12-24, the user: "give the cars that are driven on the road physics too so i can bounce
+  // on them"): you bounce off the roof, they rock, dip and get shoved, then drive on. Never smashed, exploded or borrowed.
+  W.trafficAt = function (x, z, R, y) {   // y: your feet; one on a bridge over you (or a road under you) doesn't count
+    for (const c of life.cars) {
+      const o = c.obj.position, dx = x - o.x, dz = z - o.z;
+      if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || (y != null && y < o.y - 1.5)) continue;
+      const ry = c.obj.rotation.y, ux = -Math.sin(ry), uz = -Math.cos(ry), along = dx * ux + dz * uz, across = -dx * uz + dz * ux, b = c.box;
+      if (Math.abs(along) > b.hl + R || Math.abs(across) > b.hw + R) continue;
+      const tall = c.kind === 'bus' || c.kind === 'van' || c.kind === 'truck';
+      return { c, along, across, hl: b.hl, hw: b.hw, ux, uz, top: o.y + b.h * (!tall && along > b.hl * 0.42 ? 0.66 : 1) };
+    }
+    return null;
+  };
+  // Something lands on it or bumps it: down = how hard on the springs, vx / vz = a shove (m/s), spin = a twist (rad/s)
+  W.rockTraffic = function (c, o) {
+    const k = c.kind === 'bus' || c.kind === 'truck' ? 0.45 : 1, u = c.obj.userData.car;
+    c.hv = Math.max(-3, (c.hv || 0) - (o.down || 0) * k);
+    c.vx = (c.vx || 0) + (o.vx || 0) * k; c.vz = (c.vz || 0) + (o.vz || 0) * k; c.vr = (c.vr || 0) + (o.spin || 0) * k;
+    if (u) { u.pv += (o.pitch || 0) * k; u.rv += (o.roll || 0) * k; }
+  };
+  // the nearest way out of its box: moves pos there, returns 'front' | 'back' | 'side'
+  function outOfTraffic(t, pos, R) {
+    const ea = t.hl + R - Math.abs(t.along), ec = t.hw + R - Math.abs(t.across), sa = t.along >= 0 ? 1 : -1, sc = t.across >= 0 ? 1 : -1;
+    if (ea < ec) { pos.x += t.ux * ea * sa; pos.z += t.uz * ea * sa; return sa > 0 ? 'front' : 'back'; }
+    pos.x += -t.uz * ec * sc; pos.z += t.ux * ec * sc; return 'side';
+  }
 
   // ---------------------------------------------------------------- smashing things (session only) + borrowed cars
   const PROP_HP = Object.assign({}, DECOR_HP, (opts.tune && opts.tune.smash && opts.tune.smash.hp) || { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 });  // D.TUNE.smash.hp (+ the decor layer's)
@@ -4446,12 +4473,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // Puts you `d` metres in front of a figure for a talk (mission scenes): in front of where they stand facing (their
   // userData.standYaw, else their rotation), or a little to either side when a wall is there. On foot only.
+  W.TALK_GAP = 1.35 * CHAR_K;   // half a person of air between the two of you (2026-12-24, the user; it was 2 m x CHAR_K)
   W.stageBefore = function (fig, d) {
+    if (d == null) d = W.TALK_GAP;
     if (!fig || ride.mode === 'drive' || player.carAir) return false;
     const fx = fig.position.x, fz = fig.position.z, base = fig.userData && fig.userData.standYaw != null ? fig.userData.standYaw : fig.rotation.y;
     for (const turn of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, 2.6, -2.6, Math.PI]) {
       const a = base + turn, px = fx - Math.sin(a) * d, pz = fz - Math.cos(a) * d;
-      if (!clearAt(px, pz, 0.45)) continue;
+      if (!clearAt(px, pz, 0.45) || carAt(px, pz, 0.25)) continue;
       player.pos.set(px, surfaceAt(px, pz), pz); player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.grounded = true;
       player.face = player.heading = Math.atan2(fx - px, fz - pz) + Math.PI;
       fig.rotation.y = Math.atan2(px - fx, pz - fz) + Math.PI;   // and they turn to you
@@ -6883,6 +6912,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (0.95 + ride.radius * 0.5 - Math.abs(across)) * sd;
         player.pos.x += -pc.uz * push; player.pos.z += pc.ux * push; player.speed *= 0.97;
       }
+      const tc = !air ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null;
+      if (tc && player.pos.y < tc.top - 0.2) { // bumper cars: it gets shoved and twisted, you lose speed, both drive on
+        const v = player.speed, vx = player.vel.x - tc.ux * tc.c.speed, vz = player.vel.z - tc.uz * tc.c.speed, hit = Math.hypot(vx, vz);
+        const side = outOfTraffic(tc, player.pos, ride.radius * 0.7), now = performance.now();
+        if (hit > 3 && now - (tc.c.bumpT || 0) > 500) {
+          tc.c.bumpT = now; player.speed = v * 0.55;
+          W.rockTraffic(tc.c, { down: 0.8, vx: vx * 0.45, vz: vz * 0.45, spin: (side === 'side' ? tc.along / tc.hl * Math.sign(tc.across || 1) : tc.across / tc.hw) * Math.min(3, hit * 0.2), roll: Math.sign(tc.across || 1) * Math.min(1.6, hit * 0.12) });
+          cam.shake = Math.max(cam.shake, Math.min(0.45, hit * 0.025));
+          W.burst((player.pos.x + tc.c.obj.position.x) / 2, player.pos.y + 0.7, (player.pos.z + tc.c.obj.position.z) / 2, '⭐', 5, { spread: 2.5, size: 0.5, life: 0.5 });
+          if (W.onTraffic) W.onTraffic(tc.c, 'crash', hit);
+        }
+      }
       player.face = player.heading;
       if (rideMesh && dt > 0) {
         const acc = (player.speed - (player.lastSpeed || 0)) / dt; player.lastSpeed = player.speed;
@@ -7064,6 +7105,28 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         } else if (player.pos.y - gy < 0.8) {
           const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (1.22 - Math.abs(across)) * sd;
           player.pos.x += -pc.uz * push; player.pos.z += pc.ux * push;
+        }
+      }
+      // cars in traffic: BOING off the roof (higher with every bounce in a row, and the car's own speed carries you along),
+      // solid from the side, and one that drives into you bonks you up and away (no damage)
+      const tc = W.trafficAt(player.pos.x, player.pos.z, 0.3, player.pos.y);
+      if (tc) {
+        const up = player.pos.y - tc.top, c = tc.c;
+        if (player.vy < -1 && up < 0.12 && up > player.vy * dt - 0.5) {
+          const fall = -player.vy;
+          player.chain = (player.chain || 0) + 1; player.pos.y = tc.top + 0.02;
+          player.vy = Math.max(12.5, fall * 0.75) * Math.min(1.5, 1 + 0.1 * (player.chain - 1)); player.jumps = 1; player.grounded = false; player.fell = 0;
+          player.vel.x += tc.ux * c.speed * 0.6; player.vel.z += tc.uz * c.speed * 0.6;
+          W.rockTraffic(c, { down: 1.4 + fall * 0.08, pitch: -tc.along / tc.hl * 1.5, roll: -tc.across / tc.hw * 1.8 });
+          W.burst(player.pos.x, tc.top + 0.1, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
+          if (W.onTraffic) W.onTraffic(c, 'bounce', player.chain);
+        } else if (up < -0.2) {
+          const run = Math.hypot(player.vel.x, player.vel.z), side = outOfTraffic(tc, player.pos, 0.3), now = performance.now();
+          if (side === 'front' && c.speed > 2.5) {
+            player.vel.x = tc.ux * (c.speed * 1.1 + 3); player.vel.z = tc.uz * (c.speed * 1.1 + 3); player.vy = 7.5; player.pos.y = Math.max(player.pos.y, gy + 0.06); player.jumps = 1; player.grounded = false;
+            c.speed *= 0.4; W.rockTraffic(c, { down: 0.8, pitch: -1.2 });
+            if (W.onTraffic) W.onTraffic(c, 'bonk', 1);
+          } else if (run > 6 && now - (c.bumpT || 0) > 600) { c.bumpT = now; W.rockTraffic(c, { roll: -Math.sign(tc.across || 1) * 1.1, down: 0.3 }); }
         }
       }
       const wasAir = !player.grounded;
@@ -7278,6 +7341,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     player.vy -= GRAV * (W.gravMul || 1) * STUNT.airG * dt;
     player.pos.y += player.vy * dt;
     a.maxH = Math.max(a.maxH, player.pos.y - groundAt(x, z));
+    const tc = player.vy < -1 && !a.crash ? W.trafficAt(x, z, 0.4, player.pos.y) : null;
+    if (tc && player.pos.y < tc.top + 0.12 && player.pos.y > tc.top + player.vy * dt - 0.6) { // a flying car bounces off a roof too
+      player.pos.y = tc.top + 0.02; player.vy = 9.5;
+      W.rockTraffic(tc.c, { down: 2.6, roll: -tc.across / tc.hw * 1.6 });
+      if (W.onTraffic) W.onTraffic(tc.c, 'bounce', 1);
+      return;
+    }
     if (player.pos.y > gy || player.vy > 0) return;
     // touchdown
     player.pos.y = gy;
@@ -7795,6 +7865,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     life.peds.push(ped);
   }
   const TRAFFIC = ['car', 'car', 'car', 'car', 'suv', 'suv', 'sports', 'taxi', 'taxi', 'van', 'van', 'bus', 'truck', 'police'];
+  const trafficBox = {};   // kind -> {hl, hw, h}: half length, half width, roof height (W.trafficAt)
   function spawnCar(minD) {
     const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 190, (x, z, sg) => sg.car && sg.w >= 7);
     if (!p) return;
@@ -7808,10 +7879,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const silly = !LOW && kind !== 'bus' && kind !== 'truck' && kind !== 'police' && Math.random() < 0.085 ? W.SILLY_CARS[Math.random() * W.SILLY_CARS.length | 0] : null;
     const obj = W.vehicle(kind, CAR_TINT[Math.random() * CAR_TINT.length | 0], { silly });
     obj.rotation.order = 'YXZ';
+    const len = (kind === 'bus' ? 7.6 : kind === 'truck' || kind === 'van' ? 4.8 : 4.1) * CAR_K;
+    let box = trafficBox[kind];
+    if (!box) {   // measured once per kind, on one without a silly roof load
+      obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj), big = kind === 'bus' || kind === 'truck' || kind === 'van';
+      box = silly || b.isEmpty() ? { hl: len / 2, hw: 0.74, h: 1.2 } : { hl: Math.min(len * 0.54, (b.max.z - b.min.z) / 2), hw: Math.min(big ? 1.05 : 0.84, (b.max.x - b.min.x) / 2),   /* capped: the shadow under it is wider */ h: Math.min(big ? 3 : 1.7, b.max.y) };
+      if (!silly) trafficBox[kind] = box;
+    }
     const q = segPoint(a);
     obj.position.set(q.x, q.y, q.z); obj.rotation.y = Math.atan2(-q.ux, -q.uz);
     scene.add(obj);
-    life.cars.push({ a, obj, kind, len: (kind === 'bus' ? 7.6 : kind === 'truck' || kind === 'van' ? 4.8 : 4.1) * CAR_K, speed: 0, max: (kind === 'bus' || kind === 'truck' ? 6 : kind === 'sports' ? 11 : 7.5) + Math.random() * 4, honk: 0 });
+    life.cars.push({ a, obj, kind, len, box, speed: 0, max: (kind === 'bus' || kind === 'truck' ? 6 : kind === 'sports' ? 11 : 7.5) + Math.random() * 4, honk: 0 });
   }
   function spawnFlock() {
     const p = randomWalkSpot(player.pos.x, player.pos.z, 25, 110, (x, z, sg) => !sg.car);
@@ -8098,15 +8177,27 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       if (!block) c.waiting = false;
       const want = block ? 0 : c.max;
-      const v0 = c.speed, y0 = c.obj.rotation.y;
+      const v0 = c.speed, y0 = c.ry == null ? c.obj.rotation.y : c.ry;   // c.ry: the lane's direction, without a twist from a bump
       c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
       c.honk -= dt;
       c.a.off += (laneOff(c.a.sg) - c.a.off) * Math.min(1, dt * 5);
       advance(c.a, c.speed * dt, true);
       const q = segPoint(c.a);
-      c.obj.position.set(q.x, q.y, q.z);
-      c.obj.rotation.y += angDiff(Math.atan2(-q.ux, -q.uz), c.obj.rotation.y) * Math.min(1, dt * 5);
-      if (dt > 0) W.rollCar(c.obj, dt, c.speed, 0, -angDiff(c.obj.rotation.y, y0) / dt * c.speed, (c.speed - v0) / dt);
+      c.ry = y0 + angDiff(Math.atan2(-q.ux, -q.uz), y0) * Math.min(1, dt * 5);
+      if (c.hv || c.hy || c.vx || c.vz || c.vr || c.or) {   // springs after a bounce or a bump: down and up, pushed aside and back into its lane
+        const h = Math.min(dt, 0.04);
+        c.hy = c.hy || 0; c.ox = c.ox || 0; c.oz = c.oz || 0; c.or = c.or || 0; c.hv = c.hv || 0; c.vx = c.vx || 0; c.vz = c.vz || 0; c.vr = c.vr || 0;
+        c.hv += (-c.hy * 130 - c.hv * 6) * h; c.hy = Math.max(-0.16, Math.min(0.5, c.hy + c.hv * h));
+        c.vx += (-c.ox * 7 - c.vx * 3.6) * h; c.vz += (-c.oz * 7 - c.vz * 3.6) * h; c.ox += c.vx * h; c.oz += c.vz * h;
+        c.vr += (-c.or * 9 - c.vr * 3.6) * h; c.or = Math.max(-0.8, Math.min(0.8, c.or + c.vr * h));
+        const far = Math.hypot(c.ox, c.oz); if (far > 2.2) { c.ox *= 2.2 / far; c.oz *= 2.2 / far; }
+        if (Math.abs(c.hy) + Math.abs(c.hv) + far + Math.abs(c.vx) + Math.abs(c.vz) + Math.abs(c.or) + Math.abs(c.vr) < 0.02) c.hy = c.hv = c.ox = c.oz = c.vx = c.vz = c.or = c.vr = 0;
+        const ch = c.obj.userData.car && c.obj.userData.car.ch;
+        if (ch) { if (c.chY == null) c.chY = ch.position.y; ch.position.y = c.chY + Math.min(0, c.hy); }   // the body sinks on its wheels...
+      }
+      c.obj.position.set(q.x + (c.ox || 0), q.y + Math.max(0, c.hy || 0), q.z + (c.oz || 0));   // ...then the whole car hops
+      c.obj.rotation.y = c.ry + (c.or || 0);
+      if (dt > 0) W.rollCar(c.obj, dt, c.speed, 0, -angDiff(c.ry, y0) / dt * c.speed, (c.speed - v0) / dt);
       if (AIR) wheelDust(q.x, q.y, q.z, c.obj.rotation.y, c.speed, dt, c.obj.userData.car, 0.35);
       if (!c.a.sg.br) c.obj.rotation.x = Math.atan((groundAt(q.x + q.ux * 1.8, q.z + q.uz * 1.8) - groundAt(q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
     }
