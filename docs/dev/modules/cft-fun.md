@@ -216,7 +216,7 @@ In a test or `--eval` script: `const G = window.__cft, F = G.fun;` set `window.C
 - **Change wind-up / telegraph timing:** `D.TUNE.combat.wind`; multipliers for big ones (x1.2), champions (x0.85) and level gap live in `windUp` (~L490).
 - **Change who spawns at night:** `D.TUNE.monsters.night*/day*`, spawn weights `w`, `night: true`; the campaign gate is `G.allow('night'|'day'|'shooters')` (cft-camp).
 - **New damage source on figments:** call `F.hitMonster(m, {dmg, type, knock, stun, word}, dir)`; always give `type` (one of `D.DMG_TYPES`) or it counts as `bonk`. Multiply by `D.calc.dmgMul(G.level())` if it should grow with level.
-- **New street event:** `D.EVENTS` entry + branches in `startEvent` and `updateEvent` (+ its id in content_check). Chaos-style events (`chaos: true`) go to cft-chaos instead.
+- **New street event:** `D.EVENTS` entry + branches in `startEvent` and `updateEvent` (+ its id in content_check). Chaos-style events (`chaos: true`) go to cft-chaos instead, `wacky: true` ones to cft-wacky (cft-wacky.md).
 
 Pitfalls:
 - `onFoot()` here means **not driving** (`mode !== 'drive'`): on a skateboard/bike (`mode: 'ride'`) you can still bonk, block and get hit. cft-aim uses `mode === 'foot'`.

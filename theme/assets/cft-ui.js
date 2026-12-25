@@ -1020,6 +1020,7 @@ function create(G, root) {
     markers.push({ x: h.x, z: h.z, color: '#ff5c8a', r: 8, emoji: '🏠', ring: '#fff', edge: true });
     if (G.fun) G.fun.markers(markers);
     if (G.chaos) G.chaos.markers(markers);
+    if (G.wacky) G.wacky.markers(markers);
     if (G.camp) G.camp.markers(markers);
     if (G.wild) G.wild.markers(markers);
     if (G.stunt) G.stunt.markers(markers);

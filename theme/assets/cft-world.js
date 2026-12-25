@@ -906,7 +906,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   cgTex.magFilter = cgTex.minFilter = THREE.NearestFilter; cgTex.needsUpdate = true;
   const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 },
     // the colour you carry (2026-12-24): x, z, radius, strength; T = time, how bright its edge is (fxTick)
-    cftAura: { value: new THREE.Vector4(0, 0, 20, 1) }, cftAuraT: { value: new THREE.Vector2() } };
+    cftAura: { value: new THREE.Vector4(0, 0, 20, 1) }, cftAuraT: { value: new THREE.Vector2() },
+    // the city dances (cft-wacky.js): lean x and z per metre of height, the height it starts at, stretch per metre. All 0 = still
+    cftSway: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  CGW.sway = CGU.cftSway.value;
   CGW.fxq = q => { if (q !== undefined) PERF.fxq = q; return PERF.fxq == null ? 3 : PERF.fxq; };   // effects quality 0-3 (tests, the perf levels)
   CGW.setAura = k => { auraK = k; CGU.cftAura.value.w = k; };
   const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; uniform vec4 cftAura; uniform vec2 cftAuraT; varying vec2 vCftW;
@@ -914,12 +917,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function cgPatch(sh, ch) {
     if (!sh.vertexShader.includes('#include <project_vertex>') || !sh.fragmentShader.includes('#include <fog_fragment>')) return;
     Object.assign(sh.uniforms, CGU);
-    sh.vertexShader = 'varying vec2 vCftW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    sh.vertexShader = 'varying vec2 vCftW; uniform vec4 cftSway;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 	{ vec4 cw = vec4(transformed, 1.0);
 	#ifdef USE_INSTANCING
 	cw = instanceMatrix * cw;
 	#endif
-	vCftW = (modelMatrix * cw).xz; }`);
+	vCftW = (modelMatrix * cw).xz;
+	${ch === 'ground' ? '' : `if (abs(cftSway.x) + abs(cftSway.y) + abs(cftSway.w) > 0.0) { vec4 sw = modelMatrix * cw; float sh = clamp(sw.y - cftSway.z, 0.0, 60.0);
+		sw.xyz += vec3(cftSway.x, cftSway.w, cftSway.y) * sh; mvPosition = viewMatrix * sw; gl_Position = projectionMatrix * mvPosition; }`} }`);
     const pick = ch === 'ground'   // roads, pavements, plazas, paths = streets; grass, woods, sand, water = nature (groundify's vGL)
       ? 'float cs = (vGL < -0.5 || (vGL > 1.5 && vGL < 3.5) || (vGL > 4.5 && vGL < 5.5)) ? lv.b : lv.g;'
       : 'float cs = lv.' + ch + ';';
@@ -6337,6 +6342,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (d.glow) g.add(new THREE.Mesh(d.glow, MAT.glow));
     return g;
   };
+  W.streetMesh = function (kind) { const g = PROP[kind]; if (!g || !g.isBufferGeometry) return null; const m = new THREE.Mesh(g, MAT.vc); m.castShadow = !LOW; return m; };   // one lamp, bench, hydrant, bin, box as a plain mesh
   W.decorStats = () => { const o = {}; for (const s of allSubs) if (s.decor) for (const k of DECOR_KINDS) o[k] = (o[k] || 0) + (s.decor[k] || []).length / 5; return o; };
   W.decorNear = (k, x, z) => { let best = null, bd = 1e9; for (const s of allSubs) { const l = (s.decor || {})[k] || []; for (let i = 0; i < l.length; i += 5) { const q = Math.hypot(l[i] - x, l[i + 1] - z); if (q < bd) { bd = q; best = [l[i], l[i + 1]]; } } } return best; };   // tests, debug: the nearest decor piece of a kind
   W.decorCount = () => { let n = 0; for (const s of allSubs) if (s.decor) for (const k of DECOR_KINDS) n += (s.decor[k] || []).length / 5; return n; };
@@ -7198,6 +7204,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const hs0 = Math.hypot(player.vel.x, player.vel.z);
       const roofY = roofAt(player.pos.x, player.pos.z), onRoof = roofY != null && player.pos.y > roofY - 0.6;
       if (onRoof) gy = Math.max(gy, roofY);
+      const plat = W.standOn ? W.standOn(player.pos.x, player.pos.z, player.pos.y) : null, onPlat = plat != null && player.pos.y > plat - 0.6;   // something of cft-wacky.js to stand on (its top, world y)
+      if (onPlat) gy = Math.max(gy, plat);
       // bouncy (campaign update): falling onto a figment's head stomps it, onto a bench / bin / hydrant / gnome... bounces you
       // higher with every bounce in a row; a hard landing on a roof bounces too. The ground stays solid.
       if (player.vy < -2 && !player.grounded) {
@@ -7218,7 +7226,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (W.onPropBounce) W.onPropBounce({ k: 'roof', x: player.pos.x, z: player.pos.z }, player.chain);
       }
       // parked cars: walk around them, or land on the roof and bounce
-      const pc = carAt(player.pos.x, player.pos.z, 0.3);
+      const giant = W.bigK > 2 || onPlat;   // house-sized, or riding on top of something: cars don't push you about
+      const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3);
       if (pc) {
         if (player.vy < -1 && player.pos.y - gy < 1.7 && player.pos.y - gy > 0.8) {
           player.vy = 12.5; player.jumps = 1; player.grounded = false;
@@ -7231,7 +7240,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       // cars in traffic: BOING off the roof (higher with every bounce in a row, and the car's own speed carries you along),
       // solid from the side, and one that drives into you bonks you up and away (no damage)
-      const tc = W.trafficAt(player.pos.x, player.pos.z, 0.3, player.pos.y);
+      const tc = giant ? null : W.trafficAt(player.pos.x, player.pos.z, 0.3, player.pos.y);
       if (tc) {
         const up = player.pos.y - tc.top, c = tc.c;
         if (player.vy < -1 && up < 0.12 && up > player.vy * dt - 0.5) {
@@ -7293,7 +7302,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       else { // lean into the bend: how fast you turn x how fast you go
         const u = body.userData, turn = dt > 0 ? angDiff(player.face, u.face0 == null ? player.face : u.face0) / dt : 0;
         u.bank = (u.bank || 0) + (Math.max(-0.26, Math.min(0.26, turn * player.speed * 0.008)) - (u.bank || 0)) * Math.min(1, dt * 7);
-        body.rotation.y = 0; W.animate(body, Math.abs(player.speed), dt, W.pose || null);
+        body.rotation.y = 0; W.animate(body, Math.abs(player.speed) / (W.bigK > 1 ? 1 + (W.bigK - 1) * 0.45 : 1), dt, W.pose || null);
       }
       body.userData.face0 = player.face;
       if (fly.k > 0.02 && fly.k <= 1.5) body.userData.head.rotation.x += Math.max(0, -fly.pitch) * 0.62 * Math.min(1, fly.k);   // eyes on where you are going
@@ -7619,7 +7628,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
-    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K), player.pos.z);
+    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K * (W.bigK || 1)), player.pos.z);   // W.bigK: how many times your own size you are (cft-wacky.js)
     if (ride.mode === 'drive') { // look a little up the road; round a loop, stay back and watch the whole thing
       const lp = player.loop, my = player.moveYaw == null ? player.heading : player.moveYaw, ah = lp ? 0 : Math.max(0, Math.min(2.4, player.speed * 0.07));
       cam.loopK = (cam.loopK || 0) + ((lp ? 1 : 0) - (cam.loopK || 0)) * (1 - Math.exp(-4 * dt));
@@ -7631,7 +7640,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const ak = cam.aimK;
     if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;   // gliding: the camera drops back to show the wings
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0);   // gliding: the camera drops back to show the wings
     const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const cp = Math.cos(pitch);
     const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
@@ -8676,6 +8685,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (opts.simulate !== false) PM('player', () => updatePlayer(dt));
     PM('tiles', () => pumpTiles(player.pos.x, player.pos.z, opts.budget || 6));
     if (opts.life !== false) PM('life', () => updateLife(dt));
+    if (W.afterLife) W.afterLife(dt);   // cft-wacky.js: moves you, people and cars about once everyone has been placed
     updateFollowers(dt);
     for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
     updateFx(dt);

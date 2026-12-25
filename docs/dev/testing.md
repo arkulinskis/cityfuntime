@@ -172,6 +172,7 @@ after.png.
 | `--wild` | `wildtest.js` (`__wildDone` / `__wildOut`) | four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, antennas |
 | `--aim` | `aimtest.js` (`__aimDone` / `__aimOut`) | right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, Dex gallery |
 | `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
+| `--wacky` | `wackytest.js` (`__wackyDone` / `__wackyOut`) | the ten wacky events played by a bot: start, twist, score, pay, end, nothing left behind |
 | `--stunt` | `stunttest.js` (`__stuntDone` / `__stuntOut`) | courses popping up in a car, boost, ramps, ring of fire, flips, rolls, wipeout, hop, fire alley, Stunts app |
 | `--cine` | `cinetest.js` (`__cineDone` / `__cineOut`) | every mission line voiced, intro as a scene, chapter + title cards, subtitles, skip, phone calls, MISSION COMPLETE, the setting |
 | `--balance` | `balancetest.js` (`__balDone` / `__balOut`) | slot 5 shooter belt + wheel, shooters in town, bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, daylight |

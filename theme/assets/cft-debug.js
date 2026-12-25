@@ -62,6 +62,7 @@ function attach(G) {
       ['🪅 Toys', () => { story(); if (!G.chaos) return; const p = P(), f = facing(); G.chaos.spawnPinata(p.x + f.x * 5 + f.z * 3, p.z + f.z * 5 - f.x * 3); G.chaos.spawnBall(p.x + f.x * 4 - f.z * 2, p.z + f.z * 4 + f.x * 2); G.chaos.spawnHole(p.x + f.x * 8, p.z + f.z * 8); G.chaos.spawnCushion(p.x + f.x * 2.5, p.z + f.z * 2.5); }],
       ['🌀 Chaos event', () => { story(); const ids = D.EVENTS.filter(e => e.chaos).map(e => e.id); if (G.fun.event) { G.fun.event.t = 1e9; } setTimeout(() => { const id = ids[Math.floor(Math.random() * ids.length)]; U.toast('🐞 ' + (G.fun.startEvent(id) ? id : id + ' could not start here')); }, 300); }],
     ]],
+    ['Wacky', D.EVENTS.filter(e => e.wacky).map(e => [e.n, () => { story(); if (G.fun.event) G.fun.endEvent(); if (!G.fun.startEvent(e.id)) U.toast('🐞 It could not start here (get out of the car, or go where there are people)'); }])],   // cft-wacky.js
     ['Campaign', [   // the campaign update (cft-camp.js)
       ['⏭️ Skip the opening', () => { if (G.camp) { G.camp.skipIntro(); U.toast('🐞 Opening skipped'); } }],
       ['🦖 MEGA', () => { story(); if (!G.camp) return; const p = P(), f = facing(); G.camp.spawnMega(p.x + f.x * 40, p.z + f.z * 40); }],

@@ -112,6 +112,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | Name | Signature | What it does | Called by |
 |---|---|---|---|
 | `W.propNear` (~L1848) | `(x, z, r, {cars, kind}) -> entry \| null` | Nearest smashable thing (street furniture, tree, decor; parked cars with `cars`) | camp, chaos, fun, wild |
+| `W.afterLife`, `W.standOn`, `W.bigK`, `W.sway`, `W.streetMesh(kind)` | | Hooks for the wacky events: `(dt)` after people and traffic moved; `(x, z, y)` → height of a moving thing to stand on or null; your size (camera, steps, no car bumps); Vector4 lean x / lean z / base height / stretch of buildings and trees; one piece of street furniture as a mesh | wacky |
 | `W.hitProp` (~L1876) | `(entry, dmg, dir) -> 'hit' \| 'smashed' \| 'wreck' \| null` | Damages it; at 0 hp hides the instance (scale 0), or wrecks a car (dark, tilted, fire + `W.onWreckFire`), spawns debris, geysers, falling trees, bursts, then `W.onSmash(e)` | camp, fun |
 | `W.isSmashed` / `W.smashCount` | `(key)` / `()` | Session smash state | debug, tests |
 | `W.carAt` (~L1823) | `(x, z, R) -> parkedCar \| null` | A parked car's footprint at a point | fun |

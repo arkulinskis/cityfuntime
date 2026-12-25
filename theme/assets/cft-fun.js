@@ -1390,6 +1390,7 @@ function attach(G, api) {
     const spot = (a, b) => { for (let i = 0; i < 4; i++) { const q = streetSpot(p.x, p.z, a, b); if (q && Math.hypot(q.x - home.x, q.z - home.z) > 15) return q; } return null; };
     const ev = { id, def, t: 0, secs: 30, objs: [] };
     if (def.chaos) { if (!G.chaos || !G.chaos.startEvent(id, ev)) return false; ev.chaos = true; }   // the chaos update's events (cft-chaos.js)
+    else if (def.wacky) { if (!G.wacky || !G.wacky.startEvent(id, ev)) return false; ev.wacky = true; }   // cft-wacky.js
     else if (id === 'moneyrain') {
       const c = spot(25, 60); if (!c) return false;
       ev.x = c.x; ev.z = c.z; ev.e = '💸'; ev.secs = 40;
@@ -1440,6 +1441,7 @@ function attach(G, api) {
   function endEvent() {
     const ev = F.event; if (!ev) return;
     if (ev.chaos && G.chaos) G.chaos.endEvent(ev);
+    if (ev.wacky && G.wacky) G.wacky.endEvent(ev);
     for (const o of ev.objs) if (o.parent) W.removeObj(o);
     if (ev.peds && !ev.chaos) for (const q of ev.peds) { q.ctl = false; q.keep = false; const a = W.agentOn(q.obj.position.x, q.obj.position.z, false); if (a) { a.off = q.a.off; q.a = a; } }
     F.event = null;
@@ -1455,7 +1457,7 @@ function attach(G, api) {
       const night = isNight(), lv = G.level();
       const wantUfo = s.m['s-ufo'] && s.m['s-ufo'].s === 'active' && !(s.counters.ufos > (s.m['s-ufo'].b || 0));
       if (wantUfo && startEvent('ufo')) return;
-      const pool = D.EVENTS.filter(e => (!e.day || !night) && (!e.lvl || lv >= e.lvl) && (!e.chaos || (G.chaos && G.allow('chaosEvents'))));
+      const pool = D.EVENTS.filter(e => (!e.day || !night) && (!e.lvl || lv >= e.lvl) && (!e.chaos || (G.chaos && G.allow('chaosEvents'))) && (!e.wacky || (G.wacky && G.allow('chaosEvents') && G.wacky.fits(e.id))));
       let tot = 0; for (const e of pool) tot += e.w;
       let r = Math.random() * tot;
       for (const e of pool) { if (r < e.w) { startEvent(e.id); return; } r -= e.w; }
@@ -1464,6 +1466,7 @@ function attach(G, api) {
     const ev = F.event;
     ev.t += dt;
     if (ev.chaos) { if ((G.chaos && G.chaos.updateEvent(ev, dt)) || ev.t >= ev.secs) endEvent(); return; }
+    if (ev.wacky) { if (!G.wacky || G.wacky.updateEvent(ev, dt) || ev.t >= ev.secs) endEvent(); return; }
     if (ev.id === 'flashmob') {
       for (const q of ev.peds) {
         if (!q.obj.parent) continue;
