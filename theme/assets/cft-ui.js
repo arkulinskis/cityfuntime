@@ -887,7 +887,7 @@ function create(G, root) {
             ${sw('Skin', SKIN, 'skin')}${sw('Hair', HAIR, 'hair')}${sw('Shirt', SHIRT, 'shirt')}
             ${hairRows(look)}
             <div class="cft-row"><label class="cft-check"><input type="checkbox" name="glasses"> Glasses</label><label class="cft-check"><input type="checkbox" name="beard"> Beard</label></div>
-            </div><div class="cft-me" data-me></div></div>
+            </div><div class="cft-bust" data-me></div></div>
             <h3>2 · Where do you live?</h3>
             <p class="muted small">Type your address or any place on Earth. The city around it becomes your game world. (The address is looked up on OpenStreetMap.)</p>
             <div class="cft-search"><input name="q" placeholder="1234 Rue Saint-Denis, Montréal" autocomplete="street-address"><button class="cft-btn primary" type="submit">Move in</button></div>
@@ -901,7 +901,7 @@ function create(G, root) {
       const draw = () => {   // the picture of you: what you get when you move in
         const box = ov.el.querySelector('[data-me]'), t = look.model && ov.el.querySelector('[data-castpick] [data-model="' + look.model + '"] i');
         look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked;
-        box.innerHTML = t ? '<div class="cft-me-cast">' + t.outerHTML + '</div>' : bust(look);
+        box.innerHTML = t ? '<div class="cft-bust-cast">' + t.outerHTML + '</div>' : bust(look);
       };
       f.addEventListener('change', draw); draw();
       ov.el.querySelectorAll('[data-sw]').forEach(row => row.addEventListener('click', e => {

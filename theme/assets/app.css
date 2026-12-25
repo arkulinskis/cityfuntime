@@ -674,11 +674,11 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-start-form h3 + .muted { margin-top: -4px; }
 /* the picture of you: stays in view while you go through the choices */
 .cft-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
-.cft-me { position: sticky; top: 12px; width: 148px; height: 172px; background: #bfe6ff; border: 3px solid #1f1a3d; border-radius: 18px; overflow: hidden; }
-.cft-me svg { width: 100%; height: 100%; display: block; }
-.cft-me-cast { width: 100%; height: 100%; display: grid; place-items: center; background: #f3ead8; } .cft-me-cast i { width: 54px; height: 54px; transform: scale(2.5); background-repeat: no-repeat; }
+.cft-bust { position: sticky; top: 12px; width: 148px; height: 172px; background: #bfe6ff; border: 3px solid #1f1a3d; border-radius: 18px; overflow: hidden; }
+.cft-bust svg { width: 100%; height: 100%; display: block; }
+.cft-bust-cast { width: 100%; height: 100%; display: grid; place-items: center; background: #f3ead8; } .cft-bust-cast i { width: 54px; height: 54px; transform: scale(2.5); background-repeat: no-repeat; }
 .cft-wilds { margin: 6px 0; } .cft-wilds summary { cursor: pointer; font-weight: 700; font-size: .85rem; padding: 6px 0; min-height: 32px; }
-@media (max-width: 720px) { .cft-who { gap: 10px; } .cft-me { width: 92px; height: 107px; top: 6px; } .cft-me-cast i { transform: scale(1.6); } }
+@media (max-width: 720px) { .cft-who { gap: 10px; } .cft-bust { width: 92px; height: 107px; top: 6px; } .cft-bust-cast i { transform: scale(1.6); } }
 .cft-field { display: block; margin-bottom: 10px; } .cft-field span { display: block; font-weight: 700; font-size: .85rem; margin-bottom: 4px; }
 .cft-field input, .cft-search input { width: 100%; font: 700 1rem var(--font-body); padding: 11px 12px; border: 2.5px solid #1f1a3d; border-radius: 12px; background: #fff; color: #1f1a3d; }
 .cft-sw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
@@ -1924,6 +1924,6 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @media (max-width: 720px) { .cft-boss { left: 8px; right: 8px; top: 29%; } }
 @media (max-height: 500px) and (orientation: landscape) { .cft-boss { left: 240px; right: 250px; top: 8px; } }
 /* the small key card has the corner: tips, banners, the timer and the dashboard stand beside it (on a narrow window: above it) */
-@media (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 220px; } }
+@media (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 220px; } } @media (min-width: 1001px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) .cft-banners { width: max(260px, calc(40 * var(--vw) - 228px)); } }   /* and still out of the middle */
 @media (max-width: 1000px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 12px; margin-bottom: 200px; } }
 @media (prefers-reduced-motion: reduce) { .cft-tk { animation: cft-fade 5s ease both; transform: translateX(-50%); } }
