@@ -268,7 +268,7 @@ Pitfalls:
 
 ## Crazy hair (2026-12-16)
 
-`U.lookEditor` has a "Crazy hair" row (`data-wild`): Surprise me, the 12 names from `W.WILD_HAIR`, or None. Saved as `look.wild`.
+`U.lookEditor` has a "Crazy hair" row (`data-wild`): Surprise me, the names from `W.WILD_HAIR`, or None. Saved as `look.wild`. Below it "Hair dye" (`look.dye`) and "Dyed how" (`data-dyem`, `look.dyeM`).
 
 ## Big screens (2026-12-24)
 

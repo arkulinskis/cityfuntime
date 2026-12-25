@@ -604,7 +604,7 @@ The user's reference was a photoreal rainy evening. High and Medium quality only
   weaker, and `player.yawRate` eases the turn. Drift, nitro, `driveAssist`, `carWall` and the loop (`tryLoop`, `loopTick`): see "The feel round" in the cityfuntime skill.
 - **Web pose**: in `updatePlayer`, while `W.tether` is set the thighs go to 90 degrees from the torso and 120 degrees apart on a
   spring (`webK` in the body's `userData`); the web hand alternates. `--aim` measures the angles.
-- **Hair**: `wearHair` hangs a cft-hair style on the head; `syncModels` swings it.
+- **Hair**: `wearHair` hangs a cft-hair style on the head (`headFit` measures a model's skull), `hairify` makes its material; `syncModels` bends or swings it.
 - **Air**: `updateAir` and `wheelDust` feed cft-air; `W.haze` also pulls `scene.fog` closer.
 
 ## What costs time (measured 2026-12-16)
