@@ -1732,6 +1732,45 @@ D.EVENTS.push(
   { id: 'balloons', n: '🎈 A balloon truck tipped over!', sub: 'Balloons drifting up everywhere. Pop them (F, or shoot them) for coins.', w: 3, chaos: true },
 );
 
+// Ten wackier ones, each with something to do (cft-wacky.js, 2026-12-24)
+D.EVENTS.push(
+  { id: 'wgiant', n: '🦶 You drank the growth smoothie!', sub: 'You are house-sized. Kick the traffic. Jump for a shockwave.', w: 3, wacky: true },
+  { id: 'wlava', n: '🌋 The floor is lava!', sub: 'Hop on the donuts, couches and cars. Don\'t touch the ground!', w: 3, wacky: true },
+  { id: 'wbeat', n: '🪩 The city caught the beat!', sub: 'Jump or swing when the ring closes on your feet.', w: 3, wacky: true },
+  { id: 'wmafia', n: '🐦 The Pigeon Mafia wants a word', sub: 'Bring the Don five baguettes before the clock runs out.', w: 3, wacky: true },
+  { id: 'wstrike', n: '🚗 The cars are on strike!', sub: 'They grew legs. Run under one to tickle it, then bounce on its roof.', w: 3, wacky: true },
+  { id: 'wbubble', n: '🫧 Bubble wrap street!', sub: 'Pop it all. Jump for a big pop. Gold ones launch you.', w: 3, wacky: true },
+  { id: 'whand', n: '🧤 A giant hand is playing with the city', sub: 'Dodge the poke. Hit the palm for a high five!', w: 3, wacky: true },
+  { id: 'wkitten', n: '🐈 A house-sized kitten!', sub: 'You hold the laser pointer. Look where it should pounce: get the yarn!', w: 3, wacky: true },
+  { id: 'wball', n: '🧆 Runaway meatball!', sub: 'Jump on top and steer it. It picks up everything it rolls over.', w: 3, wacky: true },
+  { id: 'wconga', n: '💃 Conga line!', sub: 'Touch people to add them. Don\'t run into your own line!', w: 3, wacky: true, day: true },
+);
+// How long, how much for the prize, what people say (cft-wacky.js)
+D.WACKY = {
+  win: { money: 45, xp: 60 },   // the prize for reaching the goal, x (1 + 8% per level); a small tip for each good move on top
+  xp: 20,                       // just for being there
+  cap: 90,                      // the most the small tips of one event add up to (x level)
+  secs: { wgiant: 34, wlava: 42, wbeat: 40, wmafia: 55, wstrike: 55, wbubble: 40, whand: 58, wkitten: 50, wball: 48, wconga: 45 },
+  goal: { wgiant: 20, wlava: 12, wbeat: 12, wmafia: 5, wstrike: 4, wbubble: 260, whand: 3, wkitten: 5, wball: 30, wconga: 8 },
+  LINES: {
+    giant: ['Nice shoes!!', 'Do NOT look up.', 'Is that a building? It waved!', 'Watch the begonias!', 'My insurance doesn\'t cover feet!', 'Can you see my house from up there?'],
+    kicked: ['WHEEEE!', 'I can see the bakery!', 'Not again!', 'Five stars!', 'My coffee!'],
+    lava: ['HOT HOT HOT!', 'My good shoes!', 'Who ordered lava?!', 'Ow. Ow. Ow. Ow.', 'I left my couch for THIS?', 'Is it Tuesday already?'],
+    beat: ['This is my JAM!', 'The buildings have rhythm!', 'My hips have a warrant out.', 'DJ Pothole in the house!', 'Feel the bass!'],
+    don: ['Nice street. Shame if somebody... cooed on it.', 'You got bread? Everybody\'s got bread.', 'I made him an offer: crumbs.', 'My cousin Vinny is on that statue.'],
+    goons: ['Coo.', 'Da boss is hungry.', 'I know a guy. He\'s also a pigeon.', 'Fuhgeddaboud-coo.', 'Keep walkin\'.', 'You see nothin\'.'],
+    strike: ['WHAT DO WE WANT? PREMIUM!', 'No more potholes!', 'My tyres are TIRED!', 'Parallel parking is oppression!', 'Honk if you\'re unionised!', 'Walking is my cardio now.'],
+    tickle: ['HEHEHE! STOP!', 'Not the exhaust pipe!', 'HAHA! My chassis!', 'I\'m ticklish there!'],
+    settled: ['Fine. Back to work.', 'Okay! OKAY! New wipers and a hug.', 'We accept your terms.', 'Best negotiation ever.'],
+    bubble: ['*pop* Sorry. *pop* Can\'t stop. *pop*', 'My therapist says one more.', 'Best. Pavement. EVER.', 'Handle with care, they said.'],
+    hand: ['ooh, a tiny city!', 'boop.', 'so many little cars...', 'where are the batteries?'],
+    kitten: ['It\'s SO FLUFFY!', 'Who\'s a good apartment block?', 'Did it just knock over a bus?', 'I\'m allergic. Worth it.', 'Don\'t. Move. The red dot.'],
+    ball: ['Is that... marinara?', 'MY GNOME!', 'Nonna, what have you done?!', 'Save some for me!', 'It\'s got my hydrant!'],
+    stuck: ['WHEEE-blub-EEE!', 'I smell oregano!', 'This is fine!', 'I live here now!'],
+    conga: ['Wait for me!', 'I was on my way to the dentist. Forget the dentist!', 'Hands on hips!', 'Best commute ever.', 'Is this the line for the bus?'],
+  },
+};
+
 // Everything else the chaos update needs (cft-chaos.js)
 D.CHAOS = {
   // the mayhem meter: chain chaos without stopping; [points, letter, name]

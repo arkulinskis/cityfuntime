@@ -417,7 +417,7 @@ native_deps:
     <link rel="stylesheet" href="_/theme/app.css?v=7619cb78f6">
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=c72cc89b39"></script>
+    <script src="_/theme/cft-kit.js?v=d229b7da9e"></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
     <meta name="cft-asset" content="_/theme/cft-post.js?v=a8cc06404f">
@@ -426,19 +426,20 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-hair.js?v=978d7c6fca">
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=50b9afb0e4">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
-    <meta name="cft-asset" content="_/theme/cft-content.js?v=0da089cedc">
+    <meta name="cft-asset" content="_/theme/cft-content.js?v=eef7a829cc">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=e580641d28">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
     <meta name="cft-asset" content="_/theme/cft-streets.js?v=b94e779d02">
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=236b9a0afe">
-    <meta name="cft-asset" content="_/theme/cft-fun.js?v=b26947dd10">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=253f4f38b0">
+    <meta name="cft-asset" content="_/theme/cft-fun.js?v=0b5abf15e8">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=41f40480fd">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=e9dcf2cf75">
-    <meta name="cft-asset" content="_/theme/cft-chaos.js?v=bb522129b6">
+    <meta name="cft-asset" content="_/theme/cft-chaos.js?v=35b09ea0ee">
     <meta name="cft-asset" content="_/theme/cft-camp.js?v=a136ffc302">
     <meta name="cft-asset" content="_/theme/cft-wild.js?v=64333ee612">
     <meta name="cft-asset" content="_/theme/cft-moves.js?v=616a5bd81f">
+    <meta name="cft-asset" content="_/theme/cft-wacky.js?v=a7bf214193">
     <meta name="cft-asset" content="_/theme/cft-strike.js?v=ef7e269f4d">
     <meta name="cft-asset" content="_/theme/cft-aim.js?v=62298cb3f1">
     <meta name="cft-asset" content="_/theme/cft-color.js?v=ded0491e1f">
@@ -449,10 +450,10 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-babies.js?v=b2bd4adc3b">
     <meta name="cft-asset" content="_/theme/cft-vo.js?v=c7cc481732">
     <meta name="cft-asset" content="_/theme/cft-cine.js?v=fc08cd2e2d">
-    <meta name="cft-asset" content="_/theme/cft-debug.js?v=0299f74d79">
+    <meta name="cft-asset" content="_/theme/cft-debug.js?v=5aa25c1c96">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=55fbf73151">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=f4152f7f71">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=eb4f5e1fbf">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=acebc4f636">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=c454d19b59">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

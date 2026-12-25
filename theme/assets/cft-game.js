@@ -256,6 +256,7 @@ function mount(root, opts) {
     if (G.chaos) m *= G.chaos.speedMul();  // lag spikes, gliding
     if (G.wild) m *= G.wild.speedMul();   // out of stamina: a slow walk
     if (G.moves) m *= G.moves.speedMul();   // goo puddles, a web round your feet
+    if (G.wacky) m *= G.wacky.speedMul();   // house-sized legs
     return m;
   }
   G.happyTarget = function () {
@@ -2244,6 +2245,8 @@ function mount(root, opts) {
     if (wi) return wi;
     const ki = G.camp && G.camp.interaction(p);  // hydrants (water), secrets (cft-camp.js)
     if (ki) return ki;
+    const wk = G.wacky && G.wacky.interaction(p);  // the Don, the meatball (cft-wacky.js)
+    if (wk) return wk;
     const ci = G.chaos && G.chaos.interaction(p);
     if (ci) return ci;
     // people on the street
@@ -2419,6 +2422,7 @@ function mount(root, opts) {
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
+    if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
@@ -2533,6 +2537,7 @@ function mount(root, opts) {
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
     if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
+    if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
@@ -2562,6 +2567,7 @@ function mount(root, opts) {
       const extra = [];
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
       if (G.moves) extra.push(G.moves.sample());
+      if (G.wacky) extra.push(G.wacky.sample());
       if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
       if (G.build) extra.push(G.build.sample());
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
@@ -2606,6 +2612,7 @@ function mount(root, opts) {
       window.removeEventListener('storage', onBalance);
       if (window.ArkMusic) window.ArkMusic.stop();
       if (G.moves) G.moves.destroy();
+      if (G.wacky) G.wacky.destroy();
       if (G.fun) G.fun.destroy();
       if (G.rpg) G.rpg.destroy();
       if (G.hero) G.hero.destroy();

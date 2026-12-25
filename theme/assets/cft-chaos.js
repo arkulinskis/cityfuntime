@@ -100,7 +100,7 @@ function attach(G, api) {
     pop: () => noise(0.08, 0.2, 2400, 1.5), squeak: () => chirp(1400, 2200, 0.12, 'square', 0.05), boom: () => { noise(0.6, 0.25, 220, 0.5); chirp(120, 40, 0.5, 'sine', 0.2); },
     whoosh: () => noise(0.4, 0.08, 600, 0.4), honk: () => chirp(420, 380, 0.25, 'sawtooth', 0.06),
   };
-  C.sfx = SFX;
+  C.sfx = SFX; C.synth = { noise, chirp };   // cft-wacky.js plays its beat and its bubbles on these
 
   // ------------------------------------------------------------------ the HUD: mayhem meter, jet fuel, a fart button, splats
   const shell = U.canvas.parentElement, tc = shell.querySelector('.cft-tc');

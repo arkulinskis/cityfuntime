@@ -90,7 +90,7 @@ for (const k of Object.keys(D.KEEPER_LINES)) if (k !== 'any' && !D.KINDS[k]) bad
 if (new Set(D.STREETFOLK.map(f => f.id)).size !== D.STREETFOLK.length) bad.push('duplicate street folk ids');
 for (const f of D.STREETFOLK) if (!(f.n && f.e && f.hi && f.story && f.story.length >= 2)) bad.push('street folk ' + f.id + ': needs n, e, hi and two stories');
 for (const f of D.FORTUNES) if (!['coins', 'goose', 'charm', 'slimes', 'sticker', 'ufo', 'speed', 'peels'].includes(f.do)) bad.push('fortune does unknown ' + f.do);
-for (const e of D.EVENTS) if (!['moneyrain', 'flashmob', 'ufo', 'goose', 'slimes', 'crate', 'dogs', 'pigeonzilla'].concat(e.chaos ? ['ohio', 'glitch', 'catsdogs', 'cheese', 'sixseven', 'balloons'] : []).includes(e.id)) bad.push('unknown event ' + e.id);
+for (const e of D.EVENTS) if (!['moneyrain', 'flashmob', 'ufo', 'goose', 'slimes', 'crate', 'dogs', 'pigeonzilla'].concat(e.chaos ? ['ohio', 'glitch', 'catsdogs', 'cheese', 'sixseven', 'balloons'] : []).concat(e.wacky ? Object.keys(D.WACKY.secs) : []).includes(e.id)) bad.push('unknown event ' + e.id);
 // the chaos update: ranged weapons and shooters need a projectile cft-chaos.js can draw; flying gear a known mode; every Dex creature an id, name, emoji
 for (const [id, it] of Object.entries(D.ITEMS)) { if (it.weapon && it.weapon.ranged === 'proj' && !(PROJ.has(it.weapon.proj) && it.weapon.rate > 0 && it.weapon.speed > 0)) bad.push(id + ': ranged weapon needs a known proj, rate, speed'); if (it.fly && !['jet', 'glide'].includes(it.fly)) bad.push(id + ': unknown fly ' + it.fly); }
 for (const [k, m] of Object.entries(D.MONSTERS)) if (m.ranged && !(PROJ.has(m.ranged.proj) && m.ranged.r > 0 && m.ranged.cd && m.ranged.dmg > 0)) bad.push('monster ' + k + ': ranged needs proj, r, cd, dmg');

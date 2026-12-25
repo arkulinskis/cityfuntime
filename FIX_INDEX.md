@@ -114,6 +114,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Critters, brainrot, the Dex | "snail too fast", "never see brainrot" | cft-chaos `critterModel` `critterTick` `snap` `C.interaction`, cft-ui `VIEWS.chaos` | `D.CHAOS.CRITTERS/BRAINROT`, `D.TUNE.chaos.brainrot` | --chaos |
 | Fart, porta-potty, meme chatter | "fart too loud", "chatter too often" | cft-chaos `C.fart` `fartSound` `hide` `stinkBomb` `chatterTick` | `D.CHAOS.CHATTER/KIDS/FART`, `D.TUNE.chaos.chatter` | --chaos |
 | Chaos street events (Ohio, glitch, cats & dogs, cheese, 6-7, balloons) | "glitch too long" | cft-chaos `C.startEvent` `C.updateEvent` `C.endEvent` (via cft-fun startEvent) | `D.EVENTS` (chaos: true) | --chaos |
+| Wacky street events (giant, lava, disco, Pigeon Mafia, car strike, bubble wrap, giant hand, kitten, meatball, conga) | "lava too hard", "kitten too slow" | cft-wacky `EV.<id>` (via cft-fun startEvent) | `D.EVENTS` (wacky: true), `D.WACKY` (`secs`, `goal`, `win`) | --wacky |
 | Sky (blimps, balloons, whale) | "blimp text" | cft-chaos `skyTick` `blimpModel` | `D.CHAOS.BLIMPS` | --chaosshots |
 | Hit-stop | "game freezes on hits" | cft-game `frame` (`rt.hitstop`), cft-chaos `hitstop` | `D.TUNE.chaos.hitstop` | --chaos |
 | Start over (new life) | "restart doesn't reset money/level" | cft-kit `CFT.reset` + `mountGame` onReset (`CFT.wiping`), cft-ui settings `case 'reset'`, server `reset_save` | none | node tools/testing/reset_test.js |

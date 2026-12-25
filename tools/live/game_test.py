@@ -10,6 +10,7 @@
     python -I tools/live/game_test.py --wreck [OUTDIR]    only wrecktest.js (six ways a building goes, cracks, chains, pieces to kick and bounce on)
     python -I tools/live/game_test.py --build [OUTDIR]    only buildtest.js (materials, build mode, gadgets, the rooftop base, the storm siren)
     python -I tools/live/game_test.py --house [OUTDIR]    only housetest.js (the house gun from a kaiju, knocked-down buildings, recharge, power, telekinesis, rebuilding)
+    python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
     python -I tools/live/game_test.py --moves [OUTDIR]    only movestest.js (dodge, every attack pattern, turns, the middle-mouse wheel, both hands while focusing, half XP, reachable givers)
@@ -717,6 +718,8 @@ else:
         steps += script("camptest.js", "__campDone", "__campOut", 900000)
     elif "--wild" in flags:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+    elif "--wacky" in flags:
+        steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
     elif "--aim" in flags:
         steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
     elif "--gfxset" in flags:
@@ -753,6 +756,7 @@ else:
             steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
             steps += script("camptest.js", "__campDone", "__campOut", 900000)
             steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+            steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
             steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
             steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
