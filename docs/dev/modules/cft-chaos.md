@@ -45,9 +45,10 @@ All members live on the object `C` returned by `attach`.
 | `C.fire` | `(w) → bool` | fire a projectile weapon (`w.ranged === 'proj'`); false when driving | cft-fun.js `F.attack` (two branches); wrapped by cft-wild.js `airAim` | L276 |
 | `C.meleeHit` | `(p, f, w) → bool` | a melee swing that hit no figment: piñata, ball (kick), event balloon, tube man | cft-fun.js `F.attack` | L956 |
 | `C.rangedAI` | `(m, d, dt) → number \| false` | movement + aim for a figment with `def.ranged`; returns a speed when it handled the figment, `false` = let melee chase run, `0` while aiming | cft-fun.js `updateMonsters` | L451 |
-| `C.add` | `(kind, mult?)` | add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on and state is `play` | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
+| `C.add` | `(kind, mult?)` | add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on, state is `play` and it was the player's doing (`F.mine`, `F.active` in cft-fun.js) | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
 | `C.aura` | `(n, quietly?)` | change aura; positive also bumps counter `aura` | internally | L127 |
 | `C.bank` | `()` | cash in the meter now | chaostest.js | L172 |
+| `C.reset` | `()` | rank, shots, splats gone, nothing paid (waking up) | cft-camp `cleanDream` | |
 | `C.mayhem` | `() → {pts, rank, chain, t}` | meter snapshot | cft-debug.js `info`, tests | L173 |
 | `C.fart` | `() → bool` | the B button (2.2 s cooldown) | cft-ui.js (KeyB, 💨 button) | L573 |
 | `C.interaction` | `(p) → {t, fn} \| null` | E prompt: join six-seven, snap a brainrot (< 11 m) or critter (< 4.5 m), hide in a porta-potty | cft-game.js `findInteraction` (after wild + camp) | L1137 |
@@ -75,7 +76,7 @@ All members live on the object `C` returned by `attach`.
 
 | Hook | How | Effect | Line |
 |---|---|---|---|
-| `G.hero.event` | wraps the original (calls it first) | kill / parry / dodge / block / combo / smash → mayhem; kill, parry, mission, level → aura; kill / parry → hit-stop | L187-L205 |
+| `G.hero.event` | wraps the original (drops events that aren't the player's doing: `F.earned`, then calls it) | kill / parry / dodge / block / combo / smash → mayhem; kill, parry, mission, level → aura; kill / parry → hit-stop | L187-L205 |
 | `W.onSmash` | wraps previous | decor kinds in `CH_DECOR` bump `smash_<k>`; `potty` → stink bomb; `balloons` → 2 coins; `gnome` 20% → −5 aura line | L207-L217 |
 | `W.flyHook` | **sets** (cft-wild.js later wraps it) | jetpack thrust / glide gravity; cft-world.js `updatePlayer` calls it for gravity (~L4201) | L511 |
 | `W.gravMul` | sets 0.28 during `ohio`, 1 at end | low gravity | L1033, L1114 |

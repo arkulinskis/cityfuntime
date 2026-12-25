@@ -118,8 +118,9 @@ window.__campOut = []; window.__campDone = false;
     ok(!!s.owned.w_tshirt === before.tshirt && s.equip.weapon !== 'w_tshirt' && (s.rpg.loot || []).length === before.loot && JSON.stringify(s.stickers) === before.stickers && (c('bonks') || 0) === before.bonks,
       'nothing from the dream is kept: weapon, loot, stickers and counters are back to what they were (tshirt ' + !!s.owned.w_tshirt + '/' + before.tshirt + ', weapon ' + s.equip.weapon + ', loot ' + (s.rpg.loot || []).length + '/' + before.loot + ', stickers ' + (JSON.stringify(s.stickers) === before.stickers) + ', bonks ' + c('bonks') + '/' + before.bonks + ')');
     ok(!F.monsters.some(m => m.introFoe) && !K.storm && !K.hurricaneAt() && document.querySelector('.cft-intro').hidden && Math.abs(s.clock - 8) < 0.5, 'and the world is peaceful: no figments, no storm, a calm morning');
-    for (let i = 0; i < 80 && !document.querySelector('.cft-help'); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) { const o = d.querySelector('[data-k]:not(.lock)'); if (o) o.click(); else d.click(); } }
-    ok(!!document.querySelector('.cft-help'), 'then the controls card welcomes you home');
+    ok(!W.smashCount() && !G.wreck.downs.length && !G.wreck.test.wrongs.length && !G.chaos.mayhem().pts, 'the street is as it was: nothing smashed, no building down or dressed up, no rank left');
+    for (let i = 0; i < 80 && (!document.querySelector('.cft-keycard') || U.isOpen()); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) { const o = d.querySelector('[data-k]:not(.lock)'); if (o) o.click(); else d.click(); } }
+    ok(!!document.querySelector('.cft-keycard') && document.querySelectorAll('.cft-keycard [data-kk]').length <= 5 && !U.isOpen(), 'then five keys on a small card that blocks nothing (no help sheet)');
     await ready();
     clear();
     const sp0 = W.randomWalkSpot(home.x, home.z, 160, 240) || { x: home.x + 180, z: home.z }; W.teleport(sp0.x, sp0.z); sim(40);
@@ -175,6 +176,21 @@ window.__campOut = []; window.__campDone = false;
     ok(!!fi && K.power('foam', true), 'the extinguisher sprays while held');
     sim(60); K.power('foam', false);
     ok(!K.fires.includes(fi) && c('fires_out') === out0 + 1 && s.camp.foam < 100, 'it puts the fire out (fires_out ' + c('fires_out') + ', foam ' + Math.round(s.camp.foam) + '%)');
+
+    // ---------- whose doing is it (D.TUNE.credit): the world's kills give nothing, yours and your fires' do
+    {
+      await ready(); clear(); G.chaos.reset();
+      const foe = () => { const m = F.spawnMonster('slime', pp.x + 3, pp.z, { aggro: 0 }); m.hp = 0.01; return m; }, hit = m => F.hitMonster(m, { dmg: 5, type: 'fire', word: 'x' }, { x: 0, z: 1 });
+      const now = () => [c('bonks'), s.xp, G.chaos.mayhem().pts].join(), a = now();
+      F.byWorld(() => hit(foe())); ok(now() === a, 'a figment finished by a storm or a wild fire gives no kill, XP or mayhem (' + now() + ')');
+      { const m = foe(); m.hp = 5; F.hitMonster(m, { dmg: 0.01, type: 'bonk', word: 'x' }, { x: 0, z: 1 }); F.byWorld(() => F.hitMonster(m, { dmg: 99, type: 'fire', word: 'x' }, { x: 0, z: 1 })); }
+      ok(c('bonks') === +a.split(',')[0] + 1 && G.chaos.mayhem().pts > 0, 'one you hit first is yours, whatever finishes it');
+      F.by({ t: G.rt.t - 60, own: true }, () => hit(foe())); ok(c('bonks') === +a.split(',')[0] + 2, 'a fire you lit pays as long as you play');
+      const w = K.fires.length; F.byWorld(() => K.spawnFire(pp.x + 9, pp.z + 9, 1)); const wf = K.fires[w]; ok(!wf || F.by(wf.src, () => !F.mine()), 'a wild fire is nobody\'s');
+      for (let i = 0; i < 12; i++) G.chaos.add('smash'); const p0 = G.chaos.mayhem().pts; window.CFT_TEST.idle = true; G.chaos.add('smash');
+      sim(60); ok(G.chaos.mayhem().pts < p0 / 2, 'hands off: no more points and the rank drains (' + p0 + ' -> ' + G.chaos.mayhem().pts + ' in a second)');
+      window.CFT_TEST.idle = false; G.chaos.reset(); clear();
+    }
 
     // ---------- fire spreads and hurts
     window.CFT_TEST.calm = false;

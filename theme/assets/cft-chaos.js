@@ -135,9 +135,9 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ the mayhem meter
-  const mh = { pts: 0, chain: 0, t: 0, rank: 0 };
+  const mh = { pts: 0, chain: 0, t: 0, rank: 0 }, CREDIT = D.TUNE.credit;
   C.add = function (kind, mult) {
-    if (!onStory() || G.state() !== 'play') return;
+    if (!onStory() || G.state() !== 'play' || !F.mine() || !F.active()) return;   // only what you did (cft-fun.js F.mine)
     const base = (CH.POINTS[kind] || 10) * (mult || 1);
     mh.chain++; mh.t = T.comboT;
     mh.pts += Math.round(base * (1 + Math.min(4, mh.chain * 0.1)));
@@ -170,6 +170,11 @@ function attach(G, api) {
     G.dirty();
   }
   C.bank = bank;
+  C.reset = function () {   // waking up: the dream's rank, its shots and its mess on the screen go, nothing is paid out
+    mh.pts = mh.chain = mh.rank = mh.t = 0; drawMeter(false);
+    for (const s of C.shots.slice()) removeShot(s);
+    lagT = 0; lagEl.hidden = true; splatEl.className = 'cft-splat';
+  };
   C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], chain: mh.chain, t: mh.t });
   function drawMeter(show) {
     if (!mh.pts) { meter.hidden = true; return; }
@@ -187,6 +192,7 @@ function attach(G, api) {
   if (G.hero) {
     const orig = G.hero.event;
     G.hero.event = function (ev, o) {
+      if (F.earned && !F.earned(ev)) return;   // not your doing: no words, no swagger, no points
       orig(ev, o);
       o = o || {};
       if (!alive) return;
@@ -210,8 +216,9 @@ function attach(G, api) {
     W.onSmash = function (e) {
       if (prev) prev(e);
       if (!e || !e.k) return;
-      if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
       if (e.k === 'potty') stinkBomb(e.x, e.z, false);
+      if (!F.mine()) return;
+      if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
       if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) api.spawnPickup('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5)); }
       if (e.k === 'gnome' && Math.random() < 0.2) later(400, () => { const p = P(); W.pop(e.x, gy(e.x, e.z) + 2, e.z, pick(['The gnomes will remember this.', 'A gnome has fallen.', 'Gnome-icide!']), '#ff8fb8', 0.7); if (Math.hypot(e.x - p.x, e.z - p.z) < 30) C.aura(-5); });
     };
@@ -461,7 +468,7 @@ function attach(G, api) {
       if (done) continue;
       if (C.ev && C.ev.balloons) for (const b of C.ev.balloons) if (!b.dead && Math.hypot(b.x - o.x, b.z - o.z) < 1 && Math.abs(b.y - o.y) < 1.2) { popBalloon(b); if (!s.back && !s.pierce) { impact(s); done = true; } break; }
       if (done) continue;
-      for (const b of C.balls) if (Math.hypot(b.x - o.x, b.z - o.z) < b.r + 0.3 && Math.abs(b.y - o.y) < b.r + 0.3) { b.vx += s.vx * 0.5; b.vz += s.vz * 0.5; b.vy += 6; C.add('ball'); if (!s.back) { impact(s); done = true; } break; }
+      for (const b of C.balls) if (Math.hypot(b.x - o.x, b.z - o.z) < b.r + 0.3 && Math.abs(b.y - o.y) < b.r + 0.3) { b.vx += s.vx * 0.5; b.vz += s.vz * 0.5; b.vy += 6; b.src = F.source(); C.add('ball'); if (!s.back) { impact(s); done = true; } break; }
       if (done) continue;
       if (o.y - g < 2.4 && (!s.w.lob || s.vy < 0)) {   // lobbed shots only land on people and things on the way down
         for (const ped of W.life.peds) { const q = ped.obj.position; if (!ped.ctl && Math.hypot(q.x - o.x, q.z - o.z) < 0.7) { pedHit(s, ped); if (!s.back && !s.pierce) { impact(s); done = true; } break; } }
@@ -895,11 +902,11 @@ function attach(G, api) {
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < b.r + 0.45 && Math.abs(b.y - (p.y + 0.9)) < b.r + 0.9 && onFoot()) { // running into it pushes it
         const sp = Math.hypot(pv.x, pv.z), nx = (b.x - p.x) / (d || 1), nz = (b.z - p.z) / (d || 1);
-        b.vx = nx * Math.max(4, sp * 1.3); b.vz = nz * Math.max(4, sp * 1.3); b.vy = Math.max(b.vy, 2 + sp * 0.25);
+        b.vx = nx * Math.max(4, sp * 1.3); b.vz = nz * Math.max(4, sp * 1.3); b.vy = Math.max(b.vy, 2 + sp * 0.25); b.src = sp > 0.5 ? F.source() : null;
         b.x = p.x + nx * (b.r + 0.46); b.z = p.z + nz * (b.r + 0.46);
         if (sp > 6 && !(b.cool > G.rt.t)) { b.cool = G.rt.t + 0.8; C.add('ball'); SFX.thump(); }
       }
-      if (!onFoot() && d < b.r + 1.4) { const nx = (b.x - p.x) / (d || 1), nz = (b.z - p.z) / (d || 1), sp = Math.abs(W.player.speed); b.vx = nx * (sp + 6); b.vz = nz * (sp + 6); b.vy = 6 + sp * 0.3; if (!(b.cool > G.rt.t)) { b.cool = G.rt.t + 0.8; C.add('ball'); W.pop(b.x, b.y + 1.5, b.z, 'BOING!', '#38bdf8', 0.8); } }
+      if (!onFoot() && d < b.r + 1.4) { b.src = F.source(); const nx = (b.x - p.x) / (d || 1), nz = (b.z - p.z) / (d || 1), sp = Math.abs(W.player.speed); b.vx = nx * (sp + 6); b.vz = nz * (sp + 6); b.vy = 6 + sp * 0.3; if (!(b.cool > G.rt.t)) { b.cool = G.rt.t + 0.8; C.add('ball'); W.pop(b.x, b.y + 1.5, b.z, 'BOING!', '#38bdf8', 0.8); } }
       b.vy -= 22 * dt;
       const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
       if (W.heightAt(nx, b.z)) b.vx = -b.vx * 0.7; else b.x = nx;
@@ -908,15 +915,15 @@ function attach(G, api) {
       const g = gy(b.x, b.z) + b.r;
       if (b.y < g) { b.y = g; if (Math.abs(b.vy) > 1.5) { b.vy = Math.abs(b.vy) * 0.62; } else b.vy = 0; b.vx *= Math.exp(-1.6 * dt); b.vz *= Math.exp(-1.6 * dt); }
       const sp = Math.hypot(b.vx, b.vz);
-      if (sp > 6) { // a fast ball bonks what it hits
-        for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - b.x, m.z - b.z) < m.r + b.r && !(m.ballT > G.rt.t)) { m.ballT = G.rt.t + 0.6; F.hitMonster(m, { dmg: 1.5 * D.calc.dmgMul(G.level()), type: 'bonk', knock: 8, stun: 1.5, word: 'BALL!', puff: '⭐' }, { x: b.vx / sp, z: b.vz / sp }); C.add('ball'); b.vx *= -0.5; b.vz *= -0.5; b.vy = 7; }
+      if (sp > 6) { // a fast ball bonks what it hits (yours when you kicked it: b.src)
+        F.by(b.src || { t: -1e9 }, () => { for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - b.x, m.z - b.z) < m.r + b.r && !(m.ballT > G.rt.t)) { m.ballT = G.rt.t + 0.6; F.hitMonster(m, { dmg: 1.5 * D.calc.dmgMul(G.level()), type: 'bonk', knock: 8, stun: 1.5, word: 'BALL!', puff: '⭐' }, { x: b.vx / sp, z: b.vz / sp }); C.add('ball'); b.vx *= -0.5; b.vz *= -0.5; b.vy = 7; } });
         for (const ped of W.life.peds) { const o = ped.obj.position; if (!ped.ctl && Math.hypot(o.x - b.x, o.z - b.z) < b.r + 0.4 && !(ped.chaosHit > G.rt.t - 2)) { ped.chaosHit = G.rt.t; W.holdPed(ped, 1.4, 'air'); W.say(ped.obj, pick(['BONK!', 'Nice shot!', 'My head!', 'GOOOAL?']), 1.8); } }
       }
       b.obj.position.set(b.x, b.y, b.z);
       if (sp > 0.05) { const ax = new THREE.Vector3(b.vz, 0, -b.vx).normalize(); b.obj.rotateOnWorldAxis(ax, -sp * dt / b.r); }
     }
   }
-  function kickBall(b, f, w) { b.vx = f.x * 18; b.vz = f.z * 18; b.vy = 9; SFX.thump(); W.pop(b.x, b.y + 1.4, b.z, pick(['KICK!', 'YEET!', 'GOOOAL!', 'SENT IT!']), '#38bdf8', 0.9); C.add('ball'); api.bump('kicks'); }
+  function kickBall(b, f, w) { b.src = F.source(); b.vx = f.x * 18; b.vz = f.z * 18; b.vy = 9; SFX.thump(); W.pop(b.x, b.y + 1.4, b.z, pick(['KICK!', 'YEET!', 'GOOOAL!', 'SENT IT!']), '#38bdf8', 0.9); C.add('ball'); api.bump('kicks'); }
   const holeGeo = new W.Merge(); holeGeo.add(CYL, 0x3a3d44, 0, 0, 0, 0, 0, 0, 1.4, 0.07, 1.4); holeGeo.add(CYL, 0x55585f, 0, 0.01, 0, 0, 0, 0, 1.2, 0.075, 1.2); for (let k = -2; k <= 2; k++) holeGeo.box(0.9, 0.08, 0.06, 0x2a2d33, 0, 0.012, k * 0.2);
   const holeMeshGeo = holeGeo.build();
   function spawnHole(x, z) { const mesh = new THREE.Mesh(holeMeshGeo, W.MAT_VC || new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.position.set(x, gy(x, z) + 0.06, z); W.scene.add(mesh); const h = { obj: mesh, x, z, cool: 0, lid: 0 }; C.holes.push(h); return h; }
@@ -1221,6 +1228,11 @@ function attach(G, api) {
     if (lagT > 0) { lagT -= dt; if (lagT <= 0) lagEl.hidden = true; }
     if (F.dying && !wasDying) { C.aura(CH.AURA.blackout); mh.pts = 0; mh.chain = 0; mh.rank = 0; mh.t = 0; }
     wasDying = !!F.dying;
+    if (mh.pts > 0 && !F.active()) {   // hands off: the rank drains away
+      mh.pts = Math.floor(mh.pts * Math.exp(-CREDIT.fall * dt));
+      while (mh.rank > 0 && mh.pts < CH.RANKS[mh.rank][0]) mh.rank--;
+      if (mh.pts < 20) { mh.pts = mh.chain = mh.rank = mh.t = 0; }
+    }
     if (mh.t > 0) { mh.t -= dt; if (mh.t <= 0) bank(); }
     updateShots(dt);
     flyTick(dt);

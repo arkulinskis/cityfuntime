@@ -285,7 +285,7 @@ A change in cft-ui.js or cft-world.js that renames or changes one of these break
 
 | Group | Members |
 |---|---|
-| Lifecycle | `U.init`, `U.onReady` (set by G), `U.startScreen(me)`, `U.destroy`, `U.canvas`, `U.joy`, `U.knob`, `U.applySettings`, `U.help(first)` |
+| Lifecycle | `U.init`, `U.onReady` (set by G), `U.startScreen(me)`, `U.destroy`, `U.canvas`, `U.joy`, `U.knob`, `U.applySettings`, `U.help()`, `U.keysCard()` |
 | Overlays (promise-returning, set `rt.busy` around them) | `U.dialog`, `U.choose`, `U.confirm`, `U.ask`, `U.dance(n, speed) -> score 0..1`, `U.quiz(qs, need, who) -> bool`, `U.progress(text, secs)`, `U.fade(fn, text)` |
 | Panels | `U.shopPanel`, `U.bizPanel`, `U.homePanel`, `U.metroPanel`, `U.bankPanel` |
 | Feedback | `U.feed(emoji, text)`, `U.toast`, `U.banner(title, text, kind)`, `U.prompt(text)`, `U.timer(label, secs)`, `U.countdown(cb)`, `U.confetti`, `U.flash`, `U.loading(text, error?)`, `U.hud.bump(key)`, `U.hud.frame(dt)` |

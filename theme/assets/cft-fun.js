@@ -34,6 +34,25 @@ function attach(G, api) {
   const F = { monsters: [], folk: [], sweet: new Map(), chasers: [], peels: [], pads: [], shots: [], event: null, boost: 0, boostMul: 1 };
   const CB = D.TUNE.combat, TM = D.TUNE.monsters;  // the knobs: cft-content.js D.TUNE
   const hype = (ev, o) => { if (G.hero) G.hero.event(ev, o || {}); };
+  // ------------------------------------------------------------------ whose doing is it? The ONE rule for rewards (2026-12-25)
+  // Mayhem points, streaks, praise, coins and XP are for what the player did: their own hit (their gadgets, pets and minions
+  // are theirs), or a chain they started in the last D.TUNE.credit.secs. Everything is yours unless the code that does it says
+  // otherwise: the world's own doings (storms, MEGA steps, the dream's fires) run inside F.byWorld(fn); a fire or a falling
+  // building remembers F.source() and runs its damage inside F.by(source, fn).
+  const CR = D.TUNE.credit, WORLD = { t: -1e9 };
+  let by = null, inputT = 0;   // by: null = you, else {t: when you started it, own: you lit it yourself}
+  F.by = (src, fn) => { const was = by; by = src; try { return fn(); } finally { by = was; } };
+  F.byWorld = fn => F.by(WORLD, fn);
+  F.ifPlaying = fn => F.by({ t: -1e9, own: true }, fn);   // things you only steer or fall into: yours while you play
+  F.source = () => by || { t: G.rt.t, own: true };
+  // what you lit yourself stays yours while you play; what it spread to only for secs
+  F.mine = () => !by || G.rt.t - by.t < CR.secs || (!!by.own && F.active());
+  // hands on the controls in the last few seconds? (the test suites play without keys, unless they say idle)
+  F.active = () => (window.CFT_TEST && !window.CFT_TEST.idle) || G.rt.t - inputT < CR.idle;
+  F.earned = ev => ev === 'mission' || ev === 'level' || (F.mine() && (ev === 'kill' || F.active()));   // hype events (cft-chaos.js)
+  const onInput = () => { inputT = G.rt.t; };
+  for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.addEventListener(ev, onInput, { capture: true, passive: true });
+  function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold || F.blocking || (G.aim && G.aim.on())) onInput(); }
   F.blocking = false; F.blockStart = -99; F.combo = 0; F.counter = 0;
   let lastHitT = -99;
   let alive = true, cool = 0, slow = 0, propT = 0, eventT = 45 + Math.random() * 25, shopT = 0, rivalCool = 0, weaponOn, weaponHeld, lastHurt = -99, foeT = 0, guardT = 0;
@@ -294,9 +313,10 @@ function attach(G, api) {
     if (!r) return null;
     G.sfx.bonk(); W.shake(r === 'hit' ? 0.12 : r === 'wreck' ? 0.55 : 0.3);
     if (r === 'hit') { W.pop(e.x, W.groundAt(e.x, e.z) + 2, e.z, pick(['CLANG!', 'THUNK!', 'DENT!', 'BONG!']), '#ffffff', 0.7); return r; }
+    if (!F.mine()) { G.dirty(); return r; }   // a fire or a storm broke it: no words, coins or counters
+    const y = W.groundAt(e.x, e.z);
     api.bump('smash'); if (byCar) api.bump('carsmash');
     if (r === 'wreck') api.bump('wrecks');
-    const y = W.groundAt(e.x, e.z);
     W.pop(e.x, y + 2.4, e.z, r === 'wreck' ? 'KABOOM!' : pick(D.HYPE ? D.HYPE.smash : ['SMASH!']), r === 'wreck' ? '#ff8a3d' : '#ffc21f', r === 'wreck' ? 1.4 : 1.0);
     // a little something falls out: coins from bins and mailboxes, more from cars
     const coins = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
@@ -432,9 +452,10 @@ function attach(G, api) {
     const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
     const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w);
+    if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
-    F.lastFoe = m; foeT = 0;
+    if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; }   // m.youT: you hit it; if something else finishes it soon, it's still yours
     const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
@@ -454,6 +475,19 @@ function attach(G, api) {
     if (m.hp > 0) return;
     // popped: coins fly out (plus whatever it stole from you)
     m.dead = true;
+    if (F.mine() || G.rt.t - (m.youT == null ? -1e9 : m.youT) < CR.secs) F.by(null, () => beaten(m, y)); else lost(m);
+  }
+  // it went down without you (fire, lightning, a MEGA's foot): it pops and leaves nothing. What it stole from you comes back,
+  // and an outpost or a station still counts it (or it could never be finished).
+  function lost(m) {
+    if (m.carry > 0) { save().money += m.carry; U.feed('💰', 'Got your ' + fmt$(m.carry) + ' back'); U.hud.bump('money'); }
+    if (m.guard) freeStation(m);
+    if (F.lastFoe === m) F.lastFoe = null;
+    if (m.outpost && G.hero) G.hero.outpostKill(m);
+    removeMonster(m, true);
+    G.dirty();
+  }
+  function beaten(m, y) {
     const def = m.def;
     api.bump('bonks'); api.bump('bonk_' + m.kind);
     const n = Math.round(rnd(def.coins[0], def.coins[1]) / 2 * (m.champ ? 1.6 : 1) * (m.guard ? 1.8 : 1));
@@ -1617,7 +1651,7 @@ function attach(G, api) {
   };
   F.tick = function (dt, paused) {
     if (!alive || paused) return;
-    impactTick();
+    inputTick(); impactTick();
     cool -= dt; slow -= dt;
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
@@ -1640,7 +1674,7 @@ function attach(G, api) {
     if (slow <= 0) { slow = 1; api.bumpTo('weapons', Object.keys(save().owned).filter(k => D.ITEMS[k] && D.ITEMS[k].weapon).length); }
   };
   F.rideChanged = function () { weaponOn = undefined; };
-  F.destroy = function () { alive = false; };
+  F.destroy = function () { alive = false; for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.removeEventListener(ev, onInput, { capture: true }); };
   fun(); countSweet();
   return F;
 }

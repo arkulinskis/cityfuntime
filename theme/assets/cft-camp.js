@@ -72,6 +72,12 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the campaign: the crazy list and the mission cap
   K.inIntro = () => st().intro === 'run' || st().intro === 'ending';
   // the first minute of the opening (2026-12-24): your own street, a countdown, nothing dangerous yet
+  // the goal card during the opening (cft-ui.js): what is coming, then what to do
+  K.goalCard = () => {
+    const c = st(); if (c.intro !== 'run') return null;
+    const s = Math.max(0, Math.ceil(c.calm > 0 ? c.calm : c.left)), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), th = shell.classList.contains('touch');
+    return c.calm > 0 ? { t: 'Something is coming: ' + t, s: th ? 'Stretch your legs: left thumb' : 'Stretch your legs: W A S D' } : { t: 'Survive: ' + t, s: 'You can\'t die. Hit everything!' };
+  };
   K.calmBefore = () => st().intro === 'run' && st().calm > 0;
   const CALM_OK = ['critters', 'toys', 'chatter', 'sky'];
   K.introPending = () => st().intro !== 'done';
@@ -159,7 +165,7 @@ function attach(G, api) {
     const c = st();
     if (c.intro === 'done') return;
     if (c.intro === 'ending' || (c.intro === 'run' && !(c.left > 1))) { // closed the game right as it ended: it's over
-      c.intro = 'done'; c.left = 0; wakeUp(c); c.seen = storyDone(); G.dirty(); U.help(true); return;
+      c.intro = 'done'; c.left = 0; wakeUp(c); c.seen = storyDone(); G.dirty(); U.keysCard(); return;
     }
     G.saveNow('dream');   // the life as it is before the dream: the only save until you wake up (G.dreaming blocks the rest)
     dreamSave = dreamSnap();   // everything, kept in memory (put back when you wake up)
@@ -269,7 +275,7 @@ function attach(G, api) {
     if (d < 16 && W.player.grounded && !(W.dodging && W.dodging()) && onFoot()) { W.player.vel.x -= dx / d * dt * 9; W.player.vel.z -= dz / d * dt * 9; }   // it pulls
     if (d < 5 && h.hitCd <= 0 && onFoot()) { // WHEEE
       h.hitCd = 6; W.player.vy = 17; W.player.grounded = false; W.player.vel.x += dx / d * 13; W.player.vel.z += dz / d * 13;
-      W.pop(p.x, p.y + 2.6, p.z, pick(['WHEEEEE!', 'AIRBORNE!', 'NOT AGAIN!']), '#ffd23f', 1.3); W.shake(0.6); sfx('boom'); mayhem('bounce');
+      W.pop(p.x, p.y + 2.6, p.z, pick(['WHEEEEE!', 'AIRBORNE!', 'NOT AGAIN!']), '#ffd23f', 1.3); W.shake(0.6); sfx('boom');
       h.turn = 4; h.wx = -dx / d * 34; h.wz = -dz / d * 34;
     }
     for (const m of F.monsters) if (!m.dead && !m.mv && !m.def.fly && Math.hypot(m.x - h.x, m.z - h.z) < 5) { m.stun = Math.max(m.stun || 0, 1); }
@@ -333,7 +339,7 @@ function attach(G, api) {
     introEv -= dt;
     if (introEv <= 0) { introEv = 22; if (F.event) F.endEvent(); const ev = pick(D.EVENTS.filter(e => e.id !== 'ufo' || Math.random() < 0.5)); F.startEvent(ev.id); }
     introFire -= dt;
-    if (introFire <= 0) { introFire = rnd(2.5, 4.5); const a = Math.random() * 6.283, r = rnd(8, 40); K.spawnFire(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, rnd(0.6, 1.4)); }
+    if (introFire <= 0) { introFire = rnd(2.5, 4.5); const a = Math.random() * 6.283, r = rnd(8, 40); F.byWorld(() => K.spawnFire(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, rnd(0.6, 1.4))); }
     introPanic -= dt;
     if (introPanic <= 0 && G.hero) { introPanic = rnd(5, 8); G.hero.ticker(pick(CP.PANIC), pick(['You', 'A passer-by', 'Your brain', 'The city', 'A pigeon']), pick(['😱', '🫨', '😵‍💫', '🙃'])); }
     if (Math.abs(c.left - 60) < dt * 1.01) word('ONE MINUTE LEFT!', 'gold', 'Make it count', true);
@@ -386,6 +392,18 @@ function attach(G, api) {
     for (const k of G.rt.pickups.slice()) if (!k.mission && !k.dead) k.dead = 0.0001;   // the dream's coins vanish too
     if (G.color && G.color.apply) G.color.apply('snap');   // colour blocks back to what they were before the dream
   }
+  // the dream's mess (toxic round 1): buildings stand again, no loose pieces, cracks, hats or paint, the street furniture is whole,
+  // the rank and main character mode are over. Before the journey home: broken blocks are rebuilt behind the loading screen.
+  function cleanDream() {
+    if (G.wreck) G.wreck.reset();
+    if (G.house) G.house.reset();
+    if (G.hero && G.hero.wake) G.hero.wake();
+    if (G.chaos) G.chaos.reset();
+    for (const s of F.shots) { W.scene.remove(s.sp); s.sp.material.dispose(); } F.shots.length = 0;
+    F.boost = 0; F.combo = 0; W.rain = 0;
+    W.restoreStreet();
+  }
+  K.cleanDream = cleanDream;
   async function endIntro() {
     const c = st();
     if (c.intro !== 'run') return;
@@ -399,6 +417,7 @@ function attach(G, api) {
     for (const f of K.fires.slice()) removeFire(f, false);
     stopStorm(); dropHurricane(); if (G.moves) G.moves.clearAll();
     if (F.event) F.endEvent();
+    cleanDream();
     // wake up at the address you typed on the start screen (save.home, the world's origin), on the nearest pavement
     const s = save(), hq = G.xz(s.home), hw = W.nearestWalk(hq.x, hq.z, 40) || hq;
     s.clock = 8;
@@ -406,6 +425,9 @@ function attach(G, api) {
     if (!alive) return;
     c.intro = 'done'; c.left = 0;
     wakeUp(c);
+    if (G.chaos) G.chaos.reset();
+    if (G.hero && G.hero.wake) G.hero.wake();   // again: the journey home can still have set something off
+    if (G.build) G.build.wake();   // after wakeUp: it reads your real base from the save
     c.seen = storyDone();
     shell.classList.remove('cft-panic'); introEl.hidden = true;
     api.bump('intro');
@@ -423,7 +445,7 @@ function attach(G, api) {
     } finally { api.setBusy(false); }
     U.banner('🤒 It was all a fever dream', 'Level 1, $0, nothing in your pockets. The city is calm. Max has your first mission.', 'day');
     if (G.hero) G.hero.ticker('It was all a dream. (Was it?)', 'Your brain', '🤒');
-    later(1800, () => { if (G.state() === 'play') U.help(true); });
+    U.keysCard();   // five keys, not in the way (was the whole help sheet)
   }
   K.skipIntro = () => { const c = st(); if (c.intro === 'run') { c.calm = 0; c.left = 0.01; } else if (c.intro === 'todo') { c.intro = 'done'; c.seen = storyDone(); } };
   K.shrug = function (n) {
@@ -777,13 +799,14 @@ function attach(G, api) {
   }
   K.spawnFire = function (x, z, size) {
     size = size || 1;
+    const src = F.source();   // who lit it: figments it burns pay out only when that was you (cft-fun.js F.mine)
     if (W.heightAt(x, z)) { const q = W.nearestWalk(x, z, 12); if (!q) return null; x = q.x; z = q.z; }
-    for (const f of K.fires) if (Math.hypot(f.x - x, f.z - z) < 1.8) { f.size = Math.min(1.9, f.size + size * 0.4); f.hp = Math.max(f.hp, fireHp(f.size)); return f; }
+    for (const f of K.fires) if (Math.hypot(f.x - x, f.z - z) < 1.8) { f.size = Math.min(1.9, f.size + size * 0.4); f.hp = Math.max(f.hp, fireHp(f.size)); if (src.t > f.src.t) f.src = src; return f; }
     if (K.fires.length >= (LOW ? T.fireMaxLow : T.fireMax)) return null;
     const obj = fireMesh();
     obj.position.set(x, gy(x, z), z);
     W.scene.add(obj);
-    const f = { x, z, obj, size, hp: fireHp(size), t: 0, spread: rnd(T.fireSpread[0], T.fireSpread[1]) + 2, life: rnd(50, 85), burn: rnd(1, 3), ph: Math.random() * 6 };
+    const f = { x, z, obj, size, src, hp: fireHp(size), t: 0, spread: rnd(T.fireSpread[0], T.fireSpread[1]) + 2, life: rnd(50, 85), burn: rnd(1, 3), ph: Math.random() * 6 };
     K.fires.push(f);
     return f;
   };
@@ -846,14 +869,16 @@ function attach(G, api) {
       f.spread -= dt;
       if (f.spread <= 0) {
         f.spread = rnd(T.fireSpread[0], T.fireSpread[1]);
-        if (spreadOn && f.size > 0.7 && !calm()) { const a = Math.random() * 6.283, r = rnd(2.5, 4.8); K.spawnFire(f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 0.45); }
+        if (spreadOn && f.size > 0.7 && !calm()) { const a = Math.random() * 6.283, r = rnd(2.5, 4.8); F.by({ t: f.src.t }, () => K.spawnFire(f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, 0.45)); }   // what it spreads to is yours only for a few seconds
       }
       f.burn -= dt;
       if (f.burn <= 0) {
         f.burn = 2.5;
         const e = W.propNear(f.x, f.z, 1.4 + f.size * 0.4);
+        F.by(f.src, () => {
         if (e) F.smashProp(e, 1, null, false);
         for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - f.x, m.z - f.z) < 1.2 + f.size * 0.6) F.hitMonster(m, { dmg: 0.4 * lvlMul(), type: 'fire', knock: 1.5, stun: 0.3, word: pick(['TOASTY!', 'HOT HOT HOT!', 'OUCH!']), puff: '🔥' }, { x: (m.x - f.x) || 0.1, z: (m.z - f.z) || 0.1 });
+        });
         const ped = W.nearestPed(f.x, f.z, 9); if (ped && !ped.ctl && Math.random() < 0.3) W.say(ped.obj, pick(['FIRE!!', 'Is that... fire?', 'Somebody do something!', 'Hot hot hot!']), 1.8);
       }
     }
@@ -873,7 +898,7 @@ function attach(G, api) {
         if (sp) {
           const e = W.propNear(sp.x, sp.z, 12);
           const x = e ? e.x : sp.x, z = e ? e.z : sp.z;
-          K.spawnFire(x, z, 1.1); K.spawnFire(x + 1.5, z + 0.8, 0.6);
+          F.byWorld(() => { K.spawnFire(x, z, 1.1); K.spawnFire(x + 1.5, z + 0.8, 0.6); });
           const street = W.streetAt(x, z);
           U.banner('🔥 Something\'s burning!', (pick(['A barbecue got out of hand', 'A bin caught fire', 'Someone microwaved a fork', 'A very spicy hot sauce incident']) + (street ? ' on ' + street : ' nearby') + '. It spreads! Water power (1), an extinguisher (hold 3) or a hydrant.'), 'fail');
         }
@@ -916,8 +941,8 @@ function attach(G, api) {
         if (U.flash) U.flash();
         sfx('boom'); W.shake(clamp(0.9 - Math.hypot(w.x - p.x, w.z - p.z) / 60, 0.05, 0.9));
         if (Math.hypot(w.x - p.x, w.z - p.z) < 2.3 && p.y - y < 2) { F.hurt(F.maxHp() * 0.12 * (G.wild && G.wild.soaked() ? 2 : 1), null); W.pop(p.x, p.y + 2.6, p.z, 'ZAPPED!', '#fff07a', 1.2); }
-        else if (Math.hypot(w.x - p.x, w.z - p.z) < 5) word('DODGED LIGHTNING!', 'violet');
-        strikeGround(w.x, w.z, 0.35);
+        else if (Math.hypot(w.x - p.x, w.z - p.z) < 5 && F.active()) word('DODGED LIGHTNING!', 'violet');
+        F.byWorld(() => strikeGround(w.x, w.z, 0.35));
         if (Math.random() < 0.3) api.spawnPickup('elem', w.x + rnd(-2, 2), w.z + rnd(-2, 2));
       }
     }
@@ -987,13 +1012,14 @@ function attach(G, api) {
     const weak = part === 'heart' && m.expose > 0;
     const d = dmg * (weak ? T.megaWeak : T.megaArmor);
     m.hp -= d;
+    if (F.mine()) m.youT = G.rt.t;
     m.obj.userData.hurt = 0.25;
     const y = weak ? m.hy + 1.5 : gy(m.x, m.z) + m.h * 0.5;
     const px = weak ? m.hx : m.x, pz = weak ? m.hz : m.z;
     W.pop(px, y + 0.8, pz, weak ? pick(['WEAK SPOT!', 'CRITICAL!', 'RIGHT IN THE HEART!', 'BULLSEYE!']) : (Math.random() < 0.3 ? 'TOO TOUGH!' : wd || 'TONK!'), weak ? '#ff5c8a' : '#cccccc', weak ? 1.4 : 0.9);
     W.pop(px + 0.8, y + 1.8, pz, String(Math.max(1, Math.round(d * 10))), weak ? '#ffc21f' : '#ffffff', weak ? 1 : 0.6);
     if (weak) { W.burst(m.hx, m.hy, m.hz, '💥', 6, { spread: 2, up: 3 }); W.shake(0.18); mayhem('hit'); if (G.hero) G.hero.swag(1.5); }
-    if (m.hp <= 0) killMega(m);
+    if (m.hp <= 0) { if (F.mine() || G.rt.t - (m.youT == null ? -1e9 : m.youT) < D.TUNE.credit.secs) F.by(null, () => killMega(m)); else killMega(m, true); }
   }
   // something big landed on them (a tower, a thrown piece, a trap): where(x, z, r) -> true when it is hit. A tower makes them dizzy.
   K.wreckHit = function (where, what, dmg) {
@@ -1005,7 +1031,7 @@ function attach(G, api) {
     }
     return n;
   };
-  function killMega(m) {
+  function killMega(m, lost) {   // lost: something else finished it (not you): it still pops, with nothing in it
     m.dead = true; m.state = 'dying'; m.t = 0;
     const x = m.x, z = m.z, y = gy(x, z), L = lvl();
     m.heart.visible = false; m.tag.visible = false; m.label.visible = false;
@@ -1014,6 +1040,7 @@ function attach(G, api) {
     W.burst(x, y + m.h * 0.4, z, '🪙', 18, { spread: m.r, up: 10, size: 0.8 });
     W.burst(x, y + m.h * 0.5, z, '💥', 12, { spread: m.r, up: 6, size: 1.6 });
     W.shake(1); if (U.flash) U.flash(); sfx('boom');
+    if (lost) { G.dirty(); return; }
     G.rt.hitstop = Math.max(G.rt.hitstop || 0, 0.2);
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = 3 + Math.random() * 6; let cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { const q = W.nearestWalk(cx, cz, 15); if (q) { cx = q.x; cz = q.z; } } api.spawnPickup(i % 5 === 0 ? 'cash' : 'coin', cx, cz); }
     if (!m.intro) {
@@ -1050,7 +1077,7 @@ function attach(G, api) {
       if (m.stepT <= 0 && sp > 0) { // every step flattens what's under its feet
         m.stepT = 0.85;
         W.shake(clamp(0.5 - d / 140, 0, 0.5));
-        for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = Math.random() * m.r * 0.7, e = W.propNear(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 3, { cars: true }); if (e) W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) }); }
+        for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = Math.random() * m.r * 0.7, e = W.propNear(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 3, { cars: true }); if (e) F.byWorld(() => W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) })); }
         if (d < 60) sfx('thump');
         if (G.wreck && !m.intro && !(window.CFT_TEST && window.CFT_TEST.calm)) G.wreck.mega(m, m.x, m.z, m.r * 0.5);   // it walks through houses (cft-wreck.js)
         if (G.build) G.build.trample(m.x, m.z, m.r * 0.9);
@@ -1072,11 +1099,13 @@ function attach(G, api) {
         W.burst(tx, gy(tx, tz) + 0.5, tz, '💨', 16, { spread: R, up: 3, size: 1.2, life: 1 });
         W.burst(tx, gy(tx, tz) + 0.5, tz, '💥', 6, { spread: R * 0.6, up: 5, size: 1.2 });
         if (dp < R + 0.8) {
-          if (p.y - gy(p.x, p.z) > 0.7) { word('JUMPED IT!', 'mint'); mayhem('dodge'); if (G.hero) G.hero.swag(4); }
+          if (p.y - gy(p.x, p.z) > 0.7) { if (F.active()) { word('JUMPED IT!', 'mint'); mayhem('dodge'); if (G.hero) G.hero.swag(4); } }
           else { F.hurt(m.atk, null); W.player.vy = 9; W.player.grounded = false; const k = 10 / Math.max(1, dp); W.player.vel.x += (p.x - tx) * k; W.player.vel.z += (p.z - tz) * k; }
         }
+        F.byWorld(() => {
         for (const q of F.monsters.slice()) if (!q.dead && Math.hypot(q.x - tx, q.z - tz) < R) F.hitMonster(q, { dmg: 1.5 * lvlMul(), type: 'stomp', knock: 8, stun: 1, word: 'SQUASH!', puff: '💨' }, { x: (q.x - tx) || 0.1, z: (q.z - tz) || 0.1 });
         for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, e = W.propNear(tx + Math.cos(a) * R * 0.6, tz + Math.sin(a) * R * 0.6, 4, { cars: true }); if (e) W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) }); }
+        });
         if (G.wreck) G.wreck.mega(m, tx, tz, R * 0.8, true);
         if (G.build) G.build.trample(tx, tz, R);
         for (const r2 of m.rings) W.scene.remove(r2.mesh); m.rings = [];
@@ -1093,11 +1122,13 @@ function attach(G, api) {
         W.scene.remove(rk.obj); m.rock = null;
         for (const r2 of m.rings) W.scene.remove(r2.mesh); m.rings = [];
         W.burst(rk.x1, rk.y1 + 0.5, rk.z1, '💥', 10, { spread: 4, up: 6, size: 1 }); W.shake(clamp(0.8 - Math.hypot(rk.x1 - p.x, rk.z1 - p.z) / 40, 0.1, 0.8)); sfx('boom');
-        if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) F.hurt(m.atk * 0.65, null); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 8) word('MISSED ME!', 'mint');
+        if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) F.hurt(m.atk * 0.65, null); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 8 && F.active()) word('MISSED ME!', 'mint');
+        F.byWorld(() => {
         const e = W.propNear(rk.x1, rk.z1, 4, { cars: true }); if (e) W.hitProp(e, 99, null);
         if (G.wreck) { const wb = W.buildingAt(rk.x1, rk.z1, 3); if (wb) G.wreck.crack(wb, 2, { x: rk.x1, y: rk.y1 + 1.5, z: rk.z1 }, 'mega'); }
         if (G.build) G.build.trample(rk.x1, rk.z1, 3.5);
         if (m.def.breath === 'fire' || Math.random() < 0.25) K.spawnFire(rk.x1, rk.z1, 0.8);
+        });
         m.state = 'walk'; m.cd = rnd(2.5, 4);
       }
     } else if (m.state === 'breath') {
@@ -1106,7 +1137,7 @@ function attach(G, api) {
       if (m.at <= 0) {
         if (m.def.breath === 'fire') { // a line of fire towards you
           const fx = -Math.sin(m.obj.rotation.y), fz = -Math.cos(m.obj.rotation.y);
-          for (let i = 0; i < 7; i++) { const dd = m.r * 0.6 + i * 3.2; later(i * 110, () => K.spawnFire(m.x + fx * dd + rnd(-1, 1), m.z + fz * dd + rnd(-1, 1), 0.9)); }
+          for (let i = 0; i < 7; i++) { const dd = m.r * 0.6 + i * 3.2; later(i * 110, () => F.byWorld(() => K.spawnFire(m.x + fx * dd + rnd(-1, 1), m.z + fz * dd + rnd(-1, 1), 0.9))); }
           W.pop(m.x, g0 + m.h, m.z, 'RAAAWR!', '#ff6a3d', 3); sfx('whoosh');
         } else { // a shockwave ring rolls out: jump as it reaches you
           m.wave = { r: m.r * 0.6, hit: false, mesh: ringMesh(m.def.breath === 'slime' ? 0x35e06a : 0x9fd0ff) };
@@ -1128,7 +1159,7 @@ function attach(G, api) {
     if (m.wave) { // the shockwave rolling out
       const w = m.wave; w.r += dt * 16;
       w.mesh.position.set(m.x, g0 + 0.2, m.z); w.mesh.scale.setScalar(w.r); w.mesh.material.opacity = Math.max(0, 0.9 - w.r / 45);
-      if (!w.hit && Math.abs(w.r - d) < 1.4) { w.hit = true; if (p.y - gy(p.x, p.z) > 0.6) { word('JUMPED IT!', 'mint'); mayhem('dodge'); } else F.hurt(m.atk * 0.5, null); }
+      if (!w.hit && Math.abs(w.r - d) < 1.4) { w.hit = true; if (p.y - gy(p.x, p.z) > 0.6) { if (F.active()) { word('JUMPED IT!', 'mint'); mayhem('dodge'); } } else F.hurt(m.atk * 0.5, null); }
       if (w.r > 45) { W.scene.remove(w.mesh); m.rings = m.rings.filter(r => r.mesh !== w.mesh); m.wave = null; }
     }
     m.obj.position.x = m.x; m.obj.position.z = m.z;
@@ -1200,8 +1231,8 @@ function attach(G, api) {
       if (m.dead || m.def.fly) continue;
       const top = m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1);
       if (Math.hypot(m.x - x, m.z - z) < m.r + 0.35 && y < top + 0.7 && y > top - 0.9) {
-        F.hitMonster(m, { dmg: 1.4 * lvlMul(), type: 'stomp', knock: 2, stun: 1.8, word: pick(['STOMP!', 'BOING!', 'HEADBONK!']), puff: '⭐' }, { x: 0, z: 1 });
-        api.bump('stomps'); mayhem('bounce');
+        F.ifPlaying(() => F.hitMonster(m, { dmg: 1.4 * lvlMul(), type: 'stomp', knock: 2, stun: 1.8, word: pick(['STOMP!', 'BOING!', 'HEADBONK!']), puff: '⭐' }, { x: 0, z: 1 }));   // dropped on it by the hurricane, hands off: not your stomp
+        if (F.active()) api.bump('stomps'); mayhem('bounce');
         return 13;
       }
     }

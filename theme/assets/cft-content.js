@@ -2236,6 +2236,16 @@ D.TUNE = {
     packMin: 3, packMax: 6,       // figments besides the captain (more with your level)
     captainHp: 7, captainAtk: 1.5, leash: 26,
   },
+  credit: {                       // cft-fun.js F.mine / F.active (toxic round 1): mayhem, streaks, praise, coins and XP are for what YOU did
+    secs: 6,                      // a figment you hit, or a fire / falling building you started, is yours this many seconds
+    idle: 5,                      // hands off the controls this long: no more mayhem points, and the rank drains...
+    fall: 1.1,                    // ...by this share per second (1.1 = two thirds gone every second)
+  },
+  start: {                        // the first five minutes (cft-camp.js, cft-story.js, cft-ui.js; toxic round 1)
+    formAfter: 9,                 // seconds you can walk around before Dream Form 1-B
+    keysSecs: 45,                 // the five-keys card goes away after this (or once you used them all)
+    keyGuard: 0.4,                // seconds after a dialog in which E / Enter / Space don't start the next thing
+  },
   smash: {                        // cft-world.js / cft-fun.js
     hp: { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 },   // hits (x weapon) to break
     weaponMul: 2.2,               // how hard a swing hits things (x weapon damage)
