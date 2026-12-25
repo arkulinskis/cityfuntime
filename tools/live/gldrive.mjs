@@ -1,6 +1,7 @@
 // Like drive.mjs, but Chrome renders WebGL in software (SwiftShader), so the 3D game draws in tests and screenshots.
 // node tools/live/drive.mjs <url> <steps.json> <outdir>   (outdir gets log.txt, screenshots and a fresh Chrome profile)
-// steps: [{wait: ms} | {eval: "js"} | {profile: "js"} (an eval with a CPU profile: where the time goes) | {shot: "name", full: true} | {waitFor: "js expr", timeout: ms}]
+// steps: [{wait: ms} | {eval: "js"} | {profile: "js"} (an eval with a CPU profile: where the time goes) | {shot: "name", full: true} | {waitFor: "js expr", timeout: ms}
+//         | {size: [w, h, devicePixelRatio]} (the window from now on) | {click: "js expr -> [x, y]"} (a real mouse click there)]
 // env CFT_GPU=1 draws on the real graphics card instead (much faster; frame rates mean something).
 // env WINDOW="390,844" sets the window size (default 1280,1000); SCALE=2 takes full-page shots at 2x pixels.
 import { spawn } from 'node:child_process';
@@ -57,6 +58,8 @@ try {
   for (const st of steps) {
     if (st.cpu) await send('Emulation.setCPUThrottlingRate', { rate: st.cpu });
     if (st.wait) await sleep(st.wait);
+    if (st.size) await send('Emulation.setDeviceMetricsOverride', { width: st.size[0], height: st.size[1], deviceScaleFactor: st.size[2] || 1, mobile: false });
+    if (st.click) { const at = await evaluate(st.click); if (!Array.isArray(at)) say('[eval] ' + JSON.stringify(['FAIL nothing to click: ' + at])); else for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 }); }
     if (st.waitFor) {
       const end = Date.now() + (st.timeout || 15000); let ok = false;
       while (Date.now() < end) { if (await evaluate(`!!(${st.waitFor})`) === true) { ok = true; break; } await sleep(300); }

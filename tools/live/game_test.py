@@ -13,6 +13,8 @@
     python -I tools/live/game_test.py --moves [OUTDIR]    only movestest.js (dodge, every attack pattern, turns, the middle-mouse wheel, both hands while focusing, half XP, reachable givers)
     python -I tools/live/game_test.py --gfxset [OUTDIR]   only gfxsettest.js (the graphics button and panel, every preset live, auto, phone settings, pooled objects)
     python -I tools/live/game_test.py --gfxsetshots [OUTDIR] no tests: the graphics panel and the same street on every preset (WINDOW=390,844 = phone size)
+    python -I tools/live/game_test.py --scale [OUTDIR]    only scaletest.js at laptop, 1080p, 1440p, 4K and phone sizes (interface scale, nothing outside the window, sharp maps, a real click on the full map, an on-screen pointer, Interface size)
+    python -I tools/live/game_test.py --scaleshots [OUTDIR] no tests: the HUD, phone, settings, a choice, wardrobe, map, wheel, level-up, scene cards and start screen at those sizes (SIZES="1920x1080,390x844" = only these)
     python -I tools/live/game_test.py --strike [OUTDIR]   only striketest.js (your attack chains, the buffered press, dodge cancel, ribbon + sparks, openers, shooting + casting poses, both bodies)
     python -I tools/live/game_test.py --strikeshots [OUTDIR] no tests: filmstrips of the attack chains (fists, one-handed, two-handed, poking, openers, casting)
     python -I tools/live/game_test.py --fightshots [OUTDIR] no tests: attack shapes, side jump, low roll, the wheel, focusing, the opening (quiet minute, hurricane)
@@ -543,7 +545,47 @@ def cine_at(name, cond, settle=2500):
     return [{"waitFor": cond, "timeout": 30000}, {"wait": settle}, {"shot": name}]
 
 
+# Big screens (2026-12-24): the same game in windows of many sizes. SCALETEST = scaletest.js at each one, SCALESHOTS = pictures.
+SIZES = [(1366, 768, 1), (1920, 950, 1), (2560, 1300, 1), (2560, 1300, 1.5), (3840, 2020, 1), (390, 844, 2), (844, 390, 2)]
+
+
+def sized(w, h, dpr=1):
+    return [{"size": [w - 40, h, dpr]}, {"wait": 100}, {"size": [w, h, dpr]}, {"wait": 700}]   # two steps: a change of devicePixelRatio alone is no resize
+
+
+SCALETEST = [{"eval": (HERE / "scaletest.js").read_text(encoding="utf-8")}]
+for _w, _h, _d in SIZES:
+    SCALETEST += sized(_w, _h, _d) + [{"eval": "window.__scaleTest.layout()"}, {"eval": "window.__scaleTest.mapOpen()"}, {"wait": 500}, {"click": "window.__scaleTest.mapSpot()"}, {"wait": 200}, {"eval": "window.__scaleTest.mapCheck()"}]
+SCALETEST += sized(3840, 2020) + [{"eval": "window.__scaleTest.sharp()"}] + sized(1920, 950) + [{"eval": "window.__scaleTest.sizes()"}] + sized(1280, 800)
+_only = [tuple(int(v) for v in q.split("x")) for q in __import__("os").environ.get("SIZES", "").split(",") if q]
+SHOTSIZES = [(s + (1,))[:3] for s in _only] or [(1366, 768, 1), (1920, 1080, 1), (2560, 1440, 1), (3840, 2160, 1), (390, 844, 1), (844, 390, 1)]
+
+
+def scale_scenes(size):
+    n = "%dx%d-" % size[:2]
+    ui = lambda name, js, wait=900: [{"eval": "(() => { const G = window.__cft, W = G.W, U = G.ui, s = G.save, A = G.aim; window.CFT_TEST = { calm: true }; if (A) A.wheel(false, true); if (G.cine && G.cine.on && G.cine.on()) G.cine.skip(); U.closeAll(); U.clearBanners(); G.rt.busy = false; " + js + " return 'ok'; })()"}, {"wait": wait}, {"shot": n + name}]
+    return (sized(*size) + ui("a-hud", "s.clock = 14; U.feed('🥯', 'Bagel eaten'); U.toast('Made the city a little lighter.');")
+            + ui("b-phone", "U.phone();") + ui("c-settings", "U.phone('settings'); const b = document.querySelector('[data-pbody]'); b.scrollTop = 420;")
+            + ui("d-choice", "U.choose({ who: 'max', text: 'So, are you in?', opts: [{ t: '✅ Let us do it', v: 1 }, { t: 'Maybe later', v: 2 }, { t: '👋 Bye', v: 3 }] });")
+            + ui("e-wardrobe", "U.wardrobe('hat');", 1600) + ui("f-map", "U.fullMap();", 1500)
+            + ui("g-wheel", "for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_mustard', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.wheel(true);", 400)
+            + ui("h-level", "U.banner('⭐ Level 12!', 'You feel taller. +1 talent point.', 'level'); G.hero.word('UNREAL!', 'violet', 'Combo of nine', true);", 450)
+            + ui("i-graphics", "U.gfxPanel();"))
+
+
+# START's own form is filled in after the picture of it
+SCALESHOTS = [START[0]]
+for _s in SHOTSIZES:
+    SCALESHOTS += sized(*_s) + [{"shot": "%dx%d-0-start" % _s[:2]}]
+SCALESHOTS += START[1:]
+for _s in SHOTSIZES:
+    SCALESHOTS += scale_scenes(_s)
+
+
 SUB_ON = "(() => { const s = document.querySelector('[data-csub]'); return s && !s.hidden; })()"
+for _s in SHOTSIZES:
+    _n = "%dx%d-" % _s[:2]
+    SCALESHOTS += sized(*_s) + scene("x", CINE_PRE + CINE_PLAY % ", chapter: CFT_DATA.CHAPTERS[0]", 2, 200)[:-1] + cine_at(_n + "j-card", "document.querySelector('.cft-cine-card.chapter.in')", 1500) + [NEXT, {"wait": 700}, NEXT] + cine_at(_n + "k-scene", SUB_ON, 1500)
 CINESHOTS = (
     scene("c0-setup", CINE_PRE + CINE_PLAY % ", chapter: CFT_DATA.CHAPTERS[0]", 2, 200)[:-1]
     + cine_at("c1-chapter-card", "document.querySelector('.cft-cine-card.chapter.in')")
@@ -613,6 +655,8 @@ elif "--gfxsetshots" in flags:
     for _p in ("gorgeous", "pretty", "smooth", "potato"):
         steps += [{"eval": "(() => { const G = window.__cft; G.ui.closeAll(); G.setGfx({ preset: '%s', sw: {} }); return JSON.stringify(G.W.perf()); })()" % _p}, {"wait": 2500}, {"shot": "gs-" + _p}]
     steps += [{"eval": _go % 21.5}, {"wait": 1500}, {"shot": "gs-potato-night"}, {"eval": "(() => { const G = window.__cft; G.setGfx({ preset: 'smooth', sw: {} }); return 1; })()"}, {"wait": 2000}, {"shot": "gs-smooth-night"}, {"eval": "(() => { const G = window.__cft; G.setGfx({ preset: 'gorgeous', sw: {} }); G.ui.gfxPanel(); return 1; })()"}, {"wait": 1500}, {"shot": "gs-panel"}]
+elif "--scaleshots" in flags:
+    steps = SCALESHOTS
 elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
 elif "--strikeshots" in flags:
@@ -675,6 +719,8 @@ else:
         steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
     elif "--gfxset" in flags:
         steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
+    elif "--scale" in flags:
+        steps += SCALETEST
     elif "--strike" in flags:
         steps += script("striketest.js", "__strikeDone", "__strikeOut", 600000)
     elif "--moves" in flags:
@@ -706,6 +752,7 @@ else:
             steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
             steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
             steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
+            steps += SCALETEST
             steps += script("balancetest.js", "__balDone", "__balOut", 600000)
             steps += script("colortest.js", "__colDone", "__colOut", 600000)
     steps += [{"wait": 1500}, {"shot": "after"}]
@@ -726,13 +773,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

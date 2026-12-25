@@ -2468,7 +2468,7 @@ function mount(root, opts) {
     W = G.W = window.CFTWorld.create({ canvas: U.canvas, quality: q, tune: D.TUNE });
     W.onSlow = (lv, n) => { if (n === 1 && !rt.gfxTold) { rt.gfxTold = true; U.gfxNudge(); } };
     W.setGfx(qs && qs !== 'low' ? { preset: GFX_OLD[qs] || qs } : gx);
-    W.touchUI.joy = U.joy; W.touchUI.knob = U.knob;
+    W.touchUI.joy = U.joy; W.touchUI.knob = U.knob; W.uiK = U.k;
     W.feet = G.sfx.feet;   // footsteps, jumps, landings (cft-world updatePlayer calls it)
     // made-up shops in real buildings (the same building always gets the same shop) and the signs on every place
     const mixTotal = D.SHOP_MIX.reduce((a, m) => a + m[1], 0);

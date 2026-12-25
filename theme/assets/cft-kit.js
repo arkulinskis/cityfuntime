@@ -75,6 +75,23 @@
       archive: function (keys) { return CFT.api('tile_archive', [keys], true); },
       backup: function (key) { return CFT.api('tile_backup', [key], true); }
     },
+    // How much bigger everything is drawn on a big screen (2026-12-24): 1 up to a laptop's window (1536 x 820), then in step
+    // with the window, so 1080p, 1440p and 4K keep the same proportions. size = the player's "Interface size" (Settings).
+    // Phones and small windows: always exactly 1. Zooming in with the browser still makes things bigger: z takes the
+    // browser's zoom out of the window size. Never so big that less than 1024 x 560 is left to lay things out in.
+    fit: function (w, h, size, z) {
+      if (w <= 1000 || h <= 560 || !(window.CSS && CSS.supports && CSS.supports('zoom', '2'))) return 1;
+      var auto = function (z) { return Math.max(1, Math.min(3, w * z / 1536, h * z / 820)); };
+      var base = auto(1), k = auto(z || 1) * (size || 1);
+      if (k > base) k = Math.max(base, Math.min(k, w / 1024, h / 560));
+      return Math.abs(k - 1) < 0.02 ? 1 : Math.round(k * 1000) / 1000;
+    },
+    // The browser's own zoom (Ctrl +), 1 when unknown. Only the usual steps count: a docked side panel also makes the page narrower.
+    browserZoom: function () {
+      var z = window.outerWidth / Math.max(1, window.innerWidth), steps = [1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+      for (var i = 0; i < steps.length; i++) if (z >= steps[i] - 0.004 && z < steps[i] + 0.02) return steps[i];
+      return 1;
+    },
     data: function () { return chain(DATA); },
     // The published balance values (Admin > Balance): {path: number}. Never blocks the game: no answer = the defaults.
     balance: function () {
@@ -211,6 +228,11 @@
       return ctl;
     }
   };
+
+  // The Anvil pages and dialogs grow with the window too (--pg in app.css); the game does its own (cft-ui.js U.fit).
+  function fitPages() { document.documentElement.style.setProperty('--pg', CFT.fit(window.innerWidth, window.innerHeight, 1, CFT.browserZoom())); }
+  fitPages();
+  window.addEventListener('resize', fitPages);
 
   // ------------------------------------------------------------------ plain JSON views for the Forms pages
   // GTA-style disclosure (2026-11-17): a locked mission is only named when everything it needs is done or under way

@@ -161,7 +161,7 @@ after.png.
 
 | Flag | Script (done flag / results) | Exercises |
 |---|---|---|
-| (none) | all 14, in this order: `gametest.js`, `funtest.js`, `rpgtest.js`, `combattest.js`, `herotest.js`, `borotest.js`, `chaostest.js`, `camptest.js`, `wildtest.js`, `aimtest.js`, `stunttest.js`, `cinetest.js`, `balancetest.js`, `colortest.js` | everything below (FIX_INDEX.md still describes the full run as five scripts; it is fourteen) |
+| (none) | all of these, in this order: `gametest.js`, `funtest.js`, `rpgtest.js`, `combattest.js`, `herotest.js`, `borotest.js`, `chaostest.js`, `camptest.js`, `wildtest.js`, `aimtest.js`, `stunttest.js`, `cinetest.js`, `scaletest.js`, `balancetest.js`, `colortest.js` | everything below (FIX_INDEX.md still describes the full run as five scripts; it is fourteen) |
 | `--fun` | `funtest.js` (`__funDone` / `__funOut`) | made-up shops + signs, traffic lights, street furniture, crowds, speed + double jump, monsters + weapons, jokes, flirting, sweethearts, street folk + the crown, pranks + chases, rival shopkeepers, peels, trampolines, street events, new missions, phone app |
 | `--combat` | `combattest.js` (`__cmbDone` / `__cmbOut`) | 15 monster types, levels, champions, health/armour, healing, foe bar, blacking out, metro guardians, loot gear on you |
 | `--rpg` | `rpgtest.js` (`__rpgDone` / `__rpgOut`) | loot + rarity, charms, pity timer, talents, rested XP, discovery + chests, reputation, achievements + titles, rares, reward choices |
@@ -174,6 +174,7 @@ after.png.
 | `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
 | `--stunt` | `stunttest.js` (`__stuntDone` / `__stuntOut`) | courses popping up in a car, boost, ramps, ring of fire, flips, rolls, wipeout, hop, fire alley, Stunts app |
 | `--cine` | `cinetest.js` (`__cineDone` / `__cineOut`) | every mission line voiced, intro as a scene, chapter + title cards, subtitles, skip, phone calls, MISSION COMPLETE, the setting |
+| `--scale` | `scaletest.js` (`window.__scaleTest`, called at each window size by the driver's `size` and `click` steps) | interface scale at laptop, 1080p, 1440p, 4K and phone sizes, nothing outside the window, sharp maps, a real click on the full map, an on-screen pointer, Interface size, the 4K pixel limit |
 | `--balance` | `balancetest.js` (`__balDone` / `__balOut`) | slot 5 shooter belt + wheel, shooters in town, bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, daylight |
 | `--color` | `colortest.js` (`__colDone` / `__colOut`) | 2 km colour blocks (rendered grey vs colour), three layers, BLOCK RESTORED, chip + phone app, name plates, looking up, weapon numbers, raised reach arc |
 

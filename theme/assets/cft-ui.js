@@ -105,6 +105,32 @@ function create(G, root) {
   if (matchMedia('(pointer: coarse)').matches) shell.classList.add('touch');
   const save = () => G.save;
 
+  // ------------------------------------------------------------------ big screens (2026-12-24)
+  // The user: "make the menu's and levels scale to 1080p and 1440p screens, as well as 4k". U.k = how much bigger everything
+  // in .cft is drawn (CSS zoom through --ui; the 3D canvas isn't): window size x Settings > Interface size, 1 on phones.
+  // Code that puts things on screen works in interface pixels: W.project gives them, U.rect(el) and U.pt(event) turn the
+  // page's pixels into them; a canvas in the interface needs U.k x devicePixelRatio backing pixels per interface pixel.
+  const UI_SIZES = { s: 0.88, m: 1, l: 1.15, xl: 1.3 }, UI_NAMES = { s: 'Small', m: 'Normal', l: 'Large', xl: 'Extra large' };
+  const CFTK = window.CFT && window.CFT.fit ? window.CFT : { fit: () => 1, browserZoom: () => 1 };
+  U.k = 1;
+  let rectK = 1;   // what getBoundingClientRect is off by: U.k, but 1 in older browsers, which already leave the zoom out
+  U.fit = function () {
+    const w = innerWidth, h = innerHeight, s = save();
+    const k = U.k = CFTK.fit(w, h, UI_SIZES[s && s.settings.uiSize] || 1, CFTK.browserZoom());
+    shell.style.setProperty('--ui', k);
+    for (const n of [720, 760, 780, 900]) shell.classList.toggle('eh' + n, h / k <= n);
+    for (const n of [721, 1180]) shell.classList.toggle('ew' + n, w / k >= n);
+    const a = shell.getBoundingClientRect().width, b = root.getBoundingClientRect().width;
+    rectK = a && b ? k * a / b : k;
+    if (G.W) G.W.uiK = k;
+    return k;
+  };
+  U.rect = el => { const r = el.getBoundingClientRect(), q = 1 / rectK; return { left: r.left * q, top: r.top * q, right: r.right * q, bottom: r.bottom * q, width: r.width * q, height: r.height * q }; };
+  U.pt = e => ({ x: e.clientX / U.k, y: e.clientY / U.k });
+  const pxK = () => U.k * Math.min(window.devicePixelRatio || 1, 2);   // backing pixels per interface pixel
+  U.fit();
+  window.addEventListener('resize', U.fit);   // first in line: the maps below measure after it
+
   // ------------------------------------------------------------------ overlays
   const stack = [];
   U.isOpen = () => stack.length > 0;
@@ -144,8 +170,9 @@ function create(G, root) {
     const box = ghostRoot();
     const g = el.cloneNode(true);
     g.className = el.className.replace(/\bcft-ov\b/, 'cft-leaving'); g.inert = true; g.removeAttribute('id');
-    box.appendChild(g);
-    setTimeout(() => g.remove(), 170);
+    const w = document.createElement('div'); w.style.display = 'contents';   // the size classes (U.fit) don't reach into the shadow root
+    w.className = [...shell.classList].filter(c => /^e[hw]\d/.test(c)).join(' '); w.appendChild(g); box.appendChild(w);
+    setTimeout(() => w.remove(), 170);
   }
   // for cft-cine.js: its own overlay (pauses the game like any dialog), "is it on top?", and the HUD fading out
   U.overlay = overlay;
@@ -296,13 +323,13 @@ function create(G, root) {
     const cv = $('[data-confetti]');
     cv.width = innerWidth; cv.height = innerHeight;
     const cols = ['#6b4eff', '#ffc21f', '#ff5c8a', '#20c997', '#3b82f6', '#ff8a3d'];
-    for (let i = 0; i < 140; i++) conf.push({ x: innerWidth / 2 + (Math.random() - 0.5) * 200, y: innerHeight * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6, c: cols[i % cols.length], s: 5 + Math.random() * 6, t: 0 });
+    for (let i = 0; i < 140; i++) conf.push({ x: innerWidth / U.k / 2 + (Math.random() - 0.5) * 200, y: innerHeight / U.k * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6, c: cols[i % cols.length], s: 5 + Math.random() * 6, t: 0 });
     if (conf.length === 140) requestAnimationFrame(confStep);
   };
   function confStep() {
     const cv = $('[data-confetti]'); if (!cv) return;
     const g = cv.getContext('2d');
-    g.clearRect(0, 0, cv.width, cv.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.scale(U.k, U.k);
     conf = conf.filter(p => p.t < 3.2);
     for (const p of conf) { p.t += 0.016; p.x += p.vx; p.y += p.vy; p.vy += 0.45; p.vx *= 0.99; p.r += 0.2; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); }
     if (conf.length) requestAnimationFrame(confStep); else g.clearRect(0, 0, cv.width, cv.height);
@@ -857,7 +884,7 @@ function create(G, root) {
       if (e.target.closest('[data-aback]')) { clearTimeout(revT); revN++; back(); return; }
       const map = e.target.closest('[data-amap]');
       if (map && map._view && !e.target.closest('a,button')) {
-        const rc = map.getBoundingClientRect(), v = map._view, gx = v.x0 + (e.clientX - rc.left), gy = v.y0 + (e.clientY - rc.top);
+        const rc = U.rect(map), pt = U.pt(e), v = map._view, gx = v.x0 + (pt.x - rc.left), gy = v.y0 + (pt.y - rc.top);
         const lon = gx / (v.n * 256) * 360 - 180, m = Math.PI - 2 * Math.PI * gy / (v.n * 256);
         moveTo(180 / Math.PI * Math.atan(Math.sinh(m)), lon, 'pinned');
       }
@@ -871,12 +898,12 @@ function create(G, root) {
   const last = {};
   let mmRadius = 150, hudT = 0, mmT = 0;
   const mm = $('[data-mm]');
-  let mmGeo = { R: 0, solid: [] };   // the round map in CSS px and its two buttons, for the mission badges on its rim
+  let mmGeo = { R: 0, solid: [] };   // the round map in interface px and its two buttons, for the mission badges on its rim
   function sizeMinimap() {
-    const r = mm.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = U.rect(mm), dpr = pxK();
     mm.width = Math.max(1, Math.round(r.width * dpr)); mm.height = Math.max(1, Math.round(r.height * dpr));
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    mmGeo = { R: r.width / 2, solid: ['[data-mmz]', '[data-mms]'].map(q => { const b = $(q).getBoundingClientRect(); return [b.left + b.width / 2 - cx, b.top + b.height / 2 - cy, b.width / 2]; }).filter(b => b[2] > 0) };
+    mmGeo = { R: r.width / 2, solid: ['[data-mmz]', '[data-mms]'].map(q => { const b = U.rect($(q)); return [b.left + b.width / 2 - cx, b.top + b.height / 2 - cy, b.width / 2]; }).filter(b => b[2] > 0) };
   }
   window.addEventListener('resize', sizeMinimap);
   const fmtClock = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
@@ -1222,7 +1249,7 @@ function create(G, root) {
   function drawBigMap() {
     const cv = phoneOv && phoneOv.el.querySelector('[data-bigmap]');
     if (!cv) return;
-    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = U.rect(cv), dpr = pxK();
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const d = bigMapData(), p = G.W.player.pos;
     G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects });
@@ -1248,11 +1275,11 @@ function create(G, root) {
       'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); G.dirty(); } });
     const cv = ov.el.querySelector('canvas'), tip = ov.el.querySelector('[data-fm-tip]');
     function draw() {
-      const r = cv.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+      const r = U.rect(cv), k = pxK();
       cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
       const d = bigMapData(true), m = G.marks();
       G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects });
-      const top = ov.el.querySelector('.cft-fm-top').getBoundingClientRect(), tk = ov.el.querySelector('[data-fm-tasks]').getBoundingClientRect(), hw = r.width / 2, hh = r.height / 2;
+      const top = U.rect(ov.el.querySelector('.cft-fm-top')), tk = U.rect(ov.el.querySelector('[data-fm-tasks]')), hw = r.width / 2, hh = r.height / 2;
       const x0 = -hw + 24, x1 = hw - 78, y0 = top.bottom - r.top - hh + 26, y1 = hh - 34, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, px = tk.right - r.left - hw + 26, py = tk.top - r.top - hh - 32;
       placeBadges(ov.el.querySelector('[data-fm-badges]'), missionMarks(), { tag: 'button', r: 15, gap: 22, dist: true, stem: 9,
         project: (x, z) => [(x - c.x) * fmScale, (z - c.z) * fmScale], inside: (x, y) => x > x0 && x < x1 && y > y0 + 12 && y < y1 && !(x < px && y > py),
@@ -1299,7 +1326,7 @@ function create(G, root) {
     });
     const changed = () => { G.rt.goalDirty = true; G.dirty(); draw(); };
     function tap(sx, sy) {
-      const r = cv.getBoundingClientRect(), m = G.marks();
+      const r = U.rect(cv), m = G.marks();
       const wx = c.x + (sx - r.width / 2) / fmScale, wz = c.z + (sy - r.height / 2) / fmScale;
       let hit = -1, hd = 22;
       m.list.forEach((mk, i) => { const q = G.xz(mk), d = Math.hypot((q.x - wx) * fmScale, (q.z - wz) * fmScale); if (d < hd) { hd = d; hit = i; } });
@@ -1313,14 +1340,14 @@ function create(G, root) {
       changed();
     }
     let down = null;
-    cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointerdown', e => { down = Object.assign(U.pt(e), { moved: false }); cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', e => {
       if (!down) return;
-      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      const pt = U.pt(e), dx = pt.x - down.x, dy = pt.y - down.y;
       if (!down.moved && Math.hypot(dx, dy) < 6) return;
-      down.moved = true; c.x -= dx / fmScale; c.z -= dy / fmScale; down.x = e.clientX; down.y = e.clientY; draw();
+      down.moved = true; c.x -= dx / fmScale; c.z -= dy / fmScale; down.x = pt.x; down.y = pt.y; draw();
     });
-    cv.addEventListener('pointerup', e => { if (down && !down.moved) { const r = cv.getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top); } down = null; });
+    cv.addEventListener('pointerup', e => { if (down && !down.moved) { const r = U.rect(cv), pt = U.pt(e); tap(pt.x - r.left, pt.y - r.top); } down = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); fmScale = Math.max(0.12, Math.min(3, fmScale * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); draw(); }, { passive: false });
     ov.el.querySelector('.cft-fm-btns').addEventListener('click', e => {
       const b = e.target.closest('[data-fm]'); if (!b) return;
@@ -1601,6 +1628,7 @@ function create(G, root) {
       '<div class="cft-row"><span>Compliments and hype</span><div class="cft-chips">' + [['max', 'Max'], ['some', 'Some'], ['off', 'Off']].map(q => '<button type="button" class="cft-chipb ' + ((st.hype || 'max') === q[0] ? 'on' : '') + '" data-act="hype" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
       '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + GFX_NAMES.map(q => '<button type="button" class="cft-chipb ' + (G.gfxOf().preset === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + ' ' + q[2] + '</button>').join('') + '<button type="button" class="cft-chipb" data-act="gfxmore">More…</button></div></div>' +
       '<div class="cft-row"><span>Streets</span><div class="cft-chips">' + [['auto', 'Weather'], ['wet', 'Wet'], ['dry', 'Dry']].map(q => '<button type="button" class="cft-chipb ' + ((st.wet || 'auto') === q[0] ? 'on' : '') + '" data-act="wet" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
+      (innerWidth <= 1000 || innerHeight <= 560 ? '' : '<div class="cft-row"><span>Interface size</span><div class="cft-chips">' + Object.keys(UI_SIZES).map(q => '<button type="button" class="cft-chipb ' + ((st.uiSize || 'm') === q ? 'on' : '') + '" data-act="uisize" data-id="' + q + '">' + UI_NAMES[q] + '</button>').join('') + '</div></div>') +
       '<div class="cft-row"><span>Map size (N)</span><div class="cft-chips">' + MAP_SIZES.map(q => '<button type="button" class="cft-chipb ' + ((st.mapSize || 'm') === q ? 'on' : '') + '" data-act="mapsize" data-id="' + q + '">' + MAP_NAMES[q] + '</button>').join('') + '</div></div>' +
       '<p class="muted small">Graphics change at once. Auto starts pretty and steps down only when the game slows. Smooth suits laptops without a graphics card, Potato is for when speed is all that matters. The ✨ button by the map (or O) opens the same choices with a live frame rate.</p></div>' +
       '<div class="cft-sec"><h4>Home address</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>' +
@@ -1658,6 +1686,7 @@ function create(G, root) {
       case 'quality': G.setGfx({ preset: id, sw: {} }); U.refreshPhone(); break;
       case 'gfxmore': if (phoneOv) phoneOv.close(); U.gfxPanel(); break;
       case 'wet': s.settings.wet = id; G.dirty(); U.refreshPhone(); break;
+      case 'uisize': s.settings.uiSize = id; U.fit(); sizeMinimap(); G.dirty(); U.refreshPhone(); break;
       case 'hype': s.settings.hype = id; G.dirty(); U.refreshPhone(); break;
       case 'reset': if (await U.confirm('Start a brand-new life? Your money, missions, home and everything else will be gone for good.', 'Yes, start over')) G.reset(); break;
       case 'help': phoneOv.close(); U.help(); break;
@@ -1769,7 +1798,7 @@ function create(G, root) {
   };
 
   U.init = function () { sizeMinimap(); setTimeout(() => U.onReady && U.onReady(), 0); };
-  U.applySettings = function () { const s = save(); if (s && s.settings.mapSize) { $('[data-mmwrap]').dataset.size = s.settings.mapSize; requestAnimationFrame(sizeMinimap); } };
+  U.applySettings = function () { const s = save(); U.fit(); if (s && s.settings.mapSize) $('[data-mmwrap]').dataset.size = s.settings.mapSize; requestAnimationFrame(sizeMinimap); };
   U.destroy = function () {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp);
@@ -1777,6 +1806,7 @@ function create(G, root) {
     window.removeEventListener('blur', unaim);
     window.removeEventListener('mouseup', onMouseUp);
     window.removeEventListener('resize', sizeMinimap);
+    window.removeEventListener('resize', U.fit);
     U.closeAll();
     root.innerHTML = '';
   };

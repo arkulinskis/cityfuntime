@@ -88,6 +88,9 @@ Inside `.cft-layer`, later overlays stack above earlier ones by DOM order (no z-
 
 ## 6. How to change styles safely
 
+Big screens: `.cft` is zoomed by `--ui`, `.ui-shell` and the Anvil dialogs by `--pg`. In `.cft-*` rules write `calc(40 * var(--vw))`, never `40vw`
+(rules: `modules/cft-ui.md`, "Big screens"). In page rules divide `vh` by `var(--pg)`.
+
 1. Find the block: `grep -n "/\* =====" theme/assets/app.css`, or search the class used in the JS (`grep -n "cft-wslot" theme/assets/*.js`).
 2. Edit; keep LF line endings.
 3. `python tools/assets.py` (new hash), `python tools/check.py` (design check note).
