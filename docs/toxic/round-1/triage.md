@@ -22,3 +22,10 @@ Kyle complains, Claude decides. The owner's rules outrank Kyle.
 | K15 wrong tips | **do** | | 5 |
 
 Not to be touched (Kyle liked it): cars, climbing and roof jumps, the look of the street, hit feedback, building, frame rate.
+
+## Changed afterwards (2026-12-25, the owner)
+
+"Keep improving the toxic-round branch with all his comments": this branch is an experiment to compare with master
+(95be096), so everything Kyle asks for is built here, also where it goes against an older rule. From round 1 that adds, in round 2:
+
+- K7: keep one thing from the dream (a weapon or cosmetic, by rank) and a hurricane of about 90 seconds instead of three minutes.
