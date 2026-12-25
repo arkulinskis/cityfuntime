@@ -610,6 +610,9 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-opt.right { background: #c9f7df; } .cft-opt.wrong { background: #ffd6dd; }
 .cft-face { width: 64px; height: 64px; flex: none; border-radius: 50%; background: #ffc21f; border: 3px solid #1f1a3d; display: grid; place-items: center; font-size: 2.1rem; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .cft-face.big { width: 72px; height: 72px; }
+.cft-fimg { display: inline-block; width: 1.5em; height: 1.5em; border-radius: 50%; object-fit: cover; background: #ffc21f; vertical-align: middle; }   /* a head shot (cft-game.js G.face) in place of an emoji */
+.cft-face > .cft-fimg, .cft-cine-ring b > .cft-fimg { width: 100%; height: 100%; } .cft-face, .cft-cine-ring b { overflow: hidden; } .cft-li > span > .cft-fimg, .cft-q-h .cft-fimg { width: 36px; height: 36px; } .cft-cine-who .cft-fimg { width: 26px; height: 26px; margin: -6px 2px -4px 0; }
+.cft-choose-head b small { display: block; font-size: .8rem; }
 .cft-dlg-wrap { display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: linear-gradient(transparent 50%, rgba(31,26,61,.35)); }
 .cft-dlg { position: relative; width: min(720px, 100%); background: #fff; border: 3px solid #1f1a3d; border-radius: 24px; box-shadow: 6px 6px 0 #1f1a3d; padding: 18px 20px; cursor: pointer; animation: cft-dlgin var(--dur-fast) var(--ease-out); margin-bottom: 8px; }
 @keyframes cft-dlgin { from { opacity: 0; transform: translateY(6px); } }   /* one line after the next: a short lift, no scale (2026-12-15) */
@@ -669,6 +672,13 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-start-form { background: #fff; border: 3px solid #1f1a3d; border-radius: 24px; box-shadow: 7px 7px 0 #1f1a3d; padding: 22px; }
 .cft-start-form h3 { font: 700 1.2rem var(--font-display); margin: 4px 0 10px; }
 .cft-start-form h3 + .muted { margin-top: -4px; }
+/* the picture of you: stays in view while you go through the choices */
+.cft-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.cft-me { position: sticky; top: 12px; width: 148px; height: 172px; background: #bfe6ff; border: 3px solid #1f1a3d; border-radius: 18px; overflow: hidden; }
+.cft-me svg { width: 100%; height: 100%; display: block; }
+.cft-me-cast { width: 100%; height: 100%; display: grid; place-items: center; background: #f3ead8; } .cft-me-cast i { width: 54px; height: 54px; transform: scale(2.5); background-repeat: no-repeat; }
+.cft-wilds { margin: 6px 0; } .cft-wilds summary { cursor: pointer; font-weight: 700; font-size: .85rem; padding: 6px 0; min-height: 32px; }
+@media (max-width: 720px) { .cft-who { gap: 10px; } .cft-me { width: 92px; height: 107px; top: 6px; } .cft-me-cast i { transform: scale(1.6); } }
 .cft-field { display: block; margin-bottom: 10px; } .cft-field span { display: block; font-weight: 700; font-size: .85rem; margin-bottom: 4px; }
 .cft-field input, .cft-search input { width: 100%; font: 700 1rem var(--font-body); padding: 11px 12px; border: 2.5px solid #1f1a3d; border-radius: 12px; background: #fff; color: #1f1a3d; }
 .cft-sw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }

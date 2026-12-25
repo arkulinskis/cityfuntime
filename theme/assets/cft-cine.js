@@ -281,7 +281,7 @@ C.attach = function (G) {
     if (id === 'kid') { const k = G.save.kids && G.save.kids[0]; return { n: k ? k.name : 'Kid', e: '🧒' }; }
     if (id === 'narrator') return { n: '', e: '🎬' };
     const c = D.CAST[id];
-    return c ? { n: c.n, e: c.e } : { n: '', e: '💬' };
+    return c ? { n: c.n, e: c.e, key: id } : { n: '', e: '💬' };
   }
   function buildOverlay() {
     const ov = U.overlay(
@@ -404,7 +404,7 @@ C.attach = function (G) {
         const ci = castInfo(o.who);
         card.hidden = false;
         card.className = 'cft-cine-card title';
-        card.innerHTML = '<small>' + esc(ch ? (ch.id === 10 ? 'Around the Block' : ch.id > 10 ? ch.e + ' ' + ch.n : 'Chapter ' + ch.id + ' · ' + ch.n) : 'Mission') + '</small><strong>' + esc(o.m.title) + '</strong><em>' + esc(ci.e + ' with ' + ci.n) + '</em>';
+        card.innerHTML = '<small>' + esc(ch ? (ch.id === 10 ? 'Around the Block' : ch.id > 10 ? ch.e + ' ' + ch.n : 'Chapter ' + ch.id + ' · ' + ch.n) : 'Mission') + '</small><strong>' + esc(o.m.title) + '</strong><em>' + G.face(ci.key, ci.e) + esc(' with ' + ci.n) + '</em>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('boom');
         setShot(main.fig ? 'two' : 'hero', main, 3.2);
@@ -429,13 +429,13 @@ C.attach = function (G) {
         else if (sp.id && sp.id !== 'everyone' && sp.id !== 'narrator') { // nobody here to look at: a phone call
           if (!sc.callOn) { sfx('ring'); call.hidden = false; setTimeout(() => call.classList.add('in'), 20); }
           sc.callOn = true; pose = 'phone';
-          $('[data-ccface]').textContent = ci.e; $('[data-ccname]').textContent = ci.n;
+          $('[data-ccface]').innerHTML = G.face(ci.key, ci.e); $('[data-ccname]').textContent = ci.n;
           setShot('hero', { fig: null }, dur + 0.6);
         } else { setShot(main.fig ? 'two' : 'hero', main, dur + 0.6); }
         firstLine = false;
         // subtitles, word by word
         sub.hidden = false;
-        who.textContent = ci.n ? ci.e + ' ' + ci.n : '';
+        who.innerHTML = ci.n ? G.face(ci.key, ci.e) + ' ' + esc(ci.n) : '';
         who.hidden = !ci.n;
         who.style.setProperty('--who', colorOf(sp.id));
         tx.innerHTML = text.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w : '<span>' + esc(w) + '</span>').join('');

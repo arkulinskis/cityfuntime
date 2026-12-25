@@ -514,3 +514,10 @@ parked car, ramp, peel, fire, MEGA, secret, antenna or Dex creature. `nearestOf(
 (another must be 40% closer), so the arrow doesn't jump. A new `count` key needs a case here, or the mission has no arrow.
 `G.wants(key)` = an active mission counts that key now; `K.allow` in cft-camp.js and `updateMonsters` in cft-fun.js use it, so a
 figment mission always has figments. `faceGiver` puts you `TALK_GAP` x CHAR_K in front of whoever you talk to.
+
+## Faces (2026-12-25, toxic round 2)
+
+`G.face(key, emoji)` gives the HTML for somebody's head on a card: a picture of the figure that stands in the street, taken once
+(`W.headShot`) and kept, or the emoji until it exists (`<bdi data-face>`, swapped in place). Key: a `D.CAST` id, `'me'`, or the name of a
+boss, sweetheart or street person. `updateFaces` takes one at a time: people within `D.TUNE.faces.near` m who have been on
+the street for a moment, then anybody a list asked for; never with figments closer than `calm` m.

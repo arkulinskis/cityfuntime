@@ -20,6 +20,72 @@ const DYE = ['#ff3d8b', '#ff4b3e', '#ff8a1f', '#ffd21f', '#4ade4a', '#22d3c5', '
 const dyeOn = c => c.dyeM != null ? c.dyeM : c.dye === -2 ? -2 : -1;   // no dye unless you ask for one
 const STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
 const toHex = n => '#' + ('000000' + (n >>> 0).toString(16)).slice(-6);
+const LONG = [1, 2, 3, 6];   // the styles that come with long hair
+const wilds = () => (window.CFTHair && window.CFTHair.STYLES) || [];   // cft-hair.js: look.wild = the index; no look.wild = the plain Style
+// the two hair rows, start screen and look editor alike: nine ordinary cuts, and the wild ones by name (one of them is on)
+const hairRows = (look, open) => '<div class="cft-sw cft-styles" data-styles><span>Style</span>' + STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (!(look.wild >= 0) && k === (look.style || 0) ? 'on' : '') + '" data-style="' + k + '">' + n + '</button>').join('') + '</div>' +
+  (wilds().length ? '<details class="cft-wilds"' + (open || look.wild >= 0 ? ' open' : '') + '><summary>🤪 Wild hair instead?</summary><div class="cft-sw cft-styles" data-wilds><span>Wild</span>' + wilds().map((n, k) => '<button type="button" class="cft-chipb ' + (k === look.wild ? 'on' : '') + '" data-wild="' + k + '">' + n + '</button>').join('') + '<button type="button" class="cft-chipb" data-wild="-2">🎲 Pick one for me</button></div></details>' : '');
+// a click in those rows -> true when the look changed
+function hairClick(e, root, look) {
+  const st = e.target.closest('[data-style]'), w = e.target.closest('[data-wild]');
+  if (!st && !w) return false;
+  if (st) { look.style = +st.dataset.style; delete look.wild; }
+  else look.wild = +w.dataset.wild >= 0 ? +w.dataset.wild : Math.random() * wilds().length | 0;
+  look.long = LONG.includes(look.style);
+  root.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', look.wild == null && +x.dataset.style === look.style));
+  root.querySelectorAll('[data-wild]').forEach(x => x.classList.toggle('on', +x.dataset.wild === look.wild));
+  return true;
+}
+// You, as a small drawing (the start screen has no 3D yet): the same choices the game reads, redrawn at every click.
+function bust(look) {
+  const C = v => typeof v === 'number' ? toHex(v) : v, mul = (h, k) => { const n = parseInt(C(h).slice(1), 16); return 'rgb(' + [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.min(255, Math.round(v * k))).join() + ')'; };
+  const skin = C(look.skin), H = C(look.hair), D = mul(look.hair, 0.72), L = mul(look.hair, 1.3), sh = C(look.shirt), sty = look.style || 0, wild = look.wild >= 0 ? look.wild : -1, slim = LONG.includes(sty) && !look.beard;
+  const P = (d, c, x) => '<path d="' + d + '" fill="' + c + '" ' + (x || '') + '/>', O = (x, y, rx, ry, c, q) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + c + '" ' + (q || '') + '/>', S = (d, c, w, q) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" ' + (q || '') + '/>';
+  const fan = (n, a0, a1, r0, r1, w, c, cy) => { let o = ''; for (let i = 0; i < n; i++) { const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180, x = Math.sin(a), y = -Math.cos(a), b = cy || 78, r = Array.isArray(r1) ? r1[i % r1.length] : r1; o += P('M' + (80 + x * r0 - y * w) + ' ' + (b + y * r0 + x * w) + 'L' + (80 + x * r) + ' ' + (b + y * r) + 'L' + (80 + x * r0 + y * w) + ' ' + (b + y * r0 - x * w) + 'z', c); } return o; };
+  const puff = (x, y, r, c, n) => { let o = O(x, y, r, r, c); for (let i = 0; i < (n || 10); i++) { const a = i / (n || 10) * 6.283; o += O(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, r * 0.3, r * 0.3, i % 2 ? c : D); } return o; };
+  const cap = P('M46 92C42 50 58 38 80 38S118 50 114 92C110 78 108 70 104 66C90 62 70 62 56 66C52 70 50 78 46 92z', H), tight = P('M47 88C45 54 60 41 80 41S115 54 113 88C109 70 100 58 80 58S51 70 47 88z', H), knot = (x, y, r) => O(x, y, r, r * 0.92, H) + S('M' + (x - r * 0.6) + ' ' + y + 'q' + r * 0.6 + ' ' + -r * 0.9 + ' ' + r * 1.2 + ' 0', D, 1.6);
+  const curtain = y => P('M42 84C36 40 58 34 80 34S124 40 118 84L122 ' + y + 'Q106 ' + (y + 7) + ' 100 ' + y + 'L60 ' + y + 'Q54 ' + (y + 7) + ' 38 ' + y + 'z', D);
+  const part = P('M44 100C38 46 60 36 80 36S122 46 116 100C114 74 104 60 82 54C62 60 48 74 44 100z', H), sides = P('M46 96C42 78 46 68 52 62Q53 78 50 98z', H) + P('M114 96C118 78 114 68 108 62Q107 78 110 98z', H);
+  const fringe = P('M48 78C50 50 64 42 80 42S110 50 112 78Q104 71 98 72Q90 69 82 72Q72 69 64 72Q56 71 48 78z', H);
+  let back = '', front = '';   // behind the head, in front of it
+  const plain = [
+    () => { front = cap + S('M58 62Q76 50 100 60', D, 1.8); },
+    () => { back = curtain(150); front = part; },
+    () => { back = knot(80, 30, 15); front = tight; },
+    () => { back = P('M100 46C146 48 136 100 126 134C120 112 116 92 102 72z', H) + O(110, 58, 5, 7, '#2b6cb0'); front = tight; },
+    () => { back = puff(80, 68, 38, H, 14); front = puff(62, 54, 11, H, 7) + puff(80, 49, 12, H, 7) + puff(98, 54, 11, H, 7); },
+    () => { back = fan(13, -78, 78, 30, [56, 50], 6, H); front = fan(7, -42, 42, 24, [50, 45], 6, H) + tight; },
+    () => { back = curtain(116); front = fringe + P('M46 70Q40 96 44 116L54 114Q50 92 54 74z', H) + P('M114 70Q120 96 116 116L106 114Q110 92 106 74z', H); },
+    () => { front = sides + S('M68 49Q74 46 79 48', '#ffffff', 3, 'opacity=".55"'); },
+    () => { front = cap + S('M98 43Q96 54 100 64', D, 2.2) + S('M94 46Q74 48 56 66M96 52Q80 54 66 64', D, 1.4); },
+  ], mad = [   // cft-hair STYLES, by index
+    () => { back = puff(80, 56, 50, H, 18) + S('M118 28L128 18M122 32L132 22', '#ff5c8a', 4); front = tight; },
+    () => { back = fan(9, -24, 24, 30, [84, 78], 7, H, 84); front = P('M70 60Q72 20 80 6Q88 20 90 60z', H) + S('M50 74Q56 58 66 50M110 74Q104 58 94 50', D, 2); },
+    () => { back = fan(15, -100, 100, 30, [74, 56], 9, H) + fan(8, -70, 70, 30, [60, 66], 6, L); front = tight; },
+    () => { back = O(80, 46, 40, 17, H) + O(80, 31, 30, 14, L) + O(80, 18, 19, 11, H) + P('M70 12Q82 -8 90 2Q84 6 88 14z', L); front = tight; },
+    () => { back = S('M58 50Q30 40 34 6M102 50Q130 40 126 6', H, 9) + S('M58 50Q30 40 34 6M102 50Q130 40 126 6', D, 2, 'stroke-dasharray="3 5"') + O(34, 6, 6, 6, '#ffd21f') + O(126, 6, 6, 6, '#ffd21f'); front = tight; },
+    () => { back = P('M46 74C36 40 66 30 74 2Q82 14 90 0C96 30 124 40 114 74z', H) + S('M62 50Q72 30 76 14M98 50Q90 30 86 14', L, 3); front = tight; },
+    () => { back = fan(9, -70, 70, 40, [66, 58], 5, H, 62) + S('M48 78Q38 100 44 118M112 78Q122 100 116 118', H, 9); front = tight + O(80, 40, 13, 5, '#22b8a6'); },
+    () => { back = P('M80 28C54 28 32 80 22 116Q50 126 60 112L100 112Q110 126 138 116C128 80 106 28 80 28z', H) + puff(34, 108, 10, H, 6) + puff(126, 108, 10, H, 6) + puff(44, 82, 9, H, 6) + puff(116, 82, 9, H, 6); front = tight; },
+    () => { back = P('M50 80C50 40 84 32 156 26Q136 38 150 44Q128 48 144 60Q120 62 114 84z', H) + S('M66 48Q100 38 140 32M78 54Q108 48 134 50', L, 2.4); front = tight; },
+    () => { back = puff(38, 74, 18, H, 9) + puff(122, 74, 18, H, 9); front = sides + S('M58 56Q80 40 102 54M62 60Q82 46 98 60', D, 1.4); },
+    () => { back = puff(46, 34, 16, H, 10) + puff(114, 34, 16, H, 10) + puff(80, 22, 18, H, 10); front = tight + O(56, 48, 6, 4, '#ff6fa8') + O(104, 48, 6, 4, '#ff6fa8') + O(80, 42, 7, 3.5, '#ff6fa8'); },
+    () => { back = fan(9, -85, 85, 26, 74, 9, H) + [-85, -64, -42, -21, 0, 21, 42, 64, 85].map(a => { const r = a * Math.PI / 180, x = 80 + Math.sin(r) * 64, y = 78 - Math.cos(r) * 64; return O(x, y, 8, 8, L) + O(x, y, 4, 4, D); }).join(''); front = tight; },
+    () => { back = P('M116 80C122 30 96 4 58 10C26 16 26 50 50 48C38 40 44 26 60 28C72 30 60 60 46 80z', H) + S('M108 60Q106 26 66 18', L, 3); front = tight; },
+    () => { back = P('M44 78C38 30 58 0 80 0S122 30 116 78z', H) + S('M50 54Q80 66 110 54M52 36Q80 48 108 36M58 20Q80 30 102 20', D, 2.4) + O(96, 34, 7, 8, '#2b1a10') + O(96, 36, 4, 4, '#ffd21f'); front = tight; },
+    () => { back = P('M52 40L56 12L70 24H90L104 12L108 40z', H) + O(80, 36, 27, 16, H) + S('M112 46Q134 40 128 16', H, 8) + S('M70 34q3 -4 6 0M84 34q3 -4 6 0', '#1a1518', 2) + O(80, 40, 2.6, 2, '#ef7f8d'); front = tight; },
+    () => { back = P('M46 70Q24 120 14 164H146Q136 120 114 70z', D) + S('M40 104Q32 136 30 160M120 104Q128 136 130 160', H, 4); front = cap; },
+    () => { front = P('M36 84C32 40 56 26 80 26S128 40 124 84Q120 90 112 86V72Q80 64 48 72V86Q40 90 36 84z', H) + S('M50 60Q78 40 112 58', L, 3) + S('M82 27Q86 8 74 6', H, 3); },
+    () => { back = S('M80 40V26Q80 16 90 14Q104 8 96 -4', H, 8) + S('M80 34V24Q82 15 91 13', D, 2, 'stroke-dasharray="3 4"') + knot(80, 36, 9); front = tight + O(80, 28, 6, 3.5, '#8b5cff'); },
+  ];
+  (wild < 0 ? plain[sty] || plain[0] : mad[wild] || plain[0])();
+  const w = slim ? 0.86 : 1, X = x => 80 + (x - 80) * w;
+  const body = P('M' + X(22) + ' 180Q' + X(24) + ' 142 ' + X(56) + ' 136Q80 150 ' + X(104) + ' 136Q' + X(136) + ' 142 ' + X(138) + ' 180z', sh) + S('M' + X(56) + ' 137Q80 152 ' + X(104) + ' 137', mul(look.shirt, 0.7), 3);
+  const eye = x => O(x, 88, 5.2, 4.2, '#fff') + O(x, 88, 2.8, 3.2, '#3a2a1c') + S('M' + (x - 5.5) + ' 85.5Q' + x + ' 81.5 ' + (x + 5.5) + ' 85.5', '#1d1510', slim ? 2.4 : 1.6) + S('M' + (x - 6.5) + ' 78.5Q' + x + ' 75 ' + (x + 6.5) + ' 78.5', D, slim ? 2 : 3);
+  const beard = look.beard ? P('M48 90Q47 128 80 134Q113 128 112 90Q108 106 97 107Q88 101 80 103Q72 101 63 107Q52 106 48 90z', H) + O(80, 113, 9, 4, '#a5483f') + S('M62 108Q72 101 80 104Q88 101 98 108', D, 2.6) : S('M70 110Q80 118 90 110', '#a5483f', 3);
+  const specs = look.glasses ? '<g fill="rgba(255,255,255,.25)" stroke="#1f2430" stroke-width="2.6"><circle cx="66" cy="88" r="11"/><circle cx="94" cy="88" r="11"/><path d="M77 87q3 -3 6 0M55 86l-8 -3M105 86l8 -3" fill="none"/></g>' : '';
+  return '<svg viewBox="0 -10 160 190" role="img" aria-label="' + (wild < 0 ? STYLES[sty] : wilds()[wild]) + ' hair' + (look.glasses ? ', glasses' : '') + (look.beard ? ', beard' : '') + '">' + back + P('M69 118V142Q80 152 91 142V118z', mul(look.skin, 0.84)) + body + O(47, 92, 5, 8, skin) + O(113, 92, 5, 8, skin) + P('M48 82Q48 48 80 48T112 82Q112 126 80 129Q48 126 48 82z', skin) + eye(66) + eye(94) + S('M80 90Q77 99 81 100', mul(look.skin, 0.76), 2.2) + beard + specs + front + '</svg>';
+}
 
 // ================================================================== the director: every short-lived word on screen goes through here
 // (2026-12-25, toxic round 1: "RESISTS, CAN'T TOUCH THIS, SLAP and COMBO x3 print on top of each other"). The numbers: D.TUNE.words.
@@ -547,7 +613,7 @@ function create(G, root) {
     const c = who && D.CAST[who];
     return { id: who, name: c ? c.n : '', e: c ? c.e : '💬', text: line };
   }
-  function portrait(e) { return '<div class="cft-face">' + esc(e || '💬') + '</div>'; }
+  function portrait(e, key) { return '<div class="cft-face">' + G.face(key, e || '💬') + '</div>'; }   // key: whose head shot (cft-game.js G.face)
   // U.dialog({who, lines, ask: {q, opts: [{t, need, reply, good}]}}) -> true when a good answer was picked (or no question)
   U.dialog = function (o) {
     return new Promise(resolve => {
@@ -557,8 +623,8 @@ function create(G, root) {
       let typing = null, full = '', i = -1, done = false;
       function show(line, sp) {
         sp = sp || speakerOf(line, o.who);
-        if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; }
-        face.textContent = sp.e || '💬'; nm.textContent = sp.name || '';
+        if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; sp.id = o.name; }
+        face.innerHTML = G.face(sp.id, sp.e || '💬'); nm.textContent = sp.name || '';
         full = G.text(sp.text); tx.textContent = '';
         let k = 0;
         clearInterval(typing);
@@ -574,7 +640,7 @@ function create(G, root) {
       }
       function ask() {
         nx.hidden = true;
-        if (o.ask.q) { const sp = speakerOf(o.ask.q, null); face.textContent = '🙂'; nm.textContent = G.save.name; tx.textContent = sp.text; }
+        if (o.ask.q) { const sp = speakerOf(o.ask.q, null); face.innerHTML = G.face('me', '🙂'); nm.textContent = G.save.name; tx.textContent = sp.text; }
         op.innerHTML = o.ask.opts.map((a, k) => {
           const need = a.need ? Object.keys(a.need).map(s => (D.STATS.find(x => x.id === s) || { e: '' }).e + ' ' + a.need[s]).join(' ') : '';
           const lock = a.need && Object.keys(a.need).some(s => G.stat(s) < a.need[s]);
@@ -588,11 +654,11 @@ function create(G, root) {
         nx.hidden = false;
         if (lock) {
           const s = Object.keys(a.need)[0], st = D.STATS.find(x => x.id === s);
-          show('', { e: '😅', name: G.save.name, text: 'You open your mouth... and nothing smooth comes out. (Needs ' + st.name + ' ' + a.need[s] + ', you have ' + Math.floor(G.stat(s)) + '.) Try another answer, or come back later.' });
+          show('', { id: 'me', e: '😅', name: G.save.name, text: 'You open your mouth... and nothing smooth comes out. (Needs ' + st.name + ' ' + a.need[s] + ', you have ' + Math.floor(G.stat(s)) + '.) Try another answer, or come back later.' });
           lines.length = 0; i = 0; o.askAgain = true;
           return;
         }
-        show('', { e: (speakerOf('', o.who).e), name: (speakerOf('', o.who).name), text: a.reply });
+        show('', { id: o.who, e: (speakerOf('', o.who).e), name: (speakerOf('', o.who).name), text: a.reply });
         lines.length = 0; i = 0;
         o.result = !!a.good;
         o.ask = null;
@@ -625,7 +691,7 @@ function create(G, root) {
     return new Promise(resolve => {
       const c = o.who && D.CAST[o.who];
       const sp = c ? speakerOf(o.text || '', o.who) : { e: '', name: o.title || '', text: o.text || '' };
-      const ov = overlay('<div class="cft-card cft-choose">' + (c ? '<div class="cft-choose-head">' + portrait(c.e) + '<b>' + esc(c.n) + '</b></div>' : (o.title ? '<h3>' + esc(o.title) + '</h3>' : '')) +
+      const ov = overlay('<div class="cft-card cft-choose">' + (c || o.name ? '<div class="cft-choose-head">' + portrait(c ? c.e : o.e, c ? o.who : o.name) + '<b>' + esc(c ? c.n : o.name) + (o.extra ? ' <small>' + esc(o.extra) + '</small>' : '') + '</b></div>' : (o.title ? '<h3>' + esc(o.title) + '</h3>' : '')) +
         '<p>' + esc(c ? sp.text : o.text).replace(/\n/g, '<br>') + '</p><div class="cft-opts">' +
         o.opts.map((x, k) => '<button type="button" class="cft-opt' + (x.off ? ' off' : '') + '" data-k="' + k + '"' + (x.off ? ' aria-disabled="true"' : '') + '><kbd>' + (k + 1) + '</kbd>' + esc(x.t) + '</button>').join('') + '</div></div>', 'cft-center', { dismiss: true, onclose: () => finish(null) });
       let done = false;
@@ -707,7 +773,7 @@ function create(G, root) {
     return new Promise(resolve => {
       const list = qs.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(qs.length, Math.max(need + 1, 3)));
       let i = 0, right = 0;
-      const head = who ? '<div class="cft-choose-head">' + portrait(who.e) + '<b>' + esc(who.n) + '</b></div>' : '<h3>❓ Quiz</h3>';
+      const head = who ? '<div class="cft-choose-head">' + portrait(who.e, who.n) + '<b>' + esc(who.n) + '</b></div>' : '<h3>❓ Quiz</h3>';
       const ov = overlay('<div class="cft-card cft-quiz">' + head + '<p class="cft-quiz-n"></p><p class="cft-quiz-q"></p><div class="cft-opts"></div></div>', 'cft-center');
       const nEl = ov.el.querySelector('.cft-quiz-n'), qEl = ov.el.querySelector('.cft-quiz-q'), oEl = ov.el.querySelector('.cft-opts');
       function show() {
@@ -803,11 +869,13 @@ function create(G, root) {
           <div class="cft-start-hero"><span>🏙️</span><h2>City Fun Time</h2><p>Move to the city. Your real neighbourhood, built from the map. Run errands, make friends, fall in love, open businesses, take over the blocks.</p></div>
           <form class="cft-start-form" data-f1>
             <h3>1 · Who are you?</h3>
+            <div class="cft-who"><div>
             <label class="cft-field"><span>Your name</span><input name="name" maxlength="20" required value="${esc(me && me.name ? me.name.split(' ')[0] : '')}" placeholder="Alex"></label>
             ${castPick(look)}
             ${sw('Skin', SKIN, 'skin')}${sw('Hair', HAIR, 'hair')}${sw('Shirt', SHIRT, 'shirt')}
-            <div class="cft-sw cft-styles" data-styles><span>Style</span>${STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (k ? '' : 'on') + '" data-style="' + k + '">' + n + '</button>').join('')}</div>
+            ${hairRows(look)}
             <div class="cft-row"><label class="cft-check"><input type="checkbox" name="glasses"> Glasses</label><label class="cft-check"><input type="checkbox" name="beard"> Beard</label></div>
+            </div><div class="cft-me" data-me></div></div>
             <h3>2 · Where do you live?</h3>
             <p class="muted small">Type your address or any place on Earth. The city around it becomes your game world. (The address is looked up on OpenStreetMap.)</p>
             <div class="cft-search"><input name="q" placeholder="1234 Rue Saint-Denis, Montréal" autocomplete="street-address"><button class="cft-btn primary" type="submit">Move in</button></div>
@@ -818,10 +886,16 @@ function create(G, root) {
           </form>
         </div></div>`, 'cft-start-wrap');
       const f = ov.el.querySelector('form'), msg = ov.el.querySelector('[data-msg]');
+      const draw = () => {   // the picture of you: what you get when you move in
+        const box = ov.el.querySelector('[data-me]'), t = look.model && ov.el.querySelector('[data-castpick] [data-model="' + look.model + '"] i');
+        look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked;
+        box.innerHTML = t ? '<div class="cft-me-cast">' + t.outerHTML + '</div>' : bust(look);
+      };
+      f.addEventListener('change', draw); draw();
       ov.el.querySelectorAll('[data-sw]').forEach(row => row.addEventListener('click', e => {
         const b = e.target.closest('[data-c]'); if (!b) return;
         row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-        look[row.dataset.sw] = hexN(b.dataset.c);
+        look[row.dataset.sw] = hexN(b.dataset.c); draw();
       }));
       const cp = ov.el.querySelector('[data-castpick]');   // be one of Actor Troop's characters (2026-11-24)
       if (cp) cp.addEventListener('click', e => {
@@ -831,16 +905,13 @@ function create(G, root) {
         if (id) { look.model = id; if (G.W && G.W.preloadCast) G.W.preloadCast(id); } else delete look.model;
         const note = cp.querySelector('[data-castnote]');
         if (note) note.textContent = who ? who.n + ': ' + who.d + '. Wears their own clothes; the colours below change your own look.' : 'Your own look: pick colours and a style below.';
+        draw();
       });
-      ov.el.querySelector('[data-styles]').addEventListener('click', e => {
-        const b = e.target.closest('[data-style]'); if (!b) return;
-        ov.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b));
-        look.style = +b.dataset.style;
-      });
+      f.addEventListener('click', e => { if (hairClick(e, ov.el, look)) draw(); });
       ov.el.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
       const done = home => {
         const name = (f.elements.name.value || '').trim() || (me && me.name ? me.name.split(' ')[0] : 'Alex');
-        look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked; look.long = [1, 2, 3, 6].includes(look.style);
+        look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked; look.long = LONG.includes(look.style);
         ov.close();
         resolve({ name: name.slice(0, 20), look, home });
       };
@@ -1000,17 +1071,16 @@ function create(G, root) {
     const cur = Object.assign({ skin: hexN(SKIN[2]), hair: hexN(HAIR[1]), shirt: hexN(SHIRT[0]), style: s.look && s.look.long ? 1 : 0, glasses: false, beard: false, pack: true }, s.look || {});
     const sw = (name, list, key) => '<div class="cft-sw" data-sw="' + key + '"><span>' + name + '</span>' + list.map((c, k) => '<button type="button" style="background:' + c + '" data-c="' + c + '" class="' + (c === toHex(cur[key]) ? 'on' : '') + '" aria-label="' + name + ' ' + (k + 1) + '"></button>').join('') + '</div>';
     const ov = overlay('<div class="cft-card cft-look"><h3>🪞 Your look</h3>' + castPick(cur) + sw('Skin', SKIN, 'skin') + sw('Hair', HAIR, 'hair') + sw('Shirt', SHIRT, 'shirt') +
-      '<div class="cft-sw cft-styles" data-styles><span>Style</span>' + STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (k === cur.style ? 'on' : '') + '" data-style="' + k + '">' + n + '</button>').join('') + '</div>' +
-      ((W.WILD_HAIR || []).length ? '<div class="cft-sw cft-styles" data-wilds><span>Crazy hair</span>' + [[-2, 'Surprise me']].concat(W.WILD_HAIR.map((n, k) => [k, n]), [[-1, 'None']]).map(([k, n]) => '<button type="button" class="cft-chipb ' + (k === (cur.wild == null ? -2 : cur.wild) ? 'on' : '') + '" data-wild="' + k + '">' + n + '</button>').join('') + '</div>' : '') +
+      hairRows(cur, true) +
       ((W.HAIR_DYE || []).length ? sw('Hair dye', DYE, 'dye') + '<div class="cft-sw cft-styles" data-dyes><span>Dyed how</span>' + [[-2, 'Surprise me']].concat(W.HAIR_DYE.map((n, k) => [k, n]), [[-1, 'No dye']]).map(([k, n]) => '<button type="button" class="cft-chipb ' + (k === dyeOn(cur) ? 'on' : '') + '" data-dyem="' + k + '">' + n + '</button>').join('') + '</div>' : '') +
       '<div class="cft-row"><label class="cft-check"><input type="checkbox" data-flag="glasses" ' + (cur.glasses ? 'checked' : '') + '> Glasses</label><label class="cft-check"><input type="checkbox" data-flag="beard" ' + (cur.beard ? 'checked' : '') + '> Beard</label>' +
       '<label class="cft-check"><input type="checkbox" data-flag="pack" ' + (cur.pack !== false ? 'checked' : '') + '> Backpack</label></div>' +
       '<p class="muted small">Outfits, shoes and headphones from the shops show on you too. An outfit sets your shirt colour.</p>' +
       '<div class="cft-opts row"><button type="button" class="cft-btn primary" data-x>Looks good</button></div></div>', 'cft-lookwrap', { onclose: () => { W.showOff = false; G.dirty(); } });
-    const apply = () => { cur.long = [1, 2, 3, 6].includes(cur.style); s.look = cur; W.setLook(G.playerLook()); };
+    const apply = () => { cur.long = LONG.includes(cur.style); s.look = cur; W.setLook(G.playerLook()); };
     W.showOff = true;
     ov.el.addEventListener('click', e => {
-      const c = e.target.closest('[data-c]'), st = e.target.closest('[data-style]'), mb = e.target.closest('[data-model]');
+      const c = e.target.closest('[data-c]'), mb = e.target.closest('[data-model]');
       if (mb) {
         const M = G.D.CAST_MODELS || {}, id = mb.dataset.model || null;
         ov.el.querySelectorAll('[data-model]').forEach(x => x.classList.toggle('on', x === mb));
@@ -1022,13 +1092,12 @@ function create(G, root) {
         return;
       }
       if (c) { const row = c.closest('[data-sw]'); row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === c)); cur[row.dataset.sw] = hexN(c.dataset.c); if (row.dataset.sw === 'dye') { if (cur.dyeM == null) cur.dyeM = 0; ov.el.querySelectorAll('[data-dyem]').forEach(x => x.classList.toggle('on', +x.dataset.dyem === dyeOn(cur))); } apply(); }
-      else if (e.target.closest('[data-wild]')) { const w = e.target.closest('[data-wild]'), k = +w.dataset.wild; ov.el.querySelectorAll('[data-wild]').forEach(x => x.classList.toggle('on', x === w)); if (k === -2) delete cur.wild; else cur.wild = k; apply(); }
+      else if (hairClick(e, ov.el, cur)) apply();
       else if (e.target.closest('[data-dyem]')) {   // how the dye sits: -2 = whatever comes, -1 = your own colour
         const w = e.target.closest('[data-dyem]'), k = +w.dataset.dyem;
         if (k < 0) { delete cur.dyeM; cur.dye = k; ov.el.querySelectorAll('[data-sw="dye"] button').forEach(x => x.classList.remove('on')); } else { cur.dyeM = k; if (cur.dye < 0) delete cur.dye; }
         ov.el.querySelectorAll('[data-dyem]').forEach(x => x.classList.toggle('on', +x.dataset.dyem === dyeOn(cur))); apply();
       }
-      else if (st) { ov.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === st)); cur.style = +st.dataset.style; apply(); }
       else if (e.target.closest('[data-x]')) ov.close();
     });
     ov.el.addEventListener('change', e => { const f = e.target.closest('[data-flag]'); if (f) { cur[f.dataset.flag] = f.checked; apply(); } });
@@ -1477,7 +1546,7 @@ function create(G, root) {
     const act = G.activeMissions(), open = G.openMissions();
     const card = id => {
       const m = G.getM(id), st = G.curStep(id), c = D.CAST[m.giver];
-      return '<div class="cft-q ' + (s.track === id ? 'tracked' : '') + '"><div class="cft-q-h"><span>' + (m.job || m.rush ? (m.title.split(' ')[0]) : c.e) + '</span><b>' + esc(m.title) + '</b></div>' +
+      return '<div class="cft-q ' + (s.track === id ? 'tracked' : '') + '"><div class="cft-q-h"><span>' + (m.job || m.rush ? (m.title.split(' ')[0]) : G.face(m.giver, c.e)) + '</span><b>' + esc(m.title) + '</b></div>' +
         '<p>' + esc(G.stepText(id)) + '</p><small>Step ' + (s.m[id].st + 1) + ' of ' + m.steps.length + (st && st.when ? ' · ⏰ ' + st.when[0] + ':00–' + st.when[1] + ':00' : '') + '</small>' +
         '<div class="cft-row">' + (s.track === id ? '<span class="cft-tag">🎯 Tracking</span>' : '<button type="button" class="cft-btn sm primary" data-act="track" data-id="' + id + '">🎯 Track</button>') +
         '<button type="button" class="cft-btn sm ghost" data-act="abandon" data-id="' + id + '">Drop</button></div></div>';
@@ -1487,7 +1556,7 @@ function create(G, root) {
     return '<div class="cft-sec"><h4>Active (' + act.length + ')</h4>' + (act.length ? act.map(card).join('') : '<p class="muted">No active quests. Look for people with a yellow <b>!</b> over their head.</p>') + '</div>' +
       '<div class="cft-sec"><h4>People with missions (' + open.length + ')</h4>' + (open.length ? open.slice(0, 30).map(id => {
         const m = G.getM(id), c = D.CAST[m.giver], sp = G.spotOf(m.giver, m.at);
-        return '<div class="cft-li"><span>' + c.e + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
+        return '<div class="cft-li"><span>' + G.face(m.giver, c.e) + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
       }).join('') : '<p class="muted">Nobody needs you right now. Level up, explore, try odd jobs.</p>') + '</div>' +
       '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + G.fmt$(j.pay) + '</small></div>' +
         (j.taken ? '<span class="cft-tag">Taken</span>' : '<button type="button" class="cft-btn sm primary" data-act="job" data-id="' + j.i + '">Take</button>') + '</div>').join('') + '</div>' +
@@ -1664,7 +1733,7 @@ function create(G, root) {
   VIEWS.people = function () {
     const s = save();
     const f = s.settings.follow;
-    const person = (id, extra) => { const c = D.CAST[id], r = s.rel[id] || 0; return '<div class="cft-li"><span>' + c.e + '</span><div><b>' + esc(c.n) + '</b><small>' + esc(extra || c.role) + '</small>' + bar(r, 100, 'rel') + '</div>' +
+    const person = (id, extra) => { const c = D.CAST[id], r = s.rel[id] || 0; return '<div class="cft-li"><span>' + G.face(id, c.e) + '</span><div><b>' + esc(c.n) + '</b><small>' + esc(extra || c.role) + '</small>' + bar(r, 100, 'rel') + '</div>' +
       (Object.keys(s.bag).some(k => D.ITEMS[k] && D.ITEMS[k].type === 'gift') ? '<button type="button" class="cft-btn sm" data-act="gift" data-id="' + id + '">🎁</button>' : '') + '</div>'; };
     let h = '';
     if (s.partner) h += '<div class="cft-sec"><h4>💘 ' + (s.married ? 'Married to' : s.engaged ? 'Engaged to' : 'Your ' + (s.pref === 'bf' ? 'boyfriend' : 'girlfriend')) + '</h4>' + person(s.partner, s.married ? 'Spouse' : s.engaged ? 'Fiancé(e) 💍' : 'Dating') +
@@ -1732,7 +1801,7 @@ function create(G, root) {
     return heroCard + '<div class="cft-pcard"><b>' + (v.king ? '👑 ' : '🧡 ') + esc(v.folkTitle) + '</b><span>' + v.hearts + ' street hearts' + (v.king ? ' · a tribute arrives every morning' : ' · crowned at ' + v.crownAt) + '</span>' +
       (v.king ? '' : bar(v.hearts, v.crownAt)) + '<small>Street folk sit on corners all over town (🧡 on the map). A coin, some food or a listening ear earns hearts.</small></div>' +
       '<div class="cft-sec"><h4>💕 Sweethearts (' + v.crushes.length + ')' + (v.crushTitle ? ' · ' + esc(v.crushTitle) : '') + '</h4>' +
-      (v.crushes.length ? v.crushes.map(c => '<div class="cft-li"><span>💕</span><div><b>' + esc(c.name) + ' ' + hearts(c.love) + '</b><small>' + c.dist + ' m away · ' + (c.seen > 1 ? 'misses you (' + c.seen + ' days)' : 'saw you ' + (c.seen ? 'yesterday' : 'today')) + '</small>' + bar(c.love, 100, 'rel') + '</div>' +
+      (v.crushes.length ? v.crushes.map(c => '<div class="cft-li"><span>' + G.face(c.name, '💕') + '</span><div><b>' + esc(c.name) + ' ' + hearts(c.love) + '</b><small>' + c.dist + ' m away · ' + (c.seen > 1 ? 'misses you (' + c.seen + ' days)' : 'saw you ' + (c.seen ? 'yesterday' : 'today')) + '</small>' + bar(c.love, 100, 'rel') + '</div>' +
         '<button type="button" class="cft-btn sm" data-act="findcrush" data-id="' + c.id + '">🎯</button></div>').join('')
         : '<p class="muted">Nobody yet. Walk up to a stranger, press E and try a pick-up line. Charm and style help.</p>') + '</div>' +
       babySquad() +

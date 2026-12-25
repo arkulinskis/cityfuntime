@@ -37,6 +37,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Mission letters on the maps | "letter missing", "letters overlap" | cft-ui `U.missionMarks` `placeBadges`, cft-hero `letterOf` | | --aim |
 | Straight / lobbed badges, aim preview | "path is wrong" | cft-content `D.PATHS`, cft-chaos `C.aimPath`, cft-aim `pathTick` | | --aim |
 | Building facades, windows, shop windows | "windows look flat", "too many shops", "brick too strong" | cft-gfx.js `wallMaterial` (WALL_HEAD: `facade`, `room`, `wallH`), cft-world `facadeStyle` | `ENV_K`, shop share in buildSub `walls.wv` | --gfx |
+| What a shop shows in its window | "every shop has the same shelves", "wrong window" | cft-gfx `SHOP_WIN` `paintShop` `shopRoom`, cft-world `shopWin` `WIN_OF` `WIN_ANY` | | --rpg, --gfx |
+| Faces on cards, name plates and lists | "the portrait isn't him" | cft-game `G.face` `updateFaces`, cft-world `W.headShot` | `D.TUNE.faces` | --rpg |
 | Balconies, outdoor stairs, AC units, chimneys | "stairs in the way", "too many balconies" | cft-world `facadeExtras` | r0 thresholds | --gfx |
 | Figment models (animated monsters) | "ghost too big", "wrong monster for X" | cft-world `MON_MODELS`, `MON_H`, `monModel`, `W.animateMonster` | tools/monster_models.py | --gfx / --monsters |
 | Roller skates, the stride | "legs look odd", "wheels sink in", "other skate colours" | cft-world `STRIDE` (one foot over a stride), `skatePose` (trunk, arms, lean), `skateLegs` (inverse kinematics), `skateGeo` `SKATE_COLS`, `wearSkates` (realistic models) | `STRIDE`, `SKATE` | --people --hero |
@@ -47,7 +49,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Loops, corkscrews, springs, close calls, dashboard | "loop looks odd", "too many drift points", "speedometer in the way" | cft-world `tryLoop` `loopTick`; cft-stunt `loopGeo` `plan` `build` `feat` `closeTick` `sparkTick` `hud`; app.css `.cft-drive` | `D.STUNT.KINDS/PTS`, `D.TUNE.stunt` closeR closeV | --stunt --stuntshots |
 | Car models, wheels, headlamps | "car looks odd", "wheels do not turn", "beam too bright" | cft-world `loadCars` `dressCar` `carsNear` `W.rollCar`; tools/car_models.py; cft-air `beam` | `CAR_NEAR` | --gfx |
 | Dust, fog, steam, tyre smoke | "too foggy", "cannot see the dust" | cft-air `tick` `haze` `puff`, cft-world `updateAir` `wheelDust` | strengths in `tick` | --gfx |
-| Crazy hair | "hair through the hat", "too silly" | cft-hair `STYLES` `pick`, cft-world `wearHair`, cft-ui `U.lookEditor` | `look.wild` | --people |
+| Hair: your plain cuts, the wild ones | "hair through the hat", "too silly", "I picked Short" | cft-hair `STYLES` `PLAIN` `pick`, cft-world `wearHair`, cft-ui `hairRows` `bust` (start screen drawing) | `look.style` `look.wild` | --people |
 | Rides, driving, handbrake drift, getting out | "car turns badly", "bike too fast", "drift too slidey", "E doesn't get me out" | cft-world `updatePlayer` (drive branch: `player.drift`, grip block with `player.moveYaw` / `sliding`), cft-game `setRide` `G.toggleRide`, `findInteraction` ("🚪 Get out") | `D.VEHICLES`, `D.TUNE.drive`, `D.TUNE.stunt` regrip | --hero |
 | Borrowed cars | "can't borrow", "park spot wrong" | cft-hero `H.borrow` `H.park`, cft-world `W.borrowable` `W.borrowCar` `W.parkCar`, cft-game `findInteraction` | | --hero |
 | Smashing things | "lamp needs too many hits", "debris weird", "hydrant" | cft-world `W.hitProp` `debris` `updateSmash` `W.propNear`, cft-fun `smashProp` | `D.TUNE.smash` | --hero |

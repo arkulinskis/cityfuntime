@@ -184,8 +184,25 @@ window.__rpgOut = []; window.__rpgDone = false;
       ok(a && b2 && a.skin[0] > b2.skin[0] * 1.2, 'and your skin is the one you picked (' + (a && a.skin) + ' / ' + (b2 && b2.skin) + ')');
       const me = W.meTest().id; let twins = 0; for (let i = 0; i < 300; i++) if (W.crowdFor(W.randomLook(i * 13), 'walk') === me) twins++;
       ok(twins === 0, 'no new passer-by gets your body (' + me + ')');
+      // what you pick for yourself is what you get (toxic round 2): the plain cut, not a wild one; glasses and a beard on every body
+      const wear = async o => { await see(o); const h = W.meTest().hair; let gl = 0, bd = 0; W.myBody().traverse(q => { if (q.isBone && q.name === 'Head') for (const c of q.children) { if (c.isMesh && !c.userData.lod) gl++; if (c.children.some(x => x.userData.beard)) bd++; } }); return { h: h && h.userData.wild, gl, bd }; };
+      const cuts = []; for (let k = 0; k < 9; k++) cuts.push(await wear({ style: k, long: [1, 2, 3, 6].includes(k), beard: k % 2 === 0, glasses: k % 3 === 0 }));
+      const N = W.WILD_HAIR.length;
+      ok(cuts.every((c, k) => c.h === N + k), 'Short is short: every Style gives its own plain cut (' + cuts.map(c => c.h).join() + ')');
+      ok(cuts.every((c, k) => c.bd === (k % 2 === 0 ? 1 : 0)) && cuts.every((c, k) => c.gl === (k % 3 === 0 ? 1 : 0)), 'a beard and glasses show when ticked, and only then (' + cuts.map(c => c.bd + '' + c.gl).join() + ')');
+      ok((await wear({ wild: 5 })).h === 5, 'a wild one is still yours when you pick it by name');
+      let plain = 0; for (let i = 0; i < 300; i++) { const l = W.randomLook(i * 7); if (l.wild != null || l.me) plain++; } ok(!plain, 'passers-by keep the wild hair');
       s.look = look0; s.equip = eq0; s.rpg.eq = req0; W.setLook(G.playerLook());
     } else info('no realistic people here: the colour check is skipped');
+    // ---------- faces and shop windows (toxic round 2): the picture on a card is the person in the street; a shop shows what it sells
+    if (W.modelsOn() && W.headShot) {
+      G.face('max', 'x'); for (let i = 0; i < 80 && !G.faceOf('max'); i++) { G.facesTest.updateFaces(9); await sleep(100); }
+      ok(/^<img/.test(G.face('max', 'x')), 'Cousin Max: his card shows his own head, not an emoji');
+      ok(G.face('max', 'x') === G.face('max', 'x') && G.facesTest.faces.size < 60, 'one picture per person, kept');
+    }
+    const wk = ['clothes', 'grocery', 'bakery', 'tech', 'jewelry', 'books', 'flowers', 'salon', 'toys', 'restaurant'].map(k => W.shopWin(k, 7)), seen = new Set(); for (let i = 0; i < 60; i++) seen.add(W.shopWin('mystery', i));
+    ok(new Set(wk).size === 10 && W.shopWin('books', 1) === W.shopWin('books', 99), 'ten kinds of shop, ten different windows (' + wk.join() + ')');
+    ok(seen.size >= 6 && W.shopWin('mystery', 5) === W.shopWin('mystery', 5), 'other shops vary, each always the same (' + seen.size + ' kinds)');
   } catch (e) { out.push('EXCEPTION ' + (e && e.stack || e)); }
   Math.random = rand;
   window.CFT_TEST.norender = false; window.CFT_TEST.calm = false;

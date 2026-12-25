@@ -269,7 +269,7 @@ Pitfalls:
 
 ## Crazy hair (2026-12-16)
 
-`U.lookEditor` has a "Crazy hair" row (`data-wild`): Surprise me, the names from `W.WILD_HAIR`, or None. Saved as `look.wild`. Below it "Hair dye" (`look.dye`) and "Dyed how" (`data-dyem`, `look.dyeM`).
+`hairRows(look)` draws the two hair rows of the start screen and `U.lookEditor`: "Style" (nine ordinary cuts, `look.style`) and "Wild" (`data-wild`, the names from `CFTHair.STYLES`, saved as `look.wild`; picking a Style deletes it); `hairClick` handles both. `bust(look)` is the drawing of you on the start screen (`data-me`), redrawn at every click: a new style needs a drawing there too. Below it "Hair dye" (`look.dye`) and "Dyed how" (`data-dyem`, `look.dyeM`).
 
 ## Big screens (2026-12-24)
 

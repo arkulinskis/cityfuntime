@@ -2468,7 +2468,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (let q = W.places.length - 1; q >= 0; q--) { const o = W.places[q]; if (o.made && Math.hypot(o.x - x, o.z - z) < 16) { o.gone = true; W.places.splice(q, 1); } }
       W.placeIds.add(id); W.places.push(pl);
       if (W.onPlace) W.onPlace(pl);
-      for (const b of s.buildings) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inRings(b.rings, x, z)) { b.shop = true; break; }  // shop windows (cft-gfx)
+      for (const b of s.buildings) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inRings(b.rings, x, z)) { b.shop = true; (b.shops = b.shops || []).push([pin.x, pin.z, shopWin(pl.kind, i)]); break; }  // shop windows (cft-gfx)
     }
     // Made-up shops in real buildings, so every street has signs and somewhere to go. The game names them
     // (W.makeShop(seed) -> {kind, name}); the same building always gets the same shop.
@@ -2487,11 +2487,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const shop = W.makeShop(seed);
         if (!shop) return;
         const pl = { id, x: b.cx, z: b.cz, kind: shop.kind, name: shop.name, pin, virtual: true, made: true };
-        made.push(pl); W.placeIds.add(id); W.places.push(pl); b.shop = true;
+        made.push(pl); W.placeIds.add(id); W.places.push(pl); b.shop = true; b.shops = [[pin.x, pin.z, shopWin(pl.kind, seed)]];
         if (W.onPlace) W.onPlace(pl);
       });
     }
   }
+  // What is in a shop's window: the display in cft-gfx's SHOP_WIN by kind of place; an unknown kind gets one of the ordinary
+  // shops by its own number, so it is always the same one.
+  const WIN_OF = { clothes: 0, grocery: 1, pet: 1, cafe: 2, bakery: 2, icecream: 2, hearton: 2, tech: 3, jewelry: 4, books: 5, library: 5, flowers: 6, salon: 7, pharmacy: 7, toys: 8, gift: 8, joke: 8, restaurant: 9, fastfood: 9, lounge: 9, hotel: 10,
+    furniture: 10, laundry: 10, hardware: 11, bike: 11, garage: 11, gym: 11, stadium: 11, music: 12, bank: 13, post: 13, clinic: 13, school: 13, museum: 13, community: 13, cinema: 13, landmark: 13, metro: 13, park: 6, fortune: 4 };
+  const WIN_ANY = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 2, 9, 1];
+  const shopWin = (kind, n) => 1 + (WIN_OF[kind] != null ? WIN_OF[kind] : WIN_ANY[Math.floor(hash((n | 0) * 13 + 5) * WIN_ANY.length)]);
   // Is a real place from the map within r of (x, z)? Looks at every loaded sub-tile, registered or not.
   function realNear(x, z, r) {
     for (const s of allSubs) {
@@ -3389,9 +3395,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const gf = b.m <= 0.5 && b.h > 6.2 ? gfc.copy(wc).lerp(shopfront, 0.38) : null;
       const fst = facadeStyle(b, idx, wc);
       // street floor: shop windows where a shop is (or about one building in four on a shopping street), else plain windows
-      walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? 1 : 0];
+      walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? (b.shops ? b.shops[0][2] : shopWin(null, idx * 7 + Math.round(b.cx * 3 + b.cz * 5))) : 0];
       b.fac = { wa: walls.wv, wc: wc.getHex(), rc: 0 };   // what its walls look like (cft-wreck.js)
-      for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf);
+      for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf, b.shops && b.shops.length > 1 ? b.shops : null);
       const kitHere = KITON && b.m <= 0.5, ornate = kitHere && (fst <= 1 || fst === 5) && !b.g && b.h >= 5 && b.h < 30 && hash(idx * 19 + 5) < 0.55;
       let xg = null, x0 = 0;
       if (kitHere) facadeKit(kit, b, idx, fst, top, walls.wv[2], wc, ornate);   // modelled pieces (KIT): no merged chunks
@@ -3897,7 +3903,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     s.group = s.cars = s.extras = s.kit = null;
   }
   // base = the height floors count from (window rows line up with it); gcol = the street floor's colour (or none)
-  function addWalls(geo, p, y0, y1, col, base, gcol) {
+  function addWalls(geo, p, y0, y1, col, base, gcol, shops) {   // shops = several shops in one building: [x, z, window] each, every bay shows its nearest one's
     base = base || 0;
     const n = p.length / 2, ys = gcol ? base + FLOOR_H : y0;
     let u = 0;
@@ -3924,8 +3930,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const ym = Math.min(y1, ys + 7), vm = (ym - base) / FLOOR_H / 4, cLo = aoA.copy(col).multiplyScalar(gcol ? 0.86 : 0.7);
       if (gcol) {
         aoC.copy(gcol).multiplyScalar(0.72);
-        geo.vert(x1, y0, z1, nx, 0, nz, aoC, u0, v0); geo.vert(x2, y0, z2, nx, 0, nz, aoC, u1, v0); geo.vert(x2, ys, z2, nx, 0, nz, gcol, u1, vs);
-        geo.vert(x1, y0, z1, nx, 0, nz, aoC, u0, v0); geo.vert(x2, ys, z2, nx, 0, nz, gcol, u1, vs); geo.vert(x1, ys, z1, nx, 0, nz, gcol, u0, vs);
+        const wv = geo.wv, bays = shops && L >= 2.5 ? Math.round((u1 - u0) * 4) : 1;
+        for (let q = 0; q < bays;) {
+          let e = bays;
+          if (shops) {
+            const near = k => { const t = (k + 0.5) / bays; let bd = 1e9, w = 0; for (const s of shops) { const d = Math.hypot(s[0] - x1 - dx * t, s[1] - z1 - dz * t); if (d < bd) { bd = d; w = s[2]; } } return w; }, w = near(q);
+            for (e = q + 1; e < bays && near(e) === w;) e++;
+            geo.wv = [wv[0], wv[1], w];
+          }
+          const a = q / bays, c = e / bays, ax = x1 + dx * a, az = z1 + dz * a, cx = e === bays ? x2 : x1 + dx * c, cz = e === bays ? z2 : z1 + dz * c, ua = u0 + (u1 - u0) * a, uc = e === bays ? u1 : u0 + (u1 - u0) * c;
+          geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
+          geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
+          q = e;
+        }
+        geo.wv = wv;
       }
       geo.vert(x1, ys, z1, nx, 0, nz, cLo, u0, vs); geo.vert(x2, ys, z2, nx, 0, nz, cLo, u1, vs); geo.vert(x2, ym, z2, nx, 0, nz, col, u1, vm);
       geo.vert(x1, ys, z1, nx, 0, nz, cLo, u0, vs); geo.vert(x2, ym, z2, nx, 0, nz, col, u1, vm); geo.vert(x1, ym, z1, nx, 0, nz, col, u0, vm);
@@ -5616,7 +5634,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function wearHair(g, look, parent, fit, k, own, light) {
     const p = HAIR && !opts.plainhair && HAIR.pick(look, own);
     if (!p) return null;
-    const geo = lo => { const o = HAIR.geo(p.style, p.root, p.tip, { mode: p.mode, cover: p.cover, lo }); SHARED.add(o); return o; };
+    const geo = lo => { const o = HAIR.geo(p.style, p.root, p.tip, { mode: p.mode, cover: p.cover, lo, skin: p.skin }); SHARED.add(o); return o; };
     const m = new THREE.Mesh(geo(!!light), MAT.hair);
     m.userData.lod = lo => { lo = lo || !!light; if (m.userData.lo !== lo) { m.userData.lo = lo; m.geometry = geo(lo); } };   // syncModels: the light one further away
     m.scale.set(fit.sx * k, fit.sy * k, fit.sz * k); m.position.set(0, fit.y * k, fit.z * k);
@@ -5647,8 +5665,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const y = ny + 0.034; let hw = 0, f = 0, b = 0;
     for (let i = 0; i < pts.length; i += 3) { const q = pts[i + 1] - y; if (q > 0.02) hw = Math.max(hw, Math.abs(pts[i])); if (q > 0.05) { f = Math.min(f, pts[i + 2]); b = Math.max(b, pts[i + 2]); } }
     const c = (x, a, z) => Math.min(z, Math.max(a, x));
-    if (hat) return { y, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
-    return { y, nose, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+    // the face, for a beard: how far the skin is from a line behind the mouth, by angle and height under the nose tip
+    const z0 = nose + 0.085, NA = 15, NY = 9, G = new Float32Array(NA * NY), look = (ia, iy) => G[Math.min(NY - 1, Math.max(0, iy)) * NA + Math.min(NA - 1, Math.max(0, ia))];
+    for (let i = 0; i < pts.length; i += 3) {
+      const q = pts[i + 1] - ny, az = Math.atan2(pts[i], z0 - pts[i + 2]), iy = Math.round((0.035 - q) / 0.015), ia = Math.round((Math.abs(az) / 1.5) * (NA - 1));   // both halves together: faces are even
+      if (iy >= 0 && iy < NY && ia < NA && q < 0.04) G[iy * NA + ia] = Math.max(G[iy * NA + ia], Math.min(0.1, Math.hypot(pts[i], z0 - pts[i + 2])));
+    }
+    for (let pass = 0; pass < 12; pass++) for (let iy = 0; iy < NY; iy++) for (let ia = 0; ia < NA; ia++) if (!G[iy * NA + ia]) { let a = 0, n = 0; for (const [x, w] of [[look(ia - 1, iy), 2], [look(ia + 1, iy), 2], [look(ia, iy - 1), 1], [look(ia, iy + 1), 1]]) if (x) { a += x * w; n += w; } if (n) G[iy * NA + ia] = a / n; }
+    const face = { z0, ny, r: (az, q) => { const a = Math.min(NA - 1.001, Math.abs(az) / 1.5 * (NA - 1)), h = Math.min(NY - 1.001, Math.max(0, (0.035 - q) / 0.015)), i = a | 0, j = h | 0, u = a - i, v = h - j; return (look(i, j) * (1 - u) + look(i + 1, j) * u) * (1 - v) + (look(i, j + 1) * (1 - u) + look(i + 1, j + 1) * u) * v || 0.08; } };
+    if (hat) return { y, nose, face, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
+    return { y, nose, face, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
   }
   // Your own colours on a townsperson's body (2026-12-25: "my character isn't mine"). A townsperson is one mesh with one picture
   // (build_crowd.py: skin bottom left, clothes and hair in cells of their own), so you get your own copy of that picture:
@@ -5670,11 +5696,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (let i = 0; i < n; i++) { sum.fill(0); for (const [a, b] of [[J.getX(i), S.getX(i)], [J.getY(i), S.getY(i)], [J.getZ(i), S.getZ(i)], [J.getW(i), S.getW(i)]]) sum[names[a]] += b; grp[i] = sum.indexOf(Math.max(...sum)); if (grp[i] === 4 && sum[1] + sum[2] > 0.12 * (sum[0] + sum[1] + sum[2] + sum[3] + sum[4])) grp[i] = 2; }   // a shirt's hem can hang on the leg bones
     const T = I ? I.count / 3 : n / 3, at = I ? k => I.getX(k) : k => k, cell = i => (uv.getX(i) > 0.5 ? 1 : 0) + (uv.getY(i) > 0.5 ? 2 : 0), heads = [0, 0, 0, 0], legs = [0, 0, 0, 0], hands = [0, 0, 0, 0];   // the picture's four quarters
     for (let t = 0; t < T; t++) { const a = at(t * 3), c = cell(a); if (grp[a] === 0) heads[c]++; else if (grp[a] === 4) legs[c]++; else if (grp[a] === 3) hands[c]++; }
-    const skinCell = hands.indexOf(Math.max(...hands)), hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c], raw = new Uint8Array(w * h);   // 1 skin, 2 shirt, 3 hair, 4 trousers, 5 shirt or trousers, 6 a hand (the skin to measure)
+    const skinCell = hands.indexOf(Math.max(...hands)), hairTri = [], hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c], raw = new Uint8Array(w * h);   // 1 skin, 2 shirt, 3 hair, 4 trousers, 5 shirt or trousers, 6 a hand (the skin to measure)
     for (let t = 0; t < T; t++) {
       const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2), q = cell(a), k = [grp[a], grp[b], grp[c]].sort()[1];
       const v = q === skinCell ? (k === 3 ? 6 : 1) : hairCell(q) ? 3 : k === 1 ? 2 : k === 2 ? 5 : k === 4 ? 4 : 0;
       if (!v) continue;
+      if (v === 3) hairTri.push(t);
       const ax = uv.getX(a) * w, ay = uv.getY(a) * h, bx = uv.getX(b) * w, by = uv.getY(b) * h, dx = uv.getX(c) * w, dy = uv.getY(c) * h, A = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay);
       if (Math.abs(A) < 1e-6) continue;
       const pad = 1.5 * Math.max(Math.hypot(bx - ax, by - ay), Math.hypot(dx - ax, dy - ay), Math.hypot(dx - bx, dy - by)) / Math.abs(A);   // a pixel and a half over the edge
@@ -5693,7 +5720,23 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (let i = 0; i < raw.length; i++) { const v = raw[i]; part[i] = v === 6 ? 1 : v === 5 ? (far(i, M[2]) < far(i, M[4]) ? 2 : 0) : v === 4 ? 0 : v; }
     let nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) nn++;
     const idx = new Uint32Array(nn); nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) idx[nn++] = i;
-    return (src.paint = { w, h, px, part, idx, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3]] });
+    return (src.paint = { w, h, px, part, idx, hairTri, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3]] });
+  }
+  // the hair a townsperson came with, above the brows: gone under the hairdo you picked (its fringe hung out of a "Short"). Once per model.
+  const ME_TRIM = new Set(['m1', 'm12']);   // the others have a painted scalp and tied-back hair: nothing hangs out
+  function meTrim(obj, src, bone, k) {
+    const P = mePaint(src); let o = null; obj.traverse(q => { if (q.isSkinnedMesh && !o) o = q; });
+    if (!P || !o || !o.geometry.index) return;
+    if (!src.trim) {
+      const g = o.geometry, I = g.index, v = new THREE.Vector3(), inv = new THREE.Matrix4(), hi = new Map(), drop = new Set();
+      obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert(); o.skeleton.update();
+      const up = i => { let h = hi.get(i); if (h == null) { o.boneTransform(i, v.fromBufferAttribute(g.attributes.position, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv); hi.set(i, h = v.y / k > src.fit.y + 0.032); } return h; };
+      for (const t of P.hairTri) if (up(I.getX(t * 3)) && up(I.getX(t * 3 + 1)) && up(I.getX(t * 3 + 2))) drop.add(t);
+      const out = []; for (let t = 0; t < I.count / 3; t++) if (!drop.has(t)) out.push(I.getX(t * 3), I.getX(t * 3 + 1), I.getX(t * 3 + 2));
+      const n = src.trim = new THREE.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]);
+      n.morphAttributes = g.morphAttributes; n.morphTargetsRelative = g.morphTargetsRelative; n.setIndex(out); n.boundingSphere = g.boundingSphere; SHARED.add(n);
+    }
+    o.geometry = src.trim;
   }
   function meColours(obj, src, id, look) {
     const P = mePaint(src);
@@ -5722,11 +5765,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.meTest = () => { const u = body && body.userData; let m = null; if (u && u.model) u.model.obj.traverse(o => { if (o.isSkinnedMesh) m = o; }); return { id: u && u.modelId, ready: !!(u && u.model), hair: u && u.hair, map: m && m.material.map, paint: u && castSrc[u.modelId] && castSrc[u.modelId].paint }; };   // tests
   // glasses for a townsperson who came without: two rims, a bridge and the arms, at eye level
   function meGlasses(fit) {
-    const m = new Merge(), { ring: P_RING } = PRIM_MID, z = fit.nose + 0.012, y = fit.y - 0.004, c = 0x1f2430;
-    for (const s of [-1, 1]) { m.add(P_RING, c, s * 0.033, y, z, Math.PI / 2, 0, 0, 0.052, 0.012, 0.044); m.box(0.004, 0.005, 0.085, c, s * 0.069, y + 0.006, z + 0.046); m.box(0.012, 0.005, 0.005, c, s * 0.063, y + 0.006, z + 0.003); }
+    const m = new Merge(), z = fit.nose + 0.012, y = fit.y - 0.004, c = 0x1f2430;
+    for (const s of [-1, 1]) { for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; m.box(0.0175, 0.0055, 0.006, c, s * 0.033 + Math.cos(a) * 0.026, y + Math.sin(a) * 0.022, z, 0, 0, Math.atan2(Math.cos(a) * 0.022, -Math.sin(a) * 0.026)); } m.box(0.004, 0.005, 0.085, c, s * 0.069, y + 0.006, z + 0.046); m.box(0.012, 0.005, 0.005, c, s * 0.063, y + 0.006, z + 0.003); }
     m.box(0.018, 0.005, 0.005, c, 0, y + 0.004, z);
     const o = m.mesh(); o.castShadow = false; return o;
   }
+  // your beard, on whatever face you got (2026-12-25: "I ticked Beard and nothing happened"): shaped to that face (headFit), hair colour
+  function meBeard(fit, own, id) {
+    const c = HAIR.natural(own), key = 'beard|' + id + '|' + c;
+    let g = meBeards.get(key);
+    if (!g) { const up = v => Math.min(255, Math.round(v * 1.25 + 8)); meBeards.set(key, g = HAIR.beard(fit.face.r, fit.face.z0, c, up(c >> 16 & 255) << 16 | up(c >> 8 & 255) << 8 | up(c & 255), LOW)); SHARED.add(g); }
+    const m = new THREE.Mesh(g, MAT.hair); m.position.y = fit.face.ny; m.castShadow = false; m.userData.beard = true;
+    const o = new THREE.Group(); o.add(m); return o;
+  }
+  const meBeards = new Map();
   // the hair the Actor Troop characters come with: the roots of a hairdo match it
   const CAST_HAIR = { ava: 0x1a1412, diego: 0x1c1512, grace: 0xc8c4be, kenji: 0x15110f, lena: 0xd2ab6c, marcus: 0x120f0e, nora: 0x241812, otis: 0xa8a49e, raj: 0x15110f, zoe: 0x241812, vitalijs: 0x34221a };
   function wearModel(g, id, mk, look) {
@@ -5756,8 +5808,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         }
         const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
         if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
-        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));
-        if (look && look.me && look.glasses && me.crowd && !me.gl && src.fit.nose) { const gl = meGlasses(src.fit); gl.scale.setScalar(u.model.k); bones.Head.add(gl); }
+        if (!look || !look.me || me.crowd || look.wild >= 0) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));   // you as one of the characters: their own hair, like the portrait you picked
+        if (u.hair && look && look.me && ME_TRIM.has(id) && !HAIR.pick(look).cover) meTrim(obj, src, bones.Head, u.model.k);
+        if (look && look.me && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && HAIR && meBeard(src.fit, me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
         const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
@@ -5816,15 +5869,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const skinTone = c => { _c.set(c == null ? 0xe9b98f : c); return 0.299 * _c.r + 0.587 * _c.g + 0.114 * _c.b; };
   const _c2 = new THREE.Color();
   const colGap = (a, b) => { if (a == null || b == null) return 0.3; _c.set(a); _c2.set(b); return Math.hypot(_c.r - _c2.r, _c.g - _c2.g, _c.b - _c2.b) / 1.732; };
+  const ME_BODY = new Set(['w1', 'w10', 'w11', 'm1', 'm12']);   // bodies whose own hair, beard and glasses don't show through what you picked (toxic round 2)
   W.crowdFor = function (look, type, how) {
     const M = W.crowdModels(), ids = Object.keys(M);
     if (!ids.length || LOW || !W.modelsOn() || look.model) return null;
     const match = !!(how && how.match), me = !!look.me, mine = !me && !match && body ? body.userData.modelId : null, grey = look.hair === 0xd9d4cc || look.hair === 0xc8c4be;
-    const kid = W.isKid(look, type), fem = !!(look.dress || look.long), old = type === 'elder' || (match && grey), tone = skinTone(look.skin);
+    const kid = W.isKid(look, type), fem = !!(look.dress || (look.long && !(me && look.beard))), old = type === 'elder' || (match && grey), tone = skinTone(look.skin);
     const gap = id => {
       const m = M[id];
       let d = Math.abs(m.tone - tone) + (old ? (m.age >= 60 ? 0 : 0.4) : (m.age >= 60 ? 0.25 : 0));
-      if (me) d += (m.age >= 60 ? 0.3 : m.age > 35 ? 0.1 : 0) + (skinTone(m.tc) < 0.25 ? 0.15 : 0) + (look.beard ? (m.fb ? 0 : 0.5) : (m.fb ? 0.3 : 0)) + (id === 'm5' ? 1 : 0);   // you: a young face that takes your colours well (a black shirt hardly does); hair, shirt and skin are painted (meColours)
+      if (me) d += (m.age >= 60 ? 0.3 : m.age > 35 ? 0.1 : 0) + (skinTone(m.tc) < 0.25 ? 0.15 : 0) + (m.fb ? 0.5 : 0) + (ME_BODY.has(id) || kid ? 0 : 1) + (look.style === 7 && id === 'm1' ? 0.6 : 0);   // you: a young face that takes your colours well (a black shirt hardly does); hair, shirt and skin are painted (meColours), a beard is grown on (meBeard: a baked one keeps its own colour)
       else if (match) d += 0.5 * colGap(m.hc, look.hair) + 0.35 * colGap(m.tc, look.shirt) + (look.beard ? (m.fb ? 0 : 0.3) : (m.fb ? 0.12 : 0))
         + (look.glasses ? (m.gl ? 0 : 0.15) : (m.gl ? 0.08 : 0)) + (m.lh != null && !!m.lh !== !!look.long ? 0.12 : 0);
       return d;
@@ -5945,18 +5999,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return false;
   }
   const _twq = new THREE.Quaternion(), _twi = new THREE.Quaternion(), _twe = new THREE.Euler();
-  function syncModels(dt) {
+  function syncModels(dt, only) {   // only = just this figure, wherever it is (W.headShot)
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const cx = camera.position.x, cz = camera.position.z;
-    for (const g of modelPeople) {
+    for (const g of only ? [only] : modelPeople) {
       const u = g.userData, m = u.model;
       if (!g.parent) { if (++m.miss > 240) modelPeople.delete(g); continue; }
       m.miss = 0;
       g.getWorldPosition(_gp);
       const d = Math.hypot(_gp.x - cx, _gp.z - cz);
       _sph.center.set(_gp.x, _gp.y + 0.9, _gp.z);
-      const show = g === body || (d < PERF.modelR && _frus.intersectsSphere(_sph));
+      const show = g === body || !!only || (d < PERF.modelR && _frus.intersectsSphere(_sph));
       if (m.obj.visible !== show) m.obj.visible = show;
       if (!m.lazy) { m.lazy = true; m.obj.updateMatrixWorld = function (f) { if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }   // out of sight: 60 bones that nobody needs
       // the built figure under a model is all hidden: its 30 joints need no matrices, unless something visible hangs on it (a prop, a balloon)
@@ -5966,7 +6020,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         m.still = m.bare && (d > 14 || !show);
       }
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
-      const lo = g !== body && d > PERF.modelLoR + (m.lo ? 0 : 2);
+      const lo = g !== body && !only && d > PERF.modelLoR + (m.lo ? 0 : 2);
       if (u.hair) u.hair.userData.lod(lo && d > 5);
       if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
       const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
@@ -6813,19 +6867,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   W.label = function (text, o) {
     o = o || {};
-    const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '');
+    const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '') + '|' + (o.face ? o.faceKey : '');
     let tex = texCache.get(key);
     if (!tex) {
       const c = document.createElement('canvas'), g = c.getContext('2d'), size = o.size || 40;
       g.font = '700 ' + size + 'px Nunito, system-ui, ' + EMOJI_FONT;
-      const w = Math.min(900, Math.ceil(g.measureText(text).width) + size * 0.9), h = Math.round(size * 1.45);
+      const h = Math.round(size * 1.45), fw = o.face ? h * 0.98 : 0, w = Math.min(900, Math.ceil(g.measureText(text).width) + size * 0.9 + fw);   // face: a head shot (W.headShot) in front of the words
       c.width = w; c.height = h;
       g.fillStyle = o.bg || 'rgba(31,26,61,.86)';
       g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, h * 0.3); else g.rect(0, 0, w, h); g.fill();
       if (o.border) { g.lineWidth = 4; g.strokeStyle = o.border; g.stroke(); }
       g.font = '700 ' + size + 'px Nunito, system-ui, ' + EMOJI_FONT; g.fillStyle = o.fg || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
       if (o.stroke) { g.lineWidth = size * 0.2; g.lineJoin = 'round'; g.strokeStyle = o.stroke; g.strokeText(text, w / 2, h / 2 + size * 0.05, w - 8); }
-      g.fillText(text, w / 2, h / 2 + size * 0.05, w - 8);
+      g.fillText(text, (w + fw * 0.8) / 2, h / 2 + size * 0.05, w - 8 - fw);
+      if (o.face) { const r = h * 0.41, x = h * 0.56, y = h / 2; g.save(); g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = '#ffc21f'; g.fill(); g.clip(); g.drawImage(o.face, x - r, y - r, r * 2, r * 2); g.restore(); }
       tex = new THREE.CanvasTexture(c);
       tex.userData = { aspect: w / h };
       texCache.set(key, tex);
@@ -6837,6 +6892,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (o.depthTest === false) sp.renderOrder = 20;
     return sp;
   };
+  // puts another picture on a label that hangs already (its place, height and state stay as they are)
+  W.relabel = function (sp, text, o) { const n = W.label(text, o); sp.material.map = n.material.map; sp.material.needsUpdate = false; sp.scale.x = sp.scale.y * n.material.map.userData.aspect; n.material.dispose(); };
   // A figment's name plate (2026-11-21, the user: "each enemy has their health bar and name above their head, not in the HUD"):
   // its own little canvas (name + level on a pill coloured by rank, a health bar with a fading "just lost" part, an optional
   // hint line), redrawn only when something changed. plate.set({name, lvl, pct, rank, sub}); rank '', champ, guard, rare,
@@ -9288,6 +9345,72 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     POST.render(scene, camera);
   }
 
+  // Head shots (2026-12-25, "Cousin Max has two heads"): W.headShot(figure) -> Promise of a small canvas with that very person's
+  // face (null: not now). The figure steps out of the street for one tiny extra draw between two frames: 900 m up nothing
+  // shades it, layer 9 leaves everything else out, and the lights stand where a photographer puts them (the same lights and
+  // the same kind of target, so no shader is built). The picture comes back through a buffer the GPU fills when it has time:
+  // nothing waits for it. Who needs a face and when: cft-game.js G.faces.
+  let studio = null;
+  W.headShot = function (g) {
+    const u = g && g.userData, gl = renderer.getContext(), S = 176;
+    if (destroyed || !u || u.kind !== 'person' || !u.head || (u.modelId && !u.model && castSrc[u.modelId] !== 'fail') || !gl.fenceSync || !g.parent) return Promise.resolve(null);
+    if (!studio) {
+      studio = { rt: new THREE.WebGLRenderTarget(S, S, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 }), cam: new THREE.PerspectiveCamera(20, 1, 0.3, 2.4), p: new THREE.Vector3(), q: new THREE.Quaternion(), f: new THREE.Vector3(), busy: false };
+      studio.cam.layers.set(9); scene.traverse(o => { if (o.isLight) o.layers.enable(9); });   // every light, the far ones too: another number of lights would mean new shaders
+    }
+    if (studio.busy) return Promise.resolve(null);
+    const st = studio, cam = st.cam, t0 = performance.now(), on = [], y0 = g.position.y, L = lightAt(11), was = { bg: scene.background, up: renderer.shadowMap.needsUpdate, au: renderer.shadowMap.autoUpdate, off: CGU.cftOff.value, a: renderer.getClearAlpha(), info: renderer.info.autoReset };
+    renderer.getClearColor(_c); const cc = _c.getHex(), lights = [hemi, sun, fill, nightLight].map(l => [l, l.intensity, l.color.getHex(), l.position.clone()]), gnd = hemi.groundColor.getHex(), s4 = GFX ? Array.from(GFX.sun4) : null, head0 = u.head.rotation.clone(), tag = [];
+    st.busy = true;
+    try {
+      g.position.y = y0 + 900;
+      u.head.rotation.set(0, 0, 0);
+      g.updateWorldMatrix(true, true);
+      if (u.model) { syncModels(0, g); g.updateMatrixWorld(true); }
+      g.traverse(o => { if (o.isMesh) { on.push(o); o.layers.enable(9); if (o.frustumCulled) { o.frustumCulled = false; tag.push(o); } } });
+      const eye = u.model && u.model.bones.Head ? u.model.bones.Head : u.head; eye.getWorldPosition(st.p); g.getWorldQuaternion(st.q);
+      const k = g.getWorldScale(st.f).y * (u.kid ? 0.9 : 1); st.p.y += 0.12 * k;
+      st.f.set(0.3, 0.06, -1).normalize().applyQuaternion(st.q);   // people look down -z; a little from the side
+      cam.position.copy(st.p).addScaledVector(st.f, 1.34 * k); cam.lookAt(st.p); cam.updateMatrixWorld(true);
+      const key = st.f.clone().set(-0.55, 0.75, -1).normalize().applyQuaternion(st.q);
+      sun.position.copy(sun.target.position).addScaledVector(key, 60); sun.updateMatrixWorld(true); fill.position.copy(fill.target.position).addScaledVector(st.f.set(0.9, 0.3, -0.5).normalize().applyQuaternion(st.q), 60); fill.updateMatrixWorld(true);
+      sun.color.setHex(0xfff2e2); sun.intensity = L.sunI * 0.92; hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd); hemi.intensity = L.skyI; nightLight.intensity = 0;
+      if (s4) { GFX.sun4[0] = key.x; GFX.sun4[1] = key.y; GFX.sun4[2] = key.z; }
+      CGU.cftOff.value = 1; scene.background = null; renderer.shadowMap.needsUpdate = false; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false; renderer.info.reset();   // a new frame number: skeletons are worked out again
+      renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(st.rt); renderer.clear(); renderer.render(scene, cam);
+    } finally {
+      renderer.setRenderTarget(null); renderer.setClearColor(cc, was.a); renderer.info.autoReset = was.info; renderer.shadowMap.needsUpdate = was.up; renderer.shadowMap.autoUpdate = was.au; CGU.cftOff.value = was.off; scene.background = was.bg;
+      for (const [l, i, c, p] of lights) { l.intensity = i; l.color.setHex(c); l.position.copy(p); l.updateMatrixWorld(true); } hemi.groundColor.setHex(gnd); if (s4) for (let i = 0; i < 4; i++) GFX.sun4[i] = s4[i];
+      for (const o of on) o.layers.disable(9); for (const o of tag) o.frustumCulled = true;
+      u.head.rotation.copy(head0); g.position.y = y0; g.updateMatrixWorld(true);
+    }
+    const fb = renderer.properties.get(st.rt).__webglFramebuffer, buf = gl.createBuffer();
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, S * S * 4, gl.STREAM_READ); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    W.shotMs = performance.now() - t0;
+    return new Promise(res => {
+      const end = v => { gl.deleteSync(sync); gl.deleteBuffer(buf); st.busy = false; res(v); };
+      const look = n => {
+        if (destroyed) return end(null);
+        const s = gl.clientWaitSync(sync, 0, 0);
+        if (s === gl.TIMEOUT_EXPIRED && n < 200) { setTimeout(look, 12, n + 1); return; }
+        if (s === gl.WAIT_FAILED || s === gl.TIMEOUT_EXPIRED) return end(null);
+        const px = new Uint8Array(S * S * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        let sum = 0, n1 = 0; for (let y = S * 0.35 | 0; y < S * 0.62; y++) for (let x = S * 0.4 | 0; x < S * 0.6; x++) { const i = (y * S + x) * 4; if (px[i + 3] > 200) { sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; n1++; } }
+        if (n1 < 200) return end(null);   // nobody in the picture
+        const gain = Math.min(1.7, Math.max(0.8, 1 + (138 / Math.max(20, sum / n1) - 1) * 0.55));   // dark faces stay dark, but never lost in the dark
+        const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), im = c.createImageData(S, S), out = im.data;
+        for (let y = 0; y < S; y++) for (let x = 0, a = (S - 1 - y) * S * 4, b = y * S * 4; x < S; x++, a += 4, b += 4) { const al = px[a + 3], q = al ? 255 / al * gain : 0; out[b] = px[a] * q; out[b + 1] = px[a + 1] * q; out[b + 2] = px[a + 2] * q; out[b + 3] = al; }
+        c.putImageData(im, 0, 0);
+        end(cv);
+      };
+      setTimeout(look, 12, 0);
+    });
+  };
+  // gets a figure's pictures onto the GPU one at a time, a few frames apart, before it is drawn for the first time
+  W.preUpload = async g => { const seen = new Set(); g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !renderer.properties.get(m[k]).__webglInit) seen.add(m[k]); }); for (const t of seen) { if (destroyed) return; const t0 = performance.now(); renderer.initTexture(t); (W.upMs = W.upMs || []).push(Math.round(performance.now() - t0)); await new Promise(r => setTimeout(r, 40)); } };
+  W.myBody = () => body;
+
   // ---------------------------------------------------------------- little effects: bursts of emoji, comic words
   const fx = [];
   // W.burst(x, y, z, '⭐', 8, {spread, up, size, life, grav}): emoji fly out and fade
@@ -9387,6 +9510,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             if (PS) { PS.on = Object.assign({}, POST.on); POST.level = 3; POST.warm = true; for (const k in POST.on) POST.on[k] = true; POST.params.ao = Math.max(0.2, PS.ao || 0); }
             try { for (let i = 0; i < 3; i++) { if (!LOW) renderer.shadowMap.needsUpdate = true; draw(); } }
             finally { if (PS) { POST.warm = false; Object.assign(POST.on, PS.on); POST.level = PS.level; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
+            W.headShot(body);   // the photo studio's own target, so the first face costs nothing later
             gl.finish();   // wait for the driver to really build everything (the shadow and post shaders made by these draws)
           } catch (e) { console.warn('[cft] warm-up', e); }
           info.draw = Math.round(performance.now() - d0);
@@ -9407,6 +9531,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // no graphics card (SwiftShader, the tests' headless Chrome): building every shader up front takes minutes there
   W.softwareGL = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch (e) { return false; } })();
   W.renderInfo = () => POST && POST.info ? Object.assign({}, POST.info) : ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls });
+  W.shopWin = shopWin;   // which window display a kind of shop gets (tests)
   W.gfx = GFX;     // null on low quality (tests flip GFX.U.uDbg to see the facade shader's inputs)
   W.post = POST;   // null on low quality / WebGL1; tests and the play-test panel read POST.level / POST.params  // the last frame (tests, tuning)
   W.resize = resize;

@@ -212,7 +212,7 @@ function attach(G, api) {
     if (step.q) {
       const o = step.opts.map(x => ({ t: text(x.t), v: x.v }));
       if (!here && VIL[who]) o.push({ t: '🌙 Not tonight', v: '' });
-      const v = await U.choose({ who: who === 'snail' || who === 'star' ? null : who, title: D.CAST[who].e + ' ' + D.CAST[who].n, text: text(step.q), opts: o });
+      const v = await U.choose({ who: who === 'snail' || who === 'star' ? null : who, name: who === 'snail' || who === 'star' ? D.CAST[who].n : null, e: D.CAST[who].e, text: text(step.q), opts: o });
       if (!v) { U.toast(pick(T.KERB)); hereT = 12; return; }
       s.ch[step.key] = v;
       await play(who, step.opts.find(x => x.v === v).reply, place);
