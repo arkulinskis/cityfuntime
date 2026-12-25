@@ -120,13 +120,19 @@ function director(G, U, shell) {
 
   // ---- headlines
   const cur = { word: null, banner: null }, queue = [];
-  const inWay = it => (read() ? [cur.word, cur.banner] : [cur[it.type]]).filter(Boolean);
+  // A new level is one calm sequence (2026-12-25, toxic round 3: "toasts pile up at a level-up"): the big word, then one card with
+  // your points and what is new, then whatever waited. The card (it.card) comes once the fight and every other word are over, a
+  // second level updates the one that waits, and an answer to you (a toast) makes it step aside and come back.
+  const queued = () => queue.find(q => q.card), levelling = () => !!(cur.banner && cur.banner.card) || !!(cur.word && queued());
+  const inWay = it => (it.card ? [cur.word, cur.banner, note, read() && now() - it.at < T.cardWait] : read() || levelling() ? [cur.word, cur.banner] : [cur[it.type]]).filter(Boolean);
   function take(c) { clearTimeout(c.timer); if (c.el) c.el.remove(); if (cur[c.type] === c) cur[c.type] = null; }
   function headline(it) {
     it.at = now();
+    if (it.card) { const q = queued(); if (q) { it.at = q.at; queue.splice(queue.indexOf(q), 1); } queue.push(it); return; }   // the tick shows it: the big word, if there is one, goes first
+    if (it.pri === JOKE && levelling()) return;
     const way = inWay(it);
     if (way.length && it.pri === JOKE) { if (way.some(c => c.pri > JOKE || it.at - c.shown < T.jokeMin)) return; }
-    else if (way.length && it.pri === NEWS && way.some(c => c.pri > JOKE)) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS), 1); return; }
+    else if (way.length && it.pri === NEWS && way.some(c => c.pri > JOKE)) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS && !q.card), 1); return; }
     for (const c of way) { take(c); if (c.pri > JOKE && it.at - c.shown < 1) queue.unshift(c); }   // cut short before anybody could read it: again later
     show(it);
   }
@@ -136,7 +142,7 @@ function director(G, U, shell) {
     it.timer = setTimeout(() => {
       if (it.type === 'banner') el.classList.add('out');   // leaves fast (150 ms), and the next one only enters once this one is gone
       it.timer = setTimeout(() => { take(it); next(); }, it.type === 'banner' ? 160 : 0);
-    }, it.type === 'banner' && queue.length > 2 ? 1700 : it.ms);   // a queue moves faster
+    }, it.type === 'banner' && !it.card && queue.length > 2 ? 1700 : it.ms);   // a queue moves faster
   }
   function next() {
     const t = now();
@@ -149,11 +155,12 @@ function director(G, U, shell) {
 
   S.banner = function (title, sub, kind, color) {
     const k = kind || '', box = $('[data-banners]'); if (!box) return;
+    const card = k === 'level' && /^Level \d+!$/.test(title), lines = card && sub ? String(sub).split(' · ').slice(0, 3) : sub ? [sub] : [];
     const keep = /^(ach|level|loot|friend|done)/.test(k) ? 1e9 : k === 'fail' ? 6 : T.newsKeep;
-    headline({ type: 'banner', pri: k === 'fail' ? DANGER : NEWS, keep, ms: /^(done|level|loot|ach)/.test(k) ? 3600 : 3000, build() {
+    headline({ type: 'banner', pri: k === 'fail' ? DANGER : NEWS, keep, card, ms: card ? readMs(lines.join(' ')) : /^(done|level|loot|ach)/.test(k) ? 3600 : 3000, build() {
       const el = document.createElement('div');
       el.className = 'cft-banner ' + k;
-      el.innerHTML = '<b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '');
+      el.innerHTML = '<b>' + esc(title) + '</b>' + lines.map(l => '<span>' + esc(card ? l.charAt(0).toUpperCase() + l.slice(1) : l) + '</span>').join('');
       if (color) { el.style.setProperty('--boro', color.css || color); if (color.ink) el.style.setProperty('--boro-ink', color.ink); }  // borough banners wear the borough's colour
       box.appendChild(el);
       shell.style.setProperty('--bnh', el.offsetHeight + 'px');   // a toast sits above it
@@ -184,7 +191,8 @@ function director(G, U, shell) {
   const readMs = t => Math.max(3000, Math.min(6500, 1400 + t.length * 34));   // a long tip stays longer
   function hideNote() { const el = $('[data-toast]'); if (el) { el.classList.remove('show'); setTimeout(() => { if (!note) el.textContent = ''; }, 300); } if (note) clearTimeout(note.timer); note = null; }
   function setNote(n) {
-    const el = $('[data-toast]'); if (!el) return;
+    const el = $('[data-toast]'), c = cur.banner; if (!el) return;
+    if (c && c.card) { take(c); if (now() - c.shown < c.ms / 1700) queue.unshift(c); }   // not read yet: back after this answer
     if (note) { clearTimeout(note.timer); if (note.tip && !n.tip && now() - note.at < note.ms / 2000) tips.unshift(note); }   // a tip you couldn't finish comes back
     note = n; n.at = now(); el.textContent = n.text; el.classList.toggle('tip', !!n.tip); el.classList.add('show');
     n.timer = setTimeout(hideNote, n.ms);
@@ -216,7 +224,7 @@ function director(G, U, shell) {
 
   // ---- the ticker (top middle): one compliment at a time, a joke by nature
   S.ticker = function (text, who, e) {
-    const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1) return;
+    const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1 || levelling()) return;
     const el = document.createElement('div');
     el.className = 'cft-tk';
     el.innerHTML = '<i></i><p><b></b> <span></span></p>';
@@ -238,6 +246,7 @@ function director(G, U, shell) {
   let side = 1;
   function gate(list, x, y, z, text) {
     const t = now(), p = G.W.player.pos, near = Math.hypot(x - p.x, z - p.z) < T.near, num = /^[-+]?\d+$/.test(text), must = MUST.test(text);
+    if (levelling() && /AURA/.test(text)) return null;   // the level says it already
     if (!num && t - (said.get(text) || -99) < T.again) return null;   // "RESISTS" once, not five times
     const rivals = list.filter(f => f.dir.near === near && f.dir.num === num && f.t < f.life), max = near ? (num ? T.nums : T.words) : T.far;
     if (rivals.length >= max) {   // the oldest makes room once it has been read; otherwise the new one is dropped

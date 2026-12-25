@@ -309,3 +309,8 @@ Tests: `--scale` (scaletest.js at seven window sizes), pictures: `--scaleshots`.
 - **`W.pop`** asks `gate` (two words + two numbers near you, no repeats) and `place` keeps them off your body, off the headline and apart.
 - **Mouse label**: `.cft-mouse`, only on a mouse device while you play with nothing open and the mouse free.
 - Measure: paste `tools/live/wordcount.js`, `__words.start()`, fight, `__words.report()`.
+
+### A new level (2026-12-25, toxic round 3)
+
+`U.banner('Level N!', text, 'level')` is a card (`it.card`): the big word first, then the card (the text split at ' · ', at most three lines), then whatever waited. It waits for the end of a fight (`D.TUNE.words.cardWait` at most) and for a note that is being read; a toast (an answer) makes it step aside and come back; jokes, the ticker and "+AURA" keep quiet meanwhile. A second level updates the waiting card.
+

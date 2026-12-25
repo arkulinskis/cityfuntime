@@ -1147,6 +1147,7 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ street folk
   function folkLook(d) { return Object.assign(W.randomLook(d.id.length * 913 + d.id.charCodeAt(0) * 7), { hat: null, bag: null, dress: false, shorts: false, glasses: false, beard: false, stripes: null, logo: null, phones: null, scarf: null, sleeve: 'long', shirt: 0x6b7280, pants: 0x3a3f4a }, d.look); }
+  F.folkObj = d => W.realPerson(folkLook(d), d.elder ? 'elder' : null, D.OWN_LOOK['folk:' + d.id]);
   function spawnFolk(d) {
     const f = fun(), s = save(), p = P();
     let at = f.folkAt[d.id], q = at && at.day === s.day ? G.xz(at) : null, yaw = at ? at.yaw : 0;
@@ -1157,7 +1158,7 @@ function attach(G, api) {
       const a = G.ll(k.x, k.z);
       f.folkAt[d.id] = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, yaw: Math.round(yaw * 100) / 100, day: s.day };
     }
-    const obj = new THREE.Group(), fig = W.realPerson(folkLook(d), d.elder ? 'elder' : null);
+    const obj = new THREE.Group(), fig = F.folkObj(d);
     obj.add(fig);
     const mat = W.propMesh('blanket'); mat.position.set(0, 0.02, 0.1); obj.add(mat);
     const cup = W.propMesh('cup'); cup.position.set(0.55, 0.05, -0.6); obj.add(cup);

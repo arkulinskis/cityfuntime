@@ -615,7 +615,7 @@ function create(THREE) {
       const seed = look.hs != null ? look.hs * 7 + (c(look.shirt) % 97) : (c(look.hair) % 89) + (c(look.shirt) % 97) + 5;
       let style = look.wild != null ? look.wild : seed % STYLES.length;
       if (look.me && look.wild == null) style = STYLES.length + (c(look.style) % PLAIN.length + PLAIN.length) % PLAIN.length;   // you: what you picked is what you get
-      else if (cover) style = HATTED[seed % 2];
+      else if (cover && !(look.named && HATTED.includes(look.wild))) style = HATTED[seed % 2];
       // the nearest real hair colour, so people share shapes instead of each building their own
       const root = natural(own != null ? own : c(look.hair));
       const s2 = seed * 5 + style * 3, p = s2 % 14, mode = look.dyeM != null ? look.dyeM : p < 4 ? (style === 3 || style === 11 ? 0 : 5) : p < 9 ? 0 : p < 11 ? 1 : 2;

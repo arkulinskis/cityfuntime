@@ -678,3 +678,8 @@ lists every long frame with what it did: JS steps, shader compiles, GPU uploads,
 **Head shots (2026-12-25):** `W.headShot(figure)` -> Promise of a 176 px canvas with that person's face: one extra draw between frames
 with the same lights and kind of target (every light has layer 9 on, or the shaders would be built again: 100 ms), read back
 without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by one. `W.shotMs` = the last one's cost (1 to 5 ms).
+
+### People with a name (2026-12-25, toxic round 3)
+
+`D.OWN_LOOK` (cft-content.js) gives every giver, crew boss and street folk their own body + hairdo; `W.crowdFor(look, type, {match, own})` puts it on (`look.named`), `W.ownHair` only the hair (Actor Troop characters), `look.paint` recolours the shirt when two people share a body. Cousin Max and Coach Kim have no hair entry: they stay as they were. A new named person: add a row; `--rpg` fails when two look the same.
+

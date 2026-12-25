@@ -521,9 +521,9 @@ function attach(G, api) {
     const q = ms.items[i], o = moments.get(id + ':' + i), l = CP.COINS[q[3] || 'line'], a = o && o.m ? o.m : G.xz({ lat: q[0], lon: q[1] });
     return { x: a.x, z: a.z, e: l[0], label: l[1] };
   };
-  function dropCoin(q, id, i, x, z) {   // out of its moment: an ordinary coin right here
+  function dropCoin(q, id, i, x, z, small) {   // out of its moment: a coin right here (small = it fell out of somebody)
     const a = G.ll(x, z); q[0] = Math.round(a.lat * 1e6) / 1e6; q[1] = Math.round(a.lon * 1e6) / 1e6; q[3] = 0;
-    G.spawnPickup('coin', x, z, id, i); G.rt.goalDirty = true; G.dirty();
+    const k = G.spawnPickup('coin', x, z, id, i); if (small) G.dropped(k); G.rt.goalDirty = true; G.dirty();
   }
   function makeMoment(how, a, id, i) {
     const N = D.TUNE.trail, high = up => { const k = G.spawnPickup('coin', a.x, a.z, id, i); k.gy += up; k.reach = N.reach; return k; };
@@ -531,7 +531,7 @@ function attach(G, api) {
     if (how === 'foe') {
       const b = D.MONSTERS.slime, m = F.spawnMonster('slime', a.x, a.z, { def: Object.assign({}, b, { n: 'Coin thief', coins: [0, 0], hp: b.hp * N.thiefHp }), lvl: 1, atkMul: 0.5, aggro: 9, home: { x: a.x, z: a.z }, leash: 9, event: 1e9 });
       if (!m) return null;
-      const sp = W.emojiSprite('🪙', 0.9 / (m.obj.userData.size || 1)); sp.position.y = (m.obj.userData.h || 1.4) + 1.5; m.obj.add(sp); return { m };
+      const sp = W.emojiSprite('🪙', 0.6 / (m.obj.userData.size || 1)); sp.position.y = (m.obj.userData.h || 1.4) + 1.5; m.obj.add(sp); return { m };
     }
     if (how === 'roof') return W.carAt(a.x, a.z, 0.3) ? { k: high(N.roofUp), car: true } : null;
     if (how === 'hole') { G.chaos.spawnHole(a.x, a.z); return { k: high(N.holeUp) }; }
@@ -545,8 +545,8 @@ function attach(G, api) {
         if (q[2] || !q[3]) return;
         const key = id + ':' + i, a = G.xz({ lat: q[0], lon: q[1] }), o = moments.get(key); live.add(key);
         if (!o) { if (Math.hypot(a.x - p.x, a.z - p.z) < 100) { const n = makeMoment(q[3], a, id, i); if (n) moments.set(key, n); else dropCoin(q, id, i, a.x, a.z); } return; }
-        if (o.pin) { if (o.open) { moments.delete(key); W.pop(a.x, gy(a.x, a.z) + 2, a.z, 'A COIN!', '#ffd23f', 1); dropCoin(q, id, i, a.x, a.z); } else if (!G.chaos.pinatas.includes(o.pin)) moments.delete(key); }
-        else if (o.m) { if (o.m.dead) { moments.delete(key); const s = W.clearAt(o.m.x, o.m.z, 0.5) ? o.m : a; dropCoin(q, id, i, s.x, s.z); } else if (!F.monsters.includes(o.m)) moments.delete(key); }
+        if (o.pin) { if (o.open) { moments.delete(key); W.pop(a.x, gy(a.x, a.z) + 2, a.z, 'A COIN!', '#ffd23f', 1); dropCoin(q, id, i, a.x, a.z, true); } else if (!G.chaos.pinatas.includes(o.pin)) moments.delete(key); }
+        else if (o.m) { if (o.m.dead) { moments.delete(key); const s = W.clearAt(o.m.x, o.m.z, 0.5) ? o.m : a; dropCoin(q, id, i, s.x, s.z, true); } else if (!F.monsters.includes(o.m)) moments.delete(key); }
         else if (!G.rt.pickups.includes(o.k)) moments.delete(key);
         else if (o.car && !W.carAt(a.x, a.z, 0.3)) { o.car = false; o.k.gy = W.surfaceAt(a.x, a.z); }   // somebody blew up the car: it comes down
       });

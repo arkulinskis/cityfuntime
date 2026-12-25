@@ -278,7 +278,7 @@ function create(opts) {
       if (r > 0.86) { g.fillStyle = '#4f8a3a'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + 17 + k * 7.5, y + 45, 3.2, 0, 6.3); g.fill(); } g.fillStyle = '#b5523b'; g.fillRect(x + 13, y + 46, 38, 2.5); } // window box
       else if (r > 0.6 && r < 0.66) { g.fillStyle = '#3a3f4a'; g.fillRect(x + 9, y + 38, 46, 1.5); for (let k = 0; k <= 46; k += 4.6) g.fillRect(x + 9 + k, y + 38, 1, 9); } // a little railing
       if (r < 0.46) {
-        n.fillStyle = r < 0.05 ? '#9fd0ff' : r < 0.09 ? '#ffa8d0' : hash(i + j * 5) < 0.5 ? '#ffd27a' : '#ffe9b0'; // a TV, a neon, lamps
+        n.fillStyle = r < 0.05 ? '#9fd0ff' : hash(i + j * 5) < 0.5 ? '#ffd27a' : '#ffe9b0'; // a TV, lamps
         n.fillRect(x + 14, y + 12, 36, 34);
         n.fillStyle = 'rgba(0,0,0,.35)'; n.fillRect(x + 31, y + 12, 2, 34); n.fillRect(x + 14, y + 28, 36, 2);
       }
@@ -5760,7 +5760,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       tex = new THREE.DataTexture(out, P.w, P.h, THREE.RGBAFormat);
       Object.assign(tex, { flipY: false, encoding: map0.encoding, anisotropy: map0.anisotropy, wrapS: map0.wrapS, wrapT: map0.wrapT, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
-      if (meTex.size > 3) { const [k0, t0] = meTex.entries().next().value; meTex.delete(k0); t0.dispose(); }
+      if (meTex.size > 7) { const [k0, t0] = meTex.entries().next().value; meTex.delete(k0); t0.dispose(); }
     } else meTex.delete(key);
     meTex.set(key, tex);
     obj.traverse(o => { if (o.isSkinnedMesh) { const m = o.material.clone(); m.map = tex; o.material = GFX ? GFX.rim(m) : m; } });
@@ -5800,6 +5800,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const holder = obj.getObjectByName('Body') || obj;
       if (mk) obj.scale.setScalar(mk);   // townspeople: g is scaled by look.h, the model has its own height (W.crowdFor)
       if (look && look.me && modelEntry(id).crowd) meColours(obj, src, id, look);   // you: the colours you chose
+      else if (look && look.paint != null) meColours(obj, src, id, { shirt: look.paint });   // two people with one body: another shirt
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
       wearSkates(u, src, obj, bones, g);
@@ -5813,7 +5814,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
         if (!look || !look.me || me.crowd || look.wild >= 0) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));   // you as one of the characters: their own hair, like the portrait you picked
         if (u.hair && look && look.me && ME_TRIM.has(id) && !HAIR.pick(look).cover) meTrim(obj, src, bones.Head, u.model.k);
-        if (look && look.me && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && HAIR && meBeard(src.fit, me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
+        if (look && (look.me || look.named && me.crowd) && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && !(look.named && me.fb) && HAIR && meBeard(src.fit, look.named ? me.hc : me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
         const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
@@ -5876,6 +5877,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.crowdFor = function (look, type, how) {
     const M = W.crowdModels(), ids = Object.keys(M);
     if (!ids.length || LOW || !W.modelsOn() || look.model) return null;
+    const own = how && how.own;   // somebody with a name: the look D.OWN_LOOK gives them
+    if (own && M[own.b]) { W.ownHair(look, own); Object.assign(look, { model: own.b, mk: 1 / (look.h || 1), glasses: !!own.gl, beard: !!own.fb, paint: own.sh }); return own.b; }
     const match = !!(how && how.match), me = !!look.me, mine = !me && !match && body ? body.userData.modelId : null, grey = look.hair === 0xd9d4cc || look.hair === 0xc8c4be;
     const kid = W.isKid(look, type), fem = !!(look.dress || (look.long && !(me && look.beard))), old = type === 'elder' || (match && grey), tone = skinTone(look.skin);
     const gap = id => {
@@ -5894,9 +5897,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     look.mk = kid ? 0.95 / 0.62 : match ? 1 / (look.h || 1) : (0.97 + ((look.hs || 0) % 7) * 0.01) / (look.h || 1);
     return id;
   };
+  W.ownHair = (look, own) => Object.assign(look, { named: true, wild: own.w, dye: own.dye, dyeM: own.dye === -1 ? null : own.m, silly: null, hat: null, beanie: null });
   // W.realPerson(look, type): W.person with the closest realistic townsperson (a copy of look: saves keep the built look)
   // (type 'player': your own look, with your colours; no passer-by gets the same body, see `mine`)
-  W.realPerson = (look, type) => { const l = Object.assign({}, look); if (type === 'player') l.me = true; W.crowdFor(l, type, { match: true }); return W.person(l); };
+  W.realPerson = (look, type, own) => { const l = Object.assign({}, look); if (type === 'player') l.me = true; W.crowdFor(l, type, { match: true, own }); return W.person(l); };
   // A silly extra on a realistic model (2026-11-27): a party hat, a traffic cone, antlers, a propeller cap or a flower,
   // parented to the model's Head bone (its rest frame matches the figure's head: +y up, -z forward). top = the crown of
   // the head above the bone, measured once per model. Face and belly extras (moustache, nose glasses, duck ring,
@@ -9391,6 +9395,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // the same kind of target, so no shader is built). The picture comes back through a buffer the GPU fills when it has time:
   // nothing waits for it. Who needs a face and when: cft-game.js G.faces.
   let studio = null;
+  const FRINGE = new Set(['w3', 'w5', 'w6', 'w9', 'w12', 'w13', 'ava']);   // a fringe over one eye: photographed from the other side
   W.headShot = function (g) {
     const u = g && g.userData, gl = renderer.getContext(), S = 176;
     if (destroyed || !u || u.kind !== 'person' || !u.head || (u.modelId && !u.model && castSrc[u.modelId] !== 'fail') || !gl.fenceSync || !g.parent) return Promise.resolve(null);
@@ -9410,10 +9415,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       g.traverse(o => { if (o.isMesh) { on.push(o); o.layers.enable(9); if (o.frustumCulled) { o.frustumCulled = false; tag.push(o); } } });
       const eye = u.model && u.model.bones.Head ? u.model.bones.Head : u.head; eye.getWorldPosition(st.p); g.getWorldQuaternion(st.q);
       const k = g.getWorldScale(st.f).y * (u.kid ? 0.9 : 1); st.p.y += 0.12 * k;
-      st.f.set(0.3, 0.06, -1).normalize().applyQuaternion(st.q);   // people look down -z; a little from the side
+      const lr = FRINGE.has(u.modelId) ? -1 : 1;
+      st.f.set(0.3 * lr, 0.06, -1).normalize().applyQuaternion(st.q);   // people look down -z; a little from the side
       cam.position.copy(st.p).addScaledVector(st.f, 1.34 * k); cam.lookAt(st.p); cam.updateMatrixWorld(true);
-      const key = st.f.clone().set(-0.55, 0.75, -1).normalize().applyQuaternion(st.q);
-      sun.position.copy(sun.target.position).addScaledVector(key, 60); sun.updateMatrixWorld(true); fill.position.copy(fill.target.position).addScaledVector(st.f.set(0.9, 0.3, -0.5).normalize().applyQuaternion(st.q), 60); fill.updateMatrixWorld(true);
+      const key = st.f.clone().set(-0.55 * lr, 0.75, -1).normalize().applyQuaternion(st.q);
+      sun.position.copy(sun.target.position).addScaledVector(key, 60); sun.updateMatrixWorld(true); fill.position.copy(fill.target.position).addScaledVector(st.f.set(0.9 * lr, 0.3, -0.5).normalize().applyQuaternion(st.q), 60); fill.updateMatrixWorld(true);
       sun.color.setHex(0xfff2e2); sun.intensity = L.sunI * 0.92; hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd); hemi.intensity = L.skyI; nightLight.intensity = 0;
       if (s4) { GFX.sun4[0] = key.x; GFX.sun4[1] = key.y; GFX.sun4[2] = key.z; }
       CGU.cftOff.value = 1; scene.background = null; renderer.shadowMap.needsUpdate = false; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false; renderer.info.reset();   // a new frame number: skeletons are worked out again

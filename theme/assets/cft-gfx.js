@@ -27,7 +27,14 @@ float gfbm(vec2 p) { return gn2(p) * 0.55 + gn2(p * 2.07 + 13.1) * 0.3 + gn2(p *
 
 // ------------------------------------------------------------------ facades
 const WALL_HEAD = NOISE + `
-uniform float uNight, uDay, uDbg, uTime, uFx, uRoom;
+uniform float uNight, uDay, uDbg, uTime, uFx, uRoom, uCalm;
+// One calm, warm colour per window for the whole night (2026-12-25, toxic round 3: "haunted disco windows"): every house has its
+// own shade (gHouse), from candle amber to soft cream, and each room sits a little beside it.
+float gHouse = 0.5;
+vec3 warmOf(float seed) {
+  float t = clamp(gHouse * 0.7 + 0.3 * gh21(vec2(seed, 3.0)), 0.0, 1.0);
+  return t < 0.5 ? mix(vec3(1.0, 0.68, 0.36), vec3(1.0, 0.78, 0.48), t * 2.0) : mix(vec3(1.0, 0.78, 0.48), vec3(1.0, 0.87, 0.66), t * 2.0 - 1.0);
+}
 uniform vec3 uSkyTop, uSkyLow;
 varying vec3 vWA; varying vec3 vWP; varying vec3 vWN; varying vec2 vFU;
 uniform highp sampler2DArray wallTex; uniform highp sampler2DArray wallNrm; uniform float wOn; uniform vec3 wMean[6]; uniform float wScale[6];
@@ -141,14 +148,15 @@ vec3 room(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, float shop
   // daylight comes in through the window and fades towards the back; at night the lamps light it evenly
   float day = uDay * (0.34 - 0.16 * depth) * (shop > 0.5 ? 1.1 : 1.0);
   // warm light indoors, brighter near the ceiling lamp and falling off into the corners (2026-12-15)
-  vec3 lamp = (shop > 0.5 ? vec3(1.0, 0.84, 0.6) : (gh21(vec2(seed, 3.0)) > 0.12 ? vec3(1.0, 0.78, 0.46) : vec3(0.78, 0.86, 1.0))) * lit * (1.12 - 0.35 * depth);
+  vec3 lamp = (shop > 0.5 ? vec3(1.0, 0.84, 0.6) : warmOf(seed)) * lit * (1.12 - 0.35 * depth);
   lamp *= mix(1.0, 0.45 + 0.75 * exp(-0.35 * dot(h - vec3(sz.x * 0.5, y1, -D * 0.5), h - vec3(sz.x * 0.5, y1, -D * 0.5)) * 0.35), 0.75);
   if (shop < 0.5) {
-    float pk = gh21(vec2(seed, 27.0));   // after dark: TVs that flicker, a few rooms with a party going on (2026-12-24)
-    if (lit < 0.5 && pk > 0.82) lamp += vec3(0.25, 0.42, 0.95) * uNight * (0.5 + 0.35 * gn2(vec2(uTime * 3.1, seed * 40.0)) + 0.25 * gn2(vec2(uTime * 11.0, seed * 9.0)));
-    else if (pk < 0.07) { vec3 pc = 0.5 + 0.5 * cos(6.2832 * (floor(uTime * 1.6 + seed * 9.0) * 0.29 + vec3(0.0, 0.33, 0.67))); lamp = mix(lamp, pc * 1.5, uNight * 0.85); }
+    float pk = gh21(vec2(seed, 27.0));
+    // a few dark rooms have a TV on: a soft glow that breathes over 7 to 12 seconds, each in its own time (whole turns per
+    // 1000 s, where uTime starts again); uCalm = 1 (reduced motion) holds it still. Nothing in a window may change faster.
+    if (lit < 0.5 && pk > 0.9) lamp += vec3(0.34, 0.45, 0.72) * uNight * (0.62 + 0.13 * (1.0 - uCalm) * sin(6.2832 * (uTime * 0.001 * floor(82.0 + 55.0 * gh21(vec2(seed, 29.0))) + seed)));
     else if (surf == 0 && lit > 0.5 && pk > 0.6) {   // someone standing in the room, swaying a little
-      float sx = (h.x - (sz.x * (0.25 + 0.5 * gh21(vec2(seed, 28.0))) + 0.12 * sin(uTime * 0.7 + seed * 50.0))), sy = h.y + sill;
+      float sx = (h.x - (sz.x * (0.25 + 0.5 * gh21(vec2(seed, 28.0))) + 0.12 * (1.0 - uCalm) * sin(uTime * 0.7 + seed * 50.0))), sy = h.y + sill;
       float who = max(1.0 - smoothstep(0.1, 0.13, length(vec2(sx, (sy - 1.62) * 0.85))), (1.0 - smoothstep(0.17, 0.22, abs(sx) + max(0.0, sy - 1.25) * 0.35)) * step(sy, 1.46));
       lamp *= 1.0 - 0.8 * who;
     }
@@ -284,6 +292,7 @@ void facade(vec3 base) {
   vec3 emi = vec3(0.0);
   float floorI = ci.y;
   float s1 = gh21(vec2(seed, 1.0)), s2 = gh21(vec2(seed, 2.0));
+  gHouse = gh21(vec2(seed, 33.0));
   bool shopFloor = shopBand > 0.5 && floorI < 0.5;
   float metal = 0.0;
   if (st == 6) {
@@ -393,7 +402,7 @@ void facade(vec3 base) {
             vec3 bc = bl > 0.96 ? vec3(0.8, 0.5, 0.46) : vec3(0.92, 0.88, 0.8);
             bc *= 1.0 - 0.12 * detail * step(0.5, fract(pg.y * 18.0));
             alb = bc * 0.6; rough = 0.8;
-            emi = bc * (0.08 * uDay + lit * (0.5 + 0.45 * pg.y / sz.y) * vec3(1.0, 0.76, 0.48));
+            emi = bc * (0.08 * uDay + lit * (0.5 + 0.45 * pg.y / sz.y) * warmOf(wseed));
           } else {
             vec3 rc;
             if (shopFloor && sOn > 0.5) rc = shopRoom(pg, sz, -vt, sill, gh21(ci * 3.1 + seed * 13.0), lit, shopK, sz, 0.0, sgx, sgy, door);
@@ -749,7 +758,7 @@ function create(THREE, renderer) {
   linearChunks(THREE, true);
   for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC }, cftFx: { value: X.fx4 } });
   const U = X.U = {
-    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uRoom: { value: 1 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uRoom: { value: 1 }, uCalm: { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
   const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);

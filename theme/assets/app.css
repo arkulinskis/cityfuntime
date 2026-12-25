@@ -1914,6 +1914,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
   .cft-hype { top: 70px; width: min(760px, 100 * var(--vw) - min(300px, 32 * var(--vw)) - min(340px, 30 * var(--vw)) - 56px); left: calc(50% + (min(300px, 32 * var(--vw)) - min(340px, 30 * var(--vw))) / 2); }
 }
 .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(24px + var(--bnh, 88px)); }
+@media (min-height: 501px) { .cft:not(.building):has(.cft-drive:not([hidden])):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(112px + var(--bnh, 88px)); } }   /* driving: the banner stands on the dashboard */
 @media (max-width: 720px) { .cft-hype { top: calc(29% + 56px); } .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(34px + var(--bnh, 88px)); } }
 @media (max-height: 500px) and (orientation: landscape) {   /* a phone on its side: the toast beside the banner, not on top of your card */
   .cft-hype { top: 66px; }
