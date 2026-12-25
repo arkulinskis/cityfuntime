@@ -7584,7 +7584,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const e = W.propNear(player.pos.x, player.pos.z, 0.75);
           if (e && e.k !== 'tree' && e.k !== 'lamp') {
             player.chain = (player.chain || 0) + 1;
-            player.vy = Math.max(11.5, -player.vy * 0.8) * Math.min(1.6, 1 + 0.12 * player.chain); player.jumps = 1;
+            player.vy = Math.min(26, Math.max(11.5, -player.vy * 0.8) * Math.min(1.6, 1 + 0.12 * player.chain)); player.jumps = 1;
             W.burst(player.pos.x, player.pos.y, player.pos.z, '⭐', 4, { spread: 2, size: 0.4 });
             if (W.onPropBounce) W.onPropBounce(e, player.chain);
           }
@@ -7615,7 +7615,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (player.vy < -1 && up < 0.12 && up > player.vy * dt - 0.5) {
           const fall = -player.vy;
           player.chain = (player.chain || 0) + 1; player.pos.y = tc.top + 0.02;
-          player.vy = Math.max(12.5, fall * 0.75) * Math.min(1.5, 1 + 0.1 * (player.chain - 1)); player.jumps = 1; player.grounded = false; player.fell = 0;
+          player.vy = Math.min(26, Math.max(12.5, fall * 0.75) * Math.min(1.5, 1 + 0.1 * (player.chain - 1))); player.jumps = 1; player.grounded = false; player.fell = 0;
           player.vel.x += tc.ux * c.speed * 0.6; player.vel.z += tc.uz * c.speed * 0.6;
           W.rockTraffic(c, { down: 1.4 + fall * 0.08, pitch: -tc.along / tc.hl * 1.5, roll: -tc.across / tc.hw * 1.8 });
           W.burst(player.pos.x, tc.top + 0.1, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
