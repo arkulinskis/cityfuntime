@@ -656,12 +656,12 @@ function mount(root, opts) {
         const d = Math.hypot(x - at.x, z - at.z);
         if (d < gap * 0.6 || d > gap * 1.15 || W.onStreet(x, z) || !W.clearAt(x, z, 0.8) || W.carAt(x, z, 0.8) || out.some(q => Math.hypot(q.x - x, q.z - z) < T.gap * 0.6)) return;
         const r = walls(at, { x, z }); if (r < 0) return;
-        good.push({ x, z, v: Math.abs(d - gap) * 0.5 + (dir ? (1 - ((x - at.x) * dir.x + (z - at.z) * dir.z) / d) * 9 : 0) + r * 0.8 + (W.propNear(x, z, 1.3) ? 5 : 0) });
+        good.push({ x, z, v: Math.abs(d - gap) * 0.5 + (dir ? (1 - ((x - at.x) * dir.x + (z - at.z) * dir.z) / d) * 9 : 0) + r * 0.8 + (T.wall - wallGap(x, z)) * 7 + (W.propNear(x, z, 1.3) ? 5 : 0) });
       };
       for (const s of W.subsNear(at.x, at.z, gap * 1.3)) for (const g of s.walk || []) {
         const dx = g.x2 - g.x1, dz = g.z2 - g.z1, L = Math.hypot(dx, dz) || 1, off = g.w / 2 + 1.2;
         const m = ((at.x - g.x1) * dx + (at.z - g.z1) * dz) / L; if (m < -gap * 1.2 || m > L + gap * 1.2) continue;
-        for (let t = Math.max(0, m - gap * 1.2); t <= Math.min(L, m + gap * 1.2); t += 2) { const x = g.x1 + dx / L * t, z = g.z1 + dz / L * t; if (g.car) for (const sd of [1, -1]) look(x - dz / L * off * sd, z + dx / L * off * sd); else look(x, z); }
+        for (let t = Math.max(0, m - gap * 1.2); t <= Math.min(L, m + gap * 1.2); t += 2) { const x = g.x1 + dx / L * t, z = g.z1 + dz / L * t; if (g.car) for (const sd of [1, -1]) look(x - dz / L * off * sd, z + dx / L * off * sd); else for (const o of [0, 1.3, -1.3]) look(x - dz / L * o, z + dx / L * o); }
       }
       const pick4 = []; for (const q of good.sort((a, b) => a.v - b.v)) if (pick4.length < 4 && pick4.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 5)) pick4.push(q);
       return pick4;
@@ -682,6 +682,8 @@ function mount(root, opts) {
     return longest;   // shorter than n only where nothing else is in sight: the rest is scattered around, as before
   }
   G.coinTrail = coinTrail;
+  // how far a spot is from the walls around it, in steps up to D.TUNE.trail.wall (mission things keep that far away where the street allows it)
+  const wallGap = (x, z) => { const m = D.TUNE.trail.wall; for (const g of [m, m * 0.75, m * 0.5]) if (W.clearAt(x, z, g)) return g; return 0.8; };
   function beginStep(id) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
     if (!step) return completeMission(id);
@@ -695,8 +697,8 @@ function mount(root, opts) {
           if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + m.at) || spotOf(m.giver, m.at); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
           const items = step.trail ? coinTrail(c, step.n) : [];
           for (let i = items.length; i < step.n; i++) {
-            const s = W.randomWalkSpot(c.x, c.z, step.far ? 250 : 45, step.far ? 600 : 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35)) ||
-              W.randomWalkSpot(c.x, c.z, 20, 500) || { x: c.x + rnd(-80, 80), z: c.z + rnd(-80, 80) };
+            const s = W.randomWalkSpot(c.x, c.z, step.far ? 250 : 45, step.far ? 600 : 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35) && wallGap(x, z) >= D.TUNE.trail.wall) ||
+              W.randomWalkSpot(c.x, c.z, 20, 500, (x, z) => wallGap(x, z) > 2) || W.randomWalkSpot(c.x, c.z, 20, 500) || { x: c.x + rnd(-80, 80), z: c.z + rnd(-80, 80) };
             items.push(s);
           }
           ms.items = items.map(q => { const a = ll(q.x, q.z); return [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, 0]; });
@@ -966,8 +968,8 @@ function mount(root, opts) {
         if (owned(step.item) || has(step.item)) return null;
         const kind = Object.keys(D.KINDS).find(k => D.KINDS[k].sells.includes(step.item));
         if (!kind) return null;
-        const pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 });
-        return { x: pl.pin.x, z: pl.pin.z, label: pl.name, e: D.ITEMS[step.item].e };
+        const pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 }), f = frontOf(pl);
+        return { x: f.x, z: f.z, label: pl.name, e: D.ITEMS[step.item].e };
       }
       case 'tag': case 'own': {
         if (step.do === 'tag' || step.what === 'turf') { const t = nearestTagTarget(); if (t) return t; }
@@ -1001,7 +1003,34 @@ function mount(root, opts) {
   }
   const self = o => o;
   const goalAt = (q, label, e) => (q ? { x: q.x, z: q.z, label, e } : null);
-  function shopGoal(kind) { const p = P(), pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 }); return pl ? { x: pl.pin.x, z: pl.pin.z, label: pl.name || D.KINDS[kind].n, e: D.KINDS[kind].e } : null; }
+  // Where you stand to walk into a shop (2026-12-25): right before the wall its sign hangs on. {x, z} the spot, wall = that wall, or
+  // null for a place without one you can walk up to (a park, a metro entrance): then it's the place's pin on the pavement.
+  const fronts = new Map();
+  function frontOf(pl) {
+    const o = fronts.get(pl.id); if (o && rt.t - o.t < 4 && rt.t >= o.t) return o;
+    const w = pl.kind === 'metro' ? null : W.wallOf(pl), q = { t: rt.t, x: pl.pin.x, z: pl.pin.z, wall: null };
+    if (w) {
+      const x = w.x + w.nx * 1.1, z = w.z + w.nz * 1.1, L = Math.hypot(pl.pin.x - x, pl.pin.z - z); let free = W.clearAt(x, z, 0.5);
+      for (let i = 1; i < L && free; i++) if (!W.clearAt(x + (pl.pin.x - x) * i / L, z + (pl.pin.z - z) * i / L, 0.3)) free = false;
+      if (free) { q.x = x; q.z = z; q.wall = { x: w.x, z: w.z, nx: w.nx, nz: w.nz, ux: w.ux, uz: w.uz, hw: w.w / 2 }; }
+    }
+    if (!q.wall && pl.kind !== 'metro' && W.onStreet(q.x, q.z)) {   // its mark is on the road: the nearest free ground beside it
+      out: for (let r = 2; r < 11; r += 1.5) for (let a = 0; a < 6.28; a += 0.52) { const x = pl.pin.x + Math.cos(a) * r, z = pl.pin.z + Math.sin(a) * r; if (!W.onStreet(x, z) && W.clearAt(x, z, 0.6)) { q.x = x; q.z = z; break out; } }
+    }
+    if (fronts.size > 400) fronts.clear();
+    fronts.set(pl.id, q); return q;
+  }
+  G.frontOf = frontOf;
+  // metres to a shop's front (its whole width counts), 99 = E doesn't reach it: from the road, from behind the wall
+  function toFront(pl, p) {
+    if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 40) return 99;
+    const f = frontOf(pl), w = f.wall, pin = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
+    if (W.onStreet(p.x, p.z) && !W.onStreet(f.x, f.z)) return 99;
+    if (!w) return 0.7 + 0.8 * Math.hypot(f.x - p.x, f.z - p.z);
+    const a = (p.x - w.x) * w.ux + (p.z - w.z) * w.uz, b = (p.x - w.x) * w.nx + (p.z - w.z) * w.nz;
+    return Math.min(b < -0.3 ? 99 : Math.hypot(Math.max(0, Math.abs(a) - w.hw), b) + Math.min(w.hw, Math.abs(a)) * 0.1, pin < 1.5 && !W.onStreet(p.x, p.z) ? pin + 1.4 : 99);   // or right on its mark on the map
+  }
+  function shopGoal(kind) { const p = P(), pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 }), f = pl && frontOf(pl); return pl ? { x: f.x, z: f.z, label: pl.name || D.KINDS[kind].n, e: D.KINDS[kind].e } : null; }
   function pedGoal(ok, label, e) { const b = nearestOf('ped', W.peds().filter(q => q.obj.visible !== false && ok(q)), q => q.obj.position); return b ? goalAt(b.obj.position, label, e) : null; }
   function giverGoal() { const b = nearestOf('giver', rt.spots ? [...rt.spots.values()].filter(q => q.open.length) : [], self); return b ? goalAt(b, (b.who === 'boss' ? 'Boss' : D.CAST[b.who].n) + ' has a mission', '!') : null; }
   function carGoal() { const p = P(), c = W.nearestCar && W.nearestCar(p.x, p.z, 260); return goalAt(c, 'a parked car', '🚗'); }
@@ -1026,7 +1055,7 @@ function mount(root, opts) {
       case 'escapes': { // while the owner is after you there is nowhere to go but away
         if (F.chasers.length) return null;
         const pl = nearestOf('prank', W.places.filter(q => q.virtual && Math.hypot(q.pin.x - p.x, q.pin.z - p.z) < 900 && prankable(q)), q => q.pin);
-        return pl ? goalAt(pl.pin, pl.name, '🤡') : null;
+        return pl ? goalAt(frontOf(pl), pl.name, '🤡') : null;
       }
       case 'slides': return goalAt(nearestOf('peel', F.peels, self), 'a banana peel', '🍌');
       case 'bounces': return goalAt(nearestOf('pad', F.pads, self), 'a trampoline', '🤸') || carGoal();
@@ -1789,8 +1818,8 @@ function mount(root, opts) {
     const THREE = W.THREE;
     if (!rt.flag) {
       const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), new THREE.MeshLambertMaterial({ color: 0xeeeeee }));
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex('🏠', '#ff5c8a'), side: THREE.DoubleSide, transparent: true }));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xeeeeee })));
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex('🏠', '#ff5c8a'), side: THREE.DoubleSide, transparent: true })); W.seeThrough(cloth.material);
       cloth.position.y = 6.3;
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 90, 10, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: 0xff5c8a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
       g.add(pole, cloth, beam); g.userData.cloth = cloth;
@@ -1894,7 +1923,7 @@ function mount(root, opts) {
     g.font = '700 26px Nunito, system-ui'; g.fillStyle = '#ffe9a8'; g.fillText('★'.repeat(b.lvl) + '  open', 124, 112);
     const tex = new THREE.CanvasTexture(c);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.06, 0.12), [new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshLambertMaterial({ color: 0x3d2a9e }),
-      new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })]);
+      new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })]); sign.material.forEach(m => W.seeThrough(m));
     const grp = new THREE.Group();
     sign.position.y = 3.3; grp.add(sign);
     const coin = W.emojiSprite('💰', 1.1); coin.position.y = 4.6; grp.add(coin); grp.userData.coin = coin;
@@ -2319,7 +2348,7 @@ function mount(root, opts) {
       }
     }
     // your businesses
-    for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (Math.hypot(q.x - p.x, q.z - p.z) < 8) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
+    for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
     // home: at the door, never from the road
     const h = homeDoor();
     if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) return { t: '🏠 Home', fn: () => U.homePanel() };
@@ -2328,13 +2357,15 @@ function mount(root, opts) {
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);
     if (pcar) return { t: '🚗 Borrow this car', fn: () => G.hero.borrow(pcar) };
     // shops
-    let pl = null, pd = 9;
-    for (const q of G.allPlaces()) { const d = Math.hypot(q.pin.x - p.x, q.pin.z - p.z); if (d < pd) { pd = d; pl = q; } }
+    let pl = null, pd = D.TUNE.near.shop;   // at its front, never from the road (2026-12-25)
+    for (const q of G.allPlaces()) { const d = toFront(q, p); if (d < pd) { pd = d; pl = q; } }
     if (G.wants('escapes') && onFootish()) {   // Prank War: a shop you can prank wins over a real one next door, and E goes straight to the prank
-      let pr = null, rd = 9;
-      for (const q of W.places) { const d = q.virtual ? Math.hypot(q.pin.x - p.x, q.pin.z - p.z) : 99; if (d < rd && prankable(q)) { rd = d; pr = q; } }
+      let pr = null, rd = D.TUNE.near.shop;
+      for (const q of W.places) { const d = q.virtual ? toFront(q, p) : 99; if (d < rd && prankable(q)) { rd = d; pr = q; } }
       if (pr && !G.fun.chasers.length) return { t: '🤡 Prank ' + pr.name, fn: () => G.fun.prank(pr) };
     }
+    const ped0 = pl && facedPed(p, pd);   // somebody you look at, nearer than the shop: people first
+    if (ped0) return ped0;
     if (pl) {
       if (pl.kind === 'metro' && metroOpen(pl)) visitMetro(pl);
       const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank
@@ -2361,7 +2392,14 @@ function mount(root, opts) {
     const ci = G.chaos && G.chaos.interaction(p);
     if (ci) return ci;
     // people on the street
-    const ped = W.nearestPed(p.x, p.z, 2.6);
+    return pedTalk(W.nearestPed(p.x, p.z, 2.6));
+  }
+  function facedPed(p, shopD) {
+    const ped = W.nearestPed(p.x, p.z, Math.min(shopD, D.TUNE.near.face)), o = ped && ped.obj.position; if (!o) return null;
+    const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1;
+    return -(dx * Math.sin(W.player.face) + dz * Math.cos(W.player.face)) / d > 0.82 ? pedTalk(ped) : null;
+  }
+  function pedTalk(ped) {
     if (ped && rt.chatCooldown <= 0) {
       const survey = G.activeMissions().some(id => { const s = curStep(id); return s && s.do === 'chat'; });
       if (!G.fun || survey) return { t: '💬 Say hi', fn: () => chatPed(ped) };
@@ -2369,6 +2407,8 @@ function mount(root, opts) {
     }
     return null;
   }
+  // at your own shop: its wall, or its mark on the pavement
+  function bizNear(b, q, p) { const w = b.wlat != null ? xz({ lat: b.wlat, lon: b.wlon }) : q, r = D.TUNE.near.shop; return Math.hypot(q.x - p.x, q.z - p.z) < 1.5 || (!W.onStreet(p.x, p.z) && Math.hypot(w.x - p.x, w.z - p.z) < r + 1); }
   function chatPed(ped) {
     if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2); return; }
     ped.chatted = rt.t; rt.chatCooldown = 1;

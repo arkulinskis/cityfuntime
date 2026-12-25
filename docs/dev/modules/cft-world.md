@@ -281,7 +281,7 @@ state 'loading'|'ready'|'flat'|'error'), src (decode promises by z/x/y), infligh
 
 **Player** (`W.player`): `pos`, `vel`, `vy`, `grounded`, `face` (yaw the body faces), `heading` (car yaw), `speed`,
 `slope`, `pitch`, `phase`, `moved`, `footMoved`, plus fields added while playing: `jumps`, `chain` (bounces in a row),
-`fell`, `running`, `climb` `{nx, nz, t, lost}`, `climbPush`, `noGrab`, `carAir` (stunt state), `onRamp`, `boostT`.
+`fell`, `running`, `climb` `{nx, nz, t, lost, idle}`, `climbPush`, `noGrab`, `noClimb` (s in which no wall grabs you: after a hit, attack, block, dodge; rules in `D.TUNE.climb`), `carAir` (stunt state), `onRamp`, `boostT`.
 **Ride** (`ride`, via `W.ride()`): defaults `{mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4}` in the state
 section, `turn: 1.9, accel: 9` added by `W.setRide`; the game passes its own numbers (`D.WALK`, `D.VEHICLES`).
 **Camera** (`W.cam`): `yaw`, `pitch` (clamped −1.25..1.35 in `look`), `dist` (wanted, 7.5, wheel 2.5..30), `cur` (actual
@@ -293,7 +293,7 @@ eases to the best one. `cam.yaw` stays the control direction; only the picture t
 (`D.TUNE.camera.near`). `seeThrough(mat)` (`W.seeThrough`) adds a dotted hole round your body, and a clear zone at the lens, to
 a material (uniforms `SEE`, no extra program per frame); use it for anything new that can stand between you and the camera,
 not for facades or the ground (it costs early depth rejection). `MAT.wallsLoose` / `plainLoose` = copies for cft-wreck pieces.
-Measured by `tools/live/camwalk.js` (`__camWalk`): out of sight in 62% of the frames along walls before, 0% after.
+Measured by `tools/live/camwalk.js` (`__camWalk`): out of sight in 62% of the frames along walls before, 0% after; it also stands still under shop awnings and right behind trees.
 
 **Life** (`W.life`): `{peds, cars, birds, max, maxCars, flocks, t}`. Ped `{a, obj, fig, speed, pause, look, id, dog,
 chatted, type}` (`type`: walk, jog, kid, elder, skate, bike; `obj` may be a holder with wheels, animate `fig`); flags

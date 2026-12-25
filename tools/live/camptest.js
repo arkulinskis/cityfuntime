@@ -213,7 +213,7 @@ window.__campOut = []; window.__campDone = false;
     // ---------- the camera keeps you in the picture along walls (needs a real graphics card: it draws and counts pixels)
     clear(); await ready();
     if (/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) info('camera walk skipped (software drawing)');
-    else { const cw = window.__camWalk({ walls: 8, every: 8 }); info('camera walk ' + JSON.stringify(cw)); ok(cw.walls > 2 && cw.hidden <= 0.03 && cw.inWall === 0 && cw.ms < 0.3, 'walking along ' + cw.walls + ' walls, looking every way: you are out of sight in ' + Math.round(cw.hidden * 100) + '% of the frames (62% before 2026-12-25), the camera is never in a house, ' + cw.ms + ' ms a frame'); }
+    else { const cw = window.__camWalk({ walls: 8, every: 8, spots: 5 }); info('camera walk ' + JSON.stringify(cw)); for (const [k, n] of [['awning', 'under shop awnings'], ['tree', 'right behind trees']]) if (cw[k]) ok(!cw[k].hidden && cw[k].seen > 0.7, 'standing ' + n + ': you see ' + Math.round(cw[k].seen * 100) + '% of yourself, hidden in ' + cw[k].hidden + ' of ' + cw[k].n + ' views'); ok(cw.walls > 2 && cw.hidden <= 0.03 && cw.inWall === 0 && cw.ms < 0.3, 'walking along ' + cw.walls + ' walls, looking every way: you are out of sight in ' + Math.round(cw.hidden * 100) + '% of the frames (62% before 2026-12-25), the camera is never in a house, ' + cw.ms + ' ms a frame'); }
     // ---------- MEGA figments
     clear(); await ready();
     const L0 = G.level(), xp0 = s.xp;

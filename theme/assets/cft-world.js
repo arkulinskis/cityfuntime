@@ -828,7 +828,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   leafify(MAT.crown, { cards: true, near: !LOW, sway: !LOW }); leafify(MAT.crownN, { cards: true, sway: true }); leafify(MAT.bush, { cards: true });
   if (!LOW) { leafify(MAT.trunk, { near: true, sway: true }); leafify(MAT.trunkN, { sway: true }); }
-  const crownLoose = col => leafify(new THREE.MeshLambertMaterial({ color: col, vertexColors: true }), { cards: true });   // one tree on its own (fallen, staged)
+  const crownLoose = col => seeThrough(leafify(new THREE.MeshLambertMaterial({ color: col, vertexColors: true }), { cards: true }), 1.1);   // one tree on its own (fallen, staged)
   // Which tree grows here: wood = mostly spruce, park = a mix, street = broadleaf and linden with the odd birch. Low: maples and spruces.
   function treeKind(x, z, where) {
     const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729);
@@ -1079,8 +1079,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // SEE is shared by all of them and set once a frame (updateCamera): a = where your body is on the picture (-1..1), how far
   // away, on / off; b = 1 / the hole's half width and half height, from where to where the lens is kept clear (metres).
   const SEE = { cftSeeA: { value: new THREE.Vector4(0, 0, 0, 0) }, cftSeeB: { value: new THREE.Vector4(1, 1, 0.5, 1.3) } };
-  function seeThrough(mat) {
+  // deep: metres further back that are cut too, for things that never belong to a figure (a tree's crown reaches round you)
+  function seeThrough(mat, deep) {
     if (!mat || mat.userData.cftSee) return mat;
+    const Z = 'cftSeeA.z' + (deep > 0 ? ' + ' + (+deep).toFixed(2) : '');
     const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
     mat.onBeforeCompile = function (sh, r) {
       if (prev) prev.call(this, sh, r);
@@ -1089,19 +1091,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       sh.vertexShader = 'varying vec3 vSee;\n' + sh.vertexShader.slice(0, e) + '\tvSee = gl_Position.xyw;\n}';
       sh.fragmentShader = `varying vec3 vSee; uniform vec4 cftSeeA; uniform vec4 cftSeeB;
 ` + sh.fragmentShader.replace('void main() {', `void main() {
-	if (cftSeeA.w > 0.01 && vSee.z < cftSeeA.z) {
+	if (cftSeeA.w > 0.01 && vSee.z < ${Z}) {
 		vec2 sq = (vSee.xy / max(vSee.z, 0.01) - cftSeeA.xy) * cftSeeB.xy;
-		float sk = max((1.0 - smoothstep(0.5, 1.0, length(sq))) * (1.0 - smoothstep(cftSeeA.z * 0.85, cftSeeA.z, vSee.z)), 1.0 - smoothstep(cftSeeB.z, cftSeeB.w, vSee.z)) * cftSeeA.w;
+		float sk = max((1.0 - smoothstep(0.5, 1.0, length(sq))) * (1.0 - smoothstep(${Z} - 0.35, ${Z}, vSee.z)), 1.0 - smoothstep(cftSeeB.z, cftSeeB.w, vSee.z)) * cftSeeA.w;
 		if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < sk * 0.94) discard;
 	}`);
     };
-    mat.customProgramCacheKey = () => key0 + '|cftsee';
+    mat.customProgramCacheKey = () => key0 + '|cftsee' + (deep || '');
     mat.userData.cftSee = true; mat.needsUpdate = true;
     return mat;
   }
   // loose pieces of a knocked-down building (cft-wreck) wear their own copy of the walls and roofs: the standing houses stay solid
   MAT.wallsLoose = GFX ? greyify(GFX.wallMaterial(), 'r') : MAT.walls; MAT.plainLoose = GFX ? greyify(GFX.roofMaterial(), 'r') : MAT.plain;
-  for (const k of ['trunk', 'crown', 'trunkN', 'crownN', 'bush', 'hedge', 'prop', 'kit', 'tint', 'car', 'wreck', 'decor', 'dglow', 'vc', 'wallsLoose', 'plainLoose']) if (GFX || !/Loose/.test(k)) seeThrough(MAT[k]);
+  for (const k of ['trunk', 'crown', 'trunkN', 'crownN', 'bush', 'hedge', 'prop', 'kit', 'tint', 'car', 'wreck', 'decor', 'dglow', 'vc', 'wallsLoose', 'plainLoose']) if (GFX || !/Loose/.test(k)) seeThrough(MAT[k], /^(trunk|crown|bush|hedge)/.test(k) ? 1.1 : 0);
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
   let cgOx = 0, cgOz = 0;
   const cgBlock = (x, z) => [Math.floor((x - cgOx + 1000) / 2000), Math.floor((z - cgOz + 1000) / 2000)];
@@ -1544,6 +1546,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.MAT = MAT; W.seeThrough = seeThrough; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
   const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0, oy: 0, op: 0, wy: 0, wp: 0, vy: 0, vp: 0, lookIn: 0, shoulder: 0, bossK: 0 };   // oy / op: how far the picture is turned / raised to keep you in view (updateCamera), wy / wp where to, vy / vp speed
+  const CLIMB = opts.tune && opts.tune.climb || { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };   // D.TUNE.climb
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -2874,7 +2877,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // chunks that fly, tumble, bounce and shrink away
   const debrisList = [], debrisGeo = shared(new THREE.BoxGeometry(1, 1, 1)), debrisMats = new Map();
-  const debrisMat = col => { let m = debrisMats.get(col); if (!m) { m = new THREE.MeshLambertMaterial({ color: col }); debrisMats.set(col, m); } return m; };
+  const debrisMat = col => { let m = debrisMats.get(col); if (!m) { m = seeThrough(new THREE.MeshLambertMaterial({ color: col })); debrisMats.set(col, m); } return m; };
   function debris(x, y, z, kind, n, dir) {
     const cols = DEBRIS_COL[kind] || [0x888888];
     n = LOW ? Math.ceil(n / 2) : n;
@@ -6696,7 +6699,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.DECOR_KINDS = DECOR_KINDS;
   W.decorMesh = function (kind, tint) {
     const d = DECOR[kind], g = new THREE.Group(); if (!d) return g;
-    if (d.a) { const m = new THREE.Mesh(d.a, new THREE.MeshLambertMaterial({ vertexColors: true, color: tint || (DECOR_TINTS[kind] || [0xffffff])[0] })); m.castShadow = !LOW; g.add(m); }
+    if (d.a) { const m = new THREE.Mesh(d.a, seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true, color: tint || (DECOR_TINTS[kind] || [0xffffff])[0] }))); m.castShadow = !LOW; g.add(m); }
     if (d.b) { const m = new THREE.Mesh(d.b, MAT.vc); m.castShadow = !LOW; g.add(m); }
     if (d.glow) g.add(new THREE.Mesh(d.glow, MAT.glow));
     return g;
@@ -7435,7 +7438,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       player.vel.x += (tx - player.vel.x) * k; player.vel.z += (tz - player.vel.z) * k;
       // climbing (2026-11-18, Breath of the Wild-style): hold forward against a building and you go up it, paying stamina
       // (W.stam, set by cft-wild.js). The wall normal comes from collide's push-back each frame.
-      const cl = player.climb;
+      const cl = player.climb, TC = CLIMB;
+      if (player.noClimb > 0) player.noClimb -= dt;   // in a fight you bump into walls, you don't climb them (cft-fun F.hurt sets it too)
+      if (W.blocking || player.dodge || W.aiming || (W.swinging && W.swinging())) { player.noClimb = Math.max(player.noClimb || 0, TC.fightWait); player.climbPush = 0; }
       if (cl) { const tgx = -cl.nz, tgz = cl.nx, sd = ctl ? sideIn : 0; player.vel.x = -cl.nx * 2.5 + tgx * sd * 1.5; player.vel.z = -cl.nz * 2.5 + tgz * sd * 1.5; }
       // the web (2026-11-19, cft-aim.js sets W.tether = {x, y, z, v0, acc, max, life}): it reels you in toward where it stuck.
       // Jump lets go with a hop; reaching the wall = grab it (climb) or pull up onto the roof.
@@ -7482,20 +7487,25 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (rf != null && rf - player.pos.y < 2.4 && rf - player.pos.y > -1) { // the web stuck near the top: up and over
           player.pos.x -= nx * 0.8; player.pos.z -= nz * 0.8; player.pos.y = rf + 0.05; player.vy = 2.5; player.jumps = 1; how = 'roof';
         } else if ((nx || nz) && (!stam || stam.can('climb'))) { // stick to the wall, ready to climb
-          player.climb = { nx, nz, t: 0, lost: 0 }; player.vy = 0; player.vel.set(0, 0, 0); how = 'wall';
+          player.climb = { nx, nz, t: 0, lost: 0, idle: -TC.webHold }; player.vy = 0; player.vel.set(0, 0, 0); how = 'wall';
         } else { player.vy = Math.max(player.vy * 0.3, 3); player.vel.x *= 0.4; player.vel.z *= 0.4; }
         if (W.onTetherEnd) W.onTetherEnd(how);
       }
       if (cl) {
         cl.t += dt;
         if (wallHit && wnl > 1e-4) { cl.nx = wnx; cl.nz = wnz; cl.lost = 0; } else cl.lost += dt;
+        // hands off (toxic round 2, "the walls are made of glue"): every key up for TC.letGo = near the ground you step off,
+        // higher up you slide down; any key held (Shift is enough) keeps you on the wall
+        const holds = input.f || input.b || input.l || input.r || input.sprint || input.hold || Math.hypot(input.jx, input.jy) > 0.15;
+        cl.idle = holds ? 0 : (cl.idle || 0) + dt;
+        const slides = cl.idle > TC.letGo, stepOff = slides && player.pos.y - standAt(player.pos.x, player.pos.z) < TC.dropH;
         const rf = edgeAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
         const up = ctl ? fwdIn : 0;
         if (rf != null && rf - player.pos.y < 1.1 && up > 0) { // over the top
           player.pos.x -= cl.nx * 0.75; player.pos.z -= cl.nz * 0.75; player.pos.y = rf + 0.05; player.vy = 2; player.jumps = 1; player.climb = null;
           if (W.onMantle) W.onMantle();
-        } else if (cl.lost > 0.25 || !ctl || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
-          player.climb = null; if (stam && !stam.can('hang') && W.onTired) W.onTired();
+        } else if (cl.lost > 0.25 || !ctl || stepOff || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
+          player.climb = null; if (stepOff) player.noClimb = 0.5; if (stam && !stam.can('hang') && W.onTired) W.onTired();
         } else if (input.jump && input.sprint && (!stam || stam.use('climbjump'))) { // Shift + Space: a burst up the wall
           player.vy = 7.6; input.jump = false; if (W.onClimbJump) W.onClimbJump();
         } else if (input.jump) { // Space: jump off the building (2026-11-19, the user: "space bar jumps off the building if
@@ -7506,16 +7516,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           W.burst(player.pos.x, player.pos.y + 0.8, player.pos.z, '💨', 4, { up: 0.5, spread: 1.4, size: 0.5, life: 0.5 });
           if (W.onWallJump) W.onWallJump();
         } else {
-          if (player.vy > 1.6 || player.vy < -1.6 || !input.jump) player.vy += ((up > 0.2 ? 1.6 : up < -0.2 ? -2.4 : 0) - player.vy) * Math.min(1, dt * 10);
-          if (stam) stam.use(up > 0.2 || Math.abs(sideIn) > 0.2 ? 'climb' : 'hang', dt);
+          if (player.vy > 1.6 || player.vy < -1.6 || !input.jump) player.vy += ((up > 0.2 ? 1.6 : up < -0.2 ? -2.4 : slides ? -TC.slide : 0) - player.vy) * Math.min(1, dt * 10);
+          if (stam && !slides) stam.use(up > 0.2 || Math.abs(sideIn) > 0.2 ? 'climb' : 'hang', dt);
           player.face = Math.atan2(cl.nx, cl.nz);
         }
         input.jump = false;
-      } else if (wallHit && wnl > 1e-4 && ctl && into > 0.55 && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !W.blocking && !(player.noGrab > 0)) {
-        // grab the wall: straight away in the air, after a short push from the ground (so brushing a wall doesn't stick)
-        player.climbPush = player.grounded ? (player.climbPush || 0) + dt : 1;
+      } else if (wallHit && wnl > 1e-4 && ctl && into > TC.straight && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !(player.noClimb > 0) && !(player.noGrab > 0)) {
+        // grab the wall: straight away when you jump into it, from the ground only after pushing straight at it for a moment
+        // (sliding along it at an angle, or bumping into it in a fight, never sticks)
+        player.climbPush = !player.grounded && player.fell > 0.08 ? 9 : (player.climbPush || 0) + dt;
         const rf0 = edgeAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
-        if (player.climbPush > 0.22 && !(rf0 != null && rf0 - player.pos.y < 1.7 && !player.grounded)) {
+        if (player.climbPush > TC.push && !(rf0 != null && rf0 - player.pos.y < 1.7 && !player.grounded)) {
           player.climb = { nx: wnx, nz: wnz, t: 0, lost: 0 }; player.vy = 0; player.grounded = false; player.pos.y += 0.05; player.climbPush = 0;
           if (W.onClimb) W.onClimb();
         }
@@ -8107,7 +8118,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     { // the hole in whatever stands in front of you (seeThrough): round your body, up to just before it
       const drv = ride.mode === 'drive', k = drv ? 1 : CHAR_K * (W.bigK || 1); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
       _see.set(player.pos.x, player.pos.y + (drv ? 0.9 : 0.95 * k), player.pos.z).applyMatrix4(camera.matrixWorldInverse); const z = -_see.z, h = 1 / Math.max(0.5, z) / Math.tan(camera.fov * Math.PI / 360);
-      SEE.cftSeeA.value.set(_see.x * h / camera.aspect, _see.y * h, z - (drv ? 3.2 : 0.75 * Math.max(1, W.bigK || 1)), W.showOff || player.loop ? 0 : 1);
+      SEE.cftSeeA.value.set(_see.x * h / camera.aspect, _see.y * h, z - (drv ? 3.2 : 0.5 * Math.max(1, W.bigK || 1)), W.showOff || player.loop ? 0 : 1);
       SEE.cftSeeB.value.x = camera.aspect / (h * (drv ? 2.6 : 1.45 * k)); SEE.cftSeeB.value.y = 1 / (h * (drv ? 1.7 : 1.7 * k));
     }
     camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: lens };
@@ -8631,12 +8642,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     cg.fillStyle = '#' + ec.getHexString(); cg.fillRect(0, 0, 512, 4); cg.fillRect(0, 124, 512, 4);
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: ec });
+    const face = seeThrough(new THREE.MeshBasicMaterial({ map: tex })), edge = seeThrough(new THREE.MeshLambertMaterial({ color: ec }));
     const bw = w ? Math.max(2.4, w.w) : 3.0;
     const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), face);
     board.geometry.clearGroups();
     for (let i = 0, uv = board.geometry.attributes.uv; i < 16; i++) uv.setXY(i, 0.5, 0.012);   // the first 16 corners are the four edges
-    const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col);
+    const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col); seeThrough(blade.material);
     let top0 = 0, out0 = 0;
     if (w) {
       const gy = groundAt(w.x + w.nx * 1.2, w.z + w.nz * 1.2);
@@ -8648,7 +8659,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       g.rotation.y = Math.atan2(w.nx, w.nz);
       board.position.set(0, top - gy, 0.08);
       if (w.h > 4.4 && !room.up) { // a striped awning under the board
-        const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), new THREE.MeshLambertMaterial({ map: awningTex(info.col) }));
+        const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), seeThrough(new THREE.MeshLambertMaterial({ map: awningTex(info.col) })));
         aw.position.set(0, top - gy - bw * 0.125 - 0.42, 0.62); aw.rotation.x = 0.36; aw.castShadow = false; g.userData.aw = aw;   // a shadow only near you (updateSigns): 70 far awnings were 70 draws
         g.add(aw);
       }
@@ -8706,6 +8717,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   W.signs = () => signs;
   W.refreshSign = id => dropSign(id);
+  W.wallOf = pl => { const s = signs.get(pl.id); return s ? s.wall : wallFor(pl); };   // the wall a shop's sign hangs on: {x, z, nx, nz (outwards), ux, uz, w} or null
 
   let lifeTimer = 0, lifeSlow = 0;
   function updateLife(dt) {

@@ -1,5 +1,5 @@
 // The camera check (2026-12-25): walks along walls on several streets and counts how often you can't see yourself.
-// window.__camWalk({walls, shots}) -> {hidden, covered, inWall, minBody, frames, jump, ms}: hidden = share of frames with under 20% of the
+// window.__camWalk({walls, spots}) -> {hidden, covered, inWall, minBody, frames, jump, ms, awning, tree}: hidden = share of frames with under 20% of the
 // body on the picture, covered = under 55%; inWall = the camera stood inside a building; jump = the biggest camera move in one frame
 // on top of your own (m); ms = updateCamera per frame. It draws the city small, once with you in plain pink, and counts pixels.
 // Used by camptest.js (--camp); by hand: paste it into the page, then __camWalk({walls: 12}). Needs a graphics card.
@@ -49,7 +49,22 @@ window.__camWalk = function (o) {
     }
     W.input.f = W.input.r = 0; const a = res.by[k] || (res.by[k] = [0, 0]); a[0] += h; a[1] += n;
   } });
+  // standing still under shop awnings and right behind trees (2026-12-25, toxic round 2): each spot looked at from several sides
+  const spot = (name, x, z, yaws) => {
+    for (const yaw of yaws) {
+      W.teleport(x, z); W.player.climb = null; W.player.vel.set(0, 0, 0); W.cam.yaw = yaw; W.cam.pitch = 0.32; W.cam.cur = W.cam.dist; W.controls.enabled = true; G.stepSim(25);
+      const v = seen(), a = res[name] || (res[name] = { n: 0, hidden: 0, covered: 0, min: 1, sum: 0 });
+      a.n++; a.sum += v[0]; if (v[0] < 0.2) a.hidden++; if (v[0] < 0.55) a.covered++; a.min = Math.min(a.min, +v[0].toFixed(2));
+      if (o.log) (a.log = a.log || []).push([+x.toFixed(1), +z.toFixed(1), +yaw.toFixed(2), +v[0].toFixed(2), +W.cam.cur.toFixed(2)]);
+    }
+  };
+  const near = (l, f) => l.filter(f).sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z)).slice(0, o.spots || 6);
+  const aws = [...W.signs().values()].filter(s => s.wall && s.obj.userData.aw).map(s => ({ x: s.wall.x + s.wall.nx * 0.6, z: s.wall.z + s.wall.nz * 0.6, w: s.wall }));
+  for (const q of near(aws, q => W.clearAt(q.x, q.z, 0.4) && W.clearAt(q.x + q.w.nx * 2, q.z + q.w.nz * 2, 0.5))) { const y = Math.atan2(q.w.nx, q.w.nz); spot('awning', q.x, q.z, [y, y + 0.8, y - 0.8, y + 1.5, y - 1.5, y + 2.4, y + Math.PI]); }
+  const trees = []; for (let x = -60; x <= 60; x += 2) for (let z = -60; z <= 60; z += 2) { const e = W.propNear(home.x + x, home.z + z, 1.5); if (e && e.k === 'tree' && !trees.includes(e)) trees.push(e); }
+  for (const e of near(trees, e => W.clearAt(e.x, e.z, 2.5))) for (const d of [0.7, 1.2, 2.2]) spot('tree', e.x, e.z + d, [Math.PI, Math.PI + 0.25]);   // the camera on the other side of the trunk
   if (W.testCamera) { const t = performance.now(); for (let i = 0; i < 2000; i++) W.testCamera(0.0005); res.ms = +((performance.now() - t) / 2000).toFixed(4); }
+  for (const k of ['awning', 'tree']) if (res[k]) { res[k].seen = +(res[k].sum / res[k].n).toFixed(2); delete res[k].sum; }
   W.teleport(home.x, home.z); rt.dispose(); pink.dispose();
   res.inWall = +(res.inWall / (walls.length * 4 * o.steps)).toFixed(3); res.seen = +(sum / Math.max(1, res.frames)).toFixed(3);
   res.hidden = +(res.hidden / Math.max(1, res.frames)).toFixed(3); res.covered = +(res.covered / Math.max(1, res.frames)).toFixed(3); res.minBody = +res.minBody.toFixed(2); res.jump = +res.jump.toFixed(2);
