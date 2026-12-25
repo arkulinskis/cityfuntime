@@ -914,6 +914,7 @@ button.cft-slot { font: inherit; color: #1f1a3d; cursor: pointer; } .cft-slot.em
 .cft-blip.off .cft-blip-arrow { display: block; }
 .cft-blip.mega b { background: #ff2d6b; border-color: #fff; box-shadow: 0 0 0 3px #1f1a3d, 3px 3px 0 3px #1f1a3d; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 .cft-blip.off b { transform: scale(.86); }
+.cft-blip.up small { position: absolute; left: 50%; bottom: 100%; margin: 0 0 4px; transform: translateX(-50%); }   /* the arrow points down: the distance goes above */
 .cft-swag { cursor: pointer; font: inherit; color: inherit; }
 .cft-bar.sw > i { background: linear-gradient(90deg, #ffc21f, #ff5c8a); }
 .cft-swag b { font: 800 .78rem var(--font-body); }
@@ -1322,7 +1323,7 @@ anvil-dropzone { display: contents; }
 .cft-hud:has([data-size="s"]) { --mm: 140px; } .cft-hud:has([data-size="l"]) { --mm: 280px; }
 /* short windows (laptops at 700-760 px): the map is top right now, so the clock and street chips under it stay out of the middle row */
 :where(.eh760) .cft-hud { --mm: 130px; } :where(.eh760) .cft-hud:has([data-size="s"]) { --mm: 110px; } :where(.eh760) .cft-hud:has([data-size="l"]) { --mm: 200px; }
-  :where(.eh760) .cft-street { display: none; } :where(.eh760) .cft-feed > :nth-child(n+2) { display: none; } :where(.eh760) :is(.cft-boss, .cft-foe):not([hidden]) ~ .cft-feed, :where(.eh760) .cft-tc:has(> .cft-mayhem:not([hidden])) ~ .cft-feed { display: none; }
+  :where(.eh760) .cft-street { display: none; } :where(.eh760) .cft-feed > :nth-child(n+2) { display: none; } :where(.eh760) .cft-foe:not([hidden]) ~ .cft-feed, :where(.eh760) .cft-tc:has(> .cft-mayhem:not([hidden])) ~ .cft-feed { display: none; }
 .cft-hcard { background: #fff; border: 2.5px solid #1f1a3d; border-radius: 16px; box-shadow: 3px 3px 0 #1f1a3d; }
 .cft-tl { position: absolute; left: 12px; top: 12px; width: min(300px, 32 * var(--vw)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .cft-tl > * { pointer-events: auto; }
@@ -1355,7 +1356,9 @@ anvil-dropzone { display: contents; }
 .cft-qarrow svg { width: 20px; height: 20px; fill: #1f1a3d; }
 .cft-qtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cft-qtext b { font: 700 .92rem/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cft-qtext span { font-size: .78rem; color: #5f5980; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cft-qtext span { font-size: .78rem; color: #5f5980; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cft-qright { flex: none; display: grid; justify-items: end; gap: 5px; } .cft-qright :empty { display: none; }
+.cft-qright strong { font: 800 1.05rem/1 var(--font-display); color: #1f1a3d; background: #ffc21f; border-radius: 8px; padding: 4px 7px; white-space: nowrap; }
 .cft-quest em { font: 800 .82rem/1 var(--font-display); font-style: normal; color: #6b4eff; white-space: nowrap; }
 .cft-mlist { display: grid; gap: 4px; }
 .cft-mlist:empty { display: none; }
@@ -1379,14 +1382,15 @@ anvil-dropzone { display: contents; }
 .cft-tr { position: absolute; right: 12px; top: 12px; width: min(340px, 30 * var(--vw)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .cft-tr > * { pointer-events: auto; max-width: 100%; }
 .cft-tc { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
-.cft-tc > * { max-width: 100%; }
+.cft-tc > * { max-width: 100%; } .cft-tr > .cft-tc { flex: none; }
 .cft-where { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .cft-clock { background: #1f1a3d; color: #fff; border-radius: 999px; padding: 6px 12px; font: 700 .85rem/1 var(--font-display); white-space: nowrap; box-shadow: 2px 2px 0 rgba(0, 0, 0, .25); }
 .cft-street { background: rgba(255, 255, 255, .92); border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cft-street:empty { display: none; }
 .cft-feed { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
 .cft-foe { position: static; transform: none; width: 100%; }
-.cft-boss { width: 100%; background: #2a0f22; color: #fff; border: 3px solid #1f1a3d; border-radius: 14px; padding: 3px 10px 5px; text-align: right; pointer-events: none; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
+/* a MEGA's health: the top middle, between the two corners, nothing else goes there (the ticker waits, the headline starts below it) */
+.cft-boss { position: absolute; top: 12px; left: calc(min(300px, 32 * var(--vw)) + 28px); right: calc(min(340px, 30 * var(--vw)) + 28px); margin: 0 auto; max-width: 480px; background: #2a0f22; color: #fff; border: 3px solid #1f1a3d; border-radius: 14px; padding: 3px 10px 5px; text-align: center; pointer-events: none; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
 .cft-boss[hidden] { display: none; }
 .cft-boss b { display: block; font: 800 .9rem/1.25 var(--font-display); color: #ffb3c7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cft-bar.boss { width: 100%; height: 14px; margin-top: 5px; background: #4a2236; border-color: #000; } .cft-bar.boss > i { background: #ff2d6b; transition: transform var(--dur-fast) var(--ease-out); }
@@ -1896,4 +1900,12 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
   .cft-hype { top: 66px; }
   .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { left: 326px; bottom: 12px; max-width: 210px; }
 }
+/* a MEGA's bar: no ticker under it; on an upright phone the corners fill the top, so it lies right under them */
+.bossbar .cft-ticker { display: none; }
+@media (min-width: 721px) and (min-height: 501px) { .bossbar .cft-hype { top: 88px; } }
+@media (max-width: 720px) { .cft-boss { left: 8px; right: 8px; top: 29%; } }
+@media (max-height: 500px) and (orientation: landscape) { .cft-boss { left: 240px; right: 250px; top: 8px; } }
+/* the small key card has the corner: tips, banners, the timer and the dashboard stand beside it (on a narrow window: above it) */
+@media (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 220px; } }
+@media (max-width: 1000px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 12px; margin-bottom: 200px; } }
 @media (prefers-reduced-motion: reduce) { .cft-tk { animation: cft-fade 5s ease both; transform: translateX(-50%); } }

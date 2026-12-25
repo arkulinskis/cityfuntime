@@ -226,7 +226,8 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - The opening's foes carry `introFoe` / `event` lifetimes; kill drops skip them (no ammo farming in the dream).
 - `W.stompHook` etc. are set to null in `K.destroy`; don't capture them elsewhere.
 - Tests without `CFT_TEST.campaign` bypass the cap and gates: a feature that "works in tests" may still be gated in play.
-- The boss bar `[data-boss]` only shows while the nearest MEGA's plate (`W.foePlate`) is out of the picture.
+- While the heart is open, `G.wreck.clearAt` puffs loose building pieces within `megaClear` m away, the heart comes `megaPop` m out of the body, and a punch up to `megaLunge` m short lunges to it (`K.meleeHit`).
+- The boss bar `[data-boss]` (top middle, its own place; `.bossbar` on `.cft` hides the ticker) only shows while the nearest MEGA's plate (`W.foePlate`) is out of the picture.
 
 ## Review checklist for AI-made diffs
 

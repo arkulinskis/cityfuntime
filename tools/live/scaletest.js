@@ -61,6 +61,24 @@ window.__scaleTest = (() => {
     U.timer(null); quiet();
   });
 
+  // a MEGA's bar, the rank pill, the headline and your cards never lie on each other; the key card and a tip stand apart (2026-12-25)
+  T.boss = list(async ok => {
+    quiet(); const wd = U.words, bar = $('[data-boss]'), pill = $('.cft-mayhem'), hid = [bar.hidden, pill.hidden];
+    const low = innerHeight <= 500, kc = low ? null : U.keysCard();   // a window this low is a phone on its side: there the card is a touch one, higher up
+    const force = setInterval(() => { bar.hidden = pill.hidden = false; }, 5);
+    $('[data-bossname]').textContent = '\ud83e\udebf Honkzilla, Terror of the Boulevard \u00b7 level 12';
+    for (let i = 0; i < 40 && (wd.test.cur.word || wd.test.note()); i++) await sleep(150);
+    G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find it', true); U.banner('THE BANNER', 'With a second line of words to make it a bit bigger.', 'fail'); U.toast('\ud83d\udca5 Its glowing heart popped out! Hit it NOW: F, any shot, or lightning (1).');
+    await sleep(650);
+    bar.hidden = pill.hidden = false;
+    const parts = { bar: '[data-boss]', rank: '.cft-mayhem', headline: '.cft-hw b', card: '.cft-me', vitals: '.cft-vitals', quest: '.cft-quest', map: '[data-mmwrap]', clock: '.cft-where', keys: '.cft-keycard', toast: '.cft-toast.show', banner: '.cft-banner' }, r = {}, bad = [];
+    for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (k !== 'keys' || kc) bad.push('no ' + k); }
+    const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (A.left < B.right - 6 && B.left < A.right - 6 && A.top < B.bottom - 6 && B.top < A.bottom - 6) bad.push(a + ' on ' + b); }));
+    for (const k of ks) if (!inside(r[k])) bad.push(k + ' cut off');
+    ok(!bad.length, 'the MEGA bar, the rank, the headline, the key card, banner and toast have a place each ' + bad.join(', '));
+    clearInterval(force); [bar.hidden, pill.hidden] = hid; if (kc) kc.close(); quiet();
+  });
+
   // the full map: a real click (the driver's mouse) 14% right of and 11% above the middle drops a marker exactly there
   let spot = null;
   T.mapOpen = list(async ok => {

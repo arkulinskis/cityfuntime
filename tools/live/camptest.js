@@ -247,6 +247,12 @@ window.__campOut = []; window.__campDone = false;
       sim(170); const near = gain(); mega.x += 200; const far = gain(); mega.x -= 200; sim(1);
       ok(near > 0 && Math.abs(near / far - T.megaHeal) < 0.08, 'healing by yourself beside a MEGA runs at ' + (near / far).toFixed(2) + ' of the usual speed');
     }
+    { // no loose building pieces at its open heart, and a punch a bit short of it lunges (2026-12-25)
+      const b = W.buildingAt(pp.x, pp.z, 25), rec = b && G.wreck.start(b, { from: { x: pp.x, z: pp.z }, style: 'popcorn' }); mega.state = 'dizzy'; mega.expose = 99; sim(60); mega.expose = 99; sim(2);
+      if (rec) { const c = rec.chunks.filter(q => q.state !== 'set').slice(0, 4); c.forEach((q, i) => { q.state = 'rest'; q.lie = 1; q.back = 1e9; q.m.position.set(mega.hx + i, W.groundAt(mega.hx, mega.hz) + q.hy, mega.hz); }); sim(20);
+        ok(c.length && c.every(q => q.state === 'puff' && q.size === 0), 'building pieces on its open heart puff away (' + c.map(q => q.state).join(' ') + ')'); G.wreck.standUp(rec, true); }
+      const x0 = mega.x, z0 = mega.z, p0 = pp.x, h = mega.hp; mega.x = pp.x + mega.r * 0.85 + T.megaPop + w.reach + 3; mega.z = pp.z; sim(1); const gap = Math.hypot(mega.hx - pp.x, mega.hz - pp.z); K.meleeHit(pp, { x: 1, z: 0 }, w, false);
+      ok(mega.hp < h, 'a punch ' + (gap - w.reach).toFixed(1) + ' m short of the heart lunges and lands'); pp.x = p0; mega.x = x0; mega.z = z0; mega.expose = 0; mega.state = 'walk'; sim(2); }
     mega.state = 'dizzy'; mega.expose = 5; sim(1);
     // a stomp: on the ground = hurt, in the air = JUMPED IT
     mega.expose = 0; mega.state = 'walk'; sim(2);

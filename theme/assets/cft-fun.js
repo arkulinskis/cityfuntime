@@ -429,8 +429,7 @@ function attach(G, api) {
   function placePlate(m) {
     const sz = m.obj.userData.size || 1, h = (m.obj.userData.h || 1.4) * sz;
     m.plate.position.y = (h + 0.55) / sz;
-    const c = W.camera.position, k = Math.max(0.2, Math.min(1, Math.hypot(m.x - c.x, m.obj.position.y + h - c.y, m.z - c.z) / 6));   // right in front of the lens it doesn't grow any more (2026-12-25)
-    m.plate.scale.set(m.plate.userData.h * 400 / 116 / sz * k, m.plate.userData.h / sz * k, 1);
+    m.plate.scale.set(m.plate.userData.h * 400 / 116 / sz, m.plate.userData.h / sz, 1);   // its size on screen: the shared label rule (cft-world labelIn)
   }
   function plateTick(m, dt) {
     if (!m.plate) return;
@@ -687,7 +686,7 @@ function attach(G, api) {
     const big = m.def.boss || m.guard || m.def.rare;
     m.windT = m.wind = rnd(CB.wind[0], CB.wind[1]) * (big ? 1.2 : 1) * (m.champ ? 0.85 : 1) * Math.max(0.75, 1 - ((m.lvl || 1) - G.level()) * 0.04);
     const s = m.obj.userData.size || 1;
-    m.tele = W.label('❗', { bg: '#ff3b30', fg: '#ffffff', size: 60, height: 0.75, border: '#1f1a3d', depthTest: false });
+    m.tele = W.label('❗', { bg: '#ff3b30', fg: '#ffffff', size: 60, height: 0.75, border: '#1f1a3d', depthTest: false, sign: true });
     m.tele.position.y = ((m.obj.userData.h || 1.6) + 0.9) / s; m.obj.add(m.tele);
     m.ring = new THREE.Mesh(RING_G, new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.0, depthWrite: false }));
     m.ring.renderOrder = 4; W.scene.add(m.ring);
@@ -1249,7 +1248,7 @@ function attach(G, api) {
     const seed = (pl.name || 'x').length * 131 + (pl.name || 'x').charCodeAt(0) * 7;
     const g = W.realPerson(Object.assign(W.randomLook(seed), { apron: 0xf4f1ea, hat: pl.kind === 'bakery' || pl.kind === 'restaurant' ? 0xffffff : null, bag: null, dress: false, shorts: false, mood: 'angry', sleeve: 'short' }));
     const pin = W.propMesh('pin'); pin.position.set(0, -0.03, 0); pin.rotation.x = 0.4; g.userData.handR.add(pin);
-    const tag = W.label('💢', { bg: '#ff5c8a', fg: '#fff', size: 56, height: 0.8, border: '#1f1a3d', depthTest: false }); tag.position.y = 2.9; g.add(tag);
+    const tag = W.label('💢', { bg: '#ff5c8a', fg: '#fff', size: 56, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); tag.position.y = 2.9; g.add(tag);
     return g;
   }
   function endChase(c, won) {

@@ -308,7 +308,7 @@ A change in cft-ui.js or cft-world.js that renames or changes one of these break
 2. `beginStep` gives 2 packages (`giveItem`), sets `ms.tg = resolveTarget('bakery', m, step)` (a random one of the nearest bakeries because `do` is `deliver`; a made-up one via `createVirtual` if none is mapped), `ms.tg.r = 8`, `ms.deadline = rt.t + 180`, calls `dirty()` and `updateBeam()`.
 3. Every frame `updateMissions` checks the deadline (→ `failStep`: packages removed, step restarted) and the distance to `ms.tg` (× 1.6 when driving). On arrival: `ms.p++`, one package removed, `bump('rush')` if it is a rush mission, then either a new target or `completeStep`.
 4. `completeStep` clears runtime bits, removes leftover quest items, increments `ms.st`, applies `step.get`, plays `step.say` (voiced through `G.cine` for story missions), then `beginStep` for the next step or `completeMission` (rewards, counters, outro, banner, `G.hero.event('mission')`, `refreshAvailability`, `dirty(true)`).
-5. Meanwhile `currentGoal` → `stepGoal` → `ms.tg` drives the beam and arrow, and `G.stepText` shows "... ({n} left)" on the HUD.
+5. Meanwhile `currentGoal` → `stepGoal` → `ms.tg` drives the beam and arrow, and `G.stepParts` gives the HUD `[text, counter]` (`G.stepText` = both; `G.hintText` keeps only the keyboard or only the phone hint of a text, the written text itself never changes).
 
 ## Key data structures
 

@@ -252,16 +252,34 @@ window.__heroOut = []; window.__heroDone = false;
       const shown = [...document.querySelectorAll('.cft-blip')].filter(x => !x.hidden);
       ok(shown.length > 0, 'on-screen pointers with the distance (' + shown.map(x => x.textContent).join(', ') + ')');
       { // 2026-12-25: a target behind you sits on the lower edge, on the side the gold arrow and the card's arrow show
-        const g0 = G.rt.goal, yaw0 = W.cam.yaw, bad = [];
+        const g0 = G.rt.goal, yaw0 = W.cam.yaw, bad = [], over = []; let edge = 0;
         for (const a of [1.9, 2.6, 3.1, -2.6, -1.9]) {   // how far round to the right (radians) the target is
           const w = W.cam.yaw - a, el = () => document.querySelector('.cft-blip.goal');
           G.rt.goal = { x: pp.x - Math.sin(w) * 60, z: pp.z - Math.cos(w) * 60, label: 'x', e: '★' }; W.render(); H.test.updatePointers();
           const m = el() && !el().hidden && el().style.transform.match(/-?\d+/g), an = m && parseFloat(el().style.getPropertyValue('--a')) + Math.PI / 2, df = m ? Math.abs(Math.atan2(Math.sin(an - a), Math.cos(an - a))) : 9;
+          if (m) { // the arrow never lies on the distance, and nobody else hugs the edge
+            const n = el().querySelector('small').getBoundingClientRect(), r = el().querySelector('.cft-blip-arrow').getBoundingClientRect();
+            if (n.left < r.right - 2 && r.left < n.right - 2 && n.top < r.bottom - 2 && r.top < n.bottom - 2) over.push(a);
+            edge += [...document.querySelectorAll('.cft-blip.off')].filter(x => !x.hidden && !/goal|mega/.test(x.className)).length;
+          }
           if (df > 0.15 || !/off/.test(el().className)) bad.push(a + ': off by ' + df.toFixed(2));
         }
         G.rt.goal = g0; W.cam.yaw = yaw0;
-        ok(!bad.length, 'a target behind you is shown behind you' + (bad.length ? ' (' + bad.join(', ') + ')' : '')); }
+        ok(!bad.length, 'a target behind you is shown behind you' + (bad.length ? ' (' + bad.join(', ') + ')' : ''));
+        ok(!over.length && !edge, 'its distance is never under its arrow, and only the followed mission hugs the edge ' + over.join(', ') + ' ' + edge); }
     }
+    { // the goal card (2026-12-25): the hint for what you play on, the counter in its own place
+      const sh = G.ui.canvas.parentElement, was = sh.classList.contains('touch'), L = 'Low roll: hold Shift and A or D, press Space (phone: push all the way sideways + ⤒)', A = 'Hold right mouse and left click: shoot 4 times (phone: tap your shooter)';
+      sh.classList.remove('touch'); const k = [G.hintText(L), G.hintText(A)]; sh.classList.add('touch'); const t = [G.hintText(L), G.hintText(A)]; sh.classList.toggle('touch', was);
+      ok(k[0] === 'Low roll: hold Shift and A or D, press Space' && k[1] === 'Hold right mouse and left click: shoot 4 times' && t[0] === 'Low roll: push all the way sideways + ⤒' && t[1] === 'Shoot 4 times: tap your shooter', 'hints fit the device: ' + k.concat(t).join(' | ')); }
+    { // no label is ever bigger on screen than D.TUNE.labels says, and its scale is put back
+      const c = W.camera, d = new THREE.Vector3(); W.render(); c.getWorldDirection(d); const res = [], X = G.D.TUNE.labels;
+      for (const [far, sign] of [[4, false], [1.2, true], [1.2, false]]) {
+        const l = W.label('A very long line that somebody walking past says to you', { size: 34, height: 0.55, sign, wrap: 24 }); l.position.copy(c.position).addScaledVector(d, far); W.scene.add(l);
+        const s0 = l.scale.x; let op = 1; const f = l.onAfterRender; l.onAfterRender = function () { op = this.material.opacity; f.call(this); }; W.render();
+        const e = c.projectionMatrix.elements, px = s0 * l.userData.k * e[0] / far * innerWidth / W.uiK / 2; res.push([Math.round(px), +op.toFixed(2), l.scale.x === s0 && l.material.opacity === 1]); W.scene.remove(l);
+      }
+      ok(res.every(r => r[0] <= X.px + 2 && r[2]) && res[0][1] === 1 && res[1][1] === 1 && res[2][1] < 0.05, 'labels stay small at the lens, only signs stay visible there (px, opacity): ' + JSON.stringify(res)); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 210;
     let drew = true; try { W.drawMinimap(cv, { radius: 150, markers: [{ x: pp.x + 900, z: pp.z, letter: 'M', edge: true, color: '#ffc21f' }, { x: pp.x + 20, z: pp.z, letter: 'B', color: '#ffc21f' }] }); } catch (err) { drew = false; info(String(err)); }
     ok(drew, 'the minimap draws letter blips (and edge arrows for far ones)');

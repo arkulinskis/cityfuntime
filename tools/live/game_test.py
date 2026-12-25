@@ -588,7 +588,7 @@ def sized(w, h, dpr=1):
 
 SCALETEST = [{"eval": (HERE / "scaletest.js").read_text(encoding="utf-8")}]
 for _w, _h, _d in SIZES:
-    SCALETEST += sized(_w, _h, _d) + [{"eval": "window.__scaleTest.layout()"}, {"eval": "window.__scaleTest.lanes()"}, {"eval": "window.__scaleTest.mapOpen()"}, {"wait": 500}, {"click": "window.__scaleTest.mapSpot()"}, {"wait": 200}, {"eval": "window.__scaleTest.mapCheck()"}]
+    SCALETEST += sized(_w, _h, _d) + [{"eval": "window.__scaleTest.layout()"}, {"eval": "window.__scaleTest.lanes()"}, {"eval": "window.__scaleTest.boss()"}, {"eval": "window.__scaleTest.mapOpen()"}, {"wait": 500}, {"click": "window.__scaleTest.mapSpot()"}, {"wait": 200}, {"eval": "window.__scaleTest.mapCheck()"}]
 SCALETEST += sized(3840, 2020) + [{"eval": "window.__scaleTest.sharp()"}] + sized(1920, 950) + [{"eval": "window.__scaleTest.sizes()"}] + sized(1280, 800)
 _only = [tuple(int(v) for v in q.split("x")) for q in __import__("os").environ.get("SIZES", "").split(",") if q]
 SHOTSIZES = [(s + (1,))[:3] for s in _only] or [(1366, 768, 1), (1920, 1080, 1), (2560, 1440, 1), (3840, 2160, 1), (390, 844, 1), (844, 390, 1)]

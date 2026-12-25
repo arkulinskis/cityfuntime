@@ -758,7 +758,7 @@ function mount(root, opts) {
     if (step.say && !quiet) await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null });
     if (shown) shown();
     if (ms.st >= m.steps.length) return completeMission(id);
-    U.feed('✅', G.text(step.text || 'Step done', { place: ms.tg && ms.tg.name, n: '' }));
+    U.feed('✅', G.text(G.hintText(step.text || 'Step done'), { place: ms.tg && ms.tg.name, n: '' }));
     beginStep(id);
   }
   G.completeStep = completeStep;
@@ -1057,25 +1057,38 @@ function mount(root, opts) {
   }
   G.stepIcon = stepIcon;
   // A nice description of a step for the HUD
-  G.stepText = function (id) {
+  // Only the hint for what you play on: a "(phone: ...)" tail is for fingers, the part with the keys for a keyboard. The
+  // written lines stay as they are (their voice files are named after them); this is only what is shown (2026-12-25).
+  const KEYS = /\b(W|A|S|D|E|F|G|Q|R|C|T|V|Shift|Space|Tab|mouse|click|press|\(\d\))\b/;
+  G.hintText = function (t) {
+    const m = /^(.*?)\s*\(phone: ([^)]*)\)(.*)$/.exec(t), th = U.canvas.parentElement.classList.contains('touch');
+    if (!m) return th ? t.replace(/ \((?:hold|press|tap) [A-Z](?: or [A-Z])*\)/g, '').replace(/ \(hold G \/ /, ' (hold ').replace('C (🔨 on a phone), look, click', '🔨, look, tap') : t.replace(/ \(🔨 on a phone\)/, '').replace(/ \(hold G \/ 🛡️\)/, ' (hold G)');
+    if (!th) return m[1] + m[3];
+    const i = m[1].indexOf(': '), a = m[1].slice(0, i), b = m[1].slice(i + 2);   // "Low roll: keys (phone: fingers)" or "keys: shoot 4 times (phone: fingers)"
+    const what = i < 0 ? '' : KEYS.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
+    return (what ? what + ': ' : '') + m[2] + m[3];
+  };
+  G.stepText = function (id) { const p = G.stepParts(id); return p[0] + (p[1] ? ' · ' + p[1] : ''); };
+  // the same in two parts for the goal card: what to do, and how far you are ("0/3")
+  G.stepParts = function (id) {
     const ms = save.m[id], step = curStep(id);
-    if (!step) return '';
-    let n = '';
+    if (!step) return ['', ''];
+    let n = '', c = '';
     if (step.do === 'deliver') n = (step.n || 1) - ms.p;
     if (step.do === 'story' && G.story) n = G.story.left(id, step, ms);
-    let t = G.text(step.text || step.do, { place: ms.tg && ms.tg.name, n });
-    if (step.do === 'collect') t += ms.items ? ' · ' + ms.items.filter(q => q[2]).length + '/' + step.n : ' · ' + Math.min(ms.p, step.n) + '/' + step.n;
-    if (step.do === 'visit') t += ' · ' + ms.p.length + '/' + step.kinds.length;
-    if (step.do === 'walk') t += ' · ' + Math.min(step.m, Math.round(W.player.footMoved - ms.b)) + '/' + step.m + ' m';
-    if (step.do === 'chat') t += ' · ' + Math.min(step.n, counter('chats') - ms.b) + '/' + step.n;
-    if (step.do === 'rush') t += ' · ' + Math.min(step.n, counter('rush') - ms.b) + '/' + step.n;
-    if (step.do === 'count' && step.n > 1) t += ' · ' + Math.max(0, Math.min(step.n, counter(step.key) - (ms.b || 0))) + '/' + step.n;
-    if (step.do === 'have') t += ' · ' + fmt$(Math.min(save.money, step.money)) + '/' + fmt$(step.money);
-    if (step.do === 'stat') t += ' · ' + Math.floor(stat(step.stat)) + '/' + step.n;
-    if (step.do === 'level') t += ' · ' + G.level() + '/' + step.n;
-    if (step.do === 'own' && step.n > 1) t += ' · ' + Math.min(ownCount(step), step.n) + '/' + step.n;
+    let t = G.text(G.hintText(step.text || step.do), { place: ms.tg && ms.tg.name, n });
+    if (step.do === 'collect') c = ms.items ? ms.items.filter(q => q[2]).length + '/' + step.n : Math.min(ms.p, step.n) + '/' + step.n;
+    if (step.do === 'visit') c = ms.p.length + '/' + step.kinds.length;
+    if (step.do === 'walk') c = Math.min(step.m, Math.round(W.player.footMoved - ms.b)) + '/' + step.m + ' m';
+    if (step.do === 'chat') c = Math.min(step.n, counter('chats') - ms.b) + '/' + step.n;
+    if (step.do === 'rush') c = Math.min(step.n, counter('rush') - ms.b) + '/' + step.n;
+    if (step.do === 'count' && step.n > 1) c = Math.max(0, Math.min(step.n, counter(step.key) - (ms.b || 0))) + '/' + step.n;
+    if (step.do === 'have') c = fmt$(Math.min(save.money, step.money)) + '/' + fmt$(step.money);
+    if (step.do === 'stat') c = Math.floor(stat(step.stat)) + '/' + step.n;
+    if (step.do === 'level') c = G.level() + '/' + step.n;
+    if (step.do === 'own' && step.n > 1) c = Math.min(ownCount(step), step.n) + '/' + step.n;
     if (step.when) t += ' · ' + fmtH(step.when[0]) + '–' + fmtH(step.when[1]);
-    return t;
+    return [t, c];
   };
 
   // ------------------------------------------------------------------ escorts + followers
@@ -2370,14 +2383,14 @@ function mount(root, opts) {
     return null;
   }
   function chatPed(ped) {
-    if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2); return; }
+    if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2, true); return; }
     ped.chatted = rt.t; rt.chatCooldown = 1;
     bump('chats');
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
     let line = pick(D.CHATTER).replace('{place}', near ? near.name : 'the café on the corner');
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }
     W.holdPed(ped, 3, Math.random() < 0.5 ? 'wave' : null);
-    W.say(ped.obj, line, 3.2);
+    W.say(ped.obj, line, 3.2, true);
     addStat('charm', 0.05, true);
     const r = Math.random();
     if (r < 0.2) addMoney(Math.ceil(rnd(1, 3)), 'tip');

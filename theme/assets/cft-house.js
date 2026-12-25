@@ -119,7 +119,7 @@ function attach(G, api) {
       const sc = miss * 3 + t * 0.05 - (bias || 0);
       if (sc < bs) { bs = sc; best = o; }
     };
-    for (const rec of downs) for (const c of rec.chunks) if (c.state !== 'set') consider(c.m.position.x, c.m.position.y, c.m.position.z, c.r, { c, rec });
+    for (const rec of downs) for (const c of rec.chunks) if (c.state !== 'set' && c.state !== 'puff') consider(c.m.position.x, c.m.position.y, c.m.position.z, c.r, { c, rec });
     for (const m of F.monsters) if (!m.dead && !m.def.boss && !(m.thrownT > G.rt.t)) consider(m.x, m.obj.position.y + 0.8, m.z, m.r + 0.3, { m }, 2);   // a figment wins over rubble next to it
     if (!best) { U.toast('🌀 Nothing to lift there: aim at a figment or a chunk of a knocked-down building.'); return false; }
     held = best; held.aimed = !!W.aiming;   // touch has no sight: then only letting go of the button throws
@@ -212,7 +212,7 @@ function attach(G, api) {
   function spawnCrate(x, z) {
     const g = new THREE.Group(), y = W.standAt(x, z);
     const tag = W.label('🏠 House gun' + (st().kaiju ? ' +1' : ''), { size: 30, height: 0.45, bg: 'rgba(255,92,200,.95)', fg: '#ffffff', border: '#1f1a3d' }); tag.position.y = 2.2; g.add(tag);
-    const em = W.label('🏠', { size: 64, height: 0.9, bg: 'rgba(0,0,0,0)', fg: '#ffffff', border: 'rgba(0,0,0,0)' }); em.position.y = 1.1; g.add(em);
+    const em = W.label('🏠', { size: 64, height: 0.9, bg: 'rgba(0,0,0,0)', fg: '#ffffff', border: 'rgba(0,0,0,0)', free: true }); em.position.y = 1.1; g.add(em);
     const beam = new THREE.Mesh(BEAM_GEO, BEAM); g.add(beam);
     g.position.set(x, y, z); W.scene.add(g);
     crates.push({ g, em, x, z, t: 0 });

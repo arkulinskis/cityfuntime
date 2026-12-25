@@ -2349,6 +2349,7 @@ D.TUNE = {
     stormEvery: [240, 420], stormSecs: 45, strikeEvery: [1.6, 3.2],   // lightning storms
     megaEvery: [420, 720], megaHits: 36, megaWeak: 3, megaArmor: 0.15, megaAtk: 0.17, megaSpeed: 3.4,   // mega: hits of a basic weapon on the weak spot to kill, damage x on it, x off it, hit = share of base health
     megaReach: 48, megaHeal: 0.33,   // this near a living MEGA you heal by yourself at megaHeal x the usual speed (cft-fun regen)
+    megaClear: 5, megaPop: 2.5, megaLunge: 2.2,   // no loose building pieces this near its open heart (m); how far out of its body the heart pops towards you; a punch this much too short still lunges to it
     megaStop: 21, megaHide: 1.7,     // it comes this near and stops there, but only where you can see it; walks megaHide x faster while a house hides it
     secretsPerTile: 2, secretSee: 38, secretGap: [1.0, 4.2],   // secrets: best spots per block, metres you can see one from, gap widths that count as tight
   },
@@ -2365,6 +2366,11 @@ D.TUNE.words = {
   words: 2, nums: 2, far: 4, again: 1.5,      // comic words and damage numbers near you at once, further away; the same word again after s
   wordPx: 52, numPx: 40, wordWide: 0.2,       // tallest word / number (pixels at 1280 x 720), widest word (share of the screen)
   flash: 0.35, flashGap: 1,                   // the white flash: how strong, at most one every s
+};
+// every label in the city: speech bubbles, names, plates, signs (cft-world.js labelIn, 2026-12-25). Pixels at 1280 x 720
+D.TUNE.labels = {
+  px: 220, tall: 64, line: 24, wide: 0.42,    // widest, tallest (or this much per line of text), never more than this share of a narrow window
+  fade: 3, wrap: 24,                          // nearer to the camera than this (m) it fades out (danger signs only shrink); letters per line of a bubble
 };
 // the house gun and telekinesis (cft-house.js, 2026-12-18)
 D.TUNE.house = {

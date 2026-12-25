@@ -89,7 +89,7 @@ Also reads `save.settings.hype`. Counters bumped: `maincharacter`, `compliments`
 
 ```mermaid
 flowchart TD
-  T[H.tick] --> P[updatePointers: goal + 4 nearest spots, edge clamp, avoidHud]
+  T[H.tick] --> P[updatePointers: goal + the spots in view, only the goal hugs the edge, avoidHud]
   P --> CI{W.cine?} -->|yes| HB[hide beams]
   P --> PA{paused?} -->|yes| R[return]
   PA --> F[updateFan]
@@ -146,6 +146,7 @@ Pitfalls:
 - Bonuses count from `save.hero.outKind`, so old saves without it give no bonus for those places (`outKind` was added later; `liberate` writes it).
 - `H.word` / `H.ticker` go through the director (cft-ui.js) and silently do nothing with hype off; don't use them for information the player must see (use `U.banner` / `U.feed`).
 - `H.borrow` does not touch `save.equip.ride`; anything that changes rides must call `H.park()` first if `H.borrowed` (cft-game `setRide` does).
+- Class `up` on a `.cft-blip` = its arrow points down, so the distance stands above the letter (2026-12-25).
 - A target behind you (`back` in `updatePointers`) takes its direction from the player, not from the projected point: `W.project` has already turned that one over.
 - Pointers are DOM; keep them out of the screen centre and HUD corners (`avoidHud`).
 

@@ -498,9 +498,9 @@ function attach(G, api) {
     const p = P(), list = [];
     const goal = G.rt.goal, gl = H.goalLetter(goal);
     pointed.clear();
-    if (goal) { list.push({ x: goal.x, z: goal.z, t: gl ? gl.l : goal.e && goal.e !== '!' ? goal.e : '★', goal: true }); if (gl && gl.key) pointed.add(gl.key); }
+    if (goal) { list.push({ x: goal.x, z: goal.z, t: gl ? gl.l : goal.e && goal.e !== '!' ? goal.e : '★', goal: true }); if (gl && gl.key) pointed.add(gl.key); }   // the others get theirs below, once it is known that they are in view
     const spots = missionSpots().map(sp => ({ sp, d: Math.hypot(sp.x - p.x, sp.z - p.z) })).filter(o => o.d < 1200 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4);
-    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 12) { list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key }); pointed.add(o.sp.key); }
+    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 12) { list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key }); }
     // A fixed order, not nearest first, and a lane of its own for a pointer that would cover another one (2026-12-16, the
     // user: "overlapping signs flicker as one is on top then the other"). It keeps its lane until they are well apart.
     list.sort((a, b) => (a.goal ? -1 : b.goal ? 1 : a.k < b.k ? -1 : 1));
@@ -521,10 +521,13 @@ function attach(G, api) {
       const cx = q.w / 2, cy = q.h / 2;
       let x = back ? cx + right : q.x, y = back ? cy - ahead : q.y;
       const off = back || out;
+      if (off && !o.goal) { el.hidden = true; lanes.delete(o.k); continue; }   // at the edge only the mission you follow; the others when you look their way, and on the map (2026-12-25)
+      if (!o.goal) pointed.add(o.k);
+      let a = 0;
       if (off) { // push to the screen edge along the line from the centre
         const dx = x - cx, dy = y - cy, sx = (q.w / 2 - m) / Math.max(1e-3, Math.abs(dx)), sy = ((dy < 0 ? cy - top : q.h - bot - cy)) / Math.max(1e-3, Math.abs(dy)), k = Math.min(sx, sy);
         x = cx + dx * k; y = cy + dy * k;
-        el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad');
+        el.style.setProperty('--a', (a = Math.atan2(dy, dx)) + 'rad');
       }
       ({ x, y } = avoidHud(x, y, q.w, q.h));   // never on top of the HUD's cards, map or hotbar (2026-11-18)
       const id = o.goal ? '*' : o.k, was = lanes.get(id) || 0, hits = (yy, m2) => placed.some(q => Math.abs(q.x - x) < LW + m2 && Math.abs(q.y - yy) < LH + m2);
@@ -534,7 +537,7 @@ function attach(G, api) {
       lanes.set(id, lane); y += lane * LH;
       placed.push({ x, y });
       el.hidden = false;
-      el.className = 'cft-blip' + (o.goal ? ' goal' : '') + (off ? ' off' : '');
+      el.className = 'cft-blip' + (o.goal ? ' goal' : '') + (off ? ' off' + (Math.sin(a) > 0.25 ? ' up' : '') : '');   // up: the arrow points down, so the distance goes above
       el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
       const b = el.querySelector('b'), sm = el.querySelector('small');
       if (b.textContent !== o.t) b.textContent = o.t;

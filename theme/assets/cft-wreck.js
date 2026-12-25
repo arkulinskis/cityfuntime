@@ -369,6 +369,10 @@ function attach(G, api) {
         if (c.lie < 1 && c.q1) { c.lie = Math.min(1, c.lie + dt * 4); m.quaternion.slerp(c.q1, Math.min(1, dt * 14)); const g = W.groundAt(p.x, p.z) + c.half; p.y += (g - p.y) * Math.min(1, dt * 14); }
         if (rec.t >= c.back) goHome(rec, c);
         break;
+      case 'puff':   // out of the way of a MEGA's open heart (X.clearAt): gone until its time to go home
+        c.size = Math.max(0, c.size - dt * 6);
+        if (rec.t >= c.back && now() > c.hold) goHome(rec, c);
+        break;
       case 'home': {   // floating back on an arc, slowing into place
         c.bt += dt; const k = Math.min(1, c.bt / c.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         p.lerpVectors(c.from, c.home, e); p.y += Math.sin(Math.PI * e) * 4; m.quaternion.slerpQuaternions(c.q0, rec.ob.q, e); c.size += (1 - c.size) * Math.min(1, dt * 2);
@@ -380,6 +384,22 @@ function attach(G, api) {
     }
     if (c.state === 'rest' || c.state === 'float') kickCheck(c, p);
   }
+  // no loose piece within R of a MEGA's open heart (2026-12-25: a fruit block as big as a van sat on it and 12 punches did nothing)
+  X.clearAt = function (x, z, R) {
+    let n = 0;
+    for (const rec of downs) {
+      if (rec.gone || rec.phase !== 'go') continue;
+      for (const c of rec.chunks) {
+        const p = c.m.position;
+        if (c.state === 'set' || c.lift || Math.hypot(p.x - x, p.z - z) > R + c.r * 1.3 || p.y - c.r * 1.5 > W.groundAt(x, z) + R) continue;
+        c.hold = now() + 1; if (c.state === 'puff') continue;
+        c.state = 'puff'; c.thrown = c.stay = false; c.v.set(0, 0, 0); rec.still = false;
+        if (n++ < 6) W.burst(p.x, p.y, p.z, '💨', 3, { spread: c.r, up: 2, size: 1.4, life: 0.7 });
+      }
+    }
+    if (n) sfx('pop');
+    return n;
+  };
   function goHome(rec, c) { c.state = 'home'; c.from = c.m.position.clone(); c.q0 = c.m.quaternion.clone(); c.bt = 0; c.dur = Math.min(c.dur, Math.max(1.2, TH.rebuild - 1 - rec.t)); }
   // run or drive into a piece: off it goes (and it hits figments like a thrown one)
   function kickCheck(c, p) {
@@ -403,7 +423,7 @@ function attach(G, api) {
       for (const rec of downs) {
         if (rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
         for (const c of rec.chunks) {
-          if (c.state === 'set' || c.lift || c.state === 'wait' || c.state === 'hinge') continue;
+          if (c.state === 'set' || c.lift || c.state === 'wait' || c.state === 'hinge' || c.state === 'puff') continue;
           const p = c.m.position, rr = c.stay ? c.r : c.r * 0.85;
           if (Math.abs(p.x - x) > rr || Math.abs(p.z - z) > rr) continue;
           const top = p.y + tallOf(c) * (1 - c.sq);
@@ -419,7 +439,7 @@ function attach(G, api) {
       lensN = 0;
       for (const rec of downs) {
         if (rec.gone || rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
-        for (const c of rec.chunks) { const p = c.m.position, R = r + c.r; if (c.state !== 'fly' && c.r > 0.8 && Math.abs(p.x - x) < R && Math.abs(p.y - y) < R && Math.abs(p.z - z) < R) lensL[lensN++] = c; }
+        for (const c of rec.chunks) { const p = c.m.position, R = r + c.r; if (c.state !== 'fly' && c.state !== 'puff' && c.r > 0.8 && Math.abs(p.x - x) < R && Math.abs(p.y - y) < R && Math.abs(p.z - z) < R) lensL[lensN++] = c; }
       }
       return lensN;
     },
@@ -662,7 +682,7 @@ function attach(G, api) {
       const rec = downs[i]; rec.t += dt;
       if (rec.phase === 'act') F.by(rec.src, () => act(rec, dt)); else for (const c of rec.chunks) F.by(c.thrown ? c.src || null : rec.src, () => tickChunk(rec, c, dt));   // a piece you kicked or threw is yours
       if (rec.t >= TH.rebuild || (rec.t >= TH.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) { X.standUp(rec); continue; }
-      const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
+      const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || (c.state === 'puff' && c.size > 0) || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
       if (busy || !rec.still) draw(rec);   // everything lies still: nothing to move
       rec.still = !busy;
       if (rec.mesh.castShadow !== undefined && !LOW) rec.mesh.castShadow = Math.hypot(rec.b.cx - p.x, rec.b.cz - p.z) < 90;

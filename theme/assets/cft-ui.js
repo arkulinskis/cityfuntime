@@ -209,6 +209,8 @@ function director(G, U, shell) {
     }
   }
 
+  const bystander = obj => { const L = G.W.life, C = G.chaos; return L.peds.some(q => q.obj === obj) || L.cars.some(q => q.obj === obj) || (!!C && C.critters.some(q => q.obj === obj)); };
+
   // the slow tick: tips, the bottom-left stack, where the headline ends, and the "Click to look around" label
   const mouse = document.createElement('div'); mouse.className = 'cft-mouse'; mouse.hidden = true; mouse.textContent = '🖱️ Click to look around';
   shell.insertBefore(mouse, $('[data-layer]'));
@@ -216,10 +218,11 @@ function director(G, U, shell) {
   let freeT = 0;
   function tick() {
     const W = G.W; if (!W || !shell.isConnected) return;
-    if (!W.popGate) { W.popGate = gate; W.placeWords = place; }
+    if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj); }
     pump(); if (queue.length) next();
     const tm = $('[data-timer]'); shell.style.setProperty('--tmh', tm && !tm.hidden ? tm.offsetHeight + 10 + 'px' : '0px');
-    laneB = cur.word && cur.word.el ? cur.word.el.offsetTop + cur.word.el.parentElement.offsetTop + cur.word.el.offsetHeight + 4 : 0;
+    const bb = $('[data-boss]'); shell.classList.toggle('bossbar', !!bb && !bb.hidden);
+    laneB = cur.word && cur.word.el ? cur.word.el.offsetTop + cur.word.el.parentElement.offsetTop + cur.word.el.offsetHeight + 4 : bb && !bb.hidden ? bb.offsetTop + bb.offsetHeight : 0;
     const free = fine && G.state() === 'play' && !U.menuOpen() && !W.isLocked() && !W.cine && !G.rt.busy && W.wantLock !== false && W.lockSupported;
     freeT = free ? freeT + 1 : 0;
     if (mouse.hidden === freeT > 1) mouse.hidden = freeT <= 1;
@@ -257,7 +260,7 @@ function create(G, root) {
         <div class="cft-missions">
           <button class="cft-quest" data-quest type="button">
             <span class="cft-qarrow"><svg viewBox="0 0 24 24" data-qarrow><path d="M12 2 20 21 12 16.5 4 21z"/></svg><i class="cft-ql" data-qletter hidden></i></span>
-            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><em data-qdist></em>
+            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><span class="cft-qright"><strong data-qcount></strong><em data-qdist></em></span>
           </button>
           <div class="cft-mlist" data-mlist></div>
           <button type="button" class="cft-mcount" data-mcount title="Missions on the map, and how weird the city has become (open the Campaign app)"></button>
@@ -265,6 +268,8 @@ function create(G, root) {
       </div>
       <!-- the four corners (2026-11-18, the user: "all info in the 4 corners, nothing in the middle column or the middle row";
            the map back in the bottom left): top right = where/when, mayhem, boss + foe bars, the feed -->
+      <!-- a MEGA's health: its own place at the top, between the corners (2026-12-25: the rank pill lay on it) -->
+      <div class="cft-boss" data-boss hidden><b data-bossname></b><div class="cft-bar boss"><i data-bossbar></i></div><small data-bosshint></small></div>
       <div class="cft-tr">
         <!-- the minimap lives top right since 2026-12-18 (the user: "more space for mobile play": the bottom left is the thumb's) -->
         <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
@@ -274,7 +279,6 @@ function create(G, root) {
           <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
         </div>
         <div class="cft-tc"><div class="cft-where"><div class="cft-clock" data-clock></div><div class="cft-boro" data-boro hidden title="The borough you're in: each one has its own colours, banners and road lines"><i></i><b></b></div></div><div class="cft-street" data-street></div><button type="button" class="cft-colour" data-colour hidden aria-label="Colour in this block"><span data-colourtext></span><span class="cft-cbars" aria-hidden="true"><i><b data-cbar></b></i><i><b data-cbar></b></i><i><b data-cbar></b></i></span></button></div>
-        <div class="cft-boss" data-boss hidden><b data-bossname></b><div class="cft-bar boss"><i data-bossbar></i></div><small data-bosshint></small></div>
         <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
         <div class="cft-feed" data-feed></div>
       </div>
@@ -772,7 +776,7 @@ function create(G, root) {
   // blocks anything. Each one ticks off as you use it; it leaves when all five are done or after D.TUNE.start.keysSecs of play.
   let keysCard = null;
   U.keysCard = function () {
-    if (keysCard) return;
+    if (keysCard) return keysCard;
     const t = shell.classList.contains('touch'), el = document.createElement('div');
     el.className = 'cft-keycard';
     const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', '🖐️', 'attack'], ['talk', 'Big button', 'talk'], ['phone', '📱', 'phone']]
@@ -793,6 +797,7 @@ function create(G, root) {
       if (left <= 0 || !el.querySelector('[data-kk]:not(.ok)')) keysCard.close();
     }, 150);
     keysCard = { el, close: () => { if (gone) return; gone = true; clearInterval(iv); document.removeEventListener('keydown', onKeyDown, true); document.removeEventListener('pointerdown', onDown, true); el.classList.add('out'); setTimeout(() => el.remove(), 250); keysCard = null; } };
+    return keysCard;
   };
   U.startScreen = function (me) {
     return new Promise(resolve => {
@@ -1187,13 +1192,14 @@ function create(G, root) {
         // quest card
         const id = s.track && s.m[s.track] && s.m[s.track].s === 'active' ? s.track : null;
         const goal = G.rt.goal;
-        const q = $('[data-quest]');
-        if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', 'Your map marker · M to change it' + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
-        else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
-        else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
+        const q = $('[data-quest]'); let count = ''; const th = shell.classList.contains('touch');
+        if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', (th ? 'Your map marker' : 'Your map marker · M to change it') + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
+        else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); const sp = G.stepParts(id); count = sp[1]; setText('qs', '[data-qstep]', sp[0]); q.classList.remove('idle'); }
+        else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', th ? 'Tap the big button when you get there' : 'Press E when you get there'); q.classList.add('idle'); }
         else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', gc.s); q.classList.add('idle'); }
-        else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (Tab) for quests and odd jobs'); q.classList.add('idle'); }
+        else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone ' + (th ? '📱' : '(Tab)') + ' for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps
+        setText('qc', '[data-qcount]', count);
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
         $('[data-ride]').textContent = s.equip.ride ? D.ITEMS[s.equip.ride].e : '🚶';
         if (G.rpg) { const bd = G.rpg.badge(); setText('pts', '[data-pts]', bd ? '✨' + bd : ''); $('[data-pts]').hidden = !bd; }

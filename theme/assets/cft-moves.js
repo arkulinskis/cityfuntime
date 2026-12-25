@@ -273,7 +273,7 @@ function attach(G, api) {
   function sign(m, K) {
     unsign(m);
     const c = { jump: ['⤴ JUMP', '#1687c9'], roll: ['⤵ ROLL', '#7a35d6'], dash: ['⇥ DASH OUT', '#d9620e'], still: ['✋ FREEZE', '#b98600'] }[K.hue] || ['!', '#ff3b30'], s = m.obj.userData.size || 1;
-    m.mvTag = W.label(c[0], { bg: c[1], fg: '#ffffff', size: 54, height: K.hue ? 0.6 : 0.75, border: '#1f1a3d', depthTest: false });
+    m.mvTag = W.label(c[0], { bg: c[1], fg: '#ffffff', size: 54, height: K.hue ? 0.6 : 0.75, border: '#1f1a3d', depthTest: false, sign: true });
     m.mvTag.position.y = ((m.obj.userData.h || 1.6) + 0.9) / s; m.obj.add(m.mvTag);
   }
   function unsign(m) { if (!m.mvTag) return; m.obj.remove(m.mvTag); if (m.mvTag.material.map) m.mvTag.material.map.dispose(); m.mvTag.material.dispose(); m.mvTag = null; }

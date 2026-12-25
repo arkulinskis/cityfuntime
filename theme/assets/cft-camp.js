@@ -76,7 +76,8 @@ function attach(G, api) {
   K.goalCard = () => {
     const c = st(); if (c.intro !== 'run') return null;
     const s = Math.max(0, Math.ceil(c.calm > 0 ? c.calm : c.left)), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), th = shell.classList.contains('touch');
-    return c.calm > 0 ? { t: 'Something is coming: ' + t, s: th ? 'Stretch your legs: left thumb' : 'Stretch your legs: W A S D' } : { t: 'Survive: ' + t, s: 'You can\'t die. Hit everything!' };
+    const i = W.input; if (c.calm > 0 && (i.f || i.b || i.l || i.r || i.jx || i.jy || W.ride().mode === 'drive')) K._moved = 1;   // you know how to walk now
+    return c.calm > 0 ? { t: 'Something is coming: ' + t, s: K._moved ? 'Look around while it\'s quiet' : th ? 'Stretch your legs: left thumb' : 'Stretch your legs: W A S D' } : { t: 'Survive: ' + t, s: 'You can\'t die. Hit everything!' };
   };
   K.calmBefore = () => st().intro === 'run' && st().calm > 0;
   const CALM_OK = ['critters', 'toys', 'chatter', 'sky'];
@@ -996,7 +997,7 @@ function attach(G, api) {
     W.scene.add(heart);
     const label = W.foePlate({ big: true });   // name, level, health and what to do, over its head (2026-11-21: no HUD bar)
     W.scene.add(label);
-    const tag = W.label('💥 WEAK SPOT!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.9, border: '#1f1a3d', depthTest: false });
+    const tag = W.label('💥 WEAK SPOT!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.9, border: '#1f1a3d', depthTest: false, sign: true });
     tag.visible = false; W.scene.add(tag);
     // always equally hard for your level: its health is a fixed number of a basic weapon's hits on the weak spot
     const ref = D.SLAP.dmg * 1.6 * D.calc.dmgMul(L);
@@ -1166,12 +1167,13 @@ function attach(G, api) {
       }
     } else if (m.state === 'dizzy') {
       m.expose -= dt;
-      const dx = p.x - m.x, dz = p.z - m.z, L = Math.hypot(dx, dz) || 1, off = Math.min(Math.max(0, d - 2.5), m.r * 0.85);
+      const dx = p.x - m.x, dz = p.z - m.z, L = Math.hypot(dx, dz) || 1, off = Math.min(Math.max(0, d - 2.5), m.r * 0.85 + T.megaPop);
       m.hx = m.x + dx / L * off; m.hz = m.z + dz / L * off; m.hy = gy(m.hx, m.hz) + 1.5;
       m.heart.visible = true; m.tag.visible = true;
       const pulse = 1 + Math.sin(G.rt.t * 10) * 0.15;
       m.heart.position.set(m.hx, m.hy, m.hz); m.heart.scale.setScalar(0.9 * pulse);
       m.tag.position.set(m.hx, m.hy + 2.2, m.hz);
+      if (G.wreck) G.wreck.clearAt(m.hx, m.hz, T.megaClear);   // no blocks on it or in your way
       if (m.expose <= 0) { m.heart.visible = false; m.tag.visible = false; m.state = 'walk'; m.cd = rnd(3, 5); }
     }
     if (m.wave) { // the shockwave rolling out
@@ -1214,6 +1216,10 @@ function attach(G, api) {
   K.meleeHit = function (p, f, w, lined) {
     for (const m of K.megas) {
       if (m.dead) continue;
+      if (m.expose > 0) {   // a step short of the heart: you lunge at it, like at a figment (2026-12-25: 12 punches hit the air)
+        const dx = m.hx - p.x, dz = m.hz - p.z, d = Math.hypot(dx, dz), far = d - w.reach - 1.4;
+        if (far > 0 && far < T.megaLunge && (dx * f.x + dz * f.z) / d > 0.3) { p.x += dx / d * far; p.z += dz / d * far; W.collide(p, 0.4); }
+      }
       if (m.expose > 0 && Math.hypot(m.hx - p.x, m.hz - p.z) < w.reach + 1.5) { W.player.face = Math.atan2(-(m.hx - p.x), -(m.hz - p.z)); hitMega(m, w.dmg, 'heart', f, w.word); return true; }
       if (!lined && Math.hypot(m.x - p.x, m.z - p.z) < m.r + w.reach + 0.8) { hitMega(m, w.dmg, 'body', f, w.word); return true; }
     }
@@ -1274,7 +1280,7 @@ function attach(G, api) {
     const q = W.project(m.x, gy(m.x, m.z) + m.h * 0.5, m.z), e = 40, top = 110, bot = 165, cx = q.w / 2, cy = q.h / 2;
     let x = q.x, y = q.y; if (q.behind) y = q.h + 200;   // behind you: the bottom edge, on its side
     const out = q.behind || x < e || x > q.w - e || y < top || y > q.h - bot;
-    if (out) { const dx = x - cx, dy = y - cy, k = Math.min((cx - e) / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? cy - top : q.h - bot - cy) / Math.max(1e-3, Math.abs(dy))); x = cx + dx * k; y = cy + dy * k; mark.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); }
+    if (out) { const dx = x - cx, dy = y - cy, k = Math.min((cx - e) / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? cy - top : q.h - bot - cy) / Math.max(1e-3, Math.abs(dy))); x = cx + dx * k; y = cy + dy * k; mark.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); mark.classList.toggle('up', dy > 0.25 * Math.hypot(dx, dy)); } else mark.classList.remove('up');
     if (G.hero && G.hero.avoidHud) ({ x, y } = G.hero.avoidHud(x, y, q.w, q.h));
     mark.classList.toggle('off', out); mark.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
     if (mark.children[1].textContent !== m.def.e) mark.children[1].textContent = m.def.e;

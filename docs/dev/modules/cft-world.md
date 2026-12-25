@@ -146,9 +146,9 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.vehicle` (~L3676) / `W.SILLY_CARS` | `(kind, color, {silly})` | skateboard, kickscooter, bike, moped, car, suv, sports, taxi, van, bus, truck, police | internal: `W.setRide`, `W.parkCar`, `spawnPed`, `spawnCar` |
 | `W.propMesh` (~L3602) | `(kind) -> Mesh` | Held props and weapons (switch on kind) | aim, chaos, fun |
 | `W.shieldMesh` (~L3658) | `(kind, col)` | Off-hand shields | internal: `buildPerson` when `look.shield` is set |
-| `W.label` (~L3758) / `W.emojiTex` / `W.emojiSprite` | | Cached canvas text / emoji textures and sprites | most modules |
+| `W.label` (~L3758) / `W.emojiTex` / `W.emojiSprite` | | Cached canvas text / emoji textures and sprites. Labels and plates obey `D.TUNE.labels` while drawn (`labelIn` / `labelOut`: size cap, fade at the lens); `sign` = never fades, `free` = no rule, `wrap` = letters per line | most modules |
 | `W.foePlate` (~L3790) | `({big, height}) -> Sprite` with `userData.plate.set(s, dt)` / `.dispose()` | Figment name + health plate | camp, fun |
-| `W.say` (~L3839) | `(obj, text, secs)` | Speech bubble (one per object) | camp, chaos, fun, game, hero, rpg |
+| `W.say` (~L3839) | `(obj, text, secs, answer)` | Speech bubble (one per object); `W.sayGate` keeps passers-by quiet in a fight unless `answer` | camp, chaos, fun, game, hero, rpg |
 | `W.removeObj` (~L4738) | `(obj)` | Removes from the scene and disposes non-shared geometry | camp, chaos, fun |
 
 ### Player, rides, camera, input, effects

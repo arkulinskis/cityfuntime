@@ -6811,31 +6811,55 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     texCache.set(key, t);
     return t;
   };
+  // Every label in the city obeys one rule (2026-12-25, toxic round 2: "a speech bubble the size of a bus"): never bigger on
+  // screen than D.TUNE.labels says (interface pixels), and see-through when it is right in front of the lens; a danger sign
+  // (o.sign) only shrinks. It happens while the label is drawn and is put back after, so nobody else's scale or opacity is touched.
+  const LB = (opts.tune && opts.tune.labels) || { px: 220, tall: 64, line: 24, wide: 0.42, fade: 3, wrap: 24 };
+  function labelIn(r, s, cam) {
+    const u = this.userData, m = this.matrixWorld.elements, v = cam.matrixWorldInverse.elements, e = cam.projectionMatrix.elements;
+    const deep = Math.max(0.05, -(v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14])), w1 = cssW / W.uiK / 2, h1 = cssH / W.uiK / 2;
+    const w = Math.hypot(m[0], m[1], m[2]) * e[0] / deep * w1, h = Math.hypot(m[4], m[5], m[6]) * e[5] / deep * h1;
+    const k = u.k = Math.min(1, Math.min(LB.px, w1 * 2 * LB.wide) / (w || 1), Math.max(LB.tall, LB.line * (u.lines || 1)) / (h || 1));
+    if (k < 1) for (let i = 0; i < 8; i++) m[i] *= k;
+    u.op = this.material.opacity;
+    if (!u.sign && deep < LB.fade) this.material.opacity = u.op * Math.max(0, deep * 2 / LB.fade - 1);
+  }
+  function labelOut() { const u = this.userData, m = this.matrixWorld.elements; if (u.k < 1) for (let i = 0; i < 8; i++) m[i] /= u.k; this.material.opacity = u.op; }
+  const capLabel = (sp, sign) => { sp.userData.sign = !!sign; sp.onBeforeRender = labelIn; sp.onAfterRender = labelOut; return sp; };
+  // o.wrap = letters per line (speech bubbles); more lines grow upwards from where one line would sit
+  function wrapText(t, n) {
+    if (!n || t.length <= n) return [t];
+    const rows = Math.ceil(t.length / n), want = t.length / rows, out = ['']; let i = 0;
+    for (const w of t.split(' ')) { if (out[i] && out[i].length + w.length * 0.5 > want && i < rows - 1) out[++i] = ''; out[i] += (out[i] ? ' ' : '') + w; }
+    return out;
+  }
   W.label = function (text, o) {
     o = o || {};
-    const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '');
+    const rows = wrapText(String(text), o.wrap), L = rows.length;
+    const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '') + '|' + L;
     let tex = texCache.get(key);
     if (!tex) {
       const c = document.createElement('canvas'), g = c.getContext('2d'), size = o.size || 40;
       g.font = '700 ' + size + 'px Nunito, system-ui, ' + EMOJI_FONT;
-      const w = Math.min(900, Math.ceil(g.measureText(text).width) + size * 0.9), h = Math.round(size * 1.45);
+      const w = Math.min(900, Math.ceil(Math.max(...rows.map(q => g.measureText(q).width))) + size * 0.9), h = Math.round(size * (0.35 + 1.1 * L));
       c.width = w; c.height = h;
       g.fillStyle = o.bg || 'rgba(31,26,61,.86)';
-      g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, h * 0.3); else g.rect(0, 0, w, h); g.fill();
+      g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, size * 0.43); else g.rect(0, 0, w, h); g.fill();
       if (o.border) { g.lineWidth = 4; g.strokeStyle = o.border; g.stroke(); }
       g.font = '700 ' + size + 'px Nunito, system-ui, ' + EMOJI_FONT; g.fillStyle = o.fg || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (o.stroke) { g.lineWidth = size * 0.2; g.lineJoin = 'round'; g.strokeStyle = o.stroke; g.strokeText(text, w / 2, h / 2 + size * 0.05, w - 8); }
-      g.fillText(text, w / 2, h / 2 + size * 0.05, w - 8);
+      if (o.stroke) { g.lineWidth = size * 0.2; g.lineJoin = 'round'; g.strokeStyle = o.stroke; g.strokeText(rows[0], w / 2, h / 2 + size * 0.05, w - 8); }
+      rows.forEach((q, i) => g.fillText(q, w / 2, h / 2 + size * (0.05 + (i - (L - 1) / 2) * 1.1), w - 8));
       tex = new THREE.CanvasTexture(c);
       tex.userData = { aspect: w / h };
       texCache.set(key, tex);
     }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: o.depthTest !== false, fog: false }));
-    const hgt = o.height || 0.8;
+    const hgt = (o.height || 0.8) * (0.35 + 1.1 * L) / 1.45;
     sp.scale.set(hgt * tex.userData.aspect, hgt, 1);
+    if (L > 1) { sp.userData.lines = L; sp.center.set(0.5, 0.725 / (0.35 + 1.1 * L)); }
     sp.userData.h = hgt;
     if (o.depthTest === false) sp.renderOrder = 20;
-    return sp;
+    return o.free ? sp : capLabel(sp, o.sign);
   };
   // A figment's name plate (2026-11-21, the user: "each enemy has their health bar and name above their head, not in the HUD"):
   // its own little canvas (name + level on a pill coloured by rank, a health bar with a fading "just lost" part, an optional
@@ -6851,7 +6875,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: !big, fog: false }));
     const hgt = o.height || (big ? 2.6 : 0.82);
     sp.scale.set(hgt * c.width / c.height, hgt, 1);
-    sp.userData.h = hgt; sp.renderOrder = big ? 21 : 6;
+    sp.userData.h = hgt; sp.renderOrder = big ? 21 : 6; capLabel(sp, big);
     let key = '', shown = 1, lostT = 0;
     const draw = (s) => {
       const W0 = c.width, H0 = c.height, pad = big ? 10 : 6, fs = big ? 44 : 30;
@@ -6892,17 +6916,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // Speech bubble above an object for a few seconds
   const bubbles = [];
-  W.say = function (obj, text, secs) {
+  // passers-by, drivers and animals keep quiet while a fight is on (W.sayGate: the director, cft-ui.js); answer = you asked
+  W.say = function (obj, text, secs, answer) {
+    if (!answer && W.sayGate && !W.sayGate(obj)) return;
     const old = bubbles.find(b => b.obj === obj);
     if (old) { obj.remove(old.sp); bubbles.splice(bubbles.indexOf(old), 1); }
-    const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d' });
+    const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d', wrap: LB.wrap });
     // above the head of a person at any size (CHAR_K, kids): the bubble keeps its readable size and a 0.7 m gap
     const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
     if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
     else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
     else sp.position.set(0, 2.45, 0);
     obj.add(sp);
-    bubbles.push({ obj, sp, t: secs || 3 });
+    bubbles.push({ obj, sp, t: secs || 3, hush: !answer && !!W.sayGate });
   };
 
   // contact shadows (see above) follow every figure, animal, figment and vehicle built from here on: sized once from the
@@ -9130,7 +9156,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (opts.life !== false) PM('life', () => updateLife(dt));
     if (W.afterLife) W.afterLife(dt);   // cft-wacky.js: moves you, people and cars about once everyone has been placed
     updateFollowers(dt);
-    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
+    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0 || (b.hush && !W.sayGate(b.obj))) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
@@ -9306,7 +9332,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (fx.length >= 170) return;
     const dir = W.popGate ? W.popGate(fx.filter(f => f.word), x, y, z, String(text)) : null;   // the director (cft-ui.js): how many, no repeats
     if (W.popGate && !dir) return;
-    const sp = W.label(text, { bg: 'rgba(31,26,61,.0)', fg: color || '#ffc21f', stroke: '#1f1a3d', size: 64, height: size || 1.0, depthTest: false });
+    const sp = W.label(text, { bg: 'rgba(31,26,61,.0)', fg: color || '#ffc21f', stroke: '#1f1a3d', size: 64, height: size || 1.0, depthTest: false, sign: true });
     sp.position.set(x, y, z);
     scene.add(sp);
     fx.push({ sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y, dir, x, y, z });
