@@ -1,45 +1,61 @@
-# cft-hair.js — `CFTHair`: twelve crazy hair styles for everyone
+# cft-hair.js — `CFTHair`: eighteen crazy hairdos for everyone
 
 ## At a glance
 
 | | |
 |---|---|
 | File | `theme/assets/cft-hair.js` |
-| Global it exports | `window.CFTHair = { create }` |
-| How it is created | cft-world.js: `HAIR` (all qualities); names in `W.WILD_HAIR` |
-| Who calls it | cft-world `wearHair` (built figures and models), cft-ui `U.lookEditor` (the "Crazy hair" row) |
+| Global it exports | `window.CFTHair = { create, STYLES }` |
+| How it is created | cft-world.js: `HAIR` (all qualities); names in `W.WILD_HAIR`, dye modes in `W.HAIR_DYE` |
+| Who calls it | cft-world `wearHair` (built figures and models) and `hairify` (the material), cft-ui `U.lookEditor` (the "Crazy hair", "Hair dye" and "Dyed how" rows) |
 | Load order | after cft-gfx.js, before cft-world.js (cft-kit `ALL`) |
 | Test flags | `--people`, `--models` pictures |
 
 ## Responsibilities
 
-Makes the hair geometry and chooses a style and colours for a look. Not here: fastening it to a head and the bounce
-(cft-world `wearHair`, `syncModels`), the nine plain styles under it (`W.HAIR_STYLES`, cft-world `W.person`).
+Makes the hair geometry, paints the strand texture, chooses a style and colours for a look. Not here: the material
+(cft-world `hairify`), fastening it to a head (`headFit`, `wearHair`), the movement (`hairBend`, `hairSpring`), the nine
+plain styles (`W.HAIR_STYLES`; a crazy hairdo replaces them, except under a hat).
+
+The rule (2026-12-24, "it looks like sticks"): **the surface is realistic, the silhouette is silly.** A hairdo is an opaque
+sculpted under-volume, layers of wide flat ribbon locks over it whose tips are cut out by an alpha test, normals that lean
+out from the volume, dark roots. Never a bare tapered spike, never a gap to the skull.
 
 ## Public API
 
 | Name | What it does |
 |---|---|
-| `STYLES` | the 12 names, in the order of `look.wild` |
-| `CROWN` | height of the crown above the head joint the shapes are built round |
-| `geo(style, root, tip)` | the geometry, cached per style and colours |
-| `pick(look, own)` | `{style, root, tip}` or null; `look.wild`: 0-11 = that style, -1 = none, missing = chosen from the look |
+| `STYLES` | the 18 names, in the order of `look.wild` |
+| `MODES` | how the dye sits: balayage, streaks, dip-dye, all of it, rainbow, sun-kissed (the order of `look.dyeM`) |
+| `CROWN`, `RX`, `RZ` | the skull the shapes are built round (origin = eye level, mid-head) |
+| `texture(low)` | the strand atlas, one canvas texture for everyone (2048 x 1024; low: 1024 x 1024) |
+| `geo(style, root, tip, {mode, cover, lo})` | the geometry, cached; `cover` = grows out from under a hat, `lo` = the light version |
+| `pick(look, own)` | `{style, root, tip, mode, cover}` or null; `look.wild`: 0-17 = that style, -1 = none, missing = from the look; `look.dye` = a colour, -1 = no dye |
 
 ## Internal structure
 
-One builder per style out of tapered spikes, balls and twisted strands, coloured from `root` to `tip`, surface class 7 (hair).
+- `paintAtlas`: 8 columns: 0-2 locks with frayed tips, 3 loose hairs, 4 strands all over (tiles), 5 a wavy lock, 6 tight curls
+  (upper half tiles, below four tufts), 7 plain. R = brightness, G = cut-out, B = shifts the highlight.
+- `Maker`: `ribbon` (a lock), `shell` (a skin), `tube`, `cap` (hair on the skull), `edge` (loose hairs at the hairline),
+  `fuzz` (tufts on a surface), `braid`, `scrunchie`, `ball` / `bar` (things that are not hair: pass `hex`). `vert` keeps
+  everything off the eyes (`faceY`).
+- `MAKE`: one builder per style. `DYE`: one function per mode.
+- Attributes: `ht` strand direction; `hw` = swing with the hairdo, the lock's loose tip, its beat, what it is (1 combed,
+  0.5 frizz, 0 not hair); `mk` 7 = hair, 9 = plastic. Colours of one style share everything but `color`.
 
 ## State
 
-Only the geometry cache. `save.look.wild` keeps the player's choice.
+Only the caches. `save.look.wild`, `.dye` and `.dyeM` keep the player's choice.
 
 ## Flow
 
-`W.person` / `wearModel` -> `wearHair` -> `pick` -> `geo` -> a mesh on the head; `syncModels` swings it on a spring.
+`W.person` / `wearModel` -> `headFit` (models: once per model) -> `wearHair` -> `pick` -> `geo` -> a mesh with `MAT.hair`.
+`syncModels`: your own hair and everybody's within 12 m bends (`hairBend`, each with its own copy of the material, freed in
+`removeObj`), further off it leans (`hairSpring`); beyond `PERF.modelLoR` the light version is worn.
 
 ## Tunables
 
-The palettes and style shapes in the file. People in hats get a style that grows out under the brim.
+Shapes and palettes in the file: `NATURAL` roots, `SOFT` dyes for passers-by, `DYES` the loud ones (one in seven).
 
 ## How to test
 
@@ -47,11 +63,13 @@ The palettes and style shapes in the file. People in hats get a style that grows
 
 ## How to modify safely
 
-- Add a style at the END of `STYLES` (saved looks store the index).
-- Keep a style under about 3,000 triangles: a crowd wears it.
+- Add a style at the END of `STYLES` and `MAKE` (saved looks store the index).
+- Keep a style under about 6,000 triangles near and 1,500 light (`geo(...).index.count / 3`): a crowd wears it.
+- Front faces must look outward: the shader darkens the back of a lock.
+- No texture per person, no blending.
 
 ## Review checklist
 
 - [ ] Existing style indexes unchanged.
-- [ ] Hats, horns and crowns still have no hair through them.
-- [ ] Geometry is cached, not built per person.
+- [ ] Hats, horns and crowns still have no hair through them; eyes and mouth are clear.
+- [ ] Geometry is cached, not built per person, and never disposed.

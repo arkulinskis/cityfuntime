@@ -4661,7 +4661,38 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const mix = (a, b, t) => { _c.set(a).lerp(new THREE.Color(b), t); return _c.getHex(); };
   const LONG_HAIR = [1, 3, 6, 2, 1, 6], SHORT_HAIR = [0, 4, 5, 0, 8, 0, 7, 4];
   const HAIR = window.CFTHair ? window.CFTHair.create(THREE) : null;   // crazy hair for everyone (cft-hair.js, 2026-12-16)
-  W.WILD_HAIR = HAIR ? HAIR.STYLES : [];
+  W.WILD_HAIR = HAIR ? HAIR.STYLES : []; W.HAIR_DYE = HAIR ? HAIR.MODES : [];
+  // The hair material (2026-12-24), one for everybody: the strand atlas in alphaMap (R brightness, G the cut-out, which the
+  // shadow pass reads too, B shifts the highlights), alpha-tested, both sides lit by the groomed normals, and two highlights
+  // across the strands (Kajiya-Kay: a sharp pale one, a wide one in the hair's own colour) from the sun or the moon.
+  function hairify(mat) {
+    const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey();
+    mat.alphaMap = HAIR.texture(LOW); mat.defines = Object.assign(mat.defines || {}, { CFT_RIMW: '0.05' }); mat.alphaTest = 0.45; mat.side = THREE.DoubleSide;
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      sh.vertexShader = 'attribute vec3 ht; attribute vec4 hw;\nvarying vec3 vHT; varying float vHG;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvHT = normalMatrix * ht + vec3(1e-5); vHG = hw.w;');
+      sh.fragmentShader = 'varying vec3 vHT; varying float vHG;\nfloat hS = 0.5, hR = 0.5;\n' + sh.fragmentShader
+        .replace('#include <alphamap_fragment>', `{
+	vec2 hpx = vUv * vec2(${HAIR.texture().image.width}.0, 1024.0); float hm = max(0.0, 0.5 * log2(max(max(dot(dFdx(hpx), dFdx(hpx)), dot(dFdy(hpx), dFdy(hpx))), 1e-6)));
+	vec3 hc = texture2D(alphaMap, vUv).rgb; hS = hc.b; hR = hc.r;
+	diffuseColor.a *= min(1.0, hc.g * (1.0 + hm * 0.28));                    // small mip levels keep their tips
+	if (vHG > 0.25) diffuseColor.rgb = min(diffuseColor.rgb * (0.22 + 1.68 * hc.r), vec3(0.86)) * (gl_FrontFacing ? 1.0 : 0.55); }`)   // the underside of a lock is in its own shade
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tif (vHG > 0.25) { material.specularColor *= 0.3; material.specularF90 *= 0.25; }')   // the strands have their own shine, below
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	#if NUM_DIR_LIGHTS > 0
+	if (vHG > 0.55) {
+		vec3 hL = directionalLights[0].direction, hH = normalize(hL + normalize(vViewPosition)), hT = normalize(vHT);
+		float a1 = dot(normalize(hT + normal * (0.10 + 0.5 * (hS - 0.5))), hH), a2 = dot(normalize(hT + normal * (-0.12 + 0.6 * (hS - 0.5))), hH);
+		float h1 = pow(max(1.0 - a1 * a1, 0.0), 90.0), h2 = pow(max(1.0 - a2 * a2, 0.0), 13.0), hn = smoothstep(-0.1, 0.65, dot(normal, hL)), hc1 = 1.0 - 0.7 * min(1.0, dot(diffuseColor.rgb, vec3(0.4)));
+		reflectedLight.directDiffuse += directionalLights[0].color * RECIPROCAL_PI * hn * (0.3 + 1.5 * hR) * (h1 * (0.2 * diffuseColor.rgb + vec3(0.032) * hc1) + h2 * 0.25 * diffuseColor.rgb);
+	}
+	#endif`);
+    };
+    mat.customProgramCacheKey = () => key0 + '|hair';
+    return mat;
+  }
+  if (HAIR) { MAT.hair = hairify(GFX ? GFX.pbr({ hair: true }) : new THREE.MeshLambertMaterial({ vertexColors: true })); if (GFX) GFX.rim(MAT.hair); }
   W.HAIR_STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
   const EYES = [0x5a3a22, 0x3b2616, 0x6b8e4e, 0x4a7ab0, 0x8a6a3a, 0x2c2c2c];
   // Silly extras about one passer-by in eleven wears (W.SILLY): the city is realistic, its people are not quite.
@@ -4978,17 +5009,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const style = look.style != null ? look.style : (look.long ? LONG_HAIR[(look.hs || 0) % LONG_HAIR.length] : SHORT_HAIR[(look.hs || 0) % SHORT_HAIR.length]);
     const beanie = look.beanie || (silly === 'propeller' ? 0xe8453c : null);
     const covered = look.hat || beanie || silly === 'cone' || silly === 'party';
-    if (style === 4) hr.add(P_SPH, hair, 0, 0.26, 0.035, 0, 0, 0, covered ? 0.44 : 0.53, covered ? 0.38 : 0.48, 0.49);
+    const wp = HAIR && !opts.plainhair && HAIR.pick(look), noCap = wp && !wp.cover;   // a crazy hairdo brings its own cap: no plain one under it
+    if (noCap) { /* wearHair, below */ }
+    else if (style === 4) hr.add(P_SPH, hair, 0, 0.26, 0.035, 0, 0, 0, covered ? 0.44 : 0.53, covered ? 0.38 : 0.48, 0.49);
     else if (style === 7) { hr.add(P_SM, hair, -0.175, 0.2, 0.04, 0, 0, 0, 0.1, 0.17, 0.26); hr.add(P_SM, hair, 0.175, 0.2, 0.04, 0, 0, 0, 0.1, 0.17, 0.26); hr.add(P_SM, hair, 0, 0.16, 0.16, 0, 0, 0, 0.32, 0.22, 0.1); }
     else {
       hr.add(P_DOME, hair, 0, 0.17, 0.012, 0.5, 0, 0, 0.405, 0.44, 0.415);                              // the cap of hair, tipped back off the forehead
       if (!covered && style !== 5) hr.add(P_SM, hair, style === 8 ? -0.05 : 0, 0.325, -0.105, 0.55, 0, style === 8 ? 0.35 : 0, 0.33, 0.1, 0.2);   // a fringe
     }
-    if (style === 1) { hr.add(P_CAP, hair, 0, 0, 0.14, 0.12, 0, 0, 0.38, 0.27, 0.16); hr.add(P_CAP, hair, -0.18, 0.06, 0.03, 0, 0, 0, 0.09, 0.2, 0.17); hr.add(P_CAP, hair, 0.18, 0.06, 0.03, 0, 0, 0, 0.09, 0.2, 0.17); }
-    if (style === 2) hr.add(P_SM, hair, 0, 0.39, 0.1, 0, 0, 0, 0.18, 0.17, 0.18);
-    if (style === 3) { hr.add(P_SM, hair, 0, 0.31, 0.2, 0, 0, 0, 0.1, 0.1, 0.1); hr.add(P_CAP, hair, 0, 0.14, 0.29, 0.5, 0, 0, 0.1, 0.18, 0.1); }
-    if (style === 5 && !covered) for (let k = 0; k < 5; k++) hr.add(CONE, hair, 0, 0.405 - Math.abs(k - 2) * 0.012, -0.12 + k * 0.068, -0.5 + k * 0.25, 0, 0, 0.12, 0.18, 0.12);
-    if (style === 6) hr.add(P_CAP, hair, 0, 0.12, 0.075, 0, 0, 0, 0.45, 0.2, 0.31);
+    if (!noCap && style === 1) { hr.add(P_CAP, hair, 0, 0, 0.14, 0.12, 0, 0, 0.38, 0.27, 0.16); hr.add(P_CAP, hair, -0.18, 0.06, 0.03, 0, 0, 0, 0.09, 0.2, 0.17); hr.add(P_CAP, hair, 0.18, 0.06, 0.03, 0, 0, 0, 0.09, 0.2, 0.17); }
+    if (!noCap && style === 2) hr.add(P_SM, hair, 0, 0.39, 0.1, 0, 0, 0, 0.18, 0.17, 0.18);
+    if (!noCap && style === 3) { hr.add(P_SM, hair, 0, 0.31, 0.2, 0, 0, 0, 0.1, 0.1, 0.1); hr.add(P_CAP, hair, 0, 0.14, 0.29, 0.5, 0, 0, 0.1, 0.18, 0.1); }
+    if (!noCap && style === 5 && !covered) for (let k = 0; k < 5; k++) hr.add(CONE, hair, 0, 0.405 - Math.abs(k - 2) * 0.012, -0.12 + k * 0.068, -0.5 + k * 0.25, 0, 0, 0.12, 0.18, 0.12);
+    if (!noCap && style === 6) hr.add(P_CAP, hair, 0, 0.12, 0.075, 0, 0, 0, 0.45, 0.2, 0.31);
     if (look.hat) { hr.add(P_DOME, look.hat, 0, 0.235, 0.005, 0.1, 0, 0, 0.425, 0.39, 0.435); hr.add(P_SM, look.hat, 0, 0.272, -0.25, 0.1, 0, 0, 0.31, 0.035, 0.27); hr.add(P_SM, shade(look.hat, 0.7), 0, 0.43, 0.03, 0, 0, 0, 0.05, 0.03, 0.05); }
     if (beanie) { hr.add(P_DOME, beanie, 0, 0.21, 0.01, 0.3, 0, 0, 0.432, 0.46, 0.44); hr.add(P_RING, shade(beanie, 0.8), 0, 0.272, 0.012, 0.3, 0, 0, 0.437, 0.08, 0.445); if (silly !== 'propeller') hr.add(P_SM, 0xf4f1ea, 0, 0.46, 0.05, 0, 0, 0, 0.1, 0.1, 0.1); }
     if (look.crown) { // a cardboard crown, worn with pride
@@ -5002,7 +5035,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (silly === 'cone' && !look.crown && !look.hat) { hm.add(CONE, 0xff6a1a, 0, 0.36, 0.005, 0, 0, 0, 0.17, 0.27, 0.17); hm.add(P_RING, 0xf4f1ea, 0, 0.35, 0.005, 0, 0, 0, 0.115, 0.035, 0.115); hm.box(0.2, 0.025, 0.2, 0xff6a1a, 0, 0.235, 0.005); }
     if (silly === 'antlers' && !look.crown) { hm.add(P_RING, 0x5b4636, 0, 0.215, 0.01, 0.15, 0, Math.PI / 2, 0.2, 0.015, 0.21); for (const sx of [-1, 1]) { seg(hm, TAPER, 0x8a5a2b, sx * 0.07, 0.22, 0.01, sx * 0.15, 0.37, 0.03, 0.014); seg(hm, TAPER, 0x8a5a2b, sx * 0.11, 0.29, 0.02, sx * 0.07, 0.36, -0.02, 0.008); seg(hm, TAPER, 0x8a5a2b, sx * 0.13, 0.33, 0.025, sx * 0.21, 0.37, 0.0, 0.008); } }
     head.add(part(hm, true));
-    const wild = wearHair(g, look, head, 0.245, 1, null, 1.12);
+    const wild = wearHair(g, look, head, { y: 0.127, z: 0.004, sx: 1.12, sy: 1.12, sz: 1.12 }, 1, null, LOW && npc);
     let prop = null;
     if (silly === 'propeller' && !look.crown && !look.hat) { // spins faster the faster they walk (W.animate)
       const pm = new Merge(); pm.add(CYL8, 0x33373f, 0, 0.0, 0, 0, 0, 0, 0.012, 0.05, 0.012); pm.box(0.2, 0.006, 0.035, 0xffd23f, 0.09, 0.025, 0, 0.3, 0, 0); pm.box(0.2, 0.006, 0.035, 0x2b6cb0, -0.09, 0.025, 0, -0.3, 0, 0); pm.add(P_SM, 0xe8453c, 0, 0.03, 0, 0, 0, 0, 0.025, 0.02, 0.025);
@@ -5388,18 +5421,47 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   W.preloadCast = id => castModel(id, () => {});
   W.castReady = id => !!castSrc[id] && castSrc[id] !== 'fail';
-  // Puts a hairdo on a head: parent = the head joint or the model's Head bone, top = the crown's height there, k = scale
-  function wearHair(g, look, parent, top, k, own, size) {
+  // Puts a hairdo on a head: parent = the head joint or the model's Head bone, fit = {y, z, sx, sy, sz} where the middle of the
+  // skull is there and how much bigger than cft-hair's (headFit), k = metres to the bone's units, light = always the light one
+  function wearHair(g, look, parent, fit, k, own, light) {
     const p = HAIR && !opts.plainhair && HAIR.pick(look, own);
     if (!p) return null;
-    const m = new THREE.Mesh(HAIR.geo(p.style, p.root, p.tip), MAT.vc), s = (size || 1) * k;
-    SHARED.add(m.geometry);
-    m.scale.setScalar(s); m.position.set(0, (top - HAIR.CROWN * (size || 1)) * k, 0.004 * k);
+    const geo = lo => { const o = HAIR.geo(p.style, p.root, p.tip, { mode: p.mode, cover: p.cover, lo }); SHARED.add(o); return o; };
+    const m = new THREE.Mesh(geo(!!light), MAT.hair);
+    m.userData.lod = lo => { lo = lo || !!light; if (m.userData.lo !== lo) { m.userData.lo = lo; m.geometry = geo(lo); } };   // syncModels: the light one further away
+    m.scale.set(fit.sx * k, fit.sy * k, fit.sz * k); m.position.set(0, fit.y * k, fit.z * k);
     m.castShadow = !LOW;
     m.userData.wild = p.style;
     parent.add(m);
     return m;
   }
+  // A model's skull, measured once per model in its Head bone's space (metres): the nose tip gives the eye level, the rest how
+  // far its own baked hair stands out, so the hairdo's cap covers it. k as in wearHair.
+  function headFit(obj, bone, k, hat) {
+    const v = new THREE.Vector3(), inv = new THREE.Matrix4(), j4 = new THREE.Vector4(), w4 = new THREE.Vector4(), pts = [];
+    obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert();
+    obj.traverse(o => {
+      if (!o.isSkinnedMesh) return;
+      const at = o.skeleton.bones.indexOf(bone), J = o.geometry.attributes.skinIndex, S = o.geometry.attributes.skinWeight, P = o.geometry.attributes.position;
+      if (at < 0) return;
+      o.skeleton.update();
+      for (let i = 0; i < P.count; i++) {
+        j4.fromBufferAttribute(J, i); w4.fromBufferAttribute(S, i);
+        let w = 0; for (let c = 0; c < 4; c++) if (j4.getComponent(c) === at) w += w4.getComponent(c);
+        if (w > 0.6) { o.boneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv).divideScalar(k); pts.push(v.x, v.y, v.z); }
+      }
+    });
+    let top = -9; for (let i = 0; i < pts.length; i += 3) top = Math.max(top, pts[i + 1]);
+    if (pts.length < 300) return null;
+    let nose = 0, ny = top - 0.165; for (let i = 0; i < pts.length; i += 3) if (Math.abs(pts[i]) < 0.012 && pts[i + 1] > top - 0.23 && pts[i + 1] < top - 0.12 && pts[i + 2] < nose) { nose = pts[i + 2]; ny = pts[i + 1]; }
+    const y = ny + 0.034; let hw = 0, f = 0, b = 0;
+    for (let i = 0; i < pts.length; i += 3) { const q = pts[i + 1] - y; if (q > 0.02) hw = Math.max(hw, Math.abs(pts[i])); if (q > 0.05) { f = Math.min(f, pts[i + 2]); b = Math.max(b, pts[i + 2]); } }
+    const c = (x, a, z) => Math.min(z, Math.max(a, x));
+    if (hat) return { y, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
+    return { y, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+  }
+  // the hair the Actor Troop characters come with: the roots of a hairdo match it
+  const CAST_HAIR = { ava: 0x1a1412, diego: 0x1c1512, grace: 0xc8c4be, kenji: 0x15110f, lena: 0xd2ab6c, marcus: 0x120f0e, nora: 0x241812, otis: 0xa8a49e, raj: 0x15110f, zoe: 0x241812, vitalijs: 0x34221a };
   function wearModel(g, id, mk, look) {
     const u = g.userData, built = [];
     const keep = new Set([u.shield, u.prop, u.balloon].filter(Boolean));
@@ -5425,8 +5487,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           src.top = Math.min(0.32, Math.max(0.12, (box.max.y - hp.y) / Math.max(1e-6, g.scale.y * (mk || 1)) * 0.94));
         }
         const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
-        const kidK = me.kid ? 0.94 : 1;
-        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.top, u.model.k, me.hc != null ? me.hc : (look && look.hair), kidK);
+        if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
+        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));
         const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
@@ -5536,8 +5598,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const sp = Math.min(9, Math.hypot(vx, vz)), h = Math.min(dt, 0.04);
     const tx = Math.min(0.3, sp * 0.027) + Math.max(-0.15, Math.min(0.15, vy * 0.015)) + Math.sin((u.phase || 0) * 2) * Math.min(0.04, sp * 0.008);
     const tz = Math.max(-0.08, Math.min(0.08, -turn * 0.02)) + Math.sin(u.phase || 0) * Math.min(0.04, sp * 0.01);
-    st.hv = (st.hv || 0) + ((tx - (st.hx || 0)) * 120 - (st.hv || 0) * 9) * h; st.hx = Math.max(-0.38, Math.min(0.45, (st.hx || 0) + st.hv * h));
-    st.zv = (st.zv || 0) + ((tz - (st.hz || 0)) * 90 - (st.zv || 0) * 8) * h; st.hz = Math.max(-0.12, Math.min(0.12, (st.hz || 0) + st.zv * h));
+    // half the lean it had: the hairdo has a hairline now, which must not lift off the forehead
+    st.hv = (st.hv || 0) + ((tx * 0.45 - (st.hx || 0)) * 90 - (st.hv || 0) * 6.5) * h; st.hx = Math.max(-0.12, Math.min(0.17, (st.hx || 0) + st.hv * h));
+    st.zv = (st.zv || 0) + ((tz * 0.7 - (st.hz || 0)) * 80 - (st.zv || 0) * 6.5) * h; st.hz = Math.max(-0.08, Math.min(0.08, (st.hz || 0) + st.zv * h));
     u.hair.rotation.x = st.hx; u.hair.rotation.z = st.hz;
   }
   // Your own hair bends (2026-12-18, the user: "I didn't notice hair moving... my expectation is that it folds or bends, or
@@ -5545,20 +5608,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // copy of its material whose vertex shader moves each point by uBend times how far out from the scalp it is (0 on the
   // skull, 1 out at the tips, squared so a lock curves instead of tilting), and turns the tips round the head (uTwist) when
   // you turn. A damped spring with some bounce drives it: the tips trail when you run, swing on when you stop, lift as you
-  // jump and flop down when you land. Hair space = the skull's (cft-hair: origin mid-skull, RX/CROWN/RZ its half sizes).
+  // jump and flop down when you land. How far out a point is comes with the hairdo since 2026-12-24 (cft-hair's `hw`: x its
+  // share of the swing, y the lock's own loose end, z its beat), so what sits in the hair (a bird, a cat's eyes) moves as one.
   const HAIR_BEND = `
-    { float hd = length(transformed / vec3(0.083, 0.105, 0.102));
-      float bw = clamp((hd - 1.04) * 1.15, 0.0, 1.0);
-      bw = max(bw, clamp((0.03 - transformed.y) * 5.0, 0.0, 1.0) * clamp((hd - 0.92) * 4.0, 0.0, 1.0));
-      bw = bw * bw;
-      float bc = cos(uTwist * bw), bs = sin(uTwist * bw);
+    { float bw = hw.x, bl = hw.y, tw = uTwist * (bw + 0.35 * bl), bc = cos(tw), bs = sin(tw);
       transformed.xz = vec2(bc * transformed.x - bs * transformed.z, bs * transformed.x + bc * transformed.z);
       // 2026-12-24, the user: "make it move better, with more motion": the tips follow late (uTip, a second, looser spring), a
       // wave runs down every lock while you move (uWave: strength, uHT: time) and each lock has its own beat
-      float lk = sin(transformed.x * 61.0 + transformed.z * 47.0) * 1.7, tp = bw * bw;
-      vec3 off = uBend * bw * (1.0 + 0.22 * sin(lk * 2.0)) + uTip * tp;
-      off += vec3(sin(uHT * 9.0 + lk + hd * 5.0), 0.45 * sin(uHT * 12.0 + lk * 1.7), cos(uHT * 7.7 + lk + hd * 4.0)) * uWave * bw;
-      float ol = length(off), mx = 0.05 + 0.75 * max(hd - 0.9, 0.0) * 0.1 + 0.13 * bw;
+      float lk = hw.z, ln = position.y * 26.0;
+      vec3 off = uBend * (bw + 0.25 * bl * (1.0 + 0.6 * sin(lk))) + uTip * (bw * bw * 0.9 + 0.55 * bl);
+      off += vec3(sin(uHT * 9.0 - ln + lk * 0.4), 0.45 * sin(uHT * 12.0 - ln + lk), cos(uHT * 7.7 - ln + lk * 0.7)) * uWave * (0.45 * bw + 1.5 * bl);
+      float ol = length(off), mx = 0.004 + 0.17 * bw + 0.09 * bl;
       if (ol > mx) off *= mx / ol;                        // never further than a lock is long
       transformed += off; transformed.y -= 0.35 * dot(off.xz, off.xz) / 0.15; }   // swinging out also swings a little down
 `;
@@ -5570,7 +5630,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       sh.vertexShader = 'uniform vec3 uBend, uTip;\nuniform float uTwist, uWave, uHT;\n' + sh.vertexShader.replace('#include <project_vertex>', HAIR_BEND + '#include <project_vertex>');
     };
     const key = base.customProgramCacheKey ? base.customProgramCacheKey.bind(base) : () => '';
-    mat.customProgramCacheKey = () => key() + '|hairbend2';
+    mat.customProgramCacheKey = () => key() + '|hairbend3';
     m.material = mat;
     m.rotation.set(0, 0, 0);
     return (m.userData.bend = { U, o: new THREE.Vector3(), ov: new THREE.Vector3(), q: new THREE.Vector3(), qv: new THREE.Vector3(), wv: 0, pa: null, pv: new THREE.Vector3(), yaw: null, tw: 0, twv: 0 });
@@ -5580,7 +5640,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const b = hair.userData.bend || bendHair(hair), h = Math.min(Math.max(dt, 0.001), 0.05);
     hair.getWorldPosition(_hbf); hair.getWorldQuaternion(_hbq); hair.getWorldScale(_hbs);
     const yaw = Math.atan2(_hbd.set(0, 0, 1).applyQuaternion(_hbq).x, _hbd.z);
-    if (!b.pa) { b.pa = _hbf.clone(); b.yaw = yaw; }
+    if (!b.pa) { b.pa = _hbf.clone(); b.yaw = yaw; b.pv.set(0, 0, 0); }
     const v = _hbv.copy(_hbf).sub(b.pa).divideScalar(h);
     if (v.lengthSq() > 2500) v.set(0, 0, 0);   // a teleport, not a run
     const acc = _hba.copy(v).sub(b.pv).divideScalar(h).clampLength(0, 60);
@@ -5603,6 +5663,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     b.U.uWave.value = b.wv;
     b.U.uTwist.value = b.tw;
   }
+  function hairRest(hair) { const b = hair.userData.bend; for (const a of [b.o, b.ov, b.q, b.qv, b.pv, b.U.uBend.value, b.U.uTip.value]) a.set(0, 0, 0); b.wv = b.tw = b.twv = b.U.uWave.value = b.U.uTwist.value = 0; }
   const loGeoOf = new Map();   // full skin geometry -> [full, light] (userData doesn't survive a clone with geometries in it)
   function loOf(o) { return loGeoOf.get(o.geometry) || null; }
   const _hp = new THREE.Vector3();
@@ -5635,6 +5696,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
       const lo = g !== body && d > PERF.modelLoR + (m.lo ? 0 : 2);
+      if (u.hair) u.hair.userData.lod(lo && d > 5);
       if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
       const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
@@ -5651,7 +5713,11 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const bp = u.body.position;
       const bk = m.k * (m.leg || 1);
       B.Hips.position.set(m.hip.x + bp.x * bk, m.hip.y + bp.y * bk, m.hip.z + bp.z * bk);
-      if (u.hair) { if (g === body) hairBend(u.hair, dt); else hairSpring(u, m, _gp, dt); }
+      if (u.hair) {   // yours, and everybody's close by, really bends; further off it leans as a whole
+        const bend = g === body || (!LOW && d < (m.hb ? 15 : 12));
+        if (m.hb !== bend) { m.hb = bend; if (bend) u.hair.rotation.set(0, 0, 0); if (u.hair.userData.bend) { if (bend) u.hair.userData.bend.pa = null; else hairRest(u.hair); } }
+        if (bend) hairBend(u.hair, dt); else hairSpring(u, m, _gp, dt);
+      }
       if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - (u.mouthOpen || 0) * 0.27);
       m.blinkT -= dt;
       if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = 2.5 + Math.random() * 4; }
@@ -8052,7 +8118,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function removeObj(o) {
     scene.remove(o);
-    o.traverse(c => { if (c.isMesh && c.geometry && !SHARED.has(c.geometry)) c.geometry.dispose(); });
+    o.traverse(c => { if (c.isMesh && c.geometry && !SHARED.has(c.geometry)) c.geometry.dispose(); if (c.userData.bend) c.material.dispose(); });   // bend: a hairdo's own copy of the hair material
     for (const m of (o.userData && o.userData.flashMats) || []) m.dispose();   // the hit-flash copies (W.hitFlash)
   }
   W.removeObj = removeObj;
