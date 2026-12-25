@@ -74,7 +74,7 @@ C.SHOUT = {
     shooter: ['New shooter unlocked!', 2], star: ['You were the star of the show!', 2], loot: ['Epic loot!', 2],
     monsters: ['Monster hunter!', 2], rep: ['Your reputation is growing!', 2], ride: ['New ride! Time to cruise!', 2],
     pet: ['A new best friend!', 2], tuned: ['Tuned in! The whole neighbourhood is on your map!', 2], ufo: ['Close encounter!', 1],
-    crate: ['Look what was in the crate!', 1], generic: ['Nice work!', 1],
+    crate: ['Look what was in the crate!', 1], foe: ['You figured that one out!', 3], generic: ['Nice work!', 1],
   },
   praise: ["You're amazing!", "You're incredible!", 'Absolute legend!', 'The city loves you!', "You're on fire!", 'Unstoppable!',
     "Who's awesome? You're awesome!", 'Brilliant work!', 'Superstar!', 'You make this city shine!', 'Look at you go!',
@@ -91,6 +91,7 @@ C.SHOUT.match = function (title, kind, D) {
   if (/^🏆 /.test(t) && D) { const m = D.MISSIONS.find(x => x.title === bare); if (m) return { id: 'mission', raw: C.SHOUT.missionRaw(m.title), pri: 4 }; }
   if (/^🚇 .* is free!$/.test(t)) return ev('metro');
   if (/ is free!$/.test(t)) return ev('liberated');
+  if (/^👾 Figured out/.test(t)) return ev('foe');
   if (/^🔍 Secret/.test(t)) return ev('secret');
   if (/New in the Dex/.test(t)) return ev('dex');
   if (/^Level \d+!$/.test(t)) return ev('level');

@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 52. (monsters) "randomly finding them is not the best way to use them... different sizes and different colors... at first only like 3 enemy types but at level 200 or so you get all of them" → cft-foes.js: a level ladder (3 kinds at level 1, 25 at 200), introductions, neighbourhood crews, ten colours and four sizes with a trait each, the Figments page on the phone.
 - [x] 50. (smashing) "implement the best version you can for the build and destroy features. have fun with it" → cft-wreck.js: six ways a building goes down, walls crack from bonks, cars, stomps, thrown pieces, MEGAs; chains; residents with umbrellas. cft-build.js: what breaks becomes material, C (🔨) = 23 pieces and gadgets, rooftop base behind a 🏴 flag, 📯 storm siren with three waves.
 - [x] 49. (events) "come up with 10 more wacky things that can happen in this game" → cft-wacky.js: house-sized you, the floor is lava, dancing city, Pigeon Mafia, cars on strike, bubble wrap street, giant hand, giant kitten, runaway meatball, conga line.
 - [x] 48. (HUD/buttons) "make the menu's and levels scale to 1080p and 1440p screens, as well as 4k" → the whole interface grows with the window (`U.k`, CFT.fit) + Settings > Interface size.

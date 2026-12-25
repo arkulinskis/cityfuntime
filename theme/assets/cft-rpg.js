@@ -359,6 +359,7 @@ function attach(G, api) {
     if (lv === 2) unlocks.push('talents open: phone → Character');
     if (opened.length) unlocks.push('new talent tier');
     const items = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].req && D.ITEMS[k].req.lvl === lv).map(k => D.ITEMS[k].e + ' ' + D.ITEMS[k].n);
+    if (G.foes) unlocks.push(...G.foes.unlocks(lv));
     if (items.length) unlocks.push('now for sale: ' + items.join(', '));
     return unlocks.join(' · ');
   }
@@ -430,7 +431,7 @@ function attach(G, api) {
     const p = W.player.pos, home = G.homeSpot();
     const c = (G.fun.streetSpot ? G.fun.streetSpot(p.x, p.z, 30, 70) : null) || W.randomWalkSpot(p.x, p.z, 30, 90);
     if (!c || Math.hypot(c.x - home.x, c.z - home.z) < 30) return null;
-    const rr = which || pick(X.RARES), base = D.MONSTERS[rr.kind];
+    const rr = which || pick(X.RARES.filter(r => !G.foes || G.foes.known(r.kind))), base = D.MONSTERS[rr.kind];
     const TB = D.TUNE.bosses, def = Object.assign({}, base, { n: rr.n, hp: base.hp * TB.rareHp + TB.rareHpAdd, xp: base.xp * TB.rareXp, coins: [base.coins[0] * 2, base.coins[1] * 2], rare: true, night: false });
     const m = G.fun.spawnMonster(rr.kind, c.x, c.z, { def, hp: def.hp, event: 240, aggro: 22 });
     if (!m) return null;

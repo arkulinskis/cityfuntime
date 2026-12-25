@@ -297,7 +297,9 @@ function attach(G, api) {
     startStorm(c.left + 5, true);
     G.dirty();
   };
-  const FOES = () => Object.keys(D.MONSTERS).filter(k => !D.MONSTERS[k].boss && (!W.monsterReady || W.monsterReady(k)));   // the dream borrows every figment whose model is in
+  // the dream: only the three you start with, in every colour and size, so the others stay a surprise (cft-foes.js, 2026-12-25)
+  const FOES = () => D.FOES.ladder.filter(a => a[1] <= 1).map(a => a[0]);
+  const wildDress = max => (G.foes ? G.foes.roll('slime', { any: true, max }) : {});
   function introTick(dt) {
     const c = st();
     hurricaneTick(dt);
@@ -313,13 +315,13 @@ function attach(G, api) {
     if (mine < want && Math.random() < dt * 6) {
       const a = Math.random() * 6.283, r = rnd(16, 38), q = W.nearestWalk(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 25) || { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r };
       const kind = pick(FOES());
-      F.spawnMonster(kind, q.x, q.z, { aggro: 999, event: c.left + 8, introFoe: true });
+      F.spawnMonster(kind, q.x, q.z, Object.assign({ aggro: 999, event: c.left + 8, introFoe: true }, wildDress(2)));
     }
     introChamp -= dt;
     if (introChamp <= 0) {
       introChamp = 45;
       const a = Math.random() * 6.283, q = W.nearestWalk(p.x + Math.cos(a) * 30, p.z + Math.sin(a) * 30, 25);
-      if (q) { const kind = pick(['bin', 'raccoon', 'cart', 'gargoyle', 'brute']); for (let i = 0; i < 3; i++) F.spawnMonster(kind, q.x + rnd(-2, 2), q.z + rnd(-2, 2), { champ: true, aggro: 999, event: c.left + 8, introFoe: true }); }
+      if (q) { const kind = pick(FOES()), tint = wildDress().tint; for (let i = 0; i < 3; i++) F.spawnMonster(kind, q.x + rnd(-2, 2), q.z + rnd(-2, 2), { champ: true, tint, size: 1.5, aggro: 999, event: c.left + 8, introFoe: true }); }
       if (el > 50 && !F.monsters.some(m => m.def.boss)) { const q2 = W.nearestWalk(p.x - Math.cos(a) * 34, p.z - Math.sin(a) * 34, 25); if (q2) F.spawnMonster('blob', q2.x, q2.z, { aggro: 999, event: c.left + 8, introFoe: true }); }
     }
     introMega -= dt;
@@ -932,7 +934,7 @@ function attach(G, api) {
   const HEART_GEO = new THREE.SphereGeometry(1, 18, 14);
   function baseHp(L) { return 60 + 8 * L + 3; }
   K.spawnMega = function (x, z, def, intro) {
-    def = def || pick(CP.MEGA);
+    def = def || pick(G.foes ? G.foes.megas() : CP.MEGA);   // only kinds you have reached
     const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
     obj.traverse(c => { if (c.isMesh) c.castShadow = !LOW; });

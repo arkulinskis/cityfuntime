@@ -368,10 +368,11 @@ function attach(G, api) {
   };
   // who can turn up now: by night / day, your level (def.lvl), and only once its model is in (the big ones load when you get
   // near their level, so they never pop in as a stand-in or cost a new player a download)
-  F.canSpawn = function (k, night) {
+  F.canSpawn = function (k, night, stranger) {   // stranger: also one you haven't been introduced to (cft-foes.js)
     const b = D.MONSTERS[k], L = G.level();
     if (!b || !(b.w > 0) || (b.night && !night)) return false;
     if (b.lvl && L + 1 >= b.lvl && W.needMonster) W.needMonster(k);
+    if (!stranger && G.foes && !G.foes.met(k)) return false;
     return (!b.lvl || L >= b.lvl) && (!W.monsterReady || W.monsterReady(k));
   };
   function spawnMonster(kind, x, z, o) {
@@ -379,23 +380,25 @@ function attach(G, api) {
     const base = D.MONSTERS[kind];
     if (!base) return null;
     o = o || {};
-    const def = o.def || Object.assign({}, base, { n: F.localName(kind) });
+    const dr = G.foes ? G.foes.dress(o.def || Object.assign({}, base, { n: F.localName(kind) }), o) : { def: o.def || Object.assign({}, base, { n: F.localName(kind) }), hp: 1, atk: 1, xp: 1, size: 1 };   // its colour and size
+    const def = dr.def;
     const lvl = o.lvl || monsterLevel(x, z) + (o.champ ? 1 : 0);
-    const size = (o.size || def.size || 1) * (o.champ ? TM.champSize : 1) * (W.CHAR_K || 1);   // figments are characters too: drawn at CHAR_K (2026-11-28)
+    const size = (o.size || def.size || 1) * dr.size * (o.champ ? TM.champSize : 1) * (W.CHAR_K || 1);   // figments are characters too: drawn at CHAR_K (2026-11-28)
     const obj = W.monster(kind);
     obj.userData.size = size; obj.scale.setScalar(size);
     const sc = F.scaleFor(lvl);
-    const hp = (o.hp || def.hp) * sc.hp * (o.champ ? TM.champHp : 1);
-    const atk = (def.atk || 6) * sc.atk * (o.champ ? TM.champAtk : 1) * (o.atkMul || 1);
+    const hp = (o.hp || def.hp) * sc.hp * dr.hp * (o.champ ? TM.champHp : 1);
+    const atk = (def.atk || 6) * sc.atk * dr.atk * (o.champ ? TM.champAtk : 1) * (o.atkMul || 1);
     const m = Object.assign({ kind, obj, x, z, carry: 0, state: 'idle', t: 0, stun: 0, kx: 0, kz: 0, grab: 0, wanderA: Math.random() * 6.28,
       r: (def.r || (kind === 'blob' ? 1.6 : kind === 'brute' || kind === 'worm' ? 0.85 : 0.6)) * size, born: G.rt.t, say: 2 + Math.random() * 6 }, o,
-      { def, hp, mhp: hp, atk, atkK: sc.atk, lvl, xpv: D.calc.xpFor(def, lvl, o.champ) });
+      { def, hp, mhp: hp, atk, atkK: sc.atk * dr.atk, lvl, xpv: D.calc.xpFor(def, lvl, o.champ) * dr.xp });
     place(obj, x, z, Math.random() * 6.28);
     W.scene.add(obj);
     // the name plate (name, level, health bar) floats over its head; champions, guardians, rares, captains and King Blob get its colour
     if (def.ranged && !o.aggro) m.aggro = def.ranged.r + 4;   // shooters notice you from further away
     m.plate = W.foePlate(); placePlate(m); obj.add(m.plate); plateTick(m, 0);
     foeGlow(m);
+    if (G.foes) G.foes.onSpawn(m);
     F.monsters.push(m);
     W.burst(x, obj.position.y + 0.8, z, '💨', 4, { spread: 1.5, up: 1.5, size: 0.5, life: 0.5 });
     return m;
@@ -432,7 +435,7 @@ function attach(G, api) {
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     F.lastFoe = m; foeT = 0;
-    const kk = poise ? 0 : (w.knock || 3) * 2.2, kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
+    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
       m.kx = kx; m.kz = kz;
@@ -474,6 +477,7 @@ function attach(G, api) {
     if (m.kind === 'goose') feat('goosed');
     const total = save().counters.bonks || 0, title = D.MONSTER_TITLES.find(t => t[0] === total);
     if (title && total > 1) U.banner('👾 ' + title[1], total + ' monsters bonked.', 'level');
+    if (G.foes) G.foes.onKill(m);
     if (G.rpg) G.rpg.onKill(m);  // loot
     if (G.build) G.build.onKill(m);   // goo for building
     if (G.color) G.color.onKill(m);   // colour blocks: figments bonked in a block bring its trees and parks back
@@ -512,6 +516,7 @@ function attach(G, api) {
       // flyers: the light hangs under their belly; walkers: low in front of their feet, so it climbs their face
       const f = m.obj.rotation.y, fx = -Math.sin(f), fz = -Math.cos(f);
       L.position.set(m.x + fx * 0.45 * sz, (m.def.fly ? y0 - 0.15 : gy + 0.18), m.z + fz * 0.45 * sz);
+      const tc = G.foes && G.foes.color(m); if (tc) L.color.copy(tc); else L.color.setHex(0xff2a48);
       L.distance = Math.max(3, h * 2);
       L.intensity = (1.15 + Math.sin(G.rt.t * 5 + i) * 0.2) * k;   // lights the figment, not the house behind it (2026-12-24)
     });
@@ -532,14 +537,13 @@ function attach(G, api) {
         const sp = W.randomWalkSpot(p.x, p.z, 30, 85, (x, z) => Math.hypot(x - home.x, z - home.z) > (night || asked0 || gull ? 25 : 90));
         if (sp) {
           const pool = Object.keys(D.MONSTERS).filter(k => F.canSpawn(k, night) && (G.allow('shooters') || !(D.MONSTERS[k].ranged || D.MONSTERS[k].fly)));
-          let tot = 0; for (const k of pool) tot += D.MONSTERS[k].w;
-          let r = Math.random() * tot, kind = pool[0];
-          for (const k of pool) { if (r < D.MONSTERS[k].w) { kind = k; break; } r -= D.MONSTERS[k].w; }
-          if (gull) kind = 'gull';
-          if (!gull && G.level() >= 2 && G.allow('day') && Math.random() < TM.champChance) { // a champion pack: three, tougher, blue name tags, better pay
-            for (let i = 0; i < 3; i++) spawnMonster(kind, sp.x + rnd(-2, 2), sp.z + rnd(-2, 2), { champ: true, nightBorn: night });
+          // the ladder, introductions and the local crew: cft-foes.js
+          const plan = (!gull && G.foes && G.foes.plan(pool, night, sp.x, sp.z, G.allow('shooters'))) || { kind: gull ? 'gull' : pick(pool), n: 1, o: {} }, kind = plan.kind;
+          if (plan.intro) { const m = spawnMonster(kind, sp.x, sp.z, { nightBorn: night }); if (m) G.foes.introduce(m); }
+          else if (!gull && G.level() >= 2 && G.allow('day') && Math.random() < TM.champChance) { // a champion pack: three, tougher, blue name tags, better pay
+            for (let i = 0; i < 3; i++) spawnMonster(kind, sp.x + rnd(-2, 2), sp.z + rnd(-2, 2), { champ: true, nightBorn: night, tint: plan.o.tint });
             U.banner('🔵 Champions nearby', 'Three ' + F.localName(kind) + 's, tougher than usual. Worth it.', 'fail');
-          } else spawnMonster(kind, sp.x, sp.z, { nightBorn: night });
+          } else for (let i = 0; i < plan.n; i++) spawnMonster(kind, sp.x + (i ? rnd(-1.6, 1.6) : 0), sp.z + (i ? rnd(-1.6, 1.6) : 0), Object.assign({ nightBorn: night }, plan.o));
           if (F.nightNote !== s.day && s.clock >= 21) { // once a night: what is going on, and what to do about it
             F.nightNote = s.day;
             U.banner('🌙 The Static is loud tonight', 'Since you moved here, the city\'s noise sometimes takes shape: figments only you can see. Face them (F) and they fade. Sleep, friends and a good mood keep them quiet.', 'day');
@@ -844,7 +848,7 @@ function attach(G, api) {
     }
   }
   function spawnGuardian(pl) {
-    const kinds = Object.keys(D.GUARDIANS), seed = (pl.id || '').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7);
+    const kinds = G.foes ? G.foes.guardians() : Object.keys(D.GUARDIANS), seed = (pl.id || '').split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7);
     const kind = kinds[Math.abs(seed) % kinds.length], base = D.MONSTERS[kind];
     const where = F.stationName(pl);
     const name = D.GUARDIANS[kind] + ' of ' + where;

@@ -2438,6 +2438,7 @@ function mount(root, opts) {
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
+    if (G.foes) G.foes.tick(dt);
     if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
@@ -2554,6 +2555,7 @@ function mount(root, opts) {
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
     if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
+    if (window.CFTFoes && D.FOES && G.fun) G.foes = window.CFTFoes.attach(G, { bump, bumpTo: (k, n) => { if (n > (save.counters[k] || 0)) bump(k, n - (save.counters[k] || 0)); } });   // which figments you meet, their sizes and colours (cft-foes.js, 2026-12-25)
     if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
@@ -2631,6 +2633,7 @@ function mount(root, opts) {
       window.removeEventListener('storage', onBalance);
       if (window.ArkMusic) window.ArkMusic.stop();
       if (G.moves) G.moves.destroy();
+      if (G.foes) G.foes.destroy();
       if (G.wacky) G.wacky.destroy();
       if (G.fun) G.fun.destroy();
       if (G.rpg) G.rpg.destroy();

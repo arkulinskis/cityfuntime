@@ -138,6 +138,7 @@ function mount(root, opts) {
   function notes(k) {
     const m = D.MONSTERS[k], out = [];
     if (m.boss) out.push('👑 boss (rare spawn, or the King Blob mission)');
+    if (m.lvl) out.push('🪜 from level ' + num('MONSTERS.' + k + '.lvl', { label: k + ' level' }));
     if (m.night) out.push('🌙 night only');
     if (m.fly) out.push('🕊️ flies ' + m.fly + ' m up: shoot it, web it or jump');
     if (m.ranged) out.push('🎯 shoots from ' + m.ranged.r + ' m (' + m.ranged.dmg + ' dmg, every ' + m.ranged.cd.join('–') + ' s): parry to send it back');

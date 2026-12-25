@@ -215,6 +215,7 @@ In a test or `--eval` script: `const G = window.__cft, F = G.fun;` set `window.C
 - **Change the parry window / block strength:** `D.TUNE.combat.parry` and `.block` (not in code). Shields add through `R.bonus('block')` (x0.6 for the window); weapons through `weapon.block`. The gold ring timing in `teleTick` reads the same `F.parryWindow()`, so the visual stays in sync. cft-chaos adds +0.15 s for projectiles.
 - **Change wind-up / telegraph timing:** `D.TUNE.combat.wind`; multipliers for big ones (x1.2), champions (x0.85) and level gap live in `windUp` (~L490).
 - **Change who spawns at night:** `D.TUNE.monsters.night*/day*`, spawn weights `w`, `night: true`; the campaign gate is `G.allow('night'|'day'|'shooters')` (cft-camp).
+- **Which kinds, at what level, in what colour or size:** cft-foes (`D.FOES`); `F.spawnMonster` takes `tint` and `bulk`.
 - **New damage source on figments:** call `F.hitMonster(m, {dmg, type, knock, stun, word}, dir)`; always give `type` (one of `D.DMG_TYPES`) or it counts as `bonk`. Multiply by `D.calc.dmgMul(G.level())` if it should grow with level.
 - **New street event:** `D.EVENTS` entry + branches in `startEvent` and `updateEvent` (+ its id in content_check). Chaos-style events (`chaos: true`) go to cft-chaos instead, `wacky: true` ones to cft-wacky (cft-wacky.md).
 

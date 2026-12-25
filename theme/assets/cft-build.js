@@ -415,7 +415,7 @@ function attach(G, api) {
   function wave() {
     raid.wave++; const n = Math.min(LOW ? 8 : 12, 2 + raid.wave * 2 + Math.min(4, raid.lvl)), q = raid.q; let made = 0;
     const pool = Object.keys(D.MONSTERS).filter(k => F.canSpawn(k, true) && !D.MONSTERS[k].boss && !D.MONSTERS[k].fly && !D.MONSTERS[k].ranged);
-    for (let i = 0; i < n * 3 && made < n; i++) { const sp = W.randomWalkSpot(q.x, q.z, 16, 34); if (!sp || !pool.length) continue; const m = F.spawnMonster(pick(pool), sp.x + rnd(-1.5, 1.5), sp.z + rnd(-1.5, 1.5), { event: 150, raid: true, aggro: 6, champ: raid.wave === 3 && made === 0 }); if (m) { raid.live.push(m); made++; } }
+    for (let i = 0; i < n * 3 && made < n; i++) { const sp = W.randomWalkSpot(q.x, q.z, 16, 34); if (!sp || !pool.length) continue; const m = F.spawnMonster(pick(pool), sp.x + rnd(-1.5, 1.5), sp.z + rnd(-1.5, 1.5), { tint: G.foes ? G.foes.roll(pick(pool)).tint : undefined, event: 150, raid: true, aggro: 6, champ: raid.wave === 3 && made === 0 }); if (m) { raid.live.push(m); made++; } }
     word('WAVE ' + raid.wave + ' OF 3', raid.wave === 3 ? 'red' : 'gold', made + ' figments heading for the siren'); sfx('honk');
   }
   function endRaid(win, why) {

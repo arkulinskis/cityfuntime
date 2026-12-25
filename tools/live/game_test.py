@@ -12,6 +12,8 @@
     python -I tools/live/game_test.py --house [OUTDIR]    only housetest.js (the house gun from a kaiju, knocked-down buildings, recharge, power, telekinesis, rebuilding)
     python -I tools/live/game_test.py --story [OUTDIR]    only storytest.js (the three villains: takeovers and their colours, the snail, every mission of chapters 11-13 played, the endings)
     CFT_GPU=1 python -I tools/live/game_test.py --storyshots [OUTDIR]   pictures of the villains' streets, the snail, the office, the scenes and the phone page
+    python -I tools/live/game_test.py --foes [OUTDIR]     only foestest.js (the figment ladder: 3 kinds at level 1, all at 200, introductions, crews, colours, sizes)
+    CFT_GPU=1 python -I tools/live/game_test.py --foeshots [OUTDIR]   pictures: every colour and size, day and night, an introduction, the phone page
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -663,6 +665,17 @@ STORYSHOTS += [
     {"eval": _sg % "S.state().quiet = true; const sp = window.__sp, y = sp.yaw || 0; for (const k of Object.keys(S.state().blocks)) S.freeBlock(k, true); W.teleport(sp.x, sp.z, y); W.cam.yaw = y; W.cam.pitch = 0.5; W.cam.dist = 3; ['fine', 'adjuster', 'evergreen', 'marcel', 'star', 'goose', 'snail'].forEach((c, i) => { const o = G.makeCastObj(c), a = (i - 3) * 1.25, d = 4; const x = sp.x - Math.sin(y) * d + Math.cos(y) * a, z = sp.z - Math.cos(y) * d - Math.sin(y) * a; o.position.set(x, W.standAt(x, z), z); o.rotation.y = y + Math.PI; W.scene.add(o); });"}, {"wait": 4000}, {"shot": "story-cast"},
 ]
 
+# the figments in their colours and sizes, an introduction, the phone page (cft-foes.js)
+_fs = "(() => { const G = window.__cft, W = G.W, F = G.fun, D = G.D, s = G.save; window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, outposts: false }); G.ui.closeAll(); G.rt.busy = false; for (const m of F.monsters.slice()) F.removeMonster(m); F.heal(1e9); for (const k of G.foes.order()) W.needMonster(k); const sp = window.__fsp || (window.__fsp = W.randomWalkSpot(0, 0, 40, 400, (x, z, sg) => sg.car && sg.w >= 9) || { x: 0, z: 0, yaw: 0 }); s.clock = window.__fh || 13; W.teleport(sp.x, sp.z, sp.yaw || 0); const y = sp.yaw || 0, f = { x: -Math.sin(y), z: -Math.cos(y) }; W.cam.yaw = y; W.cam.pitch = 0.3; W.cam.dist = 6; const row = (n, gap, dist, fn) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * gap, m = fn(i, sp.x + f.x * dist - f.z * o, sp.z + f.z * dist + f.x * o); if (m) { m.stun = 0; m.aggro = 0; m.leash = 1; m.obj.rotation.y = y + Math.PI; const keep = [m.x, m.z]; m.def.speed = 0; } } }; %s; return 1; })()"
+FOESHOTS = [{"wait": 5000}, {"eval": _fs % ""}, {"wait": 5000},
+    {"eval": _fs % "row(10, 1.7, 9, (i, x, z) => F.spawnMonster('slime', x, z, { lvl: 5, tint: D.FOES.tints[i].id }))"}, {"wait": 900}, {"shot": "foes-slimes"},
+    {"eval": _fs % "row(10, 2.1, 10, (i, x, z) => F.spawnMonster(['rat', 'bin', 'raccoon', 'cone', 'pothole', 'spider', 'gargoyle', 'cart', 'brute', 'stoplight'][i], x, z, { lvl: 5, tint: D.FOES.tints[i].id }))"}, {"wait": 900}, {"shot": "foes-mixed"},
+    {"eval": _fs % "row(5, 3.4, 12, (i, x, z) => F.spawnMonster('rat', x, z, { lvl: 5, bulk: ['pocket', '', 'chunky', 'giant', 'colossal'][i] || undefined, tint: i % 2 ? 'spicy' : undefined }))"}, {"wait": 900}, {"shot": "foes-sizes"},
+    {"eval": "window.__fh = 23, 1"}, {"eval": _fs % "row(10, 2.1, 10, (i, x, z) => F.spawnMonster(['rat', 'bin', 'raccoon', 'cone', 'pothole', 'spider', 'gargoyle', 'cart', 'brute', 'stoplight'][i], x, z, { lvl: 5, tint: D.FOES.tints[i].id }))"}, {"wait": 900}, {"shot": "foes-night"},
+    {"eval": "window.__fh = 13, 1"}, {"eval": _fs % "row(1, 1, 8, (i, x, z) => { const m = F.spawnMonster('hermit', x, z, { lvl: 5 }); G.foes.introduce(m); return m; })"}, {"wait": 1600}, {"shot": "foes-intro"},
+    {"eval": "(() => { const G = window.__cft, s = G.save; G.ui.closeAll(); s.xp = G.xpAt(30); for (const k of ['slime', 'rat', 'cone', 'bin', 'sock', 'raccoon']) s.counters['bonk_' + k] = 12; G.ui.phone('foes'); return 1; })()"}, {"wait": 700}, {"shot": "foes-phone"},
+    {"eval": "(() => { const b = document.querySelector('[data-pbody]'); b.scrollTop = 1e5; return 1; })()"}, {"wait": 400}, {"shot": "foes-phone2"}]
+
 if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and list every long frame, with a CPU profile
     _qs = "window.CFT_PERF_SECS = %s; window.CFT_PERF_DRIVE = %s;" % (__import__("os").environ.get("CFT_PERF_SECS", "90"), "1" if __import__("os").environ.get("CFT_PERF_DRIVE") else "0")
     steps = START + [{"wait": 4000}, {"eval": _qs}, {"profile": (HERE / "perfrun.js").read_text(encoding="utf-8")}, {"shot": "perf"}]
@@ -689,6 +702,8 @@ elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
 elif "--strikeshots" in flags:
     steps = START + STRIKESHOTS
+elif "--foeshots" in flags:
+    steps = START + FOESHOTS
 elif "--storyshots" in flags:
     steps = START + STORYSHOTS
 elif "--stuntshots" in flags:
@@ -747,6 +762,8 @@ else:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
     elif "--story" in flags:
         steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
+    elif "--foes" in flags:
+        steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
     elif "--wacky" in flags:
         steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
     elif "--aim" in flags:
@@ -785,6 +802,7 @@ else:
             steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
             steps += script("camptest.js", "__campDone", "__campOut", 900000)
             steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+            steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
             steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)

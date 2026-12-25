@@ -1122,7 +1122,8 @@ D.MONSTER_LOCAL = {
   brute: ['Brick Brute', 'Masonry Brute', 'Rubble Brute', 'Wall Brute'],
 };
 // metro guardians: a big monster at every station entrance; beat it and the station joins your metro network
-D.GUARDIANS = { stairs: 'Out-of-Order Escalapede', stoplight: 'Signal-Failure Cyclops', brute: 'Turnstile Titan', worm: 'Tunnel Wyrm', gargoyle: 'Platform Gargoyle', cart: 'Rush-Hour Juggernaut', spider: 'Escalator Weaver' };
+D.GUARDIANS = { stairs: 'Out-of-Order Escalapede', stoplight: 'Signal-Failure Cyclops', brute: 'Turnstile Titan', worm: 'Tunnel Wyrm', gargoyle: 'Platform Gargoyle', cart: 'Rush-Hour Juggernaut', spider: 'Escalator Weaver',
+  slime: 'Platform Puddle', rat: 'Third-Rail Rat King', cone: 'Track-Work Warden', bin: 'Lost-and-Found Gobbler', raccoon: 'Fare Dodger' };   // the small ones guard until you meet the big ones (cft-foes.js)
 // what passers-by say when you fight things they can't see (kindly)
 D.STATIC_LINES = ['Nice shadow-boxing!', 'Ooh, karate?', 'Rough day? Me too.', 'You good? ...You got this.', 'Is that a new workout?', 'Whatever it is, you won.'];
 D.MONSTER_LINES = ['Blorp!', 'Grrr!', 'Mine! MINE!', 'Coins... coooins...', 'Boo!', 'Nom nom nom', 'Rawr (small)', 'Gimme!'];
@@ -1711,6 +1712,41 @@ Object.assign(D.MONSTER_LOCAL, {
   squeeze: ['Accordion Bat', 'Busker Bat', 'Polka Bat', 'Wedding-Band Bat'], stairs: ['Escalapede', 'Mall Centipede', 'Step Creeper', 'Emergency-Stop Crawler'],
   stoplight: ['Stoplight Cyclops', 'Crossroads Cyclops', 'Red-Light Giant', 'Amber Gambler'], plow: ['Snowplough Rhino', 'Salt-Truck Rhino', 'Six-A.M. Rhino', 'Driveway Burier'],
 });
+// ---- the ladder (cft-foes.js, 2026-12-25, the user: "at first there are only like 3 enemy types but at level 200 or so you
+// get all of them"): [kind, the level it moves in]. Easy ones first, a shooter, a flyer or a night one now and then, the
+// giants last. The numbers land in D.MONSTERS[k].lvl. tints and bulks: one trait each, multipliers on hp / atk / speed / xp /
+// coins, weak = x its weaknesses, w = how often, k (tint) = how strong the colour is, k (bulk) = size, n (bulk) = how many come.
+D.FOES = {
+  ladder: [['slime', 1], ['rat', 1], ['cone', 1], ['bin', 3], ['sock', 6], ['spitter', 9], ['raccoon', 13], ['jelly', 17], ['gull', 21], ['wisp', 26],
+    ['pigeon', 31], ['tomato', 37], ['pothole', 43], ['spider', 50], ['cart', 57], ['squeeze', 65], ['gargoyle', 73], ['meter', 82], ['wifi', 91], ['hermit', 101],
+    ['worm', 112], ['stairs', 125], ['brute', 142], ['stoplight', 165], ['plow', 200]],
+  tints: [
+    { id: 'spicy', n: 'Spicy', e: '🌶️', col: 0xff3b1f, lvl: 2, w: 5, speed: 1.15, atk: 1.1, xp: 1.2, weak: { water: 1.6, ice: 1.3, fire: 0.4 }, d: 'Fast and hot-headed. Water cools it off.' },
+    { id: 'frosty', n: 'Frosty', e: '🧊', col: 0x7fdcff, lvl: 5, w: 5, speed: 0.9, hp: 1.25, xp: 1.2, weak: { fire: 1.6, ice: 0.3 }, d: 'Slow and solid. Bring fire.' },
+    { id: 'bubblegum', n: 'Bubblegum', e: '🍬', col: 0xff6fc0, lvl: 11, w: 4, hp: 0.85, knock: 2.6, xp: 1.15, weak: { bonk: 1.2, shot: 0.8 }, d: 'Bouncy. One good bonk and it flies.' },
+    { id: 'golden', n: 'Golden', e: '🪙', col: 0xffc21f, lvl: 15, w: 1.6, hp: 1.5, speed: 1.1, xp: 1.8, coins: 3, d: 'Full of coins. Do not let it get away.' },
+    { id: 'toxic', n: 'Toxic', e: '🧪', col: 0x9dff1f, lvl: 28, w: 4, atk: 1.25, xp: 1.3, weak: { earth: 1.6, water: 0.7 }, d: 'Hits harder. Earth buries it.' },
+    { id: 'electric', n: 'Electric', e: '⚡', col: 0x3f7bff, lvl: 40, w: 4, speed: 1.3, xp: 1.35, weak: { earth: 1.5, volt: 0.3, water: 1.3 }, d: 'The fastest colour. Lightning only tickles it.' },
+    { id: 'shadow', n: 'Shadow', e: '🌑', col: 0x3a2a5c, lvl: 69, w: 3, hp: 1.35, atk: 1.2, xp: 1.6, weak: { spirit: 1.8, volt: 1.3, shot: 0.8 }, d: 'Hard to see, hard to stop. Spirits scare it.' },
+    { id: 'crystal', n: 'Crystal', e: '💎', col: 0xf1e4ff, lvl: 96, w: 2.5, hp: 1.6, speed: 0.92, xp: 1.8, coins: 1.5, weak: { earth: 1.7, stomp: 1.5, bonk: 0.75, shot: 0.75 }, d: 'Bonks slide off. Stomp it or shatter it with earth.' },
+    { id: 'disco', n: 'Disco', e: '🪩', col: 0xff4fd8, lvl: 153, w: 1.6, hp: 1.7, speed: 1.15, atk: 1.15, xp: 2.4, coins: 2, d: 'Every colour at once. Worth a lot.' },
+    { id: 'glitch', n: 'Glitched', e: '👾', col: 0x00ffd5, lvl: 180, w: 1.6, hp: 1.8, speed: 1.2, atk: 1.3, xp: 2.8, coins: 2, weak: { volt: 1.6, spirit: 1.4 }, d: 'It should not exist. Turn it off with lightning.' },
+  ],
+  bulks: [
+    { id: 'pocket', n0: 'Pocket', k: 0.62, n: 3, lvl: 1, w: 4, hp: 0.4, atk: 0.6, speed: 1.12, xp: 0.45, coins: 0.5 },   // tiny, always three
+    { id: 'chunky', n0: 'Chunky', k: 1.35, lvl: 4, w: 5, hp: 1.7, atk: 1.15, speed: 0.92, xp: 1.6, coins: 1.4 },
+    { id: 'giant', n0: 'Giant', k: 1.85, lvl: 24, w: 1.5, hp: 3, atk: 1.3, speed: 0.85, xp: 2.8, coins: 2.2 },
+    { id: 'colossal', n0: 'Colossal', k: 2.4, lvl: 88, w: 0.5, hp: 5, atk: 1.45, speed: 0.8, xp: 5, coins: 4 },
+  ],
+  introGap: 75,          // seconds between two introductions
+  introXp: 2,            // extra XP for beating a kind the first time (x its own)
+  plain: 3,              // bonk this many of a kind before it comes in colours and sizes
+  fresh: 10, freshShare: 0.35,   // the newest kind is this share of the spawns until you have bonked it `fresh` times
+  cell: 600, crew: 4,    // metres of a neighbourhood, and how many kinds hang around in it on one day
+  tintBase: 0.25, tintStep: 0.04, tintMax: 0.6,   // how many come in a colour: more as you unlock more
+  bulkShare: 0.4,        // how many come in another size
+};
+for (const [k, l] of D.FOES.ladder) D.MONSTERS[k].lvl = l;
 // what each of the new ones mutters (the others use D.MONSTER_LINES)
 D.KIND_LINES = {
   pothole: ['Seven thousand hubcaps.', 'Your suspension smells lovely.', 'They filled me in once. ONCE.', 'Report me. Go on. Report me.'],
@@ -1975,6 +2011,9 @@ D.RPG.ACH.push(
   { id: 'nosy3', cat: 'Campaign', e: '🔍', n: 'A Bit Nosy', d: 'Find 3 secrets in the tight gaps between buildings', k: 'secrets', c: 3, pts: 10 },
   { id: 'nosy15', cat: 'Campaign', e: '🕵️', n: 'Professionally Nosy', d: 'Find 15 secrets', k: 'secrets', c: 15, pts: 25, title: 'the Nosy Neighbour' },
   { id: 'fires10', cat: 'Campaign', e: '🧯', n: 'Hero of the Hydrant', d: 'Put out 10 fires', k: 'fires_out', c: 10, pts: 10 },
+  { id: 'foes8', cat: 'Campaign', e: '👾', n: 'Know Your Neighbours', d: 'Bonk 8 kinds of figments', k: 'foekinds', c: 8, pts: 15 },
+  { id: 'foes25', cat: 'Campaign', e: '📖', n: 'The Whole Zoo', d: 'Bonk all 25 kinds of figments (the last one moves in at level 200)', k: 'foekinds', c: 25, pts: 100, title: 'the Figmentologist' },
+  { id: 'tints10', cat: 'Campaign', e: '🌈', n: 'Taste the Rainbow', d: 'Bonk a figment of every colour', k: 'foetints', c: 10, pts: 50 },
   { id: 'mega1', cat: 'Campaign', e: '🦖', n: 'Kaiju Hour', d: 'Beat a MEGA figment', k: 'megas', c: 1, pts: 25 },
   { id: 'mega5', cat: 'Campaign', e: '🏙️', n: 'Bigger Than Buildings', d: 'Beat 5 MEGA figments', k: 'megas', c: 5, pts: 50, title: 'the Kaiju Whisperer' },
   { id: 'zaps', cat: 'Campaign', e: '⚡', n: 'Unlimited Power (Limited)', d: 'Hit 50 things with lightning', k: 'zaps', c: 50, pts: 10 },

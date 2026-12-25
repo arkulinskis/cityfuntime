@@ -176,6 +176,7 @@ after.png.
 | `--build` | `buildtest.js` (`__buildDone` / `__buildOut`) | materials, build mode, every gadget, figments chewing, traffic waiting, the rooftop base, the storm siren |
 | `--story` | `storytest.js` (`__storyDone` / `__storyOut`) | the villains played by a bot: takeovers, tint, props, the snail's warnings and bite, all 19 missions, the endings |
 | `--wacky` | `wackytest.js` (`__wackyDone` / `__wackyOut`) | the ten wacky events played by a bot: start, twist, score, pay, end, nothing left behind |
+| `--foes` | `foestest.js` (`__foesDone` / `__foesOut`) | the figment ladder: 3 kinds at level 1, 25 at 200, introductions, crews, colours, sizes, bosses by level, the phone page |
 | `--stunt` | `stunttest.js` (`__stuntDone` / `__stuntOut`) | courses popping up in a car, boost, ramps, ring of fire, flips, rolls, wipeout, hop, fire alley, Stunts app |
 | `--cine` | `cinetest.js` (`__cineDone` / `__cineOut`) | every mission line voiced, intro as a scene, chapter + title cards, subtitles, skip, phone calls, MISSION COMPLETE, the setting |
 | `--scale` | `scaletest.js` (`window.__scaleTest`, called at each window size by the driver's `size` and `click` steps) | interface scale at laptop, 1080p, 1440p, 4K and phone sizes, nothing outside the window, sharp maps, a real click on the full map, an on-screen pointer, Interface size, the 4K pixel limit |

@@ -6020,7 +6020,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     cone: ['cone'], bin: ['bin'], cart: ['cart'], tomato: ['tomato'], wifi: ['wifi'], rat: ['rat'], spider: ['spider'], goose: ['goose'],
     pothole: ['pothole'], jelly: ['jelly'], meter: ['meter'], hermit: ['hermit'], squeeze: ['squeeze'], stairs: ['stairs'], stoplight: ['stoplight'], plow: ['plow'] };
   // loaded only when somebody asks (W.needMonster, from cft-fun canSpawn by your level); the rest load after the start
-  const MON_LAZY = new Set(['hermit', 'squeeze', 'stairs', 'stoplight', 'plow']);
+  // everything a new player won't meet for a while (cft-foes asks two levels ahead)
+  const MON_LAZY = new Set(['spitter', 'jelly', 'gull', 'wisp', 'tomato', 'pothole', 'spider', 'cart', 'squeeze', 'gargoyle', 'meter', 'wifi', 'hermit', 'worm', 'stairs', 'brute', 'stoplight', 'plow']);
   // until a new kind's model is in (or without models) it borrows an old built body
   const STAND_IN = { pothole: 'slime', jelly: 'wisp', meter: 'cone', hermit: 'cart', squeeze: 'wifi', stairs: 'cart', stoplight: 'brute', plow: 'brute' };
   const MON_H = { greenblob: 1.05, pinkblob: 1.05, spikyblob: 1.15, fatpigeon: 1.5, ghost: 1.55, ghostskull: 1.6, pigeon: 1.25, ninja: 1.75, fish: 1.85, bluedemon: 2.0, orc: 2.15, alien: 1.6,
@@ -6200,7 +6201,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function loadMon(name, first) { if (monAsked.has(name)) return; monAsked.add(name); if (first) monQ.unshift(name); else monQ.push(name); nextMon(); }
   W.needMonster = kind => { const l = MON_MODELS[kind]; if (!l || (l.every(n => monAsked.has(n)))) return; if (!monLoader) { monWanted.add(kind); return; } for (const n of l) loadMon(n, true); };
   // true when its model is in, or when it will never come (no models, failed): then the stand-in is all there is
-  W.monsterReady = kind => !STAND_IN[kind] || !monLoader || MON_MODELS[kind].some(n => monSrc[n] || monFailed.has(n));
+  W.monsterReady = kind => !MON_LAZY.has(kind) || !monLoader || MON_MODELS[kind].some(n => monSrc[n] || monFailed.has(n));
   let noGlow = null;
   // The glow map is added on top of the material's emissive colour (which stays free for the white hit flash, W.hitFlash)
   const glowFix = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n totalEmissiveRadiance += texture2D( emissiveMap, vUv ).rgb * 1.7;\n#endif'); };
@@ -6339,7 +6340,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (!n.isMesh || !n.material) return;
         const one = mt => {
           if (!mt.emissive) return mt;
-          const c = mt.clone(); c.onBeforeCompile = mt.onBeforeCompile; c.customProgramCacheKey = mt.customProgramCacheKey;
+          const c = mt.clone(); c.defines = Object.assign({}, mt.defines); c.onBeforeCompile = mt.onBeforeCompile; c.customProgramCacheKey = mt.customProgramCacheKey;
           c.userData.e0 = mt.emissive.clone(); c.userData.ei0 = mt.emissiveIntensity; c.userData.flashCopy = true;
           u.flashMats.push(c); return c;
         };
@@ -6347,6 +6348,32 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       });
     }
     u.flash = Math.max(u.flash || 0, k || 1);
+  };
+  // Another colour for a figment (cft-foes.js, 2026-12-25): its own shading in the new colour, eyes and teeth (nearly white
+  // or black, no colour of their own) left alone. One material per model part and colour, shared; col is kept by reference, so
+  // a colour that moves (disco) moves on all of them.
+  const tintMats = new Map();
+  W.tintFoe = function (g, id, col, k) {
+    g.traverse(n => {
+      const mt = n.isMesh && n.material;
+      if (!mt || Array.isArray(mt) || !mt.emissive) return;
+      const key = mt.uuid + id; let c = tintMats.get(key);
+      if (!c) {
+        c = mt.clone(); c.defines = Object.assign({}, mt.defines);
+        const uc = { value: col }, uk = { value: k };
+        c.onBeforeCompile = (sh, r) => {
+          mt.onBeforeCompile(sh, r);
+          sh.uniforms.uFoeCol = uc; sh.uniforms.uFoeK = uk;
+          sh.fragmentShader = 'uniform vec3 uFoeCol; uniform float uFoeK;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            { float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), lo = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)), l = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+              float plain = (1. - smoothstep(.06, .2, hi - lo)) * max(smoothstep(.74, .88, l), .5 * (1. - smoothstep(.05, .14, l)));
+              diffuseColor.rgb = mix(diffuseColor.rgb, clamp(uFoeCol * (.38 + 1.15 * l), 0., 1.), uFoeK * (1. - plain)); }`);
+        };
+        c.customProgramCacheKey = () => mt.customProgramCacheKey() + '|foe';
+        tintMats.set(key, c);
+      }
+      n.material = c;
+    });
   };
   W.launchFoe = function (o, big) {   // big = a finisher
     const u = o && o.userData; if (!u) return;
@@ -9009,6 +9036,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         info.wait = Math.round(performance.now() - t0);
         try {
           for (const k of Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k))) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
+          for (const k of ['slime', 'rat', 'bin']) { try { W.tintFoe(add(W.monster(k)), 'warm', new THREE.Color(0xff3b1f), 0.8); } catch (e) { /* fine */ } }   // the coloured ones' shaders
           for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
           try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
           for (const o of extra || []) add(o);

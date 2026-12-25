@@ -1194,7 +1194,7 @@ function create(G, root) {
   // ------------------------------------------------------------------ the phone
   const APPS = [
     ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
-    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
+    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
   ];
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
@@ -1515,6 +1515,18 @@ function create(G, root) {
       '<div class="cft-dexg">' + v.dex.map(d => '<div class="cft-dexp ' + (d.got ? 'got ' : '') + d.rar + '" title="' + esc(d.got ? d.line || d.n : '???') + '">' +
         (d.got && pics[d.id] ? '<img alt="" src="' + pics[d.id] + '">' : '<span>' + (d.got ? d.e : '❓') + '</span>') +
         '<b>' + esc(d.got ? d.e + ' ' + d.n : '???') + '</b><small>' + esc(RAR[d.rar] || '') + (d.night ? ' · 🌙 night' : '') + (d.fly ? ' · flies' : '') + (d.got > 1 ? ' · ×' + d.got : '') + '</small></div>').join('') + '</div>';
+  };
+  // The figment book (cft-foes.js, 2026-12-25): who you know, what they can't stand, and the level the next one moves in
+  VIEWS.foes = function () {
+    if (!G.foes) return '<div class="cft-empty">👾<p>The figments are still waking up.</p></div>';
+    const v = G.foes.view(), hex = n => '#' + n.toString(16).padStart(6, '0');
+    return '<div class="cft-pcard cft-dexhead"><b>👾 ' + v.got + ' / ' + v.all + ' figments bonked</b>' + bar(v.got, v.all, 'xp') +
+      '<small>' + (v.next ? 'The next kind moves in at <b>level ' + v.next + '</b> (you are level ' + v.level + '). ' : 'They have all moved in. Good luck. ') +
+      'New ones come and introduce themselves. Once you know one, it also turns up in other sizes and colours, and every neighbourhood has its own crew each day.</small></div>' +
+      '<div class="cft-dexg">' + v.kinds.map(d => '<div class="cft-dexp ' + (d.met ? 'got' : '') + (d.isNext ? ' next' : '') + '"><span>' + (d.met ? d.e : d.open ? '👀' : '🔒') + '</span><b>' + esc(d.met ? d.n : d.open ? 'Somebody new' : 'Level ' + d.lvl) + '</b><small>' +
+        (d.met ? esc(d.weak) + (d.kills ? ' · ×' + d.kills : '') : d.open ? 'Looking for you' + (d.night ? ' at night' : '') : d.isNext ? 'Moves in next' : 'Not yet') + '</small></div>').join('') + '</div>' +
+      '<div class="cft-sec"><h4>🎨 Colours</h4><p class="muted small">A colour means the same thing on every figment.</p><div class="cft-foel">' + v.tints.map(t => '<div class="' + (t.open ? '' : 'off') + '"><i style="background:' + (!t.open ? 'transparent' : t.id === 'disco' ? 'conic-gradient(#ff3b3b,#ffc21f,#35e06a,#38bdf8,#9b5cf6,#ff3b3b)' : hex(t.col)) + '"></i><b>' + (t.open ? esc(t.n) : 'Level ' + t.lvl) + '</b><small>' + (t.open ? esc(t.d) : 'Not yet') + '</small></div>').join('') + '</div></div>' +
+      '<div class="cft-sec"><h4>📏 Sizes</h4><p class="muted small">' + v.bulks.map(b => b.open ? '<b>' + esc(b.n0) + '</b>' + (b.n ? ' (always ' + b.n + ')' : '') : 'level ' + b.lvl).join(' · ') + '</p></div>';
   };
   VIEWS.chaos = function () {
     if (!G.chaos) return '<div class="cft-empty">🤪<p>The chaos is still loading.</p></div>';

@@ -143,6 +143,9 @@ detail near you, lighter stand-ins further away.
   your next hit is a **COUNTER** (×2.5). Step out of reach to dodge; hits while it recovers are **OPENINGS**; quick hits build
   combos; a little aim assist and lunge. Luck plays a part too (lucky dodges, guard breaks, crits). A bit more Diablo:
   more figments by day and night.
+- **Figments that arrive one by one** (2026-12-25): three kinds at level 1, a new one every few levels, all 25 at level 200. Each new
+  one introduces itself with its weakness; every neighbourhood has its own crew each day. Once you know a figment it also comes in
+  four sizes (Pocket to Colossal) and ten colours, each with one trait (Spicy hates water, Golden is full of coins). Phone: Figments.
 - **Everyone loves you:** passers-by compliment you and flirt (PG) out loud, by name; their lines also slide across the
   screen. Big hype words for streaks (DOUBLE BONK! → GODLIKE!), combos, parries, smashes, missions and level-ups; people
   cheer after fights; fans run over for selfies; admirers bring gifts (gear). Settings → Compliments and hype: Max / Some / Off.
@@ -544,6 +547,7 @@ theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named pla
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
 theme/assets/cft-story.js     the three villains: taken streets, the snail, scenes with decisions, endings (text in cft-story-data.js)
+theme/assets/cft-foes.js      which figments you meet: the level ladder, introductions, neighbourhood crews, colours and sizes
 theme/assets/cft-wiki.js      Admin > Balance: the wiki of characters and numbers, editable, live test + publish
 theme/assets/three.min.js     three.js r149
 client_code/    Layouts/Shell, Pages (Landing, Play, Life, Quests, Album, Ranks, Auth, Profile, Admin), Items, Dialogs, Components (Game, Bar),

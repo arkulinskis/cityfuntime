@@ -157,7 +157,8 @@ window.__wildOut = []; window.__wildDone = false;
     await ready(); clear(); F.heal(9999);
     const m = F.spawnMonster('brute', pp.x + fwd().x * 2, pp.z + fwd().z * 2, { hp: 300 });
     sim(2);
-    F.setBlock(true); W.input.jump = true; G.stepSim(1); F.setBlock(false);
+    const dg0 = c('dodges'), od = W.onDodge; let hopped = false; W.onDodge = k => { hopped = true; od(k); };
+    F.setBlock(true); W.input.jump = true; G.stepSim(1); F.setBlock(false); W.onDodge = od;
     const pd0 = c('perfectdodges'), hp0 = F.hp();
     m.wind = 0; m.recover = 0; m.stun = 0;
     const r = (() => { const p2 = W.player.pos; m.x = p2.x + fwd().x * 1.6; m.z = p2.z + fwd().z * 1.6; return true; })();
@@ -165,6 +166,7 @@ window.__wildOut = []; window.__wildDone = false;
     // strike now: through updateMonsters' wind-up
     m.windT = m.wind = 0.01; sim(2);
     ok(c('perfectdodges') === pd0 + 1 && F.hp() >= hp0 - 0.01 && G.rt.slowmo > 0, 'a dodge hop right before the hit = PERFECT DODGE, no damage, slow motion');
+    if (c('perfectdodges') === pd0) info('no perfect dodge: ' + JSON.stringify({ dodges: c('dodges') - dg0, hopped, grounded: W.player.grounded, y: +(pp.y - W.groundAt(pp.x, pp.z)).toFixed(2), stam: Math.round(X.stam), tired: X.tired, ride: W.ride().mode, state: G.state(), open: U.isOpen(), busy: G.rt.busy, dead: m.dead, stun: m.stun, wind: m.wind, mv: m.mv && m.mv.id, d: +Math.hypot(m.x - pp.x, m.z - pp.z).toFixed(2), others: F.monsters.length }));
     ok(X.flurryOn(), 'and a flurry: free hits while time is slow');
     const fh0 = c('flurryhits'), mh0 = m.hp; G.attack(); sim(1); G.attack(); sim(1);
     ok(c('flurryhits') >= fh0 + 1 && m.hp < mh0, 'flurry hits land (' + (c('flurryhits') - fh0) + ' hits, ' + (mh0 - m.hp).toFixed(1) + ' damage)');

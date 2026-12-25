@@ -300,15 +300,15 @@ function attach(G, api) {
     const h = save().clock, night = h >= 21.5 || h < 5;
     const kinds = Object.keys(D.MONSTERS).filter(k => !D.MONSTERS[k].boss && F.canSpawn(k, night));
     const n = TO.packMin + Math.min(TO.packMax - TO.packMin, Math.floor(G.level() / 3)), mons = [];
-    const home = { x: pl.pin.x, z: pl.pin.z };
+    const home = { x: pl.pin.x, z: pl.pin.z }, kinds2 = G.foes ? G.foes.crew(kinds, home.x, home.z) : kinds;   // the local crew holds it
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2, r = 3 + Math.random() * 4;
       let x = home.x + Math.cos(a) * r, z = home.z + Math.sin(a) * r;
       if (W.heightAt(x, z)) { x = home.x; z = home.z; }
-      const m = F.spawnMonster(pick(kinds), x, z, { outpost: pl.id, home, leash: TO.leash, aggro: 19, event: 1e9 });
+      const m = F.spawnMonster(kinds2[i % kinds2.length], x, z, Object.assign(G.foes ? G.foes.roll(kinds2[i % kinds2.length], { max: 1.4 }) : {}, { outpost: pl.id, home, leash: TO.leash, aggro: 19, event: 1e9 }));
       if (m) mons.push(m);
     }
-    const ck = pick(kinds), base = D.MONSTERS[ck];
+    const ck = pick(kinds2), base = D.MONSTERS[ck];
     const def = Object.assign({}, base, { n: (D.OUTPOST_CAPTAIN[pl.kind] || 'Captain') + ' (' + F.localName(ck) + ')', night: false, steal: [0, 0], xp: base.xp * 4 });
     const cap = F.spawnMonster(ck, home.x, home.z, { def, hp: base.hp * TO.captainHp, size: 1.6, atkMul: TO.captainAtk, outpost: pl.id, home, leash: TO.leash, aggro: 21, event: 1e9, lvl: F.monsterLevel(home.x, home.z) + 1 });
     if (cap) { cap.champ = true; cap.captain = true; cap.xpv *= 2; mons.push(cap); }   // its red name plate comes from cft-fun (rank 'captain')
