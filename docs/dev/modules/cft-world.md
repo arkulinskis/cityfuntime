@@ -345,7 +345,7 @@ flowchart TD
 |---|---|---|
 | `D.TUNE.world` `{peds, pedsLow, cars, carsLow}` | `TW` / `life` (~L4621) | 44 / 22 / 20 / 9 |
 | `D.TUNE.smash.hp` `{bin, box, hydrant, bench, lamp, tree, car, van}` | `PROP_HP` (~L1836) | same values; note `DECOR_HP` is merged first, and a given `hp` object **replaces** the built-in defaults wholesale |
-| `D.TUNE.stunt` (airG, hop, flipRate, spinRate, rollRate, landTol, spinTol, boostMul, pivot, assist) | `STUNT` (~L4316), exposed as `W.STUNT` | 0.6, 7.5, 8.4, 7.4, 10.5, 0.75, 0.8, 1.3, 0.75, 2.2 |
+| `D.TUNE.stunt` (airG, hop, flipRate, spinRate, rollRate, landTol, spinTol, boostMul, pivot, assist) | `STUNT` (~L4316), exposed as `W.STUNT` | 0.6, 7.5, 8.4, 7.4, 10.5, 1, 1, 1.3, 0.75, 2.2 |
 
 `D.TUNE.smash.weaponMul` and the other `D.TUNE.stunt` keys (count, minD, ...) are read by cft-fun.js / cft-stunt.js,
 not here. cft-world.js never reads `window.CFT_DATA` directly.
@@ -601,7 +601,7 @@ The user's reference was a photoreal rainy evening. High and Medium quality only
   second, short list (`im.userData.hi`, at most `CAR_MAX`) and scales them to 0 in the full list. Anything that changes a
   parked car's matrix must go through `setInstance`, which calls `carsBack` first.
 - **Steering** (`DRIVE`, knobs `D.TUNE.drive`): the keys move `player.steer` towards full lock, speed makes it slower and
-  weaker, and `player.yawRate` eases the turn. The handbrake multiplies it (`drift`) and moves the wheel `flick` times faster.
+  weaker, and `player.yawRate` eases the turn. Drift, nitro, `driveAssist`, `carWall` and the loop (`tryLoop`, `loopTick`): see "The feel round" in the cityfuntime skill.
 - **Web pose**: in `updatePlayer`, while `W.tether` is set the thighs go to 90 degrees from the torso and 120 degrees apart on a
   spring (`webK` in the body's `userData`); the web hand alternates. `--aim` measures the angles.
 - **Hair**: `wearHair` hangs a cft-hair style on the head; `syncModels` swings it.

@@ -100,7 +100,7 @@ window.__heroOut = []; window.__heroDone = false;
       const b0 = c('borrowed');
       H.borrow(pc);
       ok(W.ride().mode === 'drive' && !!H.borrowed && c('borrowed') === b0 + 1 && !W.carAt(pc.x, pc.z, 0.2), 'borrowed it: driving, and its parking spot is empty');
-      // the handbrake (2026-12-02, play-test 23): Space held on the road slides the car, letting go grips again, no hop
+      // the drift (2026-12-02 play-test 23, steerable since 2026-12-24): Space + a direction slides the car, letting go grips again, no hop
       { const slip = () => Math.abs(Math.atan2(Math.sin(W.player.heading - W.player.moveYaw), Math.cos(W.player.heading - W.player.moveYaw)));
         W.controls.enabled = true; W.player.speed = 16; W.input.hold = true; W.input.jump = true; W.input.r = 1;
         let mx = 0; for (let i = 0; i < 20; i++) { sim(1); mx = Math.max(mx, slip()); }

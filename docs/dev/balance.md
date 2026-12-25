@@ -148,7 +148,7 @@ Stamina `stamMax` 100, `regen` 35, `regenDelay` 0.5; costs `climb` 9, `hang` 1.5
 `range` 70; web `webRange` 42, `webCd` 0.45, `webSpeed` 170, `webV0` 9, `webAcc` 70, `webMax` 30, `webLife` 3.2, `webStun` 2.2; rainbow guides `guideR` 48, `megaR` 260, `rotR` 110, `critterR` 26, `guideCd` 7, `guideMax` 80; shooters in town `gunDrops` 4, `gunDropMin` 60, `gunDropMax` 300, `gunAmmo` 8.
 
 ### `stunt` (L1880) — cft-stunt.js + car air in cft-world.js
-`count` 7 / `countLow` 4, `minD` 45, `maxD` 260, `dropD` 420, `apart` 70, `airG` 0.6, `hop` 7.5, `flipRate` 8.4, `spinRate` 7.4, `rollRate` 10.5, `landTol` 0.75, `spinTol` 0.8, `assist` 2.2, `boostMul` 1.3, `boostSecs` 1.6, `pivot` 0.75, `minAir` 0.8, `ptsPerCoin` 30, `cashCap` 450, `ptsPerXp` 14, `streakT` 6.
+`count` 7 / `countLow` 4, `minD` 45, `maxD` 260, `dropD` 420, `apart` 70, `airG` 0.6, `hop` 7.5, `flipRate` 8.4, `spinRate` 7.4, `rollRate` 10.5, `landTol` 1, `spinTol` 1, `catchT` 0.38, `catchTol` 1.9, `regrip` 7, `driftMin` 4, `assist` 2.2, `boostMul` 1.3, `boostSecs` 1.6, `pivot` 0.75, `minAir` 0.8, `ptsPerCoin` 38, `cashCap` 450, `ptsPerXp` 20, `streakT` 7, `closeR` 1.5, `closeV` 13.
 
 ### `color` (L1894) — cft-color.js (docs/colour-blocks.md)
 `libTarget` 40, `wOutpost` 4, `wMetro` 4, `wShop` 1, `wMadeUp` 0.5, `secretTarget` 8, `killTarget` 25, `minSat` 0, `rewardCash` 300, `rewardXp` 400.
@@ -193,5 +193,6 @@ In-page checks: `python -I tools/live/game_test.py --eval FILE.js` runs your own
 
 `steerIn` / `steerOut` = how fast the wheel goes over and comes back (/s), `steerSlow` = the speed (m/s) at which it moves half as
 fast, `turnK` = overall turn strength, `fade` / `fadePow` = how the turn weakens with speed, `settle` = how soft the turn starts
-and ends, `drift` / `flick` = extra turn and quicker wheel with the handbrake, `camFollow` / `lookIn` = the camera. "Turns too
+and ends, `camFollow` / `lookIn` / `camPitch` / `mouseFree` = the camera, `assist` / `magnet` = the help along streets / towards ramps (0 = off),
+`driftFrom` `driftTurn` `driftSteer` `slip` `slipSteer` `tiers` = the drift, `nitroMul` `nitroUse` `nitroFill` = nitro, `airSteer`, `loopV`. "Turns too
 much": lower `turnK`. `brake` / `brakeV` = a held turn slows the car by that share, never below that speed (m/s). "Too twitchy": lower `steerIn` or `settle`.

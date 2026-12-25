@@ -1378,6 +1378,17 @@ anvil-dropzone { display: contents; }
 .cft-timer { background: #1f1a3d; color: #fff; border-radius: 16px; padding: 8px 16px; display: flex; gap: 12px; align-items: center; font: 700 1rem/1 var(--font-display); box-shadow: 3px 3px 0 rgba(0, 0, 0, .3); }
 .cft-timer b { font-size: 1.5rem; color: #ffc21f; } .cft-timer b.low { color: #ff5c8a; animation: cft-bump .5s var(--ease-in-out) infinite; }
 .cft-timer[hidden] { display: none; }
+/* driving (cft-stunt.js): speed, streak, the nitro gauge and the drift charge (blue, orange, pink) */
+.cft-drive { width: 168px; background: #1f1a3d; color: #fff; border-radius: 16px; padding: 9px 13px 11px; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: 5px; row-gap: 5px; font: 700 .8rem/1 var(--font-display); box-shadow: 3px 3px 0 rgba(0, 0, 0, .3); pointer-events: none; }
+.cft-drive[hidden], .cft-drive em[hidden] { display: none; }
+.cft-drive b { font-size: 1.9rem; min-width: 2ch; font-variant-numeric: tabular-nums; } .cft-drive small { font-size: .75rem; opacity: .8; }
+.cft-drive em { font-style: normal; font-size: .95rem; color: #ffc21f; }
+.cft-drive i { grid-column: 1 / -1; height: 9px; border-radius: 6px; background: rgba(255, 255, 255, .16); overflow: hidden; } .cft-drive i.d { height: 6px; }
+.cft-drive u { display: block; height: 100%; border-radius: inherit; background: #5fe3ff; transform: scaleX(0); transform-origin: 0 50%; }
+.cft-drive.on i.n u { background: #ffc21f; }
+.cft-drive i.d u { background: #cfc9e8; } .cft-drive[data-tier="1"] i.d u { background: #4aa8ff; } .cft-drive[data-tier="2"] i.d u { background: #ff8a1f; } .cft-drive[data-tier="3"] i.d u { background: #ff4fa3; }
+.cft:has(.cft-drive:not([hidden])) .cft-banners, .cft:has(.cft-drive:not([hidden])) .cft-toast { left: 12px; bottom: 100px; }   /* above the dashboard */
+.cft.touch .cft-drive { width: 128px; padding: 6px 10px 8px; } .cft.touch .cft-drive b { font-size: 1.4rem; }
 .cft-br { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .cft-br > * { pointer-events: auto; }
 .cft-hotbar { display: flex; align-items: center; gap: 7px; padding: 6px 8px 10px; background: rgba(31, 26, 61, .5); border-radius: 20px; }

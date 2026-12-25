@@ -1,7 +1,8 @@
 // The stunt update (2026-11-19), run inside the game page by tools/live/game_test.py (--stunt, and last in the full run):
 // stunt courses pop up when you get in a car and go when you get out, boost arrows, launching off a ramp, flying through
 // the ring of fire it was built for, a clean landing that scores, a flip, a barrel roll with Space, a wipeout that
-// settles upright, a hop, a fire alley, the minimap, the Stunts phone app, the missions.
+// settles upright, a hop, a fire alley, the feel round (2026-12-24: gas held off a ramp lands, a loop, a corkscrew, a spring
+// pad, a drift you steer with its burst, a wall scrape, lining up with a ramp, a close call, the dashboard), the minimap, the Stunts phone app, the missions.
 // Results in window.__stuntOut, done flag window.__stuntDone.
 window.__stuntOut = []; window.__stuntDone = false;
 (async () => {
@@ -139,10 +140,47 @@ window.__stuntOut = []; window.__stuntDone = false;
       ok(c('firerings') >= fr1 + 2, 'driving down a fire alley goes through its rings (' + (c('firerings') - fr1) + ' of 3)');
     } else info('no straight street long enough for a fire alley here: skipped');
 
+    // ---------- the feel round (2026-12-24): "part of fun is control"
+    const angd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), P = W.player;
+    const put = kind => { wipeCourses(); let k = null; for (let i = 0; i < 500 && !k; i++) { const q = W.randomWalkSpot(pp.x, pp.z, 10, 370, (x, z, sg) => sg.car && sg.w >= 7 && !sg.br && sg.L >= 34); if (!q) continue; const ux = -Math.sin(q.yaw), uz = -Math.cos(q.yaw); k = St.spawn(kind, q.x, q.z, ux, uz) || St.spawn(kind, q.x, q.z, -ux, -uz); } if (k) sim(25); return k; };
+    const from = (k, back, side, turn) => { keys0(); const nx = -k.uz, nz = k.ux; W.teleport(k.x - k.ux * back + nx * side, k.z - k.uz * back + nz * side, Math.atan2(-k.ux, -k.uz) + turn); W.controls.enabled = true; sim(2); };
+    { const k = put('ramp'); if (k) { // the gas stays down the whole way: no accidental flip; and a run-up that starts crooked and off to the side still gets there
+      let good = 0; const w0 = c('wipeouts');
+      for (const [sd, tn] of [[0, 0], [1.6, 0.1], [-1.6, -0.1], [1.2, -0.12]]) { from(k, 34, sd, tn); inp.f = 1; const f0 = c('firerings'); let up = false; for (let i = 0; i < 300; i++) { sim(1); if (W.carAir()) up = true; else if (up) break; } if (up && c('firerings') > f0) good++; }
+      keys0(); ok(good >= 3 && c('wipeouts') === w0, 'gas held all the way, starting crooked: ' + good + ' of 4 runs line up, go through the ring and land (wipeouts ' + (c('wipeouts') - w0) + ')'); } else info('no room for a ramp here'); }
+    { const k = put('loop'); if (k) {
+      from(k, 30, -1.7, 0); inp.f = 1; const l0 = c('loops'); let top = 0, upside = 0;
+      for (let i = 0; i < 240 && c('loops') === l0; i++) { sim(1); if (P.loop) { top = Math.max(top, pp.y - k.loop.y0); upside = Math.max(upside, P.loop.th); } }
+      ok(c('loops') === l0 + 1 && top > k.loop.R * 1.9 && upside > 5, 'the loop: up ' + top.toFixed(1) + ' m, over the top and out the other side');
+      sim(6); ok(!P.loop && P.grounded && P.speed > 15 && Math.abs(angd(P.heading, Math.atan2(-k.ux, -k.uz))) < 0.4, 'out of the loop: on the road at ' + P.speed.toFixed(0) + ' m/s, pointing down the street'); keys0(); } else info('no flat street wide enough for a loop here'); }
+    for (const [kind, key] of [['corkscrew', 'rolls'], ['spring', 'stunts']]) { const k = put(kind); if (!k) { info('no room for a ' + kind + ' here'); continue; }
+      from(k, 32, 0, 0); inp.f = 1; const n0 = c(key), w0 = c('wipeouts'), f0 = c('firerings'); let up = null; for (let i = 0; i < 300; i++) { sim(1); if (W.carAir()) up = up || W.carAir(); else if (up) break; }
+      keys0(); ok(!!up && c(key) > n0 && c('firerings') > f0 && c('wipeouts') === w0, kind + ': ' + (up ? 'launched (' + up.why + ')' : 'no launch') + ', through its ring, landed (' + key + ' +' + (c(key) - n0) + ')'); }
+    wipeCourses();
+    { const q = W.randomWalkSpot(pp.x, pp.z, 5, 300, (x, z, sg) => sg.car && sg.w >= 7 && W.clearAt(x, z, 2.5)) || { x: pp.x, z: pp.z, yaw: 0 }; W.teleport(q.x, q.z, q.yaw); sim(2);
+      const X = pp.x, Z = pp.z, hold = n => { for (let i = 0; i < n; i++) { pp.x = X; pp.z = Z; sim(1); } }, turn = steer => { P.speed = 18; P.heading = P.moveYaw = q.yaw; P.drift = null; P.yawRate = P.steer = 0; inp.f = 1; inp.r = 1; inp.hold = true; hold(8); inp.r = steer > 0 ? 1 : 0; inp.l = steer < 0 ? 1 : 0; const h = P.moveYaw; hold(20); const w = Math.abs(angd(P.moveYaw, h)); return w; };
+      const wide = turn(-1); inp.hold = false; inp.l = inp.r = 0; hold(20); const tight = turn(1);
+      ok(!!P.drift && tight > wide * 2 && wide < 0.6, 'a drift is steered: in = ' + tight.toFixed(2) + ' rad, out = ' + wide.toFixed(2) + ' rad in the same time');
+      hold(45); const tier = P.drift ? P.drift.tier : 0, d0 = c('drifts'); inp.hold = false; inp.r = 0; hold(3);
+      ok(tier >= 1 && c('drifts') === d0 + 1 && P.boostT > 0, 'letting go of a charged drift (level ' + tier + ') gives a burst of speed'); hold(20);
+      ok(Math.abs(angd(P.heading, P.moveYaw)) < 0.06 && P.speed > 14, 'and the car grips again at ' + P.speed.toFixed(0) + ' m/s'); keys0(); inp.hold = false; }
+    { // scraping along a wall keeps most of the speed
+      let best = 0; for (let i = 0; i < 40 && best < 10; i++) { const q = W.randomWalkSpot(pp.x, pp.z, 10, 400, (x, z, sg) => sg.car && sg.L >= 30); if (!q) continue; W.teleport(q.x, q.z, q.yaw + 0.4); P.speed = 20; inp.f = 1; const t0 = W.lastHit || 0; let hit = false; for (let j = 0; j < 45; j++) { sim(1); if ((W.lastHit || 0) !== t0) hit = true; } if (hit) best = Math.max(best, P.speed); }
+      keys0(); ok(best > 10, 'scraping along a house keeps you going (' + best.toFixed(0) + ' m/s after it, it was 1)'); }
+    { // a parked car standing across the road never holds you there
+      const q = W.randomWalkSpot(pp.x, pp.z, 10, 300, (x, z, sg) => W.borrowable(x, z, 25)), k = q && W.borrowable(q.x, q.z, 25);
+      if (k) { const d = 9; W.teleport(k.x - k.uz * d, k.z + k.ux * d, 0); P.heading = P.moveYaw = Math.atan2(-(k.x - pp.x), -(k.z - pp.z)); P.speed = 8; inp.f = 1; let still = 0, worst = 0; for (let i = 0; i < 150; i++) { const x = pp.x, z = pp.z; sim(1); still = Math.hypot(pp.x - x, pp.z - z) < 0.02 ? still + 1 : 0; worst = Math.max(worst, still); }
+        keys0(); ok(worst < 55, 'head-on into the side of a parked car: never stuck for long (at most ' + (worst / 30).toFixed(1) + ' s)'); } else info('no parked car near'); }
+    { // nitro and the dashboard
+      const q = W.randomWalkSpot(pp.x, pp.z, 5, 300, (x, z, sg) => sg.car && sg.w >= 7) || { x: pp.x, z: pp.z, yaw: 0 }; W.teleport(q.x, q.z, q.yaw); sim(2); const X = pp.x, Z = pp.z; P.nitro = 1; inp.f = 1; inp.sprint = true;
+      for (let i = 0; i < 60; i++) { pp.x = X; pp.z = Z; sim(1); } const fast = P.speed, left = P.nitro, box = document.querySelector('[data-drive]');
+      ok(left < 0.6 && fast > W.ride().run * 1.05, 'Shift = nitro: ' + fast.toFixed(0) + ' m/s, gauge down to ' + left.toFixed(2)); ok(!!box && !box.hidden && +document.querySelector('[data-dkmh]').textContent > 60, 'the dashboard shows ' + (box ? box.textContent.trim() : '-')); keys0(); }
+    sim(30);
+
     // ---------- getting out: they shrink away
     TS.count = cnt0; TS.countLow = cntL;
     G.setRide(null); sim(20);
-    ok(St.courses.length === 0 && W.ramps.length === 0, 'getting out of the car: the courses shrink away');
+    ok(St.courses.length === 0 && W.ramps.length === 0 && W.loops.length === 0 && W.stuntLanes.length === 0 && document.querySelector('[data-drive]').hidden, 'getting out of the car: the courses shrink away');
     G.setRide('car'); sim(3);
     ok(St.courses.filter(q => !q.out).length > 0, 'back in: new ones pop up');
     G.setRide(null); sim(20);

@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 45. (driving) "make it feel more like a driving game with crazy stunts. The base is ok, but it doesn't feel fun, just feels difficult to control. Part of fun is control" → measured first: holding the gas off a jump wiped out 8 of 8 (now 0), a wall scrape at 20 m/s left 0.5 m/s (now most of it), a mouse twitch pulled the camera 66° away (now 17°). Drift you steer with a burst when you let go, nitro on Shift, the car settles along streets and lines up with ramps, finds its wheels on landing, never stays stuck. New: loops ➰, corkscrews 🌀, spring pads 🦘, close calls, one streak, tyre marks, sparks, a small dashboard.
 - [x] 44. (people/traffic) "give the cars that are driven on the road physics too so i can bounce on them. they should still be unable to be exploded or stolen" → W.trafficAt / W.rockTraffic: roofs bounce you (higher in a row, the car's speed carries you), cars dip, rock and get shoved, solid from the side, one that drives into you throws you up (no damage); your car shoves them.
 - [x] 43. (missions) "place the protagonist a half a person length of distance directly in front of the quest giver when the mission explanation begins" → W.TALK_GAP (1.04 m centre to centre, was 1.54) in W.stageBefore; over-the-shoulder camera further to the side.
 - [x] 42. (loot/gear) "slow down levelling by about 50%" → all XP x 0.5 (D.TUNE.player.xpGain).

@@ -124,6 +124,7 @@ There is no stunt section in the `?debug=1` panel; use "Go to -> 🚗 Parked car
 
 ## How to modify safely
 
+- **Since 2026-12-24** also `loop` (`W.loops`, `loopGeo`, cft-world `tryLoop` / `loopTick`), `corkscrew` (ramp + `twist`), `spring` (`c.spring`, launched in `touchTick`), drifts, close calls and the dashboard (`W.onDrift`, `W.onDriftTier`, `W.onCarLoop`, `closeTick`, `sparkTick`, `hud`, all scored by `feat`). Every course registers `c.lane` in `W.stuntLanes`; `unhook(c)` removes ramp, loop and lane.
 - **New stunt piece / course kind:** add `D.STUNT.KINDS.<kind>` (`n, e, L, H, w, vy, rings, R, weight`, or `alley`/`gap` for ground rings). `plan` and `build` handle ramps with rings generically. A genuinely new shape (e.g. a loop) needs: geometry in `build`, a world-side surface (cft-world `rampAt` only knows wedges in `W.ramps`), a touch check in `touchTick`, and points in `D.STUNT.PTS` + a branch in `W.onCarLand`.
 - **Rings too high/low:** they are placed where the planned arc is at `K.rings[i] x apex time`, at the design speed `ref`; change `vy`, `boostMul` or the fractions, not the y directly. If players arrive slower than `ref` they pass under the rings: that is why boost pads exist.
 - **Scoring:** `D.STUNT.PTS` and `D.TUNE.stunt` reward knobs; trick multipliers are in `W.onCarLand` (0.25 per extra kind / per streak step).
@@ -131,7 +132,7 @@ There is no stunt section in the `?debug=1` panel; use "Go to -> 🚗 Parked car
 
 Pitfalls:
 - `W.onCarAir/onCarTrick/onCarLand/onCarSettle` are single slots; `St.destroy` nulls them.
-- Ramps must leave `W.ramps` when a course retires (`retire` and `drop` both splice), or cars launch off invisible ramps.
+- Ramps, loops and lanes must leave `W.ramps` / `W.loops` / `W.stuntLanes` when a course retires (`unhook`, called by `retire` and `drop`), or cars launch off invisible ramps.
 - `plan` uses the **current** ride's run speed: a course planned for a sports car is wrong for a moped (courses refresh as you drive; there is no re-plan on ride change).
 - Flame sprites: ~13 per ring (8 on low); MEGA courses have 3 rings; watch frame rate when raising `count`.
 - `touchTick` relies on `prev` from the last unpaused frame; pausing resets `prev.ok` so a menu can't cause a fake ring crossing.

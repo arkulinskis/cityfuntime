@@ -761,7 +761,7 @@ flips and jumping through rings of fire."
   down = front flip, negative pitch), A/D = spin, Space queues a full roll; no key = the angle eases to the nearest upright
   (`assist`). Gravity in the air x `airG` (0.6: floaty). Landing: `wrapPi(pitch/roll)` and the spin left over after whole
   half-turns must be within `landTol` / `spinTol` = clean (`W.onCarLand(info)`; odd half-spins = fakie: heading + π and the
-  speed goes negative), else a crash: bounces 3 times tumbling, then `W.onCarSettle` upright with speed 0. The car turns
+  speed goes negative), else a crash: tumbles twice, then `W.onCarSettle` upright, still rolling. The car turns
   around its middle (`STUNT.pivot`, avatar position corrected at the end of updatePlayer; avatar rotation order is YXZ).
   `player.boostT > 0` = top speed x `boostMul` and the car drives itself forward. `collide` gets `footY` in a car now, so
   a car above a roof passes over the building. `W.setRide` / `W.teleport` clear `carAir`, `onRamp`, `boostT`.
@@ -783,7 +783,20 @@ flips and jumping through rings of fire."
   Counters: stunts, flips, spins (full 360s), rolls, firerings, megarings (all 3 rings of a MEGA in one jump), bullseyes,
   fakies, wipeouts, carhops. Missions s-stunts, s-mega (Kai); achievements cat 'Stunts'. Phone app `stunt` (VIEWS.stunt),
   minimap `St.markers`, keys line in the help card.
-- **Tests:** `game_test.py --stunt` (stunttest.js, 26 checks, last in the full run); pictures `--stuntshots DIR` (pop-up,
+- **The feel round (2026-12-24, "just feels difficult to control. Part of fun is control"):** what the numbers said was wrong:
+  gas still held off a ramp became a flip (wipeout), `speed *= 0.6` per frame along a wall, an uncontrollable handbrake, and
+  any mouse twitch stopping the chase camera. Now, in cft-world: `heldF / heldS` (a key held since the road does nothing in
+  the air until pressed again), the last `catchT` s before landing the car finds its wheels, a clean launch flies exactly the
+  planned jump (`air.guide`), `carWall` (slides along; nose-on bounces, or turns you back to the street), `player.drift
+  {dir, t, ch, tier}` (Space + direction, steer in / out, `endDrift` = burst), `player.nitro` 0..1 (Shift), `driveAssist`
+  (wheel let go: along the street, or to the nearest `W.stuntLanes` lane), `player.went` + `stuckT` (gas held, no ground
+  covered for 1.3 s = back on the street), `mouseFree` px before the mouse takes the camera. Knobs `D.TUNE.drive`.
+  Loops: `W.loops`, `tryLoop` / `loopTick` move the car on rails round a circle that shifts `s` sideways; deck visible from the
+  inside only, glass outside, so the chase camera sees the car. Corkscrew = ramp with `twist`; spring = `c.spring` in
+  `touchTick`. `feat()` scores drifts, loops, close calls into the same streak. Counters loops, drifts, bigdrifts,
+  closecalls. Every course adds a lane; `unhook(c)` takes ramp, loop and lane out together. HUD `.cft-drive` (bottom left).
+  Kai's intro lines are voiced: the new controls are taught by tips, the help card and the Stunts app, not in those lines.
+- **Tests:** `game_test.py --stunt` (stunttest.js, 38 checks, last in the full run); pictures `--stuntshots DIR` (pop-up,
   ring of fire, back flip, MEGA, fire alley, phone). Shots must set `W.controls.enabled = true` after `G.ui.closeAll()`:
   `G.stepSim` doesn't, and a dialog left open turns the controls off.
 - **Not verified on a real device:** the feel of the flip/spin rates with a real keyboard, touch (the stick flips, ⤒ rolls),

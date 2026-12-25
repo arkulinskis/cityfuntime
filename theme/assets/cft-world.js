@@ -6769,9 +6769,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
+    player.loop = null; player.drift = null; player.nitroOn = false; player.stuckT = 0;
     ride = Object.assign({ mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, turn: 1.9, accel: 9 }, spec || {});
     if (player.carAir && ride.mode !== 'drive') { player.vy = Math.min(player.vy, 0); player.pitch = 0; }
-    player.carAir = null; player.onRamp = null; player.boostT = 0;
+    player.carAir = null; player.onRamp = null; player.boostT = 0; player.loop = null; player.drift = null; player.sliding = false; player.moveYaw = null;
     if (rideMesh) { avatar.remove(rideMesh); rideMesh = null; }
     if (ride.kind) { rideMesh = W.vehicle(ride.kind, ride.color, { steer: true }); if (SMALL_RIDE[ride.kind]) rideMesh.scale.setScalar(CHAR_K); avatar.add(rideMesh); }
     player.heading = player.face; player.moveYaw = null; player.drifting = player.sliding = false; player.steer = player.yawRate = player.lastSpeed = 0;
@@ -6852,6 +6853,71 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     to(u.elbowL.rotation, 'x', 1.25); to(u.elbowR.rotation, 'x', 1.25);
     to(u.body.rotation, 'x', -0.55); to(u.body.rotation, 'y', 0); to(u.head.rotation, 'x', -0.6);
   }
+  // ---- driving helpers (the feel round, 2026-12-24)
+  let roadT = 0, roadQ = null;
+  // Wheel let go: how much to turn this frame so the car settles along the street, or towards a stunt's lane just ahead.
+  function driveAssist(dt) {
+    const p = player.pos;
+    for (const l of W.stuntLanes) {
+      const dx = p.x - l.x, dz = p.z - l.z, a = dx * l.ux + dz * l.uz, c = -dx * l.uz + dz * l.ux - (l.off || 0);
+      if (a < -46 || a > (l.len || 0) || Math.abs(c) > 5) continue;
+      const axis = Math.atan2(-l.ux, -l.uz), d = angDiff(axis, player.heading);
+      if (Math.abs(d) < 0.5) return angDiff(axis + Math.max(-0.3, Math.min(0.3, c * 0.09)), player.heading) * (1 - Math.exp(-DRIVE.magnet * dt));
+    }
+    if ((roadT -= dt) <= 0) { roadT = 0.15; roadQ = nearestWalk(p.x, p.z, 12, true); }
+    if (!roadQ || roadQ.dist > roadQ.w / 2 + 2) return 0;
+    let d = angDiff(roadQ.yaw, player.heading);
+    if (Math.abs(d) > Math.PI / 2) d = angDiff(roadQ.yaw + Math.PI, player.heading);
+    return Math.abs(d) < 0.42 ? d * (1 - Math.exp(-DRIVE.assist * dt)) : 0;
+  }
+  function endDrift(tier) {
+    const dr = player.drift; player.drift = null;
+    if (!dr) return;
+    if (tier > 0) { player.boostT = Math.max(player.boostT || 0, tier * 0.5); player.speed = Math.min(ride.run * STUNT.boostMul, player.speed + 2 + tier * 2); player.nitro = Math.min(1, player.nitro + tier * 0.12); }
+    if (W.onDrift) W.onDrift(tier, dr.t);
+  }
+  // Against a wall (px, pz = how far it pushed you out): a scrape slides you along it and keeps your speed, only a nose-on hit stops you.
+  function carWall(px, pz, dt) {
+    const l = Math.hypot(px, pz); if (l < 1e-5) return;
+    const nx = px / l, nz = pz / l, vn = player.vel.x * nx + player.vel.z * nz; if (vn >= 0) return;
+    const v = Math.abs(player.speed), sg = player.speed < 0 ? -1 : 1, tx = player.vel.x - nx * vn, tz = player.vel.z - nz * vn, tl = Math.hypot(tx, tz);
+    if (v > 4 && -vn > 3) { W.lastHit = performance.now(); cam.shake = Math.max(cam.shake, Math.min(0.4, -vn * 0.018)); }
+    if (-vn > v * 0.82) { // nose-on
+      if (player.drift) endDrift(0);
+      const q = sg > 0 ? nearestWalk(player.pos.x, player.pos.z, 14, true) : null; let d = q ? angDiff(q.yaw, player.heading) : 9;
+      if (Math.abs(d) > Math.PI / 2) d = q ? angDiff(q.yaw + Math.PI, player.heading) : 9;
+      if (q && Math.abs(d) < 1.15) { // a notch or a corner while driving along a street: it nudges you back round towards the road
+        player.heading += d * 0.55; player.moveYaw = player.heading; player.sliding = false; player.speed = v * 0.6;
+        player.pos.x += nx * 0.15; player.pos.z += nz * 0.15;
+      } else player.speed = v > 5 ? -player.speed * 0.25 : 0;
+      return;
+    }
+    player.speed = sg * tl;
+    const d = angDiff(Math.atan2(-tx * sg, -tz * sg), player.heading), k = 1 - Math.exp(-12 * dt);
+    if (!player.carAir) player.heading += d * k;
+    if (player.moveYaw != null) player.moveYaw += angDiff(Math.atan2(-tx * sg, -tz * sg), player.moveYaw) * (player.sliding || player.carAir ? 1 : k);
+  }
+  // THE LOOP (W.loops, built by cft-stunt.js): once you are on it the car runs round it by itself, from the left lane to the right one.
+  function tryLoop() {
+    if (player.carAir || player.speed < 8 || !W.loops.length) return;
+    for (const L of W.loops) {
+      if (L.k < 0.999 || L.at > performance.now() - 1200) continue;
+      const dx = player.pos.x - L.x, dz = player.pos.z - L.z, a = dx * L.ux + dz * L.uz, c = -dx * L.uz + dz * L.ux;
+      if (a < -0.5 || a > 3 || Math.abs(c + L.s) > 2.4 || -Math.sin(player.heading) * L.ux - Math.cos(player.heading) * L.uz < 0.8) continue;
+      if (player.drift) endDrift(0);
+      player.loop = { L, th: Math.max(0, a) / L.R, c0: c + L.s }; if (W.onCarLoop) W.onCarLoop(L, false);
+      return;
+    }
+  }
+  function loopTick(dt) {
+    const q = player.loop, L = q.L;
+    player.speed += (Math.max(DRIVE.loopV, Math.min(player.speed, 32)) - player.speed) * Math.min(1, dt * 4);
+    q.th += player.speed * dt / L.R;
+    const done = q.th >= TAU, th = done ? TAU : q.th, a = L.R * Math.sin(th), c = -L.s + 2 * L.s * th / TAU + q.c0 * Math.max(0, 1 - th);
+    player.pos.set(L.x + L.ux * a - L.uz * c, L.y0 + L.R * (1 - Math.cos(th)) + 0.06, L.z + L.uz * a + L.ux * c);
+    player.heading = player.moveYaw = Math.atan2(-L.ux, -L.uz); player.steer = player.yawRate = 0; player.sliding = false; player.grounded = true; player.vy = 0;
+    if (done) { player.loop = null; L.at = performance.now(); player.boostT = Math.max(player.boostT || 0, 0.8); if (W.onCarLoop) W.onCarLoop(L, true); }
+  }
   function updatePlayer(dt) {
     const ctl = W.controls.enabled;
     const fwdIn = ctl ? input.f - input.b + input.jy : 0, sideIn = ctl ? input.r - input.l + input.jx : 0;
@@ -6861,77 +6927,133 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // Space barrel-rolls (player.carAir). Land on four wheels or wipe out. Boost pads set player.boostT.
       // Space held on the road is the handbrake (2026-12-02, play-test 23): sharper turns, the car slides (player.moveYaw =
       // the way it travels lags the way it points), then grips again. Knobs: D.TUNE.stunt drift*.
+      // THE FEEL ROUND (2026-12-24, the user: "just feels difficult to control. Part of fun is control"): W.DRIVE knobs.
+      //   drift  = Space + a direction: the car holds a slide you steer (in = tighter, out = wider); the longer, the bigger the
+      //            burst of speed when you let go (player.drift, W.onDrift)
+      //   nitro  = Shift: always the quick speed, and extra while the gauge (player.nitro 0..1) lasts
+      //   assist = with the wheel let go the car settles along the street, or towards a stunt's lane (W.stuntLanes)
       const air = player.carAir;
       const hx = -Math.sin(player.heading), hz = -Math.cos(player.heading), back = player.speed < 0 ? -1 : 1;
-      const hb = !air && ctl && input.hold && !input.sprint && Math.abs(player.speed) > STUNT.driftMin;
-      if (!air) {
+      const spaceHeld = !air && ctl && input.hold && player.speed > STUNT.driftMin;
+      if (player.nitro == null) player.nitro = 1;
+      player.nitroOn = false;
+      if (player.loop) loopTick(dt);
+      else if (!air) {
         const boost = ctl && (input.sprint || Math.abs(input.jy) > 0.95);
+        if (player.nitro <= 0) player.nitroDry = true; else if (player.nitro > 0.15) player.nitroDry = false;
+        const nit = player.nitroOn = boost && fwdIn > 0 && !player.nitroDry;
+        player.nitro = Math.max(0, Math.min(1, player.nitro + (nit ? -DRIVE.nitroUse : DRIVE.nitroFill) * dt));
         player.slope = slopeAlong(hx * back, hz * back);
         const bst = player.boostT > 0 ? STUNT.boostMul : 1;
         if (player.boostT > 0) player.boostT -= dt;
-        const top = (boost || bst > 1 ? ride.run : ride.walk) * bst * (W.speedMul || 1) * slopeMul(player.slope);
+        const top = (boost || bst > 1 ? ride.run : ride.walk) * Math.max(bst, nit ? DRIVE.nitroMul : 1) * (W.speedMul || 1) * slopeMul(player.slope);
         const target = fwdIn > 0 || bst > 1 ? top * (bst > 1 ? 1 : Math.min(1, fwdIn)) : fwdIn < 0 ? -top * 0.35 * Math.min(1, -fwdIn) : 0;
-        const rate = (Math.sign(target - player.speed) === Math.sign(player.speed) || player.speed === 0) ? ride.accel * (bst > 1 ? 3 : 1) : ride.accel * 2;
-        player.speed += Math.max(-rate * dt, Math.min(rate * dt, target - player.speed));
-        if (!fwdIn && bst === 1) player.speed *= Math.exp(-0.8 * dt);
-        if (hb) player.speed *= Math.exp(-STUNT.driftBrake * dt);
+        const v = player.speed, braking = fwdIn && Math.sign(target) !== Math.sign(v) && Math.abs(v) > 0.3;
+        // quick off the line, easing near the top; real brakes; letting go rolls on instead of braking; a boost fades out gently
+        const rate = ride.accel * (braking ? 3 : !fwdIn && bst === 1 ? 0.5 : target < v && v > 0 ? 0.6 : (1.7 - Math.min(1, Math.abs(v) / Math.max(1, top))) * (bst > 1 ? 3 : nit ? 1.8 : 1));
+        player.speed += Math.max(-rate * dt, Math.min(rate * dt, target - v));
         // steering (2026-12-16, the user: "right and left turn it too much and too fast, needs to be smooth"): the keys move
         // the wheel towards full lock instead of setting it, the faster you go the slower it moves and the less it turns
         // the car (like a real one), and the turn itself eases in and out. Knobs: D.TUNE.drive.
         const want = Math.max(-1, Math.min(1, sideIn)), st = player.steer || 0, av = Math.abs(player.speed);
         const back2 = want === 0 || want * st < 0;
-        const rate2 = (back2 ? DRIVE.steerOut : DRIVE.steerIn) * (hb ? DRIVE.flick : 1) / (1 + av / DRIVE.steerSlow);   // the handbrake flicks the car: the wheel goes over at once
+        const rate2 = (back2 ? DRIVE.steerOut : DRIVE.steerIn) / (1 + av / DRIVE.steerSlow);
         player.steer = st + Math.max(-rate2 * dt, Math.min(rate2 * dt, want - st));
-        // a held turn takes the speed off for you, like lifting before a corner (not while boosting or drifting)
-        const hold = Math.max(0, Math.abs(player.steer) - 0.5) * 2, vMax = Math.max(DRIVE.brakeV, top * (1 - DRIVE.brake * hold));
-        if (hold > 0 && !hb && bst === 1 && !boost && player.speed > vMax) player.speed = Math.max(vMax, player.speed - ride.accel * 2.2 * dt);
-        const wheel = player.steer * (0.6 + 0.4 * Math.abs(player.steer));   // fine near the middle
-        const yaw = -wheel * ride.turn * DRIVE.turnK / (1 + Math.pow(av / DRIVE.fade, DRIVE.fadePow)) * (hb ? STUNT.driftTurn * DRIVE.drift : 1) * Math.max(-1, Math.min(1, player.speed / 6));
-        player.yawRate = (player.yawRate || 0) + (yaw - (player.yawRate || 0)) * (1 - Math.exp(-DRIVE.settle * (hb ? 2 : 1) * dt));
-        player.heading += player.yawRate * dt;
-      } else { carAirTick(air, dt, ctl, fwdIn, sideIn); player.steer = player.yawRate = 0; }
-      { // grip: full on the road, a slow catch-up with the handbrake (the drift), none in the air
+        let dr = player.drift;
+        if (!dr && spaceHeld && Math.abs(want) > 0.3 && player.speed > DRIVE.driftFrom) dr = player.drift = { dir: Math.sign(want), t: 0, ch: 0, tier: 0 };
+        if (dr && (!spaceHeld || player.speed < 5)) { endDrift(spaceHeld ? 0 : dr.tier); dr = null; }
+        if (dr) {
+          const into = player.steer * dr.dir;   // 1 = steering into the corner, -1 = out of it
+          dr.t += dt; dr.ch += dt * (0.75 + 0.5 * Math.max(0, into));
+          const tier = DRIVE.tiers.filter(q => dr.ch >= q).length;
+          if (tier > dr.tier) { dr.tier = tier; if (W.onDriftTier) W.onDriftTier(tier); }
+          const turn = -dr.dir * (DRIVE.driftTurn + DRIVE.driftSteer * into);
+          player.yawRate = (player.yawRate || 0) + (turn - (player.yawRate || 0)) * (1 - Math.exp(-10 * dt));
+          player.moveYaw = (player.moveYaw == null ? player.heading : player.moveYaw) + player.yawRate * dt;
+          const slip = -dr.dir * (DRIVE.slip + DRIVE.slipSteer * into);
+          player.heading += player.yawRate * dt; player.heading += angDiff(player.moveYaw + slip, player.heading) * (1 - Math.exp(-7 * dt));
+          if (player.speed > top * 0.9 && bst === 1) player.speed += (top * 0.9 - player.speed) * Math.min(1, dt * 2);
+          player.sliding = true;
+        } else {
+          if (spaceHeld && !boost) player.speed *= Math.exp(-1.8 * dt);   // the handbrake in a straight line
+          // a held turn takes the speed off for you, like lifting before a corner (not while boosting)
+          const hold = Math.max(0, Math.abs(player.steer) - 0.5) * 2, vMax = Math.max(DRIVE.brakeV, top * (1 - DRIVE.brake * hold));
+          if (hold > 0 && bst === 1 && !boost && player.speed > vMax) player.speed = Math.max(vMax, player.speed - ride.accel * 2.2 * dt);
+          const wheel = player.steer * (0.6 + 0.4 * Math.abs(player.steer));   // fine near the middle
+          const yaw = -wheel * ride.turn * DRIVE.turnK / (1 + Math.pow(av / DRIVE.fade, DRIVE.fadePow)) * Math.max(-1, Math.min(1, player.speed / 6));
+          player.yawRate = (player.yawRate || 0) + (yaw - (player.yawRate || 0)) * (1 - Math.exp(-DRIVE.settle * dt));
+          player.heading += player.yawRate * dt;
+          if (Math.abs(want) < 0.15 && player.speed > 5) player.heading += driveAssist(dt);
+        }
+        // stuck with the gas down (nose in a corner, behind a bench): lifted back onto the street, pointing along it
+        player.stuckT = fwdIn > 0.5 && Math.min(av, player.went == null ? av : player.went) < 1.3 ? (player.stuckT || 0) + dt : 0;
+        if (player.stuckT > 1.3) {
+          player.stuckT = -3; const q = nearestWalk(player.pos.x, player.pos.z, 40, true);
+          if (q) { const yw = Math.abs(angDiff(q.yaw, player.heading)) < Math.PI / 2 ? q.yaw : q.yaw + Math.PI; W.teleport(q.x, q.z, yw); player.moveYaw = null; player.sliding = false; W.burst(q.x, player.pos.y + 0.5, q.z, '✨', 6, { spread: 2.5, size: 0.5 }); }
+        }
+      } else {
+        if (player.drift) endDrift(0);
+        carAirTick(air, dt, ctl, fwdIn, sideIn); player.steer = player.yawRate = 0;
+        if (!air.crash) player.moveYaw = (player.moveYaw == null ? player.heading : player.moveYaw) - Math.max(-1, Math.min(1, ctl ? sideIn : 0)) * DRIVE.airSteer * dt;   // lean on the air a little
+        const gd = air.guide;   // a clean launch is carried down the middle, through the rings; steer and it lets go
+        if (gd && Math.abs(sideIn) < 0.3 && !air.crash) {
+          const c = -(player.pos.x - gd.x) * gd.uz + (player.pos.z - gd.z) * gd.ux, k = c * (1 - Math.exp(-3 * dt));
+          player.pos.x += gd.uz * k; player.pos.z -= gd.ux * k; player.moveYaw += angDiff(gd.yaw, player.moveYaw) * (1 - Math.exp(-5 * dt));
+        } else if (gd && Math.abs(sideIn) >= 0.3) air.guide = null;
+      }
+      if (!player.loop) { // grip: the way it travels catches up with the way it points (none in the air)
         const gd = player.moveYaw == null ? 0 : angDiff(player.heading, player.moveYaw);
-        if (hb) player.sliding = true;   // only a handbrake starts a slide (teleports and steering never do)
-        if (player.moveYaw == null || Math.abs(gd) > 2.2 || !player.sliding) player.moveYaw = player.heading;
-        else if (!air) { player.moveYaw += gd * Math.min(1, dt * (hb ? STUNT.driftGrip : STUNT.regrip)); if (!hb && Math.abs(gd) < 0.05) player.sliding = false; }
-        player.drifting = hb && Math.abs(gd) > 0.15;
+        if (player.moveYaw == null || (Math.abs(gd) > 2.2 && !air) || (!player.sliding && !air)) player.moveYaw = player.heading;
+        else if (!air && !player.drift) { // out of a drift: nose and travel meet half way, so you leave the corner where you aimed
+          const k = 1 - Math.exp(-STUNT.regrip * dt); player.moveYaw += gd * k * 0.6; player.heading -= gd * k * 0.4;
+          if (Math.abs(gd) < 0.04) player.sliding = false;
+        }
+        player.drifting = !!player.drift && Math.abs(gd) > 0.15;
       }
       player.vel.set(-Math.sin(player.moveYaw) * player.speed, 0, -Math.cos(player.moveYaw) * player.speed);
-      player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
-      if (collide(player.pos, ride.radius, player.pos.y)) { player.speed *= 0.6; if (Math.abs(player.speed) > 4) W.lastHit = performance.now(); }
-      const lowAir = !air || player.pos.y - groundAt(player.pos.x, player.pos.z) < 1.4;
+      const fx0 = player.pos.x, fz0 = player.pos.z;
+      if (!player.loop) { player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; tryLoop(); }
+      const wx = player.pos.x, wz = player.pos.z;
+      if (!player.loop && collide(player.pos, ride.radius, player.pos.y)) carWall(player.pos.x - wx, player.pos.z - wz, dt);
+      const lowAir = !player.loop && (!air || player.pos.y - groundAt(player.pos.x, player.pos.z) < 1.4);
       // driving into street furniture, trees and parked cars smashes them (the game decides what that's worth: W.onDriveHit)
       if (lowAir && Math.abs(player.speed) > 4.5 && W.onDriveHit) {
         const hx2 = -Math.sin(player.heading) * Math.sign(player.speed), hz2 = -Math.cos(player.heading) * Math.sign(player.speed);
         const e = W.propNear(player.pos.x + hx2 * ride.radius, player.pos.z + hz2 * ride.radius, ride.radius + 0.5, { cars: Math.abs(player.speed) > 9 });
-        if (e) { W.onDriveHit(e, Math.abs(player.speed), { x: hx2, z: hz2 }); player.speed *= e.car ? 0.45 : e.k === 'tree' || e.k === 'lamp' ? 0.7 : 0.88; }
+        if (e) { W.onDriveHit(e, Math.abs(player.speed), { x: hx2, z: hz2 }); player.speed *= e.car ? 0.8 : e.k === 'tree' || e.k === 'lamp' ? 0.86 : 0.97; player.nitro = Math.min(1, (player.nitro || 0) + (e.car ? 0.12 : 0.05)); }   // smashing is fun, not a full stop (it was 0.45 / 0.7 / 0.88)
       }
-      const pc = !air ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5) : null;
-      if (pc) { // squeeze past parked cars
-        const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (0.95 + ride.radius * 0.5 - Math.abs(across)) * sd;
-        player.pos.x += -pc.uz * push; player.pos.z += pc.ux * push; player.speed *= 0.97;
+      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5) : null;
+      if (pc && pc.prop && smashed.get(pc.prop.key) === 'wreck') player.speed *= Math.exp(-0.5 * dt);   // over a wreck you already flattened: bump, bump
+      else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
+        const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (0.95 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
+        player.pos.x += px; player.pos.z += pz; player.speed *= Math.exp(-0.7 * dt);
+        if (px * player.vel.x + pz * player.vel.z < -0.6 * Math.abs(push) * Math.abs(player.speed)) carWall(px, pz, dt);
       }
-      const tc = !air ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null;
+      const tc = !air && !player.loop ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null;
       if (tc && player.pos.y < tc.top - 0.2) { // bumper cars: it gets shoved and twisted, you lose speed, both drive on
         const v = player.speed, vx = player.vel.x - tc.ux * tc.c.speed, vz = player.vel.z - tc.uz * tc.c.speed, hit = Math.hypot(vx, vz);
         const side = outOfTraffic(tc, player.pos, ride.radius * 0.7), now = performance.now();
         if (hit > 3 && now - (tc.c.bumpT || 0) > 500) {
-          tc.c.bumpT = now; player.speed = v * 0.55;
+          tc.c.bumpT = now; player.speed = v * 0.75;
           W.rockTraffic(tc.c, { down: 0.8, vx: vx * 0.45, vz: vz * 0.45, spin: (side === 'side' ? tc.along / tc.hl * Math.sign(tc.across || 1) : tc.across / tc.hw) * Math.min(3, hit * 0.2), roll: Math.sign(tc.across || 1) * Math.min(1.6, hit * 0.12) });
           cam.shake = Math.max(cam.shake, Math.min(0.45, hit * 0.025));
           W.burst((player.pos.x + tc.c.obj.position.x) / 2, player.pos.y + 0.7, (player.pos.z + tc.c.obj.position.z) / 2, '⭐', 5, { spread: 2.5, size: 0.5, life: 0.5 });
           if (W.onTraffic) W.onTraffic(tc.c, 'crash', hit);
         }
       }
+      if (dt > 0) player.went = Math.hypot(player.pos.x - fx0, player.pos.z - fz0) / dt;   // what it really covered, whatever the speed says
       player.face = player.heading;
       if (rideMesh && dt > 0) {
         const acc = (player.speed - (player.lastSpeed || 0)) / dt; player.lastSpeed = player.speed;
         W.rollCar(rideMesh, dt, player.speed, -(player.steer || 0) * 0.5, -(player.yawRate || 0) * player.speed, player.carAir ? 0 : acc);
-        if (AIR && !player.carAir) wheelDust(player.pos.x, player.pos.y, player.pos.z, player.heading, player.speed, dt, rideMesh.userData.car, player.drifting ? 3 : 1);
+        if (AIR && !player.carAir) wheelDust(player.pos.x, player.pos.y, player.pos.z, player.heading, player.speed, dt, rideMesh.userData.car, player.drifting ? 4 : 1);
       }
-      if (performance.now() - cam.lookT > 1500) cam.yaw += angDiff(player.heading + (player.yawRate || 0) * DRIVE.lookIn, cam.yaw) * (1 - Math.exp(-DRIVE.camFollow * dt));   // the view leans into the turn
-      carVertical(dt, ctl);
+      if (performance.now() - cam.lookT > 700) {
+        const way = player.drift && player.moveYaw != null ? player.moveYaw + angDiff(player.heading, player.moveYaw) * 0.4 : player.heading;   // in a drift it watches the corner, not the nose
+        cam.yaw += angDiff(way + (player.yawRate || 0) * DRIVE.lookIn - (player.loop ? 0.7 : 0), cam.yaw) * (1 - Math.exp(-DRIVE.camFollow * dt));
+        if (performance.now() - cam.lookT > 2500 && player.speed > 8) cam.pitch += (DRIVE.camPitch - cam.pitch) * (1 - Math.exp(-0.9 * dt));
+      }   // the view leans into the turn; round a loop it swings to the left, where the car isn't hidden behind the ribbon
+      if (!player.loop) carVertical(dt, ctl);
       if (!player.carAir) player.pitch += (Math.atan(slopeAlong(hx, hz)) - player.pitch) * Math.min(1, dt * 8);
     } else {
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
@@ -7249,6 +7371,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       avatar.position.y += c - v.y + (g.roll ? (0.52 - 1.0) * CHAR_K * Math.max(0, g.k) : 0);   // the roll stays close to the ground
     }
     const ca = ride.mode === 'drive' && player.carAir;
+    if (ride.mode === 'drive' && player.loop) avatar.rotation.set(player.loop.th, player.face, 0);
     if (ca) { // flips, spins and rolls turn the car around its middle, not its wheels
       avatar.rotation.set(player.pitch + ca.pitch, player.face + ca.spin, ca.roll);
       const c = STUNT.pivot, v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
@@ -7261,14 +7384,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // doing car tricks. They appear as you get in the car. Get some air time, have some fun doing flips and jumping through
   // rings of fire"). cft-stunt.js places the ramps (W.ramps) and scores; the physics lives here.
   // ramp: {x, z (where it starts), ux, uz (the way it launches), L, H, w, gS, gE (ground at start / lip), vy (launch speed up), ref (speed it is built for)}
-  const STUNT = Object.assign({ driftTurn: 1.8, driftGrip: 1.3, regrip: 7, driftBrake: 0.45, driftMin: 4, airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 0.75, spinTol: 0.8, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
+  const STUNT = Object.assign({ regrip: 7, driftMin: 4, airG: 0.6, hop: 7.5, flipRate: 8.4, spinRate: 7.4, rollRate: 10.5, landTol: 1, spinTol: 1, catchT: 0.38, catchTol: 1.9, boostMul: 1.3, pivot: 0.75, assist: 2.2 }, (opts.tune && opts.tune.stunt) || {});
   W.STUNT = STUNT; W.GRAV = GRAV;
   // how a car answers the keys (2026-12-16): steerIn / steerOut = full locks per second turning in / letting go, steerSlow =
   // the speed (m/s) that halves them; turnK x the car's own `turn` (D.VEHICLES) = radians per second at low speed, halved at
   // `fade` m/s; settle = how quickly the turn follows the wheel; brake / brakeV = a held turn slows the car by that share, not below brakeV; drift = extra turn with the handbrake
-  const DRIVE = Object.assign({ steerIn: 6.5, steerOut: 9, steerSlow: 80, turnK: 1.0, fade: 26, fadePow: 1.6, settle: 14, brake: 0.34, brakeV: 9, drift: 1.7, flick: 3.5, camFollow: 3, lookIn: 0.16 }, (opts.tune && opts.tune.drive) || {});
+  const DRIVE = Object.assign({ steerIn: 6.5, steerOut: 9, steerSlow: 80, turnK: 1.0, fade: 26, fadePow: 1.6, settle: 14, brake: 0.28, brakeV: 9, camFollow: 5, lookIn: 0.2, camPitch: 0.24, assist: 2, magnet: 3.5, airSteer: 0.45, driftFrom: 7, driftTurn: 1.05, driftSteer: 0.75, slip: 0.42, slipSteer: 0.18, tiers: [0.8, 1.7, 2.8], nitroMul: 1.2, nitroUse: 0.34, nitroFill: 0.06, loopV: 24, mouseFree: 45 }, (opts.tune && opts.tune.drive) || {});
   W.DRIVE = DRIVE;
-  W.ramps = [];
+  W.ramps = []; W.loops = []; W.stuntLanes = [];   // stuntLanes: {x, z, ux, uz, len, off} run-ups the assist lines you up with
   const _sv = new THREE.Vector3();
   const TAU = Math.PI * 2;
   const wrapPi = a => a - TAU * Math.round(a / TAU);
@@ -7291,7 +7414,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.rampAt = rampAt;
   // Up you go: vy (m/s), why ('ramp' | 'hop' | 'drop'), ramp
   function carLaunch(vy, why, r) {
-    player.carAir = { t: 0, vy0: vy, why, ramp: r || null, pitch: 0, spin: 0, roll: 0, pv: 0, sv: 0, rv: 0, rollTo: 0, maxH: 0, x0: player.pos.x, z0: player.pos.z, flipsSeen: 0, spinsSeen: 0, rollsSeen: 0, crash: false, bounces: 0 };
+    player.carAir = { t: 0, vy0: vy, why, ramp: r || null, pitch: 0, spin: 0, roll: 0, pv: 0, sv: 0, rv: 0, rollTo: 0, maxH: 0, x0: player.pos.x, z0: player.pos.z, flipsSeen: 0, spinsSeen: 0, rollsSeen: 0, crash: false, bounces: 0,
+      heldF: Math.sign(input.f - input.b + input.jy), heldS: Math.sign(input.r - input.l + input.jx) };   // the gas still down from the road is not a flip: let go and press again
     player.vy = vy; player.grounded = false; player.onRamp = null;
     if (W.onCarAir) W.onCarAir(player.carAir);
   }
@@ -7299,7 +7423,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function carAirTick(a, dt, ctl, fwdIn, sideIn) {
     a.t += dt;
     if (a.crash) { a.pitch += a.pv * dt; a.spin += a.sv * dt; a.roll += a.rv * dt; player.speed *= Math.exp(-1.2 * dt); return; }
-    const fi = ctl ? Math.max(-1, Math.min(1, fwdIn)) : 0, si = ctl ? Math.max(-1, Math.min(1, sideIn)) : 0;
+    if (a.heldF && (Math.abs(fwdIn) < 0.3 || Math.sign(fwdIn) !== a.heldF)) a.heldF = 0;
+    if (a.heldS && (Math.abs(sideIn) < 0.3 || Math.sign(sideIn) !== a.heldS)) a.heldS = 0;
+    let fi = ctl && !a.heldF ? Math.max(-1, Math.min(1, fwdIn)) : 0, si = ctl && !a.heldS ? Math.max(-1, Math.min(1, sideIn)) : 0;
+    // about to land: the car finds its wheels if it is anywhere near them (upside down is still a wipeout)
+    const low = player.vy < 0 && player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) < -player.vy * STUNT.catchT;
+    if (low) {
+      const k = 1 - Math.exp(-11 * dt), ep = wrapPi(a.pitch), es = a.spin - Math.PI * Math.round(a.spin / Math.PI);
+      if (Math.abs(ep) < STUNT.catchTol) { a.pitch -= ep * k; a.pv *= 1 - k; fi = 0; }
+      a.spin -= es * k; a.sv *= 1 - k; si = 0;
+    }
     a.pv += (-fi * STUNT.flipRate - a.pv) * Math.min(1, dt * 7);   // W = nose down (front flip), S = back flip
     a.sv += (-si * STUNT.spinRate - a.sv) * Math.min(1, dt * 7);   // A / D = spin
     a.pitch += a.pv * dt; a.spin += a.sv * dt;
@@ -7330,8 +7463,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const was = player.onRamp, along = was ? player.vel.x * was.ux + player.vel.z * was.uz : 0;
       if (was && (!rp || rp.r !== was) && along > 5 && was.lastA > was.L * 0.7) { // off the lip!
         const k = Math.max(0.4, Math.min(1.15, along / (was.ref || 25)));
-        player.pos.y = was.gE + was.H; carLaunch(was.vy * k, 'ramp', was);
-      } else if (ctl && input.jump && (input.sprint || Math.abs(input.jy) > 0.95) && Math.abs(player.speed) > 2) { // Shift + Space: a little hop
+        player.pos.y = was.gE + was.H;
+        const axis = Math.atan2(-was.ux, -was.uz), clean = along > (was.ref || 25) * 0.62 && Math.abs(angDiff(axis, player.moveYaw == null ? player.heading : player.moveYaw)) < 0.35;
+        if (clean && was.ref) player.speed = was.ref;   // straight off the lip: exactly the jump the rings were hung for
+        carLaunch(was.vy * (clean ? 1 : k), 'ramp', was);
+        if (clean) player.carAir.guide = { x: was.x, z: was.z, ux: was.ux, uz: was.uz, yaw: axis };
+        if (was.twist) player.carAir.rollTo = TAU * was.twist;   // the corkscrew ramp
+      } else if (ctl && input.jump && input.sprint && Math.abs(input.r - input.l + input.jx) < 0.3 && Math.abs(player.speed) > 2) { // Shift + Space: a little hop
         carLaunch(STUNT.hop, 'hop'); input.jump = false;
       } else if (player.pos.y > gy + 0.9) carLaunch(0, 'drop');   // off a roof or a bridge
       else { player.pos.y = gy; player.grounded = true; player.onRamp = rp ? rp.r : null; if (rp) rp.r.lastA = rp.a; }
@@ -7353,8 +7491,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     player.pos.y = gy;
     if (a.crash) { // a wipeout: bounce, tumble, settle
       a.bounces++;
-      if (a.bounces < 3) { player.vy = 5.5 / a.bounces; a.pv *= 0.6; a.rv *= 0.6; a.sv *= 0.6; player.speed *= 0.5; W.burst(x, gy + 0.4, z, '💥', 3, { spread: 2, size: 0.6, life: 0.5 }); return; }
-      player.carAir = null; player.grounded = true; player.speed = 0; player.vy = 0; player.pitch = 0;
+      if (a.bounces < 2) { player.vy = 4.5; a.pv *= 0.6; a.rv *= 0.6; a.sv *= 0.6; player.speed *= 0.75; W.burst(x, gy + 0.4, z, '💥', 3, { spread: 2, size: 0.6, life: 0.5 }); return; }
+      player.carAir = null; player.grounded = true; player.speed = Math.max(0, player.speed) * 0.5; player.vy = 0; player.pitch = 0;
       player.heading += wrapPi(a.spin); player.face = player.heading;
       if (W.onCarSettle) W.onCarSettle(a);
       return;
@@ -7372,7 +7510,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (a.t > 0.6) W.burst(x, gy + 0.1, z, '💨', 5, { up: 0.4, spread: 2.5, size: 0.6, life: 0.5 });
       cam.shake = Math.max(cam.shake, Math.min(0.5, a.maxH * 0.04));
     } else { // roof first: WIPEOUT
-      a.crash = true; a.bounces = 0; player.vy = 7; player.speed *= 0.45;
+      a.crash = true; a.bounces = 0; player.vy = 6; player.speed *= 0.65;
       a.pv = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 5); a.sv = (Math.random() - 0.5) * 8; a.rv = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 5);
       cam.shake = Math.max(cam.shake, 0.7);
       W.burst(x, gy + 0.6, z, '💥', 6, { spread: 3, size: 0.8, life: 0.6 });
@@ -7396,7 +7534,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   W.teleport = function (x, z, yaw) {
     player.pos.set(x, surfaceAt(x, z), z); player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.grounded = true; player.pitch = 0;
-    player.carAir = null; player.onRamp = null; player.boostT = 0;
+    player.carAir = null; player.onRamp = null; player.boostT = 0; player.loop = null; player.drift = null; player.sliding = false; player.moveYaw = null;
     if (yaw != null) { player.face = player.heading = yaw; cam.yaw = yaw; }
     trail.length = 0;
     for (const f of followers) f.obj.position.set(x + 1, standAt(x + 1, z + 1), z + 1);
@@ -7482,12 +7620,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
     const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K), player.pos.z);
+    if (ride.mode === 'drive') { // look a little up the road; round a loop, stay back and watch the whole thing
+      const lp = player.loop, my = player.moveYaw == null ? player.heading : player.moveYaw, ah = lp ? 0 : Math.max(0, Math.min(2.4, player.speed * 0.07));
+      cam.loopK = (cam.loopK || 0) + ((lp ? 1 : 0) - (cam.loopK || 0)) * (1 - Math.exp(-4 * dt));
+      target.x -= Math.sin(my) * ah; target.z -= Math.cos(my) * ah;
+      if (lp) { target.x += (lp.L.x - target.x) * 0.7 * cam.loopK; target.z += (lp.L.z - target.z) * 0.7 * cam.loopK; target.y += (lp.L.y0 + lp.L.R - target.y) * 0.7 * cam.loopK; }
+    } else cam.loopK = 0;
     // aiming (2026-11-19): the camera slides over your right shoulder and closes in; the screen centre is the sight
     cam.aimK += ((W.aiming && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
     const ak = cam.aimK;
     if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? 1.35 * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;   // gliding: the camera drops back to show the wings
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak;   // gliding: the camera drops back to show the wings
     const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
     const cp = Math.cos(pitch);
     const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
@@ -7511,7 +7655,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     // the view widens a little when you go fast
     const sp = Math.abs(ride.mode === 'drive' ? player.speed : Math.hypot(player.vel.x, player.vel.z));
-    const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85)) + 7 * Math.min(1, fly.k)) * (1 - ak) + 50 * ak;
+    const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85)) + 7 * Math.min(1, fly.k) + (ride.mode === 'drive' && (player.boostT > 0 || player.nitroOn) ? 9 : 0)) * (1 - ak) + 50 * ak;
     // a blow lands: the view snaps in a few degrees and springs back (cam.punch, cft-strike.js)
     const pun = cam.punch > 0.02 ? (cam.punch *= Math.exp(-13 * dt)) : (cam.punch = 0), f0 = camera.fov + (cam.pun0 || 0), f1 = Math.abs(fov - f0) > 0.05 ? f0 + (fov - f0) * Math.min(1, dt * 4) : f0;
     if (Math.abs(f1 - pun - camera.fov) > 0.01) { camera.fov = f1 - pun; camera.updateProjectionMatrix(); }
@@ -8233,7 +8377,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (e.code === 'Space') input.hold = false;
   });
   on(window, 'blur', () => { input.f = input.b = input.l = input.r = 0; input.sprint = false; input.hold = false; });
-  function look(dx, dy, s) { if (W.lookHook && W.lookHook(dx, dy)) return; cam.yaw -= dx * s; cam.pitch = Math.max(-1.25, Math.min(1.35, cam.pitch + dy * s)); cam.lookT = performance.now(); }   // below -0.2 the camera stays low and tilts up to the sky (updateCamera)
+  function look(dx, dy, s) { if (W.lookHook && W.lookHook(dx, dy)) return;
+    if (ride.mode === 'drive') { // a hand resting on the mouse doesn't take the chase camera away: only a real sweep looks around
+      const now = performance.now();
+      if (now - (cam.nudgeT || 0) > 250) cam.nudge = 0;
+      cam.nudgeT = now; cam.nudge = (cam.nudge || 0) + Math.hypot(dx, dy);
+      if (cam.nudge < DRIVE.mouseFree && now - cam.lookT > 700) return;
+    }
+    cam.yaw -= dx * s; cam.pitch = Math.max(-1.25, Math.min(1.35, cam.pitch + dy * s)); cam.lookT = performance.now(); }   // below -0.2 the camera stays low and tilts up to the sky (updateCamera)
   let drag = null;
   const lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
   W.lock = function () { if (!lockSupported) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };

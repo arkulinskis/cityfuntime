@@ -39,7 +39,8 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
 - **Pickups** on the streets: coins, cash, coffee, books, roses, dumbbells, shades, spray cans, stars, sticker packs, rare gems.
 - **Shops** at real places (38 kinds, two of them only as made-up shops: joke shop, fortune teller): food, gifts, clothes and shoes (speed), phones (minimap radar), furniture, pets, classes, licences, vehicles.
 - **Cars** are modelled (hatchback, sedan, SUV, sports car, van, bus) with spinning, steering wheels, body lean and headlamps that
-  light the road at night. Steering eases in and out; Space still drifts.
+  light the road at night. Steering eases in and out, the car settles along the street by
+  itself, and walls slide you along. **Space + a direction** drifts (steer it; let go for a burst), **Shift** is nitro.
 - **Air:** dust in the sunlight, low fog at dawn, at night and in rain, spray and dust behind tyres, steam from manholes.
 - **Crazy hair** for everyone: 12 styles, yours under Change your look. Swinging on the web opens a flying split.
 - **Rides:** skateboard, kick scooter, bicycle, Vespa-style scooter, compact car, family SUV, sports car (V to hop on/off; cars steer with A/D).
@@ -328,14 +329,14 @@ extinguishers, water and lightning powers".
 - **Get in any car and a stunt course pops up** along the streets around you (your own car, a moped, or a borrowed one):
   about 7 spots between 45 and 260 m, refreshed as you drive, gone when you get out. Ramps 🛹, ramps with a **ring of fire**
   🔥 at the top of the jump, **MEGA ramps** 🌋 with three rings along the arc, and **fire alleys** (three rings standing on
-  the road). Blue boost arrows before every ramp, a 🎯 bullseye where you should land; all on the minimap.
-- **Tricks:** in the air **W / S** flip, **A / D** spin, **Space** barrel roll; **Space** on the road hops. Let go and the
-  car levels itself. Wheels down = it counts; roof down = **WIPEOUT** (a cartoon tumble and a joke, no damage); an odd
+  the road), and since 2026-12-24 **loops** ➰, **corkscrews** 🌀 and **spring pads** 🦘. Blue boost arrows before every ramp, a 🎯 bullseye where you should land; all on the minimap.
+- **Tricks:** in the air **W / S** flip, **A / D** spin, **Space** barrel roll; **Shift + Space** on the road hops. Let go and the
+  car finds its wheels. Wheels down = it counts; roof down = **WIPEOUT** (a cartoon tumble and a joke, no damage); an odd
   half-spin = **FAKIE** (you roll on backwards). Every trick is shouted the moment it completes.
 - **Scoring:** air time, flips, 180s, barrel rolls, rings of fire, bullseye, fakie, rooftop landings; more kinds of trick in
-  one jump = a bigger multiplier, and launching again within 6 s keeps a streak (up to x2). Coins, XP and mayhem.
+  one jump = a bigger multiplier, and the next jump, loop, drift or close call within 7 s keeps a streak (up to x2). Coins, XP and mayhem.
 - Phone app 🏁 **Stunts** (best stunt, best air, counts, how-to); missions **Hold My Juice Box** and **Send It** from Kai;
-  8 achievements (Stunts).
+  11 achievements (Stunts).
 
 **Voiced cinematic missions (2026-11-20):**
 - **Every mission line is spoken**: 486 voice clips (about 36 minutes) for all 184 story and side missions: intros, the
