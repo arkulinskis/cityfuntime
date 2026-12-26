@@ -465,7 +465,8 @@ function attach(G, api) {
     G.dirty(true);
     api.setBusy(true);
     try {
-      await U.dialog({ who: 'max', lines: [
+      const max = await bedside(), talk = q => (max && G.cine ? G.cine.play({ who: q.who, raw: q.lines, kind: 'scene', actor: max, first: 'two' }) : U.dialog(q));   // a real scene: Max, you, the couch
+      await talk({ who: 'max', lines: [
         'Whoa, whoa, easy! You\'re awake. You were thrashing around on my couch like you were fighting a goose.',
         'You came down with a fever the second you got here. You\'ve been out for hours, yelling "I CAN\'T DIE!" and "WHY IS THE BUILDING WALKING?!"',
         'None of it was real. No monsters, no fires, no giant goose. It was all a fever dream. You\'re at ' + (s.home.short || s.home.label) + ', safe.',
@@ -477,6 +478,23 @@ function attach(G, api) {
     if (!alive) return;
     if (G.hero) G.hero.ticker('It was all a dream. (Was it?)', 'Your brain', '🤒');
     U.keysCard();   // five keys, not in the way (was the whole help sheet)
+  }
+  // Max and his couch are really there when you open your eyes (2026-12-25, toxic round 4: "no couch, no Max, and I'm invisible").
+  // The couch stays on the pavement until you have walked away from it.
+  let couch = null;
+  async function bedside() {
+    let max = null;
+    for (let i = 0; i < 10 && alive; i++) { max = G.actorOf('max', 60); if (max && (!W.hasModel || !max.userData.modelId || W.hasModel(max))) break; G.rt.actorTimer = 0; await new Promise(r => setTimeout(r, 45)); }
+    if (!max || !alive || !W.stageBefore(max)) return max;
+    const p = P(), q = max.position, mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, L = Math.hypot(q.x - p.x, q.z - p.z) || 1, ux = (q.x - p.x) / L, uz = (q.z - p.z) / L;
+    for (const [a, b] of [[0, 1.7], [0, -1.7], [-1.9, 0], [1.9, 0]]) {
+      const x = mx + ux * a - uz * b, z = mz + uz * a + ux * b;
+      if (!W.clearAt(x, z, 1) || W.carAt(x, z, 0.9)) continue;
+      if (couch) W.removeObj(couch);
+      couch = W.decorMesh('couch', 0xc9a227); couch.position.set(x, W.standAt(x, z), z); couch.rotation.y = Math.atan2(mx - x, mz - z) + Math.PI; couch.scale.setScalar(0.85); W.scene.add(couch);
+      W.cam.yaw = Math.atan2(mx - x, mz - z); break;   // it stands behind you both, not in front of your camera
+    }
+    return max;
   }
   // One thing from the dream is real (2026-12-25, toxic round 2: "loot half skipped"): three to choose from, better ones for a better
   // dream (c.gift: the best mayhem rank you had in it, 0 = you slept through it). One press; it is yours and you hold or wear it.
@@ -1613,6 +1631,7 @@ function attach(G, api) {
     megaView(dt, paused);
     if (hudT <= 0) { hudT = 0.15; hud(); }
     if (paused) return;
+    if (couch && Math.hypot(couch.position.x - P().x, couch.position.z - P().z) > 45) { W.removeObj(couch); couch = null; }
     shrugT -= dt; pwCd -= dt;
     tierT -= dt;
     if (tierT <= 0) { tierT = 0.5; tierTick(); }

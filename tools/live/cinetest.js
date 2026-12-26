@@ -96,6 +96,11 @@ window.__cineOut = []; window.__cineDone = false;
         const all = [...G.rt.actors.values()].filter(a => a.who !== 'boss');
         ok(all.every(a => W.clearAt(a.x, a.z, 0.3)), 'no mission giver is inside a wall (' + all.length + ' givers)');
       }
+      { // 2026-12-25 (toxic round 4): the figures stand where the game thinks they are, face to face (the drawn you used to stay behind, mid-roll)
+        await sleep(150);
+        const a = W.avatar, g = max.obj, V = W.THREE.Vector3, dir = o => new V(0, 0, -1).applyQuaternion(o.getWorldQuaternion(new W.THREE.Quaternion())), to = g.position.clone().sub(a.position).setY(0).normalize();
+        ok(a.visible && a.position.distanceTo(W.player.pos) < 0.05 && dir(a).dot(to) > 0.95 && dir(g).dot(to) < -0.95, 'you are drawn where you stand, and the two of you look at each other');
+      }
       ok(Cn.chapterFor(G.D.MISSIONS[0]) === null, 'each chapter card plays only once');
       // skip the chapter card, then the title card
       $('.cft-cine-wrap').click();
@@ -108,16 +113,20 @@ window.__cineOut = []; window.__cineDone = false;
       ok(words.length > 3 && words.some(w => w.classList.contains('on')) && words.some(w => !w.classList.contains('on')), 'words come in one by one (' + words.filter(w => w.classList.contains('on')).length + '/' + words.length + ' so far)');
       { const u = max.obj.userData;   // a built figure gets a mouth mesh; an Actor Troop model (Max = Marcus) swings its lip bone
         ok(u.modelId ? u.mouthOpen != null : !!u.mouth, 'the giver\'s mouth moves (' + (u.modelId ? 'model ' + u.modelId + ': lip bone' : 'W.mouth made one') + ')'); }
+      { const u = max.obj.userData, b = (u.model && u.model.bones.Head) || u.head, cam = new W.THREE.PerspectiveCamera(W.cine.fov, W.camera.aspect, 0.1, 400), h = b.getWorldPosition(new W.THREE.Vector3());
+        cam.position.copy(W.cine.pos); cam.lookAt(W.cine.look); cam.updateMatrixWorld(true); h.project(cam);
+        ok($('.cft-cine').classList.contains('dark') || (h.z < 1 && Math.abs(h.x) < 0.9 && Math.abs(h.y) < 0.76), 'the speaker\'s head is in the picture, between the bars (' + h.x.toFixed(2) + ', ' + h.y.toFixed(2) + ')'); }
       ok(W.cine.fov < 56, 'a cinematic lens, not the gameplay camera (fov ' + Math.round(W.cine.fov) + ')');
       const t1 = $('[data-ctext]').textContent;
       $('.cft-cine-wrap').click(); await sleep(60); $('.cft-cine-wrap').click();
       ok(await waitFor(() => $('[data-ctext]').textContent !== t1, 2500), 'click: the next line');
       document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
       ok(await waitFor(() => !$('.cft-cine'), 3000), 'Esc skips the rest of the scene');
-      ok(W.cine === null && !document.querySelector('.cft').hasAttribute('data-cine') && max.obj.userData.cine === false, 'after the scene: the camera, the HUD and the giver are back to normal');
+      ok((W.cine === null || W.cine.fov > 45) && !document.querySelector('.cft').hasAttribute('data-cine') && max.obj.userData.cine === false, 'after the scene: the HUD and the giver are back to normal (the calm picture of the two of you stays while you choose)');
       ok(await waitFor(() => $('.cft-choose') && /Let's do it/.test($('.cft-choose').textContent)), 'then the usual "Let\'s do it" choice');
       const yes = [...$('.cft-choose').querySelectorAll('[data-k]')].find(b => /Let's do it/.test(b.textContent));
       yes.click(); await drain();
+      ok(W.cine === null, 'after your answer the camera is yours again');
       ok(G.activeMissions().includes(open), 'the mission is accepted');
       ok(max.obj.userData.cheerT > 0, 'Max cheers (arms up) when you accept');
       sim(10);
@@ -140,10 +149,21 @@ window.__cineOut = []; window.__cineDone = false;
     Cn.skip(); await pCall;
 
     // ---------- the narrator for a step line without a name
-    const pNar = Cn.play({ who: 'max', raw: ['You grab a coffee. The barista smiles.'], kind: 'say', m: D.MISSIONS[0] });
+    const pNar = Cn.play({ who: 'max', raw: D.MISSIONS.find(x => x.id === 'c1-coffee').steps[0].say, kind: 'say', m: D.MISSIONS.find(x => x.id === 'c1-coffee') });
     await waitFor(() => $('.cft-cine') && !$('[data-csub]').hidden);
     ok($('[data-ccall]').hidden && $('[data-cwho]').hidden, 'a narrated line: no phone call, no name');
+    ok($('.cft-cine').classList.contains('dark') && !$('[data-cdark]').hidden && /☕/.test($('[data-cpic]').textContent), 'the barista isn\'t in this street: told on the dark card, with the café\'s picture');
     Cn.skip(); await pNar;
+
+    // ---------- a scene never cuts a web pull or a climb in half (toxic round 4)
+    {
+      const P = W.player, t = W.tether = { x: P.pos.x + 20, y: P.pos.y + 15, z: P.pos.z, v0: 1, acc: 0, max: 1, life: 99, t: 0 }, t0 = performance.now();
+      G.rt.busy = true;   // the world stands still for the test itself
+      const pWeb = Cn.play({ who: 'max', raw: [D.MISSIONS[0].intro[0]], kind: 'say', m: D.MISSIONS[0] });
+      ok(await waitFor(() => $('.cft-cine.dark'), 1500), 'on a web: the caller\'s face on the dark card (' + Math.round(performance.now() - t0) + ' ms)');
+      const kept = W.tether === t && !W.cine; Cn.skip(); await pWeb; G.rt.busy = false;
+      ok(kept && W.tether === t, 'and the web pull is still on afterwards'); W.tether = null;
+    }
 
     // ---------- the announcer (2026-11-24): good-news banners are said out loud, then a cheer
     {
