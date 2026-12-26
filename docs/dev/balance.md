@@ -10,7 +10,7 @@
 | In the game | cft-kit `CFT.balance()` -> server `get_balance` -> `opts.balance`; cft-game `G.applyBalance()` merges it with this browser's live-test draft (`localStorage` key `cityfuntime.balance.draft`) before anything reads D, and re-applies on every `storage` event (`onBalance`). |
 | Editor | Admin > Balance (`#admin/balance`, client_code/Pages/Admin `balance_part`) mounts `theme/assets/cft-wiki.js` (`CFTWiki.mount`) through client_code/cft.py `mount_wiki` -> cft-kit `CFT.mountWiki`. |
 | Server use | `Balance.tune(path, default)` lets server code agree with the game: server_code/Game.py `level_of` reads `TUNE.player.xpBase` / `TUNE.player.xpExp`. |
-| Find a knob | `python -I tools/where.py --tune <word>` (e.g. `--tune parry`); FIX_INDEX.md "Balance first: is it a number?". |
+| Find a knob | `python -I tools/where.py --tune <word>` (e.g. `--tune tough`); FIX_INDEX.md "Balance first: is it a number?". |
 | Tests | `python -I tools/live/game_test.py --balance` (tools/live/balancetest.js), `python tools/testing/test_server.py` (Balance.py), `node tools/live/content_check.mjs` (data sanity). |
 
 ## End-to-end flow
@@ -33,7 +33,7 @@ server: Game.level_of(xp) uses Balance.tune("TUNE.player.xpBase", 60.0) / ("TUNE
 
 ## Override paths (`D.balancePath`)
 
-A path is a dotted walk from D: `TUNE.combat.parry`, `MONSTERS.slime.hp`, `MONSTERS.wisp.weak.water`, `ITEMS.w_pan.weapon.dmg`, `TUNE.combat.wind.0` (array index), `OUTPOSTS.hearton.cap`, `WALK.run`, `SLAP.dmg`.
+A path is a dotted walk from D: `TUNE.combat.tough`, `MONSTERS.slime.hp`, `MONSTERS.wisp.weak.water`, `ITEMS.w_pan.weapon.dmg`, `TUNE.combat.wind.0` (array index), `OUTPOSTS.hearton.cap`, `WALK.run`, `SLAP.dmg`.
 
 Rules (client `D.balancePath`, L1987):
 - matches `^[A-Za-z_][\w]*(\.[\w]+){1,5}$` (2 to 6 parts) and contains no `__proto__` / `prototype` / `constructor`;
@@ -89,15 +89,20 @@ Each group is read by the module named; the line comment in cft-content.js is th
 | `wind` | [0.55, 1.05] | s a figment winds up before striking (random in range) |
 | `reach` | 1.9 | m a strike reaches beyond the figment's body |
 | `recover` | 0.75 | s after a strike when your hits are openings |
-| `parry` | 0.3 | s before the strike in which starting a block = perfect parry (+ shield bonus) |
-| `block` | 0.6 | share of damage a block stops (+ shield, max 0.92) |
-| `counter` | 2.5 | damage × of the hit after a parry |
+| `tough` / `toughLow` / `toughLvl` | 0.45 / 0.8 / 5 | share of a hit that a figment on its guard takes; eases from `toughLow` at level 1 to `tough` at level 5 |
+| `open` / `openSecs` / `openPerfect` / `openPack` | 2 / 3.5 / 5 / 6 | damage × after you dodged it, for how many s (after a perfect dodge), and how many m around you a perfect dodge opens the others |
+| `counter` | 1.6 | extra × for the first hit after a perfect dodge or a returned shot |
 | `opening` | 1.35 | damage × during a figment's recovery |
 | `comboT` | 1.25 | s between hits that keep a combo |
 | `comboStep` | 0.06 | extra damage per combo hit (up to 10) |
-| `guardBreak` | [0.22, 0.06] | chance a block is crushed: [champions/guards/bosses/rares, others] |
 | `luckyDodge` | 0.05 | base chance to slip a hit (+ Fitness, fast shoes) |
 | `runOver` | 7 | m/s a car needs to knock a figment flat |
+
+### `speed` — `D.calc.speedMore`, cft-game.js `speedMul`
+| Knob | Default | Meaning |
+|---|---|---|
+| `cap` | 0.3 | all shoes, Fitness, talents and charms together never add more than this; each adds less than the one before |
+| `top` | 1.4 | never faster than this × walking, with every short boost on |
 
 ### `monsters` (L1805) — cft-fun.js spawner (+ cft-chaos.js, `D.calc.scale`)
 | Knob | Default | Meaning |
@@ -165,7 +170,7 @@ Opening `introFoes` 14 / `introFoesLow` 8; ammo `ammoStart` 20, `ammoMax` 60, `a
 
 - **Tweak a number for everyone, no deploy:** Admin > Balance -> change the box -> tick Live test, play in another tab of the same browser -> Publish (with a note). Roll back from the history list.
 - **Change a default in the file:** edit the value in cft-content.js (keep the comment accurate), `python tools/assets.py`, test. A published override for the same path still wins: check Admin > Balance shows "All defaults" or clear that path. For `xpBase`/`xpExp` also update `Game.level_of` fallbacks.
-- **Add a knob:** put it in the right `D.TUNE` group with a comment (unit, meaning), read it in the module **at use time** through the group object (e.g. `CB.parry`, never copy the number into a module-level `const`), and it appears in the wiki's All knobs automatically. Add a `knobRow` in a themed section if it matters.
+- **Add a knob:** put it in the right `D.TUNE` group with a comment (unit, meaning), read it in the module **at use time** through the group object (e.g. `CB.tough`, never copy the number into a module-level `const`), and it appears in the wiki's All knobs automatically. Add a `knobRow` in a themed section if it matters.
 - **Add a formula:** put it in `D.calc` so the game and the wiki share it; if the server needs it, mirror it in Python with `Balance.tune` for each knob.
 
 ## How to test

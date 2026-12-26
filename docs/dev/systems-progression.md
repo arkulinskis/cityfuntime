@@ -169,4 +169,4 @@ feeds the street layer. Full design: docs/colour-blocks.md.
   `checkDone` (~L111, a restored colour block). A mission step counting `blocks` (blocking attacks, cft-content.js ~L1491)
   would also advance on a restored block. cft-rpg.js `val('blocks')` is unaffected (it uses `save.rpg.blocks`).
 - Rested XP doubles every non-`'quest'` source, including `'explore'` (discovery, mayhem bank, antennas, block restored).
-- The crazy list counts every finished `D.MISSIONS` entry, story or side, but not odd jobs.
+- What is out and how loud it is follows the five needs (`D.LIFE`, [cft-life](modules/cft-life.md)): the share of the current stage's spine that is done. Side missions pay, but do not make it louder.

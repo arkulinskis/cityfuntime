@@ -1,10 +1,11 @@
 """Plays the 3D game in headless Chrome (software WebGL) and prints PASS/FAIL lines. Needs internet (real map tiles).
 
     python -I tools/live/game_test.py [OUTDIR]            the whole game: gametest.js (missions, shops, turf...), funtest.js, rpgtest.js
+    python -I tools/live/game_test.py --game [OUTDIR]     only gametest.js (missions, shops, homes, businesses, turf, saves)
     python -I tools/live/game_test.py --fun [OUTDIR]      only funtest.js (monsters, weapons, strangers, street folk, pranks, events)
     python -I tools/live/game_test.py --combat [OUTDIR]   only combattest.js (monsters, health, guardians, gear you wear)
     python -I tools/live/game_test.py --goals [OUTDIR]    only goaltest.js (every mission step has a goal, timed jobs, the followed goal stays; CFT_START="lat,lon" = a village)
-    python -I tools/live/game_test.py --hero [OUTDIR]     only herotest.js (speed, block/parry, smashing, borrowed cars, outposts, hype, blips)
+    python -I tools/live/game_test.py --hero [OUTDIR]     only herotest.js (speed, dodge and open, smashing, borrowed cars, outposts, hype, blips)
     python -I tools/live/game_test.py --heroshots [OUTDIR] no tests: the main character update (graphics, a parry, the hype, an outpost, a wreck, blips, night)
     python -I tools/live/game_test.py --chaos [OUTDIR]    only chaostest.js (decor, mayhem, ranged weapons + figments, flying, the Dex, toys, events)
     python -I tools/live/game_test.py --camp [OUTDIR]     only camptest.js (HUD + map size, crazy list + mission cap, the opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world)
@@ -16,6 +17,7 @@
     python -I tools/live/game_test.py --magnet [OUTDIR]   only magnettest.js (the magnet watch, its mission, the weapon ladder in shops, loot and the street)
     python -I tools/live/game_test.py --foes [OUTDIR]     only foestest.js (the figment ladder: 3 kinds at level 1, all at 200, introductions, crews, colours, sizes)
     CFT_GPU=1 python -I tools/live/game_test.py --foeshots [OUTDIR]   pictures: every colour and size, day and night, an introduction, the phone page
+    python -I tools/live/game_test.py --life [OUTDIR]     only lifetest.js (the five needs: quiet, loud, quiet again, the cards, the ending; praise that names what you did)
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -27,7 +29,7 @@
     python -I tools/live/game_test.py --scaleshots [OUTDIR] no tests: the HUD, phone, settings, a choice, wardrobe, map, wheel, level-up, scene cards and start screen at those sizes (SIZES="1920x1080,390x844" = only these)
     python -I tools/live/game_test.py --strike [OUTDIR]   only striketest.js (your attack chains, the buffered press, dodge cancel, ribbon + sparks, openers, shooting + casting poses, both bodies)
     python -I tools/live/game_test.py --strikeshots [OUTDIR] no tests: filmstrips of the attack chains (fists, one-handed, two-handed, poking, openers, casting)
-    python -I tools/live/game_test.py --fightshots [OUTDIR] no tests: attack shapes, side jump, low roll, the wheel, focusing, the opening (quiet minute, hurricane)
+    python -I tools/live/game_test.py --fightshots [OUTDIR] no tests: attack shapes, side jump, low roll, the picker, focusing, the opening (quiet minute, hurricane)
     python -I tools/live/game_test.py --capeshots [OUTDIR] no tests: the jacket cape from all sides, mission letters on both maps, the wheel's path badges, aiming each kind of path
     python -I tools/live/game_test.py --aimshots [OUTDIR] no tests: the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
@@ -37,6 +39,7 @@
     python -I tools/live/game_test.py --stuntshots [OUTDIR] no tests: a stunt course popping up, the car through a ring of fire, a flip, a MEGA ramp, a fire alley, the phone app
     python -I tools/live/game_test.py --cine [OUTDIR]     only cinetest.js (every mission line voiced, a mission intro as a scene, title + chapter cards, subtitles, skip, phone calls, MISSION COMPLETE, settings)
     python -I tools/live/game_test.py --cineshots [OUTDIR] no tests: the voiced mission scenes (chapter card, title card, a close-up with subtitles, over the shoulder, a phone call, MISSION COMPLETE)
+    python -I tools/live/game_test.py --lifeshots [OUTDIR] no tests: the five needs (cards, talks, the Campaign page), the picker, calm / loud / healed streets, desktop + phone
     python -I tools/live/game_test.py --campshots [OUTDIR] no tests: pictures of the campaign update (HUD desktop + phone, the opening, a MEGA figment, fire, a storm, a secret)
     python -I tools/live/game_test.py --chaosshots [OUTDIR] no tests: the chaos update (decor, critters, brainrot, toys, the sky, a jetpack, ranged fights)
     python -I tools/live/game_test.py --boro [OUTDIR]     only borotest.js (borough names, looks, HUD chip, banners, discovery)
@@ -233,10 +236,10 @@ MONSTERS = (
 HERO = (
     scene("h1-street", "s.m['c1-couch'] = { s: 'done', done: 1 }; s.money = 400; s.clock = 10.2;"
           "const q = W.randomWalkSpot(0, 0, 40, 220, (x, z, sg) => sg.car && sg.w >= 10) || W.nearestWalk(0, 0, 200); W.teleport(q.x, q.z, q.yaw); W.cam.pitch = 0.3; W.cam.dist = W.cam.cur = 13;", 400)
-    + scene("h2-parry", "const R = G.rpg, it = R.add(R.makeGear(4, 8, 'hand', { base: 'lid' }), 'test'); R.equip(it.id); const f = { x: -Math.sin(W.player.face), z: -Math.cos(W.player.face) };"
-            "const m = F.spawnMonster('brute', p.x + f.x * 2.6, p.z + f.z * 2.6, { event: 300, lvl: 1 }); F.windUp(m); m.wind = 0.2; m.windT = 0.9; F.setBlock(true); window.__m = m;"
+    + scene("h2-dodge", "const f = { x: -Math.sin(W.player.face), z: -Math.cos(W.player.face) };"
+            "const m = F.spawnMonster('brute', p.x + f.x * 2.6, p.z + f.z * 2.6, { event: 300, lvl: 1 }); F.windUp(m); m.wind = 0.2; m.windT = 0.9; window.__m = m;"
             "W.cam.yaw = W.player.face + 1.9; W.cam.pitch = 0.22; W.cam.dist = W.cam.cur = 6;", 4, 600)
-    + scene("h3-hype", "F.setBlock(false); for (const m of F.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); s.settings.hype = 'max'; G.hero.test.swag(120);"
+    + scene("h3-hype", "for (const m of F.monsters.slice()) { m.t = 1e9; m.event = 1; } G.stepSim(3); s.settings.hype = 'max'; G.hero.test.swag(120);"
             "G.hero.word('UNSTOPPABLE!', 'violet', '5 in a row'); G.hero.ticker('You look like a movie star today, {name}!', 'Maya', '😘'); G.hero.ticker('Hero of the neighbourhood, right there!', 'Omar', '🌟');"
             "W.cam.pitch = 0.18; W.cam.dist = W.cam.cur = 7;", 3, 900)
     + scene("h4-outpost", "const op = near(W.places.filter(q => G.D.OUTPOSTS[q.kind]), q => q.pin); if (op) { const w = W.nearestWalk(op.pin.x + 16, op.pin.z + 10, 40) || op.pin; W.teleport(w.x, w.z);"
@@ -444,8 +447,8 @@ FXSHOTS = (
 # The aim update (2026-11-19): the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
 AIM_PRE = "const A = G.aim, K = G.camp; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 11.5; window.CFT_TEST.calm = true;"           "const wallSetup = () => { for (const b of W.buildingsNear(p.x, p.z, 200).filter(b => b.base != null && b.h >= 8 && b.area > 150)) { const q = b.p, n = q.length / 2; for (let i = 0, k = n - 1; i < n; k = i++) { const x1 = q[2 * k], z1 = q[2 * k + 1], x2 = q[2 * i], z2 = q[2 * i + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < 10) continue; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; let nx = (z2 - z1) / L, nz = -(x2 - x1) / L; if (W.roofAt(mx + nx * 1.5, mz + nz * 1.5) != null) { nx = -nx; nz = -nz; } let open = true; for (let t = 1.5; t < 17; t += 1) if (W.roofAt(mx + nx * t, mz + nz * t) != null) open = false; if (open) return { mx, mz, nx, nz }; } } return null; };"
 AIMSHOTS = (
-    scene("a1-sight-web", AIM_PRE + "const w = wallSetup(); window.__w = w; W.teleport(w.mx + w.nx * 16, w.mz + w.nz * 16); G.stepSim(10); look(w.mx, w.mz, 7.5, -0.05); A.select('web'); A.setAim(true); G.stepSim(12); A.test.aimTick(); G.ui.hud.frame(1);", 2)
-    + scene("a2-web-pull", AIM_PRE + "A.test.aimTick(); A.useOff(true); G.stepSim(9); A.setAim(false); G.rt.slowmo = 30; G.rt.slowK = 0.02;", 0)
+    scene("a1-sight-web", AIM_PRE + "const w = wallSetup(); window.__w = w; W.teleport(w.mx + w.nx * 16, w.mz + w.nz * 16); G.stepSim(10); look(w.mx, w.mz, 7.5, -0.05); A.setAim(true); G.stepSim(12); A.test.aimTick(); G.ui.hud.frame(1);", 2)
+    + scene("a2-web-pull", AIM_PRE + "A.test.aimTick(); A.smart(true); G.stepSim(9); A.setAim(false); G.rt.slowmo = 30; G.rt.slowK = 0.02;", 0)
     + scene("a3-swing-360", AIM_PRE + "G.rt.slowmo = 0; W.tether = null; W.player.climb = null; const q = W.randomWalkSpot(0, 0, 40, 200, (x, z, sg) => sg.car && sg.w >= 9) || W.nearestWalk(0, 0, 200); W.teleport(q.x, q.z, q.yaw); G.stepSim(30); s.owned.w_tether = 1; G.wearShop('w_tether'); G.stepSim(60); W.cam.pitch = 0.6; W.cam.dist = W.cam.cur = 9; G.stepSim(3); G.attack(); G.rt.slowmo = 30; G.rt.slowK = 0.01;", 0)
     + scene("a4-rainbow-guide", AIM_PRE + "G.rt.slowmo = 0; G.stepSim(30); const fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face); const m = F.spawnMonster('brute', p.x + fx * 34, p.z + fz * 34, { event: 300 }); m.aggro = 0; A.test.guideCd = 0; W.cam.pitch = 0.55; W.cam.dist = W.cam.cur = 11; G.stepSim(26); G.rt.slowmo = 30; G.rt.slowK = 0.03;", 0)
     + scene("a5-dex", AIM_PRE + "G.rt.slowmo = 0; const ids = CFT_DATA.CHAOS.CRITTERS.slice(0, 5).map(c => c.id).concat([CFT_DATA.CHAOS.BRAINROT[0].id]); s.chaos.dex = {}; ids.forEach((id, i) => s.chaos.dex[id] = i + 1); G.ui.phone('dex');", 2)
@@ -508,8 +511,8 @@ FIGHTSHOTS = (
     + scene("n7-crowd", FIGHT_PRE + "['pothole', 'jelly', 'meter', 'hermit', 'squeeze', 'cone', 'rat'].forEach((k, i) => { const m = F.spawnMonster(k, p.x + fx * 6 + i * 0.1, p.z + fz * 6, { hp: 9999 }); m.aggro = 999; m.mcd = 99; }); G.stepSim(150); hold();", 0)
     + scene("f8-side-jump", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(Math.cos(yw), -Math.sin(yw), 1, false); G.stepSim(7); W.cam.yaw = yw; hold();", 0)
     + scene("f9-low-roll", FIGHT_PRE + "W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 5; W.cam.yaw = yw; W.dodge(-Math.cos(yw), Math.sin(yw), -1, true); G.stepSim(6); W.cam.yaw = yw; hold();", 0)
-    + scene("g1-wheel", FIGHT_PRE + "W.cam.pitch = 0.2; for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_pan', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.setAim(false); A.wheel(true); const it = A.wheelTest.items().find(i => i.kind === 'gun'); W.lookHook(it.x, it.y);", 0)
-    + scene("g2-focus", FIGHT_PRE + "A.wheel(false, true); W.cam.pitch = 0.08; A.select('web'); at('slime', 7, 'hop', 10); A.setAim(true); G.stepSim(5); hold();", 0)
+    + scene("g1-wheel", FIGHT_PRE + "W.cam.pitch = 0.2; for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_pan', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.setAim(false); A.select('gun', true); A.showPick(true);", 0)
+    + scene("g2-focus", FIGHT_PRE + "W.cam.pitch = 0.08; at('slime', 7, 'hop', 10); A.setAim(true); G.stepSim(5); hold();", 0)
     + scene("h1-quiet-minute", FIGHT_PRE + "A.setAim(false); clr(); delete window.CFT_TEST.moves; const h = G.homeSpot(); W.teleport(h.x, h.z); W.cam.pitch = 0.12; s.camp.intro = 'todo'; s.camp.left = 180; G.camp.startIntro(); G.stepSim(60);", 0, 1500)
     + scene("h2-it-comes", "W.cam.pitch = -0.05; for (let i = 0; i < 1300 && G.save.camp.calm > 9; i++) G.stepSim(1); const h = G.camp.hurricaneAt(); if (h) { W.cam.yaw = Math.atan2(-(h.x - p.x), -(h.z - p.z)); } G.stepSim(1);", 0, 900)
     + scene("h3-hurricane", "window.CFT_TEST.calm = false; window.CFT_TEST.moves = true; for (let i = 0; i < 900 && G.save.camp.left > 171; i++) G.stepSim(1); const h = G.camp.hurricaneAt(); if (h) { W.cam.yaw = Math.atan2(-(h.x - p.x), -(h.z - p.z)); } W.cam.pitch = 0.1; G.stepSim(1);", 0, 900)
@@ -532,8 +535,8 @@ CAPESHOTS = (
     + scene("b2-built-glide", CAPE_PRE + "W.setLook(Object.assign({}, G.playerLook(), { model: null })); const mo = W.modelsOn; W.modelsOn = () => false; W.setLook(Object.assign({}, G.playerLook(), { model: null })); W.modelsOn = mo; fly(34);", 0)
     + scene("c1-minimap", CAPE_PRE + "W.input.hold = false; G.rt.slowmo = 0; W.teleport(fs.x, fs.z, fs.yaw); G.stepSim(30);", 0, 900)
     + scene("c2-bigmap", "G.rt.slowmo = 0; G.ui.closeAll(); G.ui.fullMap();", 1, 900)
-    + scene("d1-wheel", CAPE_PRE + "W.input.hold = false; G.ui.closeAll(); W.teleport(fs.x, fs.z, fs.yaw); for (const k of ['w_straw', 'w_balloon', 'w_confetti', 'w_boomerang', 'w_whoopee', 'w_tshirt', 'w_mustard', 'w_potato', 'w_gnome', 'w_chickenl']) s.owned[k] = true; G.stepSim(3); A.setAim(false); A.wheel(true); const it = A.wheelTest.items().find(i => i.id === 'w_potato'); W.lookHook(it.x, it.y);", 0)
-    + scene("d2-straight", CAPE_PRE + "A.wheel(false, true); W.input.hold = false; A.select('gun'); A.pickGun('w_mustard'); W.cam.pitch = 0.05; A.setAim(true); G.stepSim(8); hold();", 0)
+    + scene("d1-wheel", CAPE_PRE + "W.input.hold = false; G.ui.closeAll(); W.teleport(fs.x, fs.z, fs.yaw); for (const k of ['w_straw', 'w_balloon', 'w_confetti', 'w_boomerang', 'w_whoopee', 'w_tshirt', 'w_mustard', 'w_potato', 'w_gnome', 'w_chickenl']) s.owned[k] = true; G.stepSim(3); A.setAim(false); A.choose('gun', 'w_potato'); A.showPick(true);", 0)
+    + scene("d2-straight", CAPE_PRE + "W.input.hold = false; A.select('gun'); A.pickGun('w_mustard'); W.cam.pitch = 0.05; A.setAim(true); G.stepSim(8); hold();", 0)
     + scene("d3-lob", CAPE_PRE + "W.input.hold = false; A.pickGun('w_potato'); W.cam.pitch = 0.16; A.setAim(true); G.stepSim(8); hold();", 0)
     + scene("d4-spread", CAPE_PRE + "W.input.hold = false; A.pickGun('w_confetti'); W.cam.pitch = 0.12; A.setAim(true); G.stepSim(8); hold();", 0)
     + scene("d5-returns", CAPE_PRE + "W.input.hold = false; A.pickGun('w_boomerang'); W.cam.pitch = 0.12; A.setAim(true); G.stepSim(8); hold();", 0)
@@ -598,12 +601,12 @@ SHOTSIZES = [(s + (1,))[:3] for s in _only] or [(1366, 768, 1), (1920, 1080, 1),
 
 def scale_scenes(size):
     n = "%dx%d-" % size[:2]
-    ui = lambda name, js, wait=900: [{"eval": "(() => { const G = window.__cft, W = G.W, U = G.ui, s = G.save, A = G.aim; window.CFT_TEST = { calm: true }; if (A) A.wheel(false, true); if (G.cine && G.cine.on && G.cine.on()) G.cine.skip(); U.closeAll(); U.clearBanners(); G.rt.busy = false; " + js + " return 'ok'; })()"}, {"wait": wait}, {"shot": n + name}]
+    ui = lambda name, js, wait=900: [{"eval": "(() => { const G = window.__cft, W = G.W, U = G.ui, s = G.save, A = G.aim; window.CFT_TEST = { calm: true }; if (G.cine && G.cine.on && G.cine.on()) G.cine.skip(); U.closeAll(); U.clearBanners(); G.rt.busy = false; " + js + " return 'ok'; })()"}, {"wait": wait}, {"shot": n + name}]
     return (sized(*size) + ui("a-hud", "s.clock = 14; U.feed('🥯', 'Bagel eaten'); U.toast('Made the city a little lighter.');")
             + ui("b-phone", "U.phone();") + ui("c-settings", "U.phone('settings'); const b = document.querySelector('[data-pbody]'); b.scrollTop = 420;")
             + ui("d-choice", "U.choose({ who: 'max', text: 'So, are you in?', opts: [{ t: '✅ Let us do it', v: 1 }, { t: 'Maybe later', v: 2 }, { t: '👋 Bye', v: 3 }] });")
             + ui("e-wardrobe", "U.wardrobe('hat');", 1600) + ui("f-map", "U.fullMap();", 1500)
-            + ui("g-wheel", "for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_mustard', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.wheel(true);", 400)
+            + ui("g-wheel", "for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_mustard', 'w_tshirt']) if (CFT_DATA.ITEMS[k]) s.owned[k] = true; A.select('gun', true); A.showPick(true);", 400)
             + ui("h-level", "U.banner('⭐ Level 12!', 'You feel taller. +1 talent point.', 'level'); G.hero.word('UNREAL!', 'violet', 'Combo of nine', true);", 450)
             + ui("i-graphics", "U.gfxPanel();"))
 
@@ -616,6 +619,19 @@ SCALESHOTS += START[1:]
 for _s in SHOTSIZES:
     SCALESHOTS += scale_scenes(_s)
 
+
+# --lifeshots: the five needs (cft-life.js) and the picker
+LIFE_PRE = ("const A = G.aim, L = G.life, D = CFT_DATA, ST = D.LIFE.STAGES; window.CFT_TEST = { calm: true, campaign: true, noVoice: true }; G.ui.closeAll(); G.ui.clearBanners(); G.rt.busy = false; if (G.cine && G.cine.on && G.cine.on()) G.cine.skip(); s.camp.intro = 'done'; s.camp.veteran = false;"
+            "const upTo = (stage, n) => { for (const id in s.m) delete s.m[id]; for (const q of ST) for (const id of (q.id < stage ? q.spine : q.id === stage ? q.spine.slice(0, n) : [])) s.m[id] = { s: 'done', done: 1 }; s.life = { n: stage, start: {}, low: {}, end: {} }; for (let i = 1; i <= stage; i++) { s.life.start[i] = 1; if (i < stage || n > 2) s.life.low[i] = 1; if (i < stage) s.life.end[i] = 1; } G.refreshAvailability(); L.calc(); };"
+            "const spot = () => { const q = window.__lq = window.__lq || W.randomWalkSpot(0, 0, 40, 220, (x, z, sg) => sg.car && sg.w >= 9) || W.nearestWalk(0, 0, 200); W.teleport(q.x, q.z, q.yaw); W.cam.pitch = 0.18; W.cam.dist = W.cam.cur = 8; }; for (const k of ['w_straw', 'w_balloon', 'w_potato', 'w_mustard', 'w_tshirt', 'w_pan', 'w_chicken']) if (D.ITEMS[k]) s.owned[k] = true; s.camp.ammo = 40; s.camp.elem = 9;")
+_ls = lambda tag: (
+    scene(tag + "1-calm", LIFE_PRE + "upTo(2, 0); spot(); s.clock = 11; for (let i = 0; i < 90; i++) { G.stepSim(4); L.tick(0.13, false); } G.ui.hud.frame(1);", 2, 900)
+    + scene(tag + "2-picker", "G.aim.select('gun', true); G.aim.showPick(true);", 0, 500) + scene(tag + "3-picker-elem", "G.aim.select('elem', true); G.aim.showPick(true);", 0, 500)
+    + scene(tag + "4-loud", LIFE_PRE + "upTo(4, 99); s.m[ST[3].spine[ST[3].spine.length - 1]] = undefined; delete s.m[ST[3].spine[ST[3].spine.length - 1]]; L.calc(); spot(); s.clock = 21; for (let i = 0; i < 90; i++) { G.stepSim(4); L.tick(0.13, false); } G.ui.hud.frame(1);", 2, 900)
+    + scene(tag + "5-page", LIFE_PRE + "upTo(4, 9); G.ui.phone('camp');", 0, 900) + scene(tag + "6-page-down", LIFE_PRE + "upTo(4, 9); G.ui.phone('camp'); const b = document.querySelector('[data-pbody]'); b.scrollTop = b.clientHeight * 0.9;", 0, 400)
+    + scene(tag + "7-card-start", LIFE_PRE + "upTo(3, 0); L.test.card(ST[2], 'start');", 0, 1500) + scene(tag + "8-card-end", LIFE_PRE + "L.test.card(ST[2], 'end');", 0, 1500)
+    + scene(tag + "9-healed", LIFE_PRE + "upTo(6, 99); s.counters.sat_with = 1; L.calc(); spot(); s.clock = 11; for (let i = 0; i < 90; i++) { G.stepSim(4); L.tick(0.13, false); } G.ui.hud.frame(1);", 2, 900))
+LIFESHOTS = _ls("d") + sized(390, 844) + _ls("m")
 
 SUB_ON = "(() => { const s = document.querySelector('[data-csub]'); return s && !s.hidden; })()"
 for _s in SHOTSIZES:
@@ -720,6 +736,8 @@ elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
     if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
         steps += [{"cpu": float(__import__("os").environ["CFT_CPU"])}, {"eval": evalfile}]
+elif "--lifeshots" in flags:
+    steps = START + LIFESHOTS
 elif "--campshots" in flags:
     steps = START + CAMPSHOTS
 elif "--aimshots" in flags:
@@ -809,6 +827,8 @@ else:
         steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
     elif "--foes" in flags:
         steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
+    elif "--life" in flags:
+        steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
     elif "--wacky" in flags:
         steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
     elif "--aim" in flags:
@@ -833,6 +853,8 @@ else:
         steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
     elif "--balance" in flags:
         steps += script("balancetest.js", "__balDone", "__balOut", 600000)
+    elif "--game" in flags:   # only gametest.js, the first part of the whole run
+        steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
     elif "--color" in flags:
         steps += script("colortest.js", "__colDone", "__colOut", 600000)
     elif "--house" in flags:
@@ -856,6 +878,7 @@ else:
             steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
             steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
+            steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
             steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
             steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
@@ -885,13 +908,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

@@ -165,13 +165,14 @@ after.png.
 | `--fun` | `funtest.js` (`__funDone` / `__funOut`) | made-up shops + signs, traffic lights, street furniture, crowds, speed + double jump, monsters + weapons, jokes, flirting, sweethearts, street folk + the crown, pranks + chases, rival shopkeepers, peels, trampolines, street events, new missions, phone app |
 | `--combat` | `combattest.js` (`__cmbDone` / `__cmbOut`) | 15 monster types, levels, champions, health/armour, healing, foe bar, blacking out, metro guardians, loot gear on you |
 | `--rpg` | `rpgtest.js` (`__rpgDone` / `__rpgOut`) | loot + rarity, charms, pity timer, talents, rested XP, discovery + chests, reputation, achievements + titles, rares, reward choices |
-| `--hero` | `herotest.js` (`__heroDone` / `__heroOut`) | walking speed, wind-up/block/parry/dodge, smashing, borrowed cars, outposts, hype + swagger, mission blips, shields, mystery missions |
+| `--hero` | `herotest.js` (`__heroDone` / `__heroOut`) | walking speed, wind-up, dodge, open, praise for what you did, smashing, borrowed cars, outposts, hype + swagger, mission blips, shields, mystery missions |
 | `--goals` | `goaltest.js` (`__goalDone` / `__goalOut`) | every mission step with a place has a goal, books and mission things come back, timed jobs, the followed goal stays; `CFT_START="45.0536,-72.8358"` = a small village. Not in the full run |
 | `--boro` | `borotest.js` (`__boroDone` / `__boroOut`) | borough names from the zoom-11 tile, looks, HUD chip, banners, discovery |
 | `--chaos` | `chaostest.js` (`__chaosDone` / `__chaosOut`) | decor, mayhem meter, ranged weapons + figments, jetpack/glide, fart button, the Dex, toys, chaos events, hit-stop, Chaos app |
 | `--camp` | `camptest.js` (`__campDone` / `__campOut`) | HUD + map size, crazy list + mission cap, the immortal opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world |
+| `--life` | `lifetest.js` (`__lifeDone` / `__lifeOut`) | the five needs: stages, what is out when, cards and quiet talks, calling somebody, the last night, the healed city |
 | `--wild` | `wildtest.js` (`__wildDone` / `__wildOut`) | four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, antennas |
-| `--aim` | `aimtest.js` (`__aimDone` / `__aimOut`) | right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, Dex gallery |
+| `--aim` | `aimtest.js` (`__aimDone` / `__aimOut`) | scroll choice and the picker, the smart middle click, focus, chain swings, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, Dex gallery |
 | `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
 | `--fightcost` | `fightcost.js` (`window.__fightcost(o)`) | no tests, numbers: % of health the same champion and ordinary packs cost a masher, a dodger and somebody standing still (movestest.js checks three of them) |
 | `--wreck` | `wrecktest.js` (`__wreckDone` / `__wreckOut`) | the six ways a building goes, cracks from bonks, cars and stomps, a tower taking a neighbour, kicking and bouncing on pieces |
@@ -201,7 +202,7 @@ Screenshot flags (no checks; exit code 1 only if a step failed). Pictures land i
 | `--models` | `m1-faces`, `m2-silly`, `m3-cars`, `m4-big-and-silly`, `m5-trees`, `m6-animals`, `m7-street` |
 | `--long` | `l1-character`, `l2-talents`, `l3-reputation`, `l4-achievements`, `l5-legendary`, `l6-rare`, `l7-levelup` |
 | `--monsters` | `c1-lineup`, `c2-guardian`, `c3-fight`, `c4-gear`, `c5-character` |
-| `--heroshots` | `h1-street`, `h2-parry`, `h3-hype`, `h4-outpost`, `h5-wreck`, `h6-blips`, `h7-night`, `h8-phone` |
+| `--heroshots` | `h1-street`, `h2-dodge`, `h3-hype`, `h4-outpost`, `h5-wreck`, `h6-blips`, `h7-night`, `h8-phone` |
 | `--ground` | `g1-pavement`, `g2-road-above`, `g3-lawn`, `g4-plaza`, `g5-wood-sand`, `g6-overview`, `g7-dusk`, `g8-street-name`, `g9-house-numbers` |
 | `--gfx` | `g1-street`, `g2-facade`, `g3-facade-angle`, `g4-roofs`, `g5-cars`, `g6-you`, `g7-dusk`, `g8-night`, `g9-figments` (set `CFT_QS="&nopost=1"` to compare without post-processing) |
 | `--chaosshots` | `c1-street` … `c9-night` (street, park, dex, toys, sky, jetpack, fight, phone, night) |

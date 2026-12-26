@@ -146,9 +146,9 @@ detail near you, lighter stand-ins further away.
 - **Figments that arrive one by one** (2026-12-25): three kinds at level 1, a new one every few levels, all 25 at level 200. Each new
   one introduces itself with its weakness; every neighbourhood has its own crew each day. Once you know a figment it also comes in
   four sizes (Pocket to Colossal) and ten colours, each with one trait (Spicy hates water, Golden is full of coins). Phone: Figments.
-- **Everyone loves you:** passers-by compliment you and flirt (PG) out loud, by name; their lines also slide across the
-  screen. Big hype words for streaks (DOUBLE BONK! → GODLIKE!), combos, parries, smashes, missions and level-ups; people
-  cheer after fights; fans run over for selfies; admirers bring gifts (gear). Settings → Compliments and hype: Max / Some / Off.
+- **People notice what you do:** their praise names the thing you did right ("you waited for the miss"), and gets warmer from
+  chapter to chapter. Big hype words for streaks, combos, dodges and level-ups; later on fans run over for selfies and
+  admirers bring gifts. Settings → Compliments and hype: Max / Some / Off.
 - **✨ Swagger:** a meter that fills from all of that. Full = **MAIN CHARACTER MODE** for 25 s: faster, stronger, a golden
   glow, the whole street stares and cheers.
 - **Tom Hearton's and groceries (Far Cry outposts):** every Tim Hortons on the map is shown as **Tom Hearton's** (and made-up
@@ -165,8 +165,10 @@ detail near you, lighter stand-ins further away.
 - **GTA mission letters:** everyone with a mission has a light pillar and a big letter (M for Max, B for Bouchard...) over
   them, on the minimap (stuck to the edge with an arrow when far) and as on-screen pointers with the distance. The Quests page
   only names missions that are one step away; the rest are "???" until you get there.
-- **Shields:** a new off-hand gear slot (trash-can lid, pizza box, frying pan, umbrella, skateboard deck, cafeteria tray),
-  worn on your arm and raised when you block: a stronger block and an easier parry.
+- **Dodge first:** a figment on its guard is tough. Dodge its strike and it is wide open for a few seconds; a perfect dodge opens
+  the whole pack. MEGA figments go soft after a dodge too, and things you throw or shoot do a bit more to them.
+- **One choice, one smart hand:** scroll through everything you own (close, distance, elements, powers). The middle button
+  knows what you mean: a wall is a web (let go and you fly on to the next), a fire is the extinguisher.
 - **High-end look:** pavements with kerbs, edge lines on big roads, cornices and shopfront ledges, walls that darken towards
   the street, crisper windows with plants and rails, leafy trees, detailed cars (bumpers, lights, mirrors, hubcaps), lamp
   halos at night, a fill light, sharper shadows, a soft vignette and colour grade (high graphics; low keeps the light version).
@@ -192,7 +194,7 @@ detail near you, lighter stand-ins further away.
 
 **The wardrobe (2026-11-17):** phone → 👕 Wardrobe, or I. Your character turns to face you with nine slots around them (head,
 face & ears, body, back, feet on the left; main hand, free hand, wrist, pocket on the right) and three charms below. **Every slot
-holds one thing**, from a shop or from loot, so you choose: snapback, bike helmet or a loot beanie; a shield (better blocks)
+holds one thing**, from a shop or from loot, so you choose: snapback, bike helmet or a loot beanie; an umbrella (easier dodges)
 or a camera (smarter, cooler); sneakers for speed or loot boots for armour. Tap a slot to see everything that fits it, with
 green/red numbers for what a swap changes; a pink number on a slot means a choice is waiting. Spare loot (wear, sell, sell
 junk) is one tap away. New shop pieces: snapback cap and sunglasses (clothes shops), fitness band (tech shops). Old saves move
@@ -244,10 +246,10 @@ extinguishers, water and lightning powers".
   was all a fever dream. Nothing from it is kept (no gear, loot, stickers, achievements or XP) except one thing that followed you home (three to choose from, better ones for a wilder dream): you start at level 1 with $0
   on a calm morning, and Max has one mission.
 - **Missions, a few at a time:** one mission on the map at first, three after it, and never more than five (open + active).
-- **The crazy list:** the world starts calm. Every story or side mission you finish switches on the next crazy thing, in
-  order: animal neighbours, street toys, meme chatter, things in the sky, night figments, street events, fires, occupied
-  outposts, daytime figments, shooters and flyers, street brainrot, named rares, lightning storms, reality glitches, MEGA
-  figments. A banner says what just changed; phone → 🌀 Campaign shows the list. Games started before this update keep their whole crazy world (and skip the opening).
+- **Five needs:** get by, a home, work, people, yourself. Each chapter starts calm; the further you get, the louder it is: more
+  figments, stranger things, less colour. Finish it and the city is quiet again. Nobody else ever mentions the figments.
+  On a bad day you can call somebody (phone → 🌀 Campaign). There is an ending, and it is a quiet one. Games started before
+  the campaign keep their whole crazy world.
 - **Secrets:** the game reads every block's building outlines and finds the tightest gaps between buildings (1-4 m wide,
   walled in on most sides, away from the street, but leading out to open ground so you can walk in). The best one or two per
   block hide a little crate with a ✨: coins, gear, ammo, powers, a sticker or XP, and always a note someone left there.
@@ -311,12 +313,11 @@ extinguishers, water and lightning powers".
 - **Street School:** three short missions from Max teach dodging, the wheel and reading the floor.
 - **Right mouse = a sight.** Hold it: the camera slides over your shoulder, a crosshair appears and you face where it points.
   Left click uses the slot you chose with **1–4** (💧 water, 🌩️ lightning, 🧯 extinguisher (hold), 🕸️ web), aimed exactly at
-  the crosshair; let go of the right button and left click bonks again. Blocking is **G** / the 🛡️ button only. Ranged
+  the crosshair; let go of the right button and left click bonks again. **G** / 💨 is a dodge. Ranged
   weapons (F) also fire at the crosshair while you aim. On touch, a hotbar button chooses and uses its slot.
-- **The web shooter** 🕸️ (slot 4): the strand sticks to a wall (the sight turns green within 42 m) and reels you in; you cling
-  to the wall (push forward to climb, Space jumps off) or flip onto the roof if it caught near the top; Space or letting go of
-  the right button cuts the web (you keep your speed). Anything
-  but a wall = "NO WALL!". A figment under the sight gets webbed (stuck for 2 s).
+- **The web shooter** 🕸️ (middle button or R at a wall): the strand sticks within 42 m and reels you in; you cling to the wall
+  (push forward to climb, Space jumps off) or flip onto the roof if it caught near the top. Let go of the button and the web
+  is gone at once: you keep your speed, so you can chain one swing after the next. A figment gets webbed (stuck for 2 s).
 - **Bonk weapons with very different reach,** drawn as a crescent on every swing (and a gold ring when you pick one up): a
   frying pan (1.8 m, heavy), selfie stick (4.6 m, narrow poke), garden rake (4 m, wide), giant yo-yo (6.2 m, one target),
   tetherball on a rope (4.8 m, all round you), and the old ones spread out (pillow wide and short, noodle long, plunger a poke).
@@ -404,14 +405,11 @@ extinguishers, water and lightning powers".
   a 3D drop, plus a grin, a crowned heart, a googly figment and a rainbow), always in full colour, even in a grey block.
 
 **Shooters, reach, footing, light and the balance wiki (2026-11-21):**
-- **Slot 5 = your shooter.** Every shooter you own (Spitball straw, water balloons, confetti cannon, banana boomerang,
-  T-shirt cannon, mustard sniper, potato cannon, gnome bazooka...) sits on a belt next to water, lightning, the
-  extinguisher and the web. Key **5** picks the slot, hold the **right mouse button** to aim, **left click** fires and
-  holding it keeps firing at the shooter's own rate. The **scroll wheel** switches shooters while you aim (or while slot 5
-  is chosen; otherwise, and with Ctrl, it still zooms). The shooter shows in your hand while you aim with it; your bonk
-  weapon stays in your hand the rest of the time. Older saves with a shooter in hand move it to the belt by themselves.
+- **Distance weapons** (🎯, key 2 or scroll): spitball straw, water balloons, confetti cannon, banana boomerang, T-shirt
+  cannon, mustard sniper, potato cannon, gnome bazooka... Left click fires at the dot, holding it keeps firing, the right
+  button aims exactly. Your close weapon stays with you. Ctrl + scroll zooms.
 - **Shooters lie around town**: 4 at a time, 60-300 m away, spinning on an orange beam with their name and an emoji on the
-  minimap. A new one goes straight into slot 5 with some ammo; one you already own = more ammo.
+  minimap. A new one joins your distance weapons with some ammo; one you already own = more ammo.
 - **See your bonk reach**: a gold arc on the ground in front of you, exactly as far and as wide as your weapon hits (the
   weapon's reach plus a figment's body), turning pink and pulsing when a figment is in reach. Settings: "Show how far my
   bonk reaches".
@@ -530,7 +528,7 @@ python -I tools/live/game_test.py --models DIR   # the 3D models up close: faces
 python -I tools/live/game_test.py --long DIR     # the Character / Reputation / Achievements apps, a Legendary drop, a rare monster
 python -I tools/live/game_test.py --monsters DIR # the 15 monster types, a metro guardian, a fight, loot gear on you
 python -I tools/live/game_test.py --color        # colour blocks, name plates, looking up, weapon numbers
-python -I tools/live/game_test.py --balance      # slot 5 shooters + wheel, shooters in town, the reach arc, weaknesses, balance values, feet, light
+python -I tools/live/game_test.py --balance      # distance weapons, shooters in town, the reach arc, weaknesses, balance values, feet, light
 git push origin master                           # the deploy: Anvil pulls master
 ```
 
@@ -550,6 +548,7 @@ theme/assets/cft-world.js     the 3D city: tile streaming, buildings, roads, tre
 theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named places (poi layer)
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
+theme/assets/cft-life.js      the five needs: chapters, how loud the figments get, calling somebody, the ending
 theme/assets/cft-story.js     the three villains: taken streets, the snail, scenes with decisions, endings (text in cft-story-data.js)
 theme/assets/cft-foes.js      which figments you meet: the level ladder, introductions, neighbourhood crews, colours and sizes
 theme/assets/cft-wiki.js      Admin > Balance: the wiki of characters and numbers, editable, live test + publish

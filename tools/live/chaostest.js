@@ -51,7 +51,7 @@ window.__chaosOut = []; window.__chaosDone = false;
 
     // ---------- the mayhem meter + aura
     C.bank(); const m0 = s.money, a0 = s.chaos.aura;
-    const mix = ['smash', 'ball', 'fart', 'launch', 'photo', 'pinata', 'bounce', 'parry', 'dodge', 'stunt', 'hoop', 'cushion'];
+    const mix = ['smash', 'ball', 'fart', 'launch', 'photo', 'pinata', 'bounce', 'color', 'dodge', 'stunt', 'hoop', 'cushion'];
     for (let i = 0; i < 12; i++) C.add(mix[i]);
     ok(C.mayhem().pts > 1800 && C.mayhem().rank[0] === 'S', 'twelve different kinds of chaos in a row: rank S (' + C.mayhem().pts + ' pts, rank ' + C.mayhem().rank + ')');
     { // style, not mashing (toxic round 2): the same move shrinks, variety climbs, a hit costs a rank
@@ -97,7 +97,7 @@ window.__chaosOut = []; window.__chaosDone = false;
     ok(m1.hp < h1 && m2.hp < h2, 'the mustard sniper pierces through two figments in a line');
     clear();
 
-    // ---------- ranged figments: their shots, a block, a perfect parry (RETURN TO SENDER)
+    // ---------- ranged figments: their shots, dodging through one (RETURN TO SENDER)
     s.fun.hp = F.maxHp(); delete s.equip.weapon; await ready(); openDir();
     f = fwd(); m = F.spawnMonster('tomato', pp.x + f.x * 11, pp.z + f.z * 11, { event: 600, lvl: 1 });
     ok(m.aggro > 17, 'a shooter notices you from further away (' + m.aggro + ' m)');
@@ -114,11 +114,10 @@ window.__chaosOut = []; window.__chaosDone = false;
     shot = fire();
     if (shot) {
       const rf0 = c('reflects'); hp0 = F.hp();
-      for (let i = 0; i < 90 && C.shots.includes(shot) && shot.owner === 'foe'; i++) { const d = Math.hypot(shot.obj.position.x - pp.x, shot.obj.position.z - pp.z); if (d < 4 && !F.blocking) { F.setBlock(true); F.blockStart = G.rt.t; } W.player.vel.set(0, 0, 0); sim(1); }
-      ok(c('reflects') === rf0 + 1 && shot.owner === 'you' && F.hp() === hp0, 'block right as a shot lands = PERFECT PARRY: it flies back at the spitter (no damage)');
+      for (let i = 0; i < 90 && C.shots.includes(shot) && shot.owner === 'foe'; i++) { const d = Math.hypot(shot.obj.position.x - pp.x, shot.obj.position.z - pp.z); if (d < 3.4 && !W.dodging()) W.dodge(shot.vx, shot.vz, 1, true); sim(1); }
+      ok(c('reflects') === rf0 + 1 && shot.owner === 'you' && F.hp() === hp0, 'dodge right through a shot = it flies back at the spitter (no damage)');
       const mh = m.hp; for (let i = 0; i < 60 && C.shots.includes(shot); i++) sim(1);
       ok(m.hp < mh, '...and bonks the one who threw it');
-      F.setBlock(false);
     } else ok(false, 'the spitter never fired');
     clear();
 

@@ -247,22 +247,27 @@ function mount(root, opts) {
     if (it.type === 'vehicle' && isFriend('dmitri')) p *= 0.9;
     return Math.round(p);
   };
+  // How fast you are. Everything you own and train adds up to `more`, but each bit adds less than the one before and it never passes
+  // D.TUNE.speed.cap (2026-12-26, the user: "they need to be progressively harder to get because the player gets a bit too fast at
+  // some point"). Short boosts come on top, up to `top`.
   function speedMul() {
-    let m = 1 + Math.min(0.4, stat('fit') * 0.01) + setBonus('speed');
-    const ride = save.equip.ride;
-    if (!ride) for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.speed) m += it.speed; }  // shoes, a fitness band
-    else if (isFriend('kai')) m += 0.05;
-    if (rt.spent && !ride) m *= 0.8;
+    const ride = save.equip.ride, SP = D.TUNE.speed;
+    let more = Math.min(0.4, stat('fit') * 0.01) + setBonus('speed') + (G.rpg ? G.rpg.bonus('speed') : 0);
+    if (!ride) for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.speed) more += it.speed; }  // shoes, a fitness band
+    else if (isFriend('kai')) more += 0.05;
+    let m = 1 + D.calc.speedMore(more);
     if (G.fun) m *= G.fun.speedMul();
-    if (G.rpg) m *= 1 + G.rpg.bonus('speed');
     if (G.hero) m *= G.hero.speedMul();  // main character mode
     if (G.chaos) m *= G.chaos.speedMul();  // lag spikes, gliding
+    if (!ride) m = Math.min(m, SP.top);
+    if (rt.spent && !ride) m *= 0.8;
     if (G.wild) m *= G.wild.speedMul();   // out of stamina: a slow walk
     if (G.moves) m *= G.moves.speedMul();   // goo puddles, a web round your feet
     if (G.wacky) m *= G.wacky.speedMul();   // house-sized legs
     if (G.story) m *= G.story.speedMul();   // still running from the snail
     return m;
   }
+  G.speedMul = speedMul;
   G.happyTarget = function () {
     const apt = D.APARTMENTS[save.apt.tier] || D.APARTMENTS[0];
     let furn = 0;
@@ -1202,7 +1207,8 @@ function mount(root, opts) {
     const outposts = kind => { const pl = G.hero && nearestOf('out', G.hero.occupied(kind), q => q.pin); return pl ? goalAt(pl.pin, pl.name, '😈') : null; };
     const ramp = mega => { if (!driving) return carGoal(); const c = G.stunt && nearestOf('ramp', G.stunt.courses.filter(q => !q.out && (!mega || q.kind === 'mega')), self); return c ? goalAt(c, 'a ramp', c.K.e) : null; };
     switch (k) {
-      case 'bonks': case 'blocks': case 'parries': case 'maincharacter': return anyFoe();
+      case 'bonks': case 'dodges': case 'perfectdodges': case 'opened': case 'maincharacter': return anyFoe();
+      case 'sat_with': return G.life ? G.life.goal() : null;
       case 'bonk_gull': return foe(m => m.kind === 'gull');
       case 'boss': return foe(m => m.def.boss);
       case 'shots': return Object.keys(save.owned).some(i => save.owned[i] && D.ITEMS[i] && D.ITEMS[i].weapon && /^(proj|shot)$/.test(D.ITEMS[i].weapon.ranged || '')) ? anyFoe() : shopGoal('toys');
@@ -1248,7 +1254,7 @@ function mount(root, opts) {
   const KEYS = /\b(W|A|S|D|E|F|G|Q|R|C|T|V|Shift|Space|Tab|mouse|click|press|\(\d\))\b/;
   G.hintText = function (t) {
     const m = /^(.*?)\s*\(phone: ([^)]*)\)(.*)$/.exec(t), th = U.canvas.parentElement.classList.contains('touch');
-    if (!m) return th ? t.replace(/ \((?:hold|press|tap) [A-Z](?: or [A-Z])*\)/g, '').replace(/ \(hold G \/ /, ' (hold ').replace('C (🔨 on a phone), look, click', '🔨, look, tap') : t.replace(/ \(🔨 on a phone\)/, '').replace(/ \(hold G \/ 🛡️\)/, ' (hold G)');
+    if (!m) return th ? t.replace(/ \((?:hold|press|tap) [A-Z](?: or [A-Z])*\)/g, '').replace('C (🔨 on a phone), look, click', '🔨, look, tap') : t.replace(/ \(🔨 on a phone\)/, '');
     if (!th) return m[1] + m[3];
     const i = m[1].indexOf(': '), a = m[1].slice(0, i), b = m[1].slice(i + 2);   // "Low roll: keys (phone: fingers)" or "keys: shoot 4 times (phone: fingers)"
     const what = i < 0 ? '' : KEYS.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
@@ -2028,7 +2034,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function wearShop(id) {
     const it = D.ITEMS[id];
     if (!it || it.type !== 'gear' || !owned(id)) return false;
-    if (G.aim && G.aim.isShooter(it.weapon)) return G.aim.pickGun(id);   // shooters live in slot 5, not in your hand
+    if (G.aim && G.aim.isShooter(it.weapon)) return G.aim.pickGun(id);   // shooters sit on their own belt, not in your hand
     if (G.rpg) G.rpg.unequip(it.slot, true);
     save.equip[it.slot] = id;
     if (it.slot !== 'weapon') W.setLook(playerLook());
@@ -2055,7 +2061,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const add = (k, v) => { if (v) f[k] = Math.round(((f[k] || 0) + v) * 100) / 100; };
     if (o.src === 'shop') {
       for (const k in it.stats || {}) add(k, it.stats[k]);
-      add('speed', (it.speed || 0) * 100); add('magnet', it.magnet);
+      add('speed', D.calc.speedMore(it.speed || 0) * 100); add('magnet', it.magnet);
       if (it.weapon) add('bonk', it.weapon.dmg);
     } else {
       for (const k in it.st || {}) add(k, it.st[k]);
@@ -2211,7 +2217,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (!b || b.till < 1) return;
     const amt = Math.floor(b.till);
     b.till -= amt; b.earned += amt;
-    addMoney(amt, 'from ' + b.name); G.sfx.cash();
+    addMoney(amt, 'from ' + b.name); G.sfx.cash(); if (G.hero) G.hero.did('biz');
   };
   function accrue(min) { // business + turf income for `min` game minutes
     for (const id of Object.keys(save.biz)) {
@@ -2622,6 +2628,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     await U.fade(() => { advanceClock(add); save.energy = G.maxEnergy(); addHappy(2); }, '😴 Zzz...');
     if (G.rpg) G.rpg.onSleep();
     if (G.fun) G.fun.heal(1e9);
+    if (G.life) G.life.woke();
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'sleep') await completeStep(id); }
   }
   G.sleep = sleep;
@@ -2681,7 +2688,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     return go && !a.win ? go : findNear() || go;   // missed: first of all back to the line. Won: only when nothing else is here
   }
   function findNear() {
-    const p = P();
+    const p = P(), sit = G.life && G.life.interaction(p);
+    if (sit) return sit;
     // mission steps with a target here
     for (const id of G.activeMissions()) {
       const step = curStep(id), ms = save.m[id];
@@ -2785,6 +2793,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
     let line = pick(D.CHATTER).replace('{place}', near ? near.name : 'the café on the corner');
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }
+    if (G.life && Math.random() < 0.6) line = (G.life.street() || line).replace('{name}', save.name);   // how they see you these days
     W.holdPed(ped, 3, Math.random() < 0.5 ? 'wave' : null);
     W.say(ped.obj, line, 3.2, true);
     addStat('charm', 0.05, true);
@@ -3063,7 +3072,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const running = W.player.running && !save.equip.ride;
       const E = D.TUNE.energy, full = G.maxEnergy(), you = W.player;
       save.energy = clamp(save.energy - (running ? E.run * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : E.idle) * dt, 0, full);
-      rt.restT = running || you.climb || you.dodge || W.blocking || (W.swinging && W.swinging()) ? 0 : (rt.restT || 0) + dt;   // a breather: the first part comes back by itself
+      rt.restT = running || you.climb || you.dodge || (W.swinging && W.swinging()) ? 0 : (rt.restT || 0) + dt;   // a breather: the first part comes back by itself
       if (rt.restT > E.wait && save.energy < full * E.upTo) save.energy = Math.min(full * E.upTo, save.energy + full * E.upTo / E.secs * dt);
       if (save.energy <= 0) rt.spent = true; else if (save.energy >= full * E.again) rt.spent = false;
       W.noRun = !!rt.spent && !save.equip.ride;
@@ -3094,6 +3103,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.foes) G.foes.tick(dt);
     if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
+    if (G.life) G.life.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.story) G.story.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
@@ -3238,6 +3248,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
+    if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
     if (window.CFTWreck && G.fun) G.wreck = window.CFTWreck.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // knocking buildings down, six ways (cft-wreck.js, 2026-12-24)
     if (window.CFTHouse && G.aim && G.wreck) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
@@ -3322,6 +3333,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (G.camp) G.camp.destroy();
       if (G.wild) G.wild.destroy();
       if (G.aim) G.aim.destroy();
+      if (G.life) { G.life.destroy(); G.life = null; }
       if (G.story) { G.story.destroy(); G.story = null; }
       if (G.color) G.color.destroy();
       if (G.stunt) G.stunt.destroy();

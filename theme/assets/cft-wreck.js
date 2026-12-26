@@ -223,7 +223,7 @@ function attach(G, api) {
     downs.push(rec);
     rec.actT = { jelly: 1.15, domino: 9, popcorn: 0.9, balloon: 1.1, stage: 0.7, jack: 1.0 }[style] || 0.8;
     draw(rec);
-    if (F.mine()) { api.bump('houses_down'); api.bump('wreck_' + style); }
+    if (F.mine()) { api.bump('houses_down'); if (G.life) G.life.wrecked(); api.bump('wreck_' + style); }
     const p = P(), near = Math.hypot(b.cx - p.x, b.cz - p.z);
     W.burst(b.cx, y0 + 1, b.cz, '💨', 7, { spread: Math.max(ob.w, ob.d) * 0.6, up: 2.5, size: 1.3, life: 1.2, grav: -1 });
     if (near < 90) { W.pop(b.cx, y0 + h + 1.5, b.cz, pick(TX.START[style]), TX.COL[style], clamp(near / 22, 1, 3)); if (near < 60) sfx(style === 'jelly' || style === 'balloon' ? 'squeak' : 'thump'); }
@@ -237,7 +237,7 @@ function attach(G, api) {
     const { b, style, y0, h, from } = rec;
     rec.phase = 'go'; rec.warp = null;
     const p = P(), near = Math.hypot(b.cx - p.x, b.cz - p.z);
-    if (near < 120) { W.shake(clamp(0.7 - near / 130, 0.05, 0.6)); sfx(style === 'balloon' ? 'whoosh' : style === 'popcorn' ? 'pop' : 'boom'); }
+    if (near < 120) { W.shake(near < 45 ? 0.6 * (1 - near / 45) : 0); sfx(style === 'balloon' ? 'whoosh' : style === 'popcorn' ? 'pop' : 'boom'); }
     for (const c of rec.chunks) {
       const ox = c.home.x - (style === 'jack' || style === 'jelly' ? b.cx : from.x), oz = c.home.z - (style === 'jack' || style === 'jelly' ? b.cz : from.z), ol = Math.hypot(ox, oz) || 1;
       c.w.set(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)); c.state = 'fly';
@@ -365,7 +365,7 @@ function attach(G, api) {
         const lift = c.ht > 0.85 && c.hmax > 1 ? Math.max(0, Math.sin((c.ht - 0.85) * 11)) * Math.exp(-(c.ht - 0.85) * 6) * 0.22 : 0;
         _v2.set(c.hd.z, 0, -c.hd.x); _q.setFromAxisAngle(_v2, f - lift);
         _v.set(0, c.home.y - c.pv.y, 0).applyQuaternion(_q); p.set(c.pv.x + _v.x, c.pv.y + _v.y + 0.25, c.pv.z + _v.z); m.quaternion.copy(_q).multiply(rec.ob.q);
-        if (!c.slam && k >= 1) { c.slam = true; W.burst(p.x, p.y + 0.3, p.z, '💨', 3, { spread: 3, up: 2, size: 1.3, life: 0.8 }); if (!rec.slam) { rec.slam = true; sfx('boom'); W.shake(0.3); }
+        if (!c.slam && k >= 1) { c.slam = true; W.burst(p.x, p.y + 0.3, p.z, '💨', 3, { spread: 3, up: 2, size: 1.3, life: 0.8 }); if (!rec.slam) { rec.slam = true; sfx('boom'); W.shakeAt(p.x, p.z, 0.3, 26); }
           if (c.hmax > 1) for (const f2 of F.monsters.slice()) if (!f2.dead && Math.hypot(f2.x - p.x, f2.z - p.z) < c.r + 1) F.hitMonster(f2, { dmg: T.wallDmg * D.calc.dmgMul(G.level()), type: 'stomp', knock: 3, stun: 1.5, word: 'WALLOPED!', puff: '💨' }, c.hd); }
         if (c.ht > 1.7) { c.state = 'rest'; c.q1 = m.quaternion.clone(); c.lie = 1; c.half = 0.25; c.stay = true; c.still = 0; }
         break;

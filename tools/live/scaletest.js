@@ -7,7 +7,7 @@ window.__scaleTest = (() => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const real = el => el.getBoundingClientRect(), inside = r => r.left > -2 && r.top > -2 && r.right < innerWidth + 2 && r.bottom < innerHeight + 2;
   const phone = () => innerWidth <= 1000 || innerHeight <= 560;
-  const quiet = () => { window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, norender: false }); if (G.aim) G.aim.wheel(false, true); U.closeAll(); U.clearBanners(); G.rt.busy = false; };
+  const quiet = () => { window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, norender: false }); U.closeAll(); U.clearBanners(); G.rt.busy = false; };
 
   T.layout = list(async ok => {
     quiet();
@@ -33,10 +33,7 @@ window.__scaleTest = (() => {
       if (n === 'phone' && r) ok(phone() || r.height / innerHeight > 0.6, 'the phone is ' + (r.height / innerHeight * 100).toFixed(0) + '% of the height');
       quiet();
     }
-    if (G.aim && G.aim.wheel(true)) {
-      const it = [...document.querySelectorAll('.cft-wh-i')].map(real), c0 = real($('.cft-wheel'));
-      ok(it.length && it.every(inside) && Math.abs(c0.left + c0.width / 2 - innerWidth / 2) < 3, 'the wheel is centred and its ' + it.length + ' choices are inside'); G.aim.wheel(false, true);
-    }
+    if (G.aim) { G.aim.select('elem', true); G.aim.showPick(true); const pk = real($('[data-hbpick]')), it = [...document.querySelectorAll('.cft-pk-row button')].map(real); ok(inside(pk) && it.length >= 4 && it.every(q => inside(q) && q.width >= 44), 'the picker is whole, its ' + it.length + ' icons are big enough (' + Math.round(it[0].width) + ' px)'); $('[data-hbpick]').hidden = true; }
     // a pointer over something in the city: where three.js draws the point, computed without W.project
     const P = W.player.pos, f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) }, g = { x: P.x + f.x * 60, z: P.z + f.z * 60 }, ll = G.ll(g.x, g.z), track = s.track;
     s.track = null; G.marks().nav = null; W.cam.pitch = 0.05; G.rt.pinGoal = { lat: ll.lat, lon: ll.lon, name: 'Test' }; G.rt.goal = G.currentGoal(); G.stepSim(3); W.render(); G.hero.test.updatePointers();

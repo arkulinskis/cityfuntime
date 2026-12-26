@@ -124,21 +124,12 @@ window.__movesOut = []; window.__movesDone = false;
       ok(r.res['champs smart'].lost < 12, 'dodging well costs almost none (' + r.res['champs smart'].lost.toFixed(0) + '%)'); ok(r.res['ordinary mash'].lost < 30, 'an ordinary pack stays easy (' + r.res['ordinary mash'].lost.toFixed(0) + '%)'); }
     clear();
 
-    // ---------- the wheel and both hands
-    back(); s.owned.w_straw = true; s.owned.w_balloon = true; s.camp.ammo = 50; s.camp.elem = 9; A.test.st(); A.pickGun('w_straw', true); A.select('ice');
-    const el = document.querySelector('.cft-wheel');
-    mouse('mousedown', 1); ok(A.wheeling() && !el.hidden && el.querySelectorAll('.cft-wh-arrow').length === 2, 'holding the middle button opens the wheel with two arrows');
-    const items = A.wheelTest.items();
-    ok(items.filter(i => i.side === 'L').length >= 8 && items.filter(i => i.side === 'R' && i.kind === 'gun').length >= 2 && items.every(i => i.side === (i.x < 0 ? 'L' : 'R')), 'elements and tools on the left (' + items.filter(i => i.side === 'L').length + '), weapons on the right (' + items.filter(i => i.side === 'R').length + ')');
-    const near = items.every(i => items.every(j => i === j || Math.hypot(i.x - j.x, i.y - j.y) > 40)); ok(near, 'nothing on the wheel overlaps');
-    const yaw = W.cam.yaw, bal = items.find(i => i.id === 'w_balloon'), wp = c('wheelpicks'); W.lookHook(bal.x, bal.y); ok(W.cam.yaw === yaw && A.wheelTest.on() === bal, 'dragging moves the wheel, not the camera');
-    mouse('mouseup', 1); ok(!A.wheeling() && el.hidden && A.gun() === 'w_balloon' && A.off() === 'ice' && c('wheelpicks') === wp + 1, 'letting go takes the weapon and leaves the element alone');
-    key('keydown', 'KeyR'); const web = A.wheelTest.items().find(i => i.id === 'web'); W.lookHook(web.x, web.y); key('keyup', 'KeyR'); ok(A.off() === 'web' && A.gun() === 'w_balloon', 'R does the same: the web on the left, the balloons stay');
-    mouse('mousedown', 1); mouse('mouseup', 1); ok(A.off() === 'web', 'letting go in the middle changes nothing');
-    A.select('ice'); sim(20); mouse('mousedown', 2); sim(3); const am = s.camp.ammo, es = s.camp.elem, sh = c('shots');
-    window.CFT_TEST.ammo = true; mouse('mousedown', 0); sim(2); mouse('mouseup', 0); mouse('mousedown', 1); sim(2); mouse('mouseup', 1);
-    ok(A.on() && c('shots') > sh && s.camp.elem === es - 1 && !A.wheeling(), 'focusing: left fires the shooter (' + (c('shots') - sh) + '), middle uses the element (' + es + ' -> ' + s.camp.elem + '), no wheel'); void am;
-    mouse('mouseup', 2); ok(!A.on(), 'and letting go of the right button ends it');
+    // ---------- one choice, one smart hand (cft-aim.js; more in aimtest.js)
+    back(); s.owned.w_straw = true; s.owned.w_balloon = true; s.camp.ammo = 50; s.camp.elem = 9; A.test.st(); A.choose('gun', 'w_straw');
+    A.choose('elem', 'ice'); sim(20); mouse('mousedown', 2); sim(3); const es = s.camp.elem, sh = c('shots');
+    window.CFT_TEST.ammo = true; mouse('mousedown', 0); sim(2); mouse('mouseup', 0); ok(A.focus() && s.camp.elem === es - 1, 'focusing: left uses the element you chose (' + es + ' -> ' + s.camp.elem + ')');
+    A.choose('gun', 'w_straw'); mouse('mousedown', 0); sim(4); mouse('mouseup', 0); ok(c('shots') > sh, 'and the shooter once you scrolled to it (' + (c('shots') - sh) + ')');
+    mouse('mouseup', 2); ok(!A.on(), 'and letting go of the right button ends it'); A.select('hand', true);
 
     // ---------- XP, givers
     ok(Math.abs(G.xpMul() / (G.xpMul() / D.TUNE.player.xpGain) - 0.5) < 1e-9, 'XP comes in at half speed'); info('xpMul ' + G.xpMul().toFixed(3));

@@ -254,7 +254,7 @@ function director(G, U, shell) {
   };
 
   // ---- comic words in the world. gate: may this one appear? list = the words flying now (cft-world fx entries)
-  const said = new Map(), MUST = /⚠️|DODGE!|STOMP|RED LIGHT|PARRY|GUARD BREAK|WEAK SPOT|RELOADED|AMMO|SHOOTER|NO WALL/;
+  const said = new Map(), MUST = /⚠️|DODGE!|STOMP|RED LIGHT|WEAK SPOT|RELOADED|AMMO|SHOOTER|NO WALL/;
   let side = 1;
   function gate(list, x, y, z, text) {
     const t = now(), p = G.W.player.pos, near = Math.hypot(x - p.x, z - p.z) < T.near, num = /^[-+]?\d+$/.test(text), must = MUST.test(text);
@@ -382,15 +382,14 @@ function create(G, root) {
         <button class="cft-act" data-act type="button" hidden><kbd>E</kbd><span data-acttext></span></button>
         <div class="cft-hbpick" data-hbpick hidden></div>
         <div class="cft-hotbar" data-hotbar>
-          <button type="button" class="cft-hb main" data-bonk title="Attack (F, or click with the mouse captured)" aria-label="Attack"><span data-bonkicon>🖐️</span><em data-ammo></em><kbd>F</kbd></button>
-          <button type="button" class="cft-hb elem" data-pw="elem" title="Elemental attacks (1): 💧 🌩️ ❄️ 🔥 🪨 👻 · press 1 again or scroll while aiming to switch · one 🔮 token each" aria-label="Elemental attacks"><span data-pwicon="elem">💧</span><em data-pwn="elem"></em><kbd>1</kbd></button>
-          <button type="button" class="cft-hb gun empty" data-pw="gun" title="Distance weapons (2): none yet. Find one around town (🎯 on the map)" aria-label="Distance weapons"><span data-gunicon>🎯</span><em data-pwn="gun"></em><kbd>2</kbd></button>
-          <button type="button" class="cft-hb tool" data-pw="tool" title="Useful tools (3): 🧯 extinguisher, 🕸️ web grapple · press 3 again or scroll while aiming to switch" aria-label="Useful tools"><span data-pwicon="tool">🧯</span><em data-pwn="tool"></em><kbd>3</kbd></button>
+          <button type="button" class="cft-hb pick" data-pickopen title="Choose a weapon, element or power (scroll, or 1 to 4)" aria-label="Choose a weapon, element or power"><span>⇄</span></button>
+          <button type="button" class="cft-hb main" data-bonk title="Attack (left click)" aria-label="Attack"><span data-bonkicon>👊</span><em data-ammo></em></button>
+          <button type="button" class="cft-hb smart" data-smartbtn title="Web or extinguisher, whichever you point at (middle click or R, hold it)" aria-label="Web or extinguisher"><span data-smart>🕸️</span><kbd>R</kbd></button>
           <button type="button" class="cft-hb photo" data-photo title="Take a photo (P): snaps a creature for the Dex when one is close, otherwise a photo for your Album" aria-label="Take a photo"><span>📸</span><kbd>P</kbd></button>
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (Q)" aria-label="Heal"><span>🍵</span><kbd>Q</kbd></button>
         </div>
         <div class="cft-btns">
-          <button type="button" data-block title="Block: hold (G). Time it just before a hit for a PERFECT PARRY" aria-label="Block">🛡️</button>
+          <button type="button" data-dodge class="cft-touch" title="Dodge: jump aside, away from a hit" aria-label="Dodge">💨</button>
           <button type="button" data-ride title="Ride (V)" aria-label="Ride">🛹</button>
           <button type="button" data-phone title="Phone (Tab)" aria-label="Phone">📱</button>
           <button type="button" data-jump class="cft-touch" title="Jump (wall jump off walls, bounce off everything)" aria-label="Jump">⤒</button>
@@ -855,15 +854,15 @@ function create(G, root) {
   // ------------------------------------------------------------------ help + start screen
   // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
   const HELP_KEYS = [
-    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
-    ['Fighting', [['F or click', 'bonk; the gold arc is how far it reaches'], ['G held', 'block; just before a hit = PERFECT PARRY'], ['Q', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
-    ['Weapons, elements, tools', [['Right mouse held', 'focus: left click fires, middle click (or R) uses the element or tool'], ['Middle mouse or R held', 'the wheel: right for weapons, left for elements and tools'], ['1 2 3', 'elements, distance weapons, tools; again = the next one']]],
+    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space, or G', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
+    ['Fighting', [['Left click', 'use what you chose (F always bonks)'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['Q', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
+    ['Choosing and aiming', [['Scroll', 'the next thing you own'], ['1 2 3 4', 'close, distance, elements, powers; again = the next one'], ['Right mouse held', 'focus: exact aim'], ['Middle mouse or R held', 'at a wall: web, let go to fly on; at a fire: extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
-    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Wheel', 'camera zoom']]],
+    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
   ];
   const HELP_TOUCH = [
     ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
-    ['Fighting', [['🖐️', 'bonk'], ['🛡️ held', 'block; just before a hit = PERFECT PARRY'], ['🍵', 'heal'], ['💧 🎯 🧯', 'elements, distance weapon (hold: keeps firing), tools']]],
+    ['Fighting', [['The big yellow button', 'use what you chose (hold: keeps firing)'], ['⇄', 'choose a weapon, element or power'], ['💨', 'dodge a swing: they are wide open after it'], ['🕸️ held', 'at a wall: web, let go to fly on; at a fire: extinguisher'], ['🍵', 'heal']]],
     ['Driving', [['Stick all the way up', 'nitro'], ['⤒ held + steer', 'drift, let go for a burst']]],
     ['Around town', [['The big button', 'talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo']]],
   ];
@@ -995,7 +994,7 @@ function create(G, root) {
   // Your live character in the middle (W.showOff), a slot per body part around it (D.WEAR_SLOTS) and three charms under it.
   // Tap a slot: everything that fits it, from shops and from loot, with what each would change. Every slot holds ONE thing
   // (G.wearShop / G.rpg.equip clear the other), so a cap and a helmet, or a shield and a camera, are a real choice.
-  const FX_LABEL = { fit: '💪', charm: '💬', smarts: '🧠', style: '🕶️', cred: '🔥', armour: '🛡️ armour', life: '❤️', speed: '% speed', block: '% block', bonk: '👊 bonk', magnet: '🧲 m' };
+  const FX_LABEL = { fit: '💪', charm: '💬', smarts: '🧠', style: '🕶️', cred: '🔥', armour: '🛡️ armour', life: '❤️', speed: '% speed', block: '% longer dodge', bonk: '👊 bonk', magnet: '🧲 m' };
   function fxChips(f, base) {
     const out = [];
     for (const k of Object.keys(Object.assign({}, base, f))) {
@@ -1042,7 +1041,7 @@ function create(G, root) {
     wardDraw();
     const sh = wardOv.el.querySelector('[data-wsheet]');
     sh.classList.toggle('open', !!slot);
-    if (!slot) { sh.innerHTML = '<p class="cft-ward-tip">Tap a slot. Each one holds <b>one</b> thing: a cap <i>or</i> a helmet, a shield <i>or</i> a camera. A pink number means you have a choice waiting.</p>'; return; }
+    if (!slot) { sh.innerHTML = '<p class="cft-ward-tip">Tap a slot. Each one holds <b>one</b> thing: a cap <i>or</i> a helmet, a lid <i>or</i> a camera. A pink number means you have a choice waiting.</p>'; return; }
     if (slot === 'spare') { sh.innerHTML = spareSheet(); return; }
     const charm = CHARMS.includes(slot);
     const def = charm ? { n: 'Charm', e: '✨', hint: 'Charms add stats and perks. Monsters, treasure chests and mission rewards drop them.' } : D.WEAR_SLOTS.find(x => x.id === slot);
@@ -1312,8 +1311,6 @@ function create(G, root) {
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
         $('[data-ride]').textContent = s.equip.ride ? D.ITEMS[s.equip.ride].e : '🚶';
         if (G.rpg) { const bd = G.rpg.badge(); setText('pts', '[data-pts]', bd ? '✨' + bd : ''); $('[data-pts]').hidden = !bd; }
-        const lw = G.rpg && G.rpg.weapon();
-        setText('bonk', '[data-bonkicon]', lw ? lw.e : s.equip.weapon && D.ITEMS[s.equip.weapon] ? D.ITEMS[s.equip.weapon].e : '🖐️');
         missionList(id);
       }
       const goal = G.rt.goal;
@@ -1486,57 +1483,53 @@ function create(G, root) {
     else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
     else if (e.code === 'KeyV') G.toggleRide();
     else if (e.code === 'KeyF') { if (!e.repeat) { G.attack(); if (G.fun) G.fun.hold(true); } }
-    else if (e.code === 'KeyG') { if (!e.repeat && G.fun) G.fun.setBlock(true); }
     else if (e.code === 'KeyQ') { if (!e.repeat && G.fun) G.fun.quaff(); }
     else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
     else if (e.code === 'KeyN') U.mapSize();
     else if (e.code === 'KeyO') { e.preventDefault(); U.gfxPanel(); }   // graphics
-    // 1-4 choose what the sight fires (2026-11-19): hold the right mouse button to aim, left click to use it
-    else if (/^(Digit|Numpad)[1-3]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 1 elements, 2 distance weapons, 3 tools (2026-12-18)
+    else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 1 close, 2 distance, 3 elements, 4 powers (cft-aim.js)
+    else if (e.code === 'KeyG') { if (!e.repeat) G.W.dodgeNow(); }
     else if (e.code === 'KeyR') { if (!e.repeat) midDown(); }   // R = the middle mouse button (laptops)
     else if (e.code === 'KeyH') U.help();
     else if (e.code === 'KeyI') U.wardrobe();
     else if (e.code === 'KeyB') { if (!e.repeat && G.chaos) G.chaos.fart(); }
   }
   document.addEventListener('keydown', onKey);
-  const unblock = () => { if (G.fun && G.fun.blocking) G.fun.setBlock(false); };
-  const SLOT_KEYS = ['elem', 'gun', 'tool'];
-  function onKeyUp(e) { if (e.code === 'KeyG') unblock(); else if (e.code === 'KeyF') { if (G.fun) G.fun.hold(false); } else if (e.code === 'KeyR') midUp(); }
+  const SLOT_KEYS = ['hand', 'gun', 'elem', 'tool'];
+  function onKeyUp(e) { if (e.code === 'KeyF') { if (G.fun) G.fun.hold(false); } else if (e.code === 'KeyR') midUp(); }
   document.addEventListener('keyup', onKeyUp);
-  const unaim = () => { if (G.aim) { G.aim.fire(false); G.aim.useOff(false); G.aim.setAim(false); } };
-  // the middle button (or R), 2026-12-24: while you focus it uses the element or tool; otherwise it opens the drag wheel
-  const midDown = () => { if (!G.aim || !G.W || G.state() !== 'play' || stack.length) return; if (G.aim.on()) G.aim.useOff(true); else G.aim.wheel(true); };
-  const midUp = () => { if (!G.aim) return; G.aim.useOff(false); G.aim.wheel(false); };
-  window.addEventListener('blur', () => { if (G.aim) G.aim.wheel(false, true); });
-  window.addEventListener('blur', unblock);
+  const unaim = () => { if (G.aim) { G.aim.fire(false); G.aim.smart(false); G.aim.setAim(false); } };
+  // the middle button (or R), 2026-12-26: a wall = the web, a fire = the extinguisher, for as long as you hold it (cft-aim A.smart)
+  const midDown = () => { if (G.aim && G.W && G.state() === 'play' && !stack.length) G.aim.smart(true); };
+  const midUp = () => { if (G.aim) G.aim.smart(false); };
   window.addEventListener('blur', unaim);
-  // The right mouse button, held, aims (2026-11-19, the user: "remove block on right mouse... right mouse creates a sight;
-  // the left click does what's active in the 1 2 3 panel while you hold it; releasing goes back to bonk"). Block: G / 🛡️.
+  // The right mouse button, held, focuses: exact aim over the shoulder
   U.canvas.addEventListener('contextmenu', e => e.preventDefault());
   U.canvas.addEventListener('mousedown', e => { if (G.build && G.build.on()) { e.preventDefault(); if (e.button === 2) G.build.remove(); return; } if (e.button === 2 && G.W && G.state() === 'play' && !stack.length && G.aim) { e.preventDefault(); G.aim.setAim(true); } else if (e.button === 1) { e.preventDefault(); midDown(); } });
-  const onMouseUp = e => { if (e.button === 2) unaim(); else if (e.button === 1) midUp(); else if (e.button === 0) { if (G.aim) G.aim.fire(false); if (G.fun) G.fun.hold(false); } };
+  const onMouseUp = e => { if (e.button === 2) { if (G.aim) { G.aim.fire(false); G.aim.setAim(false); } } else if (e.button === 1) midUp(); else if (e.button === 0) { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); } };
   window.addEventListener('mouseup', onMouseUp);
-  { const b = $('[data-block]');
-    b.addEventListener('pointerdown', e => { e.preventDefault(); if (G.fun && G.state() === 'play' && !stack.length) G.fun.setBlock(true); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, unblock); }
+  $('[data-dodge]').addEventListener('pointerdown', e => { e.preventDefault(); if (G.W && G.state() === 'play' && !stack.length) G.W.dodgeNow(); });
   $('[data-act]').addEventListener('click', () => { if (!guarded()) G.interact(); });
   $('[data-phone]').addEventListener('click', () => U.phone());
   $('[data-photo]').addEventListener('click', e => { e.stopPropagation(); if (G.photo) G.photo(); });
   $('[data-ride]').addEventListener('click', () => G.toggleRide());
-  $('[data-bonk]').addEventListener('click', () => G.attack());
-  $('[data-bonk]').addEventListener('pointerdown', () => { if (G.fun) G.fun.hold(true); });   // held = the Charged Punch talent; the release is onMouseUp / pointerup
-  $('[data-bonk]').addEventListener('pointerup', () => { if (G.fun) G.fun.hold(false); });
+  // the big button = a left click; held it keeps firing (or charges the punch)
+  const mainB = $('[data-bonk]'), smartB = $('[data-smartbtn]'), free = () => G.aim && G.state() === 'play' && !stack.length;
+  mainB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) G.aim.main(true); });
+  mainB.addEventListener('click', e => { if (!e.detail && free()) G.attack(); });   // from the keyboard, a screen reader
+  smartB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) midDown(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) { mainB.addEventListener(ev, () => { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); }); smartB.addEventListener(ev, midUp); }
+  $('[data-pickopen]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());
   $('.cft-lvl').addEventListener('click', () => U.phone('hero'));
-  // a left click: with the sight up, fire the shooter; else (mouse captured) bonk. The click that takes the mouse does nothing else
+  // a left click uses what you chose. The click that takes the mouse does nothing else
   // (toxic round 4: "Click to look around also means smash the bakery"): also when the browser gave the mouse back a moment before
   // it (the label had just asked for that click), or right after a sheet closed.
   const grabbing = () => !G.W.isLocked() || words.asked() || performance.now() - closedT < D.TUNE.words.closeGrab * 1000;
   U.canvas.addEventListener('mousedown', e => {
     if (e.button !== 0 || !G.W || G.state() !== 'play' || stack.length) return;
     if (G.build && G.build.on()) { if (!grabbing()) G.build.place(); return; }   // building: a click places the piece
-    if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
-    else if (!grabbing()) { G.attack(G.W.cam.yaw); if (G.fun) G.fun.hold(true); }   // face where the crosshair points, then bonk (2026-12-18)
+    if (G.aim && (G.aim.focus() || !grabbing())) { e.preventDefault(); G.aim.main(true); }   // what you chose with the scroll wheel (cft-aim.js)
   });
   $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms],[data-gfx]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
@@ -1544,15 +1537,6 @@ function create(G, root) {
   $('[data-gfx]').addEventListener('click', () => U.gfxPanel());
   $('[data-mcount]').addEventListener('click', () => U.phone('camp'));
   $('[data-mlist]').addEventListener('click', e => { const r = e.target.closest('[data-mid]'); if (!r) return; const id = r.dataset.mid, s = save(); if (id && s.m[id] && s.m[id].s === 'active') { G.track(id); U.toast('🎯 Tracking: ' + G.getM(id).title); } else U.phone('quests'); });
-  for (const b of shell.querySelectorAll('[data-pw]')) { // the hotbar: a mouse click chooses the slot; a finger chooses AND uses it (hold the extinguisher)
-    const k = b.dataset.pw;
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      if (G.state() !== 'play' || stack.length) return;
-      if (G.aim) { if (e.pointerType === 'mouse') G.aim.select(k); else G.aim.tap(k, true); }
-    });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, e => { if (G.aim && e.pointerType !== 'mouse') G.aim.tap(k, false); });
-  }
   $('[data-quest]').addEventListener('click', () => U.phone('quests'));
   $('[data-colour]').addEventListener('click', () => U.phone('colour'));
   $('[data-jump]').addEventListener('touchstart', e => { if (G.W) { G.W.input.jump = true; G.W.input.hold = true; } e.preventDefault(); }, { passive: false });
@@ -1848,7 +1832,7 @@ function create(G, root) {
     if (it.happy) p.push('+' + it.happy + ' 😊');
     if (it.rel) p.push('+' + it.rel + ' ❤️ as a gift');
     if (it.stats) for (const k in it.stats) p.push('+' + it.stats[k] + ' ' + D.STATS.find(s => s.id === k).e);
-    if (it.speed) p.push('+' + Math.round(it.speed * 100) + '% speed');
+    if (it.speed) p.push('+' + Math.round(D.calc.speedMore(it.speed) * 100) + '% speed');
     if (it.magnet) p.push('🧲 Pulls in coins and pickups from ' + it.magnet + ' m');
     if (it.weapon) p.push('Bonk ' + it.weapon.dmg + ' · reach ' + it.weapon.reach + ' m' + (D.pathOf(it.weapon) ? ' · ' + D.pathIcon(D.pathOf(it.weapon), true) + (it.weapon.splash ? ' · splash ' + it.weapon.splash + ' m' : '') : it.weapon.ranged ? ' · ranged' : '') + (it.weapon.stun ? ' · stuns' : ''));
     if (it.fortune) p.push('Something will happen. Probably');
@@ -1929,7 +1913,7 @@ function create(G, root) {
     const hearts = n => '❤️'.repeat(Math.max(1, Math.round(n / 20)));
     const hv = G.hero ? G.hero.summary() : null;
     const heroCard = hv ? '<div class="cft-pcard"><b>✨ ' + (hv.main ? 'MAIN CHARACTER MODE' : 'Swagger ' + hv.swag + '/100') + '</b><span>' + hv.fans + ' fans · ' + hv.gifts + ' gifts from admirers · ' + hv.compliments + ' compliments</span>' + (hv.main ? '' : bar(hv.swag, 100)) +
-      '<small>🍩 Tom Hearton\'s freed: ' + hv.hearton + ' (+' + hv.energy + ' max energy) · 🛒 groceries freed: ' + hv.grocery + ' (+' + hv.hp + ' max health)<br>💥 ' + hv.smash + ' smashed · ' + hv.wrecks + ' wreck' + (hv.wrecks === 1 ? '' : 's') + ' · 🚗 ' + hv.borrowed + ' borrowed · 🛡️ ' + hv.parries + ' perfect parr' + (hv.parries === 1 ? 'y' : 'ies') + '</small></div>' : '';
+      '<small>🍩 Tom Hearton\'s freed: ' + hv.hearton + ' (+' + hv.energy + ' max energy) · 🛒 groceries freed: ' + hv.grocery + ' (+' + hv.hp + ' max health)<br>💥 ' + hv.smash + ' smashed · ' + hv.wrecks + ' wreck' + (hv.wrecks === 1 ? '' : 's') + ' · 🚗 ' + hv.borrowed + ' borrowed · 💨 ' + hv.perfect + ' perfect dodge' + (hv.perfect === 1 ? '' : 's') + '</small></div>' : '';
     return heroCard + '<div class="cft-pcard"><b>' + (v.king ? '👑 ' : '🧡 ') + esc(v.folkTitle) + '</b><span>' + v.hearts + ' street hearts' + (v.king ? ' · a tribute arrives every morning' : ' · crowned at ' + v.crownAt) + '</span>' +
       (v.king ? '' : bar(v.hearts, v.crownAt)) + '<small>Street folk sit on corners all over town (🧡 on the map). A coin, some food or a listening ear earns hearts.</small></div>' +
       '<div class="cft-sec"><h4>💕 Sweethearts (' + v.crushes.length + ')' + (v.crushTitle ? ' · ' + esc(v.crushTitle) : '') + '</h4>' +
@@ -1977,9 +1961,9 @@ function create(G, root) {
     return '<div class="cft-pcard cft-aura"><b>😎 ' + v.aura.toLocaleString() + ' aura</b><span>Best mayhem: ' + (v.best ? v.best.toLocaleString() + ' pts (rank ' + esc(v.bestRank) + ')' : 'none yet') + '</span>' +
       '<small>Chain chaos without stopping (bonks, smashes, stunts, piñatas, launches, photos) and watch the meter at the top climb D → SSS. Stop for a few seconds and it cashes in. Getting pooped on by a seagull costs aura. Such is life.</small></div>' +
       '<div class="cft-sec"><h4>📸 The Dex · ' + v.dexGot + ' / ' + v.dexAll + '</h4><p class="muted small">Snap creatures with E when one is close. Your photos and what is left: the 📸 Dex app.</p><button type="button" class="cft-btn sm" data-app="dex">Open the Dex</button></div>' +
-      '<div class="cft-sec"><h4>🎯 Shooters (slot 2)</h4>' + (v.ranged.length ? '<div class="cft-chips">' + v.ranged.map(k => '<button type="button" class="cft-chipb ' + ((G.aim ? G.aim.gun() : s.equip.weapon) === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + ' ' + D.pathIcon(D.pathOf(D.ITEMS[k].weapon), true) + '</button>').join('') + '</div>' : '') +
-      '<p class="muted small">' + (v.ranged.length ? 'Tap one to put it in slot 2. Hold the right mouse button to focus and left click to fire (hold to keep firing). Hold the middle button and drag right to switch.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
-      ' Figments throw things too: dodge, block, or block right as it lands to send it back. 🔁</p></div>' +
+      '<div class="cft-sec"><h4>🎯 Distance weapons</h4>' + (v.ranged.length ? '<div class="cft-chips">' + v.ranged.map(k => '<button type="button" class="cft-chipb ' + ((G.aim ? G.aim.gun() : s.equip.weapon) === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + ' ' + D.pathIcon(D.pathOf(D.ITEMS[k].weapon), true) + '</button>').join('') + '</div>' : '') +
+      '<p class="muted small">' + (v.ranged.length ? 'Tap one to use it, or scroll to it. Left click fires, hold to keep firing. Hold the right button to aim exactly.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
+      ' Figments throw things too: dodge right through it and it flies back at them. 🔁</p></div>' +
       '<div class="cft-sec"><h4>🛩️ Flying</h4><p class="muted small">' + fly + '</p></div>' +
       '<div class="cft-sec"><h4>Chaos so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
   };
@@ -2028,15 +2012,21 @@ function create(G, root) {
   // ---- the campaign (cft-camp.js, 2026-11-18): the crazy list, missions on the map, secrets, ammo and powers, mega figments
   VIEWS.camp = function () {
     if (!G.camp) return '<div class="cft-empty">🌀<p>The campaign is still loading.</p></div>';
-    const v = G.camp.summary();
+    const v = G.camp.summary(), lf = G.life && G.life.on() ? G.life.summary() : null;
     const mood = v.tier === 0 ? 'calm' : v.tier < 5 ? 'a bit weird' : v.tier < 10 ? 'properly weird' : v.tier < v.wild.length ? 'absolutely unhinged' : 'FULLY UNHINGED';
     const head = v.intro !== 'done' ? '<div class="cft-pcard cft-aura"><b>🌀 The opening: ' + Math.floor(v.left / 60) + ':' + String(v.left % 60).padStart(2, '0') + ' left</b><span>You can\'t die. Everything is chasing you. Survive, then go home.</span></div>'
       : '<div class="cft-pcard"><b>🌀 The city is ' + mood + '</b><span>' + Math.min(v.tier, v.wild.length) + ' of ' + v.wild.length + ' crazy things switched on · up to ' + v.cap + ' missions on the map at once</span>' +
         '<small>Every mission you finish switches on the next crazy thing below. The map never shows more than ' + v.cap + ' missions, so you always know what to do next.</small></div>';
-    return head + '<div class="cft-sec"><h4>🤪 The crazy list</h4>' + v.wild.map(w => '<div class="cft-li ' + (w.on ? '' : 'locked') + '"><span>' + (w.on ? w.e : w.next ? '⏭️' : '🔒') + '</span><div><b>' + esc(w.n) + (w.next ? ' · after your next mission' : '') + '</b><small>' + esc(w.on || w.next ? w.d : '???') + '</small></div></div>').join('') + '</div>' +
+    const needs = lf && ('<div class="cft-pcard cft-lifepage">' + G.life.pyramid(lf.healed ? 0 : lf.stage, lf.healed ? 7 : lf.stage) + '<b>' + (lf.healed ? '🌅 The volume, down' : lf.S.e + ' ' + esc(lf.S.n)) + '</b><span>' + esc(lf.healed ? 'It is quiet. You did that, and you didn\'t do it alone.' : lf.S.need) + '</span></div>' +
+      (lf.call ? '<button type="button" class="cft-btn primary" data-act="lifecall">📞 A bad day: call ' + esc(lf.call) + '</button>' : lf.eased ? '<p class="muted small">📞 You called somebody. It is quieter for a while.</p>' : '') +
+      (lf.healed ? '<button type="button" class="cft-btn sm" data-act="lifeloud">' + (lf.loud ? '🌅 Turn the volume back down' : '🔊 Let the figments back in (for the fights)') + '</button>' :
+        '<div class="cft-sec"><h4>What it takes · ' + lf.done + ' of ' + lf.total + '</h4>' + lf.missions.map(m => '<div class="cft-li ' + (m.done ? '' : m.now ? '' : 'locked') + '"><span>' + (m.done ? '✅' : m.now ? '👉' : '⚪') + '</span><div><b>' + esc(m.t) + '</b></div></div>').join('') + '</div>') +
+      (Object.keys(lf.told).length ? '<div class="cft-sec"><h4>What you remember</h4>' + lf.stages.filter(q => lf.told[q.id]).map(q => '<details class="cft-li cft-mem"><summary>' + q.e + ' ' + esc(q.end[0]) + '</summary>' + q.end.slice(1).map(t => '<p>' + esc(t) + '</p>').join('') + '</details>').join('') + '</div>' : '') +
+      (lf.wild.length ? '<div class="cft-sec"><h4>Out there right now</h4><div class="cft-chips">' + lf.wild.map(w => '<span class="cft-chipb" title="' + esc(w.d) + '">' + w.e + ' ' + esc(w.n) + '</span>').join('') + '</div></div>' : ''));
+    return (needs && v.intro === 'done' ? needs : head + '<div class="cft-sec"><h4>🤪 The crazy list</h4>' + v.wild.map(w => '<div class="cft-li ' + (w.on ? '' : 'locked') + '"><span>' + (w.on ? w.e : w.next ? '⏭️' : '🔒') + '</span><div><b>' + esc(w.n) + (w.next ? ' · after your next mission' : '') + '</b><small>' + esc(w.on || w.next ? w.d : '???') + '</small></div></div>').join('') + '</div>') +
       '<div class="cft-sec"><h4>🎒 Ammo and powers</h4><div class="cft-grid2">' +
-      '<div class="cft-mini"><small>🎯 Ammo (distance weapons, 2)</small><b>' + v.ammo + ' / ' + v.max.ammo + '</b></div><div class="cft-mini"><small>🔮 Elemental tokens (1)</small><b>' + v.elem + ' / ' + v.max.elem + '</b></div>' +
-      '<div class="cft-mini"><small>🧯 Extinguisher (tools, 3)</small><b>' + v.foam + '%</b></div></div>' +
+      '<div class="cft-mini"><small>🎯 Ammo (distance weapons)</small><b>' + v.ammo + ' / ' + v.max.ammo + '</b></div><div class="cft-mini"><small>🔮 Elemental tokens</small><b>' + v.elem + ' / ' + v.max.elem + '</b></div>' +
+      '<div class="cft-mini"><small>🧯 Extinguisher</small><b>' + v.foam + '%</b></div></div>' +
       '<p class="muted small">Ammo crates 🎯 sit around town (orange beams): run for them. Elemental tokens 🔮 float about and pay for any element (💧 ❄️ 🔥 🌩️ 🪨 👻); hydrants give some (E). Extinguishers 🧯 turn up near fires. Wet figments take double from lightning and freeze solid.</p></div>' +
       '<div class="cft-sec"><h4>Your story so far</h4><div class="cft-grid2">' +
       '<div class="cft-mini"><small>🔍 Secrets found</small><b>' + v.secrets + '</b></div><div class="cft-mini"><small>🦖 MEGA figments beaten</small><b>' + v.megas + '</b></div>' +
@@ -2160,6 +2150,8 @@ function create(G, root) {
       case 'unequipc': G.rpg.unequip(id); U.refreshPhone(); break;
       case 'sellc': G.rpg.sell(id); U.refreshPhone(); break;
       case 'selljunk': G.rpg.sellJunk(); U.refreshPhone(); break;
+      case 'lifecall': phoneOv.close(); G.life.call(); break;
+      case 'lifeloud': U.toast(G.life.toggleLoud() ? '🔊 The Static is back. You know the way out now.' : '🌅 Quiet again.'); U.refreshPhone(); break;
       case 'title': G.rpg.setTitle(id || null); U.refreshPhone(); break;
       case 'claim': await G.rpg.claim(); U.refreshPhone(); break;
       case 'weapon': if (G.aim && G.aim.isShooter(D.ITEMS[id] && D.ITEMS[id].weapon)) { G.aim.pickGun(id); if (G.aim.slot() !== 'gun') G.aim.select('gun'); } else if (s.equip.weapon === id) delete s.equip.weapon; else { s.equip.weapon = id; if (G.rpg) G.rpg.unequip('weapon'); } U.refreshPhone(); G.dirty(); break;

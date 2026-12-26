@@ -43,37 +43,29 @@ window.__heroOut = []; window.__heroDone = false;
     let m = F.spawnMonster('brute', pp.x + f0.x * 1.8, pp.z + f0.z * 1.8, { event: 600, lvl: 1 });
     F.windUp(m);
     ok(m.wind > 0.4 && !!m.tele && !!m.ring, 'a figment in reach winds up first: a red ❗ and a ring (' + m.wind.toFixed(2) + ' s)');
-    m.wind = 0.1; F.setBlock(true); F.blockStart = G.rt.t;
-    let hp0 = F.hp(), par0 = c('parries');
-    let r = F.strike(m);
-    ok(r === 'parry' && c('parries') === par0 + 1 && F.hp() === hp0 && m.stun > 1.5 && F.counter > G.rt.t, 'block in the last moment = PERFECT PARRY: no damage, a long stun, a counter armed');
-    F.setBlock(false);
-    const mh0 = m.hp; face(m.x, m.z); G.attack();
-    ok(m.hp < mh0 && F.counter === 0, 'the next hit is a COUNTER (' + Math.round((mh0 - m.hp) * 10) + ' damage)');
-    m.stun = 0; m.recover = 0; m.x = pp.x + f0.x * 1.8; m.z = pp.z + f0.z * 1.8;
-    F.setBlock(true); F.blockStart = G.rt.t - 5;  // blocking for a while: a plain block
-    hp0 = F.hp(); const bl0 = c('blocks');
-    r = F.strike(m);
-    ok(r === 'block' && c('blocks') === bl0 + 1 && F.hp() < hp0 && hp0 - F.hp() < m.atk * 0.5, 'holding block stops most of it (-' + (hp0 - F.hp()).toFixed(1) + ' of ' + m.atk.toFixed(1) + ')');
-    F.setBlock(false);
+    // tough until you dodged it, then wide open (2026-12-26): the same swing on the same figment
+    m.hp = m.mhp = 999; m.event = 600; const L0 = s.xp; s.xp = G.xpAt(6); const swing = () => { m.stun = 5; m.x = pp.x + f0.x * 1.8; m.z = pp.z + f0.z * 1.8; face(m.x, m.z); sim(30); s.fun.combo = 0; const a = m.hp; G.attack(); sim(2); return a - m.hp; };
+    let hp0 = F.hp(), r; const shut = swing(); F.crack(m, 'dodge'); const open = swing();
+    ok(shut > 0 && F.isOpen(m) && open > shut * 2, 'a guarded figment shrugs most of it off (' + shut.toFixed(2) + '), after a dodge the same swing does ' + open.toFixed(2));
+    sim(60 * 5); ok(!F.isOpen(m), 'it closes up again'); s.xp = L0;
     W.teleport(m.x + 9, m.z + 1); hp0 = F.hp(); const dg0 = c('dodges');
     r = F.strike(m);
     ok(r === 'dodge' && c('dodges') === dg0 + 1 && F.hp() === hp0, 'stepping out of reach before the strike = DODGED');
     W.teleport(m.x + f0.x * -1.5, m.z + f0.z * -1.5); hp0 = F.hp();
     r = F.strike(m);
-    ok(r === 'hit' && F.hp() < hp0, 'no block, no dodge: it hits (-' + (hp0 - F.hp()).toFixed(1) + ')');
+    ok(r === 'hit' && F.hp() < hp0, 'no dodge: it hits (-' + (hp0 - F.hp()).toFixed(1) + ')');
     // left alone, it really winds up and strikes by itself
     clear(); s.fun.hp = F.maxHp(); m = F.spawnMonster('slime', pp.x + 1.5, pp.z + 1.5, { event: 600, lvl: 1 });
     let sawWind = false; hp0 = F.hp();
     for (let i = 0; i < 120 && F.hp() >= hp0; i++) { sim(2); if (m.wind > 0) sawWind = true; }
     ok(sawWind && F.hp() < hp0, 'a figment walks up, winds up and strikes on its own');
-    ok(!!document.querySelector('[data-block]'), 'a 🛡️ block button in the HUD (and G)');
+    ok(!!document.querySelector('[data-dodge]') && !document.querySelector('[data-block]'), 'a 💨 dodge button for thumbs, no shield button');
     clear(); s.fun.hp = F.maxHp();
 
     // ---------- shields (the new off-hand slot)
     const sh = R.add(R.makeGear(3, 6, 'hand', { base: 'pan' }), 'test'); R.equip(sh.id); R.mark();
     const av = W.avatar.children.find(o => o.userData && o.userData.kind === 'person');
-    ok(sh.slot === 'hand' && sh.blk > 0 && R.bonus('block') > 0 && F.blockPower() > D.COMBAT.block && !!(av && av.userData.shield), 'a shield (' + sh.n + ', block +' + Math.round(sh.blk * 100) + '%) is worn on the arm and blocks better');
+    ok(sh.slot === 'hand' && sh.blk > 0 && R.bonus('block') > 0 && F.dodgeBonus() > 0 && !!(av && av.userData.shield), 'a shield (' + sh.n + ', block +' + Math.round(sh.blk * 100) + '%) is worn on the arm and makes the perfect dodge easier');
 
     // ---------- smashing things: it stays smashed (until a new visit builds a new world)
     G.setRide(null);
@@ -233,9 +225,9 @@ window.__heroOut = []; window.__heroDone = false;
     for (let i = 0; i < 12 && c('compliments') === cp0; i++) { // stand near someone first
       const ped = W.life.peds.filter(q => !q.ctl).sort((a, b) => Math.hypot(a.obj.position.x - pp.x, a.obj.position.z - pp.z) - Math.hypot(b.obj.position.x - pp.x, b.obj.position.z - pp.z))[0];
       if (ped) { ped.hold = 0; W.teleport(ped.obj.position.x + 4, ped.obj.position.z + 3); }
-      H.test.compliment(); sim(20);
+      H.did('help'); H.test.compliment(); sim(20);
     }
-    ok(c('compliments') > cp0, 'passers-by compliment you out loud');
+    ok(c('compliments') > cp0, 'a passer-by says out loud what you did right');
     { const n = c('compliments'); for (let i = 0; i < 6; i++) { H.test.praise('Nice!'); sim(30); } ok(c('compliments') === n && !document.querySelector('.cft-tk'), 'no second kind word within a minute, and none in a bar on top'); }
     { // the click that takes the mouse does nothing else (toxic round 4, N7)
       const cv = document.querySelector('.cft-canvas'), il = W.isLocked, at = G.attack, lk = W.lock; let n = 0; G.attack = () => { n++; }; W.lock = () => {}; const click = () => { for (const t of ['mousedown', 'mouseup']) cv.dispatchEvent(new MouseEvent(t, { button: 0, bubbles: true, cancelable: true })); };
@@ -353,8 +345,8 @@ window.__heroOut = []; window.__heroDone = false;
       G.wearShop('helmet');
       ok(s.equip.head === 'helmet' && !s.rpg.eq.head && G.slotOptions('head').some(o => o.id === bean.id), 'and back: the beanie returns to the spare loot');
       const sh = R.add(R.makeGear(3, 6, 'hand', { base: 'lid' }), 'test'); R.equip(sh.id); R.mark();
-      const blk = F.blockPower();
-      ok(G.buy('camera') && s.equip.hand === 'camera' && !s.rpg.eq.hand && F.blockPower() < blk, 'the free hand: a camera OR a shield (block ' + Math.round(blk * 100) + '% -> ' + Math.round(F.blockPower() * 100) + '%)');
+      const blk = F.dodgeBonus();
+      ok(G.buy('camera') && s.equip.hand === 'camera' && !s.rpg.eq.hand && F.dodgeBonus() < blk, 'the free hand: a camera OR a shield (block ' + Math.round(blk * 100) + '% -> ' + Math.round(F.dodgeBonus() * 100) + '%)');
       // the screen: your character with slots
       U.closeAll(); U.wardrobe('head'); await sleep(120);
       const slots = document.querySelectorAll('.cft-wslot'), opts = document.querySelectorAll('.cft-wopt');

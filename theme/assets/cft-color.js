@@ -44,7 +44,7 @@ function attach(G, api) {
   const keyOf = (x, z) => W.blockOf(x, z).key;
   const parse = k => { const a = k.split('_'); return [+a[0], +a[1]]; };
   function blk(key) { const c = st(); return c.b[key] || (c.b[key] = { lib: {}, kills: 0, done: 0, tot: 0 }); }
-  const on = () => save().settings.colour !== false;
+  const on = () => save().settings.colour !== false && !(G.life && G.life.quiet());   // once it is quiet for good, everything has its colour (cft-life.js)
 
   // ------------------------------------------------------------------ what a place is worth, and whether it is free
   const OUTPOST = k => k === 'hearton' || k === 'grocery';

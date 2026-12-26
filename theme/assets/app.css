@@ -931,7 +931,7 @@ button.cft-slot { font: inherit; color: #1f1a3d; cursor: pointer; } .cft-slot.em
 .cft-swag b { font: 800 .78rem var(--font-body); }
 .cft-swag.on { background: #1f1a3d; color: #ffc21f; animation: cft-glow 1s var(--ease-in-out) infinite alternate; }
 @keyframes cft-glow { from { transform: scale(1); } to { transform: scale(1.07); } }
-.cft-btns [data-block] { touch-action: none; }
+.cft-btns [data-dodge] { touch-action: none; }
 @media (max-width: 720px) {
   .cft-hype { top: 30%; } .cft-ticker { top: 22%; height: 110px; } .cft-tk.l1 { top: 38px; } .cft-tk.l2 { top: 76px; }
   .cft-blip { width: 34px; margin: -18px 0 0 -17px; } .cft-blip b { width: 34px; height: 34px; font-size: 1.1rem; }
@@ -1562,39 +1562,33 @@ anvil-dropzone { display: contents; }
 .cft-sight.foe > i { border-color: #ff5c5c; transform: scale(.82); } .cft-sight.foe > i::before { background: #ff5c5c; }
 .cft-sight.wall > i { border-color: #35e06a; transform: scale(.9); } .cft-sight.wall > i::before { background: #35e06a; }
 .cft-sight.miss > i { border-color: #b0a9c8; border-style: dashed; }
-.cft-hb.sel { box-shadow: 0 0 0 3px #ffc21f, 3px 3px 0 #1f1a3d; }
-.cft-hb.web { background: #f1f0f6; }
-.cft-hb.gun { background: #ffe9d6; }   /* slot 2: distance weapons (was slot 5 until 2026-12-18) */
-/* the three sections (2026-12-18): 1 elements, 2 distance weapons, 3 tools; the strip of a section's choices */
-.cft-hb.elem { background: #efe8ff; } .cft-hb.tool { background: #e3f5ff; } .cft-hb.photo { background: #fff3c4; }
-.cft-hbpick { position: absolute; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: min(520px, 92 * var(--vw));
-  padding: 6px 8px; background: rgba(31, 26, 61, .82); border-radius: 14px; pointer-events: auto; color: #fff; font: 800 .75rem/1.2 var(--font-body); }
+/* the hotbar (2026-12-26): one thing in your hand, one smart button, photo, heal */
+.cft-hb.photo { background: #fff3c4; } .cft-hb.smart { background: #f1f0f6; }
+.cft-hb.smart > span.ready { filter: drop-shadow(0 0 5px #35e06a); transform: scale(1.12); }
+.cft-hb.main { width: 74px; height: 74px; border-radius: 20px; } .cft-hb.main > span { font-size: 2.3rem; }
+.cft-hb.main[data-sec="gun"] { background: #ffb26b; } .cft-hb.main[data-sec="elem"] { background: #c9b6ff; } .cft-hb.main[data-sec="tool"] { background: #9fe3ff; }
+.cft-hb.main, .cft-hb.smart { touch-action: none; }
+.cft-hb.pick { display: none; } .cft.touch .cft-hb.pick { display: grid; }
+/* the picker: four groups, one row of big icons, the name of the one you have */
+.cft-hbpick { position: absolute; z-index: 6; right: 0; bottom: calc(100% + 10px); display: grid; justify-items: center; gap: 8px; width: max-content; max-width: 94vw; padding: 10px 12px; background: rgba(31, 26, 61, .9); border-radius: 20px; pointer-events: auto; color: #fff; font: 800 .8rem/1.2 var(--font-body); }
 .cft-hbpick[hidden] { display: none; }
-.cft-hbpick > b { margin-right: 4px; white-space: nowrap; }
-.cft-hbpick button { display: grid; justify-items: center; gap: 1px; min-width: 46px; padding: 3px 5px; border-radius: 10px; border: 2px solid transparent; background: rgba(255,255,255,.12); color: #fff; font-size: 1.15rem; line-height: 1; cursor: pointer; }
-.cft-hbpick button small { font: 700 .7rem/1.1 var(--font-body); opacity: .85; white-space: nowrap; }
-.cft-hbpick button.on { background: #ffc21f; color: #1f1a3d; border-color: #fff; }
-.cft-aiming .cft-hb.sel { transform: translateY(-3px); }
-/* the wheel (2026-12-24, cft-aim.js): hold the middle mouse button, drag right for weapons, left for elements and tools */
-.cft-hb.mid { box-shadow: 0 0 0 3px #35c7ff, 3px 3px 0 #1f1a3d; }
-.cft-hb.sel.mid { box-shadow: 0 0 0 3px #35c7ff, 0 0 0 5px #ffc21f, 3px 3px 0 #1f1a3d; }
-.cft-wheel { position: absolute; inset: 0; z-index: 6; pointer-events: none; color: #fff; font-family: var(--font-body); background: radial-gradient(circle at 50% 50%, rgba(31, 26, 61, .62) 0, rgba(31, 26, 61, .45) 300px, rgba(31, 26, 61, 0) 440px); }
-.cft-wheel[hidden] { display: none; }
-.cft-wh-arrow { position: absolute; top: 50%; width: 64px; height: 40px; margin-top: -20px; }
-.cft-wh-arrow svg { width: 100%; height: 100%; fill: #fff; stroke: #1f1a3d; stroke-width: 3; stroke-linejoin: round; transition: fill var(--dur-fast) var(--ease-out); }
-.cft-wh-arrow.r { left: calc(50% + 22px); } .cft-wh-arrow.l { right: calc(50% + 22px); }
-.cft-wh-arrow.l svg { transform: scaleX(-1); }
-.cft-wh-arrow b { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .72rem; line-height: 1; padding: 3px 7px; border-radius: 999px; background: #1f1a3d; }
-.cft-wheel[data-side="R"] .r svg { fill: #ffb26b; } .cft-wheel[data-side="L"] .l svg { fill: #7fd8ff; }
-.cft-wheel[data-side="R"] .l, .cft-wheel[data-side="L"] .r, .cft-wheel[data-side="R"] .cft-wh-i.L, .cft-wheel[data-side="L"] .cft-wh-i.R { opacity: .3; }
-.cft-wh-i { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; font-size: 1.35rem; line-height: 1; border-radius: 50%; background: #fff; border: 2px solid #1f1a3d; transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
-.cft-wh-i.L { background: #e3f5ff; } .cft-wh-i.R { background: #ffe9d6; }
-.cft-wh-i.cur { box-shadow: 0 0 0 3px #ffc21f; }
-.cft-wh-i.on { transform: scale(1.38); z-index: 1; box-shadow: 0 0 0 4px #fff, 0 0 0 7px #1f1a3d; }
-.cft-wh-dot { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ffc21f; border: 2px solid #1f1a3d; z-index: 2; }
-.cft-wh-name { position: absolute; left: 50%; bottom: calc(50% + 34px); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap; padding: 6px 12px; border-radius: 12px; background: #1f1a3d; z-index: 2; }
-.cft-wh-name b { font-size: .95rem; line-height: 1.15; } .cft-wh-name small { font-size: .75rem; opacity: .85; }
-.cft-wheeling .cft-sight, .cft-wheeling .cft-blip { display: none; }
+.cft-pk-tabs { display: flex; gap: 4px; }
+.cft-pk-tabs button { padding: 5px 11px 5px 6px; border: 0; border-radius: 999px; background: transparent; color: #fff; font: inherit; opacity: .72; cursor: pointer; white-space: nowrap; }
+.cft-pk-tabs button.on { background: #fff; color: #1f1a3d; opacity: 1; } .cft-pk-tabs button:disabled { opacity: .3; cursor: default; }
+.cft-pk-tabs kbd { min-width: 16px; margin-right: 5px; padding: 0 4px; font-size: .62rem; }
+.cft-pk-row { display: flex; align-items: center; gap: 7px; min-height: 82px; }
+.cft-pk-row button { width: 66px; height: 66px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .14); font: 2.5rem/1 "Segoe UI Emoji", "Apple Color Emoji", sans-serif; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+.cft-pk-row button.on { background: #ffc21f; transform: scale(1.18); box-shadow: 0 0 0 3px #fff; margin: 0 6px; }
+.cft-pk-row i { font: 800 1.4rem/1 var(--font-body); opacity: .6; }
+.cft-pk-name { display: flex; align-items: center; gap: 8px; } .cft-pk-name b { font-size: 1rem; } .cft-pk-name small { font-size: .78rem; opacity: .85; display: inline-flex; align-items: center; gap: 6px; }
+.cft-hbpick .cft-path { padding: 2px 5px; }
+.cft.touch .cft-pk-tabs kbd { display: none; }
+@media (max-width: 560px) { .cft-pk-row button { width: 50px; height: 50px; font-size: 1.7rem; } .cft-pk-tabs button { padding: 5px 7px; font-size: .74rem; } .cft-hbpick { position: fixed; right: 8px; left: 8px; width: auto; bottom: 210px; } }
+/* the small dot without the focus: green = a wall the web can reach, orange = a fire for the extinguisher */
+.cft-sight.mini { width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+.cft-sight.mini > i { border-width: 1.5px; opacity: .55; } .cft-sight.mini > i::before { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; } .cft-sight.mini > i::after, .cft-sight.mini > b { display: none; }
+.cft-sight.mini.wall > i, .cft-sight.mini.fire > i, .cft-sight.mini.foe > i { opacity: 1; }
+.cft-sight.fire > i { border-color: #ff8f1a; } .cft-sight.fire > i::before { background: #ff8f1a; }
 .cft-dexhead small { display: block; margin-top: 6px; line-height: 1.4; }
 .cft-dexhead .cft-bar { width: 100%; margin-top: 6px; }
 .cft-dexg { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; margin-top: 10px; }
@@ -1839,7 +1833,6 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-path b { font: 800 .72rem/1 var(--font-body); color: #fff; }
 .cft-path.p-straight { color: #5fd6ff; } .cft-path.p-lobbed { color: #ffb84d; } .cft-path.p-spread { color: #ff8ad8; } .cft-path.p-returns { color: #6ff09a; }
 .cft-hb > .cft-path { position: absolute; right: -7px; top: -8px; padding: 2px 4px; border: 1.5px solid #fff; } .cft-hb > .cft-path svg { width: 18px; height: 12px; }
-.cft-hbpick .cft-path { padding: 2px 5px; } .cft-hbpick .cft-path b { font-size: .7rem; }
 .cft-wh-i > .cft-path { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 2px 4px; border: 1.5px solid #fff; } .cft-wh-i > .cft-path svg { width: 17px; height: 11px; }
 .cft-wh-name small { display: inline-flex; align-items: center; gap: 5px; opacity: 1; } .cft-wh-name .cft-path { padding: 0; }
 /* graphics panel (2026-12-24): the ✨ button by the map, presets + switches in the bottom of the picture so the city stays in view */
@@ -1892,7 +1885,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-bd-keys { display: flex; gap: 14px; margin-top: 6px; font-size: .74rem; color: #d9d4f2; } .cft-bd-keys kbd { font-size: .7rem; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, .16); border: 0; color: #fff; box-shadow: none; }
 .cft-bd-touch { display: none; gap: 8px; margin-top: 8px; } .cft-bd-touch button { flex: 1; min-height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 .9rem/1 inherit; font-family: inherit; cursor: pointer; } .cft-bd-touch button.go { flex: 1.6; background: #ffc21f; color: #1f1a3d; }
 .touch .cft-bd-keys, .touch .cft-bd-p kbd { display: none; } .touch .cft-bd-touch { display: flex; }
-.building .cft-br > .cft-hotbar, .building .cft-br > .cft-hbpick, .building .cft-btns > [data-block] { visibility: hidden; }
+.building .cft-br > .cft-hotbar, .building .cft-br > .cft-hbpick { visibility: hidden; }
 /* messages move above the piece bar, and a short message stands above a banner instead of on it */
 .building .cft-banners { bottom: 250px; } .building .cft-toast { bottom: 262px; }
 :has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(112px + var(--mm-out, 200px)); }
@@ -1944,3 +1937,22 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @media (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 220px; } } @media (min-width: 1001px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) .cft-banners { width: max(260px, calc(40 * var(--vw) - 228px)); } }   /* and still out of the middle */
 @media (max-width: 1000px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 12px; margin-bottom: 200px; } }
 @media (prefers-reduced-motion: reduce) { .cft-tk { animation: cft-fade 5s ease both; transform: translateX(-50%); } }
+
+/* the five needs (cft-life.js, 2026-12-26): the pyramid, the quiet cards between the chapters */
+.cft-pyr { display: grid; justify-items: center; gap: 4px; width: 100%; max-width: 320px; margin: 0 auto 14px; }
+.cft-pyr > div { width: var(--w); min-width: max-content; padding: 6px 8px; display: flex; justify-content: center; align-items: center; gap: 7px; border-radius: 9px; background: rgba(31, 26, 61, .1); color: rgba(31, 26, 61, .62); font: 700 .82rem/1.2 var(--font-body); }
+.cft-pyr > div span { filter: grayscale(1); opacity: .55; } .cft-pyr > div b { font-weight: inherit; white-space: nowrap; }
+.cft-pyr > .done { background: #ffd76b; color: #1f1a3d; } .cft-pyr > .now { background: #1f1a3d; color: #fff; } .cft-pyr > .done span, .cft-pyr > .now span { filter: none; opacity: 1; }
+.cft-lifewrap { background: rgba(20, 16, 40, .74); }
+.cft-lifecard { max-width: 460px; padding: 26px 28px 24px; text-align: center; }
+.cft-lifecard > small { display: block; font: 700 .85rem/1.3 var(--font-body); color: #5b5478; }
+.cft-lifecard h3 { margin: 4px 0 12px; font-size: 1.7rem; line-height: 1.15; }
+.cft-lifecard p { margin: 0 0 12px; font-size: 1.05rem; line-height: 1.55; text-wrap: pretty; } .cft-lifecard .care { font-size: .92rem; color: #4a4466; border-top: 1px solid rgba(31, 26, 61, .16); padding-top: 12px; }
+.cft-lifecard .cft-btn { margin-top: 8px; }
+.cft-lifecard > * { animation: cft-lifein .7s var(--ease-out) both; } .cft-lifecard > h3 { animation-delay: .25s; } .cft-lifecard > p { animation-delay: .7s; } .cft-lifecard > p + p { animation-delay: 1.5s; } .cft-lifecard > .cft-btn { animation-delay: .9s; }
+@keyframes cft-lifein { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .cft-lifecard > * { animation: none; } }
+@media (max-height: 560px) { .cft-lifecard .cft-pyr { display: none; } .cft-lifecard { padding: 16px 20px; } }
+.cft-lifepage { justify-items: center; text-align: center; } .cft-mem { display: block; } .cft-mem summary { cursor: pointer; font-weight: 800; } .cft-mem p { margin: 8px 0 0; line-height: 1.5; }
+.cft-loudv { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at 50% 50%, rgba(16, 12, 34, 0) 52%, rgba(16, 12, 34, .62) 100%); transition: opacity 1.2s linear; }
+.cft-btn[data-act="lifecall"] { margin: 2px auto 14px; }

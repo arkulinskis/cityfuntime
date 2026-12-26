@@ -10,7 +10,7 @@
    - AURA: a silly meme number. Up for cool things, down for getting pooped on by a seagull.
    - toys before rules: piñatas, giant beach balls, sewer launch manholes, whoopee cushions, wacky waving tube men
    - ranged weapons with real projectiles (arcs, splashes, bounces, a boomerang), and ranged / flying figments whose shots
-     you can dodge, block, or PARRY straight back at them (skill + chance, like the melee wind-up)
+     you can step aside (they are open for a moment) or dodge THROUGH one: it flies straight back at them
    - flying: the Bean jetpack (hold Space in the air) and the Swoop Jacket glider, golden sky hoops to fly through
    - discovery + collection: animal neighbours and 12 "street brainrot" creatures to photograph for the Dex (E)
    - surprise: six new street events (low gravity, the T-pose glitch, cats and dogs, cheese meteors, SIX SEVEN, balloons),
@@ -426,11 +426,12 @@ function attach(G, api) {
       if (fxs) { W.burst(x, y + 0.3, z, fxs[0], fxs[1], { spread: (w.splash || 2) * 1.2, up: 3, size: 0.6 }); W.pop(x, y + 1.5, z, fxs[2], '#ffc21f', 1); }
       if (s.kind === 'balloon') SFX.splash();
       if (s.kind === 'whoopee') { fartSound(0.8, 0.2); W.burst(x, y + 0.5, z, '🟢', 6, { spread: 4, up: 1.5, size: 0.9, life: 1.6, grav: -0.5 }); for (const m of F.monsters) if (Math.hypot(m.x - x, m.z - z) < (w.splash || 4)) m.stun = Math.max(m.stun, w.stun || 2.5); }
-      if (s.kind === 'potato' || s.kind === 'gnome') { SFX.boom(); W.shake(s.kind === 'gnome' ? 0.6 : 0.35); if (s.kind === 'gnome') { W.burst(x, y + 0.5, z, '🎊', 12, { spread: 5, up: 6 }); hitstop(0.08); } }
+      if (s.kind === 'potato' || s.kind === 'gnome') { SFX.boom(); W.shakeAt(x, z, s.kind === 'gnome' ? 0.6 : 0.35, 24); if (s.kind === 'gnome') { W.burst(x, y + 0.5, z, '🎊', 12, { spread: 5, up: 6 }); hitstop(0.08); } }
       if (s.kind === 'spit' || s.kind === 'confetti' || s.kind === 'mustard' || s.kind === 'tshirt') W.burst(x, y, z, w.puff || '💦', 3, { spread: 1.2, up: 1.2, size: 0.4, life: 0.5 });
     } else {
       W.burst(x, y + 0.2, z, s.kind === 'tomato' ? '🍅' : s.kind === 'poop' ? '💩' : s.kind === 'lag' ? '📶' : '🟢', 4, { spread: 1.6, up: 1.5, size: 0.45, life: 0.6 });
       if (s.kind === 'tomato') SFX.splash();
+      if (s.src && F.active() && Math.hypot(x - P().x, z - P().z) < 3.4 && Math.hypot(W.player.vel.x, W.player.vel.z) > 2) F.crack(s.src);   // you got out of its way
     }
     removeShot(s);
   }
@@ -438,25 +439,19 @@ function attach(G, api) {
   function shotHitsPlayer(s) {
     const p = P(), m = s.src, kind = s.kind;
     if (F.dying || hideT > 0) { removeShot(s); return; }
-    if (F.blocking) {
-      if (G.rt.t - F.blockStart <= F.parryWindow() + 0.15) { // PERFECT PARRY: right back where it came from
-        s.owner = 'you'; s.t = 0; s.life = 3; s.hit = new Set(); s.g = 2;
-        const tx = m && F.monsters.includes(m) ? m.x : p.x - s.vx, ty = m && F.monsters.includes(m) ? monY(m) : p.y + 1, tz = m && F.monsters.includes(m) ? m.z : p.z - s.vz;
-        const dx = tx - s.obj.position.x, dy = ty - s.obj.position.y, dz = tz - s.obj.position.z, L = Math.hypot(dx, dy, dz) || 1, sp = 30;
-        s.vx = dx / L * sp; s.vy = dy / L * sp + 1; s.vz = dz / L * sp;
-        s.w = { dmg: Math.max(2, s.dmg / 2.2) * D.calc.dmgMul(G.level()), type: 'shot', knock: 9, stun: 2.2, word: 'RETURN TO SENDER!', puff: '✨' };
-        api.bump('reflects'); api.bump('parries');
-        W.pop(p.x, p.y + 2.7, p.z, pick(['RETURN TO SENDER!', 'NO U!', 'REFLECTED!', 'DENIED!', 'UNO REVERSE!']), '#ffd23f', 1.2);
-        W.burst(p.x, p.y + 1.4, p.z, '✨', 10, { spread: 3, up: 3 });
-        G.sfx.done(); W.shake(0.25); hitstop(T.hitstop.parry);
-        C.add('reflect'); C.aura(CH.AURA.reflect);
-        if (G.hero) G.hero.swag(D.TUNE.hype.swag.parry);
-        return;
-      }
-      F.hurt(s.dmg * (1 - F.blockPower()), m);
-      W.pop(p.x, p.y + 2.4, p.z, pick(['BLOCKED!', 'NOPE!', 'NOT TODAY!']), '#9fd0ff', 0.85);
-      C.add('block');
-      removeShot(s);
+    if (W.iframe && W.iframe()) { // you dodged straight through it: right back where it came from (a parry until 2026-12-26)
+      s.owner = 'you'; s.t = 0; s.life = 3; s.hit = new Set(); s.g = 2;
+      const back = m && F.monsters.includes(m), tx = back ? m.x : p.x - s.vx, ty = back ? monY(m) : p.y + 1, tz = back ? m.z : p.z - s.vz;
+      const dx = tx - s.obj.position.x, dy = ty - s.obj.position.y, dz = tz - s.obj.position.z, L = Math.hypot(dx, dy, dz) || 1, sp = 30;
+      s.vx = dx / L * sp; s.vy = dy / L * sp + 1; s.vz = dz / L * sp;
+      s.w = { dmg: Math.max(2, s.dmg / 2.2) * D.calc.dmgMul(G.level()), type: 'shot', knock: 9, stun: 2.2, word: 'RETURN TO SENDER!', puff: '✨' };
+      if (back) F.crack(m);
+      api.bump('reflects'); api.bump('dodges');
+      W.pop(p.x, p.y + 2.7, p.z, pick(['RETURN TO SENDER!', 'NO U!', 'REFLECTED!', 'DENIED!', 'UNO REVERSE!']), '#ffd23f', 1.2);
+      W.burst(p.x, p.y + 1.4, p.z, '✨', 10, { spread: 3, up: 3 });
+      G.sfx.done(); W.shake(0.2); hitstop(T.hitstop.parry);
+      C.add('reflect'); C.aura(CH.AURA.reflect);
+      if (G.hero) { G.hero.swag(D.TUNE.hype.swag.parry); if (G.hero.did) G.hero.did('reflect'); }
       return;
     }
     F.hurt(s.dmg, m);
@@ -737,7 +732,7 @@ function attach(G, api) {
     if (!list.length) return;
     const ped = pick(list), kid = W.isKid && W.isKid(ped.look, ped.type);
     if (kid && Math.random() < 0.6) { W.holdPed(ped, 2, 'wave'); W.say(ped.obj, pick(CH.KIDS), 2.4); }
-    else W.say(ped.obj, pick(CH.CHATTER), 3);
+    else W.say(ped.obj, ((Math.random() < 0.4 && G.life && G.life.street()) || pick(CH.CHATTER)).replace('{name}', G.save.name), 3);
   }
 
   // ------------------------------------------------------------------ animal neighbours and street brainrot (the Dex)

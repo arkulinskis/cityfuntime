@@ -34,7 +34,7 @@ window.__campOut = []; window.__campDone = false;
     for (const id of G.activeMissions()) G.abandon(id);
 
     // ---------- the HUD redesign + map size
-    const need = ['.cft-me', '.cft-vitals', '[data-hpbar]', '[data-restbar]', '.cft-missions', '[data-mcount]', '.cft-hotbar', '[data-pw="elem"]', '[data-pw="gun"]', '[data-pw="tool"]', '[data-bonk]', '[data-mms]', '[data-boro]', '[data-foe]', '[data-boss]', '.cft-swag'];
+    const need = ['.cft-me', '.cft-vitals', '[data-hpbar]', '[data-restbar]', '.cft-missions', '[data-mcount]', '.cft-hotbar', '[data-smartbtn]', '[data-bonk]', '[data-mms]', '[data-boro]', '[data-foe]', '[data-boss]', '.cft-swag'];
     const missing = need.filter(q => !document.querySelector(q));
     ok(!missing.length, 'the redesigned HUD has every piece (you, vitals, missions, hotbar, powers, map buttons, boss bar)' + (missing.length ? ': missing ' + missing.join(' ') : ''));
     ok(!!document.querySelector('.cft-vitals .cft-swag'), 'the swagger meter sits in the vitals card');
@@ -54,22 +54,20 @@ window.__campOut = []; window.__campDone = false;
     G.stepSim(70);   // refreshAvailability opens what's available
     const open0 = G.openMissions().length;
     ok(open0 === 1, 'only one mission on the map at the start (' + open0 + ')');
-    U.clearBanners(); s.m['c1-couch'] = { s: 'done', done: 1 }; G.stepSim(70);
-    ok(G.allow('critters') && !G.allow('toys'), 'the first mission switches on the first crazy thing (animal neighbours), not the second');
+    const sp1 = D.LIFE.STAGES[0].spine, sp2 = D.LIFE.STAGES[1].spine, fin = l => { for (const id of l) s.m[id] = { s: 'done', done: 1 }; }; U.clearBanners(); s.life = { n: 1, start: { 1: 1 }, low: { 1: 1 } }; fin(sp1.slice(0, 2)); G.stepSim(70); ok(G.allow('critters') && !G.allow('night') && !G.allow('mega'), 'the first missions bring the animal neighbours, nothing dangerous');
     const open1 = G.openMissions().filter(id => G.MISSION[id]).length;
-    ok(open1 === 3, 'after the first mission, 3 missions on the map (' + open1 + ')');
-    let saw = false; for (let i = 0; i < 40 && !saw; i++) { await sleep(200); saw = /weirder/.test(document.querySelector('[data-banners]').textContent); }
+    ok(open1 === 2, 'then 2 missions on the map (' + open1 + ')');
+    let saw = false; for (let i = 0; i < 40 && !saw; i++) { await sleep(200); G.stepSim(30); saw = /Meme chatter|Animal neighbours|Street toys/.test(document.querySelector('[data-banners]').textContent); }
     ok(saw, 'a banner announces the new crazy thing');
-    markDone(16); G.stepSim(70);
-    const shown = G.openMissions().filter(id => G.MISSION[id]).length + G.activeMissions().filter(id => G.MISSION[id]).length;
-    ok(shown <= 5 && shown >= 1, 'never more than 5 missions on the map (' + shown + ' with 16 done)');
-    const first = G.openMissions().find(id => G.MISSION[id]);
-    if (first) { G.accept(first); G.stepSim(5); const tot = G.openMissions().filter(id => G.MISSION[id]).length + G.activeMissions().filter(id => G.MISSION[id]).length; ok(tot <= 5, 'taking a mission keeps the total at 5 or less (' + tot + ')'); G.abandon(first); }
-    ok(G.allow('mega') && G.allow('storms') && G.allow('fire'), 'enough missions switch everything on (fires, storms, MEGA figments)');
+    s.life = { n: 2, start: { 2: 1 }, low: { 2: 1 }, end: { 1: 1 } }; fin(sp1); fin(sp2.slice(0, 5)); G.stepSim(70);
+    const nOn = () => G.openMissions().filter(id => G.MISSION[id] && !G.MISSION[id].vil).length + G.activeMissions().filter(id => G.MISSION[id] && !G.MISSION[id].vil).length, shown = nOn();
+    ok(shown <= 2 && shown >= 1, 'never more than 2 missions on the map in stage 2 (' + shown + ')');
+    const first = G.openMissions().find(id => G.MISSION[id]); if (first) { G.accept(first); G.stepSim(5); ok(nOn() <= 2, 'taking a mission keeps the total at 2 or less (' + nOn() + ')'); G.abandon(first); }
+    ok(G.allow('mega') && G.allow('day') && G.allow('fire') && !G.allow('storms'), 'near the end of stage 2: fires, day figments and a MEGA, but no storms yet'); G.stepSim(10);
     const mc = document.querySelector('[data-mcount]').textContent;
-    ok(/on the map/.test(mc) && /weird/.test(mc), 'the HUD shows missions on the map and how weird the city is: "' + mc + '"');
+    ok(/A door that locks/.test(mc) && /loud/.test(mc), 'the HUD shows which need you are on and how loud it is: "' + mc + '"');
     U.phone('camp'); await sleep(150);
-    ok(/crazy list/i.test(document.querySelector('[data-pbody]').textContent), 'the Campaign phone app lists the crazy list');
+    ok(/What it takes/.test(document.querySelector('[data-pbody]').textContent), 'the Campaign phone app shows the pyramid and what it takes'); fin(D.LIFE.STAGES.slice(0, 4).flatMap(q => q.spine)); fin(D.LIFE.STAGES[4].spine.slice(0, 7)); s.life = { n: 5, start: { 5: 1 }, low: { 5: 1 } }; G.life.calc();
     await ready();
 
     // ---------- the opening: immortal, everything chases, then home
@@ -105,7 +103,7 @@ window.__campOut = []; window.__campDone = false;
     ok(foes.length >= 5 && foes.every(m => m.aggro >= 999), 'everything chases you: ' + foes.length + ' figments, aggro everywhere');
     ok(K.fires.length > 0 && !!K.storm, 'fires and a lightning storm during the opening (' + K.fires.length + ' fires)');
     const hp0 = F.hp(); F.hurt(999); ok(F.hp() === hp0 && !F.dying, 'you can\'t die during the opening');
-    ok(K.useAmmo({ ammo: 3 }) && /∞/.test(document.querySelector('[data-pwn="elem"]').textContent), 'infinite ammo and powers during the opening');
+    ok(K.useAmmo({ ammo: 3 }) && /∞/.test(document.querySelector('[data-ammo]').textContent), 'infinite ammo and powers during the opening');
     // 2026-11-27: shooters right away, nothing saved, no achievements
     ok(G.aim && G.aim.guns().length >= 3 && G.aim.slot() === 'gun', 'a belt of shooters from the start of the dream (' + (G.aim ? G.aim.guns().length : 0) + ', slot ' + (G.aim && G.aim.slot()) + ')');
     { const before = s.updated; G.saveNow('test'); ok(s.updated === before && G.dreaming(), 'nothing is saved during the dream'); }
@@ -322,17 +320,17 @@ window.__campOut = []; window.__campDone = false;
     // more than one move (2026-12-25, "the MEGA knows one move"): a perfect block, a house and a car open it early; the dream's keep the old three
     ok(D.CAMPAIGN.MEGA.every(q => D.MOVES.mega[q.own]) && new Set(D.CAMPAIGN.MEGA.map(q => q.own)).size === D.CAMPAIGN.MEGA.length, 'every MEGA has a move of its own');
     { const mv0 = window.CFT_TEST.moves; window.CFT_TEST.moves = true; const shut = () => { mega.expose = 0; mega.state = 'walk'; mega.cd = 99; G.moves.mercy = 0; F.heal(9999); sim(3); };
-      shut(); W.player.vel.x = W.player.vel.z = 0; mega.x = pp.x + 14; mega.z = pp.z; mega.state = 'stomp'; mega.at = 0.1; mega.tx = pp.x; mega.tz = pp.z; const h2 = F.hp(); F.setBlock(true); sim(5); F.setBlock(false);
-      ok(F.hp() >= h2 - 0.01 && mega.state === 'dizzy', 'a perfect block stops even its stomp');
+      shut(); W.player.vel.x = W.player.vel.z = 0; mega.x = pp.x + 14; mega.z = pp.z; mega.state = 'stomp'; mega.at = 0.1; mega.tx = pp.x; mega.tz = pp.z; const h2 = F.hp(); W.dodge(1, 0, 1, true); sim(5);
+      ok(F.hp() >= h2 - 0.01 && (mega.soft > 0 || mega.state === 'dizzy'), 'a dodge right in its stomp: no damage, and it goes soft all over');
       { shut(); const car = Object.keys(D.VEHICLES).find(k => D.VEHICLES[k].mode === 'drive'); const r0 = W.ride(); W.setRide(Object.assign({}, D.VEHICLES[car])); W.player.heading = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)); W.player.speed = 16; const h3 = mega.hp; let k = 0; for (; k < 45 && mega.state !== 'dizzy'; k++) { W.player.speed = Math.max(W.player.speed, 14); sim(1); }
         ok(mega.state === 'dizzy' && mega.hp < h3, 'a ' + car + ' driven into it opens its heart (' + Math.round((h3 - mega.hp) / mega.mhp * 100) + '% of its health)'); W.player.speed = 0; W.setRide(r0); sim(2); }
-      shut(); mega.parried = true; sim(1); ok(mega.state === 'dizzy' && mega.expose > 5, 'a perfect block opens its heart'); shut();
+      shut(); mega.crackIt = true; sim(1); ok(mega.state === 'dizzy' && mega.expose > 3, 'a perfect dodge opens its heart'); shut();
       mega.cd = 0; mega.left = 2; mega.bag = ['charge']; mega.last = null; mega.x = pp.x + 14; sim(1); const id1 = mega.mv && mega.mv.id, q1 = G.moves.teles.length; ok(id1 && q1 > 0, 'it starts ' + id1 + ' with ' + q1 + ' mark(s) on the ground');
       K.megaKit.dizzy(mega, 'x'); sim(1); K.spawnFire(mega.hx + 1.5, mega.hz, 1); sim(3); ok(!K.fires.some(f => Math.hypot(f.x - mega.hx, f.z - mega.hz) < 4), 'no fire burns where its open heart is'); ok(!mega.mv && !G.moves.teles.length, 'made dizzy, its move and the marks are gone'); shut(); }
     const meg0 = c('megas'); mega.state = 'dizzy'; mega.expose = 5; sim(1); mega.hp = 0.01; K.meleeHit(pp, { x: 1, z: 0 }, w, false);
     ok(c('megas') === meg0 + 1, 'beating it counts (megas ' + c('megas') + ')');
     sim(120); clear(); F.heal(9999);
-    if (window.__megacost) { const r = await window.__megacost({ runs: 1, kinds: ['wobble'], bots: ['dodge'] }), q = r.res['wobble dodge']; info(r.lines[0]); ok(q.won === 1 && q.secs > 50 && q.secs < 120 && Object.keys(q.moves).length >= 4 && q.lost < 70, 'a whole fight with bare hands at level 3, dodging: ' + Math.round(q.secs) + ' s, ' + Object.keys(q.moves).length + ' different moves, ' + Math.round(q.lost) + '% of health'); await ready(); clear(); F.heal(9999); }
+    if (window.__megacost) { const r = await window.__megacost({ runs: 1, kinds: ['wobble'], bots: ['dodge'] }), q = r.res['wobble dodge']; info(r.lines[0]); ok(q.won === 1 && q.secs > 28 && q.secs < 110 && Object.keys(q.moves).length >= 4 && q.lost < 70, 'a whole fight with bare hands at level 3, dodging: ' + Math.round(q.secs) + ' s, ' + Object.keys(q.moves).length + ' different moves, ' + Math.round(q.lost) + '% of health'); await ready(); clear(); F.heal(9999); }
 
     // ---------- secrets in the tight gaps between buildings
     for (let i = 0; i < 40; i++) sim(10);

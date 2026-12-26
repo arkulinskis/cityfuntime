@@ -1,5 +1,7 @@
 # cft-chaos.js — juice, toys, ranged combat, flying and the Dex (the "chaos update")
 
+> **Changed 2026-12-26:** no block, parry, guard break or shield any more. A figment is tough until you dodge its strike, then open (`F.crack`, `F.isOpen`, `F.toughOf`): see [systems-combat](../systems-combat.md), part 4. Rows below that name `F.setBlock`, `F.blockPower`, `F.parryWindow` or `W.blocking` are history.
+
 ## At a glance
 
 | | |

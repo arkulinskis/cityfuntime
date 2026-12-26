@@ -6,7 +6,7 @@
    - your jacket opens like a cape: hold Space while falling to glide (2026-12-24, cft-cape.js draws it, W.glide drives it; it
      was an umbrella before; the Bean jetpack and the shop's glider jacket still win); UPDRAFTS rise
      from fires and sewer manholes
-   - a perfect dodge: jump while blocking (a hop away) just before a hit lands -> slow motion + a FLURRY of free hits
+   - a perfect dodge: A or D (or S) + Space just before a hit lands -> slow motion + a FLURRY of free hits
    - slow motion when you shoot or use a power high in the air (costs stamina)
    - chemistry: lightning jumps through metal (lamps, bins, mailboxes, hydrants, cars) to figments next to them; water on
      fire makes steam that blinds figments; being soaked (rain, a hydrant) makes you fireproof but lightning hits twice as hard
@@ -137,14 +137,17 @@ function attach(G, api) {
       return;
     } tip('dodge', '💨 Dodge hop! Do it right before a hit lands (when the ❗ ring turns gold) for a PERFECT DODGE and a flurry of free hits.'); };
   function slowmo(secs, k) { G.rt.slowmo = Math.max(G.rt.slowmo || 0, secs); G.rt.slowK = k; }
+  X.dodgeWindow = () => T.dodgeWindow + (G.fun && G.fun.dodgeBonus ? G.fun.dodgeBonus() : 0);
   X.perfectDodge = function (m) {
-    if (G.rt.t - dodgeT > T.dodgeWindow) return false;
+    if (G.rt.t - dodgeT > X.dodgeWindow()) return false;
     dodgeT = -9;
     m.stun = Math.max(m.stun, T.flurrySecs * 1.4); m.recover = 0;
     flurry = T.flurryHits;
     slowmo(T.flurrySecs, T.slowK);
     api.bump('perfectdodges'); mayhem('parry');
-    if (G.hero) G.hero.swag(D.TUNE.hype.swag.parry);
+    F.crack(m, 'perfect'); for (const o of F.monsters) if (o !== m && !o.dead && Math.hypot(o.x - P().x, o.z - P().z) < D.TUNE.combat.openPack) F.crack(o);   // everybody near falls for it
+    F.counter = G.rt.t + 3.5;
+    if (G.hero) { G.hero.swag(D.TUNE.hype.swag.parry); if (G.hero.did) G.hero.did('perfect'); }
     word(pick(['PERFECT DODGE!', 'TOO SLOW!', 'MATRIX MODE!', 'NOT EVEN CLOSE!']), 'violet', 'FLURRY: hit F as fast as you can!', true);
     W.burst(P().x, P().y + 1.2, P().z, '✨', 10, { spread: 3, up: 2 });
     return true;

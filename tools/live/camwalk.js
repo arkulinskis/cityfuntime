@@ -129,7 +129,7 @@ window.__camFight = function (o) {
   if (o.vans !== 0) {
     clearAll(); const L = []; for (let x = -90; x <= 90; x += 1.5) for (let z = -90; z <= 90; z += 1.5) { const c = W.carAt(home.x + x, home.z + z, 0); if (c && !L.includes(c)) L.push(c); }
     for (const kind of ['van', 'car']) for (const c of L.filter(q => !!q.van === (kind === 'van')).slice(0, o.vans || 6)) for (const [ux, uz, d] of [[c.ux, c.uz, 3.4], [-c.ux, -c.uz, 3.4], [-c.uz, c.ux, 2], [c.uz, -c.ux, 2]]) {
-      const x = c.x + ux * d, z = c.z + uz * d; if (!W.clearAt(x, z, 0.5) || W.carAt(x, z, 0.4) || W.roofAt(c.x - ux * 4, c.z - uz * 4) != null) continue;
+      const x = c.x + ux * d, z = c.z + uz * d; if (!W.clearAt(x, z, 0.5) || W.carAt(x, z, 0.4) || W.roofAt(c.x - ux * 4, c.z - uz * 4) != null || !W.clearAt(x + ux * 3, z + uz * 3, 1) || W.carAt(x + ux * 3, z + uz * 3, 1)) continue;   // (and the ball must stand free: a wall or the next car over it is not the camera's fault)
       for (const pitch of [0.02, 0.32]) { W.teleport(x, z); well(); W.cam.yaw = Math.atan2(-ux, -uz); W.cam.pitch = pitch; W.cam.cur = W.cam.dist; G.stepSim(20); add(kind, W.cam.cur); addBall(kind, W.cam.yaw); const q = W.camera.position, i = W.carAt(q.x, q.z, 0); if (i && q.y - W.groundAt(q.x, q.z) < (i.van ? 2.1 : 1.45)) res[kind].inside = (res[kind].inside || 0) + 1; }
     }
   }

@@ -104,6 +104,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 15 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
 | 16 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
 | 16b | cft-story-data.js, cft-story.js | `CFTStory` | the three villains: takeovers, the snail, scenes with decisions (since 2026-12-25) | [cft-story](modules/cft-story.md) |
+| 16c | cft-life.js | `CFTLife` | the five needs: chapters, how loud the figments get, the ending (since 2026-12-26) | [cft-life](modules/cft-life.md) |
 | 17 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
 | 17b | cft-wreck.js | `CFTWreck` | how buildings go down, cracks, chains (since 2026-12-24) | [cft-wreck](modules/cft-wreck.md) |
 | 17c | cft-house.js | `CFTHouse` | house gun, telekinesis | [cft-house](modules/cft-house.md) |
@@ -175,7 +176,7 @@ meter) and feed minimap markers through a `markers(list)` method. See [modules/c
 ## 5. Data and balance
 
 All numbers live in `D` (cft-content.js). `D.TUNE` at the end of the file is the tree of balance knobs. Admins change them
-live in Admin > Balance (cft-wiki.js), which publishes a flat override map (`{"TUNE.combat.parry": 0.25}`) through
+live in Admin > Balance (cft-wiki.js), which publishes a flat override map (`{"TUNE.combat.tough": 0.5}`) through
 `server_code/Balance.py` into `app_settings`. The game fetches it with `get_balance` and `D.applyBalance` changes `D` in
 place. Some values are read only once (world people/traffic counts, graphics, a few camp/wild timers) and need a reload.
 Full story: [balance.md](balance.md).

@@ -10,7 +10,7 @@
        orange = a ring that shuts on you: DASH out through it
        yellow = red light: DON'T MOVE while it looks
      The shape follows you, then LOCKS (a flash and a tick) for the last stretch: that is the moment to dodge.
-   - Dodge right before a hit = the old perfect dodge (slow motion + flurry, cft-wild.js). G still blocks and parries.
+   - Dodge right before a hit = the old perfect dodge (slow motion + flurry, cft-wild.js). (The shield, G, is gone since 2026-12-26: a dodge is the defence, and it opens the figment: cft-fun F.crack.)
    - Only a few figments attack at once (D.MOVES.tokens); the others circle you, so a crowd stays readable.
    - After an attack a figment is open for a moment (m.recover: your hits are OPENINGS). A charge into a wall knocks it dizzy.
      Small ones drop their attack when you hit them; big ones (poise) only for a counter or a stunning hit.
@@ -118,7 +118,8 @@ function attach(G, api) {
   // ------------------------------------------------------------------ a hit lands (or doesn't)
   const PAD = 0.15;
   const height = () => { const p = P(); return p.y - gy(p.x, p.z); };
-  function dodged(how) {
+  function dodged(how, m) {
+    if (m && G.fun.crack) G.fun.crack(m, how);
     api.bump('teledodges'); api.bump('dodges');
     const p = P();
     W.pop(p.x, p.y + 2.3, p.z, how === 'jump' ? pick(['OVER IT!', 'HOP!', 'SKIPPED IT!']) : how === 'roll' ? pick(['UNDER IT!', 'LIMBO!', 'TOO LOW!']) : how === 'still' ? pick(['STATUE!', 'WHO, ME?', 'NOT A TWITCH!']) : how === 'gap' ? pick(['THROUGH THE GAP!', 'THREADED IT!', 'MIND THE GAP!']) : pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
@@ -129,15 +130,15 @@ function attach(G, api) {
     const p = P(), g = W.dodging && W.dodging();
     if (F.dying || W.ride().mode === 'drive' || G.state() !== 'play' || G.rt.busy || U.isOpen()) return 'none';
     if (hit) {
-      if (o.hue === 'jump' && height() > 0.45) { dodged('jump'); return 'dodge'; }
-      if (o.hue === 'roll' && g && g.roll) { if (!perfect(m)) dodged('roll'); return 'dodge'; }
+      if (o.hue === 'jump' && height() > 0.45) { dodged('jump', m); return 'dodge'; }
+      if (o.hue === 'roll' && g && g.roll) { if (!perfect(m)) dodged('roll', m); return 'dodge'; }
       if (o.hue !== 'roll' && height() > (o.air || 2.4)) return 'miss';   // up on a roof, or high in the air
       if (perfect(m)) return 'dodge';
-      if (W.iframe && W.iframe()) { dodged(); return 'dodge'; }
+      if (W.iframe && W.iframe()) { dodged('', m); return 'dodge'; }
       if (m.prop) { F.hurt(6, null); const dx = p.x - (o.from || m).x, dz = p.z - (o.from || m).z, dl = Math.hypot(dx, dz) || 1; W.player.vel.x += dx / dl * 9; W.player.vel.z += dz / dl * 9; W.player.vy = 8; W.player.grounded = false; return 'hit'; }   // junk out of the hurricane (cft-camp.js)
       if (M.mercy > G.rt.t) return 'mercy';   // just hit: a crowd can't chain you
       const r = F.takeHit(m, { mul: o.mul, steal: o.steal, far: true });
-      if (m.mega && r === 'parry') m.parried = true;   // a MEGA: its heart pops out (cft-camp.js megaTick)
+      
       if (r === 'hit' || r === 'break') {
         M.mercy = G.rt.t + 0.7;
         const f = o.from || m, dx = p.x - f.x, dz = p.z - f.z, dl = Math.hypot(dx, dz) || 1, k = o.push || 0;
@@ -155,7 +156,7 @@ function attach(G, api) {
     let hit = false, near = false;
     for (const q of list) { if (inside(q, p.x, p.z, PAD)) hit = true; near = near || q.near; }
     const r = land(m, hit, o);
-    if (r === 'miss' && near && height() < 2.4) { if (!perfect(m)) dodged(); return 'dodge'; }   // you were in it and got out
+    if (r === 'miss' && near && height() < 2.4) { if (!perfect(m)) dodged('', m); return 'dodge'; }   // you were in it and got out
     return r;
   }
 
@@ -169,7 +170,7 @@ function attach(G, api) {
   }
   function wave(m, K, x, z, R) {
     M.waves.push({ m, K, x, z, r: 0.6, R: R || K.R, v: K.v || 9, hit: false, q: tele({ shape: 'ring', hue: 'jump', x, z, r: 1.4, r0: 0.2 }) });
-    W.shake(0.2); sfx('boom');
+    W.shakeAt(x, z, 0.2, 16); sfx('boom');
   }
   function puddle(x, z, r, secs) {
     if (M.puddles.length > 10) { const o = M.puddles.shift(); drop(o.q); }
@@ -191,7 +192,7 @@ function attach(G, api) {
       b.sp.material.rotation += dt * 7; b.q.k = k; if (inside(b.q, p.x, p.z)) b.q.near = true;
       if (k < 1) continue;
       W.burst(b.x1, b.y1 + 0.3, b.z1, b.K.boom || '💥', LOW ? 3 : 6, { spread: b.K.r * 1.2, up: 3, size: 0.55, life: 0.6 });
-      W.shake(clamp(0.3 - Math.hypot(b.x1 - p.x, b.z1 - p.z) * 0.015, 0, 0.25)); sfx(b.K.goo ? 'splash' : 'thump');
+      W.shakeAt(b.x1, b.z1, 0.25, 9); sfx(b.K.goo ? 'splash' : 'thump');
       M.bombs.splice(i, 1); W.scene.remove(b.sp); b.sp.material.dispose();
       const up = Math.abs(p.y - b.y1) < 2.4;
       if (up) { const h = height(); strikeTeles(b.m, [b.q], { hue: 'hit', mul: b.K.mul, push: b.K.push || 0, from: { x: b.x1, z: b.z1 }, air: Math.max(2.4, h + 1) }); }
@@ -372,11 +373,11 @@ function attach(G, api) {
         if (Math.random() < dt * 14) W.burst(m.x, m.obj.position.y + 0.2, m.z, '💨', 1, { spread: 0.8, up: 0.8, size: 0.5, life: 0.4 });
         if (!v.hit && (!q || inside(q, p.x, p.z, 0.5)) && Math.hypot(p.x - m.x, p.z - m.z) < m.r + 0.8 && Math.abs(p.y - m.obj.position.y) < 1.7) { v.hit = true; land(m, true, O(v.K)); if (m.mv !== v) return 0; }
         if (lost > sp * dt * 0.6 && v.t > 0.08) {
-          W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(['BONK! WALL!', 'WRONG WAY!', 'SPLAT!']), '#ffc21f', 1); W.shake(0.25); sfx('thump');
-          if (q && q.near && !v.hit) dodged();
+          W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(['BONK! WALL!', 'WRONG WAY!', 'SPLAT!']), '#ffc21f', 1); W.shakeAt(m.x, m.z, 0.25, m.mega ? 34 : 9); sfx('thump');
+          if (q && q.near && !v.hit) dodged('', m);
           finish(m, 1.8); return 0;
         }
-        if (v.t * sp >= v.K.len) { if (q && q.near && !v.hit) dodged(); return -1; }
+        if (v.t * sp >= v.K.len) { if (q && q.near && !v.hit) dodged('', m); return -1; }
         return sp;
       },
     },
@@ -396,7 +397,7 @@ function attach(G, api) {
         q.k = k;
         if (k < 1) return 1;
         v.y = 0; m.x = q.x; m.z = q.z; const e = { x: m.x, z: m.z }; if (!m.def.fly && !m.mega) W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m);
-        W.burst(m.x, gy(m.x, m.z) + 0.3, m.z, '💨', LOW ? 4 : 8, { spread: K.r * 1.5, up: 1.5, size: 0.7, life: 0.5 }); W.shake(clamp(0.45 - Math.hypot(m.x - P().x, m.z - P().z) * 0.03, 0, 0.4)); sfx('thump');
+        W.burst(m.x, gy(m.x, m.z) + 0.3, m.z, '💨', LOW ? 4 : 8, { spread: K.r * 1.5, up: 1.5, size: 0.7, life: 0.5 }); W.shakeAt(m.x, m.z, 0.4, m.mega ? 34 : 11); sfx('thump');
         strikeTeles(m, v.q, O(K));
         if (m.mv === v && K.wave) wave(m, K, m.x, m.z, K.wave);
         return -1;
@@ -422,7 +423,7 @@ function attach(G, api) {
         v.cd = (v.cd || 0) - dt;
         if (v.cd <= 0 && inside(q, p.x, p.z) && height() < 2) { v.cd = 0.75; v.hit = land(m, true, O(v.K)) === 'hit'; if (m.mv !== v) return 0; }
         if (Math.random() < dt * 10) W.burst(m.x, m.obj.position.y + 0.4, m.z, '💨', 1, { spread: 2.5, up: 0.6, size: 0.5, life: 0.4 });
-        if (v.t > v.K.secs) { if (q.near && !v.hit) dodged(); W.pop(m.x, m.obj.position.y + 2, m.z, pick(['SO DIZZY...', 'WOOOAH...']), '#ffffff', 0.8); finish(m, 1.5); return 0; }
+        if (v.t > v.K.secs) { if (q.near && !v.hit) dodged('', m); W.pop(m.x, m.obj.position.y + 2, m.z, pick(['SO DIZZY...', 'WOOOAH...']), '#ffffff', 0.8); finish(m, 1.5); return 0; }
         return sp;
       },
     },
@@ -433,7 +434,7 @@ function attach(G, api) {
       go(m, v) {
         const q = v.q[0], f = fwd(q.yaw);
         for (let i = 1; i <= (LOW ? 2 : 4); i++) W.burst(m.x + f.x * q.r * i / 4, m.obj.position.y + 0.8, m.z + f.z * q.r * i / 4, v.K.e || '💨', 2, { spread: i * 1.2, up: 1, size: 0.6, life: 0.5 });
-        sfx(v.K.snd || 'whoosh'); W.shake(0.15); strikeTeles(m, v.q, O(v.K));
+        sfx(v.K.snd || 'whoosh'); W.shakeAt(m.x, m.z, 0.15, m.mega ? 30 : 9); strikeTeles(m, v.q, O(v.K));
       },
     },
     // everything around it at head height (violet: roll under), or on the ground
@@ -480,7 +481,7 @@ function attach(G, api) {
         q.k = k; if (inside(q, p.x, p.z)) q.near = true;
         if (k < 1) return 0;
         const e = { x: m.x, z: m.z }; if (!m.mega) W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m);
-        m.hidden = false; m.obj.visible = true; W.burst(m.x, m.obj.position.y + 0.5, m.z, '🪨', LOW ? 4 : 9, { spread: 3, up: 6, size: 0.5 }); W.shake(0.35); sfx('boom');
+        m.hidden = false; m.obj.visible = true; W.burst(m.x, m.obj.position.y + 0.5, m.z, '🪨', LOW ? 4 : 9, { spread: 3, up: 6, size: 0.5 }); W.shakeAt(m.x, m.z, 0.35, m.mega ? 34 : 11); sfx('boom');
         strikeTeles(m, v.q, O(K));
         return -1;
       },
@@ -497,7 +498,7 @@ function attach(G, api) {
         for (const q of v.q) { const e0 = q.s < 0 ? -a : v.off + K.gap / 2, e1 = q.s < 0 ? v.off - K.gap / 2 : a, c = (e0 + e1) / 2; q.w = Math.max(0.2, e1 - e0); q.yaw = yaw; q.x = m.x + rx * c; q.z = m.z + rz * c; q.dx = null; }
       },
       aim(m, v, dt) { const p = P(), y = v.yaw + ang(faceYaw(m, p.x, p.z), v.yaw) * Math.min(1, dt * 7); turn(m, p.x, p.z, dt * 9); if (Math.abs(ang(y, v.yaw)) > 0.004) this.lay(m, v, y); },
-      go(m, v) { v.x0 = m.x; v.z0 = m.z; v.wall = newWall(v); sfx('whoosh'); W.shake(0.15); },
+      go(m, v) { v.x0 = m.x; v.z0 = m.z; v.wall = newWall(v); sfx('whoosh'); W.shakeAt(m.x, m.z, 0.15, m.mega ? 30 : 9); },
       act(m, v, dt) {
         const K = v.K, p = P(), f = fwd(v.yaw), rx = -f.z, rz = f.x, a = v.t * K.v, last = v.a || 0; v.a = a;
         layWall(v, a, Math.min(1, v.t * 6, Math.max(0, (K.len - a) / 2)));
@@ -505,7 +506,7 @@ function attach(G, api) {
         for (const q of v.q) { q.k = 1; q.a = clamp((K.len - a) / 3, 0, 1) * 0.55; }
         if (!v.hit && along > last - 0.5 && along < a + 0.5) {
           if (Math.abs(u) < K.w / 2 + PAD) {
-            if (Math.abs(u - v.off) < K.gap / 2 - PAD) { v.hit = true; dodged('gap'); }
+            if (Math.abs(u - v.off) < K.gap / 2 - PAD) { v.hit = true; dodged('gap', m); }
             else { const r = land(m, true, Object.assign(O(K), { from: { x: p.x - f.x, z: p.z - f.z }, air: 2.2 })); if (m.mv !== v) return 0; if (r !== 'none' && r !== 'miss') v.hit = true; }
           }
         }
@@ -528,8 +529,8 @@ function attach(G, api) {
           if (d > R + 0.6) v.out = true;
           return 0.1;
         }
-        W.burst(v.cx, gy(v.cx, v.cz) + 0.6, v.cz, '💥', LOW ? 3 : 7, { spread: 3, up: 4, size: 0.7 }); W.shake(0.3); sfx('boom');
-        if (!v.hit && d < 1.6) land(m, true, O(K)); else if (v.out && !v.hit && (q.near || c.near)) dodged();
+        W.burst(v.cx, gy(v.cx, v.cz) + 0.6, v.cz, '💥', LOW ? 3 : 7, { spread: 3, up: 4, size: 0.7 }); W.shakeAt(v.cx, v.cz, 0.3, 12); sfx('boom');
+        if (!v.hit && d < 1.6) land(m, true, O(K)); else if (v.out && !v.hit && (q.near || c.near)) dodged('', m);
         return -1;
       },
     },
@@ -544,11 +545,11 @@ function attach(G, api) {
         for (let i = v.q.length - 1; i >= 0; i--) {
           const q = v.q[i]; q.k = Math.min(1, (v.t - q.t0) / K.fuse); if (q.k < 1) continue;
           v.q.splice(i, 1); drop(q);
-          W.burst(q.x, gy(q.x, q.z) + 0.2, q.z, K.boom || '💥', LOW ? 2 : 4, { spread: 1.6, up: 5, size: 0.55, life: 0.55 }); W.shake(0.12); sfx('thump');
+          W.burst(q.x, gy(q.x, q.z) + 0.2, q.z, K.boom || '💥', LOW ? 2 : 4, { spread: 1.6, up: 5, size: 0.55, life: 0.55 }); W.shakeAt(q.x, q.z, 0.12, 8); sfx('thump');
           if (inside(q, p.x, p.z, PAD)) { land(m, true, Object.assign(O(K), { from: q })); if (m.mv !== v) return 0; v.hit = true; }
         }
         if (v.left > 0 || v.q.length) return 0.1;
-        if (!v.hit) dodged();
+        if (!v.hit) dodged('', m);
         return -1;
       },
     },
@@ -563,7 +564,7 @@ function attach(G, api) {
         const in_ = inside(q, p.x, p.z); if (in_) q.near = true;
         if (v.t > 0.22 && !v.hit) { v.moved = in_ && (sp > 1.4 || up > 1.4) ? v.moved + dt : 0; if (v.moved > 0.06) { const r = land(m, true, Object.assign(O(K), { air: 99, push: 4 })); if (m.mv !== v) return 0; if (r === 'hit' || r === 'block' || r === 'parry' || r === 'break') { v.hit = true; if (r === 'hit') W.pop(p.x, p.y + 2.8, p.z, pick(['TICKET!', 'CAUGHT YOU!', 'I SAW THAT!']), '#ff3b30', 1); } } }
         if (v.t < K.secs) return 0.1;
-        if (!v.hit && q.near && in_) dodged('still');
+        if (!v.hit && q.near && in_) dodged('still', m);
         return -1;
       },
     },

@@ -1,5 +1,7 @@
 # cft-fun.js — street life and the whole melee combat loop (figments, weapons, health, guardians, folk, sweethearts, chasers, events)
 
+> **Changed 2026-12-26:** no block, parry, guard break or shield any more. A figment is tough until you dodge its strike, then open (`F.crack`, `F.isOpen`, `F.toughOf`): see [systems-combat](../systems-combat.md), part 4. Rows below that name `F.setBlock`, `F.blockPower`, `F.parryWindow` or `W.blocking` are history.
+
 ## At a glance
 
 | | |

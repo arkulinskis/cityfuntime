@@ -13,10 +13,11 @@
    F.maxHp() · F.hurt(n) · F.heal(n) · F.quaff() · F.metroOpen(place) · F.localName(kind) · F.cityName()
    Everything it keeps is in save.fun: {hearts, king, folk{}, folkAt{}, crushes[], grudges{}, feats{}, hp, cleared{}, wallet}.
    Combat rework (2026-11-17, "blocks and an ability to anticipate an attack, so there is both chance and skill"): a monster
-   in reach winds up (red ❗ + a ring that shrinks to its reach), then strikes. Step out of reach = dodged; hold block
-   (F.setBlock: G, right mouse, 🛡️) = most of the damage stopped (a heavy hitter can still break it); block in the last
-   moment before the strike (D.COMBAT.parry + shield) = PERFECT PARRY (no damage, a long stun, your next hit counters for
-   x2.5). Hits during a monster's recovery are OPENINGS (x1.35). Quick hits build a combo. F swings also smash street
+   in reach winds up (red ❗ + a ring that shrinks to its reach), then strikes. Step out of reach = dodged.
+   Dodge first (2026-12-26, the user: "make monster defence high before so they are harder to kill, then if i dodged
+   successfully they become vulnerable"; the shield is gone: "it is hard to use"): a figment is on its guard (D.COMBAT.tough of
+   every hit gets through) until its attack misses you; then it is WIDE OPEN (F.crack: m.open, x D.COMBAT.open, any weapon) for
+   a few seconds, with a gold glow under it. Hits during a monster's recovery are OPENINGS (x1.35). Quick hits build a combo. F swings also smash street
    furniture and parked cars (W.hitProp); driving into a monster knocks it flat. Hype events go to G.hero. */
 (function () {
 'use strict';
@@ -54,10 +55,10 @@ function attach(G, api) {
   const onInput = () => { inputT = G.rt.t; };
   F.handsOff = () => G.rt.t - inputT;   // seconds since the last key, click or stick
   for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.addEventListener(ev, onInput, { capture: true, passive: true });
-  function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold || F.blocking || (G.aim && G.aim.on())) onInput(); }
+  function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold || (G.aim && G.aim.on())) onInput(); }
   // a figment that towers over you is close: the camera steps back (cft-world updateCamera, D.TUNE.camera.tall*); seconds left
   function tallTick() { const C = D.TUNE.camera, p = P(); for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < C.tallR && (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) >= C.tall) { W.tallNear = G.rt.t + C.tallSecs; break; } W.tallOn = W.tallNear > G.rt.t; }
-  F.blocking = false; F.blockStart = -99; F.combo = 0; F.counter = 0;
+  F.combo = 0; F.counter = 0;
   let lastHitT = -99;
   let alive = true, cool = 0, slow = 0, propT = 0, eventT = 45 + Math.random() * 25, shopT = 0, rivalCool = 0, weaponOn, weaponHeld, lastHurt = -99, foeT = 0, guardT = 0;
   F.guards = new Map();
@@ -134,17 +135,39 @@ function attach(G, api) {
     weaponOn = id;
     const it = D.ITEMS[save().equip.weapon];
     W.setWeapon(!onFoot() ? null : ov ? ov : lw ? lw.mesh : it && it.weapon ? it.weapon.mesh : null);
-    if (ov) return;   // a shooter in hand only while aiming with slot 5: not a weapon change
+    if (ov) return;   // a shooter in the hand is not a change of your close weapon
     // a new weapon in hand shows how far it reaches: a gold ring on the ground (2026-11-19)
     const wk = id.replace(':ride', ''), changed = weaponHeld !== undefined && wk !== weaponHeld; weaponHeld = wk;
     if (changed && onFoot() && W.showReach) { const w = weapon(); W.showReach(F.trueReach(w)); if (!w.ranged) W.pop(P().x, P().y + 2.3, P().z, 'REACH ' + F.trueReach(w).toFixed(1) + ' m', '#ffc21f', 0.7); }
   }
-  // Guarding: G or the 🛡️ button, held (the right mouse button aims since 2026-11-19: cft-aim.js). On foot only.
-  F.setBlock = function (on) {
-    on = !!on && alive && onFoot() && !F.dying;
-    if (on && !F.blocking) F.blockStart = G.rt.t;
-    F.blocking = on; W.blocking = on;
+  // ---- wide open: its attack missed you, so for a few seconds every hit counts double and more
+  const OPEN_M = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  const OPEN_G = (W.keepGeo || (g => g))(new THREE.RingGeometry(0.78, 1, 36).rotateX(-Math.PI / 2));
+  F.isOpen = m => m.open > G.rt.t;
+  // how much of a hit gets through its guard before you dodged it: new players feel it less
+  F.toughOf = () => { const L = G.level(); return CB.toughLow + (CB.tough - CB.toughLow) * clamp((L - 1) / Math.max(1, CB.toughLvl - 1), 0, 1); };
+  F.crack = function (m, how) {
+    if (!m || m.dead || m.prop) return;
+    if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
+    if (!F.monsters.includes(m)) return;
+    const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
+    m.open = Math.max(m.open || 0, G.rt.t + secs);
+    if (!m.openRing) { m.openRing = new THREE.Mesh(OPEN_G, OPEN_M); m.openRing.renderOrder = 4; m.openRing.frustumCulled = false; W.scene.add(m.openRing); }
+    if (was) return;
+    m.tonk = 0;
+    api.bump('opened');
+    W.pop(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.2, m.z, pick(['WIDE OPEN!', 'NOW! HIT IT!', 'IT TRIPPED!', 'GUARD DOWN!']), '#ffd23f', 1.05);
+    if (G.sfx.tick) G.sfx.tick();
+    if (!fun().openTip) { fun().openTip = 1; U.tip('💫 You dodged it, and now it is wide open (the gold ring): hit it with anything you have.', () => { delete fun().openTip; }); }
   };
+  function openTick() {
+    for (const m of F.monsters) {
+      if (!m.openRing) continue;
+      if (!F.isOpen(m)) { W.scene.remove(m.openRing); m.openRing = null; continue; }
+      const left = m.open - G.rt.t, r = (m.r + 0.55) * (1 + 0.06 * Math.sin(G.rt.t * 11)) * Math.min(1, 0.4 + left * 0.6);
+      m.openRing.position.set(m.x, W.standAt(m.x, m.z) + 0.12, m.z); m.openRing.scale.set(r, 1, r); m.openRing.visible = !m.hidden;
+    }
+  }
   // The real reach (2026-11-21, the user: "a visual indication how far the melee attack reaches... I don't think the end of the
   // weapon is the real distance"): F.attack hits a figment when the distance between your middle and its middle is within
   // reach + its body radius, so the line you see is drawn at reach + an ordinary figment's radius (REACH_BODY). Bigger figments
@@ -163,7 +186,7 @@ function attach(G, api) {
     }
     return { r: w.reach + REACH_BODY, arc: Math.min(360, arc), hot, ranged: !!w.ranged && w.ranged !== 'cone' };
   };
-  // Fire a shooter that isn't in your hand (cft-aim slot 5): the same rules as shooting from the hand in F.attack.
+  // Fire a shooter that isn't in your hand (cft-aim: the distance group): the same rules as shooting from the hand in F.attack.
   F.shoot = function (w0) {
     if (!alive || quiet() || F.dying) return false;
     if (!onFoot()) return false;
@@ -217,16 +240,16 @@ function attach(G, api) {
     for (let i = 0; i < atImpactQ.length; i++) if (G.rt.t >= atImpactQ[i].t) { const q = atImpactQ.splice(i--, 1)[0]; try { q.fn(); } catch (e) { console.error('[cft] impact fx', e); } }
   }
   F.atImpact = fn => atImpact(fn);
-  F.blockPower = () => clamp(CB.block + (G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0), 0.4, 0.92);   // + the weapon in hand (2026-11-21)
-  F.parryWindow = () => CB.parry + ((G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0)) * 0.6;
+  // what the old shields and guarding weapons give now: a longer moment in which a dodge counts as perfect (seconds)
+  F.dodgeBonus = () => clamp(((G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0)) * 0.6, 0, 0.3);
+  F.goldAt = () => (G.wild ? G.wild.dodgeWindow() : D.TUNE.wild.dodgeWindow);   // the ring turns gold this long before the strike: dodge now
   // yaw (a left click, 2026-12-18, the user: "face where I clicked, first face then do the action"): turn that way first,
   // so the aim assist below picks a figment in front of where you clicked, and hold that facing through the swing
   F.attack = function (yaw) {
     if (!alive || quiet()) return false;
-    if (cool > 0) { if (cool < BUFFER && onFoot() && !F.blocking) buffered = { yaw, t: G.rt.t }; return false; }   // a press a touch early waits its turn
+    if (cool > 0) { if (cool < BUFFER && onFoot()) buffered = { yaw, t: G.rt.t }; return false; }   // a press a touch early waits its turn
     buffered = null;
     if (!onFoot()) { U.toast('Hop off your ride to bonk things (V), or just drive into them.'); cool = 0.6; return false; }
-    if (F.blocking) return false;
     if (yaw != null && W.faceFor) W.faceFor(yaw);
     const w = G.rpg ? G.rpg.modWeapon(weapon()) : weapon(), p = P();
     // aim assist: turn to the nearest figment in front of you (or right next to you), with a little lunge. Never when
@@ -320,14 +343,14 @@ function attach(G, api) {
   F.hold = function (on) {
     if (on) { holdAt = G.rpg && G.rpg.has('charge') && onFoot() && !quiet() ? G.rt.t : 0; holdFx = 0; return; }
     const full = holdAt && G.rt.t - holdAt >= D.TUNE.talents.charge.secs; holdAt = 0;
-    if (!full || quiet() || F.blocking) return;
+    if (!full || quiet()) return;
     chargeGo = true; cool = 0; try { F.attack(W.isLocked && W.isLocked() ? W.cam.yaw : null); } finally { chargeGo = false; }
   };
   F.charging = () => holdAt ? Math.min(1, (G.rt.t - holdAt) / D.TUNE.talents.charge.secs) : 0;
   function holdTick() {
     if (!holdAt) return;
     if (G.rt.t - holdAt > 8) { holdAt = 0; return; }   // let go outside the window
-    if (F.blocking || !onFoot() || F.dying || weapon().ranged) { holdAt = 0; return; }
+    if (!onFoot() || F.dying || weapon().ranged) { holdAt = 0; return; }
     const k = F.charging(), p = P(); if (k < 0.35 || G.rt.t < holdFx) return;
     holdFx = G.rt.t + (k < 1 ? 0.14 : 0.3);
     if (k >= 1 && holdFx < 1e9 && !F.chargeSaid) { F.chargeSaid = 1; W.pop(p.x, p.y + 2.5, p.z, 'LET GO!', '#ffd23f', 0.9); G.sfx.tick(); }
@@ -476,6 +499,7 @@ function attach(G, api) {
   function removeMonster(m, poof, onImpact) {
     if (m.plate) { if (m.plate.parent) m.plate.parent.remove(m.plate); m.plate.userData.plate.dispose(); m.plate = null; }
     removeTele(m); if (G.moves) G.moves.cancel(m);
+    if (m.openRing) { W.scene.remove(m.openRing); m.openRing = null; }
     const i = F.monsters.indexOf(m);
     if (i >= 0) F.monsters.splice(i, 1);
     // a beaten figment stays on screen until the blow lands (onImpact: the contact frame), then pops
@@ -488,6 +512,13 @@ function attach(G, api) {
     // weaknesses (D.MONSTERS[kind].weak, 2026-11-21): bonk / shot / water / volt / fire / stomp
     const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
+    // on its guard or wide open (F.crack). The dream lets you mash; whatever the world does to them (fires, falling houses) ignores it
+    const open = F.isOpen(m), guarded = !open && F.mine() && !m.introFoe && w.move !== 'car' && !(G.camp && G.camp.inIntro && G.camp.inIntro());
+    if (open) w = Object.assign({}, w, { dmg: w.dmg * CB.open });
+    else if (guarded) {
+      w = Object.assign({}, w, { dmg: w.dmg * F.toughOf() }); m.tonk = (m.tonk || 0) + 1;
+      if (m.tonk >= 3 && !fun().guardTip) { fun().guardTip = 1; U.tip('🧱 It is on its guard: your hits hardly count. Let it attack, step out of the way (A or D + Space) and it is wide open.', () => { delete fun().guardTip; }); }
+    }
     const melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
     const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
     if (F.mine()) for (const o of F.monsters) if (o === m || ((o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
@@ -505,8 +536,8 @@ function attach(G, api) {
       const ix = m.x - f.x * m.r * 0.6, iy = m.obj.position.y + (yy - m.obj.position.y) * 0.55, iz = m.z - f.z * m.r * 0.6;
       if (melee && W.strike) { W.strike.hit(ix, iy, iz, { r: m.r, dir: f, crit, fin, kill: killed, col: sw ? sw.col : 0xffc21f }); W.launchFoe(m.obj, fin && !poise); }
       else if (W.impactFx) W.impactFx(ix, iy, iz, m.r, crit ? 0xffd23f : 0xffffff);
-      W.pop(m.x, yy + 0.6, m.z, word, killed ? '#ff5c8a' : '#ffc21f');
-      W.pop(m.x + 0.7, yy + 1.35, m.z, String(Math.max(1, Math.round(dmg * 10))), crit ? '#ffc21f' : '#ffffff', 0.7);  // damage numbers (x10)
+      W.pop(m.x, yy + 0.6, m.z, word, killed ? '#ff5c8a' : guarded ? '#cfc9de' : '#ffc21f');
+      W.pop(m.x + 0.7, yy + 1.35, m.z, String(Math.max(1, Math.round(dmg * 10))), crit || open ? '#ffc21f' : guarded ? '#cfc9de' : '#ffffff', open ? 0.95 : guarded ? 0.55 : 0.7);  // damage numbers (x10)
       if (w.puff) W.burst(m.x, yy, m.z, w.puff, 5, { spread: 2.5, up: 2.5, size: 0.4 });
       G.sfx.bonk();
       if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, fin ? 0.1 : crit ? 0.08 : 0.045 * (sw ? sw.heavy : 1));   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
@@ -542,7 +573,7 @@ function attach(G, api) {
     atImpact(() => {
       W.burst(m.x, y, m.z, '⭐', def.boss ? 16 : 7, { spread: 4, up: 5 });
       W.burst(m.x, y, m.z, '🪙', def.boss ? 12 : 4, { spread: 3, up: 6, size: 0.45 });
-      W.shake(def.boss ? 0.6 : 0.3);
+      W.shakeAt(m.x, m.z, def.boss ? 0.6 : 0.3, 20);
     });
     if (def.gem) G.spawnLoot('gem', m.x, m.z);
     if (def.boss) { api.bump('boss'); G.sfx.done(); U.banner('👑 King Blob is no more!', 'The night belongs to you. He left a gem behind.', 'done'); G.log('Dethroned King Blob', '👑'); U.confetti(); }
@@ -555,7 +586,7 @@ function attach(G, api) {
     if (G.rpg) G.rpg.onKill(m);  // loot
     if (G.build) G.build.onKill(m);   // goo for building
     if (G.color) G.color.onKill(m);   // colour blocks: figments bonked in a block bring its trees and parks back
-    hype('kill', { m });
+    hype('kill', { m, open: F.isOpen(m) });
     if (m.outpost && G.hero) G.hero.outpostKill(m);
     removeMonster(m, true, true);
     G.dirty();
@@ -603,9 +634,9 @@ function attach(G, api) {
       // who is out: more at night, a couple by day (never close to home), fewer when you're happy, more when you're not
       const wild = F.monsters.filter(m => !m.event && !m.def.boss && !m.guard).length, mood = s.happy >= 75 ? 0.6 : s.happy < 30 ? 1.4 : 1;
       // the campaign switches these on one by one (G.allow): night figments, then daytime ones, then shooters and flyers
-      const want = Math.round((night ? (G.allow('night') ? (LOW ? TM.nightLow : TM.night) : 0) : (G.allow('day') ? (LOW ? TM.dayLow : TM.day) : 0)) * mood * (G.story ? G.story.figMul(night) : 1));
+      const want = Math.round((night ? (G.allow('night') ? (LOW ? TM.nightLow : TM.night) : 0) : (G.allow('day') ? (LOW ? TM.dayLow : TM.day) : 0)) * mood * (G.story ? G.story.figMul(night) : 1) * (G.life ? G.life.figMul(night) : 1));
       // a mission that needs one: always somebody to face, near home too, so the arrow has somewhere to point
-      const asked0 = ['bonks', 'blocks', 'parries', 'teledodges', 'perfectdodges', 'maincharacter'].some(G.wants), gull = G.wants('bonk_gull') && !F.monsters.some(m => m.kind === 'gull');
+      const asked0 = ['bonks', 'dodges', 'teledodges', 'perfectdodges', 'opened', 'maincharacter'].some(G.wants), gull = G.wants('bonk_gull') && !F.monsters.some(m => m.kind === 'gull');
       const close = F.monsters.filter(m => !m.event && !m.guard && Math.hypot(m.x - p.x, m.z - p.z) < 110).length;
       if ((wild < want || gull || (asked0 && close < 2)) && !quiet()) {
         const sp = W.randomWalkSpot(p.x, p.z, 30, 85, (x, z) => Math.hypot(x - home.x, z - home.z) > (night || asked0 || gull ? 25 : 90));
@@ -626,7 +657,7 @@ function attach(G, api) {
       // the boss: when Bouchard asked for him, or now and then for seasoned players
       const h = s.clock, deep = h >= 22 || h < 5, bossOut = F.monsters.some(m => m.def.boss);
       const asked = s.m['s-king-blob'] && s.m['s-king-blob'].s === 'active';
-      if (deep && !bossOut && (asked ? G.rt.t - (F.bossT || -999) > 40 : (G.level() >= 6 && Math.random() < 0.004))) {
+      if (deep && !bossOut && (asked ? G.rt.t - (F.bossT || -999) > 40 : (G.level() >= 6 && G.allow('rares') && Math.random() < 0.004))) {
         const sp = W.randomWalkSpot(p.x, p.z, 45, 90, (x, z) => Math.hypot(x - home.x, z - home.z) > 40);
         if (sp) { F.bossT = G.rt.t; spawnMonster('blob', sp.x, sp.z); U.banner('👑 King Blob is out!', 'Something big and purple is wobbling nearby. The minimap knows where.', 'fail'); G.sfx.fail(); }
       }
@@ -732,11 +763,11 @@ function attach(G, api) {
     m.ring.renderOrder = 4; W.scene.add(m.ring);
   }
   function teleTick(m) {
-    const k = 1 - Math.max(0, m.wind) / (m.windT || 1), reach = m.r + CB.reach, late = m.wind <= F.parryWindow();
+    const k = 1 - Math.max(0, m.wind) / (m.windT || 1), reach = m.r + CB.reach, late = m.wind <= F.goldAt();
     if (m.ring) {
       const R = reach * (2.1 - 1.1 * k);
       m.ring.scale.set(R, 1, R); m.ring.position.set(m.x, W.standAt(m.x, m.z) + 0.14, m.z);
-      m.ring.material.opacity = 0.25 + 0.6 * k; m.ring.material.color.setHex(late ? 0xffd23f : 0xff3b30);  // turns gold: block NOW
+      m.ring.material.opacity = 0.25 + 0.6 * k; m.ring.material.color.setHex(late ? 0xffd23f : 0xff3b30);  // turns gold: dodge NOW
     }
     if (m.tele) { const sc = 0.75 * (1 + 0.35 * Math.abs(Math.sin(G.rt.t * (late ? 30 : 14)))); m.tele.scale.set(sc * m.tele.material.map.userData.aspect, sc, 1); }
     const s = (m.obj.userData.size || 1) * (1 + 0.12 * k); m.obj.scale.set(s, s * (1 - 0.06 * k), s);  // it swells as it winds up
@@ -757,49 +788,25 @@ function attach(G, api) {
     if (d > reach || Math.abs(p.y - m.obj.position.y) > 2.2) { // stepped out of reach (or jumped over it)
       api.bump('dodges');
       W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
-      hype('dodge'); return 'dodge';
+      hype('dodge', { m }); F.crack(m); return 'dodge';
     }
-    if (W.iframe && W.iframe()) { api.bump('dodges'); W.pop(p.x, p.y + 2.3, p.z, pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9); hype('dodge'); return 'dodge'; }
+    if (W.iframe && W.iframe()) { api.bump('dodges'); W.pop(p.x, p.y + 2.3, p.z, pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9); hype('dodge', { m }); F.crack(m); return 'dodge'; }
     return resolveHit(m, {});
   }
-  // it reached you: block, parry, luck, or ouch
+  // it reached you: luck, or ouch
   function resolveHit(m, o) {
     const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z) || 1, lx = (p.x - m.x) / d, lz = (p.z - m.z) / d, mul = o.mul || 1;
-    if (F.blocking) {
-      api.bump('blocks');
-      if (G.rt.t - F.blockStart <= F.parryWindow()) { // PERFECT PARRY
-        api.bump('parries');
-        m.stun = 2.2; m.recover = 0; m.kx = -lx * 14; m.kz = -lz * 14; m.obj.userData.hurt = 0.4;
-        F.counter = G.rt.t + 3.5;
-        W.pop(p.x, p.y + 2.6, p.z, pick(D.HYPE ? D.HYPE.parry : ['PERFECT PARRY!']), '#ffd23f', 1.3);
-        W.burst(p.x - lx * 0.8, p.y + 1.3, p.z - lz * 0.8, '✨', 10, { spread: 3, up: 3 });
-        W.shake(0.28); G.sfx.done();
-        hype('parry', { m });
-        return 'parry';
-      }
-      const heavy = m.champ || m.guard || m.def.boss || m.def.rare;
-      if (Math.random() < (heavy ? CB.guardBreak[0] : CB.guardBreak[1]) && !(window.CFT_TEST && window.CFT_TEST.noLuck)) { // the dice: a big hit can still crash through
-        W.pop(p.x, p.y + 2.4, p.z, 'GUARD BREAK!', '#ff8a3d', 0.9);
-        F.hurt((m.atk || 5) * 0.7 * mul, m); F.blockStart = G.rt.t + 99;
-        return 'break';
-      }
-      W.pop(p.x, p.y + 2.4, p.z, pick(['BLOCKED!', 'NOPE!', 'DENIED!', 'NOT TODAY!']), '#9fd0ff', 0.85);
-      W.burst(p.x - lx * 0.6, p.y + 1.3, p.z - lz * 0.6, '💥', 3, { spread: 1.5, up: 1.5, size: 0.4 });
-      F.hurt((m.atk || 5) * mul * (1 - F.blockPower()), m);
-      hype('block');
-      return 'block';
-    }
     // the dice again: sometimes you just slip out of it (Fitness and fast shoes help)
     if (Math.random() < CB.luckyDodge + G.stat('fit') * 0.004 + (G.rpg ? G.rpg.bonus('speed') : 0) * 0.8 && !(window.CFT_TEST && window.CFT_TEST.noLuck)) {
       api.bump('dodges');
       W.pop(p.x, p.y + 2.4, p.z, 'LUCKY DODGE!', '#20c997', 0.9);
-      hype('dodge', { lucky: true }); return 'lucky';
+      hype('dodge', { lucky: true }); F.crack(m, 'lucky'); return 'lucky';
     }
     touch(m, o);
     return 'hit';
   }
   F.strike = strike;  // tests
-  // An attack pattern's hit (cft-moves.js) has reached you: the same block, parry and luck as a close strike.
+  // An attack pattern's hit (cft-moves.js) has reached you: the same luck as a close strike.
   // o: {mul: x its usual hit, steal: takes money too, far: it doesn't back off after it}
   F.takeHit = (m, o) => resolveHit(m, o || {});
   function touch(m, o) {
@@ -831,7 +838,7 @@ function attach(G, api) {
     f.hp = Math.max(0, hp() - dmg); lastHurt = G.rt.t;
     const p = P();
     W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + Math.round(dmg), '#ff3b30', 0.7);
-    if (G.chaos && !F.blocking) G.chaos.struck();   // the mayhem rank drops a step
+    if (G.chaos) G.chaos.struck();   // the mayhem rank drops a step
     if (U.hurt) U.hurt(); W.shake(0.35); G.sfx.bonk();
     if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
@@ -1724,8 +1731,7 @@ function attach(G, api) {
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
     syncWeapon();
     if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? F.reachInfo() : null);   // the bonk reach on the ground
-    if (F.blocking && (!onFoot() || F.dying)) F.setBlock(false);
-    updateMonsters(dt);
+    updateMonsters(dt); openTick();
     updateShots(dt);
     updateSweet(dt);
     updateFolk(dt);

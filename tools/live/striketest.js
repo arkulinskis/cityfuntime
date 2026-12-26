@@ -67,8 +67,8 @@ window.__strikeOut = []; window.__strikeDone = false;
       for (const k of ['guitar', 'baguette', 'chicken', 'pillow', 'noodle', 'straw', 'selfie', 'yoyo', 'fish', 'plunger', 'pan']) { const g = W.propMesh(k).geometry, a = g.attributes.position, t = a.count / 3; g.computeBoundingBox(); const b = g.boundingBox; n.push(t); if (t < 200 || t > 4000 || !(b.min.z < -0.15) || b.max.z > 0.4 || !isFinite(b.min.x + b.max.y) || g !== W.propMesh(k).geometry) bad.push(k + ' ' + t + ' ' + b.min.z.toFixed(2)); }
       ok(!bad.length, 'the first hand items are rounded models pointing forward from the fist (' + n.join(' ') + ' triangles) ' + bad.join(', '));
       const L = Object.assign({}, G.playerLook()); delete L.model; W.setLook(Object.assign({}, L, { shield: { kind: 'umbrella', col: 0x2b6cb0 } })); arm(null); back(); step(10);
-      const u = W.avatar.children.find(c => c.userData && c.userData.handR).userData, d = u.shield.userData, shut = d.furled.visible && !d.open.visible; F.setBlock(true); step(20); const open = !d.furled.visible && d.open.visible && u.shield.position.z < -0.4; F.setBlock(false); step(30);
-      ok(shut && open && d.furled.visible, 'the umbrella hangs rolled up on the arm and opens only while you block with it'); W.setLook(G.playerLook()); }
+      const u = W.avatar.children.find(c => c.userData && c.userData.handR).userData, d = u.shield.userData, shut = d.furled.visible && !d.open.visible; W.dodge(1, 0, 1, true); step(8); const open = !d.furled.visible && d.open.visible; step(50);
+      ok(shut && open && d.furled.visible, 'the umbrella hangs rolled up on the arm and pops open while you dodge'); W.setLook(G.playerLook()); }
     // ---------- drawn: pixels change where the ribbon is
     window.CFT_TEST.norender = false; const gl = W.renderer.getContext(); arm('w_guitar'); back(); G.attack(); step(10); W.render(); ok(gl.getError() === 0 && ST.trailMesh.visible, 'the ribbon draws without a WebGL error'); window.CFT_TEST.norender = true;
     clear(); arm(null);

@@ -7,7 +7,7 @@
    destroyed buildings (for those 60 seconds). Resetting the game, or restarting reassembles all buildings. The initial 3
    minutes have that weapon."
 
-   - THE HOUSE GUN (tools, key 3): aim at a building (or just face one: the nearest in front within 35 m) and left click. A
+   - THE HOUSE GUN (a power, key 4): aim at a building (or just face one: the nearest in front within 35 m) and left click. A
      glowing round flies there; the building and (power - 1) of its nearest neighbours burst into big chunks whose broken
      sides show the city's weird inside (a swirling dream texture). Nothing else is hurt. Power = MEGA figments (kaijus)
      beaten, up to T.maxPower; one round, then T.recharge seconds. Each kaiju drops a 🏠 crate where it fell (a beam on
@@ -15,7 +15,7 @@
    - A KNOCKED-DOWN BUILDING (since 2026-12-24 in cft-wreck.js, G.wreck): no collisions, no roof, no web, its shop still works (the
      place and its sign stay). The chunks tumble and settle, then from T.restSecs float back one by one and click into
      place; at T.rebuild seconds the real building is back. A reload or a new game brings every building back.
-   - TELEKINESIS (tools, key 3, comes with the house gun): hold the left button while aiming to lift the chunk or figment
+   - TELEKINESIS (a power, key 4, comes with the house gun): hold the left button while aiming to lift the chunk or figment
      nearest the crosshair (not MEGAs or bosses); it floats in front of you; let go to throw it where you aim. A thrown chunk
      or figment hits every figment it passes (YEET!). A thrown chunk still goes home when its building rebuilds.
 
@@ -98,7 +98,7 @@ function attach(G, api) {
       list.forEach((b, j) => X.knock(b, { from: { x: s.to.x, z: s.to.z }, why: 'gun', delay: j * 0.14 }));
       W.shake(0.6);
       setTimeout(() => { if (!alive) return; word(list.length > 1 ? list.length + ' HOUSES!' : pick(['KABOOM!', 'DIRECT HIT!', 'THERE IT GOES!']), 'violet', 'They put themselves back in a minute', list.length > 2); }, 200);
-      if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.tip('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, key 3 again) throws the chunks.'), 1200); }
+      if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.tip('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, one scroll further) throws the chunks.'), 1200); }
     }
   }
 
@@ -122,7 +122,7 @@ function attach(G, api) {
     for (const rec of downs) for (const c of rec.chunks) if (c.state !== 'set' && c.state !== 'puff') consider(c.m.position.x, c.m.position.y, c.m.position.z, c.r, { c, rec });
     for (const m of F.monsters) if (!m.dead && !m.def.boss && !(m.thrownT > G.rt.t)) consider(m.x, m.obj.position.y + 0.8, m.z, m.r + 0.3, { m }, 2);   // a figment wins over rubble next to it
     if (!best) { U.toast('🌀 Nothing to lift there: aim at a figment or a chunk of a knocked-down building.'); return false; }
-    held = best; held.aimed = !!W.aiming;   // touch has no sight: then only letting go of the button throws
+    held = best; held.focus = A.focus();   // touch has no sight: then only letting go of the button throws
     if (held.c) { held.c.state = 'fly'; held.c.lift = true; held.c.stay = false; held.c.v.set(0, 0, 0); held.c.thrown = false; }
     if (held.m) { held.m.wind = 0; held.m.kx = held.m.kz = 0; W.pop(held.m.x, held.m.obj.position.y + 2.2, held.m.z, pick(['HEY!', 'PUT ME DOWN!', 'WHEEE?']), '#b79cff', 0.7); }
     return true;
@@ -201,7 +201,7 @@ function attach(G, api) {
     had = now;
     if (now) {
       A.addTool('house', '🏠 House gun'); A.addTool('tk', '🌀 Telekinesis');
-      if (intro()) U.feed('🏠', 'As long as the storm lasts: the HOUSE GUN and TELEKINESIS (tools, key 3)');
+      if (intro()) U.feed('🏠', 'As long as the storm lasts: the HOUSE GUN and TELEKINESIS (key 4)');
     } else {
       A.dropTool('house'); A.dropTool('tk'); held = null;
       U.tip('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');
@@ -234,12 +234,12 @@ function attach(G, api) {
       W.burst(c.x, W.standAt(c.x, c.z) + 1.2, c.z, '🏠', 8, { spread: 2, up: 4, size: 0.6 });
       if (G.sfx && G.sfx.level) G.sfx.level();
       if (h.kaiju === 1) {
-        U.banner('🏠 THE HOUSE GUN!', 'Hold the right mouse button to focus, middle click (or R): a building bursts into chunks and puts itself back in a minute. Telekinesis 🌀 comes with it (middle mouse wheel, left side): hold middle click to lift a chunk or a figment, let go to throw.', 'done');
+        U.banner('🏠 THE HOUSE GUN!', 'Scroll to it (or press 4) and left click a building: it bursts into chunks and puts itself back in a minute. Telekinesis 🌀 comes with it: hold left click to lift a chunk or a figment, let go to throw.', 'done');
         A.addTool('house', '🏠 House gun', true); A.addTool('tk', '🌀 Telekinesis');
       } else {
         U.banner('🏠 House gun power ' + Math.min(T.maxPower, h.kaiju) + '!', 'Every round now knocks down ' + Math.min(T.maxPower, h.kaiju) + ' buildings.' + (h.kaiju > T.maxPower ? ' (That\'s its top power.)' : ''), 'done');
       }
-      word('HOUSE GUN x' + power(), 'violet', 'tools · key 3', true);
+      word('HOUSE GUN x' + power(), 'violet', 'key 4', true);
       G.dirty();
     }
   }
@@ -253,7 +253,7 @@ function attach(G, api) {
     syncTools();
     if (cd > 0) { cd -= dt; if (cd <= 0 && !readySaid && has()) { readySaid = true; U.feed('🏠', 'House gun recharged (x' + power() + ')'); } }
     if (tkCd > 0) tkCd -= dt;
-    if (held && ((held.aimed && !A.on()) || quiet())) tkThrow();   // let go of the right button: it flies where you aim
+    if (held && ((held.focus && !A.focus()) || quiet())) tkThrow();   // let go of the right button: it flies where you aim
     heldTick(dt);
     shotTick(dt);
     flyingTick(dt);

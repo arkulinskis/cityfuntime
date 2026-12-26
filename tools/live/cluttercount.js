@@ -6,7 +6,7 @@
 (() => {
   const G = window.__cft, W = G.W, D = G.D, S = window.__clutter = { on: false, log: [], samples: 0, two: 0, three: 0, fightS: 0, fightBox: 0, phone: [] };
   const shell = document.querySelector('.cft'), now = () => performance.now() / 1000; let t0 = 0, iv = 0;
-  const rx = l => l.map(t => t.replace(/\{name\}/gi, '~')), nice = new Set([].concat(...['compliments', 'flirts', 'hero', 'welcome'].map(k => rx(D.HYPE[k])))), plain = t => String(t).split(G.save.name || '~').join('~').split((G.save.name || '~').toUpperCase()).join('~');
+  const rx = l => l.map(t => t.replace(/\{name\}/gi, '~')), nice = new Set([].concat(...['flirts', 'welcome'].map(k => rx(D.HYPE[k])), ...Object.values(D.PRAISE).map(p => rx(p.say)))), plain = t => String(t).split(G.save.name || '~').join('~').split((G.save.name || '~').toUpperCase()).join('~');
   const note = (k, t) => { if (S.on) S.log.push([+(now() - t0).toFixed(1), k, t, G.dreaming() ? 'dream' : '']); };
   const say0 = W.say; W.say = function (o, text) { const n = W.scene ? o.children.length : 0, r = say0.apply(this, arguments); if (nice.has(plain(text)) && o.children.length >= n) note('compliment', text); return r; };
   new MutationObserver(l => { for (const m of l) for (const e of m.addedNodes) { if (e.nodeType !== 1) continue; const k = e.classList.contains('cft-hw') ? 'headline' : e.classList.contains('cft-banner') ? 'banner' : e.classList.contains('cft-tk') ? 'ticker' : e.classList.contains('cft-fi') ? 'feed' : 0; if (k) setTimeout(() => note(k, e.textContent), 0); } }).observe(shell, { childList: true, subtree: true });

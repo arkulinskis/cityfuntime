@@ -23,6 +23,8 @@ window.__cftOut = []; window.__cftDone = false;
     }
   }
   const go = (x, z) => { W.teleport(x, z); sim(3); };
+  // a thing may wait on a car or a low roof (perchAt in cft-game.js): be up there with it, as after a jump
+  const reach = k => { for (let i = 0; i < 6 && k && !k.dead; i++) { const p = W.player.pos; p.x = k.x; p.z = k.z; p.y = k.gy; W.player.vy = 0; G.stepSim(1); } };
   const goLL = ll => { const q = G.xz(ll); go(q.x, q.z); };
   const st = id => s.m[id] && s.m[id].s;
   const near = (who) => [...G.rt.actors.values()].find(a => a.who === who);
@@ -85,7 +87,7 @@ window.__cftOut = []; window.__cftDone = false;
     G.setRide(null);
 
     G.accept('c1-library');
-    for (let i = 0; i < 200 && st('c1-library') === 'active'; i++) { sim(2); const k = G.rt.pickups.find(p => !p.dead && p.type === 'book'); if (k) go(k.x, k.z); else if (i % 8 === 7) { const r = W.randomWalkSpot(W.player.pos.x, W.player.pos.z, 250, 450); if (r) go(r.x, r.z); sim(30); } else sim(25); await drain(); }
+    for (let i = 0; i < 200 && st('c1-library') === 'active'; i++) { sim(2); const k = G.rt.pickups.find(p => !p.dead && p.type === 'book'); if (k) { go(k.x, k.z); reach(k); } else if (i % 8 === 7) { const r = W.randomWalkSpot(W.player.pos.x, W.player.pos.z, 250, 450); if (r) go(r.x, r.z); sim(30); } else sim(25); await drain(); }
     ok(st('c1-library') === 'done', 'found 3 books for the professor');
 
     G.accept('c1-snap');
@@ -100,7 +102,7 @@ window.__cftOut = []; window.__cftDone = false;
 
     G.accept('c2-squeeze');
     ok(s.m['c2-squeeze'].items && s.m['c2-squeeze'].items.length === 6, 'six lemons scattered on real streets');
-    for (let i = 0; i < 14 && st('c2-squeeze') === 'active'; i++) { const q = s.m['c2-squeeze'].items.find(x => !x[2]); if (q) goLL({ lat: q[0], lon: q[1] }); sim(3); await drain(); }
+    for (let i = 0; i < 14 && st('c2-squeeze') === 'active'; i++) { const q = s.m['c2-squeeze'].items.find(x => !x[2]); if (q) { goLL({ lat: q[0], lon: q[1] }); reach(G.rt.pickups.find(k => k.mission === 'c2-squeeze' && !k.dead && k.idx === s.m['c2-squeeze'].items.indexOf(q))); } sim(3); await drain(); }
     ok(st('c2-squeeze') === 'done', 'lemons collected');
 
     G.accept('c2-meatball');

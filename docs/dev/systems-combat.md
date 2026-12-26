@@ -19,7 +19,7 @@ Shorthands: `G` = the game (cft-game.js), `W` = the world (cft-world.js), `U` = 
 | Weapon bonuses, crits, loot | `modWeapon` (~L454), `bonus(key)`, `weapon()` (~L220), `onKill` (~L443), `drop` | cft-rpg.js |
 | Figment spawn + scaling | `spawnMonster` (~L310), `monsterLevel` (~L299), `F.scaleFor` (~L305), `D.calc.scale` | cft-fun.js, cft-content.js ~L1957 |
 | Figment AI + attack | `updateMonsters` (~L401), `windUp` (~L487), `teleTick` (~L497), `strike` (~L513), `touch` (~L559) | cft-fun.js |
-| Block / parry | `F.setBlock` (~L117), `F.blockPower` (~L159), `F.parryWindow` (~L160) | cft-fun.js |
+| Tough / open | `F.toughOf`, `F.crack`, `F.isOpen`, `F.dodgeBonus` | cft-fun.js |
 | Perfect dodge + flurry | `X.perfectDodge` (~L127), `X.flurryOn`, `X.flurryHit` | cft-wild.js |
 | Your health | `F.maxHp` (~L574), `F.armor` (~L577), `F.hurt` (~L578), `F.heal`, `F.quaff`, `die` (~L606), regen in `F.tick` (~L1431) | cft-fun.js |
 | Hype + swagger | `H.event` (~L128), `swag`, `mainMode`, `H.dmgMul` | cft-hero.js |
@@ -49,14 +49,11 @@ sequenceDiagram
     F->>H: event('kill', {m}) -> words, swagger
   end
   M->>F: in reach -> windUp(m) (❗ + shrinking ring)
-  F->>F: teleTick: ring gold when wind <= parryWindow()
+  F->>F: teleTick: ring gold when a dodge would be perfect
   M->>F: wind <= 0 -> strike(m)
   alt out of reach / jumped
+    F->>F: crack(m): open for 3.5 s (perfect: the pack, 5 s)
     F->>H: event('dodge')
-  else blocking, started within parryWindow
-    F->>H: event('parry'); F.counter armed 3.5 s
-  else blocking
-    F->>F: hurt(atk x (1 - blockPower)) (or guard break: atk x 0.7)
   else
     F->>F: lucky dodge roll, else touch(m): steal + hurt(atk)
   end
@@ -117,7 +114,7 @@ sequenceDiagram
    round and no hit cap). `W.swing(reach + F.REACH_BODY, arc)` draws the crescent.
 8. **Targets** — for each figment: skip if centre distance `> reach + m.r`, outside the arc (`dot < cos(arc/2)`, cone 0.55,
    always hit within 0.8 m), or flying (not for cones). Per target copy `hw`:
-   - countered (`F.counter > G.rt.t`, i.e. within 3.5 s after a parry): `x CB.counter` (2.5), word COUNTER!, stun + 1;
+   - on its guard: `x F.toughOf()`; open after a dodge: `x CB.open` (2), and the first hit after a perfect dodge `x CB.counter` (1.6);
    - else if the figment is recovering from its strike (`m.recover > 0`): `x CB.opening` (1.35), word OPENING!;
    - combo: `x (1 + CB.comboStep x min(10, F.combo))` (uses the combo count **before** this swing);
    - `hitMonster(m, hw, facing)`. Stop after `w.hits` (3) targets unless cone/spin.
@@ -184,33 +181,26 @@ In `updateMonsters` (~L433-483), per figment each frame:
 for champions `x max(0.75, 1 - (m.lvl - L) x 0.04)` (higher-level figments wind up faster). Adds a red ❗ label (`m.tele`)
 and a red ground ring (`m.ring`).
 
-`teleTick(m)` (~L497): the ring shrinks from 2.1x to 1.0x of `m.r + CB.reach` and grows more opaque; it turns **gold** when
-`m.wind <= F.parryWindow()` — the moment to press block for a parry. The ❗ pulses faster then; the figment swells slightly.
-The world plays the model's attack animation (`m.obj.userData.act = 'wind'`).
+`teleTick(m)`: the ring shrinks from 2.1x to 1.0x of `m.r + CB.reach`; it turns **gold** when a dodge now would be perfect.
 
-`strike(m)` (~L513) returns `'none' | 'dodge' | 'parry' | 'break' | 'block' | 'lucky' | 'hit'`:
+**Tough, then open (2026-12-26, there is no block, parry or shield any more).** A figment on its guard takes only
+`F.toughOf()` of a hit (0.8 at level 1, 0.45 from level 5). Dodge its strike and `F.crack(m, how)` opens it: hits do
+`CB.open` (x 2) for `openSecs` (3.5 s); a perfect dodge opens every figment within `openPack` metres for 5 s and the first
+hit counts x `CB.counter`. `F.isOpen(m)` tells which. MEGA figments go soft after a dodge too (cft-camp `K.crackMega`): any
+weapon hurts them then, things that fly a bit more.
+
+`strike(m)` returns `'none' | 'dodge' | 'lucky' | 'hit'`:
 
 1. Remove the telegraph, `m.recover = CB.recover` (0.75 s), lunge.
 2. You are dying / driving / in a menu -> `'none'`.
-3. **Perfect dodge** (cft-wild): if you dodge-hopped within `D.TUNE.wild.dodgeWindow` before the strike and are within
-   reach + 2.5 -> slow motion, figment stunned, a flurry of free hits (`G.wild.flurryOn`), swagger.
-4. **Out of reach** (`d > m.r + CB.reach`) or more than 2.2 m above/below -> DODGED, counter `dodges`, `H.event('dodge')`.
-5. **Blocking** (counter `blocks`):
-   - **Perfect parry** when `G.rt.t - F.blockStart <= F.parryWindow()` (you *started* the block within the window before
-     the strike; holding block from long before only blocks): no damage, `m.stun = 2.2`, recovery cancelled, big knockback,
-     `F.counter = now + 3.5` (next hit x `CB.counter`), counter `parries`, `H.event('parry')`.
-   - **Guard break**: chance `CB.guardBreak[0]` (0.22) for champions, guardians, bosses and rares, else `[1]` (0.06), skipped
-     with `CFT_TEST.noLuck`: `F.hurt(atk x 0.7)` and `F.blockStart = now + 99` (no parry until you press block again).
-   - **Block**: `F.hurt(atk x (1 - F.blockPower()))`, `H.event('block')`.
-6. **Lucky dodge** chance `CB.luckyDodge + Fitness x 0.004 + R.bonus('speed') x 0.8` (skipped with `noLuck`) -> `'lucky'`.
-7. **Hit** -> `touch(m)`: `m.grab` (1.6 s, guardians 1.1), grabbers steal `rnd(def.steal) x (1 - R.bonus('steal'))` coins
-   into `m.carry` (returned when you pop it), `F.hurt(m.atk)`.
+3. **Perfect dodge** (cft-wild): dodged within `X.dodgeWindow()` before the strike and within reach + 2.5 -> slow motion, a
+   flurry (`G.wild.flurryOn`), everything near is open. Umbrellas and other gear with `block` make the window longer
+   (`F.dodgeBonus`).
+4. **Out of reach** (`d > m.r + CB.reach`) or more than 2.2 m above/below -> dodged: it is open, counter `dodges`.
+5. **Lucky dodge** chance `CB.luckyDodge` + Fitness + fast shoes (skipped with `noLuck`) -> `'lucky'`.
+6. **Hit** -> `touch(m)`: grabbers steal coins into `m.carry` (returned when you pop it), `F.hurt(m.atk)`.
 
-Block helpers: `F.blockPower() = clamp(CB.block + R.bonus('block') + weapon.block, 0.4, 0.92)`;
-`F.parryWindow() = CB.parry + (R.bonus('block') + weapon.block) x 0.6` (shields add `block` through gear, cft-rpg).
-Blocking (`F.setBlock`, G key or 🛡️; the right mouse aims since 2026-11-19) sets `W.blocking`: cft-world slows you to
-45% and raises fists/shield. Ranged figment shots use the same block in cft-chaos `shotHitsPlayer` with a slightly wider
-parry window (`F.parryWindow() + 0.15`); a parried shot flies back at the shooter.
+Shots (cft-chaos `shotHitsPlayer`): dodge through one and it flies back at the shooter.
 
 ## 5. You take damage, black out, come to
 
@@ -232,7 +222,7 @@ parry window (`F.parryWindow() + 0.15`); a parried shot flies back at the shoote
 - **XP and level**: see step 3; `D.TUNE.player.xpBase/xpExp` define levels (`D.calc.xpAt`, `levelOf`; no level cap).
 - **Loot**: `R.onKill` -> `R.drop(source)` (cft-rpg; sources in `D.RPG.SOURCES`).
 - **Hype** (`H.event`, cft-hero ~L128): `kill` = streak words (`D.HYPE.kills`, 4.5 s window), "HUGE!" for big ones, swagger
-  `D.TUNE.hype.swag.kill` (5) or `bigKill` (14), cheering passers-by; `parry` +12, `dodge` +3, `block` +2, `combo` +2 with
+  `D.TUNE.hype.swag.kill` (5) or `bigKill` (14), cheering passers-by; `dodge` +3, `combo` +2 with
   words at the counts in `D.HYPE.combo`. Swagger 100 -> **main character mode** for `mainSecs` (25 s): `H.dmgMul()` 1.5 (read
   in `F.attack` / `F.shoot`), `H.speedMul()` 1.25 (cft-game `speedMul`), golden light.
 - **Colour blocks**: `G.color.onKill(m)` counts kills per 2 km block (nature layer).
@@ -254,7 +244,6 @@ parry window (`F.parryWindow() + 0.15`); a parried shot flies back at the shoote
 | `TUNE.combat.wind` | [0.55, 1.05] | wind-up seconds |
 | `TUNE.combat.reach` | 1.9 | strike reach beyond the figment's body |
 | `TUNE.combat.recover` | 0.75 | opening window after a strike |
-| `TUNE.combat.parry` | 0.3 | parry window (s) |
 | `TUNE.combat.block` | 0.6 | share a block stops (clamped 0.4-0.92 with bonuses) |
 | `TUNE.combat.counter` / `opening` | 2.5 / 1.35 | damage multipliers |
 | `TUNE.combat.comboT` / `comboStep` | 1.25 / 0.06 | combo window, extra per hit (max 10) |
@@ -275,7 +264,7 @@ parry window (`F.parryWindow() + 0.15`); a parried shot flies back at the shoote
 | Change | Run |
 |---|---|
 | Numbers only (TUNE, MONSTERS, ITEMS) | `node tools/live/content_check.mjs`, `python tools/check.py`, then live-try in Admin > Balance (draft) |
-| Wind-up / block / parry / dodge / smashing | `python -I tools/live/game_test.py --hero` |
+| Wind-up / dodge / open / smashing | `python -I tools/live/game_test.py --hero` |
 | Spawning, health, death, guardians, gear | `python -I tools/live/game_test.py --combat` |
 | Weapons, reach arc, weaknesses, slot 5 | `python -I tools/live/game_test.py --balance` (and `--aim`) |
 | Ranged figments / your projectiles | `python -I tools/live/game_test.py --chaos` |
@@ -291,7 +280,7 @@ Fights -> "❗ One winding up" puts a winding-up figment 2.2 m in front of you; 
 - Every hit on a figment goes through `hitMonster` (directly or via `F.hitMonster`) and carries a `type`.
 - Every hit on the player goes through `F.hurt` (armour, god mode, campaign immortality, black-out).
 - Contact alone never hurts: damage only comes from `strike` (or ranged shots / camp hazards).
-- The telegraph's gold moment and the parry check use the same `F.parryWindow()`.
+- The telegraph's gold moment and the perfect-dodge check use the same `X.dodgeWindow()`.
 - Chance-based outcomes respect `CFT_TEST.noLuck`; self-starting spawns respect `CFT_TEST.calm`.
 - Optional modules (`G.rpg`, `G.hero`, `G.camp`, `G.chaos`, `G.wild`, `G.color`, `G.aim`) are always guarded.
 - New formulas go into `D.calc`, new numbers into `D.TUNE` (they then appear in the Admin > Balance wiki).

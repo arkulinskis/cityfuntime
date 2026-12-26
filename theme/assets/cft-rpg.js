@@ -71,7 +71,7 @@ function attach(G, api) {
     if (it.dmg) parts.push('Bonk ' + Math.round(it.dmg * 10));
     if (it.ar) parts.push('Armour ' + it.ar);
     if (it.lf) parts.push('+' + it.lf + ' health');
-    if (it.sp) parts.push('+' + Math.round(it.sp * 100) + '% speed');
+    if (it.sp) parts.push('+' + Math.round(D.calc.speedMore(it.sp) * 100) + '% speed');
     if (it.blk) parts.push('Block +' + Math.round(it.blk * 100) + '%');
     parts.push(...Object.keys(it.st || {}).map(k => '+' + it.st[k] + ' ' + (D.STATS.find(x => x.id === k) || { name: k }).name));
     const pk = perkText(it); if (pk) parts.push(pk);

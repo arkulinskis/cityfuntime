@@ -7352,6 +7352,14 @@ float cftWhole() {
     if (W.onDodge) W.onDodge(low ? 'roll' : side ? 'side' : 'back');
     return true;
   };
+  // the dodge as one button (G, 💨): the way you push, else to the side
+  W.dodgeNow = function () {
+    if (ride.mode !== 'foot' || !player.grounded || player.climb || W.tether || player.dodge || player.dodgeCd > 0 || W.cine) return false;
+    const f = (input.f ? 1 : 0) - (input.b ? 1 : 0) - (input.jy || 0), s0 = (input.r ? 1 : 0) - (input.l ? 1 : 0) + (input.jx || 0), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), still = Math.hypot(f, s0) < 0.2, s = still ? 1 : s0;
+    return W.dodge(-sy * f + cy * s, -cy * f - sy * s, Math.abs(s) > 0.3 ? Math.sign(s) : 0, input.sprint);
+  };
+  // the web lets go (cft-aim): the speed stays, a little lift comes with it
+  W.webLetGo = function (hop) { W.tether = null; player.vy = Math.max(player.vy, 0) + (hop || 0); player.grounded = false; player.jumps = 1; player.noGrab = 0.35; player.webAir = 1.4; };
   W.dodging = () => player.dodge;
   W.iframe = () => { const g = player.dodge; return !!g && g.t < (g.roll ? 0.4 : 0.36); };
   // Curled up in a ball: knees to the chest, arms round the shins (k 0..1). Drawn after every other pose.
@@ -7614,15 +7622,16 @@ float cftWhole() {
       const running = ctl && !W.noRun && (input.sprint || Math.hypot(input.jx, input.jy) > 0.92);
       const dirX = -sy * fwd + cy * side, dirZ = -cy * fwd - sy * side;
       player.slope = slopeAlong(dirX, dirZ);
-      const speed = (running && !W.blocking && !W.aiming ? ride.run : ride.walk) * (W.speedMul || 1) * slopeMul(player.slope) * (W.blocking ? 0.45 : W.aiming ? 0.75 : 1);
+      const speed = (running && (!W.aiming || W.aimSoft) ? ride.run : ride.walk) * (W.speedMul || 1) * slopeMul(player.slope) * (W.aiming && !W.aimSoft ? 0.75 : 1);
       const tx = dirX * speed, tz = dirZ * speed;
-      const k = 1 - Math.exp(-(player.grounded ? (ride.mode === 'ride' ? 5.5 : 15) : player.noGrab > 0 ? 0.6 : 3.5) * dt);   // just jumped off a wall: momentum first
+      const k = 1 - Math.exp(-(player.grounded ? (ride.mode === 'ride' ? 5.5 : 15) : player.webAir > 0 ? 0.35 : player.noGrab > 0 ? 0.6 : 3.5) * dt);   // just jumped off a wall, or let go of the web: momentum first
+      if (player.webAir > 0) player.webAir = player.grounded || W.tether ? 0 : player.webAir - dt;
       player.vel.x += (tx - player.vel.x) * k; player.vel.z += (tz - player.vel.z) * k;
       // climbing (2026-11-18, Breath of the Wild-style): hold forward against a building and you go up it, paying stamina
       // (W.stam, set by cft-wild.js). The wall normal comes from collide's push-back each frame.
       const cl = player.climb, TC = CLIMB;
       if (player.noClimb > 0) player.noClimb -= dt;   // in a fight you bump into walls, you don't climb them (cft-fun F.hurt sets it too)
-      if (W.blocking || player.dodge || W.aiming || (W.swinging && W.swinging())) { player.noClimb = Math.max(player.noClimb || 0, TC.fightWait); player.climbPush = 0; }
+      if (player.dodge || W.aiming || (W.swinging && W.swinging())) { player.noClimb = Math.max(player.noClimb || 0, TC.fightWait); player.climbPush = 0; }
       if (cl) { const tgx = -cl.nz, tgz = cl.nx, sd = ctl ? sideIn : 0; player.vel.x = -cl.nx * 2.5 + tgx * sd * 1.5; player.vel.z = -cl.nz * 2.5 + tgz * sd * 1.5; }
       // the web (2026-11-19, cft-aim.js sets W.tether = {x, y, z, v0, acc, max, life}): it reels you in toward where it stuck.
       // Jump lets go with a hop; reaching the wall = grab it (climb) or pull up onto the roof.
@@ -7632,12 +7641,12 @@ float cftWhole() {
         teth.t = (teth.t || 0) + dt;
         const dx = teth.x - player.pos.x, dy = teth.y - (player.pos.y + 1.1 * CHAR_K), dz = teth.z - player.pos.z;
         tethD = Math.hypot(dx, dy, dz) || 1e-6;
-        const sp = Math.min(teth.max || 30, (teth.v0 || 8) + (teth.acc || 60) * teth.t), sd = ctl ? sideIn * 2.5 : 0;
+        const sp = Math.min(teth.max || 30, (teth.v0 || 8) + (teth.acc || 60) * teth.t), sd = ctl ? sideIn * 4 : 0, fw = ctl && tethD > 6 ? Math.max(0, fwdIn) * 8 : 0;   // you steer the pull: forward along the street, or to the side
         if (ctl && input.jump) { // let go: keep the speed, add a hop (web-swing style)
           W.tether = null; player.vy = Math.max(player.vy, 9.5); player.jumps = 1; input.jump = false; player.grounded = false;
           if (W.onTetherEnd) W.onTetherEnd('jump');
         } else if (tethD > 1.5) {
-          player.vel.x = dx / tethD * sp + cy * sd; player.vel.z = dz / tethD * sp - sy * sd;
+          player.vel.x = dx / tethD * sp + cy * sd - sy * fw; player.vel.z = dz / tethD * sp - sy * sd - cy * fw;
           player.vy = dy / tethD * sp + 1.2; player.grounded = false;
         }
       }
@@ -7729,18 +7738,9 @@ float cftWhole() {
       // A or D (or the thumb stick to the side) + Space. Shift = a low roll, else a tucked side jump. Pure S + Space hops
       // backwards when something is about to hit you (W.threat, cft-moves.js). A moment of it can't be hit (W.iframe).
       if (player.dodgeCd > 0) player.dodgeCd -= dt;
-      if (ctl && input.jump && player.grounded && ride.mode === 'foot' && !player.climb && !W.tether && !W.blocking && !player.dodge && !(player.dodgeCd > 0)) {
+      if (ctl && input.jump && player.grounded && ride.mode === 'foot' && !player.climb && !W.tether && !player.dodge && !(player.dodgeCd > 0)) {
         const aside = Math.abs(sideIn) > 0.45 && fwdIn < 0.4 && Math.abs(sideIn) > fwdIn, back = !aside && fwdIn < -0.5 && !!(W.threat && W.threat());
         if (aside || back) W.dodge(dirX, dirZ, back ? 0 : Math.sign(sideIn), input.sprint || Math.abs(input.jx) > 0.92);   // a thumb pushed all the way = the low roll
-      }
-      // a perfect-dodge hop: jump while blocking = a quick hop away (sideways with A/D, else backwards). cft-wild.js times it.
-      if (ctl && input.jump && W.blocking && player.grounded && !player.climb) {
-        let hx = dirX, hz = dirZ;
-        if (Math.hypot(hx, hz) < 0.2 || fwdIn > 0.3) { hx = Math.sin(player.face); hz = Math.cos(player.face); }
-        const hl = Math.hypot(hx, hz) || 1;
-        player.vel.x = hx / hl * 11; player.vel.z = hz / hl * 11; player.vy = 4.8; player.grounded = false; player.jumps = 2; input.jump = false;
-        W.burst(player.pos.x, player.pos.y + 0.3, player.pos.z, '💨', 4, { up: 0.4, spread: 1.6, size: 0.5, life: 0.4 });
-        if (W.onDodge) W.onDodge();
       }
       if (ctl && input.jump && ride.jump > 0) {
         if (player.grounded) { player.vy = ride.jump; player.grounded = false; player.jumps = 1; if (W.feet && ride.mode === 'foot') W.feet('jump'); }
@@ -7915,21 +7915,13 @@ float cftWhole() {
           u.head.rotation.x += 0.16 * k1;
         } else if (u.webK) u.webK = u.webV = 0;
       }
-      // guarding (hold G or the shield button): fists or shield up in front of the face
-      const bk = body.userData.block = (body.userData.block || 0) + ((W.blocking && !ride.kind ? 1 : 0) - (body.userData.block || 0)) * Math.min(1, dt * 18);
-      if (bk > 0.02) {
-        const u = body.userData;
-        u.armL.rotation.x += (1.35 - u.armL.rotation.x) * bk; u.armL.rotation.z += (0.55 - u.armL.rotation.z) * bk; u.elbowL.rotation.x += (1.45 - u.elbowL.rotation.x) * bk;
-        if (strikeW < 0.5) { u.armR.rotation.x += (1.2 - u.armR.rotation.x) * bk; u.armR.rotation.z += (-0.45 - u.armR.rotation.z) * bk; u.elbowR.rotation.x += (1.6 - u.elbowR.rotation.x) * bk; }
-        u.body.rotation.x += (-0.12 - u.body.rotation.x) * bk; posed = true;
-      }
       if (posed && stride && !W.tether && strikeW < 0.05) { hipsAt(body.userData); skateLegs(body.userData); }
       if (player.dodge) { const g = player.dodge, q = g.t / g.T; g.k = Math.min(1, q / 0.16) * Math.min(1, (1 - q) / 0.2); tuck(body.userData, Math.max(0, g.k)); }
       const sh = body.userData.shield;
-      if (sh) { // carried on the forearm, raised in front when guarding
-        sh.position.set(-0.43 + 0.36 * bk, 1.02 + 0.22 * bk, 0.03 - 0.5 * bk);
-        sh.rotation.set(0, Math.PI / 2 * (1 - bk), 0);
-        if (sh.userData.umbrella) umbrellaPose(sh, bk);
+      if (sh) { // carried on the forearm
+        sh.position.set(-0.43, 1.02, 0.03);
+        sh.rotation.set(0, Math.PI / 2, 0);
+        if (sh.userData.umbrella) umbrellaPose(sh, player.dodge ? player.dodge.k : 0);   // the umbrella pops open as you dodge
       }
     }
     avatar.position.copy(player.pos);
@@ -8258,7 +8250,7 @@ float cftWhole() {
       if (lp) { target.x += (lp.L.x - target.x) * 0.7 * cam.loopK; target.z += (lp.L.z - target.z) * 0.7 * cam.loopK; target.y += (lp.L.y0 + lp.L.R - target.y) * 0.7 * cam.loopK; }
     } else cam.loopK = 0;
     // aiming (2026-11-19): the camera slides over your right shoulder and closes in; the screen centre is the sight
-    cam.aimK += ((W.aiming && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
+    cam.aimK += ((W.aiming && !W.aimSoft && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
     const ak = cam.aimK;
     if (ak > 0.001) { // the shoulder point never goes into a wall on your right
       const ux = Math.cos(cam.yaw), uz = -Math.sin(cam.yaw); let r = 0.85 * CHAR_K;
@@ -8572,7 +8564,7 @@ float cftWhole() {
     else sunDir.set(-0.35, 0.8, 0.5).normalize();
     if (POST) { // the colour grade follows the hour
       if (!postBase) postBase = { exposure: POST.params.exposure, sat: POST.params.sat };
-      POST.params.exposure = postBase.exposure * L.exp; POST.params.sat = postBase.sat * L.sat; POST.params.warm = L.warm * (L.warm > 0 && CGU.cftOff.value <= 0.5 ? 0.25 + 0.75 * W.skySat : 1);   // a silver block keeps a hint of the warm hour, not an olive wash
+      POST.params.exposure = postBase.exposure * L.exp; POST.params.sat = postBase.sat * L.sat * (W.moodSat || 1); POST.params.warm = L.warm * (L.warm > 0 && CGU.cftOff.value <= 0.5 ? 0.25 + 0.75 * W.skySat : 1);   // a silver block keeps a hint of the warm hour, not an olive wash
       POST.params.bloom = 0.45 + 0.08 * W.night;
     }
     MAT.walls.emissiveIntensity = Math.max(0, (W.night - 0.3) * 1.3);
@@ -9814,6 +9806,9 @@ float cftWhole() {
     if (W.placeWords) { const ws = fx.filter(f => f.dir); if (ws.length) W.placeWords(ws); }
   }
   W.shake = a => { cam.shake = Math.max(cam.shake || 0, a); };
+  // a shake that comes from a place (2026-12-26, the user: "the monster is far away but i get camera shakes as if i am under attack"):
+  // full strength within r / 3 metres of you, nothing from r on
+  W.shakeAt = (x, z, a, r) => { r = r || 14; const d = Math.hypot(x - player.pos.x, z - player.pos.z), k = Math.max(0, Math.min(1, (r - d) / (r * 0.667))); if (k > 0) W.shake(a * k); };
   // world point -> interface pixels {x, y, behind, w, h} for things drawn over the city: the page's pixels divided by the
   // interface scale (W.uiK, set by cft-ui.js U.fit), so they go straight into a transform or left / top inside .cft
   W.uiK = 1;

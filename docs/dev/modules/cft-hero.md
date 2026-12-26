@@ -1,5 +1,7 @@
 # cft-hero.js — the "main character" layer: hype words, compliments, swagger + main character mode, outposts, mission blips, borrowed cars
 
+> **Changed 2026-12-26:** praise names what you did right (`H.did(key, data)`, lines in `D.PRAISE`); without a deed people just say hello, by stage (`G.life`). Cheers need a streak of 3 or something big; fans and gifts wait for `G.life.warm()`. Parry and block events are gone.
+
 ## At a glance
 
 | | |

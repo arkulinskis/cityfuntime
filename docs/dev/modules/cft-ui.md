@@ -26,7 +26,7 @@ Does:
 - Place panels: shop, owned business, home, bank, metro.
 
 Does NOT:
-- Run game logic or change balance numbers: it calls `G.*` (e.g. `G.buy`, `G.track`, `G.rpg.equip`, `G.fun.setBlock`). Exceptions where it writes the save directly: bank deposits (`U.bankPanel`), settings checkboxes, follow toggles, rename, look, sticker swap, relax/family time in `U.homePanel`.
+- Run game logic or change balance numbers: it calls `G.*` (e.g. `G.buy`, `G.track`, `G.rpg.equip`, `G.life.call`). Exceptions where it writes the save directly: bank deposits (`U.bankPanel`), settings checkboxes, follow toggles, rename, look, sticker swap, relax/family time in `U.homePanel`.
 - Draw the 3D world or the minimap pixels (`G.W.drawMinimap` / `G.W.drawMap` do; cft-ui only builds the marker list).
 - Play cinematic scenes (cft-cine.js uses `U.overlay`, `U.isTop`, `U.cineMode`, and falls back to `U.dialog`).
 - Fill some HUD parts: `[data-mcount]`, `[data-ammo]`, `[data-pwn=...]` counts and `[data-boss]` are written by `cft-camp.js` `hud()` (~lines 115-144); `[data-gunicon]` / `[data-pwn="gun"]` / `[data-pwn="web"]` by `cft-aim.js` (~206, ~442); `[data-sight]` by cft-aim (~76); `[data-colour]` chip by `cft-color.js` (~190); the mayhem meter is inserted into `.cft-tc` by cft-chaos (~106); cft-hero adds elements into `.cft-tl` (~65).

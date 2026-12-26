@@ -41,37 +41,31 @@ window.__balOut = []; window.__balDone = false;
     W.teleport(sp0.x, sp0.z); sim(30); G.setRide(null); clear();
 
     // ---------- slot 5: the HUD button, key 5, buying a shooter puts it on the belt (not in your hand)
-    const gb = document.querySelector('[data-pw="gun"]');
-    ok(!!gb && gb.querySelector('kbd').textContent === '2', 'the hotbar has a 🎯 distance weapons section (2)');
+    const gb = document.querySelector('[data-bonk]');
+    ok(!!gb, 'the big button is there');
     for (const id of Object.keys(s.owned)) if (D.ITEMS[id] && D.ITEMS[id].weapon && D.ITEMS[id].weapon.ranged) delete s.owned[id];
     s.owned.w_pan = true; s.equip.weapon = 'w_pan'; if (G.rpg) G.rpg.unequip('weapon');
     sim(3);
-    ok(gb.classList.contains('empty'), 'no shooters: the slot is greyed out');
+    ok(!A.groups().includes('gun'), 'no shooters: scrolling skips that group');
     G.buy('w_balloon'); await drain(); sim(2);
     ok(s.owned.w_balloon && A.gun() === 'w_balloon' && s.equip.weapon === 'w_pan', 'buying a shooter puts it in slot 5 and keeps the pan in your hand');
     G.buy('w_potato'); await drain(); G.buy('w_straw'); await drain(); sim(2);
     ok(A.guns().length === 3 && A.guns()[0] === 'w_straw', 'the belt holds every shooter you own, cheapest first (' + A.guns().join(', ') + ')');
-    ok(!gb.classList.contains('empty') && gb.querySelector('[data-gunicon]').textContent === D.ITEMS[A.gun()].e, 'the slot shows the chosen shooter (' + gb.querySelector('[data-gunicon]').textContent + ')');
+    const icon = () => gb.querySelector('[data-bonkicon]').textContent; A.select('gun', true); sim(1); ok(icon() === D.ITEMS[A.gun()].e, 'the big button shows the chosen shooter (' + icon() + ')'); A.select('hand', true);
     ok(!G.slotOptions('weapon').some(o => o.it && o.it.weapon && o.it.weapon.ranged === 'proj'), 'the wardrobe weapon slot lists bonk weapons only');
     key('Digit2'); sim(1);
-    ok(A.slot() === 'gun' && gb.classList.contains('sel'), 'key 2 chooses the distance weapons');
+    ok(A.slot() === 'gun' && gb.dataset.sec === 'gun', 'key 2 chooses the distance weapons');
 
-    // ---------- the scroll wheel switches shooters (while aiming or with slot 5 chosen); otherwise it zooms
-    const g0 = A.gun(); wheel(120); sim(1);
-    const g1 = A.gun(); wheel(-120); sim(1);
+    // ---------- the scroll wheel: the next thing you own, on and on; Ctrl + scroll zooms (2026-12-26)
+    const wh = (d, ctrl) => { U.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: d, ctrlKey: !!ctrl, bubbles: true, cancelable: true })); A.commit(); sim(1); };
+    A.choose('gun', 'w_straw'); const g0 = A.gun(); wh(120); const g1 = A.gun(); wh(-120);
     ok(g1 !== g0 && A.gun() === g0, 'the scroll wheel switches shooters and back (' + g0 + ' -> ' + g1 + ' -> ' + A.gun() + ')');
-    key('Digit1'); const e0 = A.elem(), d0 = W.cam.dist; wheel(120); sim(1);
-    ok(A.gun() === g0 && A.elem() !== e0 && W.cam.dist === d0 && !document.querySelector('[data-hbpick]').hidden, 'right after pressing 1 the wheel walks the elements (' + e0 + ' -> ' + A.elem() + ', the strip shows)');
-    sim(240); wheel(120); sim(1);
-    ok(A.gun() === g0 && W.cam.dist !== d0, 'with the elements chosen and no sight, the wheel zooms the camera again');
-    W.cam.dist = d0;
-    key('Digit2'); sim(240);
-    mouse('mousedown', 2); sim(4);
-    wheel(120); sim(1);
-    ok(A.on() && A.slot() === 'gun' && A.gun() !== g0, 'while aiming with section 2, the wheel switches shooters');
+    for (let i = 0; i < 3; i++) wh(120); ok(A.section() === 'elem', 'after the last shooter come the elements');
+    const d0 = W.cam.dist; wh(120, true); ok(W.cam.dist !== d0 && A.section() === 'elem', 'Ctrl + scroll zooms the camera'); W.cam.dist = d0;
+    A.choose('gun', 'w_straw'); mouse('mousedown', 2); sim(4);
     // ---------- the model in your hand while aiming with slot 5
     sim(2);
-    ok(F.handOverride === D.ITEMS[A.gun()].weapon.mesh, 'aiming with slot 5 puts the shooter in your hand (' + F.handOverride + ')');
+    ok(F.handOverride === D.ITEMS[A.gun()].weapon.mesh, 'choosing a shooter puts it in your hand (' + F.handOverride + ')');
 
     // ---------- firing: left click fires, holding keeps firing, ammo goes down, out of ammo stops
     A.pickGun('w_straw', true);
@@ -88,7 +82,7 @@ window.__balOut = []; window.__balDone = false;
     window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
     window.dispatchEvent(new MouseEvent('mouseup', { button: 2 })); sim(2);
     delete window.CFT_TEST.ammo; s.camp.ammo = 30;
-    ok(F.handOverride == null, 'putting the sight away gives the bonk weapon back');
+    A.select('hand', true); sim(1); ok(F.handOverride == null, 'choosing a close weapon puts the shooter away');
 
     // ---------- old saves: a shooter worn in the hand moves to the belt once
     s.aim.belt = 0; s.equip.weapon = 'w_potato'; s.aim.gun = null; A.test.st();
@@ -146,20 +140,20 @@ window.__balOut = []; window.__balDone = false;
 
     // ---------- weaknesses
     const wisp = F.spawnMonster('wisp', pp.x + 30, pp.z, { lvl: 1, hp: 100 });
-    const hpW = wisp.hp; F.hitMonster(wisp, { dmg: 1, type: 'water', word: 'TEST' }); const waterDmg = hpW - wisp.hp;
-    const hpV = wisp.hp; F.hitMonster(wisp, { dmg: 1, type: 'volt', word: 'TEST' }); const voltDmg = hpV - wisp.hp;
+    F.crack(wisp, 'dodge'); const k0 = D.TUNE.combat.open; D.TUNE.combat.open = 1; const hpW = wisp.hp; F.hitMonster(wisp, { dmg: 1, type: 'water', word: 'TEST' }); const waterDmg = hpW - wisp.hp;
+    const hpV = wisp.hp; F.hitMonster(wisp, { dmg: 1, type: 'volt', word: 'TEST' }); const voltDmg = hpV - wisp.hp; D.TUNE.combat.open = k0;
     ok(Math.abs(waterDmg - D.MONSTERS.wisp.weak.water) < 1e-6 && Math.abs(voltDmg - D.MONSTERS.wisp.weak.volt) < 1e-6, 'weaknesses count: a static wisp takes ×' + waterDmg + ' from water, ×' + voltDmg + ' from lightning');
     ok(D.DMG_TYPES.length === 9 && Object.keys(D.MONSTERS).every(k => D.DMG_TYPES.every(t => typeof D.MONSTERS[k].weak[t[0]] === 'number')), 'every figment has all nine weakness numbers (2026-12-18: + ice, earth, spirit)');
     clear();
 
     // ---------- balance overrides: published + the live draft
-    const hp0 = D.MONSTERS.slime.hp, parry0 = D.TUNE.combat.parry, L = G.level(), mh0 = F.maxHp();
-    D.applyBalance({ 'MONSTERS.slime.hp': 9, 'TUNE.combat.parry': 0.5, 'TUNE.player.hpPerLevel': 30, 'bogus.path': 3, '__proto__.x': 1 });
-    ok(D.MONSTERS.slime.hp === 9 && D.TUNE.combat.parry === 0.5 && D.BAL_ON === 3, 'applyBalance changes real game numbers and skips paths that are not game numbers');
+    const hp0 = D.MONSTERS.slime.hp, parry0 = D.TUNE.combat.tough, L = G.level(), mh0 = F.maxHp();
+    D.applyBalance({ 'MONSTERS.slime.hp': 9, 'TUNE.combat.tough': 0.5, 'TUNE.player.hpPerLevel': 30, 'bogus.path': 3, '__proto__.x': 1 });
+    ok(D.MONSTERS.slime.hp === 9 && D.TUNE.combat.tough === 0.5 && D.BAL_ON === 3, 'applyBalance changes real game numbers and skips paths that are not game numbers');
     ok(F.maxHp() === mh0 + 22 * L, 'the game reads them at once (max health ' + mh0 + ' -> ' + F.maxHp() + ')');
     ok(D.balanceDefault('MONSTERS.slime.hp') === hp0, 'the defaults are remembered (' + hp0 + ')');
     D.applyBalance({});
-    ok(D.MONSTERS.slime.hp === hp0 && D.TUNE.combat.parry === parry0 && F.maxHp() === mh0, 'an empty set puts every default back');
+    ok(D.MONSTERS.slime.hp === hp0 && D.TUNE.combat.tough === parry0 && F.maxHp() === mh0, 'an empty set puts every default back');
     const lv0 = D.calc.levelOf(5200); D.applyBalance({ 'TUNE.player.xpBase': 120 });
     ok(D.calc.levelOf(5200) < lv0 && G.xpAt(3) === Math.round(120 * Math.pow(2, 1.8)), 'the level curve follows the knobs (5200 XP: level ' + lv0 + ' -> ' + D.calc.levelOf(5200) + ')');
     D.applyBalance({});

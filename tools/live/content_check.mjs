@@ -21,7 +21,7 @@ const COUNTERS = new Set(['stunts', 'firerings', 'megarings', 'flips', 'rolls', 
   'views', 'climbed', 'glided', 'perfectdodges', 'arcs', 'airshots', 'flurryhits', 'dodgehops', 'secrets', 'fires_out', 'megas', 'zaps', 'walljumps', 'bestchain', 'stomps',  // the campaign update
   'shots', 'bonk_gull', 'dex', 'airtime', 'hoops', 'rankA', 'rankS', 'rankSS', 'rankSSS', 'farts', 'pinatas', 'launches', 'reflects', 'cushions', 'aura',  // the chaos update
   'bonks', 'helped', 'flirts', 'escapes', 'slides', 'bounces', 'ufos', 'boss', 'sweet', 'crowned', 'weapons', 'pranks', 'dates', 'jokes',
-  'blocks', 'parries', 'lib_hearton', 'lib_grocery', 'liberated', 'smash', 'borrowed', 'carsmash', 'maincharacter',
+  'blocks', 'parries', 'dodges', 'perfectdodges', 'sat_with', 'lib_hearton', 'lib_grocery', 'liberated', 'smash', 'borrowed', 'carsmash', 'maincharacter',
   'magnetpicks', 'sidejumps', 'lowrolls', 'wheelpicks', 'aimshots', 'tooluses', 'webpulls', 'teledodges',
   'scrap', 'built', 'built_flag', 'flung', 'cannoned', 'raids', 'houses_down', 'chunkkicks', 'wreckchain']);  // build and destroy (2026-12-24); before it: the fight round (2026-12-24)
 const OWN = new Set(['apt', 'biz', 'bizid', 'turf', 'friends', 'kids', 'managers', 'upgrades', 'stickers', 'sets']);

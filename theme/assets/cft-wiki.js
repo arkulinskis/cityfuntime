@@ -141,7 +141,7 @@ function mount(root, opts) {
     if (m.lvl) out.push('🪜 from level ' + num('MONSTERS.' + k + '.lvl', { label: k + ' level' }));
     if (m.night) out.push('🌙 night only');
     if (m.fly) out.push('🕊️ flies ' + m.fly + ' m up: shoot it, web it or jump');
-    if (m.ranged) out.push('🎯 shoots from ' + m.ranged.r + ' m (' + m.ranged.dmg + ' dmg, every ' + m.ranged.cd.join('–') + ' s): parry to send it back');
+    if (m.ranged) out.push('🎯 shoots from ' + m.ranged.r + ' m (' + m.ranged.dmg + ' dmg, every ' + m.ranged.cd.join('–') + ' s): dodge through it to send it back');
     if (m.steal && m.steal[1]) out.push('👛 grabs $' + m.steal[0] + '–' + m.steal[1] + ' (back when popped)');
     if (m.cash) out.push('💵 drops cash');
     if (m.gem) out.push('💎 drops a gem');
@@ -166,10 +166,10 @@ function mount(root, opts) {
       D.DMG_TYPES.map(t => '<th class="wk-weak" title="' + t[2] + '">' + t[1] + '</th>').join('') + '<th>Notes</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       tip('Weakness columns: ' + D.DMG_TYPES.map(t => t[1] + ' ' + t[2]).join(' · ') + '. "Hits to pop" uses the bonk column. Walking speed is ' + D.WALK.walk + ' m/s and sprinting ' + D.WALK.run + ' m/s: keep figments slower than that. Spawn weight = how often one turns up (share of all spawns).') +
       '<h3 class="wk-h3">Fighting rules</h3><div class="wk-knobs">' +
-      knobRow('TUNE.combat.parry', 'Perfect parry window', 'seconds before a strike', 's') + knobRow('TUNE.combat.block', 'Block stops', 'share of the damage') + knobRow('TUNE.combat.counter', 'Counter after a parry', '× damage') +
+      knobRow('TUNE.combat.tough', 'On its guard: your hits count', '× damage, until you dodge it') + knobRow('TUNE.combat.open', 'Wide open after a dodge', '× damage') + knobRow('TUNE.combat.openSecs', 'Wide open for', '', 's') + knobRow('TUNE.wild.dodgeWindow', 'Perfect dodge window', 'seconds before a strike', 's') + knobRow('TUNE.combat.counter', 'First hit after a perfect dodge', '× damage, on top') +
       knobRow('TUNE.combat.opening', 'Opening after their strike', '× damage') + knobRow('TUNE.combat.recover', 'Opening lasts', '', 's') + knobRow('TUNE.combat.comboStep', 'Combo bonus per hit') + knobRow('TUNE.combat.comboT', 'Combo keeps going for', '', 's') +
       knobRow('TUNE.combat.reach', 'Their strike reach', 'beyond their body', 'm') + knobRow('TUNE.combat.wind.0', 'Wind-up: shortest', '', 's') + knobRow('TUNE.combat.wind.1', 'Wind-up: longest', '', 's') +
-      knobRow('TUNE.combat.luckyDodge', 'Lucky dodge chance') + knobRow('TUNE.combat.guardBreak.0', 'Guard break: big ones') + knobRow('TUNE.combat.guardBreak.1', 'Guard break: others') +
+      knobRow('TUNE.combat.luckyDodge', 'Lucky dodge chance') +
       knobRow('TUNE.monsters.aggro', 'They notice you at', '', 'm') + knobRow('TUNE.monsters.night', 'Out at night (high graphics)') + knobRow('TUNE.monsters.nightLow', 'Out at night (low graphics)') +
       knobRow('TUNE.monsters.day', 'Out by day (high)') + knobRow('TUNE.monsters.dayLow', 'Out by day (low)') + knobRow('TUNE.chaos.enemyShots', 'Thrown shot damage', '× (spitters, tomatoes, gulls, wraiths)') + '</div>';
   };
@@ -215,11 +215,11 @@ function mount(root, opts) {
       return '<tr>' + who(id, it) + ['dmg', 'add', 'reach', 'rate', 'ammo', 'pellets', 'splash', 'speed', 'knock', 'stun', 'crit'].map(k => (k === 'dmg' ? lvl(id) : '') + '<td>' + (keys.includes(k) ? num(b + k, { unit: k === 'reach' || k === 'splash' ? 'm' : k === 'rate' || k === 'stun' ? 's' : k === 'speed' ? 'm/s' : '' }) : '<span class="muted">–</span>') + '</td>').join('') +
         '<td class="wk-calc"><b>' + r1(per) + '</b></td><td class="wk-calc">' + r1(per * crit / rate) + '/s</td><td class="wk-calc">' + r1(per / (w.ammo || 1)) + '</td></tr>';
     };
-    return h2('🏏', 'Weapons', 'Bonk weapons (in your hand) and shooters (slot 2). "Real reach" is where the gold arc on the ground sits: an ordinary figment whose body touches it gets hit.') +
+    return h2('🏏', 'Weapons', 'Bonk weapons (in your hand) and distance weapons (scroll to them). "Real reach" is where the gold arc on the ground sits: an ordinary figment whose body touches it gets hit.') +
       '<div class="wk-ctx"><label>Your level <input type="text" inputmode="numeric" data-ctx="L" value="' + ctx.L + '"></label><label>Damage bonus % <input type="text" inputmode="numeric" data-ctx="gear" value="' + ctx.gear + '"></label></div>' +
       '<h3 class="wk-h3">Bonk weapons</h3><div class="wk-scroll"><table class="wk-table"><thead><tr><th>Weapon</th><th>For sale from level</th><th>Damage</th><th>Strength +</th><th>Reach (ring size)</th><th>Arc (ring width)</th><th>Cooldown</th><th>Hits at once</th><th>Knock</th><th>Stun</th><th>Crit chance</th><th>Defence (armour)</th><th>Block +</th><th class="wk-calc">Real reach</th><th class="wk-calc">Hit at your level</th><th class="wk-calc">Per second</th></tr></thead><tbody>' +
       mrow('') + meleeIds().map(mrow).join('') + '</tbody></table></div>' +
-      '<h3 class="wk-h3">Shooters (slot 2)</h3><div class="wk-scroll"><table class="wk-table"><thead><tr><th>Shooter</th><th>For sale from level</th><th>Damage</th><th>Strength +</th><th>Range</th><th>Seconds a shot</th><th>Ammo a shot</th><th>Pellets</th><th>Splash</th><th>Speed</th><th>Knock</th><th>Stun</th><th>Crit chance</th><th class="wk-calc">Shot at your level</th><th class="wk-calc">Per second</th><th class="wk-calc">Per ammo</th></tr></thead><tbody>' +
+      '<h3 class="wk-h3">Distance weapons</h3><div class="wk-scroll"><table class="wk-table"><thead><tr><th>Shooter</th><th>For sale from level</th><th>Damage</th><th>Strength +</th><th>Range</th><th>Seconds a shot</th><th>Ammo a shot</th><th>Pellets</th><th>Splash</th><th>Speed</th><th>Knock</th><th>Stun</th><th>Crit chance</th><th class="wk-calc">Shot at your level</th><th class="wk-calc">Per second</th><th class="wk-calc">Per ammo</th></tr></thead><tbody>' +
       shooterIds().map(srow).join('') + '</tbody></table></div>' +
       '<div class="wk-knobs">' + knobRow('TUNE.camp.ammoStart', 'Ammo at the start') + knobRow('TUNE.camp.ammoMax', 'Most ammo you can carry') + knobRow('TUNE.camp.ammoCrate', 'Ammo in a crate', '+ half your level') + knobRow('TUNE.camp.ammoCrates', 'Ammo crates around you') +
       knobRow('TUNE.aim.gunDrops', 'Shooters lying around town') + knobRow('TUNE.aim.gunAmmo', 'Ammo in a found shooter') + knobRow('TUNE.smash.weaponMul', 'Smashing things', '× weapon damage') + '</div>' +

@@ -7,7 +7,7 @@
    - The hype: big words across the screen (H.word), compliments and flirts that slide across it (H.ticker), passers-by who
      compliment you out loud, cheer after fights, ask for selfies (fans) and bring you gifts (gear). Setting: save.settings.hype
      'max' (default) | 'some' | 'off'.
-   - Swagger: a meter that fills from fights, parries, smashes, missions and being adored. Full = MAIN CHARACTER MODE for 25 s
+   - Swagger: a meter that fills from fights, dodges, smashes, missions and being adored. Full = MAIN CHARACTER MODE for 25 s
      (faster, stronger, a golden glow, the whole street stares).
    - Outposts (Far Cry): every Tom Hearton's (Tim Hortons on the map, plus made-up ones) and every grocery store starts
      occupied by figments. Clear the pack (a captain + 3-6 more) = liberated for good: +5 max energy (Tom Hearton's) or
@@ -71,7 +71,7 @@ function attach(G, api) {
   swagEl.type = 'button'; swagEl.className = 'cft-meter cft-swag'; swagEl.title = 'Swagger: fill it up for MAIN CHARACTER MODE';
   swagEl.innerHTML = '<span>✨</span><div class="cft-bar sw"><i data-swbar></i></div><b data-swtext></b>';
   { const mt = shell.querySelector('[data-meters]'); if (mt) mt.appendChild(swagEl); else if (tl) tl.insertBefore(swagEl, tl.children[1] || null); }  // the HUD's vitals card (2026-11-18)
-  swagEl.addEventListener('click', () => U.toast(H.mainOn() ? '✨ MAIN CHARACTER MODE! Everyone is watching.' : '✨ Swagger ' + Math.round(st().swag) + '/100. Fight, parry, smash and get adored. Full = MAIN CHARACTER MODE.'));
+  swagEl.addEventListener('click', () => U.toast(H.mainOn() ? '✨ MAIN CHARACTER MODE! Everyone is watching.' : '✨ Swagger ' + Math.round(st().swag) + '/100. Fight, dodge, smash. Full = MAIN CHARACTER MODE.'));
 
   // H.word('UNSTOPPABLE!', 'gold' | 'pink' | 'mint' | 'red' | 'violet', 'a smaller line')
   // The director (cft-ui.js) decides whether there is room for it: big = news, the rest are jokes that never wait.
@@ -113,11 +113,16 @@ function attach(G, api) {
       case 'kill': {
         const m = o.m || {}, big = m.champ || m.guard || (m.def && (m.def.boss || m.def.rare)) || m.outpost;
         killStreak = G.rt.t - killT < 4.5 ? killStreak + 1 : 1; killT = G.rt.t;
-        const w = HY.kills.filter(k => k[0] === killStreak).pop();
-        if (w) H.word(w[1], killStreak >= 5 ? 'violet' : 'gold', killStreak + ' in a row');
-        else if (big) H.word(pick(['HUGE!', 'BOSS MOVE!', 'INCREDIBLE!', 'WHAT A HIT!']), 'gold');
+        const w = HY.kills.filter(k => k[0] === killStreak).pop(), d = m.x != null ? Math.round(Math.hypot(m.x - p.x, m.z - p.z)) : 0;
+        if (killStreak === 1) streakT = G.rt.t;
+        const clean = hurtT < streakT - 1, why = clean && killStreak >= 3 ? 'not a scratch on you' : o.open ? 'you waited for the miss' : d >= 12 ? 'from ' + d + ' m away' : '';   // what you did right
+        if (w) H.word(w[1], killStreak >= 5 ? 'violet' : 'gold', killStreak + ' in a row' + (why ? ', ' + why : ''));
+        else if (big) H.word(pick(['HUGE!', 'BOSS MOVE!', 'WHAT A HIT!']), 'gold', why);
+        if (killStreak >= 3) H.did(clean ? 'untouched' : 'kill', { n: killStreak, set: true });
+        if (d >= 12) H.did('far', { d, set: true });
+        if (G.rt.t - lowT < 14) { lowT = -1e9; H.did('comeback'); }
         swag(big ? SW.bigKill : SW.kill);
-        cheer(p, big ? 0.9 : 0.35);
+        if (big || killStreak >= 3) cheer(p, big ? 0.9 : 0.5);   // applause is for a big one or a real streak
         break;
       }
       case 'parry': H.word(pick(HY.parry), 'gold', 'next hit counters ×' + D.COMBAT.counter); swag(SW.parry); cheer(p, 0.6); break;
@@ -132,7 +137,7 @@ function attach(G, api) {
         swag(o.wreck ? SW.wreck : SW.smash);
         break;
       }
-      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); later(1200, () => praise(pick(HY.hero), '🌟')); cheer(p, 1); break;
+      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); if (o.m && D.CAST[o.m.giver]) { H.did('mission', { giver: D.CAST[o.m.giver].n.split(' ').pop() === 'Moneybags' ? 'Chad' : D.CAST[o.m.giver].n, title: G.text(o.m.title), set: true }); later(2600, compliment); } cheer(p, 1); break;
       case 'level': H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); break;
       default: break;
     }
@@ -168,11 +173,43 @@ function attach(G, api) {
     bump('compliments');
     return true;
   }
+  // ---- what you did right (2026-12-26, the user: "praise should match player success, and they should mention what the player did
+  // right"): a deed is remembered for a while, and the next passer-by names it (D.PRAISE). Counters that mean a deed are watched.
+  const deeds = [], seenC = {}, PR = D.PRAISE;
+  let hurtT = -1e9, lowT = -1e9, streakT = 0, hp0 = null, deedT = 0;
+  H.did = function (k, o) {
+    const q = PR[k]; if (!q || !alive) return; o = o || {};
+    let d = deeds.find(x => x.k === k && G.rt.t - x.t < 14);
+    if (!d) { d = { k, n: 0, t: 0 }; deeds.push(d); if (deeds.length > 12) deeds.shift(); }
+    d.n = o.set && o.n ? o.n : d.n + (o.n || 1); d.t = G.rt.t; d.giver = o.giver || d.giver; d.title = o.title || d.title; d.place = o.place || d.place; d.d = Math.max(d.d || 0, o.d || 0);
+    if (d.n >= (q.min || 1)) compT = Math.min(compT, 3);
+  };
+  function deedTick(dt) {
+    deedT -= dt; if (deedT > 0) return; deedT = 0.4;
+    const c = save().counters;
+    for (const k in PR) { const key = PR[k].count; if (!key) continue; const v = c[key] || 0, was = seenC[key]; seenC[key] = v; if (was != null && v > was) H.did(k, { n: v - was }); }
+    if (G.fun) { const v = G.fun.hp(); if (hp0 != null && v < hp0 - 0.5) hurtT = G.rt.t; hp0 = v; if (v < G.fun.maxHp() * 0.22 && !G.fun.dying) lowT = G.rt.t; }
+  }
+  function bestDeed() {
+    let b = null, bs = 0;
+    for (const d of deeds) { const age = G.rt.t - d.t, q = PR[d.k]; if (age > 80 || d.n < (q.min || 1)) continue; const v = q.w * (1 - age / 160); if (v > bs) { bs = v; b = d; } }
+    return b;
+  }
+  function deedLine(d) { return pick(PR[d.k].say).replace(/\{n\}/g, d.n).replace(/\{d\}/g, d.d).replace('{giver}', d.giver || '').replace('{title}', d.title || '').replace('{place}', d.place || 'that shop'); }
+  H.deeds = deeds;
   function compliment() {
     const ped = nearPed(17);
     if (!ped) return false;
-    const s = save(), flirty = !s.married && !(G.fun && G.fun.noFlirt(ped)) && Math.random() < TH.flirtShare, heroic = G.rt.t - killT < 20 && Math.random() < 0.5;
-    if (!praise(pick(heroic ? HY.hero : flirty ? HY.flirts : HY.compliments), flirty ? '💕' : '', ped)) return false;
+    const d = bestDeed(), s = save();
+    if (!d) { // nothing to praise: they say hello the way they see you these days (cft-life.js), or flirt a little once they know you
+      if (G.rt.t - praiseT < 25 || U.words.level() || !level()) return false;
+      const flirty = !s.married && G.life && G.life.warm() && !(G.fun && G.fun.noFlirt(ped)) && Math.random() < TH.flirtShare * 0.5, t = flirty ? pick(HY.flirts) : G.life && G.life.street();
+      if (!t) return false;
+      praiseT = G.rt.t; W.holdPed(ped, 2.4, G.life.loud() ? null : 'wave'); W.say(ped.obj, fill(t), 3.2);
+      return true;
+    }
+    if (!praise(deedLine(d), d.n >= 3 || PR[d.k].w >= 6 ? '👏' : '', ped)) return false;
+    deeds.splice(deeds.indexOf(d), 1);
     swag(SW.compliment);
     if (Math.random() < 0.3) G.addHappy(1);
     return true;
@@ -329,14 +366,14 @@ function attach(G, api) {
     swag(SW.outpost);
     for (const ped of W.life.peds) { const q = ped.obj.position; if (Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 35 && !ped.ctl) { W.holdPed(ped, 4, 'dance'); if (Math.random() < 0.4) W.say(ped.obj, fill(pick(HY.cheers)), 2.4); } }
     W.burst(pl.pin.x, W.groundAt(pl.pin.x, pl.pin.z) + 2, pl.pin.z, '🎉', 14, { spread: 5, up: 7 });
-    later(1600, () => praise('You freed ' + (pl.name || o.n) + '! You\'re amazing, {name}!', o.e));
+    H.did('outpost', { place: pl.name || o.n, set: true }); later(1600, compliment);
     G.dirty(true);
   }
   // E at a liberated outpost: the free daily treat; at an occupied one: a nudge
   H.placeGate = function (pl) {
     if (!isOutpost(pl)) return null;
     const h = st(), o = OUT[pl.kind], s = save();
-    if (packs.has(pl.id) && !h.out[pl.id]) return { t: '😈 ' + (pl.name || o.n) + ': figments inside!', fn: () => U.toast('Clear out the figments first (F to bonk, hold G to block). The minimap shows them.') };
+    if (packs.has(pl.id) && !h.out[pl.id]) return { t: '😈 ' + (pl.name || o.n) + ': figments inside!', fn: () => U.toast('Clear out the figments first (dodge, then bonk). The minimap shows them.') };
     if (h.out[pl.id] && h.free[pl.id] !== s.day) return { t: o.free, fn: () => {
       h.free[pl.id] = s.day;
       if (o.what === 'energy') { s.energy = G.maxEnergy(); G.giveItem(o.freeItem, 1); } else { if (G.fun) G.fun.heal(9999); G.giveItem(o.freeItem, 2); }
@@ -579,12 +616,14 @@ function attach(G, api) {
       const tx = on ? Math.ceil(mainT) + 's' : '';
       const b = swagEl.querySelector('[data-swtext]'); if (b.textContent !== tx) b.textContent = tx;
     }
+    deedTick(dt);
     if (!onStory() || calm() || quiet()) return;
     const lv = level();
     if (lv) {
       compT -= dt;
       const R2 = a => rnd(a[0], a[1]);
       if (compT <= 0) { compT = compliment() ? R2(lv === 2 ? TH.compliment : TH.complimentSome) : 5; }
+      if (G.life && G.life.on() && !G.life.warm()) return;   // selfies and presents come when they know you
       fanT -= dt; giftT -= dt;
       if (fanT <= 0 && !fan) { fanT = R2(lv === 2 ? TH.fan : TH.fanSome); startFan(false); }
       if (giftT <= 0 && !fan) { giftT = R2(lv === 2 ? TH.gift : TH.giftSome); if (!startFan(true)) giftT = 20; }
@@ -595,7 +634,7 @@ function attach(G, api) {
     let he = 0, gr = 0;
     for (const id of Object.keys(h.out)) { const k = (h.outKind || {})[id]; if (k === 'hearton') he++; else if (k === 'grocery') gr++; }
     return { swag: Math.round(h.swag), main: mainT > 0, fans: h.fans, gifts: h.gifts || 0, hearton: he, grocery: gr, energy: H.energyBonus(), hp: H.hpBonus(),
-      smash: c.smash || 0, wrecks: c.wrecks || 0, parries: c.parries || 0, blocks: c.blocks || 0, dodges: c.dodges || 0, compliments: c.compliments || 0, borrowed: c.borrowed || 0 };
+      smash: c.smash || 0, wrecks: c.wrecks || 0, parries: c.parries || 0, blocks: c.blocks || 0, dodges: c.dodges || 0, perfect: c.perfectdodges || 0, compliments: c.compliments || 0, borrowed: c.borrowed || 0 };
   };
   // tests: start a fan or a gift now, fill the swagger, liberate the nearest outpost pack
   H.test = { fan: g => startFan(!!g), swag, compliment: () => { praiseT = -1e9; return compliment(); }, praise, packs, spawnPack, liberate, updatePointers, blips };
