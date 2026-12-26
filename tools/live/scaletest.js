@@ -23,6 +23,9 @@ window.__scaleTest = (() => {
     ok(phone() || (name > 0.13 && name < 0.25), 'your card takes ' + (name * 100).toFixed(0) + '% of the width');
     const mm = $('[data-mm]'), need = real(mm).width * Math.min(devicePixelRatio, 2);
     ok(Math.abs(mm.width - need) < 3, 'the minimap is sharp: ' + mm.width + ' pixels for ' + need.toFixed(0));
+    // the race clock (toxic round 4): big, at the top in the middle, over nothing else, the middle of the screen stays free
+    { U.raceClock({ t: 83.4, line: '🏁 2/4  ·  🥇 0:31' }); const r = real($('.cft-raceclock')), hit = ['.cft-tl', '.cft-tr'].filter(q => { const o = real($(q)); return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1; }), px = real($('.cft-raceclock b')).height / U.k;
+      ok(inside(r) && !hit.length && r.bottom < innerHeight * 0.4 && px >= 24, 'the race clock is whole and free: ' + Math.round(r.width) + ' x ' + Math.round(r.height) + ' at ' + Math.round(r.left) + ', ' + Math.round(r.top) + (hit.length ? ', over ' + hit.join(' ') : '')); U.raceClock(null); }
     // panels: open, whole, and taking a fair share of the window
     for (const [n, open, q] of [['phone', () => U.phone(), '.cft-phone'], ['graphics panel', () => U.gfxPanel(), '.cft-gfx'], ['choices', () => { U.choose({ who: 'max', text: 'So?', opts: [{ t: 'Yes', v: 1 }, { t: 'No', v: 2 }] }); }, '.cft-choose'], ['wardrobe', () => U.wardrobe('hat'), '.cft-ward']]) {
       open(); await sleep(420);

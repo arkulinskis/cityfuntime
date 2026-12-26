@@ -339,7 +339,9 @@ function* planSteps(roads, opts) {
 // is a generator: the caller (cft-world.js W.wayStep) runs it for a millisecond a frame.
 //   const n = net(); for (const _ of n.add(roads)); for (r of n.find(a, b, {car, wall}))   roads: [{ t, w, p: [x, z, ...], br, be }]
 const WAY_CAR = { motorway: 0.9, trunk: 0.85, primary: 0.85, secondary: 0.88, tertiary: 0.92, residential: 1, service: 1.7, track: 3 };
-const WAY_FOOT = { trunk: 1.4, primary: 1.12, secondary: 1.1, tertiary: 1.06, residential: 1.03, service: 1.25, track: 1.15, pedestrian: 1, footway: 1, cycleway: 1.05, steps: 1.15 };
+// on foot the streets win over a path unless that saves about a quarter: the same way as in a car nearly everywhere, so getting in or
+// out does not change the distance (toxic round 4, N10)
+const WAY_FOOT = { trunk: 1.4, primary: 1.04, secondary: 1.02, tertiary: 1, residential: 1, service: 1.3, track: 1.3, pedestrian: 1.15, footway: 1.3, cycleway: 1.3, steps: 1.4 };
 function net() {
   const C = 32, NC = 4, JOIN = 1.6, KEY = 2e6;
   const cells = new Map(), nodes = new Map(), N = { segs: 0, nodes: 0, version: 0 };

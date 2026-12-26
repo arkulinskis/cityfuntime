@@ -673,8 +673,8 @@ function mount(root, opts) {
   G.bump = bump;
   // A trail of things to pick up (the first mission, 2026-12-25): the first one a few steps from (c.x, c.z), then one after the
   // other along the pavement, each in plain sight of the one before (no wall between them) and further from the start.
-  function coinTrail(c, n) {
-    const T = D.TUNE.trail, out = [], walls = (a, b) => { const L = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z)); let road = 0; for (let i = 1; i < L; i++) { const x = a.x + (b.x - a.x) * i / L, z = a.z + (b.z - a.z) * i / L; if (!W.clearAt(x, z, 0.3)) return -1; if (W.onStreet(x, z)) road++; } return road; };
+  function coinTrail(c, n, o) {   // o: other distances {first, gap} (layThings)
+    const T = Object.assign({}, D.TUNE.trail, o), out = [], walls = (a, b) => { const L = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z)); let road = 0; for (let i = 1; i < L; i++) { const x = a.x + (b.x - a.x) * i / L, z = a.z + (b.z - a.z) * i / L; if (!W.clearAt(x, z, 0.3)) return -1; if (W.onStreet(x, z)) road++; } return road; };
     // the good places for the next one, best first and well apart
     const nexts = (at, dir, gap) => {
       const good = [];
@@ -682,7 +682,7 @@ function mount(root, opts) {
         const d = Math.hypot(x - at.x, z - at.z);
         if (d < gap * 0.6 || d > gap * 1.15 || W.onStreet(x, z) || !W.clearAt(x, z, 0.8) || W.carAt(x, z, 0.8) || out.some(q => Math.hypot(q.x - x, q.z - z) < T.gap * 0.6)) return;
         const r = walls(at, { x, z }); if (r < 0) return;
-        good.push({ x, z, v: Math.abs(d - gap) * 0.5 + (dir ? (1 - ((x - at.x) * dir.x + (z - at.z) * dir.z) / d) * 9 : 0) + r * 0.8 + (T.wall - wallGap(x, z)) * 7 + (W.propNear(x, z, 1.3) ? 5 : 0) });
+        good.push({ x, z, v: Math.abs(d - gap) * 0.5 + (dir ? (1 - ((x - at.x) * dir.x + (z - at.z) * dir.z) / d) * 9 : 0) + r * 0.8 + (T.wall - wallGap(x, z)) * 7 + (W.propNear(x, z, 1.3) ? 5 : 0) + (T.mix ? Math.random() * T.mix : 0) });
       };
       for (const s of W.subsNear(at.x, at.z, gap * 1.3)) for (const g of s.walk || []) {
         const dx = g.x2 - g.x1, dz = g.z2 - g.z1, L = Math.hypot(dx, dz) || 1, off = g.w / 2 + 1.2;
@@ -708,6 +708,60 @@ function mount(root, opts) {
     return longest;   // shorter than n only where nothing else is in sight: the rest is scattered around, as before
   }
   G.coinTrail = coinTrail;
+  // The things of a collect step (toxic round 4, N2): all of them at once, one line along the pavement, some over a parked car, a bench
+  // or on a low roof beside it. D.TUNE.things. -> [{x, z}], never empty, each at most ~110 m from the one before.
+  const TH = D.TUNE.things;
+  function layThings(c, n) {
+    const gap = clamp(TH.span / Math.max(1, n), TH.step[0], TH.step[1]), out = n > 1 ? coinTrail(c, n, { first: Math.min(TH.start, gap), gap, mix: TH.mix }) : [], free = (x, z, d) => out.every(q => Math.hypot(q.x - x, q.z - z) > d);
+    while (out.length < n) {   // no more pavement in sight: round the next corner
+      const a = out[out.length - 1] || c, s = W.randomWalkSpot(a.x, a.z, gap * 0.7, gap * 1.6, (x, z) => free(x, z, gap * 0.6) && Math.hypot(x - c.x, z - c.z) < TH.span && wallGap(x, z) >= 2) || W.randomWalkSpot(a.x, a.z, 10, 110, (x, z) => free(x, z, 8) && wallGap(x, z) >= 1) || openSpot(a.x, a.z, 10, 110);
+      out.push({ x: s.x, z: s.z });
+    }
+    const max = Math.ceil(n / 3), look = Math.min(TH.look, gap * 0.85), used = { car: 0, prop: 0, roof: 0 }, far = (i, x, z) => out.every((q, j) => j === i || Math.hypot(q.x - x, q.z - z) > 6);
+    for (let i = n > 2 ? 1 : n; i < n; i++) {
+      const q = out[i], r = !used.roof && lowRoof(q.x, q.z), k = !r && used.car < max && W.nearestCar(q.x, q.z, look), b = !r && !k && used.prop < max && PERCH.map(e => W.nearestKind(q.x, q.z, look, e)).find(e => e && far(i, e.x, e.z)), t = r || k || b;
+      if (!t || !far(i, t.x, t.z) || Math.abs(W.surfaceAt(t.x, t.z) - W.groundAt(t.x, t.z)) > 0.6) continue;
+      q.x = t.x; q.z = t.z; used[r ? 'roof' : k ? 'car' : 'prop']++;
+    }
+    return out;
+  }
+  G.layThings = layThings;
+  const PERCH = ['bench', 'hydrant', 'box', 'bin', 'picnic', 'couch', 'mushroom', 'planter', 'boxplanter', 'crates', 'aframe', 'cafe', 'news'];   // what throws you up when you land on it
+  // a flat roof near (x, z) that a double jump reaches from open ground beside it: a spot just inside its edge, or null
+  function lowRoof(x, z) {
+    for (let r = 3; r <= TH.look; r += 1.5) for (let a = 0; a < 6.28; a += 0.5) {
+      const ux = Math.cos(a), uz = Math.sin(a), h = W.roofAt(x + ux * r, z + uz * r); if (h == null) continue;
+      const q = { x: x + ux * (r + 1.2), z: z + uz * (r + 1.2) }, f = { x: x + ux * (r - 2.2), z: z + uz * (r - 2.2) };
+      if (h - W.groundAt(f.x, f.z) > TH.roof || !W.clearAt(f.x, f.z, 0.7) || W.carAt(f.x, f.z, 0.5)) continue;
+      if ([[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].every(o => Math.abs((W.roofAt(q.x + o[0], q.z + o[1]) || -99) - h) < 0.2)) return q;
+    }
+    return null;
+  }
+  // how high above the ground a mission's thing hangs at (x, z): on a low roof, over a car or a bench, else 0. Asked again all the time: the car drove off = it comes down
+  function perchAt(x, z) {
+    const r = W.roofAt(x, z); if (r != null) { const h = r - W.surfaceAt(x, z); return h < TH.roof + 1 ? Math.max(0, h) : 0; }
+    if (W.carAt(x, z, 0.2)) return TH.over;
+    const e = W.propNear(x, z, 0.5); return e && PERCH.includes(e.k) ? TH.over : 0;
+  }
+  function spawnThing(type, x, z, id, i) {
+    const k = spawnPickup(type, x, z, id, i), st = curStep(id); if (st && st.trail) return k;
+    k.lift = perchAt(x, z); k.gy += k.lift; if (k.beam) k.beam.position.y = k.gy; return k;
+  }
+  // done: how many you have already (a life saved before 2026-12-25 only knew the number)
+  function layItems(id, done) {
+    const ms = save.m[id], step = curStep(id), m = getM(id), p = P(); let c = p;
+    if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + m.at) || spotOf(m.giver, m.at); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
+    let items = null;
+    if (step.trail) {   // the first mission: its own five moments
+      items = coinTrail(c, step.n);
+      for (let i = items.length; i < step.n; i++) items.push(W.randomWalkSpot(c.x, c.z, 45, 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35) && wallGap(x, z) >= D.TUNE.trail.wall) ||
+        W.randomWalkSpot(c.x, c.z, 20, 500, (x, z) => wallGap(x, z) > 2) || openSpot(c.x, c.z, 20, 500));
+      if (G.camp && G.camp.coinMoments) G.camp.coinMoments(items);   // each coin its own little moment: q.how (cft-camp.js)
+    } else if (step.far && step.n === 1) items = [W.randomWalkSpot(c.x, c.z, TH.far[0], TH.far[1], (x, z) => wallGap(x, z) >= D.TUNE.trail.wall) || openSpot(c.x, c.z, 40, TH.far[1])];
+    else { items = layThings(c, step.n - (done || 0)); for (let i = 0; i < (done || 0); i++) items.push({ x: p.x, z: p.z, got: 1 }); }
+    ms.items = items.map(q => { const a = ll(q.x, q.z), it = [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, q.got || 0]; if (q.how) it.push(q.how); return it; });   // [3]: the moment it waits in
+    spawnMissionPickups(id);
+  }
   // how far a spot is from the walls around it, in steps up to D.TUNE.trail.wall (mission things keep that far away where the street allows it)
   const wallGap = (x, z) => { const m = D.TUNE.trail.wall; for (const g of [m, m * 0.75, m * 0.5]) if (W.clearAt(x, z, g)) return g; return 0.8; };
   G.beginStep = id => beginStep(id);   // the goal sweep test
@@ -719,20 +773,7 @@ function mount(root, opts) {
     const p = P();
     switch (step.do) {
       case 'collect': {
-        const pk = D.PICKUPS[step.what];
-        if (pk && (!pk.w || step.trail)) { // mission-only things scattered around, or a trail to follow
-          let c = p;
-          if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + m.at) || spotOf(m.giver, m.at); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
-          const items = step.trail ? coinTrail(c, step.n) : [];
-          for (let i = items.length; i < step.n; i++) {
-            const s = W.randomWalkSpot(c.x, c.z, step.far ? 250 : 45, step.far ? 600 : 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35) && wallGap(x, z) >= D.TUNE.trail.wall) ||
-              W.randomWalkSpot(c.x, c.z, 20, 500, (x, z) => wallGap(x, z) > 2) || openSpot(c.x, c.z, 20, 500);
-            items.push(s);
-          }
-          if (step.trail && G.camp && G.camp.coinMoments) G.camp.coinMoments(items);   // each coin its own little moment: q.how (cft-camp.js)
-          ms.items = items.map(q => { const a = ll(q.x, q.z), it = [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, 0]; if (q.how) it.push(q.how); return it; });   // [3]: the moment it waits in
-          spawnMissionPickups(id);
-        }
+        if (D.PICKUPS[step.what]) layItems(id);
         break;
       }
       case 'deliver': giveItem(step.item, step.n || 1); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.d0 = Math.round(dist(xz(ms.tg), P())); break;
@@ -743,7 +784,7 @@ function mount(root, opts) {
       case 'tag': ms.b = counter('tags'); break;
       case 'defend': ms.b = counter('defends'); ensureRival(); break;
       case 'count': ms.b = step.abs ? 0 : counter(step.key); break;
-      case 'race': { const a = ll(p.x, p.z); ms.tg = Object.assign(a, { name: 'the start line', kind: 'race' }); break; }
+      case 'race': { const c = (save.races || {})[raceKey(id)], a = c && dist(xz(c.s), p) < 250 ? { lat: c.s.lat, lon: c.s.lon } : ll(p.x, p.z); ms.tg = Object.assign(a, { name: 'the start line', kind: 'race' }); break; }   // a race you know near here: the same course, so your best time means something
       case 'chase': ms.tg = resolveTarget(step.at === 'here' ? 'here' : step.at, m, step); break;
       case 'escort': ms.tg = resolveTarget(step.to, m, step); startEscort(id, step); break;
       case 'story': if (step.at) ms.tg = resolveTarget(step.at, m, step); if (G.story) G.story.begin(id, step, ms); break;   // cft-story.js
@@ -790,21 +831,20 @@ function mount(root, opts) {
   function keepPickups(id) {
     const ms = save.m[id], step = curStep(id), p = P(); if (!ms || !step || step.do !== 'collect' || !D.PICKUPS[step.what]) return;
     if (!ms.items) {
-      if (ms.p >= step.n || rt.pickups.some(k => !k.dead && !k.mission && k.type === step.what && isFinite(k.x + k.z) && dist(k, p) < 600)) return;
-      const s = W.randomWalkSpot(p.x, p.z, GT.book[0], GT.book[1], (x, z) => wallGap(x, z) > 1) || openSpot(p.x, p.z, 20, 400);
-      spawnPickup(step.what, s.x, s.z); rt.goalDirty = true; return;
+      if (ms.p >= step.n) return;
+      layItems(id, clamp(+ms.p || 0, 0, step.n)); rt.goalDirty = true; dirty(); return;
     }
     ms.items.forEach((q, i) => {
       if (q[2] || q[3]) return;   // [3]: it waits in its own little moment (cft-camp.js looks after it)
       let k = rt.pickups.find(o => o.mission === id && o.idx === i && !o.dead); if (k && k.pull) return;
       const a = isFinite(q[0]) && isFinite(q[1]) && q[0] != null ? xz({ lat: q[0], lon: q[1] }) : null;
-      if (!a || (dist(a, p) < 150 && !W.clearAt(a.x, a.z, 0.4))) {
+      if (!a || (dist(a, p) < 150 && !W.clearAt(a.x, a.z, 0.4) && !(W.roofAt(a.x, a.z) != null && perchAt(a.x, a.z) > 0))) {
         const c = a || p, w = a && W.nearestWalk(a.x, a.z, 120), s = w && W.clearAt(w.x, w.z, 0.4) ? w : openSpot(c.x, c.z, 20, 200), l = ll(s.x, s.z);
         q[0] = Math.round(l.lat * 1e6) / 1e6; q[1] = Math.round(l.lon * 1e6) / 1e6; dirty();
         if (k) { removePickup(k); rt.pickups.splice(rt.pickups.indexOf(k), 1); k = null; }
       }
-      if (!k) { const b = xz({ lat: q[0], lon: q[1] }); spawnPickup(step.what, b.x, b.z, id, i); rt.goalDirty = true; }
-      else if (dist(k, p) < 150) { const g = W.groundAt(k.x, k.z); if (Math.abs(g - k.gy) > 1 && Math.abs(W.surfaceAt(k.x, k.z) - k.gy) > 1) { k.gy = g; if (k.beam) k.beam.position.y = g; } }
+      if (!k) { const b = xz({ lat: q[0], lon: q[1] }); spawnThing(step.what, b.x, b.z, id, i); rt.goalDirty = true; }
+      else if (dist(k, p) < 150) { const u = step.trail ? 0 : perchAt(k.x, k.z), g = W.surfaceAt(k.x, k.z) + u; if (Math.abs(g - k.gy) > (u !== (k.lift || 0) ? 0.2 : 1) && Math.abs(W.groundAt(k.x, k.z) + u - k.gy) > 0.2) { k.gy = g; k.lift = u; if (k.beam) k.beam.position.y = g; } }
     });
   }
   // A step that lost its goal gets its place again (the watchdog in goalTick, and the once-a-second check in updateMissions)
@@ -889,7 +929,7 @@ function mount(root, opts) {
     endStepRuntime(id);
     const step = curStep(id);
     if (step && (step.do === 'deliver' || step.do === 'visit') && save.track !== id) { if (step.do === 'deliver') giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0))); beginStep(id); ms.wait = 1; return; }   // not the one you follow: no fuss, a fresh clock that waits for you
-    U.banner('⏱️ ' + (why || 'Out of time!'), step && (step.do === 'race' || step.do === 'chase') ? 'Go back to the marker and press E to try again.' : 'No harm done. A fresh clock starts now!', 'fail');
+    U.banner('⏱️ ' + (why || 'Out of time!'), step && step.do === 'race' ? 'Press ' + (U.canvas.parentElement.classList.contains('touch') ? 'the yellow button' : 'E') + ': back on the start line at once.' : step && step.do === 'chase' ? 'Go back to the marker and press E to try again.' : 'No harm done. A fresh clock starts now!', 'fail');
     if (step && step.do === 'deliver') { delete save.bag[step.item]; beginStep(id); }
     else if (step && step.do === 'visit') beginStep(id);
     else ms.armed = false;
@@ -942,7 +982,7 @@ function mount(root, opts) {
       } else if (step.do === 'sleep') {
         await sleep();
       } else if (step.do === 'race') {
-        if (!rt.race) startRace({ mission: id, n: step.n, time: step.time, ride: step.ride, hill: step.hill, x: P().x, z: P().z });
+        if (!rt.race) startRace(raceOf(id));
       } else if (step.do === 'chase') {
         if (!rt.chase) startChase({ mission: id, who: step.who, time: step.time, speed: step.speed });
       }
@@ -1063,7 +1103,10 @@ function mount(root, opts) {
     switch (step.do) {
       case 'collect': {
         if (ms.items && step.trail && G.camp && G.camp.coinGoal) { const g = G.camp.coinGoal(id); if (g) return at({ x: g.x, z: g.z }, g.label, g.e); }
-        if (ms.items) { const q = nearestOf('it' + id, ms.items.filter(o => !o[2]), o => xz({ lat: o[0], lon: o[1] })); return at(q && xz({ lat: q[0], lon: q[1] }), D.PICKUPS[step.what].n, D.PICKUPS[step.what].e); }
+        if (ms.items) {
+          const L = ms.items.filter(o => !o[2]), of = o => dist(xz({ lat: o[0], lon: o[1] }), p); let q = nearestOf('it' + id, L, o => xz({ lat: o[0], lon: o[1] }));
+          if (q && of(L[0]) < of(q) * 2 + 6) q = L[0];   // along the line, so none is left behind at its start
+          return at(q && xz({ lat: q[0], lon: q[1] }), D.PICKUPS[step.what].n, D.PICKUPS[step.what].e); }
         const k = nearestPick(step.what); return k ? at({ x: k.x, z: k.z }, D.PICKUPS[step.what].n, D.PICKUPS[step.what].e) : null;
       }
       case 'visit': {
@@ -1359,35 +1402,60 @@ function mount(root, opts) {
     const see = (x, z, a, b) => { const L = Math.hypot(a - x, b - z) || 1, nx = -(b - z) / L * 1.3, nz = (a - x) / L * 1.3; return !W.houseBetween(x, z, a, b) && !W.houseBetween(x + nx, z + nz, a + nx, b + nz) && !W.houseBetween(x - nx, z - nz, a - nx, b - nz); };
     const L = net.course(o.x, o.z, { n: o.n, min: step[0], max: step[1], car, see, ok: (x, z) => W.clearAt(x, z, 1.6), score: o.hill ? (x, z) => W.groundAt(x, z) : null }), out = [];
     L.forEach((c, i) => {   // on foot they stand on the pavement
-      const q = { x: c.x, z: c.z }, a = out[i - 1] || o, b = L[i + 1], r = c.s.w / 2 + 1.4;
+      const q = { x: c.x, z: c.z, g: c.g }, a = out[i - 1] || o, b = L[i + 1], r = c.s.w / 2 + 1.4;
       if (!car && c.s.street) for (const sd of [1, -1]) { const x = c.x - c.s.uz * r * sd, z = c.z + c.s.ux * r * sd; if (W.clearAt(x, z, 1.2) && !W.onStreet(x, z) && see(a.x, a.z, x, z) && (!b || see(x, z, b.x, b.z))) { q.x = x; q.z = z; break; } }
       out.push(q);
     });
     return out;
   }
-  function startRace(o) {
-    stopRace();
-    const ride = save.equip.ride, mode = ride ? W.ride().mode : 'foot';
-    if (o.ride === 'foot' && ride) { U.toast('This race is on foot. Press V to get off.'); return; }
-    if (o.ride === 'drive' && mode !== 'drive') { U.toast('You need a scooter or a car for this race. Press V to ride.'); return; }
-    if (o.ride === 'ride' && mode !== 'ride') { U.toast('Boards, kick scooters and bikes only! Press V to change ride.'); return; }
-    const cps = [];
-    let px = o.x, pz = o.z;
-    const step = o.ride === 'drive' ? [90, 170] : [50, 110];
-    // along the streets, each checkpoint in plain sight of the one before (toxic round 3, M3); the old throw of the dice only
-    // while the streets aren't known yet
-    const laid = raceAlong(o, step, mode === 'drive');
-    if (laid.length > 1) cps.push(...laid);
-    else for (let i = 0; i < o.n; i++) {
-      const ok = (x, z, sg) => (o.ride !== 'drive' || sg.car) && cps.every(c => Math.hypot(c.x - x, c.z - z) > 45) && Math.hypot(o.x - x, o.z - z) > 30 * Math.min(i, 2);
-      let s = null;
-      if (o.hill) { // uphill race: of a dozen candidates, the highest one
-        for (let k = 0; k < 12; k++) { const c = W.randomWalkSpot(px, pz, step[0], step[1], ok); if (c && (!s || W.groundAt(c.x, c.z) > W.groundAt(s.x, s.z))) s = c; }
-      } else s = W.randomWalkSpot(px, pz, step[0], step[1], ok);
-      if (!s) break;
-      cps.push({ x: s.x, z: s.z });
-      px = s.x; pz = s.z;
+  // Races (toxic round 4, N12): the course is laid when you come to the start line, so its three times can be read before the start.
+  // save.races[key] = {s, c (the course), m (best medal, 1 bronze .. 3 gold), t (best time)}: the same race near here is the same course.
+  const RC = D.TUNE.race, MEDAL = [null, ['🥉', 'Bronze'], ['🥈', 'Silver'], ['🥇', 'Gold']];
+  const raceKey = id => { const m = getM(id); return m && m.job ? 'job-' + m.title : id; };
+  const raceOf = id => { const q = curStep(id), a = xz(save.m[id].tg); return { mission: id, key: raceKey(id), n: q.n, time: q.time, ride: q.ride, hill: q.hill, x: a.x, z: a.z }; };
+  const wrongRide = (need, mode) => need === 'foot' && mode !== 'foot' ? 'This race is on foot. Press V to get off.' : need === 'drive' && mode !== 'drive' ? 'You need a scooter or a car for this race. Press V to ride.' : need === 'ride' && mode !== 'ride' ? 'Boards, kick scooters and bikes only! Press V to change ride.' : null;
+  // the course from (o.x, o.z): {cps, len, s: the start line}; nothing laid = no cps
+  function planRace(o) {
+    const cps = [], R = save.races || (save.races = {}), old = R[o.key], drive = o.ride === 'drive' || (o.ride !== 'foot' && o.ride !== 'ride' && W.ride().mode === 'drive'), step = o.ride === 'drive' ? [90, 170] : [50, 110];
+    if (old && old.c.length === o.n && dist(xz(old.s), o) < 8) cps.push(...old.c.map(c => Object.assign(xz(c), { g: c.g })));
+    else {
+      // along the streets, each checkpoint in plain sight of the one before (toxic round 3, M3); the old throw of the dice only
+      // while the streets aren't known yet
+      const laid = raceAlong(o, step, drive); let px = o.x, pz = o.z;
+      if (laid.length > 1) cps.push(...laid);
+      else for (let i = 0; i < o.n; i++) {
+        const ok = (x, z, sg) => (o.ride !== 'drive' || sg.car) && cps.every(c => Math.hypot(c.x - x, c.z - z) > 45) && Math.hypot(o.x - x, o.z - z) > 30 * Math.min(i, 2);
+        let s = null;
+        if (o.hill) { // uphill race: of a dozen candidates, the highest one
+          for (let k = 0; k < 12; k++) { const c = W.randomWalkSpot(px, pz, step[0], step[1], ok); if (c && (!s || W.groundAt(c.x, c.z) > W.groundAt(s.x, s.z))) s = c; }
+        } else s = W.randomWalkSpot(px, pz, step[0], step[1], ok);
+        if (!s) break;
+        cps.push({ x: s.x, z: s.z, g: Math.hypot(s.x - px, s.z - pz) * 1.2 });
+        px = s.x; pz = s.z;
+      }
+      if (cps.length && o.key) R[o.key] = { s: ll(o.x, o.z), c: cps.map(c => Object.assign(ll(c.x, c.z), { g: Math.round(c.g) })), m: 0, t: 0 };
     }
+    return { cps, len: cps.reduce((n, c) => n + c.g, 0), s: { x: o.x, z: o.z } };
+  }
+  // the medal times in seconds, [0, bronze, silver, gold], for what you ride (a vehicle at its own full speed; what you wear and learnt makes you faster than that)
+  function raceMedals(o, plan, run, mode) {
+    const g = Math.round(plan.len / (run * RC.pace[mode]) + plan.cps.length * RC.turn);
+    return [0, Math.max(o.time || 0, Math.ceil(g * RC.bronze)), Math.ceil(g * RC.silver), g];
+  }
+  const rideRun = () => (W.ride().mode === 'foot' ? D.WALK.run : W.ride().run || 15);
+  const medalLine = t => [3, 2, 1].map(i => MEDAL[i][0] + ' ' + U.fmtRace(t[i])).join('  ');
+  // on the start button: the times to beat, and your best one
+  function raceTimes(id) {
+    const o = raceOf(id), at = o.key + Math.round(o.x) + ',' + Math.round(o.z), c = rt.course && rt.course.at === at ? rt.course : null;
+    if (!c && !(rt.t < (rt.courseT || 0))) { rt.courseT = rt.t + 3; const p = planRace(o); if (p.cps.length) { p.at = at; rt.course = p; } }   // laid once; the streets aren't there yet: again in 3 s
+    const p = rt.course && rt.course.at === at ? rt.course : null; if (!p || wrongRide(o.ride, W.ride().mode)) return '';
+    const b = (save.races[o.key] || {}).t;
+    return ' · ' + medalLine(raceMedals(o, p, rideRun(), W.ride().mode)) + (b ? ' · your best ' + U.fmtRace(b, 1) : '');
+  }
+  function startRace(o) {
+    stopRace(); rt.again = null;
+    const no = wrongRide(o.ride, W.ride().mode); if (no) { U.toast(no); if (o.plan) rt.again = o.back; return; }
+    const at = o.key + Math.round(o.x) + ',' + Math.round(o.z), plan = o.plan || (rt.course && rt.course.at === at ? rt.course : planRace(o)), cps = plan.cps;
     if (!cps.length) { U.toast('No room for a race here. Try a different spot.'); return; }
     const THREE = W.THREE;
     const meshes = cps.map((c, i) => {
@@ -1401,32 +1469,63 @@ function mount(root, opts) {
       W.scene.add(g);
       return g;
     });
-    rt.race = { mission: o.mission, cps, meshes, i: 0, time: o.time, t0: rt.t + 3, onWin: o.onWin, onFail: o.onFail, ride: o.ride, count: 3,
-      hill: !!o.hill, e0: W.elevAt(o.x, o.z) };
-    U.countdown(() => { if (rt.race) rt.race.t0 = rt.t; });
+    { const c = cps[0], q = P(), y = Math.atan2(-(c.x - q.x), -(c.z - q.z)); W.cam.yaw = W.player.face = W.player.heading = y; W.player.moveYaw = null; }   // looking at the first checkpoint
+    const n = o.quick ? 1 : 3, p = P(), run = rideRun(), mode = W.ride().mode, rec = (save.races || {})[o.key];
+    rt.race = { mission: o.mission, o, plan, cps, meshes, i: 0, t0: rt.t + n, onWin: o.onWin, onFail: o.onFail, ride: o.ride, sx: p.x, sz: p.z,
+      run, mode, medals: raceMedals(o, plan, run, mode), best: (rec && rec.t) || 0, hill: !!o.hill, e0: W.elevAt(o.x, o.z) };
+    rt.race.time = rt.race.medals[1];
+    const own = rt.race; U.countdown(() => { if (rt.race === own) own.t0 = rt.t; }, n);
     updateBeam();
+  }
+  // "try again" (one key): back on the start line, looking down the course, a short countdown
+  function raceAgain() {
+    const a = rt.again; if (!a) return;
+    const s = a.plan.s, c = a.plan.cps[0], o = Object.assign({}, a.o, { plan: a.plan, quick: true, back: a });
+    if (!wrongRide(o.ride, W.ride().mode)) W.teleport(s.x, s.z, Math.atan2(-(c.x - s.x), -(c.z - s.z)));
+    startRace(o);
   }
   function stopRace() {
     if (!rt.race) return;
     for (const m of rt.race.meshes) W.scene.remove(m);
-    rt.race = null; U.timer(null); updateBeam();
+    rt.race = null; U.timer(null); U.raceClock(null); updateBeam();
   }
-  function updateRace() {
-    const r = rt.race; if (!r) return;
-    const p = P();
+  function updateRace(dt) {
+    if (rt.again) rt.again.left -= dt;
+    const r = rt.race; if (!r) { if (rt.raceEnd > 0 && (rt.raceEnd -= dt) <= 0) U.raceClock(null); return; }
+    const p = P(), now = W.ride(), T = r.medals;
     r.meshes.forEach((m, i) => { m.visible = i >= r.i; m.children[0].material.color.setHex(i === r.i ? 0xffc21f : 0x6b4eff); m.children[0].rotation.y = rt.t * 1.5; });
-    const left = r.time - (rt.t - r.t0);
-    U.timer('🏁 ' + (r.i) + '/' + r.cps.length, Math.max(0, left));
-    if (rt.t < r.t0) return;
+    if (rt.t < r.t0) {   // nobody leaves the line before GO
+      if (Math.hypot(p.x - r.sx, p.z - r.sz) < 4) { p.x = r.sx; p.z = r.sz; W.player.vel.x = W.player.vel.z = 0; W.player.speed = 0; }
+      U.raceClock({ t: null, line: medalLine(T) + (r.best ? '  ·  best ' + U.fmtRace(r.best, 1) : '') }); return;
+    }
+    const no = wrongRide(r.ride, now.mode), run = rideRun();
+    if (no) { if (!r.told) { r.told = true; U.toast(no); } } else r.told = false;
+    if (run > r.run + 0.5) { r.run = run; r.mode = now.mode; const q = raceMedals(r.o, r.plan, run, now.mode); T[2] = Math.min(T[2], q[2]); T[3] = Math.min(T[3], q[3]); }   // something faster half way: its times count
+    const t = rt.t - r.t0, left = r.time - t, next = t <= T[3] ? 3 : t <= T[2] ? 2 : 1;
+    U.raceClock({ t, low: left <= 10, line: '🏁 ' + r.i + '/' + r.cps.length + '  ·  ' + MEDAL[next][0] + ' ' + U.fmtRace(T[next]) });
     const c = r.cps[r.i];
-    if (c && Math.hypot(c.x - p.x, c.z - p.z) < (W.ride().mode === 'drive' ? 7 : 5)) {
+    if (c && !no && Math.hypot(c.x - p.x, c.z - p.z) < (now.mode === 'drive' ? 7 : 5)) {
       r.i++; G.sfx.tick();
       const up = r.hill ? W.elevAt(c.x, c.z) - r.e0 : NaN;
       U.feed('🏁', 'Checkpoint ' + r.i + '/' + r.cps.length + (up === up ? ' · ⛰️ ' + (up >= 0 ? '+' : '') + Math.round(up) + ' m' : ''));
       updateBeam();
-      if (r.i >= r.cps.length) { const cb = r.onWin, id = r.mission; stopRace(); bump('races'); if (cb) cb(); else if (id) completeStep(id); return; }
+      if (r.i >= r.cps.length) { wonRace(r, t, next); return; }
     }
-    if (left <= 0) { const cb = r.onFail, id = r.mission; stopRace(); if (cb) cb(); else if (id) failStep(id, 'Too slow!'); }
+    if (left <= 0) {
+      stopRace(); rt.again = { o: r.o, plan: r.plan, left: RC.again, text: medalLine(T) };
+      if (r.onFail) r.onFail(); else if (r.mission) failStep(r.mission, 'Too slow!'); else U.banner('⏱️ Too slow!', 'Your medal stays yours.', 'late');
+    }
+  }
+  // over the line: the medal, its extra pay (racing again pays only what is better than before) and your best time
+  function wonRace(r, t, medal) {
+    const id = r.mission, rec = (save.races || {})[r.o.key] || {}, was = r.o.rerun ? rec.m || 0 : 0, best = !rec.t || t < rec.t, share = Math.max(0, RC.pay[medal] - RC.pay[was]);
+    stopRace(); bump('races');
+    if (best) rec.t = Math.floor(t * 10) / 10; rec.m = Math.max(rec.m || 0, medal);
+    const parts = share > 0 ? applyReward({ money: 1, xp: 1, share }) : [], T = r.medals;
+rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1), line: MEDAL[medal][1] + '!' + (best ? ' Your best time' : ' Your best: ' + U.fmtRace(rec.t, 1)) + (medal < 3 ? '  ·  ' + MEDAL[medal + 1][0] + ' ' + U.fmtRace(T[medal + 1]) : '') + (parts.length ? '  ·  ' + parts.join(' · ') : '') });   // where the clock was: a banner would wait behind the level-up
+    if (medal < 3) rt.again = { o: { key: r.o.key, n: r.o.n, time: r.o.time, ride: r.o.ride, hill: r.o.hill, x: r.o.x, z: r.o.z, rerun: true }, plan: r.plan, left: RC.againWin, win: true, text: MEDAL[medal + 1][0] + ' ' + U.fmtRace(T[medal + 1]) };
+    G.sfx.done(); dirty();
+    if (r.onWin) r.onWin(); else if (id) completeStep(id);
   }
   function startChase(o) {
     stopChase();
@@ -1489,10 +1588,21 @@ function mount(root, opts) {
     }
     return rt[TOKEN_GEO_KEY];
   }
+  // the soft light round a thing to pick up: the token itself is only plate size (toxic round 4, L7)
+  const GLOW = {};
+  function glow(mission) {
+    const THREE = W.THREE, k = mission ? 'glowMission' : 'glow';
+    if (!GLOW[k] || GLOW[k].w !== W) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+      GLOW[k] = { w: W, m: new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: mission ? 0xff8ab0 : 0xffd98a, transparent: true, opacity: mission ? 0.6 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending }) };
+    }
+    const s = new THREE.Sprite(GLOW[k].m); s.scale.setScalar(LT[k] / LT.pickSize); return s;
+  }
   function spawnPickup(type, x, z, mission, idx) {
     const THREE = W.THREE;
     const mesh = new THREE.Mesh(tokenGeo(), tokenMats(type)), gy = W.surfaceAt(x, z);
-    mesh.position.set(x, gy + 1.15, z);
+    mesh.position.set(x, gy + LT.pickHigh, z); mesh.scale.setScalar(LT.pickSize); mesh.add(glow(!!mission));
     W.scene.add(mesh);
     let beam = null;
     if (mission || type === 'gem' || type === 'pack' || type === 'cash' || D.PICKUPS[type].beam) {
@@ -1501,7 +1611,7 @@ function mount(root, opts) {
       beam.position.set(x, gy, z);
       W.scene.add(beam);
     }
-    const k = { type, x, z, gy, mesh, beam, mission, idx, phase: Math.random() * 6.28, dead: 0, sz: 1, hi: 1.15 };
+    const k = { type, x, z, gy, mesh, beam, mission, idx, phase: Math.random() * 6.28, dead: 0, sz: LT.pickSize, hi: LT.pickHigh };
     rt.pickups.push(k);
     if (D.PICKUPS[type].wallet) G.dropped(k);
     return k;
@@ -1516,6 +1626,7 @@ function mount(root, opts) {
   G.spawnLoot = spawnPickup.loot = function (type, x, z, o) {
     const k = spawnPickup(type, x, z); o = o || {};
     if (k.beam) { W.scene.remove(k.beam); k.beam = null; }
+    k.mesh.clear();   // no glow: it comes to you by itself
     k.loot = rt.t; k.lr = o.r || LT.r; k.fx = o.from ? o.from.x : x; k.fz = o.from ? o.from.z : z;
     k.mesh.scale.setScalar(LT.size); k.mesh.position.set(k.fx, k.gy + LT.high, k.fz);
     return k;
@@ -1525,7 +1636,7 @@ function mount(root, opts) {
     const ms = save.m[id], step = curStep(id);
     if (!ms || !ms.items || !step) return;
     clearMissionPickups(id);
-    ms.items.forEach((q, i) => { if (!q[2] && !q[3]) { const a = xz({ lat: q[0], lon: q[1] }); spawnPickup(step.what, a.x, a.z, id, i); } });
+    ms.items.forEach((q, i) => { if (!q[2] && !q[3]) { const a = xz({ lat: q[0], lon: q[1] }); spawnThing(step.what, a.x, a.z, id, i); } });
   }
   function clearMissionPickups(id) {
     for (let i = rt.pickups.length - 1; i >= 0; i--) { const k = rt.pickups[i]; if (k.mission === id) { removePickup(k); rt.pickups.splice(i, 1); } }
@@ -1595,11 +1706,11 @@ function mount(root, opts) {
     if (k.mission) {
       const ms = save.m[k.mission];
       if (ms && ms.items && ms.items[k.idx]) { ms.items[k.idx][2] = 1; U.feed(pk.e, pk.n + ' (' + ms.items.filter(q => q[2]).length + '/' + ms.items.length + ')'); G.sfx.pick(); dirty(); }
-      const st = curStep(k.mission); if (!st || !st.trail) return;   // a coin of the trail is a real coin
+      const st = curStep(k.mission); if (!st || (!st.trail && !pk.w)) return;   // a real coin, book, rose... keeps doing what it does
     } else for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type) {
       const it = save.m[id].items;
       if (!it) { save.m[id].p++; continue; }
-      if (!s.trail || it.some(q => q.length > 3)) continue;   // coins that wait in their own little moments (cft-camp.js): only those count, the arrow and the card say which
+      if (it.some(q => q.length > 3)) continue;   // coins that wait in their own little moments (cft-camp.js): only those count, the arrow and the card say which
       let j = it.length - 1; while (j >= 0 && it[j][2]) j--;   // a coin found on the way counts too: the trail gets one shorter at the far end
       if (j >= 0) { it[j][2] = 1; U.feed(pk.e, pk.n + ' (' + it.filter(q => q[2]).length + '/' + it.length + ')'); for (const q of rt.pickups) if (q.mission === id && q.idx === j && !q.dead) q.dead = 0.0001; rt.goalDirty = true; }
     } }
@@ -2386,7 +2497,7 @@ function mount(root, opts) {
       if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1))) >= 0.7;
       else if (crew.ch === 'quiz') res = await U.quiz(crew.id === 'latte' ? D.QUIZ.coffee : crew.id === 'oldmoney' ? D.QUIZ.posh : D.QUIZ.trivia, 3, { n: crew.boss, e: crew.e });
       else if (crew.ch === 'cred') res = true;
-      else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Talk to them to try again.', 'fail') }); return; }
+      else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ key: 'turf-' + crew.id, n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Try again: back on the start line at once, or talk to them later.', 'fail') }); return; }
       else if (crew.ch === 'chase') { startChase({ obj: G.bossObj(crew), name: crew.boss, taunt: crew.taunt.split('!')[0] + '!', speed: 6 + ring * 0.6, time: 60, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Talk to them to try again.', 'fail') }); return; }
     } finally { rt.busy = false; }
     if (res) winTurf(id); else if (res === false) U.banner(crew.boss + ' wins this round', 'Try again when you\'re ready.', 'fail');
@@ -2564,13 +2675,19 @@ function mount(root, opts) {
 
   // ------------------------------------------------------------------ interaction (E)
   function findInteraction() {
+    const a = rt.race ? null : rt.again, id = a && a.o.mission, s = id ? curStep(id) : null;
+    if (a && (a.left <= 0 || (id && !(s && s.do === 'race')))) { rt.again = null; return findNear(); }
+    const go = a && { t: (a.win ? '🏁 Race again for ' : '🏁 Try again · ') + a.text, fn: raceAgain };
+    return go && !a.win ? go : findNear() || go;   // missed: first of all back to the line. Won: only when nothing else is here
+  }
+  function findNear() {
     const p = P();
     // mission steps with a target here
     for (const id of G.activeMissions()) {
       const step = curStep(id), ms = save.m[id];
       if (!step) continue;
       if ((step.do === 'race' || step.do === 'chase') && !(rt.race && rt.race.mission === id) && !(rt.chase && rt.chase.mission === id) && ms.tg && dist(xz(ms.tg), p) < 12)
-        return { t: step.do === 'race' ? '🏁 Start the race' : '❗ Start the chase', fn: () => triggerStep(id) };
+        return { t: step.do === 'race' ? '🏁 Start the race' + raceTimes(id) : '❗ Start the chase', fn: () => triggerStep(id) };
       if (['photo', 'pay', 'dance', 'quiz'].includes(step.do) && step.at !== 'giver' && ms.tg && dist(xz(ms.tg), p) < (step.do === 'photo' ? 16 : 10))
         return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
       if (step.do === 'sleep' && dist(homeDoor(), p) < 7) return { t: '😴 Sleep', fn: () => triggerStep(id) };
@@ -2707,10 +2824,11 @@ function mount(root, opts) {
   // W.wayStep), a millisecond a frame, and says where the arrow points (aim), how far it really is (left) and the line for the maps
   // (map). No way (yet), up on a roof, in the air, or the goal in plain sight: straight at it, as before.
   G.way = (() => {
-    const T = D.TUNE.way, Y = { line: null, len: 0, to: null, rest: null, car: false, i: 0, k: 1, at: null, off: 0, straight: true, left: 0, aim: null, ms: 0, onNew: null, asked: -99, found: 0 };
-    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, lastG = null, foeT = -99, foes = false;
+    const T = D.TUNE.way, Y = { line: null, len: 0, to: null, rest: null, car: false, i: 0, k: 1, at: null, off: 0, straight: true, left: 0, real: 0, pts: null, aim: null, ms: 0, onNew: null, asked: -99, found: 0 };
+    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, lastG = null, foeT = -99, foes = false, check = false, blocked = false, fresh1 = false, show = null;
     const now = () => performance.now() / 1000, D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), news = () => { if (Y.onNew) Y.onNew(); };
-    const drop = () => { const had = Y.line; Y.line = Y.to = Y.rest = Y.at = null; if (had) news(); };
+    const drop = () => { const had = Y.line; Y.line = Y.to = Y.rest = Y.at = Y.pts = null; check = false; if (had) news(); };
+    const lineOf = (pts, from, car) => CFTStreets.wayLine(pts, { from, foot: !car, clear: (x, z) => W.clearAt(x, z, 0.4) }), lenOf = L => { let n = 0; for (let i = 1; i < L.length; i++) n += D2(L[i - 1], L[i]); return n; };
     function ask(g, car) {
       const net = W.wayNet(), p = P(); if (!net || !net.version) return;
       const a = { x: p.x, z: p.z }; let b = { x: g.x, z: g.z }, rest = null;
@@ -2726,19 +2844,22 @@ function mount(root, opts) {
     function done(r) {
       const J = jobTo; job = null; Y.last = { ms: J.t, slow: J.slow, frames: J.n, seen: r ? r.seen : 0, len: r ? Math.round(r.len) : 0, air: Math.round(D2(J.a, J.b)) };
       if (!r) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }
-      const line = CFTStreets.wayLine(r.pts, { from: J.a, foot: !J.car, clear: (x, z) => W.clearAt(x, z, 0.4) }), e = line[line.length - 1];
+      const line = lineOf(r.pts, J.a, J.car), e = line[line.length - 1];
       if (!J.rest && D2(e, J.g) > 1) line.push({ x: J.g.x, z: J.g.z });
       if (line.length < 2) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // you are there already
-      let len = 0; for (let i = 1; i < line.length; i++) len += D2(line[i - 1], line[i]);
+      const len = lenOf(line);
+      // toxic round 4 (N10, "the distance is guessing"): you keep the way you are on, unless you left it or the new one is really shorter
+      if (Y.line && Y.at && !J.rest && !Y.rest && D2(Y.to, J.g) < 6 && Y.off <= T.off && len >= Y.real * T.better && !(blocked && len <= Y.real + 5)) return;
       const air = D2(J.a, J.b);
       if (!J.rest && air < 150 && len > air * 3.5 + 40) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // round the whole block to a yard next door: just point at it
-      Object.assign(Y, { line, len, to: J.g, rest: J.rest, car: J.car, i: 0, k: 1, at: null }); Y.found++; failed = null; follow(); news();
+      fresh1 = !Y.line || Y.off > T.off;   // the first way to this goal, or you left the old one: the number is simply right
+      Object.assign(Y, { line, len, pts: r.pts, to: J.g, rest: J.rest, car: J.car, i: 0, k: 1, at: null }); Y.found++; failed = null; follow(); news();
     }
     // where you are on the line, how far is left, which corner is next
     function follow() {
       const p = P(), L = Y.line; let b = null, bs = 1e9, run = 0; const was = Y.at ? Y.at.run : 0;
       for (let i = 0; i + 1 < L.length; i++) {
-        const a = L[i], c = L[i + 1], l = D2(a, c) || 1e-3, t = clamp(((p.x - a.x) * (c.x - a.x) + (p.z - a.z) * (c.z - a.z)) / l / l, 0, 1), x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t, off = Math.hypot(x - p.x, z - p.z), s = off + 0.03 * Math.abs(run + t * l - was);
+        const a = L[i], c = L[i + 1], l = D2(a, c) || 1e-3, t = clamp(((p.x - a.x) * (c.x - a.x) + (p.z - a.z) * (c.z - a.z)) / l / l, 0, 1), x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t, off = Math.hypot(x - p.x, z - p.z), s = off + (Y.at ? 0.12 : 0.03) * Math.abs(run + t * l - was);
         if (s < bs) { bs = s; b = { x, z, i, run: run + t * l, off }; } run += l;
       }
       if (!b) { drop(); return; }   // a way of one point (you stand on it): nothing to follow
@@ -2746,27 +2867,44 @@ function mount(root, opts) {
       const pass = Y.car ? T.passCar + Math.abs(W.player.speed || 0) * T.passSpeed : T.pass;
       if (b.i + 1 < Y.k - 1) Y.k = b.i + 1;   // you went back
       Y.k = Math.max(Y.k, b.i + 1); while (Y.k < L.length - 1 && D2(p, L[Y.k]) < pass) Y.k++;
-      Y.left = (b.off > 6 ? b.off : 0) + Y.len - b.run + (Y.rest ? D2(L[L.length - 1], Y.rest) : 0);
+      Y.real = Y.left = (b.off > 6 ? b.off : 0) + Y.len - b.run + (Y.rest ? D2(L[L.length - 1], Y.rest) * T.detour : 0);
+    }
+    // the number on the card falls steadily: a difference that isn't your doing (the goal comes in sight, another way, streets that
+    // loaded meanwhile) melts away while you move. Another goal, the first way to it or a way you left: right at once.
+    function steady(raw, d, g) {
+      const p = P(), q = show, moved = q ? Math.hypot(p.x - q.x, p.z - q.z) : 0;
+      if (!q || fresh1 || moved > 12 || Math.hypot(q.gx - g.x, q.gz - g.z) > 6) show = { x: p.x, z: p.z, gx: g.x, gz: g.z, raw, off: 0 };
+      else {
+        const jump = raw - q.raw; if (Math.abs(jump) > moved * 1.6 + 2) q.off -= jump;
+        q.off -= Math.sign(q.off) * Math.min(Math.abs(q.off), moved * T.ease); q.off = clamp(q.off, d - raw, raw);
+        q.x = p.x; q.z = p.z; q.gx = g.x; q.gz = g.z; q.raw = raw;
+      }
+      fresh1 = false; return raw + show.off;
     }
     function look(g) {
       const p = P(), car = W.ride().mode === 'drive', t = now(), d = D2(p, g), net = W.wayNet && W.wayNet();
-      const same = Y.to && D2(Y.to, g) < 6 && Y.car === car, moving = Y.to && Y.to.label === g.label && D2(Y.to, g) < 60 && Y.car === car;
+      const same = Y.to && D2(Y.to, g) < 6, moving = Y.to && Y.to.label === g.label && D2(Y.to, g) < 60;
       if (Y.to && !same && !moving) { drop(); seen = 0; }
       if (!lastG || D2(lastG, g) > 60) seen = 0; lastG = { x: g.x, z: g.z };   // another goal: that you saw the last one says nothing
       const h = !car && p.y > W.groundAt(p.x, p.z) + 4 && (!W.player.grounded || !!W.player.climb || W.roofAt(p.x, p.z) != null);
       highT = clamp(highT + (h ? 0.1 : -0.1), 0, 0.6);
       const high = highT > 0.3;
+      if (Y.line && Y.car !== car) {   // you got in or out: the same way, on the road or along the pavement; a much shorter one may still take over
+        const L = lineOf(Y.pts, p, car); if (!Y.rest && D2(L[L.length - 1], Y.to) > 1) L.push({ x: Y.to.x, z: Y.to.z });
+        if (L.length > 1) { Y.line = L; Y.len = lenOf(L); Y.k = 1; Y.at = null; check = true; news(); } Y.car = car;
+      }
       if (Y.line) follow();
+      blocked = !!Y.line && Y.off > 8 && W.houseBetween(p.x, p.z, Y.at.x, Y.at.z) > 2;
       if (!job && !high && d > T.near && net) {
         const gap = t - Y.asked > T.again, fresh = net.version !== version;
         if (!Y.line) { if (!failed || D2(failed.g, g) > 6 || (gap && (fresh || D2(failed, p) > 40) && t - Y.asked > 4)) ask(g, car); }
-        else if (gap && (!same || Y.off > T.off || (Y.off > 8 && W.houseBetween(p.x, p.z, Y.at.x, Y.at.z) > 2) || (Y.rest && fresh && t - Y.asked > 3) || (Y.rest && Y.len - Y.at.run < 200 && t - Y.asked > 5))) ask(g, car);
+        else if (gap && (!same || check || Y.off > T.off || blocked || (Y.rest && fresh && t - Y.asked > 3) || (Y.rest && Y.len - Y.at.run < 200 && t - Y.asked > 5))) { check = false; ask(g, car); }
       }
-      const L = d || 1, back = Math.min(2.5, d / 2), inSight = d < (rt.race ? 180 : car ? T.sightCar : T.sight) && !W.houseBetween(p.x, p.z, g.x + (p.x - g.x) / L * back, g.z + (p.z - g.z) / L * back) && !(Y.line && Y.left > d * 2.2 + 20);
+      const L = d || 1, back = Math.min(2.5, d / 2), inSight = d < (rt.race ? 180 : car ? T.sightCar : T.sight) && !W.houseBetween(p.x, p.z, g.x + (p.x - g.x) / L * back, g.z + (p.z - g.z) / L * back) && !(Y.line && Y.real > d * 2.2 + 20);
       if (inSight) seen = t;
       Y.sight = t - seen < 0.8;
       Y.straight = !Y.line || high || d < T.near || Y.sight;
-      if (Y.straight) Y.left = d;
+      Y.left = steady(Y.straight ? d : Y.real, d, g);
       Y.aim = Y.straight || Y.k >= Y.line.length ? { x: g.x, z: g.z } : Y.line[Y.k];
     }
     // M7: the arrow and the pin step aside while figments fight you or you are building; not in a race or a chase, and not when
@@ -2939,7 +3077,7 @@ function mount(root, opts) {
     updateActors(dt);
     updateMissions(dt, paused || rt.busy);
     if (paused) { if (rt.race) rt.race.t0 += dt; if (rt.chase) rt.chase.t0 += dt; }   // reading the phone costs no time
-    updateRace();
+    updateRace(paused || rt.busy ? 0 : dt);
     updateChase(paused ? 0 : dt);
     updateTurf(dt);
     updateSigns();
