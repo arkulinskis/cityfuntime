@@ -301,6 +301,7 @@ function create(opts) {
     bush: GFX ? GFX.pbr({ leaf: true, cards: true }) : null,
     hedge: GFX ? GFX.pbr({ leaf: true }) : null,                                                                                   // clipped leaves: the topiary duck
     vc: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),
+    held: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),   // what is in your hands: like vc, never dotted away (seeThrough)
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     bulb: new THREE.MeshBasicMaterial({ color: 0x9a9a8c }),          // street-lamp heads: grey by day, warm at night (setClock)
     pool: new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
@@ -1070,6 +1071,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
+  if (GFX) GFX.rim(MAT.held);
   if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
   for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
@@ -5302,7 +5304,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const bal = part(bm, false); bal.castShadow = false; handL.add(bal); g.userData.balloon = bal;
     }
     let shield = null;
-    if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); }
+    if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); if (shield.userData.umbrella) handL.add(shield.userData.at = new THREE.Object3D()); }   // (the empty one makes the hand slot follow a real model's palm)
     g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, footL, footR, armL, armR, elbowL, elbowR, handL, handR, lift, liftH: SKATE.H, skGeo, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly, hair: wild });
     body.scale.x = 1 + ((look.build || 1) - 1) * 0.6;
     g.scale.setScalar((look.h || 1) * CHAR_K);
@@ -6710,26 +6712,24 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return g;
   };
   // Things to hold (and swing). W.setWeapon(kind | null) puts one in the player's right hand, W.swing() swings it.
+  // Since 2026-12-25 ("my weapon is a cardboard box") most of them are rounded models from cft-strike.js (HELD); the boxes are what is left.
+  const heldGeo = new Map();
+  function heldMesh(kind, col) {   // built once per kind and colour, shared
+    const key = kind + ':' + (col || ''); let g = heldGeo.get(key);
+    if (g === undefined) { const m = new Merge(); g = window.CFTStrike.held(m, kind, LOW, col) ? m.build() : null; heldGeo.set(key, g); }
+    if (!g) return null;
+    const o = new THREE.Mesh(g, MAT.held); o.castShadow = !LOW; return o;
+  }
   W.propMesh = function (kind) {
+    const hm = heldMesh(kind); if (hm) return hm;
     const m = new Merge();
     switch (kind) {
-      case 'baguette': m.box(0.1, 0.1, 0.9, 0xd9a05b, 0, 0, -0.4); for (const z of [-0.2, -0.45, -0.7]) m.box(0.11, 0.02, 0.05, 0xb97a3a, 0, 0.05, z, 0, 0.5); break;
-      case 'chicken': m.box(0.16, 0.2, 0.5, 0xf7d94c, 0, 0, -0.3); m.box(0.12, 0.14, 0.16, 0xf7d94c, 0, 0.1, -0.6); m.box(0.05, 0.1, 0.1, 0xe8453c, 0, 0.2, -0.6); m.box(0.05, 0.04, 0.1, 0xff8a1a, 0, 0.08, -0.72); m.box(0.05, 0.05, 0.22, 0xff8a1a, 0, -0.08, 0); break;
-      case 'pillow': m.box(0.5, 0.2, 0.7, 0xf4f1ea, 0, 0, -0.45); m.box(0.52, 0.06, 0.2, 0x9fc3dd, 0, 0, -0.45); break;
-      case 'noodle': m.add(CYL, 0x35e06a, 0, 0, -0.65, Math.PI / 2, 0, 0, 0.14, 1.5, 0.14); break;
-      case 'fish': m.box(0.08, 0.26, 0.8, 0x8fb6c9, 0, 0, -0.45); m.box(0.06, 0.34, 0.2, 0x6f96a9, 0, 0, -0.02); m.box(0.09, 0.06, 0.06, 0x111111, 0, 0.05, -0.76); break;
-      case 'plunger': m.add(CYL, 0x9a6a3c, 0, 0, -0.45, Math.PI / 2, 0, 0, 0.06, 0.9, 0.06); m.add(CONE, 0xc0392b, 0, 0, -0.95, -Math.PI / 2, 0, 0, 0.34, 0.24, 0.34); break;
-      case 'guitar': m.box(0.36, 0.08, 0.5, 0xe8453c, 0, 0, -0.75); m.box(0.08, 0.05, 0.75, 0x5b4636, 0, 0, -0.22); m.box(0.14, 0.06, 0.16, 0x1f1a3d, 0, 0, 0.18); break;
       case 'blower': m.box(0.24, 0.26, 0.4, 0xf2b134, 0, 0, -0.15); m.add(CYL, 0x33373f, 0, -0.02, -0.7, Math.PI / 2, 0, 0, 0.16, 0.8, 0.16); m.box(0.06, 0.16, 0.2, 0x1f1a3d, 0, 0.2, -0.1); break;
       // bonkers with very different reach (2026-11-19): the shape says how far it goes
-      case 'pan': m.add(CYL, 0x2b2b30, 0, 0, -0.42, 0, 0, 0, 0.3, 0.06, 0.3); m.add(CYL, 0x4a4a52, 0, 0.03, -0.42, 0, 0, 0, 0.26, 0.02, 0.26); m.box(0.06, 0.05, 0.34, 0x1b1b1f, 0, 0, -0.06); break;
-      case 'selfie': m.add(CYL8, 0xc9ced6, 0, 0, -0.9, Math.PI / 2, 0, 0, 0.035, 1.8, 0.035); m.box(0.2, 0.36, 0.03, 0x1f1a3d, 0, 0.12, -1.8); m.box(0.18, 0.32, 0.01, 0x7cc4ff, 0, 0.12, -1.785); m.box(0.07, 0.07, 0.2, 0x1f1a3d, 0, 0, 0); break;
       case 'rake': m.add(CYL8, 0x9a6a3c, 0, 0, -0.85, Math.PI / 2, 0, 0, 0.04, 1.7, 0.04); m.box(0.6, 0.05, 0.06, 0x6f7a86, 0, 0, -1.7); for (let k = 0; k < 7; k++) m.box(0.025, 0.16, 0.025, 0x6f7a86, -0.27 + k * 0.09, -0.08, -1.7); break;
-      case 'yoyo': m.add(CYL, 0xff5c8a, 0, 0, -0.08, 0, 0, Math.PI / 2, 0.24, 0.07, 0.24); m.add(CYL, 0xff5c8a, 0.1, 0, -0.08, 0, 0, Math.PI / 2, 0.24, 0.07, 0.24); m.add(CYL8, 0xffc21f, 0.05, 0, -0.08, 0, 0, Math.PI / 2, 0.08, 0.1, 0.08); break;
       case 'tether': m.add(CYL8, 0xf4f1ea, 0, 0, -0.6, Math.PI / 2, 0, 0, 0.02, 1.2, 0.02); m.add(SPHERE, 0xffc21f, 0, 0, -1.3, 0, 0, 0, 0.26, 0.26, 0.26); m.box(0.53, 0.04, 0.04, 0x1f1a3d, 0, 0, -1.3); break;
       case 'bubble': m.box(0.12, 0.2, 0.34, 0xff5c8a, 0, 0, -0.18); m.add(CYL, 0x9fe3d0, 0, 0.04, -0.46, Math.PI / 2, 0, 0, 0.2, 0.24, 0.2); m.box(0.08, 0.2, 0.1, 0xff5c8a, 0, -0.14, -0.06); break;
       // ranged weapons (2026-11-18)
-      case 'straw': m.add(CYL8, 0xffffff, 0, 0.02, -0.3, Math.PI / 2, 0, 0, 0.05, 0.6, 0.05); for (const z of [-0.1, -0.3, -0.5]) m.add(CYL8, 0xe8453c, 0, 0.02, z, Math.PI / 2, 0, 0, 0.055, 0.06, 0.055); break;
       case 'launcher': m.add(CYL, 0x35e06a, 0, 0.05, -0.35, Math.PI / 2, 0, 0, 0.2, 0.8, 0.2); m.add(SPHERE, 0x38bdf8, 0, 0.05, -0.78, 0, 0, 0, 0.26, 0.26, 0.26); m.box(0.08, 0.22, 0.12, 0x1f1a3d, 0, -0.12, -0.1); m.add(CYL, 0xffc21f, 0, 0.05, -0.05, Math.PI / 2, 0, 0, 0.24, 0.12, 0.24); break;
       case 'cannon': m.add(CYL, 0xe8453c, 0, 0.06, -0.4, Math.PI / 2, 0, 0, 0.3, 1.0, 0.3); m.add(CYL, 0xffc21f, 0, 0.06, -0.9, Math.PI / 2, 0, 0, 0.34, 0.08, 0.34); m.box(0.1, 0.24, 0.14, 0x1f1a3d, 0, -0.14, -0.15); m.add(CYL8, 0x9fc3dd, 0, 0.28, -0.2, 0, 0, 0, 0.16, 0.2, 0.16); break;
       case 'boomer': m.box(0.1, 0.07, 0.45, 0xf7d94c, 0, 0, -0.2, 0, 0.4); m.box(0.1, 0.07, 0.45, 0xf7d94c, 0.12, 0, -0.55, 0, -0.4); m.box(0.06, 0.08, 0.06, 0x6b4f37, 0.2, 0, -0.75); break;
@@ -6768,12 +6768,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.decorNear = (k, x, z) => { let best = null, bd = 1e9; for (const s of allSubs) { const l = (s.decor || {})[k] || []; for (let i = 0; i < l.length; i += 5) { const q = Math.hypot(l[i] - x, l[i + 1] - z); if (q < bd) { bd = q; best = [l[i], l[i + 1]]; } } } return best; };   // tests, debug: the nearest decor piece of a kind
   W.decorCount = () => { let n = 0; for (const s of allSubs) if (s.decor) for (const k of DECOR_KINDS) n += (s.decor[k] || []).length / 5; return n; };
   // Off-hand shields (loot slot "hand", 2026-11-17): facing -z, centred on the forearm. col = the rarity colour.
+  // The umbrella is a group: rolled up on your arm, open only while you block with it (umbrellaPose).
   W.shieldMesh = function (kind, col) {
+    if (kind === 'umbrella') {
+      const h = [16, 8, 0].map(b => (col || 0) >> b & 255); if (Math.max(...h) - Math.min(...h) < 40) col = 0x7b52c7;   // a common one is grey: violet, like its picture
+      const g = new THREE.Group(), furled = heldMesh('furled', col), open = heldMesh('open', col);
+      open.visible = false; g.add(furled, open); g.userData = { umbrella: true, furled, open, u0: 0 }; return g;
+    }
     const m = new Merge(), c = col || 0x9aa3ad, dark = 0x33373f;
     switch (kind) {
       case 'pizza': m.box(0.62, 0.62, 0.07, 0xd9b27c, 0, 0, 0); m.box(0.5, 0.5, 0.01, c, 0, 0, -0.04); m.add(SPHERE, 0xe8453c, 0, 0, -0.05, 0, 0, 0, 0.22, 0.22, 0.02); break;
       case 'pan': m.add(CYL, 0x26282e, 0, 0, 0, Math.PI / 2, 0, 0, 0.58, 0.08, 0.58); m.add(CYL, c, 0, 0, -0.045, Math.PI / 2, 0, 0, 0.46, 0.01, 0.46); m.box(0.07, 0.42, 0.05, 0x5b4636, 0, -0.48, 0); break;
-      case 'umbrella': m.add(CONE, c, 0, 0, -0.12, -Math.PI / 2, 0, 0, 0.95, 0.32, 0.95); m.add(CYL, dark, 0, 0, 0.2, Math.PI / 2, 0, 0, 0.03, 0.7, 0.03); break;
       case 'deck': m.box(0.28, 0.86, 0.05, c, 0, 0, 0); m.box(0.26, 0.82, 0.01, 0x1f1a3d, 0, 0, -0.03); for (const y of [-0.28, 0.28]) { m.add(CYL6, 0xf4f1ea, -0.12, y, 0.06, 0, 0, Math.PI / 2, 0.08, 0.05, 0.08); m.add(CYL6, 0xf4f1ea, 0.12, y, 0.06, 0, 0, Math.PI / 2, 0.08, 0.05, 0.08); } break;
       case 'tray': m.box(0.7, 0.48, 0.04, c, 0, 0, 0); m.box(0.72, 0.04, 0.07, shade(c, 0.75), 0, 0.24, -0.02); m.box(0.72, 0.04, 0.07, shade(c, 0.75), 0, -0.24, -0.02); break;
       default: m.add(CYL, 0x9aa3ad, 0, 0, 0, Math.PI / 2, 0, 0, 0.66, 0.06, 0.66); m.add(CYL, c, 0, 0, -0.035, Math.PI / 2, 0, 0, 0.5, 0.01, 0.5); m.add(SPHERE, 0x7c8288, 0, 0, -0.06, 0, 0, 0, 0.16, 0.16, 0.08); // a trash-can lid
@@ -7063,6 +7068,24 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (fly.col !== c) { fly.col = c; fly.lin = CAPE.lining(c); }
     CAPE.update(dt, body, { k: fly.k, pro, worn: W.capeWorn, col: pro ? 0x2b2350 : c, lin: pro ? 0xffc21f : fly.lin, flare: fly.flare, turn: fly.roll, show: showing,
       speed: Math.hypot(player.vel.x, player.vel.z, fly.k > 0.1 ? player.vy : 0) });
+  }
+  // the umbrella: rolled up it hangs from its crook over the left forearm, a little behind your step; blocking opens it with a
+  // snap in front of you, the shaft in your left fist
+  const _um = new THREE.Vector3();
+  function umbrellaPose(sh, bk) {
+    const d = sh.userData, u = body.userData, up = bk > 0.35;
+    d.open.visible = up; d.furled.visible = !up;
+    body.updateMatrixWorld(true);
+    if (up) {
+      const k = Math.min(1, (bk - 0.35) / 0.5), w = k < 1 ? k * (1.25 - 0.25 * k) : 1;   // it pops
+      d.at.getWorldPosition(_um); sh.parent.worldToLocal(_um);
+      sh.position.copy(_um); sh.position.z -= 0.2; sh.rotation.set(0, 0, 0);   // the fist is on the shaft, just before the crook
+      d.open.scale.set(0.2 + 0.8 * w, 0.2 + 0.8 * w, 1); return;
+    }
+    _um.set(0, d.at.parent.position.y * 0.62, 0); u.elbowL.localToWorld(_um); sh.parent.worldToLocal(_um);   // on the forearm, above the wrist
+    sh.position.copy(_um); sh.position.y += 0.012;
+    const s = Math.max(-0.5, Math.min(0.5, (u.armL.rotation.x + u.elbowL.rotation.x) * 0.22)); d.u0 += (s - d.u0) * 0.15;
+    sh.rotation.set(d.u0 - 0.1, 0.25, -0.1);
   }
   let weaponKind = null, weaponMesh = null;
   function holdWeapon() {
@@ -7875,6 +7898,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (sh) { // carried on the forearm, raised in front when guarding
         sh.position.set(-0.43 + 0.36 * bk, 1.02 + 0.22 * bk, 0.03 - 0.5 * bk);
         sh.rotation.set(0, Math.PI / 2 * (1 - bk), 0);
+        if (sh.userData.umbrella) umbrellaPose(sh, bk);
       }
     }
     avatar.position.copy(player.pos);
@@ -9601,6 +9625,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           for (const k of ['slime', 'rat', 'bin']) { try { W.tintFoe(add(W.monster(k)), 'warm', new THREE.Color(0xff3b1f), 0.8); } catch (e) { /* fine */ } }   // the coloured ones' shaders
           for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
           try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
+          add(heldMesh('straw'));   // what you hold has its own material
           for (const o of extra || []) add(o);
           const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), sx = -fz, sz = fx;
           objs.forEach((o, i) => {

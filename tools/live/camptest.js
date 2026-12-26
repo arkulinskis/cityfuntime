@@ -309,9 +309,20 @@ window.__campOut = []; window.__campDone = false;
     G.stepSim(1);
     ok(F.hp() >= hpS - 0.01, 'jumping over the stomp avoids it');
     sim(30);
+    // more than one move (2026-12-25, "the MEGA knows one move"): a perfect block, a house and a car open it early; the dream's keep the old three
+    ok(D.CAMPAIGN.MEGA.every(q => D.MOVES.mega[q.own]) && new Set(D.CAMPAIGN.MEGA.map(q => q.own)).size === D.CAMPAIGN.MEGA.length, 'every MEGA has a move of its own');
+    { const mv0 = window.CFT_TEST.moves; window.CFT_TEST.moves = true; const shut = () => { mega.expose = 0; mega.state = 'walk'; mega.cd = 99; G.moves.mercy = 0; F.heal(9999); sim(3); };
+      shut(); W.player.vel.x = W.player.vel.z = 0; mega.x = pp.x + 14; mega.z = pp.z; mega.state = 'stomp'; mega.at = 0.1; mega.tx = pp.x; mega.tz = pp.z; const h2 = F.hp(); F.setBlock(true); sim(5); F.setBlock(false);
+      ok(F.hp() >= h2 - 0.01 && mega.state === 'dizzy', 'a perfect block stops even its stomp');
+      { shut(); const car = Object.keys(D.VEHICLES).find(k => D.VEHICLES[k].mode === 'drive'); const r0 = W.ride(); W.setRide(Object.assign({}, D.VEHICLES[car])); W.player.heading = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)); W.player.speed = 16; const h3 = mega.hp; let k = 0; for (; k < 45 && mega.state !== 'dizzy'; k++) { W.player.speed = Math.max(W.player.speed, 14); sim(1); }
+        ok(mega.state === 'dizzy' && mega.hp < h3, 'a ' + car + ' driven into it opens its heart (' + Math.round((h3 - mega.hp) / mega.mhp * 100) + '% of its health)'); W.player.speed = 0; W.setRide(r0); sim(2); }
+      shut(); mega.parried = true; sim(1); ok(mega.state === 'dizzy' && mega.expose > 5, 'a perfect block opens its heart'); shut();
+      mega.cd = 0; mega.left = 2; mega.bag = ['charge']; mega.last = null; mega.x = pp.x + 14; sim(1); const id1 = mega.mv && mega.mv.id, q1 = G.moves.teles.length; ok(id1 && q1 > 0, 'it starts ' + id1 + ' with ' + q1 + ' mark(s) on the ground');
+      K.megaKit.dizzy(mega, 'x'); sim(1); K.spawnFire(mega.hx + 1.5, mega.hz, 1); sim(3); ok(!K.fires.some(f => Math.hypot(f.x - mega.hx, f.z - mega.hz) < 4), 'no fire burns where its open heart is'); ok(!mega.mv && !G.moves.teles.length, 'made dizzy, its move and the marks are gone'); shut(); }
     const meg0 = c('megas'); mega.state = 'dizzy'; mega.expose = 5; sim(1); mega.hp = 0.01; K.meleeHit(pp, { x: 1, z: 0 }, w, false);
     ok(c('megas') === meg0 + 1, 'beating it counts (megas ' + c('megas') + ')');
     sim(120); clear(); F.heal(9999);
+    if (window.__megacost) { const r = await window.__megacost({ runs: 1, kinds: ['wobble'], bots: ['dodge'] }), q = r.res['wobble dodge']; info(r.lines[0]); ok(q.won === 1 && q.secs > 50 && q.secs < 120 && Object.keys(q.moves).length >= 4 && q.lost < 70, 'a whole fight with bare hands at level 3, dodging: ' + Math.round(q.secs) + ' s, ' + Object.keys(q.moves).length + ' different moves, ' + Math.round(q.lost) + '% of health'); await ready(); clear(); F.heal(9999); }
 
     // ---------- secrets in the tight gaps between buildings
     for (let i = 0; i < 40; i++) sim(10);

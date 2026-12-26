@@ -153,16 +153,16 @@ function attach(G, api) {
     // the boss bar: the nearest MEGA figment
     // MEGA plates over their heads (2026-11-21); the HUD bar steps in while the nearest one's plate is out of the picture (2026-12-25)
     for (const q of K.megas) if (!q.dead && q.label.userData.plate) q.label.userData.plate.set({ name: q.def.e + ' ' + q.def.n + ' · MEGA', lvl: q.lvl, pct: Math.max(0, q.hp / q.mhp), rank: 'mega',
-      sub: q.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : q.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : q.wave ? '⚠️ Shockwave: jump when it reaches you' : 'Jump its stomp, then hit the glowing heart' }, 0.25);
+      sub: q.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : q.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : q.wave ? '⚠️ Shockwave: jump when it reaches you' : q.yell ? '⚠️ ' + q.yell : 'Jump its stomp, then hit the glowing heart' }, 0.25);
     const bb = $('[data-boss]');
     if (bb) {
       const m = plateOn || W.cine ? null : K.megaNear(90);
       bb.hidden = !m;
       if (m) {
-        setT('[data-bossname]', m.expose > 0 ? '💥 Weak spot open: hit the heart!' : m.state === 'stomp' ? '⚠️ Stomp coming: jump!' : m.def.e + ' ' + m.def.n + ' · level ' + m.lvl);   // one line: the middle row stays free
+        setT('[data-bossname]', m.expose > 0 ? '💥 Weak spot open: hit the heart!' : m.state === 'stomp' ? '⚠️ Stomp coming: jump!' : m.yell ? '⚠️ ' + m.yell.slice(m.yell.indexOf('!') + 2) : m.def.e + ' ' + m.def.n + ' · level ' + m.lvl);   // one line: the middle row stays free
         $('[data-bossbar]').style.setProperty('--p', Math.max(0, Math.min(1, (m.hp / m.mhp * 100) / 100)));
         bb.classList.toggle('open', m.expose > 0);
-        setT('[data-bosshint]', m.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : m.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : m.wave ? '⚠️ Shockwave: jump when it reaches you' : 'Jump its stomp, then hit the glowing heart. Water + lightning stuns it.');
+        setT('[data-bosshint]', m.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : m.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : m.wave ? '⚠️ Shockwave: jump when it reaches you' : m.yell ? '⚠️ ' + m.yell : 'Jump its stomp, then hit the glowing heart. Water + lightning stuns it.');
       }
     }
   }
@@ -1109,7 +1109,9 @@ function attach(G, api) {
     const ref = D.SLAP.dmg * 1.6 * D.calc.dmgMul(L);
     const mhp = T.megaHits * ref * T.megaWeak * (intro ? 0.35 : 1);
     const m = { def, obj, heart, label, tag, x, z, hp: mhp, mhp, atk: T.megaAtk * baseHp(L), lvl: L + 3, size, h: (obj.userData.h || 1.6) * size, r: size * 0.55,
-      state: 'walk', t: 0, cd: 4, expose: 0, wet: 0, stepT: 0, n: 0, intro: !!intro, hx: x, hy: 0, hz: z, rings: [], open: true, openT: 0, hid: 0, go: null, met: 0 };   // open = in plain view of you; hid = seconds it wasn't; go = where it will be; met = its entrance (megaView)
+      state: 'walk', t: 0, cd: 4, expose: 0, wet: 0, stepT: 0, n: 0, intro: !!intro, hx: x, hy: 0, hz: z, rings: [], open: true, openT: 0, hid: 0, go: null, met: 0,
+      kind: 'mega', stun: 0, recover: 0, left: intro || def.make ? 0 : T.megaMoves, tl: [] };   // open = in plain view of you; hid = seconds it wasn't; go = where it will be; met = its entrance (megaView)
+    m.mega = e => { const dx = e.x - m.x, dz = e.z - m.z, l = Math.hypot(dx, dz) || 1, a = m.r * 0.4; if (W.roofAt(e.x + dx / l * a, e.z + dz / l * a) != null) { e.x = m.x; e.z = m.z; m.bonk = true; } };   // a charge into a house ends there (cft-moves.js)
     K.megas.push(m);
     U.banner(def.e + ' MEGA FIGMENT: ' + def.n, def.line + ' Jump its stomp, then hit the glowing heart while it\'s dizzy.', 'fail');
     word('MEGA FIGMENT!', 'red', def.n, true);
@@ -1120,17 +1122,36 @@ function attach(G, api) {
     m.dead = true;
     const i = K.megas.indexOf(m); if (i >= 0) K.megas.splice(i, 1);
     W.removeObj(m.obj); W.scene.remove(m.heart); W.scene.remove(m.label); W.scene.remove(m.tag); if (m.label.userData.plate) m.label.userData.plate.dispose();
-    for (const r of m.rings) W.scene.remove(r.mesh);
-    if (m.rock) W.scene.remove(m.rock.obj);
+    calmDown(m);
   }
-  function dizzy(m, why) {
-    m.state = 'dizzy'; m.expose = 5.5; m.wave = null;
-    for (const r of m.rings) W.scene.remove(r.mesh); m.rings = [];
+  // whatever it was doing stops: its move, waves, marks on the ground, the boulder in the air
+  function calmDown(m) {
+    if (G.moves) { G.moves.clearOf(m); for (const q of m.tl) G.moves.kit.drop(q); m.tl.length = 0; }
+    for (const r of m.rings) W.scene.remove(r.mesh); m.rings = []; m.wave = null; m.yell = null; m.chain = 0; m.parried = m.bonk = false; m.stun = 0;
+    if (m.rock) { W.scene.remove(m.rock.obj); m.rock = null; }
+    m.obj.scale.setScalar(m.size); m.obj.visible = true;
+  }
+  const simple = m => m.intro || !!m.def.make;   // the opening dream and the walking head office (cft-story.js) keep the old three attacks
+  const rest = m => simple(m) ? rnd(3, 5) : rnd(T.megaRest[0], T.megaRest[1]);
+  // a mark on the ground like every other figment's (cft-moves.js); the old flat ring where there is none
+  function markAt(m, x, z, r, col) {
+    if (G.moves) m.tl.push(G.moves.kit.tele({ shape: 'circle', hue: 'hit', x, z, r }));
+    else { const q = ringMesh(col); q.scale.setScalar(r); q.position.set(x, gy(x, z) + 0.18, z); m.rings.push({ mesh: q }); }
+  }
+  const unmark = m => { if (G.moves) for (const q of m.tl) G.moves.kit.drop(q); m.tl.length = 0; for (const r of m.rings) W.scene.remove(r.mesh); m.rings = []; };
+  // one of its blows lands on you: through the same door as every figment's (block, perfect block, dodge); in a car as before
+  function strikeYou(m, mul, from, push) {
+    if (!G.moves || m.intro || !onFoot()) { F.hurt(m.atk * mul, null); if (push) { const dx = P().x - from.x, dz = P().z - from.z, k = push / Math.max(1, Math.hypot(dx, dz)); W.player.vy = 9; W.player.grounded = false; W.player.vel.x += dx * k; W.player.vel.z += dz * k; } return; }
+    G.moves.kit.land(m, true, { mul, from, push, air: 99 });
+  }
+  function dizzy(m, why, secs) {
+    calmDown(m);
+    m.state = 'dizzy'; m.expose = secs || T.megaOpen; if (!simple(m)) m.left = T.megaMoves;
     W.pop(m.x, gy(m.x, m.z) + m.h + 2, m.z, why || 'DIZZY!', '#ffc21f', 2.5);
     W.burst(m.x, gy(m.x, m.z) + m.h, m.z, '💫', 10, { spread: m.r, up: 3, size: 1.6, life: 1.6 });
   }
   function hitMega(m, dmg, part, dir, wd) {
-    if (m.dead) return;
+    if (m.dead || m.hidden) return;   // (the Wyrm is under the street)
     const weak = part === 'heart' && m.expose > 0;
     const d = dmg * (weak ? T.megaWeak : T.megaArmor);
     m.hp -= d;
@@ -1140,6 +1161,7 @@ function attach(G, api) {
     const px = weak ? m.hx : m.x, pz = weak ? m.hz : m.z;
     W.pop(px, y + 0.8, pz, weak ? pick(['WEAK SPOT!', 'CRITICAL!', 'RIGHT IN THE HEART!', 'BULLSEYE!']) : (Math.random() < 0.3 ? 'TOO TOUGH!' : wd || 'TONK!'), weak ? '#ff5c8a' : '#cccccc', weak ? 1.4 : 0.9);
     W.pop(px + 0.8, y + 1.8, pz, String(Math.max(1, Math.round(d * 10))), weak ? '#ffc21f' : '#ffffff', weak ? 1 : 0.6);
+    if (!weak && !K._openTip && !simple(m) && F.mine() && (m.tonk = (m.tonk || 0) + 1) > 3) { K._openTip = 1; U.tip('🛡️ Its skin is too tough. The heart pops out after its stomp, or sooner: block (G) right before a blow lands, or drive a car into it.'); }
     if (weak) { W.burst(m.hx, m.hy, m.hz, '💥', 6, { spread: 2, up: 3 }); W.shake(0.18); mayhem('hit'); if (G.hero) G.hero.swag(1.5); }
     if (m.hp <= 0) { if (F.mine() || G.rt.t - (m.youT == null ? -1e9 : m.youT) < D.TUNE.credit.secs) F.by(null, () => killMega(m)); else killMega(m, true); }
   }
@@ -1154,10 +1176,9 @@ function attach(G, api) {
     return n;
   };
   function killMega(m, lost) {   // lost: something else finished it (not you): it still pops, with nothing in it
-    m.dead = true; m.state = 'dying'; m.t = 0;
+    calmDown(m); m.dead = true; m.state = 'dying'; m.t = 0;
     const x = m.x, z = m.z, y = gy(x, z), L = lvl();
     m.heart.visible = false; m.tag.visible = false; m.label.visible = false;
-    for (const r of m.rings) W.scene.remove(r.mesh); m.rings = [];
     W.burst(x, y + m.h * 0.6, z, '⭐', 24, { spread: m.r * 1.5, up: 9 });
     W.burst(x, y + m.h * 0.4, z, '🪙', 18, { spread: m.r, up: 10, size: 0.8 });
     W.burst(x, y + m.h * 0.5, z, '💥', 12, { spread: m.r, up: 6, size: 1.6 });
@@ -1179,7 +1200,44 @@ function attach(G, api) {
     U.confetti();
     G.dirty();
   }
-  // its attacks: a stomp (red ring: jump or get out), a throw (a lobbed boulder), a breath (a line of fire, or a shockwave ring)
+  // its attacks: a stomp (red ring: jump or get out), a throw (a lobbed boulder), a breath (a line of fire, or a shockwave ring).
+  // Since 2026-12-25 ("a MEGA knows one move") also the figments' own attack patterns, sized for it (D.MOVES.mega, cft-moves.js):
+  // a charge down a marked lane, a ring to jump, and one move of its own (def.own). T.megaMoves of them, never the same twice in
+  // a row, then the stomp that opens its heart; below T.megaHalf two come in a row. Earlier: a perfect block, a charge that
+  // ends in a house, or a car driven into it.
+  function pickMove(m) {
+    if (!m.bag || !m.bag.length) m.bag = ['charge', 'ring', m.def.own || 'ring', m.def.breath === 'fire' ? pick(['throw', 'breath']) : 'throw'].map(id => [m.bag ? Math.random() : id === 'charge' ? 0 : id === 'ring' ? 0.1 : 0.2 + Math.random(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+    const p = P(), clear = lane(m, p.x, p.z), i = m.bag.findIndex(id => id !== m.last && (clear || (D.MOVES.mega[id] || {}).t !== 'charge'));
+    return m.last = i < 0 ? (m.last === 'ring' ? m.def.own || 'throw' : 'ring') : m.bag.splice(i, 1)[0];
+  }
+  function lane(m, x, z) {   // no house between it and there: a charge gets that far
+    const dx = x - m.x, dz = z - m.z, L = Math.hypot(dx, dz) || 1;
+    for (let a = m.r * 0.4 + 0.5; a < L; a += 2) if (W.roofAt(m.x + dx / L * a, m.z + dz / L * a) != null) return false;
+    return true;
+  }
+  function begin(m, id) {
+    const K0 = D.MOVES.mega[id]; if (!K0) return startAttack(m, id);
+    const K = Object.assign({ id }, K0), p = P(), d = Math.hypot(p.x - m.x, p.z - m.z);
+    if (id === 'charge') K.len = clamp(d + 12, 20, K.len);   // a bit past you
+    m.state = 'mv'; m.yell = K.yell; G.moves.start(m, K);
+    W.pop(m.x, gy(m.x, m.z) + m.h + 1, m.z, '⚠️ ' + K.yell.split('!')[0] + '!', '#ff3b30', 2.4); sfx(id === 'honk' ? 'honk' : 'thump');
+  }
+  function endMove(m) { m.state = 'walk'; if (!G.moves || !G.moves.waves.some(w => w.m === m)) m.yell = null; m.obj.scale.setScalar(m.size); m.cd = m.chain > 0 ? T.megaChain : rest(m); }
+  // every step flattens what's under its feet
+  function tread(m) {
+    for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = Math.random() * m.r * 0.7, e = W.propNear(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 3, { cars: true }); if (e) F.byWorld(() => W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) })); }
+    if (G.build) G.build.trample(m.x, m.z, m.r * 0.9);
+  }
+  function openEarly(m) {   // a perfect block, or a car
+    if (m.parried) { m.parried = false; m.stun = 0; if (m.state === 'dizzy') return; dizzy(m, 'PERFECT BLOCK!'); word('OPENED IT!', 'gold', 'its heart popped out: hit it!', true); return; }
+    if (onFoot() || m.state === 'dizzy' || m.hidden || m.ramT > G.rt.t) return;
+    const pl = W.player, v = Math.abs(pl.speed), p = P(), dx = m.x - p.x, dz = m.z - p.z, L = Math.hypot(dx, dz) || 1, s = Math.sign(pl.speed);
+    if (v < T.megaRam || L > m.r * 0.6 + 2 || (-Math.sin(pl.heading) * dx - Math.cos(pl.heading) * dz) * s / L < 0.35) return;
+    m.ramT = G.rt.t + T.megaRamWait; pl.speed *= -0.3; W.shake(0.35); sfx('boom');
+    W.burst(p.x + dx / L * 2, p.y + 1, p.z + dz / L * 2, '💥', 8, { spread: 3, up: 4 }); api.bump('runover');
+    hitMega(m, v * T.megaRamDmg * lvlMul() / T.megaArmor, 'body', { x: dx / L, z: dz / L }, 'BEEP BEEP!');
+    if (!m.dead) { dizzy(m, 'RAMMED!'); word('RAMMED IT!', 'gold', 'its heart is out: jump out and hit it!', true); }
+  }
   function megaTick(m, dt) {
     const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z), g0 = gy(m.x, m.z);
     m.t += dt;
@@ -1189,6 +1247,8 @@ function attach(G, api) {
       return;
     }
     if (d > 480 || (m.t > 420 && d > 150)) { removeMega(m); return; }
+    if (!simple(m)) openEarly(m);
+    if (m.dead) return;
     const want = Math.atan2(-(p.x - m.x), -(p.z - m.z));
     let sp = 0;
     m.openT -= dt; if (m.openT <= 0) { m.openT = 0.3; m.open = clearLine(m.x, g0 + m.h * 0.3, m.z, m.r); if (!m.open && d < 60 && (!m.go || m.goT < G.rt.t)) { m.go = openPlace(m.x, m.z, T.megaStop, m.h); m.goT = G.rt.t + 3; } if (m.open) m.go = null; }
@@ -1202,13 +1262,20 @@ function attach(G, api) {
       if (m.stepT <= 0 && sp > 0) { // every step flattens what's under its feet
         m.stepT = 0.85;
         W.shake(clamp(0.5 - d / 140, 0, 0.5));
-        for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, r = Math.random() * m.r * 0.7, e = W.propNear(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 3, { cars: true }); if (e) F.byWorld(() => W.hitProp(e, 99, { x: Math.cos(a), z: Math.sin(a) })); }
+        tread(m);
         if (d < 60) sfx('thump');
         if (G.wreck && !m.intro && !(window.CFT_TEST && window.CFT_TEST.calm)) G.wreck.mega(m, m.x, m.z, m.r * 0.5);   // it walks through houses (cft-wreck.js)
-        if (G.build) G.build.trample(m.x, m.z, m.r * 0.9);
       }
       m.cd -= dt;
       if (m.cd <= 0 && d < 42 && (m.open || m.hid > 10) && !quiet() && !F.dying) {   // no blows out of nowhere from behind a house
+        if (!simple(m) && G.moves) {
+          if (m.chain > 0) { m.chain--; begin(m, pickMove(m)); }
+          else if (m.left > 0) {
+            const two = m.hp < m.mhp * T.megaHalf; m.left -= two ? 2 : 1; m.chain = two ? 1 : 0; begin(m, pickMove(m));
+            if (two && !m.angry) { m.angry = 1; W.pop(m.x, g0 + m.h * 0.7, m.z, 'NOW IT IS ANGRY: TWO AT ONCE!', '#ff8a3d', 2.6); }
+          } else { m.n++; m.left = T.megaMoves; startAttack(m, 'stomp'); }
+          return;
+        }
         m.n++;
         const kind = m.n % 3 === 0 || d < T.megaStop + 1.5 ? 'stomp' : pick(['stomp', 'throw', 'breath']);
         startAttack(m, kind);
@@ -1216,7 +1283,7 @@ function attach(G, api) {
     } else if (m.state === 'stomp') {
       m.at -= dt;
       m.obj.position.y = g0 + Math.sin(Math.min(1, 1 - m.at / 1.4) * Math.PI * 0.5) * m.h * 0.12;
-      const r = m.rings[0]; if (r) r.mesh.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(m.at * 12));
+      const r = m.rings[0]; if (r) r.mesh.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(m.at * 12)); if (m.tl[0]) m.tl[0].k = clamp(1 - m.at / 1.4, 0, 1);
       if (m.at <= 0) {
         m.obj.position.y = g0;
         const R = 9.5, tx = m.tx, tz = m.tz, dp = Math.hypot(p.x - tx, p.z - tz);
@@ -1225,7 +1292,7 @@ function attach(G, api) {
         W.burst(tx, gy(tx, tz) + 0.5, tz, '💥', 6, { spread: R * 0.6, up: 5, size: 1.2 });
         if (dp < R + 0.8) {
           if (p.y - gy(p.x, p.z) > 0.7) { if (F.active()) { word('JUMPED IT!', 'mint'); mayhem('dodge'); if (G.hero) G.hero.swag(4); } }
-          else { F.hurt(m.atk, null); W.player.vy = 9; W.player.grounded = false; const k = 10 / Math.max(1, dp); W.player.vel.x += (p.x - tx) * k; W.player.vel.z += (p.z - tz) * k; }
+          else strikeYou(m, simple(m) ? 1 : T.megaStomp, { x: tx, z: tz }, 10);
         }
         F.byWorld(() => {
         for (const q of F.monsters.slice()) if (!q.dead && Math.hypot(q.x - tx, q.z - tz) < R) F.hitMonster(q, { dmg: 1.5 * lvlMul(), type: 'stomp', knock: 8, stun: 1, word: 'SQUASH!', puff: '💨' }, { x: (q.x - tx) || 0.1, z: (q.z - tz) || 0.1 });
@@ -1233,7 +1300,6 @@ function attach(G, api) {
         });
         if (G.wreck) G.wreck.mega(m, tx, tz, R * 0.8, true);
         if (G.build) G.build.trample(tx, tz, R);
-        for (const r2 of m.rings) W.scene.remove(r2.mesh); m.rings = [];
         dizzy(m);   // after a stomp it's stuck and dizzy: the weak spot pops out
       }
     } else if (m.state === 'throw') {
@@ -1242,24 +1308,26 @@ function attach(G, api) {
       const k = Math.min(1, rk.t / rk.T);
       rk.obj.position.set(rk.x0 + (rk.x1 - rk.x0) * k, rk.y0 + (rk.y1 - rk.y0) * k + Math.sin(k * Math.PI) * rk.arc, rk.z0 + (rk.z1 - rk.z0) * k);
       rk.obj.rotation.x += dt * 4; rk.obj.rotation.z += dt * 3;
-      const r = m.rings[0]; if (r) r.mesh.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(rk.t * 14));
+      const r = m.rings[0]; if (r) r.mesh.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(rk.t * 14)); if (m.tl[0]) m.tl[0].k = k;
       if (k >= 1) {
         W.scene.remove(rk.obj); m.rock = null;
-        for (const r2 of m.rings) W.scene.remove(r2.mesh); m.rings = [];
+        unmark(m);
         W.burst(rk.x1, rk.y1 + 0.5, rk.z1, '💥', 10, { spread: 4, up: 6, size: 1 }); W.shake(clamp(0.8 - Math.hypot(rk.x1 - p.x, rk.z1 - p.z) / 40, 0.1, 0.8)); sfx('boom');
-        if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) F.hurt(m.atk * 0.65, null); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 8 && F.active()) word('MISSED ME!', 'mint');
+        if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) strikeYou(m, simple(m) ? 0.65 : T.megaRock, { x: rk.x1, z: rk.z1 }, 0); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 8 && F.active()) word('MISSED ME!', 'mint');
         F.byWorld(() => {
         const e = W.propNear(rk.x1, rk.z1, 4, { cars: true }); if (e) W.hitProp(e, 99, null);
         if (G.wreck) { const wb = W.buildingAt(rk.x1, rk.z1, 3); if (wb) G.wreck.crack(wb, 2, { x: rk.x1, y: rk.y1 + 1.5, z: rk.z1 }, 'mega'); }
         if (G.build) G.build.trample(rk.x1, rk.z1, 3.5);
         if (m.def.breath === 'fire' || Math.random() < 0.25) K.spawnFire(rk.x1, rk.z1, 0.8);
         });
-        m.state = 'walk'; m.cd = rnd(2.5, 4);
+        endMove(m);
       }
     } else if (m.state === 'breath') {
-      m.at -= dt;
-      m.obj.rotation.y += Math.atan2(Math.sin(want - m.obj.rotation.y), Math.cos(want - m.obj.rotation.y)) * Math.min(1, dt * 3);
+      m.at -= dt; const lt = m.tl[0]; if (lt) lt.k = clamp(1 - m.at, 0, 1);
+      if (!(lt && m.at < 0.4)) m.obj.rotation.y += Math.atan2(Math.sin(want - m.obj.rotation.y), Math.cos(want - m.obj.rotation.y)) * Math.min(1, dt * 3);
+      if (lt) { lt.yaw = m.obj.rotation.y; G.moves.kit.lay(lt); }
       if (m.at <= 0) {
+        unmark(m);
         if (m.def.breath === 'fire') { // a line of fire towards you
           const fx = -Math.sin(m.obj.rotation.y), fz = -Math.cos(m.obj.rotation.y);
           for (let i = 0; i < 7; i++) { const dd = m.r * 0.6 + i * 3.2; later(i * 110, () => F.byWorld(() => K.spawnFire(m.x + fx * dd + rnd(-1, 1), m.z + fz * dd + rnd(-1, 1), 0.9))); }
@@ -1269,10 +1337,21 @@ function attach(G, api) {
           m.rings.push({ mesh: m.wave.mesh });
           W.pop(m.x, g0 + m.h, m.z, m.def.breath === 'slime' ? 'BLOOOOP!' : 'HOOOONK!', '#ffffff', 3); sfx('honk');
         }
-        m.state = 'walk'; m.cd = rnd(3, 5);
+        endMove(m);
+      }
+    } else if (m.state === 'mv') {   // one of D.MOVES.mega (cft-moves.js moves it, draws the shapes and lands the blow)
+      if (quiet() || F.dying) { G.moves.clearOf(m); endMove(m); m.chain = 0; m.cd = 2; }
+      else {
+        const x0 = m.x, z0 = m.z; sp = G.moves.run(m, dt);
+        m.stepT -= dt; if (m.stepT <= 0 && !m.hidden && Math.hypot(m.x - x0, m.z - z0) > dt * 3) { m.stepT = 0.3; tread(m); if (d < 60) sfx('thump'); }
+        if (m.bonk) {   // it ran into a house: the house wins, or both lose
+          m.bonk = false; if (G.wreck && !calm()) G.wreck.mega(m, m.x - Math.sin(m.obj.rotation.y) * m.r * 0.6, m.z - Math.cos(m.obj.rotation.y) * m.r * 0.6, m.r * 0.5, true);
+          dizzy(m, 'BONK! HOUSE!', T.megaCrash);
+        } else if (!m.mv) endMove(m);
       }
     } else if (m.state === 'dizzy') {
       m.expose -= dt;
+      if (m.hy) for (const f of K.fires.slice()) if (Math.hypot(f.x - m.hx, f.z - m.hz) < T.megaCool) removeFire(f, true);   // the heart puffs out the fires around it: you have to stand there to hit it
       const dx = p.x - m.x, dz = p.z - m.z, L = Math.hypot(dx, dz) || 1, off = Math.min(Math.max(0, d - 2.5), m.r * 0.85 + T.megaPop);
       m.hx = m.x + dx / L * off; m.hz = m.z + dz / L * off; m.hy = gy(m.hx, m.hz) + 1.5;
       m.heart.visible = true; m.tag.visible = true;
@@ -1280,7 +1359,7 @@ function attach(G, api) {
       m.heart.position.set(m.hx, m.hy, m.hz); m.heart.scale.setScalar(0.9 * pulse);
       m.tag.position.set(m.hx, m.hy + 2.2, m.hz);
       if (G.wreck) G.wreck.clearAt(m.hx, m.hz, T.megaClear);   // no blocks on it or in your way
-      if (m.expose <= 0) { m.heart.visible = false; m.tag.visible = false; m.state = 'walk'; m.cd = rnd(3, 5); }
+      if (m.expose <= 0) { m.heart.visible = false; m.tag.visible = false; m.state = 'walk'; m.cd = rest(m); }
     }
     if (m.wave) { // the shockwave rolling out
       const w = m.wave; w.r += dt * 16;
@@ -1289,18 +1368,19 @@ function attach(G, api) {
       if (w.r > 45) { W.scene.remove(w.mesh); m.rings = m.rings.filter(r => r.mesh !== w.mesh); m.wave = null; }
     }
     m.obj.position.x = m.x; m.obj.position.z = m.z;
-    if (m.state !== 'stomp') m.obj.position.y = g0;
+    if (m.state !== 'stomp') m.obj.position.y = m.state === 'mv' ? gy(m.x, m.z) : g0;
     if (m.obj.userData.office) G.story.animOffice(m.obj, dt, sp); else W.animateMonster(m.obj, dt, sp * 0.4);
-    m.label.position.set(m.x, g0 + m.h + 3.5, m.z);
-    m.label.visible = d < 260;
+    if (m.mv) G.moves.pose(m, dt);
+    m.label.position.set(m.x, m.obj.position.y + m.h + 3.5, m.z);
+    m.label.visible = d < 260 && !m.hidden;
   }
   function startAttack(m, kind) {
+    m.yell = null;
     const p = P();
     if (kind === 'stomp') {
       m.state = 'stomp'; m.at = 1.4;
       m.tx = p.x + W.player.vel.x * 0.4; m.tz = p.z + W.player.vel.z * 0.4;
-      const r = ringMesh(0xff3b30); r.scale.setScalar(9.5); r.position.set(m.tx, gy(m.tx, m.tz) + 0.18, m.tz);
-      m.rings.push({ mesh: r });
+      markAt(m, m.tx, m.tz, 9.5, 0xff3b30);
       W.pop(m.x, gy(m.x, m.z) + m.h + 1, m.z, '⚠️ STOMP!', '#ff3b30', 2.4);
       if (!K._stompTip) { K._stompTip = 1; U.toast('⚠️ STOMP! Jump (Space) or get out of the red ring.'); }
     } else if (kind === 'throw') {
@@ -1309,12 +1389,12 @@ function attach(G, api) {
       obj.scale.set(1.6, 1.3, 1.5); W.scene.add(obj);
       const g0 = gy(m.x, m.z);
       m.rock = { obj, t: 0, T: 1.7, x0: m.x, y0: g0 + m.h * 0.8, z0: m.z, x1: tx, y1: gy(tx, tz), z1: tz, arc: 10 };
-      const r = ringMesh(0xff8a3d); r.scale.setScalar(4.6); r.position.set(tx, gy(tx, tz) + 0.18, tz);
-      m.rings.push({ mesh: r });
+      markAt(m, tx, tz, 4.6, 0xff8a3d);
       m.state = 'throw';
       W.pop(m.x, g0 + m.h + 1, m.z, pick(['CATCH!', 'YOINK!', 'HEADS UP!']), '#ff8a3d', 2.4);
     } else {
       m.state = 'breath'; m.at = 1.0;
+      if (m.def.breath === 'fire' && G.moves) m.tl.push(G.moves.kit.tele({ shape: 'lane', hue: 'hit', x: m.x, z: m.z, yaw: m.obj.rotation.y, len: m.r * 0.6 + 21, w: 4 }));   // the fire comes down this lane
       W.pop(m.x, gy(m.x, m.z) + m.h + 1, m.z, m.def.breath === 'fire' ? '🔥🔥🔥' : '😤', '#ffffff', 2.4);
     }
   }

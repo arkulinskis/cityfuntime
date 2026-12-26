@@ -33,6 +33,7 @@
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
     python -I tools/live/game_test.py --color [OUTDIR]   only colortest.js (2 km colour blocks that start grey + their three layers, name plates over figments, looking up, every weapon's numbers, the raised reach arc)
     python -I tools/live/game_test.py --stunt [OUTDIR]    only stunttest.js (courses pop up in a car, boost, ramp launch, ring of fire, flips, rolls, wipeout, hop, fire alley, phone app)
+    python -I tools/live/game_test.py --megacost [OUTDIR]    no tests: time and health a MEGA fight costs a dodger, a half dodger and a masher
     python -I tools/live/game_test.py --stuntshots [OUTDIR] no tests: a stunt course popping up, the car through a ring of fire, a flip, a MEGA ramp, a fire alley, the phone app
     python -I tools/live/game_test.py --cine [OUTDIR]     only cinetest.js (every mission line voiced, a mission intro as a scene, title + chapter cards, subtitles, skip, phone calls, MISSION COMPLETE, settings)
     python -I tools/live/game_test.py --cineshots [OUTDIR] no tests: the voiced mission scenes (chapter card, title card, a close-up with subtitles, over the shoulder, a phone call, MISSION COMPLETE)
@@ -103,7 +104,7 @@ if _start:
 
 
 def script(name, done, result, wait):
-    extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk
+    extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
     return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 
@@ -823,6 +824,9 @@ else:
     elif "--fightcost" in flags:   # numbers, no tests: what the same fight costs a masher, a dodger and somebody who stands there
         steps += FIGHTCOST + [{"eval": "window.__fcOut = []; window.__fightcost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
                               {"waitFor": "window.__fcDone === true", "timeout": 400000}, {"eval": "window.__fcOut"}]
+    elif "--megacost" in flags:   # numbers, no tests: three bots fight every MEGA figment with bare hands
+        steps += [{"eval": (HERE / "megacost.js").read_text(encoding="utf-8") + "\nwindow.__fcOut = []; window.__megacost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
+                  {"waitFor": "window.__fcDone === true", "timeout": 900000}, {"eval": "window.__fcOut"}]
     elif "--stunt" in flags:
         steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
     elif "--cine" in flags:
@@ -887,7 +891,7 @@ for line in r.stdout.splitlines():
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--fightcost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

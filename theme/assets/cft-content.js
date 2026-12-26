@@ -2042,14 +2042,14 @@ D.CAMPAIGN = {
   ],
   // mega figments: a normal model blown up; weak spot = a glowing heart that pops out after a stomp
   MEGA: [
-    { id: 'honk', kind: 'goose', size: 13, n: 'Honkzilla', e: '🪿', breath: 'honk', line: 'HONK. (The windows rattle.)' },
-    { id: 'wobble', kind: 'slime', size: 15, n: 'The Wobble Mountain', e: '🟢', breath: 'slime', line: 'Bloop. (A whole street wobbles.)' },
-    { id: 'titan', kind: 'brute', size: 10, n: 'The Construction Titan', e: '🧱', breath: 'fire', line: 'ROAD WORK AHEAD. FOREVER.' },
-    { id: 'wyrm', kind: 'worm', size: 12, n: 'The Pothole Wyrm', e: '🪱', breath: 'fire', line: 'Every pothole is a little bit me.' },
-    { id: 'cart', kind: 'cart', size: 12, n: 'Shopping Cart Colossus', e: '🛒', breath: 'honk', line: 'One wobbly wheel. FOREVER.' },
-    { id: 'gargoyle', kind: 'gargoyle', size: 11, n: 'The Cathedral Gargoyle', e: '🗿', breath: 'fire', line: 'I have watched this city for three hundred years. It is LOUD.' },
-    { id: 'plow', kind: 'plow', size: 10, n: 'The Four A.M. Snowplough', e: '🦏', breath: 'honk', line: 'BEEP. BEEP. BEEP. (Your car is under there somewhere.)' },
-    { id: 'signal', kind: 'stoplight', size: 9, n: 'The Longest Red Light', e: '🚦', breath: 'fire', line: 'You will wait. EVERYONE waits.' },
+    { id: 'honk', kind: 'goose', size: 13, n: 'Honkzilla', e: '🪿', breath: 'honk', own: 'honk', line: 'HONK. (The windows rattle.)' },
+    { id: 'wobble', kind: 'slime', size: 15, n: 'The Wobble Mountain', e: '🟢', breath: 'slime', own: 'bounce', line: 'Bloop. (A whole street wobbles.)' },
+    { id: 'titan', kind: 'brute', size: 10, n: 'The Construction Titan', e: '🧱', breath: 'fire', own: 'beams', line: 'ROAD WORK AHEAD. FOREVER.' },
+    { id: 'wyrm', kind: 'worm', size: 12, n: 'The Pothole Wyrm', e: '🪱', breath: 'fire', own: 'burrow', line: 'Every pothole is a little bit me.' },
+    { id: 'cart', kind: 'cart', size: 12, n: 'Shopping Cart Colossus', e: '🛒', breath: 'honk', own: 'wobbly', line: 'One wobbly wheel. FOREVER.' },
+    { id: 'gargoyle', kind: 'gargoyle', size: 11, n: 'The Cathedral Gargoyle', e: '🗿', breath: 'fire', own: 'dive', line: 'I have watched this city for three hundred years. It is LOUD.' },
+    { id: 'plow', kind: 'plow', size: 10, n: 'The Four A.M. Snowplough', e: '🦏', breath: 'honk', own: 'snow', line: 'BEEP. BEEP. BEEP. (Your car is under there somewhere.)' },
+    { id: 'signal', kind: 'stoplight', size: 9, n: 'The Longest Red Light', e: '🚦', breath: 'fire', own: 'red', line: 'You will wait. EVERYONE waits.' },
   ],
   // what a secret stash in a tight gap between buildings can hold (weights), and notes people left there
   SECRET_LOOT: [['money', 30], ['chest', 18], ['ammo', 16], ['powers', 14], ['sticker', 8], ['xp', 14]],
@@ -2132,6 +2132,21 @@ D.MOVES = {
   grit: 1.4,             // champions, guardians, rares, captains, bosses: after a light bonk made them flinch, seconds in which the next ones don't
   breath: 2.2,           // ...and a champion is open this much longer after each attack: finish it, dodge it, bonk it
   heavy: ['pigeon', 'blob', 'cart', 'worm', 'gargoyle', 'brute', 'stairs', 'stoplight', 'plow'],   // these aren't interrupted by ordinary bonks
+  // the MEGA figments (cft-camp.js, 2026-12-25: "it knows one move"): the lane charge and the ring every one of them has, and one of
+  // its own (own: in D.CAMPAIGN.MEGA). Same types and numbers as in list; its own width (about 6 m) comes on top of r and w.
+  // lock = when the shape stops following you (share of tell): early, because the shapes are wide. yell = what it shouts
+  mega: {
+    charge: { t: 'charge', d: [0, 44], tell: 1.5, lock: 0.45, len: 34, w: 1.2, speed: 15, mul: 0.42, push: 13, yell: 'CHARGE! GET OUT OF THE LANE!' },
+    ring: { t: 'stamp', d: [0, 44], tell: 1.1, hue: 'jump', R: 34, v: 13, mul: 0.4, yell: 'RING! JUMP OVER IT!' },
+    honk: { t: 'cone', d: [0, 44], tell: 1.5, lock: 0.45, r: 26, arc: 40, e: '📢', snd: 'honk', mul: 0.35, push: 22, yell: 'HOOOOOONK! GET OUT OF THE WAY!' },               // Honkzilla: it blows you down the street
+    bounce: { t: 'leap', d: [0, 26], tell: 1.0, lock: 0.7, r: 2.4, air: 0.9, h: 11, n: 3, again: 0.8, mul: 0.35, push: 8, yell: 'BOING! OUT FROM UNDER IT!' },                      // The Wobble Mountain: three jumps after you
+    beams: { t: 'rays', d: [0, 44], tell: 1.35, lock: 0.5, rays: 3, gapA: 0.42, len: 36, w: 4.6, e: '🚧', mul: 0.35, push: 9, n: 2, again: 0.8, yell: 'ROAD WORK! STAND BETWEEN THE LANES!' },   // The Construction Titan
+    burrow: { t: 'burrow', d: [0, 44], tell: 1.0, r: -1, speed: 9.5, secs: 3.2, mul: 0.44, push: 13, yell: 'IT WENT UNDER! KEEP MOVING!' },                                     // The Pothole Wyrm
+    wobbly: { t: 'charge', d: [0, 44], tell: 1.1, lock: 0.5, len: 19, w: 0, speed: 15, n: 3, again: 0.75, mul: 0.32, push: 10, yell: 'WOBBLY WHEEL! OUT OF THE LANE, THREE TIMES!' },         // Shopping Cart Colossus
+    dive: { t: 'leap', d: [0, 44], tell: 1.0, r: 2.8, air: 0.6, hang: 1.5, h: 26, wave: 17, v: 11, mul: 0.32, push: 10, yell: 'IT IS UP THERE! MIND THE SHADOW, THEN JUMP!' },   // The Cathedral Gargoyle
+    snow: { t: 'wall', d: [0, 44], tell: 1.5, lock: 0.5, w: 26, gap: 5, len: 36, v: 12, e: '❄️', mul: 0.4, push: 12, yell: 'SNOWPLOUGH! RUN FOR THE GAP!' },                // The Four A.M. Snowplough
+    red: { t: 'freeze', d: [0, 44], tell: 1.4, r: 30, secs: 1.3, hue: 'still', lamp: 0, mul: 0.33, yell: 'RED LIGHT! NOBODY MOVES!' },                                         // The Longest Red Light
+  },
   kinds: {
     slime: ['hop', 'goo'], cone: ['skid', 'conespin', 'conerain'], bin: ['trash', 'lidrush', 'stink'], sock: ['boo', 'sockwhip', 'spook'],
     pigeon: ['bigdive', 'gust', 'crumbs'], blob: ['kingslam', 'royalgoo', 'kingstamp'], goose: ['gooserun', 'honk', 'wingbeat'],
@@ -2437,6 +2452,8 @@ D.TUNE = {
     megaReach: 48, megaHeal: 0.33,   // this near a living MEGA you heal by yourself at megaHeal x the usual speed (cft-fun regen)
     megaClear: 5, megaPop: 2.5, megaLunge: 2.2,   // no loose building pieces this near its open heart (m); how far out of its body the heart pops towards you; a punch this much too short still lunges to it
     megaStop: 21, megaHide: 1.7,     // it comes this near and stops there, but only where you can see it; walks megaHide x faster while a house hides it
+    megaMoves: 2, megaRest: [0.7, 1.4], megaHalf: 0.5, megaChain: 0.3,   // moves between two stomps (a stomp opens its heart), seconds between moves; below this share of health two moves come in a row, this many s apart
+    megaOpen: 5.5, megaCrash: 3, megaStomp: 0.6, megaRock: 0.5, megaRam: 9, megaRamDmg: 0.28, megaRamWait: 9, megaCool: 6,   // seconds its heart is open, and after it ran into a house; stomp, rock = x its hit; m/s a car needs to open it, damage per m/s, seconds before the next ram counts; metres around the open heart where fires go out
     secretsPerTile: 2, secretSee: 38, secretGap: [1.0, 4.2],   // secrets: best spots per block, metres you can see one from, gap widths that count as tight
   },
 };

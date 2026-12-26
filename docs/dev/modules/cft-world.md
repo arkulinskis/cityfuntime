@@ -144,8 +144,8 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.animal` (~L3281) | `(kind, color)` | dog, cat, pigeon, duck | chaos, fun, game |
 | `W.monster` (~L3334) / `W.animateMonster` (~L3564) / `W.monModels` | `(kind)` / `(g, dt, speed)` | Built figment, swapped for a glTF model when `MON_MODELS` has one loaded | camp, fun |
 | `W.vehicle` (~L3676) / `W.SILLY_CARS` | `(kind, color, {silly})` | skateboard, kickscooter, bike, moped, car, suv, sports, taxi, van, bus, truck, police | internal: `W.setRide`, `W.parkCar`, `spawnPed`, `spawnCar` |
-| `W.propMesh` (~L3602) | `(kind) -> Mesh` | Held props and weapons (switch on kind) | aim, chaos, fun |
-| `W.shieldMesh` (~L3658) | `(kind, col)` | Off-hand shields | internal: `buildPerson` when `look.shield` is set |
+| `W.propMesh` (~L3602) | `(kind) -> Mesh` | Held props and weapons: a model from cft-strike.js `HELD` if there is one (material `MAT.held`), else boxes (switch on kind) | aim, chaos, fun |
+| `W.shieldMesh` (~L3658) | `(kind, col)` | Off-hand shields; the umbrella is rolled up on the arm and opens while you block (`umbrellaPose`) | internal: `buildPerson` when `look.shield` is set |
 | `W.label` (~L3758) / `W.emojiTex` / `W.emojiSprite` | | Cached canvas text / emoji textures and sprites. Labels and plates obey `D.TUNE.labels` while drawn (`labelIn` / `labelOut`: size cap, fade at the lens); `sign` = never fades, `free` = no rule, `wrap` = letters per line | most modules |
 | `W.foePlate` (~L3790) | `({big, height}) -> Sprite` with `userData.plate.set(s, dt)` / `.dispose()` | Figment name + health plate | camp, fun |
 | `W.say` (~L3839) | `(obj, text, secs, answer)` | Speech bubble (one per object); `W.sayGate` keeps passers-by quiet in a fight unless `answer` | camp, chaos, fun, game, hero, rpg |
