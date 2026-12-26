@@ -1118,7 +1118,7 @@ function attach(G, api) {
   K.megaNear = r => { const p = P(); let b = null, bd = r; for (const m of K.megas) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (!m.dead && d < bd) { bd = d; b = m; } } return b; };
   K.spawnMega = function (x, z, def, intro) {
     { const d = Math.hypot(x - P().x, z - P().z); if (d > 14 && d < 90 && (W.roofAt(x, z) != null || !clearLine(x, gy(x, z) + 6, z))) { const q = openPlace(x, z, d, 12); if (q) { x = q.x; z = q.z; } } }   // never born inside or behind a house
-    def = def || pick(G.foes ? G.foes.megas() : CP.MEGA);   // only kinds you have reached
+    if (!def) { const all = G.foes ? G.foes.megas() : CP.MEGA, ok = all.filter(d => W.monsterReady(d.kind)); for (const d of all) W.needMonster(d.kind); def = pick(ok.length ? ok : all); }   // only kinds you have reached, and in their own body (not a stand-in while its model loads)
     const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
     obj.traverse(c => { if (c.isMesh) c.castShadow = !LOW; });
