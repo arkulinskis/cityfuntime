@@ -284,7 +284,9 @@ function mount(root, opts) {
   // ------------------------------------------------------------------ economy + progress
   function log(text, e) { save.log.unshift({ d: save.day, h: Math.floor(save.clock), t: text, e: e || '•' }); if (save.log.length > 40) save.log.length = 40; }
   G.log = log;
+  const LUCKY = /^(mayhem|car stunt|demolition|tip for|for the photo|for another photo|sky hoop|from the mystery crate|in the hat|a gift|from the six-seven)/;
   function addMoney(n, why) {
+    if (n > 0 && G.life && LUCKY.test(why || '')) n = Math.ceil(n * G.life.pay());   // a new life counts its dollars (D.LIFE.PAY)
     save.money = Math.max(0, save.money + n);
     if (n > 0) save.counters.earned = (save.counters.earned || 0) + n;
     if (why) U.feed(n >= 0 ? '💵' : '💸', (n >= 0 ? '+' : '') + fmt$(n) + ' ' + why);
@@ -362,7 +364,7 @@ function mount(root, opts) {
   G.giveGear = giveGear;
   G.addSticker = addSticker; G.giveSticker = giveSticker; G.addMoney = addMoney; G.addXp = addXp; G.addStat = addStat; G.addHappy = addHappy; G.addEnergy = addEnergy;
   G.addRel = addRel; G.giveItem = giveItem; G.makeFriend = makeFriend; G.has = has; G.owned = owned; G.isFriend = isFriend; G.setDone = setDone;
-  G.payOf = r => D.calc.pay(r || {}, G.level());   // the ONE answer to "what does this mission or job pay?": every offer shows it, applyReward pays it (D.TUNE.pay)
+  G.payOf = r => { const o = D.calc.pay(r || {}, G.level()), k = G.life ? G.life.pay() : 1; if (o.money > 0 && k < 1) o.money = Math.max(5, Math.round(o.money * k / 5) * 5); return o; };   // the ONE answer to "what does this mission or job pay?": every offer shows it, applyReward pays it (D.TUNE.pay)
   function applyReward(r, title) {
     r = G.payOf(r);
     const parts = [];
@@ -650,7 +652,7 @@ function mount(root, opts) {
     save.m[id] = { s: 'active', st: 0, d: save.day };
     if (!save.track || !save.m[save.track] || save.m[save.track].s !== 'active') save.track = id;
     log('Started: ' + m.title, '📜');
-    if (m.req && m.req.gear && G.aim && !G.aim.guns().length) G.aim.addGun(m.req.gear, 'found');   // a lesson about shooting starts with a shooter
+    if (m.req && m.req.gear && G.aim && !G.aim.guns().includes(m.req.gear)) G.aim.addGun(m.req.gear, 'found');   // a lesson about shooting starts with a shooter
     beginStep(id);
     dirty();
   }
@@ -757,7 +759,7 @@ function mount(root, opts) {
     const e = W.propNear(x, z, 0.5); return e && PERCH.includes(e.k) ? TH.over : 0;
   }
   function spawnThing(type, x, z, id, i) {
-    const k = spawnPickup(type, x, z, id, i), st = curStep(id); if (st && st.trail) return k;
+    const k = spawnPickup(type, x, z, id, i), st = curStep(id); if (st && st.trail) { if (W.carAt(x, z, 0.2)) { k.gy += TH.over; if (k.beam) k.beam.position.y = k.gy; } return k; }   // never inside a car: on its roof
     k.lift = perchAt(x, z); k.gy += k.lift; if (k.beam) k.beam.position.y = k.gy; return k;
   }
   // done: how many you have already (a life saved before 2026-12-25 only knew the number)
@@ -2004,6 +2006,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     dirty();
     return true;
   };
+  G.passTime = h => advanceClock(Math.max(0, h));
   function advanceClock(h) { save.clock += h; save.gameMin += h * 60; accrue(h * 60); if (save.clock >= 24) newDay(); }
 
   // ------------------------------------------------------------------ rides + look
@@ -3038,6 +3041,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const fresh = !was || rt.t - was.seen > GT.stale || rt.t < was.seen, moves = Math.abs(W.player.speed || 0) > 0.5 || Math.hypot(W.player.vel.x, W.player.vel.z) > 0.5;
     if (was) was.seen = rt.t; if (moves || rt.giverStill == null) rt.giverStill = rt.t;
     let s = !fresh && list.find(q => q.key === was.key);
+    const story = G.life && G.life.next && G.life.next(), lead = story && list.find(q => q.open.includes(story));
+    if (lead) { rt.giver = { key: lead.key, t: rt.t, seen: rt.t }; return { x: lead.x, z: lead.z, label: D.CAST[lead.who].n + ' has a mission', e: '!' }; }   // the last chapter leads you on
     const best = list.reduce((a, b) => (d(b) < d(a) ? b : a));
     if (!s || (best !== s && rt.t - was.t >= GT.swap && rt.t - rt.giverStill >= GT.still && d(best) < d(s) * 0.8)) { s = best; rt.giver = { key: s.key, t: rt.t, seen: rt.t }; }
     return { x: s.x, z: s.z, label: (s.who === 'boss' ? 'Boss' : D.CAST[s.who].n) + ' has a mission', e: '!' };

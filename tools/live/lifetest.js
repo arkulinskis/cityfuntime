@@ -41,14 +41,15 @@ window.__lifeOut = []; window.__lifeDone = false;
     upTo(5, 7); for (let i = 0; i < 20; i++) L.tick(0.5, true); const grey = W.moodSat; upTo(5, 0); for (let i = 0; i < 20; i++) L.tick(0.5, true); ok(grey < 0.85 && W.moodSat > 1, 'loud = greyer (' + grey.toFixed(2) + '), quiet = colour (' + W.moodSat.toFixed(2) + ')');
 
     // ---------- the page turns: end card, colour, next card; then the talk halfway
-    upTo(1, 13); s.life = { n: 1, start: { 1: 1 } }; L.calc(); F.spawnMonster('slime', W.player.pos.x + 8, W.player.pos.z, { event: 900 });
+    upTo(1, 99); s.life = { n: 1, start: { 1: 1 } }; L.calc(); F.spawnMonster('slime', W.player.pos.x + 8, W.player.pos.z, { event: 900 });
     const turn = L.test.turnPage(); for (let i = 0; i < 40 && !card(); i++) await sleep(50);
-    ok(card() && /The first hundred/.test(card().textContent) && document.querySelectorAll('.cft-pyr .done').length === 1, 'stage 1 done: its card, one step of the pyramid lit');
+    ok(card() && /The first two hundred/.test(card().textContent) && document.querySelectorAll('.cft-pyr .done').length === 1, 'stage 1 done: its card, one step of the pyramid lit');
     ok(!F.monsters.filter(m => !m.guard).length, 'and the figments are gone');
     card().querySelector('[data-go]').click(); for (let i = 0; i < 40 && !(card() && /shoes/.test(card().textContent)); i++) await sleep(50);
     ok(card() && /Somewhere to put your shoes/.test(card().textContent) && document.querySelector('.cft-pyr .now b').textContent === ST[1].n, 'then the next need'); if (card()) card().querySelector('[data-go]').click(); await turn;
     ok(s.life.n === 2 && s.life.end[1] && s.life.start[2], 'told once, remembered');
-    upTo(2, 3); L.calc(); const low = L.test.lowBeat(); await sleep(120); ok(!!document.querySelector('.cft-dlg') && /Rosa/.test(document.querySelector('.cft-dlg-name').textContent), 'halfway, somebody notices (Nonna Rosa)');
+    upTo(2, 3); L.calc(); const low = L.test.lowBeat(); await sleep(120); { const g = L.test.guest, p = W.player.pos; ok(!!G.actorOf('rosa', 9) || (g && Math.hypot(g.obj.position.x - p.x, g.obj.position.z - p.z) < 4), 'whoever wants a word is really there'); }
+    ok(!!document.querySelector('.cft-dlg') && /Rosa/.test(document.querySelector('.cft-dlg-name').textContent), 'halfway, somebody notices (Nonna Rosa)');
     for (let i = 0; i < 30 && document.querySelector('.cft-dlg'); i++) { const o = document.querySelector('.cft-dlg [data-k]'); if (o) o.click(); else document.querySelector('.cft-dlg').click(); await sleep(40); } await low; ok(s.life.low[2], 'the talk ends whatever you answer');
     U.phone('camp'); await sleep(120); ok(document.querySelectorAll('.cft-lifepage .cft-pyr > div').length === 5 && /What it takes/.test(document.querySelector('.cft-phone').textContent), 'the phone shows the pyramid and what is left'); await shut();
     sim(12); ok(/🔑/.test(document.querySelector('[data-mcount]').textContent), 'the chip on the map card says where you are (' + document.querySelector('[data-mcount]').textContent + ')');
@@ -59,11 +60,14 @@ window.__lifeOut = []; window.__lifeDone = false;
     G.rt.t += 60 * LI.CALL.mins + 1; ok(Math.abs(L.figMul(true) - n0) < 0.01, 'and then the day goes on');
 
     // ---------- the last night
-    upTo(6, 2); s.life = { n: 6, start: { 6: 1 }, end: { 5: 1 } }; L.calc(); s.m['z-pan'] = { s: 'active', st: 0, b: s.counters.sat_with || 0, p: 0 }; G.track && G.track('z-pan'); sim(3);
+    upTo(6, 2); s.life = { n: 6, start: { 6: 1 }, end: { 5: 1 } }; L.calc(); s.m['z-pan'] = { s: 'active', st: 0, b: s.counters.sat_with || 0, p: 0 }; G.track && G.track('z-pan');
+    s.clock = 14; const dd = s.day; sim(1); for (let i = 0; i < 60 && (s.clock < 20.5 || L.test.talking); i++) { sim(0.5); await sleep(60); }
+    ok(s.clock >= 20.5 && s.day === dd, 'her last mission by day: you help until it gets dark (' + s.clock.toFixed(1) + ')'); ok(L.hush() && !G.allow('chaosEvents') && !L.warm(), 'and nothing silly happens that night'); sim(3);
     const one = L.test.one; ok(!!one && L.figMul(true) === 0, 'the last night: one figment, no others'); ok(!!L.goal(), 'the arrow leads to it');
     if (one) { W.teleport(one.x + 3, one.z); sim(3); const it = G.peek(); ok(it && /Sit down/.test(it.t), 'E: ' + (it && it.t)); const big = one.obj.scale.x, sit = L.test.sitWith();
       for (let i = 0; i < 80 && L.test.talking; i++) { const o = document.querySelector('.cft-dlg [data-k]'); if (o) o.click(); else if (document.querySelector('.cft-dlg')) document.querySelector('.cft-dlg').click(); sim(4); await sleep(40); } await sit; sim(150);
-      ok((s.counters.sat_with || 0) > 0 && one.obj.scale.x < big * 0.3, 'you sat with it, and it got small (' + big.toFixed(1) + ' -> ' + one.obj.scale.x.toFixed(2) + ')'); }
+      ok((s.counters.sat_with || 0) > 0 && one.obj.scale.x < big * 0.3, 'you sat with it, and it got small (' + big.toFixed(1) + ' -> ' + one.obj.scale.x.toFixed(2) + ')');
+      ok(s.day === dd + 1 && s.clock < 8 && !W.cine, 'it is morning, the next day, and you stand up'); }
     await shut(); done(['z-pan']); L.calc(); G.color.apply();
     ok(L.healed() && W.colorIsOff() && L.figMul(true) === 0 && !G.allow('night') && !G.allow('mega') && G.allow('critters'), 'the ending: full colour everywhere, no figments, the squirrels stay');
     ok(says().every(t => LI.HEALED.includes(t)), 'and the street says good morning');
@@ -71,6 +75,10 @@ window.__lifeOut = []; window.__lifeDone = false;
     { const ck = s.clock; s.clock = 21; L.test.smallT = 0; for (let i = 0; i < 12 && !L.test.small; i++) { L.test.smallT = 0; L.tick(0.1, true); } const q = L.test.small; if (q) { W.teleport(q.x + 1.5, q.z); const it = L.interaction(W.player.pos); if (it) it.fn(); ok(it && /Nod/.test(it.t) && c0('nods') > 0, 'some evenings a small one sits near you: you nod, it nods back'); } else ok(false, 'nobody came by in the evening'); s.clock = ck; }
     // a mission that needs figments still gets them, in any stage
     upTo(1, 3); s.m['c1-floor'] = { s: 'active', st: 0, b: 0, p: 0 }; ok(G.allow('night'), 'a mission about figments brings them out');
+
+    // ---------- a new life counts its dollars, an older one gets one card
+    { const pay = id => { upTo(id, 0); return G.payOf({ money: 100 }).money; }; const a = [1, 2, 3, 4].map(pay); ok(a[0] < a[1] && a[1] < a[2] && a[2] <= a[3] && a[0] >= 5, 'missions pay little at first (' + a.join(', ') + ')'); }
+    { upTo(4, 0); s.life = { n: 1, start: { 1: 1 }, low: {}, end: {} }; L.calc(); const tp = L.test.turnPage(); let heads = []; for (let i = 0; i < 160 && L.test.talking; i++) { const c = card(); if (c) { const h = c.textContent.slice(0, 40); if (!heads.includes(h)) heads.push(h); c.querySelector('[data-go]').click(); } await sleep(40); } await tp; ok(heads.length <= 2 && s.life.end[1] && s.life.end[3] && s.life.n === 4, 'three chapters at once: only the newest gets its cards (' + heads.length + ')'); }
 
     // ---------- praise names the deed
     await shut(); delete window.CFT_TEST.campaign; H.deeds.length = 0; const ped = W.life.peds.find(q => !q.ctl); const said = []; const say0 = W.say; W.say = function (o, t) { said.push(t); return say0.apply(this, arguments); };

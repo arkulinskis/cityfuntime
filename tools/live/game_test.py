@@ -631,7 +631,12 @@ _ls = lambda tag: (
     + scene(tag + "5-page", LIFE_PRE + "upTo(4, 9); G.ui.phone('camp');", 0, 900) + scene(tag + "6-page-down", LIFE_PRE + "upTo(4, 9); G.ui.phone('camp'); const b = document.querySelector('[data-pbody]'); b.scrollTop = b.clientHeight * 0.9;", 0, 400)
     + scene(tag + "7-card-start", LIFE_PRE + "upTo(3, 0); L.test.card(ST[2], 'start');", 0, 1500) + scene(tag + "8-card-end", LIFE_PRE + "L.test.card(ST[2], 'end');", 0, 1500)
     + scene(tag + "9-healed", LIFE_PRE + "upTo(6, 99); s.counters.sat_with = 1; L.calc(); spot(); s.clock = 11; for (let i = 0; i < 90; i++) { G.stepSim(4); L.tick(0.13, false); } G.ui.hud.frame(1);", 2, 900))
-LIFESHOTS = _ls("d") + sized(390, 844) + _ls("m")
+_THROUGH = [{"eval": "(() => { let n = 0; const i = setInterval(() => { const w = document.querySelector('.cft-cine-wrap'), d = document.querySelector('.cft-dlg'), k = document.querySelector('.cft-dlg [data-k], .cft-cine-wrap [data-k]'); if (k) k.click(); else if (d) d.click(); else if (w) w.click(); if (++n > 60) clearInterval(i); }, 100); return 'through'; })()"}, {"wait": 6500}]
+_talks = lambda tag: (   # somebody who cares, and the last night (the drawing goes on by itself: 0 steps)
+    scene(tag + "a-low", LIFE_PRE + "window.CFT_TEST.cine = window.CFT_TEST.cineHold = true; const _a = n => Object.fromEntries([1, 2, 3, 4, 5, 6].slice(0, n).map(i => [i, 1])); s.life = { n: 2, start: _a(6), low: _a(6), end: _a(1), wild: {} }; upTo(2, 5); spot(); s.clock = 18; G.stepSim(4); L.test.lowBeat();", 0, 5000) + _THROUGH
+    + scene(tag + "b-one", LIFE_PRE + "if (G.cine) G.cine.skip(); window.CFT_TEST.cine = false; s.clock = 22; upTo(6, 2); const _a = n => Object.fromEntries([1, 2, 3, 4, 5, 6].slice(0, n).map(i => [i, 1])); s.life = { n: 6, start: _a(6), low: _a(6), end: _a(5), wild: {} };  s.m['z-pan'] = { s: 'active', st: 0, b: s.counters.sat_with || 0, p: 0 }; G.track('z-pan'); L.calc(); spot(); s.clock = 22; G.stepSim(4); L.tick(0.1, true); const o = L.test.one; if (o) { W.teleport(o.x + 9, o.z); W.cam.yaw = Math.atan2(o.x - W.player.pos.x, o.z - W.player.pos.z) + Math.PI; W.player.face = W.cam.yaw; }", 4, 900)
+    + scene(tag + "c-sit", LIFE_PRE + "s.clock = 22; upTo(6, 2); const _a = n => Object.fromEntries([1, 2, 3, 4, 5, 6].slice(0, n).map(i => [i, 1])); s.life = { n: 6, start: _a(6), low: _a(6), end: _a(5), wild: {} };  s.m['z-pan'] = { s: 'active', st: 0, b: s.counters.sat_with || 0, p: 0 }; G.track('z-pan'); L.calc(); spot(); s.clock = 22; L.tick(0.1, true); const o = L.test.one; if (o) { W.teleport(o.x + 3, o.z); G.stepSim(3); L.test.sitWith(); }", 0, 4500) + _THROUGH)
+LIFESHOTS = _ls("d") + _talks("d") + sized(390, 844) + _ls("m") + _talks("m")
 
 SUB_ON = "(() => { const s = document.querySelector('[data-csub]'); return s && !s.hidden; })()"
 for _s in SHOTSIZES:
@@ -736,6 +741,8 @@ elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
     if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
         steps += [{"cpu": float(__import__("os").environ["CFT_CPU"])}, {"eval": evalfile}]
+elif "--talkshots" in flags:   # only the two talks of --lifeshots
+    steps = START + _talks("d")
 elif "--lifeshots" in flags:
     steps = START + LIFESHOTS
 elif "--campshots" in flags:
@@ -908,13 +915,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

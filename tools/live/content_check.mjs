@@ -78,7 +78,7 @@ for (const [id, it] of Object.entries(D.ITEMS)) {
   if (it.slot !== 'weapon' || it.type !== 'gear') bad.push(id + ': a weapon must be gear for the weapon slot');
   if (!MESHES.has(it.weapon.mesh)) bad.push(id + ': no 3D shape called ' + it.weapon.mesh);
   if (!(it.weapon.dmg > 0 && it.weapon.reach > 0 && it.weapon.word)) bad.push(id + ': weapon needs dmg, reach, word');
-  if (!Object.values(D.KINDS).some(k => k.sells.includes(id))) bad.push(id + ': no shop sells it');
+  if (!it.gift && !Object.values(D.KINDS).some(k => k.sells.includes(id))) bad.push(id + ': no shop sells it');   // gift: a mission gives it
 }
 // the wardrobe (2026-11-17): every piece of shop gear names a body-part slot, and every slot has something to choose
 const WEAR = new Set((D.WEAR_SLOTS || []).map(x => x.id));

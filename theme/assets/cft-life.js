@@ -16,7 +16,7 @@
    L.on() (off in the opening dream and in tests without CFT_TEST.campaign) · L.stage() · L.stress() · L.healed() · L.allow(id) ->
    true | false | null · L.figMul(night) · L.pick(ids) · L.stageOf(missionId) · L.street() -> a line or null · L.goal() ·
    L.interaction(p) · L.call() (a bad day: once a day somebody helps, LI.CALL) · L.woke() (after sleep) · L.wrecked() · L.summary() · L.chip() · L.toggleLoud() · L.pyramid(stage, done) -> html · L.tick(dt, paused) · L.destroy()
-   State: save.life {n (the stage we last told you about), start/low/end {stage: day}, wild {id: 1}, skip {id: 1} (older lives), loud, call (day of the last call)}. Counters: sat_with, calls, nods. Tests: tools/live/lifetest.js. */
+   State: save.life {n (the stage we last told you about), start/low/end {stage: day}, wild {id: 1}, skip {id: 1} (older lives), loud, call (day of the last call), nap (day of the first night)}. Counters: sat_with, calls, nods. Tests: tools/live/lifetest.js. */
 (function () {
 'use strict';
 
@@ -69,9 +69,13 @@ function attach(G, api) {
   let eased = -1e9;   // a call to somebody helps until then
   const now = () => stress * (eased > G.rt.t ? LI.CALL.to : 1);
   const NICE = id => { const w = LI.WILD[id]; return !!w && w[3] === 'keep'; };
+  // the last three missions are quiet ones: nothing weird, no presents, no events around them
+  L.hush = () => L.on() && (talking || L.last().some(id => save().m[id] && save().m[id].s === 'active'));
+  L.last = () => ST[ST.length - 1].spine;
   L.allow = function (id) {
     if (!L.on()) return null;
     const w = LI.WILD[id]; if (!w) return true;
+    if (!st().loud && L.last().some(q => save().m[q] && save().m[q].s === 'active')) return id === 'critters' || id === 'toys';
     if (healed) return NICE(id) || id === 'events' || !!st().loud;
     if (veteran()) return true;
     if (w[3] === 'keep' && st().wild[id]) return true;
@@ -100,6 +104,8 @@ function attach(G, api) {
     c.shown = out.slice();
     return out.concat(other);
   };
+  // in the last chapter the arrow follows the story, not whoever stands nearest
+  L.next = () => (L.on() && stage === ST.length && !healed ? L.last().find(id => !isDone(id)) : null);
   L.cap = () => (isDone('c1-couch') ? LI.CAP[stage] : LI.CAP[0]);
 
   // ------------------------------------------------------------------ what people say when they pass you
@@ -111,7 +117,7 @@ function attach(G, api) {
     return (lastSaid = t);
   };
   L.loud = () => L.on() && !healed && stress >= 0.42;
-  L.warm = () => L.on() && (healed || stage >= 4);   // people know you by now: selfies, presents, flirts
+  L.warm = () => L.on() && !L.hush() && (healed || stage >= 4);   // people know you by now: selfies, presents, flirts
 
   // ------------------------------------------------------------------ the pyramid (the cards, the phone)
   L.pyramid = function (now, upTo) {
@@ -154,9 +160,10 @@ function attach(G, api) {
           if (G.color) G.color.apply();
           G.addHappy(i === 6 ? 40 : 12); F.heal(9999); if (G.sfx && G.sfx.level) G.sfx.level();
           await new Promise(r => setTimeout(r, window.CFT_TEST ? 30 : 1400));
+          G.log(q.need + ' ✓', q.e);
+          if (i + 1 < stage || (healed && i < ST.length)) { l.low[i] = l.low[i] || s.day; l.start[i + 1] = l.start[i + 1] || s.day; l.n = i + 1; continue; }   // several at once (an older life): only the newest gets its card
           if (!(await turn())) return;
           await card(q, 'end');
-          G.log(q.need + ' ✓', q.e);
         }
         if (!alive) return;
         l.n = i;
@@ -167,11 +174,32 @@ function attach(G, api) {
       G.dirty(true);
     } finally { talking = false; freeT = 0; }
   }
+  // whoever wants a word with you comes up to you (or is there already), and goes again when you walk on
+  let guest = null;
+  function bring(who) {
+    if (guest) { W.scene.remove(guest.obj); guest = null; }
+    const p = P(), near = G.actorOf(who, 9); let at = near && near.position;
+    if (!at) for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) {
+      const a = W.cam.yaw + t, x = p.x - Math.sin(a) * 2, z = p.z - Math.cos(a) * 2;
+      if (!W.clearAt(x, z, 0.5) || W.carAt(x, z, 0.4)) continue;
+      const obj = G.makeCastObj(who); obj.position.set(x, W.standAt(x, z), z); obj.rotation.y = Math.atan2(p.x - x, p.z - z) + Math.PI; W.scene.add(obj);
+      guest = { obj, t: 0 }; at = obj.position; break;
+    }
+    if (at) { W.player.face = Math.atan2(at.x - p.x, at.z - p.z) + Math.PI; W.cam.yaw = W.player.face + 0.55; W.cam.pitch = 0.12; }
+    return !!at;
+  }
+  function guestTick(dt) {
+    if (!guest) return;
+    const g = guest.obj.position, p = P(); if (W.animate) W.animate(guest.obj, 0, dt, null);
+    if (!talking) guest.t += dt;
+    if (Math.hypot(g.x - p.x, g.z - p.z) > 22 || guest.t > 60) { W.scene.remove(guest.obj); guest = null; }
+  }
   // halfway, when it gets loud: somebody who cares notices
   async function lowBeat() {
     const l = st(), q = ST[stage - 1], b = q.low; if (talking || !b) return;
     talking = true; l.low[stage] = save().day; G.dirty();
     try {
+      bring(b.who);
       await U.dialog({ who: b.who, lines: b.lines.slice(), ask: { q: '...', opts: b.a.map(a => ({ t: a[0], reply: a[1], good: true })) } });
       if (alive && G.addHappy) G.addHappy(4);
       if (alive && G.addRel) G.addRel(b.who, 4);
@@ -189,6 +217,7 @@ function attach(G, api) {
       return;
     }
     if (!want) { if (one) { W.scene.remove(one.obj); one = null; } return; }
+    const h0 = save().clock; if (!one && h0 > 5 && h0 < 20.5) { dusk(); return; }
     if (!one) {
       const h = G.homeSpot(), sp = W.randomWalkSpot(h.x, h.z, 35, 90) || W.randomWalkSpot(P().x, P().z, 20, 70); if (!sp) return;
       const obj = W.monster('wisp'); one = { obj, x: sp.x, z: sp.z, s0: 3.4, fade: null, t: 0 };
@@ -197,6 +226,12 @@ function attach(G, api) {
     one.t += dt;
     const p = P(); one.obj.position.set(one.x, W.standAt(one.x, one.z) + 0.2 + Math.sin(one.t * 0.9) * 0.15, one.z);
     one.obj.rotation.y = Math.atan2(one.x - p.x, one.z - p.z);   // it looks at you, and does nothing
+  }
+  // you took her last mission by day: you stay, and help, until it gets dark
+  async function dusk() {
+    if (talking || !free()) return;
+    talking = true;
+    try { await U.fade(() => { G.passTime(21 - save().clock); }, 'You help Rosa with the dough until it gets dark. She sings, a little. You don\'t look at the window once.'); } finally { talking = false; }
   }
   // afterwards: some evenings a small one sits near you. You nod at it, it nods back.
   let small = null, smallT = 20;
@@ -213,16 +248,38 @@ function attach(G, api) {
     smallT = 45; const p = P(), sp = W.randomWalkSpot(p.x, p.z, 12, 30); if (!sp) return;
     const obj = W.monster('wisp'); obj.scale.setScalar(0.42); W.scene.add(obj); small = { obj, x: sp.x, z: sp.z, t: 0, nod: 0 };
   }
+  // money is tight at first, and it should feel like something when it isn't (cft-game payOf, addMoney)
+  L.pay = () => (!L.on() || healed || veteran() ? 1 : LI.PAY[stage] || 1);
   L.goal = () => (one && one.fade == null ? { x: one.x, z: one.z, label: 'It is waiting', e: '🌫️' } : null);
   L.interaction = function (p) {
     if (small && !(small.nod > 0) && small.seen !== save().day && Math.hypot(small.x - p.x, small.z - p.z) < 3.2) return { t: '👋 Nod at it', fn: () => { small.nod = 1.6; small.seen = save().day; W.say(small.obj, '🌫️ ...', 2, true); U.toast('It nods back.'); G.addHappy(3); api.bump('nods'); } };
     if (!one || one.fade != null || Math.hypot(one.x - p.x, one.z - p.z) > 7) return null;
     return { t: '🪑 Sit down next to it', fn: sitWith };
   };
+  // a low camera behind you, a little to the side: you, small, and it, large
+  let shotOn = null;
+  function shot() {
+    const p = P(), f = W.player.face; let best = null;
+    for (const [a, d] of [[0.7, 7.5], [-0.7, 7.5], [1.1, 7], [-1.1, 7], [0.3, 7], [-0.3, 7], [0.7, 4.2], [-0.7, 4.2], [0, 4]]) {
+      const x = p.x + Math.sin(f + a) * d, z = p.z + Math.cos(f + a) * d; let ok = true;
+      for (let k = 1; k <= 6 && ok; k++) { const qx = p.x + (x - p.x) * k / 6, qz = p.z + (z - p.z) * k / 6; ok = W.clearAt(qx, qz, 0.3) && !W.carAt(qx, qz, 0.2); }
+      if (ok) { best = { x, z }; break; }
+    }
+    best = best || { x: p.x + Math.sin(f) * 3, z: p.z + Math.cos(f) * 3 };
+    const y = W.groundAt(p.x, p.z);
+    shotOn = W.cine = { pos: { x: best.x, y: y + 1.9, z: best.z }, look: { x: (p.x + one.x * 2) / 3, y: y + 1.25, z: (p.z + one.z * 2) / 3 }, fov: 58, face: f, pose: 'ground', still: true };
+    U.cineMode(true);
+  }
+  function shotEnd() { if (!shotOn) return; if (W.cine === shotOn) W.cine = null; shotOn = null; U.cineMode(false); }
   async function sitWith() {
     if (talking || !one) return;
     talking = true;
     try {
+      { // on the kerb beside it, and the camera sees you both
+        const p = P(), dx = one.x - p.x, dz = one.z - p.z, d = Math.hypot(dx, dz) || 1, x = one.x - dx / d * 2.6, z = one.z - dz / d * 2.6;
+        if (d > 2.8 && W.clearAt(x, z, 0.5) && !W.carAt(x, z, 0.4)) W.teleport(x, z);
+        W.player.vel.set(0, 0, 0); W.player.face = W.cam.yaw = Math.atan2(dx, dz) + Math.PI; shot();
+      }
       const me = save().name, say = (lines, ask) => U.dialog({ name: me, e: '🙂', lines, ask });
       await say(['It is as tall as the street lamps. It always was.', 'You sit down on the kerb. It waits for you to swing. You don\'t.', 'It waits a little longer.'],
         { q: '...', opts: [{ t: 'You must be tired too.', reply: 'Something in it lets go, like a long breath.', good: true }, { t: 'I\'m not going to fight you.', reply: 'It thinks about that for a very long time.', good: true }, { t: '(Say nothing. Just sit.)', reply: 'A tram goes by. A cat goes by. Nobody has to win.', good: true }] });
@@ -230,21 +287,21 @@ function attach(G, api) {
       one.fade = 0; W.colorWave(one.x, one.z, { max: 400, life: 6 }); if (G.sfx && G.sfx.done) G.sfx.done();
       await new Promise(r => setTimeout(r, window.CFT_TEST ? 30 : 4200));
       if (!alive) return;
+      G.passTime(save().clock > 6.4 ? 30.4 - save().clock : 6.4 - save().clock);
       await say(['It folds down, small, and then smaller. It was never very big. It was only very close.', 'The sky over the roofs is going orange. You didn\'t notice it getting light.']);
-      save().clock = 6.4;
-      api.bump('sat_with'); G.dirty(true);
-    } finally { talking = false; freeT = 0; }
+      shotEnd(); api.bump('sat_with'); G.dirty(true);
+    } finally { talking = false; freeT = 0; shotEnd(); }
   }
 
   // ------------------------------------------------------------------ the HUD chip, the phone
   L.chip = () => { const s = ST[stage - 1]; return healed ? '🌅 The volume, down' : s.e + ' ' + s.n + ' · ' + done + '/' + total + ' · ' + (n => (n < 0.2 ? 'calm' : n < 0.42 ? 'uneasy' : n < 0.7 ? 'loud' : 'very loud'))(now()); };
   L.summary = () => ({ on: L.on(), stage, done, total, stress, healed, loud: !!st().loud, noise: now(), eased: eased > G.rt.t, call: L.canCall() ? L.callWho() : '', S: ST[stage - 1], stages: ST, told: st().end, missions: ST[stage - 1].spine.map(id => ({ id, t: G.MISSION[id].title, done: isDone(id), now: !!save().m[id] && save().m[id].s === 'active' })), wild: D.CAMPAIGN.WILD.filter(w => L.allow(w.id)) });
-  L.toggleLoud = () => { st().loud = !st().loud; if (G.color) G.color.apply(); G.dirty(true); return st().loud; };
+  L.toggleLoud = () => { st().loud = !st().loud; if (!st().loud) for (const m of F.monsters.slice()) if (!m.guard && !m.outpost) F.removeMonster(m); if (G.color) G.color.apply(); G.dirty(true); return st().loud; };
 
   // ------------------------------------------------------------------ the tick
   L.tick = function (dt, paused) {
     if (!alive) return;
-    oneTick(dt); smallTick(dt);
+    oneTick(dt); smallTick(dt); guestTick(dt);
     // the picture: greyer the louder it is, richer than before once it is quiet for good
     const to = !L.on() ? 1 : L.quiet() ? 1.12 : 1.04 - 0.3 * now(); mood += (to - mood) * Math.min(1, dt * 0.5); W.moodSat = mood;
     const v = !L.on() || healed ? 0 : Math.max(0, Math.min(1, (now() - 0.4) * 1.5)), vs = v.toFixed(2); if (vs !== vigS) { vigS = vs; vig.style.opacity = vs; }
@@ -255,7 +312,7 @@ function attach(G, api) {
     const l = st();
     freeT = free() && !fighting() ? freeT + dt : 0;
     if (freeT > 2.5 && (l.n !== stage || !l.start[stage] || (healed && !l.end[6]))) { turnPage(); return; }
-    if (freeT > 5 && !healed && ST[stage - 1].low && !l.low[stage] && l.start[stage] && done / total >= 0.5) { lowBeat(); return; }
+    if (freeT > 5 && !healed && ST[stage - 1].low && !l.low[stage] && l.start[stage] && done / total >= (stage === ST.length ? 0.3 : 0.5) && (stage !== 1 || l.nap || done / total >= 0.75) && !G.wants('sat_with')) { lowBeat(); return; }   // Max tells you about the coat rack after a night on his couch
     // what only you notice
     wreckT -= dt; if (wreckSay > 0 && (wreckSay -= dt) <= 0 && wreckT <= 0) { wreckT = 150; think(LI.WRECKED); }
     thoughtT -= dt; if (thoughtT <= 0) { thoughtT = rnd(80, 160); if (stress >= 0.42 && !fighting() && free()) think(LI.THOUGHTS); }
@@ -281,13 +338,13 @@ function attach(G, api) {
     return true;
   };
   // waking up at home (cft-game sleep)
-  L.woke = () => { if (!L.on() || G.wants('sat_with')) return; const w = LI.WAKE; setTimeout(() => { if (alive) U.feed('🛏️', pick(healed ? w.healed : stress >= 0.42 ? w.loud : w.calm)); }, 900); eased = -1e9; };
+  L.woke = () => { if (!L.on() || G.wants('sat_with')) return; if (stage === 1) st().nap = save().day; const w = LI.WAKE; setTimeout(() => { if (alive) U.feed('🛏️', pick(healed ? w.healed : stress >= 0.42 ? w.loud : w.calm)); }, 900); eased = -1e9; };
 
   const think = list => { const t = pick(list); W.say(W.avatar, '💭 ' + t, 4, true); };
   L.wrecked = () => { if (L.on() && !healed && wreckSay <= 0) wreckSay = 9; };   // cft-wreck: a building came down
   // a new crazy thing is out for the first time: say so once, one at a time
   function news() {
-    const l = st(); if (newsT > G.rt.t || U.isOpen() || G.rt.busy || healed) return;
+    const l = st(); if (newsT > G.rt.t || U.isOpen() || G.rt.busy || healed || L.hush()) return;
     const w = D.CAMPAIGN.WILD.find(q => !l.wild[q.id] && L.allow(q.id)); if (!w) return;
     l.wild[w.id] = 1; G.dirty();
     if (last) { newsT = G.rt.t + 25; U.banner(w.e + ' ' + w.n, w.d, 'level'); }
@@ -303,15 +360,15 @@ function attach(G, api) {
     calc();
     if (l.n == null && (tier > 0 || veteran())) { // where you already are, without replaying the cards; the nice things you met stay
       for (let i = 1; i < stage; i++) { l.start[i] = l.low[i] = l.end[i] = save().day; }
-      l.n = stage; D.CAMPAIGN.WILD.slice(0, Math.min(tier, n)).forEach(w => { l.wild[w.id] = 1; });
+      l.n = stage; l.start[stage] = l.low[stage] = save().day; D.CAMPAIGN.WILD.slice(0, Math.min(tier, n)).forEach(w => { l.wild[w.id] = 1; });
       if (healed) l.end[6] = save().day;
     }
     if (healed && G.color) G.color.apply('snap');   // the colour module started first and did not know yet
     last = true;
   }
 
-  L.test = { st, turnPage, lowBeat, card, sitWith, news, get talking() { return talking; }, get one() { return one; }, get small() { return small; }, set smallT(v) { smallT = v; }, set freeT(v) { freeT = v; } };
-  L.destroy = function () { alive = false; for (const q of [one, small]) if (q) W.scene.remove(q.obj); one = small = null; vig.remove(); W.moodSat = 1; };
+  L.test = { st, turnPage, lowBeat, card, sitWith, news, get talking() { return talking; }, get one() { return one; }, get small() { return small; }, get guest() { return guest; }, bring, set smallT(v) { smallT = v; }, set freeT(v) { freeT = v; } };
+  L.destroy = function () { alive = false; for (const q of [one, small, guest]) if (q) W.scene.remove(q.obj); one = small = guest = null; vig.remove(); W.moodSat = 1; };
   return L;
 }
 

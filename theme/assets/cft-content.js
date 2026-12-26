@@ -467,9 +467,9 @@ M('c1-bread', 1, 'Bread Run', 'rosa', 'bakery', { m: ['c1-rosa'] }, [
 ], [{ do: 'deliver', item: 'bread', to: 'addr', n: 1, text: 'Deliver the bread to {place}' }],
 ['Rosa: She called me already. She said you have nice manners. Here, something for your trouble.'], { money: 25, xp: 50, rel: { rosa: 10 } });
 M('c1-phone', 1, 'Get Connected', 'max', 'home', { m: ['c1-coffee'] }, [
-  "Dude. Is that a flip phone? We need to fix that. A smartphone shows nearby shops on your map and has a radar for goodies.",
+  "Dude. Is that TAPE holding your phone together? We need to fix that. A new one shows nearby shops on your map and has a radar for goodies.",
   'Grab one at a tech shop. About $60. You\'ve been collecting coins, right?',
-], [{ do: 'buy', item: 'phone2', text: 'Buy a smartphone 📱 at a tech shop' }],
+], [{ do: 'buy', item: 'phone2', text: 'Buy a new phone 📱 at a tech shop' }],
 ['Welcome to the 21st century, cuz. Press P (or tap 📱) any time to open your phone.'], { xp: 60, stats: { smarts: 0.5 } });
 M('c1-stretch', 1, 'Stretch Your Legs', 'kim', 'park', { m: ['c1-couch'] }, [
   "You! New face! I'm Coach Kim. You walk like a sleepy penguin. Let's fix that.",
@@ -1068,7 +1068,7 @@ Object.assign(D.ITEMS, {
   w_bubble: { n: 'Bubble blaster', e: '🫧', p: 900, type: 'gear', slot: 'weapon', req: { lvl: 6 }, weapon: { dmg: 3, reach: 18, knock: 4, ranged: 'shot', mesh: 'bubble', word: 'BLOOP!', puff: '🫧' } },
   // more bonkers with very different reach (2026-11-19)
   w_pan: { n: 'Cast-iron frying pan', e: '🍳', p: 70, type: 'gear', slot: 'weapon', weapon: { dmg: 3, reach: 1.8, arc: 110, cd: 0.5, knock: 7, stun: 0.8, mesh: 'pan', word: 'BONNNG!' } },
-  w_rosapan: { n: 'Rosa\'s old frying pan', e: '🍳', p: 40, type: 'gear', slot: 'weapon', weapon: { dmg: 1.5, reach: 1.9, arc: 120, cd: 0.5, knock: 5, stun: 0.6, mesh: 'pan', word: 'BONNNG!' } },   // a gift (c2-groceries); she asks for it back in z-pan
+  w_rosapan: { gift: true, n: 'Rosa\'s old frying pan', e: '🍳', p: 40, type: 'gear', slot: 'weapon', weapon: { dmg: 1.5, reach: 1.9, arc: 120, cd: 0.5, knock: 5, stun: 0.6, mesh: 'pan', word: 'BONNNG!' } },   // a gift (c2-groceries); she asks for it back in z-pan
   w_selfie: { n: 'Selfie stick', e: '🤳', p: 55, type: 'gear', slot: 'weapon', stats: { style: 1 }, weapon: { dmg: 1.3, reach: 4.6, arc: 40, hits: 2, knock: 3, stun: 0.6, mesh: 'selfie', word: 'CLICK!', puff: '✨' } },
   w_rake: { n: 'Garden rake', e: '🍂', p: 85, type: 'gear', slot: 'weapon', weapon: { dmg: 2, reach: 4.0, arc: 150, cd: 0.5, knock: 5, mesh: 'rake', word: 'SCRAAAPE!', puff: '🍂' } },
   w_yoyo: { n: 'Giant yo-yo', e: '🪀', p: 140, type: 'gear', slot: 'weapon', weapon: { dmg: 1.8, reach: 6.2, arc: 24, hits: 1, cd: 0.38, knock: 4, stun: 1.2, mesh: 'yoyo', word: 'YO-YO!' } },
@@ -1782,7 +1782,7 @@ for (const [k, l] of D.FOES.ladder) D.MONSTERS[k].lvl = l;
 // in the shops but can't be bought yet"). [weapon, level] -> D.ITEMS[k].req.lvl (Admin > Balance > Weapons). Shops show a
 // locked one with its level (U.shopPanel), loot and shooters lying around town keep to it too (cft-rpg.js makeGear,
 // cft-aim.js). What you already own stays yours.
-D.ARSENAL = [['w_baguette', 1], ['w_chicken', 1], ['w_pillow', 1], ['w_straw', 1], ['w_noodle', 1], ['w_selfie', 1], ['w_fish', 3], ['w_balloon', 4],
+D.ARSENAL = [['w_baguette', 1], ['w_chicken', 1], ['w_pillow', 1], ['w_straw', 1], ['w_noodle', 1], ['w_selfie', 1], ['w_rosapan', 1], ['w_fish', 3], ['w_balloon', 4],
   ['w_plunger', 5], ['w_pan', 7], ['w_boomerang', 8], ['w_rake', 10], ['w_yoyo', 12], ['w_whoopee', 14], ['w_confetti', 16], ['w_tether', 18],
   ['w_tshirt', 21], ['w_blower', 25], ['w_bubble', 30], ['w_chickenl', 35], ['w_potato', 42], ['w_guitar', 50], ['w_mustard', 60], ['w_gnome', 75]];
 for (const [k, l] of D.ARSENAL) D.ITEMS[k].req = Object.assign({}, D.ITEMS[k].req, { lvl: l });
@@ -2733,11 +2733,11 @@ D.LIFE = {
   STAGES: [
     { id: 1, e: '💵', n: 'Get by', need: 'Some money of your own', peak: 0.55,
       spine: ['c1-couch', 'c1-dodge', 'c1-wheel', 'c1-floor', 'c1-coffee', 'c1-rosa', 'c1-bread', 'c1-library', 'c1-phone', 'c1-sleep', 'c2-flyers', 'c2-priya', 'c2-lemons', 'c2-profit'],
-      start: ['Somebody else\'s couch', 'A bag, an empty wallet, and a couch with somebody else\'s blanket on it. Start with the money. The rest can wait its turn.'],
+      start: ['Somebody else\'s couch', 'A bag, a few dollars, and a couch with somebody else\'s blanket on it. Start with the money. The rest can wait its turn.'],
       calm: ['Oh! You\'re the cousin. On the couch.', 'New here? You get used to the hills.', 'Morning.', 'Is Max still playing that guitar at two in the morning?', 'Need a job? Ask Rosa. Everybody asks Rosa.'],
       tense: ['Are you all right? You were waving your arms.', 'Who were you talking to?', 'Mum, what is that person fighting?', 'Let\'s cross here, sweetie.'],
-      low: { who: 'max', lines: ['Hey. You nodded off. You were fighting my coat rack.', 'I\'m not mad. It\'s an ugly coat rack.', 'Was it a big one?'],
-        a: [['Pretty big, yeah.', 'Okay. ... I couldn\'t see it. But I moved the coat rack, so you\'ve got some room.'], ['It was nothing. Go back to sleep.', 'Sure. The door\'s open, though. In case nothing comes back.']] },
+      low: { who: 'max', lines: ['Hey. You fought my coat rack last night. In your sleep.', 'I\'m not mad. It\'s an ugly coat rack.', 'Was it a big one?'],
+        a: [['Pretty big, yeah.', 'Okay. ... I couldn\'t see it. But I moved the coat rack, so you\'ve got some room.'], ['It was nothing.', 'Sure. The door\'s open, though. In case nothing comes back.']] },
       end: ['The first two hundred', 'It isn\'t much. You count it twice anyway. Nobody gave it to you. You got up, and you went out, and you did the thing, and then you did it again the next day.', 'Max leaves the light on tonight. He says he forgot.'] },
     { id: 2, e: '🔑', n: 'A door that locks', need: 'A home of your own', peak: 0.7,
       spine: ['c2-groceries', 'c2-meatball', 's-static', 's-hold-line', 'c2-room', 'c2-warming'],
@@ -2799,6 +2799,7 @@ D.LIFE = {
     priya: ['Bad day. Understood. The shop is covered until tomorrow. Your only task now is a glass of water. Report back.', 'You texted. That was the plan, and you did the plan. I am proud of you. Water first.'],
     sam: ['I\'m coming. Stay on the phone. I\'m passing the bakery. I\'m passing the bench. I can see you. Look left.', 'A loud day? Okay. Then we\'re quiet today. Come home the long way, along the trees.'],
   },
+  PAY: [1, 0.4, 0.65, 0.9],        // what missions and lucky money pay in stage 1, 2, 3 (then all of it): little at first, so that it means something
   CALL: { mins: 4, to: 0.3 },      // real minutes it helps, and what is left of the noise meanwhile
   FIG: [0.3, 1.5],                 // how many figments: x this when calm ... x this at full stress
   // things only you notice, said to yourself while it is loud
