@@ -98,7 +98,7 @@ Use `python -I tools/where.py --toc theme/assets/cft-ui.js` for exact current ra
 | 449-516 | help + start screen | `U.help`, `U.startScreen` |
 | 517-661 | wardrobe | `FX_LABEL`, `fxChips`, `CHARMS`, `lootOpt`, `charmOpts`, `U.wardrobe`, `U.wardrobeOpen`, `slotBtn`, `wardDraw`, `wardPick`, `spareSheet`, `onWardClick`; `U.lookEditor`; `geocode(q)` (lat,lon text, then Nominatim, then Photon) |
 | 663-787 | HUD | `last` cache + `setText`, `sizeMinimap`, `fmtClock`, `fmtDist`, `U.hud` (`bump`, `frame`), `minimapData`, `drawMinimap`, `toggleZoom` (150 -> 380 -> 70 m), `MAP_SIZES`, `U.mapSize`, `missionList` |
-| 789-863 | input | `onKey` (keydown), `SLOT_KEYS`, `onKeyUp`, `unblock`, `unaim`, right-mouse aim, left-click fire/attack, block button pointer events, HUD button clicks, hotbar pointerdown, touch jump, `pointerlockchange` |
+| 789-863 | input | `onKey` (keydown), `SLOT_KEYS`, `onKeyUp`, `unaim`, right-mouse aim, left-click fire/attack, dodge button, HUD button clicks, hotbar pointerdown, touch jump, `pointerlockchange` |
 | 865-1264 | the phone | `APPS`, `U.phone`, `render`, `U.refreshPhone`, `homeScreen`, `bar`, `VIEWS.*`, `itemLine`, `drawBigMap`, `onPhoneClick`, `swapStickers` |
 | 1266-1354 | places | `U.shopPanel`, `U.bizPanel`, `U.homePanel`, `U.bankPanel`, `U.metroPanel` |
 | 1356-1368 | lifecycle | `U.init`, `U.applySettings`, `U.destroy` |
