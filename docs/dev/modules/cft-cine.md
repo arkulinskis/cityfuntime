@@ -55,6 +55,8 @@ Instance `Cn = G.cine`:
 
 `VoiceQueue(clips)`: `playClip(clip)` -> handle `{a, ok(), ended(), env()}` (stops any previous clip), `play(i)`, `stop()`. `env()` reads the clip's envelope string at `currentTime * 20` and returns 0..1.
 
+`Cn.frame(fig)` -> `stop()` and `Cn.looked`: see "A shot is looked at before it is used".
+
 ## 3. Internal structure (cft-cine.js)
 
 | Lines | Section |
@@ -63,12 +65,20 @@ Instance `Cn = G.cine`:
 | 28-55 | Pure helpers: `C.fnv`, `C.speaker`, `C.key`, `C.paired`, `C.introPlace`, `ORD`, `C.chapterRaw`, `C.chapterSay` |
 | 57-83 | `C.attach`: `REDUCED` (prefers-reduced-motion), `testing`, `enabled`, `voiceOn`, `base()` (media root), `st()` (`save.cine.ch`), `Cn.clip` |
 | 85-128 | `sfx(kind)`: Web Audio one-shots `whoosh`, `swish`, `boom`, `stamp`, `ring` (no files; off when `settings.sound` is off or in tests) |
-| 130-195 | Geometry: `headOf`, `playerHead`, `flat`, `faceYaw`, `fit` (pull camera in front of walls via `W.rayCast`), `groundY`, `makeShot(kind, S, P, side)`, `pickSide(S)` |
+| 130-195 | Geometry: `headOf(fig)` (face centre, size, direction; the model's own head bone), `myHead`, `flat`, `faceYaw`, `fit` (pull camera in front of walls via `W.rayCast`), `groundY`, `makeShot(kind, S, {side, up, turn, near})`; then the shot test: `people`, `covered`, `faceIn`, `goodAt`, `TRIES`, `plan(kind, S, side)` -> shot or null |
 | 197-213 | Overlay: `castInfo(id)`, `buildOverlay()` (`.cft-cine` with `[data-cskip]`, `[data-ccard]`, `[data-ccall]`, `[data-csub]`, `[data-cwho]`, `[data-ctext]`, `[data-cnext]`) |
 | 215-413 | `Cn.play`: setup, input, frame loop + watchdog, chapter card, title card, lines loop, outro stamp, `finally` cleanup |
 | 414-423 | `Cn.skip`, `Cn.chapterFor`, `Cn.destroy` |
 | 425-427 | `COLS` subtitle name colour per cast id, `colorOf` |
 | 431-458 | `VoiceQueue` |
+
+### A shot is looked at before it is used (2026-12-25, toxic round 4)
+
+`plan` tries the asked kind from both sides, higher, further round and closer (`TRIES`), then `close`, `two`, `ots`. `goodAt` first does sums (head between the bars, turned to the lens, walls, cars, people), then looks at a 128 x 72 depth picture of the real street (`W.shotDepth`, high quality only, 10 to 20 ms, at most `D.TUNE.cine.looks` per shot): the face free, the lens free. No good one = the dark card (`dark`, `[data-cdark]`) with the person's face. A running shot is checked again (sums only) every `again` seconds. `Cn.looked` = why shots were refused.
+`stand(o)` before a scene: a roll, jump or swing gets `wait` seconds to end, then `W.settle()`. On a web, a wall, at the wheel or high in the air nothing is moved: `held` = the scene is told on the dark card (`W.cine` stays null) and you go on where you were. Somebody further than `near` m (or `high` m up or down) calls instead. Narrator lines (a barista, a cashier) are told on the card with the place's picture (`storyCard`), except in a villain scene (`kind: 'scene'`), where they are about the two of you.
+`Cn.frame(fig)` -> `stop()`: a tested two-shot beside the card while you choose an answer or do a quiz (cft-game `faceGiver`, cft-story `S.choice`).
+**The old main cause:** a scene stops the world, and `avatar` was only moved in `updatePlayer`: the camera and the speaker used your new place, the drawn you stayed at the old one, mid-roll. `W.settle` and `cineCamera` (`W.cine.still`) now put the figure there; `still` also takes the weapon, shield and board away for the talk.
+Measure: tools/live/cinesweep.js (usage in its first lines).
 
 ### Shot kinds (`makeShot`)
 Each shot = camera `a -> b`, look-at `la -> lb`, fov `fa -> fb`, eased (smoothstep) over the line.
@@ -82,7 +92,7 @@ Each shot = camera `a -> b`, look-at `la -> lb`, fov `fa -> fb`, eased (smoothst
 | `crane` | High above you, rising and turning | Narrator chapter card |
 | `hero` | You from the front | Phone calls, no one to look at |
 
-Line sequences: intro `['close','ots','close','low','ots','two']`, say `['close','ots','close','low']`, outro `['low','close','ots','close','two']` (cycled by line index, ~332). `pickSide` picks one side of the 180-degree line per scene (tries `close` from side 1 then -1 and keeps the unblocked one). On narrow screens (aspect < 1.25) `two` and `low` step back up to 2.4x so both people fit.
+Line sequences: intro `['close','ots','close','low','ots','two']`, say `['close','ots','close','low']`, outro `['low','close','ots','close','two']` (cycled by line index, ~332). The side of the 180-degree line stays the last one that worked (`sc.side`). On narrow screens (aspect < 1.25) `two` and `low` step back up to 2.4x so both people fit.
 
 ## 4. Key state
 
@@ -131,7 +141,7 @@ Because file names change whenever text or voice changes, the year-long Worker c
 
 ## 7. Tunables / data read from CFT_DATA
 
-Data: `D.CAST` (names for speaker matching), `D.CHAPTERS` (`id`, `n`, `e`, `blurb`), `D.KINDS` (intro place words), `D.MISSIONS` (via cft-game; `intro`, `outro`, `steps[].say`, `ch`, `title`). No `D.TUNE` values. Hard-coded timings in `Cn.play`: 28 m speaker range, title card 1.9 s, stamp 1.7 s, 58 ms per character without audio (min 2.2 s), line tail 0.25 s / 380 ms, safety `dur + 4` s, duck level 0.32; shot geometry numbers live in `makeShot`; subtitle colours in `COLS`; voices in `tools/voice_missions.py` `VOICES`.
+Data: `D.CAST` (names for speaker matching), `D.CHAPTERS` (`id`, `n`, `e`, `blurb`), `D.KINDS` (intro place words), `D.MISSIONS` (via cft-game; `intro`, `outro`, `steps[].say`, `ch`, `title`). `D.TUNE.cine` (the shot test). Hard-coded timings in `Cn.play`: title card 1.9 s, stamp 1.7 s, 58 ms per character without audio (min 2.2 s), line tail 0.25 s / 380 ms, safety `dur + 4` s, duck level 0.32; shot geometry numbers live in `makeShot`; subtitle colours in `COLS`; voices in `tools/voice_missions.py` `VOICES`.
 
 ## 7b. The announcer (2026-11-24)
 
@@ -151,7 +161,7 @@ voices are muted (tests). Off: `settings.announcer === false`. Speaker id `annou
 
 ## 9. How to modify safely
 
-- **Character size (2026-11-28):** `makeShot` pulls every shot but `crane` in by `W.CHAR_K` (around the look point; `ots` around your head), `playerHead` is `1.62 * CHAR_K`, and `W.stageBefore` stands you `1.6 * CHAR_K` m from the giver. A new shot kind gets the same pull automatically.
+- **Character size (2026-11-28):** `makeShot` pulls every shot but `crane` in by `W.CHAR_K` (around the look point; `ots` around your head), `myHead` is your real head bone (a giant you: the camera stands further back), and `W.stageBefore` stands you `1.6 * CHAR_K` m from the giver. A new shot kind gets the same pull automatically.
 
 **Add or change a voiced mission line**
 1. Edit the mission in `cft-content.js` (`intro`, `outro`, or a step's `say`). Use `"Name: text"` with a `D.CAST` name to set the speaker; a step `say` without a name is the narrator.

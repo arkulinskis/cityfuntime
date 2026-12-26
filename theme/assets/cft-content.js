@@ -2369,6 +2369,12 @@ D.TUNE = {
     gunDrops: 4, gunDropMin: 60, gunDropMax: 300,   // shooters lying around town (2026-11-21): how many, between these distances
     gunAmmo: 8,                   // ammo inside a shooter you already own
   },
+  cine: {                         // mission scenes (cft-cine.js, toxic round 4): a shot is used only when the speaker's face is really in it
+    wait: 0.35,                   // seconds a roll, jump or swing gets to end before the scene starts
+    near: 12, high: 2.6,          // who is this near (m, and up or down) is in the scene; anybody else calls you
+    seen: 0.5, lens: 0.25,        // the share of the face that must be free; the share of the picture something right before the lens may fill
+    again: 0.5, looks: 5,         // seconds between two looks at a running shot; how many cameras are tried on a real picture before the dark card comes
+  },
   camera: {                       // the follow camera (cft-world.js updateCamera, 2026-12-25): it looks for a place where you see yourself
     enough: 3.4, near: 1.45,      // metres behind you that count as a good view; closer than `near` it rises over your head instead
     swing: 1.1, lift: 0.95,       // the most it goes round you / up by itself (radians), when a wall is in the way

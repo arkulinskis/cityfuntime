@@ -4714,9 +4714,18 @@ float cftWhole() {
       player.pos.set(px, surfaceAt(px, pz), pz); player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.grounded = true;
       player.face = player.heading = Math.atan2(fx - px, fz - pz) + Math.PI;
       fig.rotation.y = Math.atan2(px - fx, pz - fz) + Math.PI;   // and they turn to you
+      W.settle();
       return true;
     }
     return false;
+  };
+  // You stand still, right now (2026-12-25, toxic round 4: "mid-roll", "a headless torso", "they look away from each other"):
+  // rolls, swings and the web end, and the figure goes where you are. A scene stops the world, and with it updatePlayer, the
+  // only place that moved the figure: until then it stayed where and how it was, while the camera looked at your new place.
+  W.settle = function () {
+    if (ride.mode === 'drive') return;
+    player.dodge = null; player.climb = null; W.tether = null; player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.pitch = 0; player.grounded = true; player.sliding = false; player.moveYaw = null;
+    avatar.position.copy(player.pos); avatar.rotation.set(0, player.face, 0); avatar.updateMatrixWorld(true);
   };
   // A random point on a street between minD and maxD from (cx, cz); optional filter(x, z).
   function randomWalkSpot(cx, cz, minD, maxD, filter, rnd) {
@@ -8213,6 +8222,7 @@ float cftWhole() {
   }
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
+    if (cineStand) standUp(false);
     const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K * (W.bigK || 1)), player.pos.z);   // W.bigK: how many times your own size you are (cft-wacky.js)
     if (ride.mode === 'drive') { // look a little up the road; round a loop, stay back and watch the whole thing
       const lp = player.loop, my = player.moveYaw == null ? player.heading : player.moveYaw, ah = lp ? 0 : Math.max(0, Math.min(2.4, player.speed * 0.07));
@@ -8285,6 +8295,31 @@ float cftWhole() {
     if (W.showOff) { avatar.rotation.y = cam.yaw + cam.oy + Math.PI + Math.sin(performance.now() / 1400) * 0.5; avatar.rotation.x = 0; if (body && !ride.kind) W.animate(body, 0, dt); }
     followLight();
   }
+  // What a camera there would see (cft-cine.js tests its shots with it, 2026-12-25): the street drawn once, very small, and how far
+  // away every bit of it is. -> {w, h, cam, at(x, y) = metres from the lens} or null (low quality: no depth picture). The same kind
+  // of target as the real picture (cft-post.js), so no shader is built for it. One takes a few milliseconds: for a cut, not for every frame.
+  let probe = null;
+  W.shotDepth = function (pos, look, fov) {
+    if (!POST || POST.level <= 0 || destroyed) return null;
+    const PW = 128, PH = 72, t0 = performance.now();
+    if (!probe) {
+      const dt = new THREE.DepthTexture(PW, PH); dt.type = THREE.UnsignedIntType;
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { d: { value: dt } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'varying vec2 v; uniform sampler2D d; void main() { float x = texture2D(d, v).r; gl_FragColor = vec4(floor(x * 255.0) / 255.0, fract(x * 255.0), fract(x * 65025.0), 1.0); }' }));
+      q.frustumCulled = false;
+      probe = { rt: new THREE.WebGLRenderTarget(PW, PH, { type: THREE.HalfFloatType, depthTexture: dt }), out: new THREE.WebGLRenderTarget(PW, PH, { depthBuffer: false }), scene: new THREE.Scene(), oc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), cam: new THREE.PerspectiveCamera(), buf: new Uint8Array(PW * PH * 4) };
+      probe.scene.add(q);
+    }
+    const c = probe.cam, B = probe.buf, up = renderer.shadowMap.needsUpdate, see = SEE.cftSeeA.value.w;
+    c.fov = fov; c.aspect = camera.aspect; c.near = camera.near; c.far = 400; c.position.copy(pos); c.lookAt(look); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+    for (const g of modelPeople) if (g.parent && Math.hypot(g.position.x - pos.x, g.position.z - pos.z) < 16) syncModels(0, g);   // also those your own camera doesn't see (they are hidden until the next picture)
+    renderer.shadowMap.needsUpdate = false; SEE.cftSeeA.value.w = 0;
+    try { renderer.setRenderTarget(probe.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(probe.out); renderer.render(probe.scene, probe.oc); renderer.readRenderTargetPixels(probe.out, 0, 0, PW, PH, B); }
+    finally { renderer.setRenderTarget(null); renderer.shadowMap.needsUpdate = up; SEE.cftSeeA.value.w = see; }
+    W.shotMs2 = performance.now() - t0;
+    const n = c.near, f = c.far;
+    return { w: PW, h: PH, cam: c, at: (x, y) => { const i = (y * PW + x) * 4, z = B[i] / 255 + B[i + 1] / 65025 + B[i + 2] / 16581375; return z > 0.99999 ? f : n * f / (f - z * (f - n)); } };
+  };
   // How far up or down you are looking, in radians (+ = up), for ranged weapons without the sight (2026-11-23, the user:
   // "projectiles need to respect the height of where the target is pointing... never up"). The chase camera looks down
   // at your head (default pitch 0.32), so AIM_BIAS makes the default view shoot about level; tilting up to the sky lifts it.
@@ -8296,15 +8331,27 @@ float cftWhole() {
   };
   // Mission cut-scenes (cft-cine.js, 2026-11-20): W.cine = {pos, look, fov, face, pose} places the camera exactly; you are
   // always drawn, turned to `face` (yaw) and posed (`pose`: 'phone' on a call). Set to null and the normal camera returns.
+  // still: a talk (cft-cine.js): you stand on your own two feet with empty hands; board, bike, weapon and shield come back after
+  let cineStand = false;
+  function standUp(on) {
+    cineStand = on;
+    if (weaponMesh) weaponMesh.visible = !on;
+    if (body && body.userData.shield) body.userData.shield.visible = !on;
+    if (!rideMesh || !body || ride.mode === 'drive') return;
+    rideMesh.visible = !on;
+    if (on) { body.position.set(0, 0, 0); body.rotation.y = 0; } else applyRidePose();
+  }
   function cineCamera(dt) {
-    const c = W.cine;
+    const c = W.cine, still = !!c.still && ride.mode !== 'drive';
+    if (still || cineStand) standUp(still);
+    if (still) { avatar.position.copy(player.pos); avatar.rotation.set(0, c.face != null ? c.face : player.face, 0); for (const b of bubbles) b.t = Math.min(b.t, 0); }   // no speech bubbles in the shot
     camera.position.set(c.pos.x, Math.max(groundAt(c.pos.x, c.pos.z) + 0.3, c.pos.y), c.pos.z);
     camera.lookAt(c.look.x, c.look.y, c.look.z);
     cam.pun0 = cam.punch = 0;
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     avatar.visible = true;
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
-    if (body && !ride.kind) W.animate(body, 0, dt, c.pose || null);
+    if (body && (still || !ride.kind)) W.animate(body, 0, dt, c.pose || null);
     cam.cur = cam.dist;   // the normal camera comes back at full distance
     SEE.cftSeeA.value.w = 0;
     followLight();

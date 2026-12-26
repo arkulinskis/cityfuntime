@@ -206,74 +206,159 @@ C.attach = function (G) {
   }
 
   // ------------------------------------------------------------------ geometry
-  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), UP = y => V3(0, y, 0);
+  const ME = () => W.myBody && W.myBody();
+  // Where a face is, how big, which way it looks: {p, k (size: 1 = a tall adult), r (metres), f (flat direction) or null}
+  const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _b = new THREE.Box3();
   function headOf(fig) {
-    const v = V3(0, 0, 0), h = fig.userData && fig.userData.head;
-    if (h) { h.getWorldPosition(v); v.y += 0.12 * (fig.scale.y || 1); } else { fig.getWorldPosition(v); v.y += 1.5; }
-    return v;
+    const u = fig.userData || {}, bone = (u.model && u.model.bones && u.model.bones.Head) || u.head, p = V3(0, 0, 0);
+    if (u.kind === 'person' && bone) {
+      fig.updateWorldMatrix(true, false); bone.getWorldPosition(p); const k = fig.getWorldScale(_s).y; p.y += 0.1 * k;
+      const f = V3(0, 0, -1).applyQuaternion(fig.getWorldQuaternion(_q)); f.y = 0; f.normalize();
+      return { p, k, r: 0.11 * k, f };
+    }
+    _b.setFromObject(fig); if (_b.isEmpty()) { fig.getWorldPosition(p); p.y += 1; return { p, k: 0.77, r: 0.1, f: null }; }   // a goose, a snail: the upper part of it
+    _b.getCenter(p); const h = _b.max.y - _b.min.y; p.y = _b.min.y + h * 0.68;
+    return { p, k: Math.max(0.4, h / 1.75), r: Math.min(0.3, h * 0.1), f: null };
   }
-  function playerHead() { const p = W.player.pos; return V3(p.x, p.y + 1.62 * (W.CHAR_K || 1), p.z); }
+  function myHead() { const b = ME(), P = W.player.pos; if (b) return headOf(b); const k = W.CHAR_K || 1; return { p: V3(P.x, P.y + 1.62 * k, P.z), k, r: 0.11 * k, f: null }; }
   const flat = v => { v.y = 0; const l = Math.hypot(v.x, v.z) || 1; v.x /= l; v.z /= l; return v; };
   const faceYaw = (from, to) => Math.atan2(to.x - from.x, to.z - from.z) + Math.PI;   // a figure faces along its -z
   // pull the camera in front of a wall that stands between it and what it looks at
   function fit(look, cam) {
-    if (!W.rayCast) return { p: cam, hit: false };
+    if (!W.rayCast) return cam;
     const d = cam.clone().sub(look), len = d.length();
-    if (len < 0.3) return { p: cam, hit: false };
+    if (len < 0.3) return cam;
     d.divideScalar(len);
     const h = W.rayCast(look.x, look.y, look.z, d.x, d.y, d.z, len, 0.3);
-    if (!h) return { p: cam, hit: false };
-    return { p: look.clone().addScaledVector(d, Math.max(0.6, h.d - 0.35)), hit: true };
+    return h ? look.clone().addScaledVector(d, Math.max(0.3, h.d - 0.35)) : cam;
   }
   function groundY(v) { const g = W.surfaceAt ? W.surfaceAt(v.x, v.z) : W.groundAt(v.x, v.z); if (v.y < g + 0.3) v.y = g + 0.3; return v; }
+  const aspectNow = () => (W.renderer && W.renderer.domElement.clientWidth / Math.max(1, W.renderer.domElement.clientHeight)) || (innerWidth / innerHeight);
 
-  // A shot = camera from a -> b and look-at from la -> lb over the line, fov fa -> fb.
-  function makeShot(kind, S, P, side) {
-    const sp = S.fig ? headOf(S.fig) : null, ph = playerHead(), up = y => V3(0, y, 0);
-    const toS = sp ? flat(sp.clone().sub(ph)) : flat(V3(Math.sin(W.player.face || 0), 0, Math.cos(W.player.face || 0)));
+  // A shot = camera from a -> b and look-at from la -> lb over the line, fov fa -> fb. v = {side, up, turn, near}: the same shot from
+  // the other side, higher, further round, closer.
+  function makeShot(kind, S, v) {
+    const H = S.fig ? headOf(S.fig) : null, sp = H && H.p, me = myHead(), ph = me.p, side = v.side || 1, up = UP;
+    const yaw0 = W.cine && W.cine.still && W.cine.face != null ? W.cine.face : W.player.face || 0;
+    const toS = sp ? flat(sp.clone().sub(ph)) : V3(Math.sin(yaw0), 0, Math.cos(yaw0));
     const right = V3(-toS.z, 0, toS.x).multiplyScalar(side);   // the side of the line we stay on (the 180-degree rule)
     let s;
     if (kind === 'two' && sp) {
       const M = sp.clone().lerp(ph, 0.5); M.y -= 0.15;
-      s = { a: M.clone().addScaledVector(right, 4.8).add(up(1.1)).addScaledVector(toS, -0.8), b: M.clone().addScaledVector(right, 3.7).add(up(0.55)).addScaledVector(toS, -0.4), la: M, lb: M.clone(), fa: 50, fb: 44 };
+      s = { a: M.clone().addScaledVector(right, 4.4).add(up(1.1)).addScaledVector(toS, -0.8), b: M.clone().addScaledVector(right, 3.5).add(up(0.55)).addScaledVector(toS, -0.4), la: M, lb: M.clone(), fa: 50, fb: 44 };
     } else if (kind === 'close' && sp) {   // the speaker, from just past your shoulder
       const F = toS.clone().negate();
-      s = { a: sp.clone().addScaledVector(F, 1.55).addScaledVector(right, 0.5).add(up(-0.05)), b: sp.clone().addScaledVector(F, 1.2).addScaledVector(right, 0.38).add(up(-0.02)), la: sp.clone().add(up(-0.06)), lb: sp.clone().add(up(-0.04)), fa: 36, fb: 32 };
+      s = { a: sp.clone().addScaledVector(F, 1.55).addScaledVector(right, 0.62).add(up(-0.05)), b: sp.clone().addScaledVector(F, 1.3).addScaledVector(right, 0.5).add(up(-0.02)), la: sp.clone().add(up(-0.06)), lb: sp.clone().add(up(-0.04)), fa: 36, fb: 32 };
     } else if (kind === 'ots' && sp) {     // past your shoulder at the speaker (well to the side: you stand close, and your hair would hide them)
       s = { a: ph.clone().addScaledVector(toS, -0.62).addScaledVector(right, 1.12).add(up(0.12)), b: ph.clone().addScaledVector(toS, -0.5).addScaledVector(right, 0.95).add(up(0.08)), la: sp.clone().add(up(-0.1)), lb: sp.clone().add(up(-0.08)), fa: 44, fb: 41 };
-    } else if (kind === 'low' && sp) {     // a low hero angle on both of you
+    } else if (kind === 'low' && sp) {     // a low hero angle on both of you (from the side: from behind you, your back hid the speaker)
       const M = sp.clone().lerp(ph, 0.5), F = toS.clone().negate();
-      const a = sp.clone().addScaledVector(F, 2.6).addScaledVector(right, 1.6); a.y = M.y - 1.25;
-      const b = sp.clone().addScaledVector(F, 2.2).addScaledVector(right, 1.1); b.y = M.y - 1.15;
-      s = { a, b, la: M.clone().add(up(0.15)), lb: M.clone().add(up(0.25)), fa: 54, fb: 50 };
+      const a = M.clone().addScaledVector(F, 0.9).addScaledVector(right, 3); a.y = M.y - 1.15;
+      const b = M.clone().addScaledVector(F, 0.7).addScaledVector(right, 2.5); b.y = M.y - 1.05;
+      s = { a, b, la: M.clone().add(up(0.05)), lb: M.clone().add(up(0.1)), fa: 50, fb: 47 };
     } else if (kind === 'crane') {         // the chapter card: high above you, rising and turning
       const yaw = (W.player.face || 0) + 0.6 * side;
       s = { a: ph.clone().add(V3(Math.sin(yaw) * 11, 5.5, Math.cos(yaw) * 11)), b: ph.clone().add(V3(Math.sin(yaw + 0.5 * side) * 13, 11, Math.cos(yaw + 0.5 * side) * 13)), la: ph.clone().add(up(-0.6)), lb: ph.clone().add(up(-1)), fa: 55, fb: 50, wide: true };
     } else {                               // 'hero': you, from the front (phone calls, or nobody to look at)
-      const F = sp ? toS : flat(V3(-Math.sin(W.player.face || 0), 0, -Math.cos(W.player.face || 0)));
-      const r2 = V3(-F.z, 0, F.x).multiplyScalar(side);
-      s = { a: ph.clone().addScaledVector(F, 2.1).addScaledVector(r2, 0.9).add(up(-0.05)), b: ph.clone().addScaledVector(F, 1.6).addScaledVector(r2, 0.6).add(up(0)), la: ph.clone().add(up(-0.1)), lb: ph.clone().add(up(-0.06)), fa: 40, fb: 36 };
+      const F = sp ? toS : V3(-Math.sin(yaw0), 0, -Math.cos(yaw0)), r2 = V3(-F.z, 0, F.x).multiplyScalar(side);
+      kind = 'hero';
+      s = { a: ph.clone().addScaledVector(F, 2.5).addScaledVector(r2, 0.9).add(up(-0.05)), b: ph.clone().addScaledVector(F, 2).addScaledVector(r2, 0.6).add(up(0)), la: ph.clone().add(up(-0.14)), lb: ph.clone().add(up(-0.1)), fa: 40, fb: 36 };
     }
     s.kind = kind;
     // characters are drawn at W.CHAR_K (2026-11-28): the camera comes in by the same factor so faces fill the shot as before
-    // (around what it looks at; over-the-shoulder around your head, so your shoulder stays in the frame)
-    const ck = W.CHAR_K || 1;
-    if (ck !== 1 && kind !== 'crane') for (const [k, l] of [['a', 'la'], ['b', 'lb']]) { const o = kind === 'ots' ? ph : s[l]; s[k] = o.clone().add(s[k].clone().sub(o).multiplyScalar(ck)); }
+    // (around what it looks at; over-the-shoulder around your head, so your shoulder stays in the frame). Somebody bigger: further back.
+    const ck = Math.max(W.CHAR_K || 1, kind === 'hero' || kind === 'crane' ? me.k : Math.max(me.k * (kind === 'close' ? 0 : 1), H ? H.k : 0));
+    if (kind !== 'crane') for (const [k, l] of [['a', 'la'], ['b', 'lb']]) { const o = kind === 'ots' ? ph : s[l]; s[k] = o.clone().add(s[k].clone().sub(o).multiplyScalar(ck * (v.near || 1))); }
     // a tall phone screen sees less from side to side: wide shots step back so both people stay in the frame
-    const aspect = (W.renderer && W.renderer.domElement.clientWidth / Math.max(1, W.renderer.domElement.clientHeight)) || (innerWidth / innerHeight);
+    const aspect = aspectNow();
     if ((kind === 'two' || kind === 'low') && aspect < 1.25) {
       const k = Math.min(2.4, 1.25 / Math.max(0.4, aspect));
       s.a = s.la.clone().add(s.a.clone().sub(s.la).multiplyScalar(k));
       s.b = s.lb.clone().add(s.b.clone().sub(s.lb).multiplyScalar(k));
     }
-    for (const k of ['a', 'b']) { const f = fit(k === 'a' ? s.la : s.lb, s[k]); s[k] = groundY(f.p); s.blocked = s.blocked || f.hit; }
+    for (const [k, l] of [['a', 'la'], ['b', 'lb']]) {
+      const d = s[k].clone().sub(s[l]);
+      if (v.turn) { const c = Math.cos(v.turn * side), n = Math.sin(v.turn * side), x = d.x; d.x = x * c + d.z * n; d.z = -x * n + d.z * c; }
+      if (v.up) d.y += v.up * Math.hypot(d.x, d.z);
+      s[k] = groundY(fit(s[l], s[l].clone().add(d)));
+    }
     return s;
   }
-  // pick the side with a clear view of the speaker (tried once per scene)
-  function pickSide(S) {
-    if (!S.fig) return 1;
-    for (const side of [1, -1]) { const s = makeShot('close', S, null, side); if (!s.blocked) return side; }
-    return 1;
+
+  // ------------------------------------------------------------------ is it a good picture? (2026-12-25, toxic round 4: "cutscenes shot
+  // by a drunk pigeon"). No shot is used before it was looked at: whose face it is about must be in the picture, between the black
+  // bars, turned to us, big enough, with nothing in front of it, and nothing may fill the lens. First by sums (walls, cars, people),
+  // then on a very small picture of the real street (W.shotDepth), which also sees trees, signs, hair and whatever you carry.
+  const TC = Object.assign({ wait: 0.35, near: 12, high: 2.6, seen: 0.5, lens: 0.25, again: 0.5, looks: 5 }, D.TUNE.cine), pcam = new THREE.PerspectiveCamera();
+  function people() {   // everybody whose body could be in the way
+    const out = [], P = W.player.pos, add = o => { if (o && o.visible !== false && o.position && Math.hypot(o.position.x - P.x, o.position.z - P.z) < 12 && !out.includes(o)) out.push(o); };
+    for (const p of (W.peds && W.peds()) || []) add(p.obj);
+    for (const a of G.rt.actors.values()) add(a.obj);
+    for (const f of G.rt.followers || []) add(f.obj);
+    if (scene) scene.figs.forEach(add);
+    return out;
+  }
+  function covered(cam, h, own, list) {   // something solid between the lens and a face
+    const d = h.p.clone().sub(cam), len = d.length(); if (len < 0.2) return true; d.divideScalar(len);
+    if (W.rayCast && W.rayCast(h.p.x, h.p.y, h.p.z, -d.x, -d.y, -d.z, len, 0.1)) return true;
+    for (let t = 0.1; t < len - 0.15; t += 0.12) {
+      const x = cam.x + d.x * t, y = cam.y + d.y * t, z = cam.z + d.z * t;
+      if (y < W.groundAt(x, z) + 1.55 && ((W.carAt && W.carAt(x, z, 0.12)) || (W.trafficAt && W.trafficAt(x, z, 0.12)))) return true;
+      for (const o of list) { if (o === own) continue; const up = y - o.position.y, k = o.userData.kk || W.CHAR_K || 1, r = up < 1.38 * k ? 0.25 * k : up < 1.95 * k ? 0.2 * k : 0; if (r && up > -0.1 && Math.hypot(x - o.position.x, z - o.position.z) < r) return true; }
+    }
+    return false;
+  }
+  function faceIn(cam, h, wide) {   // the whole head in the picture, between the bars, and not from behind
+    const p = h.p.clone().project(cam), d = h.p.distanceTo(cam.position), ry = h.r / (Math.tan(cam.fov * Math.PI / 360) * d), rx = ry / cam.aspect;
+    const bar = 2 * Math.min(0.17, (scene && scene.bar) || 0.12);
+    if (p.z > 1 || Math.abs(p.x) > 0.97 - rx * 1.5 || p.y + ry * 1.7 > 1 - bar || p.y - ry * 1.3 < -1 + bar || (!wide && ry < 0.025)) return null;
+    if (h.f && !wide) { const c = flat(cam.position.clone().sub(h.p)); if (h.f.x * c.x + h.f.z * c.z < 0.02) return null; }
+    return { p, d, rx, ry };
+  }
+  // S = whose shot, need = the faces that must be seen
+  let why = '';
+  function goodAt(pos, look, fov, kind, need, list, deep) {
+    pcam.fov = fov; pcam.aspect = aspectNow(); pcam.near = 0.1; pcam.far = 400; pcam.position.copy(pos); pcam.lookAt(look); pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(true);
+    const wide = kind === 'crane', at = [];
+    for (const [h, own] of need) { const q = faceIn(pcam, h, wide); why = q ? 'covered' : 'frame'; if (!q || covered(pos, h, own, list)) return false; at.push([h, q]); }
+    if (!wide) for (const o of list) { const k = W.CHAR_K || 1, up = pos.y - o.position.y; if (up > -0.2 && up < 2 * k && Math.hypot(pos.x - o.position.x, pos.z - o.position.z) < 0.45 * k) { why = 'body'; return false; } }
+    const m = deep && W.shotDepth ? W.shotDepth(pos, look, fov) : null; if (!m) return true;
+    scene && (scene.looks = (scene.looks || 0) + 1);
+    for (const [h, q] of at) {
+      let n = 0, ok = 0;
+      for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { if (x * x + y * y > 10) continue; n++; const px = Math.floor((q.p.x + q.rx * x / 3 + 1) / 2 * m.w), py = Math.floor((q.p.y + q.ry * y / 3 + 1) / 2 * m.h), z = m.at(px, py); if (z > q.d - 0.35 * h.k - 0.05 && (wide || !h.f || z < q.d + 0.4 * h.k)) ok++; }
+      if (ok < n * TC.seen) { why = 'seen ' + (ok / n).toFixed(2); return false; }
+    }
+    const lim = Math.min(0.75, at[0][1].d * 0.6), y0 = Math.floor(m.h * 0.12); let n = 0, full = 0;
+    for (let y = y0; y < m.h - y0; y += 3) for (let x = 0; x < m.w; x += 3) { n++; if (m.at(x, y) < lim) full++; }
+    why = 'lens ' + (full / n).toFixed(2);
+    return full < n * TC.lens;
+  }
+  const TRIES = [[1], [-1], [1, 0.3], [-1, 0.3], [1, 0, 0.45], [-1, 0, 0.45], [1, 0.1, 0, 0.75], [-1, 0.1, 0, 0.75], [1, 0.55], [-1, 0.55], [1, 0.35, -0.4], [-1, 0.35, -0.4]];
+  // the shot asked for, or the nearest thing to it that shows the face: the other side, higher, closer, then a calmer kind; null = no good one
+  function plan(kind, S, side, only) {
+    const me = ME(), mine = myHead(), H = S.fig ? headOf(S.fig) : null, list = people(); let looks = 0;
+    if (S.fig) { if (!list.includes(S.fig)) list.push(S.fig); S.fig.userData.kk = H.k; }
+    if (me) { me.userData.kk = mine.k; list.push({ position: W.player.pos, userData: { kk: mine.k }, me: true }); }
+    const own = list[list.length - 1];
+    const log = Cn.looked = [];   // what was tried and why not (tests, the sweep)
+    const kinds = only || !S.fig ? [kind] : [kind].concat(['close', 'two', 'ots'].filter(k => k !== kind));
+    for (const k of kinds) {
+      const need = !S.fig || k === 'crane' ? [[mine, own]] : k === 'two' ? [[H, S.fig], [mine, own]] : [[H, S.fig]];
+      if (k === 'two') { mine.f = null; if (Math.abs(mine.p.y - H.p.y) > 1.2) continue; }   // a profile will do
+      let bad = 0;
+      for (const [sd, up, turn, near] of TRIES) {
+        if (looks >= TC.looks || bad > 1) break;   // twice no good on the real picture: another kind of shot
+        const s = makeShot(k, S, { side: sd * side, up, turn, near });
+        if (!goodAt(s.a, s.la, s.fa, k, need, list, false) || !goodAt(s.b, s.lb, s.fb, k, need, list, false)) { log.push(k + ':' + why); continue; }
+        looks++;
+        if (!goodAt(s.a, s.la, s.fa, k, need, list, true)) { bad++; log.push(k + ':real ' + why); continue; }
+        s.side = sd * side; s.need = S.fig ? [S.fig] : [];
+        return s;
+      }
+    }
+    return null;
   }
 
   // ------------------------------------------------------------------ the overlay
@@ -286,6 +371,7 @@ C.attach = function (G) {
   function buildOverlay() {
     const ov = U.overlay(
       '<div class="cft-cine" data-cine-root>' +
+        '<div class="cft-cine-dark" data-cdark hidden><div class="cft-cine-pic"><b data-cpic></b><span data-cpicn></span></div></div>' +
         '<div class="cft-cine-bar top"><button type="button" class="cft-cine-skip" data-cskip aria-label="Skip the scene">Skip <kbd>Esc</kbd></button></div>' +
         '<div class="cft-cine-card" data-ccard hidden></div>' +
         '<div class="cft-cine-call" data-ccall hidden><div class="cft-cine-ring"><i></i><i></i><i></i><b data-ccface></b></div><div><small>📞 On the phone</small><strong data-ccname></strong></div></div>' +
@@ -295,11 +381,11 @@ C.attach = function (G) {
   }
 
   // ------------------------------------------------------------------ playing a scene
-  // o: {who, raw: [content lines], ctx (G.text tokens), vplace (the voice's {place}), kind, m, actor (the giver's figure)}
+  // o: {first (the first line's shot), who, raw: [content lines], ctx (G.text tokens), vplace (the voice's {place}), kind, m, actor (the giver's figure)}
   Cn.play = async function (o) {
     const lines = (o.raw || []).filter(Boolean);
     if (!lines.length && !o.chapter) return true;
-    if (scene && enabled()) { const old = scene; Cn.skip(); await old.ended; }   // one scene at a time: the old one wraps up first
+    while (scene && enabled()) { const old = scene; Cn.skip(); await old.ended; }   // one scene at a time: the old one wraps up first
     if (!enabled() || scene || !W || !alive) {
       // the old dialogue box (tests, "Cinematic scenes" off), still voiced when there is a clip
       const vo = !testing() && voiceOn() ? new VoiceQueue(lines.map(raw => { const sp = C.speaker(raw, o.who, D, o.kind); return Cn.clip(sp.id, raw, o.vplace); })) : null;
@@ -308,6 +394,7 @@ C.attach = function (G) {
     const sc = scene = { o, lines, i: -1, skipAll: false, next: null, t: 0, side: 1, figs: new Set(), done: false };
     sc.ended = new Promise(r => { sc.endRes = r; });
     Cn.playing = true;
+    const held = await stand(o);   // a roll or a jump ends first (at most TC.wait); a web pull, a climb or a drive goes on afterwards
     const ov = sc.ov = buildOverlay(), el = ov.el;
     const $ = s => el.querySelector(s);
     const root = $('[data-cine-root]'), card = $('[data-ccard]'), call = $('[data-ccall]'), sub = $('[data-csub]'), who = $('[data-cwho]'), tx = $('[data-ctext]');
@@ -316,13 +403,14 @@ C.attach = function (G) {
     sfx('whoosh');
     setTimeout(() => root.classList.add('in'), 20);
     // the people in the scene
-    const main = { id: o.who, fig: o.actor || (G.actorOf ? G.actorOf(o.who) : null) };
-    if (main.fig && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) > 28) main.fig = null;
+    const main = { id: o.who, fig: held ? null : o.actor || (G.actorOf ? G.actorOf(o.who) : null) };
+    if (main.fig && !close(main.fig)) main.fig = null;   // too far off to talk to: a call
     // face to face: you step to a set spot right in front of them, half a person apart (W.TALK_GAP) (2026-11-24, the user: the main character stood
     // "weirdly placed", wherever E was pressed: beside them, too close or metres away)
-    if (main.fig && W.stageBefore && Math.hypot(main.fig.position.x - W.player.pos.x, main.fig.position.z - W.player.pos.z) < 12) W.stageBefore(main.fig);
-    sc.side = REDUCED ? 1 : pickSide(main);
-    const figOf = id => (id === o.who ? main.fig : (G.actorOf ? G.actorOf(id, 28) : null));
+    if (main.fig && W.stageBefore && !W.stageBefore(main.fig)) turnTo(main.fig);
+    sc.side = 1;
+    if (main.fig) sc.figs.add(main.fig);
+    const figOf = id => (id === o.who ? main.fig : held || !G.actorOf ? null : (f => (f && close(f) ? f : null))(G.actorOf(id, TC.near)));
     // input: next line / skip all
     const next = () => { if (sc.next) sc.next(); };
     const skipAll = () => { sc.skipAll = true; next(); };
@@ -345,15 +433,19 @@ C.attach = function (G) {
       if (shot) {
         const k = REDUCED ? 0 : Math.min(1, shotT / shotDur), e = k * k * (3 - 2 * k);
         const pos = shot.a.clone().lerp(shot.b, e), look = shot.la.clone().lerp(shot.lb, e);
-        const tgt = speaker && speaker.fig ? speaker.fig.position : main.fig ? main.fig.position : null;
-        // you face whoever talks; on a call (no one here) you turn towards the camera, a little past it
-        const face = tgt && pose !== 'phone' ? faceYaw(W.player.pos, tgt) : shot.kind === 'hero' ? faceYaw(W.player.pos, shot.b) + 0.35 * sc.side : null;
-        W.cine = { pos, look, fov: shot.fa + (shot.fb - shot.fa) * e, face, pose };
-      }
+        const fov = shot.fa + (shot.fb - shot.fa) * e;
+        W.cine = { pos, look, fov, face: faceNow(), pose, still: true };
+        if (!sc.dark && shot.need && (sc.lookT = (sc.lookT || 0) + dt) > TC.again) {   // somebody walked, or a car drove, into the picture: another shot
+          sc.lookT = 0;
+          if (goodAt(pos, look, fov, 'crane', shot.need.length ? shot.need.map(f => [headOf(f), f]) : [[myHead(), null]], people(), false)) sc.lost = 0;
+          else if (++sc.lost > 1) { sc.lost = 0; const s2 = plan(shot.need.length ? 'close' : 'hero', { fig: shot.need[0] || null }, shot.side || 1); if (s2) { shot = s2; shotT = 0; } }
+        }
+      } else if (held) W.cine = null;
       const env = envFn();
       for (const f of sc.figs) {
         const talking = speaker && f === speaker.fig;
         f.userData.talk = talking ? env : 0;
+        f.rotation.y = faceYaw(f.position, W.player.pos);   // everybody in the scene looks at you
         W.animate(f, 0, dt, f.userData.cheerT > 0 ? 'cheer' : 'talk');
         if (f.userData.cheerT > 0) f.userData.cheerT -= dt;
         if (W.mouth) W.mouth(f, talking ? env : 0);
@@ -368,10 +460,29 @@ C.attach = function (G) {
         sc.shown = Math.max(sc.shown, n);
       }
     };
-    const addFig = f => { if (f && !sc.figs.has(f)) { sc.figs.add(f); f.userData.cine = true; } };
+    const addFig = f => { if (f && !f.userData.cine) { sc.figs.add(f); f.userData.cine = true; f.rotation.y = faceYaw(f.position, W.player.pos); f.updateMatrixWorld(true); } };
     if (main.fig) addFig(main.fig);
     raf = requestAnimationFrame(loop);
-    const setShot = (kind, S, dur) => { shot = makeShot(kind, S, null, sc.side); shotT = 0; shotDur = dur; };
+    const faceNow = () => { const tgt = speaker && speaker.fig ? speaker.fig.position : main.fig ? main.fig.position : null; return tgt && pose !== 'phone' ? faceYaw(W.player.pos, tgt) : sc.yaw != null ? sc.yaw : W.player.face || 0; };   // you face whoever talks
+    const darkEl = $('[data-cdark]');
+    // the dark card: a face or a little picture instead of a shot of something else
+    const dark = q => { sc.dark = !!q; root.classList.toggle('dark', !!q); darkEl.hidden = !q; if (q) { $('[data-cpic]').innerHTML = q.face; $('[data-cpicn]').textContent = q.n || ''; darkEl.querySelector('.cft-cine-pic').classList.toggle('call', !!q.call); } };
+    const faceCard = (ci, isCall) => ({ face: G.face(ci.key, ci.e), n: isCall ? '📞 ' + ci.n : ci.n, call: isCall });
+    // picks and sets a shot that was looked at first; without a good one: the card q
+    const setShot = (kind, S, dur, q) => {
+      let s = held ? null : plan(kind, S, sc.side);
+      if (!s && !held && kind === 'hero' && W.cine && W.cine.still) {   // your nose to a wall: turn round for the call
+        const f0 = W.cine.face == null ? W.player.face || 0 : W.cine.face;
+        for (const q of [Math.PI, Math.PI / 2, -Math.PI / 2]) { W.cine.face = W.avatar.rotation.y = f0 + q; W.avatar.updateMatrixWorld(true); s = plan(kind, S, sc.side); if (s) { sc.yaw = f0 + q; break; } }
+      }
+      shotT = 0; shotDur = dur; sc.lost = sc.lookT = 0;
+      if (s) { shot = s; sc.side = s.side; dark(null); } else dark(q || { face: '🎬' });
+      return !!s;
+    };
+    // the first picture: names, marks and beams leave the street before the first shot is looked at
+    if (!held) { const c = W.camera.position.clone(), d = W.camera.getWorldDirection(V3(0, 0, 0)).add(c); W.cine = { pos: c, look: d, fov: W.camera.fov, face: faceNow(), pose: null, still: true }; }
+    await new Promise(r => { const tm = setTimeout(r, 90); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(); })); });
+    sc.bar = root.querySelector('.cft-cine-bar.bot').offsetHeight / Math.max(1, innerHeight);
     // wait for a line's time to pass (or a click); resolves 'next' | 'skip'
     const hold = () => testing() && window.CFT_TEST.cineHold;   // screenshots: nothing moves on until a click
     const wait = ms => new Promise(res => { let tm = 0; const done = v => { clearTimeout(tm); sc.next = null; res(v); }; sc.next = () => done('next'); if (!hold()) tm = setTimeout(() => done('time'), ms); });
@@ -387,7 +498,8 @@ C.attach = function (G) {
         sfx('boom');
         speaker = null; pose = null;
         const dur = (clip ? clip.dur : 4.2) + 0.9;
-        setShot('crane', main, dur + 1);
+        setShot('crane', main, dur + 1, { face: esc(ch.e) });
+        darkEl.hidden = true;   // the chapter card has its own words and picture
         sub.hidden = true;
         const h = voiceOn() ? vq.playClip(clip) : null;
         envFn = () => 0;
@@ -407,8 +519,8 @@ C.attach = function (G) {
         card.innerHTML = '<small>' + esc(ch ? (ch.id === 10 ? 'Around the Block' : ch.id > 10 ? ch.e + ' ' + ch.n : 'Chapter ' + ch.id + ' · ' + ch.n) : 'Mission') + '</small><strong>' + esc(o.m.title) + '</strong><em>' + G.face(ci.key, ci.e) + esc(' with ' + ci.n) + '</em>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('boom');
-        setShot(main.fig ? 'two' : 'hero', main, 3.2);
         pose = main.fig ? null : 'phone';
+        setShot(main.fig ? 'two' : 'hero', main, 3.2, faceCard(ci, !main.fig));
         sub.hidden = true;
         if (await wait(1900) === 'next') { /* clicked: straight to the lines */ }
         card.classList.remove('in');
@@ -425,13 +537,16 @@ C.attach = function (G) {
         const text = G.text(sp.text, o.ctx);
         const dur = clip && voiceOn() ? clip.dur : Math.max(2.2, text.length * 0.058);
         // the shot
-        if (fig) { setShot(o.kind === 'intro' && firstLine && !o.m ? 'two' : kinds[i % kinds.length], speaker, dur + 0.6); pose = null; sc.callOn = false; call.hidden = true; }
-        else if (sp.id && sp.id !== 'everyone' && sp.id !== 'narrator') { // nobody here to look at: a phone call
-          if (!sc.callOn) { sfx('ring'); call.hidden = false; setTimeout(() => call.classList.add('in'), 20); }
+        const callOff = () => { sc.callOn = false; call.hidden = true; call.classList.remove('in'); };
+        if (fig) { pose = null; callOff(); setShot(firstLine && o.first ? o.first : o.kind === 'intro' && firstLine && !o.m ? 'two' : kinds[i % kinds.length], speaker, dur + 0.6, faceCard(ci)); }
+        else if (sp.id && sp.id !== 'everyone' && sp.id !== 'narrator') { // nobody here to look at: a phone call, with the caller's face
+          const again = sc.callOn; if (!again) sfx('ring');
           sc.callOn = true; pose = 'phone';
           $('[data-ccface]').innerHTML = G.face(ci.key, ci.e); $('[data-ccname]').textContent = ci.n;
-          setShot('hero', { fig: null }, dur + 0.6);
-        } else { setShot(main.fig ? 'two' : 'hero', main, dur + 0.6); }
+          setShot('hero', { fig: null }, dur + 0.6, faceCard(ci, true));
+          call.hidden = false; if (!again) setTimeout(() => call.classList.add('in'), 20);
+        } else if (main.fig && (sp.id === 'everyone' || o.kind === 'scene')) { pose = null; callOff(); setShot('two', main, dur + 0.6, faceCard(castInfo(o.who))); }   // about the two of you, here
+        else { pose = null; callOff(); dark(storyCard(o, raw)); }   // told: a barista, a cashier, a girl with a cake. They are not in this street, so no street
         firstLine = false;
         // subtitles, word by word
         sub.hidden = false;
@@ -465,14 +580,14 @@ C.attach = function (G) {
       envFn = () => 0;
       // ---- the outro's stamp
       if (o.kind === 'outro' && o.m && !sc.skipAll) {
-        sub.hidden = true; call.hidden = true; sc.callOn = false; pose = null;
+        sub.hidden = true; call.hidden = true; sc.callOn = false; pose = null; speaker = null;
         card.hidden = false;
         card.className = 'cft-cine-card stamp';
         card.innerHTML = '<strong>Mission complete</strong><small>' + esc(o.m.title) + '</small>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('stamp');
         if (main.fig) main.fig.userData.cheerT = 1.6;
-        setShot(main.fig ? 'low' : 'hero', main, 2.2);
+        setShot(main.fig ? 'low' : 'hero', main, 2.2, { face: '🏆' });
         await wait(1700);
       }
     } finally {
@@ -486,7 +601,7 @@ C.attach = function (G) {
       root.classList.add('out');
       if (window.ArkMusic) window.ArkMusic.duck(1);
       await sleep(REDUCED || testing() ? 0 : 280);
-      W.cine = null;
+      W.cine = talk;   // back to the talk it came out of, or to your own camera
       U.cineMode(false);
       ov.close();
       scene = null;
@@ -495,6 +610,40 @@ C.attach = function (G) {
       if (G.dirty) G.dirty();
     }
     return true;
+  };
+  // ---- the calm before it: who may be in it, and you on your feet
+  const close = f => { const p = W.player.pos; return Math.hypot(f.position.x - p.x, f.position.z - p.z) < TC.near && Math.abs(f.position.y - p.y) < TC.high && (W.ride ? W.ride().mode !== 'drive' : true); };
+  function turnTo(f) { W.player.face = W.player.heading = faceYaw(W.player.pos, f.position); f.rotation.y = faceYaw(f.position, W.player.pos); W.settle && W.settle(); }
+  // true = you are in the middle of something that must not be cut (at the wheel, on a wall, on a web, high in the air): the world
+  // stops as it is, the scene is told on the dark card, and you go on exactly where you were
+  async function stand(o) {
+    const p = W.player, busy = () => !p.grounded || p.dodge || p.climb || W.tether || (W.swinging && W.swinging()), driving = () => !!W.ride && W.ride().mode === 'drive';
+    if (o.actor && !driving() && close(o.actor)) { W.settle && W.settle(); return false; }   // you pressed E: here and now
+    for (const t0 = performance.now(); busy() && !driving() && !G.rt.busy && !U.isOpen() && performance.now() - t0 < TC.wait * 1000;) await sleep(25);
+    if (driving() || p.climb || W.tether) return true;
+    const y = W.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 0.3), roof = W.roofAt ? W.roofAt(p.pos.x, p.pos.z) : null, floor = roof != null && roof < p.pos.y + 0.5 ? Math.max(y, roof) : y;
+    if (!p.grounded) { if (p.pos.y - floor > 2.2) return true; p.pos.y = floor; }
+    if (W.settle && !(W.ride && W.ride().kind)) W.settle();   // on a board or a bike you keep your speed for afterwards
+    return false;
+  }
+  function storyCard(o, raw) {   // the place this step was about, else the chapter
+    const st = o.m && (o.m.steps || []).find(q => (q.say || []).includes(raw)), at = st && D.KINDS[st.at || st.to], ch = o.m && D.CHAPTERS.find(c => c.id === o.m.ch);
+    return { face: esc(at ? at.e : ch ? ch.e : '🎬'), n: at ? (o.ctx && o.ctx.place) || at.n : '' };
+  }
+  // ---- while you choose an answer or a quiz runs: the two of you, face to face, beside the card. Returns "stop".
+  let talk = null;
+  Cn.frame = function (fig) {
+    if (!enabled() || scene || !fig || !close(fig) || aspectNow() < 1.3) return () => {};
+    turnTo(fig); fig.updateMatrixWorld(true);
+    let s = null; W.cine = { pos: W.camera.position.clone(), look: fig.position, fov: 50, face: W.player.face, still: true };
+    for (const sd of [1, -1]) {   // the pair in the left part of the picture, the card has the middle
+      const q = plan('two', { fig }, sd, true); if (!q) continue;
+      const v = q.la.clone().sub(q.a), l = v.length(), fov = q.fa + 8, half = Math.tan(fov * Math.PI / 360) * l * aspectNow(), side = V3(-v.z, 0, v.x).normalize().multiplyScalar(half * 0.63);
+      s = { pos: q.a, look: q.la.clone().add(side), fov }; break;
+    }
+    if (!s) { W.cine = null; return () => {}; }
+    const mine = talk = W.cine = Object.assign(s, { face: W.player.face, pose: null, still: true });
+    return () => { if (talk === mine) talk = null; if (W.cine === mine) W.cine = null; };
   };
   Cn.skip = () => { if (scene) { scene.skipAll = true; if (scene.next) scene.next(); } };
   // the first mission of a chapter opens with the narrator (once per save)
@@ -505,7 +654,7 @@ C.attach = function (G) {
     s.ch[ch.id] = 1;
     return ch;
   };
-  Cn.destroy = () => { alive = false; Cn.skip(); shoutVq.stop(); clearTimeout(shoutT); if (U.banner === shoutBanner) U.banner = rawBanner; };
+  Cn.destroy = () => { alive = false; talk = null; Cn.skip(); shoutVq.stop(); clearTimeout(shoutT); if (U.banner === shoutBanner) U.banner = rawBanner; };
 
   // ---- the announcer: every good-news banner is said out loud, then a cheer (C.SHOUT above)
   // One at a time; while a mission scene talks it waits; a backlog keeps only the two most important (and none older than 12 s).

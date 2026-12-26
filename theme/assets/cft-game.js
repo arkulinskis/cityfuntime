@@ -899,16 +899,18 @@ function mount(root, opts) {
   // Runs the interactive part of a step (dialog, quiz, dance, payment, photo...). Returns when done.
   // Face to face before anyone speaks (2026-12-16, the user: "when getting a mission, move the main character directly in
   // front of the mission giver with a gap between them"): the moment you press E, not only when the voiced scene starts.
-  function faceGiver(obj) {
-    if (!obj || !W.stageBefore || Math.hypot(obj.position.x - P().x, obj.position.z - P().z) > 14) return;
-    if (W.stageBefore(obj)) W.cam.yaw = W.player.face + 0.5;   // over your shoulder
+  function faceGiver(obj) {   // -> stop(): the talk is over (cft-cine.js Cn.frame keeps you both in the picture meanwhile)
+    const no = () => {}; if (!obj || !W.stageBefore || Math.hypot(obj.position.x - P().x, obj.position.z - P().z) > 14) return no;
+    if (!W.stageBefore(obj)) return no;
+    W.cam.yaw = W.player.face + 0.5;   // over your shoulder
+    return G.cine ? G.cine.frame(obj) : no;
   }
   async function triggerStep(id) {
     const ms = save.m[id], m = getM(id), step = curStep(id);
     if (!step || rt.busy) return;
     const place = ms.tg && ms.tg.name;
     if (step.when && !inWindow(step.when)) { U.toast(G.text('Come back between ' + fmtH(step.when[0]) + ' and ' + fmtH(step.when[1]) + '.')); return; }
-    if (['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do)) faceGiver(G.actorOf(step.who || m.giver, 14));
+    const done = ['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do) ? faceGiver(G.actorOf(step.who || m.giver, 14)) : () => {};
     rt.busy = true;
     try {
       if (step.do === 'choice') { if (G.story) await G.story.choice(id, step, place); }
@@ -944,7 +946,7 @@ function mount(root, opts) {
       } else if (step.do === 'chase') {
         if (!rt.chase) startChase({ mission: id, who: step.who, time: step.time, speed: step.speed });
       }
-    } finally { rt.busy = false; }
+    } finally { rt.busy = false; done(); }
   }
   G.triggerStep = triggerStep;
   const fmtH = h => String(Math.floor(h) % 24).padStart(2, '0') + ':00';
@@ -1756,7 +1758,7 @@ function mount(root, opts) {
       const step = curStep(id);
       if (step && ['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do)) return triggerStep(id);
     }
-    faceGiver(a.obj);
+    const done = faceGiver(a.obj);
     rt.busy = true;
     try {
       const opts = [];
@@ -1783,7 +1785,7 @@ function mount(root, opts) {
         await U.dialog({ who, lines: [chatLine(who)] });
       } else if (v === 'gift') { await giveGift(who); }
       else if (v === 'hang') { save.settings.follow.friend = save.settings.follow.friend === who ? null : who; refreshFollowers(); U.toast(save.settings.follow.friend ? c.n + ' is hanging out with you.' : c.n + ' heads off.'); }
-    } finally { rt.busy = false; }
+    } finally { rt.busy = false; done(); }
     dirty();
   }
   G.talkTo = talkTo;
