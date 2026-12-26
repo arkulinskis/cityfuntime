@@ -1658,7 +1658,7 @@ function create(G, root) {
         const m = G.getM(id), c = D.CAST[m.giver], sp = G.spotOf(m.giver, m.at);
         return '<div class="cft-li"><span>' + G.face(m.giver, c.e) + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
       }).join('') : '<p class="muted">Nobody needs you right now. Level up, explore, try odd jobs.</p>') + '</div>' +
-      '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + G.fmt$(G.payOf({ money: j.pay }).money) + '</small></div>' +
+      '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + (r => G.fmt$(r.money) + ' · ' + G.xpPay(r.xp, 'quest') + ' XP')(G.payOf({ job: j.w || 1 })) + '</small></div>' +
         (j.taken ? '<span class="cft-tag">Taken</span>' : '<button type="button" class="cft-btn sm primary" data-act="job" data-id="' + j.i + '">Take</button>') + '</div>').join('') + '</div>' +
       '<div class="cft-sec"><h4>Story</h4><p class="muted">' + done + ' of ' + D.MISSIONS.length + ' missions done. See them all on the Quests page.</p>' + bar(done, D.MISSIONS.length) + '</div>';
   };
@@ -2266,10 +2266,10 @@ function create(G, root) {
   };
   U.metroPanel = function (here) {
     const s = save();
-    const list = s.metro.filter(m => m.id !== here.id);
+    const list = G.rides(here);
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🚇</span><div><b>' + esc(here.name || 'Metro') + '</b><small>Ride to any station you\'ve freed from its guardian · $3</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div>' +
       (list.length ? list.map((m, i) => '<div class="cft-li"><span>🚉</span><div><b>' + esc(m.name) + '</b><small>' + (G.W ? Math.round(Math.hypot(G.xz(m).x - G.W.player.pos.x, G.xz(m).z - G.W.player.pos.z)) + ' m away' : '') + '</small></div><button type="button" class="cft-btn sm primary" data-i="' + i + '">Ride</button></div>').join('')
-        : '<p class="muted">Every metro entrance has a guardian (💀 on the map). Beat it and the station joins your network: ride between them in seconds.</p>') + '</div>', 'cft-center', { dismiss: true });
+        : '<p class="muted">Every metro station has a guardian (💀 on the map). Beat it and the station joins your network: ride between them in seconds.</p>') + '</div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-x]').onclick = () => ov.close();
     ov.el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { ov.close(); G.metroTo(list[+b.dataset.i]); } });
   };

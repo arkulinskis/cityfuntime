@@ -62,7 +62,7 @@ All on the object `F` returned by `attach` (`G.fun`). Line numbers are approxima
 | `F.quaff` (~L592) | `() -> bool` | Q / 🍵: eat/drink the bag item whose heal + 0.7 x energy is closest to the missing HP; with full health the one closest to the missing energy. Says what it gave. | cft-ui (Q key, `[data-quaff]`) |
 | `F.dying` | bool | True during the black-out fade. Many modules check it. | cft-chaos, cft-camp, cft-aim |
 | `F.gotWallet` (~L635) | `()` | Give back `save.fun.wallet.amount`. | cft-game pickup handler (~L1095) |
-| `F.metroOpen` (~L645) | `(place) -> bool` | Virtual, cleared, or within 90 m of a station in `save.metro`. | cft-game `metroOpen` (~L1882), cft-color |
+| `F.metroOpen` (~L645) | `(place) -> bool` | Virtual, cleared, or its station (any exit, `W.stationOf`) is in `save.metro`. | cft-game `metroOpen` (~L1882), cft-color |
 | `F.stationName` (~L646) | `(place) -> string` | Name, nearest named metro within 160 m, or "<street> station". | cft-game (~L1876, ~L2035) |
 | `F.guards` | Map placeId -> m | Live guardians. | internal |
 | `F.localName` / `F.cityName` (~L290-297) | `(kind)` / `()` | Local monster names from `D.CITY_MONSTERS` / `D.MONSTER_LOCAL`. | `spawnMonster`, cft-hero `spawnPack` |

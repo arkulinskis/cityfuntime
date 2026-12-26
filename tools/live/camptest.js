@@ -246,6 +246,14 @@ window.__campOut = []; window.__campDone = false;
     ok(!K.storm, 'a storm comes and goes');
     info('the storm smashed ' + (W.smashCount() - sm0) + ' things');
     window.CFT_TEST.calm = true; F.heal(9999);
+    { // standing still in a storm hurts a little, once in 20 s, and never knocks you out (toxic round 4)
+      const bite = F.bite, hits = [], T = D.TUNE.camp; F.bite = (n, k) => { s.fun.hp = 30; const a = F.hp(), r = bite(n, k); hits.push([G.rt.t, a - F.hp()]); return r; };
+      const hm = G.homeSpot(); for (let i = 0; i < 40; i++) { const q = W.randomWalkSpot(hm.x, hm.z, 60, 200); if (!q) continue; W.teleport(q.x, q.z); sim(1); if (!K.test.sheltered()) break; }   // out in the open: no tree, no awning
+      K.zapT = null; s.fun.hp = 30; K.test.startStorm(44, true); let low = 1e9; for (let i = 0; i < 1300; i++) { sim(1); for (const f of K.fires.slice()) if (Math.hypot(f.x - W.player.pos.x, f.z - W.player.pos.z) < 8) K.test.douse(f, 1e4); if (hits.length) low = Math.min(low, 30 - Math.max(...hits.map(h => h[1]))); }
+      F.bite = bite; const gaps = hits.slice(1).map((h, i) => h[0] - hits[i][0]);
+      ok(hits.length > 0 && low < 30 && low >= T.strikeKeep - 0.1 && hits.length <= 3 && gaps.every(g => g > T.strikeYou - 1.2) && hits.every(h => h[1] <= T.strikeHurt[1] + 0.1), 'a storm never knocks you out: ' + hits.length + ' strikes at you in 44 s of standing still, lowest health ' + Math.round(low) + ' (from 30)');
+      F.heal(9999);
+    }
 
     // ---------- the camera keeps you in the picture along walls (needs a real graphics card: it draws and counts pixels)
     clear(); await ready();

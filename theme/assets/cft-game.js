@@ -47,6 +47,7 @@ function migrate(s) {
   for (const k of Object.keys(base.stats)) if (typeof s.stats[k] !== 'number') s.stats[k] = 1;
   s.settings = Object.assign(base.settings, s.settings || {});
   s.settings.follow = Object.assign({ partner: true, kids: true, pets: true, friend: null }, s.settings.follow || {});
+  for (const id in s.dyn || {}) { const m = s.dyn[id]; if (m && m.job && m.reward && !m.reward.job) m.reward = { job: 1 }; }   // an odd job from before 2026-12-25 pays by the new rule
   migrateWear(s);
   return s;
 }
@@ -872,7 +873,7 @@ function mount(root, opts) {
     endStepRuntime(id); clearMissionPickups(id);
     if (step.item) giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0)));
     const tried = !step.item || !ms.tg || ms.d0 == null || +ms.p > 0 || dist(xz(ms.tg), P()) < ms.d0 * GT.tried;   // you did set off
-    const r = m.reward || {}, parts = tried ? applyReward({ money: r.money, xp: r.xp, share: GT.late }, m.title) : [];
+    const r = m.reward || {}, parts = tried ? applyReward({ money: r.money, xp: r.xp, job: r.job, share: GT.late }, m.title) : [];
     log('Late, but done: ' + m.title, '⏱️');
     delete save.dyn[id]; delete save.m[id];
     if (save.track === id) save.track = G.activeMissions()[0] || null;
@@ -1134,6 +1135,7 @@ function mount(root, opts) {
   // metres to a shop's front (its whole width counts), 99 = E doesn't reach it: from the road, from behind the wall
   function toFront(pl, p) {
     if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 40) return 99;
+    if (pl.kind === 'metro') return !pl.spot || p.y - W.standAt(p.x, p.z) > 1.2 ? 99 : 0.7 + 0.8 * Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);   // at the top of its stairs, never from a roof
     const f = frontOf(pl), w = f.wall, pin = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
     if (W.onStreet(p.x, p.z) && !W.onStreet(f.x, f.z)) return 99;
     if (!w) return 0.7 + 0.8 * Math.hypot(f.x - p.x, f.z - p.z);
@@ -2400,8 +2402,19 @@ function mount(root, opts) {
   }
 
   // ------------------------------------------------------------------ metro
+  const metroAt = m => Object.assign({ id: m.id, name: m.name }, xz(m));   // a station in the save, in metres
+  // the stations you can ride to from here (pl = the one you stand in): each station once, never this one
+  G.rides = function (pl) {
+    const out = [], here = pl && Object.assign({ id: pl.id, name: pl.name }, pl.pin), st0 = here && (pl.st || W.stationOf(here));
+    for (const m of save.metro) {
+      const q = metroAt(m), st = W.stationOf(q);
+      if (here && (m.id === pl.id || (st && st === st0) || W.sameMetro(here, q))) continue;
+      if (!out.some(o => o.st ? o.st === st : W.sameMetro(o.q, q))) out.push({ m, q, st });
+    }
+    return out.map(o => o.m);
+  };
   function visitMetro(pl) {
-    if (save.metro.some(m => m.id === pl.id)) return;
+    if (save.metro.some(m => m.id === pl.id || (pl.st && W.stationOf(metroAt(m)) === pl.st))) return;
     const a = ll(pl.pin.x, pl.pin.z);
     save.metro.push({ id: pl.id, name: (G.fun && G.fun.stationName ? G.fun.stationName(pl) : pl.name) || W.streetAt(pl.pin.x, pl.pin.z) || 'Station', lat: a.lat, lon: a.lon });
     if (save.metro.length > 40) save.metro.shift();
@@ -2409,14 +2422,25 @@ function mount(root, opts) {
     dirty();
   }
   G.visitMetro = visitMetro;
+  // One freed station is nowhere to go: its nearest neighbour opens as well (toxic round 4). Asked every second (cft-fun guardTick),
+  // so it also comes when that neighbour's part of the map loads later, and for an older save with one station.
+  G.secondStation = function () {
+    if (!save.metro.length || G.rides(null).length !== 1) return null;
+    const a = metroAt(save.metro[0]), sa = W.stationOf(a);
+    let st = null, bd = 1e9; for (const q of W.stations()) { const d = Math.hypot(q.main.x - a.x, q.main.z - a.z); if (q !== sa && !(q.pl && q.pl.virtual) && d > 150 && d < bd) { bd = d; st = q; } }
+    if (!st) return null;
+    const at = st.pl && st.pl.spot ? st.pl.pin : st.main, l = ll(at.x, at.z), name = st.name || W.streetAt(at.x, at.z) || 'Next stop';
+    save.metro.push({ id: st.main.id, name, lat: l.lat, lon: l.lon, gift: 1 });
+    dirty(true); return name;
+  };
   const metroOpen = pl => !G.fun || G.fun.metroOpen(pl);  // a guardian holds every station until you beat it
   G.metroTo = async function (st) {
     const fare = isFriend('bouchard') ? 0 : 3;
     if (save.money < fare) { U.toast('A ride costs $3.'); return; }
     save.money -= fare;
-    await travel(xz(st));
+    await travel(xz(st), null, st);
   };
-  async function travel(q, msg) {
+  async function travel(q, msg, station) {   // station: a row of save.metro, you come up beside its stairs
     for (const k of rt.pickups) if (k.loot && !k.dead) { if (G.fun && G.fun.dying) k.dead = 0.0001; else collect(k); }   // off on the metro: what the fight left is yours; blacked out: it's gone (D.TUNE.blackout: dying pays nothing)
     state = 'loading';
     U.loading(msg || '🚇 Riding the metro...');
@@ -2430,6 +2454,14 @@ function mount(root, opts) {
     }
     const w = W.nearestWalk(q.x, q.z, 80);
     if (w) W.teleport(w.x, w.z);
+    if (station) {
+      for (let i = 0; i < 2; i++) {   // the map point may be a street away from the entrance: load there too
+        W.settleMetros(); const at = W.stationOf(metroAt(station)), pl = at && at.pl;
+        if (!pl || (i && !pl.spot)) break;
+        if (!pl.spot) { W.teleport(at.main.x, at.main.z); for (let k = 0; k < 240 && !pl.spot && alive; k++) { W.pumpAt(at.main.x, at.main.z, 40); at.wait = 0; W.settleMetros(); await new Promise(r => requestAnimationFrame(r)); } if (!pl.spot) { if (w) W.teleport(w.x, w.z); break; } }
+        const s = pl.spot, x = pl.pin.x + s.ux * 0.5, z = pl.pin.z + s.uz * 0.5; W.teleport(x, z, Math.atan2(-s.ux, -s.uz)); break;
+      }
+    }
     advanceClock(0.25);
     U.loading(null);
     state = 'play';
@@ -2485,9 +2517,8 @@ function mount(root, opts) {
   G.jobs = function () {
     if (save.jobs.day !== save.day) {
       save.jobs = { day: save.day, list: [] };
-      const lv = G.level();
       const pool = D.JOBS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-      save.jobs.list = pool.map((j, i) => ({ i, t: j.t, e: j.e, steps: j.steps, pay: Math.round(rnd(j.pay[0], j.pay[1]) * (1 + lv * 0.15))   /* + D.TUNE.pay: show G.payOf */, taken: false }));
+      save.jobs.list = pool.map((j, i) => ({ i, t: j.t, e: j.e, steps: j.steps, w: D.calc.jobW(j), taken: false }));
     }
     return save.jobs.list;
   };
@@ -2497,7 +2528,7 @@ function mount(root, opts) {
     if (G.activeMissions().filter(x => x.startsWith('job-')).length >= 2) { U.toast('Two jobs at a time, max!'); return; }
     j.taken = true;
     const id = 'job-' + save.day + '-' + i;
-    save.dyn[id] = { id, title: j.e + ' ' + j.t, giver: 'priya', at: 'home', intro: [], steps: JSON.parse(JSON.stringify(j.steps)), outro: [], reward: { money: j.pay, xp: 25 + Math.round(j.pay / 3) }, job: true };
+    save.dyn[id] = { id, title: j.e + ' ' + j.t, giver: 'priya', at: 'home', intro: [], steps: JSON.parse(JSON.stringify(j.steps)), outro: [], reward: { job: j.w || 1 }, job: true };
     save.track = id;
     accept(id);
   };
@@ -3014,6 +3045,10 @@ function mount(root, opts) {
       if (!D.NUDGE_KEEP.has(pl.kind)) pl.name = D.nudgeName(pl.name).replace(/Tom H\w+ton's/g, 'Tom Hearton\'s');
     };
     W.signList = () => G.allPlaces();
+    W.onMetro = (pl, was) => {   // its entrance got its place: a mission that points at the old map point follows
+      fronts.delete(pl.id);
+      for (const id of G.activeMissions()) { const t = save.m[id].tg; if (t && t.kind === 'metro' && t.lat != null) { const q = xz(t); if (Math.hypot(q.x - was.x, q.z - was.z) < 20 || pl.st.members.some(e => Math.hypot(e.x - q.x, e.z - q.z) < 20)) { Object.assign(t, ll(pl.pin.x, pl.pin.z)); rt.goalDirty = true; } } }
+    };
     W.signInfo = pl => {
       const k = D.KINDS[pl.kind];
       if (!k) return null;

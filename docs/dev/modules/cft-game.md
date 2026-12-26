@@ -109,7 +109,7 @@ What it does **not** do (and who does):
 | `G.addressOf(x, z)`, `G.moveHome(tier)` | | Homes | ui |
 | `G.bizIncome`, `G.bizCap`, `G.upgradeCost`, `G.managerCost`, `G.buyBiz`, `G.upgradeBiz`, `G.hireManager`, `G.collectTill`, `G.startRush` | `(bizId)` | Businesses | ui |
 | `G.turfIdOf(x, z)`, `G.turfBounds`, `G.turfRing`, `G.turfCrew`, `G.turfIncome()`, `G.turfNeed(id)`, `G.spotReachable(w)`, `G.rivalTarget()` | | Turf | rpg, ui |
-| `G.visitMetro(pl)`, `G.metroTo(station)`, `G.travel(q, msg)` | | Metro + teleport with tile loading | fun, ui |
+| `G.visitMetro(pl)`, `G.metroTo(station)`, `G.rides(pl)` (stations to ride to, never the one you are in), `G.travel(q, msg, station)` (station = come up beside its stairs) | | Metro + teleport with tile loading | fun, ui |
 | `G.sleep()`, `G.jobs()`, `G.takeJob(i)`, `G.takePhoto(caption)` | | Time, odd jobs, photo | ui, chaos |
 | `G.peek()`, `G.interact()`, `G.attack()` | | `findInteraction` preview / run / `G.fun.attack()` | ui, tests |
 | `G.currentGoal()` | | What the arrow points at | (internal, tests) |
@@ -344,7 +344,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `spots` | `{'who@kind' \| 'hill@lat,lon': {lat, lon, name, kind}}` | Where a cast member stands for missions at a kind of place (stable per save); hilltop cache |
 | `castAt` | `{castId: spotKey}` | Last spot a `talk` step put someone at (for `to: 'who'`) |
 | `vplaces` | `[{id, kind, name, lat, lon}]` | Made-up places created when the map has none of a kind (`createVirtual`) |
-| `jobs` | `{day, list: [{i, t, e, steps, pay, taken}]}` | Today's 3 odd jobs (`G.jobs`) |
+| `jobs` | `{day, list: [{i, t, e, steps, w, taken}]}` | Today's 3 odd jobs (`G.jobs`) |
 | `dyn` | `{id: missionDef}` | Dynamic missions: `job-<day>-<i>` and `rush-<biz>-<day>`; deleted with their `m` entry when done or abandoned |
 | `stickers` | `{stickerId: count}` | Album |
 | `turf` | `{'i_j': {name, crew, own, tags[4], spots[4][lat,lon,nx,nz], rival?, rivalDay?, rivalCrew?, since?}}` | 300 m turf cells |
@@ -353,7 +353,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `partner`, `engaged`, `married` | castId \| null, bool, bool | Set by mission rewards |
 | `kids`, `pets` | `[{name, born, seed}]`, `[{kind, name, since}]` | Family |
 | `counters` | `{key: number}` | Stats + `count` step keys (see below) |
-| `metro` | `[{id, name, lat, lon}]` | Unlocked stations, max 40 |
+| `metro` | `[{id, name, lat, lon}]` | Unlocked stations, max 40; `gift: 1` = the neighbour the first one opened (`G.secondStation`) |
 | `log` | `[{d, h, t, e}]` | Diary, newest first, max 40 |
 | `hourPaid` | number | In `newSave` but unused by the current code |
 | `fun` | `{hearts, king, folk, folkAt, crushes, grudges, feats, ...}` | cft-fun.js (also `hp`, `cleared`, `wallet`, created by its `st()`) |
@@ -436,7 +436,7 @@ All numbers below are hard-coded in cft-game.js unless a `D.*` path is named (th
 - **Energy**: drains `D.TUNE.energy.run` per second × (1 − `G.rpg.bonus('drain')`) while running on foot, else `idle`; clamped to `G.maxEnergy()`. After `wait` s without running, climbing, dodging, blocking or swinging (`rt.restT`) it comes back by itself, up to `upTo` (60%) of the bar in `secs`. At 0: `rt.spent` = `W.noRun` and on-foot speed ×0.8, until `again` (20%) is back. Level-up and sleep refill to max. Food: `it.energy × G.foodMul()`.
 - **Happiness**: moves toward `G.happyTarget()` by at most 1/40 point per second. Target = `35 + apt.happy + min(25, furniture happy) + 8 partner + 6 married + 6/kid + min(10, 2/friend) + 4/pet (6 with friend ollie) + sticker set bonus + G.fun.happyBonus() + G.rpg.bonus('happy')`, clamped 0–100. `G.happyMul() = 0.8 + happy/250` scales business income.
 - **XP**: `addXp(n, src)`: `gain = round(n × G.xpMul() × G.rpg.xpMul(src))`, plus `G.rpg.rested(gain)` unless `src === 'quest'`. `G.xpMul() = 1 + smarts×0.01 + set bonus + 0.1 (friend okafor)`. Level curve `D.calc.xpAt(l) = round(xpBase × (l−1)^xpExp)` (`D.TUNE.player.xpBase` 60, `xpExp` 1.8), no cap. Pickups without `xp` add a raw `+1` to `save.xp` (no multiplier, no level-up check until the next `addXp`).
-- **Money in**: coin-type pickups `rnd(pk.money) × (1 + level×0.06) × (1 + G.rpg.bonus('coin'))`; odd jobs pay `rnd(j.pay) × (1 + level×0.15)`, reward XP `25 + pay/3`; rush hour tip `bizIncome×0.6 + 15`, reward `3×tip` money and `40 + tip/4` XP; ped chat 20% chance of a $1–3 tip; Noor (friend) pays $25 per mission photo.
+- **Money in**: coin-type pickups `rnd(pk.money) × (1 + level×0.06) × (1 + G.rpg.bonus('coin'))`; odd jobs pay `D.TUNE.pay.job` (60%) of a story mission of your level × their weight (`reward: {job: w}`, `D.calc.jobW`); rush hour tip `bizIncome×0.6 + 15`, reward `3×tip` money and `40 + tip/4` XP; ped chat 20% chance of a $1–3 tip; Noor (friend) pays $25 per mission photo.
 - **Businesses**: hourly income `BIZ.income × (1 + 0.6×(lvl−1)) × G.incomeMul(id)` where `incomeMul = (1 + smarts×0.02) × happyMul × (1 + set bonus + 0.1 priya + 0.15 tomas for FOOD_BIZ + G.rpg.bonus('income'))`. Without a manager it fills the till up to `G.bizCap = 4 × hourly`; with one it goes straight to money. Upgrade (max level 5) `cost × [0.5, 1, 2, 4][lvl−1]`; manager `cost×0.8 + 100`; opening gives `min(2000, 30 + cost/50)` XP. Offline: managed businesses earn for up to 480 minutes away (only if away > 2 min).
 - **Turf**: owned cell income per game hour `(15 + 10×ring) × (1 + cred×0.02) × (1 + G.rpg.bonus('turf'))`, `ring` = Chebyshev distance of the cell from home. Boss needs cred `1 + 3×ring`. Winning: cred +2, XP `150 + 80×ring`, happy +3. Turf only runs once mission `c6-luna` is no longer `open`.
 - **Prices**: `G.priceOf = round(ITEMS.p × (1 − G.discount()))`, `discount = min(0.4, min(0.25, style×0.006) + G.rpg.bonus('discount'))`; vehicles −10% with friend `dmitri`; food/snacks free at bakeries and cafés with friend `rosa`. Metro fare $3 (free with friend `bouchard`).
@@ -447,7 +447,7 @@ All numbers below are hard-coded in cft-game.js unless a `D.*` path is named (th
 
 - **Balance flow**: `D.TUNE` and every other numeric path in `D` (e.g. `ITEMS.w_pan.weapon.dmg`, `BUSINESSES`, `APARTMENTS`, `PICKUPS`, mission rewards inside `MISSIONS`) can be overridden. At `mount`: `G.applyBalance()` → `D.applyBalance(Object.assign({}, opts.balance, draft))` where `opts.balance` = published values from `get_balance` (`server_code/Balance.py`, fetched by cft-kit `CFT.balance()`; failure = `{}`) and `draft` = `localStorage['cityfuntime.balance.draft'].values` (written by cft-wiki.js; ignored when `on === false`). `D.applyBalance` restores the previous overrides first, then mutates `D` **in place** (`D.BAL_DEFAULTS` keeps originals), so objects modules hold (e.g. `D.TUNE.color`) see new values. The `storage` listener re-applies when the wiki in another tab changes the draft and toasts "Balance draft updated".
 - **Read here directly**: only `D.calc.xpAt` / `D.calc.levelOf` (→ `D.TUNE.player.xpBase`, `xpExp`); `D.TUNE` is passed to the world as `tune`. Content numbers read here: `D.APARTMENTS` (`cost`, `rent`, `happy`, `pick`), `D.BUSINESSES` (`cost`, `income`, `up`, `deliver`), `D.ITEMS` (`p`, `energy`, `happy`, `stats`, `speed`, `maxEnergy`, `hours`, `rel`), `D.PICKUPS` (`w`, `money`, `energy`, `xp`...), `D.JOBS` (`pay`), `D.STICKER_SETS` bonuses, `D.WALK`, `D.VEHICLES`, mission `reward`s.
-- **Not tunable** (hard-coded): happiness drift 1/40, interest 1%, income growth 0.6/level, till cap ×4, upgrade factors, manager cost, turf income/need, odd job ×0.15/level, coin ×0.06/level, offline cap 480 min, fare $3, pickup density 26 (22 touch) and radii, actor ranges 240/300 m. To make one tunable, move it into `D.TUNE` in cft-content.js and read it at use time.
+- **Not tunable** (hard-coded): happiness drift 1/40, interest 1%, income growth 0.6/level, till cap ×4, upgrade factors, manager cost, turf income/need, coin ×0.06/level, offline cap 480 min, fare $3, pickup density 26 (22 touch) and radii, actor ranges 240/300 m. To make one tunable, move it into `D.TUNE` in cft-content.js and read it at use time.
 - **Values cached at mount** (a live balance change will not reach them until the next mount): `PICK_W` (which pickups have weight > 0), `STICKERS`, `MISSION`/`BIZ`/`CREW` key sets (values inside still follow).
 
 ## How to test

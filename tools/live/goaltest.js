@@ -67,7 +67,7 @@ window.__goalOut = []; window.__goalDone = false;
     { const id = all.find(m => MISSIONED(m)).id; s.m[id] = { s: 'active', st: 0 }; G.beginStep(id); sim(2); const n = rt.pickups.filter(k => k.mission === id && !k.dead).length; for (const k of rt.pickups) if (k.mission === id) k.dead = 1; sim(40); const n2 = rt.pickups.filter(k => k.mission === id && !k.dead).length; ok(n > 0 && n2 === n, 'things made for a mission (' + id + ') come back when they are lost: ' + n + ' -> ' + n2); G.abandon(id); }
 
     // ---------- the hot pizza
-    const job = t => { const k = D.JOBS.findIndex(j => j.t === t); drop(); s.jobs = { day: s.day, list: [{ i: 0, t, e: D.JOBS[k].e, steps: D.JOBS[k].steps, pay: 50, taken: false }] }; G.takeJob(0); return s.track; };
+    const job = t => { const k = D.JOBS.findIndex(j => j.t === t); drop(); s.jobs = { day: s.day, list: [{ i: 0, t, e: D.JOBS[k].e, steps: D.JOBS[k].steps, w: 1, taken: false }] }; G.takeJob(0); return s.track; };
     const pz = job('Pizza delivery'); sim(3); const tg0 = JSON.stringify(s.m[pz].tg), d0 = far(G.xz(s.m[pz].tg)), m0 = s.money;
     U.hud.frame(1); const shown = text('[data-qtime]');
     ok(/1:5\d|2:00/.test(shown), 'the countdown is in the goal card: "' + shown + '"');
@@ -77,7 +77,7 @@ window.__goalOut = []; window.__goalDone = false;
     sim(30 * 60); ok(s.m[pz] && JSON.stringify(s.m[pz].tg) === tg0, 'a minute later the address is the same');
     { const a = G.xz(s.m[pz].tg), q = W.nearestWalk(a.x + (home.x - a.x) * 0.3, a.z + (home.z - a.z) * 0.3, 80); if (q && far(a) > d0 * 0.7) W.teleport(a.x + (q.x - a.x) * 0.5, a.z + (q.z - a.z) * 0.5); if (far(a) < 15) W.teleport(q.x, q.z); }   // on your way, not there
     sim(30 * 62); ok(!s.m[pz] && !s.dyn[pz] && !s.bag.pizza, 'at zero the job is over');
-    { const full = G.payOf({ money: 50 }).money, got = s.money - m0; ok(Math.abs(got - full / 2) <= 5, 'and paid half: +$' + Math.round(got) + ' of $' + full); }
+    { const full = G.payOf({ job: 1 }).money, got = s.money - m0; ok(Math.abs(got - full / 2) <= 5, 'and paid half: +$' + Math.round(got) + ' of $' + full); }
     { W.teleport(home.x, home.z); sim(10); const id = job('Pizza delivery'); sim(3); const m1 = s.money; s.m[id].left = 0.05; sim(5); ok(!s.m[id] && s.money === m1, 'standing still with the pizza pays nothing'); }
 
     // ---------- timed mission steps: in reach, and a miss starts a fresh clock
