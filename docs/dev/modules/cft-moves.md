@@ -36,6 +36,9 @@ Types: `charge` `leap` (with `hang` it hovers over you, with `wave` it sends a r
 shrinks: dash out through it), `chase` (marks follow you: keep running), `freeze` (red light: stand still). Orange = dash out,
 yellow = don't move. `spread` in cft-fun.js keeps figments apart (`D.MOVES.space`, `D.MOVES.close`).
 
+**MEGA figments** (cft-camp.js) use the same types with the rows in `D.MOVES.mega`: `M.start(m, K)`, `M.clearOf(m)` (ends its move, waves
+and bombs), `M.kit` (`tele`, `drop`, `lay`, `land`, `dodged`). `m.mega(e)` replaces the wall collision; `land` sets `m.parried`.
+
 ## Recipes
 
 - **Tune an attack:** its row in `D.MOVES.list` (`tell` = warning time, `mul` = strength, `r` / `len` / `w` / `arc` = size).

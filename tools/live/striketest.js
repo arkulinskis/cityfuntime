@@ -62,6 +62,13 @@ window.__strikeOut = []; window.__strikeDone = false;
     // ---------- the batch does not grow, and hides itself
     for (let i = 0; i < 200; i++) ST.hit(pp.x, pp.y + 1, pp.z - 1, { fin: true, r: 0.6, dir: { x: 0, z: -1 } });
     ok(ST.live()[1] <= 110, 'two hundred hits at once stay inside the pool'); step(240); ok(ST.live()[0] + ST.live()[1] === 0 && !ST.trailMesh.visible, 'nothing is drawn when nobody fights');
+    // ---------- the things in your hands are models, not boxes (2026-12-25, cft-strike.js held)
+    { const bad = [], n = [];
+      for (const k of ['guitar', 'baguette', 'chicken', 'pillow', 'noodle', 'straw', 'selfie', 'yoyo', 'fish', 'plunger', 'pan']) { const g = W.propMesh(k).geometry, a = g.attributes.position, t = a.count / 3; g.computeBoundingBox(); const b = g.boundingBox; n.push(t); if (t < 200 || t > 4000 || !(b.min.z < -0.15) || b.max.z > 0.4 || !isFinite(b.min.x + b.max.y) || g !== W.propMesh(k).geometry) bad.push(k + ' ' + t + ' ' + b.min.z.toFixed(2)); }
+      ok(!bad.length, 'the first hand items are rounded models pointing forward from the fist (' + n.join(' ') + ' triangles) ' + bad.join(', '));
+      const L = Object.assign({}, G.playerLook()); delete L.model; W.setLook(Object.assign({}, L, { shield: { kind: 'umbrella', col: 0x2b6cb0 } })); arm(null); back(); step(10);
+      const u = W.avatar.children.find(c => c.userData && c.userData.handR).userData, d = u.shield.userData, shut = d.furled.visible && !d.open.visible; F.setBlock(true); step(20); const open = !d.furled.visible && d.open.visible && u.shield.position.z < -0.4; F.setBlock(false); step(30);
+      ok(shut && open && d.furled.visible, 'the umbrella hangs rolled up on the arm and opens only while you block with it'); W.setLook(G.playerLook()); }
     // ---------- drawn: pixels change where the ribbon is
     window.CFT_TEST.norender = false; const gl = W.renderer.getContext(); arm('w_guitar'); back(); G.attack(); step(10); W.render(); ok(gl.getError() === 0 && ST.trailMesh.visible, 'the ribbon draws without a WebGL error'); window.CFT_TEST.norender = true;
     clear(); arm(null);

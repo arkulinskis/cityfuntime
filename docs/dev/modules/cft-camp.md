@@ -158,7 +158,14 @@ with `CFT_TEST.moments`.
 - Attack: `T.megaAtk × baseHp(L)` where `baseHp` (~L625) = `60 + 8L + 3` (hard-coded, not `D.calc.maxHp`). Shown level = L + 3.
 - States in `megaTick` (~L706): `walk` (flattens props each step, attacks when < 42 m), `stomp` (1.4 s red ring 9.5 m; in the
   air = JUMPED IT; then `dizzy`), `throw` (boulder + orange ring 4.6 m), `breath` (fire line, or a shockwave ring to jump),
-  `dizzy` (5.5 s heart exposed between it and you), `dying`.
+  `dizzy` (5.5 s heart exposed between it and you; fires within `megaCool` m of it go out), `dying`.
+- **Its moves (2026-12-25, "a MEGA knows one move"):** `mv` = a row of `D.MOVES.mega` run by cft-moves.js (`G.moves.start` / `run` /
+  `pose`): `charge` (a marked lane), `ring` (a blue wave to jump) and one of its own (`own` in `D.CAMPAIGN.MEGA`: honk, bounce, beams,
+  burrow, wobbly, dive, snow, red), next to `throw` and the fire breath. `pickMove` = a bag, never the same twice in a row; `megaMoves` of
+  them, then the stomp (`m.left`); below `megaHalf` two in a row (`m.chain`). The heart opens early (`openEarly`) after a perfect block
+  (`m.parried`, set by `land` in cft-moves.js) or a car at `megaRam` m/s, and for `megaCrash` s when a charge ends in a house (`m.mega` =
+  its wall test). `simple(m)`: the opening's MEGAs and the walking head office keep stomp, throw and breath. `calmDown` ends everything.
+  `game_test.py --megacost` (megacost.js): time and health three bots need.
 - Damage: `hitMega` (~L668) × `megaWeak` on the exposed heart, × `megaArmor` otherwise. A wet MEGA zapped = short circuit
   (dizzy, 12 s cooldown). Landing on its head = dizzy.
 - Rewards (`killMega` ~L681, not for intro MEGAs): counter `megas`, XP `300 + 45L` (`'monster'`), money `150 + 30L`, two
@@ -194,7 +201,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `fireMax`, `fireMaxLow`, `fireSpread`, `fireHurt`, `fireEvery` | fire |
 | `stormEvery`, `stormSecs`, `strikeEvery` | storms |
 | `strikeYou`, `strikeHurt`, `strikeKeep`, `strikeNear`, `strikeTree` | lightning at you: at most once per so many s, health it takes, the least it leaves you, how near counts, how near a tree is shelter (also awnings and cars: `sheltered`). The opening keeps its own rules |
-| `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
+| `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaMoves`, `megaRest`, `megaHalf`, `megaChain`, `megaOpen`, `megaCrash`, `megaStomp`, `megaRam*`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
 | `secretsPerTile`, `secretSee`, `secretGap` | secrets |
 | `D.CAMPAIGN.INTRO_SECS`, `BEATS`, `CALM_SECS`, `WARMUP`, `SOUVENIRS`, `COINS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
 | `ammo` on a weapon in `D.ITEMS` | ammo cost per shot (default 1) |
@@ -224,7 +231,7 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - **New power:** add a charge to `st()` defaults, a branch in `K.power`, HUD numbers in `hud()` (`[data-pwn="<kind>"]`),
   a key/button in cft-ui.js (`SLOT_KEYS`) and cft-aim.js `tap`.
 - **New secret loot:** add `[kind, weight]` to `D.CAMPAIGN.SECRET_LOOT` and a branch in `openSecret`.
-- **New MEGA:** add to `D.CAMPAIGN.MEGA` `{id, kind (a D.MONSTERS model), size, n, e, breath: 'fire'|'honk'|'slime', line}`.
+- **New MEGA:** add to `D.CAMPAIGN.MEGA` `{id, kind (a D.MONSTERS model), size, n, e, breath: 'fire'|'honk'|'slime', own (a row of D.MOVES.mega), line}`.
 - **Anything kept/removed by the fever dream:** `DREAM_KEYS` (~L216) and `wakeUp`.
 
 **Pitfalls**
