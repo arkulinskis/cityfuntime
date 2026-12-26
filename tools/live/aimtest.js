@@ -117,7 +117,11 @@ window.__aimOut = []; window.__aimDone = false;
       const v1 = Math.hypot(W.player.vel.x, W.player.vel.z); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 }));
       ok(pulling && !W.tether && !A.test.strand, 'letting go of the button: the web is gone that same moment (' + dA.toFixed(1) + ' m from the wall)');
       sim(1); ok(Math.hypot(W.player.vel.x, W.player.vel.z) > v1 * 0.85 && W.player.vy > 0, 'and you keep your speed (' + v1.toFixed(1) + ' -> ' + Math.hypot(W.player.vel.x, W.player.vel.z).toFixed(1) + ' m/s) with a little lift');
-      { const n0 = c('webpulls'); let air = true; W.teleport(setup.sx, setup.sz); sim(3); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.35; sim(12);
+      { // from a wall you cling to into the next swing, and a new web never brakes you
+      W.teleport(setup.sx, setup.sz); sim(4); const pl = W.player; pl.pos.x = setup.mx + setup.nx * 0.5; pl.pos.z = setup.mz + setup.nz * 0.5; pl.pos.y += 4; pl.climb = { nx: setup.nx, nz: setup.nz, t: 0, lost: 0 }; const x0 = pl.pos.x, z0 = pl.pos.z;
+      const far = { x: setup.mx + setup.nz * 14, z: setup.mz - setup.nx * 14 }; faceTo(far.x, far.z); W.cam.pitch = -0.2; sim(1); mouse('mousedown', 1); sim(12); const teth = !!W.tether, off = Math.hypot(pl.pos.x - x0, pl.pos.z - z0); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 }));
+      if (teth || off > 1) ok(off > 1.5, 'clinging to a wall, the next web pulls you off it (' + off.toFixed(1) + ' m)'); else info('no second wall in reach from the first'); pl.climb = null; sim(20); }
+    { const n0 = c('webpulls'); let air = true; W.teleport(setup.sx, setup.sz); sim(3); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.35; sim(12);
         const lg = []; for (let k = 0; k < 3; k++) { if (k) { faceTo(setup.mx + (setup.mz > -1e9 ? setup.nz : 0) * (k % 2 ? 9 : -9), setup.mz - setup.nx * (k % 2 ? 9 : -9)); sim(3); } mouse('mousedown', 1); for (let i = 0; i < 6; i++) sim(1); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 })); lg.push([A.test.strand && A.test.strand.kind, !!W.tether, W.player.pos.y.toFixed(1), W.player.grounded, W.player.climb ? 'climb' : '', W.player.vel.length().toFixed(0), document.querySelector('[data-sight]').className]); sim(1); if (k && W.player.grounded) air = false; } info('swings ' + JSON.stringify(lg));
         ok(c('webpulls') - n0 >= 3 && air, 'three webs in a row without touching the ground (' + (c('webpulls') - n0) + ')'); }
       sim(60); W.player.climb = null;

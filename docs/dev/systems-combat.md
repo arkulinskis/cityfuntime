@@ -247,7 +247,6 @@ Shots (cft-chaos `shotHitsPlayer`): dodge through one and it flies back at the s
 | `TUNE.combat.block` | 0.6 | share a block stops (clamped 0.4-0.92 with bonuses) |
 | `TUNE.combat.counter` / `opening` | 2.5 / 1.35 | damage multipliers |
 | `TUNE.combat.comboT` / `comboStep` | 1.25 / 0.06 | combo window, extra per hit (max 10) |
-| `TUNE.combat.guardBreak` | [0.22, 0.06] | heavy / ordinary |
 | `TUNE.combat.luckyDodge` | 0.05 | base slip chance |
 | `TUNE.combat.runOver` | 7 | m/s to hit a figment with a car |
 | `TUNE.monsters.*` | see cft-fun.md | spawn counts, aggro 17, levels every 400 m, scaling shares, regen, champion multipliers |

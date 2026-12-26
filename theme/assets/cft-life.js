@@ -16,7 +16,7 @@
    L.on() (off in the opening dream and in tests without CFT_TEST.campaign) · L.stage() · L.stress() · L.healed() · L.allow(id) ->
    true | false | null · L.figMul(night) · L.pick(ids) · L.stageOf(missionId) · L.street() -> a line or null · L.goal() ·
    L.interaction(p) · L.call() (a bad day: once a day somebody helps, LI.CALL) · L.woke() (after sleep) · L.wrecked() · L.summary() · L.chip() · L.toggleLoud() · L.pyramid(stage, done) -> html · L.tick(dt, paused) · L.destroy()
-   State: save.life {n (the stage we last told you about), start/low/end {stage: day}, wild {id: 1}, loud, call (day of the last call)}. Counters: sat_with, calls, nods. Tests: tools/live/lifetest.js. */
+   State: save.life {n (the stage we last told you about), start/low/end {stage: day}, wild {id: 1}, skip {id: 1} (older lives), loud, call (day of the last call)}. Counters: sat_with, calls, nods. Tests: tools/live/lifetest.js. */
 (function () {
 'use strict';
 
@@ -35,7 +35,7 @@ function attach(G, api) {
     const s = save();
     if (!s.life || typeof s.life !== 'object') s.life = {};
     const l = s.life;
-    for (const k of ['start', 'low', 'end', 'wild']) if (!l[k] || typeof l[k] !== 'object') l[k] = {};
+    for (const k of ['start', 'low', 'end', 'wild', 'skip']) if (!l[k] || typeof l[k] !== 'object') l[k] = {};
     return l;
   }
   L.on = () => !bypass() && !(G.camp && G.camp.introPending());
@@ -52,11 +52,12 @@ function attach(G, api) {
     return (SM[id] = n);
   };
   function calc() {
+    const sk = st().skip, got = id => isDone(id) || !!sk[id];   // skip: what an older life had walked past already
     let i = 0;
-    while (i < ST.length && ST[i].spine.every(isDone)) i++;
+    while (i < ST.length && ST[i].spine.every(got)) i++;
     healed = i >= ST.length;
     const s = ST[Math.min(i, ST.length - 1)];
-    stage = s.id; total = s.spine.length; done = s.spine.filter(isDone).length;
+    stage = s.id; total = s.spine.length; done = s.spine.filter(got).length;
     // half a mission counts too: it gets louder while you are on it, not only when you hand it in
     const half = s.spine.some(id => !isDone(id) && save().m[id] && save().m[id].s === 'active') ? 0.5 : 0;
     stress = healed ? 0 : s.peak * Math.min(1, (done + half) / Math.max(1, total - 0.5));
@@ -148,7 +149,7 @@ function attach(G, api) {
         const q = ST[i - 1], over = i < stage || (healed && i === ST.length);
         if (over && !l.end[i]) {
           l.end[i] = s.day; G.dirty();
-          for (const m of F.monsters.slice()) if (!m.guard) F.removeMonster(m);
+          for (const m of F.monsters.slice()) if (!m.guard && !m.outpost) F.removeMonster(m);
           const p = P(); W.colorWave(p.x, p.z, { max: i === 6 ? 900 : 320, life: i === 6 ? 7 : 4 });
           if (G.color) G.color.apply();
           G.addHappy(i === 6 ? 40 : 12); F.heal(9999); if (G.sfx && G.sfx.level) G.sfx.level();
@@ -267,7 +268,8 @@ function attach(G, api) {
   L.canCall = () => L.on() && !healed && stage >= 2 && stress >= 0.3 && st().call !== save().day;
   L.callWho = () => D.CAST[lifeline()].n;
   L.call = async function () {
-    if (!L.canCall() || talking) return false;
+    if (!L.canCall()) return false;
+    if (talking) { U.toast('📞 One moment. Finish what you\'re doing first.'); return false; }
     const who = lifeline(); talking = true; st().call = save().day; G.dirty();
     try {
       await U.dialog({ who, lines: [pick(LI.CALLS[who])] });
@@ -293,12 +295,18 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ start: a save from before the pyramid
   {
-    calc(); const l = st(), n = D.CAMPAIGN.WILD.length, tier = G.camp ? G.camp.tier() : 0;
+    const l = st(), n = D.CAMPAIGN.WILD.length, tier = G.camp ? G.camp.tier() : 0;
+    if (l.n == null && (tier > 0 || veteran())) {   // a life that skipped an optional mission long ago does not fall back to that chapter
+      let top = 0; for (const q of ST) if (q.spine.some(id => !/^[sz]-/.test(id) && isDone(id))) top = q.id;
+      for (const q of ST) if (q.id < top) for (const id of q.spine) if (!isDone(id)) l.skip[id] = 1;
+    }
+    calc();
     if (l.n == null && (tier > 0 || veteran())) { // where you already are, without replaying the cards; the nice things you met stay
       for (let i = 1; i < stage; i++) { l.start[i] = l.low[i] = l.end[i] = save().day; }
       l.n = stage; D.CAMPAIGN.WILD.slice(0, Math.min(tier, n)).forEach(w => { l.wild[w.id] = 1; });
       if (healed) l.end[6] = save().day;
     }
+    if (healed && G.color) G.color.apply('snap');   // the colour module started first and did not know yet
     last = true;
   }
 

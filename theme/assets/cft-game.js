@@ -42,6 +42,10 @@ function newSave(o) {
   };
 }
 function migrate(s) {
+  if (!s.dodge2) {   // 2026-12-26: this mission counted blocks and parries before; its count starts again from here
+    const h = s.m && s.m['s-hold-line']; if (h && h.s === 'active') h.b = (s.counters || {})[h.st ? 'perfectdodges' : 'dodges'] || 0;
+    s.dodge2 = true;
+  }
   const base = newSave({ home: s.home, name: s.name, look: s.look });
   for (const k of Object.keys(base)) if (s[k] === undefined) s[k] = base[k];
   for (const k of Object.keys(base.stats)) if (typeof s.stats[k] !== 'number') s.stats[k] = 1;
@@ -365,6 +369,10 @@ function mount(root, opts) {
     if (r.money) { addMoney(r.money); parts.push('💵 ' + fmt$(r.money)); }
     if (r.xp) parts.push('⭐ ' + addXp(r.xp, 'quest') + ' XP');
     for (const k of Object.keys(r.stats || {})) { addStat(k, r.stats[k], true); const st = D.STATS.find(s => s.id === k); parts.push(st.e + ' +' + r.stats[k] + ' ' + st.name); }
+    if (r.own && D.ITEMS[r.own] && !save.owned[r.own]) {   // a present to keep; it goes into your hand when that hand is weaker
+      save.owned[r.own] = true; const nw = D.ITEMS[r.own], cur = wornIn(nw.slot), cw = cur && cur.src !== 'loot' && D.ITEMS[cur.id]; parts.push(nw.e + ' ' + nw.n);
+      if (!cur || (cw && cw.weapon && nw.weapon && cw.weapon.dmg < nw.weapon.dmg)) wearShop(r.own);
+    }
     for (const k of Object.keys(r.items || {})) { giveItem(k, r.items[k]); if (r.items[k] > 0) parts.push(D.ITEMS[k].e + ' ' + D.ITEMS[k].n); }
     for (const k of Object.keys(r.rel || {})) { addRel(k, r.rel[k]); parts.push('❤️ ' + D.CAST[k].n); }
     if (r.happy) { addHappy(r.happy); parts.push('😊 +' + r.happy); }
@@ -894,7 +902,8 @@ function mount(root, opts) {
   async function completeMission(id) {
     const m = getM(id), ms = save.m[id];
     ms.s = 'done'; ms.done = save.day;
-    G.sfx.done();
+    const hush = /^z-/.test(id);   // the last three are quiet ones: no confetti, no shouting (cft-life.js)
+    if (!hush) G.sfx.done();
     const parts = applyReward(m.reward || {}, m.title);
     if (G.rpg && MISSION[id]) G.rpg.questDone(m);  // a reward to choose from three
     if (MISSION[id]) bump('missions'); else bump('jobs');
@@ -902,10 +911,10 @@ function mount(root, opts) {
     log('Completed: ' + m.title, '🏆');
     if (save.track === id) save.track = G.activeMissions()[0] || null;
     updateBeam();
-    U.confetti();
+    if (!hush) U.confetti();
     if (m.outro && m.outro.length) await sayLines({ who: m.giver, raw: m.outro, kind: 'outro', m: MISSION[id] ? m : null });
-    U.banner('🏆 ' + m.title, parts.join(' · ') || 'Mission complete!', 'done');
-    if (G.hero) G.hero.event('mission', { m });
+    if (hush) U.feed('🌅', m.title); else U.banner('🏆 ' + m.title, parts.join(' · ') || 'Mission complete!', 'done');
+    if (G.hero && !hush) G.hero.event('mission', { m });
     if (G.story) G.story.onMission(m);
     if (save.dyn[id]) { delete save.dyn[id]; delete save.m[id]; }
     refreshAvailability();

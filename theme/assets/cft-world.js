@@ -7647,7 +7647,7 @@ float cftWhole() {
           if (W.onTetherEnd) W.onTetherEnd('jump');
         } else if (tethD > 1.5) {
           player.vel.x = dx / tethD * sp + cy * sd - sy * fw; player.vel.z = dz / tethD * sp - sy * sd - cy * fw;
-          player.vy = dy / tethD * sp + 1.2; player.grounded = false;
+          player.vy = dy / tethD * sp + (dy < 4 && tethD > 8 ? 3.4 : 1.2); player.grounded = false;   // a level pull still lifts you off the road
         }
       }
       if (player.dodge) { // the dodge owns your speed until it ends (or a wall, the web or a climb takes over)

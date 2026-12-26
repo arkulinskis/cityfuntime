@@ -72,7 +72,7 @@ function attach(G, api) {
     if (it.ar) parts.push('Armour ' + it.ar);
     if (it.lf) parts.push('+' + it.lf + ' health');
     if (it.sp) parts.push('+' + Math.round(D.calc.speedMore(it.sp) * 100) + '% speed');
-    if (it.blk) parts.push('Block +' + Math.round(it.blk * 100) + '%');
+    if (it.blk) parts.push('+' + Math.round(it.blk * 100) + '% longer dodge');
     parts.push(...Object.keys(it.st || {}).map(k => '+' + it.st[k] + ' ' + (D.STATS.find(x => x.id === k) || { name: k }).name));
     const pk = perkText(it); if (pk) parts.push(pk);
     return parts.join(' · ') || 'Sells for ' + fmt$(sellPrice(it));

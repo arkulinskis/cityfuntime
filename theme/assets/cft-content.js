@@ -443,7 +443,7 @@ M('c1-wheel', 1, 'Street School: Both Hands', 'max', 'home', { m: ['c1-dodge'], 
   { do: 'count', key: 'webpulls', n: 2, text: 'Point at a wall and hold the middle button or R: throw 2 webs (phone: hold 🕸️)' }],
 ['You stuck yourself to a building on purpose! Mom would be so confused. One more lesson, and it is the important one.'], { xp: 80, money: 15 });
 M('c1-floor', 1, 'Street School: Read the Floor', 'max', 'home', { m: ['c1-wheel'] }, [
-  'Okay, the wobbly things. The figments. They always draw where they are going to hit. It is very polite of them, really.',
+  'Okay, the wobbly things. You talk in your sleep, cuz. Apparently they always draw where they are going to hit. It is very polite of them, really.',
   'RED on the ground: get out of the shape, or dodge as it lands. BLUE is a wave: jump over it. VIOLET is a swing at your head: roll under it.',
   'And right after they miss, they stand there feeling silly. That is when you bonk.',
 ], [{ do: 'count', key: 'teledodges', n: 4, text: 'Dodge 4 marked attacks: get out of the shape before it lands' },
@@ -507,7 +507,7 @@ M('c2-groceries', 2, "Nonna's Groceries", 'rosa', 'bakery', { m: ['c2-flyers'] }
   'My Sunday sauce needs tomatoes, and my legs need a break. Go to {place} and get my groceries. They\'re already paid for.',
 ], [{ do: 'go', to: 'grocery', text: 'Pick up groceries at {place}', say: ['The cashier hands you a heavy bag. "For Rosa? Tell her hi!"'] },
   { do: 'go', to: 'giver', text: 'Bring the groceries to Rosa' }],
-['Rosa: Grazie! Come Sunday, there will be a plate for you.'], { money: 35, xp: 70, rel: { rosa: 10 }, items: { sauce: 1 } });
+['Rosa: Grazie! Come Sunday, there will be a plate for you.', 'Rosa: And take my old frying pan. A home starts with a pan. The door comes later.'], { money: 35, xp: 70, rel: { rosa: 10 }, items: { sauce: 1 }, own: 'w_rosapan' });
 M('c2-priya', 2, 'Money Talks', 'rosa', 'bakery', { m: ['c2-flyers'] }, [
   "You want to really make money? Talk to my friend Priya at {place}. She's a banker, but a nice one.",
 ], [{ do: 'talk', who: 'priya', at: 'bank', text: 'Meet Priya at {place}', say: [
@@ -1068,6 +1068,7 @@ Object.assign(D.ITEMS, {
   w_bubble: { n: 'Bubble blaster', e: '🫧', p: 900, type: 'gear', slot: 'weapon', req: { lvl: 6 }, weapon: { dmg: 3, reach: 18, knock: 4, ranged: 'shot', mesh: 'bubble', word: 'BLOOP!', puff: '🫧' } },
   // more bonkers with very different reach (2026-11-19)
   w_pan: { n: 'Cast-iron frying pan', e: '🍳', p: 70, type: 'gear', slot: 'weapon', weapon: { dmg: 3, reach: 1.8, arc: 110, cd: 0.5, knock: 7, stun: 0.8, mesh: 'pan', word: 'BONNNG!' } },
+  w_rosapan: { n: 'Rosa\'s old frying pan', e: '🍳', p: 40, type: 'gear', slot: 'weapon', weapon: { dmg: 1.5, reach: 1.9, arc: 120, cd: 0.5, knock: 5, stun: 0.6, mesh: 'pan', word: 'BONNNG!' } },   // a gift (c2-groceries); she asks for it back in z-pan
   w_selfie: { n: 'Selfie stick', e: '🤳', p: 55, type: 'gear', slot: 'weapon', stats: { style: 1 }, weapon: { dmg: 1.3, reach: 4.6, arc: 40, hits: 2, knock: 3, stun: 0.6, mesh: 'selfie', word: 'CLICK!', puff: '✨' } },
   w_rake: { n: 'Garden rake', e: '🍂', p: 85, type: 'gear', slot: 'weapon', weapon: { dmg: 2, reach: 4.0, arc: 150, cd: 0.5, knock: 5, mesh: 'rake', word: 'SCRAAAPE!', puff: '🍂' } },
   w_yoyo: { n: 'Giant yo-yo', e: '🪀', p: 140, type: 'gear', slot: 'weapon', weapon: { dmg: 1.8, reach: 6.2, arc: 24, hits: 1, cd: 0.38, knock: 4, stun: 1.2, mesh: 'yoyo', word: 'YO-YO!' } },
@@ -1193,7 +1194,7 @@ D.PILLOW_FIGHT = ['Pillow fight!!', 'Hahaha! Again!', 'Oh it\'s ON.', 'Feathers 
 D.STREETFOLK = [
   { id: 'marcel', n: 'Marcel', e: '🎷', hi: 'Spare a coin for a retired saxophone legend?', story: ['I played every club on this street. The clubs are condos now. The saxophone is a lamp.', 'One night a goose walked on stage. Best duet of my life.'], look: { beard: true, beanie: 0x24324a, coat: 0x5b4636 } },
   { id: 'dolores', n: 'Dolores', e: '🐈', hi: 'Chairman Meow and I accept coins, tuna and compliments.', story: ['The cat is the brains of this operation. I\'m just the legs.', 'I used to run a bookshop. I still give recommendations. Free. Unstoppable.'], look: { long: true, hair: 0xd9d4cc, coat: 0x9b2c4f, scarf: 0xf2b134 } },
-  { id: 'ray', n: 'Captain Ray', e: '⚓', hi: 'Ahoy! Any change for an old sailor on dry land?', story: ['Thirty years at sea. Never once saw a sea monster. Moved here: slimes everywhere.', 'A lamp post is just a lighthouse that gave up.'], look: { beard: true, hat: 0x24324a, coat: 0x2b4c7e } },
+  { id: 'ray', n: 'Captain Ray', e: '⚓', hi: 'Ahoy! Any change for an old sailor on dry land?', story: ['Thirty years at sea. Never once saw a sea monster. Moved here: pigeons everywhere.', 'A lamp post is just a lighthouse that gave up.'], look: { beard: true, hat: 0x24324a, coat: 0x2b4c7e } },
   { id: 'pete', n: 'Poet Pete', e: '📜', hi: 'A coin for a poem? Refunds in haiku only.', story: ['Roses are red, rent is absurd, I live outside, so does that bird.', 'I rhymed "orange" once. Nobody was there. I think about it every day.'], look: { glasses: true, beanie: 0x7b52c7, scarf: 0xef6aa5 } },
   { id: 'tina', n: 'Big Tina', e: '♟️', hi: 'Got a dollar? I\'ll teach you a chess opening. Got two? I\'ll let you win.', story: ['Undefeated on this corner since the spring. A pigeon came close.', 'Life is like chess. I\'m currently in the endgame with a very good knight.'], look: { long: true, beanie: 0xe8453c, coat: 0x1f2937 } },
   { id: 'gus', n: 'Old Gus', e: '🐦', hi: 'The pigeons and I would appreciate a small donation.', story: ['I know every pigeon by name. That one is Kevin. They are all Kevin.', 'People walk past. Pigeons never do. Loyal birds.'], look: { beard: true, hair: 0xd9d4cc, hat: 0x5b4636, coat: 0x6b7280 } },
@@ -1202,8 +1203,8 @@ D.STREETFOLK = [
   { id: 'sunny', n: 'Sunny', e: '🌞', hi: 'Morning! Or evening! Either way: a coin would make it sunnier.', story: ['Best view in the city, this bench. And no rent. You should see my skylight.', 'I give out free compliments. You have excellent posture.'], look: { hat: 0xf2b134, coat: 0xff8a3d } },
   { id: 'duchess', n: 'The Duchess', e: '🛒', hi: 'One may approach the cart. Tributes of coin are customary.', story: ['This cart has four wheels and a throne. Name another vehicle that does.', 'I was nearly royalty once. The paperwork was dreadful.'], look: { long: true, hair: 0x8a8a8a, coat: 0x7b52c7, scarf: 0xf4f1ea } },
 ];
-D.FOLK_THANKS = ['Bless you, friend.', 'You\'re one of the good ones.', 'That\'s dinner sorted!', 'The street remembers.', 'Thank you. Truly.', 'May your coins be many and your slimes few.'];
-D.FOLK_SNUB = ['No worries. Have a good one.', 'Next time, maybe.', 'Mind the slimes.', 'Fair enough.'];
+D.FOLK_THANKS = ['Bless you, friend.', 'You\'re one of the good ones.', 'That\'s dinner sorted!', 'The street remembers.', 'Thank you. Truly.', 'May your coins be many and your socks dry.'];
+D.FOLK_SNUB = ['No worries. Have a good one.', 'Next time, maybe.', 'Mind the puddles.', 'Fair enough.'];
 D.FOLK_RUDE = ['Charming.', 'And a good day to you too, sunshine.', 'The pigeons heard that.'];
 D.FOLK_TITLES = [[0, 'Stranger'], [3, 'Friendly face'], [8, 'Friend of the street'], [16, 'Street saint'], [28, 'Royalty in waiting'], [40, 'Crowned']];
 D.CROWN_AT = 40;
@@ -1291,12 +1292,12 @@ S('s-armed', 'Armed and Ridiculous', 'dmitri', 'garage', { m: ['c1-couch'] }, ['
   'Dmitri: Not a real weapon! This is a nice neighbourhood. A baguette. A rubber chicken. Something with dignity.'],
   [{ do: 'count', key: 'weapons', abs: true, n: 1, text: 'Buy something silly to bonk with (bakeries sell baguettes 🥖)' }, { do: 'count', key: 'bonks', n: 2, text: 'Bonk 2 monsters with it (press F). Follow the arrow 👾' }],
   ['Dmitri: Ha! A warrior. A very silly warrior.'], { money: 60, xp: 160, stats: { cred: 0.5 }, rel: { dmitri: 8 } });
-S('s-night-shift', 'Night Shift', 'bouchard', 'community', { m: ['s-armed'] }, ['Bouchard: Officially, monsters do not exist. Unofficially, one ate my donut.',
+S('s-night-shift', 'Night Shift', 'bouchard', 'community', { m: ['s-armed'] }, ['Bouchard: Officially, monsters do not exist. Unofficially, you keep telling me about them, and I keep losing donuts.',
   'Bouchard: Clear five of them off my beat and I never saw you carrying that baguette.'],
   [{ do: 'count', key: 'bonks', n: 5, text: 'Bonk 5 monsters 👾' }], ['Bouchard: The streets are safe. The donuts are safe. Good work, citizen.'], { money: 110, xp: 260, stats: { cred: 1 }, rel: { bouchard: 12 } });
-S('s-king-blob', 'Long Wobble the King', 'bouchard', 'community', { m: ['s-night-shift'], lvl: 4 }, ['Bouchard: There is a big one. Purple. Wears a crown. Calls itself King Blob.',
+S('s-king-blob', 'Long Wobble the King', 'bouchard', 'community', { m: ['s-night-shift'], lvl: 4 }, ['Bouchard: I am reading back your statement. "A big one. Purple. Wears a crown. Calls itself King Blob." I spelled it right.',
   'Bouchard: It only comes out in the dead of night. Bring your best bonking stick.'],
-  [{ do: 'count', key: 'boss', n: 1, text: 'Find and bonk King Blob (after 22:00) 👑' }], ['Bouchard: You dethroned a jelly. I am putting that in the report.'], { money: 300, xp: 500, stats: { cred: 2 }, sticker: 'trophy' });
+  [{ do: 'count', key: 'boss', n: 1, text: 'Find and bonk King Blob (after 22:00) 👑' }], ['Bouchard: You dethroned a jelly, you say. I am putting that in the report.'], { money: 300, xp: 500, stats: { cred: 2 }, sticker: 'trophy' });
 S('s-soup', 'The Street Remembers', 'rosa', 'bakery', { m: ['c1-rosa'] }, ['Rosa: You see the people on the corners, yes? Marcel, Dolores, the Captain? They are neighbours too.',
   'Rosa: A coin, a sandwich, five minutes of listening. Help three of them. This is how a street stays a street.'],
   [{ do: 'count', key: 'helped', n: 3, text: 'Help 3 street folk: a coin, some food or a listening ear 🧡' }], ['Rosa: Good. You have a heart. I was almost sure.'], { xp: 200, happy: 8, stats: { charm: 1 }, rel: { rosa: 10 } });
@@ -1503,7 +1504,7 @@ S('s-static', 'The Static', 'max', 'home', { m: ['c1-couch'] }, ['Max: Hey cuz..
   'Max: New city, no sleep, a million noises. My first month here my brain did weird stuff too. You\'re not the only one.',
   'Max: Whatever you\'re seeing, face it. Then let\'s get you checked out and get some proper sleep.'],
   [{ do: 'count', key: 'bonks', n: 3, text: 'Face 3 figments (press F)' }, { do: 'buy', item: 'checkup', text: 'Get a free check-up at a clinic 🩺' }, { do: 'sleep', text: 'Get a good night\'s sleep at home 😴' }],
-  ['Max: Better? Good. They might come back now and then, when the city gets loud. Friends, sleep and a good mood keep them quiet. And you can always talk to me.'],
+  ['Max: So the clinic says you\'re healthy, and tired. I could have told them tired. If it comes back, wake me up. I mean it. I\'m awake anyway. I have a guitar.'],
   { money: 50, xp: 220, happy: 10, rel: { max: 10 } });
 
 // ======================================================== the main character update (2026-11-17)
@@ -1556,9 +1557,9 @@ Object.assign(D.ITEMS, {
 // Outposts: places figments occupy until you clear them (G.hero). bonus = what one liberation adds for good.
 D.OUTPOSTS = {
   hearton: { e: '🍩', n: 'Tom Hearton\'s', what: 'energy', bonus: 5, cap: 100, free: '☕ Free double-double (once a day)', freeItem: 'doubledouble',
-    thanks: ['Staff: You saved the morning rush! Coffee is on us. Forever.', 'Staff: Our hero! Your double-double is always free here.', 'Staff: The figments ate ALL the Tom-Bits. You\'re a legend for this.'] },
+    thanks: ['Staff: You saved the morning rush! Coffee is on us. Forever.', 'Staff: Our hero! Your double-double is always free here.', 'Staff: You shouted at the Tom-Bits, and then you bought ALL of them. You\'re a legend for this.'] },
   grocery: { e: '🛒', n: 'Grocery', what: 'health', bonus: 5, cap: 150, free: '🍎 Free snack bag (once a day)', freeItem: 'juice',
-    thanks: ['Cashier: Clean-up on aisle you! Thank you, hero!', 'Cashier: They were hiding in the frozen aisle. You were amazing.', 'Manager: Free snacks for life. And a standing ovation.'] },
+    thanks: ['Cashier: Clean-up on aisle you! Thank you, hero!', 'Cashier: You checked the whole frozen aisle for me. Twice. I feel very safe.', 'Manager: Free snacks for life. And a standing ovation.'] },
 };
 D.OUTPOST_CAPTAIN = { hearton: 'Night Manager of the Static', grocery: 'Aisle Tyrant' };
 
@@ -1628,15 +1629,15 @@ D.TIPS.push('Watch for the red ❗: a figment is winding up. Step aside (A or D 
 D.CHATTER.push('The coffee machine at Tom Hearton\'s works again. Was that you?', 'You look like you could take on the whole city today.');
 
 // New missions for the update: they teach the new things one by one
-S('s-hold-line', 'Hold the Line', 'max', 'home', { m: ['s-static'] }, ['Max: Okay, champ, fighting tip. The figments always wind up before they hit. See the red ❗?',
+S('s-hold-line', 'Let It Miss', 'max', 'home', { m: ['s-static'] }, ['Max: Okay, champ, I\'ve been thinking about your things. You said they always wind up before they hit, and there\'s a red mark. Right? ❗',
   'Max: Step aside right before it lands: A or D, and Space. They put everything into that swing. Miss you once, and they are wide open.'],
   [{ do: 'count', key: 'dodges', n: 3, text: 'Dodge 3 attacks (A or D + Space), then hit back' }, { do: 'count', key: 'perfectdodges', n: 1, text: 'Land a PERFECT DODGE (when the ring turns gold)' }],
   ['Max: Did you see your face? Pure main character. I\'m so proud of you.'], { money: 60, xp: 260, stats: { fit: 1 }, rel: { max: 8 } });
-S('s-morning-rush', 'Morning Rush', 'bouchard', 'community', { m: ['c1-sleep'] }, ['Bouchard: Citizen. We have a situation. Figments have taken over a Tom Hearton\'s.',
-  'Bouchard: No coffee. No Tom-Bits. The whole precinct is in shock. You\'re the only one who can see them. Go.'],
+S('s-morning-rush', 'Morning Rush', 'bouchard', 'community', { m: ['c1-sleep'] }, ['Bouchard: Citizen. We have a situation. You have been staring into the Tom Hearton\'s for ten minutes, and now nobody else dares to go in.',
+  'Bouchard: No coffee. No Tom-Bits. The whole precinct is in shock. I looked inside. I saw donuts. You go and look. I will hold the door.'],
   [{ do: 'count', key: 'lib_hearton', n: 1, text: 'Liberate a Tom Hearton\'s 🍩 (the minimap shows them)' }],
   ['Bouchard: You did it! Free double-doubles for the hero. Between you and me, you\'re my favourite citizen.'], { money: 90, xp: 300, stats: { cred: 1 }, rel: { bouchard: 15 } });
-S('s-aisle-hero', 'Aisle Hero', 'rosa', 'bakery', { m: ['c1-rosa'] }, ['Rosa: Dear, the grocery store is full of those shadowy things you see. The cashier is hiding behind the melons!',
+S('s-aisle-hero', 'Aisle Hero', 'rosa', 'bakery', { m: ['c1-rosa'] }, ['Rosa: Dear, you left the grocery store without my tomatoes. You said it was full. I went and looked. It was the cashier and forty melons.',
   'Rosa: You\'re so brave. Go clear them out, and I\'ll make you my famous soup.'],
   [{ do: 'count', key: 'lib_grocery', n: 1, text: 'Liberate a grocery store 🛒' }],
   ['Rosa: My hero! You\'re the best thing that ever happened to this street. Soup is on Sunday.'], { money: 80, xp: 280, happy: 8, rel: { rosa: 12 } });
@@ -1910,7 +1911,7 @@ S('s-magnet', 'Animal Magnetism', 'jay', 'tech', { m: ['c4-jay'] }, ['Jay: Okay,
     'Jay: Anyway. Keep the watch. If a bus follows you home, that one is mine.'], { money: 120, xp: 320, stats: { cred: 1 }, rel: { jay: 12 } });
 
 // Missions for the chaos update (givers who already know you, at their usual spots)
-S('s-pew', 'Pew Pew Diplomacy', 'bouchard', 'community', { m: ['s-morning-rush'] }, ['Bouchard: Citizen. Figments have started throwing things. Tomatoes. Goo. And the seagulls... I won\'t say what the seagulls throw.',
+S('s-pew', 'Pew Pew Diplomacy', 'bouchard', 'community', { m: ['s-morning-rush'] }, ['Bouchard: Citizen. You ducked four times while I said hello. Tomatoes, you say? Goo? And the seagulls... I won\'t say what the seagulls throw.',
   'Bouchard: Time to fight fire with water balloons. Get something that shoots and show them.'],
   [{ do: 'count', key: 'shots', n: 20, text: 'Fire a ranged weapon 20 times (toy shops sell water balloon launchers 🎈, fast food places sell spitball straws 🥤)' }, { do: 'count', key: 'bonk_gull', n: 3, text: 'Bonk 3 seagull snipers out of the sky 🕊️' }],
   ['Bouchard: The skies are safe. My hat is not. Never mind my hat.'], { money: 220, xp: 450, stats: { cred: 1 }, rel: { bouchard: 10 } });
@@ -2109,10 +2110,10 @@ S('s-firefighter', 'Smoke Signals', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, 
   'Max: You have that little extinguisher 🧯. Point at the fire and hold on. Put out three of them before they spread.'],
   [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: point at one and hold the middle button or R (phone: hold 🕸️). Water and hydrants work too' }],
   ['Max: You smell like a campfire and a hero. Mostly campfire.'], { money: 220, xp: 420, stats: { fit: 1, cred: 1 }, rel: { max: 8 } });
-S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Max: Don\'t panic. But there is a figment the size of an office tower walking down the street.',
-  'Max: Big things have a weak spot. When it stomps and gets dizzy, a glowing heart pops out. HIT THAT. Jump over the shockwave.'],
+S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Max: Don\'t panic. But you said it again. "Why is the building walking?" You said that on my couch, the first night.',
+  'Max: I don\'t see it, cuz. But you told me how they work. It stomps, you jump. It gets dizzy, a glowing heart pops out. HIT THAT.'],
   [{ do: 'count', key: 'megas', n: 1, text: 'Beat a MEGA figment: jump its stomp, then hit the glowing weak spot while it\'s dizzy' }],
-  ['Max: You... you beat a building. A building with a FACE. I need to sit down.'], { money: 600, xp: 1200, stats: { fit: 2, cred: 2 }, rel: { max: 12 } });
+  ['Max: Is it gone? Okay. ... I was here the whole time. I looked exactly where you were looking. I need to sit down.'], { money: 600, xp: 1200, stats: { fit: 2, cred: 2 }, rel: { max: 12 } });
 
 // ======================================================== D.TUNE: the knobs (2026-11-17)
 // Every balance number a play-test note is likely to touch lives here: change it here, not in the engine files.
@@ -2379,8 +2380,8 @@ D.TUNE = {
   },
   aim: {                          // cft-aim.js (2026-11-19): the right-mouse sight, the web, rainbow guides
     range: 70,                    // metres the sight looks for a figment / wall / ground
-    foamR: 12,                    // a fire this near under the dot: the middle button is the extinguisher
-    webHop: 3.5, webAgain: 0.08, webHelp: [[0, 0.22], [0.22, 0.1], [-0.22, 0.1], [0.42, 0.25], [-0.42, 0.25], [0.7, 0.3], [-0.7, 0.3]],   // letting go: lift (m/s), seconds until the next web; where else it feels for a wall [turn, up] (rad)
+    foamR: 9.5,                    // a fire this near under the dot: the middle button is the extinguisher
+    webHop: 3.5, webAgain: 0.08, webHelp: [[0, -0.07], [0, 0.22], [0.22, 0.1], [-0.22, 0.1], [0.42, 0.25], [-0.42, 0.25], [0.7, 0.3], [-0.7, 0.3]],   // letting go: lift (m/s), seconds until the next web; where else it feels for a wall [turn, up] (rad)
     webRange: 42, webCd: 0.3, webSpeed: 230,   // web: how far it sticks, seconds between shots, how fast the strand flies (m/s)
     webV0: 9, webAcc: 70, webMax: 30, webLife: 3.2,   // the pull: start speed, speed gained per second, top speed, give up after (s)
     webStun: 2.2,                 // seconds a webbed figment is stuck
@@ -2468,6 +2469,7 @@ D.TUNE = {
     megaClear: 5, megaPop: 2.5, megaLunge: 2.2,   // no loose building pieces this near its open heart (m); how far out of its body the heart pops towards you; a punch this much too short still lunges to it
     megaStop: 21, megaHide: 1.7,     // it comes this near and stops there, but only where you can see it; walks megaHide x faster while a house hides it
     megaMoves: 2, megaRest: [0.7, 1.4], megaHalf: 0.5, megaChain: 0.3,   // moves between two stomps (a stomp opens its heart), seconds between moves; below this share of health two moves come in a row, this many s apart
+    megaHurt: 0.45,   // its stomp hit you: the heart is open only this share of the time (you dodged nothing)
     megaOpen: 5.5, megaCrash: 3, megaStomp: 0.6, megaRock: 0.5, megaRam: 9, megaRamDmg: 0.28, megaRamWait: 9, megaCool: 6,   // seconds its heart is open, and after it ran into a house; stomp, rock = x its hit; m/s a car needs to open it, damage per m/s, seconds before the next ram counts; metres around the open heart where fires go out
     secretsPerTile: 2, secretSee: 38, secretGap: [1.0, 4.2],   // secrets: best spots per block, metres you can see one from, gap widths that count as tight
   },
@@ -2557,9 +2559,9 @@ D.WRECK = {
   KICK: ['GOAL!', 'PUNT!', 'BOOT!', 'FORE!', 'HOOF!'],
   CHAIN: [[2, 'DOUBLE TROUBLE!', 'mint'], [3, 'DOMINO EFFECT!', 'gold'], [5, 'URBAN PLANNING!', 'pink'], [8, 'CITY COUNCIL IS CALLING!', 'violet'], [12, 'WHO NEEDS A SKYLINE?', 'red']],
   WHO: ['👵', '🧔', '👩‍🦰', '👨‍🍳', '🧑‍🎤', '🕵️', '👶', '🐈', '🐕', '🧛', '🤵', '🧜‍♀️'],
-  LOVED: ['Best eviction ever!', 'AGAIN! AGAIN!', 'Ten years I waited for this view!', 'I felt ALIVE!'],
-  MEH: ['I was in the bath.', 'My soup!', 'Was that load-bearing?', 'I\'ll need that back.', 'Five more minutes...'],
-  HATED: ['I JUST vacuumed!', 'My landlord will hear about this.', 'Zero stars.', 'I had guests!'],
+  LOVED: ['What a breeze today!', 'I feel ALIVE! Is it the coffee?', 'It\'s so bright in here today.', 'You look like you need a hug.'],
+  MEH: ['I was in the bath.', 'My soup!', 'Is there a draught?', 'Why am I outside?', 'Five more minutes...'],
+  HATED: ['I JUST vacuumed!', 'Why are you staring at my house?', 'Can I help you?', 'I had guests!'],
   INSIDE: ['🦆', '🕺', '🛁', '🦑', '🎂', '🧙', '🦖', '👽', '🐙', '🎷'],
   CAUGHT: ['...THIS IS NOT WHAT IT LOOKS LIKE', 'DO YOU MIND?!', 'WE WERE REHEARSING!', 'KNOCK FIRST!', 'CLOSE THE WALL!'],
   JACK: ['🤡', '🐔', '🃏', '🦄', '👹', '🐸'], POPGOES: ['POP GOES THE WEASEL!', 'SURPRISE!', 'PEEKABOO!', 'TA-DAAA!'],
@@ -2624,15 +2626,15 @@ S('s-roof', 'A Roof of One\'s Own', 'dmitri', 'hardware', { m: ['s-scrap'] }, ['
   [{ do: 'count', key: 'built_flag', n: 1, text: 'Get onto a roof and plant your base flag 🏴 (C, then the last tab)' },
    { do: 'count', key: 'built', n: 5, text: 'Make it yours: build 5 more pieces' }],
   ['Dmitri: Now you have address in the sky. People will come to look. Some leave money. I take ten percent. Joke. Five.'], { money: 250, xp: 500, stats: { cred: 2 }, rel: { dmitri: 10 } });
-S('s-demolition', 'Creative Demolition', 'kai', 'park', { m: ['s-scrap'], lvl: 3 }, ['Kai: Did you know every building in this town falls down in its own way? Some go like jelly. Some go like POPCORN.',
+S('s-demolition', 'Creative Demolition', 'kai', 'park', { m: ['s-scrap'], lvl: 3 }, ['Kai: You said every building in this town falls down in its own way. Some go like jelly. Some go like POPCORN. Dude, I think about that a lot.',
   'Kai: Towers are the best. They fall on the next one. And that one falls on the next one. It all puts itself back, I checked.'],
   [{ do: 'count', key: 'houses_down', n: 3, text: 'Knock down 3 buildings: bonk a wall until it cracks through, ram it with a car, stomp on the roof, or use the house gun' },
    { do: 'count', key: 'chunkkicks', n: 3, text: 'Run into 3 of the pieces to kick them' }],
-  ['Kai: The old lady gave you a nine out of ten! She NEVER gives a nine!'], { money: 300, xp: 700, stats: { cred: 2 }, rel: { kai: 10 } });
-S('s-siren', 'Storm Season', 'dmitri', 'hardware', { m: ['s-roof'], lvl: 4 }, ['Dmitri: The hurricane, you remember? It is still up there. It listens. I made a horn that insults it.',
+  ['Kai: The old lady on the bench gave your whole performance a nine out of ten! She NEVER gives a nine!'], { money: 300, xp: 700, stats: { cred: 2 }, rel: { kai: 10 } });
+S('s-siren', 'Storm Season', 'dmitri', 'hardware', { m: ['s-roof'], lvl: 4 }, ['Dmitri: You told me about the hurricane. You say it is still up there. You say it listens. So I made a horn that insults it.',
   'Dmitri: Put the horn down, build around it, and when it answers, we hold. Walls in front. Pies behind. This is all my military knowledge.'],
   [{ do: 'count', key: 'raids', n: 1, text: 'Place the storm siren 📯 and keep it standing through three waves (walls, sticky goo, zappers, pies)' }],
-  ['Dmitri: It blinked. The STORM blinked! I will put this on a T-shirt.'], { money: 500, xp: 1100, stats: { cred: 2, smarts: 1 }, rel: { dmitri: 12 } });
+  ['Dmitri: You stood three hours in the wind, and you blinked last. I will put this on a T-shirt.'], { money: 500, xp: 1100, stats: { cred: 2, smarts: 1 }, rel: { dmitri: 12 } });
 D.TIPS.push('Smash things, then press C: everything you break is building material.', 'Bonk a wall a few times and it cracks. A few more and the whole house goes, in its own special way.',
   'Towers fall away from whoever pushed them. Aim them at each other.', 'Plant a base flag 🏴 on a roof and what you build there stays for good.');
 
@@ -2730,13 +2732,13 @@ D.calc = {
 D.LIFE = {
   STAGES: [
     { id: 1, e: '💵', n: 'Get by', need: 'Some money of your own', peak: 0.55,
-      spine: ['c1-couch', 'c1-dodge', 'c1-wheel', 'c1-floor', 'c1-coffee', 'c1-rosa', 'c1-bread', 'c1-phone', 'c1-sleep', 'c2-flyers', 'c2-priya', 'c2-lemons', 'c2-profit'],
-      start: ['Eleven dollars', 'A bag, eleven dollars, and a couch that belongs to somebody else. Start with the money. The rest can wait its turn.'],
+      spine: ['c1-couch', 'c1-dodge', 'c1-wheel', 'c1-floor', 'c1-coffee', 'c1-rosa', 'c1-bread', 'c1-library', 'c1-phone', 'c1-sleep', 'c2-flyers', 'c2-priya', 'c2-lemons', 'c2-profit'],
+      start: ['Somebody else\'s couch', 'A bag, an empty wallet, and a couch with somebody else\'s blanket on it. Start with the money. The rest can wait its turn.'],
       calm: ['Oh! You\'re the cousin. On the couch.', 'New here? You get used to the hills.', 'Morning.', 'Is Max still playing that guitar at two in the morning?', 'Need a job? Ask Rosa. Everybody asks Rosa.'],
       tense: ['Are you all right? You were waving your arms.', 'Who were you talking to?', 'Mum, what is that person fighting?', 'Let\'s cross here, sweetie.'],
-      low: { who: 'max', lines: ['Hey. You awake? You were fighting my coat rack again.', 'I\'m not mad. It\'s an ugly coat rack.', 'Was it a big one?'],
+      low: { who: 'max', lines: ['Hey. You nodded off. You were fighting my coat rack.', 'I\'m not mad. It\'s an ugly coat rack.', 'Was it a big one?'],
         a: [['Pretty big, yeah.', 'Okay. ... I couldn\'t see it. But I moved the coat rack, so you\'ve got some room.'], ['It was nothing. Go back to sleep.', 'Sure. The door\'s open, though. In case nothing comes back.']] },
-      end: ['The first hundred', 'It isn\'t much. You count it twice anyway. Nobody gave it to you. You got up, and you went out, and you did the thing, and then you did it again the next day.', 'Max leaves the light on tonight. He says he forgot.'] },
+      end: ['The first two hundred', 'It isn\'t much. You count it twice anyway. Nobody gave it to you. You got up, and you went out, and you did the thing, and then you did it again the next day.', 'Max leaves the light on tonight. He says he forgot.'] },
     { id: 2, e: '🔑', n: 'A door that locks', need: 'A home of your own', peak: 0.7,
       spine: ['c2-groceries', 'c2-meatball', 's-static', 's-hold-line', 'c2-room', 'c2-warming'],
       start: ['Somewhere to put your shoes', 'You have a little money now, and it\'s quiet out. It would be nice to have a door. With you on the inside of it, and everything else on the outside.'],
@@ -2749,32 +2751,33 @@ D.LIFE = {
       spine: ['c2-walkies', 'c2-dogbiz', 'c3-kai', 'c3-bike', 'c3-courier', 'c7-plan', 'c7-bikes', 'c7-manager'],
       start: ['What do you do?', 'People at parties ask that. You\'d like to have an answer. Something with your name on it, that needs you on a Tuesday.'],
       calm: ['Morning, {name}! Off to work?', 'You\'re the one with the stand! My kids talk about you.', 'You always say hello. People notice that, you know.', 'Good to see you doing well.'],
-      tense: ['You ran out of the shop so fast. Is everything okay?', 'You look like you\'re listening to something.', 'I waited ten minutes. It\'s fine. Are you fine?', 'You\'ve got the pan with you again.'],
-      low: { who: 'priya', lines: ['You missed Tuesday. The customers saw you run out of the door with a pan.', 'Nobody laughed. Mrs. Adeyemi kept your coffee warm for an hour.', 'I am not asking what it was. I am asking what you need when it happens.'],
-        a: [['I don\'t know what I need.', 'That\'s an honest answer. Then we start small. You text me two words, "bad day", and I open the shop.'], ['I need to not lose this.', 'You won\'t. A business can survive a Tuesday. So can you. Text me two words, "bad day", and I open the shop.']] },
+      tense: ['You ran off so fast. Is everything okay?', 'You look like you\'re listening to something.', 'I waited ten minutes. It\'s fine. Are you fine?', 'You\'ve got the pan with you again.'],
+      low: { who: 'priya', lines: ['You missed Tuesday. The customers saw you run off down the street with a pan.', 'Nobody laughed. Mrs. Adeyemi kept your coffee warm for an hour.', 'I am not asking what it was. I am asking what you need when it happens.'],
+        a: [['I don\'t know what I need.', 'That\'s an honest answer. Then we start small. You text me two words, "bad day", and I open up for you.'], ['I need to not lose this.', 'You won\'t. A business can survive a Tuesday. So can you. Text me two words, "bad day", and I open up for you.']] },
       end: ['A Tuesday off', 'You sent two words this morning. Somebody else unlocked the shop, and turned the sign round, and sold the first coffee. The sky did not fall.', 'You checked, twice. It was just sitting up there, being blue.'] },
     { id: 4, e: '🤝', n: 'Somebody to call', need: 'Friends, and a family', peak: 0.9,
-      spine: ['c4-jay', 'c4-crew', 'c5-meet', 'c5-roses', 'c5-coffee', 'c5-glowup', 'c5-dinner', 'c5-sunset', 'c5-ask', 'c5-movein', 'c8-ring', 'c8-propose', 'c8-plan', 'c8-wedding'],
+      spine: ['c4-jay', 'c4-noor', 'c4-crew', 'c5-meet', 'c5-roses', 'c5-coffee', 'c5-glowup', 'c5-dinner', 'c5-sunset', 'c5-ask', 'c5-movein', 'c8-ring', 'c8-propose', 'c8-plan', 'c8-wedding'],
       start: ['Two chairs', 'You bought a second chair for the kitchen. Nobody has sat on it yet. You keep it where you can see it.'],
       calm: ['{name}! Come here, you. How are you? No, really, how are you?', 'You\'ve got a nice laugh. I hadn\'t heard it before.', 'We\'re having people over on Sunday. You\'re people.', 'You remembered my name!'],
       tense: ['You went somewhere just now. Behind your eyes.', 'You were squeezing my hand really hard.', 'Hey. Hey. It\'s only us here.', 'Your friends are looking for you. They\'re worried, not angry.'],
       low: { who: 'sam', lines: ['You keep looking over my shoulder.', 'What\'s there?'],
         a: [['Monsters. Every night. I fight them.', '... Every night? That sounds so tiring. ... Can I sit with you while they\'re here?'], ['Nothing. It\'s nothing.', 'Okay. When it\'s something, tell me. I\'m hard to scare. I do flowers for weddings.']] },
-      end: ['Both chairs', 'Somebody asks how you are, and then does something strange. They wait for the answer.', 'So you tell them. All of it: the noise, the nights, the pan. It takes an hour. Nobody leaves.'] },
+      end: ['Both chairs', 'Somebody asks how you are, and then does something strange. They wait for the answer.', 'So you tell them. Not all of it. The noise, the nights, a little of the pan. It takes an hour. Nobody leaves.'] },
     { id: 5, e: '👑', n: 'Being somebody', need: 'To become who you are', peak: 1,
-      spine: ['c6-luna', 'c6-block', 's-main-character', 'c6-cans', 'c6-three', 'c6-defend', 's-firefighter', 's-kaiju'],
+      spine: ['c6-luna', 'c6-block', 's-main-character', 's-luna-mural', 'c6-three', 'c6-defend', 's-firefighter', 's-kaiju'],
       start: ['What would you do with a quiet day?', 'You have money, a door, a job, people. You wake up and there is nothing you must do. It is wonderful for almost an hour. Go and find out who you are when nobody needs you.'],
       calm: ['There goes {name}. This street was grey before, do you remember?', 'You make it look easy. I know it isn\'t.', 'My daughter drew you. You\'re the one with the cape and the big smile.', 'You helped me move, last spring. I never forgot it.'],
       tense: ['It\'s you against the whole world today, isn\'t it?', 'You\'re very brave. I just wish I knew what for.', 'Please sit down for a second. Please.', 'You\'re shaking.'],
       low: { who: 'max', lines: ['I\'ve been watching you. You\'re incredible, you know that? Everyone says so.', 'And you look so, so tired.', 'What happens if you don\'t fight one?'],
         a: [['Then it gets somebody.', 'Has it ever? In all this time? ... I\'m not saying no. I\'m just asking.'], ['I\'ve never tried.', 'Okay. You don\'t have to try it alone. I just wanted to say that out loud.']] },
-      end: ['The biggest one', 'It came down in the middle of the road, taller than the church. It was the loudest thing you ever heard. People walked around you with their shopping.', 'And for the first time you wonder. Not "how do I win". Just: "why does nobody else look up?"'] },
+      end: ['The biggest one', 'It came down in the middle of the road, taller than the church. It was the loudest thing you ever heard. People walked around you with their shopping.', 'And for the first time you look away from it. You look at the people. A man is eating a sandwich. He isn\'t even chewing fast.'] },
     { id: 6, e: '🌅', n: 'The volume, down', need: 'Peace and quiet', peak: 0.35,
       spine: ['z-photos', 'z-thursday', 'z-pan'],
       start: ['Nobody else looks up', 'You start to ask people. Carefully, as if it were about the weather. "Did you hear that?" "Hear what?"'],
       calm: ['Hi, {name}. Take your time.', 'You don\'t have to be anywhere. Sit.', 'I like this bench. There\'s room for two.'],
       tense: ['Take your time.', 'We\'re not going anywhere.'],
-      low: null,
+      low: { who: 'sam', lines: ['You talked in your sleep again. It was different, though.', 'You said "after you". Very politely.'],
+        a: [['Who was I talking to?', 'I don\'t know. But you held the door for them.'], ['Did I wake you?', 'No. I was awake already. I was listening to you not be scared.']] },
       end: ['The volume, down', 'They don\'t disappear. Some evenings one still comes by, about the size of a cat, and sits at the other end of the bench. You nod at it. It nods back.', 'You sleep. You go on Thursdays. You call Max. The pan hangs on the wall and, now and then, somebody makes eggs in it.'] },
   ],
   // what a mission outside the spines needs first (the others: by chapter, or by the missions they build on)
@@ -2794,13 +2797,13 @@ D.LIFE = {
     max: ['Hey. ... Bad one? Okay. I\'m putting the kettle on. You don\'t have to talk. Just leave the phone on.', 'You called! Good. I\'m going to play you something. It\'s terrible. Ready?'],
     rosa: ['Dear. Sit down somewhere. Tell me five things you can see. ... Good. A dog, very good. What colour is the dog?', 'I am rolling dough. You breathe when I roll. In... and out. There. We made a pizza.'],
     priya: ['Bad day. Understood. The shop is covered until tomorrow. Your only task now is a glass of water. Report back.', 'You texted. That was the plan, and you did the plan. I am proud of you. Water first.'],
-    sam: ['I\'m coming. Stay on the phone. I\'m passing the bakery. I\'m passing the bench. I can see you. Look left.', 'They\'re loud today? Okay. Then we\'re quiet today. Come home the long way, along the trees.'],
+    sam: ['I\'m coming. Stay on the phone. I\'m passing the bakery. I\'m passing the bench. I can see you. Look left.', 'A loud day? Okay. Then we\'re quiet today. Come home the long way, along the trees.'],
   },
   CALL: { mins: 4, to: 0.3 },      // real minutes it helps, and what is left of the noise meanwhile
   FIG: [0.3, 1.5],                 // how many figments: x this when calm ... x this at full stress
   // things only you notice, said to yourself while it is loud
-  THOUGHTS: ['Nobody else is looking at it. How is nobody looking at it?', 'Was that a real sound?', 'Keep walking. Look normal.', 'They walked right through it. Right through.', 'Just one night without them. One.'],
-  WRECKED: ['There\'s a hole in that building. People are walking past it with their shopping.', 'The whole wall came down. Nobody even turned around.', 'It\'ll be fixed by morning. It always is. Isn\'t that strange?'],
+  THOUGHTS: ['Everybody here is so calm. How do they do it?', 'Was that a real sound?', 'Keep walking. Look normal.', 'That lady nearly walked into it. She must be very brave.', 'Just one night without them. One.'],
+  WRECKED: ['There\'s a hole in that building. People are walking past it with their shopping.', 'The whole wall came down. A man checked his watch and walked on.', 'It\'ll be fixed by morning. It always is. Isn\'t that strange?'],
   HEALED: ['Morning, {name}!', 'You look well. Really well.', 'The street looks lovely today, doesn\'t it?', 'Thursday already? See you there.', 'Coffee? I\'m buying. You always buy.', 'I heard you laughing from across the road. Best sound on this street.',
     'You did a hard thing, {name}. I hope you know that.', 'My sister sees things too. I told her about you. She\'s going on Thursday.'],
 };
@@ -2809,21 +2812,21 @@ D.LIFE = {
 // player did right"). H.did(key, {n, ...}) records a deed; the next passer-by names it. No deed, no praise. They never saw what you
 // were fighting, only what you did. min = from how many on; count = a counter that means the same deed; w = which one wins.
 D.PRAISE = {
-  mega: { w: 9, count: 'megas', say: ['You stood in the middle of the road and you did not run. I would have run.', 'The windows have stopped rattling. I don\'t know what you did. Thank you.'] },
+  mega: { w: 9, count: 'megas', say: ['You stood in the middle of the road, all alone, and you stayed on your feet. The bus waited for you. Nobody honked.', 'You\'ve stopped shaking. I was watching from my window. I\'m glad.'] },
   outpost: { w: 8, say: ['You walked into {place} all alone, and now it\'s open again. Thank you!', '{place} is open again! That was you. I saw you go in.'] },
   mission: { w: 7, say: ['{giver} told me about "{title}". You finished it. A lot of people don\'t finish things.', '"{title}", was that you? {giver} won\'t stop talking about it.', 'You said you\'d do it for {giver}, and then you did it. That\'s rarer than you think.'] },
   biz: { w: 7, say: ['I bought something at your place. Right change, big smile. I\'ll be back.'] },
   help: { w: 7, count: 'helped', say: ['You stopped for somebody when everyone else walked by. I saw that.', 'That was kind, what you did back there. You didn\'t have to.'] },
   comeback: { w: 6, say: ['You were on your knees. I saw you. And you got up.', 'You looked finished, and then you just weren\'t. How?'] },
   fire: { w: 6, count: 'fires_out', say: ['Everybody ran away from the smoke. You ran towards it.', 'That fire was out before I found my phone. Well done!'] },
-  reflect: { w: 5, say: ['You dived straight THROUGH that. Who does that?', 'You didn\'t duck away from it. You went at it. Wow.'] },
+  reflect: { w: 5, say: ['You dived straight THROUGH... what, exactly? Who does that?', 'You didn\'t duck away from it. You went at it. Wow.'] },
   perfect: { w: 5, say: ['You stepped aside at the very last moment. From what, I couldn\'t say. But what timing!', 'You waited, and waited, and THEN you moved. Nerves of steel.'] },
   open: { w: 4, count: 'opened', say: ['You let it come to you first. Then one good swing. That\'s patience.', 'Most people swing first. You watched, you stepped aside, and then you swung.'] },
   far: { w: 4, say: ['From all the way over there? {d} metres! I paced it out!', 'You took your time, you aimed, and you hit it from across the street. Good eye.'] },
   web: { w: 4, min: 3, count: 'webswings', say: ['{n} swings and your feet never touched the ground!', 'You let go at exactly the right moment. I\'d still be holding on.'] },
   untouched: { w: 4, min: 3, say: ['{n} swings, {n} hits, and not a scratch on you.', 'Not one step wasted. I was counting: {n} for {n}.'] },
   dodge: { w: 3, min: 3, count: 'dodges', say: ['{n} sidesteps in a row! Do you dance?', 'You\'re so light on your feet. Nothing gets near you.'] },
-  kill: { w: 2, min: 3, say: ['You just kept going. {n} times. I got tired watching.', '{n} in a row! Whatever they were, they\'re sorry now.'] },
+  kill: { w: 2, min: 3, say: ['You just kept going. {n} times. I got tired watching.', '{n} in a row! I have no idea at what. Lovely form, though.'] },
   stunt: { w: 4, count: 'stunts', say: ['You LANDED that! On the wheels!', 'You straightened it out in mid-air. I saw your hands.'] },
   job: { w: 5, count: 'jobs', say: ['I saw you work that whole shift. You didn\'t cut one corner.', 'Honest work, done properly. Good for you.'] },
   dex: { w: 3, count: 'dex', say: ['You stood so still for that photo. And you got it!'] },
@@ -2835,19 +2838,19 @@ D.CHAPTERS.push({ id: 14, n: 'The Volume, Down', e: '🌅', blurb: 'Nobody else 
 M('z-photos', 14, 'Contact Sheet', 'noor', 'park', { m: ['s-kaiju'] }, [
   'I want to show you something. I\'ve been taking pictures of you. All year. Is that weird? It\'s a bit weird. Sit down.',
   'Here. You, outside the bakery. You, on the bridge. You, at four in the morning, with a frying pan.',
-  'Look closely. There\'s nobody else in any of them.',
-], [{ do: 'talk', who: 'max', at: 'home', text: 'Show Max the pictures', say: ['Max: ... Huh.', 'Max: I kept thinking, "that\'s just how they are". I should have asked you. I\'m sorry, cuz.', 'Max: I can\'t see them. But I can see you. You look like someone who hasn\'t put anything down in years.'] }],
+  'Look closely, right where you\'re swinging. There\'s nothing there. Not in one of them.',
+], [{ do: 'talk', who: 'max', at: 'home', text: 'Show Max the pictures', say: ['Max: ... Huh.', 'Max: I asked you once if it was a big one. I should have asked if you were scared. I\'m sorry, cuz.', 'Max: I can\'t see them. But I can see you. You look like someone who hasn\'t put anything down in years.'] }],
 ['I don\'t think you made it up. I think you\'ve been carrying it. And look, in every single picture. You\'re always standing in front of somebody.'], { xp: 300, happy: 5, rel: { noor: 10, max: 10 } });
 M('z-thursday', 14, 'Thursdays', 'max', 'home', { m: ['z-photos'] }, [
   'So. There\'s a room above the library. Thursdays. I went, after Dad. You sit, you talk, or you don\'t talk. The tea is terrible.',
   'I\'ll walk you there. I\'ll be outside the whole time. I brought a book. I\'m not going to read it.',
 ], [{ do: 'escort', who: 'max', to: 'library', text: 'Walk to the library with Max' },
-  { do: 'talk', who: 'okafor', at: 'library', text: 'Go upstairs', say: ['Okafor: You came. That was the hardest part, and it is already behind you.', 'Okafor: You have been telling yourself that you must win. Every night, forever. Nobody can do that.', 'Okafor: They may still come. We can make them quieter. There is help for this, good help, and you do not have to earn it first.'] },
+  { do: 'talk', who: 'okafor', at: 'library', text: 'Go upstairs', say: ['Okafor: You came. Most people walk past the door first. I walked past it four times.', 'Okafor: You have been telling yourself that you must win. Every night, forever. Nobody can do that.', 'Okafor: They may still come. We can make them quieter. There is help for this, good help, and you do not have to earn it first.'] },
   { do: 'sleep', text: 'Go home and sleep. Really sleep 😴' }],
-['Nine hours! I checked twice that you were breathing. Good morning, cuz.'], { xp: 400, happy: 15, rel: { max: 10, okafor: 10 } });
+['Nine hours! Sam rang to say you were snoring. We both cheered. Very quietly. Good morning, cuz.'], { xp: 400, happy: 15, rel: { max: 10, okafor: 10 } });
 M('z-pan', 14, 'Put the Pan Down', 'rosa', 'bakery', { m: ['z-thursday'] }, [
   'You\'re going out tonight? Take a scarf, dear. And leave that frying pan with me, eh? I\'ll make eggs.',
-  'You know where it will be. You always know. So go. And this time, just sit down.',
+  'You know where it will be. I don\'t. But when my Aldo was in a mood, I never argued. I sat down next to him, and I waited.',
 ], [{ do: 'count', key: 'sat_with', n: 1, text: 'Find it. Don\'t fight. Sit down next to it (E)' }],
 ['There you are. The eggs are getting cold. ... Look outside, dear. Just look at this morning.'], { xp: 600, happy: 30, rel: { rosa: 15 } });
 

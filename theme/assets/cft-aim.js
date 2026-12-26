@@ -141,7 +141,7 @@ function attach(G, api) {
     const all = G.slotOptions('weapon').slice().sort((x, y) => dmg(y) - dmg(x) || (y.on ? 1 : 0) - (x.on ? 1 : 0)), cur = all.find(o => o.on);
     const best = all.filter(o => { if (o === cur) return true; if (seen.has(o.n) || (cur && o.n === cur.n)) return false; seen.add(o.n); return true; });
     let list = best.slice(0, HAND_MAX); if (cur && !list.includes(cur)) list = list.slice(0, HAND_MAX - 1).concat(cur);
-    return list.map(o => ({ sec, id: o.id, src: o.src, e: o.e, n: o.n, sub: 'hits ' + Math.round(dmg(o) * 10) / 10, on: !!o.on })).concat({ sec, id: '', src: 'fist', e: '👊', n: 'Bare hands', sub: 'always with you', on: !cur });
+    return [{ sec, id: '', src: 'fist', e: '👊', n: 'Bare hands', sub: 'always with you', on: !cur }].concat(list.map(o => ({ sec, id: o.id, src: o.src, e: o.e, n: o.n, sub: 'hits ' + Math.round(dmg(o) * 10) / 10, on: !!o.on })));
   }
   A.items = items;
   const groups = () => SECTIONS.filter(s => s === 'hand' || s === 'elem' || (s === 'gun' ? belt().length : tools().length));
@@ -167,7 +167,9 @@ function attach(G, api) {
     else if (!it.on) { if (it.src === 'fist') G.takeOff('weapon'); else if (it.src === 'loot') G.rpg.equip(it.id); else G.wearShop(it.id); }
     if (was !== a.slot + ':' + thing(a) + ':' + it.id) api.bump('wheelpicks');
     markSlot(); syncGun(); G.dirty();
+    if (leftDown && a.slot !== 'hand') { if (A.focus()) A.fire(true); else A.quick(true); }   // still holding the button
   }
+  let leftDown = false;
   A.commit = commit;
   // a new shooter (bought or found): onto the belt, chosen, with a tip the first time
   A.addGun = function (id, how) {
@@ -227,7 +229,7 @@ function attach(G, api) {
     held = on; if (on) quickT = 0;
     if (on === aiming && !(on && soft)) return;
     aiming = on; W.aiming = on; soft = false; show();
-    if (!on) { A.fire(false); W.aimPoint = null; aimHit = null; }
+    if (!on) { A.fire(false); W.aimPoint = null; aimHit = null; if (quiet()) leftDown = false; }
     syncGun();
     if (on) { commit(); aimTick(); tip('aim', '🎯 Focus: left click sends ' + (A.far() === 'gun' ? 'your shot' : nm(thingOf(st(), A.far()))) + ' exactly where the sight points.'); }
   };
@@ -255,14 +257,14 @@ function attach(G, api) {
   // nothing left to fire: the click bonks instead, so no click is ever wasted
   let dryT = -9;
   function dry() {
-    const a = st(), c = G.camp && G.camp.charges ? G.camp.charges() : null;
+    const a = { slot: A.focus() ? A.far() : st().slot, elem: st().elem }, c = G.camp && G.camp.charges ? G.camp.charges() : null;
     if (!c || (G.camp.inIntro && G.camp.inIntro()) || (window.CFT_TEST && !window.CFT_TEST.ammo && a.slot === 'gun')) return false;
-    const no = a.slot === 'gun' ? c.ammo <= 0 : a.slot === 'elem' ? c.elem <= 0 && !(a.elem === 'volt' && G.camp.storm) : false;
+    const no = a.slot === 'gun' ? c.ammo < ((gunWeapon() || {}).ammo || 1) : a.slot === 'elem' ? c.elem <= 0 && !(a.elem === 'volt' && G.camp.storm) : false;
     if (no && G.rt.t - dryT > 6) { dryT = G.rt.t; const p = P(); W.pop(p.x, p.y + 2.5, p.z, a.slot === 'gun' ? 'NO AMMO! 🎯' : 'NO TOKENS! 🔮', '#b0a9c8', 0.8); }
     return no;
   }
   A.focus = () => aiming && !soft;
-  A.main = function (down) { commit(); if (A.focus()) { A.fire(!!down); if (!down && F.hold) F.hold(false); return; } if (st().slot === 'hand' || (down && dry())) { if (down) G.attack(W.isLocked && W.isLocked() ? W.cam.yaw : null); if (F.hold) F.hold(!!down); return; } A.quick(down); };
+  A.main = function (down) { leftDown = false; commit(); leftDown = !!down; if (!down && aiming && soft) A.quick(false); if (A.focus()) { if (down && dry()) { G.attack(W.cam.yaw); if (F.hold) F.hold(true); return; } A.fire(!!down); if (!down && F.hold) F.hold(false); return; } if (st().slot === 'hand' || (down && dry())) { if (down) G.attack(W.isLocked && W.isLocked() ? W.cam.yaw : null); if (F.hold) F.hold(!!down); return; } A.quick(down); };
   function use(k) {
     if (A.toolUse[k]) { toolDown = k; return A.toolUse[k](true); }
     if (k === 'gun') { gunDown = true; return fireGun(); }
@@ -274,14 +276,14 @@ function attach(G, api) {
   function smartLook() {
     if (!W.aimRay) return { k: '' };
     const r = W.aimRay, p = P(), y0 = p.y + W.charH(1.4);
-    let best = null, ba = 0.34;
+    let best = null, ba = 0.14, bd = 1e9;
     for (const f of (G.camp && G.camp.fires) || []) {
       const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz); if (d > T.foamR) continue;
       const vx = f.x - r.ox, vy = gyOf(f) + 0.7 - r.oy, vz = f.z - r.oz, l = Math.hypot(vx, vy, vz) || 1, an = Math.acos(Math.max(-1, Math.min(1, (vx * r.dx + vy * r.dy + vz * r.dz) / l)));
-      if (an < ba + Math.min(0.5, 1.2 / l)) { ba = an; best = f; }
+      const off = an - Math.min(0.5, 0.8 / l); if (off < ba) { ba = off; best = f; bd = d; }
     }
-    if (best) return { k: 'foam', f: best };
     const ap = aimAt(), d = ap ? Math.hypot(ap.x - p.x, ap.y - y0, ap.z - p.z) : 1e9;
+    if (best && !(ap && ap.kind === 'foe' && d < bd + 1)) return { k: 'foam', f: best };   // the dot on a figment that stands nearer means the figment
     if (ap && ap.kind === 'foe' && d <= T.webRange) return { k: 'foe', p: ap };
     if (ap && ap.kind === 'wall' && d <= T.webRange) return { k: 'web', p: ap };
     // nearly: a wall a little beside or above the dot is meant too
@@ -567,7 +569,10 @@ function attach(G, api) {
       if (s.len >= d - 0.01) { // it got there
         s.stuck = true; s.end.visible = true; s.end.position.set(s.x, s.y, s.z);
         if (s.kind === 'wall') {
-          W.tether = { x: s.x, y: s.y, z: s.z, v0: T.webV0, acc: T.webAcc, max: T.webMax, life: T.webLife, t: 0 };
+          const pl = W.player, on = pl.climb;
+          if (on) { pl.climb = null; pl.noGrab = 0.3; pl.noClimb = Math.max(pl.noClimb || 0, 0.3); pl.pos.x += on.nx * 0.25; pl.pos.z += on.nz * 0.25; }   // off the wall and into the next swing
+          const v0 = Math.max(T.webV0, Math.min(T.webMax, on ? 0 : Math.hypot(pl.vel.x, pl.vel.z, Math.max(0, pl.vy))));   // never slower than you were
+          W.tether = { x: s.x, y: s.y, z: s.z, v0, acc: T.webAcc, max: T.webMax, life: T.webLife, t: 0 };
           s.tether = W.tether;
           api.bump('webpulls');
           tip('web', '🕸️ Hold it and the web pulls you in. Let go halfway and you fly on with all that speed: throw the next one, and the next one.');
@@ -578,7 +583,7 @@ function attach(G, api) {
           api.bump('webbed');
           s.fade = 0.35;
         } else {
-          W.pop(s.x, s.y + 0.4, s.z, 'NO WALL!', '#b0a9c8', 0.8);
+          { const p = P(); W.pop(p.x, p.y + 2.5, p.z, 'NO WALL!', '#b0a9c8', 0.8); }
           tip('nowall', '🕸️ The web needs a wall: when the dot is green, there is one in reach.');
           s.fade = 0.3;
         }
@@ -654,7 +659,6 @@ function attach(G, api) {
     if (toolDown && A.toolUse.tick) A.toolUse.tick(toolDown, dt);   // hold the left button: keep firing
     strandTick(dt); pathTick(dt);
     syncGun(); mainHud();
-    if (pickT > 0 && (pickT -= dt) <= 0 && pickEl) pickEl.hidden = true;
     if (paused) return;
     cacheTick(dt);
     if (guideCd > 0) guideCd -= dt;

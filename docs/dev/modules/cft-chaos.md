@@ -1,6 +1,6 @@
 # cft-chaos.js — juice, toys, ranged combat, flying and the Dex (the "chaos update")
 
-> **Changed 2026-12-26:** no block, parry, guard break or shield any more. A figment is tough until you dodge its strike, then open (`F.crack`, `F.isOpen`, `F.toughOf`): see [systems-combat](../systems-combat.md), part 4. Rows below that name `F.setBlock`, `F.blockPower`, `F.parryWindow` or `W.blocking` are history.
+> **Changed 2026-12-26:** no block or parry any more: dodge through a shot and it flies back at the shooter (`shotHitsPlayer`).
 
 ## At a glance
 
@@ -88,7 +88,7 @@ All members live on the object `C` returned by `attach`.
 
 ### Things it reads from other modules
 
-`F.monsters`, `F.hitMonster`, `F.smashProp`, `F.hurt`, `F.blocking` / `F.blockStart` / `F.parryWindow()` / `F.blockPower()`,
+`F.monsters`, `F.hitMonster`, `F.smashProp`, `F.hurt`, `F.crack`,
 `F.dying`, `F.spawnMonster`, `F.streetSpot`, `F.event`; `G.camp.shotHit` (MEGA figments, checked before figments in
 `updateShots`); `G.rpg.drop('crate')` (15% from a piñata); `G.hero.word` / `swag`; `G.storyOn()`; `G.allow(id)`;
 `G.takePhoto`; `W.aiming` / `W.aimPoint` (cft-aim.js sight); `D.calc.dmgMul`.
@@ -163,8 +163,8 @@ costs `AURA.blackout`.
 `C.fire(w)` → `aimShot` (mouse-captured camera direction, else facing; nudged to the best target within cos 0.8 ≈ 37°;
 right-mouse sight `W.aimPoint` wins; lob solves the arc) → `spawnShot` per pellet (`w.pellets`, `w.spread`) → every frame
 `updateShots`: boomerang return (`back`), gravity `g`, spin, life timeout → `impact`; wall / ground: `bounce` or impact.
-Foe shots only test the player (`shotHitsPlayer`: perfect parry within `F.parryWindow() + 0.15` reflects it as yours,
-block reduces by `F.blockPower()`, else damage + splat/lag). Your shots test, in order: `G.camp.shotHit` (MEGA), figments
+Foe shots only test the player (`shotHitsPlayer`): dodge through one and it flies back at the shooter as yours;
+otherwise damage + splat/lag. Your shots test, in order: `G.camp.shotHit` (MEGA), figments
 (3D box), piñatas, event balloons, balls, people (only below 2.4 m; lobbed shots only when falling), props (`hitProps`).
 `impact` applies splash (`w.splash`) to figments/people/piñatas/balls/props and per-kind effects.
 

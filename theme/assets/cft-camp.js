@@ -905,7 +905,7 @@ function attach(G, api) {
     const p = P(), f = aimDir(), y = p.y + W.charH(1.1);
     sprayFx -= dt;
     if (sprayFx <= 0) { sprayFx = 0.07; for (let d = 1; d < 7; d += 1.4) W.burst(p.x + f.x * d, y + f.up * d, p.z + f.z * d, Math.random() < 0.5 ? '☁️' : '⚪', 1, { spread: 0.5 + d * 0.15, up: 0.8, size: 0.6, life: 0.5, grav: 1 }); }
-    for (const fi of K.fires.slice()) if (inCone(p, f, fi.x, fi.z, 8, 0.55) >= 0) douse(fi, 160 * dt);
+    for (const fi of K.fires.slice()) if (inCone(p, f, fi.x, fi.z, 10.5, 0.55) >= 0) douse(fi, 160 * dt);
     for (const m of F.monsters) if (!m.dead && inFoam(p, f, m)) { m.stun = Math.max(m.stun, 0.35); if (!(m.foamT > G.rt.t)) { m.foamT = G.rt.t + 1.5; W.pop(m.x, m.obj.position.y + 2, m.z, 'FOAMED!', '#ffffff', 0.7); } }
   }
 
@@ -1331,13 +1331,13 @@ function attach(G, api) {
       const r = m.rings[0]; if (r) r.mesh.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(m.at * 12)); if (m.tl[0]) m.tl[0].k = clamp(1 - m.at / 1.4, 0, 1);
       if (m.at <= 0) {
         m.obj.position.y = g0;
-        const R = 9.5, tx = m.tx, tz = m.tz, dp = Math.hypot(p.x - tx, p.z - tz);
+        const R = 9.5, tx = m.tx, tz = m.tz, dp = Math.hypot(p.x - tx, p.z - tz); let caught = false;
         W.shakeAt(tx, tz, 0.8, 32); sfx('boom');
         W.burst(tx, gy(tx, tz) + 0.5, tz, '💨', 16, { spread: R, up: 3, size: 1.2, life: 1 });
         W.burst(tx, gy(tx, tz) + 0.5, tz, '💥', 6, { spread: R * 0.6, up: 5, size: 1.2 });
         if (dp < R + 0.8) {
           if (p.y - gy(p.x, p.z) > 0.7) { if (F.active()) { word('JUMPED IT!', 'mint'); mayhem('dodge'); if (G.hero) G.hero.swag(4); F.crack(m, 'jump'); } }
-          else strikeYou(m, simple(m) ? 1 : T.megaStomp, { x: tx, z: tz }, 10);
+          else { caught = !simple(m); strikeYou(m, simple(m) ? 1 : T.megaStomp, { x: tx, z: tz }, 10); }
         }
         F.byWorld(() => {
         for (const q of F.monsters.slice()) if (!q.dead && Math.hypot(q.x - tx, q.z - tz) < R) F.hitMonster(q, { dmg: 1.5 * lvlMul(), type: 'stomp', knock: 8, stun: 1, word: 'SQUASH!', puff: '💨' }, { x: (q.x - tx) || 0.1, z: (q.z - tz) || 0.1 });
@@ -1345,7 +1345,7 @@ function attach(G, api) {
         });
         if (G.wreck) G.wreck.mega(m, tx, tz, R * 0.8, true);
         if (G.build) G.build.trample(tx, tz, R);
-        dizzy(m);   // after a stomp it's stuck and dizzy: the weak spot pops out
+        if (caught) dizzy(m, 'DIZZY, A LITTLE', T.megaOpen * T.megaHurt); else dizzy(m);   // after a stomp it's stuck and dizzy: the weak spot pops out
       }
     } else if (m.state === 'throw') {
       const rk = m.rock;

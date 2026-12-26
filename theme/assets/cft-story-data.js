@@ -165,9 +165,9 @@ M('f5', 11, 'The Signature', 'priya', 'bank', { m: ['f4'], lvl: 7 }, [
 ], { money: 500, xp: 420, stats: { charm: 1 } });
 
 M('f6', 11, 'The Quarterly Review', 'max', 'lounge', { m: ['f5'], lvl: 8 }, [
-  'So. Don\'t panic. The head office stood up.',
-  'It\'s got legs. It\'s eleven storeys, it\'s beige, and it\'s walking this way in sensible shoes.',
-  'Punching it\'s no good, Kim tried, it sent her a survey. It hates noise. So I called everyone we know who\'s loud. Which is everyone we know.',
+  'So. Don\'t panic. You said the head office stood up.',
+  'You said it\'s got legs. Eleven storeys, beige, and walking this way in sensible shoes. That is a lot of detail, cuz.',
+  'You said punching it\'s no good and it hates noise. So I called everyone we know who\'s loud. Which is everyone we know.',
 ], [
   A('review', 'Beat the Head Office: get your friends to make a racket 🎺 ({n} left)', { at: 'park', n: 4 }),
   Q('fine_end', 'fine', 'park', 'Ms. Fine is sitting in the rubble', [

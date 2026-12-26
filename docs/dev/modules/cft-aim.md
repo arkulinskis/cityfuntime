@@ -27,7 +27,7 @@ Ctrl + scroll zooms the camera. There is no block button and no shield any more 
 
 - `A.items(sec)` lists what you own in a group, `A.groups()` the groups that have something in them. Distance weapons are
   sorted by how they fly (`D.PATHS`: straight, lobbed, ...).
-- **The web** (`shootWeb`, `strandTick`, `wallAhead`): a strand flies to the crosshair, sticks to a building and reels you in
+- **The web** (`shootWeb`, `strandTick`): a strand flies to the crosshair, sticks to a building and reels you in
   (`W.tether` in cft-world.js `updatePlayer`). Letting go of the key cuts it at once (`letGo` → `W.webLetGo`): you keep
   your speed plus a small lift, and you can shoot the next one in the air.
 - **The sight**: a small dot always, the full crosshair while focusing. `W.aimPoint` is what everything that flies aims at.

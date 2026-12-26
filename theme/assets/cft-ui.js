@@ -884,7 +884,7 @@ function create(G, root) {
     const t = shell.classList.contains('touch'), el = document.createElement('div');
     el.className = 'cft-keycard';
     const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', '🖐️', 'attack'], ['talk', 'Big button', 'talk'], ['phone', '📱', 'phone']]
-      : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'F', 'attack'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
+      : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'Click', 'attack'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
     el.innerHTML = rows.map(r => '<div data-kk="' + r[0] + '"><kbd>' + r[1] + '</kbd> ' + r[2] + '</div>').join('') + (t ? '<small>All controls: 📱 🎮</small>' : '<small><kbd>H</kbd> all controls</small>');
     ($('.cft-hud') || shell).appendChild(el);
     let left = D.TUNE.start.keysSecs, was = performance.now(), gone = false;
@@ -2282,7 +2282,6 @@ function create(G, root) {
     if (keysCard) keysCard.close();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp); window.removeEventListener('keydown', talkDown, true); window.removeEventListener('keyup', talkUp, true);
-    window.removeEventListener('blur', unblock);
     window.removeEventListener('blur', unaim);
     window.removeEventListener('mouseup', onMouseUp);
     window.removeEventListener('resize', sizeMinimap);

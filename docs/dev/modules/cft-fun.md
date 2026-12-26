@@ -1,6 +1,6 @@
 # cft-fun.js — street life and the whole melee combat loop (figments, weapons, health, guardians, folk, sweethearts, chasers, events)
 
-> **Changed 2026-12-26:** no block, parry, guard break or shield any more. A figment is tough until you dodge its strike, then open (`F.crack`, `F.isOpen`, `F.toughOf`): see [systems-combat](../systems-combat.md), part 4. Rows below that name `F.setBlock`, `F.blockPower`, `F.parryWindow` or `W.blocking` are history.
+> **Changed 2026-12-26:** no block, parry, guard break or shield any more. A figment is tough until you dodge its strike, then open: see [systems-combat](../systems-combat.md), part 4.
 
 ## At a glance
 
@@ -20,7 +20,7 @@
 
 - **Figments (monsters):** spawning (night/day spawner, champion packs, King Blob, metro guardians), level + stat scaling, AI (wander, chase, wind-up/telegraph/strike, recover, leash), name plates, removal at sunrise/distance.
 - **Your melee + simple ranged attacks:** `F.attack` (weapon choice, aim assist, combos, counters, openings, arcs, reach), `F.shoot` (slot-5 shooters fired by cft-aim), bubble `shot` projectiles (`updateShots`).
-- **Defence:** block (`F.setBlock`), perfect parry window, guard break, lucky dodge, out-of-reach dodge.
+- **Defence:** tough until dodged, then open (`F.crack`), perfect dodge, lucky dodge, out-of-reach dodge.
 - **Player health:** `save.fun.hp`, max HP, armour, regeneration, healing (`F.heal`, `F.quaff`), blacking out (`die`: `D.TUNE.blackout`; half health, mayhem and main character mode gone unpaid, nothing lit before it is yours any more, `wokeT`) and the dropped wallet (`save.fun.wallet.foes`: the figments `walletTick` puts round it on a leash). The first blackout costs no money.
 - **Metro guardians:** one per real station, freeing stations (`save.fun.cleared`).
 - **Street life:** strangers (joke/flirt), sweethearts (`save.fun.crushes`, dates, drama), street folk (hearts, the crown), angry shopkeepers / rivals (chasers, pranks, bans), banana peels, trampolines + air coins, random street events (money rain, flash mob, UFO, goose, slimes, Pigeonzilla, crate, dogs; chaos events delegated to cft-chaos), fortunes.
@@ -38,10 +38,7 @@ All on the object `F` returned by `attach` (`G.fun`). Line numbers are approxima
 |---|---|---|---|
 | `F.attack` (~L161) | `() -> bool` | One swing / shot with the weapon in hand (see systems-combat.md). Returns true if something happened. | cft-game `G.attack` (~L2076) <- cft-ui F key, `[data-bonk]`, left click when pointer locked and not aiming; cft-camp, cft-wild, cft-chaos (wrappers/tests) |
 | `F.shoot` (~L141) | `(w) -> bool` | Fire a shooter that is not in the hand (slot 5): modWeapon, `D.calc.dmgMul`, hero dmgMul, `G.camp.useAmmo`, then `G.chaos.fire(w)` (proj) or a bubble shot (shot). On foot / ride mode only. | cft-aim `fireGun` (~L193) |
-| `F.setBlock` (~L117) | `(on)` | Start/stop guarding. Records `F.blockStart = G.rt.t` on a fresh press; sets `F.blocking` and `W.blocking` (slows you to 45% in cft-world). Refused when driving, dying, or dead. | cft-ui (G key down/up, `[data-block]` pointer events, window blur) |
-| `F.blocking` / `F.blockStart` | bool / seconds | Guard state. | cft-chaos `shotHitsPlayer` (~L339), cft-ui `unblock` |
-| `F.blockPower` (~L159) | `() -> 0.4..0.92` | `clamp(CB.block + R.bonus('block') + weapon().block, 0.4, 0.92)` | `strike`, cft-chaos |
-| `F.parryWindow` (~L160) | `() -> seconds` | `CB.parry + (R.bonus('block') + weapon().block) * 0.6` | `strike`, `teleTick`, cft-chaos (+0.15 for shots) |
+| `F.crack` / `F.isOpen` / `F.toughOf` | `(m, how)` / `(m) -> bool` / `() -> share` | Dodge to open: `crack` opens a figment (`how` = 'perfect' opens the pack), `isOpen` tells, `toughOf` is the share of a hit that one on its guard takes. | `strike`, `hitMonster`, cft-wild, cft-camp |
 | `F.combo`, `F.counter` | number / time | Current combo count; time until which the next hit counters (set to `G.rt.t + 3.5` by a parry). | internal, tests |
 | `F.REACH_BODY` / `F.trueReach` / `F.reachInfo` (~L126-139) | `0.6` / `(w?) -> m` / `() -> {r, arc, hot, ranged}` | The reach you actually hit with (= weapon reach + an ordinary figment radius); `reachInfo` feeds the ground arc. | `F.tick` -> `W.reachMarker`; `syncWeapon`; balancetest/colortest |
 | `F.hitMonster` (~L259) | `(m, w, f?)` | Public wrapper for `hitMonster` (damage, death, rewards). `w` = hit object `{dmg, type, knock, stun, word, puff}`. | cft-camp (powers, MEGA), cft-chaos (projectiles, splash, ball kicks), cft-wild (arcs), cft-hero tests |
@@ -98,7 +95,6 @@ All on the object `F` returned by `attach` (`G.fun`). Line numbers are approxima
 | Hook | Direction | Where |
 |---|---|---|
 | `W.onBounce` | **set** here (~L1204): bump `bounces`, BOING pop | called by cft-world bouncy surfaces |
-| `W.blocking` | **set** by `F.setBlock` | read by cft-world `updatePlayer` (45% speed, block pose, no climb) |
 | `W.reachMarker(info)` | called each tick (~L1420) | cft-world `updateReach` draws the ground fan |
 | `W.setWeapon`, `W.showReach`, `W.swing(reach, arc)` | called | `syncWeapon`, `F.attack` |
 | `W.monster`, `W.animateMonster`, `W.foePlate`, `W.label`, `W.hitProp`, `W.propNear`, `W.carAt`, `W.nearestPed`, `W.holdPed` | called | spawning, animation, smashing, bystanders |
@@ -118,7 +114,7 @@ All on the object `F` returned by `attach` (`G.fun`). Line numbers are approxima
 |---|---|---|
 | 1-20 | Header comment | API summary, save layout, combat rework notes |
 | 24-101 | Setup + helpers | `F` object and runtime vars (L34-40), `fun()` save accessor (L42), `quiet`/`onFoot`/`calm`/`facing` (L55-58), `walk` (L61), `nameTag`, `streetSpot` (L76), `kerbSpot` (L89) |
-| 103-282 | Weapons | `weapon()` (L104), `syncWeapon` (L105), `F.setBlock`, reach helpers, `F.shoot`, `F.blockPower`, `F.parryWindow`, `F.attack` (L161-238), `smashProp` (L240), `bonkPed` (L261), `updateShots` (L273) |
+| 103-282 | Weapons | `weapon()` (L104), `syncWeapon` (L105), reach helpers, `F.shoot`, `F.crack`, `F.isOpen`, `F.toughOf`, `F.dodgeBonus`, `F.attack` (L161-238), `smashProp` (L240), `bonkPed` (L261), `updateShots` (L273) |
 | 284-572 | Monsters | names (L286-297), `monsterLevel`, `F.scaleFor`, `spawnMonster` (L310), plates (L336-346), `removeMonster`, `isNight`, `hitMonster` (L356-400), `updateMonsters` (L401-484), `windUp` (L487), `teleTick` (L497), `removeTele` (L507), `strike` (L513-557), `touch` (L559) |
 | 573-641 | Health | `F.maxHp`, `hp`, `F.armor`, `F.hurt`, `F.heal`, `F.quaff`, `die` (L606), `walletTick`, `F.gotWallet` |
 | 643-705 | Metro guardians | `F.metroOpen`, `F.stationName`, `guardTick` (L653), `spawnGuardian` (L667), `freeStation` (L679), `foeTick` (L693: plates within 55 m) |
@@ -186,7 +182,7 @@ Note: `F.tick` returns at once when `paused` (cft-game passes `paused || rt.busy
 | `D.TUNE.bosses.guardHp/guardHpAdd/guardAtk/guardXp/guardSize` | `spawnGuardian` (~L1825) |
 | `D.TUNE.smash.weaponMul` (2.2) | `F.attack` -> `smashProp` |
 | `D.MONSTERS[kind]` `{hp, speed, atk, steal, coins, xp, w, night, boss, size, cash, gem, ranged, fly, weak}` | everywhere (cft-content ~L993, chaos kinds ~L1550, weaknesses ~L1924) |
-| `D.ITEMS[id].weapon` + `D.WEAPON_DEFAULTS` + `D.SLAP` | `weapon()`, `F.attack`, `F.armor`, `F.blockPower` |
+| `D.ITEMS[id].weapon` + `D.WEAPON_DEFAULTS` + `D.SLAP` | `weapon()`, `F.attack`, `F.armor`, `F.dodgeBonus` |
 | `D.EVENTS`, `D.PRANKS`, `D.STREETFOLK`, `D.CROWN_AT`, `D.FLIRT`, `D.JOKES`, `D.RIVALS`, `D.KEEPER_LINES`, titles lists | street life |
 
 Hard-coded numbers worth knowing (not in D.TUNE): chaser speed `max(3.2, min(walk x 0.86, 11.5))` (~L1051), escape after `secs` (22 s pranks / 14 s rivals) or 60 m, guardian spawn radius 70 m / despawn 140 m / one per 90 m, death money loss 10%, wallet visible within 350 m, flirt chance formula (~L749), peel boost 1.7x for 2.4 s, trampoline vy 17.5, event timer 55-100 s, guardian stun factor 0.25, parry stun 2.2 s and counter window 3.5 s (~L529-530), runover damage `|speed| x 0.28 x dmgMul` (~L448).
@@ -217,7 +213,6 @@ In a test or `--eval` script: `const G = window.__cft, F = G.fun;` set `window.C
 
 - **Add a figment kind:** add `D.MONSTERS.<kind>` (`n, e, hp, speed, atk, steal, coins, xp, w`, optional `night`, `size`, `ranged`, `fly`, `weak`), a model branch in cft-world `W.monster` / `W.animateMonster`, names in `D.MONSTER_LOCAL[kind]` and every `D.CITY_MONSTERS[city]`, an entry in the `WEAK` table (cft-content ~L1926) if it has weaknesses. Keep `speed` below `D.WALK.run` (content_check enforces). The body radius `r` is hard-coded in `spawnMonster` (~L323: blob 1.6, brute/worm 0.85, else 0.6): add a case if the model is big. Run `content_check.mjs`, `--combat`, `--monsters DIR`.
 - **Add a weapon:** an item in `D.ITEMS` with `type: 'gear', slot: 'weapon', weapon: {dmg, reach, arc, cd, hits, knock, stun, mesh, word, puff?, ranged?}` (missing fields come from `D.WEAPON_DEFAULTS`), sell it from a `D.KINDS[...].sells`, a shape in cft-world `W.propMesh`, its mesh name in content_check `MESHES`. `ranged: 'proj' | 'shot'` makes it a shooter (goes to the cft-aim belt, needs ammo); `'cone'` is a blast handled in `F.attack`.
-- **Change the parry window / block strength:** `D.TUNE.combat.parry` and `.block` (not in code). Shields add through `R.bonus('block')` (x0.6 for the window); weapons through `weapon.block`. The gold ring timing in `teleTick` reads the same `F.parryWindow()`, so the visual stays in sync. cft-chaos adds +0.15 s for projectiles.
 - **Peace at home:** within `D.TUNE.monsters.homeSafe` (14 m) of your home no figment starts on you, unless you stay within `beside` (9 m) of one for `besideSecs` (2.5 s). And bonk one and it and its pack (`m.mad`) come for you, there and up to `madAggro` metres, until `grudge` seconds after your last bonk.
 - **Change wind-up / telegraph timing:** `D.TUNE.combat.wind`; multipliers for big ones (x1.2), champions (x0.85) and level gap live in `windUp` (~L490).
 - **Change who spawns at night:** `D.TUNE.monsters.night*/day*`, spawn weights `w`, `night: true`; the campaign gate is `G.allow('night'|'day'|'shooters')` (cft-camp).
