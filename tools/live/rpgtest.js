@@ -169,15 +169,15 @@ window.__rpgOut = []; window.__rpgDone = false;
     ok(s.rpg.pending.length === 0 && s.rpg.loot.length === lb + 1, 'picked a reward: it is in your bag');
 
     // ---------- the phone starts small (toxic round 2)
-    { const keep = { apps: s.apps, all: s.settings.allApps, xp: s.xp, c: s.counters, day: s.day, m: s.m, st: s.stickers, rel: s.rel, fr: s.friends, ach: s.rpg.ach, turf: s.turf, biz: s.biz, fun: s.fun, money: s.money, pa: s.partner };
+    { const keep = { apps: s.apps, spots: s.appSpots, all: s.settings.allApps, xp: s.xp, c: s.counters, day: s.day, m: s.m, st: s.stickers, rel: s.rel, fr: s.friends, ach: s.rpg.ach, turf: s.turf, biz: s.biz, fun: s.fun, money: s.money, pa: s.partner };
       const shown = () => { U.closeAll(); U.phone(); const l = [...document.querySelectorAll('.cft-app')].map(e => e.dataset.app); return l; };
-      Object.assign(s, { apps: undefined, xp: 0, counters: {}, day: 1, m: {}, stickers: {}, rel: {}, friends: {}, turf: {}, biz: {}, money: 20, partner: null, fun: { crushes: [], grudges: {}, folk: {}, folkAt: {}, feats: {}, hearts: 0 } }); s.rpg.ach = {}; s.settings.allApps = false;
-      const a = shown(); ok(a.length === 6 && ['quests', 'map', 'settings'].every(k => a.includes(k)), 'a new phone has six apps: ' + a.join(', '));
+      Object.assign(s, { apps: undefined, appSpots: undefined, xp: 0, counters: {}, day: 1, m: {}, stickers: {}, rel: {}, friends: {}, turf: {}, biz: {}, money: 20, partner: null, fun: { crushes: [], grudges: {}, folk: {}, folkAt: {}, feats: {}, hearts: 0 } }); s.rpg.ach = {}; s.settings.allApps = false;
+      const a = shown(); ok(a.length === 7 && ['quests', 'map', 'hero', 'settings'].every(k => a.includes(k)), 'a new phone has seven apps: ' + a.join(', '));
       ok(/Controls/.test(document.querySelector('[data-pbody]').textContent), 'help is there');
       const sw = document.querySelector('[data-set="allApps"]'); sw.click(); await sleep(60); ok(document.querySelectorAll('.cft-app').length === 24, '"Show all apps" shows the 24'); document.querySelector('[data-set="allApps"]').click(); U.closeAll();
-      s.counters.bonks = 1; U.phone('foes'); ok(shown().includes('foes'), 'an app you opened from somewhere else stays on the phone');
-      Object.assign(s, { apps: undefined, xp: G.xpAt(12) }); ok(shown().length === 24, 'a save from before keeps every app');
-      U.closeAll(); s.apps = keep.apps; Object.assign(s, { xp: keep.xp, counters: keep.c, day: keep.day, m: keep.m, stickers: keep.st, rel: keep.rel, friends: keep.fr, turf: keep.turf, biz: keep.biz, fun: keep.fun, money: keep.money, partner: keep.pa }); s.rpg.ach = keep.ach; s.settings.allApps = keep.all;
+      s.counters.bonks = 1; U.phone('foes'); { const l = shown(); ok(l.includes('foes') && l.slice(0, 7).join() === a.join(), 'an app you opened from somewhere else stays on the phone, at the end: ' + l.join(', ')); }
+      Object.assign(s, { apps: undefined, appSpots: undefined, xp: G.xpAt(12) }); ok(shown().length === 24, 'a save from before keeps every app');
+      U.closeAll(); s.apps = keep.apps; s.appSpots = keep.spots; Object.assign(s, { xp: keep.xp, counters: keep.c, day: keep.day, m: keep.m, stickers: keep.st, rel: keep.rel, friends: keep.fr, turf: keep.turf, biz: keep.biz, fun: keep.fun, money: keep.money, partner: keep.pa }); s.rpg.ach = keep.ach; s.settings.allApps = keep.all;
       const far = U.mapView('all', 0.6).pins, near = U.mapView('all', 1).pins, fights = U.mapView('fight', 0.3).pins, shops = U.mapView('shop', 0.3).pins; U.mapView('all', 0.6);
       ok(far.length < near.length && !far.some(q => q.emoji === '💀' && q.kind === 'move') && far.length < 25, 'the map from afar: ' + far.length + ' pins, zoomed in ' + near.length); ok(fights.every(q => q.kind === 'fight' || q.kind === 'keep' || !q.kind) && shops.filter(q => q.kind === 'shop').length > 5, 'the buttons: ' + fights.length + ' for fights, ' + shops.length + ' for shops, at any zoom');
     }

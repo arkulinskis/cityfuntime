@@ -2280,8 +2280,9 @@ D.TUNE = {
     rareHp: 4, rareHpAdd: 2, rareXp: 6, rareSize: 1.45,                      // rare (silver tag): the same idea
   },
   hype: {                         // cft-hero.js
-    compliment: [6, 11], complimentSome: [14, 24],   // seconds between compliments (Max / Some)
-    fan: [80, 140], fanSome: [160, 260],             // seconds between selfie fans
+    compliment: [65, 100], complimentSome: [130, 200],   // seconds between compliments (Max / Some); [6, 11] before toxic round 4: 19 in 7 minutes
+    praiseGap: 60, cheerGap: 20,                     // never two kind words within this many seconds, whatever they are for (a mission, a freed shop); passers-by shout WOOO! at most this often
+    fan: [240, 400], fanSome: [480, 700],            // seconds between selfie fans
     gift: [170, 260], giftSome: [300, 420],          // seconds between admirers with gifts
     flirtShare: 0.34,             // share of compliments that are flirts (none when married)
     swag: { kill: 5, bigKill: 14, parry: 12, dodge: 3, block: 2, combo: 2, smash: 1.5, wreck: 6, mission: 25, level: 15, compliment: 2, fan: 6, gift: 8, outpost: 40 },
@@ -2459,11 +2460,12 @@ D.TUNE.trail = { first: 11, gap: 16, wall: 3, carNear: 22, roofUp: 3, holeUp: 5,
 D.COMBAT = D.TUNE.combat;
 // words on screen (the director at the top of cft-ui.js, 2026-12-25)
 D.TUNE.words = {
-  appGap: 45,                                // seconds between two new apps on the phone (cft-ui.js APP_WHEN)
+  appGap: 300,                               // seconds of play between two new apps on the phone (cft-ui.js APP_WHEN)
+  grab: 0.6, closeGrab: 0.35,                // a left click this soon (s) after "Click to look around" was on screen / after a sheet closed only takes the mouse
   near: 14, busy: 3, megaNear: 60, calm: 4,   // a figment this near (m) that is after you = a fight; this many (or a MEGA) = a busy one; over after calm s
   jokeMin: 0.7, queue: 8, newsKeep: 15, wordKeep: 5,   // a newer joke replaces one older than this (s); banners that may wait; s before waiting news is stale (levels, loot and "done" never are)
   cardWait: 25,                               // the card of a new level waits for the end of the fight, at most this long (s)
-  tipQuiet: 10, tipGap: 8, tipKeep: 60,       // no tips in the first s of a fight, then one every s; an unshown tip gives up after s and comes another time
+  tipQuiet: 10, tipGap: 8, tipKeep: 60, tipRead: 1.2,       // (tipRead: up this long = you have seen it, never again in this save) no tips in the first s of a fight, then one every s; an unshown tip gives up after s and comes another time
   words: 2, nums: 2, far: 4, again: 1.5,      // comic words and damage numbers near you at once, further away; the same word again after s
   wordPx: 52, numPx: 40, wordWide: 0.2,       // tallest word / number (pixels at 1280 x 720), widest word (share of the screen)
   flash: 0.35, flashGap: 1,                   // the white flash: how strong, at most one every s
@@ -2495,6 +2497,7 @@ D.TUNE.wreck = {
   pieces: 300, piecesLow: 110, per: 36, perLow: 14,   // pieces lying about in the whole city; per building
   max: 16, maxLow: 8, gap: 0.12,                      // buildings down at once; seconds between two starting
   crackMax: 8, bonk: 0.55, stomp: 0.8, car: 0.09,     // knocks a big building takes; what a bonk, a roof stomp and a car (x speed into the wall) count for
+  crackSize: [1.1, 2], crackGrow: 0.2, crackGlow: 0.3,   // a crack on a wall: metres when new / at most, wider per knock, seconds it glows pink (toxic round 4: "neon splats eat the screen")
   heal: 45, chainSecs: 4, chainCash: 160, chainXp: 260,   // (400 / 700 before 2026-12-25: a street of houses paid more than any mission)
   towerDmg: 9, wallDmg: 3, megaEvery: 2.6,            // a falling tower / wall on a figment (x level growth); a MEGA flattens one building per this many s
   small: 0.45, lie: 5,                                // loose pieces shrink to this (x their cut size) as they fly; lying still this long (s) they sink into the street until it is time to go home

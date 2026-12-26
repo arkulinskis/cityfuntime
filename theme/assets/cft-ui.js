@@ -124,7 +124,9 @@ function director(G, U, shell) {
   // your points and what is new, then whatever waited. The card (it.card) comes once the fight and every other word are over, a
   // second level updates the one that waits, and an answer to you (a toast) makes it step aside and come back.
   const queued = () => queue.find(q => q.card), levelling = () => !!(cur.banner && cur.banner.card) || !!(cur.word && queued());
-  const inWay = it => (it.card ? [cur.word, cur.banner, note, read() && now() - it.at < T.cardWait] : read() || levelling() ? [cur.word, cur.banner] : [cur[it.type]]).filter(Boolean);
+  // a news box never opens in a fight (toxic round 4): it waits for the end, at most T.cardWait; nor beside an answer to you
+  const news = it => it.type === 'banner' && it.pri === NEWS;
+  const inWay = it => (it.card || news(it) ? [cur.word, cur.banner, note, read() && now() - it.at < T.cardWait] : read() || levelling() ? [cur.word, cur.banner] : [cur[it.type]]).filter(Boolean);
   function take(c) { clearTimeout(c.timer); if (c.el) c.el.remove(); if (cur[c.type] === c) cur[c.type] = null; }
   function headline(it) {
     it.at = now();
@@ -132,8 +134,9 @@ function director(G, U, shell) {
     if (it.pri === JOKE && levelling()) return;
     const way = inWay(it);
     if (way.length && it.pri === JOKE) { if (way.some(c => c.pri > JOKE || it.at - c.shown < T.jokeMin)) return; }
-    else if (way.length && it.pri === NEWS && way.some(c => c.pri > JOKE)) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS && !q.card), 1); return; }
+    else if (way.length && it.pri === NEWS && (news(it) || way.some(c => c.pri > JOKE))) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS && !q.card), 1); return; }
     for (const c of way) { take(c); if (c.pri > JOKE && it.at - c.shown < 1) queue.unshift(c); }   // cut short before anybody could read it: again later
+    if (it.pri === DANGER && it.type === 'banner' && note && (note.tip || it.at - note.at > 1.5)) dropNote();   // one box: the danger
     show(it);
   }
   function show(it) {
@@ -190,19 +193,28 @@ function director(G, U, shell) {
   let note = null, tipT = -99; const tips = [];
   const readMs = t => Math.max(3000, Math.min(6500, 1400 + t.length * 34));   // a long tip stays longer
   function hideNote() { const el = $('[data-toast]'); if (el) { el.classList.remove('show'); setTimeout(() => { if (!note) el.textContent = ''; }, 300); } if (note) clearTimeout(note.timer); note = null; }
+  // every tip once per save (toxic round 4: "the same five lines three times"): save.said remembers it once it has been up for
+  // T.tipRead seconds, also through the dream (cft-camp DREAM_KEEP). Cut off before that = nobody read it: it comes back.
+  const saidKey = t => { let h = 5381; for (const ch of String(t)) h = (h * 33 ^ ch.codePointAt(0)) >>> 0; return 't' + h.toString(36); };
+  const told = () => { const s = G.save; return s.said && typeof s.said === 'object' ? s.said : (s.said = {}); };
+  const unread = t => { if (t.tip && !told()[saidKey(t.text)] && now() - t.at < T.tipRead) tips.unshift(t); };
+  const dropNote = () => { const n = note; hideNote(); if (n) unread(n); };
+  // the first time ever? (for a warning that explains itself once)
+  S.first = k => { const m = told(); if (m[k]) return false; m[k] = 1; G.dirty(); return true; };
   function setNote(n) {
     const el = $('[data-toast]'), c = cur.banner; if (!el) return;
-    if (c && c.card) { take(c); if (now() - c.shown < c.ms / 1700) queue.unshift(c); }   // not read yet: back after this answer
-    if (note) { clearTimeout(note.timer); if (note.tip && !n.tip && now() - note.at < note.ms / 2000) tips.unshift(note); }   // a tip you couldn't finish comes back
+    if (c && (c.card || news(c))) { take(c); if (now() - c.shown < c.ms / 1700) queue.unshift(c); }   // not read yet: back after this answer
+    if (note) { clearTimeout(note.timer); if (!n.tip) unread(note); }
     note = n; n.at = now(); el.textContent = n.text; el.classList.toggle('tip', !!n.tip); el.classList.add('show');
     n.timer = setTimeout(hideNote, n.ms);
   }
   S.toast = text => setNote({ text: String(text), ms: Math.min(5000, readMs(String(text))) });
   // undo: called when the tip was never shown, so it can come another time
-  S.tip = function (text, undo) { tips.push({ text, undo, tip: true, asked: now(), ms: readMs(text) }); while (tips.length > 3) drop(0); readT = -99; pump(); };   // a fresh look: the fight may have begun this very moment
-  const drop = i => { const t = tips.splice(i, 1)[0]; if (t && t.undo) t.undo(); };
+  S.tip = function (text, undo) { if (told()[saidKey(text)] || (note && note.text === text) || tips.some(t => t.text === text)) return; tips.push({ text, undo, tip: true, asked: now(), ms: readMs(text) }); while (tips.length > 3) drop(0); readT = -99; pump(); };   // a fresh look: the fight may have begun this very moment
+  const drop = i => { const t = tips.splice(i, 1)[0]; if (t && t.undo && !told()[saidKey(t.text)]) t.undo(); };
   function pump() {
     const t = now(), f = read(), layer = $('[data-layer]');
+    if (note && note.tip && t - note.at > T.tipRead) S.first(saidKey(note.text));
     for (let i = tips.length - 1; i >= 0; i--) if (t - tips[i].asked > T.tipKeep) drop(i);
     if (!tips.length || note || cur.banner || queue.length || (layer && layer.children.length) || G.state() !== 'play') return;
     if (f && (t - S.since < T.tipQuiet || t - tipT < T.tipGap)) return;
@@ -292,7 +304,7 @@ function director(G, U, shell) {
   const mouse = document.createElement('div'); mouse.className = 'cft-mouse'; mouse.hidden = true; mouse.textContent = '🖱️ Click to look around';
   shell.insertBefore(mouse, $('[data-layer]'));
   const fine = !shell.classList.contains('touch') && !matchMedia('(pointer: coarse)').matches;
-  let freeT = 0;
+  let freeT = 0, askT = -99;   // askT: when the label was last on screen
   function tick() {
     const W = G.W; if (!W || !shell.isConnected) return;
     if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj); }
@@ -303,9 +315,11 @@ function director(G, U, shell) {
     const free = fine && G.state() === 'play' && !U.menuOpen() && !W.isLocked() && !W.cine && !G.rt.busy && W.wantLock !== false && W.lockSupported;
     freeT = free ? freeT + 1 : 0;
     if (mouse.hidden === freeT > 1) mouse.hidden = freeT <= 1;
+    if (!mouse.hidden) askT = now();
   }
   const timer = setInterval(tick, 150);
-  S.mouseGone = () => { freeT = 0; mouse.hidden = true; };
+  S.mouseGone = () => { freeT = 0; if (!mouse.hidden) askT = now(); mouse.hidden = true; };
+  S.asked = () => now() - askT < T.grab;   // "Click to look around" was there a moment ago: that click is for the mouse
   S.destroy = () => { clearInterval(timer); hideNote(); queue.length = tips.length = 0; };
   S.test = { cur, queue, tips, gate, note: () => note };
   return S;
@@ -1505,12 +1519,15 @@ function create(G, root) {
   $('[data-bonk]').addEventListener('pointerup', () => { if (G.fun) G.fun.hold(false); });
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());
   $('.cft-lvl').addEventListener('click', () => U.phone('hero'));
-  // a left click: with the sight up, fire the shooter; else (mouse captured) bonk
+  // a left click: with the sight up, fire the shooter; else (mouse captured) bonk. The click that takes the mouse does nothing else
+  // (toxic round 4: "Click to look around also means smash the bakery"): also when the browser gave the mouse back a moment before
+  // it (the label had just asked for that click), or right after a sheet closed.
+  const grabbing = () => !G.W.isLocked() || words.asked() || performance.now() - closedT < D.TUNE.words.closeGrab * 1000;
   U.canvas.addEventListener('mousedown', e => {
     if (e.button !== 0 || !G.W || G.state() !== 'play' || stack.length) return;
-    if (G.build && G.build.on()) { if (G.W.isLocked()) G.build.place(); return; }   // building: a click places the piece
+    if (G.build && G.build.on()) { if (!grabbing()) G.build.place(); return; }   // building: a click places the piece
     if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
-    else if (G.W.isLocked()) { G.attack(G.W.cam.yaw); if (G.fun) G.fun.hold(true); }   // face where the crosshair points, then bonk (2026-12-18)
+    else if (!grabbing()) { G.attack(G.W.cam.yaw); if (G.fun) G.fun.hold(true); }   // face where the crosshair points, then bonk (2026-12-18)
   });
   $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms],[data-gfx]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
@@ -1542,42 +1559,47 @@ function create(G, root) {
   // The phone starts with the apps that matter on day one (2026-12-25, toxic round 2: "24 apps, all open from second one").
   // The others turn up when they first matter, one at a time, each with one short tip. save.apps = {id: 1 new, 2 opened};
   // a save from before gets everything it has a use for, without a word. "Show all apps" at the end of the home screen.
-  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'bag', 'settings']);
+  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'hero', 'bag', 'settings']);
   const any = o => !!o && Object.keys(o).length > 0;
   const APP_WHEN = {
-    foes: [(s, c) => c('bonks') > 0, 'every figment you meet, and what it can\'t stand'],
-    hero: [(s, c, L) => L >= 2, 'spend your talent point on a new move'],
-    people: [(s, c) => any(s.friends) || any(s.rel) || c('flirts') > 0 || c('dates') > 0 || !!s.partner, 'friends and sweethearts, and how they feel about you'],
-    business: [(s, c, L) => c('jobs') > 0 || any(s.biz) || L >= 6, 'you\'ve earned your first pay. One day the shop is yours'],
-    dex: [(s, c) => c('photos') > 0 || c('dex') > 0, 'an album of every strange creature you photograph (P)'],
-    stunt: [(s, c) => c('stunts') > 0, 'your best jumps, flips and drifts'],
-    album: [s => any(s.stickers), 'your stickers. A full set pays off'],
-    ach: [s => !!s.rpg && any(s.rpg.ach), 'achievements, and the titles they give you'],
-    street: [(s, c, L) => c('helped') > 0 || any(s.fun && s.fun.grudges) || (s.fun && s.fun.crushes || []).length > 0 || L >= 4, 'who likes you around here, and who doesn\'t'],
-    colour: [s => Object.keys(s.m).some(k => s.m[k].s === 'done' && k !== 'c1-couch'), 'which blocks have their colour back'],
-    build: [(s, c, L) => c('built') > 0 || L >= 3, 'everything you smash is building material (C)'],
-    camp: [(s, c, L) => L >= 3 || c('megas') > 0, 'how weird the city is, and the secrets left to find'],
-    diary: [s => s.day >= 2, 'what happened to you, day by day'],
-    rep: [(s, c, L) => L >= 4, 'five groups noticed you. They have presents'],
-    chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'your best mayhem and your aura'],
-    turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'take over the blocks, tag by tag'],
-    homes: [(s, c, L) => s.apt.tier > 0 || s.money >= 600 || L >= 5, 'you could afford a better place'],
-    story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'three villains want your city. Choose a side, or none'],
+    foes: [(s, c) => c('bonks') > 0, 'Every figment you have met, and what it can\'t stand'],
+    people: [(s, c) => any(s.friends) || any(s.rel) || c('flirts') > 0 || c('dates') > 0 || !!s.partner, 'Your friends and sweethearts, and how they feel about you'],
+    business: [(s, c, L) => c('jobs') > 0 || any(s.biz) || L >= 6, 'You have earned your first pay. One day you can own the shop'],
+    dex: [(s, c) => c('photos') > 0 || c('dex') > 0, 'Every strange creature you take a photo of (P)'],
+    stunt: [(s, c) => c('stunts') > 0, 'Your best jumps, flips and drifts'],
+    album: [s => any(s.stickers), 'The stickers you collect. A full set pays off'],
+    ach: [s => !!s.rpg && any(s.rpg.ach), 'What you have pulled off so far, and the titles you can wear for it'],
+    street: [(s, c, L) => c('helped') > 0 || any(s.fun && s.fun.grudges) || (s.fun && s.fun.crushes || []).length > 0 || L >= 4, 'Who likes you around here, and who doesn\'t'],
+    colour: [s => Object.keys(s.m).some(k => s.m[k].s === 'done' && k !== 'c1-couch'), 'Which blocks have their colour back, and what the others still need'],
+    build: [(s, c, L) => c('built') > 0 || L >= 3, 'What you can make from everything you smash (C)'],
+    camp: [(s, c, L) => L >= 3 || c('megas') > 0, 'How weird the city has become, and how many secrets are left to find'],
+    diary: [s => s.day >= 2, 'What happened to you, day by day'],
+    rep: [(s, c, L) => L >= 4, 'Five groups have noticed you. The more they like you, the better their presents'],
+    chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'Your best mayhem so far, and your aura'],
+    turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'Take over the city block by block, tag by tag'],
+    homes: [(s, c, L) => s.apt.tier > 0 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
+    story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Three villains want your city. Choose a side, or none'],
   };
-  let appT = 0, appSaid = -99;
+  let appT = 0;
   function appReady(id) { const s = save(), w = APP_WHEN[id], L = G.level(); if (!w || L >= 10) return true; try { return !!w[0](s, k => s.counters[k] || 0, L); } catch (e) { console.error('[cft] app ' + id, e); return true; } }
   function apps() { const s = save(); if (!s.apps) { s.apps = {}; for (const a of APPS) if (!DAY1.has(a[0]) && appReady(a[0])) s.apps[a[0]] = 2; } return s.apps; }
   const appShown = id => DAY1.has(id) || !APP_WHEN[id] || !!save().settings.allApps || !!apps()[id];
   U.appShown = appShown;
+  // every app keeps its place (toxic round 4): the order in which they turned up, in save.appSpots; a new one goes to the end
+  function appList() {
+    const s = save(), at = Array.isArray(s.appSpots) ? s.appSpots : (s.appSpots = []);
+    for (const day1 of [true, false]) for (const a of APPS) if (DAY1.has(a[0]) === day1 && appShown(a[0]) && !at.includes(a[0])) at.push(a[0]);
+    return at.map(id => APPS.find(a => a[0] === id)).filter(a => a && appShown(a[0]));
+  }
   function appTick() {   // about once a second; one new app at a time
     const t = performance.now() / 1000;
     if (t - appT < 1 || G.state() !== 'play' || G.dreaming()) return;
     appT = t; const got = apps();
-    if (t - appSaid < D.TUNE.words.appGap) return;
+    const s = save(); if (s.appAt != null && s.playMs - s.appAt < D.TUNE.words.appGap * 1000) return;   // minutes you played, also over a reload
     const id = Object.keys(APP_WHEN).find(k => !got[k] && appReady(k)); if (!id) return;
     const a = APPS.find(x => x[0] === id);
-    appSaid = t; got[id] = 1; G.dirty();
-    U.tip('📱 New on your phone (Tab): ' + a[1] + ' ' + a[2] + ', ' + APP_WHEN[id][1] + '.');
+    s.appAt = s.playMs; got[id] = 1; appList(); G.dirty();
+    U.tip('📱 New on your phone (Tab): ' + a[1] + ' ' + a[2] + '. ' + APP_WHEN[id][1] + '.');
   }
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
@@ -1608,11 +1630,11 @@ function create(G, root) {
   U.refreshPhone = () => { if (phoneOv) { const b = phoneOv.el.querySelector('[data-pbody]'), st = b.scrollTop; render(phoneApp); b.scrollTop = st; } };
   function homeScreen() {
     const s = save(), act = G.activeMissions().length, open = G.openMissions().length;
-    const badge = { quests: act + open, people: Object.keys(s.friends).length, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length,
-      street: s.fun && s.fun.crushes ? s.fun.crushes.length : 0, hero: G.rpg ? G.rpg.badge() : 0 };
-    const got = apps(), list = APPS.filter(a => appShown(a[0])), hidden = APPS.filter(a => !DAY1.has(a[0]) && !got[a[0]]).length;
+    // a number only when there is something to do in there right now: a mission to choose, a till to empty, a talent point to spend
+    const badge = { quests: act ? 0 : open, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length, hero: G.rpg ? G.rpg.badge() : 0 };
+    const got = apps(), list = appList(), fresh = (list.filter(a => got[a[0]] === 1).pop() || [])[0], hidden = APPS.filter(a => !DAY1.has(a[0]) && !got[a[0]]).length;
     return '<div class="cft-apps">' + list.map(a => '<button type="button" class="cft-app" data-app="' + a[0] + '"><span>' + a[1] + '</span><b>' + a[2] + '</b>' +
-      (got[a[0]] === 1 ? '<i>new</i>' : badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>').join('') + '</div>' +
+      (a[0] === fresh ? '<i>new</i>' : badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>').join('') + '</div>' +
       '<div class="cft-pcard"><b>☀️ Day ' + s.day + ' · ' + fmtClock(s.clock) + '</b><span>' + esc(s.apt.label || '') + ' · ' + esc(D.APARTMENTS[s.apt.tier].n) + '</span></div>' +
       '<div class="cft-row"><button type="button" class="cft-btn" data-act="help">🎮 Controls</button><button type="button" class="cft-btn" data-act="exit">💾 Save & exit</button></div>' +
       (hidden ? '<label class="cft-check cft-allapps"><input type="checkbox" data-set="allApps" ' + (s.settings.allApps ? 'checked' : '') + '> Show all apps <small>(' + hidden + ' more turn up as you play)</small></label>' : '');

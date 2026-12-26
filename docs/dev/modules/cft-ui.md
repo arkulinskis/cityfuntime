@@ -223,7 +223,7 @@ cft-ui reads no `D.TUNE` numbers. It reads content tables: `D.CAST` (names, emoj
 2. Add `VIEWS.myapp = function () { ... return html; }` near the related views. Return a `.cft-empty` card if your `G.<module>` may be missing. Escape every player/content string with `esc()`.
 3. Buttons: `data-act="myaction" data-id="..."` and a `case 'myaction':` in `onPhoneClick` (~1213); call `U.refreshPhone()` after changing state, `G.dirty()` after writing the save.
 4. Optional badge: add to the `badge` object in `homeScreen`.
-5. When does it turn up? Add it to `APP_WHEN` (condition, tip) or to `DAY1`. No entry = it shows at once.
+5. When does it turn up? Add it to `APP_WHEN` (condition, tip) or to `DAY1`. No entry = it shows at once. One new app per `D.TUNE.words.appGap` s of play; it goes to the end and keeps that place (`appList`, `save.appSpots`).
 6. Add the id to a test (gametest.js line ~181 list or your feature's suite) and check the phone at 390 px.
 
 **Add a HUD counter**
@@ -305,6 +305,7 @@ Tests: `--scale` (scaletest.js at seven window sizes), pictures: `--scaleshots`.
   other banners and `big` words = news, they wait; other words = jokes, dropped when there is no room.
 - **`U.toast`** = an answer to a key press or a warning: at once. **`U.tip(text, undo)`** = something to learn: never in the first 10 s of a
   fight; `undo` runs when it was never shown (take the "seen" mark back). New one-time explanations must use `U.tip`.
+  Every text shows once per save: `save.said` (kept through the dream). `U.words.first(key)` = the same for a warning. News boxes wait for the end of a fight; a toast makes them step aside.
 - **Ticker**: one at a time, silent in a busy fight. **Feed**: the same line twice becomes ×2. **`U.flash`**: capped.
 - **`W.pop`** asks `gate` (two words + two numbers near you, no repeats) and `place` keeps them off your body, off the headline and apart.
 - **Mouse label**: `.cft-mouse`, only on a mouse device while you play with nothing open and the mouse free.

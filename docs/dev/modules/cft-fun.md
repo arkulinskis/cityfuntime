@@ -152,7 +152,7 @@ Counters bumped (in `save.counters`): `bonks`, `bonk_<kind>`, `champions`, `boss
 
 - `F.monsters[]`: each `m` = `{kind, obj, x, z, def, lvl, hp, mhp, atk, atkK, xpv, r (body radius), state, t (age), stun, kx/kz (knockback), grab, carry (stolen money), wanderA, born, say, plate}` plus options (`champ`, `event` (lifetime s), `aggro`, `home`, `leash`, `guard` (placeId), `station`, `nightBorn`, `outpost`, `captain`) and combat timers `wind`, `windT`, `tele`, `ring`, `recover`, `runT`, `dead`, `webbed`, `touched`.
 - Module vars (L37-40): `cool` (attack cooldown), `slow` (1 s housekeeping timer), `propT`, `eventT`, `shopT`, `rivalCool`, `weaponOn`/`weaponHeld` (hand model keys), `lastHurt`, `lastHitT`, `foeT`, `guardT`, `alive`.
-- `F.folk[]`, `F.sweet` (Map crushId -> actor), `F.chasers[]`, `F.peels[]`, `F.pads[]`, `F.shots[]`, `F.event`, `F.guards`, `F.boost`/`F.boostMul`, `F.nightNote`, `F.bossT`, `F.dramaT`.
+- `F.folk[]`, `F.sweet` (Map crushId -> actor), `F.chasers[]`, `F.peels[]`, `F.pads[]`, `F.shots[]`, `F.event`, `F.guards`, `F.boost`/`F.boostMul`, `F.bossT`, `F.dramaT`.
 
 ## Per-frame flow
 

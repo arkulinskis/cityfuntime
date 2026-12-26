@@ -257,6 +257,8 @@ window.__campOut = []; window.__campDone = false;
       const hp0 = s.fun.hp, cf = window.__camFight({ secs: 8, houses: 3 }); s.fun.hp = hp0; info('camera fights ' + JSON.stringify(cf)); if (G.wreck) for (const r of G.wreck.downs.slice()) G.wreck.standUp(r, true);
       for (const k of ['stoplight', 'gargoyle', 'brute']) ok(cf[k + '-front'] && cf[k + '-front'].hidden <= 0.1 && cf[k + '-front'].seen > 0.55, 'a ' + k + ' right in front of the camera: you see ' + Math.round(cf[k + '-front'].seen * 100) + '% of yourself (6 to 10% for the tall ones before)');
       ok(cf['stoplight-front'].back > cf['gargoyle-front'].back * 1.2, 'the camera steps back for the tall one (' + cf['stoplight-front'].back + ' m, else ' + cf['gargoyle-front'].back + ')');
+      for (const k of ['van', 'car']) if (cf[k]) ok(!cf[k].hidden && !cf[k].inside && cf[k].foe > 0.7, 'a parked ' + k + ' between the camera and you: you see ' + Math.round(cf[k].seen * 100) + '% of yourself and ' + Math.round(cf[k].foe * 100) + '% of what you fight, the lens never inside it (8 of 40 views before)');
+      if (cf.box) ok(cf.box.hidden <= 0.12 && !cf.box.inside, 'standing in a house that goes to pieces: out of sight in ' + Math.round(cf.box.hidden * 100) + '% of the views (24% before), you see ' + Math.round(cf.box.foe * 100) + '% of what is in front of you (35% before)');
       ok(cf.house && cf.house.hidden <= 0.2, 'in the pieces of a house you are out of sight in ' + Math.round(cf.house.hidden * 100) + '% of the views');
     }
     // ---------- MEGA figments

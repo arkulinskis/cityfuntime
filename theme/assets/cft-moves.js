@@ -266,7 +266,7 @@ function attach(G, api) {
     if (tipT < 5 && (!M._tipHue || !M._tipHue[K.hue || 'hit'])) {   // the first of each colour: what it means
       M._tipHue = M._tipHue || {}; M._tipHue[K.hue || 'hit'] = 1; tipT++;
       const s = G.save.fun || (G.save.fun = {}); s.hues = s.hues || {};
-      if (!s.hues[K.hue || 'hit']) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.' }[K.hue || 'hit']); }
+      if (!s.hues[K.hue || 'hit'] && U.words.first('hue:' + (K.hue || 'hit'))) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.' }[K.hue || 'hit']); }
     }
   }
   // the sign over its head: ❗, or what to do

@@ -219,12 +219,16 @@ window.__heroOut = []; window.__heroDone = false;
       ok(q('.cft-hw').length + q('.cft-banner').length === 1 && /Danger/.test(q('.cft-banner')[0].textContent) && !q('.cft-tk').length, 'two jokes, news, a danger, a joke and a compliment at once: only the danger shows');
       let undone = 0; U.tip('A tip in a fight', () => { undone++; }); ok(!/A tip in a fight/.test(document.querySelector('.cft-toast.show') ? document.querySelector('.cft-toast').textContent : ''), 'no tip in the first seconds of a fight');
       U.toast('You need $5.'); ok(/You need/.test(document.querySelector('.cft-toast.show').textContent), 'an answer to a key press shows at once');
-      let back = false; for (let i = 0; i < 60 && !back; i++) { await sleep(100); back = [...q('.cft-banner')].some(b => /News/.test(b.textContent)); } ok(back, 'the news comes after the danger, the jokes do not');
+      let back = false; for (let i = 0; i < 60 && !back; i++) { await sleep(100); back = [...q('.cft-banner')].some(b => /News/.test(b.textContent)); } ok(!back, 'no news box in the middle of a fight (toxic round 4)');
       const flying = () => W.scene.children.filter(o => o.isSprite && o.renderOrder === 20).length, n0 = flying();
       for (let i = 0; i < 5; i++) W.pop(pp.x, pp.y + 2.4, pp.z, 'RESISTS', '#ffffff', 0.7); const n1 = flying() - n0;
       for (const t of ['ONE!', 'TWO!', 'THREE!', 'FOUR!']) W.pop(pp.x, pp.y + 2.4, pp.z, t, '#ffffff', 0.7); const n2 = flying() - n0;
       ok(n1 <= 1 && n2 <= 2, 'the same comic word five times = ' + n1 + ', five different ones at once = ' + n2);
-      for (const m of ms) F.removeMonster(m, true); wd.test.tips.length = 0; await clear(); }
+      for (const m of ms) F.removeMonster(m, true); wd.test.tips.length = 0; await clear();
+      U.banner('Later news', 'x', 'done'); await sleep(60); U.toast('An answer'); ok(!q('.cft-banner').length, 'an answer makes the news step aside: one box'); await clear();
+      // every tip once per save
+      const txt = 'Only once ' + Math.random(); let shown = 0, on = false; wd.test.tips.length = 0; if (wd.test.note()) for (let i = 0; i < 80 && wd.test.note(); i++) await sleep(100);
+      U.tip(txt); for (let i = 0; i < 90; i++) { const n = wd.test.note(), v = !!n && n.text === txt; if (v && !on) shown++; on = v; if (i === 30) U.toast('Cut off'); if (i === 40) U.tip(txt); await sleep(100); } ok(shown === 1 && !!s.said, 'a tip you have seen never comes back, cut off or asked for again (shown ' + shown + ' time)'); }
     const cp0 = c('compliments');
     for (let i = 0; i < 12 && c('compliments') === cp0; i++) { // stand near someone first
       const ped = W.life.peds.filter(q => !q.ctl).sort((a, b) => Math.hypot(a.obj.position.x - pp.x, a.obj.position.z - pp.z) - Math.hypot(b.obj.position.x - pp.x, b.obj.position.z - pp.z))[0];
@@ -232,6 +236,11 @@ window.__heroOut = []; window.__heroDone = false;
       H.test.compliment(); sim(20);
     }
     ok(c('compliments') > cp0, 'passers-by compliment you out loud');
+    { const n = c('compliments'); for (let i = 0; i < 6; i++) { H.test.praise('Nice!'); sim(30); } ok(c('compliments') === n && !document.querySelector('.cft-tk'), 'no second kind word within a minute, and none in a bar on top'); }
+    { // the click that takes the mouse does nothing else (toxic round 4, N7)
+      const cv = document.querySelector('.cft-canvas'), il = W.isLocked, at = G.attack, lk = W.lock; let n = 0; G.attack = () => { n++; }; W.lock = () => {}; const click = () => { for (const t of ['mousedown', 'mouseup']) cv.dispatchEvent(new MouseEvent(t, { button: 0, bubbles: true, cancelable: true })); };
+      U.closeAll(); await sleep(450); W.isLocked = () => false; click(); const a = n; W.isLocked = () => true; const ask = U.words.asked; U.words.asked = () => true; click(); const b = n; U.words.asked = ask; await sleep(700); click(); const d = n; U.phone(); U.closeAll(); click(); const e = n; document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', bubbles: true })); const f = n; document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyF', bubbles: true }));
+      W.isLocked = il; G.attack = at; W.lock = lk; ok(a === 0 && b === 0 && d === 1 && e === 1 && f === 2, 'the click that takes the mouse does not punch, the next one and F do (' + [a, b, d, e, f] + ')'); }
     ok(!!document.querySelector('.cft-swag'), 'a ✨ swagger meter in the HUD');
     for (let i = 0; i < 30 && H.mainOn(); i++) sim(30);
     const mc0 = c('maincharacter'); H.test.swag(120);

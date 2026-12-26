@@ -16,7 +16,7 @@ window.__wreckOut = []; window.__wreckDone = false;
   const high = b => { let best = inside(b); for (let x = b.x0 + 0.5; x < b.x1; x += 1) for (let z = b.z0 + 0.5; z < b.z1; z += 1) if (W.buildingAt(x, z) === b && W.heightAt(x, z) > W.heightAt(best.x, best.z)) best = { x, z }; return best; };
   const good = r => r.chunks.every(c => { const p = c.m.position; return isFinite(p.x + p.y + p.z) && p.y > W.groundAt(p.x, p.z) - 3 && Math.hypot(p.x - r.b.cx, p.z - r.b.cz) < 90; });
   try {
-    ok(!!X && !!G.house, 'the destruction module is attached (G.wreck)'); await ready(); clear(); s.clock = 12;
+    const TH2 = G.D.TUNE.wreck; ok(!!X && !!G.house, 'the destruction module is attached (G.wreck)'); await ready(); clear(); s.clock = 12;
     const all = W.standingNear(pp.x, pp.z, 220).filter(b => b.m <= 0.5 && inside(b)); info(all.length + ' buildings around');
     for (const st of Object.keys(D.WRECK.START)) {
       const b = all.find(q => !q.gone && (st === 'domino' ? q.h > 13 : q.h > 4.5 && q.h < 14)) || all.find(q => !q.gone); if (!b) { info('no building for ' + st); continue; }
@@ -36,6 +36,8 @@ window.__wreckOut = []; window.__wreckDone = false;
     // bonking a wall
     { let b = null, w = null; for (const q of all) { if (q.gone || q.h > 10) continue; const n = W.nearestWalk(q.cx, q.cz, 30); if (!n) continue; w = X.wallPoint(q, n.x, n.z); const x = w.x + w.nx * 1.1, z = w.z + w.nz * 1.1; if (W.heightAt(x, z) || W.propNear(x, z, 3, { cars: true }) || W.buildingAt(x - w.nx * 1.5, z - w.nz * 1.5, 0.01) !== q) continue; b = q; W.teleport(x, z); break; }
       if (b) { W.player.face = Math.atan2(w.nx, w.nz); const f = { x: -w.nx, z: -w.nz }, wp = { reach: 2, dmg: 1 }; ok(X.bonk(pp, f, wp) && X.test.cracks.has(b.id) && !b.gone, 'a bonk cracks the wall, no more');
+        { const mk = X.test.cracks.get(b.id).marks, m = mk[0], glow = m && m.children[0]; ok(!!glow, 'it glows for a moment'); sim(15); X.bonk(pp, f, wp); sim(20); const top = b.h + (b.base != null ? b.base : W.groundAt(b.cx, b.cz)), big = Math.max(...mk.map(q => q.scale.x)), over = Math.max(...mk.map(q => q.position.y + q.scale.y / 2 - top));
+          ok(big <= TH2.crackSize[1] + 0.01 && over <= 0 && !m.children.length, 'cracks stay small (' + big.toFixed(1) + ' m), on their own wall, and stop glowing'); }
         let n = 1; while (!b.gone && n < 40) { X.bonk(pp, f, wp); sim(6); n++; } ok(b.gone && n >= 4 && n < 20, 'keep at it and the house goes (' + n + ' bonks)'); ok(X.test.people.length > 0, 'somebody floats out under an umbrella'); sim(30 * 9); ok(cnt('umbrellas') > 0, 'and scores it'); reset(); } else info('no free wall to bonk'); }
     // a car, a stomp, a MEGA
     { const b = all.find(q => !q.gone && q.h < 10), w = X.wallPoint(b, b.cx + 50, b.cz); let n = 0; while (!b.gone && n < 12) { X.carT = 0; W.onCarWall(24, w.x, w.z); sim(8); n++; } ok(b.gone && n > 1, 'ramming it with a car at speed: down after ' + n); reset();
