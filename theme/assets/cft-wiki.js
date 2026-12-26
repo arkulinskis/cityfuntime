@@ -246,7 +246,7 @@ function mount(root, opts) {
     knobRow('TUNE.color.wShop', 'Points: a real shop walked into') + knobRow('TUNE.color.wMadeUp', 'Points: a made-up shop') + knobRow('TUNE.color.secretTarget', '🛣️ Secrets for full street colour') +
     knobRow('TUNE.color.killTarget', '🌳 Figments for full nature colour') + knobRow('TUNE.color.minSat', 'Colour at the very start', '0 = pure grey, 1 = full colour') +
     knobRow('TUNE.color.rewardCash', 'BLOCK RESTORED: cash', '+15% per level') + knobRow('TUNE.color.rewardXp', 'BLOCK RESTORED: XP', '+10% per level') + '</div>' +
-    '<h3 class="wk-h3">💼 What missions and jobs pay, and smashing</h3><div class="wk-knobs">' + knobRow('TUNE.pay.cash', 'Every mission and job: extra money') + knobRow('TUNE.pay.cashUp', '... growth per level', '0.1 = +10%') + knobRow('TUNE.pay.xp', 'Every mission and job: extra XP', 'before the XP multiplier') + knobRow('TUNE.pay.xpUp', '... growth per level') + knobRow('TUNE.pay.stale', 'The same thing smashed again pays ×', 'each time') + knobRow('TUNE.pay.secs', '... within', '', 's') + '</div>';
+    '<h3 class="wk-h3">💼 What missions and jobs pay, and smashing</h3><div class="wk-knobs">' + knobRow('TUNE.pay.cash', 'Every mission and job: extra money') + knobRow('TUNE.pay.cashUp', '... growth per level', '0.1 = +10%') + knobRow('TUNE.pay.xp', 'Every mission and job: extra XP', 'before the XP multiplier') + knobRow('TUNE.pay.xpUp', '... growth per level') + knobRow('TUNE.pay.job', 'An odd job pays × a story mission') + knobRow('TUNE.pay.stale', 'The same thing smashed again pays ×', 'each time') + knobRow('TUNE.pay.secs', '... within', '', 's') + '</div>';
 
   // every number in D.TUNE, grouped: the escape hatch for anything the other tabs don't show
   VIEW.knobs = function () {

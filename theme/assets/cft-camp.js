@@ -1021,13 +1021,19 @@ function attach(G, api) {
   function startStorm(secs, quietly) {
     K.storm = { t: 0, secs, next: 1.5, warn: null };
     stormEl.hidden = false; shell.classList.add('cft-storming');
-    if (!quietly) { U.banner('⛈️ Lightning storm!', 'Lightning hits whatever stands still: keep moving! Your lightning power is free until it passes.', 'fail'); if (G.hero) G.hero.ticker('Is that thunder?!', 'A passer-by', '⛈️'); }
+    if (!quietly) { U.banner('⛈️ Lightning storm!', 'A blue ring with sparks: step out of it! Under a tree, an awning or in a car nothing hits you. Your lightning power is free until it passes.', 'fail'); if (G.hero) G.hero.ticker('Is that thunder?!', 'A passer-by', '⛈️'); }
   }
   function stopStorm() {
     if (!K.storm) return;
-    if (K.storm.warn) W.scene.remove(K.storm.warn.ring);
+    if (K.storm.warn) dropWarn(K.storm);
     K.storm = null; stormEl.hidden = true; shell.classList.remove('cft-storming');
   }
+  const DISC_GEO = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+  function dropWarn(S) { const r = S.warn.ring; W.scene.remove(r); for (const c of r.children) c.material.dispose(); r.material.dispose(); S.warn = null; }
+  // dry and safe: in a car, under a shop's awning or a tree (nothing strikes you there)
+  function sheltered() { const p = P(); return W.ride().mode === 'drive' || W.underAwning(p.x, p.z) || !!W.propNear(p.x, p.z, T.strikeTree, { kind: 'tree' }); }
+  // the weather hurts a little but never knocks you out: strikeHurt health (soaked: the most), down to strikeKeep at worst
+  function zapYou() { if (K.inIntro()) { F.hurt(F.maxHp() * 0.12, null); return; } const n = G.wild && G.wild.soaked() ? T.strikeHurt[1] : rnd(T.strikeHurt[0], T.strikeHurt[1]); if (F.hp() > T.strikeKeep && !(W.iframe && W.iframe())) F.bite(n, T.strikeKeep); }
   const RING_GEO = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
   const ringMesh = col => { const r = new THREE.Mesh(RING_GEO, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false })); r.renderOrder = 4; W.scene.add(r); return r; };
   function stormTick(dt) {
@@ -1041,31 +1047,36 @@ function attach(G, api) {
     if (S.warn) { // a strike is coming down here: the ring tightens, then BOOM
       const w = S.warn; w.t += dt;
       w.ring.scale.setScalar(2.4 - w.t * 1.2); w.ring.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(w.t * 18));
+      w.spark -= dt; if (w.spark <= 0) { w.spark = 0.09; const a = Math.random() * 6.283, r = 2.4 - w.t * 1.2; W.burst(w.x + Math.cos(a) * r, w.ring.position.y + 0.15, w.z + Math.sin(a) * r, '⚡', 1, { spread: 0.6, up: 4.5, size: 0.7, life: 0.5 }); }   // sparks jump off the ring
       if (w.t >= 1.1) {
-        W.scene.remove(w.ring); w.ring.material.dispose(); S.warn = null;
+        dropWarn(S);
         const y = gy(w.x, w.z);
         bolt(w.x, y + 34, w.z, w.x, y, w.z, 0.55);
         if (U.flash) U.flash();
         sfx('boom'); W.shake(clamp(0.9 - Math.hypot(w.x - p.x, w.z - p.z) / 60, 0.05, 0.9));
-        if (Math.hypot(w.x - p.x, w.z - p.z) < 2.3 && p.y - y < 2) { F.hurt(F.maxHp() * 0.12 * (G.wild && G.wild.soaked() ? 2 : 1), null); W.pop(p.x, p.y + 2.6, p.z, 'ZAPPED!', '#fff07a', 1.2); }
+        if (Math.hypot(w.x - p.x, w.z - p.z) < 2.3 && p.y - y < 2 && w.you && (K.inIntro() || !sheltered())) { zapYou(); W.pop(p.x, p.y + 2.6, p.z, 'ZAPPED!', '#fff07a', 1.2); }
         else if (Math.hypot(w.x - p.x, w.z - p.z) < 5 && F.active()) word('DODGED LIGHTNING!', 'violet');
-        F.byWorld(() => strikeGround(w.x, w.z, 0.35));
+        F.byWorld(() => strikeGround(w.x, w.z, w.you && !K.inIntro() ? 0 : 0.35));
         if (Math.random() < 0.3) api.spawnPickup('elem', w.x + rnd(-2, 2), w.z + rnd(-2, 2));
       }
     }
     S.next -= dt;
     if (S.next <= 0 && !S.warn) {
       S.next = rnd(T.strikeEvery[0], T.strikeEvery[1]) * (K.inIntro() ? 0.6 : 1);
-      const home = G.homeSpot(), r = Math.random();
+      const home = G.homeSpot(), r = Math.random(), mayYou = K.inIntro() || (G.rt.t - (K.zapT == null ? -99 : K.zapT) > T.strikeYou && !sheltered());   // the opening stays as wild as it was
       let x, z;
       const foe = F.monsters.filter(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 50);
       if (r < 0.4 && foe.length) { const m = pick(foe); x = m.x; z = m.z; }
-      else if (r < 0.62 && Math.hypot(p.x - home.x, p.z - home.z) > 30) { x = p.x + W.player.vel.x * 0.6; z = p.z + W.player.vel.z * 0.6; }   // at you: keep moving
+      else if (r < 0.62 && mayYou && Math.hypot(p.x - home.x, p.z - home.z) > 30) { x = p.x + W.player.vel.x * 0.6; z = p.z + W.player.vel.z * 0.6; }   // at you: keep moving
       else { const a = Math.random() * 6.283, d = rnd(12, 60); x = p.x + Math.cos(a) * d; z = p.z + Math.sin(a) * d; }
       if (W.heightAt(x, z)) { const q = W.nearestWalk(x, z, 20); if (q) { x = q.x; z = q.z; } }
-      const ring = ringMesh(0xfff07a);
+      let you = Math.hypot(x - p.x, z - p.z) < T.strikeNear;
+      if (you && mayYou) K.zapT = G.rt.t;
+      else if (you) { you = false; for (let i = 0; i < 9; i++) { const a = Math.random() * 6.283, d = rnd(9, 30); x = p.x + Math.cos(a) * d; z = p.z + Math.sin(a) * d; if (!W.heightAt(x, z)) break; } }   // not your turn: it comes down somewhere else, just as loud
+      const ring = ringMesh(0xd8f0ff), disc = new THREE.Mesh(DISC_GEO, new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.34, depthWrite: false }));   // white-blue and filled: nothing like the thin yellow ring round you
+      disc.renderOrder = 4; ring.add(disc);
       ring.position.set(x, gy(x, z) + 0.15, z);
-      S.warn = { x, z, t: 0, ring };
+      S.warn = { x, z, t: 0, ring, you, spark: 0 };
     }
   }
 
@@ -1631,7 +1642,7 @@ function attach(G, api) {
     secretTick(dt);
   };
   K.bolt = bolt;   // lightning bolts for cft-wild.js (metal arcs)
-  K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse };
+  K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse, sheltered };
   K.destroy = function () {
     alive = false; dropHurricane();
     mark.remove(); W.bossNear = false; W.bossAhead = 0;

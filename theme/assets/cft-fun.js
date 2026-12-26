@@ -885,10 +885,10 @@ function attach(G, api) {
     for (const c of F.chasers.slice()) endChase(c, false);
     // where you come to: the nearest metro station you freed, or home
     const home = G.homeSpot();
-    let to = { x: home.x, z: home.z }, where = 'home';
-    for (const st of s.metro || []) { const q = G.xz(st); if (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(to.x - p.x, to.z - p.z)) { to = q; where = st.name + ' station'; } }
+    let to = { x: home.x, z: home.z }, where = 'home', stn = null;
+    for (const st of s.metro || []) { const q = G.xz(st); if (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(to.x - p.x, to.z - p.z)) { to = q; stn = st; where = st.name + ' station'; } }
     api.setBusy(true);
-    try { await U.fade(() => {}, '💫 ...everything goes quiet'); await G.travel(to); }
+    try { await U.fade(() => {}, '💫 ...everything goes quiet'); await G.travel(to, null, stn); }
     finally { api.setBusy(false); }
     f.hp = F.maxHp() * BO.hp; F.dying = false; F.lastFoe = null; lastHurt = wokeT = G.rt.t;
     if (G.camp) for (const m of G.camp.megas) m.youT = null;
@@ -920,8 +920,8 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ metro guardians: a big one at every station; beat it, ride from there
-  // one station, several entrances: freeing one frees every entrance within 90 m; unnamed entrances take the station's name
-  F.metroOpen = pl => !!pl && (pl.virtual || !!fun().cleared[pl.id] || (save().metro || []).some(m => m.id === pl.id || (() => { const q = G.xz(m); return Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 90; })()));
+  // one station, one entrance (cft-world.js metroTick; a station freed at another exit in an older save stays free)
+  F.metroOpen = pl => !!pl && (pl.virtual || !!fun().cleared[pl.id] || !!(pl.st && pl.st.members.some(e => fun().cleared[e.id])) || (save().metro || []).some(m => m.id === pl.id || (() => { const q = G.xz(m); return Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 90 || !!(pl.st && W.stationOf({ id: m.id, name: m.name, x: q.x, z: q.z }) === pl.st); })()));
   F.stationName = function (pl) {
     if (pl.name) return pl.name;
     let best = null, bd = 160;
@@ -930,17 +930,19 @@ function attach(G, api) {
     return best || (st ? st + ' station' : 'the Station');
   };
   function guardTick() {
-    if (!onStory() || calm()) return;
-    const p = P();
+    if (!onStory()) return;
+    const p = P(), two = G.secondStation();
+    if (two) U.toast('🚇 ' + two + ' opened too: the first ride is waiting. Press E at the stairs.');
+    if (calm()) return;
     for (const pl of W.places) {
-      if (pl.kind !== 'metro' || pl.virtual || F.guards.has(pl.id) || F.metroOpen(pl)) continue;
+      if (pl.kind !== 'metro' || pl.virtual || !pl.spot || F.guards.has(pl.id) || F.metroOpen(pl)) continue;
       if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 70) continue;
       if ([...F.guards.values()].some(g => Math.hypot(g.home.x - pl.pin.x, g.home.z - pl.pin.z) < 90)) continue;  // this station already has its guardian
       spawnGuardian(pl);
     }
     for (const [id, g] of F.guards) {
       if (!F.monsters.includes(g)) { F.guards.delete(id); continue; }
-      if (Math.hypot(g.home.x - p.x, g.home.z - p.z) > 140) { removeMonster(g, false); F.guards.delete(id); }
+      if (Math.hypot(g.home.x - p.x, g.home.z - p.z) > 140 || F.metroOpen(g.station)) { removeMonster(g, false); F.guards.delete(id); }
     }
   }
   function spawnGuardian(pl) {

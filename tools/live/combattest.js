@@ -103,6 +103,16 @@ window.__cmbOut = []; window.__cmbDone = false;
     // ---------- metro guardians
     const metro = W.places.filter(q => q.kind === 'metro' && !q.virtual && !F.metroOpen(q)).sort((a, b) => Math.hypot(a.pin.x - pp.x, a.pin.z - pp.z) - Math.hypot(b.pin.x - pp.x, b.pin.z - pp.z))[0];
     ok(!!metro, 'a metro entrance nearby: ' + (metro && metro.name));
+    if (metro) {   // one entrance per station, the prompt at its stairs and nowhere else (toxic round 4)
+      const q0 = W.nearestWalk(metro.pin.x + 20, metro.pin.z, 60); if (q0) W.teleport(q0.x, q0.z); for (let i = 0; i < 60 && !metro.spot; i++) { await sleep(200); W.settleMetros(); }
+      const c = metro.pin, E = () => { const k = G.peek(); return k && /🚇/.test(k.t); }; sim(40); let far = 0;
+      ok(!!metro.spot && W.clearAt(c.x, c.z, 0.4) && !W.onStreet(c.x, c.z) && W.roofAt(c.x, c.z) == null, 'its stairs stand on free ground beside the street');
+      ok(W.places.filter(q => q.kind === 'metro' && q !== metro && W.sameMetro({ name: q.name, x: q.pin.x, z: q.pin.z }, { name: metro.name, x: c.x, z: c.z })).length === 0, 'one entrance per station');
+      for (let i = 0; i < 12 && !W.signs().get(metro.id); i++) { sim(20); await sleep(30); }
+      const sg = W.signs().get(metro.id); ok(!!sg && Math.hypot(sg.obj.position.x - c.x, sg.obj.position.z - c.z) < 3, 'the model is at the spot where E works');
+      W.teleport(c.x, c.z); const here = E(); W.player.pos.y += 7; const roof = E(); for (let x = -16; x <= 16; x += 2) for (let z = -16; z <= 16; z += 2) { W.player.pos.set(c.x + x, W.surfaceAt(c.x + x, c.z + z), c.z + z); if (E()) far = Math.max(far, Math.hypot(x, z)); }
+      ok(here && !roof && far < 3.5, 'E answers at the top of the stairs (up to ' + far.toFixed(1) + ' m), not from a roof');
+    }
     let station = null;
     if (metro) {
       W.teleport(metro.pin.x + 45, metro.pin.z); sim(10);
@@ -123,6 +133,8 @@ window.__cmbOut = []; window.__cmbDone = false;
         const pk2 = stairs();
         ok(!!pk2 && /Ride the metro/.test(pk2.t), 'now the stairs say: "' + (pk2 && pk2.t) + '"');
         station = metro;
+        sim(40); const rides = G.rides(metro);
+        ok(rides.length >= 1 && !rides.some(m => m.id === metro.id), 'the first freed station opened a neighbour to ride to: ' + rides.map(m => m.name).join(', '));
       }
     }
 

@@ -684,3 +684,6 @@ without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by
 
 `D.OWN_LOOK` (cft-content.js) gives every giver, crew boss and street folk their own body + hairdo; `W.crowdFor(look, type, {match, own})` puts it on (`look.named`), `W.ownHair` only the hair (Actor Troop characters), `look.paint` recolours the shirt when two people share a body. Cousin Max and Coach Kim have no hair entry: they stay as they were. A new named person: add a row; `--rpg` fails when two look the same.
 
+## Metro stations (2026-12-25)
+
+The map has a point per exit; `groupStations` joins them (same name within 320 m, or 50 to 90 m) and `metroTick` keeps ONE place per station in `W.places` (`pl.st`, id and name of its main exit). Once the streets round it are loaded `settle` finds room for the stairs beside a street with cars (`stairsSpot`, `stairsFit`: no wall, lane, parked car, prop, water or slope), sets `pl.spot` and moves `pl.pin` to the top of the stairs and calls `W.onMetro(pl, oldPin)`. Everything (prompt, guardian, arrow, maps, sign) uses `pl.pin`. `metroModel` = shaft, invisible lid, railing: the shaft is drawn first and the lid writes only depth, so no hole in the ground is needed. `inMetro` keeps people and coins off it (`clearAt`) and makes the railing solid (`W.plats`). `W.underAwning(x, z)`: under a shop awning.

@@ -58,7 +58,7 @@ hotbar markup (cft-ui.js), or handle shooter selection (cft-aim.js slot 5).
 | `K.markers` | `(list)` | minimap: fires, MEGAs, near stashes | cft-ui.js minimap | L1045 |
 | `K.summary` | `()` | phone app data | cft-ui.js `VIEWS.camp` | L1051 |
 | `K.bolt` | `(x0, y0, z0, x1, y1, z1, thick)` | draw a lightning bolt | cft-wild.js `X.conduct` | L1076 |
-| `K.test` | `{pwCd, spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse}` | test handles | camptest.js, cft-debug.js | L1077 |
+| `K.test` | `{pwCd, spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse, sheltered}` | test handles | camptest.js, cft-debug.js | L1077 |
 | `K.megas` `K.fires` `K.spots` `K.stash` `K.storm` | arrays / Map / object | live state | cft-wild, cft-aim, tests | L34 |
 | `K.destroy` | `()` | clears meshes, DOM and world hooks | cft-game.js `destroy` | L1078 |
 
@@ -193,6 +193,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `waterRange`, `waterKnock`, `voltRange`, `voltDmg`, `voltChain`, `wetMul` | powers (damage × `D.calc.dmgMul(level)`) |
 | `fireMax`, `fireMaxLow`, `fireSpread`, `fireHurt`, `fireEvery` | fire |
 | `stormEvery`, `stormSecs`, `strikeEvery` | storms |
+| `strikeYou`, `strikeHurt`, `strikeKeep`, `strikeNear`, `strikeTree` | lightning at you: at most once per so many s, health it takes, the least it leaves you, how near counts, how near a tree is shelter (also awnings and cars: `sheltered`). The opening keeps its own rules |
 | `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
 | `secretsPerTile`, `secretSee`, `secretGap` | secrets |
 | `D.CAMPAIGN.INTRO_SECS`, `BEATS`, `CALM_SECS`, `WARMUP`, `SOUVENIRS`, `COINS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |

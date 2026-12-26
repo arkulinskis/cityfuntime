@@ -4638,7 +4638,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return best;
   }
   // Open ground for someone of radius r at (x, z): no building footprint under them or r around them.
-  const clearAt = (x, z, r) => !heightAt(x, z) && !heightAt(x + r, z) && !heightAt(x - r, z) && !heightAt(x, z + r) && !heightAt(x, z - r);
+  const clearAt = (x, z, r) => !inMetro(x, z, r * 0.6) && !heightAt(x, z) && !heightAt(x + r, z) && !heightAt(x - r, z) && !heightAt(x, z + r) && !heightAt(x, z - r);
   W.clearAt = (x, z, r) => clearAt(x, z, r == null ? 0.5 : r);
   // A fixed place to stand for someone tied to a spot (mission givers, turf bosses; 2026-11-24, the user: "people giving
   // missions are inside the building ... they need to have a specific place"). On the pavement of a street with cars,
@@ -8781,8 +8781,136 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     return { along: 0, up: 0, out: 0.22 + Math.max(...near.map(q => q.out)) };
   }
+  // ---------------------------------------------------------------- metro stations (2026-12-25, toxic round 4: "a rumour of an entrance")
+  // The map has a point for every exit (Berri-UQAM has eight, some inside houses). Here one station = ONE place in W.places with ONE
+  // entrance: stairs, railing and board are one model (metroModel, built by buildSign) beside the pavement of the nearest street with
+  // cars, and pl.pin is the ground at the top of its stairs, so the prompt, the guardian, the arrow and the maps all lead there.
+  // pl.st = {name, base, members: [{id, x, z, base}], pl}, pl.spot = {x, z (middle of the stairs), ux, uz (out of the stairs)}.
+  const stations = [];
+  let stationSubs = -1;
+  const PIT = { hw: 0.95, hl: 1.75, mouth: 0.95 };   // half width and length of the stairs, metres from their top step to where you stand
+  const metroName = n => String(n || '').split(';')[0].replace(/\(.*?\)/g, '').replace(/^\s*(m[ée]tro|station)\s+/i, '').trim();
+  const baseOf = new Map(), metroBase = n => { let b = baseOf.get(n); if (b == null) baseOf.set(n, b = metroName(n).normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')); return b; };
+  const sameStation = (a, b) => { const d = Math.hypot(a.x - b.x, a.z - b.z); return d < 320 && (a.base && a.base === b.base || d < (a.base && b.base ? 50 : 90)); };
+  function groupStations() {   // every exit on the loaded map tiles, joined into stations; runs only when a tile was added
+    const raw = [];
+    for (const s of allSubs) { const po = s.rec.po || [], t = s.tile; for (let i = 0; i < po.length; i += 4) if (po[i + 2] === 'metro') raw.push({ id: t.k + ':' + s.idx + ':' + (i / 4), x: t.ox + po[i] * t.s, z: t.oz + po[i + 1] * t.s, name: po[i + 3] || '', base: metroBase(po[i + 3]) }); }
+    raw.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const left = new Set(raw);
+    for (const r of raw) {
+      if (!left.delete(r)) continue;
+      const m = [r]; for (let i = 0; i < m.length; i++) for (const q of left) if (sameStation(m[i], q)) { left.delete(q); m.push(q); }
+      const old = stations.filter(st => st.members.some(q => m.some(e => e.id === q.id)));
+      if (old.length) {
+        const st = old.find(q => q.pl && q.pl.spot) || old[0]; st.members = m; if (!st.name) nameStation(st);
+        for (const o of old) if (o !== st) { if (o.pl) { if (st.pl) dropMetro(o.pl); else { st.pl = o.pl; o.pl.st = st; } } stations.splice(stations.indexOf(o), 1); }
+      } else { const st = { members: m, pl: null }; nameStation(st); stations.push(st); }
+    }
+  }
+  function nameStation(st) {   // the name most of its exits carry; its main exit is the plainest one with that name
+    const n = {}; for (const q of st.members) if (q.base) n[q.base] = (n[q.base] || 0) + 1;
+    st.base = Object.keys(n).sort((a, b) => n[b] - n[a] || a.length - b.length || (a < b ? -1 : 1))[0] || '';
+    st.main = st.members.filter(q => q.base === st.base).sort((a, b) => a.name.length - b.name.length || (a.id < b.id ? -1 : 1))[0]; st.name = metroName(st.main.name);
+  }
+  function dropMetro(pl) { pl.gone = true; const i = W.places.indexOf(pl); if (i >= 0) W.places.splice(i, 1); dropSign(pl.id); }
+  function stairsFit(x, z, ux, uz) {   // room for the stairs in the middle of (x, z) and for you at their top: no wall, lane, car, prop, water or steep ground
+    const nx = -uz, nz = ux, y = groundAt(x, z);
+    for (let a = -PIT.hl - 0.3; a <= PIT.hl + PIT.mouth + 0.8; a += 0.7) for (const c of [-1.25, 0, 1.25]) {
+      const px = x + ux * a + nx * c, pz = z + uz * a + nz * c;
+      if (heightAt(px, pz) || onStreet(px, pz) || carAt(px, pz, 0.3) || Math.abs(groundAt(px, pz) - y) > 0.35 || inMetro(px, pz, 0.3)) return false;
+    }
+    const a0 = (PIT.mouth) / 2, cx = x + ux * a0, cz = z + uz * a0, seen = new Set();
+    for (const i of [-3, 3]) for (const j of [-3, 3]) { const k = bkey(cx + i, cz + j); if (seen.has(k)) continue; seen.add(k);
+      for (const e of propBuckets.get(k) || []) { const dx = e.x - cx, dz = e.z - cz, m = e.k === 'bench' || e.k === 'cafe' || e.k === 'terrace' ? 1.4 : 0.7; if (!smashed.has(e.key) && Math.abs(dx * ux + dz * uz) < PIT.hl + a0 + m && Math.abs(dx * nx + dz * nz) < PIT.hw + m) return false; } }
+    for (const s of allSubs) if (rectDist(s, x, z) < 1) for (const w of s.water || []) if (inRings([w.p], x, z)) return false;
+    return true;
+  }
+  function stairsSpot(x, z, R) {   // the nearest place for them beside a street with cars, out of the way of people walking along it
+    let best = null, bs = R;
+    for (const s of allSubs) {
+      if (!s.reg || rectDist(s, x, z) > R) continue;
+      for (const sg of s.walk) {
+        if (!sg.car || sg.br || sg.t === 'service' || sg.t === 'track' || sg.L < 6) continue;
+        const ux = (sg.x2 - sg.x1) / sg.L, uz = (sg.z2 - sg.z1) / sg.L, hw = sg.w / 2;
+        for (let k = 2; k < sg.L - 1; k += 2) for (const sd of [1, -1]) for (const [off, pen] of [[2.6, 0], [3.1, 1], [2.2, 3], [3.8, 5], [1.5, 14]]) {
+          const px = sg.x1 + ux * k - uz * (hw + off) * sd, pz = sg.z1 + uz * k + ux * (hw + off) * sd, c = Math.hypot(px - x, pz - z) + pen;
+          if (c >= bs) continue;
+          for (const e of [1, -1]) if (stairsFit(px, pz, ux * e, uz * e)) { bs = c; best = { x: px, z: pz, ux: ux * e, uz: uz * e }; break; }
+        }
+      }
+    }
+    return best;
+  }
+  function settle(st) {
+    const pl = st.pl, m = st.main, was = pl.pin, q = stairsSpot(m.x, m.z, 70) || stairsSpot(m.x, m.z, 160);
+    if (!q) { st.wait = life.t + 5; return; }
+    pl.spot = q; const r = PIT.hl + PIT.mouth;
+    pl.pin = { x: q.x + q.ux * r, z: q.z + q.uz * r, yaw: Math.atan2(-q.ux, -q.uz) };
+    dropSign(pl.id); if (W.onMetro) W.onMetro(pl, was);
+  }
+  function metroTick(px, pz) {
+    if (stationSubs !== allSubs.length) { stationSubs = allSubs.length; groupStations(); }
+    for (const pl of (W.signList ? W.signList() : W.places)) {
+      if (pl.kind !== 'metro' || pl.st) continue;
+      if (pl.virtual) { const st = { name: pl.name, base: metroBase(pl.name), pl, members: [{ id: pl.id, x: pl.pin.x, z: pl.pin.z, base: metroBase(pl.name) }] }; st.main = st.members[0]; pl.st = st; stations.push(st); continue; }
+      const st = stations.find(q => q.members.some(e => e.id === pl.id)); if (!st) continue;
+      if (st.pl && !st.pl.gone) { dropMetro(pl); continue; }
+      st.pl = pl; pl.st = st; pl.id = st.main.id; pl.name = st.name;
+    }
+    for (const st of stations) {
+      if (!st.pl || st.pl.spot || life.t < (st.wait || 0) || Math.hypot(st.main.x - px, st.main.z - pz) > 230) continue;
+      const near = allSubs.filter(s => rectDist(s, st.main.x, st.main.z) < 75);
+      if (near.length && near.every(s => s.reg && !s.regJob && terrainReady(s))) settle(st);
+    }
+  }
+  W.settleMetros = () => metroTick(player.pos.x, player.pos.z);
+  W.stations = () => stations;
+  // the station a remembered spot {id, name, x, z} belongs to (an exit of an older save counts too), or null while it isn't on the loaded map
+  W.stationOf = q => { const b = { x: q.x, z: q.z, base: metroBase(q.name) }; return stations.find(st => st.members.some(e => e.id === q.id)) || stations.find(st => st.members.some(e => sameStation(e, b) || Math.hypot(e.x - q.x, e.z - q.z) < 90)) || null; };
+  W.sameMetro = (a, b) => sameStation({ x: a.x, z: a.z, base: metroBase(a.name) }, { x: b.x, z: b.z, base: metroBase(b.name) });
+  function inMetro(x, z, r) {   // on the stairs (or within r of them)?
+    for (const st of stations) { const q = st.pl && st.pl.spot; if (!q) continue; const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz < 16 && Math.abs(dx * q.ux + dz * q.uz) < PIT.hl + r && Math.abs(dz * q.ux - dx * q.uz) < PIT.hw + r) return q; }
+    return null;
+  }
+  // the railing is solid (from the ground to the handrail): pushed out over the nearest side
+  W.plats.push({ push(pos, R, footY) {
+    const q = inMetro(pos.x, pos.z, R); if (!q) return false;
+    if (footY != null) { const y = groundAt(q.x, q.z); if (footY > y + 1.3 || footY < y - 2) return false; }
+    const dx = pos.x - q.x, dz = pos.z - q.z, a = dx * q.ux + dz * q.uz, c = dz * q.ux - dx * q.uz, ea = PIT.hl + R - Math.abs(a), ec = PIT.hw + R - Math.abs(c), a1 = ea < ec ? (a < 0 ? -1 : 1) * (PIT.hl + R) : a, c1 = ea < ec ? c : (c < 0 ? -1 : 1) * (PIT.hw + R);
+    pos.x = q.x + q.ux * a1 - q.uz * c1; pos.z = q.z + q.uz * a1 + q.ux * c1; return true;
+  } });
+  // The stairs go down into the pavement without a hole in the ground: the shaft is drawn first, then an invisible lid at street level
+  // writes only its depth, so the ground under it is never drawn over the shaft (renderOrder -3 and -2).
+  let metroGeos = null;
+  function metroModel(g, pl) {
+    const q = pl.spot, L = PIT.hl, H = PIT.hw;
+    if (!metroGeos) {
+      const boxes = (list, lit) => { const P = [], N = [], C = [], col = new THREE.Color(); for (const [x, y, z, w, h, d, c] of list) { const b = new THREE.BoxGeometry(w, h, d).toNonIndexed(), a = b.attributes.position.array, n = b.attributes.normal.array; col.setHex(c); for (let i = 0; i < a.length; i += 3) { P.push(a[i] + x, a[i + 1] + y, a[i + 2] + z); N.push(n[i], n[i + 1], n[i + 2]); const k = lit ? (n[i + 1] > 0.5 ? 1 : 0.6) : 1; C.push(col.r * k, col.g * k, col.b * k); } b.dispose(); }
+        const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return o; };
+      const shade = (c, k) => { const o = new THREE.Color(c).multiplyScalar(k); return o.getHex(); }, pit = [], n = 11;
+      for (let i = 0; i < n; i++) {   // steps with a yellow edge, darker the deeper they go, between two tiled walls
+        const z = L - (i + 0.5) * 2 * L / n, y = -(i + 1) * 0.15, k = Math.max(0.1, 0.8 - i * 0.07), d = 2 * L / n;
+        pit.push([0, y - 0.5, z, 2 * H, 1, d, shade(0xb9b3a8, k)], [0, y + 0.012, z - d / 2 + 0.05, 2 * H, 0.03, 0.08, shade(0xffc21f, k)]);
+        for (const s of [-1, 1]) pit.push([s * (H - 0.03), -0.55 - 0.12 * i, z, 0.06, 1.3 + 0.24 * i, d, shade(i % 2 ? 0xe9e2d2 : 0x8a72ff, k)]);
+      }
+      pit.push([0, -1.6, -L + 0.03, 2 * H, 3.4, 0.06, 0x1a1730], [0, -0.75, -L + 0.08, 1.1, 1.5, 0.05, 0xffd98a]);   // a warm light in the doorway at the bottom
+      const top = [], R = 0x3b3560, Y = 0xffc21f;   // the kerb round the shaft, the panels, the handrail, two posts that carry the board
+      for (const s of [-1, 1]) {
+        top.push([s * (H + 0.06), -0.1, 0, 0.2, 0.55, 2 * L + 0.1, 0x8d8a94], [s * (H + 0.06), 0.56, -0.05, 0.05, 0.8, 2 * L - 0.1, R], [s * (H + 0.06), 1.05, 0, 0.11, 0.09, 2 * L + 0.1, Y]);
+        for (let i = 0; i < 4; i++) top.push([s * (H + 0.06), 0.5, -L + 0.08 + i * (2 * L - 0.16) / 3, 0.1, 1.05, 0.1, R]);
+        top.push([s * (H + 0.06), 1.5, L, 0.13, 3, 0.13, R]);
+      }
+      top.push([0, -0.1, -L - 0.05, 2 * H + 0.3, 0.55, 0.2, 0x8d8a94], [0, 0.56, -L - 0.05, 2 * H + 0.1, 0.8, 0.05, R], [0, 1.05, -L - 0.05, 2 * H + 0.2, 0.09, 0.11, Y]);
+      metroGeos = { pit: boxes(pit, true), top: boxes(top), lid: new THREE.PlaneGeometry(2 * H, 2 * L).rotateX(-Math.PI / 2) };
+    }
+    let y = -1e9; for (const a of [-L, 0, L]) for (const c of [-H, H]) y = Math.max(y, standAt(q.x + q.ux * a - q.uz * c, q.z + q.uz * a + q.ux * c));
+    g.position.set(q.x, y + 0.03, q.z); g.rotation.y = Math.atan2(q.ux, q.uz);
+    const pit = new THREE.Mesh(metroGeos.pit.clone(), new THREE.MeshBasicMaterial({ vertexColors: true })), lid = new THREE.Mesh(metroGeos.lid.clone(), new THREE.MeshBasicMaterial({ colorWrite: false })), top = new THREE.Mesh(metroGeos.top.clone(), seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    pit.renderOrder = -3; lid.renderOrder = -2; lid.position.y = 0.02; top.castShadow = !LOW; top.receiveShadow = true;
+    g.add(pit, lid, top); g.userData.metro = pl.id;
+  }
   function buildSign(pl, info) {
-    const w = wallFor(pl), g = new THREE.Group();
+    const w = pl.kind === 'metro' ? null : wallFor(pl), g = new THREE.Group();
     const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const cg = c.getContext('2d');
     // a dark enamel board with a neon tube round it in the shop's colour (2026-12-15); after dark the tube and the letters
@@ -8822,7 +8950,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         g.add(aw);
       }
       blade.position.set(bw / 2 + 0.1, top - gy + 0.95, 0.85);
-    } else { // no wall close by (a park, a metro entrance): a sign on two posts by the street
+    } else if (pl.kind === 'metro') { // the board hangs over the stairs: one model, and E works at its mouth
+      metroModel(g, pl); board.position.set(0, 2.75, 1.7); board.scale.setScalar(0.8); blade.position.set(0, 3.95, 1.7);
+    } else { // no wall close by (a park): a sign on two posts by the street
       const gy = groundAt(pl.pin.x, pl.pin.z);
       g.position.set(pl.pin.x, gy, pl.pin.z);
       g.rotation.y = (pl.pin.yaw || 0) + Math.PI;
@@ -8856,17 +8986,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function updateSigns(px, pz) {
     if (!W.signInfo) return;
+    metroTick(px, pz);
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
     for (const s of signs.values()) {
       const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw;
       s.obj.visible = d < PERF.signR;
       if (aw) { aw.visible = d < PERF.signR * 0.6; if (!LOW) aw.castShadow = d < 45; }
     }
+    for (const st of stations) { const pl = st.pl, i = pl && pl.spot && !pl.gone && !signs.has(pl.id) && Math.hypot(pl.pin.x - px, pl.pin.z - pz) < 170 && W.signInfo(pl); if (i) signs.set(pl.id, buildSign(pl, i)); }   // stairs first: they never wait for a hundred shop signs
     if (signs.size >= (LOW ? 40 : 90)) return;
     const list = W.signList ? W.signList() : W.places;
     let made = 0;
     for (const pl of list) {
-      if (signs.has(pl.id) || Math.hypot(pl.pin.x - px, pl.pin.z - pz) > 170 || (pl.noSign && life.t < pl.noSign)) continue;
+      if (signs.has(pl.id) || Math.hypot(pl.pin.x - px, pl.pin.z - pz) > 170 || (pl.noSign && life.t < pl.noSign) || (pl.kind === 'metro' && !pl.spot)) continue;
       const info = W.signInfo(pl);
       if (!info) { pl.noSign = life.t + 20; continue; }
       signs.set(pl.id, buildSign(pl, info));
@@ -8875,7 +9007,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   W.signs = () => signs;
   W.refreshSign = id => dropSign(id);
-  W.wallOf = pl => { const s = signs.get(pl.id); return s ? s.wall : wallFor(pl); };   // the wall a shop's sign hangs on: {x, z, nx, nz (outwards), ux, uz, w} or null
+  // under a shop's awning? (rain and lightning stay out)
+  W.underAwning = (x, z) => { for (const s of signs.values()) { const w = s.wall; if (!w || !s.obj.userData.aw) continue; const dx = x - w.x, dz = z - w.z, b = dx * w.nx + dz * w.nz; if (b > -0.3 && b < 1.7 && Math.abs(dx * w.ux + dz * w.uz) < s.bw / 2 + 0.35) return true; } return false; };
+  W.wallOf = pl => { if (pl.kind === 'metro') return null; const s = signs.get(pl.id); return s ? s.wall : wallFor(pl); };   // the wall a shop's sign hangs on: {x, z, nx, nz (outwards), ux, uz, w} or null
 
   let lifeTimer = 0, lifeSlow = 0;
   function updateLife(dt) {
@@ -9072,7 +9206,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     tiles.clear(); allSubs = []; jobs.clear(); inflight = 0; detCells.clear(); detKey = '';
     buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
-    W.places.length = 0; W.placeIds.clear();
+    W.places.length = 0; W.placeIds.clear(); stations.length = 0; stationSubs = -1;
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
     for (const n of sigList) dropSignal(n);
     snodes.clear(); sigList.length = 0; carBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;

@@ -2433,6 +2433,7 @@ D.TUNE = {
     waterRange: 14, waterKnock: 14, voltRange: 24, voltDmg: 3.2, voltChain: 3, wetMul: 2.5,   // powers (dmg x your level growth)
     fireMax: 28, fireMaxLow: 14, fireSpread: [2.5, 5], fireHurt: 6, fireEvery: [70, 140],   // fires at once, seconds between spreads, damage/s, random fires (when on)
     stormEvery: [240, 420], stormSecs: 45, strikeEvery: [1.6, 3.2],   // lightning storms
+    strikeYou: 20, strikeHurt: [10, 15], strikeKeep: 20, strikeNear: 5, strikeTree: 2.6,   // at most one strike at you per this many s; health it takes; it never leaves you less; this near counts as at you; under a tree within this = safe
     megaEvery: [420, 720], megaHits: 36, megaWeak: 3, megaArmor: 0.15, megaAtk: 0.17, megaSpeed: 3.4,   // mega: hits of a basic weapon on the weak spot to kill, damage x on it, x off it, hit = share of base health
     megaReach: 48, megaHeal: 0.33,   // this near a living MEGA you heal by yourself at megaHeal x the usual speed (cft-fun regen)
     megaClear: 5, megaPop: 2.5, megaLunge: 2.2,   // no loose building pieces this near its open heart (m); how far out of its body the heart pops towards you; a punch this much too short still lunges to it
@@ -2449,7 +2450,9 @@ D.TUNE.energy = { run: 0.85, idle: 0.035, wait: 1, secs: 6, upTo: 0.6, again: 0.
 // XP multipliers), and that extra grows by cashUp / xpUp per level: D.calc.pay, G.payOf. The same kind of thing smashed (or the same
 // car stunt) again within `secs` pays x stale each time, never under staleMin: F.worth. showCash / showXp:
 // the most a mayhem combo pays for its smashing and stunts together (what the fight earned comes on top). Bang, words and rank stay the same
-D.TUNE.pay = { cash: 80, cashUp: 0.15, xp: 170, xpUp: 0.08, secs: 60, stale: 0.5, staleMin: 0.03, showCash: 25, showXp: 60 };
+// An odd job pays `job` of an ordinary story mission (that extra + its own typical reward, typCash / typXp), x its weight (D.calc.jobW:
+// the harder kinds in D.JOBS, by their old pay range, a bit more): toxic round 4, "the pizza guy earns more than the hero"
+D.TUNE.pay = { job: 0.6, typCash: 20, typXp: 100, cash: 80, cashUp: 0.15, xp: 170, xpUp: 0.08, secs: 60, stale: 0.5, staleMin: 0.03, showCash: 25, showXp: 60 };
 D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
@@ -2638,10 +2641,14 @@ D.calc = {
   // what a mission's (or job's) reward really pays at level L, money to the nearest 5; r.share = only this part of it
   pay(r, L) {
     const P = D.TUNE.pay, up = Math.max(0, (L || 1) - 1), k = r && r.share != null ? r.share : 1, o = Object.assign({}, r);
-    if (o.money > 0) o.money = Math.round((o.money + P.cash * (1 + P.cashUp * up)) * k / 5) * 5;
-    if (o.xp > 0) o.xp = (o.xp + P.xp * (1 + P.xpUp * up)) * k;
+    if (o.job) { o.money = P.typCash * P.job * o.job; o.xp = P.typXp * P.job * o.job; }   // an odd job: r.job = its weight
+    const j = o.job ? P.job * o.job : 1; delete o.job;
+    if (o.money > 0) o.money = Math.round((o.money + P.cash * (1 + P.cashUp * up) * j) * k / 5) * 5;
+    if (o.xp > 0) o.xp = (o.xp + P.xp * (1 + P.xpUp * up) * j) * k;
     delete o.share; return o;
   },
+  // how hard an odd job is: 0.9 (a dog walk) to 1.1 (a medicine run)
+  jobW(j) { return j && j.pay && j.pay.length ? Math.round((0.5 + (j.pay[0] + j.pay[1]) / 212) * 100) / 100 : 1; },
   levelOf(xp) {
     const P = D.TUNE.player; xp = Math.max(0, +xp || 0);
     let l = Math.max(1, Math.floor(1 + Math.pow(xp / Math.max(1, P.xpBase), 1 / Math.max(0.2, P.xpExp))) - 1);
