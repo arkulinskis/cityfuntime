@@ -43,7 +43,7 @@ window.__magnetOut = []; window.__magnetDone = false;
     s.m['s-magnet'] = { s: 'open' };
     ok(G.openMissions().includes('s-magnet'), 'Jay has the mission'); G.accept('s-magnet'); sim(10);
     const ms = s.m['s-magnet']; ok(ms.items && ms.items.length === 4, 'four parts are out there');
-    for (const q of G.rt.pickups.filter(q => q.mission === 's-magnet')) { W.teleport(q.x, q.z, 0); sim(12); }
+    for (const q of G.rt.pickups.filter(q => q.mission === 's-magnet')) { W.teleport(q.x, q.z, 0); p.y = Math.max(p.y, q.gy); W.player.vy = 0; W.player.grounded = false; sim(12); }   // some hang over a parked car or a bench: you jump for them
     await drain(() => ms.st >= 1); sim(30); ok(ms.st === 1, 'all four found');
     const tg = ms.tg && G.xz(ms.tg); if (tg) W.teleport(tg.x + 1.5, tg.z, 0); sim(40); const jay = [...G.rt.actors.values()].find(a => a.who === 'jay'); if (jay) { W.teleport(jay.x + 1.2, jay.z, 0); G.rt.busy = false; G.talkTo(jay); }
     ok(await drain(() => ms.st >= 2), 'Jay puts it together'); ok(s.owned.magnetwatch && G.magnet() === 10, 'and it is on your wrist, not in a bag'); await drain(() => !G.rt.busy, 60);

@@ -104,12 +104,12 @@ window.__cmbOut = []; window.__cmbDone = false;
     const metro = W.places.filter(q => q.kind === 'metro' && !q.virtual && !F.metroOpen(q)).sort((a, b) => Math.hypot(a.pin.x - pp.x, a.pin.z - pp.z) - Math.hypot(b.pin.x - pp.x, b.pin.z - pp.z))[0];
     ok(!!metro, 'a metro entrance nearby: ' + (metro && metro.name));
     if (metro) {   // one entrance per station, the prompt at its stairs and nowhere else (toxic round 4)
-      const q0 = W.nearestWalk(metro.pin.x + 20, metro.pin.z, 60); if (q0) W.teleport(q0.x, q0.z); for (let i = 0; i < 60 && !metro.spot; i++) { await sleep(200); W.settleMetros(); }
+      const q0 = W.nearestWalk(metro.pin.x + 20, metro.pin.z, 60); W.teleport(q0 ? q0.x : metro.pin.x + 6, q0 ? q0.z : metro.pin.z); for (let i = 0; i < 60 && !metro.spot; i++) { await sleep(200); W.settleMetros(); } { const q1 = W.nearestWalk(metro.pin.x, metro.pin.z, 60) || metro.pin; if (Math.hypot(q1.x - pp.x, q1.z - pp.z) > 60) W.teleport(q1.x, q1.z); }   // it settles at its main exit, maybe streets away
       const c = metro.pin, E = () => { const k = G.peek(); return k && /🚇/.test(k.t); }; sim(40); let far = 0;
       ok(!!metro.spot && W.clearAt(c.x, c.z, 0.4) && !W.onStreet(c.x, c.z) && W.roofAt(c.x, c.z) == null, 'its stairs stand on free ground beside the street');
       ok(W.places.filter(q => q.kind === 'metro' && q !== metro && W.sameMetro({ name: q.name, x: q.pin.x, z: q.pin.z }, { name: metro.name, x: c.x, z: c.z })).length === 0, 'one entrance per station');
       for (let i = 0; i < 12 && !W.signs().get(metro.id); i++) { sim(20); await sleep(30); }
-      const sg = W.signs().get(metro.id); ok(!!sg && Math.hypot(sg.obj.position.x - c.x, sg.obj.position.z - c.z) < 3, 'the model is at the spot where E works');
+      const sg = W.signs().get(metro.id); ok(!!sg && Math.hypot(sg.obj.position.x - c.x, sg.obj.position.z - c.z) < 3, 'the model is at the spot where E works' + (sg ? '' : ' ' + JSON.stringify({ gone: metro.gone, id: metro.id, same: metro.st && metro.st.pl === metro, info: !!W.signInfo(metro), n: W.signs().size, d: Math.round(Math.hypot(c.x - pp.x, c.z - pp.z)) })));
       W.teleport(c.x, c.z); const here = E(); W.player.pos.y += 7; const roof = E(); for (let x = -16; x <= 16; x += 2) for (let z = -16; z <= 16; z += 2) { W.player.pos.set(c.x + x, W.surfaceAt(c.x + x, c.z + z), c.z + z); if (E()) far = Math.max(far, Math.hypot(x, z)); }
       ok(here && !roof && far < 3.5, 'E answers at the top of the stairs (up to ' + far.toFixed(1) + ' m), not from a roof');
     }
