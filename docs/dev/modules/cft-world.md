@@ -144,11 +144,11 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.animal` (~L3281) | `(kind, color)` | dog, cat, pigeon, duck | chaos, fun, game |
 | `W.monster` (~L3334) / `W.animateMonster` (~L3564) / `W.monModels` | `(kind)` / `(g, dt, speed)` | Built figment, swapped for a glTF model when `MON_MODELS` has one loaded | camp, fun |
 | `W.vehicle` (~L3676) / `W.SILLY_CARS` | `(kind, color, {silly})` | skateboard, kickscooter, bike, moped, car, suv, sports, taxi, van, bus, truck, police | internal: `W.setRide`, `W.parkCar`, `spawnPed`, `spawnCar` |
-| `W.propMesh` (~L3602) | `(kind) -> Mesh` | Held props and weapons (switch on kind) | aim, chaos, fun |
-| `W.shieldMesh` (~L3658) | `(kind, col)` | Off-hand shields | internal: `buildPerson` when `look.shield` is set |
-| `W.label` (~L3758) / `W.emojiTex` / `W.emojiSprite` | | Cached canvas text / emoji textures and sprites | most modules |
+| `W.propMesh` (~L3602) | `(kind) -> Mesh` | Held props and weapons: a model from cft-strike.js `HELD` if there is one (material `MAT.held`), else boxes (switch on kind) | aim, chaos, fun |
+| `W.shieldMesh` (~L3658) | `(kind, col)` | Off-hand shields; the umbrella is rolled up on the arm and opens while you block (`umbrellaPose`) | internal: `buildPerson` when `look.shield` is set |
+| `W.label` (~L3758) / `W.emojiTex` / `W.emojiSprite` | | Cached canvas text / emoji textures and sprites. Labels and plates obey `D.TUNE.labels` while drawn (`labelIn` / `labelOut`: size cap, fade at the lens); `sign` = never fades, `free` = no rule, `wrap` = letters per line | most modules |
 | `W.foePlate` (~L3790) | `({big, height}) -> Sprite` with `userData.plate.set(s, dt)` / `.dispose()` | Figment name + health plate | camp, fun |
-| `W.say` (~L3839) | `(obj, text, secs)` | Speech bubble (one per object) | camp, chaos, fun, game, hero, rpg |
+| `W.say` (~L3839) | `(obj, text, secs, answer)` | Speech bubble (one per object); `W.sayGate` keeps passers-by quiet in a fight unless `answer` | camp, chaos, fun, game, hero, rpg |
 | `W.removeObj` (~L4738) | `(obj)` | Removes from the scene and disposes non-shared geometry | camp, chaos, fun |
 
 ### Player, rides, camera, input, effects
@@ -175,6 +175,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.burst` (~L5125) / `W.pop` (~L5136) / `W.shake` | | Emoji burst, comic word, camera shake | many |
 | `W.project` (~L5158) | `(x, y, z) -> {x, y, behind, w, h}` | World point to interface pixels (page pixels / `W.uiK`, see cft-ui.md "Big screens"): straight into a `transform` inside `.cft` | hero, wild |
 | `W.drawMinimap` (~L5170) / `W.drawMap` (~L5214) | `(canvas, {radius, markers, rects, ...})` / `(canvas, {cx, cz, scale, markers, rects, boroughs})` | Rotating minimap / north-up big map | ui |
+| `W.wayStep(ms)`, `W.wayNet()`, `W.wayHas(x, z)`, `W.houseBetween(x1, z1, x2, z2)` | | The street net for finding the way (cft-streets.js `net`), laid from the tiles' data within `WAY_R`; is this spot in it; metres of house on a straight line (0 = in sight) | game |
 | `W.life`, `W.nearestPed`, `W.holdPed`, `W.agentOn`, `W.agentAdvance`, `W.agentPoint` | | Life arrays and the street-graph agent helpers (see Ambient life) | camp, chaos, fun, game, hero, rpg |
 | `W.lastHit`, `W.night`, `W.glow`, `W.light`, `W.aimRay`, `W.groundTextures` | values | Last wall hit time in a car; night 0..1; lamp glow; current light row; the camera ray (read by cft-aim); ground photos loaded | aim, tests |
 
@@ -281,11 +282,20 @@ state 'loading'|'ready'|'flat'|'error'), src (decode promises by z/x/y), infligh
 
 **Player** (`W.player`): `pos`, `vel`, `vy`, `grounded`, `face` (yaw the body faces), `heading` (car yaw), `speed`,
 `slope`, `pitch`, `phase`, `moved`, `footMoved`, plus fields added while playing: `jumps`, `chain` (bounces in a row),
-`fell`, `running`, `climb` `{nx, nz, t, lost}`, `climbPush`, `noGrab`, `carAir` (stunt state), `onRamp`, `boostT`.
+`fell`, `running`, `climb` `{nx, nz, t, lost, idle}`, `climbPush`, `noGrab`, `noClimb` (s in which no wall grabs you: after a hit, attack, block, dodge; rules in `D.TUNE.climb`), `carAir` (stunt state), `onRamp`, `boostT`.
 **Ride** (`ride`, via `W.ride()`): defaults `{mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4}` in the state
 section, `turn: 1.9, accel: 9` added by `W.setRide`; the game passes its own numbers (`D.WALK`, `D.VEHICLES`).
 **Camera** (`W.cam`): `yaw`, `pitch` (clamped −1.25..1.35 in `look`), `dist` (wanted, 7.5, wheel 2.5..30), `cur` (actual
-after wall pull-in), `lookT` (last manual look; the car camera swings behind after 1.5 s), `shake`, `aimK`.
+after wall pull-in), `lookT` (last manual look; the car camera swings behind after 1.5 s), `shake`, `aimK`, `oy` / `op` (how
+far the picture is turned / raised by itself; `wy` / `wp` where to), `bossK` (a MEGA is near, from `W.bossNear`).
+**Keeping you in view (2026-12-25):** `camRoom` walks the line from your head to the lens against exact footprints (`roofAt`) and
+hills; when it is short, `camSearch` (every 0.09 s, on foot only) tries 28 directions to the side and higher up and the camera
+eases to the best one. `cam.yaw` stays the control direction; only the picture turns. No room at all: over your head
+(`D.TUNE.camera.near`). `seeThrough(mat)` (`W.seeThrough`) adds a dotted hole round your body, and a clear zone at the lens, to
+a material (uniforms `SEE`, no extra program per frame); use it for anything new that can stand between you and the camera,
+not for facades or the ground (it costs early depth rejection). `MAT.wallsLoose` / `plainLoose` = copies for cft-wreck pieces.
+Measured by `tools/live/camwalk.js` (`__camWalk`): out of sight in 62% of the frames along walls before, 0% after; it also stands still under shop awnings and right behind trees.
+Figment models wear `seeThrough` too (toxic round 3), and a figment at least `D.TUNE.camera.tall` high within `tallR` metres (`W.tallOn`, cft-fun `tallTick`) moves the camera `tallBack` further back (`cam.tallK`). `__camFight` measures fights and broken houses. `seeThrough(mat, deep, whole)` (toxic round 4): `'car'` = a parked car whose box lies between the lens and you fades all over (worked out per instance in the vertex shader, `SEE_WHOLE`), `'piece'` = as much as its `cs` attribute says (cft-wreck `veil`). `overCars` lifts the lens over a parked car it would stand in.
 
 **Life** (`W.life`): `{peds, cars, birds, max, maxCars, flocks, t}`. Ped `{a, obj, fig, speed, pause, look, id, dog,
 chatted, type}` (`type`: walk, jog, kid, elder, skate, bike; `obj` may be a holder with wheels, animate `fig`); flags
@@ -531,6 +541,7 @@ What to look at:
 - **No holes from the builder or the network**: `safeBuild` wraps `buildSub`; a sub-tile that throws gets its ground only (`s.fallback`, logged once, listed in `buildErrors`). A street tile in `error` gets stand-in ground over its whole square (`t.ph`, in pumpTiles, dropped when the tile loads or is far). An unbuilt sub-tile within `URGENT_R` (140 m) raises the build budget to 24 ms.
 - **`W.groundCheck(x, z, r)`**: unbuilt / fallback sub-tiles, flat hills squares, failing street tiles, elevation repairs, the steepest step between two ground grid nodes (`maxStep`, `maxStepAt`). Used by `tools/live/holetest.js` (`game_test.py --holes`); `W.cleanHeights` is exposed for that test. `game_test.py --aerial` takes six pictures from 150-190 m up.
 - **Ground detail** (`updateDetail`, called in `W.frame`): grass clumps (9 blades, wind in the vertex shader, both faces lit from above) and pebbles (flat-shaded icosahedra) in `DET_CELL` cells within `DET_R` (32 m), fading over `DET_FADE`. `detCell` places them once per cell (seeded, cached up to `DET_KEEP`) when every sub-tile under the cell is built: never on buildings, roads, pavements, plazas or water; kinds and densities in `DET_KIND`, colours `DET_GRASS_COL` / `DET_PEB_COL`, the ground kind from `detKindAt` (`DET_PRI` decides overlaps; bare terrain = `yard`). Two InstancedMeshes (`DET_GRASS_MAX`, `DET_PEB_MAX`), refilled by `detFill` when you cross a 4 m step. Greyed with the nature layer (`greyify(..., 'b')`). Off on low quality or with `W.detailOff`; `W.groundDetail()` = counts.
+- **Your own colours** (2026-12-25): `W.realPerson(look, 'player')` sets `look.me`; `W.crowdFor` then picks a body by skin, age and beard only, and `meColours` gives it its own copy of the townsperson's picture. `mePaint` sorts the picture once per model (skin / shirt / hair, by the bones each triangle hangs on; hue decides at the hips), about 20 ms per change of colour after that; the last 4 pictures are kept (`meTex`). `meGlasses` adds glasses, `meBeard` a beard shaped to that face (`fit.face`), `meTrim` takes off the model's own fringe; only the bodies in `ME_BODY` are used, whose baked hair doesn't show through. No new passer-by gets your body (`mine` in `W.crowdFor`). `W.meTest()` is for tests.
 - **Everyone realistic**: `W.crowdFor(look, type, { match: true })` also weighs hair colour, shirt colour, beard, glasses and long hair (`D.CROWD_MODELS` `hc` `tc` `fb` `gl` `lh`, from `tools/cast_models/build.py --crowd-manifest`) and takes the single closest townsperson. `W.realPerson(look, type)` = that on a copy, then `W.person`. Used by `W.setLook` (your own look), cft-game `castLook` (story characters without an Actor Troop model) and `makeCastObj` (your kids), cft-fun sweethearts, street folk and shopkeepers, and the crew bosses. Silly passers-by get models too: `sillyTopper` puts the extra on the model's Head bone (`src.top` = crown height, measured once per model; face and belly extras map to a party hat or a cone via `TOPPER_OF`); the balloon stays in the hand. `game_test.py --crowdshots` pictures c5 / c6.
 
 ## Performance pass and the punch (2026-11-27, second round)
@@ -627,8 +638,8 @@ with the stall finder (`game_test.py --perf`, `tools/live/perfrun.js`: sprints a
 lists every long frame with what it did: JS steps, shader compiles, GPU uploads, draw calls, triangles).
 
 - **The 0-fps freezes were shader rebuilds.** three.js puts the number of visible lights into every shader. Your
-  swagger light (`mainLight`, cft-hero) hung on `W.avatar`, which hides when the camera comes close (`avatar.visible =
-  cam.cur > 1.1`); a hidden parent drops its light, so every material in the city recompiled at once: 4.7 s and once
+  swagger light (`mainLight`, cft-hero) hung on `W.avatar`, which hid when the camera came close (`avatar.visible =
+  cam.cur > 1.1` then); a hidden parent drops its light, so every material in the city recompiled at once: 4.7 s and once
   32 s on this PC (D3D shader compiles are slow, the wet street makes them bigger). **Rule: never add, remove, hide or
   parent a light to something that hides during play; dim it (intensity 0) instead.** Lights now: hemi, sun, fill,
   `nightLight`, `mainLight` (in the scene, follows you), two figment glow lights (cft-fun, made at attach).
@@ -664,3 +675,15 @@ lists every long frame with what it did: JS steps, shader compiles, GPU uploads,
   modules use) and cft-fun `streetSpot` go through it, so pickups, crates, toys and events land on pavements. A filter
   that reads the street, `(x, z, sg) => sg.car ...`, still gets a spot on the road (stunt ramps, tests); traffic and
   passers-by use the inner `randomWalkSpot`.
+
+**Head shots (2026-12-25):** `W.headShot(figure)` -> Promise of a 176 px canvas with that person's face: one extra draw between frames
+with the same lights and kind of target (every light has layer 9 on, or the shaders would be built again: 100 ms), read back
+without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by one. `W.shotMs` = the last one's cost (1 to 5 ms).
+
+### People with a name (2026-12-25, toxic round 3)
+
+`D.OWN_LOOK` (cft-content.js) gives every giver, crew boss and street folk their own body + hairdo; `W.crowdFor(look, type, {match, own})` puts it on (`look.named`), `W.ownHair` only the hair (Actor Troop characters), `look.paint` recolours the shirt when two people share a body. Cousin Max and Coach Kim have no hair entry: they stay as they were. A new named person: add a row; `--rpg` fails when two look the same.
+
+## Metro stations (2026-12-25)
+
+The map has a point per exit; `groupStations` joins them (same name within 320 m, or 50 to 90 m) and `metroTick` keeps ONE place per station in `W.places` (`pl.st`, id and name of its main exit). Once the streets round it are loaded `settle` finds room for the stairs beside a street with cars (`stairsSpot`, `stairsFit`: no wall, lane, parked car, prop, water or slope), sets `pl.spot` and moves `pl.pin` to the top of the stairs and calls `W.onMetro(pl, oldPin)`. Everything (prompt, guardian, arrow, maps, sign) uses `pl.pin`. `metroModel` = shaft, invisible lid, railing: the shaft is drawn first and the lid writes only depth, so no hole in the ground is needed. `inMetro` keeps people and coins off it (`clearAt`) and makes the railing solid (`W.plats`). `W.underAwning(x, z)`: under a shop awning.

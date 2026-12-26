@@ -291,8 +291,8 @@ Diablo 2 monsters + gear, GTA missions slowly disclosed + cars destroying things
   `H.energyBonus()` (read by `G.maxEnergy`) / `H.hpBonus()` (read by `F.maxHp`), capped by `D.OUTPOSTS[kind].cap` (100 / 150:
   a city has dozens of groceries), free item, a chest drop, a party. At most two packs at once (`packs.size`).
   `H.placeGate(pl)` = the E prompt (occupied / free treat once a day in `save.hero.free`). `H.signInfo` shows 😈 / ⭐ on signs.
-- **The hype** (`D.HYPE`): `H.word(text, tone, sub, big)` (DOM `.cft-hw`, max 3), `H.ticker(text, who, emoji)` (`.cft-tk`, three
-  lanes sliding across), `H.event(name, o)` from the game: kill (streaks), parry, dodge, block, combo, smash, mission, level.
+- **The hype** (`D.HYPE`): `H.word(text, tone, sub, big)` (DOM `.cft-hw`, one at a time: the `director` in cft-ui.js), `H.ticker(text, who, emoji)` (`.cft-tk`, one
+  at a time, none in a busy fight). One-time explanations use `U.tip(text, undo)`, not `U.toast`. `H.event(name, o)` from the game: kill (streaks), parry, dodge, block, combo, smash, mission, level.
   Ambient compliments every 6-11 s (Max), fans (`save.hero.fans`) every 80-140 s, admirers' gifts (gear incl. shields) every
   170-260 s, both by a passer-by who runs over (`ped.ctl`). Swagger `save.hero.swag` 0-100 → `mainMode()` 25 s:
   `H.speedMul()` 1.25 (in `speedMul`), `H.dmgMul()` 1.5 (in `F.attack`), a golden point light on the avatar.
@@ -482,7 +482,7 @@ the sky), and silly-but-kind humour.
 The user: "leave little secrets around town: analyse the map and find where there are tight locations between buildings, so
 nosy people can get them. Redesign the HUD completely; add ability to change map size. Ranged attacks limited in quantity,
 run around town to get more. Mega monsters bigger than buildings, hard to kill, weak spots temporarily exposed, scaled to
-your level, gear helps. A campaign: first 3 minutes a countdown, immortal, every monster chases you, complete chaos; then
+your level, gear helps. A campaign: first 90 seconds a countdown, immortal, every monster chases you, complete chaos; then
 next to home, peaceful, 1 mission, then 3, never more than 5 on the map; the world starts calm and every mission adds a
 crazy thing. Everything jumpable and bouncy. Fire and extinguishers. Water powers and lightning powers."
 - **cft-camp.js** (`G.camp`, attached after G.chaos; api {bump, bumpTo, spawnPickup, setBusy, travel, setState}); data
@@ -508,7 +508,7 @@ crazy thing. Everything jumpable and bouncy. Fire and extinguishers. Water power
   `DREAM_KEYS` (bag, owned, equip, rpg, stickers, counters, hero, chaos, fun, m, track, jobs, dyn) from `save.camp.snap` (taken
   at the first `startIntro`), sets xp 0 (= level 1, the lowest), money/savings 0, rested 0, full energy/health, starting
   ammo/powers, refreshes look/weapon/ride, removes the dream's pickups; Max's dialog says it was a fever dream; banner;
-  `U.help(true)`. A reload mid-opening resumes it (with the time left).
+  `U.keysCard()`. A reload mid-opening resumes it (with the time left).
 - **Ammo:** `F.attack` asks `G.camp.useAmmo(w)` for `ranged: 'proj' | 'shot'`; cost `weapon.ammo` (1 by default: heavy
   launchers 2-4); out = the weapon becomes a melee bonk. Crates: `manageCrates` keeps `ammoCrates` between `crateMin` and
   `crateMax`; orbs; extinguishers near fires. Kill drops via a `G.hero.event` wrapper. Older test suites shoot for free
@@ -574,8 +574,8 @@ plan: `docs/open-air-report.md` (mechanics only; no names/art; durability and co
   registerSub with the same bands buildSub draws: car roads except service/track, not bridges, high quality only) ->
   `W.paveAt`, `W.standAt(x, z)` = ground + 0.13 on a pavement; `surfaceAt` and `segPoint` (people, traffic) use it. Roads
   too since 2026-11-21 (The shooter + balance update: `lchunks`, `roadLift`).
-- **Climbing (cft-world.js updatePlayer):** `player.climb` {nx, nz, t, lost}; grab = push into a wall (`into` > 0.55, forward)
-  in the air, or for 0.22 s from the ground, and `W.stam.can('climb')`; while climbing: velocity pinned into the wall + sideways,
+- **Climbing (cft-world.js updatePlayer):** `player.climb` {nx, nz, t, lost}; grab = push straight into a wall (`D.TUNE.climb`: `into` > 0.8, forward)
+  in the air, or for 0.35 s from the ground, never in a fight (`player.noClimb`); every key up for 0.5 s = step off / slide down, and `W.stam.can('climb')`; while climbing: velocity pinned into the wall + sideways,
   vy toward 1.6 up / 2.4 down, no gravity, `stam.use('climb' | 'hang', dt)`; over the top when `roofAt` behind the wall is
   < 1.1 m above; Space = jump off the building (up + 8.5 m/s away, A/D steer, counts as a wall jump, `player.noGrab` 0.5 s so you don't
   stick straight back; 2026-11-19), Shift + Space = climb-jump (`stam.use('climbjump')`); lost contact
@@ -661,7 +661,7 @@ The user: snappy beats fidelity; every figment needs several attacks that show w
 - **Controls:** left = bonk; hold right = focus: left `A.fire` (shooter), middle or R `A.useOff` (element or tool, `A.off()`);
   middle or R without focus = `A.wheel` (right weapons, left elements + tools, one side per drag). Keys 1-3 still work.
 - **Opening:** no travel any more: `flyDown`, `c.calm` = `D.CAMPAIGN.CALM_SECS` on your own street (`K.calmBefore()`, only harmless
-  things allowed), then `hurricane()` and the three minutes. The dream is in full colour, the city you wake up in is grey.
+  things allowed), then `hurricane()` and its 90 seconds. The dream is in full colour, the city you wake up in is grey.
 - **Street School:** `c1-dodge` -> `c1-wheel` (`req.gear` lends a shooter on accept) -> `c1-floor`.
 - **XP** x `D.TUNE.player.xpGain`.
 - **Home spot:** `G.homeSpot` is only remembered once its street is loaded; `G.freeSpot` moves targets out of buildings.
@@ -1061,8 +1061,8 @@ importantly the face. Put graffiti on 10% of buildings."
 
 ## Givers, kerbs, the opening (2026-11-24)
 
-- **Mission givers stand at a fixed place:** `W.standSpot(x, z, slot)` (cft-world, after `nearestWalk`) puts them on the pavement of the
-  nearest car street on the side of their spot, facing the street, `slot` (from the actor key's hash, -2..2) x 1.6 m along the kerb, never in a
+- **Mission givers stand at a fixed place:** `W.standSpot(x, z, slot)` (cft-world, after `nearestWalk`) puts them on the best free kerb of a
+  car street (metres from their spot; the far side, an alley or walls in between cost extra; test kerbs with `onStreet`, never `roadAt`: that one counts mapped sidewalks), facing the street, `slot` (from the actor key's hash, -2..2) x 1.6 m along the kerb, never in a
   building (`clearAt` on the building grid). No street loaded yet: pushed out of walls, `fixed: false`, `updateActors` retries every second.
   Idle givers turn back to `userData.standYaw`. Turf bosses use it too. In a scene `W.stageBefore(fig, 1.6)` moves you (on foot) in front of
   them, or up to 1.4 rad to either side when a wall is there.
@@ -1083,7 +1083,7 @@ importantly the face. Put graffiti on 10% of buildings."
   pose and attack works unchanged. Skinned + quantized: `frustumCulled = false` (bounds are wrong). Givers: `GIVER` in
   build.py; `castModelFor(id)` skips the one you are; `G.refreshCast()` after a change. Shop outfits/hats only change your
   own built look (a model wears its own clothes). `?nomodels=1` turns them off. Shots: `game_test.py --castshots`.
-- **The opening is 3 minutes** (`D.CAMPAIGN.INTRO_SECS` 180); the first MEGA comes at `INTRO_SECS * 0.25`.
+- **The opening is 90 seconds** (`D.CAMPAIGN.INTRO_SECS`); its high points are `D.CAMPAIGN.BEATS`. One souvenir survives (`SOUVENIRS`).
 
 ## Ground, shadows and motion pass (2026-12-15)
 

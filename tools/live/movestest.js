@@ -107,6 +107,22 @@ window.__movesOut = []; window.__movesDone = false;
       ok(!!m.mv && !r.mv, 'a bonk stops a small figment\'s attack, a big one carries on'); }
     clear();
 
+    // ---------- a fight needs you (2026-12-25): champions finish their wind-up, flinch once, and come to your doorstep once bonked
+    back(); { const f = { x: 0, z: -1 }, hit = (m, o) => F.hitMonster(m, Object.assign({ dmg: 0.01, knock: 3, word: 'BONK' }, o), f), wind = m => { m.stun = m.recover = m.wind = 0; m.mv = null; F.windUp(m); sim(1); };
+      const ch = F.spawnMonster('rat', sp.x + 1, sp.z - 2, { hp: 9999, champ: true }), or = F.spawnMonster('rat', sp.x - 1, sp.z - 2, { hp: 9999 }); for (const m of [ch, or]) { m.mcd = 99; wind(m); hit(m); } sim(1);
+      ok(ch.wind > 0 && !(or.wind > 0), 'a light bonk stops an ordinary wind-up, not a champion\'s');
+      wind(ch); hit(ch, { type: 'volt', stun: 1.6 }); sim(1); const a = ch.wind > 0; wind(ch); hit(ch, { word: 'COUNTER!', stun: 1 }); sim(1); ok(!a && !(ch.wind > 0), 'lightning and a counter still do');
+      ch.wind = 0; ch.stun = 0; ch.gritT = 0; hit(ch); const s1 = ch.stun; ch.stun = 0; hit(ch); ok(s1 > 0 && ch.stun === 0 && ch.gritT > G.rt.t, 'and between attacks it flinches once, not at every bonk'); }
+    clear(); { const h = G.homeSpot(); W.teleport(h.x, h.z, 0); sim(4); let q = null; for (let i = 0; i < 300 && !q; i++) { const c0 = W.randomWalkSpot(h.x, h.z, 2, 9); if (c0) q = c0; } if (q) W.teleport(q.x, q.z, 0); sim(4);
+      const near = m => { let t = 0; for (; t < 240; t++) { sim(1); s.fun.hp = F.maxHp(); if (m.mv || m.wind > 0) break; } return t; };
+      const m = F.spawnMonster('rat', pp.x + 2, pp.z + 1, { hp: 9999 }); m.mcd = 0; const calm = near(m); F.hitMonster(m, { dmg: 0.01, knock: 1, word: 'BONK' }, { x: 1, z: 0 }); m.stun = 0; const mad = near(m);
+      ok(calm >= 240 && mad < 240, 'at home nothing starts on you, but what you bonk fights back (after ' + (mad / 30).toFixed(1) + ' s)'); }
+    clear(); back();
+    if (window.__fightcost) { const r = await window.__fightcost({ runs: 12, at: sp, packs: [['champs', 3, true, 'mash', 60], ['champs', 3, true, 'smart', 25], ['ordinary', 1, false, 'mash', 40]] }); r.lines.forEach(info);
+      ok(r.res['champs mash'].lost > 18 && r.res['champs mash'].lost < 70, 'mashing through a champion pack costs a good part of your health (' + r.res['champs mash'].lost.toFixed(0) + '%)');
+      ok(r.res['champs smart'].lost < 12, 'dodging well costs almost none (' + r.res['champs smart'].lost.toFixed(0) + '%)'); ok(r.res['ordinary mash'].lost < 30, 'an ordinary pack stays easy (' + r.res['ordinary mash'].lost.toFixed(0) + '%)'); }
+    clear();
+
     // ---------- the wheel and both hands
     back(); s.owned.w_straw = true; s.owned.w_balloon = true; s.camp.ammo = 50; s.camp.elem = 9; A.test.st(); A.pickGun('w_straw', true); A.select('ice');
     const el = document.querySelector('.cft-wheel');
@@ -132,6 +148,29 @@ window.__movesOut = []; window.__movesDone = false;
     ok(!blocked.length, 'every mission person stands where you can reach them' + (blocked.length ? ': not ' + blocked.join(', ') : ''));
     { const bs = W.buildingsNear(h0.x, h0.z, 200).filter(q => q.area > 80), q = bs.map(q => { let x = 0, z = 0, n = q.p.length / 2; for (let i = 0; i < n; i++) { x += q.p[2 * i] / n; z += q.p[2 * i + 1] / n; } return { x, z }; }).find(q => !W.clearAt(q.x, q.z, 0.4));
       if (q) { const t = G.freeSpot(Object.assign({}, G.ll ? G.ll(q.x, q.z) : W.ll(q.x, q.z))), r = G.xz(t); ok(W.clearAt(r.x, r.z, 0.3), 'a target inside a building moves out to the street'); } else info('no building to test freeSpot with'); }
+    // ---------- 2026-12-25: what points at a person points at where they stand; Home is the door; the first coins are a trail
+    W.teleport(h0.x, h0.z); sim(100);
+    { const off = [...G.rt.actors.values()].filter(q => { const s0 = G.rt.spots.get(q.key); return s0 && Math.hypot(s0.x - q.x, s0.z - q.z) > 0.01; });
+      ok(G.rt.actors.size > 0 && !off.length, 'the arrow, ring and maps point at the person, not at a planned spot (' + G.rt.actors.size + ' people' + (off.length ? ', wrong: ' + off.map(q => q.key).join(', ') : '') + ')'); }
+    { const st = G.xz(G.spotOf('max', 'home')), q = W.standSpot(st.x, st.z, 1), dr = G.homeDoor(), d = Math.min(Math.hypot(q.x - dr.x, q.z - dr.z), Math.hypot(q.x - dr.wx, q.z - dr.wz));
+      ok(q.onStreet && !W.onStreet(q.x, q.z) && W.clearAt(q.x, q.z, 0.5) && d < 13, 'Max stands on the pavement by your door (' + d.toFixed(1) + ' m)');
+      const tr = G.coinTrail(q, 5), gaps = tr.map((c, i) => { const a = i ? tr[i - 1] : q; return Math.hypot(c.x - a.x, c.z - a.z); });
+      const seen = tr.every((c, i) => { const a = i ? tr[i - 1] : q; for (let k = 1; k < 20; k++) if (!W.clearAt(a.x + (c.x - a.x) * k / 20, a.z + (c.z - a.z) * k / 20, 0.2)) return false; return true; });
+      ok(tr.length === 5 && gaps[0] <= 15 && gaps.every(g => g < 20) && seen, 'the first coins start close and each is in sight of the one before (' + gaps.map(g => g.toFixed(0)).join(', ') + ' m)'); }
+    { const p0 = { x: pp.x, z: pp.z }; let road = 0, n = 0; for (let x = -9; x <= 9; x += 1.5) for (let z = -9; z <= 9; z += 1.5) { pp.x = h0.x + x; pp.z = h0.z + z; if (!W.onStreet(pp.x, pp.z)) continue; n++; if (/Home/.test((G.peek() || {}).t || '')) road++; }
+      pp.x = p0.x; pp.z = p0.z; const dr = G.homeDoor(); ok(n > 10 && (!road || W.onStreet(dr.x, dr.z)), 'E never opens Home from the road (' + road + ' of ' + n + ' spots)'); }
+    { const st = G.xz(G.spotOf('max', 'home')), q = W.standSpot(st.x, st.z, 1), tr = G.coinTrail(q, 5), bad = tr.filter(c => !W.clearAt(c.x, c.z, 2));
+      ok(tr.length && bad.length < 2, 'the first coins keep away from the walls (' + tr.filter(c => W.clearAt(c.x, c.z, 3)).length + ' of ' + tr.length + ' have 3 m, ' + bad.length + ' under 2 m)'); }
+    { const p0 = { x: pp.x, z: pp.z }; let n = 0, road = 0, shop = null;   // shops answer at their front, never from the road in front of it
+      for (const pl of G.allPlaces()) { const f = G.frontOf(pl); if (!f.wall || W.onStreet(f.x, f.z) || !D.KINDS[pl.kind].sells.length) continue; pp.x = f.x; pp.z = f.z; W.player.face = Math.atan2(f.wall.nx, f.wall.nz); const it = G.peek(); if (!shop && it && it.t.includes(pl.name)) shop = f;
+        for (let d = 2; d < 14; d += 1) { pp.x = f.x + f.wall.nx * d; pp.z = f.z + f.wall.nz * d; if (!W.onStreet(pp.x, pp.z)) continue; n++; if ((G.peek() || { t: '' }).t.includes(pl.name)) road++; } }
+      ok(shop && n > 5 && !road, 'shops open at their front, never from the road (' + road + ' of ' + n + ' spots)');
+      if (shop) { // mashing E through a talk never opens the shop behind it
+        W.teleport(shop.x, shop.z); W.player.face = Math.atan2(shop.wall.nx, shop.wall.nz); let hits = 0; const real = G.interact; G.interact = () => { hits++; };
+        const press = async (down, up) => { const o = { code: 'KeyE', key: 'e', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); await sleep(down); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); await sleep(up); };
+        U.closeAll(); U.dialog({ name: 'Max', lines: ['One.', 'Two.'] }); await sleep(60); for (let i = 0; i < 16; i++) await press(50, 90); const mashed = hits; await sleep(D.TUNE.start.keyGuard * 1000 + 150); await press(50, 50); G.interact = real;
+        ok(!U.isOpen() && !mashed && hits === 1, 'mashing E through a talk opens nothing behind it (' + mashed + '), a calm press after it works (' + (hits - mashed) + ')'); }
+      W.teleport(p0.x, p0.z); }
     clear();
   } catch (e) { out.push('FAIL crashed: ' + (e && e.stack || e)); }
   window.CFT_TEST.moves = false;

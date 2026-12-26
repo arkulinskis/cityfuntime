@@ -146,7 +146,7 @@ function attach(G, api) {
     const F = G.fun;
     const dmg = (D.SLAP.dmg + (D.SLAP.add || 0)) * 0.55 * D.calc.dmgMul(G.level());
     const dx = f.x - m.x, dz = f.z - m.z, d = Math.hypot(dx, dz) || 1;
-    F.hitMonster(f, { dmg, type: 'bonk', knock: 2.2, stun: 0.35, word: pick(WORDS) }, { x: dx / d, z: dz / d });
+    F.hitMonster(f, { dmg, auto: true, type: 'bonk', knock: 2.2, stun: 0.35, word: pick(WORDS) }, { x: dx / d, z: dz / d });
     m.punch = 0.3;
     if (api.bump) api.bump('babybonks');
   }

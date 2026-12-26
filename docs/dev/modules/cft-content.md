@@ -245,7 +245,7 @@ Dialogue convention: lines spoken by someone other than the giver start with `Na
 The comment above `M()` (L301) also lists `apt`, `friends`, `turf`, `biz`, `own`: **these are not read by `reqMet`** — do not use them as requirements; use an `own` step instead. cft-kit (L299-302) renders `m`, `lvl`, `partner`, `stat` on the Quests page.
 
 ### Step types (`do`)
-Each step needs `do` (one of the 24 below; content_check `DOS`) and `text` (the objective line; `{place}` and `{n}` work). Optional on any step: `say` (string[] spoken when the step completes, or the dialogue of a `talk`), `when: [fromHour, toHour]` (only between those game hours; wraps past midnight, e.g. `[22, 2]`; honoured by `go`, `escort` and the interactive steps). Engine: cft-game `beginStep` (L557, set-up), `updateMissions` (L712, passive/arrival checks every 0.5 s), `triggerStep` (L666, E-key interactions), `completeStep`, `stepGoal` (arrow target), cft-kit `stepLabel` (Quests text).
+Each step needs `do` (one of the 24 below; content_check `DOS`) and `text` (the objective line; `{place}` and `{n}` work). Optional on any step: `say` (string[] spoken when the step completes, or the dialogue of a `talk`), `when: [fromHour, toHour]` (only between those game hours; wraps past midnight, e.g. `[22, 2]`; honoured by `go`, `escort` and the interactive steps). `collect` with `trail: 1` lays the things in a line from the giver (`D.TUNE.trail`) and counts ordinary ones too. Engine: cft-game `beginStep` (L557, set-up), `updateMissions` (L712, passive/arrival checks every 0.5 s), `triggerStep` (L666, E-key interactions), `completeStep`, `stepGoal` (arrow target), cft-kit `stepLabel` (Quests text).
 
 | `do` | Fields (required **bold**, optional plain) | Completes when |
 |---|---|---|
@@ -416,7 +416,7 @@ Example talent and achievement:
 `KINDS: { kicker|ramp|mega|alley: { n, e, L, H, w (m), vy (m/s), rings: [share of time to apex], R (ring radius), weight, alley?, gap? } }`, `PTS` (trick -> points), `WIPEOUT`, `AIR` (string[]). Course counts and physics: `D.TUNE.stunt`.
 
 ## The campaign update: `D.CAMPAIGN` (L1707)
-`INTRO_SECS` (180), `CAP: [1, 3, 5]` (missions on the map after 0 / 1 / 2+ done), `WILD: [{ id, e, n, d }]` (the "crazy list": the n-th finished mission switches on `WILD[n]`; the `id` is what `G.allow(id)` checks in code — a new id needs a check in code), `MEGA: [{ id, kind (monster kind), size, n, e, breath ('honk'|'slime'|'fire'), line }]`, `SECRET_LOOT: [[kind, weight]]`, `NOTES`, `PANIC` (string[]).
+`INTRO_SECS` (90), `BEATS`, `CALM_SECS` (35), `WARMUP`, `SOUVENIRS`, `COINS`, `CAP: [1, 3, 5]` (missions on the map after 0 / 1 / 2+ done), `WILD: [{ id, e, n, d }]` (the "crazy list": the n-th finished mission switches on `WILD[n]`; the `id` is what `G.allow(id)` checks in code — a new id needs a check in code), `MEGA: [{ id, kind (monster kind), size, n, e, breath ('honk'|'slime'|'fire'), line }]`, `SECRET_LOOT: [[kind, weight]]`, `NOTES`, `PANIC` (string[]).
 
 ## Knobs, weaknesses, weapon numbers, formulas
 - `D.TUNE` (L1790-1916) — every balance knob, grouped by module; documented knob by knob in [../balance.md](../balance.md). `D.COMBAT = D.TUNE.combat` (same object).

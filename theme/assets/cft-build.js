@@ -46,7 +46,7 @@ function attach(G, api) {
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const sfx = k => { const s = G.chaos && G.chaos.sfx; if (s && s[k]) s[k](); };
   const lvlMul = () => D.calc.dmgMul(G.level());
-  const tip = (k, text) => { const b = st(); b.tips = b.tips || {}; if (b.tips[k]) return; b.tips[k] = 1; U.toast(text); G.dirty(); };
+  const tip = (k, text) => { const b = st(); b.tips = b.tips || {}; if (b.tips[k]) return; b.tips[k] = 1; U.tip(text, () => { delete b.tips[k]; }); G.dirty(); };
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
 
   // ------------------------------------------------------------------ the shapes (one geometry per part, drawn as instances)
@@ -302,6 +302,7 @@ function attach(G, api) {
   B.gain = gain;
   { const prev = W.onSmash; W.onSmash = function (e) {
     if (prev) prev(e); if (!e || !e.k || !alive) return;
+    if (!G.fun.mine()) return;   // a storm or a MEGA broke it, not you
     const p = P(); if (Math.hypot(e.x - p.x, e.z - p.z) > 45) return;
     if (METAL[e.k]) gain('metal', METAL[e.k]); else if (STONE[e.k]) gain('brick', STONE[e.k]); else gain('wood', WOODY[e.k] || 1);
     tip('scrap', '🪵🔩🧱🟢 Everything you smash turns into building material. Press C (🔨 on a phone) to build with it.');
@@ -337,7 +338,7 @@ function attach(G, api) {
           break;
         }
         case 'zapper':
-          if (q.cd <= 0) { const m = foe(q, T.zapR); if (m) { q.cd = 1.5; const y = m.obj.position.y + 0.9; if (G.camp && G.camp.bolt) G.camp.bolt(q.x, q.y + 2.3, q.z, m.x, y, m.z, 0.16); F.hitMonster(m, { dmg: T.zapDmg * lvlMul(), type: 'volt', knock: 2, stun: 0.7, word: 'ZAP!', puff: '⚡' }, { x: m.x - q.x, z: m.z - q.z }); q.wv += 2; } else q.cd = 0.25; }
+          if (q.cd <= 0) { const m = foe(q, T.zapR); if (m) { q.cd = 1.5; const y = m.obj.position.y + 0.9; if (G.camp && G.camp.bolt) G.camp.bolt(q.x, q.y + 2.3, q.z, m.x, y, m.z, 0.16); F.hitMonster(m, { dmg: T.zapDmg * lvlMul(), auto: true, type: 'volt', knock: 2, stun: 0.7, word: 'ZAP!', puff: '⚡' }, { x: m.x - q.x, z: m.z - q.z }); q.wv += 2; } else q.cd = 0.25; }
           break;
         case 'pie': {
           const m = foe(q, T.pieR, 3.5); if (m) { const a = Math.atan2(-(m.x - q.x), -(m.z - q.z)); q.face += Math.atan2(Math.sin(a - q.face), Math.cos(a - q.face)) * Math.min(1, dt * 8); if (q.cd <= 0) { q.cd = q.cd0 = 2.2; throwPie(q, m); } }
@@ -369,7 +370,7 @@ function attach(G, api) {
       if (k < 1) continue;
       W.scene.remove(s.sp); s.sp.material.dispose(); pies.splice(i, 1);
       W.burst(s.x1, s.y1, s.z1, '🍒', 4, { spread: 2.5, up: 4, size: 0.4 }); W.burst(s.x1, s.y1, s.z1, '☁️', 3, { spread: 1.6, up: 1, size: 0.8, life: 0.5 }); sfx('splash');
-      for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - s.x1, m.z - s.z1) < 2.6 + m.r) F.hitMonster(m, { dmg: T.pieDmg * lvlMul(), type: 'shot', knock: 3, stun: 1.3, word: pick(['PIE!', 'SPLAT!', 'DESSERT!']), puff: '🍒' }, { x: (m.x - s.x1) || 0.1, z: (m.z - s.z1) || 0.1 });
+      for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - s.x1, m.z - s.z1) < 2.6 + m.r) F.hitMonster(m, { dmg: T.pieDmg * lvlMul(), auto: true, type: 'shot', knock: 3, stun: 1.3, word: pick(['PIE!', 'SPLAT!', 'DESSERT!']), puff: '🍒' }, { x: (m.x - s.x1) || 0.1, z: (m.z - s.z1) || 0.1 });
     }
   }
 
@@ -521,6 +522,7 @@ function attach(G, api) {
   };
   B.sample = function () { const g = new THREE.Group(), i = new THREE.InstancedMesh(geo('block'), W.MAT.vc, 1); i.setMatrixAt(0, _m.identity()); i.castShadow = !LOW; g.add(i); const a = new THREE.Mesh(geo('block'), G_OK); a.position.x = 2.5; g.add(a); for (const k in SHAPES) geo(k); return g; };
   B.test = { pieces, make, gone, crumble, st, target, startRaid, endRaid, get raid() { return raid; }, get aim() { return aim; }, get flight() { return flight; }, saveBase, loadBase, forget() { for (const q of pieces.slice()) gone(q); loaded = false; }, set turn(v) { turn = v; } };
+  B.wake = function () { for (const q of pieces.slice()) gone(q); loaded = false; chips(); };   // the dream's walls and gadgets go; your real base (save.build) comes back by itself
   B.destroy = function () {
     alive = false; for (const q of pieces.slice()) gone(q); for (const k in inst) W.scene.remove(inst[k]); W.scene.remove(ghost); W.scene.remove(ring); for (const s of pies) W.scene.remove(s.sp);
     const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); W.trafficBlock = null; W.onWheel = null; barEl.remove(); chipEl.remove(); raidEl.remove(); openBtn.remove(); shell.classList.remove('building');

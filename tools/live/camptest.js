@@ -74,17 +74,27 @@ window.__campOut = []; window.__campDone = false;
 
     // ---------- the opening: immortal, everything chases, then home
     const home = G.homeSpot();
-    s.camp.intro = 'todo'; s.camp.left = 180;
+    s.camp.intro = 'todo'; s.camp.left = D.CAMPAIGN.INTRO_SECS;
     const p0 = K.startIntro();
     for (let i = 0; i < 400 && s.camp.intro !== 'run'; i++) await sleep(150);
     for (let i = 0; i < 400 && G.state() !== 'play'; i++) await sleep(150);
     await p0;
-    ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) < 70 && K.calmBefore() && s.camp.calm > 50, 'the opening starts on your own street (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m from home) with a quiet minute (' + Math.round(s.camp.calm) + ' s)');
+    ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) < 70 && K.calmBefore() && s.camp.calm > D.CAMPAIGN.CALM_SECS - 10, 'the opening starts on your own street (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m from home) with a quiet bit first (' + Math.round(s.camp.calm) + ' s)');
     ok(!G.allow('night') && !G.allow('fire') && !F.monsters.some(m => m.introFoe) && !K.storm, 'nothing dangerous in the quiet minute');
-    await ready(); s.clock = 17.6; for (let i = 0; i < 1500 && s.camp.calm > 14; i++) sim(1);
-    ok(!!K.hurricaneAt() && s.clock > 20 && s.camp.left === 180, 'the evening falls and a funnel shows over the roofs; the three minutes have not started');
+    { const w = G.chaos.pinatas.filter(q => q.warm); ok(w.length === D.CAMPAIGN.WARMUP && !!K.calmGoal(), 'three piñatas to warm up on, the arrow shows the next one');
+      // a punch from 2.2 m, your back to it, still finds it; they hang at your chest (toxic round 3)
+      const q0 = w[0], a0 = Math.atan2(q0.bx - q0.x, q0.bz - q0.z), x0 = pp.x, z0 = pp.z, n0 = s.camp.warm || 0; W.teleport(q0.x - Math.sin(a0) * 2.2, q0.z - Math.cos(a0) * 2.2); sim(20); const d0 = Math.hypot(q0.x - pp.x, q0.z - pp.z); face(2 * pp.x - q0.x, 2 * pp.z - q0.z); let hits = 0; while (s.camp.warm === n0 && hits < 5) { F.attack(); hits++; sim(20); }
+      ok(q0.y - pp.y < 1.5 && s.camp.warm === n0 + 1 && hits <= 2, 'a piñata hangs at your chest (' + (q0.y - pp.y).toFixed(2) + ' m) and pops after ' + hits + ' punch(es) from ' + d0.toFixed(1) + ' m, facing away'); W.teleport(x0, z0);
+      for (const q of w.filter(q => G.chaos.pinatas.includes(q))) G.chaos.pinataHit(q, 9); ok(s.camp.warm === D.CAMPAIGN.WARMUP && !K.calmGoal(), 'all popped: warmed up');
+      // the goose form: never between slow clicks (1.2 s), only when you stop
+      const c0 = s.camp.calm; let cut = false; for (let i = 0; i < 9 * 30; i++) { s.camp.calm = 11; /* no waiting for banners: they run on the real clock */ if (i % 36 === 0) { window.dispatchEvent(new MouseEvent('mousedown')); F.attack(); } sim(1); cut = cut || G.story.agreed(); }
+      let quietT = 0; while (!G.story.agreed() && quietT < 150) { sim(1); quietT++; }
+      ok(!cut && G.story.agreed() && quietT > 30 && s.camp.calm > D.TUNE.start.formLast, 'the goose form waits for a slow clicker (a punch every 1.2 s for 9 s) and comes ' + (quietT / 30).toFixed(1) + ' s after you stop'); s.camp.calm = c0; }
+    await ready(); s.clock = 17.6; for (let i = 0; i < 1500 && s.camp.calm > 9; i++) sim(1);
+    ok(!!K.hurricaneAt() && s.clock > 20 && s.camp.left === D.CAMPAIGN.INTRO_SECS, 'the evening falls and a funnel shows over the roofs; the storm has not started');
     s.camp.calm = 0.1; sim(8);
     ok(!K.calmBefore() && !!K.storm && /can't die/i.test(document.querySelector('[data-isub]').textContent), 'then the hurricane of nonsense: chaos on your own street');
+    ok(G.hero.mainOn(), 'warmed up = the storm starts with main character mode');
     { const h = K.hurricaneAt(); W.player.vy = 0; h.x = pp.x + 1; h.z = pp.z; h.hitCd = 0; let top = 0; const y0 = pp.y; for (let i = 0; i < 25; i++) { sim(1); top = Math.max(top, pp.y - y0); } ok(top > 4, 'the funnel throws you in the air (' + top.toFixed(1) + ' m)'); }
     ok(G.openMissions().length === 0, 'no missions on the map during the opening');
     ok(!document.querySelector('.cft-intro').hidden && /\d:\d\d/.test(document.querySelector('.cft-intro b').textContent), 'a big countdown shows (' + document.querySelector('.cft-intro b').textContent + ')');
@@ -107,21 +117,49 @@ window.__campOut = []; window.__campDone = false;
       : { loot: (s.rpg && s.rpg.loot || []).length, tshirt: !!s.owned.w_tshirt, stickers: JSON.stringify(s.stickers), bonks: c('bonks') };
     s.money += 777; s.xp = G.xpAt(6); s.owned.w_tshirt = true; s.equip.weapon = 'w_tshirt'; if (G.rpg) { G.rpg.drop('boss'); G.rpg.drop('chest'); } G.addSticker(); s.counters.bonks = (s.counters.bonks || 0) + 50;
     ok(G.level() >= 6 && (s.rpg.loot || []).length > before.loot, 'in the dream you level up and find things (level ' + G.level() + ', ' + (s.rpg.loot || []).length + ' loot)');
-    s.camp.left = 0.5; sim(10);
+    s.camp.rank = 4; U.toast('⚠️ STOMP! Jump (Space) or get out of the red ring.'); s.camp.left = 0.5; sim(10);
     for (let i = 0; i < 400 && s.camp.intro !== 'done'; i++) await sleep(150);
     window.CFT_TEST.calm = true;
     const typed = G.xz(s.home), dHome = Math.hypot(pp.x - typed.x, pp.z - typed.z);
     ok(s.camp.intro === 'done' && dHome < 45, 'when the clock runs out you wake up at the address you typed (' + Math.round(dHome) + ' m from ' + (s.home.short || s.home.label) + ')');
     let dream = false; for (let i = 0; i < 40 && !dream; i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d && /fever dream/i.test(d.textContent)) dream = true; else if (d) d.click(); }
     ok(dream, 'Max explains it was all a fever dream');
+    ok(!/STOMP/.test(document.querySelector('[data-toast]').textContent + document.querySelector('[data-hype]').textContent + document.querySelector('[data-feed]').textContent), 'no dream warning stays on the screen while he talks');
     ok(s.xp === 0 && G.level() === 1 && s.money === 0, 'back to level 1 (no XP) with $0 (level ' + G.level() + ', $' + s.money + ')');
     ok(!!s.owned.w_tshirt === before.tshirt && s.equip.weapon !== 'w_tshirt' && (s.rpg.loot || []).length === before.loot && JSON.stringify(s.stickers) === before.stickers && (c('bonks') || 0) === before.bonks,
       'nothing from the dream is kept: weapon, loot, stickers and counters are back to what they were (tshirt ' + !!s.owned.w_tshirt + '/' + before.tshirt + ', weapon ' + s.equip.weapon + ', loot ' + (s.rpg.loot || []).length + '/' + before.loot + ', stickers ' + (JSON.stringify(s.stickers) === before.stickers) + ', bonks ' + c('bonks') + '/' + before.bonks + ')');
     ok(!F.monsters.some(m => m.introFoe) && !K.storm && !K.hurricaneAt() && document.querySelector('.cft-intro').hidden && Math.abs(s.clock - 8) < 0.5, 'and the world is peaceful: no figments, no storm, a calm morning');
-    for (let i = 0; i < 80 && !document.querySelector('.cft-help'); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) { const o = d.querySelector('[data-k]:not(.lock)'); if (o) o.click(); else d.click(); } }
-    ok(!!document.querySelector('.cft-help'), 'then the controls card welcomes you home');
+    ok(!W.smashCount() && !G.wreck.downs.length && !G.wreck.test.wrongs.length && !G.chaos.mayhem().pts, 'the street is as it was: nothing smashed, no building down or dressed up, no rank left');
+    for (let i = 0; i < 80 && !document.querySelector('.cft-choose'); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) d.click(); }
+    const pickIt = document.querySelectorAll('.cft-choose [data-k]'), best = K.souvenirs(4);
+    ok(pickIt.length === 3 && best.length === 3 && K.souvenirs(0)[0][0] !== best[0][0] && K.souvenirs(6) === best, 'then one thing followed you home: three to choose from, better ones for a better dream');
+    if (pickIt[0]) pickIt[0].click(); await sleep(150);
+    ok(s.owned[best[0][0]] && s.equip.weapon === best[0][0] && s.camp.gift == null && s.money === 0 && s.xp === 0, 'one press: it is yours and in your hand (' + best[0][0] + '), everything else is still gone');
+    for (let i = 0; i < 80 && (!document.querySelector('.cft-keycard') || U.isOpen()); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) { const o = d.querySelector('[data-k]:not(.lock)'); if (o) o.click(); else d.click(); } }
+    ok(!!document.querySelector('.cft-keycard') && document.querySelectorAll('.cft-keycard [data-kk]').length <= 5 && !U.isOpen(), 'then five keys on a small card that blocks nothing (no help sheet)');
     await ready();
     clear();
+
+    // ---------- the first mission: five coins, each its own moment; what a mission offers is what it pays
+    { const m0 = JSON.parse(JSON.stringify(s.m)), seen0 = s.camp.seen; s.equip.weapon = null; delete s.owned[best[0][0]]; for (const m of D.MISSIONS) delete s.m[m.id]; s.m['c1-couch'] = { s: 'open' }; W.teleport(home.x, home.z); sim(20);
+      window.CFT_TEST.moments = true; G.accept('c1-couch'); sim(5);
+      const ms = s.m['c1-couch'], how = ms.items.map(q => q[3] || 'line'), at = i => G.xz({ lat: ms.items[i][0], lon: ms.items[i][1] }), rode = {}, said = {}, x0 = s.xp, lone = c('pickups');
+      ok(how[4] === 'hole' && how.includes('foe') && how.includes('line') && new Set(how).size >= 4, 'the first mission lays five different coins: ' + how.join(', '));
+      for (let i = 0; i < 5 && ms.s === 'active'; i++) {
+        const q = ms.items[i], a = at(i); said[i] = G.stepText('c1-couch'); const g = G.stepGoal('c1-couch'); rode[i] = !!g && Math.hypot(g.x - a.x, g.z - a.z) < 12; W.teleport(a.x + 0.5, a.z + (how[i] === 'line' ? 0 : 4)); sim(4);
+        if (how[i] === 'pinata') { const o = K.moments.get('c1-couch:' + i); if (o) G.chaos.pinataHit(o.pin, 9); }
+        else if (how[i] === 'foe') { const o = K.moments.get('c1-couch:' + i); if (o) F.hitMonster(o.m, { dmg: 99, word: 'X' }, { x: 0, z: 1 }); }
+        sim(3); const b = at(i);
+        W.teleport(b.x, b.z); if (how[i] === 'roof') { pp.y += 3; W.player.vy = 0; W.player.grounded = false; }
+        for (let k = 0; k < 60 && !q[2]; k++) sim(1);
+        ok(q[2] === 1 && rode[i], 'coin ' + (i + 1) + ' (' + how[i] + '): "' + said[i] + '", the arrow points at it, got it');
+      }
+      ok(c('pickups') - lone < 12, 'and no other coins lie in between');
+      for (let k = 0; k < 60 && ms.s === 'active'; k++) { sim(5); await sleep(20); }
+      ok(ms.s === 'done' && s.xp - x0 >= G.xpPay(30, 'quest'), 'landed: mission done');
+      window.CFT_TEST.moments = false; await ready();
+      const x1 = s.xp, got = G.addXp(30, 'quest'); ok(got === s.xp - x1 && got === G.xpPay(30, 'quest') && got === window.CFTGame.xpPay(s, 30), 'one function says what XP pays, on the offer, the Quests page and in your account (30 -> ' + got + ')');
+      for (const id of G.activeMissions()) G.abandon(id); for (const id in s.m) delete s.m[id]; Object.assign(s.m, m0); s.camp.seen = seen0; sim(20); await ready(); clear(); }
     const sp0 = W.randomWalkSpot(home.x, home.z, 160, 240) || { x: home.x + 180, z: home.z }; W.teleport(sp0.x, sp0.z); sim(40);
 
     // ---------- ammo
@@ -176,6 +214,21 @@ window.__campOut = []; window.__campDone = false;
     sim(60); K.power('foam', false);
     ok(!K.fires.includes(fi) && c('fires_out') === out0 + 1 && s.camp.foam < 100, 'it puts the fire out (fires_out ' + c('fires_out') + ', foam ' + Math.round(s.camp.foam) + '%)');
 
+    // ---------- whose doing is it (D.TUNE.credit): the world's kills give nothing, yours and your fires' do
+    {
+      await ready(); clear(); G.chaos.reset();
+      const foe = () => { const m = F.spawnMonster('slime', pp.x + 3, pp.z, { aggro: 0 }); m.hp = 0.01; return m; }, hit = m => F.hitMonster(m, { dmg: 5, type: 'fire', word: 'x' }, { x: 0, z: 1 });
+      const now = () => [c('bonks'), s.xp, G.chaos.mayhem().pts].join(), a = now();
+      F.byWorld(() => hit(foe())); ok(now() === a, 'a figment finished by a storm or a wild fire gives no kill, XP or mayhem (' + now() + ')');
+      { const m = foe(); m.hp = 5; F.hitMonster(m, { dmg: 0.01, type: 'bonk', word: 'x' }, { x: 0, z: 1 }); F.byWorld(() => F.hitMonster(m, { dmg: 99, type: 'fire', word: 'x' }, { x: 0, z: 1 })); }
+      ok(c('bonks') === +a.split(',')[0] + 1 && G.chaos.mayhem().pts > 0, 'one you hit first is yours, whatever finishes it');
+      F.by({ t: G.rt.t - 60, own: true }, () => hit(foe())); ok(c('bonks') === +a.split(',')[0] + 2, 'a fire you lit pays as long as you play');
+      const w = K.fires.length; F.byWorld(() => K.spawnFire(pp.x + 9, pp.z + 9, 1)); const wf = K.fires[w]; ok(!wf || F.by(wf.src, () => !F.mine()), 'a wild fire is nobody\'s');
+      for (let i = 0; i < 12; i++) G.chaos.add(i % 2 ? 'smash' : 'ball'); const p0 = G.chaos.mayhem().pts; window.CFT_TEST.idle = true; G.chaos.add('smash');
+      sim(60); ok(G.chaos.mayhem().pts < p0 / 2, 'hands off: no more points and the rank drains (' + p0 + ' -> ' + G.chaos.mayhem().pts + ' in a second)');
+      window.CFT_TEST.idle = false; G.chaos.reset(); clear();
+    }
+
     // ---------- fire spreads and hurts
     window.CFT_TEST.calm = false;
     const f2 = K.spawnFire(pp.x + 6, pp.z + 6, 1.4); const n0 = K.fires.length;
@@ -193,7 +246,29 @@ window.__campOut = []; window.__campDone = false;
     ok(!K.storm, 'a storm comes and goes');
     info('the storm smashed ' + (W.smashCount() - sm0) + ' things');
     window.CFT_TEST.calm = true; F.heal(9999);
+    { // standing still in a storm hurts a little, once in 20 s, and never knocks you out (toxic round 4)
+      const bite = F.bite, hits = [], T = D.TUNE.camp; F.bite = (n, k) => { s.fun.hp = 30; const a = F.hp(), r = bite(n, k); hits.push([G.rt.t, a - F.hp()]); return r; };
+      const hm = G.homeSpot(); for (let i = 0; i < 40; i++) { const q = W.randomWalkSpot(hm.x, hm.z, 60, 200); if (!q) continue; W.teleport(q.x, q.z); sim(1); if (!K.test.sheltered()) break; }   // out in the open: no tree, no awning
+      K.zapT = null; s.fun.hp = 30; K.test.startStorm(44, true); let low = 1e9; for (let i = 0; i < 1300; i++) { sim(1); for (const f of K.fires.slice()) if (Math.hypot(f.x - W.player.pos.x, f.z - W.player.pos.z) < 8) K.test.douse(f, 1e4); if (hits.length) low = Math.min(low, 30 - Math.max(...hits.map(h => h[1]))); }
+      F.bite = bite; const gaps = hits.slice(1).map((h, i) => h[0] - hits[i][0]);
+      ok(hits.length > 0 && low < 30 && low >= T.strikeKeep - 0.1 && hits.length <= 3 && gaps.every(g => g > T.strikeYou - 1.2) && hits.every(h => h[1] <= T.strikeHurt[1] + 0.1), 'a storm never knocks you out: ' + hits.length + ' strikes at you in 44 s of standing still, lowest health ' + Math.round(low) + ' (from 30)');
+      F.heal(9999);
+    }
 
+    // ---------- the camera keeps you in the picture along walls (needs a real graphics card: it draws and counts pixels)
+    clear(); await ready();
+    if (/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) info('camera walk skipped (software drawing)');
+    else { const cw = window.__camWalk({ walls: 8, every: 8, spots: 5 }); info('camera walk ' + JSON.stringify(cw)); for (const [k, n] of [['awning', 'under shop awnings'], ['tree', 'right behind trees']]) if (cw[k]) ok(!cw[k].hidden && cw[k].seen > 0.7, 'standing ' + n + ': you see ' + Math.round(cw[k].seen * 100) + '% of yourself, hidden in ' + cw[k].hidden + ' of ' + cw[k].n + ' views'); ok(cw.walls > 2 && cw.hidden <= 0.03 && cw.inWall === 0 && cw.ms < 0.3, 'walking along ' + cw.walls + ' walls, looking every way: you are out of sight in ' + Math.round(cw.hidden * 100) + '% of the frames (62% before 2026-12-25), the camera is never in a house, ' + cw.ms + ' ms a frame'); }
+    // ---------- a big figment between you and the camera, and the pieces of a house
+    clear(); await ready(); for (const k of ['stoplight', 'gargoyle', 'brute']) W.needMonster(k); for (let i = 0; i < 60 && !['stoplight', 'gargoyle', 'brute'].every(k => W.monsterReady(k)); i++) await sleep(200);
+    if (!/swiftshader|software/i.test((g => { const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })(W.renderer.getContext()))) {
+      const hp0 = s.fun.hp, cf = window.__camFight({ secs: 8, houses: 3 }); s.fun.hp = hp0; info('camera fights ' + JSON.stringify(cf)); if (G.wreck) for (const r of G.wreck.downs.slice()) G.wreck.standUp(r, true);
+      for (const k of ['stoplight', 'gargoyle', 'brute']) ok(cf[k + '-front'] && cf[k + '-front'].hidden <= 0.1 && cf[k + '-front'].seen > 0.55, 'a ' + k + ' right in front of the camera: you see ' + Math.round(cf[k + '-front'].seen * 100) + '% of yourself (6 to 10% for the tall ones before)');
+      ok(cf['stoplight-front'].back > cf['gargoyle-front'].back * 1.2, 'the camera steps back for the tall one (' + cf['stoplight-front'].back + ' m, else ' + cf['gargoyle-front'].back + ')');
+      for (const k of ['van', 'car']) if (cf[k]) ok(!cf[k].hidden && !cf[k].inside && cf[k].foe > 0.7, 'a parked ' + k + ' between the camera and you: you see ' + Math.round(cf[k].seen * 100) + '% of yourself and ' + Math.round(cf[k].foe * 100) + '% of what you fight, the lens never inside it (8 of 40 views before)');
+      if (cf.box) ok(cf.box.hidden <= 0.12 && !cf.box.inside, 'standing in a house that goes to pieces: out of sight in ' + Math.round(cf.box.hidden * 100) + '% of the views (24% before), you see ' + Math.round(cf.box.foe * 100) + '% of what is in front of you (35% before)');
+      ok(cf.house && cf.house.hidden <= 0.2, 'in the pieces of a house you are out of sight in ' + Math.round(cf.house.hidden * 100) + '% of the views');
+    }
     // ---------- MEGA figments
     clear(); await ready();
     const L0 = G.level(), xp0 = s.xp;
@@ -212,7 +287,28 @@ window.__campOut = []; window.__campDone = false;
     ok(mega.heart.visible && Math.abs(mega.hy - (W.standAt(mega.hx, mega.hz) + 1.5)) < 0.1, 'when it\'s dizzy its glowing heart pops out at arm\'s height');
     const h1 = mega.hp; K.meleeHit(pp, { x: 1, z: 0 }, w, false); const heartHit = h1 - mega.hp;
     ok(heartHit > bodyHit * 10, 'the weak spot takes far more than its body (' + heartHit.toFixed(2) + ' vs ' + bodyHit.toFixed(2) + ')');
-    sim(6); ok(mega.label && mega.label.userData.plate && mega.label.visible && document.querySelector('[data-boss]').hidden, 'the MEGA shows its health on a plate over its head (no HUD boss bar)');
+    sim(6); ok(mega.label && mega.label.userData.plate && mega.label.visible, 'the MEGA shows its health on a plate over its head');
+    // seeing it (2026-12-25): look away = its health on the HUD bar and a pointer at the edge of the screen; the camera steps back
+    const bar = document.querySelector('[data-boss]'), mark = document.querySelector('[data-megamark]'), away = Math.atan2(mega.x - pp.x, mega.z - pp.z);
+    mega.met = 1; mega.expose = 0; mega.state = 'walk'; W.cam.yaw = away; W.cam.lookT = performance.now(); sim(12); W.cam.yaw = away; sim(8);
+    ok(!bar.hidden && mark && !mark.hidden && mark.classList.contains('off'), 'looking away from a MEGA: its health on the boss bar, a pointer at the edge of the screen');
+    ok(W.bossNear && W.cam.bossK > 0.3, 'the camera steps back beside a MEGA (' + W.cam.bossK.toFixed(2) + ')');
+    mega.met = 0; W.cam.lookT = 0; sim(40);
+    { const o = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)) - W.cam.yaw; ok(!mega.open || Math.abs(Math.atan2(Math.sin(o), Math.cos(o))) < 0.15, 'its entrance: the camera turns to it by itself (' + o.toFixed(2) + ' off, met ' + mega.met + ', waited ' + (mega.wait || 0).toFixed(1) + ', seen ' + (mega.seen || 0).toFixed(1) + ', on the ground ' + W.player.grounded + ', climbing ' + !!W.player.climb + ', open ' + mega.open + ', ' + Math.hypot(mega.x - pp.x, mega.z - pp.z).toFixed(1) + ' m)'); }
+    mega.met = 0; W.cam.yaw = away; W.cam.lookT = 0; sim(9); W.cam.lookT = performance.now() + 1; { const y = W.cam.yaw; sim(12); ok(Math.abs(W.cam.yaw - y) < 1e-6, 'a mouse movement stops that turn'); }
+    mega.met = 1;
+    { // healing by yourself is slower beside it
+      const gain = () => { s.fun.hp = F.maxHp() * 0.3; sim(20); return F.hp() - F.maxHp() * 0.3; };
+      sim(170); const near = gain(); mega.x += 200; const far = gain(); mega.x -= 200; sim(1);
+      ok(near > 0 && Math.abs(near / far - T.megaHeal) < 0.08, 'healing by yourself beside a MEGA runs at ' + (near / far).toFixed(2) + ' of the usual speed');
+    }
+    { // no loose building pieces at its open heart, and a punch a bit short of it lunges (2026-12-25)
+      const b = W.buildingAt(pp.x, pp.z, 25), rec = b && G.wreck.start(b, { from: { x: pp.x, z: pp.z }, style: 'popcorn' }); mega.state = 'dizzy'; mega.expose = 99; sim(60); mega.expose = 99; sim(2);
+      if (rec) { const c = rec.chunks.filter(q => q.state !== 'set').slice(0, 4); c.forEach((q, i) => { q.state = 'rest'; q.lie = 1; q.back = 1e9; q.m.position.set(mega.hx + i, W.groundAt(mega.hx, mega.hz) + q.hy, mega.hz); }); sim(20);
+        ok(c.length && c.every(q => q.state === 'puff' && q.size === 0), 'building pieces on its open heart puff away (' + c.map(q => q.state).join(' ') + ')'); G.wreck.standUp(rec, true); }
+      const x0 = mega.x, z0 = mega.z, p0 = pp.x, h = mega.hp; mega.x = pp.x + mega.r * 0.85 + T.megaPop + w.reach + 3; mega.z = pp.z; sim(1); const gap = Math.hypot(mega.hx - pp.x, mega.hz - pp.z); K.meleeHit(pp, { x: 1, z: 0 }, w, false);
+      ok(mega.hp < h, 'a punch ' + (gap - w.reach).toFixed(1) + ' m short of the heart lunges and lands'); pp.x = p0; mega.x = x0; mega.z = z0; mega.expose = 0; mega.state = 'walk'; sim(2); }
+    mega.state = 'dizzy'; mega.expose = 5; sim(1);
     // a stomp: on the ground = hurt, in the air = JUMPED IT
     mega.expose = 0; mega.state = 'walk'; sim(2);
     F.heal(9999); let hpS = F.hp();
@@ -223,9 +319,20 @@ window.__campOut = []; window.__campDone = false;
     G.stepSim(1);
     ok(F.hp() >= hpS - 0.01, 'jumping over the stomp avoids it');
     sim(30);
+    // more than one move (2026-12-25, "the MEGA knows one move"): a perfect block, a house and a car open it early; the dream's keep the old three
+    ok(D.CAMPAIGN.MEGA.every(q => D.MOVES.mega[q.own]) && new Set(D.CAMPAIGN.MEGA.map(q => q.own)).size === D.CAMPAIGN.MEGA.length, 'every MEGA has a move of its own');
+    { const mv0 = window.CFT_TEST.moves; window.CFT_TEST.moves = true; const shut = () => { mega.expose = 0; mega.state = 'walk'; mega.cd = 99; G.moves.mercy = 0; F.heal(9999); sim(3); };
+      shut(); W.player.vel.x = W.player.vel.z = 0; mega.x = pp.x + 14; mega.z = pp.z; mega.state = 'stomp'; mega.at = 0.1; mega.tx = pp.x; mega.tz = pp.z; const h2 = F.hp(); F.setBlock(true); sim(5); F.setBlock(false);
+      ok(F.hp() >= h2 - 0.01 && mega.state === 'dizzy', 'a perfect block stops even its stomp');
+      { shut(); const car = Object.keys(D.VEHICLES).find(k => D.VEHICLES[k].mode === 'drive'); const r0 = W.ride(); W.setRide(Object.assign({}, D.VEHICLES[car])); W.player.heading = Math.atan2(-(mega.x - pp.x), -(mega.z - pp.z)); W.player.speed = 16; const h3 = mega.hp; let k = 0; for (; k < 45 && mega.state !== 'dizzy'; k++) { W.player.speed = Math.max(W.player.speed, 14); sim(1); }
+        ok(mega.state === 'dizzy' && mega.hp < h3, 'a ' + car + ' driven into it opens its heart (' + Math.round((h3 - mega.hp) / mega.mhp * 100) + '% of its health)'); W.player.speed = 0; W.setRide(r0); sim(2); }
+      shut(); mega.parried = true; sim(1); ok(mega.state === 'dizzy' && mega.expose > 5, 'a perfect block opens its heart'); shut();
+      mega.cd = 0; mega.left = 2; mega.bag = ['charge']; mega.last = null; mega.x = pp.x + 14; sim(1); const id1 = mega.mv && mega.mv.id, q1 = G.moves.teles.length; ok(id1 && q1 > 0, 'it starts ' + id1 + ' with ' + q1 + ' mark(s) on the ground');
+      K.megaKit.dizzy(mega, 'x'); sim(1); K.spawnFire(mega.hx + 1.5, mega.hz, 1); sim(3); ok(!K.fires.some(f => Math.hypot(f.x - mega.hx, f.z - mega.hz) < 4), 'no fire burns where its open heart is'); ok(!mega.mv && !G.moves.teles.length, 'made dizzy, its move and the marks are gone'); shut(); }
     const meg0 = c('megas'); mega.state = 'dizzy'; mega.expose = 5; sim(1); mega.hp = 0.01; K.meleeHit(pp, { x: 1, z: 0 }, w, false);
     ok(c('megas') === meg0 + 1, 'beating it counts (megas ' + c('megas') + ')');
     sim(120); clear(); F.heal(9999);
+    if (window.__megacost) { const r = await window.__megacost({ runs: 1, kinds: ['wobble'], bots: ['dodge'] }), q = r.res['wobble dodge']; info(r.lines[0]); ok(q.won === 1 && q.secs > 50 && q.secs < 120 && Object.keys(q.moves).length >= 4 && q.lost < 70, 'a whole fight with bare hands at level 3, dodging: ' + Math.round(q.secs) + ' s, ' + Object.keys(q.moves).length + ' different moves, ' + Math.round(q.lost) + '% of health'); await ready(); clear(); F.heal(9999); }
 
     // ---------- secrets in the tight gaps between buildings
     for (let i = 0; i < 40; i++) sim(10);

@@ -135,15 +135,62 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ the mayhem meter
-  const mh = { pts: 0, chain: 0, t: 0, rank: 0 };
-  C.add = function (kind, mult) {
-    if (!onStory() || G.state() !== 'play') return;
-    const base = (CH.POINTS[kind] || 10) * (mult || 1);
-    mh.chain++; mh.t = T.comboT;
-    mh.pts += Math.round(base * (1 + Math.min(4, mh.chain * 0.1)));
+  // Style, not mashing (2026-12-25, toxic round 2: "mash one button, get an S rank"; Devil May Cry's rule). Every hit is a move
+  // (C.hit gets its name from cft-fun hitMonster). A move repeated is worth less each time (T.stale); a skill (a dodge, a parry,
+  // an element, a shot, a throw, a stomp, anything not in BASIC) makes the others fresh again, a finisher a little. The points of
+  // a combo or a knock-out follow the move that did it. Rank A and up also need some variety (T.variety). A hit you take costs a rank.
+  const mh = { pts: 0, chain: 0, t: 0, rank: 0, flow: 0, top: 0, safe: 0, raw: 0, earn: 0, show: 0, stale: {}, kinds: new Set(), last: null }, CREDIT = D.TUNE.credit;
+  const BASIC = new Set(['bonk', 'fin', 'rush', 'smash', 'block', 'luck', 'air', 'hit']), PLAIN = new Set(['bonk', 'fin', 'rush', 'block', 'luck', 'air']);
+  const FOLLOW = { hit: 1, combo: 1, kill: 1, bigKill: 1 };
+  let staleT = -99;
+  const mine = () => onStory() && G.state() === 'play' && F.mine() && F.active();   // only what you did (cft-fun.js F.mine)
+  function fresh() { mh.pts = mh.chain = mh.rank = mh.t = mh.flow = mh.top = mh.raw = mh.earn = mh.show = 0; mh.stale = {}; mh.kinds.clear(); mh.last = null; }
+  function use(key) {   // -> how fresh this move is (1 = new, T.staleMin = worn out)
+    const t = G.rt.t, L = mh.last;
+    if (L && L.key === key && t - L.t < 0.12) { L.same++; return L.k; }   // one swing that hits three figments is one move
+    const n = mh.stale[key] || 0, k = Math.max(T.staleMin, Math.pow(T.stale, n));
+    if (k > 0.5) for (const o in mh.stale) if (o !== key) mh.stale[o] = BASIC.has(key) ? Math.max(0, mh.stale[o] - (key === 'fin' ? 0.5 : 0)) : 0;
+    mh.stale[key] = n + 1; mh.last = { key, t, k, same: 0 };
+    if (!PLAIN.has(key)) mh.kinds.add(key);
+    if (k < 0.3 && PLAIN.has(key) && t - staleT > T.staleSay) {   // now and then, in words
+      staleT = t; const c = st();
+      if (!c.staleTip) { c.staleTip = 1; U.tip('🥱 The same bonk again and again scores less and less. Mix in a dodge, a jump attack, an element or a shot: the mayhem rank climbs, and S pays extra.', () => { delete c.staleTip; }); }
+      else word('SAME OLD BONK', 'mint', 'Mix in a dodge, a shot or an element');
+    }
+    return k;
+  }
+  function award(pts, k, follows, worth) {   // follows: the points of a combo or a knock-out, not a move of their own; worth: how much of it pays (cft-fun F.worth)
+    mh.chain++; mh.t = T.comboT; if (!follows) mh.flow += k;
+    const got = Math.round(pts * k * (1 + Math.min(4, mh.flow * T.flow)));
+    mh.pts += got; mh.raw += got; if (worth == null) mh.earn += got; else mh.show += got * worth;
+    mh.held = false;
+    for (const r in T.variety) if (mh.kinds.size < T.variety[r] && mh.pts >= CH.RANKS[r][0]) { mh.pts = CH.RANKS[r][0] - 1; mh.held = true; break; }
     let r = 0;
     for (let i = 0; i < CH.RANKS.length; i++) if (mh.pts >= CH.RANKS[i][0]) r = i;
-    if (r > mh.rank) { mh.rank = r; rankUp(r); }
+    if (r > mh.rank) { mh.rank = r; if (r > mh.top) { mh.top = r; rankUp(r); } }
+    drawMeter(true);
+  }
+  C.add = function (kind, mult, worth) {
+    if (!mine()) return;
+    if (worth == null && W.ride().mode === 'drive' && !/ill$/.test(kind)) worth = F.worth('car ' + kind);   // a ring of fire, a bounce, a ball: in a car it is all show
+    const L = mh.last, k = FOLLOW[kind] ? (L && G.rt.t - L.t < 0.6 ? L.k : kind === 'hit' ? use(kind) : 1) : use(kind);
+    award((CH.POINTS[kind] || 10) * (mult || 1), kind === 'kill' || kind === 'bigKill' ? Math.max(T.killMin, k) : k, FOLLOW[kind] && L && k === L.k, worth);
+  };
+  // a hit on a figment: o = {melee, sw (W.swingInfo), weak: its weakness}; w.auto = something that hits by itself (a burn, a turret, a pet)
+  C.hit = function (w, o) {
+    if (w.auto || !mine()) return;
+    const sw = o.sw, ty = w.type || 'bonk';
+    const key = o.melee ? (w.flurry ? 'flurry' : /COUNTER/.test(w.word || '') ? 'counter' : w.charged ? 'charged' : sw && sw.dive ? 'dive' : sw && sw.fin ? 'fin' : sw && /superman|dash|lunge/.test(sw.name) && sw.step === 0 ? 'rush' : 'bonk')
+      : w.move || (w.ranged === 'cone' ? 'blast' : ty === 'bonk' ? 'throw' : ty);
+    const k = use(key), more = mh.last.same > 0;   // the second and third figment of one swing: a little on top
+    award(((CH.MOVES[key] || CH.MOVES.other) + (o.weak && !o.melee ? CH.POINTS.weak : 0)) * (more ? 0.3 : 1), k, more);
+  };
+  // you got hit: one rank down (once per T.safe seconds)
+  C.struck = function () {
+    if (!mh.pts || G.rt.t < mh.safe) return;
+    mh.safe = G.rt.t + T.safe; mh.flow *= 0.6;
+    if (mh.rank > 0) { const a = CH.RANKS[mh.rank - 1][0], b = CH.RANKS[mh.rank][0]; mh.rank--; mh.pts = Math.round((a + b) / 2); meter.classList.remove('down'); void meter.offsetWidth; meter.classList.add('down'); }
+    else mh.pts = Math.round(mh.pts * 0.6);
     drawMeter(true);
   };
   function rankUp(r) {
@@ -154,29 +201,41 @@ function attach(G, api) {
     if (L === 'SS') { api.bump('rankSS'); U.confetti(); }
     if (L === 'SSS') { api.bump('rankSSS'); C.aura(CH.AURA.rankSSS); U.confetti(); G.log('Hit mayhem rank SSS', '🤯'); }
     if (r >= 4) G.sfx.level(); else G.sfx.tick();
+    if (G.rpg) G.rpg.onRank(r);
     meter.classList.remove('up'); void meter.offsetWidth; meter.classList.add('up');
   }
   function bank() {
-    const pts = mh.pts, R = CH.RANKS[mh.rank];
-    mh.pts = 0; mh.chain = 0; mh.rank = 0; mh.t = 0;
+    const pts = mh.pts, rk = mh.rank, R = CH.RANKS[rk], raw = mh.raw || 1;
+    // what pays: the fight's share as ever; smashing and car stunts only what was new, and at most D.TUNE.pay.show* a time
+    const fight = pts * mh.earn / raw, show = pts * mh.show / raw, pay = Math.min(1, (mh.earn + mh.show) / raw), PAY = D.TUNE.pay;
+    fresh();
     drawMeter(false);
     if (pts < 60) return;
     const c = st();
     if (pts > c.best) { c.best = pts; c.bestRank = R[1]; }
-    const cash = Math.round(Math.min(500, pts / 25) * (1 + G.level() * 0.05));
-    G.addMoney(cash, 'mayhem ' + R[1] + ' (' + pts.toLocaleString() + ' pts)');
-    G.addXp(Math.round(pts / 14), 'explore');
+    const cash = Math.round((Math.min(500, fight / 25) + Math.min(PAY.showCash, show / 25)) * (1 + G.level() * 0.05) * (1 + (T.sCash[rk] || 0)));
+    if (cash > 0) G.addMoney(cash, 'mayhem ' + R[1] + ' (' + pts.toLocaleString() + ' pts)');
+    G.addXp(Math.round(fight / 14 + Math.min(PAY.showXp, show / 14)), 'explore');
+    if (T.sLoot[rk] && G.rpg && !(G.dreaming && G.dreaming()) && Math.random() < T.sLoot[rk] * pay) G.rpg.drop('style');   // S or better: something extra
     C.aura(Math.round(pts / 25), pts < 900);
     G.dirty();
   }
   C.bank = bank;
-  C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], chain: mh.chain, t: mh.t });
+  C.reset = function () {   // waking up: the dream's rank, its shots and its mess on the screen go, nothing is paid out
+    fresh(); drawMeter(false);
+    for (const s of C.shots.slice()) removeShot(s);
+    lagT = 0; lagEl.hidden = true; splatEl.className = 'cft-splat';
+  };
+  C.clearToys = function () { for (const l of [C.pinatas, C.balls, C.holes, C.cushions, C.tubes]) for (const o of l.splice(0)) drop(o.obj); };   // the dream's toys
+  C.mayhem = () => ({ pts: mh.pts, rank: CH.RANKS[mh.rank][1], i: mh.rank, chain: mh.chain, t: mh.t, fresh: mh.last ? mh.last.k : 1, move: mh.last ? mh.last.key : null, kinds: [...mh.kinds], held: !!mh.held });
   function drawMeter(show) {
     if (!mh.pts) { meter.hidden = true; return; }
     meter.hidden = false;
     const R = CH.RANKS[mh.rank], next = CH.RANKS[mh.rank + 1];
     meter.querySelector('[data-mrank]').textContent = R[1];
-    meter.querySelector('[data-mname]').textContent = R[2];
+    const old = !!mh.last && mh.last.k < 0.3;
+    meter.querySelector('[data-mname]').textContent = mh.held ? 'Mix it up for ' + next[1] : old ? 'Same move, few points' : R[2];
+    meter.classList.toggle('stale', old || !!mh.held);
     meter.querySelector('[data-mpts]').textContent = mh.pts.toLocaleString() + (mh.chain > 1 ? ' ×' + mh.chain : '');
     meter.querySelector('[data-mbar]').style.setProperty('--p', Math.max(0, Math.min(1, (mh.t / T.comboT * 100) / 100)));
     meter.dataset.r = mh.rank;
@@ -187,16 +246,17 @@ function attach(G, api) {
   if (G.hero) {
     const orig = G.hero.event;
     G.hero.event = function (ev, o) {
+      if (F.earned && !F.earned(ev)) return;   // not your doing: no words, no swagger, no points
       orig(ev, o);
       o = o || {};
       if (!alive) return;
       switch (ev) {
         case 'kill': { const m = o.m || {}, big = m.champ || m.guard || (m.def && (m.def.boss || m.def.rare)) || m.outpost; C.add(big ? 'bigKill' : 'kill'); C.aura(big ? CH.AURA.bigKill : CH.AURA.kill, !big); hitstop(big ? T.hitstop.big : T.hitstop.kill); break; }
         case 'parry': C.add('parry'); C.aura(CH.AURA.parry); hitstop(T.hitstop.parry); break;
-        case 'dodge': C.add('dodge'); break;
+        case 'dodge': C.add(o.lucky ? 'luck' : 'dodge'); break;
         case 'block': C.add('block'); break;
         case 'combo': C.add('combo'); break;
-        case 'smash': C.add(o.wreck ? 'wreck' : 'smash'); break;
+        case 'smash': C.add(o.wreck ? 'wreck' : 'smash', 1, o.worth); break;
         case 'mission': C.aura(CH.AURA.mission); break;
         case 'level': C.aura(CH.AURA.level); break;
         default: break;
@@ -210,9 +270,10 @@ function attach(G, api) {
     W.onSmash = function (e) {
       if (prev) prev(e);
       if (!e || !e.k) return;
-      if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
       if (e.k === 'potty') stinkBomb(e.x, e.z, false);
-      if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) api.spawnPickup('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5)); }
+      if (!F.mine()) return;
+      if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
+      if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) G.spawnLoot('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5), { from: e }); }
       if (e.k === 'gnome' && Math.random() < 0.2) later(400, () => { const p = P(); W.pop(e.x, gy(e.x, e.z) + 2, e.z, pick(['The gnomes will remember this.', 'A gnome has fallen.', 'Gnome-icide!']), '#ff8fb8', 0.7); if (Math.hypot(e.x - p.x, e.z - p.z) < 30) C.aura(-5); });
     };
   }
@@ -461,7 +522,7 @@ function attach(G, api) {
       if (done) continue;
       if (C.ev && C.ev.balloons) for (const b of C.ev.balloons) if (!b.dead && Math.hypot(b.x - o.x, b.z - o.z) < 1 && Math.abs(b.y - o.y) < 1.2) { popBalloon(b); if (!s.back && !s.pierce) { impact(s); done = true; } break; }
       if (done) continue;
-      for (const b of C.balls) if (Math.hypot(b.x - o.x, b.z - o.z) < b.r + 0.3 && Math.abs(b.y - o.y) < b.r + 0.3) { b.vx += s.vx * 0.5; b.vz += s.vz * 0.5; b.vy += 6; C.add('ball'); if (!s.back) { impact(s); done = true; } break; }
+      for (const b of C.balls) if (Math.hypot(b.x - o.x, b.z - o.z) < b.r + 0.3 && Math.abs(b.y - o.y) < b.r + 0.3) { b.vx += s.vx * 0.5; b.vz += s.vz * 0.5; b.vy += 6; b.src = F.source(); C.add('ball'); if (!s.back) { impact(s); done = true; } break; }
       if (done) continue;
       if (o.y - g < 2.4 && (!s.w.lob || s.vy < 0)) {   // lobbed shots only land on people and things on the way down
         for (const ped of W.life.peds) { const q = ped.obj.position; if (!ped.ctl && Math.hypot(q.x - o.x, q.z - o.z) < 0.7) { pedHit(s, ped); if (!s.back && !s.pierce) { impact(s); done = true; } break; } }
@@ -824,7 +885,7 @@ function attach(G, api) {
       U.banner('📸 New in the Dex: ' + d.e + ' ' + d.n, d.line || pick(d.say), rar === 'legendary' ? 'level' : 'done');
       C.aura(rar === 'legendary' ? CH.AURA.legendary : CH.AURA.photo);
       if (rar === 'legendary') { U.confetti(); G.log('Photographed the ' + d.n, '👑'); }
-    } else { G.addMoney(3, 'for another photo of ' + d.n); }
+    } else { G.addMoney(3, 'for another photo of ' + d.n.replace(/^A(?= )/, 'a')); }
     C.add('photo');
     W.burst(c.x, c.obj.position.y + 1.2, c.z, '📸', 3, { spread: 1, up: 2, size: 0.6 });
     // a real photo (2026-11-19, the user: "is there a gallery? how am I collecting something?"): the first snap of each
@@ -844,16 +905,17 @@ function attach(G, api) {
   function savePic(id, url) { const p = C.dexPics(); p[id] = url; try { localStorage.setItem(picKey(), JSON.stringify(p)); } catch (e) { /* storage full or blocked: the photo stays for this visit */ } }
 
   // ------------------------------------------------------------------ toys: piñatas, beach balls, sewer launchers, whoopee cushions, tube men
-  function pinataModel(col) {
-    const g = new THREE.Group(), post = new W.Merge();
-    post.add(CYL, 0x8a5a2b, 0, 2.0, 0, 0, 0, 0, 0.14, 4.0, 0.14); post.box(1.6, 0.12, 0.12, 0x8a5a2b, 0.7, 3.95, 0); post.box(0.02, 0.9, 0.02, 0xf4f1ea, 1.4, 3.5, 0);
+  const PIN_LOW = 1.4;   // the opening's and the first mission's hang this much lower: at your chest (toxic round 3)
+  function pinataModel(col, low) {
+    const g = new THREE.Group(), post = new W.Merge(), top = 3.95 - (low ? PIN_LOW : 0);
+    post.add(CYL, 0x8a5a2b, 0, top / 2 + 0.025, 0, 0, 0, 0, 0.14, top + 0.05, 0.14); post.box(1.6, 0.12, 0.12, 0x8a5a2b, 0.7, top, 0); post.box(0.02, 0.9, 0.02, 0xf4f1ea, 1.4, top - 0.45, 0);
     g.add(post.mesh());
     const hang = new THREE.Group(), m = new W.Merge(), cols = CH.PINATA_COLS;
     m.box(1.0, 0.5, 0.5, col, 0, 0, 0); for (let k = 0; k < 5; k++) m.box(0.08, 0.52, 0.52, cols[(k + 1) % cols.length], -0.4 + k * 0.2, 0, 0);
     m.box(0.3, 0.55, 0.3, col, -0.55, 0.3, 0); m.box(0.4, 0.3, 0.3, col, -0.78, 0.55, 0); eye(m, -0.95, 0.62, -0.1, 0.05); eye(m, -0.95, 0.62, 0.1, 0.05);
     m.add(CONE, col, -0.65, 0.85, -0.08, 0, 0, 0.3, 0.08, 0.25, 0.08); m.add(CONE, col, -0.65, 0.85, 0.08, 0, 0, 0.3, 0.08, 0.25, 0.08);
     for (const [x, z] of [[-0.35, -0.15], [-0.35, 0.15], [0.35, -0.15], [0.35, 0.15]]) m.box(0.12, 0.35, 0.12, col, x, -0.38, z); m.box(0.3, 0.1, 0.1, cols[2], 0.55, 0.1, 0, 0, 0, -0.5);
-    const mesh = m.mesh(); mesh.position.y = -0.6; hang.add(mesh); hang.position.set(1.4, 3.05, 0);
+    const mesh = m.mesh(); mesh.position.y = -0.6; hang.add(mesh); hang.position.set(1.4, top - 0.9, 0);
     g.add(hang); g.userData.hang = hang;
     return g;
   }
@@ -865,23 +927,30 @@ function attach(G, api) {
     const i = C.pinatas.indexOf(q); if (i >= 0) C.pinatas.splice(i, 1);
     W.burst(q.x, q.y, q.z, '🍬', 10, { spread: 4, up: 6 }); W.burst(q.x, q.y, q.z, '🍭', 6, { spread: 3, up: 5, size: 0.5 }); W.burst(q.x, q.y, q.z, '🎉', 6, { spread: 3, up: 4 });
     W.pop(q.x, q.y + 1.6, q.z, 'PIÑATA!', '#ff5c8a', 1.3); SFX.pop(); W.shake(0.2);
-    for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2.5; api.spawnPickup(k === 0 && Math.random() < 0.3 ? 'cash' : 'coin', q.bx + Math.cos(a) * r, q.bz + Math.sin(a) * r); }
     api.bump('pinatas'); C.add('pinata');
+    if (q.onPop) { drop(q.obj); q.onPop(q); G.dirty(); return; }   // the opening's and the first mission's (cft-camp.js): no loose coins, no mimic
+    for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2.5; G.spawnLoot(k === 0 && Math.random() < 0.3 ? 'cash' : 'coin', q.bx + Math.cos(a) * r, q.bz + Math.sin(a) * r, { from: { x: q.bx, z: q.bz } }); }
     if (G.rpg && Math.random() < 0.15) G.rpg.drop('crate');
     if (Math.random() < 0.12 && F.spawnMonster && !(window.CFT_TEST && window.CFT_TEST.noLuck)) { const mm = F.spawnMonster(pick(['slime', 'cone', 'rat']), q.bx, q.bz, { champ: true }); if (mm) W.pop(q.bx, q.y + 2.5, q.bz, 'IT WAS A MIMIC!', '#ff3b30', 1.2); }
     drop(q.obj);
     G.dirty();
   }
   C.pinataHit = pinataHit;
-  function spawnPinata(x, z, yaw) {
-    const obj = pinataModel(pick(CH.PINATA_COLS));
+  function spawnPinata(x, z, yaw, low) {
+    const obj = pinataModel(pick(CH.PINATA_COLS), low);
     yaw = yaw == null ? Math.random() * 6.28 : yaw;
     obj.position.set(x, gy(x, z), z); obj.rotation.y = yaw; W.scene.add(obj);
-    const q = { obj, bx: x, bz: z, x: x + Math.cos(-yaw) * 1.4, z: z + Math.sin(-yaw) * 1.4, y: gy(x, z) + 2.45, hp: 3, swing: 0 };   // x, z = where it hangs (the arm's end)
+    const q = { obj, bx: x, bz: z, x: x + Math.cos(-yaw) * 1.4, z: z + Math.sin(-yaw) * 1.4, y: gy(x, z) + 2.45 - (low ? PIN_LOW : 0), hp: 3, swing: 0, low: !!low };   // x, z = where it hangs (the arm's end)
     C.pinatas.push(q);
     return q;
   }
   C.spawnPinata = spawnPinata;
+  // the piñata a punch turns to (cft-fun F.attack): the nearest within D.TUNE.start.pinPull, a street one only in front of you
+  C.pinataAim = function (p, f) {
+    let b = null, bd = D.TUNE.start.pinPull;
+    for (const q of C.pinatas) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(q.y - (p.y + 1.6)) < 1.8 && (q.low || (dx * f.x + dz * f.z) / (d || 1) > -0.2)) { bd = d; b = q; } }
+    return b;
+  };
   const ballGeo = (() => { const geo = new THREE.IcosahedronGeometry(1, 2).toNonIndexed(), P2 = geo.attributes.position, cols = [0xff5c8a, 0xffffff, 0x38bdf8, 0xffffff, 0xffc21f, 0xffffff], c = new THREE.Color(), arr = [];
     for (let i = 0; i < P2.count; i += 3) { const x = (P2.getX(i) + P2.getX(i + 1) + P2.getX(i + 2)) / 3, y = (P2.getY(i) + P2.getY(i + 1) + P2.getY(i + 2)) / 3, z = (P2.getZ(i) + P2.getZ(i + 1) + P2.getZ(i + 2)) / 3;
       const sec = Math.abs(y) > 0.9 ? 1 : Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 6) % 6; c.setHex(Math.abs(y) > 0.9 ? 0xffffff : cols[sec]); for (let k = 0; k < 3; k++) arr.push(c.r, c.g, c.b); }
@@ -895,11 +964,11 @@ function attach(G, api) {
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < b.r + 0.45 && Math.abs(b.y - (p.y + 0.9)) < b.r + 0.9 && onFoot()) { // running into it pushes it
         const sp = Math.hypot(pv.x, pv.z), nx = (b.x - p.x) / (d || 1), nz = (b.z - p.z) / (d || 1);
-        b.vx = nx * Math.max(4, sp * 1.3); b.vz = nz * Math.max(4, sp * 1.3); b.vy = Math.max(b.vy, 2 + sp * 0.25);
+        b.vx = nx * Math.max(4, sp * 1.3); b.vz = nz * Math.max(4, sp * 1.3); b.vy = Math.max(b.vy, 2 + sp * 0.25); b.src = sp > 0.5 ? F.source() : null;
         b.x = p.x + nx * (b.r + 0.46); b.z = p.z + nz * (b.r + 0.46);
         if (sp > 6 && !(b.cool > G.rt.t)) { b.cool = G.rt.t + 0.8; C.add('ball'); SFX.thump(); }
       }
-      if (!onFoot() && d < b.r + 1.4) { const nx = (b.x - p.x) / (d || 1), nz = (b.z - p.z) / (d || 1), sp = Math.abs(W.player.speed); b.vx = nx * (sp + 6); b.vz = nz * (sp + 6); b.vy = 6 + sp * 0.3; if (!(b.cool > G.rt.t)) { b.cool = G.rt.t + 0.8; C.add('ball'); W.pop(b.x, b.y + 1.5, b.z, 'BOING!', '#38bdf8', 0.8); } }
+      if (!onFoot() && d < b.r + 1.4) { b.src = F.source(); const nx = (b.x - p.x) / (d || 1), nz = (b.z - p.z) / (d || 1), sp = Math.abs(W.player.speed); b.vx = nx * (sp + 6); b.vz = nz * (sp + 6); b.vy = 6 + sp * 0.3; if (!(b.cool > G.rt.t)) { b.cool = G.rt.t + 0.8; C.add('ball'); W.pop(b.x, b.y + 1.5, b.z, 'BOING!', '#38bdf8', 0.8); } }
       b.vy -= 22 * dt;
       const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
       if (W.heightAt(nx, b.z)) b.vx = -b.vx * 0.7; else b.x = nx;
@@ -908,15 +977,15 @@ function attach(G, api) {
       const g = gy(b.x, b.z) + b.r;
       if (b.y < g) { b.y = g; if (Math.abs(b.vy) > 1.5) { b.vy = Math.abs(b.vy) * 0.62; } else b.vy = 0; b.vx *= Math.exp(-1.6 * dt); b.vz *= Math.exp(-1.6 * dt); }
       const sp = Math.hypot(b.vx, b.vz);
-      if (sp > 6) { // a fast ball bonks what it hits
-        for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - b.x, m.z - b.z) < m.r + b.r && !(m.ballT > G.rt.t)) { m.ballT = G.rt.t + 0.6; F.hitMonster(m, { dmg: 1.5 * D.calc.dmgMul(G.level()), type: 'bonk', knock: 8, stun: 1.5, word: 'BALL!', puff: '⭐' }, { x: b.vx / sp, z: b.vz / sp }); C.add('ball'); b.vx *= -0.5; b.vz *= -0.5; b.vy = 7; }
+      if (sp > 6) { // a fast ball bonks what it hits (yours when you kicked it: b.src)
+        F.by(b.src || { t: -1e9 }, () => { for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - b.x, m.z - b.z) < m.r + b.r && !(m.ballT > G.rt.t)) { m.ballT = G.rt.t + 0.6; F.hitMonster(m, { dmg: 1.5 * D.calc.dmgMul(G.level()), type: 'bonk', knock: 8, stun: 1.5, word: 'BALL!', puff: '⭐' }, { x: b.vx / sp, z: b.vz / sp }); C.add('ball'); b.vx *= -0.5; b.vz *= -0.5; b.vy = 7; } });
         for (const ped of W.life.peds) { const o = ped.obj.position; if (!ped.ctl && Math.hypot(o.x - b.x, o.z - b.z) < b.r + 0.4 && !(ped.chaosHit > G.rt.t - 2)) { ped.chaosHit = G.rt.t; W.holdPed(ped, 1.4, 'air'); W.say(ped.obj, pick(['BONK!', 'Nice shot!', 'My head!', 'GOOOAL?']), 1.8); } }
       }
       b.obj.position.set(b.x, b.y, b.z);
       if (sp > 0.05) { const ax = new THREE.Vector3(b.vz, 0, -b.vx).normalize(); b.obj.rotateOnWorldAxis(ax, -sp * dt / b.r); }
     }
   }
-  function kickBall(b, f, w) { b.vx = f.x * 18; b.vz = f.z * 18; b.vy = 9; SFX.thump(); W.pop(b.x, b.y + 1.4, b.z, pick(['KICK!', 'YEET!', 'GOOOAL!', 'SENT IT!']), '#38bdf8', 0.9); C.add('ball'); api.bump('kicks'); }
+  function kickBall(b, f, w) { b.src = F.source(); b.vx = f.x * 18; b.vz = f.z * 18; b.vy = 9; SFX.thump(); W.pop(b.x, b.y + 1.4, b.z, pick(['KICK!', 'YEET!', 'GOOOAL!', 'SENT IT!']), '#38bdf8', 0.9); C.add('ball'); api.bump('kicks'); }
   const holeGeo = new W.Merge(); holeGeo.add(CYL, 0x3a3d44, 0, 0, 0, 0, 0, 0, 1.4, 0.07, 1.4); holeGeo.add(CYL, 0x55585f, 0, 0.01, 0, 0, 0, 0, 1.2, 0.075, 1.2); for (let k = -2; k <= 2; k++) holeGeo.box(0.9, 0.08, 0.06, 0x2a2d33, 0, 0.012, k * 0.2);
   const holeMeshGeo = holeGeo.build();
   function spawnHole(x, z) { const mesh = new THREE.Mesh(holeMeshGeo, W.MAT_VC || new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.position.set(x, gy(x, z) + 0.06, z); W.scene.add(mesh); const h = { obj: mesh, x, z, cool: 0, lid: 0 }; C.holes.push(h); return h; }
@@ -1067,7 +1136,7 @@ function attach(G, api) {
     if (b.dead) return;
     b.dead = true; SFX.pop();
     W.burst(b.x, b.y, b.z, '🎉', 4, { spread: 1.5, up: 2, size: 0.45 }); W.pop(b.x, b.y + 0.8, b.z, 'POP!', '#ff5c8a', 0.8);
-    api.spawnPickup('coin', b.x, b.z); C.add('hit'); api.bump('popped');
+    G.spawnLoot('coin', b.x, b.z); C.add('hit'); api.bump('popped');
     drop(b.obj);
   }
   C.startEvent = function (id, ev) {
@@ -1190,7 +1259,7 @@ function attach(G, api) {
     if (C.ev && C.ev.id === 'sixseven' && !C.ev.joined) return { t: '🖐️ Do the six-seven', fn: join67 };
     const best = snapTarget(p);
     if (best && C.rot.includes(best)) return { t: '📸 Snap the ' + (st().dex[best.d.id] ? best.d.n : '??? (new for your Dex!)'), fn: () => snap(best) };
-    if (best) return { t: '📸 Snap the ' + best.d.n.toLowerCase().replace(/^a cow\? here\?$/, 'cow (?)') + (st().dex[best.d.id] ? '' : ' (new for your Dex!)'), fn: () => snap(best) };
+    if (best) return { t: '📸 Snap the ' + best.d.n.toLowerCase().replace(/^a cow\? here\?$/, 'cow (?)').replace(/^(an?|the) /, '') + (st().dex[best.d.id] ? '' : ' (new for your Dex!)'), fn: () => snap(best) };
     const potty = W.propNear && W.propNear(p.x, p.z, 2.2, { kind: 'potty' });
     if (potty && onFoot() && hideT <= 0) return { t: '🚽 Hide in the porta-potty', fn: () => hide(potty) };
     return null;
@@ -1219,8 +1288,13 @@ function attach(G, api) {
     if (paused) return;
     fartCd -= dt;
     if (lagT > 0) { lagT -= dt; if (lagT <= 0) lagEl.hidden = true; }
-    if (F.dying && !wasDying) { C.aura(CH.AURA.blackout); mh.pts = 0; mh.chain = 0; mh.rank = 0; mh.t = 0; }
+    if (F.dying && !wasDying) { C.aura(CH.AURA.blackout); fresh(); drawMeter(false); }
     wasDying = !!F.dying;
+    if (mh.pts > 0 && !F.active()) {   // hands off: the rank drains away
+      mh.pts = Math.floor(mh.pts * Math.exp(-CREDIT.fall * dt));
+      while (mh.rank > 0 && mh.pts < CH.RANKS[mh.rank][0]) mh.rank--;
+      if (mh.pts < 20) fresh();
+    }
     if (mh.t > 0) { mh.t -= dt; if (mh.t <= 0) bank(); }
     updateShots(dt);
     flyTick(dt);

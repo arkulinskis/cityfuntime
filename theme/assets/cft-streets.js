@@ -333,5 +333,199 @@ function* planSteps(roads, opts) {
   return { tops, kerbs, backs, fillets, joints, paves: ownPaves, raised };
 }
 
-root.CFTStreets = { plan, planSteps, minus, inside, area };
+// ---------------------------------------------------------------- the way along the streets (toxic round 3, M3)
+// The city's streets and paths as one net you can search. The map's lines often cross without a shared point (straight streets
+// lose their middle points in the tiles), so every street added is cut where it meets the others. Everything that takes long
+// is a generator: the caller (cft-world.js W.wayStep) runs it for a millisecond a frame.
+//   const n = net(); for (const _ of n.add(roads)); for (r of n.find(a, b, {car, wall}))   roads: [{ t, w, p: [x, z, ...], br, be }]
+const WAY_CAR = { motorway: 0.9, trunk: 0.85, primary: 0.85, secondary: 0.88, tertiary: 0.92, residential: 1, service: 1.7, track: 3 };
+// on foot the streets win over a path unless that saves about a quarter: the same way as in a car nearly everywhere, so getting in or
+// out does not change the distance (toxic round 4, N10)
+const WAY_FOOT = { trunk: 1.4, primary: 1.04, secondary: 1.02, tertiary: 1, residential: 1, service: 1.3, track: 1.3, pedestrian: 1.15, footway: 1.3, cycleway: 1.3, steps: 1.4 };
+function net() {
+  const C = 32, NC = 4, JOIN = 1.6, KEY = 2e6;
+  const cells = new Map(), nodes = new Map(), N = { segs: 0, nodes: 0, version: 0 };
+  let run = 0, look = 0;   // run = the search the nodes' notes belong to, look = the pass that has seen a street
+  const key = (i, j) => i * KEY + j;
+  // lay 1 = the inside of a bridge: it only joins the streets below at its two ends
+  function nodeAt(x, z, lay) {
+    const ci = Math.floor(x / NC), cj = Math.floor(z / NC); let b = null, bd = JOIN;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = nodes.get(key(ci + i, cj + j)); if (l) for (const n of l) if (n.lay === lay) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; b = n; } } }
+    if (b) return b;
+    b = { x, z, lay, on: [], run: 0, g: 0, f: 0, from: null, by: null, done: false, tail: null };
+    const k = key(ci, cj), l = nodes.get(k); if (l) l.push(b); else nodes.set(k, [b]);
+    N.nodes++; return b;
+  }
+  const along = (s, x, z) => { const d = (x - s.x1) * s.ux + (z - s.z1) * s.uz; return d < 0 ? 0 : d > s.L ? s.L : d; };
+  function cut(s, n) {
+    for (const c of s.cuts) if (c.n === n) return;
+    const d = along(s, n.x, n.z); let i = s.cuts.length; while (i && s.cuts[i - 1].d > d) i--;
+    s.cuts.splice(i, 0, { d, n }); n.on.push(s);
+  }
+  function eachCell(s, pad, fn) {
+    const r = C * 0.71 + pad;
+    for (let i = Math.floor((Math.min(s.x1, s.x2) - pad) / C); i <= Math.floor((Math.max(s.x1, s.x2) + pad) / C); i++) for (let j = Math.floor((Math.min(s.z1, s.z2) - pad) / C); j <= Math.floor((Math.max(s.z1, s.z2) + pad) / C); j++) {
+      const x = (i + 0.5) * C, z = (j + 0.5) * C, d = along(s, x, z);
+      if (Math.hypot(s.x1 + s.ux * d - x, s.z1 + s.uz * d - z) <= r) fn(key(i, j));
+    }
+  }
+  function meet(s, q) {
+    if (!(s.br || q.br)) {   // two streets crossing
+      const D = s.ux * q.uz - s.uz * q.ux;
+      if (Math.abs(D) > 0.05) {
+        const ox = q.x1 - s.x1, oz = q.z1 - s.z1, a = (ox * q.uz - oz * q.ux) / D, b = (ox * s.uz - oz * s.ux) / D;
+        if (a > 0 && a < s.L && b > 0 && b < q.L) { const n = nodeAt(s.x1 + s.ux * a, s.z1 + s.uz * a, 0); cut(s, n); cut(q, n); return; }
+      }
+    }
+    for (const [a, b] of [[s, q], [q, s]]) if (!b.br) for (const n of [a.a, a.b]) {   // one ends on the other
+      if (n.lay || n === b.a || n === b.b) continue;
+      const d = along(b, n.x, n.z); if (Math.hypot(b.x1 + b.ux * d - n.x, b.z1 + b.uz * d - n.z) < JOIN) cut(b, n);
+    }
+  }
+  N.add = function* (roads) {
+    for (const rd of roads) {
+      const car = WAY_CAR[rd.t] || 0, foot = WAY_FOOT[rd.t] || 0; if (!car && !foot) continue;
+      const p = rd.p, end = (x, z) => !rd.br || !rd.be || Math.hypot(rd.be[0] - x, rd.be[1] - z) < JOIN || Math.hypot(rd.be[2] - x, rd.be[3] - z) < JOIN;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.05) continue;
+        const s = { x1, z1, x2, z2, L, ux: (x2 - x1) / L, uz: (z2 - z1) / L, w: rd.w, t: rd.t, car, foot, street: car > 0 && rd.w >= 6, br: !!rd.br, cuts: [], seen: 0, a: null, b: null };
+        s.a = nodeAt(x1, z1, end(x1, z1) ? 0 : 1); s.b = nodeAt(x2, z2, end(x2, z2) ? 0 : 1);
+        cut(s, s.a); cut(s, s.b); look++;
+        eachCell(s, JOIN, k => { const l = cells.get(k); if (l) for (const q of l) if (q.seen !== look) { q.seen = look; meet(s, q); } });
+        eachCell(s, 0, k => { const l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]); });
+        N.segs++;
+        if (!(N.segs & 7)) yield;
+      }
+    }
+    N.version++;
+  };
+  // the streets around (x, z), nearest first: [{ s, d (metres along it), x, z, off (metres away) }]
+  N.near = function (x, z, R, car, max, streetOnly) {
+    const out = []; look++;
+    for (let i = Math.floor((x - R) / C); i <= Math.floor((x + R) / C); i++) for (let j = Math.floor((z - R) / C); j <= Math.floor((z + R) / C); j++) for (const s of cells.get(key(i, j)) || []) {
+      if (s.seen === look) continue; s.seen = look;
+      if (!(car ? s.car : s.foot) || (streetOnly && !s.street)) continue;
+      const d = along(s, x, z), px = s.x1 + s.ux * d, pz = s.z1 + s.uz * d, off = Math.hypot(px - x, pz - z);
+      if (off <= R) out.push({ s, d, x: px, z: pz, off });
+    }
+    return out.sort((a, b) => a.off - b.off).slice(0, max || 8);
+  };
+  // the two neighbours on street s of a place d metres along it (skip = the node you stand on)
+  function sides(s, d, skip, fn) {
+    let lo = null, hi = null;
+    for (const c of s.cuts) { if (c.n === skip) continue; if (c.d <= d) lo = c; else { hi = c; break; } }
+    if (lo) fn(lo.n, d - lo.d); if (hi) fn(hi.n, hi.d - d);
+  }
+  const heap = [];
+  function push(n) { let i = heap.length; heap.push([n.f, n]); while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; const t = heap[q]; heap[q] = heap[i]; heap[i] = t; i = q; } }
+  function pop() {
+    const top = heap[0], e = heap.pop(); if (!heap.length) return top;
+    heap[0] = e; for (let i = 0; ;) { let q = 2 * i + 1; if (q >= heap.length) break; if (q + 1 < heap.length && heap[q + 1][0] < heap[q][0]) q++; if (heap[i][0] <= heap[q][0]) break; const t = heap[q]; heap[q] = heap[i]; heap[i] = t; i = q; }
+    return top;
+  }
+  const touch = n => { if (n.run !== run) { n.run = run; n.g = Infinity; n.done = false; n.from = null; n.by = null; n.tail = null; } return n; };
+  // The way from a to b -> { pts: [{ x, z, w (street width of the piece that ends here, 0 = a path) }], len, seen } or null.
+  // o: { car, R, dir {x, z} = where you are driving (turning round costs extra), wall(x, z, x2, z2) = metres of house between them }. One search at a time (they share the nodes' notes).
+  N.find = function* (a, b, o) {
+    const kind = o.car ? 'car' : 'foot', low = o.car ? 0.85 : 1, turn = o.car ? 8 : 3, wall = o.wall || (() => 0);
+    const cand = (p, R) => N.near(p.x, p.z, R, o.car, 10).map(c => { c.cost = c.off * 1.4 + wall(p.x, p.z, c.x, c.z) * 4; return c; }).sort((q, r) => q.cost - r.cost).slice(0, 6);
+    const A = cand(a, o.R || 60), B = cand(b, o.R || 60); if (!A.length || !B.length) return null;
+    const my = ++run; heap.length = 0;
+    let best = Infinity, last = null, direct = null, seen = 0;
+    for (const c of A) for (const e of B) if (c.s === e.s) { const v = c.cost + Math.abs(c.d - e.d) * c.s[kind] + e.cost; if (v < best) { best = v; direct = [c, e]; } }
+    for (const e of B) sides(e.s, e.d, null, (n, d) => { touch(n); (n.tail = n.tail || []).push([e, d * e.s[kind] + e.cost]); });
+    for (const c of A) sides(c.s, c.d, null, (n, d) => { touch(n); const g = c.cost + d * c.s[kind] + (o.dir && (n.x - c.x) * o.dir.x + (n.z - c.z) * o.dir.z < 0 ? 60 : 0); if (g < n.g) { n.g = g; n.from = null; n.by = c; n.f = g + Math.hypot(b.x - n.x, b.z - n.z) * low; push(n); } });
+    while (heap.length) {
+      const [f, n] = pop(); if (n.done || f > n.f + 1e-6) continue; if (f >= best) break;
+      n.done = true; seen++; if (!(seen % 24)) { yield; if (run !== my) return null; }   // a race was laid meanwhile: ask again
+      if (n.tail) for (const [e, d] of n.tail) if (n.g + d < best) { best = n.g + d; last = [n, e]; direct = null; }
+      const px = n.from ? n.from.x : n.by.x, pz = n.from ? n.from.z : n.by.z, pl = Math.hypot(n.x - px, n.z - pz) || 1;
+      for (const s of n.on) {
+        if (!s[kind]) continue; let at = 0; for (const c of s.cuts) if (c.n === n) { at = c.d; break; }
+        sides(s, at, n, (m, d) => {
+          touch(m); if (m.done) return;
+          const mL = Math.hypot(m.x - n.x, m.z - n.z) || 1, cos = ((m.x - n.x) * (n.x - px) + (m.z - n.z) * (n.z - pz)) / mL / pl, g = n.g + d * s[kind] + (cos < 0.8 ? turn : 0);
+          if (g < m.g) { m.g = g; m.from = n; m.by = s; m.f = g + Math.hypot(b.x - m.x, b.z - m.z) * low; push(m); }
+        });
+      }
+    }
+    if (best === Infinity) return null;
+    const wide = s => (s.street ? s.w : 0), pts = [];
+    if (direct) pts.push({ x: direct[0].x, z: direct[0].z, w: 0 }, { x: direct[1].x, z: direct[1].z, w: wide(direct[1].s) });
+    else {
+      let n = last[0]; pts.push({ x: last[1].x, z: last[1].z, w: wide(last[1].s) });
+      for (; ;) { if (n.from) { pts.push({ x: n.x, z: n.z, w: wide(n.by) }); n = n.from; } else { pts.push({ x: n.x, z: n.z, w: wide(n.by.s) }, { x: n.by.x, z: n.by.z, w: 0 }); break; } }
+      pts.reverse();
+    }
+    let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    return { pts, len, seen };
+  };
+  // Checkpoints of a race: n places along the streets, each seen from the one before (o.see), min..max metres of street apart.
+  // o: { n, min, max, car, see(x, z, x2, z2), ok(x, z), score(x, z) (higher = first; left out: at random), rnd, apart }
+  N.course = function (x, z, o) {
+    const rnd = o.rnd || Math.random, kind = o.car ? 'car' : 'foot', apart = o.apart || 45, clock = root.performance || Date, stop = clock.now() + (o.ms || 9); let tries = 0, long = [];
+    const next = (from, spot, min, cps) => {   // every place you reach from here over the streets
+      const out = [], put = (s, d, g) => {
+        if (g < min || g > o.max || s.br || (o.car && !s.street)) return;
+        const px = s.x1 + s.ux * d, pz = s.z1 + s.uz * d, air = Math.hypot(px - from.x, pz - from.z);
+        if (air < min * 0.75 || air < g * 0.8 || Math.hypot(px - x, pz - z) < 30 * Math.min(cps.length, 2)) return;
+        for (const c of cps) if (Math.hypot(c.x - px, c.z - pz) < apart) return;
+        out.push({ x: px, z: pz, s, d, g });
+      };
+      const walk = (s, d0, g0, d1) => { const L = Math.abs(d1 - d0), q = d1 > d0 ? 1 : -1; for (let v = 4; v < L; v += 8) put(s, d0 + q * v, g0 + v); };
+      run++; heap.length = 0;
+      sides(spot.s, spot.d, null, (n, d) => { touch(n); if (d < n.g) { n.g = n.f = d; push(n); } walk(spot.s, spot.d, 0, along(spot.s, n.x, n.z)); });
+      while (heap.length) {
+        const [f, n] = pop(); if (n.done || f > n.g + 1e-6) continue; if (f > o.max) break; n.done = true;
+        for (const s of n.on) { if (!s[kind]) continue; const at = along(s, n.x, n.z); sides(s, at, n, (m, d) => { touch(m); walk(s, at, n.g, along(s, m.x, m.z)); if (!m.done && n.g + d < m.g) { m.g = m.f = n.g + d; push(m); } }); }
+      }
+      const pv = cps.length > 1 ? cps[cps.length - 2] : { x, z }, bend = c => cps.length && Math.abs((c.x - from.x) * (from.z - pv.z) - (c.z - from.z) * (from.x - pv.x)) > 0.5 * Math.hypot(c.x - from.x, c.z - from.z) * Math.hypot(from.x - pv.x, from.z - pv.z);   // round a corner is more fun than straight on
+      for (const c of out) c.k = o.score ? o.score(c.x, c.z) : rnd() + (bend(c) ? 0.4 : 0) + (c.s.cuts.some(q => q.n.on.length > 2 && Math.abs(q.d - c.d) < 9) ? 0.6 : 0);   // rather at a crossing: from there you see down more streets
+      return out.sort((a, b) => b.k - a.k);
+    };
+    const go = (from, spot, min, cps) => {
+      if (cps.length > long.length) long = cps.slice(); if (cps.length >= o.n) return true;
+      let looked = 0;
+      for (const c of next(from, spot, min, cps)) {
+        if (tries > 160 || looked > 7 || clock.now() > stop) return false;
+        if (!o.ok(c.x, c.z) || !o.see(from.x, from.z, c.x, c.z)) continue;
+        looked++; tries++; if (go(c, c, min, cps.concat([c]))) return true;
+      }
+      return false;
+    };
+    // from where you stand; from a yard or a back alley, where no street is in sight: from the street next to it
+    const spots = N.near(x, z, o.car ? 90 : 40, o.car, 3, o.car);
+    for (const own of [true, false]) { if (!own && long.length > 1) break; for (const spot of spots) for (const min of [o.min, o.min * 0.6]) { tries = 0; if (go(own ? { x, z } : { x: spot.x, z: spot.z }, spot, min, [])) return long; } }
+    return long;
+  };
+  return N;
+}
+// The line you follow, from a found way: on foot it runs along the pavement on your side of the street, a car keeps the street.
+// o: { from: {x, z}, foot, clear(x, z) }. -> [{x, z}, ...] without the small zigzags.
+function wayLine(pts, o) {
+  const P = [pts[0]];
+  for (let i = 1; i < pts.length; i++) { const a = P[P.length - 1], b = pts[i]; if (Math.hypot(b.x - a.x, b.z - a.z) > 0.6) P.push(b); else if (i === pts.length - 1 && P.length > 1) P[P.length - 1] = { x: b.x, z: b.z, w: a.w }; }
+  // straight stretches: only their ends
+  for (let i = P.length - 2; i > 0; i--) { const a = P[i - 1], b = P[i], c = P[i + 1], L = Math.hypot(c.x - a.x, c.z - a.z) || 1; if (b.w === c.w && Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / L < 0.7 && (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z) > 0) P.splice(i, 1); }
+  if (!o.foot || P.length < 2) return P.map(p => ({ x: p.x, z: p.z }));
+  let side = 1;
+  for (let i = 1; i < P.length; i++) if (P[i].w && Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z) > 3) { side = (P[i].x - P[i - 1].x) * (o.from.z - P[i - 1].z) - (P[i].z - P[i - 1].z) * (o.from.x - P[i - 1].x) < 0 ? -1 : 1; break; }
+  const out = [], off = p => (p.w ? p.w / 2 + 1.2 : 0) * side;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i], a = P[i - 1], c = P[i + 1], v = (q, r) => { const L = Math.hypot(r.x - q.x, r.z - q.z) || 1; return [-(r.z - q.z) / L, (r.x - q.x) / L]; };
+    let dx, dz;
+    if (!a || !c) { const n = a ? v(a, p) : v(p, c), k = off(a ? p : c); dx = n[0] * k; dz = n[1] * k; }
+    else {
+      const n = v(a, p), m = v(p, c), k = off(p), l = off(c), det = n[0] * m[1] - n[1] * m[0];
+      if (Math.abs(det) > 0.25) { dx = (k * m[1] - l * n[1]) / det; dz = (l * n[0] - k * m[0]) / det; } else { dx = (n[0] * k + m[0] * l) / 2; dz = (n[1] * k + m[1] * l) / 2; }
+      const L = Math.hypot(dx, dz), top = Math.max(Math.abs(k), Math.abs(l)) * 1.6; if (L > top) { dx *= top / L; dz *= top / L; }
+    }
+    let q = null; for (const k of [1, 0.75, 0.5, 0]) { q = { x: p.x + dx * k, z: p.z + dz * k }; if (!k || !o.clear || o.clear(q.x, q.z)) break; }
+    const b = out[out.length - 1]; if (!b || Math.hypot(q.x - b.x, q.z - b.z) > 1) out.push(q);
+  }
+  for (let i = out.length - 2; i > 0; i--) { const a = out[i - 1], b = out[i], c = out[i + 1]; if ((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z) < 0 && Math.min(Math.hypot(b.x - a.x, b.z - a.z), Math.hypot(c.x - b.x, c.z - b.z)) < 9) out.splice(i, 1); }   // no there-and-back spikes
+  return out;
+}
+
+root.CFTStreets = { plan, planSteps, minus, inside, area, net, wayLine };
 })(typeof window !== 'undefined' ? window : globalThis);

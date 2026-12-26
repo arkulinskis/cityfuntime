@@ -17,7 +17,7 @@
 
    const M = CFTMoves.attach(G, api)   by cft-game.js after G.wild (G.moves = M). api: {bump}
    M.think(m, d, dt) -> true when it just started an attack · M.run(m, dt) (each frame while m.mv) · M.pose(m, dt) after the
-   model was animated · M.cancel(m) · M.poise(m, w) -> true = this hit does not interrupt · M.crowded(m) / M.orbit(m, d, dt)
+   model was animated · M.cancel(m) · M.poise(m, w, fin) -> true = this hit does not interrupt · M.crowded(m) / M.orbit(m, d, dt)
    M.tick(dt) (bombs, waves, puddles) · M.speedMul() (goo, webs) · M.force(m, id) (tests) · M.sample() (shader warm-up)
    Counters: teledodges (you were in a shape and it missed you). Tests: tools/live/movestest.js (game_test.py --moves). */
 (function () {
@@ -96,7 +96,8 @@ function attach(G, api) {
     for (let b = 0; b <= N; b++) for (let c = 0; c <= N; c++, i++) {
       const u = lane ? (c / N * 2 - 1) * q.w / 2 : (c / N * 2 - 1) * q.r, v = lane ? b / N * q.len : (b / N * 2 - 1) * q.r;
       const x = q.x + rx * u + fx * v, z = q.z + rz * u + fz * v;
-      pos[i * 3] = x; pos[i * 3 + 1] = (q.y != null ? q.y : W.groundAt(x, z) + 0.2) + 0.07; pos[i * 3 + 2] = z;
+      pos[i * 3] = x; pos[i * 3 + 1] = (q.y != null ? q.y : W.groundAt(x, z) + 0.2) + 0.07 + Math.min(0.4, Math.max(0, q.r - 8) * 0.012);   // a big ring spans dips between its points: a little higher
+      pos[i * 3 + 2] = z;
       loc[i * 2] = u; loc[i * 2 + 1] = v;
     }
     A.position.needsUpdate = true; A.loc.needsUpdate = true;
@@ -136,6 +137,7 @@ function attach(G, api) {
       if (m.prop) { F.hurt(6, null); const dx = p.x - (o.from || m).x, dz = p.z - (o.from || m).z, dl = Math.hypot(dx, dz) || 1; W.player.vel.x += dx / dl * 9; W.player.vel.z += dz / dl * 9; W.player.vy = 8; W.player.grounded = false; return 'hit'; }   // junk out of the hurricane (cft-camp.js)
       if (M.mercy > G.rt.t) return 'mercy';   // just hit: a crowd can't chain you
       const r = F.takeHit(m, { mul: o.mul, steal: o.steal, far: true });
+      if (m.mega && r === 'parry') m.parried = true;   // a MEGA: its heart pops out (cft-camp.js megaTick)
       if (r === 'hit' || r === 'break') {
         M.mercy = G.rt.t + 0.7;
         const f = o.from || m, dx = p.x - f.x, dz = p.z - f.z, dl = Math.hypot(dx, dz) || 1, k = o.push || 0;
@@ -217,6 +219,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ who attacks, and with what
   const big = m => !!(m.def.boss || m.guard || m.def.rare || m.champ || m.captain || T.heavy.includes(m.kind));
   const angry = m => big(m) && m.hp < m.mhp * 0.5;
+  const elite = M.elite = m => !!(m.def.boss || m.guard || m.def.rare || m.champ || m.captain);   // not the heavy ordinary kinds
   const busy = m => !!m.mv || m.wind > 0;
   function tokens(m) {
     const p = P();
@@ -254,8 +257,10 @@ function attach(G, api) {
     return true;
   };
   M.force = function (m, id) { M.cancel(m); m.stun = 0; m.recover = 0; m.wind = 0; begin(m, id); return m.mv; };
-  function begin(m, id) {
-    const K = L[id];
+  // a MEGA figment's move (cft-camp.js): K = a row of D.MOVES.mega. m.mega(e) stands in for the walls it would walk through.
+  M.start = (m, K) => { begin(m, K.id, K); return m.mv; };
+  function begin(m, id, K) {
+    K = K || L[id];
     if (K.lamp != null) m.obj.userData.lamp = K.lamp;   // the Stoplight Cyclops says it with its eyes
     m.lastMv = id;
     m.mv = { id, K, B: TYPES[K.t], phase: 'tell', t: 0, T: K.tell * (angry(m) ? 0.8 : 1) * (m.champ ? 0.92 : 1), n: (K.n || 1) + (angry(m) && K.n ? 1 : 0), q: [], y: 0, x0: m.x, z0: m.z };
@@ -265,14 +270,14 @@ function attach(G, api) {
     if (tipT < 5 && (!M._tipHue || !M._tipHue[K.hue || 'hit'])) {   // the first of each colour: what it means
       M._tipHue = M._tipHue || {}; M._tipHue[K.hue || 'hit'] = 1; tipT++;
       const s = G.save.fun || (G.save.fun = {}); s.hues = s.hues || {};
-      if (!s.hues[K.hue || 'hit']) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.' }[K.hue || 'hit']); }
+      if (!s.hues[K.hue || 'hit'] && U.words.first('hue:' + (K.hue || 'hit'))) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.' }[K.hue || 'hit']); }
     }
   }
   // the sign over its head: ❗, or what to do
   function sign(m, K) {
-    unsign(m);
+    unsign(m); if (m.mega) return;   // it shouts instead (cft-camp.js)
     const c = { jump: ['⤴ JUMP', '#1687c9'], roll: ['⤵ ROLL', '#7a35d6'], dash: ['⇥ DASH OUT', '#d9620e'], still: ['✋ FREEZE', '#b98600'] }[K.hue] || ['!', '#ff3b30'], s = m.obj.userData.size || 1;
-    m.mvTag = W.label(c[0], { bg: c[1], fg: '#ffffff', size: 54, height: K.hue ? 0.6 : 0.75, border: '#1f1a3d', depthTest: false });
+    m.mvTag = W.label(c[0], { bg: c[1], fg: '#ffffff', size: 54, height: K.hue ? 0.6 : 0.75, border: '#1f1a3d', depthTest: false, sign: true });
     m.mvTag.position.y = ((m.obj.userData.h || 1.6) + 0.9) / s; m.obj.add(m.mvTag);
   }
   function unsign(m) { if (!m.mvTag) return; m.obj.remove(m.mvTag); if (m.mvTag.material.map) m.mvTag.material.map.dispose(); m.mvTag.material.dispose(); m.mvTag = null; }
@@ -286,14 +291,21 @@ function attach(G, api) {
     clear(m, v); m.mv = null; m.hidden = false; m.obj.visible = true;
     if (!m.def.fly) m.obj.position.y = gy(m.x, m.z);
     if (m.plate) m.plate.visible = true;
-    m.mcd = rnd(T.rest[0], T.rest[1]);
+    m.mcd = rnd(T.rest[0], T.rest[1]) * (m.champ ? T.breath : 1);
   };
-  // does this hit leave the attack going? Big figments shrug off ordinary bonks; nobody is knocked out of the air
-  M.poise = function (m, w) {
-    const v = m.mv;
-    if (!v) return false;
-    if (v.phase === 'act' && (v.y > 0.5 || v.K.t === 'burrow')) return true;
-    return big(m) && !(/COUNTER/.test(w.word || '') || (w.stun || 0) >= 1.5);
+  // does this hit leave the attack going? Big figments shrug off ordinary bonks; nobody is knocked out of the air. Champions,
+  // guardians and other elites also finish their plain wind-up through them (2026-12-25), and between attacks a light bonk
+  // makes them flinch only once every T.grit seconds, so mashing can't keep them from ever starting one. What still stops
+  // any of them: a counter, a finisher (fin), a stunning hit, water, lightning, ice.
+  M.poise = function (m, w, fin) {
+    const v = m.mv, now = G.rt.t;
+    if (v && v.phase === 'act' && (v.y > 0.5 || v.K.t === 'burrow')) return true;
+    if (fin || /COUNTER/.test(w.word || '') || (w.stun || 0) >= 1.5 || /^(water|volt|ice)$/.test(w.type || '')) return false;
+    if (v) return big(m);
+    if (!elite(m)) return false;
+    if (m.wind > 0 || m.gritT > now) return true;
+    m.gritT = now + 0.5 + (w.stun || 0) + T.grit;
+    return false;
   };
   function finish(m, rest) {
     const v = m.mv;
@@ -303,7 +315,7 @@ function attach(G, api) {
       v.B.tell(m, v); return;
     }
     M.cancel(m);
-    m.recover = rest > 0 ? 0 : v.K.rest || 1;
+    m.recover = rest > 0 ? 0 : (v.K.rest || 1) * (m.champ ? T.breath : 1);
     if (rest > 0) m.stun = Math.max(m.stun, rest);
   }
   M.run = function (m, dt) {
@@ -353,7 +365,7 @@ function attach(G, api) {
       go(m, v) { v.yaw = v.q[0].yaw; m.obj.rotation.y = v.yaw; sfx('whoosh'); },
       act(m, v, dt) {
         const f = fwd(v.yaw), sp = v.K.speed, e = { x: m.x + f.x * sp * dt, z: m.z + f.z * sp * dt }, x = e.x, z = e.z, p = P(), q = v.q[0];
-        if (!m.def.fly) W.collide(e, m.r * 0.8);
+        if (m.mega) m.mega(e); else if (!m.def.fly) W.collide(e, m.r * 0.8);
         const lost = Math.hypot(e.x - x, e.z - z);
         m.x = e.x; m.z = e.z; put(m); m.obj.rotation.y = v.yaw;
         if (q) q.a = Math.max(0, 1 - v.t * sp / v.K.len);
@@ -383,7 +395,7 @@ function attach(G, api) {
         v.vy = (y - v.y) / Math.max(dt, 0.001); v.y = Math.max(0, y); v.fall = true; put(m);
         q.k = k;
         if (k < 1) return 1;
-        v.y = 0; m.x = q.x; m.z = q.z; const e = { x: m.x, z: m.z }; if (!m.def.fly) W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m);
+        v.y = 0; m.x = q.x; m.z = q.z; const e = { x: m.x, z: m.z }; if (!m.def.fly && !m.mega) W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m);
         W.burst(m.x, gy(m.x, m.z) + 0.3, m.z, '💨', LOW ? 4 : 8, { spread: K.r * 1.5, up: 1.5, size: 0.7, life: 0.5 }); W.shake(clamp(0.45 - Math.hypot(m.x - P().x, m.z - P().z) * 0.03, 0, 0.4)); sfx('thump');
         strikeTeles(m, v.q, O(K));
         if (m.mv === v && K.wave) wave(m, K, m.x, m.z, K.wave);
@@ -463,11 +475,11 @@ function attach(G, api) {
       go(m, v) { m.hidden = true; m.obj.visible = false; v.q.push(tele({ shape: 'circle', x: m.x, z: m.z, r: v.K.r + m.r })); W.burst(m.x, m.obj.position.y + 0.2, m.z, '🕳️', 3, { spread: 1, up: 1 }); sfx('thump'); },
       act(m, v, dt) {
         const K = v.K, q = v.q[0], p = P(), k = Math.min(1, v.t / K.secs);
-        if (k < 0.68) { const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, K.speed * dt); m.x += dx / d * s; m.z += dz / d * s; put(m); q.x = m.x; q.z = m.z; lay(q); if (Math.random() < dt * 12) W.burst(m.x, gy(m.x, m.z) + 0.1, m.z, '🟤', 1, { spread: 1, up: 2, size: 0.35, life: 0.4 }); }
+        if (k < 0.68) { const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, K.speed * dt); m.x += dx / d * s; m.z += dz / d * s; put(m); q.x = m.x; q.z = m.z; lay(q); if (Math.random() < dt * 12) W.burst(m.x, gy(m.x, m.z) + 0.1, m.z, '🟤', 1, m.mega ? { spread: 4, up: 6, size: 1.2, life: 0.7 } : { spread: 1, up: 2, size: 0.35, life: 0.4 }); }
         else if (!v.stop) { v.stop = true; if (G.sfx.tick) G.sfx.tick(); }
         q.k = k; if (inside(q, p.x, p.z)) q.near = true;
         if (k < 1) return 0;
-        const e = { x: m.x, z: m.z }; W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m);
+        const e = { x: m.x, z: m.z }; if (!m.mega) W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m);
         m.hidden = false; m.obj.visible = true; W.burst(m.x, m.obj.position.y + 0.5, m.z, '🪨', LOW ? 4 : 9, { spread: 3, up: 6, size: 0.5 }); W.shake(0.35); sfx('boom');
         strikeTeles(m, v.q, O(K));
         return -1;
@@ -573,7 +585,7 @@ function attach(G, api) {
   M.types = Object.keys(TYPES);
 
   // something is about to hit you (cft-world: S + Space hops backwards; cft-ui)
-  W.threat = () => { const p = P(); return F.monsters.some(m => busy(m) && Math.hypot(m.x - p.x, m.z - p.z) < 14) || M.bombs.length > 0 || M.waves.length > 0; };
+  W.threat = () => { const p = P(); return F.monsters.some(m => busy(m) && Math.hypot(m.x - p.x, m.z - p.z) < 14) || M.bombs.length > 0 || M.waves.length > 0 || !!(G.camp && (G.camp.megas || []).some(m => (m.mv || m.state === 'stomp') && Math.hypot(m.x - p.x, m.z - p.z) < 34)); };
 
   // one of each for the shader warm-up behind the loading screen
   let sampleQ = null;
@@ -584,6 +596,12 @@ function attach(G, api) {
     for (const q of M.teles.slice()) drop(q);
     rootT = slowT = 0;
   };
+  M.clearOf = function (m) {   // everything of this one stops: its attack, its waves, what it threw
+    if (m.mv) M.cancel(m);
+    for (let i = M.waves.length - 1; i >= 0; i--) if (M.waves[i].m === m) { drop(M.waves[i].q); M.waves.splice(i, 1); }
+    for (let i = M.bombs.length - 1; i >= 0; i--) if (M.bombs[i].m === m) { const b = M.bombs[i]; W.scene.remove(b.sp); b.sp.material.dispose(); drop(b.q); M.bombs.splice(i, 1); }
+  };
+  M.kit = { tele, drop, lay, land, dodged };   // cft-camp.js draws a MEGA's stomp, boulder and fire with it
   M.throwAt = (from, K, x, z) => bomb(from, K, x, z, 0);   // the hurricane throws things (cft-camp.js); from.prop = true
   M.test = { tele, drop, land, wave, bomb, puddle, tokens, big };
   M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); WALL_G.dispose(); WALL_M.dispose(); for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };

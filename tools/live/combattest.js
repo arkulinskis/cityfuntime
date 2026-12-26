@@ -54,7 +54,7 @@ window.__cmbOut = []; window.__cmbDone = false;
     const near = F.monsterLevel(home.x + 5, home.z), far = F.monsterLevel(home.x + 2000, home.z);
     ok(far > near, 'monsters get tougher the further you roam: level ' + near + ' at home, ' + far + ' two km out (you are ' + G.level() + ')');
     const nm = F.spawnMonster('bin', pp.x + 6, pp.z, { event: 30, lvl: 5 }), ch = F.spawnMonster('bin', pp.x + 6, pp.z + 2, { event: 30, lvl: 5, champ: true });
-    ok(Math.abs(ch.mhp - nm.mhp * 2.5) < 0.01 && ch.atk > nm.atk, 'a champion has 2.5x the health and hits harder');
+    ok(Math.abs(ch.mhp - nm.mhp * D.TUNE.monsters.champHp) < 0.01 && ch.atk > nm.atk, 'a champion has ' + D.TUNE.monsters.champHp + 'x the health and hits harder');
     nm.t = ch.t = 99; sim(2);
 
     // ---------- health, armour, healing
@@ -70,6 +70,17 @@ window.__cmbOut = []; window.__cmbDone = false;
     const h1 = F.hp(); F.quaff();
     ok(F.hp() >= h1 + 39 && !s.bag.tea, 'Q drinks a calm tea: +' + Math.round(F.hp() - h1));
     s.fun.hp = F.maxHp();
+    { // energy (toxic round 3): it comes back by itself up to 60%, the drink on Q works for it too
+      const q = W.randomWalkSpot(pp.x, pp.z, 5, 200, (x, z, sg) => sg.car && sg.w >= 7), E = D.TUNE.energy, full = G.maxEnergy(); if (q) W.teleport(q.x, q.z, q.yaw); sim(5);
+      s.energy = 0; G.rt.restT = 0; sim(2); const tired = W.noRun; sim(Math.round((E.wait + E.secs) * 30) + 10);
+      ok(tired && !W.noRun && s.energy > full * (E.upTo - 0.05) && s.energy <= full * E.upTo + 0.5, 'out of energy: ' + (E.wait + E.secs) + ' s of rest bring it back to ' + Math.round(s.energy) + ' of ' + full + ', food gives the rest');
+      s.bag.energybar = 1; const e0 = s.energy; ok(F.quaff() && s.energy > e0 + 20 && !s.bag.energybar, 'Q with full health but low energy: +' + Math.round(s.energy - e0) + ' energy');
+      s.energy = full; s.bag.tea = 1; ok(!F.quaff() && s.bag.tea === 1, 'Q with everything full keeps the drink'); delete s.bag.tea; }
+    { // what things pay (D.TUNE.pay): the offer = what you get, and the same thing smashed again pays less
+      const L = G.level(), r1 = D.calc.pay({ money: 20, xp: 30 }, 1), r9 = D.calc.pay({ money: 20, xp: 30 }, 9), big = D.calc.pay({ money: 60, xp: 80 }, 1);
+      ok(r1.money === 100 && Math.round(r1.xp * D.TUNE.player.xpGain) === 100 && r9.money > r1.money && big.money > r1.money && big.xp > r1.xp, 'the first mission pays $' + r1.money + ' and ' + Math.round(r1.xp * D.TUNE.player.xpGain) + ' XP, more at a higher level, a bigger one still more');
+      ok(window.CFTGame.payOf(s, { money: 20, xp: 30 }).money === G.payOf({ money: 20, xp: 30 }).money, 'the Quests page and the game agree on it at level ' + L);
+      const w = [1, 2, 3, 4].map(() => F.worth('test')); ok(w[0] === 1 && w[3] < 0.2 && F.worth('test2') === 1, 'the same thing again pays ' + w.map(k => Math.round(k * 100) + '%').join(', ') + '; something else pays in full'); }
 
     // ---------- monsters hit you; the foe bar
     T.calm = true;
@@ -92,6 +103,16 @@ window.__cmbOut = []; window.__cmbDone = false;
     // ---------- metro guardians
     const metro = W.places.filter(q => q.kind === 'metro' && !q.virtual && !F.metroOpen(q)).sort((a, b) => Math.hypot(a.pin.x - pp.x, a.pin.z - pp.z) - Math.hypot(b.pin.x - pp.x, b.pin.z - pp.z))[0];
     ok(!!metro, 'a metro entrance nearby: ' + (metro && metro.name));
+    if (metro) {   // one entrance per station, the prompt at its stairs and nowhere else (toxic round 4)
+      const q0 = W.nearestWalk(metro.pin.x + 20, metro.pin.z, 60); W.teleport(q0 ? q0.x : metro.pin.x + 6, q0 ? q0.z : metro.pin.z); for (let i = 0; i < 60 && !metro.spot; i++) { await sleep(200); W.settleMetros(); } { const q1 = W.nearestWalk(metro.pin.x, metro.pin.z, 60) || metro.pin; if (Math.hypot(q1.x - pp.x, q1.z - pp.z) > 60) W.teleport(q1.x, q1.z); }   // it settles at its main exit, maybe streets away
+      const c = metro.pin, E = () => { const k = G.peek(); return k && /🚇/.test(k.t); }; sim(40); let far = 0;
+      ok(!!metro.spot && W.clearAt(c.x, c.z, 0.4) && !W.onStreet(c.x, c.z) && W.roofAt(c.x, c.z) == null, 'its stairs stand on free ground beside the street');
+      ok(W.places.filter(q => q.kind === 'metro' && q !== metro && W.sameMetro({ name: q.name, x: q.pin.x, z: q.pin.z }, { name: metro.name, x: c.x, z: c.z })).length === 0, 'one entrance per station');
+      for (let i = 0; i < 12 && !W.signs().get(metro.id); i++) { sim(20); await sleep(30); }
+      const sg = W.signs().get(metro.id); ok(!!sg && Math.hypot(sg.obj.position.x - c.x, sg.obj.position.z - c.z) < 3, 'the model is at the spot where E works' + (sg ? '' : ' ' + JSON.stringify({ gone: metro.gone, id: metro.id, same: metro.st && metro.st.pl === metro, info: !!W.signInfo(metro), n: W.signs().size, d: Math.round(Math.hypot(c.x - pp.x, c.z - pp.z)) })));
+      W.teleport(c.x, c.z); const here = E(); W.player.pos.y += 7; const roof = E(); for (let x = -16; x <= 16; x += 2) for (let z = -16; z <= 16; z += 2) { W.player.pos.set(c.x + x, W.surfaceAt(c.x + x, c.z + z), c.z + z); if (E()) far = Math.max(far, Math.hypot(x, z)); }
+      ok(here && !roof && far < 3.5, 'E answers at the top of the stairs (up to ' + far.toFixed(1) + ' m), not from a roof');
+    }
     let station = null;
     if (metro) {
       W.teleport(metro.pin.x + 45, metro.pin.z); sim(10);
@@ -112,6 +133,8 @@ window.__cmbOut = []; window.__cmbDone = false;
         const pk2 = stairs();
         ok(!!pk2 && /Ride the metro/.test(pk2.t), 'now the stairs say: "' + (pk2 && pk2.t) + '"');
         station = metro;
+        sim(40); const rides = G.rides(metro);
+        ok(rides.length >= 1 && !rides.some(m => m.id === metro.id), 'the first freed station opened a neighbour to ride to: ' + rides.map(m => m.name).join(', '));
       }
     }
 
@@ -119,12 +142,17 @@ window.__cmbOut = []; window.__cmbDone = false;
     clear();
     if (station) { const q = W.randomWalkSpot(station.pin.x, station.pin.z, 60, 120) || { x: station.pin.x + 80, z: station.pin.z }; W.teleport(q.x, q.z); sim(5); }
     s.money = 200; s.fun.wallet = null;
+    // the first one ever is on the house
+    s.counters.deaths = 0; s.fun.hp = 1; { const at = { x: pp.x, z: pp.z }; F.hurt(999); for (let i = 0; i < 300 && F.dying; i++) await sleep(100); await drain(); ok(s.money === 200 && !s.fun.wallet, 'the very first blackout costs no money'); W.teleport(at.x, at.z); sim(5); }
     const fell = { x: pp.x, z: pp.z }, deaths = c('deaths');
-    s.fun.hp = 1; F.hurt(999);
+    clear(); for (let i = 0; i < 3; i++) F.spawnMonster('slime', pp.x + 4 + i, pp.z + 2);
+    G.hero.swag(200); for (let i = 0; i < 12; i++) G.chaos.add('bigKill'); const xp0 = s.xp, pts0 = G.chaos.mayhem().pts, main0 = G.hero.mainOn();
+    const foe0 = F.monsters[0]; s.fun.hp = 1; F.hurt(999); if (foe0) F.hitMonster(foe0, { dmg: 999, word: 'X' }, { x: 0, z: 1 });
     for (let i = 0; i < 300 && F.dying; i++) await sleep(100);
     await drain();
     const st = station ? G.xz(s.metro.find(m => Math.hypot(G.xz(m).x - station.pin.x, G.xz(m).z - station.pin.z) < 90)) : home;
-    ok(c('deaths') === deaths + 1 && !F.dying && F.hp() === F.maxHp(), 'blacked out, came to with full health');
+    ok(c('deaths') === deaths + 1 && !F.dying && Math.abs(F.hp() / F.maxHp() - D.TUNE.blackout.hp) < 0.12, 'blacked out, came to with half your health (' + Math.round(F.hp()) + '/' + F.maxHp() + ')');
+    ok(main0 && pts0 > 0 && !G.hero.mainOn() && G.chaos.mayhem().pts === 0 && s.xp === xp0 && s.money === 180, 'and it pays nothing: main character mode and the mayhem (' + pts0 + ') are gone, no XP, no money');
     const hs = G.homeSpot(), atHome = Math.hypot(hs.x - fell.x, hs.z - fell.z) <= Math.hypot(st.x - fell.x, st.z - fell.z), due = atHome ? hs : st;   // the station or home, whichever is nearer to where you fell (the spot is random)
     ok(Math.hypot(pp.x - due.x, pp.z - due.z) < 60, 'came to at ' + (atHome ? 'home, nearer than the freed station' : 'the nearest freed station') + ' (' + Math.round(Math.hypot(pp.x - due.x, pp.z - due.z)) + ' m away)');
     ok(s.fun.wallet && s.fun.wallet.amount === 20, 'the wallet (10% of $200: $20) stays where you fell');
@@ -132,6 +160,7 @@ window.__cmbOut = []; window.__cmbDone = false;
     const look0 = W.randomWalkSpot(fell.x, fell.z, 12, 30) || { x: fell.x + 15, z: fell.z }; W.teleport(look0.x, look0.z); sim(40);
     const wp = G.rt.pickups.find(k => k.type === 'wallet' && !k.dead);
     ok(!!wp, 'it shows up on the street when you come back (👛 on the map)');
+    { const g = F.monsters.filter(m => m.walletFoe); ok(g.length >= 2 && g.every(m => m.leash <= D.TUNE.blackout.leash && Math.hypot(m.x - fell.x, m.z - fell.z) < 30), 'the figments that beat you stand round it, on a leash (' + g.length + ')'); clear(); }
     if (wp) { W.teleport(wp.x, wp.z); sim(4); ok(s.money >= m1 + 20 && !s.fun.wallet, 'picked it up: $20 back'); }
 
     // ---------- gear you can see

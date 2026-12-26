@@ -200,7 +200,7 @@ window.__funOut = []; window.__funDone = false;
     // ---------- pranks, the chase, the ban
     const shop = made.filter(p => D.KINDS[p.kind].sells.length).sort((a, b) => Math.hypot(a.pin.x - pp.x, a.pin.z - pp.z) - Math.hypot(b.pin.x - pp.x, b.pin.z - pp.z))[0];
     await drain(); G.rt.busy = false;
-    go(shop.pin.x, shop.pin.z); sim(2);
+    go(G.frontOf(shop).x, G.frontOf(shop).z); sim(2);
     const sp0 = G.peek();
     ok(!!sp0 && sp0.t.includes(shop.name), 'a made-up shop opens like any shop: ' + (sp0 && sp0.t));
     G.interact(); await sleep(200);
@@ -225,7 +225,7 @@ window.__funOut = []; window.__funDone = false;
       for (let i = 0; i < 80 && F.chasers.length; i++) { W.teleport(ch.x + 70, ch.z); sim(10); }
       ok(!F.chasers.length && c('escapes') === 1 && c('caught') === 0, 'you got away (they are slower than your walk)');
       ok(s.fun.grudges[shop.id] > s.day, 'the shop has banned you for two days');
-      go(shop.pin.x, shop.pin.z); sim(2);
+      go(G.frontOf(shop).x, G.frontOf(shop).z); sim(2);
       const g1 = G.peek();
       ok(!!g1 && /banned/.test(g1.t), 'back at the shop: ' + (g1 && g1.t));
       G.interact(); await drain(/sorry/);

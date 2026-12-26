@@ -47,7 +47,7 @@ function attach(G, api) {
     return s.stunt;
   }
   st();
-  const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.toast(text); G.dirty(); };
+  const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.tip(text, () => { delete a.tips[k]; }); G.dirty(); };
   const counter = k => G.save.counters[k] || 0;
 
   // ------------------------------------------------------------------ looks (shared textures and materials)
@@ -399,26 +399,46 @@ function attach(G, api) {
     if (pts > s.best.pts) s.best = { pts, name };
     if (info.t > s.bestAir) s.bestAir = Math.round(info.t * 10) / 10;
     const sub = info.t.toFixed(1) + ' s air · ' + Math.round(info.h) + ' m high · ' + pts.toLocaleString() + ' pts' + (mul > 1 ? ' · streak x' + mul : '');
-    award(pts, names[0] + (names.length > 1 ? ' +' + (names.length - 1) : '') + '!', sub);   // short on purpose: you are driving
+    award(pts, names[0] + (names.length > 1 ? ' +' + (names.length - 1) : '') + '!', sub, false, 'jump ' + [...kinds].sort().join());   // short on purpose: you are driving
     if (pts >= 2500) { U.confetti(); if (G.sfx) G.sfx.level(); }
     else if (G.sfx) G.sfx.coin();
   };
-  function award(pts, title, sub, quietly) {
-    const cash = Math.round(Math.min(T.cashCap, pts / T.ptsPerCoin) * (1 + G.level() * 0.05));
+  // kind: the same stunt again within a minute pays less (cft-fun F.worth); the points and the words don't change
+  function award(pts, title, sub, quietly, kind) {
+    const k = G.fun && G.fun.worth ? G.fun.worth('car ' + kind) : 1, cash = Math.round(Math.min(T.cashCap, pts / T.ptsPerCoin) * (1 + G.level() * 0.05) * k);
     if (cash > 0) G.addMoney(cash, 'car stunt');
-    G.addXp(Math.round(pts / T.ptsPerXp), 'explore');
-    if (G.chaos) G.chaos.add('stunt', Math.max(0.5, pts / 800));
-    if (!quietly && title) word(title, pts >= 2500 ? 'violet' : pts >= 1000 ? 'pink' : 'gold', sub, pts >= 1500);
+    G.addXp(pts / T.ptsPerXp * k, 'explore');
+    if (G.chaos) G.chaos.add('stunt', Math.max(0.5, pts / 800), k * (G.fun && G.fun.worth ? G.fun.worth('car stunt') : 1));   // the mayhem pays for the first few, whatever the trick
+    if (!quietly && title && !lost()) word(title, pts >= 2500 ? 'violet' : pts >= 1000 ? 'pink' : 'gold', sub, pts >= 1500);
     G.dirty();
   }
 
   // ------------------------------------------------------------------ on the road: drifts, loops, close calls (one streak with the jumps)
   const strMul = () => 1 + 0.25 * Math.min(4, streak);
-  function feat(pts, txt, color, size, sub) {
+  // praise is for keeping your speed: lost more than half of it within D.TUNE.drive.praise seconds (a wall, a full stop) = no praise,
+  // and what was just said is taken back
+  const DR = D.TUNE.drive, vs = []; let said = null;
+  const lost = () => { let top = 0; for (const q of vs) if (t - q[0] <= DR.praise) top = Math.max(top, q[1]); return top > 8 && Math.abs(W.player.speed) < top / 2; };
+  function speedTick() {
+    vs.push([t, Math.abs(W.player.speed)]); while (vs.length && t - vs[0][0] > DR.praise) vs.shift();
+    if (said && t - said.t > DR.praise) said = null;
+    if (said && lost()) { if (said.f) said.f.t = said.f.life; streak = 0; said = null; }
+  }
+  W.onCarCrash = function (v, x, y, z, nx, nz, k) {   // nose-on into a wall (cft-world.js carCrash)
+    if (said) { if (said.f) said.f.t = said.f.life; said = null; }
+    streak = 0; vs.push([t, v]);
+    G.rt.hitstop = Math.max(G.rt.hitstop || 0, DR.crashStop);
+    if (G.sfx && G.sfx.bump) G.sfx.bump(k);
+    for (let i = 0; i < (LOW ? 14 : 30); i++) { const s = (Math.random() - 0.5) * 18, o = 1 + Math.random() * 5; spark(x + nz * s * 0.1, y + 0.8 + Math.random() * 0.9, z - nx * s * 0.1, nx * o + nz * s, 3 + Math.random() * 6, nz * o - nx * s, Math.random() < 0.5 ? '#ffd23f' : '#ff8a1f', 0.45 + Math.random() * 0.3); }
+    W.burst(x, y + 1.7, z, '💥', 1, { spread: 0.3, up: 3, size: 1.6, life: 0.45 }); W.burst(x, y + 0.8, z, '🔩', 4, { spread: 6, up: 6, size: 0.45, life: 0.8 }); W.burst(x, y + 0.5, z, '💨', 4, { spread: 3, up: 1, size: 0.8, life: 0.5 });
+    W.pop(P().x, P().y + 2.9, P().z, pick(S.CRASH), '#ff8a3d', 1);
+  };
+  function feat(pts, txt, color, size, sub, kind) {
+    if (lost()) return;
     const p = P(); pts = Math.round(pts * strMul());
     streak++; streakT = T.streakT;
-    W.pop(p.x, p.y + 3, p.z, txt, color, size);
-    award(pts, sub ? txt : null, sub ? sub + ' · ' + pts.toLocaleString() + ' pts' + (streak > 1 ? ' · streak ' + streak : '') : null, !sub);
+    said = { t, f: W.pop(p.x, p.y + 3, p.z, txt, color, size) };
+    award(pts, sub ? txt : null, sub ? sub + ' · ' + pts.toLocaleString() + ' pts' + (streak > 1 ? ' · streak ' + streak : '') : null, !sub, kind);
   }
   const CHARGE = ['#cfc9e8', '#4aa8ff', '#ff8a1f', '#ff4fa3'];
   W.onDriftTier = function () { if (G.sfx) G.sfx.tick(); if (W.shake) W.shake(0.06); };
@@ -426,7 +446,7 @@ function attach(G, api) {
     if (!tier) return;
     api.bump('drifts'); if (tier > 1) api.bump('bigdrifts');
     if (G.sfx) G.sfx.slide();
-    feat(S.PTS.drift[tier - 1], S.DRIFT[tier - 1], CHARGE[tier], 0.7 + tier * 0.15);
+    feat(S.PTS.drift[tier - 1], S.DRIFT[tier - 1], CHARGE[tier], 0.7 + tier * 0.15, null, 'drift');
     tip('drift', '💨 That\'s a drift! The longer you hold it, the bigger the burst when you let go: blue, orange, then pink sparks.');
   };
   W.onCarLoop = function (L, done) {
@@ -434,7 +454,7 @@ function attach(G, api) {
     api.bump('loops'); api.bump('stunts');
     W.player.nitro = Math.min(1, (W.player.nitro || 0) + 0.3);
     if (G.sfx) G.sfx.coin();
-    feat(S.PTS.loop, pick(S.LOOP), '#ffc21f', 1.1, 'Loop');
+    feat(S.PTS.loop, pick(S.LOOP), '#ffc21f', 1.1, 'Loop', 'loop');
   };
   function closeTick(dt) { // shave past a car in traffic without touching it
     const pl = W.player, p = pl.pos;
@@ -447,7 +467,7 @@ function attach(G, api) {
     closeT = 1.2; api.bump('closecalls');
     pl.nitro = Math.min(1, (pl.nitro || 0) + 0.15);
     if (G.sfx) G.sfx.tick();
-    feat(S.PTS.close, pick(S.CLOSE), '#9fe3d0', 0.8);
+    feat(S.PTS.close, pick(S.CLOSE), '#9fe3d0', 0.8, null, 'close');
   }
 
   // sparks and flames: one cloud of points; tyre marks: one instanced mesh (2 draw calls in all)
@@ -593,7 +613,7 @@ function attach(G, api) {
     if (fireT > 0) fireT -= dt;
     if (smokeT > 0) smokeT -= dt;
     if (inCar) {
-      touchTick(dt);
+      speedTick(); touchTick(dt);
       closeTick(dt);
       trailTick(dt); sparkTick(dt);
       hud(dt, !U.isOpen());
@@ -613,7 +633,7 @@ function attach(G, api) {
     for (const c of St.courses.slice()) drop(c);
     W.ramps.length = W.loops.length = W.stuntLanes.length = 0;
     W.scene.remove(sparks); W.scene.remove(marks); sparkGeo.dispose(); sparkMat.dispose(); dotTex.dispose(); markGeo.dispose(); markMat.dispose(); hud(0);
-    W.onDrift = W.onDriftTier = W.onCarLoop = W.onCarAir = W.onCarTrick = W.onCarLand = W.onCarSettle = null;
+    W.onCarCrash = W.onDrift = W.onDriftTier = W.onCarLoop = W.onCarAir = W.onCarTrick = W.onCarLand = W.onCarSettle = null;
     for (const m of Object.values(MAT)) { if (m.map) m.map.dispose(); m.dispose(); }
     for (const g of Object.values(GEO)) g.dispose();
     for (const r of ringGeos.values()) for (const g of Object.values(r)) g.dispose();

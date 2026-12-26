@@ -17,9 +17,313 @@ const HAIR = ['#1d1d1d', '#3a2618', '#6b4423', '#b98545', '#e1c06a', '#b24a2a', 
 const SHIRT = ['#e8453c', '#2b6cb0', '#2f9e6e', '#f2b134', '#7b52c7', '#ef6aa5', '#1f2937', '#3aa6b9', '#ff8a3d'];
 const hexN = h => parseInt(h.slice(1), 16);
 const DYE = ['#ff3d8b', '#ff4b3e', '#ff8a1f', '#ffd21f', '#4ade4a', '#22d3c5', '#3b9dff', '#8b5cff', '#f7f3ff', '#b8693a', '#96384a'];   // hair dye: loud ones first
-const dyeOn = c => c.dyeM != null ? c.dyeM : c.dye === -1 ? -1 : -2;
+const dyeOn = c => c.dyeM != null ? c.dyeM : c.dye === -2 ? -2 : -1;   // no dye unless you ask for one
 const STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
 const toHex = n => '#' + ('000000' + (n >>> 0).toString(16)).slice(-6);
+const LONG = [1, 2, 3, 6];   // the styles that come with long hair
+const wilds = () => (window.CFTHair && window.CFTHair.STYLES) || [];   // cft-hair.js: look.wild = the index; no look.wild = the plain Style
+// the two hair rows, start screen and look editor alike: nine ordinary cuts, and the wild ones by name (one of them is on)
+const hairRows = (look, open) => '<div class="cft-sw cft-styles" data-styles><span>Style</span>' + STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (!(look.wild >= 0) && k === (look.style || 0) ? 'on' : '') + '" data-style="' + k + '">' + n + '</button>').join('') + '</div>' +
+  (wilds().length ? '<details class="cft-wilds"' + (open || look.wild >= 0 ? ' open' : '') + '><summary>🤪 Wild hair instead?</summary><div class="cft-sw cft-styles" data-wilds><span>Wild</span>' + wilds().map((n, k) => '<button type="button" class="cft-chipb ' + (k === look.wild ? 'on' : '') + '" data-wild="' + k + '">' + n + '</button>').join('') + '<button type="button" class="cft-chipb" data-wild="-2">🎲 Pick one for me</button></div></details>' : '');
+// a click in those rows -> true when the look changed
+function hairClick(e, root, look) {
+  const st = e.target.closest('[data-style]'), w = e.target.closest('[data-wild]');
+  if (!st && !w) return false;
+  if (st) { look.style = +st.dataset.style; delete look.wild; }
+  else look.wild = +w.dataset.wild >= 0 ? +w.dataset.wild : Math.random() * wilds().length | 0;
+  look.long = LONG.includes(look.style);
+  root.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', look.wild == null && +x.dataset.style === look.style));
+  root.querySelectorAll('[data-wild]').forEach(x => x.classList.toggle('on', +x.dataset.wild === look.wild));
+  return true;
+}
+// You, as a small drawing (the start screen has no 3D yet): the same choices the game reads, redrawn at every click.
+function bust(look) {
+  const C = v => typeof v === 'number' ? toHex(v) : v, mul = (h, k) => { const n = parseInt(C(h).slice(1), 16); return 'rgb(' + [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.min(255, Math.round(v * k))).join() + ')'; };
+  const skin = C(look.skin), H = C(look.hair), D = mul(look.hair, 0.72), L = mul(look.hair, 1.3), sh = C(look.shirt), sty = look.style || 0, wild = look.wild >= 0 ? look.wild : -1, slim = LONG.includes(sty) && !look.beard;
+  const P = (d, c, x) => '<path d="' + d + '" fill="' + c + '" ' + (x || '') + '/>', O = (x, y, rx, ry, c, q) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + c + '" ' + (q || '') + '/>', S = (d, c, w, q) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" ' + (q || '') + '/>';
+  const fan = (n, a0, a1, r0, r1, w, c, cy) => { let o = ''; for (let i = 0; i < n; i++) { const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180, x = Math.sin(a), y = -Math.cos(a), b = cy || 78, r = Array.isArray(r1) ? r1[i % r1.length] : r1; o += P('M' + (80 + x * r0 - y * w) + ' ' + (b + y * r0 + x * w) + 'L' + (80 + x * r) + ' ' + (b + y * r) + 'L' + (80 + x * r0 + y * w) + ' ' + (b + y * r0 - x * w) + 'z', c); } return o; };
+  const puff = (x, y, r, c, n) => { let o = O(x, y, r, r, c); for (let i = 0; i < (n || 10); i++) { const a = i / (n || 10) * 6.283; o += O(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, r * 0.3, r * 0.3, i % 2 ? c : D); } return o; };
+  const cap = P('M46 92C42 50 58 38 80 38S118 50 114 92C110 78 108 70 104 66C90 62 70 62 56 66C52 70 50 78 46 92z', H), tight = P('M47 88C45 54 60 41 80 41S115 54 113 88C109 70 100 58 80 58S51 70 47 88z', H), knot = (x, y, r) => O(x, y, r, r * 0.92, H) + S('M' + (x - r * 0.6) + ' ' + y + 'q' + r * 0.6 + ' ' + -r * 0.9 + ' ' + r * 1.2 + ' 0', D, 1.6);
+  const curtain = y => P('M42 84C36 40 58 34 80 34S124 40 118 84L122 ' + y + 'Q106 ' + (y + 7) + ' 100 ' + y + 'L60 ' + y + 'Q54 ' + (y + 7) + ' 38 ' + y + 'z', D);
+  const part = P('M44 100C38 46 60 36 80 36S122 46 116 100C114 74 104 60 82 54C62 60 48 74 44 100z', H), sides = P('M46 96C42 78 46 68 52 62Q53 78 50 98z', H) + P('M114 96C118 78 114 68 108 62Q107 78 110 98z', H);
+  const fringe = P('M48 78C50 50 64 42 80 42S110 50 112 78Q104 71 98 72Q90 69 82 72Q72 69 64 72Q56 71 48 78z', H);
+  let back = '', front = '';   // behind the head, in front of it
+  const plain = [
+    () => { front = cap + S('M58 62Q76 50 100 60', D, 1.8); },
+    () => { back = curtain(150); front = part; },
+    () => { back = knot(80, 30, 15); front = tight; },
+    () => { back = P('M100 46C146 48 136 100 126 134C120 112 116 92 102 72z', H) + O(110, 58, 5, 7, '#2b6cb0'); front = tight; },
+    () => { back = puff(80, 68, 38, H, 14); front = puff(62, 54, 11, H, 7) + puff(80, 49, 12, H, 7) + puff(98, 54, 11, H, 7); },
+    () => { back = fan(13, -78, 78, 30, [56, 50], 6, H); front = fan(7, -42, 42, 24, [50, 45], 6, H) + tight; },
+    () => { back = curtain(116); front = fringe + P('M46 70Q40 96 44 116L54 114Q50 92 54 74z', H) + P('M114 70Q120 96 116 116L106 114Q110 92 106 74z', H); },
+    () => { front = sides + S('M68 49Q74 46 79 48', '#ffffff', 3, 'opacity=".55"'); },
+    () => { front = cap + S('M98 43Q96 54 100 64', D, 2.2) + S('M94 46Q74 48 56 66M96 52Q80 54 66 64', D, 1.4); },
+  ], mad = [   // cft-hair STYLES, by index
+    () => { back = puff(80, 56, 50, H, 18) + S('M118 28L128 18M122 32L132 22', '#ff5c8a', 4); front = tight; },
+    () => { back = fan(9, -24, 24, 30, [84, 78], 7, H, 84); front = P('M70 60Q72 20 80 6Q88 20 90 60z', H) + S('M50 74Q56 58 66 50M110 74Q104 58 94 50', D, 2); },
+    () => { back = fan(15, -100, 100, 30, [74, 56], 9, H) + fan(8, -70, 70, 30, [60, 66], 6, L); front = tight; },
+    () => { back = O(80, 46, 40, 17, H) + O(80, 31, 30, 14, L) + O(80, 18, 19, 11, H) + P('M70 12Q82 -8 90 2Q84 6 88 14z', L); front = tight; },
+    () => { back = S('M58 50Q30 40 34 6M102 50Q130 40 126 6', H, 9) + S('M58 50Q30 40 34 6M102 50Q130 40 126 6', D, 2, 'stroke-dasharray="3 5"') + O(34, 6, 6, 6, '#ffd21f') + O(126, 6, 6, 6, '#ffd21f'); front = tight; },
+    () => { back = P('M46 74C36 40 66 30 74 2Q82 14 90 0C96 30 124 40 114 74z', H) + S('M62 50Q72 30 76 14M98 50Q90 30 86 14', L, 3); front = tight; },
+    () => { back = fan(9, -70, 70, 40, [66, 58], 5, H, 62) + S('M48 78Q38 100 44 118M112 78Q122 100 116 118', H, 9); front = tight + O(80, 40, 13, 5, '#22b8a6'); },
+    () => { back = P('M80 28C54 28 32 80 22 116Q50 126 60 112L100 112Q110 126 138 116C128 80 106 28 80 28z', H) + puff(34, 108, 10, H, 6) + puff(126, 108, 10, H, 6) + puff(44, 82, 9, H, 6) + puff(116, 82, 9, H, 6); front = tight; },
+    () => { back = P('M50 80C50 40 84 32 156 26Q136 38 150 44Q128 48 144 60Q120 62 114 84z', H) + S('M66 48Q100 38 140 32M78 54Q108 48 134 50', L, 2.4); front = tight; },
+    () => { back = puff(38, 74, 18, H, 9) + puff(122, 74, 18, H, 9); front = sides + S('M58 56Q80 40 102 54M62 60Q82 46 98 60', D, 1.4); },
+    () => { back = puff(46, 34, 16, H, 10) + puff(114, 34, 16, H, 10) + puff(80, 22, 18, H, 10); front = tight + O(56, 48, 6, 4, '#ff6fa8') + O(104, 48, 6, 4, '#ff6fa8') + O(80, 42, 7, 3.5, '#ff6fa8'); },
+    () => { back = fan(9, -85, 85, 26, 74, 9, H) + [-85, -64, -42, -21, 0, 21, 42, 64, 85].map(a => { const r = a * Math.PI / 180, x = 80 + Math.sin(r) * 64, y = 78 - Math.cos(r) * 64; return O(x, y, 8, 8, L) + O(x, y, 4, 4, D); }).join(''); front = tight; },
+    () => { back = P('M116 80C122 30 96 4 58 10C26 16 26 50 50 48C38 40 44 26 60 28C72 30 60 60 46 80z', H) + S('M108 60Q106 26 66 18', L, 3); front = tight; },
+    () => { back = P('M44 78C38 30 58 0 80 0S122 30 116 78z', H) + S('M50 54Q80 66 110 54M52 36Q80 48 108 36M58 20Q80 30 102 20', D, 2.4) + O(96, 34, 7, 8, '#2b1a10') + O(96, 36, 4, 4, '#ffd21f'); front = tight; },
+    () => { back = P('M52 40L56 12L70 24H90L104 12L108 40z', H) + O(80, 36, 27, 16, H) + S('M112 46Q134 40 128 16', H, 8) + S('M70 34q3 -4 6 0M84 34q3 -4 6 0', '#1a1518', 2) + O(80, 40, 2.6, 2, '#ef7f8d'); front = tight; },
+    () => { back = P('M46 70Q24 120 14 164H146Q136 120 114 70z', D) + S('M40 104Q32 136 30 160M120 104Q128 136 130 160', H, 4); front = cap; },
+    () => { front = P('M36 84C32 40 56 26 80 26S128 40 124 84Q120 90 112 86V72Q80 64 48 72V86Q40 90 36 84z', H) + S('M50 60Q78 40 112 58', L, 3) + S('M82 27Q86 8 74 6', H, 3); },
+    () => { back = S('M80 40V26Q80 16 90 14Q104 8 96 -4', H, 8) + S('M80 34V24Q82 15 91 13', D, 2, 'stroke-dasharray="3 4"') + knot(80, 36, 9); front = tight + O(80, 28, 6, 3.5, '#8b5cff'); },
+  ];
+  (wild < 0 ? plain[sty] || plain[0] : mad[wild] || plain[0])();
+  const w = slim ? 0.86 : 1, X = x => 80 + (x - 80) * w;
+  const body = P('M' + X(22) + ' 180Q' + X(24) + ' 142 ' + X(56) + ' 136Q80 150 ' + X(104) + ' 136Q' + X(136) + ' 142 ' + X(138) + ' 180z', sh) + S('M' + X(56) + ' 137Q80 152 ' + X(104) + ' 137', mul(look.shirt, 0.7), 3);
+  const eye = x => O(x, 88, 5.2, 4.2, '#fff') + O(x, 88, 2.8, 3.2, '#3a2a1c') + S('M' + (x - 5.5) + ' 85.5Q' + x + ' 81.5 ' + (x + 5.5) + ' 85.5', '#1d1510', slim ? 2.4 : 1.6) + S('M' + (x - 6.5) + ' 78.5Q' + x + ' 75 ' + (x + 6.5) + ' 78.5', D, slim ? 2 : 3);
+  const beard = look.beard ? P('M48 90Q47 128 80 134Q113 128 112 90Q108 106 97 107Q88 101 80 103Q72 101 63 107Q52 106 48 90z', H) + O(80, 113, 9, 4, '#a5483f') + S('M62 108Q72 101 80 104Q88 101 98 108', D, 2.6) : S('M70 110Q80 118 90 110', '#a5483f', 3);
+  const specs = look.glasses ? '<g fill="rgba(255,255,255,.25)" stroke="#1f2430" stroke-width="2.6"><circle cx="66" cy="88" r="11"/><circle cx="94" cy="88" r="11"/><path d="M77 87q3 -3 6 0M55 86l-8 -3M105 86l8 -3" fill="none"/></g>' : '';
+  return '<svg viewBox="0 -10 160 190" role="img" aria-label="' + (wild < 0 ? STYLES[sty] : wilds()[wild]) + ' hair' + (look.glasses ? ', glasses' : '') + (look.beard ? ', beard' : '') + '">' + back + P('M69 118V142Q80 152 91 142V118z', mul(look.skin, 0.84)) + body + O(47, 92, 5, 8, skin) + O(113, 92, 5, 8, skin) + P('M48 82Q48 48 80 48T112 82Q112 126 80 129Q48 126 48 82z', skin) + eye(66) + eye(94) + S('M80 90Q77 99 81 100', mul(look.skin, 0.76), 2.2) + beard + specs + front + '</svg>';
+}
+
+// ================================================================== the director: every short-lived word on screen goes through here
+// (2026-12-25, toxic round 1: "RESISTS, CAN'T TOUCH THIS, SLAP and COMBO x3 print on top of each other"). The numbers: D.TUNE.words.
+// Callers keep using U.banner, U.toast, U.tip, U.feed, W.pop and G.hero.word / .ticker; this decides what shows, where and when:
+//   headline  big words (top middle) + banners (bottom left): one of each, in a fight one in all. A danger shows at once, news
+//             waits its turn, a joke shows only when the place is free (it is never kept for later).
+//   note      toast = an answer to you or a warning: at once. tip = something to learn: waits for a quiet moment.
+//   ticker    one compliment at a time, none in a busy fight.
+//   world     W.pop: two words and two numbers near you, the same word once, never on your body or on each other (place).
+function director(G, U, shell) {
+  const T = G.D.TUNE.words, $ = q => shell.querySelector(q), now = () => performance.now() / 1000;
+  const S = { fight: 0, since: -99 };
+  const DANGER = 3, NEWS = 2, JOKE = 1;
+
+  // ---- how busy is it? 0 calm, 1 a fight, 2 a busy one. A fight lasts until nobody has been near for T.calm seconds.
+  let seenT = -99, busyT = -99, readT = -99, stormy = false;
+  function read() {
+    const t = now(), F = G.fun, W = G.W;
+    if (t - readT < 0.15) return S.fight;
+    readT = t;
+    if (!F || !W || G.state() !== 'play') return (S.fight = 0);
+    const p = W.player.pos, aggro = G.D.TUNE.monsters.aggro; let n = 0;
+    for (const m of F.monsters) if (!m.dead) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < T.near && d < (m.aggro || aggro) + 3) n++; }
+    const mega = !!G.camp && G.camp.megas.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.megaNear);
+    const storm = !!G.camp && G.camp.inIntro() && !G.camp.calmBefore();
+    if (n || mega || storm) { if (t - seenT > T.calm || (storm && !stormy)) S.since = t; seenT = t; }   // the hurricane is a new fight
+    stormy = storm;
+    if (n >= T.busy || mega) busyT = t;
+    return (S.fight = t - busyT < T.calm ? 2 : t - seenT < T.calm ? 1 : 0);
+  }
+  S.level = read;
+
+  // ---- headlines
+  const cur = { word: null, banner: null }, queue = [];
+  // A new level is one calm sequence (2026-12-25, toxic round 3: "toasts pile up at a level-up"): the big word, then one card with
+  // your points and what is new, then whatever waited. The card (it.card) comes once the fight and every other word are over, a
+  // second level updates the one that waits, and an answer to you (a toast) makes it step aside and come back.
+  const queued = () => queue.find(q => q.card), levelling = () => !!(cur.banner && cur.banner.card) || !!(cur.word && queued());
+  // a news box never opens in a fight (toxic round 4): it waits for the end, at most T.cardWait; nor beside an answer to you
+  const news = it => it.type === 'banner' && it.pri === NEWS;
+  const inWay = it => (it.card || news(it) ? [cur.word, cur.banner, note, read() && now() - it.at < T.cardWait] : read() || levelling() ? [cur.word, cur.banner] : [cur[it.type]]).filter(Boolean);
+  function take(c) { clearTimeout(c.timer); if (c.el) c.el.remove(); if (cur[c.type] === c) cur[c.type] = null; }
+  function headline(it) {
+    it.at = now();
+    if (it.card) { const q = queued(); if (q) { it.at = q.at; queue.splice(queue.indexOf(q), 1); } queue.push(it); return; }   // the tick shows it: the big word, if there is one, goes first
+    if (it.pri === JOKE && levelling()) return;
+    const way = inWay(it);
+    if (way.length && it.pri === JOKE) { if (way.some(c => c.pri > JOKE || it.at - c.shown < T.jokeMin)) return; }
+    else if (way.length && it.pri === NEWS && (news(it) || way.some(c => c.pri > JOKE))) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS && !q.card), 1); return; }
+    for (const c of way) { take(c); if (c.pri > JOKE && it.at - c.shown < 1) queue.unshift(c); }   // cut short before anybody could read it: again later
+    if (it.pri === DANGER && it.type === 'banner' && note && (note.tip || it.at - note.at > 1.5)) dropNote();   // one box: the danger
+    show(it);
+  }
+  function show(it) {
+    cur[it.type] = it; it.shown = now();
+    const el = it.el = it.build(); if (!el) { cur[it.type] = null; return; }
+    it.timer = setTimeout(() => {
+      if (it.type === 'banner') el.classList.add('out');   // leaves fast (150 ms), and the next one only enters once this one is gone
+      it.timer = setTimeout(() => { take(it); next(); }, it.type === 'banner' ? 160 : 0);
+    }, it.type === 'banner' && !it.card && queue.length > 2 ? 1700 : it.ms);   // a queue moves faster
+  }
+  function next() {
+    const t = now();
+    for (let i = queue.length - 1; i >= 0; i--) if (t - queue[i].at > queue[i].keep) queue.splice(i, 1);
+    for (const pri of [DANGER, NEWS]) for (let i = 0; i < queue.length; i++) if (queue[i].pri === pri && !inWay(queue[i]).length) { show(queue.splice(i, 1)[0]); return next(); }
+  }
+  S.clear = () => { queue.length = 0; };
+  // everything said so far is over (the dream ends): headlines, tips, notes, the feed and the ticker
+  S.wipe = () => { queue.length = tips.length = 0; for (const c of [cur.word, cur.banner]) if (c) take(c); hideNote(); for (const q of ['[data-feed]', '[data-ticker]']) { const b = $(q); if (b) b.textContent = ''; } };
+
+  S.banner = function (title, sub, kind, color) {
+    const k = kind || '', box = $('[data-banners]'); if (!box) return;
+    const card = k === 'level' && /^Level \d+!$/.test(title), lines = card && sub ? String(sub).split(' · ').slice(0, 3) : sub ? [sub] : [];
+    const keep = /^(ach|level|loot|friend|done)/.test(k) ? 1e9 : k === 'fail' ? 6 : T.newsKeep;
+    headline({ type: 'banner', pri: k === 'fail' ? DANGER : NEWS, keep, card, ms: card ? readMs(lines.join(' ')) : /^(done|level|loot|ach)/.test(k) ? 3600 : 3000, build() {
+      const el = document.createElement('div');
+      el.className = 'cft-banner ' + k;
+      el.innerHTML = '<b>' + esc(title) + '</b>' + lines.map(l => '<span>' + esc(card ? l.charAt(0).toUpperCase() + l.slice(1) : l) + '</span>').join('');
+      if (color) { el.style.setProperty('--boro', color.css || color); if (color.ink) el.style.setProperty('--boro-ink', color.ink); }  // borough banners wear the borough's colour
+      box.appendChild(el);
+      shell.style.setProperty('--bnh', el.offsetHeight + 'px');   // a toast sits above it
+      return el;
+    } });
+  };
+  // S.word(text, tone, a smaller line, big): big = news, a countdown = at once, anything else = a joke
+  let tilt = 0;
+  S.word = function (text, tone, sub, big) {
+    const box = $('[data-hype]'); if (!box) return;
+    const count = /^\d+!$/.test(text), pri = count || /^(\d+ SECONDS LEFT|TIME)!$/.test(text) ? DANGER : big || /^\d+ LEFT!$/.test(text) ? NEWS : JOKE;
+    headline({ type: 'word', pri, keep: big ? T.wordKeep : 1.5, ms: count ? 980 : big ? 2300 : 1700, build() {
+      const el = document.createElement('div');
+      el.className = 'cft-hw ' + (tone || 'gold') + (big ? ' big' : '');
+      el.style.setProperty('--tilt', ((tilt++ % 2 ? 1 : -1) * (1 + Math.random() * 1.5)).toFixed(1) + 'deg');
+      el.innerHTML = '<b></b>' + (sub ? '<span></span>' : '');
+      const b = el.querySelector('b'); b.textContent = text;
+      if (sub) el.querySelector('span').textContent = sub;
+      box.appendChild(el);
+      const w = b.scrollWidth, room = box.clientWidth * 0.96;   // one line between the two corners, however long
+      if (w > room) b.style.fontSize = Math.max(0.5, room / w) * parseFloat(getComputedStyle(b).fontSize) + 'px';
+      return el;
+    } });
+  };
+
+  // ---- notes: answers at once, tips when there is time to read them
+  let note = null, tipT = -99; const tips = [];
+  const readMs = t => Math.max(3000, Math.min(6500, 1400 + t.length * 34));   // a long tip stays longer
+  function hideNote() { const el = $('[data-toast]'); if (el) { el.classList.remove('show'); setTimeout(() => { if (!note) el.textContent = ''; }, 300); } if (note) clearTimeout(note.timer); note = null; }
+  // every tip once per save (toxic round 4: "the same five lines three times"): save.said remembers it once it has been up for
+  // T.tipRead seconds, also through the dream (cft-camp DREAM_KEEP). Cut off before that = nobody read it: it comes back.
+  const saidKey = t => { let h = 5381; for (const ch of String(t)) h = (h * 33 ^ ch.codePointAt(0)) >>> 0; return 't' + h.toString(36); };
+  const told = () => { const s = G.save; return s.said && typeof s.said === 'object' ? s.said : (s.said = {}); };
+  const unread = t => { if (t.tip && !told()[saidKey(t.text)] && now() - t.at < T.tipRead) tips.unshift(t); };
+  const dropNote = () => { const n = note; hideNote(); if (n) unread(n); };
+  // the first time ever? (for a warning that explains itself once)
+  S.first = k => { const m = told(); if (m[k]) return false; m[k] = 1; G.dirty(); return true; };
+  function setNote(n) {
+    const el = $('[data-toast]'), c = cur.banner; if (!el) return;
+    if (c && (c.card || news(c))) { take(c); if (now() - c.shown < c.ms / 1700) queue.unshift(c); }   // not read yet: back after this answer
+    if (note) { clearTimeout(note.timer); if (!n.tip) unread(note); }
+    note = n; n.at = now(); el.textContent = n.text; el.classList.toggle('tip', !!n.tip); el.classList.add('show');
+    n.timer = setTimeout(hideNote, n.ms);
+  }
+  S.toast = text => setNote({ text: String(text), ms: Math.min(5000, readMs(String(text))) });
+  // undo: called when the tip was never shown, so it can come another time
+  S.tip = function (text, undo) { if (told()[saidKey(text)] || (note && note.text === text) || tips.some(t => t.text === text)) return; tips.push({ text, undo, tip: true, asked: now(), ms: readMs(text) }); while (tips.length > 3) drop(0); readT = -99; pump(); };   // a fresh look: the fight may have begun this very moment
+  const drop = i => { const t = tips.splice(i, 1)[0]; if (t && t.undo && !told()[saidKey(t.text)]) t.undo(); };
+  function pump() {
+    const t = now(), f = read(), layer = $('[data-layer]');
+    if (note && note.tip && t - note.at > T.tipRead) S.first(saidKey(note.text));
+    for (let i = tips.length - 1; i >= 0; i--) if (t - tips[i].asked > T.tipKeep) drop(i);
+    if (!tips.length || note || cur.banner || queue.length || (layer && layer.children.length) || G.state() !== 'play') return;
+    if (f && (t - S.since < T.tipQuiet || t - tipT < T.tipGap)) return;
+    tipT = t; setNote(tips.shift());
+  }
+
+  // ---- the feed (top right): the same line twice counts up
+  S.feed = function (e, text) {
+    const box = $('[data-feed]'); if (!box) return;
+    const top = box.firstElementChild, key = e + '|' + text;
+    if (top && top.dataset.k === key && !top.classList.contains('out')) { const n = top.dataset.n = (+top.dataset.n || 1) + 1; let b = top.querySelector('b'); if (!b) top.appendChild(b = document.createElement('b')); b.textContent = '×' + n; return; }
+    const it = document.createElement('div');
+    it.className = 'cft-fi'; it.dataset.k = key;
+    it.innerHTML = '<span>' + esc(e) + '</span>' + esc(text);
+    box.prepend(it);
+    while (box.children.length > (read() ? 2 : 5)) box.lastChild.remove();
+    setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 160); }, 2600);
+  };
+
+  // ---- the ticker (top middle): one compliment at a time, a joke by nature
+  S.ticker = function (text, who, e) {
+    const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1 || levelling()) return;
+    const el = document.createElement('div');
+    el.className = 'cft-tk';
+    el.innerHTML = '<i></i><p><b></b> <span></span></p>';
+    el.querySelector('i').textContent = e || '💬';
+    el.querySelector('b').textContent = who ? who + ':' : '';
+    el.querySelector('span').textContent = text;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  };
+
+  let flashT = -99;
+  S.flash = function () {
+    const f = $('[data-flash]'), t = now(); if (!f || t - flashT < T.flashGap) return;
+    flashT = t; f.style.setProperty('--fl', Math.min(0.6, T.flash)); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  };
+
+  // ---- comic words in the world. gate: may this one appear? list = the words flying now (cft-world fx entries)
+  const said = new Map(), MUST = /⚠️|DODGE!|STOMP|RED LIGHT|PARRY|GUARD BREAK|WEAK SPOT|RELOADED|AMMO|SHOOTER|NO WALL/;
+  let side = 1;
+  function gate(list, x, y, z, text) {
+    const t = now(), p = G.W.player.pos, near = Math.hypot(x - p.x, z - p.z) < T.near, num = /^[-+]?\d+$/.test(text), must = MUST.test(text);
+    if (levelling() && /AURA/.test(text)) return null;   // the level says it already
+    if (!num && t - (said.get(text) || -99) < T.again) return null;   // "RESISTS" once, not five times
+    const rivals = list.filter(f => f.dir.near === near && f.dir.num === num && f.t < f.life), max = near ? (num ? T.nums : T.words) : T.far;
+    if (rivals.length >= max) {   // the oldest makes room once it has been read; otherwise the new one is dropped
+      const old = rivals.filter(f => must || (!f.dir.must && f.t > f.life * 0.4)).sort((a, b) => b.t - a.t)[0];
+      if (!old) return null;
+      old.life = old.t;
+    }
+    if (!num) { said.set(text, t); if (said.size > 60) said.clear(); }
+    return { near, num, must, side: (side = -side), at: 0 };
+  }
+  // place: every frame, in interface pixels: not taller or wider than T allows, beside your body and beside each other
+  const RT = new window.THREE.Vector3(), UP = new window.THREE.Vector3(), FW = new window.THREE.Vector3(), V = new window.THREE.Vector3();
+  let laneB = 0;
+  const hit = (a, b) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
+  function place(list) {
+    if (!list.length) return;
+    const W = G.W, cam = W.camera, p = W.player.pos;
+    cam.matrixWorld.extractBasis(RT, UP, FW);
+    const tan = Math.tan(cam.fov * Math.PI / 360), taken = [];
+    const foot = W.project(p.x, p.y, p.z), head = W.project(p.x, p.y + 1.9, p.z);
+    const body = foot.behind ? null : { x: head.x, y: (foot.y + head.y) / 2, h: Math.abs(foot.y - head.y) / 2 + 4, w: Math.abs(foot.y - head.y) * 0.2 + 6 };
+    if (laneB) taken.push({ x: foot.w / 2, y: laneB / 2, w: foot.w * 0.24, h: laneB / 2 });
+    for (const f of list) {
+      const o = f.sp.position, q = W.project(o.x, o.y, o.z); if (q.behind) continue;
+      const deep = Math.max(0.3, -V.copy(o).sub(cam.position).dot(FW)), px = q.h / (2 * tan * deep);   // interface pixels per metre there
+      const k = Math.min(1, (f.dir.num ? T.numPx : T.wordPx) / (f.h * px), T.wordWide * q.w / (f.w * px));
+      f.sp.scale.multiplyScalar(k);
+      const r = { x: q.x, y: q.y, w: f.w * px * k / 2, h: f.h * px * k * 0.4 };
+      const bx = body ? body.w + r.w + 4 : 0, s = f.dir.side, top = body ? body.y - body.h : 0;
+      const spots = !body || !f.dir.near ? [[q.x, q.y], [q.x, q.y - r.h * 2.2], [q.x, q.y + r.h * 2.2]]
+        : [[q.x, q.y], [q.x, Math.min(q.y, top - r.h - 2)], [body.x + s * bx, top + r.h], [body.x - s * bx, top + r.h], [body.x + s * bx, top + r.h * 3.4], [body.x - s * bx, top + r.h * 3.4], [body.x + s * bx, top + r.h * 6], [body.x - s * bx, top + r.h * 6]];
+      const free = i => { r.x = spots[i][0]; r.y = spots[i][1]; return r.y > r.h && !(body && hit(r, body)) && !taken.some(b => hit(r, b)); };
+      let i = f.dir.at < spots.length && free(f.dir.at) ? f.dir.at : spots.findIndex((_, j) => free(j));   // stay where you are while it is free
+      if (i < 0) { f.sp.material.opacity = 0; continue; }   // nowhere to go: rather nothing than soup
+      f.dir.at = i; r.x = spots[i][0]; r.y = spots[i][1]; taken.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+      o.addScaledVector(RT, (r.x - q.x) / px).addScaledVector(UP, (q.y - r.y) / px);
+    }
+  }
+
+  const bystander = obj => { const L = G.W.life, C = G.chaos; return L.peds.some(q => q.obj === obj) || L.cars.some(q => q.obj === obj) || (!!C && C.critters.some(q => q.obj === obj)); };
+
+  // the slow tick: tips, the bottom-left stack, where the headline ends, and the "Click to look around" label
+  const mouse = document.createElement('div'); mouse.className = 'cft-mouse'; mouse.hidden = true; mouse.textContent = '🖱️ Click to look around';
+  shell.insertBefore(mouse, $('[data-layer]'));
+  const fine = !shell.classList.contains('touch') && !matchMedia('(pointer: coarse)').matches;
+  let freeT = 0, askT = -99;   // askT: when the label was last on screen
+  function tick() {
+    const W = G.W; if (!W || !shell.isConnected) return;
+    if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj); }
+    pump(); if (queue.length) next();
+    const tm = $('[data-timer]'); shell.style.setProperty('--tmh', tm && !tm.hidden ? tm.offsetHeight + 10 + 'px' : '0px');
+    const bb = $('[data-boss]'); shell.classList.toggle('bossbar', !!bb && !bb.hidden);
+    laneB = cur.word && cur.word.el ? cur.word.el.offsetTop + cur.word.el.parentElement.offsetTop + cur.word.el.offsetHeight + 4 : bb && !bb.hidden ? bb.offsetTop + bb.offsetHeight : 0;
+    const free = fine && G.state() === 'play' && !U.menuOpen() && !W.isLocked() && !W.cine && !G.rt.busy && W.wantLock !== false && W.lockSupported;
+    freeT = free ? freeT + 1 : 0;
+    if (mouse.hidden === freeT > 1) mouse.hidden = freeT <= 1;
+    if (!mouse.hidden) askT = now();
+  }
+  const timer = setInterval(tick, 150);
+  S.mouseGone = () => { freeT = 0; if (!mouse.hidden) askT = now(); mouse.hidden = true; };
+  S.asked = () => now() - askT < T.grab;   // "Click to look around" was there a moment ago: that click is for the mouse
+  S.destroy = () => { clearInterval(timer); hideNote(); queue.length = tips.length = 0; };
+  S.test = { cur, queue, tips, gate, note: () => note };
+  return S;
+}
 
 function create(G, root) {
   const D = G.D;
@@ -47,7 +351,7 @@ function create(G, root) {
         <div class="cft-missions">
           <button class="cft-quest" data-quest type="button">
             <span class="cft-qarrow"><svg viewBox="0 0 24 24" data-qarrow><path d="M12 2 20 21 12 16.5 4 21z"/></svg><i class="cft-ql" data-qletter hidden></i></span>
-            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><em data-qdist></em>
+            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><span class="cft-qright"><strong class="cft-qtime" data-qtime></strong><strong data-qcount></strong><em data-qdist></em></span>
           </button>
           <div class="cft-mlist" data-mlist></div>
           <button type="button" class="cft-mcount" data-mcount title="Missions on the map, and how weird the city has become (open the Campaign app)"></button>
@@ -55,6 +359,9 @@ function create(G, root) {
       </div>
       <!-- the four corners (2026-11-18, the user: "all info in the 4 corners, nothing in the middle column or the middle row";
            the map back in the bottom left): top right = where/when, mayhem, boss + foe bars, the feed -->
+      <!-- a MEGA's health: its own place at the top, between the corners (2026-12-25: the rank pill lay on it) -->
+      <div class="cft-boss" data-boss hidden><b data-bossname></b><div class="cft-bar boss"><i data-bossbar></i></div><small data-bosshint></small></div>
+      <div class="cft-raceclock" data-raceclock hidden role="timer"><b></b><span></span></div>
       <div class="cft-tr">
         <!-- the minimap lives top right since 2026-12-18 (the user: "more space for mobile play": the bottom left is the thumb's) -->
         <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
@@ -64,7 +371,6 @@ function create(G, root) {
           <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
         </div>
         <div class="cft-tc"><div class="cft-where"><div class="cft-clock" data-clock></div><div class="cft-boro" data-boro hidden title="The borough you're in: each one has its own colours, banners and road lines"><i></i><b></b></div></div><div class="cft-street" data-street></div><button type="button" class="cft-colour" data-colour hidden aria-label="Colour in this block"><span data-colourtext></span><span class="cft-cbars" aria-hidden="true"><i><b data-cbar></b></i><i><b data-cbar></b></i><i><b data-cbar></b></i></span></button></div>
-        <div class="cft-boss" data-boss hidden><b data-bossname></b><div class="cft-bar boss"><i data-bossbar></i></div><small data-bosshint></small></div>
         <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
         <div class="cft-feed" data-feed></div>
       </div>
@@ -135,6 +441,13 @@ function create(G, root) {
 
   // ------------------------------------------------------------------ overlays
   const stack = [];
+  let closedT = -1e9;   // when the last dialog closed: the key that ended it must not start the next thing (keyGuard)
+  const guarded = () => performance.now() - closedT < D.TUNE.start.keyGuard * 1000;
+  // Mashing (toxic round 2): the keys that click through a talk only work in the world again once they were up for a moment.
+  const talkKeys = { on: false, up: -1e9, ok: true }, isTalkKey = e => e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space';
+  const talkDown = e => { if (!isTalkKey(e) || e.repeat) return; talkKeys.ok = !talkKeys.on || (!talkKeys.held && !guarded() && performance.now() - talkKeys.up >= D.TUNE.start.keyGuard * 1000); if (talkKeys.ok) talkKeys.on = false; talkKeys.held = true; };
+  const talkUp = e => { if (isTalkKey(e)) { talkKeys.held = false; talkKeys.up = performance.now(); } };
+  window.addEventListener('keydown', talkDown, true); window.addEventListener('keyup', talkUp, true);
   U.isOpen = () => stack.length > 0;
   function overlay(html, cls, o) {
     o = o || {};
@@ -146,9 +459,16 @@ function create(G, root) {
     const entry = { el, close: null, onEsc: o.onEsc };
     stack.push(entry);
     if (G.W) G.W.unlock();
-    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); leave(el); el.remove(); if (o.onclose) o.onclose(); };
+    entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); closedT = performance.now(); talkKeys.on = true; leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
     if (o.dismiss) el.addEventListener('mousedown', e => { if (e.target === el) entry.close(); });
     return entry;
+  }
+  // The mouse comes back by itself (2026-12-25): it was captured before the sheet opened, and the sheet was closed with its X, a
+  // choice or a key other than Escape (after Escape the browser wants a click first: the "Click to look around" label says so).
+  let hadMouse = false;
+  function backToMouse() {
+    if (!hadMouse) return;
+    setTimeout(() => { if (hadMouse && !stack.length && G.W && G.state() === 'play' && !G.rt.busy && !G.W.cine) G.W.lock(); }, 60);   // a dialog may be followed by the next one
   }
   U.closeAll = () => { while (stack.length) stack[stack.length - 1].close(); };
   // Closing (2026-12-15, the user: "fast ease-out on open and quick ease-in on close, animate transform and opacity...
@@ -178,6 +498,7 @@ function create(G, root) {
   }
   // for cft-cine.js: its own overlay (pauses the game like any dialog), "is it on top?", and the HUD fading out
   U.overlay = overlay;
+  U.menuOpen = () => stack.length > 0;
   U.isTop = entry => stack[stack.length - 1] === entry;
   U.cineMode = on => { if (on) shell.setAttribute('data-cine', ''); else shell.removeAttribute('data-cine'); };
 
@@ -223,50 +544,21 @@ function create(G, root) {
     return ov;
   };
   // the game lowered the graphics by itself: say so once, and show where to change it
-  U.gfxNudge = function () { U.toast('Running slowly? Switch a few effects off with ✨ by the map, or pick Smooth.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
+  U.gfxNudge = function () { U.tip('Running slowly? Switch a few effects off with ✨ by the map, or pick Smooth.'); const b = $('[data-gfx]'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 6000); } };
 
   // ------------------------------------------------------------------ small notices
-  let toastT = 0;
-  U.toast = function (text) {
-    const el = $('[data-toast]');
-    if (!el) return;
-    el.textContent = text; el.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3000);
-  };
-  U.feed = function (e, text) {
-    const box = $('[data-feed]');
-    if (!box) return;
-    const it = document.createElement('div');
-    it.className = 'cft-fi';
-    it.innerHTML = '<span>' + esc(e) + '</span>' + esc(text);
-    box.prepend(it);
-    while (box.children.length > 5) box.lastChild.remove();
-    setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 160); }, 2600);
-  };
-  const bannerQ = [];
-  let bannerBusy = false;
-  U.clearBanners = () => { bannerQ.length = 0; };  // tests: start from an empty queue
+  // All of them go through the director (top of this file): it decides what shows, where and when.
+  const words = U.words = director(G, U, shell);
+  U.toast = text => words.toast(text);             // an answer or a warning: at once
+  U.tip = (text, undo) => words.tip(text, undo);   // something to learn: when it is quiet; undo() if it never got shown
+  U.feed = (e, text) => words.feed(e, text);
+  U.clearBanners = () => words.clear();            // tests: start from an empty queue
   // the fever dream (G.dreaming, 2026-11-27): no achievement, level, borough, discovery or "done" banners while it runs
   const DREAM_QUIET = { ach: 1, level: 1, boro: 1, done: 1 };
   U.banner = function (title, sub, kind, color) {
     if (G.dreaming && G.dreaming() && (DREAM_QUIET[kind] || /Discovered/.test(title || ''))) return;
-    bannerQ.push({ title, sub, kind, color }); if (!bannerBusy) nextBanner();
+    words.banner(title, sub, kind, color);
   };
-  function nextBanner() {
-    const b = bannerQ.shift();
-    if (!b) { bannerBusy = false; return; }
-    bannerBusy = true;
-    const el = document.createElement('div');
-    el.className = 'cft-banner ' + (b.kind || '');
-    el.innerHTML = '<b>' + esc(b.title) + '</b>' + (b.sub ? '<span>' + esc(b.sub) + '</span>' : '');
-    if (b.color) { el.style.setProperty('--boro', b.color.css || b.color); if (b.color.ink) el.style.setProperty('--boro-ink', b.color.ink); }  // borough banners wear the borough's colour
-    const box = $('[data-banners]');
-    if (!box) { bannerQ.length = 0; bannerBusy = false; return; }   // the game was torn down while banners were queued
-    box.appendChild(el);
-    const long = b.kind === 'done' || b.kind === 'level' || /^(loot|ach)/.test(b.kind || '');
-    // leaves fast (150 ms, accelerating), and the next one only enters once this one is gone: one at a time, no overlap
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); nextBanner(); }, 160); }, bannerQ.length > 2 ? 1700 : long ? 3600 : 3000);  // a queue moves faster
-  }
   U.prompt = function (text) {
     const b = $('[data-act]');
     if (!text) { b.hidden = true; return; }
@@ -295,7 +587,7 @@ function create(G, root) {
     el.hidden = false; el.className = 'cft-foe ' + (o.rank || '');
     setText('foe', '[data-foename]', o.name + ' · level ' + o.lvl); $('[data-foebar]').style.setProperty('--p', Math.max(0, Math.min(1, (o.pct * 100) / 100)));
   };
-  U.flash = function () { const f = $('[data-flash]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
+  U.flash = () => words.flash();
   U.fade = async function (fn, text) {
     const o = overlay('<div class="cft-fadetext">' + esc(text || '') + '</div>', 'cft-fade');
     await new Promise(r => setTimeout(r, 900));
@@ -303,11 +595,19 @@ function create(G, root) {
     await new Promise(r => setTimeout(r, 700));
     o.close();
   };
-  U.countdown = function (cb) {
+  // the race clock, big at the top in the middle (toxic round 4, N12): o = {t (seconds, null = not started), line, low} or null
+  U.raceClock = function (o) {
+    const el = $('[data-raceclock]'); if (!o) { if (!el.hidden) el.hidden = true; return; }
+    el.hidden = false; el.classList.toggle('low', !!o.low);
+    const b = el.children[0], s = el.children[1], big = o.big || o.t == null ? o.big || '🏁' : U.fmtRace(o.t, 1);
+    if (b.textContent !== big) b.textContent = big; if (s.textContent !== o.line) s.textContent = o.line;
+  };
+  U.fmtRace = (t, tenth) => { const v = tenth ? Math.floor(t * 10 + 1e-6) / 10 : Math.floor(t + 1e-6), m = Math.floor(v / 60), s = v - m * 60; return m + ':' + (tenth ? s.toFixed(1).padStart(4, '0') : String(s).padStart(2, '0')); };
+  U.countdown = function (cb, from) {
     const el = document.createElement('div');
     el.className = 'cft-count';
     shell.appendChild(el);
-    let n = 3;
+    let n = from == null ? 3 : from;
     const step = () => {
       el.textContent = n > 0 ? n : 'GO!';
       el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -356,7 +656,7 @@ function create(G, root) {
     const c = who && D.CAST[who];
     return { id: who, name: c ? c.n : '', e: c ? c.e : '💬', text: line };
   }
-  function portrait(e) { return '<div class="cft-face">' + esc(e || '💬') + '</div>'; }
+  function portrait(e, key) { return '<div class="cft-face">' + G.face(key, e || '💬') + '</div>'; }   // key: whose head shot (cft-game.js G.face)
   // U.dialog({who, lines, ask: {q, opts: [{t, need, reply, good}]}}) -> true when a good answer was picked (or no question)
   U.dialog = function (o) {
     return new Promise(resolve => {
@@ -366,8 +666,8 @@ function create(G, root) {
       let typing = null, full = '', i = -1, done = false;
       function show(line, sp) {
         sp = sp || speakerOf(line, o.who);
-        if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; }
-        face.textContent = sp.e || '💬'; nm.textContent = sp.name || '';
+        if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; sp.id = o.name; }
+        face.innerHTML = G.face(sp.id, sp.e || '💬'); nm.textContent = sp.name || '';
         full = G.text(sp.text); tx.textContent = '';
         let k = 0;
         clearInterval(typing);
@@ -383,7 +683,7 @@ function create(G, root) {
       }
       function ask() {
         nx.hidden = true;
-        if (o.ask.q) { const sp = speakerOf(o.ask.q, null); face.textContent = '🙂'; nm.textContent = G.save.name; tx.textContent = sp.text; }
+        if (o.ask.q) { const sp = speakerOf(o.ask.q, null); face.innerHTML = G.face('me', '🙂'); nm.textContent = G.save.name; tx.textContent = sp.text; }
         op.innerHTML = o.ask.opts.map((a, k) => {
           const need = a.need ? Object.keys(a.need).map(s => (D.STATS.find(x => x.id === s) || { e: '' }).e + ' ' + a.need[s]).join(' ') : '';
           const lock = a.need && Object.keys(a.need).some(s => G.stat(s) < a.need[s]);
@@ -397,11 +697,11 @@ function create(G, root) {
         nx.hidden = false;
         if (lock) {
           const s = Object.keys(a.need)[0], st = D.STATS.find(x => x.id === s);
-          show('', { e: '😅', name: G.save.name, text: 'You open your mouth... and nothing smooth comes out. (Needs ' + st.name + ' ' + a.need[s] + ', you have ' + Math.floor(G.stat(s)) + '.) Try another answer, or come back later.' });
+          show('', { id: 'me', e: '😅', name: G.save.name, text: 'You open your mouth... and nothing smooth comes out. (Needs ' + st.name + ' ' + a.need[s] + ', you have ' + Math.floor(G.stat(s)) + '.) Try another answer, or come back later.' });
           lines.length = 0; i = 0; o.askAgain = true;
           return;
         }
-        show('', { e: (speakerOf('', o.who).e), name: (speakerOf('', o.who).name), text: a.reply });
+        show('', { id: o.who, e: (speakerOf('', o.who).e), name: (speakerOf('', o.who).name), text: a.reply });
         lines.length = 0; i = 0;
         o.result = !!a.good;
         o.ask = null;
@@ -434,7 +734,7 @@ function create(G, root) {
     return new Promise(resolve => {
       const c = o.who && D.CAST[o.who];
       const sp = c ? speakerOf(o.text || '', o.who) : { e: '', name: o.title || '', text: o.text || '' };
-      const ov = overlay('<div class="cft-card cft-choose">' + (c ? '<div class="cft-choose-head">' + portrait(c.e) + '<b>' + esc(c.n) + '</b></div>' : (o.title ? '<h3>' + esc(o.title) + '</h3>' : '')) +
+      const ov = overlay('<div class="cft-card cft-choose">' + (c || o.name ? '<div class="cft-choose-head">' + portrait(c ? c.e : o.e, c ? o.who : o.name) + '<b>' + esc(c ? c.n : o.name) + (o.extra ? ' <small>' + esc(o.extra) + '</small>' : '') + '</b></div>' : (o.title ? '<h3>' + esc(o.title) + '</h3>' : '')) +
         '<p>' + esc(c ? sp.text : o.text).replace(/\n/g, '<br>') + '</p><div class="cft-opts">' +
         o.opts.map((x, k) => '<button type="button" class="cft-opt' + (x.off ? ' off' : '') + '" data-k="' + k + '"' + (x.off ? ' aria-disabled="true"' : '') + '><kbd>' + (k + 1) + '</kbd>' + esc(x.t) + '</button>').join('') + '</div></div>', 'cft-center', { dismiss: true, onclose: () => finish(null) });
       let done = false;
@@ -516,7 +816,7 @@ function create(G, root) {
     return new Promise(resolve => {
       const list = qs.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(qs.length, Math.max(need + 1, 3)));
       let i = 0, right = 0;
-      const head = who ? '<div class="cft-choose-head">' + portrait(who.e) + '<b>' + esc(who.n) + '</b></div>' : '<h3>❓ Quiz</h3>';
+      const head = who ? '<div class="cft-choose-head">' + portrait(who.e, who.n) + '<b>' + esc(who.n) + '</b></div>' : '<h3>❓ Quiz</h3>';
       const ov = overlay('<div class="cft-card cft-quiz">' + head + '<p class="cft-quiz-n"></p><p class="cft-quiz-q"></p><div class="cft-opts"></div></div>', 'cft-center');
       const nEl = ov.el.querySelector('.cft-quiz-n'), qEl = ov.el.querySelector('.cft-quiz-q'), oEl = ov.el.querySelector('.cft-opts');
       function show() {
@@ -553,16 +853,56 @@ function create(G, root) {
   };
 
   // ------------------------------------------------------------------ help + start screen
-  U.help = function (first) {
+  // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
+  const HELP_KEYS = [
+    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
+    ['Fighting', [['F or click', 'bonk; the gold arc is how far it reaches'], ['G held', 'block; just before a hit = PERFECT PARRY'], ['Q', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
+    ['Weapons, elements, tools', [['Right mouse held', 'focus: left click fires, middle click (or R) uses the element or tool'], ['Middle mouse or R held', 'the wheel: right for weapons, left for elements and tools'], ['1 2 3', 'elements, distance weapons, tools; again = the next one']]],
+    ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
+    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Wheel', 'camera zoom']]],
+  ];
+  const HELP_TOUCH = [
+    ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
+    ['Fighting', [['🖐️', 'bonk'], ['🛡️ held', 'block; just before a hit = PERFECT PARRY'], ['🍵', 'heal'], ['💧 🎯 🧯', 'elements, distance weapon (hold: keeps firing), tools']]],
+    ['Driving', [['Stick all the way up', 'nitro'], ['⤒ held + steer', 'drift, let go for a burst']]],
+    ['Around town', [['The big button', 'talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo']]],
+  ];
+  U.help = function () {
     const t = shell.classList.contains('touch');
-    const ov = overlay('<div class="cft-card cft-help"><h3>' + (first ? '👋 Welcome to the city!' : '🎮 How to play') + '</h3>' +
-      (first ? '<p>Cousin Max is waiting by the 🏠 flag with a big yellow <b>!</b> over his head. Walk up and talk to him to start your new life.</p>' : '') +
-      '<div class="cft-keys">' + (t ? '<div><kbd>Left thumb</kbd> walk</div><div><kbd>Right thumb</kbd> look</div><div><kbd>Action button</kbd> talk, shop, tag</div><div><kbd>🖐️</kbd> bonk monsters (they come out at night)</div><div><kbd>🛡️</kbd> hold to block: just before a hit = PERFECT PARRY</div><div><kbd>📱</kbd> your phone (👕 Wardrobe: what you wear)</div><div><kbd>💧 🌩️ 🧯 🕸️ 🎯</kbd> water, lightning, extinguisher (hold), web (pulls you to the wall you face), your shooter (hold to keep firing)</div><div><kbd>🔨</kbd> build with what you smashed</div><div><kbd>⤒</kbd> jump: off walls, onto roofs, bounce off everything</div><div>Driving: stick all the way up = nitro · hold <kbd>⤒</kbd> and steer = drift, let go for a burst of speed</div>'
-        : '<div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (twice: double jump)</div><div><kbd>F</kbd> or click: bonk (and smash things) · the gold arc on the ground is how far your bonk reaches (pink = something is in reach)</div><div><kbd>G</kbd> held: block (time it for a PERFECT PARRY)</div><div><kbd>A</kbd> or <kbd>D</kbd> + <kbd>Space</kbd>: dodge with a tucked side jump · add <kbd>Shift</kbd>: a low roll. Nothing touches you in the middle of it</div><div>Shapes on the ground show where a hit lands: <b>red</b> get out, <b>blue</b> jump over, <b>violet</b> roll under</div><div><kbd>Middle mouse</kbd> (or <kbd>R</kbd>) held: the wheel. Drag right for weapons, left for elements and tools, let go to take it</div><div><kbd>Right mouse</kbd> held: focus with the sight · <kbd>left click</kbd> fires your shooter (hold to keep firing, ammo from crates) · <kbd>middle click</kbd> (or <kbd>R</kbd>) uses the element (one 🔮 token) or tool (🧯 🕸️) · let go = back to bonking</div><div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elements, distance weapons, tools: the same key again steps through them</div><div><kbd>Scroll wheel</kbd>: camera zoom · while focusing it steps through the section chosen last</div><div><kbd>Q</kbd> eat or drink to heal</div><div><kbd>B</kbd> toot (yes, really)</div><div><kbd>C</kbd> build with what you smashed: look, click, stack (walls crack if you keep bonking them)</div><div><kbd>Space</kbd> held in the air: jetpack / glide</div><div><kbd>Space</kbd> while climbing a wall: jump off it (<kbd>Shift</kbd> + <kbd>Space</kbd>: jump up it)</div><div><kbd>⭐</kbd> your level: talents, charms</div><div><kbd>Mouse</kbd> look (click to capture)</div><div><kbd>E</kbd> talk, shop, tag, interact</div><div><kbd>Tab</kbd> or 📱 phone: quests, map, bag, people</div><div><kbd>P</kbd> or 📸 take a photo (a creature close by goes in the Dex)</div><div><kbd>V</kbd> hop on / off your ride · <kbd>E</kbd> gets you out of a car</div><div>Driving: <kbd>Shift</kbd> nitro · <kbd>Space</kbd> held + <kbd>A</kbd>/<kbd>D</kbd> drift, let go for a burst of speed (blue, orange, pink sparks) · <kbd>Shift</kbd> + <kbd>Space</kbd> going straight: hop</div><div><kbd>M</kbd> full-screen map: tap to drop a marker and head there</div><div>In a car: ramps 🛹, loops ➰, corkscrews 🌀, springs 🦘 and rings of fire 🔥 pop up · in the air tap <kbd>W</kbd>/<kbd>S</kbd> flip, <kbd>A</kbd>/<kbd>D</kbd> spin, <kbd>Space</kbd> barrel roll · land wheels down</div><div><kbd>I</kbd> wardrobe: one thing per slot</div><div><kbd>Space</kbd> at a wall in the air: wall jump; benches, bins and heads are bouncy</div><div><kbd>M</kbd> minimap zoom · <kbd>N</kbd> map size · <kbd>Esc</kbd> pause</div>') +
-      '</div><p class="muted">Watch for the red <b>❗</b> over a figment: it is about to strike. When its ring turns gold, block. Big gold <b>letters</b> on the map are people with missions; E next to a parked car borrows it. The <b>gold arrow</b> over your head always points to your current goal. Ranged weapons need ammo 🎯 (crates around town); nosy people find ✨ secrets in the tight gaps between buildings. Coins 🪙, books 📚, roses 🌹, dumbbells 🏋️, shades 🕶️ and spray cans 🎨 make you richer and better at things.</p>' +
+    if (keysCard) keysCard.close();
+    const ov = overlay('<div class="cft-card cft-help"><h3>🎮 All controls</h3>' +
+      (t ? HELP_TOUCH : HELP_KEYS).map(g => '<h4>' + g[0] + '</h4><div class="cft-keys">' + g[1].map(k => '<div><kbd>' + esc(k[0]) + '</kbd><span>' + esc(k[1]) + '</span></div>').join('') + '</div>').join('') +
+      '<p class="muted">The gold arrow points to your goal. Gold letters on the map are people with missions.</p>' +
       // not data-go: that attribute is the app-wide "navigate to a page" link (web/core.js) and sent players to the home page
-      '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center');
+      '<button type="button" class="cft-btn primary big" data-letsgo>Let\'s go!</button></div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-letsgo]').onclick = e => { e.stopPropagation(); ov.close(); if (G.W && !t) G.W.lock(); };
+  };
+  // Waking up (2026-12-25, toxic round 1: "a 507-word wall in my face"): five keys on a small card in the corner that never
+  // blocks anything. Each one ticks off as you use it; it leaves when all five are done or after D.TUNE.start.keysSecs of play.
+  let keysCard = null;
+  U.keysCard = function () {
+    if (keysCard) return keysCard;
+    const t = shell.classList.contains('touch'), el = document.createElement('div');
+    el.className = 'cft-keycard';
+    const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', '🖐️', 'attack'], ['talk', 'Big button', 'talk'], ['phone', '📱', 'phone']]
+      : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'F', 'attack'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
+    el.innerHTML = rows.map(r => '<div data-kk="' + r[0] + '"><kbd>' + r[1] + '</kbd> ' + r[2] + '</div>').join('') + (t ? '<small>All controls: 📱 🎮</small>' : '<small><kbd>H</kbd> all controls</small>');
+    ($('.cft-hud') || shell).appendChild(el);
+    let left = D.TUNE.start.keysSecs, was = performance.now(), gone = false;
+    const tick = k => { const r = el.querySelector('[data-kk="' + k + '"]'); if (r) r.classList.add('ok'); };
+    const onKeyDown = e => { if (stack.length && e.code !== 'Tab') return; if (e.code === 'Space') tick('jump'); else if (e.code === 'KeyF') tick('hit'); else if (e.code === 'KeyE') tick('talk'); };
+    const onDown = e => { if (stack.length) return; const q = s => e.target.closest && e.target.closest(s); if (q('[data-jump]')) tick('jump'); else if (q('[data-bonk]') || (!t && e.button === 0 && G.W && G.W.isLocked())) tick('hit'); else if (q('[data-act]')) tick('talk'); };
+    document.addEventListener('keydown', onKeyDown, true); document.addEventListener('pointerdown', onDown, true);
+    const iv = setInterval(() => {
+      const now = performance.now(), dt = Math.min(0.5, (now - was) / 1000); was = now;
+      if (phoneOv) tick('phone');
+      if (stack.length || !G.W || G.state() !== 'play') return;   // under a dialog the clock stands still
+      const i = G.W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy) tick('move');
+      left -= dt;
+      if (left <= 0 || !el.querySelector('[data-kk]:not(.ok)')) keysCard.close();
+    }, 150);
+    keysCard = { el, close: () => { if (gone) return; gone = true; clearInterval(iv); document.removeEventListener('keydown', onKeyDown, true); document.removeEventListener('pointerdown', onDown, true); el.classList.add('out'); setTimeout(() => el.remove(), 250); keysCard = null; } };
+    return keysCard;
   };
   U.startScreen = function (me) {
     return new Promise(resolve => {
@@ -573,11 +913,13 @@ function create(G, root) {
           <div class="cft-start-hero"><span>🏙️</span><h2>City Fun Time</h2><p>Move to the city. Your real neighbourhood, built from the map. Run errands, make friends, fall in love, open businesses, take over the blocks.</p></div>
           <form class="cft-start-form" data-f1>
             <h3>1 · Who are you?</h3>
+            <div class="cft-who"><div>
             <label class="cft-field"><span>Your name</span><input name="name" maxlength="20" required value="${esc(me && me.name ? me.name.split(' ')[0] : '')}" placeholder="Alex"></label>
             ${castPick(look)}
             ${sw('Skin', SKIN, 'skin')}${sw('Hair', HAIR, 'hair')}${sw('Shirt', SHIRT, 'shirt')}
-            <div class="cft-sw cft-styles" data-styles><span>Style</span>${STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (k ? '' : 'on') + '" data-style="' + k + '">' + n + '</button>').join('')}</div>
+            ${hairRows(look)}
             <div class="cft-row"><label class="cft-check"><input type="checkbox" name="glasses"> Glasses</label><label class="cft-check"><input type="checkbox" name="beard"> Beard</label></div>
+            </div><div class="cft-bust" data-me></div></div>
             <h3>2 · Where do you live?</h3>
             <p class="muted small">Type your address or any place on Earth. The city around it becomes your game world. (The address is looked up on OpenStreetMap.)</p>
             <div class="cft-search"><input name="q" placeholder="1234 Rue Saint-Denis, Montréal" autocomplete="street-address"><button class="cft-btn primary" type="submit">Move in</button></div>
@@ -588,10 +930,16 @@ function create(G, root) {
           </form>
         </div></div>`, 'cft-start-wrap');
       const f = ov.el.querySelector('form'), msg = ov.el.querySelector('[data-msg]');
+      const draw = () => {   // the picture of you: what you get when you move in
+        const box = ov.el.querySelector('[data-me]'), t = look.model && ov.el.querySelector('[data-castpick] [data-model="' + look.model + '"] i');
+        look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked;
+        box.innerHTML = t ? '<div class="cft-bust-cast">' + t.outerHTML + '</div>' : bust(look);
+      };
+      f.addEventListener('change', draw); draw();
       ov.el.querySelectorAll('[data-sw]').forEach(row => row.addEventListener('click', e => {
         const b = e.target.closest('[data-c]'); if (!b) return;
         row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-        look[row.dataset.sw] = hexN(b.dataset.c);
+        look[row.dataset.sw] = hexN(b.dataset.c); draw();
       }));
       const cp = ov.el.querySelector('[data-castpick]');   // be one of Actor Troop's characters (2026-11-24)
       if (cp) cp.addEventListener('click', e => {
@@ -601,16 +949,13 @@ function create(G, root) {
         if (id) { look.model = id; if (G.W && G.W.preloadCast) G.W.preloadCast(id); } else delete look.model;
         const note = cp.querySelector('[data-castnote]');
         if (note) note.textContent = who ? who.n + ': ' + who.d + '. Wears their own clothes; the colours below change your own look.' : 'Your own look: pick colours and a style below.';
+        draw();
       });
-      ov.el.querySelector('[data-styles]').addEventListener('click', e => {
-        const b = e.target.closest('[data-style]'); if (!b) return;
-        ov.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b));
-        look.style = +b.dataset.style;
-      });
+      f.addEventListener('click', e => { if (hairClick(e, ov.el, look)) draw(); });
       ov.el.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
       const done = home => {
         const name = (f.elements.name.value || '').trim() || (me && me.name ? me.name.split(' ')[0] : 'Alex');
-        look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked; look.long = [1, 2, 3, 6].includes(look.style);
+        look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked; look.long = LONG.includes(look.style);
         ov.close();
         resolve({ name: name.slice(0, 20), look, home });
       };
@@ -770,17 +1115,16 @@ function create(G, root) {
     const cur = Object.assign({ skin: hexN(SKIN[2]), hair: hexN(HAIR[1]), shirt: hexN(SHIRT[0]), style: s.look && s.look.long ? 1 : 0, glasses: false, beard: false, pack: true }, s.look || {});
     const sw = (name, list, key) => '<div class="cft-sw" data-sw="' + key + '"><span>' + name + '</span>' + list.map((c, k) => '<button type="button" style="background:' + c + '" data-c="' + c + '" class="' + (c === toHex(cur[key]) ? 'on' : '') + '" aria-label="' + name + ' ' + (k + 1) + '"></button>').join('') + '</div>';
     const ov = overlay('<div class="cft-card cft-look"><h3>🪞 Your look</h3>' + castPick(cur) + sw('Skin', SKIN, 'skin') + sw('Hair', HAIR, 'hair') + sw('Shirt', SHIRT, 'shirt') +
-      '<div class="cft-sw cft-styles" data-styles><span>Style</span>' + STYLES.map((n, k) => '<button type="button" class="cft-chipb ' + (k === cur.style ? 'on' : '') + '" data-style="' + k + '">' + n + '</button>').join('') + '</div>' +
-      ((W.WILD_HAIR || []).length ? '<div class="cft-sw cft-styles" data-wilds><span>Crazy hair</span>' + [[-2, 'Surprise me']].concat(W.WILD_HAIR.map((n, k) => [k, n]), [[-1, 'None']]).map(([k, n]) => '<button type="button" class="cft-chipb ' + (k === (cur.wild == null ? -2 : cur.wild) ? 'on' : '') + '" data-wild="' + k + '">' + n + '</button>').join('') + '</div>' : '') +
+      hairRows(cur, true) +
       ((W.HAIR_DYE || []).length ? sw('Hair dye', DYE, 'dye') + '<div class="cft-sw cft-styles" data-dyes><span>Dyed how</span>' + [[-2, 'Surprise me']].concat(W.HAIR_DYE.map((n, k) => [k, n]), [[-1, 'No dye']]).map(([k, n]) => '<button type="button" class="cft-chipb ' + (k === dyeOn(cur) ? 'on' : '') + '" data-dyem="' + k + '">' + n + '</button>').join('') + '</div>' : '') +
       '<div class="cft-row"><label class="cft-check"><input type="checkbox" data-flag="glasses" ' + (cur.glasses ? 'checked' : '') + '> Glasses</label><label class="cft-check"><input type="checkbox" data-flag="beard" ' + (cur.beard ? 'checked' : '') + '> Beard</label>' +
       '<label class="cft-check"><input type="checkbox" data-flag="pack" ' + (cur.pack !== false ? 'checked' : '') + '> Backpack</label></div>' +
       '<p class="muted small">Outfits, shoes and headphones from the shops show on you too. An outfit sets your shirt colour.</p>' +
       '<div class="cft-opts row"><button type="button" class="cft-btn primary" data-x>Looks good</button></div></div>', 'cft-lookwrap', { onclose: () => { W.showOff = false; G.dirty(); } });
-    const apply = () => { cur.long = [1, 2, 3, 6].includes(cur.style); s.look = cur; W.setLook(G.playerLook()); };
+    const apply = () => { cur.long = LONG.includes(cur.style); s.look = cur; W.setLook(G.playerLook()); };
     W.showOff = true;
     ov.el.addEventListener('click', e => {
-      const c = e.target.closest('[data-c]'), st = e.target.closest('[data-style]'), mb = e.target.closest('[data-model]');
+      const c = e.target.closest('[data-c]'), mb = e.target.closest('[data-model]');
       if (mb) {
         const M = G.D.CAST_MODELS || {}, id = mb.dataset.model || null;
         ov.el.querySelectorAll('[data-model]').forEach(x => x.classList.toggle('on', x === mb));
@@ -792,13 +1136,12 @@ function create(G, root) {
         return;
       }
       if (c) { const row = c.closest('[data-sw]'); row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === c)); cur[row.dataset.sw] = hexN(c.dataset.c); if (row.dataset.sw === 'dye') { if (cur.dyeM == null) cur.dyeM = 0; ov.el.querySelectorAll('[data-dyem]').forEach(x => x.classList.toggle('on', +x.dataset.dyem === dyeOn(cur))); } apply(); }
-      else if (e.target.closest('[data-wild]')) { const w = e.target.closest('[data-wild]'), k = +w.dataset.wild; ov.el.querySelectorAll('[data-wild]').forEach(x => x.classList.toggle('on', x === w)); if (k === -2) delete cur.wild; else cur.wild = k; apply(); }
+      else if (hairClick(e, ov.el, cur)) apply();
       else if (e.target.closest('[data-dyem]')) {   // how the dye sits: -2 = whatever comes, -1 = your own colour
         const w = e.target.closest('[data-dyem]'), k = +w.dataset.dyem;
-        if (k < 0) { delete cur.dyeM; if (k === -2) delete cur.dye; else cur.dye = -1; ov.el.querySelectorAll('[data-sw="dye"] button').forEach(x => x.classList.remove('on')); } else { cur.dyeM = k; if (cur.dye === -1) delete cur.dye; }
+        if (k < 0) { delete cur.dyeM; cur.dye = k; ov.el.querySelectorAll('[data-sw="dye"] button').forEach(x => x.classList.remove('on')); } else { cur.dyeM = k; if (cur.dye < 0) delete cur.dye; }
         ov.el.querySelectorAll('[data-dyem]').forEach(x => x.classList.toggle('on', +x.dataset.dyem === dyeOn(cur))); apply();
       }
-      else if (st) { ov.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === st)); cur.style = +st.dataset.style; apply(); }
       else if (e.target.closest('[data-x]')) ov.close();
     });
     ov.el.addEventListener('change', e => { const f = e.target.closest('[data-flag]'); if (f) { cur[f.dataset.flag] = f.checked; apply(); } });
@@ -942,7 +1285,7 @@ function create(G, root) {
       const h = s.clock;
       const sky = h >= 6 && h < 18 ? '☀️' : h >= 18 && h < 21 ? '🌇' : '🌙';
       setText('clock', '[data-clock]', sky + ' Day ' + s.day + ' · ' + fmtClock(h));
-      hudT -= dt;
+      hudT -= dt; appTick();
       if (hudT <= 0) {
         hudT = 0.3;
         const st = W.streetAt(W.player.pos.x, W.player.pos.z);
@@ -957,12 +1300,15 @@ function create(G, root) {
         // quest card
         const id = s.track && s.m[s.track] && s.m[s.track].s === 'active' ? s.track : null;
         const goal = G.rt.goal;
-        const q = $('[data-quest]');
-        if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', 'Your map marker · M to change it' + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
-        else if (id) { setText('qt', '[data-qtitle]', G.getM(id).title); setText('qs', '[data-qstep]', G.stepText(id)); q.classList.remove('idle'); }
-        else if (goal) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', 'Press E when you get there'); q.classList.add('idle'); }
-        else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone (Tab) for quests and odd jobs'); q.classList.add('idle'); }
+        const q = $('[data-quest]'); let count = ''; const th = shell.classList.contains('touch');
+        if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', (th ? 'Your map marker' : 'Your map marker · M to change it') + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
+        else if (id) { const sp = G.stepParts(id), one = th && s.m[id].items && G.camp && G.camp.coinGoal && G.camp.coinGoal(id); setText('qt', '[data-qtitle]', one ? sp[0] : G.getM(id).title);   /* phones hide the second line */ count = sp[1]; setText('qs', '[data-qstep]', sp[0]); q.classList.remove('idle'); }
+        else if (goal && !goal.card) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', th ? 'Tap the big button when you get there' : 'Press E when you get there'); q.classList.add('idle'); }
+        else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', gc.s); q.classList.add('idle'); }
+        else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone ' + (th ? '📱' : '(Tab)') + ' for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps
+        setText('qc', '[data-qcount]', count);
+        { const ck = id && !(goal && goal.mark) ? G.stepClock(id) : null, n = ck == null ? 0 : Math.ceil(ck); setText('qtm', '[data-qtime]', ck == null ? '' : '⏱ ' + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0')); $('[data-qtime]').classList.toggle('low', ck != null && ck <= 20); }   // against the clock
         setText('qd', '[data-qdist]', goal && goal.d != null ? fmtDist(goal.d) : '');
         $('[data-ride]').textContent = s.equip.ride ? D.ITEMS[s.equip.ride].e : '🚶';
         if (G.rpg) { const bd = G.rpg.badge(); setText('pts', '[data-pts]', bd ? '✨' + bd : ''); $('[data-pts]').hidden = !bd; }
@@ -972,7 +1318,7 @@ function create(G, root) {
       }
       const goal = G.rt.goal;
       if (goal) {
-        const p = W.player.pos, sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw), dx = goal.x - p.x, dz = goal.z - p.z;
+        const p = W.player.pos, sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw), to = (G.way && G.way.aim) || goal, dx = to.x - p.x, dz = to.z - p.z;   // the same way as the 3D arrow
         $('[data-qarrow]').style.transform = 'rotate(' + Math.atan2(dx * cy - dz * sy, -(dx * sy + dz * cy)) + 'rad)';
       }
       mmT -= dt;
@@ -992,7 +1338,7 @@ function create(G, root) {
     }
     for (const id of G.activeMissions()) { // where your other running missions want you
       const m = G.getM(id), tr = s.track === id; let q = null;
-      if (tr) q = goal && gl && !goal.mark ? goal : null; else if (s.m[id].tg) q = G.xz(s.m[id].tg);
+      if (tr) q = goal && gl && !goal.mark ? goal : null; else if (s.m[id].tg) q = G.targetXZ(id);
       if (!m || !q || out.some(o => tr ? o.on : Math.hypot(o.x - q.x, o.z - q.z) < 12)) continue;
       out.push({ key: 'm:' + id, x: q.x, z: q.z, l: G.hero ? G.hero.letterOf({ who: m.giver }) : '!', id, open: false, t: m.title, who: D.CAST[m.giver].n, place: G.stepText(id), on: tr });
     }
@@ -1029,7 +1375,7 @@ function create(G, root) {
       const cls = 'cft-mb' + (m.on ? ' on' : m.open ? '' : ' act') + (q.edge ? ' edge' : '') + (m.l.length > 1 ? ' two' : ''); if (el.className !== cls) el.className = cls;
       el.dataset.key = m.key;
       const an = Math.atan2(q.oy - (q.edge ? 0 : q.y), q.ox - (q.edge ? 0 : q.x)), lx = q.x - Math.cos(an) * q.r * 2.1, ly = q.y - Math.sin(an) * q.r * 1.75;   // (lx, ly) = where its distance is written
-      const d = Math.hypot(m.x - p.x, m.z - p.z), far = (q.edge && (m.on || o.dist)) || (o.stem && m.on), dt = far && !said.some(w => Math.abs(w.x - q.x) < 44 && Math.abs(w.y - q.y) < 26) && !L.some(w => w !== q && Math.abs(w.x - lx) < w.r + 16 && Math.abs(w.y - ly) < w.r + 7) ? fmtDist(d) : '';
+      const g0 = m.on && G.rt.goal, d = g0 && g0.d != null && Math.hypot(g0.x - m.x, g0.z - m.z) < 12 ? g0.d : Math.hypot(m.x - p.x, m.z - p.z), far = (q.edge && (m.on || o.dist)) || (o.stem && m.on), dt = far && !said.some(w => Math.abs(w.x - q.x) < 44 && Math.abs(w.y - q.y) < 26) && !L.some(w => w !== q && Math.abs(w.x - lx) < w.r + 16 && Math.abs(w.y - ly) < w.r + 7) ? fmtDist(d) : '';
       if (dt) said.push(q);
       if (el.children[1].textContent !== m.l) el.children[1].textContent = m.l;
       if (el.children[2].textContent !== dt) el.children[2].textContent = dt;
@@ -1042,8 +1388,8 @@ function create(G, root) {
   function minimapData(badges) {
     const s = save(), W = G.W, p = W.player.pos, markers = [], rects = [];
     const radar = s.equip.phone === 'phone3' ? 2 : s.equip.phone === 'phone2' ? 1 : 0;
-    for (const k of G.rt.pickups) if (!k.dead) markers.push({ x: k.x, z: k.z, color: k.mission ? '#ff5c8a' : D.PICKUPS[k.type].bg, r: k.mission ? 5 : 3.2, ring: k.mission ? '#fff' : 'rgba(0,0,0,.45)', edge: !!k.mission });
-    if (radar) for (const pl of G.allPlaces()) { if (Math.abs(pl.pin.x - p.x) > mmRadius * 1.4 || Math.abs(pl.pin.z - p.z) > mmRadius * 1.4) continue; const k = D.KINDS[pl.kind]; if (k && (k.sells.length || pl.kind === 'metro' || pl.kind === 'bank')) markers.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: k.e, ring: 'rgba(31,26,61,.5)' }); }
+    for (const k of G.rt.pickups) if (!k.dead) markers.push({ x: k.x, z: k.z, color: k.mission ? '#ff5c8a' : D.PICKUPS[k.type].bg, r: k.mission ? 5 : 3.2, ring: k.mission ? '#fff' : 'rgba(0,0,0,.45)', edge: !!k.mission, kind: k.mission ? 'keep' : 'small' });
+    if (radar) for (const pl of G.allPlaces()) { if (Math.abs(pl.pin.x - p.x) > mmRadius * 1.4 || Math.abs(pl.pin.z - p.z) > mmRadius * 1.4) continue; const k = D.KINDS[pl.kind]; if (k && (k.sells.length || pl.kind === 'metro' || pl.kind === 'bank')) markers.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: k.e, ring: 'rgba(31,26,61,.5)', kind: pl.kind === 'metro' ? 'move' : 'shop' }); }
     for (const id of Object.keys(s.biz)) { const q = G.xz(s.biz[id]); markers.push({ x: q.x, z: q.z, color: '#6b4eff', r: 7, emoji: G.BIZ[id].e, ring: '#fff', edge: true }); }
     // missions: a big letter per person (M for Max...), GTA-style; they stick to the minimap's edge with an arrow
     if (G.rt.spots) for (const sp of G.rt.spots.values()) if ((sp.open.length && !badges) || sp.who === 'boss') markers.push(sp.who === 'boss' ? { x: sp.x, z: sp.z, color: '#ffc21f', r: 6.5, emoji: '⚔️', ring: '#1f1a3d', edge: true }
@@ -1055,33 +1401,43 @@ function create(G, root) {
       const b = G.turfBounds(id);
       if (t.own) rects.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, fill: 'rgba(107,78,255,.16)', stroke: 'rgba(107,78,255,.6)' });
       else if (radar >= 2 || G.turfIdOf(p.x, p.z) === id) rects.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, fill: G.CREW[t.crew].color + '22', stroke: G.CREW[t.crew].color + '88' });
-      t.spots.forEach((sp, k) => { if (t.own && t.rival !== k) return; if (!t.own && t.tags[k]) return; const q = G.xz({ lat: sp[0], lon: sp[1] }); markers.push({ x: q.x, z: q.z, color: t.own ? '#ff4d4d' : G.CREW[t.crew].color, r: 4.5, emoji: t.own ? '🚨' : '', ring: '#fff', edge: t.own }); });
+      t.spots.forEach((sp, k) => { if (t.own && t.rival !== k) return; if (!t.own && t.tags[k]) return; const q = G.xz({ lat: sp[0], lon: sp[1] }); markers.push({ x: q.x, z: q.z, color: t.own ? '#ff4d4d' : G.CREW[t.crew].color, r: 4.5, emoji: t.own ? '🚨' : '', ring: '#fff', edge: t.own, kind: 'fight', top: t.own }); });
     }
     if (G.rt.race) G.rt.race.cps.forEach((c, i) => { if (i >= G.rt.race.i) markers.push({ x: c.x, z: c.z, color: i === G.rt.race.i ? '#ffc21f' : '#6b4eff', r: 6, emoji: '🏁', ring: '#fff', edge: i === G.rt.race.i }); });
     const h = G.homeSpot();
     markers.push({ x: h.x, z: h.z, color: '#ff5c8a', r: 8, emoji: '🏠', ring: '#fff', edge: true });
-    if (G.fun) G.fun.markers(markers);
-    if (G.chaos) G.chaos.markers(markers);
-    if (G.wacky) G.wacky.markers(markers);
-    if (G.story) { G.story.markers(markers); G.story.rects(rects); }   // taken blocks, the snail
-    if (G.camp) G.camp.markers(markers);
-    if (G.wild) G.wild.markers(markers);
-    if (G.stunt) G.stunt.markers(markers);
+    // every pin has a kind: 'keep' (always drawn), 'small', or a chip of the full map (MAP_KINDS); top = drawn from far away too
+    const tag = (kind, o) => { const n = markers.length; if (o) o.markers(markers); for (let i = n; i < markers.length; i++) if (!markers[i].kind) markers[i].kind = kind; };
+    tag('keep', G.fun); tag('secret', G.chaos); tag('keep', G.wacky); tag('fight', G.story); if (G.story) G.story.rects(rects);   // taken blocks, the snail
+    { const n = markers.length; tag('secret', G.camp); for (let i = n; i < markers.length; i++) { const m = markers[i]; if (m.edge) m.kind = 'keep'; else if (m.emoji === '🔥') m.kind = 'fight'; } }   // a MEGA always shows
+    tag('secret', G.wild); tag('move', G.stunt);
     if (G.babies) G.babies.markers(markers);
     if (G.build) G.build.markers(markers);   // 🏴 your rooftop base, 📯 the siren
     if (G.house) G.house.markers(markers);   // 🏠 crates the kaijus dropped
-    if (G.aim && G.aim.markers) G.aim.markers(markers);   // shooters lying around town
+    if (G.aim && G.aim.markers) tag('secret', G.aim);   // shooters lying around town
     const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
     if (ms) ms.list.forEach((m, i) => { const q = G.xz(m), on = ms.nav === i; markers.push({ x: q.x, z: q.z, color: on ? '#ff3d8b' : '#2bb3a3', r: on ? 8.5 : 7, letter: String(i + 1), ring: '#fff', edge: on, line: on, mark: i }); });
     const goal = G.rt.goal;
     if (goal && !goal.mark && !(badges && G.hero && G.hero.goalLetter && G.hero.goalLetter(goal))) markers.push({ x: goal.x, z: goal.z, color: '#6b4eff', r: 9, emoji: goal.e || '⭐', ring: '#ffc21f', edge: true });
     return { markers, rects };
   }
+  // The round map stays calm (2026-12-25, toxic round 2): on its rim only missions, home, your marker, a MEGA and the two nearest
+  // places you still have to free; zoomed out, the other pins are small dots.
+  function calmPins(list) {
+    const p = G.W.player.pos, small = mmRadius > 100;
+    const near = list.filter(m => m.edge && m.top && m.kind !== 'keep').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
+    for (const m of list) {
+      if (!m.kind || m.kind === 'keep') continue;
+      if (m.edge && !near.includes(m)) m.edge = false;
+      if (small && !m.top) { m.r = Math.min(m.r, m.kind === 'small' ? 2.4 : 3.6); m.ring = 'rgba(31,26,61,.55)'; }
+    }
+  }
   function drawMinimap() {
     if (!G.W) return;
     if (!mm.width || mm.width < 10) sizeMinimap();
     const d = minimapData(true);
-    G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects });
+    calmPins(d.markers);
+    G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
     const R = mmGeo.R; if (!R) return;
     const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 3;
     placeBadges($('[data-mmbadges]'), missionMarks(), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
@@ -1120,16 +1476,16 @@ function create(G, root) {
       if (e.code === 'Escape' || (e.code === 'Tab' && stack[stack.length - 1].el.classList.contains('cft-phone-wrap')) || (e.code === 'KeyI' && stack[stack.length - 1].el.classList.contains('cft-wardwrap')) || (e.code === 'KeyM' && stack[stack.length - 1].el.classList.contains('cft-fmap-wrap'))) {
         const top = stack[stack.length - 1];
         if (top.el.classList.contains('cft-dlg-wrap') || top.el.classList.contains('cft-fade') || top.el.classList.contains('cft-cine-wrap')) return;
-        e.preventDefault(); top.close();
+        e.preventDefault(); if (e.code === 'Escape') hadMouse = false; top.close();
       }
       return;
     }
     if (G.build && G.build.key(e)) return;   // C = build; while building R, T, 1-9 and Esc are its keys (cft-build.js)
-    if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); G.interact(); }
+    if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat && talkKeys.ok) G.interact(); }
     else if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
     else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
     else if (e.code === 'KeyV') G.toggleRide();
-    else if (e.code === 'KeyF') { if (!e.repeat) G.attack(); }
+    else if (e.code === 'KeyF') { if (!e.repeat) { G.attack(); if (G.fun) G.fun.hold(true); } }
     else if (e.code === 'KeyG') { if (!e.repeat && G.fun) G.fun.setBlock(true); }
     else if (e.code === 'KeyQ') { if (!e.repeat && G.fun) G.fun.quaff(); }
     else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
@@ -1145,7 +1501,7 @@ function create(G, root) {
   document.addEventListener('keydown', onKey);
   const unblock = () => { if (G.fun && G.fun.blocking) G.fun.setBlock(false); };
   const SLOT_KEYS = ['elem', 'gun', 'tool'];
-  function onKeyUp(e) { if (e.code === 'KeyG') unblock(); else if (e.code === 'KeyR') midUp(); }
+  function onKeyUp(e) { if (e.code === 'KeyG') unblock(); else if (e.code === 'KeyF') { if (G.fun) G.fun.hold(false); } else if (e.code === 'KeyR') midUp(); }
   document.addEventListener('keyup', onKeyUp);
   const unaim = () => { if (G.aim) { G.aim.fire(false); G.aim.useOff(false); G.aim.setAim(false); } };
   // the middle button (or R), 2026-12-24: while you focus it uses the element or tool; otherwise it opens the drag wheel
@@ -1158,24 +1514,29 @@ function create(G, root) {
   // the left click does what's active in the 1 2 3 panel while you hold it; releasing goes back to bonk"). Block: G / 🛡️.
   U.canvas.addEventListener('contextmenu', e => e.preventDefault());
   U.canvas.addEventListener('mousedown', e => { if (G.build && G.build.on()) { e.preventDefault(); if (e.button === 2) G.build.remove(); return; } if (e.button === 2 && G.W && G.state() === 'play' && !stack.length && G.aim) { e.preventDefault(); G.aim.setAim(true); } else if (e.button === 1) { e.preventDefault(); midDown(); } });
-  const onMouseUp = e => { if (e.button === 2) unaim(); else if (e.button === 1) midUp(); else if (e.button === 0 && G.aim) G.aim.fire(false); };
+  const onMouseUp = e => { if (e.button === 2) unaim(); else if (e.button === 1) midUp(); else if (e.button === 0) { if (G.aim) G.aim.fire(false); if (G.fun) G.fun.hold(false); } };
   window.addEventListener('mouseup', onMouseUp);
   { const b = $('[data-block]');
     b.addEventListener('pointerdown', e => { e.preventDefault(); if (G.fun && G.state() === 'play' && !stack.length) G.fun.setBlock(true); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, unblock); }
-  $('[data-act]').addEventListener('click', () => G.interact());
+  $('[data-act]').addEventListener('click', () => { if (!guarded()) G.interact(); });
   $('[data-phone]').addEventListener('click', () => U.phone());
   $('[data-photo]').addEventListener('click', e => { e.stopPropagation(); if (G.photo) G.photo(); });
   $('[data-ride]').addEventListener('click', () => G.toggleRide());
   $('[data-bonk]').addEventListener('click', () => G.attack());
+  $('[data-bonk]').addEventListener('pointerdown', () => { if (G.fun) G.fun.hold(true); });   // held = the Charged Punch talent; the release is onMouseUp / pointerup
+  $('[data-bonk]').addEventListener('pointerup', () => { if (G.fun) G.fun.hold(false); });
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());
   $('.cft-lvl').addEventListener('click', () => U.phone('hero'));
-  // a left click: with the sight up, fire the shooter; else (mouse captured) bonk
+  // a left click: with the sight up, fire the shooter; else (mouse captured) bonk. The click that takes the mouse does nothing else
+  // (toxic round 4: "Click to look around also means smash the bakery"): also when the browser gave the mouse back a moment before
+  // it (the label had just asked for that click), or right after a sheet closed.
+  const grabbing = () => !G.W.isLocked() || words.asked() || performance.now() - closedT < D.TUNE.words.closeGrab * 1000;
   U.canvas.addEventListener('mousedown', e => {
     if (e.button !== 0 || !G.W || G.state() !== 'play' || stack.length) return;
-    if (G.build && G.build.on()) { if (G.W.isLocked()) G.build.place(); return; }   // building: a click places the piece
+    if (G.build && G.build.on()) { if (!grabbing()) G.build.place(); return; }   // building: a click places the piece
     if (G.aim && G.aim.on()) { e.preventDefault(); G.aim.fire(true); }
-    else if (G.W.isLocked()) G.attack(G.W.cam.yaw);   // face where the crosshair points, then bonk (2026-12-18)
+    else if (!grabbing()) { G.attack(G.W.cam.yaw); if (G.fun) G.fun.hold(true); }   // face where the crosshair points, then bonk (2026-12-18)
   });
   $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms],[data-gfx]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
@@ -1196,13 +1557,59 @@ function create(G, root) {
   $('[data-colour]').addEventListener('click', () => U.phone('colour'));
   $('[data-jump]').addEventListener('touchstart', e => { if (G.W) { G.W.input.jump = true; G.W.input.hold = true; } e.preventDefault(); }, { passive: false });
   for (const ev of ['touchend', 'touchcancel']) $('[data-jump]').addEventListener(ev, () => { if (G.W) G.W.input.hold = false; });  // held: jetpack thrust, gliding
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { hadMouse = true; words.mouseGone(); if (stack.length && G.W) G.W.unlock(); }   // a sheet opened while the browser was still capturing
+    if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; });
 
   // ------------------------------------------------------------------ the phone
   const APPS = [
     ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
     ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
   ];
+  // The phone starts with the apps that matter on day one (2026-12-25, toxic round 2: "24 apps, all open from second one").
+  // The others turn up when they first matter, one at a time, each with one short tip. save.apps = {id: 1 new, 2 opened};
+  // a save from before gets everything it has a use for, without a word. "Show all apps" at the end of the home screen.
+  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'hero', 'bag', 'settings']);
+  const any = o => !!o && Object.keys(o).length > 0;
+  const APP_WHEN = {
+    foes: [(s, c) => c('bonks') > 0, 'Every figment you have met, and what it can\'t stand'],
+    people: [(s, c) => any(s.friends) || any(s.rel) || c('flirts') > 0 || c('dates') > 0 || !!s.partner, 'Your friends and sweethearts, and how they feel about you'],
+    business: [(s, c, L) => c('jobs') > 0 || any(s.biz) || L >= 6, 'You have earned your first pay. One day you can own the shop'],
+    dex: [(s, c) => c('photos') > 0 || c('dex') > 0, 'Every strange creature you take a photo of (P)'],
+    stunt: [(s, c) => c('stunts') > 0, 'Your best jumps, flips and drifts'],
+    album: [s => any(s.stickers), 'The stickers you collect. A full set pays off'],
+    ach: [s => !!s.rpg && any(s.rpg.ach), 'What you have pulled off so far, and the titles you can wear for it'],
+    street: [(s, c, L) => c('helped') > 0 || any(s.fun && s.fun.grudges) || (s.fun && s.fun.crushes || []).length > 0 || L >= 4, 'Who likes you around here, and who doesn\'t'],
+    colour: [s => Object.keys(s.m).some(k => s.m[k].s === 'done' && k !== 'c1-couch'), 'Which blocks have their colour back, and what the others still need'],
+    build: [(s, c, L) => c('built') > 0 || L >= 3, 'What you can make from everything you smash (C)'],
+    camp: [(s, c, L) => L >= 3 || c('megas') > 0, 'How weird the city has become, and how many secrets are left to find'],
+    diary: [s => s.day >= 2, 'What happened to you, day by day'],
+    rep: [(s, c, L) => L >= 4, 'Five groups have noticed you. The more they like you, the better their presents'],
+    chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'Your best mayhem so far, and your aura'],
+    turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'Take over the city block by block, tag by tag'],
+    homes: [(s, c, L) => s.apt.tier > 0 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
+    story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Three villains want your city. Choose a side, or none'],
+  };
+  let appT = 0;
+  function appReady(id) { const s = save(), w = APP_WHEN[id], L = G.level(); if (!w || L >= 10) return true; try { return !!w[0](s, k => s.counters[k] || 0, L); } catch (e) { console.error('[cft] app ' + id, e); return true; } }
+  function apps() { const s = save(); if (!s.apps) { s.apps = {}; for (const a of APPS) if (!DAY1.has(a[0]) && appReady(a[0])) s.apps[a[0]] = 2; } return s.apps; }
+  const appShown = id => DAY1.has(id) || !APP_WHEN[id] || !!save().settings.allApps || !!apps()[id];
+  U.appShown = appShown;
+  // every app keeps its place (toxic round 4): the order in which they turned up, in save.appSpots; a new one goes to the end
+  function appList() {
+    const s = save(), at = Array.isArray(s.appSpots) ? s.appSpots : (s.appSpots = []);
+    for (const day1 of [true, false]) for (const a of APPS) if (DAY1.has(a[0]) === day1 && appShown(a[0]) && !at.includes(a[0])) at.push(a[0]);
+    return at.map(id => APPS.find(a => a[0] === id)).filter(a => a && appShown(a[0]));
+  }
+  function appTick() {   // about once a second; one new app at a time
+    const t = performance.now() / 1000;
+    if (t - appT < 1 || G.state() !== 'play' || G.dreaming()) return;
+    appT = t; const got = apps();
+    const s = save(); if (s.appAt != null && s.playMs - s.appAt < D.TUNE.words.appGap * 1000) return;   // minutes you played, also over a reload
+    const id = Object.keys(APP_WHEN).find(k => !got[k] && appReady(k)); if (!id) return;
+    const a = APPS.find(x => x[0] === id);
+    s.appAt = s.playMs; got[id] = 1; appList(); G.dirty();
+    U.tip('📱 New on your phone (Tab): ' + a[1] + ' ' + a[2] + '. ' + APP_WHEN[id][1] + '.');
+  }
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
     if (app === 'map') { if (phoneOv) phoneOv.close(); return U.fullMap(); }   // the map is always the full-screen one (2026-12-02)
@@ -1220,6 +1627,7 @@ function create(G, root) {
     if (!phoneOv) return;
     if (app === 'map') { phoneOv.close(); U.fullMap(); return; }   // the phone's Map app opens the full-screen map
     phoneApp = app;
+    if (app && !DAY1.has(app)) { const g = apps(); if (g[app] !== 2) { g[app] = 2; G.dirty(); } }   // opened from a button on the screen: it is on the phone from now on
     const s = save(), body = phoneOv.el.querySelector('[data-pbody]');
     phoneOv.el.querySelector('[data-ptitle]').textContent = app ? APPS.find(a => a[0] === app)[2] : '📱 ' + s.name + '\'s phone';
     phoneOv.el.querySelector('[data-pmoney]').textContent = G.fmt$(s.money);
@@ -1231,12 +1639,14 @@ function create(G, root) {
   U.refreshPhone = () => { if (phoneOv) { const b = phoneOv.el.querySelector('[data-pbody]'), st = b.scrollTop; render(phoneApp); b.scrollTop = st; } };
   function homeScreen() {
     const s = save(), act = G.activeMissions().length, open = G.openMissions().length;
-    const badge = { quests: act + open, people: Object.keys(s.friends).length, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length,
-      street: s.fun && s.fun.crushes ? s.fun.crushes.length : 0, hero: G.rpg ? G.rpg.badge() : 0 };
-    return '<div class="cft-apps">' + APPS.map(a => '<button type="button" class="cft-app" data-app="' + a[0] + '"><span>' + a[1] + '</span><b>' + a[2] + '</b>' +
-      (badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>').join('') + '</div>' +
+    // a number only when there is something to do in there right now: a mission to choose, a till to empty, a talent point to spend
+    const badge = { quests: act ? 0 : open, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length, hero: G.rpg ? G.rpg.badge() : 0 };
+    const got = apps(), list = appList(), fresh = (list.filter(a => got[a[0]] === 1).pop() || [])[0], hidden = APPS.filter(a => !DAY1.has(a[0]) && !got[a[0]]).length;
+    return '<div class="cft-apps">' + list.map(a => '<button type="button" class="cft-app" data-app="' + a[0] + '"><span>' + a[1] + '</span><b>' + a[2] + '</b>' +
+      (a[0] === fresh ? '<i>new</i>' : badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>').join('') + '</div>' +
       '<div class="cft-pcard"><b>☀️ Day ' + s.day + ' · ' + fmtClock(s.clock) + '</b><span>' + esc(s.apt.label || '') + ' · ' + esc(D.APARTMENTS[s.apt.tier].n) + '</span></div>' +
-      '<div class="cft-row"><button type="button" class="cft-btn" data-act="help">🎮 Controls</button><button type="button" class="cft-btn" data-act="exit">💾 Save & exit</button></div>';
+      '<div class="cft-row"><button type="button" class="cft-btn" data-act="help">🎮 Controls</button><button type="button" class="cft-btn" data-act="exit">💾 Save & exit</button></div>' +
+      (hidden ? '<label class="cft-check cft-allapps"><input type="checkbox" data-set="allApps" ' + (s.settings.allApps ? 'checked' : '') + '> Show all apps <small>(' + hidden + ' more turn up as you play)</small></label>' : '');
   }
   const bar = (v, max, cls) => '<div class="cft-bar ' + (cls || '') + '"><i style="width:' + Math.max(0, Math.min(100, v / max * 100)) + '%"></i></div>';
   const VIEWS = {};
@@ -1245,7 +1655,7 @@ function create(G, root) {
     const act = G.activeMissions(), open = G.openMissions();
     const card = id => {
       const m = G.getM(id), st = G.curStep(id), c = D.CAST[m.giver];
-      return '<div class="cft-q ' + (s.track === id ? 'tracked' : '') + '"><div class="cft-q-h"><span>' + (m.job || m.rush ? (m.title.split(' ')[0]) : c.e) + '</span><b>' + esc(m.title) + '</b></div>' +
+      return '<div class="cft-q ' + (s.track === id ? 'tracked' : '') + '"><div class="cft-q-h"><span>' + (m.job || m.rush ? (m.title.split(' ')[0]) : G.face(m.giver, c.e)) + '</span><b>' + esc(m.title) + '</b></div>' +
         '<p>' + esc(G.stepText(id)) + '</p><small>Step ' + (s.m[id].st + 1) + ' of ' + m.steps.length + (st && st.when ? ' · ⏰ ' + st.when[0] + ':00–' + st.when[1] + ':00' : '') + '</small>' +
         '<div class="cft-row">' + (s.track === id ? '<span class="cft-tag">🎯 Tracking</span>' : '<button type="button" class="cft-btn sm primary" data-act="track" data-id="' + id + '">🎯 Track</button>') +
         '<button type="button" class="cft-btn sm ghost" data-act="abandon" data-id="' + id + '">Drop</button></div></div>';
@@ -1255,9 +1665,9 @@ function create(G, root) {
     return '<div class="cft-sec"><h4>Active (' + act.length + ')</h4>' + (act.length ? act.map(card).join('') : '<p class="muted">No active quests. Look for people with a yellow <b>!</b> over their head.</p>') + '</div>' +
       '<div class="cft-sec"><h4>People with missions (' + open.length + ')</h4>' + (open.length ? open.slice(0, 30).map(id => {
         const m = G.getM(id), c = D.CAST[m.giver], sp = G.spotOf(m.giver, m.at);
-        return '<div class="cft-li"><span>' + c.e + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
+        return '<div class="cft-li"><span>' + G.face(m.giver, c.e) + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
       }).join('') : '<p class="muted">Nobody needs you right now. Level up, explore, try odd jobs.</p>') + '</div>' +
-      '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + G.fmt$(j.pay) + '</small></div>' +
+      '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + (r => G.fmt$(r.money) + ' · ' + G.xpPay(r.xp, 'quest') + ' XP')(G.payOf({ job: j.w || 1 })) + '</small></div>' +
         (j.taken ? '<span class="cft-tag">Taken</span>' : '<button type="button" class="cft-btn sm primary" data-act="job" data-id="' + j.i + '">Take</button>') + '</div>').join('') + '</div>' +
       '<div class="cft-sec"><h4>Story</h4><p class="muted">' + done + ' of ' + D.MISSIONS.length + ' missions done. See them all on the Quests page.</p>' + bar(done, D.MISSIONS.length) + '</div>';
   };
@@ -1272,34 +1682,54 @@ function create(G, root) {
     const r = U.rect(cv), dpr = pxK();
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const d = bigMapData(), p = G.W.player.pos;
-    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects });
+    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
   }
-  function bigMapData(badges) {
+  function fmData(badges) {
     const d = minimapData(badges), s = save();
     d.rects = [];
     for (const id of Object.keys(s.turf)) { const t = s.turf[id]; if (!t.spots) continue; const b = G.turfBounds(id); d.rects.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, fill: t.own ? 'rgba(107,78,255,.2)' : G.CREW[t.crew].color + '22', stroke: t.own ? '#6b4eff' : G.CREW[t.crew].color + '99', label: (t.own ? '🏳️‍🌈 ' : G.CREW[t.crew].e + ' ') + t.name }); }
     if (G.story) G.story.rects(d.rects);   // a villain's 2 km block
-    d.markers = d.markers.filter(m => m.r > 4);
     return d;
   }
+  function bigMapData(badges) { const d = fmData(badges); d.markers = d.markers.filter(m => m.r > 4); return d; }
   // The full-screen map (2026-12-02, play-test 25): M or a click on the minimap. Drag to pan, wheel / ＋ － to zoom, tap
   // the map to drop a numbered marker and head there (the gold arrow and the minimap point the way), tap a marker to head
   // there, tap the one you're heading to to remove it. Up to 9 markers (the oldest goes). Markers: G.marks().
-  let fmScale = 0.6;
+  let fmScale = 0.6, fmKind = 'all';
+  const MAP_KINDS = [['all', '🗺️', 'All'], ['mission', '❗', 'Missions'], ['shop', '🛒', 'Shops'], ['fight', '😈', 'Fights'], ['move', '🚇', 'Transport'], ['secret', '✨', 'Secrets']];
+  const MAP_NEAR = 0.85;   // px per metre: from here on "All" shows every pin; further out only missions, home, your markers and mini-tasks
+  // which pins the full map draws: a chip = only that kind, at any zoom
+  function mapPins(list) {
+    const p = G.W.player.pos, keep = m => !m.kind || m.kind === 'keep';
+    if (fmKind === 'all') return list.filter(m => keep(m) || m.top ? m.r > 4 : fmScale >= MAP_NEAR && m.r > 4 && m.kind !== 'small');
+    const out = list.filter(m => keep(m) ? m.r > 4 : m.kind === fmKind);
+    if (fmKind === 'shop' || fmKind === 'move') {   // the pins of the game only know what is close by
+      const has = (x, z) => out.some(m => !keep(m) && Math.hypot(m.x - x, m.z - z) < 3);
+      const far = G.allPlaces().filter(q => { const k = D.KINDS[q.kind]; return k && (fmKind === 'move' ? q.kind === 'metro' : k.sells.length > 0) && !has(q.pin.x, q.pin.z); });
+      far.sort((a, b) => Math.hypot(a.pin.x - p.x, a.pin.z - p.z) - Math.hypot(b.pin.x - p.x, b.pin.z - p.z));
+      for (const q of far.slice(0, 90)) out.push({ x: q.pin.x, z: q.pin.z, color: '#ffffff', r: 6, emoji: D.KINDS[q.kind].e, ring: '#1f1a3d', kind: fmKind });
+    }
+    return out;
+  }
+  U.mapView = (kind, scale) => { if (kind) fmKind = kind; if (scale) fmScale = scale; return { kind: fmKind, scale: fmScale, pins: G.W ? mapPins(fmData(true).markers) : [] }; };   // tests
   U.fullMap = function () {
     if (!G.W || stack.length) return;
     const c = { x: G.W.player.pos.x, z: G.W.player.pos.z };
     const ov = overlay('<div class="cft-fmap"><canvas data-fm></canvas><div class="cft-mbs big" data-fm-badges></div>' +
-      '<div class="cft-fm-top"><b>🗺️ Map</b><span data-fm-tip></span><span class="cft-fm-legend"><i class="cft-mb">M</i>a mission waits there <i class="cft-mb on">M</i>the one you follow · tap a letter to go there</span></div>' +
+      '<div class="cft-fm-top"><b>🗺️ Map</b><span data-fm-tip></span><div class="cft-fm-chips" data-fm-chips role="group" aria-label="What the map shows">' + MAP_KINDS.map(k => '<button type="button" class="cft-chipb" data-kind="' + k[0] + '"><span aria-hidden="true">' + k[1] + '</span> ' + k[2] + '</button>').join('') + '</div></div>' +
       '<div class="cft-fm-tasks" data-fm-tasks></div>' +
       '<div class="cft-fm-btns"><button type="button" class="cft-pbtn" data-fm="close" title="Close (M or Esc)" aria-label="Close the map">✕</button><button type="button" class="cft-pbtn" data-fm="in" aria-label="Zoom in">＋</button><button type="button" class="cft-pbtn" data-fm="out" aria-label="Zoom out">－</button><button type="button" class="cft-pbtn" data-fm="me" title="Back to you" aria-label="Back to you">◎</button><button type="button" class="cft-pbtn" data-fm="clear" title="Remove all markers" aria-label="Remove all markers">🗑️</button></div></div>',
-      'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); G.dirty(); } });
+      'cft-fmap-wrap', { onclose: () => { window.removeEventListener('resize', draw); if (G.way) G.way.onNew = null; G.dirty(); } });
     const cv = ov.el.querySelector('canvas'), tip = ov.el.querySelector('[data-fm-tip]');
+    const chips = ov.el.querySelector('[data-fm-chips]');
+    chips.addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (!b) return; fmKind = b.dataset.kind === fmKind ? 'all' : b.dataset.kind; draw(); });
     function draw() {
       const r = U.rect(cv), k = pxK();
       cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
-      const d = bigMapData(true), m = G.marks();
-      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects });
+      for (const b of chips.children) { const on = b.dataset.kind === fmKind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+      const d = fmData(true), m = G.marks();
+      d.markers = mapPins(d.markers);
+      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
       const top = U.rect(ov.el.querySelector('.cft-fm-top')), tk = U.rect(ov.el.querySelector('[data-fm-tasks]')), hw = r.width / 2, hh = r.height / 2;
       const x0 = -hw + 24, x1 = hw - 78, y0 = top.bottom - r.top - hh + 26, y1 = hh - 34, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, px = tk.right - r.left - hw + 26, py = tk.top - r.top - hh - 32;
       placeBadges(ov.el.querySelector('[data-fm-badges]'), missionMarks(), { tag: 'button', r: 15, gap: 22, dist: true, stem: 9,
@@ -1312,6 +1742,8 @@ function create(G, root) {
     // mini-tasks (2026-12-18): the places the figments hold that you passed, nearest first; Go = a marker there + the arrow
     const taskEl = ov.el.querySelector('[data-fm-tasks]');
     let taskKey = '';
+    const KEY = '<p class="cft-fm-key"><span><i class="cft-mb">M</i> A mission. <i class="cft-mb on">M</i> The one you follow. Tap to go.</span>' +
+      '<span>🔴 Figments hold it: win it back. 💀 Closed station.</span><span>＋ Zoom in for every pin, or tap a button on top.</span></p>';
     function tasks() {
       const list = G.hero && G.hero.miniTasks ? G.hero.miniTasks() : [];
       const P0 = G.W.player.pos, ms = missionMarks().map(q => Object.assign(q, { d: Math.hypot(q.x - P0.x, q.z - P0.z) })).sort((a, b) => a.d - b.d);
@@ -1319,7 +1751,7 @@ function create(G, root) {
       if (k === taskKey) return;
       taskKey = k;
       taskEl.innerHTML = (ms.length ? '<b>Missions</b>' + ms.map(q => '<button type="button" class="' + (q.on ? 'on' : '') + '" data-mission="' + esc(q.key) + '"><i class="cft-mb' + (q.on ? ' on' : q.open ? '' : ' act') + (q.l.length > 1 ? ' two' : '') + '">' + esc(q.l) + '</i><i>' + esc(q.t) + '<small>' + esc(q.who) + ' · ' + fmtDist(q.d) + '</small></i><em>' + (q.on ? 'Following' : 'Go') + '</em></button>').join('') : '') + '<b>📍 Mini-tasks</b>' + (list.length ? list.slice(0, 12).map(t => '<button type="button" data-task="' + esc(t.id) + '"><span>' + t.e + '</span><i>' + esc(t.n) + '<small>' + (t.d < 1000 ? Math.round(t.d) + ' m' : (t.d / 1000).toFixed(1) + ' km') + (t.held ? ' · figments inside!' : '') + '</small></i><em>Go</em></button>').join('')
-        : '<small>Pass a shop the figments hold (😈 on its sign, a red pin on the map) and it waits here until you free it.</small>');
+        : '<small>Pass a shop the figments hold (😈 on its sign) and it waits here until you free it.</small>') + KEY;
       requestAnimationFrame(() => { if (taskEl.isConnected) draw(); });   // the list just changed size: letters keep clear of it
     }
     // a letter (on the map or in the list): follow that mission and centre the map between you and it
@@ -1381,6 +1813,7 @@ function create(G, root) {
       draw();
     });
     window.addEventListener('resize', draw);
+    if (G.way) G.way.onNew = draw;   // the way to a new goal is found a moment after the tap
     U.fullMap.tap = tap; U.fullMap.ov = ov;   // for tests
     requestAnimationFrame(draw);
     return ov;
@@ -1432,7 +1865,7 @@ function create(G, root) {
   VIEWS.people = function () {
     const s = save();
     const f = s.settings.follow;
-    const person = (id, extra) => { const c = D.CAST[id], r = s.rel[id] || 0; return '<div class="cft-li"><span>' + c.e + '</span><div><b>' + esc(c.n) + '</b><small>' + esc(extra || c.role) + '</small>' + bar(r, 100, 'rel') + '</div>' +
+    const person = (id, extra) => { const c = D.CAST[id], r = s.rel[id] || 0; return '<div class="cft-li"><span>' + G.face(id, c.e) + '</span><div><b>' + esc(c.n) + '</b><small>' + esc(extra || c.role) + '</small>' + bar(r, 100, 'rel') + '</div>' +
       (Object.keys(s.bag).some(k => D.ITEMS[k] && D.ITEMS[k].type === 'gift') ? '<button type="button" class="cft-btn sm" data-act="gift" data-id="' + id + '">🎁</button>' : '') + '</div>'; };
     let h = '';
     if (s.partner) h += '<div class="cft-sec"><h4>💘 ' + (s.married ? 'Married to' : s.engaged ? 'Engaged to' : 'Your ' + (s.pref === 'bf' ? 'boyfriend' : 'girlfriend')) + '</h4>' + person(s.partner, s.married ? 'Spouse' : s.engaged ? 'Fiancé(e) 💍' : 'Dating') +
@@ -1500,7 +1933,7 @@ function create(G, root) {
     return heroCard + '<div class="cft-pcard"><b>' + (v.king ? '👑 ' : '🧡 ') + esc(v.folkTitle) + '</b><span>' + v.hearts + ' street hearts' + (v.king ? ' · a tribute arrives every morning' : ' · crowned at ' + v.crownAt) + '</span>' +
       (v.king ? '' : bar(v.hearts, v.crownAt)) + '<small>Street folk sit on corners all over town (🧡 on the map). A coin, some food or a listening ear earns hearts.</small></div>' +
       '<div class="cft-sec"><h4>💕 Sweethearts (' + v.crushes.length + ')' + (v.crushTitle ? ' · ' + esc(v.crushTitle) : '') + '</h4>' +
-      (v.crushes.length ? v.crushes.map(c => '<div class="cft-li"><span>💕</span><div><b>' + esc(c.name) + ' ' + hearts(c.love) + '</b><small>' + c.dist + ' m away · ' + (c.seen > 1 ? 'misses you (' + c.seen + ' days)' : 'saw you ' + (c.seen ? 'yesterday' : 'today')) + '</small>' + bar(c.love, 100, 'rel') + '</div>' +
+      (v.crushes.length ? v.crushes.map(c => '<div class="cft-li"><span>' + G.face(c.name, '💕') + '</span><div><b>' + esc(c.name) + ' ' + hearts(c.love) + '</b><small>' + c.dist + ' m away · ' + (c.seen > 1 ? 'misses you (' + c.seen + ' days)' : 'saw you ' + (c.seen ? 'yesterday' : 'today')) + '</small>' + bar(c.love, 100, 'rel') + '</div>' +
         '<button type="button" class="cft-btn sm" data-act="findcrush" data-id="' + c.id + '">🎯</button></div>').join('')
         : '<p class="muted">Nobody yet. Walk up to a stranger, press E and try a pick-up line. Charm and style help.</p>') + '</div>' +
       babySquad() +
@@ -1625,11 +2058,11 @@ function create(G, root) {
     const ups = v.bag.filter(it => v.upgrade(it)).length;
     h += '<div class="cft-sec"><h4>🛡️ Gear · ❤️ ' + (G.fun ? Math.ceil(G.fun.hp()) + '/' + G.fun.maxHp() : '') + ' health · armour ' + v.armor + '</h4><div class="cft-li"><span>👕</span><div><b>' + v.worn.filter(w => w.it).length + ' loot pieces worn · ' + v.bag.length + ' spare</b>' +
       '<small>' + (ups ? '▲ ' + ups + ' possible upgrade' + (ups > 1 ? 's' : '') + '. ' : '') + 'Swap gear and charms in the Wardrobe: your character with a slot for each thing.</small></div><button type="button" class="cft-btn sm primary" data-act="wardrobe" data-id="">Open</button></div></div>';
-    h += '<div class="cft-sec"><h4>🌳 Talents · ' + v.points + ' point' + (v.points === 1 ? '' : 's') + ' to spend</h4><p class="muted small">A point every level. Three points in a branch open its next tier; the fifth tier is that branch\'s big one.</p>';
+    h += '<div class="cft-sec"><h4>🌳 Talents · ' + v.points + ' point' + (v.points === 1 ? '' : 's') + ' to spend</h4><p class="muted small">A point every level. Each branch starts with new moves; three points in it open the next tier, and the fifth tier is its big one.</p>';
     for (const br of v.branches) {
       h += '<div class="cft-branch"><b class="cft-branch-h">' + br.b.e + ' ' + br.b.n + ' <small>' + br.spent + ' · ' + esc(br.b.blurb) + '</small></b>' + br.talents.map(x =>
         '<button type="button" class="cft-tal' + (x.rank ? ' got' : '') + (x.can ? ' can' : '') + (x.open ? '' : ' locked') + '" data-act="talent" data-id="' + x.t.id + '"><span>' + (x.open ? x.t.e : '🔒') + '</span><b>' + esc(x.t.n) +
-        '</b><em>' + x.rank + '/' + x.t.max + '</em><small>' + (x.open ? esc(x.text) : 'Tier ' + x.t.tier + ': spend ' + ((x.t.tier - 1) * 3) + ' points in ' + br.b.n + ' first') + '</small></button>').join('') + '</div>';
+        (x.t.act ? ' <i>New move</i>' : '') + '</b><em>' + x.rank + '/' + x.t.max + '</em><small>' + (x.open ? esc(x.text) : 'Tier ' + x.t.tier + ': spend ' + ((x.t.tier - 1) * 3) + ' points in ' + br.b.n + ' first') + '</small></button>').join('') + '</div>';
     }
     h += '<div class="cft-row"><span class="muted small">' + v.spent + ' points spent</span>' + (v.spent ? '<button type="button" class="cft-btn sm ghost" data-act="respec">Reset talents ' + (v.respecCost ? G.fmt$(v.respecCost) : '(free the first time)') + '</button>' : '') + '</div></div>';
     for (const it of s.rpg.loot) it.fresh = 0;
@@ -1693,6 +2126,7 @@ function create(G, root) {
       save().settings[set.dataset.set] = set.checked; G.dirty();
       if (set.dataset.set === 'music' && window.ArkMusic) window.ArkMusic.enabled(set.checked);
       if (set.dataset.set === 'colour' && G.color) G.color.apply('snap');
+      if (set.dataset.set === 'allApps') U.refreshPhone();
       return;
     }
     const b = e.target.closest('[data-act]');
@@ -1841,10 +2275,10 @@ function create(G, root) {
   };
   U.metroPanel = function (here) {
     const s = save();
-    const list = s.metro.filter(m => m.id !== here.id);
+    const list = G.rides(here);
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🚇</span><div><b>' + esc(here.name || 'Metro') + '</b><small>Ride to any station you\'ve freed from its guardian · $3</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div>' +
       (list.length ? list.map((m, i) => '<div class="cft-li"><span>🚉</span><div><b>' + esc(m.name) + '</b><small>' + (G.W ? Math.round(Math.hypot(G.xz(m).x - G.W.player.pos.x, G.xz(m).z - G.W.player.pos.z)) + ' m away' : '') + '</small></div><button type="button" class="cft-btn sm primary" data-i="' + i + '">Ride</button></div>').join('')
-        : '<p class="muted">Every metro entrance has a guardian (💀 on the map). Beat it and the station joins your network: ride between them in seconds.</p>') + '</div>', 'cft-center', { dismiss: true });
+        : '<p class="muted">Every metro station has a guardian (💀 on the map). Beat it and the station joins your network: ride between them in seconds.</p>') + '</div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-x]').onclick = () => ov.close();
     ov.el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { ov.close(); G.metroTo(list[+b.dataset.i]); } });
   };
@@ -1852,8 +2286,10 @@ function create(G, root) {
   U.init = function () { sizeMinimap(); setTimeout(() => U.onReady && U.onReady(), 0); };
   U.applySettings = function () { const s = save(); U.fit(); if (s && s.settings.mapSize) $('[data-mmwrap]').dataset.size = s.settings.mapSize; requestAnimationFrame(sizeMinimap); };
   U.destroy = function () {
+    words.destroy();
+    if (keysCard) keysCard.close();
     document.removeEventListener('keydown', onKey);
-    document.removeEventListener('keyup', onKeyUp);
+    document.removeEventListener('keyup', onKeyUp); window.removeEventListener('keydown', talkDown, true); window.removeEventListener('keyup', talkUp, true);
     window.removeEventListener('blur', unblock);
     window.removeEventListener('blur', unaim);
     window.removeEventListener('mouseup', onMouseUp);

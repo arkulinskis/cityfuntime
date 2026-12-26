@@ -16,9 +16,9 @@
 
 ## Responsibilities
 
-- **The hype overlay:** big tilted words (`H.word`), the compliment ticker (`H.ticker`), cheering passers-by. Respects `save.settings.hype` = `'max'` (default) | `'some'` | `'off'`.
+- **The hype overlay:** big tilted words (`H.word`), the ticker (`H.ticker`, story lines only), cheering passers-by. Respects `save.settings.hype` = `'max'` (default) | `'some'` | `'off'`.
 - **Reacting to game events** (`H.event`): kill streaks, parry, dodge, block, combo, smash streaks, mission complete, level up.
-- **Ambient adoration:** compliments/flirts, selfie fans, admirers bringing gear gifts.
+- **Ambient adoration:** compliments/flirts (`praise`: only a bubble over somebody who is there, never two within `D.TUNE.hype.praiseGap` s, none in a fight; `cheerGap` for WOOO!), selfie fans, admirers bringing gear gifts.
 - **Swagger** (`save.hero.swag`, 0-100) and **main character mode** (speed and damage multipliers, golden light).
 - **Outposts:** every `hearton` / `grocery` place starts occupied; packs of figments (spawned through `G.fun.spawnMonster`), liberation, permanent max energy / max HP bonuses, a free daily treat, sign + minimap state.
 - **Mission blips:** 3D beams + giver letters for open mission spots, DOM edge pointers with distances.
@@ -58,14 +58,14 @@ Hooks it calls: `G.fun.spawnMonster/removeMonster/localName/monsterLevel/monster
 |---|---|---|
 | 1-23 | Header | Feature list, API, save layout |
 | 27-55 | Setup | constants (`HY`, `TH`, `TO`, `SW`), module vars (L39-41), `packs` Map, `st()` save accessor (L43), `level()` hype setting, `fill()` name tokens |
-| 57-101 | Overlay | DOM layer, vignette, swagger meter, `H.word`, `H.ticker`, `someone()` |
+| 57-101 | Overlay | DOM layer, vignette, swagger meter, `H.word`, `H.ticker` |
 | 102-126 | Swagger | `H.mainOn/speedMul/dmgMul`, `swag`, `mainMode` (L113) |
 | 127-175 | Events | `H.event` switch, `cheer`, `later` |
 | 176-255 | Adoration | `nearPed`, `compliment` (L181), `startFan`, `updateFan`, `endFan`, `giveGift` (L243) |
 | 256-366 | Outposts | `isOutpost`, `freed`, bonuses, `outpostTick` (L265), `spawnPack` (L281), `H.outpostKill`, `liberate` (L311), `H.placeGate`, `H.signInfo`, `H.markers` |
 | 367-396 | Borrowed cars | `H.borrow`, `H.park` |
 | 397-487 | Mission blips | beam geometry, `letterOf`, `missionSpots`, `updateBlips3D` (L409), pointers `ptr`, `avoidHud` (L441), `updatePointers` (L456) |
-| 488-546 | Main loop | `H.tick`, `H.summary`, `H.test`, `H.destroy`, welcome ticker |
+| 488-546 | Main loop | `H.tick`, `H.summary`, `H.test`, `H.destroy` |
 
 ## Key state
 
@@ -89,7 +89,7 @@ Also reads `save.settings.hype`. Counters bumped: `maincharacter`, `compliments`
 
 ```mermaid
 flowchart TD
-  T[H.tick] --> P[updatePointers: goal + 4 nearest spots, edge clamp, avoidHud]
+  T[H.tick] --> P[updatePointers: goal + the spots in view, only the goal hugs the edge, avoidHud]
   P --> CI{W.cine?} -->|yes| HB[hide beams]
   P --> PA{paused?} -->|yes| R[return]
   PA --> F[updateFan]
@@ -109,7 +109,7 @@ Outposts in more detail (`outpostTick`): skips unless `onStory()`, not calm, `G.
 
 | Knob | Default | Effect |
 |---|---|---|
-| `D.TUNE.hype.compliment` / `complimentSome` | [6, 11] / [14, 24] s | compliment interval (Max / Some) |
+| `D.TUNE.hype.compliment` / `complimentSome` | [65, 100] / [130, 200] s | compliment interval (Max / Some) |
 | `D.TUNE.hype.fan` / `fanSome` | [80, 140] / [160, 260] s | selfie fan interval |
 | `D.TUNE.hype.gift` / `giftSome` | [170, 260] / [300, 420] s | admirer gift interval |
 | `D.TUNE.hype.flirtShare` | 0.34 | share of compliments that are flirty (never when married or for kids) |
@@ -144,8 +144,10 @@ Pitfalls:
 - Tone rules: compliments and flirts are PG, never about bodies; no flirts when `save.married` or with kids (`G.fun.noFlirt`). Tim Hortons is always "Tom Hearton's"; outposts are liberations, never mockery of the business.
 - Outposts must never spawn within `homeCalm` of home; the older test suites rely on `CFT_TEST.outposts = false`.
 - Bonuses count from `save.hero.outKind`, so old saves without it give no bonus for those places (`outKind` was added later; `liberate` writes it).
-- `H.word` / `H.ticker` silently do nothing with hype off; don't use them for information the player must see (use `U.banner` / `U.feed`).
+- `H.word` / `H.ticker` go through the director (cft-ui.js) and silently do nothing with hype off; don't use them for information the player must see (use `U.banner` / `U.feed`).
 - `H.borrow` does not touch `save.equip.ride`; anything that changes rides must call `H.park()` first if `H.borrowed` (cft-game `setRide` does).
+- Class `up` on a `.cft-blip` = its arrow points down, so the distance stands above the letter (2026-12-25).
+- A target behind you (`back` in `updatePointers`) takes its direction from the player, not from the projected point: `W.project` has already turned that one over.
 - Pointers are DOM; keep them out of the screen centre and HUD corners (`avoidHud`).
 
 ## Review checklist for AI-made diffs

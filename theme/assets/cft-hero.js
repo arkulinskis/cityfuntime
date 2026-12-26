@@ -65,7 +65,7 @@ function attach(G, api) {
   layer.innerHTML = '<div class="cft-blips" data-blips></div><div class="cft-ticker" data-ticker></div><div class="cft-hype" data-hype></div>';
   shell.insertBefore(layer, U.canvas.nextSibling);
   if (!LOW && !W.post) { const v = document.createElement('div'); v.className = 'cft-vignette'; shell.insertBefore(v, layer); }  // a soft vignette: the "graded" look
-  const hypeBox = layer.querySelector('[data-hype]'), tickBox = layer.querySelector('[data-ticker]'), blipBox = layer.querySelector('[data-blips]');
+  const blipBox = layer.querySelector('[data-blips]');
   const tl = shell.querySelector('.cft-tl');
   const swagEl = document.createElement('button');
   swagEl.type = 'button'; swagEl.className = 'cft-meter cft-swag'; swagEl.title = 'Swagger: fill it up for MAIN CHARACTER MODE';
@@ -74,34 +74,10 @@ function attach(G, api) {
   swagEl.addEventListener('click', () => U.toast(H.mainOn() ? '✨ MAIN CHARACTER MODE! Everyone is watching.' : '✨ Swagger ' + Math.round(st().swag) + '/100. Fight, parry, smash and get adored. Full = MAIN CHARACTER MODE.'));
 
   // H.word('UNSTOPPABLE!', 'gold' | 'pink' | 'mint' | 'red' | 'violet', 'a smaller line')
-  let wordN = 0;
-  H.word = function (text, tone, sub, big) {
-    if (!level() || !alive) return;
-    if (hypeBox.children.length >= 3) hypeBox.firstChild.remove();
-    const el = document.createElement('div');
-    el.className = 'cft-hw ' + (tone || 'gold') + (big ? ' big' : '');
-    el.style.setProperty('--tilt', ((wordN++ % 2 ? 1 : -1) * (2 + Math.random() * 3)).toFixed(1) + 'deg');
-    el.innerHTML = '<b></b>' + (sub ? '<span></span>' : '');
-    el.querySelector('b').textContent = text;
-    if (sub) el.querySelector('span').textContent = sub;
-    hypeBox.appendChild(el);
-    setTimeout(() => el.remove(), big ? 2300 : 1700);
-  };
-  // H.ticker('You look amazing!', 'Maya'): a compliment slides across the screen
-  let lane = 0;
-  H.ticker = function (text, who, e) {
-    if (!level() || !alive) return;
-    if (tickBox.children.length >= 4) tickBox.firstChild.remove();
-    const el = document.createElement('div');
-    el.className = 'cft-tk l' + (lane++ % 3);
-    el.innerHTML = '<i></i><b></b><span></span>';
-    el.querySelector('i').textContent = e || '💬';
-    el.querySelector('b').textContent = who ? who + ':' : '';
-    el.querySelector('span').textContent = fill(text);
-    tickBox.appendChild(el);
-    setTimeout(() => el.remove(), 7600);
-  };
-  const someone = () => pick(D.CRUSH_NAMES || ['Someone']);
+  // The director (cft-ui.js) decides whether there is room for it: big = news, the rest are jokes that never wait.
+  H.word = function (text, tone, sub, big) { if (level() && alive) U.words.word(text, tone, sub, big); };
+  // H.ticker('You look amazing!', 'Maya'): a compliment at the top of the screen
+  H.ticker = function (text, who, e) { if (level() && alive) U.words.ticker(fill(text), who, e); };
 
   // ------------------------------------------------------------------ swagger and main character mode
   H.mainOn = () => mainT > 0;
@@ -114,6 +90,7 @@ function attach(G, api) {
     if (h.swag >= 100) mainMode();
   }
   H.swag = swag;
+  H.wake = () => { if (mainT > 0) { mainT = 0; if (mainLight) mainLight.intensity = 0; } killStreak = smashStreak = 0; U.clearBanners(); };   // main character mode and streaks end with the dream
   function mainMode() {
     const h = st();
     h.swag = 0; h.mains = (h.mains || 0) + 1;
@@ -155,24 +132,23 @@ function attach(G, api) {
         swag(o.wreck ? SW.wreck : SW.smash);
         break;
       }
-      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); later(1200, () => H.ticker(pick(HY.hero), someone(), '🌟')); cheer(p, 1); break;
-      case 'level': H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); later(900, () => H.ticker('Level ' + o.lv + '?! You keep getting better, {name}!', someone(), '⭐')); break;
+      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); later(1200, () => praise(pick(HY.hero), '🌟')); cheer(p, 1); break;
+      case 'level': H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); break;
       default: break;
     }
   };
   function cheer(p, chance) {
     if (!level() || Math.random() > chance) return;
-    let n = 0;
+    let n = 0; const loud = G.rt.t - cheerT > TH.cheerGap;
     for (const ped of W.life.peds) {
       if (n >= 2 || ped.ctl) break;
       const o = ped.obj.position;
       if (Math.hypot(o.x - p.x, o.z - p.z) > 22) continue;
       W.holdPed(ped, 2, Math.random() < 0.5 ? 'wave' : 'dance');
-      W.say(ped.obj, fill(pick(HY.cheers)), 1.8);
+      if (loud && !n) { cheerT = G.rt.t; W.say(ped.obj, fill(pick(HY.cheers)), 1.8); }
       W.burst(o.x, o.y + 2.2, o.z, '👏', 3, { spread: 1.2, up: 2.5, size: 0.45 });
       n++;
     }
-    if (n && Math.random() < 0.5) later(500, () => H.ticker(pick(HY.hero), someone(), '👏'));
   }
   const later = (ms, fn) => setTimeout(() => { if (alive) fn(); }, ms);
 
@@ -181,18 +157,25 @@ function attach(G, api) {
     const p = P(), list = W.life.peds.filter(ped => !ped.ctl && !(ped.hold > 0) && ped.obj.parent && Math.hypot(ped.obj.position.x - p.x, ped.obj.position.z - p.z) < r);
     return list.length ? pick(list) : null;
   }
+  // Something nice, out loud, by somebody who is there: the bubble over their head and nothing else (2026-12-25, toxic round 4: each
+  // one came twice, also in a bar on top). One rule for all of them: never two within TH.praiseGap seconds, none in a fight.
+  let praiseT = -1e9, cheerT = -1e9;
+  function praise(line, e, ped) {
+    if (!level() || G.rt.t - praiseT < TH.praiseGap || U.words.level()) return false;
+    ped = ped || nearPed(17); if (!ped) return false;
+    praiseT = G.rt.t; W.holdPed(ped, 2.6, Math.random() < 0.6 ? 'wave' : null); W.say(ped.obj, fill(line), 3.2);
+    if (e) { const o = ped.obj.position; W.burst(o.x, o.y + 2.2, o.z, e, 2, { spread: 1, up: 2, size: 0.45 }); }
+    bump('compliments');
+    return true;
+  }
   function compliment() {
     const ped = nearPed(17);
-    if (!ped) return;
+    if (!ped) return false;
     const s = save(), flirty = !s.married && !(G.fun && G.fun.noFlirt(ped)) && Math.random() < TH.flirtShare, heroic = G.rt.t - killT < 20 && Math.random() < 0.5;
-    const line = fill(pick(heroic ? HY.hero : flirty ? HY.flirts : HY.compliments));
-    W.holdPed(ped, 2.6, Math.random() < 0.6 ? 'wave' : null);
-    W.say(ped.obj, line, 3.2);
-    if (flirty) { const o = ped.obj.position; W.burst(o.x, o.y + 2.2, o.z, '💕', 3, { spread: 1, up: 2, size: 0.45 }); }
-    H.ticker(line, someone(), flirty ? '😘' : heroic ? '🌟' : '💬');
-    bump('compliments');
+    if (!praise(pick(heroic ? HY.hero : flirty ? HY.flirts : HY.compliments), flirty ? '💕' : '', ped)) return false;
     swag(SW.compliment);
     if (Math.random() < 0.3) G.addHappy(1);
+    return true;
   }
   // a fan comes running for a selfie, or an admirer brings you a present (gear)
   function startFan(gift) {
@@ -252,7 +235,7 @@ function attach(G, api) {
     const x = Math.random(), q = x < 0.04 ? 4 : x < 0.22 ? 3 : x < 0.6 ? 2 : 1;
     const slot = pick(['hand', 'hand', 'head', 'body', 'feet', 'weapon']);
     const it = R.add(R.make(q, Math.max(1, G.level() + (q >= 3 ? 1 : 0)), { slot }), 'gift');
-    if (it) { H.word('🎁 A GIFT FOR YOU', 'pink', it.n); U.banner('🎁 ' + it.n, 'A present from an admirer. Phone → Character to wear it.', 'loot q' + Math.max(1, it.q)); }
+    if (it) { H.word('🎁 A GIFT FOR YOU', 'pink', it.n); if (it.q < 3) U.banner('🎁 ' + it.n, 'A present from an admirer. Phone → Character to wear it.', 'loot q' + Math.max(1, it.q)); }   // Rare and better: cft-rpg `add` already opened its card
     swag(SW.gift); G.addHappy(3);
   }
 
@@ -286,7 +269,7 @@ function attach(G, api) {
       const ll = G.ll(pl.pin.x, pl.pin.z);
       seen[pl.id] = { lat: ll.lat, lon: ll.lon, kind: pl.kind, name: pl.name || OUT[pl.kind].n };
       U.feed('📍', 'Mini-task: free ' + seen[pl.id].name + ' ' + OUT[pl.kind].e + ' (it stays on your map: M)');
-      if (!st().seenTip) { st().seenTip = 1; U.toast('📍 Mini-task added! Places the figments hold stay on your map once you pass them. Open the map (M) to see them all and head to one.'); }
+      if (!st().seenTip) { st().seenTip = 1; U.tip('📍 Mini-task added! Places the figments hold stay on your map once you pass them. Open the map (M) to see them all and head to one.'); }
       G.dirty();
     }
     for (const [id, k] of packs) {
@@ -346,7 +329,7 @@ function attach(G, api) {
     swag(SW.outpost);
     for (const ped of W.life.peds) { const q = ped.obj.position; if (Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 35 && !ped.ctl) { W.holdPed(ped, 4, 'dance'); if (Math.random() < 0.4) W.say(ped.obj, fill(pick(HY.cheers)), 2.4); } }
     W.burst(pl.pin.x, W.groundAt(pl.pin.x, pl.pin.z) + 2, pl.pin.z, '🎉', 14, { spread: 5, up: 7 });
-    later(1600, () => H.ticker('You freed ' + (pl.name || o.n) + '! You\'re amazing, {name}!', someone(), o.e));
+    later(1600, () => praise('You freed ' + (pl.name || o.n) + '! You\'re amazing, {name}!', o.e));
     G.dirty(true);
   }
   // E at a liberated outpost: the free daily treat; at an occupied one: a nudge
@@ -358,7 +341,6 @@ function attach(G, api) {
       h.free[pl.id] = s.day;
       if (o.what === 'energy') { s.energy = G.maxEnergy(); G.giveItem(o.freeItem, 1); } else { if (G.fun) G.fun.heal(9999); G.giveItem(o.freeItem, 2); }
       U.feed(o.e, (o.what === 'energy' ? 'Free double-double: energy full' : 'Free snack bag: health full') + ' · "' + pick(['Anything for our hero!', 'On the house, always!', 'You\'re the best!', 'For you? Free forever.']) + '"');
-      H.ticker(pick(['Our hero is back!!', 'Everyone, it\'s {name}!', 'The usual, superstar?']), 'Staff', o.e);
       swag(4); G.sfx.cash(); G.dirty();
     } };
     return null;
@@ -384,14 +366,14 @@ function attach(G, api) {
   };
   H.markers = function (out) {
     const p = P(), h = st();
-    for (const t of H.miniTasks()) if (t.d > 700) out.push({ x: t.x, z: t.z, color: '#ff3b30', r: 6.5, emoji: t.e, ring: '#ffc21f', edge: t.d < 1500 });   // far mini-tasks too
+    for (const t of H.miniTasks()) if (t.d > 700) out.push({ x: t.x, z: t.z, color: '#ff3b30', r: 6.5, emoji: t.e, ring: '#ffc21f', edge: t.d < 1500, kind: 'fight', top: true });   // far mini-tasks too
     for (const pl of W.places) {
       if (!isOutpost(pl)) continue;
       const d = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
       if (d > 700) continue;
       const free = !!h.out[pl.id];
       const task = !free && !!h.seen[pl.id];   // a mini-task: a gold ring, and an edge arrow from further away
-      out.push({ x: pl.pin.x, z: pl.pin.z, color: free ? '#20c997' : '#ff3b30', r: free ? 5 : task ? 7.5 : 6.5, emoji: OUT[pl.kind].e, ring: free ? '#fff' : task ? '#ffc21f' : '#1f1a3d', edge: !free && d < (task ? 700 : 450) });
+      out.push({ x: pl.pin.x, z: pl.pin.z, color: free ? '#20c997' : '#ff3b30', r: free ? 5 : task ? 7.5 : 6.5, emoji: OUT[pl.kind].e, ring: free ? '#fff' : task ? '#ffc21f' : '#1f1a3d', edge: !free && d < (task ? 700 : 450), kind: free ? 'shop' : 'fight', top: task });
     }
   };
 
@@ -515,30 +497,41 @@ function attach(G, api) {
     }
     return { x, y };
   }
+  H.avoidHud = avoidHud;   // cft-camp's MEGA pointer
   function updatePointers() {
     const p = P(), list = [];
     const goal = G.rt.goal, gl = H.goalLetter(goal);
     pointed.clear();
-    if (goal) { list.push({ x: goal.x, z: goal.z, t: gl ? gl.l : goal.e && goal.e !== '!' ? goal.e : '★', goal: true }); if (gl && gl.key) pointed.add(gl.key); }
+    if (goal) { list.push({ x: goal.x, z: goal.z, t: gl ? gl.l : goal.e && goal.e !== '!' ? goal.e : '★', goal: true }); if (gl && gl.key) pointed.add(gl.key); }   // the others get theirs below, once it is known that they are in view
     const spots = missionSpots().map(sp => ({ sp, d: Math.hypot(sp.x - p.x, sp.z - p.z) })).filter(o => o.d < 1200 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4);
-    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 12) { list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key }); pointed.add(o.sp.key); }
+    for (const o of spots) if (!goal || Math.hypot(o.sp.x - goal.x, o.sp.z - goal.z) > 12) { list.push({ x: o.sp.x, z: o.sp.z, t: letterOf(o.sp), k: o.sp.key }); }
     // A fixed order, not nearest first, and a lane of its own for a pointer that would cover another one (2026-12-16, the
     // user: "overlapping signs flicker as one is on top then the other"). It keeps its lane until they are well apart.
     list.sort((a, b) => (a.goal ? -1 : b.goal ? 1 : a.k < b.k ? -1 : 1));
     const placed = [], LW = 46, LH = 62;
-    const hide = quiet();
+    const hide = quiet(), aside = !!(G.way && G.way.hide);   // aside: figments fight you or you are building (toxic round 3, M7)
     let i = 0;
     for (const o of list) {
       const el = ptr(i++), d = Math.hypot(o.x - p.x, o.z - p.z);
-      if (hide || d < 6) { el.hidden = true; continue; }
+      if (hide || aside || d < 6) { el.hidden = true; if (aside && !o.goal) pointed.add(o.k); continue; }
       const q = W.project(o.x, W.groundAt(o.x, o.z) + 3.2, o.z), m = 34, top = 96, bot = 150;
-      let x = q.x, y = q.y, off = q.behind || x < m || x > q.w - m || y < top || y > q.h - bot;
-      if (q.behind) { x = q.w - x; y = q.h - y; }
+      // Behind the camera (2026-12-25: such a target was drawn ahead of you, its picture was turned over twice): it goes to the
+      // lower half of the edge, in the direction seen from YOU, the same one the card's arrow and the gold arrow show.
+      const cam = W.camera.position, e = W.camera.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1;
+      const out = q.x < m || q.x > q.w - m || q.y < top || q.y > q.h - bot;
+      let back = q.behind || (o.x - cam.x) * e[8] + (o.z - cam.z) * e[10] > 0;
+      const ahead = -((o.x - p.x) * e[8] + (o.z - p.z) * e[10]) / fl, right = ((o.x - p.x) * e[10] - (o.z - p.z) * e[8]) / fl;
+      back = back || (out && ahead < 0);
       const cx = q.w / 2, cy = q.h / 2;
+      let x = back ? cx + right : q.x, y = back ? cy - ahead : q.y;
+      const off = back || out;
+      if (off && !o.goal) { el.hidden = true; lanes.delete(o.k); continue; }   // at the edge only the mission you follow; the others when you look their way, and on the map (2026-12-25)
+      if (!o.goal) pointed.add(o.k);
+      let a = 0;
       if (off) { // push to the screen edge along the line from the centre
         const dx = x - cx, dy = y - cy, sx = (q.w / 2 - m) / Math.max(1e-3, Math.abs(dx)), sy = ((dy < 0 ? cy - top : q.h - bot - cy)) / Math.max(1e-3, Math.abs(dy)), k = Math.min(sx, sy);
         x = cx + dx * k; y = cy + dy * k;
-        el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad');
+        el.style.setProperty('--a', (a = Math.atan2(dy, dx)) + 'rad');
       }
       ({ x, y } = avoidHud(x, y, q.w, q.h));   // never on top of the HUD's cards, map or hotbar (2026-11-18)
       const id = o.goal ? '*' : o.k, was = lanes.get(id) || 0, hits = (yy, m2) => placed.some(q => Math.abs(q.x - x) < LW + m2 && Math.abs(q.y - yy) < LH + m2);
@@ -548,11 +541,11 @@ function attach(G, api) {
       lanes.set(id, lane); y += lane * LH;
       placed.push({ x, y });
       el.hidden = false;
-      el.className = 'cft-blip' + (o.goal ? ' goal' : '') + (off ? ' off' : '');
+      el.className = 'cft-blip' + (o.goal ? ' goal' : '') + (off ? ' off' + (Math.sin(a) > 0.25 ? ' up' : '') : '');   // up: the arrow points down, so the distance goes above
       el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
       const b = el.querySelector('b'), sm = el.querySelector('small');
       if (b.textContent !== o.t) b.textContent = o.t;
-      const dt = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
+      const m1 = o.goal && goal.d != null ? goal.d : d, dt = m1 < 1000 ? Math.round(m1) + ' m' : (m1 / 1000).toFixed(1) + ' km';   // your goal: over the streets, the same number as on the card
       if (sm.textContent !== dt) sm.textContent = dt;
     }
     for (; i < ptrs.length; i++) ptrs[i].hidden = true;
@@ -591,7 +584,7 @@ function attach(G, api) {
     if (lv) {
       compT -= dt;
       const R2 = a => rnd(a[0], a[1]);
-      if (compT <= 0) { compT = R2(lv === 2 ? TH.compliment : TH.complimentSome); compliment(); }
+      if (compT <= 0) { compT = compliment() ? R2(lv === 2 ? TH.compliment : TH.complimentSome) : 5; }
       fanT -= dt; giftT -= dt;
       if (fanT <= 0 && !fan) { fanT = R2(lv === 2 ? TH.fan : TH.fanSome); startFan(false); }
       if (giftT <= 0 && !fan) { giftT = R2(lv === 2 ? TH.gift : TH.giftSome); if (!startFan(true)) giftT = 20; }
@@ -605,7 +598,7 @@ function attach(G, api) {
       smash: c.smash || 0, wrecks: c.wrecks || 0, parries: c.parries || 0, blocks: c.blocks || 0, dodges: c.dodges || 0, compliments: c.compliments || 0, borrowed: c.borrowed || 0 };
   };
   // tests: start a fan or a gift now, fill the swagger, liberate the nearest outpost pack
-  H.test = { fan: g => startFan(!!g), swag, compliment, packs, spawnPack, liberate, updatePointers, blips };
+  H.test = { fan: g => startFan(!!g), swag, compliment: () => { praiseT = -1e9; return compliment(); }, praise, packs, spawnPack, liberate, updatePointers, blips };
   H.destroy = function () {
     alive = false;
     layer.remove(); swagEl.remove();
@@ -613,8 +606,6 @@ function attach(G, api) {
     for (const b of blips.values()) W.scene.remove(b.beam, b.label);
   };
   st();
-  // a warm welcome
-  later(2600, () => { if (onStory() && level()) H.ticker(pick(HY.welcome), 'The city', '🏙️'); });
   return H;
 }
 

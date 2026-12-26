@@ -15,7 +15,7 @@
 
 ## Responsibilities
 
-- Two tools in the hotbar's section 3 (cft-aim `A.addTool`, `A.toolUse`, `A.toolCount`): 🏠 the house gun and 🌀 telekinesis. They are yours once a MEGA figment (a kaiju) is beaten and its 🏠 crate picked up (`H.onKaiju` from cft-camp `megaDie`, `crateTick`), and during the opening's three minutes (`introPower`). `syncTools` adds or drops them.
+- Two tools in the hotbar's section 3 (cft-aim `A.addTool`, `A.toolUse`, `A.toolCount`): 🏠 the house gun and 🌀 telekinesis. They are yours once a MEGA figment (a kaiju) is beaten and its 🏠 crate picked up (`H.onKaiju` from cft-camp `megaDie`, `crateTick`), and during the opening's hurricane (`introPower`). `syncTools` adds or drops them.
 - The house gun (`fireHouse`, `targetBuilding`, `shotTick`): one round at the building under the crosshair (or the nearest in front within 35 m). It knocks down that building plus the nearest others up to the gun's power (`power()` = kaijus beaten, up to `maxPower`), then recharges for `recharge` seconds. Figments are not hurt.
 - A knocked-down building belongs to [cft-wreck](cft-wreck.md) since 2026-12-24 (`G.wreck.knock`): the six ways it goes, its pieces and the rebuild.
 - Telekinesis (`tkGrab`, `heldTick`, `tkThrow`, `thrownHits`, `flyingTick`): while you hold left click, the chunk or figment nearest the crosshair floats in front of you. It can't lift MEGAs or bosses. Letting go, or letting go of the aim, throws it where you aim. Whatever it hits takes `tkDmg`. A thrown figment also takes a bump when it lands.

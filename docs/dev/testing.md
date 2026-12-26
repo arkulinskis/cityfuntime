@@ -166,12 +166,14 @@ after.png.
 | `--combat` | `combattest.js` (`__cmbDone` / `__cmbOut`) | 15 monster types, levels, champions, health/armour, healing, foe bar, blacking out, metro guardians, loot gear on you |
 | `--rpg` | `rpgtest.js` (`__rpgDone` / `__rpgOut`) | loot + rarity, charms, pity timer, talents, rested XP, discovery + chests, reputation, achievements + titles, rares, reward choices |
 | `--hero` | `herotest.js` (`__heroDone` / `__heroOut`) | walking speed, wind-up/block/parry/dodge, smashing, borrowed cars, outposts, hype + swagger, mission blips, shields, mystery missions |
+| `--goals` | `goaltest.js` (`__goalDone` / `__goalOut`) | every mission step with a place has a goal, books and mission things come back, timed jobs, the followed goal stays; `CFT_START="45.0536,-72.8358"` = a small village. Not in the full run |
 | `--boro` | `borotest.js` (`__boroDone` / `__boroOut`) | borough names from the zoom-11 tile, looks, HUD chip, banners, discovery |
 | `--chaos` | `chaostest.js` (`__chaosDone` / `__chaosOut`) | decor, mayhem meter, ranged weapons + figments, jetpack/glide, fart button, the Dex, toys, chaos events, hit-stop, Chaos app |
 | `--camp` | `camptest.js` (`__campDone` / `__campOut`) | HUD + map size, crazy list + mission cap, the immortal opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world |
 | `--wild` | `wildtest.js` (`__wildDone` / `__wildOut`) | four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, antennas |
 | `--aim` | `aimtest.js` (`__aimDone` / `__aimOut`) | right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, Dex gallery |
 | `--moves` | `movestest.js` (`__movesDone` / `__movesOut`) | the dodge, every attack pattern, turns between attackers, poise, the middle-mouse wheel, both hands while focusing, half XP, reachable mission people |
+| `--fightcost` | `fightcost.js` (`window.__fightcost(o)`) | no tests, numbers: % of health the same champion and ordinary packs cost a masher, a dodger and somebody standing still (movestest.js checks three of them) |
 | `--wreck` | `wrecktest.js` (`__wreckDone` / `__wreckOut`) | the six ways a building goes, cracks from bonks, cars and stomps, a tower taking a neighbour, kicking and bouncing on pieces |
 | `--build` | `buildtest.js` (`__buildDone` / `__buildOut`) | materials, build mode, every gadget, figments chewing, traffic waiting, the rooftop base, the storm siren |
 | `--story` | `storytest.js` (`__storyDone` / `__storyOut`) | the villains played by a bot: takeovers, tint, props, the snail's warnings and bite, all 19 missions, the endings |

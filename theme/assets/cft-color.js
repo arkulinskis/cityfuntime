@@ -111,10 +111,10 @@ function attach(G, api) {
     b.done = save().day;
     api.bump('blocks');
     const L = G.level(), cash = Math.round(T.rewardCash * (1 + 0.15 * (L - 1))), xp = Math.round(T.rewardXp * (1 + 0.1 * (L - 1)));
-    G.addMoney(cash); G.addXp(xp, 'explore');
+    G.addMoney(cash); const got = G.addXp(xp, 'explore');
     const [bx, bz] = parse(key), cc = W.blockCentre(bx, bz), cx = cc.x, cz = cc.z;
     W.colorWave(P().x, P().z, { max: 900, life: 4.5 });
-    U.banner('🌈 BLOCK RESTORED!', 'Every colour is back in this 2 km block. +$' + cash.toLocaleString() + ' · +' + xp + ' XP', 'done');
+    U.banner('🌈 BLOCK RESTORED!', 'Every colour is back in this 2 km block. +$' + cash.toLocaleString() + ' · +' + got + ' XP', 'done');
     if (U.confetti) U.confetti();
     if (G.hero) G.hero.word('BLOCK RESTORED!', 'gold', 'The colour is back', true);
     G.log('Restored a block of the city', '🌈');

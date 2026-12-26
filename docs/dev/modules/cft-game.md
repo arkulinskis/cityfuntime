@@ -83,7 +83,9 @@ What it does **not** do (and who does):
 | `G.happyTarget` | `()` (~L230) | Where happiness drifts to (0–100) | tick, ui |
 | `G.log` | `(text, emoji)` | Diary line, keeps 40 | camp, chaos, color, fun, hero, rpg |
 | `G.addMoney` | `(n, why?)` | Adds, floors at 0, counts `counters.earned`, feed line if `why`, `dirty()` | camp, chaos, color, fun, hero, rpg, stunt |
-| `G.addXp` | `(n, src?)` | XP with multipliers + rested; level-up banner, `G.rpg.onLevel`, `G.hero.event('level')`, refills energy | camp, chaos, color, debug, fun, hero, rpg, stunt, wild |
+| `G.payOf` | `(reward) -> reward` | what a mission or job really pays now (`D.calc.pay`, `D.TUNE.pay`: a flat extra that grows with the level; `reward.share` = only this part). Every offer shows it, `applyReward` pays it; never show a raw `reward.money` / `j.pay` | `applyReward`, `rewardLine`, cft-ui jobs, cft-story `help`, `CFTGame.payOf` (cft-kit) |
+| `G.xpPay` | `(n, src?) -> XP` | what n XP really pays: use it for every number you show | `addXp`, `rewardLine`, `CFTGame.xpPay` (cft-kit) |
+| `G.addXp` | `(n, src?) -> XP got` | XP with multipliers + rested; show the returned number; level-up banner, `G.rpg.onLevel`, `G.hero.event('level')`, refills energy | camp, chaos, color, debug, fun, hero, rpg, stunt, wild |
 | `G.addStat` | `(id, n, quiet?)` | Stat up (2 decimals), feed on whole-number rise | fun |
 | `G.addHappy` / `G.addEnergy` | `(n)` | Clamped; energy gain also heals `G.fun.heal(n×0.7)` | chaos, fun, hero, ui |
 | `G.addRel` | `(castId, n)` | Relationship 0–100 (positive × `G.relMul()`); a `D.FRIENDS` member crossing 60 becomes a friend | fun, ui |
@@ -92,7 +94,7 @@ What it does **not** do (and who does):
 | `G.text` | `(s, ctx?)` (~L338) | Replaces `{name} {place} {home} {street} {pt} {he} {He} {him} {his} {kid} {biz} {n}` | cine, fun, ui |
 | `G.xz` / `G.ll` | `(ll)` / `(x, z)` | lat/lon ↔ world metres (wraps `W.toXZ` / `W.toLL`) | camp, color, debug, fun, ui |
 | `G.allPlaces`, `G.placesOf(kind)`, `G.findPlace(kind, x, z, o)` | | Real map places + this save's virtual places | color, debug, fun, ui |
-| `G.hilltop`, `G.resolveTarget(spec, m, step)`, `G.spotOf(who, at)`, `G.homeSpot()` | | Mission target resolution (see Missions) | ui, camp, fun, hero, rpg, tests |
+| `G.hilltop`, `G.resolveTarget(spec, m, step)`, `G.spotOf(who, at)`, `G.homeSpot()` (the middle of your street), `G.homeDoor()` (the open ground before your wall: E for Home, the flag), `G.targetXZ(id)` (a step's target; a person's real place once they stand there), `G.frontOf(place)` (the ground before the wall a shop's sign hangs on: E for shops, shop arrows), `G.coinTrail(c, n)` (a step with `trail: 1`) | | Mission target resolution (see Missions) | ui, camp, fun, hero, rpg, tests |
 | `G.getM(id)` | | `MISSION[id]` or `save.dyn[id]` | ui |
 | `G.activeMissions()` / `G.openMissions()` | | Ids; open list is capped by `G.camp.capOpen` | camp, debug, ui |
 | `G.storyOn()` | | First mission `c1-couch` done, or the campaign intro is running | aim, camp, chaos, color, fun, hero |
@@ -107,7 +109,7 @@ What it does **not** do (and who does):
 | `G.addressOf(x, z)`, `G.moveHome(tier)` | | Homes | ui |
 | `G.bizIncome`, `G.bizCap`, `G.upgradeCost`, `G.managerCost`, `G.buyBiz`, `G.upgradeBiz`, `G.hireManager`, `G.collectTill`, `G.startRush` | `(bizId)` | Businesses | ui |
 | `G.turfIdOf(x, z)`, `G.turfBounds`, `G.turfRing`, `G.turfCrew`, `G.turfIncome()`, `G.turfNeed(id)`, `G.spotReachable(w)`, `G.rivalTarget()` | | Turf | rpg, ui |
-| `G.visitMetro(pl)`, `G.metroTo(station)`, `G.travel(q, msg)` | | Metro + teleport with tile loading | fun, ui |
+| `G.visitMetro(pl)`, `G.metroTo(station)`, `G.rides(pl)` (stations to ride to, never the one you are in), `G.travel(q, msg, station)` (station = come up beside its stairs) | | Metro + teleport with tile loading | fun, ui |
 | `G.sleep()`, `G.jobs()`, `G.takeJob(i)`, `G.takePhoto(caption)` | | Time, odd jobs, photo | ui, chaos |
 | `G.peek()`, `G.interact()`, `G.attack()` | | `findInteraction` preview / run / `G.fun.attack()` | ui, tests |
 | `G.currentGoal()` | | What the arrow points at | (internal, tests) |
@@ -203,7 +205,8 @@ sequenceDiagram
 Consequences:
 
 - A module can rely on every module **before** it being attached during its own `attach` (e.g. hero can read `G.rpg`), not on later ones (they exist by the first `tick`). Some module header comments say "after G.hero" for debug; the real position is last.
-- Modules are attached **after** the world has loaded and after `placeHomeFlag` / `buildBizSign`, but **before** `refreshAvailability`, `refreshFollowers`, resuming active steps (`beginStep` for steps with no `p` yet; deadlines reset), the offline-income banner and the intro. `G.camp.introPending()` / `startIntro()` run at the very end of `startWorld`.
+- Modules are attached **after** the world has loaded and after `placeHomeFlag` / `buildBizSign`, but **before** `refreshAvailability`, `refreshFollowers`, resuming active steps (`beginStep` for steps with no `p` yet; a clock goes on where it stood), the offline-income banner and the intro. `G.camp.introPending()` / `startIntro()` run at the very end of `startWorld`.
+- What a fight drops goes through `G.spawnLoot(type, x, z, {from, r})` (small, no beam, flies to you; `D.TUNE.loot`), not `spawnPickup`; `travel` picks up what is left.
 - `api` closures are the only way a module can write `rt.busy` (`setBusy`), set an absolute counter (`bumpTo(k, n)`), spawn a coin-style pickup (`spawnPickup(type, x, z, mission?, idx?)`) or change `state`. `bump` is also public as `G.bump`.
 - Every module keeps its own save sub-object and creates it lazily in its own `st()` function (`save.fun`, `save.rpg`, `save.hero`, `save.chaos`, `save.camp`, `save.wild`, `save.aim`, `save.color`, `save.stunt`, `save.cine`); `migrate` only knows `fun` (from `newSave`). `save.camp = {intro: 'todo'}` is set by `U.onReady` for new games only; cft-camp's `st()` treats a missing `camp` as an old save (`intro: 'done', veteran: true`).
 
@@ -267,7 +270,7 @@ flowchart TD
 
 `tick(dt, paused)` (~L2148) in order:
 
-1. `rt.t += dt` (always, even when paused — mission deadlines, race and chase timers measure `rt.t`, so they keep running while a phone overlay is open).
+1. `rt.t += dt` (always, even when paused). Timed steps count down `ms.left` (saved; it waits while a window or scene is open); race and chase clocks move their `t0` along while paused.
 2. If not paused: clock (`save.clock += dt/60`), `save.gameMin += dt`, `save.playMs`, `accrue(dt)` (income), `newDay()` past 24:00, energy drain, `W.noRun`, tired toast, happiness drift, `W.speedMul = speedMul()`, `rt.chatCooldown`.
 3. `W.setClock(save.clock)`, `music(dt)`, `managePickups`, `updateActors`, `updateMissions`, `updateRace`, `updateChase`, `updateTurf`, `updateSigns`.
 4. Module ticks (order above).
@@ -285,7 +288,7 @@ A change in cft-ui.js or cft-world.js that renames or changes one of these break
 
 | Group | Members |
 |---|---|
-| Lifecycle | `U.init`, `U.onReady` (set by G), `U.startScreen(me)`, `U.destroy`, `U.canvas`, `U.joy`, `U.knob`, `U.applySettings`, `U.help(first)` |
+| Lifecycle | `U.init`, `U.onReady` (set by G), `U.startScreen(me)`, `U.destroy`, `U.canvas`, `U.joy`, `U.knob`, `U.applySettings`, `U.help()`, `U.keysCard()` |
 | Overlays (promise-returning, set `rt.busy` around them) | `U.dialog`, `U.choose`, `U.confirm`, `U.ask`, `U.dance(n, speed) -> score 0..1`, `U.quiz(qs, need, who) -> bool`, `U.progress(text, secs)`, `U.fade(fn, text)` |
 | Panels | `U.shopPanel`, `U.bizPanel`, `U.homePanel`, `U.metroPanel`, `U.bankPanel` |
 | Feedback | `U.feed(emoji, text)`, `U.toast`, `U.banner(title, text, kind)`, `U.prompt(text)`, `U.timer(label, secs)`, `U.countdown(cb)`, `U.confetti`, `U.flash`, `U.loading(text, error?)`, `U.hud.bump(key)`, `U.hud.frame(dt)` |
@@ -306,9 +309,9 @@ A change in cft-ui.js or cft-world.js that renames or changes one of these break
 
 1. The player accepts a mission whose step is `{do: 'deliver', item: 'package', to: 'bakery', n: 2, time: 180}` (`talkTo` → `accept` → `beginStep`).
 2. `beginStep` gives 2 packages (`giveItem`), sets `ms.tg = resolveTarget('bakery', m, step)` (a random one of the nearest bakeries because `do` is `deliver`; a made-up one via `createVirtual` if none is mapped), `ms.tg.r = 8`, `ms.deadline = rt.t + 180`, calls `dirty()` and `updateBeam()`.
-3. Every frame `updateMissions` checks the deadline (→ `failStep`: packages removed, step restarted) and the distance to `ms.tg` (× 1.6 when driving). On arrival: `ms.p++`, one package removed, `bump('rush')` if it is a rush mission, then either a new target or `completeStep`.
+3. Every frame `updateMissions` checks the clock (`ms.left` at zero → `failStep`: packages removed, step restarted; a job ends in `lateJob`) and the distance to `ms.tg` (× 1.6 when driving). On arrival: `ms.p++`, one package removed, `bump('rush')` if it is a rush mission, then either a new target or `completeStep`.
 4. `completeStep` clears runtime bits, removes leftover quest items, increments `ms.st`, applies `step.get`, plays `step.say` (voiced through `G.cine` for story missions), then `beginStep` for the next step or `completeMission` (rewards, counters, outro, banner, `G.hero.event('mission')`, `refreshAvailability`, `dirty(true)`).
-5. Meanwhile `currentGoal` → `stepGoal` → `ms.tg` drives the beam and arrow, and `G.stepText` shows "... ({n} left)" on the HUD.
+5. Meanwhile `currentGoal` → `stepGoal` → `ms.tg` drives the beam and arrow, and `G.stepParts` gives the HUD `[text, counter]` (`G.stepText` = both; `G.hintText` keeps only the keyboard or only the phone hint of a text, the written text itself never changes).
 
 ## Key data structures
 
@@ -341,7 +344,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `spots` | `{'who@kind' \| 'hill@lat,lon': {lat, lon, name, kind}}` | Where a cast member stands for missions at a kind of place (stable per save); hilltop cache |
 | `castAt` | `{castId: spotKey}` | Last spot a `talk` step put someone at (for `to: 'who'`) |
 | `vplaces` | `[{id, kind, name, lat, lon}]` | Made-up places created when the map has none of a kind (`createVirtual`) |
-| `jobs` | `{day, list: [{i, t, e, steps, pay, taken}]}` | Today's 3 odd jobs (`G.jobs`) |
+| `jobs` | `{day, list: [{i, t, e, steps, w, taken}]}` | Today's 3 odd jobs (`G.jobs`) |
 | `dyn` | `{id: missionDef}` | Dynamic missions: `job-<day>-<i>` and `rush-<biz>-<day>`; deleted with their `m` entry when done or abandoned |
 | `stickers` | `{stickerId: count}` | Album |
 | `turf` | `{'i_j': {name, crew, own, tags[4], spots[4][lat,lon,nx,nz], rival?, rivalDay?, rivalCrew?, since?}}` | 300 m turf cells |
@@ -350,14 +353,14 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `partner`, `engaged`, `married` | castId \| null, bool, bool | Set by mission rewards |
 | `kids`, `pets` | `[{name, born, seed}]`, `[{kind, name, since}]` | Family |
 | `counters` | `{key: number}` | Stats + `count` step keys (see below) |
-| `metro` | `[{id, name, lat, lon}]` | Unlocked stations, max 40 |
+| `metro` | `[{id, name, lat, lon}]` | Unlocked stations, max 40; `gift: 1` = the neighbour the first one opened (`G.secondStation`) |
 | `log` | `[{d, h, t, e}]` | Diary, newest first, max 40 |
 | `hourPaid` | number | In `newSave` but unused by the current code |
 | `fun` | `{hearts, king, folk, folkAt, crushes, grudges, feats, ...}` | cft-fun.js (also `hp`, `cleared`, `wallet`, created by its `st()`) |
 | `settings` | `{follow: {partner, kids, pets, friend}, quality, sound, ...}` | Also (not in `newSave`, default = on when missing): `music`, `colour`, `cine`, `voice`, `reach`, `hype`, `mapSize` |
 | `rpg`, `hero`, `chaos`, `camp`, `wild`, `aim`, `color`, `stunt`, `cine` | objects | Owned by those modules (created lazily) |
 
-**Mission state `ms` = `save.m[id]`** (persisted, so keep it small): `s` (`'open'|'active'|'done'`), `st` (step index), `d` (day accepted), `done` (day), `p` (progress: count, or visited kinds array), `b` (counter baseline), `tg` (target `{lat, lon, name, kind, r}`), `items` (`[[lat, lon, got]]` for scattered collect items), `deadline` (in `rt.t` seconds; reset on load), `armed`, `t0`, and one-shot note flags `whenNote`, `famNote`, `waitNote`.
+**Mission state `ms` = `save.m[id]`** (persisted, so keep it small): `s` (`'open'|'active'|'done'`), `st` (step index), `d` (day accepted), `done` (day), `p` (progress: count, or visited kinds array), `b` (counter baseline), `tg` (target `{lat, lon, name, kind, r}`), `items` (`[[lat, lon, got]]` for scattered collect items), `left` (seconds on a timed step, null = none), `wait` (that clock waits until you follow the mission), `armed`, `t0`, and one-shot note flags `whenNote`, `famNote`, `waitNote`.
 
 **Counters written here** (`bump`): `earned`, `earnedAtDay`, `missions`, `jobs`, `rush`, `chats`, `chat_<castId>` (gameMin of last chat), `tags`, `defends`, `turfs`, `races`, `photos`, `pickups`, `pk_<pickupType>`, `coins`, `chests`, `spent`, `buy_<itemId>`. Modules add many more (bonks, weapons, blocks, colourwaves...). `count` steps read any counter by `key`.
 
@@ -383,7 +386,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 |---|---|---|---|
 | `go` | target from `to`/`at`/`of`/giver | within `tg.r` (8 m; ×1.6 driving); respects `when`, `family` | `to`, `when`, `family` |
 | `talk` | target spot `who@at` (stored in `save.spots`, `save.castAt`) or here | `triggerStep`: `U.dialog` (+ optional `ask` choice; wrong = rel −2) | `who`, `at`, `say`, `ask` |
-| `collect` | mission-only pickups scattered (`items`) unless `D.PICKUPS[what].w` > 0 (then street pickups count via `ms.p`) | all `items` got / `p >= n` | `what`, `n`, `near`, `far` |
+| `collect` | all things at once in one line (`layItems`, `layThings`, `D.TUNE.things`; the first mission: `coinTrail`), `ms.items` = `[lat, lon, got]`; loose ones of the same kind count too | all `items` got | `what`, `n`, `near`, `far` (one thing, 180 to 320 m away) |
 | `deliver` | gives `item ×n`, target `to` (random place of a kind), optional `time` deadline | each arrival delivers one, re-targets | `item`, `n`, `to`, `time` |
 | `visit` | `p = []` | standing within 10 m of a place of each kind in `kinds` | `kinds`, `time` |
 | `buy` | baseline `buy_<item>` | owned / in bag / bought / pet adopted | `item` |
@@ -391,7 +394,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `walk`, `chat`, `rush`, `tag`, `defend`, `count` | baseline from `W.player.footMoved` / counters (`defend` also `ensureRival`) | difference ≥ `m` / `n` (`count`: `key`, `abs: true` = absolute value) | |
 | `pay`, `dance`, `quiz`, `photo` | target | `triggerStep` (E at target, or at the giver if `at: 'giver'`; auto-starts after 600 ms if `at: 'here'`) | `money`, `n`, `speed`, `qs`, `need` |
 | `sleep` | target home | `sleep()` completes every active sleep step | |
-| `race` | start line = here | E starts `startRace` (checkpoints, `time`, `ride`, `hill`); win → `completeStep`, timeout → `failStep` | `n`, `time`, `ride`, `hill` |
+| `race` | start line = here | E starts `startRace` (checkpoints, `time`, `ride`, `hill`); win → `completeStep`, timeout → `failStep` + `rt.again` (E: back on the line) | `n`, `time`, `ride`, `hill` |
 | `chase` | target | E starts `startChase`; catch within 2.4 m | `who`, `time`, `speed` |
 | `escort` | target + follower | arrive (14 m) with the escort within 10 m (or driving) | `who`, `to`, `speed`, `when` |
 
@@ -409,17 +412,34 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 11. `G.wild.interaction`, `G.camp.interaction`, `G.chaos.interaction`.
 12. A pedestrian within 2.6 m → `chatPed` (when a `chat` step is active or no `G.fun`) else `G.fun.pedMenu`.
 
+**People and their plan:** `rt.spots` entries carry `x, z` = where the person really stands and `px, pz` = the planned place (`updateActors`); point at `x, z` only.
+
+**The way** (`G.way`, toxic round 3, knobs `D.TUNE.way`): `currentGoal` says where, `G.way` how to get there. Every frame `G.way.tick`
+gives `frameMs` to `W.wayStep` (laying the streets into the net) or to a running search; ten times a second it follows the line. It
+gives `aim` (the next corner, or the goal itself when it is near, in plain sight, you are up on a roof or in the air, or there is
+no way), `left` (= `rt.goal.d`, the metres on the card and the pin: over the streets), `map()` (the line for both maps; dashed beyond the loaded
+city) and `hide` (figments fight you or you are building, + `back` s; never in a race or chase, nor when the figment is the goal and
+still away). A new way is looked for with a new goal, on or off a car's wheel, or `off` m from the line; nothing is said about leaving it.
+Races: `raceAlong` lays the checkpoints with the net's `course`; the old random spots are only the fallback.
+You keep the way you are on unless you are `off` m from it or another is under `better` x what is left; `steady` lets a difference melt away while you move, so the number never jumps (round 4).
+
+**Races** (round 4, `D.TUNE.race`): `planRace` lays the course at the start line, `raceMedals` = [0, bronze (the clock), silver, gold] seconds from its length and what you ride, `wonRace` pays the medal (`applyReward` with a share) and keeps `save.races[key]` = `{s, c, m, t}` (start, course, best medal, best time; the same race near there is the same course). `rt.again` = the "try again" button.
+
 **Goal arrow** (`currentGoal` ~L2116): race checkpoint → chase target → tracked active mission `stepGoal` → `rt.pinGoal` (cleared within 10 m) → nearest giver with an open mission.
+
+**A goal never gets lost** (2026-12-25): `goalTick` sets `rt.goal`; a followed step with a place (`G.needsPlace`) and no goal for `D.TUNE.goal.again` s goes through `placeAgain`. `keepPickups` (every 0.5 s) puts a book or coffee down when none lies around and brings mission things back; `openSpot` is ground that always exists; `stickPlace` / `nearGiver` keep the same shop / person (another person at most every `D.TUNE.goal.swap` s).
+
+**Timed steps**: `ms.left`, shown by `G.stepClock` in the goal card; addresses within `reachOf`; at zero an odd job or rush hour ends (`lateJob`, share `D.TUNE.goal.late`, text `step.late`), a story mission starts a fresh clock (`failStep`; not followed: `ms.wait`).
 
 ## Money, XP, energy and time math
 
 All numbers below are hard-coded in cft-game.js unless a `D.*` path is named (those can be overridden in Admin > Balance, see Tunables).
 
 - **Time**: 1 real second = 1 game minute (`save.clock += dt/60` hours). A day = 24 real minutes while unpaused. Midnight → `newDay` (loops if several days passed): rent (`D.APARTMENTS[tier].rent`, ×0.8 with friend `max`; unpaid → money 0, happy −10), savings interest `1% + G.rpg.bonus('interest')`, rival tags (owned turf with a rival for ≥ 2 days is lost; 25% chance per day of a new rival tag on a non-home turf), `G.fun.newDay(parts)`, the day banner, odd jobs reset. `advanceClock(h)` (services, `travel` +0.25 h, `sleep` to 07:00) also accrues income.
-- **Energy**: drains 0.85 per second × (1 − `G.rpg.bonus('drain')`) while running on foot, else 0.035 per second; clamped to `G.maxEnergy()`. At 0: `W.noRun`, on-foot speed ×0.8. Level-up and sleep refill to max. Food: `it.energy × G.foodMul()`.
+- **Energy**: drains `D.TUNE.energy.run` per second × (1 − `G.rpg.bonus('drain')`) while running on foot, else `idle`; clamped to `G.maxEnergy()`. After `wait` s without running, climbing, dodging, blocking or swinging (`rt.restT`) it comes back by itself, up to `upTo` (60%) of the bar in `secs`. At 0: `rt.spent` = `W.noRun` and on-foot speed ×0.8, until `again` (20%) is back. Level-up and sleep refill to max. Food: `it.energy × G.foodMul()`.
 - **Happiness**: moves toward `G.happyTarget()` by at most 1/40 point per second. Target = `35 + apt.happy + min(25, furniture happy) + 8 partner + 6 married + 6/kid + min(10, 2/friend) + 4/pet (6 with friend ollie) + sticker set bonus + G.fun.happyBonus() + G.rpg.bonus('happy')`, clamped 0–100. `G.happyMul() = 0.8 + happy/250` scales business income.
 - **XP**: `addXp(n, src)`: `gain = round(n × G.xpMul() × G.rpg.xpMul(src))`, plus `G.rpg.rested(gain)` unless `src === 'quest'`. `G.xpMul() = 1 + smarts×0.01 + set bonus + 0.1 (friend okafor)`. Level curve `D.calc.xpAt(l) = round(xpBase × (l−1)^xpExp)` (`D.TUNE.player.xpBase` 60, `xpExp` 1.8), no cap. Pickups without `xp` add a raw `+1` to `save.xp` (no multiplier, no level-up check until the next `addXp`).
-- **Money in**: coin-type pickups `rnd(pk.money) × (1 + level×0.06) × (1 + G.rpg.bonus('coin'))`; odd jobs pay `rnd(j.pay) × (1 + level×0.15)`, reward XP `25 + pay/3`; rush hour tip `bizIncome×0.6 + 15`, reward `3×tip` money and `40 + tip/4` XP; ped chat 20% chance of a $1–3 tip; Noor (friend) pays $25 per mission photo.
+- **Money in**: coin-type pickups `rnd(pk.money) × (1 + level×0.06) × (1 + G.rpg.bonus('coin'))`; odd jobs pay `D.TUNE.pay.job` (60%) of a story mission of your level × their weight (`reward: {job: w}`, `D.calc.jobW`); rush hour tip `bizIncome×0.6 + 15`, reward `3×tip` money and `40 + tip/4` XP; ped chat 20% chance of a $1–3 tip; Noor (friend) pays $25 per mission photo.
 - **Businesses**: hourly income `BIZ.income × (1 + 0.6×(lvl−1)) × G.incomeMul(id)` where `incomeMul = (1 + smarts×0.02) × happyMul × (1 + set bonus + 0.1 priya + 0.15 tomas for FOOD_BIZ + G.rpg.bonus('income'))`. Without a manager it fills the till up to `G.bizCap = 4 × hourly`; with one it goes straight to money. Upgrade (max level 5) `cost × [0.5, 1, 2, 4][lvl−1]`; manager `cost×0.8 + 100`; opening gives `min(2000, 30 + cost/50)` XP. Offline: managed businesses earn for up to 480 minutes away (only if away > 2 min).
 - **Turf**: owned cell income per game hour `(15 + 10×ring) × (1 + cred×0.02) × (1 + G.rpg.bonus('turf'))`, `ring` = Chebyshev distance of the cell from home. Boss needs cred `1 + 3×ring`. Winning: cred +2, XP `150 + 80×ring`, happy +3. Turf only runs once mission `c6-luna` is no longer `open`.
 - **Prices**: `G.priceOf = round(ITEMS.p × (1 − G.discount()))`, `discount = min(0.4, min(0.25, style×0.006) + G.rpg.bonus('discount'))`; vehicles −10% with friend `dmitri`; food/snacks free at bakeries and cafés with friend `rosa`. Metro fare $3 (free with friend `bouchard`).
@@ -430,7 +450,7 @@ All numbers below are hard-coded in cft-game.js unless a `D.*` path is named (th
 
 - **Balance flow**: `D.TUNE` and every other numeric path in `D` (e.g. `ITEMS.w_pan.weapon.dmg`, `BUSINESSES`, `APARTMENTS`, `PICKUPS`, mission rewards inside `MISSIONS`) can be overridden. At `mount`: `G.applyBalance()` → `D.applyBalance(Object.assign({}, opts.balance, draft))` where `opts.balance` = published values from `get_balance` (`server_code/Balance.py`, fetched by cft-kit `CFT.balance()`; failure = `{}`) and `draft` = `localStorage['cityfuntime.balance.draft'].values` (written by cft-wiki.js; ignored when `on === false`). `D.applyBalance` restores the previous overrides first, then mutates `D` **in place** (`D.BAL_DEFAULTS` keeps originals), so objects modules hold (e.g. `D.TUNE.color`) see new values. The `storage` listener re-applies when the wiki in another tab changes the draft and toasts "Balance draft updated".
 - **Read here directly**: only `D.calc.xpAt` / `D.calc.levelOf` (→ `D.TUNE.player.xpBase`, `xpExp`); `D.TUNE` is passed to the world as `tune`. Content numbers read here: `D.APARTMENTS` (`cost`, `rent`, `happy`, `pick`), `D.BUSINESSES` (`cost`, `income`, `up`, `deliver`), `D.ITEMS` (`p`, `energy`, `happy`, `stats`, `speed`, `maxEnergy`, `hours`, `rel`), `D.PICKUPS` (`w`, `money`, `energy`, `xp`...), `D.JOBS` (`pay`), `D.STICKER_SETS` bonuses, `D.WALK`, `D.VEHICLES`, mission `reward`s.
-- **Not tunable** (hard-coded): energy drain 0.85 / 0.035, happiness drift 1/40, interest 1%, income growth 0.6/level, till cap ×4, upgrade factors, manager cost, turf income/need, odd job ×0.15/level, coin ×0.06/level, offline cap 480 min, fare $3, pickup density 26 (22 touch) and radii, actor ranges 240/300 m. To make one tunable, move it into `D.TUNE` in cft-content.js and read it at use time.
+- **Not tunable** (hard-coded): happiness drift 1/40, interest 1%, income growth 0.6/level, till cap ×4, upgrade factors, manager cost, turf income/need, coin ×0.06/level, offline cap 480 min, fare $3, pickup density 26 (22 touch) and radii, actor ranges 240/300 m. To make one tunable, move it into `D.TUNE` in cft-content.js and read it at use time.
 - **Values cached at mount** (a live balance change will not reach them until the next mount): `PICK_W` (which pickups have weight > 0), `STICKERS`, `MISSION`/`BIZ`/`CREW` key sets (values inside still follow).
 
 ## How to test
@@ -512,3 +532,10 @@ parked car, ramp, peel, fire, MEGA, secret, antenna or Dex creature. `nearestOf(
 (another must be 40% closer), so the arrow doesn't jump. A new `count` key needs a case here, or the mission has no arrow.
 `G.wants(key)` = an active mission counts that key now; `K.allow` in cft-camp.js and `updateMonsters` in cft-fun.js use it, so a
 figment mission always has figments. `faceGiver` puts you `TALK_GAP` x CHAR_K in front of whoever you talk to.
+
+## Faces (2026-12-25, toxic round 2)
+
+`G.face(key, emoji)` gives the HTML for somebody's head on a card: a picture of the figure that stands in the street, taken once
+(`W.headShot`) and kept, or the emoji until it exists (`<bdi data-face>`, swapped in place). Key: a `D.CAST` id, `'me'`, or the name of a
+boss, sweetheart or street person. `updateFaces` takes one at a time: people within `D.TUNE.faces.near` m who have been on
+the street for a moment, then anybody a list asked for; never with figments closer than `calm` m.

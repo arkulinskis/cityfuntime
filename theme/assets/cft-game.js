@@ -47,6 +47,7 @@ function migrate(s) {
   for (const k of Object.keys(base.stats)) if (typeof s.stats[k] !== 'number') s.stats[k] = 1;
   s.settings = Object.assign(base.settings, s.settings || {});
   s.settings.follow = Object.assign({ partner: true, kids: true, pets: true, friend: null }, s.settings.follow || {});
+  for (const id in s.dyn || {}) { const m = s.dyn[id]; if (m && m.job && m.reward && !m.reward.job) m.reward = { job: 1 }; }   // an odd job from before 2026-12-25 pays by the new rule
   migrateWear(s);
   return s;
 }
@@ -212,6 +213,7 @@ function mount(root, opts) {
     boing: () => tone([[262, 0, 0.1], [392, 0.07, 0.1], [587, 0.14, 0.25]], 'sine', 0.14),
     slide: () => tone([[880, 0, 0.12], [660, 0.08, 0.12], [440, 0.16, 0.25]], 'sine', 0.1),
     low: k => tone([[k > 2 ? 110 : 82, 0, k > 2 ? 0.35 : 0.9]], 'triangle', 0.06 + 0.03 * k),   // the snail's one note (cft-story.js)
+    bump: k => { soft(0.3, 260, 0.2 + 0.12 * k, 0.4, 0.8); tone([[92, 0, 0.16], [58, 0.05, 0.24]], 'triangle', 0.16); tone([[620, 0.02, 0.05], [410, 0.07, 0.08]], 'square', 0.025); },   // a car into a wall: thump and a tinny rattle
     alarm: () => tone([[880, 0, 0.14], [660, 0.16, 0.14], [880, 0.32, 0.14], [660, 0.48, 0.14]], 'square', 0.05),
   };
 
@@ -250,7 +252,7 @@ function mount(root, opts) {
     const ride = save.equip.ride;
     if (!ride) for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.speed) m += it.speed; }  // shoes, a fitness band
     else if (isFriend('kai')) m += 0.05;
-    if (save.energy <= 0 && !ride) m *= 0.8;
+    if (rt.spent && !ride) m *= 0.8;
     if (G.fun) m *= G.fun.speedMul();
     if (G.rpg) m *= 1 + G.rpg.bonus('speed');
     if (G.hero) m *= G.hero.speedMul();  // main character mode
@@ -280,10 +282,13 @@ function mount(root, opts) {
     U.hud.bump('money');
     dirty();
   }
-  // src: 'quest' (mission rewards: never doubled by rest, as in WoW), 'monster', 'explore', or nothing (pickups, jobs...)
+  // What n XP really pays, with every multiplier in it: the ONE function behind addXp and every number on a card (2026-12-25)
+  G.xpPay = (n, src) => Math.round(n * G.xpMul() * (G.rpg ? G.rpg.xpMul(src) : 1));
+  // src: 'quest' (mission rewards: never doubled by rest, as in WoW), 'monster', 'explore', or nothing (pickups, jobs...). Returns what you got.
   function addXp(n, src) {
+    if (G.fun && G.fun.dying && src !== 'quest') return 0;   // a blackout pays nothing
     const before = levelOf(save.xp);
-    let gain = Math.round(n * G.xpMul() * (G.rpg ? G.rpg.xpMul(src) : 1));
+    let gain = G.xpPay(n, src);
     if (G.rpg && src !== 'quest') gain += G.rpg.rested(gain);
     save.xp += gain;
     const after = levelOf(save.xp);
@@ -296,6 +301,7 @@ function mount(root, opts) {
       save.energy = G.maxEnergy();
     }
     U.hud.bump('xp');
+    return gain;
   }
   function addStat(id, n, quiet) {
     const before = Math.floor(save.stats[id]);
@@ -317,7 +323,7 @@ function mount(root, opts) {
     save.friends[id] = true;
     save.rel[id] = Math.max(save.rel[id] || 0, 60);
     const c = D.CAST[id];
-    U.banner(c.e + ' New friend!', c.n + ' · ' + (D.FRIEND_PERKS[id] || ''), 'friend');
+    U.banner('🤝 New friend!', c.n + ' · ' + (D.FRIEND_PERKS[id] || ''), 'friend');
     log('Became friends with ' + c.n, '🤝');
   }
   function giveItem(id, n) { save.bag[id] = (save.bag[id] || 0) + n; if (save.bag[id] <= 0) delete save.bag[id]; }
@@ -344,12 +350,15 @@ function mount(root, opts) {
     const it = D.ITEMS[id], was = wornIn(it.slot); save.owned[id] = true; wearShop(id);
     log('Got the ' + it.n, it.e); return () => U.banner(it.e + ' ' + it.n + '!', U.itemLine(it) + (was && was.id !== id ? ' · ' + was.n + ' went to your wardrobe' : ''), 'done');
   }
+  G.giveGear = giveGear;
   G.addSticker = addSticker; G.giveSticker = giveSticker; G.addMoney = addMoney; G.addXp = addXp; G.addStat = addStat; G.addHappy = addHappy; G.addEnergy = addEnergy;
   G.addRel = addRel; G.giveItem = giveItem; G.makeFriend = makeFriend; G.has = has; G.owned = owned; G.isFriend = isFriend; G.setDone = setDone;
+  G.payOf = r => D.calc.pay(r || {}, G.level());   // the ONE answer to "what does this mission or job pay?": every offer shows it, applyReward pays it (D.TUNE.pay)
   function applyReward(r, title) {
+    r = G.payOf(r);
     const parts = [];
     if (r.money) { addMoney(r.money); parts.push('💵 ' + fmt$(r.money)); }
-    if (r.xp) { addXp(r.xp, 'quest'); parts.push('⭐ ' + Math.round(r.xp * G.xpMul()) + ' XP'); }
+    if (r.xp) parts.push('⭐ ' + addXp(r.xp, 'quest') + ' XP');
     for (const k of Object.keys(r.stats || {})) { addStat(k, r.stats[k], true); const st = D.STATS.find(s => s.id === k); parts.push(st.e + ' +' + r.stats[k] + ' ' + st.name); }
     for (const k of Object.keys(r.items || {})) { giveItem(k, r.items[k]); if (r.items[k] > 0) parts.push(D.ITEMS[k].e + ' ' + D.ITEMS[k].n); }
     for (const k of Object.keys(r.rel || {})) { addRel(k, r.rel[k]); parts.push('❤️ ' + D.CAST[k].n); }
@@ -398,6 +407,7 @@ function mount(root, opts) {
   };
 
   // ------------------------------------------------------------------ positions + places
+  const GT = D.TUNE.goal;
   const xz = ll => W.toXZ(ll.lat, ll.lon);
   const ll = (x, z) => W.toLL(x, z);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -430,7 +440,7 @@ function mount(root, opts) {
   function createVirtual(kind, x, z) {
     const fb = freeBuilding(x, z, 60, 450) || freeBuilding(x, z, 10, 900);
     let pin = fb ? fb.street : W.randomWalkSpot(x, z, 60, 400);
-    if (!pin) pin = { x: x + 30, z };
+    if (!pin) pin = openSpot(x, z, 40, 400);
     const k = D.KINDS[kind] || { fake: ['The ' + kind] };
     const used = new Set(save.vplaces.map(v => v.name));
     let name = k.fake.find(n => !used.has(n)) || (k.fake[0] + ' ' + (save.vplaces.length + 1));
@@ -440,6 +450,15 @@ function mount(root, opts) {
     dirty();
     return vplacePins().find(q => q.id === v.id);
   }
+  // Ground you can always walk to, about min to max metres from (x, z): a pavement, else any street, else open ground close by,
+  // else the very spot. Never null (2026-12-25, toxic round 3: a goal must always have a place).
+  function openSpot(x, z, min, max) {
+    const s = W.randomWalkSpot(x, z, min || 0, max || 300) || W.randomWalkSpot(x, z, 0, 600) || W.nearestWalk(x, z, 600);
+    if (s) return { x: s.x, z: s.z };
+    for (let r = Math.min(min || 4, 40); r > 1; r *= 0.7) for (let a = 0; a < 6.28; a += 0.4) { const q = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; if (W.clearAt(q.x, q.z, 0.6)) return q; }
+    return { x, z };
+  }
+  G.openSpot = openSpot;
   // Finds a place of a kind near (x, z). opts.min/max distances, opts.random among the nearest few.
   function findPlace(kind, x, z, o) {
     o = o || {};
@@ -495,6 +514,7 @@ function mount(root, opts) {
     if (W.clearAt(q.x, q.z, 0.4)) return t;
     const w = W.nearestWalk(q.x, q.z, 90) || W.nearestWalk(q.x, q.z, 250);
     if (w) Object.assign(t, ll(w.x, w.z));
+    else if (dist(q, P()) < 200) { const s = openSpot(P().x, P().z, 20, 200); Object.assign(t, ll(s.x, s.z)); }   // you are there and no street is: a place near you
     return t;
   }
   G.freeSpot = freeSpot;
@@ -513,13 +533,13 @@ function mount(root, opts) {
     if (spec === 'home') { const a = homeSpot(); return mk(a.x, a.z, save.apt.label || 'home', 'home'); }
     if (spec === 'here') return mk(p.x, p.z, W.streetAt(p.x, p.z) || 'here', 'here');
     if (spec === 'addr') {
-      const hns = W.housenumbersNear(p.x, p.z, 450).filter(h => Math.hypot(h.x - p.x, h.z - p.z) > 80);
+      const far = reachOf(step), hns = W.housenumbersNear(p.x, p.z, far).filter(h => { const d = Math.hypot(h.x - p.x, h.z - p.z); return d > 80 && d <= far; });   // against the clock: only as far as you can make it
       if (hns.length) {
         const h = pick(hns), w = W.nearestWalk(h.x, h.z, 40) || h;
         const st = W.streetAt(h.x, h.z) || W.streetAt(w.x, w.z);
         return mk(w.x, w.z, h.t + (st ? ' ' + st : ''), 'addr');
       }
-      const r = W.randomWalkSpot(p.x, p.z, 100, 400) || { x: p.x + 120, z: p.z };
+      const r = openSpot(p.x, p.z, Math.min(100, far * 0.6), Math.min(400, far));
       return mk(r.x, r.z, 'the blue door on ' + (W.streetAt(r.x, r.z) || 'the next street'), 'addr');
     }
     if (spec === 'tall') { const t = tallest(p.x, p.z, 700) || tallest(p.x, p.z, 1500); if (t) return mk(t.x, t.z, 'the tallest building around (' + Math.round(t.h) + ' m)', 'tall'); }
@@ -530,7 +550,7 @@ function mount(root, opts) {
       if (a) return mk(a.x, a.z, 'the pond in the park', 'water');
       spec = 'park';
     }
-    if (spec === 'spot') { const r = W.randomWalkSpot(p.x, p.z, 150, 350) || { x: p.x + 150, z: p.z }; return mk(r.x, r.z, W.streetAt(r.x, r.z) || 'the alley', 'spot'); }
+    if (spec === 'spot') { const r = openSpot(p.x, p.z, 150, 350); return mk(r.x, r.z, W.streetAt(r.x, r.z) || 'the alley', 'spot'); }
     if (spec === 'park' && !placesOf('park').some(q => dist(q.pin, p) < 1200)) {
       const a = W.areaNear(p.x, p.z, 1200, ['park', 'wood', 'grass', 'playground']);
       if (a) return mk(a.x, a.z, 'the park near ' + (W.streetAt(a.x, a.z) || 'here'), 'park');
@@ -542,12 +562,19 @@ function mount(root, opts) {
       if (t) return mk(t.x, t.z, 'the tallest tower around', 'tall');
     }
     if (D.KINDS[spec]) { const pl = findPlace(spec, p.x, p.z, { min: 40, random: step && step.do === 'deliver' }); return mk(pl.pin.x, pl.pin.z, pl.name, spec); }
-    return mk(p.x + 50, p.z, 'somewhere', 'spot');
+    const r = openSpot(p.x, p.z, 40, 200); return mk(r.x, r.z, 'somewhere', 'spot');
+  }
+  // how far away (as the crow flies) the next address of a timed step may be: D.TUNE.goal.pace x the seconds you have per address
+  function reachOf(step) {
+    if (!step || !step.time) return 450;
+    const ms = step.ms, legs = Math.max(1, (step.n || (step.kinds && step.kinds.length) || 1) - (ms && +ms.p || 0)), left = ms && ms.left != null ? ms.left : step.time;
+    return clamp(left / legs * GT.pace, GT.nearest, 450);
   }
   G.resolveTarget = resolveTarget;
   // Where a cast member stands for missions given at a kind of place (stable per save)
   function spotOf(who, at) {
-    if (at === 'home') { const h = homeSpot(); const off = (hash(who.length * 7 + who.charCodeAt(0)) - 0.5) * 6; return Object.assign(ll(h.x + off, h.z + 2.5), { name: save.apt.label, kind: 'home', home: true }); }
+    if (at === 'home') { const h = homeDoor(), off = 4 + (hash(who.length * 7 + who.charCodeAt(0)) - 0.5) * 3, k = Math.hypot(h.x - h.wx, h.z - h.wz) > 4 ? 0.6 : 0; return Object.assign(ll(h.wx + h.ux * off + (h.x - h.wx) * k, h.wz + h.uz * off + (h.z - h.wz) * k), {   // on the pavement of your house, a few steps ahead of you when you step out
+      name: save.apt.label, kind: 'home', home: true }); }
     const key = who + '@' + at;
     if (!save.spots[key]) {
       if (!W) return null;
@@ -572,6 +599,21 @@ function mount(root, opts) {
     return rt.homeXZ;
   }
   G.homeSpot = homeSpot;
+  // Your front door (2026-12-25): homeSpot() is the middle of the street; this is the open ground right before the wall of the
+  // house. E opens Home only here. {x, z} the door, {wx, wz} the pavement where you step out, {ux, uz} the way you look then.
+  function homeDoor() {
+    const h = homeSpot(), key = h.x + ',' + h.z;
+    if (rt.door && rt.door.key === key) return rt.door;
+    const w = W.nearestWalk(h.bx, h.bz, 300) || { x: h.x, z: h.z, yaw: 0 }, d = Math.hypot(h.bx - h.x, h.bz - h.z);
+    const reach = (ux, uz) => { for (let r = 1; r < 18; r += 0.5) if (!W.clearAt(h.x + ux * r, h.z + uz * r, 0.4)) return r - 0.5; return 99; };   // metres of open ground that way
+    let ux = (h.bx - h.x) / (d || 1), uz = (h.bz - h.z) / (d || 1), r = 0;
+    if (d > 1.5) { r = reach(ux, uz); if (r > 18) r = d; }   // an address out in the open: on to the wall behind it
+    else { ux = Math.cos(w.yaw); uz = -Math.sin(w.yaw); const a = reach(ux, uz), b = reach(-ux, -uz); if (b < a) { ux = -ux; uz = -uz; } r = Math.min(a, b); if (r > 18) r = 5; }   // the address is on the street itself: the nearer wall
+    const o = { key, x: h.x + ux * r, z: h.z + uz * r, wx: w.x, wz: w.z, ux: -Math.sin(w.yaw), uz: -Math.cos(w.yaw) };
+    if (state === 'play' && rt.homeKey === save.apt.lat + ',' + save.apt.lon) rt.door = o;
+    return o;
+  }
+  G.homeDoor = homeDoor;
 
   // ------------------------------------------------------------------ missions
   function getM(id) { return MISSION[id] || save.dyn[id]; }
@@ -603,13 +645,13 @@ function mount(root, opts) {
   G.track = id => { save.track = id; rt.pinGoal = null; if (save.marks) save.marks.nav = null; dirty(); updateBeam(); };
   // Map markers (2026-12-02, play-test 25-26): save.marks.list [{lat, lon}] (numbered 1..9 in order), save.marks.nav =
   // the one you're heading to. It outranks the tracked mission for the gold arrow; within 12 m you've arrived.
-  G.markAt = (x, z) => { const m = G.marks(); m.list.push(ll(x, z)); if (m.list.length > 9) m.list.shift(); m.nav = m.list.length - 1; save.track = null; rt.pinGoal = null; dirty(); updateBeam(); };
+  G.markAt = (x, z) => { const m = G.marks(); m.list.push(ll(x, z)); if (m.list.length > 9) m.list.shift(); m.nav = m.list.length - 1; if (save.track) m.back = save.track; save.track = null; rt.pinGoal = null; dirty(); updateBeam(); };
   G.marks = () => save.marks || (save.marks = { list: [], nav: null });
   function navGoal() {
     const m = save.marks, mk = m && m.nav != null ? m.list[m.nav] : null;
     if (!mk) return null;
     const q = xz(mk);
-    if (dist(q, P()) < 12) { const n = m.nav + 1; m.nav = null; dirty(); U.toast(mk.label ? '📍 You made it: ' + mk.label + '!' : '📍 You made it to marker ' + n + '!'); return null; }
+    if (dist(q, P()) < 12) { const n = m.nav + 1; m.nav = null; if (!save.track && m.back && save.m[m.back] && save.m[m.back].s === 'active') save.track = m.back; m.back = null; dirty(); U.toast(mk.label ? '📍 You made it: ' + mk.label + '!' : '📍 You made it to marker ' + n + '!'); return null; }
     return { x: q.x, z: q.z, label: mk.label || 'Marker ' + (m.nav + 1), e: mk.e || '📍', mark: true };
   }
   G.abandon = id => {
@@ -629,37 +671,120 @@ function mount(root, opts) {
   const counter = k => save.counters[k] || 0;
   function bump(k, n) { save.counters[k] = counter(k) + (n || 1); }
   G.bump = bump;
+  // A trail of things to pick up (the first mission, 2026-12-25): the first one a few steps from (c.x, c.z), then one after the
+  // other along the pavement, each in plain sight of the one before (no wall between them) and further from the start.
+  function coinTrail(c, n, o) {   // o: other distances {first, gap} (layThings)
+    const T = Object.assign({}, D.TUNE.trail, o), out = [], walls = (a, b) => { const L = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z)); let road = 0; for (let i = 1; i < L; i++) { const x = a.x + (b.x - a.x) * i / L, z = a.z + (b.z - a.z) * i / L; if (!W.clearAt(x, z, 0.3)) return -1; if (W.onStreet(x, z)) road++; } return road; };
+    // the good places for the next one, best first and well apart
+    const nexts = (at, dir, gap) => {
+      const good = [];
+      const look = (x, z) => {
+        const d = Math.hypot(x - at.x, z - at.z);
+        if (d < gap * 0.6 || d > gap * 1.15 || W.onStreet(x, z) || !W.clearAt(x, z, 0.8) || W.carAt(x, z, 0.8) || out.some(q => Math.hypot(q.x - x, q.z - z) < T.gap * 0.6)) return;
+        const r = walls(at, { x, z }); if (r < 0) return;
+        good.push({ x, z, v: Math.abs(d - gap) * 0.5 + (dir ? (1 - ((x - at.x) * dir.x + (z - at.z) * dir.z) / d) * 9 : 0) + r * 0.8 + (T.wall - wallGap(x, z)) * 7 + (W.propNear(x, z, 1.3) ? 5 : 0) + (T.mix ? Math.random() * T.mix : 0) });
+      };
+      for (const s of W.subsNear(at.x, at.z, gap * 1.3)) for (const g of s.walk || []) {
+        const dx = g.x2 - g.x1, dz = g.z2 - g.z1, L = Math.hypot(dx, dz) || 1, off = g.w / 2 + 1.2;
+        const m = ((at.x - g.x1) * dx + (at.z - g.z1) * dz) / L; if (m < -gap * 1.2 || m > L + gap * 1.2) continue;
+        for (let t = Math.max(0, m - gap * 1.2); t <= Math.min(L, m + gap * 1.2); t += 2) { const x = g.x1 + dx / L * t, z = g.z1 + dz / L * t; if (g.car) for (const sd of [1, -1]) look(x - dz / L * off * sd, z + dx / L * off * sd); else for (const o of [0, 1.3, -1.3]) look(x - dz / L * o, z + dx / L * o); }
+      }
+      const pick4 = []; for (const q of good.sort((a, b) => a.v - b.v)) if (pick4.length < 4 && pick4.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 5)) pick4.push(q);
+      return pick4;
+    };
+    let longest = [], tries = 0;
+    const walk = (at, dir) => {
+      if (out.length > longest.length) longest = out.slice();
+      if (out.length >= n) return true;
+      for (const q of nexts(at, dir, out.length ? T.gap : T.first)) {
+        if (++tries > 60) return false;
+        const d = Math.hypot(q.x - at.x, q.z - at.z); out.push({ x: q.x, z: q.z });
+        if (walk(q, { x: (q.x - at.x) / d, z: (q.z - at.z) / d })) return true;
+        out.pop();   // a dead end: back one step and round another corner
+      }
+      return false;
+    };
+    walk({ x: c.x, z: c.z }, null);
+    return longest;   // shorter than n only where nothing else is in sight: the rest is scattered around, as before
+  }
+  G.coinTrail = coinTrail;
+  // The things of a collect step (toxic round 4, N2): all of them at once, one line along the pavement, some over a parked car, a bench
+  // or on a low roof beside it. D.TUNE.things. -> [{x, z}], never empty, each at most ~110 m from the one before.
+  const TH = D.TUNE.things;
+  function layThings(c, n) {
+    const gap = clamp(TH.span / Math.max(1, n), TH.step[0], TH.step[1]), out = n > 1 ? coinTrail(c, n, { first: Math.min(TH.start, gap), gap, mix: TH.mix }) : [], free = (x, z, d) => out.every(q => Math.hypot(q.x - x, q.z - z) > d);
+    while (out.length < n) {   // no more pavement in sight: round the next corner
+      const a = out[out.length - 1] || c, s = W.randomWalkSpot(a.x, a.z, gap * 0.7, gap * 1.6, (x, z) => free(x, z, gap * 0.6) && Math.hypot(x - c.x, z - c.z) < TH.span && wallGap(x, z) >= 2) || W.randomWalkSpot(a.x, a.z, 10, 110, (x, z) => free(x, z, 8) && wallGap(x, z) >= 1) || openSpot(a.x, a.z, 10, 110);
+      out.push({ x: s.x, z: s.z });
+    }
+    const max = Math.ceil(n / 3), look = Math.min(TH.look, gap * 0.85), used = { car: 0, prop: 0, roof: 0 }, far = (i, x, z) => out.every((q, j) => j === i || Math.hypot(q.x - x, q.z - z) > 6);
+    for (let i = n > 2 ? 1 : n; i < n; i++) {
+      const q = out[i], r = !used.roof && lowRoof(q.x, q.z), k = !r && used.car < max && W.nearestCar(q.x, q.z, look), b = !r && !k && used.prop < max && PERCH.map(e => W.nearestKind(q.x, q.z, look, e)).find(e => e && far(i, e.x, e.z)), t = r || k || b;
+      if (!t || !far(i, t.x, t.z) || Math.abs(W.surfaceAt(t.x, t.z) - W.groundAt(t.x, t.z)) > 0.6) continue;
+      q.x = t.x; q.z = t.z; used[r ? 'roof' : k ? 'car' : 'prop']++;
+    }
+    return out;
+  }
+  G.layThings = layThings;
+  const PERCH = ['bench', 'hydrant', 'box', 'bin', 'picnic', 'couch', 'mushroom', 'planter', 'boxplanter', 'crates', 'aframe', 'cafe', 'news'];   // what throws you up when you land on it
+  // a flat roof near (x, z) that a double jump reaches from open ground beside it: a spot just inside its edge, or null
+  function lowRoof(x, z) {
+    for (let r = 3; r <= TH.look; r += 1.5) for (let a = 0; a < 6.28; a += 0.5) {
+      const ux = Math.cos(a), uz = Math.sin(a), h = W.roofAt(x + ux * r, z + uz * r); if (h == null) continue;
+      const q = { x: x + ux * (r + 1.2), z: z + uz * (r + 1.2) }, f = { x: x + ux * (r - 2.2), z: z + uz * (r - 2.2) };
+      if (h - W.groundAt(f.x, f.z) > TH.roof || !W.clearAt(f.x, f.z, 0.7) || W.carAt(f.x, f.z, 0.5)) continue;
+      if ([[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].every(o => Math.abs((W.roofAt(q.x + o[0], q.z + o[1]) || -99) - h) < 0.2)) return q;
+    }
+    return null;
+  }
+  // how high above the ground a mission's thing hangs at (x, z): on a low roof, over a car or a bench, else 0. Asked again all the time: the car drove off = it comes down
+  function perchAt(x, z) {
+    const r = W.roofAt(x, z); if (r != null) { const h = r - W.surfaceAt(x, z); return h < TH.roof + 1 ? Math.max(0, h) : 0; }
+    if (W.carAt(x, z, 0.2)) return TH.over;
+    const e = W.propNear(x, z, 0.5); return e && PERCH.includes(e.k) ? TH.over : 0;
+  }
+  function spawnThing(type, x, z, id, i) {
+    const k = spawnPickup(type, x, z, id, i), st = curStep(id); if (st && st.trail) return k;
+    k.lift = perchAt(x, z); k.gy += k.lift; if (k.beam) k.beam.position.y = k.gy; return k;
+  }
+  // done: how many you have already (a life saved before 2026-12-25 only knew the number)
+  function layItems(id, done) {
+    const ms = save.m[id], step = curStep(id), m = getM(id), p = P(); let c = p;
+    if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + m.at) || spotOf(m.giver, m.at); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
+    let items = null;
+    if (step.trail) {   // the first mission: its own five moments
+      items = coinTrail(c, step.n);
+      for (let i = items.length; i < step.n; i++) items.push(W.randomWalkSpot(c.x, c.z, 45, 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35) && wallGap(x, z) >= D.TUNE.trail.wall) ||
+        W.randomWalkSpot(c.x, c.z, 20, 500, (x, z) => wallGap(x, z) > 2) || openSpot(c.x, c.z, 20, 500));
+      if (G.camp && G.camp.coinMoments) G.camp.coinMoments(items);   // each coin its own little moment: q.how (cft-camp.js)
+    } else if (step.far && step.n === 1) items = [W.randomWalkSpot(c.x, c.z, TH.far[0], TH.far[1], (x, z) => wallGap(x, z) >= D.TUNE.trail.wall) || openSpot(c.x, c.z, 40, TH.far[1])];
+    else { items = layThings(c, step.n - (done || 0)); for (let i = 0; i < (done || 0); i++) items.push({ x: p.x, z: p.z, got: 1 }); }
+    ms.items = items.map(q => { const a = ll(q.x, q.z), it = [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, q.got || 0]; if (q.how) it.push(q.how); return it; });   // [3]: the moment it waits in
+    spawnMissionPickups(id);
+  }
+  // how far a spot is from the walls around it, in steps up to D.TUNE.trail.wall (mission things keep that far away where the street allows it)
+  const wallGap = (x, z) => { const m = D.TUNE.trail.wall; for (const g of [m, m * 0.75, m * 0.5]) if (W.clearAt(x, z, g)) return g; return 0.8; };
+  G.beginStep = id => beginStep(id);   // the goal sweep test
   function beginStep(id) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
     if (!step) return completeMission(id);
     ms.p = 0; ms.tg = null; ms.items = null; ms.armed = false; ms.b = 0; ms.t0 = rt.t;
+    ms.left = step.time && (step.do === 'deliver' || step.do === 'visit') ? step.time : null; ms.wait = 0;   // seconds on the clock (a race and a chase have their own)
     const p = P();
     switch (step.do) {
       case 'collect': {
-        const pk = D.PICKUPS[step.what];
-        if (pk && !pk.w) { // mission-only things scattered around
-          let c = p;
-          if (step.near === 'giver') { const s = spotOf(m.giver, m.at); if (s) c = xz(s); }
-          const items = [];
-          for (let i = 0; i < step.n; i++) {
-            const s = W.randomWalkSpot(c.x, c.z, step.far ? 250 : 45, step.far ? 600 : 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35)) ||
-              W.randomWalkSpot(c.x, c.z, 20, 500) || { x: c.x + rnd(-80, 80), z: c.z + rnd(-80, 80) };
-            items.push(s);
-          }
-          ms.items = items.map(q => { const a = ll(q.x, q.z); return [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6, 0]; });
-          spawnMissionPickups(id);
-        }
+        if (D.PICKUPS[step.what]) layItems(id);
         break;
       }
-      case 'deliver': giveItem(step.item, step.n || 1); ms.tg = resolveTarget(step.to, m, step); if (step.time) ms.deadline = rt.t + step.time; break;
-      case 'visit': ms.p = []; if (step.time) ms.deadline = rt.t + step.time; break;
+      case 'deliver': giveItem(step.item, step.n || 1); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.d0 = Math.round(dist(xz(ms.tg), P())); break;
+      case 'visit': ms.p = []; if (step.time) visitPlan(step); break;
       case 'walk': ms.b = W.player.footMoved; break;
       case 'chat': ms.b = counter('chats'); break;
       case 'rush': ms.b = counter('rush'); break;
       case 'tag': ms.b = counter('tags'); break;
       case 'defend': ms.b = counter('defends'); ensureRival(); break;
       case 'count': ms.b = step.abs ? 0 : counter(step.key); break;
-      case 'race': { const a = ll(p.x, p.z); ms.tg = Object.assign(a, { name: 'the start line', kind: 'race' }); break; }
+      case 'race': { const c = (save.races || {})[raceKey(id)], a = c && dist(xz(c.s), p) < 250 ? { lat: c.s.lat, lon: c.s.lon } : ll(p.x, p.z); ms.tg = Object.assign(a, { name: 'the start line', kind: 'race' }); break; }   // a race you know near here: the same course, so your best time means something
       case 'chase': ms.tg = resolveTarget(step.at === 'here' ? 'here' : step.at, m, step); break;
       case 'escort': ms.tg = resolveTarget(step.to, m, step); startEscort(id, step); break;
       case 'story': if (step.at) ms.tg = resolveTarget(step.at, m, step); if (G.story) G.story.begin(id, step, ms); break;   // cft-story.js
@@ -686,6 +811,58 @@ function mount(root, opts) {
     // steps that happen right where you are
     if ((step.at === 'here' && ['talk', 'pay', 'dance', 'quiz'].includes(step.do))) setTimeout(() => { if (alive && save.m[id] && save.m[id].st === ms.st) triggerStep(id); }, 600);
   }
+  // Several places against the clock: every kind gets a place you can reach in time, a made-up shop where the real one is too far
+  function visitPlan(step) {
+    const far = reachOf(step), at = { x: P().x, z: P().z }, todo = step.kinds.slice();
+    while (todo.length) {
+      let k = null, b = null, bd = 1e9;
+      for (const q of todo) for (const pl of placesOf(q)) { const d = dist(pl.pin, at); if (d < bd) { bd = d; b = pl; k = q; } }
+      if (!b || bd > far) { k = todo[0]; b = createVirtual(k, at.x, at.z); }
+      todo.splice(todo.indexOf(k), 1); at.x = b.pin.x; at.z = b.pin.z;
+    }
+  }
+  // Which steps have a place in the city: for these there is always a goal
+  const PLACED = new Set(['collect', 'deliver', 'visit', 'go', 'photo', 'pay', 'dance', 'quiz', 'sleep', 'talk', 'choice', 'race', 'chase', 'escort']);
+  G.needsPlace = step => !!step && (PLACED.has(step.do) || step.do === 'story' && !!step.at);
+  const okLL = q => !!q && isFinite(q.lat) && isFinite(q.lon) && q.lat != null && q.lon != null;
+  // Things to pick up (2026-12-25, toxic round 3: "the library lost the book"). A thing that also lies around by itself (a book, a
+  // coffee) used to be left to luck: with none within 600 m there was no arrow, for minutes. Now the step always has one, and
+  // things made for a mission come back when they are gone, stand in a wall or sank into a hill that loaded later.
+  function keepPickups(id) {
+    const ms = save.m[id], step = curStep(id), p = P(); if (!ms || !step || step.do !== 'collect' || !D.PICKUPS[step.what]) return;
+    if (!ms.items) {
+      if (ms.p >= step.n) return;
+      layItems(id, clamp(+ms.p || 0, 0, step.n)); rt.goalDirty = true; dirty(); return;
+    }
+    ms.items.forEach((q, i) => {
+      if (q[2] || q[3]) return;   // [3]: it waits in its own little moment (cft-camp.js looks after it)
+      let k = rt.pickups.find(o => o.mission === id && o.idx === i && !o.dead); if (k && k.pull) return;
+      const a = isFinite(q[0]) && isFinite(q[1]) && q[0] != null ? xz({ lat: q[0], lon: q[1] }) : null;
+      if (!a || (dist(a, p) < 150 && !W.clearAt(a.x, a.z, 0.4) && !(W.roofAt(a.x, a.z) != null && perchAt(a.x, a.z) > 0))) {
+        const c = a || p, w = a && W.nearestWalk(a.x, a.z, 120), s = w && W.clearAt(w.x, w.z, 0.4) ? w : openSpot(c.x, c.z, 20, 200), l = ll(s.x, s.z);
+        q[0] = Math.round(l.lat * 1e6) / 1e6; q[1] = Math.round(l.lon * 1e6) / 1e6; dirty();
+        if (k) { removePickup(k); rt.pickups.splice(rt.pickups.indexOf(k), 1); k = null; }
+      }
+      if (!k) { const b = xz({ lat: q[0], lon: q[1] }); spawnThing(step.what, b.x, b.z, id, i); rt.goalDirty = true; }
+      else if (dist(k, p) < 150) { const u = step.trail ? 0 : perchAt(k.x, k.z), g = W.surfaceAt(k.x, k.z) + u; if (Math.abs(g - k.gy) > (u !== (k.lift || 0) ? 0.2 : 1) && Math.abs(W.groundAt(k.x, k.z) + u - k.gy) > 0.2) { k.gy = g; k.lift = u; if (k.beam) k.beam.position.y = g; } }
+    });
+  }
+  // A step that lost its goal gets its place again (the watchdog in goalTick, and the once-a-second check in updateMissions)
+  function placeAgain(id) {
+    const ms = save.m[id], step = curStep(id), m = getM(id); if (!step) return;
+    if (step.do === 'collect') { if (ms.items && !ms.items.length) ms.items = null; keepPickups(id); }
+    else if (step.do === 'visit') { if (!Array.isArray(ms.p)) ms.p = []; }
+    else if (!okLL(ms.tg)) {
+      let t = null; const spec = step.do === 'sleep' ? 'home' : step.to || step.at || step.of || (step.do === 'race' ? 'here' : 'giver');
+      try { t = resolveTarget(spec, m, Object.assign({ ms }, step)); } catch (e) { console.warn('goal', id, e); }
+      if (!okLL(t)) { const s = openSpot(P().x, P().z, 40, 200); t = Object.assign(ll(s.x, s.z), { name: 'the spot', kind: 'spot' }); }
+      if (step.do === 'talk' || step.do === 'choice') { const key = step.who + '@' + step.at; if (step.at !== 'here') { save.spots[key] = { lat: t.lat, lon: t.lon, name: t.name, kind: step.at }; save.castAt[step.who] = key; } }
+      ms.tg = Object.assign({}, t); if (step.do !== 'escort') ms.tg.r = step.do === 'go' || step.do === 'deliver' ? 8 : 10;
+      rt.actorTimer = 0; dirty();
+    }
+    rt.goalDirty = true;
+  }
+  G.placeAgain = placeAgain;
   function endStepRuntime(id) {
     if (G.story) G.story.endAct(id);
     if (rt.escorts[id]) { delete rt.escorts[id]; refreshFollowers(); }
@@ -698,14 +875,14 @@ function mount(root, opts) {
     clearMissionPickups(id);
     if (step.item && step.do === 'deliver') delete save.bag[step.item];
     ms.st++;
-    ms.deadline = null;
+    ms.left = null;
     G.sfx.pick();
     let shown = null;   // it's yours before the scene (a reload can't lose it), the banner comes after
     if (step.get) { if (step.get.energy) addEnergy(step.get.energy); if (step.get.money) addMoney(step.get.money); if (step.get.gear) shown = giveGear(step.get.gear); }
     if (step.say && !quiet) await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null });
     if (shown) shown();
     if (ms.st >= m.steps.length) return completeMission(id);
-    U.feed('✅', G.text(step.text || 'Step done', { place: ms.tg && ms.tg.name, n: '' }));
+    U.feed('✅', G.text(G.hintText(step.text || 'Step done'), { place: ms.tg && ms.tg.name, n: '' }));
     beginStep(id);
   }
   G.completeStep = completeStep;
@@ -729,13 +906,30 @@ function mount(root, opts) {
     refreshAvailability();
     dirty(true);
   }
+  // Too late with an odd job (or a rush hour): it is over, for half the pay and a kind word (toxic round 3: "the two-minute
+  // pizza, now in its fourth hour": it used to start again, silently, with a new address). A story mission starts its clock again.
+  function lateJob(id) {
+    const m = getM(id), ms = save.m[id], step = curStep(id), late = step.late || (m.rush ? ['⏱️ Rush hour is over', 'The last ones came to the door themselves. Not bad at all!'] : ['⏱️ A bit late, still kind', 'They met you half way and said thank you.']);
+    endStepRuntime(id); clearMissionPickups(id);
+    if (step.item) giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0)));
+    const tried = !step.item || !ms.tg || ms.d0 == null || +ms.p > 0 || dist(xz(ms.tg), P()) < ms.d0 * GT.tried;   // you did set off
+    const r = m.reward || {}, parts = tried ? applyReward({ money: r.money, xp: r.xp, job: r.job, share: GT.late }, m.title) : [];
+    log('Late, but done: ' + m.title, '⏱️');
+    delete save.dyn[id]; delete save.m[id];
+    if (save.track === id) save.track = G.activeMissions()[0] || null;
+    U.banner(late[0], late[1] + ' ' + (tried ? (GT.late === 0.5 ? 'Half pay: ' : 'Your pay: ') + parts.join(' · ') : 'No pay this time: it never left your street.'), 'late');
+    updateBeam(); dirty(true);
+  }
+  // seconds left on a mission's clock, null = no clock (or a race / chase, which shows its own)
+  G.stepClock = id => { const ms = save.m[id], q = curStep(id); return q && q.time && ms.left != null && !ms.wait ? Math.max(0, ms.left) : null; };
   function failStep(id, why) {
     const ms = save.m[id];
     if (!ms) return;
     G.sfx.fail();
     endStepRuntime(id);
     const step = curStep(id);
-    U.banner('⏱️ ' + (why || 'Out of time!'), step && (step.do === 'race' || step.do === 'chase') ? 'Go back to the marker and press E to try again.' : 'Try again!', 'fail');
+    if (step && (step.do === 'deliver' || step.do === 'visit') && save.track !== id) { if (step.do === 'deliver') giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0))); beginStep(id); ms.wait = 1; return; }   // not the one you follow: no fuss, a fresh clock that waits for you
+    U.banner('⏱️ ' + (why || 'Out of time!'), step && step.do === 'race' ? 'Press ' + (U.canvas.parentElement.classList.contains('touch') ? 'the yellow button' : 'E') + ': back on the start line at once.' : step && step.do === 'chase' ? 'Go back to the marker and press E to try again.' : 'No harm done. A fresh clock starts now!', 'fail');
     if (step && step.do === 'deliver') { delete save.bag[step.item]; beginStep(id); }
     else if (step && step.do === 'visit') beginStep(id);
     else ms.armed = false;
@@ -745,16 +939,18 @@ function mount(root, opts) {
   // Runs the interactive part of a step (dialog, quiz, dance, payment, photo...). Returns when done.
   // Face to face before anyone speaks (2026-12-16, the user: "when getting a mission, move the main character directly in
   // front of the mission giver with a gap between them"): the moment you press E, not only when the voiced scene starts.
-  function faceGiver(obj) {
-    if (!obj || !W.stageBefore || Math.hypot(obj.position.x - P().x, obj.position.z - P().z) > 14) return;
-    if (W.stageBefore(obj)) W.cam.yaw = W.player.face + 0.5;   // over your shoulder
+  function faceGiver(obj) {   // -> stop(): the talk is over (cft-cine.js Cn.frame keeps you both in the picture meanwhile)
+    const no = () => {}; if (!obj || !W.stageBefore || Math.hypot(obj.position.x - P().x, obj.position.z - P().z) > 14) return no;
+    if (!W.stageBefore(obj)) return no;
+    W.cam.yaw = W.player.face + 0.5;   // over your shoulder
+    return G.cine ? G.cine.frame(obj) : no;
   }
   async function triggerStep(id) {
     const ms = save.m[id], m = getM(id), step = curStep(id);
     if (!step || rt.busy) return;
     const place = ms.tg && ms.tg.name;
     if (step.when && !inWindow(step.when)) { U.toast(G.text('Come back between ' + fmtH(step.when[0]) + ' and ' + fmtH(step.when[1]) + '.')); return; }
-    if (['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do)) faceGiver(G.actorOf(step.who || m.giver, 14));
+    const done = ['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do) ? faceGiver(G.actorOf(step.who || m.giver, 14)) : () => {};
     rt.busy = true;
     try {
       if (step.do === 'choice') { if (G.story) await G.story.choice(id, step, place); }
@@ -786,11 +982,11 @@ function mount(root, opts) {
       } else if (step.do === 'sleep') {
         await sleep();
       } else if (step.do === 'race') {
-        if (!rt.race) startRace({ mission: id, n: step.n, time: step.time, ride: step.ride, hill: step.hill, x: P().x, z: P().z });
+        if (!rt.race) startRace(raceOf(id));
       } else if (step.do === 'chase') {
         if (!rt.chase) startChase({ mission: id, who: step.who, time: step.time, speed: step.speed });
       }
-    } finally { rt.busy = false; }
+    } finally { rt.busy = false; done(); }
   }
   G.triggerStep = triggerStep;
   const fmtH = h => String(Math.floor(h) % 24).padStart(2, '0') + ':00';
@@ -798,7 +994,7 @@ function mount(root, opts) {
   G.inWindow = inWindow;
 
   // Passive progress checks + arrival checks for every active mission
-  function updateMissions(dt) {
+  function updateMissions(dt, still) {   // still: a window or a scene is open, the clocks wait
     rt.missionTimer -= dt;
     const slow = rt.missionTimer <= 0;
     if (slow) rt.missionTimer = 0.5;
@@ -806,9 +1002,14 @@ function mount(root, opts) {
     for (const id of G.activeMissions()) {
       const ms = save.m[id], step = curStep(id), m = getM(id);
       if (!step) continue;
-      if (ms.deadline && rt.t > ms.deadline) { failStep(id, 'Out of time!'); continue; }
+      if (step.time && ms.left != null) {
+        if (ms.wait && save.track === id) ms.wait = 0;
+        if (!still && !ms.wait) ms.left -= dt;
+        if (ms.left <= 0) { if (m.job || m.rush) lateJob(id); else failStep(id, 'Out of time!'); continue; }
+      }
+      if (slow && step.do === 'collect') keepPickups(id);
       const tg = ms.tg && xz(ms.tg);
-      const near = r => tg && dist(tg, p) < (r || ms.tg.r || 8) * (save.equip.ride && W.ride().mode === 'drive' ? 1.6 : 1);
+      const who = tg && targetXZ(id), near = r => tg && Math.min(dist(tg, p), dist(who, p)) < (r || ms.tg.r || 8) * (save.equip.ride && W.ride().mode === 'drive' ? 1.6 : 1);
       switch (step.do) {
         case 'go':
           if (near()) {
@@ -821,7 +1022,7 @@ function mount(root, opts) {
           if (near()) {
             ms.p++; giveItem(step.item, -1); G.sfx.coin(); U.feed(D.ITEMS[step.item].e, 'Delivered! (' + ms.p + '/' + (step.n || 1) + ')');
             if (m.rush) bump('rush');
-            if (ms.p >= (step.n || 1)) completeStep(id); else { ms.tg = resolveTarget(step.to, m, step); ms.tg.r = 8; updateBeam(); dirty(); }
+            if (ms.p >= (step.n || 1)) completeStep(id); else { ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); }
           }
           break;
         case 'visit':
@@ -833,7 +1034,7 @@ function mount(root, opts) {
           if (ms.p.length >= step.kinds.length) completeStep(id);
           break;
         case 'collect':
-          if (ms.items) { if (ms.items.every(q => q[2])) completeStep(id); }
+          if (ms.items) { if (ms.items.every(q => q[2]) && (!step.trail || W.player.grounded)) completeStep(id); }   // the trail's last coin is up in the air: enjoy the flight first
           else if (ms.p >= step.n) completeStep(id);
           break;
         case 'buy': if (slow && (owned(step.item) || has(step.item) || counter('buy_' + step.item) > ms.b || (D.ITEMS[step.item].pet && save.pets.some(q => q.kind === D.ITEMS[step.item].pet)))) completeStep(id); break;
@@ -882,28 +1083,42 @@ function mount(root, opts) {
   }
   G.ownCount = ownCount;
   // The arrow's goal: {x, z, label, e}
+  // Where the target of a step really is: a person stands on a free bit of kerb near their planned place (W.standSpot), so the
+  // arrow, the ring and the maps ask the person, and the plan only while nobody is there yet (2026-12-25)
+  function targetXZ(id) {
+    const ms = save.m[id], step = curStep(id), m = getM(id);
+    if (!ms || !ms.tg || !step) return null;
+    const q = xz(ms.tg), spec = step.to || step.at || step.of || 'giver';
+    const key = step.do === 'talk' || step.do === 'choice' ? step.who + '@' + step.at : spec === 'giver' ? m.giver + '@' + m.at : spec === 'who' ? save.castAt[step.who] : null;
+    const a = key && !['race', 'chase', 'escort', 'sleep'].includes(step.do) && step.at !== 'here' && rt.actors.get(key);
+    return a ? { x: a.x, z: a.z, person: true } : q;
+  }
+  G.targetXZ = targetXZ;
   function stepGoal(id) {
     const ms = save.m[id], step = curStep(id), m = getM(id);
     if (!step) return null;
     const p = P();
     const at = (q, label, e) => q ? Object.assign({ label, e }, q.x != null ? q : xz(q)) : null;
-    const nearestPick = type => { let b = null, bd = 1e9; for (const k of rt.pickups) { if (k.dead || k.type !== type || (k.mission && k.mission !== id)) continue; const d = dist(k, p); if (d < bd) { bd = d; b = k; } } return b; };
+    const nearestPick = type => nearestOf('pk' + id, rt.pickups.filter(k => !k.dead && k.type === type && (!k.mission || k.mission === id)), self);
     switch (step.do) {
       case 'collect': {
-        if (ms.items) { let b = null, bd = 1e9; for (const q of ms.items) { if (q[2]) continue; const a = xz({ lat: q[0], lon: q[1] }); const d = dist(a, p); if (d < bd) { bd = d; b = a; } } return at(b, D.PICKUPS[step.what].n, D.PICKUPS[step.what].e); }
+        if (ms.items && step.trail && G.camp && G.camp.coinGoal) { const g = G.camp.coinGoal(id); if (g) return at({ x: g.x, z: g.z }, g.label, g.e); }
+        if (ms.items) {
+          const L = ms.items.filter(o => !o[2]), of = o => dist(xz({ lat: o[0], lon: o[1] }), p); let q = nearestOf('it' + id, L, o => xz({ lat: o[0], lon: o[1] }));
+          if (q && of(L[0]) < of(q) * 2 + 6) q = L[0];   // along the line, so none is left behind at its start
+          return at(q && xz({ lat: q[0], lon: q[1] }), D.PICKUPS[step.what].n, D.PICKUPS[step.what].e); }
         const k = nearestPick(step.what); return k ? at({ x: k.x, z: k.z }, D.PICKUPS[step.what].n, D.PICKUPS[step.what].e) : null;
       }
       case 'visit': {
-        let best = null, bd = 1e9;
-        for (const k of step.kinds) { if (ms.p.includes(k)) continue; const pl = findPlace(k, p.x, p.z, { min: 0, max: 1200 }); const d = dist(pl.pin, p); if (d < bd) { bd = d; best = { x: pl.pin.x, z: pl.pin.z, label: pl.name, e: D.KINDS[k].e }; } }
-        return best;
+        const pl = stickPlace('v' + id, step.kinds.filter(k => !ms.p.includes(k)), 1200, !!step.time);
+        return pl ? { x: pl.pin.x, z: pl.pin.z, label: pl.name, e: D.KINDS[pl.kind].e } : null;
       }
       case 'buy': {
         if (owned(step.item) || has(step.item)) return null;
         const kind = Object.keys(D.KINDS).find(k => D.KINDS[k].sells.includes(step.item));
         if (!kind) return null;
-        const pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 });
-        return { x: pl.pin.x, z: pl.pin.z, label: pl.name, e: D.ITEMS[step.item].e };
+        const pl = stickPlace('b' + id, [kind], 1500), f = frontOf(pl);
+        return { x: f.x, z: f.z, label: pl.name, e: D.ITEMS[step.item].e };
       }
       case 'tag': case 'own': {
         if (step.do === 'tag' || step.what === 'turf') { const t = nearestTagTarget(); if (t) return t; }
@@ -912,7 +1127,7 @@ function mount(root, opts) {
       }
       case 'defend': { const r = rivalTarget(); return r; }
       case 'rush': { const b = nearestBiz(); return b ? { x: b.x, z: b.z, label: b.name, e: BIZ[b.id].e } : null; }
-      case 'sleep': { const h = homeSpot(); return { x: h.x, z: h.z, label: 'home', e: '🏠' }; }
+      case 'sleep': { const h = homeDoor(); return { x: h.x, z: h.z, label: 'home', e: '🏠' }; }
       case 'race': if (rt.race && rt.race.mission === id) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1) + '/' + rt.race.cps.length, e: '🏁' } : null; } return at(ms.tg, 'Start line', '🏁');
       case 'chase': if (rt.chase && rt.chase.mission === id) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' }; return at(ms.tg, ms.tg && ms.tg.name, '❗');
       case 'count': return countGoal(step);
@@ -920,7 +1135,7 @@ function mount(root, opts) {
       case 'stat': return step.stat === 'cred' ? nearestTagTarget() : { style: 1, smarts: 1, happy: 1 }[step.stat] ? shopGoal({ style: 'clothes', smarts: 'books', happy: 'park' }[step.stat]) : null;
       case 'have': case 'level': return giverGoal();   // money and levels come from missions
       case 'story': return G.story ? G.story.goal(id, step, ms) : null;
-      default: return ms.tg ? at(ms.tg, ms.tg.name, stepIcon(step)) : null;
+      default: return ms.tg ? at(targetXZ(id), ms.tg.name, stepIcon(step)) : null;
     }
   }
   G.stepGoal = stepGoal;
@@ -936,10 +1151,45 @@ function mount(root, opts) {
     return b;
   }
   const self = o => o;
+  // the nearest place of these kinds, and it stays that one until another is much closer; any = made-up shops count like real ones
+  function stickPlace(key, kinds, max, any) {
+    const p = P(), list = [], was = G_STICK[key];
+    if (was && kinds.includes(was.kind) && placesOf(was.kind).includes(was)) list.push(was);
+    for (const k of kinds) { let b = null; if (any) for (const q of placesOf(k)) if (!b || dist(q.pin, p) < dist(b.pin, p)) b = q; list.push(b || findPlace(k, p.x, p.z, { min: 0, max })); }
+    return nearestOf(key, list, q => q.pin);
+  }
   const goalAt = (q, label, e) => (q ? { x: q.x, z: q.z, label, e } : null);
-  function shopGoal(kind) { const p = P(), pl = findPlace(kind, p.x, p.z, { min: 0, max: 1500 }); return pl ? { x: pl.pin.x, z: pl.pin.z, label: pl.name || D.KINDS[kind].n, e: D.KINDS[kind].e } : null; }
+  // Where you stand to walk into a shop (2026-12-25): right before the wall its sign hangs on. {x, z} the spot, wall = that wall, or
+  // null for a place without one you can walk up to (a park, a metro entrance): then it's the place's pin on the pavement.
+  const fronts = new Map();
+  function frontOf(pl) {
+    const o = fronts.get(pl.id); if (o && rt.t - o.t < 4 && rt.t >= o.t) return o;
+    const w = pl.kind === 'metro' ? null : W.wallOf(pl), q = { t: rt.t, x: pl.pin.x, z: pl.pin.z, wall: null };
+    if (w) {
+      const x = w.x + w.nx * 1.1, z = w.z + w.nz * 1.1, L = Math.hypot(pl.pin.x - x, pl.pin.z - z); let free = W.clearAt(x, z, 0.5);
+      for (let i = 1; i < L && free; i++) if (!W.clearAt(x + (pl.pin.x - x) * i / L, z + (pl.pin.z - z) * i / L, 0.3)) free = false;
+      if (free) { q.x = x; q.z = z; q.wall = { x: w.x, z: w.z, nx: w.nx, nz: w.nz, ux: w.ux, uz: w.uz, hw: w.w / 2 }; }
+    }
+    if (!q.wall && pl.kind !== 'metro' && W.onStreet(q.x, q.z)) {   // its mark is on the road: the nearest free ground beside it
+      out: for (let r = 2; r < 11; r += 1.5) for (let a = 0; a < 6.28; a += 0.52) { const x = pl.pin.x + Math.cos(a) * r, z = pl.pin.z + Math.sin(a) * r; if (!W.onStreet(x, z) && W.clearAt(x, z, 0.6)) { q.x = x; q.z = z; break out; } }
+    }
+    if (fronts.size > 400) fronts.clear();
+    fronts.set(pl.id, q); return q;
+  }
+  G.frontOf = frontOf;
+  // metres to a shop's front (its whole width counts), 99 = E doesn't reach it: from the road, from behind the wall
+  function toFront(pl, p) {
+    if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 40) return 99;
+    if (pl.kind === 'metro') return !pl.spot || p.y - W.standAt(p.x, p.z) > 1.2 ? 99 : 0.7 + 0.8 * Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);   // at the top of its stairs, never from a roof
+    const f = frontOf(pl), w = f.wall, pin = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
+    if (W.onStreet(p.x, p.z) && !W.onStreet(f.x, f.z)) return 99;
+    if (!w) return 0.7 + 0.8 * Math.hypot(f.x - p.x, f.z - p.z);
+    const a = (p.x - w.x) * w.ux + (p.z - w.z) * w.uz, b = (p.x - w.x) * w.nx + (p.z - w.z) * w.nz;
+    return Math.min(b < -0.3 ? 99 : Math.hypot(Math.max(0, Math.abs(a) - w.hw), b) + Math.min(w.hw, Math.abs(a)) * 0.1, pin < 1.5 && !W.onStreet(p.x, p.z) ? pin + 1.4 : 99);   // or right on its mark on the map
+  }
+  function shopGoal(kind) { const pl = stickPlace('s' + kind, [kind], 1500), f = pl && frontOf(pl); return pl ? { x: f.x, z: f.z, label: pl.name || D.KINDS[kind].n, e: D.KINDS[kind].e } : null; }
   function pedGoal(ok, label, e) { const b = nearestOf('ped', W.peds().filter(q => q.obj.visible !== false && ok(q)), q => q.obj.position); return b ? goalAt(b.obj.position, label, e) : null; }
-  function giverGoal() { const b = nearestOf('giver', rt.spots ? [...rt.spots.values()].filter(q => q.open.length) : [], self); return b ? goalAt(b, (b.who === 'boss' ? 'Boss' : D.CAST[b.who].n) + ' has a mission', '!') : null; }
+  const giverGoal = () => nearGiver();
   function carGoal() { const p = P(), c = W.nearestCar && W.nearestCar(p.x, p.z, 260); return goalAt(c, 'a parked car', '🚗'); }
   // a made-up shop you can prank now: not one that has banned you, not an occupied one
   const prankable = pl => !!(G.fun && G.fun.canPrank(pl) && !G.fun.shopGate(pl) && !(G.hero && G.hero.placeGate(pl)));
@@ -962,7 +1212,7 @@ function mount(root, opts) {
       case 'escapes': { // while the owner is after you there is nowhere to go but away
         if (F.chasers.length) return null;
         const pl = nearestOf('prank', W.places.filter(q => q.virtual && Math.hypot(q.pin.x - p.x, q.pin.z - p.z) < 900 && prankable(q)), q => q.pin);
-        return pl ? goalAt(pl.pin, pl.name, '🤡') : null;
+        return pl ? goalAt(frontOf(pl), pl.name, '🤡') : null;
       }
       case 'slides': return goalAt(nearestOf('peel', F.peels, self), 'a banana peel', '🍌');
       case 'bounces': return goalAt(nearestOf('pad', F.pads, self), 'a trampoline', '🤸') || carGoal();
@@ -993,25 +1243,39 @@ function mount(root, opts) {
   }
   G.stepIcon = stepIcon;
   // A nice description of a step for the HUD
-  G.stepText = function (id) {
+  // Only the hint for what you play on: a "(phone: ...)" tail is for fingers, the part with the keys for a keyboard. The
+  // written lines stay as they are (their voice files are named after them); this is only what is shown (2026-12-25).
+  const KEYS = /\b(W|A|S|D|E|F|G|Q|R|C|T|V|Shift|Space|Tab|mouse|click|press|\(\d\))\b/;
+  G.hintText = function (t) {
+    const m = /^(.*?)\s*\(phone: ([^)]*)\)(.*)$/.exec(t), th = U.canvas.parentElement.classList.contains('touch');
+    if (!m) return th ? t.replace(/ \((?:hold|press|tap) [A-Z](?: or [A-Z])*\)/g, '').replace(/ \(hold G \/ /, ' (hold ').replace('C (🔨 on a phone), look, click', '🔨, look, tap') : t.replace(/ \(🔨 on a phone\)/, '').replace(/ \(hold G \/ 🛡️\)/, ' (hold G)');
+    if (!th) return m[1] + m[3];
+    const i = m[1].indexOf(': '), a = m[1].slice(0, i), b = m[1].slice(i + 2);   // "Low roll: keys (phone: fingers)" or "keys: shoot 4 times (phone: fingers)"
+    const what = i < 0 ? '' : KEYS.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
+    return (what ? what + ': ' : '') + m[2] + m[3];
+  };
+  G.stepText = function (id) { const p = G.stepParts(id); return p[0] + (p[1] ? ' · ' + p[1] : ''); };
+  // the same in two parts for the goal card: what to do, and how far you are ("0/3")
+  G.stepParts = function (id) {
     const ms = save.m[id], step = curStep(id);
-    if (!step) return '';
-    let n = '';
+    if (!step) return ['', ''];
+    let n = '', c = '';
     if (step.do === 'deliver') n = (step.n || 1) - ms.p;
     if (step.do === 'story' && G.story) n = G.story.left(id, step, ms);
-    let t = G.text(step.text || step.do, { place: ms.tg && ms.tg.name, n });
-    if (step.do === 'collect') t += ms.items ? ' · ' + ms.items.filter(q => q[2]).length + '/' + step.n : ' · ' + Math.min(ms.p, step.n) + '/' + step.n;
-    if (step.do === 'visit') t += ' · ' + ms.p.length + '/' + step.kinds.length;
-    if (step.do === 'walk') t += ' · ' + Math.min(step.m, Math.round(W.player.footMoved - ms.b)) + '/' + step.m + ' m';
-    if (step.do === 'chat') t += ' · ' + Math.min(step.n, counter('chats') - ms.b) + '/' + step.n;
-    if (step.do === 'rush') t += ' · ' + Math.min(step.n, counter('rush') - ms.b) + '/' + step.n;
-    if (step.do === 'count' && step.n > 1) t += ' · ' + Math.max(0, Math.min(step.n, counter(step.key) - (ms.b || 0))) + '/' + step.n;
-    if (step.do === 'have') t += ' · ' + fmt$(Math.min(save.money, step.money)) + '/' + fmt$(step.money);
-    if (step.do === 'stat') t += ' · ' + Math.floor(stat(step.stat)) + '/' + step.n;
-    if (step.do === 'level') t += ' · ' + G.level() + '/' + step.n;
-    if (step.do === 'own' && step.n > 1) t += ' · ' + Math.min(ownCount(step), step.n) + '/' + step.n;
+    let t = G.text(G.hintText(step.text || step.do), { place: ms.tg && ms.tg.name, n });
+    if (step.trail && ms.items && G.camp && G.camp.coinGoal) { const g = G.camp.coinGoal(id); if (g) t = g.e + ' ' + g.label; }   // what to do for this very coin
+    if (step.do === 'collect') c = ms.items ? ms.items.filter(q => q[2]).length + '/' + step.n : Math.min(ms.p, step.n) + '/' + step.n;
+    if (step.do === 'visit') c = ms.p.length + '/' + step.kinds.length;
+    if (step.do === 'walk') c = Math.min(step.m, Math.round(W.player.footMoved - ms.b)) + '/' + step.m + ' m';
+    if (step.do === 'chat') c = Math.min(step.n, counter('chats') - ms.b) + '/' + step.n;
+    if (step.do === 'rush') c = Math.min(step.n, counter('rush') - ms.b) + '/' + step.n;
+    if (step.do === 'count' && step.n > 1) c = Math.max(0, Math.min(step.n, counter(step.key) - (ms.b || 0))) + '/' + step.n;
+    if (step.do === 'have') c = fmt$(Math.min(save.money, step.money)) + '/' + fmt$(step.money);
+    if (step.do === 'stat') c = Math.floor(stat(step.stat)) + '/' + step.n;
+    if (step.do === 'level') c = G.level() + '/' + step.n;
+    if (step.do === 'own' && step.n > 1) c = Math.min(ownCount(step), step.n) + '/' + step.n;
     if (step.when) t += ' · ' + fmtH(step.when[0]) + '–' + fmtH(step.when[1]);
-    return t;
+    return [t, c];
   };
 
   // ------------------------------------------------------------------ escorts + followers
@@ -1029,13 +1293,70 @@ function mount(root, opts) {
     if (!c) return W.randomLook(id.length * 977);
     if (id === 'sam' && save.pref === 'bf' && c.lookB) return Object.assign(W.randomLook(5), c.lookB);
     const look = Object.assign(W.randomLook(id.length * 131 + id.charCodeAt(0)), c.look || {}), mid = castModelFor(id);
-    if (mid) { look.model = mid; look.h = 1; }   // the model has its own height
-    else if (!c.kid) W.crowdFor(look, c.elder ? 'elder' : null, { match: true });   // no Actor Troop model: the closest townsperson
+    const own = D.OWN_LOOK[id];
+    if (mid) { look.model = mid; look.h = 1; if (own && W.modelsOn()) W.ownHair(look, own); }   // the model has its own height
+    else if (!c.kid) W.crowdFor(look, c.elder ? 'elder' : null, { match: true, own });   // no Actor Troop model: the closest townsperson
     return look;
   }
   G.castLook = castLook;
+  G.bossObj = crew => W.realPerson(Object.assign(W.randomLook(crew.id.length * 99), crew.look), null, D.OWN_LOOK['crew:' + crew.id]);   // a crew's boss
   // after you change who you are: the givers are made again (one of them may get a model back, or lose it)
-  G.refreshCast = () => { for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
+  G.refreshCast = () => { faces.clear(); for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
+  // Faces (2026-12-25, "Cousin Max has two heads"): a head shot of the very figure that stands in the street, one per person,
+  // taken once (W.headShot) and kept. The emoji only holds the place until then. Key = a D.CAST id, 'me' for you, or the name of
+  // a crew boss, a sweetheart or somebody of the street folk. G.face(key, emoji) -> HTML that fills itself in.
+  // People within D.TUNE.faces.near metres get theirs before you talk to them; a list that shows somebody who isn't on the
+  // street asks for one, and that figure is made for the picture only.
+  const faces = new Map(), faceWant = new Set(); let faceT = 2, faceBusy = false;   // faces: key -> {url, cv, n}, or {no: tries}
+  const esc1 = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const faceKey = k => { if (k !== 'me') return k; const l = playerLook(); return 'me|' + ['skin', 'hair', 'shirt', 'style', 'wild', 'glasses', 'beard', 'model', 'hat', 'crown', 'beanie', 'phones', 'dye', 'dyeM'].map(q => l[q]).join(); };
+  G.faceOf = k => { const f = faces.get(faceKey(k)); return f && f.url ? f : null; };
+  G.face = (k, e) => {
+    if (!k || (D.CAST[k] && D.CAST[k].animal)) return esc1(e);
+    const f = G.faceOf(k); if (f) return '<img class="cft-fimg" alt="" src="' + f.url + '">';
+    faceWant.add(k);
+    return '<bdi data-face="' + esc1(k) + '">' + esc1(e) + '</bdi>';
+  };
+  // everybody on the street who has a name: [key, figure, name label, its words without the emoji]
+  function facePeople() {
+    const out = [], F = G.fun, b = W.myBody && W.myBody();
+    for (const a of rt.actors.values()) { const c = D.CAST[a.who]; if (a.who === 'boss') out.push([CREW[turfCrew(a.turf)].boss, a.obj, a.nm, CREW[turfCrew(a.turf)].boss]); else if (c && !c.animal) out.push([a.who, a.obj, a.nm, c.n]); }
+    if (F && F.sweet) for (const a of F.sweet.values()) out.push([a.c.name, a.obj, a.tag, a.c.name, '💕 ']);
+    if (F && F.folk) for (const a of F.folk) out.push([a.d.n, a.fig, a.tag, a.d.n]);
+    if (b) out.push(['me', b]);
+    return out.filter(q => q[1] && q[1].userData.kind === 'person');
+  }
+  function tagFace(q) { const f = G.faceOf(q[0]), l = q[2]; if (!f || !l || l.userData.face === f.url) return; l.userData.face = f.url; W.relabel(l, (q[4] || '') + q[3], { size: 34, height: 0.5, bg: 'rgba(255,255,255,.92)', fg: '#1f1a3d', border: '#1f1a3d', face: f.cv, faceKey: q[0] }); }
+  function updateFaces(dt) {
+    faceT -= dt; if (faceT > 0 || faceBusy || !W.headShot) return;
+    const T = D.TUNE.faces, p = P(), F = G.fun;
+    faceT = T.every;
+    if (F && F.monsters && F.monsters.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.calm)) return;   // never in a fight
+    const all = facePeople();
+    for (const q of all) tagFace(q);
+    const left = q => { const f = faces.get(faceKey(q)); return !f || (f.no && f.no < 6); };
+    let hit = null, made = null, bd = T.near;
+    for (const q of all) { if (!left(q[0])) continue; const u = q[1].userData; if (u.model && !faceWant.has(q[0])) { u.seenFor = (u.seenFor || 0) + 1; if (u.seenFor < 5) continue; }   // let the street draw them first: their shaders and textures are ready then
+      const w = q[1].getWorldPosition(new W.THREE.Vector3()), d = faceWant.has(q[0]) ? -1 : Math.hypot(w.x - p.x, w.z - p.z); if (d < bd && (q[0] !== 'me' || faceWant.has('me'))) { bd = d; hit = q; } }
+    if (!hit) for (const k of faceWant) { const c = D.CAST[k]; if (!c || c.animal || (G.story && G.story.castObj(k)) || !left(k)) { if (!all.some(q => q[0] === k)) faceWant.delete(k); continue; } made = W.person(castLook(k)); hit = [k, made]; break; }
+    if (!hit) return;
+    faceBusy = true;
+    const key = faceKey(hit[0]);
+    const shoot = async () => {
+      if (made) { made.position.set(p.x, -60, p.z); made.visible = true; W.scene.add(made); W.animate(made, 0, 0.016); for (let i = 0; i < 60 && made.userData.modelId && !made.userData.model; i++) await new Promise(res => setTimeout(res, 150)); await W.preUpload(made); }
+      else await W.preUpload(hit[1]);
+      return W.headShot(hit[1]);
+    };
+    shoot().then(cv => {
+      if (made) W.scene.remove(made);
+      faceBusy = false;
+      if (!cv) { const f = faces.get(key) || { no: 0 }; f.no++; faces.set(key, f); return; }
+      const f = { cv, url: cv.toDataURL('image/png') }; faces.set(key, f); faceWant.delete(hit[0]);
+      for (const el of root.querySelectorAll('[data-face]')) if (el.dataset.face === hit[0]) el.outerHTML = '<img class="cft-fimg" alt="" src="' + f.url + '">';
+      if (!made) tagFace(hit);
+    }, () => { faceBusy = false; if (made) W.scene.remove(made); });
+  }
+  G.facesTest = { faces, updateFaces, facePeople };   // tests
   function makeCastObj(id) {
     const c = D.CAST[id], own = G.story && G.story.castObj(id);
     if (own) return own;   // you (better lit), a snail, a goose
@@ -1076,25 +1397,65 @@ function mount(root, opts) {
   G.refreshFollowers = refreshFollowers;
 
   // ------------------------------------------------------------------ race + chase
-  function startRace(o) {
-    stopRace();
-    const ride = save.equip.ride, mode = ride ? W.ride().mode : 'foot';
-    if (o.ride === 'foot' && ride) { U.toast('This race is on foot. Press V to get off.'); return; }
-    if (o.ride === 'drive' && mode !== 'drive') { U.toast('You need a scooter or a car for this race. Press V to ride.'); return; }
-    if (o.ride === 'ride' && mode !== 'ride') { U.toast('Boards, kick scooters and bikes only! Press V to change ride.'); return; }
-    const cps = [];
-    let px = o.x, pz = o.z;
-    const step = o.ride === 'drive' ? [90, 170] : [50, 110];
-    for (let i = 0; i < o.n; i++) {
-      const ok = (x, z, sg) => (o.ride !== 'drive' || sg.car) && cps.every(c => Math.hypot(c.x - x, c.z - z) > 45) && Math.hypot(o.x - x, o.z - z) > 30 * Math.min(i, 2);
-      let s = null;
-      if (o.hill) { // uphill race: of a dozen candidates, the highest one
-        for (let k = 0; k < 12; k++) { const c = W.randomWalkSpot(px, pz, step[0], step[1], ok); if (c && (!s || W.groundAt(c.x, c.z) > W.groundAt(s.x, s.z))) s = c; }
-      } else s = W.randomWalkSpot(px, pz, step[0], step[1], ok);
-      if (!s) break;
-      cps.push({ x: s.x, z: s.z });
-      px = s.x; pz = s.z;
+  function raceAlong(o, step, car) {
+    if (!W.wayStep) return []; W.wayStep(12); const net = W.wayNet();   // you have only just arrived: the nearest streets first, once
+    const see = (x, z, a, b) => { const L = Math.hypot(a - x, b - z) || 1, nx = -(b - z) / L * 1.3, nz = (a - x) / L * 1.3; return !W.houseBetween(x, z, a, b) && !W.houseBetween(x + nx, z + nz, a + nx, b + nz) && !W.houseBetween(x - nx, z - nz, a - nx, b - nz); };
+    const L = net.course(o.x, o.z, { n: o.n, min: step[0], max: step[1], car, see, ok: (x, z) => W.clearAt(x, z, 1.6), score: o.hill ? (x, z) => W.groundAt(x, z) : null }), out = [];
+    L.forEach((c, i) => {   // on foot they stand on the pavement
+      const q = { x: c.x, z: c.z, g: c.g }, a = out[i - 1] || o, b = L[i + 1], r = c.s.w / 2 + 1.4;
+      if (!car && c.s.street) for (const sd of [1, -1]) { const x = c.x - c.s.uz * r * sd, z = c.z + c.s.ux * r * sd; if (W.clearAt(x, z, 1.2) && !W.onStreet(x, z) && see(a.x, a.z, x, z) && (!b || see(x, z, b.x, b.z))) { q.x = x; q.z = z; break; } }
+      out.push(q);
+    });
+    return out;
+  }
+  // Races (toxic round 4, N12): the course is laid when you come to the start line, so its three times can be read before the start.
+  // save.races[key] = {s, c (the course), m (best medal, 1 bronze .. 3 gold), t (best time)}: the same race near here is the same course.
+  const RC = D.TUNE.race, MEDAL = [null, ['🥉', 'Bronze'], ['🥈', 'Silver'], ['🥇', 'Gold']];
+  const raceKey = id => { const m = getM(id); return m && m.job ? 'job-' + m.title : id; };
+  const raceOf = id => { const q = curStep(id), a = xz(save.m[id].tg); return { mission: id, key: raceKey(id), n: q.n, time: q.time, ride: q.ride, hill: q.hill, x: a.x, z: a.z }; };
+  const wrongRide = (need, mode) => need === 'foot' && mode !== 'foot' ? 'This race is on foot. Press V to get off.' : need === 'drive' && mode !== 'drive' ? 'You need a scooter or a car for this race. Press V to ride.' : need === 'ride' && mode !== 'ride' ? 'Boards, kick scooters and bikes only! Press V to change ride.' : null;
+  // the course from (o.x, o.z): {cps, len, s: the start line}; nothing laid = no cps
+  function planRace(o) {
+    const cps = [], R = save.races || (save.races = {}), old = R[o.key], drive = o.ride === 'drive' || (o.ride !== 'foot' && o.ride !== 'ride' && W.ride().mode === 'drive'), step = o.ride === 'drive' ? [90, 170] : [50, 110];
+    if (old && old.c.length === o.n && dist(xz(old.s), o) < 8) cps.push(...old.c.map(c => Object.assign(xz(c), { g: c.g })));
+    else {
+      // along the streets, each checkpoint in plain sight of the one before (toxic round 3, M3); the old throw of the dice only
+      // while the streets aren't known yet
+      const laid = raceAlong(o, step, drive); let px = o.x, pz = o.z;
+      if (laid.length > 1) cps.push(...laid);
+      else for (let i = 0; i < o.n; i++) {
+        const ok = (x, z, sg) => (o.ride !== 'drive' || sg.car) && cps.every(c => Math.hypot(c.x - x, c.z - z) > 45) && Math.hypot(o.x - x, o.z - z) > 30 * Math.min(i, 2);
+        let s = null;
+        if (o.hill) { // uphill race: of a dozen candidates, the highest one
+          for (let k = 0; k < 12; k++) { const c = W.randomWalkSpot(px, pz, step[0], step[1], ok); if (c && (!s || W.groundAt(c.x, c.z) > W.groundAt(s.x, s.z))) s = c; }
+        } else s = W.randomWalkSpot(px, pz, step[0], step[1], ok);
+        if (!s) break;
+        cps.push({ x: s.x, z: s.z, g: Math.hypot(s.x - px, s.z - pz) * 1.2 });
+        px = s.x; pz = s.z;
+      }
+      if (cps.length && o.key) R[o.key] = { s: ll(o.x, o.z), c: cps.map(c => Object.assign(ll(c.x, c.z), { g: Math.round(c.g) })), m: 0, t: 0 };
     }
+    return { cps, len: cps.reduce((n, c) => n + c.g, 0), s: { x: o.x, z: o.z } };
+  }
+  // the medal times in seconds, [0, bronze, silver, gold], for what you ride (a vehicle at its own full speed; what you wear and learnt makes you faster than that)
+  function raceMedals(o, plan, run, mode) {
+    const g = Math.round(plan.len / (run * RC.pace[mode]) + plan.cps.length * RC.turn);
+    return [0, Math.max(o.time || 0, Math.ceil(g * RC.bronze)), Math.ceil(g * RC.silver), g];
+  }
+  const rideRun = () => (W.ride().mode === 'foot' ? D.WALK.run : W.ride().run || 15);
+  const medalLine = t => [3, 2, 1].map(i => MEDAL[i][0] + ' ' + U.fmtRace(t[i])).join('  ');
+  // on the start button: the times to beat, and your best one
+  function raceTimes(id) {
+    const o = raceOf(id), at = o.key + Math.round(o.x) + ',' + Math.round(o.z), c = rt.course && rt.course.at === at ? rt.course : null;
+    if (!c && !(rt.t < (rt.courseT || 0))) { rt.courseT = rt.t + 3; const p = planRace(o); if (p.cps.length) { p.at = at; rt.course = p; } }   // laid once; the streets aren't there yet: again in 3 s
+    const p = rt.course && rt.course.at === at ? rt.course : null; if (!p || wrongRide(o.ride, W.ride().mode)) return '';
+    const b = (save.races[o.key] || {}).t;
+    return ' · ' + medalLine(raceMedals(o, p, rideRun(), W.ride().mode)) + (b ? ' · your best ' + U.fmtRace(b, 1) : '');
+  }
+  function startRace(o) {
+    stopRace(); rt.again = null;
+    const no = wrongRide(o.ride, W.ride().mode); if (no) { U.toast(no); if (o.plan) rt.again = o.back; return; }
+    const at = o.key + Math.round(o.x) + ',' + Math.round(o.z), plan = o.plan || (rt.course && rt.course.at === at ? rt.course : planRace(o)), cps = plan.cps;
     if (!cps.length) { U.toast('No room for a race here. Try a different spot.'); return; }
     const THREE = W.THREE;
     const meshes = cps.map((c, i) => {
@@ -1108,32 +1469,63 @@ function mount(root, opts) {
       W.scene.add(g);
       return g;
     });
-    rt.race = { mission: o.mission, cps, meshes, i: 0, time: o.time, t0: rt.t + 3, onWin: o.onWin, onFail: o.onFail, ride: o.ride, count: 3,
-      hill: !!o.hill, e0: W.elevAt(o.x, o.z) };
-    U.countdown(() => { if (rt.race) rt.race.t0 = rt.t; });
+    { const c = cps[0], q = P(), y = Math.atan2(-(c.x - q.x), -(c.z - q.z)); W.cam.yaw = W.player.face = W.player.heading = y; W.player.moveYaw = null; }   // looking at the first checkpoint
+    const n = o.quick ? 1 : 3, p = P(), run = rideRun(), mode = W.ride().mode, rec = (save.races || {})[o.key];
+    rt.race = { mission: o.mission, o, plan, cps, meshes, i: 0, t0: rt.t + n, onWin: o.onWin, onFail: o.onFail, ride: o.ride, sx: p.x, sz: p.z,
+      run, mode, medals: raceMedals(o, plan, run, mode), best: (rec && rec.t) || 0, hill: !!o.hill, e0: W.elevAt(o.x, o.z) };
+    rt.race.time = rt.race.medals[1];
+    const own = rt.race; U.countdown(() => { if (rt.race === own) own.t0 = rt.t; }, n);
     updateBeam();
+  }
+  // "try again" (one key): back on the start line, looking down the course, a short countdown
+  function raceAgain() {
+    const a = rt.again; if (!a) return;
+    const s = a.plan.s, c = a.plan.cps[0], o = Object.assign({}, a.o, { plan: a.plan, quick: true, back: a });
+    if (!wrongRide(o.ride, W.ride().mode)) W.teleport(s.x, s.z, Math.atan2(-(c.x - s.x), -(c.z - s.z)));
+    startRace(o);
   }
   function stopRace() {
     if (!rt.race) return;
     for (const m of rt.race.meshes) W.scene.remove(m);
-    rt.race = null; U.timer(null); updateBeam();
+    rt.race = null; U.timer(null); U.raceClock(null); updateBeam();
   }
-  function updateRace() {
-    const r = rt.race; if (!r) return;
-    const p = P();
+  function updateRace(dt) {
+    if (rt.again) rt.again.left -= dt;
+    const r = rt.race; if (!r) { if (rt.raceEnd > 0 && (rt.raceEnd -= dt) <= 0) U.raceClock(null); return; }
+    const p = P(), now = W.ride(), T = r.medals;
     r.meshes.forEach((m, i) => { m.visible = i >= r.i; m.children[0].material.color.setHex(i === r.i ? 0xffc21f : 0x6b4eff); m.children[0].rotation.y = rt.t * 1.5; });
-    const left = r.time - (rt.t - r.t0);
-    U.timer('🏁 ' + (r.i) + '/' + r.cps.length, Math.max(0, left));
-    if (rt.t < r.t0) return;
+    if (rt.t < r.t0) {   // nobody leaves the line before GO
+      if (Math.hypot(p.x - r.sx, p.z - r.sz) < 4) { p.x = r.sx; p.z = r.sz; W.player.vel.x = W.player.vel.z = 0; W.player.speed = 0; }
+      U.raceClock({ t: null, line: medalLine(T) + (r.best ? '  ·  best ' + U.fmtRace(r.best, 1) : '') }); return;
+    }
+    const no = wrongRide(r.ride, now.mode), run = rideRun();
+    if (no) { if (!r.told) { r.told = true; U.toast(no); } } else r.told = false;
+    if (run > r.run + 0.5) { r.run = run; r.mode = now.mode; const q = raceMedals(r.o, r.plan, run, now.mode); T[2] = Math.min(T[2], q[2]); T[3] = Math.min(T[3], q[3]); }   // something faster half way: its times count
+    const t = rt.t - r.t0, left = r.time - t, next = t <= T[3] ? 3 : t <= T[2] ? 2 : 1;
+    U.raceClock({ t, low: left <= 10, line: '🏁 ' + r.i + '/' + r.cps.length + '  ·  ' + MEDAL[next][0] + ' ' + U.fmtRace(T[next]) });
     const c = r.cps[r.i];
-    if (c && Math.hypot(c.x - p.x, c.z - p.z) < (W.ride().mode === 'drive' ? 7 : 5)) {
+    if (c && !no && Math.hypot(c.x - p.x, c.z - p.z) < (now.mode === 'drive' ? 7 : 5)) {
       r.i++; G.sfx.tick();
       const up = r.hill ? W.elevAt(c.x, c.z) - r.e0 : NaN;
       U.feed('🏁', 'Checkpoint ' + r.i + '/' + r.cps.length + (up === up ? ' · ⛰️ ' + (up >= 0 ? '+' : '') + Math.round(up) + ' m' : ''));
       updateBeam();
-      if (r.i >= r.cps.length) { const cb = r.onWin, id = r.mission; stopRace(); bump('races'); if (cb) cb(); else if (id) completeStep(id); return; }
+      if (r.i >= r.cps.length) { wonRace(r, t, next); return; }
     }
-    if (left <= 0) { const cb = r.onFail, id = r.mission; stopRace(); if (cb) cb(); else if (id) failStep(id, 'Too slow!'); }
+    if (left <= 0) {
+      stopRace(); rt.again = { o: r.o, plan: r.plan, left: RC.again, text: medalLine(T) };
+      if (r.onFail) r.onFail(); else if (r.mission) failStep(r.mission, 'Too slow!'); else U.banner('⏱️ Too slow!', 'Your medal stays yours.', 'late');
+    }
+  }
+  // over the line: the medal, its extra pay (racing again pays only what is better than before) and your best time
+  function wonRace(r, t, medal) {
+    const id = r.mission, rec = (save.races || {})[r.o.key] || {}, was = r.o.rerun ? rec.m || 0 : 0, best = !rec.t || t < rec.t, share = Math.max(0, RC.pay[medal] - RC.pay[was]);
+    stopRace(); bump('races');
+    if (best) rec.t = Math.floor(t * 10) / 10; rec.m = Math.max(rec.m || 0, medal);
+    const parts = share > 0 ? applyReward({ money: 1, xp: 1, share }) : [], T = r.medals;
+rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1), line: MEDAL[medal][1] + '!' + (best ? ' Your best time' : ' Your best: ' + U.fmtRace(rec.t, 1)) + (medal < 3 ? '  ·  ' + MEDAL[medal + 1][0] + ' ' + U.fmtRace(T[medal + 1]) : '') + (parts.length ? '  ·  ' + parts.join(' · ') : '') });   // where the clock was: a banner would wait behind the level-up
+    if (medal < 3) rt.again = { o: { key: r.o.key, n: r.o.n, time: r.o.time, ride: r.o.ride, hill: r.o.hill, x: r.o.x, z: r.o.z, rerun: true }, plan: r.plan, left: RC.againWin, win: true, text: MEDAL[medal + 1][0] + ' ' + U.fmtRace(T[medal + 1]) };
+    G.sfx.done(); dirty();
+    if (r.onWin) r.onWin(); else if (id) completeStep(id);
   }
   function startChase(o) {
     stopChase();
@@ -1196,10 +1588,21 @@ function mount(root, opts) {
     }
     return rt[TOKEN_GEO_KEY];
   }
+  // the soft light round a thing to pick up: the token itself is only plate size (toxic round 4, L7)
+  const GLOW = {};
+  function glow(mission) {
+    const THREE = W.THREE, k = mission ? 'glowMission' : 'glow';
+    if (!GLOW[k] || GLOW[k].w !== W) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+      GLOW[k] = { w: W, m: new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: mission ? 0xff8ab0 : 0xffd98a, transparent: true, opacity: mission ? 0.6 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending }) };
+    }
+    const s = new THREE.Sprite(GLOW[k].m); s.scale.setScalar(LT[k] / LT.pickSize); return s;
+  }
   function spawnPickup(type, x, z, mission, idx) {
     const THREE = W.THREE;
     const mesh = new THREE.Mesh(tokenGeo(), tokenMats(type)), gy = W.surfaceAt(x, z);
-    mesh.position.set(x, gy + 1.15, z);
+    mesh.position.set(x, gy + LT.pickHigh, z); mesh.scale.setScalar(LT.pickSize); mesh.add(glow(!!mission));
     W.scene.add(mesh);
     let beam = null;
     if (mission || type === 'gem' || type === 'pack' || type === 'cash' || D.PICKUPS[type].beam) {
@@ -1208,17 +1611,32 @@ function mount(root, opts) {
       beam.position.set(x, gy, z);
       W.scene.add(beam);
     }
-    const k = { type, x, z, gy, mesh, beam, mission, idx, phase: Math.random() * 6.28, dead: 0 };
+    const k = { type, x, z, gy, mesh, beam, mission, idx, phase: Math.random() * 6.28, dead: 0, sz: LT.pickSize, hi: LT.pickHigh };
     rt.pickups.push(k);
+    if (D.PICKUPS[type].wallet) G.dropped(k);
     return k;
   }
   G.spawnPickup = spawnPickup;
+  // something that fell out of a pocket (your wallet, the coin thief's coin): hand size, low, and the beam still shows where (2026-12-25)
+  G.dropped = k => { k.sz = LT.dropSize; k.hi = LT.dropHigh; k.mesh.scale.setScalar(k.sz); k.mesh.position.y = k.gy + k.hi; return k; };
+  // What a fight (or a smashed piñata) leaves behind (2026-12-25, toxic round 2: "loot the size of a fridge that just hangs
+  // there"): a third of the size, low, no beam, and after half a second it flies to you. o.from {x, z} = it pops out of there,
+  // o.r = it comes from further away (a MEGA is big). Numbers: D.TUNE.loot.
+  const LT = D.TUNE.loot;
+  G.spawnLoot = spawnPickup.loot = function (type, x, z, o) {
+    const k = spawnPickup(type, x, z); o = o || {};
+    if (k.beam) { W.scene.remove(k.beam); k.beam = null; }
+    k.mesh.clear();   // no glow: it comes to you by itself
+    k.loot = rt.t; k.lr = o.r || LT.r; k.fx = o.from ? o.from.x : x; k.fz = o.from ? o.from.z : z;
+    k.mesh.scale.setScalar(LT.size); k.mesh.position.set(k.fx, k.gy + LT.high, k.fz);
+    return k;
+  };
   function removePickup(k) { W.scene.remove(k.mesh); if (k.beam) W.scene.remove(k.beam); }
   function spawnMissionPickups(id) {
     const ms = save.m[id], step = curStep(id);
     if (!ms || !ms.items || !step) return;
     clearMissionPickups(id);
-    ms.items.forEach((q, i) => { if (!q[2]) { const a = xz({ lat: q[0], lon: q[1] }); spawnPickup(step.what, a.x, a.z, id, i); } });
+    ms.items.forEach((q, i) => { if (!q[2] && !q[3]) { const a = xz({ lat: q[0], lon: q[1] }); spawnThing(step.what, a.x, a.z, id, i); } });
   }
   function clearMissionPickups(id) {
     for (let i = rt.pickups.length - 1; i >= 0; i--) { const k = rt.pickups[i]; if (k.mission === id) { removePickup(k); rt.pickups.splice(i, 1); } }
@@ -1226,10 +1644,10 @@ function mount(root, opts) {
   const PICK_W = Object.keys(D.PICKUPS).filter(k => D.PICKUPS[k].w > 0);
   function randomType() {
     const luck = setBonus('luck');
-    const want = new Set();
+    const want = new Set(), trail = G.activeMissions().some(id => { const s = curStep(id); return s && s.trail; });   // no loose coins beside the trail: which one counts must be clear
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && D.PICKUPS[s.what].w > 0) want.add(s.what); }
     let tot = 0;
-    const w = PICK_W.map(k => { let v = D.PICKUPS[k].w; if (want.has(k)) v *= 4; if (luck && (k === 'gem' || k === 'pack' || k === 'cash')) v *= 1 + luck * 4; if (k === 'spray' && Object.keys(save.turf).length) v *= 1.5; tot += v; return v; });
+    const w = PICK_W.map(k => { let v = D.PICKUPS[k].w; if (want.has(k)) v *= trail ? 0 : 4; if (luck && (k === 'gem' || k === 'pack' || k === 'cash')) v *= 1 + luck * 4; if (k === 'spray' && Object.keys(save.turf).length) v *= 1.5; tot += v; return v; });
     let r = Math.random() * tot;
     for (let i = 0; i < PICK_W.length; i++) { if (r < w[i]) return PICK_W[i]; r -= w[i]; }
     return 'coin';
@@ -1243,7 +1661,7 @@ function mount(root, opts) {
     if (pickTimer <= 0) {
       pickTimer = 0.8;
       for (let i = rt.pickups.length - 1; i >= 0; i--) { const k = rt.pickups[i]; if (!k.mission && !k.dead && dist(k, p) > 600) { removePickup(k); rt.pickups.splice(i, 1); } }
-      const live = rt.pickups.filter(k => !k.mission && !k.dead).length;
+      const live = rt.pickups.filter(k => !k.mission && !k.dead && !k.loot).length;
       const want = W.TOUCH ? 22 : 26;
       for (let t = 0; t < (live < 8 ? 6 : 2) && live + t < want; t++) {
         const s = W.randomWalkSpot(p.x, p.z, live < 6 ? 15 : 60, 360, (x, z) => rt.pickups.every(k => k.dead || Math.hypot(k.x - x, k.z - z) > 30));
@@ -1256,21 +1674,28 @@ function mount(root, opts) {
       const k = rt.pickups[i];
       if (k.dead) {
         k.dead += dt; const t = k.dead / 0.35;
-        k.mesh.position.y = k.gy + 1.15 + t * 2.2; k.mesh.scale.setScalar(Math.max(0.01, 1 - t)); k.mesh.rotation.y += dt * 30;
+        k.mesh.position.y = k.gy + (k.loot ? LT.high : k.hi) + t * 2.2; k.mesh.scale.setScalar(Math.max(0.01, 1 - t) * (k.loot ? LT.size : k.sz)); k.mesh.rotation.y += dt * 30;
         if (t >= 1) { removePickup(k); rt.pickups.splice(i, 1); }
         continue;
       }
       k.mesh.rotation.y = tt * 2.6 + k.phase;
-      k.mesh.position.y = k.gy + 1.15 + Math.sin(tt * 3 + k.phase) * 0.14;
+      const age = k.loot ? tt - k.loot : 0;
+      if (k.loot) {
+        if (age > LT.life) { k.dead = 0.0001; continue; }
+        const q = Math.min(1, age / LT.wait);   // out of the figment in a little arc
+        k.mesh.position.set(k.fx + (k.x - k.fx) * q, k.gy + LT.high + Math.sin(q * Math.PI) * LT.hop + Math.sin(tt * 3 + k.phase) * 0.05, k.fz + (k.z - k.fz) * q);
+        if (age < LT.wait) continue;
+      } else k.mesh.position.y = k.gy + k.hi + Math.sin(tt * 3 + k.phase) * 0.14 * k.sz;
       const far = Math.hypot(k.x - p.x, k.z - p.z);
-      if (mag && (far < (k.pull ? mag * 2.5 : mag) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
+      const mg = k.loot ? Math.max(k.lr, mag * LT.magnet) + (W.player.speed || 0) * 0.6 : mag;   // loot comes by itself; a magnet makes it come from further, and pulls the street's things too
+      if (mg && (far < (k.pull ? mg * 2.5 : mg) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
         if (!k.pull) { k.pull = 0.0001; if (k.beam) { W.scene.remove(k.beam); k.beam = null; } }
         k.pull += dt; const v = Math.min(far, (3 + k.pull * 26 + (W.player.speed || 0)) * dt);
         if (far > 0.01) { k.x -= (k.x - p.x) / far * v; k.z -= (k.z - p.z) / far * v; }
         k.gy += (p.y - k.gy) * Math.min(1, dt * 7);
         k.mesh.position.x = k.x; k.mesh.position.z = k.z; k.mesh.rotation.y += k.pull * 14;
       } else if (k.pull) { k.pull = 0; k.gy = W.surfaceAt(k.x, k.z); }   // you got away (a teleport, a rooftop): it drops where it is; a mission's thing never gives up
-      if (Math.hypot(k.x - p.x, k.z - p.z) < reach && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull) bump('magnetpicks'); collect(k); }
+      if (Math.hypot(k.x - p.x, k.z - p.z) < Math.max(reach, k.reach || 0) && p.y - k.gy < 2.6 && p.y - k.gy > -1.5) { if (k.pull && mag) bump('magnetpicks'); collect(k); }
     }
   }
   function collect(k) {
@@ -1281,16 +1706,21 @@ function mount(root, opts) {
     if (k.mission) {
       const ms = save.m[k.mission];
       if (ms && ms.items && ms.items[k.idx]) { ms.items[k.idx][2] = 1; U.feed(pk.e, pk.n + ' (' + ms.items.filter(q => q[2]).length + '/' + ms.items.length + ')'); G.sfx.pick(); dirty(); }
-      return;
-    }
-    for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type && !save.m[id].items) save.m[id].p++; }
+      const st = curStep(k.mission); if (!st || (!st.trail && !pk.w)) return;   // a real coin, book, rose... keeps doing what it does
+    } else for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type) {
+      const it = save.m[id].items;
+      if (!it) { save.m[id].p++; continue; }
+      if (it.some(q => q.length > 3)) continue;   // coins that wait in their own little moments (cft-camp.js): only those count, the arrow and the card say which
+      let j = it.length - 1; while (j >= 0 && it[j][2]) j--;   // a coin found on the way counts too: the trail gets one shorter at the far end
+      if (j >= 0) { it[j][2] = 1; U.feed(pk.e, pk.n + ' (' + it.filter(q => q[2]).length + '/' + it.length + ')'); for (const q of rt.pickups) if (q.mission === id && q.idx === j && !q.dead) q.dead = 0.0001; rt.goalDirty = true; }
+    } }
     if (pk.loot) { bump('chests'); if (G.rpg) G.rpg.drop('chest'); }
     if (pk.wallet && G.fun) G.fun.gotWallet();
     if (pk.money) { const amt = Math.round(rnd(pk.money[0], pk.money[1]) * (1 + G.level() * 0.06) * (1 + (G.rpg ? G.rpg.bonus('coin') : 0))); save.money += amt; bump('coins', k.type === 'coin' ? 1 : 0); U.feed(pk.e, '+' + fmt$(amt)); U.hud.bump('money'); G.sfx.coin(); }
     if (pk.energy) { addEnergy(pk.energy * G.foodMul()); U.feed(pk.e, '+' + Math.round(pk.energy * G.foodMul()) + ' ⚡'); G.sfx.pick(); }
     if (pk.stat) { addStat(pk.stat, 0.25); G.sfx.pick(); }
     if (pk.item) giveItem(pk.item, 1);
-    if (pk.xp) { addXp(pk.xp); U.feed(pk.e, '+' + pk.xp + ' XP'); G.sfx.pick(); }
+    if (pk.xp) { U.feed(pk.e, '+' + addXp(pk.xp) + ' XP'); G.sfx.pick(); }
     if (pk.sticker) { addSticker(); G.sfx.pick(); }
     if (pk.happy) addHappy(pk.happy);
     if (pk.camp && G.camp) G.camp.collect(k);  // ammo crates, water and lightning orbs, extinguishers (cft-camp.js)
@@ -1317,7 +1747,7 @@ function mount(root, opts) {
       if (!step) continue;
       if ((step.do === 'talk' || step.do === 'choice') && step.at !== 'here' && ms.tg) {
         if (rt.followers.some(f => f.who === step.who)) continue;
-        const key = step.who + '@' + step.at, q = xz(ms.tg);
+        const key = step.who + '@' + step.at, q = xz(step.at === 'home' ? spotOf(step.who, 'home') : ms.tg);
         let e = out.get(key);
         if (!e) { e = { key, who: step.who, x: q.x, z: q.z, open: [], active: [], place: ms.tg.name }; out.set(key, e); }
         e.active.push(id);
@@ -1337,6 +1767,7 @@ function mount(root, opts) {
     return out;
   }
   function updateActors(dt) {
+    updateFaces(dt);
     rt.actorTimer -= dt;
     const p = P();
     if (rt.actorTimer <= 0) {
@@ -1344,14 +1775,19 @@ function mount(root, opts) {
       freeTargets();
       const spots = actorSpots();
       rt.spots = spots;
+      // px, pz = the planned place, x, z = where the person really stands: everything that points at people reads x, z
+      // (2026-12-25: this list is rebuilt every second and used to go back to the plan, so the ring stood on an empty kerb)
+      const stand = (s, a) => { s.x = a.x; s.z = a.z; };
+      for (const s of spots.values()) { s.px = s.x; s.pz = s.z; }
       for (const [key, a] of rt.actors) {
         const s = spots.get(key);
-        if (!s || Math.hypot(a.x - p.x, a.z - p.z) > 300) { W.scene.remove(a.obj); rt.actors.delete(key); }
+        if (s) stand(s, a);
+        if (!s || Math.hypot(a.x - p.x, a.z - p.z) > 300) { W.scene.remove(a.obj); rt.actors.delete(key); if (s) { s.x = s.px; s.z = s.pz; } }
       }
       for (const [key, s] of spots) {
         if (rt.actors.has(key) || Math.hypot(s.x - p.x, s.z - p.z) > 240) continue;
         let obj, name, e;
-        if (s.who === 'boss') { const crew = CREW[turfCrew(s.turf)]; obj = W.realPerson(Object.assign(W.randomLook(crew.id.length * 99), crew.look)); name = crew.boss; e = crew.e; }
+        if (s.who === 'boss') { const crew = CREW[turfCrew(s.turf)]; obj = G.bossObj(crew); name = crew.boss; e = crew.e; }
         else { obj = makeCastObj(s.who); name = D.CAST[s.who].n; e = D.CAST[s.who].e; }
         // a fixed place on the pavement in front of their spot, facing the street (2026-11-24: the old random nudge put
         // givers inside shops); people sharing a spot stand a slot apart along the kerb
@@ -1366,6 +1802,7 @@ function mount(root, opts) {
         mark.position.y = (1.45 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(mark);
         W.scene.add(obj);
         rt.actors.set(key, { key, obj, x: s.x, z: s.z, who: s.who, turf: s.turf, nm, mark, phase: Math.random() * 6, slot, fixed: st.onStreet });
+        rt.goalDirty = true;
       }
       // people close together: each one's name and mark gets its own height, so they never cover each other (2026-12-16)
       const tiers = [...rt.actors.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
@@ -1374,8 +1811,8 @@ function mount(root, opts) {
         const s = spots.get(key);
         const walled = !!W.clearAt && !W.clearAt(a.x, a.z, 0.4);   // a building that loaded after they were placed
         if ((!a.fixed || walled) && W.standSpot && !a.obj.userData.cine) {   // no street was loaded when they appeared: find their place now
-          const st = W.standSpot(s.x, s.z, a.slot);
-          if (st.onStreet || (walled && W.clearAt(st.x, st.z, 0.4))) { a.x = st.x; a.z = st.z; a.fixed = st.onStreet; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; }
+          const st = W.standSpot(s.px, s.pz, a.slot);
+          if (st.onStreet || (walled && W.clearAt(st.x, st.z, 0.4))) { a.x = st.x; a.z = st.z; a.fixed = st.onStreet; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; stand(s, a); rt.goalDirty = true; }
         }
         a.open = s.open; a.active = s.active; a.place = s.place;
         const show = s.open.length || s.active.length || s.who === 'boss';
@@ -1432,7 +1869,7 @@ function mount(root, opts) {
       const step = curStep(id);
       if (step && ['talk', 'choice', 'quiz', 'dance', 'pay'].includes(step.do)) return triggerStep(id);
     }
-    faceGiver(a.obj);
+    const done = faceGiver(a.obj);
     rt.busy = true;
     try {
       const opts = [];
@@ -1459,14 +1896,14 @@ function mount(root, opts) {
         await U.dialog({ who, lines: [chatLine(who)] });
       } else if (v === 'gift') { await giveGift(who); }
       else if (v === 'hang') { save.settings.follow.friend = save.settings.follow.friend === who ? null : who; refreshFollowers(); U.toast(save.settings.follow.friend ? c.n + ' is hanging out with you.' : c.n + ' heads off.'); }
-    } finally { rt.busy = false; }
+    } finally { rt.busy = false; done(); }
     dirty();
   }
   G.talkTo = talkTo;
   function rewardLine(r) {
-    const parts = [];
+    r = G.payOf(r); const parts = [];
     if (r.money) parts.push(fmt$(r.money));
-    if (r.xp) parts.push(r.xp + ' XP');
+    if (r.xp) parts.push(G.xpPay(r.xp, 'quest') + ' XP');
     for (const k of Object.keys(r.stats || {})) parts.push(D.STATS.find(s => s.id === k).e);
     if (r.friend) parts.push('🤝');
     if (r.partner) parts.push('💘');
@@ -1475,10 +1912,10 @@ function mount(root, opts) {
   }
   function greet(who) {
     const r = save.rel[who] || 0, c = D.CAST[who];
-    if (who === save.partner) return c.e + ' ' + c.n + ': ' + pick(['Hey you! 💕', 'There you are!', 'Missed you today.', 'What are we doing tonight?']);
-    if (save.friends[who]) return c.e + ' ' + c.n + ': ' + pick(['Hey, friend!', 'Good to see you!', 'What\'s up?']);
-    if (r > 30) return c.e + ' ' + c.n + ': ' + pick(['Oh hi!', 'Hello again!', 'Nice to see you.']);
-    return c.e + ' ' + c.n + ' · ' + c.role;
+    if (who === save.partner) return c.n + ': ' + pick(['Hey you! 💕', 'There you are!', 'Missed you today.', 'What are we doing tonight?']);
+    if (save.friends[who]) return c.n + ': ' + pick(['Hey, friend!', 'Good to see you!', 'What\'s up?']);
+    if (r > 30) return c.n + ': ' + pick(['Oh hi!', 'Hello again!', 'Nice to see you.']);
+    return c.n + ' · ' + c.role;
   }
   function chatLine(who) {
     const lines = {
@@ -1714,16 +2151,15 @@ function mount(root, opts) {
     const THREE = W.THREE;
     if (!rt.flag) {
       const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), new THREE.MeshLambertMaterial({ color: 0xeeeeee }));
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex('🏠', '#ff5c8a'), side: THREE.DoubleSide, transparent: true }));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xeeeeee })));
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex('🏠', '#ff5c8a'), side: THREE.DoubleSide, transparent: true })); W.seeThrough(cloth.material);
       cloth.position.y = 6.3;
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 90, 10, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: 0xff5c8a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
       g.add(pole, cloth, beam); g.userData.cloth = cloth;
       W.scene.add(g); rt.flag = g;
     }
-    const h = homeSpot(), dx = h.bx - h.x, dz = h.bz - h.z, d = Math.hypot(dx, dz);
-    let fx = h.x + (d > 0.5 ? dx / d * Math.min(2.5, d) : 2.5), fz = h.z + (d > 0.5 ? dz / d * Math.min(2.5, d) : 0);
-    if (W.heightAt(fx, fz)) { fx = h.x + (fx - h.x) * 0.4; fz = h.z + (fz - h.z) * 0.4; }
+    const h = homeSpot(), o = homeDoor(), d = Math.hypot(o.x - h.x, o.z - h.z), k = d > 2 ? (d - 0.8) / d : 1;   // beside the door, off the road (2026-12-25)
+    const fx = h.x + (o.x - h.x) * k, fz = h.z + (o.z - h.z) * k;
     rt.flag.position.set(fx, W.standAt(fx, fz), fz);
   }
 
@@ -1820,7 +2256,7 @@ function mount(root, opts) {
     g.font = '700 26px Nunito, system-ui'; g.fillStyle = '#ffe9a8'; g.fillText('★'.repeat(b.lvl) + '  open', 124, 112);
     const tex = new THREE.CanvasTexture(c);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.06, 0.12), [new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshLambertMaterial({ color: 0x3d2a9e }),
-      new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })]);
+      new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshLambertMaterial({ color: 0x3d2a9e }), new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })]); sign.material.forEach(m => W.seeThrough(m));
     const grp = new THREE.Group();
     sign.position.y = 3.3; grp.add(sign);
     const coin = W.emojiSprite('💰', 1.1); coin.position.y = 4.6; grp.add(coin); grp.userData.coin = coin;
@@ -2003,7 +2439,7 @@ function mount(root, opts) {
       if (!t.spots || t.own) continue;
       t.spots.forEach((s, k) => { if (t.tags[k]) return; const q = xz({ lat: s[0], lon: s[1] }); const d = dist(q, p); if (d < bd) { bd = d; best = { x: q.x, z: q.z, label: 'Tag the ' + CREW[t.crew].n + ' poster', e: '🎨' }; } });
     }
-    if (!best) for (const id of Object.keys(save.turf)) { const t = save.turf[id]; if (!t.own && t.tags && t.tags.every(Boolean)) { const c = turfCenter(id); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[t.crew].boss, e: '⚔️' }; } }
+    if (!best) for (const id of Object.keys(save.turf)) { const t = save.turf[id]; if (!t.own && t.tags && t.tags.every(Boolean)) { const c = (rt.spots && rt.spots.get('boss@' + id)) || turfCenter(id); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[t.crew].boss, e: '⚔️' }; } }
     return best;
   }
   function rivalTarget() {
@@ -2054,15 +2490,15 @@ function mount(root, opts) {
     let res = null;
     try {
       const need = G.turfNeed(id);
-      const v = await U.choose({ who: null, title: crew.e + ' ' + crew.boss, text: crew.boss + ': ' + crew.taunt + '\n\nThis block needs Street cred ' + need + '. You have ' + Math.floor(stat('cred')) + '.',
+      const v = await U.choose({ who: null, name: crew.boss, e: crew.e, text: crew.taunt + '\n\nThis block needs Street cred ' + need + '. You have ' + Math.floor(stat('cred')) + '.',
         opts: [{ t: '⚔️ Challenge (' + { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' }[crew.ch] + ')', v: 'go' }, { t: 'Not yet', v: 'n' }] });
       if (v !== 'go') return;
       if (stat('cred') < need) { await U.dialog({ who: null, name: crew.boss, e: crew.e, lines: [crew.boss + ': Come back when the street knows your name. (Street cred ' + need + ')'] }); return; }
       if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1))) >= 0.7;
       else if (crew.ch === 'quiz') res = await U.quiz(crew.id === 'latte' ? D.QUIZ.coffee : crew.id === 'oldmoney' ? D.QUIZ.posh : D.QUIZ.trivia, 3, { n: crew.boss, e: crew.e });
       else if (crew.ch === 'cred') res = true;
-      else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Talk to them to try again.', 'fail') }); return; }
-      else if (crew.ch === 'chase') { startChase({ obj: W.realPerson(Object.assign(W.randomLook(9), crew.look)), name: crew.boss, taunt: crew.taunt.split('!')[0] + '!', speed: 6 + ring * 0.6, time: 60, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Talk to them to try again.', 'fail') }); return; }
+      else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ key: 'turf-' + crew.id, n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Try again: back on the start line at once, or talk to them later.', 'fail') }); return; }
+      else if (crew.ch === 'chase') { startChase({ obj: G.bossObj(crew), name: crew.boss, taunt: crew.taunt.split('!')[0] + '!', speed: 6 + ring * 0.6, time: 60, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Talk to them to try again.', 'fail') }); return; }
     } finally { rt.busy = false; }
     if (res) winTurf(id); else if (res === false) U.banner(crew.boss + ' wins this round', 'Try again when you\'re ready.', 'fail');
   }
@@ -2079,8 +2515,19 @@ function mount(root, opts) {
   }
 
   // ------------------------------------------------------------------ metro
+  const metroAt = m => Object.assign({ id: m.id, name: m.name }, xz(m));   // a station in the save, in metres
+  // the stations you can ride to from here (pl = the one you stand in): each station once, never this one
+  G.rides = function (pl) {
+    const out = [], here = pl && Object.assign({ id: pl.id, name: pl.name }, pl.pin), st0 = here && (pl.st || W.stationOf(here));
+    for (const m of save.metro) {
+      const q = metroAt(m), st = W.stationOf(q);
+      if (here && (m.id === pl.id || (st && st === st0) || W.sameMetro(here, q))) continue;
+      if (!out.some(o => o.st ? o.st === st : W.sameMetro(o.q, q))) out.push({ m, q, st });
+    }
+    return out.map(o => o.m);
+  };
   function visitMetro(pl) {
-    if (save.metro.some(m => m.id === pl.id)) return;
+    if (save.metro.some(m => m.id === pl.id || (pl.st && W.stationOf(metroAt(m)) === pl.st))) return;
     const a = ll(pl.pin.x, pl.pin.z);
     save.metro.push({ id: pl.id, name: (G.fun && G.fun.stationName ? G.fun.stationName(pl) : pl.name) || W.streetAt(pl.pin.x, pl.pin.z) || 'Station', lat: a.lat, lon: a.lon });
     if (save.metro.length > 40) save.metro.shift();
@@ -2088,14 +2535,26 @@ function mount(root, opts) {
     dirty();
   }
   G.visitMetro = visitMetro;
+  // One freed station is nowhere to go: its nearest neighbour opens as well (toxic round 4). Asked every second (cft-fun guardTick),
+  // so it also comes when that neighbour's part of the map loads later, and for an older save with one station.
+  G.secondStation = function () {
+    if (!save.metro.length || G.rides(null).length !== 1) return null;
+    const a = metroAt(save.metro[0]), sa = W.stationOf(a);
+    let st = null, bd = 1e9; for (const q of W.stations()) { const d = Math.hypot(q.main.x - a.x, q.main.z - a.z); if (q !== sa && !(q.pl && q.pl.virtual) && d > 150 && d < bd) { bd = d; st = q; } }
+    if (!st) return null;
+    const at = st.pl && st.pl.spot ? st.pl.pin : st.main, l = ll(at.x, at.z), name = st.name || W.streetAt(at.x, at.z) || 'Next stop';
+    save.metro.push({ id: st.main.id, name, lat: l.lat, lon: l.lon, gift: 1 });
+    dirty(true); return name;
+  };
   const metroOpen = pl => !G.fun || G.fun.metroOpen(pl);  // a guardian holds every station until you beat it
   G.metroTo = async function (st) {
     const fare = isFriend('bouchard') ? 0 : 3;
     if (save.money < fare) { U.toast('A ride costs $3.'); return; }
     save.money -= fare;
-    await travel(xz(st));
+    await travel(xz(st), null, st);
   };
-  async function travel(q, msg) {
+  async function travel(q, msg, station) {   // station: a row of save.metro, you come up beside its stairs
+    for (const k of rt.pickups) if (k.loot && !k.dead) { if (G.fun && G.fun.dying) k.dead = 0.0001; else collect(k); }   // off on the metro: what the fight left is yours; blacked out: it's gone (D.TUNE.blackout: dying pays nothing)
     state = 'loading';
     U.loading(msg || '🚇 Riding the metro...');
     W.teleport(q.x, q.z);
@@ -2108,10 +2567,18 @@ function mount(root, opts) {
     }
     const w = W.nearestWalk(q.x, q.z, 80);
     if (w) W.teleport(w.x, w.z);
+    if (station) {
+      for (let i = 0; i < 2; i++) {   // the map point may be a street away from the entrance: load there too
+        W.settleMetros(); const at = W.stationOf(metroAt(station)), pl = at && at.pl;
+        if (!pl || (i && !pl.spot)) break;
+        if (!pl.spot) { W.teleport(at.main.x, at.main.z); for (let k = 0; k < 240 && !pl.spot && alive; k++) { W.pumpAt(at.main.x, at.main.z, 40); at.wait = 0; W.settleMetros(); await new Promise(r => requestAnimationFrame(r)); } if (!pl.spot) { if (w) W.teleport(w.x, w.z); break; } }
+        const s = pl.spot, x = pl.pin.x + s.ux * 0.5, z = pl.pin.z + s.uz * 0.5; W.teleport(x, z, Math.atan2(-s.ux, -s.uz)); break;
+      }
+    }
     advanceClock(0.25);
     U.loading(null);
     state = 'play';
-    rt.actorTimer = 0;
+    rt.actorTimer = 0; rt.giver = null;   // somewhere else: who is near is a new question
   }
   G.travel = travel;
 
@@ -2163,9 +2630,8 @@ function mount(root, opts) {
   G.jobs = function () {
     if (save.jobs.day !== save.day) {
       save.jobs = { day: save.day, list: [] };
-      const lv = G.level();
       const pool = D.JOBS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-      save.jobs.list = pool.map((j, i) => ({ i, t: j.t, e: j.e, steps: j.steps, pay: Math.round(rnd(j.pay[0], j.pay[1]) * (1 + lv * 0.15)), taken: false }));
+      save.jobs.list = pool.map((j, i) => ({ i, t: j.t, e: j.e, steps: j.steps, w: D.calc.jobW(j), taken: false }));
     }
     return save.jobs.list;
   };
@@ -2175,7 +2641,7 @@ function mount(root, opts) {
     if (G.activeMissions().filter(x => x.startsWith('job-')).length >= 2) { U.toast('Two jobs at a time, max!'); return; }
     j.taken = true;
     const id = 'job-' + save.day + '-' + i;
-    save.dyn[id] = { id, title: j.e + ' ' + j.t, giver: 'priya', at: 'home', intro: [], steps: JSON.parse(JSON.stringify(j.steps)), outro: [], reward: { money: j.pay, xp: 25 + Math.round(j.pay / 3) }, job: true };
+    save.dyn[id] = { id, title: j.e + ' ' + j.t, giver: 'priya', at: 'home', intro: [], steps: JSON.parse(JSON.stringify(j.steps)), outro: [], reward: { job: j.w || 1 }, job: true };
     save.track = id;
     accept(id);
   };
@@ -2209,22 +2675,28 @@ function mount(root, opts) {
 
   // ------------------------------------------------------------------ interaction (E)
   function findInteraction() {
+    const a = rt.race ? null : rt.again, id = a && a.o.mission, s = id ? curStep(id) : null;
+    if (a && (a.left <= 0 || (id && !(s && s.do === 'race')))) { rt.again = null; return findNear(); }
+    const go = a && { t: (a.win ? '🏁 Race again for ' : '🏁 Try again · ') + a.text, fn: raceAgain };
+    return go && !a.win ? go : findNear() || go;   // missed: first of all back to the line. Won: only when nothing else is here
+  }
+  function findNear() {
     const p = P();
     // mission steps with a target here
     for (const id of G.activeMissions()) {
       const step = curStep(id), ms = save.m[id];
       if (!step) continue;
       if ((step.do === 'race' || step.do === 'chase') && !(rt.race && rt.race.mission === id) && !(rt.chase && rt.chase.mission === id) && ms.tg && dist(xz(ms.tg), p) < 12)
-        return { t: step.do === 'race' ? '🏁 Start the race' : '❗ Start the chase', fn: () => triggerStep(id) };
+        return { t: step.do === 'race' ? '🏁 Start the race' + raceTimes(id) : '❗ Start the chase', fn: () => triggerStep(id) };
       if (['photo', 'pay', 'dance', 'quiz'].includes(step.do) && step.at !== 'giver' && ms.tg && dist(xz(ms.tg), p) < (step.do === 'photo' ? 16 : 10))
         return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
-      if (step.do === 'sleep' && dist(homeSpot(), p) < 10) return { t: '😴 Sleep', fn: () => triggerStep(id) };
+      if (step.do === 'sleep' && dist(homeDoor(), p) < 7) return { t: '😴 Sleep', fn: () => triggerStep(id) };
     }
     // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
     if (W.ride().mode === 'drive') return { t: '🚪 Get out', fn: () => G.toggleRide() };
     // people with missions
-    let best = null, bd = 3.6;
-    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
+    let best = null, bd = 99;   // somebody with something to say is heard from further away, so they win over your own door
+    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
     if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
     if (don) return don;
@@ -2245,22 +2717,24 @@ function mount(root, opts) {
       }
     }
     // your businesses
-    for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (Math.hypot(q.x - p.x, q.z - p.z) < 8) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
-    // home
-    const h = homeSpot();
-    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < 8) return { t: '🏠 Home', fn: () => U.homePanel() };
+    for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
+    // home: at the door, never from the road
+    const h = homeDoor();
+    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) return { t: '🏠 Home', fn: () => U.homePanel() };
     // a parked car you're touching: borrow it (GTA-style; cft-hero.js)
     const onFootNow = W.ride().mode === 'foot';
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);
     if (pcar) return { t: '🚗 Borrow this car', fn: () => G.hero.borrow(pcar) };
     // shops
-    let pl = null, pd = 9;
-    for (const q of G.allPlaces()) { const d = Math.hypot(q.pin.x - p.x, q.pin.z - p.z); if (d < pd) { pd = d; pl = q; } }
+    let pl = null, pd = D.TUNE.near.shop;   // at its front, never from the road (2026-12-25)
+    for (const q of G.allPlaces()) { const d = toFront(q, p); if (d < pd) { pd = d; pl = q; } }
     if (G.wants('escapes') && onFootish()) {   // Prank War: a shop you can prank wins over a real one next door, and E goes straight to the prank
-      let pr = null, rd = 9;
-      for (const q of W.places) { const d = q.virtual ? Math.hypot(q.pin.x - p.x, q.pin.z - p.z) : 99; if (d < rd && prankable(q)) { rd = d; pr = q; } }
+      let pr = null, rd = D.TUNE.near.shop;
+      for (const q of W.places) { const d = q.virtual ? toFront(q, p) : 99; if (d < rd && prankable(q)) { rd = d; pr = q; } }
       if (pr && !G.fun.chasers.length) return { t: '🤡 Prank ' + pr.name, fn: () => G.fun.prank(pr) };
     }
+    const ped0 = pl && facedPed(p, pd);   // somebody you look at, nearer than the shop: people first
+    if (ped0) return ped0;
     if (pl) {
       if (pl.kind === 'metro' && metroOpen(pl)) visitMetro(pl);
       const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank
@@ -2287,7 +2761,14 @@ function mount(root, opts) {
     const ci = G.chaos && G.chaos.interaction(p);
     if (ci) return ci;
     // people on the street
-    const ped = W.nearestPed(p.x, p.z, 2.6);
+    return pedTalk(W.nearestPed(p.x, p.z, 2.6));
+  }
+  function facedPed(p, shopD) {
+    const ped = W.nearestPed(p.x, p.z, Math.min(shopD, D.TUNE.near.face)), o = ped && ped.obj.position; if (!o) return null;
+    const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1;
+    return -(dx * Math.sin(W.player.face) + dz * Math.cos(W.player.face)) / d > 0.82 ? pedTalk(ped) : null;
+  }
+  function pedTalk(ped) {
     if (ped && rt.chatCooldown <= 0) {
       const survey = G.activeMissions().some(id => { const s = curStep(id); return s && s.do === 'chat'; });
       if (!G.fun || survey) return { t: '💬 Say hi', fn: () => chatPed(ped) };
@@ -2295,15 +2776,17 @@ function mount(root, opts) {
     }
     return null;
   }
+  // at your own shop: its wall, or its mark on the pavement
+  function bizNear(b, q, p) { const w = b.wlat != null ? xz({ lat: b.wlat, lon: b.wlon }) : q, r = D.TUNE.near.shop; return Math.hypot(q.x - p.x, q.z - p.z) < 1.5 || (!W.onStreet(p.x, p.z) && Math.hypot(w.x - p.x, w.z - p.z) < r + 1); }
   function chatPed(ped) {
-    if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2); return; }
+    if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2, true); return; }
     ped.chatted = rt.t; rt.chatCooldown = 1;
     bump('chats');
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
     let line = pick(D.CHATTER).replace('{place}', near ? near.name : 'the café on the corner');
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }
     W.holdPed(ped, 3, Math.random() < 0.5 ? 'wave' : null);
-    W.say(ped.obj, line, 3.2);
+    W.say(ped.obj, line, 3.2, true);
     addStat('charm', 0.05, true);
     const r = Math.random();
     if (r < 0.2) addMoney(Math.ceil(rnd(1, 3)), 'tip');
@@ -2336,6 +2819,132 @@ function mount(root, opts) {
     }
     rt.goalDirty = true;
   }
+  // ------------------------------------------------------------------ the way (toxic round 3, M3 + M7)
+  // Which goal is active comes from currentGoal (rt.goal); this finds the way to it over the streets (cft-streets.js net,
+  // W.wayStep), a millisecond a frame, and says where the arrow points (aim), how far it really is (left) and the line for the maps
+  // (map). No way (yet), up on a roof, in the air, or the goal in plain sight: straight at it, as before.
+  G.way = (() => {
+    const T = D.TUNE.way, Y = { line: null, len: 0, to: null, rest: null, car: false, i: 0, k: 1, at: null, off: 0, straight: true, left: 0, real: 0, pts: null, aim: null, ms: 0, onNew: null, asked: -99, found: 0 };
+    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, lastG = null, foeT = -99, foes = false, check = false, blocked = false, fresh1 = false, show = null;
+    const now = () => performance.now() / 1000, D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), news = () => { if (Y.onNew) Y.onNew(); };
+    const drop = () => { const had = Y.line; Y.line = Y.to = Y.rest = Y.at = Y.pts = null; check = false; if (had) news(); };
+    const lineOf = (pts, from, car) => CFTStreets.wayLine(pts, { from, foot: !car, clear: (x, z) => W.clearAt(x, z, 0.4) }), lenOf = L => { let n = 0; for (let i = 1; i < L.length; i++) n += D2(L[i - 1], L[i]); return n; };
+    function ask(g, car) {
+      const net = W.wayNet(), p = P(); if (!net || !net.version) return;
+      const a = { x: p.x, z: p.z }; let b = { x: g.x, z: g.z }, rest = null;
+      if (!W.wayHas(b.x, b.z) || !net.near(b.x, b.z, 90, car, 1).length) {   // beyond the loaded city: to the last street on this side of it
+        const L = D2(a, b); let q = null;
+        for (let d = Math.min(L - 50, 1000); d > 120; d -= 50) { const x = a.x + (b.x - a.x) * d / L, z = a.z + (b.z - a.z) * d / L; if (W.wayHas(x, z) && net.near(x, z, 60, car, 1).length) { q = { x, z }; break; } }
+        if (!q) return; rest = b; b = q;
+      }
+      Y.asked = now(); version = net.version;
+      jobTo = { g: { x: g.x, z: g.z, label: g.label }, a, b, rest, car, t: 0, slow: 0, n: 0 };
+      job = net.find(a, b, { car, R: rest ? 60 : 90, wall: W.houseBetween, dir: car && Math.abs(W.player.speed) > 3 ? { x: -Math.sin(W.player.heading), z: -Math.cos(W.player.heading) } : null });
+    }
+    function done(r) {
+      const J = jobTo; job = null; Y.last = { ms: J.t, slow: J.slow, frames: J.n, seen: r ? r.seen : 0, len: r ? Math.round(r.len) : 0, air: Math.round(D2(J.a, J.b)) };
+      if (!r) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }
+      const line = lineOf(r.pts, J.a, J.car), e = line[line.length - 1];
+      if (!J.rest && D2(e, J.g) > 1) line.push({ x: J.g.x, z: J.g.z });
+      if (line.length < 2) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // you are there already
+      const len = lenOf(line);
+      // toxic round 4 (N10, "the distance is guessing"): you keep the way you are on, unless you left it or the new one is really shorter
+      if (Y.line && Y.at && !J.rest && !Y.rest && D2(Y.to, J.g) < 6 && Y.off <= T.off && len >= Y.real * T.better && !(blocked && len <= Y.real + 5)) return;
+      const air = D2(J.a, J.b);
+      if (!J.rest && air < 150 && len > air * 3.5 + 40) { failed = { x: J.a.x, z: J.a.z, v: version, g: J.g }; drop(); return; }   // round the whole block to a yard next door: just point at it
+      fresh1 = !Y.line || Y.off > T.off;   // the first way to this goal, or you left the old one: the number is simply right
+      Object.assign(Y, { line, len, pts: r.pts, to: J.g, rest: J.rest, car: J.car, i: 0, k: 1, at: null }); Y.found++; failed = null; follow(); news();
+    }
+    // where you are on the line, how far is left, which corner is next
+    function follow() {
+      const p = P(), L = Y.line; let b = null, bs = 1e9, run = 0; const was = Y.at ? Y.at.run : 0;
+      for (let i = 0; i + 1 < L.length; i++) {
+        const a = L[i], c = L[i + 1], l = D2(a, c) || 1e-3, t = clamp(((p.x - a.x) * (c.x - a.x) + (p.z - a.z) * (c.z - a.z)) / l / l, 0, 1), x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t, off = Math.hypot(x - p.x, z - p.z), s = off + (Y.at ? 0.12 : 0.03) * Math.abs(run + t * l - was);
+        if (s < bs) { bs = s; b = { x, z, i, run: run + t * l, off }; } run += l;
+      }
+      if (!b) { drop(); return; }   // a way of one point (you stand on it): nothing to follow
+      Y.at = b; Y.off = b.off;
+      const pass = Y.car ? T.passCar + Math.abs(W.player.speed || 0) * T.passSpeed : T.pass;
+      if (b.i + 1 < Y.k - 1) Y.k = b.i + 1;   // you went back
+      Y.k = Math.max(Y.k, b.i + 1); while (Y.k < L.length - 1 && D2(p, L[Y.k]) < pass) Y.k++;
+      Y.real = Y.left = (b.off > 6 ? b.off : 0) + Y.len - b.run + (Y.rest ? D2(L[L.length - 1], Y.rest) * T.detour : 0);
+    }
+    // the number on the card falls steadily: a difference that isn't your doing (the goal comes in sight, another way, streets that
+    // loaded meanwhile) melts away while you move. Another goal, the first way to it or a way you left: right at once.
+    function steady(raw, d, g) {
+      const p = P(), q = show, moved = q ? Math.hypot(p.x - q.x, p.z - q.z) : 0;
+      if (!q || fresh1 || moved > 12 || Math.hypot(q.gx - g.x, q.gz - g.z) > 6) show = { x: p.x, z: p.z, gx: g.x, gz: g.z, raw, off: 0 };
+      else {
+        const jump = raw - q.raw; if (Math.abs(jump) > moved * 1.6 + 2) q.off -= jump;
+        q.off -= Math.sign(q.off) * Math.min(Math.abs(q.off), moved * T.ease); q.off = clamp(q.off, d - raw, raw);
+        q.x = p.x; q.z = p.z; q.gx = g.x; q.gz = g.z; q.raw = raw;
+      }
+      fresh1 = false; return raw + show.off;
+    }
+    function look(g) {
+      const p = P(), car = W.ride().mode === 'drive', t = now(), d = D2(p, g), net = W.wayNet && W.wayNet();
+      const same = Y.to && D2(Y.to, g) < 6, moving = Y.to && Y.to.label === g.label && D2(Y.to, g) < 60;
+      if (Y.to && !same && !moving) { drop(); seen = 0; }
+      if (!lastG || D2(lastG, g) > 60) seen = 0; lastG = { x: g.x, z: g.z };   // another goal: that you saw the last one says nothing
+      const h = !car && p.y > W.groundAt(p.x, p.z) + 4 && (!W.player.grounded || !!W.player.climb || W.roofAt(p.x, p.z) != null);
+      highT = clamp(highT + (h ? 0.1 : -0.1), 0, 0.6);
+      const high = highT > 0.3;
+      if (Y.line && Y.car !== car) {   // you got in or out: the same way, on the road or along the pavement; a much shorter one may still take over
+        const L = lineOf(Y.pts, p, car); if (!Y.rest && D2(L[L.length - 1], Y.to) > 1) L.push({ x: Y.to.x, z: Y.to.z });
+        if (L.length > 1) { Y.line = L; Y.len = lenOf(L); Y.k = 1; Y.at = null; check = true; news(); } Y.car = car;
+      }
+      if (Y.line) follow();
+      blocked = !!Y.line && Y.off > 8 && W.houseBetween(p.x, p.z, Y.at.x, Y.at.z) > 2;
+      if (!job && !high && d > T.near && net) {
+        const gap = t - Y.asked > T.again, fresh = net.version !== version;
+        if (!Y.line) { if (!failed || D2(failed.g, g) > 6 || (gap && (fresh || D2(failed, p) > 40) && t - Y.asked > 4)) ask(g, car); }
+        else if (gap && (!same || check || Y.off > T.off || blocked || (Y.rest && fresh && t - Y.asked > 3) || (Y.rest && Y.len - Y.at.run < 200 && t - Y.asked > 5))) { check = false; ask(g, car); }
+      }
+      const L = d || 1, back = Math.min(2.5, d / 2), inSight = d < (rt.race ? 180 : car ? T.sightCar : T.sight) && !W.houseBetween(p.x, p.z, g.x + (p.x - g.x) / L * back, g.z + (p.z - g.z) / L * back) && !(Y.line && Y.real > d * 2.2 + 20);
+      if (inSight) seen = t;
+      Y.sight = t - seen < 0.8;
+      Y.straight = !Y.line || high || d < T.near || Y.sight;
+      Y.left = steady(Y.straight ? d : Y.real, d, g);
+      Y.aim = Y.straight || Y.k >= Y.line.length ? { x: g.x, z: g.z } : Y.line[Y.k];
+    }
+    // M7: the arrow and the pin step aside while figments fight you or you are building; not in a race or a chase, and not when
+    // the figment itself is where you should go and it isn't here yet
+    function aside(g) {
+      const p = P(), F = G.fun, C = G.camp, t = rt.t; let hit = false, own = null;
+      if (F && W.ride().mode !== 'drive' && !(C && C.calmBefore && C.calmBefore())) {
+        for (const m of F.monsters) { if (m.dead) continue; const d = D2(m, p), mad = m.mad > t || m.wind > 0 || m.mv; if (d < (foes || mad ? T.fightOut : T.fight)) hit = true; if (g && D2(m, g) < 3) own = d; }
+        for (const m of (C && C.megas) || []) { if (m.dead) continue; const d = D2(m, p); if (d < T.megaOut) hit = true; if (g && D2(m, g) < 6) own = d - m.r; }
+      }
+      foes = hit; if (hit) foeT = t; if (foeT > t) foeT = -99;
+      Y.fight = t - foeT < T.back && !rt.race && !rt.chase && !(own != null && own > 11);
+      Y.build = !!(G.build && G.build.on && G.build.on()); if (Y.build) buildT = t; if (buildT > t) buildT = -99;
+      Y.hide = Y.fight || t - buildT < T.back;
+    }
+    let buildT = -99;
+    Y.tick = function (dt) {
+      const t0 = performance.now(), g = rt.goal; tickT -= dt;
+      if (!g) { job = null; failed = null; if (Y.to) drop(); Y.aim = null; }
+      if (tickT <= 0) { tickT = 0.1; aside(g); if (g) look(g); }
+      if (job) {
+        const a = performance.now(); let r = null; do r = job.next(); while (!r.done && performance.now() - a < T.frameMs);
+        const ms = performance.now() - a; jobTo.t += ms; jobTo.n++; jobTo.slow = Math.max(jobTo.slow, ms);
+        if (r.done) done(r.value);
+      } else if (W.wayStep) W.wayStep(T.frameMs);
+      Y.ms = performance.now() - t0; if (Y.onMs) Y.onMs(Y.ms);
+      if (g) g.d = Y.aim ? Y.left : D2(g, P());
+    };
+    // the line for the maps: from you to the goal, a race's checkpoints one after the other
+    Y.map = function () {
+      const g = rt.goal, p = P(); if (!g) return null;
+      let pts = null, rest = null;
+      if (Y.line && Y.at && !(Y.sight && D2(p, g) < 40)) { pts = Y.line.slice(Y.at.i + 1); if (Y.off > 3) pts.unshift({ x: Y.at.x, z: Y.at.z }); if (Y.off < T.off) pts.unshift({ x: p.x, z: p.z }); rest = Y.rest; }
+      else if (Y.sight) pts = [{ x: p.x, z: p.z }, { x: g.x, z: g.z }];
+      if (!pts) return null;
+      if (rt.race) pts = pts.concat(rt.race.cps.slice(rt.race.i + 1));
+      return { pts, rest, color: g.mark ? '#ff3d8b' : '#6b4eff' };
+    };
+    return Y;
+  })();
   // The mission arrow (2026-12-16, the user: "make the arrow more 3d"; before: one flat quad): a solid glassy arrow, a round
   // gold shaft with ring ridges and a blue cone, lit from above with a hot rim, light running up it towards the tip. It is
   // drawn over the city (no depth test), so its two convex halves are sorted by hand: the one further away first. The nose
@@ -2371,26 +2980,28 @@ function mount(root, opts) {
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
     a.visible = !!g;
     if (!g) return;
-    const push = 0.5 + 0.5 * Math.sin(rt.t * 4), yaw = Math.atan2(-(g.x - p.x), -(g.z - p.z)), fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // it nudges forward: "this way"
+    const to = G.way.aim || g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * 0.2;   // the next corner, turning over smoothly
+    const push = 0.5 + 0.5 * Math.sin(rt.t * 4), yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // it nudges forward: "this way"
     a.position.set(p.x + fx * push * 0.16, p.y + (W.ride().mode === 'drive' ? 3.3 : 1.05 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 2) * 0.04, p.z + fz * push * 0.16);
     const c = W.camera.position, dx = a.position.x - c.x, dy = a.position.y - c.y, dz = a.position.z - c.z, L = Math.hypot(dx, dy, dz) || 1;
     const away = (dx * fx + dz * fz) / L;   // 1 = points away from the camera, -1 = at it
     u.tilt += (away * 0.62 - u.tilt) * 0.15;
     a.rotation.set(u.tilt, yaw, Math.sin(rt.t * 2.3) * 0.05);
     // 2026-12-24: about the same size on screen wherever the camera is (it filled half the picture up close), and gone while you aim
-    u.k = (u.k == null ? 1 : u.k) + ((W.aiming ? 0 : 1) - (u.k == null ? 1 : u.k)) * 0.2;
+    u.k = (u.k == null ? 1 : u.k) + ((W.aiming || G.way.hide ? 0 : 1) - (u.k == null ? 1 : u.k)) * 0.2;
     const s = ((W.ride().mode === 'drive' ? 0.72 : 0.5) + 0.04 * push) * Math.min(1, L / (W.ride().mode === 'drive' ? 7 : 5)) * u.k;
-    if (u.k < 0.03) { a.visible = false; g.d = Math.hypot(g.x - p.x, g.z - p.z); return; }
+    if (u.k < 0.03) { a.visible = false; return; }
      a.scale.set(s * (1.03 - 0.06 * push), s * (1.03 - 0.06 * push), s);
     const near = away * Math.cos(u.tilt) + dy / L * Math.sin(u.tilt) < 0;   // the head is the nearer half
     u.shaft.renderOrder = near ? 10 : 11; u.head.renderOrder = near ? 11 : 10;
-    g.d = Math.hypot(g.x - p.x, g.z - p.z);
   }
   function currentGoal() {
     if (rt.race) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1), e: '🏁' } : null; }
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
     const nav = navGoal();
     if (nav) return nav;
+    const warm = G.camp && G.camp.calmGoal && G.camp.calmGoal();   // the opening's quiet part
+    if (warm) return warm;
     const id = save.track;
     if (id && save.m[id] && save.m[id].s === 'active') return stepGoal(id);
     if (rt.pinGoal) {
@@ -2398,18 +3009,32 @@ function mount(root, opts) {
       if (dist(q, P()) < 10) rt.pinGoal = null;
       else return { x: q.x, z: q.z, label: rt.pinGoal.name || 'Your pin', e: '📍' };
     }
-    // nothing tracked: point at the nearest person with a mission
-    let best = null, bd = 1e9;
-    const p = P();
-    if (rt.spots) for (const s of rt.spots.values()) { if (!s.open.length) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; best = { x: s.x, z: s.z, label: (s.who === 'boss' ? 'Boss' : D.CAST[s.who].n) + ' has a mission', e: '!' }; } }
-    return best;
+    return nearGiver();
+  }
+  // Nothing followed: the nearest person with a mission. It stays that person until they have none left; a nearer one takes over
+  // at most every D.TUNE.goal.swap seconds (2026-12-25, toxic round 3: Max, Kim and Mo in 3 seconds while driving).
+  function nearGiver() {
+    const p = P(), was = rt.giver, d = s => Math.hypot(s.x - p.x, s.z - p.z), list = rt.spots ? [...rt.spots.values()].filter(s => s.open.length) : [];
+    if (!list.length) return null;
+    let s = was && list.find(q => q.key === was.key);
+    const best = list.reduce((a, b) => (d(b) < d(a) ? b : a));
+    if (!s || (best !== s && rt.t - was.t >= GT.swap && d(best) < d(s) * 0.8)) { s = best; rt.giver = { key: s.key, t: rt.t }; }
+    return { x: s.x, z: s.z, label: (s.who === 'boss' ? 'Boss' : D.CAST[s.who].n) + ' has a mission', e: '!' };
+  }
+  // once per goal update: the goal, never a broken one, and the watchdog: a followed step without one gets its place again
+  function goalTick(dt) {
+    let g = currentGoal(); if (g && !isFinite(g.x + g.z)) g = null;
+    const id = save.track, step = !g && id && save.m[id] ? curStep(id) : null;
+    if (step && G.needsPlace(step)) { rt.lostT = (rt.lostT || 0) + dt; if (rt.lostT >= GT.again) { rt.lostT = 0; placeAgain(id); g = currentGoal(); if (g && !isFinite(g.x + g.z)) g = null; } }
+    else rt.lostT = 0;
+    rt.goal = g;
   }
   G.currentGoal = currentGoal;
 
   // ------------------------------------------------------------------ saving
   function dirty(now) { rt.dirtyT = now ? 0.1 : Math.max(rt.dirtyT, 0) || 4; if (now) rt.dirtyT = 0.1; }
   G.dirty = dirty;
-  // The fever dream (the opening's three minutes, 2026-11-27, the user: "let's not save anything they do at that point"):
+  // The fever dream (the opening's storm, 2026-11-27, the user: "let's not save anything they do at that point"):
   // nothing is written while it runs. Closing the game mid-dream comes back to the life as it was before it (the dream
   // starts again). G.dreaming() is also read by the achievement / banner gates (cft-rpg tick, cft-ui U.banner).
   G.dreaming = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());
@@ -2433,10 +3058,13 @@ function mount(root, opts) {
       accrue(dt);
       if (save.clock >= 24) newDay();
       const running = W.player.running && !save.equip.ride;
-      save.energy = clamp(save.energy - (running ? 0.85 * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : 0.035) * dt, 0, G.maxEnergy());
-      W.noRun = save.energy <= 0 && !save.equip.ride;
-      if (save.energy <= 0 && !rt.tiredNote) { rt.tiredNote = 1; U.toast('😮‍💨 Out of energy! Grab a coffee ☕ or something to eat.'); }
-      if (save.energy > 10) rt.tiredNote = 0;
+      const E = D.TUNE.energy, full = G.maxEnergy(), you = W.player;
+      save.energy = clamp(save.energy - (running ? E.run * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : E.idle) * dt, 0, full);
+      rt.restT = running || you.climb || you.dodge || W.blocking || (W.swinging && W.swinging()) ? 0 : (rt.restT || 0) + dt;   // a breather: the first part comes back by itself
+      if (rt.restT > E.wait && save.energy < full * E.upTo) save.energy = Math.min(full * E.upTo, save.energy + full * E.upTo / E.secs * dt);
+      if (save.energy <= 0) rt.spent = true; else if (save.energy >= full * E.again) rt.spent = false;
+      W.noRun = !!rt.spent && !save.equip.ride;
+      if (rt.spent && !(rt.t - rt.tiredNote < 240)) { rt.tiredNote = rt.t; U.toast('😮‍💨 Out of breath! Walk a few seconds and it comes back. Coffee ☕ and food fill the whole bar.'); }
       const target = G.happyTarget();
       save.happy += clamp(target - save.happy, -1, 1) * dt / 40;
       W.speedMul = speedMul();
@@ -2447,9 +3075,10 @@ function mount(root, opts) {
     music(dt);
     managePickups(dt);
     updateActors(dt);
-    updateMissions(dt);
-    updateRace();
-    updateChase(dt);
+    updateMissions(dt, paused || rt.busy);
+    if (paused) { if (rt.race) rt.race.t0 += dt; if (rt.chase) rt.chase.t0 += dt; }   // reading the phone costs no time
+    updateRace(paused || rt.busy ? 0 : dt);
+    updateChase(paused ? 0 : dt);
     updateTurf(dt);
     updateSigns();
     if (G.fun) G.fun.tick(dt, paused || rt.busy);
@@ -2473,9 +3102,10 @@ function mount(root, opts) {
     if (rt.promptTimer <= 0) { rt.promptTimer = 0.15; rt.interact = (paused || rt.busy) ? null : findInteraction(); U.prompt(rt.interact ? rt.interact.t : null); }
     // goal beam + arrow
     rt.goalT = (rt.goalT || 0) - dt;
-    if (rt.goalT <= 0 || rt.goalDirty) { rt.goalT = 0.25; rt.goalDirty = false; rt.goal = currentGoal(); }
+    if (rt.goalT <= 0 || rt.goalDirty) { const past = 0.25 - rt.goalT; rt.goalT = 0.25; rt.goalDirty = false; goalTick(past); }
     if (rt.beam) { rt.beam.visible = !!rt.goal && !rt.race && !W.cine; if (rt.goal) rt.beam.position.set(rt.goal.x, W.groundAt(rt.goal.x, rt.goal.z), rt.goal.z); }
     holoT.value = rt.t;
+    G.way.tick(dt);
     updateArrow();
     if (W.cine && rt.arrow) rt.arrow.visible = false;   // a mission cut-scene: no beam or arrow in the shot
     if (rt.flag) rt.flag.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
@@ -2555,6 +3185,10 @@ function mount(root, opts) {
       if (!D.NUDGE_KEEP.has(pl.kind)) pl.name = D.nudgeName(pl.name).replace(/Tom H\w+ton's/g, 'Tom Hearton\'s');
     };
     W.signList = () => G.allPlaces();
+    W.onMetro = (pl, was) => {   // its entrance got its place: a mission that points at the old map point follows
+      fronts.delete(pl.id);
+      for (const id of G.activeMissions()) { const t = save.m[id].tg; if (t && t.kind === 'metro' && t.lat != null) { const q = xz(t); if (Math.hypot(q.x - was.x, q.z - was.z) < 20 || pl.st.members.some(e => Math.hypot(e.x - q.x, e.z - q.z) < 20)) { Object.assign(t, ll(pl.pin.x, pl.pin.z)); rt.goalDirty = true; } } }
+    };
     W.signInfo = pl => {
       const k = D.KINDS[pl.kind];
       if (!k) return null;
@@ -2614,7 +3248,7 @@ function mount(root, opts) {
     refreshAvailability();
     refreshFollowers();
     for (const id of G.activeMissions()) if (save.m[id].p === undefined) beginStep(id);
-    for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && save.m[id].items) spawnMissionPickups(id); if (s && s.deadline) save.m[id].deadline = null; if (s && s.do === 'deliver' && s.time) save.m[id].deadline = rt.t + s.time; }
+    for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && save.m[id].items) spawnMissionPickups(id); if (s && s.time && save.m[id].left == null && (s.do === 'deliver' || s.do === 'visit')) save.m[id].left = s.time; delete save.m[id].deadline; }   // the clock goes on where it stood (it is in the save)
     updateBeam();
     // offline earnings from managed businesses
     if (G.rpg) G.rpg.offline((Date.now() - (save.updated || Date.now())) / 60000);  // time away = rested XP
@@ -2646,7 +3280,7 @@ function mount(root, opts) {
     if (off > 1) { save.money += off; U.banner('🧑‍💼 Welcome back!', 'Your managers earned ' + fmt$(off) + ' while you were away.', 'done'); }
     if (save.camp && save.camp.intro === 'todo' && /[?&]nointro=1/.test(location.search)) save.camp.intro = 'done';  // the test harness skips the opening
     if (G.camp && G.camp.introPending()) G.camp.startIntro();   // a new game: five immortal minutes of chaos first
-    else if (!save.m['c1-couch'] || save.m['c1-couch'].s === 'open') U.help(true);
+    else if (!save.m['c1-couch'] || save.m['c1-couch'].s === 'open') U.keysCard();
     else U.banner('☀️ Day ' + save.day, 'Welcome back, ' + save.name + '!', 'day');
     dirty();
   }
@@ -2702,5 +3336,8 @@ function mount(root, opts) {
   };
 }
 
-window.CFTGame = { mount, newSave, migrate, summary, missionBoard, levelOf, xpAt, reqMet, STICKERS, MISSION, BIZ, CREW, fmt$ };
+// the same on the Quests pages: what a mission pays (G.xpPay while a game runs, else the plain rate)
+const xpPay = (s, n) => (window.__cft && window.__cft.xpPay ? window.__cft.xpPay(n, 'quest') : Math.round(n * D.TUNE.player.xpGain * (1 + (((s && s.stats) || {}).smarts || 0) * 0.01)));
+const payOf = (s, r) => D.calc.pay(r || {}, levelOf((s && s.xp) || 0));
+window.CFTGame = { xpPay, payOf, mount, newSave, migrate, summary, missionBoard, levelOf, xpAt, reqMet, STICKERS, MISSION, BIZ, CREW, fmt$ };
 })();

@@ -87,8 +87,8 @@ function mount(root, opts) {
     return { m, mhp, atk: cut, hits, survive: Math.ceil(hp / Math.max(1e-6, cut)), secs: hits * (w.cd || 0.42), xp: C.xpFor(m, lvl) };
   }
   const ordinary = () => Object.keys(D.MONSTERS).filter(k => D.MONSTERS[k].w > 0 && !D.MONSTERS[k].boss);
-  function avgXp(L) { let t = 0, n = 0; for (const k of ordinary()) { const m = D.MONSTERS[k]; t += C.xpFor(m, L) * m.w; n += m.w; } return n ? t / n : 0; }
-  const missionXp = (() => { const xs = D.MISSIONS.map(m => m.reward && m.reward.xp).filter(v => v > 0); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0; })();
+  function avgXp(L) { let t = 0, n = 0; for (const k of ordinary()) { const m = D.MONSTERS[k]; t += C.xpFor(m, L) * m.w; n += m.w; } return n ? t / n * D.TUNE.player.xpGain : 0; }
+  const missionXp = L => { const xs = D.MISSIONS.map(m => m.reward && C.pay(m.reward, L).xp).filter(v => v > 0); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length * D.TUNE.player.xpGain : 0; };
   function ctxBar(withLevel) {
     return '<div class="wk-ctx">' +
       (withLevel ? '<label>Your level <input type="text" inputmode="numeric" data-ctx="L" value="' + ctx.L + '"></label>' : '') +
@@ -115,7 +115,7 @@ function mount(root, opts) {
       const s = foe('slime', L, L, w), b = foe('brute', L, L, w), need = C.xpAt(L + 1) - C.xpAt(L), ax = avgXp(L);
       return '<tr><td><b>' + L + '</b></td><td>' + r0(C.xpAt(L)) + '</td><td>' + r0(need) + '</td><td>' + r0(C.maxHp(L, ctx.fit)) + '</td><td>' + r1(hitDmg(L, w) * 10) + '</td>' +
         '<td>' + r0(s.mhp * 10) + ' · <b>' + s.hits + '</b></td><td>' + r0(b.mhp * 10) + ' · <b>' + b.hits + '</b></td><td>' + r1(b.atk) + ' · <b>' + b.survive + '</b></td>' +
-        '<td>' + r0(ax) + '</td><td>' + r0(need / Math.max(1, ax)) + '</td><td>' + (missionXp ? r1(need / missionXp) : '–') + '</td></tr>';
+        '<td>' + r0(ax) + '</td><td>' + r0(need / Math.max(1, ax)) + '</td><td>' + r1(need / Math.max(1, missionXp(L))) + '</td></tr>';
     }).join('');
     return h2('🧑', 'You, level by level', 'How you grow, and how a same-level figment keeps up. Change the boxes on the right, or the "what if" inputs above the table.') +
       '<div class="wk-split"><div>' + ctxBar(false) +
@@ -245,7 +245,8 @@ function mount(root, opts) {
     '<div class="wk-knobs">' + knobRow('TUNE.color.libTarget', '🏠 Points for full building colour') + knobRow('TUNE.color.wOutpost', 'Points: an outpost') + knobRow('TUNE.color.wMetro', 'Points: a metro entrance') +
     knobRow('TUNE.color.wShop', 'Points: a real shop walked into') + knobRow('TUNE.color.wMadeUp', 'Points: a made-up shop') + knobRow('TUNE.color.secretTarget', '🛣️ Secrets for full street colour') +
     knobRow('TUNE.color.killTarget', '🌳 Figments for full nature colour') + knobRow('TUNE.color.minSat', 'Colour at the very start', '0 = pure grey, 1 = full colour') +
-    knobRow('TUNE.color.rewardCash', 'BLOCK RESTORED: cash', '+15% per level') + knobRow('TUNE.color.rewardXp', 'BLOCK RESTORED: XP', '+10% per level') + '</div>';
+    knobRow('TUNE.color.rewardCash', 'BLOCK RESTORED: cash', '+15% per level') + knobRow('TUNE.color.rewardXp', 'BLOCK RESTORED: XP', '+10% per level') + '</div>' +
+    '<h3 class="wk-h3">💼 What missions and jobs pay, and smashing</h3><div class="wk-knobs">' + knobRow('TUNE.pay.cash', 'Every mission and job: extra money') + knobRow('TUNE.pay.cashUp', '... growth per level', '0.1 = +10%') + knobRow('TUNE.pay.xp', 'Every mission and job: extra XP', 'before the XP multiplier') + knobRow('TUNE.pay.xpUp', '... growth per level') + knobRow('TUNE.pay.job', 'An odd job pays × a story mission') + knobRow('TUNE.pay.stale', 'The same thing smashed again pays ×', 'each time') + knobRow('TUNE.pay.secs', '... within', '', 's') + '</div>';
 
   // every number in D.TUNE, grouped: the escape hatch for anything the other tabs don't show
   VIEW.knobs = function () {

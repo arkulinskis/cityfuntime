@@ -68,7 +68,7 @@ function attach(G, api) {
     const c = document.createElement('canvas'); c.width = c.height = 512; let n = 7; const R = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; R();
     DRAW[k](c.getContext('2d'), R);
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
-    INSIDE[k] = t; MATS[k] = [W.MAT.walls, new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.32 }), W.MAT.plain];
+    INSIDE[k] = t; MATS[k] = [W.MAT.wallsLoose, W.seeThrough(new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.32 }), 0, 'piece'), W.MAT.plainLoose];
   }
 
   // ------------------------------------------------------------------ a building's own box: turned like its longest wall
@@ -162,7 +162,7 @@ function attach(G, api) {
     });
     const g = new THREE.BufferGeometry();
     const dyn = (name, arr, sz) => { const at = new THREE.BufferAttribute(arr, sz); g.setAttribute(name, at); return at; };
-    dyn('position', pos, 3).setUsage(THREE.DynamicDrawUsage); dyn('normal', nor, 3).setUsage(THREE.DynamicDrawUsage); dyn('color', col, 3); dyn('uv', uv, 2); dyn('wa', wa, 3);
+    dyn('position', pos, 3).setUsage(THREE.DynamicDrawUsage); dyn('normal', nor, 3).setUsage(THREE.DynamicDrawUsage); dyn('color', col, 3); dyn('uv', uv, 2); dyn('wa', wa, 3); dyn('cs', new Float32Array(n * 24), 1).setUsage(THREE.DynamicDrawUsage);
     g.setIndex(idx[0].concat(idx[1], idx[2]));
     let s = 0; idx.forEach((l, k) => { if (l.length) g.addGroup(s, l.length, k); s += l.length; });
     g.boundingSphere = new THREE.Sphere(new V3(b.cx, baseOf(b) + h0 / 2, b.cz), Math.max(o.w, o.d, h0) + 60);
@@ -200,7 +200,7 @@ function attach(G, api) {
     const style = o.style || X.styleOf(b), list = cells(b, style), h = heightOf(b), y0 = baseOf(b), ob = obb(b);
     if (!W.smashBuilding(b, true)) return null;
     healCrack(b); unwrong(b);
-    const rec = { b, t: 0, style, phase: 'act', at: 0, chunks: [], warp: null, y0, h, ob, hits: 0, from: o.from || { x: b.cx, z: b.cz }, why: o.why || '' };
+    const rec = { b, t: 0, style, phase: 'act', at: 0, chunks: [], warp: null, y0, h, ob, hits: 0, from: o.from || { x: b.cx, z: b.cz }, why: o.why || '', src: F.source() };
     rec.mesh = makeMesh(b, list, style); W.scene.add(rec.mesh);
     for (const c of list) {
       const x = ob.cx + c.a * ob.ax - c.c * ob.az, z = ob.cz + c.a * ob.az + c.c * ob.ax;
@@ -221,12 +221,12 @@ function attach(G, api) {
     downs.push(rec);
     rec.actT = { jelly: 1.15, domino: 9, popcorn: 0.9, balloon: 1.1, stage: 0.7, jack: 1.0 }[style] || 0.8;
     draw(rec);
-    api.bump('houses_down'); api.bump('wreck_' + style);
+    if (F.mine()) { api.bump('houses_down'); api.bump('wreck_' + style); }
     const p = P(), near = Math.hypot(b.cx - p.x, b.cz - p.z);
     W.burst(b.cx, y0 + 1, b.cz, '💨', 7, { spread: Math.max(ob.w, ob.d) * 0.6, up: 2.5, size: 1.3, life: 1.2, grav: -1 });
     if (near < 90) { W.pop(b.cx, y0 + h + 1.5, b.cz, pick(TX.START[style]), TX.COL[style], clamp(near / 22, 1, 3)); if (near < 60) sfx(style === 'jelly' || style === 'balloon' ? 'squeak' : 'thump'); }
     chainUp(b, o.why);
-    if (G.build && G.build.onWreck) G.build.onWreck(b, near);
+    if (G.build && G.build.onWreck && F.mine()) G.build.onWreck(b, near);
     if (o.why === 'you' || o.why === 'gun' || o.why === 'car' || near < 45) residents(rec);
     return rec;
   }
@@ -310,18 +310,21 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ the pieces
   const R1 = q => [2 * (q.x * q.y + q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)];   // how much of each local axis points up
-  const tallOf = c => { const r = R1(c.m.quaternion); return Math.abs(r[0]) * c.hx + Math.abs(r[1]) * c.hy + Math.abs(r[2]) * c.hz; };
+  const tallOf = c => { const r = R1(c.m.quaternion); return (Math.abs(r[0]) * c.hx + Math.abs(r[1]) * c.hy + Math.abs(r[2]) * c.hz) * c.size; };
   function settle(c) {   // lie down on the nearest face
     const r = R1(c.m.quaternion), i = Math.abs(r[0]) > Math.abs(r[1]) ? (Math.abs(r[0]) > Math.abs(r[2]) ? 0 : 2) : Math.abs(r[1]) > Math.abs(r[2]) ? 1 : 2;
     _v.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0).applyQuaternion(c.m.quaternion);
     _v2.set(0, _v.y < 0 ? -1 : 1, 0); _q.setFromUnitVectors(_v, _v2);
-    c.q1 = _q.clone().multiply(c.m.quaternion); c.state = 'rest'; c.lie = 0; c.thrown = false; c.v.set(0, 0, 0); c.half = [c.hx, c.hy, c.hz][i];
+    c.q1 = _q.clone().multiply(c.m.quaternion); c.state = 'rest'; c.lie = 0; c.thrown = false; c.v.set(0, 0, 0); c.half = [c.hx, c.hy, c.hz][i] * c.size; c.still = 0;
   }
+  // you on top of it?
+  const onIt = (c, p) => { const q = P(), t = p.y + tallOf(c); return Math.abs(q.x - p.x) < c.r * c.size && Math.abs(q.z - p.z) < c.r * c.size && q.y > t - 0.5 && q.y < t + 1.5; };
   function tickChunk(rec, c, dt) {
     const m = c.m, p = m.position;
     if (c.kick > 0) c.kick -= dt;
     c.sqv += (-c.sq * 260 - c.sqv * 9) * dt; c.sq = clamp(c.sq + c.sqv * dt, -0.35, 0.55);
     if (c.lift) return;
+    if ((c.state === 'fly' || c.state === 'float') && c.size > T.small) c.size = Math.max(T.small, c.size - dt * 0.9);   // smaller while it flies: the street stays open (toxic round 3)
     switch (c.state) {
       case 'wait':
         p.set(c.home.x + rnd(-0.2, 0.2), c.home.y, c.home.z + rnd(-0.2, 0.2));
@@ -362,16 +365,25 @@ function attach(G, api) {
         _v.set(0, c.home.y - c.pv.y, 0).applyQuaternion(_q); p.set(c.pv.x + _v.x, c.pv.y + _v.y + 0.25, c.pv.z + _v.z); m.quaternion.copy(_q).multiply(rec.ob.q);
         if (!c.slam && k >= 1) { c.slam = true; W.burst(p.x, p.y + 0.3, p.z, '💨', 3, { spread: 3, up: 2, size: 1.3, life: 0.8 }); if (!rec.slam) { rec.slam = true; sfx('boom'); W.shake(0.3); }
           if (c.hmax > 1) for (const f2 of F.monsters.slice()) if (!f2.dead && Math.hypot(f2.x - p.x, f2.z - p.z) < c.r + 1) F.hitMonster(f2, { dmg: T.wallDmg * D.calc.dmgMul(G.level()), type: 'stomp', knock: 3, stun: 1.5, word: 'WALLOPED!', puff: '💨' }, c.hd); }
-        if (c.ht > 1.7) { c.state = 'rest'; c.q1 = m.quaternion.clone(); c.lie = 1; c.half = 0.25; c.stay = true; }
+        if (c.ht > 1.7) { c.state = 'rest'; c.q1 = m.quaternion.clone(); c.lie = 1; c.half = 0.25; c.stay = true; c.still = 0; }
         break;
       }
       case 'rest':
         if (c.lie < 1 && c.q1) { c.lie = Math.min(1, c.lie + dt * 4); m.quaternion.slerp(c.q1, Math.min(1, dt * 14)); const g = W.groundAt(p.x, p.z) + c.half; p.y += (g - p.y) * Math.min(1, dt * 14); }
         if (rec.t >= c.back) goHome(rec, c);
+        else if ((c.still += dt) > T.lie && !onIt(c, p)) { c.state = 'sink'; c.deep = (tallOf(c) * 2 + 0.4); c.still = 0; }
+        break;
+      case 'sink':   // the street swallows it, with a wobble; it comes back up when its building does
+        c.still += dt; p.y -= c.deep * dt / 1.1; c.sqv += dt * 14;
+        if (c.still > 1.1) { c.state = 'puff'; c.size = 0; c.hold = 0; c.stay = false; p.y = W.groundAt(p.x, p.z); if (Math.random() < 0.4) W.burst(p.x, p.y + 0.3, p.z, '💨', 1, { spread: 0.8, up: 1.5, size: 0.7, life: 0.6 }); }
+        break;
+      case 'puff':   // out of the way of a MEGA's open heart (X.clearAt): gone until its time to go home
+        c.size = Math.max(0, c.size - dt * 6);
+        if (rec.t >= c.back && now() > c.hold) goHome(rec, c);
         break;
       case 'home': {   // floating back on an arc, slowing into place
         c.bt += dt; const k = Math.min(1, c.bt / c.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        p.lerpVectors(c.from, c.home, e); p.y += Math.sin(Math.PI * e) * 4; m.quaternion.slerpQuaternions(c.q0, rec.ob.q, e); c.size += (1 - c.size) * Math.min(1, dt * 2);
+        p.lerpVectors(c.from, c.home, e); p.y += Math.sin(Math.PI * e) * 4; m.quaternion.slerpQuaternions(c.q0, rec.ob.q, e); c.size = c.s0 + (1 - c.s0) * e * e;   // small on its way, full size when it clicks in
         if (Math.random() < dt) W.burst(p.x, p.y, p.z, '✨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.6 });
         if (k >= 1) { c.state = 'set'; c.size = 1; p.copy(c.home); m.quaternion.copy(rec.ob.q); c.sqv += 2; }
         break;
@@ -380,30 +392,47 @@ function attach(G, api) {
     }
     if (c.state === 'rest' || c.state === 'float') kickCheck(c, p);
   }
-  function goHome(rec, c) { c.state = 'home'; c.from = c.m.position.clone(); c.q0 = c.m.quaternion.clone(); c.bt = 0; c.dur = Math.min(c.dur, Math.max(1.2, TH.rebuild - 1 - rec.t)); }
+  // no loose piece within R of a MEGA's open heart (2026-12-25: a fruit block as big as a van sat on it and 12 punches did nothing)
+  X.clearAt = function (x, z, R) {
+    let n = 0;
+    for (const rec of downs) {
+      if (rec.gone || rec.phase !== 'go') continue;
+      for (const c of rec.chunks) {
+        const p = c.m.position;
+        if (c.state === 'set' || c.lift || Math.hypot(p.x - x, p.z - z) > R + c.r * 1.3 || p.y - c.r * 1.5 > W.groundAt(x, z) + R) continue;
+        c.hold = now() + 1; if (c.state === 'puff') continue;
+        c.state = 'puff'; c.thrown = c.stay = false; c.v.set(0, 0, 0); rec.still = false;
+        if (n++ < 6) W.burst(p.x, p.y, p.z, '💨', 3, { spread: c.r, up: 2, size: 1.4, life: 0.7 });
+      }
+    }
+    if (n) sfx('pop');
+    return n;
+  };
+  function goHome(rec, c) { c.state = 'home'; c.s0 = c.size; c.from = c.m.position.clone(); c.q0 = c.m.quaternion.clone(); c.bt = 0; c.dur = Math.min(c.dur, Math.max(1.2, TH.rebuild - 1 - rec.t)); }
   // run or drive into a piece: off it goes (and it hits figments like a thrown one)
   function kickCheck(c, p) {
     const u = W.player, me = u.pos, car = W.ride().mode === 'drive', v = car ? Math.abs(u.speed) : Math.hypot(u.vel.x, u.vel.z);
     if (c.kick > 0 || c.stay || v < (car ? 5 : 4)) return;
     const dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz), t = tallOf(c);
-    if (d > c.r * 0.75 + (car ? 1.6 : 0.5) || me.y > p.y + t * 0.5 || me.y + 1.6 < p.y - t) return;
+    if (d > c.r * c.size * 0.75 + (car ? 1.6 : 0.5) || me.y > p.y + t * 0.5 || me.y + 1.6 < p.y - t) return;
     const vx = u.vel.x / (Math.hypot(u.vel.x, u.vel.z) || 1), vz = u.vel.z / (Math.hypot(u.vel.x, u.vel.z) || 1);
     if (dx * vx + dz * vz < 0) return;
     const k = car ? v * 1.15 : 7 + v * 0.7;
+    c.src = F.active() ? null : { t: -1e9 };   // thrown into it by the hurricane, hands off: not your kick
     c.kick = 0.5; c.state = 'fly'; c.thrown = true; c.hit = null; c.v.set((vx * 0.8 + dx / (d || 1) * 0.4) * k, car ? 5 + v * 0.2 : 6.5, (vz * 0.8 + dz / (d || 1) * 0.4) * k); c.w.set(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)); c.sqv += 4 * c.soft;
     if (car) u.speed *= 0.9;
     W.pop(p.x, p.y + 1.2, p.z, pick(TX.KICK), '#ffc21f', 0.8); sfx(c.soft > 0.5 ? 'squeak' : 'thump'); api.bump('chunkkicks');
   }
   // standing on pieces (W.plats: cft-world foot physics)
-  const _f = { y: 0, vx: 0, vz: 0, land: null };
+  const _f = { y: 0, vx: 0, vz: 0, land: null }, lensL = [], _lq = new Q4(), _lv = new V3(); let lensN = 0;
   const plat = {
     floor(x, z, y) {
       let best = null;
       for (const rec of downs) {
         if (rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
         for (const c of rec.chunks) {
-          if (c.state === 'set' || c.lift || c.state === 'wait' || c.state === 'hinge') continue;
-          const p = c.m.position, rr = c.stay ? c.r : c.r * 0.85;
+          if (c.state === 'set' || c.lift || c.state === 'wait' || c.state === 'hinge' || c.state === 'puff' || c.state === 'sink') continue;
+          const p = c.m.position, rr = (c.stay ? c.r : c.r * 0.85) * c.size;
           if (Math.abs(p.x - x) > rr || Math.abs(p.z - z) > rr) continue;
           const top = p.y + tallOf(c) * (1 - c.sq);
           if (y < top - 0.75 || (best && top <= best.y)) continue;
@@ -413,7 +442,49 @@ function attach(G, api) {
       if (best) best.land = landOn;
       return best;
     },
+    // the camera (cft-world camRoom) keeps out of pieces: lens() collects those near you, inLens() asks about one point
+    lens(x, y, z, r) {
+      lensN = 0;
+      for (const rec of downs) {
+        if (rec.gone || rec.phase !== 'go' || Math.abs(rec.b.cx - x) > 70 || Math.abs(rec.b.cz - z) > 70) continue;
+        for (const c of rec.chunks) { const p = c.m.position, R = r + c.r; if (c.state !== 'fly' && c.state !== 'puff' && c.r * c.size > 0.8 && Math.abs(p.x - x) < R && Math.abs(p.y - y) < R && Math.abs(p.z - z) < R) lensL[lensN++] = c; }
+      }
+      return lensN;
+    },
+    inLens(x, y, z) {
+      for (let i = 0; i < lensN; i++) {
+        const c = lensL[i], p = c.m.position, dx = x - p.x, dy = y - p.y, dz = z - p.z, R = c.r * 1.75 + 0.35;
+        if (dx * dx + dy * dy + dz * dz > R * R) continue;
+        _lq.copy(c.m.quaternion).invert(); _lv.set(dx, dy, dz).applyQuaternion(_lq);
+        if (Math.abs(_lv.x) < c.hx * c.size + 0.35 && Math.abs(_lv.y) < c.hy * c.size + 0.35 && Math.abs(_lv.z) < c.hz * c.size + 0.35) return true;
+      }
+      return false;
+    },
   };
+  // ---- a piece between the lens and you fades all over; when you or the lens are among the boxes, so do all of those round you
+  // (2026-12-25, toxic round 4: "I was inside a set box and saw only painted sky"). c.veil 0..1 -> the mesh's `cs` (cft-world seeThrough 'piece')
+  const boxDist = (c, x, y, z) => { const p = c.m.position; _lv.set(x - p.x, y - p.y, z - p.z).applyQuaternion(_lq); const a = Math.max(0, Math.abs(_lv.x) - c.hx * c.size), b = Math.max(0, Math.abs(_lv.y) - c.hy * c.size), d = Math.max(0, Math.abs(_lv.z) - c.hz * c.size); return Math.sqrt(a * a + b * b + d * d); };
+  const segDist = (c, a, b) => { let m = 1e9; _lq.copy(c.m.quaternion).invert(); for (let i = 0; i <= 8; i++) { const k = i / 8; m = Math.min(m, boxDist(c, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k)); } return m; };
+  const chest = new V3();
+  function veil(dt) {
+    if (!downs.length) return;
+    const me = P(), eye = W.camera.position, foot = W.ride().mode === 'foot' && !W.cine; chest.set(me.x, me.y + W.charH(1), me.z);
+    for (const rec of downs) {
+      if (rec.gone) continue;
+      const at = rec.mesh.geometry.attributes.cs, ob = rec.ob, dx = me.x - ob.cx, dz = me.z - ob.cz, near = foot && Math.hypot(dx, dz) < 45;
+      let among = near && rec.phase === 'act' && Math.abs(dx * ob.ax + dz * ob.az) < ob.w / 2 + 0.5 && Math.abs(-dx * ob.az + dz * ob.ax) < ob.d / 2 + 0.5 && me.y < rec.y0 + rec.h - 0.5;
+      const close = c => near && c.state !== 'set' && c.state !== 'puff' && !c.lift && Math.hypot(c.m.position.x - me.x, c.m.position.z - me.z) < 16 + c.r;
+      if (near) for (const c of rec.chunks) { c.gap = close(c) ? segDist(c, eye, chest) : 1e9; if (c.gap < 0.01 && !among) { among = boxDist(c, chest.x, chest.y, chest.z) < 0.05 || boxDist(c, eye.x, eye.y, eye.z) < 0.05; } }
+      let up = false;
+      rec.chunks.forEach((c, i) => {
+        const to = near && c.gap < (among ? 4 : 0.35) ? 1 : 0; let v = c.veil || 0; if (v === to) return;
+        v += (to - v) * Math.min(1, dt * 14); if (to && c.gap < 0.01 && (_lq.copy(c.m.quaternion).invert(), boxDist(c, eye.x, eye.y, eye.z) < 0.05)) v = 1;   // the lens is in it: gone at once
+        if (Math.abs(v - to) < 0.02) v = to; c.veil = v; at.array.fill(v, i * 24, i * 24 + 24); up = true;
+      });
+      if (up) at.needsUpdate = true;
+    }
+  }
+  const boxed = q => downs.some(r => !r.gone && r.chunks.some(c => c.state !== 'set' && c.state !== 'puff' && !(c.veil > 0.8) && (_lq.copy(c.m.quaternion).invert(), boxDist(c, q.x, q.y, q.z) < 0.01)));
   function landOn(fall) {
     const c = _f.c; if (!c) return 0;
     c.sqv += clamp(fall * c.soft * 1.1, 0, 9);
@@ -425,13 +496,19 @@ function attach(G, api) {
   if (W.plats) W.plats.push(plat);
 
   // ------------------------------------------------------------------ cracks
-  const crackTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    const arm = (x, y, a, l, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 5; i++) { a += rnd(-0.6, 0.6); x += Math.cos(a) * l / 5; y += Math.sin(a) * l / 5; g.lineTo(x, y); if (w > 3 && Math.random() < 0.6) { g.stroke(); arm(x, y, a + pick([-0.9, 0.9]), l * 0.45, w * 0.55); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); } } g.stroke(); };
-    for (const [col, k, b] of [['rgba(255,90,200,.9)', 2.4, 14], ['#fff6c8', 1, 0]]) { g.strokeStyle = col; g.lineCap = 'round'; g.shadowColor = '#ff5cc8'; g.shadowBlur = b; for (let i = 0; i < 8; i++) arm(128, 128, i * 0.785 + rnd(-0.2, 0.2), 112, 5 * k); }
-    const t = new THREE.CanvasTexture(c); if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; return t;
+  // dark lines that darken the wall they are in (multiplied, so always the wall's own colour, by day and by night) and, for the
+  // first moment, a thin pink glow in the same lines (2026-12-25, toxic round 4). Never wider than T.crackSize, never past the wall's edge.
+  const [crackTex, glowTex] = (() => {
+    const arms = [], arm = (x, y, a, l, w) => { const p = [[x, y]]; arms.push([p, w]); const a0 = a; for (let i = 0; i < 6; i++) { a = a0 + rnd(-0.75, 0.75); x += Math.cos(a) * l / 6; y += Math.sin(a) * l / 6; p.push([x, y]); if (w > 3 && i && i < 4 && Math.random() < 0.45) arm(x, y, a0 + pick([-0.9, 0.9]), l * 0.4, w * 0.5); } };
+    for (let i = 0; i < 6; i++) arm(128 + rnd(-5, 5), 128 + rnd(-5, 5), i * 1.047 + rnd(-0.3, 0.3), rnd(80, 124), 4.5);
+    const tex = (bg, passes) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 256); g.lineCap = 'round';
+      for (const [col, k, blur] of passes) { g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = blur; for (const [p, w] of arms) for (let i = 1; i < p.length; i++) { g.lineWidth = Math.max(1, w * k * (1 - i / 9)); g.beginPath(); g.moveTo(p[i - 1][0], p[i - 1][1]); g.lineTo(p[i][0], p[i][1]); g.stroke(); } }
+      const t = new THREE.CanvasTexture(c); if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+    return [tex('#ffffff', [['rgba(110,100,95,.22)', 3, 8], ['#4b423e', 1, 0]]), tex('#000000', [['#ff5cc8', 0.7, 5]])];
   })();
-  const CRACK_M = new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  const flat = { transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
+  const CRACK_M = W.seeThrough(new THREE.MeshBasicMaterial(Object.assign({ map: crackTex, blending: THREE.MultiplyBlending }, flat)));
+  const GLOW_M = new THREE.MeshBasicMaterial(Object.assign({ map: glowTex, blending: THREE.AdditiveBlending }, flat)), glows = [];
   const CRACK_G = new THREE.PlaneGeometry(1, 1);
   const need = b => clamp(2.2 + heightOf(b) * Math.sqrt(obb(b).w * obb(b).d) / 130, 2.5, T.crackMax);
   const safe = b => !!(G.build && G.build.isBase && G.build.isBase(b));
@@ -449,12 +526,18 @@ function attach(G, api) {
       return 'down';
     }
     if (k.marks.length < 4) {
-      const m = new THREE.Mesh(CRACK_G, CRACK_M);
-      m.position.set(at.x + (at.nx || 0) * 0.12, y + (at.ny ? 0.12 : 0), at.z + (at.nz || 0) * 0.12);
-      if (at.ny) { m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6; } else { m.rotation.y = Math.atan2(at.nx || 0, at.nz || 1); m.rotation.z = Math.random() * 6; }
-      m.scale.setScalar(0.1); m.userData.to = 2.2 + Math.min(3, amt * 1.4); W.scene.add(m); k.marks.push(m);
+      const m = new THREE.Mesh(CRACK_G, CRACK_M), base = baseOf(b), top = base + heightOf(b), q = at.ny ? null : wallPoint(b, at.x, at.z), j = k.marks.length ? 0.8 : 0;   // the next ones land beside the first
+      let max = T.crackSize[1];
+      if (q) {   // all of it on this wall: not round the corner, not over the roof's edge
+        max = Math.min(max, q.L - 0.2, top - base - 0.4); const s = clamp(q.s + rnd(-j, j), max / 2, q.L - max / 2), wy = clamp(y + rnd(-j, j) * 0.6, base + max / 2 + 0.1, top - max / 2 - 0.1), sg = (at.nx || 0) * q.nx + (at.nz || 0) * q.nz < 0 ? -1 : 1;
+        m.position.set(q.x + q.dx * (s - q.s) + q.nx * sg * 0.08, wy, q.z + q.dz * (s - q.s) + q.nz * sg * 0.08); m.rotation.y = Math.atan2(q.nx * sg, q.nz * sg);
+      } else { m.position.set(at.x, y + 0.08, at.z); m.rotation.x = -Math.PI / 2; }
+      if (max > 0.5) {
+        m.rotation.z = Math.random() * 6; m.scale.setScalar(0.1); m.userData.max = max; m.userData.to = Math.min(max, T.crackSize[0] + Math.min(0.5, amt * 0.3)); W.scene.add(m); k.marks.push(m);
+        const g = new THREE.Mesh(CRACK_G, GLOW_M.clone()); g.position.z = 0.01; g.renderOrder = 1; m.add(g); glows.push({ g, t: 0 });
+      }
     }
-    for (const m of k.marks) m.userData.to = Math.min(9, m.userData.to + 0.7);
+    for (const m of k.marks) m.userData.to = Math.min(m.userData.max, m.userData.to + T.crackGrow);
     if (why === 'you' || why === 'car') { W.pop(at.x, y + 1.3, at.z, TX.CRACK[Math.min(2, stage)], '#ff9be0', 0.9); W.shake(0.12); if (G.sfx && G.sfx.bonk) G.sfx.bonk(); }
     return 'crack';
   };
@@ -465,7 +548,7 @@ function attach(G, api) {
     for (const p of b.rings) for (let i = 0, n = p.length / 2; i < n; i++) {
       const j = (i + 1) % n, x1 = p[2 * i], z1 = p[2 * i + 1], dx = p[2 * j] - x1, dz = p[2 * j + 1] - z1, L = dx * dx + dz * dz; if (L < 0.01) continue;
       const t = clamp(((x - x1) * dx + (z - z1) * dz) / L, 0, 1), cx = x1 + dx * t, cz = z1 + dz * t, d = Math.hypot(x - cx, z - cz);
-      if (d < bd) { const l = Math.sqrt(L); bd = d; r = { x: cx, z: cz, nx: -dz / l, nz: dx / l, d }; }
+      if (d < bd) { const l = Math.sqrt(L); bd = d; r = { x: cx, z: cz, nx: -dz / l, nz: dx / l, d, L: l, s: t * l, dx: dx / l, dz: dz / l }; }
     }
     return r;
   }
@@ -486,11 +569,13 @@ function attach(G, api) {
   { const prev = W.onCarWall;   // a car into a wall
     W.onCarWall = function (v, x, z) {
       if (prev) prev(v, x, z);
-      if (v < 9) return;
-      const b = W.buildingAt(x, z, 3.5); if (!b || (X.carT || 0) > now()) return;
+      if (v < 9) return null;
+      const b = W.buildingAt(x, z, 3.5); if (!b || (X.carT || 0) > now()) return null;
       X.carT = now() + 0.5;
       const q = wallPoint(b, x, z) || { x, z, nx: 0, nz: 0 };
-      if (X.crack(b, v * T.car, { x: q.x, y: W.groundAt(x, z) + 1.2, z: q.z, nx: q.nx, nz: q.nz }, 'car') === 'down') W.player.speed = Math.max(W.player.speed, 8);
+      const r = X.crack(b, v * T.car, { x: q.x, y: W.groundAt(x, z) + 1.2, z: q.z, nx: q.nx, nz: q.nz }, 'car');
+      if (r === 'down') W.player.speed = Math.max(W.player.speed, 8);
+      return r;   // 'down' = you go through it: no crash (cft-world.js carWall)
     }; }
   const prevBounce = W.onPropBounce;   // stomping on a roof
   W.onPropBounce = function (e, n) {
@@ -503,23 +588,23 @@ function attach(G, api) {
     if (!sure && (m.wreckT || 0) > now()) return false;
     const b = W.standingNear(x, z, r).find(q => !safe(q)); if (!b) return false;
     m.wreckT = now() + T.megaEvery;
-    X.knock(b, { from: { x: m.x, z: m.z }, why: 'mega' });
+    F.byWorld(() => X.knock(b, { from: { x: m.x, z: m.z }, why: 'mega' }));
     return true;
   };
 
   // ------------------------------------------------------------------ the queue, the chain
-  X.knock = function (b, o) { if (!b || b.gone || safe(b) || queue.some(q => q.b === b)) return false; if (downs.length + queue.length >= (LOW ? T.maxLow : T.max)) return false; queue.push({ b, o: o || {}, t: (o && o.delay) || 0 }); return true; };
+  X.knock = function (b, o) { if (!b || b.gone || safe(b) || queue.some(q => q.b === b)) return false; if (downs.length + queue.length >= (LOW ? T.maxLow : T.max)) return false; queue.push({ b, o: o || {}, t: (o && o.delay) || 0, src: F.source() }); return true; };   // src: whose doing (cft-fun F.mine)
   function queueTick(dt) {
     qT -= dt;
     for (const q of queue) q.t -= dt;
     if (qT > 0) return;
     const i = queue.findIndex(q => q.t <= 0); if (i < 0) return;
-    const q = queue.splice(i, 1)[0]; qT = T.gap; start(q.b, q.o);
+    const q = queue.splice(i, 1)[0]; qT = T.gap; F.by(q.src, () => start(q.b, q.o));
   }
   function chainUp(b, why) {
     chain.n++; chain.t = T.chainSecs; chain.you = chain.you || why === 'you' || why === 'gun' || why === 'car' || why === 'quake';
     const p = P(); if (Math.hypot(b.cx - p.x, b.cz - p.z) > 150) return;
-    if (G.chaos && chain.you) G.chaos.add('smash', 1 + Math.min(4, chain.n));   // what a MEGA knocks over isn't your mayhem
+    if (G.chaos && chain.you) G.chaos.add('smash', 1 + Math.min(4, chain.n), F.worth('house'));   // what a MEGA knocks over isn't your mayhem
     const L = TX.CHAIN.filter(q => q[0] === chain.n)[0];
     if (L) { word(L[1], L[2], chain.n + ' buildings in a row', chain.n >= 5); if (chain.n >= 5) { sfx('boom'); U.confetti && U.confetti(); } }
   }
@@ -528,7 +613,7 @@ function attach(G, api) {
     const mine = chain.you; chain.you = false;
     if (!mine) return;
     if (n > (s.counters.wreckchain || 0)) { api.bumpTo('wreckchain', n); if (n >= 3) U.feed('🏚️', 'Best chain: ' + n + ' buildings'); }
-    if (n >= 2) { G.addMoney(Math.min(T.chainCash, n * n * 6), 'demolition chain x' + n); G.addXp(Math.min(T.chainXp, n * n * 9), 'explore'); }
+    if (n >= 2) { const k = F.worth('chain'); G.addMoney(Math.ceil(Math.min(T.chainCash, n * n * 6) * k), 'demolition chain x' + n); G.addXp(Math.min(T.chainXp, n * n * 9) * k, 'explore'); }
     if (n >= 4 && G.house && G.house.cool) { G.house.cool(Math.min(24, n * 3)); U.feed('🏠', 'Chain x' + n + ': the house gun recharges faster'); }
     if (n) G.dirty();
   }
@@ -562,7 +647,7 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ who was inside: the scenery's secret, the jack on his spring
   const coil = W.keepGeo((() => { const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2 * 7; pts.push(new V3(Math.cos(a) * 0.9, i / 96, Math.sin(a) * 0.9)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.11, 5); })());
-  const COIL_M = new THREE.MeshLambertMaterial({ color: 0xd7dbe6 });
+  const COIL_M = W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xd7dbe6 }), 1.1);
   function guy(rec, style) {
     const p = P(); if (Math.hypot(rec.b.cx - p.x, rec.b.cz - p.z) > 110) return;
     const g = new THREE.Group(), head = W.emojiSprite(pick(style === 'jack' ? TX.JACK : TX.INSIDE), style === 'jack' ? 4.2 : 3.2), k = { g, head, rec, t: 0, y: 0, v: 26, jack: style === 'jack', to: style === 'jack' ? rec.h + 3 : 1.7 };
@@ -641,13 +726,15 @@ function attach(G, api) {
     const p = P();
     for (let i = downs.length - 1; i >= 0; i--) {
       const rec = downs[i]; rec.t += dt;
-      if (rec.phase === 'act') act(rec, dt); else for (const c of rec.chunks) tickChunk(rec, c, dt);
+      if (rec.phase === 'act') F.by(rec.src, () => act(rec, dt)); else for (const c of rec.chunks) F.by(c.thrown ? c.src || null : rec.src, () => tickChunk(rec, c, dt));   // a piece you kicked or threw is yours
       if (rec.t >= TH.rebuild || (rec.t >= TH.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) { X.standUp(rec); continue; }
-      const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
+      const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || c.state === 'sink' || (c.state === 'puff' && c.size > 0) || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
       if (busy || !rec.still) draw(rec);   // everything lies still: nothing to move
       rec.still = !busy;
       if (rec.mesh.castShadow !== undefined && !LOW) rec.mesh.castShadow = Math.hypot(rec.b.cx - p.x, rec.b.cz - p.z) < 90;
     }
+    for (let i = glows.length - 1; i >= 0; i--) { const o = glows[i]; o.t += dt; const a = 1 - o.t / T.crackGlow; if (a > 0) o.g.material.opacity = 0.8 * a; else { if (o.g.parent) o.g.parent.remove(o.g); o.g.material.dispose(); glows.splice(i, 1); } }
+    veil(dt);
     for (const [id, k] of cracks) {
       for (const m of k.marks) m.scale.setScalar(m.scale.x + (m.userData.to - m.scale.x) * Math.min(1, dt * 12));
       if (now() - k.t > T.heal) { healCrack(k.b); cracks.delete(id); }
@@ -660,17 +747,21 @@ function attach(G, api) {
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.6), 3)); geo.setAttribute('wa', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geo.groups.forEach((q, i) => { q.materialIndex = i % 3; });
     const m = new THREE.Mesh(geo, MATS.jelly); m.castShadow = !LOW; g.add(m);
-    const c = new THREE.Mesh(CRACK_G, CRACK_M); c.position.x = 1.5; g.add(c); const s = new THREE.Mesh(coil, COIL_M); s.position.x = -2; g.add(s); const h = wrongMesh('hat'); h.position.x = 3; g.add(h);
+    const c = new THREE.Mesh(CRACK_G, CRACK_M); c.position.x = 1.5; g.add(c, new THREE.Mesh(CRACK_G, GLOW_M)); const s = new THREE.Mesh(coil, COIL_M); s.position.x = -2; g.add(s); const h = wrongMesh('hat'); h.position.x = 3; g.add(h);
     return g;
   };
-  X.downs = downs; X.chain = chain; X.start = start; X.INSIDE = INSIDE;
-  X.test = { cracks, queue, people, wrongs, guys, need, makeWrong, plat };
-  X.destroy = function () {
-    alive = false; queue.length = 0;
-    for (const r of downs.slice()) X.standUp(r, true);   // a new game or leaving: every building stands again
+  // waking up from the dream: every building stands again as it was, no pieces, cracks, hats or people left, no chain paid
+  X.reset = function () {
+    queue.length = 0; chain.n = 0; chain.you = false;
+    for (const r of downs.slice()) X.standUp(r, true);
     for (const k of [...cracks.values()]) healCrack(k.b);
     for (const o of people) dropG(o.g); for (const k of guys) dropG(k.g); unwrong(null);
     people.length = guys.length = 0;
+  };
+  X.downs = downs; X.chain = chain; X.start = start; X.INSIDE = INSIDE;
+  X.test = { cracks, queue, people, wrongs, guys, need, makeWrong, plat, boxed };
+  X.destroy = function () {
+    alive = false; X.reset();   // a new game or leaving: every building stands again
     if (W.plats) { const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); }
     W.onCarWall = null; W.onPropBounce = null;
   };

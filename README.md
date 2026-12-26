@@ -238,10 +238,10 @@ Goose Game, combo ranks like Tony Hawk and Devil May Cry):
 **The campaign update (2026-11-18):** "secrets in the tight gaps between buildings, a redesigned HUD with a map size, limited
 ranged attacks, mega monsters, a campaign that starts in chaos and then calms down, everything jumpable and bouncy, fire,
 extinguishers, water and lightning powers".
-- **The opening:** a new game flies down to your own street. A quiet minute counts down (with control hints) while the evening falls and a funnel shows over the roofs, then the **hurricane of nonsense** hits: three minutes on a countdown where you **can't die** and
+- **The opening:** a new game flies down to your own street. 35 quiet seconds count down (control hints, three piñatas to warm up on) while the evening falls and a funnel shows over the roofs, then the **hurricane of nonsense** hits: 90 seconds on a countdown where you **can't die** and
   every figment in town chases you: champions, King Blob, a MEGA figment, fires, a lightning storm, street events one after
   another. When the clock hits zero you wake up at the address you typed, drenched in sweat: cousin Max explains it
-  was all a fever dream. Nothing from it is kept (no gear, loot, stickers, achievements or XP): you start at level 1 with $0
+  was all a fever dream. Nothing from it is kept (no gear, loot, stickers, achievements or XP) except one thing that followed you home (three to choose from, better ones for a wilder dream): you start at level 1 with $0
   on a calm morning, and Max has one mission.
 - **Missions, a few at a time:** one mission on the map at first, three after it, and never more than five (open + active).
 - **The crazy list:** the world starts calm. Every story or side mission you finish switches on the next crazy thing, in

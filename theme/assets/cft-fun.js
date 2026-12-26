@@ -34,6 +34,29 @@ function attach(G, api) {
   const F = { monsters: [], folk: [], sweet: new Map(), chasers: [], peels: [], pads: [], shots: [], event: null, boost: 0, boostMul: 1 };
   const CB = D.TUNE.combat, TM = D.TUNE.monsters;  // the knobs: cft-content.js D.TUNE
   const hype = (ev, o) => { if (G.hero) G.hero.event(ev, o || {}); };
+  // ------------------------------------------------------------------ whose doing is it? The ONE rule for rewards (2026-12-25)
+  // Mayhem points, streaks, praise, coins and XP are for what the player did: their own hit (their gadgets, pets and minions
+  // are theirs), or a chain they started in the last D.TUNE.credit.secs. Everything is yours unless the code that does it says
+  // otherwise: the world's own doings (storms, MEGA steps, the dream's fires) run inside F.byWorld(fn); a fire or a falling
+  // building remembers F.source() and runs its damage inside F.by(source, fn).
+  const CR = D.TUNE.credit, WORLD = { t: -1e9 };
+  let by = null, inputT = 0;   // by: null = you, else {t: when you started it, own: you lit it yourself}
+  F.by = (src, fn) => { const was = by; by = src; try { return fn(); } finally { by = was; } };
+  F.byWorld = fn => F.by(WORLD, fn);
+  F.ifPlaying = fn => F.by({ t: -1e9, own: true }, fn);   // things you only steer or fall into: yours while you play
+  F.source = () => by || { t: G.rt.t, own: true };
+  // what you lit yourself stays yours while you play; what it spread to only for secs
+  let wokeT = -1;   // what you lit before a blackout isn't yours any more after it
+  F.mine = () => !F.dying && !(by && by.t > 0 && by.t < wokeT) && (!by || G.rt.t - by.t < CR.secs || (!!by.own && F.active()));
+  // hands on the controls in the last few seconds? (the test suites play without keys, unless they say idle)
+  F.active = () => (window.CFT_TEST && !window.CFT_TEST.idle) || G.rt.t - inputT < CR.idle;
+  F.earned = ev => ev === 'mission' || ev === 'level' || (F.mine() && (ev === 'kill' || F.active()));   // hype events (cft-chaos.js)
+  const onInput = () => { inputT = G.rt.t; };
+  F.handsOff = () => G.rt.t - inputT;   // seconds since the last key, click or stick
+  for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.addEventListener(ev, onInput, { capture: true, passive: true });
+  function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold || F.blocking || (G.aim && G.aim.on())) onInput(); }
+  // a figment that towers over you is close: the camera steps back (cft-world updateCamera, D.TUNE.camera.tall*); seconds left
+  function tallTick() { const C = D.TUNE.camera, p = P(); for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < C.tallR && (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) >= C.tall) { W.tallNear = G.rt.t + C.tallSecs; break; } W.tallOn = W.tallNear > G.rt.t; }
   F.blocking = false; F.blockStart = -99; F.combo = 0; F.counter = 0;
   let lastHitT = -99;
   let alive = true, cool = 0, slow = 0, propT = 0, eventT = 45 + Math.random() * 25, shopT = 0, rivalCool = 0, weaponOn, weaponHeld, lastHurt = -99, foeT = 0, guardT = 0;
@@ -215,6 +238,8 @@ function attach(G, api) {
     const lined = F.monsters.some(m => { if (m.dead || high(m)) return false; const f0 = facing(), dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz); return d < w.reach + m.r && (d < 0.8 || (dx * f0.x + dz * f0.z) / d > 0.5); });
     if (!lined) { const f0 = facing(); for (const m of F.monsters) { if (m.dead || high(m)) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) - m.r; if (d < ad && (d < w.reach * 0.6 || (dx * f0.x + dz * f0.z) / (d + m.r + 1e-6) > -0.2)) { ad = d; aim = m; } } }
     if (aim) { W.player.face = Math.atan2(-(aim.x - p.x), -(aim.z - p.z)); if (yaw != null && W.faceFor) W.faceFor(W.player.face); if (ad > w.reach * 0.8 && ad < w.reach + 2.6) { const L = Math.max(0, ad - w.reach * 0.7), f1 = facing(); p.x += f1.x * Math.min(L, 1.8); p.z += f1.z * Math.min(L, 1.8); W.collide(p, 0.4); } }
+    // no figment about: a piñata close by gets the same help (toxic round 3: 15 clicks past one)
+    if (!lined && !aim && !w.ranged && G.chaos) { const q = G.chaos.pinataAim(p, facing()); if (q) { const d = Math.hypot(q.x - p.x, q.z - p.z); W.player.face = Math.atan2(-(q.x - p.x), -(q.z - p.z)); if (yaw != null && W.faceFor) W.faceFor(W.player.face); const L = Math.min(1.8, d - 1), f1 = facing(); if (L > 0) { p.x += f1.x * L; p.z += f1.z * L; W.collide(p, 0.4); } } }
     const f = facing();
     w.dmg *= D.calc.dmgMul(G.level());  // you grow stronger with every level (monsters do too): D.TUNE.player.dmgPerLevel
     if (G.hero) w.dmg *= G.hero.dmgMul();  // main character mode
@@ -222,15 +247,17 @@ function attach(G, api) {
     // ranged weapons need ammo (cft-camp.js): crates around town, figment drops, secrets
     if ((w.ranged === 'proj' || w.ranged === 'shot') && G.camp && !G.camp.useAmmo(w)) { cool = 0.45; return false; }
     if (w.ranged === 'proj' && G.chaos) { cool = w.rate || 0.5; return G.chaos.fire(w); }  // real projectiles (cft-chaos.js)
+    if (chargeGo && !w.ranged) { const Q = D.TUNE.talents.charge; Object.assign(w, { dmg: w.dmg * Q.dmg, stun: (w.stun || 0) + Q.stun, knock: (w.knock || 3) * 1.8, reach: w.reach + Q.reach, arc: Math.max(w.arc || 160, 200), hits: 6, charged: true, word: 'KABONK!' }); }
     // the villains' things: a beige sheet, a cutout, a lamp, an Adjuster, yourself (cft-story.js)
     if (!w.ranged && !lined && G.story && G.story.meleeHit(p, f, w)) { cool = 0.36; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     // a MEGA figment's weak spot (or its huge body) in reach (cft-camp.js)
     if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     const flurry = !w.ranged && G.wild && G.wild.flurryOn();   // after a perfect dodge: rapid, harder hits
-    if (flurry) { w.dmg *= 1.6; w.word = pick(['FLURRY!', 'HIYAA!', 'ORA!', 'BOP BOP BOP!']); w.reach += 1.2; G.wild.flurryHit(); }
+    if (flurry) { w.flurry = true; w.dmg *= 1.6; w.word = pick(['FLURRY!', 'HIYAA!', 'ORA!', 'BOP BOP BOP!']); w.reach += 1.2; G.wild.flurryHit(); }
     cool = (w.ranged === 'shot' ? 0.32 : (w.cd || 0.42)) * (flurry ? 0.12 : 1);
     const arc = w.arc || (w.ranged === 'cone' ? 66 : 160), arcDot = Math.cos(arc / 2 * Math.PI / 180), spin = arc >= 300, countered0 = F.counter > G.rt.t;
-    if (w.ranged) W.shootPose(w.mesh, 0.5); else W.swing(w.reach + REACH_BODY, arc, { fast: flurry, col: countered0 ? 0xffd23f : F.swingCol(w) });
+    if (w.ranged) W.shootPose(w.mesh, 0.5); else W.swing(w.reach + REACH_BODY, arc, Object.assign({ fast: flurry, col: countered0 || w.charged ? 0xffd23f : F.swingCol(w) }, w.charged ? { dodge: true } : null));   // charged: the uppercut
+    if (w.charged && W.strike) { meleeNow = true; atImpact(() => { W.strike.slam(p.x + f.x * 1.6, p.z + f.z * 1.6, 2.4, 0xffd23f); }); meleeNow = false; }   // it cracks the ground, hit or miss
     G.sfx.swing();
     let hits = 0;
     if (w.ranged === 'shot') {
@@ -288,21 +315,51 @@ function attach(G, api) {
     }
     return true;
   };
+  // Charged Punch (a Brawler talent): the bonk button held; let go once it sparkles (cft-ui.js: F, the left click, the 🖐️ button)
+  let holdAt = 0, holdFx = 0, chargeGo = false;
+  F.hold = function (on) {
+    if (on) { holdAt = G.rpg && G.rpg.has('charge') && onFoot() && !quiet() ? G.rt.t : 0; holdFx = 0; return; }
+    const full = holdAt && G.rt.t - holdAt >= D.TUNE.talents.charge.secs; holdAt = 0;
+    if (!full || quiet() || F.blocking) return;
+    chargeGo = true; cool = 0; try { F.attack(W.isLocked && W.isLocked() ? W.cam.yaw : null); } finally { chargeGo = false; }
+  };
+  F.charging = () => holdAt ? Math.min(1, (G.rt.t - holdAt) / D.TUNE.talents.charge.secs) : 0;
+  function holdTick() {
+    if (!holdAt) return;
+    if (G.rt.t - holdAt > 8) { holdAt = 0; return; }   // let go outside the window
+    if (F.blocking || !onFoot() || F.dying || weapon().ranged) { holdAt = 0; return; }
+    const k = F.charging(), p = P(); if (k < 0.35 || G.rt.t < holdFx) return;
+    holdFx = G.rt.t + (k < 1 ? 0.14 : 0.3);
+    if (k >= 1 && holdFx < 1e9 && !F.chargeSaid) { F.chargeSaid = 1; W.pop(p.x, p.y + 2.5, p.z, 'LET GO!', '#ffd23f', 0.9); G.sfx.tick(); }
+    if (k < 1) F.chargeSaid = 0;
+    W.burst(p.x, p.y + 1.3, p.z, k < 1 ? '✨' : '💥', k < 1 ? 1 : 2, { spread: 1, up: 0.8, size: 0.3 + k * 0.2, life: 0.35 });
+  }
+  // the same thing again within a minute is worth less (D.TUNE.pay): 1 for the first, x stale for each one after it. For money and XP
+  // only: smashing here (kind = the thing), car stunts (cft-stunt.js), houses and their chains (cft-wreck.js)
+  const done = {};
+  F.worth = function (kind) {
+    const PAY = D.TUNE.pay, t = G.rt.t, l = done[kind] = (done[kind] || []).filter(q => t - q < PAY.secs && q <= t);
+    const k = Math.max(PAY.staleMin, Math.pow(PAY.stale, l.length)); l.push(t);
+    return k;
+  };
   // Smashing street furniture, trees and parked cars: it stays broken until the next visit (cft-world.js W.hitProp)
   function smashProp(e, dmg, f, byCar) {
     const r = W.hitProp(e, dmg, f);
     if (!r) return null;
     G.sfx.bonk(); W.shake(r === 'hit' ? 0.12 : r === 'wreck' ? 0.55 : 0.3);
     if (r === 'hit') { W.pop(e.x, W.groundAt(e.x, e.z) + 2, e.z, pick(['CLANG!', 'THUNK!', 'DENT!', 'BONG!']), '#ffffff', 0.7); return r; }
+    if (!F.mine()) { G.dirty(); return r; }   // a fire or a storm broke it: no words, coins or counters
+    const y = W.groundAt(e.x, e.z);
     api.bump('smash'); if (byCar) api.bump('carsmash');
     if (r === 'wreck') api.bump('wrecks');
-    const y = W.groundAt(e.x, e.z);
     W.pop(e.x, y + 2.4, e.z, r === 'wreck' ? 'KABOOM!' : pick(D.HYPE ? D.HYPE.smash : ['SMASH!']), r === 'wreck' ? '#ff8a3d' : '#ffc21f', r === 'wreck' ? 1.4 : 1.0);
     // a little something falls out: coins from bins and mailboxes, more from cars
-    const coins = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
-    for (let i = 0; i < coins; i++) { const a = Math.random() * 6.28; api.spawnPickup('coin', e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6); }
-    if (r === 'wreck') { G.addXp(6, 'explore'); const by = W.nearestPed(e.x, e.z, 25); if (by) { W.holdPed(by, 2.2, 'air'); sayAt(by.obj, pick(['WHOA!', 'That was AWESOME!', 'Do it again!', 'Insurance will cover it!']), 2.2); } }
-    hype('smash', { kind: e.k, wreck: r === 'wreck', car: byCar });
+    const k = F.worth(r === 'wreck' ? 'wreck' : e.k), all = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
+    let coins = 0; for (let i = 0; i < all; i++) if (Math.random() < k) coins++;
+    if (k < 0.2 && !save().counters.smashtip) { save().counters.smashtip = 1; U.tip('🪙 The same thing smashed again and again pays less and less for a minute. Smash something else, or do a mission: those pay best.', () => { delete save().counters.smashtip; }); }
+    for (let i = 0; i < coins; i++) { const a = Math.random() * 6.28; G.spawnLoot('coin', e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6, { from: e }); }
+    if (r === 'wreck') { if (k > 0.1) G.addXp(6 * k, 'explore'); const by = W.nearestPed(e.x, e.z, 25); if (by) { W.holdPed(by, 2.2, 'air'); sayAt(by.obj, pick(['WHOA!', 'That was AWESOME!', 'Do it again!', 'Insurance will cover it!']), 2.2); } }
+    hype('smash', { kind: e.k, wreck: r === 'wreck', car: byCar, worth: k });
     G.dirty();
     return r;
   }
@@ -409,7 +466,7 @@ function attach(G, api) {
   function placePlate(m) {
     const sz = m.obj.userData.size || 1, h = (m.obj.userData.h || 1.4) * sz;
     m.plate.position.y = (h + 0.55) / sz;
-    m.plate.scale.set(m.plate.userData.h * 400 / 116 / sz, m.plate.userData.h / sz, 1);
+    m.plate.scale.set(m.plate.userData.h * 400 / 116 / sz, m.plate.userData.h / sz, 1);   // its size on screen: the shared label rule (cft-world labelIn)
   }
   function plateTick(m, dt) {
     if (!m.plate) return;
@@ -431,11 +488,14 @@ function attach(G, api) {
     // weaknesses (D.MONSTERS[kind].weak, 2026-11-21): bonk / shot / water / volt / fire / stomp
     const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
-    const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w);
+    const melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
+    const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
+    if (F.mine()) for (const o of F.monsters) if (o === m || ((o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
+    if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
-    F.lastFoe = m; foeT = 0;
-    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || ''), melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
+    if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
+    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || '');
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
       m.kx = kx; m.kz = kz;
@@ -451,17 +511,31 @@ function attach(G, api) {
       G.sfx.bonk();
       if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, fin ? 0.1 : crit ? 0.08 : 0.045 * (sw ? sw.heavy : 1));   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
     });
+    if (fin && F.mine() && G.rpg) G.rpg.onFinisher(m);   // talents: Piñata Punch, Swoon Punch
     if (m.hp > 0) return;
     // popped: coins fly out (plus whatever it stole from you)
     m.dead = true;
+    if (F.mine() || (!F.dying && G.rt.t - (m.youT == null ? -1e9 : m.youT) < CR.secs)) F.by(null, () => beaten(m, y)); else lost(m);
+  }
+  // it went down without you (fire, lightning, a MEGA's foot): it pops and leaves nothing. What it stole from you comes back,
+  // and an outpost or a station still counts it (or it could never be finished).
+  function lost(m) {
+    if (m.carry > 0) { save().money += m.carry; U.feed('💰', 'Got your ' + fmt$(m.carry) + ' back'); U.hud.bump('money'); }
+    if (m.guard) freeStation(m);
+    if (F.lastFoe === m) F.lastFoe = null;
+    if (m.outpost && G.hero) G.hero.outpostKill(m);
+    removeMonster(m, true);
+    G.dirty();
+  }
+  function beaten(m, y) {
     const def = m.def;
     api.bump('bonks'); api.bump('bonk_' + m.kind);
     const n = Math.round(rnd(def.coins[0], def.coins[1]) / 2 * (m.champ ? 1.6 : 1) * (m.guard ? 1.8 : 1));
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; let cx = m.x + Math.cos(a) * r, cz = m.z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { cx = m.x; cz = m.z; } api.spawnPickup(def.cash && i === 0 ? 'cash' : 'coin', cx, cz); }
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; let cx = m.x + Math.cos(a) * r, cz = m.z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { cx = m.x; cz = m.z; } G.spawnLoot(def.cash && i === 0 ? 'cash' : 'coin', cx, cz, { from: m }); }
     if (m.carry > 0) { save().money += m.carry; U.feed('💰', 'Got your ' + fmt$(m.carry) + ' back'); U.hud.bump('money'); }
-    G.addXp(m.xpv || def.xp, 'monster');
+    const xpGot = G.addXp(m.xpv || def.xp, 'monster');
     G.addStat('cred', def.boss || m.guard ? 0.5 : 0.05, true);
-    U.feed(def.e, 'Bonked: ' + def.n + ' (level ' + (m.lvl || 1) + ') · +' + Math.round((m.xpv || def.xp) * G.xpMul()) + ' XP');
+    U.feed(def.e, 'Bonked: ' + def.n + ' (level ' + (m.lvl || 1) + ') · +' + xpGot + ' XP');
     if (m.champ) api.bump('champions');
     if (m.guard) freeStation(m);
     if (F.lastFoe === m) F.lastFoe = null;
@@ -470,7 +544,7 @@ function attach(G, api) {
       W.burst(m.x, y, m.z, '🪙', def.boss ? 12 : 4, { spread: 3, up: 6, size: 0.45 });
       W.shake(def.boss ? 0.6 : 0.3);
     });
-    if (def.gem) api.spawnPickup('gem', m.x, m.z);
+    if (def.gem) G.spawnLoot('gem', m.x, m.z);
     if (def.boss) { api.bump('boss'); G.sfx.done(); U.banner('👑 King Blob is no more!', 'The night belongs to you. He left a gem behind.', 'done'); G.log('Dethroned King Blob', '👑'); U.confetti(); }
     else if (Math.random() < 0.06) G.addSticker();
     feat('bonker');
@@ -544,8 +618,7 @@ function attach(G, api) {
             for (let i = 0; i < 3; i++) spawnMonster(kind, sp.x + rnd(-2, 2), sp.z + rnd(-2, 2), { champ: true, nightBorn: night, tint: plan.o.tint });
             U.banner('🔵 Champions nearby', 'Three ' + F.localName(kind) + 's, tougher than usual. Worth it.', 'fail');
           } else for (let i = 0; i < plan.n; i++) spawnMonster(kind, sp.x + (i ? rnd(-1.6, 1.6) : 0), sp.z + (i ? rnd(-1.6, 1.6) : 0), Object.assign({ nightBorn: night }, plan.o));
-          if (F.nightNote !== s.day && s.clock >= 21) { // once a night: what is going on, and what to do about it
-            F.nightNote = s.day;
+          if (s.clock >= 21 && !G.dreaming() && U.words.first('static')) { // once: what is going on, and what to do about it
             U.banner('🌙 The Static is loud tonight', 'Since you moved here, the city\'s noise sometimes takes shape: figments only you can see. Face them (F) and they fade. Sleep, friends and a good mood keep them quiet.', 'day');
           }
         }
@@ -573,7 +646,7 @@ function attach(G, api) {
       if (!onFoot() && Math.abs(W.player.speed) > CB.runOver && d < m.r + 1.6 && !(m.runT > G.rt.t)) { // driving into one
         m.runT = G.rt.t + 0.8;
         const hx = -Math.sin(W.player.heading), hz = -Math.cos(W.player.heading);
-        hitMonster(m, { dmg: Math.abs(W.player.speed) * 0.28 * D.calc.dmgMul(G.level()), type: 'bonk', knock: 9, stun: 1.2, word: pick(['SPLAT!', 'BEEP BEEP!', 'VROOM!', 'BOINK!']) }, { x: hx, z: hz });
+        hitMonster(m, { dmg: Math.abs(W.player.speed) * 0.28 * D.calc.dmgMul(G.level()), type: 'bonk', move: 'car', knock: 9, stun: 1.2, word: pick(['SPLAT!', 'BEEP BEEP!', 'VROOM!', 'BOINK!']) }, { x: hx, z: hz });
         api.bump('runover'); W.shake(0.35);
         if (m.dead || !F.monsters.includes(m)) continue;
       }
@@ -593,7 +666,7 @@ function attach(G, api) {
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
         if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
       } else if (G.build && (sp = G.build.lure(m, d, dt, walk)) !== false) { /* a decoy, a siren or a piece in its way (cft-build.js) */
-      } else if (d < (m.aggro || TM.aggro) && onFoot() && !quiet() && !F.dying && Math.hypot(p.x - home.x, p.z - home.z) > 14 && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
+      } else if (d < Math.max(m.aggro || TM.aggro, m.mad > G.rt.t ? TM.madAggro : 0) && onFoot() && !quiet() && !F.dying && (m.mad > G.rt.t || Math.hypot(p.x - home.x, p.z - home.z) > TM.homeSafe) && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
         const began = !!G.moves && G.moves.think(m, d, dt);   // time for one of its attack patterns?
         const ranged = !began && def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
         if (began) sp = 0;
@@ -650,7 +723,7 @@ function attach(G, api) {
     const big = m.def.boss || m.guard || m.def.rare;
     m.windT = m.wind = rnd(CB.wind[0], CB.wind[1]) * (big ? 1.2 : 1) * (m.champ ? 0.85 : 1) * Math.max(0.75, 1 - ((m.lvl || 1) - G.level()) * 0.04);
     const s = m.obj.userData.size || 1;
-    m.tele = W.label('❗', { bg: '#ff3b30', fg: '#ffffff', size: 60, height: 0.75, border: '#1f1a3d', depthTest: false });
+    m.tele = W.label('❗', { bg: '#ff3b30', fg: '#ffffff', size: 60, height: 0.75, border: '#1f1a3d', depthTest: false, sign: true });
     m.tele.position.y = ((m.obj.userData.h || 1.6) + 0.9) / s; m.obj.add(m.tele);
     m.ring = new THREE.Mesh(RING_G, new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.0, depthWrite: false }));
     m.ring.renderOrder = 4; W.scene.add(m.ring);
@@ -673,7 +746,7 @@ function attach(G, api) {
   F.windUp = windUp;  // tests
   function strike(m) {
     removeTele(m);
-    m.recover = CB.recover;
+    m.recover = CB.recover * (m.champ ? D.MOVES.breath : 1);
     const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z), reach = m.r + CB.reach;
     const lx = (p.x - m.x) / (d || 1), lz = (p.z - m.z) / (d || 1); m.kx = lx * 3; m.kz = lz * 3;  // the lunge
     if (F.dying || !onFoot() || quiet()) return 'none';
@@ -717,7 +790,7 @@ function attach(G, api) {
     if (Math.random() < CB.luckyDodge + G.stat('fit') * 0.004 + (G.rpg ? G.rpg.bonus('speed') : 0) * 0.8 && !(window.CFT_TEST && window.CFT_TEST.noLuck)) {
       api.bump('dodges');
       W.pop(p.x, p.y + 2.4, p.z, 'LUCKY DODGE!', '#20c997', 0.9);
-      hype('dodge'); return 'lucky';
+      hype('dodge', { lucky: true }); return 'lucky';
     }
     touch(m, o);
     return 'hit';
@@ -748,12 +821,14 @@ function attach(G, api) {
   F.armor = () => Math.round((G.rpg ? G.rpg.bonus('armor') : 0) + (onFoot() ? weapon().def || 0 : 0));   // + the weapon in hand's defence (2026-11-21)
   F.hurt = function (n, src) {
     if (W.iframe && W.iframe() && !F.dying) return 0;   // in the middle of a dodge nothing touches you (2026-12-24)
+    W.player.noClimb = Math.max(W.player.noClimb || 0, D.TUNE.climb.hitWait);   // hit: no wall grabs you now (cft-world updatePlayer)
     if (F.dying || !alive || G.debugGod) return 0;  // G.debugGod: the play-test panel's god mode
     if (G.camp && G.camp.immortal()) { G.camp.shrug(n); return 0; }  // the campaign's opening: you can't be hurt
     const f = fun(), dmg = Math.max(1, n * 100 / (100 + F.armor()));
     f.hp = Math.max(0, hp() - dmg); lastHurt = G.rt.t;
     const p = P();
     W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + Math.round(dmg), '#ff3b30', 0.7);
+    if (G.chaos && !F.blocking) G.chaos.struck();   // the mayhem rank drops a step
     if (U.hurt) U.hurt(); W.shake(0.35); G.sfx.bonk();
     if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
@@ -774,15 +849,19 @@ function attach(G, api) {
   // Q / the 🍵 button: the best healing thing in your bag
   F.quaff = function () {
     const s = save();
-    if (hp() >= F.maxHp() - 0.5) { U.toast('You feel fine already.'); return false; }
+    const max = G.maxEnergy(), hurt = hp() < F.maxHp() - 0.5, tired = s.energy < max - 1;
+    if (!hurt && !tired) { U.toast('You are full: ❤️ ' + Math.round(hp()) + '/' + F.maxHp() + ' · ⚡ ' + Math.round(s.energy) + '/' + max + '. Keep it for later.'); return false; }
     const opts = Object.keys(s.bag).filter(k => s.bag[k] > 0 && D.ITEMS[k] && (D.ITEMS[k].heal || (D.ITEMS[k].type === 'snack' && D.ITEMS[k].energy > 0)));
     if (!opts.length) { U.toast('Nothing to eat or drink. Cafés sell calm tea 🍵 and smoothies 🫐; groceries sell juice boxes 🧃.'); return false; }
     const need = F.maxHp() - hp(), val = k => (D.ITEMS[k].heal || 0) + (D.ITEMS[k].energy || 0) * 0.7;
-    const k = opts.sort((a, b) => Math.abs(val(a) - need) - Math.abs(val(b) - need))[0], it = D.ITEMS[k];
+    // hurt: what fits the missing health best; only tired: what fits the missing energy best
+    const off = k => hurt ? Math.abs(val(k) - need) : Math.abs((D.ITEMS[k].energy || 0) - (max - s.energy));
+    const k = opts.sort((a, b) => off(a) - off(b))[0], it = D.ITEMS[k], h0 = hp(), e0 = s.energy;
     G.giveItem(k, -1);
     if (it.energy) G.addEnergy(it.energy);
     F.heal(it.heal || 0);
-    U.feed(it.e, it.n + ' · ❤️ ' + Math.round(hp()) + '/' + F.maxHp());
+    const dh = Math.round(hp() - h0), de = Math.round(s.energy - e0);
+    U.feed(it.e, it.n + (dh > 0 ? ' · +' + dh + ' ❤️' : '') + (de > 0 ? ' · +' + de + ' ⚡' : ''));
     G.sfx.pick(); G.dirty();
     return true;
   };
@@ -790,29 +869,45 @@ function attach(G, api) {
     if (F.dying) return;
     F.dying = true;
     const s = save(), f = fun(), p = P();
+    const first = !(s.counters.deaths > 0), BO = D.TUNE.blackout;
     api.bump('deaths');
-    const lost = Math.floor(s.money * 0.1);
-    if (lost > 0) { s.money -= lost; const a = G.ll(p.x, p.z); f.wallet = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, amount: (f.wallet ? f.wallet.amount : 0) + lost }; }
+    // it pays nothing: the rank goes without a payout, main character mode ends, no praise for what is still burning
+    if (G.chaos) G.chaos.reset();
+    if (G.hero) G.hero.wake();
+    const lost = first ? 0 : Math.floor(s.money * BO.lose);   // the first one is on the house
+    // the figments that beat you stay round your wallet (walletTick puts them there)
+    const stay = lost ? F.monsters.filter(m => !m.dead && !m.guard && !m.captain && !m.outpost && !m.def.boss && !m.def.rare && Math.hypot(m.x - p.x, m.z - p.z) < BO.near)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, BO.foes).map(m => [m.kind, m.champ ? 1 : 0, Math.round(Math.max(0.2, m.hp / m.mhp) * 100) / 100]) : [];
+    if (lost > 0) { s.money -= lost; const a = G.ll(p.x, p.z); f.wallet = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, amount: (f.wallet ? f.wallet.amount : 0) + lost, foes: stay }; }
     W.burst(p.x, p.y + 1, p.z, '💫', 10, { spread: 2, up: 3 });
     for (const m of F.monsters.slice()) { if (m.guard) { m.hp = m.mhp; m.x = m.home.x; m.z = m.home.z; } else if (Math.hypot(m.x - p.x, m.z - p.z) < 120) removeMonster(m, true); }
     for (const c of F.chasers.slice()) endChase(c, false);
     // where you come to: the nearest metro station you freed, or home
     const home = G.homeSpot();
-    let to = { x: home.x, z: home.z }, where = 'home';
-    for (const st of s.metro || []) { const q = G.xz(st); if (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(to.x - p.x, to.z - p.z)) { to = q; where = st.name + ' station'; } }
+    let to = { x: home.x, z: home.z }, where = 'home', stn = null;
+    for (const st of s.metro || []) { const q = G.xz(st); if (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(to.x - p.x, to.z - p.z)) { to = q; stn = st; where = st.name + ' station'; } }
     api.setBusy(true);
-    try { await U.fade(() => {}, '💫 ...everything goes quiet'); await G.travel(to); }
+    try { await U.fade(() => {}, '💫 ...everything goes quiet'); await G.travel(to, null, stn); }
     finally { api.setBusy(false); }
-    f.hp = F.maxHp(); F.dying = false; F.lastFoe = null;
-    U.banner('💫 You blacked out', 'You come to at ' + where + '. ' + (lost ? 'Your wallet fell out where you went down: ' + fmt$(f.wallet.amount) + ' (👛 on the map).' : 'Take it easy for a bit.'), 'fail');
+    f.hp = F.maxHp() * BO.hp; F.dying = false; F.lastFoe = null; lastHurt = wokeT = G.rt.t;
+    if (G.camp) for (const m of G.camp.megas) m.youT = null;
+    U.banner('💫 You blacked out', 'You come to at ' + where + '. ' + (lost ? 'Your wallet fell out where you went down: ' + fmt$(f.wallet.amount) + ' (👛 on the map).' + (stay.length ? ' The figments are standing guard round it.' : '') : first ? 'Everybody trips once: nothing lost. Catch your breath first.' : 'Take it easy for a bit.'), 'fail');
     G.log('Blacked out and came to at ' + where, '💫');
     G.dirty(true);
   }
   // your dropped wallet waits where you fell
   function walletTick() {
     const f = fun();
-    if (!f.wallet || G.rt.pickups.some(k => k.type === 'wallet' && !k.dead)) return;
-    const q = G.xz(f.wallet), p = P();
+    if (!f.wallet || F.dying) return;
+    const q = G.xz(f.wallet), p = P(), d = Math.hypot(q.x - p.x, q.z - p.z), foes = f.wallet.foes;
+    if (foes && foes.length && d < 110 && !quiet()) {   // standing round it, on a leash: they never come for you where you wake up
+      const BO = D.TUNE.blackout, leash = clamp(d - 12, 5, BO.leash); f.wallet.foes = null;
+      foes.forEach((e, i) => {
+        const a = i / foes.length * 6.283 + 0.5; let x = q.x + Math.cos(a) * 3.5, z = q.z + Math.sin(a) * 3.5; if (!W.clearAt(x, z, 0.6)) { x = q.x; z = q.z; }
+        const m = spawnMonster(e[0], x, z, { champ: !!e[1], home: { x: q.x, z: q.z }, leash, event: BO.stay, walletFoe: true }); if (m) m.hp *= e[2];
+      });
+    }
+    if (G.rt.pickups.some(k => k.type === 'wallet' && !k.dead)) return;
     if (Math.hypot(q.x - p.x, q.z - p.z) < 350) api.spawnPickup('wallet', q.x, q.z);
   }
   F.gotWallet = function () {
@@ -824,8 +919,8 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ metro guardians: a big one at every station; beat it, ride from there
-  // one station, several entrances: freeing one frees every entrance within 90 m; unnamed entrances take the station's name
-  F.metroOpen = pl => !!pl && (pl.virtual || !!fun().cleared[pl.id] || (save().metro || []).some(m => m.id === pl.id || (() => { const q = G.xz(m); return Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 90; })()));
+  // one station, one entrance (cft-world.js metroTick; a station freed at another exit in an older save stays free)
+  F.metroOpen = pl => !!pl && (pl.virtual || !!fun().cleared[pl.id] || !!(pl.st && pl.st.members.some(e => fun().cleared[e.id])) || (save().metro || []).some(m => m.id === pl.id || (() => { const q = G.xz(m); return Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 90 || !!(pl.st && W.stationOf({ id: m.id, name: m.name, x: q.x, z: q.z }) === pl.st); })()));
   F.stationName = function (pl) {
     if (pl.name) return pl.name;
     let best = null, bd = 160;
@@ -834,17 +929,19 @@ function attach(G, api) {
     return best || (st ? st + ' station' : 'the Station');
   };
   function guardTick() {
-    if (!onStory() || calm()) return;
-    const p = P();
+    if (!onStory()) return;
+    const p = P(), two = G.secondStation();
+    if (two) U.toast('🚇 ' + two + ' opened too: the first ride is waiting. Press E at the stairs.');
+    if (calm()) return;
     for (const pl of W.places) {
-      if (pl.kind !== 'metro' || pl.virtual || F.guards.has(pl.id) || F.metroOpen(pl)) continue;
+      if (pl.kind !== 'metro' || pl.virtual || !pl.spot || F.guards.has(pl.id) || F.metroOpen(pl)) continue;
       if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 70) continue;
       if ([...F.guards.values()].some(g => Math.hypot(g.home.x - pl.pin.x, g.home.z - pl.pin.z) < 90)) continue;  // this station already has its guardian
       spawnGuardian(pl);
     }
     for (const [id, g] of F.guards) {
       if (!F.monsters.includes(g)) { F.guards.delete(id); continue; }
-      if (Math.hypot(g.home.x - p.x, g.home.z - p.z) > 140) { removeMonster(g, false); F.guards.delete(id); }
+      if (Math.hypot(g.home.x - p.x, g.home.z - p.z) > 140 || F.metroOpen(g.station)) { removeMonster(g, false); F.guards.delete(id); }
     }
   }
   function spawnGuardian(pl) {
@@ -883,7 +980,7 @@ function attach(G, api) {
       if (!m.plate) continue;
       const near = !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 55;
       m.plate.visible = near;
-      if (near) { if (m.obj.userData.size !== m.plateSz || m.obj.userData.h !== m.plateH) { m.plateSz = m.obj.userData.size; m.plateH = m.obj.userData.h; placePlate(m); } plateTick(m, step); }
+      if (near) { placePlate(m); plateTick(m, step); }
     }
   }
 
@@ -1039,7 +1136,7 @@ function attach(G, api) {
       // baby minions (cft-babies.js, 2026-12-18): grey until their love is high enough; one baby per sweetheart
       if (G.babies) opts.push({ t: G.babies.label(c), v: 'baby', off: !G.babies.canMake(c) });
       opts.push({ t: '💔 It\'s not you, it\'s me', v: 'bye' }, { t: 'See you around', v: '' });
-      const v = await U.choose({ title: '💕 ' + c.name + '  ·  ' + '❤️'.repeat(Math.max(1, Math.round(c.love / 20))), text: c.name + ': ' + pick(s.day - c.seen > 2 ? D.FLIRT.miss : D.FLIRT.sweet), opts });
+      const v = await U.choose({ name: c.name, e: '💕', extra: '❤️'.repeat(Math.max(1, Math.round(c.love / 20))), text: pick(s.day - c.seen > 2 ? D.FLIRT.miss : D.FLIRT.sweet), opts });
       if (v === 'talk') {
         if (c.talk === s.day) U.toast(c.name + ' giggles. (Sweet talk works once a day.)');
         else { c.talk = s.day; c.seen = s.day; c.love = clamp(c.love + 8 + G.stat('charm') * 0.3, 0, 100); G.addHappy(2); W.burst(a.x, a.obj.position.y + 2.2, a.z, '💕', 5, { spread: 1.2, up: 2.5, grav: 1.5, life: 1.2 }); U.feed('💕', c.name + ' is smitten'); }
@@ -1065,6 +1162,7 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ street folk
   function folkLook(d) { return Object.assign(W.randomLook(d.id.length * 913 + d.id.charCodeAt(0) * 7), { hat: null, bag: null, dress: false, shorts: false, glasses: false, beard: false, stripes: null, logo: null, phones: null, scarf: null, sleeve: 'long', shirt: 0x6b7280, pants: 0x3a3f4a }, d.look); }
+  F.folkObj = d => W.realPerson(folkLook(d), d.elder ? 'elder' : null, D.OWN_LOOK['folk:' + d.id]);
   function spawnFolk(d) {
     const f = fun(), s = save(), p = P();
     let at = f.folkAt[d.id], q = at && at.day === s.day ? G.xz(at) : null, yaw = at ? at.yaw : 0;
@@ -1075,7 +1173,7 @@ function attach(G, api) {
       const a = G.ll(k.x, k.z);
       f.folkAt[d.id] = { lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, yaw: Math.round(yaw * 100) / 100, day: s.day };
     }
-    const obj = new THREE.Group(), fig = W.realPerson(folkLook(d), d.elder ? 'elder' : null);
+    const obj = new THREE.Group(), fig = F.folkObj(d);
     obj.add(fig);
     const mat = W.propMesh('blanket'); mat.position.set(0, 0.02, 0.1); obj.add(mat);
     const cup = W.propMesh('cup'); cup.position.set(0.55, 0.05, -0.6); obj.add(cup);
@@ -1144,7 +1242,7 @@ function attach(G, api) {
       if (f.king) opts.push({ t: '👑 Hold court', v: 'court' });
       opts.push({ t: '🙈 Sorry, not today', v: 'no' }, { t: '😤 "Get a job!"', v: 'rude' });
       const hi = f.king ? pick(D.FOLK_KING) : rec.got > 0 ? pick(D.FOLK_THANKS) : d.hi;
-      const v = await U.choose({ title: d.e + ' ' + d.n + '  ·  🧡 ' + f.hearts, text: d.n + ': ' + hi, opts });
+      const v = await U.choose({ name: d.n, e: d.e, extra: '🧡 ' + f.hearts, text: hi, opts });
       const give = (hearts, line) => {
         const room = Math.max(0, 4 - rec.got), add = Math.min(room, hearts);
         rec.got += add; rec.total += add; f.hearts += add;
@@ -1212,7 +1310,7 @@ function attach(G, api) {
     const seed = (pl.name || 'x').length * 131 + (pl.name || 'x').charCodeAt(0) * 7;
     const g = W.realPerson(Object.assign(W.randomLook(seed), { apron: 0xf4f1ea, hat: pl.kind === 'bakery' || pl.kind === 'restaurant' ? 0xffffff : null, bag: null, dress: false, shorts: false, mood: 'angry', sleeve: 'short' }));
     const pin = W.propMesh('pin'); pin.position.set(0, -0.03, 0); pin.rotation.x = 0.4; g.userData.handR.add(pin);
-    const tag = W.label('💢', { bg: '#ff5c8a', fg: '#fff', size: 56, height: 0.8, border: '#1f1a3d', depthTest: false }); tag.position.y = 2.9; g.add(tag);
+    const tag = W.label('💢', { bg: '#ff5c8a', fg: '#fff', size: 56, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); tag.position.y = 2.9; g.add(tag);
     return g;
   }
   function endChase(c, won) {
@@ -1576,14 +1674,14 @@ function attach(G, api) {
   const gplace = {};
   F.markers = function (out) {
     const f = fun(), p = P();
-    for (const a of F.folk) out.push({ x: a.x, z: a.z, color: '#ff8a3d', r: 5, emoji: '🧡', ring: '#fff' });
-    for (const c of f.crushes) { const q = G.xz(c); out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 5.5, emoji: '💕', ring: '#fff' }); }
-    for (const m of F.monsters) { if (m.guard) continue; out.push({ x: m.x, z: m.z, color: m.def.boss ? '#9b5cf6' : m.def.rare ? '#d6dbe3' : m.champ ? '#3b82f6' : '#35e06a', r: m.def.boss || m.def.rare ? 8 : 4, emoji: m.def.boss ? '👑' : m.def.rare ? '💀' : '', ring: '#1f1a3d', edge: !!(m.def.boss || m.def.rare) }); }
-    for (const pl of W.places) if (pl.kind === 'metro' && !pl.virtual && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 700) { const open = F.metroOpen(pl); out.push({ x: pl.pin.x, z: pl.pin.z, color: open ? '#1971c2' : '#ff3b30', r: 6.5, emoji: open ? '🚇' : '💀', ring: '#fff', edge: !open }); }
+    for (const a of F.folk) out.push({ x: a.x, z: a.z, color: '#ff8a3d', r: 5, emoji: '🧡', ring: '#fff', kind: 'people' });
+    for (const c of f.crushes) { const q = G.xz(c); out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 5.5, emoji: '💕', ring: '#fff', kind: 'people' }); }
+    for (const m of F.monsters) { if (m.guard) continue; out.push({ x: m.x, z: m.z, color: m.def.boss ? '#9b5cf6' : m.def.rare ? '#d6dbe3' : m.champ ? '#3b82f6' : '#35e06a', r: m.def.boss || m.def.rare ? 8 : 4, emoji: m.def.boss ? '👑' : m.def.rare ? '💀' : '', ring: '#1f1a3d', edge: !!(m.def.boss || m.def.rare), kind: 'fight', top: !!(m.def.boss || m.def.rare) }); }
+    for (const pl of W.places) if (pl.kind === 'metro' && !pl.virtual && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 700) { const open = F.metroOpen(pl); out.push({ x: pl.pin.x, z: pl.pin.z, color: open ? '#1971c2' : '#ff3b30', r: 6.5, emoji: open ? '🚇' : '💀', ring: '#fff', edge: !open, kind: 'move' }); }
     if (f.wallet) { const q = G.xz(f.wallet); out.push({ x: q.x, z: q.z, color: '#ffd54a', r: 7, emoji: '👛', ring: '#1f1a3d', edge: true }); }
     for (const c of F.chasers) out.push({ x: c.x, z: c.z, color: '#ff3b30', r: 6, emoji: '💢', ring: '#fff', edge: true });
-    for (const q of F.pads) out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 3.5, ring: '#1f1a3d' });
-    for (const id of Object.keys(f.grudges)) { const pl = gplace[id] || (gplace[id] = W.places.find(x => x.id === id)); if (pl && f.grudges[id] > save().day && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 500) out.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: '💢', ring: '#ff3b30' }); }
+    for (const q of F.pads) out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 3.5, ring: '#1f1a3d', kind: 'secret' });
+    for (const id of Object.keys(f.grudges)) { const pl = gplace[id] || (gplace[id] = W.places.find(x => x.id === id)); if (pl && f.grudges[id] > save().day && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 500) out.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: '💢', ring: '#ff3b30', kind: 'shop' }); }
     const ev = F.event;
     if (ev && ev.x != null) out.push({ x: ev.x, z: ev.z, color: '#ffc21f', r: 8, emoji: ev.e, ring: '#1f1a3d', edge: true });
     if (f.king) for (const k of G.rt.pickups) if (!k.dead && k.type === 'gem') out.push({ x: k.x, z: k.z, color: '#c9f1ff', r: 6, emoji: '💎', ring: '#1f1a3d', edge: true });
@@ -1617,7 +1715,7 @@ function attach(G, api) {
   };
   F.tick = function (dt, paused) {
     if (!alive || paused) return;
-    impactTick();
+    inputTick(); impactTick(); holdTick(); tallTick();
     cool -= dt; slow -= dt;
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
@@ -1633,14 +1731,14 @@ function attach(G, api) {
     updateProps(dt);
     updateEvent(dt);
     foeTick(dt);
-    if (!F.dying && G.rt.t - lastHurt > TM.regenDelay) F.heal(F.maxHp() * TM.regen * dt);  // catching your breath
+    if (!F.dying && G.rt.t - lastHurt > TM.regenDelay) F.heal(F.maxHp() * TM.regen * dt * (G.camp && G.camp.megaNear(D.TUNE.camp.megaReach) ? D.TUNE.camp.megaHeal : 1));  // catching your breath (slower beside a MEGA)
     if (hp() > F.maxHp()) fun().hp = F.maxHp();
     guardT -= dt;
     if (guardT <= 0) { guardT = 1; guardTick(); walletTick(); }
     if (slow <= 0) { slow = 1; api.bumpTo('weapons', Object.keys(save().owned).filter(k => D.ITEMS[k] && D.ITEMS[k].weapon).length); }
   };
   F.rideChanged = function () { weaponOn = undefined; };
-  F.destroy = function () { alive = false; };
+  F.destroy = function () { alive = false; for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.removeEventListener(ev, onInput, { capture: true }); };
   fun(); countSweet();
   return F;
 }

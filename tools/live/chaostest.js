@@ -51,8 +51,19 @@ window.__chaosOut = []; window.__chaosDone = false;
 
     // ---------- the mayhem meter + aura
     C.bank(); const m0 = s.money, a0 = s.chaos.aura;
-    for (let i = 0; i < 12; i++) C.add('smash');
-    ok(C.mayhem().pts > 400 && 'BAS'.includes(C.mayhem().rank[0]), 'chained chaos climbs the mayhem ranks (' + C.mayhem().pts + ' pts, rank ' + C.mayhem().rank + ')');
+    const mix = ['smash', 'ball', 'fart', 'launch', 'photo', 'pinata', 'bounce', 'parry', 'dodge', 'stunt', 'hoop', 'cushion'];
+    for (let i = 0; i < 12; i++) C.add(mix[i]);
+    ok(C.mayhem().pts > 1800 && C.mayhem().rank[0] === 'S', 'twelve different kinds of chaos in a row: rank S (' + C.mayhem().pts + ' pts, rank ' + C.mayhem().rank + ')');
+    { // style, not mashing (toxic round 2): the same move shrinks, variety climbs, a hit costs a rank
+      const mv = (w, o) => { G.rt.t += 0.4; C.hit(w, Object.assign({ melee: true, sw: { fin: false, name: 'cross' } }, o)); };
+      C.reset(); mv({}); const p1 = C.mayhem().pts; for (let i = 0; i < 60; i++) { mv({}, { sw: { fin: i % 4 === 3, name: 'cross' } }); C.add('combo'); } for (let i = 0; i < 6; i++) C.add('bigKill');
+      ok('BC'.includes(C.mayhem().rank) && C.mayhem().fresh < 0.5, '60 bonks and 6 champions with one button: rank ' + C.mayhem().rank + ' (' + C.mayhem().pts + ' pts, a fresh bonk was ' + p1 + ')');
+      mv({}); const f0 = C.mayhem().fresh; C.add('dodge'); mv({}); ok(f0 < 0.3 && C.mayhem().fresh === 1, 'a dodge makes the bonk fresh again (' + f0.toFixed(2) + ' -> 1)');
+      C.reset(); for (let i = 0; i < 5; i++) { mv({}); mv({ type: 'water' }, { melee: false }); C.add('dodge'); mv({}); mv({ type: 'shot' }, { melee: false }); mv({}, { sw: { dive: true, name: 'divefist' } }); }
+      ok(/^S/.test(C.mayhem().rank), 'a varied fight (30 moves) reaches ' + C.mayhem().rank + ' (' + C.mayhem().pts + ' pts)');
+      const r0 = C.mayhem().rank; C.struck(); const r1 = C.mayhem().rank; C.struck(); ok(r1.length < r0.length || (r0 === 'S' && r1 === 'A'), 'a hit costs one rank: ' + r0 + ' -> ' + r1); ok(C.mayhem().rank === r1, 'and only one for a flurry of hits');
+      C.reset(); C.add('smash'); C.add('photo');
+    }
     ok(!document.querySelector('.cft-mayhem').hidden, 'the mayhem meter shows on the HUD');
     C.bank();
     ok(s.money > m0 && C.mayhem().pts === 0, 'stopping cashes the meter in (+$' + (s.money - m0) + ')');

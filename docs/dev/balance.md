@@ -113,7 +113,8 @@ Each group is read by the module named; the line comment in cft-content.js is th
 | `levelEvery` | 400 | m from home per extra monster level |
 | `regenDelay` / `regen` | 5 / 0.025 | you heal `regen` × max health per s after `regenDelay` s out of a fight |
 | `hpGrow` | 0.15 | figment health growth per level of yours (= `player.dmgPerLevel` keeps hits-to-win constant) |
-| `champHp` / `champAtk` / `champXp` / `champSize` | 2.5 / 1.4 / 2.5 / 1.15 | champion multipliers |
+| `champHp` / `champAtk` / `champXp` / `champSize` | 2 / 1.05 / 2.5 / 1.15 | champion multipliers (their hits land through light bonks: `D.MOVES.grit`, `breath`) |
+| `homeSafe` / `grudge` / `madAggro` | 14 / 40 / 32 | metres round home where figments leave you alone; seconds a bonked pack stays after you anyway, from how far |
 
 ### `player` (L1819) — cft-game.js, cft-fun.js via `D.calc`; server `Game.level_of`
 | Knob | Default | Meaning |
@@ -148,7 +149,7 @@ Stamina `stamMax` 100, `regen` 35, `regenDelay` 0.5; costs `climb` 9, `hang` 1.5
 `range` 70; web `webRange` 42, `webCd` 0.45, `webSpeed` 170, `webV0` 9, `webAcc` 70, `webMax` 30, `webLife` 3.2, `webStun` 2.2; rainbow guides `guideR` 48, `megaR` 260, `rotR` 110, `critterR` 26, `guideCd` 7, `guideMax` 80; shooters in town `gunDrops` 4, `gunDropMin` 60, `gunDropMax` 300, `gunAmmo` 8.
 
 ### `stunt` (L1880) — cft-stunt.js + car air in cft-world.js
-`count` 7 / `countLow` 4, `minD` 45, `maxD` 260, `dropD` 420, `apart` 70, `airG` 0.6, `hop` 7.5, `flipRate` 8.4, `spinRate` 7.4, `rollRate` 10.5, `landTol` 1, `spinTol` 1, `catchT` 0.38, `catchTol` 1.9, `regrip` 7, `driftMin` 4, `assist` 2.2, `boostMul` 1.3, `boostSecs` 1.6, `pivot` 0.75, `minAir` 0.8, `ptsPerCoin` 38, `cashCap` 450, `ptsPerXp` 20, `streakT` 7, `closeR` 1.5, `closeV` 13.
+`count` 7 / `countLow` 4, `minD` 45, `maxD` 260, `dropD` 420, `apart` 70, `airG` 0.6, `hop` 7.5, `flipRate` 8.4, `spinRate` 7.4, `rollRate` 10.5, `landTol` 1, `spinTol` 1, `catchT` 0.38, `catchTol` 1.9, `regrip` 7, `driftMin` 4, `assist` 2.2, `boostMul` 1.3, `boostSecs` 1.6, `pivot` 0.75, `minAir` 0.8, `ptsPerCoin` 110, `cashCap` 160, `ptsPerXp` 55, `streakT` 7, `closeR` 1.5, `closeV` 13.
 
 ### `color` (L1894) — cft-color.js (docs/colour-blocks.md)
 `libTarget` 40, `wOutpost` 4, `wMetro` 4, `wShop` 1, `wMadeUp` 0.5, `secretTarget` 8, `killTarget` 25, `minSat` 0, `rewardCash` 300, `rewardXp` 400.
@@ -189,10 +190,16 @@ In-page checks: `python -I tools/live/game_test.py --eval FILE.js` runs your own
 - [ ] Ids/references in any data touched still resolve, voice lines regenerated if mission text changed (see [modules/cft-content.md](modules/cft-content.md)).
 - [ ] `node tools/live/content_check.mjs` passes, `python tools/assets.py` was run after editing cft-content.js, `python -I tools/live/game_test.py --balance` and `python tools/testing/test_server.py` pass, plus the flag for the group touched.
 
+## Pay and energy: the `pay` and `energy` groups (2026-12-25, toxic round 3)
+
+`pay`: a mission or job pays its own reward + `cash` / `xp`, growing by `cashUp` / `xpUp` per level (`D.calc.pay`). The same thing smashed, the same
+car stunt or another house chain within `secs` pays x `stale` each time, never under `staleMin` (cft-fun `F.worth`): money and XP only, never the show.
+`energy`: `run` / `idle` used per second, `wait` + `secs` + `upTo` = how it comes back by itself, `again` = the share that lets you sprint again.
+
 ## Driving: the `drive` group (2026-12-16)
 
 `steerIn` / `steerOut` = how fast the wheel goes over and comes back (/s), `steerSlow` = the speed (m/s) at which it moves half as
 fast, `turnK` = overall turn strength, `fade` / `fadePow` = how the turn weakens with speed, `settle` = how soft the turn starts
-and ends, `camFollow` / `lookIn` / `camPitch` / `mouseFree` = the camera, `assist` / `magnet` = the help along streets / towards ramps (0 = off),
+and ends, `crash*` / `dent*` = nose-on into a wall, `praise` = no praise when the speed halves this fast, `camFollow` / `lookIn` / `camPitch` / `mouseFree` = the camera, `assist` / `magnet` = the help along streets / towards ramps (0 = off),
 `driftFrom` `driftTurn` `driftSteer` `slip` `slipSteer` `tiers` = the drift, `nitroMul` `nitroUse` `nitroFill` = nitro, `airSteer`, `loopV`. "Turns too
 much": lower `turnK`. `brake` / `brakeV` = a held turn slows the car by that share, never below that speed (m/s). "Too twitchy": lower `steerIn` or `settle`.

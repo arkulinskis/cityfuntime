@@ -223,7 +223,8 @@ function attach(G, api) {
   const spentIn = b => X.TALENTS.filter(t => t.b === b).reduce((a, t) => a + (st().tal[t.id] || 0), 0);
   const spent = () => X.TALENTS.reduce((a, t) => a + (st().tal[t.id] || 0), 0);
   const points = () => Math.max(0, G.level() - 1 - spent());
-  function canLearn(t) { const r = st(); return points() > 0 && (r.tal[t.id] || 0) < t.max && spentIn(t.b) >= (t.tier - 1) * X.TIER_COST; }
+  const isOpen = t => (st().tal[t.id] || 0) > 0 || spentIn(t.b) >= (t.tier - 1) * X.TIER_COST;   // one you already have stays open (talents moved a tier on 2026-12-25)
+  function canLearn(t) { return points() > 0 && (st().tal[t.id] || 0) < t.max && isOpen(t); }
   function learn(id) {
     const t = X.TALENTS.find(x => x.id === id);
     if (!t || !canLearn(t)) return false;
@@ -246,6 +247,58 @@ function attach(G, api) {
     return true;
   }
   function talentText(t, rank) { return t.d.replace(/\{([\d.]+)\}/g, (m, v) => String(+(parseFloat(v) * Math.max(1, rank)).toFixed(2))); }
+
+  // ------------------------------------------------------------------ talent moves: the first tier of each branch (D.TUNE.talents)
+  const TT = D.TUNE.talents, tal = id => (G.dreaming && G.dreaming()) ? 0 : st().tal[id] || 0, at = (a, n) => a[Math.min(a.length, n) - 1];
+  const dirTo = m => { const p = W.player.pos, x = m.x - p.x, z = m.z - p.z, d = Math.hypot(x, z) || 1; return { x: x / d, z: z / d }; };
+  const fighting = () => G.state() === 'play' && !G.rt.busy && G.fun && !G.fun.dying && W.ride().mode === 'foot';
+  let splashT = -99, bowlG = null, bowlHit = null;
+  const jump2 = W.onJump2;
+  W.onJump2 = function () {   // Cash Splash
+    if (jump2) jump2();
+    const n = tal('splash'), p = W.player.pos;
+    if (!alive || !n || !fighting() || G.rt.t - splashT < TT.splash.cd) return;
+    splashT = G.rt.t;
+    const r = at(TT.splash.r, n);
+    W.burst(p.x, p.y + 0.4, p.z, '🪙', 8 + n * 5, { spread: 3 + r, up: 4, size: 0.4, life: 0.8 });
+    if (W.strike) W.strike.slam(p.x, p.z, r, 0xffd23f);
+    G.sfx.coin();
+    for (const m of G.fun.monsters.slice()) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < r + m.r && Math.abs(m.obj.position.y - p.y) < 5)
+      G.fun.hitMonster(m, { dmg: at(TT.splash.dmg, n) * D.calc.dmgMul(G.level()), type: 'bonk', move: 'splash', knock: 7, stun: 0.9, word: 'KA-CHING!', puff: '🪙' }, dirTo(m));
+  };
+  function bowlTick() {   // Bowling Dodge
+    const n = tal('bowl'), g = n && W.dodging();
+    if (!g) { bowlG = null; return; }
+    if (g !== bowlG) { bowlG = g; bowlHit = new Set(); g.far = at(TT.bowl.far, n); }
+    const p = W.player.pos;
+    for (const m of G.fun.monsters.slice()) if (!m.dead && !bowlHit.has(m) && Math.hypot(m.x - p.x, m.z - p.z) < TT.bowl.r + m.r && Math.abs(m.obj.position.y - p.y) < 2.6) {
+      bowlHit.add(m);
+      G.fun.hitMonster(m, { dmg: at(TT.bowl.dmg, n) * D.calc.dmgMul(G.level()), type: 'bonk', move: 'bowl', knock: 8, stun: 1.2, word: pick(['STRIKE!', 'BOWLED OVER!', 'PINS DOWN!']), puff: '💨' }, { x: g.x, z: g.z });
+    }
+  }
+  // the last blow of a combo landed on m (cft-fun.js hitMonster)
+  function onFinisher(m) {
+    if (tal('pinata')) G.spawnLoot('coin', m.x + rnd(-1, 1), m.z + rnd(-1, 1), { from: m });
+    const n = tal('swoon');
+    if (n) {
+      const r = at(TT.swoon.r, n);
+      for (const q of G.fun.monsters) {
+        if (q.dead || Math.hypot(q.x - m.x, q.z - m.z) > r + q.r) continue;
+        const big = q.champ || q.guard || q.captain || q.def.boss || q.def.rare;
+        q.stun = Math.max(q.stun, at(TT.swoon.secs, n) * (big ? TT.swoon.big : 1));
+        W.burst(q.x, q.obj.position.y + (q.obj.userData.h || 1.4) * (q.obj.userData.size || 1), q.z, '💕', 3, { spread: 1.2, up: 2, size: 0.45, life: 1.1 });
+      }
+    }
+  }
+  // a new mayhem rank (cft-chaos.js rankUp): Fan Club, from A up
+  function onRank(i) {
+    if (i < 3 || !tal('fans') || !G.fun) return;
+    const p = W.player.pos, ped = W.nearestPed(p.x, p.z, 25), e = pick(['🥨', '🍎', '🧃', '🍩']);
+    if (ped) W.say(ped.obj, pick(['You\'re amazing! Catch!', 'Snack for the champ!', 'Eat something, hero!']), 2.4);
+    W.burst(p.x, p.y + 2.2, p.z, e, 4, { spread: 1, up: 2, size: 0.6, life: 1 });
+    G.fun.heal(G.fun.maxHp() * TT.fans.heal); G.addEnergy(TT.fans.energy);
+    U.feed(e, 'A fan threw you a snack: health and energy');
+  }
 
   // ------------------------------------------------------------------ reputation (from counters)
   function tier(f) { const v = st().rep[f.id] || 0; let t = 0; X.TIERS.forEach((x, i) => { if (v >= x[1]) t = i; }); return t; }
@@ -354,9 +407,10 @@ function attach(G, api) {
     beam = { m, t: 0 };
   }
   function levelText(lv) {
-    const unlocks = ['+1 talent point'];
+    const n = points(), can = X.TALENTS.filter(t => canLearn(t)), moves = can.filter(t => t.act && !st().tal[t.id]);
+    const list = (moves.length ? moves : can).slice().sort((a, b) => b.tier - a.tier), show = X.BRANCHES.map(b => list.find(t => t.b === b.id)).filter(Boolean);   // one per branch
+    const unlocks = [n + ' talent point' + (n === 1 ? '' : 's') + (show.length ? ': ' + show.map(t => t.e + ' ' + t.n).join(' or ') + ' (phone → Character)' : '')];   // what the point can buy
     const opened = X.BRANCHES.filter(b => { const s = spentIn(b.id); return X.TALENTS.some(t => t.b === b.id && t.tier > 1 && s >= (t.tier - 1) * X.TIER_COST && s - 1 < (t.tier - 1) * X.TIER_COST); });
-    if (lv === 2) unlocks.push('talents open: phone → Character');
     if (opened.length) unlocks.push('new talent tier');
     const items = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].req && D.ITEMS[k].req.lvl === lv).map(k => D.ITEMS[k].e + ' ' + D.ITEMS[k].n);
     if (G.foes) unlocks.push(...G.foes.unlocks(lv));
@@ -386,8 +440,8 @@ function attach(G, api) {
       if (r.boros.length < 500) r.boros.push(bd.n);
       if (r.boros.length > 1) {
         const xp = 60 + G.level() * 10;
-        G.addXp(xp, 'explore');
-        U.banner('🏙️ New borough: ' + bd.n, '+' + Math.round(xp * G.xpMul()) + ' XP · look for the ' + bd.look.n.toLowerCase() + ' banners on the lamp posts', 'boro', bd.look);
+        const got = G.addXp(xp, 'explore');
+        U.banner('🏙️ New borough: ' + bd.n, '+' + got + ' XP · look for the ' + bd.look.n.toLowerCase() + ' banners on the lamp posts', 'boro', bd.look);
         G.log('Discovered ' + bd.n, '🏙️');
         return;
       }
@@ -403,15 +457,15 @@ function attach(G, api) {
       streetSet.add(name);
       if (r.streets.length < 2000) r.streets.push(name);
       const xp = 6 + G.level() * 2;
-      if (r.streets.length > 1) { G.addXp(xp, 'explore'); U.feed('🧭', 'Discovered ' + name + ' · +' + Math.round(xp * G.xpMul() * xpMul('explore')) + ' XP'); }
+      if (r.streets.length > 1) U.feed('🧭', 'Discovered ' + name + ' · +' + G.addXp(xp, 'explore') + ' XP');
     }
     const b = G.turfIdOf(p.x, p.z);
     if (!r.blocks.includes(b)) {
       r.blocks.push(b);
       if (r.blocks.length > 1) {
         const t = s.turf[b], label = (t && t.name) || name || 'a new block', xp = 25 + G.level() * 5;
-        G.addXp(xp, 'explore');
-        U.banner('🗺️ Discovered: ' + label, '+' + Math.round(xp * G.xpMul()) + ' XP · there is a treasure chest 🧰 somewhere on this block', 'day');
+        const got = G.addXp(xp, 'explore');
+        U.banner('🗺️ Discovered: ' + label, '+' + got + ' XP · there is a treasure chest 🧰 somewhere on this block', 'day');
         const c = (G.fun && G.fun.streetSpot) ? G.fun.streetSpot(p.x, p.z, 25, 70) : W.randomWalkSpot(p.x, p.z, 25, 70);
         if (c) api.spawnPickup('chest', c.x, c.z);
       }
@@ -488,7 +542,7 @@ function attach(G, api) {
       level: G.level(), points: points(), spent: spent(), respecCost: respecCost(), title: r.title, titles: r.titles.slice(), achPoints: achPoints(),
       rested: Math.round(r.rested || 0), pending: r.pending.length, worn, bag: r.loot.filter(x => !equipped(x.id)).sort((a, b) => b.q - a.q || score(b) - score(a)),
       quality: X.QUALITY, slotNames: X.SLOT_NAMES, statLine, sellPrice, upgrade, armor: Math.round(bonus('armor')), life: Math.round(bonus('life')),
-      branches: X.BRANCHES.map(b => ({ b, spent: spentIn(b.id), talents: X.TALENTS.filter(t => t.b === b.id).map(t => ({ t, rank: r.tal[t.id] || 0, can: canLearn(t), open: spentIn(b.id) >= (t.tier - 1) * X.TIER_COST, text: talentText(t, r.tal[t.id] || 1) })) })),
+      branches: X.BRANCHES.map(b => ({ b, spent: spentIn(b.id), talents: X.TALENTS.filter(t => t.b === b.id).map(t => ({ t, rank: r.tal[t.id] || 0, can: canLearn(t), open: isOpen(t), text: talentText(t, r.tal[t.id] || 1) })) })),
       factions: X.FACTIONS.map(f => { const v = Math.round(r.rep[f.id] || 0), t = tier(f), next = X.TIERS[t + 1]; return { f, v, t, tier: X.TIERS[t][0], next: next ? next[0] : null, from: X.TIERS[t][1], to: next ? next[1] : X.TIERS[t][1], reward: f.rewards[Math.min(4, t + 1)] }; }),
       ach: X.ACH.map(a => ({ a, done: r.ach[a.id], v: Math.min(a.c, val(a.k)) })),
       streets: r.streets.length, blocks: r.blocks.length, money: s.money,
@@ -501,6 +555,7 @@ function attach(G, api) {
     if (!alive) return;
     if (beam) { beam.t += dt; beam.m.material.opacity = 0.55 * Math.max(0, 1 - beam.t / 2.2); beam.m.position.copy(W.player.pos); if (beam.t > 2.2) { W.scene.remove(beam.m); beam.m.geometry.dispose(); beam.m.material.dispose(); beam = null; } }
     if (paused) return;
+    if (G.fun) bowlTick();
     if (G.dreaming && G.dreaming()) return;   // the fever dream: no achievements, discoveries, reputation or rares yet (2026-11-27)
     secT -= dt; slowT -= dt; rareT -= dt; tipT -= dt;
     if (secT <= 0) { secT = 1; explore(); repTick(); }
@@ -515,8 +570,8 @@ function attach(G, api) {
   quiet = true; repTick(); quiet = false;
   return {
     tick, bonus, xpMul, rested, onLevel, levelText, onKill, drop, add, make, questDone, claim, offline, onSleep, view, badge, equip, unequip, sell, sellJunk,
-    learn, respec, setTitle, modWeapon, spawnRare, lookParts, weapon, weaponId, makeGear, worn, spare, points, achPoints, tier, val, statLine, perkText, upgrade, score, mark,
-    destroy() { alive = false; if (beam) W.scene.remove(beam.m); },
+    learn, respec, setTitle, modWeapon, spawnRare, lookParts, weapon, weaponId, makeGear, worn, spare, points, achPoints, tier, val, statLine, perkText, upgrade, score, mark, onFinisher, onRank, has: tal,
+    destroy() { alive = false; W.onJump2 = jump2 || null; if (beam) W.scene.remove(beam.m); },
   };
 }
 

@@ -3,6 +3,7 @@
     python -I tools/live/game_test.py [OUTDIR]            the whole game: gametest.js (missions, shops, turf...), funtest.js, rpgtest.js
     python -I tools/live/game_test.py --fun [OUTDIR]      only funtest.js (monsters, weapons, strangers, street folk, pranks, events)
     python -I tools/live/game_test.py --combat [OUTDIR]   only combattest.js (monsters, health, guardians, gear you wear)
+    python -I tools/live/game_test.py --goals [OUTDIR]    only goaltest.js (every mission step has a goal, timed jobs, the followed goal stays; CFT_START="lat,lon" = a village)
     python -I tools/live/game_test.py --hero [OUTDIR]     only herotest.js (speed, block/parry, smashing, borrowed cars, outposts, hype, blips)
     python -I tools/live/game_test.py --heroshots [OUTDIR] no tests: the main character update (graphics, a parry, the hype, an outpost, a wreck, blips, night)
     python -I tools/live/game_test.py --chaos [OUTDIR]    only chaostest.js (decor, mayhem, ranged weapons + figments, flying, the Dex, toys, events)
@@ -18,6 +19,7 @@
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
+    python -I tools/live/game_test.py --fightcost [OUTDIR]   no tests: health lost in the same fights by a masher, a dodger and somebody standing still
     python -I tools/live/game_test.py --moves [OUTDIR]    only movestest.js (dodge, every attack pattern, turns, the middle-mouse wheel, both hands while focusing, half XP, reachable givers)
     python -I tools/live/game_test.py --gfxset [OUTDIR]   only gfxsettest.js (the graphics button and panel, every preset live, auto, phone settings, pooled objects)
     python -I tools/live/game_test.py --gfxsetshots [OUTDIR] no tests: the graphics panel and the same street on every preset (WINDOW=390,844 = phone size)
@@ -31,6 +33,7 @@
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
     python -I tools/live/game_test.py --color [OUTDIR]   only colortest.js (2 km colour blocks that start grey + their three layers, name plates over figments, looking up, every weapon's numbers, the raised reach arc)
     python -I tools/live/game_test.py --stunt [OUTDIR]    only stunttest.js (courses pop up in a car, boost, ramp launch, ring of fire, flips, rolls, wipeout, hop, fire alley, phone app)
+    python -I tools/live/game_test.py --megacost [OUTDIR]    no tests: time and health a MEGA fight costs a dodger, a half dodger and a masher
     python -I tools/live/game_test.py --stuntshots [OUTDIR] no tests: a stunt course popping up, the car through a ring of fire, a flip, a MEGA ramp, a fire alley, the phone app
     python -I tools/live/game_test.py --cine [OUTDIR]     only cinetest.js (every mission line voiced, a mission intro as a scene, title + chapter cards, subtitles, skip, phone calls, MISSION COMPLETE, settings)
     python -I tools/live/game_test.py --cineshots [OUTDIR] no tests: the voiced mission scenes (chapter card, title card, a close-up with subtitles, over the shoulder, a phone call, MISSION COMPLETE)
@@ -101,7 +104,11 @@ if _start:
 
 
 def script(name, done, result, wait):
-    return [{"eval": (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
+    extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
+    return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
+
+
+FIGHTCOST = [{"eval": (HERE / "fightcost.js").read_text(encoding="utf-8")}]   # what a fight costs you: window.__fightcost (movestest.js, --fightcost)
 
 
 # For the screenshots: skip ahead (first mission done, armed, crowned), then stage one scene per picture.
@@ -583,7 +590,7 @@ def sized(w, h, dpr=1):
 
 SCALETEST = [{"eval": (HERE / "scaletest.js").read_text(encoding="utf-8")}]
 for _w, _h, _d in SIZES:
-    SCALETEST += sized(_w, _h, _d) + [{"eval": "window.__scaleTest.layout()"}, {"eval": "window.__scaleTest.mapOpen()"}, {"wait": 500}, {"click": "window.__scaleTest.mapSpot()"}, {"wait": 200}, {"eval": "window.__scaleTest.mapCheck()"}]
+    SCALETEST += sized(_w, _h, _d) + [{"eval": "window.__scaleTest.layout()"}, {"eval": "window.__scaleTest.lanes()"}, {"eval": "window.__scaleTest.boss()"}, {"eval": "window.__scaleTest.mapOpen()"}, {"wait": 500}, {"click": "window.__scaleTest.mapSpot()"}, {"wait": 200}, {"eval": "window.__scaleTest.mapCheck()"}]
 SCALETEST += sized(3840, 2020) + [{"eval": "window.__scaleTest.sharp()"}] + sized(1920, 950) + [{"eval": "window.__scaleTest.sizes()"}] + sized(1280, 800)
 _only = [tuple(int(v) for v in q.split("x")) for q in __import__("os").environ.get("SIZES", "").split(",") if q]
 SHOTSIZES = [(s + (1,))[:3] for s in _only] or [(1366, 768, 1), (1920, 1080, 1), (2560, 1440, 1), (3840, 2160, 1), (390, 844, 1), (844, 390, 1)]
@@ -780,6 +787,8 @@ else:
     steps = START + [{"shot": "start"}]
     if "--combat" in flags:
         steps += script("combattest.js", "__cmbDone", "__cmbOut", 500000)
+    elif "--goals" in flags:
+        steps += script("goaltest.js", "__goalDone", "__goalOut", 600000)
     elif "--hero" in flags:
         steps += script("herotest.js", "__heroDone", "__heroOut", 600000)
     elif "--holes" in flags:
@@ -811,7 +820,13 @@ else:
     elif "--strike" in flags:
         steps += script("striketest.js", "__strikeDone", "__strikeOut", 600000)
     elif "--moves" in flags:
-        steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
+        steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
+    elif "--fightcost" in flags:   # numbers, no tests: what the same fight costs a masher, a dodger and somebody who stands there
+        steps += FIGHTCOST + [{"eval": "window.__fcOut = []; window.__fightcost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
+                              {"waitFor": "window.__fcDone === true", "timeout": 400000}, {"eval": "window.__fcOut"}]
+    elif "--megacost" in flags:   # numbers, no tests: three bots fight every MEGA figment with bare hands
+        steps += [{"eval": (HERE / "megacost.js").read_text(encoding="utf-8") + "\nwindow.__fcOut = []; window.__megacost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
+                  {"waitFor": "window.__fcDone === true", "timeout": 900000}, {"eval": "window.__fcOut"}]
     elif "--stunt" in flags:
         steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
     elif "--cine" in flags:
@@ -843,7 +858,7 @@ else:
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
             steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
-            steps += script("movestest.js", "__movesDone", "__movesOut", 900000)
+            steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
             steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
             steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
             steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
@@ -876,7 +891,7 @@ for line in r.stdout.splitlines():
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

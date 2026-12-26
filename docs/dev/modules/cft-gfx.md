@@ -103,3 +103,16 @@ Shader compile errors show in the browser console as three.js program errors; th
 
 `pbr({ car: true })` tints only surface class 1 (paint) with the instance colour, so one body geometry has any paint while tyres,
 glass, chrome and lamps keep their own colours (cft-world `MAT.car`).
+
+## Shop windows (2026-12-25, toxic round 2)
+
+`SHOP_WIN` = 14 window displays and 7 back walls, painted in code by `paintShop(g, k)` (512 x 384, no downloads, no real names)
+into one texture array: `loadShops()` works in slices of 6 ms at most behind the loading screen (`X.shopMs`, `X.shopsReady`; until then
+the old shelves). In the shader `shopRoom` puts the display 0.42 m behind the glass and its wall 3.1 m back. Which one: the
+third number of the wall attribute (`wa.z`, 1 + k) from cft-world `shopWin(kind, n)`: the shop's type (`WIN_OF`), a stable hash for
+the rest (`WIN_ANY`). New display: add it to `SHOP_WIN` before the walls, draw it in `paintShop`, map kinds in `WIN_OF`.
+
+## Windows at night (2026-12-25, toxic round 3)
+
+Each lit room keeps one warm colour all night: `warmOf(seed)` = the house's shade (`gHouse`, set in the facade from the building's seed) with a small step per window. About one dark room in ten has a TV: a soft blue that breathes over 7 to 12 s, each in its own time. `uCalm` (1 with the reduced-motion setting) holds the TV and the people in the rooms still. Nothing in a window may change faster: `--gfxset` measures it (the party rooms jumped 141 of 255 every 0.6 s).
+

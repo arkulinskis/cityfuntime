@@ -18,7 +18,9 @@
 ## Responsibilities
 
 - **Juice:** hit-stop (`G.rt.hitstop`), screen shake, pop-up words, its own Web Audio synth (`SFX`, `fartSound`).
-- **Mayhem meter:** a combo score with letter ranks D → SSS that cashes in (money, XP, aura) when you stop.
+- **Mayhem meter:** a combo score with letter ranks D → SSS that cashes in (money, XP, aura) when you stop. Style counts (2026-12-25): every hit is a move
+  (`C.hit(w, {melee, sw, weak})` from cft-fun `hitMonster`; `w.move` names it, `w.auto` = no move: burns, turrets, pets); a repeated move shrinks (`stale`), a skill makes
+  the others fresh, A and S need `variety` kinds, a hit you take costs a rank (`C.struck`), S and up pay extra (`sCash`, `sLoot`).
 - **Aura:** a meme number in `save.chaos.aura`, up for cool things, down for silly misfortunes.
 - **Decor smash hooks:** wraps `W.onSmash` to count `smash_<kind>` for decor pieces (the decor layer itself lives in cft-world.js).
 - **Projectiles** (yours and figments'): spawning, flight, collision, splash, reflection by perfect parry.
@@ -45,9 +47,10 @@ All members live on the object `C` returned by `attach`.
 | `C.fire` | `(w) → bool` | fire a projectile weapon (`w.ranged === 'proj'`); false when driving | cft-fun.js `F.attack` (two branches); wrapped by cft-wild.js `airAim` | L276 |
 | `C.meleeHit` | `(p, f, w) → bool` | a melee swing that hit no figment: piñata, ball (kick), event balloon, tube man | cft-fun.js `F.attack` | L956 |
 | `C.rangedAI` | `(m, d, dt) → number \| false` | movement + aim for a figment with `def.ranged`; returns a speed when it handled the figment, `false` = let melee chase run, `0` while aiming | cft-fun.js `updateMonsters` | L451 |
-| `C.add` | `(kind, mult?)` | add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on and state is `play` | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
+| `C.add` | `(kind, mult?, worth?)` | (worth 0..1 = how much of it pays: smashing and car stunts pass cft-fun `F.worth`; the points and the rank ignore it) add mayhem points `D.CHAOS.POINTS[kind]` (default 10) × chain bonus; no-op unless story is on, state is `play` and it was the player's doing (`F.mine`, `F.active` in cft-fun.js) | internally; cft-camp, cft-wild, cft-aim, cft-stunt | L139 |
 | `C.aura` | `(n, quietly?)` | change aura; positive also bumps counter `aura` | internally | L127 |
 | `C.bank` | `()` | cash in the meter now | chaostest.js | L172 |
+| `C.reset` `C.clearToys` | `()` | rank, shots, splats gone, nothing paid (waking up, blacking out); the toys gone (waking up) | cft-camp `cleanDream`, cft-fun `die` | |
 | `C.mayhem` | `() → {pts, rank, chain, t}` | meter snapshot | cft-debug.js `info`, tests | L173 |
 | `C.fart` | `() → bool` | the B button (2.2 s cooldown) | cft-ui.js (KeyB, 💨 button) | L573 |
 | `C.interaction` | `(p) → {t, fn} \| null` | E prompt: join six-seven, snap a brainrot (< 11 m) or critter (< 4.5 m), hide in a porta-potty | cft-game.js `findInteraction` (after wild + camp) | L1137 |
@@ -62,7 +65,7 @@ All members live on the object `C` returned by `attach`.
 | `C.snap` | `(c)` | photograph a critter/brainrot | `C.interaction` | L796 |
 | `C.dexPics` | `() → {id: dataUrl}` | Dex photos from localStorage | cft-ui.js `VIEWS.dex` | L800 |
 | `C.spawnCritter` / `C.spawnRot` | `(id, x, z)` | spawn one creature | debug panel, tests | L697 / L705 |
-| `C.spawnPinata` `C.spawnBall` `C.spawnHole` `C.spawnCushion` `C.spawnTube` `C.spawnSky` | `(x, z[, yaw])`, `spawnSky(kind, x, y, z)` | place one toy / sky object | debug panel, tests, screenshots | L841-L1019 |
+| `C.spawnPinata` `C.spawnBall` `C.spawnHole` `C.spawnCushion` `C.spawnTube` `C.spawnSky` | `(x, z[, yaw])` (piñata: `, low` = at chest height), `spawnSky(kind, x, y, z)` | place one toy / sky object | debug panel, tests, screenshots | L841-L1019 |
 | `C.pinataHit` | `(q, n)` | damage a piñata | internal | L832 |
 | `C.model` | `(id)` | build a critter/brainrot model | screenshots | L687 |
 | `C.sfx` | `{pew, thump, splash, pop, squeak, boom, whoosh, honk}` | synth sounds | cft-camp.js `sfx`, cft-wild.js `giggleTick` | L103 |
@@ -75,7 +78,7 @@ All members live on the object `C` returned by `attach`.
 
 | Hook | How | Effect | Line |
 |---|---|---|---|
-| `G.hero.event` | wraps the original (calls it first) | kill / parry / dodge / block / combo / smash → mayhem; kill, parry, mission, level → aura; kill / parry → hit-stop | L187-L205 |
+| `G.hero.event` | wraps the original (drops events that aren't the player's doing: `F.earned`, then calls it) | kill / parry / dodge / block / combo / smash → mayhem; kill, parry, mission, level → aura; kill / parry → hit-stop | L187-L205 |
 | `W.onSmash` | wraps previous | decor kinds in `CH_DECOR` bump `smash_<k>`; `potty` → stink bomb; `balloons` → 2 coins; `gnome` 20% → −5 aura line | L207-L217 |
 | `W.flyHook` | **sets** (cft-wild.js later wraps it) | jetpack thrust / glide gravity; cft-world.js `updatePlayer` calls it for gravity (~L4201) | L511 |
 | `W.gravMul` | sets 0.28 during `ohio`, 1 at end | low gravity | L1033, L1114 |
@@ -148,7 +151,8 @@ sky 520 m, hoops 260 m).
 
 `C.add(kind)` (~L139): `pts += round(POINTS[kind] × mult × (1 + min(4, chain × 0.1)))`, `chain++`, timer reset to
 `T.comboT`; a rank up calls `rankUp` (word, sound, confetti, counters, aura for S / SSS). When the timer runs out `bank`
-(~L159): nothing under 60 points; otherwise money `min(500, pts / 25) × (1 + level × 0.05)`, XP `pts / 14` (source
+(~L159): nothing under 60 points; otherwise money `(min(500, fight / 25) + min(D.TUNE.pay.showCash, show / 25)) × (1 + level × 0.05)`, XP `fight / 14 + min(showXp, show / 14)`,
+where `fight` is the fight's share of the points and `show` what smashing and stunts still pay (source
 `'explore'`), aura `pts / 25` (quiet under 900), records `best`/`bestRank`. Blacking out (`F.dying`) wipes the meter and
 costs `AURA.blackout`.
 

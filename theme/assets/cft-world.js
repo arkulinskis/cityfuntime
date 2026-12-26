@@ -278,7 +278,7 @@ function create(opts) {
       if (r > 0.86) { g.fillStyle = '#4f8a3a'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + 17 + k * 7.5, y + 45, 3.2, 0, 6.3); g.fill(); } g.fillStyle = '#b5523b'; g.fillRect(x + 13, y + 46, 38, 2.5); } // window box
       else if (r > 0.6 && r < 0.66) { g.fillStyle = '#3a3f4a'; g.fillRect(x + 9, y + 38, 46, 1.5); for (let k = 0; k <= 46; k += 4.6) g.fillRect(x + 9 + k, y + 38, 1, 9); } // a little railing
       if (r < 0.46) {
-        n.fillStyle = r < 0.05 ? '#9fd0ff' : r < 0.09 ? '#ffa8d0' : hash(i + j * 5) < 0.5 ? '#ffd27a' : '#ffe9b0'; // a TV, a neon, lamps
+        n.fillStyle = r < 0.05 ? '#9fd0ff' : hash(i + j * 5) < 0.5 ? '#ffd27a' : '#ffe9b0'; // a TV, lamps
         n.fillRect(x + 14, y + 12, 36, 34);
         n.fillStyle = 'rgba(0,0,0,.35)'; n.fillRect(x + 31, y + 12, 2, 34); n.fillRect(x + 14, y + 28, 36, 2);
       }
@@ -301,6 +301,7 @@ function create(opts) {
     bush: GFX ? GFX.pbr({ leaf: true, cards: true }) : null,
     hedge: GFX ? GFX.pbr({ leaf: true }) : null,                                                                                   // clipped leaves: the topiary duck
     vc: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),
+    held: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),   // what is in your hands: like vc, never dotted away (seeThrough)
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     bulb: new THREE.MeshBasicMaterial({ color: 0x9a9a8c }),          // street-lamp heads: grey by day, warm at night (setClock)
     pool: new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
@@ -828,7 +829,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   leafify(MAT.crown, { cards: true, near: !LOW, sway: !LOW }); leafify(MAT.crownN, { cards: true, sway: true }); leafify(MAT.bush, { cards: true });
   if (!LOW) { leafify(MAT.trunk, { near: true, sway: true }); leafify(MAT.trunkN, { sway: true }); }
-  const crownLoose = col => leafify(new THREE.MeshLambertMaterial({ color: col, vertexColors: true }), { cards: true });   // one tree on its own (fallen, staged)
+  const crownLoose = col => seeThrough(leafify(new THREE.MeshLambertMaterial({ color: col, vertexColors: true }), { cards: true }), 1.1);   // one tree on its own (fallen, staged)
   // Which tree grows here: wood = mostly spruce, park = a mix, street = broadleaf and linden with the odd birch. Low: maples and spruces.
   function treeKind(x, z, where) {
     const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729);
@@ -1070,9 +1071,60 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return mat;
   }
   CGW.greyify = greyify;
+  if (GFX) GFX.rim(MAT.held);
   if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
   for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b');
+  // ---------------------------------------------------------------- see-through (2026-12-25, "a tree covers him"): what stands
+  // between the camera and you gets a soft hole of fine dots around your body, and nothing is drawn right in front of the lens.
+  // Trees, bushes, street furniture, parked cars, house details and loose pieces of buildings; not the houses themselves.
+  // SEE is shared by all of them and set once a frame (updateCamera): a = where your body is on the picture (-1..1), how far
+  // away, on / off; b = 1 / the hole's half width and half height, from where to where the lens is kept clear (metres).
+  const SEE = { cftSeeA: { value: new THREE.Vector4(0, 0, 0, 0) }, cftSeeB: { value: new THREE.Vector4(1, 1, 0.5, 1.3) }, cftSeeP: { value: new THREE.Vector4(0, 0, 0, 0) } };   // P = your chest in the world, w = whole things may fade
+  const SEE_WHOLE = {
+    // u = from the lens to you on the ground, s = how far along that line the car stands, side = how far beside it; its box is 2.4 x 1 m (half)
+    car: `varying float vWhole; uniform vec4 cftSeeP;
+float cftWhole() {
+	mat4 cm = modelMatrix;
+	#ifdef USE_INSTANCING
+	cm = modelMatrix * instanceMatrix;
+	#endif
+	vec3 o = cm[3].xyz, d = cftSeeP.xyz - cameraPosition; float L = length(d.xz); if (cftSeeP.w < 0.01 || L < 0.6) return 0.0;
+	vec2 u = d.xz / L, q = o.xz - cameraPosition.xz, ax = normalize(cm[2].xz + vec2(1e-5, 0.0)); float al = abs(dot(ax, u)), ac = abs(ax.x * u.y - ax.y * u.x), s = dot(q, u), k = clamp(s / L, 0.0, 1.0);
+	float side = length(q - u * clamp(s, 0.0, L)) - (2.4 * ac + al), up = max(0.0, cameraPosition.y + d.y * k - o.y - 2.0);
+	return (1.0 - smoothstep(0.1, 0.8, max(side, 0.0) + up * 1.5)) * (1.0 - smoothstep(L - 1.3, L - 0.5, s - 2.4 * al - ac)) * cftSeeP.w;
+}
+`,
+    piece: 'varying float vWhole; attribute float cs; float cftWhole() { return cs; }\n',
+  };
+  // deep: metres further back that are cut too, for things that never belong to a figure (a tree's crown reaches round you)
+  // whole (2026-12-25, toxic round 4: "a parked van blocks the fight"): the thing fades all over, not just a hole. 'car' = a parked
+  // car or van whose box lies between the lens and you (worked out per car); 'piece' = as much as its own `cs` says (cft-wreck veil).
+  function seeThrough(mat, deep, whole) {
+    if (!mat || mat.userData.cftSee) return mat;
+    const Z = 'cftSeeA.z' + (deep > 0 ? ' + ' + (+deep).toFixed(2) : '');
+    const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      Object.assign(sh.uniforms, SEE);
+      const e = sh.vertexShader.lastIndexOf('}');
+      sh.vertexShader = 'varying vec3 vSee;\n' + (whole ? SEE_WHOLE[whole] : '') + sh.vertexShader.slice(0, e) + '\tvSee = gl_Position.xyw;\n' + (whole ? '\tvWhole = cftWhole();\n' : '') + '}';
+      sh.fragmentShader = `varying vec3 vSee; uniform vec4 cftSeeA; uniform vec4 cftSeeB;
+` + (whole ? 'varying float vWhole;\n' : '') + sh.fragmentShader.replace('void main() {', `void main() {
+	${whole ? 'if (vWhole > 0.01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vWhole * 0.96) discard;' : ''}
+	if (cftSeeA.w > 0.01 && vSee.z < ${Z}) {
+		vec2 sq = (vSee.xy / max(vSee.z, 0.01) - cftSeeA.xy) * cftSeeB.xy;
+		float sk = max((1.0 - smoothstep(0.5, 1.0, length(sq))) * (1.0 - smoothstep(${Z} - 0.35, ${Z}, vSee.z)), 1.0 - smoothstep(cftSeeB.z, cftSeeB.w, vSee.z)) * cftSeeA.w;
+		if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < sk * 0.94) discard;
+	}`);
+    };
+    mat.customProgramCacheKey = () => key0 + '|cftsee' + (deep || '') + (whole || '');
+    mat.userData.cftSee = true; mat.needsUpdate = true;
+    return mat;
+  }
+  // loose pieces of a knocked-down building (cft-wreck) wear their own copy of the walls and roofs: the standing houses stay solid
+  MAT.wallsLoose = GFX ? greyify(GFX.wallMaterial(), 'r') : MAT.walls; MAT.plainLoose = GFX ? greyify(GFX.roofMaterial(), 'r') : MAT.plain;
+  for (const k of ['trunk', 'crown', 'trunkN', 'crownN', 'bush', 'hedge', 'prop', 'kit', 'tint', 'car', 'wreck', 'decor', 'dglow', 'vc', 'wallsLoose', 'plainLoose']) if (GFX || !/Loose/.test(k)) seeThrough(MAT[k], /^(trunk|crown|bush|hedge)/.test(k) ? 1.1 : 0, k === 'car' ? 'car' : /Loose/.test(k) ? 'piece' : '');
   // the grid's centre: where the save first started (cft-color keeps it in save.color.origin), so moving house never shifts it
   let cgOx = 0, cgOz = 0;
   const cgBlock = (x, z) => [Math.floor((x - cgOx + 1000) / 2000), Math.floor((z - cgOz + 1000) / 2000)];
@@ -1512,9 +1564,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const CHAR_K = 0.77, CAM_DIST = 7.5 * 0.75;
   W.CHAR_K = CHAR_K;
   W.CAR_K = CAR_K;
-  W.MAT = MAT; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
+  W.MAT = MAT; W.seeThrough = seeThrough; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
-  const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0 };
+  const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0, oy: 0, op: 0, wy: 0, wp: 0, vy: 0, vp: 0, lookIn: 0, shoulder: 0, bossK: 0 };   // oy / op: how far the picture is turned / raised to keep you in view (updateCamera), wy / wp where to, vy / vp speed
+  const CLIMB = opts.tune && opts.tune.climb || { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };   // D.TUNE.climb
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -2439,7 +2492,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       for (let q = W.places.length - 1; q >= 0; q--) { const o = W.places[q]; if (o.made && Math.hypot(o.x - x, o.z - z) < 16) { o.gone = true; W.places.splice(q, 1); } }
       W.placeIds.add(id); W.places.push(pl);
       if (W.onPlace) W.onPlace(pl);
-      for (const b of s.buildings) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inRings(b.rings, x, z)) { b.shop = true; break; }  // shop windows (cft-gfx)
+      for (const b of s.buildings) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inRings(b.rings, x, z)) { b.shop = true; (b.shops = b.shops || []).push([pin.x, pin.z, shopWin(pl.kind, i)]); break; }  // shop windows (cft-gfx)
     }
     // Made-up shops in real buildings, so every street has signs and somewhere to go. The game names them
     // (W.makeShop(seed) -> {kind, name}); the same building always gets the same shop.
@@ -2458,11 +2511,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const shop = W.makeShop(seed);
         if (!shop) return;
         const pl = { id, x: b.cx, z: b.cz, kind: shop.kind, name: shop.name, pin, virtual: true, made: true };
-        made.push(pl); W.placeIds.add(id); W.places.push(pl); b.shop = true;
+        made.push(pl); W.placeIds.add(id); W.places.push(pl); b.shop = true; b.shops = [[pin.x, pin.z, shopWin(pl.kind, seed)]];
         if (W.onPlace) W.onPlace(pl);
       });
     }
   }
+  // What is in a shop's window: the display in cft-gfx's SHOP_WIN by kind of place; an unknown kind gets one of the ordinary
+  // shops by its own number, so it is always the same one.
+  const WIN_OF = { clothes: 0, grocery: 1, pet: 1, cafe: 2, bakery: 2, icecream: 2, hearton: 2, tech: 3, jewelry: 4, books: 5, library: 5, flowers: 6, salon: 7, pharmacy: 7, toys: 8, gift: 8, joke: 8, restaurant: 9, fastfood: 9, lounge: 9, hotel: 10,
+    furniture: 10, laundry: 10, hardware: 11, bike: 11, garage: 11, gym: 11, stadium: 11, music: 12, bank: 13, post: 13, clinic: 13, school: 13, museum: 13, community: 13, cinema: 13, landmark: 13, metro: 13, park: 6, fortune: 4 };
+  const WIN_ANY = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 2, 9, 1];
+  const shopWin = (kind, n) => 1 + (WIN_OF[kind] != null ? WIN_OF[kind] : WIN_ANY[Math.floor(hash((n | 0) * 13 + 5) * WIN_ANY.length)]);
   // Is a real place from the map within r of (x, z)? Looks at every loaded sub-tile, registered or not.
   function realNear(x, z, r) {
     for (const s of allSubs) {
@@ -2829,9 +2888,23 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (W.onSmash) W.onSmash(e);
     return car ? 'wreck' : 'smashed';
   };
+  // The street as it was (waking up from the dream, cft-camp.js): everything smashed or wrecked is whole again, marks and loose
+  // bits go. The blocks it happened in are built anew, so call it before a loading screen (G.travel).
+  W.restoreStreet = function () {
+    const hurt = new Set(); for (const list of propBuckets.values()) for (const e of list) if (smashed.has(e.key)) hurt.add(e);
+    for (const s of allSubs) if (s.group && !s.job && [...hurt].some(e => rectDist(s, e.x, e.z) < 1)) dropSub(s);
+    const n = smashed.size;
+    for (const e of hurt) if (e.car && e.car.gone && !e.loose) e.car.gone = false;   // a borrowed car is back at its kerb
+    smashed.clear(); propHp.clear();
+    for (const pc of looseCars) { if (!pc.gone) removeObj(pc.loose); pc.gone = true; smashed.set(pc.prop.key, 'gone'); } looseCars.length = 0;   // cars you left somewhere
+    marks.length = fires.length = geysers.length = 0;
+    for (const d of debrisList) scene.remove(d.m); debrisList.length = 0;
+    for (const f of fallen) scene.remove(f.g); fallen.length = 0;
+    return n;
+  };
   // chunks that fly, tumble, bounce and shrink away
   const debrisList = [], debrisGeo = shared(new THREE.BoxGeometry(1, 1, 1)), debrisMats = new Map();
-  const debrisMat = col => { let m = debrisMats.get(col); if (!m) { m = new THREE.MeshLambertMaterial({ color: col }); debrisMats.set(col, m); } return m; };
+  const debrisMat = col => { let m = debrisMats.get(col); if (!m) { m = seeThrough(new THREE.MeshLambertMaterial({ color: col })); debrisMats.set(col, m); } return m; };
   function debris(x, y, z, kind, n, dir) {
     const cols = DEBRIS_COL[kind] || [0x888888];
     n = LOW ? Math.ceil(n / 2) : n;
@@ -3346,9 +3419,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const gf = b.m <= 0.5 && b.h > 6.2 ? gfc.copy(wc).lerp(shopfront, 0.38) : null;
       const fst = facadeStyle(b, idx, wc);
       // street floor: shop windows where a shop is (or about one building in four on a shopping street), else plain windows
-      walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? 1 : 0];
+      walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? (b.shops ? b.shops[0][2] : shopWin(null, idx * 7 + Math.round(b.cx * 3 + b.cz * 5))) : 0];
       b.fac = { wa: walls.wv, wc: wc.getHex(), rc: 0 };   // what its walls look like (cft-wreck.js)
-      for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf);
+      for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf, b.shops && b.shops.length > 1 ? b.shops : null);
       const kitHere = KITON && b.m <= 0.5, ornate = kitHere && (fst <= 1 || fst === 5) && !b.g && b.h >= 5 && b.h < 30 && hash(idx * 19 + 5) < 0.55;
       let xg = null, x0 = 0;
       if (kitHere) facadeKit(kit, b, idx, fst, top, walls.wv[2], wc, ornate);   // modelled pieces (KIT): no merged chunks
@@ -3854,7 +3927,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     s.group = s.cars = s.extras = s.kit = null;
   }
   // base = the height floors count from (window rows line up with it); gcol = the street floor's colour (or none)
-  function addWalls(geo, p, y0, y1, col, base, gcol) {
+  function addWalls(geo, p, y0, y1, col, base, gcol, shops) {   // shops = several shops in one building: [x, z, window] each, every bay shows its nearest one's
     base = base || 0;
     const n = p.length / 2, ys = gcol ? base + FLOOR_H : y0;
     let u = 0;
@@ -3881,8 +3954,20 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const ym = Math.min(y1, ys + 7), vm = (ym - base) / FLOOR_H / 4, cLo = aoA.copy(col).multiplyScalar(gcol ? 0.86 : 0.7);
       if (gcol) {
         aoC.copy(gcol).multiplyScalar(0.72);
-        geo.vert(x1, y0, z1, nx, 0, nz, aoC, u0, v0); geo.vert(x2, y0, z2, nx, 0, nz, aoC, u1, v0); geo.vert(x2, ys, z2, nx, 0, nz, gcol, u1, vs);
-        geo.vert(x1, y0, z1, nx, 0, nz, aoC, u0, v0); geo.vert(x2, ys, z2, nx, 0, nz, gcol, u1, vs); geo.vert(x1, ys, z1, nx, 0, nz, gcol, u0, vs);
+        const wv = geo.wv, bays = shops && L >= 2.5 ? Math.round((u1 - u0) * 4) : 1;
+        for (let q = 0; q < bays;) {
+          let e = bays;
+          if (shops) {
+            const near = k => { const t = (k + 0.5) / bays; let bd = 1e9, w = 0; for (const s of shops) { const d = Math.hypot(s[0] - x1 - dx * t, s[1] - z1 - dz * t); if (d < bd) { bd = d; w = s[2]; } } return w; }, w = near(q);
+            for (e = q + 1; e < bays && near(e) === w;) e++;
+            geo.wv = [wv[0], wv[1], w];
+          }
+          const a = q / bays, c = e / bays, ax = x1 + dx * a, az = z1 + dz * a, cx = e === bays ? x2 : x1 + dx * c, cz = e === bays ? z2 : z1 + dz * c, ua = u0 + (u1 - u0) * a, uc = e === bays ? u1 : u0 + (u1 - u0) * c;
+          geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
+          geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
+          q = e;
+        }
+        geo.wv = wv;
       }
       geo.vert(x1, ys, z1, nx, 0, nz, cLo, u0, vs); geo.vert(x2, ys, z2, nx, 0, nz, cLo, u1, vs); geo.vert(x2, ym, z2, nx, 0, nz, col, u1, vm);
       geo.vert(x1, ys, z1, nx, 0, nz, cLo, u0, vs); geo.vert(x2, ym, z2, nx, 0, nz, col, u1, vm); geo.vert(x1, ym, z1, nx, 0, nz, col, u0, vm);
@@ -4574,32 +4659,45 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return best;
   }
   // Open ground for someone of radius r at (x, z): no building footprint under them or r around them.
-  const clearAt = (x, z, r) => !heightAt(x, z) && !heightAt(x + r, z) && !heightAt(x - r, z) && !heightAt(x, z + r) && !heightAt(x, z - r);
+  const clearAt = (x, z, r) => !inMetro(x, z, r * 0.6) && !heightAt(x, z) && !heightAt(x + r, z) && !heightAt(x - r, z) && !heightAt(x, z + r) && !heightAt(x, z - r);
   W.clearAt = (x, z, r) => clearAt(x, z, r == null ? 0.5 : r);
   // A fixed place to stand for someone tied to a spot (mission givers, turf bosses; 2026-11-24, the user: "people giving
-  // missions are inside the building ... they need to have a specific place"). On the pavement of the nearest street with
-  // cars, on the side of (x, z), facing the street; slot (an integer) spreads several people 1.6 m apart along the kerb.
+  // missions are inside the building ... they need to have a specific place"). On the pavement of a street with cars,
+  // facing the street; slot (an integer) spreads several people 1.6 m apart along the kerb.
   // Returns {x, z, yaw, onStreet} (yaw = a figure facing the street; figures face their -z), never inside a wall: with no
   // street loaded yet it pushes (x, z) out of any building and onStreet is false (the caller tries again later).
+  // 2026-12-25: the BEST free kerb around, not the first one found. A mapped sidewalk used to count as "road", so on every
+  // street that has one the kerb was refused and people ended up in the alley behind the house (Max 38 m from your door).
+  // Metres from (x, z) decide; the far side of the street, a back alley and every metre of wall in between cost extra.
   W.standSpot = function (x, z, slot) {
-    // every street around, nearest first (2026-12-24, the user: "gets stuck inside the building and is not on the street"):
-    // the nearest one used to be the only one tried, and a full kerb there pushed the giver into a yard or a wall
-    const near1 = nearestWalk(x, z, 60, true) || nearestWalk(x, z, 40), w = near1 || nearestWalk(x, z, 160, true) || nearestWalk(x, z, 160);
-    const tries = w ? [w] : [];
-    if (w) for (let a = 0; a < 8; a++) { const q = nearestWalk(x + Math.cos(a * 0.785) * 30, z + Math.sin(a * 0.785) * 30, 45, true); if (q && tries.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 4)) tries.push(q); }
-    for (const w of tries) {
-      const ux = -Math.sin(w.yaw), uz = -Math.cos(w.yaw), nx = -uz, nz = ux;   // along the street, and across it
-      const sd = (x - w.x) * nx + (z - w.z) * nz < 0 ? -1 : 1, hw = (w.w || 6) / 2;
-      const face = Math.atan2(-sd * nx, -sd * nz) + Math.PI;   // towards the street
-      const s0 = (slot || 0) * 1.6;
-      for (const along of [s0, s0 + 2, s0 - 2, s0 + 4, s0 - 4, s0 + 7, s0 - 7, s0 + 11, s0 - 11])
-        for (const off of [hw + 1.1, hw + 0.7, hw + 1.7]) {
-          const px = w.x + ux * along + nx * off * sd, pz = w.z + uz * along + nz * off * sd;
-          if (clearAt(px, pz, 0.55) && !roadAt(px, pz)) return { x: px, z: pz, yaw: face, onStreet: true };
+    const s0 = (slot || 0) * 1.6;
+    const wallsTo = (px, pz) => { const L = Math.hypot(px - x, pz - z), n = Math.ceil(L); let c = 0; for (let i = 1; i < n; i++) if (heightAt(px + (x - px) * i / n, pz + (z - pz) * i / n)) c++; return c; };
+    const around = (R, carOnly) => {
+      let best = null, bs = 1e9;
+      for (const s of allSubs) {
+        if (!s.reg || rectDist(s, x, z) > R) continue;
+        for (const sg of s.walk) {
+          if (carOnly && !sg.car && sg.t !== 'pedestrian') continue;
+          const dx = sg.x2 - sg.x1, dz = sg.z2 - sg.z1, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+          const t = Math.max(0, Math.min(L, (x - sg.x1) * ux + (z - sg.z1) * uz)), wx = sg.x1 + t * ux, wz = sg.z1 + t * uz, d = Math.hypot(wx - x, wz - z), hw = (sg.w || 6) / 2;
+          if (d > R || d - hw - 2 > bs) continue;
+          const own = (x - wx) * nx + (z - wz) * nz < 0 ? -1 : 1, alley = sg.t === 'service' || sg.t === 'track' ? 14 : sg.car ? 0 : 6;
+          for (const sd of [own, -own]) for (const k of [0, 2, -2, 4, -4, 7, -7, 11, -11]) for (const off of [hw + 1.1, hw + 0.7, hw + 1.7]) {
+            const px = wx + ux * (s0 + k) + nx * off * sd, pz = wz + uz * (s0 + k) + nz * off * sd;
+            let c = Math.hypot(px - x - ux * s0, pz - z - uz * s0) + alley + (sd === own ? 0 : 5);
+            if (c >= bs || !clearAt(px, pz, 0.55) || onStreet(px, pz) || carAt(px, pz, 0.3)) continue;
+            c += wallsTo(px, pz) * 1.5 + (c < bs && W.propNear(px, pz, 0.9) ? 3 : 0);   // not in the middle of a café table
+            if (c < bs) { bs = c; best = { x: px, z: pz, yaw: Math.atan2(-sd * nx, -sd * nz) + Math.PI, onStreet: true }; }
+          }
         }
-    }
+      }
+      return best;
+    };
+    const kerb = around(60, true) || around(40) || around(160, true) || around(160);
+    if (kerb) return kerb;
     // no free kerb at all: the middle of the street (nearestWalk never answers from inside a building), else (nothing loaded
     // yet) pushed out of the wall for now; the caller tries again
+    const w = nearestWalk(x, z, 160, true) || nearestWalk(x, z, 160);
     if (w && clearAt(w.x, w.z, 0.3)) return { x: w.x, z: w.z, yaw: w.yaw, onStreet: true };
     const pos = { x, z };
     collide(pos, 0.6);
@@ -4618,9 +4716,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       player.pos.set(px, surfaceAt(px, pz), pz); player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.grounded = true;
       player.face = player.heading = Math.atan2(fx - px, fz - pz) + Math.PI;
       fig.rotation.y = Math.atan2(px - fx, pz - fz) + Math.PI;   // and they turn to you
+      W.settle();
       return true;
     }
     return false;
+  };
+  // You stand still, right now (2026-12-25, toxic round 4: "mid-roll", "a headless torso", "they look away from each other"):
+  // rolls, swings and the web end, and the figure goes where you are. A scene stops the world, and with it updatePlayer, the
+  // only place that moved the figure: until then it stayed where and how it was, while the camera looked at your new place.
+  W.settle = function () {
+    if (ride.mode === 'drive') return;
+    player.dodge = null; player.climb = null; W.tether = null; player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.pitch = 0; player.grounded = true; player.sliding = false; player.moveYaw = null;
+    avatar.position.copy(player.pos); avatar.rotation.set(0, player.face, 0); avatar.updateMatrixWorld(true);
   };
   // A random point on a street between minD and maxD from (cx, cz); optional filter(x, z).
   function randomWalkSpot(cx, cz, minD, maxD, filter, rnd) {
@@ -5225,7 +5332,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const bal = part(bm, false); bal.castShadow = false; handL.add(bal); g.userData.balloon = bal;
     }
     let shield = null;
-    if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); }
+    if (look.shield) { shield = W.shieldMesh(look.shield.kind, look.shield.col); shield.position.set(-0.31, 1.0, 0.03); shield.rotation.y = Math.PI / 2; body.add(shield); if (shield.userData.umbrella) handL.add(shield.userData.at = new THREE.Object3D()); }   // (the empty one makes the hand slot follow a real model's palm)
     g.userData = Object.assign(g.userData || {}, { body, head, legL, legR, kneeL, kneeR, footL, footR, armL, armR, elbowL, elbowR, handL, handR, lift, liftH: SKATE.H, skGeo, phase: Math.random() * 6, kind: 'person', kid, shield, prop, silly, hair: wild });
     body.scale.x = 1 + ((look.build || 1) - 1) * 0.6;
     g.scale.setScalar((look.h || 1) * CHAR_K);
@@ -5560,7 +5667,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   function wearHair(g, look, parent, fit, k, own, light) {
     const p = HAIR && !opts.plainhair && HAIR.pick(look, own);
     if (!p) return null;
-    const geo = lo => { const o = HAIR.geo(p.style, p.root, p.tip, { mode: p.mode, cover: p.cover, lo }); SHARED.add(o); return o; };
+    const geo = lo => { const o = HAIR.geo(p.style, p.root, p.tip, { mode: p.mode, cover: p.cover, lo, skin: p.skin }); SHARED.add(o); return o; };
     const m = new THREE.Mesh(geo(!!light), MAT.hair);
     m.userData.lod = lo => { lo = lo || !!light; if (m.userData.lo !== lo) { m.userData.lo = lo; m.geometry = geo(lo); } };   // syncModels: the light one further away
     m.scale.set(fit.sx * k, fit.sy * k, fit.sz * k); m.position.set(0, fit.y * k, fit.z * k);
@@ -5591,9 +5698,120 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const y = ny + 0.034; let hw = 0, f = 0, b = 0;
     for (let i = 0; i < pts.length; i += 3) { const q = pts[i + 1] - y; if (q > 0.02) hw = Math.max(hw, Math.abs(pts[i])); if (q > 0.05) { f = Math.min(f, pts[i + 2]); b = Math.max(b, pts[i + 2]); } }
     const c = (x, a, z) => Math.min(z, Math.max(a, x));
-    if (hat) return { y, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
-    return { y, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+    // the face, for a beard: how far the skin is from a line behind the mouth, by angle and height under the nose tip
+    const z0 = nose + 0.085, NA = 15, NY = 9, G = new Float32Array(NA * NY), look = (ia, iy) => G[Math.min(NY - 1, Math.max(0, iy)) * NA + Math.min(NA - 1, Math.max(0, ia))];
+    for (let i = 0; i < pts.length; i += 3) {
+      const q = pts[i + 1] - ny, az = Math.atan2(pts[i], z0 - pts[i + 2]), iy = Math.round((0.035 - q) / 0.015), ia = Math.round((Math.abs(az) / 1.5) * (NA - 1));   // both halves together: faces are even
+      if (iy >= 0 && iy < NY && ia < NA && q < 0.04) G[iy * NA + ia] = Math.max(G[iy * NA + ia], Math.min(0.1, Math.hypot(pts[i], z0 - pts[i + 2])));
+    }
+    for (let pass = 0; pass < 12; pass++) for (let iy = 0; iy < NY; iy++) for (let ia = 0; ia < NA; ia++) if (!G[iy * NA + ia]) { let a = 0, n = 0; for (const [x, w] of [[look(ia - 1, iy), 2], [look(ia + 1, iy), 2], [look(ia, iy - 1), 1], [look(ia, iy + 1), 1]]) if (x) { a += x * w; n += w; } if (n) G[iy * NA + ia] = a / n; }
+    const face = { z0, ny, r: (az, q) => { const a = Math.min(NA - 1.001, Math.abs(az) / 1.5 * (NA - 1)), h = Math.min(NY - 1.001, Math.max(0, (0.035 - q) / 0.015)), i = a | 0, j = h | 0, u = a - i, v = h - j; return (look(i, j) * (1 - u) + look(i + 1, j) * u) * (1 - v) + (look(i, j + 1) * (1 - u) + look(i + 1, j + 1) * u) * v || 0.08; } };
+    if (hat) return { y, nose, face, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
+    return { y, nose, face, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
   }
+  // Your own colours on a townsperson's body (2026-12-25: "my character isn't mine"). A townsperson is one mesh with one picture
+  // (build_crowd.py: skin bottom left, clothes and hair in cells of their own), so you get your own copy of that picture:
+  // every triangle is sorted once per model by the bones it hangs on (skin, shirt, hair; at the hips the colour decides shirt
+  // or trousers), then each part keeps its light and shade and takes the colour you chose. look.me = this is the player.
+  const SKIN_BAKE = 0.57;   // how bright a hand is in those pictures, next to the swatch that looks the same in the game
+  const meTex = new Map();   // 'model|skin|shirt|hair' -> picture; the last few are kept, so the look editor doesn't pile them up
+  function mePaint(src) {   // -> {w, h, px (the original), part: 0 leave, 1 skin, 2 shirt, 3 hair, mean: [, hands, shirt, hair]} or null
+    if (src.paint !== undefined) return src.paint;
+    src.paint = null;
+    let o = null; src.scene.traverse(q => { if (q.isSkinnedMesh && !o) o = q; });
+    const im = o && o.material.map && o.material.map.image, uv = o && o.geometry.attributes.uv;
+    if (!im || !uv) return null;
+    const w = im.width, h = im.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+    let px; try { px = cx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+    const g = o.geometry, J = g.attributes.skinIndex, S = g.attributes.skinWeight, I = g.index, n = uv.count, names = o.skeleton.bones.map(b => /Head|Neck|Lid|Lip/.test(b.name) ? 0 : /Chest|Spine|Arm/.test(b.name) ? 1 : /Hips/.test(b.name) ? 2 : /Hand/.test(b.name) ? 3 : 4);
+    const grp = new Uint8Array(n), sum = [0, 0, 0, 0, 0];
+    for (let i = 0; i < n; i++) { sum.fill(0); for (const [a, b] of [[J.getX(i), S.getX(i)], [J.getY(i), S.getY(i)], [J.getZ(i), S.getZ(i)], [J.getW(i), S.getW(i)]]) sum[names[a]] += b; grp[i] = sum.indexOf(Math.max(...sum)); if (grp[i] === 4 && sum[1] + sum[2] > 0.12 * (sum[0] + sum[1] + sum[2] + sum[3] + sum[4])) grp[i] = 2; }   // a shirt's hem can hang on the leg bones
+    const T = I ? I.count / 3 : n / 3, at = I ? k => I.getX(k) : k => k, cell = i => (uv.getX(i) > 0.5 ? 1 : 0) + (uv.getY(i) > 0.5 ? 2 : 0), heads = [0, 0, 0, 0], legs = [0, 0, 0, 0], hands = [0, 0, 0, 0];   // the picture's four quarters
+    for (let t = 0; t < T; t++) { const a = at(t * 3), c = cell(a); if (grp[a] === 0) heads[c]++; else if (grp[a] === 4) legs[c]++; else if (grp[a] === 3) hands[c]++; }
+    const skinCell = hands.indexOf(Math.max(...hands)), hairTri = [], hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c], raw = new Uint8Array(w * h);   // 1 skin, 2 shirt, 3 hair, 4 trousers, 5 shirt or trousers, 6 a hand (the skin to measure)
+    for (let t = 0; t < T; t++) {
+      const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2), q = cell(a), k = [grp[a], grp[b], grp[c]].sort()[1];
+      const v = q === skinCell ? (k === 3 ? 6 : 1) : hairCell(q) ? 3 : k === 1 ? 2 : k === 2 ? 5 : k === 4 ? 4 : 0;
+      if (!v) continue;
+      if (v === 3) hairTri.push(t);
+      const ax = uv.getX(a) * w, ay = uv.getY(a) * h, bx = uv.getX(b) * w, by = uv.getY(b) * h, dx = uv.getX(c) * w, dy = uv.getY(c) * h, A = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay);
+      if (Math.abs(A) < 1e-6) continue;
+      const pad = 1.5 * Math.max(Math.hypot(bx - ax, by - ay), Math.hypot(dx - ax, dy - ay), Math.hypot(dx - bx, dy - by)) / Math.abs(A);   // a pixel and a half over the edge
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by, dy) - 2)), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by, dy) + 2)); y <= y1; y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, dx) - 2)), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx, dx) + 2)); x <= x1; x++) {
+        const l1 = ((bx - x - 0.5) * (dy - y - 0.5) - (dx - x - 0.5) * (by - y - 0.5)) / A, l2 = ((dx - x - 0.5) * (ay - y - 0.5) - (ax - x - 0.5) * (dy - y - 0.5)) / A, l3 = 1 - l1 - l2;
+        if (l1 < -pad || l2 < -pad || l3 < -pad) continue;
+        if (!raw[y * w + x] || (l1 >= 0 && l2 >= 0 && l3 >= 0)) raw[y * w + x] = v;
+      }
+    }
+    const M = Array.from({ length: 7 }, () => [0, 0, 0, 0]);
+    for (let i = 0; i < raw.length; i++) { const m = M[raw[i]]; if (px[i * 4 + 3] < 90) continue; m[0] += px[i * 4]; m[1] += px[i * 4 + 1]; m[2] += px[i * 4 + 2]; m[3]++; }
+    for (const m of M) for (let c = 0; c < 3; c++) m[c] /= m[3] || 1;
+    const lum3 = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b + 8;
+    const far = (i, m) => { const a = lum3(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]), b = lum3(m[0], m[1], m[2]); let q = 0; for (let c = 0; c < 3; c++) q += (px[i * 4 + c] / a - m[c] / b) ** 2; return Math.sqrt(q) * 110 + Math.abs(a - b) * 0.5; };   // the hue counts most: shade doesn't turn trousers into a shirt
+    const part = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) { const v = raw[i]; part[i] = v === 6 ? 1 : v === 5 ? (far(i, M[2]) < far(i, M[4]) ? 2 : 0) : v === 4 ? 0 : v; }
+    let nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) nn++;
+    const idx = new Uint32Array(nn); nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) idx[nn++] = i;
+    return (src.paint = { w, h, px, part, idx, hairTri, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3]] });
+  }
+  // the hair a townsperson came with, above the brows: gone under the hairdo you picked (its fringe hung out of a "Short"). Once per model.
+  const ME_TRIM = new Set(['m1', 'm12']);   // the others have a painted scalp and tied-back hair: nothing hangs out
+  function meTrim(obj, src, bone, k) {
+    const P = mePaint(src); let o = null; obj.traverse(q => { if (q.isSkinnedMesh && !o) o = q; });
+    if (!P || !o || !o.geometry.index) return;
+    if (!src.trim) {
+      const g = o.geometry, I = g.index, v = new THREE.Vector3(), inv = new THREE.Matrix4(), hi = new Map(), drop = new Set();
+      obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert(); o.skeleton.update();
+      const up = i => { let h = hi.get(i); if (h == null) { o.boneTransform(i, v.fromBufferAttribute(g.attributes.position, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv); hi.set(i, h = v.y / k > src.fit.y + 0.032); } return h; };
+      for (const t of P.hairTri) if (up(I.getX(t * 3)) && up(I.getX(t * 3 + 1)) && up(I.getX(t * 3 + 2))) drop.add(t);
+      const out = []; for (let t = 0; t < I.count / 3; t++) if (!drop.has(t)) out.push(I.getX(t * 3), I.getX(t * 3 + 1), I.getX(t * 3 + 2));
+      const n = src.trim = new THREE.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]);
+      n.morphAttributes = g.morphAttributes; n.morphTargetsRelative = g.morphTargetsRelative; n.setIndex(out); n.boundingSphere = g.boundingSphere; SHARED.add(n);
+    }
+    o.geometry = src.trim;
+  }
+  function meColours(obj, src, id, look) {
+    const P = mePaint(src);
+    if (!P) return;
+    const want = [0, look.skin, look.shirt, look.hair], key = id + want.join('|');
+    let tex = meTex.get(key), map0 = null;
+    obj.traverse(o => { if (o.isSkinnedMesh && !map0) map0 = o.material.map; });
+    if (!tex) {
+      const out = new Uint8Array(P.px), lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], T = want.map(c => c == null ? null : [c >> 16 & 255, c >> 8 & 255, c & 255]), E = modelEntry(id), rgb = c => [c >> 16 & 255, c >> 8 & 255, c & 255], L = P.mean.map(m => m ? Math.max(6, lum(m)) : 1);
+      if (E.tc != null) L[2] = Math.max(12, L[2] * 0.6 + lum(rgb(E.tc)) * 0.4);   // the baked picture is a little darker than the cloth's own colour: keep some of that
+      const skinK = [0, 1, 2].map(c => T[1] ? Math.min(2, Math.max(0.35, SKIN_BAKE * (0.5 * lum(T[1]) / L[1] + 0.5 * T[1][c] / Math.max(12, P.mean[1][c])))) : 1), px = P.px;
+      for (const i of P.idx) {
+        const j = i * 4, v = P.part[i], t = T[v];
+        if (!t) continue;
+        if (v === 1) { for (let c = 0; c < 3; c++) out[j + c] = Math.min(255, px[j + c] * skinK[c]); continue; }   // skin: lips and cheeks keep their own hue
+        const k = px[j + 3] ? Math.min(1.7, Math.max(0.25, (px[j] * 0.299 + px[j + 1] * 0.587 + px[j + 2] * 0.114) / L[v])) : 1, up = Math.max(0, k - 1) * 0.35;   // folds and strands
+        for (let c = 0; c < 3; c++) out[j + c] = Math.min(255, t[c] * k * (1 - up) + 255 * up * 0.4);
+      }
+      tex = new THREE.DataTexture(out, P.w, P.h, THREE.RGBAFormat);
+      Object.assign(tex, { flipY: false, encoding: map0.encoding, anisotropy: map0.anisotropy, wrapS: map0.wrapS, wrapT: map0.wrapT, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+      if (meTex.size > 7) { const [k0, t0] = meTex.entries().next().value; meTex.delete(k0); t0.dispose(); }
+    } else meTex.delete(key);
+    meTex.set(key, tex);
+    obj.traverse(o => { if (o.isSkinnedMesh) { const m = o.material.clone(); m.map = tex; o.material = GFX ? GFX.rim(m) : m; } });
+  }
+  W.meTest = () => { const u = body && body.userData; let m = null; if (u && u.model) u.model.obj.traverse(o => { if (o.isSkinnedMesh) m = o; }); return { id: u && u.modelId, ready: !!(u && u.model), hair: u && u.hair, map: m && m.material.map, paint: u && castSrc[u.modelId] && castSrc[u.modelId].paint }; };   // tests
+  // glasses for a townsperson who came without: two rims, a bridge and the arms, at eye level
+  function meGlasses(fit) {
+    const m = new Merge(), z = fit.nose + 0.012, y = fit.y - 0.004, c = 0x1f2430;
+    for (const s of [-1, 1]) { for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; m.box(0.0175, 0.0055, 0.006, c, s * 0.033 + Math.cos(a) * 0.026, y + Math.sin(a) * 0.022, z, 0, 0, Math.atan2(Math.cos(a) * 0.022, -Math.sin(a) * 0.026)); } m.box(0.004, 0.005, 0.085, c, s * 0.069, y + 0.006, z + 0.046); m.box(0.012, 0.005, 0.005, c, s * 0.063, y + 0.006, z + 0.003); }
+    m.box(0.018, 0.005, 0.005, c, 0, y + 0.004, z);
+    const o = m.mesh(); o.castShadow = false; return o;
+  }
+  // your beard, on whatever face you got (2026-12-25: "I ticked Beard and nothing happened"): shaped to that face (headFit), hair colour
+  function meBeard(fit, own, id) {
+    const c = HAIR.natural(own), key = 'beard|' + id + '|' + c;
+    let g = meBeards.get(key);
+    if (!g) { const up = v => Math.min(255, Math.round(v * 1.25 + 8)); meBeards.set(key, g = HAIR.beard(fit.face.r, fit.face.z0, c, up(c >> 16 & 255) << 16 | up(c >> 8 & 255) << 8 | up(c & 255), LOW)); SHARED.add(g); }
+    const m = new THREE.Mesh(g, MAT.hair); m.position.y = fit.face.ny; m.castShadow = false; m.userData.beard = true;
+    const o = new THREE.Group(); o.add(m); return o;
+  }
+  const meBeards = new Map();
   // the hair the Actor Troop characters come with: the roots of a hairdo match it
   const CAST_HAIR = { ava: 0x1a1412, diego: 0x1c1512, grace: 0xc8c4be, kenji: 0x15110f, lena: 0xd2ab6c, marcus: 0x120f0e, nora: 0x241812, otis: 0xa8a49e, raj: 0x15110f, zoe: 0x241812, vitalijs: 0x34221a };
   function wearModel(g, id, mk, look) {
@@ -5611,6 +5829,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (u.mouth) u.mouth.visible = false;
       const holder = obj.getObjectByName('Body') || obj;
       if (mk) obj.scale.setScalar(mk);   // townspeople: g is scaled by look.h, the model has its own height (W.crowdFor)
+      if (look && look.me && modelEntry(id).crowd) meColours(obj, src, id, look);   // you: the colours you chose
+      else if (look && look.paint != null) meColours(obj, src, id, { shirt: look.paint });   // two people with one body: another shirt
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
       wearSkates(u, src, obj, bones, g);
@@ -5622,7 +5842,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         }
         const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
         if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
-        u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));
+        if (!look || !look.me || me.crowd || look.wild >= 0) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));   // you as one of the characters: their own hair, like the portrait you picked
+        if (u.hair && look && look.me && ME_TRIM.has(id) && !HAIR.pick(look).cover) meTrim(obj, src, bones.Head, u.model.k);
+        if (look && (look.me || look.named && me.crowd) && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && !(look.named && me.fb) && HAIR && meBeard(src.fit, look.named ? me.hc : me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
         const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
@@ -5681,19 +5903,23 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   const skinTone = c => { _c.set(c == null ? 0xe9b98f : c); return 0.299 * _c.r + 0.587 * _c.g + 0.114 * _c.b; };
   const _c2 = new THREE.Color();
   const colGap = (a, b) => { if (a == null || b == null) return 0.3; _c.set(a); _c2.set(b); return Math.hypot(_c.r - _c2.r, _c.g - _c2.g, _c.b - _c2.b) / 1.732; };
+  const ME_BODY = new Set(['w1', 'w10', 'w11', 'm1', 'm12']);   // bodies whose own hair, beard and glasses don't show through what you picked (toxic round 2)
   W.crowdFor = function (look, type, how) {
     const M = W.crowdModels(), ids = Object.keys(M);
     if (!ids.length || LOW || !W.modelsOn() || look.model) return null;
-    const match = !!(how && how.match), grey = look.hair === 0xd9d4cc || look.hair === 0xc8c4be;
-    const kid = W.isKid(look, type), fem = !!(look.dress || look.long), old = type === 'elder' || (match && grey), tone = skinTone(look.skin);
+    const own = how && how.own;   // somebody with a name: the look D.OWN_LOOK gives them
+    if (own && M[own.b]) { W.ownHair(look, own); Object.assign(look, { model: own.b, mk: 1 / (look.h || 1), glasses: !!own.gl, beard: !!own.fb, paint: own.sh }); return own.b; }
+    const match = !!(how && how.match), me = !!look.me, mine = !me && !match && body ? body.userData.modelId : null, grey = look.hair === 0xd9d4cc || look.hair === 0xc8c4be;
+    const kid = W.isKid(look, type), fem = !!(look.dress || (look.long && !(me && look.beard))), old = type === 'elder' || (match && grey), tone = skinTone(look.skin);
     const gap = id => {
       const m = M[id];
       let d = Math.abs(m.tone - tone) + (old ? (m.age >= 60 ? 0 : 0.4) : (m.age >= 60 ? 0.25 : 0));
-      if (match) d += 0.5 * colGap(m.hc, look.hair) + 0.35 * colGap(m.tc, look.shirt) + (look.beard ? (m.fb ? 0 : 0.3) : (m.fb ? 0.12 : 0))
+      if (me) d += (m.age >= 60 ? 0.3 : m.age > 35 ? 0.1 : 0) + (skinTone(m.tc) < 0.25 ? 0.15 : 0) + (m.fb ? 0.5 : 0) + (ME_BODY.has(id) || kid ? 0 : 1) + (look.style === 7 && id === 'm1' ? 0.6 : 0);   // you: a young face that takes your colours well (a black shirt hardly does); hair, shirt and skin are painted (meColours), a beard is grown on (meBeard: a baked one keeps its own colour)
+      else if (match) d += 0.5 * colGap(m.hc, look.hair) + 0.35 * colGap(m.tc, look.shirt) + (look.beard ? (m.fb ? 0 : 0.3) : (m.fb ? 0.12 : 0))
         + (look.glasses ? (m.gl ? 0 : 0.15) : (m.gl ? 0.08 : 0)) + (m.lh != null && !!m.lh !== !!look.long ? 0.12 : 0);
       return d;
     };
-    const best = ids.filter(id => !!M[id].kid === kid && (kid || (M[id].g === 0) === fem))
+    const best = ids.filter(id => id !== mine && !!M[id].kid === kid && (kid || (M[id].g === 0) === fem))
       .map(id => [gap(id), id]).sort((a, b) => a[0] - b[0]).slice(0, match ? 1 : 3);
     if (!best.length) return null;
     const id = best[(look.hs || 0) % best.length][1];
@@ -5701,8 +5927,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     look.mk = kid ? 0.95 / 0.62 : match ? 1 / (look.h || 1) : (0.97 + ((look.hs || 0) % 7) * 0.01) / (look.h || 1);
     return id;
   };
+  W.ownHair = (look, own) => Object.assign(look, { named: true, wild: own.w, dye: own.dye, dyeM: own.dye === -1 ? null : own.m, silly: null, hat: null, beanie: null });
   // W.realPerson(look, type): W.person with the closest realistic townsperson (a copy of look: saves keep the built look)
-  W.realPerson = (look, type) => { const l = Object.assign({}, look); W.crowdFor(l, type, { match: true }); return W.person(l); };
+  // (type 'player': your own look, with your colours; no passer-by gets the same body, see `mine`)
+  W.realPerson = (look, type, own) => { const l = Object.assign({}, look); if (type === 'player') l.me = true; W.crowdFor(l, type, { match: true, own }); return W.person(l); };
   // A silly extra on a realistic model (2026-11-27): a party hat, a traffic cone, antlers, a propeller cap or a flower,
   // parented to the model's Head bone (its rest frame matches the figure's head: +y up, -z forward). top = the crown of
   // the head above the bone, measured once per model. Face and belly extras (moustache, nose glasses, duck ring,
@@ -5808,18 +6036,18 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return false;
   }
   const _twq = new THREE.Quaternion(), _twi = new THREE.Quaternion(), _twe = new THREE.Euler();
-  function syncModels(dt) {
+  function syncModels(dt, only) {   // only = just this figure, wherever it is (W.headShot)
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const cx = camera.position.x, cz = camera.position.z;
-    for (const g of modelPeople) {
+    for (const g of only ? [only] : modelPeople) {
       const u = g.userData, m = u.model;
       if (!g.parent) { if (++m.miss > 240) modelPeople.delete(g); continue; }
       m.miss = 0;
       g.getWorldPosition(_gp);
       const d = Math.hypot(_gp.x - cx, _gp.z - cz);
       _sph.center.set(_gp.x, _gp.y + 0.9, _gp.z);
-      const show = g === body || (d < PERF.modelR && _frus.intersectsSphere(_sph));
+      const show = g === body || !!only || (d < PERF.modelR && _frus.intersectsSphere(_sph));
       if (m.obj.visible !== show) m.obj.visible = show;
       if (!m.lazy) { m.lazy = true; m.obj.updateMatrixWorld = function (f) { if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, f); }; }   // out of sight: 60 bones that nobody needs
       // the built figure under a model is all hidden: its 30 joints need no matrices, unless something visible hangs on it (a prop, a balloon)
@@ -5829,7 +6057,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         m.still = m.bare && (d > 14 || !show);
       }
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
-      const lo = g !== body && d > PERF.modelLoR + (m.lo ? 0 : 2);
+      const lo = g !== body && !only && d > PERF.modelLoR + (m.lo ? 0 : 2);
       if (u.hair) u.hair.userData.lod(lo && d > 5);
       if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
       const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
@@ -6317,6 +6545,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           : new THREE.MeshLambertMaterial(Object.assign({ map, side: orm ? THREE.FrontSide : old.side }, orm ? { emissiveMap: glow } : {}));
         if (orm) { o.material.onBeforeCompile = glowFix; o.material.customProgramCacheKey = () => 'cft-figment-glow'; }
         if (GFX) GFX.rim(o.material);   // sets defines only, so it sits next to glowFix
+        seeThrough(o.material);   // between the camera and you: you see yourself through it (2026-12-25, toxic round 3); its white-flash and tint copies take it along
         texs.push(map, normalMap, orm, glow);
         old.dispose();
       });
@@ -6511,26 +6740,24 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return g;
   };
   // Things to hold (and swing). W.setWeapon(kind | null) puts one in the player's right hand, W.swing() swings it.
+  // Since 2026-12-25 ("my weapon is a cardboard box") most of them are rounded models from cft-strike.js (HELD); the boxes are what is left.
+  const heldGeo = new Map();
+  function heldMesh(kind, col) {   // built once per kind and colour, shared
+    const key = kind + ':' + (col || ''); let g = heldGeo.get(key);
+    if (g === undefined) { const m = new Merge(); g = window.CFTStrike.held(m, kind, LOW, col) ? m.build() : null; heldGeo.set(key, g); }
+    if (!g) return null;
+    const o = new THREE.Mesh(g, MAT.held); o.castShadow = !LOW; return o;
+  }
   W.propMesh = function (kind) {
+    const hm = heldMesh(kind); if (hm) return hm;
     const m = new Merge();
     switch (kind) {
-      case 'baguette': m.box(0.1, 0.1, 0.9, 0xd9a05b, 0, 0, -0.4); for (const z of [-0.2, -0.45, -0.7]) m.box(0.11, 0.02, 0.05, 0xb97a3a, 0, 0.05, z, 0, 0.5); break;
-      case 'chicken': m.box(0.16, 0.2, 0.5, 0xf7d94c, 0, 0, -0.3); m.box(0.12, 0.14, 0.16, 0xf7d94c, 0, 0.1, -0.6); m.box(0.05, 0.1, 0.1, 0xe8453c, 0, 0.2, -0.6); m.box(0.05, 0.04, 0.1, 0xff8a1a, 0, 0.08, -0.72); m.box(0.05, 0.05, 0.22, 0xff8a1a, 0, -0.08, 0); break;
-      case 'pillow': m.box(0.5, 0.2, 0.7, 0xf4f1ea, 0, 0, -0.45); m.box(0.52, 0.06, 0.2, 0x9fc3dd, 0, 0, -0.45); break;
-      case 'noodle': m.add(CYL, 0x35e06a, 0, 0, -0.65, Math.PI / 2, 0, 0, 0.14, 1.5, 0.14); break;
-      case 'fish': m.box(0.08, 0.26, 0.8, 0x8fb6c9, 0, 0, -0.45); m.box(0.06, 0.34, 0.2, 0x6f96a9, 0, 0, -0.02); m.box(0.09, 0.06, 0.06, 0x111111, 0, 0.05, -0.76); break;
-      case 'plunger': m.add(CYL, 0x9a6a3c, 0, 0, -0.45, Math.PI / 2, 0, 0, 0.06, 0.9, 0.06); m.add(CONE, 0xc0392b, 0, 0, -0.95, -Math.PI / 2, 0, 0, 0.34, 0.24, 0.34); break;
-      case 'guitar': m.box(0.36, 0.08, 0.5, 0xe8453c, 0, 0, -0.75); m.box(0.08, 0.05, 0.75, 0x5b4636, 0, 0, -0.22); m.box(0.14, 0.06, 0.16, 0x1f1a3d, 0, 0, 0.18); break;
       case 'blower': m.box(0.24, 0.26, 0.4, 0xf2b134, 0, 0, -0.15); m.add(CYL, 0x33373f, 0, -0.02, -0.7, Math.PI / 2, 0, 0, 0.16, 0.8, 0.16); m.box(0.06, 0.16, 0.2, 0x1f1a3d, 0, 0.2, -0.1); break;
       // bonkers with very different reach (2026-11-19): the shape says how far it goes
-      case 'pan': m.add(CYL, 0x2b2b30, 0, 0, -0.42, 0, 0, 0, 0.3, 0.06, 0.3); m.add(CYL, 0x4a4a52, 0, 0.03, -0.42, 0, 0, 0, 0.26, 0.02, 0.26); m.box(0.06, 0.05, 0.34, 0x1b1b1f, 0, 0, -0.06); break;
-      case 'selfie': m.add(CYL8, 0xc9ced6, 0, 0, -0.9, Math.PI / 2, 0, 0, 0.035, 1.8, 0.035); m.box(0.2, 0.36, 0.03, 0x1f1a3d, 0, 0.12, -1.8); m.box(0.18, 0.32, 0.01, 0x7cc4ff, 0, 0.12, -1.785); m.box(0.07, 0.07, 0.2, 0x1f1a3d, 0, 0, 0); break;
       case 'rake': m.add(CYL8, 0x9a6a3c, 0, 0, -0.85, Math.PI / 2, 0, 0, 0.04, 1.7, 0.04); m.box(0.6, 0.05, 0.06, 0x6f7a86, 0, 0, -1.7); for (let k = 0; k < 7; k++) m.box(0.025, 0.16, 0.025, 0x6f7a86, -0.27 + k * 0.09, -0.08, -1.7); break;
-      case 'yoyo': m.add(CYL, 0xff5c8a, 0, 0, -0.08, 0, 0, Math.PI / 2, 0.24, 0.07, 0.24); m.add(CYL, 0xff5c8a, 0.1, 0, -0.08, 0, 0, Math.PI / 2, 0.24, 0.07, 0.24); m.add(CYL8, 0xffc21f, 0.05, 0, -0.08, 0, 0, Math.PI / 2, 0.08, 0.1, 0.08); break;
       case 'tether': m.add(CYL8, 0xf4f1ea, 0, 0, -0.6, Math.PI / 2, 0, 0, 0.02, 1.2, 0.02); m.add(SPHERE, 0xffc21f, 0, 0, -1.3, 0, 0, 0, 0.26, 0.26, 0.26); m.box(0.53, 0.04, 0.04, 0x1f1a3d, 0, 0, -1.3); break;
       case 'bubble': m.box(0.12, 0.2, 0.34, 0xff5c8a, 0, 0, -0.18); m.add(CYL, 0x9fe3d0, 0, 0.04, -0.46, Math.PI / 2, 0, 0, 0.2, 0.24, 0.2); m.box(0.08, 0.2, 0.1, 0xff5c8a, 0, -0.14, -0.06); break;
       // ranged weapons (2026-11-18)
-      case 'straw': m.add(CYL8, 0xffffff, 0, 0.02, -0.3, Math.PI / 2, 0, 0, 0.05, 0.6, 0.05); for (const z of [-0.1, -0.3, -0.5]) m.add(CYL8, 0xe8453c, 0, 0.02, z, Math.PI / 2, 0, 0, 0.055, 0.06, 0.055); break;
       case 'launcher': m.add(CYL, 0x35e06a, 0, 0.05, -0.35, Math.PI / 2, 0, 0, 0.2, 0.8, 0.2); m.add(SPHERE, 0x38bdf8, 0, 0.05, -0.78, 0, 0, 0, 0.26, 0.26, 0.26); m.box(0.08, 0.22, 0.12, 0x1f1a3d, 0, -0.12, -0.1); m.add(CYL, 0xffc21f, 0, 0.05, -0.05, Math.PI / 2, 0, 0, 0.24, 0.12, 0.24); break;
       case 'cannon': m.add(CYL, 0xe8453c, 0, 0.06, -0.4, Math.PI / 2, 0, 0, 0.3, 1.0, 0.3); m.add(CYL, 0xffc21f, 0, 0.06, -0.9, Math.PI / 2, 0, 0, 0.34, 0.08, 0.34); m.box(0.1, 0.24, 0.14, 0x1f1a3d, 0, -0.14, -0.15); m.add(CYL8, 0x9fc3dd, 0, 0.28, -0.2, 0, 0, 0, 0.16, 0.2, 0.16); break;
       case 'boomer': m.box(0.1, 0.07, 0.45, 0xf7d94c, 0, 0, -0.2, 0, 0.4); m.box(0.1, 0.07, 0.45, 0xf7d94c, 0.12, 0, -0.55, 0, -0.4); m.box(0.06, 0.08, 0.06, 0x6b4f37, 0.2, 0, -0.75); break;
@@ -6559,7 +6786,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.DECOR_KINDS = DECOR_KINDS;
   W.decorMesh = function (kind, tint) {
     const d = DECOR[kind], g = new THREE.Group(); if (!d) return g;
-    if (d.a) { const m = new THREE.Mesh(d.a, new THREE.MeshLambertMaterial({ vertexColors: true, color: tint || (DECOR_TINTS[kind] || [0xffffff])[0] })); m.castShadow = !LOW; g.add(m); }
+    if (d.a) { const m = new THREE.Mesh(d.a, seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true, color: tint || (DECOR_TINTS[kind] || [0xffffff])[0] }))); m.castShadow = !LOW; g.add(m); }
     if (d.b) { const m = new THREE.Mesh(d.b, MAT.vc); m.castShadow = !LOW; g.add(m); }
     if (d.glow) g.add(new THREE.Mesh(d.glow, MAT.glow));
     return g;
@@ -6569,12 +6796,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.decorNear = (k, x, z) => { let best = null, bd = 1e9; for (const s of allSubs) { const l = (s.decor || {})[k] || []; for (let i = 0; i < l.length; i += 5) { const q = Math.hypot(l[i] - x, l[i + 1] - z); if (q < bd) { bd = q; best = [l[i], l[i + 1]]; } } } return best; };   // tests, debug: the nearest decor piece of a kind
   W.decorCount = () => { let n = 0; for (const s of allSubs) if (s.decor) for (const k of DECOR_KINDS) n += (s.decor[k] || []).length / 5; return n; };
   // Off-hand shields (loot slot "hand", 2026-11-17): facing -z, centred on the forearm. col = the rarity colour.
+  // The umbrella is a group: rolled up on your arm, open only while you block with it (umbrellaPose).
   W.shieldMesh = function (kind, col) {
+    if (kind === 'umbrella') {
+      const h = [16, 8, 0].map(b => (col || 0) >> b & 255); if (Math.max(...h) - Math.min(...h) < 40) col = 0x7b52c7;   // a common one is grey: violet, like its picture
+      const g = new THREE.Group(), furled = heldMesh('furled', col), open = heldMesh('open', col);
+      open.visible = false; g.add(furled, open); g.userData = { umbrella: true, furled, open, u0: 0 }; return g;
+    }
     const m = new Merge(), c = col || 0x9aa3ad, dark = 0x33373f;
     switch (kind) {
       case 'pizza': m.box(0.62, 0.62, 0.07, 0xd9b27c, 0, 0, 0); m.box(0.5, 0.5, 0.01, c, 0, 0, -0.04); m.add(SPHERE, 0xe8453c, 0, 0, -0.05, 0, 0, 0, 0.22, 0.22, 0.02); break;
       case 'pan': m.add(CYL, 0x26282e, 0, 0, 0, Math.PI / 2, 0, 0, 0.58, 0.08, 0.58); m.add(CYL, c, 0, 0, -0.045, Math.PI / 2, 0, 0, 0.46, 0.01, 0.46); m.box(0.07, 0.42, 0.05, 0x5b4636, 0, -0.48, 0); break;
-      case 'umbrella': m.add(CONE, c, 0, 0, -0.12, -Math.PI / 2, 0, 0, 0.95, 0.32, 0.95); m.add(CYL, dark, 0, 0, 0.2, Math.PI / 2, 0, 0, 0.03, 0.7, 0.03); break;
       case 'deck': m.box(0.28, 0.86, 0.05, c, 0, 0, 0); m.box(0.26, 0.82, 0.01, 0x1f1a3d, 0, 0, -0.03); for (const y of [-0.28, 0.28]) { m.add(CYL6, 0xf4f1ea, -0.12, y, 0.06, 0, 0, Math.PI / 2, 0.08, 0.05, 0.08); m.add(CYL6, 0xf4f1ea, 0.12, y, 0.06, 0, 0, Math.PI / 2, 0.08, 0.05, 0.08); } break;
       case 'tray': m.box(0.7, 0.48, 0.04, c, 0, 0, 0); m.box(0.72, 0.04, 0.07, shade(c, 0.75), 0, 0.24, -0.02); m.box(0.72, 0.04, 0.07, shade(c, 0.75), 0, -0.24, -0.02); break;
       default: m.add(CYL, 0x9aa3ad, 0, 0, 0, Math.PI / 2, 0, 0, 0.66, 0.06, 0.66); m.add(CYL, c, 0, 0, -0.035, Math.PI / 2, 0, 0, 0.5, 0.01, 0.5); m.add(SPHERE, 0x7c8288, 0, 0, -0.06, 0, 0, 0, 0.16, 0.16, 0.08); // a trash-can lid
@@ -6674,32 +6906,59 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     texCache.set(key, t);
     return t;
   };
+  // Every label in the city obeys one rule (2026-12-25, toxic round 2: "a speech bubble the size of a bus"): never bigger on
+  // screen than D.TUNE.labels says (interface pixels), and see-through when it is right in front of the lens; a danger sign
+  // (o.sign) only shrinks. It happens while the label is drawn and is put back after, so nobody else's scale or opacity is touched.
+  const LB = (opts.tune && opts.tune.labels) || { px: 220, tall: 64, line: 24, wide: 0.42, fade: 3, wrap: 24 };
+  function labelIn(r, s, cam) {
+    const u = this.userData, m = this.matrixWorld.elements, v = cam.matrixWorldInverse.elements, e = cam.projectionMatrix.elements;
+    const deep = Math.max(0.05, -(v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14])), w1 = cssW / W.uiK / 2, h1 = cssH / W.uiK / 2;
+    const w = Math.hypot(m[0], m[1], m[2]) * e[0] / deep * w1, h = Math.hypot(m[4], m[5], m[6]) * e[5] / deep * h1;
+    const k = u.k = Math.min(1, Math.min(LB.px, w1 * 2 * LB.wide) / (w || 1), Math.max(LB.tall, LB.line * (u.lines || 1)) / (h || 1));
+    if (k < 1) for (let i = 0; i < 8; i++) m[i] *= k;
+    u.op = this.material.opacity;
+    if (!u.sign && deep < LB.fade) this.material.opacity = u.op * Math.max(0, deep * 2 / LB.fade - 1);
+  }
+  function labelOut() { const u = this.userData, m = this.matrixWorld.elements; if (u.k < 1) for (let i = 0; i < 8; i++) m[i] /= u.k; this.material.opacity = u.op; }
+  const capLabel = (sp, sign) => { sp.userData.sign = !!sign; sp.onBeforeRender = labelIn; sp.onAfterRender = labelOut; return sp; };
+  // o.wrap = letters per line (speech bubbles); more lines grow upwards from where one line would sit
+  function wrapText(t, n) {
+    if (!n || t.length <= n) return [t];
+    const rows = Math.ceil(t.length / n), want = t.length / rows, out = ['']; let i = 0;
+    for (const w of t.split(' ')) { if (out[i] && out[i].length + w.length * 0.5 > want && i < rows - 1) out[++i] = ''; out[i] += (out[i] ? ' ' : '') + w; }
+    return out;
+  }
   W.label = function (text, o) {
     o = o || {};
-    const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '');
+    const rows = wrapText(String(text), o.wrap), L = rows.length;
+    const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '') + '|' + L + '|' + (o.face ? o.faceKey : '');
     let tex = texCache.get(key);
     if (!tex) {
       const c = document.createElement('canvas'), g = c.getContext('2d'), size = o.size || 40;
       g.font = '700 ' + size + 'px Nunito, system-ui, ' + EMOJI_FONT;
-      const w = Math.min(900, Math.ceil(g.measureText(text).width) + size * 0.9), h = Math.round(size * 1.45);
+      const h = Math.round(size * (0.35 + 1.1 * L)), fw = o.face ? size * 1.42 : 0, w = Math.min(900, Math.ceil(Math.max(...rows.map(q => g.measureText(q).width))) + size * 0.9 + fw);   // face: a head shot (W.headShot) in front of the words
       c.width = w; c.height = h;
       g.fillStyle = o.bg || 'rgba(31,26,61,.86)';
-      g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, h * 0.3); else g.rect(0, 0, w, h); g.fill();
+      g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, size * 0.43); else g.rect(0, 0, w, h); g.fill();
       if (o.border) { g.lineWidth = 4; g.strokeStyle = o.border; g.stroke(); }
       g.font = '700 ' + size + 'px Nunito, system-ui, ' + EMOJI_FONT; g.fillStyle = o.fg || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (o.stroke) { g.lineWidth = size * 0.2; g.lineJoin = 'round'; g.strokeStyle = o.stroke; g.strokeText(text, w / 2, h / 2 + size * 0.05, w - 8); }
-      g.fillText(text, w / 2, h / 2 + size * 0.05, w - 8);
+      if (o.stroke) { g.lineWidth = size * 0.2; g.lineJoin = 'round'; g.strokeStyle = o.stroke; g.strokeText(rows[0], w / 2, h / 2 + size * 0.05, w - 8); }
+      rows.forEach((q, i) => g.fillText(q, (w + fw * 0.8) / 2, h / 2 + size * (0.05 + (i - (L - 1) / 2) * 1.1), w - 8 - fw));
+      if (o.face) { const r = size * 0.59, x = size * 0.81, y = h / 2; g.save(); g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = '#ffc21f'; g.fill(); g.clip(); g.drawImage(o.face, x - r, y - r, r * 2, r * 2); g.restore(); }
       tex = new THREE.CanvasTexture(c);
       tex.userData = { aspect: w / h };
       texCache.set(key, tex);
     }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: o.depthTest !== false, fog: false }));
-    const hgt = o.height || 0.8;
+    const hgt = (o.height || 0.8) * (0.35 + 1.1 * L) / 1.45;
     sp.scale.set(hgt * tex.userData.aspect, hgt, 1);
+    if (L > 1) { sp.userData.lines = L; sp.center.set(0.5, 0.725 / (0.35 + 1.1 * L)); }
     sp.userData.h = hgt;
     if (o.depthTest === false) sp.renderOrder = 20;
-    return sp;
+    return o.free ? sp : capLabel(sp, o.sign);
   };
+  // puts another picture on a label that hangs already (its place, height and state stay as they are)
+  W.relabel = function (sp, text, o) { const n = W.label(text, o); sp.material.map = n.material.map; sp.material.needsUpdate = false; sp.scale.x = sp.scale.y * n.material.map.userData.aspect; n.material.dispose(); };
   // A figment's name plate (2026-11-21, the user: "each enemy has their health bar and name above their head, not in the HUD"):
   // its own little canvas (name + level on a pill coloured by rank, a health bar with a fading "just lost" part, an optional
   // hint line), redrawn only when something changed. plate.set({name, lvl, pct, rank, sub}); rank '', champ, guard, rare,
@@ -6714,7 +6973,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: !big, fog: false }));
     const hgt = o.height || (big ? 2.6 : 0.82);
     sp.scale.set(hgt * c.width / c.height, hgt, 1);
-    sp.userData.h = hgt; sp.renderOrder = big ? 21 : 6;
+    sp.userData.h = hgt; sp.renderOrder = big ? 21 : 6; capLabel(sp, big);
     let key = '', shown = 1, lostT = 0;
     const draw = (s) => {
       const W0 = c.width, H0 = c.height, pad = big ? 10 : 6, fs = big ? 44 : 30;
@@ -6755,17 +7014,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // Speech bubble above an object for a few seconds
   const bubbles = [];
-  W.say = function (obj, text, secs) {
+  // passers-by, drivers and animals keep quiet while a fight is on (W.sayGate: the director, cft-ui.js); answer = you asked
+  W.say = function (obj, text, secs, answer) {
+    if (!answer && W.sayGate && !W.sayGate(obj)) return;
     const old = bubbles.find(b => b.obj === obj);
     if (old) { obj.remove(old.sp); bubbles.splice(bubbles.indexOf(old), 1); }
-    const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d' });
+    const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d', wrap: LB.wrap });
     // above the head of a person at any size (CHAR_K, kids): the bubble keeps its readable size and a 0.7 m gap
     const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
     if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
     else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
     else sp.position.set(0, 2.45, 0);
     obj.add(sp);
-    bubbles.push({ obj, sp, t: secs || 3 });
+    bubbles.push({ obj, sp, t: secs || 3, hush: !answer && !!W.sayGate });
   };
 
   // contact shadows (see above) follow every figure, animal, figment and vehicle built from here on: sized once from the
@@ -6812,7 +7073,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   W.fly = fly; W.cape = CAPE; W.glide = null; W.capeWorn = false;
   function topColour() {
     const id = body && body.userData.modelId, e = id && modelEntry(id);
-    return CAST_TOP[id] != null ? CAST_TOP[id] : e && e.tc != null ? e.tc : capeShirt;
+    return CAST_TOP[id] != null ? CAST_TOP[id] : e && e.crowd ? capeShirt : e && e.tc != null ? e.tc : capeShirt;
   }
   let capeShirt = 0x3b5bdb;
   function flyTick(dt) {
@@ -6835,6 +7096,24 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (fly.col !== c) { fly.col = c; fly.lin = CAPE.lining(c); }
     CAPE.update(dt, body, { k: fly.k, pro, worn: W.capeWorn, col: pro ? 0x2b2350 : c, lin: pro ? 0xffc21f : fly.lin, flare: fly.flare, turn: fly.roll, show: showing,
       speed: Math.hypot(player.vel.x, player.vel.z, fly.k > 0.1 ? player.vy : 0) });
+  }
+  // the umbrella: rolled up it hangs from its crook over the left forearm, a little behind your step; blocking opens it with a
+  // snap in front of you, the shaft in your left fist
+  const _um = new THREE.Vector3();
+  function umbrellaPose(sh, bk) {
+    const d = sh.userData, u = body.userData, up = bk > 0.35;
+    d.open.visible = up; d.furled.visible = !up;
+    body.updateMatrixWorld(true);
+    if (up) {
+      const k = Math.min(1, (bk - 0.35) / 0.5), w = k < 1 ? k * (1.25 - 0.25 * k) : 1;   // it pops
+      d.at.getWorldPosition(_um); sh.parent.worldToLocal(_um);
+      sh.position.copy(_um); sh.position.z -= 0.2; sh.rotation.set(0, 0, 0);   // the fist is on the shaft, just before the crook
+      d.open.scale.set(0.2 + 0.8 * w, 0.2 + 0.8 * w, 1); return;
+    }
+    _um.set(0, d.at.parent.position.y * 0.62, 0); u.elbowL.localToWorld(_um); sh.parent.worldToLocal(_um);   // on the forearm, above the wrist
+    sh.position.copy(_um); sh.position.y += 0.012;
+    const s = Math.max(-0.5, Math.min(0.5, (u.armL.rotation.x + u.elbowL.rotation.x) * 0.22)); d.u0 += (s - d.u0) * 0.15;
+    sh.rotation.set(d.u0 - 0.1, 0.25, -0.1);
   }
   let weaponKind = null, weaponMesh = null;
   function holdWeapon() {
@@ -6997,7 +7276,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
-    player.loop = null; player.drift = null; player.nitroOn = false; player.stuckT = 0;
+    player.loop = null; player.drift = null; player.nitroOn = false; player.stuckT = 0; player.crash = null; mendCar();
     ride = Object.assign({ mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, turn: 1.9, accel: 9 }, spec || {});
     if (player.carAir && ride.mode !== 'drive') { player.vy = Math.min(player.vy, 0); player.pitch = 0; }
     player.carAir = null; player.onRamp = null; player.boostT = 0; player.loop = null; player.drift = null; player.sliding = false; player.moveYaw = null;
@@ -7104,17 +7383,52 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (tier > 0) { player.boostT = Math.max(player.boostT || 0, tier * 0.5); player.speed = Math.min(ride.run * STUNT.boostMul, player.speed + 2 + tier * 2); player.nitro = Math.min(1, player.nitro + tier * 0.12); }
     if (W.onDrift) W.onDrift(tier, dr.t);
   }
+  const STILL = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // a cartoon dent in the nose of the car you drive: its own copy of the shape, pushed in where it hit (a crash into a wall). Parking it mends it
+  function dentCar(k) {
+    const kind = ride.kind; if (!rideMesh || !(kind === 'car' || kind === 'suv' || kind === 'sports')) return;
+    const u = rideMesh.userData, deep = Math.min(DRIVE.dent * k, DRIVE.dentMax - (u.dented || 0)); if (deep < 0.03) return;
+    u.dented = (u.dented || 0) + deep;
+    const root = u.car ? u.car.ch : rideMesh, at = (Math.random() - 0.5) * 0.9, v = new THREE.Vector3(), list = [];
+    rideMesh.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(); let nose = 1e9;
+    root.traverse(q => { if (!q.isMesh || !q.geometry || !q.geometry.attributes.position || q.material.transparent) return; const m = inv.clone().multiply(q.matrixWorld); list.push([q, m]); q.geometry.computeBoundingBox(); const b = q.geometry.boundingBox.clone().applyMatrix4(m); nose = Math.min(nose, b.min.z); });
+    for (const [q, m] of list) {
+      if (!q.userData.dent) { q.geometry = q.geometry.clone(); q.userData.dent = true; }   // the shape is shared with every car in town
+      const g = q.geometry, a = g.attributes.position, back = m.clone().invert();
+      for (let i = 0; i < a.count; i++) {
+        v.fromBufferAttribute(a, i).applyMatrix4(m); const f = 1 - (v.z - nose) / 1.15; if (f <= 0) continue;
+        const w = Math.exp(-(v.x - at) * (v.x - at) * 2.2), s = f * f * (3 - 2 * f);
+        v.z += deep * s * (0.45 + 0.75 * w); v.y += deep * 0.28 * Math.sin(f * 3.1) * w;   // in, and the bonnet buckles up
+        v.applyMatrix4(back); a.setXYZ(i, v.x, v.y, v.z);
+      }
+      a.needsUpdate = true; g.computeBoundingSphere();
+    }
+  }
+  const mendCar = () => { if (rideMesh && rideMesh.userData.dented) rideMesh.traverse(q => { if (q.userData.dent) q.geometry.dispose(); }); };
+  // Nose-on into a wall at speed (D.TUNE.drive.crash*): it bounces back, the gas does nothing for a moment while it turns towards the
+  // road, and it drives on. Freeze, sparks, sound: W.onCarCrash (cft-stunt.js)
+  function carCrash(v, nx, nz) {
+    const k = Math.min(1, v / 32), q = nearestWalk(player.pos.x, player.pos.z, 25, true);
+    let d = q ? angDiff(q.yaw, player.heading) : 0; if (Math.abs(d) > Math.PI / 2) d = angDiff(q.yaw + Math.PI, player.heading);
+    player.crash = { t: DRIVE.crashSecs, turn: d * DRIVE.crashTurn };
+    player.speed = -Math.min(DRIVE.crashBack, v * 0.32); player.boostT = 0; player.nitroOn = false; player.sliding = false; player.moveYaw = player.heading;
+    if (!STILL) cam.shake = Math.max(cam.shake, DRIVE.crashShake * (0.6 + 0.4 * k));
+    dentCar(0.5 + 0.5 * k);
+    if (W.onCarCrash) W.onCarCrash(v, player.pos.x - nx * 1.1, player.pos.y, player.pos.z - nz * 1.1, nx, nz, k);
+  }
   // Against a wall (px, pz = how far it pushed you out): a scrape slides you along it and keeps your speed, only a nose-on hit stops you.
   function carWall(px, pz, dt) {
     const l = Math.hypot(px, pz); if (l < 1e-5) return;
     const nx = px / l, nz = pz / l, vn = player.vel.x * nx + player.vel.z * nz; if (vn >= 0) return;
     const v = Math.abs(player.speed), sg = player.speed < 0 ? -1 : 1, tx = player.vel.x - nx * vn, tz = player.vel.z - nz * vn, tl = Math.hypot(tx, tz);
-    if (v > 6 && -vn > 5 && W.onCarWall) W.onCarWall(-vn, player.pos.x - nx * 1.2, player.pos.z - nz * 1.2);   // walls crack (cft-wreck.js)
-    if (v > 4 && -vn > 3) { W.lastHit = performance.now(); cam.shake = Math.max(cam.shake, Math.min(0.4, -vn * 0.018)); }
+    let through = false;
+    if (v > 6 && -vn > 5 && W.onCarWall) through = W.onCarWall(-vn, player.pos.x - nx * 1.2, player.pos.z - nz * 1.2) === 'down';   // walls crack (cft-wreck.js)
+    if (v > 4 && -vn > 3) { W.lastHit = performance.now(); if (!STILL) cam.shake = Math.max(cam.shake, Math.min(0.4, -vn * 0.018)); }
     if (-vn > v * 0.82) { // nose-on
       if (player.drift) endDrift(0);
       const q = sg > 0 ? nearestWalk(player.pos.x, player.pos.z, 14, true) : null; let d = q ? angDiff(q.yaw, player.heading) : 9;
       if (Math.abs(d) > Math.PI / 2) d = q ? angDiff(q.yaw + Math.PI, player.heading) : 9;
+      if (sg > 0 && v >= DRIVE.crashV && !player.carAir && !through && !(q && Math.abs(d) < 0.4)) return carCrash(v, nx, nz);   // (along the street into a notch: the nudge below)
       if (q && Math.abs(d) < 1.15) { // a notch or a corner while driving along a street: it nudges you back round towards the road
         player.heading += d * 0.55; player.moveYaw = player.heading; player.sliding = false; player.speed = v * 0.6;
         player.pos.x += nx * 0.15; player.pos.z += nz * 0.15;
@@ -7149,7 +7463,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function updatePlayer(dt) {
     const ctl = W.controls.enabled;
-    const fwdIn = ctl ? input.f - input.b + input.jy : 0, sideIn = ctl ? input.r - input.l + input.jx : 0;
+    const cr = player.crash;   // the moment after a crash: no gas, the nose comes round to the road
+    if (cr) { cr.t -= dt; const s = Math.min(1, dt / DRIVE.crashSecs); player.heading += cr.turn * s; if (cr.t <= 0 || ride.mode !== 'drive') player.crash = null; }
+    const fwdIn = !ctl || cr ? 0 : input.f - input.b + input.jy, sideIn = ctl ? input.r - input.l + input.jx : 0;
     const sx = player.pos.x, sz = player.pos.z;
     if (ride.mode === 'drive') {
       // car stunts (2026-11-19, cft-stunt.js): W.ramps launch you, Shift + Space hops, and in the air W/S flip, A/D spin,
@@ -7190,7 +7506,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         player.steer = st + Math.max(-rate2 * dt, Math.min(rate2 * dt, want - st));
         let dr = player.drift;
         if (!dr && spaceHeld && Math.abs(want) > 0.3 && player.speed > DRIVE.driftFrom) dr = player.drift = { dir: Math.sign(want), t: 0, ch: 0, tier: 0 };
-        if (dr && (!spaceHeld || player.speed < 5)) { endDrift(spaceHeld ? 0 : dr.tier); dr = null; }
+        if (dr && (!spaceHeld || player.speed < 5)) { endDrift(spaceHeld || player.speed < 5 ? 0 : dr.tier); dr = null; }   // stopped by something: that was no drift
         if (dr) {
           const into = player.steer * dr.dir;   // 1 = steering into the corner, -1 = out of it
           dr.t += dt; dr.ch += dt * (0.75 + 0.5 * Math.max(0, into));
@@ -7215,7 +7531,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           if (Math.abs(want) < 0.15 && player.speed > 5) player.heading += driveAssist(dt);
         }
         // stuck with the gas down (nose in a corner, behind a bench): lifted back onto the street, pointing along it
-        player.stuckT = fwdIn > 0.5 && Math.min(av, player.went == null ? av : player.went) < 1.3 ? (player.stuckT || 0) + dt : 0;
+        const at = player.stuckAt;   // measured over the ground: in a corner it shivers between 0 and 3 m/s without getting anywhere
+        if (fwdIn > 0.5 && av < 5 && at && Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 1.5) player.stuckT = (player.stuckT || 0) + dt;
+        else { player.stuckT = 0; player.stuckAt = { x: player.pos.x, z: player.pos.z }; }
         if (player.stuckT > 1.3) {
           player.stuckT = -3; const q = nearestWalk(player.pos.x, player.pos.z, 40, true);
           if (q) { const yw = Math.abs(angDiff(q.yaw, player.heading)) < Math.PI / 2 ? q.yaw : q.yaw + Math.PI; W.teleport(q.x, q.z, yw); player.moveYaw = null; player.sliding = false; W.burst(q.x, player.pos.y + 0.5, q.z, '✨', 6, { spread: 2.5, size: 0.5 }); }
@@ -7273,6 +7591,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (dt > 0) player.went = Math.hypot(player.pos.x - fx0, player.pos.z - fz0) / dt;   // what it really covered, whatever the speed says
       player.face = player.heading;
       if (rideMesh && dt > 0) {
+        const c = player.crash, p = c ? 1 - c.t / DRIVE.crashSecs : 1; rideMesh.scale.z = rideMesh.scale.x * (c && !STILL ? 1 - 0.26 * Math.exp(-5 * p) * Math.cos(13 * p) : 1);   // squashed like a tin, and back
         const acc = (player.speed - (player.lastSpeed || 0)) / dt; player.lastSpeed = player.speed;
         W.rollCar(rideMesh, dt, player.speed, -(player.steer || 0) * 0.5, -(player.yawRate || 0) * player.speed, player.carAir ? 0 : acc);
         if (AIR && !player.carAir) wheelDust(player.pos.x, player.pos.y, player.pos.z, player.heading, player.speed, dt, rideMesh.userData.car, player.drifting ? 4 : 1);
@@ -7298,7 +7617,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       player.vel.x += (tx - player.vel.x) * k; player.vel.z += (tz - player.vel.z) * k;
       // climbing (2026-11-18, Breath of the Wild-style): hold forward against a building and you go up it, paying stamina
       // (W.stam, set by cft-wild.js). The wall normal comes from collide's push-back each frame.
-      const cl = player.climb;
+      const cl = player.climb, TC = CLIMB;
+      if (player.noClimb > 0) player.noClimb -= dt;   // in a fight you bump into walls, you don't climb them (cft-fun F.hurt sets it too)
+      if (W.blocking || player.dodge || W.aiming || (W.swinging && W.swinging())) { player.noClimb = Math.max(player.noClimb || 0, TC.fightWait); player.climbPush = 0; }
       if (cl) { const tgx = -cl.nz, tgz = cl.nx, sd = ctl ? sideIn : 0; player.vel.x = -cl.nx * 2.5 + tgx * sd * 1.5; player.vel.z = -cl.nz * 2.5 + tgz * sd * 1.5; }
       // the web (2026-11-19, cft-aim.js sets W.tether = {x, y, z, v0, acc, max, life}): it reels you in toward where it stuck.
       // Jump lets go with a hop; reaching the wall = grab it (climb) or pull up onto the roof.
@@ -7320,7 +7641,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (player.dodge) { // the dodge owns your speed until it ends (or a wall, the web or a climb takes over)
         const g = player.dodge; g.t += dt;
         if (cl || teth || !ctl || g.t >= g.T || (!g.roll && player.grounded && g.t > 0.12)) { player.dodge = null; player.dodgeCd = 0.1; }
-        else { const v = g.roll ? 16 - 9 * (g.t / g.T) : 11.5; player.vel.x = g.x * v; player.vel.z = g.z * v; }
+        else { const v = (g.roll ? 16 - 9 * (g.t / g.T) : 11.5) * (g.far || 1); player.vel.x = g.x * v; player.vel.z = g.z * v; }
       }
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       const preX = player.pos.x, preZ = player.pos.z;
@@ -7345,20 +7666,25 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (rf != null && rf - player.pos.y < 2.4 && rf - player.pos.y > -1) { // the web stuck near the top: up and over
           player.pos.x -= nx * 0.8; player.pos.z -= nz * 0.8; player.pos.y = rf + 0.05; player.vy = 2.5; player.jumps = 1; how = 'roof';
         } else if ((nx || nz) && (!stam || stam.can('climb'))) { // stick to the wall, ready to climb
-          player.climb = { nx, nz, t: 0, lost: 0 }; player.vy = 0; player.vel.set(0, 0, 0); how = 'wall';
+          player.climb = { nx, nz, t: 0, lost: 0, idle: -TC.webHold }; player.vy = 0; player.vel.set(0, 0, 0); how = 'wall';
         } else { player.vy = Math.max(player.vy * 0.3, 3); player.vel.x *= 0.4; player.vel.z *= 0.4; }
         if (W.onTetherEnd) W.onTetherEnd(how);
       }
       if (cl) {
         cl.t += dt;
         if (wallHit && wnl > 1e-4) { cl.nx = wnx; cl.nz = wnz; cl.lost = 0; } else cl.lost += dt;
+        // hands off (toxic round 2, "the walls are made of glue"): every key up for TC.letGo = near the ground you step off,
+        // higher up you slide down; any key held (Shift is enough) keeps you on the wall
+        const holds = input.f || input.b || input.l || input.r || input.sprint || input.hold || Math.hypot(input.jx, input.jy) > 0.15;
+        cl.idle = holds ? 0 : (cl.idle || 0) + dt;
+        const slides = cl.idle > TC.letGo, stepOff = slides && player.pos.y - standAt(player.pos.x, player.pos.z) < TC.dropH;
         const rf = edgeAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
         const up = ctl ? fwdIn : 0;
         if (rf != null && rf - player.pos.y < 1.1 && up > 0) { // over the top
           player.pos.x -= cl.nx * 0.75; player.pos.z -= cl.nz * 0.75; player.pos.y = rf + 0.05; player.vy = 2; player.jumps = 1; player.climb = null;
           if (W.onMantle) W.onMantle();
-        } else if (cl.lost > 0.25 || !ctl || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
-          player.climb = null; if (stam && !stam.can('hang') && W.onTired) W.onTired();
+        } else if (cl.lost > 0.25 || !ctl || stepOff || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
+          player.climb = null; if (stepOff) player.noClimb = 0.5; if (stam && !stam.can('hang') && W.onTired) W.onTired();
         } else if (input.jump && input.sprint && (!stam || stam.use('climbjump'))) { // Shift + Space: a burst up the wall
           player.vy = 7.6; input.jump = false; if (W.onClimbJump) W.onClimbJump();
         } else if (input.jump) { // Space: jump off the building (2026-11-19, the user: "space bar jumps off the building if
@@ -7369,16 +7695,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           W.burst(player.pos.x, player.pos.y + 0.8, player.pos.z, '💨', 4, { up: 0.5, spread: 1.4, size: 0.5, life: 0.5 });
           if (W.onWallJump) W.onWallJump();
         } else {
-          if (player.vy > 1.6 || player.vy < -1.6 || !input.jump) player.vy += ((up > 0.2 ? 1.6 : up < -0.2 ? -2.4 : 0) - player.vy) * Math.min(1, dt * 10);
-          if (stam) stam.use(up > 0.2 || Math.abs(sideIn) > 0.2 ? 'climb' : 'hang', dt);
+          if (player.vy > 1.6 || player.vy < -1.6 || !input.jump) player.vy += ((up > 0.2 ? 1.6 : up < -0.2 ? -2.4 : slides ? -TC.slide : 0) - player.vy) * Math.min(1, dt * 10);
+          if (stam && !slides) stam.use(up > 0.2 || Math.abs(sideIn) > 0.2 ? 'climb' : 'hang', dt);
           player.face = Math.atan2(cl.nx, cl.nz);
         }
         input.jump = false;
-      } else if (wallHit && wnl > 1e-4 && ctl && into > 0.55 && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !W.blocking && !(player.noGrab > 0)) {
-        // grab the wall: straight away in the air, after a short push from the ground (so brushing a wall doesn't stick)
-        player.climbPush = player.grounded ? (player.climbPush || 0) + dt : 1;
+      } else if (wallHit && wnl > 1e-4 && ctl && into > TC.straight && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !(player.noClimb > 0) && !(player.noGrab > 0)) {
+        // grab the wall: straight away when you jump into it, from the ground only after pushing straight at it for a moment
+        // (sliding along it at an angle, or bumping into it in a fight, never sticks)
+        player.climbPush = !player.grounded && player.fell > 0.08 ? 9 : (player.climbPush || 0) + dt;
         const rf0 = edgeAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
-        if (player.climbPush > 0.22 && !(rf0 != null && rf0 - player.pos.y < 1.7 && !player.grounded)) {
+        if (player.climbPush > TC.push && !(rf0 != null && rf0 - player.pos.y < 1.7 && !player.grounded)) {
           player.climb = { nx: wnx, nz: wnz, t: 0, lost: 0 }; player.vy = 0; player.grounded = false; player.pos.y += 0.05; player.climbPush = 0;
           if (W.onClimb) W.onClimb();
         }
@@ -7438,6 +7765,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       const plat = W.standOn ? W.standOn(player.pos.x, player.pos.z, player.pos.y) : null, onPlat = plat != null && player.pos.y > plat - 0.6;   // something of cft-wacky.js to stand on (its top, world y)
       if (onPlat) gy = Math.max(gy, plat);
+      // nobody bounces for ever (2026-12-25): a fourth in a row with your hands off the keys and you hop off to the side
+      const hopOff = (x, z) => {
+        const i = input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.jump || i.hold) { player.idleB = 0; return; }
+        if ((player.idleB = (player.idleB || 0) + 1) < 4) return;
+        const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz) || 1; player.vy = 7; player.vel.x = (dx / d || 1) * 6; player.vel.z = dz / d * 6; player.idleB = 0;
+      };
       // bouncy (campaign update): falling onto a figment's head stomps it, onto a bench / bin / hydrant / gnome... bounces you
       // higher with every bounce in a row; a hard landing on a roof bounces too. The ground stays solid.
       if (player.vy < -2 && !player.grounded) {
@@ -7447,7 +7780,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const e = W.propNear(player.pos.x, player.pos.z, 0.75);
           if (e && e.k !== 'tree' && e.k !== 'lamp') {
             player.chain = (player.chain || 0) + 1;
-            player.vy = Math.max(11.5, -player.vy * 0.8) * Math.min(1.6, 1 + 0.12 * player.chain); player.jumps = 1;
+            player.vy = Math.min(26, Math.max(11.5, -player.vy * 0.8) * Math.min(1.6, 1 + 0.12 * player.chain)); player.jumps = 1; hopOff(e.x, e.z);
             W.burst(player.pos.x, player.pos.y, player.pos.z, '⭐', 4, { spread: 2, size: 0.4 });
             if (W.onPropBounce) W.onPropBounce(e, player.chain);
           }
@@ -7462,7 +7795,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3);
       if (pc) {
         if (player.vy < -1 && player.pos.y - gy < 1.7 && player.pos.y - gy > 0.8) {
-          player.vy = 12.5; player.jumps = 1; player.grounded = false;
+          player.vy = 12.5; player.jumps = 1; player.grounded = false; hopOff(pc.x, pc.z);
           W.burst(player.pos.x, gy + 1.5, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
           if (W.onBounce) W.onBounce(pc);
         } else if (player.pos.y - gy < 0.8) {
@@ -7478,8 +7811,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         if (player.vy < -1 && up < 0.12 && up > player.vy * dt - 0.5) {
           const fall = -player.vy;
           player.chain = (player.chain || 0) + 1; player.pos.y = tc.top + 0.02;
-          player.vy = Math.max(12.5, fall * 0.75) * Math.min(1.5, 1 + 0.1 * (player.chain - 1)); player.jumps = 1; player.grounded = false; player.fell = 0;
-          player.vel.x += tc.ux * c.speed * 0.6; player.vel.z += tc.uz * c.speed * 0.6;
+          player.vy = Math.min(26, Math.max(12.5, fall * 0.75) * Math.min(1.5, 1 + 0.1 * (player.chain - 1))); player.jumps = 1; player.grounded = false; player.fell = 0;
+          player.vel.x += tc.ux * c.speed * 0.6; player.vel.z += tc.uz * c.speed * 0.6; hopOff(player.pos.x + tc.uz * tc.across, player.pos.z - tc.ux * tc.across);
           W.rockTraffic(c, { down: 1.4 + fall * 0.08, pitch: -tc.along / tc.hl * 1.5, roll: -tc.across / tc.hw * 1.8 });
           W.burst(player.pos.x, tc.top + 0.1, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
           if (W.onTraffic) W.onTraffic(c, 'bounce', player.chain);
@@ -7593,6 +7926,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (sh) { // carried on the forearm, raised in front when guarding
         sh.position.set(-0.43 + 0.36 * bk, 1.02 + 0.22 * bk, 0.03 - 0.5 * bk);
         sh.rotation.set(0, Math.PI / 2 * (1 - bk), 0);
+        if (sh.userData.umbrella) umbrellaPose(sh, bk);
       }
     }
     avatar.position.copy(player.pos);
@@ -7781,10 +8115,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (yaw != null) { player.face = player.heading = yaw; cam.yaw = yaw; }
     trail.length = 0;
     for (const f of followers) f.obj.position.set(x + 1, standAt(x + 1, z + 1), z + 1);
-    cam.cur = cam.dist;
+    cam.cur = cam.dist; cam.oy = cam.op = cam.wy = cam.wp = cam.vy = cam.vp = 0;
   };
 
-  const aimDirV = new THREE.Vector3();
+  const aimDirV = new THREE.Vector3(), _see = new THREE.Vector3();
   // Along a ray (the sight): the first building or ground it meets within maxD. {x, y, z, d, kind: 'wall' | 'ground'} or null.
   // Steps 0.5 m, then halves the last step, so the point sits on the wall (good enough for a web to stick to).
   // ---------------------------------------------------------------- knocking buildings down (2026-12-18, the house gun: cft-house.js)
@@ -7860,8 +8194,59 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     return null;
   };
+  // ---- finding room for the camera (2026-12-25, "I stand near a wall and my guy stops existing"). The line from your head to
+  // the camera is walked in steps against houses and hills (camRoom); when it is short, a few directions a little to the side
+  // and higher up are tried (camSearch) and the camera eases round to the best one: cam.oy / cam.op, added to cam.yaw / cam.pitch
+  // for the picture only. cam.yaw stays what your keys and shots follow. Knobs: D.TUNE.camera.
+  const CAMV = Object.assign({ side: 0.32, step: 0.4, gap: 0.08, enough: 3.4, keep: 0.1, swing: 1.1, lift: 0.95, ease: 0.2, pull: 12, back: 3, near: 1.45, boss: 0.45, bossUp: 0.3 }, (opts.tune && opts.tune.camera) || {});
+  const camTry = [];
+  for (const po of [0, 0.35, 0.65, 1]) for (const yo of [0, 0.35, -0.35, 0.7, -0.7, 1, -1]) camTry.push([yo, po]);
+  let camPieces = 0;   // loose pieces close to you (cft-wreck `lens`): they are see-through, so they only count for choosing a side
+  function camRoom(T, yaw, pitch, dist, loose) {   // metres free from T (your head) towards the camera, at most dist
+    const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp, sx = Math.cos(yaw) * CAMV.side, sz = -Math.sin(yaw) * CAMV.side, st = Math.max(CAMV.step, dist / 26);
+    const hit = t => {
+      const x = T.x + dx * t, y = T.y + dy * t, z = T.z + dz * t;
+      if (groundAt(x, z) > y - 0.42) return true;
+      let r = roofAt(x, z); if (r != null && r > y - 0.35) return true;
+      const n = Math.max(0, t - 0.3), nx = T.x + dx * n, nz = T.z + dz * n, ny = T.y + dy * n - 0.35;   // left and right edge of the lens, 0.3 m in front of it (camera.near)
+      r = roofAt(nx + sx, nz + sz); if (r != null && r > ny) return true;
+      r = roofAt(nx - sx, nz - sz); if (r != null && r > ny) return true;
+      if (loose && camPieces) for (const q of W.plats) if (q.inLens && q.inLens(x, y, z)) return true;
+      return false;
+    };
+    let p = 0;
+    for (let t = Math.min(0.3, dist); ; t = Math.min(dist, t + st)) {
+      if (hit(t)) { let a = p, b = t; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (hit(m)) b = m; else a = m; } return Math.max(0, a - CAMV.gap); }
+      if (t >= dist) return dist;
+      p = t;
+    }
+  }
+  function camSearch(T, pitch, dist, free0) {
+    const enough = Math.min(dist, CAMV.enough);
+    let best = null, bs = -9;
+    for (const [y, p] of camTry) {
+      const yo = y * CAMV.swing, po = Math.max(0, Math.min(p * CAMV.lift, 1.22 - pitch));
+      if (p && po < (p - 0.3) * CAMV.lift) continue;   // already looking down that steeply
+      const f = !y && !p ? free0 : camRoom(T, cam.yaw + yo, pitch + po, dist, true);
+      const n = 1 - Math.min(1, f / enough), s = 1 - n * n + 0.12 * f / dist - 0.2 * Math.abs(y) - 0.2 * p + (Math.abs(yo - cam.wy) < 0.01 && Math.abs(po - cam.wp) < 0.12 ? CAMV.keep : 0) - (yo * cam.oy < -0.02 ? 0.12 : 0);
+      if (s > bs) { bs = s; best = [yo, po]; }
+    }
+    cam.wy = best[0]; cam.wp = best[1];
+  }
+  const camEase = (x, v, to, dt) => { const w = 2 / CAMV.ease, e = Math.exp(-w * dt), d = x - to, k = (v + w * d) * dt; return [to + (d + k) * e, (v - w * k) * e]; };   // a spring that never overshoots
+  function overCars(q) {   // metres to lift the lens so that it looks over a parked car it would stand in; grows over the last 0.9 m, so it glides
+    const list = carBuckets.get(bkey(q.x, q.z)); let up = 0; if (!list) return 0;
+    for (const c of list) {
+      if (c.gone) continue;
+      const dx = q.x - c.x, dz = q.z - c.z, out = Math.max(Math.abs(dx * c.ux + dz * c.uz) - (c.van ? 2.5 : 2.3), Math.abs(-dx * c.uz + dz * c.ux) - 1.05, 0); if (out > 0.9) continue;
+      const g = groundAt(c.x, c.z), top = c.van ? 2.45 : 1.85, k = 1 - out / 0.9;
+      if (q.y > g - 1) up = Math.max(up, (g + top - q.y) * k * k * (3 - 2 * k));
+    }
+    return up;
+  }
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
+    if (cineStand) standUp(false);
     const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K * (W.bigK || 1)), player.pos.z);   // W.bigK: how many times your own size you are (cft-wacky.js)
     if (ride.mode === 'drive') { // look a little up the road; round a loop, stay back and watch the whole thing
       const lp = player.loop, my = player.moveYaw == null ? player.heading : player.moveYaw, ah = lp ? 0 : Math.max(0, Math.min(2.4, player.speed * 0.07));
@@ -7872,24 +8257,42 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // aiming (2026-11-19): the camera slides over your right shoulder and closes in; the screen centre is the sight
     cam.aimK += ((W.aiming && ride.mode !== 'drive' && !W.showOff ? 1 : 0) - cam.aimK) * Math.min(1, dt * 12);
     const ak = cam.aimK;
-    if (ak > 0.001) { target.x += Math.cos(cam.yaw) * 0.85 * CHAR_K * ak; target.z -= Math.sin(cam.yaw) * 0.85 * CHAR_K * ak; target.y += 0.15 * CHAR_K * ak; }
+    if (ak > 0.001) { // the shoulder point never goes into a wall on your right
+      const ux = Math.cos(cam.yaw), uz = -Math.sin(cam.yaw); let r = 0.85 * CHAR_K;
+      while (r > 0.05 && (roofAt(target.x + ux * (r + 0.36), target.z + uz * (r + 0.36)) || -1e9) > target.y - 0.3) r -= 0.08;
+      cam.shoulder += (Math.max(0, r) - cam.shoulder) * Math.min(1, dt * 14);
+      target.x += ux * cam.shoulder * ak; target.z += uz * cam.shoulder * ak; target.y += 0.15 * CHAR_K * ak;
+    } else cam.shoulder = 0.85 * CHAR_K;
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
-    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0);   // gliding: the camera drops back to show the wings
-    const pitch = Math.max(cam.pitch, -0.2), tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
-    const cp = Math.cos(pitch);
-    const dx = Math.sin(cam.yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(cam.yaw) * cp;
-    let maxD = dist;
-    for (let i = 1; i <= 18; i++) { // pull the camera in when a wall or a hill is in the way
-      const t = i / 18 * dist, x = target.x + dx * t, z = target.z + dz * t, y = target.y + dy * t, g = groundAt(x, z), hb = heightAt(x, z);
-      if ((hb && g + hb > y - 0.4) || g > y - 0.5) { maxD = Math.max(0.8, t - 0.7); break; }
+    const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0) + (!W.showOff ? cam.dist * Math.max(CAMV.boss * cam.bossK, CAMV.tallBack * (cam.tallK || 0)) * (1 - ak) : 0);   // gliding: the camera drops back to show the wings; bossK: a MEGA is near
+    cam.bossK += ((W.bossNear ? 1 : 0) - cam.bossK) * Math.min(1, dt * 1.5);   // W.bossNear: set by cft-camp while a MEGA is near
+    [cam.tallK, cam.tallV] = camEase(cam.tallK || 0, cam.tallV || 0, W.tallOn && !W.bossNear && ride.mode !== 'drive' ? 1 : 0, dt * 0.35);   // W.tallOn: a figment that towers over you is close (cft-fun tallTick)
+    let pitch = Math.max(cam.pitch, -0.2); const tilt = Math.max(0, -0.2 - cam.pitch);   // looking up: the camera stops sinking and tilts instead
+    const free = ride.mode !== 'drive' && ak < 0.3 && fly.k < 0.3;   // the camera may look for a better place itself
+    cam.lookIn -= dt;
+    if (cam.lookIn <= 0) {
+      cam.lookIn = 0.09; camPieces = 0; for (const q of W.plats) if (q.lens) camPieces += q.lens(target.x, target.y, target.z, dist);
+      if (free) { const f0 = camRoom(target, cam.yaw, pitch, dist, true); if (f0 > dist * 0.97) cam.wy = cam.wp = 0; else camSearch(target, pitch, dist, f0); }
     }
-    cam.cur = maxD < cam.cur ? maxD : cam.cur + (maxD - cam.cur) * (1 - Math.exp(-3 * dt));
-    const cx = target.x + dx * cam.cur, cz = target.z + dz * cam.cur;
-    camera.position.set(cx, Math.max(groundAt(cx, cz) + 0.45, target.y + dy * cam.cur), cz);
+    if (!free) cam.wy = cam.wp = 0;
+    const wp = cam.wp > 0.01 || !free ? cam.wp : Math.min(0, Math.max(-0.15 - pitch, -CAMV.bossUp * (W.bossAhead || 0)));   // a MEGA in front of you: the picture looks up at it (W.bossAhead 0..1, cft-camp)
+    [cam.oy, cam.vy] = camEase(cam.oy, cam.vy, cam.wy, dt); [cam.op, cam.vp] = camEase(cam.op, cam.vp, wp, dt);
+    const yaw = cam.yaw + cam.oy; pitch = Math.min(Math.max(pitch, 1.35), pitch + cam.op);
+    // how far back: never through a wall (hard); a wall just beside the line already pulls it in gently, so it doesn't jump
+    const hard = camRoom(target, yaw, pitch, dist, false); let soft = hard;
+    if (hard > 1 && ak < 0.5) soft = Math.min(hard, hard * 0.5 + (camRoom(target, yaw + 0.16, pitch, dist, false) + camRoom(target, yaw - 0.16, pitch, dist, false)) * 0.25);
+    if (camPieces && free) soft = Math.min(soft, Math.max(1.8, camRoom(target, yaw, pitch, dist, true)));
+    cam.cur += (soft - cam.cur) * (1 - Math.exp(-(soft < cam.cur ? CAMV.pull : CAMV.back) * dt));
+    cam.cur = Math.max(0.1, Math.min(cam.cur, hard));
+    const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
+    const cx = target.x + dx * cam.cur, cz = target.z + dz * cam.cur, up = Math.max(0, CAMV.near * Math.max(1, W.bigK || 1) - cam.cur) * 1.15 * (1 - ak);   // no room at all: over your head, looking down
+    camera.position.set(cx, Math.max(groundAt(cx, cz) + 0.45, target.y + dy * cam.cur + up), cz);
+    if (ride.mode !== 'drive') camera.position.y += overCars(camera.position);   // never inside a parked car or van
     if (cam.shake > 0.001) { // a bonk, a landing, a monster: the view jolts and settles
       camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake * 0.7; camera.position.z += (Math.random() - 0.5) * cam.shake;
       cam.shake *= Math.exp(-9 * dt);
     }
+    if (cam.op > 0.01) { target.x -= Math.sin(yaw) * cam.op * 0.5; target.z -= Math.cos(yaw) * cam.op * 0.5; }   // raised over you: it looks a little ahead
     camera.lookAt(target);
     if (tilt > 0.001) { // up to the sky: the same direction, raised by the extra pitch (flying figments, balloons, the whale)
       const ddx = target.x - camera.position.x, ddz = target.z - camera.position.z, hd = Math.hypot(ddx, ddz) || 1e-6;
@@ -7903,11 +8306,44 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const pun = cam.punch > 0.02 ? (cam.punch *= Math.exp(-13 * dt)) : (cam.punch = 0), f0 = camera.fov + (cam.pun0 || 0), f1 = Math.abs(fov - f0) > 0.05 ? f0 + (fov - f0) * Math.min(1, dt * 4) : f0;
     if (Math.abs(f1 - pun - camera.fov) > 0.01) { camera.fov = f1 - pun; camera.updateProjectionMatrix(); }
     cam.pun0 = pun;
-    avatar.visible = cam.cur > 1.1;
-    camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: cam.cur };
-    if (W.showOff) { avatar.rotation.y = cam.yaw + Math.PI + Math.sin(performance.now() / 1400) * 0.5; avatar.rotation.x = 0; if (body && !ride.kind) W.animate(body, 0, dt); }
+    const lens = Math.hypot(camera.position.x - target.x, camera.position.y - target.y, camera.position.z - target.z);
+    avatar.visible = lens > 0.8 || ak > 0.5 && cam.shoulder > 0.35;   // only with the lens in your own head
+    { // the hole in whatever stands in front of you (seeThrough): round your body, up to just before it
+      const drv = ride.mode === 'drive', k = drv ? 1 : CHAR_K * (W.bigK || 1); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+      _see.set(player.pos.x, player.pos.y + (drv ? 0.9 : 0.95 * k), player.pos.z).applyMatrix4(camera.matrixWorldInverse); const z = -_see.z, h = 1 / Math.max(0.5, z) / Math.tan(camera.fov * Math.PI / 360);
+      SEE.cftSeeA.value.set(_see.x * h / camera.aspect, _see.y * h, z - (drv ? 3.2 : 0.5 * Math.max(1, W.bigK || 1)), W.showOff || player.loop ? 0 : 1);
+      SEE.cftSeeP.value.set(player.pos.x, player.pos.y + 0.95 * k, player.pos.z, drv || W.showOff ? 0 : 1);
+      SEE.cftSeeB.value.x = camera.aspect / (h * (drv ? 2.6 : 1.45 * k)); SEE.cftSeeB.value.y = 1 / (h * (drv ? 1.7 : 1.7 * k));
+    }
+    camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: lens };
+    if (W.showOff) { avatar.rotation.y = cam.yaw + cam.oy + Math.PI + Math.sin(performance.now() / 1400) * 0.5; avatar.rotation.x = 0; if (body && !ride.kind) W.animate(body, 0, dt); }
     followLight();
   }
+  // What a camera there would see (cft-cine.js tests its shots with it, 2026-12-25): the street drawn once, very small, and how far
+  // away every bit of it is. -> {w, h, cam, at(x, y) = metres from the lens} or null (low quality: no depth picture). The same kind
+  // of target as the real picture (cft-post.js), so no shader is built for it. One takes a few milliseconds: for a cut, not for every frame.
+  let probe = null;
+  W.shotDepth = function (pos, look, fov) {
+    if (!POST || POST.level <= 0 || destroyed) return null;
+    const PW = 128, PH = 72, t0 = performance.now();
+    if (!probe) {
+      const dt = new THREE.DepthTexture(PW, PH); dt.type = THREE.UnsignedIntType;
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { d: { value: dt } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'varying vec2 v; uniform sampler2D d; void main() { float x = texture2D(d, v).r; gl_FragColor = vec4(floor(x * 255.0) / 255.0, fract(x * 255.0), fract(x * 65025.0), 1.0); }' }));
+      q.frustumCulled = false;
+      probe = { rt: new THREE.WebGLRenderTarget(PW, PH, { type: THREE.HalfFloatType, depthTexture: dt }), out: new THREE.WebGLRenderTarget(PW, PH, { depthBuffer: false }), scene: new THREE.Scene(), oc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), cam: new THREE.PerspectiveCamera(), buf: new Uint8Array(PW * PH * 4) };
+      probe.scene.add(q);
+    }
+    const c = probe.cam, B = probe.buf, up = renderer.shadowMap.needsUpdate, see = SEE.cftSeeA.value.w;
+    c.fov = fov; c.aspect = camera.aspect; c.near = camera.near; c.far = 400; c.position.copy(pos); c.lookAt(look); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+    for (const g of modelPeople) if (g.parent && Math.hypot(g.position.x - pos.x, g.position.z - pos.z) < 16) syncModels(0, g);   // also those your own camera doesn't see (they are hidden until the next picture)
+    renderer.shadowMap.needsUpdate = false; SEE.cftSeeA.value.w = 0;
+    try { renderer.setRenderTarget(probe.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(probe.out); renderer.render(probe.scene, probe.oc); renderer.readRenderTargetPixels(probe.out, 0, 0, PW, PH, B); }
+    finally { renderer.setRenderTarget(null); renderer.shadowMap.needsUpdate = up; SEE.cftSeeA.value.w = see; }
+    W.shotMs2 = performance.now() - t0;
+    const n = c.near, f = c.far;
+    return { w: PW, h: PH, cam: c, at: (x, y) => { const i = (y * PW + x) * 4, z = B[i] / 255 + B[i + 1] / 65025 + B[i + 2] / 16581375; return z > 0.99999 ? f : n * f / (f - z * (f - n)); } };
+  };
   // How far up or down you are looking, in radians (+ = up), for ranged weapons without the sight (2026-11-23, the user:
   // "projectiles need to respect the height of where the target is pointing... never up"). The chase camera looks down
   // at your head (default pitch 0.32), so AIM_BIAS makes the default view shoot about level; tilting up to the sky lifts it.
@@ -7919,16 +8355,29 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   };
   // Mission cut-scenes (cft-cine.js, 2026-11-20): W.cine = {pos, look, fov, face, pose} places the camera exactly; you are
   // always drawn, turned to `face` (yaw) and posed (`pose`: 'phone' on a call). Set to null and the normal camera returns.
+  // still: a talk (cft-cine.js): you stand on your own two feet with empty hands; board, bike, weapon and shield come back after
+  let cineStand = false;
+  function standUp(on) {
+    cineStand = on;
+    if (weaponMesh) weaponMesh.visible = !on;
+    if (body && body.userData.shield) body.userData.shield.visible = !on;
+    if (!rideMesh || !body || ride.mode === 'drive') return;
+    rideMesh.visible = !on;
+    if (on) { body.position.set(0, 0, 0); body.rotation.y = 0; } else applyRidePose();
+  }
   function cineCamera(dt) {
-    const c = W.cine;
+    const c = W.cine, still = !!c.still && ride.mode !== 'drive';
+    if (still || cineStand) standUp(still);
+    if (still) { avatar.position.copy(player.pos); avatar.rotation.set(0, c.face != null ? c.face : player.face, 0); for (const b of bubbles) b.t = Math.min(b.t, 0); }   // no speech bubbles in the shot
     camera.position.set(c.pos.x, Math.max(groundAt(c.pos.x, c.pos.z) + 0.3, c.pos.y), c.pos.z);
     camera.lookAt(c.look.x, c.look.y, c.look.z);
     cam.pun0 = cam.punch = 0;
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     avatar.visible = true;
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
-    if (body && !ride.kind) W.animate(body, 0, dt, c.pose || null);
+    if (body && (still || !ride.kind)) W.animate(body, 0, dt, c.pose || null);
     cam.cur = cam.dist;   // the normal camera comes back at full distance
+    SEE.cftSeeA.value.w = 0;
     followLight();
   }
   // The street lamps and shopfronts that really light the street (high quality, 2026-12-15): the GFX.LAMPS nearest to a
@@ -8218,6 +8667,35 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return best;
   };
   W.agentAdvance = advance; W.agentPoint = segPoint;
+  // ---- the streets as one net to find your way in (cft-streets.js `net`; toxic round 3, M3). The map data of a sub-tile is
+  // enough (it needs no 3D), so the net reaches as far as the tiles do. The game asks for wayStep every frame (cft-game.js "the way").
+  let wayNet = null, wayJob = null, wayIdle = 0;
+  const WAY_R = 900;
+  function* wayAdd(s) {
+    const { ox, oz, s: k } = s.tile, conv = p => { const o = new Array(p.length); for (let i = 0; i < p.length; i += 2) { o[i] = ox + p[i] * k; o[i + 1] = oz + p[i + 1] * k; } return o; }, list = [];
+    for (const rd of s.rec.r) { list.push({ t: rd.t, w: rd.w, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }); if (!(list.length & 31)) yield; }
+    yield* wayNet.add(list);
+    s.way = true;
+  }
+  // lays the streets around you into the net, nearest first, for at most ms; true = nothing left to do
+  W.wayStep = function (ms) {
+    const t0 = performance.now(), px = player.pos.x, pz = player.pos.z;
+    if (!wayNet) wayNet = CFTStreets.net();
+    while (performance.now() - t0 < ms) {
+      if (!wayJob) {
+        if (t0 < wayIdle) return true;
+        let b = null, bd = WAY_R; for (const s of allSubs) if (!s.way) { const d = rectDist(s, px, pz); if (d < bd) { bd = d; b = s; } }
+        if (!b) { wayIdle = t0 + 1000; return true; }
+        wayJob = wayAdd(b);
+      }
+      for (let i = 0; i < 4; i++) if (wayJob.next().done) { wayJob = null; break; }
+    }
+    return false;
+  };
+  W.wayNet = () => wayNet;
+  W.wayHas = (x, z) => allSubs.some(s => s.way && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1);
+  // metres of house on the straight line between two places (0 = you can see one from the other)
+  W.houseBetween = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(L); let c = 0; for (let i = 0; i <= n; i++) if (heightAt(x1 + (x2 - x1) * i / (n || 1), z1 + (z2 - z1) * i / (n || 1))) c++; return c; };
   function spawnPed(minD) {
     const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 125);
     if (!p) return;
@@ -8405,8 +8883,136 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     return { along: 0, up: 0, out: 0.22 + Math.max(...near.map(q => q.out)) };
   }
+  // ---------------------------------------------------------------- metro stations (2026-12-25, toxic round 4: "a rumour of an entrance")
+  // The map has a point for every exit (Berri-UQAM has eight, some inside houses). Here one station = ONE place in W.places with ONE
+  // entrance: stairs, railing and board are one model (metroModel, built by buildSign) beside the pavement of the nearest street with
+  // cars, and pl.pin is the ground at the top of its stairs, so the prompt, the guardian, the arrow and the maps all lead there.
+  // pl.st = {name, base, members: [{id, x, z, base}], pl}, pl.spot = {x, z (middle of the stairs), ux, uz (out of the stairs)}.
+  const stations = [];
+  let stationSubs = -1;
+  const PIT = { hw: 0.95, hl: 1.75, mouth: 0.95 };   // half width and length of the stairs, metres from their top step to where you stand
+  const metroName = n => String(n || '').split(';')[0].replace(/\(.*?\)/g, '').replace(/^\s*(m[ée]tro|station)\s+/i, '').trim();
+  const baseOf = new Map(), metroBase = n => { let b = baseOf.get(n); if (b == null) baseOf.set(n, b = metroName(n).normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')); return b; };
+  const sameStation = (a, b) => { const d = Math.hypot(a.x - b.x, a.z - b.z); return d < 320 && (a.base && a.base === b.base || d < (a.base && b.base ? 50 : 90)); };
+  function groupStations() {   // every exit on the loaded map tiles, joined into stations; runs only when a tile was added
+    const raw = [];
+    for (const s of allSubs) { const po = s.rec.po || [], t = s.tile; for (let i = 0; i < po.length; i += 4) if (po[i + 2] === 'metro') raw.push({ id: t.k + ':' + s.idx + ':' + (i / 4), x: t.ox + po[i] * t.s, z: t.oz + po[i + 1] * t.s, name: po[i + 3] || '', base: metroBase(po[i + 3]) }); }
+    raw.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const left = new Set(raw);
+    for (const r of raw) {
+      if (!left.delete(r)) continue;
+      const m = [r]; for (let i = 0; i < m.length; i++) for (const q of left) if (sameStation(m[i], q)) { left.delete(q); m.push(q); }
+      const old = stations.filter(st => st.members.some(q => m.some(e => e.id === q.id)));
+      if (old.length) {
+        const st = old.find(q => q.pl && q.pl.spot) || old[0]; st.members = m; if (!st.name) nameStation(st);
+        for (const o of old) if (o !== st) { if (o.pl) { if (st.pl) dropMetro(o.pl); else { st.pl = o.pl; o.pl.st = st; } } stations.splice(stations.indexOf(o), 1); }
+      } else { const st = { members: m, pl: null }; nameStation(st); stations.push(st); }
+    }
+  }
+  function nameStation(st) {   // the name most of its exits carry; its main exit is the plainest one with that name
+    const n = {}; for (const q of st.members) if (q.base) n[q.base] = (n[q.base] || 0) + 1;
+    st.base = Object.keys(n).sort((a, b) => n[b] - n[a] || a.length - b.length || (a < b ? -1 : 1))[0] || '';
+    st.main = st.members.filter(q => q.base === st.base).sort((a, b) => a.name.length - b.name.length || (a.id < b.id ? -1 : 1))[0]; st.name = metroName(st.main.name);
+  }
+  function dropMetro(pl) { pl.gone = true; const i = W.places.indexOf(pl); if (i >= 0) W.places.splice(i, 1); dropSign(pl.id); }
+  function stairsFit(x, z, ux, uz) {   // room for the stairs in the middle of (x, z) and for you at their top: no wall, lane, car, prop, water or steep ground
+    const nx = -uz, nz = ux, y = groundAt(x, z);
+    for (let a = -PIT.hl - 0.3; a <= PIT.hl + PIT.mouth + 0.8; a += 0.7) for (const c of [-1.25, 0, 1.25]) {
+      const px = x + ux * a + nx * c, pz = z + uz * a + nz * c;
+      if (heightAt(px, pz) || onStreet(px, pz) || carAt(px, pz, 0.3) || Math.abs(groundAt(px, pz) - y) > 0.35 || inMetro(px, pz, 0.3)) return false;
+    }
+    const a0 = (PIT.mouth) / 2, cx = x + ux * a0, cz = z + uz * a0, seen = new Set();
+    for (const i of [-3, 3]) for (const j of [-3, 3]) { const k = bkey(cx + i, cz + j); if (seen.has(k)) continue; seen.add(k);
+      for (const e of propBuckets.get(k) || []) { const dx = e.x - cx, dz = e.z - cz, m = e.k === 'bench' || e.k === 'cafe' || e.k === 'terrace' ? 1.4 : 0.7; if (!smashed.has(e.key) && Math.abs(dx * ux + dz * uz) < PIT.hl + a0 + m && Math.abs(dx * nx + dz * nz) < PIT.hw + m) return false; } }
+    for (const s of allSubs) if (rectDist(s, x, z) < 1) for (const w of s.water || []) if (inRings([w.p], x, z)) return false;
+    return true;
+  }
+  function stairsSpot(x, z, R) {   // the nearest place for them beside a street with cars, out of the way of people walking along it
+    let best = null, bs = R;
+    for (const s of allSubs) {
+      if (!s.reg || rectDist(s, x, z) > R) continue;
+      for (const sg of s.walk) {
+        if (!sg.car || sg.br || sg.t === 'service' || sg.t === 'track' || sg.L < 6) continue;
+        const ux = (sg.x2 - sg.x1) / sg.L, uz = (sg.z2 - sg.z1) / sg.L, hw = sg.w / 2;
+        for (let k = 2; k < sg.L - 1; k += 2) for (const sd of [1, -1]) for (const [off, pen] of [[2.6, 0], [3.1, 1], [2.2, 3], [3.8, 5], [1.5, 14]]) {
+          const px = sg.x1 + ux * k - uz * (hw + off) * sd, pz = sg.z1 + uz * k + ux * (hw + off) * sd, c = Math.hypot(px - x, pz - z) + pen;
+          if (c >= bs) continue;
+          for (const e of [1, -1]) if (stairsFit(px, pz, ux * e, uz * e)) { bs = c; best = { x: px, z: pz, ux: ux * e, uz: uz * e }; break; }
+        }
+      }
+    }
+    return best;
+  }
+  function settle(st) {
+    const pl = st.pl, m = st.main, was = pl.pin, q = stairsSpot(m.x, m.z, 70) || stairsSpot(m.x, m.z, 160);
+    if (!q) { st.wait = life.t + 5; return; }
+    pl.spot = q; const r = PIT.hl + PIT.mouth;
+    pl.pin = { x: q.x + q.ux * r, z: q.z + q.uz * r, yaw: Math.atan2(-q.ux, -q.uz) };
+    dropSign(pl.id); if (W.onMetro) W.onMetro(pl, was);
+  }
+  function metroTick(px, pz) {
+    if (stationSubs !== allSubs.length) { stationSubs = allSubs.length; groupStations(); }
+    for (const pl of (W.signList ? W.signList() : W.places)) {
+      if (pl.kind !== 'metro' || pl.st) continue;
+      if (pl.virtual) { const st = { name: pl.name, base: metroBase(pl.name), pl, members: [{ id: pl.id, x: pl.pin.x, z: pl.pin.z, base: metroBase(pl.name) }] }; st.main = st.members[0]; pl.st = st; stations.push(st); continue; }
+      const st = stations.find(q => q.members.some(e => e.id === pl.id)); if (!st) continue;
+      if (st.pl && !st.pl.gone) { dropMetro(pl); continue; }
+      st.pl = pl; pl.st = st; pl.id = st.main.id; pl.name = st.name;
+    }
+    for (const st of stations) {
+      if (!st.pl || st.pl.spot || life.t < (st.wait || 0) || Math.hypot(st.main.x - px, st.main.z - pz) > 230) continue;
+      const near = allSubs.filter(s => rectDist(s, st.main.x, st.main.z) < 75);
+      if (near.length && near.every(s => s.reg && !s.regJob && terrainReady(s))) settle(st);
+    }
+  }
+  W.settleMetros = () => metroTick(player.pos.x, player.pos.z);
+  W.stations = () => stations;
+  // the station a remembered spot {id, name, x, z} belongs to (an exit of an older save counts too), or null while it isn't on the loaded map
+  W.stationOf = q => { const b = { x: q.x, z: q.z, base: metroBase(q.name) }; return stations.find(st => st.members.some(e => e.id === q.id)) || stations.find(st => st.members.some(e => sameStation(e, b) || Math.hypot(e.x - q.x, e.z - q.z) < 90)) || null; };
+  W.sameMetro = (a, b) => sameStation({ x: a.x, z: a.z, base: metroBase(a.name) }, { x: b.x, z: b.z, base: metroBase(b.name) });
+  function inMetro(x, z, r) {   // on the stairs (or within r of them)?
+    for (const st of stations) { const q = st.pl && st.pl.spot; if (!q) continue; const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz < 16 && Math.abs(dx * q.ux + dz * q.uz) < PIT.hl + r && Math.abs(dz * q.ux - dx * q.uz) < PIT.hw + r) return q; }
+    return null;
+  }
+  // the railing is solid (from the ground to the handrail): pushed out over the nearest side
+  W.plats.push({ push(pos, R, footY) {
+    const q = inMetro(pos.x, pos.z, R); if (!q) return false;
+    if (footY != null) { const y = groundAt(q.x, q.z); if (footY > y + 1.3 || footY < y - 2) return false; }
+    const dx = pos.x - q.x, dz = pos.z - q.z, a = dx * q.ux + dz * q.uz, c = dz * q.ux - dx * q.uz, ea = PIT.hl + R - Math.abs(a), ec = PIT.hw + R - Math.abs(c), a1 = ea < ec ? (a < 0 ? -1 : 1) * (PIT.hl + R) : a, c1 = ea < ec ? c : (c < 0 ? -1 : 1) * (PIT.hw + R);
+    pos.x = q.x + q.ux * a1 - q.uz * c1; pos.z = q.z + q.uz * a1 + q.ux * c1; return true;
+  } });
+  // The stairs go down into the pavement without a hole in the ground: the shaft is drawn first, then an invisible lid at street level
+  // writes only its depth, so the ground under it is never drawn over the shaft (renderOrder -3 and -2).
+  let metroGeos = null;
+  function metroModel(g, pl) {
+    const q = pl.spot, L = PIT.hl, H = PIT.hw;
+    if (!metroGeos) {
+      const boxes = (list, lit) => { const P = [], N = [], C = [], col = new THREE.Color(); for (const [x, y, z, w, h, d, c] of list) { const b = new THREE.BoxGeometry(w, h, d).toNonIndexed(), a = b.attributes.position.array, n = b.attributes.normal.array; col.setHex(c); for (let i = 0; i < a.length; i += 3) { P.push(a[i] + x, a[i + 1] + y, a[i + 2] + z); N.push(n[i], n[i + 1], n[i + 2]); const k = lit ? (n[i + 1] > 0.5 ? 1 : 0.6) : 1; C.push(col.r * k, col.g * k, col.b * k); } b.dispose(); }
+        const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return o; };
+      const shade = (c, k) => { const o = new THREE.Color(c).multiplyScalar(k); return o.getHex(); }, pit = [], n = 11;
+      for (let i = 0; i < n; i++) {   // steps with a yellow edge, darker the deeper they go, between two tiled walls
+        const z = L - (i + 0.5) * 2 * L / n, y = -(i + 1) * 0.15, k = Math.max(0.1, 0.8 - i * 0.07), d = 2 * L / n;
+        pit.push([0, y - 0.5, z, 2 * H, 1, d, shade(0xb9b3a8, k)], [0, y + 0.012, z - d / 2 + 0.05, 2 * H, 0.03, 0.08, shade(0xffc21f, k)]);
+        for (const s of [-1, 1]) pit.push([s * (H - 0.03), -0.55 - 0.12 * i, z, 0.06, 1.3 + 0.24 * i, d, shade(i % 2 ? 0xe9e2d2 : 0x8a72ff, k)]);
+      }
+      pit.push([0, -1.6, -L + 0.03, 2 * H, 3.4, 0.06, 0x1a1730], [0, -0.75, -L + 0.08, 1.1, 1.5, 0.05, 0xffd98a]);   // a warm light in the doorway at the bottom
+      const top = [], R = 0x3b3560, Y = 0xffc21f;   // the kerb round the shaft, the panels, the handrail, two posts that carry the board
+      for (const s of [-1, 1]) {
+        top.push([s * (H + 0.06), -0.1, 0, 0.2, 0.55, 2 * L + 0.1, 0x8d8a94], [s * (H + 0.06), 0.56, -0.05, 0.05, 0.8, 2 * L - 0.1, R], [s * (H + 0.06), 1.05, 0, 0.11, 0.09, 2 * L + 0.1, Y]);
+        for (let i = 0; i < 4; i++) top.push([s * (H + 0.06), 0.5, -L + 0.08 + i * (2 * L - 0.16) / 3, 0.1, 1.05, 0.1, R]);
+        top.push([s * (H + 0.06), 1.5, L, 0.13, 3, 0.13, R]);
+      }
+      top.push([0, -0.1, -L - 0.05, 2 * H + 0.3, 0.55, 0.2, 0x8d8a94], [0, 0.56, -L - 0.05, 2 * H + 0.1, 0.8, 0.05, R], [0, 1.05, -L - 0.05, 2 * H + 0.2, 0.09, 0.11, Y]);
+      metroGeos = { pit: boxes(pit, true), top: boxes(top), lid: new THREE.PlaneGeometry(2 * H, 2 * L).rotateX(-Math.PI / 2) };
+    }
+    let y = -1e9; for (const a of [-L, 0, L]) for (const c of [-H, H]) y = Math.max(y, standAt(q.x + q.ux * a - q.uz * c, q.z + q.uz * a + q.ux * c));
+    g.position.set(q.x, y + 0.03, q.z); g.rotation.y = Math.atan2(q.ux, q.uz);
+    const pit = new THREE.Mesh(metroGeos.pit.clone(), new THREE.MeshBasicMaterial({ vertexColors: true })), lid = new THREE.Mesh(metroGeos.lid.clone(), new THREE.MeshBasicMaterial({ colorWrite: false })), top = new THREE.Mesh(metroGeos.top.clone(), seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    pit.renderOrder = -3; lid.renderOrder = -2; lid.position.y = 0.02; top.castShadow = !LOW; top.receiveShadow = true;
+    g.add(pit, lid, top); g.userData.metro = pl.id;
+  }
   function buildSign(pl, info) {
-    const w = wallFor(pl), g = new THREE.Group();
+    const w = pl.kind === 'metro' ? null : wallFor(pl), g = new THREE.Group();
     const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const cg = c.getContext('2d');
     // a dark enamel board with a neon tube round it in the shop's colour (2026-12-15); after dark the tube and the letters
@@ -8424,12 +9030,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     cg.fillStyle = '#' + ec.getHexString(); cg.fillRect(0, 0, 512, 4); cg.fillRect(0, 124, 512, 4);
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    const face = new THREE.MeshBasicMaterial({ map: tex }), edge = new THREE.MeshLambertMaterial({ color: ec });
+    const face = seeThrough(new THREE.MeshBasicMaterial({ map: tex })), edge = seeThrough(new THREE.MeshLambertMaterial({ color: ec }));
     const bw = w ? Math.max(2.4, w.w) : 3.0;
     const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), face);
     board.geometry.clearGroups();
     for (let i = 0, uv = board.geometry.attributes.uv; i < 16; i++) uv.setXY(i, 0.5, 0.012);   // the first 16 corners are the four edges
-    const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col);
+    const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col); seeThrough(blade.material);
     let top0 = 0, out0 = 0;
     if (w) {
       const gy = groundAt(w.x + w.nx * 1.2, w.z + w.nz * 1.2);
@@ -8441,12 +9047,14 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       g.rotation.y = Math.atan2(w.nx, w.nz);
       board.position.set(0, top - gy, 0.08);
       if (w.h > 4.4 && !room.up) { // a striped awning under the board
-        const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), new THREE.MeshLambertMaterial({ map: awningTex(info.col) }));
+        const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), seeThrough(new THREE.MeshLambertMaterial({ map: awningTex(info.col) })));
         aw.position.set(0, top - gy - bw * 0.125 - 0.42, 0.62); aw.rotation.x = 0.36; aw.castShadow = false; g.userData.aw = aw;   // a shadow only near you (updateSigns): 70 far awnings were 70 draws
         g.add(aw);
       }
       blade.position.set(bw / 2 + 0.1, top - gy + 0.95, 0.85);
-    } else { // no wall close by (a park, a metro entrance): a sign on two posts by the street
+    } else if (pl.kind === 'metro') { // the board hangs over the stairs: one model, and E works at its mouth
+      metroModel(g, pl); board.position.set(0, 2.75, 1.7); board.scale.setScalar(0.8); blade.position.set(0, 3.95, 1.7);
+    } else { // no wall close by (a park): a sign on two posts by the street
       const gy = groundAt(pl.pin.x, pl.pin.z);
       g.position.set(pl.pin.x, gy, pl.pin.z);
       g.rotation.y = (pl.pin.yaw || 0) + Math.PI;
@@ -8480,17 +9088,19 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   function updateSigns(px, pz) {
     if (!W.signInfo) return;
+    metroTick(px, pz);
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
     for (const s of signs.values()) {
       const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw;
       s.obj.visible = d < PERF.signR;
       if (aw) { aw.visible = d < PERF.signR * 0.6; if (!LOW) aw.castShadow = d < 45; }
     }
+    for (const st of stations) { const pl = st.pl, i = pl && pl.spot && !pl.gone && !signs.has(pl.id) && Math.hypot(pl.pin.x - px, pl.pin.z - pz) < 170 && W.signInfo(pl); if (i) signs.set(pl.id, buildSign(pl, i)); }   // stairs first: they never wait for a hundred shop signs
     if (signs.size >= (LOW ? 40 : 90)) return;
     const list = W.signList ? W.signList() : W.places;
     let made = 0;
     for (const pl of list) {
-      if (signs.has(pl.id) || Math.hypot(pl.pin.x - px, pl.pin.z - pz) > 170 || (pl.noSign && life.t < pl.noSign)) continue;
+      if (signs.has(pl.id) || Math.hypot(pl.pin.x - px, pl.pin.z - pz) > 170 || (pl.noSign && life.t < pl.noSign) || (pl.kind === 'metro' && !pl.spot)) continue;
       const info = W.signInfo(pl);
       if (!info) { pl.noSign = life.t + 20; continue; }
       signs.set(pl.id, buildSign(pl, info));
@@ -8499,6 +9109,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   W.signs = () => signs;
   W.refreshSign = id => dropSign(id);
+  // under a shop's awning? (rain and lightning stay out)
+  W.underAwning = (x, z) => { for (const s of signs.values()) { const w = s.wall; if (!w || !s.obj.userData.aw) continue; const dx = x - w.x, dz = z - w.z, b = dx * w.nx + dz * w.nz; if (b > -0.3 && b < 1.7 && Math.abs(dx * w.ux + dz * w.uz) < s.bw / 2 + 0.35) return true; } return false; };
+  W.wallOf = pl => { if (pl.kind === 'metro') return null; const s = signs.get(pl.id); return s ? s.wall : wallFor(pl); };   // the wall a shop's sign hangs on: {x, z, nx, nz (outwards), ux, uz, w} or null
 
   let lifeTimer = 0, lifeSlow = 0;
   function updateLife(dt) {
@@ -8631,7 +9244,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     cam.yaw -= dx * s; cam.pitch = Math.max(-1.25, Math.min(1.35, cam.pitch + dy * s)); cam.lookT = performance.now(); }   // below -0.2 the camera stays low and tilts up to the sky (updateCamera)
   let drag = null;
-  const lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
+  const lockSupported = W.lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
   W.lock = function () { if (!lockSupported) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
   W.unlock = function () { if (document.pointerLockElement === canvas) document.exitPointerLock(); };
   W.isLocked = () => document.pointerLockElement === canvas;
@@ -8695,10 +9308,10 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     tiles.clear(); allSubs = []; jobs.clear(); inflight = 0; detCells.clear(); detKey = '';
     buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); segBuckets.clear(); bridgeBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
-    W.places.length = 0; W.placeIds.clear();
+    W.places.length = 0; W.placeIds.clear(); stations.length = 0; stationSubs = -1;
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
     for (const n of sigList) dropSignal(n);
-    snodes.clear(); sigList.length = 0; carBuckets.clear();
+    snodes.clear(); sigList.length = 0; carBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;
     for (const id of [...signs.keys()]) dropSign(id);
     for (const p of life.peds) { removeObj(p.obj); if (p.dog) removeObj(p.dog); }
     for (const c of life.cars) removeObj(c.obj);
@@ -8923,7 +9536,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (opts.life !== false) PM('life', () => updateLife(dt));
     if (W.afterLife) W.afterLife(dt);   // cft-wacky.js: moves you, people and cars about once everyone has been placed
     updateFollowers(dt);
-    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
+    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0 || (b.hush && !W.sayGate(b.obj))) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
@@ -9081,6 +9694,74 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     POST.render(scene, camera);
   }
 
+  // Head shots (2026-12-25, "Cousin Max has two heads"): W.headShot(figure) -> Promise of a small canvas with that very person's
+  // face (null: not now). The figure steps out of the street for one tiny extra draw between two frames: 900 m up nothing
+  // shades it, layer 9 leaves everything else out, and the lights stand where a photographer puts them (the same lights and
+  // the same kind of target, so no shader is built). The picture comes back through a buffer the GPU fills when it has time:
+  // nothing waits for it. Who needs a face and when: cft-game.js G.faces.
+  let studio = null;
+  const FRINGE = new Set(['w3', 'w5', 'w6', 'w9', 'w12', 'w13', 'ava']);   // a fringe over one eye: photographed from the other side
+  W.headShot = function (g) {
+    const u = g && g.userData, gl = renderer.getContext(), S = 176;
+    if (destroyed || !u || u.kind !== 'person' || !u.head || (u.modelId && !u.model && castSrc[u.modelId] !== 'fail') || !gl.fenceSync || !g.parent) return Promise.resolve(null);
+    if (!studio) {
+      studio = { rt: new THREE.WebGLRenderTarget(S, S, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 }), cam: new THREE.PerspectiveCamera(20, 1, 0.3, 2.4), p: new THREE.Vector3(), q: new THREE.Quaternion(), f: new THREE.Vector3(), busy: false };
+      studio.cam.layers.set(9); scene.traverse(o => { if (o.isLight) o.layers.enable(9); });   // every light, the far ones too: another number of lights would mean new shaders
+    }
+    if (studio.busy) return Promise.resolve(null);
+    const st = studio, cam = st.cam, t0 = performance.now(), on = [], y0 = g.position.y, L = lightAt(11), was = { bg: scene.background, up: renderer.shadowMap.needsUpdate, au: renderer.shadowMap.autoUpdate, off: CGU.cftOff.value, a: renderer.getClearAlpha(), info: renderer.info.autoReset };
+    renderer.getClearColor(_c); const cc = _c.getHex(), lights = [hemi, sun, fill, nightLight].map(l => [l, l.intensity, l.color.getHex(), l.position.clone()]), gnd = hemi.groundColor.getHex(), s4 = GFX ? Array.from(GFX.sun4) : null, head0 = u.head.rotation.clone(), tag = [];
+    st.busy = true;
+    try {
+      g.position.y = y0 + 900;
+      u.head.rotation.set(0, 0, 0);
+      g.updateWorldMatrix(true, true);
+      if (u.model) { syncModels(0, g); g.updateMatrixWorld(true); }
+      g.traverse(o => { if (o.isMesh) { on.push(o); o.layers.enable(9); if (o.frustumCulled) { o.frustumCulled = false; tag.push(o); } } });
+      const eye = u.model && u.model.bones.Head ? u.model.bones.Head : u.head; eye.getWorldPosition(st.p); g.getWorldQuaternion(st.q);
+      const k = g.getWorldScale(st.f).y * (u.kid ? 0.9 : 1); st.p.y += 0.12 * k;
+      const lr = FRINGE.has(u.modelId) ? -1 : 1;
+      st.f.set(0.3 * lr, 0.06, -1).normalize().applyQuaternion(st.q);   // people look down -z; a little from the side
+      cam.position.copy(st.p).addScaledVector(st.f, 1.34 * k); cam.lookAt(st.p); cam.updateMatrixWorld(true);
+      const key = st.f.clone().set(-0.55 * lr, 0.75, -1).normalize().applyQuaternion(st.q);
+      sun.position.copy(sun.target.position).addScaledVector(key, 60); sun.updateMatrixWorld(true); fill.position.copy(fill.target.position).addScaledVector(st.f.set(0.9 * lr, 0.3, -0.5).normalize().applyQuaternion(st.q), 60); fill.updateMatrixWorld(true);
+      sun.color.setHex(0xfff2e2); sun.intensity = L.sunI * 0.92; hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd); hemi.intensity = L.skyI; nightLight.intensity = 0;
+      if (s4) { GFX.sun4[0] = key.x; GFX.sun4[1] = key.y; GFX.sun4[2] = key.z; }
+      CGU.cftOff.value = 1; scene.background = null; renderer.shadowMap.needsUpdate = false; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false; renderer.info.reset();   // a new frame number: skeletons are worked out again
+      renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(st.rt); renderer.clear(); renderer.render(scene, cam);
+    } finally {
+      renderer.setRenderTarget(null); renderer.setClearColor(cc, was.a); renderer.info.autoReset = was.info; renderer.shadowMap.needsUpdate = was.up; renderer.shadowMap.autoUpdate = was.au; CGU.cftOff.value = was.off; scene.background = was.bg;
+      for (const [l, i, c, p] of lights) { l.intensity = i; l.color.setHex(c); l.position.copy(p); l.updateMatrixWorld(true); } hemi.groundColor.setHex(gnd); if (s4) for (let i = 0; i < 4; i++) GFX.sun4[i] = s4[i];
+      for (const o of on) o.layers.disable(9); for (const o of tag) o.frustumCulled = true;
+      u.head.rotation.copy(head0); g.position.y = y0; g.updateMatrixWorld(true);
+    }
+    const fb = renderer.properties.get(st.rt).__webglFramebuffer, buf = gl.createBuffer();
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, S * S * 4, gl.STREAM_READ); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    W.shotMs = performance.now() - t0;
+    return new Promise(res => {
+      const end = v => { gl.deleteSync(sync); gl.deleteBuffer(buf); st.busy = false; res(v); };
+      const look = n => {
+        if (destroyed) return end(null);
+        const s = gl.clientWaitSync(sync, 0, 0);
+        if (s === gl.TIMEOUT_EXPIRED && n < 200) { setTimeout(look, 12, n + 1); return; }
+        if (s === gl.WAIT_FAILED || s === gl.TIMEOUT_EXPIRED) return end(null);
+        const px = new Uint8Array(S * S * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        let sum = 0, n1 = 0; for (let y = S * 0.35 | 0; y < S * 0.62; y++) for (let x = S * 0.4 | 0; x < S * 0.6; x++) { const i = (y * S + x) * 4; if (px[i + 3] > 200) { sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; n1++; } }
+        if (n1 < 200) return end(null);   // nobody in the picture
+        const gain = Math.min(1.7, Math.max(0.8, 1 + (138 / Math.max(20, sum / n1) - 1) * 0.55));   // dark faces stay dark, but never lost in the dark
+        const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), im = c.createImageData(S, S), out = im.data;
+        for (let y = 0; y < S; y++) for (let x = 0, a = (S - 1 - y) * S * 4, b = y * S * 4; x < S; x++, a += 4, b += 4) { const al = px[a + 3], q = al ? 255 / al * gain : 0; out[b] = px[a] * q; out[b + 1] = px[a + 1] * q; out[b + 2] = px[a + 2] * q; out[b + 3] = al; }
+        c.putImageData(im, 0, 0);
+        end(cv);
+      };
+      setTimeout(look, 12, 0);
+    });
+  };
+  // gets a figure's pictures onto the GPU one at a time, a few frames apart, before it is drawn for the first time
+  W.preUpload = async g => { const seen = new Set(); g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !renderer.properties.get(m[k]).__webglInit) seen.add(m[k]); }); for (const t of seen) { if (destroyed) return; const t0 = performance.now(); renderer.initTexture(t); (W.upMs = W.upMs || []).push(Math.round(performance.now() - t0)); await new Promise(r => setTimeout(r, 40)); } };
+  W.myBody = () => body;
+
   // ---------------------------------------------------------------- little effects: bursts of emoji, comic words
   const fx = [];
   // W.burst(x, y, z, '⭐', 8, {spread, up, size, life, grav}): emoji fly out and fade
@@ -9097,10 +9778,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // W.pop(x, y, z, 'BONK!', '#ffc21f'): a comic word that rises and fades
   W.pop = function (x, y, z, text, color, size) {
     if (fx.length >= 170) return;
-    const sp = W.label(text, { bg: 'rgba(31,26,61,.0)', fg: color || '#ffc21f', stroke: '#1f1a3d', size: 64, height: size || 1.0, depthTest: false });
+    const dir = W.popGate ? W.popGate(fx.filter(f => f.word), x, y, z, String(text)) : null;   // the director (cft-ui.js): how many, no repeats
+    if (W.popGate && !dir) return;
+    const sp = W.label(text, { bg: 'rgba(31,26,61,.0)', fg: color || '#ffc21f', stroke: '#1f1a3d', size: 64, height: size || 1.0, depthTest: false, sign: true });
     sp.position.set(x, y, z);
     scene.add(sp);
-    fx.push({ sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y });
+    const f = { sp, vx: 0, vz: 0, vy: 1.6, g: 0, t: 0, life: 1.0, s: 0, word: true, w: sp.scale.x, h: sp.scale.y, dir, x, y, z };
+    fx.push(f); return f;   // f.t = f.life takes it back
   };
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -9109,10 +9793,12 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const k = f.t / f.life;
       if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
       f.vy -= f.g * dt;
-      f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt;
+      if (f.dir) { f.y += f.vy * dt; f.sp.position.set(f.x, f.y, f.z); }   // placed below, from where it really is
+      else { f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
       f.sp.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
       if (f.word) { const s = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15) * 0.5); f.sp.scale.set(f.w * s, f.h * s, 1); }
     }
+    if (W.placeWords) { const ws = fx.filter(f => f.dir); if (ws.length) W.placeWords(ws); }
   }
   W.shake = a => { cam.shake = Math.max(cam.shake || 0, a); };
   // world point -> interface pixels {x, y, behind, w, h} for things drawn over the city: the page's pixels divided by the
@@ -9124,6 +9810,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     const behind = _pj.z > 1;
     return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * cssW / W.uiK, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * cssH / W.uiK, behind, w: cssW / W.uiK, h: cssH / W.uiK };
   };
+  W.testCamera = updateCamera;   // tools/live/camwalk.js times it
   W.render = () => { updateCamera(0.016); updateSky(0); draw(); };
   // Shader warm-up (2026-12-18, the user: "occasional 0 fps"). The stall finder (tools/live/perfrun.js) showed 2-5 s frames
   // the first time a kind of thing was drawn: the GPU driver (ANGLE on Windows) builds a shader, and the variant for the
@@ -9150,6 +9837,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           for (const k of ['slime', 'rat', 'bin']) { try { W.tintFoe(add(W.monster(k)), 'warm', new THREE.Color(0xff3b1f), 0.8); } catch (e) { /* fine */ } }   // the coloured ones' shaders
           for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
           try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
+          add(heldMesh('straw'));   // what you hold has its own material
           for (const o of extra || []) add(o);
           const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), sx = -fz, sz = fx;
           objs.forEach((o, i) => {
@@ -9175,6 +9863,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             if (PS) { PS.on = Object.assign({}, POST.on); POST.level = 3; POST.warm = true; for (const k in POST.on) POST.on[k] = true; POST.params.ao = Math.max(0.2, PS.ao || 0); }
             try { for (let i = 0; i < 3; i++) { if (!LOW) renderer.shadowMap.needsUpdate = true; draw(); } }
             finally { if (PS) { POST.warm = false; Object.assign(POST.on, PS.on); POST.level = PS.level; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
+            W.headShot(body);   // the photo studio's own target, so the first face costs nothing later
             gl.finish();   // wait for the driver to really build everything (the shadow and post shaders made by these draws)
           } catch (e) { console.warn('[cft] warm-up', e); }
           info.draw = Math.round(performance.now() - d0);
@@ -9195,11 +9884,23 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // no graphics card (SwiftShader, the tests' headless Chrome): building every shader up front takes minutes there
   W.softwareGL = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch (e) { return false; } })();
   W.renderInfo = () => POST && POST.info ? Object.assign({}, POST.info) : ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls });
+  W.shopWin = shopWin;   // which window display a kind of shop gets (tests)
   W.gfx = GFX;     // null on low quality (tests flip GFX.U.uDbg to see the facade shader's inputs)
   W.post = POST;   // null on low quality / WebGL1; tests and the play-test panel read POST.level / POST.params  // the last frame (tests, tuning)
   W.resize = resize;
 
-  // Rotating minimap. opts: {radius, markers:[{x,z,color,emoji,r,ring,edge}], rects:[{x0,z0,x1,z1,fill,stroke}], heading}
+  // the way to your goal on a map (o.way = {pts, color, rest: {x, z}}): a coloured line with a white edge over the streets, dashed
+  // for the part beyond the loaded city. at(x, z) = its place on the canvas, w = the line's width
+  function drawWay(g, way, at, w) {
+    if (!way || way.pts.length < 2) return;
+    g.save(); g.lineJoin = g.lineCap = 'round'; g.beginPath();
+    way.pts.forEach((p, i) => { const q = at(p.x, p.z); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+    g.lineWidth = w * 1.7; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+    g.lineWidth = w; g.strokeStyle = way.color; g.stroke();
+    if (way.rest) { const e = way.pts[way.pts.length - 1], a = at(e.x, e.z), b = at(way.rest.x, way.rest.z); g.beginPath(); g.setLineDash([w * 1.6, w * 2]); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.globalAlpha = 0.8; g.stroke(); }
+    g.restore();
+  }
+  // Rotating minimap. opts: {radius, way, markers:[{x,z,color,emoji,r,ring,edge}], rects:[{x0,z0,x1,z1,fill,stroke}], heading}
   W.drawMinimap = function (mm, o) {
     const g = mm.getContext('2d'), S = mm.width, R = S / 2;
     const k = R / o.radius, px = player.pos.x, pz = player.pos.z, yaw = cam.yaw;
@@ -9217,7 +9918,8 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     g.restore();
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dpr = S / 210;
     const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; };
-    for (const mk of o.markers || []) if (mk.line) { // the general direction to a map marker you're heading to (not the roads)
+    drawWay(g, o.way, (x, z) => { const q = toScreen(x, z); return [R + q[0], R + q[1]]; }, 4.5 * dpr);
+    if (!o.way) for (const mk of o.markers || []) if (mk.line) { // no way over the streets: the general direction to a map marker you're heading to
       let [sx, sz] = toScreen(mk.x, mk.z); const d = Math.hypot(sx, sz), lim = R - 10 * dpr;
       if (d > lim) { sx *= lim / d; sz *= lim / d; }
       g.save(); g.setLineDash([5 * dpr, 5 * dpr]); g.lineWidth = 3 * dpr; g.strokeStyle = mk.color; g.globalAlpha = 0.85;
@@ -9265,6 +9967,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (const r of o.rects || []) { g.fillStyle = r.fill; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); if (r.stroke) { g.strokeStyle = r.stroke; g.lineWidth = 2 / k; g.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); } if (r.label && k > 0.25) { g.font = '700 ' + (12 / k) + 'px Nunito, system-ui'; g.fillStyle = 'rgba(31,26,61,.75)'; g.textAlign = 'center'; g.fillText(r.label, (r.x0 + r.x1) / 2, r.z0 + 16 / k); } }
     g.restore();
     const dpr = Math.max(1, Wd / 600);
+    drawWay(g, o.way, (x, z) => [Wd / 2 + (x - o.cx) * k, H / 2 + (z - o.cz) * k], 4 * dpr);
     for (const mk of (o.markers || [])) {
       const x = Wd / 2 + (mk.x - o.cx) * k, y = H / 2 + (mk.z - o.cz) * k;
       if (x < -20 || y < -20 || x > Wd + 20 || y > H + 20) continue;

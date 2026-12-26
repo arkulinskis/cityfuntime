@@ -54,7 +54,8 @@ Does NOT:
 | `U.hurt()` / `U.flash()` | | Restart the red edge / white flash CSS animation | cft-fun, cft-camp |
 | `U.foe(o)` | `o = {name, lvl, pct, rank}` or `null` | HUD foe bar. Since 2026-11-21 cft-fun hides it once (`F._foeHidden`, cft-fun ~697): enemies show name plates over their heads instead | cft-fun |
 | `U.fade(fn, text)` | `async` | Full-screen fade overlay, runs `fn` in the middle (sleep, travel) | cft-game, cft-fun, home panel |
-| `U.countdown(cb)` | | 3-2-1-GO, then `cb()` | cft-game races (~937) |
+| `U.raceClock(o)`, `U.fmtRace(t, tenth)` | `{t, line, low}` or null | The big race clock at the top centre | cft-game `updateRace` |
+| `U.countdown(cb, from)` | | 3-2-1-GO, then `cb()` | cft-game races (~937) |
 | `U.progress(text, secs)` | `-> Promise` | Overlay with a filling bar | cft-game tagging/scrubbing (~1824, ~1833) |
 | `U.confetti()` | | 140 confetti pieces on `[data-confetti]` | many |
 | `U.dialog(o)` | `-> Promise<bool>` | Typewriter dialogue box, optional question. See Flow | cft-game (`sayLines`, chat), cft-fun, cft-camp, cft-cine fallback |
@@ -63,7 +64,8 @@ Does NOT:
 | `U.ask(label, dflt)` | `-> Promise<string or null>` | Text input card (max 32 chars) | phone rename, cft-game (baby name ~334, business name ~1534) |
 | `U.dance(n, speed)` | `-> Promise<score 0..1>` | Arrow-timing minigame; `>= 0.7` counts as a win at the callers | cft-game steps (~692), turf (~1852), cft-fun (~1345) |
 | `U.quiz(qs, need, who)` | `qs = [[question, [answers], rightIndex]]` -> `Promise<bool>` | Shuffled quiz of `max(need+1, 3)` questions | cft-game steps (~695), turf (~1853) |
-| `U.help(first)` | | Controls card (touch or keyboard list); `first` = welcome text | cft-game (~2296), cft-camp (~270), `H` key, phone |
+| `U.help()` | | All controls, grouped (`HELP_KEYS`, `HELP_TOUCH`); never opens by itself | `H` key, phone |
+| `U.keysCard()` | | Five keys on a small card that blocks nothing; ticks them off, leaves by itself (`D.TUNE.start.keysSecs`) | cft-game `startWorld`, cft-camp `endIntro` |
 | `U.startScreen(me)` | `-> Promise<{name, look, home}>` | New-game form: name, skin/hair/shirt/style, glasses/beard, address search, "Use where I am", 6 preset neighbourhoods (`PLACES`) | cft-game `U.onReady` (~2301) |
 | `U.wardrobe(slot?)` | | Opens the wardrobe (or switches its slot sheet if open) | `I` key, phone (Wardrobe app, Me, Bag, Character) |
 | `U.wardrobeOpen()` | `-> bool` | Is the wardrobe open | no caller found outside cft-ui (kept for tests / modules) |
@@ -90,7 +92,7 @@ Use `python -I tools/where.py --toc theme/assets/cft-ui.js` for exact current ra
 | 7-20 | constants | `PLACES` (6 preset neighbourhoods), `SKIN`, `HAIR`, `SHIRT` palettes, `STYLES` (9 hair styles), `hexN`, `toHex` |
 | 22-103 | `create` + DOM template | The `.cft` shell: `.cft-hud` with `.cft-tl` (you card `.cft-me`, vitals `[data-meters]`, missions `.cft-missions`), `.cft-tr` (`.cft-tc` clock/borough/street/colour chip, `[data-boss]`, `[data-foe]`, `[data-feed]`), `.cft-bl` (`[data-timer]`, minimap `[data-mmwrap]`), `.cft-br` (`[data-act]`, `.cft-hotbar` slots `[data-bonk]` + `[data-pw=water/volt/foam/web/gun]` + `[data-quaff]`, `.cft-btns` block/ride/phone/jump). Then `[data-sight]`, `.cft-joy`, `[data-banners]`, `[data-toast]`, `[data-layer]`, `[data-loading]`, flash, hurt, confetti. Adds class `touch` on coarse pointers |
 | 105-126 | overlays | `stack`, `overlay(html, cls, o)`, `U.isOpen`, `U.closeAll`, `U.overlay`, `U.isTop`, `U.cineMode`. Opening an overlay calls `G.W.unlock()` (releases pointer lock) |
-| 128-239 | small notices | `U.toast`, `U.feed`, banner queue (`bannerQ`, `nextBanner`), `U.prompt`, `U.timer`, `U.loading`, `U.hurt`, `U.foe`, `U.flash`, `U.fade`, `U.countdown`, `U.progress`, `U.confetti` + `confStep` |
+| 128-239 | small notices | `U.toast`, `U.tip`, `U.feed`, `U.banner` (all through `director`), `U.prompt`, `U.timer`, `U.loading`, `U.hurt`, `U.foe`, `U.flash`, `U.fade`, `U.countdown`, `U.progress`, `U.confetti` + `confStep` |
 | 241-355 | dialogue | `speakerOf(line, who)`, `portrait(e)`, `U.dialog`, `U.choose`, `U.confirm`, `U.ask` |
 | 357-447 | minigames | `U.dance` (`nextBeat`, `judge`, `loop`, `end`, `key`), `U.quiz` (`show`, `pickAns`, `end`, `key`) |
 | 449-516 | help + start screen | `U.help`, `U.startScreen` |
@@ -158,8 +160,8 @@ Home screen badges (`homeScreen`, ~894): quests (active + open), people (friends
 | Variable | Meaning |
 |---|---|
 | `stack` | Overlay entries, top = last. Drives `U.isOpen`, key routing, `U.isTop` |
-| `bannerQ`, `bannerBusy` | Banner queue; a queue longer than 2 moves faster (1.7 s each) |
-| `toastT` | Toast hide timer |
+| `words` (`U.words`) | The `director`: headline queue, tips, ticker, comic words. A queue longer than 2 moves faster (1.7 s each) |
+| `hadMouse` | The mouse was captured before a sheet opened: `backToMouse` takes it again (not after Escape) |
 | `conf` | Confetti particles |
 | `last` | `setText` cache (key -> last text) so the HUD only touches the DOM on change |
 | `mmRadius`, `hudT`, `mmT` | Minimap radius (150/380/70 m), slow-HUD timer (0.3 s), minimap redraw timer (0.04 s desktop, 0.1 s touch) |
@@ -222,7 +224,8 @@ cft-ui reads no `D.TUNE` numbers. It reads content tables: `D.CAST` (names, emoj
 2. Add `VIEWS.myapp = function () { ... return html; }` near the related views. Return a `.cft-empty` card if your `G.<module>` may be missing. Escape every player/content string with `esc()`.
 3. Buttons: `data-act="myaction" data-id="..."` and a `case 'myaction':` in `onPhoneClick` (~1213); call `U.refreshPhone()` after changing state, `G.dirty()` after writing the save.
 4. Optional badge: add to the `badge` object in `homeScreen`.
-5. Add the id to a test (gametest.js line ~181 list or your feature's suite) and check the phone at 390 px.
+5. When does it turn up? Add it to `APP_WHEN` (condition, tip) or to `DAY1`. No entry = it shows at once. One new app per `D.TUNE.words.appGap` s of play; it goes to the end and keeps that place (`appList`, `save.appSpots`).
+6. Add the id to a test (gametest.js line ~181 list or your feature's suite) and check the phone at 390 px.
 
 **Add a HUD counter**
 1. Add markup inside the right corner in the template (lines 26-98), with a `data-*` hook and a `title`/`aria-label`. Keep it in a corner: the four-corner rule (nothing in the middle 40-60% column or row) is enforced by `--wild`.
@@ -236,7 +239,7 @@ Use `U.dialog({who, lines, ask: {q, opts: [{t, reply, good, need: {charm: 3}}]}}
 Copy `U.bankPanel`: an `overlay(..., 'cft-center', {dismiss: true})`, a `draw(ov)` that rebuilds `[data-body]`, one delegated click listener on `ov.el`, a `[data-x]` close button. Call it from the interaction in cft-game.
 
 **Add a key binding**
-Add a branch in `onKey` (no-overlay part) and, if held, a release in `onKeyUp` and on `window` `blur`. Add the key to both lists in `U.help` (keyboard and touch), and a touch button if it matters on phones. Remove any new document/window listener in `U.destroy`.
+Add a branch in `onKey` (no-overlay part) and, if held, a release in `onKeyUp` and on `window` `blur`. Add the key to `HELP_KEYS` and `HELP_TOUCH` (`U.help`), and a touch button if it matters on phones. Remove any new document/window listener in `U.destroy`.
 
 Pitfalls:
 - **Escaping:** every interpolated string must go through `esc()` (names, content text, place names from OSM). Numbers from `G.fmt$` are safe. `U.feed` and `U.banner` escape for you; `innerHTML` you build does not.
@@ -268,7 +271,7 @@ Pitfalls:
 
 ## Crazy hair (2026-12-16)
 
-`U.lookEditor` has a "Crazy hair" row (`data-wild`): Surprise me, the names from `W.WILD_HAIR`, or None. Saved as `look.wild`. Below it "Hair dye" (`look.dye`) and "Dyed how" (`data-dyem`, `look.dyeM`).
+`hairRows(look)` draws the two hair rows of the start screen and `U.lookEditor`: "Style" (nine ordinary cuts, `look.style`) and "Wild" (`data-wild`, the names from `CFTHair.STYLES`, saved as `look.wild`; picking a Style deletes it); `hairClick` handles both. `bust(look)` is the drawing of you on the start screen (`data-me`), redrawn at every click: a new style needs a drawing there too. Below it "Hair dye" (`look.dye`) and "Dyed how" (`data-dyem`, `look.dyeM`).
 
 ## Big screens (2026-12-24)
 
@@ -293,3 +296,23 @@ Rules for new interface code:
 5. New elements go inside the shell (`U.canvas.parentElement`), never in `document.body`.
 
 Tests: `--scale` (scaletest.js at seven window sizes), pictures: `--scaleshots`.
+
+## The director (2026-12-25, toxic round 1)
+
+`director(G, U, shell)` at the top of cft-ui.js decides what short-lived words show; numbers in `D.TUNE.words`.
+
+- **How busy** (`U.words.level()`): 0 calm, 1 a fight, 2 a busy one (3 figments after you, or a MEGA).
+- **Headlines**: `U.banner` and `G.hero.word`. Calm: one of each. In a fight: one in all. Banner kind `fail` and countdowns = danger, at once;
+  other banners and `big` words = news, they wait; other words = jokes, dropped when there is no room.
+- **`U.toast`** = an answer to a key press or a warning: at once. **`U.tip(text, undo)`** = something to learn: never in the first 10 s of a
+  fight; `undo` runs when it was never shown (take the "seen" mark back). New one-time explanations must use `U.tip`.
+  Every text shows once per save: `save.said` (kept through the dream). `U.words.first(key)` = the same for a warning. News boxes wait for the end of a fight; a toast makes them step aside.
+- **Ticker**: one at a time, silent in a busy fight. **Feed**: the same line twice becomes ×2. **`U.flash`**: capped.
+- **`W.pop`** asks `gate` (two words + two numbers near you, no repeats) and `place` keeps them off your body, off the headline and apart.
+- **Mouse label**: `.cft-mouse`, only on a mouse device while you play with nothing open and the mouse free.
+- Measure: paste `tools/live/wordcount.js`, `__words.start()`, fight, `__words.report()`.
+
+### A new level (2026-12-25, toxic round 3)
+
+`U.banner('Level N!', text, 'level')` is a card (`it.card`): the big word first, then the card (the text split at ' · ', at most three lines), then whatever waited. It waits for the end of a fight (`D.TUNE.words.cardWait` at most) and for a note that is being read; a toast (an answer) makes it step aside and come back; jokes, the ticker and "+AURA" keep quiet meanwhile. A second level updates the waiting card.
+

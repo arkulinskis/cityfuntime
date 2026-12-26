@@ -611,5 +611,195 @@ function create(env) {
   S.dispose = function () { for (const b of batches) b.m.geometry.dispose(); tg.dispose(); fMat.dispose(); tMat.dispose(); };
   return S;
 }
-window.CFTStrike = { create, MV, CHAINS };
+// ------------------------------------------------------------------ the things in your hands (2026-12-25, toxic round 4:
+// "my weapon is a cardboard box"). Rounded cartoon models, a few hundred to about 2,000 triangles, all made here: surfaces
+// written as formulas, painted per vertex. The grip is the origin, the thing points along -z, its face looks up (+y); the
+// lengths are those of the old boxes, so reach, swings and the ribbon (tipOf) fit. m = a cft-world Merge; low = half the points.
+//   held(m, kind, low, col) -> true, or false when it has no model here (cft-world's boxes)
+// surface classes (cft-gfx.js): 0 matte, 1 lacquer, 3 metal, 6 cloth, 9 plastic / rubber, 10 wood
+const TAU = Math.PI * 2, hx = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255], sst = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const spow = (x, e) => Math.sign(x) * Math.pow(Math.abs(x), e);
+function maker(m, low) {
+  const cnt = n => low ? Math.max(3, Math.round(n * 0.55)) : n;
+  // f(u, v) -> [x, y, z] (0..1 both); inn(u, v) = a point inside, so it knows which way is out; col = hex or (u, v, p) -> rgb
+  function surf(nu, nv, f, inn, col, k) {
+    nu = cnt(nu); nv = cnt(nv);
+    const P = [], N = [], C = [], c0 = typeof col === 'number' ? hx(col) : null; let vote = 0;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, p = f(u, v), e = 0.004, vv = Math.max(e, Math.min(1 - e, v)), a = f(u - e, vv), b = f(u + e, vv), c = f(u, vv - e), d = f(u, vv + e);
+      const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], bx = d[0] - c[0], by = d[1] - c[1], bz = d[2] - c[2];
+      const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], l = Math.hypot(n[0], n[1], n[2]) || 1, q = inn ? inn(u, v) : [0, 0, 0];
+      n[0] /= l; n[1] /= l; n[2] /= l; vote += Math.sign(n[0] * (p[0] - q[0]) + n[1] * (p[1] - q[1]) + n[2] * (p[2] - q[2]));
+      P.push(p); N.push(n); C.push(c0 || col(u, v, p));
+    }
+    const s = vote < 0 ? -1 : 1, W1 = nu + 1;
+    const put = i => { const p = P[i], n = N[i], c = C[i]; m.p.push(p[0], p[1], p[2]); m.n.push(n[0] * s, n[1] * s, n[2] * s); m.c.push(c[0], c[1], c[2]); m.mk.push(k || 0); };
+    const tri = (a, b, c) => { const A = P[a], B = P[b], D = P[c]; if (Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) < 1e-5 || Math.hypot(D[0] - B[0], D[1] - B[1], D[2] - B[2]) < 1e-5 || Math.hypot(A[0] - D[0], A[1] - D[1], A[2] - D[2]) < 1e-5) return; put(a); if (s > 0) { put(b); put(c); } else { put(c); put(b); } };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * W1 + i; tri(a, a + 1, a + W1 + 1); tri(a, a + W1 + 1, a + W1); }
+  }
+  // a hose round a line in the y-z plane (x moves it sideways as a whole); r(v), closed at both ends when r goes to 0 there
+  function tube(line, r, nu, nv, col, k, flat) {
+    const R = typeof r === 'number' ? () => r : r, fl = flat || 1;
+    surf(nu, nv, (u, v) => {
+      const e = 0.01, a = line(Math.max(0, v - e)), b = line(Math.min(1, v + e)), dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dy, dz) || 1, c = line(v), q = R(v), t = u * TAU, n = Math.sin(t) * q * fl;
+      return [c[0] + Math.cos(t) * q, c[1] - dz / l * n, c[2] + dy / l * n];
+    }, (u, v) => line(v), col, k);
+  }
+  const rod = (z0, z1, r0, r1, col, k, nu, y, x) => { tube(v => [x || 0, y || 0, z0 + (z1 - z0) * v], v => r0 + (r1 - r0) * v, nu || 10, 1, col, k); disc(z0, r0, col, k, nu, y, x, 1); disc(z1, r1, col, k, nu, y, x, -1); };
+  const disc = (z, r, col, k, nu, y, x, s) => surf(nu || 10, 1, (u, v) => [(x || 0) + Math.cos(u * TAU) * r * v, (y || 0) + Math.sin(u * TAU) * r * v, z], () => [x || 0, y || 0, z - s], typeof col === 'number' ? col : (u, v, p) => col(u, s > 0 ? 0 : 1, p), k);
+  // turned on a lathe: pts [[r, a]...] smoothed or not, axis x | y | z, at (x, y, z)
+  function lathe(pts, axis, at, nu, nv, col, k, hard) {
+    const f = v => { const q = v * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(q)), t = q - i, a = pts[i], b = pts[i + 1]; if (hard) return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; const z = pts[Math.max(0, i - 1)], c = pts[Math.min(pts.length - 1, i + 2)], g = n => 0.5 * (2 * a[n] + (b[n] - z[n]) * t + (2 * z[n] - 5 * a[n] + 4 * b[n] - c[n]) * t * t + (3 * a[n] - z[n] - 3 * b[n] + c[n]) * t * t * t); return [Math.max(0, g(0)), g(1)]; };
+    const lay = (r, a, t) => axis === 'x' ? [at[0] + a, at[1] + Math.cos(t) * r, at[2] + Math.sin(t) * r] : axis === 'y' ? [at[0] + Math.cos(t) * r, at[1] + a, at[2] + Math.sin(t) * r] : [at[0] + Math.cos(t) * r, at[1] + Math.sin(t) * r, at[2] + a];
+    surf(nu, nv, (u, v) => { const q = f(v); return lay(q[0], q[1], u * TAU); }, null, col, k);
+  }
+  // an egg or a soft box: half sizes, e = 1 egg .. 0.25 box with round edges; rx tips it nose down / up, ry turns it
+  function blob(x, y, z, a, b, c, col, k, e, nu, nv, rx, ry) {
+    const E = e || 1, cx = Math.cos(rx || 0), sx = Math.sin(rx || 0), cy = Math.cos(ry || 0), sy = Math.sin(ry || 0);
+    surf(nu || 14, nv || 9, (u, v) => {
+      const t = u * TAU, w = (v - 0.5) * Math.PI, cw = spow(Math.cos(w), E), X = a * cw * spow(Math.cos(t), E), Z = c * cw * spow(Math.sin(t), E), Y = b * spow(Math.sin(w), E);
+      const Y2 = Y * cx - Z * sx, Z2 = Y * sx + Z * cx; return [x + X * cy + Z2 * sy, y + Y2, z - X * sy + Z2 * cy];
+    }, () => [x, y, z], col, k);
+  }
+  // a flat shape with a round edge: pts = its outline [x, z] (closed, smoothed), h = half its thickness, mid = its middle
+  function slab(pts, mid, y, h, round, nu, col, k, ny) {
+    const n = pts.length, at = u => { const q = ((u % 1) + 1) % 1 * n, i = Math.floor(q), t = q - i, g = c => { const z = pts[(i + n - 1) % n][c], a = pts[i % n][c], b = pts[(i + 1) % n][c], d = pts[(i + 2) % n][c]; return 0.5 * (2 * a + (b - z) * t + (2 * z - 5 * a + 4 * b - d) * t * t + (3 * a - z - 3 * b + d) * t * t * t); }; return [g(0), g(1)]; };
+    surf(nu, ny || 12, (u, v) => { const o = at(u), f = (Math.max(0.35, Math.min(0.65, v)) - 0.5) / 0.3 * Math.PI, q = v < 0.35 ? (1 - round) * v / 0.35 : v > 0.65 ? (1 - round) * (1 - v) / 0.35 : 1 - round + round * Math.cos(f); return [mid[0] + (o[0] - mid[0]) * q, y + h * Math.sin(f), mid[1] + (o[1] - mid[1]) * q]; }, (u, v) => { const o = at(u); return [mid[0] + (o[0] - mid[0]) * 0.5 * Math.min(1, v / 0.35, (1 - v) / 0.35), y, mid[1] + (o[1] - mid[1]) * 0.5 * Math.min(1, v / 0.35, (1 - v) / 0.35)]; }, col, k);
+  }
+  return { surf, tube, rod, disc, lathe, blob, slab };
+}
+
+const HELD = {
+  // a red electric guitar, held by the neck like a club: two horns, a white scratch plate, pick-ups, knobs, frets, strings, pegs
+  guitar(q) {
+    const O = [[0.055, -0.5], [0.1, -0.455], [0.165, -0.44], [0.17, -0.52], [0.142, -0.62], [0.16, -0.71], [0.2, -0.8], [0.2, -0.91], [0.14, -1.0], [0, -1.035], [-0.14, -1.0], [-0.2, -0.91], [-0.2, -0.8], [-0.16, -0.7], [-0.145, -0.6], [-0.18, -0.48], [-0.185, -0.4], [-0.115, -0.42], [-0.055, -0.5]];
+    const red = hx(0xf0322c), deep = hx(0x8a0f1c), hot = hx(0xff7a2a);
+    q.slab(O, [0, -0.76], 0, 0.045, 0.16, 38, (u, v, p) => { const d = Math.min(1, Math.hypot(p[0] / 0.2, (p[2] + 0.78) / 0.29)); return mixc(mixc(hot, red, sst(0.15, 0.6, d)), deep, sst(0.74, 1.02, d)); }, 1, 14);
+    q.slab([[0.045, -0.53], [0.12, -0.55], [0.1, -0.64], [0.12, -0.74], [0.155, -0.84], [0.09, -0.9], [0.02, -0.87], [-0.05, -0.86], [-0.075, -0.7], [-0.1, -0.52]], [0, -0.7], 0.047, 0.006, 0.08, 22, 0xfff6e6, 9, 7);   // the scratch plate
+    for (const z of [-0.63, -0.75]) { q.blob(0, 0.058, z, 0.062, 0.013, 0.02, 0x1f1a3d, 9, 0.4, 12, 6); }
+    q.blob(0, 0.058, -0.86, 0.066, 0.012, 0.014, 0xd8dde4, 3, 0.4, 12, 6);                                         // the bridge
+    for (const [x, z] of [[0.125, -0.86], [0.12, -0.92], [0.075, -0.95]]) q.lathe([[0, 0.022], [0.017, 0.02], [0.019, 0.004], [0.021, 0]], 'y', [x, 0.048, z], 10, 3, 0xffc21f, 3, true);
+    q.blob(0, 0.022, -0.2, 0.031, 0.024, 0.345, 0xd99a55, 10, 0.55, 12, 8);                                          // the neck, its board, frets and dots
+    q.blob(0, 0.043, -0.235, 0.03, 0.01, 0.31, 0x5b3423, 10, 0.3, 8, 6);
+    for (let i = 0; i < 9; i++) q.blob(0, 0.053, 0.03 - i * 0.062, 0.029, 0.0035, 0.0035, 0xe9edf2, 3, 0.6, 6, 4);
+    for (const i of [2, 4, 6]) q.blob(0, 0.053, 0.061 - i * 0.062, 0.008, 0.003, 0.008, 0xfff6e6, 9, 1, 8, 4);
+    q.slab([[0.03, 0.1], [0.05, 0.16], [0.055, 0.25], [0.035, 0.33], [-0.02, 0.36], [-0.062, 0.32], [-0.05, 0.22], [-0.032, 0.1]], [0, 0.22], 0.018, 0.018, 0.12, 22, 0xe8322c, 1, 8);   // the head
+    for (let i = 0; i < 6; i++) { const x = i % 2 ? 0.066 : -0.07, z = 0.17 + (i >> 1) * 0.06; q.blob(x, 0.018, z, 0.016, 0.012, 0.012, 0xe9edf2, 3, 0.7, 8, 5); }
+    for (const x of [-0.017, -0.006, 0.006, 0.017]) q.tube(v => [x, 0.061, 0.14 - v * 1.0], 0.0022, 4, 1, 0xf4f1ea, 3);
+  },
+  // a real baguette: tapered ends, crust that is darker below and at the tips, five slashes with the pale crumb showing
+  baguette(q) {
+    const crust = hx(0xd98f3a), dark = hx(0x9a5420), gold = hx(0xf0b45c), crumb = hx(0xffe9b8);
+    const cut = (z, x) => { let c = 0; for (let i = 0; i < 5; i++) { const d = z - (0.02 - i * 0.165) + 0.06 + x * 1.1; c = Math.max(c, 1 - Math.min(1, Math.abs(d) / 0.034)); } return c; };
+    q.tube(v => { const w = v * 2 - 1; return [0, 0.03 - 0.035 * w * w, 0.14 - v * 1.03]; }, v => { const w = Math.abs(v * 2 - 1), z = 0.14 - v * 1.03; return 0.066 * Math.pow(Math.max(0, 1 - Math.pow(w, 5)), 0.5) * (1 + 0.05 * Math.cos((z - 0.04) * 38)); }, 18, 56,
+      (u, v, p) => { const up = Math.sin(u * TAU), w = Math.abs(v * 2 - 1), top = up < 0 ? 0 : sst(0.15, 0.6, up); void p; let c = mixc(mixc(dark, crust, sst(-1, 0.1, up)), gold, sst(0.35, 1, up) * 0.6); c = mixc(c, dark, sst(0.8, 1, w) * 0.75); return mixc(c, crumb, sst(0.25, 0.75, cut(p[2], p[0])) * top); }, 0);
+    for (let i = 0; i < 5; i++) { const z = -0.04 - i * 0.165, w = Math.abs((0.14 - z) / 1.03 * 2 - 1); q.blob(0, 0.03 - 0.035 * w * w + 0.057, z, 0.046, 0.014, 0.017, crumbOf, 0, 1, 10, 6, 0, -0.72); }
+  },
+  // the rubber chicken, held by its feet: long neck, open beak, surprised eyes
+  chicken(q) {
+    const Y = 0xffd93d, R = 0xf0322c, O = 0xff8a1a;
+    q.tube(v => [0, 0.01 - 0.02 * Math.sin(v * 3), -0.13 - v * 0.55], v => v < 0.55 ? 0.105 * Math.sqrt(Math.max(0, Math.sin(Math.min(1, v / 0.5) * Math.PI * 0.62) * 1.05)) : 0.0455 + 0.057 * Math.pow(Math.max(0, 1 - (v - 0.55) / 0.2), 2), 16, 22, (u, v) => mixc(hx(0xe9a91c), hx(Y), sst(-0.9, 0.4, Math.sin(u * TAU))), 9);
+    q.blob(0, 0.018, -0.7, 0.062, 0.066, 0.072, Y, 9, 1, 14, 10);
+    for (const s of [-1, 1]) { q.blob(s * 0.1, 0.0, -0.27, 0.02, 0.052, 0.085, 0xf7c21f, 9, 1, 10, 8, 0.35, s * 0.25); q.blob(s * 0.042, 0.052, -0.735, 0.023, 0.023, 0.023, 0xffffff, 9, 1, 10, 7); q.blob(s * 0.05, 0.057, -0.753, 0.01, 0.011, 0.01, 0x1f1a3d, 9, 1, 8, 6);
+      q.tube(v => [s * (0.035 + 0.012 * v), -0.02, -0.17 + v * 0.27], v => 0.014 + 0.01 * Math.sin(v * 6), 8, 8, O, 9);
+      for (let i = -1; i <= 1; i++) q.blob(s * 0.047 + i * 0.024, -0.022, 0.13 - Math.abs(i) * 0.012, 0.011, 0.009, 0.036, O, 9, 1, 8, 5, 0, i * 0.4); }
+    q.lathe([[0.034, 0], [0.026, 0.045], [0, 0.092]], 'z', [0, 0, 0], 10, 5, O, 9); q.shift(0, 0.012, -0.76, Math.PI + 0.16);                       // beak, open: it is screaming
+    q.lathe([[0.03, 0], [0.022, 0.035], [0, 0.07]], 'z', [0, 0, 0], 10, 5, O, 9); q.shift(0, -0.022, -0.752, Math.PI - 0.42);
+    for (const [y, z, r] of [[0.092, -0.675, 0.021], [0.1, -0.705, 0.026], [0.09, -0.738, 0.02]]) q.blob(0, y, z, 0.013, r, r, R, 9, 1, 9, 7);
+    q.blob(0, -0.062, -0.765, 0.014, 0.033, 0.017, R, 9, 1, 9, 7);
+  },
+  // a fat feather pillow: four pinched corners, blue ticking stripes, a piped seam
+  pillow(q) {
+    const W = hx(0xf3ecdc), B = hx(0x4f8fc8), X = 0.29, Z = 0.39, edge = (a, b) => [a * (1 - 0.13 * (1 - b * b)), b * (1 - 0.1 * (1 - a * a))];
+    for (const s of [-1, 1]) q.surf(16, 18, (u, v) => { const a = u * 2 - 1, b = v * 2 - 1, e = edge(a, b), t = Math.pow(Math.max(0, (1 - a * a) * (1 - b * b)), 0.42); return [e[0] * X, s * t * 0.125 * (1 + 0.05 * Math.sin(a * 7 + b * 4)), e[1] * Z - 0.4]; }, () => [0, 0, -0.4], (u, v) => { const c = u * 9 % 1; return mixc(W, B, sst(0.62, 0.7, c) * (1 - sst(0.92, 1, c))); }, 6);
+    q.surf(44, 6, (u, v) => { const n = ((u % 1) + 1) % 1 * 4, i = Math.floor(n) % 4, t = (n % 1) * 2 - 1, c = [[t, -1], [1, t], [-t, 1], [-1, -t]][i], e = edge(c[0], c[1]), a = v * TAU, l = Math.hypot(e[0], e[1]) || 1; return [e[0] * X + e[0] / l * Math.cos(a) * 0.013, Math.sin(a) * 0.013, e[1] * Z - 0.4 + e[1] / l * Math.cos(a) * 0.013]; }, (u, v) => { const n = ((u % 1) + 1) % 1 * 4, i = Math.floor(n) % 4, t = (n % 1) * 2 - 1, c = [[t, -1], [1, t], [-t, 1], [-1, -t]][i], e = edge(c[0], c[1]); void v; return [e[0] * X, 0, e[1] * Z - 0.4]; }, 0x5b8fc4, 6);
+    q.blob(0, 0, 0.0, 0.05, 0.03, 0.05, 0xfffdf6, 6, 1, 10, 6);                                                         // the corner scrunched in your fist
+  },
+  // a pool noodle: foam with a groove, a hole at the end, and it droops
+  noodle(q) {
+    const G = hx(0x34d95f), D = hx(0x159a45), L = hx(0xa9f7b2), line = v => [0, 0.03 * Math.sin(v * 3.1), 0.1 - v * 1.5];
+    q.tube(line, v => v < 0.012 || v > 0.988 ? 0.062 : 0.074, 18, 30, (u, v) => { const s = Math.abs((u * 6) % 1 - 0.5); return mixc(mixc(G, D, sst(0.36, 0.5, s)), L, sst(0.3, 1, Math.sin(u * TAU)) * 0.45 + (v > 0.9 ? 0.15 : 0)); }, 9);
+    for (const v of [0, 1]) { const c = line(v), s = v ? -1 : 1; q.surf(18, 2, (a, b) => [c[0] + Math.cos(a * TAU) * (0.026 + 0.036 * b), c[1] + Math.sin(a * TAU) * (0.026 + 0.036 * b), c[2]], () => [c[0], c[1], c[2] - s], 0x8df09a, 9); q.surf(12, 1, (a, b) => [c[0] + Math.cos(a * TAU) * 0.027 * b, c[1] + Math.sin(a * TAU) * 0.027 * b, c[2] - s * 0.004], () => [c[0], c[1], c[2] - s], 0x0d5a2a, 0); }
+  },
+  // a paper straw as big as a flute, red and white all the way round
+  straw(q) {
+    const W = hx(0xffffff), R = hx(0xf0322c);
+    q.tube(v => [0, 0.02, 0.1 - v * 0.74], 0.03, 16, 44, (u, v) => { const s = ((u + v * 5.5) % 1 + 1) % 1; return mixc(W, R, sst(0.46, 0.54, s) * (1 - sst(0.94, 1, s))); }, 1);
+    for (const [z, s] of [[0.1, 1], [-0.64, -1]]) { q.surf(16, 1, (a, b) => [Math.cos(a * TAU) * (0.021 + 0.009 * b), 0.02 + Math.sin(a * TAU) * (0.021 + 0.009 * b), z], () => [0, 0.02, z - s], 0xffffff, 1); q.surf(12, 1, (a, b) => [Math.cos(a * TAU) * 0.021 * b, 0.02 + Math.sin(a * TAU) * 0.021 * b, z - s * 0.006], () => [0, 0.02, z - s], 0x5b1f26, 0); }
+    q.blob(0, 0.026, -0.655, 0.019, 0.019, 0.019, 0xf4f1ea, 0, 1, 8, 6);                                              // the next spitball, half out
+  },
+  // a selfie stick: rubber grip with a red button, three chrome sections, a phone that is filming you
+  selfie(q) {
+    q.tube(v => [0, 0, 0.12 - v * 0.34], v => v < 0.02 || v > 0.98 ? 0.0001 : 0.031 + 0.005 * Math.cos(v * 50), 12, 26, 0x2b2540, 9);
+    q.blob(0, 0.034, -0.03, 0.011, 0.008, 0.017, 0xf0322c, 9, 1, 8, 5);
+    for (const [a, b, r] of [[-0.2, -0.75, 0.018], [-0.72, -1.25, 0.0145], [-1.22, -1.74, 0.011]]) { q.rod(a, b, r, r, 0xd8dde4, 3, 10); q.rod(a - 0.005, a - 0.05, r + 0.006, r + 0.006, 0x8f97a3, 3, 10); }
+    q.blob(0, 0.015, -1.76, 0.036, 0.02, 0.026, 0x2b2540, 9, 0.5, 10, 6); q.blob(0, 0.315, -1.76, 0.03, 0.016, 0.026, 0x2b2540, 9, 0.5, 10, 6);
+    const phone = (z, h, d, w, c, k) => q.blob(0, 0.165, z, w, h, d, c, k, 0.28, 20, 10);
+    phone(-1.78, 0.155, 0.013, 0.085, 0xff5c8a, 1);
+    q.surf(8, 14, (u, v) => [(u - 0.5) * 0.146, 0.03 + v * 0.27, -1.7655], () => [0, 0.165, -1.78], (u, v, p) => { const d = Math.hypot(p[0], (p[1] - 0.16)), m = Math.abs(d - 0.032) < 0.011 && p[1] < 0.15; return m ? hx(0x1f1a3d) : d < 0.055 ? hx(0xffd23f) : mixc(hx(0x6fd3ff), hx(0x9b7bff), v); }, 9);   // you, smiling
+    q.blob(0, 0.32, -1.766, 0.03, 0.004, 0.003, 0x1f1a3d, 0, 0.6, 6, 4);
+    for (const x of [-0.045, -0.015]) q.lathe([[0.012, 0], [0.012, 0.006], [0, 0.006]], 'z', [x, 0.28, -1.8], 8, 2, 0x1f1a3d, 1, true);
+  },
+  // a yo-yo the size of a dinner plate: two rounded halves with a star, the string wound between them, its loop on your finger
+  yoyo(q) {
+    const P = hx(0xff4f86), Y = hx(0xffd23f), W = hx(0xffffff), c = [0.03, 0, -0.08];
+    for (const s of [-1, 1]) q.surf(30, 11, (u, v) => { const t = u * TAU, r = v < 0.75 ? v / 0.75 * 0.118 : 0.118 + 0.012 * Math.sin((v - 0.75) / 0.25 * Math.PI), a = v < 0.75 ? 0.074 - 0.03 * Math.pow(v / 0.75, 4) : 0.044 - (v - 0.75) / 0.25 * 0.036; return [c[0] + s * a, c[1] + Math.cos(t) * r, c[2] + Math.sin(t) * r]; }, () => [c[0] + s * 0.02, c[1], c[2]],
+      (u, v) => { const r = v / 0.75, st = 0.44 + 0.2 * Math.cos(u * TAU * 5); return r < st ? Y : r < 0.86 ? P : r < 1 ? W : hx(0xd92e66); }, 1);
+    q.lathe([[0, -0.012], [0.07, -0.012], [0.07, 0.012], [0, 0.012]], 'x', c, 18, 3, 0xf4f1ea, 6, true);
+    q.surf(16, 6, (u, v) => { const t = u * TAU, a = v * TAU, r = 0.026 + 0.004 * Math.cos(a); return [0.004 * Math.sin(a), Math.cos(t) * r + 0.02, Math.sin(t) * r]; }, u => [0, Math.cos(u * TAU) * 0.026 + 0.02, Math.sin(u * TAU) * 0.026], 0xf4f1ea, 6);
+  },
+  // a frozen fish, held by the tail: blue back, silver belly, fins, a very surprised face, ice on top
+  fish(q) {
+    const back = hx(0x2f6f96), side = hx(0x9ccfe4), belly = hx(0xf3fbff), F = 0x3f86ad, prof = v => 0.135 * Math.pow(Math.sin(Math.pow(v, 0.8) * Math.PI), 0.8) * (0.62 + 0.55 * v) + 0.02 * (1 - v);
+    q.surf(18, 26, (u, v) => { const t = u * TAU, r = prof(v); return [Math.cos(t) * r * 0.5, Math.sin(t) * r + 0.012 * Math.sin(v * 3), -0.05 - v * 0.8]; }, (u, v) => [0, 0.012 * Math.sin(v * 3), -0.05 - v * 0.8], (u, v) => { const s = Math.sin(u * TAU), sc = 0.06 * Math.sin(v * 90) * Math.cos(u * TAU * 9); let c = mixc(mixc(belly, side, sst(-0.75, -0.1, s)), back, sst(0.15, 0.7, s)); c = mixc(c, [1, 1, 1], Math.max(0, sc) * 3 * (v < 0.72 ? 1 : 0)); return Math.abs(v - 0.745 - 0.03 * s * s) < 0.018 ? back : c; }, 5);
+    const fin = (pts, mid, tf) => { q.slab(pts, mid, 0, 0.012, 0.3, 14, F, 5, 6); q.stand(tf); };   // flat, then stood up on its edge
+    fin([[0.0, -0.03], [0.05, 0.02], [0.13, 0.12], [0.1, 0.13], [0.0, 0.075], [-0.1, 0.13], [-0.13, 0.12], [-0.05, 0.02]], [0, 0.045], 0);
+    fin([[0.1, -0.2], [0.185, -0.27], [0.17, -0.38], [0.12, -0.52], [0.09, -0.4]], [0.13, -0.36], 0);
+    fin([[-0.1, -0.3], [-0.175, -0.29], [-0.17, -0.36], [-0.11, -0.42]], [-0.13, -0.34], 0);
+    for (const s of [-1, 1]) { q.blob(s * 0.05, 0.035, -0.735, 0.02, 0.03, 0.03, 0xffffff, 1, 1, 10, 8); q.blob(s * 0.066, 0.036, -0.742, 0.008, 0.014, 0.014, 0x1f1a3d, 1, 1, 8, 6); q.blob(s * 0.066, -0.02, -0.55, 0.012, 0.028, 0.055, F, 5, 1, 8, 6, -0.4, s * 0.4); }
+    q.surf(12, 6, (u, v) => { const t = u * TAU, a = v * TAU, r = 0.026 + 0.01 * Math.cos(a); return [Math.cos(t) * r * 0.8, Math.sin(t) * r + 0.002, -0.85 + 0.01 * Math.sin(a)]; }, u => [Math.cos(u * TAU) * 0.021, Math.sin(u * TAU) * 0.026, -0.85], 0xe58a8a, 5);   // oh
+    for (const [x, y, z, r] of [[0.01, 0.13, -0.3, 0.05], [-0.02, 0.125, -0.42, 0.042], [0.02, 0.12, -0.52, 0.035], [0.05, 0.05, -0.2, 0.03]]) q.blob(x, y, z, r, r * 0.55, r * 1.1, 0xe6f8ff, 2, 0.6, 9, 6, 0.2, x * 20);
+  },
+  plunger(q) {
+    q.tube(v => [0, 0, 0.12 - v * 0.98], v => v < 0.005 || v > 0.995 ? 0.0001 : v < 0.05 ? 0.036 : 0.026, 12, 22, (u, v) => mixc(hx(0xe0a45e), hx(0xb97836), 0.5 + 0.5 * Math.sin(u * 12 + v * 9)), 10);
+    q.lathe([[0.03, 0.09], [0.045, 0.07], [0.05, 0.03], [0.1, 0.0], [0.158, -0.05], [0.172, -0.1], [0.165, -0.115], [0.14, -0.1], [0.05, -0.02], [0, -0.01]], 'z', [0, 0, -0.88], 20, 16, (u, v) => mixc(hx(0xe0402f), hx(0x7c1410), v > 0.72 ? 1 : sst(0.5, 0.62, v) * 0.25), 9);
+  },
+  pan(q) {
+    q.lathe([[0, -0.02], [0.12, -0.02], [0.15, -0.012], [0.172, 0.03], [0.18, 0.034], [0.178, 0.026], [0.15, -0.004], [0.115, -0.008], [0, -0.008]], 'y', [0, 0, -0.42], 26, 14, (u, v) => v > 0.52 ? hx(0x4d4a5c) : hx(0x2b2838), 3);
+    q.slab([[0.035, -0.26], [0.024, -0.12], [0.03, 0.06], [0.022, 0.12], [-0.022, 0.12], [-0.03, 0.06], [-0.024, -0.12], [-0.035, -0.26]], [0, -0.07], 0.016, 0.016, 0.3, 18, 0xe8432f, 9, 8);
+    q.slab([[0.06, -0.36], [0.09, -0.43], [0.05, -0.5], [-0.02, -0.52], [-0.085, -0.46], [-0.07, -0.37], [-0.01, -0.34]], [0, -0.43], -0.004, 0.006, 0.3, 18, 0xffffff, 9, 6); q.blob(-0.005, 0.003, -0.43, 0.034, 0.02, 0.034, 0xffb81f, 1, 1, 12, 7);   // somebody's breakfast
+  },
+  // an umbrella, rolled up, hanging from its crook (its own frame: the crook at the origin, the tip straight down)
+  furled(q, col) { const C = hx(col); brolly(q);
+    q.surf(26, 14, (u, v) => { const t = u * TAU, y = -0.27 - v * 0.6, w = v < 0.1 ? 0.5 + v * 5 : 1 - Math.pow((v - 0.1) / 0.9, 1.6) * 0.8, r = (0.056 + 0.009 * Math.cos(t * 8 + v * 5)) * w; return [Math.cos(t) * r, y, Math.sin(t) * r]; }, (u, v) => [0, -0.27 - v * 0.6, 0], (u, v) => Math.abs(v - 0.32) < 0.04 ? hx(0xffffff) : mixc(C, hx(0x1f1a3d), 0.35 * sst(0.2, 0.9, 0.5 - 0.5 * Math.cos(u * TAU * 8 + v * 5))), 6); },
+  // the same one open, facing -z: eight panels in two tones, scalloped edge, ribs inside
+  open(q, col) {
+    const C = hx(col), L = mixc(C, [1, 1, 1], 0.72), D = mixc(C, [0.12, 0.1, 0.24], 0.35), R = 0.5;
+    const f = s => (u, v) => { const t = u * TAU, g = Math.abs(Math.cos(t * 4)), r = v * R * (1 - 0.07 * v * (1 - g)), b = v * v * 0.26 * (1 + 0.1 * (1 - g)) - 0.012 * s; return [Math.cos(t) * r, Math.sin(t) * r, -0.3 + b]; };
+    q.surf(40, 9, f(1), () => [0, 0, 0.5], (u, v) => Math.floor(u * 8 + 0.0001 - (u >= 1 ? 1 : 0)) % 2 ? L : v > 0.93 ? D : C, 6);
+    q.surf(24, 5, f(-1), () => [0, 0, -9], () => D, 6);
+    for (let i = 0; i < 8; i++) { const t = (i + 0) / 8 * TAU, a = Math.cos(t), b = Math.sin(t); q.surf(4, 4, (u, v) => { const r = v * R * 0.98, w = (u - 0.5) * 0.012; return [a * r - b * w, b * r + a * w, -0.3 + v * v * 0.26 + 0.02]; }, () => [0, 0, -9], 0xd8dde4, 3); }
+    q.rod(-0.39, 0.3, 0.015, 0.015, 0x2b2540, 1, 8); q.lathe([[0, -0.05], [0.013, -0.03], [0.02, 0]], 'z', [0, 0, -0.37], 10, 4, 0xffc21f, 3);
+    const hook = v => v < 0.3 ? [0, 0, 0.28 + v * 0.4] : [0, -0.055 + 0.055 * Math.cos((v - 0.3) / 0.7 * 3.3), 0.4 + 0.055 * Math.sin((v - 0.3) / 0.7 * 3.3)];
+    q.tube(hook, v => v < 0.01 || v > 0.99 ? 0.0001 : 0.018, 9, 18, 0xa8642f, 10);
+  },
+};
+const crumbOf = (u, v, p) => { void p; return mixc(hx(0xffe9b8), hx(0xe9b25e), Math.abs(v - 0.5) < 0.12 ? 0.6 : 0); };
+function brolly(q) {
+  const hook = v => v < 0.25 ? [0, -0.24 + v * 0.8, 0.055] : [0, -0.04 + 0.055 * Math.sin((v - 0.25) / 0.75 * 3.5), 0.055 * Math.cos((v - 0.25) / 0.75 * 3.5)];
+  q.tube(v => { const c = hook(v); return [0, c[1], c[2] - 0.055]; }, v => v < 0.01 || v > 0.99 ? 0.0001 : 0.019, 9, 20, 0xa8642f, 10);
+  q.tube(v => [0, -0.2 - v * 0.78, 0], 0.012, 8, 2, 0xd8dde4, 3); q.lathe([[0.017, 0], [0.012, -0.05], [0, -0.09]], 'y', [0, -0.88, 0], 8, 4, 0xffc21f, 3);
+}
+function held(m, kind, low, col) {
+  const f = Object.prototype.hasOwnProperty.call(HELD, kind) && HELD[kind]; if (!f) return false;
+  const q = maker(m, low); let i0 = 0;
+  // the last piece made: turned round x by a and moved there / stood up on its edge (x becomes y)
+  const each = fn => { for (let i = i0; i < m.p.length; i += 3) { fn(m.p, i, 1); fn(m.n, i, 0); } };
+  for (const n of ['surf', 'slab', 'lathe']) { const g = q[n]; q[n] = (...a) => { i0 = m.p.length; g(...a); }; }
+  q.shift = (x, y, z, a) => { const c = Math.cos(a), s = Math.sin(a); each((A, i, mv) => { const Y = A[i + 1], Z = A[i + 2]; A[i] += x * mv; A[i + 1] = Y * c - Z * s + y * mv; A[i + 2] = Y * s + Z * c + z * mv; }); };
+  q.stand = () => each((A, i) => { const X = A[i]; A[i] = -A[i + 1]; A[i + 1] = X; });
+  f(q, col || 0x7b52c7); return true;
+}
+window.CFTStrike = { create, MV, CHAINS, held };
 })();

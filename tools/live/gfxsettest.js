@@ -80,6 +80,23 @@ window.__gfxOut = []; window.__gfxDone = false;
     ok(/Switch a few effects off/.test($('[data-toast]').textContent) && btn.classList.contains('pulse'), 'and it says so, pointing at the button');
     const low = W.perf().level; W.perfTest(1 / 100, 2500); ok(W.perf().level < low, 'fast frames bring it back up: ' + W.perf().level); W.onSlow = old;
     G.setGfx({ preset: 'smooth', sw: {} }); W.perfTest(1 / 15, 200); ok(W.perf().level === 3, 'a preset you chose is never changed for you');
+    // windows at night hold still (toxic round 3: "haunted disco windows"): the same picture with the windows' clock 0.2 s apart,
+    // three times back and forth so only what that clock changes counts; the largest change of any 16 px patch, out of 255
+    G.setGfx({ preset: 'gorgeous', sw: {} });
+    if (W.gfx) {
+      const U = W.gfx.U, c0 = s.clock, yaw0 = W.cam.yaw, B = 8, w = 640, h = 360, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d', { willReadFrequently: true }), get = Object.getOwnPropertyDescriptor(U.uTime, 'value'); let t = 200, worst = 0, calm = 0;
+      s.clock = 23; G.stepSim(4, true); Object.defineProperty(U.uTime, 'value', { configurable: true, enumerable: true, get: () => t, set() {} });
+      const snap = q => { t = q; W.render(); g.drawImage(R.domElement, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h / B / B * 3); for (let i = 0; i < w * h; i++) { const b = (((i / w | 0) / B | 0) * (w / B) + ((i % w) / B | 0)) * 3; for (let k = 0; k < 3; k++) o[b + k] += d[i * 4 + k] / B / B; } return o; };
+      try {
+        for (const turn of [0, 1.57, 3.14, 4.71]) { W.cam.yaw = yaw0 + turn; snap(200); snap(200);
+          for (let k = 0; k < 8; k++) { const a = snap(200 + k * 0.6), b = snap(200.2 + k * 0.6), a2 = snap(200 + k * 0.6), b2 = snap(200.2 + k * 0.6);
+            for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.min(Math.abs(a[i] - b[i]), Math.abs(b[i] - a2[i]), Math.abs(a2[i] - b2[i]))); } }
+        calm = U.uCalm.value;
+      } finally { Object.defineProperty(U.uTime, 'value', get); s.clock = c0; W.cam.yaw = yaw0; }
+      ok(worst < 20, 'windows at night hold still: at most ' + worst.toFixed(1) + ' of 255 in 0.2 s (it was 141)');
+      ok(calm === (matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0), 'and not even a TV glows softer and brighter with reduced motion');
+    }
     // objects: each picks its own model by distance
     G.setGfx({ preset: 'gorgeous', sw: {} }); picture();
     const P = W.pools(); info('pools ' + P.pools + ' of ' + P.all + ', ' + P.inst + ' objects in the picture');

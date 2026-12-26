@@ -17,7 +17,7 @@
 
 ## Responsibilities
 
-- **The opening** ("fever dream"): 3 immortal minutes of everything chasing you, then waking at home with level 1 and $0.
+- **The opening** ("fever dream"): 90 immortal seconds of everything chasing you (`D.CAMPAIGN.INTRO_SECS`, high points in `BEATS`), then waking at home with level 1, $0 and one souvenir.
 - **The crazy list:** `K.allow(id)` = which of `D.CAMPAIGN.WILD` is switched on, one more per finished mission (`tier`).
 - **The mission cap:** `K.capOpen(ids)` limits story/side missions on the map to `D.CAMPAIGN.CAP[min(tier, 2)]` (1, 3, 5).
 - **Ammo** for shooters (crates, drops, secrets), **powers** water (1), lightning (2), extinguisher (hold 3).
@@ -58,7 +58,7 @@ hotbar markup (cft-ui.js), or handle shooter selection (cft-aim.js slot 5).
 | `K.markers` | `(list)` | minimap: fires, MEGAs, near stashes | cft-ui.js minimap | L1045 |
 | `K.summary` | `()` | phone app data | cft-ui.js `VIEWS.camp` | L1051 |
 | `K.bolt` | `(x0, y0, z0, x1, y1, z1, thick)` | draw a lightning bolt | cft-wild.js `X.conduct` | L1076 |
-| `K.test` | `{pwCd, spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse}` | test handles | camptest.js, cft-debug.js | L1077 |
+| `K.test` | `{pwCd, spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse, sheltered}` | test handles | camptest.js, cft-debug.js | L1077 |
 | `K.megas` `K.fires` `K.spots` `K.stash` `K.storm` | arrays / Map / object | live state | cft-wild, cft-aim, tests | L34 |
 | `K.destroy` | `()` | clears meshes, DOM and world hooks | cft-game.js `destroy` | L1078 |
 
@@ -135,11 +135,21 @@ flowchart TD
 
 `K.startIntro` (~L150): takes the dream snapshot, travels 220-360 m from home, clock 21.8, `cft-panic` class, countdown,
 a storm for the whole opening. `introTick` (~L175): keeps `introFoes` figments with `{aggro: 999, introFoe: true}`, a
-champion pack every 45 s, King Blob after 50 s, a MEGA at ~75 s with 0.35 health and no rewards, a random street event every
-22 s, fires every 2.5-4.5 s, panic ticker lines. All powers/ammo are free (∞). `endIntro` (~L233): removes everything,
+champion pack, King Blob, a MEGA (0.35 health, no rewards) and street events at the seconds in `D.CAMPAIGN.BEATS`, fires every 2.5-4.5 s, panic ticker lines. All powers/ammo are free (∞). `endIntro` (~L233): removes everything,
 travels to `save.home`, clock 8, `wakeUp` restores `DREAM_KEYS` (`bag, owned, equip, rpg, stickers, counters, hero, chaos,
 fun, m, track, jobs, dyn`), sets xp, money, savings, rested to 0, full energy/health, starting ammo/powers, refreshes look and
-ride, kills dream pickups; Max's dialog; `U.help(true)`.
+ride, kills dream pickups; Max's dialog; `U.keysCard()` (five keys, non-blocking). `cleanDream` (before the journey home): `G.wreck.reset`,
+`G.house.reset`, `G.hero.wake`, `G.chaos.reset`, `W.restoreStreet` (smashed things whole again); `G.build.wake` after `wakeUp`.
+`K.goalCard()` = what the goal card says during the opening. Upright phones hide the card's second line, so on touch the title itself is the instruction (here, and in cft-ui.js for the coin moments).
+`warmUp` (2026-12-25): three piñatas (`q.warm`, `q.onPop`) down your street in the quiet part; all popped (`camp.warm`) = the storm
+starts with main character mode; `K.calmGoal()` points the arrow. The best mayhem rank of the storm (`camp.rank`) becomes `camp.gift`,
+and after Max's talk `souvenir()` offers three things of `D.CAMPAIGN.SOUVENIRS` (one press, `G.giveGear`); closed the game before
+picking: `K.tick` asks again. `U.words.wipe()` clears every word of the dream.
+**First mission coins:** `K.coinMoments(items)` (from `beginStep`) sets `how` per coin: `pinata`, `foe`, `roof`, `hole` or none;
+saved as `ms.items[i][3]`. `momentTick` makes the thing within 100 m (also after a reload) and drops the coin as an ordinary pickup when
+it is popped or bonked; no room, no car: a plain coin. `K.coinGoal(id)` = the next coin for the arrow and the goal card. Suites: only
+with `CFT_TEST.moments`.
+ Fires carry `src` (whose doing, see cft-fun.md): the opening's are nobody's.
 
 ### MEGA figments
 
@@ -148,13 +158,25 @@ ride, kills dream pickups; Max's dialog; `U.help(true)`.
 - Attack: `T.megaAtk × baseHp(L)` where `baseHp` (~L625) = `60 + 8L + 3` (hard-coded, not `D.calc.maxHp`). Shown level = L + 3.
 - States in `megaTick` (~L706): `walk` (flattens props each step, attacks when < 42 m), `stomp` (1.4 s red ring 9.5 m; in the
   air = JUMPED IT; then `dizzy`), `throw` (boulder + orange ring 4.6 m), `breath` (fire line, or a shockwave ring to jump),
-  `dizzy` (5.5 s heart exposed between it and you), `dying`.
+  `dizzy` (5.5 s heart exposed between it and you; fires within `megaCool` m of it go out), `dying`.
+- **Its moves (2026-12-25, "a MEGA knows one move"):** `mv` = a row of `D.MOVES.mega` run by cft-moves.js (`G.moves.start` / `run` /
+  `pose`): `charge` (a marked lane), `ring` (a blue wave to jump) and one of its own (`own` in `D.CAMPAIGN.MEGA`: honk, bounce, beams,
+  burrow, wobbly, dive, snow, red), next to `throw` and the fire breath. `pickMove` = a bag, never the same twice in a row; `megaMoves` of
+  them, then the stomp (`m.left`); below `megaHalf` two in a row (`m.chain`). The heart opens early (`openEarly`) after a perfect block
+  (`m.parried`, set by `land` in cft-moves.js) or a car at `megaRam` m/s, and for `megaCrash` s when a charge ends in a house (`m.mega` =
+  its wall test). `simple(m)`: the opening's MEGAs and the walking head office keep stomp, throw and breath. `calmDown` ends everything.
+  `game_test.py --megacost` (megacost.js): time and health three bots need.
 - Damage: `hitMega` (~L668) × `megaWeak` on the exposed heart, × `megaArmor` otherwise. A wet MEGA zapped = short circuit
   (dizzy, 12 s cooldown). Landing on its head = dizzy.
 - Rewards (`killMega` ~L681, not for intro MEGAs): counter `megas`, XP `300 + 45L` (`'monster'`), money `150 + 30L`, two
   `G.rpg.drop('boss')`, 14 coin/cash pickups, `G.hero.event('kill', …boss)`.
 - `megaSpawner` (~L846): one at a time, only if `K.allow('mega')` or a mission wants one (timer ×5), never within 150 m of
   home, 90-140 m away, every `megaEvery` s. Leaves past 480 m (or 150 m after 420 s).
+- **Seeing it (2026-12-25):** it is never born in or behind a house within 90 m (`openPlace`), and while a house hides it
+  (`m.open` false, a line from your head) it walks faster to a place in plain view (`m.go`) and holds its attacks (10 s at
+  most). `megaView`: the entrance (a 0.9 s camera turn, hands free only, any mouse movement ends it), `W.bossNear` /
+  `W.bossAhead` (camera back and up, cft-world), the pointer `[data-megamark]`, the HUD boss bar while its plate is out of the
+  picture, the heart tip only when the heart is in the picture. `K.megaNear(r)` = the nearest living one (slower regen, cft-fun).
 
 ### Secrets
 
@@ -178,9 +200,10 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `waterRange`, `waterKnock`, `voltRange`, `voltDmg`, `voltChain`, `wetMul` | powers (damage × `D.calc.dmgMul(level)`) |
 | `fireMax`, `fireMaxLow`, `fireSpread`, `fireHurt`, `fireEvery` | fire |
 | `stormEvery`, `stormSecs`, `strikeEvery` | storms |
-| `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed` | MEGA figments |
+| `strikeYou`, `strikeHurt`, `strikeKeep`, `strikeNear`, `strikeTree` | lightning at you: at most once per so many s, health it takes, the least it leaves you, how near counts, how near a tree is shelter (also awnings and cars: `sheltered`). The opening keeps its own rules |
+| `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaMoves`, `megaRest`, `megaHalf`, `megaChain`, `megaOpen`, `megaCrash`, `megaStomp`, `megaRam*`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
 | `secretsPerTile`, `secretSee`, `secretGap` | secrets |
-| `D.CAMPAIGN.INTRO_SECS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
+| `D.CAMPAIGN.INTRO_SECS`, `BEATS`, `CALM_SECS`, `WARMUP`, `SOUVENIRS`, `COINS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
 | `ammo` on a weapon in `D.ITEMS` | ammo cost per shot (default 1) |
 
 Captured at attach time (a live Balance change won't affect them until reload): the first `fireT` and `stormT` timers, and
@@ -208,7 +231,7 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - **New power:** add a charge to `st()` defaults, a branch in `K.power`, HUD numbers in `hud()` (`[data-pwn="<kind>"]`),
   a key/button in cft-ui.js (`SLOT_KEYS`) and cft-aim.js `tap`.
 - **New secret loot:** add `[kind, weight]` to `D.CAMPAIGN.SECRET_LOOT` and a branch in `openSecret`.
-- **New MEGA:** add to `D.CAMPAIGN.MEGA` `{id, kind (a D.MONSTERS model), size, n, e, breath: 'fire'|'honk'|'slime', line}`.
+- **New MEGA:** add to `D.CAMPAIGN.MEGA` `{id, kind (a D.MONSTERS model), size, n, e, breath: 'fire'|'honk'|'slime', own (a row of D.MOVES.mega), line}`.
 - **Anything kept/removed by the fever dream:** `DREAM_KEYS` (~L216) and `wakeUp`.
 
 **Pitfalls**
@@ -219,7 +242,8 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - The opening's foes carry `introFoe` / `event` lifetimes; kill drops skip them (no ammo farming in the dream).
 - `W.stompHook` etc. are set to null in `K.destroy`; don't capture them elsewhere.
 - Tests without `CFT_TEST.campaign` bypass the cap and gates: a feature that "works in tests" may still be gated in play.
-- The legacy boss bar `[data-boss]` is forced hidden (~L136); MEGA info is on `W.foePlate` name plates.
+- While the heart is open, `G.wreck.clearAt` puffs loose building pieces within `megaClear` m away, the heart comes `megaPop` m out of the body, and a punch up to `megaLunge` m short lunges to it (`K.meleeHit`).
+- The boss bar `[data-boss]` (top middle, its own place; `.bossbar` on `.cft` hides the ticker) only shows while the nearest MEGA's plate (`W.foePlate`) is out of the picture.
 
 ## Review checklist for AI-made diffs
 

@@ -212,7 +212,9 @@ function attach(G, api) {
     if (step.q) {
       const o = step.opts.map(x => ({ t: text(x.t), v: x.v }));
       if (!here && VIL[who]) o.push({ t: '🌙 Not tonight', v: '' });
-      const v = await U.choose({ who: who === 'snail' || who === 'star' ? null : who, title: D.CAST[who].e + ' ' + D.CAST[who].n, text: text(step.q), opts: o });
+      const stop = G.cine ? G.cine.frame(G.actorOf(who, 12)) : () => {};   // both of you in the picture while you decide
+      const v = await U.choose({ who: who === 'snail' || who === 'star' ? null : who, name: who === 'snail' || who === 'star' ? D.CAST[who].n : null, e: D.CAST[who].e, text: text(step.q), opts: o });
+      stop();
       if (!v) { U.toast(pick(T.KERB)); hereT = 12; return; }
       s.ch[step.key] = v;
       await play(who, step.opts.find(x => x.v === v).reply, place);
@@ -431,7 +433,7 @@ function attach(G, api) {
   const helpable = () => D.MISSIONS.filter(m => m.ch === 10 && !m.vil && save().m[m.id] && save().m[m.id].s === 'open').map(m => m.id);
   function help(parts) {
     const s = st(), l = helpable(); if (!l.length) return;
-    const id = pick(l), m = G.getM(id), c = Math.round(((m.reward || {}).money || 40) / 2);
+    const id = pick(l), m = G.getM(id), c = Math.round(G.payOf({ money: (m.reward || {}).money || 40 }).money / 2);
     save().m[id] = { s: 'done', done: day(), by: 'star' }; s.helped.push(id); save().money += c;
     const t = T.HELPED.replace('{t}', m.title);
     U.feed('🌟', t); ticker('"You\'re welcome."', 'The Main Character', '🌟'); G.log('Somebody finished "' + m.title + '" for you', '🌟');
@@ -842,9 +844,30 @@ function attach(G, api) {
     api.setBusy(true);
     try { const v = await U.choose({ title: T.AGREE.title, text: T.AGREE.text, opts: T.AGREE.opts.map(o => ({ v: o[0], t: o[1] })) }); c.agreed = v || 'yes'; if (v === 'read') U.toast(T.AGREE.read); G.dirty(); } finally { api.setBusy(false); }
   }
+  // Dream Form 1-B never interrupts (2026-12-25, toxic round 3; D.TUNE.start). It comes when all warm-up piñatas are popped and you
+  // threw no punch and made no jump for formStill seconds, or when you touched nothing at all (keys, clicks, looking around) for
+  // formIdle seconds with no piñata within formClear metres. Never over a banner or a big word (it stops waiting for those near
+  // the end). Neither before the storm (formLast): no form, it counts as agreed
+  let freeT = 0, stillT = 0, lookT = 0, lookY = 0, lookP = 0;
+  function formTime(dt) {
+    const C = G.camp, c = save().camp;
+    if (!C || !C.calmBefore() || W.cine) return false;
+    const S0 = D.TUNE.start, pl = W.player, i = W.input;
+    freeT += dt;
+    const easy = pl.grounded && !pl.climb && !i.jump && W.ride().mode === 'foot' && !G.fun.blocking && !W.aiming && !W.dodging() && !(W.swinging && W.swinging()) && !U.isOpen();
+    stillT = easy ? stillT + dt : 0;
+    if (c.calm < S0.formLast) { agreed = true; if (!testing() && !c.agreed) c.agreed = 'yes'; return false; }
+    if (Math.abs(W.cam.yaw - lookY) + Math.abs(W.cam.pitch - lookP) > 0.002) lookT = 0; else lookT += dt;
+    lookY = W.cam.yaw; lookP = W.cam.pitch;
+    const p = pl.pos, popped = (c.warm || 0) >= D.CAMPAIGN.WARMUP;
+    const idle = freeT > S0.formAfter && Math.min(lookT, stillT, G.fun.handsOff()) >= S0.formIdle && !G.chaos.pinatas.some(q => Math.hypot(q.x - p.x, q.z - p.z) < S0.formClear);
+    if (!(popped && stillT >= S0.formStill) && !idle) return false;
+    return c.calm < 12 || !U.canvas.parentElement.querySelector('.cft-banners > *, .cft-hype > *');
+  }
+  S.agreed = () => agreed;   // for the tests
   S.tick = function (dt, paused) {
     if (!alive) return;
-    if (G.dreaming()) { if (!agreed && !paused && G.state() === 'play') agree(); blocksTick(dt, false); snailGone(); return; }
+    if (G.dreaming()) { if (!agreed && !paused && G.state() === 'play' && formTime(dt)) agree(); blocksTick(dt, false); snailGone(); return; }
     if (!paused) for (let i = laterList.length - 1; i >= 0; i--) { const q = laterList[i]; q[0] -= dt; if (q[0] <= 0) { laterList.splice(i, 1); q[1](); } }
     slowT -= dt; const slow = slowT <= 0; if (slow) slowT = 0.5;
     blocksTick(paused ? 0 : dt, slow);
@@ -858,7 +881,7 @@ function attach(G, api) {
   };
   S.sample = function () { const g = new THREE.Group(); g.add(propModel('fine'), propModel('club'), kioskModel(), S.office()); return g; };
   S.destroy = function () { alive = false; for (const k in live) clearLive(k); for (const id in run) endAct(id); for (const w in S.figs) dropFig(w); snailGone(); if (snail.shade) W.scene.remove(snail.shade); if (snail.chip) snail.chip.remove(); if (snail.edge) snail.edge.remove(); if (deco) W.removeObj(deco); G.actorOf = actorOf0; W.skyTint.k = 0; };
-  S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
+  S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, formTime, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
   return S;
 }
 

@@ -23,6 +23,9 @@ window.__scaleTest = (() => {
     ok(phone() || (name > 0.13 && name < 0.25), 'your card takes ' + (name * 100).toFixed(0) + '% of the width');
     const mm = $('[data-mm]'), need = real(mm).width * Math.min(devicePixelRatio, 2);
     ok(Math.abs(mm.width - need) < 3, 'the minimap is sharp: ' + mm.width + ' pixels for ' + need.toFixed(0));
+    // the race clock (toxic round 4): big, at the top in the middle, over nothing else, the middle of the screen stays free
+    { U.raceClock({ t: 83.4, line: '🏁 2/4  ·  🥇 0:31' }); const r = real($('.cft-raceclock')), hit = ['.cft-tl', '.cft-tr'].filter(q => { const o = real($(q)); return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1; }), px = real($('.cft-raceclock b')).height / U.k;
+      ok(inside(r) && !hit.length && r.bottom < innerHeight * 0.4 && px >= 24, 'the race clock is whole and free: ' + Math.round(r.width) + ' x ' + Math.round(r.height) + ' at ' + Math.round(r.left) + ', ' + Math.round(r.top) + (hit.length ? ', over ' + hit.join(' ') : '')); U.raceClock(null); }
     // panels: open, whole, and taking a fair share of the window
     for (const [n, open, q] of [['phone', () => U.phone(), '.cft-phone'], ['graphics panel', () => U.gfxPanel(), '.cft-gfx'], ['choices', () => { U.choose({ who: 'max', text: 'So?', opts: [{ t: 'Yes', v: 1 }, { t: 'No', v: 2 }] }); }, '.cft-choose'], ['wardrobe', () => U.wardrobe('hat'), '.cft-ward']]) {
       open(); await sleep(420);
@@ -42,6 +45,41 @@ window.__scaleTest = (() => {
     const off = b && b.classList.contains('off');
     ok(b && !b.hidden && Math.abs(cx - px) < 3 && (off || Math.abs(cy - py) < 3), 'the pointer stands over its place: ' + (r ? Math.round(cx) + ', ' + Math.round(cy) : 'none') + ' for ' + Math.round(px) + ', ' + Math.round(py));
     G.rt.pinGoal = null; s.track = track; G.rt.goal = G.currentGoal();
+  });
+
+  // the director's lanes (cft-ui.js, 2026-12-25): ticker, headline, banner, toast and the timer never lie on each other or on your card
+  T.lanes = list(async ok => {
+    quiet(); const wd = U.words, box = $('[data-hype]'); if (!box) return ok(false, 'no headline lane');
+    for (let i = 0; i < 80 && (wd.test.cur.word || wd.test.cur.banner || wd.test.note() || $('.cft-tk') || wd.level()); i++) await sleep(150);
+    U.timer('12 in the line · best 15', 42);
+    G.hero.ticker('Because you have got "fine" written all over you, and I mean every single bit of you.', 'Jamie', '💬'); G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find the ❓ on the minimap · snap it with E', true);
+    U.banner('🌀 HURRICANE OF NONSENSE', 'Everything is chasing you. Good news: you can\'t die. Survive 90 seconds of total chaos!', 'fail'); U.toast('🎯 Three sections: 1 elements, 2 distance weapons, 3 tools.');
+    await sleep(700);
+    const parts = { ticker: '.cft-tk', headline: '.cft-hw b', line: '.cft-hw span', banner: '.cft-banner', toast: '.cft-toast.show', timer: '[data-timer]', card: '.cft-me', quest: '.cft-quest', map: '[data-mmwrap]' }, r = {}, bad = [];
+    for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (!(phone() && k === 'ticker')) bad.push('no ' + k); }
+    const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (a !== 'headline' || b !== 'line') if (A.left < B.right - 8 && B.left < A.right - 8 && A.top < B.bottom - 8 && B.top < A.bottom - 8) bad.push(a + ' on ' + b); }));
+    for (const k of ks) if (!inside(r[k])) bad.push(k + ' cut off');
+    ok(!bad.length, 'ticker, headline, banner, toast and timer have a lane each ' + bad.join(', '));
+    ok(phone() || r.line && r.line.bottom < innerHeight * 0.36, 'the headline stays in the upper third (ends at ' + (r.line ? (r.line.bottom / innerHeight * 100).toFixed(0) : '?') + '%)');
+    U.timer(null); quiet();
+  });
+
+  // a MEGA's bar, the rank pill, the headline and your cards never lie on each other; the key card and a tip stand apart (2026-12-25)
+  T.boss = list(async ok => {
+    quiet(); const wd = U.words, bar = $('[data-boss]'), pill = $('.cft-mayhem'), hid = [bar.hidden, pill.hidden];
+    const low = innerHeight <= 500, kc = low ? null : U.keysCard();   // a window this low is a phone on its side: there the card is a touch one, higher up
+    const force = setInterval(() => { bar.hidden = pill.hidden = false; }, 5);
+    $('[data-bossname]').textContent = '\ud83e\udebf Honkzilla, Terror of the Boulevard \u00b7 level 12';
+    for (let i = 0; i < 40 && (wd.test.cur.word || wd.test.note()); i++) await sleep(150);
+    G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find it', true); U.banner('THE BANNER', 'With a second line of words to make it a bit bigger.', 'fail'); U.toast('\ud83d\udca5 Its glowing heart popped out! Hit it NOW: F, any shot, or lightning (1).');
+    await sleep(650);
+    bar.hidden = pill.hidden = false;
+    const parts = { bar: '[data-boss]', rank: '.cft-mayhem', headline: '.cft-hw b', card: '.cft-me', vitals: '.cft-vitals', quest: '.cft-quest', map: '[data-mmwrap]', clock: '.cft-where', keys: '.cft-keycard', toast: '.cft-toast.show', banner: '.cft-banner' }, r = {}, bad = [];
+    for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (k !== 'keys' || kc) bad.push('no ' + k); }
+    const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (A.left < B.right - 6 && B.left < A.right - 6 && A.top < B.bottom - 6 && B.top < A.bottom - 6) bad.push(a + ' on ' + b); }));
+    for (const k of ks) if (!inside(r[k])) bad.push(k + ' cut off');
+    ok(!bad.length, 'the MEGA bar, the rank, the headline, the key card, banner and toast have a place each ' + bad.join(', '));
+    clearInterval(force); [bar.hidden, pill.hidden] = hid; if (kc) kc.close(); quiet();
   });
 
   // the full map: a real click (the driver's mouse) 14% right of and 11% above the middle drops a marker exactly there

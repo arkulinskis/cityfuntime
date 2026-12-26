@@ -11,7 +11,7 @@
      glowing round flies there; the building and (power - 1) of its nearest neighbours burst into big chunks whose broken
      sides show the city's weird inside (a swirling dream texture). Nothing else is hurt. Power = MEGA figments (kaijus)
      beaten, up to T.maxPower; one round, then T.recharge seconds. Each kaiju drops a 🏠 crate where it fell (a beam on
-     the map); walking into it is the power-up. The opening's three minutes lend you the gun at power T.introPower.
+     the map); walking into it is the power-up. The opening's hurricane lends you the gun at power T.introPower.
    - A KNOCKED-DOWN BUILDING (since 2026-12-24 in cft-wreck.js, G.wreck): no collisions, no roof, no web, its shop still works (the
      place and its sign stay). The chunks tumble and settle, then from T.restSecs float back one by one and click into
      place; at T.rebuild seconds the real building is back. A reload or a new game brings every building back.
@@ -98,7 +98,7 @@ function attach(G, api) {
       list.forEach((b, j) => X.knock(b, { from: { x: s.to.x, z: s.to.z }, why: 'gun', delay: j * 0.14 }));
       W.shake(0.6);
       setTimeout(() => { if (!alive) return; word(list.length > 1 ? list.length + ' HOUSES!' : pick(['KABOOM!', 'DIRECT HIT!', 'THERE IT GOES!']), 'violet', 'They put themselves back in a minute', list.length > 2); }, 200);
-      if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.toast('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, key 3 again) throws the chunks.'), 1200); }
+      if (!st().tipDown) { st().tipDown = 1; setTimeout(() => U.tip('🏚️ Knocked down! The shops inside still work, the web won\'t stick to it, and it builds itself back in a minute. Telekinesis (🌀, key 3 again) throws the chunks.'), 1200); }
     }
   }
 
@@ -119,7 +119,7 @@ function attach(G, api) {
       const sc = miss * 3 + t * 0.05 - (bias || 0);
       if (sc < bs) { bs = sc; best = o; }
     };
-    for (const rec of downs) for (const c of rec.chunks) if (c.state !== 'set') consider(c.m.position.x, c.m.position.y, c.m.position.z, c.r, { c, rec });
+    for (const rec of downs) for (const c of rec.chunks) if (c.state !== 'set' && c.state !== 'puff') consider(c.m.position.x, c.m.position.y, c.m.position.z, c.r, { c, rec });
     for (const m of F.monsters) if (!m.dead && !m.def.boss && !(m.thrownT > G.rt.t)) consider(m.x, m.obj.position.y + 0.8, m.z, m.r + 0.3, { m }, 2);   // a figment wins over rubble next to it
     if (!best) { U.toast('🌀 Nothing to lift there: aim at a figment or a chunk of a knocked-down building.'); return false; }
     held = best; held.aimed = !!W.aiming;   // touch has no sight: then only letting go of the button throws
@@ -150,7 +150,7 @@ function attach(G, api) {
     const r = ray(), p = P();
     const dx = r ? r.dx : -Math.sin(W.player.face), dy = r ? r.dy : 0, dz = r ? r.dz : -Math.cos(W.player.face);
     const v = new THREE.Vector3(dx, dy + 0.12, dz).normalize().multiplyScalar(T.tkThrow);
-    if (held.c) { held.c.state = 'fly'; held.c.lift = false; held.c.hit = null; held.c.thrown = true; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
+    if (held.c) { held.c.state = 'fly'; held.c.lift = false; held.c.hit = null; held.c.thrown = true; held.c.src = null; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
     else if (held.m) { const m = held.m; m.thrownT = G.rt.t + 4; flying.push({ m, v, y: m.obj.position.y }); }
     held = null;
     api.bump('tk_throws');
@@ -201,10 +201,10 @@ function attach(G, api) {
     had = now;
     if (now) {
       A.addTool('house', '🏠 House gun'); A.addTool('tk', '🌀 Telekinesis');
-      if (intro()) U.feed('🏠', 'For the first three minutes: the HOUSE GUN and TELEKINESIS (tools, key 3)');
+      if (intro()) U.feed('🏠', 'As long as the storm lasts: the HOUSE GUN and TELEKINESIS (tools, key 3)');
     } else {
       A.dropTool('house'); A.dropTool('tk'); held = null;
-      U.toast('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');
+      U.tip('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');
     }
   }
 
@@ -212,7 +212,7 @@ function attach(G, api) {
   function spawnCrate(x, z) {
     const g = new THREE.Group(), y = W.standAt(x, z);
     const tag = W.label('🏠 House gun' + (st().kaiju ? ' +1' : ''), { size: 30, height: 0.45, bg: 'rgba(255,92,200,.95)', fg: '#ffffff', border: '#1f1a3d' }); tag.position.y = 2.2; g.add(tag);
-    const em = W.label('🏠', { size: 64, height: 0.9, bg: 'rgba(0,0,0,0)', fg: '#ffffff', border: 'rgba(0,0,0,0)' }); em.position.y = 1.1; g.add(em);
+    const em = W.label('🏠', { size: 64, height: 0.9, bg: 'rgba(0,0,0,0)', fg: '#ffffff', border: 'rgba(0,0,0,0)', free: true }); em.position.y = 1.1; g.add(em);
     const beam = new THREE.Mesh(BEAM_GEO, BEAM); g.add(beam);
     g.position.set(x, y, z); W.scene.add(g);
     crates.push({ g, em, x, z, t: 0 });
@@ -258,6 +258,10 @@ function attach(G, api) {
     shotTick(dt);
     flyingTick(dt);
     if (!paused) crateTick(dt);
+  };
+  H.reset = function () {   // waking up: nothing in the air, nothing held
+    for (const s of shots) W.scene.remove(s.m);
+    shots.length = 0; flying.length = 0; held = null; cd = 0; readySaid = true;
   };
   H.thrownHits = thrownHits;
   H.fling = (m, vx, vy, vz) => { if (m.dead || flying.some(f => f.m === m)) return; m.thrownT = G.rt.t + 4; m.wind = 0; flying.push({ m, v: new THREE.Vector3(vx, vy, vz), y: m.obj.position.y + 0.2 }); };   // a trampoline, a fan (cft-build.js)

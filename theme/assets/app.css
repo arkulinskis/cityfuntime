@@ -610,6 +610,9 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-opt.right { background: #c9f7df; } .cft-opt.wrong { background: #ffd6dd; }
 .cft-face { width: 64px; height: 64px; flex: none; border-radius: 50%; background: #ffc21f; border: 3px solid #1f1a3d; display: grid; place-items: center; font-size: 2.1rem; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .cft-face.big { width: 72px; height: 72px; }
+.cft-fimg { display: inline-block; width: 1.5em; height: 1.5em; border-radius: 50%; object-fit: cover; background: #ffc21f; vertical-align: middle; }   /* a head shot (cft-game.js G.face) in place of an emoji */
+.cft-face > .cft-fimg, .cft-cine-ring b > .cft-fimg { width: 100%; height: 100%; } .cft-face, .cft-cine-ring b { overflow: hidden; } .cft-li > span > .cft-fimg, .cft-q-h .cft-fimg { width: 36px; height: 36px; } .cft-cine-who .cft-fimg { width: 26px; height: 26px; margin: -6px 2px -4px 0; }
+.cft-choose-head b small { display: block; font-size: .8rem; }
 .cft-dlg-wrap { display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: linear-gradient(transparent 50%, rgba(31,26,61,.35)); }
 .cft-dlg { position: relative; width: min(720px, 100%); background: #fff; border: 3px solid #1f1a3d; border-radius: 24px; box-shadow: 6px 6px 0 #1f1a3d; padding: 18px 20px; cursor: pointer; animation: cft-dlgin var(--dur-fast) var(--ease-out); margin-bottom: 8px; }
 @keyframes cft-dlgin { from { opacity: 0; transform: translateY(6px); } }   /* one line after the next: a short lift, no scale (2026-12-15) */
@@ -645,10 +648,20 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-spin { font-size: 4rem; animation: cft-bounce 1.2s ease-in-out infinite; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 @keyframes cft-bounce { 50% { transform: translateY(-14px) rotate(-6deg); } }
 .cft-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; }
-.cft-flash.go { animation: cft-flash .5s; } @keyframes cft-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.cft-flash.go { animation: cft-flash .4s; } @keyframes cft-flash { 0% { opacity: var(--fl, .35); } 100% { opacity: 0; } }
 .cft-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 25; width: 100%; height: 100%; }
 .cft-help { width: min(520px, 100%); }
-.cft-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 6px 0 14px; font-weight: 600; font-size: .92rem; }
+.cft-help h4 { font: 700 1rem var(--font-display); margin: 14px 0 6px; color: #6b4eff; }
+.cft-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 0 0 6px; font-weight: 600; font-size: .88rem; line-height: 1.3; }
+.cft-keys > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.cft-keys span { flex: 1 1 60%; }
+/* five keys in the corner after waking up: never in the way (cft-ui.js U.keysCard) */
+.cft-keycard { position: absolute; left: 12px; bottom: 12px; width: 190px; padding: 10px 12px; display: grid; gap: 5px; pointer-events: none; background: #fff; color: #1f1a3d; border: 3px solid #1f1a3d; border-radius: 16px; box-shadow: 4px 4px 0 #1f1a3d; font: 700 .9rem/1.3 var(--font-body); transition: opacity .2s; }
+.cft-keycard.out { opacity: 0; }
+.cft-keycard .ok { opacity: .4; text-decoration: line-through; }
+.cft-keycard small { opacity: .75; font-weight: 700; }
+.cft.touch .cft-keycard { left: 8px; bottom: auto; top: calc(40 * var(--vh)); width: 150px; padding: 8px 10px; font-size: .78rem; }
+.building .cft-keycard { display: none; }
 /* start screen */
 .cft-start-wrap { background: radial-gradient(circle at 20% 10%, #8b74ff, #6b4eff 50%, #4a2fd6); overflow-y: auto; padding: 20px 16px 40px; }
 .cft-start-in { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.25fr; gap: 26px; align-items: start; }
@@ -659,6 +672,13 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-start-form { background: #fff; border: 3px solid #1f1a3d; border-radius: 24px; box-shadow: 7px 7px 0 #1f1a3d; padding: 22px; }
 .cft-start-form h3 { font: 700 1.2rem var(--font-display); margin: 4px 0 10px; }
 .cft-start-form h3 + .muted { margin-top: -4px; }
+/* the picture of you: stays in view while you go through the choices */
+.cft-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.cft-bust { position: sticky; top: 12px; width: 148px; height: 172px; background: #bfe6ff; border: 3px solid #1f1a3d; border-radius: 18px; overflow: hidden; }
+.cft-bust svg { width: 100%; height: 100%; display: block; }
+.cft-bust-cast { width: 100%; height: 100%; display: grid; place-items: center; background: #f3ead8; } .cft-bust-cast i { width: 54px; height: 54px; transform: scale(2.5); background-repeat: no-repeat; }
+.cft-wilds { margin: 6px 0; } .cft-wilds summary { cursor: pointer; font-weight: 700; font-size: .85rem; padding: 6px 0; min-height: 32px; }
+@media (max-width: 720px) { .cft-who { gap: 10px; } .cft-bust { width: 92px; height: 107px; top: 6px; } .cft-bust-cast i { transform: scale(1.6); } }
 .cft-field { display: block; margin-bottom: 10px; } .cft-field span { display: block; font-weight: 700; font-size: .85rem; margin-bottom: 4px; }
 .cft-field input, .cft-search input { width: 100%; font: 700 1rem var(--font-body); padding: 11px 12px; border: 2.5px solid #1f1a3d; border-radius: 12px; background: #fff; color: #1f1a3d; }
 .cft-sw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
@@ -687,6 +707,7 @@ html.ui-dark .lp-svg .win { fill: #ffe27a; }
 .cft-branch { display: grid; gap: 6px; margin: 10px 0 14px; } .cft-branch-h { font: 700 1rem var(--font-display); } .cft-branch-h small { font: 400 .8rem var(--font-body); color: #6b6585; }
 .cft-tal { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; text-align: left; background: #fff; border: 2px solid #1f1a3d; border-radius: 12px; padding: 7px 10px; cursor: pointer; font: inherit; color: #1f1a3d; transition: transform var(--dur-fast) var(--ease-out); }
 .cft-tal > span { grid-row: span 2; font-size: 1.3rem; } .cft-tal > b { font: 700 .9rem var(--font-display); } .cft-tal > em { font: 700 .8rem var(--font-body); font-style: normal; }
+.cft-tal > b > i { font: 800 .66rem var(--font-body); font-style: normal; background: #ffc21f; border: 1.5px solid #1f1a3d; border-radius: 99px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; }
 .cft-tal > small { grid-column: 2 / 4; color: #5b5675; font-size: .78rem; }
 .cft-tal.got { background: #f1edff; } .cft-tal.can { box-shadow: 3px 3px 0 #6b4eff; } .cft-tal.can:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #6b4eff; }
 .cft-tal.locked { opacity: .55; cursor: default; } .cft-tal:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
@@ -902,7 +923,9 @@ button.cft-slot { font: inherit; color: #1f1a3d; cursor: pointer; } .cft-slot.em
 .cft-blip-arrow { display: none; position: absolute; left: 50%; top: 20px; width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 14px solid #1f1a3d;
   transform: translate(-50%, -50%) rotate(calc(var(--a, 0rad) + 90deg)) translateY(-31px); }
 .cft-blip.off .cft-blip-arrow { display: block; }
+.cft-blip.mega b { background: #ff2d6b; border-color: #fff; box-shadow: 0 0 0 3px #1f1a3d, 3px 3px 0 3px #1f1a3d; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 .cft-blip.off b { transform: scale(.86); }
+.cft-blip.up small { position: absolute; left: 50%; bottom: 100%; margin: 0 0 4px; transform: translateX(-50%); }   /* the arrow points down: the distance goes above */
 .cft-swag { cursor: pointer; font: inherit; color: inherit; }
 .cft-bar.sw > i { background: linear-gradient(90deg, #ffc21f, #ff5c8a); }
 .cft-swag b { font: 800 .78rem var(--font-body); }
@@ -1274,6 +1297,8 @@ anvil-dropzone { display: contents; }
 .cft-mayhem[data-r="4"] > b { background: #ff5c8a; color: #fff; } .cft-mayhem[data-r="5"] > b { background: #9b5cf6; color: #fff; }
 .cft-mayhem[data-r="6"] > b { background: #ff3b30; color: #fff; animation: cft-glow .6s var(--ease-in-out) infinite alternate; }
 .cft-mayhem.up > b { animation: cft-rank var(--dur-slow) var(--ease-out); }
+.cft-mayhem.down > b { animation: cft-rankdown var(--dur-slow) var(--ease-out); } .cft-mayhem.stale span { color: #b9b3d6; } .cft-mayhem.stale .mh > i { background: #8a86a8; }
+@keyframes cft-rankdown { from { transform: translateY(-7px); } to { transform: none; } }
 @keyframes cft-rank { 0% { transform: scale(.5) rotate(-12deg); } 60% { transform: scale(1.3) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
 .cft-fuel { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.92); border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 10px 3px 6px; }
 .cft-fuel[hidden] { display: none; }
@@ -1311,7 +1336,7 @@ anvil-dropzone { display: contents; }
 .cft-hud:has([data-size="s"]) { --mm: 140px; } .cft-hud:has([data-size="l"]) { --mm: 280px; }
 /* short windows (laptops at 700-760 px): the map is top right now, so the clock and street chips under it stay out of the middle row */
 :where(.eh760) .cft-hud { --mm: 130px; } :where(.eh760) .cft-hud:has([data-size="s"]) { --mm: 110px; } :where(.eh760) .cft-hud:has([data-size="l"]) { --mm: 200px; }
-  :where(.eh760) .cft-street { display: none; } :where(.eh760) .cft-feed > :nth-child(n+2) { display: none; } :where(.eh760) :is(.cft-boss, .cft-foe):not([hidden]) ~ .cft-feed, :where(.eh760) .cft-tc:has(> .cft-mayhem:not([hidden])) ~ .cft-feed { display: none; }
+  :where(.eh760) .cft-street { display: none; } :where(.eh760) .cft-feed > :nth-child(n+2) { display: none; } :where(.eh760) .cft-foe:not([hidden]) ~ .cft-feed, :where(.eh760) .cft-tc:has(> .cft-mayhem:not([hidden])) ~ .cft-feed { display: none; }
 .cft-hcard { background: #fff; border: 2.5px solid #1f1a3d; border-radius: 16px; box-shadow: 3px 3px 0 #1f1a3d; }
 .cft-tl { position: absolute; left: 12px; top: 12px; width: min(300px, 32 * var(--vw)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .cft-tl > * { pointer-events: auto; }
@@ -1344,7 +1369,10 @@ anvil-dropzone { display: contents; }
 .cft-qarrow svg { width: 20px; height: 20px; fill: #1f1a3d; }
 .cft-qtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cft-qtext b { font: 700 .92rem/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cft-qtext span { font-size: .78rem; color: #5f5980; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cft-qtext span { font-size: .78rem; color: #5f5980; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cft-qright { flex: none; display: grid; justify-items: end; gap: 5px; } .cft-qright :empty { display: none; }
+.cft-qright strong { font: 800 1.05rem/1 var(--font-display); color: #1f1a3d; background: #ffc21f; border-radius: 8px; padding: 4px 7px; white-space: nowrap; }
+.cft-qright .cft-qtime { font-variant-numeric: tabular-nums; } .cft-qright .cft-qtime.low { background: #d92d20; color: #fff; }
 .cft-quest em { font: 800 .82rem/1 var(--font-display); font-style: normal; color: #6b4eff; white-space: nowrap; }
 .cft-mlist { display: grid; gap: 4px; }
 .cft-mlist:empty { display: none; }
@@ -1368,18 +1396,25 @@ anvil-dropzone { display: contents; }
 .cft-tr { position: absolute; right: 12px; top: 12px; width: min(340px, 30 * var(--vw)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .cft-tr > * { pointer-events: auto; max-width: 100%; }
 .cft-tc { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
-.cft-tc > * { max-width: 100%; }
+.cft-tc > * { max-width: 100%; } .cft-tr > .cft-tc { flex: none; }
 .cft-where { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .cft-clock { background: #1f1a3d; color: #fff; border-radius: 999px; padding: 6px 12px; font: 700 .85rem/1 var(--font-display); white-space: nowrap; box-shadow: 2px 2px 0 rgba(0, 0, 0, .25); }
 .cft-street { background: rgba(255, 255, 255, .92); border: 2px solid #1f1a3d; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cft-street:empty { display: none; }
 .cft-feed { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
 .cft-foe { position: static; transform: none; width: 100%; }
-.cft-boss { width: 100%; background: #2a0f22; color: #fff; border: 3px solid #1f1a3d; border-radius: 16px; padding: 7px 12px 8px; text-align: right; pointer-events: none; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
+/* a MEGA's health: the top middle, between the two corners, nothing else goes there (the ticker waits, the headline starts below it) */
+.cft-boss { position: absolute; top: 12px; left: calc(min(300px, 32 * var(--vw)) + 28px); right: calc(min(340px, 30 * var(--vw)) + 28px); margin: 0 auto; max-width: 480px; background: #2a0f22; color: #fff; border: 3px solid #1f1a3d; border-radius: 14px; padding: 3px 10px 5px; text-align: center; pointer-events: none; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
 .cft-boss[hidden] { display: none; }
 .cft-boss b { display: block; font: 800 .9rem/1.25 var(--font-display); color: #ffb3c7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the race clock: the boss bar's place, under it when a MEGA is about (toxic round 4) */
+.cft-raceclock { position: absolute; top: 12px; left: calc(min(300px, 32 * var(--vw)) + 28px); right: calc(min(340px, 30 * var(--vw)) + 28px); margin: 0 auto; width: fit-content; max-width: 100%; background: #1f1a3d; color: #fff; border: 3px solid #ffc21f; border-radius: 16px; padding: 4px 18px 7px; text-align: center; pointer-events: none; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35); }
+.cft-raceclock[hidden] { display: none; } .cft-boss:not([hidden]) ~ .cft-raceclock { top: 72px; }
+.cft-raceclock b { display: block; font: 800 2.6rem/1.1 var(--font-display); color: #ffc21f; font-variant-numeric: tabular-nums; } .cft-raceclock span { display: block; font: 700 .95rem/1.25 var(--font-body); }
+.cft:has(.cft-raceclock:not([hidden])) .cft-ticker { visibility: hidden; }
+.cft-raceclock.low { border-color: #ff5c8a; } .cft-raceclock.low b { color: #ff8fb0; }
 .cft-bar.boss { width: 100%; height: 14px; margin-top: 5px; background: #4a2236; border-color: #000; } .cft-bar.boss > i { background: #ff2d6b; transition: transform var(--dur-fast) var(--ease-out); }
-.cft-boss small { display: block; margin-top: 4px; font: 700 .75rem/1.3 var(--font-body); color: #ffd9e3; }
+.cft-boss small { display: none; }
 .cft-boss.open { border-color: #ffc21f; box-shadow: 0 0 0 3px #ffc21f, 4px 4px 0 3px rgba(0, 0, 0, .35); } .cft-boss.open small { color: #ffc21f; }
 .cft-bl { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
 .cft-bl > * { pointer-events: auto; }
@@ -1435,7 +1470,7 @@ anvil-dropzone { display: contents; }
 .cft-tr { overflow: hidden; padding: 0 4px 6px 0; }   /* the feed and bars never spill into the middle row */
 .cft-mrow:nth-child(n+3), .cft-mrow.more { display: none; }
 :where(.eh900) .cft-mrow:nth-child(n+2) { display: none; }
-:where(.eh780) .cft-mlist { display: none; } :where(.eh780) .cft-qtext span { -webkit-line-clamp: 1; }
+:where(.eh780) .cft-mlist { display: none; }
 .cft-feed > :nth-child(n+4) { display: none; }
 .cft:has([data-size="s"]) { --mm-out: 140px; } .cft:has([data-size="l"]) { --mm-out: 280px; }
 .cft-hype { top: 9%; }
@@ -1630,11 +1665,20 @@ anvil-dropzone { display: contents; }
 /* the phone call: the caller's portrait talks */
 .cft-cine-call { position: absolute; right: clamp(16px, 4 * var(--vw), 48px); top: calc(var(--bar) + 18px); display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; background: rgba(11, 9, 24, .78); border: 2px solid rgba(255, 255, 255, .2); border-radius: 999px; opacity: 0; transform: translateY(-10px); transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-expo); --ring: 1; }
 .cft-cine-call[hidden] { display: none; }
+/* the dark card (toxic round 4): no good shot of the speaker, or somebody who isn't here: their face, not a random street */
+.cft-cine-dark { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 46%, #2c2554, #0b0918 72%); }
+.cft-cine-dark[hidden] { display: none; }
+.cft-cine-pic { position: relative; display: grid; justify-items: center; gap: 16px; color: #fff; font: 700 clamp(1.1rem, 2.4 * var(--vw), 1.6rem)/1.15 var(--font-display); text-align: center; }
+.cft-cine-pic b { display: grid; place-items: center; overflow: hidden; width: clamp(120px, 30 * var(--vh), 260px); aspect-ratio: 1; border-radius: 50%; background: #fff6e9; border: 6px solid #ffc21f; font-size: clamp(3.6rem, 15 * var(--vh), 8rem); line-height: 1; }
+.cft-cine-pic b > .cft-fimg { width: 100%; height: 100%; }
+.cft-cine-pic.call b { border-color: #9ee6b8; }
+.cft-cine.dark .cft-cine-call { visibility: hidden; }
+.cft-cine.dark .cft-cine-card.title { top: calc(var(--bar) + 2 * var(--vh)); }
 .cft-cine-call.in { opacity: 1; transform: none; }
 .cft-cine-call small { display: block; font: 700 .72rem/1 var(--font-body); color: #9ee6b8; margin-bottom: 4px; }
 .cft-cine-call strong { font: 700 1.05rem/1.1 var(--font-display); }
-.cft-cine-ring { position: relative; width: 56px; height: 56px; display: grid; place-items: center; }
-.cft-cine-ring b { position: relative; z-index: 1; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff6e9; border: 3px solid #ffc21f; font-size: 1.7rem; }
+.cft-cine-ring { position: relative; width: 104px; height: 104px; display: grid; place-items: center; }
+.cft-cine-ring b { position: relative; z-index: 1; display: grid; place-items: center; width: 98px; height: 98px; border-radius: 50%; background: #fff6e9; border: 3px solid #ffc21f; font-size: 1.7rem; }
 .cft-cine-ring i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 194, 31, .55); transform: scale(calc(1 + (var(--ring) - 1) * 1)); }
 .cft-cine-ring i:nth-child(2) { transform: scale(calc(1 + (var(--ring) - 1) * 1.7)); opacity: .6; }
 .cft-cine-ring i:nth-child(3) { transform: scale(calc(1 + (var(--ring) - 1) * 2.4)); opacity: .3; }
@@ -1779,6 +1823,11 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @keyframes cft-mbping { from { transform: scale(1); opacity: .95; } to { transform: scale(1.75); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cft-mbs .cft-mb.on::before { animation: none; } }
 .cft-fm-top .cft-fm-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; } .cft-fm-legend .cft-mb { --r: 9px; }
+.cft-fm-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; } .cft-fm-chips .cft-chipb { pointer-events: auto; box-shadow: 2px 2px 0 #1f1a3d; min-height: 34px; white-space: nowrap; }
+.cft-fm-top .cft-chipb span { background: none; border: 0; padding: 0; font-size: 1em; } .cft-fm-chips .cft-chipb:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+.cft-fm-key { position: sticky; bottom: -8px; margin: 3px -8px -8px; padding: 6px 8px 8px; background: #fff; border-top: 2px dashed #cfc9e6; display: grid; gap: 4px; font: 600 .76rem/1.35 var(--font-body); color: #4a4566; } .cft-fm-tasks .cft-fm-key .cft-mb { --r: 8px; display: inline-grid; vertical-align: middle; }
+.cft-allapps { margin-top: 12px; } .cft-allapps small { color: #5b5675; }
+@media (max-width: 720px) { .cft-fm-chips { flex-wrap: nowrap; overflow-x: auto; pointer-events: auto; padding-bottom: 4px; scrollbar-width: none; } }
 .cft-fm-tasks .cft-mb { --r: 12px; display: grid; } .cft-fm-tasks button.on { background: #efeaff; }
 .cft-qarrow { position: relative; }
 .cft-ql { position: absolute; right: -7px; bottom: -7px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; border-radius: 999px; background: #6b4eff; color: #fff; border: 2px solid #1f1a3d; font: 800 .68rem/14px Fredoka, Nunito, system-ui; font-style: normal; text-align: center; }
@@ -1864,3 +1913,34 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @media (max-width: 720px) { body:has(.cft-snailchip:not([hidden])) .cft-ticker { top: max(34%, 256px); }
   .cft-snailchip { font-size: .72rem; padding: 3px 9px; } .cft-snailedge { box-shadow: inset 0 0 60px 14px rgba(150, 50, 110, .75); } }
 @media (prefers-reduced-motion: reduce) { .cft-snailchip[data-lvl="3"] { animation: none; } }
+
+/* ---- the director (cft-ui.js, 2026-12-25, toxic round 1): every short-lived word has its own lane, between the corners and above
+   your head: ticker, then ONE headline; banner, then a toast or tip above it, bottom left (above a running timer) ---- */
+.cft-tk { left: 50%; top: 0; width: max-content; max-width: 100%; white-space: normal; border-radius: 18px; animation: cft-tk 5s var(--ease-out) both; }
+.cft-tk p { margin: 0; line-height: 1.2; }
+@keyframes cft-tk { 0% { opacity: 0; transform: translateX(calc(-50% + 90px)); } 7% { opacity: 1; transform: translateX(-50%); } 93% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(calc(-50% - 60px)); } }
+.cft-hw b { white-space: nowrap; }
+.cft-toast.tip { font-weight: 600; font-size: .92rem; line-height: 1.35; }
+.cft-fi b { margin-left: 2px; color: #6b4eff; }
+.cft-banners, .cft-toast { margin-bottom: var(--tmh, 0px); }
+.cft-mouse { position: absolute; left: 50%; bottom: 142px; transform: translateX(-50%); z-index: 4; pointer-events: none; white-space: nowrap; background: rgba(31, 26, 61, .88); color: #fff; border: 2px solid #ffc21f; border-radius: 999px; padding: 7px 16px; font: 700 .95rem/1.2 var(--font-body); animation: cft-in var(--dur-base) var(--ease-out); }
+.cft-mouse[hidden] { display: none; }
+@media (min-width: 721px) {
+  .cft-hype { top: 70px; width: min(760px, 100 * var(--vw) - min(300px, 32 * var(--vw)) - min(340px, 30 * var(--vw)) - 56px); left: calc(50% + (min(300px, 32 * var(--vw)) - min(340px, 30 * var(--vw))) / 2); }
+}
+.cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(24px + var(--bnh, 88px)); }
+@media (min-height: 501px) { .cft:not(.building):has(.cft-drive:not([hidden])):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(112px + var(--bnh, 88px)); } }   /* driving: the banner stands on the dashboard */
+@media (max-width: 720px) { .cft-hype { top: calc(29% + 56px); } .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(34px + var(--bnh, 88px)); } }
+@media (max-height: 500px) and (orientation: landscape) {   /* a phone on its side: the toast beside the banner, not on top of your card */
+  .cft-hype { top: 66px; }
+  .cft:not(.building):has(> .cft-banners > .cft-banner) > .cft-toast { left: 326px; bottom: 12px; max-width: 210px; }
+}
+/* a MEGA's bar: no ticker under it; on an upright phone the corners fill the top, so it lies right under them */
+.bossbar .cft-ticker { display: none; }
+@media (min-width: 721px) and (min-height: 501px) { .bossbar .cft-hype { top: 88px; } }
+@media (max-width: 720px) { .cft-boss { left: 8px; right: 8px; top: 29%; } .cft:has(.cft-raceclock:not([hidden])) :is(.cft-mlist, .cft-mcount, .cft-vitals) { display: none; } .cft-raceclock { left: 8px; right: 8px; top: 29%; padding: 2px 12px 5px; } .cft-boss:not([hidden]) ~ .cft-raceclock { top: calc(29% + 50px); } .cft-raceclock b { font-size: 1.9rem; } .cft-raceclock span { font-size: .8rem; } }
+@media (max-height: 500px) and (orientation: landscape) { .cft-boss { left: 240px; right: 250px; top: 8px; } .cft-raceclock { left: 240px; right: 250px; top: 8px; padding: 2px 12px 4px; } .cft-raceclock b { font-size: 1.6rem; } .cft-raceclock span { font-size: .75rem; } .cft-boss:not([hidden]) ~ .cft-raceclock { top: 50px; } }
+/* the small key card has the corner: tips, banners, the timer and the dashboard stand beside it (on a narrow window: above it) */
+@media (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 220px; } } @media (min-width: 1001px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) .cft-banners { width: max(260px, calc(40 * var(--vw) - 228px)); } }   /* and still out of the middle */
+@media (max-width: 1000px) and (min-height: 501px) { .cft:not(.touch):not(.building):has(.cft-keycard) :is(.cft-banners, .cft-toast, .cft-bl) { left: 12px; margin-bottom: 200px; } }
+@media (prefers-reduced-motion: reduce) { .cft-tk { animation: cft-fade 5s ease both; transform: translateX(-50%); } }

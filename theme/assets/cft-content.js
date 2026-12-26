@@ -277,7 +277,7 @@ D.STICKER_SETS = [
 
 // People. look: see CFTWorld.person. at: where they hang out. likes: gift item ids they love.
 D.CAST = {
-  max: { n: 'Cousin Max', e: '🧔', role: 'Your cousin, a laid-back musician', look: { skin: 0xe9b98f, hair: 0x6b4423, shirt: 0x6d8b3a, pants: 0x5b4636, beard: true, hat: 0xf2b134 }, likes: ['records', 'guitar', 'burger'] },
+  max: { n: 'Cousin Max', e: '🧔🏿', role: 'Your cousin, a laid-back musician', look: { skin: 0xe9b98f, hair: 0x6b4423, shirt: 0x6d8b3a, pants: 0x5b4636, beard: true, hat: 0xf2b134 }, likes: ['records', 'guitar', 'burger'] },
   rosa: { n: 'Nonna Rosa', e: '👵', role: 'The heart of the neighbourhood', look: { skin: 0xf1c9a5, hair: 0xd9d4cc, shirt: 0x9b2c4f, pants: 0x5b4636, dress: true, glasses: true, apron: 0xf4f1ea, h: 0.9 }, likes: ['cannoli', 'bouquet', 'orchid'] },
   kim: { n: 'Coach Kim', e: '🏃‍♀️', role: 'Personal trainer who never stops', look: { skin: 0xd39d6c, hair: 0x1d1d1d, shirt: 0xff6b4a, pants: 0x1f2937, long: true, hat: 0xff6b4a }, likes: ['protein', 'apple'] },
   okafor: { n: 'Professor Okafor', e: '👨‍🏫', role: 'Librarian, professor, walking encyclopedia', look: { skin: 0x6b4126, hair: 0x8a8a8a, shirt: 0x7b52c7, pants: 0x24324a, glasses: true, beard: true }, likes: ['novel', 'textbook', 'chocolates'] },
@@ -358,6 +358,26 @@ D.CROWD_MODELS = {
   k4: { file: "crowd-k4-c86f34e0.glb", g: 0, age: 10, kid: true, tone: 0.82, h: 1.37, hc: 0xd6b06a, tc: 0xf2c230, lh: false, fb: false, gl: false, crowd: 1 },
 };
 // crowd-models:end
+// Everybody with a name has a look of their own (2026-12-25, toxic round 3: "Mo wears Max's face"): no two share a body AND a hairdo.
+// Keys: a D.CAST id, 'crew:' + a crew's id (its boss), 'folk:' + a street folk's id. b = the body (D.CROWD_MODELS; givers played by
+// an Actor Troop character keep that one), w = the hairdo (cft-hair.js STYLES index; bodies with a hat, m5 and otis: 9 or 6),
+// dye + m = its colour and how it sits (MODES: 0 balayage, 1 streaks, 2 dip-dye, 3 all of it, 4 rainbow; dye -1 = their own),
+// gl = glasses, fb = a beard, sh = another shirt colour (when somebody else has the same body). Cousin Max and Coach Kim stay
+// as they are. Test: --rpg (looks). On low quality everybody wears their built look.
+D.OWN_LOOK = {
+  rosa: { w: 13, dye: -1 }, okafor: { w: 9, dye: 0xf7f3ff, m: 0 }, priya: { w: 12, dye: -1 }, dmitri: { w: 15, dye: 0xff8a1f, m: 2 }, luna: { w: 10, dye: 0xff3d8b, m: 3 },
+  kai: { w: 8, dye: 0xffd21f, m: 1 }, jay: { w: 2, dye: 0x8b5cff, m: 2 }, zoe: { w: 0, dye: 0x8b5cff, m: 0 }, sam: { w: 4, dye: 0xff3d8b, m: 2 }, bouchard: { w: 9, dye: -1 },
+  busker: { b: 'm2', w: 1, dye: 0xffd21f, m: 3, gl: 1 }, noor: { b: 'w4', w: 7, dye: 0x22d3c5, m: 2 }, benny: { b: 'm3', w: 5, dye: 0xff8a1f, m: 0, fb: 1 }, ollie: { b: 'm1', w: 14, dye: 0xff8a1f, m: 0 },
+  tomas: { b: 'm11', w: 3, dye: 0xf7f3ff, m: 3, fb: 1 }, chad: { b: 'm10', w: 11, dye: 0xffd21f, m: 0, gl: 1 }, tourist: { b: 'w8', w: 8, dye: -1 }, grandpa: { b: 'm12', w: 15, dye: -1, gl: 1 },
+  thief: { b: 'm6', w: 17, dye: -1 }, mayor: { b: 'w5', w: 13, dye: 0xff4b3e, m: 0, gl: 1 },
+  'crew:pigeons': { b: 'm7', w: 11, dye: 0x22d3c5, m: 0, gl: 1 }, 'crew:latte': { b: 'w2', w: 3, dye: 0xd9a85c, m: 1 }, 'crew:skaterats': { b: 'm11', w: 2, dye: 0xff3d8b, m: 3, sh: 0xef6aa5 },
+  'crew:grannies': { b: 'w6', w: 10, dye: 0x8b5cff, m: 3 }, 'crew:buskers': { b: 'm8', w: 8, dye: 0xff8a1f, m: 0, sh: 0xf59e0b, fb: 1 }, 'crew:squirrels': { b: 'm6', w: 15, dye: 0xff8a1f, m: 3, sh: 0xb45309 },
+  'crew:spandex': { b: 'm1', w: 1, dye: 0x4ade4a, m: 3, sh: 0x22c55e }, 'crew:donuts': { b: 'm3', w: 3, dye: 0xff3d8b, m: 4, sh: 0x24324a }, 'crew:murals': { b: 'w1', w: 5, dye: 0x22d3c5, m: 4 },
+  'crew:dogpark': { b: 'm10', w: 10, dye: -1, sh: 0x84cc16 }, 'crew:influencers': { b: 'w13', w: 12, dye: 0xff3d8b, m: 2, gl: 1 }, 'crew:oldmoney': { b: 'm5', w: 9, dye: -1, gl: 1, sh: 0x4a2a4f },
+  'folk:marcel': { b: 'm9', w: 7, dye: -1, gl: 1, fb: 1 }, 'folk:dolores': { b: 'w9', w: 14, dye: -1 }, 'folk:ray': { b: 'm13', w: 12, dye: 0x3b9dff, m: 2, fb: 1 }, 'folk:pete': { b: 'm8', w: 17, dye: 0x8b5cff, m: 1, gl: 1, fb: 1 },
+  'folk:tina': { b: 'w7', w: 0, dye: 0xff4b3e, m: 0 }, 'folk:gus': { b: 'm12', w: 13, dye: -1, fb: 1, sh: 0x6b7280 }, 'folk:mags': { b: 'w12', w: 4, dye: 0x8b5cff, m: 1, gl: 1 }, 'folk:lint': { b: 'm4', w: 9, dye: 0xffd21f, m: 0, gl: 1 },
+  'folk:sunny': { b: 'w11', w: 2, dye: 0xffd21f, m: 0 }, 'folk:duchess': { b: 'w3', w: 11, dye: 0x8b5cff, m: 0 },
+};
 D.FRIENDS = ['bouchard', 'max', 'kai', 'jay', 'noor', 'benny', 'zoe', 'ollie', 'luna', 'dmitri', 'kim', 'okafor', 'priya', 'tomas', 'rosa'];
 D.FRIEND_PERKS = {
   max: 'Rent is 20% cheaper', kai: 'Rides 5% faster', jay: '+1 phone radar range', noor: 'Photos pay $25', benny: 'Food gives 20% more energy',
@@ -403,7 +423,7 @@ M('c1-couch', 1, 'Welcome to the Couch', 'max', 'home', {}, [
   'Cuz! You made it! Welcome to the big city. My couch is your couch. Literally, that is the only furniture.',
   'First lesson: this neighbourhood is full of loose change. People drop it everywhere. Go grab 5 coins and get a feel for the streets.',
   "Follow the gold arrow over your head. It always points to what you're looking for.",
-], [{ do: 'collect', what: 'coin', n: 5, text: 'Collect 5 coins 🪙' }],
+], [{ do: 'collect', what: 'coin', n: 5, near: 'giver', trail: 1, text: 'Collect 5 coins 🪙' }],
 ['See? The city pays you just for walking around. Keep your eyes open: books, roses, dumbbells... it all makes you better at something.'], { money: 20, xp: 30 });
 // Street school (2026-12-24, the user: "there should be some missions explaining the controls"): one at a time, from Max,
 // right after the couch. Every step counts something you do, on a keyboard and mouse or on a phone.
@@ -981,10 +1001,10 @@ D.QUIZ = QUIZ;
 D.JOBS = [
   { t: 'Courier run', e: '📦', steps: [{ do: 'deliver', item: 'package', to: 'addr', n: 2, text: 'Deliver 2 packages ({n} left)' }], pay: [30, 60] },
   { t: 'Flyer drop', e: '📄', steps: [{ do: 'deliver', item: 'flyers', to: 'addr', n: 3, text: 'Drop 3 flyers ({n} left)' }], pay: [35, 70] },
-  { t: 'Pizza delivery', e: '🍕', steps: [{ do: 'deliver', item: 'pizza', to: 'addr', n: 1, time: 120, text: 'Deliver a hot pizza in 2 minutes' }], pay: [40, 80] },
+  { t: 'Pizza delivery', e: '🍕', steps: [{ do: 'deliver', item: 'pizza', to: 'addr', n: 1, time: 120, text: 'Deliver a hot pizza in 2 minutes', late: ['🍕 The pizza went cold', 'They came and fetched it. Cold pizza is still pizza!'] }], pay: [40, 80] },
   { t: 'Dog walk', e: '🐕', steps: [{ do: 'escort', who: 'rex', to: 'park', text: 'Walk a dog to {place}' }], pay: [30, 55] },
   { t: 'Medicine run', e: '💊', steps: [{ do: 'go', to: 'pharmacy', text: 'Pick up medicine at {place}' }, { do: 'deliver', item: 'medicine', to: 'addr', n: 1, text: 'Deliver the medicine' }], pay: [45, 85] },
-  { t: 'Coffee run', e: '☕', steps: [{ do: 'go', to: 'cafe', text: 'Pick up a coffee order at {place}' }, { do: 'deliver', item: 'package', to: 'addr', n: 1, time: 150, text: 'Deliver it while it\'s hot' }], pay: [35, 65] },
+  { t: 'Coffee run', e: '☕', steps: [{ do: 'go', to: 'cafe', text: 'Pick up a coffee order at {place}' }, { do: 'deliver', item: 'package', to: 'addr', n: 1, time: 150, text: 'Deliver it while it\'s hot', late: ['☕ Now it\'s iced coffee', 'They came and fetched it, and quite liked it.'] }], pay: [35, 65] },
   { t: 'Lost & found', e: '🔍', steps: [{ do: 'collect', what: 'clue', n: 3, near: 'here', text: 'Find 3 lost items 🔍' }], pay: [40, 75] },
   { t: 'Survey', e: '📋', steps: [{ do: 'chat', n: 4, text: 'Interview 4 people on the street' }], pay: [30, 60] },
   { t: 'Photo gig', e: '📸', steps: [{ do: 'photo', of: 'landmark', text: 'Photograph {place}' }], pay: [35, 70] },
@@ -1003,8 +1023,8 @@ D.PED_TIPS = ['Here, for your trouble! (+$2)', 'You dropped this! (+$1)', 'Take 
 
 D.TIPS = [
   'The gold arrow over your head points to your goal. The minimap shows everything around you.',
-  'Hold Shift to sprint (it uses energy). Coffee and food bring energy back.',
-  'Press E near people, shops and markers. Press P for your phone. Press V to ride.',
+  'Hold Shift to sprint (it uses energy). Take it easy for a moment and most of it comes back; coffee, food and sleep fill it up.',
+  'Press E near people, shops and markers. Press Tab for your phone. Press V to ride.',
   'Stat pickups (📚 🌹 🏋️ 🕶️ 🎨) each add a quarter point. Shops and classes add more.',
   'Businesses fill their till every hour. Visit them to collect, or hire a manager.',
   'Taking over a block: tag its 4 crew posters, then beat the boss.',
@@ -1308,7 +1328,7 @@ D.RPG = {
   ],
   // where loot comes from: chance of a drop, lowest quality
   SOURCES: { monster: { chance: 0.22, minQ: 0 }, pigeon: { chance: 1, minQ: 2 }, rare: { chance: 1, minQ: 3 }, boss: { chance: 1, minQ: 4 },
-    chest: { chance: 1, minQ: 1 }, crate: { chance: 1, minQ: 2 }, quest: { chance: 1, minQ: 2 } },
+    style: { chance: 1, minQ: 1 }, chest: { chance: 1, minQ: 1 }, crate: { chance: 1, minQ: 2 }, quest: { chance: 1, minQ: 2 } },
   JUNK: [['🧾', 'Soggy receipt'], ['🥨', 'Half a pretzel'], ['🥄', 'Bent spoon'], ['🪶', 'Grey pigeon feather'], ['🎟️', 'Expired coupon'], ['🎧', 'One earbud'],
     ['🗝️', 'Key to nothing'], ['🧦', 'A single sock'], ['🥤', 'Empty can'], ['🔩', 'Mystery bolt'], ['🧻', 'Napkin with a phone number'], ['🍬', 'Linty candy']],
   CHARMS: [['🧢', 'Bottle Cap'], ['🦆', 'Rubber Duck'], ['🎲', 'Lucky Die'], ['🪙', 'Subway Token'], ['📼', 'Mixtape'], ['🧿', 'Evil-Eye Bead'], ['🔑', 'Brass Keychain'],
@@ -1324,25 +1344,33 @@ D.RPG = {
   // talents: a point every level from 2. A tier opens after TIER_COST points in that branch.
   BRANCHES: [{ id: 'hustle', n: 'Hustler', e: '💼', blurb: 'Money, business and loot.' }, { id: 'charm', n: 'Charmer', e: '💬', blurb: 'People, love and the street.' },
     { id: 'brawl', n: 'Brawler', e: '👊', blurb: 'Monsters, speed and bonking.' }],
+  // The first tier of a branch is new things to do (act: true, played by cft-rpg.js "talent moves", numbers in D.TUNE.talents);
+  // the percentages come after it (2026-12-25, toxic round 2: "Level up! Enjoy your 4% more coin money").
   TALENTS: [
-    { id: 'pinch', b: 'hustle', tier: 1, max: 3, e: '🪙', n: 'Penny Pincher', d: '+{4}% money from coins', fx: { coin: 0.04 } },
-    { id: 'haggle', b: 'hustle', tier: 1, max: 2, e: '🏷️', n: 'Haggler', d: 'Shops are {3}% cheaper', fx: { discount: 0.03 } },
+    { id: 'splash', b: 'hustle', tier: 1, max: 2, act: true, e: '💸', n: 'Cash Splash', d: 'Jump twice: coins explode out of your shoes and blow the figments around you away. Second point: a bigger bang', fx: {} },
+    { id: 'pinata', b: 'hustle', tier: 1, max: 1, act: true, e: '🪅', n: 'Piñata Punch', d: 'The last blow of a combo shakes a coin out of the figment', fx: {} },
+    { id: 'pinch', b: 'hustle', tier: 2, max: 3, e: '🪙', n: 'Penny Pincher', d: '+{4}% money from coins', fx: { coin: 0.04 } },
+    { id: 'haggle', b: 'hustle', tier: 2, max: 2, e: '🏷️', n: 'Haggler', d: 'Shops are {3}% cheaper', fx: { discount: 0.03 } },
     { id: 'side', b: 'hustle', tier: 2, max: 3, e: '📈', n: 'Side Hustle', d: 'Businesses earn {5}% more', fx: { income: 0.05 } },
     { id: 'study', b: 'hustle', tier: 2, max: 2, e: '📚', n: 'Quick Study', d: '+{5}% XP from everything', fx: { xp: 0.05 } },
     { id: 'nose', b: 'hustle', tier: 3, max: 2, e: '👃', n: 'Treasure Nose', d: '+{10}% loot chance', fx: { loot: 0.1 } },
     { id: 'invest', b: 'hustle', tier: 3, max: 2, e: '🏦', n: 'Investor', d: 'Savings earn +{0.5}% a day', fx: { interest: 0.005 } },
     { id: 'shark', b: 'hustle', tier: 4, max: 2, e: '🦈', n: 'Deal Shark', d: 'Loot sells for {25}% more', fx: { sell: 0.25 } },
     { id: 'mogul', b: 'hustle', tier: 5, max: 1, e: '🎩', n: 'Mogul', d: 'Everything 10% cheaper, businesses +10%, turf +20%', fx: { discount: 0.1, income: 0.1, turf: 0.2, cap: 1 } },
-    { id: 'smooth', b: 'charm', tier: 1, max: 3, e: '😎', n: 'Smooth Talker', d: '+{0.5} Charm', fx: { stat_charm: 0.5 } },
-    { id: 'dress', b: 'charm', tier: 1, max: 2, e: '👔', n: 'Sharp Dresser', d: '+{0.5} Style', fx: { stat_style: 0.5 } },
+    { id: 'swoon', b: 'charm', tier: 1, max: 2, act: true, e: '💘', n: 'Swoon Punch', d: 'The last blow of a combo sends out hearts: figments near it stop and swoon. Second point: more of them, for longer', fx: {} },
+    { id: 'fans', b: 'charm', tier: 1, max: 1, act: true, e: '📣', n: 'Fan Club', d: 'Reach mayhem rank A or better and somebody throws you a snack: health and energy', fx: {} },
+    { id: 'smooth', b: 'charm', tier: 2, max: 3, e: '😎', n: 'Smooth Talker', d: '+{0.5} Charm', fx: { stat_charm: 0.5 } },
+    { id: 'dress', b: 'charm', tier: 2, max: 2, e: '👔', n: 'Sharp Dresser', d: '+{0.5} Style', fx: { stat_style: 0.5 } },
     { id: 'neighbour', b: 'charm', tier: 2, max: 3, e: '🏘️', n: 'Good Neighbour', d: 'Reputation gains +{10}%', fx: { rep: 0.1 } },
     { id: 'magnet', b: 'charm', tier: 2, max: 2, e: '🧲', n: 'Magnetic', d: 'Pick-up lines land {6}% more often', fx: { flirt: 0.06 } },
     { id: 'party', b: 'charm', tier: 3, max: 2, e: '🎉', n: 'Life of the Party', d: '+{3} happiness', fx: { happy: 3 } },
     { id: 'heart', b: 'charm', tier: 3, max: 1, e: '💞', n: 'Heartkeeper', d: 'Sweethearts miss you half as fast', fx: { fade: 1 } },
     { id: 'tongue', b: 'charm', tier: 4, max: 1, e: '👅', n: 'Silver Tongue', d: 'Pranks cost no reputation; bans last one day', fx: { forgive: 1 } },
     { id: 'icon', b: 'charm', tier: 5, max: 1, e: '🌟', n: 'Local Icon', d: '+3 Charm and Style; fans tip you on the street', fx: { stat_charm: 3, stat_style: 3, tips: 1, cap: 1 } },
-    { id: 'hands', b: 'brawl', tier: 1, max: 3, e: '🥊', n: 'Heavy Hands', d: 'Bonks hit {10}% harder', fx: { dmg: 0.1 } },
-    { id: 'feet', b: 'brawl', tier: 1, max: 3, e: '👟', n: 'Fleet Feet', d: '+{2}% speed', fx: { speed: 0.02 } },
+    { id: 'bowl', b: 'brawl', tier: 1, max: 2, act: true, e: '🎳', n: 'Bowling Dodge', d: 'Your dodge goes further and bowls over the figments in its way. Second point: further and harder', fx: {} },
+    { id: 'charge', b: 'brawl', tier: 1, max: 1, act: true, e: '👊', n: 'Charged Punch', d: 'Hold the bonk button until it sparkles, then let go: KABONK', fx: {} },
+    { id: 'hands', b: 'brawl', tier: 2, max: 3, e: '🥊', n: 'Heavy Hands', d: 'Bonks hit {10}% harder', fx: { dmg: 0.1 } },
+    { id: 'feet', b: 'brawl', tier: 2, max: 3, e: '👟', n: 'Fleet Feet', d: '+{2}% speed', fx: { speed: 0.02 } },
     { id: 'wallet', b: 'brawl', tier: 2, max: 2, e: '👛', n: 'Iron Wallet', d: 'Monsters grab {25}% fewer coins', fx: { steal: 0.25 } },
     { id: 'scav', b: 'brawl', tier: 2, max: 2, e: '🦝', n: 'Scavenger', d: '+{10}% loot chance', fx: { loot: 0.1 } },
     { id: 'wind', b: 'brawl', tier: 3, max: 1, e: '💨', n: 'Second Wind', d: 'Sprinting uses 30% less energy', fx: { drain: 0.3 } },
@@ -1594,7 +1622,7 @@ D.HYPE = {
   outpost: ['LIBERATED!', 'TERRITORY FREED!', 'THE PEOPLE CHEER!', 'HERO OF THE BLOCK!'],
   borrow: ['Keys are in it, superstar! Have fun!', 'Take her for a spin, {name}! Bring her back... eventually!', 'For you? Anything! Drive safe-ish!', 'You need a car? Take mine! I insist!'],
 };
-D.TIPS.push('Watch for the red ❗: a figment is winding up. Hold G (or right-click, or 🛡️) just before it hits for a PERFECT PARRY.',
+D.TIPS.push('Watch for the red ❗: a figment is winding up. Hold G (or 🛡️) just before it hits for a PERFECT PARRY.',
   'Figments have taken over Tom Hearton\'s 🍩 and grocery stores 🛒. Clear them out: more energy and more health, for good.',
   'Press E next to a parked car to borrow it. Smash stuff: it stays smashed until you come back.',
   'Fill your ✨ Swagger by fighting, smashing and being adored. Full = MAIN CHARACTER MODE.');
@@ -1603,7 +1631,7 @@ D.CHATTER.push('Did you hear? Somebody freed a Tom Hearton\'s from the figments!
 // New missions for the update: they teach the new things one by one
 S('s-hold-line', 'Hold the Line', 'max', 'home', { m: ['s-static'] }, ['Max: Okay, champ, fighting tip. The figments always wind up before they hit. See the red ❗?',
   'Max: Hold G (or right-click, or the 🛡️ button) right before they swing. Time it perfectly and they bounce right off you.'],
-  [{ do: 'count', key: 'blocks', n: 3, text: 'Block 3 attacks (hold G / right-click / 🛡️)' }, { do: 'count', key: 'parries', n: 1, text: 'Land a PERFECT PARRY (block just before the hit)' }],
+  [{ do: 'count', key: 'blocks', n: 3, text: 'Block 3 attacks (hold G / 🛡️)' }, { do: 'count', key: 'parries', n: 1, text: 'Land a PERFECT PARRY (block just before the hit)' }],
   ['Max: Did you see your face? Pure main character. I\'m so proud of you.'], { money: 60, xp: 260, stats: { fit: 1 }, rel: { max: 8 } });
 S('s-morning-rush', 'Morning Rush', 'bouchard', 'community', { m: ['c1-sleep'] }, ['Bouchard: Citizen. We have a situation. Figments have taken over a Tom Hearton\'s.',
   'Bouchard: No coffee. No Tom-Bits. The whole precinct is in shock. You\'re the only one who can see them. Go.'],
@@ -1824,7 +1852,9 @@ D.WACKY = {
 D.CHAOS = {
   // the mayhem meter: chain chaos without stopping; [points, letter, name]
   RANKS: [[0, 'D', 'Dull'], [150, 'C', 'Chaotic'], [400, 'B', 'Bonkers'], [900, 'A', 'Absolutely Unhinged'], [1800, 'S', 'Sigma Mayhem'], [3200, 'SS', 'Certified Brainrot'], [5500, 'SSS', 'OHIO FINAL BOSS']],
-  POINTS: { kill: 60, bigKill: 200, parry: 120, dodge: 30, block: 10, smash: 40, wreck: 150, combo: 25, hit: 15, pinata: 120, ball: 40, launch: 80, hoop: 70, photo: 150, fart: 30, stink: 90, peel: 50, bounce: 40, reflect: 200, air: 12, cushion: 45, stunt: 100, firering: 150 },
+  POINTS: { kill: 60, bigKill: 200, parry: 120, dodge: 75, luck: 5, weak: 30, block: 10, smash: 40, wreck: 150, combo: 25, hit: 15, pinata: 120, ball: 40, launch: 80, hoop: 70, photo: 150, fart: 30, stink: 90, peel: 50, bounce: 40, reflect: 200, air: 12, cushion: 45, stunt: 100, firering: 150 },
+  // what a hit is worth when the move is fresh (cft-chaos.js C.hit); repeated it shrinks (D.TUNE.chaos.stale)
+  MOVES: { bonk: 14, fin: 28, rush: 20, dive: 75, stomp: 75, counter: 80, flurry: 30, charged: 80, shot: 55, blast: 55, throw: 75, bowl: 60, splash: 60, water: 60, ice: 60, fire: 60, volt: 60, earth: 60, spirit: 60, car: 50, other: 50 },
   // aura: a number that only goes up for cool things (and down for very uncool ones). Purely for the meme.
   AURA: { kill: 10, bigKill: 100, parry: 50, reflect: 150, photo: 100, legendary: 1000, mission: 500, level: 250, hoop: 30, rankS: 670, rankSSS: 6700, stink: 67,
     poop: -100, blackout: -1000, tomato: -50, lag: -25, peel: 20 },
@@ -1939,6 +1969,7 @@ D.STUNT = {
   WIPEOUT: ['The car is fine. Your dignity is not.', 'Wheels go DOWN, bestie.', 'Physics: 1. You: 0.', 'The pigeons saw that.',
     'Was that a parallel-parking attempt?', '2/10 landing. 10/10 commitment.', 'Certified crash-test dummy moment.',
     'Insurance has left the chat.', 'You meant to do that. Right?', 'Roof side down is a choice.'],
+  CRASH: ['BONK!', 'WHO PUT THAT THERE?', 'WALL: 1, YOU: 0', 'IT\'LL BUFF OUT!', 'CRUNCH!'],
   DRIFT: ['NICE DRIFT!', 'BIG DRIFT!', 'HUGE DRIFT!'], LOOP: ['LOOP THE LOOP!', 'UPSIDE DOWN!', 'GRAVITY? NO.', 'WHEEEEE!'], CLOSE: ['CLOSE CALL!', 'SO CLOSE!', 'PAINT SWAP!', 'THREADED IT!'],
   AIR: ['AIR!', 'YEET!', 'SEND IT!', 'WHEEE!', 'LIFTOFF!'],
 };
@@ -1972,9 +2003,24 @@ S('s-mega', 'Send It', 'kai', 'park', { m: ['s-stunts'], lvl: 4 }, ['Kai: Okay, 
 // total chaos, then home to a peaceful world, 1 mission, then 3, never more than 5; the world starts calm and every mission
 // adds a crazy thing; everything jumpable and bouncy; fire and extinguishers; water and lightning powers."
 D.CAMPAIGN = {
-  CALM_SECS: 60,                  // 2026-12-24: a quiet minute on your own street first, counting down to the hurricane
-  CALM_CLOCK: [17.6, 21.8],       // the evening passes in that minute (game hours)
-  INTRO_SECS: 180,                // the opening: three immortal minutes (was 5 until 2026-11-24) of everything chasing you
+  CALM_SECS: 35,                  // the quiet part on your own street first, counting down to the hurricane (60 until 2026-12-25: "one minute of waiting")
+  WARMUP: 3,                      // piñatas on your street in that quiet part: pop them all and the storm starts with main character mode
+  CALM_CLOCK: [17.6, 21.8],       // the evening passes in that time (game hours)
+  INTRO_SECS: 90,                 // the opening: 90 immortal seconds of everything chasing you (3 minutes until 2026-12-25, 5 until 2026-11-24)
+  // its high points: seconds into the storm for the first MEGA, champion pack, King Blob and street event; how long until the next one; the last call
+  BEATS: { mega: 20, megaNext: 32, champs: 14, champsNext: 26, boss: 38, event: 5, eventNext: 14, call: 30 },
+  // the ONE thing you keep from the dream (2026-12-25): three to choose from, by the best mayhem rank you had in it (0 D, 1 C, 2 B, 3 A, 4 S...)
+  SOUVENIRS: [
+    { rank: 0, items:   /* [item, what it does] */ [['w_baguette', 'a weapon, sort of. Longer reach than your hand'], ['tee', 'a shirt, already on you. +1 style'], ['fakenose', 'a disguise. +1 charm, +1 street cred']] },
+    { rank: 1, items: [['w_noodle', 'a weapon: hits twice as hard, from 4 m away'], ['w_straw', 'a shooter: quick little spitballs'], ['sneakers1', 'you run 6% faster']] },
+    { rank: 3, items: [['w_yoyo', 'a weapon: hits from 6 m away and stuns'], ['w_boomerang', 'a shooter: it flies back and hits twice'], ['sneakers2', 'you run 12% faster']] },
+    { rank: 4, items: [['w_guitar', 'a weapon: four times your punch, all around you'], ['w_tshirt', 'a shooter: knocks them across the street'], ['glidebrella', 'wings: jump, then hold Space to glide']] },
+  ],
+  // the first mission's coins, each its own moment (cft-camp.js K.coinMoments): what the goal card says
+  COINS: {
+    line: ['🪙', 'Grab the coin'], pinata: ['🪅', 'Whack the piñata'], foe: ['🟢', 'Bonk the coin thief'],
+    roof: ['🚗', 'Jump on the car: BOING'], hole: ['🕳️', 'Step on the manhole'],
+  },
   CAP: [1, 3, 5],                 // missions on the map after 0 / 1 / 2+ missions done (never more than the last)
   // the crazy list: every story or side mission you finish switches on the next one (the world starts calm)
   WILD: [
@@ -1984,7 +2030,7 @@ D.CAMPAIGN = {
     { id: 'sky', e: '🎈', n: 'Things in the sky', d: 'Blimps with banners, hot-air balloons, and something that might be a whale.' },
     { id: 'night', e: '🌙', n: 'Night figments', d: 'After 21:30 the Static takes shape. Bonk them (F), block (G), parry.' },
     { id: 'events', e: '🎉', n: 'Street events', d: 'Money rain, flash mobs, UFOs, geese. Every minute or two, something.' },
-    { id: 'fire', e: '🔥', n: 'Fires', d: 'Fires start around town and SPREAD. Water power (1), extinguishers (hold 3) or hydrants put them out.' },
+    { id: 'fire', e: '🔥', n: 'Fires', d: 'Fires start around town and SPREAD. Water power (1), extinguishers (3) or hydrants put them out.' },
     { id: 'outposts', e: '😈', n: 'Occupied outposts', d: 'Figments took over Tom Hearton\'s and the groceries. Free them for max energy and health.' },
     { id: 'day', e: '☀️', n: 'Daytime figments', d: 'Now they\'re out by day too (never near home). Champions in packs of three.' },
     { id: 'shooters', e: '🎯', n: 'Shooters and flyers', d: 'Figments that spit, throw tomatoes and dive-bomb. Parry their shots right back.' },
@@ -1996,14 +2042,14 @@ D.CAMPAIGN = {
   ],
   // mega figments: a normal model blown up; weak spot = a glowing heart that pops out after a stomp
   MEGA: [
-    { id: 'honk', kind: 'goose', size: 13, n: 'Honkzilla', e: '🪿', breath: 'honk', line: 'HONK. (The windows rattle.)' },
-    { id: 'wobble', kind: 'slime', size: 15, n: 'The Wobble Mountain', e: '🟢', breath: 'slime', line: 'Bloop. (A whole street wobbles.)' },
-    { id: 'titan', kind: 'brute', size: 10, n: 'The Construction Titan', e: '🧱', breath: 'fire', line: 'ROAD WORK AHEAD. FOREVER.' },
-    { id: 'wyrm', kind: 'worm', size: 12, n: 'The Pothole Wyrm', e: '🪱', breath: 'fire', line: 'Every pothole is a little bit me.' },
-    { id: 'cart', kind: 'cart', size: 12, n: 'Shopping Cart Colossus', e: '🛒', breath: 'honk', line: 'One wobbly wheel. FOREVER.' },
-    { id: 'gargoyle', kind: 'gargoyle', size: 11, n: 'The Cathedral Gargoyle', e: '🗿', breath: 'fire', line: 'I have watched this city for three hundred years. It is LOUD.' },
-    { id: 'plow', kind: 'plow', size: 10, n: 'The Four A.M. Snowplough', e: '🦏', breath: 'honk', line: 'BEEP. BEEP. BEEP. (Your car is under there somewhere.)' },
-    { id: 'signal', kind: 'stoplight', size: 9, n: 'The Longest Red Light', e: '🚦', breath: 'fire', line: 'You will wait. EVERYONE waits.' },
+    { id: 'honk', kind: 'goose', size: 13, n: 'Honkzilla', e: '🪿', breath: 'honk', own: 'honk', line: 'HONK. (The windows rattle.)' },
+    { id: 'wobble', kind: 'slime', size: 15, n: 'The Wobble Mountain', e: '🟢', breath: 'slime', own: 'bounce', line: 'Bloop. (A whole street wobbles.)' },
+    { id: 'titan', kind: 'brute', size: 10, n: 'The Construction Titan', e: '🧱', breath: 'fire', own: 'beams', line: 'ROAD WORK AHEAD. FOREVER.' },
+    { id: 'wyrm', kind: 'worm', size: 12, n: 'The Pothole Wyrm', e: '🪱', breath: 'fire', own: 'burrow', line: 'Every pothole is a little bit me.' },
+    { id: 'cart', kind: 'cart', size: 12, n: 'Shopping Cart Colossus', e: '🛒', breath: 'honk', own: 'wobbly', line: 'One wobbly wheel. FOREVER.' },
+    { id: 'gargoyle', kind: 'gargoyle', size: 11, n: 'The Cathedral Gargoyle', e: '🗿', breath: 'fire', own: 'dive', line: 'I have watched this city for three hundred years. It is LOUD.' },
+    { id: 'plow', kind: 'plow', size: 10, n: 'The Four A.M. Snowplough', e: '🦏', breath: 'honk', own: 'snow', line: 'BEEP. BEEP. BEEP. (Your car is under there somewhere.)' },
+    { id: 'signal', kind: 'stoplight', size: 9, n: 'The Longest Red Light', e: '🚦', breath: 'fire', own: 'red', line: 'You will wait. EVERYONE waits.' },
   ],
   // what a secret stash in a tight gap between buildings can hold (weights), and notes people left there
   SECRET_LOOT: [['money', 30], ['chest', 18], ['ammo', 16], ['powers', 14], ['sticker', 8], ['xp', 14]],
@@ -2062,7 +2108,7 @@ S('s-nosy', 'Nosy Parker', 'max', 'home', { m: ['c1-couch'] }, ['Max: Okay, so. 
   ['Max: You found a note about the pigeons? I KNEW IT.'], { money: 120, xp: 260, stats: { smarts: 1 }, rel: { max: 8 } });
 S('s-firefighter', 'Smoke Signals', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, ['Max: Something is burning. Again. This city, I swear.',
   'Max: Grab a fire extinguisher 🧯 (they turn up near fires) or use your water power (1). Put out three fires before they spread.'],
-  [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: water power (1), an extinguisher (hold 3) or splash them from a hydrant' }],
+  [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: water power (1), an extinguisher (3) or splash them from a hydrant' }],
   ['Max: You smell like a campfire and a hero. Mostly campfire.'], { money: 220, xp: 420, stats: { fit: 1, cred: 1 }, rel: { max: 8 } });
 S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Max: Don\'t panic. But there is a figment the size of an office tower walking down the street.',
   'Max: Big things have a weak spot. When it stomps and gets dizzy, a glowing heart pops out. HIT THAT. Jump over the shockwave.'],
@@ -2083,7 +2129,24 @@ D.MOVES = {
   close: [3, 5],         // how many come right up to you; the rest wait in a loose ring (cft-moves full / orbit)
   space: 0.9,            // metres of air they keep between each other (cft-fun spread)
   rest: [1.4, 3.2],      // seconds between two patterns of the same figment
+  grit: 1.4,             // champions, guardians, rares, captains, bosses: after a light bonk made them flinch, seconds in which the next ones don't
+  breath: 2.2,           // ...and a champion is open this much longer after each attack: finish it, dodge it, bonk it
   heavy: ['pigeon', 'blob', 'cart', 'worm', 'gargoyle', 'brute', 'stairs', 'stoplight', 'plow'],   // these aren't interrupted by ordinary bonks
+  // the MEGA figments (cft-camp.js, 2026-12-25: "it knows one move"): the lane charge and the ring every one of them has, and one of
+  // its own (own: in D.CAMPAIGN.MEGA). Same types and numbers as in list; its own width (about 6 m) comes on top of r and w.
+  // lock = when the shape stops following you (share of tell): early, because the shapes are wide. yell = what it shouts
+  mega: {
+    charge: { t: 'charge', d: [0, 44], tell: 1.5, lock: 0.45, len: 34, w: 1.2, speed: 15, mul: 0.42, push: 13, yell: 'CHARGE! GET OUT OF THE LANE!' },
+    ring: { t: 'stamp', d: [0, 44], tell: 1.1, hue: 'jump', R: 34, v: 13, mul: 0.4, yell: 'RING! JUMP OVER IT!' },
+    honk: { t: 'cone', d: [0, 44], tell: 1.5, lock: 0.45, r: 26, arc: 40, e: '📢', snd: 'honk', mul: 0.35, push: 22, yell: 'HOOOOOONK! GET OUT OF THE WAY!' },               // Honkzilla: it blows you down the street
+    bounce: { t: 'leap', d: [0, 26], tell: 1.0, lock: 0.7, r: 2.4, air: 0.9, h: 11, n: 3, again: 0.8, mul: 0.35, push: 8, yell: 'BOING! OUT FROM UNDER IT!' },                      // The Wobble Mountain: three jumps after you
+    beams: { t: 'rays', d: [0, 44], tell: 1.35, lock: 0.5, rays: 3, gapA: 0.42, len: 36, w: 4.6, e: '🚧', mul: 0.35, push: 9, n: 2, again: 0.8, yell: 'ROAD WORK! STAND BETWEEN THE LANES!' },   // The Construction Titan
+    burrow: { t: 'burrow', d: [0, 44], tell: 1.0, r: -1, speed: 9.5, secs: 3.2, mul: 0.44, push: 13, yell: 'IT WENT UNDER! KEEP MOVING!' },                                     // The Pothole Wyrm
+    wobbly: { t: 'charge', d: [0, 44], tell: 1.1, lock: 0.5, len: 19, w: 0, speed: 15, n: 3, again: 0.75, mul: 0.32, push: 10, yell: 'WOBBLY WHEEL! OUT OF THE LANE, THREE TIMES!' },         // Shopping Cart Colossus
+    dive: { t: 'leap', d: [0, 44], tell: 1.0, r: 2.8, air: 0.6, hang: 1.5, h: 26, wave: 17, v: 11, mul: 0.32, push: 10, yell: 'IT IS UP THERE! MIND THE SHADOW, THEN JUMP!' },   // The Cathedral Gargoyle
+    snow: { t: 'wall', d: [0, 44], tell: 1.5, lock: 0.5, w: 26, gap: 5, len: 36, v: 12, e: '❄️', mul: 0.4, push: 12, yell: 'SNOWPLOUGH! RUN FOR THE GAP!' },                // The Four A.M. Snowplough
+    red: { t: 'freeze', d: [0, 44], tell: 1.4, r: 30, secs: 1.3, hue: 'still', lamp: 0, mul: 0.33, yell: 'RED LIGHT! NOBODY MOVES!' },                                         // The Longest Red Light
+  },
   kinds: {
     slime: ['hop', 'goo'], cone: ['skid', 'conespin', 'conerain'], bin: ['trash', 'lidrush', 'stink'], sock: ['boo', 'sockwhip', 'spook'],
     pigeon: ['bigdive', 'gust', 'crumbs'], blob: ['kingslam', 'royalgoo', 'kingstamp'], goose: ['gooserun', 'honk', 'wingbeat'],
@@ -2182,6 +2245,7 @@ D.MOVES = {
 };
 
 D.TUNE = {
+  faces: { near: 60, every: 0.45, calm: 24 },   // head shots for dialogs and name plates: people this near get theirs in advance (m), seconds between two, no figment this near (m)
   combat: {                       // cft-fun.js: wind-up, block, parry (also read as D.COMBAT)
     wind: [0.55, 1.05],           // seconds a figment winds up before it strikes (random in this range)
     reach: 1.9,                   // how far a strike reaches (metres beyond the figment's body)
@@ -2201,6 +2265,8 @@ D.TUNE = {
     day: 3, dayLow: 2,            // ... by day (never near home)
     champChance: 0.07,            // chance a spawn is a champion pack of three
     aggro: 17,                    // metres at which a figment notices you
+    homeSafe: 14,                 // metres round your home where no figment starts a fight...
+    grudge: 40, madAggro: 32,     // ...but bonk one and it and its pack come for you anywhere, from madAggro metres, until grudge seconds after your last bonk
     hpPerLevel: 0.18, atkPerLevel: 0.1,   // growth per monster level above (or below) yours
     gearShare: 0.5,               // how much of your weapon + damage bonus figment health follows (0 = none, 1 = all of it)
     lifeShare: 0.85, armorShare: 0.6,     // how much of your max health / armour their hits follow
@@ -2208,7 +2274,13 @@ D.TUNE = {
     levelEvery: 400,              // metres from home per extra monster level
     regenDelay: 5, regen: 0.025,  // you heal regen x max health per second, after regenDelay seconds out of a fight
     hpGrow: 0.15,                 // figment health growth per level of yours (= player.dmgPerLevel: the same hits to win at every level)
-    champHp: 2.5, champAtk: 1.4, champXp: 2.5, champSize: 1.15,   // a champion (blue name tag) vs an ordinary figment
+    champHp: 2, champAtk: 1.05, champXp: 2.5, champSize: 1.15,   // a champion (blue name tag) vs an ordinary figment. Its hits land through your bonks (MOVES.grit), so there is less of each (hp 2.5, atk 1.4 before 2026-12-25)
+  },
+  goal: {                         // what the arrow follows (cft-game.js goalTick, nearGiver, reachOf, lateJob; toxic round 3)
+    again: 3,                     // seconds a followed step may be without a goal, then its place is chosen again
+    swap: 30,                     // nothing followed: a nearer person with a mission takes over at most this often (seconds)
+    pace: 4, nearest: 120,        // timed deliveries: an address is at most pace x seconds away, in a straight line (you walk 8 m/s), but never nearer than this limit
+    late: 0.5, tried: 0.75,       // a job that ran out of time pays this share, if you got nearer than this share of the way
   },
   player: {                       // you, level by level (2026-11-21: tunable from Admin > Balance)
     xpGain: 0.5,                  // all XP is multiplied by this (2026-12-24, the user: "slow down leveling up by about 50% so it is more impactful")
@@ -2222,8 +2294,9 @@ D.TUNE = {
     rareHp: 4, rareHpAdd: 2, rareXp: 6, rareSize: 1.45,                      // rare (silver tag): the same idea
   },
   hype: {                         // cft-hero.js
-    compliment: [6, 11], complimentSome: [14, 24],   // seconds between compliments (Max / Some)
-    fan: [80, 140], fanSome: [160, 260],             // seconds between selfie fans
+    compliment: [65, 100], complimentSome: [130, 200],   // seconds between compliments (Max / Some); [6, 11] before toxic round 4: 19 in 7 minutes
+    praiseGap: 60, cheerGap: 20,                     // never two kind words within this many seconds, whatever they are for (a mission, a freed shop); passers-by shout WOOO! at most this often
+    fan: [240, 400], fanSome: [480, 700],            // seconds between selfie fans
     gift: [170, 260], giftSome: [300, 420],          // seconds between admirers with gifts
     flirtShare: 0.34,             // share of compliments that are flirts (none when married)
     swag: { kill: 5, bigKill: 14, parry: 12, dodge: 3, block: 2, combo: 2, smash: 1.5, wreck: 6, mission: 25, level: 15, compliment: 2, fan: 6, gift: 8, outpost: 40 },
@@ -2236,12 +2309,51 @@ D.TUNE = {
     packMin: 3, packMax: 6,       // figments besides the captain (more with your level)
     captainHp: 7, captainAtk: 1.5, leash: 26,
   },
+  credit: {                       // cft-fun.js F.mine / F.active (toxic round 1): mayhem, streaks, praise, coins and XP are for what YOU did
+    secs: 6,                      // a figment you hit, or a fire / falling building you started, is yours this many seconds
+    idle: 5,                      // hands off the controls this long: no more mayhem points, and the rank drains...
+    fall: 1.1,                    // ...by this share per second (1.1 = two thirds gone every second)
+  },
+  start: {                        // the first five minutes (cft-camp.js, cft-story.js, cft-ui.js; toxic round 1)
+    formAfter: 9, formIdle: 2, formClear: 6,   // Dream Form 1-B (toxic round 3): not before this many seconds, then once your hands were off everything this long with no piñata this near (m)...
+    formStill: 1.5, formLast: 5,  // ...or all piñatas popped and this long without a punch or a jump; neither by this many seconds before the storm: taken as agreed
+    pinPull: 3,                   // a punch this near a piñata (m) turns you to it and lands
+    keysSecs: 45,                 // the five-keys card goes away after this (or once you used them all)
+    keyGuard: 0.6,                // after a dialog E / Enter do nothing until the key was up this long (seconds): mashing never opens the next thing
+  },
+  blackout: {                     // cft-fun.js die (2026-12-25, toxic round 2: "dying is the best healing item")
+    hp: 0.5,                      // you come to with this share of your health
+    lose: 0.1,                    // share of your money in the wallet you drop (the very first blackout: nothing)
+    near: 45, foes: 4,            // figments this near (m) stay round the wallet, at most so many
+    leash: 14, stay: 240,         // how far they stray from it (m, less when you come to close by) and for how long (s)
+  },
   smash: {                        // cft-world.js / cft-fun.js
     hp: { bin: 1, box: 1, hydrant: 2, bench: 2, lamp: 3, tree: 3, car: 4, van: 5 },   // hits (x weapon) to break
     weaponMul: 2.2,               // how hard a swing hits things (x weapon damage)
   },
+  talents: {                      // the first talents (cft-rpg.js "talent moves", cft-fun.js F.hold)
+    splash: { r: [3.5, 5], dmg: [0.5, 0.9], cd: 2.5 },      // Cash Splash: metres, damage (x your level), seconds between two
+    swoon: { r: [3, 4.5], secs: [1.6, 2.4], big: 0.5 },     // Swoon Punch: metres, seconds; champions and bosses x big
+    bowl: { far: [1.3, 1.55], dmg: [0.4, 0.7], r: 1.1 },    // Bowling Dodge: x as far, damage (x your level), how wide
+    charge: { secs: 0.6, dmg: 2.4, stun: 1.6, reach: 0.8 }, // Charged Punch: hold this long, x damage, seconds dizzy, extra metres
+    fans: { heal: 0.2, energy: 15 },                        // Fan Club: share of your health, energy
+  },
+  loot: {                         // what a fight drops (cft-game.js G.spawnLoot, 2026-12-25)
+    size: 0.34, high: 0.42, hop: 0.9,   // x a street coin; how high it floats (m); the arc it pops out in
+    pickSize: 0.45, pickHigh: 0.95, glow: 1.5, glowMission: 2.6,   // everything else to pick up: x the old body-size token (0.45 = 56 cm across), how high (m), how wide its glow is (m)
+    dropSize: 0.44, dropHigh: 0.6,      // your dropped wallet and the coin thief's coin (G.dropped): x a street coin, how high (m)
+    wait: 0.5, r: 8, megaR: 16,   // seconds before it flies to you, from how far (m); what a MEGA drops
+    magnet: 1.5,                  // wearing a magnet: loot comes from its metres x this
+    life: 60,                     // seconds, then what you left behind goes
+  },
   chaos: {                        // cft-chaos.js (2026-11-18)
     comboT: 4.5,                  // seconds without new chaos before the mayhem meter cashes in
+    stale: 0.7, staleMin: 0.08, killMin: 0.2,   // the same move again: x this each time, never under staleMin (a knock-out: killMin)
+    staleSay: 40,                 // seconds between two "same old bonk" remarks
+    flow: 0.2,                   // every fresh move makes the next ones worth this much more (up to x5)
+    variety: { 3: 2, 4: 3 },      // rank number (3 = A, 4 = S and up): different moves you need besides plain bonks and finishers
+    safe: 1.5,                    // a hit costs one rank, at most once in so many seconds
+    sCash: { 4: 0.25, 5: 0.5, 6: 1 }, sLoot: { 4: 0.35, 5: 0.6, 6: 1 },   // S, SS, SSS when the fight ends: more coins, a chance of loot
     critters: 6, crittersLow: 3,  // animal neighbours around you
     brainrot: [40, 75],           // seconds between rare creatures (one or two out at a time)
     pinatas: 4, balls: 3, manholes: 3, cushions: 4, tubes: 5,   // toys around you (within ~150 m)
@@ -2272,6 +2384,19 @@ D.TUNE = {
     gunDrops: 4, gunDropMin: 60, gunDropMax: 300,   // shooters lying around town (2026-11-21): how many, between these distances
     gunAmmo: 8,                   // ammo inside a shooter you already own
   },
+  cine: {                         // mission scenes (cft-cine.js, toxic round 4): a shot is used only when the speaker's face is really in it
+    wait: 0.35,                   // seconds a roll, jump or swing gets to end before the scene starts
+    near: 12, high: 2.6,          // who is this near (m, and up or down) is in the scene; anybody else calls you
+    seen: 0.5, lens: 0.25,        // the share of the face that must be free; the share of the picture something right before the lens may fill
+    again: 0.5, looks: 5,         // seconds between two looks at a running shot; how many cameras are tried on a real picture before the dark card comes
+  },
+  camera: {                       // the follow camera (cft-world.js updateCamera, 2026-12-25): it looks for a place where you see yourself
+    enough: 3.4, near: 1.45,      // metres behind you that count as a good view; closer than `near` it rises over your head instead
+    swing: 1.1, lift: 0.95,       // the most it goes round you / up by itself (radians), when a wall is in the way
+    ease: 0.2, pull: 12, back: 3, // seconds to swing round; how fast it comes in / goes back out (per second)
+    boss: 0.45, bossUp: 0.3,      // a MEGA is near: this much further back, and it looks up by this much (radians)
+    tall: 1.9, tallR: 6, tallBack: 0.4, tallSecs: 1,   // a figment drawn at least this tall (m; you are 1.4, so it towers over you) this near: that share further back, for at least so long (toxic round 3)
+  },
   drive: {                        // steering in cft-world.js updatePlayer (2026-12-16: "right and left turn it too much and too fast",
                                   // then: "turning should be more responsive, i can't seem to turn on time at intersections")
     steerIn: 6.5, steerOut: 9,    // how fast the wheel goes to full lock / back to the middle (locks per second)
@@ -2287,6 +2412,9 @@ D.TUNE = {
     slip: 0.42, slipSteer: 0.18,  // how far the nose points into the corner (rad), more when you steer in
     tiers: [0.8, 1.7, 2.8],       // drift charge (s) for a small, big and huge burst when you let go
     nitroMul: 1.2, nitroUse: 0.34, nitroFill: 0.06,   // Shift: extra top speed while the gauge lasts, share used / refilled per second
+    crashV: 13.9, crashSecs: 0.5, crashBack: 9, crashTurn: 0.6,   // nose-on into a wall from this speed (m/s; 13.9 = 50 km/h): a crash. Seconds the gas does nothing, m/s it bounces back at most, how far it turns towards the road meanwhile
+    crashStop: 0.09, crashShake: 0.4, dent: 0.4, dentMax: 0.7,    // the freeze (s), the shake (none with reduced motion), how deep one dent goes and all of them together (m; gone when you park)
+    praise: 0.5,                  // no "NICE DRIFT!" when the speed halves within this many seconds
     airSteer: 0.45, loopV: 24,    // steering in the air (rad/s), least speed round a loop (m/s)
   },
   stunt: {                        // cft-stunt.js + car air in cft-world.js (2026-11-19): ramps, rings of fire, car flips
@@ -2301,7 +2429,7 @@ D.TUNE = {
     boostMul: 1.3, boostSecs: 1.6,   // blue arrows: top speed x, seconds
     pivot: 0.75,                  // flips turn around this height (the car's middle)
     minAir: 0.8,                  // a jump without tricks needs this much air time to score
-    ptsPerCoin: 38, cashCap: 450, ptsPerXp: 20,   // rewards (30 / 14 before loops, drifts and close calls scored too)
+    ptsPerCoin: 110, cashCap: 160, ptsPerXp: 55,   // rewards (38 / 450 / 20 before 2026-12-25: a street of ramps paid eight times a mission)
     closeR: 1.5, closeV: 13,      // a close call: passing a car in traffic within closeR m of its side at this speed (m/s) or more
     streakT: 7,                   // seconds after a landing to launch again and keep the streak (x1.25, x1.5 ... x2)
   },
@@ -2315,7 +2443,7 @@ D.TUNE = {
     rewardCash: 300, rewardXp: 400,   // BLOCK RESTORED (all three layers full): money and XP (+15% / +10% per level)
   },
   camp: {                         // cft-camp.js (2026-11-18): the campaign, secrets, ammo, powers, fire, storms, mega figments
-    introFoes: 14, introFoesLow: 8,   // figments chasing you at once in the opening three minutes
+    introFoes: 14, introFoesLow: 8,   // figments chasing you at once in the opening's hurricane
     ammoStart: 20, ammoMax: 60, ammoCrate: 12,   // shots for ranged weapons (heavy ones cost more: weapon.ammo)
     ammoCrates: 6, crateMin: 70, crateMax: 320,  // ammo crates kept around you, between these distances (so you run for them)
     waterMax: 30, voltMax: 20, foamMax: 100,     // power charges (foam = seconds x 10 of extinguisher spray)
@@ -2327,11 +2455,70 @@ D.TUNE = {
     waterRange: 14, waterKnock: 14, voltRange: 24, voltDmg: 3.2, voltChain: 3, wetMul: 2.5,   // powers (dmg x your level growth)
     fireMax: 28, fireMaxLow: 14, fireSpread: [2.5, 5], fireHurt: 6, fireEvery: [70, 140],   // fires at once, seconds between spreads, damage/s, random fires (when on)
     stormEvery: [240, 420], stormSecs: 45, strikeEvery: [1.6, 3.2],   // lightning storms
+    strikeYou: 20, strikeHurt: [10, 15], strikeKeep: 20, strikeNear: 5, strikeTree: 2.6,   // at most one strike at you per this many s; health it takes; it never leaves you less; this near counts as at you; under a tree within this = safe
     megaEvery: [420, 720], megaHits: 36, megaWeak: 3, megaArmor: 0.15, megaAtk: 0.17, megaSpeed: 3.4,   // mega: hits of a basic weapon on the weak spot to kill, damage x on it, x off it, hit = share of base health
+    megaReach: 48, megaHeal: 0.33,   // this near a living MEGA you heal by yourself at megaHeal x the usual speed (cft-fun regen)
+    megaClear: 5, megaPop: 2.5, megaLunge: 2.2,   // no loose building pieces this near its open heart (m); how far out of its body the heart pops towards you; a punch this much too short still lunges to it
+    megaStop: 21, megaHide: 1.7,     // it comes this near and stops there, but only where you can see it; walks megaHide x faster while a house hides it
+    megaMoves: 2, megaRest: [0.7, 1.4], megaHalf: 0.5, megaChain: 0.3,   // moves between two stomps (a stomp opens its heart), seconds between moves; below this share of health two moves come in a row, this many s apart
+    megaOpen: 5.5, megaCrash: 3, megaStomp: 0.6, megaRock: 0.5, megaRam: 9, megaRamDmg: 0.28, megaRamWait: 9, megaCool: 6,   // seconds its heart is open, and after it ran into a house; stomp, rock = x its hit; m/s a car needs to open it, damage per m/s, seconds before the next ram counts; metres around the open heart where fires go out
     secretsPerTile: 2, secretSee: 38, secretGap: [1.0, 4.2],   // secrets: best spots per block, metres you can see one from, gap widths that count as tight
   },
 };
+// who and what E reaches (cft-game.js, 2026-12-25), metres
+// your energy (cft-game.js tick, toxic round 3: "energy zero, forever"): used per second sprinting / otherwise; after `wait` s without
+// sprinting, climbing or fighting it comes back by itself, from empty to upTo (share of the full bar) in `secs` seconds. Food, coffee and
+// sleep give the rest. Empty = no sprint until `again` of the bar is back
+D.TUNE.energy = { run: 0.85, idle: 0.035, wait: 1, secs: 6, upTo: 0.6, again: 0.2 };
+// what things pay (toxic round 3: "holding W is the best job in the city"). A mission or a job pays its own reward + cash / xp (before the
+// XP multipliers), and that extra grows by cashUp / xpUp per level: D.calc.pay, G.payOf. The same kind of thing smashed (or the same
+// car stunt) again within `secs` pays x stale each time, never under staleMin: F.worth. showCash / showXp:
+// the most a mayhem combo pays for its smashing and stunts together (what the fight earned comes on top). Bang, words and rank stay the same
+// An odd job pays `job` of an ordinary story mission (that extra + its own typical reward, typCash / typXp), x its weight (D.calc.jobW:
+// the harder kinds in D.JOBS, by their old pay range, a bit more): toxic round 4, "the pizza guy earns more than the hero"
+D.TUNE.pay = { job: 0.6, typCash: 20, typXp: 100, cash: 80, cashUp: 0.15, xp: 170, xpUp: 0.08, secs: 60, stale: 0.5, staleMin: 0.03, showCash: 25, showXp: 60 };
+D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
+// climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
+// straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
+// every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)
+D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };
+D.TUNE.trail = { first: 11, gap: 16, wall: 3, carNear: 22, roofUp: 3, holeUp: 5, reach: 2.8, thiefHp: 0.7 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things); a parked car this near carries the 4th; how high the coins over the car and the manhole hang, and their reach; the coin thief's health
+// every other "collect" step (toxic round 4, "ten coins, 351 metres apart"): all its things at once, one line of about `span` metres, `step`
+// = nearest and furthest from one to the next, the first one `start` from you. Some lie over a parked car or a bench (`over` m up: one
+// jump) or on a roof no higher than `roof` m (a double jump and a pull-up reach 4.2 m), found within `look` m of the line; mix = how much chance there is in where the line goes. far: "a long search" steps, metres from you
+D.TUNE.things = { span: 140, step: [14, 45], start: 20, over: 1.9, roof: 3.6, look: 14, mix: 7, far: [180, 320] };
+// races (cft-game.js planRace, toxic round 4): gold = metres of street / (what you ride at full speed x pace) + turn seconds per checkpoint;
+// silver = gold x this; bronze = the race's own time, at least gold x this. pay: the medal's share of what a job pays on top (G.payOf),
+// again: seconds the "try again" / "race again" button stays; show: the medal at the top (all seconds)
+D.TUNE.race = { pace: { foot: 0.95, ride: 0.95, drive: 0.6 }, turn: 0.5, silver: 1.3, bronze: 2.2, pay: [0, 0.1, 0.2, 0.35], again: 25, againWin: 15, show: 6 };
 D.COMBAT = D.TUNE.combat;
+// words on screen (the director at the top of cft-ui.js, 2026-12-25)
+D.TUNE.words = {
+  appGap: 300,                               // seconds of play between two new apps on the phone (cft-ui.js APP_WHEN)
+  grab: 0.6, closeGrab: 0.35,                // a left click this soon (s) after "Click to look around" was on screen / after a sheet closed only takes the mouse
+  near: 14, busy: 3, megaNear: 60, calm: 4,   // a figment this near (m) that is after you = a fight; this many (or a MEGA) = a busy one; over after calm s
+  jokeMin: 0.7, queue: 8, newsKeep: 15, wordKeep: 5,   // a newer joke replaces one older than this (s); banners that may wait; s before waiting news is stale (levels, loot and "done" never are)
+  cardWait: 25,                               // the card of a new level waits for the end of the fight, at most this long (s)
+  tipQuiet: 10, tipGap: 8, tipKeep: 60, tipRead: 1.2,       // (tipRead: up this long = you have seen it, never again in this save) no tips in the first s of a fight, then one every s; an unshown tip gives up after s and comes another time
+  words: 2, nums: 2, far: 4, again: 1.5,      // comic words and damage numbers near you at once, further away; the same word again after s
+  wordPx: 52, numPx: 40, wordWide: 0.2,       // tallest word / number (pixels at 1280 x 720), widest word (share of the screen)
+  flash: 0.35, flashGap: 1,                   // the white flash: how strong, at most one every s
+};
+// the way to your goal over the streets, and when the arrow steps aside (cft-game.js "the way", toxic round 3, 2026-12-25)
+D.TUNE.way = {
+  frameMs: 1,                                 // at most this much of a frame goes into looking for it (ms)
+  near: 14, sight: 90, sightCar: 60,          // the arrow points straight at a goal this near (m), or in plain sight from this near on foot / in a car
+  pass: 6, passCar: 10, passSpeed: 0.4,       // a corner this near (m, + seconds of your speed) is done: the arrow shows the next one
+  off: 30, again: 1.5,                        // this far off the line (m) a new way is looked for, at most one every s
+  better: 0.9,                                // you keep the way you are on unless you are that far off, or another is shorter than this share of what is left (toxic round 4, N10)
+  ease: 0.5, detour: 1.25,                    // the distance shown never jumps: a difference melts away by this much per metre you move; beyond the loaded city: metres of street per metre through the air
+  fight: 14, fightOut: 20, megaOut: 45, back: 2,   // a figment (MEGA) this near that is after you hides the arrow and the pin; they are back this many s after
+};
+// every label in the city: speech bubbles, names, plates, signs (cft-world.js labelIn, 2026-12-25). Pixels at 1280 x 720
+D.TUNE.labels = {
+  px: 220, tall: 64, line: 24, wide: 0.42,    // widest, tallest (or this much per line of text), never more than this share of a narrow window
+  fade: 3, wrap: 24,                          // nearer to the camera than this (m) it fades out (danger signs only shrink); letters per line of a bubble
+};
 // the house gun and telekinesis (cft-house.js, 2026-12-18)
 D.TUNE.house = {
   recharge: 30, introRecharge: 30,   // seconds between rounds (the user: "It takes 30 seconds to recharge")
@@ -2346,8 +2533,10 @@ D.TUNE.wreck = {
   pieces: 300, piecesLow: 110, per: 36, perLow: 14,   // pieces lying about in the whole city; per building
   max: 16, maxLow: 8, gap: 0.12,                      // buildings down at once; seconds between two starting
   crackMax: 8, bonk: 0.55, stomp: 0.8, car: 0.09,     // knocks a big building takes; what a bonk, a roof stomp and a car (x speed into the wall) count for
-  heal: 45, chainSecs: 4, chainCash: 400, chainXp: 700,
+  crackSize: [1.1, 2], crackGrow: 0.2, crackGlow: 0.3,   // a crack on a wall: metres when new / at most, wider per knock, seconds it glows pink (toxic round 4: "neon splats eat the screen")
+  heal: 45, chainSecs: 4, chainCash: 160, chainXp: 260,   // (400 / 700 before 2026-12-25: a street of houses paid more than any mission)
   towerDmg: 9, wallDmg: 3, megaEvery: 2.6,            // a falling tower / wall on a figment (x level growth); a MEGA flattens one building per this many s
+  small: 0.45, lie: 5,                                // loose pieces shrink to this (x their cut size) as they fly; lying still this long (s) they sink into the street until it is time to go home
   people: 6, wrongChance: 0.55, wrongSecs: 45,        // umbrellas in the air; how often a building comes back wrong, and for how long
 };
 D.WRECK = {
@@ -2485,6 +2674,17 @@ for (const k in D.WEAPON_DEFAULTS.melee) if (typeof D.SLAP[k] !== 'number') D.SL
 D.calc = {
   P: () => D.TUNE.player,
   xpAt(l) { const P = D.TUNE.player; return Math.round(P.xpBase * Math.pow(Math.max(0, l - 1), P.xpExp)); },
+  // what a mission's (or job's) reward really pays at level L, money to the nearest 5; r.share = only this part of it
+  pay(r, L) {
+    const P = D.TUNE.pay, up = Math.max(0, (L || 1) - 1), k = r && r.share != null ? r.share : 1, o = Object.assign({}, r);
+    if (o.job) { o.money = P.typCash * P.job * o.job; o.xp = P.typXp * P.job * o.job; }   // an odd job: r.job = its weight
+    const j = o.job ? P.job * o.job : 1; delete o.job;
+    if (o.money > 0) o.money = Math.round((o.money + P.cash * (1 + P.cashUp * up) * j) * k / 5) * 5;
+    if (o.xp > 0) o.xp = (o.xp + P.xp * (1 + P.xpUp * up) * j) * k;
+    delete o.share; return o;
+  },
+  // how hard an odd job is: 0.9 (a dog walk) to 1.1 (a medicine run)
+  jobW(j) { return j && j.pay && j.pay.length ? Math.round((0.5 + (j.pay[0] + j.pay[1]) / 212) * 100) / 100 : 1; },
   levelOf(xp) {
     const P = D.TUNE.player; xp = Math.max(0, +xp || 0);
     let l = Math.max(1, Math.floor(1 + Math.pow(xp / Math.max(1, P.xpBase), 1 / Math.max(0.2, P.xpExp))) - 1);

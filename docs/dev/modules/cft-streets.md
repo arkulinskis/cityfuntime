@@ -7,7 +7,7 @@ Added 2026-12-16 (the user, with a close-up of a sidewalk end: "weird gaps and s
 | | |
 |---|---|
 | File | `theme/assets/cft-streets.js` (plain JavaScript, 2D geometry in metres, no three.js, no DOM) |
-| Global | `CFTStreets` = `{ plan, minus, inside, area }` |
+| Global | `CFTStreets` = `{ plan, planSteps, minus, inside, area, net, wayLine }` |
 | Loaded | after `cft-addr.js`, before `cft-world.js` (`ALL` in cft-kit.js, `ENGINE` in `tools/live/harness.py`, a `cft-asset` meta tag) |
 | Used by | cft-world `streetPlan` (collects the roads of a sub-tile and its neighbours), drawn by `layPavements` |
 | Tests | `node tools/testing/streets_test.js` (offline, in check.py): every edge of the paving has a kerb or a wall, no wall stands alone |
@@ -43,3 +43,13 @@ Only roads marked `own` are returned; their neighbours are there so both sides o
 `planSteps(roads, opts)` is `plan` as a generator: with `opts.due` (a function that says the frame's time is up) it stops
 (`yield`) at the top of its big loops, so cft-world can spread one sub-tile's streets over several frames
 (`streetPlanSteps`). `plan(roads, opts)` runs it to the end and returns the same object as before.
+
+## The way along the streets (2026-12-25, toxic round 3)
+
+`net()` = the streets and paths as one graph; it lives beside `plan` and shares nothing with it. `add(roads)` cuts every street where
+it meets another (the tiles drop the shared point of straight streets), bridges join only at their ends. `find(a, b, o)` is A* with
+street kinds as weights (`WAY_CAR`, `WAY_FOOT`) and a little extra per turn. Both are generators, so the caller spreads them over frames; one search
+at a time (a second one ends the first, which then returns null). `course(x, z, o)` lays race checkpoints, each in sight of the one
+before, for at most `o.ms` (9). `wayLine(pts, o)` keeps the corners and moves the line onto your pavement on foot.
+Measured on the Plateau (9,265 pieces, 10,174 nodes): laying it all about 100 frames of 1 ms; a search 0.5 ms on average, 2.8 ms at most
+in all, in slices of about 1 ms; a race 0.4-1 ms on average.
