@@ -1358,7 +1358,7 @@ function attach(G, api) {
         W.scene.remove(rk.obj); m.rock = null;
         unmark(m);
         W.burst(rk.x1, rk.y1 + 0.5, rk.z1, '💥', 10, { spread: 4, up: 6, size: 1 }); W.shakeAt(rk.x1, rk.z1, 0.6, 20); sfx('boom');
-        if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) strikeYou(m, simple(m) ? 0.65 : T.megaRock, { x: rk.x1, z: rk.z1 }, 0); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 9 && F.active()) { word('MISSED ME!', 'mint'); F.crack(m, 'miss'); }
+        if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 4.6 && p.y - gy(p.x, p.z) < 2.2) strikeYou(m, simple(m) ? 0.65 : T.megaRock, { x: rk.x1, z: rk.z1 }, 0); else if (Math.hypot(p.x - rk.x1, p.z - rk.z1) < 9 && F.active() && F.moved(rk.from)) { word('MISSED ME!', 'mint'); F.crack(m, 'miss'); }
         F.byWorld(() => {
         const e = W.propNear(rk.x1, rk.z1, 4, { cars: true }); if (e) W.hitProp(e, 99, null);
         if (G.wreck) { const wb = W.buildingAt(rk.x1, rk.z1, 3); if (wb) G.wreck.crack(wb, 2, { x: rk.x1, y: rk.y1 + 1.5, z: rk.z1 }, 'mega'); }
@@ -1433,7 +1433,7 @@ function attach(G, api) {
       const obj = new THREE.Mesh(HEART_GEO, new THREE.MeshLambertMaterial({ color: m.def.breath === 'fire' ? 0x8a6a5a : 0x9aa3ad }));
       obj.scale.set(1.6, 1.3, 1.5); W.scene.add(obj);
       const g0 = gy(m.x, m.z);
-      m.rock = { obj, t: 0, T: 1.7, x0: m.x, y0: g0 + m.h * 0.8, z0: m.z, x1: tx, y1: gy(tx, tz), z1: tz, arc: 10 };
+      m.rock = { obj, from: F.here(), t: 0, T: 1.7, x0: m.x, y0: g0 + m.h * 0.8, z0: m.z, x1: tx, y1: gy(tx, tz), z1: tz, arc: 10 };
       markAt(m, tx, tz, 4.6, 0xff8a3d);
       m.state = 'throw';
       W.pop(m.x, g0 + m.h + 1, m.z, pick(['CATCH!', 'YOINK!', 'HEADS UP!']), '#ff8a3d', 2.4);

@@ -7167,16 +7167,17 @@ float cftWhole() {
   W.impactIn = () => STRIKE.impactIn();
   W.swingInfo = () => STRIKE.info();
   W.punchSide = () => { const i = STRIKE.info(); return i && /hook/.test(i.name) ? -1 : 1; };
-  W.showReach = function (reach) { if (reach) arcFx(reach, 360, player.pos.y + 0.3, 0xffc21f, 1.6, true); };
+  W.showReach = function (reach) { if (reach) { arcFx(reach, 360, player.pos.y + 0.3, 0xffffff, 1.2, true); arcs[arcs.length - 1].k0 = 0.2; } };
   W.arcCount = () => arcs.length + (STRIKE.waves ? 1 : 0);
   // The bonk reach on the ground, all the time (2026-11-21, the user: "a visual indication how far the melee attack reaches").
-  // cft-fun.js feeds W.reachMarker({r, arc, hot, ranged}) every tick (r = the real hit distance for an ordinary figment,
-  // arc = the weapon's swing in degrees). A faint fan + a gold edge in front of you; pink and pulsing when a figment is
-  // inside it (a swing now would hit). Hidden on rides, while aiming, in cut-scenes, in the wardrobe; null hides it.
+  // cft-fun.js feeds W.reachMarker({r, arc, hot, near, ranged}) every tick (r = the real hit distance for an ordinary figment,
+  // arc = the weapon's swing in degrees). A faint white fan + edge in front of you, only while a figment is near (about twice
+  // your reach); a little brighter when it is inside (a swing now would hit). Never gold: gold means "open, hit now" (2026-12-26).
+  // Hidden on rides, while aiming, in cut-scenes, in the wardrobe; null hides it.
   const reachU = { rr: { value: 1 }, ra: { value: 1 } };
   const reachFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  const reachEdge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffc21f, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  const reachLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x1f1a3d, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, fog: false }));   // a dark rim: the gold reads on bright paint too
+  const reachEdge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const reachLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x1f1a3d, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, fog: false }));   // a dark rim: the white reads on bright paint too
   if (GFX) {   // light on the ground instead of a painted band (2026-12-15): a thin bright line in a soft glow that fades out at both ends
     const soft = (m, band) => { m.onBeforeCompile = sh => {
       sh.vertexShader = 'varying vec3 vRP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRP = position;');
@@ -7210,7 +7211,7 @@ float cftWhole() {
   W.reachHeight = () => reachEdge.position.y - player.pos.y;   // tests: how far above your feet the arc floats
   function updateReach() {
     const i = reachInfo;
-    const show = !!i && !i.ranged && ride.mode === 'foot' && !W.aiming && !W.cine && !W.showOff && avatar.visible && !player.climb && !W.tether;
+    const show = !!i && !i.ranged && i.near !== false && ride.mode === 'foot' && !W.aiming && !W.cine && !W.showOff && avatar.visible && !player.climb && !W.tether;
     reachFill.visible = reachEdge.visible = reachLine.visible = show;
     if (!show) return;
     const key = i.r.toFixed(2) + ':' + Math.round(i.arc);
@@ -7219,10 +7220,9 @@ float cftWhole() {
     const y = Math.max(player.pos.y, standAt(px + fx * i.r * 0.5, pz + fz * i.r * 0.5), standAt(px + fx * i.r, pz + fz * i.r)) + 0.3, rot = player.face + Math.PI / 2;
     reachFill.position.set(player.pos.x, y, player.pos.z); reachLine.position.set(player.pos.x, y + 0.004, player.pos.z); reachEdge.position.set(player.pos.x, y + 0.008, player.pos.z);
     reachFill.rotation.y = reachEdge.rotation.y = reachLine.rotation.y = rot;
-    const pulse = i.hot ? 0.75 + 0.25 * Math.sin(performance.now() / 90) : 1;
-    reachEdge.material.color.setHex(i.hot ? 0xff5c8a : 0xffc21f); reachEdge.material.opacity = i.hot ? 0.95 * pulse : 0.75;
-    reachFill.material.color.setHex(i.hot ? 0xff5c8a : 0xffffff); reachFill.material.opacity = (i.hot ? 0.16 : 0.07) * (GFX ? 0.6 : 1);
-    if (GFX) { reachLine.material.color.copy(reachEdge.material.color); reachLine.material.opacity = i.hot ? 0.6 * pulse : 0.32; }
+    reachEdge.material.opacity = i.hot ? 0.55 : 0.3;
+    reachFill.material.opacity = (i.hot ? 0.08 : 0.04) * (GFX ? 0.6 : 1);
+    if (GFX) { reachLine.material.color.setHex(0xffffff); reachLine.material.opacity = i.hot ? 0.28 : 0.14; }
   }
   // Rainbow light guides on the floor (2026-11-19, the user: "when a monster is nearby a little wave of rainbow energy
   // emanates towards it on the floor... the arrow on the head is for missions"): chevrons run from you to (x, z) in two waves.
@@ -7352,7 +7352,7 @@ float cftWhole() {
     if (W.onDodge) W.onDodge(low ? 'roll' : side ? 'side' : 'back');
     return true;
   };
-  // the dodge as one button (G, 💨): the way you push, else to the side
+  // the dodge as one button (G, 🤸): the way you push, else to the side
   W.dodgeNow = function () {
     if (ride.mode !== 'foot' || !player.grounded || player.climb || W.tether || player.dodge || player.dodgeCd > 0 || W.cine) return false;
     const f = (input.f ? 1 : 0) - (input.b ? 1 : 0) - (input.jy || 0), s0 = (input.r ? 1 : 0) - (input.l ? 1 : 0) + (input.jx || 0), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), still = Math.hypot(f, s0) < 0.2, s = still ? 1 : s0;

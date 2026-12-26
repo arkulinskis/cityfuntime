@@ -207,10 +207,11 @@ function attach(G, api) {
     if (it.slot && it.slot !== 'charm') { const cur = item(st().eq[it.slot]); if (cur) return score(it) > score(cur); if (it.slot === 'weapon') { const sw = D.ITEMS[save().equip.weapon]; return !sw || !sw.weapon || it.dmg > sw.weapon.dmg; } return !save().equip[it.slot]; }  // a shop piece there = a style choice, no arrow
     const r = st(); const worn = X.SLOTS.map(s => item(r.eq[s])); if (worn.some(x => !x)) return true; return score(it) > Math.min(...worn.map(score)); }
 
-  // what your gear looks like on you (cft-game.js playerLook)
+  // what your gear looks like on you (cft-game.js playerLook). Off-hand things no longer hang on your arm like a shield (2026-12-26: no
+  // shield any more; they make the perfect-dodge moment longer), only a rolled-up umbrella does
   function lookParts() {
     const r = st(), o = {}, h = item(r.eq.head), b = item(r.eq.body), f = item(r.eq.feet), sh = item(r.eq.hand);
-    if (sh) o.shield = { kind: sh.base, col: sh.col };
+    if (sh && sh.base === 'umbrella') o.shield = { kind: sh.base, col: sh.col };
     if (h) { const base = X.GEAR.head.find(x => x.id === h.base) || {}; if (base.look === 'beanie') { o.beanie = h.col; o.hat = null; } else { o.hat = h.col; o.beanie = null; } }
     if (b) { const L = (X.GEAR.body.find(x => x.id === b.base) || {}).look || {}; Object.assign(o, { shirt: b.col, sleeve: 'long', collar: !!L.collar, coat: L.coat ? b.col : null, stripes: L.stripes ? 0xf4f1ea : null, logo: null, tie: null }); }
     if (f) o.shoe = f.col;

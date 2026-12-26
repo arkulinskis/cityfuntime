@@ -35,8 +35,13 @@ Three scenes per stage, each once: a card at the start, a quiet talk halfway (`l
 
 - **A bad day** (`L.call`): from stage 2, when it is loud, once a day: phone → Campaign → call somebody. The noise drops to
   `CALL.to` for `CALL.mins` real minutes and the figments near you fade.
+- **Halfway talks** (`lowBeat`): `bring(who)` puts that person next to you unless they are near already. Never while `z-pan` is on.
+- **Money** (`L.pay`, `D.LIFE.PAY`): missions and lucky cash pay less in stages 1 to 3.
+- **Quiet** (`L.hush`): during the last three missions no presents, no banners, nothing weird; `L.next` leads the arrow.
+- **An older life**: chapters finished long ago are ticked off without cards; only the newest one gets its card.
 - **Waking up** (`L.woke`, from cft-game.js `sleep`): one line about how the night was.
-- **The ending**: the last night (mission `z-thursday`): the last one does not fight; you sit next to it (`sat_with`). Then
+- **The ending**: the last night (mission `z-pan`): the last one does not fight; you sit next to it (`sitWith`,
+  filmed by `shot`; counter `sat_with`). By day `dusk()` first lets it get dark; afterwards it is the next morning. Then
   `L.healed()`: full colour, no figments (missions that need some still get them). Some evenings a small one sits near you
   and you nod at it. `save.life.loud` (a switch on the Campaign page) lets the figments back in for whoever misses the fights.
 

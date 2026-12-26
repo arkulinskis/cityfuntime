@@ -945,7 +945,7 @@ function mount(root, opts) {
     endStepRuntime(id);
     const step = curStep(id);
     if (step && (step.do === 'deliver' || step.do === 'visit') && save.track !== id) { if (step.do === 'deliver') giveItem(step.item, -Math.max(0, (step.n || 1) - (+ms.p || 0))); beginStep(id); ms.wait = 1; return; }   // not the one you follow: no fuss, a fresh clock that waits for you
-    U.banner('⏱️ ' + (why || 'Out of time!'), step && step.do === 'race' ? 'Press ' + (U.canvas.parentElement.classList.contains('touch') ? 'the yellow button' : 'E') + ': back on the start line at once.' : step && step.do === 'chase' ? 'Go back to the marker and press E to try again.' : 'No harm done. A fresh clock starts now!', 'fail');
+    U.banner('⏱️ ' + (why || 'Out of time!'), step && step.do === 'race' ? 'Press ' + (U.canvas.parentElement.classList.contains('touch') ? 'the Talk button' : 'E') + ': back on the start line at once.' : step && step.do === 'chase' ? 'Go back to the marker and press E to try again.' : 'No harm done. A fresh clock starts now!', 'fail');
     if (step && step.do === 'deliver') { delete save.bag[step.item]; beginStep(id); }
     else if (step && step.do === 'visit') beginStep(id);
     else ms.armed = false;

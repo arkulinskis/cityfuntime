@@ -118,17 +118,23 @@ function attach(G, api) {
   // ------------------------------------------------------------------ a hit lands (or doesn't)
   const PAD = 0.15;
   const height = () => { const p = P(); return p.y - gy(p.x, p.z); };
-  function dodged(how, m) {
+  // p0 = where you stood when it began (its own m.mv.p0 when not given). No praise, no count, when you just stood there, lay knocked
+  // out or had just woken up (2026-12-26). The statue is the exception; MEGA figments keep their own rules.
+  function dodged(how, m, p0) {
+    if (!F.awake()) return false;
+    if (m && !m.mega && !/^(still|jump|roll)$/.test(how) && !F.moved(p0 || (m.mv && m.mv.p0))) return false;
     if (m && G.fun.crack) G.fun.crack(m, how);
     api.bump('teledodges'); api.bump('dodges');
     const p = P();
     W.pop(p.x, p.y + 2.3, p.z, how === 'jump' ? pick(['OVER IT!', 'HOP!', 'SKIPPED IT!']) : how === 'roll' ? pick(['UNDER IT!', 'LIMBO!', 'TOO LOW!']) : how === 'still' ? pick(['STATUE!', 'WHO, ME?', 'NOT A TWITCH!']) : how === 'gap' ? pick(['THROUGH THE GAP!', 'THREADED IT!', 'MIND THE GAP!']) : pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
     if (G.hero) G.hero.event('dodge', {});
+    return true;
   }
-  // o: {hue, mul (x the figment's hit), push (m/s), from {x, z}, steal, root, y (ground height of the hit)}
+  // o: {hue, mul (x the figment's hit), push (m/s), from {x, z}, src {x, z, y} (where it comes from: not the figment), steal, root, p0}
   function land(m, hit, o) {
     const p = P(), g = W.dodging && W.dodging();
-    if (F.dying || W.ride().mode === 'drive' || G.state() !== 'play' || G.rt.busy || U.isOpen()) return 'none';
+    if (!F.awake() || W.ride().mode === 'drive' || G.state() !== 'play' || G.rt.busy || U.isOpen()) return 'none';
+    if (hit && !m.mega && !m.prop && !(m.def && m.def.fly) && F.walled(o.src || m)) hit = false;   // a standing wall in between: it hits the wall
     if (hit) {
       if (o.hue === 'jump' && height() > 0.45) { dodged('jump', m); return 'dodge'; }
       if (o.hue === 'roll' && g && g.roll) { if (!perfect(m)) dodged('roll', m); return 'dodge'; }
@@ -156,7 +162,7 @@ function attach(G, api) {
     let hit = false, near = false;
     for (const q of list) { if (inside(q, p.x, p.z, PAD)) hit = true; near = near || q.near; }
     const r = land(m, hit, o);
-    if (r === 'miss' && near && height() < 2.4) { if (!perfect(m)) dodged('', m); return 'dodge'; }   // you were in it and got out
+    if (r === 'miss' && near && height() < 2.4 && (perfect(m) || dodged('', m, o.p0))) return 'dodge';   // you were in it and got out
     return r;
   }
 
@@ -166,7 +172,7 @@ function attach(G, api) {
     const p = P(), high = p.y - gy(p.x, p.z) > 2.4 && Math.hypot(x1 - p.x, z1 - p.z) < 6, y1 = high ? p.y : gy(x1, z1);
     const sp = W.emojiSprite(K.e || '💥', K.size || 0.85); sp.position.set(x0, y0, z0); sp.visible = !(delay > 0); W.scene.add(sp);
     const q = tele({ shape: 'circle', hue: 'hit', x: x1, z: z1, r: K.r, y: high ? y1 : null });
-    M.bombs.push({ m, K, sp, q, x0, y0, z0, x1, y1, z1, t: -(delay || 0), T: K.fly || 1 });
+    M.bombs.push({ m, K, sp, q, p0: F.here(), x0, y0, z0, x1, y1, z1, t: -(delay || 0), T: K.fly || 1 });
   }
   function wave(m, K, x, z, R) {
     M.waves.push({ m, K, x, z, r: 0.6, R: R || K.R, v: K.v || 9, hit: false, q: tele({ shape: 'ring', hue: 'jump', x, z, r: 1.4, r0: 0.2 }) });
@@ -195,7 +201,7 @@ function attach(G, api) {
       W.shakeAt(b.x1, b.z1, 0.25, 9); sfx(b.K.goo ? 'splash' : 'thump');
       M.bombs.splice(i, 1); W.scene.remove(b.sp); b.sp.material.dispose();
       const up = Math.abs(p.y - b.y1) < 2.4;
-      if (up) { const h = height(); strikeTeles(b.m, [b.q], { hue: 'hit', mul: b.K.mul, push: b.K.push || 0, from: { x: b.x1, z: b.z1 }, air: Math.max(2.4, h + 1) }); }
+      if (up) { const h = height(); strikeTeles(b.m, [b.q], { hue: 'hit', mul: b.K.mul, push: b.K.push || 0, from: { x: b.x1, z: b.z1 }, src: { x: b.x1, z: b.z1, y: b.y1 }, p0: b.p0, air: Math.max(2.4, h + 1) }); }
       drop(b.q);
       if (b.K.goo) puddle(b.x1, b.z1, b.K.r * 0.95, b.K.goo);
       if (b.K.fire && G.camp && G.camp.spawnFire) G.camp.spawnFire(b.x1, b.z1, 0.4);
@@ -204,7 +210,7 @@ function attach(G, api) {
       const w = M.waves[i]; w.r += w.v * dt;
       w.q.r = w.r + 0.7; w.q.r0 = Math.max(0, w.r - 0.7); w.q.k = 1; w.q.a = clamp((w.R - w.r) / 2, 0, 1); lay(w.q);
       const d = Math.hypot(p.x - w.x, p.z - w.z);
-      if (!w.hit && Math.abs(d - w.r) < 0.7) { const r = land(w.m, true, { hue: 'jump', mul: w.K.mul * 0.8, push: 6, from: w }); if (r !== 'none') w.hit = true; }
+      if (!w.hit && Math.abs(d - w.r) < 0.7) { const r = land(w.m, true, { hue: 'jump', mul: w.K.mul * 0.8, push: 6, from: w, src: { x: w.x, z: w.z } }); if (r !== 'none') w.hit = true; }
       if (w.r >= w.R) { drop(w.q); M.waves.splice(i, 1); }
     }
     for (let i = M.puddles.length - 1; i >= 0; i--) {
@@ -228,18 +234,19 @@ function attach(G, api) {
     for (const o of F.monsters) if (o !== m && !o.dead && busy(o) && Math.hypot(o.x - p.x, o.z - p.z) < 24) n++;
     return n;
   }
-  const limit = () => T.tokens[G.camp && G.camp.inIntro && G.camp.inIntro() ? 1 : 0];
-  M.crowded = m => !(m.def.boss || m.guard) && tokens(m) >= limit();
+  const dream = () => (G.camp && G.camp.inIntro && G.camp.inIntro() ? 1 : 0), solo = () => !dream() && F.rookie();   // solo: a new player fights one at a time (cft-fun F.rookie)
+  const limit = () => (solo() ? 1 : T.tokens[dream()]);
+  M.crowded = m => (!(m.def.boss || m.guard) || solo()) && tokens(m) >= limit();
   // only a few come right up to you; the others hang back in a loose ring until somebody makes room
   M.full = function (m, d) {
-    if (m.def.boss || m.guard) return false;
-    const p = P(), lim = T.close[G.camp && G.camp.inIntro && G.camp.inIntro() ? 1 : 0]; let n = 0;
-    for (const o of F.monsters) if (o !== m && !o.dead && !o.guard) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < 6.5 && (e < d - 0.3 || (e < d + 0.3 && o.born < m.born))) n++; }
+    if (m.def.boss || (m.guard && !solo())) return false;
+    const p = P(), one = solo(), lim = one ? 1 : T.close[dream()]; let n = 0;
+    for (const o of F.monsters) if (o !== m && !o.dead && (!o.guard || (one && o.up))) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < (one ? 9 : 6.5) && (e < d - 0.3 || (e < d + 0.3 && o.born < m.born))) n++; }
     return n >= lim;
   };
   // waiting for a turn: circle at a few metres (small ones nearer, big ones further out), facing you
   M.orbit = function (m, d, dt) {
-    const p = P(), want = m.r * 1.6 + 4.2 + (Math.sin((m.born || 0) * 3.1) + 1) * 0.9, dx = (p.x - m.x) / (d || 1), dz = (p.z - m.z) / (d || 1), side = Math.sin((m.born || 0) * 7.3) > 0 ? 1 : -1, sp = m.def.speed * 0.6;
+    const p = P(), want = m.r * 1.6 + 4.2 + (solo() ? 2.2 : 0) + (Math.sin((m.born || 0) * 3.1) + 1) * 0.9, dx = (p.x - m.x) / (d || 1), dz = (p.z - m.z) / (d || 1), side = Math.sin((m.born || 0) * 7.3) > 0 ? 1 : -1, sp = m.def.speed * 0.6;
     const in_ = clamp((d - want) * 0.5, -1, 1), e = { x: m.x + (dx * in_ - dz * side * 0.8) * sp * dt, z: m.z + (dz * in_ + dx * side * 0.8) * sp * dt };
     W.collide(e, m.r); m.x = e.x; m.z = e.z; put(m); turn(m, p.x, p.z, dt * 8);
     return sp;
@@ -249,10 +256,11 @@ function attach(G, api) {
   M.think = function (m, d, dt) {
     if (m.mv || m.wind > 0 || m.recover > 0 || m.aim > 0 || (window.CFT_TEST && !window.CFT_TEST.moves)) return false;
     if (m.mcd == null) m.mcd = rnd(0.5, 1.8);
-    if (m.mcd > 0 || M.crowded(m)) return false;
+    if (m.mcd > 0 || M.crowded(m) || F.justOpen(m) || (solo() && M.full(m, d))) return false;
     const p = P(), up = p.y - gy(m.x, m.z), ids = T.kinds[m.kind] || T.kinds.other;
     const ok = ids.filter(id => { const K = L[id]; return K && d >= K.d[0] && d <= K.d[1] + m.r && (Math.abs(up) < 2.6 || K.t === 'lob'); });
     if (!ok.length) return false;
+    if (!m.def.fly && F.walled(m)) { m.mcd = 0.4; return false; }   // it can't see you: nothing starts through a wall
     const fresh = ok.filter(id => id !== m.lastMv);
     begin(m, pick(fresh.length ? fresh : ok));
     return true;
@@ -263,8 +271,8 @@ function attach(G, api) {
   function begin(m, id, K) {
     K = K || L[id];
     if (K.lamp != null) m.obj.userData.lamp = K.lamp;   // the Stoplight Cyclops says it with its eyes
-    m.lastMv = id;
-    m.mv = { id, K, B: TYPES[K.t], phase: 'tell', t: 0, T: K.tell * (angry(m) ? 0.8 : 1) * (m.champ ? 0.92 : 1), n: (K.n || 1) + (angry(m) && K.n ? 1 : 0), q: [], y: 0, x0: m.x, z0: m.z };
+    m.lastMv = id; m.hitYou = false;
+    m.mv = { id, K, B: TYPES[K.t], phase: 'tell', t: 0, p0: F.here(), T: K.tell * (angry(m) ? 0.8 : 1) * (m.champ ? 0.92 : 1), n: (K.n || 1) + (angry(m) && K.n ? 1 : 0), q: [], y: 0, x0: m.x, z0: m.z };
     sign(m, K);
     m.mv.B.tell(m, m.mv);
     if (K.say) W.say(m.obj, pick(K.say), 1.2);
@@ -311,8 +319,8 @@ function attach(G, api) {
   function finish(m, rest) {
     const v = m.mv;
     clear(m, v);
-    if (v.n > 1 && !(rest > 0)) {   // again, quicker
-      v.n--; v.phase = 'tell'; v.t = 0; v.locked = false; v.T = v.K.tell * (v.K.again || 0.6); v.y = 0; v.x0 = m.x; v.z0 = m.z; v.hit = false;
+    if (v.n > 1 && !(rest > 0) && !F.justOpen(m)) {   // again, quicker (not once you dodged it: now it is your turn)
+      v.n--; v.p0 = F.here(); v.phase = 'tell'; v.t = 0; v.locked = false; v.T = v.K.tell * (v.K.again || 0.6); v.y = 0; v.x0 = m.x; v.z0 = m.z; v.hit = false;
       v.B.tell(m, v); return;
     }
     M.cancel(m);
@@ -596,6 +604,10 @@ function attach(G, api) {
     for (const b of M.bombs) { W.scene.remove(b.sp); b.sp.material.dispose(); } M.bombs.length = M.waves.length = M.puddles.length = 0;
     for (const q of M.teles.slice()) drop(q);
     rootT = slowT = 0;
+  };
+  M.thrown = function () {   // you were knocked out: what still flies, rolls or bubbles is gone
+    for (const b of M.bombs) { W.scene.remove(b.sp); b.sp.material.dispose(); drop(b.q); } for (const w of M.waves) drop(w.q); for (const q of M.puddles) drop(q.q);
+    M.bombs.length = M.waves.length = M.puddles.length = 0; rootT = slowT = 0;
   };
   M.clearOf = function (m) {   // everything of this one stops: its attack, its waves, what it threw
     if (m.mv) M.cancel(m);

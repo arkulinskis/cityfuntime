@@ -48,8 +48,9 @@ window.__heroOut = []; window.__heroDone = false;
     let hp0 = F.hp(), r; const shut = swing(); F.crack(m, 'dodge'); const open = swing();
     ok(shut > 0 && F.isOpen(m) && open > shut * 2, 'a guarded figment shrugs most of it off (' + shut.toFixed(2) + '), after a dodge the same swing does ' + open.toFixed(2));
     sim(60 * 5); ok(!F.isOpen(m), 'it closes up again'); s.xp = L0;
-    W.teleport(m.x + 9, m.z + 1); hp0 = F.hp(); const dg0 = c('dodges');
-    r = F.strike(m);
+    m.wind = m.recover = m.stun = m.grab = 0; F.windUp(m); W.teleport(m.x + 9, m.z + 1); hp0 = F.hp(); const dg0 = c('dodges');
+    const mk = m.from || m.mark; r = F.strike(m);
+    if (r !== 'dodge') info('strike said ' + r + ', awake ' + F.awake() + ', from ' + JSON.stringify(mk || null) + ', me ' + pp.x.toFixed(1) + ' ' + pp.z.toFixed(1) + ', t ' + G.rt.t.toFixed(2) + ', dodges +' + (c('dodges') - dg0));
     ok(r === 'dodge' && c('dodges') === dg0 + 1 && F.hp() === hp0, 'stepping out of reach before the strike = DODGED');
     W.teleport(m.x + f0.x * -1.5, m.z + f0.z * -1.5); hp0 = F.hp();
     r = F.strike(m);
@@ -59,13 +60,13 @@ window.__heroOut = []; window.__heroDone = false;
     let sawWind = false; hp0 = F.hp();
     for (let i = 0; i < 120 && F.hp() >= hp0; i++) { sim(2); if (m.wind > 0) sawWind = true; }
     ok(sawWind && F.hp() < hp0, 'a figment walks up, winds up and strikes on its own');
-    ok(!!document.querySelector('[data-dodge]') && !document.querySelector('[data-block]'), 'a 💨 dodge button for thumbs, no shield button');
+    ok(!!document.querySelector('[data-dodge]') && !document.querySelector('[data-block]'), 'a 🤸 dodge button for thumbs, no shield button');
     clear(); s.fun.hp = F.maxHp();
 
     // ---------- shields (the new off-hand slot)
     const sh = R.add(R.makeGear(3, 6, 'hand', { base: 'pan' }), 'test'); R.equip(sh.id); R.mark();
     const av = W.avatar.children.find(o => o.userData && o.userData.kind === 'person');
-    ok(sh.slot === 'hand' && sh.blk > 0 && R.bonus('block') > 0 && F.dodgeBonus() > 0 && !!(av && av.userData.shield), 'a shield (' + sh.n + ', block +' + Math.round(sh.blk * 100) + '%) is worn on the arm and makes the perfect dodge easier');
+    ok(sh.slot === 'hand' && sh.blk > 0 && R.bonus('block') > 0 && F.dodgeBonus() > 0 && !(av && av.userData.shield && sh.base !== 'umbrella'), 'an off-hand thing, no shield on your arm (' + sh.n + ', block +' + Math.round(sh.blk * 100) + '%) is worn on the arm and makes the perfect dodge easier');
 
     // ---------- smashing things: it stays smashed (until a new visit builds a new world)
     G.setRide(null);

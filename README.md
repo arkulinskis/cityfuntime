@@ -138,9 +138,9 @@ detail near you, lighter stand-ins further away.
 
 **The main character update** (2026-11-17; for people unwinding after a tough day: everyone adores you):
 - **Blocks and parries:** every figment winds up before it strikes (a red ❗ and a ring on the ground that shrinks to its
-  reach and turns gold at the last moment). Hold **G** or **🛡️** to block most of the damage
-  (heavy hitters can still break through); block in that last moment for a **PERFECT PARRY**: no damage, the figment reels,
-  your next hit is a **COUNTER** (×2.5). Step out of reach to dodge; hits while it recovers are **OPENINGS**; quick hits build
+  reach and flashes white at the last moment). The shield is gone since 2026-12-26: **dodge** (A or D + Space, or step out
+  of reach) and the figment is **wide open**, glowing gold; dodge in that last moment for a **PERFECT DODGE** that opens
+  all of them; hits while it recovers are **OPENINGS**; quick hits build
   combos; a little aim assist and lunge. Luck plays a part too (lucky dodges, guard breaks, crits). A bit more Diablo:
   more figments by day and night.
 - **Figments that arrive one by one** (2026-12-25): three kinds at level 1, a new one every few levels, all 25 at level 200. Each new
@@ -318,7 +318,7 @@ extinguishers, water and lightning powers".
 - **The web shooter** 🕸️ (middle button or R at a wall): the strand sticks within 42 m and reels you in; you cling to the wall
   (push forward to climb, Space jumps off) or flip onto the roof if it caught near the top. Let go of the button and the web
   is gone at once: you keep your speed, so you can chain one swing after the next. A figment gets webbed (stuck for 2 s).
-- **Bonk weapons with very different reach,** drawn as a crescent on every swing (and a gold ring when you pick one up): a
+- **Bonk weapons with very different reach,** drawn as a crescent on every swing (and a faint white arc when a figment is near): a
   frying pan (1.8 m, heavy), selfie stick (4.6 m, narrow poke), garden rake (4 m, wide), giant yo-yo (6.2 m, one target),
   tetherball on a rope (4.8 m, all round you), and the old ones spread out (pillow wide and short, noodle long, plunger a poke).
 - **Rainbow guides:** when a figment, a MEGA, a weird creature or an animal missing from your Dex comes near, a wave of

@@ -9,6 +9,40 @@ window.__scaleTest = (() => {
   const phone = () => innerWidth <= 1000 || innerHeight <= 560;
   const quiet = () => { window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, norender: false }); U.closeAll(); U.clearBanners(); G.rt.busy = false; };
 
+  // a phone in the hand (2026-12-26, a play-test on phones): the picker over nothing you press, the words of the buttons on the
+  // screen instead of keys, the step on the mission card, a long subtitle and a MEGA's warning in full
+  const KEYS = /\b([Pp]ress|[Hh]it|[Hh]old|[Tt]ap|with) (E|F|V|C|Q|M|B|R|Space|Shift|Tab)\b|\bA or D\b|[a-z,] Space\b|\b[Ss]croll|\bmouse (wheel|button)|\b([Ll]eft|LEFT|[Rr]ight|RIGHT|[Mm]iddle|MIDDLE) (click|button|mouse)|\((press )?[EFVQCBPM]\)|\(E |lightning \(1\)/;
+  async function thumbs(ok) {
+    const shell = $('.cft'), had = shell.classList.contains('touch'), over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    shell.classList.add('touch');
+    try {
+      const act = $('[data-act]'), hid = act.hidden; act.hidden = false; $('[data-acttext]').textContent = '💬 Talk to Cousin Max';
+      G.aim.select('elem', true); G.aim.showPick(true); await sleep(60);
+      const pk = $('[data-hbpick]'), r = real(pk), on = [...document.querySelectorAll('.cft-act, .cft-hb, .cft-btns button')].filter(e => real(e).width && over(real(e), r));
+      ok(inside(r) && !on.length, 'the picker stands above every button, ' + Math.round(real($('.cft-br')).top - r.bottom) + ' px clear' + (on.length ? ', over ' + on.map(e => e.textContent.trim()).join(' ') : ''));
+      const tab = real($('.cft-pk-tabs button')), hits = (e, y) => { const q = real(e), t = document.elementFromPoint(q.left + q.width / 2, y); return !!t && (t === e || e.contains(t)); };
+      ok(hits($('.cft-pk-tabs button.on'), tab.top - 4) && hits($('.cft-pk-tabs button.on'), tab.bottom + 4), 'its tabs take a finger: ' + Math.round(tab.height + 10) + ' px');
+      $('[data-bonk]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); $('[data-bonk]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      ok(pk.hidden, 'the big button puts the picker away'); pk.hidden = true; act.hidden = hid;
+      // every written line of the game, as a phone shows it
+      const D = window.CFT_DATA, seen = new Set(), bad = [], line = t => { const q = U.touchWords(/\(phone: /.test(t) ? G.hintText(t) : t); if (KEYS.test(q)) bad.push(q.slice(0, 70)); };
+      (function walk(o, d) { if (typeof o === 'string') { if (o.length < 900 && o.includes(' ')) line(o); } else if (o && typeof o === 'object' && d < 9 && !seen.has(o)) { seen.add(o); for (const k in o) walk(o[k], d + 1); } })(D, 0);
+      ok(!bad.length, 'no written line asks a thumb for a key' + (bad.length ? ': ' + bad.length + ' left, ' + bad.slice(0, 5).join(' | ') : ''));
+      const say = [['FLURRY: hit F as fast as you can!', 'the big button'], ['Hold Space in the air', '⤒'], ['Dodge: A or D + Space.', '🤸'], ['any shot, or lightning (1).', '⇄'], ['snap it with E', '📸'], ['Press E at the stairs.', 'Talk button'], ['Point at a fire and hold the MIDDLE button (or R): foam.', '🕸️'], ['Scroll to the straw, left click to fire.', '⇄']].filter(q => { const t = U.touchWords(q[0]); return !t.includes(q[1]) || KEYS.test(t); });
+      ok(!say.length && U.touchWords('He hit Frank. Night Shift, one (1) baguette. A mouse!') === 'He hit Frank. Night Shift, one (1) baguette. A mouse!', 'the common phrases name the buttons, other words stay ' + say.map(q => U.touchWords(q[0])).join(' | '));
+      U.toast('FLURRY: hit F as fast as you can!'); ok(/big button/.test($('[data-toast]').textContent), 'a toast says so too');
+      // the mission card
+      const st = $('[data-qstep]'); G.stepSim(4); U.hud.frame(1); st.textContent = 'Point at a wall and hold the 🕸️ button: throw 2 webs, then let go'; const s = real(st), q = real($('.cft-quest')), rc = ['.cft-clock', '.cft-boro', '.cft-colour', '[data-mmwrap]'].filter(x => $(x) && real($(x)).width && over(real($(x)), q));
+      ok(s.width > 120 && s.height > 12 && s.height < 40 && inside(s) && !rc.length, 'the card says what to do (' + Math.round(s.width) + ' x ' + Math.round(s.height) + ')' + (rc.length ? ', under ' + rc.join(' ') : ''));
+      // a long line of a talk
+      const ov = U.overlay('<div class="cft-cine in"><div class="cft-cine-bar bot"><div class="cft-cine-sub"><b class="cft-cine-who">Cousin Max</b><p></p></div></div></div>', 'cft-cine-wrap'); ov.el.querySelector('p').textContent = 'The middle button is the clever one. Point it at a wall and it throws a web. Point it at a fire and it is an extinguisher. I do not know how it knows. Let go in mid-air, throw the next one, and you are basically weather. No middle button? The R key does the same.';
+      await sleep(700); const sr = real(ov.el.querySelector('.cft-cine-sub')); ok(inside(sr) && sr.height < innerHeight * 0.45, 'a long subtitle is whole: ends ' + Math.round(innerHeight - sr.bottom) + ' px above the edge'); ov.close();
+      // a MEGA's warning
+      const bar = $('[data-boss]'), nm = $('[data-bossname]'), was = bar.hidden, keep = setInterval(() => { bar.hidden = false; }, 5); nm.textContent = '⚠️ Its shadow is on you: run out of the dark ring before it lands on the whole street!'; await sleep(400); bar.hidden = false;
+      const br = real(bar), ro = $('.cft-boro'); ok(inside(br) && nm.scrollWidth <= nm.clientWidth + 1 && nm.scrollHeight <= nm.clientHeight + 1 && !(ro && real(ro).width && over(real(ro), br)), 'a MEGA\'s warning is whole (' + Math.round(br.height) + ' px high)'); clearInterval(keep); bar.hidden = was;
+    } finally { if (!had) shell.classList.remove('touch'); quiet(); await sleep(500); }
+  }
+
   T.layout = list(async ok => {
     quiet();
     const want = phone() ? 1 : Math.max(1, Math.min(3, innerWidth / 1536, innerHeight / 820));
@@ -34,6 +68,7 @@ window.__scaleTest = (() => {
       quiet();
     }
     if (G.aim) { G.aim.select('elem', true); G.aim.showPick(true); const pk = real($('[data-hbpick]')), it = [...document.querySelectorAll('.cft-pk-row button')].map(real); ok(inside(pk) && it.length >= 4 && it.every(q => inside(q) && q.width >= 44), 'the picker is whole, its ' + it.length + ' icons are big enough (' + Math.round(it[0].width) + ' px)'); $('[data-hbpick]').hidden = true; }
+    if (phone()) await thumbs(ok);
     // a pointer over something in the city: where three.js draws the point, computed without W.project
     const P = W.player.pos, f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) }, g = { x: P.x + f.x * 60, z: P.z + f.z * 60 }, ll = G.ll(g.x, g.z), track = s.track;
     s.track = null; G.marks().nav = null; W.cam.pitch = 0.05; G.rt.pinGoal = { lat: ll.lat, lon: ll.lon, name: 'Test' }; G.rt.goal = G.currentGoal(); G.stepSim(3); W.render(); G.hero.test.updatePointers();
@@ -71,7 +106,7 @@ window.__scaleTest = (() => {
     G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find it', true); U.banner('THE BANNER', 'With a second line of words to make it a bit bigger.', 'fail'); U.toast('\ud83d\udca5 Its glowing heart popped out! Hit it NOW: F, any shot, or lightning (1).');
     await sleep(650);
     bar.hidden = pill.hidden = false;
-    const parts = { bar: '[data-boss]', rank: '.cft-mayhem', headline: '.cft-hw b', card: '.cft-me', vitals: '.cft-vitals', quest: '.cft-quest', map: '[data-mmwrap]', clock: '.cft-where', keys: '.cft-keycard', toast: '.cft-toast.show', banner: '.cft-banner' }, r = {}, bad = [];
+    const parts = { bar: '[data-boss]', rank: '.cft-mayhem', headline: '.cft-hw b', card: '.cft-me', vitals: '.cft-vitals', quest: '.cft-quest', map: '[data-mmwrap]', clock: '.cft-clock', keys: '.cft-keycard', toast: '.cft-toast.show', banner: '.cft-banner' }, r = {}, bad = [];
     for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (k !== 'keys' || kc) bad.push('no ' + k); }
     const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (A.left < B.right - 6 && B.left < A.right - 6 && A.top < B.bottom - 6 && B.top < A.bottom - 6) bad.push(a + ' on ' + b); }));
     for (const k of ks) if (!inside(r[k])) bad.push(k + ' cut off');

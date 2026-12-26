@@ -223,7 +223,7 @@ function mount(root, opts) {
       shooterIds().map(srow).join('') + '</tbody></table></div>' +
       '<div class="wk-knobs">' + knobRow('TUNE.camp.ammoStart', 'Ammo at the start') + knobRow('TUNE.camp.ammoMax', 'Most ammo you can carry') + knobRow('TUNE.camp.ammoCrate', 'Ammo in a crate', '+ half your level') + knobRow('TUNE.camp.ammoCrates', 'Ammo crates around you') +
       knobRow('TUNE.aim.gunDrops', 'Shooters lying around town') + knobRow('TUNE.aim.gunAmmo', 'Ammo in a found shooter') + knobRow('TUNE.smash.weaponMul', 'Smashing things', '× weapon damage') + '</div>' +
-      tip('Every white box is that weapon\'s own number. Reach is how far the gold ring on the ground reaches (plus a figment\'s body, 0.6 m) and Arc is how wide it is; Strength + is added to every hit before level growth; Crit chance doubles a hit; Defence is armour while it is in your hand; Block + is extra share a block stops while it is in your hand. Per second counts crits on average (not combos or counters). Shooters: per ammo = how much damage one ammo buys.');
+      tip('Every white box is that weapon\'s own number. Reach is how far the pale arc on the ground reaches (plus a figment\'s body, 0.6 m) and Arc is how wide it is; Strength + is added to every hit before level growth; Crit chance doubles a hit; Defence is armour while it is in your hand; Block + is extra share a block stops while it is in your hand. Per second counts crits on average (not combos or counters). Shooters: per ammo = how much damage one ammo buys.');
   };
 
   VIEW.powers = () => h2('⚡', 'Powers', 'Key 1: the six elements (one elemental token a use). Key 3: the tools (extinguisher, web grapple). Damage grows with your level like your hits.') +

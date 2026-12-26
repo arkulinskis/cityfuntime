@@ -104,6 +104,12 @@ function attach(G, api) {
     G.log('Went full main character', '✨');
   }
 
+  // One award text for one bonk (2026-12-26): a knock-out, a combo and a new level can come from the same swing; the first one in
+  // that order speaks. FLAWLESS needs a real fight: two figments or more just now, and not a scratch.
+  let awardT = -9, awardK = '', fightN = 0, fightT = -99, fight0 = -99;
+  function award(k, text, tone, sub) { if (k !== awardK && G.rt.t - awardT < 0.5) return; awardK = k; awardT = G.rt.t; H.word(text, tone, sub); }
+  const flawless = () => fightN >= 2 && G.rt.t - fightT < 30 && hurtT < fight0 - 4;
+
   // ------------------------------------------------------------------ events from the rest of the game
   H.event = function (ev, o) {
     if (!alive) return;
@@ -116,8 +122,9 @@ function attach(G, api) {
         const w = HY.kills.filter(k => k[0] === killStreak).pop(), d = m.x != null ? Math.round(Math.hypot(m.x - p.x, m.z - p.z)) : 0;
         if (killStreak === 1) streakT = G.rt.t;
         const clean = hurtT < streakT - 1, why = clean && killStreak >= 3 ? 'not a scratch on you' : o.open ? 'you waited for the miss' : d >= 12 ? 'from ' + d + ' m away' : '';   // what you did right
-        if (w) H.word(w[1], killStreak >= 5 ? 'violet' : 'gold', killStreak + ' in a row' + (why ? ', ' + why : ''));
-        else if (big) H.word(pick(['HUGE!', 'BOSS MOVE!', 'WHAT A HIT!']), 'gold', why);
+        if (G.rt.t - fightT > 25) { fightN = 0; fight0 = G.rt.t; } fightN++; fightT = G.rt.t;
+        if (w) award('kill', w[1], killStreak >= 5 ? 'violet' : 'gold', killStreak + ' in a row' + (why ? ', ' + why : ''));
+        else if (big) award('kill', pick(['HUGE!', 'BOSS MOVE!', 'WHAT A HIT!']), 'gold', why);
         if (killStreak >= 3) H.did(clean ? 'untouched' : 'kill', { n: killStreak, set: true });
         if (d >= 12) H.did('far', { d, set: true });
         if (G.rt.t - lowT < 14) { lowT = -1e9; H.did('comeback'); }
@@ -126,9 +133,9 @@ function attach(G, api) {
         break;
       }
       case 'parry': H.word(pick(HY.parry), 'gold', 'next hit counters ×' + D.COMBAT.counter); swag(SW.parry); cheer(p, 0.6); break;
-      case 'dodge': if (Math.random() < 0.5) H.word(pick(HY.dodge), 'mint'); swag(SW.dodge); break;
+      case 'dodge': swag(SW.dodge); break;   // the word itself pops up where it happened (cft-fun strike, cft-moves dodged): once is enough
       case 'block': swag(SW.block); break;
-      case 'combo': { const w = HY.combo.filter(k => k[0] === o.n).pop(); if (w) H.word(w[1], o.n >= 8 ? 'violet' : 'pink'); swag(SW.combo); break; }
+      case 'combo': { const w = HY.combo.filter(k => k[0] === o.n).pop(); if (w) award('combo', w[1], o.n >= 8 ? 'violet' : 'pink'); swag(SW.combo); break; }
       case 'smash': {
         smashStreak = G.rt.t - smashT < 6 ? smashStreak + 1 : 1; smashT = G.rt.t;
         const w = HY.smashStreak.filter(k => k[0] === smashStreak).pop();
@@ -137,8 +144,8 @@ function attach(G, api) {
         swag(o.wreck ? SW.wreck : SW.smash);
         break;
       }
-      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); if (o.m && D.CAST[o.m.giver]) { H.did('mission', { giver: D.CAST[o.m.giver].n.split(' ').pop() === 'Moneybags' ? 'Chad' : D.CAST[o.m.giver].n, title: G.text(o.m.title), set: true }); later(2600, compliment); } cheer(p, 1); break;
-      case 'level': H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); break;
+      case 'mission': awardK = ev; awardT = G.rt.t; H.word(pick(HY.mission.filter(t => !/FLAWLESS/.test(t) || flawless())), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); if (o.m && D.CAST[o.m.giver]) { H.did('mission', { giver: D.CAST[o.m.giver].n.split(' ').pop() === 'Moneybags' ? 'Chad' : D.CAST[o.m.giver].n, title: G.text(o.m.title), set: true }); later(2600, compliment); } cheer(p, 1); break;
+      case 'level': awardK = ev; awardT = G.rt.t; H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); break;
       default: break;
     }
   };
@@ -524,7 +531,7 @@ function attach(G, api) {
     if (now - hudRectT > 500) {
       hudRectT = now;
       const sr = U.rect(shell);
-      hudRects = ['.cft-tl', '.cft-tr', '.cft-bl', '.cft-br', '.cft-hbpick'].map(q => shell.querySelector(q)).filter(e => e && e.offsetParent !== null)
+      hudRects = ['.cft-tl', '.cft-tr', '.cft-bl', '.cft-br', '.cft-hbpick', '.cft-keycard'].map(q => shell.querySelector(q)).filter(e => e && e.offsetParent !== null)
         .map(e => { const r = U.rect(e); return { l: r.left - sr.left - 24, t: r.top - sr.top - 24, r: r.right - sr.left + 24, b: r.bottom - sr.top + 30 }; }).filter(r => r.r > r.l && r.b > r.t);
     }
     for (let k = 0; k < 2; k++) for (const r of hudRects) {

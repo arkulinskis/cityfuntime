@@ -204,7 +204,7 @@ function attach(G, api) {
     pickEl.innerHTML = '<div class="cft-pk-tabs">' + SECTIONS.map((s, k) => '<button type="button" data-psec="' + s + '" class="' + (s === c.sec ? 'on' : '') + '"' + (gs.includes(s) ? '' : ' disabled') + '><kbd>' + (k + 1) + '</kbd>' + SEC_ICON[s] + ' ' + SEC_NAME[s] + '</button>').join('') + '</div>' +
       '<div class="cft-pk-row">' + (from ? '<i>‹</i>' : '') + list.map(x => '<button type="button" data-pick="' + escq(x.id) + '" class="' + (x.id === c.id ? 'on' : '') + '" aria-label="' + escq(x.n) + '">' + escq(x.e) + '</button>').join('') + (from + N < all.length ? '<i>›</i>' : '') + '</div>' +
       '<div class="cft-pk-name"><b>' + escq(c.n) + '</b><small>' + D.pathIcon(c.path) + escq(c.sub) + '</small></div>';
-    pickEl.hidden = false; pickT = stay ? 6 : 1.8;
+    pickEl.hidden = false; pickT = stay ? (shell.classList.contains('touch') ? 3 : 6) : 1.8;   // thumbs: it is in the middle of the picture
     if (mainEl) { const ic = mainEl.querySelector('[data-bonkicon]'); if (ic) ic.textContent = c.e; }
   }
   A.showPick = showPick; A.picking = () => pickT > 0 && !!pickEl && !pickEl.hidden;
@@ -390,7 +390,8 @@ function attach(G, api) {
     const t = a.slot === 'gun' ? (free ? '∞' : c ? String(c.ammo) : '') : a.slot === 'elem' ? (free ? '∞' : c ? String(c.elem) : '') : a.slot === 'tool' && A.toolCount[a.tool] ? A.toolCount[a.tool]() : '';
     if (n.textContent !== t) n.textContent = t;
     n.classList.toggle('low', !free && !!c && ((a.slot === 'gun' && c.ammo <= 5) || (a.slot === 'elem' && c.elem <= 0)));
-    if (!pend && mainEl.dataset.sec !== a.slot) markSlot();
+    const ic = mainEl.querySelector('[data-bonkicon]'), cur = curOf();
+    if (!pend && (mainEl.dataset.sec !== a.slot || (ic && cur && cur.e && ic.textContent !== cur.e && !ic.querySelector('img')))) markSlot();   // also when a shop or a find changed it
   }
   // scroll = the next thing you own (Ctrl + scroll, or in a car: the camera)
   W.onWheel = function (dy, e) {

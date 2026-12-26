@@ -1631,7 +1631,7 @@ D.CHATTER.push('The coffee machine at Tom Hearton\'s works again. Was that you?'
 // New missions for the update: they teach the new things one by one
 S('s-hold-line', 'Let It Miss', 'max', 'home', { m: ['s-static'] }, ['Max: Okay, champ, I\'ve been thinking about your things. You said they always wind up before they hit, and there\'s a red mark. Right? ❗',
   'Max: Step aside right before it lands: A or D, and Space. They put everything into that swing. Miss you once, and they are wide open.'],
-  [{ do: 'count', key: 'dodges', n: 3, text: 'Dodge 3 attacks (A or D + Space), then hit back' }, { do: 'count', key: 'perfectdodges', n: 1, text: 'Land a PERFECT DODGE (when the ring turns gold)' }],
+  [{ do: 'count', key: 'dodges', n: 3, text: 'Dodge 3 attacks (A or D + Space), then hit back' }, { do: 'count', key: 'perfectdodges', n: 1, text: 'Land a PERFECT DODGE (when the ring flashes white)' }],
   ['Max: Did you see your face? Pure main character. I\'m so proud of you.'], { money: 60, xp: 260, stats: { fit: 1 }, rel: { max: 8 } });
 S('s-morning-rush', 'Morning Rush', 'bouchard', 'community', { m: ['c1-sleep'] }, ['Bouchard: Citizen. We have a situation. You have been staring into the Tom Hearton\'s for ten minutes, and now nobody else dares to go in.',
   'Bouchard: No coffee. No Tom-Bits. The whole precinct is in shock. I looked inside. I saw donuts. You go and look. I will hold the door.'],
@@ -2254,6 +2254,8 @@ D.TUNE = {
     // they become vulnerable"): a figment on its guard takes `tough` of a hit (eases in from toughLow at level 1 to toughLvl), an open one x `open`
     tough: 0.45, toughLow: 0.8, toughLvl: 5,
     open: 2, openSecs: 3.5, openPerfect: 5, openPack: 6,   // x damage and seconds after a dodge / a perfect dodge (that one opens every figment within openPack metres)
+    openCalm: 1,                  // seconds a figment you just opened starts nothing new
+    moved: 0.6,                   // metres you must have moved yourself for a miss to count as a dodge
     counter: 1.6,                 // the first hit after a perfect dodge or a returned shot, on top of `open`
     opening: 1.35,                // damage multiplier during a figment's recovery (right after its strike, dodged or not)
     comboT: 1.25,                 // seconds between hits that keep a combo going
@@ -2264,6 +2266,9 @@ D.TUNE = {
   monsters: {                     // cft-fun.js spawner
     night: 6, nightLow: 4,        // figments out at once at night (high / low graphics)
     day: 3, dayLow: 2,            // ... by day (never near home)
+    visit: [45, 70],              // at night, outside and not fighting: one finds you about every so many seconds
+    soloLvl: 3, soloDone: 5,      // up to this level and this many missions, one figment fights you at a time
+    guardNear: 5,                 // metres (+ its body) at which a metro guardian joins in on a new player
     champChance: 0.07,            // chance a spawn is a champion pack of three
     aggro: 17,                    // metres at which a figment notices you
     homeSafe: 14,                 // metres round your home where no figment starts a fight...

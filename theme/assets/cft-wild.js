@@ -135,11 +135,11 @@ function attach(G, api) {
       api.bump(kind === 'roll' ? 'lowrolls' : 'sidejumps'); if (G.sfx && G.sfx.swing) G.sfx.swing();
       tip('dodge2', kind === 'roll' ? '🌀 A low roll! It goes under violet swings. Right before any hit lands = PERFECT DODGE.' : '🤸 A tucked side jump! Hold Shift for a low roll instead. Right before a hit lands = PERFECT DODGE.');
       return;
-    } tip('dodge', '💨 Dodge hop! Do it right before a hit lands (when the ❗ ring turns gold) for a PERFECT DODGE and a flurry of free hits.'); };
+    } tip('dodge', '🤸 Dodge hop! Do it right before a hit lands (when the ❗ ring flashes white) for a PERFECT DODGE and a flurry of free hits.'); };
   function slowmo(secs, k) { G.rt.slowmo = Math.max(G.rt.slowmo || 0, secs); G.rt.slowK = k; }
   X.dodgeWindow = () => T.dodgeWindow + (G.fun && G.fun.dodgeBonus ? G.fun.dodgeBonus() : 0);
   X.perfectDodge = function (m) {
-    if (G.rt.t - dodgeT > X.dodgeWindow()) return false;
+    if (G.rt.t - dodgeT > X.dodgeWindow() || (F.awake && !F.awake())) return false;   // never while you are knocked out or just waking up
     dodgeT = -9;
     m.stun = Math.max(m.stun, T.flurrySecs * 1.4); m.recover = 0;
     flurry = T.flurryHits;

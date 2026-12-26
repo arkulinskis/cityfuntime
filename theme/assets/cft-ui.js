@@ -87,6 +87,73 @@ function bust(look) {
   return '<svg viewBox="0 -10 160 190" role="img" aria-label="' + (wild < 0 ? STYLES[sty] : wilds()[wild]) + ' hair' + (look.glasses ? ', glasses' : '') + (look.beard ? ', beard' : '') + '">' + back + P('M69 118V142Q80 152 91 142V118z', mul(look.skin, 0.84)) + body + O(47, 92, 5, 8, skin) + O(113, 92, 5, 8, skin) + P('M48 82Q48 48 80 48T112 82Q112 126 80 129Q48 126 48 82z', skin) + eye(66) + eye(94) + S('M80 90Q77 99 81 100', mul(look.skin, 0.76), 2.2) + beard + specs + front + '</svg>';
 }
 
+// ================================================================== keyboard and mouse words for thumbs (2026-12-26, a play-test on phones:
+// "hit F", "Hold Space", "lightning (1)"). The one place that turns them into the buttons on the screen; U.touchWords uses it when the
+// shell has the class "touch". Only for what is SHOWN: voice clips and "tips already read" are looked up by the written line.
+// The names: 🤸 dodge, ⤒ jump, the big button (attack), 🕸️ web / extinguisher, ⇄ choose, the Talk button (E), 📱 🔨 📸 🍵.
+const TOUCH_NAME = { E: 'the Talk button', F: 'the big button', V: 'the ride button', P: '📸', C: '🔨', Q: '🍵', M: 'the small map', B: 'the toot button', R: 'the 🕸️ button', G: 'the 🤸 button', I: '📱 and Wardrobe', O: '✨', N: '⤢', Tab: '📱', H: '📱 and Settings' };
+const TOUCH_KEY = '(Tab|[EFVPCQMBRGIONH])', cap = (was, t) => /^[A-Z]/.test(was) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+const TOUCH_WORDS = [
+  // lines that say both already, and whole phrases with no key by key translation
+  [/\b(Press|press) [A-Z] \((?:or )?(?:tap )?([^()]+?)(?: on a phone)?\)/g, (m, a, b) => cap(a, 'tap ') + b],
+  [/\b(Press|press) C, or the hammer button on a phone/g, (m, a) => cap(a, 'tap 🔨')],
+  [/\bC \(🔨 on a phone\)/g, '🔨'], [/ \(🔨 on a phone\)/g, ''],
+  [/ No middle button\? The R key does the same\./g, ''],
+  [/ 1 to 4 jump to a group\. Ctrl \+ scroll zooms\./g, ''],
+  [/\.? ?Hold the right (?:mouse )?button to aim(?: it)? exactly\./g, '.'], [/ \(hold the right mouse button\)/g, ''],
+  [/\(right click\)/g, '(🗑 Take back)'], [/ \(or I\)/g, ''],
+  [/A and D steer and W is gas/g, 'your left thumb steers and gives gas'],
+  [/\bW A S D walks, Shift runs, the mouse looks/g, 'Your left thumb walks, your right thumb looks'],
+  [/, hold Shift to hang on\. Space = jump off, Shift \+ Space = jump up\./g, '. ⤒ = jump off.'],
+  [/\bE or V to get out/g, 'the Talk button to get out'],
+  [/\b(Hold|hold) the RIGHT button while you do it\./g, (m, a) => cap(a, 'point the middle of the screen at it.')],
+  // photos: the E of a creature is the camera
+  [/\bE to snap\b/g, '📸 to snap'], [/\b(snap it) with E\b/gi, '$1 with 📸'], [/\b(Dex) \(E\)/g, '$1 (📸)'], [/When one is close, press E\b/g, 'When one is close, tap 📸'],
+  // dodge and roll
+  [/\((?:Hold |hold )?Shift \+ A or D \+ Space\)/g, '(push all the way sideways, then 🤸)'],
+  [/\bA or D,? (?:\+|and) Space\b/g, 'the 🤸 button'], [/\((the 🤸 button)\)/g, '(🤸)'], [/\(the 🤸 button, or/g, '(🤸, or'],
+  [/\b(Hold|hold) A or D and press Space\b/g, (m, a) => cap(a, 'tap 🤸')],
+  [/\b(Hold|hold) Shift and A or D, press Space\b/g, (m, a) => cap(a, 'push all the way sideways and tap 🤸')],
+  // driving and flying
+  [/\b(Tap |tap )?W (?:\/|or) S(?= in the air)/g, (m, a) => cap(a || 'x', 'push up or down')],
+  [/\b(?:Tap )?W \/ S = flip, A \/ D = spin/g, 'Stick up or down = flip, left or right = spin'],
+  [/\bW or S to flip, A or D to spin/g, 'stick up or down to flip, left or right to spin'],
+  [/\bShift = nitro/g, 'Stick all the way up = nitro'],
+  // running
+  [/\b(Hold|hold) Shift (?:to|for) (sprint|a low roll)/g, (m, a, b) => cap(a, 'push the stick all the way ') + (b === 'sprint' ? 'to sprint' : 'for a low roll')],
+  [/\bShift to (push harder|sprint)/g, 'Push the stick all the way to $1'], [/\bwith Shift held\b/g, 'with the stick pushed all the way'],
+  // the scroll wheel, the groups
+  [/\b(Scroll|scroll) to (one|it|the \w+) \(or press \d\)/g, (m, a, b) => cap(a, 'choose ') + b + ' with ⇄'],
+  [/\b(Scroll|scroll) to (choose|switch|change)\b/g, '⇄ to $2'], [/\b(Scroll|scroll) to (it|one|the \w+)/g, (m, a, b) => cap(a, 'choose ') + b + ' with ⇄'],
+  [/\bone scroll further\b/g, 'next to it under ⇄'], [/\bSCROLL switches/g, '⇄ switches'], [/🖱️ Scroll walks through/g, '⇄ shows'],
+  [/\b(Roll|roll) the mouse wheel\b/g, (m, a) => cap(a, 'tap ⇄')], [/\b(lightning|water|ice|fire) \(\d\)/g, '$1 (⇄)'],
+  // the three mouse buttons
+  [/\b(Hold|hold) the (?:MIDDLE|middle)(?: mouse)? button(?: \(or R\)| or R)?/g, '$1 the 🕸️ button'], [/\b([Tt]he) (?:MIDDLE|middle)(?: mouse)? button\b/g, '$1 🕸️ button'],
+  [/\b(hold|Hold) (?:the )?left (?:click|mouse button)/g, '$1 the big button'],
+  [/\b(?:left|LEFT) click (?=fires|sends)/g, 'the big button '], [/\bLeft click(?= fires|:)/g, 'The big button'], [/\((?:left|LEFT) click\)/g, '(the big button)'],
+  [/\b(?:left|LEFT) click(?= a building)/g, 'tap the big button at'], [/\b(Left|left|LEFT) click\b/g, (m, a) => (a === 'Left' ? 'Tap' : 'tap') + ' the big button'],
+  // jump
+  [/\b(Hold|hold) Space\b/g, '$1 ⤒'], [/\b(Press|press) Space\b/g, (m, a) => cap(a, 'tap ⤒')], [/\(Space\)/g, '(⤒)'],
+  [/\bSpace(?= (?:to|jumps|twice|barrel|while|held|or|and|again)\b| =)/g, '⤒'],
+  // one key: "press E", "hit F", "with E", "(E)", "(E on ...)", "M to change it"
+  [new RegExp('\\b(Press|press|Hit|hit|Tap|tap) ' + TOUCH_KEY + '(?![\\w\'’])', 'g'), (m, a, k) => (/^h/i.test(a) ? a : cap(a, 'tap')) + ' ' + TOUCH_NAME[k]],
+  [new RegExp('\\((?:press )?' + TOUCH_KEY + '\\)', 'g'), (m, k) => '(' + TOUCH_NAME[k] + ')'],
+  [new RegExp('\\(' + TOUCH_KEY + ' (to|on|at|near|next to) ', 'g'), (m, k, b) => '(' + TOUCH_NAME[k] + ' ' + b + ' '],
+  [new RegExp('\\b(with|NOW:) ' + TOUCH_KEY + '(?=[\\s,.!?)]|$)', 'g'), (m, a, k) => a + ' ' + TOUCH_NAME[k]],
+  [/· M to change it/g, '· tap the small map to change it'],
+  // a click is a tap
+  [/\b(Click|click)(?= (?:to|again|it|on|the)\b)/g, (m, a) => cap(a, 'tap')], [/(, )click(?=[.,]|$)/g, '$1tap'],
+];
+const touchSeen = new Map();   // the card and the feed ask for the same few lines again and again
+function touchWords(text) {
+  const raw = String(text == null ? '' : text);
+  if (!/[A-Z(]|click|scroll|mouse|middle/.test(raw)) return raw;
+  let t = touchSeen.get(raw);
+  if (t == null) { t = raw; for (const [re, to] of TOUCH_WORDS) t = t.replace(re, to); if (touchSeen.size > 200) touchSeen.clear(); touchSeen.set(raw, t); }
+  return t;
+}
+// END touchWords (the marker is for tools that try it on every written line)
+
 // ================================================================== the director: every short-lived word on screen goes through here
 // (2026-12-25, toxic round 1: "RESISTS, CAN'T TOUCH THIS, SLAP and COMBO x3 print on top of each other"). The numbers: D.TUNE.words.
 // Callers keep using U.banner, U.toast, U.tip, U.feed, W.pop and G.hero.word / .ticker; this decides what shows, where and when:
@@ -118,6 +185,16 @@ function director(G, U, shell) {
   }
   S.level = read;
 
+  // ---- while somebody talks (a scene, a call, a question, a card) nothing shouts (2026-12-26, "LEVEL UP! over a talk"): what is up steps
+  // aside, what comes waits, and it all plays once the talk is over. Two lines of a talk are a moment apart: that is still one talk.
+  let talkT = -99;
+  const hush = S.hush = () => { if (U.talking()) talkT = now(); return now() - talkT < 0.4; };
+  S.still = function () {
+    const on = hush(); shell.classList.toggle('talking', on); if (!on) return false;
+    for (const c of [cur.word, cur.banner]) if (c) { const up = now() - c.shown; take(c); if (c.pri > JOKE && up < c.ms / 1700) queue.unshift(c); }
+    return true;
+  };
+
   // ---- headlines
   const cur = { word: null, banner: null }, queue = [];
   // A new level is one calm sequence (2026-12-25, toxic round 3: "toasts pile up at a level-up"): the big word, then one card with
@@ -131,7 +208,8 @@ function director(G, U, shell) {
   function headline(it) {
     it.at = now();
     if (it.card) { const q = queued(); if (q) { it.at = q.at; queue.splice(queue.indexOf(q), 1); } queue.push(it); return; }   // the tick shows it: the big word, if there is one, goes first
-    if (it.pri === JOKE && levelling()) return;
+    if (it.pri === JOKE && (levelling() || hush())) return;
+    if (hush()) { queue.push(it); if (queue.length > T.queue) { const i = queue.findIndex(q => q.pri === NEWS && !q.card); if (i >= 0) queue.splice(i, 1); } return; }
     const way = inWay(it);
     if (way.length && it.pri === JOKE) { if (way.some(c => c.pri > JOKE || it.at - c.shown < T.jokeMin)) return; }
     else if (way.length && it.pri === NEWS && (news(it) || way.some(c => c.pri > JOKE))) { queue.push(it); if (queue.length > T.queue) queue.splice(queue.findIndex(q => q.pri === NEWS && !q.card), 1); return; }
@@ -148,6 +226,7 @@ function director(G, U, shell) {
     }, it.type === 'banner' && !it.card && queue.length > 2 ? 1700 : it.ms);   // a queue moves faster
   }
   function next() {
+    if (hush()) return;
     const t = now();
     for (let i = queue.length - 1; i >= 0; i--) if (t - queue[i].at > queue[i].keep) queue.splice(i, 1);
     for (const pri of [DANGER, NEWS]) for (let i = 0; i < queue.length; i++) if (queue[i].pri === pri && !inWay(queue[i]).length) { show(queue.splice(i, 1)[0]); return next(); }
@@ -163,7 +242,7 @@ function director(G, U, shell) {
     headline({ type: 'banner', pri: k === 'fail' ? DANGER : NEWS, keep, card, ms: card ? readMs(lines.join(' ')) : /^(done|level|loot|ach)/.test(k) ? 3600 : 3000, build() {
       const el = document.createElement('div');
       el.className = 'cft-banner ' + k;
-      el.innerHTML = '<b>' + esc(title) + '</b>' + lines.map(l => '<span>' + esc(card ? l.charAt(0).toUpperCase() + l.slice(1) : l) + '</span>').join('');
+      el.innerHTML = '<b>' + esc(U.touchWords(title)) + '</b>' + lines.map(l => '<span>' + esc(U.touchWords(card ? l.charAt(0).toUpperCase() + l.slice(1) : l)) + '</span>').join('');
       if (color) { el.style.setProperty('--boro', color.css || color); if (color.ink) el.style.setProperty('--boro-ink', color.ink); }  // borough banners wear the borough's colour
       box.appendChild(el);
       shell.style.setProperty('--bnh', el.offsetHeight + 'px');   // a toast sits above it
@@ -181,7 +260,7 @@ function director(G, U, shell) {
       el.style.setProperty('--tilt', ((tilt++ % 2 ? 1 : -1) * (1 + Math.random() * 1.5)).toFixed(1) + 'deg');
       el.innerHTML = '<b></b>' + (sub ? '<span></span>' : '');
       const b = el.querySelector('b'); b.textContent = text;
-      if (sub) el.querySelector('span').textContent = sub;
+      if (sub) el.querySelector('span').textContent = U.touchWords(sub);
       box.appendChild(el);
       const w = b.scrollWidth, room = box.clientWidth * 0.96;   // one line between the two corners, however long
       if (w > room) b.style.fontSize = Math.max(0.5, room / w) * parseFloat(getComputedStyle(b).fontSize) + 'px';
@@ -205,7 +284,7 @@ function director(G, U, shell) {
     const el = $('[data-toast]'), c = cur.banner; if (!el) return;
     if (c && (c.card || news(c))) { take(c); if (now() - c.shown < c.ms / 1700) queue.unshift(c); }   // not read yet: back after this answer
     if (note) { clearTimeout(note.timer); if (!n.tip) unread(note); }
-    note = n; n.at = now(); el.textContent = n.text; el.classList.toggle('tip', !!n.tip); el.classList.add('show');
+    note = n; n.at = now(); el.textContent = U.touchWords(n.text); el.classList.toggle('tip', !!n.tip); el.classList.add('show');
     n.timer = setTimeout(hideNote, n.ms);
   }
   S.toast = text => setNote({ text: String(text), ms: Math.min(5000, readMs(String(text))) });
@@ -228,7 +307,7 @@ function director(G, U, shell) {
     if (top && top.dataset.k === key && !top.classList.contains('out')) { const n = top.dataset.n = (+top.dataset.n || 1) + 1; let b = top.querySelector('b'); if (!b) top.appendChild(b = document.createElement('b')); b.textContent = '×' + n; return; }
     const it = document.createElement('div');
     it.className = 'cft-fi'; it.dataset.k = key;
-    it.innerHTML = '<span>' + esc(e) + '</span>' + esc(text);
+    it.innerHTML = '<span>' + esc(e) + '</span>' + esc(U.touchWords(text));
     box.prepend(it);
     while (box.children.length > (read() ? 2 : 5)) box.lastChild.remove();
     setTimeout(() => { it.classList.add('out'); setTimeout(() => it.remove(), 160); }, 2600);
@@ -236,7 +315,7 @@ function director(G, U, shell) {
 
   // ---- the ticker (top middle): one compliment at a time, a joke by nature
   S.ticker = function (text, who, e) {
-    const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1 || levelling()) return;
+    const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1 || levelling() || hush()) return;
     const el = document.createElement('div');
     el.className = 'cft-tk';
     el.innerHTML = '<i></i><p><b></b> <span></span></p>';
@@ -249,7 +328,7 @@ function director(G, U, shell) {
 
   let flashT = -99;
   S.flash = function () {
-    const f = $('[data-flash]'), t = now(); if (!f || t - flashT < T.flashGap) return;
+    const f = $('[data-flash]'), t = now(); if (!f || t - flashT < T.flashGap || hush()) return;
     flashT = t; f.style.setProperty('--fl', Math.min(0.6, T.flash)); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
   };
 
@@ -258,7 +337,7 @@ function director(G, U, shell) {
   let side = 1;
   function gate(list, x, y, z, text) {
     const t = now(), p = G.W.player.pos, near = Math.hypot(x - p.x, z - p.z) < T.near, num = /^[-+]?\d+$/.test(text), must = MUST.test(text);
-    if (levelling() && /AURA/.test(text)) return null;   // the level says it already
+    if ((levelling() || hush()) && /AURA/.test(text)) return null;   // the level says it already
     if (!num && t - (said.get(text) || -99) < T.again) return null;   // "RESISTS" once, not five times
     const rivals = list.filter(f => f.dir.near === near && f.dir.num === num && f.t < f.life), max = near ? (num ? T.nums : T.words) : T.far;
     if (rivals.length >= max) {   // the oldest makes room once it has been read; otherwise the new one is dropped
@@ -304,11 +383,14 @@ function director(G, U, shell) {
   const mouse = document.createElement('div'); mouse.className = 'cft-mouse'; mouse.hidden = true; mouse.textContent = '🖱️ Click to look around';
   shell.insertBefore(mouse, $('[data-layer]'));
   const fine = !shell.classList.contains('touch') && !matchMedia('(pointer: coarse)').matches;
-  let freeT = 0, askT = -99;   // askT: when the label was last on screen
+  let freeT = 0, tickT = now(), askT = -99;   // askT: when the label was last on screen
   function tick() {
     const W = G.W; if (!W || !shell.isConnected) return;
     if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj); }
-    pump(); if (queue.length) next();
+    const t = now(), gone = t - tickT; tickT = t;
+    if (S.still()) { for (const q of queue) if (q.keep > 2) q.at += gone; }   // a talk doesn't use up their time (a stale countdown just goes)
+    else if (queue.length) next();
+    pump();
     const tm = $('[data-timer]'); shell.style.setProperty('--tmh', tm && !tm.hidden ? tm.offsetHeight + 10 + 'px' : '0px');
     const bb = $('[data-boss]'); shell.classList.toggle('bossbar', !!bb && !bb.hidden);
     laneB = cur.word && cur.word.el ? cur.word.el.offsetTop + cur.word.el.parentElement.offsetTop + cur.word.el.offsetHeight + 4 : bb && !bb.hidden ? bb.offsetTop + bb.offsetHeight : 0;
@@ -389,7 +471,7 @@ function create(G, root) {
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (Q)" aria-label="Heal"><span>🍵</span><kbd>Q</kbd></button>
         </div>
         <div class="cft-btns">
-          <button type="button" data-dodge class="cft-touch" title="Dodge: jump aside, away from a hit" aria-label="Dodge">💨</button>
+          <button type="button" data-dodge class="cft-touch" title="Dodge: jump aside, away from a hit" aria-label="Dodge">🤸</button>
           <button type="button" data-ride title="Ride (V)" aria-label="Ride">🛹</button>
           <button type="button" data-phone title="Phone (Tab)" aria-label="Phone">📱</button>
           <button type="button" data-jump class="cft-touch" title="Jump (wall jump off walls, bounce off everything)" aria-label="Jump">⤒</button>
@@ -411,6 +493,16 @@ function create(G, root) {
   const hudEl = $('.cft-hud');
   if (matchMedia('(pointer: coarse)').matches) shell.classList.add('touch');
   const save = () => G.save;
+  // the names of the buttons on the screen instead of keys, for thumbs only (touchWords, top of this file)
+  const thumbs = () => shell.classList.contains('touch');
+  U.touchWords = t => (thumbs() ? touchWords(t) : String(t == null ? '' : t));
+  U.touchWords.pure = touchWords;   // tests
+  // the same for every line inside an element (panels, phone pages); key caps and fields stay as they are
+  function thumbLines(el) {
+    if (!thumbs() || !el) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.data.trim().length < 3 || (n.parentElement && n.parentElement.closest('kbd, textarea, style'))) continue; const t = touchWords(n.data); if (t !== n.data) n.data = t; }
+  }
 
   // ------------------------------------------------------------------ big screens (2026-12-24)
   // The user: "make the menu's and levels scale to 1080p and 1440p screens, as well as 4k". U.k = how much bigger everything
@@ -453,10 +545,12 @@ function create(G, root) {
     const el = document.createElement('div');
     el.className = 'cft-ov ' + (cls || '');
     el.innerHTML = html;
+    thumbLines(el);
     const layer = $('[data-layer]');
     if (layer) layer.appendChild(el);   // null once the game was torn down (U.destroy): the dialog just never shows
-    const entry = { el, close: null, onEsc: o.onEsc };
+    const entry = { el, close: null, onEsc: o.onEsc, sheet: !!o.dismiss || /cft-wardwrap|cft-fmap-wrap/.test(cls || ''), talk: /cft-dlg-wrap|cft-cine-wrap|cft-lifewrap/.test(cls || '') || !!el.querySelector('.cft-choose') };
     stack.push(entry);
+    if (entry.talk && layer) words.still();
     if (G.W) G.W.unlock();
     entry.close = () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); closedT = performance.now(); talkKeys.on = true; leave(el); el.remove(); if (o.onclose) o.onclose(); if (!stack.length) backToMouse(); };
     if (o.dismiss) el.addEventListener('mousedown', e => { if (e.target === el) entry.close(); });
@@ -499,6 +593,12 @@ function create(G, root) {
   U.overlay = overlay;
   U.menuOpen = () => stack.length > 0;
   U.isTop = entry => stack[stack.length - 1] === entry;
+  // a sheet = something you opened and can always close yourself (a shop, the phone, the map, the wardrobe): a scene waits for it (cft-cine play)
+  U.sheetOpen = () => stack.some(e => e.sheet);
+  // somebody is talking: a scene, a call, a question, a card between the chapters
+  U.talking = () => stack.some(e => e.talk) || !!(G.cine && G.cine.playing) || !!(G.W && G.W.cine && G.W.cine.still);
+  // the light of a new level and the like: right away, or once the talk that is on (or starts this very moment) is over
+  U.afterTalk = fn => { const go = () => { if (!shell.isConnected) return; if (words.hush()) setTimeout(go, 150); else fn(); }; setTimeout(go, 350); };
   U.cineMode = on => { if (on) shell.setAttribute('data-cine', ''); else shell.removeAttribute('data-cine'); };
 
   // ------------------------------------------------------------------ graphics (2026-12-24)
@@ -576,7 +676,7 @@ function create(G, root) {
     if (text == null) { el.hidden = true; hudEl.hidden = false; return; }
     el.hidden = false; hudEl.hidden = true;
     $('[data-loadtext]').textContent = text;
-    $('[data-tip]').textContent = '💡 ' + D.TIPS[Math.floor(Date.now() / 6000) % D.TIPS.length];
+    $('[data-tip]').textContent = '💡 ' + U.touchWords(D.TIPS[Math.floor(Date.now() / 6000) % D.TIPS.length]);
     $('[data-loadbtns]').innerHTML = error ? '<button class="cft-btn" type="button" onclick="location.reload()">Try again</button>' : '';
   };
   U.hurt = function () { const f = $('[data-hurt]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
@@ -667,7 +767,7 @@ function create(G, root) {
         sp = sp || speakerOf(line, o.who);
         if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; sp.id = o.name; }
         face.innerHTML = G.face(sp.id, sp.e || '💬'); nm.textContent = sp.name || '';
-        full = G.text(sp.text); tx.textContent = '';
+        full = U.touchWords(G.text(sp.text)); tx.textContent = '';
         let k = 0;
         clearInterval(typing);
         typing = setInterval(() => { k += 2; tx.textContent = full.slice(0, k); if (k >= full.length) { clearInterval(typing); typing = null; } }, 16);
@@ -862,9 +962,9 @@ function create(G, root) {
   ];
   const HELP_TOUCH = [
     ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
-    ['Fighting', [['The big yellow button', 'use what you chose (hold: keeps firing)'], ['⇄', 'choose a weapon, element or power'], ['💨', 'dodge a swing: they are wide open after it'], ['🕸️ held', 'at a wall: web, let go to fly on; at a fire: extinguisher'], ['🍵', 'heal']]],
+    ['Fighting', [['The big yellow button', 'use what you chose (hold: keeps firing)'], ['⇄', 'choose a weapon, element or power'], ['🤸', 'dodge a swing: they are wide open after it'], ['🕸️ held', 'at a wall: web, let go to fly on; at a fire: extinguisher'], ['🍵', 'heal']]],
     ['Driving', [['Stick all the way up', 'nitro'], ['⤒ held + steer', 'drift, let go for a burst']]],
-    ['Around town', [['The big button', 'talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo']]],
+    ['Around town', [['The Talk button', 'comes up when there is something to do: talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo']]],
   ];
   U.help = function () {
     const t = shell.classList.contains('touch');
@@ -883,7 +983,7 @@ function create(G, root) {
     if (keysCard) return keysCard;
     const t = shell.classList.contains('touch'), el = document.createElement('div');
     el.className = 'cft-keycard';
-    const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', '🖐️', 'attack'], ['talk', 'Big button', 'talk'], ['phone', '📱', 'phone']]
+    const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', 'Big button', 'attack'], ['talk', 'Talk button', 'talk'], ['phone', '📱', 'phone']]
       : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'Click', 'attack'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
     el.innerHTML = rows.map(r => '<div data-kk="' + r[0] + '"><kbd>' + r[1] + '</kbd> ' + r[2] + '</div>').join('') + (t ? '<small>All controls: 📱 🎮</small>' : '<small><kbd>H</kbd> all controls</small>');
     ($('.cft-hud') || shell).appendChild(el);
@@ -1301,9 +1401,9 @@ function create(G, root) {
         const goal = G.rt.goal;
         const q = $('[data-quest]'); let count = ''; const th = shell.classList.contains('touch');
         if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', (th ? 'Your map marker' : 'Your map marker · M to change it') + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
-        else if (id) { const sp = G.stepParts(id), one = th && s.m[id].items && G.camp && G.camp.coinGoal && G.camp.coinGoal(id); setText('qt', '[data-qtitle]', one ? sp[0] : G.getM(id).title);   /* phones hide the second line */ count = sp[1]; setText('qs', '[data-qstep]', sp[0]); q.classList.remove('idle'); }
-        else if (goal && !goal.card) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', th ? 'Tap the big button when you get there' : 'Press E when you get there'); q.classList.add('idle'); }
-        else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', gc.s); q.classList.add('idle'); }
+        else if (id) { const sp = G.stepParts(id); setText('qt', '[data-qtitle]', G.getM(id).title); count = sp[1]; setText('qs', '[data-qstep]', U.touchWords(sp[0])); q.classList.remove('idle'); }
+        else if (goal && !goal.card) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', th ? 'Tap the Talk button when you get there' : 'Press E when you get there'); q.classList.add('idle'); }
+        else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', U.touchWords(gc.s)); q.classList.add('idle'); }
         else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone ' + (th ? '📱' : '(Tab)') + ' for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps
         setText('qc', '[data-qcount]', count);
@@ -1515,7 +1615,7 @@ function create(G, root) {
   $('[data-ride]').addEventListener('click', () => G.toggleRide());
   // the big button = a left click; held it keeps firing (or charges the punch)
   const mainB = $('[data-bonk]'), smartB = $('[data-smartbtn]'), free = () => G.aim && G.state() === 'play' && !stack.length;
-  mainB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) G.aim.main(true); });
+  mainB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) { G.aim.main(true); if (thumbs()) $('[data-hbpick]').hidden = true; } });   // chosen: the picker is done
   mainB.addEventListener('click', e => { if (!e.detail && free()) G.attack(); });   // from the keyboard, a screen reader
   smartB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) midDown(); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) { mainB.addEventListener(ev, () => { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); }); smartB.addEventListener(ev, midUp); }
@@ -1617,6 +1717,7 @@ function create(G, root) {
     phoneOv.el.querySelector('[data-pmoney]').textContent = G.fmt$(s.money);
     phoneOv.el.querySelector('[data-home]').style.visibility = app ? 'visible' : 'hidden';
     body.innerHTML = app ? (VIEWS[app] ? VIEWS[app]() : '') : homeScreen();
+    thumbLines(body);
     body.scrollTop = 0;
     if (app === 'map') setTimeout(drawBigMap, 20);
   }

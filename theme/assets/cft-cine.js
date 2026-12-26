@@ -137,6 +137,7 @@ C.attach = function (G) {
   const Cn = { playing: false };
   const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let scene = null, alive = true;
+  if (G.rpg && G.rpg.onLevel && U.afterTalk) { const light = G.rpg.onLevel; G.rpg.onLevel = n => U.afterTalk(() => { if (alive) light(n); }); }   // the gold light of a new level washed out the scene that follows a mission
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const testing = () => !!window.CFT_TEST;
@@ -375,7 +376,7 @@ C.attach = function (G) {
         '<div class="cft-cine-bar top"><button type="button" class="cft-cine-skip" data-cskip aria-label="Skip the scene">Skip <kbd>Esc</kbd></button></div>' +
         '<div class="cft-cine-card" data-ccard hidden></div>' +
         '<div class="cft-cine-call" data-ccall hidden><div class="cft-cine-ring"><i></i><i></i><i></i><b data-ccface></b></div><div><small>📞 On the phone</small><strong data-ccname></strong></div></div>' +
-        '<div class="cft-cine-bar bot"><div class="cft-cine-sub" data-csub aria-live="polite"><b class="cft-cine-who" data-cwho></b><p data-ctext></p></div><span class="cft-cine-next" data-cnext aria-hidden="true">▶</span></div>' +
+        '<div class="cft-cine-bar bot"><div class="cft-cine-sub" data-csub hidden aria-live="polite"><b class="cft-cine-who" data-cwho></b><p data-ctext></p></div><span class="cft-cine-next" data-cnext aria-hidden="true">▶</span></div>' +
       '</div>', 'cft-cine-wrap');
     return ov;
   }
@@ -385,6 +386,9 @@ C.attach = function (G) {
   Cn.play = async function (o) {
     const lines = (o.raw || []).filter(Boolean);
     if (!lines.length && !o.chapter) return true;
+    // you are in a shop, on the phone, at the map: the scene waits until you close it (2026-12-26: buying the smartphone started Max's call
+    // behind the shop window). Only sheets you can always close yourself; a question or a fade that leads here is no sheet.
+    while (alive && U.sheetOpen && U.sheetOpen()) await sleep(120);
     while (scene && enabled()) { const old = scene; Cn.skip(); await old.ended; }   // one scene at a time: the old one wraps up first
     if (!enabled() || scene || !W || !alive) {
       // the old dialogue box (tests, "Cinematic scenes" off), still voiced when there is a clip
@@ -493,7 +497,7 @@ C.attach = function (G) {
         const ch = o.chapter, raw = C.chapterRaw(ch), clip = Cn.clip('narrator', raw, '');
         card.hidden = false;
         card.className = 'cft-cine-card chapter';
-        card.innerHTML = '<small>' + (ch.id === 10 ? 'Side stories' : ch.id > 10 ? 'A villain' : 'Chapter ' + C.NUM[ch.id]) + '</small><strong><span>' + esc(ch.e) + '</span> ' + esc(ch.n) + '</strong><p>' + esc(ch.blurb) + '</p>';
+        card.innerHTML = '<small>' + (ch.id === 10 ? 'Side stories' : ch.id > 13 ? 'The last chapter' : ch.id > 10 ? 'A villain' : 'Chapter ' + C.NUM[ch.id]) + '</small><strong><span>' + esc(ch.e) + '</span> ' + esc(ch.n) + '</strong><p>' + esc(ch.blurb) + '</p>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('boom');
         speaker = null; pose = null;
@@ -534,7 +538,7 @@ C.attach = function (G) {
         if (fig) addFig(fig);
         speaker = { id: sp.id, fig };
         const clip = sp.id && sp.id !== 'everyone' ? Cn.clip(sp.id, raw, o.vplace) : null;
-        const text = G.text(sp.text, o.ctx);
+        const text = U.touchWords(G.text(sp.text, o.ctx));   // the clip above is found by the written line, this is only what you read
         const dur = clip && voiceOn() ? clip.dur : Math.max(2.2, text.length * 0.058);
         // the shot
         const callOff = () => { sc.callOn = false; call.hidden = true; call.classList.remove('in'); };

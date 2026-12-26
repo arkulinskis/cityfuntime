@@ -665,8 +665,8 @@ function attach(G, api) {
         const d = dist(r, p), q = Math.abs(p.y - r.obj.position.y) < 2.4; r.cd -= dt; r.stun = Math.max(0, (r.stun || 0) - dt);
         r.obj.rotation.y = Math.atan2(r.x - p.x, r.z - p.z); let sp = 0;
         if (d > 70) { starNear(r, 6, 11); return; }
-        if (r.wind > 0) { r.wind -= dt; if (r.wind <= 0) { r.cd = rnd(1.2, 2); W.burst(r.x, r.obj.position.y + 1.2, r.z, '✨', 6, { spread: 2, up: 2 }); if (d < 2.6 && q) { F.hurt(F.maxHp() * 0.05 + 1); } else word('MISSED ME!', 'mint'); } }
-        else if (r.stun <= 0) { if (d > 1.9) { sp = 3.6; const e = { x: r.x + (p.x - r.x) / d * sp * dt, z: r.z + (p.z - r.z) / d * sp * dt }; W.collide(e, 0.4); r.x = e.x; r.z = e.z; } else if (r.cd <= 0) { r.wind = 0.7; W.pop(r.x, r.obj.position.y + 2.6, r.z, 'HIYAAA...', '#ffc21f', 0.9); } }
+        if (r.wind > 0) { r.wind -= dt; if (r.wind <= 0) { r.cd = rnd(1.2, 2); W.burst(r.x, r.obj.position.y + 1.2, r.z, '✨', 6, { spread: 2, up: 2 }); if (d < 2.6 && q) { F.hurt(F.maxHp() * 0.05 + 1); } else if (F.moved(r.from)) word('MISSED ME!', 'mint'); } }
+        else if (r.stun <= 0) { if (d > 1.9) { sp = 3.6; const e = { x: r.x + (p.x - r.x) / d * sp * dt, z: r.z + (p.z - r.z) / d * sp * dt }; W.collide(e, 0.4); r.x = e.x; r.z = e.z; } else if (r.cd <= 0) { r.wind = 0.7; r.from = F.here(); W.pop(r.x, r.obj.position.y + 2.6, r.z, 'HIYAAA...', '#ffc21f', 0.9); } }
         r.obj.position.set(r.x, W.standAt(r.x, r.z), r.z); W.animate(r.obj, sp, dt, r.wind > 0 ? 'cheer' : null);
         if (ms.k >= step.n) { r.plate.userData.plate.dispose(); r.obj.remove(r.plate); S.figs.star = { who: 'star', obj: r.obj, x: r.x, z: r.z, t: 0 }; r.obj = null; return true; }
       },

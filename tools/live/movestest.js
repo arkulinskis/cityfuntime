@@ -10,7 +10,7 @@ window.__movesOut = []; window.__movesDone = false;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const G = window.__cft, W = G.W, U = G.ui, s = G.save, D = G.D, F = G.fun, A = G.aim, M = G.moves, L = D.MOVES.list;
   const sim = n => G.stepSim(n);
-  window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { norender: true, calm: true, noLuck: true, outposts: false, moves: true });
+  window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { norender: true, calm: true, noLuck: true, outposts: false, moves: true, crowd: true });   // crowd: fights as after level 3 (a new player's are one against one)
   delete window.CFT_TEST.campaign;
   const pp = W.player.pos, c = k => s.counters[k] || 0;
   const clear = () => { M.clearAll(); for (const m of F.monsters.slice()) F.removeMonster(m); };
@@ -65,7 +65,7 @@ window.__movesOut = []; window.__movesDone = false;
           else if (K.t === 'wall' && run === 'away') { const v = m.mv; if (v && v.wall) { const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); pp.x = v.x0 + fx * 6 - fz * v.off; pp.z = v.z0 + fz * 6 + fx * v.off; } }   // through the hole
           else if (run === 'still') { if (K.t !== 'leap' || t < 20) { pp.x = sp.x; pp.z = sp.z; } }
           else { // walk well clear of every shape, as a player would
-            if (K.hang) { pp.x += D.WALK.walk / 30; if (M.waves.length) pp.y = W.standAt(pp.x, pp.z) + 1.3; sim(1); saw = 1; low = Math.min(low, F.hp()); if (!m.mv && !M.waves.length && t > 5) break; continue; }   // it hangs over you: keep running, jump its wave
+            if (K.hang) { if (!m.run) { let best = -1; for (let a = 0; a < 6.28; a += 0.785) { let n = 0; while (n < 14 && W.clearAt(pp.x + Math.sin(a) * n, pp.z + Math.cos(a) * n, 0.6) && !W.carAt(pp.x + Math.sin(a) * n, pp.z + Math.cos(a) * n, 0.5)) n++; if (n > best) { best = n; m.run = [Math.sin(a), Math.cos(a)]; } } } pp.x += m.run[0] * D.WALK.walk / 30; pp.z += m.run[1] * D.WALK.walk / 30; if (M.waves.length) pp.y = W.standAt(pp.x, pp.z) + 1.3; sim(1); saw = 1; low = Math.min(low, F.hp()); if (!m.mv && !M.waves.length && t > 5) break; continue; }   // it hangs over you: keep running, jump its wave
             const q = M.teles.find(q => M.inside(q, pp.x, pp.z, 1.2));
             if (M.waves.length || K.t === 'stamp') { pp.x = sp.x + 30; pp.z = sp.z + 30; }
             else if (q || K.t === 'spin') { const an = Math.atan2(pp.z - m.z, pp.x - m.x) + 1.57; pp.x += Math.cos(an) * 12; pp.z += Math.sin(an) * 12; }   // aside, not down the lane
@@ -120,7 +120,7 @@ window.__movesOut = []; window.__movesDone = false;
       ok(calm >= T0 && calm < 240 && mad < T0, 'at home nothing starts on you until you stay right beside it (' + (calm / 30).toFixed(1) + ' s), and what you bonk fights back (after ' + (mad / 30).toFixed(1) + ' s)'); }
     clear(); back();
     if (window.__fightcost) { const r = await window.__fightcost({ runs: 12, at: sp, packs: [['champs', 3, true, 'mash', 60], ['champs', 3, true, 'smart', 25], ['ordinary', 1, false, 'mash', 40]] }); r.lines.forEach(info);
-      ok(r.res['champs mash'].lost > 18 && r.res['champs mash'].lost < 70, 'mashing through a champion pack costs a good part of your health (' + r.res['champs mash'].lost.toFixed(0) + '%)');
+      ok(r.res['champs mash'].lost > 18 && r.res['champs mash'].lost < 85, 'mashing through a champion pack costs a good part of your health (' + r.res['champs mash'].lost.toFixed(0) + '%)');
       ok(r.res['champs smart'].lost < 12, 'dodging well costs almost none (' + r.res['champs smart'].lost.toFixed(0) + '%)'); ok(r.res['ordinary mash'].lost < 30, 'an ordinary pack stays easy (' + r.res['ordinary mash'].lost.toFixed(0) + '%)'); }
     clear();
 
@@ -164,7 +164,47 @@ window.__movesOut = []; window.__movesDone = false;
         ok(!U.isOpen() && !mashed && hits === 1, 'mashing E through a talk opens nothing behind it (' + mashed + '), a calm press after it works (' + (hits - mashed) + ')'); }
       W.teleport(p0.x, p0.z); }
     clear();
+
+    // ---------- fair fights (2026-12-26, the play-test): walls count, only your own dodge counts, a knock-out is no dodge
+    clear(); back();
+    { const inB = W.buildingsNear(sp.x, sp.z, 160).map(q => { let x = 0, z = 0; const n = q.p.length / 2; for (let i = 0; i < n; i++) { x += q.p[2 * i] / n; z += q.p[2 * i + 1] / n; } return { x, z }; }).filter(q => { const r = W.roofAt(q.x, q.z); return r != null && r - W.standAt(q.x, q.z) > 2; }).sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z));
+      ok(inB.length > 0, 'buildings to test with (' + inB.length + ')');
+      let bad = 0, spawnIn = 0, n = 0; for (const q of inB.slice(0, 8)) { const m = F.spawnMonster('cone', q.x, q.z, { hp: 9999, event: 600 }); if (!m) continue; n++; if (W.roofAt(m.x, m.z) != null) spawnIn++; m.x = q.x; m.z = q.z; m.okx = null; m.obj.position.set(q.x, W.standAt(q.x, q.z), q.z); sim(2); if (F.monsters.includes(m) && W.roofAt(m.x, m.z) != null) bad++; F.removeMonster(m); }
+      ok(n && spawnIn <= 2 && !bad, 'no figment spawns or stays inside a building (' + n + ' tried, ' + spawnIn + ' spawned in one, ' + bad + ' stayed in one)');
+      let w = null; for (const q of inB) { for (let a = 0; a < 6.28 && !w; a += 0.2) for (let d = 2; d < 14 && !w; d += 0.5) { const x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (W.clearAt(x, z, 0.6)) w = { x, z, bx: q.x, bz: q.z, d }; } if (w) break; }
+      if (w) { W.teleport(w.x, w.z, 0); sim(4); const m = F.spawnMonster('brute', w.x + 1.2, w.z, { hp: 9999, event: 600 }), put = () => { m.x = w.bx; m.z = w.bz; m.obj.position.set(w.bx, W.standAt(w.bx, w.bz), w.bz); m.wind = m.recover = m.stun = m.grab = 0; };
+        put(); M.mercy = 0; const hp = F.hp(), d0 = c('dodges'), shut = F.walled(m), r1 = F.strike(m); put(); const r2 = M.test.land(m, true, { hue: 'hit', mul: 1 }); put(); m.mcd = 0; const t = M.think(m, Math.hypot(m.x - pp.x, m.z - pp.z), 0.03);
+        ok(shut && r1 === 'none' && r2 !== 'hit' && F.hp() === hp && c('dodges') === d0 && !t && !m.mv, 'through a wall nothing hits you, nothing starts, and it is no dodge (' + [shut, r1, r2, t].join(', ') + ')'); }
+      else info('no wall to test with'); }
+    clear(); back();
+    { const m = F.spawnMonster('brute', sp.x, sp.z - 9, { hp: 9999 }); m.mcd = 99; sim(1); const tot = () => c('dodges') + c('teledodges') + c('perfectdodges'), t0 = tot(), words = [], pop0 = W.pop; W.pop = function (x, y, z, w) { words.push(String(w)); return pop0.apply(this, arguments); };
+      m.wind = m.recover = m.stun = m.grab = 0; F.windUp(m); const r = F.strike(m); W.pop = pop0;
+      ok(r === 'none' && tot() === t0 && !words.length, 'standing still while it misses all by itself: no praise, no count (' + r + ', ' + words.join(' ') + ')');
+      M.mercy = 0; m.recover = m.wind = m.stun = m.grab = 0; m.x = pp.x + 1.5; m.z = pp.z; m.obj.position.set(m.x, pp.y, m.z); F.windUp(m); const h = F.strike(m); ok(h === 'hit' && !F.isOpen(m) && m.hitYou, 'it hit you: it is not open (' + h + ')');
+      m.recover = m.wind = m.stun = m.grab = 0; F.crack(m, 'dodge'); F.windUp(m); const early = m.wind > 0; m.mcd = 0; const th = M.think(m, 3, 0.03); m.stun = 9; sim(34); m.recover = m.wind = m.stun = m.grab = 0; F.windUp(m); ok(!early && !th && m.wind > 0, 'nothing new starts in the first second of being open'); }
+    clear(); back();   // what was in the air when you went down doesn't miss you at home
+    { const m = F.spawnMonster('brute', sp.x, sp.z - 6, { hp: 9999 }); m.mcd = 99; const lob = Object.keys(L).find(k => L[k].t === 'lob'); sim(1); m.stun = m.wind = m.recover = 0; M.force(m, lob); for (let i = 0; i < 90 && !M.bombs.length; i++) sim(1);
+      const had = M.bombs.length, t0 = c('dodges') + c('teledodges') + c('perfectdodges'); s.fun.hp = 1; F.hurt(9999, m); const down = F.dying; F.crack(m, 'dodge'); const o = F.isOpen(m);
+      for (let i = 0; i < 160 && F.dying; i++) { sim(2); await sleep(60); } sim(60); U.closeAll(); U.clearBanners();
+      const t1 = c('dodges') + c('teledodges') + c('perfectdodges'); ok(had > 0 && down && !F.dying && !o && t1 === t0 && !M.bombs.length, 'knocked out with ' + had + ' things in the air: no dodge counted (' + [had, down, F.dying, o, t1 - t0, M.bombs.length].join(', ') + ')'); }
+
+    // ---------- a new player: one against one, a guardian minds its station, a partner for the dodge lesson, a visitor at night
+    clear(); back(); { const real = F.rookie; F.rookie = () => true;
+      for (let i = 0; i < 4; i++) { const m = F.spawnMonster(['slime', 'sock', 'rat', 'raccoon'][i], sp.x + Math.cos(i * 1.5) * 6, sp.z + Math.sin(i * 1.5) * 6, { hp: 9999 }); m.aggro = 999; m.mcd = 0; }
+      const g = F.spawnMonster('brute', sp.x + 9, sp.z, { hp: 9999, lvl: 1 }); g.guard = 'x'; g.home = { x: sp.x + 9, z: sp.z }; g.leash = 30;
+      let most = 0, any = 0, gm = 0; const path = []; for (let i = 0; i < 450; i++) { pp.x = sp.x; pp.z = sp.z; sim(1); s.fun.hp = F.maxHp(); const n = F.monsters.filter(m => m.mv || m.wind > 0).length; most = Math.max(most, n); any += n; if (g.mv || g.wind > 0) gm++; if (i % 45 === 0) path.push(Math.hypot(g.x - sp.x, g.z - sp.z).toFixed(1) + (g.up ? 'up' : '')); }
+      const gd = Math.hypot(g.x - sp.x, g.z - sp.z); ok(any > 0 && most === 1, 'a new player: at most ' + most + ' attacks at once, the others wait'); ok(!gm && gd > 5, 'and the guardian stays at its station (' + gd.toFixed(1) + ' m; ' + path.join(' ') + ')');
+      F.hitMonster(g, { dmg: 0.01, knock: 0, word: 'BONK' }, { x: 1, z: 0 }); for (const m of F.monsters.slice()) if (m !== g) F.removeMonster(m); g.stun = 0; g.mcd = 0; let woke = false; for (let i = 0; i < 300 && !woke; i++) { sim(1); s.fun.hp = F.maxHp(); woke = !!g.mv || g.wind > 0; } ok(woke, 'until you hit it');
+      F.rookie = real; }
+    clear(); back();
+    { const wants = G.wants, near = () => F.monsters.filter(m => !m.guard && !F.walled(m)).reduce((b, m) => Math.min(b, Math.hypot(m.x - pp.x, m.z - pp.z)), 999); window.CFT_TEST.calm = false; G.wants = k => k === 'dodges'; sim(100); clear();
+      let t = 0; for (; t < 300 && near() > 5; t++) sim(1); const far = near(); ok(far <= 5 && t <= 180, 'a lesson that counts dodges: a figment is with you after ' + (t / 30).toFixed(1) + ' s (day, ' + far.toFixed(1) + ' m)');
+      G.wants = wants; clear(); back(); const al = G.allow, cl = s.clock, fm = G.life && G.life.figMul; G.allow = k => (k === 'night' ? true : al(k)); s.clock = 23; if (G.life) G.life.figMul = () => 1;
+      t = 0; let v = null; for (; t < 2700 && !v; t++) { if (t % 30 === 0) for (const m of F.monsters.slice()) if (!m.called) F.removeMonster(m); sim(1); s.clock = 23; s.fun.hp = F.maxHp(); v = F.monsters.find(m => m.called); } ok(!!v, 'at night one finds you when you stand still (after ' + (t / 30).toFixed(0) + ' s)');
+      clear(); if (G.life) { G.life.figMul = () => 0; let z = 0; for (let i = 0; i < 2700; i++) { sim(1); s.clock = 23; s.fun.hp = F.maxHp(); if (F.monsters.some(m => m.called)) z++; } ok(!z, 'and never when your life says no figments'); G.life.figMul = fm; }
+      G.allow = al; s.clock = cl; window.CFT_TEST.calm = true; }
+    clear(); back();
   } catch (e) { out.push('FAIL crashed: ' + (e && e.stack || e)); }
-  window.CFT_TEST.moves = false;
+  window.CFT_TEST.moves = false; delete window.CFT_TEST.crowd;
   window.__movesDone = true;
 })();

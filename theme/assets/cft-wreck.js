@@ -257,7 +257,7 @@ function attach(G, api) {
     }
     W.burst(b.cx, y0 + h * 0.5, b.cz, pick(TX.PUFF[style]), 12, { spread: Math.max(rec.ob.w, rec.ob.d) * 0.6, up: 8, size: 1.1 });
     if (style === 'stage' || style === 'jack') guy(rec, style);
-    if (style === 'stage' && near < Math.max(rec.ob.w, rec.ob.d) / 2 + h && near > 2) setTimeout(() => { if (alive && !F.dying) { word('MISSED YOU!', 'mint', 'The window went right over you'); if (G.chaos) G.chaos.add('dodge'); } }, 900);
+    if (style === 'stage' && near < Math.max(rec.ob.w, rec.ob.d) / 2 + h && near > 2) setTimeout(() => { if (alive && !F.dying) { word('LUCKY!', 'mint', 'The window went right over you'); } }, 900);
   }
 
   // ------------------------------------------------------------------ the acts (before it breaks)

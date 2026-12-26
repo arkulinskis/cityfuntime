@@ -172,7 +172,7 @@ window.__colOut = []; window.__colDone = false;
     D.applyBalance({});
 
     // ---------- the reach arc floats above the road
-    sim(3);
+    { const q = G.fun.spawnMonster('slime', W.player.pos.x + 2, W.player.pos.z, { hp: 9999 }); sim(3); if (q) setTimeout(() => G.fun.removeMonster(q), 0); }   // it shows when somebody is near
     ok(W.reachShown() && W.reachHeight() >= 0.28, 'the reach arc floats ' + W.reachHeight().toFixed(2) + ' m above your feet (above road paint and kerbs)');
   } catch (e) {
     ok(false, 'colortest crashed: ' + (e && e.stack || e));

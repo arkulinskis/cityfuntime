@@ -49,7 +49,7 @@ sequenceDiagram
     F->>H: event('kill', {m}) -> words, swagger
   end
   M->>F: in reach -> windUp(m) (❗ + shrinking ring)
-  F->>F: teleTick: ring gold when a dodge would be perfect
+  F->>F: teleTick: ring white when a dodge would be perfect
   M->>F: wind <= 0 -> strike(m)
   alt out of reach / jumped
     F->>F: crack(m): open for 3.5 s (perfect: the pack, 5 s)
@@ -181,13 +181,24 @@ In `updateMonsters` (~L433-483), per figment each frame:
 for champions `x max(0.75, 1 - (m.lvl - L) x 0.04)` (higher-level figments wind up faster). Adds a red ❗ label (`m.tele`)
 and a red ground ring (`m.ring`).
 
-`teleTick(m)`: the ring shrinks from 2.1x to 1.0x of `m.r + CB.reach`; it turns **gold** when a dodge now would be perfect.
+`teleTick(m)`: the ring shrinks from 2.1x to 1.0x of `m.r + CB.reach`; it flashes **white** when a dodge now would be perfect (gold is kept for "open: hit it").
 
 **Tough, then open (2026-12-26, there is no block, parry or shield any more).** A figment on its guard takes only
 `F.toughOf()` of a hit (0.8 at level 1, 0.45 from level 5). Dodge its strike and `F.crack(m, how)` opens it: hits do
 `CB.open` (x 2) for `openSecs` (3.5 s); a perfect dodge opens every figment within `openPack` metres for 5 s and the first
 hit counts x `CB.counter`. `F.isOpen(m)` tells which. MEGA figments go soft after a dodge too (cft-camp `K.crackMega`): any
 weapon hurts them then, things that fly a bit more.
+
+**Fair fights (2026-12-26).** All in cft-fun unless said otherwise:
+- *Walls:* `spawnMonster` never puts a figment inside a building, `keepOut` brings one that got in back out, `nookTick` empties
+  sealed yards, and nothing starts or hits through a standing wall (`windUp`, `strike`, cft-moves `M.think` / `land`).
+- *Only your own dodge counts:* `F.here()` marks where you stood when an attack began, `F.moved(mark)` says whether you rolled,
+  jumped or walked `CB.moved` since. Use it before any "MISSED ME!" (cft-camp, cft-story and cft-wacky do). A lucky miss opens
+  the figment but counts for nothing. `F.awake()` is false while you are knocked out and for a second after.
+- *First fights:* `F.rookie()` (up to `soloLvl` and `soloDone` missions): one attacker at a time, the others wait further out.
+- *Open:* `openLook` / `openTick` / `shutLook` draw it; `F.justOpen(m)`: it starts nothing new for `openCalm` seconds.
+- *Somebody comes:* `comeTick` / `bring` / `comeSpot` bring a figment for a step that needs one, and a night visitor every
+  `visit` seconds (never when `G.life.figMul` is 0 or near your home).
 
 `strike(m)` returns `'none' | 'dodge' | 'lucky' | 'hit'`:
 

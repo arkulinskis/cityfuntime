@@ -50,7 +50,7 @@ window.__magnetOut = []; window.__magnetDone = false;
     U.closeAll(); G.rt.busy = false; for (let i = 0; i < 8; i++) { const q = add(7, i); for (let j = 0; j < 200 && !q.dead; j++) sim(1); }
     ok(await drain(() => ms.s === 'done'), 'eight things pulled in: done'); U.closeAll(); G.rt.busy = false;
     // ---------- the weapon ladder
-    const W0 = D.ARSENAL.map(a => a[0]); for (const id of W0) delete s.owned[id]; s.money = 1e6;
+    const W0 = D.ARSENAL.map(a => a[0]).filter(id => !D.ITEMS[id].gift); for (const id of W0) delete s.owned[id]; s.money = 1e6;
     const open = () => W0.filter(id => !G.canBuy(id)); level(1); const a1 = open(); level(30); const a30 = open(); level(75); const a75 = open();
     ok(a1.length === 6 && a30.length > a1.length && a75.length === W0.length, 'for sale at level 1 / 30 / 75: ' + [a1.length, a30.length, a75.length].join(' / '));
     level(4); ok(!G.buy('w_gnome') && !s.owned.w_gnome, 'level 4 with a million dollars: still no Gnome bazooka');

@@ -17,7 +17,9 @@
    Dodge first (2026-12-26, the user: "make monster defence high before so they are harder to kill, then if i dodged
    successfully they become vulnerable"; the shield is gone: "it is hard to use"): a figment is on its guard (D.COMBAT.tough of
    every hit gets through) until its attack misses you; then it is WIDE OPEN (F.crack: m.open, x D.COMBAT.open, any weapon) for
-   a few seconds, with a gold glow under it. Hits during a monster's recovery are OPENINGS (x1.35). Quick hits build a combo. F swings also smash street
+   a few seconds: it glows gold and says so (openLook). Hits during a monster's recovery are OPENINGS (x1.35), unless it just hit you.
+   Fair fights (2026-12-26): no figment in or through a standing building (keepOut, nookTick, walled); only a dodge you made counts
+   (F.moved, F.awake); up to level 3 one against one (F.rookie); a lesson's partner and a night visitor come to you (comeTick). Quick hits build a combo. F swings also smash street
    furniture and parked cars (W.hitProp); driving into a monster knocks it flat. Hype events go to G.hero. */
 (function () {
 'use strict';
@@ -55,13 +57,56 @@ function attach(G, api) {
   const onInput = () => { inputT = G.rt.t; };
   F.handsOff = () => G.rt.t - inputT;   // seconds since the last key, click or stick
   for (const ev of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.addEventListener(ev, onInput, { capture: true, passive: true });
-  function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold || (G.aim && G.aim.on())) onInput(); }
+  function inputTick() { const i = W.input; if (i.f || i.b || i.l || i.r || i.jx || i.jy || i.hold) goT = G.rt.t; if (goT === G.rt.t || (G.aim && G.aim.on())) onInput(); }
+  let goT = -99;   // the last moment you pushed a direction (or held Space)
   // a figment that towers over you is close: the camera steps back (cft-world updateCamera, D.TUNE.camera.tall*); seconds left
   function tallTick() { const C = D.TUNE.camera, p = P(); for (const m of F.monsters) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < C.tallR && (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) >= C.tall) { W.tallNear = G.rt.t + C.tallSecs; break; } W.tallOn = W.tallNear > G.rt.t; }
   F.combo = 0; F.counter = 0;
   let lastHitT = -99;
   let alive = true, cool = 0, slow = 0, propT = 0, eventT = 45 + Math.random() * 25, shopT = 0, rivalCool = 0, weaponOn, weaponHeld, lastHurt = -99, foeT = 0, guardT = 0;
   F.guards = new Map();
+
+  // ------------------------------------------------------------------ fair fights (2026-12-26, play-test round): walls, waking up, dodges you earned
+  const or = (v, d) => (v == null ? d : v);   // a number from D.TUNE, or what it is when nobody set it there
+  // knocked out, and for a second after you come to: nothing counts as a dodge
+  F.awake = () => alive && !F.dying && (wokeT < 0 || G.rt.t > wokeT + 1);
+  // A standing wall between two spots (ay, by = the feet there)? Ruins don't count, nor a shed you can look over, nor a corner you brush.
+  function walled(ax, ay, az, bx, by, bz) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / (L < 14 ? 0.4 : 0.8)); if (L < 0.5) return false;
+    for (let i = 0, hit = 0; i <= n; i++) {
+      const t = i / n, rf = W.roofAt(ax + (bx - ax) * t, az + (bz - az) * t);
+      if (rf == null || rf < ay + (by - ay) * t + 0.9) hit = 0; else if (++hit >= 2) return true;
+    }
+    return false;
+  }
+  F.walled = a => { const p = P(); return walled(a.x, a.y == null ? W.standAt(a.x, a.z) : a.y, a.z, p.x, p.y, p.z); };   // from a ({x, z, y?}) to you
+  // Free ground near (x, z) that you can walk to from a street; the pavement itself when there is none; null = no street about
+  function freeNear(x, z, r) {
+    const w = W.nearestWalk(x, z, 45); if (!w) return null;
+    const wy = W.standAt(w.x, w.z);
+    for (let d = 1; d <= 9; d += 1.3) for (let a = 0; a < 6.28; a += 0.63) {
+      const cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
+      if (W.clearAt(cx, cz, r) && !walled(w.x, wy, w.z, cx, W.standAt(cx, cz), cz)) return { x: cx, z: cz };
+    }
+    return (W.offLane && W.offLane(w.x, w.z)) || { x: w.x, z: w.z };
+  }
+  // Did you get out of the way yourself? a = where you stood when it began (F.here()). A dodge or a jump always counts; else your own
+  // steps since then, and not after a hit threw you about. (Test suites move you without keys, unless they say idle.)
+  F.here = () => { const p = P(); return { x: p.x, z: p.z, t: G.rt.t }; };
+  F.moved = function (a) {
+    const p = P(), t = G.rt.t;
+    if (W.dodging && W.dodging()) return true;
+    if (!a || lastHurt >= a.t) return false;
+    if (!(window.CFT_TEST && !window.CFT_TEST.idle) && t - goT > Math.max(1, t - a.t)) return false;
+    return Math.hypot(p.x - a.x, p.z - a.z) >= or(CB.moved, 0.6) || p.y - W.standAt(p.x, p.z) > 0.6;
+  };
+  // the first fights are one against one (the others wait their turn, cft-moves): up to this level and this many missions
+  let rookT = -9, rook = false;
+  F.rookie = function () {
+    if (window.CFT_TEST && window.CFT_TEST.crowd) return false;
+    if (Math.abs(G.rt.t - rookT) > 1) { rookT = G.rt.t; const m = save().m || {}; let n = 0; for (const k in m) if (m[k] && m[k].s === 'done') n++; rook = G.level() <= or(TM.soloLvl, 3) && n <= or(TM.soloDone, 5); }
+    return rook;
+  };
 
   function fun() {
     const s = save();
@@ -136,9 +181,9 @@ function attach(G, api) {
     const it = D.ITEMS[save().equip.weapon];
     W.setWeapon(!onFoot() ? null : ov ? ov : lw ? lw.mesh : it && it.weapon ? it.weapon.mesh : null);
     if (ov) return;   // a shooter in the hand is not a change of your close weapon
-    // a new weapon in hand shows how far it reaches: a gold ring on the ground (2026-11-19)
+    // a new weapon in hand shows how far it reaches: a faint white ring on the ground (gold means "open: hit now")
     const wk = id.replace(':ride', ''), changed = weaponHeld !== undefined && wk !== weaponHeld; weaponHeld = wk;
-    if (changed && onFoot() && W.showReach) { const w = weapon(); W.showReach(F.trueReach(w)); if (!w.ranged) W.pop(P().x, P().y + 2.3, P().z, 'REACH ' + F.trueReach(w).toFixed(1) + ' m', '#ffc21f', 0.7); }
+    if (changed && onFoot() && W.showReach) { const w = weapon(); W.showReach(F.trueReach(w)); if (!w.ranged) W.pop(P().x, P().y + 2.3, P().z, 'REACH ' + F.trueReach(w).toFixed(1) + ' m', '#ffffff', 0.7); }
   }
   // ---- wide open: its attack missed you, so for a few seconds every hit counts double and more
   const OPEN_M = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
@@ -149,23 +194,51 @@ function attach(G, api) {
   F.crack = function (m, how) {
     if (!m || m.dead || m.prop) return;
     if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
-    if (!F.monsters.includes(m)) return;
+    if (!F.monsters.includes(m) || !F.awake()) return;
     const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
     m.open = Math.max(m.open || 0, G.rt.t + secs);
-    if (!m.openRing) { m.openRing = new THREE.Mesh(OPEN_G, OPEN_M); m.openRing.renderOrder = 4; m.openRing.frustumCulled = false; W.scene.add(m.openRing); }
+    if (!m.openFx) openLook(m);
     if (was) return;
-    m.tonk = 0;
+    m.openAt = G.rt.t; m.tonk = 0; m.hitYou = false;
     api.bump('opened');
-    W.pop(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.2, m.z, pick(['WIDE OPEN!', 'NOW! HIT IT!', 'IT TRIPPED!', 'GUARD DOWN!']), '#ffd23f', 1.05);
     if (G.sfx.tick) G.sfx.tick();
-    if (!fun().openTip) { fun().openTip = 1; U.tip('💫 You dodged it, and now it is wide open (the gold ring): hit it with anything you have.', () => { delete fun().openTip; }); }
+    if (!fun().openTip) { fun().openTip = 1; U.tip('💫 You dodged it, and now it is wide open: while it glows gold, hit it with anything you have.', () => { delete fun().openTip; }); }
   };
+  // it doesn't start another attack in the first moment of being open (cft-moves asks too)
+  F.justOpen = m => F.isOpen(m) && G.rt.t - (m.openAt || 0) < or(CB.openCalm, 1);
+  // What "open" looks like (2026-12-26, "I can't tell the two gold rings apart"): the ring under it, a soft gold glow round it, its
+  // own body pulsing gold and WIDE OPEN! over its head. All of it goes the moment it closes.
+  const OPEN_COL = new THREE.Color(0xffb81f);
+  const OPEN_HALO = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,214,96,.9)'); g.addColorStop(0.5, 'rgba(255,184,31,.4)'); g.addColorStop(1, 'rgba(255,170,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  })();
+  function openLook(m) {
+    const ring = new THREE.Mesh(OPEN_G, OPEN_M), halo = new THREE.Sprite(OPEN_HALO), word = W.label('WIDE OPEN!', { bg: 'rgba(31,26,61,.0)', fg: '#ffd23f', stroke: '#1f1a3d', size: 64, height: 0.7, depthTest: false, sign: true });
+    ring.renderOrder = halo.renderOrder = 4; ring.frustumCulled = false;
+    m.openFx = { ring, halo, word }; W.scene.add(ring, halo, word);
+    if (W.hitFlash) W.hitFlash(m.obj, 0.001);   // its own copies of its materials, so only this one glows
+  }
+  function shutLook(m) {
+    const q = m.openFx; if (!q) return;
+    m.openFx = null; W.scene.remove(q.ring, q.halo, q.word); q.word.material.dispose();
+    for (const mt of m.obj.userData.flashMats || []) { mt.emissive.copy(mt.userData.e0); mt.emissiveIntensity = mt.userData.ei0; }
+  }
   function openTick() {
+    const beat = 0.5 + 0.5 * Math.sin(G.rt.t * 8);
+    OPEN_HALO.opacity = 0.45 + 0.3 * beat;
     for (const m of F.monsters) {
-      if (!m.openRing) continue;
-      if (!F.isOpen(m)) { W.scene.remove(m.openRing); m.openRing = null; continue; }
-      const left = m.open - G.rt.t, r = (m.r + 0.55) * (1 + 0.06 * Math.sin(G.rt.t * 11)) * Math.min(1, 0.4 + left * 0.6);
-      m.openRing.position.set(m.x, W.standAt(m.x, m.z) + 0.12, m.z); m.openRing.scale.set(r, 1, r); m.openRing.visible = !m.hidden;
+      const q = m.openFx; if (!q) continue;
+      if (!F.isOpen(m)) { shutLook(m); continue; }
+      const u = m.obj.userData, h = (u.h || 1.4) * (u.size || 1), left = m.open - G.rt.t, r = (m.r + 0.55) * (1 + 0.06 * Math.sin(G.rt.t * 11)) * Math.min(1, 0.4 + left * 0.6), hs = Math.max(h, m.r * 2) * (1.7 + 0.15 * beat), ws = 0.7 * (1 + 0.08 * beat);
+      q.ring.position.set(m.x, W.standAt(m.x, m.z) + 0.12, m.z); q.ring.scale.set(r, 1, r);
+      q.halo.position.set(m.x, m.obj.position.y + h * 0.5, m.z); q.halo.scale.set(hs, hs, 1);
+      q.word.position.set(m.x, m.obj.position.y + h + 1.45, m.z); q.word.scale.set(ws * q.word.material.map.userData.aspect, ws, 1);
+      q.ring.visible = q.halo.visible = q.word.visible = !m.hidden;
+      if (!(u.flash > 0.15)) for (const mt of u.flashMats || []) { mt.emissive.copy(mt.userData.e0).lerp(OPEN_COL, 0.3 + 0.3 * beat); mt.emissiveIntensity = mt.userData.ei0 + 0.25 + 0.35 * beat; }
     }
   }
   // The real reach (2026-11-21, the user: "a visual indication how far the melee attack reaches... I don't think the end of the
@@ -178,13 +251,14 @@ function attach(G, api) {
   F.reachInfo = function () {
     const w = weapon(), p = P(), f = facing();
     const arc = w.arc || (w.ranged === 'cone' ? 66 : 160), arcDot = Math.cos(arc / 2 * Math.PI / 180);
-    let hot = false;
+    let hot = false, near = !!G.camp && (G.camp.megas || []).some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < w.reach * 2 + (m.r || 3));   // near: it only shows with something to hit about
     for (const m of F.monsters) {
       if (m.dead || m.obj.position.y - p.y > 2.6) continue;
       const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
+      if (d <= w.reach * 2 + REACH_BODY + m.r) near = true;
       if (d <= w.reach + m.r && (d < 0.8 || (dx * f.x + dz * f.z) / d >= arcDot)) { hot = true; break; }
     }
-    return { r: w.reach + REACH_BODY, arc: Math.min(360, arc), hot, ranged: !!w.ranged && w.ranged !== 'cone' };
+    return { r: w.reach + REACH_BODY, arc: Math.min(360, arc), hot, near, ranged: !!w.ranged && w.ranged !== 'cone' };
   };
   // Fire a shooter that isn't in your hand (cft-aim: the distance group): the same rules as shooting from the hand in F.attack.
   F.shoot = function (w0) {
@@ -242,7 +316,7 @@ function attach(G, api) {
   F.atImpact = fn => atImpact(fn);
   // what the old shields and guarding weapons give now: a longer moment in which a dodge counts as perfect (seconds)
   F.dodgeBonus = () => clamp(((G.rpg ? G.rpg.bonus('block') : 0) + (weapon().block || 0)) * 0.6, 0, 0.3);
-  F.goldAt = () => (G.wild ? G.wild.dodgeWindow() : D.TUNE.wild.dodgeWindow);   // the ring turns gold this long before the strike: dodge now
+  F.goldAt = () => (G.wild ? G.wild.dodgeWindow() : D.TUNE.wild.dodgeWindow);   // the ring flashes white this long before the strike: dodge now
   // yaw (a left click, 2026-12-18, the user: "face where I clicked, first face then do the action"): turn that way first,
   // so the aim assist below picks a figment in front of where you clicked, and hold that facing through the swing
   F.attack = function (yaw) {
@@ -292,14 +366,16 @@ function attach(G, api) {
     }
     const cone = w.ranged === 'cone';
     const countered = F.counter > G.rt.t;
+    // one award per bonk: a hit that brings a combo word doesn't shout OPENING! or CRIT! as well
+    const nth = G.rt.t - lastHitT < CB.comboT ? F.combo + 1 : 1, quietly = !!D.HYPE && D.HYPE.combo.some(k => k[0] === nth);
     meleeNow = !cone;
     try {
       for (const m of F.monsters) {
         const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
         if (d > w.reach + m.r || (d > 0.8 && (dx * f.x + dz * f.z) / d < (cone ? 0.55 : arcDot)) || (!cone && high(m))) continue;
-        const hw = Object.assign({}, w);
+        const hw = Object.assign({}, w); if (quietly) hw.quiet = true;
         if (countered) { hw.dmg *= CB.counter; hw.word = 'COUNTER!'; hw.stun = (hw.stun || 0) + 1; }
-        else if (m.recover > 0) { hw.dmg *= CB.opening; hw.word = 'OPENING!'; }
+        else if (m.recover > 0 && !m.hitYou) { hw.dmg *= CB.opening; hw.word = 'OPENING!'; }   // never right after it hit you
         hw.dmg *= 1 + CB.comboStep * Math.min(10, F.combo);
         hitMonster(m, hw, f); hits++;
         if (!cone && !spin && hits >= (w.hits || 3)) break;
@@ -464,6 +540,7 @@ function attach(G, api) {
     const def = dr.def;
     const lvl = o.lvl || monsterLevel(x, z) + (o.champ ? 1 : 0);
     const size = (o.size || def.size || 1) * dr.size * (o.champ ? TM.champSize : 1) * (W.CHAR_K || 1);   // figments are characters too: drawn at CHAR_K (2026-11-28)
+    if (!def.fly && W.roofAt(x, z) != null) { const q = freeNear(x, z, 0.6); if (q) { x = q.x; z = q.z; } }   // never inside a building (2026-12-26)
     const obj = W.monster(kind);
     obj.userData.size = size; obj.scale.setScalar(size);
     const sc = F.scaleFor(lvl);
@@ -499,7 +576,7 @@ function attach(G, api) {
   function removeMonster(m, poof, onImpact) {
     if (m.plate) { if (m.plate.parent) m.plate.parent.remove(m.plate); m.plate.userData.plate.dispose(); m.plate = null; }
     removeTele(m); if (G.moves) G.moves.cancel(m);
-    if (m.openRing) { W.scene.remove(m.openRing); m.openRing = null; }
+    shutLook(m);
     const i = F.monsters.indexOf(m);
     if (i >= 0) F.monsters.splice(i, 1);
     // a beaten figment stays on screen until the blow lands (onImpact: the contact frame), then pops
@@ -507,11 +584,12 @@ function attach(G, api) {
     if (onImpact) atImpact(gone); else gone();
   }
   const isNight = () => { const h = save().clock; return h >= 21.5 || h < 5; };
+  const AWARD = /CRIT|COUNTER|OPENING|FLURRY/;   // words that praise a hit, not just its sound
   function hitMonster(m, w, f) {
     if (m.dead || m.hidden) return;   // hidden: under the street (cft-moves burrow)
     // weaknesses (D.MONSTERS[kind].weak, 2026-11-21): bonk / shot / water / volt / fire / stomp
     const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
-    if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk >= 1.2) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75); else if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
+    if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
     // on its guard or wide open (F.crack). The dream lets you mash; whatever the world does to them (fires, falling houses) ignores it
     const open = F.isOpen(m), guarded = !open && F.mine() && !m.introFoe && w.move !== 'car' && !(G.camp && G.camp.inIntro && G.camp.inIntro());
     if (open) w = Object.assign({}, w, { dmg: w.dmg * CB.open });
@@ -521,12 +599,15 @@ function attach(G, api) {
     }
     const melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
     const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
-    if (F.mine()) for (const o of F.monsters) if (o === m || ((o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
+    if (F.mine()) for (const o of F.monsters) if (o === m || (!o.guard && (o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
     if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
-    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, word = w.word, crit = /CRIT|COUNTER/.test(w.word || '');
+    const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, crit = /CRIT|COUNTER/.test(w.word || '');
+    // one award text for one bonk (2026-12-26): the last hit and a combo hit get theirs across the screen (cft-hero.js), so here just BONK!
+    const award = AWARD.test(w.word || ''), plain = killed || w.quiet, word = award && plain ? 'BONK!' : w.word;
+    if (wk >= 1.2 && !award && !plain) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'WEAK!', '#ff5c8a', 0.75);
     const y = m.obj.position.y + m.obj.userData.h * (m.obj.userData.size || 1);
     atImpact(() => {   // on the contact frame (melee) or right now (everything else)
       m.kx = kx; m.kz = kz;
@@ -627,10 +708,101 @@ function attach(G, api) {
     });
     for (const m of F.monsters) if (m.glow) { m.glow.position.y = (W.standAt(m.x, m.z) - m.obj.position.y + 0.06) / (m.obj.userData.size || 1); m.glow.material.opacity = 1; }
   }
+  // ------------------------------------------------------------------ out of the walls (2026-12-26: a goblin stood sealed in a shop and hit through it)
+  // Every step: one that ends up inside a standing building goes back to where it was a moment ago, or out to free ground.
+  function keepOut(m) {
+    if (m.def.fly || m.hidden || (m.x === m.okx && m.z === m.okz) || (m.mv && (m.mv.y > 0.3 || m.mv.K.t === 'burrow'))) return;
+    const rf = W.roofAt(m.x, m.z);
+    if (rf == null || rf - W.standAt(m.x, m.z) < 1) { m.okx = m.x; m.okz = m.z; return; }
+    const back = m.okx != null && Math.hypot(m.okx - m.x, m.okz - m.z) < 3 && W.roofAt(m.okx, m.okz) == null;
+    shift(m, back ? { x: m.okx, z: m.okz } : freeNear(m.x, m.z, Math.min(1, m.r)));
+  }
+  // puts it somewhere else (null = nowhere to go: it leaves)
+  function shift(m, q) {
+    if (!q) { removeMonster(m, true); return; }
+    const far = Math.hypot(q.x - m.x, q.z - m.z) > 3, puff = () => W.burst(m.x, m.obj.position.y + 0.8, m.z, '💨', 4, { spread: 1.5, up: 1.5, size: 0.5, life: 0.5 });
+    if (far) { if (G.moves) G.moves.cancel(m); m.wind = 0; removeTele(m); puff(); }
+    m.x = m.okx = q.x; m.z = m.okz = q.z; m.kx = m.kz = 0; m.obj.position.set(q.x, W.standAt(q.x, q.z), q.z);
+    if (far) puff();
+  }
+  // One at a time, four times a second: a building may have appeared round it, or it slipped into a yard no street leads to (walls
+  // between it and you, and between it and the nearest street). The mission arrow points at these too, so out it comes.
+  let nookT = 0, nookI = 0;
+  function nookTick(dt) {
+    if ((nookT -= dt) > 0 || !F.monsters.length) return; nookT = 0.25;
+    const m = F.monsters[nookI++ % F.monsters.length], p = P();
+    if (m.dead || m.def.fly || m.hidden || m.mv || m.introFoe) return;
+    const y = W.standAt(m.x, m.z), rf = W.roofAt(m.x, m.z), inside = rf != null && rf - y > 1, shut = w => walled(w.x, W.standAt(w.x, w.z), w.z, m.x, y, m.z);
+    if (!inside) {
+      if (Math.hypot(m.x - p.x, m.z - p.z) < 60 && !F.walled(m)) { m.nook = 0; return; }   // you can see it: you can get to it
+      const w = W.nearestWalk(m.x, m.z, 45);
+      if (!w || !shut(w)) { m.nook = 0; return; }
+      if ((m.nook = (m.nook || 0) + 1) < 2) return;
+    }
+    m.nook = 0; shift(m, freeNear(m.x, m.z, Math.min(1, m.r)));
+  }
+  // ------------------------------------------------------------------ somebody comes to you (2026-12-26): a lesson that counts dodges or bonks
+  // has a partner within seconds, and at night one figment finds you now and then
+  const LESSON = ['dodges', 'teledodges', 'perfectdodges', 'bonks', 'opened'];
+  let bringT = 0, visitT = 25;
+  const away = m => Math.hypot(m.x - P().x, m.z - P().z);
+  function roomy() {   // you are out in the street, on foot, and nothing else is going on
+    const pl = W.player, p = P();
+    return onFoot() && !quiet() && F.awake() && G.rt.t > wokeT + 3 && !G.rt.race && !G.rt.chase && !F.chasers.length && !pl.climb && !W.tether && Math.hypot(pl.vel.x, pl.vel.z) < 11 && p.y - W.standAt(p.x, p.z) < 2.5 && W.roofAt(p.x, p.z) == null && !(G.camp && (G.camp.inIntro() || G.camp.megaNear(70)));
+  }
+  function comeSpot(a, b) {   // free ground in plain sight, before you if possible, not in a lane, not beside a guardian
+    const p = P(), yaw = W.cam ? W.cam.yaw : W.player.face;
+    for (let i = 0; i < 44; i++) {
+      const an = yaw + (Math.random() - 0.5) * (i < 16 ? 1.6 : 6.28), d = i < 32 ? rnd(a, b) : rnd(7, b + 8), x = p.x - Math.sin(an) * d, z = p.z - Math.cos(an) * d, y = W.standAt(x, z);
+      if ((i < 24 && W.onStreet(x, z)) || !W.clearAt(x, z, 0.8) || Math.abs(y - p.y) > 3) continue;
+      if ([...F.guards.values()].some(g => Math.hypot(g.home.x - x, g.home.z - z) < (i < 32 ? 20 : 10)) || walled(p.x, p.y, p.z, x, y, z)) continue;
+      return { x, z };
+    }
+    return null;
+  }
+  function bring(secs, stay) {   // the nearest ordinary one that sees you, or a new one a few steps away; it walks right up to you
+    const night = isNight(), t = G.rt.t; let m = null, bd = 22;
+    for (const q of F.monsters) { const d = away(q); if (d < bd && !q.dead && !q.guard && !q.home && !q.def.boss && !q.def.fly && !q.def.ranged && !F.walled(q)) { bd = d; m = q; } }
+    if (!m) {
+      const sp = comeSpot(11, 15), all = Object.keys(D.MONSTERS).filter(k => F.canSpawn(k, night) && !D.MONSTERS[k].ranged && !D.MONSTERS[k].fly), pool = sp && G.foes ? G.foes.crew(all, sp.x, sp.z) : all;
+      if (!sp || !pool.length) return null;
+      const crowd = F.monsters.filter(q => !q.guard && !q.home && !q.event && !q.def.boss && !q.def.rare).sort((a, b) => away(b) - away(a));
+      if (crowd.length >= 8 && away(crowd[0]) > 40) removeMonster(crowd[0], false);
+      m = spawnMonster(pick(pool), sp.x, sp.z, stay ? {} : { nightBorn: night });
+      if (!m) return null;
+    }
+    m.mad = Math.max(m.mad || 0, t + secs); m.called = t + secs; m.calledT = t;
+    return m;
+  }
+  function comeTick(night, home) {   // once a second
+    const t = G.rt.t;
+    if (LESSON.some(k => G.wants(k)) && roomy()) {
+      let here = false;
+      for (const m of F.monsters) {
+        const d = away(m); if (m.dead || m.guard || d > 26 || F.walled(m)) continue;
+        if (m.called > t && d > 9 && t - m.calledT > 7) { const q = comeSpot(9, 13); if (q) shift(m, q); m.calledT = t; }   // stuck behind something
+        if (d < 9 || m.called > t) here = true;
+      }
+      if (here) bringT = t + 2.5; else if (t >= bringT) bringT = t + (bring(60, true) ? 4 : 1);
+    }
+    if (!night) { visitT = rnd(15, 30); return; }
+    if (!(G.allow('night') && (G.life ? G.life.figMul(night) : 1) > 0) || !roomy() || !(F.active() || F.handsOff() < 240) || Math.hypot(P().x - home.x, P().z - home.z) <= TM.homeSafe) return;
+    if (t - lastHurt < 8 || F.monsters.some(m => !m.dead && !m.guard && away(m) < 14)) return;   // a fight: the minute starts after it
+    if ((visitT -= 1) <= 0) { const v = or(TM.visit, [45, 70]); visitT = bring(40) ? rnd(v[0], v[1]) : 4; }
+  }
+  // A metro guardian minds its station: it joins in when you hit it or come within a few metres. For a new player always; later only
+  // while you are fighting something else (then the old way: it sees you coming).
+  function guardUp(m, d) {
+    const t = G.rt.t, p = P();
+    if (d > 45) m.up = false;
+    else if (!m.up && (m.mad > t || d < or(TM.guardNear, 5) + m.r || (!F.rookie() && !F.monsters.some(o => o !== m && !o.dead && !o.guard && (o.mad > t || o.mv || o.wind > 0) && Math.hypot(o.x - p.x, o.z - p.z) < 25)))) m.up = true;
+    return !!m.up;
+  }
   function updateMonsters(dt) {
     foeLightTick();
     const p = P(), s = save(), night = isNight(), home = G.homeSpot();
     if (slow <= 0 && onStory() && !calm()) {
+      comeTick(night, home);
       // who is out: more at night, a couple by day (never close to home), fewer when you're happy, more when you're not
       const wild = F.monsters.filter(m => !m.event && !m.def.boss && !m.guard).length, mood = s.happy >= 75 ? 0.6 : s.happy < 30 ? 1.4 : 1;
       // the campaign switches these on one by one (G.allow): night figments, then daytime ones, then shooters and flyers
@@ -669,7 +841,7 @@ function attach(G, api) {
       // sunrise, or left far behind
       if ((!night && m.nightBorn && !m.event && !def.boss && m.t > 3) || d > 170 || (m.event && m.t > m.event) || (def.boss && !night && m.t > 20)) { removeMonster(m, d < 80); continue; }
       // round your home nobody starts a fight, unless you stay right beside one (2026-12-26: "ordinary enemies are lawn ornaments")
-      m.nearT = d < TM.beside && onFoot() && !quiet() && !F.dying && !m.def.boss ? (m.nearT || 0) + dt : 0;
+      m.nearT = d < (m.guard ? Math.min(TM.beside, or(TM.guardNear, 5) + m.r) : TM.beside) && onFoot() && !quiet() && !F.dying && !m.def.boss ? (m.nearT || 0) + dt : 0;
       if (m.nearT > TM.besideSecs && !(m.mad > G.rt.t + 1)) m.mad = G.rt.t + 6;
       let sp = 0;
       if (Math.abs(m.kx) + Math.abs(m.kz) > 0.2) { // flying back from a bonk
@@ -700,9 +872,11 @@ function attach(G, api) {
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
         if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
       } else if (G.build && (sp = G.build.lure(m, d, dt, walk)) !== false) { /* a decoy, a siren or a piece in its way (cft-build.js) */
-      } else if (d < Math.max(m.aggro || TM.aggro, m.mad > G.rt.t ? TM.madAggro : 0) && onFoot() && !quiet() && !F.dying && (m.mad > G.rt.t || Math.hypot(p.x - home.x, p.z - home.z) > TM.homeSafe) && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4)) {
+      } else if (d < Math.max(m.aggro || TM.aggro, m.mad > G.rt.t ? TM.madAggro : 0) && onFoot() && !quiet() && !F.dying && (m.mad > G.rt.t || Math.hypot(p.x - home.x, p.z - home.z) > TM.homeSafe) && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4) && (!m.guard || guardUp(m, d))) {
+        const patterns = !!G.moves && !(window.CFT_TEST && !window.CFT_TEST.moves);
         const began = !!G.moves && G.moves.think(m, d, dt);   // time for one of its attack patterns?
-        const ranged = !began && def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
+        const later = patterns && F.rookie() && d < m.r + 16 && !(m.wind > 0) && !(m.aim > 0) && !!G.moves.full(m, d);   // a new player's fights are one against one: shooters wait too
+        const ranged = !began && !later && def.ranged && G.chaos && !(m.wind > 0) ? G.chaos.rangedAI(m, d, dt) : false;   // shooters keep their distance and fire (cft-chaos.js)
         if (began) sp = 0;
         else if (ranged !== false) sp = ranged;
         else if (m.wind > 0) { // winding up: it plants its feet and telegraphs, then strikes
@@ -711,21 +885,22 @@ function attach(G, api) {
           teleTick(m);
           if (m.wind <= 0) { strike(m); if (!F.monsters.includes(m)) continue; }
         } else if (m.recover > 0) { m.recover -= dt; sp = def.speed * 0.25; walk(m, p.x, p.z, sp, dt, m.r); }
-        else if (G.moves && d < m.r + 9 && !(window.CFT_TEST && !window.CFT_TEST.moves) && (G.moves.full(m, d) || (d < m.r + 6.5 && G.moves.crowded(m)))) sp = G.moves.orbit(m, d, dt);   // others are attacking: circle, wait for a turn
+        else if (patterns && d < m.r + 9 && (G.moves.full(m, d) || (d < m.r + 6.5 && G.moves.crowded(m)))) sp = G.moves.orbit(m, d, dt);   // others are attacking: circle, wait for a turn
         else {
-          sp = def.speed;
+          sp = m.called > G.rt.t && d > 5 ? Math.max(def.speed, 5) : def.speed;
           if (d > m.r + CB.reach * 0.7) walk(m, p.x, p.z, sp, dt, m.r);
-          if (d < m.r + CB.reach * 0.85 && Math.abs(p.y - m.obj.position.y) < 2.2) windUp(m);
+          if (d < m.r + CB.reach * 0.85 && Math.abs(p.y - m.obj.position.y) < 2.2 && (def.fly || !F.walled(m))) windUp(m);
         }
       } else { // wandering
         sp = def.speed * 0.3;
         if (Math.random() < dt * 0.5) m.wanderA += rnd(-1.5, 1.5);
-        if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > 6) walk(m, m.home.x, m.home.z, sp, dt, m.r);
+        if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > (m.guard ? 2.5 : 6)) walk(m, m.home.x, m.home.z, sp, dt, m.r);
         else walk(m, m.x + Math.cos(m.wanderA) * 4, m.z + Math.sin(m.wanderA) * 4, sp, dt, m.r);
       }
       m.obj.userData.act = m.wind > 0 || m.mv ? 'wind' : null;   // animated figment models play their attack while winding up
       if (!iceT) W.animateMonster(m.obj, dt, sp);
       if (m.mv && !iceT) G.moves.pose(m, dt);
+      keepOut(m); if (!F.monsters.includes(m)) continue;
       m.say -= dt;
       if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.KIND_LINES[m.kind] || D.MONSTER_LINES), 1.8); }
     }
@@ -753,7 +928,8 @@ function attach(G, api) {
   // ---- the wind-up: a red ❗ over its head and a ring on the ground that shrinks to its reach as the strike lands
   const RING_G = new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2);
   function windUp(m) {
-    if (m.wind > 0 || m.recover > 0 || m.stun > 0 || m.grab > 0 || F.dying) return;
+    if (m.wind > 0 || m.recover > 0 || m.stun > 0 || m.grab > 0 || F.dying || F.justOpen(m)) return;
+    m.w0 = F.here(); m.hitYou = false;   // where you stood: did you get out of its way? (F.moved)
     const big = m.def.boss || m.guard || m.def.rare;
     m.windT = m.wind = rnd(CB.wind[0], CB.wind[1]) * (big ? 1.2 : 1) * (m.champ ? 0.85 : 1) * Math.max(0.75, 1 - ((m.lvl || 1) - G.level()) * 0.04);
     const s = m.obj.userData.size || 1;
@@ -767,7 +943,7 @@ function attach(G, api) {
     if (m.ring) {
       const R = reach * (2.1 - 1.1 * k);
       m.ring.scale.set(R, 1, R); m.ring.position.set(m.x, W.standAt(m.x, m.z) + 0.14, m.z);
-      m.ring.material.opacity = 0.25 + 0.6 * k; m.ring.material.color.setHex(late ? 0xffd23f : 0xff3b30);  // turns gold: dodge NOW
+      m.ring.material.opacity = 0.25 + 0.6 * k; m.ring.material.color.setHex(late ? 0xffffff : 0xff3b30);  // flashes white: dodge NOW (gold is for "open, hit it")
     }
     if (m.tele) { const sc = 0.75 * (1 + 0.35 * Math.abs(Math.sin(G.rt.t * (late ? 30 : 14)))); m.tele.scale.set(sc * m.tele.material.map.userData.aspect, sc, 1); }
     const s = (m.obj.userData.size || 1) * (1 + 0.12 * k); m.obj.scale.set(s, s * (1 - 0.06 * k), s);  // it swells as it winds up
@@ -783,9 +959,11 @@ function attach(G, api) {
     m.recover = CB.recover * (m.champ ? D.MOVES.breath : 1);
     const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z), reach = m.r + CB.reach;
     const lx = (p.x - m.x) / (d || 1), lz = (p.z - m.z) / (d || 1); m.kx = lx * 3; m.kz = lz * 3;  // the lunge
-    if (F.dying || !onFoot() || quiet()) return 'none';
+    if (!F.awake() || !onFoot() || quiet()) return 'none';
+    if (!m.def.fly && F.walled(m)) return 'none';   // not through a wall
     if (G.wild && d < reach + 2.5 && G.wild.perfectDodge(m)) return 'dodge';   // a dodge hop just before the hit: slow motion + flurry
     if (d > reach || Math.abs(p.y - m.obj.position.y) > 2.2) { // stepped out of reach (or jumped over it)
+      if (!F.moved(m.w0)) return 'none';   // it missed all by itself: no praise for standing there
       api.bump('dodges');
       W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
       hype('dodge', { m }); F.crack(m); return 'dodge';
@@ -798,6 +976,7 @@ function attach(G, api) {
     const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z) || 1, lx = (p.x - m.x) / d, lz = (p.z - m.z) / d, mul = o.mul || 1;
     // the dice again: sometimes you just slip out of it (Fitness and fast shoes help)
     if (Math.random() < CB.luckyDodge + G.stat('fit') * 0.004 + (G.rpg ? G.rpg.bonus('speed') : 0) * 0.8 && !(window.CFT_TEST && window.CFT_TEST.noLuck)) {
+      if (!F.moved(m.mv ? m.mv.p0 : m.w0)) { W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(['IT TRIPPED!', 'WHOOPS!']), '#ffffff', 0.9); F.crack(m, 'lucky'); return 'lucky'; }   // its mistake, not your dodge
       api.bump('dodges');
       W.pop(p.x, p.y + 2.4, p.z, 'LUCKY DODGE!', '#20c997', 0.9);
       hype('dodge', { lucky: true }); F.crack(m, 'lucky'); return 'lucky';
@@ -813,6 +992,7 @@ function attach(G, api) {
     o = o || {};
     const s = save(), p = P();
     if (!o.far) m.grab = m.guard ? 1.1 : 1.6;
+    m.hitYou = true; if (m.open) m.open = 0;   // hitting you never makes it open (cleared when it starts the next one)
     const st = (!o.far || o.steal) && m.def.steal || [0, 0];
     let amt = 0;
     if (st[1] > 0) {
@@ -899,6 +1079,8 @@ function attach(G, api) {
     api.setBusy(true);
     try { await U.fade(() => {}, '💫 ...everything goes quiet'); await G.travel(to, null, stn); }
     finally { api.setBusy(false); }
+    if (G.moves && G.moves.thrown) G.moves.thrown();   // what was in the air when you went down is over: it can't "miss" you at home
+    F.combo = 0; F.counter = 0;
     f.hp = F.maxHp() * BO.hp; F.dying = false; F.lastFoe = null; lastHurt = wokeT = G.rt.t;
     if (G.camp) for (const m of G.camp.megas) m.youT = null;
     U.banner('💫 You blacked out', 'You come to at ' + where + '. ' + (lost ? 'Your wallet fell out where you went down: ' + fmt$(f.wallet.amount) + ' (👛 on the map).' + (stay.length ? ' The figments are standing guard round it.' : '') : first ? 'Everybody trips once: nothing lost. Catch your breath first.' : 'Take it easy for a bit.'), 'fail');
@@ -1731,7 +1913,7 @@ function attach(G, api) {
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
     syncWeapon();
     if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? F.reachInfo() : null);   // the bonk reach on the ground
-    updateMonsters(dt); openTick();
+    updateMonsters(dt); nookTick(dt); openTick();
     updateShots(dt);
     updateSweet(dt);
     updateFolk(dt);
