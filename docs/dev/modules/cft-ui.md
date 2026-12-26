@@ -54,7 +54,8 @@ Does NOT:
 | `U.hurt()` / `U.flash()` | | Restart the red edge / white flash CSS animation | cft-fun, cft-camp |
 | `U.foe(o)` | `o = {name, lvl, pct, rank}` or `null` | HUD foe bar. Since 2026-11-21 cft-fun hides it once (`F._foeHidden`, cft-fun ~697): enemies show name plates over their heads instead | cft-fun |
 | `U.fade(fn, text)` | `async` | Full-screen fade overlay, runs `fn` in the middle (sleep, travel) | cft-game, cft-fun, home panel |
-| `U.countdown(cb)` | | 3-2-1-GO, then `cb()` | cft-game races (~937) |
+| `U.raceClock(o)`, `U.fmtRace(t, tenth)` | `{t, line, low}` or null | The big race clock at the top centre | cft-game `updateRace` |
+| `U.countdown(cb, from)` | | 3-2-1-GO, then `cb()` | cft-game races (~937) |
 | `U.progress(text, secs)` | `-> Promise` | Overlay with a filling bar | cft-game tagging/scrubbing (~1824, ~1833) |
 | `U.confetti()` | | 140 confetti pieces on `[data-confetti]` | many |
 | `U.dialog(o)` | `-> Promise<bool>` | Typewriter dialogue box, optional question. See Flow | cft-game (`sayLines`, chat), cft-fun, cft-camp, cft-cine fallback |

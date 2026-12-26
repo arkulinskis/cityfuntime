@@ -2266,7 +2266,6 @@ D.TUNE = {
     swap: 30,                     // nothing followed: a nearer person with a mission takes over at most this often (seconds)
     pace: 4, nearest: 120,        // timed deliveries: an address is at most pace x seconds away, in a straight line (you walk 8 m/s), but never nearer than this limit
     late: 0.5, tried: 0.75,       // a job that ran out of time pays this share, if you got nearer than this share of the way
-    book: [50, 180],              // a mission wants a book, a coffee... and none lies around: one is put this far from you (metres)
   },
   player: {                       // you, level by level (2026-11-21: tunable from Admin > Balance)
     xpGain: 0.5,                  // all XP is multiplied by this (2026-12-24, the user: "slow down leveling up by about 50% so it is more impactful")
@@ -2325,6 +2324,7 @@ D.TUNE = {
   },
   loot: {                         // what a fight drops (cft-game.js G.spawnLoot, 2026-12-25)
     size: 0.34, high: 0.42, hop: 0.9,   // x a street coin; how high it floats (m); the arc it pops out in
+    pickSize: 0.45, pickHigh: 0.95, glow: 1.5, glowMission: 2.6,   // everything else to pick up: x the old body-size token (0.45 = 56 cm across), how high (m), how wide its glow is (m)
     dropSize: 0.44, dropHigh: 0.6,      // your dropped wallet and the coin thief's coin (G.dropped): x a street coin, how high (m)
     wait: 0.5, r: 8, megaR: 16,   // seconds before it flies to you, from how far (m); what a MEGA drops
     magnet: 1.5,                  // wearing a magnet: loot comes from its metres x this
@@ -2456,6 +2456,14 @@ D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with somethi
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)
 D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };
 D.TUNE.trail = { first: 11, gap: 16, wall: 3, carNear: 22, roofUp: 3, holeUp: 5, reach: 2.8, thiefHp: 0.7 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things); a parked car this near carries the 4th; how high the coins over the car and the manhole hang, and their reach; the coin thief's health
+// every other "collect" step (toxic round 4, "ten coins, 351 metres apart"): all its things at once, one line of about `span` metres, `step`
+// = nearest and furthest from one to the next, the first one `start` from you. Some lie over a parked car or a bench (`over` m up: one
+// jump) or on a roof no higher than `roof` m (a double jump and a pull-up reach 4.2 m), found within `look` m of the line; mix = how much chance there is in where the line goes. far: "a long search" steps, metres from you
+D.TUNE.things = { span: 140, step: [14, 45], start: 20, over: 1.9, roof: 3.6, look: 14, mix: 7, far: [180, 320] };
+// races (cft-game.js planRace, toxic round 4): gold = metres of street / (what you ride at full speed x pace) + turn seconds per checkpoint;
+// silver = gold x this; bronze = the race's own time, at least gold x this. pay: the medal's share of what a job pays on top (G.payOf),
+// again: seconds the "try again" / "race again" button stays; show: the medal at the top (all seconds)
+D.TUNE.race = { pace: { foot: 0.95, ride: 0.95, drive: 0.6 }, turn: 0.5, silver: 1.3, bronze: 2.2, pay: [0, 0.1, 0.2, 0.35], again: 25, againWin: 15, show: 6 };
 D.COMBAT = D.TUNE.combat;
 // words on screen (the director at the top of cft-ui.js, 2026-12-25)
 D.TUNE.words = {
@@ -2473,7 +2481,9 @@ D.TUNE.way = {
   frameMs: 1,                                 // at most this much of a frame goes into looking for it (ms)
   near: 14, sight: 90, sightCar: 60,          // the arrow points straight at a goal this near (m), or in plain sight from this near on foot / in a car
   pass: 6, passCar: 10, passSpeed: 0.4,       // a corner this near (m, + seconds of your speed) is done: the arrow shows the next one
-  off: 25, again: 1.5,                        // this far off the line (m) a new way is looked for, at most one every s
+  off: 30, again: 1.5,                        // this far off the line (m) a new way is looked for, at most one every s
+  better: 0.9,                                // you keep the way you are on unless you are that far off, or another is shorter than this share of what is left (toxic round 4, N10)
+  ease: 0.5, detour: 1.25,                    // the distance shown never jumps: a difference melts away by this much per metre you move; beyond the loaded city: metres of street per metre through the air
   fight: 14, fightOut: 20, megaOut: 45, back: 2,   // a figment (MEGA) this near that is after you hides the arrow and the pin; they are back this many s after
 };
 // every label in the city: speech bubbles, names, plates, signs (cft-world.js labelIn, 2026-12-25). Pixels at 1280 x 720

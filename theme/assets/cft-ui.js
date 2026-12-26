@@ -347,6 +347,7 @@ function create(G, root) {
            the map back in the bottom left): top right = where/when, mayhem, boss + foe bars, the feed -->
       <!-- a MEGA's health: its own place at the top, between the corners (2026-12-25: the rank pill lay on it) -->
       <div class="cft-boss" data-boss hidden><b data-bossname></b><div class="cft-bar boss"><i data-bossbar></i></div><small data-bosshint></small></div>
+      <div class="cft-raceclock" data-raceclock hidden role="timer"><b></b><span></span></div>
       <div class="cft-tr">
         <!-- the minimap lives top right since 2026-12-18 (the user: "more space for mobile play": the bottom left is the thumb's) -->
         <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
@@ -580,11 +581,19 @@ function create(G, root) {
     await new Promise(r => setTimeout(r, 700));
     o.close();
   };
-  U.countdown = function (cb) {
+  // the race clock, big at the top in the middle (toxic round 4, N12): o = {t (seconds, null = not started), line, low} or null
+  U.raceClock = function (o) {
+    const el = $('[data-raceclock]'); if (!o) { if (!el.hidden) el.hidden = true; return; }
+    el.hidden = false; el.classList.toggle('low', !!o.low);
+    const b = el.children[0], s = el.children[1], big = o.big || o.t == null ? o.big || '🏁' : U.fmtRace(o.t, 1);
+    if (b.textContent !== big) b.textContent = big; if (s.textContent !== o.line) s.textContent = o.line;
+  };
+  U.fmtRace = (t, tenth) => { const v = tenth ? Math.floor(t * 10 + 1e-6) / 10 : Math.floor(t + 1e-6), m = Math.floor(v / 60), s = v - m * 60; return m + ':' + (tenth ? s.toFixed(1).padStart(4, '0') : String(s).padStart(2, '0')); };
+  U.countdown = function (cb, from) {
     const el = document.createElement('div');
     el.className = 'cft-count';
     shell.appendChild(el);
-    let n = 3;
+    let n = from == null ? 3 : from;
     const step = () => {
       el.textContent = n > 0 ? n : 'GO!';
       el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');

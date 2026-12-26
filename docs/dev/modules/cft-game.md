@@ -386,7 +386,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 |---|---|---|---|
 | `go` | target from `to`/`at`/`of`/giver | within `tg.r` (8 m; ×1.6 driving); respects `when`, `family` | `to`, `when`, `family` |
 | `talk` | target spot `who@at` (stored in `save.spots`, `save.castAt`) or here | `triggerStep`: `U.dialog` (+ optional `ask` choice; wrong = rel −2) | `who`, `at`, `say`, `ask` |
-| `collect` | mission-only pickups scattered (`items`) unless `D.PICKUPS[what].w` > 0 (then street pickups count via `ms.p`) | all `items` got / `p >= n` | `what`, `n`, `near`, `far` |
+| `collect` | all things at once in one line (`layItems`, `layThings`, `D.TUNE.things`; the first mission: `coinTrail`), `ms.items` = `[lat, lon, got]`; loose ones of the same kind count too | all `items` got | `what`, `n`, `near`, `far` (one thing, 180 to 320 m away) |
 | `deliver` | gives `item ×n`, target `to` (random place of a kind), optional `time` deadline | each arrival delivers one, re-targets | `item`, `n`, `to`, `time` |
 | `visit` | `p = []` | standing within 10 m of a place of each kind in `kinds` | `kinds`, `time` |
 | `buy` | baseline `buy_<item>` | owned / in bag / bought / pet adopted | `item` |
@@ -394,7 +394,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 | `walk`, `chat`, `rush`, `tag`, `defend`, `count` | baseline from `W.player.footMoved` / counters (`defend` also `ensureRival`) | difference ≥ `m` / `n` (`count`: `key`, `abs: true` = absolute value) | |
 | `pay`, `dance`, `quiz`, `photo` | target | `triggerStep` (E at target, or at the giver if `at: 'giver'`; auto-starts after 600 ms if `at: 'here'`) | `money`, `n`, `speed`, `qs`, `need` |
 | `sleep` | target home | `sleep()` completes every active sleep step | |
-| `race` | start line = here | E starts `startRace` (checkpoints, `time`, `ride`, `hill`); win → `completeStep`, timeout → `failStep` | `n`, `time`, `ride`, `hill` |
+| `race` | start line = here | E starts `startRace` (checkpoints, `time`, `ride`, `hill`); win → `completeStep`, timeout → `failStep` + `rt.again` (E: back on the line) | `n`, `time`, `ride`, `hill` |
 | `chase` | target | E starts `startChase`; catch within 2.4 m | `who`, `time`, `speed` |
 | `escort` | target + follower | arrive (14 m) with the escort within 10 m (or driving) | `who`, `to`, `speed`, `when` |
 
@@ -421,6 +421,9 @@ no way), `left` (= `rt.goal.d`, the metres on the card and the pin: over the str
 city) and `hide` (figments fight you or you are building, + `back` s; never in a race or chase, nor when the figment is the goal and
 still away). A new way is looked for with a new goal, on or off a car's wheel, or `off` m from the line; nothing is said about leaving it.
 Races: `raceAlong` lays the checkpoints with the net's `course`; the old random spots are only the fallback.
+You keep the way you are on unless you are `off` m from it or another is under `better` x what is left; `steady` lets a difference melt away while you move, so the number never jumps (round 4).
+
+**Races** (round 4, `D.TUNE.race`): `planRace` lays the course at the start line, `raceMedals` = [0, bronze (the clock), silver, gold] seconds from its length and what you ride, `wonRace` pays the medal (`applyReward` with a share) and keeps `save.races[key]` = `{s, c, m, t}` (start, course, best medal, best time; the same race near there is the same course). `rt.again` = the "try again" button.
 
 **Goal arrow** (`currentGoal` ~L2116): race checkpoint → chase target → tracked active mission `stepGoal` → `rt.pinGoal` (cleared within 10 m) → nearest giver with an open mission.
 
