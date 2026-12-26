@@ -295,7 +295,7 @@ eases to the best one. `cam.yaw` stays the control direction; only the picture t
 a material (uniforms `SEE`, no extra program per frame); use it for anything new that can stand between you and the camera,
 not for facades or the ground (it costs early depth rejection). `MAT.wallsLoose` / `plainLoose` = copies for cft-wreck pieces.
 Measured by `tools/live/camwalk.js` (`__camWalk`): out of sight in 62% of the frames along walls before, 0% after; it also stands still under shop awnings and right behind trees.
-Figment models wear `seeThrough` too (toxic round 3), and a figment at least `D.TUNE.camera.tall` high within `tallR` metres (`W.tallOn`, cft-fun `tallTick`) moves the camera `tallBack` further back (`cam.tallK`). `__camFight` measures fights and broken houses.
+Figment models wear `seeThrough` too (toxic round 3), and a figment at least `D.TUNE.camera.tall` high within `tallR` metres (`W.tallOn`, cft-fun `tallTick`) moves the camera `tallBack` further back (`cam.tallK`). `__camFight` measures fights and broken houses. `seeThrough(mat, deep, whole)` (toxic round 4): `'car'` = a parked car whose box lies between the lens and you fades all over (worked out per instance in the vertex shader, `SEE_WHOLE`), `'piece'` = as much as its `cs` attribute says (cft-wreck `veil`). `overCars` lifts the lens over a parked car it would stand in.
 
 **Life** (`W.life`): `{peds, cars, birds, max, maxCars, flocks, t}`. Ped `{a, obj, fig, speed, pause, look, id, dog,
 chatted, type}` (`type`: walk, jog, kid, elder, skate, bike; `obj` may be a holder with wheels, animate `fig`); flags

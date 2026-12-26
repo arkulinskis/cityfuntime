@@ -618,8 +618,7 @@ function attach(G, api) {
             for (let i = 0; i < 3; i++) spawnMonster(kind, sp.x + rnd(-2, 2), sp.z + rnd(-2, 2), { champ: true, nightBorn: night, tint: plan.o.tint });
             U.banner('🔵 Champions nearby', 'Three ' + F.localName(kind) + 's, tougher than usual. Worth it.', 'fail');
           } else for (let i = 0; i < plan.n; i++) spawnMonster(kind, sp.x + (i ? rnd(-1.6, 1.6) : 0), sp.z + (i ? rnd(-1.6, 1.6) : 0), Object.assign({ nightBorn: night }, plan.o));
-          if (F.nightNote !== s.day && s.clock >= 21) { // once a night: what is going on, and what to do about it
-            F.nightNote = s.day;
+          if (s.clock >= 21 && !G.dreaming() && U.words.first('static')) { // once: what is going on, and what to do about it
             U.banner('🌙 The Static is loud tonight', 'Since you moved here, the city\'s noise sometimes takes shape: figments only you can see. Face them (F) and they fade. Sleep, friends and a good mood keep them quiet.', 'day');
           }
         }

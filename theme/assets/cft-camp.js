@@ -123,7 +123,7 @@ function attach(G, api) {
     if (n > c.seen && !K.inIntro()) {
       for (let i = c.seen; i < Math.min(n, CP.WILD.length); i++) {
         const w = CP.WILD[i];
-        later(1800 + (i - c.seen) * 2600, () => { U.banner(w.e + ' The city got weirder: ' + w.n, w.d, 'level'); if (G.hero) G.hero.ticker('The city just got weirder: ' + w.n, 'The city', w.e); });
+        later(1800 + (i - c.seen) * 2600, () => { U.banner(w.e + ' The city got weirder: ' + w.n, w.d, 'level'); });
       }
       c.seen = n; G.dirty();
     }
@@ -368,7 +368,7 @@ function attach(G, api) {
     introFire -= dt;
     if (introFire <= 0) { introFire = rnd(2.5, 4.5); const a = Math.random() * 6.283, r = rnd(8, 40); F.byWorld(() => K.spawnFire(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, rnd(0.6, 1.4))); }
     introPanic -= dt;
-    if (introPanic <= 0 && G.hero) { introPanic = rnd(5, 8); G.hero.ticker(pick(CP.PANIC), pick(['You', 'A passer-by', 'Your brain', 'The city', 'A pigeon']), pick(['😱', '🫨', '😵‍💫', '🙃'])); }
+    if (introPanic <= 0 && G.hero) { introPanic = rnd(14, 20); G.hero.ticker(pick(CP.PANIC), pick(['You', 'A passer-by', 'Your brain', 'The city', 'A pigeon']), pick(['😱', '🫨', '😵‍💫', '🙃'])); }
     if (Math.abs(c.left - CP.BEATS.call) < dt * 1.01) word(CP.BEATS.call + ' SECONDS LEFT!', 'gold', 'Make it count', true);
     if (Math.abs(c.left - 10) < dt * 1.01) word('10!', 'red', 'almost...', true);
     if (c.left <= 0) endIntro();
@@ -380,7 +380,7 @@ function attach(G, api) {
   // opening's own state (camp), your settings and the clock: colour blocks, the Dex, secrets, stats, the log, the shooter
   // belt... none of it survives the dream. DREAM_KEYS is only the fallback for old saves that still carry camp.snap.
   const DREAM_KEYS = ['bag', 'owned', 'equip', 'rpg', 'stickers', 'counters', 'hero', 'chaos', 'fun', 'm', 'track', 'jobs', 'dyn'];
-  const DREAM_KEEP = { camp: 1, settings: 1, clock: 1, gameMin: 1, playMs: 1, updated: 1 };
+  const DREAM_KEEP = { camp: 1, settings: 1, clock: 1, gameMin: 1, playMs: 1, updated: 1, said: 1 };   // said: the tips you have read (cft-ui): not again after the dream
   let dreamSave = null;
   function dreamSnap() { const s = save(), o = {}; for (const k in s) if (!DREAM_KEEP[k]) o[k] = s[k] === undefined ? null : JSON.parse(JSON.stringify(s[k])); return o; }
   // a bunch of distance weapons right away (the user, 2026-11-27): five shooters from cheap to fancy on the belt, slot 5

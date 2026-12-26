@@ -16,9 +16,9 @@
 
 ## Responsibilities
 
-- **The hype overlay:** big tilted words (`H.word`), the compliment ticker (`H.ticker`), cheering passers-by. Respects `save.settings.hype` = `'max'` (default) | `'some'` | `'off'`.
+- **The hype overlay:** big tilted words (`H.word`), the ticker (`H.ticker`, story lines only), cheering passers-by. Respects `save.settings.hype` = `'max'` (default) | `'some'` | `'off'`.
 - **Reacting to game events** (`H.event`): kill streaks, parry, dodge, block, combo, smash streaks, mission complete, level up.
-- **Ambient adoration:** compliments/flirts, selfie fans, admirers bringing gear gifts.
+- **Ambient adoration:** compliments/flirts (`praise`: only a bubble over somebody who is there, never two within `D.TUNE.hype.praiseGap` s, none in a fight; `cheerGap` for WOOO!), selfie fans, admirers bringing gear gifts.
 - **Swagger** (`save.hero.swag`, 0-100) and **main character mode** (speed and damage multipliers, golden light).
 - **Outposts:** every `hearton` / `grocery` place starts occupied; packs of figments (spawned through `G.fun.spawnMonster`), liberation, permanent max energy / max HP bonuses, a free daily treat, sign + minimap state.
 - **Mission blips:** 3D beams + giver letters for open mission spots, DOM edge pointers with distances.
@@ -58,14 +58,14 @@ Hooks it calls: `G.fun.spawnMonster/removeMonster/localName/monsterLevel/monster
 |---|---|---|
 | 1-23 | Header | Feature list, API, save layout |
 | 27-55 | Setup | constants (`HY`, `TH`, `TO`, `SW`), module vars (L39-41), `packs` Map, `st()` save accessor (L43), `level()` hype setting, `fill()` name tokens |
-| 57-101 | Overlay | DOM layer, vignette, swagger meter, `H.word`, `H.ticker`, `someone()` |
+| 57-101 | Overlay | DOM layer, vignette, swagger meter, `H.word`, `H.ticker` |
 | 102-126 | Swagger | `H.mainOn/speedMul/dmgMul`, `swag`, `mainMode` (L113) |
 | 127-175 | Events | `H.event` switch, `cheer`, `later` |
 | 176-255 | Adoration | `nearPed`, `compliment` (L181), `startFan`, `updateFan`, `endFan`, `giveGift` (L243) |
 | 256-366 | Outposts | `isOutpost`, `freed`, bonuses, `outpostTick` (L265), `spawnPack` (L281), `H.outpostKill`, `liberate` (L311), `H.placeGate`, `H.signInfo`, `H.markers` |
 | 367-396 | Borrowed cars | `H.borrow`, `H.park` |
 | 397-487 | Mission blips | beam geometry, `letterOf`, `missionSpots`, `updateBlips3D` (L409), pointers `ptr`, `avoidHud` (L441), `updatePointers` (L456) |
-| 488-546 | Main loop | `H.tick`, `H.summary`, `H.test`, `H.destroy`, welcome ticker |
+| 488-546 | Main loop | `H.tick`, `H.summary`, `H.test`, `H.destroy` |
 
 ## Key state
 
@@ -109,7 +109,7 @@ Outposts in more detail (`outpostTick`): skips unless `onStory()`, not calm, `G.
 
 | Knob | Default | Effect |
 |---|---|---|
-| `D.TUNE.hype.compliment` / `complimentSome` | [6, 11] / [14, 24] s | compliment interval (Max / Some) |
+| `D.TUNE.hype.compliment` / `complimentSome` | [65, 100] / [130, 200] s | compliment interval (Max / Some) |
 | `D.TUNE.hype.fan` / `fanSome` | [80, 140] / [160, 260] s | selfie fan interval |
 | `D.TUNE.hype.gift` / `giftSome` | [170, 260] / [300, 420] s | admirer gift interval |
 | `D.TUNE.hype.flirtShare` | 0.34 | share of compliments that are flirty (never when married or for kids) |

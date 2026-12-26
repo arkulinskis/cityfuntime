@@ -68,7 +68,7 @@ function attach(G, api) {
     const c = document.createElement('canvas'); c.width = c.height = 512; let n = 7; const R = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; R();
     DRAW[k](c.getContext('2d'), R);
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
-    INSIDE[k] = t; MATS[k] = [W.MAT.wallsLoose, W.seeThrough(new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.32 })), W.MAT.plainLoose];
+    INSIDE[k] = t; MATS[k] = [W.MAT.wallsLoose, W.seeThrough(new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.32 }), 0, 'piece'), W.MAT.plainLoose];
   }
 
   // ------------------------------------------------------------------ a building's own box: turned like its longest wall
@@ -162,7 +162,7 @@ function attach(G, api) {
     });
     const g = new THREE.BufferGeometry();
     const dyn = (name, arr, sz) => { const at = new THREE.BufferAttribute(arr, sz); g.setAttribute(name, at); return at; };
-    dyn('position', pos, 3).setUsage(THREE.DynamicDrawUsage); dyn('normal', nor, 3).setUsage(THREE.DynamicDrawUsage); dyn('color', col, 3); dyn('uv', uv, 2); dyn('wa', wa, 3);
+    dyn('position', pos, 3).setUsage(THREE.DynamicDrawUsage); dyn('normal', nor, 3).setUsage(THREE.DynamicDrawUsage); dyn('color', col, 3); dyn('uv', uv, 2); dyn('wa', wa, 3); dyn('cs', new Float32Array(n * 24), 1).setUsage(THREE.DynamicDrawUsage);
     g.setIndex(idx[0].concat(idx[1], idx[2]));
     let s = 0; idx.forEach((l, k) => { if (l.length) g.addGroup(s, l.length, k); s += l.length; });
     g.boundingSphere = new THREE.Sphere(new V3(b.cx, baseOf(b) + h0 / 2, b.cz), Math.max(o.w, o.d, h0) + 60);
@@ -461,6 +461,30 @@ function attach(G, api) {
       return false;
     },
   };
+  // ---- a piece between the lens and you fades all over; when you or the lens are among the boxes, so do all of those round you
+  // (2026-12-25, toxic round 4: "I was inside a set box and saw only painted sky"). c.veil 0..1 -> the mesh's `cs` (cft-world seeThrough 'piece')
+  const boxDist = (c, x, y, z) => { const p = c.m.position; _lv.set(x - p.x, y - p.y, z - p.z).applyQuaternion(_lq); const a = Math.max(0, Math.abs(_lv.x) - c.hx * c.size), b = Math.max(0, Math.abs(_lv.y) - c.hy * c.size), d = Math.max(0, Math.abs(_lv.z) - c.hz * c.size); return Math.sqrt(a * a + b * b + d * d); };
+  const segDist = (c, a, b) => { let m = 1e9; _lq.copy(c.m.quaternion).invert(); for (let i = 0; i <= 8; i++) { const k = i / 8; m = Math.min(m, boxDist(c, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k)); } return m; };
+  const chest = new V3();
+  function veil(dt) {
+    if (!downs.length) return;
+    const me = P(), eye = W.camera.position, foot = W.ride().mode === 'foot' && !W.cine; chest.set(me.x, me.y + W.charH(1), me.z);
+    for (const rec of downs) {
+      if (rec.gone) continue;
+      const at = rec.mesh.geometry.attributes.cs, ob = rec.ob, dx = me.x - ob.cx, dz = me.z - ob.cz, near = foot && Math.hypot(dx, dz) < 45;
+      let among = near && rec.phase === 'act' && Math.abs(dx * ob.ax + dz * ob.az) < ob.w / 2 + 0.5 && Math.abs(-dx * ob.az + dz * ob.ax) < ob.d / 2 + 0.5 && me.y < rec.y0 + rec.h - 0.5;
+      const close = c => near && c.state !== 'set' && c.state !== 'puff' && !c.lift && Math.hypot(c.m.position.x - me.x, c.m.position.z - me.z) < 16 + c.r;
+      if (near) for (const c of rec.chunks) { c.gap = close(c) ? segDist(c, eye, chest) : 1e9; if (c.gap < 0.01 && !among) { among = boxDist(c, chest.x, chest.y, chest.z) < 0.05 || boxDist(c, eye.x, eye.y, eye.z) < 0.05; } }
+      let up = false;
+      rec.chunks.forEach((c, i) => {
+        const to = near && c.gap < (among ? 4 : 0.35) ? 1 : 0; let v = c.veil || 0; if (v === to) return;
+        v += (to - v) * Math.min(1, dt * 14); if (to && c.gap < 0.01 && (_lq.copy(c.m.quaternion).invert(), boxDist(c, eye.x, eye.y, eye.z) < 0.05)) v = 1;   // the lens is in it: gone at once
+        if (Math.abs(v - to) < 0.02) v = to; c.veil = v; at.array.fill(v, i * 24, i * 24 + 24); up = true;
+      });
+      if (up) at.needsUpdate = true;
+    }
+  }
+  const boxed = q => downs.some(r => !r.gone && r.chunks.some(c => c.state !== 'set' && c.state !== 'puff' && !(c.veil > 0.8) && (_lq.copy(c.m.quaternion).invert(), boxDist(c, q.x, q.y, q.z) < 0.01)));
   function landOn(fall) {
     const c = _f.c; if (!c) return 0;
     c.sqv += clamp(fall * c.soft * 1.1, 0, 9);
@@ -472,13 +496,19 @@ function attach(G, api) {
   if (W.plats) W.plats.push(plat);
 
   // ------------------------------------------------------------------ cracks
-  const crackTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    const arm = (x, y, a, l, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 5; i++) { a += rnd(-0.6, 0.6); x += Math.cos(a) * l / 5; y += Math.sin(a) * l / 5; g.lineTo(x, y); if (w > 3 && Math.random() < 0.6) { g.stroke(); arm(x, y, a + pick([-0.9, 0.9]), l * 0.45, w * 0.55); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); } } g.stroke(); };
-    for (const [col, k, b] of [['rgba(255,90,200,.9)', 2.4, 14], ['#fff6c8', 1, 0]]) { g.strokeStyle = col; g.lineCap = 'round'; g.shadowColor = '#ff5cc8'; g.shadowBlur = b; for (let i = 0; i < 8; i++) arm(128, 128, i * 0.785 + rnd(-0.2, 0.2), 112, 5 * k); }
-    const t = new THREE.CanvasTexture(c); if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; return t;
+  // dark lines that darken the wall they are in (multiplied, so always the wall's own colour, by day and by night) and, for the
+  // first moment, a thin pink glow in the same lines (2026-12-25, toxic round 4). Never wider than T.crackSize, never past the wall's edge.
+  const [crackTex, glowTex] = (() => {
+    const arms = [], arm = (x, y, a, l, w) => { const p = [[x, y]]; arms.push([p, w]); const a0 = a; for (let i = 0; i < 6; i++) { a = a0 + rnd(-0.75, 0.75); x += Math.cos(a) * l / 6; y += Math.sin(a) * l / 6; p.push([x, y]); if (w > 3 && i && i < 4 && Math.random() < 0.45) arm(x, y, a0 + pick([-0.9, 0.9]), l * 0.4, w * 0.5); } };
+    for (let i = 0; i < 6; i++) arm(128 + rnd(-5, 5), 128 + rnd(-5, 5), i * 1.047 + rnd(-0.3, 0.3), rnd(80, 124), 4.5);
+    const tex = (bg, passes) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 256); g.lineCap = 'round';
+      for (const [col, k, blur] of passes) { g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = blur; for (const [p, w] of arms) for (let i = 1; i < p.length; i++) { g.lineWidth = Math.max(1, w * k * (1 - i / 9)); g.beginPath(); g.moveTo(p[i - 1][0], p[i - 1][1]); g.lineTo(p[i][0], p[i][1]); g.stroke(); } }
+      const t = new THREE.CanvasTexture(c); if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+    return [tex('#ffffff', [['rgba(110,100,95,.22)', 3, 8], ['#4b423e', 1, 0]]), tex('#000000', [['#ff5cc8', 0.7, 5]])];
   })();
-  const CRACK_M = new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  const flat = { transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
+  const CRACK_M = W.seeThrough(new THREE.MeshBasicMaterial(Object.assign({ map: crackTex, blending: THREE.MultiplyBlending }, flat)));
+  const GLOW_M = new THREE.MeshBasicMaterial(Object.assign({ map: glowTex, blending: THREE.AdditiveBlending }, flat)), glows = [];
   const CRACK_G = new THREE.PlaneGeometry(1, 1);
   const need = b => clamp(2.2 + heightOf(b) * Math.sqrt(obb(b).w * obb(b).d) / 130, 2.5, T.crackMax);
   const safe = b => !!(G.build && G.build.isBase && G.build.isBase(b));
@@ -496,12 +526,18 @@ function attach(G, api) {
       return 'down';
     }
     if (k.marks.length < 4) {
-      const m = new THREE.Mesh(CRACK_G, CRACK_M);
-      m.position.set(at.x + (at.nx || 0) * 0.12, y + (at.ny ? 0.12 : 0), at.z + (at.nz || 0) * 0.12);
-      if (at.ny) { m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6; } else { m.rotation.y = Math.atan2(at.nx || 0, at.nz || 1); m.rotation.z = Math.random() * 6; }
-      m.scale.setScalar(0.1); m.userData.to = 2.2 + Math.min(3, amt * 1.4); W.scene.add(m); k.marks.push(m);
+      const m = new THREE.Mesh(CRACK_G, CRACK_M), base = baseOf(b), top = base + heightOf(b), q = at.ny ? null : wallPoint(b, at.x, at.z), j = k.marks.length ? 0.8 : 0;   // the next ones land beside the first
+      let max = T.crackSize[1];
+      if (q) {   // all of it on this wall: not round the corner, not over the roof's edge
+        max = Math.min(max, q.L - 0.2, top - base - 0.4); const s = clamp(q.s + rnd(-j, j), max / 2, q.L - max / 2), wy = clamp(y + rnd(-j, j) * 0.6, base + max / 2 + 0.1, top - max / 2 - 0.1), sg = (at.nx || 0) * q.nx + (at.nz || 0) * q.nz < 0 ? -1 : 1;
+        m.position.set(q.x + q.dx * (s - q.s) + q.nx * sg * 0.08, wy, q.z + q.dz * (s - q.s) + q.nz * sg * 0.08); m.rotation.y = Math.atan2(q.nx * sg, q.nz * sg);
+      } else { m.position.set(at.x, y + 0.08, at.z); m.rotation.x = -Math.PI / 2; }
+      if (max > 0.5) {
+        m.rotation.z = Math.random() * 6; m.scale.setScalar(0.1); m.userData.max = max; m.userData.to = Math.min(max, T.crackSize[0] + Math.min(0.5, amt * 0.3)); W.scene.add(m); k.marks.push(m);
+        const g = new THREE.Mesh(CRACK_G, GLOW_M.clone()); g.position.z = 0.01; g.renderOrder = 1; m.add(g); glows.push({ g, t: 0 });
+      }
     }
-    for (const m of k.marks) m.userData.to = Math.min(9, m.userData.to + 0.7);
+    for (const m of k.marks) m.userData.to = Math.min(m.userData.max, m.userData.to + T.crackGrow);
     if (why === 'you' || why === 'car') { W.pop(at.x, y + 1.3, at.z, TX.CRACK[Math.min(2, stage)], '#ff9be0', 0.9); W.shake(0.12); if (G.sfx && G.sfx.bonk) G.sfx.bonk(); }
     return 'crack';
   };
@@ -512,7 +548,7 @@ function attach(G, api) {
     for (const p of b.rings) for (let i = 0, n = p.length / 2; i < n; i++) {
       const j = (i + 1) % n, x1 = p[2 * i], z1 = p[2 * i + 1], dx = p[2 * j] - x1, dz = p[2 * j + 1] - z1, L = dx * dx + dz * dz; if (L < 0.01) continue;
       const t = clamp(((x - x1) * dx + (z - z1) * dz) / L, 0, 1), cx = x1 + dx * t, cz = z1 + dz * t, d = Math.hypot(x - cx, z - cz);
-      if (d < bd) { const l = Math.sqrt(L); bd = d; r = { x: cx, z: cz, nx: -dz / l, nz: dx / l, d }; }
+      if (d < bd) { const l = Math.sqrt(L); bd = d; r = { x: cx, z: cz, nx: -dz / l, nz: dx / l, d, L: l, s: t * l, dx: dx / l, dz: dz / l }; }
     }
     return r;
   }
@@ -611,7 +647,7 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ who was inside: the scenery's secret, the jack on his spring
   const coil = W.keepGeo((() => { const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2 * 7; pts.push(new V3(Math.cos(a) * 0.9, i / 96, Math.sin(a) * 0.9)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.11, 5); })());
-  const COIL_M = new THREE.MeshLambertMaterial({ color: 0xd7dbe6 });
+  const COIL_M = W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xd7dbe6 }), 1.1);
   function guy(rec, style) {
     const p = P(); if (Math.hypot(rec.b.cx - p.x, rec.b.cz - p.z) > 110) return;
     const g = new THREE.Group(), head = W.emojiSprite(pick(style === 'jack' ? TX.JACK : TX.INSIDE), style === 'jack' ? 4.2 : 3.2), k = { g, head, rec, t: 0, y: 0, v: 26, jack: style === 'jack', to: style === 'jack' ? rec.h + 3 : 1.7 };
@@ -697,6 +733,8 @@ function attach(G, api) {
       rec.still = !busy;
       if (rec.mesh.castShadow !== undefined && !LOW) rec.mesh.castShadow = Math.hypot(rec.b.cx - p.x, rec.b.cz - p.z) < 90;
     }
+    for (let i = glows.length - 1; i >= 0; i--) { const o = glows[i]; o.t += dt; const a = 1 - o.t / T.crackGlow; if (a > 0) o.g.material.opacity = 0.8 * a; else { if (o.g.parent) o.g.parent.remove(o.g); o.g.material.dispose(); glows.splice(i, 1); } }
+    veil(dt);
     for (const [id, k] of cracks) {
       for (const m of k.marks) m.scale.setScalar(m.scale.x + (m.userData.to - m.scale.x) * Math.min(1, dt * 12));
       if (now() - k.t > T.heal) { healCrack(k.b); cracks.delete(id); }
@@ -709,7 +747,7 @@ function attach(G, api) {
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.6), 3)); geo.setAttribute('wa', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geo.groups.forEach((q, i) => { q.materialIndex = i % 3; });
     const m = new THREE.Mesh(geo, MATS.jelly); m.castShadow = !LOW; g.add(m);
-    const c = new THREE.Mesh(CRACK_G, CRACK_M); c.position.x = 1.5; g.add(c); const s = new THREE.Mesh(coil, COIL_M); s.position.x = -2; g.add(s); const h = wrongMesh('hat'); h.position.x = 3; g.add(h);
+    const c = new THREE.Mesh(CRACK_G, CRACK_M); c.position.x = 1.5; g.add(c, new THREE.Mesh(CRACK_G, GLOW_M)); const s = new THREE.Mesh(coil, COIL_M); s.position.x = -2; g.add(s); const h = wrongMesh('hat'); h.position.x = 3; g.add(h);
     return g;
   };
   // waking up from the dream: every building stands again as it was, no pieces, cracks, hats or people left, no chain paid
@@ -721,7 +759,7 @@ function attach(G, api) {
     people.length = guys.length = 0;
   };
   X.downs = downs; X.chain = chain; X.start = start; X.INSIDE = INSIDE;
-  X.test = { cracks, queue, people, wrongs, guys, need, makeWrong, plat };
+  X.test = { cracks, queue, people, wrongs, guys, need, makeWrong, plat, boxed };
   X.destroy = function () {
     alive = false; X.reset();   // a new game or leaving: every building stands again
     if (W.plats) { const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); }

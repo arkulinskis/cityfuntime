@@ -81,18 +81,20 @@ window.__camWalk = function (o) {
 
 // Big things in the way (2026-12-25, toxic round 3): fights with large figments that come at you from the camera's side, and standing in
 // what is left of a house. window.__camFight({kinds, houses, views}) -> per kind (and kind-front: right between the lens and you) {n, seen, hidden, covered, back}: shares of sampled views
-// as above; back = the camera's average distance. house: the same among the pieces, at several seconds after it broke.
+// as above; back = the camera's average distance. house: the same among the pieces, at several seconds after it broke. van / car: a parked one
+// between the lens and you; box: you stand in a house while it goes to pieces; foe = how much you see of a ball 3 m in front of you, inside = views with
+// the lens in a car or in a solid piece. {vans: 0} / {box: 0} skip these.
 window.__camFight = function (o) {
   o = Object.assign({ kinds: ['stoplight', 'gargoyle', 'brute'], secs: 14, houses: 4, w: 256, h: 144 }, o);
   const G = window.__cft, W = G.W, F = G.fun, THREE = W.THREE, R = W.renderer, pp = W.player.pos, home = { x: pp.x, z: pp.z };
   const rt = new THREE.WebGLRenderTarget(o.w, o.h), px = new Uint8Array(o.w * o.h * 4), pink = new THREE.MeshBasicMaterial({ color: 0xff00ff, fog: false, toneMapped: false, side: THREE.DoubleSide });
   const count = () => { R.readRenderTargetPixels(rt, 0, 0, o.w, o.h, px); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 240 && px[i + 1] < 12 && px[i + 2] > 240) n++; return n; };
-  const seen = () => {
-    if (!W.avatar.visible) return 0;
-    const old = [], off = [], a0 = R.shadowMap.autoUpdate; W.avatar.traverse(m => { if (m.isMesh && m.visible) { old.push([m, m.material]); m.material = pink; } });
+  const seen = who => {
+    who = who || W.avatar; if (!who.visible) return 0;
+    const old = [], off = [], a0 = R.shadowMap.autoUpdate; who.traverse(m => { if (m.isMesh && m.visible) { old.push([m, m.material]); m.material = pink; } });
     const faint = W.scene.children.filter(c => c.visible && c.isMesh && c.material && c.material.transparent && c.material.opacity < 0.6); faint.forEach(c => { c.visible = false; });
     R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.clear(); R.render(W.scene, W.camera); const a = count(); faint.forEach(c => { c.visible = true; });
-    for (const c of W.scene.children) if (c.visible && c !== W.avatar) { off.push(c); c.visible = false; }
+    for (const c of W.scene.children) if (c.visible && c !== who) { off.push(c); c.visible = false; }
     const bg = W.scene.background; W.scene.background = null; R.clear(); R.render(W.scene, W.camera); const b = count(); W.scene.background = bg;
     for (const c of off) c.visible = true; for (const [m, k] of old) m.material = k; R.setRenderTarget(null); R.shadowMap.autoUpdate = a0;
     return b ? Math.min(1, a / b) : 0;
@@ -120,6 +122,25 @@ window.__camFight = function (o) {
     X.knock(b, { why: 'you', delay: 0, from: { x: b.cx + 6, z: b.cz } }); W.teleport(b.cx, b.cz); G.stepSim(30 * 3);
     for (let t = 0; t < 10; t++) { for (let k = 0; k < 6; k++) { W.teleport(b.cx + Math.cos(t * 2.4) * t * 0.6, b.cz + Math.sin(t * 2.4) * t * 0.6); well(); W.cam.yaw = k * Math.PI / 3; W.cam.pitch = 0.32; G.stepSim(12); add('house', W.cam.cur); add('house-' + st, W.cam.cur); } }
   }
-  for (const k in res) { const a = res[k]; for (const q of ['seen', 'back', 'hidden', 'covered']) a[q] = +(a[q] / a.n).toFixed(2); }
+  // parked vans and cars between the lens and you (toxic round 4): you, and a pink ball as big as a figment 3 m in front of you
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0x888888 })); W.scene.add(ball);
+  const addBall = (k, yaw) => { ball.position.set(pp.x - Math.sin(yaw) * 3, pp.y + 1, pp.z - Math.cos(yaw) * 3); ball.updateMatrixWorld(true); const v = seen(ball), a = res[k]; a.foe = (a.foe || 0) + v; };
+  const clearAll = () => { for (const m of F.monsters.slice()) F.removeMonster(m); };
+  if (o.vans !== 0) {
+    clearAll(); const L = []; for (let x = -90; x <= 90; x += 1.5) for (let z = -90; z <= 90; z += 1.5) { const c = W.carAt(home.x + x, home.z + z, 0); if (c && !L.includes(c)) L.push(c); }
+    for (const kind of ['van', 'car']) for (const c of L.filter(q => !!q.van === (kind === 'van')).slice(0, o.vans || 6)) for (const [ux, uz, d] of [[c.ux, c.uz, 3.4], [-c.ux, -c.uz, 3.4], [-c.uz, c.ux, 2], [c.uz, -c.ux, 2]]) {
+      const x = c.x + ux * d, z = c.z + uz * d; if (!W.clearAt(x, z, 0.5) || W.carAt(x, z, 0.4) || W.roofAt(c.x - ux * 4, c.z - uz * 4) != null) continue;
+      for (const pitch of [0.02, 0.32]) { W.teleport(x, z); well(); W.cam.yaw = Math.atan2(-ux, -uz); W.cam.pitch = pitch; W.cam.cur = W.cam.dist; G.stepSim(20); add(kind, W.cam.cur); addBall(kind, W.cam.yaw); const q = W.camera.position, i = W.carAt(q.x, q.z, 0); if (i && q.y - W.groundAt(q.x, q.z) < (i.van ? 2.1 : 1.45)) res[kind].inside = (res[kind].inside || 0) + 1; }
+    }
+  }
+  // you stand where a house goes to pieces: its boxes are all round you and the camera
+  if (X && o.box !== 0) { let n = 0;
+    for (const style of ['balloon', 'popcorn', 'jack', 'stage']) for (const b of W.standingNear(home.x, home.z, 200).filter(q => q.h < 12 && q.x1 - q.x0 > 6).slice(n, n += 2)) {
+      clearAll(); const r = X.start(b, { style, why: 'you' }); if (!r) continue;
+      for (let i = 0; i < 40; i++) { pp.x = b.cx; pp.z = b.cz; well(); W.cam.yaw = i * 0.5; W.cam.pitch = 0.2; G.stepSim(4); add('box', W.cam.cur); addBall('box', W.cam.yaw); if (X.test.boxed && X.test.boxed(W.camera.position)) res.box.inside = (res.box.inside || 0) + 1; }
+      X.standUp(r, true);
+    } }
+  W.scene.remove(ball);
+  for (const k in res) { const a = res[k]; if (a.foe != null) a.foe = +(a.foe / a.n).toFixed(2); for (const q of ['seen', 'back', 'hidden', 'covered']) a[q] = +(a[q] / a.n).toFixed(2); }
   W.teleport(home.x, home.z); rt.dispose(); pink.dispose(); return res;
 };

@@ -15,6 +15,7 @@
 
 ## How a building goes
 
+0. **Looks of a crack** (toxic round 4): dark lines multiplied over the wall (`crackTex`), at most `crackSize[1]` m, kept inside that wall; `glowTex` glows pink for `crackGlow` s. `veil` fades pieces between the lens and you, and all round you while you stand among them.
 1. **Something knocks it:** `X.crack(b, amount, at, why)` (bonks via `X.bonk` from cft-fun `F.attack`, cars via `W.onCarWall`, stomps via `W.onPropBounce` `k: 'roof'`, thrown pieces) adds up to `need(b)`; `X.knock(b, o)` queues it straight away (house gun, a falling tower, MEGAs via `X.mega`). The queue starts one building per `gap` seconds.
 2. **`start`** picks the style (`X.styleOf`: by height, shop, gable, then the building's own dice), hides the real one (`W.smashBuilding`), cuts it up (`cells`, along its longest wall `obb`, leaving out what isn't inside the footprint) and builds one mesh (`makeMesh`).
 3. **`act`** is the show before it breaks: jelly wobbles (`rec.warp` bends every vertex), a tower turns round its foot (domino), popcorn / stage / jack rattle, a balloon swells. **`burst`** frees the pieces. `topple` is the tower's landing: neighbours, figments, MEGAs (`G.camp.wreckHit`).

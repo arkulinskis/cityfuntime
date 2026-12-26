@@ -78,7 +78,6 @@ function attach(G, api) {
   H.word = function (text, tone, sub, big) { if (level() && alive) U.words.word(text, tone, sub, big); };
   // H.ticker('You look amazing!', 'Maya'): a compliment at the top of the screen
   H.ticker = function (text, who, e) { if (level() && alive) U.words.ticker(fill(text), who, e); };
-  const someone = () => pick(D.CRUSH_NAMES || ['Someone']);
 
   // ------------------------------------------------------------------ swagger and main character mode
   H.mainOn = () => mainT > 0;
@@ -133,24 +132,23 @@ function attach(G, api) {
         swag(o.wreck ? SW.wreck : SW.smash);
         break;
       }
-      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); later(1200, () => H.ticker(pick(HY.hero), someone(), '🌟')); cheer(p, 1); break;
-      case 'level': H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); later(900, () => H.ticker('Level ' + o.lv + '?! You keep getting better, {name}!', someone(), '⭐')); break;
+      case 'mission': H.word(pick(HY.mission), 'gold', (o.m && o.m.title) || '', true); swag(SW.mission); later(1200, () => praise(pick(HY.hero), '🌟')); cheer(p, 1); break;
+      case 'level': H.word(pick(HY.level), 'violet', 'Level ' + o.lv, true); swag(SW.level); break;
       default: break;
     }
   };
   function cheer(p, chance) {
     if (!level() || Math.random() > chance) return;
-    let n = 0;
+    let n = 0; const loud = G.rt.t - cheerT > TH.cheerGap;
     for (const ped of W.life.peds) {
       if (n >= 2 || ped.ctl) break;
       const o = ped.obj.position;
       if (Math.hypot(o.x - p.x, o.z - p.z) > 22) continue;
       W.holdPed(ped, 2, Math.random() < 0.5 ? 'wave' : 'dance');
-      W.say(ped.obj, fill(pick(HY.cheers)), 1.8);
+      if (loud && !n) { cheerT = G.rt.t; W.say(ped.obj, fill(pick(HY.cheers)), 1.8); }
       W.burst(o.x, o.y + 2.2, o.z, '👏', 3, { spread: 1.2, up: 2.5, size: 0.45 });
       n++;
     }
-    if (n && Math.random() < 0.5) later(500, () => H.ticker(pick(HY.hero), someone(), '👏'));
   }
   const later = (ms, fn) => setTimeout(() => { if (alive) fn(); }, ms);
 
@@ -159,18 +157,25 @@ function attach(G, api) {
     const p = P(), list = W.life.peds.filter(ped => !ped.ctl && !(ped.hold > 0) && ped.obj.parent && Math.hypot(ped.obj.position.x - p.x, ped.obj.position.z - p.z) < r);
     return list.length ? pick(list) : null;
   }
+  // Something nice, out loud, by somebody who is there: the bubble over their head and nothing else (2026-12-25, toxic round 4: each
+  // one came twice, also in a bar on top). One rule for all of them: never two within TH.praiseGap seconds, none in a fight.
+  let praiseT = -1e9, cheerT = -1e9;
+  function praise(line, e, ped) {
+    if (!level() || G.rt.t - praiseT < TH.praiseGap || U.words.level()) return false;
+    ped = ped || nearPed(17); if (!ped) return false;
+    praiseT = G.rt.t; W.holdPed(ped, 2.6, Math.random() < 0.6 ? 'wave' : null); W.say(ped.obj, fill(line), 3.2);
+    if (e) { const o = ped.obj.position; W.burst(o.x, o.y + 2.2, o.z, e, 2, { spread: 1, up: 2, size: 0.45 }); }
+    bump('compliments');
+    return true;
+  }
   function compliment() {
     const ped = nearPed(17);
-    if (!ped) return;
+    if (!ped) return false;
     const s = save(), flirty = !s.married && !(G.fun && G.fun.noFlirt(ped)) && Math.random() < TH.flirtShare, heroic = G.rt.t - killT < 20 && Math.random() < 0.5;
-    const line = fill(pick(heroic ? HY.hero : flirty ? HY.flirts : HY.compliments));
-    W.holdPed(ped, 2.6, Math.random() < 0.6 ? 'wave' : null);
-    W.say(ped.obj, line, 3.2);
-    if (flirty) { const o = ped.obj.position; W.burst(o.x, o.y + 2.2, o.z, '💕', 3, { spread: 1, up: 2, size: 0.45 }); }
-    H.ticker(line, someone(), flirty ? '😘' : heroic ? '🌟' : '💬');
-    bump('compliments');
+    if (!praise(pick(heroic ? HY.hero : flirty ? HY.flirts : HY.compliments), flirty ? '💕' : '', ped)) return false;
     swag(SW.compliment);
     if (Math.random() < 0.3) G.addHappy(1);
+    return true;
   }
   // a fan comes running for a selfie, or an admirer brings you a present (gear)
   function startFan(gift) {
@@ -230,7 +235,7 @@ function attach(G, api) {
     const x = Math.random(), q = x < 0.04 ? 4 : x < 0.22 ? 3 : x < 0.6 ? 2 : 1;
     const slot = pick(['hand', 'hand', 'head', 'body', 'feet', 'weapon']);
     const it = R.add(R.make(q, Math.max(1, G.level() + (q >= 3 ? 1 : 0)), { slot }), 'gift');
-    if (it) { H.word('🎁 A GIFT FOR YOU', 'pink', it.n); U.banner('🎁 ' + it.n, 'A present from an admirer. Phone → Character to wear it.', 'loot q' + Math.max(1, it.q)); }
+    if (it) { H.word('🎁 A GIFT FOR YOU', 'pink', it.n); if (it.q < 3) U.banner('🎁 ' + it.n, 'A present from an admirer. Phone → Character to wear it.', 'loot q' + Math.max(1, it.q)); }   // Rare and better: cft-rpg `add` already opened its card
     swag(SW.gift); G.addHappy(3);
   }
 
@@ -324,7 +329,7 @@ function attach(G, api) {
     swag(SW.outpost);
     for (const ped of W.life.peds) { const q = ped.obj.position; if (Math.hypot(q.x - pl.pin.x, q.z - pl.pin.z) < 35 && !ped.ctl) { W.holdPed(ped, 4, 'dance'); if (Math.random() < 0.4) W.say(ped.obj, fill(pick(HY.cheers)), 2.4); } }
     W.burst(pl.pin.x, W.groundAt(pl.pin.x, pl.pin.z) + 2, pl.pin.z, '🎉', 14, { spread: 5, up: 7 });
-    later(1600, () => H.ticker('You freed ' + (pl.name || o.n) + '! You\'re amazing, {name}!', someone(), o.e));
+    later(1600, () => praise('You freed ' + (pl.name || o.n) + '! You\'re amazing, {name}!', o.e));
     G.dirty(true);
   }
   // E at a liberated outpost: the free daily treat; at an occupied one: a nudge
@@ -336,7 +341,6 @@ function attach(G, api) {
       h.free[pl.id] = s.day;
       if (o.what === 'energy') { s.energy = G.maxEnergy(); G.giveItem(o.freeItem, 1); } else { if (G.fun) G.fun.heal(9999); G.giveItem(o.freeItem, 2); }
       U.feed(o.e, (o.what === 'energy' ? 'Free double-double: energy full' : 'Free snack bag: health full') + ' · "' + pick(['Anything for our hero!', 'On the house, always!', 'You\'re the best!', 'For you? Free forever.']) + '"');
-      H.ticker(pick(['Our hero is back!!', 'Everyone, it\'s {name}!', 'The usual, superstar?']), 'Staff', o.e);
       swag(4); G.sfx.cash(); G.dirty();
     } };
     return null;
@@ -580,7 +584,7 @@ function attach(G, api) {
     if (lv) {
       compT -= dt;
       const R2 = a => rnd(a[0], a[1]);
-      if (compT <= 0) { compT = R2(lv === 2 ? TH.compliment : TH.complimentSome); compliment(); }
+      if (compT <= 0) { compT = compliment() ? R2(lv === 2 ? TH.compliment : TH.complimentSome) : 5; }
       fanT -= dt; giftT -= dt;
       if (fanT <= 0 && !fan) { fanT = R2(lv === 2 ? TH.fan : TH.fanSome); startFan(false); }
       if (giftT <= 0 && !fan) { giftT = R2(lv === 2 ? TH.gift : TH.giftSome); if (!startFan(true)) giftT = 20; }
@@ -594,7 +598,7 @@ function attach(G, api) {
       smash: c.smash || 0, wrecks: c.wrecks || 0, parries: c.parries || 0, blocks: c.blocks || 0, dodges: c.dodges || 0, compliments: c.compliments || 0, borrowed: c.borrowed || 0 };
   };
   // tests: start a fan or a gift now, fill the swagger, liberate the nearest outpost pack
-  H.test = { fan: g => startFan(!!g), swag, compliment, packs, spawnPack, liberate, updatePointers, blips };
+  H.test = { fan: g => startFan(!!g), swag, compliment: () => { praiseT = -1e9; return compliment(); }, praise, packs, spawnPack, liberate, updatePointers, blips };
   H.destroy = function () {
     alive = false;
     layer.remove(); swagEl.remove();
@@ -602,8 +606,6 @@ function attach(G, api) {
     for (const b of blips.values()) W.scene.remove(b.beam, b.label);
   };
   st();
-  // a warm welcome
-  later(2600, () => { if (onStory() && level()) H.ticker(pick(HY.welcome), 'The city', '🏙️'); });
   return H;
 }
 
