@@ -35,7 +35,7 @@ window.__balOut = []; window.__balDone = false;
     await ready();
     for (const id of G.activeMissions()) G.abandon(id);
     if (!s.m['c1-couch'] || s.m['c1-couch'].s !== 'done') s.m['c1-couch'] = { s: 'done', done: 1 };
-    s.clock = 12; s.money = 9000;
+    s.clock = 12; s.money = 9000; s.xp = Math.max(s.xp, G.xpAt(75));   // weapons unlock by level (D.ARSENAL): this one may buy them all
     const home = G.homeSpot();
     const sp0 = W.randomWalkSpot(home.x, home.z, 120, 220, (x, z, sg) => sg.car && sg.w >= 8) || { x: home.x + 150, z: home.z };
     W.teleport(sp0.x, sp0.z); sim(30); G.setRide(null); clear();

@@ -637,6 +637,9 @@ function attach(G, api) {
       m.t += dt;
       // sunrise, or left far behind
       if ((!night && m.nightBorn && !m.event && !def.boss && m.t > 3) || d > 170 || (m.event && m.t > m.event) || (def.boss && !night && m.t > 20)) { removeMonster(m, d < 80); continue; }
+      // round your home nobody starts a fight, unless you stay right beside one (2026-12-26: "ordinary enemies are lawn ornaments")
+      m.nearT = d < TM.beside && onFoot() && !quiet() && !F.dying && !m.def.boss ? (m.nearT || 0) + dt : 0;
+      if (m.nearT > TM.besideSecs && !(m.mad > G.rt.t + 1)) m.mad = G.rt.t + 6;
       let sp = 0;
       if (Math.abs(m.kx) + Math.abs(m.kz) > 0.2) { // flying back from a bonk
         const e = { x: m.x, z: m.z }; e.x += m.kx * dt; e.z += m.kz * dt; W.collide(e, m.r); m.x = e.x; m.z = e.z;

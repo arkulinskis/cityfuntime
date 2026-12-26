@@ -114,6 +114,7 @@ Each group is read by the module named; the line comment in cft-content.js is th
 | `regenDelay` / `regen` | 5 / 0.025 | you heal `regen` × max health per s after `regenDelay` s out of a fight |
 | `hpGrow` | 0.15 | figment health growth per level of yours (= `player.dmgPerLevel` keeps hits-to-win constant) |
 | `champHp` / `champAtk` / `champXp` / `champSize` | 2 / 1.05 / 2.5 / 1.15 | champion multipliers (their hits land through light bonks: `D.MOVES.grit`, `breath`) |
+| `beside` / `besideSecs` | 9 / 2.5 | near home: stay this near a figment (m) for so long (s) and it attacks after all |
 | `homeSafe` / `grudge` / `madAggro` | 14 / 40 / 32 | metres round home where figments leave you alone; seconds a bonked pack stays after you anyway, from how far |
 
 ### `player` (L1819) — cft-game.js, cft-fun.js via `D.calc`; server `Game.level_of`

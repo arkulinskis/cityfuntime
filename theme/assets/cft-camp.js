@@ -1122,6 +1122,7 @@ function attach(G, api) {
     const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
     obj.traverse(c => { if (c.isMesh) c.castShadow = !LOW; });
+    const bb = new THREE.Box3().setFromObject(obj), wide = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;   // its real width: the camera needs it (megaView)
     obj.position.set(x, gy(x, z), z);
     W.scene.add(obj);
     const heart = new THREE.Group();
@@ -1140,6 +1141,7 @@ function attach(G, api) {
     const m = { def, obj, heart, label, tag, x, z, hp: mhp, mhp, atk: T.megaAtk * baseHp(L), lvl: L + 3, size, h: (obj.userData.h || 1.6) * size, r: size * 0.55,
       state: 'walk', t: 0, cd: 4, expose: 0, wet: 0, stepT: 0, n: 0, intro: !!intro, hx: x, hy: 0, hz: z, rings: [], open: true, openT: 0, hid: 0, go: null, met: 0,
       kind: 'mega', stun: 0, recover: 0, left: intro || def.make ? 0 : T.megaMoves, tl: [] };   // open = in plain view of you; hid = seconds it wasn't; go = where it will be; met = its entrance (megaView)
+    m.body = isFinite(wide) ? clamp(wide, m.r, m.r * 1.5) : m.r;
     m.mega = e => { const dx = e.x - m.x, dz = e.z - m.z, l = Math.hypot(dx, dz) || 1, a = m.r * 0.4; if (W.roofAt(e.x + dx / l * a, e.z + dz / l * a) != null) { e.x = m.x; e.z = m.z; m.bonk = true; } };   // a charge into a house ends there (cft-moves.js)
     K.megas.push(m);
     U.banner(def.e + ' MEGA FIGMENT: ' + def.n, def.line + ' Jump its stomp, then hit the glowing heart while it\'s dizzy.', 'fail');
@@ -1437,7 +1439,7 @@ function attach(G, api) {
         if (far > 0 && far < T.megaLunge && (dx * f.x + dz * f.z) / d > 0.3) { p.x += dx / d * far; p.z += dz / d * far; W.collide(p, 0.4); lunge = true; }
       }
       if (m.expose > 0 && Math.hypot(m.hx - p.x, m.hz - p.z) < w.reach + (lunge ? 1.5 + T.megaLunge : 1.5)) {   // a lunge lands, also when a wall nudges you aside
-        W.player.face = Math.atan2(-(m.hx - p.x), -(m.hz - p.z)); hitMega(m, w.dmg, 'heart', f, w.word); return true; }
+        W.player.face = Math.atan2(-(m.hx - p.x), -(m.hz - p.z)); hitMega(m, Math.max(w.dmg, D.SLAP.dmg * 1.6 * D.calc.dmgMul(lvl())), 'heart', f, w.word); return true; }   // on the heart your bare hand counts as a basic weapon (2026-12-26: nine openings with fists)
       if (!lined && Math.hypot(m.x - p.x, m.z - p.z) < m.r + w.reach + 0.8) { hitMega(m, w.dmg, 'body', f, w.word); return true; }
     }
     return false;
@@ -1466,6 +1468,7 @@ function attach(G, api) {
   function megaView(dt, paused) {
     const m = K.megaNear(160), p = P(), d = m ? Math.hypot(m.x - p.x, m.z - p.z) : 1e9, cam = W.cam, foot = onFoot();
     W.bossNear = !!m && d < 60;
+    W.megaBody = m && d < 60 && !m.hidden ? { x: m.x, z: m.z, y: gy(m.x, m.z), r: m.body, h: m.h } : null;   // the picture looks through it (cft-world updateCamera)
     const yawTo = m ? Math.atan2(-(m.x - p.x), -(m.z - p.z)) : 0, off = m ? Math.atan2(Math.sin(yawTo - cam.yaw), Math.cos(yawTo - cam.yaw)) : 0;
     W.bossAhead = W.bossNear && m.open ? clamp((1.1 - Math.abs(off)) / 0.4, 0, 1) * clamp((60 - d) / 15, 0, 1) : 0;
     if (!m) { mark.hidden = true; plateOn = seesIt = false; turn = null; return; }
@@ -1744,7 +1747,7 @@ function attach(G, api) {
   K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse, sheltered };
   K.destroy = function () {
     alive = false; dropHurricane();
-    mark.remove(); W.bossNear = false; W.bossAhead = 0;
+    mark.remove(); W.bossNear = false; W.megaBody = null; W.bossAhead = 0;
     for (const m of K.megas.slice()) removeMega(m);
     for (const m of iced.slice()) thaw(m);
     for (const f of K.fires.slice()) removeFire(f, false);

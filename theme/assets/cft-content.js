@@ -2266,6 +2266,7 @@ D.TUNE = {
     champChance: 0.07,            // chance a spawn is a champion pack of three
     aggro: 17,                    // metres at which a figment notices you
     homeSafe: 14,                 // metres round your home where no figment starts a fight...
+    beside: 9, besideSecs: 2.5,   // ...unless you stay this near one for so long: then it comes for you after all
     grudge: 40, madAggro: 32,     // ...but bonk one and it and its pack come for you anywhere, from madAggro metres, until grudge seconds after your last bonk
     hpPerLevel: 0.18, atkPerLevel: 0.1,   // growth per monster level above (or below) yours
     gearShare: 0.5,               // how much of your weapon + damage bonus figment health follows (0 = none, 1 = all of it)
@@ -2278,7 +2279,8 @@ D.TUNE = {
   },
   goal: {                         // what the arrow follows (cft-game.js goalTick, nearGiver, reachOf, lateJob; toxic round 3)
     again: 3,                     // seconds a followed step may be without a goal, then its place is chosen again
-    swap: 30,                     // nothing followed: a nearer person with a mission takes over at most this often (seconds)
+    swap: 30, still: 4,           // nothing followed: a nearer person with a mission takes over at most this often (seconds), and only after you stood still for so long
+    stale: 2,                     // the arrow was busy with something else for this long: it picks the nearest person afresh
     pace: 4, nearest: 120,        // timed deliveries: an address is at most pace x seconds away, in a straight line (you walk 8 m/s), but never nearer than this limit
     late: 0.5, tried: 0.75,       // a job that ran out of time pays this share, if you got nearer than this share of the way
   },
@@ -2385,7 +2387,8 @@ D.TUNE = {
     gunAmmo: 8,                   // ammo inside a shooter you already own
   },
   cine: {                         // mission scenes (cft-cine.js, toxic round 4): a shot is used only when the speaker's face is really in it
-    wait: 0.35,                   // seconds a roll, jump or swing gets to end before the scene starts
+    wait: 0.35,                   // seconds a roll or a jump gets to end before the scene starts
+    air: 8,                       // seconds a web pull, a climb, a glide or a fall gets: nobody phones you in the middle of a swing (2026-12-26)
     near: 12, high: 2.6,          // who is this near (m, and up or down) is in the scene; anybody else calls you
     seen: 0.5, lens: 0.25,        // the share of the face that must be free; the share of the picture something right before the lens may fill
     again: 0.5, looks: 5,         // seconds between two looks at a running shot; how many cameras are tried on a real picture before the dark card comes
@@ -2456,7 +2459,7 @@ D.TUNE = {
     fireMax: 28, fireMaxLow: 14, fireSpread: [2.5, 5], fireHurt: 6, fireEvery: [70, 140],   // fires at once, seconds between spreads, damage/s, random fires (when on)
     stormEvery: [240, 420], stormSecs: 45, strikeEvery: [1.6, 3.2],   // lightning storms
     strikeYou: 20, strikeHurt: [10, 15], strikeKeep: 20, strikeNear: 5, strikeTree: 2.6,   // at most one strike at you per this many s; health it takes; it never leaves you less; this near counts as at you; under a tree within this = safe
-    megaEvery: [420, 720], megaHits: 36, megaWeak: 3, megaArmor: 0.15, megaAtk: 0.17, megaSpeed: 3.4,   // mega: hits of a basic weapon on the weak spot to kill, damage x on it, x off it, hit = share of base health
+    megaEvery: [420, 720], megaHits: 30, megaWeak: 3, megaArmor: 0.15, megaAtk: 0.17, megaSpeed: 3.4,   // mega: hits of a basic weapon on the weak spot to kill, damage x on it, x off it, hit = share of base health
     megaReach: 48, megaHeal: 0.33,   // this near a living MEGA you heal by yourself at megaHeal x the usual speed (cft-fun regen)
     megaClear: 5, megaPop: 2.5, megaLunge: 2.2,   // no loose building pieces this near its open heart (m); how far out of its body the heart pops towards you; a punch this much too short still lunges to it
     megaStop: 21, megaHide: 1.7,     // it comes this near and stops there, but only where you can see it; walks megaHide x faster while a house hides it
@@ -2530,6 +2533,7 @@ D.TUNE.house = {
 
 // destruction (cft-wreck.js, 2026-12-24): how buildings go down
 D.TUNE.wreck = {
+  wallShare: 0.67,                                    // of a piece's broken sides this share still shows the house's own wall, the rest its silly inside
   pieces: 300, piecesLow: 110, per: 36, perLow: 14,   // pieces lying about in the whole city; per building
   max: 16, maxLow: 8, gap: 0.12,                      // buildings down at once; seconds between two starting
   crackMax: 8, bonk: 0.55, stomp: 0.8, car: 0.09,     // knocks a big building takes; what a bonk, a roof stomp and a car (x speed into the wall) count for

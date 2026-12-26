@@ -1080,7 +1080,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // Trees, bushes, street furniture, parked cars, house details and loose pieces of buildings; not the houses themselves.
   // SEE is shared by all of them and set once a frame (updateCamera): a = where your body is on the picture (-1..1), how far
   // away, on / off; b = 1 / the hole's half width and half height, from where to where the lens is kept clear (metres).
-  const SEE = { cftSeeA: { value: new THREE.Vector4(0, 0, 0, 0) }, cftSeeB: { value: new THREE.Vector4(1, 1, 0.5, 1.3) }, cftSeeP: { value: new THREE.Vector4(0, 0, 0, 0) } };   // P = your chest in the world, w = whole things may fade
+  const SEE = { cftSeeA: { value: new THREE.Vector4(0, 0, 0, 0) }, cftSeeB: { value: new THREE.Vector4(1, 1, 0.5, 1.3) }, cftSeeP: { value: new THREE.Vector4(0, 0, 0, 0) }, cftSeeG: { value: new THREE.Vector4(0, 0, 0, 0) } };   // P = your chest in the world, w = whole things may fade
   const SEE_WHOLE = {
     // u = from the lens to you on the ground, s = how far along that line the car stands, side = how far beside it; its box is 2.4 x 1 m (half)
     car: `varying float vWhole; uniform vec4 cftSeeP;
@@ -1096,10 +1096,13 @@ float cftWhole() {
 }
 `,
     piece: 'varying float vWhole; attribute float cs; float cftWhole() { return cs; }\n',
+    // a MEGA (2026-12-26: "all I see is pink"): cftSeeG = where it stands (x, z), how near a model's own origin must be to be it, how much it fades
+    mega: 'varying float vWhole; uniform vec4 cftSeeG; float cftWhole() { return cftSeeG.w < 0.01 ? 0.0 : cftSeeG.w * (1.0 - step(cftSeeG.z, length(modelMatrix[3].xz - cftSeeG.xy))); }\n',
   };
   // deep: metres further back that are cut too, for things that never belong to a figure (a tree's crown reaches round you)
   // whole (2026-12-25, toxic round 4: "a parked van blocks the fight"): the thing fades all over, not just a hole. 'car' = a parked
   // car or van whose box lies between the lens and you (worked out per car); 'piece' = as much as its own `cs` says (cft-wreck veil).
+  // a car is never gone altogether: 28% of its dots stay, 15% right before you (2026-12-26: "I ran into a van I could not see")
   function seeThrough(mat, deep, whole) {
     if (!mat || mat.userData.cftSee) return mat;
     const Z = 'cftSeeA.z' + (deep > 0 ? ' + ' + (+deep).toFixed(2) : '');
@@ -1111,11 +1114,11 @@ float cftWhole() {
       sh.vertexShader = 'varying vec3 vSee;\n' + (whole ? SEE_WHOLE[whole] : '') + sh.vertexShader.slice(0, e) + '\tvSee = gl_Position.xyw;\n' + (whole ? '\tvWhole = cftWhole();\n' : '') + '}';
       sh.fragmentShader = `varying vec3 vSee; uniform vec4 cftSeeA; uniform vec4 cftSeeB;
 ` + (whole ? 'varying float vWhole;\n' : '') + sh.fragmentShader.replace('void main() {', `void main() {
-	${whole ? 'if (vWhole > 0.01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vWhole * 0.96) discard;' : ''}
+	${whole ? 'if (vWhole > 0.01 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vWhole * ' + (whole === 'car' ? '0.72' : '0.96') + ') discard;' : ''}
 	if (cftSeeA.w > 0.01 && vSee.z < ${Z}) {
 		vec2 sq = (vSee.xy / max(vSee.z, 0.01) - cftSeeA.xy) * cftSeeB.xy;
 		float sk = max((1.0 - smoothstep(0.5, 1.0, length(sq))) * (1.0 - smoothstep(${Z} - 0.35, ${Z}, vSee.z)), 1.0 - smoothstep(cftSeeB.z, cftSeeB.w, vSee.z)) * cftSeeA.w;
-		if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < sk * 0.94) discard;
+		if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < sk * ${whole === 'car' ? '0.85' : '0.94'}) discard;
 	}`);
     };
     mat.customProgramCacheKey = () => key0 + '|cftsee' + (deep || '') + (whole || '');
@@ -6545,7 +6548,7 @@ float cftWhole() {
           : new THREE.MeshLambertMaterial(Object.assign({ map, side: orm ? THREE.FrontSide : old.side }, orm ? { emissiveMap: glow } : {}));
         if (orm) { o.material.onBeforeCompile = glowFix; o.material.customProgramCacheKey = () => 'cft-figment-glow'; }
         if (GFX) GFX.rim(o.material);   // sets defines only, so it sits next to glowFix
-        seeThrough(o.material);   // between the camera and you: you see yourself through it (2026-12-25, toxic round 3); its white-flash and tint copies take it along
+        seeThrough(o.material, 0, 'mega');   // between the camera and you: you see yourself through it (2026-12-25, toxic round 3); its white-flash and tint copies take it along
         texs.push(map, normalMap, orm, glow);
         old.dispose();
       });
@@ -8313,6 +8316,16 @@ float cftWhole() {
       _see.set(player.pos.x, player.pos.y + (drv ? 0.9 : 0.95 * k), player.pos.z).applyMatrix4(camera.matrixWorldInverse); const z = -_see.z, h = 1 / Math.max(0.5, z) / Math.tan(camera.fov * Math.PI / 360);
       SEE.cftSeeA.value.set(_see.x * h / camera.aspect, _see.y * h, z - (drv ? 3.2 : 0.5 * Math.max(1, W.bigK || 1)), W.showOff || player.loop ? 0 : 1);
       SEE.cftSeeP.value.set(player.pos.x, player.pos.y + 0.95 * k, player.pos.z, drv || W.showOff ? 0 : 1);
+      { // a MEGA round the lens, or its body between the lens and you: it turns to thin mist (W.megaBody, cft-camp megaView)
+        const g = W.megaBody, V = SEE.cftSeeG.value; let to = 0;
+        if (g && !W.showOff) {
+          const lx = camera.position.x - g.x, lz = camera.position.z - g.z, qx = player.pos.x - camera.position.x, qz = player.pos.z - camera.position.z, L2 = qx * qx + qz * qz || 1;
+          const s0 = -(lx * qx + lz * qz) / L2, s = Math.max(0, Math.min(1, s0)), side = Math.hypot(lx + qx * s, lz + qz * s), y = camera.position.y + (player.pos.y + 1 - camera.position.y) * s - g.y;
+          if (y < g.h * 1.05) to = Math.hypot(lx, lz) < g.r + 1.2 ? 0.88 : s0 > 0 && s0 < 1 && side < g.r * 0.9 ? 0.7 : 0;   // behind you (s0 > 1) it stays solid: that is the fight
+          V.x = g.x; V.y = g.z; V.z = Math.max(2, g.r * 0.5);
+        }
+        cam.megaK = (cam.megaK || 0) + (to - (cam.megaK || 0)) * (1 - Math.exp(-(to > (cam.megaK || 0) ? 14 : 5) * dt)); V.w = cam.megaK < 0.01 ? 0 : cam.megaK;
+      }
       SEE.cftSeeB.value.x = camera.aspect / (h * (drv ? 2.6 : 1.45 * k)); SEE.cftSeeB.value.y = 1 / (h * (drv ? 1.7 : 1.7 * k));
     }
     camera.getWorldDirection(aimDirV); W.aimRay = { ox: camera.position.x, oy: camera.position.y, oz: camera.position.z, dx: aimDirV.x, dy: aimDirV.y, dz: aimDirV.z, from: lens };

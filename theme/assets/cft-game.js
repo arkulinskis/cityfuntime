@@ -3012,13 +3012,16 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     return nearGiver();
   }
   // Nothing followed: the nearest person with a mission. It stays that person until they have none left; a nearer one takes over
-  // at most every D.TUNE.goal.swap seconds (2026-12-25, toxic round 3: Max, Kim and Mo in 3 seconds while driving).
+  // at most every D.TUNE.goal.swap seconds (2026-12-25, toxic round 3: Max, Kim and Mo in 3 seconds while driving), and only
+  // while you stand still. After a mission, a marker or a race it starts afresh with the nearest one (2026-12-26: 1.1 km away).
   function nearGiver() {
     const p = P(), was = rt.giver, d = s => Math.hypot(s.x - p.x, s.z - p.z), list = rt.spots ? [...rt.spots.values()].filter(s => s.open.length) : [];
     if (!list.length) return null;
-    let s = was && list.find(q => q.key === was.key);
+    const fresh = !was || rt.t - was.seen > GT.stale || rt.t < was.seen, moves = Math.abs(W.player.speed || 0) > 0.5 || Math.hypot(W.player.vel.x, W.player.vel.z) > 0.5;
+    if (was) was.seen = rt.t; if (moves || rt.giverStill == null) rt.giverStill = rt.t;
+    let s = !fresh && list.find(q => q.key === was.key);
     const best = list.reduce((a, b) => (d(b) < d(a) ? b : a));
-    if (!s || (best !== s && rt.t - was.t >= GT.swap && d(best) < d(s) * 0.8)) { s = best; rt.giver = { key: s.key, t: rt.t }; }
+    if (!s || (best !== s && rt.t - was.t >= GT.swap && rt.t - rt.giverStill >= GT.still && d(best) < d(s) * 0.8)) { s = best; rt.giver = { key: s.key, t: rt.t, seen: rt.t }; }
     return { x: s.x, z: s.z, label: (s.who === 'boss' ? 'Boss' : D.CAST[s.who].n) + ' has a mission', e: '!' };
   }
   // once per goal update: the goal, never a broken one, and the watchdog: a followed step without one gets its place again

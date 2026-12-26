@@ -148,7 +148,9 @@ function attach(G, api) {
       const L = c.local = [];   // the 8 corners round the piece's centre
       for (let k = 0; k < 8; k++) { const x = k & 1 ? 1 : -1, y = k & 2 ? 1 : -1, z = k & 4 ? 1 : -1; L.push(x * c.hx, y * c.hy + (y > 0 && c.top ? c.top[(k & 1) + (k & 4 ? 2 : 0)] : 0), z * c.hz); }
       FACES.forEach((f, fi) => {
-        const ext = c.ext ? c.ext[fi] : c.face === fi, kind = !ext ? 1 : fi === 2 ? 2 : 0, base = ci * 24 + fi * 4;
+        // two broken sides in three still wear the house's own wall: it falls apart into bits of a house, with something silly inside (2026-12-26: "green cubes with stickers")
+        const wall = c.ext && style !== 'domino' && fi !== 2 && fi !== 3 && hash(ci * 6 + fi + 0.5) < T.wallShare;
+        const ext = c.ext ? c.ext[fi] || wall : c.face === fi, kind = !ext ? 1 : fi === 2 ? 2 : 0, base = ci * 24 + fi * 4;
         f.forEach((k, vi) => {
           const v = base + vi, lx = L[k * 3], ly = L[k * 3 + 1], lz = L[k * 3 + 2], a = c.a + lx, cc = c.c + lz, y = c.y + ly;
           const C = kind === 2 ? rc : wc, dk = kind === 0 ? 0.72 + 0.28 * Math.min(1, y / 7) : 1;

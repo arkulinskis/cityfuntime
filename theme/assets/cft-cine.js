@@ -290,7 +290,7 @@ C.attach = function (G) {
   // by a drunk pigeon"). No shot is used before it was looked at: whose face it is about must be in the picture, between the black
   // bars, turned to us, big enough, with nothing in front of it, and nothing may fill the lens. First by sums (walls, cars, people),
   // then on a very small picture of the real street (W.shotDepth), which also sees trees, signs, hair and whatever you carry.
-  const TC = Object.assign({ wait: 0.35, near: 12, high: 2.6, seen: 0.5, lens: 0.25, again: 0.5, looks: 5 }, D.TUNE.cine), pcam = new THREE.PerspectiveCamera();
+  const TC = Object.assign({ wait: 0.35, air: 8, near: 12, high: 2.6, seen: 0.5, lens: 0.25, again: 0.5, looks: 5 }, D.TUNE.cine), pcam = new THREE.PerspectiveCamera();
   function people() {   // everybody whose body could be in the way
     const out = [], P = W.player.pos, add = o => { if (o && o.visible !== false && o.position && Math.hypot(o.position.x - P.x, o.position.z - P.z) < 12 && !out.includes(o)) out.push(o); };
     for (const p of (W.peds && W.peds()) || []) add(p.obj);
@@ -619,6 +619,8 @@ C.attach = function (G) {
   async function stand(o) {
     const p = W.player, busy = () => !p.grounded || p.dodge || p.climb || W.tether || (W.swinging && W.swinging()), driving = () => !!W.ride && W.ride().mode === 'drive';
     if (o.actor && !driving() && close(o.actor)) { W.settle && W.settle(); return false; }   // you pressed E: here and now
+    const up = () => p.climb || W.tether || (W.swinging && W.swinging()) || (!p.grounded && p.pos.y - W.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 0.3) > 2.2);
+    for (const t0 = performance.now(); up() && !driving() && !G.rt.busy && !U.isOpen() && performance.now() - t0 < TC.air * 1000;) await sleep(50);
     for (const t0 = performance.now(); busy() && !driving() && !G.rt.busy && !U.isOpen() && performance.now() - t0 < TC.wait * 1000;) await sleep(25);
     if (driving() || p.climb || W.tether) return true;
     const y = W.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 0.3), roof = W.roofAt ? W.roofAt(p.pos.x, p.pos.z) : null, floor = roof != null && roof < p.pos.y + 0.5 ? Math.max(y, roof) : y;

@@ -116,7 +116,8 @@ window.__movesOut = []; window.__movesDone = false;
     clear(); { const h = G.homeSpot(); W.teleport(h.x, h.z, 0); sim(4); let q = null; for (let i = 0; i < 300 && !q; i++) { const c0 = W.randomWalkSpot(h.x, h.z, 2, 9); if (c0) q = c0; } if (q) W.teleport(q.x, q.z, 0); sim(4);
       const near = m => { let t = 0; for (; t < 240; t++) { sim(1); s.fun.hp = F.maxHp(); if (m.mv || m.wind > 0) break; } return t; };
       const m = F.spawnMonster('rat', pp.x + 2, pp.z + 1, { hp: 9999 }); m.mcd = 0; const calm = near(m); F.hitMonster(m, { dmg: 0.01, knock: 1, word: 'BONK' }, { x: 1, z: 0 }); m.stun = 0; const mad = near(m);
-      ok(calm >= 240 && mad < 240, 'at home nothing starts on you, but what you bonk fights back (after ' + (mad / 30).toFixed(1) + ' s)'); }
+      const T0 = D.TUNE.monsters.besideSecs * 30 - 2;   // (two frames of rounding)
+      ok(calm >= T0 && calm < 240 && mad < T0, 'at home nothing starts on you until you stay right beside it (' + (calm / 30).toFixed(1) + ' s), and what you bonk fights back (after ' + (mad / 30).toFixed(1) + ' s)'); }
     clear(); back();
     if (window.__fightcost) { const r = await window.__fightcost({ runs: 12, at: sp, packs: [['champs', 3, true, 'mash', 60], ['champs', 3, true, 'smart', 25], ['ordinary', 1, false, 'mash', 40]] }); r.lines.forEach(info);
       ok(r.res['champs mash'].lost > 18 && r.res['champs mash'].lost < 70, 'mashing through a champion pack costs a good part of your health (' + r.res['champs mash'].lost.toFixed(0) + '%)');

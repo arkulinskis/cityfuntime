@@ -560,7 +560,7 @@ function attach(G, api) {
     updateFan(dt);
     if (mainT > 0) {
       mainT -= dt; mainFx -= dt;
-      if (mainLight) { mainLight.intensity = 1.6 + Math.sin(G.rt.t * 6) * 0.3; const ap = W.avatar.position; mainLight.position.set(ap.x, ap.y + 2.2, ap.z); }
+      if (mainLight) { mainLight.intensity = 0.8 + Math.sin(G.rt.t * 6) * 0.15; const ap = W.avatar.position; mainLight.position.set(ap.x, ap.y + 2.2, ap.z); }
       if (mainFx <= 0) {
         mainFx = 0.35; const p = P();
         W.burst(p.x, p.y + 1.2, p.z, Math.random() < 0.5 ? '✨' : '⭐', 1, { spread: 1.6, up: 2.5, size: 0.45, life: 0.8 });

@@ -20,10 +20,12 @@ Both would keep playing the new build. Tester 2 stopped the old build in mission
 Frame rate, five 60-second runs each, other programs busy on the PC, a random route per run:
 old 175.6, 81.8, 84.5, 132.4, 147.9 (average 124); new 82.8, 120.6, 126.1, 89.9, 133 (average 111). Too noisy to call.
 
-Still open in the new build:
-- The camera goes inside the MEGA (solid pink screen); the fight is long with fists only.
-- Street enemies did not attack a player standing still for 16 s (the old build does the same).
-- Things that fade for the camera can vanish completely while still solid (a van, the car in mission 1).
-- The next-mission arrow changes its target, once to a person 1.1 km away.
-- A phone call can cut off a web swing.
-- A broken house can turn into green cubes with stickers on them; the old slabs looked better.
+Problems found, and what was done about them (2026-12-26):
+- The camera went inside the MEGA: it now turns to thin mist round the lens (`W.megaBody`, shader `SEE_WHOLE.mega`); the one you face stays solid.
+- Long fight with fists: on the open heart a bare hand counts as a basic weapon, `megaHits` 36 to 30.
+- Figments ignored a player standing still beside them near home: after 2.5 s within 9 m they attack (`beside`, `besideSecs`).
+- Parked cars faded to almost nothing: 28% stays, 15% right in front of you.
+- The next-mission arrow: a new nearest person after each mission, marker or race; never a change while you move (`still`, `stale`).
+- Scenes and calls wait up to 8 s for a web pull, climb or fall to end (`D.TUNE.cine.air`).
+- Broken houses: two broken sides in three still wear the house wall (`D.TUNE.wreck.wallShare`).
+- Star mode lit you like a lamp: half the light.
