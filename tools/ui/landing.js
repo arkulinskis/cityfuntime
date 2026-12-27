@@ -10,7 +10,8 @@
       await until(() => $('.land-me'), 'hero on the page');
       await until(() => CFTLand.on.debug().count > 0, 'first monster bonked');
     }
-    const f = $('.lp-hero [data-land-form]'); f.elements.q.value = 'Rue Saint-Denis, Montreal'; f.requestSubmit();
+    const f = $('.lp-hero [data-land-form]'), L = (e) => Math.round(e.getBoundingClientRect().left); if (Math.abs(L(f) - L($('.lp-hero h1'))) > 2) throw new Error('the address box is not under the headline: ' + L(f) + ' / ' + L($('.lp-hero h1'))); log.push('  ok   the address box sits under the headline');
+    f.elements.q.value = 'Rue Saint-Denis, Montreal'; f.requestSubmit();
     await until(() => location.hash === '#play', 'the address form opens the game');
     await until(() => Array.from(document.querySelectorAll('input[name=q]')).some((i) => !i.closest('[data-land-form]') && i.value === 'Rue Saint-Denis, Montreal'), 'the address is on the start screen', 40000);
     await until(() => !$('.land-layer') && !$('.land-hud'), 'the landing cleaned up after itself');

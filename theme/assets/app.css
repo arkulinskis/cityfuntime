@@ -441,7 +441,7 @@ html.ui-modal-open { overflow: hidden; }
 .land-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 88% 50%; }
 .lp-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(270deg, rgba(23, 18, 51, .94) 30%, rgba(23, 18, 51, .7) 46%, rgba(23, 18, 51, 0) 60%); }
 .lp-hero .land-copy { position: relative; z-index: 6; width: min(1240px, 100%); margin: 0 auto; padding: 48px 24px 150px; pointer-events: none; }
-.lp-hero .land-copy > * { margin-left: auto; width: min(560px, 48%); pointer-events: auto; }
+.lp-hero .land-copy > *, .lp-hero .land-copy > anvil-dropzone > * { margin-left: auto; width: min(560px, 48%); pointer-events: auto; }   /* Anvil wraps repeating and named blocks in its own tag */
 .ui .lp-hero h1 { color: #fff; font-size: clamp(2.7rem, 5.6vw, 5rem); margin-bottom: 18px; }
 .lp-lead { color: #e9e5ff; font-size: 1.2rem; line-height: 1.5; font-weight: 600; margin-top: 0; margin-bottom: 26px; }
 .land-form label { display: block; color: #fff; font: 700 1.05rem var(--font-display); margin-bottom: 8px; }
@@ -529,7 +529,7 @@ html.ui-modal-open { overflow: hidden; }
   .lp-hero { min-height: 0; align-items: end; }
   .lp-hero .land-art { height: 460px; object-position: 50% 12%; }
   .lp-hero::before { background: linear-gradient(180deg, rgba(23, 18, 51, 0) 300px, rgba(23, 18, 51, .9) 372px, #171233 440px); }
-  .lp-hero .land-copy { padding: 372px 20px 44px; } .lp-hero .land-ground { top: 346px; bottom: auto; } .lp-hero .land-copy > * { width: 100%; }
+  .lp-hero .land-copy { padding: 372px 20px 44px; } .lp-hero .land-ground { top: 346px; bottom: auto; } .lp-hero .land-copy > *, .lp-hero .land-copy > anvil-dropzone > * { width: 100%; }
   .land-form > div { flex-direction: column; } .land-form .ui-btn { width: 100%; }
   .land-wrap { padding: 0 20px; }
   .land-shot { margin-top: 112px; border-radius: 18px; } .land-shot img, .land-shot video { border-radius: 15px; }
