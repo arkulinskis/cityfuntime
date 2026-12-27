@@ -21,7 +21,7 @@
     clear() { for (const m of F.monsters.slice()) F.removeMonster(m); },
     look(x, z, dist, pitch, y) { const yaw = Math.atan2(-(x - p.x), -(z - p.z)); W.cam.yaw = yaw; W.cam.pitch = pitch == null ? 0.12 : pitch; if (dist) W.cam.dist = W.cam.cur = dist; return yaw; },
     eye(x, y, z, lx, ly, lz, fov) { W.cine = { pos: { x, y, z }, look: { x: lx, y: ly, z: lz }, fov: fov || 50 }; },
-    save(cv, name, q) { return new Promise(r => cv.toBlob(async b => { await fetch('/_/save?name=' + encodeURIComponent(name), { method: 'POST', body: b }); r(name); }, /png$/.test(name) ? 'image/png' : 'image/jpeg', q || 0.95)); },
+    save(cv, name, q) { return new Promise(r => cv.toBlob(async b => { for (let k = 0; ; k++) { try { await fetch('/_/save?name=' + encodeURIComponent(name), { method: 'POST', body: b }); break; } catch (e) { if (k > 3) throw e; await wait(300); } } r(name); }, /png$/.test(name) ? 'image/png' : 'image/jpeg', q || 0.95)); },
     grab(w, h) { LS.draw(); const c = document.createElement('canvas'); c.width = w || src.width; c.height = h || src.height; const k = Math.max(c.width / src.width, c.height / src.height), sw = c.width / k, sh = c.height / k; c.getContext('2d').drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, c.width, c.height); return c; },
     async shot(name, w, h) { return LS.save(LS.grab(w, h), name + '.jpg'); },
     // a clip at 30 frames a second: each(i) sets things up, then two steps pass
