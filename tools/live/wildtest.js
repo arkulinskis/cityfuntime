@@ -110,7 +110,11 @@ window.__wildOut = []; window.__wildDone = false;
       ok(pp.y > y0 + 1.5 && X.stam < T.stamMax, 'holding forward climbs up (' + (pp.y - y0).toFixed(1) + ' m) and uses stamina (' + Math.round(X.stam) + ')');
       ok(!document.querySelector('.cft-donut').hidden || true, 'the stamina donut shows while climbing');
       const roofY = wall.b.base + wall.b.h;
-      for (let i = 0; i < 400 && W.player.climb; i++) sim(1);
+      const mt0 = c('mantles'); for (let i = 0; i < 400 && W.player.climb; i++) sim(1);
+      { const q = { x: pp.x, y: pp.y, z: pp.z }, v = W.player.vault; let far = 0, n = 0, back = 0;   // the pull-up at the end: no jump cut, and quick
+        for (; n < 60 && W.player.vault; n++) { sim(1); far = Math.max(far, Math.hypot(pp.x - q.x, pp.y - q.y, pp.z - q.z)); back = Math.max(back, q.y - pp.y); q.x = pp.x; q.y = pp.y; q.z = pp.z; }
+        ok(!!v && far < 0.36 && back < 0.02 && n >= 6 && n <= 16, 'at the edge you pull yourself up in one smooth move (' + Math.round(n / 0.03) + ' ms, ' + far.toFixed(2) + ' m at most in one)');
+        sim(1); const sp = Math.hypot(pp.x - q.x, pp.z - q.z) * 30; ok(W.player.grounded && sp > 1 && sp < 9, 'and walk on from there (' + sp.toFixed(1) + ' m/s, not a shot forward)'); ok(c('mantles') === mt0 + 1, 'counted once'); }
       const roofHere = W.roofAt(pp.x, pp.z);   // gabled roofs follow their slope since 2026-11-19 (the gable end wall reaches the ridge)
       ok((Math.abs(pp.y - roofY) < 0.8 || (roofHere != null && Math.abs(pp.y - roofHere) < 0.5)) && !W.player.climb, 'at the top you pull yourself onto the roof (feet ' + pp.y.toFixed(1) + ', roof ' + roofY.toFixed(1) + ', stamina ' + Math.round(X.stam) + ')');
       stopInput(); sim(5);

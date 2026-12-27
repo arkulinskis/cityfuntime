@@ -281,7 +281,7 @@ function attach(G, api) {
   X.tick = function (dt, paused) {
     if (!alive) return;
     const pl = W.player;
-    if (pl.climb || W.tether || pl.grounded) { gliding = false; W.glide = null; }
+    if (pl.climb || pl.vault || W.tether || pl.grounded) { gliding = false; W.glide = null; }
     shell.classList.toggle('cft-slowmo', (G.rt.slowmo || 0) > 0);
     drawDonut(dt);
     if (paused) return;

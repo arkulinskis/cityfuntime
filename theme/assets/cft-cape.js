@@ -112,6 +112,60 @@ function create(THREE, o) {
     back.crossVectors(down, side);
     return true;
   }
+  // THE FOLDED CAPE LIES ON YOUR BACK (2026-12-27, the user: "it clips through the shirt and gives a weird overlaying effect"): it
+  // was a flat sheet 8 cm behind the neck, so shoulder blades and thick shirts came through. Now the body is measured once, in
+  // its rest pose: how far the back sticks out at every height and width (shirt, hood and rucksack included). The cloth hangs
+  // just outside that and is carried by the same bones (chest, spine, hips), so it bends with you. Lengths in M (body height).
+  const FR = 18, FC = 13, FA = 0.74, FW = 0.3, OFF = 0.026, fits = new WeakMap();
+  function fitBack(u) {
+    const m = u.model; if (!m || !m.bones) return null;
+    if (fits.has(m)) return fits.get(m);
+    fits.set(m, null);
+    const B = m.bones, inv = {}, at = {}, skins = [];
+    m.obj.traverse(q => { if (q.isSkinnedMesh) { skins.push(q); q.skeleton.bones.forEach((b, i) => { if (!inv[b.name]) { inv[b.name] = q.skeleton.boneInverses[i]; at[b.name] = V().setFromMatrixPosition(q.skeleton.boneInverses[i].clone().invert()); } }); } });
+    if (!['Hips', 'Spine', 'Chest', 'LeftUpperArm', 'RightUpperArm', 'LeftFoot', 'RightFoot', 'LeftUpperLeg'].every(k => at[k] && B[k])) return null;
+    const nk = V().addVectors(at.LeftUpperArm, at.RightUpperArm).multiplyScalar(0.5), ft = V().addVectors(at.LeftFoot, at.RightFoot).multiplyScalar(0.5);
+    const sd = V().subVectors(at.RightUpperArm, at.LeftUpperArm).normalize(), dn = V().subVectors(ft, nk); dn.addScaledVector(sd, -dn.dot(sd)).normalize();
+    const bk = V().crossVectors(dn, sd), M = nk.distanceTo(ft) / 1.38, dep = new Float32Array(FR * FC).fill(-1), p = V();
+    for (const q of skins) {   // every piece (body, suit, shoes...) is packed in a space of its own: through its chest bone into the first one's
+      const ch = q.skeleton.bones.findIndex(b => b.name === 'Chest'); if (ch < 0) continue;
+      const own = inv.Chest.clone().invert().multiply(q.skeleton.boneInverses[ch]).multiply(q.bindMatrix);
+      const P0 = q.geometry.attributes.position, I = q.geometry.attributes.skinIndex, W4 = q.geometry.attributes.skinWeight, bones = q.skeleton.bones;
+      const skip = bones.map(b => /Head|Eye|Lid|Lip|Jaw|Hair|LowerArm|Hand|Finger|Thumb|Foot|Toe|LowerLeg/.test(b.name));
+      for (let i = 0; i < P0.count; i++) {
+        let best = 0, w = -1; const ww = [W4.getX(i), W4.getY(i), W4.getZ(i), W4.getW(i)], ii = [I.getX(i), I.getY(i), I.getZ(i), I.getW(i)];
+        for (let c = 0; c < 4; c++) if (ww[c] > w) { w = ww[c]; best = ii[c]; }
+        if (skip[best]) continue;
+        p.fromBufferAttribute(P0, i).applyMatrix4(own).sub(nk);
+        const r = p.dot(dn) / M / FA * (FR - 1), c = (p.dot(sd) / M / FW * 0.5 + 0.5) * (FC - 1), d = p.dot(bk) / M;
+        if (r < -1 || r > FR || c < -0.5 || c > FC - 0.5) continue;
+        for (let a = Math.max(0, Math.floor(r)); a <= Math.min(FR - 1, Math.ceil(r)); a++) for (let b = Math.max(0, Math.floor(c)); b <= Math.min(FC - 1, Math.ceil(c)); b++) if (d > dep[a * FC + b]) dep[a * FC + b] = d;
+      }
+    }
+    // cloth, not cling film: it spans the hollows (every spot at least the middle of its neighbours) and falls straight from what sticks out above
+    { const o0 = dep.slice(); for (let a = 0; a < FR; a++) for (let b = 0; b < FC; b++) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = a + i, y = b + j; if (x >= 0 && x < FR && y >= 0 && y < FC) dep[a * FC + b] = Math.max(dep[a * FC + b], o0[x * FC + y] - 0.004); } }   // a bump counts for the spots round it too
+    for (let k = 0; k < 14; k++) { const o0 = dep.slice(), g = (a, b) => o0[Math.max(0, Math.min(FR - 1, a)) * FC + Math.max(0, Math.min(FC - 1, b))];
+      for (let a = 0; a < FR; a++) for (let b = 0; b < FC; b++) dep[a * FC + b] = Math.max(o0[a * FC + b], (g(a, b - 1) + g(a, b + 1)) / 2, (g(a - 1, b) + g(a + 1, b)) / 2, a ? g(a - 1, b) - 0.012 : -1); }
+    const along = q => V().subVectors(at[q], nk).dot(dn) / M;
+    const fit = { M, nk, sd, dn, bk, dep, inv, B, aC: along('Chest'), aS: along('Spine'), aH: along('Hips'), aL: along('LeftUpperLeg') };
+    fits.set(m, fit); return fit;
+  }
+  const mC = new THREE.Matrix4(), mS = new THREE.Matrix4(), mH = new THREE.Matrix4(), r1 = V(), r2 = V(), tb = V(), leg = V(), kick = [0, 0];
+  let fit = null;
+  function fitFrame(u) {   // this frame's bones, and how far each thigh swings back under the cloth
+    fit = fitBack(u); if (!fit) return;
+    const B = fit.B; mC.multiplyMatrices(B.Chest.matrixWorld, fit.inv.Chest); mS.multiplyMatrices(B.Spine.matrixWorld, fit.inv.Spine); mH.multiplyMatrices(B.Hips.matrixWorld, fit.inv.Hips);
+    tb.copy(fit.bk).transformDirection(mS);
+    ['Left', 'Right'].forEach((s, i) => { const a = B[s + 'UpperLeg'], b = B[s + 'LowerLeg']; kick[i] = a && b ? Math.max(0, -0.1 + leg.setFromMatrixPosition(b.matrixWorld).sub(r1.setFromMatrixPosition(a.matrixWorld)).normalize().dot(tb)) : 0; });
+  }
+  function onBack(out, a, x, puff) {   // a: down from the neck, x: across (right +), puff: extra room behind, all in M; world space - org
+    const r = Math.max(0, Math.min(FR - 1.001, a / FA * (FR - 1))), c = Math.max(0, Math.min(FC - 1.001, (x / FW * 0.5 + 0.5) * (FC - 1))), i = Math.floor(r), j = Math.floor(c), fr = r - i, fc = c - j, D = fit.dep;
+    const d = Math.max(-0.02, (D[i * FC + j] * (1 - fc) + D[i * FC + j + 1] * fc) * (1 - fr) + (D[(i + 1) * FC + j] * (1 - fc) + D[(i + 1) * FC + j + 1] * fc) * fr);
+    r1.copy(fit.nk).addScaledVector(fit.dn, a * fit.M).addScaledVector(fit.sd, x * fit.M).addScaledVector(fit.bk, (d + OFF + puff) * fit.M);
+    if (a <= fit.aS) { const k = Math.max(0, Math.min(1, (a - fit.aC) / Math.max(1e-4, fit.aS - fit.aC))); out.copy(r1).applyMatrix4(mC).lerp(r2.copy(r1).applyMatrix4(mS), k); }
+    else { const k = Math.max(0, Math.min(1, (a - fit.aS) / Math.max(1e-4, fit.aH - fit.aS))); out.copy(r1).applyMatrix4(mS).lerp(r2.copy(r1).applyMatrix4(mH), k); }
+    return out.sub(org);
+  }
   // the leading edge: neck, shoulder, elbow, wrist, tip, 0 .. 1
   function lead(R, u, tip, M, out) {
     const s = R ? J.sR : J.sL, e = R ? J.eR : J.eL, w = R ? J.wR : J.wL, k = u / 0.94;
@@ -142,8 +196,10 @@ function create(THREE, o) {
           - fl * 0.42 * vv * M * (0.5 + 0.5 * u) + turn * sg * 0.12 * vv * u * M);
         if (k < 0.999) { // folded: gathered on the back like a short cape; the top opens first, the hem snaps after it
           const kk = smooth(k * 1.45 - 0.45 * v);
-          t2.copy(J.neck).addScaledVector(side, sg * u * (0.17 + 0.05 * v) * M).addScaledVector(down, (0.02 + v * 0.62) * M)
-            .addScaledVector(back, (0.085 + 0.05 * v + 0.016 * Math.cos(u * 14) * (0.4 + v) + v * vv * 0.2 * sp + Math.sin(T * (4 + 8 * sp) - v * 3 + u * 2 * sg) * 0.03 * v * (0.3 + sp)) * M);
+          if (fit) onBack(t2, -0.03 + v * 0.67, sg * u * (0.17 + 0.05 * v), 0.009 * (1 + Math.cos(u * 14)) * (0.4 + v) + v * vv * 0.2 * sp + (0.5 + 0.5 * Math.sin(T * (4 + 8 * sp) - v * 3 + u * 2 * sg)) * 0.04 * v * (0.3 + sp)
+            + Math.max(kick[s], kick[1 - s] * (1 - u)) * Math.max(0, 0.02 + v * 0.67 - fit.aL) * 1.15);
+          else t2.copy(J.neck).addScaledVector(side, sg * u * (0.17 + 0.05 * v) * M).addScaledVector(down, (0.02 + v * 0.62) * M)   // a built figure, no model
+            .addScaledVector(back, (0.125 + 0.05 * v + 0.016 * Math.cos(u * 14) * (0.4 + v) + v * vv * 0.2 * sp + Math.sin(T * (4 + 8 * sp) - v * 3 + u * 2 * sg) * 0.03 * v * (0.3 + sp)) * M);
           P.lerpVectors(t2, P, kk);
         } else if (k > 1) P.addScaledVector(back, (k - 1) * 0.6 * v * M);   // the snap: it cracks past open and settles
         pos[n * 3] = P.x; pos[n * 3 + 1] = P.y; pos[n * 3 + 2] = P.z;
@@ -192,6 +248,7 @@ function create(THREE, o) {
     { const c = U.uCol.value, l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; if (l < 0.16) { const a = (0.24 - l); c.r += a * 0.85; c.g += a * 0.95; c.b += a * 1.25; } }   // a black jacket reads as dark blue-grey cloth, so its folds show
     body.getWorldPosition(org); group.position.copy(org);
     if (!joints(body)) { group.visible = false; return; }
+    fitFrame(body.userData);
     streaks(dt, f, wings(f));
   };
   // the lining: the sticker colour furthest from the jacket's own

@@ -26,6 +26,8 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 59. (your look) "the cape clips through the shirt and gives a weird overlaying effect" → cft-cape.js `fitBack` / `onBack`: the folded cape measures the body once and hangs just outside it, carried by the chest, spine and hips.
+- [x] 58. (movement) "once i reach the top there is no finishing climbing animation, the character just shoots forward... smooth and fast is the goal" → cft-world.js `startVault` / `vaultTick` / `vaultPose` (0.3 s; climbing, jumping onto a box, the web under a roof); `D.TUNE.climb.vault`, `vaultM`.
 - [x] 57. (HUD/buttons) "fire extinguisher needs to be refilled with found fire extinguisher coin like before" → cft-camp.js sprayTick: no more self-refill, only a 🧯 coin; how much is left shows on the Q button, red under 25%.
 - [x] 56. (saving) "starting a new life gave me an unhandled error" → cft-camp.js destroy called a function removed with the hurricane; cft-game.js destroy now finishes even if one part breaks; tools/quick.py leaves the game once.
 - [x] 55. (shops) "gate some weapons based on level, like you gate monsters today, so they appear in the shops but can't be bought yet" → `D.ARSENAL` (cft-content.js): 6 weapons at level 1, all 24 at 75; shops list the locked ones last with their level, loot and found shooters keep to it, Admin > Balance > Weapons has the numbers

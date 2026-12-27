@@ -2504,7 +2504,7 @@ D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with somethi
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)
-D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };
+D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // vault: seconds to pull yourself over an edge, vaultM: more for every metre it is above your feet
 D.TUNE.trail = { first: 11, gap: 16, wall: 3, carNear: 22, roofUp: 3, holeUp: 5, reach: 2.8, thiefHp: 0.7 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things); a parked car this near carries the 4th; how high the coins over the car and the manhole hang, and their reach; the coin thief's health
 // every other "collect" step (toxic round 4, "ten coins, 351 metres apart"): all its things at once, one line of about `span` metres, `step`
 // = nearest and furthest from one to the next, the first one `start` from you. Some lie over a parked car or a bench (`over` m up: one

@@ -1570,7 +1570,7 @@ float cftWhole() {
   W.MAT = MAT; W.seeThrough = seeThrough; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
   const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0, oy: 0, op: 0, wy: 0, wp: 0, vy: 0, vp: 0, lookIn: 0, shoulder: 0, bossK: 0 };   // oy / op: how far the picture is turned / raised to keep you in view (updateCamera), wy / wp where to, vy / vp speed
-  const CLIMB = opts.tune && opts.tune.climb || { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2 };   // D.TUNE.climb
+  const CLIMB = opts.tune && opts.tune.climb || { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // D.TUNE.climb
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -4729,7 +4729,7 @@ float cftWhole() {
   // only place that moved the figure: until then it stayed where and how it was, while the camera looked at your new place.
   W.settle = function () {
     if (ride.mode === 'drive') return;
-    player.dodge = null; player.climb = null; W.tether = null; player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.pitch = 0; player.grounded = true; player.sliding = false; player.moveYaw = null;
+    player.dodge = null; player.climb = player.vault = null; W.tether = null; player.vel.set(0, 0, 0); player.vy = 0; player.speed = 0; player.pitch = 0; player.grounded = true; player.sliding = false; player.moveYaw = null;
     avatar.position.copy(player.pos); avatar.rotation.set(0, player.face, 0); avatar.updateMatrixWorld(true);
   };
   // A random point on a street between minD and maxD from (cx, cz); optional filter(x, z).
@@ -7089,7 +7089,7 @@ float cftWhole() {
   }
   let capeShirt = 0x3b5bdb;
   function flyTick(dt) {
-    const g = W.glide, on = !!g && !player.grounded && !player.climb && !player.dodge && !W.tether && ride.mode === 'foot', h = Math.min(dt, 0.033);
+    const g = W.glide, on = !!g && !player.grounded && !player.climb && !player.vault && !player.dodge && !W.tether && ride.mode === 'foot', h = Math.min(dt, 0.033);
     if (on !== fly.on) { fly.on = on; if (on) fly.pro = !!g.pro; if (W.onGlide) W.onGlide(on, fly.pro); }
     fly.v += (((on ? 1 : 0) - fly.k) * (on ? 420 : 300) - fly.v * (on ? 27 : 35)) * h;
     fly.k = Math.max(0, Math.min(1.12, fly.k + fly.v * h));
@@ -7403,6 +7403,45 @@ float cftWhole() {
     if (tier > 0) { player.boostT = Math.max(player.boostT || 0, tier * 0.5); player.speed = Math.min(ride.run * STUNT.boostMul, player.speed + 2 + tier * 2); player.nitro = Math.min(1, player.nitro + tier * 0.12); }
     if (W.onDrift) W.onDrift(tier, dr.t);
   }
+  // PULLING YOURSELF UP (2026-12-27, the user: "once i reach the top there is no finishing climbing animation. the character just
+  // shoots forward ... smooth and fast is the goal"): the last metre of a climb, a jump onto a box and a web that ends under a
+  // roof used to put you on top in one frame. Now one quick move of about 0.3 s: hands on the edge, up, a knee over it, and you
+  // walk on at the speed you hold. n = the wall's normal, top = the edge's height. T: D.TUNE.climb.vault + vaultM a metre.
+  function startVault(nx, nz, top) {
+    const p = player.pos, dh = Math.abs(top - p.y), T = CLIMB.vault + CLIMB.vaultM * dh;
+    player.vault = { t: 0, T, x0: p.x, y0: p.y, z0: p.z, x1: p.x - nx * 0.78, y1: top + 0.02, z1: p.z - nz * 0.78, nx, nz, vy: Math.max(0, Math.min(5, player.vy)), into: Math.max(0, -(player.vel.x * nx + player.vel.z * nz)), x: p.x, z: p.z, jump: false, side: Math.random() < 0.5 };
+    player.climb = null; player.dodge = null; player.vy = 0; player.vel.set(0, 0, 0); player.jumps = 0; player.fell = 0; player.climbPush = 0; player.grounded = false;
+  }
+  function vaultTick(dt, ctl, fwdIn) {
+    const v = player.vault; if (!v) return false;
+    const p = player.pos;
+    if (W.tether || Math.hypot(p.x - v.x, p.z - v.z) > 0.6) { player.vault = null; return false; }   // a new web, or something else moved you
+    v.t += dt; if (input.jump) v.jump = true;
+    const q = Math.min(1, v.t / v.T), herm = (s, m0, m1) => ((s - 2) * s + 1) * s * m0 + (3 - 2 * s) * s * s + (s - 1) * s * s * m1;
+    const go = ctl && fwdIn > 0.1 ? Math.max(3.5, Math.min(ride.walk, v.into)) : 0.8;   // how fast you leave the edge
+    const uq = Math.min(1, q / 0.72), fq = Math.max(0, (q - 0.3) / 0.7), rise = v.y1 - v.y0;
+    const h = herm(uq, Math.abs(rise) > 0.05 ? Math.min(1.5, v.vy * v.T * 0.72 / Math.abs(rise)) : 0, 0), f = herm(fq, 0, Math.min(2.4, go * v.T * 0.7 / 0.78));
+    p.x = v.x = v.x0 + (v.x1 - v.x0) * f; p.z = v.z = v.z0 + (v.z1 - v.z0) * f; p.y = v.y0 + rise * h;
+    player.face += angDiff(Math.atan2(v.nx, v.nz), player.face) * Math.min(1, dt * 18); player.pitch *= Math.max(0, 1 - dt * 10);
+    player.vy = 0; player.fell = 0; player.speed = 0; player.running = false;
+    if (q >= 1) {
+      player.vault = null; player.grounded = true; player.speed = go; player.vel.set(-v.nx * go, 0, -v.nz * go);
+      if (v.jump && ctl && ride.jump > 0) { player.vy = ride.jump; player.grounded = false; player.jumps = 1; if (W.feet && ride.mode === 'foot') W.feet('jump'); }   // Space on the way up = a jump off the edge
+      else if (W.feet && ride.mode === 'foot') W.feet('step');
+    }
+    return true;
+  }
+  // the body meanwhile (after the 'air' pose): arms from overhead press down on the edge, one knee comes over, the other leg follows
+  function vaultPose(u) {
+    const v = player.vault, q = Math.min(1, v.t / v.T), sm = (a, b) => { const k = Math.max(0, Math.min(1, (q - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const press = sm(0.05, 0.6), knee = sm(0.15, 0.55), stand = sm(0.6, 1), lean = Math.sin(Math.min(1, q / 0.95) * Math.PI);
+    const [L1, K1, L2, K2] = v.side ? [u.legL, u.kneeL, u.legR, u.kneeR] : [u.legR, u.kneeR, u.legL, u.kneeL];
+    const arm = 2.7 - 2.25 * press - 0.35 * stand, el = 0.5 + 0.9 * Math.sin(press * Math.PI) - 0.25 * stand;
+    u.armL.rotation.x = arm; u.armR.rotation.x = arm; u.armL.rotation.z = -0.22; u.armR.rotation.z = 0.22; u.elbowL.rotation.x = u.elbowR.rotation.x = Math.max(0.1, el);
+    L1.rotation.x = 0.5 + 1.2 * knee - 1.35 * stand; K1.rotation.x = -0.9 - 1.0 * knee + 1.65 * stand;
+    L2.rotation.x = 0.5 - 0.75 * knee + 0.75 * stand; K2.rotation.x = -0.9 + 0.3 * knee - 0.2 * stand;
+    u.body.rotation.x -= 0.42 * lean; u.head.rotation.x += 0.25 * lean;
+  }
   const STILL = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // a cartoon dent in the nose of the car you drive: its own copy of the shape, pushed in where it hit (a crash into a wall). Parking it mends it
   function dentCar(k) {
@@ -7623,6 +7662,7 @@ float cftWhole() {
       }   // the view leans into the turn; round a loop it swings to the left, where the car isn't hidden behind the ribbon
       if (!player.loop) carVertical(dt, ctl);
       if (!player.carAir) player.pitch += (Math.atan(slopeAlong(hx, hz)) - player.pitch) * Math.min(1, dt * 8);
+    } else if (vaultTick(dt, ctl, fwdIn)) { /* pulling yourself over an edge: it owns you for a moment */
     } else {
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       let fwd = fwdIn, side = sideIn;
@@ -7685,7 +7725,7 @@ float cftWhole() {
         const rf = nx || nz ? edgeAt(player.pos.x - nx * 0.7, player.pos.z - nz * 0.7) : null;
         let how = 'drop';
         if (rf != null && rf - player.pos.y < 2.4 && rf - player.pos.y > -1) { // the web stuck near the top: up and over
-          player.pos.x -= nx * 0.8; player.pos.z -= nz * 0.8; player.pos.y = rf + 0.05; player.vy = 2.5; player.jumps = 1; how = 'roof';
+          startVault(nx, nz, rf); how = 'roof';
         } else if ((nx || nz) && (!stam || stam.can('climb'))) { // stick to the wall, ready to climb
           player.climb = { nx, nz, t: 0, lost: 0, idle: -TC.webHold }; player.vy = 0; player.vel.set(0, 0, 0); how = 'wall';
         } else { player.vy = Math.max(player.vy * 0.3, 3); player.vel.x *= 0.4; player.vel.z *= 0.4; }
@@ -7702,7 +7742,7 @@ float cftWhole() {
         const rf = edgeAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
         const up = ctl ? fwdIn : 0;
         if (rf != null && rf - player.pos.y < 1.1 && up > 0) { // over the top
-          player.pos.x -= cl.nx * 0.75; player.pos.z -= cl.nz * 0.75; player.pos.y = rf + 0.05; player.vy = 2; player.jumps = 1; player.climb = null;
+          startVault(cl.nx, cl.nz, rf);
           if (W.onMantle) W.onMantle();
         } else if (cl.lost > 0.25 || !ctl || stepOff || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
           player.climb = null; if (stepOff) player.noClimb = 0.5; if (stam && !stam.can('hang') && W.onTired) W.onTired();
@@ -7721,7 +7761,7 @@ float cftWhole() {
           player.face = Math.atan2(cl.nx, cl.nz);
         }
         input.jump = false;
-      } else if (wallHit && wnl > 1e-4 && ctl && into > TC.straight && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !(player.noClimb > 0) && !(player.noGrab > 0)) {
+      } else if (!player.vault && wallHit && wnl > 1e-4 && ctl && into > TC.straight && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !(player.noClimb > 0) && !(player.noGrab > 0)) {
         // grab the wall: straight away when you jump into it, from the ground only after pushing straight at it for a moment
         // (sliding along it at an angle, or bumping into it in a fight, never sticks)
         player.climbPush = !player.grounded && player.fell > 0.08 ? 9 : (player.climbPush || 0) + dt;
@@ -7731,10 +7771,10 @@ float cftWhole() {
           if (W.onClimb) W.onClimb();
         }
       } else player.climbPush = 0;
-      if (!player.climb && wallHit && wnl > 1e-4 && !player.grounded) {
+      if (!player.climb && !player.vault && wallHit && wnl > 1e-4 && !player.grounded) {
         const rf = edgeAt(player.pos.x - wnx * 0.7, player.pos.z - wnz * 0.7);
         if (rf != null && rf - player.pos.y < 1.7 && rf - player.pos.y > -0.5 && player.vy > -6 && ctl && (fwdIn || sideIn)) { // mantle onto the roof
-          player.pos.x -= wnx * 0.75; player.pos.z -= wnz * 0.75; player.pos.y = rf + 0.05; player.vy = 2; player.jumps = 1;
+          startVault(wnx, wnz, rf);
           if (W.onMantle) W.onMantle();
         } else if (ctl && input.jump && ride.jump > 0) { // wall jump: up and away from the wall, as often as you like
           player.vy = ride.jump * 1.55; player.vel.x += wnx * 7; player.vel.z += wnz * 7; player.jumps = 1; input.jump = false;
@@ -7871,7 +7911,8 @@ float cftWhole() {
         const u = body.userData, ph = player.climb.t * (Math.abs(player.vy) > 0.3 || Math.abs(sideIn) > 0.2 ? 9 : 0);
         u.armL.rotation.x = 2.7 + Math.sin(ph) * 0.35; u.armR.rotation.x = 2.7 - Math.sin(ph) * 0.35; u.elbowL.rotation.x = 0.5; u.elbowR.rotation.x = 0.5;
         u.legL.rotation.x = 0.5 + Math.sin(ph + 1.6) * 0.35; u.legR.rotation.x = 0.5 - Math.sin(ph + 1.6) * 0.35; u.kneeL.rotation.x = -0.9; u.kneeR.rotation.x = -0.9;
-      } else if (fly.k > 0.25 && !player.grounded && !player.dodge) W.animate(body, 0, dt, 'glide');
+      } else if (player.vault && !k) { W.animate(body, 0, dt, 'air'); vaultPose(body.userData); }
+      else if (fly.k > 0.25 && !player.grounded && !player.dodge) W.animate(body, 0, dt, 'glide');
       else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
       else if (k === 'bike') W.animate(body, Math.abs(player.speed), dt, 'pedal');
       else if (k === 'moped') W.animate(body, 0, dt, 'sit');
