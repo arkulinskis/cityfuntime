@@ -380,7 +380,7 @@ function attach(G, api) {
   }
   // no dot in the middle of the picture (2026-12-26, "constant green crosshair is no good"): the 🕸️ button lights up when a wall or a
   // figment is in reach, the 🧯 button when you look at a fire. On a phone one button is both and changes its picture.
-  const smartEl = shell.querySelector('[data-smart]'), foamEl = shell.querySelector('[data-foamicon]');
+  const smartEl = shell.querySelector('[data-smart]'), foamEl = shell.querySelector('[data-foamicon]'), foamN = shell.querySelector('[data-foamn]'), smartN = shell.querySelector('[data-smartn]');
   function lampTick(dt) {
     const ok = alive && onFoot() && !quiet() && !F.dying && !W.cine && !W.showOff && !(G.build && G.build.on());
     if (sight.hidden === (ok && A.focus())) sight.hidden = !sight.hidden;
@@ -421,6 +421,11 @@ function attach(G, api) {
     const low = !free && !!c && ((sec === 'gun' && c.ammo <= 5) || (sec === 'elem' && c.elem <= 0));
     setTxt(n, t ? txt : ''); n.classList.toggle('low', t && low);
     if (fn) { setTxt(fn, txt); fn.classList.toggle('low', low); farEl.classList.toggle('live', A.focus()); mainEl.classList.toggle('rest', !t && A.focus()); }
+    if (foamN && smartN && c) {   // how much foam is left: on the Q button, on a phone on the 🕸️ button while it is the extinguisher
+      const ft = Math.ceil(c.foam) + '%', lo = c.foam < D.TUNE.camp.foamLow;
+      setTxt(foamN, ft); foamN.classList.toggle('low', lo); foamN.parentNode.classList.toggle('empty', c.foam <= 0);
+      setTxt(smartN, smartEl && smartEl.textContent === '🧯' ? ft : ''); smartN.classList.toggle('low', lo);
+    }
     if ((hudT -= 1) <= 0) { hudT = 12; markSlot(); }   // also when a shop or a find changed it
   }
   let hudT = 0;

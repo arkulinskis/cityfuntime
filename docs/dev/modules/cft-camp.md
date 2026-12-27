@@ -1,6 +1,6 @@
 # cft-camp.js — the campaign: opening, crazy list, mission cap, ammo, powers, fire, storms, MEGA figments, secrets
 
-> **Changed 2026-12-26:** which crazy things are out (`K.allow`), how many missions show (`K.capOpen`) and the HUD chip now ask [cft-life](cft-life.md). The extinguisher refills itself (`D.TUNE.camp.foamOwn`, `foamBack`) and MEGA figments go soft after a dodge (`K.crackMega`).
+> **Changed 2026-12-26:** which crazy things are out (`K.allow`), how many missions show (`K.capOpen`) and the HUD chip now ask [cft-life](cft-life.md). The extinguisher starts at `D.TUNE.camp.foamOwn` % and only a 🧯 coin refills it (2026-12-27) and MEGA figments go soft after a dodge (`K.crackMega`).
 
 ## At a glance
 

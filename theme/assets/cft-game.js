@@ -3335,30 +3335,17 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (save && state === 'play') doSave('exit');
       alive = false;
       window.removeEventListener('storage', onBalance);
-      if (window.ArkMusic) window.ArkMusic.stop();
-      if (G.moves) G.moves.destroy();
-      if (G.foes) G.foes.destroy();
-      if (G.wacky) G.wacky.destroy();
-      if (G.fun) G.fun.destroy();
-      if (G.rpg) G.rpg.destroy();
-      if (G.hero) G.hero.destroy();
-      if (G.chaos) G.chaos.destroy();
-      if (G.camp) G.camp.destroy();
-      if (G.wild) G.wild.destroy();
-      if (G.aim) G.aim.destroy();
-      if (G.life) { G.life.destroy(); G.life = null; }
-      if (G.story) { G.story.destroy(); G.story = null; }
-      if (G.color) G.color.destroy();
-      if (G.stunt) G.stunt.destroy();
-      if (G.babies) G.babies.destroy();
-      if (G.house) G.house.destroy();
-      if (G.build) G.build.destroy();
-      if (G.wreck) G.wreck.destroy();
-      if (G.cine) G.cine.destroy();
-      if (G.debug) G.debug.destroy();
+      // one part that breaks on the way out must not stop the rest, nor "Start over" (2026-12-27: a new life crashed here).
+      // tools/quick.py leaves the game once and fails on a LEAVING line
+      const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
+      off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
+      for (const n of ['moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+        if (G[n]) off(n, () => G[n].destroy());
+        if (n === 'life' || n === 'story') G[n] = null;
+      }
       cancelAnimationFrame(raf);
-      if (W) W.destroy();
-      U.destroy();
+      off('world', () => { if (W) W.destroy(); });
+      off('screen', () => U.destroy());
       if (window.__cft === G) delete window.__cft;
     },
   };

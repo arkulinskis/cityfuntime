@@ -519,7 +519,7 @@ function attach(G, api) {
     // extinguishers turn up near fires (and one somewhere around)
     const near = K.fires.find(f => Math.hypot(f.x - p.x, f.z - p.z) < 90 && far(foams, f.x, f.z, 30));
     if (near && foams.length < 4) { const sp = W.randomWalkSpot(near.x, near.z, 6, 16); if (sp) foams.push(api.spawnPickup('foam', sp.x, sp.z)); }
-    else if (!foams.length && K.allow('fire')) { const sp = W.randomWalkSpot(p.x, p.z, 60, 220); if (sp) foams.push(api.spawnPickup('foam', sp.x, sp.z)); }
+    else if (!foams.length && (K.allow('fire') || st().foam < T.foamLow)) { const sp = W.randomWalkSpot(p.x, p.z, 60, 220); if (sp) foams.push(api.spawnPickup('foam', sp.x, sp.z)); }
   }
   K.collect = function (k) {
     const c = st(), p = P();
@@ -578,7 +578,7 @@ function attach(G, api) {
   }
   const inCone = (p, f, x, z, range, dot) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return d < range && (d < 1 || (dx * f.x + dz * f.z) / d > dot) ? d : -1; };
   K.power = function (kind, down) {
-    if (kind === 'foam') { spraying = !!down && st().foam > 0 || (!!down && K.inIntro()); if (down && !spraying) U.toast('🧯 Empty: it fills itself again. The big ones stand near fires (red beams).'); return spraying; }
+    if (kind === 'foam') { spraying = !!down && st().foam > 0 || (!!down && K.inIntro()); if (down && !spraying) U.toast('🧯 Empty! Find a 🧯 coin: red beams, often close to a fire.'); return spraying; }
     if (!down || pwCd > 0 || quiet() || F.dying) return false;
     if (!onFoot()) { U.toast('Hop off your ride first (V).'); return false; }
     if (!ELEM_FN[kind]) return false;
@@ -801,9 +801,9 @@ function attach(G, api) {
   function inFoam(p, f, m) { const d = inCone(p, f, m.x, m.z, 5.5 + m.r, 0.6), mh = (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1); return d >= 0 && inJet(p, f, d, m.obj.position.y + mh * 0.5, mh * 0.6 + 1); }
   function sprayTick(dt) {
     const c = st(), inf = K.inIntro();
-    if (!spraying) { if (c.foam < T.foamOwn) c.foam = Math.min(T.foamOwn, c.foam + T.foamBack * dt); return; }   // your own little one fills itself
-    if ((!inf && c.foam <= 0) || !onFoot() || quiet() || F.dying) { spraying = false; if (c.foam <= 0 && !inf) U.toast('🧯 Empty! It fills itself again in a moment.'); return; }
-    if (!inf) c.foam = Math.max(0, c.foam - 12 * dt);
+    if (!spraying) return;   // it never fills itself, only a 🧯 coin does (2026-12-27, the user: "it gives anxiety of it running out and searching for the refil")
+    if ((!inf && c.foam <= 0) || !onFoot() || quiet() || F.dying) { spraying = false; if (c.foam <= 0 && !inf) U.toast('🧯 Empty! Find a 🧯 coin: red beams, often close to a fire.'); return; }
+    if (!inf) c.foam = Math.max(0, c.foam - T.foamUse * dt);
     const p = P(), f = aimDir(), y = p.y + W.charH(1.1);
     sprayFx -= dt;
     if (sprayFx <= 0) { sprayFx = 0.07; for (let d = 1; d < 7; d += 1.4) W.burst(p.x + f.x * d, y + f.up * d, p.z + f.z * d, Math.random() < 0.5 ? '☁️' : '⚪', 1, { spread: 0.5 + d * 0.15, up: 0.8, size: 0.6, life: 0.5, grav: 1 }); }
@@ -1662,7 +1662,7 @@ function attach(G, api) {
   K.bolt = bolt;   // lightning bolts for cft-wild.js (metal arcs)
   K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse, sheltered };
   K.destroy = function () {
-    alive = false; dropHurricane();
+    alive = false;
     mark.remove(); W.bossNear = false; W.megaBody = null; W.bossAhead = 0;
     for (const m of K.megas.slice()) removeMega(m);
     for (const m of iced.slice()) thaw(m);

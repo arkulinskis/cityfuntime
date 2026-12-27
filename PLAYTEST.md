@@ -26,6 +26,8 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 57. (HUD/buttons) "fire extinguisher needs to be refilled with found fire extinguisher coin like before" → cft-camp.js sprayTick: no more self-refill, only a 🧯 coin; how much is left shows on the Q button, red under 25%.
+- [x] 56. (saving) "starting a new life gave me an unhandled error" → cft-camp.js destroy called a function removed with the hurricane; cft-game.js destroy now finishes even if one part breaks; tools/quick.py leaves the game once.
 - [x] 55. (shops) "gate some weapons based on level, like you gate monsters today, so they appear in the shops but can't be bought yet" → `D.ARSENAL` (cft-content.js): 6 weapons at level 1, all 24 at 75; shops list the locked ones last with their level, loot and found shooters keep to it, Admin > Balance > Weapons has the numbers
 - [x] 54. (loot/gear) "a watch should be a magnet for coins and pick-uppables around the player. Add a voiced mission and the first accessory like that" → `magnet: metres` on any gear (`G.magnet`, cft-game managePickups); Jay's mission s-magnet hands over the Magnet watch (10 m). Also: "talk" steps are voiced now (their clips existed, the game never played them)
 - [x] 53. (events) "when pigeon don comes to me for bread or money, i can't face him to bribe him. if i face him he goes behind my back" → cft-wacky.js EV.wmafia: his spot was "4.6 m behind where you look", out of the 3.2 m paying range. Now he walks up to 3.6 m, stands his ground and follows past 8 m (`DON`); facing him, paying comes before shop doors and parked cars (`M.faced`)

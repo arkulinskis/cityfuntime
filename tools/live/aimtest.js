@@ -150,7 +150,7 @@ window.__aimOut = []; window.__aimDone = false;
       { W.teleport(sp0.x, sp0.z); sim(10); const q = fwd(), fi = K.spawnFire(pp.x + q.x * 6, pp.z + q.z * 6, 1), o0 = c('fires_out'); faceTo(fi.x, fi.z); W.cam.pitch = 0.12; s.camp.foam = 45; sim(12);
         const see = A.test.smartLook('foam').k; key('KeyQ'); for (let i = 0; i < 90 && K.fires.includes(fi); i++) sim(1); keyUp('KeyQ'); sim(2);
         ok(see === 'foam' && c('fires_out') > o0 && !K.test.spraying(), 'looking at a fire and holding Q puts it out (' + see + ', foam left ' + Math.round(s.camp.foam) + ')');
-        s.camp.foam = 0; sim(60); ok(s.camp.foam > 1, 'and it fills itself again'); }
+        s.camp.foam = 0; sim(60); const dry = s.camp.foam === 0 && !K.power('foam', true); K.collect({ type: 'foam' }); ok(dry && s.camp.foam === 100, 'empty stays empty until you find a 🧯 coin'); }
       sim(40);
       // the split on the web (2026-12-16): thighs 90 degrees to the torso, 120 degrees apart; folded away when the web ends
       { const T3 = W.THREE, V = () => new T3.Vector3(), f = W.player.face, far = { x: pp.x - Math.sin(f) * 80, y: pp.y + 40, z: pp.z - Math.cos(f) * 80, v0: 5, acc: 0, max: 5, life: 99, t: 0 };

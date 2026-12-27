@@ -1,7 +1,7 @@
 """The quick check for a branch (about a minute), and the long one before a release.
 
     python tools/quick.py             branch pushes: syntax of what changed, content, asset hashes, and the real game started once
-                                      (a hit, aiming, the weapon wheel, scroll, the phone, Settings); prints which parts changed
+                                      (a hit, aiming, the weapon wheel, scroll, the phone, Settings, leaving); prints which parts changed
     python tools/quick.py --no-game   the same without starting the game (a few seconds): text, numbers, docs
     python tools/quick.py --release   before a merge to master: check.py and every suite, four at a time; a suite that fails runs
                                       once more: FAILED = twice in a row, SHAKY = passed the second time
@@ -30,6 +30,8 @@ SMOKE = r"""(async () => { const G = window.__cft, W = G.W, U = G.ui, A = G.aim,
   await step('weapon wheel', () => A.wheel(true)); await step('close the wheel', () => { A.wheel(false, true); });
   await step('phone', () => { U.phone(); return U.isOpen(); }); await step('settings', () => { U.closeAll(); U.loadout(); return U.isOpen(); });
   await step('back to the street', () => { U.closeAll(); G.stepSim(30); return G.state() === 'play'; });
+  const err0 = console.error; console.error = (...a) => { if (/^LEAVING/.test(a[0])) bad.push(a[0] + ': ' + (a[1] && a[1].message)); err0(...a); };
+  await step('leave the game', () => { window.CFT_GAME_CTL.destroy(); return !window.__cft; });   // also what "Start over" does first
   return 'SMOKE ' + (bad.length ? 'BAD ' + bad.join(' | ') : 'OK'); })()"""
 
 
