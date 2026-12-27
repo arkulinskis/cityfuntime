@@ -445,7 +445,7 @@ function attach(G, api) {
       const dx = tx - s.obj.position.x, dy = ty - s.obj.position.y, dz = tz - s.obj.position.z, L = Math.hypot(dx, dy, dz) || 1, sp = 30;
       s.vx = dx / L * sp; s.vy = dy / L * sp + 1; s.vz = dz / L * sp;
       s.w = { dmg: Math.max(2, s.dmg / 2.2) * D.calc.dmgMul(G.level()), type: 'shot', knock: 9, stun: 2.2, word: 'RETURN TO SENDER!', puff: '✨' };
-      if (back) F.crack(m);
+      if (back) { F.crack(m); s.sent = true; }
       api.bump('reflects'); api.bump('dodges');
       W.pop(p.x, p.y + 2.7, p.z, pick(['RETURN TO SENDER!', 'NO U!', 'REFLECTED!', 'DENIED!', 'UNO REVERSE!']), '#ffd23f', 1.2);
       W.burst(p.x, p.y + 1.4, p.z, '✨', 10, { spread: 3, up: 3 });
@@ -512,7 +512,7 @@ function attach(G, api) {
         if (s.bounce > 0) { s.bounce--; s.vx = -s.vx * 0.6; s.vz = -s.vz * 0.6; s.vy = 6; continue; }
         impact(s); done = true; break;
       }
-      if (done) continue;
+      if (done || s.sent) continue;   // a shot you sent back passes people and lamp posts: it only wants its sender
       for (const q of C.pinatas) if (!s.hit.has(q) && Math.hypot(q.x - o.x, q.z - o.z) < 1.2 && Math.abs(q.y - o.y) < 1.4) { s.hit.add(q); pinataHit(q, s.w.splash ? 2 : 1); if (!s.back && !s.pierce) { impact(s); done = true; } break; }
       if (done) continue;
       if (C.ev && C.ev.balloons) for (const b of C.ev.balloons) if (!b.dead && Math.hypot(b.x - o.x, b.z - o.z) < 1 && Math.abs(b.y - o.y) < 1.2) { popBalloon(b); if (!s.back && !s.pierce) { impact(s); done = true; } break; }

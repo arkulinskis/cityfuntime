@@ -10,7 +10,7 @@
 | Loaded by | `theme/assets/cft-kit.js` (`CFT.load()` chain, and `CFT.wiki()` for Admin > Balance). Also loaded in Node by `tools/live/content_check.mjs` (with `globalThis.window = {}`) and by `tools/vo_lines.mjs` (in a `vm` context). Keep it loadable without a browser. |
 | Shape | One IIFE. Base tables first (L9-L943), then "update" sections that **append** to them with `Object.assign(D.ITEMS, {...})`, `D.KINDS.x.sells.push(...)`, `D.RPG.ACH.push(...)` etc. The final value of a table is the base plus every later append, so always search the whole file for a table name. |
 | Navigation | `python -I tools/where.py --toc cft-content.js` (section map), `python -I tools/where.py --tune <word>` (a knob in `D.TUNE`). |
-| Validator | `node tools/live/content_check.mjs` -> `CONTENT OK (184 missions)` (exit 0) or one line per problem (exit 1). **Not** run by `tools/check.py`: run it yourself after every content change. |
+| Validator | `node tools/live/content_check.mjs` -> `CONTENT OK (214 missions)` (exit 0) or one line per problem (exit 1). **Not** run by `tools/check.py`: run it yourself after every content change. |
 | Balance | Any number reachable by a dotted path can be overridden live from Admin > Balance (see [../balance.md](../balance.md)). Editing the file changes the *default*; a published override still wins. |
 
 Text tokens in any player-facing string (expanded by cft-game `G.text`): `{name}` player name, `{place}` the current step's target name, `{home}`, `{street}`, `{pt}` girlfriend/boyfriend, `{he}` `{He}` `{him}` `{his}` (Sam's pronouns, from `save.pref`), `{kid}` first child's name, `{biz}` first business, `{n}` "how many left" in step texts. An unknown `{token}` is left in the text as is.
@@ -192,7 +192,7 @@ okafor: { n: 'Professor Okafor', e: '👨‍🏫', role: 'Librarian, professor, 
 
 ---
 
-## Missions: `D.MISSIONS` (L333; 184 missions from L348 to L1782)
+## Missions: `D.MISSIONS` (L333; 195 missions from L348 to L1782)
 
 ### How a mission is written
 ```js
@@ -428,7 +428,7 @@ Example talent and achievement:
 ## How to test
 
 ```bash
-node tools/live/content_check.mjs                     # every reference + reachability: "CONTENT OK (184 missions)"
+node tools/live/content_check.mjs                     # every reference + reachability: "CONTENT OK (214 missions)"
 python -I tools/where.py --toc cft-content.js         # section map after big edits
 python tools/assets.py                                # new ?v= hash for cft-content.js (tools/check.py fails if stale)
 python tools/check.py                                 # node --check, asset hashes, server tests, doc_check

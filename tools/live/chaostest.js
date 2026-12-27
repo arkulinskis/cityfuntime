@@ -114,9 +114,10 @@ window.__chaosOut = []; window.__chaosDone = false;
     shot = fire();
     if (shot) {
       const rf0 = c('reflects'); hp0 = F.hp();
-      for (let i = 0; i < 90 && C.shots.includes(shot) && shot.owner === 'foe'; i++) { const d = Math.hypot(shot.obj.position.x - pp.x, shot.obj.position.z - pp.z); if (d < 3.4 && !W.dodging()) W.dodge(shot.vx, shot.vz, 1, true); sim(1); }
+      for (let i = 0; i < 90 && C.shots.includes(shot) && shot.owner === 'foe'; i++) { const d = Math.hypot(shot.obj.position.x - pp.x, shot.obj.position.z - pp.z); if (d < 3.4 && !W.dodging()) W.dodge(-shot.vx, -shot.vz, 1, true); sim(1); }
       ok(c('reflects') === rf0 + 1 && shot.owner === 'you' && F.hp() === hp0, 'dodge right through a shot = it flies back at the spitter (no damage)');
-      const mh = m.hp; for (let i = 0; i < 60 && C.shots.includes(shot); i++) sim(1);
+      let path = null; const mh = m.hp; for (let i = 0; i < 60 && C.shots.includes(shot); i++) { sim(1); path = [shot.obj.position.x - m.x, shot.obj.position.y - m.obj.position.y, shot.obj.position.z - m.z].map(v => +v.toFixed(2)); }
+      if (!(m.hp < mh)) info('the shot ended ' + path + ' m from the spitter (dead ' + !!m.dead + ', still flying ' + C.shots.includes(shot) + ', t ' + shot.t.toFixed(2) + ', you at ' + Math.hypot(pp.x - m.x, pp.z - m.z).toFixed(1) + ' m)');
       ok(m.hp < mh, '...and bonks the one who threw it');
     } else ok(false, 'the spitter never fired');
     clear();

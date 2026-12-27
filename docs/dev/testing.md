@@ -226,7 +226,7 @@ The last printed line before the verdict is `screenshots: <OUTDIR>`. Read the PN
 `node tools/live/content_check.mjs` loads `theme/assets/cft-content.js` in Node (`window.CFT_DATA`) and checks: unique mission
 ids, every mission's requirements, givers, items, place kinds, pickups, rewards, quizzes, step types (`DOS`), counters
 (`COUNTERS`), weapon meshes, ranged weapons/monsters (known projectile), Dex creatures, sticker sets of 6, and that every
-mission can be unlocked (walks the requirement graph). Prints `CONTENT OK (184 missions)` today, or the problems and
+mission can be unlocked (walks the requirement graph). Prints `CONTENT OK (214 missions)` today, or the problems and
 `<n> PROBLEM(S)` with exit code 1. When you add a mesh, event, counter or step type, add its name to the matching list in
 this file too.
 

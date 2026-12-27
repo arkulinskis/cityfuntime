@@ -16,8 +16,8 @@ except ImportError:  # seo.py imports this file outside Anvil to render previews
 SEO = {
  "name": "City Fun Time",
  "title": "City Fun Time: a life-sim game on your real streets in 3D",
- "tagline": "Your real neighbourhood, rebuilt in 3D. 150+ missions.",
- "description": "Your real neighbourhood, rebuilt in 3D from the map. Run errands, make friends, fall in love, open businesses and take over the blocks. 150+ missions at real places.",
+ "tagline": "There's a giant goose on your street. Your real neighbourhood, as a 3D game.",
+ "description": "Type your address and your real neighbourhood becomes a 3D game. Bonk monsters with a rubber chicken, glide off roofs, live a whole life. Free in your browser.",
  "keywords": [
   "life simulation game",
   "3D game on real streets",
@@ -27,21 +27,24 @@ SEO = {
   "open world browser game",
   "real map game",
   "business sim game",
-  "free browser game 3D"
+  "free browser game 3D",
+  "funny monster fighting game"
  ],
  "type": "VideoGame",
  "category": "GameApplication",
  "audience": "Players who want a life-sim adventure set in their own neighbourhood",
  "about": [
   "City Fun Time is a life-simulation game on your real streets. Type your address and the neighbourhood around it is rebuilt in 3D from OpenStreetMap: real buildings, streets, parks, hills, house numbers and shop names, filled with people walking dogs, traffic and pigeons.",
-  "You arrive with $20 and a backpack, crash on Cousin Max's couch and work your way up: errands, odd jobs, a lemonade stand, friends, love, a wedding, kids, fifteen businesses, a penthouse and every block won back from the crews. 165 missions, played at real places near you. After dark, cartoon monsters come out and you bonk them with a baguette."
+  "You arrive with $20 and a backpack, crash on Cousin Max's couch and work your way up: errands, odd jobs, a lemonade stand, friends, love, a wedding, kids, fifteen businesses, a penthouse and every block won back from the crews. 214 missions, played at real places near you. Meanwhile 28 kinds of cartoon monster, made of traffic cones, trash cans and hot-dog stands, are loose in the streets, and you bonk them with a rubber chicken, a stale baguette or an electric guitar."
  ],
  "features": [
   "Any address rebuilt in 3D from OpenStreetMap, with real hills from Mapterhorn elevation data",
   "Traffic lights, shop signs on every place, street lamps, parked cars, busy pavements",
-  "165 missions: 85 story missions in 9 chapters, plus side stories and odd jobs",
+  "214 missions: 110 story missions in 13 chapters, plus 104 side missions and daily odd jobs",
   "Friends, love, a family and fifteen businesses",
-  "Street life: cartoon monsters at night, silly weapons, flirting, street folk to help, pranks on made-up shops, random street events",
+  "28 kinds of cartoon monster and 25 silly weapons, from a stale baguette to a gnome bazooka",
+  "Climb any wall, swing on webs, glide off roofs with a cape, and drive cars over ramps, loops and rings of fire",
+  "24 surprise street events: a giant goose, a house-sized kitten, a floor that turns to lava",
   "An album of 84 stickers and photo missions",
   "Leaderboards for net worth, level, blocks and missions",
   "Play as a guest; saves stay in the browser"
@@ -57,7 +60,7 @@ SEO = {
   ],
   [
    "How long is the game?",
-   "There are 165 missions: 85 story missions in nine chapters plus side missions."
+   "Long. There are 214 missions: 110 story missions in thirteen chapters plus 104 side missions, and the monsters grow with your level."
   ]
  ],
  "site": "https://cityfuntime.arvifun.com",
@@ -112,7 +115,7 @@ SEO = {
     {
      "h2": "Your first hour",
      "paras": [
-      "You arrive with $20 and a backpack, and sleep on Cousin Max's couch. Run errands, do odd jobs, open a lemonade stand and get to know people. There are 165 missions, 85 of them in a nine-chapter story, played at real places near you. After dark, cartoon monsters come out, and a baguette is a perfectly good answer."
+      "You arrive with $20 and a backpack, and sleep on Cousin Max's couch. Run errands, do odd jobs, open a lemonade stand and get to know people. There are 214 missions, 110 of them in a thirteen-chapter story, played at real places near you. Cartoon monsters will get in the way, and a rubber chicken is a perfectly good answer."
      ]
     }
    ],
@@ -133,7 +136,7 @@ SEO = {
   "https://arvifun.com/",
   "Games, creative studios and apps for doing things together with friends and family."
  ],
- "updated": "2026-12-23",
+ "updated": "2026-12-27",
  "icon": "icon-512.png",
  "colors": {
   "bg": "#6b4eff",

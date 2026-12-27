@@ -1,6 +1,6 @@
 // Checks theme/assets/cft-content.js: every mission's references (requirements, givers, items, place kinds, pickups,
 // rewards, quizzes), shop lists, and that every story mission can actually be reached.
-//   node tools/live/content_check.mjs          -> "CONTENT OK (153 missions)" or a list of problems
+//   node tools/live/content_check.mjs          -> "CONTENT OK (214 missions)" or a list of problems
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

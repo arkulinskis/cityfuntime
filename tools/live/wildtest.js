@@ -170,6 +170,7 @@ window.__wildOut = []; window.__wildDone = false;
     W.frame(0.001, { simulate: false, render: true }); ok(W.fly.k < 0.05 && (!W.cape.group.visible || W.capeWorn), 'on the ground the jacket is shut again (open ' + W.fly.k.toFixed(2) + ')');
 
     // ---------- the perfect dodge: hop away just before a hit -> slow motion + flurry
+    { const q = W.nearestWalk(pp.x, pp.z, 200, true) || W.nearestWalk(0, 0, 200); W.teleport(q.x, q.z, q.yaw); sim(4); }   // the glide above can end on a roof: back to the street
     await ready(); clear(); F.heal(9999);
     const m = F.spawnMonster('brute', pp.x + fwd().x * 2, pp.z + fwd().z * 2, { hp: 300 });
     sim(2);
