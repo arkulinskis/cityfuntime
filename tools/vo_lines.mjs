@@ -65,6 +65,7 @@ for (const m of D.MISSIONS) {
     for (const l of (s.say || []).concat(...(s.opts || []).map(o => o.reply))) if (l !== '{diary}') add(s.who, l.replace(/^\?\w+=\w+\|/, ''), '', 'scene');
   }
 }
+for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // the first thing anybody says to you (cft-camp.js endIntro)
 for (const ch of D.CHAPTERS) {
   const raw = C.chapterRaw(ch);
   out.push({ key: C.key('narrator', raw, ''), variant: null, speaker: 'narrator', raw, say: voiceText(C.chapterSay(ch), '', null) });

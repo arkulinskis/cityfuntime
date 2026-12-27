@@ -47,7 +47,7 @@ function attach(G, api) {
   const sfx = k => { const s = G.chaos && G.chaos.sfx; if (s && s[k]) s[k](); };
   const lvlMul = () => D.calc.dmgMul(G.level());
   const tip = (k, text) => { const b = st(); b.tips = b.tips || {}; if (b.tips[k]) return; b.tips[k] = 1; U.tip(text, () => { delete b.tips[k]; }); G.dirty(); };
-  const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
+  const quiet = () => (G.dreaming && G.dreaming()) || G.rt.busy || U.isOpen() || G.state() !== 'play';
 
   // ------------------------------------------------------------------ the shapes (one geometry per part, drawn as instances)
   const { SPHERE: S, CYL: Y, CONE: N, TORUS: O } = W.GEO, WOOD = 0xc98d52, WOOD2 = 0xa86f3c, WOOD3 = 0xe0ab6e, INK = 0x3a3550, STEEL = 0xaeb8c9;

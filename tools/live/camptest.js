@@ -77,35 +77,23 @@ window.__campOut = []; window.__campDone = false;
     for (let i = 0; i < 400 && s.camp.intro !== 'run'; i++) await sleep(150);
     for (let i = 0; i < 400 && G.state() !== 'play'; i++) await sleep(150);
     await p0;
-    ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) < 70 && K.calmBefore() && s.camp.calm > D.CAMPAIGN.CALM_SECS - 10, 'the opening starts on your own street (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m from home) with a quiet bit first (' + Math.round(s.camp.calm) + ' s)');
-    ok(!G.allow('night') && !G.allow('fire') && !F.monsters.some(m => m.introFoe) && !K.storm, 'nothing dangerous in the quiet minute');
-    { const w = G.chaos.pinatas.filter(q => q.warm); ok(w.length === D.CAMPAIGN.WARMUP && !!K.calmGoal(), 'three piñatas to warm up on, the arrow shows the next one');
-      // a punch from 2.2 m, your back to it, still finds it; they hang at your chest (toxic round 3)
-      const q0 = w[0], a0 = Math.atan2(q0.bx - q0.x, q0.bz - q0.z), x0 = pp.x, z0 = pp.z, n0 = s.camp.warm || 0; W.teleport(q0.x - Math.sin(a0) * 2.2, q0.z - Math.cos(a0) * 2.2); sim(20); const d0 = Math.hypot(q0.x - pp.x, q0.z - pp.z); face(2 * pp.x - q0.x, 2 * pp.z - q0.z); let hits = 0; while (s.camp.warm === n0 && hits < 5) { F.attack(); hits++; sim(20); }
-      ok(q0.y - pp.y < 1.5 && s.camp.warm === n0 + 1 && hits <= 2, 'a piñata hangs at your chest (' + (q0.y - pp.y).toFixed(2) + ' m) and pops after ' + hits + ' punch(es) from ' + d0.toFixed(1) + ' m, facing away'); W.teleport(x0, z0);
-      for (const q of w.filter(q => G.chaos.pinatas.includes(q))) G.chaos.pinataHit(q, 9); ok(s.camp.warm === D.CAMPAIGN.WARMUP && !K.calmGoal(), 'all popped: warmed up');
-      // the goose form: never between slow clicks (1.2 s), only when you stop
-      const c0 = s.camp.calm; let cut = false; for (let i = 0; i < 9 * 30; i++) { s.camp.calm = 11; /* no waiting for banners: they run on the real clock */ if (i % 36 === 0) { window.dispatchEvent(new MouseEvent('mousedown')); F.attack(); } sim(1); cut = cut || G.story.agreed(); }
-      let quietT = 0; while (!G.story.agreed() && quietT < 150) { sim(1); quietT++; }
-      ok(!cut && G.story.agreed() && quietT > 30 && s.camp.calm > D.TUNE.start.formLast, 'the goose form waits for a slow clicker (a punch every 1.2 s for 9 s) and comes ' + (quietT / 30).toFixed(1) + ' s after you stop'); s.camp.calm = c0; }
-    await ready(); s.clock = 17.6; for (let i = 0; i < 1500 && s.camp.calm > 9; i++) sim(1);
-    ok(!!K.hurricaneAt() && s.clock > 20 && s.camp.left === D.CAMPAIGN.INTRO_SECS, 'the evening falls and a funnel shows over the roofs; the storm has not started');
+    ok(s.camp.intro === 'run' && Math.hypot(pp.x - home.x, pp.z - home.z) < 70 && K.calmBefore() && s.camp.calm > D.CAMPAIGN.CALM_SECS - 5 && D.CAMPAIGN.CALM_SECS + D.CAMPAIGN.INTRO_SECS <= 40, 'the opening starts on your own street (' + Math.round(Math.hypot(pp.x - home.x, pp.z - home.z)) + ' m from home): ' + D.CAMPAIGN.CALM_SECS + ' quiet seconds, then ' + D.CAMPAIGN.INTRO_SECS + ' of ducks');
+    const one = F.monsters.filter(m => m.introFoe); ok(one.length === 1 && one[0].kind === 'duck' && one[0].starer, 'in the quiet part there is one duck, and it looks at you');
+    ok(['night', 'fire', 'mega', 'storms', 'events', 'critters', 'toys', 'chaosEvents', 'shooters'].every(k => !G.allow(k)), 'nothing else of the crazy city shows');
+    ok(['[data-farhb]', '[data-smartbtn]', '[data-foamhb]', '[data-photo]', '[data-quaff]'].every(q => !document.querySelector(q).getBoundingClientRect().width) && !G.aim.wheel(true) && (G.aim.setAim(true), !G.aim.on()) && !document.querySelector('.cft-btns [data-build]').getBoundingClientRect().width && !G.build.toggle(true), 'just your fists: no weapons, powers, tools or building');
+    await ready(); window.CFT_TEST.calm = false; window.CFT_TEST.moves = true;
+    { const d = one[0], x0 = d.x, z0 = d.z, n0 = s.camp.calm; W.teleport(d.x + 2.5, d.z); for (let i = 0; i < 60; i++) { s.camp.calm = Math.max(s.camp.calm, 2); sim(1); } ok(d.starer && !d.mv && !(d.wind > 0) && Math.hypot(d.x - x0, d.z - z0) < 0.6, 'walk right up to it: it does nothing but look'); s.camp.calm = n0; }
     s.camp.calm = 0.1; sim(8);
-    ok(!K.calmBefore() && !!K.storm && /can't die/i.test(document.querySelector('[data-isub]').textContent), 'then the hurricane of nonsense: chaos on your own street');
-    ok(G.hero.mainOn(), 'warmed up = the storm starts with main character mode');
-    { const h = K.hurricaneAt(); W.player.vy = 0; h.x = pp.x + 1; h.z = pp.z; h.hitCd = 0; let top = 0; const y0 = pp.y; for (let i = 0; i < 25; i++) { sim(1); top = Math.max(top, pp.y - y0); } ok(top > 4, 'the funnel throws you in the air (' + top.toFixed(1) + ' m)'); }
+    ok(!K.calmBefore() && !K.storm && !one[0].starer, 'then they come');
     ok(G.openMissions().length === 0, 'no missions on the map during the opening');
-    ok(!document.querySelector('.cft-intro').hidden && /\d:\d\d/.test(document.querySelector('.cft-intro b').textContent), 'a big countdown shows (' + document.querySelector('.cft-intro b').textContent + ')');
-    await ready();
-    window.CFT_TEST.calm = false;
-    sim(150);
-    const foes = F.monsters.filter(m => m.introFoe);
-    ok(foes.length >= 5 && foes.every(m => m.aggro >= 999), 'everything chases you: ' + foes.length + ' figments, aggro everywhere');
-    ok(K.fires.length > 0 && !!K.storm, 'fires and a lightning storm during the opening (' + K.fires.length + ' fires)');
-    const hp0 = F.hp(); F.hurt(999); ok(F.hp() === hp0 && !F.dying, 'you can\'t die during the opening');
-    ok(K.useAmmo({ ammo: 3 }) && /∞/.test(document.querySelector('[data-ammo]').textContent), 'infinite ammo and powers during the opening');
-    // 2026-11-27: shooters right away, nothing saved, no achievements
-    ok(G.aim && G.aim.guns().length >= 3 && G.aim.slot() === 'gun', 'a belt of shooters from the start of the dream (' + (G.aim ? G.aim.guns().length : 0) + ', slot ' + (G.aim && G.aim.slot()) + ')');
+    const kinds = new Set(), sizes = [], known = new Set(), hp0 = F.hp(); let most = 0;
+    for (let i = 0; i < 24 * 30; i++) { sim(1); for (const m of F.monsters) if (!known.has(m)) { known.add(m); if (m.introFoe) { kinds.add(m.kind); sizes.push(m.obj.userData.size); } } most = Math.max(most, F.monsters.filter(m => !m.dead).length); }
+    ok(kinds.size === 1 && kinds.has('duck') && known.size === sizes.length, 'ducks and only ducks (' + sizes.length + ' of them' + [...known].filter(m => !m.introFoe).map(m => ', not one: ' + m.kind + (m.dead ? ' dead' : '')).join('') + ')');
+    ok(most >= 12 && Math.max(...sizes) > 7 * Math.min(...sizes), 'monster overwhelm: ' + most + ' at once, from ' + Math.min(...sizes).toFixed(2) + ' to ' + Math.max(...sizes).toFixed(2) + ' in size');
+    ok(!K.fires.length && !K.storm && !K.megas.length && !F.event && !G.chaos.pinatas.length, 'no fire, storm, MEGA, street event or piñata');
+    ok(!document.querySelector('.cft-intro').hidden && /0:\d\d/.test(document.querySelector('.cft-intro b').textContent) && /bonked/.test(document.querySelector('[data-isub]').textContent), 'the countdown and your ducks show: ' + document.querySelector('.cft-intro b').textContent + ', ' + document.querySelector('[data-isub]').textContent);
+    F.hurt(999); ok(F.hp() === hp0 && !F.dying, 'you can\'t die during the opening');
+    { const m = F.monsters.find(x => x.introFoe && !x.dead), n0 = s.camp.ducks || 0; W.teleport(m.x + 1, m.z); for (let i = 0; i < 40 && (s.camp.ducks || 0) === n0; i++) { const t = F.monsters.filter(x => !x.dead).sort((a, b) => Math.hypot(a.x - pp.x, a.z - pp.z) - Math.hypot(b.x - pp.x, b.z - pp.z))[0]; face(t.x, t.z); F.attack(); sim(12); } ok((s.camp.ducks || 0) > n0, 'bonking one counts (' + s.camp.ducks + ')'); }
     { const before = s.updated; G.saveNow('test'); ok(s.updated === before && G.dreaming(), 'nothing is saved during the dream'); }
     { let shown = 0; const ob = G.ui.banner; G.ui.banner('🏆 Test achievement', 'x', 'ach'); G.ui.banner('⭐ Level 2', 'x', 'level'); ok(!document.querySelector('.cft-banner') || !/Test achievement|Level 2/.test(document.body.textContent), 'no achievement or level banners during the dream'); }
     // things you 'get' in the dream: money, XP (levels), a weapon, loot, a sticker, a counter
@@ -115,26 +103,26 @@ window.__campOut = []; window.__campDone = false;
       : { loot: (s.rpg && s.rpg.loot || []).length, tshirt: !!s.owned.w_tshirt, stickers: JSON.stringify(s.stickers), bonks: c('bonks') };
     s.money += 777; s.xp = G.xpAt(6); s.owned.w_tshirt = true; s.equip.weapon = 'w_tshirt'; if (G.rpg) { G.rpg.drop('boss'); G.rpg.drop('chest'); } G.addSticker(); s.counters.bonks = (s.counters.bonks || 0) + 50;
     ok(G.level() >= 6 && (s.rpg.loot || []).length > before.loot, 'in the dream you level up and find things (level ' + G.level() + ', ' + (s.rpg.loot || []).length + ' loot)');
-    s.camp.rank = 4; U.toast('⚠️ STOMP! Jump (Space) or get out of the red ring.'); s.camp.left = 0.5; sim(10);
+    s.camp.ducks = 18; U.toast('⚠️ STOMP! Jump (Space) or get out of the red ring.'); s.camp.left = 0.5; sim(10);
     for (let i = 0; i < 400 && s.camp.intro !== 'done'; i++) await sleep(150);
     window.CFT_TEST.calm = true;
     const typed = G.xz(s.home), dHome = Math.hypot(pp.x - typed.x, pp.z - typed.z);
     ok(s.camp.intro === 'done' && dHome < 45, 'when the clock runs out you wake up at the address you typed (' + Math.round(dHome) + ' m from ' + (s.home.short || s.home.label) + ')');
-    let dream = false; for (let i = 0; i < 40 && !dream; i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d && /fever dream/i.test(d.textContent)) dream = true; else if (d) d.click(); }
-    ok(dream, 'Max explains it was all a fever dream');
+    let dream = false; for (let i = 0; i < 40 && !dream; i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d && /ducks/i.test(d.textContent)) dream = true; else if (d) d.click(); }
+    ok(dream, 'Max tells you what you shouted about: ducks');
     ok(!/STOMP/.test(document.querySelector('[data-toast]').textContent + document.querySelector('[data-hype]').textContent + document.querySelector('[data-feed]').textContent), 'no dream warning stays on the screen while he talks');
     ok(s.xp === 0 && G.level() === 1 && s.money === 0, 'back to level 1 (no XP) with $0 (level ' + G.level() + ', $' + s.money + ')');
     ok(!!s.owned.w_tshirt === before.tshirt && s.equip.weapon !== 'w_tshirt' && (s.rpg.loot || []).length === before.loot && JSON.stringify(s.stickers) === before.stickers && (c('bonks') || 0) === before.bonks,
       'nothing from the dream is kept: weapon, loot, stickers and counters are back to what they were (tshirt ' + !!s.owned.w_tshirt + '/' + before.tshirt + ', weapon ' + s.equip.weapon + ', loot ' + (s.rpg.loot || []).length + '/' + before.loot + ', stickers ' + (JSON.stringify(s.stickers) === before.stickers) + ', bonks ' + c('bonks') + '/' + before.bonks + ')');
-    ok(!F.monsters.some(m => m.introFoe) && !K.storm && !K.hurricaneAt() && document.querySelector('.cft-intro').hidden && Math.abs(s.clock - 8) < 0.5, 'and the world is peaceful: no figments, no storm, a calm morning');
+    ok(!F.monsters.some(m => m.introFoe) && !K.storm && document.querySelector('.cft-intro').hidden && Math.abs(s.clock - 8) < 0.5, 'and the world is peaceful: no figments, no storm, a calm morning');
     ok(!W.smashCount() && !G.wreck.downs.length && !G.wreck.test.wrongs.length && !G.chaos.mayhem().pts, 'the street is as it was: nothing smashed, no building down or dressed up, no rank left');
     for (let i = 0; i < 80 && !document.querySelector('.cft-choose'); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) d.click(); }
-    const pickIt = document.querySelectorAll('.cft-choose [data-k]'), best = K.souvenirs(4);
-    ok(pickIt.length === 3 && best.length === 3 && K.souvenirs(0)[0][0] !== best[0][0] && K.souvenirs(6) === best, 'then one thing followed you home: three to choose from, better ones for a better dream');
+    const pickIt = document.querySelectorAll('.cft-choose [data-k]'), best = K.souvenirs(18);
+    ok(pickIt.length === 3 && best.length === 3 && K.souvenirs(0)[0][0] !== best[0][0] && K.souvenirs(40) === best, 'then one thing followed you home: three to choose from, better ones for a better dream');
     if (pickIt[0]) pickIt[0].click(); await sleep(150);
     ok(s.owned[best[0][0]] && s.equip.weapon === best[0][0] && s.camp.gift == null && s.money === 0 && s.xp === 0, 'one press: it is yours and in your hand (' + best[0][0] + '), everything else is still gone');
     for (let i = 0; i < 80 && (!document.querySelector('.cft-keycard') || U.isOpen()); i++) { await sleep(120); const d = document.querySelector('.cft-dlg'); if (d) { const o = d.querySelector('[data-k]:not(.lock)'); if (o) o.click(); else d.click(); } }
-    ok(!!document.querySelector('.cft-keycard') && document.querySelectorAll('.cft-keycard [data-kk]').length <= 5 && !U.isOpen(), 'then five keys on a small card that blocks nothing (no help sheet)');
+    ok(!!document.querySelector('.cft-keycard') && document.querySelectorAll('.cft-keycard [data-kk]').length <= 6 && !U.isOpen(), 'then six keys on a small card that blocks nothing (no help sheet)');
     await ready();
     clear();
 
@@ -234,14 +222,14 @@ window.__campOut = []; window.__campDone = false;
     ok(K.fires.length > n0, 'fire spreads (' + n0 + ' -> ' + K.fires.length + ')');
     window.CFT_TEST.calm = true;
     const f3 = K.fires[0]; F.heal(9999); const hpE = F.hp(); W.teleport(f3.x, f3.z); sim(30);
-    ok(F.hp() < hpE, 'standing in a fire hurts (' + Math.round(hpE) + ' -> ' + Math.round(F.hp()) + ')');
+    ok(F.hp() < hpE, 'standing in a fire hurts (' + Math.round(hpE) + ' -> ' + Math.round(F.hp()) + ')' + (!0 ? ' [' + [G.state(), G.rt.busy, U.isOpen(), F.dying, W.ride().mode, K.inIntro(), (document.querySelector('.cft-dlg, .cft-choose, .cft-modal') || {}).className || ''].join(' ') + ']' : ''));
     clear(); void f2; F.heal(9999);
 
     // ---------- lightning storm
     if (open) W.teleport(open.x + 30, open.z); sim(5);
     K.test.startStorm(8, true); window.CFT_TEST.calm = false;
     const sm0 = W.smashCount(); sim(260);
-    ok(!K.storm, 'a storm comes and goes');
+    ok(!K.storm, 'a storm comes and goes' + (!0 ? ' [' + [G.state(), G.rt.busy, U.isOpen(), F.dying, W.ride().mode, K.inIntro(), (document.querySelector('.cft-dlg, .cft-choose, .cft-modal') || {}).className || ''].join(' ') + ']' : ''));
     info('the storm smashed ' + (W.smashCount() - sm0) + ' things');
     window.CFT_TEST.calm = true; F.heal(9999);
     { // standing still in a storm hurts a little, once in 20 s, and never knocks you out (toxic round 4)

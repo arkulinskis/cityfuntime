@@ -420,7 +420,7 @@ function attach(G, api) {
     const vx = u.vel.x / (Math.hypot(u.vel.x, u.vel.z) || 1), vz = u.vel.z / (Math.hypot(u.vel.x, u.vel.z) || 1);
     if (dx * vx + dz * vz < 0) return;
     const k = car ? v * 1.15 : 7 + v * 0.7;
-    c.src = F.active() ? null : { t: -1e9 };   // thrown into it by the hurricane, hands off: not your kick
+    c.src = F.active() ? null : { t: -1e9 };   // thrown into it, hands off: not your kick
     c.kick = 0.5; c.state = 'fly'; c.thrown = true; c.hit = null; c.v.set((vx * 0.8 + dx / (d || 1) * 0.4) * k, car ? 5 + v * 0.2 : 6.5, (vz * 0.8 + dz / (d || 1) * 0.4) * k); c.w.set(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)); c.sqv += 4 * c.soft;
     if (car) u.speed *= 0.9;
     W.pop(p.x, p.y + 1.2, p.z, pick(TX.KICK), '#ffc21f', 0.8); sfx(c.soft > 0.5 ? 'squeak' : 'thump'); api.bump('chunkkicks');

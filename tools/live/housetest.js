@@ -36,7 +36,7 @@ window.__houseOut = []; window.__houseDone = false;
     H.onKaiju({}, pp.x + 3, pp.z); sim(1);
     ok(H.test.crates.length === 1, 'a beaten kaiju drops a 🏠 crate');
     const cr = H.test.crates[0]; W.teleport(cr.x, cr.z); sim(4); await ready();
-    ok(H.test.st().kaiju === 1 && A.tools().includes('house') && A.tools().includes('tk') && A.slot() === 'house', 'walking into it: the house gun (chosen) and telekinesis in the tools section');
+    ok(H.test.st().kaiju === 1 && A.tools().includes('house') && A.tools().includes('tk') && A.far() === 'tool' && s.aim.tool === 'house', 'walking into it: the house gun (chosen) and telekinesis in the tools section');
 
     // ---------- knock a building down
     T.rebuild = 8; T.restSecs = 1; T.flySecs = [1, 2];
@@ -70,7 +70,7 @@ window.__houseOut = []; window.__houseDone = false;
       ok(W.smashedCount() === 0, 'none left knocked down');
       // ---------- telekinesis: lift a figment, throw it into another
       A.select('tk');
-      ok(A.slot() === 'tk', 'telekinesis is a tool (key 3 again)');
+      ok(A.far() === 'tool' && s.aim.tool === 'tk', 'telekinesis is one of the powers (key 4 again)');
       for (const m of F.monsters.slice()) F.removeMonster(m);
       const fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face);
       const m1 = F.spawnMonster('slime', pp.x + fx * 5, pp.z + fz * 5, { hp: 400 }), m2 = F.spawnMonster('brute', pp.x + fx * 12, pp.z + fz * 12, { hp: 400 });

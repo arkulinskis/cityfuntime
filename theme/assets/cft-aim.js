@@ -19,20 +19,24 @@
    - DEX HINTS: animals and creatures missing from your Dex wear a "📸 NEW" tag.
    - THE SHOOTERS (2026-11-21) sit on a belt (save.aim.guns, .gun = the chosen one) and never replace the bonk weapon in your
      hand. They also lie around town (D.TUNE.aim.gunDrops), spinning on an orange beam.
-   - ONE CHOICE, ONE WHEEL (2026-12-26, the user: "weapon select is cluttered, needs to be more categorized ... cleaner and have
-     bigger icons"; "if pointed at a wall it fires a web. if pointed at a fire it fires extinguisher. no need to select either.
-     Then the scroll wheel selects between all weapons, elements, powers, and house gun"). It replaced the three sections, the
-     two hands and the drag wheel of 2026-12-18 and 12-24:
-       scroll      walks through everything you own, in four groups: ✊ close, 🎯 distance, 🔮 elements, 🌀 powers. The picker
-                   (big icons, one group at a time) shows for a moment. 1-4 jump to a group, again = its next thing.
-       left click  uses what you chose. Something that flies goes to the crosshair dot, with or without the focus.
-       right held  focus: over the shoulder, exact aim. With a close weapon chosen, left fires your last distance thing.
-       middle (R)  the smart hand (A.smart): a wall = the web, for as long as you hold it; a fire = the extinguisher; a figment =
-                   webbed. Let go = the web lets go at once and you keep your speed, so swings chain.
-     The camera zooms with Ctrl + scroll. save.aim: {slot 'hand' | 'gun' | 'elem' | 'tool' (powers), last, elem, tool, gun}.
+   - TWO HANDS, NO MIXING (2026-12-26, the user: "hit with hand or hand weapon is on left click permanently, unless you are aiming in
+     which case the distance weapon is used"; "close range is selected from the weapon wheel and can't be selected on the fly by
+     scrolling. Distance weapons should be selectable by scrolling, along with powers, and tools. web and extinguisher should be on
+     R and Q"; "in settings you can select which distance weapons you want to equip"; "only show crosshair when aiming"):
+       left click     always your close weapon.
+       right held     aim: over the shoulder, the crosshair shows, and the left click fires the distance thing instead.
+       scroll         walks through the distance things you carry: 🎯 distance weapons, 🔮 elements, 🌀 powers. 2-4 jump to a group,
+                      again = its next thing. The picker (big icons, one group at a time) shows for a moment.
+       middle held    THE WHEEL (or hold 1): time slows, move the mouse to a close weapon, let go to take it (A.wheel).
+       R held / Q held  the web (let go = it lets go at once and you keep your speed, so swings chain) / the extinguisher.
+       Settings (L)   which distance weapons, elements and powers are in the scroll (save.aim.off, A.carry).
+     A phone has no right button: there the big button uses whatever ⇄ chose, and one 🕸️ button is web or extinguisher,
+     whichever you point at (A.smart without a kind).
+     The camera zooms with Ctrl + scroll. save.aim: {slot 'hand' | 'gun' | 'elem' | 'tool' (powers), last, elem, tool, gun, off}.
+     st() keeps slot honest: with a mouse it is 'hand' unless you aim.
 
    const A = CFTAim.attach(G, api)   by cft-game.js after G.wild (G.aim = A). api: {bump}
-   A.on() · A.setAim(on) · A.select(group) · A.cycle(dir) · A.fire(down) · A.quick(down) (a left click without the focus) · A.smart(down) · A.slot() · A.tick(dt, paused) · A.destroy()
+   A.on() · A.setAim(on) · A.select(group) · A.cycle(dir) · A.wheel(open) · A.carry(id, on) · A.fire(down) · A.quick(down) (a phone's big button) · A.smart(down, 'web' | 'foam') · A.slot() · A.tick(dt, paused) · A.destroy()
    World: W.aiming, W.aimPoint {x, y, z, kind: 'foe' | 'wall' | 'ground' | 'sky'}, W.aimRay, W.rayCast, W.tether, W.onTetherEnd,
    W.guide, W.swing(reach, arc), W.showReach. Data: D.TUNE.aim. State: save.aim {slot, tips}. Counters: webs, webpulls,
    webroofs, webbed, guides. Tests: tools/live/aimtest.js (game_test.py --aim). */
@@ -45,20 +49,24 @@ function attach(G, api) {
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const P = () => W.player.pos;
   const SECTIONS = ['hand', 'gun', 'elem', 'tool'];   // tool = powers: the house gun, telekinesis (cft-house.js)
+  const FARS = ['gun', 'elem', 'tool'];   // what the scroll wheel walks through
   const ELEMS = D.ELEMENTS.map(e => e.id);
   const NAMES = { water: '💧 Water', volt: '🌩️ Lightning', ice: '❄️ Ice', fire: '🔥 Fire', earth: '🪨 Earth', spirit: '👻 Spirit', foam: '🧯 Extinguisher', web: '🕸️ Web grapple', gun: '🎯 Shooter', house: '🏠 House gun', tk: '🌀 Telekinesis' };
   const nm = k => NAMES[k] || '❔ ' + k;   // a save can list a tool before its module has named it (launch crash 2026-12-18)
   const SEC_NAME = { hand: 'Close', gun: 'Distance', elem: 'Elements', tool: 'Powers' }, SEC_ICON = { hand: '✊', gun: '🎯', elem: '🔮', tool: '🌀' };
   const secOf = k => SECTIONS.includes(k) ? k : ELEMS.includes(k) ? 'elem' : k === 'gun' ? 'gun' : 'tool';
   const PATHS = Object.keys(D.PATHS);   // the distance weapons are sorted by how they fly
-  const HAND_MAX = 7;   // close weapons in the picker: the best ones (the others wait in the wardrobe)
+  const HAND_MAX = 11;   // close weapons in the wheel: the best ones (the others wait in the wardrobe)
+  const shell = U.canvas.parentElement, thumbs = () => shell.classList.contains('touch');
   const A = {};
   let alive = true, aiming = false, foamDown = false, webCd = 0, strand = null, scanT = 0, guideCd = 0, aimHit = null;
+  let soft = false;   // aiming only because you pressed the big button (a phone): no camera move, no slower walk
   let gunDown = false, toolDown = null, gunCd = 0, wheelAcc = 0, wheelT = 0, cacheT = 0, quickT = 0, held = false, smartT = 0, smartNow = '', pend = null, pendT = 0;
   const caches = [];
   const isShooter = w => !!(w && (w.ranged === 'proj' || w.ranged === 'shot'));
   const announced = new WeakSet(), tagged = new Set();
-  const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
+  const dreaming = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());   // the nightmare: your fists, nothing else
+  const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play' || dreaming();
   const onFoot = () => W.ride().mode === 'foot';
   const word = (t, tone, sub) => { if (G.hero) G.hero.word(t, tone, sub); };
   function st() {
@@ -68,9 +76,9 @@ function attach(G, api) {
     if (!SECTIONS.includes(s.aim.slot)) s.aim.slot = 'hand';
     if (!ELEMS.includes(s.aim.elem)) s.aim.elem = 'water';
     s.aim.tools = Array.isArray(s.aim.tools) ? s.aim.tools.filter(t => t !== 'foam' && t !== 'web') : [];   // those two are the smart middle button now
-    if (!s.aim.tools.includes(s.aim.tool)) s.aim.tool = s.aim.tools[0] || null;
-    if (s.aim.slot === 'tool' && !s.aim.tool) s.aim.slot = 'hand';
-    if (s.aim.slot !== 'hand') s.aim.last = s.aim.slot; else if (!['gun', 'elem', 'tool'].includes(s.aim.last) || (s.aim.last === 'tool' && !s.aim.tool)) s.aim.last = 'gun';
+    const off = s.aim.off && typeof s.aim.off === 'object' ? s.aim.off : (s.aim.off = {});   // what you left at home (Settings)
+    if (off[s.aim.elem]) s.aim.elem = ELEMS.find(k => !off[k]) || s.aim.elem;
+    if (!s.aim.tools.includes(s.aim.tool) || off[s.aim.tool]) s.aim.tool = s.aim.tools.find(k => !off[k]) || null;
     if (!s.aim.tips || typeof s.aim.tips !== 'object') s.aim.tips = {};
     // the shooter belt (2026-11-21): shooters live in slot 5, the hand keeps the bonk weapon. Old saves: a shooter worn in
     // the weapon slot moves to the belt once, and the best bonk weapon you own goes back in your hand.
@@ -84,8 +92,13 @@ function attach(G, api) {
       }
     }
     if (s.aim.gun && !(s.owned && s.owned[s.aim.gun] && D.ITEMS[s.aim.gun] && isShooter(D.ITEMS[s.aim.gun].weapon))) s.aim.gun = null;
-    if (!s.aim.gun) { const b = belt(); s.aim.gun = b.length ? b[b.length - 1] : null; }
-    return s.aim;
+    if (!s.aim.gun || off[s.aim.gun]) { const b = belt().filter(id => !off[id]); s.aim.gun = b.length ? b[b.length - 1] : null; }
+    const a = s.aim, can = k => k === 'gun' ? !!a.gun : k === 'elem' ? !off[a.elem] : k === 'tool' && !!a.tool;
+    if (a.slot !== 'hand' && can(a.slot)) a.last = a.slot;
+    if (!can(a.last)) a.last = FARS.find(can) || 'gun';
+    // with a mouse the left click is your close weapon, always; the distance thing only while you aim
+    if (!thumbs()) a.slot = aiming && !soft && can(a.last) ? a.last : 'hand'; else if (!can(a.slot)) a.slot = 'hand';
+    return a;
   }
   function tools(a) { return (a || st()).tools; }
   // every shooter you own, cheapest first (the order the scroll wheel walks)
@@ -95,7 +108,6 @@ function attach(G, api) {
   }
   st();
   const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.tip(text, () => { delete a.tips[k]; }); G.dirty(); };
-  const shell = U.canvas.parentElement;
   const sight = shell.querySelector('[data-sight]'), sightLbl = shell.querySelector('[data-sightlbl]');
 
   // ------------------------------------------------------------------ slots + the sight
@@ -114,7 +126,7 @@ function attach(G, api) {
     const a = st();
     if (name) NAMES[k] = name;
     if (!a.tools.includes(k)) a.tools.push(k);
-    if (chooseIt) { a.slot = 'tool'; a.tool = k; markSlot(); showPick(); }
+    if (chooseIt) { delete a.off[k]; a.tool = k; a.slot = a.last = 'tool'; st(); picked = { sec: 'tool', id: k }; markSlot(); showPick(); }
     G.dirty();
   };
   A.dropTool = function (k) { const a = st(); a.tools = a.tools.filter(t => t !== k); if (a.tool === k) { a.tool = a.tools[0] || null; st(); markSlot(); } G.dirty(); };
@@ -127,16 +139,17 @@ function attach(G, api) {
   // choose a shooter for slot 5 (the wardrobe, the Chaos app, the wheel, a pickup)
   A.pickGun = function (id, quiet) {
     if (!D.ITEMS[id] || !isShooter(D.ITEMS[id].weapon) || !save().owned[id]) return false;
-    const a = st(); a.gun = id; G.dirty(); syncGun(); if (pickEl && !pickEl.hidden && a.slot === 'gun') showPick();
+    const a = st(); delete a.off[id]; a.gun = id; G.dirty(); syncGun(); if (pickEl && !pickEl.hidden && a.slot === 'gun') showPick();
     if (!quiet) { const it = D.ITEMS[id], w = it.weapon; U.feed(it.e, it.n + ' · ' + w.reach + ' m · ' + (w.ammo || 1) + ' ammo a shot'); const p = P(); if (!aiming) W.pop(p.x, p.y + 2.3, p.z, it.e + ' ' + it.n.toUpperCase(), '#ffb26b', 0.7); }   // (over the shoulder the word would fill the screen)
     return true;
   };
-  // everything in one group: [{id, e, n, sub, on, path}]
-  function items(sec) {
+  // everything in one group: [{id, e, n, sub, on, path, off}]; items() is what you carry, everything() also what you left at home
+  const items = sec => everything(sec).filter(x => !x.off);
+  function everything(sec) {
     const a = st(), cutN = k => nm(k).slice(nm(k).indexOf(' ') + 1), ic = k => nm(k).split(' ')[0];
-    if (sec === 'elem') return ELEMS.map(k => ({ sec, id: k, e: ic(k), n: cutN(k), sub: '1 🔮 each', on: a.elem === k }));
-    if (sec === 'tool') return tools(a).map(k => ({ sec, id: k, e: ic(k), n: cutN(k), sub: k === 'house' ? 'knocks a building down' : 'lift it, let go to throw', on: a.tool === k }));
-    if (sec === 'gun') return belt().sort((x, y) => PATHS.indexOf(D.pathOf(D.ITEMS[x].weapon)) - PATHS.indexOf(D.pathOf(D.ITEMS[y].weapon))).map(id => { const it = D.ITEMS[id], w = it.weapon, path = D.pathOf(w); return { sec, id, e: it.e, n: it.n, path, sub: D.PATHS[path].n + ' · ' + w.reach + ' m' + (w.splash ? ' · splash' : ''), on: a.gun === id }; });
+    if (sec === 'elem') return ELEMS.map(k => ({ sec, id: k, e: ic(k), n: cutN(k), sub: '1 🔮 each', on: a.elem === k, off: !!a.off[k] }));
+    if (sec === 'tool') return tools(a).map(k => ({ sec, id: k, e: ic(k), n: cutN(k), sub: k === 'house' ? 'knocks a building down' : 'lift it, let go to throw', on: a.tool === k, off: !!a.off[k] }));
+    if (sec === 'gun') return belt().sort((x, y) => PATHS.indexOf(D.pathOf(D.ITEMS[x].weapon)) - PATHS.indexOf(D.pathOf(D.ITEMS[y].weapon))).map(id => { const it = D.ITEMS[id], w = it.weapon, path = D.pathOf(w); return { sec, id, e: it.e, n: it.n, path, sub: D.PATHS[path].n + ' · ' + w.reach + ' m' + (w.splash ? ' · splash' : ''), on: a.gun === id, off: !!a.off[id] }; });
     const dmg = o => (o.it.weapon ? o.it.weapon.dmg : o.it.dmg) || 0, seen = new Set();
     const all = G.slotOptions('weapon').slice().sort((x, y) => dmg(y) - dmg(x) || (y.on ? 1 : 0) - (x.on ? 1 : 0)), cur = all.find(o => o.on);
     const best = all.filter(o => { if (o === cur) return true; if (seen.has(o.n) || (cur && o.n === cur.n)) return false; seen.add(o.n); return true; });
@@ -144,28 +157,37 @@ function attach(G, api) {
     return [{ sec, id: '', src: 'fist', e: '👊', n: 'Bare hands', sub: 'always with you', on: !cur }].concat(list.map(o => ({ sec, id: o.id, src: o.src, e: o.e, n: o.n, sub: 'hits ' + Math.round(dmg(o) * 10) / 10, on: !!o.on })));
   }
   A.items = items;
-  const groups = () => SECTIONS.filter(s => s === 'hand' || s === 'elem' || (s === 'gun' ? belt().length : tools().length));
+  A.everything = everything;
+  // Settings: carry it or leave it at home (id: a distance weapon, an element or a power)
+  A.carry = function (id, on) { const a = st(); if (on) delete a.off[id]; else a.off[id] = 1; pend = picked = null; st(); markSlot(); syncGun(); G.dirty(); return !a.off[id]; };
+  const groups = () => SECTIONS.filter(s => s === 'hand' || items(s).length);
   A.groups = groups;
-  const curOf = () => { if (pend) return pend; const a = st(), l = items(a.slot); return l.find(i => i.on) || l[0] || null; };
+  // what the scroll wheel walks through: the distance things. On a phone ⇄ holds everything
+  const walk = () => thumbs() ? groups() : FARS.filter(s => items(s).length);
+  let picked = null;   // the thing the picker is showing (with a mouse it isn't in your hand until you aim)
+  const own = sec => { const l = items(sec); return l.find(i => i.on) || l[0] || null; };
+  const curOf = () => pend || (picked && items(picked.sec).find(x => x.id === picked.id)) || own(thumbs() ? st().slot : A.far());
   // The scroll wheel: the next thing, over the edge of a group into the next group. It is yours a blink after you stop scrolling
   // (or at once when you use it), so running past ten things doesn't dress you ten times.
   A.cycle = function (dir, inside) {
-    const c = curOf(), gs = groups(); if (!c) return false;
+    const gs = walk(); let c = curOf(); if (!gs.length) { U.toast('🎯 Nothing to scroll through: everything is switched off in Settings (L).'); return false; }
+    if (!c || !gs.includes(c.sec)) c = own(gs.includes(A.far()) ? A.far() : gs[0]);
     let g = Math.max(0, gs.indexOf(c.sec)), list = items(gs[g]), i = list.findIndex(x => x.id === c.id) + (dir > 0 ? 1 : -1);
     if (i < 0 || i >= list.length) { if (!inside) { g = (g + (dir > 0 ? 1 : -1) + gs.length) % gs.length; list = items(gs[g]); } i = i < 0 ? list.length - 1 : 0; }
     choose(list[i]);
     return true;
   };
   function choose(it) { if (!it) return; pend = it; pendT = 0.16; A.fire(false); showPick(); if (G.sfx && G.sfx.tick) G.sfx.tick(); }
-  A.choose = (sec, id) => { const it = items(sec).find(x => x.id === id); if (it) { pend = it; commit(); showPick(); } return !!it; };
+  A.choose = (sec, id) => { const it = items(sec).find(x => x.id === id); if (it) { pend = it; commit(); if (sec !== 'hand' || thumbs()) showPick(); } return !!it; };
   function commit() {
     const it = pend; if (!it) return; pend = null; pendT = 0;
-    const a = st(), was = a.slot + ':' + thing(a) + ':' + (a.slot === 'gun' ? a.gun : a.slot === 'hand' ? (items('hand').find(x => x.on) || {}).id : '');
+    const a = st(), was = a.slot + a.last, had = (own(it.sec) || {}).id;
     a.slot = it.sec; if (it.sec !== 'hand') a.last = it.sec;
     if (it.sec === 'elem' || it.sec === 'tool') a[it.sec] = it.id;
     else if (it.sec === 'gun') A.pickGun(it.id, true);
     else if (!it.on) { if (it.src === 'fist') G.takeOff('weapon'); else if (it.src === 'loot') G.rpg.equip(it.id); else G.wearShop(it.id); }
-    if (was !== a.slot + ':' + thing(a) + ':' + it.id) api.bump('wheelpicks');
+    st(); picked = it.sec === 'hand' && !thumbs() ? null : { sec: it.sec, id: it.id };
+    if (had !== it.id || was !== a.slot + a.last) api.bump('wheelpicks');
     markSlot(); syncGun(); G.dirty();
     if (leftDown && a.slot !== 'hand') { if (A.focus()) A.fire(true); else A.quick(true); }   // still holding the button
   }
@@ -177,20 +199,24 @@ function attach(G, api) {
     if (!it || !isShooter(it.weapon)) return false;
     s.owned[id] = true;
     A.pickGun(id, true);
-    tip('belt', W.TOUCH ? '🎯 A distance weapon! Tap ⇄ to choose it, then hold the big button to fire.' : '🎯 A distance weapon! Scroll to choose it, left click fires at the dot (hold it to keep firing). Hold the right button to aim exactly.');
     const n = belt().length;
+    if (n === 1) { st().last = 'gun'; st(); }   // your first one: that is what aiming fires now
+    tip('belt', W.TOUCH ? '🎯 A distance weapon! Tap ⇄ to choose it, then hold the big button to fire.' : '🎯 A distance weapon! Hold the RIGHT button to aim, then LEFT click fires it. Scroll changes it.');
+    if (n >= 5) tip('many', W.TOUCH ? '🎒 ' + n + ' distance weapons! Phone, Settings: choose which ones ⇄ shows.' : '🎒 ' + n + ' distance weapons! Press L to choose which ones the scroll wheel shows.');
     U.feed(it.e, (how === 'found' ? 'Found: ' : 'Got: ') + it.n + ' (' + n + ' distance weapon' + (n === 1 ? '' : 's') + ')');
     G.dirty();
     return true;
   };
-  // the big button shows what a left click does
-  const mainEl = shell.querySelector('[data-bonk]');
+  // the big button shows what a left click does; with a mouse a second one shows what it does while you aim
+  const mainEl = shell.querySelector('[data-bonk]'), farEl = shell.querySelector('[data-farhb]');
+  const setTxt = (el, t) => { if (el && el.textContent !== t) el.textContent = t; }, setSec = (el, t) => { if (el && el.dataset.sec !== t) el.dataset.sec = t; };
   function markSlot() {
     if (!mainEl) return;
-    const a = st(), it = curOf(), ic = mainEl.querySelector('[data-bonkicon]');
-    if (ic && it && ic.textContent !== it.e) ic.textContent = it.e;
-    if (mainEl.dataset.sec !== a.slot) mainEl.dataset.sec = a.slot;
-    mainEl.title = it ? it.n + ' (left click). Scroll to change' : 'Attack';
+    const t = thumbs(), a = st(), it = t ? curOf() : own('hand'), fr = t ? null : (pend && pend.sec !== 'hand' ? pend : own(A.far()));
+    if (it) setTxt(mainEl.querySelector('[data-bonkicon]'), it.e);
+    setSec(mainEl, t ? a.slot : 'hand');
+    mainEl.title = it ? it.n + (t ? '' : ' (left click). Hold the middle mouse button to change it') : 'Attack';
+    if (farEl) { farEl.hidden = !fr; if (fr) { setTxt(farEl.querySelector('[data-faricon]'), fr.e); setSec(farEl, fr.sec); farEl.title = fr.n + ' (hold the right button and left click). Scroll to change it'; } }
   }
   // the picker: four groups, the things of the one you are in as big icons, the name of the one you have
   const pickEl = shell.querySelector('[data-hbpick]');
@@ -199,13 +225,14 @@ function attach(G, api) {
   function showPick(stay) {
     if (!pickEl) return;
     const c = curOf(); if (!c) return;
-    const gs = groups(), all = items(c.sec), i = Math.max(0, all.findIndex(x => x.id === c.id)), N = shell.clientWidth < 560 ? 5 : 9;
+    const t = thumbs(), gs = t ? groups() : walk(), all = items(c.sec), i = Math.max(0, all.findIndex(x => x.id === c.id)), N = shell.clientWidth < 560 ? 5 : 9;
     const from = Math.max(0, Math.min(all.length - N, i - (N >> 1))), list = all.slice(from, from + N);
-    pickEl.innerHTML = '<div class="cft-pk-tabs">' + SECTIONS.map((s, k) => '<button type="button" data-psec="' + s + '" class="' + (s === c.sec ? 'on' : '') + '"' + (gs.includes(s) ? '' : ' disabled') + '><kbd>' + (k + 1) + '</kbd>' + SEC_ICON[s] + ' ' + SEC_NAME[s] + '</button>').join('') + '</div>' +
+    pickEl.innerHTML = '<div class="cft-pk-tabs">' + SECTIONS.map((s, k) => s === 'hand' && !t ? '' : '<button type="button" data-psec="' + s + '" class="' + (s === c.sec ? 'on' : '') + '"' + (gs.includes(s) ? '' : ' disabled') + '><kbd>' + (k + 1) + '</kbd>' + SEC_ICON[s] + ' ' + SEC_NAME[s] + '</button>').join('') + '</div>' +
       '<div class="cft-pk-row">' + (from ? '<i>‹</i>' : '') + list.map(x => '<button type="button" data-pick="' + escq(x.id) + '" class="' + (x.id === c.id ? 'on' : '') + '" aria-label="' + escq(x.n) + '">' + escq(x.e) + '</button>').join('') + (from + N < all.length ? '<i>›</i>' : '') + '</div>' +
-      '<div class="cft-pk-name"><b>' + escq(c.n) + '</b><small>' + D.pathIcon(c.path) + escq(c.sub) + '</small></div>';
+      '<div class="cft-pk-name"><b>' + escq(c.n) + '</b><small>' + D.pathIcon(c.path) + escq(c.sub) + '</small></div>' +
+      (t ? '' : '<div class="cft-pk-how">' + (A.focus() ? '<b>Left click</b> fires it' : 'Hold <b>right</b> to aim, <b>left</b> click fires it') + '</div>');
     pickEl.hidden = false; pickT = stay ? (shell.classList.contains('touch') ? 3 : 6) : 1.8;   // thumbs: it is in the middle of the picture
-    if (mainEl) { const ic = mainEl.querySelector('[data-bonkicon]'); if (ic) ic.textContent = c.e; }
+    markSlot();
   }
   A.showPick = showPick; A.picking = () => pickT > 0 && !!pickEl && !pickEl.hidden;
   if (pickEl) pickEl.addEventListener('pointerdown', e => {
@@ -218,22 +245,22 @@ function attach(G, api) {
   A.select = function (k, quietly) {
     if (k === 'web' || k === 'foam') return;   // the smart button does those
     const sec = secOf(k), group = SECTIONS.includes(k), l = items(sec);
-    if (!l.length) { if (!quietly) U.toast(sec === 'gun' ? '🎯 No distance weapon yet: they lie around town (🎯 on the map), and toy, gift and hardware shops sell them.' : '🌀 No powers yet. Beat a MEGA figment and it drops one.'); return; }
+    if (!l.length) { if (!quietly) U.toast(everything(sec).length ? '🎒 You left all of those at home. Settings (L) brings them back.' : sec === 'gun' ? '🎯 No distance weapon yet: they lie around town (🎯 on the map), and toy, gift and hardware shops sell them.' : '🌀 No powers yet. Beat a MEGA figment and it drops one.'); return; }
+    if (sec === 'hand' && !thumbs() && !quietly) return;   // close weapons: the wheel
     if (group && !quietly && curOf() && curOf().sec === sec && pickT > 0) { A.cycle(1, true); return; }
-    pend = (group ? l.find(x => x.on) : l.find(x => x.id === k)) || l[0]; commit(); if (!quietly) showPick();
+    pend = (group ? l.find(x => x.on) : l.find(x => x.id === k)) || l[0]; commit(); if (!quietly) showPick(); else picked = null;
   };
-  let soft = false;   // aiming only because you clicked: no camera move, no slower walk
-  const show = () => { const on = aiming && !soft; sight.classList.toggle('mini', !on); shell.classList.toggle('cft-aiming', on); W.aimSoft = aiming && soft; };
+  const show = () => { const on = aiming && !soft; sight.hidden = !on; shell.classList.toggle('cft-aiming', on); W.aimSoft = aiming && soft; };   // the crosshair: only while you aim
   A.setAim = function (on) {
     on = !!on && alive && !quiet() && onFoot() && !F.dying;
     held = on; if (on) quickT = 0;
     if (on === aiming && !(on && soft)) return;
-    aiming = on; W.aiming = on; soft = false; show();
+    aiming = on; W.aiming = on; soft = false; st(); show(); markSlot();
     if (!on) { A.fire(false); W.aimPoint = null; aimHit = null; if (quiet()) leftDown = false; }
     syncGun();
-    if (on) { commit(); aimTick(); tip('aim', '🎯 Focus: left click sends ' + (A.far() === 'gun' ? 'your shot' : nm(thingOf(st(), A.far()))) + ' exactly where the sight points.'); }
+    if (on) { commit(); aimTick(); tip('aim', '🎯 Aiming: left click fires ' + (A.far() === 'gun' ? 'your shot' : nm(thingOf(st(), A.far()))) + ' where the crosshair points. Scroll changes it. Let go of the right button and left click is your close weapon again.'); }
   };
-  // a left click with something chosen that flies: it goes to the dot in the middle, no focus needed (held = keeps going)
+  // a phone's big button with something chosen that flies: it goes where the middle of the screen points (held = keeps going)
   A.quick = function (down) {
     if (!down) { if (aiming && soft) { A.fire(false); quickT = 0.45; } return false; }
     commit();
@@ -248,17 +275,17 @@ function attach(G, api) {
     commit();
     if (!aiming) return false;
     aimTick();
-    const a = st(); let sec = A.far(); if (sec === 'gun' && !gunWeapon()) sec = a.slot === 'hand' && !soft ? 'hand' : 'gun';
+    const a = st(); let sec = A.far(); if (sec === 'gun' && !gunWeapon()) sec = soft ? 'gun' : 'hand';
     if (sec === 'hand') return G.attack(W.cam.yaw);   // no shooter yet: bonk where you look
     api.bump('aimshots');
     return use(thingOf(a, sec));
   };
-  // the big button on a phone, or any left click: what you chose
+  // any left click: your close weapon, or the distance thing while you aim. A phone's big button: what you chose
   // nothing left to fire: the click bonks instead, so no click is ever wasted
   let dryT = -9;
   function dry() {
     const a = { slot: A.focus() ? A.far() : st().slot, elem: st().elem }, c = G.camp && G.camp.charges ? G.camp.charges() : null;
-    if (!c || (G.camp.inIntro && G.camp.inIntro()) || (window.CFT_TEST && !window.CFT_TEST.ammo && a.slot === 'gun')) return false;
+    if (!c || (window.CFT_TEST && !window.CFT_TEST.ammo && a.slot === 'gun')) return false;
     const no = a.slot === 'gun' ? c.ammo < ((gunWeapon() || {}).ammo || 1) : a.slot === 'elem' ? c.elem <= 0 && !(a.elem === 'volt' && G.camp.storm) : false;
     if (no && G.rt.t - dryT > 6) { dryT = G.rt.t; const p = P(); W.pop(p.x, p.y + 2.5, p.z, a.slot === 'gun' ? 'NO AMMO! 🎯' : 'NO TOKENS! 🔮', '#b0a9c8', 0.8); }
     return no;
@@ -273,15 +300,16 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ the smart hand: middle mouse, R, the 🕸️ button
   // what it would do right now: 'foam' (a fire in front of you), 'web' (a wall in reach), 'foe' (web that figment) or ''
-  function smartLook() {
+  function smartLook(only) {   // only: 'web' (no fires) or 'foam' (nothing else)
     if (!W.aimRay) return { k: '' };
     const r = W.aimRay, p = P(), y0 = p.y + W.charH(1.4);
     let best = null, ba = 0.14, bd = 1e9;
-    for (const f of (G.camp && G.camp.fires) || []) {
+    if (only !== 'web') for (const f of (G.camp && G.camp.fires) || []) {
       const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz); if (d > T.foamR) continue;
       const vx = f.x - r.ox, vy = gyOf(f) + 0.7 - r.oy, vz = f.z - r.oz, l = Math.hypot(vx, vy, vz) || 1, an = Math.acos(Math.max(-1, Math.min(1, (vx * r.dx + vy * r.dy + vz * r.dz) / l)));
       const off = an - Math.min(0.5, 0.8 / l); if (off < ba) { ba = off; best = f; bd = d; }
     }
+    if (only === 'foam') return best ? { k: 'foam', f: best } : { k: '' };
     const ap = aimAt(), d = ap ? Math.hypot(ap.x - p.x, ap.y - y0, ap.z - p.z) : 1e9;
     if (best && !(ap && ap.kind === 'foe' && d < bd + 1)) return { k: 'foam', f: best };   // the dot on a figment that stands nearer means the figment
     if (ap && ap.kind === 'foe' && d <= T.webRange) return { k: 'foe', p: ap };
@@ -296,17 +324,18 @@ function attach(G, api) {
   }
   const gyOf = f => W.standAt(f.x, f.z);
   A.smartLook = smartLook;
-  A.smart = function (down) {
+  // kind: 'web' (R) or 'foam' (Q); without one (the 🕸️ button on a phone) it is whichever you point at
+  A.smart = function (down, kind) {
     if (!down) {
-      if (foamDown) { foamDown = false; if (G.camp) G.camp.power('foam', false); }
-      if (strand) letGo();
+      if (foamDown && kind !== 'web') { foamDown = false; if (G.camp) G.camp.power('foam', false); }
+      if (strand && kind !== 'foam') letGo();
       return false;
     }
     if (quiet() || F.dying || !alive) return false;
     if (!onFoot()) { U.toast('Hop off your ride first (V).'); return false; }
-    const q = smartLook();
+    const q = smartLook(kind);
     api.bump('tooluses');
-    if (q.k === 'foam') { W.faceFor && W.faceFor(Math.atan2(-(q.f.x - P().x), -(q.f.z - P().z))); foamDown = !!G.camp.power('foam', true); return foamDown; }
+    if (q.k === 'foam' || kind === 'foam') { W.faceFor && W.faceFor(q.f ? Math.atan2(-(q.f.x - P().x), -(q.f.z - P().z)) : W.cam.yaw); foamDown = !!G.camp.power('foam', true); return foamDown; }
     return shootWeb(q);
   };
   // the web lets go the moment you do (2026-12-26, "that will allow the user to chain web swinging"): you keep your speed and a bit of lift
@@ -344,21 +373,23 @@ function attach(G, api) {
     W.aimPoint = at;
     // the crosshair: red on a figment; what flies, and how far it is
     const a = st(), sec = A.far(), gw = gunWeapon(), ap = W.aimPoint, p = P(), d = Math.hypot(ap.x - p.x, ap.y - p.y - 1.4, ap.z - p.z);
-    const cls = 'cft-sight ' + (ap.kind === 'foe' ? 'foe' : '') + (soft ? ' mini' : '');
+    const cls = 'cft-sight ' + (ap.kind === 'foe' ? 'foe' : '');
     if (sight.className !== cls) sight.className = cls;
     const ic = sec === 'gun' ? (gw ? gw.e : '👊') : nm(thingOf(a, sec)).split(' ')[0], lbl = ic + (ap.kind === 'foe' ? ' ' + Math.round(d) + ' m' : sec === 'gun' && gw ? ' ' + D.PATHS[D.pathOf(gw)].n : '');
     if (sightLbl.textContent !== lbl) sightLbl.textContent = lbl;
   }
-  // without the focus: a small dot in the middle that says what the middle button would do (green = a wall for the web, orange = a fire)
-  const smartEl = shell.querySelector('[data-smart]');
-  function dotTick(dt) {
-    const want = alive && onFoot() && !quiet() && !F.dying && !W.cine && !W.showOff && !(G.build && G.build.on());
-    if (sight.hidden === want) sight.hidden = !want;
-    smartT -= dt; if (!want || smartT > 0) return;
+  // no dot in the middle of the picture (2026-12-26, "constant green crosshair is no good"): the 🕸️ button lights up when a wall or a
+  // figment is in reach, the 🧯 button when you look at a fire. On a phone one button is both and changes its picture.
+  const smartEl = shell.querySelector('[data-smart]'), foamEl = shell.querySelector('[data-foamicon]');
+  function lampTick(dt) {
+    const ok = alive && onFoot() && !quiet() && !F.dying && !W.cine && !W.showOff && !(G.build && G.build.on());
+    if (sight.hidden === (ok && A.focus())) sight.hidden = !sight.hidden;
+    smartT -= dt; if (smartT > 0) return;
     smartT = 0.14;
-    const k = foamDown ? 'foam' : smartLook().k;
-    if (!aiming) { const cls = 'cft-sight mini ' + (k === 'foam' ? 'fire' : k === 'web' ? 'wall' : k === 'foe' ? 'foe' : ''); if (sight.className !== cls) sight.className = cls; }
-    if (smartEl && smartNow !== k) { smartNow = k; smartEl.textContent = k === 'foam' ? '🧯' : '🕸️'; smartEl.classList.toggle('ready', !!k); }
+    const t = thumbs(), web = ok ? smartLook(t ? null : 'web').k : '', foam = foamDown || (ok && (t ? web === 'foam' : smartLook('foam').k === 'foam')), now = web + foam + t;
+    if (smartNow === now) return; smartNow = now;
+    if (smartEl) { smartEl.textContent = t && foam ? '🧯' : '🕸️'; smartEl.classList.toggle('ready', !!web || (t && foam)); }
+    if (foamEl) foamEl.classList.toggle('ready', foam);
   }
 
   // ------------------------------------------------------------------ slot 5: the shooter (2026-11-21, the user: "add the distance
@@ -384,25 +415,78 @@ function attach(G, api) {
   // the number on the big button: ammo, tokens, or what a power says itself (A.toolCount[k]())
   A.toolCount = {};
   function mainHud() {
-    const n = mainEl && mainEl.querySelector('[data-ammo]'); if (!n) return;
-    const a = st(), c = G.camp && G.camp.charges ? G.camp.charges() : null, inf = !!(G.camp && G.camp.inIntro && G.camp.inIntro());
-    const free = inf || (a.slot === 'elem' && a.elem === 'volt' && G.camp && G.camp.storm);
-    const t = a.slot === 'gun' ? (free ? '∞' : c ? String(c.ammo) : '') : a.slot === 'elem' ? (free ? '∞' : c ? String(c.elem) : '') : a.slot === 'tool' && A.toolCount[a.tool] ? A.toolCount[a.tool]() : '';
-    if (n.textContent !== t) n.textContent = t;
-    n.classList.toggle('low', !free && !!c && ((a.slot === 'gun' && c.ammo <= 5) || (a.slot === 'elem' && c.elem <= 0)));
-    const ic = mainEl.querySelector('[data-bonkicon]'), cur = curOf();
-    if (!pend && (mainEl.dataset.sec !== a.slot || (ic && cur && cur.e && ic.textContent !== cur.e && !ic.querySelector('img')))) markSlot();   // also when a shop or a find changed it
+    const t = thumbs(), n = mainEl && mainEl.querySelector('[data-ammo]'), fn = farEl && farEl.querySelector('[data-farammo]'); if (!n) return;
+    const a = st(), sec = t ? a.slot : A.far(), c = G.camp && G.camp.charges ? G.camp.charges() : null, free = !!(sec === 'elem' && a.elem === 'volt' && G.camp && G.camp.storm);
+    const txt = sec === 'gun' ? (free ? '∞' : c ? String(c.ammo) : '') : sec === 'elem' ? (free ? '∞' : c ? String(c.elem) : '') : sec === 'tool' && A.toolCount[a.tool] ? A.toolCount[a.tool]() : '';
+    const low = !free && !!c && ((sec === 'gun' && c.ammo <= 5) || (sec === 'elem' && c.elem <= 0));
+    setTxt(n, t ? txt : ''); n.classList.toggle('low', t && low);
+    if (fn) { setTxt(fn, txt); fn.classList.toggle('low', low); farEl.classList.toggle('live', A.focus()); mainEl.classList.toggle('rest', !t && A.focus()); }
+    if ((hudT -= 1) <= 0) { hudT = 12; markSlot(); }   // also when a shop or a find changed it
   }
-  // scroll = the next thing you own (Ctrl + scroll, or in a car: the camera)
+  let hudT = 0;
+  // scroll = the next distance thing you carry (Ctrl + scroll, or in a car: the camera). One notch = one step: a wheel that
+  // spins on cannot run past what you wanted (T.wheelGap seconds between two steps)
+  let stepT = -1e9;
   W.onWheel = function (dy, e) {
     if (!alive || (e && e.ctrlKey) || quiet() || !onFoot() || (G.build && G.build.on())) return false;
     const now = performance.now();
-    if (now - wheelT > 250) wheelAcc = 0;
-    wheelT = now; wheelAcc += dy;
-    if (Math.abs(wheelAcc) >= 60) { A.cycle(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; }
-    tip('scroll', '🖱️ Scroll walks through everything you own: close, distance, elements, powers. 1 to 4 jump to a group. Ctrl + scroll zooms.');
+    if (now - wheelT > 250 || now - stepT < T.wheelGap * 1000) wheelAcc = 0;
+    wheelT = now; if (now - stepT < T.wheelGap * 1000) return true;
+    wheelAcc += dy;
+    if (Math.abs(wheelAcc) >= 60) { A.cycle(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; stepT = now; }
+    tip('scroll', '🖱️ Scroll chooses what you fire while aiming: distance weapons, elements, powers. Hold the MIDDLE button for your close weapons. Press L to choose what is in the scroll.');
     return true;
   };
+
+  // ------------------------------------------------------------------ the wheel: your close weapons in a ring (middle mouse or 1, held)
+  const wheelEl = document.createElement('div'), WHEEL_K = 0.2;
+  wheelEl.className = 'cft-wheel'; wheelEl.hidden = true; shell.appendChild(wheelEl);
+  let wheel = null;   // {x, y: how far the mouse went, items, on}
+  A.wheel = function (open, cancel) {
+    if (open) {
+      if (wheel || quiet() || !onFoot() || F.dying || !alive || W.cine) return false;
+      const list = items('hand'), n = Math.max(6, list.length), R = Math.min(170, shell.clientHeight * 0.27);
+      wheel = { x: 0, y: 0, items: list, on: null };
+      list.forEach((it, i) => { const an = i / n * 6.2832 - Math.PI / 2; it.an = an; it.x = Math.cos(an) * R; it.y = Math.sin(an) * R; });
+      wheelEl.innerHTML = '<div class="cft-wh-ring" style="width:' + (R * 2 + 96) + 'px;height:' + (R * 2 + 96) + 'px"></div>' +
+        list.map((it, i) => '<span class="cft-wh-i' + (it.on ? ' cur' : '') + '" data-i="' + i + '" style="left:calc(50% + ' + it.x.toFixed(1) + 'px);top:calc(50% + ' + it.y.toFixed(1) + 'px)">' + escq(it.e) + '</span>').join('') +
+        '<i class="cft-wh-dot"></i><div class="cft-wh-name"><b></b><small></small></div>';
+      wheelEl.hidden = false; shell.classList.add('cft-wheeling'); wheelName();
+      W.lookHook = (dx, dy) => { wheelDrag(dx, dy); return true; };
+      wheelTick();
+      return true;
+    }
+    if (!wheel) return false;
+    const it = cancel ? null : wheel.on, p = P();
+    wheel = null; W.lookHook = null; wheelEl.hidden = true; shell.classList.remove('cft-wheeling');
+    if (G.rt.slowK === WHEEL_K) G.rt.slowmo = 0;
+    if (!it) return false;
+    if (!it.on) W.pop(p.x, p.y + 2.3, p.z, it.e + ' ' + it.n.toUpperCase(), '#ffc21f', 0.7);
+    pend = it; commit();
+    if (G.sfx && G.sfx.pick) G.sfx.pick();
+    return true;
+  };
+  A.wheeling = () => !!wheel;
+  function wheelTick() {
+    if (!wheel) return;
+    if (quiet() || !onFoot() || F.dying) { A.wheel(false, true); return; }
+    if (!(G.wild && G.wild.flurryOn && G.wild.flurryOn())) { G.rt.slowmo = Math.max(G.rt.slowmo || 0, 0.15); G.rt.slowK = WHEEL_K; }   // time slows while you choose
+  }
+  function wheelName() {
+    const it = wheel.on || wheel.items.find(x => x.on) || wheel.items[0], el = wheelEl.querySelector('.cft-wh-name');
+    el.firstChild.textContent = it.n; el.lastChild.textContent = wheel.on ? it.sub + ' · let go to take it' : wheel.items.length > 1 ? 'in your hand · move the mouse to another' : 'your only one so far: shops sell more';
+  }
+  function wheelDrag(dx, dy) {
+    const w = wheel; w.x += dx; w.y += dy;
+    const l = Math.hypot(w.x, w.y); if (l > 90) { w.x *= 90 / l; w.y *= 90 / l; }
+    let best = null, bd = 9; const an = Math.atan2(w.y, w.x);
+    if (l > 28) for (const it of w.items) { const d = Math.abs(Math.atan2(Math.sin(an - it.an), Math.cos(an - it.an))); if (d < bd) { bd = d; best = it; } }
+    wheelEl.querySelector('.cft-wh-dot').style.transform = 'translate(' + w.x.toFixed(0) + 'px,' + w.y.toFixed(0) + 'px)';
+    if (best === w.on) return;
+    w.on = best; const i = w.items.indexOf(best);
+    for (const el of wheelEl.querySelectorAll('.cft-wh-i')) el.classList.toggle('on', +el.dataset.i === i);
+    wheelName(); if (best && G.sfx && G.sfx.tick) G.sfx.tick();
+  }
 
   // ------------------------------------------------------------------ the path of the next shot (2026-12-24, see D.PATHS)
   // While you focus: a straight shot is a thin glowing line to where it hits, a lob a trail of dots marching to a ring as
@@ -495,7 +579,7 @@ function attach(G, api) {
     if (G.camp && G.camp.addAmmo) G.camp.addAmmo(T.gunAmmo);
     if (!s.owned[c.id]) {
       A.addGun(c.id, 'found');
-      U.banner(it.e + ' New shooter: ' + it.n + '!', W.TOUCH ? 'Tap ⇄ to choose it.' : 'Scroll to it, then left click fires.', 'done');
+      U.banner(it.e + ' New shooter: ' + it.n + '!', W.TOUCH ? 'Tap ⇄ to choose it.' : 'Scroll to it. Hold the right button to aim, left click fires.', 'done');
       W.pop(p.x, p.y + 2.5, p.z, 'NEW SHOOTER!', '#ff8a3d', 1.1);
     } else {
       U.feed(it.e, 'Another ' + it.n + ': +' + T.gunAmmo + ' ammo');
@@ -576,7 +660,7 @@ function attach(G, api) {
           W.tether = { x: s.x, y: s.y, z: s.z, v0, acc: T.webAcc, max: T.webMax, life: T.webLife, t: 0 };
           s.tether = W.tether;
           api.bump('webpulls');
-          tip('web', '🕸️ Hold it and the web pulls you in. Let go halfway and you fly on with all that speed: throw the next one, and the next one.');
+          tip('web', '🕸️ Hold R and the web pulls you in. Let go halfway and you fly on with all that speed: throw the next one, and the next one.');
         } else if (s.kind === 'foe' && s.m && !s.m.dead) {
           s.m.stun = Math.max(s.m.stun || 0, T.webStun); s.m.webbed = G.rt.t + T.webStun;
           W.pop(s.m.x, s.y + 1.2, s.m.z, 'WEBBED!', '#ffffff', 1);
@@ -585,7 +669,7 @@ function attach(G, api) {
           s.fade = 0.35;
         } else {
           { const p = P(); W.pop(p.x, p.y + 2.5, p.z, 'NO WALL!', '#b0a9c8', 0.8); }
-          tip('nowall', '🕸️ The web needs a wall: when the dot is green, there is one in reach.');
+          tip('nowall', '🕸️ The web needs a wall: when the 🕸️ button lights up, there is one in reach.');
           s.fade = 0.3;
         }
       }
@@ -651,33 +735,35 @@ function attach(G, api) {
     if (pend && (pendT -= dt) <= 0) commit();
     if (aiming && soft && quickT > 0 && (quickT -= dt) <= 0) A.setAim(false);
     if (aiming) aimTick();
-    dotTick(dt);
+    lampTick(dt); wheelTick();
     if (foamDown && W.faceFor) W.faceFor(W.cam.yaw);   // the foam goes where you look
-    if (pickT > 0 && (pickT -= dt) <= 0 && pickEl) pickEl.hidden = true;
+    if (pickT > 0 && (pickT -= dt) <= 0 && pickEl) { pickEl.hidden = true; picked = null; }
     if (webCd > 0) webCd -= dt;
     if (gunCd > 0) gunCd -= dt;
     if (gunDown && (aiming || W.TOUCH) && gunCd <= 0) fireGun();
     if (toolDown && A.toolUse.tick) A.toolUse.tick(toolDown, dt);   // hold the left button: keep firing
     strandTick(dt); pathTick(dt);
     syncGun(); mainHud();
-    if (paused) return;
+    if (paused || dreaming()) return;
     cacheTick(dt);
     if (guideCd > 0) guideCd -= dt;
     scanT -= dt;
     if (scanT <= 0) { scanT = 0.4; scanTick(); }
   };
+  A.wheelTest = { drag: (x, y) => { if (wheel) wheelDrag(x, y); }, items: () => (wheel ? wheel.items : []) };
   A.test = { st, aimTick, shootWeb, smartLook, letGo, guideTo, belt, fireGun, cacheTick, takeCache, get strand() { return strand; }, get guideCd() { return guideCd; }, set guideCd(v) { guideCd = v; }, get gunCd() { return gunCd; }, set gunCd(v) { gunCd = v; }, get gunDown() { return gunDown; }, announced };
   A.destroy = function () {
     alive = false;
     W.scene.remove(PATH.g); for (const m of [PATH.dots, PATH.lines, PATH.ring, PATH.disc, PATH.mark]) { m.geometry.dispose(); m.material.dispose(); } PATH.dots.dispose(); PATH.lines.dispose();
     dropStrand();
     for (const c of caches.slice()) dropCache(c);
+    if (wheel) A.wheel(false, true); wheelEl.remove();
     F.handOverride = null; W.onWheel = null;
     for (const c of tagged) if (c.newTag) { c.obj.remove(c.newTag); c.newTag = null; }
     W.aiming = W.aimSoft = false; W.aimPoint = null; W.tether = null; W.onTetherEnd = null;
     shell.classList.remove('cft-aiming'); sight.hidden = true;
   };
-  sight.classList.add('mini'); markSlot();
+  show(); markSlot();
   return A;
 }
 

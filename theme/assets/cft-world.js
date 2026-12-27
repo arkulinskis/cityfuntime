@@ -6149,7 +6149,7 @@ float cftWhole() {
     return g;
   };
   // Monsters (cartoon figments: you bonk them, they pop into coins). Each has googly eyes and its own wobble.
-  // kind: slime | bin | cone | sock | pigeon | goose | blob (the big purple boss) | rat | raccoon | wisp | cart | spider | worm | gargoyle | brute. W.animateMonster(g, dt, speed) moves it.
+  // kind: slime | bin | cone | sock | pigeon | goose | duck | blob (the big purple boss) | rat | raccoon | wisp | cart | spider | worm | gargoyle | brute. W.animateMonster(g, dt, speed) moves it.
   const eye = (m, x, y, z, r) => { m.add(SPHERE, 0xffffff, x, y, z, 0, 0, 0, r, r, r); m.add(SPHERE, 0x111111, x, y, z - r * 0.36, 0, 0, 0, r * 0.5, r * 0.5, r * 0.4); };
   const slimeMat = GFX ? GFX.pbr({ transparent: true, opacity: 0.86, rough: 0.15 }) : new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.86 });
   W.monster = function (as) {
@@ -6177,6 +6177,15 @@ float cftWhole() {
       const lm = new Merge(); lm.add(CYL, 0x48535e, 0, 0.05, 0.42, 0, 0, 0, 0.9, 0.1, 0.9); lm.box(0.2, 0.08, 0.08, 0x2a3138, 0, 0.14, 0.42);
       lid = new THREE.Group(); lid.position.set(0, 1.13, -0.42); lid.add(lm.mesh()); body.add(lid);
       h = 1.25;
+    } else if (kind === 'duck') { // the nightmare: one shape, ten colours, every size
+      const c = [0xffd93b, 0xf7f4ec, 0xff8ac2, 0x5cc8ff, 0xa66bff, 0xff6b5e, 0x63e08a, 0xff9f43, 0x3fd9c9, 0x4a4560][Math.random() * 10 | 0], o = 0xff8a1a;
+      m.add(SPHERE, c, 0, 0.5, 0.08, 0, 0, 0, 0.82, 0.68, 1.12); m.add(SPHERE, c, 0, 0.56, -0.28, 0, 0, 0, 0.62, 0.6, 0.6);   // body, chest
+      m.add(CONE, c, 0, 0.72, 0.66, 0.95, 0, 0, 0.42, 0.5, 0.3);   // tail, up
+      m.add(SPHERE, c, 0, 1.0, -0.4, 0, 0, 0, 0.58, 0.56, 0.56);   // head
+      m.add(SPHERE, o, 0, 0.95, -0.74, 0, 0, 0, 0.36, 0.1, 0.36); m.add(SPHERE, 0xd96a0a, 0, 0.88, -0.7, 0, 0, 0, 0.28, 0.07, 0.28);   // bill
+      eye(m, -0.17, 1.1, -0.6, 0.17); eye(m, 0.17, 1.1, -0.6, 0.17);
+      for (const sx of [-1, 1]) { m.add(SPHERE, c, sx * 0.4, 0.56, 0.12, 0.2, 0, sx * 0.25, 0.18, 0.4, 0.7); m.box(0.07, 0.2, 0.07, o, sx * 0.18, 0.14, 0.02); m.box(0.22, 0.05, 0.32, o, sx * 0.18, 0.03, -0.08); }
+      h = 1.3;
     } else if (kind === 'cone') {
       m.add(CONE, 0xff7a1a, 0, 0.75, 0, 0, 0, 0, 0.8, 1.3, 0.8); m.box(0.9, 0.1, 0.9, 0xff7a1a, 0, 0.15, 0);
       m.add(CYL, 0xffffff, 0, 0.62, 0, 0, 0, 0, 0.56, 0.16, 0.56);

@@ -499,6 +499,5 @@ D.STORY = {
     star: { home: ['🛋️ They\'re on your couch', 'They hit a little for you when you fight (+12%), and do one dish a day.'], let: ['🌟 They run the city', 'They finish a side story each day and send you half. You sleep very well.'], swap: ['🔁 You took their place', 'Everyone knows your name: 20% more XP. It never quite goes quiet.'] },
     club: { still: ['🧡 It walks beside you', 'The snail comes along now, at its own pace. It still asks. You heal a little while it\'s near.'], run: ['🏃 Still running', 'It\'s still coming, a bit quicker. So are you: 6% faster on foot.'], club: ['🧖 Ten to seven', 'The evening never ends and nothing bites. Whenever you like, you can open the jar.'] },
   },
-  AGREE: { title: '🪿 Dream Form 1-B', text: 'Before you fall asleep, please confirm that you are tired.\n\nPages 2 to 412 are about a goose.', opts: [['yes', '✅ I agree'], ['read', '📖 Read all 412 pages']], read: 'You read four pages. The goose is not a villain. You fall asleep on page five, on the button.' },
 };
 })();

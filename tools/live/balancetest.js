@@ -41,8 +41,8 @@ window.__balOut = []; window.__balDone = false;
     W.teleport(sp0.x, sp0.z); sim(30); G.setRide(null); clear();
 
     // ---------- slot 5: the HUD button, key 5, buying a shooter puts it on the belt (not in your hand)
-    const gb = document.querySelector('[data-bonk]');
-    ok(!!gb, 'the big button is there');
+    const gb = document.querySelector('[data-bonk]'), fb = document.querySelector('[data-farhb]');
+    ok(!!gb && !!fb, 'the two weapon buttons are there');
     for (const id of Object.keys(s.owned)) if (D.ITEMS[id] && D.ITEMS[id].weapon && D.ITEMS[id].weapon.ranged) delete s.owned[id];
     s.owned.w_pan = true; s.equip.weapon = 'w_pan'; if (G.rpg) G.rpg.unequip('weapon');
     sim(3);
@@ -51,21 +51,21 @@ window.__balOut = []; window.__balDone = false;
     ok(s.owned.w_balloon && A.gun() === 'w_balloon' && s.equip.weapon === 'w_pan', 'buying a shooter puts it in slot 5 and keeps the pan in your hand');
     G.buy('w_potato'); await drain(); G.buy('w_straw'); await drain(); sim(2);
     ok(A.guns().length === 3 && A.guns()[0] === 'w_straw', 'the belt holds every shooter you own, cheapest first (' + A.guns().join(', ') + ')');
-    const icon = () => gb.querySelector('[data-bonkicon]').textContent; A.select('gun', true); sim(1); ok(icon() === D.ITEMS[A.gun()].e, 'the big button shows the chosen shooter (' + icon() + ')'); A.select('hand', true);
+    A.select('gun', true); sim(13); ok(fb.querySelector('[data-faricon]').textContent === D.ITEMS[A.gun()].e && gb.querySelector('[data-bonkicon]').textContent === D.ITEMS.w_pan.e, 'one button shows the pan in your hand, the other the chosen shooter');
     ok(!G.slotOptions('weapon').some(o => o.it && o.it.weapon && o.it.weapon.ranged === 'proj'), 'the wardrobe weapon slot lists bonk weapons only');
     key('Digit2'); sim(1);
-    ok(A.slot() === 'gun' && gb.dataset.sec === 'gun', 'key 2 chooses the distance weapons');
+    ok(A.far() === 'gun' && A.slot() === 'hand' && fb.dataset.sec === 'gun', 'key 2 chooses the distance weapons for aiming');
 
     // ---------- the scroll wheel: the next thing you own, on and on; Ctrl + scroll zooms (2026-12-26)
-    const wh = (d, ctrl) => { U.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: d, ctrlKey: !!ctrl, bubbles: true, cancelable: true })); A.commit(); sim(1); };
-    A.choose('gun', 'w_straw'); const g0 = A.gun(); wh(120); const g1 = A.gun(); wh(-120);
+    const wh = async (d, ctrl) => { await sleep(110); U.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: d, ctrlKey: !!ctrl, bubbles: true, cancelable: true })); A.commit(); sim(1); };
+    A.choose('gun', 'w_straw'); const g0 = A.gun(); await wh(120); const g1 = A.gun(); await wh(-120);
     ok(g1 !== g0 && A.gun() === g0, 'the scroll wheel switches shooters and back (' + g0 + ' -> ' + g1 + ' -> ' + A.gun() + ')');
-    for (let i = 0; i < 3; i++) wh(120); ok(A.section() === 'elem', 'after the last shooter come the elements');
-    const d0 = W.cam.dist; wh(120, true); ok(W.cam.dist !== d0 && A.section() === 'elem', 'Ctrl + scroll zooms the camera'); W.cam.dist = d0;
+    for (let i = 0; i < 3; i++) await wh(120); ok(A.far() === 'elem', 'after the last shooter come the elements');
+    const d0 = W.cam.dist; await wh(120, true); ok(W.cam.dist !== d0 && A.far() === 'elem', 'Ctrl + scroll zooms the camera'); W.cam.dist = d0;
     A.choose('gun', 'w_straw'); mouse('mousedown', 2); sim(4);
     // ---------- the model in your hand while aiming with slot 5
     sim(2);
-    ok(F.handOverride === D.ITEMS[A.gun()].weapon.mesh, 'choosing a shooter puts it in your hand (' + F.handOverride + ')');
+    ok(F.handOverride === D.ITEMS[A.gun()].weapon.mesh, 'aiming puts the shooter in your hand (' + F.handOverride + ')');
 
     // ---------- firing: left click fires, holding keeps firing, ammo goes down, out of ammo stops
     A.pickGun('w_straw', true);
@@ -82,7 +82,7 @@ window.__balOut = []; window.__balDone = false;
     window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
     window.dispatchEvent(new MouseEvent('mouseup', { button: 2 })); sim(2);
     delete window.CFT_TEST.ammo; s.camp.ammo = 30;
-    A.select('hand', true); sim(1); ok(F.handOverride == null, 'choosing a close weapon puts the shooter away');
+    sim(1); ok(F.handOverride == null, 'not aiming any more: the shooter is away');
 
     // ---------- old saves: a shooter worn in the hand moves to the belt once
     s.aim.belt = 0; s.equip.weapon = 'w_potato'; s.aim.gun = null; A.test.st();

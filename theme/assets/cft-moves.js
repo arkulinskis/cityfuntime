@@ -134,14 +134,13 @@ function attach(G, api) {
   function land(m, hit, o) {
     const p = P(), g = W.dodging && W.dodging();
     if (!F.awake() || W.ride().mode === 'drive' || G.state() !== 'play' || G.rt.busy || U.isOpen()) return 'none';
-    if (hit && !m.mega && !m.prop && !(m.def && m.def.fly) && F.walled(o.src || m)) hit = false;   // a standing wall in between: it hits the wall
+    if (hit && !m.mega && !(m.def && m.def.fly) && F.walled(o.src || m)) hit = false;   // a standing wall in between: it hits the wall
     if (hit) {
       if (o.hue === 'jump' && height() > 0.45) { dodged('jump', m); return 'dodge'; }
       if (o.hue === 'roll' && g && g.roll) { if (!perfect(m)) dodged('roll', m); return 'dodge'; }
       if (o.hue !== 'roll' && height() > (o.air || 2.4)) return 'miss';   // up on a roof, or high in the air
       if (perfect(m)) return 'dodge';
       if (W.iframe && W.iframe()) { dodged('', m); return 'dodge'; }
-      if (m.prop) { F.hurt(6, null); const dx = p.x - (o.from || m).x, dz = p.z - (o.from || m).z, dl = Math.hypot(dx, dz) || 1; W.player.vel.x += dx / dl * 9; W.player.vel.z += dz / dl * 9; W.player.vy = 8; W.player.grounded = false; return 'hit'; }   // junk out of the hurricane (cft-camp.js)
       if (M.mercy > G.rt.t) return 'mercy';   // just hit: a crowd can't chain you
       const r = F.takeHit(m, { mul: o.mul, steal: o.steal, far: true });
       
@@ -155,7 +154,7 @@ function attach(G, api) {
     }
     return 'miss';
   }
-  function perfect(m) { return !!(m && !m.dead && !m.prop && G.wild && G.wild.perfectDodge(m)); }
+  function perfect(m) { return !!(m && !m.dead && G.wild && G.wild.perfectDodge(m)); }
   // the shape(s) of an attack go off at once
   function strikeTeles(m, list, o) {
     const p = P();
@@ -299,7 +298,7 @@ function attach(G, api) {
     m.obj.userData.lamp = null;
     clear(m, v); m.mv = null; m.hidden = false; m.obj.visible = true;
     if (!m.def.fly) m.obj.position.y = gy(m.x, m.z);
-    if (m.plate) m.plate.visible = true;
+    if (m.plate) m.plate.visible = !m.bare;
     m.mcd = rnd(T.rest[0], T.rest[1]) * (m.champ ? T.breath : 1);
   };
   // does this hit leave the attack going? Big figments shrug off ordinary bonks; nobody is knocked out of the air. Champions,
@@ -615,7 +614,6 @@ function attach(G, api) {
     for (let i = M.bombs.length - 1; i >= 0; i--) if (M.bombs[i].m === m) { const b = M.bombs[i]; W.scene.remove(b.sp); b.sp.material.dispose(); drop(b.q); M.bombs.splice(i, 1); }
   };
   M.kit = { tele, drop, lay, land, dodged };   // cft-camp.js draws a MEGA's stomp, boulder and fire with it
-  M.throwAt = (from, K, x, z) => bomb(from, K, x, z, 0);   // the hurricane throws things (cft-camp.js); from.prop = true
   M.test = { tele, drop, land, wave, bomb, puddle, tokens, big };
   M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); WALL_G.dispose(); WALL_M.dispose(); for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };
   return M;

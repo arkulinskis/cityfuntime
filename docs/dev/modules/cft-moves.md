@@ -8,7 +8,7 @@
 | Global exported | `window.CFTMoves = { attach }` |
 | Attached as | `G.moves`, in cft-game.js `startWorld`, after `G.wild` and before `G.aim` |
 | Ticked by | cft-game.js `tick` (0 seconds while paused or busy) |
-| Main callers | cft-fun.js `updateMonsters` (`M.think`, `M.run`, `M.pose`, `M.crowded`, `M.orbit`), `hitMonster` (`M.poise`), `removeMonster` (`M.cancel`); cft-game.js speed (`M.speedMul`); cft-camp.js hurricane (`M.throwAt`) |
+| Main callers | cft-fun.js `updateMonsters` (`M.think`, `M.run`, `M.pose`, `M.crowded`, `M.orbit`), `hitMonster` (`M.poise`), `removeMonster` (`M.cancel`); cft-game.js speed (`M.speedMul`) |
 | Data | `D.MOVES` (cft-content.js): `kinds` (which attacks a figment knows), `list` (every attack), `tokens`, `rest`, `heavy` |
 | Counter | `teledodges` (you were in a shape and it missed you) |
 | Tests | `python -I tools/live/game_test.py --moves` (movestest.js), pictures `--fightshots` |

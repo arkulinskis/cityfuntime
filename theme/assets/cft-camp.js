@@ -35,7 +35,7 @@ function attach(G, api) {
   const K = { megas: [], fires: [], spots: [], stash: new Map(), storm: null };
   const WILD_IDX = {}; CP.WILD.forEach((w, i) => { WILD_IDX[w.id] = i; });
   let alive = true, tier = 0, tierT = 0, hudT = 0, cratesT = 0, fireT = rnd(T.fireEvery[0], T.fireEvery[1]), stormT = rnd(T.stormEvery[0], T.stormEvery[1]);
-  let shrugT = 0, pwCd = 0, spraying = false, sprayFx = 0, introEv = 0, introFire = 0, introPanic = 0, introMega = 75, introChamp = 40, analyseT = 0, secretT = 0, hintSaid = false;
+  let shrugT = 0, pwCd = 0, spraying = false, sprayFx = 0, analyseT = 0, secretT = 0, hintSaid = false;
   const crates = [], orbs = [], foams = [];
   const analysed = new WeakSet();
   const calm = () => !!(window.CFT_TEST && window.CFT_TEST.calm);
@@ -72,27 +72,18 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the campaign: the crazy list and the mission cap
   K.inIntro = () => st().intro === 'run' || st().intro === 'ending';
   // the first minute of the opening (2026-12-24): your own street, a countdown, nothing dangerous yet
-  // the goal card during the opening (cft-ui.js): what is coming, then what to do
+  // the goal card during the opening (cft-ui.js)
   K.goalCard = () => {
     const c = st(); if (c.intro !== 'run') return null;
-    const s = Math.max(0, Math.ceil(c.calm > 0 ? c.calm : c.left)), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), th = shell.classList.contains('touch');
-    const w = c.warm || 0, R = D.CHAOS.RANKS[c.rank || 0];
-    return c.calm > 0 ? { t: th && w < CP.WARMUP ? '🪅 Whack the piñatas · ' + w + '/' + CP.WARMUP : 'Something is coming: ' + t, s: w < CP.WARMUP ? '🪅 Warm up: whack the piñatas · ' + w + '/' + CP.WARMUP + (th ? '' : ' (left click)') : 'Warmed up! Brace yourself' } : { t: 'Survive: ' + t, s: 'Go wild, you can\'t die! Best rank: ' + R[1] };
-  };
-  // the gold arrow shows the way to the next warm-up piñata
-  K.calmGoal = () => {
-    if (!K.calmBefore() || !G.chaos) return null;
-    const p = P(); let b = null, bd = 1e9; for (const q of G.chaos.pinatas) if (q.warm) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; b = q; } }
-    return b && { x: b.x, z: b.z, label: 'Whack it', e: '🪅', card: true };
+    const s = Math.max(0, Math.ceil(c.left));
+    return c.calm > 0 ? { t: 'Home', s: 'Your new street. Take a look around' } : { t: 'Ducks: 0:' + String(s).padStart(2, '0'), s: '🦆 ' + (c.ducks || 0) + ' bonked. You can\'t get hurt' };
   };
   K.calmBefore = () => st().intro === 'run' && st().calm > 0;
-  const CALM_OK = ['critters', 'toys', 'chatter', 'sky'];
   K.introPending = () => st().intro !== 'done';
   K.immortal = () => st().intro === 'run' || st().intro === 'ending';
   K.allow = function (id) {
     if (bypass()) return true;
-    if (K.calmBefore()) return CALM_OK.includes(id);   // the quiet minute on your street
-    if (K.inIntro()) return true;
+    if (K.inIntro()) return false;   // the nightmare is ducks and nothing else: the rest of the city stays a surprise (2026-12-26)
     const li = G.life ? G.life.allow(id) : null;   // the five needs decide (cft-life.js); a mission that needs something still gets it
     if (li === true || (li == null && st().veteran)) return true;
     if (li == null) {
@@ -139,7 +130,7 @@ function attach(G, api) {
   const shell = U.canvas.parentElement;
   const introEl = document.createElement('div');
   introEl.className = 'cft-intro'; introEl.hidden = true;
-  introEl.innerHTML = '<b data-ileft>5:00</b><span data-isub>You can\'t die. Everything is chasing you. Survive the chaos!</span>';
+  introEl.innerHTML = '<b data-ileft></b><span data-isub></span>';
   { const tr = shell.querySelector('.cft-tr'); if (tr) tr.insertBefore(introEl, tr.firstChild); else shell.appendChild(introEl); }  // heads the top-right corner
   const $ = sel => shell.querySelector(sel);
   const last = {};
@@ -150,7 +141,7 @@ function attach(G, api) {
     // missions on the map and the crazy list
     const shown = G.openMissions().filter(id => G.MISSION[id]).length + G.activeMissions().filter(id => G.MISSION[id]).length;
     const cap = CP.CAP[Math.min(tier, CP.CAP.length - 1)];
-    setT('[data-mcount]', inf ? (K.calmBefore() ? '🏠 Home, sweet home' : '🌀 The opening: survive') : G.life && G.life.on() ? G.life.chip() : '📍 ' + Math.min(shown, cap) + '/' + cap + ' on the map  ·  🌀 ' + Math.min(tier, CP.WILD.length) + '/' + CP.WILD.length + ' weird');
+    setT('[data-mcount]', inf ? (K.calmBefore() ? '🏠 Home, sweet home' : '🦆 So many ducks') : G.life && G.life.on() ? G.life.chip() : '📍 ' + Math.min(shown, cap) + '/' + cap + ' on the map  ·  🌀 ' + Math.min(tier, CP.WILD.length) + '/' + CP.WILD.length + ' weird');
     // the boss bar: the nearest MEGA figment
     // MEGA plates over their heads (2026-11-21); the HUD bar steps in while the nearest one's plate is out of the picture (2026-12-25)
     for (const q of K.megas) if (!q.dead && q.label.userData.plate) q.label.userData.plate.set({ name: q.def.e + ' ' + q.def.n + ' · MEGA', lvl: q.lvl, pct: Math.max(0, q.hp / q.mhp), rank: 'mega',
@@ -168,46 +159,53 @@ function attach(G, api) {
     }
   }
 
-  // ------------------------------------------------------------------ the opening: 90 immortal seconds of everything chasing you
+  // ------------------------------------------------------------------ the opening: a short nightmare about ducks
+  // (the user, 2026-12-26: "make it 30 seconds, make it just 1 type of monster in different sizes and colors. make it ducks. don't
+  // reveal all the crazyness. just monster overwhelm"). A few quiet seconds on your own street with one duck looking at you, then
+  // ducks from everywhere for CP.INTRO_SECS. Your fists and nothing else: no weapons, powers, fires, storms or MEGAs (K.allow).
   K.startIntro = async function () {
     const c = st();
     if (c.intro === 'done') return;
     if (c.intro === 'ending' || (c.intro === 'run' && !(c.left > 1))) { // closed the game right as it ended: it's over
-      c.intro = 'done'; c.left = 0; wakeUp(c); c.seen = storyDone(); G.dirty(); U.keysCard(); return;
+      c.intro = 'done'; c.left = 0; if (c.gift == null) c.gift = c.ducks || 0; delete c.ducks;
+      wakeUp(c); c.seen = storyDone(); G.dirty(); await wakeTalk(); return;   // Max still has to hear about the ducks
     }
     G.saveNow('dream');   // the life as it is before the dream: the only save until you wake up (G.dreaming blocks the rest)
     dreamSave = dreamSnap();   // everything, kept in memory (put back when you wake up)
     delete c.snap;
     c.intro = 'run';
     if (!(c.left > 0)) c.left = CP.INTRO_SECS;
-    c.rank = 0; c.warm = 0;
-    // 2026-12-24, the user: "I like the start moment to be the user appearing on their street ... Then there is a 1 minute
-    // countdown to a hurricane of nonsense. So we benefit from both." You start at the address you typed: a short flight
-    // down to it, half a quiet minute to walk around and warm up on three piñatas while the wind picks up, then the hurricane.
+    c.ducks = 0; delete c.rank; delete c.warm;
+    // you start at the address you typed: a short flight down to it, a look around, then it begins
     c.calm = CP.CALM_SECS; calmStep = -1;
     save().clock = CP.CALM_CLOCK[0];
     const home = G.homeSpot(), p = P();
     if (Math.hypot(p.x - home.x, p.z - home.z) > 60) { await api.travel({ x: home.x, z: home.z }, '🏠 Home...'); if (!alive) return; }
     if (G.color && G.color.apply) G.color.apply('snap');   // the dream is in full colour; you wake up in the grey city
-    introEl.hidden = false; introEl.classList.add('calm');
+    introEl.hidden = false; introEl.classList.add('calm'); introEl.classList.remove('low'); shell.classList.add('cft-dream');
     calmHud(c);
-    warmUp();
     await flyDown(home);
     if (!alive || c.intro !== 'run') return;
     const where = save().home.short || save().home.label || 'your street';
     word(where.toUpperCase().slice(0, 24), 'gold', 'This is your street. This is your home.', true);
+    for (const m of F.monsters.slice()) F.removeMonster(m, false);   // ducks only
+    firstDuck();
     G.dirty();
   };
-  // something to do before the storm (2026-12-25): a row of piñatas down your street, the camera towards the first one. All popped:
-  // you start the storm as the main character (hurricane)
-  function warmUp() {
-    const p = P(), C = G.chaos; if (!C || !G.coinTrail || !C.spawnPinata) return;
-    G.coinTrail({ x: p.x, z: p.z }, CP.WARMUP).forEach((q, i, all) => {
-      const h = hang(q.x, q.z, i ? all[i - 1] : p); if (h == null) return;
-      if (!i) W.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
-      const o = C.spawnPinata(q.x, q.z, h, true); o.hp = 1; o.warm = true;
-      o.onPop = () => { const c = st(); if (!K.calmBefore()) return; c.warm = (c.warm || 0) + 1; if (c.warm === CP.WARMUP) word('WARMED UP!', 'gold', 'You start the storm as the main character', true); };
-    });
+  // the first one: small, yellow, on the pavement in front of you. It only looks
+  function firstDuck() {
+    const p = P(), f = { x: -Math.sin(W.cam.yaw), z: -Math.cos(W.cam.yaw) }; let q = null;
+    for (const [d, a] of [[7, 0], [6, 0.5], [6, -0.5], [5, 1], [5, -1], [4, 0]]) { const x = p.x + (f.x * Math.cos(a) - f.z * Math.sin(a)) * d, z = p.z + (f.z * Math.cos(a) + f.x * Math.sin(a)) * d; if (W.clearAt(x, z, 0.8)) { q = { x, z }; break; } }
+    if (!q) q = W.nearestWalk(p.x + f.x * 6, p.z + f.z * 6, 10); if (!q) return;
+    const m = duck(q.x, q.z, 0.7); if (!m) return;
+    m.aggro = -9; m.stun = 0; m.starer = true;   // -9: it never comes at you (0 would mean the usual distance)
+  }
+  // a duck of this size (any colour: cft-world.js picks one). Big ones are slow and take more bonks
+  function duck(x, z, size) {
+    const b = D.MONSTERS.duck, n = size < 0.6 ? 'Tiny duck' : size < 1.5 ? 'Duck' : size < 3 ? 'Big duck' : 'Far too big duck';
+    const m = F.spawnMonster('duck', x, z, { def: Object.assign({}, b, { n, speed: b.speed * (size < 0.6 ? 1.25 : size < 1.5 ? 1 : size < 3 ? 0.85 : 0.6) }), size, hp: Math.max(1, Math.round(b.hp * size)), aggro: 999, event: 999, introFoe: true, bare: true });
+    if (m && m.plate) m.plate.visible = false;   // no names, no health bars, no levels: only ducks
+    return m;
   }
   // a piñata's post at (x, z): which way its arm has room (null: no room at all)
   // towards `from` when it can, so it hangs in front of you and not behind its post
@@ -231,149 +229,65 @@ function attach(G, api) {
       }
     } finally { W.cine = null; W.controls.enabled = true; }
   }
-  // ---- the quiet part: [seconds left, the line, the line on a phone, a toast?]
+  // ---- the quiet part: [seconds left, the line, the line on a phone]
   const CALM = [
-    [35, 'That\'s your place. Take a look around!', 'That\'s your place. Take a look around!'],
-    [30, 'W A S D walks, Shift runs, the mouse looks', 'Left thumb walks, right thumb looks'],
-    [23, 'Space jumps. Again in the air: double jump', '⤒ jumps. Again in the air: double jump'],
-    [17, 'Left click: bonk. Hmm. Is it getting windy?', '🖐️ bonks. Hmm. Is it getting windy?'],
-    [12, 'That cloud is... spinning', 'That cloud is... spinning'],
-    [7, 'WAS THAT A SHOPPING CART?', 'WAS THAT A SHOPPING CART?'],
+    [99, 'That\'s your place. Take a look around!', 'That\'s your place. Take a look around!'],
+    [7, 'W A S D walks, the mouse looks, left click bonks', 'Left thumb walks, right thumb looks, the big button bonks'],
+    [3.5, 'Is that duck... looking at you?', 'Is that duck... looking at you?'],
   ];
-  let calmStep = -1, calmFx = 0;
+  let calmStep = -1, duckT = 0, sizeT = 0, bigDone = false, tickT = 0;
   function calmHud(c) {
-    const s = Math.max(0, Math.ceil(c.calm));
-    setT('[data-ileft]', '🌀 ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
-    introEl.classList.toggle('low', s <= 10);
-    let i = -1; for (let k = 0; k < CALM.length; k++) if (s <= CALM[k][0]) i = k;
-    setT('[data-isub]', i < 0 ? CALM[0][1] : 'Hurricane of nonsense soon · ' + CALM[i][shell.classList.contains('touch') ? 2 : 1]);
+    let i = 0; for (let k = 0; k < CALM.length; k++) if (c.calm <= CALM[k][0]) i = k;
+    setT('[data-ileft]', '🏠');
+    setT('[data-isub]', CALM[i][shell.classList.contains('touch') ? 2 : 1]);
     return i;
   }
   function calmTick(c, dt) {
-    const was = c.calm, p = P(), n = CP.CALM_SECS;
     c.calm -= dt;
-    const i = calmHud(c), k = clamp(1 - c.calm / n, 0, 1);
-    if (i !== calmStep) { calmStep = i; if (i >= 0 && CALM[i][0] === 12 && G.hero) G.hero.ticker('has anyone else noticed the SKY', 'A passer-by', '😳'); if (i >= 0 && G.sfx.tick) G.sfx.tick(); }
-    save().clock = CP.CALM_CLOCK[0] + (CP.CALM_CLOCK[1] - CP.CALM_CLOCK[0]) * k;   // an evening in half a minute
-    if (k > 0.35 && !storm3) spawnHurricane(p.x - Math.sin(W.cam.yaw) * 190, p.z - Math.cos(W.cam.yaw) * 190);   // over the roofs, where you're looking
-    calmFx -= dt;
-    if (k > 0.45 && calmFx <= 0) { // things start blowing past
-      calmFx = 1.1 - k * 0.8;
-      const a = Math.random() * 6.283, r = rnd(4, 12);
-      W.burst(p.x + Math.cos(a) * r, p.y + rnd(0.5, 3), p.z + Math.sin(a) * r, pick(k > 0.8 ? JUNK : ['🍂', '📰', '💨', '🍃', '🧦']), 2, { spread: 6 + k * 6, up: 2 + k * 5, size: 0.7, life: 1.4 });
-      if (k > 0.8) W.shake((k - 0.8) * 0.8);
-    }
-    const s = Math.ceil(c.calm);
-    if (s <= 5 && s > 0 && s < Math.ceil(was)) { word(s + '!', 'red', s === 5 ? 'brace yourself' : ''); if (G.sfx.tick) G.sfx.tick(); }
-    if (c.calm <= 0) { c.calm = 0; hurricane(); }
+    const i = calmHud(c), k = clamp(1 - c.calm / CP.CALM_SECS, 0, 1), p = P();
+    if (i !== calmStep) { calmStep = i; if (i === CALM.length - 1) { const m = F.monsters.find(o => o.starer); if (m) W.say(m.obj, 'Quack.', 2.6); G.sfx.quack(1); } }
+    save().clock = CP.CALM_CLOCK[0] + (CP.CALM_CLOCK[1] - CP.CALM_CLOCK[0]) * k;
+    for (const m of F.monsters) if (m.starer) { m.mcd = 9; lookAt(m, p); }
+    if (c.calm <= 0) { c.calm = 0; ducksCome(); }
   }
-  // ---- the hurricane of nonsense: a funnel full of the neighbourhood that wanders after you and throws things
-  const JUNK = ['🛒', '🛋️', '🐄', '🚲', '🍕', '🦆', '🚽', '🪑', '🥖', '📺', '🧀', '🪿', '🎺', '🛁', '🌮'];
-  let storm3 = null;
-  function spawnHurricane(x, z) {
-    dropHurricane();
-    const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = cv.height = 128;
-    const x2 = cv.getContext('2d'), cols = ['#5b4a8a', '#8f7fd0', '#4a3c74', '#c9b8ff', '#6a5aa6', '#ffd2ec', '#54447f', '#a4f0e4'];
-    cols.forEach((col, i) => { x2.strokeStyle = col; x2.lineWidth = 17; for (let o = -128; o <= 128; o += 128) { x2.beginPath(); x2.moveTo(-10, i * 16 + o + 8); x2.lineTo(138, i * 16 + o + 8 + 128 * 148 / 128); x2.stroke(); } });
-    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, fog: false });
-    const prof = []; for (let i = 0; i <= 14; i++) { const u = i / 14; prof.push(new THREE.Vector2(2.2 + 20 * Math.pow(u, 1.8) + Math.sin(u * 9) * 0.8, u * 62)); }
-    const funnel = new THREE.Mesh(new THREE.LatheGeometry(prof, LOW ? 14 : 24), mat); funnel.frustumCulled = false; g.add(funnel);
-    const junk = []; for (let i = 0; i < (LOW ? 9 : 18); i++) { const sp = W.emojiSprite(JUNK[i % JUNK.length], rnd(2, 3.6)); g.add(sp); junk.push({ sp, u: rnd(0.04, 0.75), a: rnd(0, 6.28), v: rnd(1.6, 3) }); }
-    W.scene.add(g);
-    storm3 = { g, funnel, tex, mat, junk, x, z, t: 0, throwT: 2, hitCd: 0, wx: 0, wz: 0, turn: 0 };
-    storm3.g.position.set(x, gy(x, z), z);
-  }
-  function dropHurricane() { if (!storm3) return; const h = storm3; storm3 = null; W.scene.remove(h.g); h.funnel.geometry.dispose(); h.tex.dispose(); h.mat.dispose(); for (const j of h.junk) if (j.sp.material) j.sp.material.dispose(); }
-  function hurricaneTick(dt) {
-    const h = storm3; if (!h) return;
-    const p = P(), calmNow = K.calmBefore(), dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz) || 1;
-    h.t += dt; h.turn -= dt; if (h.hitCd > 0) h.hitCd -= dt;
-    // it comes closer during the countdown; afterwards it wanders round you and now and then goes straight for you
-    if (h.turn <= 0) { h.turn = rnd(2.5, 5); const a = Math.random() * 6.283, r = Math.random() < 0.4 ? 0 : rnd(14, 34); h.wx = Math.cos(a) * r; h.wz = Math.sin(a) * r; }
-    const tx = calmNow ? dx : dx + h.wx, tz = calmNow ? dz : dz + h.wz, tl = Math.hypot(tx, tz) || 1, sp = calmNow ? (d > 75 ? 5 : 0) : d > 60 ? 16 : 5.2;
-    h.x += tx / tl * Math.min(tl, sp * dt); h.z += tz / tl * Math.min(tl, sp * dt);
-    h.g.position.set(h.x, W.groundAt(h.x, h.z), h.z);
-    h.tex.offset.x -= dt * 0.9; h.tex.offset.y -= dt * 0.35;
-    h.funnel.rotation.z = Math.sin(h.t * 0.9) * 0.05; h.funnel.rotation.x = Math.cos(h.t * 0.7) * 0.05;
-    for (const j of h.junk) { j.a -= dt * j.v; const r = 3.4 + 20 * Math.pow(j.u, 1.8); j.sp.position.set(Math.cos(j.a) * r, j.u * 62 + Math.sin(h.t * 2 + j.a) * 1.2, Math.sin(j.a) * r); j.sp.material.rotation = j.a * 2; }
-    if (calmNow) return;
-    if (d < 16 && W.player.grounded && !(W.dodging && W.dodging()) && onFoot()) { W.player.vel.x -= dx / d * dt * 9; W.player.vel.z -= dz / d * dt * 9; }   // it pulls
-    if (d < 5 && h.hitCd <= 0 && onFoot()) { // WHEEE
-      h.hitCd = 6; W.player.vy = 17; W.player.grounded = false; W.player.vel.x += dx / d * 13; W.player.vel.z += dz / d * 13;
-      W.pop(p.x, p.y + 2.6, p.z, pick(['WHEEEEE!', 'AIRBORNE!', 'NOT AGAIN!']), '#ffd23f', 1.3); W.shake(0.6); sfx('boom');
-      h.turn = 4; h.wx = -dx / d * 34; h.wz = -dz / d * 34;
-    }
-    for (const m of F.monsters) if (!m.dead && !m.mv && !m.def.fly && Math.hypot(m.x - h.x, m.z - h.z) < 5) { m.stun = Math.max(m.stun || 0, 1); }
-    h.throwT -= dt;
-    if (h.throwT <= 0 && G.moves && d < 70 && !quiet()) {
-      h.throwT = rnd(1.6, 3.2);
-      const a = Math.random() * 6.283, r = Math.random() < 0.5 ? 0 : rnd(3, 8);
-      G.moves.throwAt({ prop: true, x: h.x, z: h.z, def: {}, obj: { position: { y: h.g.position.y + rnd(14, 26) }, userData: { h: 0, size: 1 } } }, { e: pick(JUNK), size: 1.9, r: 2.3, fly: 1.5, arc: 7, mul: 1 }, p.x + W.player.vel.x * 0.4 + Math.cos(a) * r, p.z + W.player.vel.z * 0.4 + Math.sin(a) * r);
-    }
-  }
-  K.hurricaneAt = () => storm3;
-  function hurricane() {
-    const c = st(), p = P();
-    if (!storm3) spawnHurricane(p.x - Math.sin(W.cam.yaw) * 60, p.z - Math.cos(W.cam.yaw) * 60);
-    else { const dx = storm3.x - p.x, dz = storm3.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 45) { storm3.x = p.x + dx / d * 45; storm3.z = p.z + dz / d * 45; } }
+  const lookAt = (m, p) => { m.obj.rotation.y = Math.atan2(-(p.x - m.x), -(p.z - m.z)); };
+  function ducksCome() {
+    const c = st();
     save().clock = CP.CALM_CLOCK[1];
-    introEl.classList.remove('calm'); setT('[data-isub]', 'You can\'t die. Everything is chasing you. Survive the chaos!');
-    shell.classList.add('cft-panic');
-    dreamGuns();
-    W.shake(0.9); sfx('boom');
-    U.banner('🌀 HURRICANE OF NONSENSE', 'Everything is chasing you. Good news: you can\'t die. Survive ' + CP.INTRO_SECS + ' seconds of total chaos!', 'fail');
-    word('YOU CAN\'T DIE!', 'red', shell.classList.contains('touch') ? '⇄ switches weapons and elements (all endless)' : 'SCROLL switches weapons and elements, LEFT click fires (all endless)', true);
-    if (c.warm >= CP.WARMUP && G.hero) G.hero.swag(100);   // all piñatas popped: main character mode from the first second
-    G.sfx.fail();
-    introEv = CP.BEATS.event; introFire = 2; introPanic = 3; introMega = CP.BEATS.mega; introChamp = CP.BEATS.champs;
-    startStorm(c.left + 5, true);
+    introEl.classList.remove('calm'); shell.classList.add('cft-panic');
+    word('QUACK.', 'red', 'Oh. There are more of them.', true);
+    G.sfx.quack(0.6); G.sfx.quack(1.3); W.shake(0.3);
+    for (const m of F.monsters) if (m.starer) { m.starer = false; m.aggro = 999; m.mcd = 1.5; }
+    duckT = 0; sizeT = 0; bigDone = false; tickT = 4;
     G.dirty();
-  };
-  // the dream: only the three you start with, in every colour and size, so the others stay a surprise (cft-foes.js, 2026-12-25)
-  const FOES = () => D.FOES.ladder.filter(a => a[1] <= 1).map(a => a[0]);
-  const wildDress = max => (G.foes ? G.foes.roll('slime', { any: true, max }) : {});
+  }
   function introTick(dt) {
     const c = st();
-    hurricaneTick(dt);
     if (c.intro !== 'run') return;
     if (c.calm > 0) { calmTick(c, dt); return; }
     c.left -= dt;
-    const s = Math.max(0, Math.ceil(c.left));
-    setT('[data-ileft]', '⏳ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
-    introEl.classList.toggle('low', s <= 20);
-    { const r = G.chaos ? G.chaos.mayhem().i : 0; if (r > (c.rank || 0)) c.rank = r; }   // it picks what follows you home (souvenir)
-    const p = P(), el = CP.INTRO_SECS - c.left;
-    // keep the pack around you: everything chases (aggro everywhere), and they all leave when the clock runs out
-    const mine = F.monsters.filter(m => m.introFoe && !m.dead).length, want = LOW ? T.introFoesLow : T.introFoes;
-    if (mine < want && Math.random() < dt * 6) {
-      const a = Math.random() * 6.283, r = rnd(16, 38), q = W.nearestWalk(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 25) || { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r };
-      const kind = pick(FOES());
-      F.spawnMonster(kind, q.x, q.z, Object.assign({ aggro: 999, event: c.left + 8, introFoe: true }, wildDress(2)));
+    const s = Math.max(0, Math.ceil(c.left)), p = P(), el = CP.INTRO_SECS - c.left, k = clamp(el / CP.INTRO_SECS, 0, 1), th = shell.classList.contains('touch');
+    setT('[data-ileft]', '0:' + String(s).padStart(2, '0'));
+    setT('[data-isub]', '🦆 ' + (c.ducks || 0) + ' bonked · ' + (th ? 'the big button bonks, 🤸 dodges' : 'left click bonks, Space + A or D dodges'));
+    introEl.classList.toggle('low', s <= 5);
+    // more and more of them, from every side
+    const mine = F.monsters.filter(m => m.introFoe && !m.dead).length, most = LOW ? T.ducksLow : T.ducks, want = 4 + (most - 4) * Math.min(1, k * 1.25);
+    duckT -= dt;
+    if (mine < want && duckT <= 0) {
+      duckT = 0.4 - 0.25 * k;
+      const a = Math.random() * 6.283, r = rnd(11, 22), q = W.nearestWalk(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 14) || { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r };
+      // every size: small ones first, big ones later on, and one that is far too big
+      const huge = !bigDone && el > CP.INTRO_SECS * 0.55; if (huge) bigDone = true;
+      const size = huge ? 5.5 : Math.random() < 0.3 ? rnd(0.35, 0.55) : Math.random() < 0.15 + 0.35 * k ? rnd(1.6, 1.8 + 1.4 * k) : rnd(0.7, 1.4);
+      const m = duck(q.x, q.z, size);
+      if (huge && m) { W.say(m.obj, 'QUACK.', 3); G.sfx.quack(0.35); W.shake(0.5); }
     }
-    introChamp -= dt;
-    if (introChamp <= 0) {
-      introChamp = CP.BEATS.champsNext;
-      const a = Math.random() * 6.283, q = W.nearestWalk(p.x + Math.cos(a) * 30, p.z + Math.sin(a) * 30, 25);
-      if (q) { const kind = pick(FOES()), tint = wildDress().tint; for (let i = 0; i < 3; i++) F.spawnMonster(kind, q.x + rnd(-2, 2), q.z + rnd(-2, 2), { champ: true, tint, size: 1.5, aggro: 999, event: c.left + 8, introFoe: true }); }
-      if (el > CP.BEATS.boss && !F.monsters.some(m => m.def.boss)) { const q2 = W.nearestWalk(p.x - Math.cos(a) * 34, p.z - Math.sin(a) * 34, 25); if (q2) F.spawnMonster('blob', q2.x, q2.z, { aggro: 999, event: c.left + 8, introFoe: true }); }
-    }
-    introMega -= dt;
-    if (introMega <= 0 && !K.megas.some(m => !m.dead)) {
-      introMega = CP.BEATS.megaNext;
-      const a = Math.random() * 6.283, q = W.nearestWalk(p.x + Math.cos(a) * 70, p.z + Math.sin(a) * 70, 40);
-      if (q) K.spawnMega(q.x, q.z, null, true);
-    }
-    introEv -= dt;
-    if (introEv <= 0) { introEv = CP.BEATS.eventNext; if (F.event) F.endEvent(); const ev = pick(D.EVENTS.filter(e => e.id !== 'ufo' || Math.random() < 0.5)); F.startEvent(ev.id); }
-    introFire -= dt;
-    if (introFire <= 0) { introFire = rnd(2.5, 4.5); const a = Math.random() * 6.283, r = rnd(8, 40); F.byWorld(() => K.spawnFire(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, rnd(0.6, 1.4))); }
-    introPanic -= dt;
-    if (introPanic <= 0 && G.hero) { introPanic = rnd(14, 20); G.hero.ticker(pick(CP.PANIC), pick(['You', 'A passer-by', 'Your brain', 'The city', 'A pigeon']), pick(['😱', '🫨', '😵‍💫', '🙃'])); }
-    if (Math.abs(c.left - CP.BEATS.call) < dt * 1.01) word(CP.BEATS.call + ' SECONDS LEFT!', 'gold', 'Make it count', true);
-    if (Math.abs(c.left - 10) < dt * 1.01) word('10!', 'red', 'almost...', true);
+    sizeT -= dt; if (sizeT <= 0) { sizeT = 1.3 - 0.9 * k; G.sfx.quack(rnd(0.7, 1.7)); }
+    tickT -= dt; if (tickT <= 0 && G.hero) { tickT = rnd(7, 9); G.hero.ticker(pick(CP.PANIC), 'You', pick(['😱', '🫨', '😵‍💫', '🙃'])); }
     if (c.left <= 0) endIntro();
   }
+  // a duck went down (cft-fun.js): the count picks what follows you home (souvenir)
+  K.duckDown = () => { const c = st(); if (c.intro === 'run') c.ducks = (c.ducks || 0) + 1; };
   // The opening was a fever dream (the user, 2026-11-18): you wake at the address you typed, level 1 with $0, and nothing
   // from that storm is kept, except the one souvenir you pick (souvenir, 2026-12-25): no gear, loot, stickers, achievements, counters, aura or Dex entries. DREAM_KEYS are the
   // parts of the save that are put back exactly as they were before it started (save.camp.snap, taken in startIntro).
@@ -384,21 +298,6 @@ function attach(G, api) {
   const DREAM_KEEP = { camp: 1, settings: 1, clock: 1, gameMin: 1, playMs: 1, updated: 1, said: 1 };   // said: the tips you have read (cft-ui): not again after the dream
   let dreamSave = null;
   function dreamSnap() { const s = save(), o = {}; for (const k in s) if (!DREAM_KEEP[k]) o[k] = s[k] === undefined ? null : JSON.parse(JSON.stringify(s[k])); return o; }
-  // a bunch of distance weapons right away (the user, 2026-11-27): five shooters from cheap to fancy on the belt, slot 5
-  // chosen. Ammo is endless during the dream (K.useAmmo); the belt goes when you wake up (dreamSave).
-  function dreamGuns() {
-    if (!G.aim) return;
-    const ids = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].type === 'gear' && G.aim.isShooter(D.ITEMS[id].weapon)).sort((a, b) => D.ITEMS[a].p - D.ITEMS[b].p);
-    if (!ids.length) return;
-    const n = Math.min(5, ids.length), pickIds = [];
-    for (let i = 0; i < n; i++) pickIds.push(ids[Math.round(i * (ids.length - 1) / Math.max(1, n - 1))]);
-    const s = save();
-    for (const id of pickIds) s.owned[id] = true;
-    G.aim.pickGun(pickIds[pickIds.length - 1], true);
-    G.aim.select('gun', true);
-    U.feed('🎯', 'Dream shooters: ' + pickIds.map(id => D.ITEMS[id].e).join(' ') + ' · scroll to switch');
-  }
-  K.dreamGuns = dreamGuns;
   K.dreamBefore = () => dreamSave;   // tests: the save as it was when the dream began
   function wakeUp(c) {
     const s = save();
@@ -437,14 +336,20 @@ function attach(G, api) {
     const c = st();
     if (c.intro !== 'run') return;
     c.intro = 'ending';
-    word('TIME!', 'gold', 'You survived the chaos', true);
-    G.sfx.done(); U.confetti();
-    await new Promise(r => setTimeout(r, 1600));
+    // all of them stop. All of them look at you. Then you wake up
+    api.setBusy(true); introEl.hidden = true; shell.classList.remove('cft-panic');
+    try {
+      const p = P(), all = F.monsters.filter(m => m.introFoe && !m.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      for (const m of all) { if (G.moves) G.moves.cancel(m); m.stun = 99; m.aggro = -9; lookAt(m, p); }
+      await new Promise(r => setTimeout(r, 1300)); if (!alive) return;
+      all.slice(0, 7).forEach((m, i) => { if (m.obj.parent) W.say(m.obj, 'Quack?', 2); if (i < 3) G.sfx.quack(1 + i * 0.2); });
+      await new Promise(r => setTimeout(r, 1700));
+    } finally { api.setBusy(false); }
     if (!alive) return;
     for (const m of F.monsters.slice()) F.removeMonster(m, true);
     for (const m of K.megas.slice()) removeMega(m);
     for (const f of K.fires.slice()) removeFire(f, false);
-    stopStorm(); dropHurricane(); if (G.moves) G.moves.clearAll();
+    stopStorm(); if (G.moves) G.moves.clearAll();
     if (F.event) F.endEvent();
     cleanDream();
     // wake up at the address you typed on the start screen (save.home, the world's origin), on the nearest pavement
@@ -453,32 +358,29 @@ function attach(G, api) {
     await api.travel({ x: hw.x, z: hw.z }, '🤒 ...you wake up, drenched in sweat.');
     if (!alive) return;
     c.intro = 'done'; c.left = 0;
-    c.gift = c.rank || 0; delete c.rank; delete c.warm;   // still to be picked, also after closing the game right here (K.tick)
+    c.gift = c.ducks || 0; delete c.ducks; delete c.rank; delete c.warm;   // still to be picked, also after closing the game right here (K.tick)
     wakeUp(c);
     if (U.words.wipe) U.words.wipe();
     if (G.chaos) G.chaos.reset();
     if (G.hero && G.hero.wake) G.hero.wake();   // again: the journey home can still have set something off
     if (G.build) G.build.wake();   // after wakeUp: it reads your real base from the save
     c.seen = storyDone();
-    shell.classList.remove('cft-panic'); introEl.hidden = true;
+    shell.classList.remove('cft-panic', 'cft-dream'); introEl.hidden = true;
     api.bump('intro');
     G.log('Woke up from a very strange fever dream', '🤒');
     G.dirty(true);
+    await wakeTalk();
+  }
+  async function wakeTalk() {
     api.setBusy(true);
     try {
-      const max = await bedside(), talk = q => (max && G.cine ? G.cine.play({ who: q.who, raw: q.lines, kind: 'scene', actor: max, first: 'two' }) : U.dialog(q));   // a real scene: Max, you, the couch
-      await talk({ who: 'max', lines: [
-        'Whoa, whoa, easy! You\'re awake. You were thrashing around on my couch like you were fighting a goose.',
-        'You came down with a fever the second you got here. You\'ve been out for hours, yelling "I CAN\'T DIE!" and "WHY IS THE BUILDING WALKING?!"',
-        'None of it was real. No monsters, no fires, no giant goose. It was all a fever dream. You\'re at ' + (s.home.short || s.home.label) + ', safe.',
-        'Bad news, though: anything you "found" in there stayed in there. And moving here ate every last dollar. Your wallet is empty.',
-        'So: level one, zero dollars, a brand new city. Honestly? Best way to start. Come talk to me when you\'re ready.',
-      ] });
+      const max = await bedside(), talk = q => (max && G.cine ? G.cine.play({ who: q.who, raw: q.lines, kind: 'scene', actor: max, first: 'two' }) : U.dialog(Object.assign({}, q, { lines: q.lines.map(l => G.text(l)) })));   // a real scene: Max, you, the couch
+      await talk({ who: 'max', lines: CP.WAKE });   // voiced: tools/vo_lines.mjs
     } finally { api.setBusy(false); }
     await souvenir();
     if (!alive) return;
     if (G.hero) G.hero.ticker('It was all a dream. (Was it?)', 'Your brain', '🤒');
-    U.keysCard();   // five keys, not in the way (was the whole help sheet)
+    U.keysCard();   // six keys, not in the way (was the whole help sheet)
   }
   // Max and his couch are really there when you open your eyes (2026-12-25, toxic round 4: "no couch, no Max, and I'm invisible").
   // The couch stays on the pavement until you have walked away from it.
@@ -498,16 +400,16 @@ function attach(G, api) {
     return max;
   }
   // One thing from the dream is real (2026-12-25, toxic round 2: "loot half skipped"): three to choose from, better ones for a better
-  // dream (c.gift: the best mayhem rank you had in it, 0 = you slept through it). One press; it is yours and you hold or wear it.
+  // dream (c.gift: how many ducks you bonked). One press; it is yours and you hold or wear it.
   let picking = false;
-  K.souvenirs = rank => CP.SOUVENIRS.filter(q => q.rank <= rank).pop().items;
+  K.souvenirs = n => CP.SOUVENIRS.filter(q => q.ducks <= n).pop().items;   // n = ducks bonked
   async function souvenir() {
     const c = st(); if (picking || c.gift == null) return;
     picking = true; api.setBusy(true);
-    const its = K.souvenirs(c.gift), R = D.CHAOS.RANKS[c.gift];
+    const its = K.souvenirs(c.gift);
     try {
       let v = null;
-      for (let n = 0; n < 3 && !v && alive; n++) v = await U.choose({ title: '🎁 It followed you home', text: (c.gift ? 'Best rank in your dream: ' + R[1] + ', ' + R[2] + '.' : 'You mostly slept through it.') + ' Everything stayed in there. Except one thing at the foot of the couch. Which one is real?',
+      for (let n = 0; n < 3 && !v && alive; n++) v = await U.choose({ title: '🎁 It followed you home', text: (c.gift ? 'You bonked ' + (c.gift === 1 ? 'one duck' : c.gift + ' ducks') + ' in there.' : 'You did not bonk a single duck. The ducks respect that.') + ' Everything stayed in the dream. Except one thing at the foot of the couch. Which one is real?',
         opts: its.map(q => ({ t: D.ITEMS[q[0]].e + ' ' + D.ITEMS[q[0]].n + ': ' + q[1], v: q[0] })) });
       if (!alive) return;
       v = v || its[0][0]; delete c.gift;
@@ -624,9 +526,9 @@ function attach(G, api) {
     if (k.type === 'ammo') { const n = T.ammoCrate + Math.floor(lvl() / 2); c.ammo = Math.min(T.ammoMax, c.ammo + n); U.feed('🎯', '+' + n + ' ammo (' + c.ammo + ')'); W.pop(p.x, p.y + 2.4, p.z, 'RELOADED!', '#ffb26b', 0.9); shooterHint(); }
     else if (k.type === 'elem' || k.type === 'water' || k.type === 'volt') {
       c.elem = Math.min(T.elemMax, c.elem + T.elemOrb); U.feed('🔮', 'Elemental tokens +' + T.elemOrb + ' (' + c.elem + ')');
-      if (!K._elemTip) { K._elemTip = 1; U.tip('🔮 Elemental tokens pay for every element: 💧 ❄️ 🔥 🌩️ 🪨 👻. Scroll to one (or press 3), then left click.', () => { K._elemTip = 0; }); }
+      if (!K._elemTip) { K._elemTip = 1; U.tip('🔮 Elemental tokens pay for every element: 💧 ❄️ 🔥 🌩️ 🪨 👻. Scroll to one (or press 3), hold the right button to aim, left click.', () => { K._elemTip = 0; }); }
     }
-    else if (k.type === 'foam') { c.foam = T.foamMax; U.feed('🧯', 'Fire extinguisher: full'); if (!K._foamTip) { K._foamTip = 1; U.tip(shell.classList.contains('touch') ? '🧯 Look at a fire and hold the 🕸️ button: it turns into the extinguisher.' : '🧯 Point at a fire and hold the MIDDLE button (or R): foam. No need to choose it.', () => { K._foamTip = 0; }); } }
+    else if (k.type === 'foam') { c.foam = T.foamMax; U.feed('🧯', 'Fire extinguisher: full'); if (!K._foamTip) { K._foamTip = 1; U.tip(shell.classList.contains('touch') ? '🧯 Look at a fire and hold the 🕸️ button: it turns into the extinguisher.' : '🧯 Look at a fire and hold Q: foam.', () => { K._foamTip = 0; }); } }
     G.dirty();
   };
   // Ammo is only for things that shoot (2026-11-19, the user: "I pick up arrows around town but I don't know how to shoot").
@@ -635,15 +537,15 @@ function attach(G, api) {
   const isShooter = w => !!(w && (w.ranged === 'proj' || w.ranged === 'shot'));
   function shooterHint() {
     const s = save(), worn = G.rpg && G.rpg.weapon(), inHand = worn || (D.ITEMS[s.equip.weapon] && D.ITEMS[s.equip.weapon].weapon);
-    if (isShooter(inHand)) { if (!K._shootTip) { K._shootTip = 1; U.tip('🎯 F shoots your ' + (worn ? worn.n : D.ITEMS[s.equip.weapon].n) + '. Hold the right mouse button to aim it exactly.'); } return; }
+    if (isShooter(inHand)) { if (!K._shootTip) { K._shootTip = 1; U.tip('🎯 F shoots your ' + (worn ? worn.n : D.ITEMS[s.equip.weapon].n) + '.'); } return; }
     const owned = Object.keys(s.owned).filter(id => s.owned[id] && D.ITEMS[id] && isShooter(D.ITEMS[id].weapon));
     if (!owned.length) {
       // since 2026-11-21 shooters sit in slot 5 (cft-aim), so the straw goes there instead of your hand
       if (G.aim) G.aim.addGun('w_straw', 'found'); else { s.owned.w_straw = true; if (!worn && !s.equip.weapon && G.wearShop) G.wearShop('w_straw'); }
-      U.banner('🥤 A Spitball straw was in the crate!', 'Ammo is for things that shoot. Scroll to the straw, left click to fire.', 'done');
+      U.banner('🥤 A Spitball straw was in the crate!', 'Ammo is for things that shoot. Hold the right button to aim, left click to fire.', 'done');
       U.feed('🥤', 'More shooters lie around town (🎯 on the map) · shops: fast food 🥤🌭, toys 🎈🐔, gifts 🎉💨, groceries 🍌, clothes 👕, hardware 🥔🍄');
       G.dirty();
-    } else if (!K._wearTip) { K._wearTip = 1; U.tip('🎯 Ammo is for your shooters: scroll to one, left click to fire.'); }
+    } else if (!K._wearTip) { K._wearTip = 1; U.tip('🎯 Ammo is for your shooters: scroll to one, hold the right button to aim, left click to fire.'); }
   }
   K.addAmmo = function (n) { const c = st(); c.ammo = Math.min(T.ammoMax, c.ammo + Math.max(0, n | 0)); G.dirty(); return c.ammo; };   // shooters found around town (cft-aim)
   K.charges = () => { const c = st(); return { ammo: c.ammo, elem: c.elem, water: c.elem, volt: c.elem, foam: c.foam }; };
@@ -1026,7 +928,7 @@ function attach(G, api) {
           const x = e ? e.x : sp.x, z = e ? e.z : sp.z;
           F.byWorld(() => { K.spawnFire(x, z, 1.1); K.spawnFire(x + 1.5, z + 0.8, 0.6); });
           const street = W.streetAt(x, z);
-          U.banner('🔥 Something\'s burning!', (pick(['A barbecue got out of hand', 'A bin caught fire', 'Someone microwaved a fork', 'A very spicy hot sauce incident']) + (street ? ' on ' + street : ' nearby') + '. It spreads! Point at it and hold the middle button: extinguisher.'), 'fail');
+          U.banner('🔥 Something\'s burning!', (pick(['A barbecue got out of hand', 'A bin caught fire', 'Someone microwaved a fork', 'A very spicy hot sauce incident']) + (street ? ' on ' + street : ' nearby') + '. It spreads! Look at it and hold Q: extinguisher.'), 'fail');
         }
       }
     }

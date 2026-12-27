@@ -26,8 +26,8 @@ flowchart LR
 |---|---|---|---|
 | New save gets the campaign | cft-game.js | `U.onReady` (~L2301) | `save.camp = { intro: 'todo' }` only for new games (old saves become veterans in cft-camp.js `st`) |
 | World loads, modules attach | cft-game.js | `startWorld` (~L2215) | fun → rpg → hero → chaos → camp → wild → aim → color → stunt |
-| Opening starts | cft-camp.js | `K.startIntro` (~L150) | dream snapshot `save.camp.snap` (`DREAM_KEYS`), travel 220-360 m from home, night, storm, countdown `D.CAMPAIGN.INTRO_SECS` |
-| Chaos runs | cft-camp.js | `introTick` (~L175) | every gate open (`K.allow` true in the opening), you can't be hurt (`K.immortal`, read by cft-fun.js `F.hurt`), ammo/powers free |
+| Opening starts | cft-camp.js | `K.startIntro` (~L150) | dream snapshot `save.camp.snap` (`DREAM_KEYS`), your own street, one duck, then `D.CAMPAIGN.INTRO_SECS` of ducks |
+| Ducks | cft-camp.js | `introTick` | every gate shut (`K.allow` false: the city stays a surprise), you can't be hurt (`K.immortal`, read by cft-fun.js `F.hurt`), fists only |
 | You wake up | cft-camp.js | `endIntro` (~L233) → `wakeUp` (~L218) | everything earned in the dream is put back; `save.xp = 0` (level 1), money and savings 0, `save.camp.seen = storyDone()`; Max's first mission (`c1-couch`) |
 
 `G.storyOn()` (cft-game.js ~L524) is true during the opening and after `c1-couch` is done; many systems (chaos spawners,

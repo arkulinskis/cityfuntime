@@ -18,7 +18,7 @@ The user (2026-12-25): "Randomly finding them is not the best way to use them. I
 - **Introductions.** `F.canSpawn(k, night)` is false for a kind you have reached but never beaten. `V.plan` sends it alone and plain (`introGap` seconds apart), `V.introduce` announces it with its weakness, the first bonk pays extra XP and puts it in the ordinary mix. `F.canSpawn(k, night, true)` includes strangers.
 - **Crews.** `V.crew(pool, x, z)`: a square of `cell` metres has `crew` kinds a day, a weighted draw that is stable until midnight. Outposts use it too. The newest kind takes `freshShare` of the spawns until bonked `fresh` times.
 - **Colours and sizes.** `V.roll(kind)` picks them (nothing until `plain` bonks of that kind); `F.spawnMonster(kind, x, z, { tint, bulk })` applies them through `V.dress` (health, hit, speed, XP, coins, weaknesses, name). `W.tintFoe` (cft-world) recolours the model: one shared material per model part and colour, one extra shader.
-- **Bosses.** Metro guardians, MEGAs and named rares are picked from kinds you have reached. The opening dream uses the three starters in every colour and size.
+- **Bosses.** Metro guardians, MEGAs and named rares are picked from kinds you have reached. The opening dream has its own kind, the `duck` (weight 0: never on the street).
 - **Models.** Everything but the first few is in `MON_LAZY` (cft-world); `V.tick` asks for a model two levels ahead.
 
 ## How to modify safely

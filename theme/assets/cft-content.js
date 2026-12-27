@@ -435,12 +435,12 @@ M('c1-dodge', 1, 'Street School: Dodge', 'max', 'home', { m: ['c1-couch'] }, [
   { do: 'count', key: 'lowrolls', n: 3, text: 'Low roll: hold Shift and A or D, press Space (phone: push all the way sideways + ⤒)' }],
 ['Look at you, a tumbleweed with goals! Next lesson: hands. You have two, and we are going to use both.'], { xp: 60, money: 10 });
 M('c1-wheel', 1, 'Street School: Both Hands', 'max', 'home', { m: ['c1-dodge'], gear: 'w_straw' }, [
-  'Here, take my spitball straw. It is a family heirloom. Roll the mouse wheel and everything you own goes past: fists, shooters, elements. Stop at the straw and LEFT click.',
-  'Need to be precise? Hold the RIGHT button while you do it. Breathe out. Think about dessert.',
-  'The MIDDLE button is the clever one. Point it at a wall and it throws a web. Point it at a fire and it is an extinguisher. I do not know how it knows. Let go in mid-air, throw the next one, and you are basically weather. No middle button? The R key does the same.',
-], [{ do: 'count', key: 'wheelpicks', n: 2, text: 'Roll the mouse wheel and stop at 2 different things (phone: tap ⇄)' },
-  { do: 'count', key: 'aimshots', n: 4, text: 'Choose the straw 🥤 and left click: shoot 4 times (phone: tap the big button)' },
-  { do: 'count', key: 'webpulls', n: 2, text: 'Point at a wall and hold the middle button or R: throw 2 webs (phone: hold 🕸️)' }],
+  'Here, take my spitball straw. It is a family heirloom. LEFT click is always whatever is in your hand: your fist, a pan, a baguette, I do not judge.',
+  'For the straw you aim. Hold the RIGHT button, breathe out, think about dessert, and now LEFT click shoots. Roll the mouse wheel and other things go past: shooters, elements, powers.',
+  'Then your left hand. Hold R and you throw a web at a wall. Let go in mid-air, throw the next one, and you are basically weather. Hold Q and you are a fire extinguisher. Please do not extinguish my couch.',
+], [{ do: 'count', key: 'aimshots', n: 4, text: 'Hold the right button to aim and left click: shoot 4 times (phone: choose the straw 🥤 with ⇄ and tap the big button)' },
+  { do: 'count', key: 'wheelpicks', n: 2, text: 'Roll the mouse wheel and stop at 2 different things (phone: tap ⇄)' },
+  { do: 'count', key: 'webpulls', n: 2, text: 'Look at a wall and hold R: throw 2 webs, let go to fly on (phone: hold 🕸️)' }],
 ['You stuck yourself to a building on purpose! Mom would be so confused. One more lesson, and it is the important one.'], { xp: 80, money: 15 });
 M('c1-floor', 1, 'Street School: Read the Floor', 'max', 'home', { m: ['c1-wheel'] }, [
   'Okay, the wobbly things. You talk in your sleep, cuz. Apparently they always draw where they are going to hit. It is very polite of them, really.',
@@ -1039,7 +1039,7 @@ D.TIPS = [
   'Banana peels are not a hazard. They are a free speed boost.',
   'Better shoes and more Fitness make you faster, but each step adds a little less than the one before. Nobody outruns a tram. Almost nobody.',
   'A figment is tough until it misses you. Step aside, and for a few seconds it is wide open.',
-  'The middle mouse button knows what you mean: a wall is a web, a fire is an extinguisher.',
+  'R throws a web at a wall. Q is the fire extinguisher. Hold the middle mouse button to change what is in your hand.',
   'A bad day? Phone → Campaign → call somebody. It gets quieter. That is what people are for.',
 ];
 
@@ -1100,6 +1100,7 @@ D.MONSTERS = {
   sock: { n: 'Lost-sock ghost', e: '🧦', hp: 3, speed: 3.7, atk: 6, steal: [2, 5], coins: [5, 7], xp: 20, w: 5, night: true },
   pigeon: { n: 'Pigeonzilla', e: '🐦', hp: 7, speed: 4.6, atk: 12, steal: [5, 12], coins: [11, 15], xp: 60, w: 1.2, size: 1.5, cash: true },
   blob: { n: 'King Blob', e: '👑', hp: 16, speed: 3.6, atk: 20, steal: [10, 25], coins: [22, 28], xp: 180, w: 0, boss: true, gem: true },
+  duck: { n: 'Duck', e: '🦆', hp: 2, speed: 5, atk: 3, steal: [0, 0], coins: [1, 2], xp: 6, w: 0 },   // only in your nightmare (cft-camp.js duck)
   goose: { n: 'Furious goose', e: '🪿', hp: 4, speed: 6.6, atk: 4, steal: [1, 2], coins: [6, 8], xp: 30, w: 0 },
   rat: { n: 'Gutter rat', e: '🐀', hp: 2, speed: 6.4, atk: 4, steal: [1, 3], coins: [2, 4], xp: 10, w: 9 },
   raccoon: { n: 'Trash bandit', e: '🦝', hp: 3, speed: 5.6, atk: 6, steal: [3, 8], coins: [4, 7], xp: 18, w: 6 },
@@ -1118,28 +1119,29 @@ D.CITIES = [
 ];
 D.CITY_MONSTERS = {
   montreal: { slime: 'Slush Slurper', cone: 'Orange Cone Goblin', bin: 'Compost-Bin Gobbler', sock: 'Lost Mitten Ghost', pigeon: 'Grand Pigeon du Plateau', blob: 'King Poutine',
-    goose: 'Goose of Doom', rat: 'Ruelle Rat', raccoon: 'Mountain Bandit', wisp: 'River Fog Wisp', cart: 'Dépanneur Cart Golem', spider: 'Hydro-Pole Spider',
+    goose: 'Goose of Doom', duck: 'Canard of Doubt', rat: 'Ruelle Rat', raccoon: 'Mountain Bandit', wisp: 'River Fog Wisp', cart: 'Dépanneur Cart Golem', spider: 'Hydro-Pole Spider',
     worm: 'Orange Line Worm', gargoyle: 'Church-Roof Gargoyle', brute: 'Triplex Brute' },
   newyork: { slime: 'Subway Slime', cone: 'Detour Cone Imp', bin: 'Bodega Bin Goblin', sock: 'Laundromat Ghost', pigeon: 'Big Apple Pigeon', blob: 'King Bagel',
-    goose: 'Park Goose', rat: 'Pizza Rat', raccoon: 'Brooklyn Bandit', wisp: 'Steam-Vent Wisp', cart: 'Bodega Cart Golem', spider: 'Fire-Escape Spider',
+    goose: 'Park Goose', duck: 'Pond Duck', rat: 'Pizza Rat', raccoon: 'Brooklyn Bandit', wisp: 'Steam-Vent Wisp', cart: 'Bodega Cart Golem', spider: 'Fire-Escape Spider',
     worm: 'Express-Track Worm', gargoyle: 'Skyscraper Gargoyle', brute: 'Brownstone Brute' },
   paris: { slime: 'Slime du Caniveau', cone: 'Bollard Gremlin', bin: 'Poubelle Goblin', sock: 'Lost Beret Ghost', pigeon: 'Bridge Pigeon', blob: 'King Croissant',
-    goose: 'River Goose', rat: 'Catacomb Rat', raccoon: 'Boulevard Bandit', wisp: 'Seine Mist', cart: 'Market Cart Golem', spider: 'Balcony Spider',
+    goose: 'River Goose', duck: 'Seine Duck', rat: 'Catacomb Rat', raccoon: 'Boulevard Bandit', wisp: 'Seine Mist', cart: 'Market Cart Golem', spider: 'Balcony Spider',
     worm: 'Métro Worm', gargoyle: 'Cathedral Gargoyle', brute: 'Limestone Brute' },
   london: { slime: 'Drizzle Slime', cone: 'Roadworks Imp', bin: 'Wheelie-Bin Goblin', sock: 'Lost Brolly Ghost', pigeon: 'Square Pigeon', blob: 'King Pudding',
-    goose: 'Pond Goose', rat: 'Tube Rat', raccoon: 'Urban Fox Bandit', wisp: 'Pea-Souper Wisp', cart: 'Market Barrow Golem', spider: 'Chimney Spider',
+    goose: 'Pond Goose', duck: 'Serpentine Duck', rat: 'Tube Rat', raccoon: 'Urban Fox Bandit', wisp: 'Pea-Souper Wisp', cart: 'Market Barrow Golem', spider: 'Chimney Spider',
     worm: 'Deep-Line Worm', gargoyle: 'Abbey Gargoyle', brute: 'Terrace Brute' },
   riga: { slime: 'River Slime', cone: 'Cobble Cone Imp', bin: 'Courtyard Bin Goblin', sock: 'Lost Mitten Ghost', pigeon: 'Old Town Pigeon', blob: 'King Rye Bread',
-    goose: 'Canal Goose', rat: 'Market-Hall Rat', raccoon: 'Art Nouveau Bandit', wisp: 'Baltic Fog Wisp', cart: 'Market Cart Golem', spider: 'Spire Spider',
+    goose: 'Canal Goose', duck: 'Canal Duck', rat: 'Market-Hall Rat', raccoon: 'Art Nouveau Bandit', wisp: 'Baltic Fog Wisp', cart: 'Market Cart Golem', spider: 'Spire Spider',
     worm: 'Tram-Track Worm', gargoyle: 'Black-Cat Gargoyle', brute: 'Wooden-House Brute' },
   tokyo: { slime: 'Rainy-Season Slime', cone: 'Roadwork Cone Imp', bin: 'Konbini Bin Goblin', sock: 'Lost Umbrella Ghost', pigeon: 'Shrine Pigeon', blob: 'King Mochi',
-    goose: 'Moat Goose', rat: 'Alley Rat', raccoon: 'Tanuki Bandit', wisp: 'Neon Wisp', cart: 'Vending Cart Golem', spider: 'Wire Spider',
+    goose: 'Moat Goose', duck: 'Moat Duck', rat: 'Alley Rat', raccoon: 'Tanuki Bandit', wisp: 'Neon Wisp', cart: 'Vending Cart Golem', spider: 'Wire Spider',
     worm: 'Loop-Line Worm', gargoyle: 'Shrine-Roof Gargoyle', brute: 'Concrete Brute' },
 };
 D.MONSTER_LOCAL = {
   slime: ['Sidewalk Slime', 'Puddle Slurper', 'Drain Ooze', 'Gutter Gloop'], cone: ['Cone Gremlin', 'Detour Imp', 'Roadblock Goblin', 'Pylon Pest'],
   bin: ['Trash Goblin', 'Bin Gobbler', 'Rubbish Grub', 'Dumpster Imp'], sock: ['Lost-Sock Ghost', 'Odd-Glove Ghost', 'Laundry Spook', 'Missing-Mitten Ghost'],
   pigeon: ['Pigeonzilla', 'Mega Pigeon', 'Colossal Coo', 'Pigeon Prime'], blob: ['King Blob', 'Emperor Ooze', 'Grand Gloop', 'Sovereign Slime'],
+  duck: ['Duck', 'Another Duck', 'One More Duck', 'Also a Duck'],
   goose: ['Furious Goose', 'Honk Beast', 'Goose of Grudges', 'Hissing Goose'], rat: ['Gutter Rat', 'Alley Rat', 'Sewer Scamp', 'Curb Rat'],
   raccoon: ['Trash Bandit', 'Masked Bandit', 'Bin Burglar', 'Night Bandit'], wisp: ['Static Wisp', 'Fog Wisp', 'Streetlight Wisp', 'Hum Wisp'],
   cart: ['Cart Golem', 'Trolley Golem', 'Rogue Cart', 'Wonky-Wheel Golem'], spider: ['Cable Spider', 'Wire Weaver', 'Pole Spider', 'Gutter Spider'],
@@ -1496,7 +1498,7 @@ D.KINDS.cafe.sells.push('tea', 'smoothie');
 D.KINDS.grocery.sells.push('juice', 'tea');
 D.KINDS.pharmacy.sells.push('tea');
 D.PICKUPS.wallet = { e: '👛', n: 'Your dropped wallet', bg: '#ffd54a', w: 0, wallet: true, beam: true };
-D.TIPS.push('Your health is the red bar. Food and calm tea 🍵 heal (Q). Every metro entrance has a guardian: beat it and the station opens.',
+D.TIPS.push('Your health is the red bar. Food and calm tea 🍵 heal (T). Every metro entrance has a guardian: beat it and the station opens.',
   'Figments get tougher the further you roam from home. Home is always calm.',
   'Loot hats, jackets, shoes and weapons show on your character. Phone → Wardrobe to swap them.');
 D.CHATTER.push('It was so quiet by the metro last night. You could hear the lights hum.', 'You look tired. Get some sleep, friend.');
@@ -1790,6 +1792,7 @@ D.TIPS.push('Shops show weapons you can\'t buy yet, with the level they open at.
   'Jay is building something that pulls coins out of the street and into your pocket 🧲. He hangs out at the tech shop.');
 // what each of the new ones mutters (the others use D.MONSTER_LINES)
 D.KIND_LINES = {
+  duck: ['Quack.', 'Quack?', 'QUACK!', 'Quack quack.', 'Quaaaack.', '...quack.'],
   pothole: ['Seven thousand hubcaps.', 'Your suspension smells lovely.', 'They filled me in once. ONCE.', 'Report me. Go on. Report me.'],
   jelly: ['THANK YOU THANK YOU', 'Do you need a bag?', 'Five cents each.', 'I live in a drawer of my cousins.', '*crinkle*'],
   meter: ['EXPIRED.', 'You were two minutes late.', 'Exact change only.', 'I also accept tears.', 'Tick. Tick. Ticket.'],
@@ -2003,18 +2006,23 @@ S('s-mega', 'Send It', 'kai', 'park', { m: ['s-stunts'], lvl: 4 }, ['Kai: Okay, 
 // total chaos, then home to a peaceful world, 1 mission, then 3, never more than 5; the world starts calm and every mission
 // adds a crazy thing; everything jumpable and bouncy; fire and extinguishers; water and lightning powers."
 D.CAMPAIGN = {
-  CALM_SECS: 35,                  // the quiet part on your own street first, counting down to the hurricane (60 until 2026-12-25: "one minute of waiting")
-  WARMUP: 3,                      // piñatas on your street in that quiet part: pop them all and the storm starts with main character mode
-  CALM_CLOCK: [17.6, 21.8],       // the evening passes in that time (game hours)
-  INTRO_SECS: 90,                 // the opening: 90 immortal seconds of everything chasing you (3 minutes until 2026-12-25, 5 until 2026-11-24)
-  // its high points: seconds into the storm for the first MEGA, champion pack, King Blob and street event; how long until the next one; the last call
-  BEATS: { mega: 20, megaNext: 32, champs: 14, champsNext: 26, boss: 38, event: 5, eventNext: 14, call: 30 },
-  // the ONE thing you keep from the dream (2026-12-25): three to choose from, by the best mayhem rank you had in it (0 D, 1 C, 2 B, 3 A, 4 S...)
+  CALM_SECS: 10,                  // the opening: a few quiet seconds on your own street (one duck is looking at you)...
+  CALM_CLOCK: [17.6, 19.6],       // ...while the evening falls (game hours)
+  INTRO_SECS: 30,                 // ...then this many seconds of ducks: every size, every colour, nothing else (90 seconds of everything until 2026-12-26)
+  // what Max says when you wake up on his couch ({home} = your address). Voiced: tools/voice_missions.py
+  WAKE: [
+    'Whoa, whoa, easy! You\'re awake. You were kicking my couch and shouting about ducks.',
+    'Ducks! Big ones, little ones, a purple one. You kept saying, "There\'s so many of them. Why are they all looking at me?"',
+    'And then you said "quack". Very quietly. I did not know what to do with that, so I put a blanket on you.',
+    'You had a fever, cuz. There are no ducks, okay? I checked. I even checked behind the couch. I don\'t know why I checked behind the couch.',
+    'So. You\'re at {home}, you\'re safe, and your wallet is empty. Moving does that. Come talk to me when you\'re ready.',
+  ],
+  // the ONE thing you keep from the dream (2026-12-25): three to choose from, by how many ducks you bonked
   SOUVENIRS: [
-    { rank: 0, items:   /* [item, what it does] */ [['w_baguette', 'a weapon, sort of. Longer reach than your hand'], ['tee', 'a shirt, already on you. +1 style'], ['fakenose', 'a disguise. +1 charm, +1 street cred']] },
-    { rank: 1, items: [['w_noodle', 'a weapon: hits twice as hard, from 4 m away'], ['w_straw', 'a shooter: quick little spitballs'], ['sneakers1', 'you run a little faster']] },
-    { rank: 3, items: [['w_yoyo', 'a weapon: hits from 6 m away and stuns'], ['w_boomerang', 'a shooter: it flies back and hits twice'], ['sneakers2', 'you run a good bit faster']] },
-    { rank: 4, items: [['w_guitar', 'a weapon: four times your punch, all around you'], ['w_tshirt', 'a shooter: knocks them across the street'], ['glidebrella', 'wings: jump, then hold Space to glide']] },
+    { ducks: 0, items:   /* [item, what it does] */ [['w_baguette', 'a weapon, sort of. Longer reach than your hand'], ['tee', 'a shirt, already on you. +1 style'], ['fakenose', 'a disguise. +1 charm, +1 street cred']] },
+    { ducks: 5, items: [['w_noodle', 'a weapon: hits twice as hard, from 4 m away'], ['w_straw', 'a shooter: quick little spitballs'], ['sneakers1', 'you run a little faster']] },
+    { ducks: 11, items: [['w_yoyo', 'a weapon: hits from 6 m away and stuns'], ['w_boomerang', 'a shooter: it flies back and hits twice'], ['sneakers2', 'you run a good bit faster']] },
+    { ducks: 18, items: [['w_guitar', 'a weapon: four times your punch, all around you'], ['w_tshirt', 'a shooter: knocks them across the street'], ['glidebrella', 'wings: jump, then hold Space to glide']] },
   ],
   // the first mission's coins, each its own moment (cft-camp.js K.coinMoments): what the goal card says
   COINS: {
@@ -2030,7 +2038,7 @@ D.CAMPAIGN = {
     { id: 'sky', e: '🎈', n: 'Things in the sky', d: 'Blimps with banners, hot-air balloons, and something that might be a whale.' },
     { id: 'night', e: '🌙', n: 'Night figments', d: 'After 21:30 the Static takes shape. Dodge them, then bonk them (F).' },
     { id: 'events', e: '🎉', n: 'Street events', d: 'Money rain, flash mobs, UFOs, geese. Every minute or two, something.' },
-    { id: 'fire', e: '🔥', n: 'Fires', d: 'Fires start around town and SPREAD. Point at one and hold the middle button: extinguisher. Water and hydrants work too.' },
+    { id: 'fire', e: '🔥', n: 'Fires', d: 'Fires start around town and SPREAD. Look at one and hold Q: extinguisher. Water and hydrants work too.' },
     { id: 'outposts', e: '😈', n: 'Occupied outposts', d: 'Figments took over Tom Hearton\'s and the groceries. Free them for max energy and health.' },
     { id: 'day', e: '☀️', n: 'Daytime figments', d: 'Now they\'re out by day too (never near home). Champions in packs of three.' },
     { id: 'shooters', e: '🎯', n: 'Shooters and flyers', d: 'Figments that spit, throw tomatoes and dive-bomb. Dodge through a shot and it flies right back.' },
@@ -2060,8 +2068,7 @@ D.CAMPAIGN = {
     'A map of every good bench in the neighbourhood.', 'A note: "Dear finder, you have excellent instincts and questionable hobbies."',
     'A polaroid of a squirrel wearing a tiny hat.', 'A note: "The gap between buildings is where the city keeps its secrets."',
   ],
-  PANIC: ['WHY IS EVERYTHING CHASING ME', 'is this... normal??', 'I CAN\'T DIE?? OKAY THEN', 'RUN. NO WAIT. FIGHT. NO, RUN!', 'the goose has friends now',
-    'I just moved here!!', 'nothing can hurt you. GO WILD.', 'is that building... walking??', 'the sky is ON FIRE', 'zero stars on the welcome wagon'],
+  PANIC: ['why are there SO MANY ducks', 'that one is PURPLE', 'they are all looking at me', 'is that a duck or a HOUSE', 'I only moved in today', 'I don\'t even have any bread'],   // what goes through your head in the dream
 };
 D.PICKUPS.ammo = { e: '🎯', n: 'Ammo crate', bg: '#ffb26b', w: 0, camp: true, beam: true };
 D.PICKUPS.water = { e: '💧', n: 'Water orb', bg: '#9fdcff', w: 0, camp: true };
@@ -2108,7 +2115,7 @@ S('s-nosy', 'Nosy Parker', 'max', 'home', { m: ['c1-couch'] }, ['Max: Okay, so. 
   ['Max: You found a note about the pigeons? I KNEW IT.'], { money: 120, xp: 260, stats: { smarts: 1 }, rel: { max: 8 } });
 S('s-firefighter', 'Smoke Signals', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, ['Max: Something is burning. Again. This city, I swear.',
   'Max: You have that little extinguisher 🧯. Point at the fire and hold on. Put out three of them before they spread.'],
-  [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: point at one and hold the middle button or R (phone: hold 🕸️). Water and hydrants work too' }],
+  [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: look at one and hold Q (phone: hold 🕸️). Water and hydrants work too' }],
   ['Max: You smell like a campfire and a hero. Mostly campfire.'], { money: 220, xp: 420, stats: { fit: 1, cred: 1 }, rel: { max: 8 } });
 S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Max: Don\'t panic. But you said it again. "Why is the building walking?" You said that on my couch, the first night.',
   'Max: I don\'t see it, cuz. But you told me how they work. It stomps, you jump. It gets dizzy, a glowing heart pops out. HIT THAT.'],
@@ -2125,8 +2132,8 @@ S('s-kaiju', 'Kaiju Hour', 'max', 'home', { m: ['s-firefighter'], lvl: 5 }, ['Ma
 // under it) | nothing (red: get out), push = how hard it throws you (m/s), n = times in a row, rest = seconds it is open
 // afterwards. The rest is per type: r radius, len / w lane, arc degrees, speed, shots / fly / arc / goo (bombs), R / v (waves).
 D.MOVES = {
-  tokens: [2, 4],        // how many attack you at once: normally, in the opening dream
-  close: [3, 5],         // how many come right up to you; the rest wait in a loose ring (cft-moves full / orbit)
+  tokens: [2, 5],        // how many attack you at once: normally, in the opening dream
+  close: [3, 7],         // how many come right up to you; the rest wait in a loose ring (cft-moves full / orbit)
   space: 0.9,            // metres of air they keep between each other (cft-fun spread)
   rest: [1.4, 3.2],      // seconds between two patterns of the same figment
   grit: 1.4,             // champions, guardians, rares, captains, bosses: after a light bonk made them flinch, seconds in which the next ones don't
@@ -2149,7 +2156,7 @@ D.MOVES = {
   },
   kinds: {
     slime: ['hop', 'goo'], cone: ['skid', 'conespin', 'conerain'], bin: ['trash', 'lidrush', 'stink'], sock: ['boo', 'sockwhip', 'spook'],
-    pigeon: ['bigdive', 'gust', 'crumbs'], blob: ['kingslam', 'royalgoo', 'kingstamp'], goose: ['gooserun', 'honk', 'wingbeat'],
+    pigeon: ['bigdive', 'gust', 'crumbs'], blob: ['kingslam', 'royalgoo', 'kingstamp'], goose: ['gooserun', 'honk', 'wingbeat'], duck: ['duckhop', 'waddle'],
     rat: ['pounce', 'ratzig'], raccoon: ['snatch', 'canthrow', 'tailsweep'], wisp: ['boo', 'static', 'orbitlow'],
     cart: ['bigcharge', 'cartspin', 'coins'], spider: ['webshot', 'spiderleap', 'legs'], worm: ['burrow', 'wormwave', 'wormspit'],
     gargoyle: ['bigdive', 'stonebreath', 'wingsweep'], brute: ['bricks', 'quake', 'fistlane', 'backhand'],
@@ -2179,6 +2186,9 @@ D.MOVES = {
     tailsweep: { t: 'sweep', d: [0, 4], tell: 0.85, r: 2.9, hue: 'jump', e: '🌀', mul: 0.8 },
     static: { t: 'rays', d: [3, 12], tell: 0.9, rays: 3, gapA: 0.42, len: 12, w: 1.2, e: '⚡', mul: 1 },
     orbitlow: { t: 'sweep', d: [0, 5], tell: 0.95, r: 3.8, hue: 'roll', e: '✨', mul: 1 },
+    // ducks: simple ones, there are enough of them
+    duckhop: { t: 'leap', d: [2, 7], tell: 0.65, r: 1.3, air: 0.42, h: 1.5, mul: 0.8, rest: 1, say: ['QUACK!', 'Quack!'] },
+    waddle: { t: 'charge', d: [2, 11], tell: 0.7, len: 8, speed: 12, mul: 0.7, push: 4, rest: 1, say: ['QUACK QUACK QUACK!'] },
     // the goose is a menace
     gooserun: { t: 'charge', d: [2, 13], tell: 0.6, len: 10, speed: 19, n: 3, again: 0.7, mul: 0.9, push: 5, say: ['HONK!'] },
     honk: { t: 'cone', d: [0, 7], tell: 0.75, r: 7, arc: 60, e: '📢', snd: 'honk', mul: 0.5, push: 13, say: ['HOOOONK!'] },
@@ -2324,8 +2334,6 @@ D.TUNE = {
     fall: 1.1,                    // ...by this share per second (1.1 = two thirds gone every second)
   },
   start: {                        // the first five minutes (cft-camp.js, cft-story.js, cft-ui.js; toxic round 1)
-    formAfter: 9, formIdle: 2, formClear: 6,   // Dream Form 1-B (toxic round 3): not before this many seconds, then once your hands were off everything this long with no piñata this near (m)...
-    formStill: 1.5, formLast: 5,  // ...or all piñatas popped and this long without a punch or a jump; neither by this many seconds before the storm: taken as agreed
     pinPull: 3,                   // a punch this near a piñata (m) turns you to it and lands
     keysSecs: 45,                 // the five-keys card goes away after this (or once you used them all)
     keyGuard: 0.6,                // after a dialog E / Enter do nothing until the key was up this long (seconds): mashing never opens the next thing
@@ -2385,7 +2393,8 @@ D.TUNE = {
   },
   aim: {                          // cft-aim.js (2026-11-19): the right-mouse sight, the web, rainbow guides
     range: 70,                    // metres the sight looks for a figment / wall / ground
-    foamR: 9.5,                    // a fire this near under the dot: the middle button is the extinguisher
+    foamR: 9.5,                    // a fire this near where you look: the 🧯 button lights up
+    wheelGap: 0.09,                // seconds between two steps of the scroll wheel, so one flick is not five weapons
     webHop: 3.5, webAgain: 0.08, webHelp: [[0, -0.07], [0, 0.22], [0.22, 0.1], [-0.22, 0.1], [0.42, 0.25], [-0.42, 0.25], [0.7, 0.3], [-0.7, 0.3]],   // letting go: lift (m/s), seconds until the next web; where else it feels for a wall [turn, up] (rad)
     webRange: 42, webCd: 0.3, webSpeed: 230,   // web: how far it sticks, seconds between shots, how fast the strand flies (m/s)
     webV0: 9, webAcc: 70, webMax: 30, webLife: 3.2,   // the pull: start speed, speed gained per second, top speed, give up after (s)
@@ -2455,7 +2464,7 @@ D.TUNE = {
     rewardCash: 300, rewardXp: 400,   // BLOCK RESTORED (all three layers full): money and XP (+15% / +10% per level)
   },
   camp: {                         // cft-camp.js (2026-11-18): the campaign, secrets, ammo, powers, fire, storms, mega figments
-    introFoes: 14, introFoesLow: 8,   // figments chasing you at once in the opening's hurricane
+    ducks: 24, ducksLow: 14,          // ducks around you at once near the end of the opening nightmare
     ammoStart: 20, ammoMax: 60, ammoCrate: 12,   // shots for ranged weapons (heavy ones cost more: weapon.ammo)
     ammoCrates: 6, crateMin: 70, crateMax: 320,  // ammo crates kept around you, between these distances (so you run for them)
     waterMax: 30, voltMax: 20, foamMax: 100, foamOwn: 45, foamBack: 5,     // power charges (foam = seconds x 10 of extinguisher spray)
@@ -2535,10 +2544,10 @@ D.TUNE.labels = {
 };
 // the house gun and telekinesis (cft-house.js, 2026-12-18)
 D.TUNE.house = {
-  recharge: 30, introRecharge: 30,   // seconds between rounds (the user: "It takes 30 seconds to recharge")
+  recharge: 30,   // seconds between rounds (the user: "It takes 30 seconds to recharge")
   rebuild: 60, restSecs: 8, flySecs: [6, 14],   // a knocked-down building is back after rebuild s; its chunks lie still restSecs, then float home taking flySecs
   chunksMax: 12, speed: 70, range: 120,   // chunks per building, the round's speed (m/s), furthest building it reaches
-  introPower: 3, maxPower: 8,        // buildings a round knocks down in the opening; the most ever (one more per kaiju beaten)
+  maxPower: 8,        // buildings a round knocks down: the most ever (one more per kaiju beaten)
   tkRange: 26, tkThrow: 30, tkDmg: 4,   // telekinesis: reach (m), throw speed (m/s), damage of a thrown thing (x level growth)
 };
 
@@ -2636,7 +2645,7 @@ S('s-demolition', 'Creative Demolition', 'kai', 'park', { m: ['s-scrap'], lvl: 3
   [{ do: 'count', key: 'houses_down', n: 3, text: 'Knock down 3 buildings: bonk a wall until it cracks through, ram it with a car, stomp on the roof, or use the house gun' },
    { do: 'count', key: 'chunkkicks', n: 3, text: 'Run into 3 of the pieces to kick them' }],
   ['Kai: The old lady on the bench gave your whole performance a nine out of ten! She NEVER gives a nine!'], { money: 300, xp: 700, stats: { cred: 2 }, rel: { kai: 10 } });
-S('s-siren', 'Storm Season', 'dmitri', 'hardware', { m: ['s-roof'], lvl: 4 }, ['Dmitri: You told me about the hurricane. You say it is still up there. You say it listens. So I made a horn that insults it.',
+S('s-siren', 'Storm Season', 'dmitri', 'hardware', { m: ['s-roof'], lvl: 4 }, ['Dmitri: You told me about the storm in your head. You say it is still up there. You say it listens. So I made a horn that insults it.',
   'Dmitri: Put the horn down, build around it, and when it answers, we hold. Walls in front. Pies behind. This is all my military knowledge.'],
   [{ do: 'count', key: 'raids', n: 1, text: 'Place the storm siren 📯 and keep it standing through three waves (walls, sticky goo, zappers, pies)' }],
   ['Dmitri: You stood three hours in the wind, and you blinked last. I will put this on a T-shirt.'], { money: 500, xp: 1100, stats: { cred: 2, smarts: 1 }, rel: { dmitri: 12 } });

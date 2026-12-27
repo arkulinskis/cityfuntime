@@ -212,6 +212,7 @@ function mount(root, opts) {
     level: () => tone([[523, 0], [784, 0.12], [1046, 0.24], [1318, 0.36, 0.7]], 'triangle', 0.2),
     // the jacket cape (2026-12-24): a deep whoomp and a crack of cloth when it opens, a quick rustle when it folds
     whoomp: (open, pro) => { if (open) { soft(0.34, 150, 0.16, 2.2, 0.8); soft(0.1, 1500, 0.05, 0.5, 1.1); if (pro) tone([[330, 0.05, 0.12], [494, 0.1, 0.2]], 'sine', 0.04); } else { soft(0.13, 900, 0.035, 0.4, 1); } },
+    quack: (k = 1) => tone([[330 * k, 0, 0.05], [250 * k, 0.035, 0.08], [205 * k, 0.09, 0.07]], 'sawtooth', 0.05),   // k: a small duck is high
     swing: () => tone([[520, 0, 0.07], [300, 0.04, 0.09]], 'sine', 0.05),
     bonk: () => tone([[196, 0, 0.12], [131, 0.05, 0.2]], 'square', 0.09),
     boing: () => tone([[262, 0, 0.1], [392, 0.07, 0.1], [587, 0.14, 0.25]], 'sine', 0.14),
@@ -1985,7 +1986,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       case 'food': addEnergy((it.energy || 0) * G.foodMul()); if (it.happy) addHappy(it.happy); if (it.stats) for (const k in it.stats) addStat(k, it.stats[k], true); U.feed(it.e, 'Yum! +' + Math.round((it.energy || 0) * G.foodMul()) + ' ⚡'); break;
       case 'snack': case 'gift': case 'quest': giveItem(it.give || id, 1); U.feed(it.e, it.n + ' added to your bag'); break;
       case 'gear': { save.owned[id] = true; if (G.aim && G.aim.isShooter(it.weapon)) { G.aim.addGun(id, 'bought'); if (it.happy) addHappy(it.happy); break; }   // shooters go on the slot-5 belt (2026-11-21)
-        const was = wornIn(it.slot); wearShop(id); U.feed(it.e, (it.weapon ? 'Armed with: ' : 'Wearing ') + it.n + (it.weapon ? (it.weapon.ranged === 'proj' || it.weapon.ranged === 'shot' ? ' (F shoots; hold the right mouse button to aim; ammo from crates)' : ' (F to bonk)') : '') + (was ? ' · ' + was.n + ' went to your wardrobe' : '')); if (it.happy) addHappy(it.happy); break; }
+        const was = wornIn(it.slot); wearShop(id); U.feed(it.e, (it.weapon ? 'Armed with: ' : 'Wearing ') + it.n + (it.weapon ? (it.weapon.ranged === 'proj' || it.weapon.ranged === 'shot' ? ' (hold the right button to aim, left click fires; ammo from crates)' : ' (F to bonk)') : '') + (was ? ' · ' + was.n + ' went to your wardrobe' : '')); if (it.happy) addHappy(it.happy); break; }
       case 'vehicle': save.owned[id] = true; setRide(id); U.banner(it.e + ' ' + it.n + '!', 'Press V (or the ride button) to hop on and off.', 'done'); log('Bought a ' + it.n, it.e); break;
       case 'furniture': save.owned[id] = true; if (it.energy) save.maxE = (save.maxE || 0) + it.energy; U.feed(it.e, it.n + ' delivered home. +' + it.happy + ' 😊 every day'); log('Bought ' + it.n, it.e); break;
       case 'pet': save.pets.push({ kind: it.pet, name: it.pet === 'dog' ? 'Biscuit' : 'Mochi', since: save.day }); addHappy(10); refreshFollowers(); U.banner(it.e + ' New best friend!', 'Your ' + it.pet + ' follows you everywhere.', 'friend'); log('Adopted a ' + it.pet, it.e); break;
@@ -3021,8 +3022,6 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
     const nav = navGoal();
     if (nav) return nav;
-    const warm = G.camp && G.camp.calmGoal && G.camp.calmGoal();   // the opening's quiet part
-    if (warm) return warm;
     const id = save.track;
     if (id && save.m[id] && save.m[id].s === 'active') return stepGoal(id);
     if (rt.pinGoal) {

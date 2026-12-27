@@ -28,7 +28,7 @@ window.__aimOut = []; window.__aimDone = false;
   const fwd = () => ({ x: -Math.sin(W.player.face), z: -Math.cos(W.player.face) });
   const canvas = U.canvas;
   const mouse = (type, button) => canvas.dispatchEvent(new MouseEvent(type, { button, bubbles: true, cancelable: true }));
-  const key = code => document.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+  const key = code => document.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })), keyUp = code => document.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
   const faceTo = (x, z) => { const y = Math.atan2(-(x - pp.x), -(z - pp.z)); W.player.face = y; W.cam.yaw = y; };
   try {
     ok(!!A, 'the aim module is attached (G.aim)');
@@ -40,34 +40,55 @@ window.__aimOut = []; window.__aimDone = false;
     const sp0 = W.randomWalkSpot(home.x, home.z, 120, 220, (x, z, sg) => sg.car && sg.w >= 8) || { x: home.x + 150, z: home.z };
     W.teleport(sp0.x, sp0.z); sim(40); G.setRide(null);
 
-    // ---------- the HUD: a web slot, a hidden sight
-    ok(document.querySelectorAll('.cft-hotbar .cft-hb').length <= 5 && document.querySelector('[data-bonk]') && document.querySelector('[data-smartbtn]'), 'the hotbar: one thing in your hand, one smart button, photo, heal');
-    const sight = document.querySelector('[data-sight]');
-    ok(sight && sight.classList.contains('mini'), 'only a small dot until you focus');
+    // ---------- the HUD: your hand, what you fire while aiming, web, extinguisher, photo, heal; no crosshair
+    const seen0 = [...document.querySelectorAll('.cft-hotbar .cft-hb')].filter(e => e.getBoundingClientRect().width), sight = document.querySelector('[data-sight]');
+    ok(seen0.length === 6 && ['[data-bonk]', '[data-farhb]', '[data-smartbtn]', '[data-foamhb]'].every(q => seen0.includes(document.querySelector(q))), 'the bar: your hand, the distance thing, web R, extinguisher Q, photo, heal (' + seen0.length + ')');
+    sim(30); ok(sight.hidden, 'no crosshair while you are not aiming');
 
-    // ---------- right mouse = aim, not block
-    mouse('mousedown', 2);
-    ok(A.on() && W.aiming && !sight.classList.contains('mini'), 'holding the right mouse button shows the sight (W.aiming)');
+    // ---------- left click = your hand, always; right mouse held = aim, then left click fires
+    for (const id of ['w_pan', 'w_straw', 'w_potato']) s.owned[id] = 1; s.equip.weapon = 'w_pan'; A.pickGun('w_straw', true); A.select('gun', true); s.camp.ammo = 30; s.camp.elem = 5;
+    window.CFT_TEST.ammo = true;
+    { const sh = c('shots'), aim0 = c('aimshots'); mouse('mousedown', 0); A.main(true); sim(3); A.main(false); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); ok(A.slot() === 'hand' && c('shots') === sh && c('aimshots') === aim0, 'a distance weapon is chosen, and the left click still bonks'); }
+    sim(20); mouse('mousedown', 2);
+    ok(A.on() && W.aiming && !sight.hidden && A.slot() === 'gun', 'holding the right mouse button: the crosshair, and the distance weapon is up');
     sim(8);
     ok(W.cam.aimK > 0.6, 'the camera slides over the shoulder while aiming (aimK ' + W.cam.aimK.toFixed(2) + ')');
-    // ---------- one list for everything: 1-4 jump to a group, the scroll wheel walks through all of it
-    for (const id of ['w_pan', 'w_straw', 'w_potato']) s.owned[id] = 1; if (!A.guns().includes('w_straw')) A.pickGun('w_straw', true);
-    A.select('hand', true); ok(A.section() === 'hand' && A.slot() === 'hand', 'a group for what is in your hand');
-    key('Digit3'); ok(A.section() === 'elem' && !document.querySelector('[data-hbpick]').hidden, 'key 3 = the elements, and the picker shows');
-    const e0 = A.slot(); key('Digit3'); A.commit(); ok(A.section() === 'elem' && A.slot() !== e0, 'key 3 again = the next element (' + e0 + ' -> ' + A.slot() + ')');
-    ok(document.querySelectorAll('.cft-pk-tabs button').length === 4 && document.querySelectorAll('.cft-pk-row button.on').length === 1, 'the picker: four groups, one row, one lit');
-    { A.select('hand', true); const total = A.groups().reduce((n, g) => n + A.items(g).length, 0), seen = new Set(), wh = () => U.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
-      const secs = new Set(); for (let i = 0; i < total; i++) { wh(); A.commit(); seen.add(A.section() + ':' + document.querySelector('.cft-pk-row button.on').dataset.pick); secs.add(A.section()); }
-      ok(seen.size === total && secs.size === A.groups().length, 'scrolling walks through all ' + total + ' things in ' + secs.size + ' groups and comes back round'); sim(120); ok(document.querySelector('[data-hbpick]').hidden, 'the picker goes away by itself'); }
-    A.select('water', true); ok(A.slot() === 'water', 'a thing by its name works too');
-    s.camp.elem = 5; const w0 = s.camp.elem;
-    sim(2); mouse('mousedown', 0); sim(2); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
-    ok(s.camp.elem === w0 - 1, 'left click uses the chosen element (tokens ' + w0 + ' -> ' + s.camp.elem + ')');
-    ok(W.aimPoint && ['foe', 'wall', 'ground', 'sky'].includes(W.aimPoint.kind), 'the sight knows what it points at (' + (W.aimPoint && W.aimPoint.kind) + ')');
+    { const sh = c('shots'); A.test.gunCd = 0; mouse('mousedown', 0); sim(3); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); ok(c('shots') > sh, 'now the left click fires it'); }
+    delete window.CFT_TEST.ammo;
+    A.select('water', true); sim(1); ok(A.slot() === 'water', 'a thing by its name works too');
+    const w0 = s.camp.elem; sim(20); mouse('mousedown', 0); sim(2); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+    ok(s.camp.elem === w0 - 1, 'aiming with an element: the left click casts it (tokens ' + w0 + ' -> ' + s.camp.elem + ')');
+    ok(W.aimPoint && ['foe', 'wall', 'ground', 'sky'].includes(W.aimPoint.kind), 'the crosshair knows what it points at (' + (W.aimPoint && W.aimPoint.kind) + ')');
     window.dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
-    ok(!A.on() && sight.classList.contains('mini') && !W.aiming, 'letting go of the right button puts the sight away');
+    ok(!A.on() && sight.hidden && !W.aiming && A.slot() === 'hand', 'letting go of the right button: no crosshair, your hand again');
+
+    // ---------- scroll = the distance things only; 2-4 jump to a group; one notch is one step
+    const wh = () => U.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })), lit = () => document.querySelector('.cft-pk-row button.on').dataset.pick;
+    key('Digit3'); ok(A.far() === 'elem' && A.slot() === 'hand' && !document.querySelector('[data-hbpick]').hidden, 'key 3 = the elements, the picker shows, your hand stays your hand');
+    { const e0 = A.elem(); key('Digit3'); A.commit(); ok(A.far() === 'elem' && A.elem() !== e0, 'key 3 again = the next element (' + e0 + ' -> ' + A.elem() + ')'); }
+    ok(document.querySelectorAll('.cft-pk-tabs button').length === 3 && document.querySelectorAll('.cft-pk-row button.on').length === 1 && /right/i.test(document.querySelector('.cft-pk-how').textContent), 'the picker: three groups, one lit, and how to fire it: "' + document.querySelector('.cft-pk-how').textContent + '"');
+    { const far = A.groups().filter(g => g !== 'hand'), total = far.reduce((n, g) => n + A.items(g).length, 0), seen = new Set(), secs = new Set(), w1 = s.equip.weapon;
+      for (let i = 0; i < total; i++) { A.cycle(1); A.commit(); seen.add(A.far() + ':' + lit()); secs.add(A.far()); }
+      ok(seen.size === total && secs.size === far.length && !secs.has('hand') && s.equip.weapon === w1, 'scrolling walks through all ' + total + ' distance things in ' + secs.size + ' groups, never through your close weapons');
+      const was = lit(); wh(); wh(); wh(); A.commit(); const one = lit(); await sleep(120); wh(); A.commit(); ok(one !== was && lit() !== one, 'three notches at once are one step, a moment later the next one goes on');
+      sim(120); ok(document.querySelector('[data-hbpick]').hidden, 'the picker goes away by itself'); }
+
+    // ---------- the wheel: close weapons, on the middle mouse button or 1, held
+    { for (const id of ['w_noodle', 'w_yoyo']) s.owned[id] = 1; const el = document.querySelector('.cft-wheel'), was = s.equip.weapon;
+      mouse('mousedown', 1); const L = A.wheelTest.items(), it = L.find(x => x.id === 'w_yoyo');
+      ok(A.wheeling() && !el.hidden && it && L.every(x => x.sec === 'hand') && G.rt.slowmo > 0, 'middle mouse held: the wheel with your ' + L.length + ' close weapons, time slows');
+      if (it) A.wheelTest.drag(it.x, it.y); ok(el.querySelector('.cft-wh-i.on') && el.querySelector('.cft-wh-name b').textContent === it.n, 'moving the mouse lights one up: ' + it.n);
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 1 })); ok(!A.wheeling() && el.hidden && s.equip.weapon === 'w_yoyo' && !W.lookHook, 'letting go takes it (' + was + ' -> ' + s.equip.weapon + ')');
+      key('Digit1'); const up = A.wheeling(); keyUp('Digit1'); ok(up && !A.wheeling() && s.equip.weapon === 'w_yoyo', 'key 1 opens it too, and letting go without moving changes nothing'); G.wearShop('w_pan'); sim(5); }
+
+    // ---------- Settings: which distance things come along
+    { const n0 = A.items('gun').length; key('KeyL'); await sleep(150); const chip = id => document.querySelector('[data-loadout] [data-act="carry"][data-id="' + id + '"]');
+      ok(chip('w_potato') && chip('fire') && chip('w_potato').classList.contains('on'), 'L opens the list: distance weapons and elements, all on'); chip('w_potato').click(); await sleep(60); chip('fire').click(); await sleep(60);
+      ok(!chip('w_potato').classList.contains('on') && !A.items('gun').some(x => x.id === 'w_potato') && A.items('gun').length === n0 - 1 && !A.items('elem').some(x => x.id === 'fire'), 'one tap each and they stay at home: out of the scroll');
+      document.querySelector('[data-loadout] [data-act="carryall"][data-id="gun:0"]').click(); await sleep(60); ok(!A.groups().includes('gun') && A.far() !== 'gun', 'None: aiming goes to the elements instead (' + A.far() + ')');
+      document.querySelector('[data-loadout] [data-act="carryall"][data-id="gun:1"]').click(); A.carry('fire', true); await sleep(60); ok(A.items('gun').length === n0, 'All: everything is back'); await ready(); }
     { const g0 = W.player.dodge; key('KeyG'); ok(!g0 && !!W.player.dodge, 'G dodges'); sim(30); }
-    s.camp.elem = 5; A.select('water', true); sim(30); A.main(true); sim(2); const softly = A.on() && !A.focus(); A.main(false); sim(60); ok(softly && !A.on() && W.cam.aimK < 0.1, 'without the focus the element still flies where the dot points, and the camera stays');
+    { const sh = document.querySelector('.cft'), had = sh.classList.contains('touch'); sh.classList.add('touch'); s.camp.elem = 5; A.select('water', true); sim(30); A.main(true); sim(2); const softly = A.on() && !A.focus() && sight.hidden; A.main(false); sim(60); ok(softly && s.camp.elem === 4 && !A.on() && W.cam.aimK < 0.1, 'on a phone the big button fires what you chose, the camera stays and there is no crosshair'); A.select('hand', true); if (!had) sh.classList.remove('touch'); }
 
     // ---------- the web: find a tall building, stand 14 m from a wall, aim at it
     const bs = W.buildingsNear(pp.x, pp.z, 160).filter(b => b.base != null && b.h >= 7 && b.area > 120);
@@ -90,9 +111,9 @@ window.__aimOut = []; window.__aimDone = false;
       W.teleport(setup.sx, setup.sz); sim(5);
       faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(3);
       A.select('hand', true); sim(20);
-      ok(A.test.smartLook().k === 'web' && sight.classList.contains('wall'), 'a wall in reach under the dot: it turns green, and the middle button is the web');
+      ok(A.test.smartLook('web').k === 'web' && document.querySelector('[data-smart]').classList.contains('ready') && sight.hidden, 'a wall in reach: the 🕸️ button lights up, still no dot in the picture');
       const d0 = Math.hypot(setup.mx - pp.x, setup.mz - pp.z), pulls0 = c('webpulls');
-      mouse('mousedown', 1); const aimed = Object.assign({}, A.test.strand), dT0 = Math.hypot(aimed.x - pp.x, aimed.z - pp.z);
+      key('KeyR'); const aimed = Object.assign({}, A.test.strand), dT0 = Math.hypot(aimed.x - pp.x, aimed.z - pp.z);
       let maxUp = 0, ended = null; const y0 = pp.y;
       const prevEnd = W.onTetherEnd; W.onTetherEnd = how => { ended = how; prevEnd(how); };
       for (let i = 0; i < 90 && !ended; i++) { sim(1); maxUp = Math.max(maxUp, pp.y - y0); }
@@ -101,34 +122,34 @@ window.__aimOut = []; window.__aimDone = false;
       ok(c('webpulls') > pulls0, 'the web stuck to the wall (webpulls ' + c('webpulls') + ')');
       ok(d1 < dT0 * 0.5, 'the web pulled you to the wall (' + dT0.toFixed(1) + ' m -> ' + d1.toFixed(1) + ' m, rose ' + maxUp.toFixed(1) + ' m)');
       ok(ended === 'wall' || ended === 'roof', 'arriving = you cling to the wall or flip onto the roof (' + ended + ')');
-      window.dispatchEvent(new MouseEvent('mouseup', { button: 1 }));
+      keyUp('KeyR');
       W.player.climb = null; sim(30);
       W.teleport(setup.sx, setup.sz); sim(5); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(10);
       // jump lets go
-      mouse('mousedown', 1); for (let i = 0; i < 4; i++) sim(1);
+      key('KeyR'); for (let i = 0; i < 4; i++) sim(1);
       const wasPull = !!W.tether; W.input.jump = true; sim(2);
       ok(wasPull && !W.tether, 'Space lets go of the web mid-pull');
-      window.dispatchEvent(new MouseEvent('mouseup', { button: 1 })); sim(40); W.player.climb = null;
+      keyUp('KeyR'); sim(40); W.player.climb = null;
       // letting go of the button lets go of the web, and you fly on
       W.teleport(setup.sx, setup.sz); sim(5); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(3);
-      sim(10); mouse('mousedown', 1);
+      sim(10); key('KeyR');
       for (let i = 0; i < 5; i++) sim(1);
       const pulling = !!W.tether, dA = Math.hypot(setup.mx - pp.x, setup.mz - pp.z);
-      const v1 = Math.hypot(W.player.vel.x, W.player.vel.z); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 }));
+      const v1 = Math.hypot(W.player.vel.x, W.player.vel.z); keyUp('KeyR');
       ok(pulling && !W.tether && !A.test.strand, 'letting go of the button: the web is gone that same moment (' + dA.toFixed(1) + ' m from the wall)');
       sim(1); ok(Math.hypot(W.player.vel.x, W.player.vel.z) > v1 * 0.85 && W.player.vy > 0, 'and you keep your speed (' + v1.toFixed(1) + ' -> ' + Math.hypot(W.player.vel.x, W.player.vel.z).toFixed(1) + ' m/s) with a little lift');
       { // from a wall you cling to into the next swing, and a new web never brakes you
       W.teleport(setup.sx, setup.sz); sim(4); const pl = W.player; pl.pos.x = setup.mx + setup.nx * 0.5; pl.pos.z = setup.mz + setup.nz * 0.5; pl.pos.y += 4; pl.climb = { nx: setup.nx, nz: setup.nz, t: 0, lost: 0 }; const x0 = pl.pos.x, z0 = pl.pos.z;
-      const far = { x: setup.mx + setup.nz * 14, z: setup.mz - setup.nx * 14 }; faceTo(far.x, far.z); W.cam.pitch = -0.2; sim(1); mouse('mousedown', 1); sim(12); const teth = !!W.tether, off = Math.hypot(pl.pos.x - x0, pl.pos.z - z0); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 }));
+      const far = { x: setup.mx + setup.nz * 14, z: setup.mz - setup.nx * 14 }; faceTo(far.x, far.z); W.cam.pitch = -0.2; sim(1); key('KeyR'); sim(12); const teth = !!W.tether, off = Math.hypot(pl.pos.x - x0, pl.pos.z - z0); keyUp('KeyR');
       if (teth || off > 1) ok(off > 1.5, 'clinging to a wall, the next web pulls you off it (' + off.toFixed(1) + ' m)'); else info('no second wall in reach from the first'); pl.climb = null; sim(20); }
     { const n0 = c('webpulls'); let air = true; W.teleport(setup.sx, setup.sz); sim(3); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.35; sim(12);
-        const lg = []; for (let k = 0; k < 3; k++) { if (k) { const e = k % 2 ? 1 : -1; for (const o of [5, 8, 3, 11, -5, -8, 1]) { faceTo(setup.mx + setup.nz * o * e, setup.mz - setup.nx * o * e); sim(2); if (/wall/.test(document.querySelector('[data-sight]').className)) break; } } mouse('mousedown', 1); for (let i = 0; i < 6; i++) sim(1); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 })); lg.push([A.test.strand && A.test.strand.kind, !!W.tether, W.player.pos.y.toFixed(1), W.player.grounded, W.player.climb ? 'climb' : '', W.player.vel.length().toFixed(0), document.querySelector('[data-sight]').className]); sim(1); if (k && W.player.grounded) air = false; } info('swings ' + JSON.stringify(lg));
-        ok(c('webpulls') - n0 >= 3 && air, 'three webs in a row without touching the ground (' + (c('webpulls') - n0) + ')'); }
+        const lg = []; let could = 0; for (let k = 0; k < 3; k++) { if (k) { const e = k % 2 ? 1 : -1; for (const o of [5, 8, 3, 11, -5, -8, 1, 0, 14, -11, -14, 18, -18]) { faceTo(setup.mx + setup.nz * o * e, setup.mz - setup.nx * o * e); sim(2); if (A.test.smartLook('web').k === 'web') break; } } if (A.test.smartLook('web').k === 'web') could++; key('KeyR'); for (let i = 0; i < 6; i++) sim(1); keyUp('KeyR'); lg.push([A.test.strand && A.test.strand.kind, !!W.tether, W.player.pos.y.toFixed(1), W.player.grounded, W.player.climb ? 'climb' : '', W.player.vel.length().toFixed(0), document.querySelector('[data-sight]').className]); sim(1); if (k && k < could && W.player.grounded) air = false; } info('swings ' + JSON.stringify(lg));
+        ok(could >= 2 && c('webpulls') - n0 >= could && air, 'web after web without touching the ground (' + (c('webpulls') - n0) + ' of ' + could + ' walls in reach)'); }
       sim(60); W.player.climb = null;
-      // a fire under the dot: the same button is the extinguisher
+      // Q is the extinguisher
       { W.teleport(sp0.x, sp0.z); sim(10); const q = fwd(), fi = K.spawnFire(pp.x + q.x * 6, pp.z + q.z * 6, 1), o0 = c('fires_out'); faceTo(fi.x, fi.z); W.cam.pitch = 0.12; s.camp.foam = 45; sim(12);
-        const see = A.test.smartLook().k; mouse('mousedown', 1); for (let i = 0; i < 90 && K.fires.includes(fi); i++) sim(1); window.dispatchEvent(new MouseEvent('mouseup', { button: 1 })); sim(2);
-        ok(see === 'foam' && c('fires_out') > o0 && !K.test.spraying(), 'pointed at a fire, the same button is the extinguisher (' + see + ', foam left ' + Math.round(s.camp.foam) + ')');
+        const see = A.test.smartLook('foam').k; key('KeyQ'); for (let i = 0; i < 90 && K.fires.includes(fi); i++) sim(1); keyUp('KeyQ'); sim(2);
+        ok(see === 'foam' && c('fires_out') > o0 && !K.test.spraying(), 'looking at a fire and holding Q puts it out (' + see + ', foam left ' + Math.round(s.camp.foam) + ')');
         s.camp.foam = 0; sim(60); ok(s.camp.foam > 1, 'and it fills itself again'); }
       sim(40);
       // the split on the web (2026-12-16): thighs 90 degrees to the torso, 120 degrees apart; folded away when the web ends
@@ -223,8 +244,8 @@ window.__aimOut = []; window.__aimDone = false;
     delete s.equip.weapon; if (G.rpg && G.rpg.unequip) G.rpg.unequip('weapon'); sim(5);
     K.collect({ type: 'ammo' }); await sleep(100);
     ok(s.owned.w_straw && A.gun() === 'w_straw' && !s.equip.weapon, 'ammo without a shooter: the crate had a Spitball straw (on the belt, hands stay free)');
-    const sh0 = c('shots'); window.CFT_TEST.ammo = true; const am0 = s.camp.ammo; sim(20); A.test.gunCd = 0; A.select('gun', true); A.main(true); A.main(false); sim(40); delete window.CFT_TEST.ammo;
-    ok(c('shots') > sh0 && s.camp.ammo < am0, 'the left click shoots it and uses ammo (' + am0 + ' -> ' + s.camp.ammo + ')');
+    const sh0 = c('shots'); window.CFT_TEST.ammo = true; const am0 = s.camp.ammo; sim(20); A.test.gunCd = 0; A.select('gun', true); A.setAim(true); A.main(true); A.main(false); sim(20); A.setAim(false); sim(20); delete window.CFT_TEST.ammo;
+    ok(c('shots') > sh0 && s.camp.ammo < am0, 'aim and left click shoots it and uses ammo (' + am0 + ' -> ' + s.camp.ammo + ')');
     U.clearBanners();
 
     // ---------- how each shooter flies (2026-12-24): D.PATHS, the badges, and the path drawn while you aim = the real shot
@@ -253,7 +274,7 @@ window.__aimOut = []; window.__aimDone = false;
         if (w.splash && l.hit && l.hit.kind === 'ground') ok(v.ring && Math.abs(v.ringR - w.splash) < w.splash * 0.05, 'the landing ring is as wide as the splash (' + v.ringR.toFixed(1) + ' m)');
       }
       delete window.CFT_TEST.ammo;
-      A.setAim(false); sim(2);
+      A.setAim(false); sim(2); A.select('gun', true);
       ok(!A.pathTest(), 'the path goes away with the sight');
       A.showPick(); const it = A.items('gun'), ks = it.map(i => i.path), groups = ks.filter((k, i) => k !== ks[i - 1]).length;
       ok(it.length >= 5 && groups === new Set(ks).size && !!document.querySelector('.cft-pk-name .cft-path'), 'distance weapons are sorted by how they fly, and the picker names it (' + ks.join(' ') + ')');

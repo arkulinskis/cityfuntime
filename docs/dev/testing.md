@@ -208,7 +208,7 @@ Screenshot flags (no checks; exit code 1 only if a step failed). Pictures land i
 | `--chaosshots` | `c1-street` … `c9-night` (street, park, dex, toys, sky, jetpack, fight, phone, night) |
 | `--campshots` | `k1-hud`, `k2-opening`, `k3-mega`, `k4-fire`, `k5-secret`, `k6-roof`, `k7-phone` |
 | `--aimshots` | `a1-sight-web`, `a2-web-pull`, `a3-swing-360`, `a4-rainbow-guide`, `a5-dex` |
-| `--fightshots` | attack shapes, side jump, low roll, the wheel, focusing, the quiet minute and the hurricane |
+| `--fightshots` | attack shapes, side jump, low roll, the picker, the weapon wheel, the Settings list, aiming, the duck dream |
 | `--stuntshots` | `s1-pop-up`, `s2-ring-of-fire`, `s3-backflip`, `s4-mega`, `s5-fire-alley`, `s6-phone` |
 | `--cineshots` | `c0-setup`, `c1-chapter-card`, `c2-title-card`, `c3-close-up`, `c4-over-the-shoulder`, `c5-third-shot`, `c6-setup`, `c6-phone-call`, `c7-setup`, `c7-outro-line`, `c8-mission-complete` |
 | `--boroshots` | `b1-home`, `b2-next`, `b3-next-above`, `b4-third`, `b5-map` |

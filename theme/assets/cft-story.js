@@ -545,7 +545,7 @@ function attach(G, api) {
     s.snail.bites = (s.snail.bites || 0) + 1; api.bump('snailbites');
     snail.stop = 3; snail.lvl = 0;
     snailSay(pick(SN.bites), 2.8); W.burst(p.x, p.y + 1.2, p.z, '🐌', 6, { spread: 2, up: 3 });
-    U.banner('🐌 The snail got you', '-' + Math.round(got) + ' ❤️. It never finishes the job. Tea 🍵 or a snack (Q) puts it right.', 'fail'); shake(0.5);
+    U.banner('🐌 The snail got you', '-' + Math.round(got) + ' ❤️. It never finishes the job. Tea 🍵 or a snack (T) puts it right.', 'fail'); shake(0.5);
     const ask = s.snail.asked !== day() && done('s1') && !F.monsters.some(m => dist(m, p) < 16);
     later(2.8, async () => { if (ask) await question(); placeSnail(SN.rest[0], SN.rest[1]); });
     G.dirty();
@@ -832,42 +832,16 @@ function attach(G, api) {
   };
 
   // ------------------------------------------------------------------ every frame
-  let deco = null, agreed = false;
+  let deco = null;
   function decoTick() {   // Ms. Fine stands behind a kiosk in the first scene
     const id = active('f1') && G.curStep('f1') && G.curStep('f1').key === 'kiosk' ? 'f1' : null, a = id && actorOf0('fine', 200);
     if (!a) { if (deco) { W.removeObj(deco); deco = null; } return; }
     if (!deco) { deco = kioskModel(); W.scene.add(deco); }
     const y = a.userData.standYaw || 0; deco.position.set(a.position.x + Math.sin(y) * 1.5, a.position.y, a.position.z + Math.cos(y) * 1.5); deco.rotation.y = y;
   }
-  async function agree() {   // the smallest print in the game: chapter 11 remembers this click
-    agreed = true; const c = save().camp; if (!c || c.agreed || testing()) return;
-    api.setBusy(true);
-    try { const v = await U.choose({ title: T.AGREE.title, text: T.AGREE.text, opts: T.AGREE.opts.map(o => ({ v: o[0], t: o[1] })) }); c.agreed = v || 'yes'; if (v === 'read') U.toast(T.AGREE.read); G.dirty(); } finally { api.setBusy(false); }
-  }
-  // Dream Form 1-B never interrupts (2026-12-25, toxic round 3; D.TUNE.start). It comes when all warm-up piñatas are popped and you
-  // threw no punch and made no jump for formStill seconds, or when you touched nothing at all (keys, clicks, looking around) for
-  // formIdle seconds with no piñata within formClear metres. Never over a banner or a big word (it stops waiting for those near
-  // the end). Neither before the storm (formLast): no form, it counts as agreed
-  let freeT = 0, stillT = 0, lookT = 0, lookY = 0, lookP = 0;
-  function formTime(dt) {
-    const C = G.camp, c = save().camp;
-    if (!C || !C.calmBefore() || W.cine) return false;
-    const S0 = D.TUNE.start, pl = W.player, i = W.input;
-    freeT += dt;
-    const easy = pl.grounded && !pl.climb && !i.jump && W.ride().mode === 'foot' && !W.aiming && !W.dodging() && !(W.swinging && W.swinging()) && !U.isOpen();
-    stillT = easy ? stillT + dt : 0;
-    if (c.calm < S0.formLast) { agreed = true; if (!testing() && !c.agreed) c.agreed = 'yes'; return false; }
-    if (Math.abs(W.cam.yaw - lookY) + Math.abs(W.cam.pitch - lookP) > 0.002) lookT = 0; else lookT += dt;
-    lookY = W.cam.yaw; lookP = W.cam.pitch;
-    const p = pl.pos, popped = (c.warm || 0) >= D.CAMPAIGN.WARMUP;
-    const idle = freeT > S0.formAfter && Math.min(lookT, stillT, G.fun.handsOff()) >= S0.formIdle && !G.chaos.pinatas.some(q => Math.hypot(q.x - p.x, q.z - p.z) < S0.formClear);
-    if (!(popped && stillT >= S0.formStill) && !idle) return false;
-    return c.calm < 12 || !U.canvas.parentElement.querySelector('.cft-banners > *, .cft-hype > *');
-  }
-  S.agreed = () => agreed;   // for the tests
   S.tick = function (dt, paused) {
     if (!alive) return;
-    if (G.dreaming()) { if (!agreed && !paused && G.state() === 'play' && formTime(dt)) agree(); blocksTick(dt, false); snailGone(); return; }
+    if (G.dreaming()) { blocksTick(dt, false); snailGone(); return; }
     if (!paused) for (let i = laterList.length - 1; i >= 0; i--) { const q = laterList[i]; q[0] -= dt; if (q[0] <= 0) { laterList.splice(i, 1); q[1](); } }
     slowT -= dt; const slow = slowT <= 0; if (slow) slowT = 0.5;
     blocksTick(paused ? 0 : dt, slow);
@@ -881,7 +855,7 @@ function attach(G, api) {
   };
   S.sample = function () { const g = new THREE.Group(); g.add(propModel('fine'), propModel('club'), kioskModel(), S.office()); return g; };
   S.destroy = function () { alive = false; for (const k in live) clearLive(k); for (const id in run) endAct(id); for (const w in S.figs) dropFig(w); snailGone(); if (snail.shade) W.scene.remove(snail.shade); if (snail.chip) snail.chip.remove(); if (snail.edge) snail.edge.remove(); if (deco) W.removeObj(deco); G.actorOf = actorOf0; W.skyTint.k = 0; };
-  S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, formTime, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
+  S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
   return S;
 }
 

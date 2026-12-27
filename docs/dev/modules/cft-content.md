@@ -126,7 +126,7 @@ Object `id -> item` (146 items). Common fields: `n` name, `e` emoji, `p` price (
 | `type` | Meaning | Type-specific fields |
 |---|---|---|
 | `food` | eaten at once | `energy`, `happy`, `stats` (small fractions) |
-| `snack` | goes in the bag, eat later | `energy`, `happy`, `heal` (health; the Q key eats the best one), `give` (gives another item id instead, e.g. `spraycan` -> `spray`) |
+| `snack` | goes in the bag, eat later | `energy`, `happy`, `heal` (health; the T key eats the best one), `give` (gives another item id instead, e.g. `spraycan` -> `spray`) |
 | `gift` | bag, give to a person | `rel` (relationship points) |
 | `gear` | worn in a wardrobe slot | `slot` (a `D.WEAR_SLOTS` id), `stats`, `speed` (share, e.g. 0.06), `radar` (phone map range), `color` (body tint, read by cft-game L1356), `happy`, `weapon` (see below), `fly` (`'jet'` or `'glide'`) |
 | `vehicle` | a ride | needs a `D.VEHICLES[id]` entry (content_check insists) |
@@ -416,7 +416,7 @@ Example talent and achievement:
 `KINDS: { kicker|ramp|mega|alley: { n, e, L, H, w (m), vy (m/s), rings: [share of time to apex], R (ring radius), weight, alley?, gap? } }`, `PTS` (trick -> points), `WIPEOUT`, `AIR` (string[]). Course counts and physics: `D.TUNE.stunt`.
 
 ## The campaign update: `D.CAMPAIGN` (L1707)
-`INTRO_SECS` (90), `BEATS`, `CALM_SECS` (35), `WARMUP`, `SOUVENIRS`, `COINS`, `CAP: [1, 3, 5]` (missions on the map after 0 / 1 / 2+ done), `WILD: [{ id, e, n, d }]` (the "crazy list": the n-th finished mission switches on `WILD[n]`; the `id` is what `G.allow(id)` checks in code — a new id needs a check in code), `MEGA: [{ id, kind (monster kind), size, n, e, breath ('honk'|'slime'|'fire'), line }]`, `SECRET_LOOT: [[kind, weight]]`, `NOTES`, `PANIC` (string[]).
+`INTRO_SECS` (30, the duck nightmare), `CALM_SECS` (10), `CALM_CLOCK`, `WAKE` (what Max says when you wake up, voiced), `SOUVENIRS` (by ducks bonked), `COINS`, `CAP: [1, 3, 5]` (missions on the map after 0 / 1 / 2+ done), `WILD: [{ id, e, n, d }]` (the "crazy list": the n-th finished mission switches on `WILD[n]`; the `id` is what `G.allow(id)` checks in code — a new id needs a check in code), `MEGA: [{ id, kind (monster kind), size, n, e, breath ('honk'|'slime'|'fire'), line }]`, `SECRET_LOOT: [[kind, weight]]`, `NOTES`, `PANIC` (string[]).
 
 ## Knobs, weaknesses, weapon numbers, formulas
 - `D.TUNE` (L1790-1916) — every balance knob, grouped by module; documented knob by knob in [../balance.md](../balance.md). `D.COMBAT = D.TUNE.combat` (same object).

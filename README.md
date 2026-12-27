@@ -167,8 +167,9 @@ detail near you, lighter stand-ins further away.
   only names missions that are one step away; the rest are "???" until you get there.
 - **Dodge first:** a figment on its guard is tough. Dodge its strike and it is wide open for a few seconds; a perfect dodge opens
   the whole pack. MEGA figments go soft after a dodge too, and things you throw or shoot do a bit more to them.
-- **One choice, one smart hand:** scroll through everything you own (close, distance, elements, powers). The middle button
-  knows what you mean: a wall is a web (let go and you fly on to the next), a fire is the extinguisher.
+- **Left hand, right hand:** left click is always your close weapon (hold the middle mouse button or 1 for the weapon wheel). Hold the right
+  button to aim and left click fires your distance weapon, element or power instead; scroll changes it. **R** is the web, **Q** the
+  extinguisher, **T** a cup of tea. Press **L** to choose which distance weapons and powers the scroll wheel shows.
 - **High-end look:** pavements with kerbs, edge lines on big roads, cornices and shopfront ledges, walls that darken towards
   the street, crisper windows with plants and rails, leafy trees, detailed cars (bumpers, lights, mirrors, hubcaps), lamp
   halos at night, a fill light, sharper shadows, a soft vignette and colour grade (high graphics; low keeps the light version).
@@ -240,10 +241,10 @@ Goose Game, combo ranks like Tony Hawk and Devil May Cry):
 **The campaign update (2026-11-18):** "secrets in the tight gaps between buildings, a redesigned HUD with a map size, limited
 ranged attacks, mega monsters, a campaign that starts in chaos and then calms down, everything jumpable and bouncy, fire,
 extinguishers, water and lightning powers".
-- **The opening:** a new game flies down to your own street. 35 quiet seconds count down (control hints, three piñatas to warm up on) while the evening falls and a funnel shows over the roofs, then the **hurricane of nonsense** hits: 90 seconds on a countdown where you **can't die** and
-  every figment in town chases you: champions, King Blob, a MEGA figment, fires, a lightning storm, street events one after
-  another. When the clock hits zero you wake up at the address you typed, drenched in sweat: cousin Max explains it
-  was all a fever dream. Nothing from it is kept (no gear, loot, stickers, achievements or XP) except one thing that followed you home (three to choose from, better ones for a wilder dream): you start at level 1 with $0
+- **The opening:** a new game flies down to your own street. A few quiet seconds, one duck looking at you. Then 30 seconds of
+  **ducks**, and only ducks: every size, every colour, more and more of them. You **can't die**. At the end they all stop and look at you,
+  and you wake up on cousin Max's couch, who has some questions about the ducks. Nothing from the dream is kept except one thing that
+  followed you home (three to choose from, better ones for more ducks bonked): you start at level 1 with $0
   on a calm morning, and Max has one mission.
 - **Missions, a few at a time:** one mission on the map at first, three after it, and never more than five (open + active).
 - **Five needs:** get by, a home, work, people, yourself. Each chapter starts calm; the further you get, the louder it is: more
@@ -309,13 +310,12 @@ extinguishers, water and lightning powers".
 - **Shot paths (2026-12-24):** distance weapons are marked Straight, Lobbed, Spread or Returns, and aiming shows the path.
 - **Attacks you can read (2026-12-24):** every figment has 2 to 4 attacks (47 in all) and draws each one on the ground first. Red: get out of the shape. Blue: jump over it. Violet: roll under it. Only a few attack at once, and right after a miss they are open.
 - **Dodge:** **A / D + Space** is a tucked side jump, with **Shift** a low roll. Nothing touches you in the middle of it.
-- **The wheel:** hold the **middle mouse button** (or **R**) and drag: right for weapons, left for elements and tools. While you focus (right button), **left click** fires the shooter and **middle click** (or R) uses the element or tool.
-- **Street School:** three short missions from Max teach dodging, the wheel and reading the floor.
+- **The wheel:** hold the **middle mouse button** (or **1**), move the mouse to a close weapon, let go. Time slows while you choose.
+- **Street School:** three short missions from Max teach dodging, aiming and the web, and reading the floor.
 - **Right mouse = a sight.** Hold it: the camera slides over your shoulder, a crosshair appears and you face where it points.
-  Left click uses the slot you chose with **1–4** (💧 water, 🌩️ lightning, 🧯 extinguisher (hold), 🕸️ web), aimed exactly at
-  the crosshair; let go of the right button and left click bonks again. **G** / 💨 is a dodge. Ranged
-  weapons (F) also fire at the crosshair while you aim. On touch, a hotbar button chooses and uses its slot.
-- **The web shooter** 🕸️ (middle button or R at a wall): the strand sticks within 42 m and reels you in; you cling to the wall
+  Left click fires what you chose with the scroll wheel or **2–4**, exactly at the crosshair; let go of the right button and
+  left click bonks again. **G** / 💨 is a dodge. On touch, ⇄ chooses and the big button uses it.
+- **The web shooter** 🕸️ (hold R at a wall): the strand sticks within 42 m and reels you in; you cling to the wall
   (push forward to climb, Space jumps off) or flip onto the roof if it caught near the top. Let go of the button and the web
   is gone at once: you keep your speed, so you can chain one swing after the next. A figment gets webbed (stuck for 2 s).
 - **Bonk weapons with very different reach,** drawn as a crescent on every swing (and a faint white arc when a figment is near): a
@@ -327,7 +327,7 @@ extinguishers, water and lightning powers".
   the next reward; animals and creatures you haven't snapped wear a "📸 NEW" tag.
 - **No level cap,** and **figments scale with you:** their health follows your level and part of your weapon power, their
   hits follow your health and armour, so fights stay a challenge at every level (gear still helps).
-- **Ammo explained:** ammo 🎯 is for weapons that shoot (F; hold the right mouse button to aim them). Picking up ammo with no
+- **Ammo explained:** ammo 🎯 is for weapons that shoot (hold the right mouse button to aim, left click fires). Picking up ammo with no
   shooter gives you a free Spitball straw (worn if your hands are empty); with one in the wardrobe, a tip says to wear it.
 - **Gabled roofs are solid:** you walk on the slope instead of sinking into it.
 - Fixed: a console error ("Cannot read properties of null (reading 'appendChild')") when a banner or dialog arrived after
@@ -405,9 +405,9 @@ extinguishers, water and lightning powers".
   a 3D drop, plus a grin, a crowned heart, a googly figment and a rainbow), always in full colour, even in a grey block.
 
 **Shooters, reach, footing, light and the balance wiki (2026-11-21):**
-- **Distance weapons** (🎯, key 2 or scroll): spitball straw, water balloons, confetti cannon, banana boomerang, T-shirt
-  cannon, mustard sniper, potato cannon, gnome bazooka... Left click fires at the dot, holding it keeps firing, the right
-  button aims exactly. Your close weapon stays with you. Ctrl + scroll zooms.
+- **Distance weapons** (🎯, scroll or key 2): spitball straw, water balloons, confetti cannon, banana boomerang, T-shirt
+  cannon, mustard sniper, potato cannon, gnome bazooka... Hold the right button to aim, left click fires, holding it keeps
+  firing. Your close weapon stays in your hand. Ctrl + scroll zooms.
 - **Shooters lie around town**: 4 at a time, 60-300 m away, spinning on an orange beam with their name and an emoji on the
   minimap. A new one joins your distance weapons with some ammo; one you already own = more ammo.
 - **See your bonk reach**: a gold arc on the ground in front of you, exactly as far and as wide as your weapon hits (the

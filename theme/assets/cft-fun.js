@@ -192,7 +192,7 @@ function attach(G, api) {
   // how much of a hit gets through its guard before you dodged it: new players feel it less
   F.toughOf = () => { const L = G.level(); return CB.toughLow + (CB.tough - CB.toughLow) * clamp((L - 1) / Math.max(1, CB.toughLvl - 1), 0, 1); };
   F.crack = function (m, how) {
-    if (!m || m.dead || m.prop) return;
+    if (!m || m.dead) return;
     if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
     if (!F.monsters.includes(m) || !F.awake()) return;
     const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
@@ -641,7 +641,7 @@ function attach(G, api) {
   }
   function beaten(m, y) {
     const def = m.def;
-    api.bump('bonks'); api.bump('bonk_' + m.kind);
+    api.bump('bonks'); api.bump('bonk_' + m.kind); if (m.introFoe && G.camp) G.camp.duckDown();
     const n = Math.round(rnd(def.coins[0], def.coins[1]) / 2 * (m.champ ? 1.6 : 1) * (m.guard ? 1.8 : 1));
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.4; let cx = m.x + Math.cos(a) * r, cz = m.z + Math.sin(a) * r; if (W.heightAt(cx, cz)) { cx = m.x; cz = m.z; } G.spawnLoot(def.cash && i === 0 ? 'cash' : 'coin', cx, cz, { from: m }); }
     if (m.carry > 0) { save().money += m.carry; U.feed('💰', 'Got your ' + fmt$(m.carry) + ' back'); U.hud.bump('money'); }
@@ -801,7 +801,7 @@ function attach(G, api) {
   function updateMonsters(dt) {
     foeLightTick();
     const p = P(), s = save(), night = isNight(), home = G.homeSpot();
-    if (slow <= 0 && onStory() && !calm()) {
+    if (slow <= 0 && onStory() && !calm() && !(G.camp && G.camp.inIntro && G.camp.inIntro())) {   // the nightmare makes its own (ducks only)
       comeTick(night, home);
       // who is out: more at night, a couple by day (never close to home), fewer when you're happy, more when you're not
       const wild = F.monsters.filter(m => !m.event && !m.def.boss && !m.guard).length, mood = s.happy >= 75 ? 0.6 : s.happy < 30 ? 1.4 : 1;
@@ -866,7 +866,8 @@ function attach(G, api) {
       } else if (m.mv) { // an attack pattern is running (cft-moves.js)
         sp = quiet() ? 0 : G.moves.run(m, dt);
         if (!F.monsters.includes(m)) continue;
-      } else if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > (m.leash || 30)) { // a guardian never strays far from its station
+      } else if (m.starer) sp = 0;   // the nightmare's first duck only looks (cft-camp.js)
+      else if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > (m.leash || 30)) { // a guardian never strays far from its station
         sp = def.speed; walk(m, m.home.x, m.home.z, sp, dt, m.r); m.hp = Math.min(m.mhp, m.hp + m.mhp * 0.1 * dt);
       } else if (m.spookT > G.rt.t) { // spooked by the spirit element (cft-camp): runs away from you, no striking
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
@@ -1171,7 +1172,7 @@ function attach(G, api) {
     for (const m of F.monsters) {
       if (!m.plate) continue;
       const near = !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 55;
-      m.plate.visible = near;
+      m.plate.visible = near && !m.bare;
       if (near) { placePlate(m); plateTick(m, step); }
     }
   }

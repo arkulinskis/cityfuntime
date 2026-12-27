@@ -9,7 +9,7 @@
 | How it is attached | cft-game.js `startWorld`, right after `G.color`: `G.story = window.CFTStory.attach(G, api)`; api = `bump`, `spawnPickup`, `setBusy`, `completeStep` |
 | Who calls it | cft-game.js (mission steps, `newDay`, interaction, tick, cast figures, multipliers), cft-fun.js (`meleeHit`, `figMul`, `dmgMul`), cft-chaos.js (`shotHit`), cft-camp.js (`onSecret`, the office boss), cft-ui.js (phone app "Villains", map markers and block rectangles) |
 | World API it drives | `W.setBlockTint`, `W.skyTint`, `W.blockOf`, `W.blockCentre`, `W.roofAt`, `W.say` |
-| State | `save.story`, plus `save.camp.agreed` (the click in the opening dream) |
+| State | `save.story` |
 | Test flags | `python -I tools/live/game_test.py --story OUTDIR` (`tools/live/storytest.js`), pictures `--storyshots OUTDIR` |
 
 ## Responsibilities

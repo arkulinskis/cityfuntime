@@ -12,14 +12,14 @@
 | api passed in | `{ bump, bumpTo, spawnPickup, setBusy, travel, setState }` (`setState` is passed but not used here) |
 | Ticked by | cft-game.js `tick` (~L2178): `G.camp.tick(dt, paused \|\| rt.busy)`, after chaos, before wild |
 | Main callers | cft-game.js (`G.allow` ~L526, `G.openMissions` ~L522, `G.storyOn` ~L524, `startWorld` → `introPending`/`startIntro`, pickup `collect`, `findInteraction`), cft-fun.js (`F.attack` → `useAmmo` / `meleeHit`, `F.hurt` → `immortal` / `shrug`), cft-chaos.js (`updateShots` → `shotHit`), cft-wild.js (`fires`, `stash`, `spots`, `storm`, `bolt`, wraps `power`), cft-aim.js (`power`, `charges`, `addAmmo`, `megas`, `inIntro`), cft-ui.js (keys 1/2/3, minimap `markers`, `VIEWS.camp` → `summary`), cft-debug.js (Campaign row), cft-color.js (`inIntro`) |
-| Data | `D.CAMPAIGN` (cft-content.js ~L1707: `INTRO_SECS`, `CAP`, `WILD`, `MEGA`, `SECRET_LOOT`, `NOTES`, `PANIC`), `D.TUNE.camp` (~L1903), pickups `D.PICKUPS.ammo/water/volt/foam` (`camp: true`, ~L1749) |
+| Data | `D.CAMPAIGN` (cft-content.js ~L1707: `CALM_SECS`, `INTRO_SECS`, `WAKE`, `CAP`, `WILD`, `MEGA`, `SECRET_LOOT`, `NOTES`, `PANIC`), `D.TUNE.camp` (~L1903), pickups `D.PICKUPS.ammo/water/volt/foam` (`camp: true`, ~L1749) |
 | Save | `save.camp = { intro, left, ammo, water, volt, foam, secrets: {id: day}, shown: [], seen, megaT, snap?, veteran? }` |
 | Tests | `python -I tools/live/game_test.py --camp` (tools/live/camptest.js, ~60 checks); pictures `--campshots DIR` |
 | Test flags read | `CFT_TEST.calm`, `CFT_TEST.campaign` (without it `bypass()` = true), `CFT_TEST.ammo` (turns ammo on in bypass mode); URL `nointro=1` (cft-game.js ~L2294) skips the opening |
 
 ## Responsibilities
 
-- **The opening** ("fever dream"): 90 immortal seconds of everything chasing you (`D.CAMPAIGN.INTRO_SECS`, high points in `BEATS`), then waking at home with level 1, $0 and one souvenir.
+- **The opening** (a nightmare about ducks): 10 quiet seconds with one duck, then 30 immortal seconds of ducks in every size and colour (`D.CAMPAIGN.CALM_SECS`, `INTRO_SECS`), then waking at home with level 1, $0 and one souvenir.
 - **The crazy list:** `K.allow(id)` = which of `D.CAMPAIGN.WILD` is switched on, one more per finished mission (`tier`).
 - **The mission cap:** `K.capOpen(ids)` limits story/side missions on the map to `D.CAMPAIGN.CAP[min(tier, 2)]` (1, 3, 5).
 - **Ammo** for shooters (crates, drops, secrets), **powers** water (1), lightning (2), extinguisher (hold 3).
@@ -103,7 +103,7 @@ hotbar markup (cft-ui.js), or handle shooter selection (cft-aim.js slot 5).
   (seconds to the next MEGA).
 
 **Runtime:** `tier` (= `storyDone()`, recomputed in `tierTick` every 0.5 s), timers (`fireT`, `stormT`, `cratesT`,
-`introEv`, `introFire`, `introPanic`, `introMega`, `introChamp`, `analyseT`, `secretT`), `crates`/`orbs`/`foams` pickup
+`duckT`, `sizeT`, `tickT`, `bigDone`, `calmStep`, `analyseT`, `secretT`), `crates`/`orbs`/`foams` pickup
 lists, `analysed` (WeakSet of sub-tiles), `bolts`, `spraying`, `pwCd`.
 
 **Counters bumped:** `intro`, `splashes`, `zaps`, `fires_out`, `megas`, `stomps`, `bounces`, `bestchain` (absolute),
@@ -135,16 +135,17 @@ flowchart TD
 
 ### The opening
 
-`K.startIntro` (~L150): takes the dream snapshot, travels 220-360 m from home, clock 21.8, `cft-panic` class, countdown,
-a storm for the whole opening. `introTick` (~L175): keeps `introFoes` figments with `{aggro: 999, introFoe: true}`, a
-champion pack, King Blob, a MEGA (0.35 health, no rewards) and street events at the seconds in `D.CAMPAIGN.BEATS`, fires every 2.5-4.5 s, panic ticker lines. All powers/ammo are free (∞). `endIntro` (~L233): removes everything,
+`K.startIntro`: takes the dream snapshot, goes to your own street, `flyDown`, `firstDuck` (one small duck that stares at you, `m.starer`).
+`calmTick` runs `CP.CALM_SECS`, then `ducksCome`. `introTick` keeps more and more ducks around you (`D.TUNE.camp.ducks` at the end), all
+made by `duck(x, z, size)`: size 0.35 to 3.2 and one of 5.5, the colour is picked in cft-world.js `builtOrModel('duck')`, no name plates (`m.bare`).
+`K.allow` is false for everything in the dream, cft-aim.js is off (`dreaming`), `.cft-dream` hides the other buttons: only fists and ducks.
+`endIntro`: every duck stops, turns to you and says "Quack?", then it removes everything,
 travels to `save.home`, clock 8, `wakeUp` restores `DREAM_KEYS` (`bag, owned, equip, rpg, stickers, counters, hero, chaos,
 fun, m, track, jobs, dyn`), sets xp, money, savings, rested to 0, full energy/health, starting ammo/powers, refreshes look and
-ride, kills dream pickups; Max's dialog; `U.keysCard()` (five keys, non-blocking). `cleanDream` (before the journey home): `G.wreck.reset`,
+ride, kills dream pickups; Max's scene (`D.CAMPAIGN.WAKE`, voiced: tools/vo_lines.mjs); `U.keysCard()` (six keys, non-blocking). `cleanDream` (before the journey home): `G.wreck.reset`,
 `G.house.reset`, `G.hero.wake`, `G.chaos.reset`, `W.restoreStreet` (smashed things whole again); `G.build.wake` after `wakeUp`.
 `K.goalCard()` = what the goal card says during the opening. Upright phones hide the card's second line, so on touch the title itself is the instruction (here, and in cft-ui.js for the coin moments).
-`warmUp` (2026-12-25): three piñatas (`q.warm`, `q.onPop`) down your street in the quiet part; all popped (`camp.warm`) = the storm
-starts with main character mode; `K.calmGoal()` points the arrow. The best mayhem rank of the storm (`camp.rank`) becomes `camp.gift`,
+`K.duckDown()` (from cft-fun `hitMonster`) counts the ducks you bonk (`camp.ducks`); the count becomes `camp.gift`,
 and after Max's talk `souvenir()` offers three things of `D.CAMPAIGN.SOUVENIRS` (one press, `G.giveGear`); closed the game before
 picking: `K.tick` asks again. `U.words.wipe()` clears every word of the dream.
 **First mission coins:** `K.coinMoments(items)` (from `beginStep`) sets `how` per coin: `pinata`, `foe`, `roof`, `hole` or none;
@@ -194,7 +195,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 
 | Knob | Meaning |
 |---|---|
-| `introFoes` / `introFoesLow` | figments chasing you in the opening |
+| `ducks` / `ducksLow` | ducks around you at the end of the opening |
 | `ammoStart`, `ammoMax`, `ammoCrate` | ammo; a crate gives `ammoCrate + floor(level / 2)` |
 | `ammoCrates`, `crateMin`, `crateMax` | crates kept around you and their distance band |
 | `waterMax`, `voltMax`, `foamMax`, `waterStart`, `voltStart`, `waterOrb`, `voltOrb`, `hydrant` | power charges and refills (`foamPick` exists but is unused: a foam pickup sets `foamMax`) |
@@ -205,7 +206,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `strikeYou`, `strikeHurt`, `strikeKeep`, `strikeNear`, `strikeTree` | lightning at you: at most once per so many s, health it takes, the least it leaves you, how near counts, how near a tree is shelter (also awnings and cars: `sheltered`). The opening keeps its own rules |
 | `megaEvery`, `megaHits`, `megaWeak`, `megaArmor`, `megaAtk`, `megaSpeed`, `megaMoves`, `megaRest`, `megaHalf`, `megaChain`, `megaOpen`, `megaCrash`, `megaStomp`, `megaRam*`, `megaStop`, `megaHide`, `megaReach`, `megaHeal` | MEGA figments (last two: healing by yourself beside one) |
 | `secretsPerTile`, `secretSee`, `secretGap` | secrets |
-| `D.CAMPAIGN.INTRO_SECS`, `BEATS`, `CALM_SECS`, `WARMUP`, `SOUVENIRS`, `COINS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
+| `D.CAMPAIGN.INTRO_SECS`, `CALM_SECS`, `CALM_CLOCK`, `WAKE`, `SOUVENIRS`, `COINS`, `CAP`, `WILD` (order matters), `MEGA`, `SECRET_LOOT` | campaign data |
 | `ammo` on a weapon in `D.ITEMS` | ammo cost per shot (default 1) |
 
 Captured at attach time (a live Balance change won't affect them until reload): the first `fireT` and `stormT` timers, and
@@ -262,7 +263,7 @@ Captured at attach time (a live Balance change won't affect them until reload): 
 - **Nothing is saved while it runs**: cft-game `G.dreaming()` (= `K.inIntro()`) makes `doSave` return early. `K.startIntro` saves once just before (`G.saveNow('dream')`), so closing the game mid-dream comes back to the life before it and the dream plays again.
 - **The whole save is put back**: `dreamSnap` copies every key except `DREAM_KEEP` (camp, settings, clock, play time) into `dreamSave` (memory only, `K.dreamBefore()` for tests); `wakeUp` restores it, deletes keys the dream added, then refreshes the colour blocks. `DREAM_KEYS` + `camp.snap` remain only for old saves.
 - **No achievements yet**: cft-rpg `tick` does nothing while dreaming (achievements, discoveries, reputation, rares); cft-ui `U.banner` drops `ach` / `level` / `boro` / `done` banners and "Discovered" ones (`DREAM_QUIET`).
-- **Shooters right away**: `dreamGuns` puts five shooters from cheapest to fanciest on the slot-5 belt and selects slot 5; ammo is endless in the dream (`K.useAmmo`). Tests in camptest.js (`--camp`).
+- Until 2026-12-26 the dream was 90 seconds of everything (hurricane, MEGA, fires, shooters). It gave the whole game away in the first two minutes.
 
 ## Six elements, one token (2026-12-18)
 - **Elemental tokens**: `c.elem` replaces the water and lightning charges (an older save's are added together). Tokens come from 🔮 orbs (`D.PICKUPS.elem`), figment drops, storms and hydrants (E). Every element costs one, and lightning is free in a storm. Numbers: `elemMax`, `elemStart`, `elemOrb` in `D.TUNE.camp`.

@@ -91,22 +91,28 @@ function bust(look) {
 // "hit F", "Hold Space", "lightning (1)"). The one place that turns them into the buttons on the screen; U.touchWords uses it when the
 // shell has the class "touch". Only for what is SHOWN: voice clips and "tips already read" are looked up by the written line.
 // The names: 🤸 dodge, ⤒ jump, the big button (attack), 🕸️ web / extinguisher, ⇄ choose, the Talk button (E), 📱 🔨 📸 🍵.
-const TOUCH_NAME = { E: 'the Talk button', F: 'the big button', V: 'the ride button', P: '📸', C: '🔨', Q: '🍵', M: 'the small map', B: 'the toot button', R: 'the 🕸️ button', G: 'the 🤸 button', I: '📱 and Wardrobe', O: '✨', N: '⤢', Tab: '📱', H: '📱 and Settings' };
-const TOUCH_KEY = '(Tab|[EFVPCQMBRGIONH])', cap = (was, t) => /^[A-Z]/.test(was) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+// a small mouse with the buttons to press filled in ('l' left, 'rl' right held + left)
+const MOUSE = k => '<svg class="cft-ms" viewBox="0 0 22 28" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="25" rx="9.5" fill="#fff"/>' + (k.includes('l') ? '<path d="M11 1.5v11H1.5V11A9.5 9.5 0 0 1 11 1.5z" fill="#ff5c8a"/>' : '') + (k.includes('r') ? '<path d="M11 1.5v11h9.5V11A9.5 9.5 0 0 0 11 1.5z" fill="#38bdf8"/>' : '') + '<rect x="1.5" y="1.5" width="19" height="25" rx="9.5" fill="none" stroke="#1f1a3d" stroke-width="2.4"/><path d="M11 2v10.5M2 12.5h18" stroke="#1f1a3d" stroke-width="2"/></svg>';
+const TOUCH_NAME = { E: 'the Talk button', F: 'the big button', V: 'the ride button', P: '📸', C: '🔨', Q: 'the 🕸️ button', T: '🍵', L: '📱 and Settings', M: 'the small map', B: 'the toot button', R: 'the 🕸️ button', G: 'the 🤸 button', I: '📱 and Wardrobe', O: '✨', N: '⤢', Tab: '📱', H: '📱 and Settings' };
+const TOUCH_KEY = '(Tab|[EFVPCQMBRGIONHTL])', cap = (was, t) => /^[A-Z]/.test(was) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 const TOUCH_WORDS = [
   // lines that say both already, and whole phrases with no key by key translation
   [/\b(Press|press) [A-Z] \((?:or )?(?:tap )?([^()]+?)(?: on a phone)?\)/g, (m, a, b) => cap(a, 'tap ') + b],
   [/\b(Press|press) C, or the hammer button on a phone/g, (m, a) => cap(a, 'tap 🔨')],
   [/\bC \(🔨 on a phone\)/g, '🔨'], [/ \(🔨 on a phone\)/g, ''],
-  [/ No middle button\? The R key does the same\./g, ''],
-  [/ 1 to 4 jump to a group\. Ctrl \+ scroll zooms\./g, ''],
-  [/\.? ?Hold the right (?:mouse )?button to aim(?: it)? exactly\./g, '.'], [/ \(hold the right mouse button\)/g, ''],
+  // street school, the two hands: a phone has one button for both
+  [/LEFT click is always whatever is in your hand/g, 'The big button uses whatever you chose'],
+  [/For the straw you aim\. Hold the RIGHT button, breathe out, think about dessert, and now LEFT click shoots\. Roll the mouse wheel and other things go past/g, 'Tap ⇄ and choose the straw. Breathe out, think about dessert, and now the big button shoots. Behind ⇄ you find other things too'],
+  [/\bHold R and you throw a web at a wall/g, 'Hold 🕸️ at a wall and you throw a web'], [/\bHold Q and you are a fire extinguisher/g, 'Hold it at a fire and you are a fire extinguisher'],
+  [/\bR throws a web at a wall\. Q is the fire extinguisher\. Hold the middle mouse button to change what is in your hand\./g, 'Hold 🕸️ at a wall for a web, at a fire for the extinguisher. ⇄ changes what is in your hand.'],
+  [/\b(Hold|hold) (?:the )?(?:RIGHT|right)(?: mouse)? button to aim(?: it)?(?:,| and| at it,)? (?:LEFT|left) click(?: to)?/g, (m, a) => cap(a, 'use the big button to')],
+  [/\b(Hold|hold) [RQ]\b/g, '$1 🕸️'],
+  [/ \(hold the right mouse button\)/g, ''],
   [/\(right click\)/g, '(🗑 Take back)'], [/ \(or I\)/g, ''],
   [/A and D steer and W is gas/g, 'your left thumb steers and gives gas'],
   [/\bW A S D walks, Shift runs, the mouse looks/g, 'Your left thumb walks, your right thumb looks'],
   [/, hold Shift to hang on\. Space = jump off, Shift \+ Space = jump up\./g, '. ⤒ = jump off.'],
   [/\bE or V to get out/g, 'the Talk button to get out'],
-  [/\b(Hold|hold) the RIGHT button while you do it\./g, (m, a) => cap(a, 'point the middle of the screen at it.')],
   // photos: the E of a creature is the camera
   [/\bE to snap\b/g, '📸 to snap'], [/\b(snap it) with E\b/gi, '$1 with 📸'], [/\b(Dex) \(E\)/g, '$1 (📸)'], [/When one is close, press E\b/g, 'When one is close, tap 📸'],
   // dodge and roll
@@ -136,7 +142,7 @@ const TOUCH_WORDS = [
   [/\b(Hold|hold) Space\b/g, '$1 ⤒'], [/\b(Press|press) Space\b/g, (m, a) => cap(a, 'tap ⤒')], [/\(Space\)/g, '(⤒)'],
   [/\bSpace(?= (?:to|jumps|twice|barrel|while|held|or|and|again)\b| =)/g, '⤒'],
   // one key: "press E", "hit F", "with E", "(E)", "(E on ...)", "M to change it"
-  [new RegExp('\\b(Press|press|Hit|hit|Tap|tap) ' + TOUCH_KEY + '(?![\\w\'’])', 'g'), (m, a, k) => (/^h/i.test(a) ? a : cap(a, 'tap')) + ' ' + TOUCH_NAME[k]],
+  [new RegExp('\\b(Press|press|Hit|hit|Tap|tap) ' + TOUCH_KEY + '(?![\\w\'’-])', 'g'), (m, a, k) => (/^h/i.test(a) ? a : cap(a, 'tap')) + ' ' + TOUCH_NAME[k]],
   [new RegExp('\\((?:press )?' + TOUCH_KEY + '\\)', 'g'), (m, k) => '(' + TOUCH_NAME[k] + ')'],
   [new RegExp('\\(' + TOUCH_KEY + ' (to|on|at|near|next to) ', 'g'), (m, k, b) => '(' + TOUCH_NAME[k] + ' ' + b + ' '],
   [new RegExp('\\b(with|NOW:) ' + TOUCH_KEY + '(?=[\\s,.!?)]|$)', 'g'), (m, a, k) => a + ' ' + TOUCH_NAME[k]],
@@ -178,7 +184,7 @@ function director(G, U, shell) {
     for (const m of F.monsters) if (!m.dead) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < T.near && d < (m.aggro || aggro) + 3) n++; }
     const mega = !!G.camp && G.camp.megas.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.megaNear);
     const storm = !!G.camp && G.camp.inIntro() && !G.camp.calmBefore();
-    if (n || mega || storm) { if (t - seenT > T.calm || (storm && !stormy)) S.since = t; seenT = t; }   // the hurricane is a new fight
+    if (n || mega || storm) { if (t - seenT > T.calm || (storm && !stormy)) S.since = t; seenT = t; }   // the ducks are a new fight
     stormy = storm;
     if (n >= T.busy || mega) busyT = t;
     return (S.fight = t - busyT < T.calm ? 2 : t - seenT < T.calm ? 1 : 0);
@@ -464,11 +470,13 @@ function create(G, root) {
         <button class="cft-act" data-act type="button" hidden><kbd>E</kbd><span data-acttext></span></button>
         <div class="cft-hbpick" data-hbpick hidden></div>
         <div class="cft-hotbar" data-hotbar>
-          <button type="button" class="cft-hb pick" data-pickopen title="Choose a weapon, element or power (scroll, or 1 to 4)" aria-label="Choose a weapon, element or power"><span>⇄</span></button>
-          <button type="button" class="cft-hb main" data-bonk title="Attack (left click)" aria-label="Attack"><span data-bonkicon>👊</span><em data-ammo></em></button>
-          <button type="button" class="cft-hb smart" data-smartbtn title="Web or extinguisher, whichever you point at (middle click or R, hold it)" aria-label="Web or extinguisher"><span data-smart>🕸️</span><kbd>R</kbd></button>
+          <button type="button" class="cft-hb pick" data-pickopen title="Choose a weapon, element or power" aria-label="Choose a weapon, element or power"><span>⇄</span></button>
+          <button type="button" class="cft-hb main" data-bonk title="Attack (left click)" aria-label="Attack"><span data-bonkicon>👊</span>${MOUSE('l')}<em data-ammo></em></button>
+          <button type="button" class="cft-hb far cft-mouseonly" data-farhb title="Hold the right button and left click. Scroll to change it" aria-label="What you fire while aiming"><span data-faricon>💧</span>${MOUSE('rl')}<em data-farammo></em></button>
+          <button type="button" class="cft-hb smart" data-smartbtn title="Web: hold it at a wall, let go to fly on (R)" aria-label="Web"><span data-smart>🕸️</span><kbd>R</kbd></button>
+          <button type="button" class="cft-hb smart cft-mouseonly" data-foamhb title="Fire extinguisher: hold it at a fire (Q)" aria-label="Fire extinguisher"><span data-foamicon>🧯</span><kbd>Q</kbd></button>
           <button type="button" class="cft-hb photo" data-photo title="Take a photo (P): snaps a creature for the Dex when one is close, otherwise a photo for your Album" aria-label="Take a photo"><span>📸</span><kbd>P</kbd></button>
-          <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (Q)" aria-label="Heal"><span>🍵</span><kbd>Q</kbd></button>
+          <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (T)" aria-label="Heal"><span>🍵</span><kbd>T</kbd></button>
         </div>
         <div class="cft-btns">
           <button type="button" data-dodge class="cft-touch" title="Dodge: jump aside, away from a hit" aria-label="Dodge">🤸</button>
@@ -649,7 +657,7 @@ function create(G, root) {
   // All of them go through the director (top of this file): it decides what shows, where and when.
   const words = U.words = director(G, U, shell);
   U.toast = text => words.toast(text);             // an answer or a warning: at once
-  U.tip = (text, undo) => words.tip(text, undo);   // something to learn: when it is quiet; undo() if it never got shown
+  U.tip = (text, undo) => { if (G.dreaming && G.dreaming()) { if (undo) undo(); return; } words.tip(text, undo); };   // something to learn: not in the nightmare, and when it is quiet; undo() if it never got shown
   U.feed = (e, text) => words.feed(e, text);
   U.clearBanners = () => words.clear();            // tests: start from an empty queue
   // the fever dream (G.dreaming, 2026-11-27): no achievement, level, borough, discovery or "done" banners while it runs
@@ -955,8 +963,8 @@ function create(G, root) {
   // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
   const HELP_KEYS = [
     ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space, or G', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
-    ['Fighting', [['Left click', 'use what you chose (F always bonks)'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['Q', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
-    ['Choosing and aiming', [['Scroll', 'the next thing you own'], ['1 2 3 4', 'close, distance, elements, powers; again = the next one'], ['Right mouse held', 'focus: exact aim'], ['Middle mouse or R held', 'at a wall: web, let go to fly on; at a fire: extinguisher']]],
+    ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
+    ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
     ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
   ];
@@ -984,13 +992,13 @@ function create(G, root) {
     const t = shell.classList.contains('touch'), el = document.createElement('div');
     el.className = 'cft-keycard';
     const rows = t ? [['move', 'Left thumb', 'move'], ['jump', '⤒', 'jump'], ['hit', 'Big button', 'attack'], ['talk', 'Talk button', 'talk'], ['phone', '📱', 'phone']]
-      : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'Click', 'attack'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
+      : [['move', 'W A S D', 'move'], ['jump', 'Space', 'jump'], ['hit', 'Click', 'hit'], ['aim', 'Right + click', 'aim, shoot'], ['talk', 'E', 'talk'], ['phone', 'Tab', 'phone']];
     el.innerHTML = rows.map(r => '<div data-kk="' + r[0] + '"><kbd>' + r[1] + '</kbd> ' + r[2] + '</div>').join('') + (t ? '<small>All controls: 📱 🎮</small>' : '<small><kbd>H</kbd> all controls</small>');
     ($('.cft-hud') || shell).appendChild(el);
     let left = D.TUNE.start.keysSecs, was = performance.now(), gone = false;
     const tick = k => { const r = el.querySelector('[data-kk="' + k + '"]'); if (r) r.classList.add('ok'); };
     const onKeyDown = e => { if (stack.length && e.code !== 'Tab') return; if (e.code === 'Space') tick('jump'); else if (e.code === 'KeyF') tick('hit'); else if (e.code === 'KeyE') tick('talk'); };
-    const onDown = e => { if (stack.length) return; const q = s => e.target.closest && e.target.closest(s); if (q('[data-jump]')) tick('jump'); else if (q('[data-bonk]') || (!t && e.button === 0 && G.W && G.W.isLocked())) tick('hit'); else if (q('[data-act]')) tick('talk'); };
+    const onDown = e => { if (stack.length) return; const q = s => e.target.closest && e.target.closest(s); if (q('[data-jump]')) tick('jump'); else if (q('[data-bonk]') || (!t && e.button === 0 && G.W && G.W.isLocked())) tick('hit'); else if (q('[data-act]')) tick('talk'); if (!t && e.button === 2 && G.W && G.W.isLocked()) tick('aim'); };
     document.addEventListener('keydown', onKeyDown, true); document.addEventListener('pointerdown', onDown, true);
     const iv = setInterval(() => {
       const now = performance.now(), dt = Math.min(0.5, (now - was) / 1000); was = now;
@@ -1583,30 +1591,32 @@ function create(G, root) {
     else if (e.code === 'KeyP') { if (!e.repeat && G.photo) G.photo(); }   // P = camera since 2026-12-18 (the phone: Tab or 📱)
     else if (e.code === 'KeyV') G.toggleRide();
     else if (e.code === 'KeyF') { if (!e.repeat) { G.attack(); if (G.fun) G.fun.hold(true); } }
-    else if (e.code === 'KeyQ') { if (!e.repeat && G.fun) G.fun.quaff(); }
+    else if (e.code === 'KeyT') { if (!e.repeat && G.fun) G.fun.quaff(); }   // T for tea (Q until 2026-12-26)
     else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
     else if (e.code === 'KeyN') U.mapSize();
     else if (e.code === 'KeyO') { e.preventDefault(); U.gfxPanel(); }   // graphics
-    else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 1 close, 2 distance, 3 elements, 4 powers (cft-aim.js)
+    else if (/^(Digit|Numpad)1$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.wheel(true); }   // 1 held = the wheel, like the middle mouse button
+    else if (/^(Digit|Numpad)[2-4]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 2 distance, 3 elements, 4 powers (cft-aim.js)
+    else if (e.code === 'KeyL') { e.preventDefault(); U.loadout(); }
     else if (e.code === 'KeyG') { if (!e.repeat) G.W.dodgeNow(); }
-    else if (e.code === 'KeyR') { if (!e.repeat) midDown(); }   // R = the middle mouse button (laptops)
+    else if (e.code === 'KeyR') { if (!e.repeat) handDown('web'); }
+    else if (e.code === 'KeyQ') { if (!e.repeat) handDown('foam'); }
     else if (e.code === 'KeyH') U.help();
     else if (e.code === 'KeyI') U.wardrobe();
     else if (e.code === 'KeyB') { if (!e.repeat && G.chaos) G.chaos.fart(); }
   }
   document.addEventListener('keydown', onKey);
   const SLOT_KEYS = ['hand', 'gun', 'elem', 'tool'];
-  function onKeyUp(e) { if (e.code === 'KeyF') { if (G.fun) G.fun.hold(false); } else if (e.code === 'KeyR') midUp(); }
+  function onKeyUp(e) { if (e.code === 'KeyF') { if (G.fun) G.fun.hold(false); } else if (!G.aim) return; else if (e.code === 'KeyR') G.aim.smart(false, 'web'); else if (e.code === 'KeyQ') G.aim.smart(false, 'foam'); else if (/^(Digit|Numpad)1$/.test(e.code)) G.aim.wheel(false); }
   document.addEventListener('keyup', onKeyUp);
-  const unaim = () => { if (G.aim) { G.aim.fire(false); G.aim.smart(false); G.aim.setAim(false); } };
-  // the middle button (or R), 2026-12-26: a wall = the web, a fire = the extinguisher, for as long as you hold it (cft-aim A.smart)
-  const midDown = () => { if (G.aim && G.W && G.state() === 'play' && !stack.length) G.aim.smart(true); };
-  const midUp = () => { if (G.aim) G.aim.smart(false); };
+  const unaim = () => { if (G.aim) { G.aim.fire(false); G.aim.smart(false); G.aim.setAim(false); G.aim.wheel(false, true); } };
+  // R = the web, Q = the extinguisher, for as long as you hold it (cft-aim A.smart); a phone's one 🕸️ button is both
+  const handDown = kind => { if (G.aim && G.W && G.state() === 'play' && !stack.length) G.aim.smart(true, kind); };
   window.addEventListener('blur', unaim);
   // The right mouse button, held, focuses: exact aim over the shoulder
   U.canvas.addEventListener('contextmenu', e => e.preventDefault());
-  U.canvas.addEventListener('mousedown', e => { if (G.build && G.build.on()) { e.preventDefault(); if (e.button === 2) G.build.remove(); return; } if (e.button === 2 && G.W && G.state() === 'play' && !stack.length && G.aim) { e.preventDefault(); G.aim.setAim(true); } else if (e.button === 1) { e.preventDefault(); midDown(); } });
-  const onMouseUp = e => { if (e.button === 2) { if (G.aim) { G.aim.fire(false); G.aim.setAim(false); } } else if (e.button === 1) midUp(); else if (e.button === 0) { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); } };
+  U.canvas.addEventListener('mousedown', e => { if (G.build && G.build.on()) { e.preventDefault(); if (e.button === 2) G.build.remove(); return; } if (e.button === 2 && G.W && G.state() === 'play' && !stack.length && G.aim) { e.preventDefault(); G.aim.setAim(true); } else if (e.button === 1) { e.preventDefault(); if (G.aim && G.W && G.state() === 'play' && !stack.length) G.aim.wheel(true); } });
+  const onMouseUp = e => { if (e.button === 2) { if (G.aim) { G.aim.fire(false); G.aim.setAim(false); } } else if (e.button === 1) { if (G.aim) G.aim.wheel(false); } else if (e.button === 0) { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); } };
   window.addEventListener('mouseup', onMouseUp);
   $('[data-dodge]').addEventListener('pointerdown', e => { e.preventDefault(); if (G.W && G.state() === 'play' && !stack.length) G.W.dodgeNow(); });
   $('[data-act]').addEventListener('click', () => { if (!guarded()) G.interact(); });
@@ -1614,22 +1624,24 @@ function create(G, root) {
   $('[data-photo]').addEventListener('click', e => { e.stopPropagation(); if (G.photo) G.photo(); });
   $('[data-ride]').addEventListener('click', () => G.toggleRide());
   // the big button = a left click; held it keeps firing (or charges the punch)
-  const mainB = $('[data-bonk]'), smartB = $('[data-smartbtn]'), free = () => G.aim && G.state() === 'play' && !stack.length;
+  const mainB = $('[data-bonk]'), smartB = $('[data-smartbtn]'), foamB = $('[data-foamhb]'), free = () => G.aim && G.state() === 'play' && !stack.length;
   mainB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) { G.aim.main(true); if (thumbs()) $('[data-hbpick]').hidden = true; } });   // chosen: the picker is done
   mainB.addEventListener('click', e => { if (!e.detail && free()) G.attack(); });   // from the keyboard, a screen reader
-  smartB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) midDown(); });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) { mainB.addEventListener(ev, () => { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); }); smartB.addEventListener(ev, midUp); }
+  smartB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) handDown(thumbs() ? undefined : 'web'); });
+  foamB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) handDown('foam'); });
+  $('[data-farhb]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) { mainB.addEventListener(ev, () => { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); }); for (const b of [smartB, foamB]) b.addEventListener(ev, () => { if (G.aim) G.aim.smart(false); }); }
   $('[data-pickopen]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());
   $('.cft-lvl').addEventListener('click', () => U.phone('hero'));
-  // a left click uses what you chose. The click that takes the mouse does nothing else
+  // a left click hits with what is in your hand, or fires while you aim (cft-aim.js A.main). The click that takes the mouse does nothing else
   // (toxic round 4: "Click to look around also means smash the bakery"): also when the browser gave the mouse back a moment before
   // it (the label had just asked for that click), or right after a sheet closed.
   const grabbing = () => !G.W.isLocked() || words.asked() || performance.now() - closedT < D.TUNE.words.closeGrab * 1000;
   U.canvas.addEventListener('mousedown', e => {
     if (e.button !== 0 || !G.W || G.state() !== 'play' || stack.length) return;
     if (G.build && G.build.on()) { if (!grabbing()) G.build.place(); return; }   // building: a click places the piece
-    if (G.aim && (G.aim.focus() || !grabbing())) { e.preventDefault(); G.aim.main(true); }   // what you chose with the scroll wheel (cft-aim.js)
+    if (G.aim && (G.aim.focus() || !grabbing())) { e.preventDefault(); G.aim.main(true); }
   });
   $('[data-mmwrap]').addEventListener('click', e => { if (e.target.closest('[data-mmz],[data-mms],[data-gfx]')) return; U.fullMap(); });
   $('[data-mmz]').addEventListener('click', () => toggleZoom());
@@ -2063,7 +2075,7 @@ function create(G, root) {
       '<small>Chain chaos without stopping (bonks, smashes, stunts, piñatas, launches, photos) and watch the meter at the top climb D → SSS. Stop for a few seconds and it cashes in. Getting pooped on by a seagull costs aura. Such is life.</small></div>' +
       '<div class="cft-sec"><h4>📸 The Dex · ' + v.dexGot + ' / ' + v.dexAll + '</h4><p class="muted small">Snap creatures with E when one is close. Your photos and what is left: the 📸 Dex app.</p><button type="button" class="cft-btn sm" data-app="dex">Open the Dex</button></div>' +
       '<div class="cft-sec"><h4>🎯 Distance weapons</h4>' + (v.ranged.length ? '<div class="cft-chips">' + v.ranged.map(k => '<button type="button" class="cft-chipb ' + ((G.aim ? G.aim.gun() : s.equip.weapon) === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + ' ' + D.pathIcon(D.pathOf(D.ITEMS[k].weapon), true) + '</button>').join('') + '</div>' : '') +
-      '<p class="muted small">' + (v.ranged.length ? 'Tap one to use it, or scroll to it. Left click fires, hold to keep firing. Hold the right button to aim exactly.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
+      '<p class="muted small">' + (v.ranged.length ? 'Tap one to use it, or scroll to it. Hold the right button to aim, left click fires. Settings (L): which ones you carry.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
       ' Figments throw things too: dodge right through it and it flies back at them. 🔁</p></div>' +
       '<div class="cft-sec"><h4>🛩️ Flying</h4><p class="muted small">' + fly + '</p></div>' +
       '<div class="cft-sec"><h4>Chaos so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
@@ -2185,11 +2197,23 @@ function create(G, root) {
     const s = save();
     return '<div class="cft-sec">' + (s.log.length ? s.log.map(l => '<div class="cft-li"><span>' + esc(l.e) + '</span><div><b>' + esc(l.t) + '</b><small>Day ' + l.d + ' · ' + String(l.h).padStart(2, '0') + ':00</small></div></div>').join('') : '<p class="muted">Your story starts now.</p>') + '</div>';
   };
+  // what the scroll wheel shows (the user, 2026-12-26: "in settings you can select which distance weapons you want to equip, that way we
+  // can control distance weapon overwhelm. same goes for powers"): one tap = carried or left at home (cft-aim A.carry)
+  function loadout() {
+    if (!G.aim || !G.aim.everything) return '';
+    const t = shell.classList.contains('touch');
+    const row = (sec, name, none) => { const l = G.aim.everything(sec), n = l.filter(x => !x.off).length;
+      return '<div class="cft-load"><div class="cft-row"><span>' + name + ' <b>' + n + ' of ' + l.length + '</b></span>' + (l.length > 1 ? '<span class="cft-chips"><button type="button" class="cft-chipb" data-act="carryall" data-id="' + sec + ':1">All</button><button type="button" class="cft-chipb" data-act="carryall" data-id="' + sec + ':0">None</button></span>' : '') + '</div>' +
+        (l.length ? '<div class="cft-chips">' + l.map(x => '<button type="button" class="cft-chipb ' + (x.off ? '' : 'on') + '" aria-pressed="' + !x.off + '" data-act="carry" data-id="' + esc(x.id) + '">' + x.e + ' ' + esc(x.n) + (x.path ? ' ' + D.pathIcon(x.path, true) : '') + '</button>').join('') + '</div>' : '<p class="muted small">' + none + '</p>') + '</div>'; };
+    return '<div class="cft-sec" data-loadout><h4>🎒 ' + (t ? 'What ⇄ shows' : 'What the scroll wheel shows (L)') + '</h4><p class="muted small">Purple comes along, the rest stays at home. ' + (t ? '' : 'Your close weapon is on the wheel: hold the middle mouse button or 1.') + '</p>' +
+      row('gun', '🎯 Distance weapons', 'None yet: they lie around town (🎯 on the map), and toy, gift and hardware shops sell them.') + row('elem', '🔮 Elements', '') + row('tool', '🌀 Powers', 'None yet: beat a MEGA figment and it drops one.') + '</div>';
+  }
+  U.loadout = () => { U.phone('settings'); requestAnimationFrame(() => { const el = shell.querySelector('[data-loadout]'); if (el) el.scrollIntoView({ block: 'start' }); }); };
   VIEWS.settings = function () {
     const s = save(), st = s.settings;
     return '<div class="cft-sec"><h4>You</h4><div class="cft-row"><span>Name: <b>' + esc(s.name) + '</b></span><button type="button" class="cft-btn sm" data-act="rename">Change</button></div>' +
       '<div class="cft-row"><span>Skin, hair, style, glasses...</span><button type="button" class="cft-btn sm primary" data-act="look">🪞 Change your look</button></div>' +
-      (s.pref ? '<div class="cft-row"><span>Looking for: <b>' + (s.pref === 'bf' ? 'a boyfriend' : 'a girlfriend') + '</b></span><button type="button" class="cft-btn sm" data-act="pref">Switch</button></div>' : '') + '</div>' +
+      (s.pref ? '<div class="cft-row"><span>Looking for: <b>' + (s.pref === 'bf' ? 'a boyfriend' : 'a girlfriend') + '</b></span><button type="button" class="cft-btn sm" data-act="pref">Switch</button></div>' : '') + '</div>' + loadout() +
       '<div class="cft-sec"><h4>Game</h4><label class="cft-check"><input type="checkbox" data-set="sound" ' + (st.sound ? 'checked' : '') + '> Sound effects</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
@@ -2255,7 +2279,7 @@ function create(G, root) {
       case 'lifeloud': U.toast(G.life.toggleLoud() ? '🔊 The Static is back. You know the way out now.' : '🌅 Quiet again.'); U.refreshPhone(); break;
       case 'title': G.rpg.setTitle(id || null); U.refreshPhone(); break;
       case 'claim': await G.rpg.claim(); U.refreshPhone(); break;
-      case 'weapon': if (G.aim && G.aim.isShooter(D.ITEMS[id] && D.ITEMS[id].weapon)) { G.aim.pickGun(id); if (G.aim.slot() !== 'gun') G.aim.select('gun'); } else if (s.equip.weapon === id) delete s.equip.weapon; else { s.equip.weapon = id; if (G.rpg) G.rpg.unequip('weapon'); } U.refreshPhone(); G.dirty(); break;
+      case 'weapon': if (G.aim && G.aim.isShooter(D.ITEMS[id] && D.ITEMS[id].weapon)) { G.aim.pickGun(id); G.aim.select('gun', true); } else if (s.equip.weapon === id) delete s.equip.weapon; else { s.equip.weapon = id; if (G.rpg) G.rpg.unequip('weapon'); } U.refreshPhone(); G.dirty(); break;
       case 'swap': await swapStickers(); U.refreshPhone(); break;
       case 'rename': { const n = await U.ask('Your name', s.name); if (n && n.trim()) { s.name = n.trim().slice(0, 20); G.dirty(); } U.refreshPhone(); break; }
       case 'look': phoneOv.close(); U.lookEditor(); break;
@@ -2264,6 +2288,8 @@ function create(G, root) {
       case 'gfxmore': if (phoneOv) phoneOv.close(); U.gfxPanel(); break;
       case 'wet': s.settings.wet = id; G.dirty(); U.refreshPhone(); break;
       case 'uisize': s.settings.uiSize = id; U.fit(); sizeMinimap(); G.dirty(); U.refreshPhone(); break;
+      case 'carry': G.aim.carry(id, b.getAttribute('aria-pressed') !== 'true'); U.refreshPhone(); break;
+      case 'carryall': { const [sec, on] = id.split(':'); for (const x of G.aim.everything(sec)) G.aim.carry(x.id, on === '1'); U.refreshPhone(); break; }
       case 'hype': s.settings.hype = id; G.dirty(); U.refreshPhone(); break;
       case 'reset': if (await U.confirm('Start a brand-new life? Your money, missions, home and everything else will be gone for good.', 'Yes, start over')) G.reset(); break;
       case 'help': phoneOv.close(); U.help(); break;

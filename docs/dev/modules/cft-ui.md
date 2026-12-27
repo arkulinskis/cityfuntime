@@ -177,7 +177,7 @@ Save fields the UI reads/writes: `s.settings.*` (above), `s.settings.follow.*`, 
 1. `overlay(html, cls, o)` appends a `.cft-ov` div to `[data-layer]`, pushes an entry and releases pointer lock (`G.W.unlock()`).
 2. Each modal adds its own `keydown` listener on `document` in **capture** phase and returns early unless `stack[stack.length-1]` is its own entry, so only the top overlay reacts.
 3. The global `onKey` (bubble phase, ~790) ignores keys while the game state is not `'play'` or focus is in an input. With an overlay open it only handles `Escape` (closes the top overlay), `P`/`Tab` (closes the phone) and `I` (closes the wardrobe); it never closes `cft-dlg-wrap`, `cft-fade` or `cft-cine-wrap` (those handle their own keys). With no overlay: `E`/`Enter` interact, `P`/`Tab`/`Esc` phone, `V` ride, `F` attack, `G` block (keyup releases), `Q` quaff, `M` minimap zoom, `N` map size, `1`-`5` slot select (`G.aim.select`, or `G.camp.power` without cft-aim), `H` help, `I` wardrobe, `B` toot (`G.chaos.fart`).
-4. Mouse: right button down on the canvas = `G.aim.setAim(true)`; left button = `G.aim.fire(true)` while the sight is up, else `G.attack()` when the pointer is locked. Releasing pointer lock while playing with no overlay opens the phone (pause menu).
+4. Mouse: right button down on the canvas = `G.aim.setAim(true)`; left button = your close weapon, or the distance thing while the right button is held (`G.aim.main`); middle button held = the weapon wheel; scroll = the next distance thing. Releasing pointer lock while playing with no overlay opens the phone (pause menu).
 
 ### `U.dialog(o)` end to end
 `o = {who, lines: [string], ask?: {q, opts: [{t, need?: {stat: n}, reply, good}]}, name?, e?, onLine?(i), onClose?()}`.

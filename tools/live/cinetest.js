@@ -46,6 +46,7 @@ window.__cineOut = []; window.__cineDone = false;
         (st.say || []).concat(...(st.opts || []).map(o => o.reply || [])).forEach(l => { if (l !== '{diary}') each(l.replace(/^\?\w+=\w+\|/, ''), '', 'scene', st.who); });
       });
     }
+    for (const l of D.CAMPAIGN.WAKE) { lines++; if (!Cn.clip('max', l, '')) missing.push('wake: ' + l.slice(0, 40)); }
     ok(missing.length === 0, 'every one of ' + lines + ' mission lines has a voice clip' + (missing.length ? ' (missing: ' + missing.slice(0, 3).join(' | ') + ')' : ''));
     ok(D.CHAPTERS.every(ch => Cn.clip('narrator', C.chapterRaw(ch), '')), 'the narrator reads all ' + D.CHAPTERS.length + ' chapter cards');
     const samLine = D.MISSIONS.find(m => m.giver === 'sam').intro[0];

@@ -11,7 +11,7 @@
      glowing round flies there; the building and (power - 1) of its nearest neighbours burst into big chunks whose broken
      sides show the city's weird inside (a swirling dream texture). Nothing else is hurt. Power = MEGA figments (kaijus)
      beaten, up to T.maxPower; one round, then T.recharge seconds. Each kaiju drops a 🏠 crate where it fell (a beam on
-     the map); walking into it is the power-up. The opening's hurricane lends you the gun at power T.introPower.
+     the map); walking into it is the power-up.
    - A KNOCKED-DOWN BUILDING (since 2026-12-24 in cft-wreck.js, G.wreck): no collisions, no roof, no web, its shop still works (the
      place and its sign stay). The chunks tumble and settle, then from T.restSecs float back one by one and click into
      place; at T.rebuild seconds the real building is back. A reload or a new game brings every building back.
@@ -37,9 +37,8 @@ function attach(G, api) {
   const shots = [], crates = [], flying = [];
   let held = null;
   function st() { const s = save(); if (!s.house || typeof s.house !== 'object') s.house = { kaiju: 0 }; if (typeof s.house.kaiju !== 'number') s.house.kaiju = 0; return s.house; }
-  const intro = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());
-  const has = () => intro() || st().kaiju > 0;
-  const power = () => Math.min(T.maxPower, intro() ? Math.max(T.introPower, st().kaiju) : st().kaiju);
+  const has = () => st().kaiju > 0;
+  const power = () => Math.min(T.maxPower, st().kaiju);
   const lvlMul = () => D.calc.dmgMul(G.level());
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
@@ -79,7 +78,7 @@ function attach(G, api) {
     m.position.set(p.x, y0, p.z); W.scene.add(m);
     const d = Math.hypot(t.x - p.x, t.y - y0, t.z - p.z);
     shots.push({ m, from: new THREE.Vector3(p.x, y0, p.z), to: new THREE.Vector3(t.x, t.y, t.z), t: 0, dur: Math.max(0.12, d / T.speed), b: t.b, n: power() });
-    cd = intro() ? T.introRecharge : T.recharge; readySaid = false;
+    cd = T.recharge; readySaid = false;
     W.shootPose('cannon', 1); W.shake(0.15);
     if (G.sfx && G.sfx.swing) G.sfx.swing();
     return true;
@@ -201,10 +200,8 @@ function attach(G, api) {
     had = now;
     if (now) {
       A.addTool('house', '🏠 House gun'); A.addTool('tk', '🌀 Telekinesis');
-      if (intro()) U.feed('🏠', 'As long as the storm lasts: the HOUSE GUN and TELEKINESIS (key 4)');
     } else {
       A.dropTool('house'); A.dropTool('tk'); held = null;
-      U.tip('🏠 The house gun and telekinesis fade with the dream. Beat a MEGA figment (a kaiju) to get them for good.');
     }
   }
 
@@ -234,7 +231,7 @@ function attach(G, api) {
       W.burst(c.x, W.standAt(c.x, c.z) + 1.2, c.z, '🏠', 8, { spread: 2, up: 4, size: 0.6 });
       if (G.sfx && G.sfx.level) G.sfx.level();
       if (h.kaiju === 1) {
-        U.banner('🏠 THE HOUSE GUN!', 'Scroll to it (or press 4) and left click a building: it bursts into chunks and puts itself back in a minute. Telekinesis 🌀 comes with it: hold left click to lift a chunk or a figment, let go to throw.', 'done');
+        U.banner('🏠 THE HOUSE GUN!', 'Scroll to it (or press 4), hold the right button to aim and left click a building: it bursts into chunks and puts itself back in a minute. Telekinesis 🌀 comes with it: aim and hold left click to lift a chunk or a figment, let go to throw.', 'done');
         A.addTool('house', '🏠 House gun', true); A.addTool('tk', '🌀 Telekinesis');
       } else {
         U.banner('🏠 House gun power ' + Math.min(T.maxPower, h.kaiju) + '!', 'Every round now knocks down ' + Math.min(T.maxPower, h.kaiju) + ' buildings.' + (h.kaiju > T.maxPower ? ' (That\'s its top power.)' : ''), 'done');
