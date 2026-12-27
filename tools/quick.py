@@ -87,7 +87,7 @@ def quick(game):
     t0, names, bad = time.time(), changed(), []
     js = [n for n in names if n.endswith((".js", ".mjs"))]
     with cf.ThreadPoolExecutor(8) as ex:
-        for n, (code, text) in zip(js, ex.map(lambda n: run(["node", "--check", n]), js)):
+        for n, (code, text) in zip(js, ex.map(lambda n: run(["node", "--check", n] if "/live/landing/" not in str(n).replace("\\", "/") else ["node", "-e", "new (async()=>{}).constructor(require('fs').readFileSync(process.argv[1],'utf8'))", n]), js)):
             if code:
                 bad.append("syntax %s: %s" % (n, text[:300]))
     for n in names:

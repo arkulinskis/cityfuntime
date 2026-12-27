@@ -1037,6 +1037,7 @@ function create(G, root) {
           </form>
         </div></div>`, 'cft-start-wrap');
       const f = ov.el.querySelector('form'), msg = ov.el.querySelector('[data-msg]');
+      try { const q0 = sessionStorage.getItem('cityfuntime.addr'); if (q0) { f.elements.q.value = q0; msg.textContent = 'Your address is in. Say who you are, then Move in.'; sessionStorage.removeItem('cityfuntime.addr'); } } catch (e) { /* blocked */ }   // typed on the landing page (cft-land.js)
       const draw = () => {   // the picture of you: what you get when you move in
         const box = ov.el.querySelector('[data-me]'), t = look.model && ov.el.querySelector('[data-castpick] [data-model="' + look.model + '"] i');
         look.glasses = f.elements.glasses.checked; look.beard = f.elements.beard.checked;

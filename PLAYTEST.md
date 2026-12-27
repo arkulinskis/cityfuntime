@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 60. (pages) "redesign the landing page... 3d snapshots of the new game... a transparent background character running around the page, fighting monsters" → new `Pages/Landing` + `cft-land.js`; pictures and clips filmed in the game with `tools/live/landing_shots.py`
 - [x] 59. (your look) "the cape clips through the shirt and gives a weird overlaying effect" → cft-cape.js `fitBack` / `onBack`: the folded cape measures the body once and hangs just outside it, carried by the chest, spine and hips.
 - [x] 58. (movement) "once i reach the top there is no finishing climbing animation, the character just shoots forward... smooth and fast is the goal" → cft-world.js `startVault` / `vaultTick` / `vaultPose` (0.3 s; climbing, jumping onto a box, the web under a roof); `D.TUNE.climb.vault`, `vaultM`.
 - [x] 57. (HUD/buttons) "fire extinguisher needs to be refilled with found fire extinguisher coin like before" → cft-camp.js sprayTick: no more self-refill, only a 🧯 coin; how much is left shows on the Q button, red under 25%.

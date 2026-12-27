@@ -58,7 +58,7 @@ internal structure, state, flow, tunables, how to test, how to modify, review ch
 - `.claude/skills/cityfuntime/SKILL.md` — the AI working guide and history of every update (some older numbers are out
   of date; these pages follow the code).
 - [../colour-blocks.md](../colour-blocks.md), [../open-air-report.md](../open-air-report.md) — feature design notes.
-- `graphify-out/` — code graph (`graphify query/explain/path`, `GRAPH_REPORT.md`, `graph.html`); local only, not in git.
+- `graphify-out/` — code graph (`graphify query/explain/path`, `GRAPH_REPORT.md`); local only, not in git.
 
 ## Keeping these docs true
 

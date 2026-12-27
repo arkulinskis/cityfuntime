@@ -1,4 +1,5 @@
 from anvil import *
+from anvil.js import window
 
 from ._anvil_designer import LandingTemplate
 from ... import state
@@ -10,9 +11,9 @@ YT_HOWTO = "8cTw6fFWHSY"
 
 
 class Landing(LandingTemplate):
-    """#landing (Persuade; "About" for members): the title-screen hero (a whole street in inline SVG with a runner and
-    mission pop-ups), the Watch section, how it works, everything in the game, the cast, questions. Static copy lives in
-    the template; only the signed-in variation of the buttons is set here. Guests can play right away (#play)."""
+    """#landing (Persuade; "About" for members): a page that is a level of the game. Pictures and clips from the engine,
+    and a hero who runs over them and bonks monsters (theme/assets/cft-land.js, mounted while the page shows). Static copy
+    lives in the template; only the signed-in buttons are set here. The address box hands its text to the start screen."""
 
     def __init__(self, args=(), **properties):
         super().__init__(**properties)
@@ -21,6 +22,14 @@ class Landing(LandingTemplate):
         self.member_cta.visible = bool(me)
         self.dom_nodes["yt_cover"].addEventListener("click", self._play)
         self.dom_nodes["yt_cover_howto"].addEventListener("click", self._play_howto)
+
+    @handle("", "show")
+    def form_show(self, **event_args):
+        window.CFTLand.mount(self.dom_nodes["land"])
+
+    @handle("", "hide")
+    def form_hide(self, **event_args):
+        window.CFTLand.unmount()
 
     def _play(self, event):
         """Swap the video's cover for YouTube's player (privacy-enhanced); nothing loads from YouTube before this click."""
