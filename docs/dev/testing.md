@@ -12,6 +12,9 @@ run `python tools/check.py` before every push. Related pages: [anvil-client.md](
 | Expired session | `python -I tools/session_test.py` | Docker Desktop, Chrome | ~3 min | `SESSION TEST PASSED` |
 | The 3D game | `python -I tools/live/game_test.py [--flag] [OUTDIR]` | Chrome, internet (real map tiles) | 1-3 min per flag, much longer for the full run | `GAME TEST PASSED (<n> checks)` |
 
+**Which one when:** a branch gets `python tools/quick.py` (about a minute: syntax, content, hashes, the game started once). A release
+(merge to master) gets `python tools/quick.py --release` (check.py and all suites, four at a time, failures run twice).
+
 ## 1. Prerequisites
 
 - **Python 3.11+** (this PC: 3.11.9) with **PyYAML** for `tools/check.py`, `tools/assets.py` and the server tests. Run those
