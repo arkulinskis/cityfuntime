@@ -102,6 +102,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 13 | cft-camp.js | `CFTCamp` | campaign: intro, crazy list, cap, ammo, powers, MEGA | [cft-camp](modules/cft-camp.md) |
 | 14 | cft-wild.js | `CFTWild` | stamina, climbing, updrafts, dodge | [cft-wild](modules/cft-wild.md) |
 | 14a | cft-roofs.js | `CFTRoofs` | ten weird rooftops: placed by building id, E actions, platforms (since 2026-12-28) | |
+| 14b | cft-npcvo.js, cft-voices.js | `CFT_NPCVO`, `CFTVoices` | speech bubbles out loud: clip list + player with a pitch and a quirk per person (since 2026-12-28) | |
 | 14b | cft-moves.js | `CFTMoves` | figment attack patterns, shapes on the ground (since 2026-12-24) | [cft-moves](modules/cft-moves.md) |
 | 14c | cft-wacky.js | `CFTWacky` | ten wacky street events (since 2026-12-24) | [cft-wacky](modules/cft-wacky.md) |
 | 14d | cft-foes.js | `CFTFoes` | which figments you meet at your level, introductions, crews, colours and sizes (since 2026-12-25; loaded before cft-wacky) | [cft-foes](modules/cft-foes.md) |

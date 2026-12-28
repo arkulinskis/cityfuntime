@@ -540,7 +540,7 @@ function attach(G, api) {
       }
     }
     for (const m of k.marks) m.userData.to = Math.min(m.userData.max, m.userData.to + T.crackGrow);
-    if (why === 'you' || why === 'car') { W.pop(at.x, y + 1.3, at.z, TX.CRACK[Math.min(2, stage)], '#ff9be0', 0.9); W.shake(0.12); if (G.sfx && G.sfx.bonk) G.sfx.bonk(); }
+    if (why === 'you' || why === 'car') { W.pop(at.x, y + 1.3, at.z, TX.CRACK[Math.min(2, stage)], '#ff9be0', 0.9); if (!at.ny) { W.shake(0.12); if (G.sfx && G.sfx.bonk) G.sfx.bonk(); } }   // ny: you landed on its roof, that is no blow
     return 'crack';
   };
   function healCrack(b) { const k = cracks.get(b.id); if (!k) return; for (const m of k.marks) W.scene.remove(m); cracks.delete(b.id); }

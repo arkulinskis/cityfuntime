@@ -251,7 +251,7 @@ function attach(G, api) {
       o = o || {};
       if (!alive) return;
       switch (ev) {
-        case 'kill': { const m = o.m || {}, big = m.champ || m.guard || (m.def && (m.def.boss || m.def.rare)) || m.outpost; C.add(big ? 'bigKill' : 'kill'); C.aura(big ? CH.AURA.bigKill : CH.AURA.kill, !big); hitstop(big ? T.hitstop.big : T.hitstop.kill); break; }
+        case 'kill': { const m = o.m || {}, big = m.champ || m.guard || (m.def && (m.def.boss || m.def.rare)) || m.outpost; C.add(big ? 'bigKill' : 'kill'); C.aura(big ? CH.AURA.bigKill : CH.AURA.kill, !big); if (!m.unheard) hitstop(big ? T.hitstop.big : T.hitstop.kill); break; }
         case 'parry': C.add('parry'); C.aura(CH.AURA.parry); hitstop(T.hitstop.parry); break;
         case 'dodge': C.add(o.lucky ? 'luck' : 'dodge'); break;
         case 'block': C.add('block'); break;

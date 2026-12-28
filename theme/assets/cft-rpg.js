@@ -422,8 +422,7 @@ function attach(G, api) {
     const p = W.player.pos;
     lightBeam(0xffd54a);
     W.burst(p.x, p.y + 1, p.z, '✨', 14, { spread: 2.5, up: 7, grav: 2, life: 1.4 });
-    W.shake(0.25);
-    mark();
+    mark();   // (no shake: nothing hit you)
   }
 
   // ------------------------------------------------------------------ discovery: new streets, blocks and boroughs

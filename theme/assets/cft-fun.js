@@ -446,8 +446,10 @@ function attach(G, api) {
   function smashProp(e, dmg, f, byCar) {
     const r = W.hitProp(e, dmg, f);
     if (!r) return null;
-    G.sfx.bonk(); W.shake(r === 'hit' ? 0.12 : r === 'wreck' ? 0.55 : 0.3);
-    if (r === 'hit') { W.pop(e.x, W.groundAt(e.x, e.z) + 2, e.z, pick(['CLANG!', 'THUNK!', 'DENT!', 'BONG!']), '#ffffff', 0.7); return r; }
+    // only what YOU hit jolts the view and goes bonk (2026-12-28, the user: "an occasional earthquake style jiggle ... just walking
+    // through the city ... like the hit on an enemy sound"): a fire three streets away used to do both, every time it singed a bench
+    if (!by) { G.sfx.bonk(); W.shake(r === 'hit' ? 0.12 : r === 'wreck' ? 0.55 : 0.3); }
+    if (r === 'hit') { if (!by) W.pop(e.x, W.groundAt(e.x, e.z) + 2, e.z, pick(['CLANG!', 'THUNK!', 'DENT!', 'BONG!']), '#ffffff', 0.7); return r; }
     if (!F.mine()) { G.dirty(); return r; }   // a fire or a storm broke it: no words, coins or counters
     const y = W.groundAt(e.x, e.z);
     api.bump('smash'); if (byCar) api.bump('carsmash');
@@ -598,6 +600,8 @@ function attach(G, api) {
       w = Object.assign({}, w, { dmg: w.dmg * F.toughOf() }); m.tonk = (m.tonk || 0) + 1;
       if (m.tonk >= 3 && !fun().guardTip) { fun().guardTip = 1; U.tip('🧱 It is on its guard: your hits hardly count. Let it attack, step out of the way (A or D + Space) and it is wide open.', () => { delete fun().guardTip; }); }
     }
+    const heard = (!by && !w.auto) || Math.hypot(m.x - P().x, m.z - P().z) < D.TUNE.combat.heard;   // a fire, a pet or a gadget far away: no bonk in your ear, no freeze
+    m.unheard = !heard;
     const melee = meleeNow, sw = melee && W.swingInfo ? W.swingInfo() : null, fin = !!(sw && sw.fin);
     const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
     if (F.mine()) for (const o of F.monsters) if (o === m || (!o.guard && (o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
@@ -621,7 +625,7 @@ function attach(G, api) {
       W.pop(m.x, yy + 0.6, m.z, word, killed ? '#ff5c8a' : guarded ? '#cfc9de' : '#ffc21f');
       W.pop(m.x + 0.7, yy + 1.35, m.z, String(Math.max(1, Math.round(dmg * 10))), crit || open ? '#ffc21f' : guarded ? '#cfc9de' : '#ffffff', open ? 0.95 : guarded ? 0.55 : 0.7);  // damage numbers (x10)
       if (w.puff) W.burst(m.x, yy, m.z, w.puff, 5, { spread: 2.5, up: 2.5, size: 0.4 });
-      G.sfx.bonk();
+      if (heard) G.sfx.bonk();
       if (melee && !killed) G.rt.hitstop = Math.max(G.rt.hitstop || 0, fin ? 0.1 : crit ? 0.08 : 0.045 * (sw ? sw.heavy : 1));   // a beat of hit-stop on every bonk (kills get theirs from cft-chaos)
     });
     if (fin && F.mine() && G.rpg) G.rpg.onFinisher(m);   // talents: Piñata Punch, Swoon Punch

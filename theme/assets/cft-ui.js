@@ -1702,7 +1702,11 @@ function create(G, root) {
   let appT = 0;
   function appReady(id) { const s = save(), w = APP_WHEN[id], L = G.level(); if (!w || L >= 10) return true; try { return !!w[0](s, k => s.counters[k] || 0, L); } catch (e) { console.error('[cft] app ' + id, e); return true; } }
   function apps() { const s = save(); if (!s.apps) { s.apps = {}; for (const a of APPS) if (!DAY1.has(a[0]) && appReady(a[0])) s.apps[a[0]] = 2; } return s.apps; }
-  const appShown = id => DAY1.has(id) || !APP_WHEN[id] || !!save().settings.allApps || !!apps()[id];
+  // a goal that is done in an app brings that app with it, whatever your level or money (2026-12-28, the user: "i can't find
+  // Homes in my phone menu, so i can't complete one of the missions"): no waiting for its turn either
+  const OWN_APP = { apt: 'homes', bizid: 'business', biz: 'business', managers: 'business', upgrades: 'business', turf: 'turf', friends: 'people', stickers: 'album', sets: 'album' };
+  function goalApp(id) { for (const m of G.activeMissions()) { const st = G.curStep(m); if (st && (st.do === 'own' ? OWN_APP[st.what] : st.do === 'tag' ? 'turf' : null) === id) return true; } return false; }
+  const appShown = id => DAY1.has(id) || !APP_WHEN[id] || !!save().settings.allApps || !!apps()[id] || goalApp(id);
   U.appShown = appShown;
   // every app keeps its place (toxic round 4): the order in which they turned up, in save.appSpots; a new one goes to the end
   function appList() {
@@ -1714,11 +1718,12 @@ function create(G, root) {
     const t = performance.now() / 1000;
     if (t - appT < 1 || G.state() !== 'play' || G.dreaming()) return;
     appT = t; const got = apps();
-    const s = save(); if (s.appAt != null && s.playMs - s.appAt < D.TUNE.words.appGap * 1000) return;   // minutes you played, also over a reload
-    const id = Object.keys(APP_WHEN).find(k => !got[k] && appReady(k)); if (!id) return;
+    const s = save(), need = Object.keys(APP_WHEN).find(k => !got[k] && goalApp(k));   // your goal needs it: now
+    if (!need && s.appAt != null && s.playMs - s.appAt < D.TUNE.words.appGap * 1000) return;   // minutes you played, also over a reload
+    const id = need || Object.keys(APP_WHEN).find(k => !got[k] && appReady(k)); if (!id) return;
     const a = APPS.find(x => x[0] === id);
     s.appAt = s.playMs; got[id] = 1; appList(); G.dirty();
-    U.tip('📱 New on your phone (Tab): ' + a[1] + ' ' + a[2] + '. ' + APP_WHEN[id][1] + '.');
+    U.tip('📱 New on your phone (Tab): ' + a[1] + ' ' + a[2] + '. ' + (need ? 'Your goal needs it' : APP_WHEN[id][1]) + '.');
   }
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
@@ -2231,6 +2236,7 @@ function create(G, root) {
       '<div class="cft-sec"><h4>Game</h4><label class="cft-check"><input type="checkbox" data-set="sound" ' + (st.sound ? 'checked' : '') + '> Sound effects</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
+      '<label class="cft-check"><input type="checkbox" data-set="street" ' + (st.street !== false ? 'checked' : '') + '> People talk out loud</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="announcer" ' + (st.announcer !== false ? 'checked' : '') + '> Announcer (cheers out loud when you do something great)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="cine" ' + (st.cine !== false ? 'checked' : '') + '> Cinematic mission scenes</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +

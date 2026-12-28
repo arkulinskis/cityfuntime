@@ -2264,6 +2264,7 @@ D.TUNE = {
     recover: 0.75,                // seconds after a strike when your hits are OPENINGS
     // dodge first (2026-12-26, the user: "make monster defence high before so they are harder to kill, then if i dodged successfully
     // they become vulnerable"): a figment on its guard takes `tough` of a hit (eases in from toughLow at level 1 to toughLvl), an open one x `open`
+    heard: 14,                    // metres: hits by fires, pets and gadgets further away make no sound and don't stop the action
     tough: 0.45, toughLow: 0.8, toughLvl: 5,
     open: 2, openSecs: 3.5, openPerfect: 5, openPack: 6,   // x damage and seconds after a dodge / a perfect dodge (that one opens every figment within openPack metres)
     openCalm: 1,                  // seconds a figment you just opened starts nothing new
@@ -2592,6 +2593,9 @@ D.WRECK = {
 };
 // building (cft-build.js, 2026-12-24)
 // Weird rooftops (cft-roofs.js, 2026-12-28): how often, on which roofs, how far away you see them, what they pay and how high they throw you
+// people talking out loud (cft-voices.js): how far you hear them (m), how many at once, loudness, seconds after which a slow
+// clip is dropped, clips kept in memory
+D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };
 D.TUNE.roofs = {
   chance: 0.22, area: 80, minH: 3.5, maxH: 60,       // the share of big enough flat roofs with something on it; square metres; metres high
   far: 130, most: 14, move: 60, map: 160,            // metres you see it from, most at once, metres it moves within, metres it is on the map

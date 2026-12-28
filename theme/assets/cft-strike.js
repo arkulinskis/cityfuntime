@@ -471,6 +471,19 @@ function create(env) {
     return true;
   };
 
+  // the fire extinguisher (2026-12-28): the right fist carries the cylinder by its handle at the hip and squeezes the lever,
+  // the left points the nozzle where the foam goes; a planted, leaning stance that shakes with the pressure.
+  // k = how far it is out (0..1), p = pressure (0..1, the squeeze), el = up or down
+  S.sprayPose = function (u, k, p, el, t) {
+    if (k < 0.02) return false;
+    const B = u.body, j = p * (Math.sin(t * 71) * 0.6 + Math.sin(t * 113) * 0.4), sweep = Math.sin(t * 3.1) * 0.05 * p, cy = Math.cos(el), sy = Math.sin(el);
+    B.rotation.y += (0.3 + sweep - B.rotation.y) * k; B.rotation.x += (-0.1 + 0.07 * p + el * 0.12 + j * 0.012 - B.rotation.x) * k;   // it pushes you back
+    u.head.rotation.y += (-0.24 - u.head.rotation.y) * k; u.head.rotation.x += (el * 0.55 + 0.04 - u.head.rotation.x) * k;
+    toBody(u, tw, 0.27 + j * 0.006, 0.97 + p * 0.02 + j * 0.01, -0.13); armTo(u, 1, tw, 0.3, k);
+    toBody(u, tw, -0.05 + sweep * 1.6 + j * 0.008, 1.2 + sy * 0.4 + j * 0.012, -cy * 0.44 + p * 0.04); armTo(u, -1, tw, 0.25, k);
+    return true;
+  };
+
   // ------------------------------------------------------------------ the ribbon
   const TN = 18, SUB = 5, TV = (TN - 1) * SUB + 1;
   const trail = { n: 0, p: new Float32Array(TN * 6), t: new Float32Array(TN), dead: 1 };

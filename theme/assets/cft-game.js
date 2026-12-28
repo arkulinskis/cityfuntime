@@ -2823,11 +2823,11 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     ped.chatted = rt.t; rt.chatCooldown = 1;
     bump('chats');
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
-    let line = pick(D.CHATTER).replace('{place}', near ? near.name : 'the café on the corner');
+    const said = pick(D.CHATTER); let line = said.replace('{place}', near ? near.name : 'the café on the corner'); const filled = line;
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }
     if (G.life && Math.random() < 0.6) line = (G.life.street() || line).replace('{name}', save.name);   // how they see you these days
     W.holdPed(ped, 3, Math.random() < 0.5 ? 'wave' : null);
-    W.say(ped.obj, line, 3.2, true);
+    W.say(ped.obj, line, 3.2, true, line === filled ? said : null);
     addStat('charm', 0.05, true);
     const r = Math.random();
     if (r < 0.2) addMoney(Math.ceil(rnd(1, 3)), 'tip');
@@ -3141,6 +3141,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
+    if (G.voices) G.voices.tick();
     if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
     if (G.foes) G.foes.tick(dt);
@@ -3290,6 +3291,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
+    if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)
     if (window.CFTRoofs && G.fun) G.roofs = window.CFTRoofs.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // weird rooftops (cft-roofs.js, 2026-12-28)
     if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
     if (window.CFTFoes && D.FOES && G.fun) G.foes = window.CFTFoes.attach(G, { bump, bumpTo: (k, n) => { if (n > (save.counters[k] || 0)) bump(k, n - (save.counters[k] || 0)); } });   // which figments you meet, their sizes and colours (cft-foes.js, 2026-12-25)
@@ -3375,7 +3377,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story') G[n] = null;
       }

@@ -57,6 +57,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Dust, fog | `cft-air.js` | `CFTAir` | --gfxset |
 | Leaves, butterflies, fireflies, bird flocks | `cft-drift.js` | `CFTDrift` (`W.drift`) | --gfxset, --livingshots (pictures) |
 | Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
+| People talking out loud | `cft-voices.js`, clip list `cft-npcvo.js` (made by tools/voice_npcs.py) | `CFTVoices` (`G.voices`: who, clip, stats) | quick |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
 | Grass beds under pavement trees | `cft-world.js` | `PITS`, `treePits` | --gfxset |
@@ -225,6 +226,9 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Perfect dodge, flurry, slow motion | "dodge window too tight", "slow-mo too long" | cft-wild `X.perfectDodge` `slowmo` `airAim`, cft-fun `strike` (top) + `F.attack` (flurry), cft-game `frame` (`rt.slowmo`) | `D.TUNE.wild.dodgeWindow/flurry*/slowK/airAim*` | --wild |
 | Chemistry (metal arcs, steam, soaked) | "lightning arcs too far" | cft-wild `X.conduct` `X.steam` `X.soak`; calls in cft-camp `zap` `strikeGround` `waterBlast` `fireTick` `stormTick` | `D.TUNE.wild.arc*/steam*` | --wild |
 | Roof surfaces, weird rooftops | "roof too plain", "too many gnomes", "cushion too high", "golf ball stuck" | cft-gfx `flatRoof` `roofPaint`, cft-world `FLAT_MIX` `roofs.rf`; cft-roofs `THINGS` `plan` `spot` `found` `settle` | `D.TUNE.roofs`, `D.ROOFS` | --wild, --gfxset |
+| Voices of passers-by, drivers, animals, figments | "too loud", "too weird", "everybody talks at once", "this line is silent" | cft-voices `QUIRKS` `who` `chain` `place`, cft-world `W.say` -> `W.onSay`; clips: tools/npc_lines.mjs (lines), tools/voice_npcs.py (`STYLES`, voices), upload r2_deploy `--only=vo/cftnpc1/` | `D.TUNE.voices` | quick |
+| Fire extinguisher in the hands | "hold it differently", "more foam" | cft-strike `S.sprayPose`, cft-world `makeExt` `sprayHold` `W.foamJet`, cft-camp `sprayTick` | - | --camp |
+| Which apps are on the phone | "I can't find the ... app" | cft-ui `APP_WHEN` `OWN_APP` `goalApp` `appShown` `appTick` | `D.TUNE.words.appGap` | --hero |
 | Rooftop antennas, giggles | "antenna floating", "too many antennas" | cft-wild `viewTick` `antenna` `tuneIn` `X.interaction` `X.markers` `giggleTick` | `D.TUNE.wild.viewCell/viewMinH/giggleR` | --wild |
 | Legs in the ground (pavements, roads) | "feet sink into the pavement / the road" | cft-world `lchunks` + `roadLift` (drawn road lift, 0.5 m grid `LCELL`), `pchunks` (registerSub), `paveAt` `standAt` `surfaceAt` `segPoint`; road quads split across in buildSub (`dquad` maxE) | `KERB_Y` (0.2 m, next to `standAt`), `ROAD_STYLE.*.y`; figures/props/decor placed with `standAt` / `W.standAt`, not `groundAt` | --wild --balance |
 | The distance weapons you own | "shooter missing", "can't hold to fire" | cft-aim `A.pickGun` `A.addGun` `belt` `fireGun` `syncGun` `mainHud`, cft-fun `F.shoot` `syncWeapon` (`F.handOverride`), cft-game `G.buy` `wearShop` `slotOptions` | weapon `rate`, `ammo` in `D.ITEMS` | --balance |

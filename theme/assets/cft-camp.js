@@ -35,7 +35,7 @@ function attach(G, api) {
   const K = { megas: [], fires: [], spots: [], stash: new Map(), storm: null };
   const WILD_IDX = {}; CP.WILD.forEach((w, i) => { WILD_IDX[w.id] = i; });
   let alive = true, tier = 0, tierT = 0, hudT = 0, cratesT = 0, fireT = rnd(T.fireEvery[0], T.fireEvery[1]), stormT = rnd(T.stormEvery[0], T.stormEvery[1]);
-  let shrugT = 0, pwCd = 0, spraying = false, sprayFx = 0, analyseT = 0, secretT = 0, hintSaid = false;
+  let shrugT = 0, pwCd = 0, spraying = false, sprayFx = 0, hissT = 0, analyseT = 0, secretT = 0, hintSaid = false;
   const crates = [], orbs = [], foams = [];
   const analysed = new WeakSet();
   const calm = () => !!(window.CFT_TEST && window.CFT_TEST.calm);
@@ -801,12 +801,15 @@ function attach(G, api) {
   function inFoam(p, f, m) { const d = inCone(p, f, m.x, m.z, 5.5 + m.r, 0.6), mh = (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1); return d >= 0 && inJet(p, f, d, m.obj.position.y + mh * 0.5, mh * 0.6 + 1); }
   function sprayTick(dt) {
     const c = st(), inf = K.inIntro();
+    W.spray.on = false;
     if (!spraying) return;   // it never fills itself, only a 🧯 coin does (2026-12-27, the user: "it gives anxiety of it running out and searching for the refil")
     if ((!inf && c.foam <= 0) || !onFoot() || quiet() || F.dying) { spraying = false; if (c.foam <= 0 && !inf) U.toast('🧯 Empty! Find a 🧯 coin: red beams, often close to a fire.'); return; }
     if (!inf) c.foam = Math.max(0, c.foam - T.foamUse * dt);
-    const p = P(), f = aimDir(), y = p.y + W.charH(1.1);
-    sprayFx -= dt;
-    if (sprayFx <= 0) { sprayFx = 0.07; for (let d = 1; d < 7; d += 1.4) W.burst(p.x + f.x * d, y + f.up * d, p.z + f.z * d, Math.random() < 0.5 ? '☁️' : '⚪', 1, { spread: 0.5 + d * 0.15, up: 0.8, size: 0.6, life: 0.5, grav: 1 }); }
+    const p = P(), f = aimDir(), fl = Math.hypot(1, f.up);
+    W.spray.on = true; W.spray.el = Math.max(-0.9, Math.min(1.1, Math.atan(f.up)));   // the pose, the cylinder and the hose (cft-world.js)
+    sprayFx -= dt; hissT -= dt;
+    if (hissT <= 0 && G.chaos) { hissT = 0.16; G.chaos.synth.noise(0.3, 0.05, 3400 + Math.random() * 900, 0.5); G.chaos.synth.noise(0.3, 0.04, 700, 0.6); }
+    if (sprayFx <= 0) { sprayFx = 0.035; if (W.sprayTip.distanceToSquared(p) < 9) W.foamJet(f.x / fl, f.up / fl, f.z / fl); }
     for (const fi of K.fires.slice()) if (inCone(p, f, fi.x, fi.z, 10.5, 0.55) >= 0) douse(fi, 160 * dt);
     for (const m of F.monsters) if (!m.dead && inFoam(p, f, m)) { m.stun = Math.max(m.stun, 0.35); if (!(m.foamT > G.rt.t)) { m.foamT = G.rt.t + 1.5; W.pop(m.x, m.obj.position.y + 2, m.z, 'FOAMED!', '#ffffff', 0.7); } }
   }

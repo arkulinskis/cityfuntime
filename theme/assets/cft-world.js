@@ -7384,7 +7384,8 @@ float cftWhole() {
   // Speech bubble above an object for a few seconds
   const bubbles = [];
   // passers-by, drivers and animals keep quiet while a fight is on (W.sayGate: the director, cft-ui.js); answer = you asked
-  W.say = function (obj, text, secs, answer) {
+  // raw: the line before a name was filled in (its voice is found by it). Out loud: W.onSay (cft-voices.js)
+  W.say = function (obj, text, secs, answer, raw) {
     if (!answer && W.sayGate && !W.sayGate(obj)) return;
     const old = bubbles.find(b => b.obj === obj);
     if (old) { obj.remove(old.sp); bubbles.splice(bubbles.indexOf(old), 1); }
@@ -7395,7 +7396,8 @@ float cftWhole() {
     else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
     else sp.position.set(0, 2.45, 0);
     obj.add(sp);
-    bubbles.push({ obj, sp, t: secs || 3, hush: !answer && !!W.sayGate });
+    const bub = { obj, sp, t: secs || 3, hush: !answer && !!W.sayGate }; bubbles.push(bub);
+    if (W.onSay) W.onSay(obj, String(text), bub, !!answer, raw);
   };
 
   // contact shadows (see above) follow every figure, animal, figment and vehicle built from here on: sized once from the
@@ -7487,6 +7489,68 @@ float cftWhole() {
     const s = Math.max(-0.5, Math.min(0.5, (u.armL.rotation.x + u.elbowL.rotation.x) * 0.22)); d.u0 += (s - d.u0) * 0.15;
     sh.rotation.set(d.u0 - 0.1, 0.25, -0.1);
   }
+  // The fire extinguisher in your hands while it sprays (cft-camp.js sets W.spray = {on, el}; 2026-12-28, the user: "make it
+  // animate appropriately"): a red cylinder hanging from the right fist, a hose that follows both hands, the nozzle in the
+  // left. W.sprayTip = where the foam leaves it (world); your weapon is out of sight meanwhile.
+  W.spray = { on: false, el: 0 }; W.sprayTip = new THREE.Vector3();
+  let ext = null;
+  const HS = 12, HR = 6, _eR = new THREE.Vector3(), _eL = new THREE.Vector3(), _eT = new THREE.Vector3(), _eN = new THREE.Vector3(), _eB = new THREE.Vector3(), _eP = new THREE.Vector3();
+  function makeExt() {
+    const g = new THREE.Group(), t = new Merge(), n = new Merge(), red = 0xd8262c, dark = 0x23262c;
+    t.add(CYL, red, 0, -0.31, 0, 0, 0, 0, 0.19, 0.38, 0.19); t.add(SPHERE, red, 0, -0.12, 0, 0, 0, 0, 0.19, 0.13, 0.19); t.add(CYL, dark, 0, -0.505, 0, 0, 0, 0, 0.2, 0.035, 0.2);
+    t.add(CYL, 0xf4f1ea, 0, -0.33, 0, 0, 0, 0, 0.194, 0.15, 0.194); t.box(0.07, 0.09, 0.01, 0xffc21f, 0, -0.33, -0.098);   // the label
+    t.add(CYL8, 0xc9a24a, 0, -0.045, 0, 0, 0, 0, 0.065, 0.06, 0.065); t.add(CYL8, 0xffffff, 0.045, -0.045, 0, 0, 0, Math.PI / 2, 0.05, 0.03, 0.05);   // brass neck, the gauge
+    t.box(0.035, 0.02, 0.17, dark, 0, -0.012, 0.03); const lever = new Merge(); lever.box(0.03, 0.018, 0.17, dark, 0, 0, 0.075);
+    n.add(CYL8, dark, 0, 0, -0.02, Math.PI / 2, 0, 0, 0.045, 0.16, 0.045); n.add(CONE, dark, 0, 0, -0.19, Math.PI / 2, 0, 0, 0.13, 0.24, 0.13); n.add(CYL, 0xeef6ff, 0, 0, -0.312, Math.PI / 2, 0, 0, 0.105, 0.006, 0.105);
+    const mk = m => { const o = new THREE.Mesh(m.build(), MAT.held); o.castShadow = !LOW; return o; };
+    const tank = mk(t), lev = mk(lever), noz = mk(n); lev.position.set(0, 0.028, -0.05); tank.add(lev);
+    const hg = new THREE.BufferGeometry(), idx = []; hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((HS + 1) * HR * 3), 3)); hg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((HS + 1) * HR * 3), 3));
+    for (let i = 0; i < HS; i++) for (let j = 0; j < HR; j++) { const a = i * HR + j, b = i * HR + (j + 1) % HR; idx.push(a, a + HR, b, b, a + HR, b + HR); }
+    hg.setIndex(idx);
+    const hose = new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ color: dark, side: THREE.DoubleSide })); hose.frustumCulled = false;
+    g.add(tank, noz, hose); g.userData = { tank, lev, noz, hose, k: 0, p: 0, t: 0 };
+    return g;
+  }
+  function sprayPose(dt) {   // after every other pose; true when it moved the trunk
+    const on = W.spray.on && !ride.kind && !player.climb && !W.tether && !player.dodge;
+    if (!ext) { if (!on) return false; ext = makeExt(); }
+    const e = ext.userData, u = body.userData;
+    e.k += ((on ? 1 : 0) - e.k) * Math.min(1, dt * (on ? 16 : 11)); e.p += ((on ? 1 : 0) - e.p) * Math.min(1, dt * 14); e.t += dt;
+    if (!on && e.k < 0.06) { if (e.k) { e.k = 0; if (ext.parent) ext.parent.remove(ext); if (weaponMesh) weaponMesh.visible = true; if (u.shield) u.shield.visible = true; } return false; }
+    if (ext.parent !== body) body.add(ext);
+    if (weaponMesh) weaponMesh.visible = false; if (u.shield) u.shield.visible = false;
+    STRIKE.sprayPose(u, e.k, e.p, W.spray.el, e.t);
+    return true;
+  }
+  function sprayHold() {   // the hands are where they will be drawn: put the cylinder, the nozzle and the hose there
+    if (!ext || !ext.parent) return;
+    const e = ext.userData, u = body.userData, s = Math.min(1, 0.3 + e.k * 0.8), j = Math.sin(e.t * 90) * 0.012 * e.p;
+    body.updateMatrixWorld(true);
+    u.handR.getWorldPosition(_eR); body.worldToLocal(_eR); u.handL.getWorldPosition(_eL); body.worldToLocal(_eL);
+    e.tank.position.copy(_eR); e.tank.scale.setScalar(s); e.tank.rotation.set(0.1 * Math.sin(e.t * 5) * (1 - e.p * 0.6) + j, 0, -0.06 + j); e.lev.rotation.x = 0.28 * (1 - e.p);
+    e.noz.position.copy(_eL); e.noz.scale.setScalar(s); e.noz.rotation.set(W.spray.el + j * 2, 0, 0);
+    // the hose: out of the neck, sagging in front of you, into the back of the nozzle
+    _eT.set(0, -0.045, -0.03).applyEuler(e.tank.rotation).add(_eR); _eN.set(0, 0, 0.07).applyEuler(e.noz.rotation).add(_eL);
+    const p = e.hose.geometry.attributes.position, n = e.hose.geometry.attributes.normal, cx = (_eT.x + _eN.x) / 2, cy = Math.min(_eT.y, _eN.y) - 0.22 + Math.sin(e.t * 47) * 0.012 * e.p, cz = Math.min(_eT.z, _eN.z) - 0.02;
+    for (let i = 0; i <= HS; i++) {
+      const t = i / HS, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
+      const x = a * _eT.x + b * cx + c * _eN.x, y = a * _eT.y + b * cy + c * _eN.y, z = a * _eT.z + b * cz + c * _eN.z;
+      _eP.set((1 - t) * (cx - _eT.x) + t * (_eN.x - cx), (1 - t) * (cy - _eT.y) + t * (_eN.y - cy), (1 - t) * (cz - _eT.z) + t * (_eN.z - cz)).normalize();
+      _eB.set(-_eP.z, 0, _eP.x); if (_eB.lengthSq() < 1e-4) _eB.set(1, 0, 0); _eB.normalize(); _eP.cross(_eB);
+      for (let q = 0; q < HR; q++) { const w = q / HR * 6.2832, cw = Math.cos(w), sw = Math.sin(w), nx = _eB.x * cw + _eP.x * sw, ny = _eB.y * cw + _eP.y * sw, nz = _eB.z * cw + _eP.z * sw, id = i * HR + q; p.setXYZ(id, x + nx * 0.016 * s, y + ny * 0.016 * s, z + nz * 0.016 * s); n.setXYZ(id, nx, ny, nz); }
+    }
+    p.needsUpdate = n.needsUpdate = true;
+    W.sprayTip.set(0, 0, -0.34 * s).applyEuler(e.noz.rotation).add(_eL); body.localToWorld(W.sprayTip);
+  }
+  // the foam: thick white puffs that shoot out of the nozzle, swell and hang (vx, vy, vz = the way it goes, unit length)
+  W.foamJet = function (x, y, z) {
+    const t = W.sprayTip, v = 15;
+    if (AIR && AIR.puff) {
+      AIR.puff(t.x, t.y, t.z, { n: 3, size: 0.15, grow: 5.5, life: 0.6, up: y * v, spread: 0.6, vx: x * v, vz: z * v, col: 0xf6fbff, a: 0.95 });
+      AIR.puff(t.x + x * 0.45, t.y + y * 0.45, t.z + z * 0.45, { n: 2, size: 0.2, grow: 2.2, life: 0.22, up: y * 6, spread: 0.3, vx: x * 6, vz: z * 6, col: 0xffffff, a: 0.95 });   // thick right at the nozzle
+      AIR.puff(t.x + x * 5, t.y + y * 5, t.z + z * 5, { n: 1, size: 0.8, grow: 1.6, life: 1.1, up: 0.25, spread: 1.1, vx: x * 3, vz: z * 3, col: 0xeaf3fa, a: 0.6 });
+    } else for (let d = 0.4; d < 7; d += 1.6) W.burst(t.x + x * d, t.y + y * d, t.z + z * d, Math.random() < 0.5 ? '☁️' : '⚪', 1, { spread: 0.3 + d * 0.15, up: 0.6, size: 0.3 + d * 0.06, life: 0.4, grav: 1 });
+  };
   let weaponKind = null, weaponMesh = null;
   function holdWeapon() {
     if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
@@ -8303,6 +8367,7 @@ float cftWhole() {
       // aiming (hold the right mouse button, 2026-11-19): the arm points along the sight
       const ak = body.userData.aimK = (body.userData.aimK || 0) + ((W.aiming && !ride.kind && !player.climb ? 1 : 0) - (body.userData.aimK || 0)) * Math.min(1, dt * 16);
       if (!ride.kind && !player.climb && STRIKE.aimPose(body.userData, body, ak, -Math.max(-1.35, Math.min(0.9, cam.pitch - 0.3)), weaponKind, weaponMesh)) posed = true;
+      if (sprayPose(dt)) posed = true;
       { // on the web (2026-12-16, the user: "make the legs spread apart to a 90 degree angle with the torso and 120 degrees with
         // each other"): a flying split. Both thighs level (90 degrees to the torso), 60 degrees out to each side, knees
         // straight, toes flicking; the web hand up on the strand, the other flung out, the body swaying under it. It snaps
@@ -8358,6 +8423,7 @@ float cftWhole() {
       const c = STUNT.pivot, v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
       avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
     }
+    if (body) sprayHold();
     if (body && ride.mode === 'foot') STRIKE.trailTick(body.userData, weaponMesh);
   }
 
