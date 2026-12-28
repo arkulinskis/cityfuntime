@@ -362,6 +362,7 @@ window.__heroOut = []; window.__heroDone = false;
       ok(s.rpg.eq.hand === sh.id && !s.equip.hand, 'and the shield back in the free hand');
       document.querySelector('[data-wspare]').click(); await sleep(60);
       ok(!!document.querySelector('.cft-ward-sheet.open') && /Spare loot/.test(document.querySelector('[data-wsheet]').textContent), 'the spare-loot list opens from the wardrobe');
+      ok(![...document.querySelectorAll('[data-wsheet] [data-wid]')].some(b => (s.rpg.loot.find(x => x.id === b.dataset.wid) || {}).q > 0), 'and shows nothing a slot already offers');
       document.querySelector('[data-wx]').click(); await sleep(60);
       ok(!document.querySelector('.cft-wardwrap:not(.cft-leaving)') && !W.showOff, 'closing the wardrobe brings the normal camera back');
       U.phone('me'); await sleep(80);

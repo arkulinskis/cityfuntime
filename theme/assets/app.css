@@ -818,6 +818,7 @@ button.cft-face { cursor: pointer; padding: 0; } button.cft-face:active { transf
 .cft-wsheet-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .cft-wsheet-h b { font: 600 1.05rem/1.1 Fredoka, var(--font-body); } .cft-wsheet-h small { flex: 1; color: #5f5980; font-weight: 700; }
 .cft-wsheet-h .cft-pbtn { width: 32px; height: 32px; font-size: .95rem; }
 .cft-wopt { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 8px; margin-bottom: 6px; background: #fff; border: 2px solid #ece6f7; border-radius: 12px; }
+.cft-wbtns { display: grid; gap: 4px; }
 .cft-wopt > span { font-size: 1.5rem; text-align: center; }
 .cft-wopt small { display: block; color: #5f5980; font-size: .78rem; line-height: 1.3; }
 .cft-wopt.on { border-color: #ffc21f; background: #fffbea; }

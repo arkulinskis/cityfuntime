@@ -1170,23 +1170,28 @@ function create(G, root) {
       const line = o.src === 'shop' ? itemLine(o.it) : G.rpg.statLine(o.it);
       const tag = o.src === 'shop' ? '🛍️ Shop' : D.RPG.QUALITY[o.q].n + ' loot';
       const chips = o.on ? '' : fxChips(G.wearFx(o), base);
-      h += '<div class="cft-wopt' + (o.on ? ' on' : '') + (o.q != null ? ' cft-loot q' + o.q : '') + '"><span>' + o.e + '</span><div><b>' + esc(o.n) + (o.on ? ' <i class="cft-new on">wearing</i>' : '') + '</b>' +
+      h += '<div class="cft-wopt' + (o.on ? ' on' : '') + (o.q != null ? ' cft-loot q' + o.q : '') + '"><span>' + o.e + '</span><div><b>' + esc(o.n) + (o.on ? ' <i class="cft-new on">wearing</i>' : o.src === 'loot' && o.it.fresh ? ' <i class="cft-new">new</i>' : '') + '</b>' +
         '<small><span class="cft-wsrc">' + tag + '</span>' + (line ? ' · ' + esc(line) : '') + '</small>' +
         (o.on ? '' : '<div class="cft-fxs">' + (chips || '<i class="cft-fx">same numbers, new look</i>') + '</div>') + '</div>' +
         (o.on ? '<button type="button" class="cft-btn sm ghost" data-wact="off" data-wid="' + slot + '">Take off</button>'
-          : '<button type="button" class="cft-btn sm primary" data-wact="' + o.src + '" data-wid="' + esc(o.id) + '">' + (cur ? 'Swap' : 'Wear') + '</button>') + '</div>';
+          : '<div class="cft-wbtns"><button type="button" class="cft-btn sm primary" data-wact="' + o.src + '" data-wid="' + esc(o.id) + '">' + (cur ? 'Swap' : 'Wear') + '</button>' + (o.src === 'loot' ? '<button type="button" class="cft-btn sm ghost" data-wact="sell" data-wid="' + esc(o.id) + '" aria-label="' + esc('Sell ' + o.n) + '">Sell ' + G.fmt$(G.rpg.view().sellPrice(o.it)) + '</button>' : '') + '</div>') + '</div>';
+      if (o.src === 'loot') o.it.fresh = 0;
     }
     h += '<p class="muted small">' + esc(def.hint) + (cur && opts.length > 1 ? ' Green and red show what a swap changes.' : '') + '</p>';
     sh.innerHTML = h;
   }
+  // 2026-12-28 (the user: "in spare loot, let's not show anything that can already be found in the wardrobe selections"): only what
+  // fits no slot (junk to sell). Everything you can wear is in its slot, with its own sell button there.
+  const inSlots = it => it.q > 0 && (!it.slot || it.slot === 'charm' || D.WEAR_SLOTS.some(x => x.id === it.slot));
   function spareSheet() {
     if (!G.rpg) return '<p class="muted">Still loading.</p>';
-    const v = G.rpg.view(), junk = v.bag.filter(x => x.q === 0).length;
-    const h = '<div class="cft-wsheet-h"><b>🎒 Spare loot (' + v.bag.length + ' of 30)</b><small>Not worn right now</small><button type="button" class="cft-pbtn" data-wpick="" aria-label="Close the list">✕</button></div>' +
+    const v = G.rpg.view(), rest = v.bag.filter(x => !inSlots(x)), junk = rest.filter(x => x.q === 0).length, inS = v.bag.length - rest.length;
+    const h = '<div class="cft-wsheet-h"><b>🎒 Spare loot (' + rest.length + ')</b><small>Fits no slot · bag ' + v.bag.length + ' of 30</small><button type="button" class="cft-pbtn" data-wpick="" aria-label="Close the list">✕</button></div>' +
       (junk ? '<div class="cft-row"><button type="button" class="cft-btn sm" data-wact="junk">🧾 Sell ' + junk + ' junk</button></div>' : '') +
-      (v.bag.length ? v.bag.map(it => lootRow(v, it, (it.q ? '<button type="button" class="cft-btn sm ' + (v.upgrade(it) ? 'primary' : '') + '" data-wact="loot" data-wid="' + it.id + '">' + (v.upgrade(it) ? '▲ Wear' : 'Wear') + '</button>' : '') +
-        '<button type="button" class="cft-btn sm ghost" data-wact="sell" data-wid="' + it.id + '">' + G.fmt$(v.sellPrice(it)) + '</button>')).join('') : '<p class="muted">Empty. Bonk monsters, open treasure chests 🧰 and finish missions.</p>');
-    for (const it of save().rpg.loot) it.fresh = 0;
+      (rest.length ? rest.map(it => lootRow(v, it, (it.q ? '<button type="button" class="cft-btn sm ' + (v.upgrade(it) ? 'primary' : '') + '" data-wact="loot" data-wid="' + it.id + '">' + (v.upgrade(it) ? '▲ Wear' : 'Wear') + '</button>' : '') +
+        '<button type="button" class="cft-btn sm ghost" data-wact="sell" data-wid="' + it.id + '">' + G.fmt$(v.sellPrice(it)) + '</button>')).join('') : '<p class="muted">' + (inS ? 'No junk to sell.' : 'Empty. Bonk monsters, open treasure chests 🧰 and finish missions.') + '</p>') +
+      (inS ? '<p class="muted small">' + inS + (inS > 1 ? ' things' : ' thing') + ' you can wear: tap a slot to wear or sell ' + (inS > 1 ? 'them.' : 'it.') + '</p>' : '');
+    for (const it of rest) it.fresh = 0;
     return h;
   }
   function onWardClick(e) {
