@@ -50,6 +50,7 @@
     python -I tools/live/game_test.py --holes [OUTDIR]    only holetest.js (elevation clean-up, every sub-tile built at six spots, no cliffs: W.groundCheck)
     python -I tools/live/game_test.py --addr [OUTDIR]     the start screen's address check: card + map, tap to move the pin, move in at the pin
     python -I tools/live/game_test.py --aerial [OUTDIR]   no tests: the city from 150-190 m up over six spots (holes in the ground show)
+    python -I tools/live/game_test.py --crowdposes [OUTDIR]   no tests: every pose of the passers-by (cft-crowd.js), eight a picture
     python -I tools/live/game_test.py --ground [OUTDIR]   no tests: the ground photo textures (pavement, road, lawn, plaza, woods/sand, overview, dusk)
     python -I tools/live/game_test.py --monsters [OUTDIR] no tests: the 15 monster types, a metro guardian, a fight, loot gear on you
     python -I tools/live/game_test.py --long [OUTDIR]     no tests: the Character / Reputation / Achievements apps, a Legendary drop, a rare monster, a level-up
@@ -270,7 +271,23 @@ GROUND = (
             " if (q) W.teleport(q.x + q.uz * 4, q.z - q.ux * 4, Math.atan2(-q.uz, q.ux)); W.cam.pitch = 0.95; W.cam.dist = W.cam.cur = 18; console.log('[label] ' + (q ? q.n : 'none') + ' of ' + W.nameSpots.length);", 80)
     + scene("g9-house-numbers", "s.clock = 12; const pp = W.player.pos, q = W.hnPlates.slice().sort((a, b) => Math.hypot(a.x - pp.x, a.z - pp.z) - Math.hypot(b.x - pp.x, b.z - pp.z))[0];"
             " if (q) W.teleport(q.x + q.nx * 4.5, q.z + q.nz * 4.5, Math.atan2(q.nx, q.nz)); W.cam.pitch = 0.02; W.cam.dist = W.cam.cur = 2.6; console.log('[label] ' + (q ? q.t : 'none') + ' of ' + W.hnPlates.length);", 40)   # house-number plates (2026-11-24)
+    # 2026-12-27: paths over grass, the bottom of the houses, what passers-by do (cft-crowd.js)
+    + scene("g10-paths", "const L = W.nearestWalk ? W.areasNear(p.x, p.z, 400).filter(a => a.k === 'park' || a.k === 'grass') : []; let b = null; for (const a of L) for (let k = 0; k < 12 && !b; k++) { const g = W.agentOn(a.x + k * 3, a.z, false); if (g && !g.sg.car && !g.sg.br) { const q = W.agentPoint(g); if (!W.paveAt(q.x, q.z) && !W.heightAt(q.x, q.z)) b = q; } }"
+            " if (b) W.teleport(b.x, b.z, Math.atan2(-b.ux, -b.uz) + 0.5); W.cam.pitch = 0.45; W.cam.dist = W.cam.cur = 9;", 60)
+    + scene("g11-front-door", "const L = W.stoops(), q = near(L.filter(d => d.rise > 0.4), d => d) || near(L, d => d); console.log('[label] front doors ' + L.length + ', along the wall ' + L.filter(d => d.side).length); if (q) { W.teleport(q.x + q.nx * 4 + q.ux * 2, q.z + q.nz * 4 + q.uz * 2); look(q.x, q.z, 3, 0.06); }", 40)
+    + scene("g12-front-doors", "const q = near(W.stoops().filter(d => !d.side), d => d) || W.stoops()[0]; if (q) { W.teleport(q.x + q.nx * 9 + q.ux * 5, q.z + q.nz * 9 + q.uz * 5); look(q.x, q.z, 4, 0.12); }", 40)
+    + [x for sc, back in (("busker", 5), ("gossip", 4), ("chalk", 4), ("taichi", 6), ("football", 6), ("picnic", 5)) for x in
+       scene("g13-" + sc, "s.clock = 12; const pk = W.findArea(['park', 'grass'], 3000); if (pk && '%s' in {taichi: 1, football: 1, picnic: 1}) { W.teleport(pk.x, pk.z); G.stepSim(40); } const sc = W.crowd.show('%s'); console.log('[label] %s ' + (sc ? sc.ps.length : 'no room')); if (sc) { W.teleport(sc.x - Math.sin(sc.yaw) * 5 + 1.5, sc.z - Math.cos(sc.yaw) * 5 + 1.5); look(sc.x, sc.z, %d, 0.12); }" % (sc, sc, sc, back), 60, 5000)]
+    + scene("g14-street", "const q = W.randomWalkSpot(0, 0, 30, 200, (x, z, sg) => sg.car && sg.w >= 8) || p; W.teleport(q.x, q.z, q.yaw); W.cam.pitch = 0.2; W.cam.dist = W.cam.cur = 7; G.stepSim(600); console.log('[label] crowd ' + JSON.stringify(W.crowd.stats()) + ' people ' + W.peds().length);", 200, 4000)
 )
+
+# Every pose of cft-crowd.js, eight people a picture (--crowdposes, 2026-12-27)
+def pose_line(k):
+    return ("s.clock = 12; if (!window.__ps) { const q = W.randomWalkSpot(0, 0, 30, 200, (x, z, sg) => sg.car && sg.w >= 10) || p; W.teleport(q.x, q.z, q.yaw); window.__ps = 1; } (window.__line || []).forEach(o => W.scene.remove(o.g)); clearInterval(window.__lineT);"
+            "const names = Object.keys(W.crowd.poses).slice(%d, %d), ids = Object.keys(W.crowdModels()), fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face), rx = -fz, rz = fx;"
+            "window.__line = names.map((n, i) => { const g = W.person({ model: i %% 4 === 3 ? undefined : ids[(i * 5 + %d) %% ids.length], h: 1 }), c = i - (names.length - 1) / 2, x = p.x + fx * 6 + rx * c * 1.25, z = p.z + fz * 6 + rz * c * 1.25; g.position.set(x, W.standAt(x, z), z); g.rotation.y = W.player.face + Math.PI + (i %% 2 ? 0.7 : 0); W.scene.add(g); return { g, n }; });"
+            "window.__lineT = setInterval(() => window.__line.forEach(o => W.animate(o.g, 0, 0.03, o.n)), 30); W.player.pos.x -= 0; W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = 2.5; console.log('[label] ' + names.join(' '));" % (k * 8, k * 8 + 8, k))
+CROWDPOSES = [{"waitFor": "window.__cft.W.groundTextures === true", "timeout": 60000}] + [x for k in range(6) for x in scene("p%d" % k, pose_line(k), 5, 3500)]
 
 # The cast as real people (2026-11-24): Actor Troop's characters in a line-up (every pose), close-ups, you as one of
 # them, and a mission giver played by one. Models come from R2 (internet), so each shot waits for them.
@@ -787,6 +804,8 @@ elif "--shots" in flags:
     steps = START + SCENES
 elif "--ground" in flags:
     steps = START + GROUND
+elif "--crowdposes" in flags:
+    steps = START + CROWDPOSES
 elif "--aerial" in flags:
     steps = START + AERIAL
 elif "--addr" in flags:
@@ -918,13 +937,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--crowdposes" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--crowdposes" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

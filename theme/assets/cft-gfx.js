@@ -199,7 +199,46 @@ vec3 reflSky(vec3 vt) {
   vec3 city = mix(vec3(0.24, 0.23, 0.25), uSkyLow * 0.5, 0.3);
   return mix(city, sky, smoothstep(-0.02, 0.22, ry)) * (0.9 - 0.3 * uNight);
 }
+// The bottom of a house (2026-12-27, the user: "the bottom of the houses is too plain"): the base course cft-world sets in front
+// of the wall (vWA.x = 7 + the wall's style, vWA.z = its height). Cut stone, field stone, dark brick or scored cement by house,
+// a moulded cap with its shadow, cellar windows with bars, air bricks, and dirt, damp and moss rising from the ground.
+void footing(vec3 base, float H, int fst) {
+  float seed = floor(vWA.y + 0.5); vec2 cell = vFU * 4.0, ci = floor(cell); vec2 m = vec2(cell.x * CW, cell.y * FH); float qx = fract(cell.x) * CW, y = m.y;
+  float fw = max(fwidth(m.x), fwidth(m.y)), detail = 1.0 - smoothstep(0.012, 0.05, fw), k = gh21(vec2(seed, 61.0));
+  vec3 alb = base, nt = vec3(0.0, 0.0, 1.0), emi = vec3(0.0); float rough = 0.9;
+  if (fst == 4 || k < 0.3) {                                   // field stone: round stones in pale mortar
+    vec2 p = m / vec2(0.34, 0.24), ip = floor(p), fp = fract(p); float d1 = 9.0, d2 = 9.0; vec2 id = vec2(0.0), dl = vec2(0.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)); vec2 o = vec2(gh21(ip + g + seed), gh21(ip + g + seed + 41.0)) * 0.7 + 0.15; vec2 r = g + o - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; id = ip + g; dl = r; } else if (d < d2) d2 = d; }
+    float e = sqrt(d2) - sqrt(d1), face = smoothstep(0.05, 0.16, e); float h1 = gh21(id + 7.0), h2 = gh21(id + 19.0);
+    vec3 sc = mix(vec3(0.42, 0.4, 0.38), vec3(0.6, 0.52, 0.42), h1); if (h2 > 0.8) sc = vec3(0.45, 0.33, 0.28); sc *= 0.75 + 0.4 * h2;
+    alb = mix(vec3(0.6, 0.57, 0.52) * 0.8, mix(sc, base, 0.25) * (0.86 + 0.28 * gn2(m * 24.0)), mix(0.8, face, detail)); nt = normalize(vec3(-dl * 0.95 * detail * face, 1.0));
+  } else if (fst <= 1 && k < 0.6) {                             // dark brick, the top row standing up
+    float vr, up = step(H - 0.33, y); float hh = wallH(0, up > 0.5 ? vec2(y - H, m.x) : m, vr); alb = mix(vec3(0.5, 0.47, 0.43), base * vec3(0.85, 0.7, 0.62) * vr, mix(0.8, hh, detail)); nt = normalize(vec3(0.0, (hh - 0.5) * 0.12 * detail, 1.0));
+  } else {                                                     // cut stone (or cement scored to look like it)
+    float row = floor(y / 0.24), bx = m.x / 0.62 + mod(row, 2.0) * 0.5; vec2 f = vec2(fract(bx) * 0.62, fract(y / 0.24) * 0.24), e2 = min(f, vec2(0.62, 0.24) - f); float e = min(e2.x, e2.y), id = gh21(vec2(floor(bx), row) + seed);
+    float j = smoothstep(0.006, 0.014, e), cut = 1.0 - smoothstep(0.014, 0.05, e); alb = base * (0.8 + 0.34 * id) * mix(1.0, 0.62 + 0.38 * j, detail) * (0.9 + 0.2 * gn2(m * 17.0)); if (fst != 2) alb *= 0.88 + 0.24 * gfbm(m * 9.0 + id * 40.0);
+    vec2 s = e2.x < e2.y ? vec2(f.x < 0.31 ? -1.0 : 1.0, 0.0) : vec2(0.0, f.y < 0.12 ? -1.0 : 1.0); nt = normalize(vec3(s * cut * 0.75 * detail + (vec2(gn2(m * 21.0), gn2(m * 21.0 + 5.0)) - 0.5) * 0.5 * detail, 1.0));
+  }
+  if (H > 0.55) {                                              // a cellar window every other bay or so, an air brick here and there
+    float bk = gh21(ci * 1.3 + seed * 3.0); vec2 w = vec2(abs(qx - CW * 0.5), y - 0.17);
+    if (bk < 0.42 && w.x < 0.52 && w.y > -0.06 && w.y < 0.36) {
+      bool in_ = w.x < 0.44 && w.y > 0.0 && w.y < 0.29;
+      if (!in_) { alb = mix(base, vec3(0.8, 0.77, 0.7), 0.65) * (0.9 + 0.1 * gn2(m * 20.0)); nt = normalize(vec3(0.0, w.y > 0.29 ? 0.4 : -0.3, 1.0)); }
+      else { float bar = abs(fract(qx / 0.125) - 0.5) * 0.125; float lt = step(0.66, gh21(ci + seed * 9.0)) * smoothstep(0.3, 0.7, uNight); alb = vec3(0.03, 0.035, 0.04); rough = 0.12; emi = lt * vec3(1.0, 0.68, 0.34) * (0.35 + 0.65 * w.y / 0.29) * 0.8 + vec3(0.05, 0.065, 0.08) * uDay * (1.0 - w.y); 
+        if (w.x > 0.4 || w.y < 0.03 || w.y > 0.255) { alb = vec3(0.5, 0.47, 0.42); emi = vec3(0.0); rough = 0.6; } else if (bar < 0.011) { alb = vec3(0.07); emi = vec3(0.0); rough = 0.5; } alb *= 0.55 + 0.45 * (1.0 - smoothstep(0.2, 0.29, w.y)); emi *= 1.0 - 0.5 * smoothstep(0.2, 0.29, w.y); }
+    } else if (bk > 0.86 && w.x < 0.13 && w.y > 0.08 && w.y < 0.22) { float sl = fract((w.y - 0.08) / 0.028); alb = vec3(0.16, 0.13, 0.12) * (0.5 + 0.9 * step(0.45, sl)); nt = vec3(0.0, 0.3, 1.0); }
+  }
+  float cap = H - y;                                           // the moulded cap, its drip edge and the shadow under it
+  if (cap < 0.085) { alb = mix(base, vec3(0.8, 0.77, 0.71), 0.55) * (0.9 + 0.16 * gn2(m * 13.0)) * (0.93 + 0.07 * step(0.012, abs(fract(m.x / 1.2) - 0.5) * 1.2 - 0.0)); nt = normalize(vec3(0.0, cap < 0.03 ? 0.8 : cap > 0.065 ? -0.7 : 0.0, 1.0)); emi = vec3(0.0); rough = 0.85; }
+  else alb *= 0.6 + 0.4 * smoothstep(0.085, 0.17, cap);
+  float n = gn2(m * vec2(1.7, 3.0) + seed), up = 1.0 - smoothstep(-0.05, 0.24 + 0.3 * n, y);
+  alb = mix(alb, alb * vec3(0.44, 0.4, 0.33), up * 0.8);        // splashed earth
+  float ms = smoothstep(0.5, 0.75, gfbm(m * vec2(2.3, 3.4) + seed * 5.0) + 0.3 * up - 0.12); alb = mix(alb, mix(vec3(0.15, 0.22, 0.07), vec3(0.34, 0.4, 0.15), gn2(m * 33.0)), ms * 0.6);
+  alb *= 1.0 - 0.3 * smoothstep(0.55, 0.8, gn2(vec2(m.x * 9.0 + seed, y * 0.7)));
+  gAlb = alb; gRough = rough; gMetal = 0.0; gEmi = emi; gNT = nt;
+}
 void facade(vec3 base) {
+  if (vWA.x > 6.5) { footing(base, vWA.z, int(vWA.x - 6.5)); return; }
   int st = int(vWA.x + 0.5);
   float seed = floor(vWA.y + 0.5), shopBand = vWA.z;   // rounded: an interpolated varying wobbles in the last bits, and the hashes would turn that into noise
   vec3 N = normalize(vWN);
@@ -328,8 +367,8 @@ void facade(vec3 base) {
       float dk = gh21(ci + seed * 7.0);
       ww = CW - 0.5; wh = 2.35; sill = 0.4; o0 = vec2(0.25, sill);
       if (dk < 0.3) { ww = 1.1; wh = 2.35; sill = 0.04; o0 = vec2(CW * 0.5 - 0.55, sill); door = true; }
-    } else if (floorI < 0.5 && gh21(ci + seed * 5.0) < 0.14) {
-      door = true; ww = 1.05; wh = 2.25; sill = 0.04; o0 = vec2(CW * 0.5 - 0.52, sill);   // a front door
+    } else if (floorI < 0.5 && shopBand < -0.5 && abs(ci.x + 1.0 + shopBand) < 0.5) {
+      door = true; ww = 1.05; wh = 2.08; sill = 0.66; o0 = vec2(CW * 0.5 - 0.52, sill);   // a front door over its steps (cft-world homeDoors says in which bay)
     }
     vec2 sz = vec2(ww, wh);
     // 2026-12-15 (the user: "less like flat boxes with repeating window grids... varied ground-floor street fronts"):

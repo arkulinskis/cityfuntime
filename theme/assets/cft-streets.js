@@ -11,7 +11,9 @@
      top  = pave - cut, cut exactly (convex polygon clipping)
      kerb = every edge of `cut` with pavement just outside it, whichever road it belongs to: so every end has its stone
      back = every edge of `pave` with neither pavement nor road outside it: the low wall down to the yard
-   CFTStreets.plan(roads, opts) -> { tops, kerbs, backs, fillets, joints, paves, raised }, for the roads marked `own`.
+   CFTStreets.plan(roads, opts) -> { tops, kerbs, backs, fillets, joints, paves, raised, edges }, for the roads marked `own`.
+   edges (2026-12-27) = the outline of all ground-level paths and alleys taken as one shape: no edge where one path crosses
+   another or meets a pavement. Roads marked `path` take part; a back with `path` = a path comes up to the pavement there.
    A road: { p: [x, z, ...], w, own, uid, cut, paved, pw, foot, gap(x, z) }  (gap: how high a bridge hangs over the ground)
    Polygons are flat [x, z, ...] arrays; n = the unit vector from the road into the pavement (kerbs) or out of it (backs). */
 (function (root) {
@@ -194,6 +196,7 @@ function* planSteps(roads, opts) {
   }
   for (const r of roads) if (r.foot) {
     if (due()) yield;
+    r.up = new Set();   // its raised pieces
     const hw = r.w / 2, discs = new Map();
     for (const s of r.seg) {
       if (!r.own && !touches(s.x, s.z, s.X, s.Z, 6)) continue;
@@ -209,19 +212,21 @@ function* planSteps(roads, opts) {
           if ((e[0] - mx) * nx + (e[1] - mz) * nz > 0) hi += g + 0.15; else lo -= g + 0.15;
         }
         const x = s.x + s.ux * a, z = s.z + s.uz * a, X = s.x + s.ux * b, Z = s.z + s.uz * b;
-        addPave(r, rect(x, z, X, Z, nx, nz, lo, hi), null, 0, s, 1, 'foot');
+        const es = bi.road.seg.find(o => o.x === e[0] && o.z === e[1] && o.X === e[2]) || null, ref = es && { road: bi.road, s: es, sd: (mx - es.x) * -es.uz + (mz - es.z) * es.ux >= 0 ? 1 : -1 };
+        addPave(r, rect(x, z, X, Z, nx, nz, lo, hi), null, 0, s, 1, 'foot').ref = ref;   // ref: the street whose slabs it carries on
+        r.up.add(s.i + ':' + q);
         if (r.own) raised.add(r.id + ':' + s.i + ':' + q);
         back(r, x + nx * hi, z + nz * hi, X + nx * hi, Z + nz * hi, nx, nz); back(r, x + nx * lo, z + nz * lo, X + nx * lo, Z + nz * lo, -nx, -nz);
         back(r, x + nx * lo, z + nz * lo, x + nx * hi, z + nz * hi, -s.ux, -s.uz); back(r, X + nx * lo, Z + nz * lo, X + nx * hi, Z + nz * hi, s.ux, s.uz);
-        if (q === 0) corner(s.x, s.z, s); if (q === k - 1) corner(s.X, s.Z, s);
+        if (q === 0) corner(s.x, s.z, s, ref); if (q === k - 1) corner(s.X, s.Z, s, ref);
       }
     }
-    function corner(x, z, s) { const key = x + '/' + z, o = discs.get(key); if (o) o.push(s); else discs.set(key, [x, z, s]); }
-    for (const [x, z, s, s2] of discs.values()) {
+    function corner(x, z, s, ref) { const key = x + '/' + z, o = discs.get(key); if (o) o[3] = s; else discs.set(key, [x, z, s, null, ref]); }
+    for (const [x, z, s, s2, ref] of discs.values()) {
       if (s2 && s.ux * s2.ux + s.uz * s2.uz > 0.985) continue;   // (almost) straight on: no joint to fill
       const D = arc(x, z, hw, 0, Math.PI * 2, 0.7); D.length -= 2;
       if (paves.near(x - 0.1, z - 0.1, x + 0.1, z + 0.1).some(it => it.road !== r && holds(it.poly, D, 0.02))) continue;
-      addPave(r, ccw(D), null, 0, s, 1, 'disc');
+      addPave(r, ccw(D), null, 0, s, 1, 'disc').ref = ref;
       for (let i = 0, n = D.length; i < n; i += 2) { const j = (i + 2) % n, mx = (D[i] + D[j]) / 2 - x, mz = (D[i + 1] + D[j + 1]) / 2 - z, l = Math.hypot(mx, mz) || 1; back(r, D[i], D[i + 1], D[j], D[j + 1], mx / l, mz / l); }
     }
   }
@@ -316,21 +321,64 @@ function* planSteps(roads, opts) {
       if ((it.kind === 'foot' || it.kind === 'disc') && paves.near(x0, z0, x1, z1).some(o => o !== it && (o.kind === 'band' || o.kind === 'foot' && it.kind === 'disc') && holds(o.poly, p0, 0.02))) continue;
       let parts = [p0];
       for (const c of tc.near(x0, z0, x1, z1)) { const nx = []; for (const p of parts) for (const q of minus(p, c.poly)) nx.push(q); parts = nx; if (!parts.length) break; }
-      for (const p of parts) tops.push({ road: it.road, s: it.s, sd: it.sd, kind: it.kind, poly: p });
+      for (const p of parts) tops.push({ road: it.road, s: it.s, sd: it.sd, kind: it.kind, ref: it.ref, poly: p });
     }
+  }
+  // ---- ground-level paths (2026-12-27, the user: "paths that seem to be floating on top of other paths"): all of them are
+  // one shape. `edges` is its outline, so no path draws its border across another one
+  const pi = new Index(), pe = [];
+  for (const r of roads) if (r.path) {
+    if (due()) yield;
+    const hw = r.w / 2, S = r.seg, lift = (s, q) => r.up && r.up.has(s.i + ':' + q);
+    S.forEach((s, n) => {
+      if (!r.own && !touches(s.x, s.z, s.X, s.Z, 6)) return;
+      const nx = -s.uz, nz = s.ux, k = Math.max(1, Math.ceil(s.L / step));
+      for (let q = 0; q < k;) {
+        if (lift(s, q)) { q++; continue; }
+        let e = q + 1; while (e < k && !lift(s, e)) e++;
+        const a = s.L * q / k, b = s.L * e / k, x = s.x + s.ux * a, z = s.z + s.uz * a, X = s.x + s.ux * b, Z = s.z + s.uz * b;
+        pi.add({ road: r, poly: rect(x, z, X, Z, nx, nz, -hw, hw) });
+        if (r.own) for (const sd of [1, -1]) pe.push({ road: r, ax: x + nx * hw * sd, az: z + nz * hw * sd, bx: X + nx * hw * sd, bz: Z + nz * hw * sd, nx: nx * sd, nz: nz * sd });
+        q = e;
+      }
+      for (const end of [0, 1]) {   // the round joints cft-world draws (disk) at bends and ends
+        if (end && n < S.length - 1) continue;
+        const o = end ? s : S[n - 1]; if (!end && o && o.ux * s.ux + o.uz * s.uz > 0.985) continue;
+        const x = end ? s.X : s.x, z = end ? s.Z : s.z, D = arc(x, z, hw, 0, Math.PI * 2, Math.PI / 4); D.length = 16;
+        if (lift(s, end ? k - 1 : 0) || (!end && o && lift(o, Math.max(1, Math.ceil(o.L / step)) - 1))) continue;
+        pi.add({ road: r, poly: ccw(D) });
+        if (r.own) for (let i = 0; i < 16; i += 2) { const j = (i + 2) % 16, mx = (D[i] + D[j]) / 2 - x, mz = (D[i + 1] + D[j + 1]) / 2 - z, l = Math.hypot(mx, mz) || 1; pe.push({ road: r, ax: D[i], az: D[i + 1], bx: D[j], bz: D[j + 1], nx: mx / l, nz: mz / l }); }
+      }
+    });
+  }
+  for (const e of lines) if (e.road.own && !e.road.paved && !e.road.gap && !e.flat) pe.push(e);   // alleys and driveways too
+  const inPaths = (e, off) => { const ox = e.nx * off, oz = e.nz * off, ax = e.ax + ox, az = e.az + oz, bx = e.bx + ox, bz = e.bz + oz, l = [];
+    for (const it of pi.near(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz))) { const q = inside(ax, az, bx, bz, it.poly); if (q) l.push([q[0], q[1], it.road]); } return l; };
+  const edges = [];
+  for (const e of pe) {
+    if (due()) yield;
+    const L = Math.hypot(e.bx - e.ax, e.bz - e.az); let keep = open(e, false);
+    for (const q of inPaths(e, EPS)) { if (!keep.length) break; keep = take(keep, q); }
+    for (const [a, b] of keep) { if ((b - a) * L < 0.06) continue; const at = splits(a * L, b * L);
+      for (let q = 0; q + 1 < at.length; q++) { const u = at[q] / L, v = at[q + 1] / L; edges.push({ road: e.road, ax: e.ax + (e.bx - e.ax) * u, az: e.az + (e.bz - e.az) * u, bx: e.ax + (e.bx - e.ax) * v, bz: e.az + (e.bz - e.az) * v, nx: e.nx, nz: e.nz }); } }
   }
   const backs = [];
   for (const e of backs0) {
     if (due()) yield;
-    const L = Math.hypot(e.bx - e.ax, e.bz - e.az);
-    for (const [a, b] of open(e, false)) {
-      if ((b - a) * L < 0.05) continue;
+    const L = Math.hypot(e.bx - e.ax, e.bz - e.az), P = inPaths(e, 0.15), put = (a, b, path) => {
+      if ((b - a) * L < 0.02) return;
       const at = splits(a * L, b * L);
       for (let q = 0; q + 1 < at.length; q++) { const u = at[q] / L, v = at[q + 1] / L;
-        backs.push({ road: e.road, ax: e.ax + (e.bx - e.ax) * u, az: e.az + (e.bz - e.az) * u, bx: e.ax + (e.bx - e.ax) * v, bz: e.az + (e.bz - e.az) * v, nx: e.nx, nz: e.nz }); }
+        backs.push({ road: e.road, path, ax: e.ax + (e.bx - e.ax) * u, az: e.az + (e.bz - e.az) * u, bx: e.ax + (e.bx - e.ax) * v, bz: e.az + (e.bz - e.az) * v, nx: e.nx, nz: e.nz }); }
+    };
+    for (const [a, b] of open(e, false)) {
+      if ((b - a) * L < 0.05) continue;
+      let rest = [[a, b]];
+      for (const [u, v, road] of P) { const n = []; for (const q of rest) { const lo = Math.max(q[0], u), hi = Math.min(q[1], v); if (hi <= lo) { n.push(q); continue; } put(lo, hi, road); if (lo > q[0]) n.push([q[0], lo]); if (hi < q[1]) n.push([hi, q[1]]); } rest = n; }
+      for (const q of rest) put(q[0], q[1], null);
     }
   }
-  return { tops, kerbs, backs, fillets, joints, paves: ownPaves, raised };
+  return { tops, kerbs, backs, fillets, joints, paves: ownPaves, raised, edges };
 }
 
 // ---------------------------------------------------------------- the way along the streets (toxic round 3, M3)
