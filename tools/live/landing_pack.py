@@ -3,7 +3,9 @@
     python tools/live/landing_pack.py CUTDIR [figures|people|stills|clips ...]
 
 figures -> theme/assets/land-figures.webp + .json (the running hero and monsters: trimmed pictures, loops found by comparing
-frames), people -> land-people.webp (the neighbours), land-parade.webp (every kind of monster) + their .css positions printed,
+frames), people -> land-people.webp (the neighbours) + their .css positions printed, goose -> land-goose.webp + -tall (honk_shots.py first),
+street -> land-street.webp / -sky / -things (the layers behind the live goose, cft-honk.js) + land-street-depth.png + .json +
+land-car.glb, teaser -> land-shadows.webp (monsters as plain black shapes: the page gives nothing away),
 stills -> land-*.webp, clips -> land-*.mp4 + first pictures.
 """
 import json
@@ -95,7 +97,7 @@ def figures():
 
 
 def people():
-    for src, name, h in (("cast", "people", 330), ("faces", "parade", 230)):
+    for src, name, h in (("cast", "people", 330),):
         items = []
         for f in sorted((CUT / src).glob("*.png")):
             im = Image.open(f).convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox())
@@ -123,6 +125,74 @@ def clips():
                         "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(p)], check=True)
         im = Image.open(CUT / "film" / name / ("%04d.jpg" % a)).convert("RGB").resize((1040, 586), Image.LANCZOS); im.save(OUT / ("land-%s.webp" % name), quality=78, method=6)
         print(p.name, p.stat().st_size // 1024, "KB")
+
+
+def street():
+    """What landing/street.js took: pictures with their see-through edges, and one 16-bit distance map for all of them."""
+    from scipy import ndimage as ndi
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+    import glb_pack
+    info = json.loads((CUT / "info.json").read_text())
+    W, H = info["size"]
+    rgb = lambda n: Image.open(CUT / (n + ".png")).convert("RGB")
+    rgb("sky").resize((1280, round(1280 * H / W)), Image.LANCZOS).save(OUT / "land-street-sky.webp", quality=62, method=6)
+    layers, items, maps = {}, [], []
+    for name, grid, scale in (("base", 6, 0.8), ("mid", 4, 0.9), ("yellow", 6, 0.9), ("pink", 7, 0.8), ("green", 5, 0.9)):
+        raw = np.fromfile(CUT / (name + ".depth"), np.uint8).reshape(H, W, 4)[::-1].astype(np.float64)
+        cov = raw[..., 3]
+        inv = (raw[..., 0] * 65536 + raw[..., 1] * 256 + raw[..., 2]) / 16777216 * 2   # one over the distance
+        if name == "base":
+            x0, y0, x1, y1 = 0, 0, W, H
+        else:
+            lab, n = ndi.label(ndi.binary_dilation(cov > 100, iterations=8)); size = ndi.sum_labels(cov > 100, lab, range(1, n + 1))
+            keep = np.isin(lab, [i + 1 for i, s in enumerate(size) if s > 60]); cov = cov * keep   # specks are not things
+            ys, xs = np.nonzero(cov > 20); x0, x1, y0, y1 = (int(v) for v in (max(0, xs.min() - 6), min(W, xs.max() + 7), max(0, ys.min() - 6), min(H, ys.max() + 7)))
+        im = rgb(name); im.putalpha(Image.fromarray(cov.astype(np.uint8))); im = im.crop((x0, y0, x1, y1))
+        im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+        if name == "base":
+            im.save(OUT / "land-street.webp", quality=76, method=6, alpha_quality=80, exact=True); print("street", im.size, (OUT / "land-street.webp").stat().st_size // 1024, "KB")
+        else:
+            items.append((name, im))
+        # the distance map: the nearest thing in each cell, and a little further out than its edge, so edges stay on the thing
+        gw, gh = (x1 - x0) // grid + 1, (y1 - y0) // grid + 1
+        z = np.where(cov > 100, inv, 0); near = ndi.maximum_filter(z, size=grid + 1)
+        gx = np.minimum(x0 + np.arange(gw) * (x1 - x0 - 1) / (gw - 1), W - 1).round().astype(int); gy = np.minimum(y0 + np.arange(gh) * (y1 - y0 - 1) / (gh - 1), H - 1).round().astype(int)
+        g = near[np.ix_(gy, gx)]
+        far, idx = ndi.distance_transform_edt(g == 0, return_indices=True)
+        g = np.where(far <= 3, g[tuple(idx)], 0)
+        q = np.where(g > 0, np.clip(np.log(np.maximum(1 / np.maximum(g, 1e-9), 1.0)) / np.log(3000) * 65000 + 1, 1, 65535), 0).astype(np.uint16)
+        maps.append(q); layers[name] = {"box": [x0 / W, y0 / H, x1 / W, y1 / H], "grid": [gw, gh]}
+    at, size = pack(items, 1500, OUT / "land-street-things.webp", 80)
+    for k, (x, y, w, h) in at.items():
+        layers[k]["uv"] = [x / size[0], y / size[1], (x + w) / size[0], (y + h) / size[1]]
+    wide = max(m.shape[1] for m in maps); tall = sum(m.shape[0] for m in maps); d = np.zeros((tall * 2, wide), np.uint8); y = 0
+    for (k, l), m in zip(layers.items(), maps):   # high bytes above, low bytes below
+        l["at"] = y; d[y:y + m.shape[0], :m.shape[1]] = m >> 8; d[tall + y:tall + y + m.shape[0], :m.shape[1]] = m & 255; y += m.shape[0]
+    Image.fromarray(d).save(OUT / "land-street-depth.png", optimize=True)
+    c = info["car"]; f = lambda n, k: np.fromfile(CUT / ("car-%s.bin" % n), np.float32).reshape(-1, k)
+    mk, col = f("mk", 1), f("color", 3); col = np.where(abs(mk - 1) < 0.4, col * np.array(c["color"]), col)
+    glb_pack.write(OUT / "land-car.glb", {"car": {"p": f("position", 3), "n": f("normal", 3), "i": np.fromfile(CUT / "car-index.bin", np.uint32), "c": np.clip(col, 0, 1), "k": None, "uv": None}})
+    keep = {k: info[k] for k in ("fov", "aspect", "eye", "quat", "yaw", "h", "lights")}; keep["car"] = [round(v, 4) for v in c["matrix"]]
+    (OUT / "land-street.json").write_bytes(json.dumps(dict(keep, layers=layers, tall=tall), separators=(",", ":")).encode())
+    for n in ("land-street-sky.webp", "land-street-depth.png", "land-car.glb", "land-street.json"):
+        print(n, (OUT / n).stat().st_size // 1024, "KB")
+
+
+def goose():
+    """The live goose's own first frame, so the picture turns into the scene without a jump."""
+    for src, name, size in (("wide", "land-goose", (2000, 850)), ("tall", "land-goose-tall", (900, 1057))):
+        p = OUT / (name + ".webp"); Image.open(CUT / (src + ".png")).convert("RGB").resize(size, Image.LANCZOS).save(p, quality=80, method=6); print(p.name, p.stat().st_size // 1024, "KB")
+
+
+def teaser():
+    """Black shapes only, cut from the monsters' pictures (CUTDIR/faces, landing/monsters.js): eight of them, no colours, no names."""
+    items = []
+    for n in ("hermit", "spider", "meter", "stoplight", "plow", "squeeze", "pothole", "stairs"):
+        im = Image.open(CUT / "faces" / (n + ".png")).convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox())
+        k = min(230 / im.height, 260 / im.width); im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        a = im.getchannel("A").point(lambda v: min(255, v * 2)); s = Image.new("RGBA", im.size, (23, 18, 51, 255)); s.putalpha(a); items.append((n, s))
+    at, size = pack(items, 1040, OUT / "land-shadows.webp", 60)
+    print(json.dumps({"size": size, "at": at}))
 
 
 for w in WHAT:

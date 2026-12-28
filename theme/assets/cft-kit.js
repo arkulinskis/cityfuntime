@@ -107,6 +107,7 @@
       return ctl;
     },
     load: function () { return chain(ALL); },
+    load3d: function () { return chain(['three.min.js', 'three-gltf.js', 'cft-honk.js']); },   // the live goose on the landing page (cft-land.js)
     key: function () { return 'save.' + (CFT.me ? CFT.me.id : 'guest'); },
     local: function (who) { return get(who ? 'save.' + who : CFT.key(), null); },
     // The player's save: the server copy for signed-in players (or this device's copy if it is newer), else this device's.
