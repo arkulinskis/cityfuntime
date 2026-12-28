@@ -5,6 +5,7 @@
      data-ledge="from,to"  the top edge of this element is ground, between these two parts of its width
      data-mons="duck,cone" who stands there first      data-free: it starts grey
    Pictures: land-figures.webp + .json (tools/live/landing_shots.py takes them, landing_pack.py packs them).
+   The goose at the top starts as a picture and comes alive (wake, cft-honk.js).
    Reduced motion or data saver: nothing moves, everything is in colour, the clips get play buttons.
    Knobs: T below. */
 (function () {
@@ -23,7 +24,7 @@
 
   function Land(root) {
     var self = this, still = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData);
-    var data = null, sheet = null, layer = null, hud = null, ledges = [], mons = [], bits = [], hero = null, raf = 0, last = 0, U = 60, dead = false, paused = still, count = 0, off = [], measureT = 0;
+    var data = null, sheet = null, layer = null, hud = null, ledges = [], mons = [], bits = [], hero = null, raf = 0, last = 0, U = 60, dead = false, paused = still, count = 0, off = [], measureT = 0, live = null;
     var listen = function (el, ev, fn, o) { el.addEventListener(ev, fn, o); off.push(function () { el.removeEventListener(ev, fn, o); }); };
     var rnd = function (a, b) { return a + Math.random() * (b - a); }, pick = function (a) { return a[Math.random() * a.length | 0]; }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
@@ -177,12 +178,31 @@
     /* ---- your part: click the page and somebody drops out of the sky ---- */
     function drop(e) {
       if (paused || !hero || e.target.closest('a, button, input, summary, details, form, label, iframe, .land-hud') || String(getSelection())) return;
+      if (live && live.poke(e.clientX, e.clientY)) return;   // you poked the goose
       var R = root.getBoundingClientRect(), x = e.clientX - R.left, y = e.clientY - R.top, l = null, bd = 1e9, v = view();
       ledges.forEach(function (q) { var d = q.y - y; if (q.y < v.t || q.y > v.b + 40) return; d = d < 0 ? 1000 - d : d; if (d < bd) { bd = d; l = q; } });
       if (!l) return; l.met = true; l.clear = 0; add(pick(Object.keys(KIND)), l, x, Math.min(y, l.y - U)); bit('word small', clamp(x, l.x1, l.x2), Math.min(y, l.y - U) - 20, pick(['QUACK?', 'HONK!', 'UH-OH', 'WHEE!', 'OI!']), { '--r': rnd(-8, 8) + 'deg' });
     }
-    function setPaused(v) { paused = v; root.classList.toggle('is-paused', v); var b = hud && hud.querySelector('button'); if (b) { b.textContent = v ? 'Play' : 'Pause'; b.setAttribute('aria-label', v ? 'Start the moving figures and clips again' : 'Stop the moving figures and clips'); } root.querySelectorAll('[data-free] video').forEach(function (x) { var el = x.closest('[data-free]'); if (v) x.pause(); else if (el._free && el._seen) x.play().catch(function () {}); }); if (v) root.querySelectorAll('[data-free]').forEach(function (el) { free(el); }); }
+    function setPaused(v) { paused = v; if (live) live.pause(v); root.classList.toggle('is-paused', v); var b = hud && hud.querySelector('button'); if (b) { b.textContent = v ? 'Play' : 'Pause'; b.setAttribute('aria-label', v ? 'Start the moving figures and clips again' : 'Stop the moving figures and clips'); } root.querySelectorAll('[data-free] video').forEach(function (x) { var el = x.closest('[data-free]'); if (v) x.pause(); else if (el._free && el._seen) x.play().catch(function () {}); }); if (v) root.querySelectorAll('[data-free]').forEach(function (el) { free(el); }); }
 
+    /* ---- Honkzilla: the picture at the top comes alive (cft-honk.js); what it does to the page is here ---- */
+    function wake() {
+      var top = root.querySelector('.lp-hero'), net = navigator.connection || {}; if (still || dead || !top || !window.CFT || !CFT.load3d || /2g|3g/.test(net.effectiveType || '') || navigator.deviceMemory < 3 || !window.WebGL2RenderingContext) return;
+      var at = function () { var a = top.getBoundingClientRect(), b = root.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top }; };
+      CFT.load3d().then(function () {
+        if (dead) return;
+        live = CFTHonk.mount(top, {
+          awake: function () { if (hud) hud.hidden = false; },
+          say: function (x, y, text, cls) { var o = at(); bit('word goose ' + cls, x + o.x, y + o.y, text, { '--r': rnd(-9, 9) + 'deg' }); },
+          stomp: function () { mons.forEach(function (m) { if (m.l === ledges[0] && !m.out && !m.fall) { m.fall = true; m.vy = -rnd(6, 9) * U; m.y -= 1; } }); if (hero.l === ledges[0] && hero.st === 'free') { hero.st = 'cheer'; hero.play('jump', 0.12); } },
+          snack: function () {   // somebody small at the front, if there is anybody
+            var l = ledges[0], a = here(l).filter(function (m) { return m.x < self.w * 0.45; }); if (!a.length) { l.met = true; var n = add('duck', l, l.x1 + (l.x2 - l.x1) * 0.25); if (n) a = [n]; } a.sort(function (p, q) { return p.x - q.x; }); var m = a[0]; if (!m) return null;
+            return { at: function () { var o = at(); return mons.indexOf(m) < 0 || m.out ? null : { x: m.x - o.x, y: m.y - o.y - U * 0.7 }; }, eat: function () { var i = mons.indexOf(m); if (i < 0) return; puff(m.x, m.y); m.gone(); mons.splice(i, 1); } };
+          }
+        });
+        live.pause(paused);
+      }).catch(function () { /* the picture stays a picture */ });
+    }
     function start() {
       layer = document.createElement('div'); layer.className = 'land-layer'; layer.setAttribute('aria-hidden', 'true'); root.appendChild(layer);
       root.querySelectorAll('[data-ledge]').forEach(function (el) { var f = (el.dataset.ledge || '0,1').split(','); ledges.push({ el: el, from: +f[0] || 0, to: +f[1] || 1, mons: (el.dataset.mons || '').split(',').filter(Boolean) }); });
@@ -193,10 +213,10 @@
       }
       hud = document.createElement('div'); hud.className = 'land-hud'; hud.hidden = true; hud.innerHTML = '<span><b>0</b> bonked</span><small>' + (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' the page to drop one in</small><button type="button"></button>'; root.appendChild(hud); var fo = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target._in = e.isIntersecting; }); hud.classList.toggle('up', [].some.call(root.querySelectorAll('[data-land-form], .land-again'), function (f) { return f._in; })); }); root.querySelectorAll('[data-land-form], .land-again').forEach(function (f) { fo.observe(f); }); off.push(function () { fo.disconnect(); }); hud.querySelector('button').onclick = function () { setPaused(!paused); };
       setPaused(false); hero.y = -1e6; fill(l); var v = view(); if (l.y > v.t && l.y < v.b + 200) { hero.y = v.t - U; hero.x = l.x1 + U; } go(l, l.x1 + (l.x2 - l.x1) * 0.34);
-      listen(root, 'click', drop); listen(window, 'resize', measure); last = performance.now(); raf = requestAnimationFrame(frame);
+      listen(root, 'click', drop); listen(window, 'resize', measure); last = performance.now(); raf = requestAnimationFrame(frame); wake();
     }
-    this.debug = function () { return { hero: hero, mons: mons, ledges: ledges, count: count, U: U, still: still, frame: frame, add: add, layer: layer }; };
-    this.end = function () { dead = true; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); if (layer) layer.remove(); if (hud) hud.remove(); root.querySelectorAll('[data-free]').forEach(function (el) { clearTimeout(el._alone); }); };
+    this.debug = function () { return { hero: hero, mons: mons, ledges: ledges, count: count, U: U, still: still, frame: frame, add: add, layer: layer, live: live }; };
+    this.end = function () { dead = true; if (live) live.end(); live = null; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); if (layer) layer.remove(); if (hud) hud.remove(); root.querySelectorAll('[data-free]').forEach(function (el) { clearTimeout(el._alone); }); };
 
     /* ---- the address box: what you typed waits on the start screen (cft-ui.js U.startScreen) ---- */
     try { if (localStorage.getItem('cityfuntime.save.guest')) root.classList.add('has-life'); } catch (e) { /* blocked */ }

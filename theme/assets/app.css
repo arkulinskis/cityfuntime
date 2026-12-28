@@ -438,8 +438,13 @@ html.ui-modal-open { overflow: hidden; }
 .ui .page-landing h1, .ui .page-landing h2 { letter-spacing: -.025em; line-height: 1.02; }
 .ui .land-sec h2, .ui .land-parade h2, .ui .land-lava h2, .ui .land-end h2 { font-size: clamp(2.1rem, 5vw, 3.9rem); margin: 0 0 14px; }
 .lp-hero { position: relative; overflow: hidden; background: #171233; min-height: min(86vh, 800px); display: grid; align-items: center; }
-.land-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 88% 50%; }
-.lp-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(270deg, rgba(23, 18, 51, .94) 30%, rgba(23, 18, 51, .7) 46%, rgba(23, 18, 51, 0) 60%); }
+.land-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 88% 50%; } .lp-hero .land-art { object-position: 47% 8%; }
+/* the same street live in 3D over the picture (cft-honk.js); it bites words out of the headline */
+.land-live { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; opacity: 0; transition: opacity .25s; } .land-live.on { opacity: 1; }
+.land-word { display: inline-block; transform-origin: 0 50%; } .land-word.held { position: relative; z-index: 9; will-change: transform; } .land-word.landed { animation: land-plop .45s var(--ease-out); }
+.land-word.bitten { mask: radial-gradient(circle at .02em 40%, #0000 .17em, #000 .18em), radial-gradient(circle at .1em 58%, #0000 .15em, #000 .16em), radial-gradient(circle at .3em 24%, #0000 .1em, #000 .11em); mask-composite: intersect; }
+@keyframes land-plop { 0% { transform: scale(1.14, .72); } 45% { transform: scale(.95, 1.09); } 100% { transform: none; } }
+.lp-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(270deg, rgba(23, 18, 51, .84) 26%, rgba(23, 18, 51, .66) 46%, rgba(23, 18, 51, 0) 58%); }
 .lp-hero .land-copy { position: relative; z-index: 6; width: min(1240px, 100%); margin: 0 auto; padding: 48px 24px 150px; pointer-events: none; }
 .lp-hero .land-copy > *, .lp-hero .land-copy > anvil-dropzone > * { margin-left: auto; width: min(560px, 48%); pointer-events: auto; }   /* Anvil wraps repeating and named blocks in its own tag */
 .ui .lp-hero h1 { color: #fff; font-size: clamp(2.7rem, 5.6vw, 5rem); margin-bottom: 18px; }
@@ -477,9 +482,11 @@ html.ui-modal-open { overflow: hidden; }
 .ui .land-parade h2 { color: var(--ink); } .land-parade .land-head p { color: #463b12; }
 .land-cells { --k: .56; list-style: none; margin: 40px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 30px 22px; }
 .land-cells li { display: grid; justify-items: center; gap: 8px; text-align: center; font: 600 1rem/1.2 var(--font-display); color: var(--ink); }
-.land-cells i { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-parade.webp) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(1400px * var(--k)) auto; transform-origin: 50% 100%; }
-.land-cells.mons li { width: 148px; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .land-cells li:hover i { animation: land-hop .5s var(--ease-out); } }
+.land-cells i { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-people.webp) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(1400px * var(--k)) auto; transform-origin: 50% 100%; }
+/* the other monsters: dark shapes, no names (the user: "keep the monster list hidden for the discovery part") */
+.land-shadows { --k: .8; display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 26px clamp(18px, 4vw, 56px); margin-top: 44px; }
+.land-shadows i { width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-shadows.webp) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(1040px * var(--k)) auto; transform-origin: 50% 100%; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {   .land-cells li:hover i, .land-shadows i:hover { animation: land-hop .5s var(--ease-out); } }
 @keyframes land-hop { 30% { transform: translateY(-16px) scale(.96, 1.06); } 70% { transform: scale(1.08, .92); } }
 
 .land-lava { position: relative; background: #3a0f08; overflow: hidden; border-block: 3px solid var(--c-edge); }
@@ -489,7 +496,7 @@ html.ui-modal-open { overflow: hidden; }
 .ui .land-lava h2 { color: #fff; } .land-lava p { color: #ffe9d6; }
 .land-lava .land-kit { margin: 0; transform: rotate(2deg); } .land-kit img { aspect-ratio: 97 / 76; }
 
-.land-cells.folk { --k: .84; gap: 24px 10px; justify-content: space-between; } .land-cells.folk i { background-image: url(land-people.webp); }
+.land-cells.folk { --k: .84; gap: 24px 10px; justify-content: space-between; }
 .land-cells.folk li { color: var(--c-ink); }
 
 .land-end { background: #171233; color: #fff; position: relative; }
@@ -502,7 +509,7 @@ html.ui-modal-open { overflow: hidden; }
 .land-web { position: absolute; left: 0; top: 0; height: 4px; background: #fff; border-block: 1px solid var(--ink); transform-origin: 0 50%; border-radius: 4px; }
 .land-bit { position: absolute; z-index: 3; }
 .land-bit.word { font: 700 clamp(1.5rem, 2.6vw, 2.2rem)/1 var(--font-display); color: var(--c-accent); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; animation: land-word .75s var(--ease-out) both; }
-.land-bit.word.small { color: #fff; font-size: 1.3rem; }
+.land-bit.word.small { color: #fff; font-size: 1.3rem; } .land-bit.word.goose { animation-duration: 1.05s; } .land-bit.word.goose:not(.small) { font-size: clamp(1.9rem, 3.4vw, 3rem); } .land-bit.word.honk { font-size: clamp(2.6rem, 6vw, 5.4rem); -webkit-text-stroke-width: 11px; }
 .land-bit.ring { width: 76px; height: 76px; margin: -38px; border: 5px solid #fff; border-radius: 50%; animation: land-ring .32s ease-out both; }
 .land-bit.coin, .land-bit.star { width: 20px; height: 20px; margin: -10px; background: var(--c-accent); border: 2px solid var(--ink); border-radius: 50%; animation: land-fling .8s cubic-bezier(.2, .7, .5, 1) both; }
 .land-bit.star { border: 0; border-radius: 0; width: 26px; height: 26px; clip-path: polygon(50% 0, 63% 35%, 100% 36%, 70% 58%, 81% 95%, 50% 73%, 19% 95%, 30% 58%, 0 36%, 37% 35%); }
@@ -527,7 +534,7 @@ html.ui-modal-open { overflow: hidden; }
 @media (max-width: 760px) {
   .lp-section { padding: 38px 0; }
   .lp-hero { min-height: 0; align-items: end; }
-  .lp-hero .land-art { height: 460px; object-position: 50% 12%; }
+  .lp-hero .land-art, .land-live { height: 460px; } .lp-hero .land-art { object-position: 44% 8%; }
   .lp-hero::before { background: linear-gradient(180deg, rgba(23, 18, 51, 0) 300px, rgba(23, 18, 51, .9) 372px, #171233 440px); }
   .lp-hero .land-copy { padding: 372px 20px 44px; } .lp-hero .land-ground { top: 346px; bottom: auto; } .lp-hero .land-copy > *, .lp-hero .land-copy > anvil-dropzone > * { width: 100%; }
   .land-form > div { flex-direction: column; } .land-form .ui-btn { width: 100%; }
@@ -537,9 +544,9 @@ html.ui-modal-open { overflow: hidden; }
   .land-two .land-shot + .land-shot, .land-places .land-shot, .land-places .land-shot:nth-child(4) { margin-top: 90px; } .land-places .land-shot:nth-child(2), .land-places .land-shot:nth-child(3) { margin-top: 0; }
   .land-lava .land-wrap { padding-top: 64px; padding-bottom: 150px; }
   .land-lava::before { background: rgba(30, 8, 18, .62); }
-  .land-cells { --k: .42; gap: 24px 8px; } .land-cells.mons li { width: 104px; font-size: .95rem; } .land-cells.folk { --k: .62; justify-content: center; } .land-cells.folk li { min-width: 76px; }
+  .land-cells { --k: .42; gap: 24px 8px; } .land-shadows { --k: .52; gap: 20px 16px; } .land-cells.folk { --k: .62; justify-content: center; } .land-cells.folk li { min-width: 76px; }
   .land-end .land-wrap { padding-top: 64px; padding-bottom: 150px; }
-  .land-hud small { display: none; } .land-hud.up { top: 74px; bottom: auto; left: 12px; }   /* never over the address box */
+  .land-hud small { display: none; } .land-hud.up { top: 74px; bottom: auto; left: auto; right: 12px; }   /* never over the address box */
 }
 @media (prefers-reduced-motion: reduce) { .land-kit { transform: none !important; } }
 /* ===== life.html ===== */

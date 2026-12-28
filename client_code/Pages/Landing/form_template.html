@@ -3,10 +3,12 @@
     <!-- #landing (Persuade). Every picture and clip comes out of the running game (tools/live/landing_shots.py, then
          landing_pack.py). The hero and the monsters that run over the page are theme/assets/cft-land.js: data-ledge = ground,
          data-mons = who stands there first, data-free = grey until the first one there is beaten. Styles: app.css "landing".
+         The goose at the top: a picture first, then the same scene live in 3D (theme/assets/cft-honk.js).
+         The other monsters stay a secret (2026-12-27): dark shapes only, no names, no list.
          Keep .lp-hero and its sign-up link (tests look for them). -->
     <div class="page-landing" anvil:dom-node="land">
 <section class="lp-hero">
-  <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp"><img class="land-art" src="_/theme/land-goose.webp" width="2000" height="850" alt="A goose as tall as the buildings walks down a street in City Fun Time" fetchpriority="high"></picture>
+  <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=2"><img class="land-art" src="_/theme/land-goose.webp?v=2" width="2000" height="850" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
   <div class="land-copy">
     <h1>There's a giant goose on your street.</h1>
     <p class="lp-lead">City Fun Time rebuilds your real neighbourhood in 3D, straight from the map. Then the monsters move in. Grab a rubber chicken.</p>
@@ -23,8 +25,8 @@
 </div></section>
 
 <section class="land-parade"><div class="land-wrap">
-  <div class="land-head"><h2>Twenty-eight kinds of trouble, all made of city.</h2><p>Traffic cones, trash cans, a hot-dog stand with claws. They grow with you, in every size and colour.</p></div>
-  <ul class="land-cells mons"><li><i style="--x:0;--y:232;--w:232;--h:230"></i><span>Hot-dog hermit</span></li><li><i style="--x:765;--y:0;--w:219;--h:230"></i><span>Cone gremlin</span></li><li><i style="--x:120;--y:464;--w:120;--h:230"></i><span>Stoplight cyclops</span></li><li><i style="--x:1122;--y:0;--w:232;--h:230"></i><span>Furious goose</span></li><li><i style="--x:539;--y:0;--w:224;--h:230"></i><span>Cart golem</span></li><li><i style="--x:252;--y:696;--w:250;--h:210"></i><span>Snowplough rhino</span></li><li><i style="--x:242;--y:464;--w:222;--h:230"></i><span>Tomato tosser</span></li><li><i style="--x:0;--y:0;--w:166;--h:230"></i><span>Trash goblin</span></li><li><i style="--x:0;--y:696;--w:250;--h:214"></i><span>Pothole chomper</span></li><li><i style="--x:923;--y:464;--w:250;--h:221"></i><span>Duck</span></li><li><i style="--x:364;--y:232;--w:218;--h:230"></i><span>Meter mantis</span></li><li><i style="--x:504;--y:696;--w:250;--h:206"></i><span>Cable spider</span></li><li><i style="--x:1008;--y:696;--w:250;--h:157"></i><span>Escalapede</span></li><li><i style="--x:234;--y:232;--w:128;--h:230"></i><span>Shopping bagfish</span></li><li><i style="--x:252;--y:912;--w:250;--h:135"></i><span>Gutter rat</span></li><li><i style="--x:403;--y:0;--w:134;--h:230"></i><span>Brick brute</span></li><li><i style="--x:832;--y:232;--w:114;--h:230"></i><span>Trash bandit</span></li><li><i style="--x:786;--y:464;--w:135;--h:230"></i><span>Subway worm</span></li><li><i style="--x:986;--y:0;--w:134;--h:230"></i><span>Rooftop gargoyle</span></li><li><i style="--x:584;--y:232;--w:246;--h:230"></i><span>Pigeonzilla</span></li><li><i style="--x:1184;--y:232;--w:177;--h:230"></i><span>Lost-sock ghost</span></li><li><i style="--x:756;--y:696;--w:250;--h:196"></i><span>Accordion bat</span></li><li><i style="--x:948;--y:232;--w:234;--h:230"></i><span>Sidewalk slime</span></li><li><i style="--x:466;--y:464;--w:132;--h:230"></i><span>Wi-Fi wraith</span></li><li><i style="--x:600;--y:464;--w:184;--h:230"></i><span>Static wisp</span></li><li><i style="--x:0;--y:912;--w:250;--h:151"></i><span>Seagull sniper</span></li><li><i style="--x:168;--y:0;--w:233;--h:230"></i><span>King Blob</span></li><li><i style="--x:0;--y:464;--w:118;--h:230"></i><span>Spitball gremlin</span></li></ul>
+  <div class="land-head"><h2>The goose is the polite one.</h2><p>Twenty-seven other kinds of trouble live in your city. We're not telling you what they are. You'll know them when they bite.</p></div>
+  <div class="land-shadows" role="img" aria-label="Eight dark shapes of monsters you have not met yet"><i style="--x:234;--y:0;--w:218;--h:230"></i><i style="--x:0;--y:0;--w:232;--h:230"></i><i style="--x:454;--y:0;--w:120;--h:230"></i><i style="--x:576;--y:0;--w:260;--h:222"></i><i style="--x:262;--y:232;--w:260;--h:215"></i><i style="--x:0;--y:232;--w:260;--h:218"></i><i style="--x:524;--y:232;--w:260;--h:204"></i><i style="--x:0;--y:452;--w:260;--h:163"></i></div>
 </div></section>
 
 <section class="land-sec"><div class="land-wrap">
