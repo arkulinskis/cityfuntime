@@ -261,6 +261,9 @@ C.attach = function (G) {
     } else if (kind === 'crane') {         // the chapter card: high above you, rising and turning
       const yaw = (W.player.face || 0) + 0.6 * side;
       s = { a: ph.clone().add(V3(Math.sin(yaw) * 11, 5.5, Math.cos(yaw) * 11)), b: ph.clone().add(V3(Math.sin(yaw + 0.5 * side) * 13, 11, Math.cos(yaw + 0.5 * side) * 13)), la: ph.clone().add(up(-0.6)), lb: ph.clone().add(up(-1)), fa: 55, fb: 50, wide: true };
+    } else if (kind === 'win') {           // your face, close, from beside whoever you talk to: the mission is done
+      const F = toS, r2 = V3(-F.z, 0, F.x).multiplyScalar(side); if (!sp) F.set(-Math.sin(yaw0), 0, -Math.cos(yaw0)), r2.set(-F.z * side, 0, F.x * side);
+      s = { a: ph.clone().addScaledVector(F, 1.25).addScaledVector(r2, 0.72).add(up(0.02)), b: ph.clone().addScaledVector(F, 1.02).addScaledVector(r2, 0.55).add(up(0.03)), la: ph.clone().add(up(-0.09)), lb: ph.clone().add(up(-0.05)), fa: 42, fb: 38 };
     } else {                               // 'hero': you, from the front (phone calls, or nobody to look at)
       const F = sp ? toS : V3(-Math.sin(yaw0), 0, -Math.cos(yaw0)), r2 = V3(-F.z, 0, F.x).multiplyScalar(side);
       kind = 'hero';
@@ -269,7 +272,7 @@ C.attach = function (G) {
     s.kind = kind;
     // characters are drawn at W.CHAR_K (2026-11-28): the camera comes in by the same factor so faces fill the shot as before
     // (around what it looks at; over-the-shoulder around your head, so your shoulder stays in the frame). Somebody bigger: further back.
-    const ck = Math.max(W.CHAR_K || 1, kind === 'hero' || kind === 'crane' ? me.k : Math.max(me.k * (kind === 'close' ? 0 : 1), H ? H.k : 0));
+    const ck = Math.max(W.CHAR_K || 1, kind === 'hero' || kind === 'win' || kind === 'crane' ? me.k : Math.max(me.k * (kind === 'close' ? 0 : 1), H ? H.k : 0));
     if (kind !== 'crane') for (const [k, l] of [['a', 'la'], ['b', 'lb']]) { const o = kind === 'ots' ? ph : s[l]; s[k] = o.clone().add(s[k].clone().sub(o).multiplyScalar(ck * (v.near || 1))); }
     // a tall phone screen sees less from side to side: wide shots step back so both people stay in the frame
     const aspect = aspectNow();
@@ -439,7 +442,7 @@ C.attach = function (G) {
         const pos = shot.a.clone().lerp(shot.b, e), look = shot.la.clone().lerp(shot.lb, e);
         const fov = shot.fa + (shot.fb - shot.fa) * e;
         W.cine = { pos, look, fov, face: faceNow(), pose, still: true };
-        if (!sc.dark && shot.need && (sc.lookT = (sc.lookT || 0) + dt) > TC.again) {   // somebody walked, or a car drove, into the picture: another shot
+        if (!sc.dark && shot.kind !== 'win' && shot.need && (sc.lookT = (sc.lookT || 0) + dt) > TC.again) {   // somebody walked, or a car drove, into the picture: another shot
           sc.lookT = 0;
           if (goodAt(pos, look, fov, 'crane', shot.need.length ? shot.need.map(f => [headOf(f), f]) : [[myHead(), null]], people(), false)) sc.lost = 0;
           else if (++sc.lost > 1) { sc.lost = 0; const s2 = plan(shot.need.length ? 'close' : 'hero', { fig: shot.need[0] || null }, shot.side || 1); if (s2) { shot = s2; shotT = 0; } }
@@ -537,6 +540,8 @@ C.attach = function (G) {
         const fig = sp.id ? figOf(sp.id) : null;
         if (fig) addFig(fig);
         speaker = { id: sp.id, fig };
+        const mood = window.CFTFaces && sp.id && sp.id !== 'narrator' ? window.CFTFaces.moodOf(sp.text, sp.id, o.kind) : 'calm';   // their face says what the line says, yours answers (cft-faces.js)
+        if (W.mood) { if (fig) W.mood(fig, mood); W.mood(null, mood === 'calm' ? 'calm' : window.CFTFaces.back(mood)); }
         const clip = sp.id && sp.id !== 'everyone' ? Cn.clip(sp.id, raw, o.vplace) : null;
         const text = U.touchWords(G.text(sp.text, o.ctx));   // the clip above is found by the written line, this is only what you read
         const dur = clip && voiceOn() ? clip.dur : Math.max(2.2, text.length * 0.058);
@@ -591,7 +596,9 @@ C.attach = function (G) {
         setTimeout(() => card.classList.add('in'), 20);
         sfx('stamp');
         if (main.fig) main.fig.userData.cheerT = 1.6;
-        setShot(main.fig ? 'low' : 'hero', main, 2.2, { face: '🏆' });
+        if (W.mood) { W.mood(null, 'joy', 7); if (main.fig) W.mood(main.fig, 'joy', 5); }
+        pose = 'cheer';
+        if (!setShot('win', { fig: null }, 2.2, { face: '🏆' }) && !setShot('hero', { fig: null }, 2.2, { face: '🏆' }) && main.fig) setShot('low', main, 2.2, { face: '🏆' });   // you did it: your own face, for once (2026-12-28)
         await wait(1700);
       }
     } finally {
@@ -600,7 +607,8 @@ C.attach = function (G) {
       cancelAnimationFrame(raf);
       clearInterval(watchdog);
       document.removeEventListener('keydown', key, true);
-      for (const f of sc.figs) { f.userData.cine = false; f.userData.talk = 0; if (W.mouth) W.mouth(f, 0); }
+      for (const f of sc.figs) { f.userData.cine = false; f.userData.talk = 0; if (W.mouth) W.mouth(f, 0); if (W.mood && f.userData.mood) W.mood(f, f.userData.mood, 2.5); }
+      if (W.mood) W.mood(null, o.kind === 'outro' ? 'joy' : 'smile', o.kind === 'outro' ? 6 : 2);
       root.classList.remove('in');
       root.classList.add('out');
       if (window.ArkMusic) window.ArkMusic.duck(1);

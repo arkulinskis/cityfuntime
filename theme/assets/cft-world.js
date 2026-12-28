@@ -6358,7 +6358,13 @@ float cftWhole() {
   }
   function hairRest(hair) { const b = hair.userData.bend; for (const a of [b.o, b.ov, b.q, b.qv, b.pv, b.U.uBend.value, b.U.uTip.value]) a.set(0, 0, 0); b.wv = b.tw = b.twv = b.U.uWave.value = b.U.uTwist.value = 0; }
   const loGeoOf = new Map();   // full skin geometry -> [full, light] (userData doesn't survive a clone with geometries in it)
-  function loOf(o) { return loGeoOf.get(o.geometry) || null; }
+  function loOf(o) { return loGeoOf.get(o.userData.faceOf || o.geometry) || null; }
+  // faces that feel something (cft-faces.js): W.mood(figure or null = you, mood, seconds) and W.moodRest(figure or null, mood) = how
+  // they look in between. Only you and the people somebody asks a mood of (quest givers); passers-by keep their plain face.
+  const FACES = !LOW && window.CFTFaces ? window.CFTFaces.create(THREE) : null;
+  W.faces = FACES;
+  W.mood = (g, mood, secs) => { const u = g ? g.userData : body && body.userData; if (FACES && u) FACES.set(u, mood, secs); };
+  W.moodRest = (g, mood) => { const u = g ? g.userData : body && body.userData; if (FACES && u) FACES.rest(u, mood); };
   const _hp = new THREE.Vector3();
   function anySeen(o) {   // does anything under this joint get drawn?
     if (!o.visible) return false;
@@ -6373,7 +6379,7 @@ float cftWhole() {
     const cx = camera.position.x, cz = camera.position.z;
     for (const g of only ? [only] : modelPeople) {
       const u = g.userData, m = u.model;
-      if (!g.parent) { if (++m.miss > 240) modelPeople.delete(g); continue; }
+      if (!g.parent) { if (++m.miss > 240) { modelPeople.delete(g); if (FACES) FACES.drop(u); } continue; }
       m.miss = 0;
       g.getWorldPosition(_gp);
       const d = Math.hypot(_gp.x - cx, _gp.z - cz);
@@ -6390,7 +6396,7 @@ float cftWhole() {
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
       const lo = g !== body && !only && d > PERF.modelLoR + (m.lo ? 0 : 2);
       if (u.hair) u.hair.userData.lod(lo && d > 5);
-      if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
+      if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = lo ? loOf(o)[1] : o.userData.faceGeo || loOf(o)[0]; }
       const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const B = m.bones;
@@ -6411,11 +6417,13 @@ float cftWhole() {
         if (m.hb !== bend) { m.hb = bend; if (bend) u.hair.rotation.set(0, 0, 0); if (u.hair.userData.bend) { if (bend) u.hair.userData.bend.pa = null; else hairRest(u.hair); } }
         if (bend) hairBend(u.hair, dt); else hairSpring(u, m, _gp, dt);
       }
-      if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - (u.mouthOpen || 0) * 0.27);
+      const fc = FACES && FACES.tick(u, m, dt, !lo && (g === body || !!only || d < 14));
+      if (fc && B.Head) B.Head.quaternion.multiply(_twq.setFromEuler(_twe.set(-fc.nod, 0, fc.tilt)));
+      if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - Math.min(1, (u.mouthOpen || 0) + (fc ? fc.op : 0)) * 0.27);
       m.blinkT -= dt;
       if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = 2.5 + Math.random() * 4; }
       const shut = m.blink > 0 ? Math.sin(Math.PI * Math.max(0, 1 - (m.blink -= dt) / 0.16)) : 0;
-      for (const l of ['LidL', 'LidR']) if (B[l]) B[l].quaternion.setFromAxisAngle(XAX, -shut * 0.77);
+      for (const l of ['LidL', 'LidR']) if (B[l]) B[l].quaternion.setFromAxisAngle(XAX, -(fc ? shut + (1 - shut) * fc.lid : shut) * 0.77);
       // the hand slots (weapons, balloons) follow the model's palms
       for (const [slot, elbow, bone] of [['handR', 'elbowR', 'RightHand'], ['handL', 'elbowL', 'LeftHand']]) {
         const h = u[slot];
@@ -7402,10 +7410,11 @@ float cftWhole() {
   let bodyWas = null;   // the old look stays until the new one can be drawn: no blink while you try things on
   W.setLook = function (look) {
     if (body && body.visible) { if (bodyWas) avatar.remove(bodyWas); bodyWas = body; } else if (body) avatar.remove(body);
-    const swap = () => { if (bodyWas) { avatar.remove(bodyWas); bodyWas = null; } };
+    const swap = () => { if (bodyWas) { avatar.remove(bodyWas); if (FACES) FACES.drop(bodyWas.userData); bodyWas = null; } }, ub = body && body.userData;
     capeShirt = (look && look.shirt) || 0x3b5bdb;
     body = look && !look.model ? W.realPerson(look, 'player') : W.person(look);   // your own look = the closest realistic townsperson
     avatar.add(body);
+    if (ub) Object.assign(body.userData, { mood: ub.mood, moodT: ub.moodT, moodRest: ub.moodRest });   // new clothes, same feelings
     body.traverse(o => { if (o.isMesh) o.castShadow = !LOW; });
     // you are never drawn twice (2026-12-18, the user saw the low-poly figure first, then the realistic one): while your
     // realistic model loads, nothing is shown; the built figure only comes back if the model can't load (8 s at most)
@@ -10448,6 +10457,7 @@ float cftWhole() {
     W.unlock();
     if (POST) POST.dispose();
     if (CAPE) CAPE.dispose();
+    if (FACES) for (const g of modelPeople) FACES.drop(g.userData);
     STRIKE.dispose(); if (BITS) BITS.dispose();
     if (GFX) GFX.dispose();   // also gives three.js its own light shaders back (a low-quality world may follow)
     try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* ignore */ }

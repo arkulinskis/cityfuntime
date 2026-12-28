@@ -137,6 +137,12 @@ window.__cineOut = []; window.__cineDone = false;
       await waitFor(() => $('.cft-cine'));
       for (let i = 0; i < 12 && !/Mission complete/i.test(($('[data-ccard]') || {}).textContent || ''); i++) { $('.cft-cine-wrap') && $('.cft-cine-wrap').click(); await sleep(120); }
       ok(/Mission complete/i.test($('[data-ccard]').textContent), 'the outro ends with a MISSION COMPLETE stamp');
+      if (W.faces) { // faces (2026-12-28): you beam when it is done, and a line picks its own look
+        const me = W.avatar.children.find(c => c.userData && c.userData.head), w0 = W.faces.writes; await sleep(400); W.render();
+        ok(me && me.userData.mood === 'joy' && max.obj.userData.mood === 'joy', 'mission complete: you and Max beam (' + (me && me.userData.mood) + ', ' + max.obj.userData.mood + ')');
+        ok(!me.userData.model || (me.userData.model.face && me.userData.model.face.w.sl > 0.3), 'the smile is on your face, not only in the notes (' + (me.userData.model && me.userData.model.face ? me.userData.model.face.w.sl.toFixed(2) : 'no model here') + ', written ' + (W.faces.writes - w0) + ' times)');
+        const M = window.CFTFaces.moodOf; ok(M('Max: I am sorry. I miss her.', 'max') === 'sad' && M('They stole it! How dare they!', 'rosa') === 'angry' && M('No way!', 'kai') === 'surprised' && M('Perfect! Thank you!', 'sam') === 'joy', 'a line is said with the face that fits it');
+      }
       await pOut;
       ok(!$('.cft-cine') && W.cine === null, 'the stamp goes and play resumes');
     }

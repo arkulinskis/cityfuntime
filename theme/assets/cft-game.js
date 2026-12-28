@@ -1849,6 +1849,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const d = Math.hypot(a.x - p.x, a.z - p.z);
       const u = a.obj.userData;
       a.obj.rotation.y = d < 12 ? Math.atan2(p.x - a.x, p.z - a.z) + Math.PI : u.standYaw != null ? u.standYaw : a.obj.rotation.y;   // idle: facing the street
+      if (d < 14 && W.moodRest) W.moodRest(a.obj, a.open && a.open.length ? 'smile' : 'calm');
       if (!u.cine) {   // in a cut-scene cft-cine.js animates them (talking, the mouth)
         if (u.cheerT > 0) u.cheerT -= dt;   // just accepted a mission: arms up!
         W.animate(a.obj, 0, dt, u.cheerT > 0 ? 'cheer' : d < 6 && (a.open && a.open.length) ? 'wave' : null);
@@ -3091,8 +3092,15 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   G.saveNow = doSave;
 
   // ------------------------------------------------------------------ main loop
+  // how you look when nothing special happens (cft-faces.js): hurt, worn out, on your guard, flying, having a good day
+  let moodT = 0;
+  function moodTick(dt) {
+    if ((moodT -= dt) > 0 || !W.moodRest) return; moodT = 0.3;
+    const F = G.fun, p = P(), hp = F && F.hp ? F.hp() / Math.max(1, F.maxHp()) : 1, foe = F && F.monsters && F.monsters.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 11);
+    W.moodRest(null, F && F.dying ? 'sad' : hp < 0.3 ? 'worried' : foe ? 'firm' : W.fly && W.fly.k > 0.4 || W.tether ? 'joy' : save.energy < 12 ? 'tired' : W.ride().kind ? 'smile' : save.happy > 70 ? 'smile' : save.happy < 25 ? 'sad' : 'calm');
+  }
   function tick(dt, paused) {
-    rt.t += dt;
+    rt.t += dt; moodTick(dt);
     if (!paused) {
       save.clock += dt / 60; save.gameMin += dt;
       save.playMs += dt * 1000;

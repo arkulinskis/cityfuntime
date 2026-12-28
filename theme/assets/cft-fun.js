@@ -1022,6 +1022,7 @@ function attach(G, api) {
     W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + Math.round(dmg), '#ff3b30', 0.7);
     if (G.chaos) G.chaos.struck();   // the mayhem rank drops a step
     if (U.hurt) U.hurt(); W.shake(0.35); G.sfx.bonk();
+    if (W.mood) W.mood(null, 'ouch', 0.7);
     if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
     if (f.hp <= 0) die(src);

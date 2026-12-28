@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 75. (people) "give emotions to the main character, like smiling when the mission is complete. other characters too, expressions when they speak, just the quest givers" → cft-faces.js moves the skin itself: 14 looks (smile, joy, laugh, sad, worried, angry, surprised...). Quest givers pick one per line from its words, you answer with yours, Mission complete ends on a close-up of your smile. In between you look tired, hurt, on guard or happy.
 - [x] 74. (city) "trees on the sidewalk have a little square or round bed of grass under them, stones around it" → every tree on a pavement stands in a stone-ringed bed (square or round, one kind per block, turned with the street): `PITS` / `treePits` in cft-world.js.
 - [x] 73. (wardrobe) "when changing weapons or any other wardrobe item, update the visual of the character, do not wait for the wardrobe to exit" → the weapon, jetpack and glider jacket change while the wardrobe or a shop is open; the old look stays until the new one can be drawn, so you never blink out.
 - [x] 72. (climbing) "when climbing a building, pressing space should push you off if not looking at it, and push up if you are" → Space looks at where the camera points (`D.TUNE.climb.look`): at the wall = a leap up, away or along it = off, the way you look. Too tired to leap: you stay on.

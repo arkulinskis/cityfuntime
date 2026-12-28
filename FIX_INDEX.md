@@ -59,6 +59,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
 | Grass beds under pavement trees | `cft-world.js` | `PITS`, `treePits` | --gfxset |
+| Faces: expressions, which line gets which look | `cft-faces.js` | `MOODS`, `RULES`, `WAY`; `W.mood`, `W.moodRest`; yours in between: `moodTick` in cft-game.js | --cine |
 | Dirt paths and tracks | `cft-world.js` | `groundify`, the `L == 7` branch; `ROAD_STYLE.dirt` | --gfxset |
 | What money can buy for good | `cft-content.js`, `cft-game.js` | `D.TUNE.shop`, `G.boostWhy`, `save.boost` | --game |
 | Hair | `cft-hair.js` | `CFTHair` | --hero |

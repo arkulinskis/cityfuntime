@@ -114,7 +114,8 @@ function attach(G, api) {
   H.event = function (ev, o) {
     if (!alive) return;
     o = o || {};
-    const p = P();
+    const p = P(), mk = o.m || {};
+    if (W.mood && (ev !== 'kill' || mk.champ || mk.def && mk.def.boss || G.rt.t - killT < 4.5)) { const md = { mission: ['joy', 8], level: ['joy', 5], kill: ['proud', 2.5], parry: ['smirk', 2], combo: ['smirk', 2], smash: ['laugh', 1.6] }[ev]; if (md) W.mood(null, md[0], md[1]); }
     switch (ev) {
       case 'kill': {
         const m = o.m || {}, big = m.champ || m.guard || (m.def && (m.def.boss || m.def.rare)) || m.outpost;

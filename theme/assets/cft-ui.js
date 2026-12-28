@@ -781,6 +781,7 @@ function create(G, root) {
         if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; sp.id = o.name; }
         face.innerHTML = G.face(sp.id, sp.e || '💬'); nm.textContent = sp.name || '';
         full = U.touchWords(G.text(sp.text)); tx.textContent = '';
+        if (G.W && G.W.mood && window.CFTFaces) { const md = window.CFTFaces.moodOf(sp.text, sp.id, null), f = sp.id && sp.id !== 'me' && G.actorOf ? G.actorOf(sp.id, 8) : null; if (f) G.W.mood(f, md, 6); G.W.mood(null, sp.id === 'me' ? md : window.CFTFaces.back(md), 5); }
         let k = 0;
         clearInterval(typing);
         typing = setInterval(() => { k += 2; tx.textContent = full.slice(0, k); if (k >= full.length) { clearInterval(typing); typing = null; } }, 16);
@@ -1204,6 +1205,7 @@ function create(G, root) {
     else if (act === 'sell') G.rpg.sell(id);
     else if (act === 'junk') G.rpg.sellJunk();
     if (G.rpg) G.rpg.mark();
+    if (wear && G.W.mood) G.W.mood(null, 'proud', 3);   // you like what you see
     if (wear) { const p = G.W.player.pos; G.W.burst(p.x, p.y + 1.6, p.z, '✨', 5, { spread: 1.2, up: 2.5 }); G.sfx.pick(); }
     wardPick(wardSlot);
     const sel = wear && wardOv && wardOv.el.querySelector('.cft-wslot.sel');
