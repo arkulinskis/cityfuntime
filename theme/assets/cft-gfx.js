@@ -27,7 +27,7 @@ float gfbm(vec2 p) { return gn2(p) * 0.55 + gn2(p * 2.07 + 13.1) * 0.3 + gn2(p *
 
 // ------------------------------------------------------------------ facades
 const WALL_HEAD = NOISE + `
-uniform float uNight, uDay, uDbg, uTime, uFx, uRoom, uCalm;
+uniform float uNight, uDay, uDbg, uTime, uFx, uRoom, uCalm, uIvy;
 // One calm, warm colour per window for the whole night (2026-12-25, toxic round 3: "haunted disco windows"): every house has its
 // own shade (gHouse), from candle amber to soft cream, and each room sits a little beside it.
 float gHouse = 0.5;
@@ -199,6 +199,7 @@ vec3 reflSky(vec3 vt) {
   vec3 city = mix(vec3(0.24, 0.23, 0.25), uSkyLow * 0.5, 0.3);
   return mix(city, sky, smoothstep(-0.02, 0.22, ry)) * (0.9 - 0.3 * uNight);
 }
+float gOpen = 0.0;   // 1 = a window, a door, a shopfront: no ivy there (see ivy())
 // The bottom of a house (2026-12-27, the user: "the bottom of the houses is too plain"): the base course cft-world sets in front
 // of the wall (vWA.x = 7 + the wall's style, vWA.z = its height). Cut stone, field stone, dark brick or scored cement by house,
 // a moulded cap with its shadow, cellar windows with bars, air bricks, and dirt, damp and moss rising from the ground.
@@ -237,8 +238,8 @@ void footing(vec3 base, float H, int fst) {
   alb *= 1.0 - 0.3 * smoothstep(0.55, 0.8, gn2(vec2(m.x * 9.0 + seed, y * 0.7)));
   gAlb = alb; gRough = rough; gMetal = 0.0; gEmi = emi; gNT = nt;
 }
-void facade(vec3 base) {
-  if (vWA.x > 6.5) { footing(base, vWA.z, int(vWA.x - 6.5)); return; }
+void facade0(vec3 base) {
+  if (vWA.x > 6.5) { footing(base, vWA.z, int(vWA.x - 6.5)); gOpen = step(gRough, 0.7); return; }
   int st = int(vWA.x + 0.5);
   float seed = floor(vWA.y + 0.5), shopBand = vWA.z;   // rounded: an interpolated varying wobbles in the last bits, and the hashes would turn that into noise
   vec3 N = normalize(vWN);
@@ -332,7 +333,7 @@ void facade(vec3 base) {
   float floorI = ci.y;
   float s1 = gh21(vec2(seed, 1.0)), s2 = gh21(vec2(seed, 2.0));
   gHouse = gh21(vec2(seed, 33.0));
-  bool shopFloor = shopBand > 0.5 && floorI < 0.5;
+  bool shopFloor = shopBand > 0.5 && floorI < 0.5; gOpen = shopFloor ? 1.0 : 0.0;
   float metal = 0.0;
   if (st == 6) {
     // glass curtain wall: mullions on the bay grid, spandrel panels at each floor
@@ -418,6 +419,7 @@ void facade(vec3 base) {
     vec2 pg = pw - vt.xy / max(vt.z, 0.08) * rd;
     bool inOpen = pw.x > 0.0 && pw.x < sz.x && pw.y > 0.0 && pw.y < sz.y;
     if (inOpen) {
+      gOpen = 1.0;
       nt = vec3(0.0, 0.0, 1.0);
       if (pg.x < 0.0 || pg.x > sz.x || pg.y < 0.0 || pg.y > sz.y) {
         alb = base * 0.62; rough = 0.9;                // the reveal (side of the recess)
@@ -460,6 +462,48 @@ void facade(vec3 base) {
   if (uDbg > 0.5) { gAlb = vec3(0.0); gRough = 1.0; gMetal = 0.0; gNT = vec3(0.0, 0.0, 1.0);
     gEmi = uDbg < 1.5 ? vt * 0.5 + 0.5 : uDbg < 2.5 ? fract(vec3(m, 0.0)) : uDbg < 3.5 ? vec3(fract(cell), 0.0) : vec3(detail); }
 }
+// Ivy (2026-12-28): grown by a formula on about one house in four. It climbs from the ground to a ragged top line, leaves windows
+// and doors free, and is made of two layers of leaves with their own shape, tilt and shade that stir in the wind. On some
+// houses it has turned red. Close up only: far away the same leaves blur into one leafy colour.
+vec4 ivyLeaf(vec2 p, float sc, float seed, out vec2 tilt) {   // rgb-less: x = inside a leaf, y = its shade, z = rib, w = colour seed
+  vec2 g = p / sc, ig = floor(g), fg = fract(g); vec4 best = vec4(0.0); float top = -1.0; tilt = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = vec2(float(i), float(j)), id = ig + c; float h = gh21(id + seed), h2 = gh21(id * 1.7 + seed + 9.0);
+    if (h2 < top) continue;
+    vec2 q = fg - c - 0.5 - (vec2(h, gh21(id + seed + 23.0)) - 0.5) * 0.7;
+    float a = (h - 0.5) * 2.2 + 0.16 * (1.0 - uCalm) * sin(uTime * (1.0 + h) + id.x * 0.7 + id.y * 0.4), cs = cos(a), sn = sin(a);
+    q = mat2(cs, sn, -sn, cs) * q; float an = atan(q.x, -q.y), r = length(q);                              // the tip points down
+    float lobe = abs(cos(an * 2.5)), edge = (0.31 + 0.15 * lobe * lobe * (3.0 - 2.0 * lobe) + 0.13 * cos(an)) * (0.92 + 0.35 * h2);   // five soft lobes, the longest at the tip
+    if (r < edge) { top = h2; float rib = min(abs(q.x), abs(abs(an) - 1.25) * r); best = vec4(1.0, 0.72 + 0.42 * h2, 1.0 - smoothstep(0.0, 0.035, rib), h); tilt = q * 1.1 + (vec2(h, h2) - 0.5) * 0.9; }
+  }
+  return best;
+}
+void ivy() {
+  if (uIvy < 0.5 || gOpen > 0.5) return;
+  float st = vWA.x > 6.5 ? vWA.x - 7.0 : vWA.x, seed = floor(vWA.y + 0.5); if (st > 5.5) return;
+  float who = gh21(vec2(seed, 71.0)); if (who > 0.27) return;
+  vec2 m = vec2(vFU.x * 4.0 * CW, vFU.y * 4.0 * FH); if (vWA.x > 6.5) m.y -= vWA.z * 0.5;
+  float fw = max(fwidth(m.x), fwidth(m.y)), x = m.x * 0.16 + seed * 3.7;
+  float reach = (gn2(vec2(x, 2.0)) * 1.5 - 0.42) * (5.0 + 34.0 * who) + 1.3 * gn2(vec2(m.x * 0.9, seed)) + 0.5 * gn2(m * 2.3);
+  float cov = reach - m.y; cov = min(cov * 0.5, 1.0) + (gfbm(m * vec2(0.8, 0.55) + seed) - 0.5) * 1.5;           // 0 at the ragged edge
+  if (cov < -0.25) return;
+  gAlb *= 1.0 - 0.38 * smoothstep(-0.25, 0.3, cov);                                                              // the shade under it
+  float vine = 1.0 - smoothstep(0.006, 0.014 + fw, abs(gn2(m * vec2(2.6, 0.7) + seed) - 0.5) * 0.4);
+  gAlb = mix(gAlb, vec3(0.2, 0.14, 0.09), vine * smoothstep(-0.25, 0.0, cov) * 0.8);
+  vec3 dark = vec3(0.09, 0.2, 0.06), light = vec3(0.33, 0.5, 0.14);
+  if (who < 0.07) { dark = vec3(0.4, 0.07, 0.05); light = vec3(0.86, 0.36, 0.1); } else if (who > 0.2) { dark = vec3(0.1, 0.23, 0.13); light = vec3(0.42, 0.6, 0.24); }
+  float clump = gfbm(m * 1.3 + seed), far = smoothstep(0.02, 0.07, fw);
+  vec3 blur = mix(dark, light, 0.12 + 0.75 * clump * gn2(m * 6.0)); float bk = smoothstep(-0.05, 0.25, cov) * 0.9;
+  if (far < 1.0) {
+    vec2 t1, t2; vec4 a = ivyLeaf(m, 0.13, seed, t1), b = ivyLeaf(m + 0.057, 0.17, seed + 50.0, t2);
+    float ka = a.x * step(a.w * 0.5 - 0.1, cov), kb = b.x * step(b.w * 0.55 - 0.05, cov);
+    vec3 ca = mix(dark, light, 0.1 + 0.35 * a.w * clump) * a.y * 0.62, cb = mix(dark, light, clamp(0.15 + 0.6 * b.w + 0.5 * (clump - 0.5), 0.0, 1.0)) * b.y;
+    ca = mix(ca, light, a.z * 0.2); cb = mix(cb, light * 1.1, b.z * 0.35);
+    vec3 c = mix(ca, cb, kb); float k = max(ka, kb); vec2 t = mix(t1, t2, kb);
+    float kk = mix(k, bk, far); gAlb = mix(gAlb, mix(c, blur, far), kk); gRough = mix(gRough, 0.55, kk); gNT = normalize(mix(gNT, normalize(vec3(t * (1.0 - far), 1.0)), kk));
+  } else { gAlb = mix(gAlb, blur, bk); gRough = mix(gRough, 0.75, bk); }
+}
+void facade(vec3 base) { facade0(base); ivy(); }
 `;
 
 // ------------------------------------------------------------------ roofs
@@ -571,6 +615,14 @@ uniform vec4 cftFx; uniform vec4 cftSun, cftSunC, cftHaze, cftHzC;   // the look
 float cftKeep = 0.0; vec3 cftWarm = vec3(0.0);
 vec3 cftToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 vec3 cftLightLin(vec3 c) { return cftToLin(c * 0.31830989) * 3.14159265; }   // three multiplies light colours by PI
+// Cloud shadows (2026-12-28): soft patches some 90 m wide that drift over the city with the clouds. They dim the sun, never the sky's light.
+float cftH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float cftN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cftH(i), cftH(i + vec2(1.0, 0.0)), f.x), mix(cftH(i + vec2(0.0, 1.0)), cftH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float cftCloud(vec3 pv) {
+	if (cftFx.y < 0.01) return 1.0;
+	vec3 w = cameraPosition + (vec4(pv, 0.0) * viewMatrix).xyz; vec2 p = (w.xz - cftSun.xz * (w.y / max(cftSun.y, 0.3))) * 0.0125 + cftFx.zw;
+	return 1.0 - cftFx.y * smoothstep(0.47, 0.62, cftN(p) * 0.72 + cftN(p * 2.7 + 5.0) * 0.28);
+}
 `;
 const CFT_LAMPS = `
 	#if defined( RE_Direct )
@@ -634,7 +686,7 @@ function linearChunks(THREE, on) {
   if (!chunks0) chunks0 = { pars: C.lights_pars_begin, phys: C.lights_physical_fragment, lam: C.lights_lambert_fragment, end: C.lights_fragment_end, out: C.output_fragment, fog: C.fog_fragment };
   if (!on) { C.lights_pars_begin = chunks0.pars; C.lights_physical_fragment = chunks0.phys; C.lights_lambert_fragment = chunks0.lam; C.lights_fragment_end = chunks0.end; C.output_fragment = chunks0.out; C.fog_fragment = chunks0.fog; return; }
   C.fog_fragment = HAZE_FOG;
-  C.lights_pars_begin = CFT_PARS + chunks0.pars.replace('light.color = directionalLight.color;', 'light.color = cftLightLin(directionalLight.color);')
+  C.lights_pars_begin = CFT_PARS + chunks0.pars.replace('light.color = directionalLight.color;', 'light.color = cftLightLin(directionalLight.color) * cftCloud(geometry.position);')
     .replace('light.color = pointLight.color;', 'light.color = cftLightLin(pointLight.color);')
     .replace('vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = cftLightLin(mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ));')
     .replace('vec3 irradiance = ambientLightColor;', 'vec3 irradiance = cftLightLin(ambientLightColor);');
@@ -792,12 +844,12 @@ function create(THREE, renderer) {
   // sun4 = direction to the sun (by night the moon) + how strong its light is; sunC = its colour (linear) + rim strength;
   // haze4 = [amount, street height, -, -]; hazeC = the haze's colour towards the sun (display) + how much
   X.sun4 = new Float32Array([0, 1, 0, 0]); X.sunC = new Float32Array([1, 1, 1, 0]); X.haze4 = new Float32Array(4); X.hazeC = new Float32Array(4);
-  X.fx4 = new Float32Array([1, 0, 0, 0]);   // [light through cloth and leaves on / off, -, -, -]
+  X.fx4 = new Float32Array([1, 0, 0, 0]);   // [light through cloth and leaves on / off, how dark cloud shadows are, how far they have drifted x, z]
   X.rim = (mat, sss) => { if (!mat || mat.isMeshBasicMaterial) return mat; mat.defines = Object.assign(mat.defines || {}, { CFT_RIM: '' }, sss ? { CFT_SSS: '' } : null); mat.needsUpdate = true; return mat; };
   linearChunks(THREE, true);
   for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC }, cftFx: { value: X.fx4 } });
   const U = X.U = {
-    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uRoom: { value: 1 }, uCalm: { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uIvy: { value: 1 }, uRoom: { value: 1 }, uCalm: { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
   const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);

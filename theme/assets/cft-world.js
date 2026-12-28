@@ -57,6 +57,7 @@ function create(opts) {
   // high quality: detailed procedural materials + sky reflections (cft-gfx.js)
   const GFX = !LOW && window.CFTGfx ? window.CFTGfx.create(THREE, renderer) : null;
   const CAR_MAX = 24;   // parked cars with the full model: the most per kind and sub-tile (how near: PERF.carR)
+  let DRIFT = null;   // leaves, butterflies, fireflies, flocks (cft-drift.js)
   let AIR = null;   // the air: dust, fog banks, puffs (cft-air.js; made with the weather, below)
   const scene = new THREE.Scene();
   const skyCol = new THREE.Color(0xaecde9);
@@ -101,9 +102,10 @@ function create(opts) {
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: skyTop }, mid: { value: skyMid }, low: { value: skyCol }, cftSun: { value: fxSun }, hzC: { value: fxHzC }, sunD: { value: new THREE.Vector3(0, 1, 0) }, moonD: { value: new THREE.Vector3(0, 1, 0) },
-      sunC: { value: new THREE.Color(1, 0.9, 0.7) }, cLit: { value: cloudLit }, cShade: { value: cloudShade }, k: { value: new THREE.Vector4(1, 0, 0, 0.45) } },   // k = sun on, night, time, cloud cover
+      sunC: { value: new THREE.Color(1, 0.9, 0.7) }, cLit: { value: cloudLit }, cShade: { value: cloudShade }, k: { value: new THREE.Vector4(1, 0, 0, 0.45) },
+      show: { value: new THREE.Vector4(0, 0, 0, 0) }, mA: { value: new THREE.Vector3(0, 1, 0) }, mB: { value: new THREE.Vector3(0, 1, 0.1) } },   // k = sun on, night, time, cloud cover
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k; varying vec3 vD;
+    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k, show; uniform vec3 mA, mB; varying vec3 vD;   // show = northern lights, rainbow, shooting star (0..1 each), its trail's place
       float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       float cl(vec2 p) { float a = n2(p) * 0.5; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.27; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.15; p = mat2(1.6, 1.2, -1.2, 1.6) * p; return a + n2(p) * ${LOW ? '0.0' : '0.08'}; }
@@ -124,11 +126,33 @@ function create(opts) {
         }
         if (h > 0.015) {
           if (k.y > 0.3) { float b = 1.0 - smoothstep(0.0, 0.34, abs(dot(d, normalize(vec3(0.5, 0.45, -0.74))))); c += vec3(0.16, 0.14, 0.3) * b * (n2(d.xz * 9.0) * 0.6 + n2(d.zy * 23.0) * 0.4) * (k.y - 0.3) * 0.8 * smoothstep(0.05, 0.4, h); }
+          // the sky show (2026-12-28), behind the clouds. Northern lights: curtains folded by noise, fourteen slices up the ray, green
+          // at the foot and violet at the top. A shooting star: a bright head and a trail between two directions.
+          if (show.x > 0.01) {
+            float side = smoothstep(0.35, -0.5, d.z / max(length(d.xz), 0.01)) * smoothstep(0.03, 0.2, h) * (1.0 - smoothstep(0.6, 0.95, h));
+            if (side > 0.0) {
+              vec3 au = vec3(0.0); float jt = h2(gl_FragCoord.xy) * 0.0714;
+              for (int i = 0; i < 14; i++) {
+                float s = float(i) * 0.0714 + jt; vec2 p = d.xz / (h + 0.2) * (1.0 + s * 0.5) * 1.15;
+                float w = n2(p * 0.7 + vec2(0.0, k.z * 0.03)), f = 1.0 - abs(n2(p * vec2(0.8, 1.5) + vec2(w * 2.2, k.z * 0.022)) * 2.0 - 1.0); f *= f; f *= f; f *= mix(f, 1.0, s * 0.6);
+                au += mix(vec3(0.1, 0.95, 0.5), vec3(0.6, 0.2, 0.95), smoothstep(0.1, 0.8, s)) * f * exp(-s * 2.2) * (0.55 + 0.45 * n2(vec2(p.x * 9.0, k.z * 0.25)));
+              }
+              c += au * 0.2 * side * show.x;
+            }
+          }
+          if (show.z > 0.001) { vec3 ab = mB - mA; float u = clamp(dot(d - mA, ab) / dot(ab, ab), 0.0, 1.0), ds = length(d - mA - ab * u); c += vec3(0.85, 0.93, 1.0) * show.z * (u * u * (1.0 - smoothstep(0.0, 0.0008 + 0.0022 * u, ds)) + 0.3 * u * exp(-ds * 260.0)); }
           vec2 uv = d.xz / (h + 0.16) * 1.25 + vec2(k.z * 0.011, k.z * 0.006);
           vec2 to = cftSun.xz / (max(cftSun.y, 0.0) + 0.35); to *= 0.17 / max(length(to), 0.6);
           float a = cl(uv), dens = smoothstep(1.0 - k.w, 1.26 - k.w, a), lit = clamp(0.52 + (a - cl(uv + to)) * 3.4, 0.0, 1.0);
           vec3 cc = mix(cShade, cLit, lit) + sunC * (s8 * 0.5 + 0.08) * (1.0 - dens) * dens * 3.0 * k.x;
           c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94);
+        }
+        if (show.y > 0.01) {   // a rainbow after rain, where it really stands: 42 degrees round the point opposite the sun, the fainter second one at 51 with its colours turned round
+          float an = degrees(acos(clamp(-dot(d, cftSun.xyz), -1.0, 1.0))), a = (an - 40.3) / 2.4, b = (53.6 - an) / 3.4;
+          vec3 r1 = clamp(1.0 - abs(vec3(a) - vec3(0.86, 0.5, 0.16)) * vec3(3.2, 3.0, 3.4), 0.0, 1.0), r2 = clamp(1.0 - abs(vec3(b) - vec3(0.86, 0.5, 0.16)) * vec3(3.2, 3.0, 3.4), 0.0, 1.0);
+          float up = smoothstep(-0.02, 0.05, h) * (1.0 - 0.5 * smoothstep(0.2, 0.7, h)); r1 = r1 * r1 * (3.0 - 2.0 * r1); r2 = r2 * r2 * (3.0 - 2.0 * r2);
+          float w1 = max(r1.r, max(r1.g, r1.b)), w2 = max(r2.r, max(r2.g, r2.b)), k1 = show.y * up;
+          c = mix(c, c * 0.35 + r1 * 0.85, w1 * k1 * 0.5); c = mix(c, c * 0.45 + r2 * 0.65, w2 * k1 * 0.2); c *= 1.0 + 0.05 * k1 * (1.0 - smoothstep(39.0, 41.0, an));   // brighter inside the bow
         }
         gl_FragColor = vec4(c, 1.0);
       }`,
@@ -146,14 +170,41 @@ function create(opts) {
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   }
   const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const starT = { value: 0 };   // every star its own size, warmth and twinkle, from its place in the sky (2026-12-28)
+  starMat.onBeforeCompile = sh => {
+    sh.uniforms.tw = starT;
+    sh.vertexShader = 'uniform float tw; varying vec4 vStar;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\tfloat sh1 = fract(sin(dot(position.xy, vec2(12.9898, 78.233))) * 43758.5453), sh2 = fract(sh1 * 57.3);\n\tgl_PointSize *= 0.55 + 1.35 * sh1 * sh1 * sh1;\n\tvStar = vec4(mix(vec3(1.0, 0.82, 0.64), vec3(0.76, 0.86, 1.0), sh2), 0.72 + 0.28 * sin(tw * (1.2 + 2.5 * sh2) + sh1 * 60.0));');
+    sh.fragmentShader = 'varying vec4 vStar;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor *= vStar;');
+  };
   const stars = new THREE.Points(starGeo, starMat);
   stars.frustumCulled = false;
   scene.add(stars);
   let skyT = 40;
   function updateSky(dt) {
+    GU.gEye.value = Math.max(1, camera.position.y - groundAt(camera.position.x, camera.position.z));
     skyDome.position.copy(camera.position); stars.position.copy(camera.position);
-    skyT += dt; skyMat.uniforms.k.value.z = skyT % 4000;
+    skyT += dt; skyMat.uniforms.k.value.z = skyT % 4000; starT.value = skyT % 6283;
+    showTick(dt);
     fxTick(dt);
+  }
+  // The sky show (2026-12-28): northern lights on about two clear nights in five, a shooting star every quarter minute or so on
+  // any clear night, a rainbow while the streets are still wet and the sun is under 42 degrees. W.skyShow = {aurora, bow} pins them (tests).
+  const met = { t: -1, wait: 6, a: new THREE.Vector3(), v: new THREE.Vector3() };
+  const meteor = (yaw, h) => {   // one now, starting that way (yaw as the camera's)
+    const y = yaw == null ? Math.random() * 6.283 : yaw, e = h == null ? 0.35 + Math.random() * 0.4 : h; met.t = 0;
+    met.a.set(-Math.sin(y) * Math.cos(e), Math.sin(e), -Math.cos(y) * Math.cos(e)); const s = Math.random() < 0.5 ? -1 : 1; met.v.set(Math.cos(y) * s, -0.35 - Math.random() * 0.3, -Math.sin(y) * s).multiplyScalar(0.5);
+  };
+  function showTick(dt) {
+    const u = skyMat.uniforms, S = u.show.value, P = W.skyShow || {}, on = FXO.skyshow && !LOW, wet = GFX ? rainNow : 0, clear = 1 - Math.min(1, wet * 1.8);
+    const nightNo = (W.dayNo || 0) - ((W.hour || 0) < 12 ? 1 : 0), want = on ? Math.max(P.aurora || 0, hash(nightNo * 23 + 3) < 0.4 ? 1 : 0) * smooth(0.75, 1, W.night) * clear : 0;
+    S.x += (want - S.x) * Math.min(1, dt * 0.5);
+    const bow = on && GFX && sunPos.y > 0.03 ? Math.max(P.bow || 0, smooth(0.45, 0.75, W.wetness()) * (1 - smooth(0.25, 0.5, wet)) * (1 - W.night)) * smooth(0.03, 0.12, sunPos.y) * (1 - smooth(0.6, 0.68, sunPos.y)) : 0;
+    S.y += (bow - S.y) * Math.min(1, dt * 0.4);
+    if (met.t < 0) { S.z = 0; if (on && W.night > 0.9 && clear > 0.6 && (met.wait -= dt) < 0) { met.wait = 9 + Math.random() * 16; meteor(); } }
+    else {
+      met.t += dt / 0.9; if (met.t >= 1 || !on) { met.t = -1; S.z = 0; return; }
+      u.mB.value.copy(met.a).addScaledVector(met.v, met.t).normalize(); u.mA.value.copy(met.a).addScaledVector(met.v, Math.max(-0.01, met.t - 0.42)).normalize(); S.z = Math.sin(met.t * Math.PI) * 1.4 * clear;
+    }
   }
   // ---- the look round's shared values, every frame (2026-12-24). PERF.fxq = effects quality: 3 = all (also when unset), 2 = no
   // god rays and half the AO samples (cft-post), 1 = the cheap ones only (rim, haze, grade), 0 = none. All uniforms, so it can
@@ -166,6 +217,7 @@ function create(opts) {
     { k: 'sealight', n: 'Glowing water at night', min: 1 }, { k: 'through', n: 'Light through cloth and leaves', min: 1 }, { k: 'decals', n: 'Paint, scorch marks, stickers', min: 2 },
     { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
     { k: 'mist', n: 'Mist and haze', min: 1 }, { k: 'rim', n: 'Bright edges in the sun', min: 1 }, { k: 'wear', n: 'Peeling paint and moss', min: 1 }, { k: 'rooms', n: 'Rooms behind windows', min: 0 }, { k: 'grade', n: 'Colours of the hour', min: 1 },
+    { k: 'ivy', n: 'Ivy on the walls', min: 1 }, { k: 'shade', n: 'Cloud shadows', min: 1 }, { k: 'skyshow', n: 'Northern lights, shooting stars, rainbows', min: 1 }, { k: 'drift', n: 'Leaves, butterflies, fireflies, flocks', min: 1 },   // 2026-12-28
   ];
   const FXO = {}; FX_LIST.forEach(f => { FXO[f.k] = true; });
   let fxSeen = false;
@@ -219,6 +271,7 @@ function create(opts) {
     GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
     GFX.hazeC[3] = FXO.mist ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
     GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = FXO.wear ? 1 : 0; GFX.U.uRoom.value = FXO.rooms ? 1 : 0; GFX.fx4[0] = FXO.through ? 1 : 0;
+    GFX.U.uIvy.value = FXO.ivy ? 1 : 0; GFX.fx4[1] = FXO.shade && day ? 0.62 * up * (1 - Math.min(1, wet * 1.5)) : 0; GFX.fx4[2] = skyT * 0.022; GFX.fx4[3] = skyT * 0.012;   // the shadows drift the way the clouds do
     GU.gDisp.value = FXO.relief ? 1 : 0; GU.gCau.value = FXO.caustics ? 1 : 0; GU.gBio.value = FXO.sealight ? 1 : 0;
     const mir = FXO.mirror ? 1 : 0; if (GU.gMir.value !== mir || !fxSeen) { fxSeen = true; GU.gMir.value = mir; TEX.forEach((t, i) => { GU.gPudK.value[i] = mir * (t.pud || 0); }); }
     { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
@@ -349,8 +402,8 @@ function create(opts) {
     groundNrm: { value: blankArr }, gNOn: { value: 0 }, gNK: { value: TEX.map(t => t.nk == null ? 1 : t.nk) },
     gAnti: { value: TEX.map(t => t.anti || 0) }, groundMsk: { value: blankArr }, gMOn: { value: 0 }, gPudK: { value: TEX.map(t => t.pud || 0) },   // mirror puddles: 0 while the Mirror switch is off (fxTick)
     // 2026-12-25: gDep = how deep each photo's surface really is (metres), gDisp / gCau / gBio / gMir = the panel's switches,
-    // gFoot = [x, z, how much you stir the water, -]
-    gDep: { value: TEX.map(t => t.dep) }, gDisp: { value: 1 }, gCau: { value: 1 }, gBio: { value: 1 }, gMir: { value: 1 }, gFoot: { value: new THREE.Vector4(0, 0, 0, 0) },
+    // gEye = how high the camera is over the ground, metres; gFoot = [x, z, how much you stir the water, -]
+    gDep: { value: TEX.map(t => t.dep) }, gDisp: { value: 1 }, gCau: { value: 1 }, gBio: { value: 1 }, gMir: { value: 1 }, gEye: { value: 2 }, gFoot: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   // Draw priority (2026-12-15, the user: "the road often has layer on top of layer overlay creating weird clipping"):
   // parks, roads, markings, kerbs and pavements overlap in one mesh a few centimetres apart, and far away (or on a slope,
@@ -510,13 +563,16 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
   function groundify(mat) {
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GU);
-      sh.vertexShader = 'attribute float glayer;\nattribute vec2 guv;\nattribute float gprio;\nattribute float gedge;\nvarying float vGL;\nvarying float vGE;\nvarying float vGP;\nvarying vec2 vGUV;\n' +
+      sh.vertexShader = 'attribute float glayer;\nattribute vec2 guv;\nattribute float gprio;\nuniform float gEye;\nattribute float gedge;\nvarying float vGL;\nvarying float vGE;\nvarying float vGP;\nvarying vec2 vGUV;\n' +
         sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n\tvGL = glayer; vGUV = guv; vGE = gedge; vGP = gprio;')
           .replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z -= gprio * ' + DEPTH_STEP.toExponential(3) + ' * gl_Position.w;' +
-            // the bare terrain (gprio 0) is drawn 0.35 m further from the eye than it is: streets are laid in pieces a few metres
-            // long, so in a dip the hill's own triangles could poke up through them as pale shards (2026-12-15);
-            // lawns and footpaths (below PRIO.service) half of that, so a path never shows through the street it crosses
-            '\n\tif (gprio < 8.99 && mvPosition.z < -0.2) { vec4 tp = projectionMatrix * vec4(mvPosition.xyz * (1.0 + (gprio < 0.01 ? 0.35 : 0.17) / length(mvPosition.xyz)), 1.0); gl_Position.z = tp.z / tp.w * gl_Position.w; }');
+            // Two triangulations of the same hill disagree by a few centimetres, so what lies lower also counts as deeper: the bare
+            // terrain 32 cm, a lawn 20, a footpath 6, its grassy edge 0 (depth only, nothing moves on the screen). 2026-12-28 (the user:
+            // "fighting for Z space, so the path appears and disappears"): this used to push every vertex away from the eye, which
+            // threw away the gprio line above and bent across big triangles, so a path sank into the lawn and came back as you moved.
+            // Scaling a flat ground about the eye by sink / eye height lowers it by exactly `sink`, and in clip space that is one
+            // constant added to z: the same for every triangle, however big, near or half behind you.
+            '\n\tif (gprio < 8.94) { float sink = gprio < 0.01 ? 0.32 : max(0.26 - 0.029 * gprio, 0.0); gl_Position.z -= sink / gEye * projectionMatrix[3][2]; }');
       sh.fragmentShader = `uniform highp sampler2DArray groundTex; uniform highp sampler2DArray groundNrm;
 uniform float gOn; uniform vec3 gMean[${NT}]; uniform float gScale[${NT}]; uniform float gK[${NT}]; uniform float gReal[${NT}];
 uniform float gNOn; uniform float gNK[${NT}]; uniform float gAnti[${NT}];
@@ -1541,7 +1597,10 @@ float cftWhole() {
     dtri(ax, az, bx, bz, cx, cz, hf, lift, col, maxE) {
       if (maxE) {
         const ab = Math.hypot(bx - ax, bz - az), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(ax - cx, az - cz), m = Math.max(ab, bc, ca);
-        if (m > maxE) {
+        // smaller pieces where the hill bends more than 4 cm away from the straight edge (2026-12-28): a lawn piece ten metres long cut
+        // off the hollow a path runs through and covered it. Flat ground is laid in as few pieces as before.
+        const bent = () => { const [px, pz, qx, qz] = m === ab ? [ax, az, bx, bz] : m === bc ? [bx, bz, cx, cz] : [cx, cz, ax, az]; return Math.abs(hf((px + qx) / 2, (pz + qz) / 2) - (hf(px, pz) + hf(qx, qz)) / 2) > 0.04; };
+        if (m > maxE || (m > 1.6 && hf === groundAt && bent())) {
           if (m === ab) { const mx = (ax + bx) / 2, mz = (az + bz) / 2; this.dtri(ax, az, mx, mz, cx, cz, hf, lift, col, maxE); this.dtri(mx, mz, bx, bz, cx, cz, hf, lift, col, maxE); }
           else if (m === bc) { const mx = (bx + cx) / 2, mz = (bz + cz) / 2; this.dtri(ax, az, bx, bz, mx, mz, hf, lift, col, maxE); this.dtri(ax, az, mx, mz, cx, cz, hf, lift, col, maxE); }
           else { const mx = (cx + ax) / 2, mz = (cz + az) / 2; this.dtri(ax, az, bx, bz, mx, mz, hf, lift, col, maxE); this.dtri(mx, mz, bx, bz, cx, cz, hf, lift, col, maxE); }
@@ -1559,6 +1618,12 @@ float cftWhole() {
     // a draped quad a b c d whose corners each have their own [x, z, lift, colour, cover]: cover 0..1 = how much of it grows
     // over what lies under it (gedge: the shader tears the edge along a noise), null = solid
     strip(a, b, c, d) {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / GS);
+      if (n > 1) {   // long ones in pieces, like the paths, or they cut through the hill the path follows (2026-12-28)
+        const mix = (p, q, t) => p.map((v, i) => (i === 3 || v == null ? v : v + (q[i] - v) * t));
+        for (let i = 0; i < n; i++) this.strip(mix(a, b, i / n), mix(a, b, (i + 1) / n), mix(d, c, (i + 1) / n), mix(d, c, i / n));
+        return;
+      }
       for (const T of [[a, b, c], [a, c, d]]) {
         let [p, q, r] = T; if ((q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) <= 0) { const t = q; q = r; r = t; }
         for (const v of [p, q, r]) { this.edge = v[4] == null ? 0 : 1 + v[4]; this.dvert(v[0], v[1], groundAt, v[2], v[3]); }
@@ -3458,7 +3523,7 @@ float cftWhole() {
           if (plan && plan.raised.size && plan.raised.has(id + ':' + i + ':' + q)) continue;   // a footpath beside a street: drawn with the pavement
           const ax = x1 + dx * q / k, az = z1 + dz * q / k, bx = x1 + dx * (q + 1) / k, bz = z1 + dz * (q + 1) / k;
           if (st.l === TL.sidewalk) flat.fr = [x1, z1, dx / L, dz / L, -dz / L, dx / L, run0, hw];   // slabs follow the path, one slab across
-          flat.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, st.col, hw > GS * 0.6 ? GS : 0);   // wide roads: split across too
+          flat.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, st.col, hw > GS * 0.6 ? GS : GS * 1.6);   // wide roads: split across too
         }
         flat.prio = PRIO.marking;
         if (marking || bline) dashes(flat, x1, z1, dx / L, dz / L, L, hf, lift + 0.02, lk, hw);
@@ -3984,6 +4049,7 @@ float cftWhole() {
   }
   let stepT = 0, steamT = 0, wasAir = false, airVy = 0;
   function updateAir(dt) {
+    if (DRIFT) DRIFT.tick(dt, { on: FXO.drift, night: W.night, rain: rainNow, hour: W.hour || 0, day: W.dayNo || 0, wind: 1, fog: scene.fog.color, px: player.pos.x, py: player.pos.y, pz: player.pos.z });
     if (!AIR) return;
     const p = player.pos, sp = Math.hypot(player.vel.x, player.vel.z), wet = _dustWet();
     if (ride.mode !== 'drive' && !W.cine) {
@@ -8677,6 +8743,23 @@ float cftWhole() {
   // dust, fog, spray, steam and headlamp light (cft-air.js, 2026-12-16; high and medium quality)
   AIR = GFX && window.CFTAir ? window.CFTAir.create(THREE, { scene, camera, gfx: GFX, hash, medium: MEDIUM, size: () => canvas.height || 900 }) : null;
   W.air = AIR;
+  // leaves, butterflies, fireflies, flocks (cft-drift.js, 2026-12-28)
+  const isGreen = (x, z) => { if (heightAt(x, z) || roadAt(x, z) || paveAt(x, z)) return false; const s = allSubs.find(q => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1); if (!s || !s.group || !s.reg) return false; const k = DET_KIND[detKindAt(s, x, z)]; return !!k && k[0] > 100; };
+  DRIFT = GFX && window.CFTDrift ? window.CFTDrift.create(THREE, { scene, camera, hash, medium: MEDIUM, size: () => canvas.height || 900, green: isGreen, ground: groundAt }) : null;
+  W.drift = DRIFT; W.skyShow = null; W.meteor = meteor;
+  // the nearest wall with ivy on it, seen from open ground (tests): the same hash as ivy() in cft-gfx.js, which tells a house by the number in b.fac
+  const glHash = (x, y) => { const f = v => v - Math.floor(v); let a = f(x * 0.1031), b = f(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return f((a + b) * c); };
+  W.ivySpot = (x, z, r) => {
+    let best = null, bd = r || 260;
+    for (const s of allSubs) if (s.reg && rectDist(s, x, z) < bd) for (const b of s.buildings) {
+      if (b.gone || !b.fac || b.m > 0.5 || b.fac.wa[0] > 5.5 || b.fac.wa[2] > 0.5) continue; const who = glHash(b.fac.wa[1], 71); if (who > 0.27 || who < 0.1) continue;
+      const P = b.p, m = P.length / 2;
+      for (let i = 0; i < m; i++) { const j = (i + 1) % m, dx = P[2 * j] - P[2 * i], dz = P[2 * j + 1] - P[2 * i + 1], L = Math.hypot(dx, dz); if (L < 7) continue;
+        const mx = P[2 * i] + dx / 2, mz = P[2 * i + 1] + dz / 2, d = Math.hypot(mx - x, mz - z); if (d > bd) continue;
+        for (const k of [1, -1]) { const nx = -dz / L * k, nz = dx / L * k; if ([1, 3, 6, 9].some(q => heightAt(mx + nx * q, mz + nz * q))) continue; best = { x: mx, z: mz, nx, nz, who }; bd = d; } }
+    }
+    return best;
+  };
   let rainNow = 0, rainLast = 0;
   W.raining = () => rainNow;
   function rainWant(h) {
@@ -8777,7 +8860,7 @@ float cftWhole() {
   W.lightAt = lightAt; W.sunDir = sunDir; W.skySun = () => sunPos;   // tests read the sun height
   W.night = 0;
   W.setClock = function (h) {
-    h = ((h % 24) + 24) % 24;
+    h = ((h % 24) + 24) % 24; W.hour = h;
     let i = 0;
     while (i < SKY.length - 2 && SKY[i + 1][0] <= h) i++;
     const t = (h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]);

@@ -55,6 +55,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Materials, facades | `cft-gfx.js` | shaders | --gfxset |
 | Glow, light rays, sharpness | `cft-post.js` | `W.post` | --gfxset |
 | Dust, fog | `cft-air.js` | `CFTAir` | --gfxset |
+| Leaves, butterflies, fireflies, bird flocks | `cft-drift.js` | `CFTDrift` (`W.drift`) | --gfxset, --livingshots (pictures) |
 | Hair | `cft-hair.js` | `CFTHair` | --hero |
 | Cape and gliding | `cft-cape.js` | `CFTCape` | --wild |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
@@ -77,6 +78,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Interface size on big screens (1080p, 1440p, 4K) | "menus are tiny", "too big", "the pointer is off on 4K" | cft-kit `CFT.fit`, cft-ui `U.fit` `U.rect` `U.pt`, app.css `--ui` `--pg` | Settings > Interface size | --scale |
 | Graphics presets, Auto, speed | "slow on my laptop", "looks worse on its own" | cft-world `PERF_LEVELS` `GFX_PRESETS` `perfTick` `updatePools`, cft-ui `U.gfxPanel` | `PERF.fxq` | --gfxset |
 | One graphics effect, its switch | "the fire", "the mirror", "turn off the stickers" | cft-world `FX_LIST` `RELIEF` `decalTick` `addMark` `restTick`, cft-gfx `FLAME_FS`, cft-post `DECAL_FS` `SSR_FS`, cft-game `boot` | `dep` in `TEX`, `min` in `FX_LIST` | --gfxset |
+| Ivy, cloud shadows, northern lights, shooting stars, rainbow | "too much ivy", "shadow patches too dark", "aurora every night" | cft-gfx `ivy()` (`who` = which houses) `cftCloud`, cft-world `showTick` `skyMat` (`show`), `fx4[1]` in `fxTick` = shadow strength; tests: `W.skyShow`, `W.meteor()`, `W.ivySpot()` | switches `ivy` `shade` `skyshow` `drift` in `FX_LIST` | --gfxset, --livingshots |
+| Ground layers flickering, grass over a path | "the path appears and disappears" | cft-world `groundify` (`sink`, `gEye`), `PRIO`, `dtri` (`bent`: smaller pieces on a curved hill), `strip` | `sink` per PRIO | --holes |
 | Sky, sun rays, haze, colour around you | "too hazy", "colour circle too small" | cft-world `skyMat` `fxTick` `cgPatch` `W.setClock`, cft-post | | --lookshots |
 | Your attack animations, sparks, trails | "punch looks odd", "too many sparks" | cft-strike `MV` `CHAINS` | `CLASS`, `GUNS` | --strike |
 | The thing in your hand | "looks like a box", "held wrong", "umbrella in the way" | cft-strike `HELD` (models), cft-world `W.propMesh` `W.shieldMesh` `umbrellaPose` | | --strike |
