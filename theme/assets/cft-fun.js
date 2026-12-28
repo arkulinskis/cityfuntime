@@ -175,12 +175,13 @@ function attach(G, api) {
   // ------------------------------------------------------------------ weapons
   function weapon() { const lw = G.rpg && G.rpg.weapon(); if (lw) return lw; const it = D.ITEMS[save().equip.weapon]; return it && it.weapon ? Object.assign({ e: it.e, n: it.n }, it.weapon) : Object.assign({ e: '👊', n: 'Fists' }, D.SLAP); }
   function syncWeapon() {
-    const ov = F.handOverride || null, lw = G.rpg && G.rpg.weapon(), id = (lw ? 'loot:' + G.rpg.weaponId() : save().equip.weapon || null) + (onFoot() ? '' : ':ride') + (ov ? ':ov:' + ov : '');
+    const trying = !!(U.wardrobeOpen && U.wardrobeOpen());   // the wardrobe shows the main hand you pick, not the shooter you carry
+    const ov = (!trying && F.handOverride) || null, lw = G.rpg && G.rpg.weapon(), id = (lw ? 'loot:' + G.rpg.weaponId() : save().equip.weapon || null) + (onFoot() ? '' : ':ride') + (ov ? ':ov:' + ov : '');
     if (id === weaponOn) return;
     weaponOn = id;
     const it = D.ITEMS[save().equip.weapon];
     W.setWeapon(!onFoot() ? null : ov ? ov : lw ? lw.mesh : it && it.weapon ? it.weapon.mesh : null);
-    if (ov) return;   // a shooter in the hand is not a change of your close weapon
+    if (ov || trying) return;   // a shooter in the hand is not a change of your close weapon
     // a new weapon in hand shows how far it reaches: a faint white ring on the ground (gold means "open: hit now")
     const wk = id.replace(':ride', ''), changed = weaponHeld !== undefined && wk !== weaponHeld; weaponHeld = wk;
     if (changed && onFoot() && W.showReach) { const w = weapon(); W.showReach(F.trueReach(w)); if (!w.ranged) W.pop(P().x, P().y + 2.3, P().z, 'REACH ' + F.trueReach(w).toFixed(1) + ' m', '#ffffff', 0.7); }
@@ -1907,7 +1908,8 @@ function attach(G, api) {
     };
   };
   F.tick = function (dt, paused) {
-    if (!alive || paused) return;
+    if (!alive) return;
+    if (paused) { syncWeapon(); return; }   // what you pick in the wardrobe or buy in a shop is in your hand at once (2026-12-28)
     inputTick(); impactTick(); holdTick(); tallTick();
     cool -= dt; slow -= dt;
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }

@@ -1280,7 +1280,7 @@ function attach(G, api) {
   C.tick = function (dt, paused) {
     if (!alive) return;
     drawMeter(false);
-    if (paused) return;
+    if (paused) { const g = flyGear(); jetMesh.visible = g === 'jet' && onFoot(); W.capeWorn = g === 'glide'; return; }   // the wardrobe shows them at once
     fartCd -= dt;
     if (lagT > 0) { lagT -= dt; if (lagT <= 0) lagEl.hidden = true; }
     if (F.dying && !wasDying) { C.aura(CH.AURA.blackout); fresh(); drawMeter(false); }

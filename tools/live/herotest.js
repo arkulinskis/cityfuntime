@@ -213,7 +213,7 @@ window.__heroOut = []; window.__heroDone = false;
       let undone = 0; U.tip('A tip in a fight', () => { undone++; }); ok(!/A tip in a fight/.test(document.querySelector('.cft-toast.show') ? document.querySelector('.cft-toast').textContent : ''), 'no tip in the first seconds of a fight');
       U.toast('You need $5.'); ok(/You need/.test(document.querySelector('.cft-toast.show').textContent), 'an answer to a key press shows at once');
       let back = false; for (let i = 0; i < 60 && !back; i++) { await sleep(100); back = [...q('.cft-banner')].some(b => /News/.test(b.textContent)); } ok(!back, 'no news box in the middle of a fight (toxic round 4)');
-      const flying = () => W.scene.children.filter(o => o.isSprite && o.renderOrder === 20).length, n0 = flying();
+      const flying = () => W.scene.children.filter(o => (o.isSprite || o.material && o.material.isBits) && o.renderOrder === 20).length, n0 = flying();
       for (let i = 0; i < 5; i++) W.pop(pp.x, pp.y + 2.4, pp.z, 'RESISTS', '#ffffff', 0.7); const n1 = flying() - n0;
       for (const t of ['ONE!', 'TWO!', 'THREE!', 'FOUR!']) W.pop(pp.x, pp.y + 2.4, pp.z, t, '#ffffff', 0.7); const n2 = flying() - n0;
       ok(n1 <= 1 && n2 <= 2, 'the same comic word five times = ' + n1 + ', five different ones at once = ' + n2);

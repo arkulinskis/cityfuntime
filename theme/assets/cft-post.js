@@ -383,6 +383,7 @@ function create(renderer, opts) {
     renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rtDecal); renderer.clear(); renderer.render(dScene, camera); renderer.setClearColor(_cc, ca);
   }
   const _sv = new THREE.Vector3();
+  let rtLook = null; P.looks = window.CFTLooks ? window.CFTLooks.create(THREE) : null;
 
   function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
 
@@ -462,7 +463,10 @@ function create(renderer, opts) {
     c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = useBloom ? p.bloom : 0; c.fxaa.value = rtScene.samples ? 0 : 1; c.exposure.value = p.exposure;
     c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
-    pass(compMat, null);
+    const LK = P.looks && P.looks.mat ? P.looks : null;   // a style to try over the finished picture (cft-looks.js, for testing)
+    if (LK) { if (!rtLook) rtLook = new THREE.WebGLRenderTarget(1, 1, lin); if (rtLook.width !== W || rtLook.height !== H) rtLook.setSize(W, H); }
+    pass(compMat, LK ? rtLook : null);
+    if (LK) { LK.feed(rtLook.texture, depthTex, W, H, camera); pass(LK.mat, null); }
     renderer.info.autoReset = auto;
   };
 
@@ -477,6 +481,7 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
+    if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose();
     [rtScene, rtAO, rtAO2, rtR, rtDecal].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
     [dGeo, dBox, dMat, ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();

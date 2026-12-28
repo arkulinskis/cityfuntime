@@ -576,7 +576,8 @@ function create(env) {
     hp.set(x, y, z); hd.set(o.dir ? o.dir.x : 0, 0.25, o.dir ? o.dir.z : 0);
     const big = o.fin ? 1.45 : o.crit ? 1.2 : 1, s = Math.min(1.9, Math.max(0.62, (o.r || 0.6) * 1.25)) * big, c = o.col || 0xffc21f;
     S.hits = (S.hits || 0) + 1;
-    add(1, 0, hp, null, s, s, o.crit ? 0xffd23f : c, o.fin ? 0.2 : 0.14, Math.random() * 6.28);
+    if (env.flash) env.flash(x, y, z, s * 1.15, o.crit ? 0xffd23f : c, o.fin ? 0.24 : 0.17);   // a 3D burst (cft-bits.js)
+    else add(1, 0, hp, null, s, s, o.crit ? 0xffd23f : c, o.fin ? 0.2 : 0.14, Math.random() * 6.28);
     if (fxq() > 0) { quat(); add(1, 1, hp, q1, s * 1.15, s * 1.15, c, 0.24); }
     sparks(hp, hd, c, o.fin ? 18 : o.crit || o.kill ? 13 : 8, o.fin ? 5 : 3.6, 0.55);
     if (o.fin) {

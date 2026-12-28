@@ -56,6 +56,11 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Glow, light rays, sharpness | `cft-post.js` | `W.post` | --gfxset |
 | Dust, fog | `cft-air.js` | `CFTAir` | --gfxset |
 | Leaves, butterflies, fireflies, bird flocks | `cft-drift.js` | `CFTDrift` (`W.drift`) | --gfxset, --livingshots (pictures) |
+| Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
+| Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
+| Grass beds under pavement trees | `cft-world.js` | `PITS`, `treePits` | --gfxset |
+| Dirt paths and tracks | `cft-world.js` | `groundify`, the `L == 7` branch; `ROAD_STYLE.dirt` | --gfxset |
+| What money can buy for good | `cft-content.js`, `cft-game.js` | `D.TUNE.shop`, `G.boostWhy`, `save.boost` | --game |
 | Hair | `cft-hair.js` | `CFTHair` | --hero |
 | Cape and gliding | `cft-cape.js` | `CFTCape` | --wild |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |

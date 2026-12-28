@@ -1914,6 +1914,9 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-gfxs i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #1f1a3d; transition: transform var(--dur-fast) var(--ease-out); }
 .cft-gfxs button[aria-checked="true"] i { background: #6b4eff; } .cft-gfxs button[aria-checked="true"] i::after { background: #fff; transform: translateX(18px); }
 @media (max-width: 640px) { .cft-gfxs button { min-height: 44px; } }
+.cft-glist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; } .cft-glk { margin: 8px 0 5px; font: 700 .78rem/1.3 var(--font-body); color: #5a5475; }
+.cft-glist button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 9px; border: 2px solid #1f1a3d; border-radius: 10px; background: #fff; color: #1f1a3d; text-align: left; font: 700 .84rem/1.2 var(--font-body); cursor: pointer; } .cft-glist i { font-style: normal; font-size: 1.1rem; }
+.cft-glist button[aria-pressed="true"] { background: #6b4eff; color: #fff; } .cft-gfx [data-gk] { flex: 1; max-width: 190px; min-height: 32px; accent-color: #6b4eff; } .cft-gfxh small { font: 700 .78rem/1 var(--font-body); color: #5a5475; }
 .cft-gfxb.pulse { animation: cft-gfxpulse 900ms var(--ease-out) 5; }
 @keyframes cft-gfxpulse { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.22); background: #ffc21f; } }
 .cft-ov.cft-gfxwrap { background: none; backdrop-filter: none; display: flex; align-items: flex-start; justify-content: flex-end; padding: 12px; }

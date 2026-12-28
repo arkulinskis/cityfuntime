@@ -271,7 +271,7 @@ function create(opts) {
     GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
     GFX.hazeC[3] = FXO.mist ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
     GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = FXO.wear ? 1 : 0; GFX.U.uRoom.value = FXO.rooms ? 1 : 0; GFX.fx4[0] = FXO.through ? 1 : 0;
-    GFX.U.uIvy.value = FXO.ivy ? 1 : 0; GFX.fx4[1] = FXO.shade && day ? 0.62 * up * (1 - Math.min(1, wet * 1.5)) : 0; GFX.fx4[2] = skyT * 0.022; GFX.fx4[3] = skyT * 0.012;   // the shadows drift the way the clouds do
+    GFX.U.uIvy.value = FXO.ivy ? 1 : 0; GFX.fx4[1] = FXO.shade && day ? 0.24 * up * (1 - Math.min(1, wet * 1.5)) : 0; GFX.fx4[2] = skyT * 0.022; GFX.fx4[3] = skyT * 0.012;   // the shadows drift the way the clouds do
     GU.gDisp.value = FXO.relief ? 1 : 0; GU.gCau.value = FXO.caustics ? 1 : 0; GU.gBio.value = FXO.sealight ? 1 : 0;
     const mir = FXO.mirror ? 1 : 0; if (GU.gMir.value !== mir || !fxSeen) { fxSeen = true; GU.gMir.value = mir; TEX.forEach((t, i) => { GU.gPudK.value[i] = mir * (t.pud || 0); }); }
     { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
@@ -577,7 +577,7 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 uniform float gOn; uniform vec3 gMean[${NT}]; uniform float gScale[${NT}]; uniform float gK[${NT}]; uniform float gReal[${NT}];
 uniform float gNOn; uniform float gNK[${NT}]; uniform float gAnti[${NT}];
 varying float vGL; varying float vGE; varying float vGP; varying vec2 vGUV;
-vec2 gUV;
+vec2 gUV, gDN = vec2(0.0); float gDirt = 0.0;
 float gvh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(gvh(i), gvh(i + vec2(1.0, 0.0)), f.x), mix(gvh(i + vec2(0.0, 1.0)), gvh(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -636,20 +636,47 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 		} else if (L == 2) {   // lawns: straw-dry and lush patches, clover, a mown sheen
 			float dr = gvn(vGUV * 0.16 + 7.0) * 0.6 + gvn(vGUV * 0.61 + 1.0) * 0.4; base *= mix(vec3(0.86, 1.0, 0.8), vec3(1.0), smoothstep(0.25, 0.45, dr)); base = mix(base, base * vec3(1.28, 1.1, 0.78), smoothstep(0.62, 0.82, dr) * 0.75);
 			base *= 1.0 - 0.16 * smoothstep(0.62, 0.7, gvn(vGUV * 1.9 + 5.0)) * near_;
-		} else if (L == 7 && abs(vGP - 7.4) < 0.8) {   // footpaths: trodden pale in the middle ground, damp and leaf-stained in places
-			float w = gvn(vGUV * 0.35 + 2.0) * 0.6 + gvn(vGUV * 1.7) * 0.4; base *= mix(vec3(0.84, 0.82, 0.8), vec3(1.08, 1.06, 1.02), smoothstep(0.3, 0.7, w));
+		} else if (L == 7 && vGP < 9.7) {
+			// Dirt paths and tracks, all worked out here, no two metres alike (2026-12-28): ochre earth in soft patches, dark damp hollows,
+			// a crust that cracks where it dried out, straw, and pebbles of three sizes that stick out and throw a little shade.
+			gDirt = 1.0; float lo = gvn(vGUV * 0.19 + 3.0), mi = gvn(vGUV * 0.83 + 11.0), sm = gvn(vGUV * 3.9 + 5.0), fi = gvn(vGUV * 23.0 + 2.0), lum = dot(base, vec3(0.3333)) / 0.62;
+			float damp = smoothstep(0.52, 0.78, lo * 0.62 + mi * 0.38), dry = 1.0 - smoothstep(0.3, 0.52, lo * 0.62 + mi * 0.38);
+			vec3 e = mix(vec3(0.47, 0.34, 0.215), vec3(0.67, 0.535, 0.37), smoothstep(0.22, 0.78, mi * 0.45 + sm * 0.4 + lo * 0.15));
+			e = mix(e, vec3(0.335, 0.235, 0.155), damp * 0.72); e = mix(e, vec3(0.75, 0.64, 0.48), dry * 0.45);
+			e *= 0.84 + 0.2 * mix(0.5, fi, near_) + 0.12 * sm;
+			t = texture(groundTex, vec3(vGUV * gScale[6] * 1.3, 6.0)).rgb / gMean[6] * m; patchy = 1.0;
+			if (near_ > 0.01) {
+				gDN = vec2(gvn(vGUV * 6.0 + 1.0) - gvn(vGUV * 6.0 + vec2(1.35, 1.0)), gvn(vGUV * 6.0 + 1.0) - gvn(vGUV * 6.0 + vec2(1.0, 1.35))) * 1.1 * near_;
+				if (dry > 0.05) {   // cracks: the seam between the two nearest cells
+					vec2 cp = vGUV * 5.2 + (vec2(gvn(vGUV * 3.0), gvn(vGUV * 3.0 + 9.0)) - 0.5) * 0.9, ci = floor(cp), cf = fract(cp); float d1 = 9.0, d2 = 9.0;
+					for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), r = o + vec2(gvh(ci + o), gvh(ci + o + 37.0)) - cf; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+					e *= 1.0 - 0.5 * (1.0 - smoothstep(0.01, 0.075, sqrt(d2) - sqrt(d1))) * dry * near_;
+				}
+				for (int s = 0; s < 3; s++) {
+					float cs = s == 0 ? 0.31 : s == 1 ? 0.12 : 0.045; vec2 g = vGUV / cs + float(s) * 17.3, id = floor(g), f = fract(g) - 0.5; float h = gvh(id + 5.0), h2 = gvh(id + 71.0);
+					if (h < (s == 0 ? 0.13 : s == 1 ? 0.27 : 0.4) * (0.45 + 1.1 * gvn(vGUV * 0.6 + float(s) * 9.0))) {
+						float a = h2 * 40.0; vec2 q = f - (vec2(h2, gvh(id + 23.0)) - 0.5) * 0.42; q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q; q.y *= 1.15 + 0.6 * h2; float R = 0.13 + 0.15 * gvh(id + 47.0), l = length(q) * (1.0 + 0.22 * (gvn(q * 9.0 + id) - 0.5)) / R;
+						e *= 1.0 - 0.4 * (1.0 - smoothstep(0.85, 1.45, l)) * step(1.0, l) * near_;
+						if (l < 1.0) { vec3 st = mix(mix(vec3(0.44, 0.415, 0.39), vec3(0.72, 0.68, 0.61), h2), vec3(0.52, 0.37, 0.27), step(0.8, gvh(id + 91.0))); e = mix(e, st * (0.72 + 0.4 * (1.0 - l * l)) * (0.92 + 0.16 * fi), near_); vec2 w = f * 0.0 + (f - (vec2(h2, gvh(id + 23.0)) - 0.5) * 0.42) / R; gDN = mix(gDN, w * (0.35 + 0.9 * l), near_); }
+					}
+				}
+				vec2 sc = vGUV / 0.24, si = floor(sc), sf = fract(sc) - 0.5; float sh = gvh(si + 131.0);   // bits of straw and twigs
+				if (sh > 0.8) { float a = sh * 400.0; vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * sf; e = mix(e, sh > 0.93 ? vec3(0.27, 0.19, 0.12) : vec3(0.8, 0.68, 0.42), (1.0 - smoothstep(0.012, 0.03, abs(q.y + 0.05 * q.x * q.x))) * step(abs(q.x), 0.22 + 0.18 * gvh(si + 7.0)) * near_ * 0.85); }
+			}
+			base = mix(vec3(dot(e, vec3(0.3333))), e, 0.86) * 1.22 * clamp(lum, 0.6, 1.25);
 		}
 		base *= 1.0 - 0.5 * gLip;
 		vec3 detail = mix(vec3(1.0), t / m, gK[L]) * patchy;
+		if (gDirt > 0.5) detail = mix(vec3(1.0), t / m, 0.42);
 		vec3 photo = t * (dot(base, vec3(0.3333)) / max(dot(m, vec3(0.3333)), 0.02)) * patchy;
-		diffuseColor.rgb = mix(base * detail, photo, gReal[L]);
+		diffuseColor.rgb = mix(base * detail, photo, gReal[L] * (1.0 - gDirt));
 	}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	if (gNOn > 0.5 && vGL > -0.5) {
-		int NL = int(vGL + 0.5);
+		int NL = gDirt > 0.5 ? 6 : int(vGL + 0.5);
 		vec3 tn = texture(groundNrm, vec3(gUV * gScale[NL], float(NL))).xyz * 2.0 - 1.0;
 		// tangent x = ground u (world x), y = ground v (world z); fade the detail out far away (it only shimmers there)
 		float nf = gNK[NL] * (1.0 - smoothstep(0.02, 0.08, length(fwidth(vGUV * gScale[NL]))));
-		normal = normalize(normal + mat3(viewMatrix) * vec3(tn.x, 0.0, tn.y) * nf);
+		normal = normalize(normal + mat3(viewMatrix) * vec3(tn.x, 0.0, tn.y) * nf + mat3(viewMatrix) * vec3(gDN.x, 0.0, gDN.y));
 	}`);
       if (GFX) wetify(sh);
     };
@@ -750,8 +777,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // surface (2026-12-27: concrete slabs lying across each other on the grass looked like they floated)
     pedestrian: { col: new THREE.Color(0xc4baa6), y: 0.05, l: TL.bricks }, footway: { col: new THREE.Color(0xb3a68c), y: 0.04, l: TL.path },
     steps: { col: new THREE.Color(0xa69d8f), y: 0.045, l: TL.bricks }, cycleway: { col: new THREE.Color(0x6e7c74), y: 0.045, l: TL.asphalt },
+    dirt: { col: new THREE.Color(0xa88c66), y: 0.07, l: TL.path },   // farm and forest tracks
   };
-  const roadStyle = t => (t === 'service' || t === 'track') ? ROAD_STYLE.service : CAR.has(t) ? ROAD_STYLE.car : (ROAD_STYLE[t] || ROAD_STYLE.footway);
+  const roadStyle = t => t === 'track' ? ROAD_STYLE.dirt : t === 'service' ? ROAD_STYLE.service : CAR.has(t) ? ROAD_STYLE.car : (ROAD_STYLE[t] || ROAD_STYLE.footway);
   // [3D colour, lift, minimap colour, ground photo]
   const AREA = {
     plaza: [0xb9b2a4, 0.012, '#d9d3c6', TL.bricks], grass: [0x76a457, 0.018, '#bfe0a6', TL.grass], cemetery: [0x7f9f6a, 0.018, '#c4dcb4', TL.grass],
@@ -1053,6 +1081,47 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   }
   BEVEL = false;
   const DECOR_KINDS = Object.keys(DECOR);
+  // The bed a tree on the pavement stands in (2026-12-28, the user: "a little square or round bed of grass under them ... stones
+  // around it"): [square, round] = {a: the stones, tinted per bed, b: earth, grass, a few daisies}. About 1.5 m across; stands on the pavement.
+  const PITS = LOW ? null : [0, 1].map(round => {
+    const a = new Merge(), b = new Merge(), h = i => hash(5200 + round * 900 + i), R0 = 0.72;
+    const at = t => { if (round) return [Math.cos(t * 6.2832) * R0, Math.sin(t * 6.2832) * R0, -t * 6.2832 + Math.PI / 2]; const q = Math.floor(t * 4) % 4, f = (t * 4 % 1) * 2 - 1, c = [[f, -1], [1, f], [-f, 1], [-1, -f]][q]; return [c[0] * R0, c[1] * R0, q % 2 ? Math.PI / 2 : 0]; };
+    const n = round ? 15 : 16;
+    for (let i = 0; i < n; i++) {   // rough stones, no two alike, a little out of line
+      const [x, z, r] = at((i + 0.5) / n), g = 0.8 + 0.2 * h(i), c = Math.round(255 * g), len = (round ? 6.2832 * R0 : 8 * R0) / n * (0.9 + 0.08 * h(i + 40));
+      a.box(len, 0.13 + 0.05 * h(i + 20), 0.15 + 0.03 * h(i + 60), c << 16 | c << 8 | c, x + (h(i + 80) - 0.5) * 0.02, 0.055, z + (h(i + 100) - 0.5) * 0.02, (h(i + 120) - 0.5) * 0.1, r + (h(i + 140) - 0.5) * 0.09, (h(i + 160) - 0.5) * 0.08);
+    }
+    if (!round) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.box(0.19, 0.19, 0.19, 0xe6e6e6, x * R0, 0.06, z * R0, 0, h(x * 3 + z + 200) * 0.2, 0);
+    if (round) b.add(CYL, 0x46522a, 0, 0.035, 0, 0, 0, 0, 1.36, 0.07, 1.36); else b.box(1.38, 0.07, 1.38, 0x46522a, 0, 0.035, 0);
+    b.add(SPHERE, 0x553f2c, 0, 0.05, 0, 0, 0, 0, 0.62, 0.14, 0.62);   // earth heaped a little round the trunk
+    const P = [], N = [], C = [], col = new THREE.Color(), blade = (x, z, y, ht, w, yaw, lean, hex) => {
+      const cx = Math.cos(yaw), cz = Math.sin(yaw), tx = x - cz * lean, tz = z + cx * lean, p = [[x - cx * w, y, z - cz * w], [x + cx * w, y, z + cz * w], [tx, y + ht, tz]]; col.setHex(hex);
+      for (const o of [[0, 1, 2], [1, 0, 2]]) for (const k of o) { P.push(...p[k]); N.push((x - tx) * 0.6, 1, (z - tz) * 0.6); const s = k === 2 ? 1.15 : 0.55; C.push(col.r * s, col.g * s, col.b * s); }
+    };
+    const GREEN = [0x4f8a34, 0x5f9c3c, 0x477a31, 0x74ab46, 0x8aa84c];
+    for (let i = 0, k = 0; k < 620 && i < 1100; i++) {   // grass in tufts, thin close to the trunk and where the earth shows
+      const x = (h(i * 3 + 300) - 0.5) * 1.28, z = (h(i * 3 + 301) - 0.5) * 1.28, d = Math.hypot(x, z); if (d < 0.17 || (round && d > 0.63) || Math.sin(x * 7 + round) * Math.cos(z * 6) > 0.8) continue;
+      k++; const q = h(i * 3 + 302); blade(x, z, 0.05, 0.07 + q * 0.12, 0.018 + h(i + 77) * 0.016, h(i + 55) * 6.28, (h(i + 33) - 0.5) * 0.14, GREEN[Math.floor(q * 97) % 5]);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); b.addRaw(g);
+    for (let i = 0; i < 7; i++) { const t = h(i + 600) * 6.28, r = 0.3 + 0.26 * h(i + 610), x = Math.cos(t) * r, z = Math.sin(t) * r, y = 0.17 + 0.05 * h(i + 620); b.add(CYL6, 0x5f9c3c, x, y / 2 + 0.03, z, 0, 0, 0, 0.01, y, 0.01); b.add(CYL8, i % 3 ? 0xf7f4ea : 0xf2b8d0, x, y + 0.03, z, 0.2, 0, 0.1, 0.07, 0.012, 0.07); b.add(CYL6, 0xf2b134, x, y + 0.038, z, 0.2, 0, 0.1, 0.026, 0.014, 0.026); }
+    for (let i = 0; i < 6; i++) { const t = h(i + 700) * 6.28, r = 0.25 + 0.3 * h(i + 710), s = 0.05 + 0.05 * h(i + 720); b.add(SPHERE, 0x8f8b84, Math.cos(t) * r, 0.075, Math.sin(t) * r, 0, t, 0, s * 1.4, s * 0.7, s); }
+    return { a: shared(a.build()), b: shared(b.build()) };
+  });
+  const PIT_STONE = [0xb9b2a6, 0x9a958d, 0xc9b79c, 0xa9785f, 0x87898c];
+  // the beds of sub-tile s, as decor lists [square, round]: only for trees that stand on a pavement, turned with the street, small enough to fit
+  function treePits(s) {
+    const out = [[], []];
+    for (let i = 0; i < s.trees.length; i += 2) {
+      const x = s.trees[i], z = s.trees[i + 1]; if (!paveAt(x, z)) continue;
+      const w = nearestWalkLocal(x, z, 14, s), yaw = w && w.yaw || 0, c = Math.cos(yaw), n = Math.sin(yaw), hh = Math.round(x * 7 + z * 13);
+      const fits = k => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(q => { const a = q[0] * 0.8 * k, b = q[1] * 0.8 * k, X = x + a * c + b * n, Z = z - a * n + b * c; return paveAt(X, Z) && !heightAt(X, Z); });
+      const sc = [1.15, 0.95, 0.75, 0.6].find(fits); if (!sc) continue;
+      const nb = hash(Math.round(x / 90) * 31 + Math.round(z / 90) * 17 + 3);   // one block, one shape and one stone
+      out[nb < 0.62 ? 0 : 1].push(x, z, yaw, PIT_STONE[Math.floor(nb * 50) % 5], sc * (0.96 + 0.06 * hash(hh + 9)));
+    }
+    return out;
+  }
   // hits to break each (x weapon); kinds not listed can't be smashed (chalk, flags, floats)
   const DECOR_HP = { truck: 5, stand: 3, fountain: 6, terrace: 3, bigcat: 3, arcade: 3, mural: 4, booth: 3, piano: 3, bags: 1, bikes: 2, news: 2, aframe: 1, meter: 2, bollards: 3, barrier: 1, boxplanter: 3, crates: 1, cabinet: 3, planter: 2, cafe: 2, cones: 1, gnome: 1, flamingo: 1, vend: 3, balloons: 1, couch: 2, potty: 3, cart: 1, mushroom: 2, duckbig: 4, statue: 5, donut: 3, crystal: 2, sunflower: 1, picnic: 1 };
   const DECOR_HI = new Set(['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter', 'cafe', 'cones', 'gnome', 'flamingo', 'cart', 'sunflower', 'picnic', 'chalk0', 'chalk1', 'chalk2', 'couch']);  // only near you
@@ -1190,7 +1259,7 @@ float cftWhole() {
   // car or van whose box lies between the lens and you (worked out per car); 'piece' = as much as its own `cs` says (cft-wreck veil).
   // a car is never gone altogether: 28% of its dots stay, 15% right before you (2026-12-26: "I ran into a van I could not see")
   function seeThrough(mat, deep, whole) {
-    if (!mat || mat.userData.cftSee) return mat;
+    if (!mat || mat.userData.cftSee || mat.isBits) return mat;
     const Z = 'cftSeeA.z' + (deep > 0 ? ' + ' + (+deep).toFixed(2) : '');
     const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
     mat.onBeforeCompile = function (sh, r) {
@@ -1674,7 +1743,7 @@ float cftWhole() {
   W.MAT = MAT; W.seeThrough = seeThrough; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
   const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0, oy: 0, op: 0, wy: 0, wp: 0, vy: 0, vp: 0, lookIn: 0, shoulder: 0, bossK: 0 };   // oy / op: how far the picture is turned / raised to keep you in view (updateCamera), wy / wp where to, vy / vp speed
-  const CLIMB = opts.tune && opts.tune.climb || { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // D.TUNE.climb
+  const CLIMB = opts.tune && opts.tune.climb || { look: 0.35, push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // D.TUNE.climb
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
   W.player = player; W.cam = cam; W.input = input; W.controls = { enabled: true, look: true };
@@ -3505,7 +3574,7 @@ float cftWhole() {
       const id = ri;
       const st = roadStyle(r.t), hw = r.w / 2, p = r.p, n = p.length / 2;
       // draw priority: by kind, and a little per road so two crossing streets (or their pavements) never tie
-      const rk = (ri++ % 4) * 0.2, rp = (st === ROAD_STYLE.car ? PRIO.car : st === ROAD_STYLE.service ? PRIO.service : PRIO[r.t] || PRIO.footway) + rk;
+      const rk = (ri++ % 4) * 0.2, rp = (st === ROAD_STYLE.car ? PRIO.car : st === ROAD_STYLE.service || st === ROAD_STYLE.dirt ? PRIO.service : PRIO[r.t] || PRIO.footway) + rk;
       flat.prio = rp; r.rk = rk;
       const lift = st.y + 0.03 + (r.br ? 0.006 : 0), hf = r.deck || groundAt;
       const marking = MAJOR.has(r.t) || r.t === 'tertiary';
@@ -3738,6 +3807,7 @@ float cftWhole() {
       if (DECOR_HP[kind]) keep(kind, im);
       return im;
     };
+    if (PITS) treePits(s).forEach((list, r) => { if (list.length) { decorInst('treepit', PITS[r].a, MAT.tint, list, true).receiveShadow = true; const g = decorInst('treepit', PITS[r].b, MAT.decor, list, false); g.receiveShadow = true; g.castShadow = false; } });
     for (const k of DECOR_KINDS) {
       const list = dc[k];
       if (!list || !list.length) continue;
@@ -6977,6 +7047,7 @@ float cftWhole() {
   let impactTex = null;
   const impacts = [];
   W.impactFx = function (x, y, z, r, col) {
+    if (BITS) { BITS.flash(x, y, z, Math.max(0.7, (r || 0.6) * 1.9), col); return; }
     if (!impactTex) {
       const c = document.createElement('canvas'); c.width = c.height = 128; const g2 = c.getContext('2d');
       g2.translate(64, 64); g2.lineCap = 'round';
@@ -7165,6 +7236,10 @@ float cftWhole() {
   };
   // Canvas textures for emoji tokens and text labels (cached)
   const texCache = new Map();
+  // Small things in the world are 3D objects (cft-bits.js, 2026-12-28): emoji, comic words, markers, everything W.burst throws.
+  // The flat pictures below are what is left: names, speech bubbles, health bars, signs with real words.
+  const BITS = window.CFTBits ? window.CFTBits.create(THREE, { scene, camera, font: EMOJI_FONT, low: LOW, keep: g => { SHARED.add(g); return g; } }) : null;
+  W.bits = BITS;
   W.emojiTex = function (emoji, bg, ring) {
     const key = 'e|' + emoji + '|' + bg + '|' + ring;
     if (texCache.has(key)) return texCache.get(key);
@@ -7201,6 +7276,11 @@ float cftWhole() {
   }
   W.label = function (text, o) {
     o = o || {};
+    if (BITS && !o.face) {
+      const n = [...String(text).replace(/\uFE0F/g, '')].length, clear = /,\s*0?\.?0*\)$/.test(o.bg || ''), top = o.depthTest === false;
+      const m = clear && o.stroke ? BITS.word(text, { fg: o.fg, stroke: o.stroke, top }) : n > 2 ? null : clear ? BITS.make(text) : o.bg ? BITS.token(text, { bg: o.bg, fg: o.fg, border: o.border, top }) : null;
+      if (m) { const h = o.height || 0.8; m.scale.set(h * m.material.map.userData.aspect, h, 1); m.userData.h = h; if (top) m.renderOrder = 20; return o.free ? m : capLabel(m, o.sign); }
+    }
     const rows = wrapText(String(text), o.wrap), L = rows.length;
     const key = 'l|' + text + '|' + (o.bg || '') + '|' + (o.fg || '') + '|' + (o.size || 40) + '|' + (o.stroke || '') + '|' + L + '|' + (o.face ? o.faceKey : '');
     let tex = texCache.get(key);
@@ -7279,6 +7359,7 @@ float cftWhole() {
     return sp;
   };
   W.emojiSprite = function (emoji, size, bg, ring) {
+    if (BITS) { const m = bg ? BITS.token(emoji, { bg, border: ring }) : BITS.make(emoji); m.scale.setScalar(size || 1); return m; }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: W.emojiTex(emoji, bg, ring), transparent: true, depthWrite: false, fog: false }));
     sp.scale.set(size || 1, size || 1, 1);
     return sp;
@@ -7318,8 +7399,10 @@ float cftWhole() {
   scene.add(avatar);
   W.avatar = avatar;
   let body = null, rideMesh = null;
+  let bodyWas = null;   // the old look stays until the new one can be drawn: no blink while you try things on
   W.setLook = function (look) {
-    if (body) { avatar.remove(body); }
+    if (body && body.visible) { if (bodyWas) avatar.remove(bodyWas); bodyWas = body; } else if (body) avatar.remove(body);
+    const swap = () => { if (bodyWas) { avatar.remove(bodyWas); bodyWas = null; } };
     capeShirt = (look && look.shirt) || 0x3b5bdb;
     body = look && !look.model ? W.realPerson(look, 'player') : W.person(look);   // your own look = the closest realistic townsperson
     avatar.add(body);
@@ -7329,9 +7412,9 @@ float cftWhole() {
     const u0 = body.userData;
     if (u0.modelId && !u0.model && W.modelsOn() && castSrc[u0.modelId] !== 'fail') {
       const b = body, t0 = performance.now(); b.visible = false;
-      const wait = () => { if (body !== b) return; if (u0.model || castSrc[u0.modelId] === 'fail' || performance.now() - t0 > 8000) { b.visible = true; return; } setTimeout(wait, 80); };
+      const wait = () => { if (body !== b) return; if (u0.model || castSrc[u0.modelId] === 'fail' || performance.now() - t0 > 8000) { b.visible = true; swap(); return; } setTimeout(wait, 30); };
       wait();
-    }
+    } else swap();
     applyRidePose();
     holdWeapon();
   };
@@ -7420,7 +7503,7 @@ float cftWhole() {
   // 2026-12-24: the poses, chains, ribbon and sparks live in cft-strike.js (STRIKE); W.swing(reach, arc, {cd, fast, col})
   // starts the next blow of the chain. Without a reach it is a throw. W.shootPose(mesh, power, colour) = recoil + muzzle
   // flash, W.castPose(element) = that element's gesture.
-  const STRIKE = window.CFTStrike.create({ THREE, scene, camera, player, CHAR_K, LOW, PERF, hipsAt, skateLegs, standAt,
+  const STRIKE = window.CFTStrike.create({ flash: BITS && BITS.flash, THREE, scene, camera, player, CHAR_K, LOW, PERF, hipsAt, skateLegs, standAt,
     kick: (fov, shake) => { cam.punch = Math.max(cam.punch || 0, fov); if (shake) W.shake(shake); }, shake: a => W.shake(a),
     dust: (x, y, z) => { if (AIR && AIR.puff) AIR.puff(x, y + 0.15, z, { n: 7, size: 0.5, grow: 2.2, life: 0.7, up: 0.7, spread: 2.6 }); else W.burst(x, y + 0.2, z, '💨', 3, { spread: 2.4, up: 0.6, size: 0.6, life: 0.4 }); } });
   W.strike = STRIKE;
@@ -8005,12 +8088,13 @@ float cftWhole() {
           if (W.onMantle) W.onMantle();
         } else if (cl.lost > 0.25 || !ctl || stepOff || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
           player.climb = null; if (stepOff) player.noClimb = 0.5; if (stam && !stam.can('hang') && W.onTired) W.onTired();
-        } else if (input.jump && input.sprint && (!stam || stam.use('climbjump'))) { // Shift + Space: a burst up the wall
-          player.vy = 7.6; input.jump = false; if (W.onClimbJump) W.onClimbJump();
-        } else if (input.jump) { // Space: jump off the building (2026-11-19, the user: "space bar jumps off the building if
-          // the user is climbing it"): up and away from the wall, steered by A/D, and no re-grabbing for a moment
-          const tgx = -cl.nz, tgz = cl.nx, sd = ctl ? sideIn : 0;
-          player.climb = null; player.vy = ride.jump * 1.15; player.vel.x = cl.nx * 8.5 + tgx * sd * 4; player.vel.z = cl.nz * 8.5 + tgz * sd * 4;
+        } else if (input.jump && Math.sin(cam.yaw) * cl.nx + Math.cos(cam.yaw) * cl.nz > TC.look) {
+          // Space (2026-12-28, the user: "pressing space should push you off if not looking at it, and push up if you are"): your eyes on
+          // the wall = a leap up it. Out of breath: you stay where you are instead of falling off.
+          if (!stam || stam.use('climbjump')) { player.vy = 7.6; if (W.onClimbJump) W.onClimbJump(); }
+        } else if (input.jump) { // looking away: off the wall, where you look (never back into it), steered by A/D, no re-grabbing for a moment
+          const lx = -Math.sin(cam.yaw), lz = -Math.cos(cam.yaw), out = lx * cl.nx + lz * cl.nz, ax = lx - out * cl.nx, az = lz - out * cl.nz, tgx = -cl.nz, tgz = cl.nx, sd = ctl ? sideIn : 0;
+          player.climb = null; player.vy = ride.jump * 1.15; player.vel.x = cl.nx * 8.5 + ax * 6 + tgx * sd * 4; player.vel.z = cl.nz * 8.5 + az * 6 + tgz * sd * 4;
           player.jumps = 1; player.noGrab = 0.5; player.face = Math.atan2(-player.vel.x, -player.vel.z); input.jump = false;
           W.burst(player.pos.x, player.pos.y + 0.8, player.pos.z, '💨', 4, { up: 0.5, spread: 1.4, size: 0.5, life: 0.5 });
           if (W.onWallJump) W.onWallJump();
@@ -8877,16 +8961,17 @@ float cftWhole() {
     const lowSun = smooth(16.4, 18.2, h) * (1 - smooth(19.4, 20.8, h)) + smooth(5.4, 6.2, h) * (1 - smooth(7, 8.6, h));   // the sun is nearly level: the bright sky lights the street
     // shadows you can see (2026-12-18, the user: "there are no shadows"): they were there, but the sky's fill was nearly as
     // strong as the sun, so a patch in shade was hardly darker. By day the sun now does more and the sky less (lit ground
-    // about as bright as before, shade clearly darker); the night is as it was.
-    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? 0.3 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
+    // about as bright as before, shade clearly darker); the night is as it was. 2026-12-28 ("bring back shadows, the world looks bad
+    // without them"): a cloud took 62% of the sun and every shadow under it with it: now 24%; the sky fills a little less.
+    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
-    sun.intensity = L.sunI * (1 + (GFX ? 0.35 : 0.2) * day) + (GFX ? 0.14 * W.night : 0);
+    sun.intensity = L.sunI * (1 + (GFX ? 0.45 : 0.25) * day) + (GFX ? 0.14 * W.night : 0);
     nameTint.setScalar(0.4 + 0.55 * day);  // street names painted on the road
     MAT.blob.opacity = MAT.blobRect.opacity = 0.34 + 0.28 * day;   // contact shadows: softer under the night sky (lamps light from above)
     sun.color.setHex(L.sun);  // moonlight is blue, sunrise pink-orange, noon white, golden hour orange
     const a = (h - 6) / 12 * Math.PI;  // sun travels east -> west
     // low sun = long shadows at sunrise and in the golden hour; at night the moon stands high in the south-west
-    if (day > 0.02) sunDir.set(Math.cos(a) * 0.6, Math.max(0.16, Math.sin(Math.max(0.12, Math.min(Math.PI - 0.12, a)))), 0.46).normalize();
+    if (day > 0.02) sunDir.set(Math.cos(a) * 0.6, Math.max(0.16, 0.86 * Math.sin(Math.max(0.12, Math.min(Math.PI - 0.12, a)))), 0.62).normalize();   // never straight above: noon has shadows you can see (2026-12-28)
     else sunDir.set(-0.35, 0.8, 0.5).normalize();
     if (POST) { // the colour grade follows the hour
       if (!postBase) postBase = { exposure: POST.params.exposure, sat: POST.params.sat };
@@ -9931,7 +10016,7 @@ float cftWhole() {
     { px: 1.0, mp: 3.4, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 16, modelLoR: 10, pedK: 0.75, carK: 0.9 },
     { px: 0.85, mp: 2.4, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 9, modelLoR: 6, pedK: 0.55, carK: 0.75 },
     { px: 0.72, mp: 1.7, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 0, modelLoR: 0, pedK: 0.45, carK: 0.6 },
-    { px: 0.6, mp: 1.2, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: false, shadowEvery: 0, shadowR: 0, shadowPx: 512, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
+    { px: 0.6, mp: 1.2, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: true, shadowEvery: 8, shadowR: 40, shadowPx: 1024, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
   ];
   const GFX_PRESETS = { gorgeous: 0, pretty: 2, smooth: 3, potato: 5 };
   // the switches in the panel: each overrides one part of the level; null / missing = as the preset
@@ -10127,10 +10212,10 @@ float cftWhole() {
     o = o || {};
     n = LOW ? Math.ceil(n / 2) : n;
     for (let i = 0; i < n && fx.length < 160; i++) {
-      const sp = W.emojiSprite(emoji, o.size || 0.55), a = Math.random() * 6.283, r = (o.spread == null ? 3 : o.spread) * (0.4 + Math.random() * 0.6);
+      const fly = BITS ? BITS.fly(emoji) : null, sp = fly ? { position: new THREE.Vector3() } : W.emojiSprite(emoji, o.size || 0.55), a = Math.random() * 6.283, r = (o.spread == null ? 3 : o.spread) * (0.4 + Math.random() * 0.6);
       sp.position.set(x, y, z);
-      scene.add(sp);
-      fx.push({ sp, vx: Math.cos(a) * r, vz: Math.sin(a) * r, vy: (o.up == null ? 4.5 : o.up) * (0.6 + Math.random() * 0.7), g: o.grav == null ? 9 : o.grav, t: 0, life: (o.life || 0.9) * (0.75 + Math.random() * 0.5), s: o.size || 0.55 });
+      if (!fly) scene.add(sp);
+      fx.push({ sp, fly, vx: Math.cos(a) * r, vz: Math.sin(a) * r, vy: (o.up == null ? 4.5 : o.up) * (0.6 + Math.random() * 0.7), g: o.grav == null ? 9 : o.grav, t: 0, life: (o.life || 0.9) * (0.75 + Math.random() * 0.5), s: o.size || 0.55 });
     }
   };
   // W.pop(x, y, z, 'BONK!', '#ffc21f'): a comic word that rises and fades
@@ -10149,14 +10234,16 @@ float cftWhole() {
       const f = fx[i];
       f.t += dt;
       const k = f.t / f.life;
-      if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
+      if (k >= 1) { if (!f.fly) { scene.remove(f.sp); f.sp.material.dispose(); } fx.splice(i, 1); continue; }
       f.vy -= f.g * dt;
       if (f.dir) { f.y += f.vy * dt; f.sp.position.set(f.x, f.y, f.z); }   // placed below, from where it really is
       else { f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
+      if (f.fly) continue;
       f.sp.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
       if (f.word) { const s = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15) * 0.5); f.sp.scale.set(f.w * s, f.h * s, 1); }
     }
     if (W.placeWords) { const ws = fx.filter(f => f.dir); if (ws.length) W.placeWords(ws); }
+    if (BITS) BITS.tick(dt, { night: W.night || 0, sun: sunDir, sunC: W.light ? W.light.sun : null, fog: scene.fog }, fx);
   }
   W.shake = a => { cam.shake = Math.max(cam.shake || 0, a); };
   // a shake that comes from a place (2026-12-26, the user: "the monster is far away but i get camera shakes as if i am under attack"):
@@ -10197,7 +10284,7 @@ float cftWhole() {
           for (const k of Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k))) { try { add(W.monster(k)); } catch (e) { /* that one stays built */ } }
           for (const k of ['slime', 'rat', 'bin']) { try { W.tintFoe(add(W.monster(k)), 'warm', new THREE.Color(0xff3b1f), 0.8); } catch (e) { /* fine */ } }   // the coloured ones' shaders
           for (const k of ['car', 'suv', 'sports', 'taxi', 'van', 'bus', 'truck', 'police']) { try { add(W.vehicle(k, 0x4477aa)); } catch (e) { /* not a vehicle kind */ } }
-          try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); } catch (e) { /* fine */ }
+          try { add(W.emojiSprite('⭐', 0.5)); add(W.label('warm', { size: 30, height: 0.3 })); W.burst(player.pos.x - Math.sin(cam.yaw) * 5, player.pos.y + 1, player.pos.z - Math.cos(cam.yaw) * 5, '⭐', 1, { life: 9, up: 0, spread: 0, grav: 0 }); if (BITS) BITS.tick(0.01, null, fx.map(f => Object.assign(f, { t: Math.max(f.t, 0.5) }))); } catch (e) { /* fine */ }
           add(heldMesh('straw'));   // what you hold has its own material
           for (const o of extra || []) add(o);
           const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), sx = -fz, sz = fx;
@@ -10361,7 +10448,7 @@ float cftWhole() {
     W.unlock();
     if (POST) POST.dispose();
     if (CAPE) CAPE.dispose();
-    STRIKE.dispose();
+    STRIKE.dispose(); if (BITS) BITS.dispose();
     if (GFX) GFX.dispose();   // also gives three.js its own light shaders back (a low-quality world may follow)
     try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* ignore */ }
     gen++;

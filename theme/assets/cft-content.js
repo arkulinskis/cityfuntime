@@ -2503,11 +2503,15 @@ D.TUNE.energy = { run: 0.85, idle: 0.035, wait: 1, secs: 6, upTo: 0.6, again: 0.
 // An odd job pays `job` of an ordinary story mission (that extra + its own typical reward, typCash / typXp), x its weight (D.calc.jobW:
 // the harder kinds in D.JOBS, by their old pay range, a bit more): toxic round 4, "the pizza guy earns more than the hero"
 D.TUNE.pay = { job: 0.6, typCash: 20, typXp: 100, cash: 80, cashUp: 0.15, xp: 170, xpUp: 0.08, secs: 60, stale: 0.5, staleMin: 0.03, showCash: 25, showXp: 60 };
+// What money can buy for good (2026-12-28, the user: "restrict how much purchasing can increase max stats, like 1 vitamins +5 max energy per
+// store"). perStore: how often one shop sells you the same lasting boost; lessons: the same for classes, haircuts, workouts...;
+// energy / stat: the most you can ever buy of max energy and of each stat. Food, drinks and bandages have no limit.
+D.TUNE.shop = { perStore: 1, lessons: 3, energy: 100, stat: 20 };
 D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)
-D.TUNE.climb = { push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // vault: seconds to pull yourself over an edge, vaultM: more for every metre it is above your feet
+D.TUNE.climb = { look: 0.35, push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // vault: seconds to pull yourself over an edge, vaultM: more for every metre it is above your feet
 D.TUNE.trail = { first: 11, gap: 16, wall: 3, carNear: 22, roofUp: 3, holeUp: 5, reach: 2.8, thiefHp: 0.7 };  // the first mission's coins: metres from Max to the first one, then from one to the next; how far from walls (all scattered mission things); a parked car this near carries the 4th; how high the coins over the car and the manhole hang, and their reach; the coin thief's health
 // every other "collect" step (toxic round 4, "ten coins, 351 metres apart"): all its things at once, one line of about `span` metres, `step`
 // = nearest and furthest from one to the next, the first one `start` from you. Some lie over a parked car or a bench (`over` m up: one

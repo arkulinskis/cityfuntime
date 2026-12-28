@@ -1619,7 +1619,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   }
   function spawnPickup(type, x, z, mission, idx) {
     const THREE = W.THREE;
-    const mesh = new THREE.Mesh(tokenGeo(), tokenMats(type)), gy = W.surfaceAt(x, z);
+    const mesh = W.bits ? W.bits.thing(D.PICKUPS[type].e) : new THREE.Mesh(tokenGeo(), tokenMats(type)), gy = W.surfaceAt(x, z);   // the thing itself in 3D (it was a disc with its picture)
     mesh.position.set(x, gy + LT.pickHigh, z); mesh.scale.setScalar(LT.pickSize); mesh.add(glow(!!mission));
     W.scene.add(mesh);
     let beam = null;
@@ -1959,7 +1959,20 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   G.giveGift = giveGift;
 
   // ------------------------------------------------------------------ shops + services
-  G.canBuy = function (id) {
+  // Lasting boosts have a limit, however rich you are (D.TUNE.shop): each shop sells you the same one only so often, and there is
+  // a most of what money can buy at all. save.boost = {at: {'shop|item': times}, energy, st: {stat: points}}. Food has no limit.
+  const boosts = () => { const b = save.boost || (save.boost = {}); b.at = b.at || {}; b.st = b.st || {}; b.energy = b.energy || 0; return b; };
+  const lasting = it => it.type === 'service' && !it.once && !!(it.maxEnergy || it.stats);
+  const boostRoom = (b, k) => Math.max(0, k === 'energy' ? D.TUNE.shop.energy - b.energy : D.TUNE.shop.stat - (b.st[k] || 0));
+  G.boostWhy = function (id, place) {   // why this shop has no more of it for you, or null
+    const it = D.ITEMS[id]; if (!it || !lasting(it)) return null;
+    const b = boosts(), n = b.at[(place && place.id || '') + '|' + id] || 0;
+    if (it.maxEnergy ? !boostRoom(b, 'energy') : Object.keys(it.stats).every(k => !boostRoom(b, k))) return 'Most you can buy';
+    return n >= (it.maxEnergy ? D.TUNE.shop.perStore : D.TUNE.shop.lessons) ? 'Try another shop' : null;
+  };
+  // adds what is still allowed; the points that were added
+  function boughtStats(it, quiet) { const b = boosts(), got = {}; for (const k in it.stats || {}) { const n = Math.round(Math.min(it.stats[k], boostRoom(b, k)) * 100) / 100; if (n > 0) { b.st[k] = Math.round(((b.st[k] || 0) + n) * 100) / 100; got[k] = n; addStat(k, n, quiet); } } return got; }
+  G.canBuy = function (id, place) {
     const it = D.ITEMS[id];
     if (!it) return 'Unknown item';
     if ((it.type === 'vehicle' || it.type === 'license' || it.type === 'furniture' || it.type === 'gear' || it.once) && owned(id)) return 'Owned';
@@ -1968,12 +1981,13 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (it.req && it.req.m && !(save.m[it.req.m] && save.m[it.req.m].s === 'done')) return 'Needs the "' + MISSION[it.req.m].title + '" mission';
     if (it.req && it.req.lvl && G.level() < it.req.lvl) return 'Needs level ' + it.req.lvl;
     if (it.apt && save.apt.tier < it.apt) return 'Needs a ' + D.APARTMENTS[it.apt].n.toLowerCase();
+    if (!D.ITEMS[id].happy && !(D.ITEMS[id].energy > 0)) { const w = G.boostWhy(id, place); if (w) return w; }   // nothing else in it for you; a haircut still makes you happy
     if (save.money < G.priceOf(id)) return 'Not enough money';
     return null;
   };
   G.buy = function (id, place) {
-    const why = G.canBuy(id);
-    if (why) { U.toast(why); return false; }
+    const why = G.canBuy(id, place), spent = G.boostWhy(id, place);
+    if (why) { U.toast(why === 'Try another shop' ? 'You had that here already. Another shop can sell you one more.' : why === 'Most you can buy' ? 'That is the most money can buy. Missions and finds can still make you stronger.' : why); return false; }
     const it = D.ITEMS[id];
     let price = G.priceOf(id);
     if (isFriend('rosa') && place && (place.kind === 'bakery' || place.kind === 'cafe') && (it.type === 'food' || it.type === 'snack')) price = 0;
@@ -1983,7 +1997,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     bump('spent', price);
     bump('buy_' + id);
     switch (it.type) {
-      case 'food': addEnergy((it.energy || 0) * G.foodMul()); if (it.happy) addHappy(it.happy); if (it.stats) for (const k in it.stats) addStat(k, it.stats[k], true); U.feed(it.e, 'Yum! +' + Math.round((it.energy || 0) * G.foodMul()) + ' ⚡'); break;
+      case 'food': addEnergy((it.energy || 0) * G.foodMul()); if (it.happy) addHappy(it.happy); if (it.stats) boughtStats(it, true); U.feed(it.e, 'Yum! +' + Math.round((it.energy || 0) * G.foodMul()) + ' ⚡'); break;
       case 'snack': case 'gift': case 'quest': giveItem(it.give || id, 1); U.feed(it.e, it.n + ' added to your bag'); break;
       case 'gear': { save.owned[id] = true; if (G.aim && G.aim.isShooter(it.weapon)) { G.aim.addGun(id, 'bought'); if (it.happy) addHappy(it.happy); break; }   // shooters go on the slot-5 belt (2026-11-21)
         const was = wornIn(it.slot); wearShop(id); U.feed(it.e, (it.weapon ? 'Armed with: ' : 'Wearing ') + it.n + (it.weapon ? (it.weapon.ranged === 'proj' || it.weapon.ranged === 'shot' ? ' (hold the right button to aim, left click fires; ammo from crates)' : ' (F to bonk)') : '') + (was ? ' · ' + was.n + ' went to your wardrobe' : '')); if (it.happy) addHappy(it.happy); break; }
@@ -1992,10 +2006,12 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       case 'pet': save.pets.push({ kind: it.pet, name: it.pet === 'dog' ? 'Biscuit' : 'Mochi', since: save.day }); addHappy(10); refreshFollowers(); U.banner(it.e + ' New best friend!', 'Your ' + it.pet + ' follows you everywhere.', 'friend'); log('Adopted a ' + it.pet, it.e); break;
       case 'license': save.owned[id] = true; U.banner('🪪 ' + it.n, 'You\'re licensed to ride!', 'done'); log('Got a ' + it.n, '🪪'); break;
       case 'service':
-        if (it.stats) for (const k in it.stats) addStat(k, it.stats[k]);
+        if (it.once) { for (const k in it.stats || {}) addStat(k, it.stats[k]); }
+        else if (lasting(it) && !spent) { const b = boosts(), at = (place && place.id || '') + '|' + id; b.at[at] = (b.at[at] || 0) + 1; boughtStats(it); }
+        else if (spent) U.feed(it.e, 'Nice, but nothing new to learn here');
         if (it.happy) addHappy(it.happy);
         if (it.energy) addEnergy(it.energy);
-        if (it.maxEnergy) { save.maxE = (save.maxE || 0) + it.maxEnergy; U.feed(it.e, '+' + it.maxEnergy + ' max energy'); }
+        if (it.maxEnergy) { const n = Math.min(it.maxEnergy, boostRoom(boosts(), 'energy')); boosts().energy += n; save.maxE = (save.maxE || 0) + n; U.feed(it.e, '+' + n + ' max energy'); }
         if (it.sticker) addSticker();
         if (it.hours) advanceClock(it.hours);
         if (it.once) save.owned[id] = true;
@@ -3171,6 +3187,11 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (W && W.setGfx) W.setGfx(n); G.dirty(); return n;
   };
 
+  // a style over the picture, for testing (cft-looks.js): save.settings.style {id, k}
+  G.styleOf = () => Object.assign({ id: null, k: 1 }, save.settings.style);
+  G.setStyle = o => { const n = Object.assign(G.styleOf(), o), L = W && W.post && W.post.looks; if (L) L.set(n.id, n.k); if (n.id || save.settings.style) save.settings.style = n; return n; };
+  G.nextStyle = d => { const L = W && W.post && W.post.looks; if (!L) return; const l = [null].concat(L.list.map(q => q.id)), i = (l.indexOf(L.id) + d + l.length) % l.length, q = L.list[i - 1]; G.setStyle({ id: l[i] }); dirty(); U.toast(q ? q.e + ' ' + q.n + ' (' + i + ' of ' + L.list.length + ')' : '🚫 No style'); };
+
   // ------------------------------------------------------------------ start
   // A phone that runs out of memory kills the page without a word, and the switches can't be reached. So a full-city start on a
   // phone leaves a note, taken away after 10 s of play or when the page closes normally; finding the note = go light once.
@@ -3191,6 +3212,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W = G.W = window.CFTWorld.create({ canvas: U.canvas, quality: q, tune: D.TUNE });
     W.onSlow = (lv, n) => { if (n === 1 && !rt.gfxTold) { rt.gfxTold = true; U.gfxNudge(); } };
     W.setGfx(qs && qs !== 'low' ? { preset: GFX_OLD[qs] || qs } : gx);
+    G.setStyle(G.styleOf());
     W.touchUI.joy = U.joy; W.touchUI.knob = U.knob; W.uiK = U.k;
     W.feet = G.sfx.feet;   // footsteps, jumps, landings (cft-world updatePlayer calls it)
     // made-up shops in real buildings (the same building always gets the same shop) and the signs on every place

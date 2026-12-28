@@ -617,6 +617,7 @@ function create(G, root) {
     ['crowd', 'People and traffic', [['few', 'Few'], ['some', 'Some'], ['busy', 'Busy']]], ['detail', 'Detail and distance', [['near', 'Near'], ['mid', 'Medium'], ['far', 'Far']]]];
   const gfxNow = p => ({ res: p.px <= 0.62 ? 'low' : p.px < 0.95 ? 'mid' : p.px <= 1.3 ? 'high' : 'max', shadows: p.shadows ? 'on' : 'off', crowd: p.pedK <= 0.4 ? 'few' : p.pedK <= 0.7 ? 'some' : 'busy', detail: p.k <= 0.45 ? 'near' : p.k <= 0.8 ? 'mid' : 'far' });
   let gfxOv = null;
+  const looks = () => G.W && G.W.post && G.W.post.looks;   // styles to try (cft-looks.js)
   U.gfxPanel = function () {
     if (gfxOv) { gfxOv.close(); return null; }
     if (!G.W || !G.W.perf) return null;
@@ -627,6 +628,8 @@ function create(G, root) {
       body.innerHTML = '<div class="cft-gpre">' + GFX_NAMES.map(q => '<button type="button" data-gp="' + q[0] + '" aria-pressed="' + (cur.preset === q[0]) + '"><i>' + q[1] + '</i><b>' + q[2] + '</b><small>' + q[3] + '</small></button>').join('') + '</div>' +
         GFX_ROWS.filter(r => !p.low || r[0] !== 'shadows').map(r => '<div class="cft-grow"><span>' + r[1] + '</span><div class="cft-seg" role="group" aria-label="' + r[1] + '">' + r[2].map(o => '<button type="button" data-gs="' + r[0] + '" data-gv="' + o[0] + '" aria-pressed="' + (now[r[0]] === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>').join('') +
         (p.low ? '<p class="small">This is the lighter city, without the effects. Choose Gorgeous or Pretty and open the game again for the full one.</p>' :
+          (looks() ? '<div class="cft-gfxh"><b>Style <small>(testing)</small></b><span class="cft-seg"><button type="button" data-gl="" aria-pressed="' + !G.styleOf().id + '">Off</button></span></div>' + ['film', 'art'].map(kd => '<p class="cft-glk">' + (kd === 'film' ? 'Colour looks (LUTs)' : 'Drawn looks (shaders)') + '</p><div class="cft-glist">' + looks().list.filter(q => q.kind === kd).map(q => '<button type="button" data-gl="' + q.id + '" aria-pressed="' + (G.styleOf().id === q.id) + '"><i aria-hidden="true">' + q.e + '</i>' + q.n + '</button>').join('') + '</div>').join('') +
+            '<label class="cft-grow"><span>How strong</span><input type="range" min="10" max="100" step="5" data-gk value="' + Math.round(G.styleOf().k * 100) + '"></label><p class="cft-glk">[ and ] switch styles while you play</p>' : '') +
           '<div class="cft-gfxh"><b>Effects</b><span class="cft-seg"><button type="button" data-ga="on">All on</button><button type="button" data-ga="off">All off</button></span></div><div class="cft-gfxs">' +
           G.W.fxList.map(f => '<button type="button" role="switch" data-ge="' + f.k + '" aria-checked="' + !!(p.fx && p.fx[f.k]) + '"><span>' + f.n + '</span><i aria-hidden="true"></i></button>').join('') + '</div>');
     };
@@ -637,6 +640,7 @@ function create(G, root) {
     ov.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.gx != null) return ov.close();
+      if (b.dataset.gl != null) { G.setStyle({ id: b.dataset.gl || null }); G.dirty(); const t = ov.el.querySelector('.cft-gfx').scrollTop; again('[data-gl="' + b.dataset.gl + '"]'); ov.el.querySelector('.cft-gfx').scrollTop = t; return; }
       if (b.dataset.gp) { G.setGfx({ preset: b.dataset.gp, sw: {} }); G.sfx && G.sfx.click && G.sfx.click(); again('[data-gp="' + b.dataset.gp + '"]'); }
       else if (b.dataset.ge || b.dataset.ga) {
         const sw = Object.assign({}, G.gfxOf().sw), k = b.dataset.ge, fx = G.W.perf().fx; delete sw.glow;   // the old one-for-all switch
@@ -645,6 +649,7 @@ function create(G, root) {
       }
       else if (b.dataset.gs) { G.setGfx({ sw: Object.assign({}, G.gfxOf().sw, { [b.dataset.gs]: b.dataset.gv }) }); again('[data-gs="' + b.dataset.gs + '"][data-gv="' + b.dataset.gv + '"]'); }
     });
+    ov.el.addEventListener('input', e => { if (e.target.dataset.gk != null) { G.setStyle({ k: +e.target.value / 100 }); G.dirty(); } });
     ov.el.addEventListener('keydown', e => { if (e.code === 'KeyO') { e.preventDefault(); e.stopPropagation(); ov.close(); } });
     draw(); show();
     const on = body.querySelector('[aria-pressed="true"]'); if (on) on.focus({ preventScroll: true });
@@ -962,7 +967,7 @@ function create(G, root) {
   // ------------------------------------------------------------------ help + start screen
   // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
   const HELP_KEYS = [
-    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space, or G', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
+    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space while climbing', 'leap up if you look at the wall, jump off if you look away'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space, or G', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
     ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
     ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
@@ -1596,6 +1601,7 @@ function create(G, root) {
     else if (e.code === 'KeyM') U.fullMap();   // the full-screen map (zoom: the ± button on the minimap)
     else if (e.code === 'KeyN') U.mapSize();
     else if (e.code === 'KeyO') { e.preventDefault(); U.gfxPanel(); }   // graphics
+    else if (e.code === 'BracketLeft' || e.code === 'BracketRight') { e.preventDefault(); G.nextStyle(e.code === 'BracketRight' ? 1 : -1); }   // styles to try (cft-looks.js)
     else if (/^(Digit|Numpad)1$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.wheel(true); }   // 1 held = the wheel, like the middle mouse button
     else if (/^(Digit|Numpad)[2-4]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 2 distance, 3 elements, 4 powers (cft-aim.js)
     else if (e.code === 'KeyL') { e.preventDefault(); U.loadout(); }
@@ -2318,10 +2324,10 @@ function create(G, root) {
       const s = save(), L = G.level(), lock = id => { const r = D.ITEMS[id].req; return D.ITEMS[id].weapon && r && r.lvl > L && !G.owned(id) ? r.lvl : 0; };   // above your level: on show, not for sale yet (D.ARSENAL)
       const later = k.sells.filter(lock).sort((a, b) => lock(a) - lock(b)), first = later[0];
       ov.el.querySelector('[data-items]').innerHTML = k.sells.filter(id => !lock(id)).concat(later).map(id => {
-        const it = D.ITEMS[id], why = G.canBuy(id), price = G.priceOf(id), lk = lock(id);
+        const it = D.ITEMS[id], why = G.canBuy(id, pl), price = G.priceOf(id), lk = lock(id);
         if (lk) return (id === first ? '<p class="cft-later">🔒 For later. You are level ' + L + '.</p>' : '') + '<div class="cft-li lock"><span>' + it.e + '</span><div><b>' + esc(it.n) + ' · ' + G.fmt$(price) + '</b><small>' + itemLine(it) + '</small></div><button type="button" class="cft-btn sm" data-buy="' + id + '" disabled>🔒 Level ' + lk + '</button></div>';
         const free = G.isFriend('rosa') && (pl.kind === 'bakery' || pl.kind === 'cafe') && (it.type === 'food' || it.type === 'snack');
-        return '<div class="cft-li"><span>' + it.e + '</span><div><b>' + esc(it.n) + '</b><small>' + itemLine(it) + '</small></div><button type="button" class="cft-btn sm ' + (why ? '' : 'primary') + '" data-buy="' + id + '" ' + (why && why !== 'Not enough money' ? 'disabled' : '') + ' title="' + esc(why || '') + '">' +
+        return '<div class="cft-li"><span>' + it.e + '</span><div><b>' + esc(it.n) + '</b><small>' + itemLine(it) + (it.maxEnergy && !why ? ' · one per shop' : '') + '</small></div><button type="button" class="cft-btn sm ' + (why ? '' : 'primary') + '" data-buy="' + id + '" ' + (why && why !== 'Not enough money' ? 'disabled' : '') + ' title="' + esc(why || '') + '">' +
           (why && why !== 'Not enough money' ? esc(why) : free ? 'Free 💕' : price ? G.fmt$(price) : 'Free') + '</button></div>';
       }).join('');
       ov.el.querySelector('[data-cash]').textContent = G.fmt$(s.money);

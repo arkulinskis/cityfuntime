@@ -141,6 +141,10 @@ window.__wildOut = []; window.__wildDone = false;
       at(0); grabs(60); for (let i = 0; i < 200 && above() < 4; i++) sim(1); const hiY = above(); stopInput(); W.input.sprint = true; sim(30); const held = above(), on = !!W.player.climb;
       ok(on && Math.abs(held - hiY) < 0.6, 'Shift held: you hang on at ' + held.toFixed(1) + ' m'); W.input.sprint = false; let fast = 0; for (n = 0; n < 200 && !W.player.grounded; n++) { sim(1); if (W.player.climb) fast = Math.max(fast, -W.player.vy); }
       ok(W.player.grounded && fast > 1 && fast <= TC.slide + 0.1, 'every key up at ' + held.toFixed(1) + ' m: you slide down at ' + fast.toFixed(1) + ' m/s and stand on the street'); stopInput(); X.stam = T.stamMax;
+      // Space on a wall: up while you look at it, off when you look away (2026-12-28)
+      const hop = turn => { at(0); grabs(60); for (let i = 0; i < 120 && above() < 2.5; i++) sim(1); stopInput(); W.cam.yaw = Math.atan2(wall.nx, wall.nz) + turn; const y = pp.y, x = pp.x, z = pp.z; W.input.jump = true; sim(8); W.input.jump = false; return { on: !!W.player.climb, up: pp.y - y, off: (pp.x - x) * wall.nx + (pp.z - z) * wall.nz }; };
+      const a = hop(0), b = hop(Math.PI), c1 = hop(Math.PI / 2);
+      ok(a.on && a.up > 0.4, 'Space looking at the wall: up it (' + a.up.toFixed(2) + ' m)'); ok(!b.on && b.off > 0.5, 'Space looking away: off it (' + b.off.toFixed(2) + ' m out)'); ok(!c1.on && c1.off > 0.5, 'Space looking along the wall: off it too'); stopInput(); X.stam = T.stamMax;
     } else info('no building between 6 and 16 m found to climb');
 
     // ---------- the jacket opens like a cape (2026-12-24): glide down, updrafts lift you
