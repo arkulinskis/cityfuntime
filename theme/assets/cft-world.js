@@ -2946,13 +2946,16 @@ float cftWhole() {
     return P;
   }
   // A parked car at (x, z)? (within its footprint, with a margin R)
+  // The box is the drawn car (CAR_SPEC x CAR_K). 2026-12-28, the user: "i can't fit between parked cars where i should": the cars
+  // were drawn 20% smaller since 2026-12-02 and the boxes were not, 0.4 to 0.5 m too long at each end.
+  const CAR_BOX = ['hatch', 'sedan', 'suv', 'van'].map(k => ({ hl: CAR_SPEC[k].L * CAR_K / 2, hw: CAR_SPEC[k].Wd * CAR_K / 2 })), carBox2 = c => CAR_BOX[c.van ? 3 : c.sp || 0];
   function carAt(x, z, R) {
     const list = carBuckets.get(bkey(x, z));
     if (!list) return null;
     for (const c of list) {
       if (c.gone) continue;  // borrowed (or a loose car that drove off)
-      const dx = x - c.x, dz = z - c.z, along = dx * c.ux + dz * c.uz, across = -dx * c.uz + dz * c.ux;
-      if (Math.abs(along) < (c.van ? 2.45 : c.sp ? 2.32 : 2.0) + R && Math.abs(across) < 0.92 + R) return c;
+      const dx = x - c.x, dz = z - c.z, along = dx * c.ux + dz * c.uz, across = -dx * c.uz + dz * c.ux, b = carBox2(c);
+      if (Math.abs(along) < b.hl + R && Math.abs(across) < b.hw + R) return c;
     }
     return null;
   }
@@ -8055,7 +8058,7 @@ float cftWhole() {
       const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5) : null;
       if (pc && pc.prop && smashed.get(pc.prop.key) === 'wreck') player.speed *= Math.exp(-0.5 * dt);   // over a wreck you already flattened: bump, bump
       else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
-        const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (0.95 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
+        const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (carBox2(pc).hw + 0.03 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
         player.pos.x += px; player.pos.z += pz; player.speed *= Math.exp(-0.7 * dt);
         if (px * player.vel.x + pz * player.vel.z < -0.6 * Math.abs(push) * Math.abs(player.speed)) carWall(px, pz, dt);
       }
@@ -8276,8 +8279,8 @@ float cftWhole() {
           W.burst(player.pos.x, gy + 1.5, player.pos.z, '⭐', 5, { spread: 2.5, size: 0.45 });
           if (W.onBounce) W.onBounce(pc);
         } else if (player.pos.y - gy < 0.8) {
-          const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (1.22 - Math.abs(across)) * sd;
-          player.pos.x += -pc.uz * push; player.pos.z += pc.ux * push;
+          const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, b = carBox2(pc);
+          outOfTraffic({ hl: b.hl, hw: b.hw, along: dx * pc.ux + dz * pc.uz, across, ux: pc.ux, uz: pc.uz }, player.pos, 0.3);   // out by the nearest side: a bumper stops you, it doesn't throw you round the car
         }
       }
       // cars in traffic: BOING off the roof (higher with every bounce in a row, and the car's own speed carries you along),

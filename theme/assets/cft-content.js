@@ -2593,6 +2593,33 @@ D.WRECK = {
 };
 // building (cft-build.js, 2026-12-24)
 // Weird rooftops (cft-roofs.js, 2026-12-28): how often, on which roofs, how far away you see them, what they pay and how high they throw you
+// The six games round the things you collect (cft-snag.js). near: how close starts one (m); all: up to this many things in a list all
+// play, of a longer one about this many; give: this many misses and it is yours; pay + payLvl x level = dollars per star, xp per star.
+// run*: speed (m/s, you run 12.5), seconds of a dash, of a rest, grab distance; dial*: radians a second, width of the gold;
+// cupT: seconds per swap; rain*: how many fall, how many you need, seconds between them and to the ground, how near is caught;
+// balloonY: metres up (you reach 1.75 + a 1.4 m jump)
+D.TUNE.snag = { near: 3.4, all: 4, give: 3, pay: 2, payLvl: 0.3, xp: 5, runV: 12, runDash: 1.5, runRest: 0.95, grab: 1.45, dialV: 2.7, dialW: 1.05, dialMin: 0.42, cupT: 0.42,
+  rainN: 6, rainNeed: 4, rainGap: 0.95, rainFall: 1.55, rainR: 1.15, balloonY: 3.05 };
+D.SNAG = {
+  kinds: {
+    run: { e: '🏃', t: 'It has legs!', word: 'IT HAS LEGS!', how: 'Chase it. Grab it twice while it catches its breath.' },
+    dial: { e: '🎯', t: 'Stop the needle', word: 'IT IS LOCKED!', how: 'Press E when the needle is on the gold.' },
+    cups: { e: '🥤', t: 'Which cup?', word: 'WHERE DID IT GO?', how: 'Watch the cup it is under.' },
+    tiles: { e: '🎹', t: 'Play it back', word: 'IT KNOWS A TUNE!', how: 'Watch the tune.' },
+    rain: { e: '🌧️', t: 'Catch it', word: 'HEADS UP!', how: 'Stand where they land. Catch four.' },
+    balloons: { e: '🎈', t: 'Pop the balloons', word: 'IT IS FLOATING OFF!', how: 'Jump into all three balloons (Space).' },
+  },
+  // which games suit which thing, the best first; the others follow
+  like: { lemon: ['run', 'rain', 'cups'], cart: ['dial', 'tiles', 'run'], herb: ['balloons', 'cups', 'rain'], vinyl: ['tiles', 'dial', 'cups'], rose: ['balloons', 'cups', 'dial'], spray: ['dial', 'rain', 'run'], teddy: ['run'],
+    dumbbell: ['dial', 'balloons', 'run'], key: ['cups'], note: ['tiles', 'rain', 'run'], ball: ['run', 'rain', 'balloons'], bone: ['run', 'cups', 'rain'], battery: ['dial', 'cups', 'run'], part: ['dial', 'cups', 'run'], egg: ['run', 'cups', 'balloons'],
+    leaf: ['rain', 'balloons', 'run'], glitter: ['rain', 'tiles', 'balloons'], coin: ['rain', 'cups', 'dial', 'run'], clue: ['cups', 'dial', 'run'], book: ['run', 'balloons', 'cups'], postcard: ['rain', 'run', 'balloons'] },
+  cups: { watch: 'Watch the cup it is under.', pick: 'Stand at a cup and press E.' },
+  tiles: { watch: 'Watch the tune.', play: 'Step on the same pads, in the same order.' },
+  e: { dial: '🎯 Stop!', cups: '🥤 This one!' },
+  leap: ['HUP!', 'SLIPPERY!', 'OVER YOU!'], pant: ['*wheeze*', 'PHEW...', 'STITCH!', 'ONE SEC...'],
+  miss: ['SO CLOSE!', 'ALMOST!', 'AGAIN!', 'NEARLY!'], give: ['FINE. TAKE IT.', 'OKAY, YOU WIN.'],
+  ok: ['GOT IT!', 'GOTCHA!'], good: ['NICE!', 'SMOOTH!', 'CLEAN!'], perfect: ['PERFECT!', 'FLAWLESS!', 'SHOW-OFF!'], ride: 'This one needs your feet. Hop off your ride (V).',
+};
 // people talking out loud (cft-voices.js): how far you hear them (m), how many at once, loudness, seconds after which a slow
 // clip is dropped, clips kept in memory
 D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };

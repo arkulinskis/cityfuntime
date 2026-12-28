@@ -852,7 +852,7 @@ function mount(root, opts) {
     }
     ms.items.forEach((q, i) => {
       if (q[2] || q[3]) return;   // [3]: it waits in its own little moment (cft-camp.js looks after it)
-      let k = rt.pickups.find(o => o.mission === id && o.idx === i && !o.dead); if (k && k.pull) return;
+      let k = rt.pickups.find(o => o.mission === id && o.idx === i && !o.dead); if (k && (k.pull || G.snag && G.snag.moving(k))) return;
       const a = isFinite(q[0]) && isFinite(q[1]) && q[0] != null ? xz({ lat: q[0], lon: q[1] }) : null;
       if (!a || (dist(a, p) < 150 && !W.clearAt(a.x, a.z, 0.4) && !(W.roofAt(a.x, a.z) != null && perchAt(a.x, a.z) > 0))) {
         const c = a || p, w = a && W.nearestWalk(a.x, a.z, 120), s = w && W.clearAt(w.x, w.z, 0.4) ? w : openSpot(c.x, c.z, 20, 200), l = ll(s.x, s.z);
@@ -1121,6 +1121,7 @@ function mount(root, opts) {
       case 'collect': {
         if (ms.items && step.trail && G.camp && G.camp.coinGoal) { const g = G.camp.coinGoal(id); if (g) return at({ x: g.x, z: g.z }, g.label, g.e); }
         if (ms.items) {
+          const sg = G.snag && G.snag.goal(id); if (sg) return at(sg, D.PICKUPS[step.what].n, D.PICKUPS[step.what].e);
           const L = ms.items.filter(o => !o[2]), of = o => dist(xz({ lat: o[0], lon: o[1] }), p); let q = nearestOf('it' + id, L, o => xz({ lat: o[0], lon: o[1] }));
           if (q && of(L[0]) < of(q) * 2 + 6) q = L[0];   // along the line, so none is left behind at its start
           return at(q && xz({ lat: q[0], lon: q[1] }), D.PICKUPS[step.what].n, D.PICKUPS[step.what].e); }
@@ -1696,6 +1697,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         if (t >= 1) { removePickup(k); rt.pickups.splice(i, 1); }
         continue;
       }
+      if (k.mission && G.snag && G.snag.moving(k)) continue;   // it is busy putting up a fight (cft-snag.js)
       k.mesh.rotation.y = tt * 2.6 + k.phase;
       const age = k.loot ? tt - k.loot : 0;
       if (k.loot) {
@@ -1705,6 +1707,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         if (age < LT.wait) continue;
       } else k.mesh.position.y = k.gy + k.hi + Math.sin(tt * 3 + k.phase) * 0.14 * k.sz;
       const far = Math.hypot(k.x - p.x, k.z - p.z);
+      if (k.mission && G.snag && G.snag.guards(k)) { if (far < D.TUNE.snag.near && Math.abs(p.y - k.gy) < 2.6) G.snag.reached(k); continue; }   // no magnet, no walking past: you have to win it
       const mg = k.loot ? Math.max(k.lr, mag * LT.magnet) + (W.player.speed || 0) * 0.6 : mag;   // loot comes by itself; a magnet makes it come from further, and pulls the street's things too
       if (mg && (far < (k.pull ? mg * 2.5 : mg) && Math.abs(p.y - k.gy) < (k.pull ? 20 : 7) || k.pull && k.mission)) {   // it lets go of the ground, then flies faster and faster (always faster than you)
         if (!k.pull) { k.pull = 0.0001; if (k.beam) { W.scene.remove(k.beam); k.beam = null; } }
@@ -2720,6 +2723,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function findNear() {
     const p = P(), sit = G.life && G.life.interaction(p);
     if (sit) return sit;
+    const sni = G.snag && G.snag.interaction(p);   // a thing that puts up a fight: E is part of it
+    if (sni) return sni;
     const rfi = G.roofs && G.roofs.interaction(p);   // up on a roof next to something weird: before the shop far below (cft-roofs.js)
     if (rfi) return rfi;
     // mission steps with a target here
@@ -3022,7 +3027,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function updateArrow(dt) {
     if (!rt.arrow) makeArrow();
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
-    a.visible = !!g && !W.cine;   // a mission cut-scene: no arrow in the shot
+    a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run');   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
     if (!a.visible) return;
     const ease = k => 1 - Math.exp(-k * dt), to = g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * ease(13);   // turning over smoothly
     const yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -3141,6 +3146,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
+    if (G.snag) G.snag.tick(dt, paused || rt.busy);
     if (G.voices) G.voices.tick();
     if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
@@ -3291,6 +3297,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
+    if (window.CFTSnag && G.fun) G.snag = window.CFTSnag.attach(G, { bump, collect });   // six small games round the things you collect (cft-snag.js, 2026-12-28)
     if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)
     if (window.CFTRoofs && G.fun) G.roofs = window.CFTRoofs.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // weird rooftops (cft-roofs.js, 2026-12-28)
     if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
@@ -3377,7 +3384,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story') G[n] = null;
       }

@@ -2069,3 +2069,17 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
   .cft.touch:has(.cft-keycard) :is(.cft-banners, .cft-toast) { left: 282px; max-width: 288px; }
   .cft-tl { width: 270px; } .cft-tl > .cft-hcard { width: 220px; } .cft-tr { max-height: calc(48 * var(--vh)); }
 }
+
+/* a thing that puts up a fight (cft-snag.js): what to do, how far you are */
+.cft-snag { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: grid; justify-items: center; gap: 1px; max-width: min(340px, 74vw); background: rgba(31,26,61,.9); color: #fff; border: 2.5px solid #ffc21f; border-radius: 16px; padding: 7px 16px 8px; text-align: center; pointer-events: none; z-index: 5; }
+@media (max-width: 720px) { .cft-snag { top: 29%; } }
+.cft-snag[hidden] { display: none; }
+.cft-snag b { font: 700 1.05rem/1.2 var(--font-display); }
+.cft-snag span { font-size: .88rem; }
+.cft-snag i { font-style: normal; color: #ffc21f; letter-spacing: 4px; }
+.cft-snag i:empty { display: none; }
+.cft-snag.good { animation: cft-snag-good .28s var(--ease-out); }
+.cft-snag.bad { animation: cft-snag-bad .3s linear; }
+@keyframes cft-snag-good { 40% { transform: translateX(-50%) scale(1.09); } }
+@keyframes cft-snag-bad { 25% { transform: translateX(calc(-50% - 7px)); } 60% { transform: translateX(calc(-50% + 6px)); } }
+@media (prefers-reduced-motion: reduce) { .cft-snag.good, .cft-snag.bad { animation: none; } }
