@@ -1625,11 +1625,13 @@ float cftWhole() {
         const k = j * 3;
         if (p[k] !== x || p[k + 1] !== y || p[k + 2] !== z || n[k] !== nx || n[k + 1] !== ny || n[k + 2] !== nz || c[k] !== col.r || c[k + 1] !== col.g || c[k + 2] !== col.b) continue;
         if (this.uv && (this.uv[j * 2] !== u || this.uv[j * 2 + 1] !== v || this.wa[k] !== wv[0] || this.wa[k + 1] !== wv[1] || this.wa[k + 2] !== wv[2])) continue;
+        if (this.ru && this.ru[j * 4 + 2] !== (this.rf ? this.rf[4] : 0)) continue;
         if (this.gl && (this.gl[j] !== this.layer || this.ge[j] !== this.edge || this.gp[j] !== this.prio || this.guv[j * 2] !== gu || this.guv[j * 2 + 1] !== gw)) continue;
         this.ix.push(j); return;
       }
       this.ix.push(nv);
       p.push(x, y, z); n.push(nx, ny, nz); c.push(col.r, col.g, col.b); if (this.uv) { this.uv.push(u, v); this.wa.push(wv[0], wv[1], wv[2]); }
+      if (this.ru) { const f = this.rf; if (f) this.ru.push((x - f[0]) * f[2] + (z - f[1]) * f[3], (z - f[1]) * f[2] - (x - f[0]) * f[3], f[4], f[5]); else this.ru.push(0, 0, 0, 0); }   // a flat roof's own ground plan (cft-gfx flatRoof)
       if (this.gl) { this.gl.push(this.layer); this.gp.push(this.prio); this.ge.push(this.edge); this.guv.push(gu, gw); }
     }
     mark() { return (this.base = this.p.length / 3); }
@@ -1717,6 +1719,7 @@ float cftWhole() {
       g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
       if (this.uv) { g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('wa', new THREE.Float32BufferAttribute(this.wa, 3)); }
+      if (this.ru) g.setAttribute('ru', new THREE.Float32BufferAttribute(this.ru, 4));
       if (this.gl) { g.setAttribute('glayer', new THREE.Float32BufferAttribute(this.gl, 1)); g.setAttribute('guv', new THREE.Float32BufferAttribute(this.guv, 2)); g.setAttribute('gprio', new THREE.Float32BufferAttribute(this.gp, 1)); g.setAttribute('gedge', new THREE.Float32BufferAttribute(this.ge, 1)); }
       g.setIndex(this.ix);
       g.computeBoundingSphere();
@@ -3615,7 +3618,7 @@ float cftWhole() {
     streetNames(s, group);
     houseNumbers(s, group);
     yield;
-    const walls = new Geo(true), roofs = new Geo(false), chunks = new Map();   // chunks: balconies, fire escapes, shopfront mouldings, per 64 m cell, drawn near you only (PERF.extraR)
+    const walls = new Geo(true), roofs = new Geo(false), chunks = new Map(); if (GFX) roofs.ru = [];   // chunks: balconies, fire escapes, shopfront mouldings, per 64 m cell, drawn near you only (PERF.extraR)
     const wc = new THREE.Color(), rc = new THREE.Color(), gray = new THREE.Color(0x8c8b88), hsl = {}, gfc = new THREE.Color(), shopfront = new THREE.Color(0x3b3344), ccol = new THREE.Color(), white = new THREE.Color(0xffffff);
     const kit = [];
     const bRange = [];   // each building's vertices in the merged walls / roofs (the house gun hides one: W.smashBuilding)
@@ -3652,7 +3655,12 @@ float cftWhole() {
       }
       const rcs = cssColor(b.r);
       if (rcs) { rc.set(rcs); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.6); } else { rc.copy(wc).lerp(gray, 0.55).multiplyScalar(0.85); if (lk) rc.lerp(lk.rc[(idx & 1)], 0.45); }
-      if (kitHere && !b.g && b.area > 60) rc.lerp(FLAT_ROOFS[Math.floor(hash(idx * 29 + Math.round(b.cx)) * FLAT_ROOFS.length)], 0.7);   // tar, gravel, white membrane, the odd green roof
+      roofs.rf = null; let rf = null;
+      if (GFX && b.m <= 0.5 && !b.g && b.area > 30) {   // tar, gravel, white membrane, the odd green roof... (cft-gfx flatRoof), square to the longest wall, some with a sign painted on
+        const k = FLAT_MIX[Math.floor(hash(idx * 29 + Math.round(b.cx)) * FLAT_MIX.length)], q = hash(idx * 37 + 11); rc.lerp(FLAT_ROOFS[k], 0.88);
+        let L = 0, a = 0; for (let i = 0, p = b.p, n = p.length; i < n; i += 2) { const dx = p[(i + 2) % n] - p[i], dz = p[(i + 3) % n] - p[i + 1], d = Math.hypot(dx, dz); if (d > L) { L = d; a = Math.atan2(dz, dx); } }
+        rf = [b.cx, b.cz, Math.cos(a), Math.sin(a), k + 1 + (b.area > 90 && k !== 3 && q < 0.22 ? (1 + Math.floor(q / 0.22 * 5)) / 10 : 0), a];
+      }
       if (!LOW && b.area > 40) { // ledges: a cornice under the roof line, a band above the shopfronts
         const lc = ccol.copy(wc).lerp(white, 0.42), hv = hash(idx * 5 + 17);
         // 2026-12-15 (the user: "roof trim or ledges... enough variation across adjacent structures"): each building its own
@@ -3674,7 +3682,7 @@ float cftWhole() {
       b.fac.rc = rc.getHex();
       if (b.g) { gable(roofs, b.p, top, b.g, rc, wc); if (kitHere) gableKit(kit, b, top, idx, wc); }
       else {
-        roofs.polygon(b.p, b.hs, top, rc);
+        roofs.rf = rf; roofs.polygon(b.p, b.hs, top, rc); roofs.rf = null;
         if (kitHere) roofKit(kit, b, top, idx, wc); else roofClutter(roofs, b, top, idx);
       }
       if (b.m > 0.5) roofs.polygon(b.p, b.hs, y0, rc, true);
@@ -3895,6 +3903,7 @@ float cftWhole() {
   KIT.push(['doorway', 0, 60], ['porch', 0, 60]);
   const KIT_I = {}; KIT.forEach((k, i) => { KIT_I[k[0]] = i; });
   let kitPool = null;
+  W.kitName = i => KIT[i][0];   // (cft-roofs.js: what else stands on a roof)
   W.kitStats = () => kitPool ? KIT.map((k, i) => [k[0], kitPool[i].count]).filter(k => k[1]) : null;
   W.kitNear = (name, x, z) => { let best = null, bd = 1e9; const i = KIT_I[name]; for (const s of allSubs) for (const e of (s.kit || [])) if (e[0] === i) { const d = Math.hypot(e[1] - x, e[3] - z); if (d < bd) { bd = d; best = { x: e[1], y: e[2], z: e[3], yaw: e[4], d }; } } return best; };
   // Called by updatePools whenever it refills (you moved or turned): only pieces in the picture, or near enough to throw a shadow
@@ -4248,7 +4257,7 @@ float cftWhole() {
       for (let t = 0; t < bays; t++) {
         const q = (first + t) % bays, a = (q + 0.5) * cw, g = Math.min(groundAt(...pt(a - 0.5, 0.9)), groundAt(...pt(a + 0.5, 0.9))), rise = b.base + DOOR_Y - g - (paveAt(...pt(a, 0.6)) ? KERB_Y : 0);
         if (rise < 0.12 || rise > STEPS * 0.2) continue;
-        const steps = Math.max(1, Math.round(rise / 0.185)), run = steps * 0.27, land = 0.75;
+        const steps = Math.max(1, Math.min(STEPS, Math.round(rise / 0.185))), run = steps * 0.27, land = 0.75;
         const bad = (a0, a1, d1, most) => { for (let u = a0; u <= a1 + 0.01; u += 0.4) for (let d = 0.35; d <= d1 + 0.01; d += 0.3) { const [x, z] = pt(u, d); if (heightAt(x, z) || onStreet(x, z) || roadAt(x, z) && !paveAt(x, z) || (d > most && paveAt(x, z))) return true; } return W.propNear(...pt((a0 + a1) / 2, d1 / 2), 0.9 + (a1 - a0) / 2) != null; };
         const base = { i, q, a, rise, steps, x: x1 + ux * a, z: z1 + uz * a, ux, uz, nx, nz, land };
         if (!bad(a - 0.6, a + 0.6, land + run, 0.8)) { out.push(Object.assign(base, { side: 0 })); break; }
@@ -4472,7 +4481,7 @@ float cftWhole() {
     }
   }
   // Where the modelled pieces go (KIT). Each entry: [piece, x, y, z, yaw, sx, sy, sz, tint, building]
-  const FLAT_ROOFS = [0x4d4b4b, 0x8d877c, 0xb4b2ab, 0x6d7f52, 0x716d68, 0x9a8f80].map(h => new THREE.Color(h)), TRIM = [0xf1ece0, 0xe9e2d0, 0x2f4a3e, 0x3a2f2b, 0xd8cdb8, 0x5a2a28].map(h => new THREE.Color(h)), kcA = new THREE.Color(), kcB = new THREE.Color();
+  const FLAT_ROOFS = [0x4d4b4b, 0x8d877c, 0xb4b2ab, 0x6d7f52, 0x716d68, 0x9a8f80, 0x8a6540, 0xa8623f].map(h => new THREE.Color(h)), FLAT_MIX = [0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7], TRIM = [0xf1ece0, 0xe9e2d0, 0x2f4a3e, 0x3a2f2b, 0xd8cdb8, 0x5a2a28].map(h => new THREE.Color(h)), kcA = new THREE.Color(), kcB = new THREE.Color();
   const kitPut = (K, idx, name, x, y, z, yaw, sx, sy, sz, col) => { K.push([KIT_I[name], x, y, z, yaw, sx, sy, sz, col == null ? 0xffffff : col.isColor ? col.getHex() : col, idx]); };
   function facadeKit(K, b, idx, st, top, shopBand, wc, ornate, doors) {
     const r0 = hash(idx * 17 + Math.round(b.cx * 5 + b.cz)), floors = Math.floor((b.h + 0.4) / FLOOR_H), hh = idx * 13 + Math.round(b.cz * 3);
@@ -9996,6 +10005,7 @@ float cftWhole() {
     PM('lod', () => updateLod(dt));
     PM('detail', () => updateDetail(dt));
     updateCamera(dt);
+    if (W.afterCamera) W.afterCamera(dt);   // the mission arrow (cft-game.js): placed once you and the camera stand where they will be drawn
     PM('sky', () => updateSky(dt));
     PM('air', () => updateAir(dt));
     if (opts.render === false) return;

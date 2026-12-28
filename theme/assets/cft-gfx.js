@@ -508,14 +508,103 @@ void facade(vec3 base) { facade0(base); ivy(); }
 
 // ------------------------------------------------------------------ roofs
 const ROOF_HEAD = NOISE + `
-varying vec3 vWP; varying vec3 vWN;
+varying vec3 vWP; varying vec3 vWN; varying vec4 vRU;
 vec3 gAlb; float gRough; vec3 gNT;
+// Real flat roofs (2026-12-28, the user: "the player will spend a lot of time on them... procedural textures"). vRU = metres from
+// the middle of the building, square to its longest wall (x, y) · roof type 1..8 + painted sign / 10 (z) · its turn (w).
+// 1 tar rolls, 2 gravel, 3 white membrane, 4 living green, 5 patched silver paint, 6 pavers, 7 wooden deck, 8 clay tiles.
+vec3 rcell(vec2 p) {   // nearest pebble: how far, its own number, how much it leans (x)
+  vec2 i = floor(p), f = p - i; vec3 r = vec3(9.0, 0.0, 0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), c = i + g; float h = gh21(c); vec2 d = g + 0.15 + 0.7 * vec2(h, gh21(c + 31.7)) - f; float q = dot(d, d);
+    if (q < r.x) r = vec3(q, h, d.x);
+  }
+  r.x = sqrt(r.x); return r;
+}
+float rline(float d, float w, float fw) { return 1.0 - smoothstep(w, w + max(0.012, fw), abs(d)); }
+// the painted signs: 1 smiley, 2 helipad, 3 hopscotch, 4 bullseye, 5 a chessboard for giants
+vec4 roofPaint(float k, vec2 p, float fw) {
+  float r = length(p); vec4 c = vec4(0.0);
+  if (k < 1.5) {
+    if (r < 2.7) { c = vec4(0.95, 0.74, 0.1, 1.0);
+      float ey = min(length((p - vec2(-0.85, -0.75)) * vec2(1.5, 1.0)), length((p - vec2(0.85, -0.75)) * vec2(1.5, 1.0)));
+      float ink = max(max(rline(r - 2.58, 0.1, fw), 1.0 - smoothstep(0.42, 0.45 + fw, ey)), p.y > 0.35 ? rline(length(p - vec2(0.0, 0.2)) - 1.55, 0.13, fw) : 0.0);
+      c.rgb = mix(c.rgb, vec3(0.05), ink); }
+  } else if (k < 2.5) {
+    float h = max(rline(abs(p.x) - 0.95, 0.2, fw) * step(abs(p.y), 1.5), step(abs(p.x), 0.95) * rline(p.y, 0.2, fw));
+    c = vec4(0.9, 0.9, 0.86, max(h, rline(r - 2.6, 0.16, fw))); if (r > 2.95 && r < 3.2 && fract(atan(p.y, p.x) * 3.82) > 0.45) c = vec4(0.85, 0.12, 0.08, 1.0);
+  } else if (k < 3.5) {
+    vec2 q = p + vec2(0.0, 3.2); float row = floor(q.y / 0.8), two = mod(row, 3.0) > 1.5 ? 1.0 : 0.0, hw = two > 0.5 ? 0.8 : 0.4;
+    if (row >= 0.0 && row < 8.0 && abs(p.x) < hw + 0.06) {
+      float e = min(abs(abs(p.x) - hw), min(fract(q.y / 0.8), 1.0 - fract(q.y / 0.8)) * 0.8); if (two > 0.5) e = min(e, abs(p.x));
+      c = vec4(0.55 + 0.45 * sin(row * 1.7 + vec3(0.0, 2.1, 4.2)), max(rline(e, 0.045, fw), 0.4 * step(abs(p.x), hw))); }
+  } else if (k < 4.5) { if (r < 2.8) c = vec4(mod(floor(r / 0.56), 2.0) < 0.5 ? vec3(0.8, 0.09, 0.07) : vec3(0.92, 0.9, 0.85), 1.0); }
+  else if (max(abs(p.x), abs(p.y)) < 3.2) { vec2 q = floor(p / 0.8); c = vec4(vec3(mod(q.x + q.y, 2.0) < 0.5 ? 0.07 : 0.85), 1.0); }
+  return c;
+}
+void flatRoof(vec3 base, float fw) {
+  float k = floor(vRU.z + 0.02), sg = floor(fract(vRU.z + 0.02) * 10.0), sd = floor(vRU.w * 97.0); vec2 p = vRU.xy, P = p + sd * 7.3, n = vec2(0.0);
+  float near = 1.0 - smoothstep(0.008, 0.035, fw), mid = 1.0 - smoothstep(0.06, 0.3, fw);
+  float big = gfbm(P * 0.13), stain = gfbm(P * 0.5 + 7.0), grit = mix(0.5, gn2(P * 41.0) * 0.6 + gn2(P * 97.0) * 0.4, near), gap = 0.0, wet = 1.0, moss = 0.0;
+  vec3 c = base; gRough = 0.93;
+  if (k < 1.5 || (k > 4.5 && k < 5.5)) {   // rolls of tar paper, lapped, with a shiny bead of tar along every seam
+    float x = P.x + 0.012 * (gn2(P * 3.0) - 0.5), sx = abs(fract(x) - 0.5) - 0.5, roll = floor(x), ey = fract(P.y / 7.0 + gh21(vec2(roll, 4.0)));
+    float bead = max(rline(sx, 0.018 + 0.014 * gn2(P * 6.0), fw), rline((ey - 0.5) * 7.0, 0.03, fw)) * mid;
+    c = base * (0.86 + 0.24 * gh21(vec2(roll, floor(P.y / 7.0 + gh21(vec2(roll, 4.0)))))) * (0.7 + 0.6 * grit);
+    if (k > 3.0) {   // silver paint against the heat, flaking off
+      float fl = smoothstep(0.44, 0.5, gfbm(P * 0.9) + 0.1 * (gn2(P * 14.0) - 0.5)); c = mix(c * 0.6, vec3(0.6, 0.62, 0.63) * (0.85 + 0.2 * stain), fl); gRough = mix(0.93, 0.5, fl); n += (gn2(P * 14.0) - 0.5) * 0.35 * near; }
+    vec2 pc = floor(P / 3.4), pf = (fract(P / 3.4) - 0.5) * 3.4, ph = vec2(0.45 + 0.7 * gh21(pc + 2.0), 0.4 + 0.6 * gh21(pc + 5.0)); float pd = max(abs(pf.x) - ph.x, abs(pf.y) - ph.y);
+    if (gh21(pc + 9.0) < 0.3) { float in1 = 1.0 - smoothstep(0.0, 0.01 + fw, pd); c = mix(c, vec3(0.055, 0.055, 0.06) * (1.0 + grit), in1 * 0.8); bead = max(bead, rline(pd, 0.035, fw) * mid); }   // repairs
+    c = mix(c, vec3(0.03), bead * 0.8); gRough = mix(gRough, 0.32, bead); n += vec2(sx > -0.04 ? 0.3 : 0.0, 0.0) * near + (grit - 0.5) * 0.5; moss = 0.25;
+  } else if (k < 2.5) {   // river gravel over the membrane, kicked aside here and there
+    float bare = smoothstep(0.66, 0.73, gfbm(P * 0.55 + 3.0) + 0.05 * gn2(P * 9.0)), av = 1.0 - smoothstep(0.012, 0.06, fw); vec3 a = vec3(0.5, 0.5, 0.0), s = a;
+    if (fw < 0.06) { a = rcell(P * 19.0); s = rcell(P * 41.0 + 5.0); }
+    vec3 st = mix(vec3(0.75, 0.68, 0.58), vec3(1.12, 1.08, 1.0), a.y) * (a.y > 0.93 ? vec3(1.1, 0.85, 0.74) : a.y < 0.14 ? vec3(0.62, 0.66, 0.74) : vec3(1.0));
+    c = base * mix(vec3(0.92), st * (0.42 + 0.68 * (1.0 - smoothstep(0.1, 0.62, a.x))) * (0.85 + 0.3 * s.y), av) * (0.84 + 0.3 * stain);
+    c = mix(c, vec3(0.1, 0.1, 0.105) * (0.8 + 0.5 * grit), bare * 0.85); n += vec2(a.z, a.x - 0.4) * 1.5 * av * (1.0 - bare); moss = 0.4;
+  } else if (k < 3.5) {   // white membrane: wide welded sheets, rows of fasteners under them, grey dirt where people walk
+    vec2 q = vec2(P.x / 1.9, P.y / 9.0); float sx = (abs(fract(q.x) - 0.5) - 0.5) * 1.9, sh = gh21(floor(q));
+    c = mix(base, vec3(0.78, 0.79, 0.78), 0.55) * (0.94 + 0.08 * sh) * (0.95 + 0.06 * grit); float sm = rline(sx + 0.03, 0.03, fw) * mid;
+    vec2 fa = vec2(sx + 0.16, (fract(P.y / 0.45) - 0.5) * 0.45); float fd = length(fa); c *= 1.0 - 0.2 * sm - 0.12 * (1.0 - smoothstep(0.03, 0.05, fd)) * near; n += fa * (1.0 - smoothstep(0.03, 0.07, fd)) * 7.0 * near;
+    c *= mix(vec3(1.0), vec3(0.66, 0.63, 0.57), smoothstep(0.42, 0.72, stain) * 0.75); gRough = 0.62;
+  } else if (k < 4.5) {   // sedum: cushions of green, red and yellow, a few flowers, gravel paths between the trays
+    float av = 1.0 - smoothstep(0.02, 0.12, fw); vec3 a = vec3(0.4, 0.5, 0.0); if (fw < 0.12) a = rcell(P * 5.5 + 0.5 * gn2(P * 9.0));
+    float m = gfbm(P * 0.42 + 2.0), m2 = gfbm(P * 0.8 + 19.0); c = mix(vec3(0.17, 0.27, 0.07), vec3(0.34, 0.4, 0.12), smoothstep(0.35, 0.6, m));
+    c = mix(c, vec3(0.42, 0.14, 0.09), smoothstep(0.55, 0.68, m2) * 0.8); c = mix(c, vec3(0.55, 0.48, 0.12), smoothstep(0.62, 0.72, m) * 0.7);
+    c *= mix(0.9, (0.5 + 0.7 * (1.0 - smoothstep(0.1, 0.65, a.x))) * (0.8 + 0.4 * a.y), av) * (0.72 + 0.56 * grit);
+    if (near > 0.0) { vec3 fl = rcell(P * 3.1 + 40.0); float on = step(0.72, fl.y) * (1.0 - smoothstep(0.1, 0.13, fl.x)) * near; c = mix(c, fl.y > 0.9 ? vec3(0.9, 0.85, 0.9) : fl.y > 0.82 ? vec3(0.85, 0.3, 0.55) : vec3(0.95, 0.75, 0.15), on); }
+    n += vec2(a.z, a.x - 0.3) * 1.3 * av + (grit - 0.5) * 0.8 * near; wet = 0.0;
+  } else if (k < 6.5) {   // concrete pavers on feet: every one its own grey, a few cracked or sunk, weeds in the gaps
+    vec2 q = P / 0.6; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 i = floor(q), f = (abs(q - i - 0.5) - 0.5) * 0.6; float h = gh21(i), e = max(f.x, f.y); gap = rline(e, 0.009, fw) * mid;
+    c = base * mix(1.0, 0.78 + 0.36 * h, mid) * (0.86 + 0.28 * grit) * (h > 0.95 ? vec3(1.15, 0.85, 0.75) : vec3(1.0)); n += (vec2(h, gh21(i + 7.0)) - 0.5) * 0.12;
+    if (h < 0.09) c *= 1.0 - 0.6 * rline(q.x - i.x - 0.5 + 0.25 * (gn2(P * 5.0) - 0.5) + 0.4 * (q.y - i.y - 0.5), 0.008, fw) * near; n += step(-0.03, f) * 0.35 * near; moss = 0.5;
+  } else if (k < 7.5) {   // a wooden deck: long boards, grain, knots, two screws at every joist
+    float x = P.x / 0.142, b = floor(x), f = (abs(fract(x) - 0.5) - 0.5) * 0.142, h = gh21(vec2(b, 3.0)), y = P.y / 3.6 + h, bd = gh21(vec2(b, floor(y))); gap = max(rline(f, 0.004, fw), rline((abs(fract(y) - 0.5) - 0.5) * 3.6, 0.005, fw)) * (1.0 - smoothstep(0.02, 0.09, fw));
+    float gr = gn2(vec2(P.x * 60.0 + 3.0 * gn2(P * vec2(3.0, 1.1) + bd * 50.0), P.y * 1.6 + bd * 90.0)); vec2 kn = vec2(f + 0.07, (fract(P.y * 0.7 + bd * 5.0) - 0.5) * 1.4);
+    c = mix(base, vec3(0.42, 0.4, 0.37), 0.35 * stain + 0.25 * bd) * mix(1.0, 0.74 + 0.48 * bd, mid) * mix(1.0, 0.72 + 0.5 * gr, near) * (0.85 + 0.25 * stain);
+    c *= 1.0 - 0.55 * step(0.6, bd) * (1.0 - smoothstep(0.012, 0.03, length(kn * vec2(1.0, 0.6)))) * near; vec2 sc = vec2(abs(fract(x) - 0.5) - 0.3, (fract(P.y / 0.6) - 0.5) * 4.2); c = mix(c, vec3(0.2), (1.0 - smoothstep(0.03, 0.05, length(sc))) * near);
+    n += vec2((gr - 0.5) * 0.5, 0.0) * near; gRough = 0.8; moss = 0.35;
+  } else {   // clay tiles, a pattern of eight-sided ones with little dark squares
+    vec2 q = P / 0.32, i = floor(q), f = abs(q - i - 0.5); float h = gh21(i), e = max(max(f.x, f.y) - 0.5, (f.x + f.y - 0.82) * 0.7) * 0.32, in2 = step(0.82, f.x + f.y); gap = rline(e, 0.007, fw) * mid;
+    c = base * mix(1.0, 0.76 + 0.42 * h, mid) * (0.9 + 0.2 * grit); c = mix(c, vec3(0.12, 0.16, 0.2), in2 * mid); gRough = 0.6; n += (vec2(h, gh21(i + 7.0)) - 0.5) * 0.08; moss = 0.4;
+  }
+  c *= 0.78 + 0.4 * big; c *= 0.86 + 0.24 * stain; c = mix(c, vec3(0.05, 0.045, 0.04), gap * 0.85); n *= 1.0 - gap;
+  float gm = smoothstep(0.5, 0.66, gfbm(P * 0.7 + 23.0) + 0.16 * gap) * moss; c = mix(c, vec3(0.16, 0.22, 0.06) * (0.6 + 0.8 * grit), gm * (0.35 + 0.6 * gap)); gRough = mix(gRough, 0.95, gm);
+  if (sg > 0.5) { vec4 pt = roofPaint(sg, p, fw); float wear = smoothstep(0.24, 0.42, gfbm(P * 2.3 + 5.0) + 0.25 * (grit - 0.5)) * (1.0 - 0.7 * gap); c = mix(c, pt.rgb * (0.8 + 0.25 * stain), pt.a * (0.35 + 0.65 * wear) * 0.92); }
+  if (wet > 0.0) {   // rain that never found the drain: a dark ring of dirt, a shallow mirror inside
+    float w = gfbm(P * 0.21 + 51.0) + 0.012 * (gn2(P * 5.0) - 0.5), ring = smoothstep(0.62, 0.68, w) - smoothstep(0.69, 0.72, w), in3 = smoothstep(0.69, 0.705, w);
+    c *= 1.0 - 0.2 * ring; c = mix(c, c * 0.58, in3); gRough = mix(gRough, 0.07, in3); n *= 1.0 - 0.93 * in3;
+    vec2 dc = (fract(P / 9.5) - 0.5) * 9.5; float dr = length(dc); c *= 1.0 - 0.45 * (1.0 - smoothstep(0.15, 0.9, dr + 0.3 * stain)) * mid; if (dr < 0.17) { c = vec3(0.22) * (0.25 + 0.9 * step(0.45, fract(dc.x * 22.0))); gRough = 0.5; }   // a drain
+  }
+  gAlb = c; float ca = cos(vRU.w), sa = sin(vRU.w); n *= 0.8; gNT = normalize(vec3(n.x * ca - n.y * sa, -(n.x * sa + n.y * ca), 1.0));
+}
 void roofSurface(vec3 base) {
   vec3 N = normalize(vWN);
   float fw = max(fwidth(vWP.x), fwidth(vWP.z));
   float detail = 1.0 - smoothstep(0.006, 0.025, fw);
   gNT = vec3(0.0, 0.0, 1.0); gRough = 0.92; gAlb = base;
-  if (N.y > 0.96) {                       // flat roof: membrane sheets with seams, gravel speckle, puddle stains
+  if (N.y > 0.96 && vRU.z > 0.5) flatRoof(base, fw);
+  else if (N.y > 0.96) {                  // a small flat top (a ledge, a hut): membrane sheets with seams, gravel speckle
     vec2 p = vWP.xz;
     float seam = 1.0 - (1.0 - smoothstep(0.0, 0.03, abs(fract(p.x / 1.0) - 0.5) * 1.0 - 0.47)) * 0.10;   // seams are a hint, not stripes (2026-12-24)
     float g = gn2(p * 22.0) * 0.5 + gn2(p * 47.0) * 0.5;
@@ -974,8 +1063,8 @@ function create(THREE, renderer) {
   X.roofMaterial = function () {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMapIntensity: ENV_K });
     mat.onBeforeCompile = sh => {
-      sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n\tvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.vertexShader = 'attribute vec4 ru;\nvarying vec3 vWP; varying vec3 vWN; varying vec4 vRU;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n\tvRU = ru; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = ROOF_HEAD + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n\troofSurface(diffuseColor.rgb);\n\tdiffuseColor.rgb = gAlb;')
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

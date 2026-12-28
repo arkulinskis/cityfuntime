@@ -98,7 +98,7 @@ function attach(G, api) {
   const SFX = {
     pew: () => chirp(900, 300, 0.12, 'square', 0.05), thump: () => chirp(180, 60, 0.18, 'sine', 0.14), splash: () => noise(0.35, 0.16, 900, 0.6),
     pop: () => noise(0.08, 0.2, 2400, 1.5), squeak: () => chirp(1400, 2200, 0.12, 'square', 0.05), boom: () => { noise(0.6, 0.25, 220, 0.5); chirp(120, 40, 0.5, 'sine', 0.2); },
-    whoosh: () => noise(0.4, 0.08, 600, 0.4), honk: () => chirp(420, 380, 0.25, 'sawtooth', 0.06),
+    fart: fartSound, whoosh: () => noise(0.4, 0.08, 600, 0.4), honk: () => chirp(420, 380, 0.25, 'sawtooth', 0.06),
   };
   C.sfx = SFX; C.synth = { noise, chirp };   // cft-wacky.js plays its beat and its bubbles on these
 

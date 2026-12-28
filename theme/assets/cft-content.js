@@ -2103,6 +2103,8 @@ D.RPG.ACH.push(
   { id: 'glide60', cat: 'Open air', e: '🦇', n: 'Caped Commuter', d: 'Glide for 60 seconds on your open jacket', k: 'glided', c: 60, pts: 10 },
   { id: 'pdodge10', cat: 'Open air', e: '💨', n: 'Too Slow', d: 'Pull off 10 perfect dodges', k: 'perfectdodges', c: 10, pts: 25, title: 'the Untouchable' },
   { id: 'views5', cat: 'Open air', e: '📡', n: 'Five Bars', d: 'Tune in at 5 rooftop antennas', k: 'views', c: 5, pts: 10, title: 'the Wi-Fi Wizard' },
+  { id: 'roofs3', cat: 'Open air', e: '🦩', n: 'Look Up', d: 'Find 3 kinds of weird rooftop', k: 'roofkinds', c: 3, pts: 10 },
+  { id: 'roofs10', cat: 'Open air', e: '🏙️', n: 'Roof Inspector', d: 'Find all 10 kinds of weird rooftop', k: 'roofkinds', c: 10, pts: 25, title: 'the Roof Inspector' },
   { id: 'arcs10', cat: 'Open air', e: '⚡', n: 'Conductor', d: 'Zap 10 figments through metal', k: 'arcs', c: 10, pts: 10 },
 );
 S('s-signal', 'Signal Boost', 'max', 'home', { m: ['c1-couch'] }, ['Max: See that antenna on the tallest roof around here? The 📡 on your map?',
@@ -2589,6 +2591,32 @@ D.WRECK = {
   WRONG: ['HMM. CLOSE ENOUGH.', 'WAS IT ALWAYS LIKE THAT?', 'NAILED IT!', 'THEY LOST THE BLUEPRINTS'],
 };
 // building (cft-build.js, 2026-12-24)
+// Weird rooftops (cft-roofs.js, 2026-12-28): how often, on which roofs, how far away you see them, what they pay and how high they throw you
+D.TUNE.roofs = {
+  chance: 0.22, area: 80, minH: 3.5, maxH: 60,       // the share of big enough flat roofs with something on it; square metres; metres high
+  far: 130, most: 14, move: 60, map: 160,            // metres you see it from, most at once, metres it moves within, metres it is on the map
+  pay: 40, all: 1000, rest: 3, restSecs: 14,         // dollars for a new kind, for all ten; energy a second on the sofa or in the tub, for how long
+  cushion: 21, launch: 25, toast: 1.8, toastFly: 1.7, ufoBack: 45,   // upward speed of the cushion and the toaster; seconds until DING, the toast's flight, until the saucer is back
+};
+D.ROOFS = {
+  tub: { e: '🛁', n: 'Hot tub, no owner', d: 'One duck. Three flamingos. No questions.' },
+  pigeons: { e: '🐦', n: 'The Pigeon Parliament', d: 'They meet daily. Nothing gets done. They are very proud.',
+    yes: ['Carried: bread is a human right, and now a pigeon one.', 'Carried: statues shall be bigger, for landing.', 'Carried: Tuesday is now called Crumb.', 'Carried: cats must wear two bells.', 'Carried: all hats are public benches.', 'Carried: "coo" is now a full sentence.'],
+    no: ['Rejected: walking less. They like walking.', 'Rejected: indoor voices.', 'Rejected, 14 to 4. One voted for a sandwich.', 'The house will discuss this after lunch. It is always lunch.'] },
+  sofa: { e: '🛋️', n: 'Living room, minus the room', d: 'The rent is great. The ceiling is very high.',
+    tv: ['📺 "...and the snail is STILL in the lead!"', '📺 "Tonight: weather. Tomorrow: more of it."', '📺 "He was my brother. AND my dentist."', '📺 "Buy one ladder, get up free!"', '📺 "This pigeon has a law degree."', '📺 "Our chef has never seen an egg before."', '📺 "Live from a rooftop: somebody on a sofa."'] },
+  cushion: { e: '💨', n: 'Industrial whoopee cushion', d: 'Jump on it. For science.' },
+  gnomes: { e: '🧙', n: 'A meeting of gnomes', d: 'They only move when you look away. Probably nothing.',
+    boo: ['They just wanted to see your shoes.', 'You have been surrounded. Politely.', 'The gnomes have voted. You are one of them now.', 'One of them whispered "nice roof".'],
+    count: ['%n gnomes. Good.', '%n gnomes. There was one fewer before.', '%n gnomes. There was one more before.'] },
+  golf: { e: '⛳', n: 'The one-hole golf club', d: 'Aim with the camera. The arrow grows and shrinks: that is how hard you putt.' },
+  disco: { e: '🕺', n: 'The world\'s highest dance floor', d: 'No queue, no doorman, no walls. Mind the edge.' },
+  ufo: { e: '🛸', n: 'Badly parked saucer', d: 'Clamped. It has been trying to phone home about the $5.',
+    bye: ['The alien salutes with the wrong arm. It has four.', 'Clamp off. It forgot to check its mirrors.', 'It says it will never park here again. It will.'] },
+  cat: { e: '🐈', n: 'A cat, but more of it', d: 'Do not wake it. You may land on it.',
+    pet: ['It has decided you are furniture. An honour.', 'The whole building is purring.', 'One eye opened. It approves of you, slightly.', 'Your hand is now 40% cat.'] },
+  toaster: { e: '🍞', n: 'Toaster, family size', d: 'Push the lever, climb on top, wait for the ding.' },
+};
 D.TUNE.build = {
   streetSecs: 180, streetMax: 40, baseMax: 80, matMax: 250, basePayMax: 180,   // pieces on the street: how long, how many; the rooftop base; most of one material; most the visitors leave per morning
   fanH: 15, zapR: 11, zapDmg: 1.1, pieR: 20, pieDmg: 1.7, decoyR: 18, fireHeal: 5, patience: 5,   // gadgets (dmg x level growth); s a driver waits before squeezing past

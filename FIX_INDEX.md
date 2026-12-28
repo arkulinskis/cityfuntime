@@ -56,6 +56,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Glow, light rays, sharpness | `cft-post.js` | `W.post` | --gfxset |
 | Dust, fog | `cft-air.js` | `CFTAir` | --gfxset |
 | Leaves, butterflies, fireflies, bird flocks | `cft-drift.js` | `CFTDrift` (`W.drift`) | --gfxset, --livingshots (pictures) |
+| Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
 | Grass beds under pavement trees | `cft-world.js` | `PITS`, `treePits` | --gfxset |
@@ -223,6 +224,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Umbrella glide, updrafts | "falls too fast", "no lift over fire" | cft-wild `W.flyHook` wrapper, `updraftAt` | `D.TUNE.wild.glide/glideSink/draftUp` | --wild |
 | Perfect dodge, flurry, slow motion | "dodge window too tight", "slow-mo too long" | cft-wild `X.perfectDodge` `slowmo` `airAim`, cft-fun `strike` (top) + `F.attack` (flurry), cft-game `frame` (`rt.slowmo`) | `D.TUNE.wild.dodgeWindow/flurry*/slowK/airAim*` | --wild |
 | Chemistry (metal arcs, steam, soaked) | "lightning arcs too far" | cft-wild `X.conduct` `X.steam` `X.soak`; calls in cft-camp `zap` `strikeGround` `waterBlast` `fireTick` `stormTick` | `D.TUNE.wild.arc*/steam*` | --wild |
+| Roof surfaces, weird rooftops | "roof too plain", "too many gnomes", "cushion too high", "golf ball stuck" | cft-gfx `flatRoof` `roofPaint`, cft-world `FLAT_MIX` `roofs.rf`; cft-roofs `THINGS` `plan` `spot` `found` `settle` | `D.TUNE.roofs`, `D.ROOFS` | --wild, --gfxset |
 | Rooftop antennas, giggles | "antenna floating", "too many antennas" | cft-wild `viewTick` `antenna` `tuneIn` `X.interaction` `X.markers` `giggleTick` | `D.TUNE.wild.viewCell/viewMinH/giggleR` | --wild |
 | Legs in the ground (pavements, roads) | "feet sink into the pavement / the road" | cft-world `lchunks` + `roadLift` (drawn road lift, 0.5 m grid `LCELL`), `pchunks` (registerSub), `paveAt` `standAt` `surfaceAt` `segPoint`; road quads split across in buildSub (`dquad` maxE) | `KERB_Y` (0.2 m, next to `standAt`), `ROAD_STYLE.*.y`; figures/props/decor placed with `standAt` / `W.standAt`, not `groundAt` | --wild --balance |
 | The distance weapons you own | "shooter missing", "can't hold to fire" | cft-aim `A.pickGun` `A.addGun` `belt` `fireGun` `syncGun` `mainHud`, cft-fun `F.shoot` `syncWeapon` (`F.handOverride`), cft-game `G.buy` `wearShop` `slotOptions` | weapon `rate`, `ammo` in `D.ITEMS` | --balance |

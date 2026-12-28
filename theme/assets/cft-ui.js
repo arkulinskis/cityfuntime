@@ -1431,7 +1431,7 @@ function create(G, root) {
       }
       const goal = G.rt.goal;
       if (goal) {
-        const p = W.player.pos, sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw), to = (G.way && G.way.aim) || goal, dx = to.x - p.x, dz = to.z - p.z;   // the same way as the 3D arrow
+        const p = W.player.pos, sy = Math.sin(W.cam.yaw), cy = Math.cos(W.cam.yaw), dx = goal.x - p.x, dz = goal.z - p.z;   // the same way as the 3D arrow
         $('[data-qarrow]').style.transform = 'rotate(' + Math.atan2(dx * cy - dz * sy, -(dx * sy + dz * cy)) + 'rad)';
       }
       mmT -= dt;
@@ -1523,7 +1523,7 @@ function create(G, root) {
     const tag = (kind, o) => { const n = markers.length; if (o) o.markers(markers); for (let i = n; i < markers.length; i++) if (!markers[i].kind) markers[i].kind = kind; };
     tag('keep', G.fun); tag('secret', G.chaos); tag('keep', G.wacky); tag('fight', G.story); if (G.story) G.story.rects(rects);   // taken blocks, the snail
     { const n = markers.length; tag('secret', G.camp); for (let i = n; i < markers.length; i++) { const m = markers[i]; if (m.edge) m.kind = 'keep'; else if (m.emoji === '🔥') m.kind = 'fight'; } }   // a MEGA always shows
-    tag('secret', G.wild); tag('move', G.stunt);
+    tag('secret', G.wild); tag('secret', G.roofs); tag('move', G.stunt);
     if (G.babies) G.babies.markers(markers);
     if (G.build) G.build.markers(markers);   // 🏴 your rooftop base, 📯 the siren
     if (G.house) G.house.markers(markers);   // 🏠 crates the kaijus dropped

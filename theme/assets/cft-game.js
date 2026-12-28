@@ -2720,6 +2720,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function findNear() {
     const p = P(), sit = G.life && G.life.interaction(p);
     if (sit) return sit;
+    const rfi = G.roofs && G.roofs.interaction(p);   // up on a roof next to something weird: before the shop far below (cft-roofs.js)
+    if (rfi) return rfi;
     // mission steps with a target here
     for (const id of G.activeMissions()) {
       const step = curStep(id), ms = save.m[id];
@@ -3014,23 +3016,26 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W.scene.add(g);
     rt.arrow = g;
   }
-  function updateArrow() {
+  // 2026-12-28 (the user: "the arrow jiggles when the player is running", "point directly to the location not to how to get there"):
+  // it hung where you were a frame ago; now it is placed after you and the camera moved. It points straight at the goal; the maps
+  // still draw the way over the streets (G.way).
+  function updateArrow(dt) {
     if (!rt.arrow) makeArrow();
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
-    a.visible = !!g;
-    if (!g) return;
-    const to = G.way.aim || g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * 0.2;   // the next corner, turning over smoothly
-    const push = 0.5 + 0.5 * Math.sin(rt.t * 4), yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // it nudges forward: "this way"
-    a.position.set(p.x + fx * push * 0.16, p.y + (W.ride().mode === 'drive' ? 3.3 : 1.05 + 1.7 * W.CHAR_K) + Math.sin(rt.t * 2) * 0.04, p.z + fz * push * 0.16);
+    a.visible = !!g && !W.cine;   // a mission cut-scene: no arrow in the shot
+    if (!a.visible) return;
+    const ease = k => 1 - Math.exp(-k * dt), to = g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * ease(13);   // turning over smoothly
+    const yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    a.position.set(p.x, p.y + (W.ride().mode === 'drive' ? 3.3 : 1.05 + 1.7 * W.CHAR_K), p.z);
     const c = W.camera.position, dx = a.position.x - c.x, dy = a.position.y - c.y, dz = a.position.z - c.z, L = Math.hypot(dx, dy, dz) || 1;
     const away = (dx * fx + dz * fz) / L;   // 1 = points away from the camera, -1 = at it
-    u.tilt += (away * 0.62 - u.tilt) * 0.15;
-    a.rotation.set(u.tilt, yaw, Math.sin(rt.t * 2.3) * 0.05);
+    u.tilt += (away * 0.62 - u.tilt) * ease(10);
+    a.rotation.set(u.tilt, yaw, 0);
     // 2026-12-24: about the same size on screen wherever the camera is (it filled half the picture up close), and gone while you aim
-    u.k = (u.k == null ? 1 : u.k) + ((W.aiming || G.way.hide ? 0 : 1) - (u.k == null ? 1 : u.k)) * 0.2;
-    const s = ((W.ride().mode === 'drive' ? 0.72 : 0.5) + 0.04 * push) * Math.min(1, L / (W.ride().mode === 'drive' ? 7 : 5)) * u.k;
+    u.k = (u.k == null ? 1 : u.k) + ((W.aiming || G.way.hide ? 0 : 1) - (u.k == null ? 1 : u.k)) * ease(13);
+    const s = (W.ride().mode === 'drive' ? 0.74 : 0.52) * Math.min(1, L / (W.ride().mode === 'drive' ? 7 : 5)) * u.k;
     if (u.k < 0.03) { a.visible = false; return; }
-     a.scale.set(s * (1.03 - 0.06 * push), s * (1.03 - 0.06 * push), s);
+    a.scale.setScalar(s);
     const near = away * Math.cos(u.tilt) + dy / L * Math.sin(u.tilt) < 0;   // the head is the nearer half
     u.shaft.renderOrder = near ? 10 : 11; u.head.renderOrder = near ? 11 : 10;
   }
@@ -3136,6 +3141,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
+    if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
     if (G.foes) G.foes.tick(dt);
     if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
@@ -3156,8 +3162,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (rt.beam) { rt.beam.visible = !!rt.goal && !rt.race && !W.cine; if (rt.goal) rt.beam.position.set(rt.goal.x, W.groundAt(rt.goal.x, rt.goal.z), rt.goal.z); }
     holoT.value = rt.t;
     G.way.tick(dt);
-    updateArrow();
-    if (W.cine && rt.arrow) rt.arrow.visible = false;   // a mission cut-scene: no beam or arrow in the shot
+    W.afterCamera = updateArrow;
     if (rt.flag) rt.flag.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
     if (rt.dirtyT > 0) { rt.dirtyT -= dt; if (rt.dirtyT <= 0) doSave('auto'); }
     rt.saveTimer += dt;
@@ -3285,6 +3290,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
+    if (window.CFTRoofs && G.fun) G.roofs = window.CFTRoofs.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // weird rooftops (cft-roofs.js, 2026-12-28)
     if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
     if (window.CFTFoes && D.FOES && G.fun) G.foes = window.CFTFoes.attach(G, { bump, bumpTo: (k, n) => { if (n > (save.counters[k] || 0)) bump(k, n - (save.counters[k] || 0)); } });   // which figments you meet, their sizes and colours (cft-foes.js, 2026-12-25)
     if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
@@ -3369,7 +3375,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story') G[n] = null;
       }
