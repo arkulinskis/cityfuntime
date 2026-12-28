@@ -49,6 +49,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Baby minions | `cft-babies.js` | `G.babies` | --hero |
 | Address search on the start screen | `cft-addr.js` | `CFTAddr` | --addr |
 | Pavements, kerbs, junctions | `cft-streets.js` | pure geometry | --holes |
+| What passers-by do: habits, errands, meetings, street scenes | `cft-crowd.js` | `CFTCrowd` (`W.crowd`) | --crowdposes, --ground (pictures) |
 | Map tiles | `cft-tiles.js` | vector tiles, heights | --holes |
 | Trees | `cft-trees.js` | models, wind | --shots |
 | Materials, facades | `cft-gfx.js` | shaders | --gfxset |
@@ -262,6 +263,9 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Old-looking people (not realistic) | "this person looks blocky" | cft-world `W.crowdFor` (`match`), `W.realPerson`, `sillyTopper` (`TOPPER_OF`), `W.setLook`; cft-game `castLook`; data `D.CROWD_MODELS` (`build.py --crowd-manifest`) | | --crowdshots (c5, c6) |
 | Road layers flicker / clip / one drawn over another | "road over the pavement", "lines flicker", "grass through the road" | cft-world `PRIO` (layer order), `DEPTH_STEP`, `Geo.prio` + `gprio` in `groundify`, `biasMat` for decals; road `rk` offset in buildSub | `PRIO.*`, `DEPTH_STEP` | --ground |
 | Sidewalk ends, corners, gaps | "sidewalk stops in the air", "corner too round", "kerb across a road" | cft-streets.js `plan` (shapes); cft-world `streetPlan` (which roads, footing grids), `layPavements` (drawing), `paveW` (width) | corner radius + footpath reach (2.2 m) in `plan` | streets_test.js, --ground, --wild |
+| Edges of paths, lawns and pavements | "path floats on the grass", "hard edge" | cft-streets `edges`, `backs` (`path` = a path arrives there); cft-world `layPavements` (banks, ramps, growing edges), `Geo.strip` + `gedge` in `groundify`, `ROAD_STYLE` | bank widths and `wide` in `layPavements`; PRIO.creep | --holes |
+| Bottom of the houses, front doors, steps | "base too plain", "door in the air", "steps on the road" | cft-gfx `footing`; cft-world `baseCourse` `homeDoors` `stoop` `stepGeos` `stoopAt` | `DOOR_Y`, `STEPS` | --ground |
+| Passers-by stand around, odd poses, too many scenes | "people do nothing", "busker everywhere" | cft-crowd `P` (poses), `LOOKS` (while walking), `ERRANDS`, `meet`, `SCENES`, `findSpot`; cft-world `updateLife` `spawnPed` `plantFeet` | `D.TUNE.crowd` | --crowdposes |
 | Kerb, gutter, verge, drains, road lines at junctions | "kerb looks pasted on", "dashes cross the junction", "dirt edge too strong" | cft-world `layPavements` (gutter strip, kerb bevel, drain grates, verge strip), `dashes` (skips junctions), edge lines; colours `kerbBevel` `gutterCol` `vergeCol` `drainCol` | | --ground |
 | Street names painted on the road | "names too big", "name clipped", "names too often" | cft-world `streetNames`, `nameMat` | `NAME_K`, `NAME_MIN`, `NAME_MAXH`, `NAME_EVERY` | --ground, --wild |
 | Contact shadows under things | "car floats", "no shadow under the bench", "shadow too dark" | cft-world `buildBlobs` (static, per sub-tile), `blobFor` / `updateBlobs` (people, monsters, moving cars), `DECOR_FOOT`, `hideBlob`; opacity in `setClock` | `MAT.blob.opacity` | --ground, --gfx |
