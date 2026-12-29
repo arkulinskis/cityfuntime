@@ -1560,6 +1560,7 @@ function attach(G, api) {
   function stashMesh() {
     const g = new THREE.Group(), b = new THREE.Mesh(STASH_BOX, STASH_MAT); b.position.y = 0.21; b.castShadow = !LOW; g.add(b);
     const lid = new THREE.Mesh(STASH_BOX, STASH_LID); lid.scale.set(1.04, 0.2, 1.04); lid.position.y = 0.46; g.add(lid);
+    W.onPiece('c_stash', p => { b.geometry = p; b.material = W.MAT.vc; b.position.y = 0; g.remove(lid); });   // the modelled one (tools/models_sets.py)
     const spark = W.emojiSprite('✨', 0.7); spark.position.y = 1.0; g.add(spark); g.userData.spark = spark;
     return g;
   }
@@ -1664,6 +1665,7 @@ function attach(G, api) {
     secretTick(dt);
   };
   K.bolt = bolt;   // lightning bolts for cft-wild.js (metal arcs)
+  K.stashMesh = stashMesh;
   K.test = { freeze, thaw, elemTick, pwCd: () => pwCd, spraying: () => spraying, st, endIntro, introTick, startStorm, stopStorm, crates, orbs, foams, analysed, removeMega, douse, sheltered };
   K.destroy = function () {
     alive = false;

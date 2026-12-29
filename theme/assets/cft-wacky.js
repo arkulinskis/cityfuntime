@@ -58,9 +58,10 @@ function attach(G, api) {
   }
   const GEOS = {}, keep = W.keepGeo || (g => g);
   let VC = null;   // the city's own vertex-coloured material (shared, never disposed here)
+  const MODELLED = new Set(['loaf', 'thigh', 'shin']);   // tools/models_sets.py
   function shape(name, fn) {   // a mesh of a shape; the geometry is built the first time and shared after that
     if (!GEOS[name]) { const m = new W.Merge(); fn(m); const o = m.mesh(); GEOS[name] = keep(o.geometry); VC = VC || o.material; }
-    const o = new THREE.Mesh(GEOS[name], VC); o.castShadow = !LOW; return o;
+    const o = new THREE.Mesh(GEOS[name], VC); o.castShadow = !LOW; return MODELLED.has(name) ? W.usePiece(o, 'w_' + name) : o;
   }
   const put = (ev, o) => { W.scene.add(o); ev.mine.push(o); return o; };
   function take(ev, o) { const i = ev.mine.indexOf(o); if (i >= 0) ev.mine.splice(i, 1); W.removeObj(o); }

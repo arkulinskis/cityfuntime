@@ -52,9 +52,9 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ the props
   const lit = o => keepM(new THREE.MeshBasicMaterial(Object.assign({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }, o)));
-  const built = {}; const model = (n, fn) => built[n] || (built[n] = keepG((() => { const m = new W.Merge(); fn(m); return m.build(); })()));
+  const built = {}; const model = (n, fn) => built[n] || (built[n] = keepG((() => { const m = new W.Merge(); fn(m); const b = m.build(); b.name = 'n_' + n; return W.keepGeo(b); })()));
   const put = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); g.grp.add(m); return m; };
-  const solid = (g, geo, x, y, z) => { const m = put(g, geo, W.MAT.vc, x, y, z); m.castShadow = true; return m; };
+  const solid = (g, geo, x, y, z) => { const m = put(g, geo, W.MAT.vc, x, y, z); m.castShadow = true; return geo.name ? W.usePiece(m, geo.name) : m; };   // the modelled one once it is here (tools/models_sets.py)
   const DISC = keepG(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2)), RIM = keepG(new THREE.RingGeometry(0.93, 1, 44).rotateX(-Math.PI / 2)), TOP = { depthTest: false };
   const twin = g => { const m = new THREE.Mesh(g.k.mesh.geometry, g.k.mesh.material); m.scale.setScalar(g.k.sz); m.castShadow = g.k.mesh.castShadow; g.grp.add(m); return m; };
 
@@ -197,6 +197,7 @@ function attach(G, api) {
     if (g.wait > 0) { g.wait -= dt; if (g.t) return; } else { g.t += dt; KINDS[g.kind].tick(g, dt, p); if (g.over) return; show(g); }
     if (g.at) { const m = k.mesh, q = Math.min(1, g.t * 4), f = g.from; m.position.set(f[0] + (g.at[0] - f[0]) * q, f[1] + (g.at[1] - f[1]) * q, f[2] + (g.at[2] - f[2]) * q); m.rotation.y = g.at[3]; }
   };
+  S.model = kind => { const g = { k: { mesh: new THREE.Object3D(), sz: 1 }, grp: new THREE.Group(), x: 0, y: 0, z: 0, t: 0, got: 0, lvl: 0, ease: 0 }; KINDS[kind].make(g); return g; };   // for the showroom
   S.test = { KINDS, start: (k, kind) => { const f = S.kindOf; S.kindOf = () => kind; try { return start(k); } finally { S.kindOf = f; } }, chosen, ground, order, close };
   S.destroy = function () { alive = false; if (S.g) close(S.g); card.remove(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); };
   st();

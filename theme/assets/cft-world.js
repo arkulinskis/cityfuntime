@@ -7268,6 +7268,9 @@ float cftWhole() {
   const PACKS = {   // one line per pack: file name: version (raise it after every re-run)
     decor2: 1,   // tools/models_decor2.py: the big duck, statues, doughnut, crystal, sunflowers, picnic
     toys: 1,     // tools/models_toys.py: piñata, beach ball, sewer lid, whoopee cushion, tube man, blimp, balloons, sky whale, hoop
+    build: 1,   // what you can build (tools/models_build.py, cft-build.js)
+    roofs: 1,   // the weird rooftops (tools/models_sets.py, cft-roofs.js)
+    sets: 1,   // the villains' streets, the stash, the spring, the collecting games (tools/models_sets.py)
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
   W.piece = n => PIECE[n] || null;

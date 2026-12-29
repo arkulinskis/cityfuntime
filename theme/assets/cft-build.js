@@ -82,6 +82,7 @@ function attach(G, api) {
   function im(part) {
     if (inst[part]) return inst[part];
     const i = new THREE.InstancedMesh(geo(part), W.MAT.vc, CAP); i.count = 0; i.frustumCulled = false; i.castShadow = i.receiveShadow = !LOW; i.instanceMatrix.setUsage(THREE.DynamicDrawUsage); W.scene.add(i);
+    W.usePiece(i, 'b_' + part);   // the modelled one once it is here (tools/models_build.py); the ghost keeps the simple shape
     return (inst[part] = i);
   }
   const TOPY = { fan_t: 0.62, pie_t: 0.42, fire_t: 0, siren_t: 2.55, flag_t: 3.7, disco_t: 2.3 };
@@ -521,6 +522,7 @@ function attach(G, api) {
     gadgetTick(dt); pieTick(dt); raidTick(dt);
   };
   B.sample = function () { const g = new THREE.Group(), i = new THREE.InstancedMesh(geo('block'), W.MAT.vc, 1); i.setMatrixAt(0, _m.identity()); i.castShadow = !LOW; g.add(i); const a = new THREE.Mesh(geo('block'), G_OK); a.position.x = 2.5; g.add(a); for (const k in SHAPES) geo(k); return g; };
+  B.model = function (k) { const g = new THREE.Group(), one = (part, y) => { const m = new THREE.Mesh(geo(part), W.MAT.vc); m.castShadow = m.receiveShadow = !LOW; m.position.y = y; W.usePiece(m, 'b_' + part); g.add(m); }; one(k, 0); if (SHAPES[k + '_t']) one(k + '_t', TOPY[k + '_t']); return g; };   // for the showroom (tools/live/model_shots.py js:G.build.model('fan'))
   B.test = { pieces, make, gone, crumble, st, target, startRaid, endRaid, get raid() { return raid; }, get aim() { return aim; }, get flight() { return flight; }, saveBase, loadBase, forget() { for (const q of pieces.slice()) gone(q); loaded = false; }, set turn(v) { turn = v; } };
   B.wake = function () { for (const q of pieces.slice()) gone(q); loaded = false; chips(); };   // the dream's walls and gadgets go; your real base (save.build) comes back by itself
   B.destroy = function () {
