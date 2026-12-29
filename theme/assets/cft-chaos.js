@@ -55,6 +55,16 @@ function attach(G, api) {
     return c;
   }
   const build = fn => { const m = new W.Merge(); fn(m); return m.mesh(); };
+  // The modelled toys (tools/models_toys.py -> mod-toys.glb): `mesh` shows its simple shape until piece `name` is there. col = the toy's own
+  // colour, k = what it is made of then (6 paper and cloth, 9 plastic; painted parts would shine like a car)
+  const onToy = (name, fn) => { if (!LOW) W.onPiece(name, fn); };   // low quality never loads them: don't queue for them
+  const toy = (mesh, name, col, k) => {
+    if (LOW) return mesh;
+    if (col == null) return W.usePiece(mesh, name);
+    W.usePiece(mesh, name, col);
+    if (k) onToy(name, () => { const g = W.paintedPiece(name, col), M = g.attributes.mk; if (g.userData.k) return; g.userData.k = k; if (M) g.setAttribute('mk', new THREE.BufferAttribute(Float32Array.from({ length: M.count }, (_, i) => Math.abs(M.getX(i) - 1) < 0.4 ? k : M.getX(i)), 1)); });
+    return mesh;
+  };
   const eye = (m, x, y, z, r) => { m.add(SPH, 0xffffff, x, y, z, 0, 0, 0, r, r, r); m.add(SPH, 0x111111, x, y, z - r * 0.36, 0, 0, 0, r * 0.5, r * 0.5, r * 0.4); };
   const gy = (x, z) => W.standAt(x, z);
   const free = (x, z) => !W.heightAt(x, z) && !W.heightAt(x + 1, z) && !W.heightAt(x - 1, z) && !W.heightAt(x, z + 1) && !W.heightAt(x, z - 1);
@@ -297,10 +307,10 @@ function attach(G, api) {
   function projMesh(kind) {
     switch (kind) {
       case 'spit': return build(m => { m.add(SPH, 0x7dff8a, 0, 0, 0, 0, 0, 0, 0.32, 0.32, 0.32); m.add(SPH, 0xc8ffd0, 0.05, 0.06, -0.05, 0, 0, 0, 0.12, 0.12, 0.12); });
-      case 'balloon': return build(m => { m.add(SPH, 0x38bdf8, 0, 0, 0, 0, 0, 0, 0.55, 0.62, 0.55); m.add(SPH, 0xbfe8ff, 0.1, 0.12, -0.1, 0, 0, 0, 0.16, 0.16, 0.16); m.add(CONE, 0x38bdf8, 0, -0.33, 0, Math.PI, 0, 0, 0.12, 0.1, 0.12); });
+      case 'balloon': return toy(build(m => { m.add(SPH, 0x38bdf8, 0, 0, 0, 0, 0, 0, 0.55, 0.62, 0.55); m.add(SPH, 0xbfe8ff, 0.1, 0.12, -0.1, 0, 0, 0, 0.16, 0.16, 0.16); m.add(CONE, 0x38bdf8, 0, -0.33, 0, Math.PI, 0, 0, 0.12, 0.1, 0.12); }), 'waterballoon');
       case 'confetti': { const c = pick(SHIRT); return build(m => { m.box(0.22, 0.04, 0.16, c); m.box(0.16, 0.04, 0.22, pick(SHIRT), 0, 0.03, 0, 0, 0.8); }); }
       case 'boomerang': { const o = W.propMesh('boomer'); o.scale.setScalar(1.8); const g = new THREE.Group(); o.position.set(-0.2, 0, 0.9); g.add(o); return g; }
-      case 'whoopee': return build(m => { m.add(SPH, 0xff8fb8, 0, 0, 0, 0, 0, 0, 0.6, 0.22, 0.6); m.add(CYL, 0xe8453c, 0, 0, -0.34, Math.PI / 2, 0, 0, 0.1, 0.16, 0.1); });
+      case 'whoopee': { const g = new THREE.Group(), o = cushionMesh(); o.scale.setScalar(0.6); o.position.y = -0.06; g.add(o); return g; }
       case 'tshirt': { const c = pick(SHIRT); return build(m => { m.box(0.6, 0.06, 0.55, c); m.box(0.24, 0.061, 0.2, c, -0.36, 0, -0.16); m.box(0.24, 0.061, 0.2, c, 0.36, 0, -0.16); m.box(0.2, 0.065, 0.08, 0xffffff, 0, 0, -0.26); }); }
       case 'chicken': { const o = W.propMesh('chicken'); o.scale.setScalar(1.6); return o; }
       case 'mustard': return build(m => { m.add(SPH, 0xffc21f, 0, 0, 0, 0, 0, 0, 0.22, 0.22, 0.7); m.add(SPH, 0xffe066, 0, 0.04, -0.15, 0, 0, 0, 0.12, 0.12, 0.3); });
@@ -656,7 +666,8 @@ function attach(G, api) {
     else if (C.hoops.length) { for (const h of C.hoops) drop(h.obj); C.hoops.length = 0; }
   }
   // golden hoops in the sky: fly through them
-  const hoopGeo = new THREE.TorusGeometry(2.4, 0.22, 8, 28), hoopMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+  const hoopGeo = new THREE.TorusGeometry(2.4, 0.22, 8, 28), hoopMat = new THREE.MeshBasicMaterial({ color: 0xffd23f }), hoopMat2 = new THREE.MeshBasicMaterial({ vertexColors: true });   // 2: the modelled one, its light painted on
+  const hoopMesh = () => { const mesh = toy(new THREE.Mesh(hoopGeo, hoopMat), 'hoop'); onToy('hoop', () => { mesh.material = hoopMat2; }); return mesh; };
   function hoopTick(dt) {
     const p = P();
     for (let i = C.hoops.length - 1; i >= 0; i--) {
@@ -674,7 +685,7 @@ function attach(G, api) {
     if (C.hoops.length < 5) {
       const last = C.hoops[C.hoops.length - 1], base = last || { x: p.x, z: p.z }, a = rnd(0, 6.283), r = last ? rnd(25, 45) : rnd(30, 60);
       const x = base.x + Math.cos(a) * r, z = base.z + Math.sin(a) * r, y = gy(x, z) + rnd(9, 24);
-      const mesh = new THREE.Mesh(hoopGeo, hoopMat); mesh.position.set(x, y, z); mesh.rotation.y = a;
+      const mesh = hoopMesh(); mesh.position.set(x, y, z); mesh.rotation.y = a;
       W.scene.add(mesh);
       C.hoops.push({ x, y, z, obj: mesh });
     }
@@ -920,13 +931,13 @@ function attach(G, api) {
   function pinataModel(col, low) {
     const g = new THREE.Group(), post = new W.Merge(), top = 3.95 - (low ? PIN_LOW : 0);
     post.add(CYL, 0x8a5a2b, 0, top / 2 + 0.025, 0, 0, 0, 0, 0.14, top + 0.05, 0.14); post.box(1.6, 0.12, 0.12, 0x8a5a2b, 0.7, top, 0); post.box(0.02, 0.9, 0.02, 0xf4f1ea, 1.4, top - 0.45, 0);
-    g.add(post.mesh());
+    g.add(toy(post.mesh(), low ? 'pinata_post_low' : 'pinata_post'));
     const hang = new THREE.Group(), m = new W.Merge(), cols = CH.PINATA_COLS;
     m.box(1.0, 0.5, 0.5, col, 0, 0, 0); for (let k = 0; k < 5; k++) m.box(0.08, 0.52, 0.52, cols[(k + 1) % cols.length], -0.4 + k * 0.2, 0, 0);
     m.box(0.3, 0.55, 0.3, col, -0.55, 0.3, 0); m.box(0.4, 0.3, 0.3, col, -0.78, 0.55, 0); eye(m, -0.95, 0.62, -0.1, 0.05); eye(m, -0.95, 0.62, 0.1, 0.05);
     m.add(CONE, col, -0.65, 0.85, -0.08, 0, 0, 0.3, 0.08, 0.25, 0.08); m.add(CONE, col, -0.65, 0.85, 0.08, 0, 0, 0.3, 0.08, 0.25, 0.08);
     for (const [x, z] of [[-0.35, -0.15], [-0.35, 0.15], [0.35, -0.15], [0.35, 0.15]]) m.box(0.12, 0.35, 0.12, col, x, -0.38, z); m.box(0.3, 0.1, 0.1, cols[2], 0.55, 0.1, 0, 0, 0, -0.5);
-    const mesh = m.mesh(); mesh.position.y = -0.6; hang.add(mesh); hang.position.set(1.4, top - 0.9, 0);
+    const mesh = toy(m.mesh(), 'pinata', col, 6); mesh.position.y = -0.6; hang.add(mesh); hang.position.set(1.4, top - 0.9, 0);
     g.add(hang); g.userData.hang = hang;
     return g;
   }
@@ -967,7 +978,9 @@ function attach(G, api) {
       const sec = Math.abs(y) > 0.9 ? 1 : Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 6) % 6; c.setHex(Math.abs(y) > 0.9 ? 0xffffff : cols[sec]); for (let k = 0; k < 3; k++) arr.push(c.r, c.g, c.b); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals(); return geo; })();
   const ballMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  function spawnBall(x, z) { const r = 0.9, mesh = new THREE.Mesh(ballGeo, ballMat); mesh.scale.setScalar(r); mesh.castShadow = !LOW; mesh.position.set(x, gy(x, z) + r, z); W.scene.add(mesh); const b = { obj: mesh, x, z, y: gy(x, z) + r, vx: 0, vy: 0, vz: 0, r }; C.balls.push(b); return b; }
+  let pMat = null; const pieceMat = () => pMat || (pMat = new W.Merge().mesh().material);   // the game's own material, with a surface per part
+  const ballMesh = () => { const mesh = toy(new THREE.Mesh(ballGeo, ballMat), 'beachball'); onToy('beachball', () => { mesh.material = pieceMat(); }); return mesh; };
+  function spawnBall(x, z) { const r = 0.9, mesh = ballMesh(); mesh.scale.setScalar(r); mesh.castShadow = !LOW; mesh.position.set(x, gy(x, z) + r, z); W.scene.add(mesh); const b = { obj: mesh, x, z, y: gy(x, z) + r, vx: 0, vy: 0, vz: 0, r }; C.balls.push(b); return b; }
   C.spawnBall = spawnBall;
   function ballTick(dt) {
     const p = P(), pv = W.player.vel;
@@ -999,7 +1012,8 @@ function attach(G, api) {
   function kickBall(b, f, w) { b.src = F.source(); b.vx = f.x * 18; b.vz = f.z * 18; b.vy = 9; SFX.thump(); W.pop(b.x, b.y + 1.4, b.z, pick(['KICK!', 'YEET!', 'GOOOAL!', 'SENT IT!']), '#38bdf8', 0.9); C.add('ball'); api.bump('kicks'); }
   const holeGeo = new W.Merge(); holeGeo.add(CYL, 0x3a3d44, 0, 0, 0, 0, 0, 0, 1.4, 0.07, 1.4); holeGeo.add(CYL, 0x55585f, 0, 0.01, 0, 0, 0, 0, 1.2, 0.075, 1.2); for (let k = -2; k <= 2; k++) holeGeo.box(0.9, 0.08, 0.06, 0x2a2d33, 0, 0.012, k * 0.2);
   const holeMeshGeo = holeGeo.build();
-  function spawnHole(x, z) { const mesh = new THREE.Mesh(holeMeshGeo, W.MAT_VC || new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.position.set(x, gy(x, z) + 0.06, z); W.scene.add(mesh); const h = { obj: mesh, x, z, cool: 0, lid: 0 }; C.holes.push(h); return h; }
+  const holeMesh = () => toy(new THREE.Mesh(holeMeshGeo, W.MAT_VC || pieceMat()), 'manhole');
+  function spawnHole(x, z) { const mesh = holeMesh(); mesh.position.set(x, gy(x, z) + 0.06, z); W.scene.add(mesh); const h = { obj: mesh, x, z, cool: 0, lid: 0 }; C.holes.push(h); return h; }
   C.spawnHole = spawnHole;
   function holeTick(dt) {
     const p = P(), pl = W.player;
@@ -1016,7 +1030,8 @@ function attach(G, api) {
       }
     }
   }
-  function spawnCushion(x, z) { fartLoad(); const mesh = build(m => { m.add(SPH, 0xff8fb8, 0, 0.1, 0, 0, 0, 0, 1.0, 0.2, 1.0); m.add(SPH, 0xffb3cf, -0.15, 0.17, -0.1, 0, 0, 0, 0.3, 0.05, 0.3); m.add(CYL, 0xff5c8a, 0, 0.1, -0.55, Math.PI / 2, 0, 0, 0.18, 0.2, 0.18); }); mesh.position.set(x, gy(x, z), z); mesh.rotation.y = Math.random() * 6.28; W.scene.add(mesh); const c = { obj: mesh, x, z }; C.cushions.push(c); return c; }
+  const cushionMesh = () => toy(build(m => { m.add(SPH, 0xff8fb8, 0, 0.1, 0, 0, 0, 0, 1.0, 0.2, 1.0); m.add(SPH, 0xffb3cf, -0.15, 0.17, -0.1, 0, 0, 0, 0.3, 0.05, 0.3); m.add(CYL, 0xff5c8a, 0, 0.1, -0.55, Math.PI / 2, 0, 0, 0.18, 0.2, 0.18); }), 'cushion');
+  function spawnCushion(x, z) { fartLoad(); const mesh = cushionMesh(); mesh.position.set(x, gy(x, z), z); mesh.rotation.y = Math.random() * 6.28; W.scene.add(mesh); const c = { obj: mesh, x, z }; C.cushions.push(c); return c; }
   C.spawnCushion = spawnCushion;
   function cushionTick() {
     const p = P();
@@ -1032,14 +1047,14 @@ function attach(G, api) {
     }
   }
   function tubeModel(col) {
-    const g = new THREE.Group(), base = new W.Merge(); base.box(0.7, 0.45, 0.7, 0x33373f, 0, 0.22, 0); base.add(CYL, 0x5b5f66, 0, 0.47, 0, 0, 0, 0, 0.5, 0.06, 0.5); g.add(base.mesh());
+    const g = new THREE.Group(), base = new W.Merge(); base.box(0.7, 0.45, 0.7, 0x33373f, 0, 0.22, 0); base.add(CYL, 0x5b5f66, 0, 0.47, 0, 0, 0, 0, 0.5, 0.06, 0.5); g.add(toy(base.mesh(), 'tube_base'));
     let parent = g, segs = [];
     for (let k = 0; k < 4; k++) {
       const sg = new THREE.Group(), m = new W.Merge();
       m.add(CYL, col, 0, 0.45, 0, 0, 0, 0, 0.42 - k * 0.03, 0.9, 0.42 - k * 0.03);
       if (k === 1) for (const sx of [-1, 1]) m.add(CYL, col, sx * 0.45, 0.6, 0, 0, 0, sx * 1.2, 0.16, 0.8, 0.16);
       if (k === 3) { eye(m, -0.09, 0.65, -0.17, 0.08); eye(m, 0.09, 0.65, -0.17, 0.08); m.box(0.2, 0.04, 0.03, 0x1f1a3d, 0, 0.45, -0.2); for (let h = 0; h < 4; h++) m.add(CONE, 0x1f1a3d, -0.12 + h * 0.08, 0.98, 0, 0, 0, (h - 1.5) * 0.4, 0.06, 0.2, 0.06); }
-      sg.add(m.mesh()); sg.position.y = k === 0 ? 0.5 : 0.9; parent.add(sg); segs.push(sg); parent = sg;
+      sg.add(toy(m.mesh(), 'tube_' + k, col, 9)); sg.position.y = k === 0 ? 0.5 : 0.9; parent.add(sg); segs.push(sg); parent = sg;
     }
     g.userData.segs = segs; g.userData.phase = Math.random() * 6;
     return g;
@@ -1090,17 +1105,20 @@ function attach(G, api) {
     const g = new THREE.Group(), m = new W.Merge();
     m.add(SPH, 0xd6dbe3, 0, 0, 0, 0, 0, 0, 7, 5, 18); m.add(SPH, 0xff5c8a, 0, 0, 0, 0, 0, 0, 7.1, 1.2, 18.1); m.box(2, 1.2, 4, 0x33373f, 0, -2.9, -1);
     for (const [rx, rz] of [[0, 0], [0, Math.PI / 2], [0, Math.PI], [0, -Math.PI / 2]]) m.add(CONE, 0xff5c8a, Math.sin(rz) * 2.2, Math.cos(rz) * 2.2, 8, Math.PI / 2, 0, rz, 0.4, 3.4, 2.4);
-    g.add(m.mesh());
+    g.add(toy(m.mesh(), 'blimp'));
     for (const sx of [-1, 1]) { const l = W.label(text, { size: 60, height: 2.6, bg: 'rgba(255,194,31,.96)', fg: '#1f1a3d', border: '#1f1a3d' }); l.position.set(sx * 4, 0, 0); g.add(l); }
     return g;
   }
   function balloonModel() {
-    const g = new THREE.Group(), cols = [0xff5c8a, 0xffc21f, 0x38bdf8, 0x35e06a, 0x9b5cf6, 0xff8a3d], a = pick(cols), b = pick(cols);
+    const g = new THREE.Group(), cols = [0xff5c8a, 0xffc21f, 0x38bdf8, 0x35e06a, 0x9b5cf6, 0xff8a3d], a = pick(cols), b = pick(cols.filter(c => c !== a));
     const geo = new THREE.SphereGeometry(5, 16, 12).toNonIndexed(), P2 = geo.attributes.position, c1 = new THREE.Color(a), c2 = new THREE.Color(b), arr = [];
     for (let i = 0; i < P2.count; i += 3) { const x = P2.getX(i) + P2.getX(i + 1) + P2.getX(i + 2), z = P2.getZ(i) + P2.getZ(i + 1) + P2.getZ(i + 2), c = Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4)) % 2 ? c1 : c2; for (let k = 0; k < 3; k++) arr.push(c.r, c.g, c.b); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
     const env = new THREE.Mesh(geo, ballMat); env.scale.set(1, 1.2, 1); g.add(env);
-    const m = new W.Merge(); m.box(1.6, 1.2, 1.6, 0x9a6a3c, 0, -8, 0); for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) m.box(0.05, 3.2, 0.05, 0x5b4636, x, -6, z); m.add(CONE, 0xff8a1a, 0, -5.7, 0, 0, 0, 0, 0.5, 0.8, 0.5); g.add(m.mesh());
+    // modelled: two sets of silk panels, one in each colour (the second mesh is empty until then)
+    const env2 = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), pieceMat()); env2.visible = false; g.add(env2);
+    toy(env, 'hab_a', a, 6); toy(env2, 'hab_b', b, 6); onToy('hab_b', () => { env.scale.set(1, 1, 1); env.material = env2.material; env2.visible = true; });
+    const m = new W.Merge(); m.box(1.6, 1.2, 1.6, 0x9a6a3c, 0, -8, 0); for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) m.box(0.05, 3.2, 0.05, 0x5b4636, x, -6, z); m.add(CONE, 0xff8a1a, 0, -5.7, 0, 0, 0, 0, 0.5, 0.8, 0.5); g.add(toy(m.mesh(), 'hab_c'));
     return g;
   }
   function whaleModel() {
@@ -1108,7 +1126,7 @@ function attach(G, api) {
     m.add(SPH, c, 0, 0, 0, 0, 0, 0, 8, 6, 20); m.add(SPH, w, 0, -1.6, -1, 0, 0, 0, 6.5, 3.2, 16); m.add(CONE, c, 0, 0.6, 11, Math.PI / 2, 0, 0, 2.2, 5, 1.2);
     m.box(9, 0.6, 3, c, 0, 0.8, 13.5); m.add(CONE, c, -4, -1.5, -2, 0, 0, 1.2, 1.2, 4, 0.5); m.add(CONE, c, 4, -1.5, -2, 0, 0, -1.2, 1.2, 4, 0.5);
     eye(m, -3.3, 0.5, -7.5, 0.7); eye(m, 3.3, 0.5, -7.5, 0.7); m.box(4, 0.2, 0.2, 0x1f2a4a, 0, -1.2, -9.6);
-    g.add(m.mesh());
+    g.add(toy(m.mesh(), 'whale'));
     return g;
   }
   function skyTick(dt) {
@@ -1138,11 +1156,12 @@ function attach(G, api) {
   }
 
   // screenshots and the play-test panel: put one of each where you want it
+  C.toyModel = k => k === 'pinata' ? pinataModel(CH.PINATA_COLS[4]) : k === 'tube' ? tubeModel(CH.TUBE_COLS[3]) : k === 'blimp' ? blimpModel(CH.BLIMPS[0]) : k === 'hab' ? balloonModel() : k === 'whale' ? whaleModel() : k === 'balloon' ? balloonMesh(0xff5c8a) : k === 'ball' ? ballMesh() : k === 'waterballoon' ? projMesh('balloon') : k === 'cushion' ? cushionMesh() : k === 'hole' ? holeMesh() : k === 'hoop' ? hoopMesh() : projMesh(k);
   C.spawnSky = function (kind, x, y, z) { const obj = kind === 'blimp' ? blimpModel(pick(CH.BLIMPS)) : kind === 'whale' ? whaleModel() : balloonModel(); obj.position.set(x, y, z); W.scene.add(obj); C.sky.push({ kind, obj, x, z, y, vx: 0, vz: 0, t: 0 }); return obj; };
   C.spawnTube = function (x, z) { const obj = tubeModel(pick(CH.TUBE_COLS)); obj.position.set(x, gy(x, z), z); W.scene.add(obj); const t = { obj, x, z, id: 'test:' + C.tubes.length, wild: 0 }; C.tubes.push(t); return t; };
   // ------------------------------------------------------------------ street events (cft-fun.js runs the timer; D.EVENTS with chaos: true)
   C.ev = null;
-  function balloonMesh(col) { return build(m => { m.add(SPH, col, 0, 0, 0, 0, 0, 0, 0.9, 1.05, 0.9); m.add(SPH, 0xffffff, 0.15, 0.2, -0.15, 0, 0, 0, 0.2, 0.25, 0.2); m.add(CONE, col, 0, -0.55, 0, Math.PI, 0, 0, 0.14, 0.12, 0.14); m.box(0.02, 1.2, 0.02, 0xf4f1ea, 0, -1.2, 0); }); }
+  function balloonMesh(col) { return toy(build(m => { m.add(SPH, col, 0, 0, 0, 0, 0, 0, 0.9, 1.05, 0.9); m.add(SPH, 0xffffff, 0.15, 0.2, -0.15, 0, 0, 0, 0.2, 0.25, 0.2); m.add(CONE, col, 0, -0.55, 0, Math.PI, 0, 0, 0.14, 0.12, 0.14); m.box(0.02, 1.2, 0.02, 0xf4f1ea, 0, -1.2, 0); }), 'balloon', col, 9); }
   function popBalloon(b) {
     if (b.dead) return;
     b.dead = true; SFX.pop();

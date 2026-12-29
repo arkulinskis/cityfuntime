@@ -7163,6 +7163,8 @@ float cftWhole() {
   //   anything else           a piece by name: W.usePiece(mesh, name, paint) puts it in a mesh that shows a stand-in until then
   // paint (a colour) is mixed into the parts of surface class 1. Pieces are shared: never dispose them.
   const PACKS = {   // one line per pack: file name: version (raise it after every re-run)
+    decor2: 1,   // tools/models_decor2.py: the big duck, statues, doughnut, crystal, sunflowers, picnic
+    toys: 1,     // tools/models_toys.py: piñata, beach ball, sewer lid, whoopee cushion, tube man, blimp, balloons, sky whale, hoop
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
   W.piece = n => PIECE[n] || null;
