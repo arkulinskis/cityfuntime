@@ -50,6 +50,11 @@ window.__snagOut = []; window.__snagDone = false;
       const all = new Set(); for (let i = 0; i < V.length; i++) all.add(J.order(i)); ok(all.size === V.length && V.every(z => z[1] < z[3] && z[4] && z[5]), V.length + ' jokes, each once before any comes back');
       { const F2 = 's-prof-field', p0 = { x: p.x, z: p.z }; J.stop(); s.m[F2] = { s: 'active', st: 0, p: 0 }; await G.completeStep(F2, true); run(2.2); const one = !!J.now; J.stop(); const st = s.m[F2] && s.m[F2].st; G.abandon(F2); delete s.m[F2]; J.next('z-pan', 'photo'); run(2.2); ok(one && st === 1 && !J.now, 'two pictures to take: a joke after the first (mission ' + F2 + ')'); W.teleport(p0.x, p0.z); }
       window.CFT_TEST.jokes = false; }
+    { // nobody vanishes in front of you once you have answered the last question
+      const Q = 's-prof-quiz', old = s.m[Q], x0 = p.x, z0 = p.z; s.m[Q] = { s: 'active', st: D.MISSIONS.find(m => m.id === Q).steps.findIndex(q => q.do === 'quiz'), p: 0 }; const T0 = () => { G.rt.actorTimer = 0; G.stepSim(2); };
+      T0(); const sp = [...G.rt.spots.values()].find(q => q.who === 'okafor'); if (sp) W.teleport(sp.x + 2, sp.z + 2); T0(); const a = [...G.rt.actors.values()].find(q => q.who === 'okafor');
+      const open = G.openMissions; G.openMissions = () => []; delete s.m[Q]; T0(); G.stepSim(60); const here = a && [...G.rt.actors.values()].includes(a) && a.leaving && !!a.obj.parent; W.teleport(p.x + 90, p.z); T0(); const gone = a && !a.obj.parent; G.openMissions = open; if (old) s.m[Q] = old; W.teleport(x0, z0); T0();
+      ok(!!here && !!gone, 'the professor stays after the last question until you walk away' + (a ? '' : ' (no professor)')); }
     { // voices of the street (cft-voices.js): people speak plainly, creatures only make noises
       const V = G.voices, lines = D.CHATTER.concat(D.CHAOS.CHATTER, D.STATIC_LINES), none = lines.filter(t => !V.clip(t.replace('{place}', 'x'), t)), m = F.spawnMonster('slime', p.x + 6, p.z, { hp: 5 }), who = m && V.who(m.obj), ped = W.life.peds && W.life.peds[0], w2 = ped && V.who(ped.obj);
       ok(!none.length && who && who.noise && who.pitch <= 1.56 && (!w2 || (!w2.noise && w2.pitch < 1.25 && w2.pitch > 0.9)), lines.length + ' street lines have a voice; a figment goes "' + (who && who.noise) + '"' + (none.length ? '; silent: ' + none.slice(0, 3).join(' / ') : '')); if (m) F.removeMonster(m); }

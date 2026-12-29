@@ -1563,7 +1563,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W.scene.add(obj);
     const name = o.name || (D.CAST[o.who] ? D.CAST[o.who].n : 'them');
     W.say(obj, o.taunt || 'Catch me if you can!', 2.5);
-    rt.chase = { mission: o.mission, obj, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail };
+    rt.chase = { mission: o.mission, who: o.who, obj, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail };
     updateBeam();
   }
   function stopChase() { if (!rt.chase) return; W.scene.remove(rt.chase.obj); rt.chase = null; U.timer(null); updateBeam(); }
@@ -1793,6 +1793,15 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     return out;
   }
+  // Nobody vanishes in front of you (2026-12-28, the user: "when you answer test or questions the asker disappears right after the last
+  // question"): a person whose business with you is over finishes talking and stays until you walk away. Not when they come along with
+  // you, run from you, or stand at another spot close by, and a beaten boss goes.
+  function stays(a, spots) {
+    if (a.who === 'boss' || rt.followers.some(f => f.who === a.who) || Object.values(rt.escorts).some(e => e.who === a.who) || rt.chase && rt.chase.who === a.who || G.story && G.story.figs && G.story.figs[a.who]) return false;
+    const d = Math.hypot(a.x - P().x, a.z - P().z);
+    if ((rt.busy || U.talking() || W.cine) && d < 60) return true;
+    return d < D.TUNE.near.stays && ![...spots.values()].some(s => s.who === a.who);
+  }
   function updateActors(dt) {
     updateFaces(dt);
     rt.actorTimer -= dt;
@@ -1809,6 +1818,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       for (const [key, a] of rt.actors) {
         const s = spots.get(key);
         if (s) stand(s, a);
+        a.leaving = !s && stays(a, spots);
+        if (a.leaving) { a.open = []; a.active = []; a.markShow = false; continue; }
         if (!s || Math.hypot(a.x - p.x, a.z - p.z) > 300) { W.scene.remove(a.obj); rt.actors.delete(key); if (s) { s.x = s.px; s.z = s.pz; } }
       }
       for (const [key, s] of spots) {
@@ -1835,7 +1846,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const tiers = [...rt.actors.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
       tiers.forEach((a, i) => { const used = new Set(tiers.slice(0, i).filter(b => Math.hypot(a.x - b.x, a.z - b.z) < 5).map(b => b.tier)); a.tier = 0; while (used.has(a.tier)) a.tier++; });
       for (const [key, a] of rt.actors) {
-        const s = spots.get(key);
+        const s = spots.get(key); if (!s) continue;   // leaving
         const walled = !!W.clearAt && (!W.clearAt(a.x, a.z, 0.4) || W.covered(a.x, a.z));   // a building that loaded after they were placed
         if ((!a.fixed || walled) && W.standSpot && !a.obj.userData.cine) {   // no street was loaded when they appeared: find their place now
           const st = W.standSpot(s.px, s.pz, a.slot);
@@ -2747,7 +2758,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (W.ride().mode === 'drive') return { t: '🚪 Get out', fn: () => G.toggleRide() };
     // people with missions
     let best = null, bd = 99;   // somebody with something to say is heard from further away, so they win over your own door
-    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
+    for (const a of rt.actors.values()) { if (a.leaving) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
     if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
     if (don) return don;

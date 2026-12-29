@@ -2565,7 +2565,7 @@ D.TUNE.pay = { job: 0.6, typCash: 20, typXp: 100, cash: 80, cashUp: 0.15, xp: 17
 // store"). perStore: how often one shop sells you the same lasting boost; lessons: the same for classes, haircuts, workouts...;
 // energy / stat: the most you can ever buy of max energy and of each stat. Food, drinks and bandages have no limit.
 D.TUNE.shop = { perStore: 1, lessons: 3, energy: 100, stat: 20 };
-D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2 };   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
+D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2, stays: 35 };   // stays: somebody you are done with stays until you are this far away;   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)

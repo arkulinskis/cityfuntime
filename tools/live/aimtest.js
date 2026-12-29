@@ -166,6 +166,7 @@ window.__aimOut = []; window.__aimDone = false;
       const grab = () => { W.teleport(setup.mx + setup.nx * 0.6, setup.mz + setup.nz * 0.6); sim(2); pp.y += 2.5; W.player.grounded = false; W.player.vy = 0; W.player.climb = { nx: setup.nx, nz: setup.nz, t: 0, lost: 0 }; faceTo(setup.mx, setup.mz); W.input.f = 1; sim(3); };
       if (G.wild) G.wild.stam = D.TUNE.wild.stamMax;
       grab(); const wj0 = c('walljumps'), onWall = !!W.player.climb;
+      W.cam.yaw += Math.PI;   // you look away from the wall (looking at it, Space goes up)
       W.input.jump = true; sim(1); W.input.f = 0;
       const offV = W.player.vel.x * setup.nx + W.player.vel.z * setup.nz;
       ok(onWall && !W.player.climb && offV > 4 && W.player.vy > 3, 'Space while climbing jumps off the building (away ' + offV.toFixed(1) + ' m/s, up ' + W.player.vy.toFixed(1) + ')');
