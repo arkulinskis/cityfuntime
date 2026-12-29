@@ -261,7 +261,7 @@ function attach(G, api) {
     const on = W.onSay; W.onSay = null; try { W.say(obj, line, secs || 2.6, true); } finally { W.onSay = on; }   // not the street's own voices
     const sp = obj.children[obj.children.length - 1]; if (sp && sp.isSprite && obj.userData.kind === 'tale') { const k = obj.scale.y; sp.scale.multiplyScalar(1 / k); sp.position.y = (k / obj.userData.k0 * 1.45 + 0.75) / k; }
     saidT = 2.4; if (!VQ || testing() || save().settings.voice === false || document.hidden || (G.cine && G.cine.playing)) return;
-    const c = G.cine && G.cine.clip(who, line, ''); if (!c) return; const h = VQ.playClip(c); if (h) { h.a.volume = clamp(1.1 - dist(obj.position, P()) / 34, 0.15, 0.9); said = { h, obj }; saidT = c.dur + 0.7; }
+    const c = G.cine && G.cine.clip(who, line, ''); if (!c) return; const h = VQ.playClip(c); if (h) { window.CFTVolume.play(h.a, clamp(1.1 - dist(obj.position, P()) / 34, 0.15, 0.9)); said = { h, obj }; saidT = c.dur + 0.7; }
   }
   const bark = (who, obj) => { if (saidT <= 0) say(who, obj, pick(B.BARK[who])); };
 

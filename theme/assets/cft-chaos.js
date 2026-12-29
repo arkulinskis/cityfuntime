@@ -71,7 +71,7 @@ function attach(G, api) {
       for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
       const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
       src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8; g.gain.value = vol || 0.12;
-      src.connect(f); f.connect(g); g.connect(a.destination); src.start();
+      src.connect(f); f.connect(g); g.connect(window.CFTVolume.out(a, 'sfx')); src.start();
     } catch (e) { /* no audio */ }
   }
   function chirp(f0, f1, len, type, vol) {
@@ -80,7 +80,7 @@ function attach(G, api) {
       const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
       o.type = type || 'square'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
       g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + len + 0.02);
+      o.connect(g); g.connect(window.CFTVolume.out(a, 'sfx')); o.start(t); o.stop(t + len + 0.02);
     } catch (e) { /* no audio */ }
   }
   // a fart: a low buzzing sawtooth, wobbled by a fast LFO, through a low-pass filter. Science.
@@ -96,7 +96,7 @@ function attach(G, api) {
     const a = ctx(); if (!a) return;
     if (!len || len > 0.6) {
       const have = C.fartClips().filter(n => n !== fartLast);
-      if (have.length) try { const n = fartLast = pick(have), s = a.createBufferSource(), g = a.createGain(); s.buffer = fartBuf[n]; s.playbackRate.value = rnd(0.92, 1.1); g.gain.value = Math.min(1, (vol || 0.17) * 4); s.connect(g); g.connect(a.destination); s.start(); return; } catch (e) { /* the synth, then */ }
+      if (have.length) try { const n = fartLast = pick(have), s = a.createBufferSource(), g = a.createGain(); s.buffer = fartBuf[n]; s.playbackRate.value = rnd(0.92, 1.1); g.gain.value = Math.min(1, (vol || 0.17) * 4); s.connect(g); g.connect(window.CFTVolume.out(a, 'sfx')); s.start(); return; } catch (e) { /* the synth, then */ }
       else fartLoad();
     }
     try {
@@ -105,7 +105,7 @@ function attach(G, api) {
       o.type = 'sawtooth'; o.frequency.setValueAtTime(rnd(85, 120), t); o.frequency.linearRampToValueAtTime(rnd(55, 75), t + len);
       lfo.frequency.value = rnd(18, 32); lg.gain.value = rnd(18, 30); lfo.connect(lg); lg.connect(o.frequency);
       f.type = 'lowpass'; f.frequency.value = 420; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.22, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(f); f.connect(g); g.connect(a.destination); o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+      o.connect(f); f.connect(g); g.connect(window.CFTVolume.out(a, 'sfx')); o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
     } catch (e) { /* no audio */ }
   }
   const SFX = {

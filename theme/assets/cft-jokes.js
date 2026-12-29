@@ -26,7 +26,7 @@ function attach(G) {
     if (loud()) { try { audio(); } catch (e) { j.ready = true; return; }
       const late = setTimeout(() => { j.ready = true; }, 2500);   // a slow line: the words don't wait for ever
       fetch(root() + V.dir + q[0] + '.mp3').then(r => { if (!r.ok) throw new Error('joke ' + r.status); return r.arrayBuffer(); }).then(b => ax.decodeAudioData(b)).then(buf => {
-        if (S.now !== j || j.ready) return; clearTimeout(late); const src = j.src = ax.createBufferSource(), g = j.g = ax.createGain(); src.buffer = buf; g.gain.value = T.vol; src.connect(g); g.connect(ax.destination); src.start(); j.ready = true;
+        if (S.now !== j || j.ready) return; clearTimeout(late); const src = j.src = ax.createBufferSource(), g = j.g = ax.createGain(); src.buffer = buf; g.gain.value = T.vol; src.connect(g); g.connect(window.CFTVolume.out(ax, 'speech')); src.start(); j.ready = true;
       }).catch(() => { j.ready = true; }); }
   }
   S.stop = function () { const j = S.now; wait = null; S.now = null; box.hidden = true; if (j && j.src) { try { j.g.gain.setTargetAtTime(0, ax.currentTime, 0.12); j.src.stop(ax.currentTime + 0.6); } catch (e) { /* it had ended */ } } };

@@ -154,8 +154,9 @@ function mount(root, opts) {
     const drive = !!(save.equip.ride && W && W.ride().mode === 'drive');
     const h = save.clock;
     musicMood = drive ? 'drive' : (h >= 20 || h < 6) ? 'night' : 'day';
-    M.play(MUSIC[musicMood], { volume: 0.4, shuffle: true, fade: 2.5 });
+    M.play(MUSIC[musicMood], { volume: 0.4 * window.CFTVolume.gain('music'), shuffle: true, fade: 2.5 });
   }
+  const offVolume = window.CFTVolume.on(k => { if (k === 'music' && window.ArkMusic) window.ArkMusic.volume(0.4 * window.CFTVolume.gain('music')); });
   G.musicMood = () => musicMood;
 
   // ------------------------------------------------------------------ sound
@@ -170,7 +171,7 @@ function mount(root, opts) {
         o.type = type || 'triangle'; o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t + dl); g.gain.exponentialRampToValueAtTime(vol || 0.16, t + dl + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dl + (len || 0.3));
-        o.connect(g); g.connect(actx.destination); o.start(t + dl); o.stop(t + dl + (len || 0.3) + 0.05);
+        o.connect(g); g.connect(window.CFTVolume.out(actx, 'sfx')); o.start(t + dl); o.stop(t + dl + (len || 0.3) + 0.05);
       });
     } catch (e) { /* no audio */ }
   }
@@ -188,7 +189,7 @@ function mount(root, opts) {
       f.type = sweep ? 'bandpass' : 'lowpass'; f.Q.value = q || 0.7;
       f.frequency.setValueAtTime(freq, t); if (sweep) f.frequency.exponentialRampToValueAtTime(freq * sweep, t + len);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.012, len * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      src.connect(f); f.connect(g); g.connect(actx.destination);
+      src.connect(f); f.connect(g); g.connect(window.CFTVolume.out(actx, 'sfx'));
       src.start(t, Math.random() * 0.3); src.stop(t + len + 0.02);
     } catch (e) { /* no audio */ }
   }
@@ -3395,7 +3396,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // one part that breaks on the way out must not stop the rest, nor "Start over" (2026-12-27: a new life crashed here).
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
-      off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
+      off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
       for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;

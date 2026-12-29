@@ -29,7 +29,7 @@ V.attach = function (G) {
   function audio() {
     if (!ax) {
       ax = new (window.AudioContext || window.webkitAudioContext)();
-      const c = ax.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 2.5; bus = ax.createGain(); bus.gain.value = T.vol; bus.connect(c); c.connect(ax.destination);
+      const c = ax.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 2.5; bus = ax.createGain(); bus.gain.value = T.vol; bus.connect(c); c.connect(window.CFTVolume.out(ax, 'speech'));
     }
     if (ax.state === 'suspended') ax.resume();
     return ax;

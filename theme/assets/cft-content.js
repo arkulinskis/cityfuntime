@@ -2685,9 +2685,9 @@ D.SNAG = {
 D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };
 // The sounds of the city (cft-city.js): vol: how loud all of it; beds: how loud what lasts is (traffic, birds, rain) against what happens once; cars: engines heard at once; most: one-off sounds at once; duck / joke / menu:
 // what is left of it while somebody talks, the voice from above tells a joke, a menu is open; bells: hour -> strikes; reach: metres
-D.TUNE.city = { vol: 0.75, beds: 0.42, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };
+D.TUNE.city = { vol: 0.66, beds: 0.42, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };
 // clips (tools/city_sounds.py prints this): loops: seconds of one round, how loud; shots: takes, how loud
-D.CITY_CLIPS = { loops: { far: [28, 0.5], birds: [13, 0.55], rain: [8, 0.6], wind: [12, 0.5], cricket: [8, 0.3], car: [4, 0.6], engine: [2, 0.4], purr: [4, 0.5], sizzle: [18, 0.3], crowd: [15, 0.5], fountain: [20, 0.55], river: [26, 0.5], fire: [19, 0.7], works: [21, 0.45] },
+D.CITY_CLIPS = { loops: { far: [28, 0.5], birds: [13, 0.55], rainfall: [26, 0.42], wind: [12, 0.5], cricket: [8, 0.3], car: [4, 0.6], engine: [2, 0.4], purr: [4, 0.5], sizzle: [18, 0.3], crowd: [15, 0.5], fountain: [20, 0.55], river: [26, 0.5], fire: [19, 0.7], works: [21, 0.45] },
   shots: { thunder: [2, 0.9], siren: [1, 0.5], bikebell: [1, 0.35], shop: [1, 0.4], walk: [1, 0.16], wings: [2, 0.6], coo: [1, 0.35], bell: [1, 0.6], metro: [1, 0.8], boom: [1, 0.9], horn: [3, 0.5], bushorn: [2, 0.55], glass: [2, 0.7], metal: [2, 0.6], bin: [2, 0.55], wood: [3, 0.7], leaf: [2, 0.6], stone: [2, 0.7], soft: [2, 0.5], crash: [2, 0.85], piano: [2, 0.7], dishes: [2, 0.5] } };
 D.TUNE.roofs = {
   chance: 0.22, area: 80, minH: 3.5, maxH: 60,       // the share of big enough flat roofs with something on it; square metres; metres high

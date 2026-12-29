@@ -25,7 +25,7 @@ function attach(G) {
   S.on = () => alive && G.save.settings.sound && G.save.settings.city !== false;
   const loud = () => S.on() && !(window.CFT_TEST && window.CFT_TEST.mute !== false);
   function audio() {
-    if (!ax) { ax = new (window.AudioContext || window.webkitAudioContext)(); const c = ax.createDynamicsCompressor(); c.threshold.value = -20; c.ratio.value = 3; bus = ax.createGain(); bus.gain.value = 0; bus.connect(c); c.connect(ax.destination); }
+    if (!ax) { ax = new (window.AudioContext || window.webkitAudioContext)(); const c = ax.createDynamicsCompressor(); c.threshold.value = -20; c.ratio.value = 3; bus = ax.createGain(); bus.gain.value = 0; bus.connect(c); c.connect(window.CFTVolume.out(ax, 'sfx')); }
     if (ax.state === 'suspended') ax.resume(); return ax;
   }
   function load(id) {   // one file per name, fetched the first time it is needed
@@ -85,7 +85,7 @@ function attach(G) {
     // the air
     hold('far', 'far', (0.35 + 0.65 * day) * (1 - 0.35 * rain) * (0.75 + 0.45 * up)); if (night > 0.45) hold('cricket', 'cricket', (night - 0.45) * 1.5 * (1 - rain) * (spots.tree ? 1 : 0.45) * (1 - up));
     if (spots.tree && day > 0.4) hold('birds', 'birds', day * (1 - rain) * (0.35 + 0.65 * fall(dist(spots.tree), 30)), spots.tree);
-    if (rain > 0.05) hold('rain', 'rain', rain); if (up > 0.02) hold('wind', 'wind', up);
+    if (rain > 0.05) hold('rain', 'rainfall', rain); if (up > 0.02) hold('wind', 'wind', up);
     // places
     if (spots.fountain) hold('fountain', 'fountain', fall(dist(spots.fountain), 26), spots.fountain);
     if (S.gush) hold('gush', 'fountain', fall(dist(S.gush), 40) * 1.3, S.gush, 1.2);

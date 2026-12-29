@@ -746,6 +746,7 @@ html.ui-modal-open { overflow: hidden; }
 .cft-sw button.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #6b4eff; }
 .cft-check { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: .9rem; margin: 8px 0; cursor: pointer; }
 .cft-check input { width: 18px; height: 18px; accent-color: #6b4eff; }
+.cft-vol { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: .9rem; min-height: 40px; } .cft-vol span { flex: 1 1 45%; } .cft-vol input { flex: 1 1 40%; min-width: 90px; min-height: 32px; accent-color: #6b4eff; } .cft-vol output { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 /* combat: health, the foe bar, a red edge when you're hit */
 .cft-bar.hp > i { background: #ff3b30; } .cft-hp b { font: 700 .8rem var(--font-body); min-width: 2.2em; }
 .cft-foe { position: absolute; top: 124px; left: 50%; transform: translateX(-50%); width: min(380px, 70 * var(--vw)); background: #1f1a3d; color: #fff; border: 2.5px solid #1f1a3d; border-radius: 14px; padding: 6px 12px 8px; text-align: center; pointer-events: none; box-shadow: 3px 3px 0 rgba(0,0,0,.3); }

@@ -168,7 +168,7 @@ C.attach = function (G) {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       const t = actx.currentTime, out = actx.createGain();
-      out.connect(actx.destination);
+      out.connect(window.CFTVolume.out(actx, 'sfx'));
       if (kind === 'whoosh' || kind === 'swish') { // filtered noise sweeping up
         const len = kind === 'whoosh' ? 0.7 : 0.35, buf = actx.createBuffer(1, actx.sampleRate * len, actx.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
@@ -191,7 +191,7 @@ C.attach = function (G) {
           const oo = actx.createOscillator(), g = actx.createGain();
           oo.type = 'triangle'; oo.frequency.value = f;
           g.gain.setValueAtTime(0.0001, t + 0.05 + i * 0.03); g.gain.exponentialRampToValueAtTime(0.07, t + 0.08 + i * 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-          oo.connect(g); g.connect(actx.destination); oo.start(t + 0.05 + i * 0.03); oo.stop(t + 1.2);
+          oo.connect(g); g.connect(window.CFTVolume.out(actx, 'sfx')); oo.start(t + 0.05 + i * 0.03); oo.stop(t + 1.2);
         });
       } else if (kind === 'ring') { // a phone ringing twice
         [0, 0.42].forEach(dl => [[1318, 0], [1046, 0.09]].forEach(([f, d2]) => {
@@ -199,7 +199,7 @@ C.attach = function (G) {
             const o = actx.createOscillator(), g = actx.createGain(), s0 = t + dl + d2 + k * 0.18;
             o.type = 'sine'; o.frequency.value = f;
             g.gain.setValueAtTime(0.0001, s0); g.gain.exponentialRampToValueAtTime(0.06, s0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s0 + 0.08);
-            o.connect(g); g.connect(actx.destination); o.start(s0); o.stop(s0 + 0.1);
+            o.connect(g); g.connect(window.CFTVolume.out(actx, 'sfx')); o.start(s0); o.stop(s0 + 0.1);
           }
         }));
       }
@@ -676,6 +676,7 @@ C.attach = function (G) {
   const shoutVq = new VoiceQueue([]), shoutQ = [];
   let shoutBusy = false, shoutT = 0, lastPraise = -1;
   Cn.shoutLog = [];
+  Cn.sample = () => { if (!Cn.playing) shoutVq.playClip(Cn.clip('announcer', C.SHOUT.praise[0], '')); };   // a word to judge the speech slider by
   const shoutOn = () => G.save.settings.announcer !== false;
   Cn.shout = function (title, kind) {
     if (!alive || !shoutOn()) return null;
@@ -731,7 +732,7 @@ VoiceQueue.prototype.playClip = function (clip) {
   if (!clip) return null;
   const a = new Audio();
   a.preload = 'auto';
-  a.src = clip.url;
+  a.src = clip.url; window.CFTVolume.play(a);
   let failed = false, started = false, ended = false;
   a.addEventListener('playing', () => { started = true; });
   a.addEventListener('ended', () => { ended = true; });

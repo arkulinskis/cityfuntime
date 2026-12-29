@@ -45,13 +45,13 @@ function attach(G) {
       o.type = 'triangle'; o.frequency.setValueAtTime(330 + 850 * near * near, t); o.frequency.exponentialRampToValueAtTime((330 + 850 * near * near) * 1.12, t + 0.07);
       f.type = 'lowpass'; f.frequency.value = q.front > 0 ? 5200 : 900 + 1500 * (1 + q.front);   // behind you: dull
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(T.beep * (q.front > 0 ? 1 : 0.7), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-      o.connect(f); f.connect(g); if (pan) { pan.pan.value = Math.max(-1, Math.min(1, q.pan)) * 0.9; g.connect(pan); pan.connect(a.destination); } else g.connect(a.destination);
+      o.connect(f); f.connect(g); if (pan) { pan.pan.value = Math.max(-1, Math.min(1, q.pan)) * 0.9; g.connect(pan); pan.connect(window.CFTVolume.out(a, 'sfx')); } else g.connect(window.CFTVolume.out(a, 'sfx'));
       o.start(t); o.stop(t + 0.16);
     } catch (e) { /* no audio */ }
   }
   function say(key) {
     if (G.jokes && G.jokes.now && key !== 'found') return; sinceSaid = 0; S.log.push(key); if (S.log.length > 60) S.log.shift(); if (!loud()) return;
-    try { if (voice) voice.pause(); voice = new Audio(root() + 'vo/cftnose1/' + key + (turn++ % VO[key]) + '.mp3'); voice.volume = T.vol; const v = voice.play(); if (v && v.catch) v.catch(() => {}); } catch (e) { /* no audio */ }
+    try { if (voice) voice.pause(); voice = new Audio(root() + 'vo/cftnose1/' + key + (turn++ % VO[key]) + '.mp3'); window.CFTVolume.play(voice, T.vol); const v = voice.play(); if (v && v.catch) v.catch(() => {}); } catch (e) { /* no audio */ }
   }
   S.toggle = function (want) {
     const now = want == null ? !on() : !!want; if (now === on() && want != null) return now;

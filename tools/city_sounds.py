@@ -87,12 +87,11 @@ def l_birds():
     return ringing(x, 13)
 
 
-def l_rain():
-    x = band(noise(9), 900, 9000, 1) * 0.35 + band(pink(9), 200, 3000, 1) * 0.25
-    for _ in range(1500):   # drops: each a tiny ringing tick
-        f = R.uniform(1200, 5200)
-        put(x, tone([f], 0.018, R.uniform(180, 420), [1]), R.uniform(0, 8.9), R.uniform(0.2, 1.3) ** 2)
-    return ringing(x, 8)
+def l_rainfall():   # real rain (2026-12-28, the user: "the rain sounds weird": the first one was noise with 1,500 ringing ticks in it)
+    x = src("rain1", 7, 35, lo=170, hi=6500)
+    y = src("rain1", 14, 42, lo=300, hi=5000)   # the same rain a few seconds later, laid under it: more drops, fewer single ones
+    x = even(x / x.std() + 0.6 * y / y.std(), 0.8, 0.5)
+    return ringing(x, 26)
 
 
 def l_wind():
@@ -399,7 +398,7 @@ def hits(name, n, secs, lo=60, hi=None, by=1.0, gap=0.35):
 
 
 # name: how loud in the game
-LOOPS = {"far": .5, "birds": .55, "rain": .6, "wind": .5, "cricket": .3, "car": .6, "engine": .4, "purr": .5, "sizzle": .3, "crowd": .5, "fountain": .55, "river": .5, "fire": .7, "works": .45}
+LOOPS = {"far": .5, "birds": .55, "rainfall": .42, "wind": .5, "cricket": .3, "car": .6, "engine": .4, "purr": .5, "sizzle": .3, "crowd": .5, "fountain": .55, "river": .5, "fire": .7, "works": .45}
 SHOTS = {"thunder": .9, "siren": .5, "bikebell": .35, "shop": .4, "walk": .16, "wings": .6, "coo": .35, "bell": .6, "metro": .8, "boom": .9, "horn": .5, "bushorn": .55, "glass": .7, "metal": .6, "bin": .55, "wood": .7, "leaf": .6,
          "stone": .7, "soft": .5, "crash": .85, "piano": .7, "dishes": .5}
 

@@ -8,6 +8,7 @@ The ones that ask for a credit have it in the game under Settings; the edited me
 |---|---|---|---|
 | `far` | 184809 qubodup first-day-of-urban-spring-in-berlin-2013-04-14.flac | qubodup | CC0 |
 | `birds` | Birds forest.ogg | Barracuda1983 | public domain |
+| `rainfall` | Rain (1).ogg | ezwa | public domain |
 | `thunder` | Tonitrus.ogg, Thunder and rain on a v.ogg | Mysid, ezwa | public domain |
 | `fountain`, `river` | Fountain in toulouse.ogg | aldor | public domain |
 | `fire`, `sizzle` | Dry grass burning in open fireplace.ogg | ezwa | public domain |

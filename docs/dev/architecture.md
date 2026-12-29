@@ -80,6 +80,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 1 | three.min.js | `THREE` | three.js r149 (vendor, never edit) | – |
 | – | cft-trees.js | `CFTTrees` | tree and bush geometry, before cft-world | [cft-trees](modules/cft-trees.md) |
 | 2 | cft-post.js | `CFTPost` | post-processing (exposure, bloom, AO) | [cft-post](modules/cft-post.md) |
+| 1a | cft-volume.js | `CFTVolume` | the volume sliders (music, sfx, speech), kept in this browser only; every sound connects to `CFTVolume.out(ctx, kind)`, never to `ctx.destination` (since 2026-12-28) | |
 | 3 | cft-gfx.js | `CFTGfx` | wall / roof / PBR materials | [cft-gfx](modules/cft-gfx.md) |
 | 3a | cft-air.js | `CFTAir` | dust, fog banks, puffs, headlamp beams | [cft-air](modules/cft-air.md) |
 | 3b | cft-hair.js | `CFTHair` | crazy hair styles | [cft-hair](modules/cft-hair.md) |

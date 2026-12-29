@@ -1751,6 +1751,9 @@ function create(G, root) {
     el.querySelector('[data-close]').onclick = () => phoneOv.close();
     el.querySelector('[data-home]').onclick = () => render(null);
     el.addEventListener('click', onPhoneClick);
+    // the volume sliders: heard at once, and a small sound to judge by when you let go
+    el.addEventListener('input', e => { const k = e.target.dataset.vol; if (k) { window.CFTVolume.set(k, e.target.value / 100); e.target.nextElementSibling.textContent = e.target.value + '%'; } });
+    el.addEventListener('change', e => { const k = e.target.dataset.vol; if (k === 'sfx') G.sfx.coin ? G.sfx.coin() : 0; else if (k === 'speech' && G.cine) G.cine.sample(); });
     el.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
     render(app || null);
   };
@@ -2250,7 +2253,9 @@ function create(G, root) {
     return '<div class="cft-sec"><h4>You</h4><div class="cft-row"><span>Name: <b>' + esc(s.name) + '</b></span><button type="button" class="cft-btn sm" data-act="rename">Change</button></div>' +
       '<div class="cft-row"><span>Skin, hair, style, glasses...</span><button type="button" class="cft-btn sm primary" data-act="look">🪞 Change your look</button></div>' +
       (s.pref ? '<div class="cft-row"><span>Looking for: <b>' + (s.pref === 'bf' ? 'a boyfriend' : 'a girlfriend') + '</b></span><button type="button" class="cft-btn sm" data-act="pref">Switch</button></div>' : '') + '</div>' + loadout() +
-      '<div class="cft-sec"><h4>Game</h4><label class="cft-check"><input type="checkbox" data-set="sound" ' + (st.sound ? 'checked' : '') + '> Sound effects</label>' +
+      '<div class="cft-sec" data-sound><h4>🔊 Sound</h4>' + [['music', '🎵 Music'], ['sfx', '💥 Effects and city sounds'], ['speech', '💬 Speech']].map(q => { const v = Math.round(window.CFTVolume.get(q[0]) * 100); return '<label class="cft-vol"><span>' + q[1] + '</span><input type="range" min="0" max="100" step="5" data-vol="' + q[0] + '" value="' + v + '"><output>' + v + '%</output></label>'; }).join('') +
+      '<p class="muted small">The sliders are kept on this device only, not in your save.</p>' +
+      '<label class="cft-check"><input type="checkbox" data-set="sound" ' + (st.sound ? 'checked' : '') + '> Sound effects</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="street" ' + (st.street !== false ? 'checked' : '') + '> People talk out loud</label>' +
@@ -2258,6 +2263,7 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="jokes" ' + (st.jokes !== false ? 'checked' : '') + '> Jokes from above while you collect things</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="finder" ' + (st.finder ? 'checked' : '') + '> 👃 Nosy-O-Meter: beeps and a voice lead you to hidden stashes (X)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="announcer" ' + (st.announcer !== false ? 'checked' : '') + '> Announcer (cheers out loud when you do something great)</label>' +
+      '</div><div class="cft-sec"><h4>Game</h4>' +
       '<label class="cft-check"><input type="checkbox" data-set="cine" ' + (st.cine !== false ? 'checked' : '') + '> Cinematic mission scenes</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="colour" ' + (st.colour !== false ? 'checked' : '') + '> Colour comes back block by block (off = full colour everywhere)</label>' +

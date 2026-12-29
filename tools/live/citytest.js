@@ -29,6 +29,14 @@ window.__cityOut = []; window.__cityDone = false;
       G.rt.t += 60; for (let i = 0; i < 12 && !C.log.length; i++) W.hitProp(e, 99, { x: 1, z: 0 }); ok(!!C.log.length, 'what you smash sounds like what it is (' + e.k + ': ' + C.log + ')'); }
     fresh(); U.shopPanel({ kind: 'bakery', name: 'Test', id: 'x', pin: { x: p.x, z: p.z } }); ok(heard('shop'), 'a bell over the shop door'); C.tick(0.1, false); ok(C.vol < 1, 'quieter while a menu is open (' + C.vol + ')'); U.closeAll();
     s.settings.city = false; run(0.5); fresh(); C.play('horn', { x: p.x, z: p.z }); ok(!Object.keys(C.want).length && !C.log.length, 'the setting switches all of it off'); delete s.settings.city; run(0.5); ok(vol('far') > 0, 'and on again');
+    // the volume sliders (cft-volume.js): on this device, never in the save
+    const V = window.CFTVolume, kept = localStorage.getItem(V.KEY), ax = new AudioContext(), a = new Audio(); V.set('speech', 1); V.play(a, 0.8); const before = JSON.stringify(s.settings);
+    U.phone('settings'); await sleep(200); const el = k => document.querySelector('[data-vol="' + k + '"]'), slide = (k, v) => { el(k).value = v; el(k).dispatchEvent(new Event('input', { bubbles: true })); };
+    ok(V.KINDS.every(el), 'three volume sliders in the settings'); for (const k of V.KINDS) slide(k, 50); const node = V.out(ax, 'sfx');
+    ok(V.KINDS.every(k => V.get(k) === 0.5) && Math.abs(a.volume - 0.2) < 0.01 && Math.abs(node.gain.value - 0.25) < 0.01 && el('music').nextElementSibling.textContent === '50%', 'they turn down voices and effects at once (' + a.volume.toFixed(2) + ')');
+    if (window.ArkMusic) ok(Math.abs(window.ArkMusic.volume() - 0.1) < 0.01, 'and the music (' + window.ArkMusic.volume().toFixed(2) + ')');
+    slide('speech', 0); ok(a.muted, 'speech at 0 is silent on iPhones too'); ok(JSON.parse(localStorage.getItem(V.KEY)).sfx === 0.5 && JSON.stringify(s.settings) === before, 'kept on this device, not in the save');
+    if (kept) localStorage.setItem(V.KEY, kept); else localStorage.removeItem(V.KEY); for (const k of V.KINDS) V.set(k, 1); ax.close(); U.closeAll();
     const h = W.hitProp, b = W.onBirds; C.destroy(); ok(W.hitProp !== h && W.onBirds !== b, 'the hooks come off at the end');
   } catch (err) { ok(false, 'crashed: ' + err.stack); }
   window.__cityDone = true;
