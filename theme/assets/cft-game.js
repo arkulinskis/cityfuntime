@@ -271,6 +271,7 @@ function mount(root, opts) {
     if (G.moves) m *= G.moves.speedMul();   // goo puddles, a web round your feet
     if (G.wacky) m *= G.wacky.speedMul();   // house-sized legs
     if (G.story) m *= G.story.speedMul();   // still running from the snail
+    if (G.super) m *= G.super.speedMul();   // an open odd can
     return m;
   }
   G.speedMul = speedMul;
@@ -1704,7 +1705,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     return 'coin';
   }
   // the magnet (2026-12-25): the strongest one you wear, in metres (0 = none)
-  G.magnet = () => { let m = 0; for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.magnet > m) m = it.magnet; } return m; };
+  G.magnet = () => { let m = G.super ? G.super.magnet() : 0; for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.magnet > m) m = it.magnet; } return m; };
   let pickTimer = 0;
   function managePickups(dt) {
     const p = P();
@@ -2797,6 +2798,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
     if (don) return don;
+    const spi = G.surprise && G.surprise.interaction(p); if (spi) return spi;   // a ringing phone box, a hand in a manhole (cft-surprise.js)
     const sti = G.story && G.story.interaction(p);   // a beige sheet, a sunset lamp, a friend with a trumpet (cft-story.js)
     if (sti) return sti;
     // street folk, sweethearts, a flash mob (cft-fun.js)
@@ -3219,6 +3221,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.life) G.life.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.story) G.story.tick(dt, paused || rt.busy);
+    if (G.super) G.super.tick(dt, paused || rt.busy);
+    if (G.surprise) G.surprise.tick(dt, paused || rt.busy);
     if (G.tale) G.tale.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
     if (G.babies) G.babies.tick(dt, paused || rt.busy);
@@ -3372,6 +3376,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
+    if (window.CFTSuper && D.SUPER && G.fun) G.super = window.CFTSuper.attach(G, { bump, spawnPickup });   // super powers from odd cans (cft-super.js, 2026-12-29)
+    if (window.CFTRogues && D.SUPER && G.story) window.CFTRogues.attach(G, { bump, spawnPickup });   // three more villains + the odd machines: adds to G.story (cft-rogues.js, 2026-12-29)
+    if (window.CFTSurprise && D.SURPRISE && G.fun) G.surprise = window.CFTSurprise.attach(G, { bump, spawnPickup });   // small things that just happen (cft-surprise.js, 2026-12-29)
     if (window.CFTTale && D.TALE && G.story) G.tale = window.CFTTale.attach(G, { bump, setBusy: v => { rt.busy = !!v; } });   // The Runaway Book: storybook people, their missions and the last page (cft-tale.js, 2026-12-28)
     if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
@@ -3453,7 +3460,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }

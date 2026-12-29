@@ -38,7 +38,7 @@ function attach(G, api) {
   const roof = (x, z) => { const r = W.roofAt(x, z); return r == null ? W.standAt(x, z) : r; };
   const xz = a => G.xz({ lat: a[0], lon: a[1] });
   const ll = (x, z) => { const a = G.ll(x, z); return [Math.round(a.lat * 1e6) / 1e6, Math.round(a.lon * 1e6) / 1e6]; };
-  const S = { figs: {}, npcs: [] };
+  const S = { figs: {}, npcs: [], props: {}, megas: {} };   // props / megas: what the other three villains look like (cft-rogues.js)
   let alive = true, slowT = 0, laterList = [];
   const later = (s, fn) => laterList.push([s, fn]);   // seconds of play, not of clock: it waits while a menu is open
 
@@ -69,6 +69,7 @@ function attach(G, api) {
   const GLOW = new THREE.MeshBasicMaterial({ color: 0xffa060, fog: false }), HALO = new THREE.MeshBasicMaterial({ color: 0xff8a5c, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const BALL = keep(new THREE.SphereGeometry(0.5, 16, 12));
   function propModel(side) {
+    if (S.props[side]) return S.props[side]();
     const g = new THREE.Group();
     if (side === 'fine') {   // something with a beige sheet over it: whatever it was, it's Fine now
       g.add(shape('sheet', m => {
@@ -114,6 +115,7 @@ function attach(G, api) {
     g.userData = { kind: 'monster', office: true, h: 1.75, legs, phase: 0, hurt: 0 };
     return g;
   };
+  S.mega = kind => (S.megas[kind] || S.office)();   // the walking things of cft-camp's megas with def.make
   S.animOffice = function (g, dt, sp) {
     const u = g.userData; u.phase += dt * (1.6 + sp * 1.4); u.hurt = Math.max(0, u.hurt - dt);
     const k = sp > 0.05 ? 0.55 : 0.08;
@@ -162,6 +164,7 @@ function attach(G, api) {
     if (c.body) return wash(body(c.body, c.look), c.wash);
     if (c.model === 'snail' && G.chaos) { const o = G.chaos.model('snail'); o.scale.multiplyScalar(2.1); return o; }
     if (c.model === 'goose') return W.monster('goose');
+    if (c.model && S.props[c.model]) return S.props[c.model]();
     return null;
   };
   // a figure for a scene that happens right here: stands in front of you, leaves a little after
@@ -197,7 +200,7 @@ function attach(G, api) {
     return from.map(x => 'Day ' + x.day + '. You said: "' + x.t + '."');
   }
   const play = (who, raw, place) => { const l = lines(raw); if (!l.length) return Promise.resolve(); return G.cine ? G.cine.play({ who, raw: l, ctx: { place }, kind: 'scene' }) : U.dialog({ who, lines: l.map(x => text(x, { place })) }); };
-  const VIL = { fine: 'fine', star: 'star', evergreen: 'club', adjuster: 'fine' };
+  const VIL = { fine: 'fine', star: 'star', evergreen: 'club', adjuster: 'fine', careful: 'care', gwen: 'green', glenn: 'green', buddy: 'buzz' };
   let hereT = 0;
   S.choice = async function (id, step, place) {   // cft-game triggerStep (busy is already on)
     const s = st(), who = step.who, here = step.at === 'here';
@@ -237,6 +240,7 @@ function attach(G, api) {
     else if (key === 'fine_end') finish('fine', v);
     else if (key === 'hero_end') finish('star', v);
     else if (key === 'snail_end') finish('club', v);
+    else for (const side of ['care', 'green', 'buzz']) if (T.END[side] === key) finish(side, v);
   }
   function finish(side, v) {   // a line is over: its streets come back, and the city keeps the ending
     const s = st();
@@ -314,9 +318,9 @@ function attach(G, api) {
     if (q) {
       q.fall = 0.01; q.fx = f ? f.x : 0; q.fz = f ? f.z : 1;
       const y = q.obj.position.y;
-      W.burst(q.x, y + 1.6, q.z, b.side === 'fine' ? '🧻' : b.side === 'club' ? '✨' : '📦', 8, { spread: 3, up: 4 });
+      W.burst(q.x, y + 1.6, q.z, d.puff || (b.side === 'fine' ? '🧻' : b.side === 'club' ? '✨' : '📦'), 8, { spread: 3, up: 4 });
       W.burst(q.x, y + 1.2, q.z, '🎨', 5, { spread: 2.5, up: 4 });
-      W.pop(q.x, y + 3, q.z, b.side === 'fine' ? 'RRRIP!' : b.side === 'club' ? 'POP!' : 'FLOP!', d.col, 1.2);
+      W.pop(q.x, y + 3, q.z, d.word || (b.side === 'fine' ? 'RRRIP!' : b.side === 'club' ? 'POP!' : 'FLOP!'), d.col, 1.2);
       W.colorWave(q.x, q.z, { max: 90, life: 1.6 });
     }
     shake(0.2); G.sfx.bonk(); G.sfx.pick();
@@ -361,7 +365,7 @@ function attach(G, api) {
         const q = L.props[i];
         if (!q.fall) continue;
         q.fall += dt; const e = Math.min(1, q.fall * 2.2);
-        if (b.side === 'fine') { q.obj.scale.set(1 + e * 0.4, Math.max(0.03, 1 - e), 1 + e * 0.4); } else { q.obj.rotation.x = e * e * 1.5; }
+        if (b.side === 'fine') { q.obj.scale.set(1 + e * 0.4, Math.max(0.03, 1 - e), 1 + e * 0.4); } else if (b.side === 'green') { q.obj.scale.set(Math.max(0.05, 1 - e), 1 + Math.sin(e * 3.14) * 3, 1); }   // a lawn rolls itself up else { q.obj.rotation.x = e * e * 1.5; }
         if (q.fall > 1.1) { W.removeObj(q.obj); L.props.splice(i, 1); }
       }
       npcTick(L, b, dt);
@@ -399,9 +403,15 @@ function attach(G, api) {
     if (s.end.fine === 'street') { G.addHappy(8); parts.push('🎺 Mo played you awake'); }
     if (s.end.star === 'swap') G.addHappy(-3);
     if (s.end.star === 'home') { G.addHappy(3); parts.push('🍽️ one clean dish'); }
+    if (s.end.green === 'pot') { G.addHappy(5); parts.push('🪴 your own side of the street'); }
+    if (s.end.buzz === 'one') { G.addHappy(6); parts.push('📞 somebody rang, just to say hey'); }
+    const gift = (e, t) => { const c = 20 + 8 * lv; save().money += c; parts.push(e + ' ' + t + ' +' + G.fmt$(c)); };
+    if (s.end.green === 'door') gift('🥧', 'on your doorstep');
+    if (s.end.buzz === 'steps') gift('🪜', 'from the brothers');
+    if (s.end.care === 'tuesday' && save().day % 7 === 2) { const c = 90 + 30 * lv; save().money += c; parts.push('🦺 You counted the cones +' + G.fmt$(c)); }
     if (s.quiet || G.dreaming() || calm() && !S.force) return;
     if (s.end.star === 'let') help(parts);
-    const sides = ['fine', 'star', 'club'].filter(awake);
+    const sides = Object.keys(T.SIDES).filter(awake);
     if (!sides.length) return;
     const side = sides.filter(x => x !== s.last)[0] && Math.random() < 0.8 ? pick(sides.filter(x => x !== s.last)) : pick(sides);
     s.last = side; s.moves = (s.moves || 0) + 1;
@@ -445,7 +455,7 @@ function attach(G, api) {
     later(3.5, () => ticker(pick(T.CHEER), 'The announcer', '📣'));
   };
   S.onSecret = function () {   // letters tucked into the gaps between houses
-    const sides = ['fine', 'star', 'club'].filter(k => awake(k)); if (!sides.length || Math.random() > 0.5) return;
+    const sides = Object.keys(T.SIDES).filter(k => awake(k)); if (!sides.length || Math.random() > 0.5) return;
     const s = st(), all = [].concat(...sides.map(k => T.SIDES[k].note.map(n => T.SIDES[k].e + ' ' + n))).filter(n => !s.letters.includes(n));
     if (!all.length) return;
     const n = pick(all); s.letters.push(n);
@@ -581,7 +591,7 @@ function attach(G, api) {
     return best;
   }
   function tailTo(r, sp, dt) { W.agentAdvance(r.a, sp * dt, false); const q = W.agentPoint(r.a); r.x = q.x; r.z = q.z; r.obj.position.set(q.x, q.y, q.z); r.obj.rotation.y = Math.atan2(-q.ux, -q.uz); W.animate(r.obj, sp, dt); }
-  const starNear = (r, a, b) => { const q = W.randomWalkSpot(P().x, P().z, a, b) || front(6); if (!r.obj) { r.obj = S.castObj('star'); W.scene.add(r.obj); } r.x = q.x; r.z = q.z; r.obj.position.set(q.x, W.standAt(q.x, q.z), q.z); };
+  const starNear = (r, a, b, who) => { const q = W.randomWalkSpot(P().x, P().z, a, b) || front(6); if (!r.obj) { r.obj = S.castObj(who || 'star'); W.scene.add(r.obj); } r.x = q.x; r.z = q.z; r.obj.position.set(q.x, W.standAt(q.x, q.z), q.z); };
   const mega = () => G.camp && G.camp.megas.find(m => m.def.id === T.OFFICE.id);
   const ACTS = {
     // give a street its colours back
@@ -645,13 +655,13 @@ function attach(G, api) {
       step(id, step, ms, dt) {
         const r = R(id), h = save().clock, open = h >= step.when[0] || h < step.when[1], p = P();
         if (!open) { if (r.obj) { W.removeObj(r.obj); r.obj = null; } if (!r.note) { r.note = 1; U.toast('They only come out after dark (' + step.when[0] + ':00). The city has plenty to do until then.'); } return; }
-        if (!r.obj || dist(r, p) > 90) { starNear(r, 22, 34); r.a = W.agentOn(r.x, r.z, false); r.warn = 0; if (!r.a) { W.removeObj(r.obj); r.obj = null; return; } if (!r.hi) { r.hi = 1; U.toast('🌙 There. Stay between 7 and 45 metres behind them.'); } }
+        if (!r.obj || dist(r, p) > 90) { starNear(r, 22, 34, step.who); r.a = W.agentOn(r.x, r.z, false); r.warn = 0; if (!r.a) { W.removeObj(r.obj); r.obj = null; return; } if (!r.hi) { r.hi = 1; U.toast('🌙 There. Stay between 7 and 45 metres behind them.'); } }
         const d = dist(r, p);
-        if (d < 7) { W.animate(r.obj, 0, dt); r.obj.rotation.y = Math.atan2(r.x - p.x, r.z - p.z); if (!(r.warn > G.rt.t)) { r.warn = G.rt.t + 6; W.say(r.obj, pick(['Hello? Is it a fan?', 'Who\'s there? Is it my SHOW?', '...Somebody?']), 2.5); U.toast('Too close! You study a bin with great interest.'); } return; }
+        if (d < 7) { W.animate(r.obj, 0, dt); r.obj.rotation.y = Math.atan2(r.x - p.x, r.z - p.z); if (!(r.warn > G.rt.t)) { r.warn = G.rt.t + 6; W.say(r.obj, pick(step.who === 'gwen' ? ['Oh! Neighbour! I was just... looking at a bin.', 'Is that a nicer coat than mine?', 'I\'m not looking at anything. Where?'] : ['Hello? Is it a fan?', 'Who\'s there? Is it my SHOW?', '...Somebody?']), 2.5); U.toast('Too close! You study a bin with great interest.'); } return; }
         tailTo(r, 1.7, dt); if (d < 45) ms.k += 1.7 * dt;
-        if (ms.k >= step.n) { S.figs.star = { who: 'star', obj: r.obj, x: r.x, z: r.z, t: 0 }; r.obj = null; return true; }
+        if (ms.k >= step.n) { const w = step.who || 'star'; S.figs[w] = { who: w, obj: r.obj, x: r.x, z: r.z, t: 0 }; r.obj = null; return true; }
       },
-      goal(id) { const r = R(id); return r.obj && { x: r.x, z: r.z, label: 'The Main Character', e: '🌟' }; },
+      goal(id, step) { const r = R(id), c = D.CAST[step.who || 'star']; return r.obj && { x: r.x, z: r.z, label: c.n, e: c.e }; },
       left: (id, step, ms) => Math.max(0, Math.round(step.n - (ms.k || 0))),
       end(id) { if (R(id).obj) W.removeObj(R(id).obj); },
     },
@@ -753,15 +763,17 @@ function attach(G, api) {
     },
   };
   S.ACTS = ACTS; S.run = run;
-  S.begin = function (id, step, ms) { endAct(id); ACTS[step.act].begin(id, step, ms); };
+  S.begin = function (id, step, ms) { endAct(id); going[id] = step.act; ACTS[step.act].begin(id, step, ms); };
   S.step = function (id, step, ms, dt) {
     if (G.rt.busy || U.isOpen() || G.dreaming()) return;
+    going[id] = step.act;
     if (ms.k === undefined && ms.p === undefined) ACTS[step.act].begin(id, step, ms);
     if (ACTS[step.act].step(id, step, ms, dt)) { endAct(id); G.completeStep(id); }
   };
   S.goal = (id, step, ms) => ACTS[step.act].goal(id, step, ms) || null;
   S.left = (id, step, ms) => ACTS[step.act].left(id, step, ms);
-  function endAct(id) { if (run[id]) { for (const k in ACTS) if (ACTS[k].end) ACTS[k].end(id); delete run[id]; } if (S.snailAct && S.snailAct.id === id) S.snailAct = null; }
+  const going = {};   // which act each mission is in: only that one tidies up
+  function endAct(id) { if (run[id]) { const a = ACTS[going[id]]; if (a && a.end) a.end(id); delete run[id]; } delete going[id]; if (S.snailAct && S.snailAct.id === id) S.snailAct = null; }
   S.endAct = endAct;
   function acting(fn) { for (const id of G.activeMissions()) { const q = G.curStep(id); if (q && q.do === 'story') { const v = fn(id, q, save().m[id]); if (v) return v; } } return null; }
 
@@ -794,7 +806,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ what the endings (and the villains) do to the numbers
   const loud = () => { const e = ended('fine'); return e === 'smash' ? 1.3 : e === 'keep' ? [0.35, 1, 1.6][st().knob + 1] : 1; };
   S.figMul = function (night) { const p = P(), b = st().blocks[W.blockOf(p.x, p.z).key]; return loud() * (b && b.side === 'fine' ? (night ? 1.4 : 0.35) : 1); };   // calm days, loud cupboards
-  S.xpMul = () => (loud() > 1.1 ? 1.15 : 1) * (ended('star') === 'swap' ? 1.2 : 1);
+  S.xpMul = () => (loud() > 1.1 ? 1.15 : 1) * (ended('star') === 'swap' ? 1.2 : 1) * (ended('green') === 'goat' ? 1.1 : 1) * (ended('buzz') === 'birds' ? 1.1 : 1);
   S.speedMul = () => (ended('club') === 'run' && !save().equip.ride ? 1.06 : 1);
   S.dmgMul = () => (ended('star') === 'home' ? 1.12 : 1);
 
@@ -811,7 +823,7 @@ function attach(G, api) {
     };
     const bl = Object.keys(s.blocks).map(k => { const b = s.blocks[k], d = T.SIDES[b.side], q = xz(b.x); return '<div class="cft-li"><span>' + d.e + '</span><div><b>Near ' + esc(b.street) + '</b><small>' + left(b) + ' more ' + d.prop + (left(b) === 1 ? '' : 's') + ' to pull down · ' + Math.round(dist(q, p)) + ' m</small></div>' + btn('mark:' + k, '🎯') + '</div>'; }).join('');
     const back = s.helped.filter(id => save().m[id] && save().m[id].by === 'star');
-    return ['fine', 'star', 'club'].map(card).join('') +
+    return ['fine', 'star', 'club'].concat(['care', 'green', 'buzz'].filter(k => ended(k) || T.LINES[k].some(id => save().m[id]))).map(card).join('') +
       '<div class="cft-sec"><h4>Taken streets</h4>' + (bl || '<p class="muted small">None. Every street is its own colour.</p>') + (s.today ? '<p class="muted small">Latest: ' + esc(s.today) + '</p>' : '') + '</div>' +
       (s.best && !ended('star') ? '<div class="cft-sec"><h4>Best stunt</h4><p class="muted small">🌟 Them: ' + s.best.toLocaleString() + ' · You: ' + ((save().stunt && save().stunt.best.pts) || 0).toLocaleString() + '</p></div>' : '') +
       (back.length ? '<div class="cft-sec"><h4>Finished without you</h4>' + back.slice(-8).map(id => '<div class="cft-li"><span>🌟</span><div><b>' + esc(G.getM(id).title) + '</b><small>The page is blank.</small></div>' + btn('redo:' + id, 'Do it myself') + '</div>').join('') + '</div>' : '') +
@@ -842,6 +854,7 @@ function attach(G, api) {
   S.tick = function (dt, paused) {
     if (!alive) return;
     if (G.dreaming()) { blocksTick(dt, false); snailGone(); return; }
+    if (!paused && ended('care') === 'aid' && F.hp() > 0 && F.hp() < F.maxHp() * 0.4) { F.heal(dt * F.maxHp() * 0.03); if (!(S.aidT > G.rt.t)) { S.aidT = G.rt.t + 45; U.toast('🩹 Somebody in one helmet sticks a dinosaur plaster on you.'); } }
     if (!paused) for (let i = laterList.length - 1; i >= 0; i--) { const q = laterList[i]; q[0] -= dt; if (q[0] <= 0) { laterList.splice(i, 1); q[1](); } }
     slowT -= dt; const slow = slowT <= 0; if (slow) slowT = 0.5;
     blocksTick(paused ? 0 : dt, slow);
@@ -855,6 +868,7 @@ function attach(G, api) {
   };
   S.sample = function () { const g = new THREE.Group(); g.add(propModel('fine'), propModel('club'), kioskModel(), S.office()); return g; };
   S.destroy = function () { alive = false; for (const k in live) clearLive(k); for (const id in run) endAct(id); for (const w in S.figs) dropFig(w); snailGone(); if (snail.shade) W.scene.remove(snail.shade); if (snail.chip) snail.chip.remove(); if (snail.edge) snail.edge.remove(); if (deco) W.removeObj(deco); G.actorOf = actorOf0; W.skyTint.k = 0; };
+  S.kit = { shape, wash, body, front, figure, dropFig, near, R, later, tailTo, roof, isPerson, word, ticker, shake, xz, ll, clearLive };   // cft-rogues.js
   S.test = { live, tints, finish, spots, lines, placeSnail, propModel, kioskModel, awake, help, later: () => { const l = laterList; laterList = []; l.forEach(q => q[1]()); } };
   return S;
 }

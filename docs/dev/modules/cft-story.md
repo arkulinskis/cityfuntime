@@ -1,5 +1,9 @@
 # cft-story.js — `G.story`: the three villains (takeovers, the snail, scenes with decisions, endings)
 
+**Six villains since 2026-12-29.** `cft-rogues-data.js` adds three sides (`care`, `green`, `buzz`), their chapters 16-18, `ST.BOSS` and `ST.ACTLINES`;
+`cft-rogues.js` adds `S.props[side]` (what stands in a taken street), `S.megas[kind]` (last bosses, `def.make`) and their `S.ACTS`. A new villain =
+a side in the data, a prop, a boss, and acts. Only the act a mission is in tidies up after itself (`endAct`).
+
 ## At a glance
 
 | | |

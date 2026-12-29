@@ -72,6 +72,16 @@ VOICES = {
     "evergreen": ("bf_alice*0.5+af_bella*0.5", 1.04, 1.0),  # the Club, radiant
     "snail": ("bm_fable*0.6+am_santa*0.4", 0.8, 1.0),       # in no hurry at all
     "goose": ("bm_lewis", 1.25, 1.0),
+    "careful": ("bf_emma*0.4+af_kore*0.6", 1.06, 1.0),        # Warden Careful: brisk, warm, worried about your knees
+    "gwen": ("af_nova*0.4+bf_isabella*0.6", 1.04, 1.0),       # Gwen Greener: sells you your own street
+    "glenn": ("am_echo*0.5+bm_fable*0.5", 0.95, 1.0),         # Glenn, across the street from her
+    "buddy": ("am_puck*0.6+am_liam*0.4", 1.2, 1.05),          # Buddy Buzz: never finishes a thought, has another one
+    "machine": ("am_onyx*0.5+af_nicole*0.5", 0.84, 0.96),     # the Odd Machine: old, polite, hums
+    "sockbaron": ("bm_fable*0.7+am_fenrir*0.3", 1.06, 1.0),
+    "parking": ("bf_alice*0.7+af_river*0.3", 0.96, 1.0),
+    "moonman": ("am_santa*0.4+am_michael*0.6", 1.1, 1.0),
+    "decaf": ("am_onyx*0.6+bm_lewis*0.4", 0.8, 1.0),
+    "mime": ("af_nicole", 0.92, 1.0),
 }
 DEFAULT = ("af_heart", 1.0, 1.0)
 

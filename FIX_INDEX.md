@@ -29,6 +29,10 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Opening nightmare, waking up, missions map, elements, MEGAs, storms, fire | `cft-camp.js` | `startIntro` `introTick` `endIntro` `wakeTalk` `K.allow` `K.power` | --camp |
 | The five needs and the healing story | `cft-life.js` | `G.life`, `D.LIFE` | --life |
 | The three villains | `cft-story.js` | `G.story`; words in cft-story-data.js | --story |
+| Three more villains (Careful, Greener, Buzz) and the odd machines | `cft-rogues.js` | adds to `G.story`: `S.props`, `S.megas`, `S.ACTS`; words in cft-rogues-data.js | --rogues |
+| Words of the new villains, machines, powers, surprises | `cft-rogues-data.js` | data only | --rogues |
+| Super powers (cans, Z / J) | `cft-super.js` | `CFTSuper` (`G.super`); numbers `D.SUPER` | --rogues |
+| Small surprises near you | `cft-surprise.js` | `CFTSurprise` (`G.surprise`); one block per id in `EV`; `D.SURPRISE` | --rogues |
 | Villain words and chapters | `cft-story-data.js` | data only | --story |
 | All data: texts, prices, missions, numbers | `cft-content.js` | `D.TUNE` `D.ITEMS` `D.MONSTERS` `D.CAMPAIGN` `D.LIFE` | content_check |
 | Voiced scenes, Max's talk, camera in talks | `cft-cine.js` | `play` `key`; clips in cft-vo.js | --cine |
@@ -225,6 +229,9 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | House gun, knocked-down buildings, telekinesis | "chunks fall through", "building never comes back", "web still sticks", "throw too weak" | cft-house `fireHouse` `tkGrab` `tkThrow`, cft-wreck `start` `tickChunk` `X.standUp`; cft-world `W.smashBuilding` `hideVerts` `reHeight` `W.standingNear` | `D.TUNE.house` | --house |
 | How buildings go down (jelly, domino, popcorn, balloon, stage set, jack-in-the-box), cracks, chains, umbrellas | "cracks too fast", "tower falls the wrong way", "pieces in my way", "boxes fill the street" (`small`, `lie`) | cft-wreck `X.styleOf` `act` `burst` `topple` `tickChunk` `kickCheck` `X.crack` (look: `crackTex`, `crackSize`) `X.bonk` `chainEnd` `residents` `makeWrong` | `D.TUNE.wreck`, `D.WRECK` | --wreck |
 | Villains: taken streets, props, colours | "too beige", "can't find the last sheet", "too many takeovers" | cft-story `takeOver` `S.pull` `blocksTick` `S.newDay`, cft-world `setBlockTint` `cgPatch` | `D.STORY.SIDES` (tint), `NEED`, `MAX_BLOCKS` | --story |
+| Super powers | "too short", "too weak", "comes back too slowly" | `D.SUPER` (SECS, CD by rank; LIST = words), cft-super `DO.<id>` (what each rank does); 🐞 "Super powers" | `D.SUPER` | --rogues |
+| Small surprises (piano, cheese, cloud, phone box, ducks...) | "too often", "too rare", "didn't see it" | cft-surprise `EV.<id>`, `quiet()` (when nothing may happen); big street events: `D.LIFE.WILD.events` / `chaosEvents`, cft-fun `eventBag`; 🐞 "Surprises" | `D.SURPRISE` (every, first) | --rogues |
+| New villain missions (cone, hedge, pole, boxes, don't look, don't press E) | "too hard", "stuck" | cft-rogues `ACTS.<act>` / `WAYS.<way>` (how you find a machine); 🐞 "New villains" plays the next one | `n:` of the step in cft-rogues-data | --rogues |
 | The snail | "bites too much", "too fast", "warning too late" | cft-story `snailTick` `placeSnail`, cft-fun `F.bite`; CSS `.cft-snailchip` | `D.STORY.SNAIL` | --story |
 | Villain missions, choices, endings | "wrong reply", "choice did nothing", "act got stuck" | cft-story `S.choice` `effect` `finish` `ACTS`; text in cft-story-data | `D.STORY.ENDS` | --story, --cine |
 | Building: materials, pieces, gadgets, rooftop base, storm siren | "ghost in the wrong spot", "zapper too strong", "base gone", "raid too hard" | cft-build `target` `B.place` `gadgetTick` `B.lure` `chew` `plantFlag` `loadBase` `startRaid` `wave`; CSS `.cft-build` | `D.TUNE.build`, `D.BUILD.PIECES` | --build |

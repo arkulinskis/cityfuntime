@@ -475,6 +475,7 @@ function create(G, root) {
           <button type="button" class="cft-hb far cft-mouseonly" data-farhb title="Hold the right button and left click. Scroll to change it" aria-label="What you fire while aiming"><span data-faricon>💧</span>${MOUSE('rl')}<em data-farammo></em></button>
           <button type="button" class="cft-hb smart" data-smartbtn title="Web: hold it at a wall, let go to fly on (R)" aria-label="Web"><span data-smart>🕸️</span><kbd>R</kbd><em data-smartn></em></button>
           <button type="button" class="cft-hb smart cft-mouseonly" data-foamhb title="Fire extinguisher: hold it at a fire (Q)" aria-label="Fire extinguisher"><span data-foamicon>🧯</span><kbd>Q</kbd><em data-foamn></em></button>
+          <button type="button" class="cft-hb super" data-superhb title="Super power: open an odd can (Z). J = the next one" aria-label="Super power" hidden><span data-supericon>🥫</span><kbd>Z</kbd><em data-supern></em></button>
           <button type="button" class="cft-hb photo" data-photo title="Take a photo (P): snaps a creature for the Dex when one is close, otherwise a photo for your Album" aria-label="Take a photo"><span>📸</span><kbd>P</kbd></button>
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (T)" aria-label="Heal"><span>🍵</span><kbd>T</kbd></button>
         </div>
@@ -987,7 +988,7 @@ function create(G, root) {
     ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
     ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
-    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'rent Rex, the sniffer dog: he runs to a hidden package'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
+    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'rent Rex, the sniffer dog: he runs to a hidden package'], ['B', 'toot (yes, really)'], ['Z', 'super power: open an odd can'], ['J', 'the next can'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
   ];
   const HELP_TOUCH = [
     ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
@@ -1634,6 +1635,8 @@ function create(G, root) {
     else if (e.code === 'KeyH') U.help();
     else if (e.code === 'KeyI') U.wardrobe();
     else if (e.code === 'KeyX') { if (!e.repeat && G.finder) G.finder.toggle(); }   // Rex, the sniffer dog (cft-finder.js)
+    else if (e.code === 'KeyZ') { if (!e.repeat && G.super) G.super.use(); }   // an odd can (cft-super.js)
+    else if (e.code === 'KeyJ') { if (!e.repeat && G.super) G.super.next(); }
     else if (e.code === 'KeyB') { if (!e.repeat && G.chaos) G.chaos.fart(); }
   }
   document.addEventListener('keydown', onKey);
@@ -1662,6 +1665,7 @@ function create(G, root) {
   foamB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) handDown('foam'); });
   $('[data-farhb]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) { mainB.addEventListener(ev, () => { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); }); for (const b of [smartB, foamB]) b.addEventListener(ev, () => { if (G.aim) G.aim.smart(false); }); }
+  $('[data-superhb]').addEventListener('click', () => { if (free() && G.super) G.super.use(); });
   $('[data-pickopen]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());
   $('.cft-lvl').addEventListener('click', () => U.phone('hero'));
@@ -1715,7 +1719,7 @@ function create(G, root) {
     chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'Your best mayhem so far, and your aura'],
     turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'Take over the city block by block, tag by tag'],
     homes: [(s, c, L) => s.apt.tier > 0 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
-    story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Three villains want your city. Choose a side, or none'],
+    story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Somebody wants your city. Choose a side, or none'],
   };
   let appT = 0;
   function appReady(id) { const s = save(), w = APP_WHEN[id], L = G.level(); if (!w || L >= 10) return true; try { return !!w[0](s, k => s.counters[k] || 0, L); } catch (e) { console.error('[cft] app ' + id, e); return true; } }
@@ -2202,6 +2206,7 @@ function create(G, root) {
     const ups = v.bag.filter(it => v.upgrade(it)).length;
     h += '<div class="cft-sec"><h4>🛡️ Gear · ❤️ ' + (G.fun ? Math.ceil(G.fun.hp()) + '/' + G.fun.maxHp() : '') + ' health · armour ' + v.armor + '</h4><div class="cft-li"><span>👕</span><div><b>' + v.worn.filter(w => w.it).length + ' loot pieces worn · ' + v.bag.length + ' spare</b>' +
       '<small>' + (ups ? '▲ ' + ups + ' possible upgrade' + (ups > 1 ? 's' : '') + '. ' : '') + 'Swap gear and charms in the Wardrobe: your character with a slot for each thing.</small></div><button type="button" class="cft-btn sm primary" data-act="wardrobe" data-id="">Open</button></div></div>';
+    if (G.super) h += G.super.view(esc);
     h += '<div class="cft-sec"><h4>🌳 Talents · ' + v.points + ' point' + (v.points === 1 ? '' : 's') + ' to spend</h4><p class="muted small">A point every level. Each branch starts with new moves; three points in it open the next tier, and the fifth tier is its big one.</p>';
     for (const br of v.branches) {
       h += '<div class="cft-branch"><b class="cft-branch-h">' + br.b.e + ' ' + br.b.n + ' <small>' + br.spent + ' · ' + esc(br.b.blurb) + '</small></b>' + br.talents.map(x =>
@@ -2295,6 +2300,7 @@ function create(G, root) {
     if (!b) return;
     const s = save(), id = b.dataset.id, act = b.dataset.act;
     switch (act) {
+      case 'super': G.super.act(b.dataset.v); U.refreshPhone(); break;
       case 'story': if (G.story.act(b.dataset.v)) phoneOv.close(); else U.refreshPhone(); break;
       case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;
       case 'track': G.track(id); U.refreshPhone(); break;

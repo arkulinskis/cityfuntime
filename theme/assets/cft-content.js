@@ -2965,8 +2965,8 @@ D.LIFE = {
     's-nosy': 2, 's-firefighter': 5, 's-scrap': 2, 's-demolition': 4, 's-siren': 4, 's-kim-5k': 2, 's-kim-iron': 2, 's-prof-quiz': 2, 's-prof-overdue': 2, 's-cop-purse': 3, 's-grandpa': 2, 's-rosa-gossip': 2, 's-names': 2, 'c3-kai': 3 },
   CAP: [1, 2, 2, 3, 3, 3, 1],      // missions on the map at once: before the first one is done, then in stage 1, 2, 3 ...
   // when each crazy thing turns up: [stage, how loud it must be in that stage, how loud in later stages]. keep = once met it stays.
-  WILD: { chatter: [1, 0, 0, 'keep'], critters: [1, 0.06, 0, 'keep'], toys: [1, 0.2, 0, 'keep'], night: [1, 0.3, 0.05], events: [2, 0.05, 0.12], sky: [2, 0.05, 0, 'keep'], fire: [2, 0.45, 0.4], mega: [2, 0.62, 0.62],
-    day: [2, 0.55, 0.6], outposts: [3, 0, 0], brainrot: [3, 0.05, 0, 'keep'], shooters: [3, 0.3, 0.3], rares: [3, 0.5, 0.5], storms: [4, 0.35, 0.5], chaosEvents: [4, 0.2, 0.35] },
+  WILD: { chatter: [1, 0, 0, 'keep'], critters: [1, 0.06, 0, 'keep'], toys: [1, 0.2, 0, 'keep'], night: [1, 0.3, 0.05], events: [1, 0.3, 0, 'keep'], sky: [2, 0.05, 0, 'keep'], fire: [2, 0.45, 0.4], mega: [2, 0.62, 0.62],
+    day: [2, 0.55, 0.6], outposts: [3, 0, 0], brainrot: [3, 0.05, 0, 'keep'], shooters: [3, 0.3, 0.3], rares: [3, 0.5, 0.5], storms: [4, 0.35, 0.5], chaosEvents: [2, 0.15, 0, 'keep'] },   // 'keep' since 2026-12-29: "there are a lot of random things i remember ... now I don't see them as much" (they waited for stage 4 and a loud day)
   // waking up at home: how the night was
   WAKE: { calm: ['You slept right through. You can\'t remember the last time that happened.', 'Birds. Just birds.', 'You wake up before the alarm, and nothing is wrong.'],
     loud: ['You slept with your shoes on, just in case.', 'Three hours, maybe four. You counted the car alarms.', 'You dreamed it was quiet. Then you woke up.'],

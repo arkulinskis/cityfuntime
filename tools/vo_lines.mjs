@@ -14,7 +14,7 @@ const TALES = process.argv.includes('--tales');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word

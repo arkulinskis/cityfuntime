@@ -1037,7 +1037,7 @@ function attach(G, api) {
   K.spawnMega = function (x, z, def, intro) {
     { const d = Math.hypot(x - P().x, z - P().z); if (d > 14 && d < 90 && (W.roofAt(x, z) != null || !clearLine(x, gy(x, z) + 6, z))) { const q = openPlace(x, z, d, 12); if (q) { x = q.x; z = q.z; } } }   // never born inside or behind a house
     if (!def) { const all = G.foes ? G.foes.megas() : CP.MEGA, ok = all.filter(d => W.monsterReady(d.kind)); for (const d of all) W.needMonster(d.kind); def = pick(ok.length ? ok : all); }   // only kinds you have reached, and in their own body (not a stand-in while its model loads)
-    const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
+    const L = lvl(), obj = def.make && G.story ? G.story.mega(def.make) : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
     obj.traverse(c => { if (c.isMesh) c.castShadow = !LOW; });
     const bb = new THREE.Box3().setFromObject(obj), wide = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;   // its real width: the camera needs it (megaView)
@@ -1331,7 +1331,7 @@ function attach(G, api) {
     }
     m.obj.position.x = m.x; m.obj.position.z = m.z;
     if (m.state !== 'stomp') m.obj.position.y = m.state === 'mv' ? gy(m.x, m.z) : g0;
-    if (m.obj.userData.office) G.story.animOffice(m.obj, dt, sp); else W.animateMonster(m.obj, dt, sp * 0.4);
+    if (m.obj.userData.anim) m.obj.userData.anim(m.obj, dt, sp); else if (m.obj.userData.office) G.story.animOffice(m.obj, dt, sp); else W.animateMonster(m.obj, dt, sp * 0.4);
     if (m.mv) G.moves.pose(m, dt);
     m.label.position.set(m.x, m.obj.position.y + m.h + 3.5, m.z);
     m.label.visible = d < 260 && !m.hidden;

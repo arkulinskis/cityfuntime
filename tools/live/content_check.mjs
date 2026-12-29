@@ -9,6 +9,7 @@ const root = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.ur
 globalThis.window = {};
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-content.js'));
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-story-data.js'));
+createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-rogues-data.js'));
 const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));
@@ -23,12 +24,14 @@ const COUNTERS = new Set(['stunts', 'firerings', 'megarings', 'flips', 'rolls', 
   'bonks', 'helped', 'flirts', 'escapes', 'slides', 'bounces', 'ufos', 'boss', 'sweet', 'crowned', 'weapons', 'pranks', 'dates', 'jokes',
   'blocks', 'parries', 'dodges', 'perfectdodges', 'sat_with', 'lib_hearton', 'lib_grocery', 'liberated', 'smash', 'borrowed', 'carsmash', 'maincharacter',
   'magnetpicks', 'sidejumps', 'lowrolls', 'wheelpicks', 'aimshots', 'tooluses', 'webpulls', 'teledodges',
-  'scrap', 'built', 'built_flag', 'flung', 'cannoned', 'raids', 'houses_down', 'chunkkicks', 'wreckchain']);  // build and destroy (2026-12-24); before it: the fight round (2026-12-24)
+  'scrap', 'built', 'built_flag', 'flung', 'cannoned', 'raids', 'houses_down', 'chunkkicks', 'wreckchain', 'superuse']);  // build and destroy (2026-12-24); before it: the fight round (2026-12-24)
 const OWN = new Set(['apt', 'biz', 'bizid', 'turf', 'friends', 'kids', 'managers', 'upgrades', 'stickers', 'sets']);
 for (const [k, it] of Object.entries(D.ITEMS)) if (it.weapon && !(D.ARSENAL.some(a => a[0] === k) && it.req.lvl >= 1)) bad.push('weapon without a level (D.ARSENAL): ' + k);
 for (const m of D.MISSIONS) for (const s of m.steps) if (s.get && s.get.gear && !(D.ITEMS[s.get.gear] && D.ITEMS[s.get.gear].type === 'gear')) bad.push(m.id + ': hands over unknown gear ' + s.get.gear);
 const kind = (k, where) => { if (k && !D.KINDS[k] && !TARGETS.includes(k)) bad.push(where + ': unknown place ' + k); };
-const STORY_ACTS = new Set(['unfine', 'basement', 'review', 'tail', 'duel', 'sit', 'meet', 'diary', 'rescue', 'lastmetre']), KEYS = {};   // cft-story.js
+D.CHAPTERS.forEach((c, i) => { if (D.CHAPTERS.findIndex(o => o.id === c.id) !== i) bad.push('two chapters have the number ' + c.id); });
+const STORY_ACTS = new Set(['unfine', 'basement', 'review', 'tail', 'duel', 'sit', 'meet', 'diary', 'rescue', 'lastmetre',
+  'unwrap', 'slow', 'heist', 'reckless', 'greener', 'boxes', 'hedge', 'heads', 'streak', 'hold', 'plugs', 'odd']), KEYS = {};   // cft-story.js
 for (const m of D.MISSIONS) {
   const w = m.id;
   for (const r of m.req.m || []) if (!ids.has(r)) bad.push(w + ': requires unknown ' + r);

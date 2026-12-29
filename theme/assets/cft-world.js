@@ -6636,7 +6636,7 @@ float cftWhole() {
       }
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       const preX = player.pos.x, preZ = player.pos.z;
-      const wallHit = collide(player.pos, ride.radius, player.pos.y);
+      const wallHit = W.ghost ? false : collide(player.pos, ride.radius, player.pos.y);   // W.ghost: straight through (cft-super.js)
       // everything is jumpable (campaign update): a wall you run into in the air can be kicked off (wall jump), and a roof
       // edge within reach pulls you up (mantle). Roofs are walkable (roofAt below).
       let wnx = player.pos.x - preX, wnz = player.pos.z - preZ;

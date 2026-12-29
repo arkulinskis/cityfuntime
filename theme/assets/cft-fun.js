@@ -342,6 +342,7 @@ function attach(G, api) {
     w.dmg *= D.calc.dmgMul(G.level());  // you grow stronger with every level (monsters do too): D.TUNE.player.dmgPerLevel
     if (G.hero) w.dmg *= G.hero.dmgMul();  // main character mode
     if (G.story) w.dmg *= G.story.dmgMul();
+    if (G.super) G.super.hit(w);   // an open odd can: Big Feelings, a hit from nowhere (cft-super.js)
     // ranged weapons need ammo (cft-camp.js): crates around town, figment drops, secrets
     if ((w.ranged === 'proj' || w.ranged === 'shot') && G.camp && !G.camp.useAmmo(w)) { cool = 0.45; return false; }
     if (w.ranged === 'proj' && G.chaos) { cool = w.rate || 0.5; return G.chaos.fire(w); }  // real projectiles (cft-chaos.js)
@@ -444,6 +445,7 @@ function attach(G, api) {
   };
   // Smashing street furniture, trees and parked cars: it stays broken until the next visit (cft-world.js W.hitProp)
   function smashProp(e, dmg, f, byCar) {
+    if (!by && G.super && G.super.is('strong') && G.super.on.r >= 2) dmg = 99;   // the can of Big Feelings: one bonk is enough
     const r = W.hitProp(e, dmg, f);
     if (!r) return null;
     // only what YOU hit jolts the view and goes bonk (2026-12-28, the user: "an occasional earthquake style jiggle ... just walking
@@ -861,8 +863,8 @@ function attach(G, api) {
         api.bump('runover'); W.shake(0.35);
         if (m.dead || !F.monsters.includes(m)) continue;
       }
-      if (m.mv && (m.stun > 0 || !onFoot() || F.dying || d > 45)) G.moves.cancel(m);
-      if ((m.stun > 0 || m.grab > 0 || d > (m.aggro || TM.aggro) + 3 || !onFoot() || F.dying) && m.wind > 0) { m.wind = 0; removeTele(m); }
+      if (m.mv && (m.stun > 0 || !onFoot() || F.dying || d > 45 || F.unseen)) G.moves.cancel(m);   // F.unseen: the can of Nobody (cft-super.js)
+      if ((m.stun > 0 || m.grab > 0 || F.unseen || d > (m.aggro || TM.aggro) + 3 || !onFoot() || F.dying) && m.wind > 0) { m.wind = 0; removeTele(m); }
       const iceT = m.frozenT > G.rt.t;   // frozen in a block of ice (cft-camp elements): no spinning, no moving
       if (m.stun > 0) { m.stun -= dt; if (!iceT) m.obj.rotation.y += dt * 9; }
       else if (m.grab > 0) { // it got what it wanted: backs off for a moment
@@ -878,7 +880,7 @@ function attach(G, api) {
         sp = def.speed * 1.15; walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
         if (Math.random() < dt * 1.5) W.burst(m.x, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 0.4, m.z, '👻', 1, { spread: 0.3, up: 1, size: 0.4, life: 0.6 });
       } else if (G.build && (sp = G.build.lure(m, d, dt, walk)) !== false) { /* a decoy, a siren or a piece in its way (cft-build.js) */
-      } else if (d < Math.max(m.aggro || TM.aggro, m.mad > G.rt.t ? TM.madAggro : 0) && onFoot() && !quiet() && !F.dying && (m.mad > G.rt.t || Math.hypot(p.x - home.x, p.z - home.z) > TM.homeSafe) && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4) && (!m.guard || guardUp(m, d))) {
+      } else if (d < Math.max(m.aggro || TM.aggro, m.mad > G.rt.t ? TM.madAggro : 0) && !F.unseen && onFoot() && !quiet() && !F.dying && (m.mad > G.rt.t || Math.hypot(p.x - home.x, p.z - home.z) > TM.homeSafe) && (!m.home || Math.hypot(p.x - m.home.x, p.z - m.home.z) < (m.leash || 30) + 4) && (!m.guard || guardUp(m, d))) {
         const patterns = !!G.moves && !(window.CFT_TEST && !window.CFT_TEST.moves);
         const began = !!G.moves && G.moves.think(m, d, dt);   // time for one of its attack patterns?
         const later = patterns && F.rookie() && d < m.r + 16 && !(m.wind > 0) && !(m.aim > 0) && !!G.moves.full(m, d);   // a new player's fights are one against one: shooters wait too
@@ -1762,8 +1764,9 @@ function attach(G, api) {
     for (const o of ev.objs) if (o.parent) W.removeObj(o);
     if (ev.peds && !ev.chaos) for (const q of ev.peds) { q.ctl = false; q.keep = false; const a = W.agentOn(q.obj.position.x, q.obj.position.z, false); if (a) { a.off = q.a.off; q.a = a; } }
     F.event = null;
-    eventT = 55 + Math.random() * 45;
+    eventT = 40 + Math.random() * 35;
   }
+  let eventBag = [];   // no event twice in a row, and the ones you have not seen for longest first
   function updateEvent(dt) {
     const s = save(), p = P();
     if (!F.event) {
@@ -1775,9 +1778,10 @@ function attach(G, api) {
       const wantUfo = s.m['s-ufo'] && s.m['s-ufo'].s === 'active' && !(s.counters.ufos > (s.m['s-ufo'].b || 0));
       if (wantUfo && startEvent('ufo')) return;
       const pool = D.EVENTS.filter(e => (!e.day || !night) && (!e.lvl || lv >= e.lvl) && (!e.chaos || (G.chaos && G.allow('chaosEvents'))) && (!e.wacky || (G.wacky && G.allow('chaosEvents') && G.wacky.fits(e.id))));
-      let tot = 0; for (const e of pool) tot += e.w;
+      const fresh = pool.filter(e => !eventBag.includes(e.id)), from = fresh.length ? fresh : pool;
+      let tot = 0; for (const e of from) tot += e.w;
       let r = Math.random() * tot;
-      for (const e of pool) { if (r < e.w) { startEvent(e.id); return; } r -= e.w; }
+      for (const e of from) { if (r < e.w) { if (startEvent(e.id)) { eventBag.push(e.id); if (eventBag.length > 14) eventBag.shift(); } return; } r -= e.w; }
       return;
     }
     const ev = F.event;

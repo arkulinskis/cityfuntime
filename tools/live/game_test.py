@@ -22,6 +22,7 @@
     python -I tools/live/game_test.py --towers [OUTDIR]   only towertest.js (tall buildings are solid from the foot to the top; CFT_START="lat,lon" = another city)
     python -I tools/live/game_test.py --city [OUTDIR]     only citytest.js (the sounds of the city: what is heard where, and what stays silent)
     python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
+    python -I tools/live/game_test.py --rogues [OUTDIR]   only roguestest.js (three more villains, odd machines, super powers, small surprises: a bot plays every mission)
     python -I tools/live/game_test.py --snag [OUTDIR]     only snagtest.js (the six games round things you collect, played with the real controls)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -74,6 +75,7 @@ Montreal's Plateau and runs the scripts inside the page. A few minutes: software
 simulation without drawing (window.CFT_TEST.norender). Not part of check.py. Screenshots land in OUTDIR.
 """
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -114,6 +116,7 @@ if _start:
 
 def script(name, done, result, wait):
     extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
+    if name == "roguestest.js" and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
     return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 
@@ -882,6 +885,8 @@ else:
         steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
     elif "--wild" in flags:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+    elif "--rogues" in flags:
+        steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
     elif "--story" in flags:
         steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
     elif "--magnet" in flags:
@@ -941,6 +946,7 @@ else:
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
             steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
             steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
+            steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
             steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
             steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
