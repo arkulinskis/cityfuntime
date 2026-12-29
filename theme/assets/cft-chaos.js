@@ -304,7 +304,13 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ projectiles (yours and theirs)
   const SHIRT = [0xe8453c, 0x2b6cb0, 0x35e06a, 0xffc21f, 0x9b5cf6, 0xff5c8a];
+  const SHOTS = new Set(['spit', 'balloon', 'confetti', 'whoopee', 'tshirt', 'mustard', 'potato', 'tomato', 'poop', 'lag']);   // modelled (tools/models_hand.py h_p_*); the shapes below stand in
   function projMesh(kind) {
+    if (!SHOTS.has(kind)) return shotStandIn(kind);
+    const n = 'h_p_' + kind, c = kind === 'tshirt' || kind === 'confetti' ? pick(SHIRT) : null, o = W.pieceMesh(n, c); if (o) return o;
+    const s = shotStandIn(kind); return s.isSprite ? s : W.handPiece(s, n, c);
+  }
+  function shotStandIn(kind) {
     switch (kind) {
       case 'spit': return build(m => { m.add(SPH, 0x7dff8a, 0, 0, 0, 0, 0, 0, 0.32, 0.32, 0.32); m.add(SPH, 0xc8ffd0, 0.05, 0.06, -0.05, 0, 0, 0, 0.12, 0.12, 0.12); });
       case 'balloon': return toy(build(m => { m.add(SPH, 0x38bdf8, 0, 0, 0, 0, 0, 0, 0.55, 0.62, 0.55); m.add(SPH, 0xbfe8ff, 0.1, 0.12, -0.1, 0, 0, 0, 0.16, 0.16, 0.16); m.add(CONE, 0x38bdf8, 0, -0.33, 0, Math.PI, 0, 0, 0.12, 0.1, 0.12); }), 'waterballoon');
@@ -627,7 +633,7 @@ function attach(G, api) {
     for (const sx of [-1, 1]) { m.add(CYL, 0xd2691e, sx * 0.14, 0, 0, 0, 0, 0, 0.24, 0.5, 0.24); m.add(CYL, 0xffc21f, sx * 0.14, 0.02, 0, 0, 0, 0, 0.25, 0.16, 0.25); m.add(CYL, 0x8a5a2b, sx * 0.14, 0.02, -0.122, Math.PI / 2, 0, 0, 0.1, 0.01, 0.1); m.add(CONE, 0x5b5f66, sx * 0.14, -0.33, 0, Math.PI, 0, 0, 0.18, 0.16, 0.18); }
     m.box(0.5, 0.08, 0.06, 0x33373f, 0, 0.12, -0.13);
   });
-  jetMesh.position.set(0, 1.12, 0.26); jetMesh.visible = false; W.avatar.add(jetMesh);
+  jetMesh.position.set(0, 1.12, 0.26); jetMesh.visible = false; W.avatar.add(W.handPiece(jetMesh, 'h_jetpack'));
   let jetFx = 0, jetToot = 0;
   W.flyHook = function (dt, pl, inp, grav, ctl) {
     const g = flyGear();
@@ -810,7 +816,7 @@ function attach(G, api) {
     g.scale.setScalar(W.CHAR_K || 1);   // critters + brainrot are characters too (2026-11-28)
     return g;
   }
-  C.model = critterModel;  // screenshots
+  C.model = critterModel; C.shotMesh = projMesh; C.jet = jetMesh;  // screenshots
   function rotSpot(minD, maxD) { const p = P(); const s = F.streetSpot ? F.streetSpot(p.x, p.z, minD, maxD) : W.randomWalkSpot(p.x, p.z, minD, maxD); return s && free(s.x, s.z) ? s : null; }
   function spawnCritter(id, x, z) {
     const d = CH.CRITTERS.find(c => c.id === id); if (!d) return null;

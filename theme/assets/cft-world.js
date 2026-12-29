@@ -7272,6 +7272,7 @@ float cftWhole() {
     roofs: 1,   // the weird rooftops (tools/models_sets.py, cft-roofs.js)
     sets: 1,   // the villains' streets, the stash, the spring, the collecting games (tools/models_sets.py)
     decor1: 1,   // models_decor1.py: cafe, cones, gnome, flamingo, vend, balloons, couch, potty, cart, mushroom, floatduck, floatring, flag
+    hand: 1, gear: 1, crowd: 1,   // tools/models_hand.py: weapons; shields, shots, jetpack, extinguisher; what passers-by hold, street things
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
   W.piece = n => PIECE[n] || null;
@@ -7491,11 +7492,21 @@ float cftWhole() {
   const heldGeo = new Map();
   function heldMesh(kind, col) {   // built once per kind and colour, shared
     const key = kind + ':' + (col || ''); let g = heldGeo.get(key);
-    if (g === undefined) { const m = new Merge(); g = window.CFTStrike.held(m, kind, LOW, col) ? m.build() : null; heldGeo.set(key, g); }
+    if (g === undefined) { const m = new Merge(); g = window.CFTStrike.held(m, kind, LOW, col) ? shared(m.build()) : null; heldGeo.set(key, g); }
     if (!g) return null;
     const o = new THREE.Mesh(g, MAT.held); o.castShadow = !LOW; return o;
   }
+  // Since 2026-12-28 most are modelled (tools/models_hand.py: h_<kind>, shields h_s_, shots h_p_, passers-by h_c_); what is built here
+  // stays as the stand-in: low quality, and until the file is in. handPiece(mesh, name, paint) = swap it then.
+  const MODELLED = new Set('blower rake tether bubble launcher cannon boomer sniper popper grenade potato chickenl gnomezooka yoyo noodle straw plunger'.split(' '));
+  const PLACED = new Set('sign cup blanket cart peel pad ufo crate chute pin'.split(' '));   // these stand in the street
+  W.pieceMesh = function (n, paint, mat) { if (!PIECE[n]) return null; const o = new THREE.Mesh(paint == null ? PIECE[n] : W.paintedPiece(n, paint), mat || MAT.vc); o.castShadow = !LOW; return o; };
+  W.handPiece = (mesh, n, paint) => LOW ? mesh : W.usePiece(mesh, n, paint);
   W.propMesh = function (kind) {
+    const arm = MODELLED.has(kind), n = 'h_' + kind; if (!arm && !PLACED.has(kind)) return standIn(kind);
+    const o = W.pieceMesh(n, null, arm ? MAT.held : MAT.vc) || W.handPiece(standIn(kind), n); if (arm) o.material = MAT.held; return o;
+  };
+  function standIn(kind) {
     const hm = heldMesh(kind); if (hm) return hm;
     const m = new Merge();
     switch (kind) {
@@ -7527,7 +7538,7 @@ float cftWhole() {
       default: m.box(0.1, 0.1, 0.6, 0x9a6a3c, 0, 0, -0.3); break;
     }
     return m.mesh();
-  };
+  }
   // For cft-chaos.js and screenshots: the geometry helpers and one decor piece as a plain mesh
   W.Merge = Merge; W.GEO = { CYL, CYL8, SPHERE, CONE, BOX: UNIT_BOX, TORUS };
   W.DECOR_KINDS = DECOR_KINDS;
@@ -7550,7 +7561,8 @@ float cftWhole() {
       const g = new THREE.Group(), furled = heldMesh('furled', col), open = heldMesh('open', col);
       open.visible = false; g.add(furled, open); g.userData = { umbrella: true, furled, open, u0: 0 }; return g;
     }
-    const m = new Merge(), c = col || 0x9aa3ad, dark = 0x33373f;
+    const m = new Merge(), c = col || 0x9aa3ad, dark = 0x33373f, name = 'h_s_' + (['pizza', 'pan', 'deck', 'tray'].includes(kind) ? kind : 'lid');
+    const done = W.pieceMesh(name, c, MAT.held); if (done) return done;
     switch (kind) {
       case 'pizza': m.box(0.62, 0.62, 0.07, 0xd9b27c, 0, 0, 0); m.box(0.5, 0.5, 0.01, c, 0, 0, -0.04); m.add(SPHERE, 0xe8453c, 0, 0, -0.05, 0, 0, 0, 0.22, 0.22, 0.02); break;
       case 'pan': m.add(CYL, 0x26282e, 0, 0, 0, Math.PI / 2, 0, 0, 0.58, 0.08, 0.58); m.add(CYL, c, 0, 0, -0.045, Math.PI / 2, 0, 0, 0.46, 0.01, 0.46); m.box(0.07, 0.42, 0.05, 0x5b4636, 0, -0.48, 0); break;
@@ -7558,8 +7570,8 @@ float cftWhole() {
       case 'tray': m.box(0.7, 0.48, 0.04, c, 0, 0, 0); m.box(0.72, 0.04, 0.07, shade(c, 0.75), 0, 0.24, -0.02); m.box(0.72, 0.04, 0.07, shade(c, 0.75), 0, -0.24, -0.02); break;
       default: m.add(CYL, 0x9aa3ad, 0, 0, 0, Math.PI / 2, 0, 0, 0.66, 0.06, 0.66); m.add(CYL, c, 0, 0, -0.035, Math.PI / 2, 0, 0, 0.5, 0.01, 0.5); m.add(SPHERE, 0x7c8288, 0, 0, -0.06, 0, 0, 0, 0.16, 0.16, 0.08); // a trash-can lid
     }
-    const mesh = m.mesh(); mesh.castShadow = !LOW;
-    return mesh;
+    const mesh = m.mesh(MAT.held); mesh.castShadow = !LOW;
+    return W.handPiece(mesh, name, c);
   };
   // Vehicles: skateboard, kickscooter, bike, moped, car, suv, sports (+ taxi, van, bus, truck, police in traffic). Facing -z.
   // Cars use the realistic bodies (carShape, CAR_SPEC) on high quality. opts.silly (traffic only, W.SILLY_CARS): something
@@ -7892,6 +7904,7 @@ float cftWhole() {
     n.add(CYL8, dark, 0, 0, -0.02, Math.PI / 2, 0, 0, 0.045, 0.16, 0.045); n.add(CONE, dark, 0, 0, -0.19, Math.PI / 2, 0, 0, 0.13, 0.24, 0.13); n.add(CYL, 0xeef6ff, 0, 0, -0.312, Math.PI / 2, 0, 0, 0.105, 0.006, 0.105);
     const mk = m => { const o = new THREE.Mesh(m.build(), MAT.held); o.castShadow = !LOW; return o; };
     const tank = mk(t), lev = mk(lever), noz = mk(n); lev.position.set(0, 0.028, -0.05); tank.add(lev);
+    W.handPiece(tank, 'h_ext_tank'); W.handPiece(lev, 'h_ext_lever'); W.handPiece(noz, 'h_ext_nozzle');
     const hg = new THREE.BufferGeometry(), idx = []; hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((HS + 1) * HR * 3), 3)); hg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((HS + 1) * HR * 3), 3));
     for (let i = 0; i < HS; i++) for (let j = 0; j < HR; j++) { const a = i * HR + j, b = i * HR + (j + 1) % HR; idx.push(a, a + HR, b, b, a + HR, b + HR); }
     hg.setIndex(idx);

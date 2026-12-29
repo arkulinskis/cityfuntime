@@ -176,7 +176,7 @@ function create(ctx) {
   function thing(kind, col) {
     const key = kind + (col || ''); let g = geos[key];
     if (!g) { const m = mk(); MAKE[kind](m, col); g = geos[key] = W.keepGeo(m.build()); }
-    const o = new THREE.Mesh(g, MAT.vc); o.castShadow = !ctx.LOW; return o;
+    const o = new THREE.Mesh(g, MAT.vc); o.castShadow = !ctx.LOW; return W.handPiece(o, 'h_c_' + kind, col);   // the modelled one (tools/models_hand.py) as soon as it is in
   }
   function hold(p, kind, col) {
     const u = p.fig.userData; if (u.heldK === (kind || null)) return;
@@ -411,7 +411,7 @@ function create(ctx) {
   function show(id, x, z, yaw) { const sp = x == null ? findSpot(SCENES[id], { near: 5, far: 90, any: true }) : { x, z, yaw: yaw || 0, room: SCENES[id].where === 'pave' ? 1 : 0 }; if (!sp) return null; const s = stage(id, sp); while (s.todo.length) addOne(s); return s; }
 
   const poses = {}; for (const k in P) poses[k] = (u, dt) => { const t = clock(u, dt); u.ikA = null; P[k](u, t, joints(u)); if (u.ikA) ctx.plant(u, ...u.ikA); else ctx.pin(u); };
-  return { poses, low: LOWP, before, after, spawned, tick, reset, drop, scenes, show, errand, start, ids: Object.keys(SCENES), stats: () => ({ busy: life.peds.filter(p => p.act).length, pairs: life.peds.filter(p => p.lead).length, scenes: scenes.map(s => s.id) }) };
+  return { poses, low: LOWP, before, after, spawned, tick, reset, drop, scenes, show, errand, start, thing, ids: Object.keys(SCENES), stats: () => ({ busy: life.peds.filter(p => p.act).length, pairs: life.peds.filter(p => p.lead).length, scenes: scenes.map(s => s.id) }) };
 }
 window.CFTCrowd = { create };
 })();

@@ -19,6 +19,8 @@ stay in the game's code as stand-ins: for low quality, and until the file has lo
 
 Surface classes: 0 matte, 1 paint (takes the `paint` colour), 2 glass, 3 metal, 4 skin, 5 wet / eyes, 6 cloth, 7 hair, 8 leaves, 9 plastic, 10 wood, 11 bark.
 
+Held and thrown things: `tools/toy_kit.py` (pen `P`: lathe, tube, rbox, slab, curved labels and text, `fit()` to a triangle budget; writes in the game's axes) with `tools/models_hand.py` as the example.
+
 ## Axes
 
 Blender: z up. A creature looks towards **-y**; a still model's front is **+y** (the game's -z). Both stand on z = 0, centred, unless the
