@@ -36,9 +36,11 @@ function attach(G, api) {
   const wld = (q, lx, lz) => { const c = Math.cos(q.ang), s = Math.sin(q.ang); return [q.x + lx * c + lz * s, q.z - lx * s + lz * c]; };
 
   // ------------------------------------------------------------------ the models: each built once, shared by every roof that has one
-  const geo = (name, fn) => geos[name] || (geos[name] = (() => { const m = new W.Merge(); fn(m); return m.build(); })());
-  function mesh(g, name, fn, mat, x, y, z) { const o = new THREE.Mesh(geo(name, fn), mat || W.MAT.vc); o.castShadow = !LOW && !mat; o.receiveShadow = !LOW && !mat; o.position.set(x || 0, y || 0, z || 0); g.add(o); return o; }
-  function many(g, name, fn, n, mat) { const o = new THREE.InstancedMesh(geo(name, fn), mat || W.MAT.vc, n); o.frustumCulled = false; o.castShadow = !LOW && !mat; g.add(o); return o; }
+  const geo = (name, fn) => geos[name] || (geos[name] = (() => { const m = new W.Merge(); fn(m); return W.keepGeo(m.build()); })());
+  // the modelled one once it is here (tools/models_sets.py); what glows or has a material of its own stays as it is
+  const real = (o, name, mat) => { if (!mat) W.usePiece(o, 'r_' + name); return o; };
+  function mesh(g, name, fn, mat, x, y, z) { const o = new THREE.Mesh(geo(name, fn), mat || W.MAT.vc); o.castShadow = !LOW && !mat; o.receiveShadow = !LOW && !mat; o.position.set(x || 0, y || 0, z || 0); g.add(o); return real(o, name, mat); }
+  function many(g, name, fn, n, mat) { const o = new THREE.InstancedMesh(geo(name, fn), mat || W.MAT.vc, n); o.frustumCulled = false; o.castShadow = !LOW && !mat; g.add(o); return real(o, name, mat); }
   const setAt = (im, i, x, y, z, yaw, s, sy) => { _q.setFromAxisAngle(UP, yaw); im.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q, _s.set(s, sy || s, s))); im.instanceMatrix.needsUpdate = true; };
   const rod = (m, col, x1, y1, z1, x2, y2, z2, w) => { const a = new THREE.Vector3(x2 - x1, y2 - y1, z2 - z1), L = a.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, a.normalize())); m.add(GEO.CYL, col, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, e.x, e.y, e.z, w, L, w); };
   const eye = (m, x, y, z, r) => { m.add(ball, 0xffffff, x, y, z, 0, 0, 0, r, r, r); m.add(ball, 0x15131f, x, y, z - r * 0.34, 0, 0, 0, r * 0.5, r * 0.5, r * 0.4); };
@@ -277,6 +279,7 @@ function attach(G, api) {
     for (const q of R.items.values()) { const d = Math.hypot(q.x - p.x, q.z - p.z); q.near = d < 9 && Math.abs(p.y - q.y) < 5; q.g.visible = d < T.far; if (d < T.move) THINGS[q.k].tick(q, dt); if (d < THINGS[q.k].r + 3 && p.y > q.y - 0.4 && p.y < q.y + 3) found(q); }
   };
   R.find = (k, r) => { const p = P(); let best = null, bd = 1e9; for (const s of W.subsNear(p.x, p.z, r || 400)) for (const b of s.buildings) { if (b.base == null || b.gone) continue; const o = plan(b); if (!o || (k && o.k !== k)) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = Object.assign({ b, y: b.base + b.h }, o); } } return best; };
+  R.model = k => { const g = new THREE.Group(), q = { b: { id: k, si: 0 }, k, x: 0, z: 0, y: -99, ang: 0, g, seed: 0.3, near: false }; THINGS[k].make(g, q); THINGS[k].tick(q, 0.001); return g; };   // for the showroom (tools/live/model_shots.py js:G.roofs.model('tub'))
   R.test = { THINGS, plan, spot, put, drop, get on() { return on; }, getUp };
   R.destroy = function () { alive = false; for (const q of [...R.items.values()]) drop(q); const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); for (const k in geos) geos[k].dispose(); for (const g of own) g.dispose(); };
   st();

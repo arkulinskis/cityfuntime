@@ -7163,6 +7163,9 @@ float cftWhole() {
   //   anything else           a piece by name: W.usePiece(mesh, name, paint) puts it in a mesh that shows a stand-in until then
   // paint (a colour) is mixed into the parts of surface class 1. Pieces are shared: never dispose them.
   const PACKS = {   // one line per pack: file name: version (raise it after every re-run)
+    build: 1,   // what you can build (tools/models_build.py, cft-build.js)
+    roofs: 1,   // the weird rooftops (tools/models_sets.py, cft-roofs.js)
+    sets: 1,   // the villains' streets, the stash, the spring, the collecting games (tools/models_sets.py)
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
   W.piece = n => PIECE[n] || null;

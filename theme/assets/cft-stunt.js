@@ -157,6 +157,18 @@ function attach(G, api) {
     g.userData.spin = spin; g.userData.flames = flames;
     return g;
   }
+  function springModel() {
+    const g = new THREE.Group(), up = W.emojiSprite('⬆️', 1.3), plain = [], add = m => { m.castShadow = m.receiveShadow = !LOW; g.add(m); plain.push(m); return m; };
+    for (let i = 0; i < 3; i++) { const m = add(new THREE.Mesh(GEO.coil, MAT.coil)); m.rotation.x = Math.PI / 2; m.position.y = 0.1 + i * 0.13; }
+    add(new THREE.Mesh(GEO.top, MAT.pad)).position.y = 0.5; up.position.y = 2.2; g.add(up); g.userData.up = up;
+    W.onPiece('t_spring', p => { const m = new THREE.Mesh(p, W.MAT.vc); m.castShadow = m.receiveShadow = true; g.remove(...plain); g.add(m); });   // the modelled one (tools/models_sets.py)
+    return g;
+  }
+  // a flag at both corners of the lip, outside the lane (tools/models_sets.py; only there once the pack is in)
+  function lipFlags(g, r) {
+    W.onPiece('t_flag', p => { for (const s of [-1, 1]) { const m = new THREE.Mesh(p, W.MAT.vc), a = r.L - 0.25, k = s * (r.w / 2 + 0.14); m.position.set(r.ux * a - r.uz * k, (r.gE - r.gS) * a / r.L + r.H * a / r.L - 0.1, r.uz * a + r.ux * k); m.rotation.y = Math.atan2(-r.ux, -r.uz) + (s < 0 ? Math.PI : 0); m.castShadow = true; g.add(m); } });
+  }
+  St.springModel = springModel; St.ringModel = fireRing; St.rampModel = () => { const q = { ux: 0, uz: -1, L: 7, H: 2.6, w: 5, gS: 0, gE: 0 }, r = rampGeo(q), g = new THREE.Group(); lipFlags(g, q); g.add(new THREE.Mesh(r.deck, MAT.deck), new THREE.Mesh(r.side, MAT.side)); return g; };   // for the showroom
   function flatPiece(mat, sx, sz, x, z, ux, uz, lift) {
     const holder = new THREE.Group(), m = new THREE.Mesh(GEO[mat === MAT.boost ? 'pad' : 'eye'], mat);
     m.rotation.x = -Math.PI / 2; m.scale.set(sx, sz, 1); m.renderOrder = 2;
@@ -220,6 +232,7 @@ function attach(G, api) {
       const geo = rampGeo(c.ramp), g = new THREE.Group();
       g.add(new THREE.Mesh(geo.deck, c.K.twist ? MAT.twist : MAT.deck)); g.add(new THREE.Mesh(geo.side, MAT.side));
       g.children.forEach(m => { m.castShadow = !LOW; m.receiveShadow = !LOW; });
+      lipFlags(g, c.ramp);
       g.position.set(c.ramp.x, c.ramp.gS, c.ramp.z);
       g.userData.geos = [geo.deck, geo.side];
       add(g, 'rise');
@@ -235,9 +248,7 @@ function attach(G, api) {
       add(g, 'rise'); W.loops.push(L);
     }
     if (c.spring) {
-      const g = new THREE.Group(), top = new THREE.Mesh(GEO.top, MAT.pad), up = W.emojiSprite('⬆️', 1.3);
-      for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(GEO.coil, MAT.coil); m.rotation.x = Math.PI / 2; m.position.y = 0.1 + i * 0.13; g.add(m); }
-      top.position.y = 0.5; g.add(top); up.position.y = 2.2; g.add(up);
+      const g = springModel(), up = g.userData.up;
       g.position.set(c.spring.x, W.standAt(c.spring.x, c.spring.z), c.spring.z);
       c.spring.obj = add(g, 'grow'); c.spring.up = up;
     }

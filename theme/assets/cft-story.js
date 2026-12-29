@@ -63,7 +63,7 @@ function attach(G, api) {
   let VC = null;
   function shape(name, fn) {
     if (!GEOS[name]) { const m = new W.Merge(); fn(m); const o = m.mesh(); GEOS[name] = keep(o.geometry); VC = VC || o.material; }
-    const o = new THREE.Mesh(GEOS[name], VC); o.castShadow = !LOW; return o;
+    const o = new THREE.Mesh(GEOS[name], VC); o.castShadow = !LOW; return W.usePiece(o, 's_' + name);   // the modelled one once it is here (tools/models_sets.py)
   }
   const you = () => { const l = G.playerLook(); return l.model ? W.person(l) : W.realPerson(l, 'player'); };   // the same figure W.setLook gives you
   const GLOW = new THREE.MeshBasicMaterial({ color: 0xffa060, fog: false }), HALO = new THREE.MeshBasicMaterial({ color: 0xff8a5c, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -110,7 +110,7 @@ function attach(G, api) {
     });
     g.add(body);
     const legs = [-1, 1].map(s => { const L = new THREE.Group(); L.position.set(s * 0.2, 0.42, 0); L.add(shape('officeleg', m => { m.box(0.15, 0.4, 0.15, 0xcbbd9f, 0, -0.18, 0); m.box(0.2, 0.09, 0.34, 0x4a4038, 0, -0.38, -0.06); })); g.add(L); return L; });
-    const sign = W.label('Fine.', { size: 80, height: 0.17, bg: 'rgba(244,237,220,0)', fg: '#8a7a5c' }); sign.position.set(0, 1.57, -0.36); g.add(sign);
+    const sign = W.label('Fine.', { size: 80, height: 0.17, bg: 'rgba(244,237,220,0)', fg: '#8a7a5c' }); sign.position.set(0, 1.57, -0.41); g.add(sign);
     g.userData = { kind: 'monster', office: true, h: 1.75, legs, phase: 0, hurt: 0 };
     return g;
   };
