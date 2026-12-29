@@ -100,7 +100,7 @@ function attach(G) {
       hold(c.sndK, 'car', fall(d, 38) * (0.25 + 0.75 * Math.min(1, Math.abs(c.speed) / 7)) * (big ? 1.35 : 1), o, (big ? 0.68 : c.kind === 'sports' ? 1.2 : 0.95) * (0.72 + 0.045 * Math.abs(c.speed)) * (1 + v * 0.008)); });
     for (const q of W.life.peds) if (q.type === 'skate' && !q.ctl && dist(q.obj.position) < 14) { hold('skate', 'car', fall(dist(q.obj.position), 14) * 0.6, q.obj.position, 1.75); break; }
     if (ride.mode === 'drive') { const v = Math.abs(W.player.speed || 0); hold('mine', 'engine', 0.55 + Math.min(0.45, v / 40), null, 0.8 + Math.min(1.5, v * 0.045)); }
-    if (F && F.event && F.event.id === 'wkitten') hold('purr', 'purr', 1, null, 0.7);
+    if (F && F.event && F.event.id === 'wkitten') hold('purr', 'purr', 1, null, 1);
     now(dt, p, day, night, rain);
     runLoops();
   }

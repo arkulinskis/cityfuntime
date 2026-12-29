@@ -197,16 +197,14 @@ def s_walk():   # the soft cuckoo of a Montreal crossing
     return [y]
 
 
-def s_wings():   # a flock going up: many soft flaps, each a dull puff of air with a papery edge
+def s_wings():   # a flock going up: papery feathers, every bird a flutter that never quite stops between two flaps
     out = []
-    for birds, s in ((5, 1.5), (3, 1.2)):
-        y = np.zeros(int(s * SR))
+    for birds, s in ((5, 1.6), (3, 1.3)):
+        t, y = T(s), np.zeros(int(s * SR))
         for b in range(birds):
-            at, gap = R.uniform(0, 0.18), R.uniform(0.095, 0.125)
-            for k in range(14):
-                L = 0.075
-                e = np.sin(np.pi * T(L) / L) ** 1.5
-                put(y, (band(noise(L), 180, 1100, 1) + band(noise(L), 1500, 6000, 1) * 0.3) * e, at + k * gap, (1 - k / 14) * R.uniform(.5, 1))
+            rate, ph = R.uniform(8.5, 11), R.uniform(0, 6.28)
+            flap = 0.35 + 0.65 * (0.5 + 0.5 * np.sin(2 * np.pi * rate * t * (1 - 0.12 * t) + ph)) ** 1.5
+            y += (band(noise(s), 900, 5200, 1) + 0.25 * band(noise(s), 350, 900, 1)) * flap * np.clip(t / 0.12, 0, 1) * np.exp(-t * R.uniform(1.6, 2.6))
         out.append(y)
     return out
 
@@ -243,6 +241,25 @@ def s_boom():
     x = band(pink(2.6), 25, 900, 1) * np.exp(-T(2.6) * 2.6) + 1.6 * np.sin(2 * np.pi * np.cumsum(38 + 60 * np.exp(-T(2.6) * 9)) / SR) * np.exp(-T(2.6) * 3)
     put(x, noise(0.05) * np.exp(-T(0.05) * 60), 0, 1.5)
     return [np.tanh(x * 1.4)]
+
+
+def hits(name, n, secs, lo=60, hi=None, by=1.0, gap=0.35):
+    """The n clearest single sounds of a recording: each starts where it gets loud and lasts secs, or until the next one."""
+    x = src(name, by=by, lo=lo, hi=hi)
+    e = np.sqrt(signal.sosfiltfilt(signal.butter(1, 30, fs=SR, output="sos"), x ** 2).clip(0) + 1e-12)
+    out, used, m = [], [], int(gap * SR)
+    for i in np.argsort(e[:: SR // 200])[::-1] * (SR // 200):
+        if len(out) >= n:
+            break
+        if any(abs(i - j) < max(m, int(secs * SR * 0.8)) for j in used) or e[i] < e.max() * 0.2:
+            continue
+        a = i
+        while a > max(0, i - int(0.25 * SR)) and e[a] > e[i] * 0.08:
+            a -= 32
+        used.append(i)
+        y = x[a:a + int(secs * SR)].copy()
+        out.append(y * np.minimum(1, np.linspace(3, 0, len(y))))
+    return out
 
 
 # name: how loud in the game

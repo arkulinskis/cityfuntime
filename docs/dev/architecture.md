@@ -103,6 +103,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 14 | cft-wild.js | `CFTWild` | stamina, climbing, updrafts, dodge | [cft-wild](modules/cft-wild.md) |
 | 14a | cft-roofs.js | `CFTRoofs` | ten weird rooftops: placed by building id, E actions, platforms (since 2026-12-28) | |
 | 14b | cft-npcvo.js, cft-voices.js | `CFT_NPCVO`, `CFTVoices` | speech bubbles out loud: clip list + player with a pitch and a quirk per person (since 2026-12-28) | |
+| 14c | cft-city.js | `CFTCity` | the sounds of the city: loops that follow what is near, one-off sounds, what you smash (since 2026-12-28) | sources: [city-sounds](city-sounds.md) |
 | 14c | cft-snag.js | `CFTSnag` | six short games played round mission pickups (since 2026-12-28) | |
 | 14d | cft-jokevo.js, cft-jokes.js | `CFT_JOKEVO`, `CFTJokes` | jokes from above between two things to collect (since 2026-12-28) | |
 | 14e | cft-finder.js | `CFTFinder` | the Nosy-O-Meter: hot and cold for hidden stashes, beeps + voice (since 2026-12-28) | |

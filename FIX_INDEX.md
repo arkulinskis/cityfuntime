@@ -58,6 +58,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Leaves, butterflies, fireflies, bird flocks | `cft-drift.js` | `CFTDrift` (`W.drift`) | --gfxset, --livingshots (pictures) |
 | Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
 | People talking out loud | `cft-voices.js`, clip list `cft-npcvo.js` (made by tools/voice_npcs.py) | `CFTVoices` (`G.voices`: who, clip, stats) | quick |
+| The sounds of the city: traffic, birds, rain, bells, what you smash | `cft-city.js`, clips by tools/city_sounds.py | `CFTCity` (`G.city`: play, want, log) | city |
 | Small games round the things you collect | `cft-snag.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
 | Hot-and-cold finder for hidden stashes (Nosy-O-Meter, X) | `cft-finder.js`, voice tools/voice_finder.py | `CFTFinder` (`G.finder`: toggle, sense, found) | snag |
 | Jokes from above while collecting | `cft-jokes.js`, clip list `cft-jokevo.js` (made by tools/voice_jokes.py from tools/jokes.txt) | `CFTJokes` (`G.jokes`: fetched, stop, now) | snag |
@@ -232,6 +233,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Chemistry (metal arcs, steam, soaked) | "lightning arcs too far" | cft-wild `X.conduct` `X.steam` `X.soak`; calls in cft-camp `zap` `strikeGround` `waterBlast` `fireTick` `stormTick` | `D.TUNE.wild.arc*/steam*` | --wild |
 | Roof surfaces, weird rooftops | "roof too plain", "too many gnomes", "cushion too high", "golf ball stuck" | cft-gfx `flatRoof` `roofPaint`, cft-world `FLAT_MIX` `roofs.rf`; cft-roofs `THINGS` `plan` `spot` `found` `settle` | `D.TUNE.roofs`, `D.ROOFS` | --wild, --gfxset |
 | Voices of passers-by, drivers, animals, figments | "too loud", "too weird", "everybody talks at once", "this line is silent" | cft-voices `NOISES` `who` `chain` `place`; noises: tools/creature_noises.py, cft-world `W.say` -> `W.onSay`; clips: tools/npc_lines.mjs (lines), tools/voice_npcs.py (`STYLES`, voices), upload r2_deploy `--only=vo/cftnpc1/` | `D.TUNE.voices` | quick |
+| City sounds | "too loud", "the birds never stop", "this makes no noise", "wrong sound when I smash it" | cft-city `scan` (what lasts: `hold`), `now` (what happens by itself), `MADE` (what each thing is made of), the hooks at the end; clips: tools/city_sounds.py, sources in docs/dev/city-sounds.md | `D.TUNE.city` (vol, cars, bells, reach), `D.CITY_CLIPS` (second number = how loud each is) | --city |
 | Collecting: the six games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses), `D.SNAG` (words, which game suits which thing), cft-snag `KINDS`; suite `--snag` |
 | Nosy-O-Meter | "beeps too loud", "talks too much", "can't tell the side" | cft-finder `beep` `say` `pick` `draw`; `D.TUNE.finder` |
 | Whoopee / toot sounds | "louder", "other sound" | cft-chaos `fartSound` `FARTS`; tools/farts.py |
