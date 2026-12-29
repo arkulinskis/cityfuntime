@@ -5,12 +5,16 @@
 
    The story: the Static drained the colour out of the city. Every 2 km block (your home in the middle of the first one) has
    three layers that come back separately, each with its own job:
-     🏠 Buildings (walls, roofs)      free places: outposts (Tom Hearton's, groceries) and metro stations count most, then every
-                                      shop you walk into (E). Points / D.TUNE.color.libTarget.
+     🏠 Buildings (walls, roofs)      liberate places: outposts (Tom Hearton's, groceries) and metro stations, points / libTarget;
+                                      shops you walk into (E) are only the last shopShare (20%) of it.
      🛣️ Streets (roads, pavements,    find the secret stashes in the block's tight gaps. Found / secretTarget.
         plazas, furniture, decor)
      🌳 Nature (trees, bushes, grass,  bonk figments inside the block (the Static thins out). Bonked / killTarget.
         parks, water, sand)
+   Liberation is the key (2026-12-28, the user, 67% with one shop liberated: "it might make the player feel like liberation is not
+   necessary"): streets and nature never show more than the GATE, which opens with the share of places freed: from gateHome (50%)
+   in the block you started in, from gateAway (15%) everywhere else. What is earned above it is kept and comes out when a place is
+   freed. So nothing freed = 40% at most at home, 17% elsewhere. Missions add no colour themselves.
    The sky is the average of the three in the block you stand in. All three full = BLOCK RESTORED (cash, XP, a banner).
    People, figments, you, moving cars, signs, pickups and lights always keep their colour. Every freed place, found stash and
    filled layer sends a ring of colour running out over the city (W.colorWave).
@@ -19,7 +23,7 @@
    C.tick(dt, paused) · C.visit(place) · C.onKill(m) · C.freed(place, how) · C.secret(spot) · C.block(x, z) -> progress ·
    C.summary() (the phone app) · C.hud() · C.apply() · C.destroy()
    World: W.setBlockColor, W.blockOf, W.colorWave, W.colorOff, W.skySat (cft-world.js "colour blocks").
-   State: save.color {origin: {lat, lon} (the grid's centre), b: {key: {lib: {placeId: weight}, kills, done, tot}}, visited: {placeId: day}, intro}. Setting
+   State: save.color {origin: {lat, lon} (the grid's centre), b: {key: {lib: {placeId: weight}, kills, done, tf, ts (points of places to free / of shops seen here), locked}}, v: 2, visited: {placeId: day}, intro}. Setting
    save.settings.colour === false = full colour everywhere. Knobs: D.TUNE.color. Counters: blocks, colourwaves.
    Tests: tools/live/colortest.js (game_test.py --color). */
 (function () {
@@ -43,7 +47,7 @@ function attach(G, api) {
   }
   const keyOf = (x, z) => W.blockOf(x, z).key;
   const parse = k => { const a = k.split('_'); return [+a[0], +a[1]]; };
-  function blk(key) { const c = st(); return c.b[key] || (c.b[key] = { lib: {}, kills: 0, done: 0, tot: 0 }); }
+  function blk(key) { const c = st(); return c.b[key] || (c.b[key] = { lib: {}, kills: 0, done: 0 }); }
   const on = () => save().settings.colour !== false && !(G.life && G.life.quiet());   // once it is quiet for good, everything has its colour (cft-life.js)
 
   // ------------------------------------------------------------------ what a place is worth, and whether it is free
@@ -79,12 +83,17 @@ function attach(G, api) {
   // levels 0..1 per layer for one block; `need` = what is left, for the HUD and the phone
   function progress(key) {
     const b = blk(key), found = secretsFound()[key] || 0;
-    const lib = Object.values(b.lib).reduce((a, v) => a + v, 0);
-    const libT = Math.max(1, Math.min(T.libTarget, b.tot || T.libTarget));   // a block with fewer places than the target fills sooner
-    const lv = [Math.min(1, lib / libT), Math.min(1, found / Math.max(1, T.secretTarget)), Math.min(1, (b.kills || 0) / Math.max(1, T.killTarget))];
+    const seen = st().visited; let free = 0, shops = 0;
+    for (const id in b.lib) if (seen[id]) shops += b.lib[id]; else free += b.lib[id];
+    // a block with fewer places than the target needs all of them; with nothing to liberate the shops are the key; not seen yet: the targets
+    const freeT = b.tf == null ? T.libTarget : Math.min(T.libTarget, b.tf), shopT = b.ts == null ? T.shopTarget : Math.min(T.shopTarget, b.ts);
+    const fr = freeT > 0 ? Math.min(1, free / freeT) : null, sh = shopT > 0 ? Math.min(1, shops / shopT) : null, share = fr != null ? fr : sh || 0;
+    const base = key === '0_0' ? T.gateHome : T.gateAway, gate = b.done ? 1 : base + (1 - base) * share;
+    const raw = [fr == null ? sh || 0 : sh == null ? fr : (1 - T.shopShare) * fr + T.shopShare * sh, Math.min(1, found / Math.max(1, T.secretTarget)), Math.min(1, (b.kills || 0) / Math.max(1, T.killTarget))];
+    const lv = b.done ? [1, 1, 1] : [raw[0], Math.min(raw[1], gate), Math.min(raw[2], gate)];   // restored stays restored
     const avg = (lv[0] + lv[1] + lv[2]) / 3;
-    return { key, lv, avg, lib, libT, found, kills: b.kills || 0, done: !!b.done,
-      need: [Math.max(0, Math.ceil(libT - lib)), Math.max(0, T.secretTarget - found), Math.max(0, T.killTarget - (b.kills || 0))] };
+    return { key, lv, raw, gate, held: raw.map((v, i) => Math.max(0, v - lv[i])), avg, lib: free + shops, free, freeT, shops, shopT, found, kills: b.kills || 0, done: !!b.done,
+      need: [Math.max(0, Math.ceil((freeT - free) / Math.max(1, T.wOutpost))), Math.max(0, T.secretTarget - found), Math.max(0, T.killTarget - (b.kills || 0))] };
   }
   C.block = (x, z) => progress(keyOf(x == null ? P().x : x, z == null ? P().z : z));
   C.progress = progress;
@@ -94,15 +103,15 @@ function attach(G, api) {
 
   // scan the places that are loaded: totals per block, freed ones into the save (so they count after they unload too)
   function scan() {
-    const c = st(), tot = {};
+    const c = st(), tf = {}, ts = {};
     for (const pl of G.allPlaces()) {
       const w = worth(pl);
       if (!w) continue;
       const k = keyOf(pl.pin.x, pl.pin.z);
-      tot[k] = (tot[k] || 0) + w;
+      const q = OUTPOST(pl.kind) || pl.kind === 'metro' ? tf : ts; q[k] = (q[k] || 0) + w; if (tf[k] == null) tf[k] = 0; if (ts[k] == null) ts[k] = 0;
       if (isFree(pl)) { const b = blk(k); if (b.lib[pl.id] == null) { b.lib[pl.id] = w; G.dirty(); } }
     }
-    for (const k in tot) { const b = blk(k); if (tot[k] > (b.tot || 0)) b.tot = Math.round(tot[k] * 10) / 10; }
+    for (const k in tf) { const b = blk(k); if (b.tf == null || tf[k] > b.tf) b.tf = tf[k]; if (b.ts == null || ts[k] > b.ts) b.ts = ts[k]; delete b.tot; }
     for (const k in c.b) checkDone(k);
   }
   function checkDone(key) {
@@ -126,7 +135,7 @@ function attach(G, api) {
     for (let i = 0; i < 3; i++) {
       if (before[i] < 1 && after[i] >= 1) {
         const L = LAYERS[i];
-        U.banner(L[1] + ' ' + L[2] + ' in full colour!', i === 0 ? 'Every place in this block is free.' : i === 1 ? 'You found the stashes: the streets are back.' : 'The Static thinned out: the trees and parks are back.', 'done');
+        U.banner(L[1] + ' ' + L[2] + ' in full colour!', i === 0 ? 'You liberated what this block needed.' : i === 1 ? 'You found the stashes: the streets are back.' : 'The Static thinned out: the trees and parks are back.', 'done');
         W.colorWave(P().x, P().z, { max: 420, life: 3.4 });
         api.bump('colourwaves');
       } else if (Math.floor(before[i] * 4) < Math.floor(after[i] * 4) && after[i] < 1) {
@@ -134,7 +143,16 @@ function attach(G, api) {
       }
     }
   }
-  function withNews(key, fn) { const a = progress(key).lv; fn(); const b = progress(key).lv; layerNews(key, a, b); checkDone(key); C.apply(true); }
+  function withNews(key, fn) {
+    const a = progress(key); fn(); const q = progress(key); layerNews(key, a.lv, q.lv); checkDone(key); C.apply(true);
+    // earned, but the Static holds it: say what opens the lock (a banner the first time ever, then one line per block and per freed place)
+    const b = blk(key), at = Math.round(q.gate * 100);
+    if (on() && !b.done && b.locked !== at && [1, 2].some(i => q.held[i] > 0.005 && q.raw[i] > a.raw[i])) {
+      b.locked = at; const c = st(), what = 'Liberate a Tom Hearton\'s, a grocery or a metro station in this block: the colour you earned is waiting behind it.';
+      if (!c.lockTold) { c.lockTold = save().day; U.banner('🔒 The Static holds on at ' + at + '%', what, 'boro'); } else U.feed('🔒', 'The Static holds the rest: liberate a place in this block');
+    }
+    return q.avg - a.avg;
+  }
 
   // ------------------------------------------------------------------ events from the rest of the game
   C.visit = function (pl) {   // E on a shop (cft-game findInteraction)
@@ -149,9 +167,9 @@ function attach(G, api) {
   C.freed = function (pl, how) {   // an outpost liberated (cft-hero), a metro station freed (cft-fun)
     if (!alive || !pl || !pl.pin) return;
     const k = keyOf(pl.pin.x, pl.pin.z);
-    withNews(k, () => { const w = worth(pl) || (how === 'metro' ? T.wMetro : T.wOutpost); blk(k).lib[pl.id] = w; });
+    const up = Math.round(withNews(k, () => { const w = worth(pl) || (how === 'metro' ? T.wMetro : T.wOutpost); blk(k).lib[pl.id] = w; }) * 100);
     if (on()) { W.colorWave(pl.pin.x, pl.pin.z, { max: 220, life: 3 }); api.bump('colourwaves'); }
-    U.feed('🎨', 'Colour is coming back to the buildings here');
+    U.feed('🎨', up > 0 ? 'Liberated: +' + up + '% colour in this block' : 'Colour is coming back to the buildings here');
   };
   C.secret = function (sp) {   // a stash opened (cft-camp)
     if (!alive || !sp) return;
@@ -193,7 +211,7 @@ function attach(G, api) {
     el.hidden = !on() || !(G.storyOn && G.storyOn());
     if (el.hidden) return;
     const p = progress(cur || keyOf(P().x, P().z));
-    const txt = p.done ? '🌈 Block restored' : '🎨 ' + Math.round(p.avg * 100) + '% colour';
+    const txt = p.done ? '🌈 Block restored' : (p.held[1] > 0.005 || p.held[2] > 0.005 ? '🔒 ' : '🎨 ') + Math.round(p.avg * 100) + '% colour';
     const t = el.querySelector('[data-colourtext]'); if (t && t.textContent !== txt) t.textContent = txt;
     // colour went up: the chip pulses once (2026-12-15), so progress feels like a reward
     const pct = Math.round(p.avg * 100), was = el._pct;
@@ -202,7 +220,7 @@ function attach(G, api) {
     el.classList.toggle('done', !!p.done);
     const bars = el.querySelectorAll('[data-cbar]');
     bars.forEach((b, i) => { const w = String(Math.round(p.lv[i] * 100) / 100); if (b.style.getPropertyValue('--p') !== w) b.style.setProperty('--p', w); });   // transform, not width (2026-12-15)
-    const tip = '2 km block: 🏠 buildings ' + Math.round(p.lv[0] * 100) + '% (free ' + p.need[0] + ' more points of places) · 🛣️ streets ' + Math.round(p.lv[1] * 100) + '% (' + p.need[1] + ' more secrets) · 🌳 nature ' + Math.round(p.lv[2] * 100) + '% (' + p.need[2] + ' more figments)';
+    const tip = '2 km block: 🏠 buildings ' + Math.round(p.lv[0] * 100) + '% (liberate ' + p.need[0] + ' more places) · 🛣️ streets ' + Math.round(p.lv[1] * 100) + '% (' + p.need[1] + ' more secrets) · 🌳 nature ' + Math.round(p.lv[2] * 100) + '% (' + p.need[2] + ' more figments)' + (p.held[1] > 0.005 || p.held[2] > 0.005 ? ' · 🔒 earned colour is waiting: liberate places to set it free' : '');
     if (el.title !== tip) el.title = tip;
   };
   C.summary = function () {
@@ -229,7 +247,10 @@ function attach(G, api) {
     const c = st();
     if (!c.intro && on() && G.storyOn && G.storyOn() && !(G.camp && G.camp.inIntro && G.camp.inIntro())) {
       c.intro = save().day; G.dirty();
-      U.banner('🎨 The Static drained the colour', 'Every 2 km block comes back on its own: free places for the buildings, find secret stashes for the streets, bonk figments for the trees. The 🎨 chip shows how far you are.', 'boro');
+      U.banner('🎨 The Static drained the colour', 'Liberate places (Tom Hearton\'s, groceries, metros) to bring it back, block by block. Stashes colour the streets, figments the trees, but only as far as the places you freed let them. The 🎨 chip shows how far you are.', 'boro');
+      c.v = 2;
+    } else if (c.intro && c.v !== 2 && on() && G.storyOn && G.storyOn()) {   // a save from before 2026-12-28: say why the number went down
+      c.v = 2; G.dirty(); U.banner('🎨 Liberation is the key now', 'Your colour here may have dropped: nothing you did is lost. Liberate places in this block and it comes rushing back.', 'boro');
     }
   };
   C.test = { scan, progress, target, worth, isFree, secretBlock, shown, checkDone };

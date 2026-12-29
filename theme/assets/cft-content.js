@@ -867,8 +867,12 @@ S('s-kim-intervals', 'Sprint Intervals', 'kim', 'park', { m: ['s-kim-5k'] }, ['K
   [{ do: 'race', n: 6, time: 70, ride: 'foot', text: 'Sprint 6 checkpoints on foot' }], ['Kim: Champion lungs!'], { xp: 220, stats: { fit: 2 }, rel: { kim: 15 } });
 S('s-kim-marathon', 'Marathon Mindset', 'kim', 'park', { m: ['s-kim-intervals'] }, ['Kim: The big one. 5 km on foot. Take water breaks. Coffee counts as water. It does not, but fine.'],
   [{ do: 'walk', m: 5000, text: 'Move 5 km on foot 🏃' }], ['Kim: You\'re an athlete now. Officially. Want to be friends?'], { xp: 500, stats: { fit: 3 }, rel: { kim: 30 }, friend: 'kim' });
-S('s-kim-gym', 'Gym Rat', 'kim', 'park', { m: ['s-kim-iron'] }, ['Kim: Reach Fitness 8. Gyms help. So do dumbbells, running and a good night\'s sleep.'],
-  [{ do: 'stat', stat: 'fit', n: 8, text: 'Reach Fitness 8 💪' }], ['Kim: Your speed is way up. Feel it?'], { xp: 300, money: 80 });
+S('s-kim-gym', 'Gym Rat', 'kim', 'park', { m: ['s-kim-iron'] }, ['Kim: Time you two met. You, the gym. Gym, this is my friend. Lift to the beat, work the legs, then a sprint. No shortcuts!'],
+  [{ do: 'go', to: 'gym', text: 'Go to {place} 🏋️' },   // a real workout since 2026-12-28 ("reach Fitness 8" was already true for most players)
+    { do: 'dance', at: 'here', n: 14, speed: 1.05, title: '🏋️ Lift to the beat!', act: '🏋️ Start lifting', gain: 'fit', text: 'Lift to the beat: 14 reps, hit 10' },
+    { do: 'count', key: 'sidejumps', n: 5, text: 'Leg day: 5 side jumps (hold A or D, press Space; phone: push sideways + ⤒)' },
+    { do: 'count', key: 'lowrolls', n: 5, text: '5 low rolls (Shift + A or D, press Space; phone: push all the way sideways + ⤒)' },
+    { do: 'race', n: 5, time: 65, ride: 'foot', text: 'The finisher: sprint 5 checkpoints on foot' }], ['Kim: Your speed is way up. Feel it?'], { xp: 300, money: 80, stats: { fit: 2 }, rel: { kim: 10 } });
 S('s-prof-quiz', 'Pop Quiz', 'okafor', 'library', { m: ['c1-library'] }, ['Okafor: A little quiz, for fun. For fun! Do not panic.'],
   [{ do: 'quiz', at: 'giver', qs: QUIZ.trivia, need: 3, text: 'Answer the professor\'s quiz' }], ['Okafor: Excellent mind!'], { xp: 150, stats: { smarts: 1 }, rel: { okafor: 10 } });
 S('s-prof-overdue', 'Overdue', 'okafor', 'library', { m: ['c1-library'] }, ['Okafor: Three books are overdue. Very overdue. Please return these reminders to the borrowers. Politely.'],
@@ -2157,7 +2161,7 @@ S('s-signal', 'Signal Boost', 'max', 'home', { m: ['c1-couch'] }, ['Max: See tha
   ['Max: Five bars! And you didn’t even fall off. Much.'], { money: 100, xp: 240, stats: { fit: 1 }, rel: { max: 6 } });
 S('s-nosy', 'Nosy Parker', 'max', 'home', { m: ['c1-couch'] }, ['Max: Okay, so. Between the buildings there are these tiny gaps. Alleys you can barely fit in.',
   'Max: People hide things there. Notes. Cash. Weird little treasures. Go be nosy. Find three.'],
-  [{ do: 'count', key: 'secrets', n: 3, text: 'Find 3 secrets hidden in the tight gaps between buildings (squeeze in and look for a ✨)' }],
+  [{ do: 'count', key: 'secrets', n: 3, text: 'Find 3 secrets hidden in the tight gaps between buildings (X: the Nosy-O-Meter 👃 beeps faster the closer you are)' }],
   ['Max: You found a note about the pigeons? I KNEW IT.'], { money: 120, xp: 260, stats: { smarts: 1 }, rel: { max: 8 } });
 S('s-firefighter', 'Smoke Signals', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, ['Max: Something is burning. Again. This city, I swear.',
   'Max: You have that little extinguisher 🧯. Point at the fire and hold on. Put out three of them before they spread.'],
@@ -2505,8 +2509,12 @@ D.TUNE = {
     streakT: 7,                   // seconds after a landing to launch again and keep the streak (x1.25, x1.5 ... x2)
   },
   color: {                        // cft-color.js (2026-11-21): colour blocks, 2 x 2 km squares that start grey (docs/colour-blocks.md)
-    libTarget: 40,                // 🏠 buildings: points of freed places for full colour (a block with fewer places needs all of them)
+    // 2026-12-28 ("i only liberated 1 store" at 67%): liberation is the key, the rest is what it lets through. gateHome / gateAway: how much
+    // colour streets and nature may show with nothing freed, at home and in every other block; freeing places opens it to 100%
+    gateHome: 0.5, gateAway: 0.15,
+    libTarget: 24,                // 🏠 buildings: points of freed places for all of it (a block with fewer places needs all of them)
     wOutpost: 4, wMetro: 4,       // points for a liberated outpost (Tom Hearton's, grocery) and a freed metro entrance
+    shopShare: 0.2, shopTarget: 8,   // walking into shops is only this share of the buildings, full at so many points
     wShop: 1, wMadeUp: 0.5,       // points for walking into a real shop / a made-up one (E)
     secretTarget: 8,              // 🛣️ streets: secret stashes found in the block for full colour
     killTarget: 25,               // 🌳 nature: figments bonked in the block for full colour (champions 2, rares and King Blob 3, guardians 5)
@@ -2638,6 +2646,10 @@ D.WRECK = {
 // building (cft-build.js, 2026-12-24)
 // Weird rooftops (cft-roofs.js, 2026-12-28): how often, on which roofs, how far away you see them, what they pay and how high they throw you
 // The jokes from above (cft-jokes.js): vol; after: seconds from picking a thing up to the first word; patience: how long it waits for a quiet moment
+// The Nosy-O-Meter (cft-finder.js): range = metres it smells; bands = freezing above the first, then cold, warm, hot, below the last boiling;
+// slow / fast = seconds between beeps far away / on top of it; gap, trend = seconds between words; keep = metres another stash must be nearer
+// before it changes its mind; offer = metres at which the button turns up by itself; beep, vol = how loud
+D.TUNE.finder = { range: 320, bands: [110, 60, 30, 12], slow: 1.7, fast: 0.12, gap: 2.2, trend: 6, keep: 15, offer: 45, beep: 0.2, vol: 0.9 };
 D.TUNE.jokes = { vol: 0.95, after: 1.1, patience: 6 };
 // The six games round the things you collect (cft-snag.js). near: how close starts one (m); all: up to this many things in a list all
 // play, of a longer one about this many; give: this many misses and it is yours; pay + payLvl x level = dollars per star, xp per star.

@@ -84,8 +84,21 @@ function attach(G, api) {
     } catch (e) { /* no audio */ }
   }
   // a fart: a low buzzing sawtooth, wobbled by a fast LFO, through a low-pass filter. Science.
+  // 2026-12-28 ("3 better sounding farts and louder"): three real ones (tools/farts.py) for everything long enough to enjoy; the synth is
+  // left for the jetpack's putt-putt and for when a clip isn't there yet. Never the same one twice running.
+  const FARTS = ['long', 'wobble', 'sputter'], fartBuf = {}; let fartLast = '';
+  function fartLoad() {
+    const a = ctx(); if (!a) return; const base = window.CFT_VO_BASE || ((window.ArkMusic && window.ArkMusic.base) || 'https://arkvital-media.addanapp.workers.dev/').replace(/music\/?$/, '');
+    for (const n of FARTS) if (!fartBuf[n]) { fartBuf[n] = 1; fetch(base + 'vo/cftfart1/' + n + '.mp3').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then(b => a.decodeAudioData(b)).then(b => { fartBuf[n] = b; }).catch(() => { delete fartBuf[n]; }); }
+  }
+  C.fartClips = () => FARTS.filter(n => fartBuf[n] && fartBuf[n].duration); C.fartLoad = fartLoad;
   function fartSound(len, vol) {
     const a = ctx(); if (!a) return;
+    if (!len || len > 0.6) {
+      const have = C.fartClips().filter(n => n !== fartLast);
+      if (have.length) try { const n = fartLast = pick(have), s = a.createBufferSource(), g = a.createGain(); s.buffer = fartBuf[n]; s.playbackRate.value = rnd(0.92, 1.1); g.gain.value = Math.min(1, (vol || 0.17) * 4); s.connect(g); g.connect(a.destination); s.start(); return; } catch (e) { /* the synth, then */ }
+      else fartLoad();
+    }
     try {
       len = len || rnd(0.3, 0.7);
       const t = a.currentTime, o = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), f = a.createBiquadFilter(), g = a.createGain();
@@ -1000,7 +1013,7 @@ function attach(G, api) {
       }
     }
   }
-  function spawnCushion(x, z) { const mesh = build(m => { m.add(SPH, 0xff8fb8, 0, 0.1, 0, 0, 0, 0, 1.0, 0.2, 1.0); m.add(SPH, 0xffb3cf, -0.15, 0.17, -0.1, 0, 0, 0, 0.3, 0.05, 0.3); m.add(CYL, 0xff5c8a, 0, 0.1, -0.55, Math.PI / 2, 0, 0, 0.18, 0.2, 0.18); }); mesh.position.set(x, gy(x, z), z); mesh.rotation.y = Math.random() * 6.28; W.scene.add(mesh); const c = { obj: mesh, x, z }; C.cushions.push(c); return c; }
+  function spawnCushion(x, z) { fartLoad(); const mesh = build(m => { m.add(SPH, 0xff8fb8, 0, 0.1, 0, 0, 0, 0, 1.0, 0.2, 1.0); m.add(SPH, 0xffb3cf, -0.15, 0.17, -0.1, 0, 0, 0, 0.3, 0.05, 0.3); m.add(CYL, 0xff5c8a, 0, 0.1, -0.55, Math.PI / 2, 0, 0, 0.18, 0.2, 0.18); }); mesh.position.set(x, gy(x, z), z); mesh.rotation.y = Math.random() * 6.28; W.scene.add(mesh); const c = { obj: mesh, x, z }; C.cushions.push(c); return c; }
   C.spawnCushion = spawnCushion;
   function cushionTick() {
     const p = P();

@@ -2,7 +2,7 @@
 noises that are weird and whimsical. the sound too raspy"). Made from smooth sine partials that glide between vowels, so there is
 nothing in them that could rasp: no noise, no clipping, no square edges.
 
-    python tools/creature_noises.py        writes media/public/vo/cftnpc2/c_<family><0-9>.mp3 (upload: see voice_npcs.py)
+    python tools/creature_noises.py        writes media/public/vo/cftnpc2/c-<family><0-9>.mp3 (upload: see voice_npcs.py)
 
 Families (cft-voices.js NOISES picks one per creature): coo, burble, squee, hum, trill, hoot, wow, giggle.
 """
@@ -91,7 +91,7 @@ def main():
             x = finish(make(fam, np.random.default_rng(100 * q + i + 5)))
             assert np.isfinite(x).all() and 0.3 < len(x) / SR < 2.5, (fam, i, len(x) / SR)
             r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-codec:a", "libmp3lame", "-b:a", "64k",
-                                str(OUT / ("c_%s%d.mp3" % (fam, i)))], input=(x * 32767).astype("<i2").tobytes(), capture_output=True)
+                                str(OUT / ("c-%s%d.mp3" % (fam, i)))], input=(x * 32767).astype("<i2").tobytes(), capture_output=True)
             if r.returncode:
                 sys.exit(r.stderr.decode("utf-8", "replace"))
             n += 1

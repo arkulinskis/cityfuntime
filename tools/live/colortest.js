@@ -83,6 +83,14 @@ window.__colOut = []; window.__colDone = false;
     const outp = G.allPlaces().find(pl => (pl.kind === 'grocery' || pl.kind === 'hearton') && W.blockOf(pl.pin.x, pl.pin.z).key === '0_0');
     if (outp) { const l0 = C.progress('0_0').lib; C.freed(outp, 'outpost'); ok(C.progress('0_0').lib - l0 >= TC.wOutpost - 0.01, 'liberating an outpost counts ' + TC.wOutpost + ' points'); }
     else info('no outpost in block 0,0 here');
+    // the gate (2026-12-28): liberation decides how much of the rest can show
+    { const b = s.color.b['0_0'], keep = JSON.stringify(b), k0 = b.kills, m0 = s.m; b.kills = TC.killTarget; for (const id in b.lib) if (!s.color.visited[id]) delete b.lib[id];
+      const q = C.progress('0_0'); ok(Math.abs(q.lv[2] - TC.gateHome) < 0.01 && q.raw[2] === 1 && q.held[2] > 0.4, 'nothing liberated: all figments bonked shows only ' + Math.round(q.lv[2] * 100) + '% nature at home, the rest waits');
+      const far = s.color.b['7_7'] = { lib: {}, kills: 99, done: 0 }, q2 = C.progress('7_7'); ok(Math.abs(q2.lv[2] - TC.gateAway) < 0.01, 'in another block only ' + Math.round(q2.lv[2] * 100) + '%');
+      far.lib.a = 4; const q3 = C.progress('7_7'); far.lib.b = TC.libTarget; const q4 = C.progress('7_7'); ok(q3.lv[2] > q2.lv[2] + 0.1 && q3.avg > q2.avg + 0.08 && q4.lv[2] === 1, 'each place liberated lets more of it out (' + [q2, q3, q4].map(z => Math.round(z.avg * 100) + '%').join(' -> ') + ')');
+      far.lib = {}; for (let i = 0; i < 40; i++) { far.lib['s' + i] = 1; s.color.visited['s' + i] = 1; } const q5 = C.progress('7_7'); ok(q5.lv[0] <= TC.shopShare + 0.001 && q5.avg < 0.2, 'forty shops and 99 figments without a liberation: ' + Math.round(q5.avg * 100) + '%');
+      far.done = 1; ok(C.progress('7_7').lv.every(v => v === 1), 'a block restored before stays restored');
+      for (let i = 0; i < 40; i++) delete s.color.visited['s' + i]; delete s.color.b['7_7']; s.color.b['0_0'] = JSON.parse(keep); }
     // the scan picks up places freed elsewhere in the game (old saves too)
     const op2 = G.allPlaces().find(pl => (pl.kind === 'grocery' || pl.kind === 'hearton') && pl !== outp);
     if (op2) { s.hero.out = s.hero.out || {}; s.hero.out[op2.id] = s.day; C.test.scan(); const k = W.blockOf(op2.pin.x, op2.pin.z).key; ok(s.color.b[k] && s.color.b[k].lib[op2.id] === TC.wOutpost, 'the scan counts outposts freed before (old saves keep their progress)'); }
@@ -109,7 +117,7 @@ window.__colOut = []; window.__colDone = false;
     const b = s.color.b['0_0'];
     b.kills = TC.killTarget; for (let i = 0; i < TC.secretTarget; i++) s.camp.secrets['q9' + i + ':9' + i] = 1;   // ids elsewhere: not this block
     for (let i = 0; i < TC.secretTarget; i++) { const q = G.ll(hx.x + 20 + i * 7, hx.z - 30); s.camp.secrets['q' + Math.round(q.lat * 20000) + ':' + Math.round(q.lon * 20000)] = 1; }
-    for (const pl of G.allPlaces()) if (W.blockOf(pl.pin.x, pl.pin.z).key === '0_0' && C.test.worth(pl)) b.lib[pl.id] = C.test.worth(pl);
+    for (const pl of G.allPlaces()) if (W.blockOf(pl.pin.x, pl.pin.z).key === '0_0' && C.test.worth(pl)) { b.lib[pl.id] = C.test.worth(pl); if (!/^(hearton|grocery|metro)$/.test(pl.kind)) s.color.visited[pl.id] = 1; }
     b.lib.extra = TC.libTarget;
     C.onKill({ x: pp.x, z: pp.z, def: {} });
     ok(b.done && c('blocks') === bl0 + 1 && s.money > before, 'all three layers full = BLOCK RESTORED (+$' + (s.money - before) + ', blocks ' + c('blocks') + ')');

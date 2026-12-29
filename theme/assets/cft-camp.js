@@ -1576,13 +1576,14 @@ function attach(G, api) {
       const d = Math.hypot(o.sp.x - p.x, o.sp.z - p.z);
       o.obj.visible = d < T.secretSee;
       if (d < 18 && Math.random() < 0.3) W.burst(o.sp.x, gy(o.sp.x, o.sp.z) + 0.9, o.sp.z, '✨', 2, { spread: 0.8, up: 1.4, size: 0.35, life: 0.8, grav: 1 });
-      if (d < 22 && !hintSaid && G.storyOn() && G.hero) { hintSaid = true; G.hero.ticker('Psst... something glints in that gap between the buildings.', 'Your nosy side', '🔍'); }
+      if (d < 22 && !hintSaid && G.storyOn() && G.hero) { hintSaid = true; G.hero.ticker('Psst... something glints in a gap near here. X: the Nosy-O-Meter beeps the way.', 'Your nosy side', '👃'); }
     }
   }
   function openSecret(o) {
     const c = st(), s = save(), p = P(), L = lvl();
     c.secrets[o.sp.id] = s.day;
     if (G.story) G.story.onSecret();
+    if (G.finder) G.finder.found();
     if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the streets back
     W.scene.remove(o.obj); K.stash.delete(o.sp.id);
     api.bump('secrets');

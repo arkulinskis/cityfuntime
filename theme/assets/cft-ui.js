@@ -889,10 +889,10 @@ function create(G, root) {
   };
 
   // ------------------------------------------------------------------ minigames
-  U.dance = function (n, speed) {
+  U.dance = function (n, speed, title) {
     return new Promise(resolve => {
       const arrows = [['ArrowLeft', '⬅️', 'KeyA'], ['ArrowUp', '⬆️', 'KeyW'], ['ArrowDown', '⬇️', 'KeyS'], ['ArrowRight', '➡️', 'KeyD']];
-      const ov = overlay('<div class="cft-card cft-dance"><h3>💃 Dance-off!</h3><p class="muted">Hit the arrow (or WASD) before the ring closes.</p>' +
+      const ov = overlay('<div class="cft-card cft-dance"><h3>' + (title || '💃 Dance-off!') + '</h3><p class="muted">Hit the arrow (or WASD) before the ring closes.</p>' +
         '<div class="cft-dance-stage"><div class="cft-dance-ring"></div><div class="cft-dance-arrow">🎵</div></div>' +
         '<div class="cft-dance-score"><span data-hit>0</span> / ' + n + '</div><div class="cft-dance-pads">' +
         arrows.map((a, k) => '<button type="button" data-k="' + k + '">' + a[1] + '</button>').join('') + '</div></div>', 'cft-center');
@@ -987,7 +987,7 @@ function create(G, root) {
     ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
     ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
-    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
+    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'Nosy-O-Meter: hot and cold for hidden stashes'], ['B', 'toot (yes, really)'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
   ];
   const HELP_TOUCH = [
     ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
@@ -1632,6 +1632,7 @@ function create(G, root) {
     else if (e.code === 'KeyQ') { if (!e.repeat) handDown('foam'); }
     else if (e.code === 'KeyH') U.help();
     else if (e.code === 'KeyI') U.wardrobe();
+    else if (e.code === 'KeyX') { if (!e.repeat && G.finder) G.finder.toggle(); }   // hot and cold (cft-finder.js)
     else if (e.code === 'KeyB') { if (!e.repeat && G.chaos) G.chaos.fart(); }
   }
   document.addEventListener('keydown', onKey);
@@ -2122,15 +2123,16 @@ function create(G, root) {
     const v = G.color.summary(), h = v.here, T = v.T;
     const bar = (lv, col) => '<div class="cft-bar"><i style="width:' + Math.round(lv * 100) + '%;background:' + col + '"></i></div>';
     const COLS = ['#ff8a3d', '#6b4eff', '#20c997'];
+    const lock = i => h.held[i] > 0.005 ? ' 🔒 You earned ' + Math.round(h.raw[i] * 100) + '%; the Static lets ' + Math.round(h.gate * 100) + '% through. Liberate places to set the rest free.' : '';
     const how = [
-      'Free places: outposts (Tom Hearton\'s, groceries) ' + T.wOutpost + ' pts, metro stations ' + T.wMetro + ' pts, walking into a shop (E) ' + T.wShop + ' pt (made-up shops ' + T.wMadeUp + '). ' + Math.round(h.lib * 10) / 10 + ' / ' + h.libT + ' pts.',
-      'Find secret stashes in the tight gaps between buildings: ' + h.found + ' / ' + T.secretTarget + '.',
-      'Bonk figments inside this block: ' + h.kills + ' / ' + T.killTarget + ' (champions count 2, rares 3, guardians 5).'];
+      (h.need[0] ? 'Liberate about ' + h.need[0] + ' more: Tom Hearton\'s, groceries and metro stations.' : 'Every place it takes is free.') + ' Walking into shops (E) is the last ' + Math.round(T.shopShare * 100) + '%.',
+      'Stashes found in the tight gaps between buildings: ' + h.found + ' / ' + T.secretTarget + '.' + lock(1),
+      'Figments bonked in this block: ' + Math.min(h.kills, T.killTarget) + ' / ' + T.killTarget + ' (champions count 2, rares 3, guardians 5).' + lock(2)];
     const rows = v.LAYERS.map((L, i) => '<div class="cft-li"><span>' + L[1] + '</span><div><b>' + L[2] + ' · ' + Math.round(h.lv[i] * 100) + '%</b>' + bar(h.lv[i], COLS[i]) + '<small>' + how[i] + '</small></div></div>').join('');
     const list = v.list.slice(0, 14).map(q => '<div class="cft-row"><span>' + (q.here ? '📍 ' : '') + (q.done ? '🌈 ' : '') + 'Block ' + q.bx + ', ' + q.bz + (q.here ? ' (you are here)' : ' · ' + q.dist + ' km') + '</span><b>' + Math.round(q.avg * 100) + '%</b></div>').join('');
     return '<div class="cft-pcard cft-aura"><b>🎨 ' + (h.done ? 'This block is restored 🌈' : Math.round(h.avg * 100) + '% colour in this block') + '</b><span>' + v.restored + ' block' + (v.restored === 1 ? '' : 's') + ' restored</span>' +
-      '<small>The Static drained the colour out of the city. The map is cut into 2 km squares (your home sits in the middle of the first one). Each square gets its colour back in three layers, and when all three are full it is restored: cash, XP and a rainbow.' + (v.on ? '' : ' (Colour blocks are off in Settings: you see full colour everywhere.)') + '</small></div>' +
-      '<div class="cft-sec"><h4>This block</h4>' + rows + '</div>' +
+      '<small>The Static drained the colour out of the city. The map is cut into 2 km squares (your home sits in the middle of the first one). <b>Liberating places is the key.</b> It colours the buildings and decides how much of the rest can show: at home up to ' + Math.round(T.gateHome * 100) + '% without it, in every other block only ' + Math.round(T.gateAway * 100) + '%. Stashes colour the streets, figments the trees. What you earn above the limit waits and rushes out when you free a place.' + (v.on ? '' : ' (Colour blocks are off in Settings: you see full colour everywhere.)') + '</small></div>' +
+      '<div class="cft-sec"><h4>This block</h4>' + rows + '<label class="cft-check"><input type="checkbox" data-set="finder" ' + (save().settings.finder ? 'checked' : '') + '> 👃 Nosy-O-Meter: beep me to the stashes (X)</label></div>' +
       '<div class="cft-sec"><h4>Blocks you have been to</h4>' + list + '</div>';
   };
   // ---- the stunt update (cft-stunt.js, 2026-11-19): ramps and rings of fire that pop up when you drive
@@ -2253,6 +2255,7 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="street" ' + (st.street !== false ? 'checked' : '') + '> People talk out loud</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="jokes" ' + (st.jokes !== false ? 'checked' : '') + '> Jokes from above while you collect things</label>' +
+      '<label class="cft-check"><input type="checkbox" data-set="finder" ' + (st.finder ? 'checked' : '') + '> 👃 Nosy-O-Meter: beeps and a voice lead you to hidden stashes (X)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="announcer" ' + (st.announcer !== false ? 'checked' : '') + '> Announcer (cheers out loud when you do something great)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="cine" ' + (st.cine !== false ? 'checked' : '') + '> Cinematic mission scenes</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +
@@ -2264,7 +2267,7 @@ function create(G, root) {
       '<div class="cft-row"><span>Map size (N)</span><div class="cft-chips">' + MAP_SIZES.map(q => '<button type="button" class="cft-chipb ' + ((st.mapSize || 'm') === q ? 'on' : '') + '" data-act="mapsize" data-id="' + q + '">' + MAP_NAMES[q] + '</button>').join('') + '</div></div>' +
       '<p class="muted small">Every effect is on to begin with. Every effect… (or the ✨ button by the map, or O) switches each one off or on over the live picture. Auto steps down by itself when the game slows. Smooth suits laptops without a graphics card, Potato is for when speed is all that matters.</p></div>' +
       '<div class="cft-sec"><h4>Home address</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>' +
-      '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p></div>';
+      '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p><p class="muted small">Whoopee cushion sounds, from Wikimedia Commons, edited: “Flatulence” by JohnSumisu (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>), “Flatulences 03°2° JJZh” by Prononcateur and “Flatulence d\'Aimée” by PlatypussyPatrick (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</p></div>';
   };
 
   async function onPhoneClick(e) {
@@ -2276,6 +2279,7 @@ function create(G, root) {
     if (set) {
       save().settings[set.dataset.set] = set.checked; G.dirty();
       if (set.dataset.set === 'music' && window.ArkMusic) window.ArkMusic.enabled(set.checked);
+      if (set.dataset.set === 'finder' && G.finder) G.finder.changed();
       if (set.dataset.set === 'colour' && G.color) G.color.apply('snap');
       if (set.dataset.set === 'allApps') U.refreshPhone();
       return;

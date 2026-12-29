@@ -5008,6 +5008,13 @@ float cftWhole() {
   // 2026-12-25: the BEST free kerb around, not the first one found. A mapped sidewalk used to count as "road", so on every
   // street that has one the kerb was refused and people ended up in the alley behind the house (Max 38 m from your door).
   // Metres from (x, z) decide; the far side of the street, a back alley and every metre of wall in between cost extra.
+  // 2026-12-28 ("zoe is inside her store not outside of it"): never under a roof the coarse height grid missed or under the upper floors
+  // of a raised building (those are in no grid), and a closed courtyard behind the shop only when there is nothing else.
+  const covered = (x, z) => { for (const [a, b] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) if (roofAt(x + a, z + b) != null) return true;
+    for (const s of allSubs) if (s.reg && s.buildings && rectDist(s, x, z) < 60) { if (!s.raised) s.raised = s.buildings.filter(b => b.m >= 2.5); for (const b of s.raised) if (!b.gone && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && inRings(b.rings, x, z)) return true; }
+    return false; };
+  const boxedIn = (x, z) => { let k = 0; for (let a = 0; a < 16; a++) { const c = Math.cos(a * 0.3927), s = Math.sin(a * 0.3927); for (let r = 1; r < 26; r += 0.8) if (heightAt(x + c * r, z + s * r)) { k++; break; } if (a - k > 0) return false; } return true; };
+  W.covered = covered; W.boxedIn = boxedIn;
   W.standSpot = function (x, z, slot) {
     const s0 = (slot || 0) * 1.6;
     const wallsTo = (px, pz) => { const L = Math.hypot(px - x, pz - z), n = Math.ceil(L); let c = 0; for (let i = 1; i < n; i++) if (heightAt(px + (x - px) * i / n, pz + (z - pz) * i / n)) c++; return c; };
@@ -5026,6 +5033,8 @@ float cftWhole() {
             let c = Math.hypot(px - x - ux * s0, pz - z - uz * s0) + alley + (sd === own ? 0 : 5);
             if (c >= bs || !clearAt(px, pz, 0.55) || onStreet(px, pz) || carAt(px, pz, 0.3)) continue;
             c += wallsTo(px, pz) * 1.5 + (c < bs && W.propNear(px, pz, 0.9) ? 3 : 0);   // not in the middle of a café table
+            if (c < bs && covered(px, pz)) continue;
+            if (c < bs && boxedIn(px, pz)) c += 45;
             if (c < bs) { bs = c; best = { x: px, z: pz, yaw: Math.atan2(-sd * nx, -sd * nz) + Math.PI, onStreet: true }; }
           }
         }

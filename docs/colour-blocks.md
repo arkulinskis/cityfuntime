@@ -20,6 +20,20 @@ liberated they are full of colour. If all secret packages are found, the road an
 - **Left out on purpose**: losing colour again (no decay: progress stays earned), colour gates that block missions, paying for
   colour. Moving people, figments, pickups, signs and lights always keep their colour: they are what you look for in a grey world.
 
+## 2026-12-28: liberation is the key
+
+The user, at 67% with one shop liberated: "if both missions and liberation affect it, then it might make the player feel like
+liberation is not necessary". Three equal layers meant two thirds of a block without one liberation. Decided:
+
+- **Buildings** = liberated places (80%, 24 points = about 6 places, fewer if the block has fewer) + shops walked into (20%).
+- **The gate**: streets and nature never show more than gate = base + (1 - base) x share of places freed. Base: 50% in the first
+  block (where most missions are, so everyday play still shows), 15% everywhere else. Nothing freed = 40% at most at home, 17% elsewhere.
+- **Nothing is lost**: stashes and bonks above the gate are kept (🔒 on the chip) and come out when a place is freed, so a
+  liberation colours all three layers at once. Restored blocks stay restored. Older saves see one banner that explains the drop.
+- Missions add no colour themselves. In a block with nothing to liberate, walking into shops opens the gate.
+
+The table below is the first version; the numbers above replace it for buildings and full levels.
+
 ## How it works
 
 - **The grid**: 2 km squares; your home sits in the middle of block (0, 0). The grid is fixed per save (the world is built

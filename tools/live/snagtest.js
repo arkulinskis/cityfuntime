@@ -51,6 +51,23 @@ window.__snagOut = []; window.__snagDone = false;
     { // voices of the street (cft-voices.js): people speak plainly, creatures only make noises
       const V = G.voices, lines = D.CHATTER.concat(D.CHAOS.CHATTER, D.STATIC_LINES), none = lines.filter(t => !V.clip(t.replace('{place}', 'x'), t)), m = F.spawnMonster('slime', p.x + 6, p.z, { hp: 5 }), who = m && V.who(m.obj), ped = W.life.peds && W.life.peds[0], w2 = ped && V.who(ped.obj);
       ok(!none.length && who && who.noise && who.pitch <= 1.56 && (!w2 || (!w2.noise && w2.pitch < 1.25 && w2.pitch > 0.9)), lines.length + ' street lines have a voice; a figment goes "' + (who && who.noise) + '"' + (none.length ? '; silent: ' + none.slice(0, 3).join(' / ') : '')); if (m) F.removeMonster(m); }
+    { // the Nosy-O-Meter (cft-finder.js): hot and cold for the hidden stashes
+      const N = G.finder, T = D.TUNE.finder; let sp = G.camp.spots.find(q => !s.camp.secrets[q.id]); for (let i = 0; i < 20 && !sp; i++) { await sleep(150); G.stepSim(60); sp = G.camp.spots.find(q => !s.camp.secrets[q.id]); }
+      if (!sp) ok(false, 'no stash spots found for the finder test');
+      else { const at = d => { let b = null; for (let a = 0; a < 6.28 && !b; a += 0.2) { const x = sp.x + Math.cos(a) * d, z = sp.z + Math.sin(a) * d; if (W.clearAt(x, z, 0.4)) b = [x, z]; } b = b || [sp.x + d, sp.z]; p.x = b[0]; p.z = b[1]; };
+        const others = G.camp.spots.splice(0).filter(q => q !== sp); G.camp.spots.push(sp); const rate = d => { at(d); N.tick(0.3, false); const n = N.beeps; for (let i = 0; i < 300; i++) N.tick(1 / 60, false); return N.beeps - n; };
+        at(100); N.toggle(true); N.log.length = 0; const far = rate(100), mid = rate(45), near = rate(4), words = N.log.join(' ');
+        ok(far >= 2 && mid > far && near > mid * 2, 'the finder beeps faster the closer you are (5 s: ' + [far, mid, near].join(' / ') + ')'); ok(/cold/.test(words) && /boiling/.test(words), 'and says it: ' + words);
+        at(30); N.tick(0.3, false); const dx = sp.x - p.x, dz = sp.z - p.z, y0 = W.cam.yaw; W.cam.yaw = Math.atan2(-dx, -dz); const a = N.sense(); W.cam.yaw += Math.PI / 2; const b = N.sense(); W.cam.yaw += Math.PI / 2; const c = N.sense(); W.cam.yaw = y0;
+        ok(a.front > 0.99 && Math.abs(a.pan) < 0.05 && b.pan > 0.95 && c.front < -0.99, 'ahead = in the middle; turned left, it is in the right ear; behind = dull');
+        const el = document.querySelector('.cft-nose'); ok(el && !el.hidden && el.classList.contains('on') && el.querySelectorAll('u.f').length > 0, 'its card shows ' + el.textContent.replace('X', ''));
+        document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX', bubbles: true })); ok(!s.settings.finder, 'X switches it off'); G.camp.spots.push(...others); } }
+    { // Gym Rat is a workout, and "reach N" always asks for more than you have
+      const m = D.MISSIONS.find(z => z.id === 's-kim-gym'), had = s.stats.style; ok(m.steps.length >= 4 && !m.steps.some(z => z.do === 'stat'), 'Gym Rat: ' + m.steps.map(z => z.do).join(', '));
+      s.stats.style = 20; const old = s.m['c5-glowup']; s.m['c5-glowup'] = { s: 'active', st: 0 }; G.beginStep('c5-glowup'); const need = s.m['c5-glowup'].b, txt = G.stepText('c5-glowup'); ok(need === 21 && /Style 21/.test(txt), 'Style 20 already: "' + txt + '"'); s.stats.style = had; if (old) s.m['c5-glowup'] = old; else delete s.m['c5-glowup']; }
+    { // people wait outside: no roof, no closed yard, at every place there is
+      let n = 0, bad = 0, box = 0; for (const pl of G.allPlaces()) if (pl.kind !== 'metro' && pl.pin && n < 400) { n++; const st = W.standSpot(pl.pin.x, pl.pin.z, n % 5 - 2); if (W.covered(st.x, st.z)) bad++; if (W.boxedIn(st.x, st.z)) box++; }
+      ok(!bad && box <= n * 0.02, n + ' places: ' + bad + ' people under a roof, ' + box + ' in a closed yard'); }
     { // the graphics card stays open and the game goes on (cft-ui.js gfxPanel)
       U.gfxPanel(); const x0 = p.x, z0 = p.z, open = !!document.querySelector('.cft-gfx') && !U.menuOpen(); for (let i = 0; i < 60; i++) { I.f = 1; G.stepSim(1); } stop(); const went = Math.hypot(p.x - x0, p.z - z0);
       const id0 = G.styleOf().id; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'BracketRight', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'BracketRight', bubbles: true })); const on = document.querySelector('.cft-gfx [data-gl][aria-pressed="true"]');

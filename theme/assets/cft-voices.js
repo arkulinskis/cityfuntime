@@ -3,7 +3,7 @@
    voices with nothing on top; everything that isn't a person makes a small round noise and never says a word.
    Every speech bubble near you (W.say in cft-world.js -> W.onSay) is heard. The clips are made on the user's PC: people by
    tools/voice_npcs.py (Kokoro; lines from tools/npc_lines.mjs), noises by tools/creature_noises.py. They live next to the mission
-   voices on the media Worker: vo/cftnpc2/<key><f|m>.mp3 and c_<family><0-7>.mp3. cft-npcvo.js (window.CFT_NPCVO) lists the keys.
+   voices on the media Worker: vo/cftnpc2/<key><f|m>.mp3 and c-<family><0-7>.mp3 (the Worker serves no underscores). cft-npcvo.js (window.CFT_NPCVO) lists the keys.
    A person keeps one voice height (children higher), a creature keeps one family of noises, higher the smaller it is.
    CFTVoices.key(text) · CFTVoices.NOISES · CFTVoices.attach(G) -> G.voices {who(obj), clip(text), on(), stats, stop(), destroy()}
    Knobs: D.TUNE.voices. Setting: "People talk out loud" (settings.street, on unless switched off; silent when sound is off). */
@@ -77,7 +77,7 @@ V.attach = function (G) {
     if (live.length >= T.max) { if (!answer) return; end(live[0]); }
     const v = S.who(obj), c = v.noise ? null : S.clip(text, raw), pitch = c && c.c === 'soft' ? 1 + (v.pitch - 1) * 0.7 : v.pitch;
     if (!v.noise && !c) { stats.missed++; return; }   // words nobody recorded: only the bubble
-    const file = v.noise ? 'c_' + v.noise + (parseInt(V.key(text).slice(0, 5), 36) + obj.id) % 8 : c.k + v.sex, o = { obj, b, v, t: performance.now(), file }; live.push(o);
+    const file = v.noise ? 'c-' + v.noise + (parseInt(V.key(text).slice(0, 5), 36) + obj.id) % 8 : c.k + v.sex, o = { obj, b, v, t: performance.now(), file }; live.push(o);
     try { audio(); } catch (e) { live.pop(); return; }
     load(file).then(buf => {
       if (!alive || !live.includes(o) || !obj.parent || performance.now() - o.t > T.late * 1000) { end(o); return; }   // too late to be the same moment

@@ -1828,6 +1828,17 @@ anvil-dropzone { display: contents; }
 .cft-colour { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 auto; min-height: 30px; padding: 3px 10px; border: 2px solid #1f1a3d; border-radius: 999px; background: #fff; color: #1f1a3d; font: 800 .78rem/1 var(--font-body); cursor: pointer; pointer-events: auto; box-shadow: 2px 2px 0 #1f1a3d; transition: transform var(--dur-press) var(--ease-out); }
 .cft-colour:hover { transform: translateY(-1px); } .cft-colour:active { transform: translate(1px, 1px); }
 .cft-colour:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+/* the Nosy-O-Meter (cft-finder.js) */
+.cft-nose { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 3px 9px; border: 2px solid #1f1a3d; border-radius: 999px; background: #fff; color: #1f1a3d; font: 800 .78rem/1 var(--font-body); cursor: pointer; pointer-events: auto; white-space: nowrap; }
+.cft-nose[hidden], .cft-nose:not(.on) .cft-nbars, .cft-nose em:empty { display: none; }
+.cft-nose.on { background: #1f1a3d; color: #fff; }
+.cft-nose:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+.cft-nose em { font-style: normal; }
+.cft-nbars { display: inline-flex; gap: 2px; align-items: flex-end; height: 15px; } .cft-nbars u { width: 5px; border-radius: 2px; background: rgba(255, 255, 255, .25); }
+.cft-nbars u:nth-child(1) { height: 5px; } .cft-nbars u:nth-child(2) { height: 7px; } .cft-nbars u:nth-child(3) { height: 10px; } .cft-nbars u:nth-child(4) { height: 12px; } .cft-nbars u:nth-child(5) { height: 15px; }
+.cft-nbars u.f { background: var(--nc); }
+.cft-nose kbd { font: 700 .66rem/1 var(--font-body); padding: 3px 5px; border-radius: 5px; background: rgba(120, 110, 170, .28); color: inherit; }
+@media (max-width: 720px) { .cft-nose kbd { display: none; } }
 .cft-colour.gain { animation: cft-cgain 600ms var(--ease-out); }
 @keyframes cft-cgain { 0% { transform: scale(1); box-shadow: 2px 2px 0 #1f1a3d, 0 0 0 0 rgba(255, 194, 31, .75); } 30% { transform: scale(1.08); } 100% { transform: scale(1); box-shadow: 2px 2px 0 #1f1a3d, 0 0 0 10px rgba(255, 194, 31, 0); } }
 .cft-colour.done { background: #fff6d6; border-color: #b8860b; }

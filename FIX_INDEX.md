@@ -59,6 +59,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
 | People talking out loud | `cft-voices.js`, clip list `cft-npcvo.js` (made by tools/voice_npcs.py) | `CFTVoices` (`G.voices`: who, clip, stats) | quick |
 | Small games round the things you collect | `cft-snag.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
+| Hot-and-cold finder for hidden stashes (Nosy-O-Meter, X) | `cft-finder.js`, voice tools/voice_finder.py | `CFTFinder` (`G.finder`: toggle, sense, found) | snag |
 | Jokes from above while collecting | `cft-jokes.js`, clip list `cft-jokevo.js` (made by tools/voice_jokes.py from tools/jokes.txt) | `CFTJokes` (`G.jokes`: fetched, stop, now) | snag |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
@@ -230,6 +231,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Roof surfaces, weird rooftops | "roof too plain", "too many gnomes", "cushion too high", "golf ball stuck" | cft-gfx `flatRoof` `roofPaint`, cft-world `FLAT_MIX` `roofs.rf`; cft-roofs `THINGS` `plan` `spot` `found` `settle` | `D.TUNE.roofs`, `D.ROOFS` | --wild, --gfxset |
 | Voices of passers-by, drivers, animals, figments | "too loud", "too weird", "everybody talks at once", "this line is silent" | cft-voices `NOISES` `who` `chain` `place`; noises: tools/creature_noises.py, cft-world `W.say` -> `W.onSay`; clips: tools/npc_lines.mjs (lines), tools/voice_npcs.py (`STYLES`, voices), upload r2_deploy `--only=vo/cftnpc1/` | `D.TUNE.voices` | quick |
 | Collecting: the six games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses), `D.SNAG` (words, which game suits which thing), cft-snag `KINDS`; suite `--snag` |
+| Nosy-O-Meter | "beeps too loud", "talks too much", "can't tell the side" | cft-finder `beep` `say` `pick` `draw`; `D.TUNE.finder` |
+| Whoopee / toot sounds | "louder", "other sound" | cft-chaos `fartSound` `FARTS`; tools/farts.py |
 | Jokes from above | "not funny", "too often", "too loud" | tools/jokes.txt (then voice_jokes.py + upload), `D.TUNE.jokes`, voice: `WAYS` `hall` `rumble` in tools/voice_jokes.py |
 | Square boxes for icons | "a box instead of an icon" | tools/emoji_font.py --check, cft-kit `emojiFont`; font family `cft-emoji` first in every emoji font list |
 | Shadows | "no shadows", "floating", "too dark" | cft-world `fitShadow` `followLight` (sun), `blobTex` `updateBlobs` (`tall` = the long one of people), PERF_LEVELS `shadowR` `shadowPx` `modelShadowR` |

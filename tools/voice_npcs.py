@@ -85,7 +85,7 @@ def main():
                           "   folk and soft: <media base><dir><key>f.mp3 and ...m.mp3. The key: CFTVoices.key (cft-voices.js) */\n"
                           "window.CFT_NPCVO = " + json.dumps(dict(dir=DIR, **keys), separators=(",", ":")) + ";\n").encode())
     used = {ln["key"] + w for ln, w in jobs}
-    old = [p for p in OUT.glob("*.mp3") if p.stem not in used and not p.stem.startswith("c_")]   # c_: creature_noises.py
+    old = [p for p in OUT.glob("*.mp3") if p.stem not in used and not p.stem.startswith("c-")]   # c-: creature_noises.py
     for p in old:
         p.unlink()
     print("done in %.0f s, %.1f MB, %d old clips removed, odd: %s" % (time.time() - t0, sum(p.stat().st_size for p in OUT.glob("*.mp3")) / 1e6, len(old), bad))

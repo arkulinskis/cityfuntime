@@ -781,6 +781,9 @@ function mount(root, opts) {
   // how far a spot is from the walls around it, in steps up to D.TUNE.trail.wall (mission things keep that far away where the street allows it)
   const wallGap = (x, z) => { const m = D.TUNE.trail.wall; for (const g of [m, m * 0.75, m * 0.5]) if (W.clearAt(x, z, g)) return g; return 0.8; };
   G.beginStep = id => beginStep(id);   // the goal sweep test
+  // "Reach Style 5" with Style 20 was over before it began (2026-12-28, the user: "i just started it and it auto finished"): the goal is
+  // at least one more than you have now. Happiness goes up and down by itself, so it keeps its number.
+  const statGoal = step => step.stat === 'happy' ? step.n : Math.max(step.n, Math.floor(stat(step.stat)) + 1);
   function beginStep(id) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
     if (!step) return completeMission(id);
@@ -795,6 +798,7 @@ function mount(root, opts) {
       case 'deliver': giveItem(step.item, step.n || 1); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.d0 = Math.round(dist(xz(ms.tg), P())); break;
       case 'visit': ms.p = []; if (step.time) visitPlan(step); break;
       case 'walk': ms.b = W.player.footMoved; break;
+      case 'stat': ms.b = statGoal(step); break;
       case 'chat': ms.b = counter('chats'); break;
       case 'rush': ms.b = counter('rush'); break;
       case 'tag': ms.b = counter('tags'); break;
@@ -991,8 +995,8 @@ function mount(root, opts) {
         addMoney(-amt, ''); G.sfx.cash();
         await completeStep(id);
       } else if (step.do === 'dance') {
-        const sc = await U.dance(step.n || 8, (step.speed || 1) * (isFriend('zoe') ? 0.85 : 1));
-        if (sc >= 0.7) { addStat('charm', 0.25, true); await completeStep(id); } else { U.banner('So close!', 'You hit ' + Math.round(sc * 100) + '%. You need 70%. Try again!', 'fail'); }
+        const sc = await U.dance(step.n || 8, (step.speed || 1) * (isFriend('zoe') ? 0.85 : 1), step.title);
+        if (sc >= 0.7) { addStat(step.gain || 'charm', 0.25, true); await completeStep(id); } else { U.banner('So close!', 'You hit ' + Math.round(sc * 100) + '%. You need 70%. Try again!', 'fail'); }
       } else if (step.do === 'quiz') {
         const ok = await U.quiz(step.qs, step.need || Math.ceil(step.qs.length * 0.7), D.CAST[m.giver]);
         if (ok) { addStat('smarts', 0.5, true); await completeStep(id); }
@@ -1056,7 +1060,7 @@ function mount(root, opts) {
           break;
         case 'buy': if (slow && (owned(step.item) || has(step.item) || counter('buy_' + step.item) > ms.b || (D.ITEMS[step.item].pet && save.pets.some(q => q.kind === D.ITEMS[step.item].pet)))) completeStep(id); break;
         case 'have': if (slow && save.money >= step.money) completeStep(id); break;
-        case 'stat': if (slow && stat(step.stat) >= step.n) completeStep(id); break;
+        case 'stat': if (slow && stat(step.stat) >= (ms.b || step.n)) completeStep(id); break;
         case 'level': if (slow && G.level() >= step.n) completeStep(id); break;
         case 'own': if (slow && ownCount(step) >= (step.n || 1)) completeStep(id); break;
         case 'walk': if (slow && W.player.footMoved - ms.b >= step.m) completeStep(id); break;
@@ -1290,7 +1294,7 @@ function mount(root, opts) {
     if (step.do === 'rush') c = Math.min(step.n, counter('rush') - ms.b) + '/' + step.n;
     if (step.do === 'count' && step.n > 1) c = Math.max(0, Math.min(step.n, counter(step.key) - (ms.b || 0))) + '/' + step.n;
     if (step.do === 'have') c = fmt$(Math.min(save.money, step.money)) + '/' + fmt$(step.money);
-    if (step.do === 'stat') c = Math.floor(stat(step.stat)) + '/' + step.n;
+    if (step.do === 'stat') { c = Math.floor(stat(step.stat)) + '/' + (ms.b || step.n); if (ms.b > step.n) t = t.replace(String(step.n), ms.b); }
     if (step.do === 'level') c = G.level() + '/' + step.n;
     if (step.do === 'own' && step.n > 1) c = Math.min(ownCount(step), step.n) + '/' + step.n;
     if (step.when) t += ' · ' + fmtH(step.when[0]) + '–' + fmtH(step.when[1]);
@@ -1830,7 +1834,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       tiers.forEach((a, i) => { const used = new Set(tiers.slice(0, i).filter(b => Math.hypot(a.x - b.x, a.z - b.z) < 5).map(b => b.tier)); a.tier = 0; while (used.has(a.tier)) a.tier++; });
       for (const [key, a] of rt.actors) {
         const s = spots.get(key);
-        const walled = !!W.clearAt && !W.clearAt(a.x, a.z, 0.4);   // a building that loaded after they were placed
+        const walled = !!W.clearAt && (!W.clearAt(a.x, a.z, 0.4) || W.covered(a.x, a.z));   // a building that loaded after they were placed
         if ((!a.fixed || walled) && W.standSpot && !a.obj.userData.cine) {   // no street was loaded when they appeared: find their place now
           const st = W.standSpot(s.px, s.pz, a.slot);
           if (st.onStreet || (walled && W.clearAt(st.x, st.z, 0.4))) { a.x = st.x; a.z = st.z; a.fixed = st.onStreet; a.obj.position.set(st.x, W.surfaceAt(st.x, st.z), st.z); a.obj.rotation.y = a.obj.userData.standYaw = st.yaw; stand(s, a); rt.goalDirty = true; }
@@ -2734,7 +2738,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if ((step.do === 'race' || step.do === 'chase') && !(rt.race && rt.race.mission === id) && !(rt.chase && rt.chase.mission === id) && ms.tg && dist(xz(ms.tg), p) < 12)
         return { t: step.do === 'race' ? '🏁 Start the race' + raceTimes(id) : '❗ Start the chase', fn: () => triggerStep(id) };
       if (['photo', 'pay', 'dance', 'quiz'].includes(step.do) && step.at !== 'giver' && ms.tg && dist(xz(ms.tg), p) < (step.do === 'photo' ? 16 : 10))
-        return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
+        return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: step.act || '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
       if (step.do === 'sleep' && dist(homeDoor(), p) < 7) return { t: '😴 Sleep', fn: () => triggerStep(id) };
     }
     // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
@@ -3147,6 +3151,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
     if (G.jokes) G.jokes.tick(paused ? 0 : dt);
+    if (G.finder) G.finder.tick(dt, paused);
     if (G.snag) G.snag.tick(dt, paused || rt.busy);
     if (G.voices) G.voices.tick();
     if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
@@ -3298,6 +3303,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
+    if (window.CFTFinder) G.finder = window.CFTFinder.attach(G);   // hot and cold for the hidden stashes (cft-finder.js, 2026-12-28)
     if (window.CFTJokes) G.jokes = window.CFTJokes.attach(G);   // a voice from above between two things to collect (cft-jokes.js, 2026-12-28)
     if (window.CFTSnag && G.fun) G.snag = window.CFTSnag.attach(G, { bump, collect });   // six small games round the things you collect (cft-snag.js, 2026-12-28)
     if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)
@@ -3386,7 +3392,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['jokes', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['finder', 'jokes', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story') G[n] = null;
       }
