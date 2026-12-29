@@ -1260,7 +1260,10 @@ D.KEEPER_LINES = {
   joke: ['Not funny! Okay, a little funny! COME BACK!', 'I INVENTED that prank!'], salon: ['Bad hair day incoming!', 'I\'ll give you bangs!'],
   any: ['HEY! YOU!', 'Get back here!', 'I know your face!', 'My shop! My beautiful shop!', 'You\'ll pay for that! Literally!', 'STOP! In the name of retail!'],
 };
-D.KEEPER_GIVEUP = ['*wheeze* ...next time...', 'I\'m too old for this.', 'You\'re banned! BANNED!', 'I\'ll remember that face!'];
+D.KEEPER_GIVEUP = ['*wheeze* ...next time...', 'I\'m too old for this.', 'You\'re banned! BANNED!', 'I\'ll remember that face!'];   // after a prank
+// a grumpy competitor: you did nothing wrong, so nobody is banned and nothing costs money
+D.RIVAL_SHOUT = ['Two shops! ONE street! Do the maths!', 'I was here FIRST! By a week!', 'My cousin buys from YOU now! My COUSIN!', 'Your sign is nicer than mine and I HATE it!'];
+D.RIVAL_GIVEUP = ['*wheeze* ...may the best shop win...', 'Fine! Healthy competition! Hmph!', 'I left the till open. BYE.', 'Nice shop, by the way. ...I said nothing!'];
 D.RIVAL_LINES = ['YOU! You\'re stealing my customers!', 'There\'s the competition! Get \'em!', 'Your {biz} is ruining me!'];
 // which made-up shops see you as the competition, once you own a business
 D.RIVALS = { coffee: 'cafe', lemonade: 'icecream', foodtruck: 'fastfood', pizzeria: 'restaurant', sushi: 'restaurant', bistro: 'restaurant', laundromat: 'laundry',

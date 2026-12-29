@@ -1516,7 +1516,7 @@ function attach(G, api) {
     const i = F.chasers.indexOf(c);
     if (i >= 0) F.chasers.splice(i, 1);
     if (c.onEnd) c.onEnd(won);
-    if (!c.keepObj) { const obj = c.obj; sayAt(obj, pick(D.KEEPER_GIVEUP), 2.2); c.fade = 1; later(2300, () => W.removeObj(obj)); }
+    if (!c.keepObj) { const obj = c.obj; sayAt(obj, pick(c.giveUp || D.KEEPER_GIVEUP), 2.2); c.fade = 1; later(2300, () => W.removeObj(obj)); }
     if (!F.chasers.length && !G.rt.race && !G.rt.chase) U.timer(null);
   }
   function updateChasers(dt) {
@@ -1547,7 +1547,7 @@ function attach(G, api) {
         const cost = c.catchCost ? Math.min(Math.floor(s.money), c.catchCost) : 0;
         if (cost) { s.money -= cost; U.hud.bump('money'); }
         W.pop(p.x, p.y + 2.5, p.z, 'BONK!', '#ff5c8a'); W.shake(0.5); G.sfx.fail();
-        if (c.kind !== 'sweet') { U.banner('💢 Caught by ' + c.name + '!', cost ? 'You paid ' + fmt$(cost) + ' for the damages. You\'re even.' : 'A firm bonk on the head. You\'re even.', 'fail'); api.bump('caught'); }
+        if (c.kind !== 'sweet') { U.banner('💢 Caught by ' + c.name + '!', c.rival ? 'A long speech about loyalty cards. That was the whole punishment.' : cost ? 'You paid ' + fmt$(cost) + ' for the damages. You\'re even.' : 'A firm bonk on the head. You\'re even.', 'fail'); api.bump('caught'); }
         endChase(c, false); continue;
       }
       if (left <= 0 || d > 60) { endChase(c, true); continue; }
@@ -1600,12 +1600,12 @@ function attach(G, api) {
   };
   function startKeeper(pl, o) {
     const lines = (D.KEEPER_LINES[pl.kind] || []).concat(D.KEEPER_LINES.any);
-    chase({ kind: 'keeper', obj: keeperObj(pl), x: o.x, z: o.z, name: pl.name, lines: o.lines || lines, secs: o.secs, wait: o.wait || 0.8, catchCost: 5 + G.level() * 2,
+    chase({ kind: 'keeper', obj: keeperObj(pl), x: o.x, z: o.z, name: pl.name, lines: o.lines || lines, secs: o.secs, wait: o.wait || 0.8, catchCost: o.rival ? 0 : 5 + G.level() * 2, giveUp: o.rival && D.RIVAL_GIVEUP, rival: o.rival,
       onEnd: won => {
         const f = fun();
         if (won) {
           api.bump('escapes'); G.addXp(o.xp || 15); G.addStat('cred', 0.1, true); G.sfx.done();
-          U.feed('🏃', 'Lost them! ' + (o.ban ? pl.name + ' has banned you for 2 days.' : 'Too slow, shopkeeper.'));
+          U.feed('🏃', 'Lost them! ' + (o.ban ? pl.name + ' has banned you for 2 days.' : o.rival ? pl.name + ' went back to work. No hard feelings.' : 'Too slow, shopkeeper.'));
           if (o.ban) f.grudges[pl.id] = save().day + (G.rpg && G.rpg.bonus('forgive') >= 1 ? 1 : 2);
         } else delete f.grudges[pl.id];
         G.dirty();
@@ -1629,8 +1629,8 @@ function attach(G, api) {
       pl.rivalT = G.rt.t; rivalCool = 50;
       const biz = Object.keys(s.biz).find(id => D.RIVALS[id] === pl.kind);
       const line = grudge ? 'YOU AGAIN!' : pick(D.RIVAL_LINES).replace('{biz}', biz ? G.BIZ[biz].n.toLowerCase() : 'shop');
-      U.banner('💢 ' + pl.name + ' spotted you!', grudge ? 'They remember the prank. Leg it!' : 'You\'re the competition. Leg it!', 'fail');
-      startKeeper(pl, { x: pl.pin.x, z: pl.pin.z, secs: 14, xp: 10, lines: [line].concat(D.KEEPER_LINES.any) });
+      U.banner('💢 ' + pl.name + ' spotted you!', grudge ? 'They remember the prank. Leg it!' : 'You did nothing wrong: your ' + (biz ? G.BIZ[biz].n.toLowerCase() : 'shop') + ' sells the same things. Leg it anyway!', 'fail');
+      startKeeper(pl, { x: pl.pin.x, z: pl.pin.z, secs: 14, xp: 10, rival: !grudge, lines: [line].concat(grudge ? D.KEEPER_LINES.any : D.RIVAL_SHOUT) });
       return;
     }
   }

@@ -213,9 +213,9 @@ window.__wildOut = []; window.__wildDone = false;
     } else info('no lamp post found for the metal check');
     clear(); sim(60);   // the powers' own pause
     const fi = K.spawnFire(pp.x + fwd().x * 5, pp.z + fwd().z * 5, 1);
-    const ms = F.spawnMonster('slime', fi.x + 2, fi.z, { hp: 50 }); ms.aggro = 0; ms.stun = 0; sim(1);
-    s.camp.elem = 5; K.power('water', true); sim(1);
-    ok(ms.stun > 2, 'water on a fire makes steam that blinds a figment next to it');
+    const ms = F.spawnMonster('slime', fi.x + 2, fi.z, { hp: 50 }); ms.aggro = 0; sim(1); fi.x = pp.x + fwd().x * 5; fi.z = pp.z + fwd().z * 5; ms.x = fi.x + 1.5; ms.z = fi.z; ms.stun = 0;   // spawning may move it aside
+    s.camp.elem = 5; const went = K.power('water', true); sim(1);
+    ok(ms.stun > 2, 'water on a fire makes steam that blinds a figment next to it (stun ' + ms.stun.toFixed(1) + ', power ' + went + ', fire ' + Math.hypot(fi.x - pp.x, fi.z - pp.z).toFixed(1) + ' m off, figment ' + Math.hypot(ms.x - fi.x, ms.z - fi.z).toFixed(1) + ' m from it)');
     clear(); F.heal(9999);
     const f2 = K.spawnFire(pp.x, pp.z, 1.4); X.soak(10); const hpS = F.hp(); sim(45);
     ok(F.hp() >= hpS - 0.01, 'soaked = fireproof (standing in a fire, ' + Math.round(hpS) + ' -> ' + Math.round(F.hp()) + ')');
