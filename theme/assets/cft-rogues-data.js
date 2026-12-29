@@ -663,7 +663,7 @@ D.SUPER = {
 // ------------------------------------------------------------------------------------------ small surprises (cft-surprise.js)
 // Things that just happen near you, without a banner. every = seconds between them.
 D.SURPRISE = {
-  every: [34, 62], first: 25, pay: [6, 14],
+  pay: [6, 14],   // how often: D.TUNE.whimsy
   LINES: {
     piano: ['It was in tune when it left!', 'Sorry! Wrong floor!'],
     cheese: ['MY GOUDA!', 'STOP THAT CHEESE!', 'It has a head start!'],

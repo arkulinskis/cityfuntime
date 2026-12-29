@@ -1,7 +1,7 @@
 /* City Fun Time: small surprises (2026-12-29). The user: "There are a lot of random things i remember noticing last time, now I don't see
    them as much. Add more surprising stuff ... Add more random events and happenings."
 
-   Every 35-60 seconds something small just happens near you: no banner, no clock, no goal. You can watch it, or do something with it.
+   Now and then something small just happens near you (cft-fun F.whim: one clock with the street events, about every 15 minutes): no banner, no clock, no goal. You can watch it, or do something with it.
    (The big street events with a banner are cft-fun.js / cft-chaos.js / cft-wacky.js.) Fourteen of them:
    piano · cheese (stop it) · manhole (E) · cloud (it follows you; stand still with it) · phone (E: answer) · ducks · trolley · hat (catch it)
    door (walk through: you are on a roof) · statue (E) · letter · couch · can (a free super power, cft-super.js) · mirror (somebody copies you)
@@ -21,7 +21,7 @@ function attach(G, api) {
   const synth = () => (G.chaos && G.chaos.synth) || { chirp() {}, noise() {} };
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const Q = { now: null };
-  let alive = true, next = SP.first, bag = [];
+  let alive = true, bag = [];
   const GEOS = {}; let VC = null;
   function shape(name, fn) { if (!GEOS[name]) { const m = new W.Merge(); fn(m); const o = m.mesh(); GEOS[name] = keep(o.geometry); VC = VC || o.material; } const o = new THREE.Mesh(GEOS[name], VC); o.castShadow = !LOW; return o; }
   const put = (e, o, x, z, y) => { o.position.set(x, y == null ? gy(x, z) : y, z); W.scene.add(o); e.objs.push(o); return o; };
@@ -122,7 +122,7 @@ function attach(G, api) {
     Q.now = e; api.bump('surprises');
     return true;
   };
-  function stop() { const e = Q.now; if (!e) return; Q.now = null; if (EV[e.id].end) EV[e.id].end(e); for (const o of e.objs) if (o.parent) W.removeObj(o); next = rnd(SP.every[0], SP.every[1]); }
+  function stop() { const e = Q.now; if (!e) return; Q.now = null; if (EV[e.id].end) EV[e.id].end(e); for (const o of e.objs) if (o.parent) W.removeObj(o); F.whim.done(); }
   Q.stop = stop;
   Q.interaction = p => { const e = Q.now; return e && EV[e.id].use ? EV[e.id].use(e, p) || null : null; };
   const quiet = () => G.rt.race || G.rt.chase || F.event || F.dying || G.dreaming() || W.cine || W.ride().mode === 'drive' || (G.life && G.life.hush && G.life.hush()) || !(save().m['c1-couch'] && save().m['c1-couch'].s === 'done') || (G.camp && G.camp.megas.length > 0) || (G.build && G.build.on && G.build.on());
@@ -130,10 +130,13 @@ function attach(G, api) {
     if (!alive || paused) return;
     const e = Q.now;
     if (e) { e.t += dt; let done = false; try { done = EV[e.id].tick(e, dt); } catch (err) { console.error('[cft] surprise ' + e.id, err); done = true; } if (done || e.t > EV[e.id].secs || W.cine || G.dreaming()) stop(); return; }
-    if (calm() || quiet()) return;
-    next -= dt; if (next > 0) return;
+  };
+  // one of them, if this is a good moment (cft-fun.js asks when it is time for something silly)
+  Q.any = function () {
+    if (!alive || Q.now || calm() || quiet()) return false;
     const l = Q.ids.filter(id => !bag.includes(id)), id = pick(l.length ? l : Q.ids);   // every one of them once before any comes back
-    if (Q.start(id)) { bag.push(id); if (bag.length >= Q.ids.length - 2) bag.splice(0, 5); } else next = 5;
+    if (Q.start(id)) { bag.push(id); if (bag.length >= Q.ids.length - 2) bag.splice(0, 5); return true; }
+    return false;
   };
   Q.destroy = function () { alive = false; stop(); };
   return Q;

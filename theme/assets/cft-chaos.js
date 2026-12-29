@@ -1140,6 +1140,8 @@ function attach(G, api) {
     g.add(toy(m.mesh(), 'whale'));
     return g;
   }
+  let whaleDue = false;
+  C.whale = () => { if (whaleDue || C.sky.some(s => s.kind === 'whale')) return false; whaleDue = true; return true; };   // cft-fun.js F.whim: when
   function skyTick(dt) {
     skyT -= dt;
     const p = P();
@@ -1163,7 +1165,7 @@ function attach(G, api) {
     };
     if (count('blimp') < (LOW ? 1 : 2)) add('blimp', blimpModel(pick(CH.BLIMPS)), rnd(55, 75), rnd(3, 5));
     if (count('balloon') < (LOW ? 1 : 3)) add('balloon', balloonModel(), rnd(35, 80), rnd(1, 2.5));
-    if (!count('whale') && Math.random() < 0.04) { add('whale', whaleModel(), rnd(70, 90), 2.5); U.feed('🐋', 'Is that... a whale? In the sky? Sure. Why not.'); }
+    if (whaleDue && !count('whale')) { whaleDue = false; add('whale', whaleModel(), rnd(70, 90), 2.5); U.feed('🐋', 'Is that... a whale? In the sky? Sure. Why not.'); }
   }
 
   // screenshots and the play-test panel: put one of each where you want it

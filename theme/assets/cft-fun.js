@@ -1757,6 +1757,12 @@ function attach(G, api) {
     return true;
   }
   F.startEvent = startEvent;
+  // One clock for everything silly that starts by itself: street events here, the small surprises (cft-surprise.js) and the sky whale
+  // (cft-chaos.js). They had a clock each and came back to back (giant, giant kitten, whale). It counts play time and waits for a
+  // quiet moment. Whatever starts, also from a mission or a fight, sets it back.
+  const WH = D.TUNE.whimsy, span = a => a[0] + Math.random() * (a[1] - a[0]);
+  let whim = span(WH.first);
+  F.whim = { left: () => whim, set: s => { whim = s; eventT = 0; }, done: () => { whim = span(WH.every); } };
   F.endEvent = () => endEvent();
   function endEvent() {
     const ev = F.event; if (!ev) return;
@@ -1764,20 +1770,25 @@ function attach(G, api) {
     if (ev.wacky && G.wacky) G.wacky.endEvent(ev);
     for (const o of ev.objs) if (o.parent) W.removeObj(o);
     if (ev.peds && !ev.chaos) for (const q of ev.peds) { q.ctl = false; q.keep = false; const a = W.agentOn(q.obj.position.x, q.obj.position.z, false); if (a) { a.off = q.a.off; q.a = a; } }
-    F.event = null;
+    F.event = null; F.whim.done();
     eventT = 40 + Math.random() * 35;
   }
   let eventBag = [];   // no event twice in a row, and the ones you have not seen for longest first
   function updateEvent(dt) {
     const s = save(), p = P();
     if (!F.event) {
+      whim -= dt;
       if (quiet() || calm() || !onStory() || !G.allow('events') || G.rt.race || G.rt.chase || F.chasers.length) return;
       eventT -= dt;
       if (eventT > 0) return;
       eventT = 12; // try again soon if nothing could start here
       const night = isNight(), lv = G.level();
       const wantUfo = s.m['s-ufo'] && s.m['s-ufo'].s === 'active' && !(s.counters.ufos > (s.m['s-ufo'].b || 0));
-      if (wantUfo && startEvent('ufo')) return;
+      if (wantUfo && startEvent('ufo')) return;   // a mission waits for it
+      if (whim > 0 || (G.surprise && G.surprise.now)) return;
+      const luck = Math.random();
+      if (luck < WH.whale && G.chaos && G.chaos.whale && G.allow('sky') && G.chaos.whale()) { F.whim.done(); return; }
+      if (luck < WH.whale + WH.small && G.surprise && G.surprise.any()) return;
       const pool = D.EVENTS.filter(e => (!e.day || !night) && (!e.lvl || lv >= e.lvl) && (!e.chaos || (G.chaos && G.allow('chaosEvents'))) && (!e.wacky || (G.wacky && G.allow('chaosEvents') && G.wacky.fits(e.id))));
       const fresh = pool.filter(e => !eventBag.includes(e.id)), from = fresh.length ? fresh : pool;
       let tot = 0; for (const e of from) tot += e.w;

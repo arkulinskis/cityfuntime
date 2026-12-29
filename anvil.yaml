@@ -435,7 +435,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=c480de07c9">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
     <meta name="cft-asset" content="_/theme/cft-honk.js?v=57bd631663">
-    <meta name="cft-asset" content="_/theme/cft-content.js?v=304fddcf46">
+    <meta name="cft-asset" content="_/theme/cft-content.js?v=9d3ada8935">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=db90dcdf8b">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
     <meta name="cft-asset" content="_/theme/cft-levels.js?v=ce17a5089a">
@@ -445,11 +445,11 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=a30fdff7c5">
     <meta name="cft-asset" content="_/theme/cft-figures.js?v=90d75aab8b">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=84d947a5c6">
-    <meta name="cft-asset" content="_/theme/cft-fun.js?v=6b52f93276">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=564c961474">
+    <meta name="cft-asset" content="_/theme/cft-fun.js?v=1a02018805">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=8257d86bbf">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=11736aa949">
-    <meta name="cft-asset" content="_/theme/cft-chaos.js?v=9d6b16021a">
+    <meta name="cft-asset" content="_/theme/cft-chaos.js?v=ed47151860">
     <meta name="cft-asset" content="_/theme/cft-camp.js?v=60a50ea886">
     <meta name="cft-asset" content="_/theme/cft-wild.js?v=38c760f9e3">
     <meta name="cft-asset" content="_/theme/cft-roofs.js?v=be76316112">
@@ -470,11 +470,11 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-story.js?v=65cf8db589">
     <meta name="cft-asset" content="_/theme/cft-super.js?v=7fdfddfb42">
     <meta name="cft-asset" content="_/theme/cft-rogues.js?v=948a758e7e">
-    <meta name="cft-asset" content="_/theme/cft-surprise.js?v=26fed54476">
+    <meta name="cft-asset" content="_/theme/cft-surprise.js?v=730d1f1e16">
     <meta name="cft-asset" content="_/theme/cft-tale.js?v=055485832e">
     <meta name="cft-asset" content="_/theme/cft-life.js?v=66b7cadd52">
     <meta name="cft-asset" content="_/theme/cft-story-data.js?v=433885a284">
-    <meta name="cft-asset" content="_/theme/cft-rogues-data.js?v=b4e79505a7">
+    <meta name="cft-asset" content="_/theme/cft-rogues-data.js?v=efcaf19db0">
     <meta name="cft-asset" content="_/theme/cft-tale-data.js?v=6cf1a71b93">
     <meta name="cft-asset" content="_/theme/cft-stunt.js?v=e87229a917">
     <meta name="cft-asset" content="_/theme/cft-wreck.js?v=659400df10">

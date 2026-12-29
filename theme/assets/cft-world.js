@@ -2528,6 +2528,7 @@ float cftWhole() {
             const pc = { x, z, yaw, ux, uz, van, tint, sp };
             const list = van ? P.van : P['car' + sp];
             pc.prop = indexProp(s, van ? 'van' : 'car', list.length / 4, x, z, van ? { car: pc, tint } : { car: pc, tint, sp });
+            if (smashed.get(pc.prop.key) === 'gone') pc.gone = true;   // you borrowed it before this street was laid out again: not drawn, so not solid
             list.push(x, z, yaw, tint);
             if (!van) P.car.push(x, z, yaw, tint);
             addToBuckets(carBuckets, x - 2.5, z - 2.5, x + 2.5, z + 2.5, pc);
@@ -2712,7 +2713,7 @@ float cftWhole() {
     }
     return null;
   }
-  W.carAt = carAt;
+  W.carAt = carAt; W.traffic = () => life.cars;
   // A car driving in traffic at (x, z)? {c, along, across, hl, hw, top (world y of the bonnet or roof under that point), ux, uz}.
   // They are solid and springy (2026-12-24, the user: "give the cars that are driven on the road physics too so i can bounce
   // on them"): you bounce off the roof, they rock, dip and get shoved, then drive on. Never smashed, exploded or borrowed.
@@ -3657,7 +3658,7 @@ float cftWhole() {
     // parked cars next to you are drawn with the Blender model: a second, short instance list per kind that carsNear fills
     const nearCars = (im, geo) => {
       const hi = new THREE.InstancedMesh(cullGeo(geo), MAT.car, Math.min(im.count, CAR_MAX));
-      hi.setColorAt(0, white); hi.count = 0; hi.castShadow = true; hi.receiveShadow = false; hi.userData.near = true; hi.raycast = () => {};
+      hi.setColorAt(0, white); hi.count = 0; hi.castShadow = true; hi.receiveShadow = false; hi.userData.near = true; hi.userData.box = im.userData.box = spread(im); hi.raycast = () => {};
       culled(hi); im.userData.hi = hi; im.userData.on = []; (sCars = sCars || []).push(im);
     };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
@@ -3833,7 +3834,7 @@ float cftWhole() {
     }
     const named = s.named ? d < PERF.nameR + 20 : d < PERF.nameR;   // painted street names: gone before they are too small to read
     if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod) o.visible = named; }
-    if (s.cars) carsNear(s, d);
+    if (s.cars) carsNear(s);
   }
   // ---------------------------------------------------------------- the pools (2026-12-24)
   // The frame was limited by triangles (6-9 million, drawn at every quality level): a sub-tile is 400 m wide and switched its
@@ -3929,6 +3930,18 @@ float cftWhole() {
     }
     return p;
   }
+  // Where a list's things really stand. A long road belongs to one sub-tile and runs far out of it, with its parked cars, lamps and
+  // trees: measured to the sub-tile they were "too far" and not drawn right in front of you (2026-12-29, the user: "invisible cars").
+  function spread(im) {
+    const A = im.instanceMatrix.array, X = im.position.x, Z = im.position.z, b = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
+    for (let i = 0, a = 0; i < im.count; i++, a += 16) { const x = A[a + 12] + X, z = A[a + 14] + Z; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (z < b.z0) b.z0 = z; if (z > b.z1) b.z1 = z; }
+    return b;
+  }
+  // metres to a sub-tile's street furniture, wherever its roads go
+  function propDist(s, x, z) {
+    if (!s.propBox || s.propBox.of !== s.props) { const b = s.propBox = { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, of: s.props }; for (const k of ['lamp', 'hole']) { const L = (s.props && s.props[k]) || []; for (let i = 0; i < L.length; i += 3) { b.x0 = Math.min(b.x0, L[i]); b.x1 = Math.max(b.x1, L[i]); b.z0 = Math.min(b.z0, L[i + 1]); b.z1 = Math.max(b.z1, L[i + 1]); } } }
+    return rectDist(s.propBox, x, z);
+  }
   const _pf = new THREE.Vector3(), _pr = new THREE.Vector3();
   function updatePools() {
     const cp = camera.position, k = PERF.k || 1;
@@ -3941,12 +3954,11 @@ float cftWhole() {
     for (const p of POOLS.values()) p.n = 0;
     for (const s of allSubs) {
       if (!s.pool || !s.group || !s.group.visible) continue;
-      const sd = rectDist(s, cp.x, cp.z);
       for (const im of s.pool) {
         const u = im.userData, g0 = (cullSrc.get(im.geometry) || im.geometry).attributes.position;
         if (!u.bands || u.bandsAt !== g0 || u.bandsLow !== k < 0.6) { u.bands = poolBands(im); u.bandsAt = g0; u.bandsLow = k < 0.6; }
         const B = u.bands, last = B[B.length - 1][2] * k;
-        if (sd > last || !im.count) continue;
+        if (!im.count || rectDist(u.box || (u.box = spread(im)), cp.x, cp.z) > last) continue;
         const A = im.instanceMatrix.array, C = im.instanceColor && im.instanceColor.array, X = im.position.x, Y = im.position.y, Z = im.position.z, br = Math.min(9, B[0][0].boundingSphere.radius * 1.3);
         for (let i = 0, a = 0; i < im.count; i++, a += 16) {
           const x = A[a + 12] + X, z = A[a + 14] + Z, dx = x - cp.x, dz = z - cp.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -3988,9 +4000,9 @@ float cftWhole() {
     u.on.forEach((i, j) => im.setMatrixAt(i, u.sv[j]));
     u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true; poolT = null;
   }
-  function carsNear(s, d) {
+  function carsNear(s) {
     for (const im of s.cars) {
-      const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
+      const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], d = rectDist(u.box, player.pos.x, player.pos.z), px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
       if (CARS.ready && d < PERF.carR + 4) for (let i = 0; i < im.count; i++) {
         const j = u.on.indexOf(i), x = j >= 0 ? u.sv[j].elements[12] : A[i * 16 + 12], z = j >= 0 ? u.sv[j].elements[14] : A[i * 16 + 14], q = Math.hypot(x - px, z - pz);
         if (q < (j >= 0 ? PERF.carR + 4 : PERF.carR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
@@ -4032,7 +4044,7 @@ float cftWhole() {
       const amt = Math.max(W.night, rainNow, (W.haze || 0) * 1.2);
       if (amt > 0.3) for (const s of allSubs) {
         const L = s.props && s.props.hole;
-        if (!L || rectDist(s, p.x, p.z) > 45) continue;
+        if (!L || propDist(s, p.x, p.z) > 45) continue;
         for (let i = 0; i < L.length; i += 3) if (Math.hypot(L[i] - p.x, L[i + 1] - p.z) < 48 && hash(Math.round(L[i] * 3 + L[i + 1])) < 0.6 && Math.random() < 0.55) {
           AIR.puff(L[i], standAt(L[i], L[i + 1]) + 0.1, L[i + 1], { size: 0.5, grow: 3.2, life: 2.8, up: 1.0, spread: 0.16, col: 0xd6dce4, a: 0.15 * amt });
         }
@@ -7445,7 +7457,7 @@ float cftWhole() {
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), cx = player.pos.x + fx * 12, cz = player.pos.z + fz * 12;
     lampList.length = 0;
     for (const s of allSubs) {
-      if (!s.props || !s.props.lamp || rectDist(s, cx, cz) > 70) continue;
+      if (!s.props || !s.props.lamp || propDist(s, cx, cz) > 70) continue;
       const L = s.props.lamp;
       for (let i = 0; i < L.length; i += 3) {
         const x = L[i] - Math.sin(L[i + 2]) * 1.35, z = L[i + 1] - Math.cos(L[i + 2]) * 1.35, d = Math.hypot(x - cx, z - cz);
@@ -8411,7 +8423,7 @@ float cftWhole() {
     W.places.length = 0; W.placeIds.clear(); stations.length = 0; stationSubs = -1;
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
     for (const n of sigList) dropSignal(n);
-    snodes.clear(); sigList.length = 0; carBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;
+    snodes.clear(); sigList.length = 0; carBuckets.clear(); propBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;
     for (const id of [...signs.keys()]) dropSign(id);
     for (const p of life.peds) { removeObj(p.obj); if (p.dog) removeObj(p.dog); }
     for (const c of life.cars) removeObj(c.obj);

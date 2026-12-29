@@ -108,6 +108,17 @@ window.__gfxOut = []; window.__gfxDone = false;
       const a = at(); W.hitProp(e, 99, { x: 1, z: 0 }); picture(); const b = at(); ok(a > 0 && b < a, 'smashing a ' + e.k + ' takes it out of the picture (' + a + ' -> ' + b + ')'); }
     else info('nothing to smash near');
     G.setGfx({ preset: 'auto', sw: {} });
+    { // every car you can bump into is drawn (2026-12-29, "invisible cars"): parked ones in view, and traffic
+      const pp = W.player.pos, x0 = pp.x, z0 = pp.z, y0 = W.player.heading, T = window.THREE, f = new T.Vector3(), miss = []; let parked = 0, moving = 0, spots = 0;
+      const near = (x, z) => { for (const p of W.pools().list.values()) { const im = p.im, A = im.instanceMatrix.array, e = im.matrix.elements, b = im.geometry.boundingSphere; if (!im.visible || !b || b.radius < 1.4 || b.radius > 3.6) continue; for (let i = 0; i < p.n; i++) if (Math.abs(A[i * 16 + 12] + e[12] - x) < 0.15 && Math.abs(A[i * 16 + 14] + e[14] - z) < 0.15 && A[i * 16 + 5] > 0.3) return true; } return false; };
+      const roads = []; for (const s1 of W.subsNear(x0, z0, 420)) for (const list of Object.entries(s1.props || {})) if (/^(car\d|van)$/.test(list[0])) for (let i = 0; i < list[1].length; i += 4) { const x = list[1][i], z = list[1][i + 1], out = Math.max(s1.x0 - x, x - s1.x1, s1.z0 - z, z - s1.z1); if (Math.hypot(x - x0, z - z0) < 420) roads.push([out, x, z]); }
+      roads.sort((a, b) => b[0] - a[0]); const go = []; for (const q of roads) if (go.length < 14 && go.every(o => Math.hypot(o[1] - q[1], o[2] - q[2]) > 25)) go.push(q);   // first the cars furthest out of their own sub-tile
+      for (const q of go) { W.teleport(q[1] + 6, q[2] + 6, Math.PI / 4); G.stepSim(16, true); W.render(); G.stepSim(14, true); W.render(); spots++; const cam = W.camera; f.set(0, 0, -1).transformDirection(cam.matrixWorld);
+        const seen = new Set(); for (let dx = -30; dx <= 30; dx++) for (let dz = -30; dz <= 30; dz++) { const c = W.carAt(pp.x + dx, pp.z + dz, 0.2); if (c) seen.add(c); }
+        for (const c of seen) { const dx = c.x - cam.position.x, dz = c.z - cam.position.z, d = Math.hypot(dx, dz); if ((dx * f.x + dz * f.z) / d < 0.85) continue; parked++; if (!c.loose && !near(c.x, c.z)) miss.push('parked ' + d.toFixed(0) + ' m'); }
+        for (const c of W.traffic()) { moving++; let n = 0; if (c.obj.parent) c.obj.traverseVisible(o => { if (o.isMesh && o.geometry.attributes.position) n += o.geometry.attributes.position.count; }); if (n < 300) miss.push('traffic ' + c.kind); } }
+      ok(parked > 10 && !miss.length, 'every solid car is drawn: ' + parked + ' parked and ' + moving + ' driving at ' + spots + ' places, furthest ' + (go[0] ? go[0][0].toFixed(0) : 0) + ' m out of its sub-tile' + (miss.length ? '; NOT drawn: ' + miss.length + ' (' + miss.slice(0, 4).join(', ') + ')' : ''));
+      W.teleport(x0, z0, y0); G.stepSim(16, true); W.render(); }
   } catch (e) { out.push('FAIL crashed: ' + (e && e.stack || e)); }
   window.__gfxDone = true;
 })();

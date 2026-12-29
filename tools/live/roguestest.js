@@ -49,6 +49,18 @@ window.__roguesOut = []; window.__roguesDone = false;
       U.phone('hero'); await sleep(60); const pg = document.querySelector('.cft-phone-body'); ok(pg && /Super powers/.test(pg.textContent) && !/undefined|NaN/.test(pg.textContent), 'the Character page shows the cans'); U.closeAll(); await ready();
     }
 
+    // ---------- one clock for everything silly (2026-12-29: "every 15 minutes or so, otherwise it is too much")
+    if (part('surprises')) {
+      const CT = window.CFT_TEST, calm0 = CT.calm, names = [], T0w = D.TUNE.whimsy, whales = () => G.chaos.sky.filter(q => q.kind === 'whale').length;
+      const now = () => (F.event ? F.event.id : Q.now ? Q.now.id : null), stop = () => { if (F.event) F.endEvent(); if (Q.now) Q.stop(); };
+      stop(); let early = 0, late = 0, short = 0;
+      for (let round = 0; round < 3; round++) {
+        go(sp); clear(); await ready(); CT.calm = false; F.whim.set(600); const w0 = whales(); for (let i = 0; i < 60 && !now(); i++) sim(30); if (now() || whales() > w0) early++;   // a minute of play before it is time: nothing
+        clear(); F.whim.set(0); let got = null; for (let i = 0; i < 90 && !got; i++) { sim(30); clear(); got = now() || (whales() > w0 ? 'whale' : null); } CT.calm = calm0; if (got) names.push(got); else late++;
+        stop(); if (F.whim.left() < T0w.every[0] - 100) short++; await ready();
+      }
+      ok(!early && !late && !short, 'silly things share one clock: nothing early (' + early + '), each came when due (' + names.join(', ') + '), then ' + Math.round(F.whim.left() / 60) + ' minutes of peace' + (late || short ? ' LATE ' + late + ' SHORT ' + short : ''));
+    }
     // ---------- the surprises
     if (part('surprises')) for (const id of Q.ids) {
       go(sp); sim(3); clear(); X.stop(); let on = false; for (let i = 0; i < 20 && !on; i++) { on = Q.start(id); if (!on) { const q = W.randomWalkSpot(home.x, home.z, 30, 300); if (q) go(q); } }
