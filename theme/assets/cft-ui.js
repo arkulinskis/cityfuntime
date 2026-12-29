@@ -571,7 +571,13 @@ function create(G, root) {
     if (!hadMouse) return;
     setTimeout(() => { if (hadMouse && !stack.length && G.W && G.state() === 'play' && !G.rt.busy && !G.W.cine) G.W.lock(); }, 60);   // a dialog may be followed by the next one
   }
-  U.closeAll = () => { while (stack.length) stack[stack.length - 1].close(); };
+  U.closeAll = () => { while (stack.length) stack[stack.length - 1].close(); if (gfxOv) gfxOv.close(); };
+  // a card that stays beside the game: no pause, not in the stack (U.menuOpen doesn't know it)
+  function dock(html, onclose) {
+    const el = document.createElement('div'); el.className = 'cft-ov cft-gfxwrap stay'; el.innerHTML = html; const layer = $('[data-layer]'); if (layer) layer.appendChild(el);
+    if (G.W && G.W.isLocked && G.W.isLocked()) { U.wasLocked = false; G.W.unlock(); }
+    return { el, close() { el.remove(); onclose(); } };
+  }
   // Closing (2026-12-15, the user: "fast ease-out on open and quick ease-in on close, animate transform and opacity...
   // avoid overlapping/jittery transitions"): the real overlay goes at once (the game, its keys and its tests see it gone
   // that frame), and a copy without listeners plays a quick exit in its own layer (.cft-ghosts, after everything else).
@@ -618,29 +624,35 @@ function create(G, root) {
   const gfxNow = p => ({ res: p.px <= 0.62 ? 'low' : p.px < 0.95 ? 'mid' : p.px <= 1.3 ? 'high' : 'max', shadows: p.shadows ? 'on' : 'off', crowd: p.pedK <= 0.4 ? 'few' : p.pedK <= 0.7 ? 'some' : 'busy', detail: p.k <= 0.45 ? 'near' : p.k <= 0.8 ? 'mid' : 'far' });
   let gfxOv = null;
   const looks = () => G.W && G.W.post && G.W.post.looks;   // styles to try (cft-looks.js)
+  // It stays while you play (2026-12-28, the user: "stay on so i can change the visual setting and play a game a little to see how
+  // it feels"): a docked card, not an overlay, so nothing stops, and the keys and the mouse stay the game's. While the mouse steers the
+  // camera, O gives it back for the card; O again (or the X) closes it; a click on the game takes the mouse again.
   U.gfxPanel = function () {
-    if (gfxOv) { gfxOv.close(); return null; }
+    if (gfxOv && G.W.isLocked()) { U.wasLocked = false; G.W.unlock(); return gfxOv; }
+    if (gfxOv) { gfxOv.close(); backToMouse(); return null; }
     if (!G.W || !G.W.perf) return null;
-    const ov = gfxOv = overlay('<div class="cft-card cft-gfx" role="dialog" aria-label="Graphics settings"><header><b>Graphics</b><span class="cft-fps" data-fps></span><button type="button" class="cft-x" data-gx aria-label="Close">✕</button></header><div data-gbody></div></div>', 'cft-gfxwrap', { dismiss: true, onclose: () => { clearInterval(tick); gfxOv = null; } });
-    const body = ov.el.querySelector('[data-gbody]'), fps = ov.el.querySelector('[data-fps]');
+    const byKey = !!(G.W.isLocked && G.W.isLocked()), ov = gfxOv = dock('<div class="cft-card cft-gfx" role="dialog" aria-label="Graphics settings"><header><b>Graphics</b><span class="cft-fps" data-fps></span><button type="button" class="cft-x" data-gx aria-label="Close">✕</button></header><p class="cft-gstay">' + (G.W.TOUCH ? 'Stays open while you play.' : 'Stays open while you play. Click on the game to steer, <b>O</b> to get the mouse back.') + '</p><div data-gbody></div></div>', () => { clearInterval(tick); gfxOv = null; });
+    const card = ov.el.querySelector('.cft-gfx'), body = ov.el.querySelector('[data-gbody]'), fps = ov.el.querySelector('[data-fps]');
     const draw = () => {
       const cur = G.gfxOf(), p = G.W.perf(), now = gfxNow(p);
       body.innerHTML = '<div class="cft-gpre">' + GFX_NAMES.map(q => '<button type="button" data-gp="' + q[0] + '" aria-pressed="' + (cur.preset === q[0]) + '"><i>' + q[1] + '</i><b>' + q[2] + '</b><small>' + q[3] + '</small></button>').join('') + '</div>' +
+        (!p.low && looks() ? '<div class="cft-gfxh"><b>Style</b><span class="cft-seg"><button type="button" data-gl="" aria-pressed="' + !G.styleOf().id + '">Off</button></span></div>' + ['film', 'art'].map(kd => '<p class="cft-glk">' + (kd === 'film' ? 'Colour looks (LUTs)' : 'Drawn looks (shaders)') + '</p><div class="cft-glist">' + looks().list.filter(q => q.kind === kd).map(q => '<button type="button" data-gl="' + q.id + '" aria-pressed="' + (G.styleOf().id === q.id) + '"><i aria-hidden="true">' + q.e + '</i>' + q.n + '</button>').join('') + '</div>').join('') +
+            '<label class="cft-grow"><span>How strong</span><input type="range" min="10" max="100" step="5" data-gk value="' + Math.round(G.styleOf().k * 100) + '"></label><p class="cft-glk">[ and ] switch styles while you play</p>' : '') +
         GFX_ROWS.filter(r => !p.low || r[0] !== 'shadows').map(r => '<div class="cft-grow"><span>' + r[1] + '</span><div class="cft-seg" role="group" aria-label="' + r[1] + '">' + r[2].map(o => '<button type="button" data-gs="' + r[0] + '" data-gv="' + o[0] + '" aria-pressed="' + (now[r[0]] === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>').join('') +
         (p.low ? '<p class="small">This is the lighter city, without the effects. Choose Gorgeous or Pretty and open the game again for the full one.</p>' :
-          (looks() ? '<div class="cft-gfxh"><b>Style <small>(testing)</small></b><span class="cft-seg"><button type="button" data-gl="" aria-pressed="' + !G.styleOf().id + '">Off</button></span></div>' + ['film', 'art'].map(kd => '<p class="cft-glk">' + (kd === 'film' ? 'Colour looks (LUTs)' : 'Drawn looks (shaders)') + '</p><div class="cft-glist">' + looks().list.filter(q => q.kind === kd).map(q => '<button type="button" data-gl="' + q.id + '" aria-pressed="' + (G.styleOf().id === q.id) + '"><i aria-hidden="true">' + q.e + '</i>' + q.n + '</button>').join('') + '</div>').join('') +
-            '<label class="cft-grow"><span>How strong</span><input type="range" min="10" max="100" step="5" data-gk value="' + Math.round(G.styleOf().k * 100) + '"></label><p class="cft-glk">[ and ] switch styles while you play</p>' : '') +
           '<div class="cft-gfxh"><b>Effects</b><span class="cft-seg"><button type="button" data-ga="on">All on</button><button type="button" data-ga="off">All off</button></span></div><div class="cft-gfxs">' +
           G.W.fxList.map(f => '<button type="button" role="switch" data-ge="' + f.k + '" aria-checked="' + !!(p.fx && p.fx[f.k]) + '"><span>' + f.n + '</span><i aria-hidden="true"></i></button>').join('') + '</div>');
     };
     // redraw, then put the keyboard back where it was (the buttons are new)
-    const again = sel => { draw(); const b = body.querySelector(sel); if (b) b.focus({ preventScroll: true }); show(); };
+    let byMouse = false;   // clicked with the mouse: the card gives the keyboard back, or Space would press the button again instead of jumping
+    const again = sel => { const t = card.scrollTop; draw(); const b = body.querySelector(sel); if (b && !byMouse) b.focus({ preventScroll: true }); card.scrollTop = t; show(); };
     const show = () => { const p = G.W.perf(); fps.textContent = p.fps + ' fps'; fps.dataset.q = p.fps >= 50 ? 'good' : p.fps >= 30 ? 'ok' : 'bad'; };
     const tick = setInterval(show, 500);
     ov.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.gx != null) return ov.close();
-      if (b.dataset.gl != null) { G.setStyle({ id: b.dataset.gl || null }); G.dirty(); const t = ov.el.querySelector('.cft-gfx').scrollTop; again('[data-gl="' + b.dataset.gl + '"]'); ov.el.querySelector('.cft-gfx').scrollTop = t; return; }
+      byMouse = e.detail > 0; if (byMouse) b.blur();
+      if (b.dataset.gx != null) { ov.close(); backToMouse(); return; }
+      if (b.dataset.gl != null) { G.setStyle({ id: b.dataset.gl || null }); G.dirty(); again('[data-gl="' + b.dataset.gl + '"]'); return; }
       if (b.dataset.gp) { G.setGfx({ preset: b.dataset.gp, sw: {} }); G.sfx && G.sfx.click && G.sfx.click(); again('[data-gp="' + b.dataset.gp + '"]'); }
       else if (b.dataset.ge || b.dataset.ga) {
         const sw = Object.assign({}, G.gfxOf().sw), k = b.dataset.ge, fx = G.W.perf().fx; delete sw.glow;   // the old one-for-all switch
@@ -650,9 +662,12 @@ function create(G, root) {
       else if (b.dataset.gs) { G.setGfx({ sw: Object.assign({}, G.gfxOf().sw, { [b.dataset.gs]: b.dataset.gv }) }); again('[data-gs="' + b.dataset.gs + '"][data-gv="' + b.dataset.gv + '"]'); }
     });
     ov.el.addEventListener('input', e => { if (e.target.dataset.gk != null) { G.setStyle({ k: +e.target.value / 100 }); G.dirty(); } });
-    ov.el.addEventListener('keydown', e => { if (e.code === 'KeyO') { e.preventDefault(); e.stopPropagation(); ov.close(); } });
+    // the keyboard is in the card (opened with a key, no mouse in play): Tab and Space are the card's, Escape goes back to the game
+    ov.el.addEventListener('change', e => { if (e.target.dataset.gk != null) e.target.blur(); });
+    ov.el.addEventListener('keydown', e => { if (e.code === 'KeyO') { e.preventDefault(); e.stopPropagation(); ov.close(); } else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); document.activeElement.blur(); } else if (/^(Tab|Space|Enter|Arrow\w+)$/.test(e.code)) e.stopPropagation(); });
+    U.gfxSync = () => { if (gfxOv === ov) { const t = card.scrollTop; draw(); card.scrollTop = t; } };   // [ and ] changed the style
     draw(); show();
-    const on = body.querySelector('[aria-pressed="true"]'); if (on) on.focus({ preventScroll: true });
+    const on = body.querySelector('[aria-pressed="true"]'); if (on && !byKey && !hadMouse && !G.W.TOUCH) on.focus({ preventScroll: true });
     return ov;
   };
   // the game lowered the graphics by itself: say so once, and show where to change it
@@ -2237,6 +2252,7 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="street" ' + (st.street !== false ? 'checked' : '') + '> People talk out loud</label>' +
+      '<label class="cft-check"><input type="checkbox" data-set="jokes" ' + (st.jokes !== false ? 'checked' : '') + '> Jokes from above while you collect things</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="announcer" ' + (st.announcer !== false ? 'checked' : '') + '> Announcer (cheers out loud when you do something great)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="cine" ' + (st.cine !== false ? 'checked' : '') + '> Cinematic mission scenes</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +

@@ -33,9 +33,22 @@
     });
     return loaded[name];
   }
+  // Emoji this device can't draw come out as empty boxes: Windows 10 knows none newer than 2019 (2026-12-28, the user: "some items have a
+  // square box instead of an icon"). Where one of these has no colour in it, a small font with the newer ones is fetched
+  // (tools/emoji_font.py); "cft-emoji" stands in every font list and does nothing until then. Resolves when the font can be used.
+  function emojiFont(force) {
+    try {
+      var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 36; g.textBaseline = 'middle'; g.font = "26px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+      var drawn = function (e) { g.clearRect(0, 0, 36, 36); g.fillStyle = '#000'; g.fillText(e, 2, 19); var d = g.getImageData(0, 0, 36, 36).data; for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 24) return true; return false; };
+      if (!window.FontFace || (!force && ['\u{1F7E2}', '\u{1FA99}', '\u{1FA9F}', '\u{1FAD8}', '\u{1FAA9}', '\u{1FABF}', '\u{1FAE8}'].every(drawn))) return Promise.resolve(false);
+      var f = new FontFace('cft-emoji', 'url(' + assetUrl('cft-emoji.woff2') + ')'), slow = new Promise(function (r) { setTimeout(r, 4000, false); });
+      return Promise.race([slow, f.load().then(function (x) { document.fonts.add(x); return true; }, function () { return false; })]);
+    } catch (e) { return Promise.resolve(false); }
+  }
+  var emoji = emojiFont(/[?&]emojifont=1/.test(location.search));
   function chain(list) { return list.reduce(function (p, n) { return p.then(function () { return script(n); }); }, Promise.resolve()); }
   var DATA = ['cft-content.js', 'cft-story-data.js', 'cft-game.js'];
-  var ALL = ['three.min.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-drift.js', 'cft-bits.js', 'cft-looks.js', 'cft-faces.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-story-data.js', 'cft-tiles.js', 'cft-addr.js', 'cft-streets.js', 'cft-crowd.js', 'cft-trees.js', 'cft-strike.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-roofs.js', 'cft-snag.js', 'cft-npcvo.js', 'cft-voices.js', 'cft-moves.js', 'cft-foes.js', 'cft-wacky.js', 'cft-aim.js', 'cft-color.js', 'cft-story.js', 'cft-life.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
+  var ALL = ['three.min.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-drift.js', 'cft-bits.js', 'cft-looks.js', 'cft-faces.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-story-data.js', 'cft-tiles.js', 'cft-addr.js', 'cft-streets.js', 'cft-crowd.js', 'cft-trees.js', 'cft-strike.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-roofs.js', 'cft-jokevo.js', 'cft-jokes.js', 'cft-snag.js', 'cft-npcvo.js', 'cft-voices.js', 'cft-moves.js', 'cft-foes.js', 'cft-wacky.js', 'cft-aim.js', 'cft-color.js', 'cft-story.js', 'cft-life.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
 
   function get(k, dflt) { try { var v = localStorage.getItem(STORE + k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } }
   function set(k, v) { try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
@@ -106,7 +119,8 @@
       });
       return ctl;
     },
-    load: function () { return chain(ALL); },
+    emojiFont: emojiFont,
+    load: function () { return emoji.then(function () { return chain(ALL); }); },   // the 3D icons are drawn once: the font first
     load3d: function () { return chain(['three.min.js', 'three-gltf.js', 'cft-honk.js']); },   // the live goose on the landing page (cft-land.js)
     key: function () { return 'save.' + (CFT.me ? CFT.me.id : 'guest'); },
     local: function (who) { return get(who ? 'save.' + who : CFT.key(), null); },

@@ -1,6 +1,6 @@
 // Every line people, drivers, animals and figments say in a speech bubble (W.say), for tools/voice_npcs.py - not shipped.
 //   node tools/npc_lines.mjs   -> JSON on stdout: {lines: [{key, raw, say, cast}]}   cast: 'folk' or 'soft' (rendered twice, a woman and
-//   a man) or 'beast' (one creature voice). Key = CFTVoices.key (cft-voices.js), the same code the game uses.
+//   a man) or 'beast' (not rendered since 2026-12-28: creatures make noises, tools/creature_noises.py). Key = CFTVoices.key (cft-voices.js), the same code the game uses.
 // Sources: lists of cft-content.js (below) and every piece of text inside a W.say( / sayAt( / chatter( call.
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -29,11 +29,12 @@ function add(raw, cast) {
   if (typeof raw !== 'string' || !/[a-z]{2}/i.test(raw) || raw.length > 170 || /^💭|<|^#|^[a-z]+$/.test(raw)) return;
   if (/\{(?!name\}|place\}|pt\})/i.test(raw)) return;   // a number or a title in it: the words are never the same twice
   const key = V.key(raw);
-  if (!out.has(key)) out.set(key, { key, raw, say: spoken(raw), cast });
+  const was = out.get(key);
+  if (!was || (was.cast === 'beast' && cast !== 'beast')) out.set(key, { key, raw, say: spoken(raw), cast });
 }
 const all = (v, cast) => { if (typeof v === 'string') add(v, cast); else if (v && typeof v === 'object') Object.values(v).forEach(x => all(x, cast)); };
 
-// the lists. beasts first: a line both use sounds like the beast
+// the lists. A line both use is a person's: the creature makes its noise anyway
 all(D.KIND_LINES, 'beast'); all(D.MONSTER_LINES, 'beast');
 for (const l of [D.CHAOS.CRITTERS, D.CHAOS.BRAINROT]) for (const c of l) all(c.say, 'beast');
 for (const k of ['don', 'goons', 'strike', 'tickle', 'settled', 'hand']) all(D.WACKY.LINES[k], 'beast');
@@ -65,5 +66,4 @@ for (const f of readdirSync(assets).filter(f => /^cft-.*\.js$/.test(f) && !/cont
   for (const m of src.matchAll(/const (?:CHATTER|DRIVER) = ([\[{][\s\S]*?[\]}]);/g)) for (const s of strings(m[1])) add(s, f === 'cft-babies.js' ? 'beast' : 'folk');
   for (const m of src.matchAll(/(?:taunt: |line = pick\(\[)([^\n]*?)(?:\]\)|,\s*\w+:|\})/g)) for (const s of strings(m[1])) if (/\s|!/.test(s)) add(s, 'folk');
 }
-for (const s of V.BABBLE) add(s, 'folk');   // what you hear when a line has no voice of its own
 process.stdout.write(JSON.stringify({ lines: [...out.values()] }));

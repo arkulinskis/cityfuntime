@@ -1,0 +1,168 @@
+# The voice from above: setup | punchline | what it mutters afterwards (now and then). Read by tools/voice_jokes.py.
+# Old, clean jokes people have told for generations, looked up in the r/Jokes dataset (github.com/orionw/rJokesData) and told in
+# our own words: the posts themselves belong to whoever wrote them, so none is copied. Nothing about real people or peoples.
+Why has no alien ever visited our solar system?|They read the reviews. Only one star.
+What do you call a hundred rabbits walking backwards?|A receding hare line.|I made rabbits. I regret nothing.
+Did you hear about the mathematician who is afraid of negative numbers?|He will stop at nothing to avoid them.
+Why do programmers prefer the dark?|Because light attracts bugs.
+What is an apology written in dots and dashes?|Re-Morse code.
+How do you make a waterbed bouncier?|You use spring water.
+Why did nobody laugh when the king passed gas?|Noble gases do not react.|I am above such humour. Barely.
+What is the tallest building in the world?|The library. It has so many stories.
+Why are the guards at the big clock always tired?|They work around the clock.
+What do you call a beehive with no exit?|Un-bee-lievable.
+How do farmers throw a party?|They turnip the beets.
+How do you stop Canadian bacon from curling in the pan?|You take away its little broom.|This one is for Canada.
+Why is the ocean so salty?|Because the land never waves back.
+Why is leather the best armour for sneaking?|It is made of hide.
+Why did the old man fall into the well?|He could not see that well.
+Why does the great detective pay so little tax?|He is a master of deduction.
+Where did Noah keep his bees?|In the ark hives.|I was there. It was loud.
+What is the difference between a well dressed man on a bicycle, and a badly dressed man on a unicycle?|Attire.
+What is the difference between a piano and a fish?|You can tune a piano. But you cannot tuna fish.
+What happened when the semicolon broke the law?|It was given two consecutive sentences.
+What does a thesaurus eat for breakfast?|A synonym roll.
+What do you call the friends you go out to eat with?|Taste buds.
+What do you call two monkeys who share one delivery account?|Prime mates.
+What are the strongest days of the week?|Saturday and Sunday. The others are weak days.|I rested on one of them.
+How do you turn a three dimensional printer into a four dimensional printer?|Give it time.
+How did the pharaoh get so rich?|He ran an enormous pyramid scheme.
+Where does the invisible man go when he is ill?|To the I. C. U.
+Did you hear about the pessimist who hates sausages?|He always fears the wurst.
+What is the difference between a hippo and a Zippo?|One is very heavy. The other is a little lighter.
+Why would glass coffins be popular?|That... remains to be seen.
+Why were the Dark Ages so dark?|There were so many knights.
+Why did the jazz film get an adult rating?|Too much sax and violins.
+Why did the crab cross the road?|It did not. It used the side walk.|Because it walks... sideways. Never mind.
+Why do ants never get sick?|They have tiny little anty bodies.
+Why do cows have hooves instead of feet?|Because they lactose.
+Why do chicken coops have two doors?|With four doors, they would be chicken sedans.
+Why did the scarecrow get a promotion?|He was outstanding in his field.|Every field has heard this one.
+Why did the man hate his job at the can crushing factory?|It was soda pressing.
+Why did the chicken cross the playground?|To get to the other slide.
+Why can a nose not be twelve inches long?|Because then it would be a foot.
+Why are astronauts always so calm?|There is no pressure in space.
+Where is happiness made?|At the satisfactory.
+Where do animals go when their tails fall off?|To the retail store.
+What happens when you excel at life?|People start to spreadsheet about you.
+What sound does a tiny, tiny, subatomic duck make?|Quark.|My smallest duck. My proudest work.
+What music do wind turbines listen to?|They are huge metal fans.
+What rock group has four men who never sing?|Mount Rushmore.
+What has four wheels and flies?|A garbage truck.
+What happened when the escalator broke down?|Everybody stopped... and staired.
+What does a grape say when you step on it?|Nothing. It just lets out a little wine.
+What does a clock do when it is hungry?|It goes back four seconds.
+What do you get when you drop a piano down a mine shaft?|A flat miner.
+What do you call an elephant who does not matter?|An irrelephant.|He matters to me.
+What do you call a werewolf who does not know he is one?|An unaware wolf.
+What do you call a shoe made from a banana?|A slipper.
+What do you call a potato that cannot make up its mind?|A hesitater.
+What do you call a nose with no body?|Nobody knows.
+What do you call a group of babies?|An infantry.
+What do you call a belt made of watches?|A waist of time.
+What do you call a bird that is afraid of heights?|A chicken.
+What did one hat say to the other?|You stay here. I will go on a head.
+What did zero say to eight?|Nice belt.
+How do you cut the Roman Empire in half?|With a pair of Caesars.|Worked perfectly.
+How warm is it inside a janitor's cupboard?|Broom temperature.
+How much room does a mushroom need to grow?|As mushroom as possible.
+How many dance teachers does it take to change a light bulb?|Five. Six. Seven. Eight.
+How many animals can jump higher than a skyscraper?|All of them. Skyscrapers cannot jump.
+How do dog catchers get paid?|By the pound.
+What is the fastest liquid on earth?|Milk. It is pasteurised before you even see it.
+Did you hear about the man who was cooled to absolute zero?|He is zero K now.
+Why do you never see elephants hiding in trees?|Because they are very good at it.|There is one behind you.
+Why were all the computers at the company frozen?|They had let I. T. go.
+Why was the mime arrested?|He committed an unspeakable crime.
+Why was the geometry teacher late for school?|She took the rhombus.
+Why must the number eight always stand up?|If it lies down... it takes forever.
+Why is your nose in the middle of your face?|It is the scenter.
+Why do traffic lights turn red?|You would too, if you had to change in the middle of the street.
+Why do scuba divers fall backwards off the boat?|If they fell forwards, they would still be in the boat.
+Why do pirates love the opera?|They live for the high seas.
+Why did the sun not go to university?|It already had a million degrees.|I am very proud of that one.
+Why did the lifeguard not save the hippie?|He was too far out, man.
+Why did the hipster burn his tongue?|He drank his coffee before it was cool.
+Why do bees have sticky hair?|They use honeycombs.
+Why did the bicycle fall over?|It was two tired.
+Why did the tomato blush?|It saw the salad dressing.
+Why did the cookie go to the doctor?|It was feeling crumby.
+Why do bananas wear sunscreen?|So they do not peel.
+Why did the coffee call the police?|It got mugged.
+Why do seagulls fly over the sea?|Because if they flew over the bay... they would be bagels.|Montreal has the best ones. I checked.
+Why did the picture go to prison?|It was framed.
+Why did the golfer bring two pairs of trousers?|In case he got a hole in one.
+Why can you never trust an atom?|They make up everything.|I should know.
+Why did the skeleton not go to the dance?|He had no body to go with.
+Why are ghosts such terrible liars?|You can see right through them.
+Why did the stadium get so hot after the match?|All the fans had left.
+Why did the book join the police?|It wanted to go under cover.
+Why did the belt get arrested?|It was holding up a pair of trousers.
+Why was the broom late?|It over swept.
+Why did the tree go to the dentist?|It needed a root canal.
+Why do bakers work so hard?|They really knead the dough.
+Why did the gym close down?|It just did not work out.
+Why are fish so clever?|They live in schools.
+Why was the maths book so sad?|It had too many problems.
+Why did the duck get thrown out of class?|He kept making wise quacks.
+Why do hummingbirds hum?|They have forgotten the words.
+Why did the banker change jobs?|She lost interest.
+Why did the orange stop halfway up the hill?|It ran out of juice.
+Why does a flamingo stand on one leg?|If it lifted the other one, it would fall over.|I tested several versions.
+What do you call cheese that is not yours?|Nacho cheese.
+What do you call a bear with no teeth?|A gummy bear.
+What do you call a fish with no eyes?|A fsh.
+What do you call a sleeping dinosaur?|A dino snore.
+What do you call a snowman in July?|A puddle.
+What do you call a cow in an earthquake?|A milk shake.|The rumbling was me. Sorry.
+What do you call an alligator in a vest?|An investigator.
+What do you call a pile of cats?|A meow-ntain.
+What do you call a boomerang that will not come back?|A stick.
+What do you call a deer with no eyes?|No eye deer.
+What do you call a line of men waiting for a haircut?|A barber queue.
+What did the ocean say to the beach?|Nothing. It just waved.
+What did the traffic light say to the car?|Do not look. I am changing.
+What did the wall say to the other wall?|Meet you at the corner.
+What did the buffalo say when his boy left for school?|Bison.
+What did the big flower say to the little flower?|Hello, bud.
+What did the left eye say to the right eye?|Between you and me... something smells.
+What did the snail say, riding on the turtle's back?|Wheeeeeeee!
+What did the blanket say to the bed?|Do not worry. I have got you covered.
+What did the fish say when it swam into a wall?|Dam.
+What is orange, and sounds like a parrot?|A carrot.|I named that one on a Friday.
+What is brown and sticky?|A stick.
+What is a pirate's favourite letter?|You would think it is R. But his first love... is the C.
+What is worse than finding a worm in your apple?|Finding half a worm.
+What is a ghost's favourite pudding?|I scream.
+What is an owl's favourite subject?|Owl-gebra.
+What is the least spoken language in the world?|Sign language.
+What gets wetter, the more it dries?|A towel.
+What has ten letters and starts with gas?|An automobile.
+What has one letter in it, and starts and ends with E?|An envelope.
+What kind of tea is hard to swallow?|Reality.
+What kind of shoes does a burglar wear?|Sneakers.
+What kind of tree fits in your hand?|A palm tree.
+What did the pavement say to the pothole?|We need to talk about the city budget.|Some things even I cannot fix.
+What lies at the bottom of the sea, and twitches?|A nervous wreck.
+What runs around the garden, but never moves?|The fence.
+How does the moon cut his hair?|Eclipse it.
+How do you organise a party in space?|You planet.|That took me six days.
+How do trees get onto the internet?|They log in.
+How does a penguin build its house?|Igloos it together.
+How do you make an octopus laugh?|Ten tickles.
+How do you catch a squirrel?|Climb a tree... and act like a nut.
+How do snails settle an argument?|They slug it out.
+How do you know the ocean is friendly?|It waves.
+How do you fix a broken pumpkin?|With a pumpkin patch.
+How does a lumberjack know how many trees he has cut?|He keeps a log.
+Two antennas got married.|The wedding was dull. But the reception was excellent.
+Two goldfish are in a tank.|One turns to the other and says. Do you know how to drive this thing?
+Two muffins are sitting in an oven. One says, is it getting hot in here?|The other one screams. Aaah! A talking muffin!
+A man walks into a library, and asks for a book about paranoia.|The librarian whispers. It is right behind you.
+I used to be a banker.|But I lost interest. So I became... this.
+I told my plants a joke yesterday.|They are still rooting for me.
+I once wrote a book about gravity.|Nobody could put it down.|It was quite a heavy subject.
+I tried to catch some fog this morning.|I mist.
+I have a joke about time travel.|But you did not like it.
+I would tell you a joke about pizza.|But it is a little cheesy.
+I ordered a chicken and an egg from the internet.|I will let you know.|I have always known, actually.

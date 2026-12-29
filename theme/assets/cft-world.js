@@ -23,11 +23,11 @@ const CELL = 1.5, CH = 32, BUCKET = 25;
 const SHOW_R = 600, HIDE_R = 900, LOAD_R = 850, URGENT_R = 140, CALM_R = 280;
 // The quality governor (2026-11-27, the user: "the app does seem heavier now and i am getting framerate issues"): see
 // PERF_LEVELS near W.frame. Level 0 = full quality; each step down trades a little look for speed.
-const PERF = { level: 0, k: 1, fxq: 3, shadows: true, shadowR: 105, shadowEvery: 3, detailR: 28, treeR: 44, treeN: 36, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, carR: 34, carN: 24 };
+const PERF = { level: 0, k: 1, fxq: 3, shadows: true, shadowR: 105, shadowEvery: 3, detailR: 28, treeR: 44, treeN: 36, modelR: 110, modelShadowR: 45, modelLoR: 16, pedK: 0.9, carK: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, carR: 34, carN: 24 };
 const GRAV = 26;
 const EXAG = 1.5;  // hills are drawn 1.5x taller than real, so gentle slopes still show
 const TERRAIN_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TZ = 15, TZ_MIN = 8;
-const EMOJI_FONT = "'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji','Twemoji Mozilla',sans-serif";
+const EMOJI_FONT = "'cft-emoji','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji','Twemoji Mozilla',sans-serif";
 
 function hash(n) { n = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
 const signedArea = p => { let a = 0; for (let i = 0, n = p.length / 2; i < n; i++) { const j = (i + 1) % n; a += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; } return a / 2; };
@@ -69,10 +69,10 @@ function create(opts) {
   const sun = new THREE.DirectionalLight(0xfff0d8, 0.66);
   sun.castShadow = !LOW;
   // sharper shadows where the GPU allows (2026-11-17 graphics pass): 4096 on big GPUs, 2048 elsewhere
+  const SUN_FAR = 420;   // metres from you to where the light stands
   const SHADOW = !LOW && renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048;
   sun.shadow.mapSize.set(SHADOW, SHADOW);
-  Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 1400 });
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: SUN_FAR * 2 });   // the size, the bias: fitShadow
   sun.shadow.radius = 3;
   scene.add(sun, sun.target);
   // a cool fill light from the other side, so walls in shade still show their shape (no shadows: cheap)
@@ -1501,7 +1501,7 @@ float cftWhole() {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1;
       const d = rect ? Math.hypot(Math.max(0, Math.abs(u) - 0.5) / 0.5, Math.max(0, Math.abs(v) - 0.6) / 0.4) : Math.hypot(u, v);
-      const a = Math.pow(Math.max(0, 1 - d), 1.7);   // darkest in the middle, soft all the way out
+      const a = Math.min(1, Math.pow(Math.max(0, 1 - d), 1.35) * 1.45);   // darkest in the middle, soft all the way out
       img.data[(y * S + x) * 4 + 3] = Math.round(a * 255);
     }
     g.putImageData(img, 0, 0);
@@ -1540,7 +1540,7 @@ float cftWhole() {
     }
     for (let v = 0; v < 4; v++) {
       const L = v < 3 ? pr['car' + v] : pr.van, sp = CAR_SPEC[v < 3 ? ['hatch', 'sedan', 'suv'][v] : 'van'];
-      if (L) for (let i = 0; i < L.length; i += 4) add(rect, propKey(v < 3 ? 'car' : 'van', L[i], L[i + 1]), L[i], L[i + 1], L[i + 2], sp.Wd * CAR_K * 1.22, sp.L * CAR_K * 1.08, 0.8);
+      if (L) for (let i = 0; i < L.length; i += 4) add(rect, propKey(v < 3 ? 'car' : 'van', L[i], L[i + 1]), L[i], L[i + 1], L[i + 2], sp.Wd * CAR_K * 1.5, sp.L * CAR_K * 1.22, 0.95);
     }
     const n = s.trees.length / 2;
     for (let i = 0; i < n; i++) {
@@ -1576,7 +1576,7 @@ float cftWhole() {
     im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true; poolT = null;
   }
   // moving things: W.blob(obj, {r, w, l, k}) (r = radius; w/l = a car's width and length: car-shaped); registered once
-  const DYN_MAX = 220, DYN_RECT = 64, dynBlobs = [];
+  const DYN_MAX = 360, DYN_RECT = 64, dynBlobs = [];
   const dynRound = new THREE.InstancedMesh(BLOB_GEO, MAT.blob, DYN_MAX), dynRect = new THREE.InstancedMesh(BLOB_GEO, MAT.blobRect, DYN_RECT);
   for (const im of [dynRound, dynRect]) { im.count = 0; im.frustumCulled = false; im.renderOrder = 1; im.raycast = () => {}; im.setColorAt(0, _csc.setScalar(0)); }
   const _csw = new THREE.Vector3();
@@ -1596,11 +1596,15 @@ float cftWhole() {
       if (up > 14) continue;
       const fade = 1 / (1 + up * 0.35), sc = o.parent === scene ? (o.scale.x || 1) : 1, e = o.matrixWorld.elements;
       const yaw = !rect ? 0 : o.parent === scene ? (o.rotation.y || 0) : Math.atan2(e[8], e[10]);
+      if (b.tall) {   // somebody real: a second, long one away from the sun. Most streets lie in a building's shade, where the sun's own shadow of you is swallowed (2026-12-28, "I still see no shadows"); low quality has no other
+        const hl = Math.hypot(sunDir.x, sunDir.z) || 1, len = Math.min(1.7, b.tall * hl / Math.max(0.35, sunDir.y)) * sc, w = b.r * 1.7 * sc, m = len * 0.5 + 0.1 + up * 0.5, x = _csw.x - sunDir.x / hl * m, z = _csw.z - sunDir.z / hl * m;
+        if (nr < DYN_MAX - 1) { blobMatrix(x, standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade)); }
+      }
       blobMatrix(_csw.x, gy, _csw.z, yaw, (rect ? b.w : b.r * 2) * sc * (0.6 + 0.4 * fade), (rect ? b.l : b.r * 2) * sc * (0.6 + 0.4 * fade), false);
-      const j = rect ? nc++ : nr++;
+      const j = rect ? nc++ : Math.min(nr++, DYN_MAX - 1);
       im.setMatrixAt(j, _csm); im.setColorAt(j, _csc.setScalar((b.k || 0.6) * fade));
     }
-    dynRound.count = nr; dynRect.count = nc;
+    dynRound.count = Math.min(nr, DYN_MAX); dynRect.count = nc;
     dynRound.instanceMatrix.needsUpdate = dynRect.instanceMatrix.needsUpdate = true;
     if (dynRound.instanceColor) dynRound.instanceColor.needsUpdate = true;
     if (dynRect.instanceColor) dynRect.instanceColor.needsUpdate = true;
@@ -7409,7 +7413,7 @@ float cftWhole() {
     const box = new THREE.Box3(), sz = new THREE.Vector3();
     const foot = o => { o.updateWorldMatrix(true, true); box.makeEmpty(); o.traverse(q => { if (q.isMesh && !q.material.transparent) box.expandByObject(q); }); if (box.isEmpty()) box.setFromObject(o); box.getSize(sz); return sz; };   // not the headlight beams: they made a car's shadow 12 m long
     const wrap = (name, opt) => { const f = W[name]; W[name] = function () { const o = f.apply(this, arguments); try { blobFor(o, opt(o, arguments)); } catch (e) { /* a footprint is decoration: never stop a model being made */ } return o; }; };
-    wrap('person', () => ({ r: 0.34 * CHAR_K, k: 0.62 }));
+    wrap('person', () => ({ r: 0.38 * CHAR_K, k: 0.8, tall: 1.75 * CHAR_K }));
     wrap('animal', o => { const v = foot(o); return { r: Math.max(0.15, Math.max(v.x, v.z) * 0.42), k: 0.5 }; });
     wrap('monster', o => { const v = foot(o); return { r: Math.max(0.3, Math.min(2.4, Math.max(v.x, v.z) * 0.45)), k: 0.6 }; });
     wrap('vehicle', o => { const v = foot(o); return v.z > 1.6 ? { w: v.x * 1.2, l: v.z * 1.08, k: 0.75 } : { r: Math.max(0.25, v.z * 0.45), k: 0.5 }; });
@@ -8982,14 +8986,27 @@ float cftWhole() {
     wetNow = wetNow == null ? want : wetNow + (want - wetNow) * Math.min(1, dt * 0.25);
     return wetNow;
   };
+  // The shadow map covers only as far as things cast (PERF.shadowR), so a person is some 20 to 30 texels tall on every preset. 2026-12-28
+  // (the user: "I still see no shadows ... need them on characters that are real, physical objects"): the bias was a share of a 1,400 m
+  // deep box = 0.84 m, so whatever was nearer than that to the ground (legs, benches, bins, most of a car) had no shadow at
+  // all. It is in metres now, one texel.
+  let shTexel = 0;
+  function fitShadow() {
+    const e = Math.min(120, Math.max(60, PERF.shadowR * 1.12)), t = 2 * e / sun.shadow.mapSize.x; if (t === shTexel) return t; shTexel = t;
+    const c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix();
+    sun.shadow.bias = -(0.02 + t * 0.6) / (c.far - c.near); sun.shadow.normalBias = 0.015 + t * 0.7; return t;
+  }
+  const _lr = new THREE.Vector3(), _lu = new THREE.Vector3(), _lp = new THREE.Vector3(), UP3 = new THREE.Vector3(0, 1, 0);
   function followLight() {
-    const snap = 240 / 2048;
-    const px = Math.round(player.pos.x / snap) * snap, pz = Math.round(player.pos.z / snap) * snap, py = Math.round(player.pos.y / snap) * snap;
+    // it moves in whole texels, along the light's own axes: edges stay still while you walk
+    const snap = fitShadow(); _lr.crossVectors(UP3, sunDir).normalize(); _lu.crossVectors(sunDir, _lr); _lp.set(player.pos.x, player.pos.y, player.pos.z);
+    const a = _lp.dot(_lr), b = _lp.dot(_lu); _lp.addScaledVector(_lr, Math.round(a / snap) * snap - a).addScaledVector(_lu, Math.round(b / snap) * snap - b);
+    const px = _lp.x, py = _lp.y, pz = _lp.z;
     sun.target.position.set(px, py, pz);
     if (GFX) nightLight.position.set(player.pos.x + Math.sin(W.cam.yaw) * 2.6, player.pos.y + 4.6, player.pos.z + Math.cos(W.cam.yaw) * 2.6);   // behind you, on the camera's side: your back isn't a black shape
     else nightLight.position.set(player.pos.x, player.pos.y + 7, player.pos.z);
     updateLamps();
-    sun.position.set(px + sunDir.x * 600, py + sunDir.y * 600, pz + sunDir.z * 600);
+    sun.position.set(px + sunDir.x * SUN_FAR, py + sunDir.y * SUN_FAR, pz + sunDir.z * SUN_FAR);
     ground.position.x = Math.round(px / 100) * 100; ground.position.z = Math.round(pz / 100) * 100;
   }
 
@@ -9054,11 +9071,11 @@ float cftWhole() {
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
     sun.intensity = L.sunI * (1 + (GFX ? 0.45 : 0.25) * day) + (GFX ? 0.14 * W.night : 0);
     nameTint.setScalar(0.4 + 0.55 * day);  // street names painted on the road
-    MAT.blob.opacity = MAT.blobRect.opacity = 0.34 + 0.28 * day;   // contact shadows: softer under the night sky (lamps light from above)
+    MAT.blob.opacity = MAT.blobRect.opacity = 0.42 + 0.4 * day;   // contact shadows: softer under the night sky (lamps light from above)
     sun.color.setHex(L.sun);  // moonlight is blue, sunrise pink-orange, noon white, golden hour orange
     const a = (h - 6) / 12 * Math.PI;  // sun travels east -> west
     // low sun = long shadows at sunrise and in the golden hour; at night the moon stands high in the south-west
-    if (day > 0.02) sunDir.set(Math.cos(a) * 0.6, Math.max(0.16, 0.86 * Math.sin(Math.max(0.12, Math.min(Math.PI - 0.12, a)))), 0.62).normalize();   // never straight above: noon has shadows you can see (2026-12-28)
+    if (day > 0.02) sunDir.set(Math.cos(a) * 0.6, Math.max(0.16, 0.98 * Math.sin(Math.max(0.12, Math.min(Math.PI - 0.12, a)))), 0.62).normalize();   // never straight above: noon has shadows you can see (2026-12-28)
     else sunDir.set(-0.35, 0.8, 0.5).normalize();
     if (POST) { // the colour grade follows the hour
       if (!postBase) postBase = { exposure: POST.params.exposure, sat: POST.params.sat };
@@ -10099,12 +10116,12 @@ float cftWhole() {
   // under it at 100% scaling). Auto on 4K starts at 5.6 (about 85% sharp) and goes to every pixel after 8 s at full speed
   // (gov.full); Gorgeous picked by hand and the Sharpness switch have no limit.
   const PERF_LEVELS = [
-    { px: 1.25, mp: 5.6, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 105, shadowPx: 4096, k: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, detailR: 28, treeR: 44, treeN: 36, carR: 34, carN: 24, modelR: 110, modelShadowR: 28, modelLoR: 16, pedK: 0.9, carK: 1 },
-    { px: 1.1, mp: 4.4, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 95, shadowPx: 4096, k: 0.88, extraR: 95, nameR: 115, signR: 200, viewR: 900, detailR: 24, treeR: 34, treeN: 24, carR: 26, carN: 12, modelR: 95, modelShadowR: 22, modelLoR: 13, pedK: 0.85, carK: 1 },
-    { px: 1.0, mp: 3.4, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 16, modelLoR: 10, pedK: 0.75, carK: 0.9 },
-    { px: 0.85, mp: 2.4, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 9, modelLoR: 6, pedK: 0.55, carK: 0.75 },
-    { px: 0.72, mp: 1.7, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 0, modelLoR: 0, pedK: 0.45, carK: 0.6 },
-    { px: 0.6, mp: 1.2, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: true, shadowEvery: 8, shadowR: 40, shadowPx: 1024, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 0, modelLoR: 0, pedK: 0.35, carK: 0.5 },
+    { px: 1.25, mp: 5.6, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 105, shadowPx: 4096, k: 1, extraR: 110, nameR: 130, signR: 235, viewR: 900, detailR: 28, treeR: 44, treeN: 36, carR: 34, carN: 24, modelR: 110, modelShadowR: 45, modelLoR: 16, pedK: 0.9, carK: 1 },
+    { px: 1.1, mp: 4.4, fxq: 3, msaa: 4, post: 2, shadows: true, shadowEvery: 3, shadowR: 95, shadowPx: 4096, k: 0.88, extraR: 95, nameR: 115, signR: 200, viewR: 900, detailR: 24, treeR: 34, treeN: 24, carR: 26, carN: 12, modelR: 95, modelShadowR: 38, modelLoR: 13, pedK: 0.85, carK: 1 },
+    { px: 1.0, mp: 3.4, fxq: 2, msaa: 2, post: 2, shadows: true, shadowEvery: 3, shadowR: 85, shadowPx: 2048, k: 0.75, extraR: 80, nameR: 100, signR: 165, viewR: 620, detailR: 18, treeR: 24, treeN: 14, carR: 20, carN: 8, modelR: 80, modelShadowR: 30, modelLoR: 10, pedK: 0.75, carK: 0.9 },
+    { px: 0.85, mp: 2.4, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 5, shadowR: 60, shadowPx: 2048, k: 0.55, extraR: 50, nameR: 70, signR: 115, viewR: 430, detailR: 10, treeR: 12, treeN: 6, carR: 12, carN: 4, modelR: 60, modelShadowR: 20, modelLoR: 6, pedK: 0.55, carK: 0.75 },
+    { px: 0.72, mp: 1.7, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 14, modelLoR: 0, pedK: 0.45, carK: 0.6 },
+    { px: 0.6, mp: 1.2, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: true, shadowEvery: 8, shadowR: 40, shadowPx: 1024, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 10, modelLoR: 0, pedK: 0.35, carK: 0.5 },
   ];
   const GFX_PRESETS = { gorgeous: 0, pretty: 2, smooth: 3, potato: 5 };
   // the switches in the panel: each overrides one part of the level; null / missing = as the preset

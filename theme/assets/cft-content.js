@@ -1012,12 +1012,42 @@ D.JOBS = [
 ];
 
 // People on the street say these. {place} = a real place nearby.
+// 2026-12-28 (the user: "the pedestrian voices need to be normal and encouraging"): ordinary, kind words. The odd ones are the creatures
 D.CHATTER = [
-  'Lovely day, isn\'t it?', 'Have you tried {place}? So good.', 'Watch out for the pigeons, they\'re organized.', 'I think I\'m lost. Again.',
-  'My dog likes you!', 'Is it just me or are there coins everywhere?', 'Nonna Rosa\'s cannoli changed my life.', 'Rent is SO expensive.',
-  'Did you see the new mural? Gorgeous.', 'I\'m late! Sorry!', 'Nice shoes!', 'They say a gem is hidden somewhere around here...',
-  'I heard Chad Moneybags wants to build a parking tower.', 'Have a great day!', 'Busy busy busy.', 'Ever been to {place}? Ask for the special.',
-  'Coffee first. Words later.', 'The Skate Rats are fast, man.', 'Bonjour! Hi!', 'Love your vibe.',
+  'Lovely day, isn\'t it?',
+  'Have you tried {place}? So good.',
+  'My dog likes you! He has very good taste.',
+  'Nonna Rosa\'s cannoli changed my life. Treat yourself.',
+  'Did you see the new mural? Gorgeous.',
+  'Nice shoes!',
+  'They say a gem is hidden somewhere around here. I bet you\'ll find it.',
+  'Have a great day!',
+  'Ever been to {place}? Ask for the special.',
+  'Bonjour! Hi!',
+  'Love your vibe.',
+  'You\'re doing great. Just so you know.',
+  'Keep going! You\'ve got this.',
+  'Whatever you\'re working on, I hope it goes well.',
+  'I like your energy today.',
+  'You always look like you\'re off to do something good.',
+  'Small steps still count, you know.',
+  'If nobody told you today: well done.',
+  'You\'ve got a kind face. Never lose that.',
+  'The city feels brighter when you walk by.',
+  'Good luck out there!',
+  'I saw you help somebody yesterday. That was lovely.',
+  'Take your time. The street isn\'t going anywhere.',
+  'You look like you could take on the whole city today.',
+  'The coffee machine at Tom Hearton\'s works again. Was that you?',
+  'Have a nap at home now and then. You come back sharper.',
+  'You look tired. Get some sleep, friend. You\'ve earned it.',
+  'It\'s never too late to start something new. I took up skating at sixty.',
+  'Somebody put a scarf on a lamp post. I love this city.',
+  'Hope today is good to you!',
+  'You belong here. I can tell.',
+  'One good deed a day. You\'re ahead already, I think.',
+  'Go on, be brave today.',
+  'My cousin found a purple charm under a bench. You could be next!',
 ];
 D.PED_TIPS = ['Here, for your trouble! (+$2)', 'You dropped this! (+$1)', 'Take a sticker pack, I don\'t collect anymore.', ''];
 
@@ -1152,7 +1182,7 @@ D.MONSTER_LOCAL = {
 D.GUARDIANS = { stairs: 'Out-of-Order Escalapede', stoplight: 'Signal-Failure Cyclops', brute: 'Turnstile Titan', worm: 'Tunnel Wyrm', gargoyle: 'Platform Gargoyle', cart: 'Rush-Hour Juggernaut', spider: 'Escalator Weaver',
   slime: 'Platform Puddle', rat: 'Third-Rail Rat King', cone: 'Track-Work Warden', bin: 'Lost-and-Found Gobbler', raccoon: 'Fare Dodger' };   // the small ones guard until you meet the big ones (cft-foes.js)
 // what passers-by say when you fight things they can't see (kindly)
-D.STATIC_LINES = ['Nice shadow-boxing!', 'Ooh, karate?', 'Rough day? Me too.', 'You good? ...You got this.', 'Is that a new workout?', 'Whatever it is, you won.'];
+D.STATIC_LINES = ['Nice moves!', 'Ooh, karate?', 'Rough day? Hang in there.', 'You good? You\'ve got this.', 'Is that a new workout? Looks great!', 'Whatever it is, you won.'];
 D.MONSTER_LINES = ['Blorp!', 'Grrr!', 'Mine! MINE!', 'Coins... coooins...', 'Boo!', 'Nom nom nom', 'Rawr (small)', 'Gimme!'];
 D.MONSTER_LINES.push('Bzzzt...', '*static*', 'You can\'t ignore me!', 'Hssss!');
 D.MONSTER_TITLES = [[1, 'Monster bonker'], [10, 'Night watch'], [30, 'Slime time'], [75, 'Monster hunter'], [150, 'Legend of the night shift']];
@@ -1284,9 +1314,6 @@ D.EVENTS = [
 D.STICKER_SETS.push({ id: 'shenanigans', n: 'Shenanigans', feat: true, bonus: { stats: { cred: 2, charm: 2 } }, bonusText: '+2 Street cred, +2 Charm',
   items: [['bonker', '👾', 'Monster bonker'], ['cardcrown', '🤴', 'Cardboard crown'], ['heartthrob', '💘', 'Heartthrob'], ['prankster', '🤡', 'Prankster'], ['abducted', '🛸', 'Close encounter'], ['goosed', '🪿', 'Goose survivor']] });
 
-D.CHATTER.push('Somebody put a scarf on a lamp post. Respect.', 'A goose chased me for three blocks. THREE.',
-  'The joke shop sells rubber chickens. Just so you know.', 'Never trust a traffic cone at night.',
-  'The street folk say there\'s a crown going around.', 'Those traffic lights take forever, eh?', 'Banana peels everywhere. Somebody loves chaos.');
 
 // More side stories (chapter 10). Step "count": a counter rises by n (or, with abs, reaches n): bonks, helped, flirts,
 // escapes, slides, bounces, ufos, boss, sweet (sweethearts right now), crowned, weapons (owned).
@@ -1466,8 +1493,6 @@ D.RPG = {
   ],
 };
 D.PICKUPS.chest = { e: '🧰', n: 'Treasure chest', bg: '#ffd27a', w: 0, loot: true, beam: true };
-D.CHATTER.push('Have a nap at home now and then. You come back sharper.',
-  'My cousin found a purple charm under a bench. PURPLE.', 'The Night Watch is recruiting, apparently.');
 
 // Gear you can see on yourself (Diablo-style loot): bases per slot, armour per slot, colours by quality
 Object.assign(D.RPG, {
@@ -1501,7 +1526,6 @@ D.PICKUPS.wallet = { e: '👛', n: 'Your dropped wallet', bg: '#ffd54a', w: 0, w
 D.TIPS.push('Your health is the red bar. Food and calm tea 🍵 heal (T). Every metro entrance has a guardian: beat it and the station opens.',
   'Figments get tougher the further you roam from home. Home is always calm.',
   'Loot hats, jackets, shoes and weapons show on your character. Phone → Wardrobe to swap them.');
-D.CHATTER.push('It was so quiet by the metro last night. You could hear the lights hum.', 'You look tired. Get some sleep, friend.');
 S('s-static', 'The Static', 'max', 'home', { m: ['c1-couch'] }, ['Max: Hey cuz... you okay? I saw you swatting at the air out there like it owed you money.',
   'Max: New city, no sleep, a million noises. My first month here my brain did weird stuff too. You\'re not the only one.',
   'Max: Whatever you\'re seeing, face it. Then let\'s get you checked out and get some proper sleep.'],
@@ -1628,7 +1652,6 @@ D.TIPS.push('Watch for the red ❗: a figment is winding up. Step aside (A or D 
   'Figments have taken over Tom Hearton\'s 🍩 and grocery stores 🛒. Clear them out: more energy and more health, for good.',
   'Press E next to a parked car to borrow it. Smash stuff: it stays smashed until you come back.',
   'Fill your ✨ Swagger by fighting, smashing and being adored. Full = MAIN CHARACTER MODE.');
-D.CHATTER.push('The coffee machine at Tom Hearton\'s works again. Was that you?', 'You look like you could take on the whole city today.');
 
 // New missions for the update: they teach the new things one by one
 S('s-hold-line', 'Let It Miss', 'max', 'home', { m: ['s-static'] }, ['Max: Okay, champ, I\'ve been thinking about your things. You said they always wind up before they hit, and there\'s a red mark. Right? ❗',
@@ -1861,11 +1884,32 @@ D.CHAOS = {
   // aura: a number that only goes up for cool things (and down for very uncool ones). Purely for the meme.
   AURA: { kill: 10, bigKill: 100, parry: 50, reflect: 150, photo: 100, legendary: 1000, mission: 500, level: 250, hoop: 30, rankS: 670, rankSSS: 6700, stink: 67,
     poop: -100, blackout: -1000, tomato: -50, lag: -25, peel: 20 },
-  CHATTER: ['No cap, this street is bussin.', 'It\'s giving main character.', 'Sheeeesh.', 'W neighbourhood.', 'The rizz on this city is unreal.', 'POV: you walk past an NPC. I\'m the NPC.',
-    'Ate and left no crumbs.', 'Sigma grindset: buy one (1) baguette.', 'This is lowkey peak.', 'Who put a duck on that car?', 'The gnomes are watching. Always.', 'I sold my couch to a raccoon.',
-    '+1000 aura for that outfit.', 'My Wi-Fi is haunted again.', 'Did that seagull just aim at me?', 'Ohio vibes today.', 'Mewing. Do not disturb.', 'Why is the sky full of blimps?',
-    'That porta-potty has been occupied since Tuesday.', 'Touch grass? I AM the grass.', 'That pigeon has more aura than me.', 'Bro just spawned in.', 'I saw a shark wearing sneakers. I\'m fine.',
-    'Somebody fired a T-shirt at me. Free shirt though.', 'The capybara in the park is my therapist.', 'My mushroom friend has googly eyes now.', 'Skill issue. Mine, not yours.', 'This city is unhinged and I love it.'],
+  CHATTER: [
+    'This is my favourite street in the whole world.',
+    'I baked too much bread. Have some, any time!',
+    'That jump was amazing!',
+    'My kids want to be like you when they grow up.',
+    'There are blimps in the sky today. I waved. One waved back!',
+    'You make being yourself look easy.',
+    'I saw a seagull with somebody\'s sandwich. Good for the seagull.',
+    'Every day here is an adventure, isn\'t it?',
+    'I\'m learning the ukulele. It\'s going... it\'s going!',
+    'You\'re braver than you think.',
+    'Wow, look at you go!',
+    'That outfit is a delight.',
+    'Somebody put a rubber duck on my car. Made my week.',
+    'I\'m proud of this neighbourhood. And of you, a little.',
+    'If you need a hand, just ask. Really.',
+    'Today I\'m going to try something new. You should too!',
+    'You\'ve got this, champ.',
+    'I planted sunflowers. Come and see them in the summer!',
+    'I talked to a stranger today, and now I have a friend.',
+    'Laugh once for me today, will you?',
+    'The gnomes are smiling again. I think they like you.',
+    'Dance a little. Nobody minds.',
+    'You inspire me. I took the stairs today!',
+    'Good things are coming. I can feel it.',
+  ],
   KIDS: ['SIX SEVEN!', '6 7!!', 'SIX... SEVEEEN!', 'six seven six seven', '67!!!', 'Six seven? SIX SEVEN!'],
   FART: ['EW!', 'Who did that?!', 'Bro...', 'My eyes are watering!', 'Was that a duck?', 'Respectfully: no.', 'I can taste it.', '10/10, no notes.', 'The audacity!', 'Sir, this is a sidewalk.', 'Biohazard!'],
   FART_WORDS: ['*PFFFRT*', 'BRAAAP!', '*toot*', 'THHHPPPT!', 'PRRRRP!', '*squeak*'],
@@ -2574,7 +2618,7 @@ D.TUNE.wreck = {
   people: 6, wrongChance: 0.55, wrongSecs: 45,        // umbrellas in the air; how often a building comes back wrong, and for how long
 };
 D.WRECK = {
-  NAMES: { jelly: '🍮 Jelly', domino: '🁢 Domino', popcorn: '🍿 Popcorn', balloon: '🎈 Balloon', stage: '🎬 Stage set', jack: '🤡 Jack-in-the-box' },
+  NAMES: { jelly: '🍮 Jelly', domino: '🎲 Domino', popcorn: '🍿 Popcorn', balloon: '🎈 Balloon', stage: '🎬 Stage set', jack: '🤡 Jack-in-the-box' },
   COL: { jelly: '#7dffb0', domino: '#ffc21f', popcorn: '#ffe9a8', balloon: '#5ce1ff', stage: '#ff9be0', jack: '#ff5cc8' },
   START: { jelly: ['WOBBLE!', 'IT\'S JELLY!', 'BLOBLOBLOB'], domino: ['TIMBERRR!', 'IT\'S TIPPING!', 'MIND YOUR HEADS!'], popcorn: ['IT\'S HEATING UP!', 'POP... POP...', 'SMELLS LIKE BUTTER!'], balloon: ['IT\'S SWELLING UP!', 'PFFFFFT!', 'HOLD ON TO IT!'],
     stage: ['IT WAS A SET?!', 'CUT! CUT!', 'CARDBOARD!'], jack: ['♪ DOO DEE DOO ♪', 'IT\'S WINDING UP...', 'DON\'T OPEN IT!'] },
@@ -2593,6 +2637,8 @@ D.WRECK = {
 };
 // building (cft-build.js, 2026-12-24)
 // Weird rooftops (cft-roofs.js, 2026-12-28): how often, on which roofs, how far away you see them, what they pay and how high they throw you
+// The jokes from above (cft-jokes.js): vol; after: seconds from picking a thing up to the first word; patience: how long it waits for a quiet moment
+D.TUNE.jokes = { vol: 0.95, after: 1.1, patience: 6 };
 // The six games round the things you collect (cft-snag.js). near: how close starts one (m); all: up to this many things in a list all
 // play, of a longer one about this many; give: this many misses and it is yours; pay + payLvl x level = dollars per star, xp per star.
 // run*: speed (m/s, you run 12.5), seconds of a dash, of a rest, grab distance; dial*: radians a second, width of the gold;
@@ -2687,7 +2733,7 @@ D.BUILD = {
 D.RPG.ACH.push(
   { id: 'wreck1', cat: 'Build & Destroy', e: '🏚️', n: 'Oops', d: 'Knock a building down', k: 'houses_down', c: 1, pts: 10 },
   { id: 'wreck50', cat: 'Build & Destroy', e: '🧨', n: 'Urban Renewal', d: 'Knock 50 buildings down', k: 'houses_down', c: 50, pts: 25, title: 'the Demolisher' },
-  { id: 'chain5', cat: 'Build & Destroy', e: '🁢', n: 'Domino Effect', d: 'Knock down 5 buildings in one chain', k: 'wreckchain', c: 5, pts: 25 },
+  { id: 'chain5', cat: 'Build & Destroy', e: '🎲', n: 'Domino Effect', d: 'Knock down 5 buildings in one chain', k: 'wreckchain', c: 5, pts: 25 },
   { id: 'built1', cat: 'Build & Destroy', e: '🔨', n: 'Some Assembly Required', d: 'Build something', k: 'built', c: 1, pts: 10 },
   { id: 'built200', cat: 'Build & Destroy', e: '🏗️', n: 'Master Builder', d: 'Place 200 pieces', k: 'built', c: 200, pts: 25, title: 'the Architect' },
   { id: 'tower12', cat: 'Build & Destroy', e: '📏', n: 'Structurally Questionable', d: 'Build a tower 12 m high', k: 'buildheight', c: 12, pts: 10 },

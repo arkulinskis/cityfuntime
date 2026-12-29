@@ -503,7 +503,7 @@ function attach(G, api) {
   B.summary = function () {
     const s = st(), c = G.save.counters, b = s.base, W2 = Object.keys(D.WRECK.START).map(k => [D.WRECK.NAMES[k], c['wreck_' + k] || 0]);
     return { mats: Object.keys(MATS).map(k => [MATS[k].e + ' ' + MATS[k].n, s.mats[k]]), max: T.matMax, base: b ? { n: pieces.some(q => q.base) ? pieces.filter(q => q.base).length : b.p.length, max: T.baseMax, pay: basePay() } : null, best: s.best || 0,
-      stats: [['🔨 Pieces placed', c.built || 0], ['📏 Tallest tower', (c.buildheight || 0) + ' m'], ['📯 Storms beaten', c.raids || 0], ['🚀 Launches', c.flung || 0], ['🏚️ Buildings down', c.houses_down || 0], ['🁢 Best chain', c.wreckchain || 0]], ways: W2 };
+      stats: [['🔨 Pieces placed', c.built || 0], ['📏 Tallest tower', (c.buildheight || 0) + ' m'], ['📯 Storms beaten', c.raids || 0], ['🚀 Launches', c.flung || 0], ['🏚️ Buildings down', c.houses_down || 0], ['🎲 Best chain', c.wreckchain || 0]], ways: W2 };
   };
   const basePay = () => { const b = st().base; if (!b) return 0; let v = 10; for (const r of b.p) v += K[r[0]] ? (K[r[0]].tab === 2 ? K[r[0]].charm || 6 : 2) : 0; return Math.min(T.basePayMax, v); };
   B.goBase = async function () {

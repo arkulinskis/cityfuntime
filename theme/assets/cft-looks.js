@@ -1,6 +1,6 @@
 /* City Fun Time: styles to try over the finished picture (2026-12-28, the user: "let me test this game with some stylistic
    overlays ... to give the game a different feel ... we can remove it when releasing it").
-   FOR TESTING: set ON to false (or drop this file from the lists) and every trace of it is gone; nothing else depends on it.
+   All of them stay (the user, 2026-12-28: "test style to keep: all of them"). ON = false takes every trace away; nothing else depends on it.
    Two kinds: `film` looks change only the colours (what film people call a LUT, a colour table), `art` looks redraw the picture
    (a full-screen shader). One extra pass at the very end of cft-post, and none at all while the style is Off.
      const L = CFTLooks.create(THREE)   L.set(id | null, 0..1)   L.list   L.mat (null = off)   L.size(w, h)   L.id / L.k

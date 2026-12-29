@@ -1726,7 +1726,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     bump('pickups'); bump('pk_' + k.type);
     if (k.mission) {
       const ms = save.m[k.mission];
-      if (ms && ms.items && ms.items[k.idx]) { ms.items[k.idx][2] = 1; U.feed(pk.e, pk.n + ' (' + ms.items.filter(q => q[2]).length + '/' + ms.items.length + ')'); G.sfx.pick(); dirty(); }
+      if (ms && ms.items && ms.items[k.idx]) { ms.items[k.idx][2] = 1; U.feed(pk.e, pk.n + ' (' + ms.items.filter(q => q[2]).length + '/' + ms.items.length + ')'); G.sfx.pick(); dirty(); if (G.jokes) G.jokes.fetched(k.mission); }
       const st = curStep(k.mission); if (!st || (!st.trail && !pk.w)) return;   // a real coin, book, rose... keeps doing what it does
     } else for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'collect' && s.what === k.type) {
       const it = save.m[id].items;
@@ -2290,7 +2290,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const g = c.getContext('2d');
     g.fillStyle = '#6b4eff'; g.fillRect(0, 0, 512, 160);
     g.fillStyle = '#ffc21f'; g.fillRect(0, 140, 512, 20);
-    g.font = '84px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textBaseline = 'middle'; g.fillText(d.e, 18, 76);
+    g.font = '84px "cft-emoji","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textBaseline = 'middle'; g.fillText(d.e, 18, 76);
     g.fillStyle = '#fff'; g.font = '800 44px Fredoka, Nunito, system-ui'; g.fillText(b.name.slice(0, 18), 122, 60, 375);
     g.font = '700 26px Nunito, system-ui'; g.fillStyle = '#ffe9a8'; g.fillText('★'.repeat(b.lvl) + '  open', 124, 112);
     const tex = new THREE.CanvasTexture(c);
@@ -2445,14 +2445,14 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const grd = g.createLinearGradient(0, 0, 256, 340);
       ['#ff5c8a', '#ffc21f', '#20c997', '#3b82f6', '#6b4eff'].forEach((col, i) => grd.addColorStop(i / 4, col));
       g.fillStyle = grd; g.fillRect(0, 0, 256, 340);
-      g.font = '150px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🌈', 128, 140);
+      g.font = '150px "cft-emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🌈', 128, 140);
       g.fillStyle = '#fff'; g.font = '800 40px Fredoka, Nunito, sans-serif'; g.fillText((save.name || 'You').slice(0, 10), 128, 270);
       g.font = '700 26px Nunito, sans-serif'; g.fillText('was here ★', 128, 310);
     } else {
       const crew = CREW[kind];
       g.fillStyle = crew.color; g.fillRect(0, 0, 256, 340);
       g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(12, 12, 232, 316);
-      g.font = '140px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(crew.e, 128, 130);
+      g.font = '140px "cft-emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(crew.e, 128, 130);
       g.fillStyle = '#fff'; g.font = '800 30px Fredoka, Nunito, sans-serif';
       const words = crew.n.replace('The ', '').split(' ');
       g.fillText(words.slice(0, 2).join(' '), 128, 255); if (words.length > 2) g.fillText(words.slice(2).join(' '), 128, 292);
@@ -3146,6 +3146,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
     if (G.camp) G.camp.tick(dt, paused || rt.busy);
     if (G.wild) G.wild.tick(dt, paused || rt.busy);
+    if (G.jokes) G.jokes.tick(paused ? 0 : dt);
     if (G.snag) G.snag.tick(dt, paused || rt.busy);
     if (G.voices) G.voices.tick();
     if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
@@ -3210,7 +3211,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   // a style over the picture, for testing (cft-looks.js): save.settings.style {id, k}
   G.styleOf = () => Object.assign({ id: null, k: 1 }, save.settings.style);
   G.setStyle = o => { const n = Object.assign(G.styleOf(), o), L = W && W.post && W.post.looks; if (L) L.set(n.id, n.k); if (n.id || save.settings.style) save.settings.style = n; return n; };
-  G.nextStyle = d => { const L = W && W.post && W.post.looks; if (!L) return; const l = [null].concat(L.list.map(q => q.id)), i = (l.indexOf(L.id) + d + l.length) % l.length, q = L.list[i - 1]; G.setStyle({ id: l[i] }); dirty(); U.toast(q ? q.e + ' ' + q.n + ' (' + i + ' of ' + L.list.length + ')' : '🚫 No style'); };
+  G.nextStyle = d => { const L = W && W.post && W.post.looks; if (!L) return; const l = [null].concat(L.list.map(q => q.id)), i = (l.indexOf(L.id) + d + l.length) % l.length, q = L.list[i - 1]; G.setStyle({ id: l[i] }); dirty(); if (U.gfxSync) U.gfxSync(); U.toast(q ? q.e + ' ' + q.n + ' (' + i + ' of ' + L.list.length + ')' : '🚫 No style'); };
 
   // ------------------------------------------------------------------ start
   // A phone that runs out of memory kills the page without a word, and the switches can't be reached. So a full-city start on a
@@ -3297,6 +3298,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
+    if (window.CFTJokes) G.jokes = window.CFTJokes.attach(G);   // a voice from above between two things to collect (cft-jokes.js, 2026-12-28)
     if (window.CFTSnag && G.fun) G.snag = window.CFTSnag.attach(G, { bump, collect });   // six small games round the things you collect (cft-snag.js, 2026-12-28)
     if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)
     if (window.CFTRoofs && G.fun) G.roofs = window.CFTRoofs.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // weird rooftops (cft-roofs.js, 2026-12-28)
@@ -3384,7 +3386,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['jokes', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story') G[n] = null;
       }
