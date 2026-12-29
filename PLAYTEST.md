@@ -25,7 +25,9 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 
 ## Done
 
-<!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+<!-- "- [x] 98. (movement) "forward salto if right or left key is held into the direction of this side step key" → A or D already held (0.18 s) when you press Space: you turn that way and flip forwards, further and higher. A quick tap with Space = the side jump, Shift = the low roll. Knobs D.TUNE.salto.
+- [x] 97. (decor) "Put statues everywhere there is space" → a statue on every open bit of ground (three kinds: the old one, a waving mayor, a proud cat), small ones on pavements; never in a lane, on a doorstep or mission spot, under a tree, on a pitch or in water. Knobs D.TUNE.statues.
+- [x] 12. (combat) ... → what changed (commit abc1234)" -->
 - [x] 96. (sound) creature noises were silent on the live address: the media Worker serves no underscores, c_<family> renamed c-<family>.
 - [x] 95. (missions) "zoe is inside her store not outside of it waiting to give quests" → people never stand under a roof the coarse grid missed or under a raised building's upper floors; a closed courtyard behind the shop only when there is nothing else (cft-world `covered` `boxedIn` in `W.standSpot`; people already placed move by themselves).
 - [x] 94. (colour) "i am already at 67% color. I only liberated 1 store ... make the player feel like liberation is not necessary" → liberation is the key: it is 80% of the buildings and opens the gate for streets and nature (50% at home, 15% in other blocks with nothing freed). What is earned above waits (🔒) and comes out when a place is freed. Shops are the last 20%. Target 6 places per block. (D.TUNE.color gateHome gateAway shopShare shopTarget libTarget)

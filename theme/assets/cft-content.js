@@ -2492,6 +2492,8 @@ D.TUNE = {
     praise: 0.5,                  // no "NICE DRIFT!" when the speed halves within this many seconds
     airSteer: 0.45, loopV: 24,    // steering in the air (rad/s), least speed round a loop (m/s)
   },
+  salto: { hold: 0.18, up: 7.9, far: 1.2, secs: 0.64 },   // A / D held this long before Space = a forward salto (cft-world W.dodge): take-off speed, distance against the side jump, seconds
+  statues: { step: 9, gap: 5, max: 40 },   // cft-world layDecor: a try every step metres, metres between two, most per sub-tile
   stunt: {                        // cft-stunt.js + car air in cft-world.js (2026-11-19): ramps, rings of fire, car flips
     count: 7, countLow: 4,        // stunt courses kept around you while you drive
     minD: 45, maxD: 260, dropD: 420, apart: 70,   // where courses pop up (m), when far ones go, how far apart they stay

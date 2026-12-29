@@ -1032,6 +1032,16 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     def('duckbig', null, m => { const Y = 0xffd23f; m.add(SPHERE, Y, 0, 1.2, 0.3, 0, 0, 0, 3.0, 2.2, 3.9); m.add(SPHERE, Y, 0, 1.6, 1.9, -0.6, 0, 0, 1.2, 0.8, 0.9);
       m.add(SPHERE, Y, 0, 2.95, -1.0, 0, 0, 0, 1.8, 1.8, 1.8); m.add(SPHERE, 0xff8a1a, 0, 2.75, -1.95, 0, 0, 0, 0.9, 0.36, 0.9); eye(m, -0.45, 3.25, -1.7, 0.26); eye(m, 0.45, 3.25, -1.7, 0.26);
       m.add(SPHERE, 0xff8fb8, -0.7, 2.75, -1.6, 0, 0, 0, 0.3, 0.2, 0.1); m.add(SPHERE, 0xff8fb8, 0.7, 2.75, -1.6, 0, 0, 0, 0.3, 0.2, 0.1); });
+    // two more on plinths (2026-12-28, "put statues everywhere there is space"): the mayor, waving, and a very proud cat
+    def('statue2', null, m => { const S = 0x9d968a, B = 0x8a6a42, H = 0x9c7a4e; m.box(1.3, 1.0, 1.3, S, 0, 0.5, 0); m.box(1.5, 0.16, 1.5, 0x8c8579, 0, 1.06, 0); m.box(0.9, 0.24, 0.04, 0xd4af37, 0, 0.6, -0.66);
+      for (const x of [-0.17, 0.17]) { m.add(CYL8, B, x, 1.62, 0, 0, 0, 0, 0.26, 1.0, 0.28); m.box(0.24, 0.12, 0.44, B, x, 1.2, -0.08); }
+      m.add(CYL, B, 0, 2.5, 0, 0, 0, 0, 0.78, 0.95, 0.52); m.add(SPHERE, B, 0, 2.95, 0, 0, 0, 0, 0.86, 0.4, 0.52); m.add(SPHERE, H, 0, 3.32, -0.02, 0, 0, 0, 0.44, 0.52, 0.46); m.add(SPHERE, H, 0, 3.3, -0.24, 0, 0, 0, 0.12, 0.12, 0.16);
+      m.add(CYL, B, 0, 3.56, 0, 0, 0, 0, 0.72, 0.05, 0.72); m.add(CYL, B, 0, 3.75, 0, 0, 0, 0, 0.46, 0.38, 0.46);
+      m.add(CYL8, B, 0.62, 3.3, 0, 0, 0, -0.45, 0.18, 0.95, 0.18); m.add(SPHERE, H, 0.84, 3.8, 0, 0, 0, 0, 0.24, 0.28, 0.16); m.add(CYL8, B, -0.48, 2.45, -0.05, 0, 0, -0.12, 0.18, 0.95, 0.18); m.add(SPHERE, H, -0.54, 1.95, -0.05, 0, 0, 0, 0.2, 0.22, 0.18); });
+    def('statue3', null, m => { const S = 0xc9c1b2, G = 0xdedad0; m.add(CYL, S, 0, 0.45, 0, 0, 0, 0, 1.5, 0.9, 1.5); m.add(CYL, 0xb4ab9b, 0, 0.95, 0, 0, 0, 0, 1.7, 0.14, 1.7);
+      m.add(SPHERE, G, 0, 1.5, 0.12, 0, 0, 0, 1.0, 1.1, 1.05); m.add(SPHERE, G, 0, 2.05, -0.08, 0.15, 0, 0, 0.72, 1.1, 0.68); m.add(SPHERE, G, 0, 2.78, -0.2, 0, 0, 0, 0.74, 0.62, 0.66); m.add(SPHERE, G, 0, 2.68, -0.5, 0, 0, 0, 0.3, 0.2, 0.2); m.add(SPHERE, 0xd4af37, 0, 2.74, -0.6, 0, 0, 0, 0.09, 0.07, 0.07);
+      for (const x of [-1, 1]) { m.add(CONE, G, x * 0.23, 3.14, -0.16, 0, 0, -x * 0.18, 0.28, 0.36, 0.2); m.add(CYL8, G, x * 0.17, 1.45, -0.42, 0, 0, 0, 0.18, 0.9, 0.18); m.box(0.2, 0.12, 0.32, G, x * 0.17, 1.07, -0.5); }
+      m.add(TORUS, G, 0.42, 1.25, 0.3, Math.PI / 2, 0, 0, 0.7, 0.7, 0.9); m.add(CYL, 0xd4af37, 0, 2.46, -0.16, 0.15, 0, 0, 0.52, 0.07, 0.5); });
     def('statue', null, m => { const S = 0xb9b2a4, B = 0x6fae94; m.box(1.6, 1.2, 1.6, S, 0, 0.6, 0); m.box(1.8, 0.18, 1.8, 0xa49c8e, 0, 1.25, 0); m.box(1.3, 0.12, 0.04, 0xd4af37, 0, 0.75, -0.81);
       m.add(SPHERE, B, 0, 2.2, 0.1, 0, 0, 0, 1.2, 1.05, 1.6); m.add(SPHERE, B, 0, 3.0, -0.55, 0, 0, 0, 0.75, 0.75, 0.75); m.box(0.2, 0.14, 0.4, 0x5e9a82, 0, 2.95, -0.98); m.box(0.08, 0.6, 0.08, B, -0.2, 1.55, 0); m.box(0.08, 0.6, 0.08, B, 0.2, 1.55, 0);
       m.box(0.9, 0.12, 0.9, B, 0, 2.15, 0.85, 0.4); m.add(SPHERE, 0xd4af37, 0, 3.55, -0.5, 0, 0, 0, 0.18, 0.18, 0.18); m.box(0.18, 0.36, 0.14, 0xd4af37, 0, 3.32, -0.5); m.box(0.5, 0.06, 0.06, 0xd4af37, 0, 3.4, -0.5, 0, 0, 0.5); });
@@ -1123,7 +1133,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     return out;
   }
   // hits to break each (x weapon); kinds not listed can't be smashed (chalk, flags, floats)
-  const DECOR_HP = { truck: 5, stand: 3, fountain: 6, terrace: 3, bigcat: 3, arcade: 3, mural: 4, booth: 3, piano: 3, bags: 1, bikes: 2, news: 2, aframe: 1, meter: 2, bollards: 3, barrier: 1, boxplanter: 3, crates: 1, cabinet: 3, planter: 2, cafe: 2, cones: 1, gnome: 1, flamingo: 1, vend: 3, balloons: 1, couch: 2, potty: 3, cart: 1, mushroom: 2, duckbig: 4, statue: 5, donut: 3, crystal: 2, sunflower: 1, picnic: 1 };
+  const DECOR_HP = { truck: 5, stand: 3, fountain: 6, terrace: 3, bigcat: 3, arcade: 3, mural: 4, booth: 3, piano: 3, bags: 1, bikes: 2, news: 2, aframe: 1, meter: 2, bollards: 3, barrier: 1, boxplanter: 3, crates: 1, cabinet: 3, planter: 2, cafe: 2, cones: 1, gnome: 1, flamingo: 1, vend: 3, balloons: 1, couch: 2, potty: 3, cart: 1, mushroom: 2, duckbig: 4, statue: 5, statue2: 5, statue3: 5, donut: 3, crystal: 2, sunflower: 1, picnic: 1 };
   const DECOR_HI = new Set(['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter', 'cafe', 'cones', 'gnome', 'flamingo', 'cart', 'sunflower', 'picnic', 'chalk0', 'chalk1', 'chalk2', 'couch']);  // only near you
   const DECOR_TINTS = { boxplanter: [0x8f8b84, 0x5b6068, 0xa39c8e, 0x6a5a4a], planter: [0xb0aaa0, 0x8f8b84, 0xb5714f, 0x5b6068, 0xc7bfae, 0x6f7f78], cafe: [0xe8453c, 0x35a05a, 0x2b6cb0, 0xff5c8a, 0xffc21f], gnome: [0xe8453c, 0x2b6cb0, 0x9b5cf6, 0xffc21f],
     vend: [0xe8453c, 0x2b6cb0, 0x35a05a, 0x9b5cf6, 0xff8a3d], couch: [0xc9a227, 0x6b8e23, 0xd98fb0, 0x8b4513, 0x5f9ea0], potty: [0x2b6cb0, 0x35a05a, 0xff8a3d, 0x9b5cf6],
@@ -1516,7 +1526,7 @@ float cftWhole() {
   MAT.blob = blobMaterial(false); MAT.blobRect = blobMaterial(true);
   const BLOB_GEO = shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.025, 0));
   // footprint diameters of the decor kinds (metres at scale 1); unknown kinds get 1 m
-  const DECOR_FOOT = { truck: 5.2, stand: 3, fountain: 4.8, terrace: 5, bigcat: 3.2, arcade: 1.4, mural: 4.4, booth: 1.4, piano: 1.9, bags: 1.7, bikes: 1.9, news: 1.7, aframe: 0.9, meter: 0.35, bollards: 1.2, barrier: 1.7, boxplanter: 2.1, crates: 1.5, cabinet: 1.4, duckbig: 2.6, statue: 2.2, couch: 2.3, cafe: 2.1, picnic: 2.5, potty: 1.5, vend: 1.4, mushroom: 1.6, donut: 2.2, sunflower: 0.6, crystal: 1.2, cart: 1.7, planter: 1.3, gnome: 0.6, flamingo: 0.5, cones: 0.9, balloons: 0.5 };
+  const DECOR_FOOT = { truck: 5.2, stand: 3, fountain: 4.8, terrace: 5, bigcat: 3.2, arcade: 1.4, mural: 4.4, booth: 1.4, piano: 1.9, bags: 1.7, bikes: 1.9, news: 1.7, aframe: 0.9, meter: 0.35, bollards: 1.2, barrier: 1.7, boxplanter: 2.1, crates: 1.5, cabinet: 1.4, duckbig: 2.6, statue: 2.2, statue2: 2.2, statue3: 2.2, couch: 2.3, cafe: 2.1, picnic: 2.5, potty: 1.5, vend: 1.4, mushroom: 1.6, donut: 2.2, sunflower: 0.6, crystal: 1.2, cart: 1.7, planter: 1.3, gnome: 0.6, flamingo: 0.5, cones: 0.9, balloons: 0.5 };
   const _csm = new THREE.Matrix4(), _csq = new THREE.Quaternion(), _csq2 = new THREE.Quaternion(), _csv = new THREE.Vector3(), _css = new THREE.Vector3(), _csn = new THREE.Vector3(), _csc = new THREE.Color(), BLOB_UP = new THREE.Vector3(0, 1, 0);
   // a footprint's matrix: centre (x, y, z), turned to yaw, w across (x) and l along (z), tilted to the ground's slope
   function blobMatrix(x, y, z, yaw, w, l, tilt) {
@@ -1750,6 +1760,7 @@ float cftWhole() {
   W.MAT = MAT; W.seeThrough = seeThrough; W.inRings = inRings; W.FLOOR_H = FLOOR_H; W.WIN_W = WIN_W;   // for cft-wreck.js: a knocked-down building's pieces wear its own walls
   W.charH = h => h * CHAR_K;   // a height on a full-size person (1.6 m = eyes) -> the same spot on today's characters
   const cam = { yaw: 0, pitch: 0.32, dist: CAM_DIST, cur: CAM_DIST, lookT: 0, shake: 0, aimK: 0, oy: 0, op: 0, wy: 0, wp: 0, vy: 0, vp: 0, lookIn: 0, shoulder: 0, bossK: 0 };   // oy / op: how far the picture is turned / raised to keep you in view (updateCamera), wy / wp where to, vy / vp speed
+  const SALTO = opts.tune && opts.tune.salto || { hold: 0.18, up: 7.9, far: 1.2, secs: 0.64 }, STATUES = opts.tune && opts.tune.statues || { step: 9, gap: 5, max: 40 };
   const CLIMB = opts.tune && opts.tune.climb || { look: 0.35, push: 0.35, straight: 0.8, hitWait: 1, fightWait: 0.4, letGo: 0.5, dropH: 2, slide: 4, webHold: 2, vault: 0.2, vaultM: 0.1 };   // D.TUNE.climb
   const input = { f: 0, b: 0, l: 0, r: 0, sprint: false, jump: false, hold: false, jx: 0, jy: 0 };  // hold = Space (or the jump button) held down: jetpacks, gliding
   let ride = { mode: 'foot', walk: 6.2, run: 12.5, jump: 8.5, radius: 0.4, kind: null };
@@ -2816,7 +2827,7 @@ float cftWhole() {
   // The decor layer for one sub-tile (see DECOR): lists [x, z, yaw, tint, scale, ...] per kind ('flag': the 5th value is
   // the height above the ground). Same seed, same spots: a street always has the same gnomes.
   // 2026-12-15: on high quality the everyday things outnumber the silly ones, and there are about twice as many of them
-  const PAVE_MIX = [...(GFX ? [['boxplanter', 20], ['bikes', 17], ['bags', 17], ['news', 9], ['aframe', 14], ['meter', 18], ['bollards', 9], ['barrier', 5], ['crates', 11], ['cabinet', 7]] : []), ['planter', 26], ['cafe', 10], ['cones', 7], ['gnome', 9], ['vend', 7], ['balloons', 9], ['couch', 4], ['potty', 3], ['cart', 5], ['flamingo', 6], ['chalk0', 5], ['chalk1', 4], ['chalk2', 3]];
+  const PAVE_MIX = [...(GFX ? [['boxplanter', 20], ['bikes', 17], ['bags', 17], ['news', 9], ['aframe', 14], ['meter', 18], ['bollards', 9], ['barrier', 5], ['crates', 11], ['cabinet', 7]] : []), ['planter', 26], ['cafe', 10], ['cones', 7], ['gnome', 9], ['vend', 7], ['balloons', 9], ['couch', 4], ['potty', 3], ['cart', 5], ['flamingo', 6], ['chalk0', 5], ['chalk1', 4], ['chalk2', 3], ['statue', 5], ['statue2', 5], ['statue3', 5]];
   const AREA_DECOR = {   // [kind, weight, group]; rate = one per this many m²
     park: { rate: 380, mix: [['mushroom', 16, 'ring'], ['duckbig', 5], ['statue', 6], ['sunflower', 12], ['crystal', 8], ['picnic', 12], ['flamingo', 8, 'flock'], ['gnome', 9, 'gang'], ['balloons', 8], ['potty', 4], ['donut', 4]] },
     grass: { rate: 520, mix: [['mushroom', 14, 'ring'], ['sunflower', 16], ['flamingo', 12, 'flock'], ['gnome', 12, 'gang'], ['crystal', 6], ['picnic', 8], ['balloons', 5]] },
@@ -2833,20 +2844,21 @@ float cftWhole() {
   const HERO_PAVE = ['stand', 'booth', 'piano', 'arcade'], HERO_OPEN = ['truck', 'fountain', 'terrace', 'mural', 'bigcat'], HERO_R = { stand: 1.6, booth: 0.8, piano: 1.1, arcade: 1.2, truck: 2.9, fountain: 2.5, terrace: 2.7, mural: 2.3, bigcat: 1.8 }, HERO_EACH = 2;
   function placeHeroes(s, put) {
     const spots = [];
-    if (!GFX) return spots;
     let seed = (s.tile.x * 577 + s.tile.y * 263 + s.idx * 41 + 3) | 0;
     const rnd = () => hash(seed++), po = s.rec.po || [], k0 = s.tile.s, keep = [];
     for (let i = 0; i < po.length; i += 4) { const x = s.tile.ox + po[i] * k0, z = s.tile.oz + po[i + 1] * k0, pin = nearestWalkLocal(x, z, 45, s); keep.push([x, z]); if (pin) keep.push([pin.x, pin.z]); }
-    const clear = (x, z, R) => {
+    const clear = (x, z, R, gap, soft) => {
       if (Math.hypot(x, z) < R + 7 || laneNear(x, z, 0.5)) return false;
       for (let a = 0; a < 8; a++) for (const q of [0.55, 1]) { const u = x + Math.cos(a * 0.785) * R * q, v = z + Math.sin(a * 0.785) * R * q; if (heightAt(u, v) || onStreet(u, v)) return false; }
       for (const [u, v] of keep) if (Math.hypot(u - x, v - z) < R + 2.5) return false;
-      for (const [u, v, r] of spots) if (Math.hypot(u - x, v - z) < R + r + 14) return false;
+      for (const [u, v, r] of spots) if (Math.hypot(u - x, v - z) < R + r + (gap || 14)) return false;
       for (let i = 0; i < s.trees.length; i += 2) if (Math.hypot(s.trees[i] - x, s.trees[i + 1] - z) < R + (R > 1.7 ? 2.4 : 0.8)) return false;
       for (const k of ['lamp', 'bench', 'hydrant', 'bin', 'box']) { const L = (s.props && s.props[k]) || []; for (let i = 0; i < L.length; i += 3) if (Math.hypot(L[i] - x, L[i + 1] - z) < R + 0.5) return false; }
-      return Math.abs(groundAt(x + R, z) - groundAt(x - R, z)) + Math.abs(groundAt(x, z + R) - groundAt(x, z - R)) < R * 0.24 && !carAt(x, z, R);
+      return Math.abs(groundAt(x + R, z) - groundAt(x - R, z)) + Math.abs(groundAt(x, z + R) - groundAt(x, z - R)) < R * (soft || 0.24) && !carAt(x, z, R);
     };
     const pick = (L, i) => L[(Math.floor(hash(s.tile.x * 31 + s.tile.y * 17 + s.idx * 7) * 97) + i) % L.length];
+    spots.clear = clear;   // layDecor's statues use the same rules
+    if (!GFX) return spots;
     const roads = s.roads.filter(r => !r.br && (r.t === 'residential' || BIG.has(r.t)));
     for (let w = 0; w < 1 && roads.length; w++) { // on the pavement, back to the houses
       const k = pick(HERO_PAVE, w), R = HERO_R[k];
@@ -2873,6 +2885,7 @@ float cftWhole() {
   }
   // the ones near a point (tests, screenshots)
   W.heroesNear = (x, z, r) => { const out = []; for (const s of allSubs) if (s.decor) for (const k of HERO_PAVE.concat(HERO_OPEN)) { const L = s.decor[k] || []; for (let i = 0; i < L.length; i += 5) { const d = Math.hypot(L[i] - x, L[i + 1] - z); if (d < r) out.push({ k, x: L[i], z: L[i + 1], yaw: L[i + 2], d }); } } return out.sort((a, b) => a.d - b.d); };
+  W.statuesNear = (x, z, r) => { const out = []; for (const s of allSubs) if (s.decor) for (const k of ['statue', 'statue2', 'statue3']) { const L = s.decor[k] || []; for (let i = 0; i < L.length; i += 5) if (Math.hypot(L[i] - x, L[i + 1] - z) < r) out.push({ k, x: L[i], z: L[i + 1] }); } return out; };
   function layDecor(s) {
     const P = {};
     let heroAt = [];
@@ -2903,10 +2916,10 @@ float cftWhole() {
           const sd = rnd() < 0.5 ? 1 : -1, e = pickW(PAVE_MIX), k = e[0], chalk = k.startsWith('chalk'), off = hw + (chalk ? 1.25 : PAVE_AT[k] != null ? PAVE_AT[k] : 1.85 + rnd() * 0.7);
           const x = x1 + ux * d - uz * off * sd, z = z1 + uz * d + ux * off * sd;
           // buildings only: OSM sidewalks are footways, so the road grid covers most pavements (and the spot is already clear of this street's lanes)
-          const r0 = chalk ? 1 : k === 'couch' || k === 'potty' || k === 'cafe' || k === 'boxplanter' || k === 'bikes' ? 1.0 : 0.55;
+          const r0 = chalk ? 1 : k === 'couch' || k === 'potty' || k === 'cafe' || k === 'boxplanter' || k === 'bikes' ? 1.0 : 0.55, stat = k.startsWith('statue');
           if (heightAt(x, z) || heightAt(x + r0, z) || heightAt(x - r0, z) || heightAt(x, z + r0) || heightAt(x, z - r0)) continue;
           if (!chalk && laneNear(x, z, Math.min(r0, Math.max(0.2, off - hw - 0.15)))) continue;   // a crossing street's lanes
-          put(k, x, z, Math.atan2(-uz * sd, ux * sd) + (k === 'gnome' || k === 'flamingo' ? (rnd() - 0.5) * 1.5 : 0), k === 'gnome' ? 0.9 + rnd() * 0.5 : 1);
+          put(k, x, z, Math.atan2(-uz * sd, ux * sd) + (k === 'gnome' || k === 'flamingo' ? (rnd() - 0.5) * 1.5 : 0), k === 'gnome' ? 0.9 + rnd() * 0.5 : stat ? 0.5 : 1);   // small ones on the pavement, so you can pass
         }
         if (rd.t === 'residential' && rd.w >= 6 && L > 18 && rnd() < 0.45 * dens) { // bunting: a line of little flags from kerb to kerb, sagging in the middle
           const d = L * (0.3 + rnd() * 0.4), cx = x1 + ux * d, cz = z1 + uz * d, nx = -uz, nz = ux, half = hw + 1.2, n = Math.max(6, Math.round(half * 2 / 0.6));
@@ -2933,6 +2946,19 @@ float cftWhole() {
         else if (e[2] === 'gang' || e[2] === 'flock') { const cnt = 3 + Math.floor(rnd() * 4); for (let j = 0; j < cnt; j++) { const mx = x + (rnd() - 0.5) * 5, mz = z + (rnd() - 0.5) * 5; if (free(mx, mz, 0.5) && inRings(rings, mx, mz)) put(k, mx, mz, yaw + (rnd() - 0.5) * 0.8, e[2] === 'gang' ? 0.9 + rnd() * 0.7 : 1); } }
         else put(k, x, z, yaw, k === 'duckbig' || k === 'statue' ? 0.85 + rnd() * 0.4 : 0.85 + rnd() * 0.35);
       }
+    }
+    // 2b. statues wherever there is room (2026-12-28, the user: "Put statues everywhere there is space"): one try per D.TUNE.statues.step
+    // metres of open ground, never in a lane, on a doorstep or a mission spot, under a tree, on a pitch, in water or on other decor.
+    const ST = STATUES, near = [];
+    for (const k of DECOR_KINDS) if (DECOR_HP[k]) for (let i = 0; i < P[k].length; i += 5) near.push(P[k][i], P[k][i + 1]);
+    for (let gx = Math.ceil(s.x0 / ST.step) * ST.step, n = 0; gx < s.x1; gx += ST.step) for (let gz = Math.ceil(s.z0 / ST.step) * ST.step; gz < s.z1; gz += ST.step) {
+      const x = gx + (rnd() - 0.5) * ST.step * 0.7, z = gz + (rnd() - 0.5) * ST.step * 0.7, sc = 0.7 + rnd() * 0.65, R = sc, yaw = rnd() * 6.283, k = ['statue', 'statue2', 'statue3'][Math.floor(rnd() * 3)];
+      if (n >= ST.max * dens || x <= s.x0 || x >= s.x1 || z <= s.z0 || z >= s.z1 || !heroAt.clear(x, z, R, ST.gap, 0.6)) continue;
+      const g = detKindAt(s, x, z); if (g === 'water' || g === 'pitch') continue;
+      let ok = true; for (let i = 0; ok && i < near.length; i += 2) ok = Math.hypot(near[i] - x, near[i + 1] - z) > R + 1.3;
+      if (!ok) continue;
+      let face = yaw; for (let r = 3, hit = false; r < 16 && !hit; r += 2) for (let a = 0; a < 12; a++) if (onStreet(x + Math.cos(a * 0.524) * r, z + Math.sin(a * 0.524) * r)) { face = Math.atan2(-Math.cos(a * 0.524), -Math.sin(a * 0.524)); hit = true; break; }   // looking at the street
+      put(k, x, z, face, sc); near.push(x, z); n++;
     }
     // 3. the water: giant rubber ducks and pool rings bobbing about
     for (const a of s.water) {
@@ -3000,11 +3026,11 @@ float cftWhole() {
     lamp: [0x3a3f4a, 0x2a2e37, 0xfff0b8], tree: [0x6b4f37, 0x4f8a3a, 0x6c9a4e], car: [0x2b2a2e, 0x9fc3dd, 0x3a3d44], van: [0x2b2a2e, 0x9fc3dd, 0x3a3d44],
     planter: [0xe8453c, 0x5b4030, 0xff5c8a], cafe: [0xf4f1ea, 0x33373f, 0x35a05a], cones: [0xff7a1a, 0xffffff], gnome: [0xe8453c, 0x2b6cb0, 0xffffff], flamingo: [0xff7ab8, 0xf25a9a], vend: [0xe8453c, 0xbfe8ff, 0xffc21f],
     balloons: [0xff5c8a, 0xffc21f, 0x38bdf8], couch: [0xc9a227, 0xf4f1ea], potty: [0x2b6cb0, 0x6b4f37, 0xf4f1ea], cart: [0xb9c0c8, 0xff5c8a], mushroom: [0xe8453c, 0xffffff, 0xf4ecd8], duckbig: [0xffd23f, 0xff8a1a],
-    statue: [0xb9b2a4, 0x6fae94, 0xd4af37], donut: [0xd9a05b, 0xff8fb8, 0x35e06a], crystal: [0xff7ad9, 0x7ae8ff, 0xb48cff], sunflower: [0xffc21f, 0x3f8f3a], picnic: [0xe8453c, 0xffffff, 0xc9a26a] };
+    statue: [0xb9b2a4, 0x6fae94, 0xd4af37], statue2: [0xb9b2a4, 0x6fae94, 0xd4af37], statue3: [0xb9b2a4, 0x6fae94, 0xd4af37], donut: [0xd9a05b, 0xff8fb8, 0x35e06a], crystal: [0xff7ad9, 0x7ae8ff, 0xb48cff], sunflower: [0xffc21f, 0x3f8f3a], picnic: [0xe8453c, 0xffffff, 0xc9a26a] };
   const SMASH_FX = { truck: ['🍟', '🧀', '💥'], stand: ['📰', '🦝'], fountain: ['💦', '🪙', '👑'], terrace: ['☕', '🥐', '💡'], bigcat: ['🎈', '🐱', '💨'], arcade: ['👾', '⚡'], mural: ['🎨', '🏄'], booth: ['🐟', '🐠', '💦'], piano: ['🎵', '🎹', '🐈'], bags: ['🗑️', '🍌'], bikes: ['🚲', '🔔'], news: ['📰', '🪙'], aframe: ['📋'], meter: ['🪙', '🪙'], bollards: ['⛓️'], barrier: ['🚧'], boxplanter: ['🌿', '🌸'], crates: ['🍊', '🍎'], cabinet: ['⚡', '✨'], bin: ['🗑️', '📰', '🍌'], box: ['✉️', '📨'], hydrant: ['💦', '💧'], bench: ['🪵'], lamp: ['⚡', '✨'], tree: ['🍃', '🍂'], car: ['💥', '🔥'], van: ['💥', '🔥'],
     planter: ['🌸', '🌼'], cafe: ['☕', '🥐'], cones: ['🚧'], gnome: ['🍄', '✨'], flamingo: ['🦩', '🪶'], vend: ['🥤', '🪙'], balloons: ['🎈', '🎉'], couch: ['🛋️', '🪙'], potty: ['💩', '🧻'],
-    cart: ['🛒', '🥫'], mushroom: ['🍄', '✨'], duckbig: ['🦆', '💦'], statue: ['🪨', '🐦'], donut: ['🍩', '✨'], crystal: ['💎', '✨'], sunflower: ['🌻', '🌱'], picnic: ['🍉', '🥪'] };
-  const SMASH_Y = { truck: 2, fountain: 2, bigcat: 2.4, arcade: 2.4, mural: 1.8, booth: 1.5, lamp: 2.6, tree: 2.2, balloons: 2.8, duckbig: 2.2, statue: 2.4, donut: 2.0, mushroom: 1.4, potty: 1.4, vend: 1.2, sunflower: 1.8, crystal: 1.0 };
+    cart: ['🛒', '🥫'], mushroom: ['🍄', '✨'], duckbig: ['🦆', '💦'], statue: ['🪨', '🐦'], statue2: ['🪨', '🐦'], statue3: ['🪨', '🐦'], donut: ['🍩', '✨'], crystal: ['💎', '✨'], sunflower: ['🌻', '🌱'], picnic: ['🍉', '🥪'] };
+  const SMASH_Y = { truck: 2, fountain: 2, bigcat: 2.4, arcade: 2.4, mural: 1.8, booth: 1.5, lamp: 2.6, tree: 2.2, balloons: 2.8, duckbig: 2.2, statue: 2.4, statue2: 2.4, statue3: 2.4, donut: 2.0, mushroom: 1.4, potty: 1.4, vend: 1.2, sunflower: 1.8, crystal: 1.0 };
   const propHp = new Map();
   // the nearest thing you can smash within r of (x, z): {k, x, z, key, ...} or null. opts.cars: include parked cars
   W.propNear = function (x, z, r, opts) {
@@ -3064,7 +3090,7 @@ float cftWhole() {
       debris(e.x, y + 1.2, e.z, e.k, 14, dir);
     } else {
       setInstance(e, im => { im.getMatrixAt(e.i, _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); });
-      debris(e.x, y + (SMASH_Y[e.k] || 0.6), e.z, e.k, e.k === 'tree' || e.k === 'duckbig' || e.k === 'statue' ? 14 : e.k === 'lamp' ? 10 : 8, dir);
+      debris(e.x, y + (SMASH_Y[e.k] || 0.6), e.z, e.k, e.k === 'tree' || e.k === 'duckbig' || /^statue/.test(e.k) ? 14 : e.k === 'lamp' ? 10 : 8, dir);
       if (e.k === 'hydrant') geysers.push({ x: e.x, z: e.z, t: 0, life: 7 });
       if (e.k === 'tree') fallTree(e, dir);
     }
@@ -7789,16 +7815,20 @@ float cftWhole() {
     return Math.max(k[1], Math.min(k[2], 1 - sl * k[0]));
   }
   // side: -1 left, 1 right, 0 backwards; low = the roll. Returns false when you can't.
-  W.dodge = function (dx, dz, side, low) {
-    const L = Math.hypot(dx, dz);
+  // salto (2026-12-28, the user: "forward salto if right or left key is held into the direction of this side step key"): you turn
+  // the way you go and flip forwards, higher and further than the side jump.
+  W.dodge = function (dx, dz, side, low, salto) {
+    const L = Math.hypot(dx, dz), DS = SALTO;
     if (L < 0.05 || ride.mode !== 'foot' || player.dodge) return false;
-    player.dodge = { x: dx / L, z: dz / L, side, roll: !!low, t: 0, T: low ? 0.5 : 0.54, k: 0 };
-    player.face = player.holdYaw = cam.yaw; player.holdT = player.dodge.T + 0.05;   // you keep facing the fight
+    salto = !!(salto && side && !low);
+    player.dodge = { x: dx / L, z: dz / L, side, roll: !!low, salto, t: 0, T: low ? 0.5 : salto ? DS.secs : 0.54, k: 0, far: salto ? DS.far : 1 };
+    if (salto) player.holdYaw = Math.atan2(-dx, -dz); else player.face = player.holdYaw = cam.yaw;   // you keep facing the fight; a salto faces where it goes
+    player.holdT = player.dodge.T + 0.05;
     player.dodgeAgo = player.dodge.T + 0.35;   // how long the next blow still counts as "out of a dodge"
     input.jump = false; STRIKE.cancel();   // a dodge cuts any recovery short
-    if (!low) { player.vy = 6.8; player.grounded = false; player.jumps = 1; }
+    if (!low) { player.vy = salto ? DS.up : 6.8; player.grounded = false; player.jumps = 1; }
     W.burst(player.pos.x, player.pos.y + 0.2, player.pos.z, '💨', 4, { up: 0.5, spread: 1.6, size: 0.5, life: 0.4 });
-    if (W.onDodge) W.onDodge(low ? 'roll' : side ? 'side' : 'back');
+    if (W.onDodge) W.onDodge(low ? 'roll' : salto ? 'salto' : side ? 'side' : 'back');
     return true;
   };
   // the dodge as one button (G, 🤸): the way you push, else to the side
@@ -8227,10 +8257,13 @@ float cftWhole() {
       // If the user is holding shift the roll should be low, if not it should be a side jump where the character balls up"):
       // A or D (or the thumb stick to the side) + Space. Shift = a low roll, else a tucked side jump. Pure S + Space hops
       // backwards when something is about to hit you (W.threat, cft-moves.js). A moment of it can't be hit (W.iframe).
+      // A or D already held when you press Space = a forward salto that way; a quick tap with Space = the side jump.
+      const sideNow = ctl && Math.abs(sideIn) > 0.45 && fwdIn < 0.4 ? Math.sign(sideIn) : 0;
+      player.sideT = sideNow && sideNow === player.sideWas ? (player.sideT || 0) + dt : 0; player.sideWas = sideNow;
       if (player.dodgeCd > 0) player.dodgeCd -= dt;
       if (ctl && input.jump && player.grounded && ride.mode === 'foot' && !player.climb && !W.tether && !player.dodge && !(player.dodgeCd > 0)) {
         const aside = Math.abs(sideIn) > 0.45 && fwdIn < 0.4 && Math.abs(sideIn) > fwdIn, back = !aside && fwdIn < -0.5 && !!(W.threat && W.threat());
-        if (aside || back) W.dodge(dirX, dirZ, back ? 0 : Math.sign(sideIn), input.sprint || Math.abs(input.jx) > 0.92);   // a thumb pushed all the way = the low roll
+        if (aside || back) W.dodge(dirX, dirZ, back ? 0 : Math.sign(sideIn), input.sprint || Math.abs(input.jx) > 0.92, player.sideT > SALTO.hold);   // a thumb pushed all the way = the low roll
       }
       if (ctl && input.jump && ride.jump > 0) {
         if (player.grounded) { player.vy = ride.jump; player.grounded = false; player.jumps = 1; if (W.feet && ride.mode === 'foot') W.feet('jump'); }
@@ -8425,9 +8458,9 @@ float cftWhole() {
       const v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
       avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
     }
-    if (player.dodge && ride.mode === 'foot') { // one full turn round the middle of the ball: sideways, or backwards
+    if (player.dodge && ride.mode === 'foot') { // one full turn round the middle of the ball: sideways, backwards, or forwards (the salto)
       const g = player.dodge, q = Math.min(1, g.t / g.T), e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, a = e * Math.PI * 2, c = 1.0 * CHAR_K;
-      avatar.rotation.set(g.side ? 0 : a, player.face, g.side ? -g.side * a : 0);
+      avatar.rotation.set(g.salto ? -a : g.side ? 0 : a, player.face, g.side && !g.salto ? -g.side * a : 0);
       const v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
       avatar.position.x -= v.x; avatar.position.z -= v.z;
       avatar.position.y += c - v.y + (g.roll ? (0.52 - 1.0) * CHAR_K * Math.max(0, g.k) : 0);   // the roll stays close to the ground

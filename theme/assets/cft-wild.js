@@ -133,6 +133,7 @@ function attach(G, api) {
     dodgeT = G.rt.t; api.bump('dodgehops');
     if (kind) { // the dodge (2026-12-24, cft-world W.dodge): 'roll' | 'side' | 'back'
       api.bump(kind === 'roll' ? 'lowrolls' : 'sidejumps'); if (G.sfx && G.sfx.swing) G.sfx.swing();
+      if (kind === 'salto') { api.bump('saltos'); api.bump('sidejumps'); if (G.sfx && G.sfx.swing) G.sfx.swing(); tip('salto', '🤸 A forward salto! Already moving sideways when you press Space = salto. A quick tap of A or D with Space = the side jump.'); return; }
       tip('dodge2', kind === 'roll' ? '🌀 A low roll! It goes under violet swings. Right before any hit lands = PERFECT DODGE.' : '🤸 A tucked side jump! Hold Shift for a low roll instead. Right before a hit lands = PERFECT DODGE.');
       return;
     } tip('dodge', '🤸 Dodge hop! Do it right before a hit lands (when the ❗ ring flashes white) for a PERFECT DODGE and a flurry of free hits.'); };

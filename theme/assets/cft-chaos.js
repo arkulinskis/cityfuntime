@@ -290,7 +290,7 @@ function attach(G, api) {
       if (e.k === 'gnome' && Math.random() < 0.2) later(400, () => { const p = P(); W.pop(e.x, gy(e.x, e.z) + 2, e.z, pick(['The gnomes will remember this.', 'A gnome has fallen.', 'Gnome-icide!']), '#ff8fb8', 0.7); if (Math.hypot(e.x - p.x, e.z - p.z) < 30) C.aura(-5); });
     };
   }
-  const CH_DECOR = new Set(['planter', 'cafe', 'cones', 'gnome', 'flamingo', 'vend', 'balloons', 'couch', 'potty', 'cart', 'mushroom', 'duckbig', 'statue', 'donut', 'crystal', 'sunflower', 'picnic']);
+  const CH_DECOR = new Set(['planter', 'cafe', 'cones', 'gnome', 'flamingo', 'vend', 'balloons', 'couch', 'potty', 'cart', 'mushroom', 'duckbig', 'statue', 'statue2', 'statue3', 'donut', 'crystal', 'sunflower', 'picnic']);
 
   // ------------------------------------------------------------------ projectiles (yours and theirs)
   const SHIRT = [0xe8453c, 0x2b6cb0, 0x35e06a, 0xffc21f, 0x9b5cf6, 0xff5c8a];
