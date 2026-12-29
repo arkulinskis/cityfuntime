@@ -5998,14 +5998,8 @@ float cftWhole() {
       AL.x = AR.x = 0.5; AL.z = -0.2; AR.z = 0.2; EL.x = ER.x = 0.9; H.y = Math.sin(u.phase * 0.5) * 0.35; H.x = Math.sin(u.phase * 0.31) * 0.08;
       return;
     }
-    if (pose === 'ride') { L.x = 0.3; R.x = 0.12; KL.x = -0.5; KR.x = -0.35; AL.x = 0.25; AR.x = 0.25; AL.z = -0.45; AR.z = 0.45; EL.x = ER.x = 0.4; B.rotation.x = -0.12; B.position.y = -0.03; return; }
-    if (pose === 'pedal') {
-      u.phase += dt * (2 + speed);
-      const s = Math.sin(u.phase);
-      L.x = 1.0 + s * 0.42; R.x = 1.0 - s * 0.42; KL.x = -1.25 - s * 0.45; KR.x = -1.25 + s * 0.45;
-      AL.x = AR.x = 1.05; EL.x = ER.x = 0.25; B.position.y = -0.3; B.rotation.x = -0.28; H.x = 0.2;
-      return;
-    }
+    if (pose === 'pedal') u.phase += dt * speed * 1.15;   // the crank turns with it (W.rollRide)
+    if (RIDE_FIT[pose]) { rideFit(u, RIDE_FIT[pose], pose === 'pedal' ? u.phase : null); return; }
     if (pose === 'air') { L.x = 0.75; KL.x = -1.0; R.x = -0.3; KR.x = -0.55; AL.x = 2.5; AR.x = 2.7; AL.z = -0.35; AR.z = 0.35; EL.x = ER.x = 0.3; return; }
     if (pose === 'glide') { // the jacket is open (cft-cape.js): arms wide, a long body, legs trailing; the head's lift is set with the lean
       u.phase += dt;
@@ -6159,6 +6153,37 @@ float cftWhole() {
       foot.quaternion.copy(_sq1.multiply(_sq2.setFromEuler(_se.set(f.pitch, f.yaw, 0))));
     }
   }
+  // On a ride (2026-12-28): hips on the saddle, soles on the pedals or the deck, hands round the grips; the joints follow from that.
+  // Metres in the figure's own space (its feet at y = 0; applyRidePose says how high that is on the ride): hip = moved from where the
+  // hips rest, lean = forwards, feet / grips = left and right [x, y, z] of the sole's middle and of the wrist. Models: tools/models_rides.py.
+  const RIDE_FIT = {
+    pedal: { hip: [0, -0.2, 0.17], lean: 0.2, crank: [0.08, 0.04, 0.155], x: 0.125, grips: [0.235, 0.75, -0.285], head: 0.14 },
+    moped: { hip: [0, -0.15, -0.06], lean: 0.12, feet: [[-0.12, 0.225, -0.4], [0.12, 0.225, -0.4]], toe: 0.12, grips: [0.235, 1.015, -0.475], head: 0.08 },
+    scoot: { hip: [0, -0.09, 0.03], lean: 0.13, feet: [[-0.035, -0.028, -0.1], [0.035, -0.028, 0.17]], toe: 0.1, grips: [0.19, 0.94, -0.36], head: 0.1 },
+    ride: { hip: [0, -0.1, 0.01], lean: 0.1, feet: [[-0.23, -0.015, 0], [0.21, -0.015, 0]], toe: -0.12, head: 0 },
+  }, ARM_A = 0.29, ARM_B = 0.26;
+  function rideFit(u, F, ph) {
+    const B = u.body, AL = u.armL.rotation, AR = u.armR.rotation;
+    B.rotation.set(-F.lean, 0, 0); u.head.rotation.set(F.head || 0, 0, 0);
+    if (u.footL) {
+      u.hip = u.hip || { x: 0, y: 0, z: 0 }; u.hip.x = F.hip[0]; u.hip.y = F.hip[1]; u.hip.z = F.hip[2]; u.ft = u.ft || [{}, {}];
+      for (let i = 0; i < 2; i++) {
+        const f = u.ft[i], q = F.feet && F.feet[i], a = (ph || 0) + i * Math.PI; f.yaw = (i ? -1 : 1) * (F.toe || 0); f.pitch = 0;
+        if (q) { f.x = q[0]; f.y = q[1]; f.z = q[2]; } else { f.x = i ? F.x : -F.x; f.y = F.crank[0] + Math.cos(a) * F.crank[2] + 0.018; f.z = F.crank[1] - Math.sin(a) * F.crank[2] + 0.06; f.pitch = -0.12 + Math.sin(a) * 0.14; }
+      }
+      hipsAt(u); skateLegs(u);
+    }
+    u.fist = F.grips ? 0.95 : 0;   // the open hand closes round the grip
+    if (!F.grips) { AL.x = AR.x = 0.25; AL.z = -0.55; AR.z = 0.55; u.elbowL.rotation.x = u.elbowR.rotation.x = 0.4; return; }
+    for (let i = 0; i < 2; i++) {   // the arm solved like a leg, the elbow bending the other way and a little outwards
+      const s = i ? 1 : -1, arm = i ? u.armR : u.armL, el = i ? u.elbowR : u.elbowL;
+      _sh.set(0, HIP_Y, 0); if (u.model) _sh.add(B.position); else _sh.applyQuaternion(B.quaternion).add(B.position);
+      _sh.set(s * F.grips[0] - _sh.x, F.grips[1] - _sh.y, F.grips[2] - _sh.z).applyQuaternion(_sq1.copy(B.quaternion).invert()).sub(arm.position); _sh.y += HIP_Y;
+      const d = Math.min(ARM_A + ARM_B - 0.004, Math.max(0.15, _sh.length())), e = Math.acos(Math.max(-1, Math.min(1, (d * d - ARM_A * ARM_A - ARM_B * ARM_B) / (2 * ARM_A * ARM_B))));
+      _sh.setLength(d); const ey = -ARM_A - ARM_B * Math.cos(e), ez = -ARM_B * Math.sin(e), side = Math.asin(Math.max(-1, Math.min(1, _sh.x / -ey))), th = Math.atan2(_sh.z, _sh.y) - Math.atan2(ez, ey * Math.cos(side));
+      arm.rotation.set(Math.atan2(Math.sin(th), Math.cos(th)), 0, side); el.rotation.set(e, 0, 0);
+    }
+  }
   // Smooth movement (2026-12-15, the user: "blend smoothly between idle, movement, and action states with natural weight
   // shift, follow-through, and clean grounding"). W.animate above sets every joint for one pose; this wrapper:
   //  - eases the speed it animates with (u.spd), so the stride winds up and down instead of starting or stopping in a frame;
@@ -6182,10 +6207,11 @@ float cftWhole() {
     const key = pose || 'move';
     if (u.poseKey !== key) {
       if (u.poseKey !== undefined && dt > 0) { u.blendFrom = jointSnap(u, u.blendFrom || new Float32Array(JOINT_KEYS.length * 3 + 6)); u.blendT = 0; }
+      if (u.fist && RIDE_FIT[u.poseKey]) u.fist = 0;
       u.poseKey = key;
     }
     // on a board, a bike or the ground: no skates' height (and no skates on a board or a bike)
-    const off = pose === 'ride' || pose === 'pedal', low = off || pose === 'sit' || pose === 'ground' || !!(W.lowPoses && W.lowPoses[pose]);
+    const off = !!RIDE_FIT[pose], low = off || pose === 'sit' || pose === 'ground' || !!(W.lowPoses && W.lowPoses[pose]);
     u.lift.position.y = low ? 0 : u.liftH;
     if (u.skOff !== off) { u.skOff = off; for (const ft of [u.footL, u.footR]) ft.visible = !off; }
     const sp0 = u.spd == null ? speed : u.spd;
@@ -7101,14 +7127,20 @@ float cftWhole() {
     if (!wheelAxle.has(key)) wheelAxle.set(key, shared(joinGeo(sides.map(sx => { const m = wheelMat(CAR_SPEC[k], sx, 0, 0); if (sides.length === 1) m.elements[12] = 0; return [wheelOf(k), m]; }))));
     return wheelAxle.get(key);
   }
+  const carLate = new Set();   // cars dressed before mod-rides.glb was in (loadPacks dresses them again)
   // Fills group g0 with the modelled car: chassis (body, extras, lights) + axles. opts.steer: the front wheels turn (yours).
   function dressCar(g0, kind, color, o) {
     o = o || {};
     const k = CAR_KIND[kind], s = CAR_SPEC[k], L2 = s.L / 2;
     for (const c of g0.children.slice()) { g0.remove(c); c.traverse(q => { if (q.isMesh && q.geometry && !SHARED.has(q.geometry)) q.geometry.dispose(); }); }
     const ch = new THREE.Group(), x = new Merge(), lm = new Merge();
-    const at = { cabZ: (s.rf + s.rb) / 2 - L2 };
-    carExtras(x, lm, kind, s, at, o.silly);
+    const at = { cabZ: (s.rf + s.rb) / 2 - L2 }, load = o.silly && kind !== 'bus' && kind !== 'truck' ? o.silly : null;
+    const own = { taxi: 1, police: 1, truck: 1, bus: 1 }[kind] && 'car_' + kind, had = !!W.packs && W.packs.has('rides');
+    if (had) {   // the modelled ones (tools/models_rides.py)
+      const add = (n, mat, y, z) => { const g = W.piece(n); if (!g) return; const q = new THREE.Mesh(g, mat); q.position.set(0, y, z); q.castShadow = !LOW && mat !== MAT.glow; ch.add(q); };
+      if (own) { add(own, MAT.vc, 0, 0); add(own + '_glow', MAT.glow, 0, 0); }
+      if (load) add('load_' + load, MAT.vc, s.roof + 0.09, at.cabZ);
+    } else { carExtras(x, lm, kind, s, at, o.silly); if ((own || load) && carLate.size < 300) carLate.add({ g: g0, kind, color, opts: o }); }
     const mesh = (g, mat, sh) => { const m = new THREE.Mesh(g, mat); m.castShadow = !LOW && sh; return m; };
     ch.add(mesh(paintedBody(k, carPaintOf(kind, color)), MAT.vc, true), mesh(shared(CARS.g['l_' + k]), MAT.glow, false));
     if (x.p.length) ch.add(x.mesh());
@@ -7273,15 +7305,18 @@ float cftWhole() {
     sets: 1,   // the villains' streets, the stash, the spring, the collecting games (tools/models_sets.py)
     decor1: 1,   // models_decor1.py: cafe, cones, gnome, flamingo, vend, balloons, couch, potty, cart, mushroom, floatduck, floatring, flag
     hand: 1, gear: 1, crowd: 1,   // tools/models_hand.py: weapons; shields, shots, jetpack, extinguisher; what passers-by hold, street things
+    rides: 1,     // tools/models_rides.py: what you ride, what cars carry
+    street: 1,    // tools/models_street.py: traffic signals, banners, awnings, sign posts, metro stairs
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
   W.piece = n => PIECE[n] || null;
   W.onPiece = (n, fn) => { if (PIECE[n]) fn(PIECE[n]); else { if (!pieceWait.has(n)) pieceWait.set(n, []); pieceWait.get(n).push(fn); } };
-  W.paintedPiece = function (n, paint) {
-    const key = n + '|' + paint; let g = piecePaint.get(key); if (g || !PIECE[n]) return g || null;
+  W.paintedPiece = function (n, paint, as) {   // as: the painted parts take this surface class instead (6 = an awning's cloth)
+    const key = n + '|' + paint + '|' + (as || ''); let g = piecePaint.get(key); if (g || !PIECE[n]) return g || null;
     const b = PIECE[n], C = b.attributes.color, M = b.attributes.mk, a = new Float32Array(C.count * 3), c = new THREE.Color(paint);
     for (let i = 0; i < C.count; i++) { const t = Math.abs(M.getX(i) - 1) < 0.4; a[i * 3] = C.getX(i) * (t ? c.r : 1); a[i * 3 + 1] = C.getY(i) * (t ? c.g : 1); a[i * 3 + 2] = C.getZ(i) * (t ? c.b : 1); }
     g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'mk']) g.setAttribute(k, b.attributes[k]); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setIndex(b.index); g.computeBoundingSphere();
+    if (as) { const k = M.clone(); for (let i = 0; i < k.count; i++) if (Math.abs(M.getX(i) - 1) < 0.4) k.setX(i, as); g.setAttribute('mk', k); }
     piecePaint.set(key, shared(g)); return g;
   };
   W.usePiece = function (mesh, n, paint) {
@@ -7297,9 +7332,12 @@ float cftWhole() {
         const A = src.attributes, g = new THREE.BufferGeometry().setAttribute('position', A.position).setAttribute('normal', A.normal).setAttribute('color', A._col); if (A._mk) g.setAttribute('mk', A._mk); g.setIndex(src.index); g.computeBoundingSphere();
         PIECE[o.name] = shared(g); for (const f of pieceWait.get(o.name) || []) f(PIECE[o.name]); pieceWait.delete(o.name);
       });
-      (W.packs = W.packs || new Set()).add(p); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+      (W.packs = W.packs || new Set()).add(p);
+      if (p === 'rides') { for (const w of carLate) if (w.g.parent) dressCar(w.g, w.kind, w.color, w.opts); carLate.clear(); } if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Models of ' + p + ' did not load; the simple shapes stay.', e && e.message));
   }
+  // the instanced ones change their shape in place (signals and banners that stand already, too)
+  for (const [n, t] of [['sig_pole', PROP.sigPole], ['sig_lamp', PROP.sigLamp], ['banner', PROP.banner]]) W.onPiece(n, g => { for (const x of [t, cullGeos.get(t)]) if (x) { for (const k in g.attributes) x.setAttribute(k, g.attributes[k]); x.setIndex(g.index); if (x === t) x.computeBoundingSphere(); } });
   W.packsReady = () => LOW || Object.keys(PACKS).every(p => W.packs && W.packs.has(p));
   setTimeout(loadPacks, 500);
   function monModel(kind) {
@@ -7649,7 +7687,26 @@ float cftWhole() {
     }
     const mesh = m.mesh(); const g = new THREE.Group(); g.add(mesh);
     g.userData = { kind: 'vehicle', vkind: kind };
+    if (RIDE_KIT[kind]) rideParts(g, mesh, kind, col);
     return g;
+  };
+  // The modelled rides (tools/models_rides.py): a body, and the parts that turn at their places [piece, y, z] (metres before CHAR_K; r = wheel radius)
+  const RIDE_KIT = { skateboard: { body: 'board' }, kickscooter: { body: 'scoot', r: 0.08, turn: [['scoot_wheel', 0.08, -0.4], ['scoot_wheel', 0.08, 0.36]] },
+    bike: { body: 'bike', r: 0.34, turn: [['bike_wheel', 0.34, -0.52], ['bike_wheel', 0.34, 0.52]], crank: ['bike_crank', 0.4, 0.04] },
+    moped: { body: 'moped', r: 0.25, turn: [['moped_wheel', 0.25, -0.62], ['moped_wheel', 0.25, 0.55]] } };
+  function rideParts(g, mesh, kind, col) {
+    const K = RIDE_KIT[kind];
+    W.onPiece(K.body, () => {
+      W.usePiece(mesh, K.body, col);
+      const put = ([n, y, z]) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), mesh.material); q.position.set(0, y, z); q.castShadow = mesh.castShadow; W.usePiece(q, n, col); g.add(q); return q; };
+      g.userData.ride = { wheels: (K.turn || []).map(put), crank: K.crank ? put(K.crank) : null, r: K.r || 1 };
+    });
+  }
+  // Wheels roll with the road (v = metres per second), the crank follows the rider's feet (ph = their phase, W.animate 'pedal')
+  W.rollRide = function (g, dt, v, ph) {
+    const k = g && g.userData.ride; if (!k) return;
+    for (const w of k.wheels) w.rotation.x = (w.rotation.x - v * dt / (k.r * CHAR_K)) % 6.283185;
+    if (k.crank && ph != null) k.crank.rotation.x = -ph;
   };
   // Canvas textures for emoji tokens and text labels (cached)
   const texCache = new Map();
@@ -8759,13 +8816,14 @@ float cftWhole() {
       else if (fly.k > 0.25 && !player.grounded && !player.dodge) W.animate(body, 0, dt, 'glide');
       else if (!player.grounded || player.dodge) W.animate(body, 0, dt, 'air');
       else if (k === 'bike') W.animate(body, Math.abs(player.speed), dt, 'pedal');
-      else if (k === 'moped') W.animate(body, 0, dt, 'sit');
-      else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, 'ride'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
+      else if (k === 'moped') W.animate(body, 0, dt, 'moped');
+      else if (k === 'skateboard' || k === 'kickscooter') { W.animate(body, 0, dt, k === 'skateboard' ? 'ride' : 'scoot'); body.rotation.y = k === 'skateboard' ? Math.PI / 2 * 0.9 : 0; }
       else { // lean into the bend: how fast you turn x how fast you go
         const u = body.userData, turn = dt > 0 ? angDiff(player.face, u.face0 == null ? player.face : u.face0) / dt : 0;
         u.bank = (u.bank || 0) + (Math.max(-0.26, Math.min(0.26, turn * player.speed * 0.008)) - (u.bank || 0)) * Math.min(1, dt * 7);
         body.rotation.y = 0; W.animate(body, Math.abs(player.speed) / (W.bigK > 1 ? 1 + (W.bigK - 1) * 0.45 : 1), dt, W.pose || null);
       }
+      if (SMALL_RIDE[k]) W.rollRide(rideMesh, dt, player.speed, body.userData.phase);
       body.userData.face0 = player.face;
       if (fly.k > 0.02 && fly.k <= 1.5) body.userData.head.rotation.x += Math.max(0, -fly.pitch) * 0.62 * Math.min(1, fly.k);   // eyes on where you are going
       if (k !== 'skateboard') body.rotation.y = 0;
@@ -8774,6 +8832,7 @@ float cftWhole() {
       if (player.dodgeAgo > 0) player.dodgeAgo -= dt;
       if (player.diveT > 0) { player.diveT -= dt; if (player.diveT <= 0 && !player.grounded && !input.hold && !W.tether) player.vy = Math.min(player.vy, -15); }
       STRIKE.pose(body.userData, body, dt, { speed: player.speed, stride: body.userData.poseKey === 'move', air: !player.grounded || !!player.dodge, weapon: weaponMesh, dodgeK: player.dodge ? player.dodge.k : 0 });
+      { const F = RIDE_FIT[body.userData.poseKey]; if (F && F.grips) body.userData.fist = Math.max(0.95, body.userData.fist); }   // still holding on
       const strikeW = STRIKE.weight();
       // a flinch when something hits you (W.flinch): the body snaps back and settles
       if (body.userData.flinch > 0) {
@@ -9651,15 +9710,15 @@ float cftWhole() {
     else if (q < 0.41) { type = 'bike'; speed = 4.8 + Math.random() * 1.6; wheels = 'bike'; look.dress = false; look.hat = 0xf2b134; }
     W.crowdFor(look, type);   // most passers-by are realistic townspeople (D.CROWD_MODELS)
     const fig = W.person(look, true);
-    let obj = fig;
+    let obj = fig, wm = null;
     if (wheels) { // the figure stands on (or sits over) its wheels inside a holder that does the moving
       obj = new THREE.Group();
       fig.position.y = (wheels === 'bike' ? 0.32 : 0.15) * CHAR_K;
       if (wheels === 'skateboard') fig.rotation.y = Math.PI / 2 * 0.9;
-      const wm = W.vehicle(wheels, CAR_TINT[Math.random() * CAR_TINT.length | 0]); wm.scale.setScalar(CHAR_K);
+      wm = W.vehicle(wheels, CAR_TINT[Math.random() * CAR_TINT.length | 0]); wm.scale.setScalar(CHAR_K);
       obj.add(fig, wm);
     }
-    const ped = { a, obj, fig, speed, pause: 0, look, id: Math.random() * 1e9 | 0, dog: null, chatted: 0, type, sway: 0.3 + Math.random() * 1.9 };
+    const ped = { a, obj, fig, wm, speed, pause: 0, look, id: Math.random() * 1e9 | 0, dog: null, chatted: 0, type, sway: 0.3 + Math.random() * 1.9 };
     if (!o && type === 'walk' && Math.random() < 0.14) { ped.dog = W.animal('dog', [0xc8894a, 0x2b2b2b, 0xf0e6d6, 0x8a5a2b, 0xd9b38c][Math.random() * 5 | 0]); scene.add(ped.dog); }
     if (type === 'walk' && Math.random() < 0.15) ped.pause = 3 + Math.random() * 6;
     scene.add(obj);
@@ -9952,6 +10011,8 @@ float cftWhole() {
     const pit = new THREE.Mesh(metroGeos.pit.clone(), new THREE.MeshBasicMaterial({ vertexColors: true })), lid = new THREE.Mesh(metroGeos.lid.clone(), new THREE.MeshBasicMaterial({ colorWrite: false })), top = new THREE.Mesh(metroGeos.top.clone(), seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true })));
     pit.renderOrder = -3; lid.renderOrder = -2; lid.position.y = 0.02; top.castShadow = !LOW; top.receiveShadow = true;
     g.add(pit, lid, top); g.userData.metro = pl.id;
+    W.usePiece(pit, 'metro_pit'); W.onPiece('metro_top', () => { top.material.dispose(); top.material = MAT.vc; W.usePiece(top, 'metro_top'); });   // tools/models_street.py
+    W.onPiece('metro_glass', p => { const gl = new THREE.Mesh(p, seeThrough(new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.38, shininess: 90, specular: 0x99aabb, depthWrite: false }))); gl.renderOrder = 2; g.add(gl); });
   }
   function buildSign(pl, info) {
     const w = pl.kind === 'metro' ? null : wallFor(pl), g = new THREE.Group();
@@ -9992,8 +10053,10 @@ float cftWhole() {
         const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), seeThrough(new THREE.MeshLambertMaterial({ map: awningTex(info.col) })));
         aw.position.set(0, top - gy - bw * 0.125 - 0.42, 0.62); aw.rotation.x = 0.36; aw.castShadow = false; g.userData.aw = aw;   // a shadow only near you (updateSigns): 70 far awnings were 70 draws
         g.add(aw);
+        W.onPiece('awning', () => { aw.material.dispose(); aw.geometry.dispose(); aw.material = MAT.vc; aw.geometry = W.paintedPiece('awning', info.col, 6); aw.rotation.set(0, Math.PI, 0); aw.scale.x = bw + 0.3; });
       }
       blade.position.set(bw / 2 + 0.1, top - gy + 0.95, 0.85);
+      W.onPiece('sign_bracket', p => { const br = new THREE.Mesh(p, MAT.vc); br.position.set(blade.position.x, blade.position.y, 0); br.rotation.y = Math.PI; br.visible = false; g.userData.br = br; g.add(br); });
     } else if (pl.kind === 'metro') { // the board hangs over the stairs: one model, and E works at its mouth
       metroModel(g, pl); board.position.set(0, 2.75, 1.7); board.scale.setScalar(0.8); blade.position.set(0, 3.95, 1.7);
     } else { // no wall close by (a park): a sign on two posts by the street
@@ -10001,7 +10064,9 @@ float cftWhole() {
       g.position.set(pl.pin.x, gy, pl.pin.z);
       g.rotation.y = (pl.pin.yaw || 0) + Math.PI;
       board.position.set(0, 2.5, 0);
-      for (const sx of [-bw / 2 + 0.15, bw / 2 - 0.15]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.5, 0.12), edge); post.position.set(sx, 1.25, 0); g.add(post); }
+      const posts = [];
+      for (const sx of [-bw / 2 + 0.15, bw / 2 - 0.15]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.5, 0.12), edge); post.position.set(sx, 1.25, 0); g.add(post); posts.push(post); }
+      W.onPiece('sign_posts', p => { for (const q of posts) { g.remove(q); q.geometry.dispose(); } const m = new THREE.Mesh(p, MAT.vc); m.scale.x = bw / 3; m.castShadow = !LOW; g.add(m); });
       blade.position.set(0, 3.6, 0);
     }
     g.add(board, blade);
@@ -10024,7 +10089,7 @@ float cftWhole() {
     const s = signs.get(id);
     if (!s) return;
     scene.remove(s.obj);
-    s.obj.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (!Array.isArray(o.material)) o.material.dispose(); } else if (o.isSprite) o.material.dispose(); });
+    s.obj.traverse(o => { if (o.isMesh) { if (!SHARED.has(o.geometry)) o.geometry.dispose(); if (!Array.isArray(o.material) && o.material !== MAT.vc) o.material.dispose(); } else if (o.isSprite) o.material.dispose(); });
     s.tex.dispose(); s.mats.forEach(m => m.dispose());
     signs.delete(id);
   }
@@ -10033,8 +10098,8 @@ float cftWhole() {
     metroTick(px, pz);
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
     for (const s of signs.values()) {
-      const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw;
-      s.obj.visible = d < PERF.signR;
+      const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw, br = s.obj.userData.br;
+      s.obj.visible = d < PERF.signR; if (br) br.visible = d < 55;
       if (aw) { aw.visible = d < PERF.signR * 0.6; if (!LOW) aw.castShadow = d < 45; }
     }
     for (const st of stations) { const pl = st.pl, i = pl && pl.spot && !pl.gone && !signs.has(pl.id) && Math.hypot(pl.pin.x - px, pl.pin.z - pz) < 170 && W.signInfo(pl); if (i) signs.set(pl.id, buildSign(pl, i)); }   // stairs first: they never wait for a hundred shop signs
@@ -10100,6 +10165,7 @@ float cftWhole() {
       p.obj.position.set(pt.x, pt.y, pt.z);
       p.obj.rotation.y += angDiff(Math.atan2(-pt.ux, -pt.uz), p.obj.rotation.y) * Math.min(1, dt * 6);
       W.animate(p.fig, p.speed, dt, p.type === 'skate' ? 'ride' : p.type === 'bike' ? 'pedal' : null);
+      if (p.wm) W.rollRide(p.wm, dt, p.speed, p.fig.userData.phase);
       if (CROWD && !p.a.sg.br) CROWD.after(p, dt);
       if (p.dog) {
         const dx = pt.x - pt.ux * 1.3 + pt.uz * 0.5, dz = pt.z - pt.uz * 1.3 - pt.ux * 0.5;
