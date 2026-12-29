@@ -356,6 +356,7 @@ function create(opts) {
     vc: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),
     held: GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true }),   // what is in your hands: like vc, never dotted away (seeThrough)
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    tunnel: new THREE.MeshBasicMaterial({ vertexColors: true }),     // inside a tunnel: its own lamps, painted into the colours (levelMeshes), the same by day and night
     bulb: new THREE.MeshBasicMaterial({ color: 0x9a9a8c }),          // street-lamp heads: grey by day, warm at night (setClock)
     pool: new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     signal: new THREE.MeshBasicMaterial({ color: 0xffffff }),        // traffic-light lamps, coloured per instance
@@ -413,7 +414,7 @@ function create(opts) {
   // wins at every distance. Decals that sit on top (names, light pools, contact shadows) use the same scale (biasMat).
   const DEPTH_STEP = 1.2e-6;
   const PRIO = { verge: 0.5, plaza: 1, grass: 2, cemetery: 2, park: 3, wood: 4, pitch: 5, playground: 5, sand: 5, water: 6,
-    footway: 7, steps: 7.4, cycleway: 7.8, pedestrian: 8.2, creep: 8.95, service: 9, car: 10, gutter: 11.6, marking: 12, zebra: 13,
+    footway: 7, steps: 7.4, cycleway: 7.8, rail: 8, pedestrian: 8.2, creep: 8.95, service: 9, car: 10, gutter: 11.6, marking: 12, zebra: 13,
     pave: 14, kerb: 15.5, blob: 17, name: 18, pool: 19 };
   // a material drawn at priority level k on top of the drapes (Meshes, InstancedMeshes, any built-in material)
   function biasMat(mat, k, key) {
@@ -778,6 +779,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     pedestrian: { col: new THREE.Color(0xc4baa6), y: 0.05, l: TL.bricks }, footway: { col: new THREE.Color(0xb3a68c), y: 0.04, l: TL.path },
     steps: { col: new THREE.Color(0xa69d8f), y: 0.045, l: TL.bricks }, cycleway: { col: new THREE.Color(0x6e7c74), y: 0.045, l: TL.asphalt },
     dirt: { col: new THREE.Color(0xa88c66), y: 0.07, l: TL.path },   // farm and forest tracks
+    rail: { col: new THREE.Color(0x857d74), y: 0.05, l: TL.path },   // railways: a bed of stones, sleepers and two rails (railsOn)
   };
   const roadStyle = t => t === 'track' ? ROAD_STYLE.dirt : t === 'service' ? ROAD_STYLE.service : CAR.has(t) ? ROAD_STYLE.car : (ROAD_STYLE[t] || ROAD_STYLE.footway);
   // [3D colour, lift, minimap colour, ground photo]
@@ -1229,7 +1231,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   if (GFX) GFX.rim(MAT.held);
   if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
   for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
-  greyify(ground.material, 'b');
+  greyify(ground.material, 'b'); greyify(MAT.tunnel, 'r');
   // ---------------------------------------------------------------- see-through (2026-12-25, "a tree covers him"): what stands
   // between the camera and you gets a soft hole of fine dots around your body, and nothing is drawn right in front of the lens.
   // Trees, bushes, street furniture, parked cars, house details and loose pieces of buildings; not the houses themselves.
@@ -1592,13 +1594,13 @@ float cftWhole() {
       if (Math.abs(_csw.x - px) > 90 || Math.abs(_csw.z - pz) > 90) continue;
       const rect = !!b.w, im = rect ? dynRect : dynRound;
       if (rect ? nc >= DYN_RECT : nr >= DYN_MAX) continue;
-      const gy = standAt(_csw.x, _csw.z), up = Math.max(0, _csw.y - gy - (b.lift || 0));
+      const gy = LV && LV.any() ? surfaceAt(_csw.x, _csw.z, _csw.y + 0.6) : standAt(_csw.x, _csw.z), up = Math.max(0, _csw.y - gy - (b.lift || 0));
       if (up > 14) continue;
       const fade = 1 / (1 + up * 0.35), sc = o.parent === scene ? (o.scale.x || 1) : 1, e = o.matrixWorld.elements;
       const yaw = !rect ? 0 : o.parent === scene ? (o.rotation.y || 0) : Math.atan2(e[8], e[10]);
       if (b.tall) {   // somebody real: a second, long one away from the sun. Most streets lie in a building's shade, where the sun's own shadow of you is swallowed (2026-12-28, "I still see no shadows"); low quality has no other
         const hl = Math.hypot(sunDir.x, sunDir.z) || 1, len = Math.min(1.7, b.tall * hl / Math.max(0.35, sunDir.y)) * sc, w = b.r * 1.7 * sc, m = len * 0.5 + 0.1 + up * 0.5, x = _csw.x - sunDir.x / hl * m, z = _csw.z - sunDir.z / hl * m;
-        if (nr < DYN_MAX - 1) { blobMatrix(x, standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade)); }
+        if (nr < DYN_MAX - 1) { blobMatrix(x, LV && LV.any() ? surfaceAt(x, z, _csw.y + 0.6) : standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade)); }
       }
       blobMatrix(_csw.x, gy, _csw.z, yaw, (rect ? b.w : b.r * 2) * sc * (0.6 + 0.4 * fade), (rect ? b.l : b.r * 2) * sc * (0.6 + 0.4 * fade), false);
       const j = rect ? nc++ : Math.min(nr++, DYN_MAX - 1);
@@ -1612,6 +1614,21 @@ float cftWhole() {
   function blobFor(o, opts) { if (o && !o.userData.blob) { o.userData.blob = true; dynBlobs.push(Object.assign({ o, r: 0.4, wait: 0 }, opts)); } return o; }
   const CAR_TINT = [0xe8453c, 0x2b6cb0, 0xf4f1ea, 0x3a4150, 0xf2b134, 0x3aa6b9, 0xb9c0c8, 0x2f9e6e, 0x7b52c7, 0xff8a3d, 0xef6aa5, 0x8a5a2b];
   const BIG = new Set(['tertiary', 'secondary', 'primary', 'trunk']);
+
+  // ---- holes in the ground: convex quads (counter-clockwise like CFTStreets.minus wants them) with their boxes
+  const holeOf = p => { const q = CFTStreets.area(p) >= 0 ? p : [p[6], p[7], p[4], p[5], p[2], p[3], p[0], p[1]]; return { p: q, x0: Math.min(p[0], p[2], p[4], p[6]), x1: Math.max(p[0], p[2], p[4], p[6]), z0: Math.min(p[1], p[3], p[5], p[7]), z1: Math.max(p[1], p[3], p[5], p[7]) }; };
+  // within 1.3 m of a hole: painted lines stop there (the sliver of ground between two ramps would lift them into the air)
+  function nearHole(holes, x, z) { return inHole(holes, x, z) || [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(o => inHole(holes, x + o[0], z + o[1])); }
+  function inHole(holes, x, z) { for (const h of holes) { if (x < h.x0 || x > h.x1 || z < h.z0 || z > h.z1) continue; const p = h.p; let i = 0; for (; i < 8; i += 2) { const j = (i + 2) & 7; if ((p[j] - p[i]) * (z - p[i + 1]) - (p[j + 1] - p[i + 1]) * (x - p[i]) < 0) break; } if (i >= 8) return true; } return false; }
+  function cutTri(ax, az, bx, bz, cx, cz, holes) {   // what is left of a triangle: convex pieces, null = no hole touches it
+    const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz); let list = null;
+    for (const h of holes) {
+      if (h.x0 >= x1 || h.x1 <= x0 || h.z0 >= z1 || h.z1 <= z0) continue;
+      if (!list) { const t = [ax, az, bx, bz, cx, cz]; list = [CFTStreets.area(t) >= 0 ? t : [ax, az, cx, cz, bx, bz]]; }
+      const next = []; for (const q of list) for (const m of CFTStreets.minus(q, h.p)) next.push(m); list = next;
+    }
+    return list;
+  }
 
   // ---------------------------------------------------------------- flat-shaded city geometry
   class Geo {
@@ -1683,10 +1700,16 @@ float cftWhole() {
         }
       }
       if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) <= 0) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; }
+      if (this.holes && hf === groundAt) {   // the open ramp of a tunnel (cft-levels.js): no ground there
+        if (this.prio > 11 && this.prio < 14 && (nearHole(this.holes, ax, az) || nearHole(this.holes, bx, bz) || nearHole(this.holes, cx, cz))) return;
+        const left = cutTri(ax, az, bx, bz, cx, cz, this.holes);
+        if (left) { for (const q of left) for (let i = 2; i + 3 < q.length; i += 2) { this.dvert(q[0], q[1], hf, lift, col); this.dvert(q[i + 2], q[i + 3], hf, lift, col); this.dvert(q[i], q[i + 1], hf, lift, col); } return; }
+      }
       this.dvert(ax, az, hf, lift, col); this.dvert(bx, bz, hf, lift, col); this.dvert(cx, cz, hf, lift, col);
     }
     // one draped triangle with a colour per corner (gradients: gutters, verges), wound to face up like dtri
     dtriC(ax, az, ca, bx, bz, cb, cx, cz, cc, hf, lift) {
+      if (this.holes && (inHole(this.holes, ax, az) || inHole(this.holes, bx, bz) || inHole(this.holes, cx, cz))) return;
       if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) <= 0) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; t = cb; cb = cc; cc = t; }
       this.dvert(ax, az, hf, lift, ca); this.dvert(bx, bz, hf, lift, cb); this.dvert(cx, cz, hf, lift, cc);
     }
@@ -1699,6 +1722,7 @@ float cftWhole() {
         for (let i = 0; i < n; i++) this.strip(mix(a, b, i / n), mix(a, b, (i + 1) / n), mix(d, c, (i + 1) / n), mix(d, c, i / n));
         return;
       }
+      if (this.holes && (inHole(this.holes, a[0], a[1]) || inHole(this.holes, b[0], b[1]) || inHole(this.holes, c[0], c[1]) || inHole(this.holes, d[0], d[1]))) return;   // one corner over the ramp is enough: it would hang from the ground above
       for (const T of [[a, b, c], [a, c, d]]) {
         let [p, q, r] = T; if ((q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) <= 0) { const t = q; q = r; r = t; }
         for (const v of [p, q, r]) { this.edge = v[4] == null ? 0 : 1 + v[4]; this.dvert(v[0], v[1], groundAt, v[2], v[3]); }
@@ -1737,7 +1761,7 @@ float cftWhole() {
   let origin = null, gen = 0;
   const tiles = new Map();
   let allSubs = [], inflight = 0;
-  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), cchunks = new Map(), segBuckets = new Map(), bridgeBuckets = new Map();
+  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), cchunks = new Map(), segBuckets = new Map();
   const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, grounded: true, face: 0, phase: 0, speed: 0, heading: 0, moved: 0, footMoved: 0, slope: 0, pitch: 0 };
   // Character size (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel bigger"):
   // people (W.person), animals (W.animal), figments (cft-fun spawnMonster) and the small rides (skateboard, scooter,
@@ -2141,6 +2165,7 @@ float cftWhole() {
       if (t.state === 'ready') { terr.h0 = sampleRaw(t, terr.hx, terr.hy); for (const q of terr.tiles.values()) lowest(q); }
       else terr.off = true; // no heights for home: the whole world stays flat
     } else lowest(t);
+    if (LV) LV.wake();
   }
   function lowest(t) { if (t.state === 'ready' && terr.h0 != null) terr.minY = Math.min(terr.minY, (t.src.min - terr.h0) * EXAG); }
   function sampleRaw(t, gx, gy) { // bilinear, in metres; gx, gy are zoom-15 tile coordinates
@@ -2166,6 +2191,12 @@ float cftWhole() {
     if (!a) { a = new Float32Array(CH * CH).fill(NaN); nodes.set(k, a); }
     return (a[idx] = (e - terr.h0) * EXAG);
   }
+  function capNode(i, j, y) {   // the ground at grid node (i, j) comes down to y (a mound the elevation data left on a road under a bridge: cft-levels.js)
+    if (!(node(i, j) > y + 0.02) || !known(i * GS, j * GS)) return false;
+    nodes.get(ckey(i, j))[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = y;
+    return true;
+  }
+  const known = (x, z) => terr.off || (terr.h0 != null && elevAt(x, z) === elevAt(x, z));
   function groundAt(x, z) {
     if (terr.h0 == null) return 0;
     const fx = x / GS, fz = z / GS, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
@@ -2193,39 +2224,67 @@ float cftWhole() {
     _n[0] = dx / l; _n[1] = 2 * GS / l; _n[2] = dz / l;
     return _n;
   }
-  // Bridges keep a straight deck between their two ends instead of dipping into the valley.
-  function deckFn(rd) {
-    const e = rd.be;
-    if (!e) return groundAt;
-    return (x, z) => {
-      const dx = e[2] - e[0], dz = e[3] - e[1], L2 = dx * dx + dz * dz || 1;
-      let t = ((x - e[0]) * dx + (z - e[1]) * dz) / L2;
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const g1 = groundAt(e[0], e[1]);
-      return Math.max(g1 + (groundAt(e[2], e[3]) - g1) * t, groundAt(x, z));
-    };
-  }
-  function deckAt(x, z) { // NaN when (x, z) is not on a bridge
-    const list = bridgeBuckets.get(bkey(x, z));
-    if (!list) return NaN;
-    let best = NaN;
-    for (const b of list) {
-      const dx = b.x2 - b.x1, dz = b.z2 - b.z1, L = dx * dx + dz * dz;
-      let t = L > 0 ? ((x - b.x1) * dx + (z - b.z1) * dz) / L : 0;
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      if (Math.hypot(x - b.x1 - t * dx, z - b.z1 - t * dz) > b.hw + 0.4) continue;
-      const y = b.fn(x, z);
-      if (!(y <= best)) best = y;
+  // ---- levels (2026-12-28): bridges and tunnels, everything that is not on the height field. The heights come from cft-levels.js
+  // (LV); here: which roads go in (levelTile), when it is worked out (levelStep), and the surface under somebody's feet.
+  let LV = null;
+  const newLevels = () => { LV = window.CFTLevels.create({ ground: groundAt, known, cap: capNode, GS, blocked: (x, z) => heightAt(x, z) > 0 || heightAt(x + 1, z) > 0 || heightAt(x - 1, z) > 0 }); W.levels = LV; };
+  function levelTile(t) {   // a map tile has arrived: its roads go into the net of levels (the lifted ones keep their heights in lv)
+    const { ox, oz, s: k } = t, M = origin.M, list = [];
+    for (const s of t.subs) {
+      s.lv = s.rec.r.map(rd => {
+        const drive = CAR.has(rd.t) || rd.t === 'rail', p = new Array(rd.p.length); for (let i = 0; i < p.length; i += 2) { p[i] = ox + rd.p[i] * k; p[i + 1] = oz + rd.p[i + 1] * k; }
+        const q = { p, w: rd.w, t: rd.t, drive, br: rd.br, tu: rd.tu, ly: rd.ly };
+        list.push(q); if (rd.br) s.lifted = true;
+        return rd.br ? q : null;
+      });
     }
-    return best;
+    LV.add(list, [ox, oz, ox + M, oz + M]);
   }
-  // The ground, or a bridge deck when you're on it (y = your height: under a bridge you stay on the ground).
+  let levelAt = 0;
+  function levelStep(force) {
+    if (!LV || !LV.dirty || (terr.h0 == null && !terr.off)) return;
+    const now = performance.now(); if (!force && now < levelAt) return; levelAt = now + 400;
+    const me = player.pos, stood = LV.any() ? LV.floor(me.x, me.z, me.y + 0.6, groundAt(me.x, me.z)) : null, y0 = stood && stood.y;
+    const boxes = LV.solve();
+    if (stood && stood.r) { const y1 = LV.y(stood.r, me.x, me.z); if (Math.abs(y1 - y0) > 0.02 && Math.abs(me.y - y0) < 1.5) me.y += y1 - y0; }   // the bridge you stand on found its other end: you go with it
+    if (!boxes.length) return;
+    for (const s of allSubs) {
+      const near = boxes.some(b => b[0] < s.x1 + 6 && b[2] > s.x0 - 6 && b[1] < s.z1 + 6 && b[3] > s.z0 - 6); if (!near) continue;
+      s.holesOf = null; if (s.roads) levelGrids(s);
+      if (s.group) boro.stale.add(s); else if (s.job) { jobs.delete(s); s.job = null; s.jobOld = null; }
+    }
+  }
+  function levelGrids(s) {   // where a lifted road is down on the street it is part of the street (footing, pavements); a tunnel's open ramp keeps things off it
+    for (const rd of s.roads) {
+      const r = rd.lv; if (!r || !r.st) continue; const lc = roadLiftCm(rd), hw = rd.w / 2, car = CAR.has(rd.t);
+      for (const q of r.parts) {
+        const { a, b } = q, ring = h => [[a.x + a.nx * h, a.z + a.nz * h, b.x + b.nx * h, b.z + b.nz * h, b.x - b.nx * h, b.z - b.nz * h, a.x - a.nx * h, a.z - a.nz * h]];
+        if (rd.tu && !r.flat) { if (!q.roof) { rasterize(ring(hw + 0.8), (i, j) => gridSet(rchunks, Uint8Array, i, j, 1)); rasterize(ring(hw + 0.3), (i, j) => gridSet(cchunks, Uint8Array, i, j, 1), LCELL); } continue; }
+        if (rd.tu) rasterize(ring(hw + 0.4), (i, j) => gridSet(rchunks, Uint8Array, i, j, 1));
+        if (!r.flat && Math.max(a.y - a.g, b.y - b.g) > 0.3) continue;
+        if (car) rasterize(ring(hw), (i, j) => gridSet(cchunks, Uint8Array, i, j, 1), LCELL);
+        rasterize(ring(hw), (i, j) => gridSet(lchunks, Uint8Array, i, j, lc), LCELL);
+      }
+    }
+  }
+  function holesOf(s) { if (!s.holesOf) s.holesOf = LV ? LV.holes(s.x0 - 12, s.z0 - 12, s.x1 + 12, s.z1 + 12).map(holeOf) : []; return s.holesOf.length ? s.holesOf : null; }
+  const liftOf = r => roadStyle(r.t).y + 0.036;   // the road's own thickness on a deck
+  // The surface under feet at height y: the ground, a bridge deck, or a tunnel's floor. y null = seen from the sky (the top one).
   function surfaceAt(x, z, y) {
     const g = standAt(x, z);
-    if (!bridgeBuckets.size) return g;
-    const d = deckAt(x, z);
-    return d > g + 0.25 && (y == null || y > d - 1.6) ? d + roadLift(x, z) : g;   // the deck's road surface (lift) too
+    if (!LV || !LV.any()) return g;
+    const f = LV.floor(x, z, y, g);
+    if (!f) return g;
+    const h = f.y + liftOf(f.r);
+    if (f.e < 2.5) { const t = f.e / 2.5; return h - Math.max(-0.5, Math.min(0.5, h - g)) * (1 - t * t * (3 - 2 * t)); }   // no doorstep where a deck or a ramp meets the street
+    return h;
   }
+  const buried = (x, z, y) => { if (y == null || !LV || !LV.any()) return false; const f = LV.floor(x, z, y + 0.6, groundAt(x, z)); return !!(f && f.roof); };   // under a tunnel's roof
+  // For the game's modules (figments, dropped things, folk): the level you are on yourself when it happens near you, else the ground
+  // (standAt) or the top (surfaceAt). Under a bridge things land beside you, not on the deck; in a tunnel they come in after you.
+  const nearYou = (x, z) => Math.abs(x - player.pos.x) < 45 && Math.abs(z - player.pos.z) < 45;
+  const standNear = (x, z) => LV && LV.any() && nearYou(x, z) ? surfaceAt(x, z, player.pos.y + 0.6) : standAt(x, z);
+  const surfaceNear = (x, z, y) => surfaceAt(x, z, y == null && nearYou(x, z) ? player.pos.y + 0.6 : y);
   // Every hills tile under this sub-tile is loaded (or given up). With fetch, the missing ones are requested:
   // a sub-tile reaches further than the prefetch radius (it's built when its nearest edge is within SHOW_R).
   function terrainReady(s, fetch) {
@@ -2238,6 +2297,7 @@ float cftWhole() {
       ok = false;
       if (fetch && terr.inflight < 6 && (!t || (t.state === 'error' && now > t.retryAt))) requestTerrain(tx, ty);
     }
+    if (ok && LV && LV.dirty) levelStep(true);   // bridges and tunnels need the hills, the sub-tile needs them
     return ok;
   }
   function pumpTerrain(px, pz) {
@@ -2276,6 +2336,7 @@ float cftWhole() {
         x1: ox + (i % n + 1) * w, z1: oz + (Math.floor(i / n) + 1) * w, reg: false, group: null }));
       allSubs.push(...t.subs);
       t.state = 'ready';
+      levelTile(t);
       if (t.ph) { dropSub({ group: t.ph }); t.ph = null; }   // the stand-in ground goes: the real sub-tiles take over
     }).catch(err => {
       if (g !== gen) return;
@@ -2308,6 +2369,7 @@ float cftWhole() {
     const mk = W.__perfMark, T = mk ? (k, f) => { const a = performance.now(); f(); mk(k, performance.now() - a); } : (k, f) => f();   // stall finder timers
     T('t_terrain', () => pumpTerrain(px, pz));
     T('t_boro', () => pumpBoroughs(px, pz));
+    T('t_levels', () => levelStep(false));
     // A street tile that failed to load (retried with a back-off) gets plain ground meanwhile: without it, its 1.7 km square
     // showed the far floor, metres below the hills (2026-11-27).
     for (const t of tiles.values()) {
@@ -2344,6 +2406,7 @@ float cftWhole() {
     for (const [d, s] of near) {
       if (d < SHOW_R) {
         if (performance.now() - t0 > bud) continue;
+        if (s.lifted && !s.reg && !terrainReady(s, true)) continue;   // its bridges need the hills before trees and props are placed
         if (!s.reg || s.regJob) {
           const r0 = performance.now(), ok = d < 40 || eager ? (registerSub(s), true) : stepReg(s, t0 + bud);
           if (mk) mk('t_reg', performance.now() - r0);
@@ -2476,7 +2539,7 @@ float cftWhole() {
   const KERB_Y = 0.2;
   const stoopB = new Map();   // the steps of front doors (stoop)
   const standAt = (x, z) => { const y = groundAt(x, z) + (paveAt(x, z) ? KERB_Y : roadLift(x, z)); return stoopB.size ? Math.max(y, stoopAt(x, z)) : y; };
-  W.standAt = standAt; W.paveAt = paveAt; W.onStreet = (x, z) => !!onStreet(x, z);   // onStreet: the car lanes (props keep off them)
+  W.standAt = standNear; W.paveAt = paveAt; W.onStreet = (x, z) => !!onStreet(x, z);   // onStreet: the car lanes (props keep off them)
   function rasterize(rings, fn, cell) {
     const CELL_ = cell || CELL;
     let zmin = Infinity, zmax = -Infinity;
@@ -2527,39 +2590,41 @@ float cftWhole() {
     if (s.roads) return;
     const { ox, oz, s: k } = s.tile, r = s.rec;
     const conv = p => { const o = new Array(p.length); for (let i = 0; i < p.length; i += 2) { o[i] = ox + p[i] * k; o[i + 1] = oz + p[i + 1] * k; } return o; };
-    s.roads = r.r.map(rd => ({ t: rd.t, w: rd.w, k: rd.k, br: rd.br, p: conv(rd.p), be: rd.be ? conv(rd.be) : null }));
+    s.roads = r.r.map((rd, i) => ({ t: rd.t, w: rd.w, k: rd.k, br: rd.br, tu: rd.tu, p: conv(rd.p), lv: rd.br && s.lv ? s.lv[i] : null }));
     s.walk = []; s.walkLen = 0;
     for (const rd of s.roads) {
       const p = rd.p, hw = rd.w / 2 + 0.4;
-      if (rd.br) rd.deck = deckFn(rd);
+      if (rd.br) rd.deck = rd.lv ? (x, z) => LV.y(rd.lv, x, z) : groundAt;
       for (let i = 0; i + 3 < p.length; i += 2) {
         const x1 = p[i], z1 = p[i + 1], x2 = p[i + 2], z2 = p[i + 3], L = Math.hypot(x2 - x1, z2 - z1);
         if (L < 0.01) continue;
-        if (rd.br) addToBuckets(bridgeBuckets, Math.min(x1, x2) - hw, Math.min(z1, z2) - hw, Math.max(x1, x2) + hw, Math.max(z1, z2) + hw, { x1, z1, x2, z2, hw: rd.w / 2, fn: rd.deck });
         if (rd.k) {
           s.walkLen += L;
-          const sg = { x1, z1, x2, z2, L, w: rd.w, t: rd.t, car: CAR.has(rd.t) && rd.w >= 5, acc: s.walkLen, br: rd.br ? 1 : 0 };
+          const sg = { x1, z1, x2, z2, L, w: rd.w, t: rd.t, car: CAR.has(rd.t) && rd.w >= 5, acc: s.walkLen, br: rd.br ? 1 : 0, lv: rd.lv };
           s.walk.push(sg);
           addToBuckets(segBuckets, x1, z1, x1, z1, sg);
           addToBuckets(segBuckets, x2, z2, x2, z2, sg);
         }
         const nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
+        if (rd.tu) continue;   // under the ground (levelGrids: its open ramps)
         rasterize([[x1 + nx * hw, z1 + nz * hw, x2 + nx * hw, z2 + nz * hw, x2 - nx * hw, z2 - nz * hw, x1 - nx * hw, z1 - nz * hw]],
           (i, j) => gridSet(rchunks, Uint8Array, i, j, 1));
+        if (rd.br) continue;   // a deck high over the street is no part of it (levelGrids: its ends)
         if (CAR.has(rd.t)) { const dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]], (i, j) => gridSet(cchunks, Uint8Array, i, j, 1), LCELL); }
         { const lc = roadLiftCm(rd), dw = rd.w / 2; rasterize([[x1 + nx * dw, z1 + nz * dw, x2 + nx * dw, z2 + nz * dw, x2 - nx * dw, z2 - nz * dw, x1 - nx * dw, z1 - nz * dw]],
           (i, j) => gridSet(lchunks, Uint8Array, i, j, lc), LCELL); }   // the drawn lift in cm on a finer grid (the drawn width, not hw): standAt
-        if (!LOW && !rd.br && CAR.has(rd.t) && rd.t !== 'service' && rd.t !== 'track') { // the same pavement bands buildSub draws
+        if (!LOW && CAR.has(rd.t) && rd.t !== 'service' && rd.t !== 'track') { // the same pavement bands buildSub draws
           const a = rd.w / 2, b = a + (paveW(rd.t));
           for (const sd of [1, -1]) rasterize([[x1 + nx * a * sd, z1 + nz * a * sd, x2 + nx * a * sd, z2 + nz * a * sd, x2 + nx * b * sd, z2 + nz * b * sd, x1 + nx * b * sd, z1 + nz * b * sd]],
             (i, j) => gridSet(pchunks, Uint8Array, i, j, 1), LCELL);
         }
       }
-      if (LOW || rd.br || !CAR.has(rd.t)) { // the round joints buildSub draws at every bend and end (disk): part of the road surface too (streets: streetPlan)
+      if (!rd.br && (LOW || !CAR.has(rd.t))) { // the round joints buildSub draws at every bend and end (disk): part of the road surface too (streets: streetPlan)
         const lc = roadLiftCm(rd), dw = rd.w / 2;
         for (let i = 0; i + 1 < p.length; i += 2) { const ring = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ring.push(p[i] + Math.cos(a) * dw, p[i + 1] + Math.sin(a) * dw); } rasterize([ring], (ii, jj) => gridSet(lchunks, Uint8Array, ii, jj, lc), LCELL); }
       }
     }
+    levelGrids(s);
   }
   function boxOf(p, b) { for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; }
   function roadBox(s) { // metres around every road of a sub-tile (they can reach well outside it)
@@ -2580,7 +2645,7 @@ float cftWhole() {
         const car = CAR.has(rd.t);
         if (!car && rd.br) return;
         list.push({ id, uid: q.tile.k + ':' + q.idx, own: q === s, p: rd.p, w: rd.w, t: rd.t, cut: car, paved: car && !rd.br && rd.t !== 'service' && rd.t !== 'track', pw: paveW(rd.t), foot: !car && roadStyle(rd.t) === ROAD_STYLE.footway, path: !car,
-          gap: rd.br ? (x, z) => rd.deck(x, z) - groundAt(x, z) : null });
+          gap: rd.br ? (rd.tu && rd.lv && !rd.lv.flat ? (x, z) => groundAt(x, z) - rd.deck(x, z) > 3.6 ? 99 : 0 : (x, z) => rd.deck(x, z) - groundAt(x, z)) : null });
       });
     }
     if (surfaces && !list.some(q => q.gap)) surfaces = false;   // no bridge near: the hills don't matter, so this plan is the one buildSub draws
@@ -2781,7 +2846,7 @@ float cftWhole() {
         for (let d = 34 - (acc % 34); d < L; d += 34) { // a lamp every 34 m, on alternating sides, its arm over the road
           side = -side;
           const x = x1 + ux * d - uz * (hw + 0.9) * side, z = z1 + uz * d + ux * (hw + 0.9) * side;
-          if (free(x, z) && !laneNear(x, z, 0.3)) put('lamp', x, z, Math.atan2(-uz * side, ux * side));
+          if (free(x, z) && !laneNear(x, z, 0.3) && !(LV && LV.under(x, z, 1))) put('lamp', x, z, Math.atan2(-uz * side, ux * side));
         }
         if (!LOW && L > 14 && hash(Math.round(x1 * 3 + z1 * 7)) < 0.7) { // a manhole cover in one lane
           const d = L * (0.3 + 0.4 * hash(Math.round(x1 * 5 + z1))), o = hw * (hash(Math.round(z1 * 9 + x1)) < 0.5 ? 0.42 : -0.42);
@@ -3202,8 +3267,8 @@ float cftWhole() {
     const out = [], kinds = [], bush = [];
     s.treeK = kinds; s.bushes = bush;
     const slim = s.treeQ = new Map();   // tree number -> size factor, for the narrow pavements (2026-12-24: most streets had no trees at all)
-    const okB = (x, z) => !LOW && bush.length < 6000 && heightAt(x, z) === 0 && heightAt(x + 1, z) === 0 && heightAt(x - 1, z) === 0 && heightAt(x, z + 1) === 0 && heightAt(x, z - 1) === 0 && !roadAt(x, z) && !roadAt(x + 0.9, z) && !roadAt(x - 0.9, z) && !roadAt(x, z + 0.9) && !roadAt(x, z - 0.9);
-    const ok = (x, z) => heightAt(x, z) === 0 && heightAt(x + 2, z) === 0 && heightAt(x - 2, z) === 0 && heightAt(x, z + 2) === 0 && heightAt(x, z - 2) === 0 &&
+    const okB = (x, z) => !LOW && bush.length < 6000 && !(LV && LV.under(x, z, 0.8)) && heightAt(x, z) === 0 && heightAt(x + 1, z) === 0 && heightAt(x - 1, z) === 0 && heightAt(x, z + 1) === 0 && heightAt(x, z - 1) === 0 && !roadAt(x, z) && !roadAt(x + 0.9, z) && !roadAt(x - 0.9, z) && !roadAt(x, z + 0.9) && !roadAt(x, z - 0.9);
+    const ok = (x, z) => !(LV && LV.under(x, z, 3)) && heightAt(x, z) === 0 && heightAt(x + 2, z) === 0 && heightAt(x - 2, z) === 0 && heightAt(x, z + 2) === 0 && heightAt(x, z - 2) === 0 &&
       !roadAt(x, z) && !roadAt(x + 1, z) && !roadAt(x - 1, z) && !roadAt(x, z + 1) && !roadAt(x, z - 1);
     // each neighbourhood (1.2 km) keeps to three kinds along its streets and yards (a draw call per kind): maples, one more leafy one, one special
     const nbh = Math.round(s.x0 / 1200) * 7 + Math.round(s.z0 / 1200) * 31, trio = [0, hash(nbh) < 0.5 ? 1 : 3, hash(nbh + 5) < 0.7 ? 4 : 2], kindAt = (x, z) => { const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729); return LOW ? treeKind(x, z, 'street') : trio[q < 0.45 ? 0 : q < 0.82 ? 1 : 2]; };
@@ -3222,7 +3287,7 @@ float cftWhole() {
           if (ok(x, z)) { out.push(x, z); kinds.push(kindAt(x, z)); }
           else if (!LOW) { // a narrow pavement: a young tree at the kerb
             const o2 = rd.w / 2 + 0.95, a = x1 + ux * d - uz * o2 * side, b = z1 + uz * d + ux * o2 * side;
-            if (!heightAt(a, b) && !heightAt(a + 1.5, b) && !heightAt(a - 1.5, b) && !heightAt(a, b + 1.5) && !heightAt(a, b - 1.5) && !laneNear(a, b, 0.45)) { slim.set(out.length / 2, 0.68); out.push(a, b); { const k = kindAt(a, b); kinds.push(k === 2 ? 0 : k); } }
+            if (!heightAt(a, b) && !heightAt(a + 1.5, b) && !heightAt(a - 1.5, b) && !heightAt(a, b + 1.5) && !heightAt(a, b - 1.5) && !laneNear(a, b, 0.45) && !(LV && LV.under(a, b, 2.5))) { slim.set(out.length / 2, 0.68); out.push(a, b); { const k = kindAt(a, b); kinds.push(k === 2 ? 0 : k); } }
           }
           if (rd.t === 'residential' && rnd() < 0.4) { // a bush between the trees, a little further from the kerb
             const bd = d + (rnd() < 0.5 ? -1 : 1) * (2.6 + rnd() * 1.4), bo = off + 0.6 + rnd() * 1.2, bx = x1 + ux * bd - uz * bo * side, bz = z1 + uz * bd + ux * bo * side;
@@ -3283,14 +3348,26 @@ float cftWhole() {
       const a = j * W1 + i, b = a + 1, c = a + W1 + 1, d = a + W1;
       idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = a; idx[q++] = d; idx[q++] = c;
     }
+    let P = pos, N = nrm, C = col, U = guv, I = idx, nn = nv;
+    const holes = s.tile ? holesOf(s) : null;
+    if (holes) {   // the open ramps of tunnels are cut out exactly: the triangles they touch are replaced by what is left of them
+      const keep = [], xp = [], xn = [], xc = [], xu = [];
+      for (let t = 0; t < idx.length; t += 3) {
+        const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], left = cutTri(pos[a], pos[a + 2], pos[b], pos[b + 2], pos[c], pos[c + 2], holes);
+        if (!left) { keep.push(idx[t], idx[t + 1], idx[t + 2]); continue; }
+        for (const r of left) { const v0 = nn; for (let i = 0; i < r.length; i += 2) { const n3 = normalAt(r[i], r[i + 1]); xp.push(r[i], groundAt(r[i], r[i + 1]), r[i + 1]); xn.push(n3[0], n3[1], n3[2]); xc.push(TERRAIN_COL.r, TERRAIN_COL.g, TERRAIN_COL.b); xu.push(r[i], r[i + 1]); nn++; } for (let i = 2; i < nn - v0; i++) keep.push(v0, v0 + i, v0 + i - 1); }
+      }
+      const join = (A, B) => { const o = new Float32Array(A.length + B.length); o.set(A); o.set(B, A.length); return o; };
+      P = join(pos, xp); N = join(nrm, xn); C = join(col, xc); U = join(guv, xu); I = new (nn > 65535 ? Uint32Array : Uint16Array)(keep);
+    }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('glayer', new THREE.BufferAttribute(lay, 1));
-    g.setAttribute('guv', new THREE.BufferAttribute(guv, 2));
-    g.setAttribute('gprio', new THREE.BufferAttribute(new Float32Array(nv), 1));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.setAttribute('glayer', new THREE.BufferAttribute(nn === nv ? lay : new Float32Array(nn).fill(TL.ground), 1));
+    g.setAttribute('guv', new THREE.BufferAttribute(U, 2));
+    g.setAttribute('gprio', new THREE.BufferAttribute(new Float32Array(nn), 1));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, MAT.terrain);
     m.receiveShadow = true;
@@ -3472,6 +3549,7 @@ float cftWhole() {
     }
     for (const k of plan.kerbs) {
       const st = roadStyle(k.road.t), r = roadOf(k), rk = r ? r.rk : 0, lift = st.y + 0.03, [ax, az, bx, bz] = [k.ax, k.az, k.bx, k.bz], [nax, naz] = k.na, [nbx, nbz] = k.nb, nx = nax + nbx, nz = naz + nbz;
+      if (flat.holes && (nearHole(flat.holes, ax, az) || nearHole(flat.holes, bx, bz))) continue;
       // a strip along the kerb, o1..o2 metres behind its edge (negative = on the road)
       const strip = (o1, o2, up, col) => flat.dquad(ax + nax * o1, az + naz * o1, bx + nbx * o1, bz + nbz * o1, bx + nbx * o2, bz + nbz * o2, ax + nax * o2, az + naz * o2, groundAt, up, col);
       // the gutter (2026-12-15): the asphalt darkens into the kerb (grime, damp and the kerb's own shade), drawn as a
@@ -3545,6 +3623,103 @@ float cftWhole() {
     }
     flat.fr = null;
   }
+  // ---- bridges and tunnels: what holds them up and closes them in (heights and cross-sections: cft-levels.js)
+  const CONC = new THREE.Color(0xb3afa6), CONC_D = new THREE.Color(0x8b8880), CONC_U = new THREE.Color(0x6f6d69), CONC_L = new THREE.Color(0xc9c5bb), STEEL = new THREE.Color(0x3f6f72), railCol = new THREE.Color(0xb9bcc0), sleeperCol = new THREE.Color(0x5b4a3a);
+  function railsOn(flat, x, z, ux, uz, L, hf, lift) {
+    const l0 = flat.layer, bar = (a, b, o1, o2, up, col) => flat.dquad(x + ux * a - uz * o1, z + uz * a + ux * o1, x + ux * b - uz * o1, z + uz * b + ux * o1, x + ux * b - uz * o2, z + uz * b + ux * o2, x + ux * a - uz * o2, z + uz * a + ux * o2, hf, up, col);
+    flat.layer = -1;
+    for (let d = 0.6; d < L; d += 1.4) bar(d, Math.min(L, d + 0.32), -1.25, 1.25, lift + 0.02, sleeperCol);
+    for (let d = 0; d < L; d += GS) for (const o of [-0.76, 0.68]) bar(d, Math.min(L, d + GS), o, o + 0.09, lift + 0.05, railCol);
+    flat.layer = l0;
+  }
+  // the open ramp down to a tunnel: road like any other, on the ramp's own height
+  function tunnelRamp(flat, r, st, lift, prio) {
+    const hw = r.w / 2, ln = CAR.has(r.t);
+    for (const q of r.lv.parts) {
+      if (q.roof) continue;
+      const { a, b } = q, ya = a.y + lift, yb = b.y + lift, P = (c, y, o) => [c.x + c.nx * o, y, c.z + c.nz * o];
+      const quad = (o1, o2, up, col) => { flat.tri(P(a, ya + up, o1), P(b, yb + up, o1), P(b, yb + up, o2), col, 0, 1, 0); flat.tri(P(a, ya + up, o1), P(b, yb + up, o2), P(a, ya + up, o2), col, 0, 1, 0); };
+      flat.layer = st.l; flat.prio = prio; quad(hw, -hw, 0, st.col);
+      if (ln) { flat.prio = PRIO.marking; quad(hw - 0.45, hw - 0.6, 0.02, edgeCol); quad(-hw + 0.6, -hw + 0.45, 0.02, edgeCol); if (q.i % 2) quad(0.07, -0.07, 0.02, dashCol); }
+    }
+    flat.layer = st.l; flat.prio = prio;
+  }
+  function levelMeshes(s, group) {
+    const g = new Geo(false), dark = new Geo(false), { SLAB, HEAD, ROOF } = window.CFTLevels, col = new THREE.Color();
+    const quad = (G, a, b, c, d, cl, nx, ny, nz) => { G.tri(a, b, c, cl, nx, ny, nz); G.tri(a, c, d, cl, nx, ny, nz); };
+    const E = (c, o, y) => [c.x + c.nx * o, y, c.z + c.nz * o];
+    const box = (cx, cz, ux, uz, hl, hw, y0, y1, cl) => { const p = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [cx + ux * hl * i - uz * hw * j, cz + uz * hl * i + ux * hw * j]); for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; quad(g, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], cl, (a[0] + b[0]) / 2 - cx, 0, (a[1] + b[1]) / 2 - cz); } };
+    for (const rd of s.roads) {
+      const r = rd.lv; if (!r || r.flat || !r.st) continue;
+      const hw = r.w / 2, foot = !CAR.has(r.t) && r.t !== 'rail', n = r.parts.length;
+      if (!r.tu) {
+        const h = hw + 0.12, out = hw + 0.34;
+        r.parts.forEach((q, i) => {
+          const { a, b, side } = q, up = Math.max(a.y - Math.min(a.gl, a.gr), b.y - Math.min(b.gl, b.gr)), full = up < SLAB + 2;
+          if (up > SLAB + 0.1) quad(g, E(a, h, a.y - SLAB), E(b, h, b.y - SLAB), E(b, -h, b.y - SLAB), E(a, -h, a.y - SLAB), CONC_U, 0, -1, 0);
+          for (const k of [0, 1]) {
+            if (!side[k]) continue;
+            const d = k ? -1 : 1, nx = a.nx * d, nz = a.nz * d, ga = (k ? a.gr : a.gl) - 0.4, gb = (k ? b.gr : b.gl) - 0.4, la = full ? Math.min(ga, a.y) : a.y - SLAB, lb = full ? Math.min(gb, b.y) : b.y - SLAB;
+            quad(g, E(a, out * d, la), E(b, out * d, lb), E(b, out * d, b.y + 0.12), E(a, out * d, a.y + 0.12), full ? CONC_D : CONC, nx, 0, nz);
+            quad(g, E(a, hw * d, a.y + 0.12), E(b, hw * d, b.y + 0.12), E(b, out * d, b.y + 0.12), E(a, out * d, a.y + 0.12), CONC_L, 0, 1, 0);
+            if (!full) quad(g, E(a, hw * d, a.y - SLAB), E(b, hw * d, b.y - SLAB), E(b, out * d, b.y - SLAB), E(a, out * d, a.y - SLAB), CONC_U, 0, -1, 0);
+            if (side[k] !== 1) continue;
+            if (foot || r.t === 'rail') {   // a railing: a post every section, two rails
+              const o = (hw + 0.2) * d; box(a.x + a.nx * o, a.z + a.nz * o, -a.nz, a.nx, 0.05, 0.05, a.y, a.y + 1.05, STEEL);
+              for (const [y0, y1] of [[0.95, 1.05], [0.5, 0.56]]) for (const e of [0.05, -0.05]) quad(g, E(a, o + e, a.y + y0), E(b, o + e, b.y + y0), E(b, o + e, b.y + y1), E(a, o + e, a.y + y1), STEEL, a.nx * e, 0, a.nz * e);
+              quad(g, E(a, o - 0.05, a.y + 1.05), E(b, o - 0.05, b.y + 1.05), E(b, o + 0.05, b.y + 1.05), E(a, o + 0.05, a.y + 1.05), STEEL, 0, 1, 0);
+            } else {   // a concrete barrier
+              const o1 = (hw + 0.02) * d, o2 = out * d, t = 0.88;
+              quad(g, E(a, o1, a.y + 0.1), E(b, o1, b.y + 0.1), E(b, o1 + 0.1 * d, b.y + t), E(a, o1 + 0.1 * d, a.y + t), CONC_L, -nx, 0.1, -nz);
+              quad(g, E(a, o2, a.y + 0.1), E(b, o2, b.y + 0.1), E(b, o2, b.y + t), E(a, o2, a.y + t), CONC, nx, 0, nz);
+              quad(g, E(a, o1 + 0.1 * d, a.y + t), E(b, o1 + 0.1 * d, b.y + t), E(b, o2, b.y + t), E(a, o2, a.y + t), CONC_L, 0, 1, 0);
+            }
+          }
+          const nx = r.parts[i + 1]; q.full = full;
+          const cross = (c, dir) => { const gm = Math.min(c.g, c.gl, c.gr) - 0.4; quad(g, E(c, out, gm), E(c, -out, gm), E(c, -out, c.y - SLAB + 0.05), E(c, out, c.y - SLAB + 0.05), CONC_D, (b.x - a.x) * dir, 0, (b.z - a.z) * dir); };
+          if (nx) { const u2 = Math.max(nx.b.y - Math.min(nx.b.gl, nx.b.gr), nx.a.y - Math.min(nx.a.gl, nx.a.gr)) < SLAB + 2; if (u2 !== full) cross(b, full ? 1 : -1); }
+          if (!full && i === 0 && r.at[0][1].fix) cross(a, 1);
+          if (!full && i === n - 1 && r.at[r.at.length - 1][1].fix) cross(b, -1);
+        });
+        for (const p of r.piers) { for (const c of p.cols) box(c[0], c[1], p.ux, p.uz, p.R, p.R, c[2] - 0.6, p.y - 0.5, CONC); box(p.x, p.z, p.ux, p.uz, p.R + 0.15, p.w * (p.cols.length > 1 ? 0.44 : 0.3), p.y - 0.75, p.y + 0.02, CONC_D); const hl = p.R + 0.15, hh = p.w * (p.cols.length > 1 ? 0.44 : 0.3), Q = (i, j) => [p.x + p.ux * hl * i - p.uz * hh * j, p.y - 0.75, p.z + p.uz * hl * i + p.ux * hh * j]; quad(g, Q(1, 1), Q(1, -1), Q(-1, -1), Q(-1, 1), CONC_U, 0, -1, 0); }
+        continue;
+      }
+      // a tunnel. Inside: road, tiled walls, ceiling and a row of lamps, with the lamps' light painted in
+      const lampAt = d => { const m = ((d % 9) + 9) % 9 - 4.5; return Math.exp(-m * m / 6); }, lift = liftOf(r);
+      const doorS = []; r.parts.forEach((q, i) => { const nx = r.parts[i + 1]; if (nx && nx.roof !== q.roof) doorS.push(q.b.s); });
+      const lit = c => { let m = 0; for (const d of doorS) m = Math.max(m, Math.exp(-Math.abs(c.s - d) / 7)); return 0.36 + 0.4 * lampAt(c.s) + 0.4 * m; };
+      const vq = (G, a, b, c, d, ca, cb, hex, nx, ny, nz) => { const q = (A, B, C) => { const cols = new Map([[a, ca], [d, ca], [b, cb], [c, cb]]), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2]; const fl = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz < 0; for (const p of fl ? [A, C, B] : [A, B, C]) G.vert(p[0], p[1], p[2], nx, ny, nz, col.setHex(hex).multiplyScalar(cols.get(p)), 0, 0); }; q(a, b, c); q(a, c, d); };
+      r.parts.forEach((q, i) => {
+        const { a, b, side } = q;
+        if (q.roof) {
+          const la = lit(a), lb = lit(b), ya = a.y + lift, yb = b.y + lift, h = hw + 0.02;
+          vq(dark, E(a, h, ya), E(b, h, yb), E(b, -h, yb), E(a, -h, ya), la * 0.95, lb * 0.95, 0x5b5d64, 0, 1, 0);
+          vq(dark, E(a, h, a.top), E(b, h, b.top), E(b, -h, b.top), E(a, -h, a.top), la * 0.6, lb * 0.6, 0x8f8b84, 0, -1, 0);
+          for (const o of [hw - 0.5, -hw + 0.5]) vq(dark, E(a, o + 0.07, ya + 0.015), E(b, o + 0.07, yb + 0.015), E(b, o - 0.07, yb + 0.015), E(a, o - 0.07, ya + 0.015), la, lb, 0xe8e6de, 0, 1, 0);
+          if (i % 2) vq(dark, E(a, 0.07, ya + 0.015), E(b, 0.07, yb + 0.015), E(b, -0.07, yb + 0.015), E(a, -0.07, ya + 0.015), la, lb, 0xf0d27a, 0, 1, 0);
+          for (const k of [0, 1]) {
+            if (!side[k]) continue; const d = k ? -1 : 1, x = h * d, bands = [[0, 0.35, 0x4a4a4e], [0.35, 2.1, 0xd9d2c0], [2.1, 2.35, 0x2f7f86], [2.35, 9, 0xb5ae9f]];
+            for (const [y0, y1, hex] of bands) { const p = (c, y) => E(c, x, Math.min(c.top, c.y + y)); vq(dark, p(a, y0), p(b, y0), p(b, y1), p(a, y1), la * (hex === 0xd9d2c0 ? 1.05 : 0.9), lb * (hex === 0xd9d2c0 ? 1.05 : 0.9), hex, -a.nx * d, 0, -a.nz * d); }
+          }
+          if (Math.floor((a.s + 4.5) / 9) !== Math.floor((b.s + 4.5) / 9)) vq(dark, E(a, 0.3, a.top - 0.06), E(b, 0.3, b.top - 0.06), E(b, -0.3, b.top - 0.06), E(a, -0.3, a.top - 0.06), 1.5, 1.5, 0xfff1cf, 0, -1, 0);
+        } else for (const k of [0, 1]) {   // the walls of the open ramp, with a kerb on top
+          if (!side[k]) continue; const d = k ? -1 : 1, o1 = hw * d, o2 = (hw + 0.35) * d, ta = Math.max(k ? a.gr : a.gl, a.y) + 0.45, tb = Math.max(k ? b.gr : b.gl, b.y) + 0.45, nx = a.nx * d, nz = a.nz * d;
+          quad(g, E(a, o1, a.y - 0.2), E(b, o1, b.y - 0.2), E(b, o1, tb), E(a, o1, ta), CONC, -nx, 0, -nz);
+          quad(g, E(a, o1, ta), E(b, o1, tb), E(b, o2, tb), E(a, o2, ta), CONC_L, 0, 1, 0);
+          quad(g, E(a, o2, ta - 1.1), E(b, o2, tb - 1.1), E(b, o2, tb), E(a, o2, ta), CONC, nx, 0, nz);
+        }
+        const nxt = r.parts[i + 1];
+        if (nxt && nxt.roof !== q.roof) {   // the portal: a wall over the mouth, a stone band round it
+          const c = b, dir = q.roof ? 1 : -1, ux = (b.x - a.x) * dir, uz = (b.z - a.z) * dir, l = Math.hypot(ux, uz) || 1, w = hw + 0.75, top = Math.max(c.g, c.gl, c.gr) + 0.8, P = (o, y, e) => [c.x + c.nx * o + ux / l * e, y, c.z + c.nz * o + uz / l * e];
+          const lo = c.top; quad(g, P(w, lo, 0.3), P(-w, lo, 0.3), P(-w, top, 0.3), P(w, top, 0.3), CONC, ux, 0, uz); quad(g, P(w, lo, -0.2), P(-w, lo, -0.2), P(-w, top, -0.2), P(w, top, -0.2), CONC, -ux, 0, -uz);
+          quad(g, P(w, top, 0.36), P(-w, top, 0.36), P(-w, top, -0.2), P(w, top, -0.2), CONC_L, 0, 1, 0); quad(g, P(w, lo, 0.3), P(-w, lo, 0.3), P(-w, lo, -0.2), P(w, lo, -0.2), CONC_U, 0, -1, 0);
+          quad(g, P(w, lo, 0.36), P(-w, lo, 0.36), P(-w, lo + 0.35, 0.36), P(w, lo + 0.35, 0.36), CONC_L, ux, 0, uz);
+          for (const d of [1, -1]) quad(g, P(d * hw, c.y - 0.2, 0.36), P(d * w, c.y - 0.2, 0.36), P(d * w, lo + 0.35, 0.36), P(d * hw, lo + 0.35, 0.36), CONC_L, ux, 0, uz);
+        }
+      });
+    }
+    for (const [G, mat] of [[g, MAT.plain], [dark, MAT.tunnel]]) { if (G.empty) continue; const m = new THREE.Mesh(G.build(), mat); m.castShadow = !LOW; m.receiveShadow = !LOW && G === g; group.add(m); }
+  }
   // Building a sub-tile takes 50-900 ms (2026-12-18 stall finder: one build in one frame was the hitch you feel while
   // running). So it is a generator: it stops (yield) after the streets, every few buildings and between layers, and the
   // tile pump runs it a slice a frame (stepBuild) until done. Nothing goes on screen until the end, when the finished
@@ -3555,7 +3730,7 @@ float cftWhole() {
     const group = new THREE.Group();
     const gm = groundMesh(s);
     if (gm) group.add(gm);
-    const flat = new Geo(false, true), col = new THREE.Color();
+    const flat = new Geo(false, true), col = new THREE.Color(); flat.holes = holesOf(s);
     for (const a of s.areas.concat(s.water)) {
       const st = AREA[a.k] || AREA.grass;
       col.setHex(st[0]);
@@ -3591,6 +3766,7 @@ float cftWhole() {
       const lk = r.lk = n > 1 ? lookAt((p[0] + p[2 * n - 2]) / 2, (p[1] + p[2 * n - 1]) / 2) : null;  // the borough's look
       const bline = !marking && lk && r.t === 'residential' && hw >= 4;  // side streets get the borough's centre line too
       flat.layer = st.l; flat.fr = null;
+      if (r.tu && r.lv && !r.lv.flat) { tunnelRamp(flat, r, st, lift, rp); continue; }   // the covered part: levelMeshes
       let run = 0;  // metres along the street so far: pavement slabs carry on from one segment to the next
       for (let i = 0; i < n - 1; i++) {
         const x1 = p[2 * i], z1 = p[2 * i + 1], x2 = p[2 * i + 2], z2 = p[2 * i + 3];
@@ -3605,6 +3781,7 @@ float cftWhole() {
           flat.dquad(ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz, hf, lift, st.col, hw > GS * 0.6 ? GS : GS * 1.6);   // wide roads: split across too
         }
         flat.prio = PRIO.marking;
+        if (r.t === 'rail') railsOn(flat, x1, z1, dx / L, dz / L, L, hf, lift);
         if (marking || bline) dashes(flat, x1, z1, dx / L, dz / L, L, hf, lift + 0.02, lk, hw);
         flat.prio = rp;
       }
@@ -3622,6 +3799,7 @@ float cftWhole() {
     if (plan) layPavements(flat, s, plan);
     if (!flat.empty) { const m = new THREE.Mesh(flat.build(), MAT.drape); m.receiveShadow = true; group.add(m); }
     yield;
+    if (s.lifted) { levelMeshes(s, group); yield; }
     streetNames(s, group);
     houseNumbers(s, group);
     yield;
@@ -4698,7 +4876,7 @@ float cftWhole() {
         return [p[2 * i - 2] + dx * t, p[2 * i - 1] + dz * t, dx / L, dz / L];
       };
       const mid = at(total / 2), road = nearestRoad(s, mid[0], mid[1]);
-      if (!road || !CAR.has(road.t) || road.t === 'track' || road.w < 4) continue;
+      if (!road || !CAR.has(road.t) || road.t === 'track' || road.w < 4 || (road.tu && road.lv && !road.lv.flat)) continue;
       const mat = nameMat(nm.n), Q = Math.max(NAME_MIN, Math.min(NAME_MAXH, road.w * NAME_K)), per = Q * mat.userData.aspect;   // letter height, one name
       const flip = p[2 * n - 2] - p[0] < 0;   // the whole street reads left to right on the map
       // 4.5 cm over the road surface: road triangles span 5 m and sit a few cm above the true hill in dips (a chord), so paint
@@ -4885,8 +5063,9 @@ float cftWhole() {
     g.lineCap = g.lineJoin = 'round';
     const pass = (filter, color, width) => { g.strokeStyle = color; for (const r of s.roads) { if (!filter(r)) continue; g.lineWidth = width(r); g.beginPath(); path(r.p); g.stroke(); } };
     pass(r => !CAR.has(r.t), '#f7f4ee', () => 2);
-    pass(r => CAR.has(r.t) && !MAJOR.has(r.t), '#ffffff', r => Math.max(2, r.w));
-    pass(r => MAJOR.has(r.t), '#ffe7a3', r => Math.max(2.5, r.w));
+    pass(r => r.tu, '#dcd8cf', r => Math.max(2, r.w * 0.7));   // tunnels: faint, under everything
+    pass(r => CAR.has(r.t) && !r.tu && !MAJOR.has(r.t), '#ffffff', r => Math.max(2, r.w));
+    pass(r => MAJOR.has(r.t) && !r.tu, '#ffe7a3', r => Math.max(2.5, r.w));
     g.lineWidth = 1;
     for (const b of s.buildings) { // buildings take their borough's colour on the maps too
       if (b.m >= 2.5) continue;
@@ -4907,8 +5086,9 @@ float cftWhole() {
   // the edge you can pull yourself up onto at (x, z): a roof, or the top of something built there
   function edgeAt(x, z) { let r = roofAt(x, z); for (const q of W.plats) { const t = q.top ? q.top(x, z, player.pos.y) : null; if (t != null && (r == null || t > r)) r = t; } return r; }
   function collide(pos, R, footY) {
-    let hit = collideMap(pos, R, footY);
+    let hit = buried(pos.x, pos.z, footY) ? false : collideMap(pos, R, footY);   // the houses above a tunnel are not in it
     for (const q of W.plats) if (q.push && q.push(pos, R || ride.radius, footY)) hit = true;
+    if (LV && LV.push(pos, R || ride.radius, footY)) hit = true;   // parapets, piers, tunnel walls
     return hit;
   }
   function collideMap(pos, R, footY) {
@@ -4987,7 +5167,7 @@ float cftWhole() {
     for (const s of allSubs) {
       if (!s.reg || rectDist(s, x, z) > bd) continue;
       for (const sg of s.walk) {
-        if (carOnly && !sg.car) continue;
+        if ((carOnly && !sg.car) || sg.br) continue;   // a street, never a bridge or a tunnel: places, doors and starts are down here
         const dx = sg.x2 - sg.x1, dz = sg.z2 - sg.z1, L = dx * dx + dz * dz;
         let t = L > 0 ? ((x - sg.x1) * dx + (z - sg.z1) * dz) / L : 0;
         t = Math.max(0, Math.min(1, t));
@@ -5078,6 +5258,7 @@ float cftWhole() {
     avatar.position.copy(player.pos); avatar.rotation.set(0, player.face, 0); avatar.updateMatrixWorld(true);
   };
   // A random point on a street between minD and maxD from (cx, cz); optional filter(x, z).
+  const LEVELS = f => { f.levels = true; return f; };
   function randomWalkSpot(cx, cz, minD, maxD, filter, rnd) {
     rnd = rnd || Math.random;
     const subs = allSubs.filter(s => s.reg && s.walkLen > 0 && rectDist(s, cx, cz) < maxD);
@@ -5095,6 +5276,7 @@ float cftWhole() {
       const d = Math.hypot(x - cx, z - cz);
       if (d < minD || d > maxD) continue;
       if (heightAt(x, z) || heightAt(x + 1.5, z) || heightAt(x - 1.5, z) || heightAt(x, z + 1.5) || heightAt(x, z - 1.5)) continue;
+      if (sg.br && !(filter && filter.levels)) continue;   // missions, coins and shops stay on the streets; traffic and people (LEVELS) use the bridges too
       if (filter && !filter(x, z, sg)) continue;
       return { x, z, yaw: Math.atan2(-dx, -dz), car: sg.car };
     }
@@ -5161,7 +5343,7 @@ float cftWhole() {
     return best;
   }
   Object.assign(W, { heightAt, roadAt, collide, streetAt, nearestWalk, randomWalkSpot, buildingsNear, wallSpot, housenumbersNear, waterNear, areaNear,
-    groundAt, surfaceAt, elevAt, normalAt,
+    groundAt, surfaceAt: surfaceNear, elevAt, normalAt,
     terrain: () => ({ on: !terr.off && terr.h0 != null, off: terr.off, h0: terr.h0, exag: EXAG, grid: GS, tiles: terr.tiles.size, inflight: terr.inflight }),
     terrainReady: s => terrainReady(s), to15: (x, z) => to15(x, z),
     terrainTiles: () => terr.tiles,
@@ -7601,13 +7783,13 @@ float cftWhole() {
   // 2026-12-24: the poses, chains, ribbon and sparks live in cft-strike.js (STRIKE); W.swing(reach, arc, {cd, fast, col})
   // starts the next blow of the chain. Without a reach it is a throw. W.shootPose(mesh, power, colour) = recoil + muzzle
   // flash, W.castPose(element) = that element's gesture.
-  const STRIKE = window.CFTStrike.create({ flash: BITS && BITS.flash, THREE, scene, camera, player, CHAR_K, LOW, PERF, hipsAt, skateLegs, standAt,
+  const STRIKE = window.CFTStrike.create({ flash: BITS && BITS.flash, THREE, scene, camera, player, CHAR_K, LOW, PERF, hipsAt, skateLegs, standAt: standNear,
     kick: (fov, shake) => { cam.punch = Math.max(cam.punch || 0, fov); if (shake) W.shake(shake); }, shake: a => W.shake(a),
     dust: (x, y, z) => { if (AIR && AIR.puff) AIR.puff(x, y + 0.15, z, { n: 7, size: 0.5, grow: 2.2, life: 0.7, up: 0.7, spread: 2.6 }); else W.burst(x, y + 0.2, z, '💨', 3, { spread: 2.4, up: 0.6, size: 0.6, life: 0.4 }); } });
   W.strike = STRIKE;
   W.swing = function (reach, arc, o) {
     if (!reach) { STRIKE.cast('throw'); return; }
-    const g = player.dodge, air = !player.grounded && !g && !player.climb && player.pos.y - standAt(player.pos.x, player.pos.z) > 0.7;
+    const g = player.dodge, air = !player.grounded && !g && !player.climb && player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) > 0.7;
     STRIKE.swing(Object.assign({ kind: weaponKind, reach, arc: arc || 160, air, dodge: !!g || player.dodgeAgo > 0, sprint: player.running && player.speed > 9 && player.grounded }, o));
     if (air && !input.hold && !W.tether && player.vy < 6) player.diveT = 0.12;   // an attack in the air comes down with you
   };
@@ -7666,7 +7848,7 @@ float cftWhole() {
     const key = i.r.toFixed(2) + ':' + Math.round(i.arc);
     if (key !== reachKey) { reachKey = key; reachU.rr.value = i.r; reachU.ra.value = Math.min(Math.PI, i.arc * Math.PI / 360); reachFill.geometry = reachGeo(i.r, i.arc, null); reachEdge.geometry = reachGeo(i.r, i.arc, 'e'); reachLine.geometry = reachGeo(i.r, i.arc, 'o'); }
     const fx = -Math.sin(player.face), fz = -Math.cos(player.face), px = player.pos.x, pz = player.pos.z;   // higher than the road and whatever rises ahead (2026-11-21)
-    const y = Math.max(player.pos.y, standAt(px + fx * i.r * 0.5, pz + fz * i.r * 0.5), standAt(px + fx * i.r, pz + fz * i.r)) + 0.3, rot = player.face + Math.PI / 2;
+    const y = Math.max(player.pos.y, standNear(px + fx * i.r * 0.5, pz + fz * i.r * 0.5), standNear(px + fx * i.r, pz + fz * i.r)) + 0.3, rot = player.face + Math.PI / 2;
     reachFill.position.set(player.pos.x, y, player.pos.z); reachLine.position.set(player.pos.x, y + 0.004, player.pos.z); reachEdge.position.set(player.pos.x, y + 0.008, player.pos.z);
     reachFill.rotation.y = reachEdge.rotation.y = reachLine.rotation.y = rot;
     reachEdge.material.opacity = i.hot ? 0.55 : 0.3;
@@ -7686,7 +7868,7 @@ float cftWhole() {
     for (let s0 = 2.2, i = 0; s0 <= end && i < 34; s0 += step, i++) {
       const cx = px + ux * s0, cz = pz + uz * s0;
       const m = new THREE.Mesh(CHEV, new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL((i * 0.075 + (o.hue || 0)) % 1, 1, 0.6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
-      m.position.set(cx, Math.max(standAt(cx, cz), surfaceAt(cx, cz, player.pos.y + 2)) + 0.32, cz); m.rotation.y = Math.atan2(-ux, -uz); m.renderOrder = 5; m.scale.set(1.2, 1, 1.2);   // above the road drape (it sits a little over the terrain)
+      m.position.set(cx, surfaceAt(cx, cz, player.pos.y + 2) + 0.32, cz); m.rotation.y = Math.atan2(-ux, -uz); m.renderOrder = 5; m.scale.set(1.2, 1, 1.2);   // above the road drape (it sits a little over the terrain)
       scene.add(m); list.push({ m, s: s0 });
     }
     const g = { list, t: 0, end, speed: o.speed || 34, waves: o.waves || 2 };
@@ -7781,6 +7963,7 @@ float cftWhole() {
     const L = Math.hypot(dx, dz);
     if (L < 1e-4 || terr.h0 == null) return 0;
     const ux = dx / L * 1.5, uz = dz / L * 1.5, x = player.pos.x, z = player.pos.z;
+    if (LV && LV.any()) { const y = player.pos.y + 0.6, f = LV.floor(x, z, y, groundAt(x, z)); if (f) return (LV.y(f.r, x + ux, z + uz) - LV.y(f.r, x - ux, z - uz)) / 3; }
     return (groundAt(x + ux, z + uz) - groundAt(x - ux, z - uz)) / 3;
   }
   // Hills change your speed: a lot on boards, scooters and bikes, a little in cars and on foot.
@@ -8061,7 +8244,7 @@ float cftWhole() {
       if (!player.loop) { player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; tryLoop(); }
       const wx = player.pos.x, wz = player.pos.z;
       if (!player.loop && collide(player.pos, ride.radius, player.pos.y)) carWall(player.pos.x - wx, player.pos.z - wz, dt);
-      const lowAir = !player.loop && (!air || player.pos.y - groundAt(player.pos.x, player.pos.z) < 1.4);
+      const lowAir = !player.loop && (!air || player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) < 1.4);
       // driving into street furniture, trees and parked cars smashes them (the game decides what that's worth: W.onDriveHit)
       if (lowAir && Math.abs(player.speed) > 4.5 && W.onDriveHit) {
         const hx2 = -Math.sin(player.heading) * Math.sign(player.speed), hz2 = -Math.cos(player.heading) * Math.sign(player.speed);
@@ -8178,7 +8361,7 @@ float cftWhole() {
         // higher up you slide down; any key held (Shift is enough) keeps you on the wall
         const holds = input.f || input.b || input.l || input.r || input.sprint || input.hold || Math.hypot(input.jx, input.jy) > 0.15;
         cl.idle = holds ? 0 : (cl.idle || 0) + dt;
-        const slides = cl.idle > TC.letGo, stepOff = slides && player.pos.y - standAt(player.pos.x, player.pos.z) < TC.dropH;
+        const slides = cl.idle > TC.letGo, stepOff = slides && player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) < TC.dropH;
         const rf = edgeAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
         const up = ctl ? fwdIn : 0;
         if (rf != null && rf - player.pos.y < 1.1 && up > 0) { // over the top
@@ -8202,7 +8385,7 @@ float cftWhole() {
           player.face = Math.atan2(cl.nx, cl.nz);
         }
         input.jump = false;
-      } else if (!player.vault && wallHit && wnl > 1e-4 && ctl && into > TC.straight && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !(player.noClimb > 0) && !(player.noGrab > 0)) {
+      } else if (!player.vault && wallHit && wnl > 1e-4 && ctl && into > TC.straight && fwdIn > 0.3 && stam && stam.can('climb') && ride.mode === 'foot' && !(player.noClimb > 0) && !(player.noGrab > 0) && !buried(player.pos.x, player.pos.z, player.pos.y)) {
         // grab the wall: straight away when you jump into it, from the ground only after pushing straight at it for a moment
         // (sliding along it at an angle, or bumping into it in a fight, never sticks)
         player.climbPush = !player.grounded && player.fell > 0.08 ? 9 : (player.climbPush || 0) + dt;
@@ -8246,6 +8429,7 @@ float cftWhole() {
       if (W.flyHook && !player.climb) grav = W.flyHook(dt, player, input, grav, ctl);
       player.vy -= grav * dt;
       player.pos.y += player.vy * dt;
+      if (player.vy > 0 && LV && LV.any()) { const c = LV.ceil(player.pos.x, player.pos.z, player.pos.y, groundAt(player.pos.x, player.pos.z)) - 1.4 * (W.bigK || 1); if (player.pos.y > c) { player.pos.y = c; player.vy = 0; } }   // your head under a bridge or a tunnel's roof
       // stay on the ground going downhill (instead of hopping), land when falling onto it
       let gy = surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6);
       const hs0 = Math.hypot(player.vel.x, player.vel.z);
@@ -8694,6 +8878,7 @@ float cftWhole() {
     const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp, sx = Math.cos(yaw) * CAMV.side, sz = -Math.sin(yaw) * CAMV.side, st = Math.max(CAMV.step, dist / 26);
     const hit = t => {
       const x = T.x + dx * t, y = T.y + dy * t, z = T.z + dz * t;
+      const lv = LV ? LV.solid(x, y, z, 0.35) : 0; if (lv > 0) return true; if (lv < 0) return false;   // a deck, a tunnel's wall / the free air in a tunnel
       if (groundAt(x, z) > y - 0.42) return true;
       let r = roofAt(x, z); if (r != null && r > y - 0.35) return true;
       const n = Math.max(0, t - 0.3), nx = T.x + dx * n, nz = T.z + dz * n, ny = T.y + dy * n - 0.35;   // left and right edge of the lens, 0.3 m in front of it (camera.near)
@@ -8774,7 +8959,7 @@ float cftWhole() {
     cam.cur = Math.max(0.1, Math.min(cam.cur, hard));
     const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
     const cx = target.x + dx * cam.cur, cz = target.z + dz * cam.cur, up = Math.max(0, CAMV.near * Math.max(1, W.bigK || 1) - cam.cur) * 1.15 * (1 - ak);   // no room at all: over your head, looking down
-    camera.position.set(cx, Math.max(groundAt(cx, cz) + 0.45, target.y + dy * cam.cur + up), cz);
+    camera.position.set(cx, Math.max(surfaceAt(cx, cz, player.pos.y + 0.6) + 0.35, target.y + dy * cam.cur + up), cz);
     if (ride.mode !== 'drive') camera.position.y += overCars(camera.position);   // never inside a parked car or van
     if (cam.shake > 0.001) { // a bonk, a landing, a monster: the view jolts and settles
       camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake * 0.7; camera.position.z += (Math.random() - 0.5) * cam.shake;
@@ -8867,7 +9052,7 @@ float cftWhole() {
     const c = W.cine, still = !!c.still && ride.mode !== 'drive';
     if (still || cineStand) standUp(still);
     if (still) { avatar.position.copy(player.pos); avatar.rotation.set(0, c.face != null ? c.face : player.face, 0); for (const b of bubbles) b.t = Math.min(b.t, 0); }   // no speech bubbles in the shot
-    camera.position.set(c.pos.x, Math.max(groundAt(c.pos.x, c.pos.z) + 0.3, c.pos.y), c.pos.z);
+    camera.position.set(c.pos.x, Math.max(surfaceAt(c.pos.x, c.pos.z, c.pos.y) + 0.2, c.pos.y), c.pos.z);
     camera.lookAt(c.look.x, c.look.y, c.look.z);
     cam.pun0 = cam.punch = 0;
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
@@ -9148,6 +9333,7 @@ float cftWhole() {
   const life = { peds: [], cars: [], birds: [], max: LOW ? TW.pedsLow : TW.peds, maxCars: LOW ? TW.carsLow : TW.cars, flocks: LOW ? 1 : 3, t: 0 };
   W.life = life;
   const laneOff = sg => Math.max(1.3, Math.min(3.2, sg.w * 0.25 - 0.6)); // moving cars keep clear of the parked ones
+  const levelY = (sg, x, z) => sg.lv ? LV.y(sg.lv, x, z) : groundAt(x, z);
   function nextSegs(x, z, not, carOnly) {
     const out = [];
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
@@ -9155,6 +9341,7 @@ float cftWhole() {
       if (!list) continue;
       for (const sg of list) {
         if (sg === not || (carOnly && !sg.car)) continue;
+        if ((sg.br || not.br) && (Math.min(Math.hypot(sg.x1 - x, sg.z1 - z), Math.hypot(sg.x2 - x, sg.z2 - z)) >= 2.5 || Math.abs(levelY(sg, x, z) - levelY(not, x, z)) > 0.9)) continue;   // the street under a bridge is not a turning
         if (Math.hypot(sg.x1 - x, sg.z1 - z) < 2.5) out.push([sg, 1]);
         else if (Math.hypot(sg.x2 - x, sg.z2 - z) < 2.5) out.push([sg, -1]);
       }
@@ -9164,8 +9351,8 @@ float cftWhole() {
   function segPoint(a) { // agent {sg, dir, t, off} -> world point (y on the ground, or the deck on a bridge) + direction
     const sg = a.sg, ux = (sg.x2 - sg.x1) / sg.L * a.dir, uz = (sg.z2 - sg.z1) / sg.L * a.dir;
     const sx = a.dir > 0 ? sg.x1 : sg.x2, sz = a.dir > 0 ? sg.z1 : sg.z2;
-    const x = sx + ux * a.t - uz * a.off, z = sz + uz * a.t + ux * a.off;
-    return { x, z, y: sg.br ? surfaceAt(x, z) : standAt(x, z), ux, uz };
+    const off = sg.br ? Math.max(-sg.w / 2 + 0.7, Math.min(sg.w / 2 - 0.7, a.off)) : a.off, x = sx + ux * a.t - uz * off, z = sz + uz * a.t + ux * off;   // no pavement on a bridge: along its edge
+    return { x, z, y: sg.lv ? LV.y(sg.lv, x, z) + liftOf(sg) : standAt(x, z), ux, uz };
   }
   // Moves an agent along the street graph. choose(options) picks the next segment (default random).
   function advance(a, dist, carOnly, choose) {
@@ -9226,7 +9413,7 @@ float cftWhole() {
   // metres of house on the straight line between two places (0 = you can see one from the other)
   W.houseBetween = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(L); let c = 0; for (let i = 0; i <= n; i++) if (heightAt(x1 + (x2 - x1) * i / (n || 1), z1 + (z2 - z1) * i / (n || 1))) c++; return c; };
   function spawnPed(minD, o) {   // o: {type, x, z} = this kind of person, here (cft-crowd.js: friends, scenes)
-    const p = o ? { x: o.x, z: o.z } : randomWalkSpot(player.pos.x, player.pos.z, minD, 125);
+    const p = o ? { x: o.x, z: o.z } : randomWalkSpot(player.pos.x, player.pos.z, minD, 125, LEVELS(() => true));
     if (!p) return;
     const a = W.agentOn(p.x, p.z, false);
     if (!a) return;
@@ -9269,7 +9456,7 @@ float cftWhole() {
   const TRAFFIC = ['car', 'car', 'car', 'car', 'suv', 'suv', 'sports', 'taxi', 'taxi', 'van', 'van', 'bus', 'truck', 'police'];
   const trafficBox = {};   // kind -> {hl, hw, h}: half length, half width, roof height (W.trafficAt)
   function spawnCar(minD) {
-    const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 190, (x, z, sg) => sg.car && sg.w >= 7);
+    const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 190, LEVELS((x, z, sg) => sg.car && sg.w >= 7));
     if (!p) return;
     const a = W.agentOn(p.x, p.z, true);
     if (!a) return;
@@ -9684,17 +9871,17 @@ float cftWhole() {
     for (const p of life.peds) {
       if (p.ctl) { if (CROWD && p.act) CROWD.drop(p); continue; } // the game is moving this one (a flash mob, a chase, a date)
       if (p.hold > 0) { p.hold -= dt; const seat = p.act && p.act.st === 'do' && W.lowPoses[p.act.pose]; W.animate(p.fig, 0, dt, seat ? (p.act.up ? 'cSit' : 'cGround') : p.holdPose || (p.type === 'bike' ? 'pedal' : null)); continue; }
-      if (CROWD && CROWD.before(p, dt)) continue;
+      if (CROWD && (!p.a.sg.br || p.act) && CROWD.before(p, dt)) continue;
       if (p.pause > 0) { p.pause -= dt; W.animate(p.fig, 0, dt); if (p.dog) W.animate(p.dog, 0, dt); continue; }
       if (p.type === 'walk' && Math.random() < dt * 0.01) p.pause = 2 + Math.random() * 5;
       advance(p.a, p.speed * dt, false);
       const pt = segPoint(p.a);
       // keep peds out of walls: pull toward the street centre if the sidewalk spot is inside a building
-      if (heightAt(pt.x, pt.z)) { p.a.off *= 0.9; }
+      if (!p.a.sg.br && heightAt(pt.x, pt.z)) { p.a.off *= 0.9; }
       p.obj.position.set(pt.x, pt.y, pt.z);
       p.obj.rotation.y += angDiff(Math.atan2(-pt.ux, -pt.uz), p.obj.rotation.y) * Math.min(1, dt * 6);
       W.animate(p.fig, p.speed, dt, p.type === 'skate' ? 'ride' : p.type === 'bike' ? 'pedal' : null);
-      if (CROWD) CROWD.after(p, dt);
+      if (CROWD && !p.a.sg.br) CROWD.after(p, dt);
       if (p.dog) {
         const dx = pt.x - pt.ux * 1.3 + pt.uz * 0.5, dz = pt.z - pt.uz * 1.3 - pt.ux * 0.5;
         p.dog.position.set(dx, p.a.sg.br ? pt.y : standAt(dx, dz), dz);
@@ -9707,9 +9894,9 @@ float cftWhole() {
       // stop for the player or a car ahead
       let block = false;
       const ah = c.len / 2 + 2, ax = pt.x + pt.ux * ah, az = pt.z + pt.uz * ah;
-      if (Math.hypot(ax - px, az - pz) < 4.2 && player.pos.y - pt.y < 2) block = true;
+      if (Math.hypot(ax - px, az - pz) < 4.2 && Math.abs(player.pos.y - pt.y) < 2) block = true;
       if (!block && W.trafficBlock && W.trafficBlock(ax, az, c, dt)) block = true;   // something built on the road (cft-build.js)
-      if (!block) for (const o of life.cars) { if (o !== c && Math.hypot(o.obj.position.x - ax, o.obj.position.z - az) < 1.5 + o.len / 2) { block = true; break; } }
+      if (!block) for (const o of life.cars) { if (o !== c && Math.abs(o.obj.position.y - pt.y) < 2.5 && Math.hypot(o.obj.position.x - ax, o.obj.position.z - az) < 1.5 + o.len / 2) { block = true; break; } }
       if (block && c.honk <= 0 && Math.hypot(ax - px, az - pz) < 4.2) { c.honk = 6; W.say(c.obj, ['Beep beep!', 'Honk!', 'Coming through!', 'Hey, the road!', 'Move it, pal!', 'HOOOONK!'][Math.random() * 6 | 0], 1.6); if (W.onHonk) W.onHonk(c); }
       // traffic lights: stop at the line on red (and on yellow, unless already crossing)
       if (!block) {
@@ -9740,7 +9927,8 @@ float cftWhole() {
       c.obj.rotation.y = c.ry + (c.or || 0);
       if (dt > 0) W.rollCar(c.obj, dt, c.speed, 0, -angDiff(c.ry, y0) / dt * c.speed, (c.speed - v0) / dt);
       if (AIR) wheelDust(q.x, q.y, q.z, c.obj.rotation.y, c.speed, dt, c.obj.userData.car, 0.35);
-      if (!c.a.sg.br) c.obj.rotation.x = Math.atan((groundAt(q.x + q.ux * 1.8, q.z + q.uz * 1.8) - groundAt(q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
+      if (c.a.sg.lv) c.obj.rotation.x = Math.atan((LV.y(c.a.sg.lv, q.x + q.ux * 1.8, q.z + q.uz * 1.8) - LV.y(c.a.sg.lv, q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
+      else c.obj.rotation.x = Math.atan((groundAt(q.x + q.ux * 1.8, q.z + q.uz * 1.8) - groundAt(q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
     }
     for (const f of life.birds) {
       const near = Math.hypot(f.x - px, f.z - pz) < 5.5 || f.gone > 0;
@@ -9845,7 +10033,7 @@ float cftWhole() {
     for (const s of allSubs) if (s.group) dropSub(s);
     for (const t of tiles.values()) if (t.ph) dropSub({ group: t.ph });   // stand-in ground of failed tiles
     tiles.clear(); allSubs = []; jobs.clear(); inflight = 0; detCells.clear(); detKey = '';
-    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); stoopB.clear(); segBuckets.clear(); bridgeBuckets.clear();
+    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); stoopB.clear(); segBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
     W.places.length = 0; W.placeIds.clear(); stations.length = 0; stationSubs = -1;
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
@@ -9858,7 +10046,7 @@ float cftWhole() {
     life.peds = []; life.cars = []; life.birds = []; if (CROWD) CROWD.reset();
     origin = { lat, lon, gx0: TM.lonToX(lon), gy0: TM.latToY(lat), M: 40075016.686 * Math.cos(lat * Math.PI / 180) / (1 << TM.Z) };
     CULL.radius = origin.M / TM.SUB * 0.75 + 60; // a sub-tile's half diagonal, plus room for hills
-    W.origin = origin;
+    W.origin = origin; newLevels();
     // hills: the tile under home first (its height is the world's y = 0)
     const [hx, hy] = to15(0, 0);
     terr.hx = hx; terr.hy = hy; terr.homeKey = Math.floor(hx) + '/' + Math.floor(hy);
