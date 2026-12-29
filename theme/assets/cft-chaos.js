@@ -805,7 +805,8 @@ function attach(G, api) {
     const d = CH.CRITTERS.find(c => c.id === id); if (!d) return null;
     const obj = critterModel(id); obj.position.set(x, gy(x, z), z); W.scene.add(obj);
     const c = { d, id, kind: 'critter', obj, x, z, tx: x, tz: z, t: 0, wait: rnd(0, 3), dead: 0, kids: [] };
-    if (id === 'duck') for (let k = 0; k < 3; k++) { const b = new THREE.Group(), mm = new W.Merge(); mm.add(SPH, 0xffe066, 0, 0.14, 0, 0, 0, 0, 0.26, 0.24, 0.34); mm.add(SPH, 0xffe066, 0, 0.3, -0.12, 0, 0, 0, 0.18, 0.18, 0.18); mm.box(0.06, 0.03, 0.08, 0xff8a1a, 0, 0.28, -0.22); b.add(mm.mesh()); b.position.set(x, gy(x, z), z + k); W.scene.add(b); c.kids.push({ obj: b, x, z: z + k + 1 }); }
+    if (id === 'duck') for (let k = 0; k < 3; k++) { const b = new THREE.Group(), mm = new W.Merge(); mm.add(SPH, 0xffe066, 0, 0.14, 0, 0, 0, 0, 0.26, 0.24, 0.34); mm.add(SPH, 0xffe066, 0, 0.3, -0.12, 0, 0, 0, 0.18, 0.18, 0.18); mm.box(0.06, 0.03, 0.08, 0xff8a1a, 0, 0.28, -0.22); const m0 = mm.mesh(); b.add(m0); b.position.set(x, gy(x, z), z + k); W.scene.add(b); const kid = { obj: b, x, z: z + k + 1, mm: null }; c.kids.push(kid);
+      W.creature('duckling', 0.3, cm => { b.remove(m0); m0.geometry.dispose(); b.add(cm.obj); kid.mm = cm; }); }   // the sculpted one (tools/creatures_a.py) takes over once it is here
     C.critters.push(c);
     return c;
   }
@@ -849,7 +850,7 @@ function attach(G, api) {
     }
     for (const list of [C.critters, C.rot]) for (let i = list.length - 1; i >= 0; i--) {
       const c = list[i], d = c.d, u = c.obj.userData, dp = Math.hypot(c.x - p.x, c.z - p.z);
-      c.t += dt; u.phase += dt * 4; if (u.mm && dp < 70) W.creatureStep(u.mm, dt, c.went || 0); c.went = 0;
+      c.t += dt; u.phase += dt * 4; if (u.mm && dp < 70) W.creatureStep(u.mm, dt, d.hop ? (c.air ? 1 : 0) : c.went || 0); c.went = 0;
       if (c.kind === 'rot' && (c.t > c.life || dp > 200 || (c.snapped && c.t > c.snapped))) { if (dp < 80) W.burst(c.x, c.obj.position.y + 1, c.z, '✨', 8, { spread: 2, up: 3 }); removeCritter(c); continue; }
       let sp = 0;
       if (d.id === 'possum' && c.dead > 0) { c.dead -= dt; c.obj.rotation.z = Math.PI / 2; continue; }
@@ -862,7 +863,8 @@ function attach(G, api) {
       else if (c.kind === 'rot' && dp < 5) { c.tx = c.x + (c.x - p.x); c.tz = c.z + (c.z - p.z); sp = 2.2; }   // shy
       else { c.wait -= dt; if (c.wait <= 0) { c.wait = rnd(2, 6); const a = rnd(0, 6.283), r = rnd(2, 8); c.tx = c.x + Math.cos(a) * r; c.tz = c.z + Math.sin(a) * r; } sp = (d.speed || 2) * (c.kind === 'rot' ? 1.4 : 0.7); }
       const dx = c.tx - c.x, dz = c.tz - c.z, dd = Math.hypot(dx, dz);
-      if (dd > 0.3 && sp > 0) {
+      if (dd > 0.3 && sp > 0 && d.hop && u.mm && !c.air) c.went = 1;   // a frog leaves with the next hop
+      else if (dd > 0.3 && sp > 0) {
         const k = Math.min(dd, sp * dt), e = { x: c.x + dx / dd * k, z: c.z + dz / dd * k };
         if (!(c.alt > 0)) W.collide(e, 0.4);
         c.x = e.x; c.z = e.z; c.went = k / Math.max(dt, 1e-3);
@@ -872,12 +874,17 @@ function attach(G, api) {
       const ground = gy(c.x, c.z);
       let y = ground;
       if (c.alt > 0) y += c.alt + Math.sin(u.phase * 0.5) * 0.5;
-      else if (d.hop) y += Math.abs(Math.sin(u.phase * 1.2)) * 0.5;
-      else if (sp > 0.3 && dd > 0.3) y += Math.abs(Math.sin(u.phase * 2)) * 0.08;
+      else if (d.hop && u.mm) {   // the sculpted frog sits when it has nowhere to go; one Walk clip = one arc
+        const arc = (u.phase * 1.2 / Math.PI) % 1; if (arc < (c.arc || 0)) c.air = !!c.went; c.arc = arc;
+        if (c.air) { y += Math.sin(arc * Math.PI) * 0.5; W.creatureStep(u.mm, 0, 1); const a = u.mm.acts.walk; if (a) a.time = arc * a.getClip().duration; }
+      } else if (d.hop) y += Math.abs(Math.sin(u.phase * 1.2)) * 0.5;
+      else if (sp > 0.3 && dd > 0.3 && !u.mm) y += Math.abs(Math.sin(u.phase * 2)) * 0.08;   // the sculpted ones step by themselves
       c.obj.position.set(c.x, y, c.z);
       if (u.spin) u.spin.rotation.y += dt * 25;
       if (u.flap) for (const [wg, sx] of u.flap) wg.rotation.z = sx * Math.sin(u.phase * 3) * 0.6;
-      if (c.kids) { let lx = c.x, lz = c.z; for (const k of c.kids) { const kx = k.x - lx, kz = k.z - lz, kd = Math.hypot(kx, kz); if (kd > 0.9) { k.x = lx + kx / kd * 0.9; k.z = lz + kz / kd * 0.9; } k.obj.position.set(k.x, gy(k.x, k.z) + Math.abs(Math.sin(u.phase * 3 + k.x)) * 0.05, k.z); k.obj.rotation.y = Math.atan2(-(lx - k.x), -(lz - k.z)); lx = k.x; lz = k.z; } }
+      if (c.kids) { let lx = c.x, lz = c.z; for (const k of c.kids) { const kx = k.x - lx, kz = k.z - lz, kd = Math.hypot(kx, kz), px = k.x, pz = k.z; if (kd > 0.9) { k.x = lx + kx / kd * 0.9; k.z = lz + kz / kd * 0.9; }
+        const v = Math.hypot(k.x - px, k.z - pz) / Math.max(dt, 1e-3); if (k.mm && dp < 70) W.creatureStep(k.mm, dt, v);
+        k.obj.position.set(k.x, gy(k.x, k.z) + (k.mm ? 0 : Math.abs(Math.sin(u.phase * 3 + k.x)) * 0.05), k.z); k.obj.rotation.y = Math.atan2(-(lx - k.x), -(lz - k.z)); lx = k.x; lz = k.z; } }
       c.say = (c.say == null ? rnd(3, 8) : c.say) - dt;
       if (c.say <= 0 && dp < 18) { c.say = rnd(6, 12); W.say(c.obj, pick(d.say), 2.2); }
     }
