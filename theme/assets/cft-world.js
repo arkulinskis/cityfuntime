@@ -7139,20 +7139,73 @@ float cftWhole() {
       const rec = { scene: sc, h0: Math.max(0.2, box.max.y - box.min.y), y0: box.min.y,
         clips: { idle: any('Idle', 'Flying_Idle'), walk: any('Walk', 'Flying_Idle'), run: any('Run', 'Fast_Flying', 'Walk'), atk: any('Punch', 'Bite_Front', 'Headbutt', 'Weapon'), hit: any('HitReact', 'HitRecieve') } };
       // its pictures go to the graphics card one per breath, not all in the frame it first appears
-      const up = () => { if (destroyed) return; const t = texs.shift(); if (t) { try { renderer.initTexture(t); } catch (e) { /* the first draw does it */ } setTimeout(up, 40); return; } monSrc[name] = rec; over(); };
+      const up = () => { if (destroyed) return; const t = texs.shift(); if (t) { try { renderer.initTexture(t); } catch (e) { /* the first draw does it */ } setTimeout(up, 40); return; } monSrc[name] = rec; over(); for (const f of creWait.get(name) || []) f(); creWait.delete(name); };
       up();
     }, undefined, () => { monFailed.add(name); over(); /* a missing model: that figment stays the built one */ });
   }
+  // Creatures (2026-12-28, the user: "much more detailed mini creatures"): the Dex animals, dogs... sculpted, rigged and animated like
+  // the figments, one file each: mon-c-<id>.glb (tools/creatures_*.py), fetched the first time one is wanted.
+  //   W.creature(id, h, cb)   cb(mm) once it is here (at once if it already is; never if there is no file): mm.obj stands on y = 0, faces -z,
+  //                           h metres high; W.creatureStep(mm, dt, speed) plays Idle / Walk / Run, mm.play(clip, secs) one of the others
+  const creWait = new Map();
+  W.creature = function (id, h, cb) {
+    const n = 'c-' + id, go = () => { if (!destroyed) cb(monInst(n, h, n)); };
+    if (monSrc[n]) return go(); if (monFailed.has(n) || !THREE.GLTFLoader || !THREE.SkeletonUtils || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
+    if (!monLoader) monLoader = new THREE.GLTFLoader(); if (!creWait.has(n)) creWait.set(n, []); creWait.get(n).push(go); loadMon(n, true);
+  };
+  W.creatureStep = function (mm, dt, speed) {
+    if (mm.once > 0) { mm.once -= dt; mm.mixer.update(dt); return; }
+    const want = speed > 3 && mm.acts.run ? 'run' : speed > 0.12 && mm.acts.walk ? 'walk' : 'idle'; playMon(mm, want, 0.2);
+    mm.mixer.update(dt * (want === 'idle' ? 1 : Math.max(0.5, Math.min(2.2, speed / (want === 'run' ? 4.5 : 1.4)))));
+  };
+  // Packs of still models (tools/models_*.py -> mod-<pack>.glb, packed by glb_pack.py; not on low quality). A node's name says where it goes:
+  //   da_ / dc_ / dg_<kind>   a decor piece: its tinted part (white), its own-coloured part, its glowing part (same parts as its def in DECOR)
+  //   anything else           a piece by name: W.usePiece(mesh, name, paint) puts it in a mesh that shows a stand-in until then
+  // paint (a colour) is mixed into the parts of surface class 1. Pieces are shared: never dispose them.
+  const PACKS = {   // one line per pack: file name: version (raise it after every re-run)
+  };
+  const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
+  W.piece = n => PIECE[n] || null;
+  W.onPiece = (n, fn) => { if (PIECE[n]) fn(PIECE[n]); else { if (!pieceWait.has(n)) pieceWait.set(n, []); pieceWait.get(n).push(fn); } };
+  W.paintedPiece = function (n, paint) {
+    const key = n + '|' + paint; let g = piecePaint.get(key); if (g || !PIECE[n]) return g || null;
+    const b = PIECE[n], C = b.attributes.color, M = b.attributes.mk, a = new Float32Array(C.count * 3), c = new THREE.Color(paint);
+    for (let i = 0; i < C.count; i++) { const t = Math.abs(M.getX(i) - 1) < 0.4; a[i * 3] = C.getX(i) * (t ? c.r : 1); a[i * 3 + 1] = C.getY(i) * (t ? c.g : 1); a[i * 3 + 2] = C.getZ(i) * (t ? c.b : 1); }
+    g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'mk']) g.setAttribute(k, b.attributes[k]); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setIndex(b.index); g.computeBoundingSphere();
+    piecePaint.set(key, shared(g)); return g;
+  };
+  W.usePiece = function (mesh, n, paint) {
+    W.onPiece(n, g => { const was = mesh.geometry; mesh.geometry = paint == null ? g : W.paintedPiece(n, paint); if (was && !SHARED.has(was)) was.dispose(); }); return mesh;
+  };
+  function loadPacks() {
+    if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
+    for (const p of Object.keys(PACKS)) new THREE.GLTFLoader().load('_/theme/mod-' + p + '.glb?v=' + PACKS[p], gl => {
+      if (destroyed) return;
+      gl.scene.traverse(o => {
+        if (!o.isMesh) return; const m = /^d([acg])_(\w+)$/.exec(o.name), src = unpackGeo(o), at = m && DECOR[m[2]];
+        if (at) { const t = at[{ a: 'a', c: 'b', g: 'glow' }[m[1]]]; if (t) swapGeo(t, src); else console.warn('mod-' + p + ': ' + o.name + ' has no such part in DECOR'); return; }
+        const A = src.attributes, g = new THREE.BufferGeometry().setAttribute('position', A.position).setAttribute('normal', A.normal).setAttribute('color', A._col); if (A._mk) g.setAttribute('mk', A._mk); g.setIndex(src.index); g.computeBoundingSphere();
+        PIECE[o.name] = shared(g); for (const f of pieceWait.get(o.name) || []) f(PIECE[o.name]); pieceWait.delete(o.name);
+      });
+      (W.packs = W.packs || new Set()).add(p); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+    }, undefined, e => console.warn('Models of ' + p + ' did not load; the simple shapes stay.', e && e.message));
+  }
+  W.packsReady = () => LOW || Object.keys(PACKS).every(p => W.packs && W.packs.has(p));
+  setTimeout(loadPacks, 500);
   function monModel(kind) {
     const list = (MON_MODELS[kind] || []).filter(n => monSrc[n]);
     if (!list.length) return null;
-    const name = list[Math.random() * list.length | 0], src = monSrc[name];
+    const name = list[Math.random() * list.length | 0];
+    return monInst(name, MON_H[name] * (kind === 'blob' ? 2.7 : 1), kind);
+  }
+  function monInst(name, h, kind) {
+    const src = monSrc[name];
     const obj = THREE.SkeletonUtils.clone(src.scene);
-    const h = MON_H[name] * (kind === 'blob' ? 2.7 : 1), k = h / src.h0;
+    const k = h / src.h0;
     obj.scale.setScalar(k); obj.position.y = -src.y0 * k; obj.rotation.y = Math.PI;   // glTF faces +z, figments face -z
     const mixer = new THREE.AnimationMixer(obj), acts = {};
     for (const c in src.clips) if (src.clips[c]) { acts[c] = mixer.clipAction(src.clips[c]); if (c === 'atk' || c === 'hit') { acts[c].setLoop(THREE.LoopOnce, 1); acts[c].clampWhenFinished = true; } }
-    const mm = { obj, mixer, acts, cur: null, h, name };
+    const mm = { obj, mixer, acts, cur: null, h, name, once: 0 }; mm.play = (c, secs) => { if (acts[c]) { playMon(mm, c, 0.12); mm.once = secs || 0.8; } };
     if (kind === 'stoplight') mm.lamps = lampsFor(obj);
     playMon(mm, 'idle', 0);
     mixer.update(Math.random() * 2);

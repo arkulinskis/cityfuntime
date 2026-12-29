@@ -793,6 +793,9 @@ function attach(G, api) {
     }
     const mesh = m.mesh(); mesh.scale.setScalar(sc); g.add(mesh);
     g.userData = Object.assign(u, { mesh, phase: Math.random() * 6 });
+    // the sculpted one (tools/creatures_*.py) takes over as soon as it is here; as tall as the simple one unless D.CHAOS.DEX_H says otherwise
+    const h = (CH.DEX_H || {})[id] || new THREE.Box3().setFromObject(g).max.y;
+    W.creature(id, h, mm => { for (const c of g.children.slice()) { g.remove(c); c.traverse(q => { if (q.isMesh && q !== mesh) q.geometry.dispose(); }); } mesh.geometry.dispose(); u.flap = u.spin = null; u.mm = mm; g.add(mm.obj); });
     g.scale.setScalar(W.CHAR_K || 1);   // critters + brainrot are characters too (2026-11-28)
     return g;
   }
@@ -846,7 +849,7 @@ function attach(G, api) {
     }
     for (const list of [C.critters, C.rot]) for (let i = list.length - 1; i >= 0; i--) {
       const c = list[i], d = c.d, u = c.obj.userData, dp = Math.hypot(c.x - p.x, c.z - p.z);
-      c.t += dt; u.phase += dt * 4;
+      c.t += dt; u.phase += dt * 4; if (u.mm && dp < 70) W.creatureStep(u.mm, dt, c.went || 0); c.went = 0;
       if (c.kind === 'rot' && (c.t > c.life || dp > 200 || (c.snapped && c.t > c.snapped))) { if (dp < 80) W.burst(c.x, c.obj.position.y + 1, c.z, '✨', 8, { spread: 2, up: 3 }); removeCritter(c); continue; }
       let sp = 0;
       if (d.id === 'possum' && c.dead > 0) { c.dead -= dt; c.obj.rotation.z = Math.PI / 2; continue; }
@@ -862,7 +865,7 @@ function attach(G, api) {
       if (dd > 0.3 && sp > 0) {
         const k = Math.min(dd, sp * dt), e = { x: c.x + dx / dd * k, z: c.z + dz / dd * k };
         if (!(c.alt > 0)) W.collide(e, 0.4);
-        c.x = e.x; c.z = e.z;
+        c.x = e.x; c.z = e.z; c.went = k / Math.max(dt, 1e-3);
         const want = Math.atan2(-dx, -dz) + (d.sideways ? Math.PI / 2 : 0);
         c.obj.rotation.y += Math.atan2(Math.sin(want - c.obj.rotation.y), Math.cos(want - c.obj.rotation.y)) * Math.min(1, dt * 6);
       }
