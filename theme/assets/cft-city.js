@@ -13,7 +13,7 @@
 (function () {
 'use strict';
 const MADE = { glass: ['booth', 'terrace', 'arcade', 'vend', 'news', 'lamp', 'aframe'], metal: ['meter', 'barrier', 'bollards', 'cabinet', 'cart', 'bikes', 'hydrant', 'box'], bin: ['bin', 'potty', 'cones'], leaf: ['tree', 'sunflower', 'planter', 'boxplanter'],
-  wood: ['bench', 'crates', 'picnic', 'stand', 'couch', 'cafe', 'mushroom'], stone: ['fountain', 'statue', 'gnome', 'mural', 'crystal'], soft: ['donut', 'duckbig', 'bigcat', 'flamingo', 'bags'], crash: ['car', 'van', 'truck'], piano: ['piano'] };
+  wood: ['bench', 'crates', 'picnic', 'stand', 'couch', 'cafe', 'mushroom'], stone: ['fountain', 'statue', 'statue2', 'statue3', 'gnome', 'mural', 'crystal'], soft: ['donut', 'duckbig', 'bigcat', 'flamingo', 'bags'], crash: ['car', 'van', 'truck'], piano: ['piano'] };
 const OF = {}; for (const m in MADE) for (const k of MADE[m]) OF[k] = m;
 function attach(G) {
   const D = G.D, W = G.W, U = G.ui, F = G.fun, T = D.TUNE.city, N = D.CITY_CLIPS, P = () => W.player.pos;
@@ -43,7 +43,7 @@ function attach(G) {
     f.connect(g); if (pan) { g.connect(pan); pan.connect(bus); } else g.connect(bus); return { g, f, pan, rate };
   }
   // ---- something that lasts: call it every scan with how loud it should be; it fades in, follows, and is let go at 0
-  function hold(key, id, vol, q, rate) { S.want[key] = { id, vol: vol * (N.loops[id] ? N.loops[id][1] : 1), q, rate: rate || 1, seen: true }; }
+  function hold(key, id, vol, q, rate) { if (!N.loops[id]) return; S.want[key] = { id, vol: vol * N.loops[id][1], q, rate: rate || 1, seen: true }; }
   function runLoops() {
     for (const key in S.want) if (!S.want[key].seen) S.want[key].vol = 0;
     if (!loud()) return;
@@ -61,9 +61,9 @@ function attach(G) {
   function drop(key) { const L = loops.get(key); loops.delete(key); if (L && L.s) try { L.s.stop(); L.g.disconnect(); if (L.pan) L.pan.disconnect(); } catch (e) { /* it had stopped */ } }
   // ---- something that happens once. id: a clip, or a family (one of its takes)
   S.play = function (id, o) {
-    o = o || {}; if (!S.on()) return false; const R = o.range || 60, v = (o.vol == null ? 1 : o.vol) * (o.x == null ? 1 : fall(dist(o), R)) * ((N.shots[id] || [1, 1])[1]);
+    o = o || {}; if (!S.on() || !N.shots[id]) return false; const R = o.range || 60, v = (o.vol == null ? 1 : o.vol) * (o.x == null ? 1 : fall(dist(o), R)) * N.shots[id][1];
     if (v < 0.006) return false; S.log.push(id); if (S.log.length > 80) S.log.shift(); if (!loud() || S.playing > T.most) return true;
-    const n = (N.shots[id] || [1])[0], file = n > 1 ? id + (Math.random() * n | 0) : id + '0';
+    const file = id + (Math.random() * N.shots[id][0] | 0);
     try { audio(); } catch (e) { return false; }
     const at = performance.now(); S.playing++;
     load(file).then(b => { if (!alive || performance.now() - at > (o.late || 700)) { S.playing--; return; }   // a hit heard a second later is worse than none
@@ -83,7 +83,7 @@ function attach(G) {
       const pl = W.places.find(q => q.pin && /^(cafe|restaurant|bar|pub|fastfood|lounge)$/.test(q.kind) && dist(q.pin) < 16); spots.eat = pl ? pl.pin : null;
       const m = W.places.find(q => q.kind === 'metro' && q.pin && dist(q.pin) < 26); spots.metro = m ? m.pin : null; }
     // the air
-    hold('far', 'day', (0.35 + 0.65 * day) * (1 - 0.35 * rain) * (0.75 + 0.45 * up)); if (night > 0.45) hold('cricket', 'cricket', (night - 0.45) * 1.5 * (1 - rain) * (spots.tree ? 1 : 0.45) * (1 - up));
+    hold('far', 'far', (0.35 + 0.65 * day) * (1 - 0.35 * rain) * (0.75 + 0.45 * up)); if (night > 0.45) hold('cricket', 'cricket', (night - 0.45) * 1.5 * (1 - rain) * (spots.tree ? 1 : 0.45) * (1 - up));
     if (spots.tree && day > 0.4) hold('birds', 'birds', day * (1 - rain) * (0.35 + 0.65 * fall(dist(spots.tree), 30)), spots.tree);
     if (rain > 0.05) hold('rain', 'rain', rain); if (up > 0.02) hold('wind', 'wind', up);
     // places

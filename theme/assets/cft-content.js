@@ -2492,6 +2492,8 @@ D.TUNE = {
     praise: 0.5,                  // no "NICE DRIFT!" when the speed halves within this many seconds
     airSteer: 0.45, loopV: 24,    // steering in the air (rad/s), least speed round a loop (m/s)
   },
+  salto: { hold: 0.18, up: 7.9, far: 1.2, secs: 0.64 },   // A / D held this long before Space = a forward salto (cft-world W.dodge): take-off speed, distance against the side jump, seconds
+  statues: { step: 9, gap: 5, max: 40 },   // cft-world layDecor: a try every step metres, metres between two, most per sub-tile
   stunt: {                        // cft-stunt.js + car air in cft-world.js (2026-11-19): ramps, rings of fire, car flips
     count: 7, countLow: 4,        // stunt courses kept around you while you drive
     minD: 45, maxD: 260, dropD: 420, apart: 70,   // where courses pop up (m), when far ones go, how far apart they stay
@@ -2684,6 +2686,9 @@ D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };
 // The sounds of the city (cft-city.js): vol: how loud all of it; cars: engines heard at once; most: one-off sounds at once; duck / joke / menu:
 // what is left of it while somebody talks, the voice from above tells a joke, a menu is open; bells: hour -> strikes; reach: metres
 D.TUNE.city = { vol: 0.75, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };
+// clips (tools/city_sounds.py prints this): loops: seconds of one round, how loud; shots: takes, how loud
+D.CITY_CLIPS = { loops: { far: [28, 0.5], birds: [13, 0.55], rain: [8, 0.6], wind: [12, 0.5], cricket: [8, 0.3], car: [4, 0.6], engine: [2, 0.4], purr: [4, 0.5], sizzle: [6, 0.4], crowd: [15, 0.5] },
+  shots: { thunder: [2, 0.9], siren: [1, 0.5], bikebell: [1, 0.35], shop: [1, 0.4], walk: [1, 0.16], wings: [2, 0.6], coo: [2, 0.35], bell: [1, 0.6], metro: [1, 0.8], boom: [1, 0.9] } };
 D.TUNE.roofs = {
   chance: 0.22, area: 80, minH: 3.5, maxH: 60,       // the share of big enough flat roofs with something on it; square metres; metres high
   far: 130, most: 14, move: 60, map: 160,            // metres you see it from, most at once, metres it moves within, metres it is on the map

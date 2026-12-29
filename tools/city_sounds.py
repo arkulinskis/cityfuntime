@@ -103,13 +103,18 @@ def l_wind():
 
 
 def l_cricket():
-    y = np.zeros(int(8 * SR))
-    for f, gap, at, g in ((4300, 0.5, 0.0, 1.0), (4650, 0.4, 0.17, 0.55), (3950, 0.8, 0.3, 0.4)):   # three of them, each at its own beat
-        for k in np.arange(at, 7.8, gap):
-            for j in range(3):
-                t = T(0.03)
-                put(y, np.sin(2 * np.pi * f * t) * np.sin(np.pi * t / 0.03) ** 2, k + j * 0.045, g)
-    return y + band(np.roll(noise(8), 5), 3000, 7000) * 0.012
+    y = np.zeros(int(9 * SR))
+    for f, rate, g in ((4550, 1.0, 1.0), (4200, 0.77, 0.5), (4900, 1.27, 0.35)):   # three of them; a chirp is a handful of wing strokes
+        at = R.uniform(0, 0.5)
+        while at < 8.7:
+            for j in range(5):
+                t = T(0.017)
+                ph = 2 * np.pi * np.cumsum(f * (1 + 0.012 * np.cos(np.pi * t / 0.017))) / SR + R.uniform(0, 6)
+                put(y, (np.sin(ph) + 0.25 * np.sin(2 * ph)) * np.sin(np.pi * t / 0.017) ** 1.3, at + j * 0.031, g * (0.5 + 0.12 * j) * R.uniform(.85, 1))
+            at += R.uniform(0.5, 0.72) / rate
+    ir = R.standard_normal(int(0.25 * SR)) * np.exp(-T(0.25) * 22)
+    w = signal.fftconvolve(y, ir)[: len(y)]
+    return ringing(y + w / w.std() * y.std() * 0.45 + band(pink(9), 300, 6000, 1) * 0.012, 8)
 
 
 def l_car():   # tyres on asphalt with a motor deep under it; the game turns the speed up and down
@@ -128,9 +133,12 @@ def l_engine():   # your own car: a four-stroke's firing beat, a whole number of
 
 def l_purr():
     t = T(4)
-    breath = 0.65 + 0.35 * np.sin(2 * np.pi * t / 2)
-    pulse = (0.5 + 0.5 * np.sin(2 * np.pi * 25 * t)) ** 4
-    return ringing(band(pink(4.4), 60, 700, 2), 4) * pulse * breath
+    x = np.zeros(int(4.6 * SR))
+    for k in np.arange(0, 4.5, 1 / 26):   # a purr is a row of soft knocks, 26 a second, stronger on the way out
+        n = 0.035
+        put(x, (band(noise(n), 90, 900, 1) + 0.9 * np.sin(2 * np.pi * 140 * T(n))) * np.exp(-T(n) * 95), k + R.uniform(0, 0.004), (0.7 + 0.3 * np.sin(2 * np.pi * k / 2)) * R.uniform(.7, 1))
+    breath = band(noise(4.6), 500, 2500, 1) * 0.02
+    return ringing(x + breath, 4)
 
 
 def l_sizzle():
@@ -189,14 +197,16 @@ def s_walk():   # the soft cuckoo of a Montreal crossing
     return [y]
 
 
-def s_wings():
+def s_wings():   # a flock going up: many soft flaps, each a dull puff of air with a papery edge
     out = []
-    for n in (9, 12):
-        y = np.zeros(int(1.4 * SR))
-        for b in range(3):
-            for k in range(n):
-                s = 0.05
-                put(y, band(noise(s), 500, 4200, 1) * np.sin(np.pi * T(s) / s) ** 2, b * 0.05 + k * (0.075 + 0.006 * k) + R.uniform(0, .015), (1 - k / n) * R.uniform(.6, 1))
+    for birds, s in ((5, 1.5), (3, 1.2)):
+        y = np.zeros(int(s * SR))
+        for b in range(birds):
+            at, gap = R.uniform(0, 0.18), R.uniform(0.095, 0.125)
+            for k in range(14):
+                L = 0.075
+                e = np.sin(np.pi * T(L) / L) ** 1.5
+                put(y, (band(noise(L), 180, 1100, 1) + band(noise(L), 1500, 6000, 1) * 0.3) * e, at + k * gap, (1 - k / 14) * R.uniform(.5, 1))
         out.append(y)
     return out
 

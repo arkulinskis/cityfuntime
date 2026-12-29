@@ -41,6 +41,8 @@ window.__movesOut = []; window.__movesDone = false;
     const a = dodge(1, false), b = dodge(-1, true);
     ok(a.g && !a.roll && a.dx > 3 && a.top > 0.6 && a.sj === 1, 'D + Space: a side jump to the right (' + a.dx.toFixed(1) + ' m, ' + a.top.toFixed(1) + ' m up)');
     ok(b.g && b.roll && b.dx < -3 && b.top < 0.4 && b.lr === 1, 'Shift + A + Space: a low roll to the left (' + b.dx.toFixed(1) + ' m, ' + b.top.toFixed(1) + ' m up)');
+    back(); W.cam.yaw = 0; W.input.r = 1; sim(12); const sx = pp.x, sa = c('saltos'), sj = c('sidejumps'); W.input.jump = true; sim(1); const sg = W.dodging(), isS = !!(sg && sg.salto); sim(24); W.input.r = 0; const sd = pp.x - sx; sim(4);
+    ok(isS && !a.g.salto && sd > a.dx && c('saltos') === sa + 1 && c('sidejumps') === sj + 1, 'D held, then Space: a forward salto to the right (' + sd.toFixed(1) + ' m)');
     ok(a.safe && b.safe, 'nothing hurts you in the middle of a dodge');
 
     // ---------- every attack: stand still = it reaches you; get out of the way = it doesn't
