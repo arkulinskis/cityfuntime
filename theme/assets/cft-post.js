@@ -269,6 +269,37 @@ void main() {
   gl_FragColor = vec4(c + texture2D(tBase, vUv).rgb, 1.0);
 }`;
 
+// The last pass (2026-12-29), over the finished picture: motion blur worked out from the depth and where the camera was one
+// frame ago (never on you: nearer than `keep` stays sharp), and a soft background behind the people in a conversation.
+const FIN_FS = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tSrc, tDepth; uniform mat4 projInv, camW, prevVP; uniform vec2 px; uniform float amt, keep, dof, focus;
+vec3 viewAt(vec2 uv) { vec4 p = projInv * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).x * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+void main() {
+  vec3 c = texture2D(tSrc, vUv).rgb, v = viewAt(vUv); float dist = min(length(v), 1500.0);
+  if (amt > 0.001 && dist > keep) {
+    vec4 q = prevVP * (camW * vec4(v, 1.0)); vec2 vel = q.w > 0.0 ? (vUv - (q.xy / q.w * 0.5 + 0.5)) * amt : vec2(0.0);
+    float L = length(vel); vel *= min(1.0, 0.03 / max(L, 1e-5)) * smoothstep(keep, keep * 1.7, dist);
+    if (length(vel / px) > 0.8) {
+      float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5, n = 1.0;
+      for (int i = 0; i < 8; i++) { vec2 uv = clamp(vUv + vel * ((float(i) + 0.5 + j * 0.7) / 8.0 - 0.5), px, 1.0 - px); float w = step(keep, length(viewAt(uv))); c += texture2D(tSrc, uv).rgb * w; n += w; }
+      c /= n;
+    }
+  }
+  if (dof > 0.01) {
+    float r = dof * clamp((dist - focus * 1.35) / (focus * 2.5), 0.0, 1.0) * 0.0085, n = 1.0;
+    if (r > px.y * 0.6) {
+      for (int i = 0; i < 22; i++) {
+        float a = float(i) * 2.39996, k = sqrt((float(i) + 0.5) / 22.0); vec2 uv = clamp(vUv + vec2(cos(a) * px.x / px.y, sin(a)) * k * r, px, 1.0 - px);
+        vec3 s = texture2D(tSrc, uv).rgb; float w = step(focus * 1.3, length(viewAt(uv))) * (1.0 + 1.6 * smoothstep(0.72, 1.0, max(s.r, max(s.g, s.b))));   // lights open up into discs; nobody in front smears in
+        c += s * w; n += w;
+      }
+      c /= n;
+    }
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`;
 const COMP_FS = `
 precision highp float;
 varying vec2 vUv;
@@ -338,7 +369,8 @@ function create(renderer, opts) {
     // the look round (2026-12-24): fxq 3 = all, 2 = no god rays + half the AO samples, 1 = the grade only, 0 = the plain picture
     // (cft-world fxTick copies PERF.fxq here). sun = {dir (world), col [linear], k 0..1}; shT / hiT = split-tone colours of the hour
     // on = the switches of the graphics panel (2026-12-25, cft-world FX_LIST): each off one skips its pass
-    on: { ao: true, rays: true, mirror: true, decals: true, grade: true }, decals: [], decalAmb: 1,
+    on: { ao: true, rays: true, mirror: true, decals: true, grade: true, blur: true, focus: true }, fin: { k: 0, keep: 6, dof: 0, focus: 3, dt: 1 / 60 },   // fin: cft-world draw()
+    decals: [], decalAmb: 1,
     fxq: 3, sun: { dir: new THREE.Vector3(0, 1, 0), col: [1, 0.8, 0.5], k: 0 }, shT: [0, 0, 0], hiT: [0, 0, 0],
     info: null,
   };
@@ -393,6 +425,8 @@ function create(renderer, opts) {
   let rtLook = null; P.looks = window.CFTLooks && window.CFTLooks.list.length ? window.CFTLooks.create(THREE) : null;
   let rtTale = null; const TL = window.CFT_DATA && window.CFT_DATA.TALE; P.tale = window.CFTLooks && TL ? window.CFTLooks.create(THREE, Object.keys(TL.LOOKS).map(k => [k, TL.LOOKS[k][0], TL.LOOKS[k][1], 'tale', TL.LOOKS[k][2]])) : null;   // whoever you are helping: over your own style (cft-tale.js)
 
+  const finMat = mat(FIN_FS, { tSrc: { value: null }, tDepth: { value: depthTex }, projInv: { value: new THREE.Matrix4() }, camW: { value: new THREE.Matrix4() }, prevVP: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, amt: { value: 0 }, keep: { value: 6 }, dof: { value: 0 }, focus: { value: 3 } });
+  const wasVP = new THREE.Matrix4(), wasAt = new THREE.Vector3(1e9, 0, 0); let rtFin = null;
   function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
 
   P.setSize = function (w, h) {
@@ -474,7 +508,15 @@ function create(renderer, opts) {
     const LK = P.looks && P.looks.mat ? P.looks : null;   // a style to try over the finished picture (cft-looks.js, for testing)
     if (LK) { if (!rtLook) rtLook = new THREE.WebGLRenderTarget(1, 1, lin); if (rtLook.width !== W || rtLook.height !== H) rtLook.setSize(W, H); }
     const TK = P.tale && P.tale.mat ? P.tale : null; if (TK) { if (!rtTale) rtTale = new THREE.WebGLRenderTarget(1, 1, lin); if (rtTale.width !== W || rtTale.height !== H) rtTale.setSize(W, H); }
-    pass(compMat, LK ? rtLook : TK ? rtTale : null);
+    const end = LK ? rtLook : TK ? rtTale : null, F = P.fin, moved = wasAt.distanceTo(camera.position);
+    const blur = P.on.blur && F.k > 0.01 && moved < 4 ? F.k * 0.5 * Math.min(1.5, 1 / 60 / F.dt) : 0, soft = P.on.focus ? F.dof : 0;   // a cut or a jump to another place is no movement
+    if (blur > 0 || soft > 0 || P.warm) {
+      if (!rtFin) rtFin = new THREE.WebGLRenderTarget(1, 1, lin); if (rtFin.width !== W || rtFin.height !== H) rtFin.setSize(W, H);
+      pass(compMat, rtFin);
+      const u = finMat.uniforms; u.tSrc.value = rtFin.texture; u.projInv.value.copy(camera.projectionMatrixInverse); u.camW.value.copy(camera.matrixWorld); u.prevVP.value.copy(wasVP); u.px.value.set(1 / W, 1 / H);
+      u.amt.value = blur; u.keep.value = F.keep; u.dof.value = soft; u.focus.value = F.focus; pass(finMat, end);
+    } else pass(compMat, end);
+    wasVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); wasAt.copy(camera.position);
     if (LK) { LK.feed(rtLook.texture, depthTex, W, H, camera); pass(LK.mat, TK ? rtTale : null); }
     if (TK) { TK.feed(rtTale.texture, depthTex, W, H, camera); pass(TK.mat, null); }
     renderer.info.autoReset = auto;
@@ -491,7 +533,7 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
-    if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose(); if (rtTale) rtTale.dispose(); if (P.tale) P.tale.dispose();
+    if (rtFin) rtFin.dispose(); finMat.dispose(); if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose(); if (rtTale) rtTale.dispose(); if (P.tale) P.tale.dispose();
     [rtScene, rtAO, rtAO2, rtR, rtDecal].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
     [dGeo, dBox, dMat, ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();

@@ -99,6 +99,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 20 | cft-levels.js | `CFTLevels` | heights of bridges and tunnels, what you stand on and bump into there (since 2026-12-28) | [cft-levels](modules/cft-levels.md) |
 | 21 | cft-streets.js | `CFTStreets` | pavement, kerb and corner shapes (since 2026-12-16) | [cft-streets](modules/cft-streets.md) |
 | 22 | cft-crowd.js | `CFTCrowd` | what passers-by do: habits, errands, meetings, street scenes (since 2026-12-27) | its header |
+| 22b | cft-motion.js | `CFTMotion` | how movement feels: steady frame clock, gliding over kerbs, landings, sideways stops, idle habits, gaze (since 2026-12-29) | [cft-motion](modules/cft-motion.md) |
 | 23 | cft-trees.js | `CFTTrees` | tree and bush geometry, before cft-world | [cft-trees](modules/cft-trees.md) |
 | 24 | cft-strike.js | `CFTStrike` | your attack chains, hit effects (since 2026-12-24) | [cft-strike](modules/cft-strike.md) |
 | 25 | cft-ground.js | `CFTGround` | the surface of the ground: photos, wet look, layer order, road and area styles (out of cft-world 2026-12-28) | its header |

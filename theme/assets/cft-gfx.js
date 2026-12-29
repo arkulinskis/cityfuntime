@@ -1159,13 +1159,18 @@ function create(THREE, renderer) {
   })));
   let envRT = null;
   X.envTexture = null;
+  let envKept = false;
   X.updateEnv = function (top, low, sunDir, sunCol, night) {
     const g = (c, o) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k = 0.56; return o.setRGB(c.r + (l - c.r) * k + night * 0.1, c.g + (l - c.g) * k + night * 0.12, c.b + (l - c.b) * k + night * 0.15); };   // less blue in the shade; a cloudy glow at night
     g(top, envU.top.value); g(low, envU.low.value);
     envU.ground.value.setRGB(0.42, 0.41, 0.4).multiplyScalar(1 - night * 0.8);
     envU.sunDir.value.copy(sunDir); envU.sunCol.value.copy(sunCol).multiplyScalar(1 - night * 0.85);
     const prev = envRT;
-    envRT = pmrem.fromScene(envScene, 0, 0.1, 100);
+    // three makes a small background material for this and throws it away with its shader: a 100 ms rebuild each time the light
+    // of the hour changed. The first one is kept, so its shader stays (2026-12-29)
+    const MB = THREE.MeshBasicMaterial.prototype, own = Object.prototype.hasOwnProperty.call(MB, 'dispose'), was = MB.dispose;
+    if (!envKept) MB.dispose = function () { if (this.name !== 'PMREM.Background') was.call(this); };
+    try { envRT = pmrem.fromScene(envScene, 0, 0.1, 100); } finally { if (!envKept) { envKept = true; if (own) MB.dispose = was; else delete MB.dispose; } }
     X.envTexture = envRT.texture;
     if (prev) prev.dispose();
     return X.envTexture;

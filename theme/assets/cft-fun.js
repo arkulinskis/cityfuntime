@@ -35,6 +35,7 @@ function attach(G, api) {
   const fmt$ = G.fmt$;
   const LOW = !W.renderer.shadowMap.enabled;
   const F = { monsters: [], folk: [], sweet: new Map(), chasers: [], peels: [], pads: [], shots: [], event: null, boost: 0, boostMul: 1 };
+  W.foes = () => F.monsters;   // cft-world: whom you look at, who bends the grass
   const CB = D.TUNE.combat, TM = D.TUNE.monsters;  // the knobs: cft-content.js D.TUNE
   const hype = (ev, o) => { if (G.hero) G.hero.event(ev, o || {}); };
   // ------------------------------------------------------------------ whose doing is it? The ONE rule for rewards (2026-12-25)

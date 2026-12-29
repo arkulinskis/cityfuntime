@@ -3247,7 +3247,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    let dt = Math.min(0.05, (now - rt.last) / 1000);
+    let dt = Math.min(0.05, (window.CFTMotion ? window.CFTMotion.clock(now - rt.last) : now - rt.last) / 1000);   // without the timer's wobble
     rt.last = now;
     if (rt.hitstop > 0) { rt.hitstop -= dt; dt *= 0.06; }
     if (rt.slowmo > 0) { rt.slowmo -= dt; dt *= rt.slowK || 0.3; }  // slow motion: a perfect dodge, a shot high in the air (cft-wild.js)  // hit-stop: the action freezes for a blink on a big hit (cft-chaos.js sets it)

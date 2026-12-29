@@ -280,6 +280,7 @@ function create(X) {
     if (!GFX) g = buildPerson(look, npc);
     else { const prev = Merge.KOF; Merge.KOF = personKOF(look); try { g = buildPerson(look, npc); } finally { Merge.KOF = prev; } }
     if (look.model && modelEntry(look.model)) wearModel(g, look.model, look.mk, look);   // a cast member or a townsperson (see "the cast as real people")
+    if (npc && MO) g.userData.gait = MO.gait();   // everybody rolls along in their own way
     return g;
   };
   function buildPerson(look, npc) {
@@ -527,6 +528,7 @@ function create(X) {
     }
     if (pose === 'pedal') u.phase += dt * speed * 1.15;   // the crank turns with it (W.rollRide)
     if (RIDE_FIT[pose]) { rideFit(u, RIDE_FIT[pose], pose === 'pedal' ? u.phase : null); return; }
+    if (pose === 'air' && u.air && MO) { MO.air(u, dt); return; }   // you: it follows how fast you rise or fall (cft-motion.js)
     if (pose === 'air') { L.x = 0.75; KL.x = -1.0; R.x = -0.3; KR.x = -0.55; AL.x = 2.5; AR.x = 2.7; AL.z = -0.35; AR.z = 0.35; EL.x = ER.x = 0.3; return; }
     if (pose === 'glide') { // the jacket is open (cft-cape.js): arms wide, a long body, legs trailing; the head's lift is set with the lean
       u.phase += dt;
@@ -621,27 +623,27 @@ function create(X) {
     out[2] = Math.max(0, out[2]);
     return out;
   }
-  const _st = [0, 0, 0, 0, 0];
+  const _st = [0, 0, 0, 0, 0], MO = X.motion || null, GAIT0 = { cad: 1, arm: 1, sway: 1, out: 0, head: 0, back: 0 }, _mo = { acc: 0, speed: 0, near: false, fresh: false };
   function skatePose(u, speed, dt) {
     const move = Math.min(1, speed / 1.2), run = Math.min(1, Math.max(0, (speed - 3) / 10)), amp = move * (0.5 + 0.5 * run);
-    u.phase += dt * (3 + Math.min(speed, 17) * 0.24);   // about 2 s a stride at a stroll, 1 s flat out
+    const q = u.gait || GAIT0; u.phase += dt * (3 + Math.min(speed, 17) * 0.24) * q.cad;   // about 2 s a stride at a stroll, 1 s flat out
     const ph = u.phase, s = Math.sin(ph), B = u.body, H = u.head.rotation;
-    const AL = u.armL.rotation, AR = u.armR.rotation, EL = u.elbowL.rotation, ER = u.elbowR.rotation;
+    const swing = 0.85 * q.arm, AL = u.armL.rotation, AR = u.armR.rotation, EL = u.elbowL.rotation, ER = u.elbowR.rotation;
     // the trunk: over the gliding leg, low and leaning forward the faster you go, banking into bends (u.bank)
-    const lean = 0.05 * move + 0.3 * run, sway = s * amp, bank = u.bank || 0;
+    const lean = 0.05 * move + 0.3 * run + q.back * move, sway = s * amp * q.sway, bank = u.bank || 0;
     B.rotation.set(-lean, -s * amp * 0.16, sway * 0.09 + bank);
     u.hip = u.hip || { x: 0, y: 0, z: 0 };
     u.hip.x = -sway * 0.07 - bank * 0.5; u.hip.y = -0.022 - 0.035 * move - 0.085 * run - 0.02 * Math.cos(ph * 2) * amp; u.hip.z = 0.03 * run;
     u.ft = u.ft || [{}, {}];
     for (let i = 0; i < 2; i++) {
-      const f = u.ft[i], sd = i ? 1 : -1, q = strideAt(ph / 6.283185 + (i ? 0.5 : 0), _st);
-      f.x = sd * (0.1 - 0.02 * move + q[0] * amp); f.z = (i ? 0.035 : -0.035) * (1 - move) + q[1] * amp; f.y = q[2] * amp; f.pitch = -q[3] * amp; f.yaw = -sd * (0.14 * (1 - move) + q[4] * amp);
+      const f = u.ft[i], sd = i ? 1 : -1, st = strideAt(ph / 6.283185 + (i ? 0.5 : 0), _st);
+      f.x = sd * (0.1 - 0.02 * move + st[0] * amp); f.z = (i ? 0.035 : -0.035) * (1 - move) + st[1] * amp; f.y = st[2] * amp; f.pitch = -st[3] * amp; f.yaw = -sd * (0.14 * (1 - move) + st[4] * amp);
     }
     // the arms swing against the legs, a little out for balance, and the head looks where you're going
-    AL.x = -s * amp * 0.85 + 0.12 * move; AR.x = s * amp * 0.85 + 0.12 * move;
-    AL.z = -ARM_Z - 0.16 * amp - Math.max(0, s) * 0.12 * amp; AR.z = ARM_Z + 0.16 * amp + Math.max(0, -s) * 0.12 * amp;
+    AL.x = -s * amp * swing + 0.12 * move; AR.x = s * amp * swing + 0.12 * move;
+    AL.z = -ARM_Z - 0.16 * amp - Math.max(0, s) * 0.12 * amp - q.out * move; AR.z = ARM_Z + 0.16 * amp + Math.max(0, -s) * 0.12 * amp + q.out * move;
     EL.x = 0.14 + amp * (0.35 + run * 0.6); ER.x = EL.x;
-    H.x = lean * 0.75; H.y = s * amp * 0.12; H.z = -(sway * 0.06 + bank * 0.6);
+    H.x = lean * 0.75 + q.head * move; H.y = s * amp * 0.12; H.z = -(sway * 0.06 + bank * 0.6);
     // standing on your skates: breathing, the weight shifting, a look around now and then (faded in as you slow down)
     const iw = 1 - move;
     if (iw > 0) {
@@ -750,8 +752,9 @@ function create(X) {
       u.lean = (u.lean || 0) + u.leanV * dt;
       u.body.rotation.x -= u.lean;
       u.head.rotation.x += u.lean * 0.5;   // the head stays level-ish: it counters the lean
+      if (MO) { _mo.acc = acc; _mo.speed = speed; _mo.near = g === X.me() || !!(u.model && !u.model.lo && u.model.obj.visible); _mo.fresh = !!u.blendFrom && u.blendT === 0; MO.move(u, dt, _mo); }
       if (u.hip) { hipsAt(u); skateLegs(u); }
-    } else { u.lean = 0; u.leanV = 0; }
+    } else { u.lean = 0; u.leanV = 0; if (u.sp && !(key === 'air' && u.air)) u.sp.x = u.sp.y = u.sp.z = 0; }
     if (u.blendFrom) {
       u.blendT += dt;
       const k = Math.min(1, u.blendT / POSE_BLEND), w = 1 - k * k * (3 - 2 * k);   // weight of the old pose, smoothstep
@@ -817,7 +820,6 @@ function create(X) {
     if (castWait[id]) { castWait[id].push(cb); return; }
     castWait[id] = [cb];
     new THREE.GLTFLoader().load(modelBase() + e.file, gl => {
-      const cbs = castWait[id] || []; delete castWait[id];
       if (X.destroyed()) return;
       gl.scene.traverse(o => {
         if (!o.isMesh) return;
@@ -830,8 +832,9 @@ function create(X) {
         if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; }   // one atlas material: hair cards and brows cut out
       });
       gl.scene.traverse(o => { if (o.isSkinnedMesh) { const lo = loSkin(o.geometry); if (lo) { const pair = [o.geometry, lo]; loGeoOf.set(o.geometry, pair); loGeoOf.set(lo, pair); } } });
-      castSrc[id] = { scene: gl.scene };
-      cbs.forEach(f => f(castSrc[id]));
+      // its pictures go to the graphics card first, one at a time: the first look at somebody new was a stutter
+      const go = () => { if (X.destroyed()) return; const cbs = castWait[id] || []; delete castWait[id]; castSrc[id] = { scene: gl.scene }; cbs.forEach(f => f(castSrc[id])); };
+      if (W.preUpload) W.preUpload(gl.scene).then(go, go); else go();
     }, undefined, () => { castSrc[id] = 'fail'; delete castWait[id]; });
   }
   // A person further than PERF.modelLoR: the same figure with corners closer than ~1/60 of its height welded together, per bone
@@ -843,7 +846,7 @@ function create(X) {
     const sz = g.boundingBox.getSize(new THREE.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 62, map = new Map(), at = new Uint32Array(P.count), o = { p: [], n: [], u: [], s: [], w: [], q: [] };
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), u = U ? U.getX(i) : 0, v = U ? U.getY(i) : 0;
-      const key = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell) + ',' + S.getX(i) + ',' + Math.floor(u * 14) + ',' + Math.floor(v * 14);
+      const key = ((((((Math.floor(x / cell) + 64) * 128 + Math.floor(y / cell) + 64) * 128 + Math.floor(z / cell) + 64) * 256 + S.getX(i)) * 256) + (Math.floor(u * 14) & 255)) * 256 + (Math.floor(v * 14) & 255);   // one number, not a string: a third of the time
       let k = map.get(key);
       if (k == null) { map.set(key, k = o.q.length); o.p.push(0, 0, 0); o.n.push(0, 0, 0); o.u.push(0, 0); o.q.push(0); o.s.push(S.getX(i), S.getY(i), S.getZ(i), S.getW(i)); o.w.push(Wt.getX(i), Wt.getY(i), Wt.getZ(i), Wt.getW(i)); }
       o.p[k * 3] += x; o.p[k * 3 + 1] += y; o.p[k * 3 + 2] += z; o.n[k * 3] += nx; o.n[k * 3 + 1] += ny; o.n[k * 3 + 2] += nz; o.u[k * 2] += u; o.u[k * 2 + 1] += v; o.q[k]++; at[i] = k;
@@ -1267,10 +1270,13 @@ function create(X) {
       m.obj.position.y = u.lift.position.y;
       if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; } }
       for (const [j, b] of MODEL_JOINTS) if (B[b] && u[j]) B[b].quaternion.copy(u[j].quaternion);
-      if (u.tw && (u.tw.x || u.tw.y) && B.Spine && B.Chest) {   // a blow turns and bends through the spine: the hips give back a share, spine and chest take it (cft-strike.js)
-        _twq.setFromEuler(_twe.set(u.tw.x, u.tw.y, 0)); B.Hips.quaternion.multiply(_twi.copy(_twq).invert());
+      const S = u.sp, V = m.sp || (m.sp = { x: 0, y: 0, z: 0 }), sk = Math.min(1, dt * 16);   // cft-motion.js: the chest against the hips, eased so a change of pose never snaps the back
+      V.x += ((S ? S.x : 0) - V.x) * sk; V.y += ((S ? S.y : 0) - V.y) * sk; V.z += ((S ? S.z : 0) - V.z) * sk;
+      const tx = V.x + (u.tw ? u.tw.x : 0), ty = V.y + (u.tw ? u.tw.y : 0), tz = V.z;
+      if (Math.abs(tx) + Math.abs(ty) + Math.abs(tz) > 0.003 && B.Spine && B.Chest) {   // a blow turns and bends through the spine: the hips give back a share, spine and chest take it (cft-strike.js)
+        _twq.setFromEuler(_twe.set(tx, ty, tz)); B.Hips.quaternion.multiply(_twi.copy(_twq).invert());
         for (const l of ['LeftUpperLeg', 'RightUpperLeg']) if (B[l]) B[l].quaternion.premultiply(_twq);
-        _twe.set(u.tw.x / 2, u.tw.y / 2, 0); B.Spine.quaternion.setFromEuler(_twe); B.Chest.quaternion.copy(B.Spine.quaternion); m.twisted = true;
+        _twe.set(tx / 2, ty / 2, tz / 2); B.Spine.quaternion.setFromEuler(_twe); B.Chest.quaternion.copy(B.Spine.quaternion); m.twisted = true;
       } else if (m.twisted) { m.twisted = false; B.Spine.quaternion.identity(); B.Chest.quaternion.identity(); }
       if (u.fist || m.fisted) { const f = u.fist || 0; m.fisted = f > 0; for (const h of ['RightHand', 'LeftHand']) if (B[h]) B[h].scale.set(1 + f * 0.25, 1 - f * 0.42, 1 + f * 0.25); }   // no finger bones: the open hand draws up into a fist
       const bp = u.body.position;

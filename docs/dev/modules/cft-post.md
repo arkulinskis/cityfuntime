@@ -94,3 +94,6 @@ Manually: the harness page with `?nopost=1` disables it; in the console `W = win
 - [ ] The watchdog only ever lowers the level (no oscillation).
 - [ ] Screenshots with and without `nopost` look right; `--balance` passes.
 - [ ] `python tools/assets.py` run.
+
+## The last pass (2026-12-29)
+`FIN_FS` runs over the finished picture, before a test style: motion blur from the depth and last frame's camera (nearer than `P.fin.keep` stays sharp, so never on you) and a soft background behind a conversation. cft-world `draw()` fills `P.fin` {k, keep, dof, focus, dt}; `P.on.blur` / `P.on.focus` are the switches. When both are zero the pass does not run. A camera jump over 4 m in one frame gives no blur.

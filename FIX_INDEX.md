@@ -59,6 +59,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Bridges and tunnels: heights, walls, what is under and over | `cft-levels.js` | `L.solve` `L.floor`; drawn by cft-world `levelMeshes` | levels_test.js, bridge_shots.py |
 | Pavements, kerbs, junctions | `cft-streets.js` | pure geometry | --holes |
 | What passers-by do: habits, errands, meetings, street scenes | `cft-crowd.js` | `CFTCrowd` (`W.crowd`) | --crowdposes, --ground (pictures) |
+| How movement feels: steps, landings, stops, idling, head turns, each walker's gait | `cft-motion.js` | `CFTMotion` (`W.motion`) | --moves, --gfxset |
 | Map tiles | `cft-tiles.js` | vector tiles, heights | --holes |
 | Trees | `cft-trees.js` | models, wind | --shots |
 | Materials, facades | `cft-gfx.js` | shaders | --gfxset |
@@ -102,6 +103,9 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Interface size on big screens (1080p, 1440p, 4K) | "menus are tiny", "too big", "the pointer is off on 4K" | cft-kit `CFT.fit`, cft-ui `U.fit` `U.rect` `U.pt`, app.css `--ui` `--pg` | Settings > Interface size | --scale |
 | Graphics presets, Auto, speed | "slow on my laptop", "looks worse on its own" | cft-world `PERF_LEVELS` `GFX_PRESETS` `perfTick` `updatePools`, cft-ui `U.gfxPanel` | `PERF.fxq` | --gfxset |
 | One graphics effect, its switch | "the fire", "the mirror", "turn off the stickers" | cft-world / cft-ground `FX_LIST` `RELIEF` `decalTick` `addMark` `restTick`, cft-gfx `FLAME_FS`, cft-post `DECAL_FS` `SSR_FS`, cft-game `boot` | `dep` in `TEX`, `min` in `FX_LIST` | --gfxset |
+| Motion blur, soft background in conversations, gusts of wind | "too blurry", "background out of focus", "trees move too much" | cft-post `FIN_FS` `P.fin`, cft-world `draw()` (`POST.fin`), `GUST` / `TREEU.cftGale` | switches `blur` `focus` `gust` in the graphics panel | --gfxset |
+| Movement looks stiff or odd: landing, sideways stop, yawns, head turning | "slides to a stop", "keeps yawning", "head twists" | cft-motion `M.land` `M.move` `M.idle` `M.gaze`; mixed in by cft-figures `W.animate` | | --moves |
+| A short freeze while running or when a new person appears | "it hangs for a moment" | cft-world warm-up `drawAll` (shaders, portraits), `streetPlanSteps` (yields), `life.turn` (one person or car per frame), cft-gfx `updateEnv` | | --wild |
 | Ivy, cloud shadows, northern lights, shooting stars, rainbow | "too much ivy", "shadow patches too dark", "aurora every night" | cft-gfx `ivy()` (`who` = which houses) `cftCloud`, cft-world `showTick` `skyMat` (`show`), `fx4[1]` in `fxTick` = shadow strength; tests: `W.skyShow`, `W.meteor()`, `W.ivySpot()` | switches `ivy` `shade` `skyshow` `drift` in `FX_LIST` | --gfxset, --livingshots |
 | Ground layers flickering, grass over a path | "the path appears and disappears" | cft-world / cft-ground `groundify` (`sink`, `gEye`), `PRIO`, `dtri` (`bent`: smaller pieces on a curved hill), `strip` | `sink` per PRIO | --holes |
 | Sky, sun rays, haze, colour around you | "too hazy", "colour circle too small" | cft-world `skyMat` `fxTick` `cgPatch` `W.setClock`, cft-post | | --lookshots |
