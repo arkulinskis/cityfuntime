@@ -2681,6 +2681,9 @@ D.SNAG = {
 // people talking out loud (cft-voices.js): how far you hear them (m), how many at once, loudness, seconds after which a slow
 // clip is dropped, clips kept in memory
 D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };
+// The sounds of the city (cft-city.js): vol: how loud all of it; cars: engines heard at once; most: one-off sounds at once; duck / joke / menu:
+// what is left of it while somebody talks, the voice from above tells a joke, a menu is open; bells: hour -> strikes; reach: metres
+D.TUNE.city = { vol: 0.75, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };
 D.TUNE.roofs = {
   chance: 0.22, area: 80, minH: 3.5, maxH: 60,       // the share of big enough flat roofs with something on it; square metres; metres high
   far: 130, most: 14, move: 60, map: 160,            // metres you see it from, most at once, metres it moves within, metres it is on the map

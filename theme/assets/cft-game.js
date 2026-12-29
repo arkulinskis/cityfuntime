@@ -3154,6 +3154,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.finder) G.finder.tick(dt, paused);
     if (G.snag) G.snag.tick(dt, paused || rt.busy);
     if (G.voices) G.voices.tick();
+    if (G.city) G.city.tick(dt, paused);
     if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
     if (G.foes) G.foes.tick(dt);
@@ -3323,6 +3324,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
     if (window.CFTBuild && G.aim) G.build = window.CFTBuild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup });   // building things (cft-build.js, 2026-12-24)
     if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
+    if (window.CFTCity) G.city = window.CFTCity.attach(G);   // the sounds of the city (cft-city.js, 2026-12-28); last: it listens to what the others hook
     if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1
     // driving into things smashes them (borrowed cars and your own rides alike)
     W.onDriveHit = (e, speed, dir) => { if (G.fun) G.fun.smashProp(e, speed > 9 ? 99 : speed * 0.5, dir, true); };
@@ -3394,7 +3396,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }

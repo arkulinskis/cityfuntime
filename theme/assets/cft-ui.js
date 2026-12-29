@@ -2254,6 +2254,7 @@ function create(G, root) {
       '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="street" ' + (st.street !== false ? 'checked' : '') + '> People talk out loud</label>' +
+      '<label class="cft-check"><input type="checkbox" data-set="city" ' + (st.city !== false ? 'checked' : '') + '> City sounds (traffic, birds, rain, bells)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="jokes" ' + (st.jokes !== false ? 'checked' : '') + '> Jokes from above while you collect things</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="finder" ' + (st.finder ? 'checked' : '') + '> 👃 Nosy-O-Meter: beeps and a voice lead you to hidden stashes (X)</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="announcer" ' + (st.announcer !== false ? 'checked' : '') + '> Announcer (cheers out loud when you do something great)</label>' +
