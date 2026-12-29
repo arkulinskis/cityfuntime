@@ -865,13 +865,14 @@ function create(G, root) {
       const sp = c ? speakerOf(o.text || '', o.who) : { e: '', name: o.title || '', text: o.text || '' };
       const ov = overlay('<div class="cft-card cft-choose">' + (c || o.name ? '<div class="cft-choose-head">' + portrait(c ? c.e : o.e, c ? o.who : o.name) + '<b>' + esc(c ? c.n : o.name) + (o.extra ? ' <small>' + esc(o.extra) + '</small>' : '') + '</b></div>' : (o.title ? '<h3>' + esc(o.title) + '</h3>' : '')) +
         '<p>' + esc(c ? sp.text : o.text).replace(/\n/g, '<br>') + '</p><div class="cft-opts">' +
-        o.opts.map((x, k) => '<button type="button" class="cft-opt' + (x.off ? ' off' : '') + '" data-k="' + k + '"' + (x.off ? ' aria-disabled="true"' : '') + '><kbd>' + (k + 1) + '</kbd>' + esc(x.t) + '</button>').join('') + '</div></div>', 'cft-center', { dismiss: true, onclose: () => finish(null) });
+        o.opts.map((x, k) => '<button type="button" class="cft-opt' + (x.off ? ' off' : '') + '" data-k="' + k + '"' + (x.off ? ' aria-disabled="true"' : '') + '><kbd>' + (o.quick && !k ? 'E' : k + 1) + '</kbd>' + esc(x.t) + '</button>').join('') + '</div></div>', 'cft-center', { dismiss: true, onclose: () => finish(null) });
       let done = false;
       function finish(v) { if (done) return; done = true; document.removeEventListener('keydown', key, true); ov.close(); resolve(v); }
       ov.el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && !o.opts[+b.dataset.k].off) finish(o.opts[+b.dataset.k].v); });   // grey options (off) can't be picked
       function key(e) {
         if (stack[stack.length - 1] !== ov) return;
         if (/^Digit[1-9]$/.test(e.code)) { const x = o.opts[+e.code.slice(5) - 1]; if (x && !x.off) { e.preventDefault(); e.stopPropagation(); finish(x.v); } }
+        if (o.quick && (e.code === 'KeyE' || e.code === 'Enter' && !(e.target.closest && e.target.closest('[data-k]')))) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) finish(o.opts[0].v); }   // E, then E again: the first one
         if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); }
       }
       document.addEventListener('keydown', key, true);

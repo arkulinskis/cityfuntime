@@ -20,6 +20,11 @@ window.__cinemaOut = []; window.__cinemaDone = false;
     ok(C.near(g0.x, g0.z, 60) && !C.near(g0.x + 9000, g0.z, 60) && C.task()[0].e === '🎬', 'a tap on it finds the door, and it is in the list of the map');
     W.teleport(g0.x, g0.z); await until(() => { G.stepSim(0.5); return C.shown().length > 0; }, 15000); ok(C.shown().length > 0, 'the marquee hangs over the door');
     const pl = G.placesOf('cinema').sort((a, b) => Math.hypot(a.pin.x - g0.x, a.pin.z - g0.z) - Math.hypot(b.pin.x - g0.x, b.pin.z - g0.z))[0];
+    // ---------- two doors in one place (2026-12-29: "i click e because that is where the cinema is, but it doesn't let me watch it")
+    { const twin = Object.assign({}, pl, { id: 'twin', kind: 'cafe', name: 'Boly Kan', pin: Object.assign({}, pl.pin) }), all0 = G.allPlaces; W.places.unshift(twin); G.stepSim(0.3); const f = G.frontOf(pl); W.teleport(f.x, f.z); G.stepSim(0.3); G.rt.busy = false; U.closeAll();
+      const it = G.peek(), names = it && it.all ? it.all.map(x => x.t) : []; ok(names.some(t => /Boly Kan/.test(t)) && names.some(t => /See a movie/.test(t)), 'two places behind one front: E knows both: ' + (names.join(' | ') || (it && it.t)));
+      G.interact(); await sleep(100); const b = [...document.querySelectorAll('.cft-choose [data-k]')]; ok(b.length === names.length && /^E/.test(b[0].textContent), 'E asks which one'); const c = b.find(x => /See a movie/.test(x.textContent)); if (c) c.click(); await sleep(200); ok(!!q$('.cft-tickets'), 'and the cinema opens'); U.closeAll();
+      G.interact(); await sleep(100); key('KeyE'); await sleep(150); ok(!q$('.cft-choose'), 'E again takes the first one'); U.closeAll(); G.rt.busy = false; W.places.splice(W.places.indexOf(twin), 1); void all0; }
     // ---------- the ticket window
     s.partner = null; s.friends = {}; s.fun.crushes = []; ok(C.guests().length === 0, 'nobody to ask yet');
     s.friends = { max: 1, jay: 1 }; s.partner = 'sam'; const crush = { id: 'tst1', name: 'Robin', love: 30, seen: 0, look: {} }; s.fun.crushes = [crush];

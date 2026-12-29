@@ -2787,37 +2787,44 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const go = a && { t: (a.win ? '🏁 Race again for ' : '🏁 Try again · ') + a.text, fn: raceAgain };
     return go && !a.win ? go : findNear() || go;   // missed: first of all back to the line. Won: only when nothing else is here
   }
+  // Everything E could do here, the likeliest first (2026-12-29, the user: "if there is more than one things that has an E action at the same spot
+  // there should be a way to choose which one it is"): two shops behind one front, somebody at your door, a car by the cinema. The first one
+  // carries the list (`all`) and G.interact asks. Alone on purpose: what can't wait (a snag, a rooftop, a ringing phone, getting out of a car)
   function findNear() {
-    const p = P(), sit = G.life && G.life.interaction(p);
-    if (sit) return sit;
+    const L = findAll(), seen = {}, all = L.filter(x => x && !seen[x.t] && (seen[x.t] = 1)).slice(0, 7);
+    return all.length > 1 ? { t: all[0].t + '  · or ' + (all.length - 1) + ' more', fn: all[0].fn, all } : all[0] || null;
+  }
+  function findAll() {
+    const L = [], add = x => { if (x) L.push(x); }, p = P(), sit = G.life && G.life.interaction(p);
+    if (sit) return [sit];
     const sni = G.snag && G.snag.interaction(p);   // a thing that puts up a fight: E is part of it
-    if (sni) return sni;
+    if (sni) return [sni];
     const rfi = G.roofs && G.roofs.interaction(p);   // up on a roof next to something weird: before the shop far below (cft-roofs.js)
-    if (rfi) return rfi;
+    if (rfi) return [rfi];
     // mission steps with a target here
     for (const id of G.activeMissions()) {
       const step = curStep(id), ms = save.m[id];
       if (!step) continue;
       if ((step.do === 'race' || step.do === 'chase') && !(rt.race && rt.race.mission === id) && !(rt.chase && rt.chase.mission === id) && ms.tg && dist(xz(ms.tg), p) < 12)
-        return { t: step.do === 'race' ? '🏁 Start the race' + raceTimes(id) : '❗ Start the chase', fn: () => triggerStep(id) };
+        add({ t: step.do === 'race' ? '🏁 Start the race' + raceTimes(id) : '❗ Start the chase', fn: () => triggerStep(id) });
       if (['photo', 'pay', 'dance', 'quiz'].includes(step.do) && step.at !== 'giver' && ms.tg && dist(xz(ms.tg), p) < (step.do === 'photo' ? 16 : 10))
-        return { t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: step.act || '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) };
-      if (step.do === 'sleep' && dist(homeDoor(), p) < 7) return { t: '😴 Sleep', fn: () => triggerStep(id) };
+        add({ t: { photo: '📸 Take a photo', pay: '💳 ' + G.text(step.text, { place: ms.tg.name }), dance: step.act || '💃 Dance!', quiz: '❓ Start' }[step.do], fn: () => triggerStep(id) });
+      if (step.do === 'sleep' && dist(homeDoor(), p) < 7) add({ t: '😴 Sleep', fn: () => triggerStep(id) });
     }
     // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
-    if (W.ride().mode === 'drive') return { t: '🚪 Get out', fn: () => G.toggleRide() };
+    if (W.ride().mode === 'drive') return L.length ? L : [{ t: '🚪 Get out', fn: () => G.toggleRide() }];
     // people with missions
     let best = null, bd = 99;   // somebody with something to say is heard from further away, so they win over your own door
     for (const a of rt.actors.values()) { if (a.leaving) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
-    if (best) return { t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) };
+    if (best) add({ t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) });
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
-    if (don) return don;
-    const spi = G.surprise && G.surprise.interaction(p); if (spi) return spi;   // a ringing phone box, a hand in a manhole (cft-surprise.js)
+    if (don) return [don];
+    const spi = G.surprise && G.surprise.interaction(p); if (spi) return [spi];   // a ringing phone box, a hand in a manhole (cft-surprise.js)
     const sti = G.story && G.story.interaction(p);   // a beige sheet, a sunset lamp, a friend with a trumpet (cft-story.js)
-    if (sti) return sti;
+    add(sti);
     // street folk, sweethearts, a flash mob (cft-fun.js)
     const fi = G.fun && G.fun.interaction(p);
-    if (fi) return fi;
+    add(fi);
     // posters
     for (const id of Object.keys(save.turf)) {
       const t = save.turf[id];
@@ -2825,57 +2832,62 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       for (let k = 0; k < 4; k++) {
         const s = t.spots[k], q = xz({ lat: s[0], lon: s[1] });
         if (Math.hypot(q.x - p.x, q.z - p.z) > 3.5) continue;
-        if (t.own && t.rival === k) return { t: '🧽 Clean the rival tag', fn: () => tagSpot(id, k) };
-        if (!t.own && !t.tags[k]) return { t: '🎨 Tag the poster (' + (save.bag.spray || 0) + ' 🎨)', fn: () => tagSpot(id, k) };
+        if (t.own && t.rival === k) add({ t: '🧽 Clean the rival tag', fn: () => tagSpot(id, k) });
+        if (!t.own && !t.tags[k]) add({ t: '🎨 Tag the poster (' + (save.bag.spray || 0) + ' 🎨)', fn: () => tagSpot(id, k) });
       }
     }
     // your businesses
-    for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) return { t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }; }
+    for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) add({ t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }); }
     // home: at the door, never from the road
     const h = homeDoor();
-    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) return { t: '🏠 Home', fn: () => U.homePanel() };
+    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) add({ t: '🏠 Home', fn: () => U.homePanel() });
     // a parked car you're touching: borrow it (GTA-style; cft-hero.js)
     const onFootNow = W.ride().mode === 'foot';
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);
-    if (pcar) return { t: '🚗 Borrow this car', fn: () => G.hero.borrow(pcar) };
+    if (pcar) add({ t: '🚗 Borrow this car', fn: () => G.hero.borrow(pcar) });
     // shops
-    let pl = null, pd = D.TUNE.near.shop;   // at its front, never from the road (2026-12-25)
-    for (const q of G.allPlaces()) { const d = toFront(q, p); if (d < pd) { pd = d; pl = q; } }
+    const shops = []; let pd = D.TUNE.near.shop;   // at its front, never from the road (2026-12-25); more than one in the same place: all of them
+    for (const q of G.allPlaces()) { const d = toFront(q, p); if (d < D.TUNE.near.shop) { shops.push({ q, d }); if (d < pd) pd = d; } }
+    shops.sort((a, b) => a.d - b.d);
     if (G.wants('escapes') && onFootish()) {   // Prank War: a shop you can prank wins over a real one next door, and E goes straight to the prank
       let pr = null, rd = D.TUNE.near.shop;
       for (const q of W.places) { const d = q.virtual ? toFront(q, p) : 99; if (d < rd && prankable(q)) { rd = d; pr = q; } }
-      if (pr && !G.fun.chasers.length) return { t: '🤡 Prank ' + pr.name, fn: () => G.fun.prank(pr) };
+      if (pr && !G.fun.chasers.length) add({ t: '🤡 Prank ' + pr.name, fn: () => G.fun.prank(pr) });
     }
-    const ped0 = pl && facedPed(p, pd);   // somebody you look at, nearer than the shop: people first
-    if (ped0) return ped0;
-    if (pl) {
-      if (pl.kind === 'metro' && metroOpen(pl)) visitMetro(pl);
-      const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank
-      if (gate) return gate;
-      if (pl.kind === 'cinema' && G.cinema) return G.cinema.interaction(pl);
-      const og = G.hero && G.hero.placeGate(pl); // Tom Hearton's / groceries: occupied, or a free treat once liberated
-      if (og) return og;
-      const k = D.KINDS[pl.kind];
-      if (pl.kind === 'metro') return metroOpen(pl) ? { t: '🚇 Ride the metro', fn: () => U.metroPanel(pl) } : { t: '🚇 ' + (G.fun ? G.fun.stationName(pl) : pl.name || 'Metro') + ': a guardian blocks the stairs', fn: () => U.toast('Beat the guardian here and this station joins your metro network.') };
-      if (pl.kind === 'bank') return { t: '🏦 ' + (pl.name || 'Bank'), fn: () => U.bankPanel(pl) };
-      if (k && k.sells.length) return { t: k.e + ' ' + (pl.name || k.n), fn: () => { if (G.color) G.color.visit(pl); U.shopPanel(pl); } };   // walking in counts for the colour blocks
-    }
+    const ped0 = shops.length && facedPed(p, pd);   // somebody you look at, nearer than the shop: people first
+    if (ped0) add(ped0);
+    for (const { q: pl, d } of shops) { if (d < pd + D.TUNE.near.also) add(shopHere(pl)); }
     const pcar2 = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 2.4);
-    if (pcar2) return { t: '🚗 Borrow this car', fn: () => G.hero.borrow(pcar2) };
+    if (pcar2 && !L.length) add({ t: '🚗 Borrow this car', fn: () => G.hero.borrow(pcar2) });
     // followers you can talk to
-    for (const f of rt.followers) { if (D.CAST[f.who] && !D.CAST[f.who].animal && Math.hypot(f.obj.position.x - p.x, f.obj.position.z - p.z) < 2.6) { const fw = f.who; return { t: '💬 Talk to ' + D.CAST[fw].n, fn: () => talkTo({ who: fw, open: G.openMissions().filter(id => getM(id).giver === fw), active: G.activeMissions().filter(id => { const s = curStep(id); return s && s.who === fw && s.do === 'talk'; }) }) }; } }
+    if (!L.length) for (const f of rt.followers) { if (D.CAST[f.who] && !D.CAST[f.who].animal && Math.hypot(f.obj.position.x - p.x, f.obj.position.z - p.z) < 2.6) { const fw = f.who; add({ t: '💬 Talk to ' + D.CAST[fw].n, fn: () => talkTo({ who: fw, open: G.openMissions().filter(id => getM(id).giver === fw), active: G.activeMissions().filter(id => { const s = curStep(id); return s && s.who === fw && s.do === 'talk'; }) }) }); break; } }
     // a creature to photograph, a porta-potty to hide in, the six-seven crew (cft-chaos.js): after shops, people with
     // missions and cars, so a passing crab never steals E from a shop door
     const wi = G.wild && G.wild.interaction(p);  // a rooftop antenna to tune in (cft-wild.js)
-    if (wi) return wi;
+    add(wi);
     const ki = G.camp && G.camp.interaction(p);  // hydrants (water), secrets (cft-camp.js)
-    if (ki) return ki;
+    add(ki);
     const wk = G.wacky && G.wacky.interaction(p);  // the Don, the meatball (cft-wacky.js)
-    if (wk) return wk;
+    add(wk);
     const ci = G.chaos && G.chaos.interaction(p);
-    if (ci) return ci;
+    if (ci && (!L.length || !/^📸/.test(ci.t))) add(ci);   // a photo has its own button (P)
     // people on the street
-    return pedTalk(W.nearestPed(p.x, p.z, 2.6));
+    if (!L.length) add(pedTalk(W.nearestPed(p.x, p.z, 2.6)));
+    return L;
+  }
+  // E at this place's front
+  function shopHere(pl) {
+    if (pl.kind === 'metro' && metroOpen(pl)) visitMetro(pl);
+    const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank
+    if (gate) return gate;
+    if (pl.kind === 'cinema' && G.cinema) return G.cinema.interaction(pl);
+    const og = G.hero && G.hero.placeGate(pl); // Tom Hearton's / groceries: occupied, or a free treat once liberated
+    if (og) return og;
+    const k = D.KINDS[pl.kind];
+    if (pl.kind === 'metro') return metroOpen(pl) ? { t: '🚇 Ride the metro', fn: () => U.metroPanel(pl) } : { t: '🚇 ' + (G.fun ? G.fun.stationName(pl) : pl.name || 'Metro') + ': a guardian blocks the stairs', fn: () => U.toast('Beat the guardian here and this station joins your metro network.') };
+    if (pl.kind === 'bank') return { t: '🏦 ' + (pl.name || 'Bank'), fn: () => U.bankPanel(pl) };
+    if (k && k.sells.length) return { t: k.e + ' ' + (pl.name || k.n), fn: () => { if (G.color) G.color.visit(pl); U.shopPanel(pl); } };   // walking in counts for the colour blocks
+    return null;
   }
   function facedPed(p, shopD) {
     const ped = W.nearestPed(p.x, p.z, Math.min(shopD, D.TUNE.near.face)), o = ped && ped.obj.position; if (!o) return null;
@@ -2911,7 +2923,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   G.peek = () => findInteraction();
   G.attack = yaw => (G.fun && state === 'play' ? G.fun.attack(yaw) : false);   // yaw: face that way first (left click)
   G.chatPed = chatPed;
-  G.interact = function () { if (rt.busy || U.isOpen() || state !== 'play') return; const it = findInteraction(); rt.interact = it; if (it) it.fn(); };
+  G.interact = function () { if (rt.busy || U.isOpen() || state !== 'play') return; const it = findInteraction(); rt.interact = it; if (!it) return; if (!it.all) return it.fn();
+    U.choose({ title: 'What would you like to do?', text: '', quick: true, opts: it.all.map((x, i) => ({ t: x.t, v: i })) }).then(i => { if (i != null && !rt.busy && state === 'play') it.all[i].fn(); });   // E again = the first one
+  };
 
   // ------------------------------------------------------------------ the beam over the tracked goal
   function updateBeam() {
