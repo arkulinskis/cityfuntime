@@ -2163,10 +2163,11 @@ S('s-signal', 'Signal Boost', 'max', 'home', { m: ['c1-couch'] }, ['Max: See tha
   'Max: Climb up there (just keep walking into the wall: yes, really) and tune in. You’ll see the whole neighbourhood. Glide down on your jacket: hold Space while you fall.'],
   [{ do: 'count', key: 'views', n: 1, text: 'Climb to a rooftop antenna 📡 (walk into a wall to climb) and press E to tune in' }],
   ['Max: Five bars! And you didn’t even fall off. Much.'], { money: 100, xp: 240, stats: { fit: 1 }, rel: { max: 6 } });
-S('s-nosy', 'Nosy Parker', 'max', 'home', { m: ['c1-couch'] }, ['Max: Okay, so. Between the buildings there are these tiny gaps. Alleys you can barely fit in.',
-  'Max: People hide things there. Notes. Cash. Weird little treasures. Go be nosy. Find three.'],
-  [{ do: 'count', key: 'secrets', n: 3, text: 'Find 3 secrets hidden in the tight gaps between buildings (X: the Nosy-O-Meter 👃 beeps faster the closer you are)' }],
-  ['Max: You found a note about the pigeons? I KNEW IT.'], { money: 120, xp: 260, stats: { smarts: 1 }, rel: { max: 8 } });
+S('s-nosy', 'Follow That Dog', 'ollie', 'home', { m: ['c1-couch'] }, ['Ollie: Hi! This is Rex. Rex has the best nose in the city, and people keep hiding packages in the tiny gaps between the buildings.',
+  'Ollie: You can rent him! He smells one, he runs, you run after him. He will not tell you where he is going. He is a dog.',
+  'Ollie: One tip. If he stops to chase his own tail, do not help. He is so close this time.'],
+  [{ do: 'count', key: 'secrets', n: 3, text: 'Rent Rex 🐕 and chase him to 3 hidden packages (X; phone: tap 🐕 Rent Rex)' }],
+  ['Ollie: Three out of three! Rex wants to put you on his business card. He ate the business card.'], { money: 120, xp: 260, stats: { smarts: 1 }, rel: { max: 8 } });
 S('s-firefighter', 'Smoke Signals', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, ['Max: Something is burning. Again. This city, I swear.',
   'Max: You have that little extinguisher 🧯. Point at the fire and hold on. Put out three of them before they spread.'],
   [{ do: 'count', key: 'fires_out', n: 3, text: 'Put out 3 fires: look at one and hold Q (phone: hold 🕸️). Water and hydrants work too' }],
@@ -2652,10 +2653,38 @@ D.WRECK = {
 // building (cft-build.js, 2026-12-24)
 // Weird rooftops (cft-roofs.js, 2026-12-28): how often, on which roofs, how far away you see them, what they pay and how high they throw you
 // The jokes from above (cft-jokes.js): vol; after: seconds from picking a thing up to the first word; patience: how long it waits for a quiet moment
-// The Nosy-O-Meter (cft-finder.js): range = metres it smells; bands = freezing above the first, then cold, warm, hot, below the last boiling;
-// slow / fast = seconds between beeps far away / on top of it; gap, trend = seconds between words; keep = metres another stash must be nearer
-// before it changes its mind; offer = metres at which the button turns up by itself; beep, vol = how loud
-D.TUNE.finder = { range: 320, bands: [110, 60, 30, 12], slow: 1.7, fast: 0.12, gap: 2.2, trend: 6, keep: 15, offer: 45, beep: 0.2, vol: 0.9 };
+// Rex, the sniffer dog you rent (cft-finder.js). price: dollars a hunt; range: metres he smells, near: a package closer than this only if there is no other;
+// offer: metres to a hidden package at which the button turns up; sniff: seconds before he runs; speed (m/s) with you lead[0]..lead[1] metres behind,
+// fast: at most when you are on his heels, slow: when you fall back; wait: metres behind at which he stops and barks, patience: seconds until he trots on;
+// lose + loseSecs: gone; stop: metres between two silly breaks, rest: how long one lasts; bonus + bonusLvl x level: dollars if he never had to wait
+D.TUNE.dog = { price: 12, range: 250, near: 55, offer: 45, sniff: 2.2, speed: 12.5, fast: 18, slow: 7.5, lead: [9, 28], wait: 46, patience: 9, lose: 130, loseSecs: 12, stop: [35, 60], rest: 2.1, digSecs: 180, bonus: 15, bonusLvl: 2, hear: 90, frameMs: 1.2 };
+D.DOG = {   // what Rex says (in dog), and thinks
+  hello: ['WOOF! (Work? WORK!)'], sniff: ['*sniff sniff sniff*'], go: ['WOOF! (This way!)', 'WOOF WOOF! (Got it! Got it!)', 'ARF! (Keep up, two-legs!)', 'WOOF! (It smells like TREASURE!)'],
+  wait: ['WOOF! (Hello? Legs broken?)', 'WOOF! (Over HERE!)', 'Arf. (I have all day. I am a dog.)', 'WOOF! (You run like a sofa!)'],
+  near: ['(No petting. Working.)', '(Okay. ONE pat.)', '(Behind the ear. Yes. NO. WORK!)', '(You are very slow for that many legs.)'],
+  here: ['WOOF WOOF WOOF! (HERE! HERE! HERE!)'], dig: ['*dig dig dig*', 'WOOF! (It is IN there!)', '(I would open it. No thumbs.)', 'WOOF! (Come and look!)'],
+  good: ['(WHO is a good boy? It is ME!)', '(BEST. DAY. Again!)', '(I will tell the other dogs.)'], off: ['Arf. (Break? Break is good.)', '(But... the smell... okay.)'], nothing: '*sneeze* (Lost it. Somebody fried onions.)',
+  stops: [['tail', '(A TAIL! It is FOLLOWING me!)'], ['post', '*sniff* (Ah. Gary was here.)'], ['dig', '(A bone? No. A pipe.)'], ['post', '(One moment. Important post.)'], ['tail', '(It got away. Again.)'], ['post', '(SQUIRREL? ...No. A hat.)'], ['dig', '(Just checking.)']],
+};
+// You had already done what a mission asks for: whoever gave it says so before it counts as done (cft-game.js `finish`)
+D.ALREADY = {
+  max: ['Max: Wait. Seems you already did it! I had a whole speech ready. It had a joke in it.', 'Max: Hang on. You already did it! I am going to pretend that was my idea.'],
+  priya: ['Priya: One second, my notes say... it seems you already did it! I love a client who reads ahead.', 'Priya: Seems you already did it! I shall bill nobody for that sentence.'],
+  ollie: ['Ollie: Oh! Seems you already did it! Rex says you deserve a biscuit. It is a dog biscuit. Still.'],
+  kai: ['Kai: Dude. Seems you already did it! Were you in the future? Is it nice?'],
+  dmitri: ['Dmitri: Hm. Seems you already did it. I stand here, holding wrench, for nothing.', 'Dmitri: Already done! Very good. I go back to my soup.'],
+  sam: ['Sam: Hey, seems you already did it! You are making the rest of us look bad.', 'Sam: You already did it? And you let me explain the whole thing. That is kind. And a little mean.'],
+  luna: ['Luna: Pff. Seems you already did it! I was going to say it all mysterious, too.', 'Luna: You already did it. Nice. I will take the hood off, then.'],
+  tomas: ['Tomas: Wait, wait. Seems you already did it! I fried an onion for this moment.'],
+  rosa: ['Rosa: Dear, seems you already did it! Sit, eat, and let me be proud of you.'],
+  benny: ['Benny: Hold the phone! Seems you already did it! The gravy salutes you.'],
+  jay: ['Jay: No way. Seems you already did it! Speed run!'],
+  grandpa: ['Grandpa: Eh? Seems you already did it! In my day we waited to be asked. It took years.'],
+  kim: ['Coach Kim: Stop! Seems you already did it! Ten push-ups for being early. Joking. Five.'],
+  okafor: ['Prof. Okafor: Fascinating. Seems you already did it! The answer came before the question.'],
+  mayor: ['Mayor: Ah! Seems you already did it! I shall cut a ribbon anyway. I brought the scissors.'],
+  noor: ['Noor: Seems you already did it! And I missed the shot. Do it again, but slower?'],
+};
 D.TUNE.jokes = { vol: 0.95, after: 1.1, patience: 6 };
 // The six games round the things you collect (cft-snag.js). near: how close starts one (m); all: up to this many things in a list all
 // play, of a longer one about this many; give: this many misses and it is yours; pay + payLvl x level = dollars per star, xp per star.
@@ -2692,7 +2721,7 @@ D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };
 D.TUNE.city = { vol: 0.66, beds: 0.42, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };
 // clips (tools/city_sounds.py prints this): loops: seconds of one round, how loud; shots: takes, how loud
 D.CITY_CLIPS = { loops: { far: [28, 0.5], birds: [13, 0.55], rainfall: [26, 0.42], wind: [12, 0.5], cricket: [8, 0.3], car: [4, 0.6], engine: [2, 0.4], purr: [4, 0.5], sizzle: [18, 0.3], crowd: [15, 0.5], fountain: [20, 0.55], river: [26, 0.5], fire: [19, 0.7], works: [21, 0.45] },
-  shots: { thunder: [2, 0.9], siren: [1, 0.5], bikebell: [1, 0.35], shop: [1, 0.4], walk: [1, 0.16], wings: [2, 0.6], coo: [1, 0.35], bell: [1, 0.6], metro: [1, 0.8], boom: [1, 0.9], horn: [3, 0.5], bushorn: [2, 0.55], glass: [2, 0.7], metal: [2, 0.6], bin: [2, 0.55], wood: [3, 0.7], leaf: [2, 0.6], stone: [2, 0.7], soft: [2, 0.5], crash: [2, 0.85], piano: [2, 0.7], dishes: [2, 0.5] } };
+  shots: { thunder: [2, 0.9], siren: [1, 0.5], bikebell: [1, 0.35], shop: [1, 0.4], walk: [1, 0.16], wings: [2, 0.6], coo: [1, 0.35], dog: [3, 0.75], bell: [1, 0.6], metro: [1, 0.8], boom: [1, 0.9], horn: [3, 0.5], bushorn: [2, 0.55], glass: [2, 0.7], metal: [2, 0.6], bin: [2, 0.55], wood: [3, 0.7], leaf: [2, 0.6], stone: [2, 0.7], soft: [2, 0.5], crash: [2, 0.85], piano: [2, 0.7], dishes: [2, 0.5] } };
 D.TUNE.roofs = {
   chance: 0.22, area: 80, minH: 3.5, maxH: 60,       // the share of big enough flat roofs with something on it; square metres; metres high
   far: 130, most: 14, move: 60, map: 160,            // metres you see it from, most at once, metres it moves within, metres it is on the map

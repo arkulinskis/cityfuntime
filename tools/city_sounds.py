@@ -365,6 +365,10 @@ def s_bushorn():
     return hits("bushorn", 2, 0.9, lo=100)
 
 
+def s_dog():   # three single barks, each let ring out
+    return [src("dog", a, b, lo=120, hi=9000) for a, b in ((0.02, 0.42), (1.47, 1.85), (3.33, 3.75))]
+
+
 def s_coo():
     x = src("coo", 0, None, lo=250, hi=3000)
     n = int(0.15 * SR)
@@ -399,7 +403,7 @@ def hits(name, n, secs, lo=60, hi=None, by=1.0, gap=0.35):
 
 # name: how loud in the game
 LOOPS = {"far": .5, "birds": .55, "rainfall": .42, "wind": .5, "cricket": .3, "car": .6, "engine": .4, "purr": .5, "sizzle": .3, "crowd": .5, "fountain": .55, "river": .5, "fire": .7, "works": .45}
-SHOTS = {"thunder": .9, "siren": .5, "bikebell": .35, "shop": .4, "walk": .16, "wings": .6, "coo": .35, "bell": .6, "metro": .8, "boom": .9, "horn": .5, "bushorn": .55, "glass": .7, "metal": .6, "bin": .55, "wood": .7, "leaf": .6,
+SHOTS = {"thunder": .9, "siren": .5, "bikebell": .35, "shop": .4, "walk": .16, "wings": .6, "coo": .35, "dog": .75, "bell": .6, "metro": .8, "boom": .9, "horn": .5, "bushorn": .55, "glass": .7, "metal": .6, "bin": .55, "wood": .7, "leaf": .6,
          "stone": .7, "soft": .5, "crash": .85, "piano": .7, "dishes": .5}
 
 

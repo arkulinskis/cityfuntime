@@ -827,6 +827,7 @@ function mount(root, opts) {
       default: break;
     }
     if (ms.tg && step.do !== 'escort') ms.tg.r = step.do === 'go' || step.do === 'deliver' ? 8 : 10;
+    ms.had = met(step, ms) ? 1 : 0;   // done before it was asked
     dirty();
     updateBeam();
     // steps that happen right where you are
@@ -889,6 +890,32 @@ function mount(root, opts) {
     if (rt.escorts[id]) { delete rt.escorts[id]; refreshFollowers(); }
     if (rt.race && rt.race.mission === id) stopRace();
     if (rt.chase && rt.chase.mission === id) stopChase();
+  }
+  // Is what this step asks for the case right now? (steps about what you have, are or did)
+  function met(step, ms) {
+    switch (step.do) {
+      case 'buy': return owned(step.item) || has(step.item) || counter('buy_' + step.item) > ms.b || !!D.ITEMS[step.item].pet && save.pets.some(q => q.kind === D.ITEMS[step.item].pet);
+      case 'have': return save.money >= step.money;
+      case 'level': return G.level() >= step.n;
+      case 'own': return ownCount(step) >= (step.n || 1);
+      case 'stat': return stat(step.stat) >= (ms.b || step.n);
+      case 'count': return counter(step.key) - (ms.b || 0) >= step.n;
+      default: return false;
+    }
+  }
+  // Such a step is done. It was so before anybody asked (ms.had)? Then the giver says so first (2026-12-29, the user: "the person should
+  // say 'seems you already did it!' and then the mission completes. right now it jumps to mission complete too fast")
+  const telling = new Set();
+  async function finish(id) {
+    const ms = save.m[id], m = getM(id), at = ms.st, l = ms.had && MISSION[id] && D.ALREADY[m.giver];
+    if (telling.has(id)) return;
+    if (l) {
+      if (rt.busy || U.talking() || (G.cine && G.cine.playing)) return;   // the scene that gave you the mission ends first
+      telling.add(id);
+      try { await sayLines({ who: m.giver, raw: [l[Math.floor(hash(id.length * 31 + at + id.charCodeAt(id.length - 1)) * l.length)]], ctx: {}, kind: 'say', m, actor: G.actorOf(m.giver, 14) }); } finally { telling.delete(id); }
+      if (!alive || save.m[id] !== ms || ms.s !== 'active' || ms.st !== at) return;
+    }
+    return completeStep(id);
   }
   async function completeStep(id, quiet) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
@@ -1060,17 +1087,14 @@ function mount(root, opts) {
           if (ms.items) { if (ms.items.every(q => q[2]) && (!step.trail || W.player.grounded)) completeStep(id); }   // the trail's last coin is up in the air: enjoy the flight first
           else if (ms.p >= step.n) completeStep(id);
           break;
-        case 'buy': if (slow && (owned(step.item) || has(step.item) || counter('buy_' + step.item) > ms.b || (D.ITEMS[step.item].pet && save.pets.some(q => q.kind === D.ITEMS[step.item].pet)))) completeStep(id); break;
-        case 'have': if (slow && save.money >= step.money) completeStep(id); break;
-        case 'stat': if (slow && stat(step.stat) >= (ms.b || step.n)) completeStep(id); break;
-        case 'level': if (slow && G.level() >= step.n) completeStep(id); break;
-        case 'own': if (slow && ownCount(step) >= (step.n || 1)) completeStep(id); break;
+        case 'buy': case 'have': case 'level': case 'own': if (slow && met(step, ms)) finish(id); break;
+        case 'stat': if (slow && met(step, ms)) finish(id); break;
         case 'walk': if (slow && W.player.footMoved - ms.b >= step.m) completeStep(id); break;
         case 'chat': if (slow && counter('chats') - ms.b >= step.n) completeStep(id); break;
         case 'rush': if (slow && counter('rush') - ms.b >= step.n) completeStep(id); break;
         case 'tag': if (slow && counter('tags') - ms.b >= step.n) completeStep(id); break;
         case 'defend': if (slow && counter('defends') - ms.b >= 1) completeStep(id); break;
-        case 'count': if (slow && counter(step.key) - (ms.b || 0) >= step.n) completeStep(id); break;
+        case 'count': if (slow && met(step, ms)) finish(id); break;
         case 'escort': {
           const e = rt.escorts[id];
           if (!e) { if (slow) startEscort(id, step); break; }
@@ -2707,15 +2731,24 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
 
   // ------------------------------------------------------------------ photos
   async function takePhoto(caption) {
+    await G.aimCamera();
     G.sfx.snap();
     U.flash();
-    W.pose = 'wave';
     const url = await W.snapshot(320, 200);
-    setTimeout(() => { W.pose = null; }, 900);
     if (url && opts.onPhoto) opts.onPhoto(url, { caption, day: save.day, street: W.streetAt(P().x, P().z) });
     return url;   // the Dex keeps its own copy (cft-chaos.js snap)
   }
   G.takePhoto = takePhoto;
+  // You really take the picture (2026-12-29, the user: "make the character perform the animated action of taking a picture"): turn to what
+  // the camera sees, both hands lift it to the eye; the promise is the moment to press the button, a moment later it goes down again
+  let camOff = 0;
+  G.aimCamera = async function () {
+    if (W.ride().mode !== 'foot' || !W.player.grounded || W.cine) return;
+    if (W.pose !== 'photo') { W.pose = 'photo'; W.holdUp('camera'); }
+    W.player.face = W.player.heading = W.cam.yaw; clearTimeout(camOff);
+    camOff = setTimeout(() => { if (W.pose === 'photo') W.pose = null; W.holdUp(null); }, 1250);
+    await new Promise(r => setTimeout(r, 520));
+  };
   // P / the 📸 hotbar button (2026-12-18, the user: "taking a picture should be the button P, its own control icon"):
   // a creature close by -> the Dex snap (pays like E does); anything else -> a free photo for the Album
   let photoT = 0;
@@ -2890,7 +2923,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   // (map). No way (yet), up on a roof, in the air, or the goal in plain sight: straight at it, as before.
   G.way = (() => {
     const T = D.TUNE.way, Y = { line: null, len: 0, to: null, rest: null, car: false, i: 0, k: 1, at: null, off: 0, straight: true, left: 0, real: 0, pts: null, aim: null, ms: 0, onNew: null, asked: -99, found: 0 };
-    let job = null, jobTo = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, lastG = null, foeT = -99, foes = false, check = false, blocked = false, fresh1 = false, show = null;
+    let job = null, jobTo = null, others = [], guest = null, tickT = 0, version = -1, failed = null, highT = 0, seen = 0, lastG = null, foeT = -99, foes = false, check = false, blocked = false, fresh1 = false, show = null;
     const now = () => performance.now() / 1000, D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), news = () => { if (Y.onNew) Y.onNew(); };
     const drop = () => { const had = Y.line; Y.line = Y.to = Y.rest = Y.at = Y.pts = null; check = false; if (had) news(); };
     const lineOf = (pts, from, car) => CFTStreets.wayLine(pts, { from, foot: !car, clear: (x, z) => W.clearAt(x, z, 0.4) }), lenOf = L => { let n = 0; for (let i = 1; i < L.length; i++) n += D2(L[i - 1], L[i]); return n; };
@@ -2994,10 +3027,17 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         const a = performance.now(); let r = null; do r = job.next(); while (!r.done && performance.now() - a < T.frameMs);
         const ms = performance.now() - a; jobTo.t += ms; jobTo.n++; jobTo.slow = Math.max(jobTo.slow, ms);
         if (r.done) done(r.value);
+      } else if (guest || others.length) {   // somebody else's way (Rex): only while yours is not being worked out, the net does one search at a time
+        guest = guest || others.shift(); const a = performance.now(), net = W.wayNet && W.wayNet();
+        if (!guest.job) guest.job = net && net.version ? net.find(guest.a, guest.b, { car: false, R: 60, wall: W.houseBetween }) : [][Symbol.iterator]();
+        let r; do r = guest.job.next(); while (!r.done && performance.now() - a < T.frameMs);
+        if (r.done) { const q = guest; guest = null; q.cb(r.value || null); }
       } else if (W.wayStep) W.wayStep(T.frameMs);
       Y.ms = performance.now() - t0; if (Y.onMs) Y.onMs(Y.ms);
       if (g) g.d = Y.aim ? Y.left : D2(g, P());
     };
+    // the way on foot from a to b for somebody else: cb({pts, len}) or cb(null), some frames later
+    Y.ask = (a, b, cb) => { others.push({ a, b, cb, job: null }); };
     // the line for the maps: from you to the goal, a race's checkpoints one after the other
     Y.map = function () {
       const g = rt.goal, p = P(); if (!g) return null;
@@ -3066,6 +3106,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function currentGoal() {
     if (rt.race) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1), e: '🏁' } : null; }
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
+    const dog = G.finder && G.finder.goal(); if (dog) return dog;   // Rex runs, you follow (cft-finder.js)
     const nav = navGoal();
     if (nav) return nav;
     const id = save.track;
@@ -3320,7 +3361,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
     if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
     if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
-    if (window.CFTFinder) G.finder = window.CFTFinder.attach(G);   // hot and cold for the hidden stashes (cft-finder.js, 2026-12-28)
+    if (window.CFTFinder) G.finder = window.CFTFinder.attach(G);   // Rex, the sniffer dog you rent (cft-finder.js, 2026-12-29)
     if (window.CFTJokes) G.jokes = window.CFTJokes.attach(G);   // a voice from above between two things to collect (cft-jokes.js, 2026-12-28)
     if (window.CFTSnag && G.fun) G.snag = window.CFTSnag.attach(G, { bump, collect });   // six small games round the things you collect (cft-snag.js, 2026-12-28)
     if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)

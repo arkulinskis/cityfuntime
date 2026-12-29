@@ -65,7 +65,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | People talking out loud | `cft-voices.js`, clip list `cft-npcvo.js` (made by tools/voice_npcs.py) | `CFTVoices` (`G.voices`: who, clip, stats) | quick |
 | The sounds of the city: traffic, birds, rain, bells, what you smash | `cft-city.js`, clips by tools/city_sounds.py | `CFTCity` (`G.city`: play, want, log) | city |
 | Small games round the things you collect | `cft-snag.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
-| Hot-and-cold finder for hidden stashes (Nosy-O-Meter, X) | `cft-finder.js`, voice tools/voice_finder.py | `CFTFinder` (`G.finder`: toggle, sense, found) | snag |
+| Rex, the sniffer dog you rent (X): runs to a hidden package | `cft-finder.js` | `CFTFinder` (`G.finder`: toggle, goal, hunting, found) | --snag |
 | Jokes from above while collecting | `cft-jokes.js`, clip list `cft-jokevo.js` (made by tools/voice_jokes.py from tools/jokes.txt) | `CFTJokes` (`G.jokes`: fetched, stop, now) | snag |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
@@ -247,7 +247,10 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Volume sliders | "music too loud", "a slider doesn't do anything", "voices too quiet" | cft-volume.js (music, sfx, speech; this device only); overall levels: `D.TUNE.city.vol`, `D.TUNE.voices.vol`, music 0.4 in cft-game `music`; sliders: cft-ui `VIEWS.settings` | city |
 | City sounds | "too loud", "the birds never stop", "this makes no noise", "wrong sound when I smash it" | cft-city `scan` (what lasts: `hold`), `now` (what happens by itself), `MADE` (what each thing is made of), the hooks at the end; clips: tools/city_sounds.py, sources in docs/dev/city-sounds.md | `D.TUNE.city` (vol, cars, bells, reach), `D.CITY_CLIPS` (second number = how loud each is) | --city |
 | Collecting: the six games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses), `D.SNAG` (words, which game suits which thing), cft-snag `KINDS`; suite `--snag` |
-| Nosy-O-Meter | "beeps too loud", "talks too much", "can't tell the side" | cft-finder `beep` `say` `pick` `draw`; `D.TUNE.finder` |
+| Rex | "dog too fast / slow", "he waits too long", "ran through a house", "costs too much" | cft-finder `step` (come, sniff, run, play, wait, dig, joy, home) `flood` `plan`; cft-game `G.way.ask`; `D.TUNE.dog`, words `D.DOG` |
+| Mission done before it was asked | "jumps to mission complete" | cft-game `met` `finish` (`ms.had`), lines `D.ALREADY`, voices tools/vo_lines.mjs |
+| Taking a picture | "no camera in the hand" | cft-game `G.aimCamera` `takePhoto`, cft-world `W.holdUp`, pose `photo` in cft-crowd |
+| Height of the tree crowns | "canopy too low" | cft-world `CLEAR` `liftTree` |
 | Whoopee / toot sounds | "louder", "other sound" | cft-chaos `fartSound` `FARTS`; tools/farts.py |
 | Jokes from above | "not funny", "too often", "too loud" | tools/jokes.txt (then voice_jokes.py + upload), `D.TUNE.jokes`, voice: `WAYS` `hall` `rumble` in tools/voice_jokes.py |
 | Square boxes for icons | "a box instead of an icon" | tools/emoji_font.py --check, cft-kit `emojiFont`; font family `cft-emoji` first in every emoji font list |

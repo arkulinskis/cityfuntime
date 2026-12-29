@@ -908,7 +908,7 @@ function attach(G, api) {
     if (!c || c.snapped) return;
     const d = c.d, dex = st().dex, first = !dex[d.id];
     dex[d.id] = (dex[d.id] || 0) + 1;
-    U.flash(); G.sfx.snap();
+    if (!first || !G.takePhoto) { W.cam.yaw = Math.atan2(-(c.x - P().x), -(c.z - P().z)); G.aimCamera().then(() => { U.flash(); G.sfx.snap(); }); }   // the first one is a real photo, below
     api.bumpTo('dex', Object.keys(dex).length);
     const rar = d.rar || 'critter';
     if (first) {

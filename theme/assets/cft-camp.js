@@ -1589,14 +1589,14 @@ function attach(G, api) {
       const d = Math.hypot(o.sp.x - p.x, o.sp.z - p.z);
       o.obj.visible = d < T.secretSee;
       if (d < 18 && Math.random() < 0.3) W.burst(o.sp.x, gy(o.sp.x, o.sp.z) + 0.9, o.sp.z, '✨', 2, { spread: 0.8, up: 1.4, size: 0.35, life: 0.8, grav: 1 });
-      if (d < 22 && !hintSaid && G.storyOn() && G.hero) { hintSaid = true; G.hero.ticker('Psst... something glints in a gap near here. X: the Nosy-O-Meter beeps the way.', 'Your nosy side', '👃'); }
+      if (d < 22 && !hintSaid && G.storyOn() && G.hero) { hintSaid = true; G.hero.ticker('Psst... something glints in a gap near here. X rents a dog who can smell it.', 'Your nosy side', '👃'); }
     }
   }
   function openSecret(o) {
     const c = st(), s = save(), L = lvl();
     c.secrets[o.sp.id] = s.day;
     if (G.story) G.story.onSecret();
-    if (G.finder) G.finder.found();
+    if (G.finder) G.finder.found(o.sp);
     if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the streets back
     W.scene.remove(o.obj); K.stash.delete(o.sp.id);
     api.bump('secrets');
@@ -1643,7 +1643,7 @@ function attach(G, api) {
     const p = P();
     for (const f of K.fires) if (Math.abs(f.x - p.x) < 260 && Math.abs(f.z - p.z) < 260) list.push({ x: f.x, z: f.z, color: '#ff6a1a', r: 4, emoji: '🔥', ring: '#1f1a3d' });
     for (const m of K.megas) if (!m.dead) list.push({ x: m.x, z: m.z, color: '#ff2d6b', r: 10, emoji: m.def.e, ring: '#ffffff', edge: true });
-    for (const o of K.stash.values()) if (Math.hypot(o.sp.x - p.x, o.sp.z - p.z) < 30) list.push({ x: o.sp.x, z: o.sp.z, color: '#b79cff', r: 3.5, emoji: '✨', ring: '#1f1a3d' });
+    if (!(G.finder && G.finder.hunting())) for (const o of K.stash.values()) if (Math.hypot(o.sp.x - p.x, o.sp.z - p.z) < 30) list.push({ x: o.sp.x, z: o.sp.z, color: '#b79cff', r: 3.5, emoji: '✨', ring: '#1f1a3d' });
   };
   K.summary = function () {
     const c = st();

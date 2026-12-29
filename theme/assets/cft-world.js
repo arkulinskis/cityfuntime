@@ -494,6 +494,16 @@ function create(opts) {
   // Level of detail (high quality): beyond LOD_R metres from you a sub-tile swaps its trees and parked cars for light stand-ins
   // (TREE_LO, PROP.carLo / vanLo) and hides its bushes (updateLod). The full models only where you can see them.
   const TREE_LO = LOW ? null : GROWN.LO;
+  // Room to walk under the leaves (2026-12-29, the user: "some of the trees are too close to the ground with their canopy"): a crown that
+  // starts lower than CLEAR metres goes up and the trunk grows with it. The same tree (kind, set) moves by the same amount in every level.
+  const CLEAR = [3.3, 3.2, 1.7, 3.2, 3.0], crownLow = new Map();   // maple, linden, spruce, birch, crab apple
+  function liftTree(k, set, trunk, crown) {
+    const id = set + k, C = crown.attributes.position; let low = crownLow.get(id);
+    if (low == null) { const y = []; for (let i = 0; i < C.count; i++) y.push(C.getY(i)); y.sort((a, b) => a - b); crownLow.set(id, low = Math.max(0.4, y[Math.floor(y.length * 0.03)])); }
+    const up = CLEAR[k] - low; if (!(up > 0)) return;
+    for (const g of [trunk, crown]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) p.setY(i, y < low ? y * CLEAR[k] / low : y + up); } p.needsUpdate = true; g.computeBoundingSphere(); }
+  }
+  for (const L of new Set([TREE_HI, TREE, TREE_LO])) if (L) L.forEach((t, k) => liftTree(k, 'grown', t.trunk, t.crown));
   // The leaf cards' texture and the few shader lines every tree material shares: the cut-out (kept full in small mip levels, or
   // far crowns would thin out), brightness x tint, brown twigs, light on both sides of a card, a little wind; near = fold away
   // the instances the pool draws in detail (TREEU.uNear: x, z, radius). Nothing shows until the photo has loaded.
@@ -5227,12 +5237,13 @@ float cftWhole() {
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
     new THREE.GLTFLoader().load('_/theme/trees.glb?v=1', gl => {
       if (destroyed) return;
-      const lv = { hi: TREE_HI, mid: TREE, lo: TREE_LO };
+      const lv = { hi: TREE_HI, mid: TREE, lo: TREE_LO }, pairs = {};
       gl.scene.traverse(o => {
         if (!o.isMesh) return;
         const m = /^([tc])(\d)_(hi|mid|lo)$/.exec(o.name), b = /^b(\d)$/.exec(o.name);
-        if (m) swapGeo(lv[m[3]][+m[2]][m[1] === 't' ? 'trunk' : 'crown'], unpackGeo(o)); else if (b) swapGeo(BUSH[+b[1]], unpackGeo(o));
+        if (m) (pairs[m[3] + m[2]] = pairs[m[3] + m[2]] || {})[m[1]] = unpackGeo(o); else if (b) swapGeo(BUSH[+b[1]], unpackGeo(o));
       });
+      for (const n of ['hi', 'mid', 'lo']) for (let k = 0; k < 5; k++) { const q = pairs[n + k], T = lv[n][k]; if (!q) continue; if (q.t && q.c) liftTree(k, 'model', q.t, q.c); if (q.t) swapGeo(T.trunk, q.t); if (q.c) swapGeo(T.crown, q.c); }
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Tree models did not load; the simple trees stay.', e && e.message));
   }
@@ -6046,6 +6057,13 @@ float cftWhole() {
     body.userData.handR.add(weaponMesh);
   }
   W.setWeapon = function (kind) { weaponKind = kind || null; holdWeapon(); };
+  // something in your hand for a moment instead of the weapon (a camera: cft-game.js aimCamera); null puts it away
+  let heldUp = null;
+  W.holdUp = function (kind) {
+    if (heldUp) { if (heldUp.parent) heldUp.parent.remove(heldUp); if (body && body.userData.held === heldUp) body.userData.held = null; heldUp = null; if (weaponMesh) weaponMesh.visible = true; if (body && body.userData.shield) body.userData.shield.visible = true; }
+    if (!kind || !body || !CROWD || !body.userData.handR) return;
+    heldUp = CROWD.make(kind); body.userData.handR.add(heldUp); body.userData.held = heldUp; body.userData.ct = 0; if (weaponMesh) weaponMesh.visible = false; if (body.userData.shield) body.userData.shield.visible = false;
+  };
   // A swing shows its reach (2026-11-19, the user: "different weapons to bonk with... I want to see them have different
   // ranges"): a bright crescent as far out as the weapon reaches, as wide as its arc (degrees).
   const arcGeos = new Map(), arcs = [];

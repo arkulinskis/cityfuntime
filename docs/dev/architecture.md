@@ -113,7 +113,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 34 | cft-roofs.js | `CFTRoofs` | ten weird rooftops: placed by building id, E actions, platforms (since 2026-12-28) | its header |
 | 35 | cft-jokevo.js | `CFT_JOKEVO` | the jokes' clips (generated, never hand-edit) | its header |
 | 36 | cft-jokes.js | `CFTJokes` | jokes from above between two errands | its header |
-| 37 | cft-finder.js | `CFTFinder` | the Nosy-O-Meter: hot and cold for hidden stashes, beeps + voice (since 2026-12-28) | its header |
+| 37 | cft-finder.js | `CFTFinder` | Rex, the sniffer dog you rent: chase him to a hidden package (since 2026-12-29) | its header |
 | 38 | cft-snag.js | `CFTSnag` | six short games played round mission pickups (since 2026-12-28) | its header |
 | 39 | cft-npcvo.js | `CFT_NPCVO` | which speech bubbles have a clip (generated, never hand-edit) | its header |
 | 40 | cft-voices.js | `CFTVoices` | speech bubbles out loud, a pitch and a quirk per person | its header |
