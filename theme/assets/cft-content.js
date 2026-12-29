@@ -202,10 +202,11 @@ D.ITEMS = {
 };
 
 // How rides move (W.setRide). walk = cruise speed, run = with Shift (m/s).
+// The bicycle is 30% faster than running (D.WALK.run x 1.3; 2026-12-28, the user), and shoes count on it too (speedMul, cft-game.js) so it stays that way.
 D.VEHICLES = {
   skateboard: { mode: 'ride', walk: 9.5, run: 14.5, jump: 7.5, radius: 0.4, color: 0xff5c8a },
   kickscooter: { mode: 'ride', walk: 10.5, run: 15, jump: 0, radius: 0.4, color: 0x3aa6b9 },
-  bicycle: { mode: 'ride', kind: 'bike', walk: 12.5, run: 18, jump: 0, radius: 0.5, color: 0x2f9e6e },
+  bicycle: { mode: 'ride', kind: 'bike', walk: 12.5, run: 20.2, jump: 0, radius: 0.5, color: 0x2f9e6e },
   moped: { mode: 'drive', walk: 17, run: 23.5, radius: 0.6, turn: 2.6, accel: 9, color: 0x7fd1c7 },
   car: { mode: 'drive', walk: 21, run: 30, radius: 0.8, turn: 2.0, accel: 11, color: 0xf2b134 },
   suv: { mode: 'drive', walk: 21, run: 29, radius: 0.9, turn: 1.8, accel: 10, color: 0x2b6cb0 },

@@ -109,6 +109,9 @@ window.__cftOut = []; window.__cftDone = false;
     goLL(s.m['c2-meatball'].tg);
     G.triggerStep('c2-meatball');
     ok(!!G.rt.chase, 'chase started');
+    { const E = s.equip, was = E.ride, sh = E.shoes, id = Object.keys(D.ITEMS).filter(i => D.ITEMS[i].type === 'gear' && D.ITEMS[i].speed).sort((a, b) => D.ITEMS[b].speed - D.ITEMS[a].speed)[0], r = [];
+      for (const shoe of [null, id]) { E.shoes = shoe; E.ride = null; const foot = D.WALK.run * G.speedMul(); E.ride = 'bicycle'; r.push(D.VEHICLES.bicycle.run * G.speedMul() / foot); }
+      E.ride = was; E.shoes = sh; ok(r.every(q => q >= 1.29 && q < 1.4), 'the bicycle is 30% faster than running, with fast shoes too (' + r.map(q => q.toFixed(2)).join(', ') + ')'); }
     let fled = 0;
     if (G.rt.chase) { const o = G.rt.chase.obj.position, a = { x: o.x, z: o.z }; for (let i = 0; i < 30 && G.rt.chase; i++) { sim(1); fled = Math.max(fled, Math.hypot(o.x - a.x, o.z - a.z)); } }
     ok(fled > 2, 'Meatball runs along the streets (' + fled.toFixed(1) + ' m)');

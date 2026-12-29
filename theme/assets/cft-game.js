@@ -259,8 +259,8 @@ function mount(root, opts) {
   function speedMul() {
     const ride = save.equip.ride, SP = D.TUNE.speed;
     let more = Math.min(0.4, stat('fit') * 0.01) + setBonus('speed') + (G.rpg ? G.rpg.bonus('speed') : 0);
-    if (!ride) for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.speed) more += it.speed; }  // shoes, a fitness band
-    else if (isFriend('kai')) more += 0.05;
+    if (!ride || ride === 'bicycle') for (const sl of Object.keys(save.equip)) { const it = sl !== 'ride' && D.ITEMS[save.equip[sl]]; if (it && it.type === 'gear' && it.speed) more += it.speed; }  // shoes, a fitness band
+    if (ride && isFriend('kai')) more += 0.05;
     let m = 1 + D.calc.speedMore(more);
     if (G.fun) m *= G.fun.speedMul();
     if (G.hero) m *= G.hero.speedMul();  // main character mode
