@@ -61,6 +61,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Small games round the things you collect | `cft-snag.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
+| The Runaway Book: storybook people, their missions, looks and the last battle | `cft-tale.js` | `CFTTale` (`G.tale`: make, crew, MOVE, preview, look); words, looks and numbers in cft-tale-data.js, clips in cft-talevo.js | tale |
 | Grass beds under pavement trees | `cft-world.js` | `PITS`, `treePits` | --gfxset |
 | Faces: expressions, which line gets which look | `cft-faces.js` | `MOODS`, `RULES`, `WAY`; `W.mood`, `W.moodRest`; yours in between: `moodTick` in cft-game.js | --cine |
 | Dirt paths and tracks | `cft-world.js` | `groundify`, the `L == 7` branch; `ROAD_STYLE.dirt` | --gfxset |
@@ -229,6 +230,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Roof surfaces, weird rooftops | "roof too plain", "too many gnomes", "cushion too high", "golf ball stuck" | cft-gfx `flatRoof` `roofPaint`, cft-world `FLAT_MIX` `roofs.rf`; cft-roofs `THINGS` `plan` `spot` `found` `settle` | `D.TUNE.roofs`, `D.ROOFS` | --wild, --gfxset |
 | Voices of passers-by, drivers, animals, figments | "too loud", "too weird", "everybody talks at once", "this line is silent" | cft-voices `QUIRKS` `who` `chain` `place`, cft-world `W.say` -> `W.onSay`; clips: tools/npc_lines.mjs (lines), tools/voice_npcs.py (`STYLES`, voices), upload r2_deploy `--only=vo/cftnpc1/` | `D.TUNE.voices` | quick |
 | Collecting: the six games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses), `D.SNAG` (words, which game suits which thing), cft-snag `KINDS`; suite `--snag` |
+| Storybook people (The Runaway Book) | "this one looks wrong", "the war is too hard", "the look is too strong", "a line is silent" | cft-tale `FIG` (the figures), `MOVE` (their moves in the battle), `S.ACTS.giants` `.hut` `.war`; cft-tale-data `D.TALE` (`LOOK_K` strength, `LOOKS`, `TUNE`, `WAVES`, `BARK`, `LATER` dates); voices: tools/voice_tales.py, then r2_deploy `--only=vo/cfttale1/`; suite `--tale` |
 | Parked cars you bump into | "can't fit between them", "stuck on a car" | cft-world `CAR_BOX` `carAt`, the walker's push after "parked cars: walk around them" |
 | Fire extinguisher in the hands | "hold it differently", "more foam" | cft-strike `S.sprayPose`, cft-world `makeExt` `sprayHold` `W.foamJet`, cft-camp `sprayTick` | - | --camp |
 | Which apps are on the phone | "I can't find the ... app" | cft-ui `APP_WHEN` `OWN_APP` `goalApp` `appShown` `appTick` | `D.TUNE.words.appGap` | --hero |

@@ -224,7 +224,7 @@ D.MISSIONS.push({ id: T.WAR, ch: T.CH, title: 'The Last Page', giver: 'alice', a
     'I\'ve told the others. You helped every single one of us, you know, and nobody even asked you to turn the page. We\'ll be in the park. All of us. Bring something heavy.',
   ],
   steps: [
-    fight(1, 12, 'Hold the park with your friends: the first wave 🖋️ ({n} left)', [
+    fight(1, 14, 'Hold the park with your friends: the first wave 🖋️ ({n} left)', [
       'Alice: Is that everybody? Hands up if you\'re fictional.',
       'Sherlock Holmes: Our thief of full stops is not a thief at all. It is a page. The last one, left blank when the rain came.',
       'Baba Yaga: A blank page, alone, in the dark, with ink. What does it draw? Monsters. Everybody draws monsters first.',
@@ -234,7 +234,7 @@ D.MISSIONS.push({ id: T.WAR, ch: T.CH, title: 'The Last Page', giver: 'alice', a
       'Pinocchio: I\'m not scared. *boing* That was the wind.',
       'Tin Woodman: Be gentle where you can. They are only ink that nobody has been kind to yet.',
     ]),
-    fight(2, 14, 'Here come the long sentences: the second wave 🖋️ ({n} left)', [
+    fight(2, 16, 'Here come the long sentences: the second wave 🖋️ ({n} left)', [
       'Mr. Toad: Did you see me? Did anybody SEE me? Never mind, I shall describe it!',
       'Sherlock Holmes: Observe. They falter wherever two of us stand together. It has never met a crowd that liked each other.',
       'Winnie-the-Pooh: One of them stopped to look at my honey. So I gave it some. It went a sort of purple and sat down.',
@@ -286,7 +286,7 @@ T.WAVES = [
 ];
 T.INK = [0.16, 0.2, 0.5, 0.86];
 // numbers: a friend's blow takes this much of an ordinary creature's health / of the Great Blot's; seconds between their moves
-T.TUNE = { hit: 0.36, bossHit: 0.022, every: [2.6, 4.4], reach: 26, blotHp: 2.6, blotSize: 1.35, hutSpeed: 7.2, hutTired: 2.6, giantHits: 3, giantFast: 1.7, giantSlow: 2.6 };
+T.TUNE = { hit: 0.1, bossHit: 0.022, every: [4.2, 7], reach: 26, blotHp: 2.6, blotSize: 1.35, hutSpeed: 7.2, hutTired: 2.6, giantHits: 3, giantFast: 1.7, giantSlow: 2.6 };
 
 // ------------------------------------------------------------------------------------------ the looks (GLSL body of look(u), helpers: cft-looks.js HEAD)
 // who -> [emoji, name, body]. At half strength over whatever style you chose yourself.

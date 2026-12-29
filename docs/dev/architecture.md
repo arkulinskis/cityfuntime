@@ -112,6 +112,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 15 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
 | 16 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
 | 16b | cft-story-data.js, cft-story.js | `CFTStory` | the three villains: takeovers, the snail, scenes with decisions (since 2026-12-25) | [cft-story](modules/cft-story.md) |
+| 16b2 | cft-tale-data.js, cft-tale.js, cft-talevo.js | `CFTTale` | The Runaway Book: eight public domain characters, their missions and looks, the battle of the last page (since 2026-12-28) | rights: [storybook-rights](storybook-rights.md) |
 | 16c | cft-life.js | `CFTLife` | the five needs: chapters, how loud the figments get, the ending (since 2026-12-26) | [cft-life](modules/cft-life.md) |
 | 17 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
 | 17b | cft-wreck.js | `CFTWreck` | how buildings go down, cracks, chains (since 2026-12-24) | [cft-wreck](modules/cft-wreck.md) |

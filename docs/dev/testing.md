@@ -171,6 +171,7 @@ after.png.
 | `--hero` | `herotest.js` (`__heroDone` / `__heroOut`) | walking speed, wind-up, dodge, open, praise for what you did, smashing, borrowed cars, outposts, hype + swagger, mission blips, shields, mystery missions |
 | `--goals` | `goaltest.js` (`__goalDone` / `__goalOut`) | every mission step with a place has a goal, books and mission things come back, timed jobs, the followed goal stays; `CFT_START="45.0536,-72.8358"` = a small village. Not in the full run |
 | `--boro` | `borotest.js` (`__boroDone` / `__boroOut`) | borough names from the zoom-11 tile, looks, HUD chip, banners, discovery |
+| `--tale` | `taletest.js` (`__taleDone` / `__taleOut`) | The Runaway Book: every storybook mission, the looks, the voice clips, the three waves, save and load |
 | `--chaos` | `chaostest.js` (`__chaosDone` / `__chaosOut`) | decor, mayhem meter, ranged weapons + figments, jetpack/glide, fart button, the Dex, toys, chaos events, hit-stop, Chaos app |
 | `--camp` | `camptest.js` (`__campDone` / `__campOut`) | HUD + map size, crazy list + mission cap, the immortal opening, ammo, powers, fire, storms, MEGA figments, secrets, bouncy world |
 | `--life` | `lifetest.js` (`__lifeDone` / `__lifeOut`) | the five needs: stages, what is out when, cards and quiet talks, calling somebody, the last night, the healed city |

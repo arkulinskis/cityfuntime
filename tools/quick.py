@@ -20,7 +20,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 SUITES = ("aim balance boro build camp chaos cine color combat foes fun game gfxset goals hero holes house life magnet moves rpg scale snag "
-          "story strike stunt wacky wild wreck").split()
+          "story strike stunt tale wacky wild wreck").split()
 SMOKE = r"""(async () => { const G = window.__cft, W = G.W, U = G.ui, A = G.aim, bad = [], sleep = ms => new Promise(r => setTimeout(r, ms));
   const step = async (n, f) => { try { if (f() === false) bad.push(n); await sleep(120); } catch (e) { bad.push(n + ': ' + e.message); } };
   U.closeAll(); G.rt.busy = false;

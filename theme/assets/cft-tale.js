@@ -276,7 +276,7 @@ function attach(G, api) {
   function step(c, q, v, dt) { const d = dist(c, q) || 1, e = { x: c.x + (q.x - c.x) / d * v * dt, z: c.z + (q.z - c.z) / d * v * dt }; W.collide(e, 0.4); c.x = e.x; c.z = e.z; c.obj.rotation.y = Math.atan2(c.x - q.x, c.z - q.z); }
   function stand(list) {   // a half circle in front of you
     const f = W.player.face || 0, p = P(), n = list.length;
-    list.forEach((who, i) => { for (const r of [4.6 + (i % 2) * 1.3, 3.4, 6.6, 8]) { const a = f + (i - (n - 1) / 2) * 0.34, x = p.x - Math.sin(a) * r, z = p.z - Math.cos(a) * r; if (W.clearAt(x, z, 0.35) || r === 8) { const q = W.clearAt(x, z, 0.35) ? { x, z } : W.nearestWalk(x, z, 20) || { x: p.x + 2, z: p.z }; face(join(who, q.x, q.z), p); break; } } });
+    list.forEach((who, i) => { for (const r of [4.4 + (i % 2) * 1.2, 3.4, 6.4, 7.4]) { const a = f + (i - (n - 1) / 2) * 0.34, x = p.x - Math.sin(a) * r, z = p.z - Math.cos(a) * r; if (W.clearAt(x, z, 0.35) || r === 7.4) { const q = W.clearAt(x, z, 0.35) ? { x, z } : W.nearestWalk(x, z, 20) || { x: p.x + 2, z: p.z }; face(join(who, q.x, q.z), p); break; } } });
   }
 
   // ------------------------------------------------------------------ the war
@@ -297,7 +297,7 @@ function attach(G, api) {
     pinocchio: [5, 1.2, c => { c.obj.userData.noseT = 7.2; }, (c, k, dt, m) => { if (k < 0.45 && !m.dead) face(c, m); const L = c.obj.userData.noseL * c.obj.scale.y, a = c.obj.rotation.y, fx = -Math.sin(a), fz = -Math.cos(a); for (const q of foesNear(c.x, c.z, L + 1)) { const dx = q.x - c.x, dz = q.z - c.z, al = dx * fx + dz * fz; if (al > 0 && al < L + q.r && Math.abs(dx * fz - dz * fx) < q.r + 0.4 && !c.hits.has(q)) { c.hits.add(q); strike(q, 1, 'BOING!', { stun: 0.6 }, { x: fx, z: fz }); } } if (k > 0.6) c.obj.userData.noseT = 0.27; }, c => { c.obj.userData.noseT = 0.27; }],
     quixote: [12, 1.6, (c, m) => { c.dir = flat(c, m); c.obj.userData.level = 1; }, (c, k, dt) => { const e = { x: c.x + c.dir.x * 11 * dt, z: c.z + c.dir.z * 11 * dt }; W.collide(e, 0.5); c.x = e.x; c.z = e.z; c.y = Math.abs(Math.sin(k * 14)) * 0.3; c.v = 8; c.obj.rotation.y = Math.atan2(-c.dir.x, -c.dir.z); for (const m of foesNear(c.x + c.dir.x, c.z + c.dir.z, 1.9)) if (!c.hits.has(m)) { c.hits.add(m); strike(m, 1.5, 'FOR DULCINEA!', { stun: 1, knock: m.blot ? 0 : 6 }, c.dir); } }, c => { c.obj.userData.level = 0; c.v = 0; }],
     tin: [2.2, 1.3, null, (c, k, dt) => { c.obj.rotation.y += dt * 13; c.obj.userData.over = p => { p.aR[0] = 1.5; p.aR[1] = 0.6; p.aL[0] = 0.6; p.aL[1] = 1.2; }; for (const m of foesNear(c.x, c.z, 2.9)) if (!c.hits.has(m)) { c.hits.add(m); strike(m, 1.2, 'PARDON ME!', { stun: 0.7 }, flat(c, m)); } }, c => { c.obj.userData.over = null; }],
-    yaga: [9, 1.5, c => { c.obj.userData.mortar.visible = true; }, (c, k, dt, m) => { c.y = Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 1.5 * (k > 0.8 ? (1 - k) * 5 : 1); c.obj.userData.over = p => { p.aR[0] = 2.2 + Math.sin(k * 20) * 0.4; }; if (k > 0.5 && !c.did) { c.did = 1; const y = m.obj.position.y + 1; W.burst(m.x, y, m.z, m.blot ? '✨' : '🐸', m.blot ? 6 : 2, { spread: 1.6, up: 4 }); W.pop(m.x, y + 1.4, m.z, m.blot ? 'HEX!' : 'RIBBIT!', '#7ad04a', 1); strike(m, m.blot ? 1.4 : 4, 'HEX!', { stun: 2, knock: 0 }, flat(c, m)); } }, c => { c.obj.userData.mortar.visible = false; c.obj.userData.over = null; }],
+    yaga: [9, 1.5, c => { c.obj.userData.mortar.visible = true; }, (c, k, dt, m) => { c.y = Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 1.5 * (k > 0.8 ? (1 - k) * 5 : 1); c.obj.userData.over = p => { p.aR[0] = 2.2 + Math.sin(k * 20) * 0.4; }; if (k > 0.5 && !c.did) { c.did = 1; const y = m.obj.position.y + 1; W.burst(m.x, y, m.z, m.blot ? '✨' : '🐸', m.blot ? 6 : 2, { spread: 1.6, up: 4 }); W.pop(m.x, y + 1.4, m.z, m.blot ? 'HEX!' : 'RIBBIT!', '#7ad04a', 1); strike(m, m.blot ? 1.4 : 7, 'HEX!', { stun: 2, knock: 0 }, flat(c, m)); } }, c => { c.obj.userData.mortar.visible = false; c.obj.userData.over = null; }],
   };
   function endMove(c) { if (!c.mv) return; const m = MOVE[c.who]; if (m[4]) m[4](c); c.mv = null; c.y = 0; c.cd = rnd(TU.every[0], TU.every[1]); }
   function fightTick(c, dt, centre) {
@@ -350,7 +350,8 @@ function attach(G, api) {
       r.fight = 1;
       if (w.boss ? r.won : ms.k >= st.n) {
         for (const m of r.list) if (!m.dead) F.removeMonster(m, true); r.list = []; crew.forEach(endMove);
-        if (w.boss) { const q = r.boss || c, s = W.clearAt(q.x, q.z, 0.4) ? q : W.nearestWalk(q.x, q.z, 20) || q; join('blank', s.x, s.z); U.toast('📄 ' + B.HURRAH); }
+        if (w.boss) {   // a breath, then everybody round the little page that was inside it, right in front of you
+          r.over = (r.over || 0) + dt; if (r.over < 2.2) return; stand(B.cast()); const f = W.player.face || 0; let s = { x: p.x - Math.sin(f) * 2.3, z: p.z - Math.cos(f) * 2.3 }; if (!W.clearAt(s.x, s.z, 0.35)) s = W.nearestWalk(s.x, s.z, 12) || s; const q = join('blank', s.x, s.z); face(q, p); U.toast('📄 ' + B.HURRAH); }
         return true;
       }
     },
@@ -428,15 +429,16 @@ function attach(G, api) {
       r.t += dt; const d = dist(r, p); let v = 0;
       if (d > 120) { const q = W.randomWalkSpot(p.x, p.z, 20, 40); if (q) { r.x = q.x; r.z = q.z; r.to = null; } }
       r.hop = Math.max(0, r.hop - dt * 1.5);
-      if (d < 3.3 && r.hop <= 0 && G.playerOnFoot()) {
-        ms.k++; G.dirty(); r.hop = 1; W.burst(r.x, r.obj.position.y + 2, r.z, '🪶', 9, { spread: 3, up: 4 }); G.sfx.coin && G.sfx.coin(); W.pop(r.x, r.obj.position.y + 4, r.z, ms.k >= st.n ? 'CAUGHT!' : 'BA-GAWK!', '#ffc21f', 1.2);
+      r.safe = (r.safe || 0) - dt;
+      if (d < 3.3 && !r.sit && r.safe <= 0 && G.playerOnFoot()) {
+        ms.k++; G.dirty(); r.hop = 1; r.safe = 1.8; W.burst(r.x, r.obj.position.y + 2, r.z, '🪶', 9, { spread: 3, up: 4 }); G.sfx.coin && G.sfx.coin(); W.pop(r.x, r.obj.position.y + 4, r.z, ms.k >= st.n ? 'CAUGHT!' : 'BA-GAWK!', '#ffc21f', 1.2);
         if (ms.k >= st.n) { r.sit = 0.01; } else { U.toast(ms.k === 1 ? '🛖 Nearly! It hopped clean over you. It gets tired: wait for it to sit.' : '🛖 It has started to enjoy this.'); r.rest = 0; r.run = TU.hutTired + 2; r.to = null; }
       }
       if (r.sit) { r.sit += dt; r.obj.b.position.y = ease(1.45, 0.55, r.sit * 1.6); r.obj.legs.forEach(l => { l.rotation.x = ease(0, 1.25, r.sit * 1.6); l.position.y = ease(1.35, 0.55, r.sit * 1.6); }); if (r.sit > 1.8) return true; }
       else if (r.rest > 0) { r.rest -= dt; r.obj.b.rotation.z = Math.sin(r.t * 5) * 0.03; if (d < 11 && r.rest < TU.hutTired * 0.35) r.rest = 0; if (r.rest <= 0) { r.run = rnd(3.4, 4.8); r.to = null; } }
       else {
         r.run -= dt; if (!r.to || dist(r, r.to) < 1.5 || r.stuck > 0.6) { r.stuck = 0; const n = flat(p, r); let best = null, bs = -9; for (let i = 0; i < 9; i++) { const q = W.randomWalkSpot(r.x, r.z, 8, 26); if (!q) continue; const s = ((q.x - r.x) * n.x + (q.z - r.z) * n.z) / (dist(q, r) || 1) - W.houseBetween(r.x, r.z, q.x, q.z) * 2; if (s > bs) { bs = s; best = q; } } r.to = best || r.to; }
-        if (r.to) { v = TU.hutSpeed; const l = dist(r, r.to) || 1, e = { x: r.x + (r.to.x - r.x) / l * v * dt, z: r.z + (r.to.z - r.z) / l * v * dt }; W.collide(e, 0.9); const mv = Math.hypot(e.x - r.x, e.z - r.z); r.stuck = mv < v * dt * 0.3 ? (r.stuck || 0) + dt : 0; let a = Math.atan2(r.x - r.to.x, r.z - r.to.z) - r.obj.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); r.obj.rotation.y += a * Math.min(1, dt * 7); r.x = e.x; r.z = e.z; }
+        if (r.to) { v = TU.hutSpeed * (r.safe > 0 ? 1.6 : 1); const l = dist(r, r.to) || 1, e = { x: r.x + (r.to.x - r.x) / l * v * dt, z: r.z + (r.to.z - r.z) / l * v * dt }; W.collide(e, 0.9); const mv = Math.hypot(e.x - r.x, e.z - r.z); r.stuck = mv < v * dt * 0.3 ? (r.stuck || 0) + dt : 0; let a = Math.atan2(r.x - r.to.x, r.z - r.to.z) - r.obj.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); r.obj.rotation.y += a * Math.min(1, dt * 7); r.x = e.x; r.z = e.z; }
         if (r.run <= 0) { r.rest = TU.hutTired; W.pop(r.x, r.obj.position.y + 4, r.z, 'huff... huff...', '#ffffff', 0.9); }
       }
       r.ph += v * dt * 1.5; if (!r.sit) { r.obj.legs[0].rotation.x = Math.sin(r.ph) * 0.75 * Math.min(1, v); r.obj.legs[1].rotation.x = -Math.sin(r.ph) * 0.75 * Math.min(1, v); r.obj.b.rotation.x = v ? Math.sin(r.ph * 2) * 0.06 : 0; r.obj.b.position.y = 1.45 + Math.abs(Math.cos(r.ph)) * 0.16 * Math.min(1, v); }
