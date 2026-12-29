@@ -1934,6 +1934,7 @@ D.CHAOS = {
     { id: 'sushi', n: 'Sushino Samurino', e: '🍣', rar: 'common', line: 'A sushi roll with a headband and an unshakeable sense of honour.', say: ['Hai!', 'Wasabi strike!', 'Rolling!'] },
     { id: 'capy', n: 'Capybara Supremo', e: '👑', rar: 'legendary', line: 'The golden capybara. Unbothered. Moisturised. In its lane.', say: ['...', '*vibes*', '*chews grass with authority*'] },
   ],
+  DEX_H: { possum: 0.8, bananito: 2, frigo: 3, toastito: 2.35, croissanto: 1.05 },   // how tall the sculpted ones stand (m, before CHAR_K); others: as tall as their simple shape
   // ordinary neighbours who happen to be animals: they wander about, some follow you; they're in the Dex too
   CRITTERS: [
     { id: 'squirrel', n: 'Squirrel', e: '🐿️', speed: 5.5, flee: 6, say: ['*chitter*', 'NUT?', 'Not now, I\'m busy!'] },
