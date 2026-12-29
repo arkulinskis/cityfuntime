@@ -1837,6 +1837,11 @@ float cftWhole() {
     nodes.get(ckey(i, j))[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = y;
     return true;
   }
+  function raiseNode(i, j, y) {   // and up to y: the bank under the end of a bridge
+    if (!(node(i, j) < y - 0.02) || !known(i * GS, j * GS)) return false;
+    nodes.get(ckey(i, j))[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = y;
+    return true;
+  }
   const known = (x, z) => terr.off || (terr.h0 != null && elevAt(x, z) === elevAt(x, z));
   function groundAt(x, z) {
     if (terr.h0 == null) return 0;
@@ -1868,7 +1873,7 @@ float cftWhole() {
   // ---- levels (2026-12-28): bridges and tunnels, everything that is not on the height field. The heights come from cft-levels.js
   // (LV); here: which roads go in (levelTile), when it is worked out (levelStep), and the surface under somebody's feet.
   let LV = null;
-  const newLevels = () => { LV = window.CFTLevels.create({ ground: groundAt, known, cap: capNode, GS, blocked: (x, z) => heightAt(x, z) > 0 || heightAt(x + 1, z) > 0 || heightAt(x - 1, z) > 0 }); W.levels = LV; };
+  const newLevels = () => { LV = window.CFTLevels.create({ ground: groundAt, known, cap: capNode, raise: raiseNode, GS, blocked: (x, z) => heightAt(x, z) > 0 || heightAt(x + 1, z) > 0 || heightAt(x - 1, z) > 0 }); W.levels = LV; };
   function levelTile(t) {   // a map tile has arrived: its roads go into the net of levels (the lifted ones keep their heights in lv)
     const { ox, oz, s: k } = t, M = origin.M, list = [];
     for (const s of t.subs) {
@@ -1917,7 +1922,9 @@ float cftWhole() {
     const f = LV.floor(x, z, y, g);
     if (!f) return g;
     const h = f.y + liftOf(f.r);
-    if (f.e < 2.5) { const t = f.e / 2.5; return h - Math.max(-0.5, Math.min(0.5, h - g)) * (1 - t * t * (3 - 2 * t)); }   // no doorstep where a deck or a ramp meets the street
+    // no doorstep where a deck or a ramp meets the street: eased to the street where the deck ENDS. Not to the ground under your feet:
+    // that falls away beside a bridge, and you dipped 40 cm just before the end (2026-12-29)
+    if (f.e < 2.5) { const t = f.e / 2.5, d = standAt(f.ex, f.ez) - f.ey - liftOf(f.r); return h + (Math.abs(d) > 1 ? 0 : Math.max(-0.5, Math.min(0.5, d))) * (1 - t * t * (3 - 2 * t)); }
     return h;
   }
   const buried = (x, z, y) => { if (y == null || !LV || !LV.any()) return false; const f = LV.floor(x, z, y + 0.6, groundAt(x, z)); return !!(f && f.roof); };   // under a tunnel's roof
@@ -2162,9 +2169,9 @@ float cftWhole() {
   // Feet on the road (2026-11-21, the user: "check why feet sometimes go through the ground"): roads are drawn ROAD_STYLE.y +
   // 0.03 above the terrain (car roads 11 cm), but people stood on the bare terrain, so on every road their shoes sank in
   // (measured: 42% of steps more than 3 cm, worst 34 cm in the middle of wide roads, which were only shaped at their edges).
-  // lchunks (a 0.5 m grid) keeps the drawn lift in centimetres, pavements use the same fine grid; road quads are split so
+  // lchunks (a 0.25 m grid) keeps the drawn lift in centimetres, pavements use the same fine grid; road quads are split so
   // the surface follows the hill across.
-  const LCELL = 0.5;   // the road-surface grid (lchunks) is finer than CELL so feet don't float or sink at road edges
+  const LCELL = 0.25;   // the road-surface grid (lchunks) is finer than CELL so feet don't float or sink at road edges
   const roadLift = (x, z) => { const i = Math.floor(x / LCELL), j = Math.floor(z / LCELL), a = lchunks.get(ckey(i, j)); return a ? a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] / 100 : 0; };
   W.roadLift = (x, z) => roadLift(x, z);
   const roadLiftCm = rd => Math.max(1, Math.round((roadStyle(rd.t).y + 0.03 + (rd.br ? 0.006 : 0)) * 100));
@@ -2505,6 +2512,7 @@ float cftWhole() {
             const x = x1 + ux * d - uz * (hw - 0.95) * sd, z = z1 + uz * d + ux * (hw - 0.95) * sd;
             const yaw = Math.atan2(-ux * sd, -uz * sd), tint = CAR_TINT[Math.floor(rnd() * CAR_TINT.length)];
             const van = rnd() < 0.18, q2 = rnd(), sp = van ? null : q2 < 0.45 ? 0 : q2 < 0.78 ? 1 : 2;  // hatchback, saloon, SUV
+            if (Math.abs(groundAt(x + ux * 2, z + uz * 2) - groundAt(x - ux * 2, z - uz * 2)) > 1.3 || Math.abs(groundAt(x - uz, z + ux) - groundAt(x + uz, z - ux)) > 0.7) continue;   // nobody parks on the side of a trench (beside a tunnel mouth)
             const pc = { x, z, yaw, ux, uz, van, tint, sp };
             const list = van ? P.van : P['car' + sp];
             pc.prop = indexProp(s, van ? 'van' : 'car', list.length / 4, x, z, van ? { car: pc, tint } : { car: pc, tint, sp });
@@ -2681,13 +2689,14 @@ float cftWhole() {
   // The box is the drawn car (CAR_SPEC x CAR_K). 2026-12-28, the user: "i can't fit between parked cars where i should": the cars
   // were drawn 20% smaller since 2026-12-02 and the boxes were not, 0.4 to 0.5 m too long at each end.
   const CAR_BOX = ['hatch', 'sedan', 'suv', 'van'].map(k => ({ hl: CAR_SPEC[k].L * CAR_K / 2, hw: CAR_SPEC[k].Wd * CAR_K / 2 })), carBox2 = c => CAR_BOX[c.van ? 3 : c.sp || 0];
-  function carAt(x, z, R) {
+  // y (your feet): a car on the street under your bridge, or over your tunnel, is not in your way (2026-12-29: one stopped you dead on the Van Horne viaduct)
+  function carAt(x, z, R, y) {
     const list = carBuckets.get(bkey(x, z));
     if (!list) return null;
     for (const c of list) {
       if (c.gone) continue;  // borrowed (or a loose car that drove off)
       const dx = x - c.x, dz = z - c.z, along = dx * c.ux + dz * c.uz, across = -dx * c.uz + dz * c.ux, b = carBox2(c);
-      if (Math.abs(along) < b.hl + R && Math.abs(across) < b.hw + R) return c;
+      if (Math.abs(along) < b.hl + R && Math.abs(across) < b.hw + R && !(y != null && Math.abs(y - groundAt(c.x, c.z)) > 2.6)) return c;
     }
     return null;
   }
@@ -6558,7 +6567,7 @@ float cftWhole() {
         const e = W.propNear(player.pos.x + hx2 * ride.radius, player.pos.z + hz2 * ride.radius, ride.radius + 0.5, { cars: Math.abs(player.speed) > 9 });
         if (e) { W.onDriveHit(e, Math.abs(player.speed), { x: hx2, z: hz2 }); player.speed *= e.car ? 0.8 : e.k === 'tree' || e.k === 'lamp' ? 0.86 : 0.97; player.nitro = Math.min(1, (player.nitro || 0) + (e.car ? 0.12 : 0.05)); }   // smashing is fun, not a full stop (it was 0.45 / 0.7 / 0.88)
       }
-      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5) : null;
+      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5, player.pos.y) : null;
       if (pc && pc.prop && smashed.get(pc.prop.key) === 'wreck') player.speed *= Math.exp(-0.5 * dt);   // over a wreck you already flattened: bump, bump
       else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
         const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (carBox2(pc).hw + 0.03 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
@@ -6788,7 +6797,7 @@ float cftWhole() {
       }
       // parked cars: walk around them, or land on the roof and bounce
       const giant = W.bigK > 2 || onPlat;   // house-sized, or riding on top of something: cars don't push you about
-      const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3);
+      const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3, player.pos.y);
       if (pc) {
         if (player.vy < -1 && player.pos.y - gy < 1.7 && player.pos.y - gy > 0.8) {
           player.vy = 12.5; player.jumps = 1; player.grounded = false; hopOff(pc.x, pc.z);

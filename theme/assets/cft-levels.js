@@ -18,7 +18,7 @@
 const CLEAR = 4.7, CLEAR_PATH = 3.4, SLAB = 0.7;            // deck top over the road below (metres), over a footpath, deck thickness
 const HEAD = 4.4, COVER = 5, COVER_MIN = 3.7, ROOF = 0.45;  // tunnel: free height, floor under the ground, the least that still gets a roof, roof thickness
 const GRADE = 0.17, STEP = 3, B = 25, HUMP = 0.7;
-const key = (i, j) => i * 1e6 + j;
+const key = (i, j) => i * 1e6 + j, TURN = Math.PI / 6;
 
 function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers the terrain grid node there, GS }
   const segs = new Map(), nodes = new Map(), lifts = [], walls = new Map(), L = { lifts, solves: 0, ms: 0, burned: 0, dirty: false };
@@ -63,7 +63,7 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
         const t = ((q.x1 - g.x1) * bz - (q.z1 - g.z1) * bx) / d, u = ((q.x1 - g.x1) * az - (q.z1 - g.z1) * ax) / d;
         if (t < 0 || t > 1 || u < 0 || u > 1) continue;
         const sg = g.s + t * Math.hypot(ax, az), sq = q.s + u * Math.hypot(bx, bz);
-        for (const [a, sa, b, sb] of [[g.r, sg, q.r, sq], [q.r, sq, g.r, sg]]) if (a.lift && (a.tu ? rank(b) > rank(a) : rank(b) < rank(a)) && !(b.tu && !a.tu)) { a.x.push({ s: sa, o: b, so: sb, sin }); fresh.add(a); }
+        for (const [a, sa, b, sb] of [[g.r, sg, q.r, sq], [q.r, sq, g.r, sg]]) if (a.lift && (a.tu ? rank(b) > rank(a) : rank(b) < rank(a))) { a.x.push({ s: sa, o: b, so: sb, sin }); fresh.add(a); }
       }
       const m = g.r.w / 2 + 4; put(segs, x0 - m, z0 - m, x1 + m, z1 + m, g);   // found from anywhere on the road, not just near its middle line
     }
@@ -112,7 +112,32 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
   function anchor(n) {   // where the structure stands on the ground
     if (n.fix) return;
     const g = o.ground(n.x, n.z); n.y = g; n.fix = true;
-    if (!n.on.some(e => e[0].tu)) return;
+    if (!n.on.some(e => e[0].tu)) {
+      // a bridge's pavement that ends over a tunnel's open ramp: the ground there is the bottom of the trench, it starts at the street beside it
+      let top = -Infinity; for (const { r: q } of cell(segs, n.x, n.z) || []) if (q.tu && where(q, n.x, n.z)[1] < q.w / 2 + 1.5) { for (const d of [3, 5, 7]) for (let i = 0; i < 12; i++) { const x = n.x + Math.cos(i * TURN) * d, z = n.z + Math.sin(i * TURN) * d; if (o.known(x, z)) top = Math.max(top, o.ground(x, z)); } break; }
+      if (top - g > 3) { n.y = top; n.up = true; return; }
+      // the data ends the deck partway up a bank: the bank is filled up under the last metres of the deck (what an abutment is),
+      // else the steep grid square the end stands in is half a metre of doorstep. Never on a street that runs through there
+      if (!o.raise) return;
+      for (const [r, s] of n.gr) {
+        if (r.len < o.GS * 2) continue;
+        const p = d => { const m = at(r, s ? r.len - d : d); return o.known(m[0], m[1]) ? o.ground(m[0], m[1]) : NaN; }, a = p(o.GS), b = p(o.GS * 2);
+        if (!(p(1) - g > 0.4)) continue;
+        const y = Math.min(a, a - Math.max(0, b - a)), m = at(r, s ? r.len - 1 : 1), ux = m[0] - n.x, uz = m[1] - n.z, G = o.GS; if (!(y - g > 0.25) || y - g > 4) continue;
+        for (let k = 0; k < 24; k++) {   // in small lifts, never over the deck's own end: the end comes up with the bank it stands on
+        const top = Math.min(y, o.ground(n.x, n.z) + 0.03); let more = false;
+        for (let i = Math.floor(n.x / G) - 2; i <= Math.ceil(n.x / G) + 2; i++) for (let j = Math.floor(n.z / G) - 2; j <= Math.ceil(n.z / G) + 2; j++) {
+          const x = i * G - n.x, z = j * G - n.z, l = Math.hypot(ux, uz) || 1, t = (x * ux + z * uz) / l, d = Math.abs(x * uz - z * ux) / l;
+          if (t > 0.5 || t < -G * 1.45 || d > r.w / 2 + G * 0.9) continue;
+          if ((cell(segs, i * G, j * G) || []).some(({ r: q }) => q !== r && !q.lift && where(q, i * G, j * G)[1] < q.w / 2 + 3)) continue;
+          if (o.raise(i, j, top)) { more = true; const c = L.cut = L.cut || [Infinity, Infinity, -Infinity, -Infinity]; c[0] = Math.min(c[0], i * G - G); c[1] = Math.min(c[1], j * G - G); c[2] = Math.max(c[2], i * G + G); c[3] = Math.max(c[3], j * G + G); }
+        }
+        if (!more) break;
+        }
+        n.y = o.ground(n.x, n.z);
+      }
+      return;
+    }
     // a tunnel mouth: the data has a slope where a wall should be; the road comes in level with where it is a few metres out
     for (const [r, s] of n.gr) {
       if (!r.drive || r.len < 4) continue;
@@ -150,7 +175,7 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
         if (o.known(n.x, n.z)) anchor(n); else r.open = true;
       }
     }
-    for (const comp of comps) for (const r of comp) for (const [, n] of r.at) if (n.fix) { const g = o.ground(n.x, n.z); if (Math.abs(g - n.y) < 1.5) n.y = g; }   // the ground may have come down since: no doorstep
+    for (const comp of comps) for (const r of comp) for (const [, n] of r.at) if (n.fix && !n.up) { const g = o.ground(n.x, n.z); if (Math.abs(g - n.y) < 1.5) n.y = g; }   // the ground may have come down since: no doorstep
     for (let round = 0; round < 4; round++) {
       for (const comp of comps) relax(comp, comp[0].tu ? -1 : 1);
       if (!all.some(r => r.x.some(c => c.o.lift))) break;   // nothing crosses another lifted road: once is enough
@@ -186,6 +211,7 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
       for (let i = 0; i <= n; i++) { const s = r.len * i / n, m = at(r, s); if (!o.known(m[0], m[1])) continue; const g = o.ground(m[0], m[1]); if (sg > 0) add(s, g + 0.04); else if (farAt(s) > 25) add(s, COVER - g); }   // near its mouths a tunnel follows its own line: what is not covered there is an open ramp
       for (const c of r.x) {
         const q = c.o, m = at(r, c.s); if (!q.lift && !o.known(m[0], m[1])) continue; if (q.lift && !q.S) continue;
+        if (sg > 0 && q.tu && (q.flat || o.ground(m[0], m[1]) - lineY(q, c.so) > COVER_MIN)) continue;   // a tunnel with a roof is nothing to clear, its open ramp is
         const base = q.lift && !q.flat ? lineY(q, c.so) : o.ground(m[0], m[1]), v = sg > 0 ? base + (q.drive ? CLEAR : CLEAR_PATH)   : (q.lift ? COVER : COVER_MIN + 0.2) - base, half = Math.min(30, q.w / 2 / Math.max(0.25, c.sin) + 1);
         add(c.s - half, v); add(c.s + half, v);
       }
@@ -261,7 +287,7 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
     }
     if (r.tu) return;
     // piers: about every 22 m, moved along (or left out) when a road, a rail or a lower deck is in the way
-    const free = (x, z) => { for (const g of cell(segs, x, z) || []) { const q = g.r; if (q === r || (q.tu && !q.flat)) continue; const [s, d] = where(q, x, z); if (d < q.w / 2 + 0.9 && (!q.lift || lineY(q, s) < lineY(r, where(r, x, z)[0]) - 1.5)) return false; } return !o.blocked || !o.blocked(x, z); };
+    const free = (x, z) => { for (const g of cell(segs, x, z) || []) { const q = g.r; if (q === r) continue; const [s, d] = where(q, x, z); if (q.tu && !q.flat && o.ground(x, z) - lineY(q, s) > COVER_MIN) continue; if (d < q.w / 2 + 0.9 && (!q.lift || lineY(q, s) < lineY(r, where(r, x, z)[0]) - 1.5)) return false; } return !o.blocked || !o.blocked(x, z); };
     const cols = r.w >= 8 ? [-0.3, 0.3] : [0];
     for (let s = 11; s < r.len - 3; s += 22) for (const e of [0, 3, -3, 6, -6, 9, -9]) {
       const v = s + e; if (v < 2 || v > r.len - 2) continue;
@@ -298,12 +324,16 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
   L.any = () => lifts.length > 0;
   // What is at (x, z) for feet at height y (null = seen from the sky): { y, r } = the deck or tunnel floor to stand on, or null = the ground.
   L.floor = function (x, z, y, g) {
-    let best = null, by = -1e9;
+    let best = null, by = -1e9; const feet = y == null ? null : y - 0.6;   // a tunnel mouth beside the start of a bridge: the one nearer to your feet wins
+    const wins = h => !best || (feet == null ? h > by : Math.abs(h - feet) < Math.abs(by - feet));
     eachAt(x, z, 0.15, (r, h, s) => {
-      if (r.tu) { const c = roofed(r, s); if (c ? y != null && y < g - 1.3 && y < Math.min(c.a.top, c.b.top) + 1 && y > h - 2.5 : h < g + 0.4) { if (!(best && best.r.tu && by > h)) { best = { y: h, r, s, roof: !!c }; by = h; } } }
-      else if (h > g + 0.12 && (y == null || y > h - 0.2) && h > by) { best = { y: h, r, s }; by = h; }
+      if (r.tu) { const c = roofed(r, s); if (c ? y != null && y < g - 1.3 && y < Math.min(c.a.top, c.b.top) + 1 && y > h - 2.5 : h < g + 0.4) { if (!best || (best.r.tu ? by <= h : wins(h))) { best = { y: h, r, s, roof: !!c }; by = h; } } }
+      else if (h > g + 0.03 && (y == null || y > h - 0.2) && (best && best.r.tu ? wins(h) : h > by)) { best = { y: h, r, s }; by = h; }
     });
-    if (best) { const r = best.r; best.e = Math.min(r.at[0][1].gr.length ? best.s : 9, r.at[r.at.length - 1][1].gr.length ? r.len - best.s : 9); }   // metres to where it meets the ground
+    if (best) {   // e = metres to where it meets the ground; there: (ex, ez), your own spot moved along the road to its end, and ey, the road's height
+      const r = best.r, a = r.at[0][1].gr.length ? best.s : 9, b = r.at[r.at.length - 1][1].gr.length ? r.len - best.s : 9; best.e = Math.min(a, b);
+      if (best.e < 2.5) { const m = at(r, best.s), k = a < b ? -a - 0.2 : b + 0.2; best.ex = x + m[2] * k; best.ez = z + m[3] * k; best.ey = lineY(r, a < b ? 0 : r.len); }
+    }
     return best;
   };
   // the underside over a head at (x, z), Infinity = open sky

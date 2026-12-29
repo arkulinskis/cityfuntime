@@ -408,8 +408,8 @@ function attach(G, api) {
     if (thing) { smashProp(thing, w.dmg * D.TUNE.smash.weaponMul, f, false); return true; }
     const ped = W.nearestPed(p.x + f.x * 1.2, p.z + f.z * 1.2, 1.9);
     if (ped && !cone) { bonkPed(ped, w); return true; }
-    if (!cone && !W.carAt(p.x + f.x * 1.4, p.z + f.z * 1.4, 0.3) && G.wreck && G.wreck.bonk(p, f, w)) return true;   // a wall: it cracks (cft-wreck.js)
-    const car = W.carAt(p.x + f.x * 1.4, p.z + f.z * 1.4, 0.3);
+    if (!cone && !W.carAt(p.x + f.x * 1.4, p.z + f.z * 1.4, 0.3, p.y) && G.wreck && G.wreck.bonk(p, f, w)) return true;   // a wall: it cracks (cft-wreck.js)
+    const car = W.carAt(p.x + f.x * 1.4, p.z + f.z * 1.4, 0.3, p.y);
     if (car) {
       W.pop(car.x, W.groundAt(car.x, car.z) + 2.6, car.z, 'WEE-OO! WEE-OO!', '#ff5c8a'); G.sfx.alarm(); api.bump('alarms'); W.shake(0.1);
       if (car.prop) smashProp(car.prop, w.dmg * 1.6, f, false);

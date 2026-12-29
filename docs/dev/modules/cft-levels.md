@@ -51,4 +51,7 @@ A tunnel that never gets under the ground (flat map) is `flat`: drawn on the gro
 - `surfaceAt` eases the last 2.5 m of a deck or ramp into the street: no doorstep.
 - A tunnel **without** a `layer` in the tile data is a passage through a building and stays dropped. Footpath, metro and garage tunnels are not built.
 - Missions, shops, coins and people's habits stay on the ground on purpose.
-- Known rough spot: a tunnel mouth right beside the start of a footbridge (St-Jacques, 45.47127, -73.60650): a step of about 0.9 m.
+- Where the data leaves a deck's end in a bad place (`anchor`, 2026-12-29): over a tunnel's open ramp it starts at the street beside the trench (`n.up`, St-Jacques); partway up a bank the bank under its last metres is filled up to it (`o.raise`, Turcot). Never on a street that runs through there.
+- `L.floor` gives `ex, ez, ey`, where a deck or ramp ENDS; `surfaceAt` eases to the street there, not to the ground under your feet.
+- A parked car only blocks you on its own level (`carAt(x, z, R, y)`), and nobody parks on a slope as steep as a trench's side.
+- Check: `BRIDGE_EVAL=tools/live/bridgetest.js VIEWS=none python -I tools/live/bridge_shots.py PLACE OUTDIR` walks and drives every bridge there; `bad` must be 0.
