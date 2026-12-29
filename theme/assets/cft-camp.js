@@ -136,7 +136,7 @@ function attach(G, api) {
   const last = {};
   const setT = (sel, v) => { const el = $(sel); if (el && last[sel] !== v) { last[sel] = v; el.textContent = v; } };
   function hud() {
-    const c = st(), inf = K.inIntro();
+    const inf = K.inIntro();
     // (the ammo and token count on the big button: cft-aim.js mainHud)
     // missions on the map and the crazy list
     const shown = G.openMissions().filter(id => G.MISSION[id]).length + G.activeMissions().filter(id => G.MISSION[id]).length;
@@ -252,7 +252,6 @@ function attach(G, api) {
   }
   const lookAt = (m, p) => { m.obj.rotation.y = Math.atan2(-(p.x - m.x), -(p.z - m.z)); };
   function ducksCome() {
-    const c = st();
     save().clock = CP.CALM_CLOCK[1];
     introEl.classList.remove('calm'); shell.classList.add('cft-panic');
     word('QUACK.', 'red', 'Oh. There are more of them.', true);
@@ -1594,7 +1593,7 @@ function attach(G, api) {
     }
   }
   function openSecret(o) {
-    const c = st(), s = save(), p = P(), L = lvl();
+    const c = st(), s = save(), L = lvl();
     c.secrets[o.sp.id] = s.day;
     if (G.story) G.story.onSecret();
     if (G.finder) G.finder.found();

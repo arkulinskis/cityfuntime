@@ -36,10 +36,10 @@ window.__strikeOut = []; window.__strikeDone = false;
     // ---------- what you see: ribbon, contact frame, sparks, launch
     for (const [bodyName, look] of [['your own figure', Object.assign({}, s.look, { model: undefined })], ['a realistic model', Object.assign({}, s.look, { model: 'ava' })]]) {
       const old = s.look; s.look = look; if (!look.model) delete look.model; W.setLook(G.playerLook());
-      if (look.model) { for (let i = 0; i < 150 && !W.avatar.children.some(c => W.hasModel(c)); i++) await sleep(200); if (!W.avatar.children.some(c => W.hasModel(c))) { info('the model did not load'); s.look = old; continue; } }
+      if (look.model) { const isIt = c => c.userData && c.userData.modelId === look.model && W.hasModel(c); for (let i = 0; i < 150 && !W.avatar.children.some(isIt); i++) { await sleep(200); step(1); } if (!W.avatar.children.some(isIt)) { info('the model did not load'); s.look = old; continue; } }
       arm('w_guitar'); back(); arm('w_guitar'); W.player.face = 0;
       const m = F.spawnMonster('brute', pp.x, pp.z - 1.8, { hp: 9999 }); m.stun = 99; const hp0 = m.hp, w = F.weapon ? F.weapon() : D.ITEMS.w_guitar.weapon, hits = ST.hits || 0, wv = ST.waves;
-      const body = W.avatar.children.find(c => c.userData && c.userData.handR), u = body.userData; let maxTrail = 0, far = 0, seen = -1, bad = 0, foot = 0;
+      const body = W.avatar.children.find(c => c.userData && c.userData.handR && (!look.model || c.userData.modelId === look.model)), u = body.userData; let maxTrail = 0, far = 0, seen = -1, bad = 0, foot = 0;
       G.attack(); const dealt = hp0 - m.hp;
       for (let i = 0; i < 34; i++) {
         step(1); if (i === 1) ok((ST.hits || 0) === hits && dealt > 0, bodyName + ': the damage counts at once (' + dealt.toFixed(1) + '), the flash waits for contact');

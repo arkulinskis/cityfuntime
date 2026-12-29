@@ -87,6 +87,8 @@ def main():
         print("     (anvil.yaml was updated with new asset hashes: commit it)")
     r = run(["node", str(ROOT / "tools" / "testing" / "reset_test.js")], timeout=60)
     step("start over wipes the life", r.returncode == 0, (r.stdout + r.stderr)[-2000:])
+    r = run(["node", str(ROOT / "tools" / "testing" / "loader_test.js")], timeout=60)
+    step("the engine files load at once, in order, and again after a failure", r.returncode == 0, (r.stdout + r.stderr)[-2000:])
     r = run(["node", str(ROOT / "tools" / "testing" / "addr_test.js")], timeout=60)
     step("the start screen's address check (offline)", r.returncode == 0, (r.stdout + r.stderr)[-2000:])
     r = run(["node", str(ROOT / "tools" / "testing" / "streets_test.js")], timeout=60)

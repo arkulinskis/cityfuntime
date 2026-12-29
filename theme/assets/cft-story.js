@@ -23,7 +23,7 @@
 
 function attach(G, api) {
   const D = G.D, W = G.W, U = G.ui, THREE = W.THREE, F = G.fun, T = D.STORY, SN = T.SNAIL;
-  const LOW = !W.renderer.shadowMap.enabled, CK = W.CHAR_K || 0.77;
+  const LOW = !W.renderer.shadowMap.enabled;
   const STILL = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const save = () => G.save, P = () => W.player.pos;
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -393,7 +393,7 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ one move a day
   S.newDay = function (parts) {
-    const s = st(), day = save().day, lv = G.level();
+    const s = st(), lv = G.level();
     if (s.signed) { const n = Object.values(s.blocks).filter(b => b.side === 'fine').length; if (n) { const c = Math.round(T.PAY * n * (1 + lv * 0.08)); save().money += c; parts.push('🤍 Fine, Inc. +' + G.fmt$(c)); } }
     if (s.trial) { const c = Math.min(7, save().money); save().money -= c; parts.push('🧖 Evergreen Club -$7'); }
     if (s.end.fine === 'street') { G.addHappy(8); parts.push('🎺 Mo played you awake'); }

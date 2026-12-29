@@ -15,7 +15,7 @@ const LV = ['freezing', 'cold', 'warm', 'hot', 'boiling'], ICON = ['🧊', '❄�
 const VO = { on: 2, off: 1, freezing: 3, cold: 3, warm: 3, hot: 3, boiling: 3, warmer: 3, colder: 3, found: 2, none: 1 };
 function attach(G) {
   const D = G.D, W = G.W, U = G.ui, T = D.TUNE.finder, shell = U.canvas.parentElement, S = { log: [], beeps: 0 };
-  let alive = true, ax = null, cur = null, beepT = 0, lookT = 0, sinceSaid = 99, level = -1, ref = null, last = null, voice = null, turn = 0, hinted = false;
+  let alive = true, ax = null, cur = null, beepT = 0, lookT = 0, sinceSaid = 99, level = -1, ref = null, last = null, voice = null, turn = 0;
   const el = document.createElement('button'); el.type = 'button'; el.className = 'cft-nose'; el.hidden = true;
   el.innerHTML = '<span data-ni aria-hidden="true">👃</span><b data-nt></b><i class="cft-nbars" aria-hidden="true"><u></u><u></u><u></u><u></u><u></u></i><em data-na aria-hidden="true"></em><kbd>X</kbd>';
   (shell.querySelector('.cft-tc') || shell).appendChild(el); el.addEventListener('click', () => { S.toggle(); el.blur(); });

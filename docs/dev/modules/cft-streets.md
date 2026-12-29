@@ -9,7 +9,7 @@ Added 2026-12-16 (the user, with a close-up of a sidewalk end: "weird gaps and s
 | File | `theme/assets/cft-streets.js` (plain JavaScript, 2D geometry in metres, no three.js, no DOM) |
 | Global | `CFTStreets` = `{ plan, planSteps, minus, inside, area, net, wayLine }` |
 | Loaded | after `cft-addr.js`, before `cft-world.js` (`ALL` in cft-kit.js, `ENGINE` in `tools/live/harness.py`, a `cft-asset` meta tag) |
-| Used by | cft-world `streetPlan` (collects the roads of a sub-tile and its neighbours), drawn by `layPavements` |
+| Used by | cft-world `streetPlanSteps` (collects the roads of a sub-tile and its neighbours), drawn by `layPavements` |
 | Tests | `node tools/testing/streets_test.js` (offline, in check.py): every edge of the paving has a kerb or a wall, no wall stands alone |
 
 ## What it replaced
@@ -34,7 +34,7 @@ Only roads marked `own` are returned; their neighbours are there so both sides o
 
 - The shapes that cut the paving are coarser and up to 19 cm larger than the kerb line: the kerb's 22 cm top hides the difference.
 - `opts.surfaces` returns early with what feet need (raised footpaths, joints), used at registration when a bridge is near.
-- Footing must match the drawing: `streetPlan` writes the same shapes to `pchunks`, `cchunks` and `lchunks`.
+- Footing must match the drawing: `streetPlanSteps` writes the same shapes to `pchunks`, `cchunks` and `lchunks`.
 - Low quality has no pavements and never calls this.
 - Cost: about 40 ms per sub-tile in node; ground triangles about 1.8x the old count (most of it paving that was missing).
 

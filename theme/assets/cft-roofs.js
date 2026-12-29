@@ -39,6 +39,7 @@ function attach(G, api) {
   const geo = (name, fn) => geos[name] || (geos[name] = (() => { const m = new W.Merge(); fn(m); return W.keepGeo(m.build()); })());
   // the modelled one once it is here (tools/models_sets.py); what glows or has a material of its own stays as it is
   const real = (o, name, mat) => { if (!mat) W.usePiece(o, 'r_' + name); return o; };
+  const domeGlass = () => new THREE.MeshStandardMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false });   // the saucer's
   function mesh(g, name, fn, mat, x, y, z) { const o = new THREE.Mesh(geo(name, fn), mat || W.MAT.vc); o.castShadow = !LOW && !mat; o.receiveShadow = !LOW && !mat; o.position.set(x || 0, y || 0, z || 0); g.add(o); return real(o, name, mat); }
   function many(g, name, fn, n, mat) { const o = new THREE.InstancedMesh(geo(name, fn), mat || W.MAT.vc, n); o.frustumCulled = false; o.castShadow = !LOW && !mat; g.add(o); return real(o, name, mat); }
   const setAt = (im, i, x, y, z, yaw, s, sy) => { _q.setFromAxisAngle(UP, yaw); im.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q, _s.set(s, sy || s, s))); im.instanceMatrix.needsUpdate = true; };
@@ -150,7 +151,7 @@ function attach(G, api) {
         q.ship = new THREE.Group(); g.add(q.ship);
         mesh(q.ship, 'saucer', m => { const M = 0xb9c2cf; m.add(ball, M, 0, 1.0, 0, 0, 0, 0, 3.1, 0.62, 3.1); m.add(ring, 0x8d97a6, 0, 1.0, 0, 0, 0, 0, 2.95, 1.2, 2.95); m.add(ball, 0x7f8998, 0, 0.82, 0, 0, 0, 0, 1.7, 0.5, 1.7); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5; rod(m, 0x6b7482, Math.cos(a) * 0.7, 0.85, Math.sin(a) * 0.7, Math.cos(a) * 1.15, 0.04, Math.sin(a) * 1.15, 0.09); m.add(drum, 0x4a5260, Math.cos(a) * 1.15, 0.03, Math.sin(a) * 1.15, 0, 0, 0, 0.36, 0.06, 0.36); }
           m.add(ball, 0x6fd36a, 0, 1.52, 0, 0, 0, 0, 0.42, 0.5, 0.38); for (const s of [-1, 1]) m.add(ball, 0x0c1410, s * 0.1, 1.56, -0.15, 0, 0, s * 0.5, 0.12, 0.2, 0.08); m.add(ring, 0x8d97a6, 0, 1.27, 0, 0, 0, 0, 1.1, 0.5, 1.1); m.box(0.3, 0.2, 0.02, 0xfff27a, 0.35, 1.3, -0.72, -0.9, 0.3, 0); });
-        const gl = new THREE.Mesh(half, new THREE.MeshStandardMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false })); gl.scale.set(1.08, 1.15, 1.08); gl.position.y = 1.27; q.ship.add(gl); q.glass = gl;
+        const gl = new THREE.Mesh(half, domeGlass()); gl.scale.set(1.08, 1.15, 1.08); gl.position.y = 1.27; q.ship.add(gl); q.glass = gl;
         q.lamps = many(q.ship, 'lamp', m => m.add(ball, 0xffffff, 0, 0, 0, 0, 0, 0, 0.16, 0.16, 0.16), 10, W.MAT.glow); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; setAt(q.lamps, i, Math.cos(a) * 1.56, 1.0, Math.sin(a) * 1.56, 0, 1); q.lamps.setColorAt(i, _c.set(0xffffff)); }
         q.clamp = mesh(g, 'clamp', m => { const a = 0.5, x = Math.cos(a) * 1.15, z = Math.sin(a) * 1.15; m.box(0.5, 0.26, 0.18, 0xffc21f, x, 0.15, z - 0.2, 0, -a, 0); m.box(0.5, 0.26, 0.18, 0xffc21f, x, 0.15, z + 0.2, 0, -a, 0); m.add(drum, 0xe8453c, x + 0.24, 0.2, z, 0, 0, Math.PI / 2, 0.34, 0.08, 0.34); });
       },
@@ -281,6 +282,7 @@ function attach(G, api) {
   R.find = (k, r) => { const p = P(); let best = null, bd = 1e9; for (const s of W.subsNear(p.x, p.z, r || 400)) for (const b of s.buildings) { if (b.base == null || b.gone) continue; const o = plan(b); if (!o || (k && o.k !== k)) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = Object.assign({ b, y: b.base + b.h }, o); } } return best; };
   R.model = k => { const g = new THREE.Group(), q = { b: { id: k, si: 0 }, k, x: 0, z: 0, y: -99, ang: 0, g, seed: 0.3, near: false }; THINGS[k].make(g, q); THINGS[k].tick(q, 0.001); return g; };   // for the showroom (tools/live/model_shots.py js:G.roofs.model('tub'))
   R.test = { THINGS, plan, spot, put, drop, get on() { return on; }, getUp };
+  R.sample = () => new THREE.Mesh(half, domeGlass());   // for the shader warm-up (cft-game boot)
   R.destroy = function () { alive = false; for (const q of [...R.items.values()]) drop(q); const i = W.plats.indexOf(plat); if (i >= 0) W.plats.splice(i, 1); for (const k in geos) geos[k].dispose(); for (const g of own) g.dispose(); };
   st();
   return R;

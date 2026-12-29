@@ -50,6 +50,10 @@ internal structure, state, flow, tunables, how to test, how to modify, review ch
 | [cft-air](modules/cft-air.md) — dust, fog, headlamps | [cft-stunt](modules/cft-stunt.md) — car stunts | |
 | [cft-hair](modules/cft-hair.md) — crazy hair | | |
 
+Files without a page of their own (all since 2026-12-28 or generated) say at their top what they do, how they are called, their knobs
+and their test: ground, figures, water, volume, bits, faces, looks, drift, crowd, roofs, voices, city, snag, finder, jokes, tale, land,
+honk. The full list with one line each: [architecture.md](architecture.md), section 2.
+
 ## Other docs in this repo
 
 - `APP_MAP.md` — generated code map (pages, server functions, tables, function index with line numbers).

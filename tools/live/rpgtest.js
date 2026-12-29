@@ -228,7 +228,8 @@ window.__rpgOut = []; window.__rpgDone = false;
     if (W.modelsOn() && G.gfxOf().preset !== 'potato') {
       const seen = new Map(), twice = [], none = [], C = D.CAST;
       const put = (who, l) => { if (!l.model) { none.push(who); return; } const k = l.model + ' ' + (l.wash || '') + ' ' + (l.wild == null ? 'own' : l.wild); if (seen.has(k)) twice.push(who + ' = ' + seen.get(k)); seen.set(k, who); };
-      for (const id of Object.keys(C)) { const c = C[id]; if (c.animal || c.me || c.model) continue; put(c.n, c.body ? { model: c.body, wash: 'story', wild: (c.look || {}).wild } : G.castLook(id)); }
+      for (const id of Object.keys(C)) { const c = C[id]; if (c.animal || c.me || c.model || c.tale) continue;   // the storybook people are puppets of their own (cft-tale.js)
+        put(c.n, c.body ? { model: c.body, wash: 'story', wild: (c.look || {}).wild } : G.castLook(id)); }
       for (const c of D.CREWS) { const o = D.OWN_LOOK['crew:' + c.id]; put(c.boss, o ? { model: o.b, wild: o.w } : {}); }
       for (const d of D.STREETFOLK) { const o = D.OWN_LOOK['folk:' + d.id]; put('folk ' + d.n, o ? { model: o.b, wild: o.w } : {}); }
       ok(!twice.length && !none.length && seen.size > 45, seen.size + ' people with a name, no two look the same ' + twice.concat(none).join(', '));

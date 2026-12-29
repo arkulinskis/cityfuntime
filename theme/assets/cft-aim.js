@@ -59,16 +59,15 @@ function attach(G, api) {
   const HAND_MAX = 11;   // close weapons in the wheel: the best ones (the others wait in the wardrobe)
   const shell = U.canvas.parentElement, thumbs = () => shell.classList.contains('touch');
   const A = {};
-  let alive = true, aiming = false, foamDown = false, webCd = 0, strand = null, scanT = 0, guideCd = 0, aimHit = null;
+  let alive = true, aiming = false, foamDown = false, webCd = 0, strand = null, scanT = 0, guideCd = 0;
   let soft = false;   // aiming only because you pressed the big button (a phone): no camera move, no slower walk
-  let gunDown = false, toolDown = null, gunCd = 0, wheelAcc = 0, wheelT = 0, cacheT = 0, quickT = 0, held = false, smartT = 0, smartNow = '', pend = null, pendT = 0;
+  let gunDown = false, toolDown = null, gunCd = 0, wheelAcc = 0, wheelT = 0, cacheT = 0, quickT = 0, smartT = 0, smartNow = '', pend = null, pendT = 0;
   const caches = [];
   const isShooter = w => !!(w && (w.ranged === 'proj' || w.ranged === 'shot'));
   const announced = new WeakSet(), tagged = new Set();
   const dreaming = () => !!(G.camp && G.camp.inIntro && G.camp.inIntro());   // the nightmare: your fists, nothing else
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play' || dreaming();
   const onFoot = () => W.ride().mode === 'foot';
-  const word = (t, tone, sub) => { if (G.hero) G.hero.word(t, tone, sub); };
   function st() {
     const s = save();
     if (!s.aim || typeof s.aim !== 'object') s.aim = {};
@@ -253,10 +252,10 @@ function attach(G, api) {
   const show = () => { const on = aiming && !soft; sight.hidden = !on; shell.classList.toggle('cft-aiming', on); W.aimSoft = aiming && soft; };   // the crosshair: only while you aim
   A.setAim = function (on) {
     on = !!on && alive && !quiet() && onFoot() && !F.dying;
-    held = on; if (on) quickT = 0;
+    if (on) quickT = 0;
     if (on === aiming && !(on && soft)) return;
     aiming = on; W.aiming = on; soft = false; st(); show(); markSlot();
-    if (!on) { A.fire(false); W.aimPoint = null; aimHit = null; if (quiet()) leftDown = false; }
+    if (!on) { A.fire(false); W.aimPoint = null; if (quiet()) leftDown = false; }
     syncGun();
     if (on) { commit(); aimTick(); tip('aim', '🎯 Aiming: left click fires ' + (A.far() === 'gun' ? 'your shot' : nm(thingOf(st(), A.far()))) + ' where the crosshair points. Scroll changes it. Let go of the right button and left click is your close weapon again.'); }
   };
@@ -363,7 +362,6 @@ function attach(G, api) {
     scan(F.monsters, m => m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) * 0.55, m => m.r + 0.5);
     if (G.camp) scan(G.camp.megas || [], m => W.groundAt(m.x, m.z) + m.h * 0.5, m => m.r + 1.5);
     const h = W.rayCast(r.ox, r.oy, r.oz, r.dx, r.dy, r.dz, Math.min(maxD, ft), from);
-    aimHit = h;
     if (foe) return { x: foe.x, y: foe.y, z: foe.z, kind: 'foe', m: foe.m };
     if (h) return { x: h.x, y: h.y, z: h.z, kind: h.kind };
     const t = Math.min(maxD, 45); return { x: r.ox + r.dx * t, y: r.oy + r.dy * t, z: r.oz + r.dz * t, kind: 'sky' };

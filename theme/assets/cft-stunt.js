@@ -48,7 +48,6 @@ function attach(G, api) {
   }
   st();
   const tip = (k, text) => { const a = st(); if (a.tips[k]) return; a.tips[k] = 1; U.tip(text, () => { delete a.tips[k]; }); G.dirty(); };
-  const counter = k => G.save.counters[k] || 0;
 
   // ------------------------------------------------------------------ looks (shared textures and materials)
   function canvasTex(w, h, draw) {
@@ -374,7 +373,6 @@ function attach(G, api) {
   W.onCarLand = function (info) {
     const j = jump || { rings: 0, mega: 0, singed: 0, c: null };
     jump = null;
-    const p = P();
     if (!info.clean) {
       api.bump('wipeouts'); streak = 0; streakT = 0;
       word('WIPEOUT!', 'red', pick(S.WIPEOUT));

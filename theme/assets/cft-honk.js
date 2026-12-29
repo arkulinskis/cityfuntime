@@ -72,7 +72,7 @@
       var up = new Float32Array(S.base.geometry.attributes.position.count * 3); for (i = 1; i < up.length; i += 3) up[i] = 1; S.base.geometry.setAttribute('normal', new THREE.BufferAttribute(up, 3));
       S.mid = sheet('mid', d); S.mid.renderOrder = 3; scene.add(S.mid);
       S.trees = {}; ['green', 'yellow', 'pink'].forEach(function (n, i) { var m = S.trees[n] = sheet(n, d); m.renderOrder = 4 + i; scene.add(m); });
-      var A = info.lights[0], B = info.lights[1], C = info.lights[2]; scene.add(new THREE.HemisphereLight(0xf1f5ff, 0xa79f90, 1.02));
+      var B = info.lights[1], C = info.lights[2]; scene.add(new THREE.HemisphereLight(0xf1f5ff, 0xa79f90, 1.02));
       var sun = new THREE.DirectionalLight(B[1], B[3] * 0.8); sun.position.fromArray(B[4]).multiplyScalar(90); sun.castShadow = true; sun.shadow.mapSize.setScalar(phone ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 10, far: 200 }); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3; sun.target.position.copy(S.ax).multiplyScalar(-14); sun.position.add(sun.target.position); scene.add(sun, sun.target);
       var fill = new THREE.DirectionalLight(C[1], C[3]); fill.position.fromArray(C[4]); scene.add(fill);
       goose(f[5]); carIn(f[6]); leaves();

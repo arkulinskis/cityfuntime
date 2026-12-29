@@ -44,7 +44,7 @@ Server calls made: `admin_balance_get` (load), `admin_balance_save` (publish wit
 | 27-46 | `mount`: state (`sec`, `edits`, `published`, `info`, `live`, `saving`, `timer`, `ctx`), `def`, `cur`, `apply`, `readDraft`, `writeDraft`, `same`, root markup (`.wk`, `.wk-bar`, `.wk-nav`, `.wk-body`) |
 | 48-60 | `drawBar`: status, "Live test in my game" checkbox, Open the game, Back to published, All defaults, Publish |
 | 62-74 | Number boxes: `num(path, o)` (`<input data-path>`, changed = `.chg` + "was" + ↺ `data-reset`), `tip`, `h2`, `knobRow(path, label, note, unit)` |
-| 76-99 | Helpers on game formulas: `meleeIds`, `shooterIds`, `weaponOf`, `weaponName`, `hitDmg`, `gearRatio`, `foe(kind, L, lvl, w)`, `ordinary`, `avgXp`, `missionXp`, `ctxBar` ("what if" inputs: level, fitness, armour, damage bonus %, weapon) |
+| 76-99 | Helpers on game formulas: `meleeIds`, `shooterIds`, `weaponOf`, `hitDmg`, `gearRatio`, `foe(kind, L, lvl, w)`, `ordinary`, `avgXp`, `missionXp`, `ctxBar` ("what if" inputs: level, fitness, armour, damage bonus %, weapon) |
 | 101-259 | Sections (`VIEW.*`) |
 | 261-264 | `historyHtml` (published versions, `data-restore`) |
 | 266-316 | `draw(keepFocus)` (re-applies `edits`, re-renders, restores focus/caret), `changed`, `setValue`, `input`/`change`/`click` listeners |

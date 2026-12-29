@@ -46,9 +46,17 @@
     } catch (e) { return Promise.resolve(false); }
   }
   var emoji = emojiFont(/[?&]emojifont=1/.test(location.search));
-  function chain(list) { return list.reduce(function (p, n) { return p.then(function () { return script(n); }); }, Promise.resolve()); }
+  // All files are asked for at once and still run in the order of the list (async = false); one after the other, each of the 60 cost
+  // a trip to the server (2026-12-28). When one fails, those behind it ran without it: forget them, so "try again" runs them again.
+  function chain(list) {
+    return Promise.all(list.map(script)).catch(function (e) {
+      var i = 0; while (i < list.length && loaded[list[i]]) i++;
+      list.slice(i).forEach(function (n) { delete loaded[n]; });
+      throw e;
+    });
+  }
   var DATA = ['cft-content.js', 'cft-story-data.js', 'cft-tale-data.js', 'cft-game.js'];
-  var ALL = ['three.min.js', 'cft-volume.js', 'cft-water.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-drift.js', 'cft-bits.js', 'cft-looks.js', 'cft-faces.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-story-data.js', 'cft-tale-data.js', 'cft-tiles.js', 'cft-addr.js', 'cft-levels.js', 'cft-streets.js', 'cft-crowd.js', 'cft-trees.js', 'cft-strike.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-roofs.js', 'cft-jokevo.js', 'cft-jokes.js', 'cft-finder.js', 'cft-snag.js', 'cft-npcvo.js', 'cft-voices.js', 'cft-city.js', 'cft-moves.js', 'cft-foes.js', 'cft-wacky.js', 'cft-aim.js', 'cft-color.js', 'cft-story.js', 'cft-tale.js', 'cft-life.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-talevo.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
+  var ALL = ['three.min.js', 'cft-volume.js', 'cft-water.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-drift.js', 'cft-bits.js', 'cft-looks.js', 'cft-faces.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-story-data.js', 'cft-tale-data.js', 'cft-tiles.js', 'cft-addr.js', 'cft-levels.js', 'cft-streets.js', 'cft-crowd.js', 'cft-trees.js', 'cft-strike.js', 'cft-ground.js', 'cft-figures.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-roofs.js', 'cft-jokevo.js', 'cft-jokes.js', 'cft-finder.js', 'cft-snag.js', 'cft-npcvo.js', 'cft-voices.js', 'cft-city.js', 'cft-moves.js', 'cft-foes.js', 'cft-wacky.js', 'cft-aim.js', 'cft-color.js', 'cft-story.js', 'cft-tale.js', 'cft-life.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-talevo.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
 
   function get(k, dflt) { try { var v = localStorage.getItem(STORE + k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } }
   function set(k, v) { try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }

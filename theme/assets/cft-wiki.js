@@ -77,7 +77,6 @@ function mount(root, opts) {
   const meleeIds = () => Object.keys(D.ITEMS).filter(id => D.ITEMS[id].weapon && (!D.ITEMS[id].weapon.ranged || D.ITEMS[id].weapon.ranged === 'cone')).sort((a, b) => D.ITEMS[a].p - D.ITEMS[b].p);
   const shooterIds = () => Object.keys(D.ITEMS).filter(id => { const w = D.ITEMS[id].weapon; return w && (w.ranged === 'proj' || w.ranged === 'shot'); }).sort((a, b) => D.ITEMS[a].p - D.ITEMS[b].p);
   const weaponOf = id => (id && D.ITEMS[id] && D.ITEMS[id].weapon) || D.SLAP;
-  const weaponName = id => id && D.ITEMS[id] ? D.ITEMS[id].e + ' ' + D.ITEMS[id].n : '👊 Fists';
   function hitDmg(L, w) { return (w.dmg + (w.add || 0)) * C.dmgMul(L) * (1 + ctx.gear / 100); }   // + the weapon's strength adder   // one ordinary hit of yours (before combos, counters, crits)
   function gearRatio(w) { return Math.max(1, Math.min(40, (w.dmg + (w.add || 0)) * (1 + ctx.gear / 100) / (D.SLAP.dmg + (D.SLAP.add || 0)))); }
   function foe(kind, L, lvl, w) { // a figment of `kind` at level lvl when you are level L holding w
@@ -175,7 +174,7 @@ function mount(root, opts) {
   };
 
   VIEW.bosses = function () {
-    const w = weaponOf(ctx.weapon), L = ctx.L, TB = D.TUNE.bosses, TM = D.TUNE.monsters, T = D.TUNE.camp;
+    const w = weaponOf(ctx.weapon), L = ctx.L, TB = D.TUNE.bosses, T = D.TUNE.camp;
     const guardRows = Object.keys(D.GUARDIANS).map(k => {
       const m = D.MONSTERS[k], hp = C.maxHp(L, ctx.fit), sc = C.scale(L, L + 1, gearRatio(w), hp, ctx.armor);
       const mhp = (m.hp * TB.guardHp + TB.guardHpAdd) * sc.hp, atk = C.armorCut(m.atk * sc.atk * TB.guardAtk, ctx.armor);

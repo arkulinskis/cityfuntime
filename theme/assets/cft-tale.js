@@ -44,7 +44,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the figures
   // h hips, n neck (over the hips), s shoulders [x, y] over the hips, l how far apart the legs, k size, mouth [y, z, width], lid [x, y, z, r, colour],
   // b body, hd head, a(m, side) arm, g(m, side) leg, x(u) anything that moves on its own. Everybody faces -z.
-  const SKIN = 0xf3c9a5, shoe = (m, c, s) => ball(m, c, 0, 0, -0.05, 0.13, 0.1, 0.26);
+  const SKIN = 0xf3c9a5;
   const FIG = {
     alice: { h: 0.62, n: 0.56, s: [0.17, 0.47], l: 0.08, k: 0.9, mouth: [0.1, -0.205, 0.06], lid: [0.088, 0.215, -0.165, 0.052, SKIN],
       b(m) {

@@ -55,7 +55,7 @@ Fields written at runtime: `CFT._last`, `CFT._t` (push debounce), `CFT.lastSync`
 | Lines | Section | What |
 |---|---|---|
 | 1–11 | header | The contract in prose |
-| 14–36 | loader | `loaded` cache, `assetUrl(name)` (finds `<meta name="cft-asset" content="_/theme/<name>?v=...">`, falls back to `_/theme/<name>`), `script(name)` (one `<script async=false>` per file, cached promise; a failed load is forgotten so it can retry), `chain(list)` (sequential) |
+| 14–36 | loader | `loaded` cache, `assetUrl(name)` (finds `<meta name="cft-asset" content="_/theme/<name>?v=...">`, falls back to `_/theme/<name>`), `script(name)` (one `<script async=false>` per file, cached promise; a failed load is forgotten so it can retry), `chain(list)` (asks for all files at once, they run in the order of the list; one failed = that one and those behind it are fetched again on the next try) |
 | 37–38 | file lists | `DATA`, `ALL` |
 | 40–58 | helpers | `get`/`set` (localStorage with `cityfuntime.` prefix, JSON, errors swallowed), `esc`, `money`, `pct`, `initials`, `ago` |
 | 60–189 | `window.CFT` | everything in the API table |

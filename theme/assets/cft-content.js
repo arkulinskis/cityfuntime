@@ -1054,7 +1054,6 @@ D.CHATTER = [
   'Go on, be brave today.',
   'My cousin found a purple charm under a bench. You could be next!',
 ];
-D.PED_TIPS = ['Here, for your trouble! (+$2)', 'You dropped this! (+$1)', 'Take a sticker pack, I don\'t collect anymore.', ''];
 
 D.TIPS = [
   'The gold arrow over your head points to your goal. The minimap shows everything around you.',
@@ -2529,8 +2528,8 @@ D.TUNE = {
     ducks: 24, ducksLow: 14,          // ducks around you at once near the end of the opening nightmare
     ammoStart: 20, ammoMax: 60, ammoCrate: 12,   // shots for ranged weapons (heavy ones cost more: weapon.ammo)
     ammoCrates: 6, crateMin: 70, crateMax: 320,  // ammo crates kept around you, between these distances (so you run for them)
-    waterMax: 30, voltMax: 20, foamMax: 100, foamOwn: 45, foamUse: 12, foamLow: 25, foamNear: 18, foamMost: 4,     // power charges (foam in %: full, what a new life starts with, what a second of spray uses, when its number turns red); only a 🧯 coin refills it
-    waterStart: 10, voltStart: 4, waterOrb: 6, voltOrb: 4, foamPick: 100, hydrant: 10,   // starting charges, orb / pickup / hydrant refills
+    foamMax: 100, foamOwn: 45, foamUse: 12, foamLow: 25, foamNear: 18, foamMost: 4,     // power charges (foam in %: full, what a new life starts with, what a second of spray uses, when its number turns red); only a 🧯 coin refills it
+    hydrant: 10,   // what a hydrant refills
     orbs: 5,                      // elemental tokens kept around you
     elemMax: 40, elemStart: 14, elemOrb: 6,   // elemental tokens (one per use of any element, 2026-12-18)
     iceRange: 13, iceDmg: 0.9, iceSecs: 3.2, fireRange: 13, fireDmg: 1.5, burnSecs: 4, burnDmg: 0.35,   // ice + fire blasts (dmg x your level growth)
@@ -2612,7 +2611,7 @@ D.TUNE.labels = {
 D.TUNE.house = {
   recharge: 30,   // seconds between rounds (the user: "It takes 30 seconds to recharge")
   rebuild: 60, restSecs: 8, flySecs: [6, 14],   // a knocked-down building is back after rebuild s; its chunks lie still restSecs, then float home taking flySecs
-  chunksMax: 12, speed: 70, range: 120,   // chunks per building, the round's speed (m/s), furthest building it reaches
+  speed: 70, range: 120,   // the round's speed (m/s), furthest building it reaches
   maxPower: 8,        // buildings a round knocks down: the most ever (one more per kaiju beaten)
   tkRange: 26, tkThrow: 30, tkDmg: 4,   // telekinesis: reach (m), throw speed (m/s), damage of a thrown thing (x level growth)
 };

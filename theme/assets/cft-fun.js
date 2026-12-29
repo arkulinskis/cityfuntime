@@ -979,7 +979,7 @@ function attach(G, api) {
   }
   // it reached you: luck, or ouch
   function resolveHit(m, o) {
-    const p = P(), d = Math.hypot(m.x - p.x, m.z - p.z) || 1, lx = (p.x - m.x) / d, lz = (p.z - m.z) / d, mul = o.mul || 1;
+    const p = P();
     // the dice again: sometimes you just slip out of it (Fitness and fast shoes help)
     if (Math.random() < CB.luckyDodge + G.stat('fit') * 0.004 + (G.rpg ? G.rpg.bonus('speed') : 0) * 0.8 && !(window.CFT_TEST && window.CFT_TEST.noLuck)) {
       if (!F.moved(m.mv ? m.mv.p0 : m.w0)) { W.pop(m.x, m.obj.position.y + 2.2, m.z, pick(['IT TRIPPED!', 'WHOOPS!']), '#ffffff', 0.9); F.crack(m, 'lucky'); return 'lucky'; }   // its mistake, not your dodge

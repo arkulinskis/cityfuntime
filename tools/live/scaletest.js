@@ -25,7 +25,7 @@ window.__scaleTest = (() => {
       $('[data-bonk]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); $('[data-bonk]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       ok(pk.hidden, 'the big button puts the picker away'); pk.hidden = true; act.hidden = hid;
       // every written line of the game, as a phone shows it
-      const D = window.CFT_DATA, seen = new Set(), bad = [], line = t => { const q = U.touchWords(/\(phone: /.test(t) ? G.hintText(t) : t); if (KEYS.test(q)) bad.push(q.slice(0, 70)); };
+      const D = window.CFT_DATA, seen = new Set(), bad = [], line = t => { const q = U.touchWords(/\bphone: /.test(t) ? G.hintText(t) : t); if (KEYS.test(q)) bad.push(q.slice(0, 70)); };
       (function walk(o, d) { if (typeof o === 'string') { if (o.length < 900 && o.includes(' ')) line(o); } else if (o && typeof o === 'object' && d < 9 && !seen.has(o)) { seen.add(o); for (const k in o) walk(o[k], d + 1); } })(D, 0);
       ok(!bad.length, 'no written line asks a thumb for a key' + (bad.length ? ': ' + bad.length + ' left, ' + bad.slice(0, 5).join(' | ') : ''));
       const say = [['FLURRY: hit F as fast as you can!', 'the big button'], ['Hold Space in the air', '⤒'], ['Dodge: A or D + Space.', '🤸'], ['any shot, or lightning (1).', '⇄'], ['snap it with E', '📸'], ['Press E at the stairs.', 'Talk button'], ['Look at a fire and hold Q: foam.', '🕸️'], ['Scroll to one, hold the right button to aim, left click to fire.', '⇄']].filter(q => { const t = U.touchWords(q[0]); return !t.includes(q[1]) || KEYS.test(t); });

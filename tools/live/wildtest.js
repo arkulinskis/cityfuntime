@@ -211,7 +211,7 @@ window.__wildOut = []; window.__wildDone = false;
       X.conduct(lamp.x + 3, lamp.z + 1, 3);
       ok(c('arcs') > a0 && mm.hp < mh, 'lightning jumps through a lamp post to the figment next to it');
     } else info('no lamp post found for the metal check');
-    clear();
+    clear(); sim(60);   // the powers' own pause
     const fi = K.spawnFire(pp.x + fwd().x * 5, pp.z + fwd().z * 5, 1);
     const ms = F.spawnMonster('slime', fi.x + 2, fi.z, { hp: 50 }); ms.aggro = 0; ms.stun = 0; sim(1);
     s.camp.elem = 5; K.power('water', true); sim(1);

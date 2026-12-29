@@ -7,7 +7,7 @@ What was wrong: the water was painted cobalt, draped over the hill like a lawn (
 
 | Part | Where | What it does |
 |---|---|---|
-| One level per pond | `create().add`, `level`, `node` (cft-water); `waterTile`, `node` (cft-world) | Pieces that touch are one body, also over map tiles. Level = the 30th percentile of the elevation in it. Ground nodes inside sit on it, three rings round it come down as a bank (`BANK`). A big water that falls more than 6 m follows its bed (`falls`) |
+| One level per pond | `create().add`, `level`, `node` (cft-water); `waterTile`, `node` (cft-world) | Pieces that touch are one body, also over map tiles. Level = the 30th percentile of the elevation in it. Ground nodes inside sit on it, three rings round it come down as a bank (`BANK`). A big water that falls more than 6 m follows its bed (`falls`) The bank is seven rings of grid nodes (`BANK` at most, `FOOT` at least), so on a steep hillside it is a slope, not a wall; a node in the banks of two waters obeys both, or lies halfway |
 | Metres to the shore | `shore`, `onCut`; `Geo.waterPoly` (cft-world) | Per vertex in `guv.x`, body size 0..1 in `guv.y`. Tile cuts and halves that touch are not shores |
 | Waves | `WAVES` | 12 directional sines of unrelated lengths, bent by noise, ruffled in wind patches (`wRuf`); waves smaller than a pixel become roughness. The mirror pass in cft-post.js uses the same function |
 | Colour | `COLOR` | Bed photo seen through the bent ray, dimmed per colour by the metres of water (Beer-Lambert), plus the water's own murk. Uneven muddy edge, faint caustics in the shallows only |

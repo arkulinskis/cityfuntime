@@ -198,7 +198,7 @@ Spot id = `'q' + round(lat × 20000) + ':' + round(lon × 20000)` (stable across
 | `ducks` / `ducksLow` | ducks around you at the end of the opening |
 | `ammoStart`, `ammoMax`, `ammoCrate` | ammo; a crate gives `ammoCrate + floor(level / 2)` |
 | `ammoCrates`, `crateMin`, `crateMax` | crates kept around you and their distance band |
-| `waterMax`, `voltMax`, `foamMax`, `waterStart`, `voltStart`, `waterOrb`, `voltOrb`, `hydrant` | power charges and refills (`foamPick` exists but is unused: a foam pickup sets `foamMax`) |
+| `foamMax`, `foamNear`, `foamMost`, `hydrant` | how full an extinguisher is, how close to a fire the next one stands, how many there are at once, what a hydrant refills |
 | `orbs` | water/lightning orbs kept around you |
 | `waterRange`, `waterKnock`, `voltRange`, `voltDmg`, `voltChain`, `wetMul` | powers (damage × `D.calc.dmgMul(level)`) |
 | `fireMax`, `fireMaxLow`, `fireSpread`, `fireHurt`, `fireEvery` | fire |

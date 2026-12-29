@@ -146,7 +146,7 @@ function attach(G, api) {
   }
   function tkThrow() {
     if (!held) return false;
-    const r = ray(), p = P();
+    const r = ray();
     const dx = r ? r.dx : -Math.sin(W.player.face), dy = r ? r.dy : 0, dz = r ? r.dz : -Math.cos(W.player.face);
     const v = new THREE.Vector3(dx, dy + 0.12, dz).normalize().multiplyScalar(T.tkThrow);
     if (held.c) { held.c.state = 'fly'; held.c.lift = false; held.c.hit = null; held.c.thrown = true; held.c.src = null; held.c.v.copy(v); held.c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }

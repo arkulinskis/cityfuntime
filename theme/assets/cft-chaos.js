@@ -34,16 +34,14 @@ function attach(G, api) {
   const rnd = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const P = () => W.player.pos;
-  const fmt$ = G.fmt$;
   const GEO = W.GEO, SPH = GEO.SPHERE, CYL = GEO.CYL, CONE = GEO.CONE, TOR = GEO.TORUS;
   const C = { shots: [], critters: [], rot: [], pinatas: [], balls: [], holes: [], cushions: [], tubes: [], sky: [], hoops: [] };
-  let alive = true, fartCd = 0, chatT = 6, rotT = 20, toyT = 0, skyT = 0, critT = 0, airAcc = 0, fuel = 1, flying = null, hideT = 0, hideAt = null, lagT = 0, wasDying = false, swoopT = 0;
+  let alive = true, fartCd = 0, chatT = 6, rotT = 20, toyT = 0, skyT = 0, critT = 0, airAcc = 0, fuel = 1, flying = null, hideT = 0, hideAt = null, lagT = 0, wasDying = false;
   const calm = () => !!(window.CFT_TEST && window.CFT_TEST.calm);
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
   const onStory = () => G.storyOn ? G.storyOn() : !!(save().m['c1-couch'] && save().m['c1-couch'].s === 'done');  // also true in the campaign's opening chaos
   const onFoot = () => W.ride().mode !== 'drive';
   const later = (ms, fn) => setTimeout(() => { if (alive) fn(); }, ms);
-  const hype = () => G.hero;
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   function st() {
     const s = save();
@@ -1117,7 +1115,7 @@ function attach(G, api) {
   function blimpModel(text) {
     const g = new THREE.Group(), m = new W.Merge();
     m.add(SPH, 0xd6dbe3, 0, 0, 0, 0, 0, 0, 7, 5, 18); m.add(SPH, 0xff5c8a, 0, 0, 0, 0, 0, 0, 7.1, 1.2, 18.1); m.box(2, 1.2, 4, 0x33373f, 0, -2.9, -1);
-    for (const [rx, rz] of [[0, 0], [0, Math.PI / 2], [0, Math.PI], [0, -Math.PI / 2]]) m.add(CONE, 0xff5c8a, Math.sin(rz) * 2.2, Math.cos(rz) * 2.2, 8, Math.PI / 2, 0, rz, 0.4, 3.4, 2.4);
+    for (const rz of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) m.add(CONE, 0xff5c8a, Math.sin(rz) * 2.2, Math.cos(rz) * 2.2, 8, Math.PI / 2, 0, rz, 0.4, 3.4, 2.4);
     g.add(toy(m.mesh(), 'blimp'));
     for (const sx of [-1, 1]) { const l = W.label(text, { size: 60, height: 2.6, bg: 'rgba(255,194,31,.96)', fg: '#1f1a3d', border: '#1f1a3d' }); l.position.set(sx * 4, 0, 0); g.add(l); }
     return g;
@@ -1169,7 +1167,6 @@ function attach(G, api) {
   }
 
   // screenshots and the play-test panel: put one of each where you want it
-  C.toyModel = k => k === 'pinata' ? pinataModel(CH.PINATA_COLS[4]) : k === 'tube' ? tubeModel(CH.TUBE_COLS[3]) : k === 'blimp' ? blimpModel(CH.BLIMPS[0]) : k === 'hab' ? balloonModel() : k === 'whale' ? whaleModel() : k === 'balloon' ? balloonMesh(0xff5c8a) : k === 'ball' ? ballMesh() : k === 'waterballoon' ? projMesh('balloon') : k === 'cushion' ? cushionMesh() : k === 'hole' ? holeMesh() : k === 'hoop' ? hoopMesh() : projMesh(k);
   C.spawnSky = function (kind, x, y, z) { const obj = kind === 'blimp' ? blimpModel(pick(CH.BLIMPS)) : kind === 'whale' ? whaleModel() : balloonModel(); obj.position.set(x, y, z); W.scene.add(obj); C.sky.push({ kind, obj, x, z, y, vx: 0, vz: 0, t: 0 }); return obj; };
   C.spawnTube = function (x, z) { const obj = tubeModel(pick(CH.TUBE_COLS)); obj.position.set(x, gy(x, z), z); W.scene.add(obj); const t = { obj, x, z, id: 'test:' + C.tubes.length, wild: 0 }; C.tubes.push(t); return t; };
   // ------------------------------------------------------------------ street events (cft-fun.js runs the timer; D.EVENTS with chaos: true)

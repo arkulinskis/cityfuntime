@@ -94,6 +94,27 @@ def path_exists(tok, doc):
     return pathlib.Path(t).is_absolute() and pathlib.Path(t).exists()
 
 
+def labels():
+    """Every engine file is loaded, hashed and labelled in all the places that list them."""
+    read = lambda p: (ROOT / p).read_text(encoding="utf-8")
+    names = lambda t: re.findall(r"""['"]([\w.-]+\.js)['"]""", t)
+    order = names(re.search(r"var ALL = \[(.*?)\]", read("theme/assets/cft-kit.js"), re.S).group(1))
+    engine = names(re.search(r"^ENGINE = \[(.*?)\]", read("tools/live/harness.py"), re.S | re.M).group(1))
+    arch, index, meta = read("docs/dev/architecture.md"), read("FIX_INDEX.md"), read("anvil.yaml")
+    table = re.findall(r"^\| \d+ \| ([\w.-]+\.js) \|", arch, re.M)
+    bad = [] if order == engine else ["ENGINE in tools/live/harness.py is not ALL in cft-kit.js"]
+    bad += [] if order == table else ["the load table in docs/dev/architecture.md is not ALL in cft-kit.js: " + ", ".join(sorted(set(order) ^ set(table)) or ["other order"])]
+    parts = index[index.index("## Parts of the game"):index.index("## Balance first")]
+    for f in sorted((ROOT / "theme/assets").glob("cft-*.js")):
+        if "`" + f.name + "`" not in parts:
+            bad.append(f.name + " has no row in Parts of the game (FIX_INDEX.md)")
+        if "_/theme/" + f.name + "?v=" not in meta:
+            bad.append(f.name + " has no cft-asset tag in anvil.yaml")
+        if not re.match(r"\s*(/\*|//)", f.read_text(encoding="utf-8")):
+            bad.append(f.name + " doesn't say what it is in its first line")
+    return bad
+
+
 def main():
     verbose = "-v" in sys.argv
     check_lines = "--lines" in sys.argv
@@ -158,8 +179,11 @@ def main():
         print(f"  ... {len(missing) - 40} more (-v)")
     for doc, n, name, ln, fname, real in line_warn:
         print(f"  LINE DRIFT: {rel(doc)}:{n}  `{name}` says ~L{ln}, {fname} defines it at {real}")
-    if missing:
-        print(f"DOC CHECK FAILED: {len(missing)} unresolved")
+    bad = labels()
+    for b in bad:
+        print("  LABEL: " + b)
+    if missing or bad:
+        print(f"DOC CHECK FAILED: {len(missing) + len(bad)} unresolved")
         return 1
     print("DOC CHECK PASSED" + (f" ({len(line_warn)} line hints drifted)" if line_warn else ""))
     return 0

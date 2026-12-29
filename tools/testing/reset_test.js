@@ -14,7 +14,7 @@ function world(signedIn) {
   const scripts = [];
   const document = { querySelectorAll: () => [], createElement: () => ({}), documentElement: { style: { setProperty() {} }, clientWidth: 1280 }, head: { appendChild: s => { scripts.push(s); setTimeout(s.onload, 0); } },
     addEventListener() {}, removeEventListener() {}, hidden: false };
-  const win = { localStorage, document, setTimeout, clearTimeout, console, alert: m => { win.alerted = m; } };
+  const win = { localStorage, document, location: { search: '' }, setTimeout, clearTimeout, console, alert: m => { win.alerted = m; } };
   win.window = win; win.innerWidth = 1280; win.innerHeight = 720; win.addEventListener = win.removeEventListener = () => {};
   win.CFT_HOST = { call(fn, args) {
     server.calls.push(fn); const a = JSON.parse(args);

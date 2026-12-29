@@ -1118,7 +1118,7 @@ function mount(root, opts) {
   }
   G.targetXZ = targetXZ;
   function stepGoal(id) {
-    const ms = save.m[id], step = curStep(id), m = getM(id);
+    const ms = save.m[id], step = curStep(id);
     if (!step) return null;
     const p = P();
     const at = (q, label, e) => q ? Object.assign({ label, e }, q.x != null ? q : xz(q)) : null;
@@ -1272,6 +1272,8 @@ function mount(root, opts) {
   // written lines stay as they are (their voice files are named after them); this is only what is shown (2026-12-25).
   const KEYS = /\b(W|A|S|D|E|F|G|Q|R|C|T|V|Shift|Space|Tab|mouse|click|press|\(\d\))\b/;
   G.hintText = function (t) {
+    const two = /^(.*?\()([^();]*); phone: ([^)]*)(\).*)$/.exec(t);   // "do it (keys; phone: fingers)": one of the two
+    if (two) return two[1] + (U.canvas.parentElement.classList.contains('touch') ? two[3] : two[2]) + two[4];
     const m = /^(.*?)\s*\(phone: ([^)]*)\)(.*)$/.exec(t), th = U.canvas.parentElement.classList.contains('touch');
     if (!m) return th ? t.replace(/ \((?:hold|press|tap) [A-Z](?: or [A-Z])*\)/g, '').replace('C (🔨 on a phone), look, click', '🔨, look, tap') : t.replace(/ \(🔨 on a phone\)/, '');
     if (!th) return m[1] + m[3];
@@ -3361,6 +3363,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (G.moves) extra.push(G.moves.sample());
       if (G.wacky) extra.push(G.wacky.sample());
       if (G.story) extra.push(G.story.sample());
+      if (G.roofs) extra.push(G.roofs.sample());
       if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
       if (G.build) extra.push(G.build.sample());
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });

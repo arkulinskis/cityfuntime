@@ -41,7 +41,7 @@ function attach(G, api) {
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const sfx = k => { const s = G.chaos && G.chaos.sfx; if (s && s[k]) s[k](); };
   const V3 = THREE.Vector3, Q4 = THREE.Quaternion, UP = new V3(0, 1, 0);
-  const _v = new V3(), _v2 = new V3(), _q = new Q4(), _q2 = new Q4(), _e = new THREE.Euler();
+  const _v = new V3(), _v2 = new V3(), _q = new Q4(), _e = new THREE.Euler();
   const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
   // ------------------------------------------------------------------ the weird insides, one per way of going (metres / 7 a tile)
@@ -672,7 +672,7 @@ function attach(G, api) {
   const WRONG = {};
   const wrongMesh = kind => {   // built once each, 1 m wide, standing on y = 0
     if (!WRONG[kind]) {
-      const m = new W.Merge(), { SPHERE: S, CYL: C, CONE: N, TORUS: O } = W.GEO;
+      const m = new W.Merge(), { SPHERE: S, CYL: C, CONE: N } = W.GEO;
       if (kind === 'hat') { m.add(N, 0xff5cc8, 0, 0.5, 0, 0, 0, 0, 0.8, 1, 0.8); for (let i = 0; i < 7; i++) { const a = i * 2.1, y = 0.12 + i * 0.1, r = 0.4 * (1 - y) + 0.01; m.add(S, [0xffe14d, 0x5ce1ff, 0xffffff][i % 3], Math.cos(a) * r, y, Math.sin(a) * r, 0, 0, 0, 0.12, 0.12, 0.12); } m.add(S, 0xffe14d, 0, 1.02, 0, 0, 0, 0, 0.24, 0.24, 0.24); }
       if (kind === 'beanie') { m.add(S, 0xe8453c, 0, 0, 0, 0, 0, 0, 0.9, 0.7, 0.9); m.add(C, 0xffc21f, 0, 0.42, 0, 0, 0, 0, 0.05, 0.2, 0.05); m.box(0.9, 0.03, 0.14, 0x5ce1ff, 0, 0.52, 0); }
       if (kind === 'bow') { m.add(N, 0xff5c8a, -0.26, 0.24, 0, 0, 0, -Math.PI / 2, 0.44, 0.5, 0.24); m.add(N, 0xff5c8a, 0.26, 0.24, 0, 0, 0, Math.PI / 2, 0.44, 0.5, 0.24); m.add(S, 0xc92f62, 0, 0.24, 0, 0, 0, 0, 0.2, 0.2, 0.2); }

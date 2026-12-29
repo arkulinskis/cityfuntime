@@ -85,11 +85,11 @@ Real code/doc mismatches the doc writers found. None was fixed; each is recorded
 |---|---|
 | cft-fun.js `strike` + cft-color.js `checkDone` | both bump `save.counters.blocks`, so restoring a colour block advances the "Block 3 attacks" mission step |
 | cft-game.js `addXp` | rested XP is spent by `'explore'` XP too; the cft-rpg.js header says only monster/pickup/job XP |
-| cft-camp.js | `D.TUNE.camp.foamPick` is unused; the `[data-boss]` HUD bar is always hidden (MEGA info is on name plates) |
+| cft-camp.js | the `[data-boss]` HUD bar is always hidden (MEGA info is on name plates) |
 | cft-wild.js | `D.TUNE.wild.airAim` is unused (`airAimCost` is what's read) |
 | cft-hero.js | header names `H.interaction`, which doesn't exist; swagger bar uses hard-coded `mainT / 25` instead of `TH.mainSecs` |
 | cft-game.js | pickups without XP do `save.xp += 1` with no level-up check |
-| cft-content.js | `D.PED_TIPS` is never read; the mission comment lists `req` keys (`apt`, `friends`, `turf`, `biz`, `own`) that `reqMet` ignores; content_check doesn't verify mission chapters or counters |
+| cft-content.js | the mission comment lists `req` keys (`apt`, `friends`, `turf`, `biz`, `own`) that `reqMet` ignores; content_check doesn't verify mission chapters or counters |
 | cft-world.js | reads hooks no module sets (`W.onPlace`, `W.onHonk`, `W.onBirds`, `W.lifeMul`, `W.onJump2`, `W.wantLock`); cft-chaos reads `W.MAT_VC`, which isn't exported (it has a fallback) |
 | server_code/Game.py | net worth uses hard-coded `BIZ_COST` / `APT_VALUE`, so balance overrides don't reach the leaderboard |
 | SKILL.md | older numbers (night/day spawns, keys 1–4, the `ALL` list, `.cft-boss` bar) are out of date; these docs follow the code |

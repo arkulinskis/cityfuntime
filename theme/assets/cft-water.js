@@ -68,6 +68,9 @@ function create(o) {
   const GS = o.GS, key = (i, j) => i * 1e6 + j, nodes = new Map(), all = [], C = 12;
   const inRing = (p, x, z) => { let s = false; for (let i = 0, k = p.length - 2; i < p.length; k = i, i += 2) if ((p[i + 1] > z) !== (p[k + 1] > z) && x < (p[k] - p[i]) * (z - p[i + 1]) / (p[k + 1] - p[i + 1]) + p[i]) s = !s; return s; };
   const inside = (q, x, z) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inRing(q.p, x, z) && !q.hs.some(h => inRing(h, x, z));
+  // The bank, ring by ring of grid nodes from the water: at most BANK metres above it, at least FOOT. The far rings only matter on a
+  // steep hillside: there the bank goes on as a slope until it meets the real ground (it was a wall of 8 to 12 m).
+  const BANK = [0, 0.04, 0.8, 2.4, 5, 7.8, 10.6, 13.4], FOOT = [0, 0.02, 0.12, -2.4, -5.2, -8, -10.8, -13.6];
   const A = {};
   A.add = function (t) {
     const { ox, oz, s: k } = t, conv = p => { const r = new Array(p.length); for (let i = 0; i < p.length; i += 2) { r[i] = ox + p[i] * k; r[i + 1] = oz + p[i + 1] * k; } return r; }, P = [];
@@ -78,7 +81,6 @@ function create(o) {
     });
     if (!P.length) return [];
     // an edge that runs along its sub-tile's border is where the map was cut, not a shore: pieces that meet there are one water
-    const onCut = (s, x1, z1, x2, z2) => { const n = (a, b, v) => Math.abs(a - v) < 0.35 && Math.abs(b - v) < 0.35; return n(x1, x2, s.x0) || n(x1, x2, s.x1) || n(z1, z2, s.z0) || n(z1, z2, s.z1); };
     const root = q => { while (q.up) q = q.up; return q; };
     for (const q of P) for (let i = 0; i < q.p.length; i += 2) {
       const j = (i + 2) % q.p.length, x1 = q.p[i], z1 = q.p[i + 1], x2 = q.p[j], z2 = q.p[j + 1]; if (Math.hypot(x2 - x1, z2 - z1) < 0.2) continue;
@@ -100,10 +102,10 @@ function create(o) {
         // every grid square the shore runs through lies low, or a corner of the lawn would stand up out of a narrow pond
         for (const p of [q.p].concat(q.hs)) for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length, n = Math.ceil(Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]) / GS * 3) || 1; for (let u = 0; u < n; u++) low(b, Math.floor((p[i] + (p[j] - p[i]) * u / n) / GS), Math.floor((p[i + 1] + (p[j + 1] - p[i + 1]) * u / n) / GS)); }
         if (!got) for (let i = 0; i < q.p.length; i += 2) { const a = Math.floor(q.p[i] / GS), c = Math.floor(q.p[i + 1] / GS); for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (!nodes.has(key(a + u, c + v))) { nodes.set(key(a + u, c + v), { b, k: 0 }); b.at.push(a + u, c + v); } }   // a brook thinner than the grid
-        boxes.push([q.x0 - 3 * GS, q.z0 - 3 * GS, q.x1 + 3 * GS, q.z1 + 3 * GS]);
+        { const m = BANK.length * GS; boxes.push([q.x0 - m, q.z0 - m, q.x1 + m, q.z1 + m]); }
       }
-      // three rings of bank round it, never much higher than the water (BANK)
-      let ring = b.at; for (let k = 1; k <= 3; k++) { const next = k === 1 ? b.rim : []; for (let i = 0; i < ring.length; i += 2) for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const c = key(ring[i] + u, ring[i + 1] + v), o = nodes.get(c); if (!o || o.k > k) { nodes.set(c, { b, k }); next.push(ring[i] + u, ring[i + 1] + v); } } if (k > 1) b.rim = b.rim.concat(next); ring = next; }
+      // rings of bank round it (BANK, FOOT)
+      let ring = b.at; const both = []; for (let k = 1; k < BANK.length; k++) { const next = k === 1 ? b.rim : []; for (let i = 0; i < ring.length; i += 2) for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const c = key(ring[i] + u, ring[i + 1] + v), o = nodes.get(c); if (!o || o.k > k) { nodes.set(c, o && o.b !== b ? { b, k, b2: o.b, k2: o.k } : { b, k, b2: o && o.b2, k2: o && o.k2 }); next.push(ring[i] + u, ring[i + 1] + v); } else if (o.b !== b && !o.b2) { o.b2 = b; o.k2 = k; both.push(ring[i] + u, ring[i + 1] + v); } } if (k > 1) b.rim = b.rim.concat(next); ring = next; } b.rim = b.rim.concat(both);
       // the same lake on the next map tile: it keeps the level it has there
       b.x0 = Math.min(...b.pieces.map(q => q.x0)); b.x1 = Math.max(...b.pieces.map(q => q.x1)); b.z0 = Math.min(...b.pieces.map(q => q.z0)); b.z1 = Math.max(...b.pieces.map(q => q.z1));
       b.kin = all.filter(a => a.x0 < b.x1 + 2 && a.x1 > b.x0 - 2 && a.z0 < b.z1 + 2 && a.z1 > b.z0 - 2 && a.pieces.some(p => b.pieces.some(q => p.x0 < q.x1 + 1 && p.x1 > q.x0 - 1 && p.z0 < q.z1 + 1 && p.z1 > q.z0 - 1)));
@@ -124,12 +126,16 @@ function create(o) {
     for (const q of fam) if (q.L == null) q.L = L;
     return b.L;
   }
-  const BANK = [0, 0.04, 0.8, 2.4];
   A.any = () => nodes.size > 0;
   A.node = function (i, j, h) {
     const n = nodes.get(key(i, j)); if (!n) return h; const L = level(n.b); if (L !== L) return h;
     if (n.b.falls) return h;
-    return n.k ? Math.max(L + (n.k > 1 ? 0.12 : 0.02), Math.min(h, L + BANK[n.k])) : L;
+    if (!n.k) return L;
+    let lo = L + FOOT[n.k], hi = L + BANK[n.k];
+    if (n.k > 1 && n.b2) {   // two waters close together (a canal above a river): this node is in the bank of both; where they can't agree, halfway
+      const M = level(n.b2); if (M === M && !n.b2.falls) { lo = Math.max(lo, M + FOOT[n.k2]); hi = Math.min(hi, M + BANK[n.k2]); if (lo > hi) return (lo + hi) / 2; }
+    }
+    return Math.max(lo, Math.min(h, hi));
   };
   A.touched = function (f) { for (const b of all) if (!b.told) { b.told = 1; for (const l of [b.at, b.rim]) for (let i = 0; i < l.length; i += 2) f(l[i], l[i + 1]); b.rim = null; } };
   A.shore = function (q, x, z) {

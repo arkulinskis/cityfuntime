@@ -9,7 +9,7 @@
 | Attached as | `G.house = CFTHouse.attach(G, { bump })` in cft-game.js `startWorld`, only `if (G.aim && G.wreck)`, after G.wreck |
 | Ticked by | cft-game frame: `G.house.tick(dt, paused \|\| rt.busy)` |
 | Destroyed by | cft-game `destroy()` -> `G.house.destroy()` (every building stands again) |
-| Data | `D.TUNE.house` (cft-content.js): `recharge`, `rebuild`, `restSecs`, `flySecs`, `chunksMax`, `speed`, `range`, `maxPower`, `tkRange`, `tkThrow`, `tkDmg` |
+| Data | `D.TUNE.house` (cft-content.js): `recharge`, `rebuild`, `restSecs`, `flySecs`, `speed`, `range`, `maxPower`, `tkRange`, `tkThrow`, `tkDmg` |
 | State | `save.house.kaiju` (kaijus beaten since the gun was found = its power) |
 | Tests | `tools/live/housetest.js` (`python -I tools/live/game_test.py --house`) |
 

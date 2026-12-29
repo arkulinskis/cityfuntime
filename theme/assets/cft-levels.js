@@ -18,7 +18,7 @@
 const CLEAR = 4.7, CLEAR_PATH = 3.4, SLAB = 0.7;            // deck top over the road below (metres), over a footpath, deck thickness
 const HEAD = 4.4, COVER = 5, COVER_MIN = 3.7, ROOF = 0.45;  // tunnel: free height, floor under the ground, the least that still gets a roof, roof thickness
 const GRADE = 0.17, STEP = 3, B = 25, HUMP = 0.7;
-const key = (i, j) => i * 1e6 + j, NEARLY = 0.6;
+const key = (i, j) => i * 1e6 + j;
 
 function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers the terrain grid node there, GS }
   const segs = new Map(), nodes = new Map(), lifts = [], walls = new Map(), L = { lifts, solves: 0, ms: 0, burned: 0, dirty: false };
@@ -75,7 +75,7 @@ function create(o) {   // o: { ground(x, z), known(x, z), cap(x, z, y) lowers th
 
   function outside(r, n) { const b = r.box; return b && (n.x < b[0] || n.x > b[2] || n.z < b[1] || n.z > b[3]); }
   function stitch(r) {   // an end cut at the tile's edge goes on along the line of the tile next door
-    for (const [s, n] of [r.at[0], r.at[r.at.length - 1]]) {
+    for (const [, n] of [r.at[0], r.at[r.at.length - 1]]) {
       if (n.tied || !outside(r, n)) continue;
       for (const g of cell(segs, n.x, n.z) || []) { const q = g.r; if (!q.lift || q === r || !q.tu !== !r.tu || q.box === r.box) continue; const [qs, d] = where(q, n.x, n.z); if (d > 1.3) continue;
         n.tied = true; if (!q.at.some(e => e[1] === n)) { n.on.push([q, qs]); q.at.push([qs, n]); q.at.sort((a, b) => a[0] - b[0]); fresh.add(q); } break; }

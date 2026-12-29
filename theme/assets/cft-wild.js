@@ -35,7 +35,6 @@ function attach(G, api) {
   let alive = true, regenWait = 0, shownT = 0, dodgeT = -9, flurry = 0, gliding = false, soakT = 0, viewT = 0, giggled = new Set(), climbAcc = 0, glideAcc = 0, lastFall = 0, steamT = 0;
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const mayhem = k => { if (G.chaos) G.chaos.add(k); };
-  const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
   const free = () => !!(G.camp && G.camp.inIntro());   // the opening: stamina is free
   const tip = (k, text) => { const s = st(); if (s.tips[k]) return; s.tips[k] = 1; U.tip(text, () => { delete s.tips[k]; }); G.dirty(); };
   function st() {

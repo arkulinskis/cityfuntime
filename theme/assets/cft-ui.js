@@ -1683,8 +1683,9 @@ function create(G, root) {
   $('[data-colour]').addEventListener('click', () => U.phone('colour'));
   $('[data-jump]').addEventListener('touchstart', e => { if (G.W) { G.W.input.jump = true; G.W.input.hold = true; } e.preventDefault(); }, { passive: false });
   for (const ev of ['touchend', 'touchcancel']) $('[data-jump]').addEventListener(ev, () => { if (G.W) G.W.input.hold = false; });  // held: jetpack thrust, gliding
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { hadMouse = true; words.mouseGone(); if (stack.length && G.W) G.W.unlock(); }   // a sheet opened while the browser was still capturing
-    if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; });
+  const onLock = () => { if (document.pointerLockElement) { hadMouse = true; words.mouseGone(); if (stack.length && G.W) G.W.unlock(); }   // a sheet opened while the browser was still capturing
+    if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; };
+  document.addEventListener('pointerlockchange', onLock);
 
   // ------------------------------------------------------------------ the phone
   const APPS = [
@@ -2107,7 +2108,7 @@ function create(G, root) {
   };
   VIEWS.chaos = function () {
     if (!G.chaos) return '<div class="cft-empty">🤪<p>The chaos is still loading.</p></div>';
-    const v = G.chaos.summary(), s = save(), RAR = { legendary: '👑 Legendary', rare: '💎 Rare', common: 'Common', neighbour: 'Neighbour' };
+    const v = G.chaos.summary(), s = save();
     const fly = v.fly === 'jet' ? '🫘 Bean jetpack: hold Space in the air (refills on the ground). Golden ⭕ sky hoops pay out.' : v.fly === 'glide' ? '🦇 Swoop Jacket: hold Space while falling, no stamina needed. Golden ⭕ sky hoops pay out.' : 'Nothing yet. Hardware stores sell the 🫘 Bean jetpack, clothes shops the 🦇 Swoop Jacket (back slot).';
     return '<div class="cft-pcard cft-aura"><b>😎 ' + v.aura.toLocaleString() + ' aura</b><span>Best mayhem: ' + (v.best ? v.best.toLocaleString() + ' pts (rank ' + esc(v.bestRank) + ')' : 'none yet') + '</span>' +
       '<small>Chain chaos without stopping (bonks, smashes, stunts, piñatas, launches, photos) and watch the meter at the top climb D → SSS. Stop for a few seconds and it cashes in. Getting pooped on by a seagull costs aura. Such is life.</small></div>' +
@@ -2440,7 +2441,6 @@ function create(G, root) {
     draw(ov);
   };
   U.metroPanel = function (here) {
-    const s = save();
     const list = G.rides(here);
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🚇</span><div><b>' + esc(here.name || 'Metro') + '</b><small>Ride to any station you\'ve freed from its guardian · $3</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div>' +
       (list.length ? list.map((m, i) => '<div class="cft-li"><span>🚉</span><div><b>' + esc(m.name) + '</b><small>' + (G.W ? Math.round(Math.hypot(G.xz(m).x - G.W.player.pos.x, G.xz(m).z - G.W.player.pos.z)) + ' m away' : '') + '</small></div><button type="button" class="cft-btn sm primary" data-i="' + i + '">Ride</button></div>').join('')
@@ -2457,6 +2457,7 @@ function create(G, root) {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp); window.removeEventListener('keydown', talkDown, true); window.removeEventListener('keyup', talkUp, true);
     window.removeEventListener('blur', unaim);
+    document.removeEventListener('pointerlockchange', onLock);
     window.removeEventListener('mouseup', onMouseUp);
     window.removeEventListener('resize', sizeMinimap);
     window.removeEventListener('resize', U.fit);

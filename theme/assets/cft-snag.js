@@ -103,9 +103,9 @@ function attach(G, api) {
           if (g.swap) { g.swap.t += dt / Math.max(0.24, T.cupT - 0.05 * g.lvl + 0.16 * g.ease); if (g.swap.t >= 1) { const { a, b } = g.swap, s = a.userData.slot; a.userData.slot = b.userData.slot; b.userData.slot = s; g.swap = null; g.left--; if (!g.left) { g.mode = 'pick'; g.say = TX.cups.pick; chirp(700, 1100, 0.15, 'square', 0.05); } } }
           else { const i = Math.floor(Math.random() * 3); g.swap = { a: g.cups[i], b: g.cups[(i + 1 + Math.floor(Math.random() * 2)) % 3], t: 0 }; chirp(260 + Math.random() * 90, 180, 0.09, 'triangle', 0.09); }
         } else if (g.mode === 'open' && g.mt <= 0) { if (g.lift === cup) win(g); else slip(g); if (!g.over && g.mode === 'open') KINDS.cups.begin(g); return; }
-        let near = null, nd = 1.9, h = 0;
+        let near = null, nd = 1.9;
         for (const c of g.cups) { const [x, z] = slot(c), wx = x * cc + z * sn, wz = -x * sn + z * cc, up = (g.mode === 'show' && c === cup) ? clamp(g.mt / 0.35, 0, 1) : g.mode === 'open' && (c === g.lift || (g.lift !== cup && c === cup && g.mt < 0.55)) ? clamp((g.mode === 'open' ? 1.1 - g.mt : 0) * 6, 0, 1) : 0;
-          c.position.set(wx, up * 0.85, wz); c.rotation.set(0, g.ang, up * 0.35); if (c === cup) g.at = [g.x + wx, g.y + 0.36, g.z + wz, g.t * 2.6]; const d = Math.hypot(p.x - g.x - wx, p.z - g.z - wz); if (d < nd) { nd = d; near = c; h = up; } }
+          c.position.set(wx, up * 0.85, wz); c.rotation.set(0, g.ang, up * 0.35); if (c === cup) g.at = [g.x + wx, g.y + 0.36, g.z + wz, g.t * 2.6]; const d = Math.hypot(p.x - g.x - wx, p.z - g.z - wz); if (d < nd) { nd = d; near = c; } }
         g.k.mesh.visible = g.mode === 'show' || g.mode === 'open'; g.near = g.mode === 'pick' ? near : null; g.mark.visible = !!g.near; if (g.near) { g.mark.position.set(g.near.position.x, 0.05, g.near.position.z); g.mark.scale.setScalar(0.58 + Math.sin(g.t * 8) * 0.04); }
       },
       act: g => g.mode === 'pick' && g.near ? { t: TX.e.cups, fn() { g.lift = g.near; g.mode = 'open'; g.mt = 1.1; chirp(300, 700, 0.15, 'triangle', 0.1); } } : null },

@@ -220,7 +220,6 @@ function attach(G, api) {
     for (const m of F.monsters) if (m.mcd > 0) m.mcd -= dt;
   };
   M.speedMul = () => (rootT > 0 ? 0.08 : slowT > 0 && !(W.dodging && W.dodging()) ? 0.5 : 1);
-  M.rooted = () => rootT > 0;
 
   // ------------------------------------------------------------------ who attacks, and with what
   const big = m => !!(m.def.boss || m.guard || m.def.rare || m.champ || m.captain || T.heavy.includes(m.kind));

@@ -276,8 +276,8 @@ function attach(G, api) {
   }
   function confirmMove() { const s = st(); if (s.moveAsk && now() - s.moveAsk < 8) { s.moveAsk = 0; return true; } s.moveAsk = now(); U.toast('🏴 Move your base here? What you built at the old one is packed up (you get the materials back). Click again to move.'); return false; }
   function plantFlag(q) {
-    const s = st(); let n = 0;
-    for (const p of pieces.filter(o => o.base)) { for (const k in costOf(K[p.k])) if (k !== 'money' && p.k !== 'flag') { s.mats[k] = Math.min(T.matMax, s.mats[k] + K[p.k].cost[k]); n++; } gone(p); }
+    const s = st();
+    for (const p of pieces.filter(o => o.base)) { for (const k in costOf(K[p.k])) if (k !== 'money' && p.k !== 'flag') { s.mats[k] = Math.min(T.matMax, s.mats[k] + K[p.k].cost[k]); } gone(p); }
     if (s.base && !loaded) for (const r of s.base.p) if (K[r[0]] && r[0] !== 'flag') for (const k in costOf(K[r[0]])) if (k !== 'money') s.mats[k] = Math.min(T.matMax, s.mats[k] + K[r[0]].cost[k]);
     const first = !s.base, ll = W.toLL(q.x, q.z); s.base = { lat: ll.lat, lon: ll.lon, a: q.th, p: [] }; loaded = true;
     U.banner(first ? '🏴 YOUR BASE!' : '🏴 Your base has moved', first ? 'Whatever you build on this roof stays for good. Nothing can knock this building down, and visitors leave money every morning.' : 'Everything you build on this roof stays for good.', 'done');

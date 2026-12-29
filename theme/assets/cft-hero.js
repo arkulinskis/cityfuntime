@@ -36,7 +36,7 @@ function attach(G, api) {
   const quiet = () => G.rt.busy || U.isOpen() || G.state() !== 'play';
   const onStory = () => G.storyOn ? G.storyOn() : !!(save().m['c1-couch'] && save().m['c1-couch'].s === 'done');  // also true in the campaign's opening chaos
   const H = {};
-  let alive = true, compT = 9, fanT = 70 + Math.random() * 60, giftT = 150 + Math.random() * 90, slowT = 0, outT = 0, blipT = 0, mainT = 0, mainFx = 0, swagUi = 0;
+  let alive = true, compT = 9, fanT = 70 + Math.random() * 60, giftT = 150 + Math.random() * 90, outT = 0, blipT = 0, mainT = 0, mainFx = 0, swagUi = 0;
   let killStreak = 0, killT = -99, smashStreak = 0, smashT = -99, mainLight = null, fan = null;
   // made at the start, dark: a light added in the middle of play makes every shader in the scene rebuild (a multi-second freeze)
   // in the scene, not on the avatar: the avatar hides when the camera is close, a hidden parent drops its light from the count
@@ -613,7 +613,7 @@ function attach(G, api) {
       }
       if (mainT <= 0 && mainLight) { mainLight.intensity = 0; H.word('Still iconic.', 'mint', 'Fill your swagger again'); }
     }
-    slowT -= dt; outT -= dt; blipT -= dt; swagUi -= dt;
+    outT -= dt; blipT -= dt; swagUi -= dt;
     if (outT <= 0) { outT = 1; outpostTick(); }
     if (blipT <= 0) { blipT = 0.25; updateBlips3D(); }
     if (swagUi <= 0) {

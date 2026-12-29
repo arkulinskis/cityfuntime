@@ -23,7 +23,7 @@
 
 function attach(G, api) {
   const D = G.D, W = G.W, U = G.ui, THREE = W.THREE, F = G.fun, T = D.WACKY, L = T.LINES;
-  const LOW = !W.renderer.shadowMap.enabled, CK = W.CHAR_K || 0.77;
+  const LOW = !W.renderer.shadowMap.enabled;
   const STILL = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -428,7 +428,7 @@ function attach(G, api) {
       ev.go = true; ev.ux = -Math.sin(f); ev.uz = -Math.cos(f); ev.fee = Math.max(10, Math.round(12 * lvl())); csfx('whoosh'); return true;
     },
     tick(ev, dt) {
-      const p = P(), pl = W.player;
+      const p = P();
       if (ev.loaves.length < ev.goal && ev.t > 0.5 + ev.loaves.length * 0.15 && !ev.done) {
         const s = F.streetSpot(p.x, p.z, 11, 34); if (s && !W.heightAt(s.x, s.z) && !ev.loaves.some(l => Math.hypot(l.x - s.x, l.z - s.z) < 6)) { const o = put(ev, loaf()), ring = flat(RING, 0xffc21f, 0.8); o.scale.setScalar(1.25); W.scene.add(ring); ring.position.set(s.x, gy(s.x, s.z) + 0.2, s.z); ev.loaves.push({ o, ring, x: s.x, z: s.z, y: gy(s.x, s.z) }); }
       }

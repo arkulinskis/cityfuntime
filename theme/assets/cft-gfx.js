@@ -1020,7 +1020,6 @@ function create(THREE, renderer) {
       tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
       tex.needsUpdate = true;
       MU.matTex.value = tex; MU.mOn.value = 1;
-      X.matReady = true;
     });
   })();
   const tangentNormal = `

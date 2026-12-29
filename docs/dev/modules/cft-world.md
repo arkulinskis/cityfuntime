@@ -14,7 +14,7 @@ about missions, money or saves: `cft-game.js` and the attach modules drive it th
 | `create(opts)` options | `canvas` (required), `quality` (`'low'` = phones / weak GPUs, anything else = high), `tune` (= `D.TUNE`, read once), `nopost`, `nomodels` |
 | Who calls it | cft-game.js (lifecycle, frame loop, setClock, hooks), and every attach module through `G.W`: cft-fun, cft-rpg, cft-hero, cft-chaos, cft-camp, cft-wild, cft-aim, cft-color, cft-stunt, cft-cine, cft-ui, cft-debug |
 | Needs before it (load order) | `three.min.js` (r149, `window.THREE`), `cft-tiles.js` (`window.TileMaker`), optional `cft-post.js` (`window.CFTPost`), `cft-gfx.js` (`window.CFTGfx`), `three-gltf.js` (`THREE.GLTFLoader`, `THREE.SkeletonUtils`), and at run time `window.CFT.tiles` from cft-kit.js (map backup). Order: cft-kit.js `ALL` = tools/live/harness.py `ENGINE` |
-| Size | ~5,270 lines, one closure: `create` holds everything |
+| Size | ~9,100 lines, one closure. Its parts with clean edges live in files of their own: the ground's surface in `cft-ground.js` (`CFTGround`), people, animals and figments' bodies in `cft-figures.js` (`CFTFigures`), both since 2026-12-28 and both called once by `create`; also cft-water, cft-levels, cft-streets, cft-crowd, cft-trees, cft-bits, cft-faces, cft-drift. What this page says about those subjects still holds, only the file changed: `python -I tools/where.py --def <name>` says which |
 | Test flags (`tools/live/game_test.py`) | Pictures: `--shots` (day/dusk/night), `--ground`, `--gfx`, `--models`, `--people`, `--heroshots`, `--boroshots`, `--chaosshots`, `--stuntshots`, `--aimshots`. Tests that exercise world code: `--hero` (movement, smashing, borrowed cars), `--wild` (climbing, pavement footing), `--camp` (bouncy world, roofs), `--balance` (feet on roads, light through the day), `--color` (colour blocks, looking up), `--aim` (aim camera, web tether, arcs, gabled roofs), `--stunt` (car air), `--boro` (boroughs), `--fun` (signals, life, look), `--chaos` (decor) |
 | Find code | `python -I tools/where.py --toc cft-world.js` (every section and definition with line ranges) |
 
@@ -100,7 +100,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.buildingsNear`, `W.wallSpot`, `W.housenumbersNear`, `W.waterNear`, `W.areaNear` | | Building lists, the street-facing wall point of a building, house numbers, a street spot by water / by a park-like area | game |
 | `W.subs` / `W.subsNear` / `W.tiles` | | All sub-tiles / registered ones within r / the tile map | game, camp, wild |
 | `W.findArea` (~L4423) | `(kinds, minA) -> {x, z, k}` | Centre of the nearest park/plaza/... (tests, screenshots) | chaos |
-| `W.districtAt` (~L1098) / `W.districts` / `W.LOOKS` / `W.boroughsReady` | | Borough `{n, c, look}` at a point, all boroughs, the 12 looks, names loaded yet | rpg, ui, borotest |
+| `W.districtAt` (~L1098) / `W.districts` / `W.LOOKS` | | Borough `{n, c, look}` at a point, all boroughs, the 12 looks | rpg, ui, borotest |
 | `W.places`, `W.placeIds` | array, Set | Named places `{id, x, z, kind, name, pin:{x,z,yaw}, made?, virtual?}`; made-up shops have id `m:<tile>:<sub>:<building>` | chaos, debug, fun, game, hero |
 | `W.signals` / `W.signalState` (~L1679) | `()` / `(node, group) -> 0 red 1 yellow 2 green` | Traffic-light nodes and their state (18 s cycle) | funtest |
 | `W.signs` / `W.refreshSign` (~L4894) | `()` / `(placeId)` | Built shop signs; drop one so it is rebuilt with new info | signs: funtest; refreshSign: hero |
@@ -117,7 +117,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | `W.isSmashed` / `W.smashCount` | `(key)` / `()` | Session smash state | debug, tests |
 | `W.carAt` (~L1823) | `(x, z, R) -> parkedCar \| null` | A parked car's footprint at a point | fun |
 | `W.borrowable` / `W.borrowCar` / `W.parkCar` (~L1965) | `(x, z, r)` / `(pc) -> tint` / `(x, z, yaw, tint) -> pc` | Find, take (hides the instance) and park (a loose `W.vehicle` mesh) a car | hero, game |
-| `W.decorMesh`, `W.decorStats`, `W.decorCount`, `W.DECOR_KINDS` | | One decor piece as a mesh; decor counts | chaos |
+| `W.decorMesh`, `W.decorCount`, `W.DECOR_KINDS` | | One decor piece as a mesh; decor counts | chaos |
 | `W.treeMesh`, `W.bushMesh` | `(k, col)` / `(k)` | One tree / bush as a plain mesh | screenshots |
 | `W.Merge`, `W.GEO` | class, `{CYL, CYL8, SPHERE, CONE, BOX, TORUS}` | The vertex-colour geometry merger and shared primitives | chaos, wild |
 
@@ -324,7 +324,7 @@ flowchart TD
   B --> FX["updateFx (bursts, comic words)"]
   FX --> AR["updateArcs: updateReach, updateColorWaves, swing arcs, rainbow guides"]
   AR --> SM["updateSmash: debris, geysers, wreck fires, falling trees"]
-  SM --> LOD["updateLod (every 0.4 s: hi/lo models by LOD_R)"]
+  SM --> LOD["updateLod (every 0.4 s: shadows, near trees)"]
   LOD --> CAM["updateCamera (or cineCamera when W.cine) + followLight"]
   CAM --> SKY["updateSky"]
   SKY --> R{"opts.render !== false"}
@@ -373,7 +373,7 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `GS` | 5 m (low 8) | terrain grid; ground mesh and `groundAt` share it |
 | `CELL`, `LCELL`, `BUCKET`, `CH` | 1.5 m, 0.5 m, 25 m, 32 | grid cells, fine road grid, bucket size, chunk size |
 | `PERF.treeR` | 55 / 45 / 36 / 26 / 0 m by quality level | trees nearer than this are drawn with every branch (`updateNearTrees`) |
-| `LOD_R` | 140 m (+20 m hysteresis) | full trees/cars/bushes/small decor only nearer than this |
+| `PERF.treeR` / `carR` / `extraR` | 44 / 34 / 110 m | full trees, full parked cars, benches and small decor only nearer than this |
 | `FLOOR_H`, `WIN_W` | 3.3 m, 3.6 m | storey height and window bay (also assumed by cft-gfx's facade shader) |
 | `KERB_Y` | 0.13 m | pavement height; `standAt` adds the same |
 | `ROAD_STYLE[*].y` | 0.05-0.08 | road lift above the terrain (+0.03 in buildSub and `roadLiftCm`) |
@@ -485,7 +485,7 @@ What to look at:
 - **Shader cache keys**: `groundify` uses `cft-ground`, `greyify` appends
   `|cftgrey:<channel>`. Two materials with different patches and the same key share one program.
 - **Duplicated geometry rules that must stay in sync**: the road lift drawn in `buildSub` (`st.y + 0.03 + bridge 0.006`)
-  and `roadLiftCm`; pavement band widths in `paveW` (2.0 m residential / 2.6 m other), shapes in [cft-streets](cft-streets.md) through `streetPlan`, drawn by `layPavements`;
+  and `roadLiftCm`; pavement band widths in `paveW` (2.0 m residential / 2.6 m other), shapes in [cft-streets](cft-streets.md) through `streetPlanSteps`, drawn by `layPavements`;
   the gable ridge choice in `gable` and `gableRise`; `FLOOR_H` / `WIN_W` and cft-gfx's facade grid. Breaking one gives
   "legs in the ground" or sinking into roofs (both were real bugs, see SKILL.md).
 - **Determinism**: `layProps`, `layDecor`, `plantTrees` and made-up shop seeds are hashed from tile x/y and sub-tile index
@@ -548,8 +548,8 @@ What to look at:
 
 - **Quality governor** (`PERF`, `PERF_LEVELS`, `applyPerf`, `perfTick`, run from `draw`): frame times are averaged (`gov.ema`); about 2 s under 45 fps steps one level down, about 8 s over 57 fps one level up, never sooner than 6 s after a change. A level sets the pixel-ratio cap (1.5 at level 0, 0.7 at level 4), how often the shadow map is redrawn (`renderer.shadowMap.autoUpdate` is off; `draw` sets `needsUpdate` every `PERF.shadowEvery` frames), how far sub-tiles cast shadows (`PERF.shadowR`, in `lodSub` via `s.casters`), ambient occlusion (`POST.level`; cft-post's one-way `POST.adapt` watchdog is no longer called), the grass radius (`PERF.detailR` -> `DET_R`), how far realistic people are drawn and cast shadows (`PERF.modelR`, `PERF.modelShadowR`) and how many people walk around (`PERF.pedK` x `life.max`). `W.perf()` reads the state (fps included), `W.setPerf(n)` pins a level, `W.setPerf(null)` lets it adapt. Since 2026-12-24 each level also has a limit in million pixels (`mp`, 5.6 at the top): on 4K Auto starts at about 85% sharpness in a browser window, draws every pixel after 8 s of fast frames (`gov.full`) and gives only that back when it gets slow. No limit for Gorgeous picked by hand or the Sharpness switch.
 - **Realistic people are culled**: `syncModels` hides a model outside the camera frustum (a 1.6 m sphere at the figure, `_frus`) or beyond `PERF.modelR`, and skips its bones while hidden; you are always drawn. Skinned meshes keep `frustumCulled = false` (their bind-pose bounds are wrong), so this is the only culling they get.
-- **Near-only small things**: benches, hydrants, bins, boxes and every decor piece except bunting are lod `hi` (hidden beyond `LOD_R`); lamps stay. Measured in the Plateau: 6.1 M -> 4.4 M triangles a frame, 912 -> 577 draw calls, before the governor lowers anything.
-- **Punch**: `W.swing` with nothing in the hand (`weaponKind` null) plays a punch (`punching`, `punchSide` alternates the fists): chambered at the chin, snapped straight out with a shoulder turn (`u.body.rotation.y`) and a lean, the other fist guarding the face. Anything held is still swung overhead.
+- **Near-only small things**: benches, hydrants, bins, boxes and every decor piece except bunting are lod `hi` (hidden beyond `PERF.extraR`); lamps stay. Measured in the Plateau: 6.1 M -> 4.4 M triangles a frame, 912 -> 577 draw calls, before the governor lowers anything.
+- **Punch**: `W.swing` with nothing in the hand (`weaponKind` null) plays a punch (`punching`): chambered at the chin, snapped straight out with a shoulder turn (`u.body.rotation.y`) and a lean, the other fist guarding the face. Anything held is still swung overhead.
 
 ## Ground, shadows and motion pass (2026-12-15)
 
@@ -560,7 +560,7 @@ What to look at:
   (contact shadows, street names, pools) use `biasMat(mat, k)`, which chains onto any existing `onBeforeCompile`.
   The terrain mesh carries a zero `gprio` attribute. Each road also gets a small `rk` offset so crossing roads do not fight.
 - **Road edge:** a darker gutter strip, the kerb top starts 4.5 cm past the road edge, a 45° bevel on the kerb face, and a
-  dirt verge strip behind the pavement that fades into the terrain colour (`kerbBevel`, `gutterCol`, `vergeCol`).
+  dirt verge strip behind the pavement that fades into the terrain colour (`kerbBevel`, `gutterCol`).
   Centre dashes skip junctions (`dashes` looks for a road beside the dash); edge lines skip side-street mouths.
 - **Terrain:** groundify adds an anti-tiling second sample (rotated, noise-blended) for layers with `anti:1`, two-scale
   micro-variation, and bare yards (layer 6) mix weeds and dirt by noise. The drawn asphalt and pavement were replaced the same day by
@@ -653,7 +653,7 @@ lists every long frame with what it did: JS steps, shader compiles, GPU uploads,
 - **Tile building is sliced.** `buildSubSteps`, `registerSubSteps`, `streetPlanSteps` and `CFTStreets.planSteps` are
   generators that `yield` when `due()` says 3 ms of the frame are gone; `stepBuild` / `stepReg` run them within the
   pump's budget (`jobs` = half-built sub-tiles, carried on first). A rebuild keeps the old group on screen until the new
-  one is up; `s.inst` / `s.cars` change only at the end. `buildSub(s)` / `registerSub(s)` / `streetPlan(s)` still run one
+  one is up; `s.inst` / `s.cars` change only at the end. `buildSub(s)` / `registerSub(s)` / `streetPlanSteps(s)` still run one
   to the end: a pump budget of 40 ms or more is `eager` (the loading screen, travel, tests' `stepSim`), and a hole within
   40 m of you. The loading screen (cft-game) gives up only after 30 s without a new block, or 150 s (was a flat 50 s).
   `W.subDebug(x, z, r)` lists each sub-tile's state. Worst frame while sprinting: 4.7 s -> 0.27 s; frames
@@ -678,7 +678,7 @@ lists every long frame with what it did: JS steps, shader compiles, GPU uploads,
 
 **Head shots (2026-12-25):** `W.headShot(figure)` -> Promise of a 176 px canvas with that person's face: one extra draw between frames
 with the same lights and kind of target (every light has layer 9 on, or the shaders would be built again: 100 ms), read back
-without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by one. `W.shotMs` = the last one's cost (1 to 5 ms).
+without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by one. One costs 1 to 5 ms.
 
 ### People with a name (2026-12-25, toxic round 3)
 

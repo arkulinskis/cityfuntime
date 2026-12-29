@@ -170,7 +170,7 @@ function create(THREE) {
           else { if (!side) side = t.clone().cross(Math.abs(t.y) < 0.9 ? UP : V(1, 0, 0)).normalize(); else side = side.clone().addScaledVector(t, -side.dot(t)).normalize(); up = t.clone().cross(side); }
           fr.push([side, up]);
         }
-        const nv = Math.max(2, Math.round((n - 1) * (lo ? q.lod || 0.5 : 1))), ns = lo ? Math.max(4, sides - 2) : sides, base = P.length / 3, id = q.id != null ? q.id : R(), hex = q.hex, len = q.len || 0.2, nn = V(), p = V(), col = hex != null ? C_SOLID : q.col != null ? q.col : C_FULL;
+        const nv = Math.max(2, Math.round((n - 1) * (lo ? q.lod || 0.5 : 1))), ns = lo ? Math.max(4, sides - 2) : sides, base = P.length / 3, id = q.id != null ? q.id : R(), hex = q.hex, nn = V(), p = V(), col = hex != null ? C_SOLID : q.col != null ? q.col : C_FULL;
         let L = 0; const T0 = V(), out = V();
         for (let j = 0; j <= nv; j++) {
           const kk = j / nv, i0 = kk * (n - 1), a = Math.min(n - 2, Math.floor(i0)), f = i0 - a, ce = pts[a].clone().lerp(pts[a + 1], f), rr = r(kk); T0.copy(pts[a + 1]).sub(pts[a]).normalize(); L = i0 / (n - 1) * (q.rep || 1);

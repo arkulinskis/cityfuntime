@@ -20,7 +20,7 @@ Text tokens in any player-facing string (expanded by cft-game `G.text`): `{name}
 | Lines | Section | Tables defined or extended |
 |---|---|---|
 | 9-327 | base world | `D.STATS`, `D.PICKUPS`, `D.KINDS`, `D.ITEMS`, `D.VEHICLES`, `D.WALK`, `D.APARTMENTS`, `D.BUSINESSES`, `D.CREWS`, `D.STICKER_SETS`, `D.CAST`, `D.FRIENDS`, `D.FRIEND_PERKS`, `D.KID_NAMES`, `D.CHAPTERS` |
-| 328-943 | missions | `M()` / `S()` helpers, `QUIZ` (-> `D.QUIZ`), chapters 1-10, `D.JOBS`, `D.CHATTER`, `D.PED_TIPS`, `D.TIPS` |
+| 328-943 | missions | `M()` / `S()` helpers, `QUIZ` (-> `D.QUIZ`), chapters 1-10, `D.JOBS`, `D.CHATTER`, `D.TIPS` |
 | 944-1219 | the wacky update (cft-fun.js) | `D.KINDS.joke/fortune`, weapons in `D.ITEMS`, `D.SLAP`, `D.MONSTERS`, `D.CITIES`, `D.CITY_MONSTERS`, `D.MONSTER_LOCAL`, `D.GUARDIANS`, street-life lines, `D.STREETFOLK`, `D.PRANKS`, `D.RIVALS`, `D.FORTUNES`, `D.SHOP_MIX`, `D.shopName`, `D.SIGN_COLS`, `D.EVENTS`, sticker set `shenanigans`, side stories using `count` |
 | 1220-1396 | the long game (cft-rpg.js) | `D.RPG` (quality, sources, talents, factions, rares, achievements, gear bases), `D.PICKUPS.chest/wallet`, healing items, mission `s-static` |
 | 1397-1517 | the main character update (cft-hero.js) | `D.HEARTON_RE`, `D.KINDS.hearton`, `D.OUTPOSTS`, `D.OUTPOST_CAPTAIN`, `D.RPG.GEAR.hand`, `D.WEAR_SLOTS`, `D.HYPE`, missions |
@@ -55,7 +55,6 @@ Found with `grep -l "D\.<NAME>\b" theme/assets/*.js` (cft-content.js itself excl
 | `D.MISSIONS` | cft-camp, cft-debug, cft-game, cft-kit, cft-ui, cft-wiki, content_check, tools/vo_lines.mjs |
 | `D.QUIZ` / `D.JOBS` / `D.CHATTER` | cft-game |
 | `D.TIPS` | cft-ui |
-| `D.PED_TIPS` | nobody (dead data; safe to leave) |
 | `D.SLAP` | cft-camp, cft-fun, cft-wiki |
 | `D.MONSTERS` | cft-camp, cft-debug, cft-fun, cft-hero, cft-rpg, cft-wiki, content_check |
 | `D.CITIES` / `D.CITY_MONSTERS` / `D.MONSTER_LOCAL` | cft-fun, content_check |

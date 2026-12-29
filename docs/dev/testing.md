@@ -43,8 +43,9 @@ run `python tools/check.py` before every push. Related pages: [anvil-client.md](
 4. **Asset hashes**: runs `tools/assets.py`. If it had to update `anvil.yaml` it still passes but prints
    "anvil.yaml was updated with new asset hashes: commit it". Commit that file.
 5. **Server tests**: `tools/testing/test_server.py` must print `ALL OK`.
-6. **Developer docs**: if `docs/dev` exists, `python -I tools/doc_check.py` must pass (every backticked name or path in
+6. **Developer docs**: if `docs/dev` exists, `python -I tools/doc_check.py` must pass (every engine file is loaded, hashed and labelled wherever they are listed; every backticked name or path in
    `docs/dev/*.md` must exist in the code).
+   Also offline, in Node: `tools/testing/reset_test.js` (Start over), `tools/testing/loader_test.js` (all engine files asked for at once, in order, and a retry after a failure), address, streets, levels.
 7. **Design check** (C:/Users/arkvi/Documents/CLAUDE/APP_MAKER/tools/design_check.py `--summary`): printed as a note, never fails.
 8. With `--ui`: `tools/ui_test.py` (timeout 1800 s).
 
