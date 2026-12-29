@@ -57,6 +57,9 @@ window.__cineOut = []; window.__cineDone = false;
     ok(fa && /\/vo\/cft\/[0-9a-f]+\.mp3$/.test(fa.url) && fa.dur > 0.5 && /^[0-9]+$/.test(fa.env), 'a clip = an MP3 on the media Worker + its length + a mouth envelope: ' + (fa && fa.url));
     ok(C.speaker('You grab a coffee.', 'max', D, 'say').id === 'narrator' && C.speaker('Sam (in a text): Hi', 'max', D, 'intro').id === 'sam' && C.speaker('{kid}: Bye!', 'sam', D).id === 'kid', 'speakers: narrator for unnamed step lines, "Sam (in a text)" = Sam, {kid} = your kid');
 
+    // ---------- anybody can stand in a scene: the snail, the goose and the machine have no arms or legs (2026-12-29: "reading 'rotation'")
+    { const bad = []; for (const id of Object.keys(D.CAST)) { let o = null; try { o = G.makeCastObj(id); if (o) for (const q of ['talk', 'cheer', null]) { G.W.animate(o, 0, 0.016, q); G.W.mouth(o, 0.5); } } catch (e) { bad.push(id + ': ' + e.message); } if (o) G.W.removeObj(o); } ok(!bad.length, 'everybody in the cast can talk in a scene' + (bad.length ? ': ' + bad.join(' | ') : '')); }
+
     // ---------- the other suites (no CFT_TEST.cine) keep the old dialogue box
     U.closeAll(); await drain();
     const pOld = G.cine.play({ who: 'max', raw: ['Testing the old box.'], kind: 'say', m: D.MISSIONS[0] });

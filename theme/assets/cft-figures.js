@@ -514,6 +514,7 @@ function create(X) {
       if (u.head && speed < 0.1) u.head.rotation.x = Math.max(0, Math.sin(u.phase * 0.5)) * 0.5;
       return;
     }
+    if (!u.legL) return;   // the snail, the goose, an odd machine: nothing to swing (2026-12-29: a filmed talk with the snail stopped here)
     if (u.prop) u.prop.rotation.y += dt * (5 + speed * 4);
     if (u.balloon) u.balloon.rotation.z = Math.sin((u.phase || 0) * 0.7) * 0.12;
     const L = u.legL.rotation, R = u.legR.rotation, KL = u.kneeL.rotation, KR = u.kneeR.rotation, AL = u.armL.rotation, AR = u.armR.rotation, EL = u.elbowL.rotation, ER = u.elbowR.rotation, B = u.body, H = u.head.rotation;
