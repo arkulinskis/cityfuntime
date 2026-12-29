@@ -28,7 +28,7 @@ window.__storyOut = []; window.__storyDone = false;
   const sim = n => { for (let i = 0; i < n; i++) { if (!G.rt.busy) W.controls.enabled = true; G.stepSim(1); } };
   const reset = () => { for (const k of Object.keys(S.state().blocks)) S.freeBlock(k, true); s.story = undefined; S.state(); };
   try {
-    ok(!!S && D.MISSIONS.filter(m => m.vil).length === 19, 'the story module is attached with its 19 missions');
+    ok(!!S && D.MISSIONS.filter(m => m.vil && !m.tale).length === 19, 'the story module is attached with its 19 missions');
     await ready();
     for (const id of G.activeMissions()) G.abandon(id);
     s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 12; s.money = 5000; s.settings.colour = true; s.settings.sound = false; s.xp = 0;

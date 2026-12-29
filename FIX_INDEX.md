@@ -63,6 +63,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Jokes from above while collecting | `cft-jokes.js`, clip list `cft-jokevo.js` (made by tools/voice_jokes.py from tools/jokes.txt) | `CFTJokes` (`G.jokes`: fetched, stop, now) | snag |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
 | Styles over the picture (testing only, `ON` at the top removes them) | `cft-looks.js` | `CFTLooks` (`W.post.looks`), `G.setStyle`, `[` `]` | --gfxset |
+| The Runaway Book: storybook people, their missions, looks and the last battle | `cft-tale.js` | `CFTTale` (`G.tale`: make, crew, MOVE, preview, look); words, looks and numbers in cft-tale-data.js, clips in cft-talevo.js | tale |
 | Grass beds under pavement trees | `cft-world.js` | `PITS`, `treePits` | --gfxset |
 | Faces: expressions, which line gets which look | `cft-faces.js` | `MOODS`, `RULES`, `WAY`; `W.mood`, `W.moodRest`; yours in between: `moodTick` in cft-game.js | --cine |
 | Dirt paths and tracks | `cft-world.js` | `groundify`, the `L == 7` branch; `ROAD_STYLE.dirt` | --gfxset |
@@ -236,6 +237,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Jokes from above | "not funny", "too often", "too loud" | tools/jokes.txt (then voice_jokes.py + upload), `D.TUNE.jokes`, voice: `WAYS` `hall` `rumble` in tools/voice_jokes.py |
 | Square boxes for icons | "a box instead of an icon" | tools/emoji_font.py --check, cft-kit `emojiFont`; font family `cft-emoji` first in every emoji font list |
 | Shadows | "no shadows", "floating", "too dark" | cft-world `fitShadow` `followLight` (sun), `blobTex` `updateBlobs` (`tall` = the long one of people), PERF_LEVELS `shadowR` `shadowPx` `modelShadowR` |
+| Storybook people (The Runaway Book) | "this one looks wrong", "the war is too hard", "the look is too strong", "a line is silent" | cft-tale `FIG` (the figures), `MOVE` (their moves in the battle), `S.ACTS.giants` `.hut` `.war`; cft-tale-data `D.TALE` (`LOOK_K` strength, `LOOKS`, `TUNE`, `WAVES`, `BARK`, `LATER` dates); voices: tools/voice_tales.py, then r2_deploy `--only=vo/cfttale1/`; suite `--tale` |
 | Parked cars you bump into | "can't fit between them", "stuck on a car" | cft-world `CAR_BOX` `carAt`, the walker's push after "parked cars: walk around them" |
 | Fire extinguisher in the hands | "hold it differently", "more foam" | cft-strike `S.sprayPose`, cft-world `makeExt` `sprayHold` `W.foamJet`, cft-camp `sprayTick` | - | --camp |
 | Which apps are on the phone | "I can't find the ... app" | cft-ui `APP_WHEN` `OWN_APP` `goalApp` `appShown` `appTick` | `D.TUNE.words.appGap` | --hero |

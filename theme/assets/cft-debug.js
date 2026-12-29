@@ -81,7 +81,13 @@ function attach(G) {
       ...['fine', 'star', 'club'].map(k => [D.STORY.SIDES[k].e + ' Takes this block', () => { story(); if (!G.story) return; const p = P(), v = G.story.takeOver(k, p.x, p.z); U.toast('🐞 ' + (v ? D.STORY.SIDES[k].n + ' is here' : 'No room for the props here')); }]),
       ['🐌 Snail at 40 m', () => { story(); if (G.story) { const p = P(), f = facing(); G.story.putSnail(p.x + f.x * 40, p.z + f.z * 40); } }],
       ['🌅 Next villain move', () => { story(); if (G.story) { G.story.force = true; G.story.newDay([]); G.story.force = false; U.toast('🐞 One game day of villainy'); } }],
-      ['⏭️ Skip villain mission', () => { const n = D.MISSIONS.find(m => m.vil && (!s().m[m.id] || s().m[m.id].s !== 'done')); if (n) { s().m[n.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + n.title); } }],
+      ['⏭️ Skip villain mission', () => { const n = D.MISSIONS.find(m => m.vil && !m.tale && (!s().m[m.id] || s().m[m.id].s !== 'done')); if (n) { s().m[n.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + n.title); } }],
+    ]],
+    ['Storybook', [   // The Runaway Book (cft-tale.js)
+      ['📖 Next friend', () => { story(); G.refreshAvailability && G.refreshAvailability(); const m = D.MISSIONS.find(q => q.tale && (!s().m[q.id] || s().m[q.id].s !== 'done')); if (!m) return; for (const r of m.req.m) s().m[r] = { s: 'done', done: s().day }; if (!s().m[m.id] || s().m[m.id].s !== 'active') s().m[m.id] = { s: 'open' }; const q = G.spotOf(m.giver, m.at), a = q && G.xz(q); if (a) goTo(a.x, a.z, D.CAST[m.giver].n); }],
+      ['⏭️ Friend helped', () => { const m = D.MISSIONS.find(q => q.tale && (!s().m[q.id] || s().m[q.id].s !== 'done')); if (m) { if (G.story) G.story.endAct(m.id); s().m[m.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + m.title); if (G.tale) G.tale.onMission(m); } }],
+      ['🖋️ Start the war', () => { story(); for (const w of D.TALE.cast()) s().m['tl-' + w] = { s: 'done', done: s().day }; const w = D.TALE.WAR; s().m[w] = { s: 'active', st: 0 }; s().track = w; G.beginStep(w); const q = s().m[w].tg, a = q && G.xz(q); if (a) goTo(a.x, a.z, 'The Last Page'); }],
+      ['🎨 Next storybook look', () => { if (!G.tale) return; const l = [null].concat(Object.keys(D.TALE.LOOKS)); G.tale.preview = l[(l.indexOf(G.tale.preview) + 1) % l.length]; U.toast('🐞 ' + (G.tale.preview ? D.TALE.LOOKS[G.tale.preview].slice(0, 2).join(' ') : 'No storybook look')); }],
     ]],
     ['Go to', [
       ['🍩 Tom Hearton\'s', () => { const pl = near(W.places.filter(q => q.kind === 'hearton'), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); else U.toast('🐞 None loaded here'); }],

@@ -19,6 +19,7 @@
     CFT_GPU=1 python -I tools/live/game_test.py --foeshots [OUTDIR]   pictures: every colour and size, day and night, an introduction, the phone page
     python -I tools/live/game_test.py --life [OUTDIR]     only lifetest.js (the five needs: quiet, loud, quiet again, the cards, the ending; praise that names what you did)
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
+    python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
     python -I tools/live/game_test.py --snag [OUTDIR]     only snagtest.js (the six games round things you collect, played with the real controls)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -869,6 +870,8 @@ else:
         steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
     elif "--camp" in flags:
         steps += script("camptest.js", "__campDone", "__campOut", 900000)
+    elif "--tale" in flags:
+        steps += script("taletest.js", "__taleDone", "__taleOut", 300000)
     elif "--snag" in flags:
         steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
     elif "--wild" in flags:

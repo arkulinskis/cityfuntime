@@ -383,7 +383,8 @@ function create(renderer, opts) {
     renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rtDecal); renderer.clear(); renderer.render(dScene, camera); renderer.setClearColor(_cc, ca);
   }
   const _sv = new THREE.Vector3();
-  let rtLook = null; P.looks = window.CFTLooks ? window.CFTLooks.create(THREE) : null;
+  let rtLook = null; P.looks = window.CFTLooks && window.CFTLooks.list.length ? window.CFTLooks.create(THREE) : null;
+  let rtTale = null; const TL = window.CFT_DATA && window.CFT_DATA.TALE; P.tale = window.CFTLooks && TL ? window.CFTLooks.create(THREE, Object.keys(TL.LOOKS).map(k => [k, TL.LOOKS[k][0], TL.LOOKS[k][1], 'tale', TL.LOOKS[k][2]])) : null;   // whoever you are helping: over your own style (cft-tale.js)
 
   function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
 
@@ -465,8 +466,10 @@ function create(renderer, opts) {
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
     const LK = P.looks && P.looks.mat ? P.looks : null;   // a style to try over the finished picture (cft-looks.js, for testing)
     if (LK) { if (!rtLook) rtLook = new THREE.WebGLRenderTarget(1, 1, lin); if (rtLook.width !== W || rtLook.height !== H) rtLook.setSize(W, H); }
-    pass(compMat, LK ? rtLook : null);
-    if (LK) { LK.feed(rtLook.texture, depthTex, W, H, camera); pass(LK.mat, null); }
+    const TK = P.tale && P.tale.mat ? P.tale : null; if (TK) { if (!rtTale) rtTale = new THREE.WebGLRenderTarget(1, 1, lin); if (rtTale.width !== W || rtTale.height !== H) rtTale.setSize(W, H); }
+    pass(compMat, LK ? rtLook : TK ? rtTale : null);
+    if (LK) { LK.feed(rtLook.texture, depthTex, W, H, camera); pass(LK.mat, TK ? rtTale : null); }
+    if (TK) { TK.feed(rtTale.texture, depthTex, W, H, camera); pass(TK.mat, null); }
     renderer.info.autoReset = auto;
   };
 
@@ -481,7 +484,7 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
-    if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose();
+    if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose(); if (rtTale) rtTale.dispose(); if (P.tale) P.tale.dispose();
     [rtScene, rtAO, rtAO2, rtR, rtDecal].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
     [dGeo, dBox, dMat, ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();
