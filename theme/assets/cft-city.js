@@ -2,7 +2,7 @@
    Everything you hear is something you can walk up to: it comes from its side, gets louder as you get near, and stops when it is gone.
      all the time   a far-off city by day, crickets at night, birds near trees by day, rain, wind on the rooftops
      places         fountains and broken hydrants, water, fires, food trucks sizzling, voices on café terraces, road works, the metro below
-     what moves     cars, buses and skaters going by, your own engine, dogs, pigeons (cooing, and a clatter of wings when they go up)
+     what moves     cars, buses and skaters going by, your own engine, pigeons (cooing, and a clatter of wings when they go up)
      now and then   the church bell at 8, noon and 6, a car horn, a siren far away, the walk signal at crossings, thunder in a storm
      what you do    whatever you smash sounds like what it is made of (glass, metal, wood, leaves, a piano); a shop bell when you walk in
    The rule from the same day still stands: no hit sound unless it is yours. Things a fire or a storm breaks far away stay silent here too.
@@ -19,7 +19,7 @@ function attach(G) {
   const D = G.D, W = G.W, U = G.ui, F = G.fun, T = D.TUNE.city, N = D.CITY_CLIPS, P = () => W.player.pos;
   const S = { want: {}, log: [], playing: 0 }, bufs = new Map(), loops = new Map(), undo = [];
   let alive = true, ax = null, bus = null, scanT = 0, slowT = 0, hourWas = null, spots = {}, water = null, warned = false;
-  const t = { horn: 25, siren: 70, dog: 6, coo: 4, bell: 0, bellN: 0, metro: 8, walk: 0, bike: 0, thunder: 3, beep: 40 };
+  const t = { horn: 25, siren: 70, coo: 4, bell: 0, bellN: 0, metro: 8, walk: 0, bike: 0, thunder: 3, beep: 40 };
   const root = () => window.CFT_VO_BASE || ((window.ArkMusic && window.ArkMusic.base) || 'https://arkvital-media.addanapp.workers.dev/').replace(/music\/?$/, '');
   const rnd = (a, b) => a + Math.random() * (b - a), dist = q => Math.hypot(q.x - P().x, q.z - P().z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   S.on = () => alive && G.save.settings.sound && G.save.settings.city !== false;
@@ -53,7 +53,7 @@ function attach(G) {
       if (!L) { if (w.vol < 0.004) { delete S.want[key]; continue; } L = { id: w.id, idle: 0 }; loops.set(key, L);
         load(w.id).then(b => { if (loops.get(key) !== L || !alive) return; const len = N.loops[w.id][0], s = L.s = ax.createBufferSource(); Object.assign(L, chain()); L.g.gain.value = 0; s.buffer = b; s.loop = true; s.loopStart = 0.25; s.loopEnd = Math.min(b.duration, 0.25 + len); s.connect(L.f); s.start(0, 0.25 + Math.random() * (len - 0.1)); }).catch(() => { L.dead = true; }); }
       if (!L.s) continue;
-      L.g.gain.setTargetAtTime(w.vol, now, w.q ? 0.18 : 0.7); L.s.playbackRate.setTargetAtTime(w.rate, now, 0.15);
+      L.g.gain.setTargetAtTime(w.vol * T.beds, now, w.q ? 0.18 : 0.7); L.s.playbackRate.setTargetAtTime(w.rate, now, 0.15);
       if (w.q) { const a = where(w.q); if (L.pan) L.pan.pan.setTargetAtTime(a.pan, now, 0.1); L.f.frequency.setTargetAtTime(a.front > -0.2 ? 9000 : 3200, now, 0.2); }
       L.idle = w.vol < 0.004 ? L.idle + T.scan : 0; if (L.idle > 3) { drop(key); delete S.want[key]; }
     }
@@ -112,7 +112,6 @@ function attach(G) {
     if (S.ring > 0 && t.bell <= 0) { S.ring--; t.bell = 2.4; S.play('bell', { x: p.x + Math.cos(S.bellA) * 60, z: p.z + Math.sin(S.bellA) * 60, range: 180, dull: 3000, same: true, late: 4000 }); }
     if (t.horn <= 0) { t.horn = rnd(35, 80) * (1 + night); far('horn', rnd(50, 90), { vol: 0.5 }); }
     if (t.siren <= 0) { t.siren = rnd(120, 240); far('siren', rnd(80, 120), { vol: 0.5 }); }
-    if (t.dog <= 0) { const q = W.life.peds.find(x => x.dog && dist(x.dog.position) < 24), ev = F && F.event && F.event.id === 'dogs' && F.event.dogs && F.event.dogs[0]; t.dog = rnd(9, 22); if (q) S.play('dog', { x: q.dog.position.x, z: q.dog.position.z, range: 26 }); else if (ev) { t.dog = rnd(1.2, 3); S.play('dog', { x: ev.obj.position.x, z: ev.obj.position.z, range: 40 }); } else t.dog = 2; }
     if (t.coo <= 0) { const f = W.life.birds.find(x => !x.gone && dist(x) < 18); t.coo = f ? rnd(4, 11) : 1.5; if (f) S.play('coo', { x: f.x, z: f.z, range: 20 }); }
     if (t.bike <= 0) { t.bike = 0.5; const q = W.life.peds.find(x => x.type === 'bike' && !x.ctl && dist(x.obj.position) < 8); if (q) { t.bike = rnd(12, 25); S.play('bikebell', { x: q.obj.position.x, z: q.obj.position.z, range: 18 }); } }
     if (spots.metro && t.metro <= 0) { t.metro = rnd(35, 60); S.play('metro', { x: spots.metro.x, z: spots.metro.z, range: 30, dull: 1400, late: 4000 }); }

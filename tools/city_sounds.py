@@ -141,12 +141,29 @@ def l_purr():
     return ringing(x + breath, 4)
 
 
+def l_fountain():
+    return ringing(even(src("fountain", 6, 27, lo=150), 0.5), 20)
+
+
+def l_river():   # the same water, slower and deeper: a river, the lake
+    return ringing(even(src("fountain", 28, 46, by=0.62, lo=80, hi=5000), 0.6), 26)
+
+
+def l_fire():
+    x = even(src("fire", 1, 21, lo=100), 0.4)
+    x = x / x.std() + band(pink(20), 50, 260, 1)[: len(x)] * 0.7
+    for _ in range(240):   # and wood that cracks
+        n = int(R.uniform(0.004, 0.02) * SR)
+        put(x, band(R.standard_normal(n + 8), 700, 6000, 1) * np.exp(-np.linspace(0, 7, n + 8)), R.uniform(0, 19.5), R.uniform(0.3, 1) ** 2 * 14)
+    return ringing(x, 19)
+
+
+def l_works():   # behind the barrier: a digger, clatter, a truck backing up
+    return ringing(even(src("constr", 180, 203, lo=80, hi=7000), 0.5), 21)
+
+
 def l_sizzle():
-    x = band(noise(7), 2500, 11000, 1) * 0.25
-    for _ in range(1100):
-        n = int(R.uniform(0.002, 0.012) * SR)
-        put(x, R.standard_normal(n) * np.exp(-np.linspace(0, 6, n)), R.uniform(0, 6.9), R.uniform(0.2, 1) ** 3 * 2.2)
-    return ringing(band(x, 1200, 12000, 1), 6)
+    return ringing(even(src("fire", 3, 23, lo=900), 0.6), 18)
 
 
 def l_crowd():   # a terrace: our own street voices, twenty at once and far enough that no word can be made out
@@ -209,19 +226,6 @@ def s_wings():   # a flock going up: papery feathers, every bird a flutter that 
     return out
 
 
-def s_coo():
-    out = []
-    for f, beats in ((430, ((0, .28), (.36, .62), (1.08, .3))), (395, ((0, .2), (.26, .55)))):
-        y = np.zeros(int(1.6 * SR))
-        for at, L in beats:
-            t = T(L)
-            v = f * (1 + 0.09 * np.sin(np.pi * t / L)) * (1 + 0.012 * np.sin(2 * np.pi * 24 * t))
-            ph = 2 * np.pi * np.cumsum(v) / SR
-            put(y, (np.sin(ph) + 0.22 * np.sin(2 * ph) + 0.05 * np.sin(3 * ph)) * np.sin(np.pi * t / L) ** 0.6 * (0.8 + 0.2 * np.sin(2 * np.pi * 24 * t)), at)
-        out.append(y + band(noise(1.6), 300, 900) * 0.01)
-    return out
-
-
 def s_bell():   # a church bell: the partials a cast bell has, the hum an octave below
     f = 330
     x = tone([f * r for r in (0.5, 1, 1.2, 1.5, 2, 2.67, 3.01, 4.1)], 5.5, 0.7, [.5, .7, .6, .35, 1, .4, .3, .2])
@@ -229,12 +233,144 @@ def s_bell():   # a church bell: the partials a cast bell has, the hum an octave
     return [x]
 
 
-def s_metro():   # under your feet: it comes, rolls over the joints, and goes
-    x, t = band(pink(8), 35, 260, 2), T(8)
-    for k in np.arange(0.8, 7, 0.62):
-        for d in (0, 0.13):
-            put(x, band(noise(0.12), 60, 500) * np.exp(-T(0.12) * 35), k + d, 3.5)
-    return [x * np.sin(np.pi * t / 8) ** 1.3]
+def s_metro():   # under your feet: the train rolls in, squeals, stops
+    x = src("metro", 9, 23, lo=30, hi=2500)
+    return [x * np.sin(np.pi * np.linspace(0, 1, len(x))) ** 0.6]
+
+
+def modes(lo, hi, n, s, decay, soft=0.5):
+    """A thing being struck: n rings at random places between lo and hi Hz, the higher the shorter, so no note stands out."""
+    t, y = T(s), np.zeros(int(s * SR))
+    for f in np.exp(R.uniform(np.log(lo), np.log(hi), n)):
+        y += np.sin(2 * np.pi * f * t + R.uniform(0, 6.28)) * np.exp(-t * decay * (f / lo) ** soft * R.uniform(.7, 1.4)) * R.uniform(.3, 1) * (lo / f) ** 0.3
+    return y / np.abs(y).max()
+
+
+def s_wood():   # a plank cracks, the pieces fall
+    out = []
+    for lo in (160, 210, 130):
+        y = np.zeros(int(1.1 * SR))
+        put(y, modes(lo, lo * 9, 22, 0.3, 38), 0.004, 1)
+        for k in range(9):   # the crack itself: a burst of tiny snaps
+            n = R.uniform(0.004, 0.014)
+            put(y, band(noise(n), 900, 8000, 1) * np.exp(-T(n) * 350), R.beta(1, 3) * 0.16, R.uniform(.25, .7))
+        for k in range(6):
+            q = lo * R.uniform(1.5, 3)
+            put(y, modes(q, q * 7, 14, 0.12, 75), 0.2 + 0.12 * k + R.uniform(0, 0.07), R.uniform(.15, .5) * (1 - k / 8))
+        out.append(y)
+    return out
+
+
+def s_bin():   # a tin bin goes over, its lid rattles round
+    out = []
+    for lo in (230, 300):
+        y = np.zeros(int(1.6 * SR))
+        put(y, modes(lo, lo * 26, 60, 0.7, 7, 0.45), 0, 1)
+        put(y, band(noise(0.08), 300, 9000, 1) * np.exp(-T(0.08) * 60), 0, 0.5)
+        at, gap = 0.2, 0.16
+        while gap > 0.02 and at < 1.45:
+            put(y, modes(lo * 2.2, lo * 32, 45, 0.3, 16, 0.4), at + R.uniform(0, 0.02), 0.6 * (gap / 0.16) ** 0.5)
+            at += gap
+            gap *= 0.85
+        out.append(y)
+    return out
+
+
+def s_leaf():   # a bush, a flower bed, a crown of leaves coming down: hundreds of soft brushes, no pops
+    out = []
+    for s in (1.0, 1.4):
+        t, y = T(s), np.zeros(int(s * SR))
+        for _ in range(60):
+            L = R.uniform(0.05, 0.16)
+            e = np.sin(np.pi * T(L) / L) ** 2
+            c = R.uniform(2200, 5500)
+            put(y, band(noise(L), c * 0.6, c * 1.7, 1) * e, R.beta(1.1, 2.2) * (s - 0.17), R.uniform(.2, .8))
+        out.append(y * np.clip(t / 0.03, 0, 1))
+    return out
+
+
+def s_stone():   # stone breaks and the bits roll
+    out = []
+    for f in (420, 330):
+        y = np.zeros(int(1.3 * SR))
+        put(y, band(noise(0.18), 70, 1500, 1) * np.exp(-T(0.18) * 28), 0, 1.6)
+        for k in range(26):
+            at = R.beta(1, 2.4) * 1.1
+            put(y, tone([f * R.uniform(2, 6) * r for r in (1, 1.71, 2.6)], 0.05, 110, [1, .7, .5]) + band(noise(0.05), 800, 6000, 1) * np.exp(-T(0.05) * 120) * 0.8, at, R.uniform(.2, .7) * (1 - at / 1.4))
+        out.append(y)
+    return out
+
+
+def s_soft():   # something big and squashy: a rubbery boing
+    out = []
+    for f in (150, 200):
+        t = T(0.7)
+        ph = 2 * np.pi * np.cumsum(f * (1 + 0.9 * np.exp(-t * 14)) * (1 + 0.16 * np.sin(2 * np.pi * 13 * t) * np.exp(-t * 4))) / SR
+        out.append((np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.15 * np.sin(3 * ph)) * np.exp(-t * 6))
+    return out
+
+
+def s_piano():   # somebody dropped a piano: a fistful of wrong keys and the strings going on
+    out = []
+    for ks in ((28, 33, 34, 40, 45, 51, 52), (24, 30, 31, 37, 42, 46, 58)):
+        y = np.zeros(int(3 * SR))
+        for n in ks:
+            f = 27.5 * 2 ** (n / 12)
+            put(y, tone([f * h * np.sqrt(1 + 0.0006 * h * h) for h in range(1, 11)], 2.9, 1.1, [1 / h ** 0.9 for h in range(1, 11)]), R.uniform(0, 0.07), R.uniform(.6, 1))
+        put(y, modes(90, 900, 20, 0.4, 25), 0, 5)
+        out.append(y)
+    return out
+
+
+def s_dishes():   # cups and plates
+    out = []
+    for n in (9, 6):
+        y = np.zeros(int(1.2 * SR))
+        for _ in range(n):
+            f = R.uniform(1700, 3800)
+            put(y, tone([f * r for r in (1, 1.58, 2.32, 3.4)], 0.35, R.uniform(14, 30), [1, .8, .6, .4]) + 0, R.beta(1, 2) * 0.8, R.uniform(.3, 1))
+            put(y, band(noise(0.012), 3000, 12000, 1) * np.exp(-T(0.012) * 300), R.beta(1, 2) * 0.8, .6)
+        out.append(y)
+    return out
+
+
+def s_glass():
+    a = hits("glass3", 1, 1.4, lo=300)[0]
+    return [a, signal.resample(a, int(len(a) * 1.18))]
+
+
+def s_metal():
+    a = hits("pole2", 1, 1.1, lo=80)[0]
+    return [a, signal.resample(a, int(len(a) * 0.86))]
+
+
+def s_crash():   # two cars, or a car and a wall: a thud, sheet metal folding, glass in it
+    b, g, out = hits("boom1", 1, 0.8, lo=40, hi=900)[0], s_glass()[1], []
+    for lo in (170, 210):
+        y = np.zeros(int(1.9 * SR))
+        put(y, b / np.abs(b).max(), 0, 0.9)
+        for k in range(5):
+            put(y, modes(lo * (1 + 0.3 * k), lo * 30, 70, 0.5, 13, 0.4), 0.05 * k * R.uniform(.7, 1.3), 0.8 / (1 + 0.5 * k))
+        put(y, band(noise(0.35), 400, 7000, 1) * np.exp(-T(0.35) * 13), 0.01, 0.3)
+        put(y, g / np.abs(g).max(), 0.12, 0.5)
+        put(y, modes(lo * 3, lo * 30, 40, 0.3, 16, 0.4), 0.75, 0.2)
+        out.append(y)
+    return out
+
+
+def s_horn():
+    return hits("horn", 3, 0.75, lo=150)
+
+
+def s_bushorn():
+    return hits("bushorn", 2, 0.9, lo=100)
+
+
+def s_coo():
+    x = src("coo", 0, None, lo=250, hi=3000)
+    n = int(0.15 * SR)
+    x[-n:] *= np.linspace(1, 0, n)
+    return [x]
 
 
 def s_boom():
@@ -263,8 +399,9 @@ def hits(name, n, secs, lo=60, hi=None, by=1.0, gap=0.35):
 
 
 # name: how loud in the game
-LOOPS = {"far": .5, "birds": .55, "rain": .6, "wind": .5, "cricket": .3, "car": .6, "engine": .4, "purr": .5, "sizzle": .4, "crowd": .5}
-SHOTS = {"thunder": .9, "siren": .5, "bikebell": .35, "shop": .4, "walk": .16, "wings": .6, "coo": .35, "bell": .6, "metro": .8, "boom": .9}
+LOOPS = {"far": .5, "birds": .55, "rain": .6, "wind": .5, "cricket": .3, "car": .6, "engine": .4, "purr": .5, "sizzle": .3, "crowd": .5, "fountain": .55, "river": .5, "fire": .7, "works": .45}
+SHOTS = {"thunder": .9, "siren": .5, "bikebell": .35, "shop": .4, "walk": .16, "wings": .6, "coo": .35, "bell": .6, "metro": .8, "boom": .9, "horn": .5, "bushorn": .55, "glass": .7, "metal": .6, "bin": .55, "wood": .7, "leaf": .6,
+         "stone": .7, "soft": .5, "crash": .85, "piano": .7, "dishes": .5}
 
 
 def save(name, x, peak, rate="80k"):
