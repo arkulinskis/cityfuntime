@@ -1935,6 +1935,7 @@ D.CHAOS = {
     { id: 'capy', n: 'Capybara Supremo', e: '👑', rar: 'legendary', line: 'The golden capybara. Unbothered. Moisturised. In its lane.', say: ['...', '*vibes*', '*chews grass with authority*'] },
   ],
   // ordinary neighbours who happen to be animals: they wander about, some follow you; they're in the Dex too
+  DEX_H: { toiletto: 1.95, pizzaro: 1.7, lampo: 2.0, sushi: 1.45, capy: 1.7 },   // how tall the sculpted ones stand (m, before the 0.77 of all characters); the others: as tall as their simple shape
   CRITTERS: [
     { id: 'squirrel', n: 'Squirrel', e: '🐿️', speed: 5.5, flee: 6, say: ['*chitter*', 'NUT?', 'Not now, I\'m busy!'] },
     { id: 'frog', n: 'Frog', e: '🐸', speed: 2.5, hop: true, flee: 4, say: ['Ribbit.', 'Ribbit?', '*judges you*'] },

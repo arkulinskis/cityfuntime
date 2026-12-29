@@ -282,7 +282,7 @@ class Fig:
         except Exception as e: print("CPU bake", e)
         print("TRIS", self.name, len(o.data.polygons), "verts", len(o.data.vertices))
         bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=R(62), island_margin=0.0035, scale_to_bounds=False)
+        bpy.ops.uv.smart_project(angle_limit=R(getattr(self, "uvang", 62)), island_margin=0.0035, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode="OBJECT")
         uses = [self._nodes(k) for k in self.mats]
         # the materials the join kept are all used; bake each channel

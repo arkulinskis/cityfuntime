@@ -35,3 +35,7 @@ Look at every picture and be hard on it. It is done when: you know what it is at
 character; nothing floats, pokes through or is just a ball or a plain box; edges are rounded; colours are rich, not flat (two or three
 tones, patches, wear); small things tell a story (a label, a bandage, a crumb); it fits the game: a cheerful, slightly absurd, rounded toy
 world, sculpted rather than realistic. Funny is good, creepy is not. No real brands.
+
+`tools/creatures_c.py` has a `Fig` of its own worth borrowing: painted layers (`spot grad dots blot bars hair`), eyes that look about and
+blink (`eye2`, `look`), six quick pictures on one sheet (`--shots DIR`, 15 s), hidden faces dropped, WebP colour and short positions (a third
+smaller files). Dog and cat: the coat is painted in greys and dyed per colour in the game (`coatOf` in cft-world.js).

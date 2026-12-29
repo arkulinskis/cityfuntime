@@ -5901,6 +5901,7 @@ float cftWhole() {
   W.animate = function (g, speed, dt, pose) {
     const u = g.userData;
     if (u.kind === 'animal') {
+      if (u.mm) { if (g.getWorldPosition(coatV).distanceToSquared(camera.position) < 4900) W.creatureStep(u.mm, dt, speed); return; }   // the sculpted dog or cat
       u.phase += dt * (4 + speed * 3);
       const a = Math.min(1, speed / 2) * 0.6;
       u.legs.forEach((l, i) => { l.rotation.x = Math.sin(u.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * a; });
@@ -6715,10 +6716,34 @@ float cftWhole() {
       const lm = new Merge(); lm.add(CAP, c, 0, -legH / 2 + 0.01, 0, 0, 0, 0, 0.065, legH * 0.42, 0.065); lm.add(SM, shade(c, 0.85), 0, -legH + 0.02, -0.02, 0, 0, 0, 0.07, 0.04, 0.09);
       const leg = lm.mesh(); leg.castShadow = false; p.add(leg); g.add(p); legs.push(p);
     }
-    g.userData = { kind: 'animal', legs, head, tail, phase: Math.random() * 6 };
+    const u = g.userData = { kind: 'animal', legs, head, tail, phase: Math.random() * 6 };
+    // the sculpted one (tools/creatures_c.py) takes over when it is here, as tall as this one, in the same coat colour
+    if (!LOW) W.creature(kind, new THREE.Box3().setFromObject(g).max.y, mm => {
+      for (const o of g.children.slice()) { g.remove(o); o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); }
+      mm.obj.traverse(o => { if (o.isMesh) o.material = coatOf(kind, c, o.material); });
+      u.mm = mm; g.add(mm.obj);
+    });
     g.scale.setScalar(CHAR_K);
     return g;
   };
+  // A dog's or cat's coat: its colour map is painted in greys where there is fur, warm or bright everywhere else (markings, eyes, collar);
+  // the greys are dyed once per colour, and everyone in that coat shares the material (never dispose it).
+  const COATS = new Map(), coatV = new THREE.Vector3();
+  function coatOf(kind, color, mat) {
+    const key = kind + color; let m = COATS.get(key); if (m) return m;
+    m = mat.clone(); m.defines = Object.assign({}, mat.defines); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey;
+    const im = mat.map && mat.map.image;
+    try {
+      const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, cv.width, cv.height), a = d.data, k = [(color >> 16 & 255) / 200, (color >> 8 & 255) / 200, (color & 255) / 200];
+      for (let i = 0; i < a.length; i += 4) {
+        const hi = Math.max(a[i], a[i + 1], a[i + 2]), w = hi < 8 ? 0 : Math.max(0, Math.min(1, (0.2 - (hi - Math.min(a[i], a[i + 1], a[i + 2])) / hi) / 0.08));   // 1 = fur
+        for (let j = 0; j < 3; j++) a[i + j] *= 1 + (k[j] - 1) * w;
+      }
+      x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.flipY = mat.map.flipY; t.wrapS = mat.map.wrapS; t.wrapT = mat.map.wrapT; t.encoding = mat.map.encoding; t.anisotropy = 4; m.map = t;
+    } catch (e) { m.color = new THREE.Color(color); }   // no canvas to paint on: a plain tint
+    COATS.set(key, m); return m;
+  }
   // Monsters (cartoon figments: you bonk them, they pop into coins). Each has googly eyes and its own wobble.
   // kind: slime | bin | cone | sock | pigeon | goose | duck | blob (the big purple boss) | rat | raccoon | wisp | cart | spider | worm | gargoyle | brute. W.animateMonster(g, dt, speed) moves it.
   const eye = (m, x, y, z, r) => { m.add(SPHERE, 0xffffff, x, y, z, 0, 0, 0, r, r, r); m.add(SPHERE, 0x111111, x, y, z - r * 0.36, 0, 0, 0, r * 0.5, r * 0.5, r * 0.4); };
@@ -7118,6 +7143,7 @@ float cftWhole() {
       const sc = gl.scene, texs = [];
       sc.traverse(o => {
         if (!o.isMesh) return;
+        SHARED.add(o.geometry);   // every figure of the kind is a clone with the same geometry
         o.castShadow = !LOW; o.frustumCulled = false;   // skinned: the bind-pose bounds lag behind the animation
         // since 2026-11-27 each model carries a Blender-baked colour map + normal map + roughness (tools/monster_render.py);
         // our own (tools/figment_kit.py) also a roughness + metal map and a glow map
@@ -9585,7 +9611,7 @@ float cftWhole() {
   }
   function removeObj(o) {
     scene.remove(o);
-    o.traverse(c => { if (c.isMesh && c.geometry && !SHARED.has(c.geometry)) c.geometry.dispose(); if (c.userData.bend) c.material.dispose(); });   // bend: a hairdo's own copy of the hair material
+    o.traverse(c => { if (c.isMesh && c.geometry && !SHARED.has(c.geometry)) c.geometry.dispose(); if (c.isSkinnedMesh && c.skeleton && c.skeleton.dispose) c.skeleton.dispose(); if (c.userData.bend) c.material.dispose(); });   // bend: a hairdo's own copy of the hair material
     for (const m of (o.userData && o.userData.flashMats) || []) m.dispose();   // the hit-flash copies (W.hitFlash)
   }
   W.removeObj = removeObj;
