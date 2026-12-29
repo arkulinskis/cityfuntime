@@ -103,7 +103,7 @@ M('tl-pooh', 'Three Pots and a Nowhere', 'pooh', 'bakery', { m: ['tl-toad'], lvl
   ], 'He holds out the pot in both paws.', [
     ['half', '🥄 "Half each."', ['Half of a lick! That is the friendliest sum I ever did.']],
     ['all', '🍯 "You have it."', ['Are you sure? I was hoping you\'d say that. And then I was hoping you wouldn\'t, because now I have to like you even more, and I was quite full already.']],
-    ['sit', '🌿 Say nothing. Just sit next to him.', ['...', 'Yes. That\'s the thing I was going to say. I\'m nearly sure of it.']],
+    ['sit', '🌿 Say nothing. Just sit next to him.', ['Mm.', 'Yes. That\'s the thing I was going to say. I\'m nearly sure of it.']],
   ]),
 ], [
   'If there is ever any trouble, I shall come. I shan\'t be quick about it.',
