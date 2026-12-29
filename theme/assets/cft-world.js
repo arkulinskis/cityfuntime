@@ -1771,7 +1771,7 @@ float cftWhole() {
   let origin = null, gen = 0;
   const tiles = new Map();
   let allSubs = [], inflight = 0;
-  const buckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), cchunks = new Map(), segBuckets = new Map();
+  const buckets = new Map(), upBuckets = new Map(), nameBuckets = new Map(), hchunks = new Map(), rchunks = new Map(), pchunks = new Map(), lchunks = new Map(), cchunks = new Map(), segBuckets = new Map();
   const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, grounded: true, face: 0, phase: 0, speed: 0, heading: 0, moved: 0, footMoved: 0, slope: 0, pitch: 0 };
   // Character size (2026-11-28, the user: "make all characters 30% smaller. that way the world will feel bigger"):
   // people (W.person), animals (W.animal), figments (cft-fun spawnMonster) and the small rides (skateboard, scooter,
@@ -2708,7 +2708,7 @@ float cftWhole() {
         addToBuckets(buckets, x0 - 1, z0 - 1, x1 + 1, z1 + 1, bd);
         const top = b.h + (b.g || 0);
         if (!bd.gone) rasterize(rings, (i, j) => gridSet(hchunks, Float32Array, i, j, top));
-      }
+      } else addToBuckets(upBuckets, x0 - 1, z0 - 1, x1 + 1, z1 + 1, bd);   // a part that starts higher up (the tower on its podium): solid too, from b.m
       s.buildings.push(bd);
     }
     yield;
@@ -3548,14 +3548,18 @@ float cftWhole() {
   }
   // Where a building stands: its walls start at the lowest ground under it (so no gap on a slope) and its floors
   // count from a little above that.
+  // A part that starts higher up counts from the building it stands on, not from its own patch of hill.
   function buildingBase(b) {
+    if (b.m >= 2.5) { let f = null; for (const o of buckets.get(bkey(b.cx, b.cz)) || []) if ((!f || o.area > f.area) && inRings(o.rings, b.cx, b.cz)) f = o; if (f) { const q = groundOf(f); b.lo = q.lo; b.base = q.base; return b; } }
+    const q = groundOf(b); b.lo = q.lo; b.base = q.base; return b;
+  }
+  function groundOf(b) {
     let lo = Infinity, hi = -Infinity;
     const p = b.p;
     for (let i = 0; i < p.length; i += 2) { const g = groundAt(p[i], p[i + 1]); if (g < lo) lo = g; if (g > hi) hi = g; }
     const c = groundAt(b.cx, b.cz); if (c < lo) lo = c; if (c > hi) hi = c;
     if (lo === Infinity) lo = hi = 0;
-    b.lo = lo; b.base = lo + Math.min(hi - lo, 6) * 0.5;
-    return b;
+    return { lo, base: lo + Math.min(hi - lo, 6) * 0.5 };
   }
   // Draws a street plan: road joints and rounded corners, the paving, a stone kerb along every edge that meets a road, and
   // the low back wall with its verge where the paving meets the yards.
@@ -5112,23 +5116,46 @@ float cftWhole() {
   function platFloor(x, z, y) { let r = null; for (const q of W.plats) { const f = q.floor && q.floor(x, z, y); if (f && (!r || f.y > r.y)) r = f; } return r; }
   W.platFloor = platFloor;
   // the edge you can pull yourself up onto at (x, z): a roof, or the top of something built there
-  function edgeAt(x, z) { let r = roofAt(x, z); for (const q of W.plats) { const t = q.top ? q.top(x, z, player.pos.y) : null; if (t != null && (r == null || t > r)) r = t; } return r; }
+  function edgeAt(x, z) { let r = roofAt(x, z, player.pos.y + BODY); for (const q of W.plats) { const t = q.top ? q.top(x, z, player.pos.y) : null; if (t != null && (r == null || t > r)) r = t; } return r; }
   function collide(pos, R, footY) {
     let hit = buried(pos.x, pos.z, footY) ? false : collideMap(pos, R, footY);   // the houses above a tunnel are not in it
     for (const q of W.plats) if (q.push && q.push(pos, R || ride.radius, footY)) hit = true;
     if (LV && LV.push(pos, R || ride.radius, footY)) hit = true;   // parapets, piers, tunnel walls
     return hit;
   }
+  // The parts of buildings near (x, z). Mapped towers are drawn from several parts: a podium, and the tower that starts on its roof
+  // (b.m). Until 2026-12-28 only the parts on the ground were solid, so every such tower was a ghost ("i am clipping through it").
+  // Without a height (cars, people on the street) only the ones on the ground count.
+  const HEADROOM = 1.6;   // less than this between a roof and the part above it = one solid block
+  const BODY = 1.35;       // you fit under a part this far above your feet (a little less than where your head stops: ceilAt)
+  function solidsAt(x, z, y) {
+    const k = bkey(x, z), a = buckets.get(k), u = y == null ? null : upBuckets.get(k);
+    return u ? (a ? a.concat(u) : u) : a;
+  }
+  // Inside a wall: out by the nearest edge that does not lead into the next part (they overlap, and you were thrown to and fro)
+  function wayOut(pos, R, footY, list) {
+    const inY = b => !b.gone && !(footY != null && b.base != null && (footY > b.base + b.h - 0.45 || (b.m >= 2.5 && footY + BODY < b.base + b.m)));
+    const L = list.filter(b => inY(b) && pos.x > b.x0 - 30 && pos.x < b.x1 + 30 && pos.z > b.z0 - 30 && pos.z < b.z1 + 30), on = L.filter(b => inRings(b.rings, pos.x, pos.z)); if (on.length < 2 && L.length < 2) return false;
+    let best = Infinity, bx = 0, bz = 0;
+    for (const b of L) for (const p of b.rings) { const n = p.length / 2; for (let i = 0, k = n - 1; i < n; k = i++) {
+      const x1 = p[2 * k], z1 = p[2 * k + 1], dx = p[2 * i] - x1, dz = p[2 * i + 1] - z1, q = Math.hypot(dx, dz); if (q < 0.05) continue;
+      const t = Math.max(0, Math.min(1, ((pos.x - x1) * dx + (pos.z - z1) * dz) / (q * q))), cx = x1 + t * dx, cz = z1 + t * dz, d = (pos.x - cx) ** 2 + (pos.z - cz) ** 2;
+      if (d >= best) continue;
+      for (const e of [1, -1]) { const ox = cx - dz / q * (R + 0.01) * e, oz = cz + dx / q * (R + 0.01) * e; if (!L.some(o => inRings(o.rings, ox, oz))) { best = d; bx = ox; bz = oz; break; } }
+    } }
+    if (best === Infinity) return false;
+    pos.x = bx; pos.z = bz; return true;
+  }
   function collideMap(pos, R, footY) {
     R = R || ride.radius;
     let hit = false;
     for (let it = 0; it < 3; it++) {
-      const list = buckets.get(bkey(pos.x, pos.z));
+      const list = solidsAt(pos.x, pos.z, footY);
       if (!list) return hit;
       let moved = false;
       for (const b of list) {
         if (b.gone || pos.x < b.x0 - R || pos.x > b.x1 + R || pos.z < b.z0 - R || pos.z > b.z1 + R) continue;
-        if (footY != null && b.base != null && footY > roofTop(b, pos.x, pos.z) - 0.45) continue;
+        if (footY != null && b.base != null && (footY > roofTop(b, pos.x, pos.z) - 0.45 || (b.m >= 2.5 && footY + BODY < b.base + b.m))) continue;
         let inside = false, best = Infinity, bx = 0, bz = 0;
         for (const p of b.rings) {
           const n = p.length / 2;
@@ -5143,7 +5170,8 @@ float cftWhole() {
           }
         }
         const dist = Math.sqrt(best) || 1e-6;
-        if (inside) { pos.x = bx + (bx - pos.x) / dist * (R + 0.01); pos.z = bz + (bz - pos.z) / dist * (R + 0.01); moved = hit = true; }
+        if (inside && wayOut(pos, R, footY, list)) moved = hit = true;
+        else if (inside) { pos.x = bx + (bx - pos.x) / dist * (R + 0.01); pos.z = bz + (bz - pos.z) / dist * (R + 0.01); moved = hit = true; }
         else if (dist < R) { pos.x = bx + (pos.x - bx) / dist * R; pos.z = bz + (pos.z - bz) / dist * R; moved = hit = true; }
       }
       if (!moved) return hit;
@@ -5165,15 +5193,24 @@ float cftWhole() {
   }
   function roofTop(b, x, z) { return b.base + b.h + (b.g && b.p.length === 8 ? gableRise(b, x, z) : 0); }
   W.roofTop = roofTop;
-  function roofAt(x, z) {
-    const list = buckets.get(bkey(x, z));
-    if (!list) return null;
-    for (const b of list) {
-      if (b.base == null || b.gone || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
-      if (inRings(b.rings, x, z)) return roofTop(b, x, z);
+  // Parts on top of each other are one block: the answer is its top. A part high up with air under it (a passage, a bridge between
+  // towers) only counts when you say how high you are (y): the block you are in or above.
+  const overAt = (b, x, z) => b.base != null && !b.gone && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inRings(b.rings, x, z);
+  function roofAt(x, z, y) {
+    const k = bkey(x, z), list = buckets.get(k), up = upBuckets.get(k);
+    let top = null;
+    if (list) for (const b of list) if (overAt(b, x, z)) { const t = roofTop(b, x, z); if (top == null || t > top) top = t; }
+    if (up) {
+      let L = null; for (const b of up) if (overAt(b, x, z)) (L = L || []).push(b);
+      if (L) for (const b of L.length > 1 ? L.sort((p, q) => p.base + p.m - q.base - q.m) : L) {
+        const lo = b.base + b.m, t = roofTop(b, x, z);
+        if (top != null && lo <= top + HEADROOM) top = Math.max(top, t); else if (y != null && y >= lo) top = t;
+      }
     }
-    return null;
+    return top;
   }
+  // the underside of a part over your head, or Infinity
+  function ceilAt(x, z, y) { const up = upBuckets.get(bkey(x, z)); let c = Infinity; if (up) for (const b of up) if (overAt(b, x, z) && b.base + b.m >= y + 1) c = Math.min(c, b.base + b.m); return c; }
   W.roofAt = roofAt;
   // registered sub-tiles (buildings, roads) within r of (x, z): the campaign's secret finder reads their footprints
   W.subsNear = (x, z, r) => allSubs.filter(s => s.reg && s.buildings && rectDist(s, x, z) < r);
@@ -8449,7 +8486,15 @@ float cftWhole() {
         const slides = cl.idle > TC.letGo, stepOff = slides && player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) < TC.dropH;
         const rf = edgeAt(player.pos.x - cl.nx * 0.7, player.pos.z - cl.nz * 0.7);
         const up = ctl ? fwdIn : 0;
-        if (rf != null && rf - player.pos.y < 1.1 && up > 0) { // over the top
+        if (up > 0 && !cl.out && upBuckets.size) { // an overhang (a tower's wide crown, a balcony floor): swing out round its lip and climb on
+          const x = player.pos.x, z = player.pos.z, y = player.pos.y, c = ceilAt(x, z, y);
+          if (c - y < 1.6) for (let d = 0.4; d < 16; d += 0.2) { const qx = x + cl.nx * d, qz = z + cl.nz * d, r = roofAt(qx, qz, y); if (r != null && r > y + 0.3) break;
+            if (ceilAt(qx, qz, y) > c + 2) { cl.out = { x, y, z, tx: qx + cl.nx * 0.4, ty: c - 1.1, tz: qz + cl.nz * 0.4, t: 0, T: 0.25 + d * 0.08 }; break; } }
+        }
+        if (cl.out && ctl) {
+          const o = cl.out, k = Math.min(1, (o.t += dt) / o.T), h = Math.min(1, k * 1.4), v = Math.max(0, k * 2 - 1); player.pos.x = o.x + (o.tx - o.x) * h; player.pos.z = o.z + (o.tz - o.z) * h; player.pos.y = o.y + (o.ty - o.y) * v;
+          player.vy = 0; player.vel.set(0, 0, 0); cl.lost = 0; if (k >= 1) cl.out = null;
+        } else if (rf != null && rf - player.pos.y < 1.1 && rf - player.pos.y > -0.6 && up > 0) { // over the top
           startVault(cl.nx, cl.nz, rf);
           if (W.onMantle) W.onMantle();
         } else if (cl.lost > 0.25 || !ctl || stepOff || (stam && !stam.can('hang'))) { // let go (or too tired to hold on)
@@ -8518,10 +8563,11 @@ float cftWhole() {
       player.vy -= grav * dt;
       player.pos.y += player.vy * dt;
       if (player.vy > 0 && LV && LV.any()) { const c = LV.ceil(player.pos.x, player.pos.z, player.pos.y, groundAt(player.pos.x, player.pos.z)) - 1.4 * (W.bigK || 1); if (player.pos.y > c) { player.pos.y = c; player.vy = 0; } }   // your head under a bridge or a tunnel's roof
+      if (player.vy > 0 && upBuckets.size) { const c = ceilAt(player.pos.x, player.pos.z, player.pos.y) - 1.4 * (W.bigK || 1); if (player.pos.y > c) { player.pos.y = c; player.vy = 0; } }   // or under a part of a building with air below it
       // stay on the ground going downhill (instead of hopping), land when falling onto it
       let gy = surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6);
       const hs0 = Math.hypot(player.vel.x, player.vel.z);
-      const roofY = roofAt(player.pos.x, player.pos.z), onRoof = roofY != null && player.pos.y > roofY - 0.6;
+      const roofY = roofAt(player.pos.x, player.pos.z, player.pos.y), onRoof = roofY != null && player.pos.y > roofY - 0.6;
       if (onRoof) gy = Math.max(gy, roofY);
       const plt = W.plats.length ? platFloor(player.pos.x, player.pos.z, player.pos.y) : null;
       if (plt && plt.y > gy) {   // a built piece or a chunk under your feet: it carries you, or throws you up
@@ -8789,7 +8835,7 @@ float cftWhole() {
   function carVertical(dt, ctl) {
     const x = player.pos.x, z = player.pos.z;
     let gy = surfaceAt(x, z, player.pos.y + 0.6);
-    const rf = roofAt(x, z);
+    const rf = roofAt(x, z, player.pos.y);
     if (rf != null && player.pos.y > rf - 0.6) gy = Math.max(gy, rf);   // a car on a roof (landed there)
     const rp = W.ramps.length ? rampAt(x, z, player.pos.y) : null;
     if (rp && rp.y > gy) gy = rp.y;
@@ -8943,7 +8989,7 @@ float cftWhole() {
     return [...out].sort((a, c) => Math.hypot(a.cx - x, a.cz - z) - Math.hypot(c.cx - x, c.cz - z));
   };
   W.rayCast = function (ox, oy, oz, dx, dy, dz, maxD, from) {
-    const hitAt = (x, y, z) => { const rf = roofAt(x, z); if (rf != null && y < rf) return 'wall'; if (y < surfaceAt(x, z, y + 0.5)) return 'ground'; return null; };
+    const hitAt = (x, y, z) => { const rf = roofAt(x, z, y); if (rf != null && y < rf) return 'wall'; if (y < surfaceAt(x, z, y + 0.5)) return 'ground'; return null; };
     let prev = from || 0;
     for (let t = prev + 0.5; t <= maxD; t += 0.5) {
       const k = hitAt(ox + dx * t, oy + dy * t, oz + dz * t);
@@ -8968,10 +9014,10 @@ float cftWhole() {
       const x = T.x + dx * t, y = T.y + dy * t, z = T.z + dz * t;
       const lv = LV ? LV.solid(x, y, z, 0.35) : 0; if (lv > 0) return true; if (lv < 0) return false;   // a deck, a tunnel's wall / the free air in a tunnel
       if (groundAt(x, z) > y - 0.42) return true;
-      let r = roofAt(x, z); if (r != null && r > y - 0.35) return true;
+      let r = roofAt(x, z, y); if (r != null && r > y - 0.35) return true;
       const n = Math.max(0, t - 0.3), nx = T.x + dx * n, nz = T.z + dz * n, ny = T.y + dy * n - 0.35;   // left and right edge of the lens, 0.3 m in front of it (camera.near)
-      r = roofAt(nx + sx, nz + sz); if (r != null && r > ny) return true;
-      r = roofAt(nx - sx, nz - sz); if (r != null && r > ny) return true;
+      r = roofAt(nx + sx, nz + sz, ny); if (r != null && r > ny) return true;
+      r = roofAt(nx - sx, nz - sz, ny); if (r != null && r > ny) return true;
       if (loose && camPieces) for (const q of W.plats) if (q.inLens && q.inLens(x, y, z)) return true;
       return false;
     };
@@ -9020,7 +9066,7 @@ float cftWhole() {
     const ak = cam.aimK;
     if (ak > 0.001) { // the shoulder point never goes into a wall on your right
       const ux = Math.cos(cam.yaw), uz = -Math.sin(cam.yaw); let r = 0.85 * CHAR_K;
-      while (r > 0.05 && (roofAt(target.x + ux * (r + 0.36), target.z + uz * (r + 0.36)) || -1e9) > target.y - 0.3) r -= 0.08;
+      while (r > 0.05 && (roofAt(target.x + ux * (r + 0.36), target.z + uz * (r + 0.36), target.y) || -1e9) > target.y - 0.3) r -= 0.08;
       cam.shoulder += (Math.max(0, r) - cam.shoulder) * Math.min(1, dt * 14);
       target.x += ux * cam.shoulder * ak; target.z += uz * cam.shoulder * ak; target.y += 0.15 * CHAR_K * ak;
     } else cam.shoulder = 0.85 * CHAR_K;
@@ -10121,7 +10167,7 @@ float cftWhole() {
     for (const s of allSubs) if (s.group) dropSub(s);
     for (const t of tiles.values()) if (t.ph) dropSub({ group: t.ph });   // stand-in ground of failed tiles
     tiles.clear(); allSubs = []; jobs.clear(); inflight = 0; detCells.clear(); detKey = '';
-    buckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); stoopB.clear(); segBuckets.clear();
+    buckets.clear(); upBuckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); stoopB.clear(); segBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
     W.places.length = 0; W.placeIds.clear(); stations.length = 0; stationSubs = -1;
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();

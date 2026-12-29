@@ -243,7 +243,7 @@ function attach(G, api) {
     if (b.odd !== undefined) return b.odd;
     b.odd = null; const h = idNum(b.id); if (b.g || b.m > 0.5 || b.area < T.area || b.h < T.minH || b.h > T.maxH || hash(h) > T.chance) return null;
     const order = NAMES.map((k, i) => [hash(h + 11 + i * 17) + (k === 'cushion' ? 0.35 : k === 'golf' && b.area > 250 ? -0.45 : THINGS[k].r < 2.3 ? 0.12 : 0), k]).sort((u, v) => u[0] - v[0]);   // what needs little room fits everywhere: the big ones go first
-    for (const [, k] of order) { const s = spot(b, THINGS[k].r, h + 7); if (s) { let L = 0, a = 0; const p = b.p; for (let j = 0; j < p.length; j += 2) { const dx = p[(j + 2) % p.length] - p[j], dz = p[(j + 3) % p.length] - p[j + 1], d = Math.hypot(dx, dz); if (d > L) { L = d; a = Math.atan2(-dz, dx); } } return (b.odd = { k, x: s.x, z: s.z, ang: a + Math.floor(hash(h + 3) * 4) * Math.PI / 2 }); } }
+    for (const [, k] of order) { const s = spot(b, THINGS[k].r, h + 7); if (s && !(W.roofAt(s.x, s.z) > b.base + b.h + 0.6)) { let L = 0, a = 0; const p = b.p; for (let j = 0; j < p.length; j += 2) { const dx = p[(j + 2) % p.length] - p[j], dz = p[(j + 3) % p.length] - p[j + 1], d = Math.hypot(dx, dz); if (d > L) { L = d; a = Math.atan2(-dz, dx); } } return (b.odd = { k, x: s.x, z: s.z, ang: a + Math.floor(hash(h + 3) * 4) * Math.PI / 2 }); } }
     return null;
   }
   function put(b, o) { const g = new THREE.Group(), q = { b, k: o.k, x: o.x, z: o.z, y: b.base + b.h, ang: o.ang, g, seed: hash(idNum(b.id) + 5), near: false }; g.position.set(q.x, q.y, q.z); g.rotation.y = q.ang; THINGS[o.k].make(g, q); W.scene.add(g); R.items.set(b.id, q); return q; }

@@ -219,7 +219,8 @@ function attach(G, api) {
     viewT = 2;
     const p = P(), best = new Map();
     for (const s of W.subsNear(p.x, p.z, 560)) for (const b of s.buildings) {
-      if (b.base == null || b.m >= 2.5 || b.h < T.viewMinH || b.area < 60) continue;
+      if (b.base == null || b.h < T.viewMinH || b.area < 60) continue;
+      const rf = W.roofAt(b.cx, b.cz); if (rf != null ? rf > b.base + b.h + 0.6 : b.m >= 2.5) continue;   // on the tower, not on the podium under it
       const c = cellOf(b.cx, b.cz), o = best.get(c);
       if (!o || b.h > o.h) best.set(c, b);
     }
