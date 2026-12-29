@@ -25,6 +25,9 @@ Blender: z up. A creature looks towards **-y**; a still model's front is **+y** 
 stand-in has its origin elsewhere (a held thing: where the hand is). A still model must have the **same size, origin and front as its
 stand-in**: collisions, seats, prompts and animations count on it. Look at the stand-in's numbers in the code first.
 
+Animals with fur, feathers or markings: `Crit` in `tools/creatures_a.py` builds on `K.Fig`: painted zones (`mat(..., zones=)`), eyes with
+lids that blink (`peeper`, `lids`), `cast / line / dot / stick` to lay things on a surface, `gait` for four legs, `--shots DIR` for a sheet of eight views.
+
 ## Working
 
     python -I tools/slots.py blender tools/models_x.py -- ...                                 Blender, taking turns on this PC (always this way)
