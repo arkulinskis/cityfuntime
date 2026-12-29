@@ -92,6 +92,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 3d | cft-bits.js | `CFTBits` | small things in the world as 3D objects instead of flat emoji (since 2026-12-28) | |
 | 3e | cft-looks.js | `CFTLooks` | colour and drawn styles over the finished picture, for testing; not meant for a release (since 2026-12-28) | |
 | 3f | cft-faces.js | `CFTFaces` | expressions for you and the quest givers (since 2026-12-28) | |
+| 6e | cft-levels.js | `CFTLevels` | heights of bridges and tunnels, what you stand on and bump into there (since 2026-12-28) | [cft-levels](modules/cft-levels.md) |
 | 6c | cft-streets.js | `CFTStreets` | pavement, kerb and corner shapes (since 2026-12-16) | [cft-streets](modules/cft-streets.md) |
 | 7 | cft-world.js | `CFTWorld` | the 3D city, player movement, camera, rides | [cft-world](modules/cft-world.md) |
 | 8 | cft-ui.js | `CFTUI` | HUD, feed, dialogs, phone, panels, minigames | [cft-ui](modules/cft-ui.md) |

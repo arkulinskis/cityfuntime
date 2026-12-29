@@ -5,7 +5,7 @@
    Coordinates in records are tile-local units: 0..4096 across the tile. */
 (function (root) {
 'use strict';
-const Z = 14, EXT = 4096, SUB = 4, VERSION = 5;
+const Z = 14, EXT = 4096, SUB = 4, VERSION = 6;
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
 
 // ---------------------------------------------------------------- tile maths
@@ -250,9 +250,13 @@ function process(buf, tx, ty) {
     } else if (ROAD[pr.class]) {
       [type, w, coins] = ROAD[pr.class];
       if (pr.ramp) w = 8;
-    } else return;
-    const tunnel = pr.brunnel === 'tunnel' || pr.indoor || (+pr.layer || 0) < 0;
-    if (tunnel) return;
+    } else if (pr.class === 'rail' && !pr.service && pr.brunnel !== 'tunnel') [type, w, coins] = ['rail', 3.4, 0];
+    else return;
+    // Under the ground (2026-12-28): a tunnel for cars is a tunnel in the game too (cft-levels.js). A tunnel without a layer is
+    // a passage through a building, a footpath or driveway one is a metro corridor or a garage: left out, as before. A road for
+    // cars below zero that is no tunnel is an open cutting (Montréal's Décarie motorway was missing for years): an ordinary road.
+    const ly = +pr.layer || 0, big = pr.class !== 'path' && pr.class !== 'service' && pr.class !== 'track' && pr.class !== 'rail', tu = pr.brunnel === 'tunnel';
+    if (pr.indoor || (tu && (!big || !ly)) || (!tu && ly < 0 && !big)) return;
     if (f.type === 3) { // pedestrian areas
       for (const rings of polygons(parts)) addArea(subs, S, rings, 'plaza');
       return;
@@ -260,8 +264,10 @@ function process(buf, tx, ty) {
     for (const line of parts) splitLine(line, S, subOf, (sub, pts) => {
       const rd = { t: type, w, p: pts };
       if (coins) rd.k = 1;
-      // be = the whole bridge's two ends (the game keeps the deck level between them on hilly ground)
-      if (pr.brunnel === 'bridge') { rd.br = 1; rd.be = [line[0], line[1], line[line.length - 2], line[line.length - 1]]; }
+      // br = not on the ground: a bridge, or with tu a tunnel (heights: cft-levels.js); ly = the map's layer, be = the line's two ends
+      if (tu) rd.tu = 1;
+      if (ly) rd.ly = ly;
+      if (tu || pr.brunnel === 'bridge') { rd.br = 1; rd.be = [line[0], line[1], line[line.length - 2], line[line.length - 1]]; }
       sub.r.push(rd);
     });
   });
