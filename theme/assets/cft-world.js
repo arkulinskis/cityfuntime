@@ -434,6 +434,7 @@ function create(opts) {
   //    water a layer holds. Flat (no photo normals), dark, near mirror-smooth, with ripples and, in rain, drop rings
   //  - leaves: a few fallen leaves on paved layers, one per 0.45 m cell where the noise says so
   //  - gRefl goes out in the pixel's alpha (1 - strength): cft-post.js traces the mirror image there (screen-space reflections)
+  const WATER = window.CFTWater;   // ponds and lakes: their shape and their look (cft-water.js)
   const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}]; uniform float gDep[${NT}]; uniform float gDisp, gCau, gBio, gMir; uniform vec4 gFoot;
 float gWat = 0.0, gNight = 0.0;
 varying vec3 vGW; varying vec3 vGN;
@@ -443,7 +444,7 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 	vec2 d = f - (vec2(gvh(c + 7.7), gvh(c + 1.9)) - 0.5) * 0.5; float r = length(d);
 	return d / max(r, 1e-3) * sin((r - ph * 0.45) * 60.0) * (1.0 - smoothstep(0.0, 0.07, abs(r - ph * 0.45))) * (1.0 - ph);
 }
-`;
+${WATER ? WATER.WAVES : ''}`;
   const WET_COLOR = `
 	{
 		int WL = int(vGL + 0.5); float has = step(-0.5, vGL), wet = cftEnv.y, hgt = 0.5;
@@ -491,29 +492,7 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 			if (cftEnv.w > 0.01 && lod < 0.05) r += (gRings(wp * 3.1, t) + gRings(wp * 4.7 + 5.0, t * 1.2)) * 0.10 * cftEnv.w;
 			gRip = vec3(r.x, 0.0, r.y);
 		}
-		// real water (PRIO.water): moving waves that catch the sky, a net of sunlight on the bottom, glints (2026-12-24)
-		if (vGL < -0.5 && abs(vGP - 6.0) < 0.3) {
-			float t = cftEnv.x, nr = 1.0 - smoothstep(0.05, 0.4, lod);
-			vec2 a = wp * 0.9 + vec2(t * 0.22, t * 0.13), b = mat2(0.8, -0.6, 0.6, 0.8) * wp * 2.1 - vec2(t * 0.3, -t * 0.17);
-			vec2 w = vec2(gvn(a) - gvn(a + vec2(0.35, 0.0)), gvn(a) - gvn(a + vec2(0.0, 0.35))) * 0.55 + vec2(gvn(b) - gvn(b + vec2(0.4, 0.0)), gvn(b) - gvn(b + vec2(0.0, 0.4))) * 0.4 * nr;
-			vec2 q = wp * 0.62 + w * 0.5, i = q; float c = 1.0;
-			for (int n = 0; n < 3; n++) { float tt = t * 0.5 * (1.0 - 3.5 / float(n + 1)); i = q + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x)); c += 1.0 / max(length(vec2(q.x / (sin(i.x + tt) / 0.03), q.y / (cos(i.y + tt) / 0.03))), 1e-3); }
-			c = 1.17 - pow(abs(c / 4.0), 1.4); c = pow(abs(c), 8.0);
-			float deep = gvn(wp * 0.05 + 2.0);
-			diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.95, 0.95), diffuseColor.rgb * vec3(0.2, 0.42, 0.6), deep) + gCau * min(c, 1.0) * vec3(0.3, 0.5, 0.42) * nr * (0.3 + 0.7 * cftSun.w);
-			float gl = gvh(floor(wp * 7.0 + w * 9.0)); gSpk = step(0.985, gl) * smoothstep(0.55, 1.0, sin(t * (2.0 + gl * 40.0) + gl * 900.0)) * nr * cftSun.w * gCau; gWat = 1.0;
-			// glowing water at night (2026-12-25): tiny living lights that wake where the water moves, along the wave
-			// crests, in drifting swarms, and most of all in rings round you
-			if (gBio > 0.5 && cftEnv.z > 0.05) {
-				float sw = smoothstep(0.42, 0.72, gvn(wp * 0.11 + t * 0.02) * 0.6 + gvn(wp * 0.33 - t * 0.03) * 0.4);
-				float cr = pow(clamp(1.0 - abs(gvn(a * 1.4 + w * 2.0) - 0.5) * 7.0, 0.0, 1.0), 2.0), dt2 = length(wp - gFoot.xy);
-				float st = gvh(floor(wp * 5.0)); vec2 sf = fract(wp * 5.0) - 0.5;
-				float dots = step(0.8, st) * (1.0 - smoothstep(0.1, 0.3, length(sf))) * (0.35 + 0.65 * sin(t * (1.0 + st * 3.0) + st * 80.0) * sin(t * 0.7 + st * 31.0)) * nr;
-				float ring = pow(0.5 + 0.5 * sin(dt2 * 3.2 - t * 5.0), 6.0) * exp(-dt2 * 0.22) * gFoot.z;
-				gNight = 1.3 * cftEnv.z * (sw * (cr * 0.75 + max(dots, 0.0) * 1.3) + 0.05 * sw + ring * 1.1);
-			}
-			gRgh = 0.09; gShore = 1.0; gRip = vec3(w.x, 0.0, w.y) * 1.6;
-		}
+${WATER ? WATER.COLOR : ''}
 	}`;
   // Real depth in the ground (2026-12-25, displacement): within 26 m of the eye the view ray is walked down through the photo's
   // height map until it meets the surface, so slabs stand out of their joints, grass and gravel hide what is behind them, and
@@ -553,12 +532,13 @@ vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6 + gNight * mix(vec3(0.03, 0.55, 0.85), vec3(0.2, 1.35, 1.15), min(gNight, 1.0));`)
       .replace('#include <premultiplied_alpha_fragment>', `{
 		float nv = clamp(dot(normalize(vGN), normalize(cameraPosition - vGW)), 0.0, 1.0);
-		float fr = 0.05 + 0.95 * pow(1.0 - nv, 3.6);
-		float rs = gMir * fr * max(max(gPud, gWat * 0.9), gDamp * 0.42 * (1.0 - smoothstep(0.3, 0.75, gRgh)));
+		float fr = mix(0.05 + 0.95 * pow(1.0 - nv, 3.6), 0.02 + 0.98 * pow(1.0 - nv, 4.6), step(0.001, gWat));   // water: 2% straight down, a mirror far off
+		float rs = gMir * fr * max(max(gPud, gWat), gDamp * 0.42 * (1.0 - smoothstep(0.3, 0.75, gRgh)));
 		#ifdef USE_FOG
 		rs *= 1.0 - fogFactor;
 		#endif
-		gl_FragColor.a = 1.0 - clamp(rs, 0.0, 0.95);
+		// in steps of 1/64, half a step more on water: that is how the mirror pass knows which waves to bend its picture with
+		gl_FragColor.a = 1.0 - clamp((floor(rs * 64.0) + (gWat > 0.5 ? 0.5 : 0.0)) / 64.0, 0.0, 0.96);
 	}`);
   }
   function groundify(mat) {
@@ -1065,6 +1045,17 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     def('chalk2', null, m => { const c = 0x9effa8, d = (x, z, w, h) => m.box(w, 0.012, h, c, x, 0.006, z);
       d(-0.75, -0.55, 0.6, 0.1); d(-1.0, 0, 0.1, 1.1); d(-0.75, 0, 0.6, 0.1); d(-0.75, 0.55, 0.6, 0.1); d(-0.5, 0.28, 0.1, 0.55);   // 6
       d(0.65, -0.55, 0.65, 0.1); m.box(0.1, 0.012, 1.15, c, 0.72, 0.006, 0, 0, -0.35, 0); });                                        // 7
+    { // one blade: broad at the foot, bent over at the tip, seen from both sides
+      const blade = (h, w, bend) => { const P = [], N = [], at = t => [w * (1 - t * t * 0.96) / 2, h * (t - 0.12 * t * t * bend), -bend * h * 0.42 * t * t], tri = (a, b, c) => { for (const [x, y, z] of [a, b, c, a, c, b]) { P.push(x, y, z); N.push(0, 0.8, 0.6); } };
+        for (let i = 0; i < 4; i++) { const [w0, y0, z0] = at(i / 4), [w1, y1, z1] = at((i + 1) / 4); tri([-w0, y0, z0], [w0, y0, z0], [w1, y1, z1]); if (i < 3) tri([-w0, y0, z0], [w1, y1, z1], [-w1, y1, z1]); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g; };
+      const G4 = [0x5f7a34, 0x748a3c, 0x4d6a30, 0x9a9150];
+      def('reeds', null, m => { for (let k = 0; k < 20; k++) { const r = Math.sqrt(hash(4100 + k)) * 0.42, a = k * 2.4; m.add(blade(1.0 + hash(4200 + k) * 0.95, 0.034, 0.15 + hash(4300 + k) * 0.8), G4[Math.floor(hash(4400 + k) * 3.6)], Math.cos(a) * r, 0, Math.sin(a) * r, 0, a * 1.7, 0); }
+        for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.4, r = 0.24, h = 1.5 + hash(4500 + k) * 0.4, x = Math.cos(a) * r, z = Math.sin(a) * r; m.add(CYL6, 0x8a9150, x, h / 2, z, 0, 0, 0, 0.014, h, 0.014); m.add(CYL6, 0x5a3820, x, h, z, 0, 0, 0, 0.05, 0.2, 0.05); m.add(CONE, 0x9a8050, x, h + 0.15, z, 0, 0, 0, 0.012, 0.12, 0.012); } });
+      const pad = (() => { const P = [], N = [], n = 14, at = i => { const a = 0.16 + i / n * 5.96; return [Math.cos(a), 0.05, Math.sin(a)]; }; for (let i = 0; i < n; i++) { const p = at(i), q = at(i + 1); for (const [x, y, z] of [[0, 0, 0], q, p]) { P.push(x, y, z); N.push(-x * 0.12, 1, -z * 0.12); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g; })();
+      def('lilies', null, m => { const C = [0x3a6230, 0x466f35, 0x2f552c, 0x6b6a34]; for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.24 * Math.sqrt(k) * 1.15, s = 0.15 + hash(4600 + k) * 0.13; m.add(pad, C[Math.floor(hash(4700 + k) * 3.4)], Math.cos(a) * r, 0.002 * k, Math.sin(a) * r, 0, hash(4800 + k) * 6.28, 0, s, s * 0.5, s); }
+        for (let q = 0; q < 2; q++) for (let k = 0; k < 8; k++) { const a = k * 0.785 + q * 0.4, t = q ? 0.95 : 0.5, l = q ? 0.1 : 0.13; m.add(blade(l, 0.055, -0.5), q ? 0xffe3ee : 0xf4a8c6, 0.3, 0.035, 0.2, 0, 0, 0); const n = m.p.length, c = blade(l, 0.055, -0.5).attributes.position.count * 3; for (let i = n - c; i < n; i += 3) { const x = m.p[i] - 0.3, y = m.p[i + 1] - 0.035, z = m.p[i + 2] - 0.2, y2 = y * Math.sin(t) - z * Math.cos(t), z2 = -(y * Math.cos(t) + z * Math.sin(t)); m.p[i] = 0.3 + x * Math.cos(a) + z2 * Math.sin(a); m.p[i + 1] = 0.035 + Math.max(0, y2); m.p[i + 2] = 0.2 - x * Math.sin(a) + z2 * Math.cos(a); } }
+        m.add(SPHERE, 0xffc83a, 0.3, 0.07, 0.2, 0, 0, 0, 0.05, 0.04, 0.05); }); }
     def('floatduck', null, m => { const Y = 0xffd23f; m.add(SPHERE, Y, 0, 0.45, 0.2, 0, 0, 0, 1.6, 1.0, 2.0); m.add(SPHERE, Y, 0, 1.25, -0.55, 0, 0, 0, 0.95, 0.95, 0.95); m.add(SPHERE, 0xff8a1a, 0, 1.15, -1.05, 0, 0, 0, 0.5, 0.2, 0.5); eye(m, -0.25, 1.4, -0.9, 0.14); eye(m, 0.25, 1.4, -0.9, 0.14); });
     def('floatring', m => { m.add(TORUS, W1, 0, 0.3, 0, Math.PI / 2, 0, 0, 1.0, 1.0, 0.8); }, m => { for (let k = 0; k < 6; k++) { const a = k * 1.047; m.add(SPHERE, 0xffffff, Math.cos(a) * 1.0, 0.55, Math.sin(a) * 1.0, 0, 0, 0, 0.42, 0.18, 0.42); } });
     def('flag', m => { m.as(6); m.add(TRI, W1, 0, -0.2, 0, Math.PI / 2, 0, 0, 0.5, 0.03, 0.62); }, m => { m.box(0.62, 0.025, 0.025, 0xf4f1ea, 0, 0, 0); });   // a pennant hanging point-down, and its bit of string
@@ -1564,7 +1555,7 @@ float cftWhole() {
     for (let i = 0; i < bl.length; i += 4) { const x = bl[i], z = bl[i + 1], size = bl[i + 2] === 2 ? 1 : 0.75 + hash(Math.round(x * 11 + z * 5)) * 0.55; add(round, null, x, z, 0, 2.1 * size, 2.1 * size, 0.45); }
     const dc = s.decor || {};
     for (const k in dc) {
-      if (k === 'flag' || k.startsWith('chalk') || k === 'floatduck' || k === 'floatring') continue;
+      if (k === 'flag' || k.startsWith('chalk') || k === 'floatduck' || k === 'floatring' || k === 'lilies' || k === 'reeds') continue;
       const L = dc[k];
       for (let i = 0; i < L.length; i += 5) add(round, DECOR_HP[k] ? propKey(k, L[i], L[i + 1]) : null, L[i], L[i + 1], L[i + 2], (DECOR_FOOT[k] || 1) * L[i + 4], (DECOR_FOOT[k] || 1) * L[i + 4], 0.5);
     }
@@ -1651,7 +1642,7 @@ float cftWhole() {
     vert(x, y, z, nx, ny, nz, col, u, v) {
       const p = this.p, n = this.n, c = this.c, nv = p.length / 3, wv = this.wv;
       let gu = 0, gw = 0;
-      if (this.gl) { const f = this.fr; if (f) { const rx = x - f[0], rz = z - f[1]; gu = f[6] + rx * f[2] + rz * f[3]; gw = f[7] + rx * f[4] + rz * f[5]; } else { gu = x; gw = z; } }
+      if (this.gl) { const f = this.fr; if (this.shore) { gu = this.shore(x, z); gw = this.wsize; } else if (f) { const rx = x - f[0], rz = z - f[1]; gu = f[6] + rx * f[2] + rz * f[3]; gw = f[7] + rx * f[4] + rz * f[5]; } else { gu = x; gw = z; } }
       for (let j = nv - 1, e = Math.max(this.base, nv - 6); j >= e; j--) {
         const k = j * 3;
         if (p[k] !== x || p[k + 1] !== y || p[k + 2] !== z || n[k] !== nx || n[k + 1] !== ny || n[k + 2] !== nz || c[k] !== col.r || c[k + 1] !== col.g || c[k + 2] !== col.b) continue;
@@ -1716,6 +1707,23 @@ float cftWhole() {
         if (left) { for (const q of left) for (let i = 2; i + 3 < q.length; i += 2) { this.dvert(q[0], q[1], hf, lift, col); this.dvert(q[i + 2], q[i + 3], hf, lift, col); this.dvert(q[i], q[i + 1], hf, lift, col); } return; }
       }
       this.dvert(ax, az, hf, lift, col); this.dvert(bx, bz, hf, lift, col); this.dvert(cx, cz, hf, lift, col);
+    }
+    // a piece of water: level at y (or on the bed of a river that falls: hf), in small pieces along the shore and big ones far out.
+    // Each edge decides by itself whether it is split, so neighbouring pieces always agree. colAt(metres to the shore) or null.
+    waterPoly(outer, holes, hf, lift, shore, wsize, colAt, col) {
+      const toV = p => { const a = []; for (let i = 0; i < p.length; i += 2) a.push(new THREE.Vector2(p[i], p[i + 1])); return a; }, contour = toV(outer); if (contour.length < 3) return;
+      const hv = (holes || []).map(toV).filter(h => h.length >= 3); let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, hv); } catch (e) { return; }
+      const all = contour.concat(...hv), D = new Map(), d = (x, z) => { const k = Math.round(x * 50) * 1e8 + Math.round(z * 50); let v = D.get(k); if (v === undefined) D.set(k, v = shore(x, z)); return v; };
+      const over = (a, b) => { const L = Math.hypot(a[0] - b[0], a[1] - b[1]); return L > Math.max(LOW ? 5 : 1.8, 0.55 * Math.min(a[2], b[2])) && L > 0.9 ? L : 0; }, mid = (a, b) => { const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; return [x, z, d(x, z)]; };
+      const st = []; for (const t of tris) { const q = t.map(i => all[i]); if (q[0] && q[1] && q[2]) st.push(...q.map(v => [v.x, v.y, d(v.x, v.y)])); }
+      this.shore = d; this.wsize = wsize;
+      while (st.length) {
+        const c = st.pop(), b = st.pop(), a = st.pop(), ab = over(a, b), bc = over(b, c), ca = over(c, a), m = Math.max(ab, bc, ca);
+        if (m > 0) { if (m === ab) { const q = mid(a, b); st.push(a, q, c, q, b, c); } else if (m === bc) { const q = mid(b, c); st.push(a, b, q, a, q, c); } else { const q = mid(c, a); st.push(a, b, q, q, b, c); } continue; }
+        const T = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0 ? [a, b, c] : [a, c, b];
+        for (const v of T) this.dvert(v[0], v[1], hf, lift, colAt ? colAt(v[2]) : col);
+      }
+      this.shore = null;
     }
     // one draped triangle with a colour per corner (gradients: gutters, verges), wound to face up like dtri
     dtriC(ax, az, ca, bx, bz, cb, cx, cz, cc, hf, lift) {
@@ -2200,7 +2208,16 @@ float cftWhole() {
     const e = elevAt(i * GS, j * GS);
     if (e !== e) return 0;
     if (!a) { a = new Float32Array(CH * CH).fill(NaN); nodes.set(k, a); }
-    return (a[idx] = (e - terr.h0) * EXAG);
+    const h = (e - terr.h0) * EXAG;
+    return (a[idx] = WA && WA.any() ? WA.node(i, j, h) : h);   // a pond lies level, its bank comes down to it (cft-water.js)
+  }
+  let WA = null;
+  const newWater = () => { WA = WATER ? WATER.create({ GS, raw: (i, j) => { const e = elevAt(i * GS, j * GS); return terr.h0 == null ? NaN : (e - terr.h0) * EXAG; } }) : null; W.waters = WA; };
+  function waterTile(t) {   // a map tile has arrived with water in it: the ground there is worked out again
+    if (!WA) return;
+    const boxes = WA.add(t); if (!boxes.length) return;
+    WA.touched((i, j) => { const a = nodes.get(ckey(i, j)); if (a) a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = NaN; });
+    for (const s of allSubs) if (s.tile !== t && (s.group || s.job) && boxes.some(b => b[0] < s.x1 && b[2] > s.x0 && b[1] < s.z1 && b[3] > s.z0)) { if (s.group) boro.stale.add(s); else { jobs.delete(s); s.job = null; s.jobOld = null; } }
   }
   function capNode(i, j, y) {   // the ground at grid node (i, j) comes down to y (a mound the elevation data left on a road under a bridge: cft-levels.js)
     if (!(node(i, j) > y + 0.02) || !known(i * GS, j * GS)) return false;
@@ -2347,7 +2364,7 @@ float cftWhole() {
         x1: ox + (i % n + 1) * w, z1: oz + (Math.floor(i / n) + 1) * w, reg: false, group: null }));
       allSubs.push(...t.subs);
       t.state = 'ready';
-      levelTile(t);
+      waterTile(t); levelTile(t);
       if (t.ph) { dropSub({ group: t.ph }); t.ph = null; }   // the stand-in ground goes: the real sub-tiles take over
     }).catch(err => {
       if (g !== gen) return;
@@ -2725,7 +2742,7 @@ float cftWhole() {
       }
     }
     s.areas = r.a.map(a => ({ k: a.k, p: conv(a.p), hs: a.hs ? a.hs.map(conv) : null }));
-    s.water = r.wa.map(a => ({ k: 'water', p: conv(a.p), hs: a.hs ? a.hs.map(conv) : null }));
+    s.water = r.wa.map((a, i) => ({ k: 'water', p: conv(a.p), hs: a.hs ? a.hs.map(conv) : null, wat: s.wat && s.wat[i] }));
     s.hn = [];
     for (let i = 0; i < r.hn.length; i += 3) s.hn.push({ x: ox + r.hn[i] * k, z: oz + r.hn[i + 1] * k, t: r.hn[i + 2] });
     s.trees = plantTrees(s);
@@ -2966,6 +2983,7 @@ float cftWhole() {
     let total = 0;
     const put = (k, x, z, yaw, sc) => {
       if (total++ > 900 || crossed(s, x, z, 1)) return;
+      if (WA && !k.startsWith('float') && s.tile && s.tile.subs.some(q => q.wat && q.wat.length && x > q.x0 - 2 && x < q.x1 + 2 && z > q.z0 - 2 && z < q.z1 + 2 && (WA.at(q, x, z) || WA.at(q, x + 1.5, z) || WA.at(q, x - 1.5, z) || WA.at(q, x, z + 1.5) || WA.at(q, x, z - 1.5)))) return;   // gnomes can't swim
       for (const h of heroAt) if (Math.hypot(h[0] - x, h[1] - z) < h[2] + 0.8) return;   // room for the landmarks
       if (DECOR_HP[k]) indexProp(s, k, P[k].length / 5, x, z);
       P[k].push(x, z, yaw, tintOf(k), sc || 1);
@@ -3027,6 +3045,12 @@ float cftWhole() {
       let face = yaw; for (let r = 3, hit = false; r < 16 && !hit; r += 2) for (let a = 0; a < 12; a++) if (onStreet(x + Math.cos(a * 0.524) * r, z + Math.sin(a * 0.524) * r)) { face = Math.atan2(-Math.cos(a * 0.524), -Math.sin(a * 0.524)); hit = true; break; }   // looking at the street
       put(k, x, z, face, sc); near.push(x, z); n++;
     }
+    // the shore: beds of reeds and bulrushes standing in the shallows, water lilies a little further out, in patches (2026-12-28)
+    if (!LOW && s.wat) { let nr = 0, nl = 0; const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, h = (a, b) => hash(a * 7919 + b * 104729), a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
+      for (const q of s.wat) if (q.body.area > 200) WA.shoreLine(q, (x1, z1, x2, z2, nx, nz, L) => {
+        for (let d = rnd() * 0.8; d < L; d += 0.8) { const x = x1 + (x2 - x1) * d / L, z = z1 + (z2 - z1) * d / L, m = vn(x / 13, z / 13), e = vn(x / 17 + 40, z / 17);
+          if (m > 0.56 && nr < 420) for (let t = 0; t < 2; t++) { const o = 0.5 + rnd() * Math.min(2.6, (m - 0.5) * 9), a = x + nx * o + rnd() * 0.5, b = z + nz * o + rnd() * 0.5; if (rnd() < 0.8 && WA.at(s, a, b) && !roadAt(a, b)) { nr++; P.reeds.push(a, b, rnd() * 6.283, 0xffffff, 0.65 + rnd() * 0.5); } }
+          if (e > 0.55 && rnd() < 0.3 && nl < 160) { const o = 2.2 + rnd() * 5, a = x + nx * o, b = z + nz * o; if (WA.at(s, a, b) && WA.shore(q, a, b) > 1.6 && !roadAt(a, b)) { nl++; P.lilies.push(a, b, rnd() * 6.283, 0xffffff, 0.8 + rnd() * 0.7); } } } }); }
     // 3. the water: giant rubber ducks and pool rings bobbing about
     for (const a of s.water) {
       const p = a.p, rings = [p].concat(a.hs || []), area = Math.abs(signedArea(p));
@@ -3295,8 +3319,9 @@ float cftWhole() {
     const out = [], kinds = [], bush = [];
     s.treeK = kinds; s.bushes = bush;
     const slim = s.treeQ = new Map();   // tree number -> size factor, for the narrow pavements (2026-12-24: most streets had no trees at all)
-    const okB = (x, z) => !LOW && bush.length < 6000 && !(LV && LV.under(x, z, 0.8)) && heightAt(x, z) === 0 && heightAt(x + 1, z) === 0 && heightAt(x - 1, z) === 0 && heightAt(x, z + 1) === 0 && heightAt(x, z - 1) === 0 && !roadAt(x, z) && !roadAt(x + 0.9, z) && !roadAt(x - 0.9, z) && !roadAt(x, z + 0.9) && !roadAt(x, z - 0.9);
-    const ok = (x, z) => !(LV && LV.under(x, z, 3)) && heightAt(x, z) === 0 && heightAt(x + 2, z) === 0 && heightAt(x - 2, z) === 0 && heightAt(x, z + 2) === 0 && heightAt(x, z - 2) === 0 &&
+    const okB = (x, z) => !LOW && bush.length < 6000 && !wet(x, z) && !(LV && LV.under(x, z, 0.8)) && heightAt(x, z) === 0 && heightAt(x + 1, z) === 0 && heightAt(x - 1, z) === 0 && heightAt(x, z + 1) === 0 && heightAt(x, z - 1) === 0 && !roadAt(x, z) && !roadAt(x + 0.9, z) && !roadAt(x - 0.9, z) && !roadAt(x, z + 0.9) && !roadAt(x, z - 0.9);
+    const wet = (x, z) => s.wat && s.wat.length > 0 && (WA.at(s, x, z) || WA.at(s, x + 1.2, z) || WA.at(s, x - 1.2, z) || WA.at(s, x, z + 1.2) || WA.at(s, x, z - 1.2));   // no trees standing in the pond
+    const ok = (x, z) => !(LV && LV.under(x, z, 3)) && !wet(x, z) && heightAt(x, z) === 0 && heightAt(x + 2, z) === 0 && heightAt(x - 2, z) === 0 && heightAt(x, z + 2) === 0 && heightAt(x, z - 2) === 0 &&
       !roadAt(x, z) && !roadAt(x + 1, z) && !roadAt(x - 1, z) && !roadAt(x, z + 1) && !roadAt(x, z - 1);
     // each neighbourhood (1.2 km) keeps to three kinds along its streets and yards (a draw call per kind): maples, one more leafy one, one special
     const nbh = Math.round(s.x0 / 1200) * 7 + Math.round(s.z0 / 1200) * 31, trio = [0, hash(nbh) < 0.5 ? 1 : 3, hash(nbh + 5) < 0.7 ? 4 : 2], kindAt = (x, z) => { const q = hash(Math.round(x * 3.1) * 7919 + Math.round(z * 2.7) * 104729); return LOW ? treeKind(x, z, 'street') : trio[q < 0.45 ? 0 : q < 0.82 ? 1 : 2]; };
@@ -3767,6 +3792,21 @@ float cftWhole() {
       const st = AREA[a.k] || AREA.grass;
       col.setHex(st[0]);
       flat.layer = st[3]; flat.prio = PRIO[a.k] || PRIO.grass;
+      if (a.wat) {
+        const q = a.wat, L = WA.level(q.body), c2 = new THREE.Color(), lv = L === L && !q.body.falls;
+        flat.waterPoly(a.p, a.hs, lv ? () => L : groundAt, st[1] + 0.03, (x, z) => WA.shore(q, x, z), q.body.size, LOW ? d => { const t = 1 - Math.exp(-d * 0.3); return c2.setRGB(0.42 - 0.3 * t, 0.42 - 0.17 * t, 0.32 - 0.04 * t + 0.08 * q.body.size * t); } : null, col);
+        if (!LOW) { // the lawn hangs over the edge of the mud in tufts
+          flat.prio = PRIO.water + 0.5;
+          WA.shoreLine(q, (x1, z1, x2, z2, nx, nz, Ln) => {
+            const kd = detKindAt(s, (x1 + x2) / 2 - nx * 0.5, (z1 + z2) / 2 - nz * 0.5), g = AREA[kd]; if (kd && kd !== 'yard' && (!g || g[3] !== TL.grass && g[3] !== TL.forest)) return;
+            if (g) { flat.layer = g[3]; c2.setHex(g[0]); } else { flat.layer = TL.ground; c2.copy(TERRAIN_COL); }
+            const m = Math.ceil(Ln / GS), y = st[1] + 0.03, o = 0.3;   // it starts a little way back on the lawn, or a line of mud shows between the two
+            for (let i = 0; i < m; i++) { const u = i / m, v = (i + 1) / m, ax = x1 + (x2 - x1) * u, az = z1 + (z2 - z1) * u, bx = x1 + (x2 - x1) * v, bz = z1 + (z2 - z1) * v; flat.strip([ax - nx * o, az - nz * o, y, c2, 1], [bx - nx * o, bz - nz * o, y, c2, 1], [bx, bz, y, c2, 1], [ax, az, y, c2, 1]); flat.strip([ax, az, y, c2, 1], [bx, bz, y, c2, 1], [bx + nx * 0.55, bz + nz * 0.55, y, c2, 0], [ax + nx * 0.55, az + nz * 0.55, y, c2, 0]); }
+          });
+        }
+        if (due()) yield;
+        continue;
+      }
       flat.dpolygon(a.p, a.hs, groundAt, st[1] + 0.03, col, 2 * GS);
       if (LOW || a.k === 'water' || a.k === 'plaza') continue;
       flat.prio += 0.4;   // its edge: tufts reaching half a metre out over the bare ground (not where the map tile cuts the area)
@@ -4016,16 +4056,16 @@ float cftWhole() {
     const dc = s.decor || {}, dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dv = new THREE.Vector3(), ds = new THREE.Vector3(), dcol = new THREE.Color();
     const decorInst = (kind, geo, mat, list, tinted) => {
       const cnt = list.length / 5;
-      const im = new THREE.InstancedMesh(cullGeo(geo), mat, cnt), flag = kind === 'flag', water = kind === 'floatduck' || kind === 'floatring';
+      const im = new THREE.InstancedMesh(cullGeo(geo), mat, cnt), flag = kind === 'flag', water = kind === 'floatduck' || kind === 'floatring' || kind === 'lilies' || kind === 'reeds';
       for (let i = 0; i < cnt; i++) {
         const x = list[i * 5], z = list[i * 5 + 1], sc = list[i * 5 + 4], st = DECOR_HP[kind] && smashed.get(propKey(kind, x, z));
         de.set(0, list[i * 5 + 2], 0); dq.setFromEuler(de);
-        dv.set(x - ccx, (flag || water ? groundAt(x, z) : standAt(x, z)) - ccy + (flag ? sc : water ? 0.1 : 0), z - ccz);
+        dv.set(x - ccx, (flag || water ? groundAt(x, z) : standAt(x, z)) - ccy + (flag ? sc : kind === 'reeds' ? -0.05 : water ? 0.1 : 0), z - ccz);
         if (st) ds.set(0, 0, 0); else if (flag) ds.set(1, 1, 1); else ds.set(sc, sc, sc);
         dm.compose(dv, dq, ds); im.setMatrixAt(i, dm);
         if (tinted) im.setColorAt(i, dcol.setHex(list[i * 5 + 3]));
       }
-      im.castShadow = !LOW && !flag && !kind.startsWith('chalk') && kind !== 'crates' && !(kind === 'boxplanter' && !tinted); im.receiveShadow = false;
+      im.castShadow = !LOW && !flag && kind !== 'lilies' && kind !== 'reeds' && !kind.startsWith('chalk') && kind !== 'crates' && !(kind === 'boxplanter' && !tinted); im.receiveShadow = false;
       if (!LOW && (DECOR_HI.has(kind) || !flag)) im.userData.lod = PAVE_HEAVY.has(kind) ? 'close' : 'hi';   // every decor piece is a near-only detail (2026-11-27), bunting stays
       if (HERO_R[kind]) im.userData.hero = mat === MAT.dglow ? 'glow' : 'lit';
       culled(im);
@@ -10180,7 +10220,7 @@ float cftWhole() {
     life.peds = []; life.cars = []; life.birds = []; if (CROWD) CROWD.reset();
     origin = { lat, lon, gx0: TM.lonToX(lon), gy0: TM.latToY(lat), M: 40075016.686 * Math.cos(lat * Math.PI / 180) / (1 << TM.Z) };
     CULL.radius = origin.M / TM.SUB * 0.75 + 60; // a sub-tile's half diagonal, plus room for hills
-    W.origin = origin; newLevels();
+    W.origin = origin; newWater(); newLevels();
     // hills: the tile under home first (its height is the world's y = 0)
     const [hx, hy] = to15(0, 0);
     terr.hx = hx; terr.hy = hy; terr.homeKey = Math.floor(hx) + '/' + Math.floor(hy);

@@ -905,6 +905,7 @@ function mount(root, opts) {
     if (ms.st >= m.steps.length) return completeMission(id);
     U.feed('✅', G.text(G.hintText(step.text || 'Step done'), { place: ms.tg && ms.tg.name, n: '' }));
     beginStep(id);
+    if (G.jokes) G.jokes.next(id, step.do);   // on the way to the next one
   }
   G.completeStep = completeStep;
   async function completeMission(id) {
@@ -1044,14 +1045,14 @@ function mount(root, opts) {
           if (near()) {
             ms.p++; giveItem(step.item, -1); G.sfx.coin(); U.feed(D.ITEMS[step.item].e, 'Delivered! (' + ms.p + '/' + (step.n || 1) + ')');
             if (m.rush) bump('rush');
-            if (ms.p >= (step.n || 1)) completeStep(id); else { ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); }
+            if (ms.p >= (step.n || 1)) completeStep(id); else { ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
           }
           break;
         case 'visit':
           if (slow) for (const k of step.kinds) {
             if (ms.p.includes(k)) continue;
             const pl = placesOf(k).find(q => dist(q.pin, p) < 10);
-            if (pl) { ms.p.push(k); U.feed(D.KINDS[k].e, 'Visited ' + pl.name + ' (' + ms.p.length + '/' + step.kinds.length + ')'); G.sfx.pick(); if (k === 'metro' && metroOpen(pl)) visitMetro(pl); updateBeam(); dirty(); }
+            if (pl) { ms.p.push(k); U.feed(D.KINDS[k].e, 'Visited ' + pl.name + ' (' + ms.p.length + '/' + step.kinds.length + ')'); G.sfx.pick(); if (k === 'metro' && metroOpen(pl)) visitMetro(pl); updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
           }
           if (ms.p.length >= step.kinds.length) completeStep(id);
           break;

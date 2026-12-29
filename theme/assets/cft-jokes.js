@@ -1,10 +1,12 @@
 /* City Fun Time: a voice from above tells a joke on the way to the next thing (2026-12-28, the user: "everytime you collect
    something and have to run and get another thing then the joke can play. it can be done in a voice of god so with echo rumblings.
-   if it is a final thing to collect then no joke is said"). Only in collect steps, only while something is left to fetch, never in a
+   if it is a final thing to collect then no joke is said"; later: "nice to get a joke after taking the first picture. same applies to
+   other missions too"). Between two errands of a mission: things to collect, pictures, visits, deliveries, shopping, places to go.
+   Only while there is another one to do, not in the quiet last missions, never in a
    race or a chase, never over somebody who is talking, and not with a figment on you. One at a time: what you pick up during a joke
    starts no second one. All of them are heard once before any comes back. With the sound off you get the words alone.
    The words are shown too: the setup, then the punchline when it is said. Clips: tools/voice_jokes.py + tools/jokes.txt.
-     G.jokes = CFTJokes.attach(G)   .fetched(missionId) by collect() in cft-game.js   .tick(dt)   .stop()   .now   .destroy()
+     G.jokes = CFTJokes.attach(G)   .fetched(missionId) by collect(), completeStep, visits and deliveries in cft-game.js   .tick(dt)   .stop()   .now   .destroy()
    Knobs: D.TUNE.jokes. State: save.jokes (how many were told). Setting: "Jokes from above" (settings.jokes). */
 (function () {
 'use strict';
@@ -15,7 +17,12 @@ function attach(G) {
   const [A, B] = box.children, root = () => window.CFT_VO_BASE || ((window.ArkMusic && window.ArkMusic.base) || 'https://arkvital-media.addanapp.workers.dev/').replace(/music\/?$/, '');
   const loud = () => G.save.settings.sound && !(window.CFT_TEST && window.CFT_TEST.mute !== false);
   const order = i => { const n = L.length, r = Math.floor(i / n); return (i * 67 + r * 31) % n; };   // 67 shares no factor with the list's length (the suite checks): each once, far apart
-  const left = id => { const st = G.curStep(id), ms = G.save.m[id]; return st && st.do === 'collect' && ms && ms.items ? ms.items.filter(q => !q[2]).length : 0; };
+  const ERRAND = new Set(['collect', 'photo', 'visit', 'deliver', 'buy', 'go', 'pay', 'dance', 'quiz']);
+  // how many errands are still to run in this step (0 = none: no joke)
+  const left = id => { const st = G.curStep(id), ms = G.save.m[id]; if (!st || !ms || ms.s === 'done' || !ERRAND.has(st.do) || st.at === 'here' || /^z-/.test(id)) return 0;
+    return st.do === 'collect' ? (ms.items ? ms.items.filter(q => !q[2]).length : 0) : st.do === 'visit' ? st.kinds.length - (ms.p || []).length : st.do === 'deliver' ? (st.n || 1) - (+ms.p || 0) : 1; };
+  // A step is done and the next one has begun. After the last thing to collect only another round of the same kind counts (bringing it back is not).
+  S.next = (id, was) => { const st = G.curStep(id); if (st && ERRAND.has(was) && (was !== 'collect' || ['collect', 'photo', 'visit', 'buy'].includes(st.do))) S.fetched(id); };
   const busy = () => { const p = W.player.pos, F = G.fun, rt = G.rt; return !!(U.talking() || rt.busy || rt.race || rt.chase || W.cine || F && (F.dying || F.monsters.some(m => !m.dead && m.mad > rt.t && Math.hypot(m.x - p.x, m.z - p.z) < 14))); };
   S.on = () => alive && L.length > 0 && G.save.settings.jokes !== false && !(window.CFT_TEST && !window.CFT_TEST.jokes);
   S.left = left; S.order = order;

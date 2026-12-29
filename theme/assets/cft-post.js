@@ -101,6 +101,7 @@ vec3 viewPos(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
+${window.CFTWater ? '#define gvn vn\n' + window.CFTWater.WAVES : 'vec2 wWave(vec2 p, float t, float px, float r, out float l) { l = 0.0; return vec2(0.0); } float wRuf(vec2 p, float t) { return 0.0; }'}
 void main() {
   float m = 1.0 - texture2D(tColor, vUv).a;
   gl_FragColor = vec4(0.0);
@@ -109,10 +110,16 @@ void main() {
   if (d >= 0.99999) return;
   vec3 P = viewPos(vUv, d), V = normalize(P);
   vec3 wp = (camW * vec4(P, 1.0)).xyz;
-  // slow ripples on the water: the mirrored world sways a little
+  // slow ripples in a puddle: the mirrored world sways a little. A pond has its own waves, the same ones its surface is drawn with.
+  float mk = fract((1.0 - texelFetch(tColor, ivec2(vUv * vec2(textureSize(tColor, 0))), 0).a) * 64.0), nl = 0.035;
   vec2 rip = vec2(vn(wp.xz * 2.3 + time * 0.35), vn(wp.xz * 2.3 + 9.0 - time * 0.31)) - 0.5 + (vec2(vn(wp.xz * 9.0), vn(wp.xz * 9.0 + 4.0)) - 0.5) * 0.5;
   mat3 vm = mat3(camW);
-  vec3 N = normalize(upV + (vec3(rip.x, 0.0, rip.y) * 0.035) * vm);
+  if (mk > 0.25 && mk < 0.75) {
+    float dist = -P.z, lost, ny = max(abs(dot(V, upV)), 0.03), pxm = dist * 0.0017 / ny; vec2 w = wWave(wp.xz, time, pxm, wRuf(wp.xz, time), lost);
+    float j = hash12(gl_FragCoord.xy + 7.0) - 0.5; rip = -w + vec2(0.0); nl = 0.75;
+    vec3 g = normalize(vec3(wp.x - camW[3].x, 0.0, wp.z - camW[3].z)); rip += g.xz * j * sqrt(lost) * 1.6;      // the waves too small to draw stretch the mirror image towards you
+  }
+  vec3 N = normalize(upV + (vec3(rip.x, 0.0, rip.y) * nl) * vm);
   vec3 R = reflect(V, N);
   if (dot(R, upV) < 0.0) R = reflect(V, upV);
   float st = 0.12 + (-P.z) * 0.012, t = st * (0.4 + 0.9 * hash12(gl_FragCoord.xy)), tp = 0.0, hit = 0.0;
