@@ -272,6 +272,11 @@ class Fig:
         bpy.ops.object.modifier_apply(modifier="t")
         return o
 
+    def _unwrap(self, o):
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=R(getattr(self, "uvang", 62)), island_margin=0.0035, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+
     def finish(self, out, size=1024, shots=None, samples=48):
         o = self._join(); sc = bpy.context.scene
         sc.render.engine = "CYCLES"; prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -281,9 +286,7 @@ class Fig:
             sc.cycles.device = "GPU"
         except Exception as e: print("CPU bake", e)
         print("TRIS", self.name, len(o.data.polygons), "verts", len(o.data.vertices))
-        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=R(getattr(self, "uvang", 62)), island_margin=0.0035, scale_to_bounds=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
+        self._unwrap(o)
         uses = [self._nodes(k) for k in self.mats]
         # the materials the join kept are all used; bake each channel
         w = bpy.data.worlds.new("w"); sc.world = w; w.light_settings.distance = self.h * 0.16

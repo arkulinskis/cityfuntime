@@ -855,7 +855,7 @@ function attach(G, api) {
       let sp = 0;
       if (d.id === 'possum' && c.dead > 0) { c.dead -= dt; c.obj.rotation.z = Math.PI / 2; continue; }
       c.obj.rotation.z = 0;
-      if (d.id === 'possum' && dp < 3 && !c.dead) { c.dead = 4; W.say(c.obj, '*plays dead*', 2.5); continue; }
+      if (d.id === 'possum' && dp < 3 && !c.dead) { c.dead = 4; if (u.mm) u.mm.play('hit', 4); W.say(c.obj, '*plays dead*', 2.5); continue; }
       if (d.follow && (d.id === 'snail' || dp < 9)) { // the snail always comes for you; ducklings follow you once you're close
         c.tx = p.x; c.tz = p.z; sp = d.speed * (d.id === 'duck' ? 1.6 : 1);
         if (d.id === 'snail' && dp < 0.9 && !(c.got > G.rt.t)) { c.got = G.rt.t + 20; W.say(c.obj, 'Hug.', 2.5); W.pop(p.x, p.y + 2.6, p.z, 'SNAIL HUG', '#c06a90', 0.9); C.aura(1); }
