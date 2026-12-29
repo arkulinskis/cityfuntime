@@ -26,6 +26,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Done
 
 <!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+- [x] 110. (missions) "purse snatcher needs to move faster" → 7 → 11 m/s (12.7 when you are close; you walk 8.4, run 15.5); the bike thief, "faster than the last one", 9.5 → 12.5
 - [x] 109. (fires) "sometimes the extinguisher refill doesn't appear near the fires" → forgotten refills elsewhere no longer use up the four places, a fire without pavement gets one too, the nearest fire first, within 18 m and never behind a wall if it can be helped (`foamNear`, `foamMost`)
 - [x] 108. (people) "when you answer test or questions the asker disappears, right after the last question. Priya and Okafor" → it was everybody whose mission was over: they were taken away within a second. Now they finish talking and stay until you are 35 m away (`D.TUNE.near.stays`)
 - [x] 107. (models) "model much more detailed mini creatures ... also more detailed versions of pretty much all low poly assets" → all 20 Dex creatures, dog, cat and duckling sculpted and animated; street decor, statues, toys, balloons, everything you build, the weird rooftops, story props. Also weapons, shields, what passers-by carry, bikes, scooters, car roof loads, traffic lights, metro entrances. Low quality keeps the simple shapes. Compare with ?nomodels=1
