@@ -12,7 +12,7 @@ const read = f => readFileSync(path.join(assets, f), 'utf8');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-voices.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-blocks-data.js', 'cft-voices.js']) vm.runInContext(read(f), ctx, { filename: f });
 const D = ctx.CFT_DATA, V = ctx.CFTVoices, out = new Map();
 
 function spoken(t) {

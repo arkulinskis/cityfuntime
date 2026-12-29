@@ -10,6 +10,8 @@ globalThis.window = {};
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-content.js'));
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-story-data.js'));
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-rogues-data.js'));
+createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-tale-data.js'));
+createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-blocks-data.js'));
 const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));
@@ -51,7 +53,7 @@ for (const m of D.MISSIONS) {
     if (s.do === 'stat' && s.stat !== 'happy' && !D.STATS.some(x => x.id === s.stat)) bad.push(at + ': unknown stat ' + s.stat);
     if (s.to === 'who' && !s.who) bad.push(at + ': to who needs who');
     if (s.do === 'count' && !(COUNTERS.has(s.key) && s.n > 0)) bad.push(at + ': count needs a known key and n');
-    if (s.do === 'story' && !STORY_ACTS.has(s.act)) bad.push(at + ': unknown act ' + s.act);
+    if (s.do === 'story' && !m.tale && !STORY_ACTS.has(s.act)) bad.push(at + ': unknown act ' + s.act);
     if (s.do === 'choice') {
       if (!s.who || !s.at || !(s.say && s.say.length)) bad.push(at + ': a scene needs who, at, say');
       if (s.q && !(s.key && s.opts && s.opts.length >= 2 && s.opts.every(o => o.v && o.t && o.reply && o.reply.length))) bad.push(at + ': a choice needs a key and options with v, t, reply');

@@ -333,14 +333,15 @@ function attach(G, api) {
   // what stands around in the taken blocks near you, and its colours
   const tints = {};
   function blocksTick(dt, slow) {
-    const s = st(), p = P(), dream = G.dreaming();
+    const s = st(), p = P(), dream = G.dreaming(), wash = (G.blocks && G.blocks.wash) || {};   // a story's own block wears a hint of its colour (cft-blocks.js)
+    for (const k in wash) if (!s.blocks[k] && (!tints[k] || (tints[k].t !== wash[k] && tints[k].k < 0.01))) tints[k] = { k: 0, t: wash[k] };
     for (const k in s.blocks) { const t = T.SIDES[s.blocks[k].side].tint; if (!tints[k] || tints[k].t !== t) tints[k] = { k: 0, t }; }   // another villain can take the same block
     for (const k in tints) {   // colours roll in and out over a couple of seconds; your own are untouched underneath
-      const b = s.blocks[k], q = tints[k], want = b && !dream ? 1 : 0;
+      const b = s.blocks[k], q = tints[k], want = (b || wash[k] === q.t) && !dream ? 1 : 0;
       if (b) q.t = T.SIDES[b.side].tint;
       const k2 = q.k + clamp(want - q.k, -dt * 0.6, dt * 0.45);
       if (k2 !== q.k || q.first === undefined) { q.first = 1; q.k = k2; const [bx, bz] = parse(k); W.setBlockTint(bx, bz, [q.t[0], q.t[1], q.t[2], q.t[3] * q.k]); }
-      if (!b && q.k <= 0) delete tints[k];
+      if (!b && !want && q.k <= 0) delete tints[k];
     }
     const here = s.blocks[W.blockOf(p.x, p.z).key], sk = W.skyTint;
     if (here && !dream) { const c = T.SIDES[here.side].sky; sk.r = c[0]; sk.g = c[1]; sk.b = c[2]; }
@@ -431,9 +432,9 @@ function attach(G, api) {
       if (m === 'date') { s.dateDay = day(); const l = pick(T.DATE).split('{p}').join(D.CAST[save().partner].n); U.banner('🌟 They took your date', l, 'friend'); s.today = l; G.addRel(save().partner, 3); G.dirty(); return; }
     }
     const max = T.MAX_BLOCKS + (s.signed ? 1 : 0);
-    if (Object.keys(s.blocks).length >= max) { s.today = T.SIDES[side].n + ' has more streets than it can fold. No new ones today.'; return; }
+    if (!(G.blocks && G.blocks.on()) && Object.keys(s.blocks).length >= max) { s.today = T.SIDES[side].n + ' has more streets than it can fold. No new ones today.'; return; }
     for (let i = 0; i < 6; i++) {   // the block you're in, or the one next door
-      const q = W.randomWalkSpot(p.x, p.z, 40 + i * 40, 160 + i * 80); if (!q || s.blocks[W.blockOf(q.x, q.z).key]) continue;
+      const q = W.randomWalkSpot(p.x, p.z, 40 + i * 40, 160 + i * 80); if (!q || s.blocks[W.blockOf(q.x, q.z).key] || (G.blocks && !G.blocks.mayTake(side, W.blockOf(q.x, q.z).key, Object.keys(s.blocks)))) continue;
       const b = takeOver(side, q.x, q.z); if (b) { s.today = T.SIDES[side].n + ' took the block near ' + b.street + '.'; return; }
     }
   }
@@ -817,8 +818,8 @@ function attach(G, api) {
     const card = side => {
       const d = T.SIDES[side], l = T.LINES[side], n = l.filter(done).length, e = ended(side), nx = l.find(id => !done(id)), name = side === 'club' ? 'The Snail' : d.n, em = side === 'club' ? '🐌' : d.e;
       const m = nx && save().m[nx];
-      const line = e ? T.ENDS[side][e][1] : m && m.s === 'active' ? '📜 ' + G.stepText(nx) : m ? '❗ ' + D.CAST[G.getM(nx).giver].n + ' has something for you: "' + G.getM(nx).title + '"' : n ? 'They are resting. Reach level ' + ((nx && G.getM(nx).req.lvl) || 1) + ' for the next part.' : 'Nothing yet. Somebody is measuring the pavement.';
-      return '<div class="cft-pcard"><b>' + em + ' ' + esc(name) + (e ? ' · finished' : '') + '</b><span>' + esc(line) + '</span><div class="cft-bar"><i style="width:' + Math.round(n / 6 * 100) + '%;background:' + d.col + '"></i></div>' +
+      const line = e ? T.ENDS[side][e][1] : m && m.s === 'active' ? '📜 ' + G.stepText(nx) : m ? '❗ ' + D.CAST[G.getM(nx).giver].n + ' has something for you: "' + G.getM(nx).title + '"' : n ? 'They are resting. Reach level ' + ((nx && G.getM(nx).req.lvl) || 1) + ' for the next part.' : 'Nothing yet. Somebody is measuring the pavement.', own = G.blocks && G.blocks.on() && G.blocks.open(side) && !e && D.BLOCKS.byId[side], c = own && G.blocks.count(side);
+      return '<div class="cft-pcard"><b>' + em + ' ' + esc(name) + (e ? ' · finished' : '') + '</b><span>' + esc((own && !G.blocks.here().includes(side) ? '🚇 In ' + own.n + (G.blocks.dir(side) !== 'here' ? ', to the ' + G.blocks.dir(side) : '') + ' (' + c[0] + ' of ' + c[1] + ' missions). ' : '') + line) + '</span><div class="cft-bar"><i style="width:' + Math.round(n / 6 * 100) + '%;background:' + d.col + '"></i></div>' +
         (e === 'keep' ? '<div class="cft-row">' + [[-1, '🔈 Quiet'], [0, '🔉 Medium'], [1, '🔊 Loud']].map(k => btn('knob:' + k[0], k[1], s.knob === k[0] ? 'primary' : '')).join('') + '</div>' : e === 'club' ? '<div class="cft-row">' + btn('jar', '🫙 Open the jar', 'primary') + '</div>' : m && !e && m.s !== 'done' ? '<div class="cft-row">' + btn('go:' + nx, '🎯 Show me') + '</div>' : '') + '</div>';
     };
     const bl = Object.keys(s.blocks).map(k => { const b = s.blocks[k], d = T.SIDES[b.side], q = xz(b.x); return '<div class="cft-li"><span>' + d.e + '</span><div><b>Near ' + esc(b.street) + '</b><small>' + left(b) + ' more ' + d.prop + (left(b) === 1 ? '' : 's') + ' to pull down · ' + Math.round(dist(q, p)) + ' m</small></div>' + btn('mark:' + k, '🎯') + '</div>'; }).join('');

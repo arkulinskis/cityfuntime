@@ -101,7 +101,7 @@ def labels():
     order = names(re.search(r"var ALL = \[(.*?)\]", read("theme/assets/cft-kit.js"), re.S).group(1))
     engine = names(re.search(r"^ENGINE = \[(.*?)\]", read("tools/live/harness.py"), re.S | re.M).group(1))
     arch, index, meta = read("docs/dev/architecture.md"), read("FIX_INDEX.md"), read("anvil.yaml")
-    table = re.findall(r"^\| \d+ \| ([\w.-]+\.js) \|", arch, re.M)
+    table = re.findall(r"^\| \d+b? \| ([\w.-]+\.js) \|", arch, re.M)
     bad = [] if order == engine else ["ENGINE in tools/live/harness.py is not ALL in cft-kit.js"]
     bad += [] if order == table else ["the load table in docs/dev/architecture.md is not ALL in cft-kit.js: " + ", ".join(sorted(set(order) ^ set(table)) or ["other order"])]
     parts = index[index.index("## Parts of the game"):index.index("## Balance first")]

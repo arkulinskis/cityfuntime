@@ -38,6 +38,7 @@
     python -I tools/live/game_test.py --capeshots [OUTDIR] no tests: the jacket cape from all sides, mission letters on both maps, the wheel's path badges, aiming each kind of path
     python -I tools/live/game_test.py --aimshots [OUTDIR] no tests: the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
+    python -I tools/live/game_test.py --blocks [OUTDIR]  only blockstest.js (a story per 2 km block: invitations, tickets, the ride, the arrow back, the colour rules)
     python -I tools/live/game_test.py --color [OUTDIR]   only colortest.js (2 km colour blocks that start grey + their three layers, name plates over figments, looking up, every weapon's numbers, the raised reach arc)
     python -I tools/live/game_test.py --stunt [OUTDIR]    only stunttest.js (courses pop up in a car, boost, ramp launch, ring of fire, flips, rolls, wipeout, hop, fire alley, phone app)
     python -I tools/live/game_test.py --megacost [OUTDIR]    no tests: time and health a MEGA fight costs a dodger, a half dodger and a masher
@@ -921,6 +922,8 @@ else:
         steps += script("balancetest.js", "__balDone", "__balOut", 600000)
     elif "--game" in flags:   # only gametest.js, the first part of the whole run
         steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
+    elif "--blocks" in flags:
+        steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
     elif "--color" in flags:
         steps += script("colortest.js", "__colDone", "__colOut", 600000)
     elif "--house" in flags:
@@ -955,6 +958,7 @@ else:
             steps += SCALETEST
             steps += script("balancetest.js", "__balDone", "__balOut", 600000)
             steps += script("colortest.js", "__colDone", "__colOut", 600000)
+            steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
             steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
             steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
     steps += [{"wait": 1500}, {"shot": "after"}]

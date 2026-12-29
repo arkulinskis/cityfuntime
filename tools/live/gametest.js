@@ -92,7 +92,7 @@ window.__cftOut = []; window.__cftDone = false;
 
     G.accept('c1-snap');
     goLL(s.m['c1-snap'].tg);
-    G.triggerStep('c1-snap'); await drain();
+    G.triggerStep('c1-snap'); for (let i = 0; i < 20 && st('c1-snap') !== 'done'; i++) { await sleep(200); await drain(); }   // the camera comes up first
     ok(st('c1-snap') === 'done', 'selfie at ' + (s.m['c1-snap'].tg || {}).name);
 
     G.accept('c1-sleep');

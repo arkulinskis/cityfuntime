@@ -1520,6 +1520,12 @@ function attach(G, api) {
     }
     return 0;
   }
+  K.spare = [];
+  const capped = () => !!G.blocks && G.blocks.on() && !wants('secrets'), inOne = (q, k) => W.blockOf(q.x, q.z).key === k;
+  function room(c) {   // may this block have one more?
+    const k = W.blockOf(c.x, c.z).key, got = st().secrets, open = K.spots.filter(q => !got[q.id] && inOne(q, k)).length;
+    return open + G.color.progress(k).found < D.TUNE.color.stashes;
+  }
   K.analyse = function (s) {
     const B = s.buildings.filter(b => b.m < 2.5 && b.area > 12), gmin = T.secretGap[0], gmax = T.secretGap[1], cands = [];
     for (let i = 0; i < B.length; i++) {
@@ -1552,7 +1558,11 @@ function attach(G, api) {
     }
     const good = cands.filter(c => c.out && c.enc >= 4 && c.road > 4).sort((a, b) => b.score - a.score), out = [];
     for (const c of good) { if (out.length >= T.secretsPerTile) break; if (out.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 30) && K.spots.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 30)) out.push(c); }
-    for (const c of out) { const ll = G.ll(c.x, c.z); c.id = 'q' + Math.round(ll.lat * 20000) + ':' + Math.round(ll.lon * 20000); K.spots.push(c); }
+    for (const c of out) { const ll = G.ll(c.x, c.z); c.id = 'q' + Math.round(ll.lat * 20000) + ':' + Math.round(ll.lon * 20000); }
+    // a block has D.TUNE.color.stashes of them (2026-12-29: 80% of them are its orange bar), so one per tile and no more once it is full;
+    // the rest wait in K.spare for a mission that needs a stash right here (secretTick)
+    let n = 0; for (const c of out) if (st().secrets[c.id] || !capped() || (n < 1 && room(c))) { K.spots.push(c); n++; } else K.spare.push(c);
+    if (G.color) G.color.sub(s, out.length);
     return { cands: cands.length, spots: out };
   };
   function analyseTick(dt) {
@@ -1581,6 +1591,7 @@ function attach(G, api) {
     if (secretT > 0) return;
     secretT = 0.4;
     const p = P(), c = st();
+    if (K.spare.length && !capped()) K.spots.push(...K.spare.splice(0));
     // the nearest unfound spots get a stash; far ones lose it
     for (const [id, o] of K.stash) { if (c.secrets[id] || Math.hypot(o.sp.x - p.x, o.sp.z - p.z) > 230) { W.scene.remove(o.obj); K.stash.delete(id); } }
     const near = K.spots.filter(s => !c.secrets[s.id] && Math.hypot(s.x - p.x, s.z - p.z) < 200).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 14);
@@ -1597,7 +1608,7 @@ function attach(G, api) {
     c.secrets[o.sp.id] = s.day;
     if (G.story) G.story.onSecret();
     if (G.finder) G.finder.found(o.sp);
-    if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the streets back
+    if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the buildings back
     W.scene.remove(o.obj); K.stash.delete(o.sp.id);
     api.bump('secrets');
     let tot = 0; for (const r of CP.SECRET_LOOT) tot += r[1];

@@ -91,7 +91,7 @@ window.__storyOut = []; window.__storyDone = false;
     ok(S.test.lines(['?kiosk=bonk|x', 'y']).length === 1, 'a line about a choice you did not make is not said');
 
     // ---------- on the map
-    { for (const m of D.MISSIONS) if (m.vil) delete s.m[m.id]; reset(); s.xp = 1e6; G.refreshAvailability(); const open = G.openMissions(); ok(open.includes('f1'), 'the first villain mission is on the map even when the cap is full'); }
+    { for (const m of D.MISSIONS) if (m.vil) delete s.m[m.id]; reset(); s.xp = 1e6; for (const r of G.getM('f1').req.m) s.m[r] = { s: 'done', done: 1 }; G.refreshAvailability(); const open = G.openMissions(); ok(open.includes('f1'), 'the first villain mission is on the map even when the cap is full'); }
 
     // ---------- every mission, played
     const place = async id => { const g = G.stepGoal(id); if (g) { const w = W.nearestWalk(g.x, g.z, 60) || g; go(w); sim(2); } };

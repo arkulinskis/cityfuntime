@@ -1493,6 +1493,19 @@ float cftWhole() {
     return r.buf;
   }
 
+  // Looks at the map of a rectangle (metres) without loading it: fn(kind, x, z, value) for streets (metres), stores and metro stations
+  // (TM.peek). One tile at a time with a breath between them. false = the map server gave no answer.
+  W.peekMap = async function (x0, z0, x1, z1, fn, free) {
+    const M = origin.M, g = gen;
+    for (let x = Math.floor(origin.gx0 + x0 / M); x <= Math.floor(origin.gx0 + x1 / M); x++) for (let y = Math.floor(origin.gy0 + z0 / M); y <= Math.floor(origin.gy0 + z1 / M); y++) {
+      let buf; try { buf = await tileBuffer(x, y); } catch (e) { return false; }
+      do await new Promise(r => setTimeout(r, 160)); while (free && g === gen && !free());
+      if (g !== gen) return false;
+      const ox = (x - origin.gx0) * M, oz = (y - origin.gy0) * M, s = M / TM.EXT;
+      if (buf.byteLength) TM.peek(buf, (k, a, b, v) => fn(k, ox + a * s, oz + b * s, k === 'road' ? v * s : v));
+    }
+    return true;
+  };
   // The server's backup copy (window.CFT.tiles, set up by the page). undefined = not there, null = "no tile here".
   const b64buf = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
   async function fromBackup(key) {

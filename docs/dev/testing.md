@@ -190,6 +190,7 @@ after.png.
 | `--cine` | `cinetest.js` (`__cineDone` / `__cineOut`) | every mission line voiced, intro as a scene, chapter + title cards, subtitles, skip, phone calls, MISSION COMPLETE, the setting |
 | `--scale` | `scaletest.js` (`window.__scaleTest`, called at each window size by the driver's `size` and `click` steps) | interface scale at laptop, 1080p, 1440p, 4K and phone sizes, nothing outside the window, sharp maps, a real click on the full map, an on-screen pointer, Interface size, the 4K pixel limit |
 | `--balance` | `balancetest.js` (`__balDone` / `__balOut`) | slot 5 shooter belt + wheel, shooters in town, bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, daylight |
+| `--blocks` | `blockstest.js` (`__blkDone` / `__blkOut`) | a story per 2 km block: invitation, ticket, metro ride, whose missions show, the arrow back, colour rules |
 | `--color` | `colortest.js` (`__colDone` / `__colOut`) | 2 km colour blocks (rendered grey vs colour), three layers, BLOCK RESTORED, chip + phone app, name plates, looking up, weapon numbers, raised reach arc |
 
 `gametest.js` (`__cftDone` / `__cftOut`) has no flag of its own; it runs only in the full run: missions by talking to

@@ -44,7 +44,7 @@ function attach(G, api) {
   const SM = {};
   L.stageOf = function (id) {
     if (SM[id]) return SM[id];
-    const m = G.MISSION[id]; if (!m) return 1;
+    const m = G.MISSION[id]; if (!m || m.blk) return 1;
     const sp = ST.find(x => x.spine.includes(id));
     let n = sp ? sp.id : LI.AT[id] || LI.CH[m.ch] || 1;
     SM[id] = n;
@@ -76,6 +76,7 @@ function attach(G, api) {
     if (!L.on()) return null;
     const w = LI.WILD[id]; if (!w) return true;
     if (!st().loud && L.last().some(q => save().m[q] && save().m[q].s === 'active')) return id === 'critters' || id === 'toys';
+    if (id === 'outposts' && G.blocks && G.blocks.fights()) return true;   // a villain's block has its own trouble, whatever your week is like
     if (healed) return NICE(id) || id === 'events' || !!st().loud;
     if (veteran()) return true;
     if (w[3] === 'keep' && st().wild[id]) return true;
@@ -93,8 +94,9 @@ function attach(G, api) {
   L.pick = function (all, c) {
     calc();
     const s = ST[stage - 1], mine = id => !!G.MISSION[id], vil = id => mine(id) && !!G.MISSION[id].vil;
-    const story = all.filter(id => mine(id) && !vil(id) && L.stageOf(id) <= stage), other = all.filter(id => !mine(id) || (vil(id) && L.stageOf(id) <= stage));
-    const act = G.activeMissions().filter(id => mine(id) && !vil(id)), onSpine = act.some(id => s.spine.includes(id));
+    const over = id => !!G.blocks && G.blocks.on() && mine(id) && G.blocks.of(id) !== 'home';   // another block's: G.blocks.pick has chosen already
+    const story = all.filter(id => mine(id) && !vil(id) && !over(id) && L.stageOf(id) <= stage), other = all.filter(id => !mine(id) || over(id) || (vil(id) && L.stageOf(id) <= stage));
+    const act = G.activeMissions().filter(id => mine(id) && !vil(id) && !over(id)), onSpine = act.some(id => s.spine.includes(id));
     const cap = L.cap(), room = Math.max(onSpine ? 0 : 1, cap - act.length);
     const next = story.filter(id => s.spine.includes(id)).sort((a, b) => s.spine.indexOf(a) - s.spine.indexOf(b)), set = new Set(story);
     c.shown = c.shown.filter(id => set.has(id));   // what is on the map stays there until you take it

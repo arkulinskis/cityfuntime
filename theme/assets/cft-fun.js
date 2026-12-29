@@ -674,7 +674,6 @@ function attach(G, api) {
     if (G.foes) G.foes.onKill(m);
     if (G.rpg) G.rpg.onKill(m);  // loot
     if (G.build) G.build.onKill(m);   // goo for building
-    if (G.color) G.color.onKill(m);   // colour blocks: figments bonked in a block bring its trees and parks back
     hype('kill', { m, open: F.isOpen(m) });
     if (m.outpost && G.hero) G.hero.outpostKill(m);
     removeMonster(m, true, true);

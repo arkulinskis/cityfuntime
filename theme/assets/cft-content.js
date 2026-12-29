@@ -2517,17 +2517,21 @@ D.TUNE = {
     streakT: 7,                   // seconds after a landing to launch again and keep the streak (x1.25, x1.5 ... x2)
   },
   color: {                        // cft-color.js (2026-11-21): colour blocks, 2 x 2 km squares that start grey (docs/colour-blocks.md)
-    // 2026-12-28 ("i only liberated 1 store" at 67%): liberation is the key, the rest is what it lets through. gateHome / gateAway: how much
-    // colour streets and nature may show with nothing freed, at home and in every other block; freeing places opens it to 100%
-    gateHome: 0.5, gateAway: 0.15,
-    libTarget: 24,                // 🏠 buildings: points of freed places for all of it (a block with fewer places needs all of them)
-    wOutpost: 4, wMetro: 4,       // points for a liberated outpost (Tom Hearton's, grocery) and a freed metro entrance
-    shopShare: 0.2, shopTarget: 8,   // walking into shops is only this share of the buildings, full at so many points
-    wShop: 1, wMadeUp: 0.5,       // points for walking into a real shop / a made-up one (E)
-    secretTarget: 8,              // 🛣️ streets: secret stashes found in the block for full colour
-    killTarget: 25,               // 🌳 nature: figments bonked in the block for full colour (champions 2, rares and King Blob 3, guardians 5)
+    // 2026-12-29, the user's rules: orange = 80% of the stashes, purple = 50% of the stores liberated, green = 80% of the block's missions
+    stashes: 10, secretNeed: 0.8,    // 🏠 buildings: stashes a block has at most, the share to find
+    storeNeed: 0.5, storeMax: 8,     // 🛣️ streets: the share of the block's stores to liberate, never more than storeMax (downtown blocks have 100)
+    shopsInstead: 5,                 // ... a block without a single store: walk into this many shops instead
+    missionNeed: 0.8,                // 🌳 nature: the share of the block's missions (D.BLOCKS) to do
+    wOutpost: 4, wMetro: 4, wShop: 1, wMadeUp: 0.5,   // what kind of place it is (only the ones that count have a weight)
     minSat: 0,                    // colour a block keeps at the very start (0 = pure grey)
     rewardCash: 300, rewardXp: 400,   // BLOCK RESTORED (all three layers full): money and XP (+15% / +10% per level)
+  },
+  blocks: {                       // cft-blocks.js (2026-12-29): a story per 2 km block
+    minRoad: 8,                   // km of streets a block needs for a story of its own
+    edge: 220,                    // metres outside a mission's block before its arrow leads back there
+    extras: 2,                    // neighbours' missions shown at once next to the story's own chapter
+    sight: 350,                   // a mission whose person stands this close shows whichever block you are in
+    homeTaken: 1,                 // villains' streets in blocks that are not their own, at once
   },
   camp: {                         // cft-camp.js (2026-11-18): the campaign, secrets, ammo, powers, fire, storms, mega figments
     ducks: 24, ducksLow: 14,          // ducks around you at once near the end of the opening nightmare

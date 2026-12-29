@@ -1545,6 +1545,7 @@ function create(G, root) {
     tag('keep', G.fun); tag('secret', G.chaos); tag('keep', G.wacky); tag('fight', G.story); if (G.story) G.story.rects(rects);   // taken blocks, the snail
     { const n = markers.length; tag('secret', G.camp); for (let i = n; i < markers.length; i++) { const m = markers[i]; if (m.edge) m.kind = 'keep'; else if (m.emoji === '🔥') m.kind = 'fight'; } }   // a MEGA always shows
     tag('secret', G.wild); tag('secret', G.roofs); tag('move', G.stunt);
+    if (G.blocks) tag('keep', G.blocks);   // the stations your tickets are for
     if (G.finder) tag('keep', G.finder);   // 🐕 Rex on a hunt
     if (G.babies) G.babies.markers(markers);
     if (G.build) G.build.markers(markers);   // 🏴 your rooftop base, 📯 the siren
@@ -1595,7 +1596,7 @@ function create(G, root) {
     const W = G.W, p = W.player.pos, el = $('[data-mlist]');
     const rows = [];
     for (const id of G.activeMissions()) if (id !== tracked && G.MISSION[id]) { const m = G.getM(id); rows.push({ id, act: 1, t: m.title, sub: G.stepText(id), who: m.giver }); }
-    for (const id of G.openMissions()) { const m = G.getM(id); if (!G.MISSION[id]) continue; const sp = G.spotOf(m.giver, m.at), q = sp ? G.xz(sp) : null; rows.push({ id, act: 0, t: m.title, sub: D.CAST[m.giver].n, who: m.giver, d: q ? Math.hypot(q.x - p.x, q.z - p.z) : null }); }
+    for (const id of G.openMissions()) { const m = G.getM(id); if (!G.MISSION[id]) continue; const sp = G.giverSpot(m), q = sp ? G.xz(sp) : null; rows.push({ id, act: 0, t: m.title, sub: D.CAST[m.giver].n, who: m.giver, d: q ? Math.hypot(q.x - p.x, q.z - p.z) : null }); }
     const key = rows.slice(0, 4).map(r => r.id + (r.d != null ? Math.round(r.d / 25) : '')).join('|') + rows.length;
     if (el.dataset.k === key) return;
     el.dataset.k = key;
@@ -1805,7 +1806,7 @@ function create(G, root) {
     const done = Object.keys(s.m).filter(k => G.MISSION[k] && s.m[k].s === 'done').length;
     return '<div class="cft-sec"><h4>Active (' + act.length + ')</h4>' + (act.length ? act.map(card).join('') : '<p class="muted">No active quests. Look for people with a yellow <b>!</b> over their head.</p>') + '</div>' +
       '<div class="cft-sec"><h4>People with missions (' + open.length + ')</h4>' + (open.length ? open.slice(0, 30).map(id => {
-        const m = G.getM(id), c = D.CAST[m.giver], sp = G.spotOf(m.giver, m.at);
+        const m = G.getM(id), c = D.CAST[m.giver], sp = G.giverSpot(m);
         return '<div class="cft-li"><span>' + G.face(m.giver, c.e) + '</span><div><b>' + esc(m.title) + '</b><small>' + esc(c.n) + ' · ' + esc(sp ? sp.name : '') + '</small></div><button type="button" class="cft-btn sm" data-act="goto" data-id="' + id + '">🎯</button></div>';
       }).join('') : '<p class="muted">Nobody needs you right now. Level up, explore, try odd jobs.</p>') + '</div>' +
       '<div class="cft-sec"><h4>💼 Odd jobs today</h4>' + jobs.map(j => '<div class="cft-li"><span>' + j.e + '</span><div><b>' + esc(j.t) + '</b><small>' + (r => G.fmt$(r.money) + ' · ' + G.xpPay(r.xp, 'quest') + ' XP')(G.payOf({ job: j.w || 1 })) + '</small></div>' +
@@ -1829,6 +1830,7 @@ function create(G, root) {
     const d = minimapData(badges), s = save();
     d.rects = [];
     for (const id of Object.keys(s.turf)) { const t = s.turf[id]; if (!t.spots) continue; const b = G.turfBounds(id); d.rects.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, fill: t.own ? 'rgba(107,78,255,.2)' : G.CREW[t.crew].color + '22', stroke: t.own ? '#6b4eff' : G.CREW[t.crew].color + '99', label: (t.own ? '🏳️‍🌈 ' : G.CREW[t.crew].e + ' ') + t.name }); }
+    if (G.blocks) G.blocks.rects(d.rects);   // whose block is whose
     if (G.story) G.story.rects(d.rects);   // a villain's 2 km block
     return d;
   }
@@ -2132,16 +2134,17 @@ function create(G, root) {
     const v = G.color.summary(), h = v.here, T = v.T;
     const bar = (lv, col) => '<div class="cft-bar"><i style="width:' + Math.round(lv * 100) + '%;background:' + col + '"></i></div>';
     const COLS = ['#ff8a3d', '#6b4eff', '#20c997'];
-    const lock = i => h.held[i] > 0.005 ? ' 🔒 You earned ' + Math.round(h.raw[i] * 100) + '%; the Static lets ' + Math.round(h.gate * 100) + '% through. Liberate places to set the rest free.' : '';
-    const how = [
-      (h.need[0] ? 'Liberate about ' + h.need[0] + ' more: Tom Hearton\'s, groceries and metro stations.' : 'Every place it takes is free.') + ' Walking into shops (E) is the last ' + Math.round(T.shopShare * 100) + '%.',
-      'Stashes found in the tight gaps between buildings: ' + h.found + ' / ' + T.secretTarget + '.' + lock(1),
-      'Figments bonked in this block: ' + Math.min(h.kills, T.killTarget) + ' / ' + T.killTarget + ' (champions count 2, rares 3, guardians 5).' + lock(2)];
+    const of = i => Math.min(h.have[i], h.need[i]) + ' of ' + h.need[i], tot = (i, w) => (h.all[i] > h.need[i] ? ' (there are ' + h.all[i] + ' ' + w + ' here)' : '');
+    const how = ['Secret stashes in the tight gaps between buildings: ' + of(0) + tot(0, 'stashes') + '. X rents Rex, who can smell them.',
+      h.shopsOnly ? 'No stores to liberate in this block. Shops you walked into (E): ' + of(1) + '.' : 'Liberated stores (Tom Hearton\'s, groceries): ' + of(1) + tot(1, 'stores') + '.',
+      (h.jobs ? 'Nobody\'s story is set here. Odd jobs done in this block: ' : 'Missions of this block: ') + of(2) + (h.jobs ? '' : tot(2, 'missions')) + '.'];
     const rows = v.LAYERS.map((L, i) => '<div class="cft-li"><span>' + L[1] + '</span><div><b>' + L[2] + ' · ' + Math.round(h.lv[i] * 100) + '%</b>' + bar(h.lv[i], COLS[i]) + '<small>' + how[i] + '</small></div></div>').join('');
+    const far = d => (d == null ? '' : d > 950 ? ' · ' + (d / 1000).toFixed(1) + ' km' : ' · ' + Math.round(d / 10) * 10 + ' m');
+    const city = G.blocks && G.blocks.on() ? '<div class="cft-sec"><h4>The city</h4>' + G.blocks.list().map(b => '<div class="cft-li"><span>' + b.e + '</span><div><b>' + (b.here ? '📍 ' : '') + esc(b.n) + (b.over ? ' 🌈' : '') + '</b><small>' + (b.open ? esc(b.who) + ' · ' + b.done + ' of ' + b.total + ' missions' : 'They will find you at home first') + (b.here ? ' · you are here' : (b.dir && b.dir !== 'here' ? ' · ' + b.dir : '') + (b.key ? far(b.d) : '')) + '</small></div>' + (b.open && !b.here && b.key ? '<button type="button" class="cft-btn sm" data-act="blockgo" data-id="' + b.id + '">🚇 Show me the way</button>' : '') + '</div>').join('') + '</div>' : '';
     const list = v.list.slice(0, 14).map(q => '<div class="cft-row"><span>' + (q.here ? '📍 ' : '') + (q.done ? '🌈 ' : '') + 'Block ' + q.bx + ', ' + q.bz + (q.here ? ' (you are here)' : ' · ' + q.dist + ' km') + '</span><b>' + Math.round(q.avg * 100) + '%</b></div>').join('');
     return '<div class="cft-pcard cft-aura"><b>🎨 ' + (h.done ? 'This block is restored 🌈' : Math.round(h.avg * 100) + '% colour in this block') + '</b><span>' + v.restored + ' block' + (v.restored === 1 ? '' : 's') + ' restored</span>' +
-      '<small>The Static drained the colour out of the city. The map is cut into 2 km squares (your home sits in the middle of the first one). <b>Liberating places is the key.</b> It colours the buildings and decides how much of the rest can show: at home up to ' + Math.round(T.gateHome * 100) + '% without it, in every other block only ' + Math.round(T.gateAway * 100) + '%. Stashes colour the streets, figments the trees. What you earn above the limit waits and rushes out when you free a place.' + (v.on ? '' : ' (Colour blocks are off in Settings: you see full colour everywhere.)') + '</small></div>' +
-      '<div class="cft-sec"><h4>This block</h4>' + rows + '<p class="muted small">🐕 X rents Rex, the sniffer dog: chase him and he leads you to a hidden package.</p></div>' +
+      '<small>The Static drained the colour out of the city. The map is cut into 2 km squares, and each has its own story. <i style="font-style:normal;font-weight:800;color:' + COLS[0] + '">Orange</i>: ' + Math.round(T.secretNeed * 100) + '% of its secret stashes. <i style="font-style:normal;font-weight:800;color:' + COLS[1] + '">Purple</i>: ' + Math.round(T.storeNeed * 100) + '% of its stores liberated (never more than ' + T.storeMax + '). <i style="font-style:normal;font-weight:800;color:' + COLS[2] + '">Green</i>: ' + Math.round(T.missionNeed * 100) + '% of its missions.' + (v.on ? '' : ' (You see full colour here now.)') + '</small></div>' +
+      '<div class="cft-sec"><h4>This block</h4>' + rows + '</div>' + city +
       '<div class="cft-sec"><h4>Blocks you have been to</h4>' + list + '</div>';
   };
   // ---- the stunt update (cft-stunt.js, 2026-11-19): ramps and rings of fire that pop up when you drive
@@ -2307,7 +2310,8 @@ function create(G, root) {
       case 'babyfollow': if (G.babies) { G.babies.toggle(id); U.refreshPhone(); } break;
       case 'mapsize': U.mapSize(id); U.refreshPhone(); break;
       case 'abandon': if (await U.confirm('Drop "' + G.getM(id).title + '"? You can pick it up again later.', 'Drop it')) { G.abandon(id); U.refreshPhone(); } break;
-      case 'goto': { const m = G.getM(id), sp = G.spotOf(m.giver, m.at); s.track = null; phoneOv.close(); U.toast('🎯 ' + D.CAST[m.giver].n + ' is at ' + (sp ? sp.name : 'their spot') + '. Follow the arrow!'); G.rt.pinGoal = sp; break; }
+      case 'blockgo': phoneOv.close(); if (G.blocks) G.blocks.lead(id); break;
+      case 'goto': { const m = G.getM(id), sp = G.giverSpot(m); s.track = null; phoneOv.close(); U.toast('🎯 ' + D.CAST[m.giver].n + ' is at ' + (sp ? sp.name : 'their spot') + '. Follow the arrow!'); G.rt.pinGoal = sp; break; }
       case 'job': G.takeJob(+id); phoneOv.close(); U.toast('💼 Job taken. Follow the arrow!'); break;
       case 'zin': mapScale = Math.min(3, mapScale * 1.5); drawBigMap(); break;
       case 'zout': mapScale = Math.max(0.12, mapScale / 1.5); drawBigMap(); break;
@@ -2448,7 +2452,7 @@ function create(G, root) {
   U.metroPanel = function (here) {
     const list = G.rides(here);
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🚇</span><div><b>' + esc(here.name || 'Metro') + '</b><small>Ride to any station you\'ve freed from its guardian · $3</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div>' +
-      (list.length ? list.map((m, i) => '<div class="cft-li"><span>🚉</span><div><b>' + esc(m.name) + '</b><small>' + (G.W ? Math.round(Math.hypot(G.xz(m).x - G.W.player.pos.x, G.xz(m).z - G.W.player.pos.z)) + ' m away' : '') + '</small></div><button type="button" class="cft-btn sm primary" data-i="' + i + '">Ride</button></div>').join('')
+      (list.length ? list.map((m, i) => '<div class="cft-li"><span>' + (m.blk === 'home' ? '🏠' : m.blk && D.BLOCKS ? D.BLOCKS.byId[m.blk].e : '🚉') + '</span><div><b>' + esc(m.name) + '</b><small>' + (G.W ? Math.round(Math.hypot(G.xz(m).x - G.W.player.pos.x, G.xz(m).z - G.W.player.pos.z)) + ' m away' : '') + '</small></div><button type="button" class="cft-btn sm primary" data-i="' + i + '">Ride</button></div>').join('')
         : '<p class="muted">Every metro station has a guardian (💀 on the map). Beat it and the station joins your network: ride between them in seconds.</p>') + '</div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-x]').onclick = () => ov.close();
     ov.el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { ov.close(); G.metroTo(list[+b.dataset.i]); } });

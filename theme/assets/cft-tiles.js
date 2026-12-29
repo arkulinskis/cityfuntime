@@ -385,7 +385,22 @@ function places(buf, z, tx, ty) {
   return out;
 }
 
-const TileMaker = { Z, EXT, SUB, VERSION, TILEJSON, lonToX, latToY, xToLon, yToLat, key, decode, process, poiKind, places };
+// A light look at a tile without building anything (cft-blocks.js survey): out('road', x, y, tile units) for every street a car can take,
+// out('store', x, y) for groceries and Tim Hortons, out('metro', x, y, name). x, y in tile units.
+function peek(buf, out) {
+  const L = decode(buf, new Set(['transportation', 'poi']));
+  const each = (name, fn) => { const l = L[name]; if (l) { const sc = EXT / l.extent; for (const f of l.features) if (f.geom) fn(f, sc); } }, inT = (x, y) => x >= 0 && x < EXT && y >= 0 && y < EXT;
+  each('transportation', (f, sc) => {
+    const c = f.props.class; if (f.type !== 2 || !ROAD[c] || c === 'service' || c === 'track' || c === 'motorway' || f.props.brunnel) return;
+    for (const p of geometry(f.geom, sc)) for (let i = 0; i + 3 < p.length; i += 2) { const x = (p[i] + p[i + 2]) / 2, y = (p[i + 1] + p[i + 3]) / 2; if (inT(x, y)) out('road', x, y, Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1])); }
+  });
+  each('poi', (f, sc) => {
+    const k = poiKind(f.props.class, f.props.subclass), n = String(f.props['name:latin'] || f.props.name || ''), t = k === 'metro' ? 'metro' : k === 'grocery' && n || /tim horton/i.test(n) ? 'store' : null; if (!t) return;
+    for (const p of geometry(f.geom, sc)) if (inT(p[0], p[1])) out(t, p[0], p[1], n);
+  });
+}
+
+const TileMaker = { peek, Z, EXT, SUB, VERSION, TILEJSON, lonToX, latToY, xToLon, yToLat, key, decode, process, poiKind, places };
 if (typeof module !== 'undefined' && module.exports) module.exports = TileMaker;
 else root.TileMaker = TileMaker;
 })(typeof window !== 'undefined' ? window : globalThis);

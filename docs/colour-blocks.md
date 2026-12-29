@@ -20,19 +20,18 @@ liberated they are full of colour. If all secret packages are found, the road an
 - **Left out on purpose**: losing colour again (no decay: progress stays earned), colour gates that block missions, paying for
   colour. Moving people, figments, pickups, signs and lights always keep their colour: they are what you look for in a grey world.
 
-## 2026-12-28: liberation is the key
+## 2026-12-29: the user's rules, and a story per block
 
-The user, at 67% with one shop liberated: "if both missions and liberation affect it, then it might make the player feel like
-liberation is not necessary". Three equal layers meant two thirds of a block without one liberation. Decided:
+"Orange: finding secret stashes, at least 80%. Purple: liberating stores, at least 50%. Green: at least 80% of the missions in the block."
+They replace the version of 2026-12-28 (liberation held a lock on the other two layers) and the figments (they colour nothing now).
 
-- **Buildings** = liberated places (80%, 24 points = about 6 places, fewer if the block has fewer) + shops walked into (20%).
-- **The gate**: streets and nature never show more than gate = base + (1 - base) x share of places freed. Base: 50% in the first
-  block (where most missions are, so everyday play still shows), 15% everywhere else. Nothing freed = 40% at most at home, 17% elsewhere.
-- **Nothing is lost**: stashes and bonks above the gate are kept (🔒 on the chip) and come out when a place is freed, so a
-  liberation colours all three layers at once. Restored blocks stay restored. Older saves see one banner that explains the drop.
-- Missions add no colour themselves. In a block with nothing to liberate, walking into shops opens the gate.
-
-The table below is the first version; the numbers above replace it for buildings and full levels.
+- 🏠 **Buildings (orange)**: 80% of the block's stashes. A block has 10 at most (`stashes`): one per map tile, until ten are placed or found.
+  Fewer where the houses stand far apart: `C.sub` notes what each tile had, and the total is what the seen part of the block suggests.
+- 🛣️ **Streets (purple)**: half of the block's stores (Tom Hearton's, groceries), 8 at most (`storeMax`: a downtown block can have a hundred).
+  The survey of cft-blocks.js counts them; without it, the ones seen. No store at all: 5 shops walked into.
+- 🌳 **Nature (green)**: 80% of the missions that live in the block (`D.BLOCKS`). A block without a story: 4 odd jobs done there.
+- Freed metro stations carry no colour. Restored blocks stay restored. Older saves keep what they found, freed and did, and see one banner.
+- Once the main story is over (`G.life.quiet()`) everything has its colour, except the blocks whose own story is still going.
 
 ## How it works
 
@@ -42,9 +41,9 @@ The table below is the first version; the numbers above replace it for buildings
 
   | Layer | What turns colour | How you bring it back | Full at (default) |
   |---|---|---|---|
-  | 🏠 Buildings | walls, windows, roofs, balconies | liberate an outpost (Tom Hearton's, grocery): 4 pts · free a metro station (beat its guardian): 4 pts per entrance · walk into a real shop (E): 1 pt · a made-up shop: 0.5 pt | 40 pts (or every place, if the block has fewer) |
-  | 🛣️ Streets | roads, pavements, plazas, paths, street furniture, parked cars, decor | open secret stashes in the block's tight gaps between buildings | 8 stashes |
-  | 🌳 Nature | trees, bushes, grass, woods, parks, water, sand | bonk figments inside the block (champions 2, rares and King Blob 3, metro guardians 5) | 25 figments |
+  | 🏠 Buildings | walls, windows, roofs, balconies | open secret stashes in the block's tight gaps | 80% of its stashes (8 of 10) |
+  | 🛣️ Streets | roads, pavements, plazas, paths, street furniture, parked cars, decor | liberate stores (Tom Hearton's, groceries) | 50% of its stores, 8 at most |
+  | 🌳 Nature | trees, bushes, grass, woods, parks, water, sand | do the missions of the block | 80% of them |
   | ☁️ Sky | the sky dome, horizon and fog | the average of the three layers of the block you stand in | |
 
 - **Block restored**: all three layers full = a rainbow wave over the whole block, a banner, cash (300, +15% per level) and XP
@@ -62,5 +61,5 @@ The table below is the first version; the numbers above replace it for buildings
 - `theme/assets/cft-world.js` "colour blocks": `greyify(material, layer)` adds a few shader lines to every world material (a
   48x48 texture, one texel per block, RGBA = buildings, streets, nature, sky); `W.setBlockColor`, `W.colorWave`, `W.colorOff`,
   `W.skySat`. Ground materials pick streets or nature per surface (road, pavement, plaza, path vs grass, woods, sand, water).
-- Hooks: cft-hero `liberate`, cft-fun `freeStation` + `hitMonster`, cft-camp `openSecret`, cft-game shop interaction.
+- Hooks: cft-hero `liberate`, cft-fun `freeStation`, cft-game `completeMission`, cft-camp `openSecret`, cft-game shop interaction.
 - Knobs: `D.TUNE.color` (Admin > Balance > Colour blocks). Tests: `tools/live/colortest.js` (`game_test.py --color`).

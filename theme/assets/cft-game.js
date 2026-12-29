@@ -484,6 +484,7 @@ function mount(root, opts) {
     const c = placesOf(kind).map(p => [Math.hypot(p.pin.x - x, p.pin.z - z), p]).sort((a, b) => a[0] - b[0]);
     let good = c.filter(e => e[0] >= min && e[0] <= max);
     if (!good.length) good = c.filter(e => e[0] <= 1800);
+    if (o.inside) { const own = good.filter(e => o.inside(e[1].pin.x, e[1].pin.z)); if (own.length) good = own; else if (good.length && o.inside(x, z)) good = []; }   // in its own block, or a made-up one here
     const real = good.filter(e => !e[1].made);  // missions go to real places from the map whenever there is one; made-up shops fill the gaps
     if (real.length) good = real;
     if (good.length) return (o.random ? good[Math.floor(Math.random() * Math.min(4, good.length))] : good[0])[1];
@@ -496,10 +497,11 @@ function mount(root, opts) {
     return null;
   }
   // The highest street within 900 m of home (real heights from the hills map). Kept in the save, per home.
-  function hilltop() {
-    const key = 'hill@' + save.apt.lat.toFixed(4) + ',' + save.apt.lon.toFixed(4);
+  function hilltop(m) {   // m: a mission of another block looks round there instead
+    const b = m && G.blocks && G.blocks.on() ? G.blocks.of(m.id) : null, over = b && b !== 'home' && G.blocks.at(b);
+    const key = over ? 'hill@' + over : 'hill@' + save.apt.lat.toFixed(4) + ',' + save.apt.lon.toFixed(4);
     if (save.spots[key]) return save.spots[key];
-    const h = homeSpot();
+    const h = over ? P() : homeSpot();
     W.registerAround(h.x, h.z, 900);
     let best = null, seen = 0, known = 0;
     for (const s of W.subs()) {
@@ -523,7 +525,11 @@ function mount(root, opts) {
   }
   G.hilltop = hilltop;
   // Target spec -> {lat, lon, name, kind}
-  function resolveTarget(spec, m, step) { return freeSpot(resolveTarget0(spec, m, step)); }
+  // Every mission lives in a block (cft-blocks.js): people stand at "park#care" there, and a place that is not looked for yet (you are
+  // two blocks away) is the block itself until you are in it: kind 'block', replaced in updateMissions
+  const atOf = (m, at) => (G.blocks ? G.blocks.token(m, at) : at);
+  G.giverSpot = m => spotOf(m.giver, atOf(m, m.at));
+  function resolveTarget(spec, m, step) { const far = G.blocks && G.blocks.far(m, spec); if (far) return far; return freeSpot(resolveTarget0(spec, m, step)); }
   // Every mission place must be somewhere you can walk to (2026-12-24, the user: "gets stuck inside the building ...
   // making it inaccessible"): a target inside a footprint moves to the nearest street, once that street is loaded.
   function freeSpot(t) {
@@ -538,15 +544,15 @@ function mount(root, opts) {
   G.freeSpot = freeSpot;
   // the ones already running (older saves, or buildings that loaded later)
   function freeTargets() {
-    for (const id of G.openMissions()) { const m = getM(id), sp = m && save.spots[m.giver + '@' + m.at]; if (sp) freeSpot(sp); }   // and the people with a mission for you
+    for (const id of G.openMissions()) { const m = getM(id), sp = m && save.spots[m.giver + '@' + atOf(m, m.at)]; if (sp) freeSpot(sp); }   // and the people with a mission for you
     for (const id of G.activeMissions()) { const ms = save.m[id]; if (ms.tg && ms.tg.lat != null) { const a = ms.tg.lat, b = ms.tg.lon; freeSpot(ms.tg); if (a !== ms.tg.lat || b !== ms.tg.lon) { rt.goalDirty = true; dirty(); } } }
   }
   G.freeTargets = freeTargets;
   function resolveTarget0(spec, m, step) {
     const p = P();
     const mk = (x, z, name, kind) => Object.assign(ll(x, z), { name, kind });
-    if (spec === 'hilltop') { const t = hilltop(); if (t) return Object.assign({}, t); spec = 'park'; }
-    if (spec === 'giver') { const s = spotOf(m.giver, m.at); return s ? Object.assign({}, s) : mk(p.x, p.z, 'here', 'here'); }
+    if (spec === 'hilltop') { const t = hilltop(m); if (t) return Object.assign({}, t); spec = 'park'; }
+    if (spec === 'giver') { const s = G.giverSpot(m); return s ? Object.assign({}, s) : mk(p.x, p.z, 'here', 'here'); }
     if (spec === 'who') { const key = save.castAt[step.who]; const s = key && save.spots[key]; return s ? Object.assign({}, s) : resolveTarget('giver', m, step); }
     if (spec === 'home') { const a = homeSpot(); return mk(a.x, a.z, save.apt.label || 'home', 'home'); }
     if (spec === 'here') return mk(p.x, p.z, W.streetAt(p.x, p.z) || 'here', 'here');
@@ -596,10 +602,11 @@ function mount(root, opts) {
     const key = who + '@' + at;
     if (!save.spots[key]) {
       if (!W) return null;
-      const p = P();
-      const pl = findPlace(at, p.x, p.z, { min: 20, max: 900 });
+      const p = P(), q = G.blocks ? G.blocks.place(at) : { at, blk: null };
+      if (G.blocks && G.blocks.away(q.blk)) return G.blocks.stop(q.blk);   // not looked for yet
+      const pl = findPlace(q.at, p.x, p.z, { min: 20, max: 900, inside: G.blocks && G.blocks.on() && G.blocks.inside(q.blk) });
       const a = ll(pl.pin.x, pl.pin.z);
-      save.spots[key] = freeSpot({ lat: a.lat, lon: a.lon, name: pl.name, kind: at });
+      save.spots[key] = freeSpot({ lat: a.lat, lon: a.lon, name: pl.name, kind: q.at });
       dirty();
     }
     return save.spots[key];
@@ -638,7 +645,7 @@ function mount(root, opts) {
   G.getM = getM;
   G.activeMissions = () => Object.keys(save.m).filter(id => save.m[id].s === 'active' && getM(id));
   // the campaign (cft-camp.js) keeps the map tidy: 1 mission first, then 3, never more than 5 on the map (open + active)
-  G.openMissions = () => { const all = Object.keys(save.m).filter(id => save.m[id].s === 'open' && getM(id)); return G.camp ? G.camp.capOpen(all) : all; };
+  G.openMissions = () => { let all = Object.keys(save.m).filter(id => save.m[id].s === 'open' && getM(id)); if (G.blocks) all = G.blocks.pick(all); return G.camp ? G.camp.capOpen(all) : all; };
   // the story has started (the first mission is done), or the campaign's opening chaos is running
   G.storyOn = () => !!((save.m['c1-couch'] && save.m['c1-couch'].s === 'done') || (G.camp && G.camp.inIntro()));
   // a crazy thing from the campaign's list (D.CAMPAIGN.WILD) is switched on: every finished mission adds one
@@ -768,7 +775,7 @@ function mount(root, opts) {
   // done: how many you have already (a life saved before 2026-12-25 only knew the number)
   function layItems(id, done) {
     const ms = save.m[id], step = curStep(id), m = getM(id), p = P(); let c = p;
-    if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + m.at) || spotOf(m.giver, m.at); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
+    if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + atOf(m, m.at)) || G.giverSpot(m); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
     let items = null;
     if (step.trail) {   // the first mission: its own five moments
       items = coinTrail(c, step.n);
@@ -813,9 +820,9 @@ function mount(root, opts) {
       case 'talk': case 'choice':
         if (step.at === 'here') ms.tg = resolveTarget('here', m, step);
         else {
-          const key = step.who + '@' + step.at;
-          if (!save.spots[key]) { const t = resolveTarget(step.at, m, step); save.spots[key] = { lat: t.lat, lon: t.lon, name: t.name, kind: step.at }; }
-          ms.tg = Object.assign({}, save.spots[key]);
+          const key = step.who + '@' + atOf(m, step.at); let t = save.spots[key];
+          if (!t) { t = resolveTarget(step.at, m, step); if (t.kind !== 'block') t = save.spots[key] = { lat: t.lat, lon: t.lon, name: t.name, kind: step.at }; }
+          ms.tg = Object.assign({}, t);
           save.castAt[step.who] = key;
         }
         break;
@@ -879,7 +886,7 @@ function mount(root, opts) {
       let t = null; const spec = step.do === 'sleep' ? 'home' : step.to || step.at || step.of || (step.do === 'race' ? 'here' : 'giver');
       try { t = resolveTarget(spec, m, Object.assign({ ms }, step)); } catch (e) { console.warn('goal', id, e); }
       if (!okLL(t)) { const s = openSpot(P().x, P().z, 40, 200); t = Object.assign(ll(s.x, s.z), { name: 'the spot', kind: 'spot' }); }
-      if (step.do === 'talk' || step.do === 'choice') { const key = step.who + '@' + step.at; if (step.at !== 'here') { save.spots[key] = { lat: t.lat, lon: t.lon, name: t.name, kind: step.at }; save.castAt[step.who] = key; } }
+      if (step.do === 'talk' || step.do === 'choice') { const key = step.who + '@' + atOf(m, step.at); if (step.at !== 'here' && t.kind !== 'block') { save.spots[key] = { lat: t.lat, lon: t.lon, name: t.name, kind: step.at }; save.castAt[step.who] = key; } }
       ms.tg = Object.assign({}, t); if (step.do !== 'escort') ms.tg.r = step.do === 'go' || step.do === 'deliver' ? 8 : 10;
       rt.actorTimer = 0; dirty();
     }
@@ -944,6 +951,7 @@ function mount(root, opts) {
     const parts = applyReward(m.reward || {}, m.title);
     if (G.rpg && MISSION[id]) G.rpg.questDone(m);  // a reward to choose from three
     if (MISSION[id]) bump('missions'); else bump('jobs');
+    if (G.color) G.color.mission(MISSION[id] ? id : null);   // the block's green (cft-color.js)
     if (m.rush && !m.steps.some(x => x.do === 'deliver')) bump('rush');
     log('Completed: ' + m.title, '🏆');
     if (save.track === id) save.track = G.activeMissions()[0] || null;
@@ -1058,6 +1066,10 @@ function mount(root, opts) {
         if (!still && !ms.wait) ms.left -= dt;
         if (ms.left <= 0) { if (m.job || m.rush) lateJob(id); else failStep(id, 'Out of time!'); continue; }
       }
+      if (ms.tg && ms.tg.kind === 'block') {   // on the way to its block: once you are in it (and its streets are there) the real place
+        if (slow && !G.blocks.away(G.blocks.of(id))) { const l = W.loadStatus(p.x, p.z, 200); if (l.total && l.built === l.total) { ms.tg = null; placeAgain(id); } }
+        continue;
+      }
       if (slow && step.do === 'collect') keepPickups(id);
       const tg = ms.tg && xz(ms.tg);
       const who = tg && targetXZ(id), near = r => tg && Math.min(dist(tg, p), dist(who, p)) < (r || ms.tg.r || 8) * (save.equip.ride && W.ride().mode === 'drive' ? 1.6 : 1);
@@ -1137,7 +1149,7 @@ function mount(root, opts) {
     const ms = save.m[id], step = curStep(id), m = getM(id);
     if (!ms || !ms.tg || !step) return null;
     const q = xz(ms.tg), spec = step.to || step.at || step.of || 'giver';
-    const key = step.do === 'talk' || step.do === 'choice' ? step.who + '@' + step.at : spec === 'giver' ? m.giver + '@' + m.at : spec === 'who' ? save.castAt[step.who] : null;
+    const key = step.do === 'talk' || step.do === 'choice' ? step.who + '@' + atOf(m, step.at) : spec === 'giver' ? m.giver + '@' + atOf(m, m.at) : spec === 'who' ? save.castAt[step.who] : null;
     const a = key && !['race', 'chase', 'escort', 'sleep'].includes(step.do) && step.at !== 'here' && rt.actors.get(key);
     return a ? { x: a.x, z: a.z, person: true } : q;
   }
@@ -1789,25 +1801,26 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const add = (who, at, id, kind) => {
       if (rt.followers.some(f => f.who === who)) return;  // walking with you
       const s = spotOf(who, at);
-      if (!s) return;
+      if (!s || s.kind === 'block') return;
       const key = who + '@' + (at === 'home' ? 'home' : at);
       let e = out.get(key);
       if (!e) { const q = xz(s); e = { key, who, x: q.x, z: q.z, open: [], active: [], place: s.name }; out.set(key, e); }
       e[kind].push(id);
     };
-    for (const id of G.openMissions()) { const m = getM(id); add(m.giver, m.at, id, 'open'); }
+    for (const id of G.openMissions()) { const m = getM(id); add(m.giver, atOf(m, m.at), id, 'open'); }
     for (const id of G.activeMissions()) {
       const step = curStep(id), m = getM(id), ms = save.m[id];
       if (!step) continue;
       if ((step.do === 'talk' || step.do === 'choice') && step.at !== 'here' && ms.tg) {
         if (rt.followers.some(f => f.who === step.who)) continue;
-        const key = step.who + '@' + step.at, q = xz(step.at === 'home' ? spotOf(step.who, 'home') : ms.tg);
+        if (ms.tg.kind === 'block') continue;   // they wait in their block
+        const key = step.who + '@' + atOf(m, step.at), q = xz(step.at === 'home' ? spotOf(step.who, 'home') : ms.tg);
         let e = out.get(key);
         if (!e) { e = { key, who: step.who, x: q.x, z: q.z, open: [], active: [], place: ms.tg.name }; out.set(key, e); }
         e.active.push(id);
       }
-      if (['quiz', 'dance', 'pay'].includes(step.do) && step.at === 'giver') add(m.giver, m.at, id, 'active');
-      if (step.do === 'go' && (step.to === 'giver' || step.to === 'who')) add(step.to === 'who' ? step.who : m.giver, step.to === 'who' ? (save.castAt[step.who] || '').split('@')[1] || m.at : m.at, id, 'active');
+      if (['quiz', 'dance', 'pay'].includes(step.do) && step.at === 'giver') add(m.giver, atOf(m, m.at), id, 'active');
+      if (step.do === 'go' && (step.to === 'giver' || step.to === 'who')) add(step.to === 'who' ? step.who : m.giver, step.to === 'who' ? (save.castAt[step.who] || '').split('@')[1] || atOf(m, m.at) : atOf(m, m.at), id, 'active');
     }
     // turf bosses
     for (const tid of Object.keys(save.turf)) {
@@ -2613,7 +2626,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (save.metro.some(m => m.id === pl.id || (pl.st && W.stationOf(metroAt(m)) === pl.st))) return;
     const a = ll(pl.pin.x, pl.pin.z);
     save.metro.push({ id: pl.id, name: (G.fun && G.fun.stationName ? G.fun.stationName(pl) : pl.name) || W.streetAt(pl.pin.x, pl.pin.z) || 'Station', lat: a.lat, lon: a.lon });
-    if (save.metro.length > 40) save.metro.shift();
+    if (save.metro.length > 48) { const i = save.metro.findIndex(m => !m.blk); if (i >= 0) save.metro.splice(i, 1); }   // never a ticket
     U.feed('🚇', 'Station unlocked: ' + (pl.name || 'Metro'));
     dirty();
   }
@@ -3118,7 +3131,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (dist(q, P()) < 10) rt.pinGoal = null;
       else return { x: q.x, z: q.z, label: rt.pinGoal.name || 'Your pin', e: '📍' };
     }
-    return nearGiver();
+    return nearGiver() || (G.blocks && G.blocks.goal());
   }
   // Nothing followed: the nearest person with a mission. It stays that person until they have none left; a nearer one takes over
   // at most every D.TUNE.goal.swap seconds (2026-12-25, toxic round 3: Max, Kim and Mo in 3 seconds while driving), and only
@@ -3219,6 +3232,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
     if (G.life) G.life.tick(dt, paused || rt.busy);
+    if (G.blocks) G.blocks.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.story) G.story.tick(dt, paused || rt.busy);
     if (G.super) G.super.tick(dt, paused || rt.busy);
@@ -3374,6 +3388,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTFoes && D.FOES && G.fun) G.foes = window.CFTFoes.attach(G, { bump, bumpTo: (k, n) => { if (n > (save.counters[k] || 0)) bump(k, n - (save.counters[k] || 0)); } });   // which figments you meet, their sizes and colours (cft-foes.js, 2026-12-25)
     if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
+    if (window.CFTBlocks && D.BLOCKS && G.fun) G.blocks = window.CFTBlocks.attach(G, { bump });   // which story lives in which 2 km block (cft-blocks.js, 2026-12-29)
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
     if (window.CFTSuper && D.SUPER && G.fun) G.super = window.CFTSuper.attach(G, { bump, spawnPickup });   // super powers from odd cans (cft-super.js, 2026-12-29)
@@ -3460,7 +3475,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }
