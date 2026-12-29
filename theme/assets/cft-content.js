@@ -2528,7 +2528,7 @@ D.TUNE = {
     ducks: 24, ducksLow: 14,          // ducks around you at once near the end of the opening nightmare
     ammoStart: 20, ammoMax: 60, ammoCrate: 12,   // shots for ranged weapons (heavy ones cost more: weapon.ammo)
     ammoCrates: 6, crateMin: 70, crateMax: 320,  // ammo crates kept around you, between these distances (so you run for them)
-    waterMax: 30, voltMax: 20, foamMax: 100, foamOwn: 45, foamUse: 12, foamLow: 25,     // power charges (foam in %: full, what a new life starts with, what a second of spray uses, when its number turns red); only a 🧯 coin refills it
+    waterMax: 30, voltMax: 20, foamMax: 100, foamOwn: 45, foamUse: 12, foamLow: 25, foamNear: 18, foamMost: 4,     // power charges (foam in %: full, what a new life starts with, what a second of spray uses, when its number turns red); only a 🧯 coin refills it
     waterStart: 10, voltStart: 4, waterOrb: 6, voltOrb: 4, foamPick: 100, hydrant: 10,   // starting charges, orb / pickup / hydrant refills
     orbs: 5,                      // elemental tokens kept around you
     elemMax: 40, elemStart: 14, elemOrb: 6,   // elemental tokens (one per use of any element, 2026-12-18)

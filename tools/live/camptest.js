@@ -200,6 +200,12 @@ window.__campOut = []; window.__campDone = false;
     sim(60); K.power('foam', false);
     ok(!K.fires.includes(fi) && c('fires_out') === out0 + 1 && s.camp.foam < 100, 'it puts the fire out (fires_out ' + c('fires_out') + ', foam ' + Math.round(s.camp.foam) + '%)');
 
+    { // a refill beside every fire near you, also when four lie forgotten somewhere else or there is no pavement
+      const T2 = K.test, L = T2.foams, x0 = pp.x, z0 = pp.z; clear(); for (const k of L.slice()) k.dead = 0.0001; sim(5); L.length = 0;
+      for (let i = 0; i < 4; i++) L.push(G.spawnPickup('foam', x0 + 150 + i * 5, z0 + 150)); let near = 0, n = 0; const far = [];
+      for (let i = 0; i < 40 && n < 8; i++) { const a = i * 2.4, r = 12 + i * 1.5, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (!W.clearAt(x, z, 0.6)) continue; n++; const f = K.spawnFire(x, z, 1); if (!f) continue; f.spread = 99; sim(80); const k = L.find(q => !q.dead && Math.hypot(q.x - x, q.z - z) <= 18); if (k) { near++; k.dead = 0.0001; } else far.push(Math.round(x) + ',' + Math.round(z)); clear(); for (const q of K.fires.slice()) T2.douse(q, 1e4); sim(3); while (L.length < 4) L.push(G.spawnPickup('foam', x0 + 150, z0 + 150)); }
+      for (const k of L) k.dead = 0.0001; W.teleport(x0, z0); sim(5); ok(n >= 5 && near === n, 'an extinguisher turns up beside every fire (' + near + ' of ' + n + (far.length ? '; not at ' + far.join(' ') : '') + ')'); }
+
     // ---------- whose doing is it (D.TUNE.credit): the world's kills give nothing, yours and your fires' do
     {
       await ready(); clear(); G.chaos.reset();

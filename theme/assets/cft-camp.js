@@ -501,6 +501,14 @@ function attach(G, api) {
     w.ranged = null; w.reach = 2.2; w.dmg *= 0.6; w.word = 'BONK!'; w.puff = null;
     return false;
   };
+  // a place for an extinguisher beside a fire: you can stand there, no wall in between, and it is not in the flames
+  function foamSpot(f) {
+    const safe = (x, z) => W.clearAt(x, z, 0.5) && K.fires.every(q => Math.hypot(q.x - x, q.z - z) > 2.5), open = (x, z) => { for (let t = 0.2; t < 1; t += 0.2) if (W.heightAt(f.x + (x - f.x) * t, f.z + (z - f.z) * t) > 0) return false; return true; };
+    for (let i = 0; i < 6; i++) { const sp = W.randomWalkSpot(f.x, f.z, 4, 13, (x, z) => safe(x, z) && open(x, z)); if (sp) return sp; }
+    let any = null; const a0 = Math.random() * 6.283;
+    for (const r of [5, 7, 9, 12, 15]) for (let i = 0; i < 12; i++) { const x = f.x + Math.cos(a0 + i * 0.524) * r, z = f.z + Math.sin(a0 + i * 0.524) * r; if (!safe(x, z)) continue; if (open(x, z)) return { x, z }; any = any || { x, z }; }
+    return any;
+  }
   function manageCrates(dt) {
     cratesT -= dt;
     if (cratesT > 0) return;
@@ -517,9 +525,14 @@ function attach(G, api) {
       if (sp) orbs.push(api.spawnPickup('elem', sp.x, sp.z));
     }
     // extinguishers turn up near fires (and one somewhere around)
-    const near = K.fires.find(f => Math.hypot(f.x - p.x, f.z - p.z) < 90 && far(foams, f.x, f.z, 30));
-    if (near && foams.length < 4) { const sp = W.randomWalkSpot(near.x, near.z, 6, 16); if (sp) foams.push(api.spawnPickup('foam', sp.x, sp.z)); }
-    else if (!foams.length && (K.allow('fire') || st().foam < T.foamLow)) { const sp = W.randomWalkSpot(p.x, p.z, 60, 220); if (sp) foams.push(api.spawnPickup('foam', sp.x, sp.z)); }
+    // 2026-12-28 (the user: "sometimes the extinguisher refill doesn't appear near the fires"): the nearest fire comes first, one left
+    // behind far away makes room, and where there is no pavement it stands on any free spot beside the fire
+    const near = K.fires.filter(f => Math.hypot(f.x - p.x, f.z - p.z) < 90 && far(foams, f.x, f.z, T.foamNear)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    if (near.length) {
+      const f = near[0], sp = foamSpot(f);
+      if (foams.length >= T.foamMost) { const used = k => K.fires.some(q => Math.hypot(q.x - k.x, q.z - k.z) <= T.foamNear), old = foams.filter(k => !used(k)).sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z))[0]; if (old) { old.dead = 0.0001; foams.splice(foams.indexOf(old), 1); } }
+      if (sp && foams.length < T.foamMost) foams.push(api.spawnPickup('foam', sp.x, sp.z));
+    } else if (!foams.length && (K.allow('fire') || st().foam < T.foamLow)) { const sp = W.randomWalkSpot(p.x, p.z, 60, 220); if (sp) foams.push(api.spawnPickup('foam', sp.x, sp.z)); }
   }
   K.collect = function (k) {
     const c = st(), p = P();
