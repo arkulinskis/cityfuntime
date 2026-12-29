@@ -213,7 +213,7 @@ C.attach = function (G) {
   const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _b = new THREE.Box3();
   function headOf(fig) {
     const u = fig.userData || {}, bone = (u.model && u.model.bones && u.model.bones.Head) || u.head, p = V3(0, 0, 0);
-    if (u.kind === 'person' && bone) {
+    if ((u.kind === 'person' && bone) || (u.kind === 'tale' && u.head)) {
       fig.updateWorldMatrix(true, false); bone.getWorldPosition(p); const k = fig.getWorldScale(_s).y; p.y += 0.1 * k;
       const f = V3(0, 0, -1).applyQuaternion(fig.getWorldQuaternion(_q)); f.y = 0; f.normalize();
       return { p, k, r: 0.11 * k, f };
@@ -500,7 +500,7 @@ C.attach = function (G) {
         const ch = o.chapter, raw = C.chapterRaw(ch), clip = Cn.clip('narrator', raw, '');
         card.hidden = false;
         card.className = 'cft-cine-card chapter';
-        card.innerHTML = '<small>' + (ch.id === 10 ? 'Side stories' : ch.id > 13 ? 'The last chapter' : ch.id > 10 ? 'A villain' : 'Chapter ' + C.NUM[ch.id]) + '</small><strong><span>' + esc(ch.e) + '</span> ' + esc(ch.n) + '</strong><p>' + esc(ch.blurb) + '</p>';
+        card.innerHTML = '<small>' + (ch.side || ch.id === 10 ? ch.side || 'Side stories' : ch.id > 13 ? 'The last chapter' : ch.id > 10 ? 'A villain' : 'Chapter ' + C.NUM[ch.id]) + '</small><strong><span>' + esc(ch.e) + '</span> ' + esc(ch.n) + '</strong><p>' + esc(ch.blurb) + '</p>';
         setTimeout(() => card.classList.add('in'), 20);
         sfx('boom');
         speaker = null; pose = null;

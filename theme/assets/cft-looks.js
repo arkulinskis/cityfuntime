@@ -64,12 +64,13 @@ const LIST = [
   ['vhs', '📼', 'Video tape', 'art', 'float y = floor(u.y / (px.y * sc * 2.0)), j = (h21(vec2(y, floor(time * 18.0))) - 0.5) * 0.0016 + 0.006 * smoothstep(0.985, 1.0, sin(u.y * 3.0 - time * 1.3)); vec2 v = u + vec2(j, 0.0); float o = px.x * sc * 2.2; vec3 c = vec3(src(v + vec2(o, 0.0)).r, src(v).g, src(v - vec2(o, 0.0)).b); vec3 m = (src(v - vec2(o * 2.0, 0.0)) + src(v + vec2(o * 2.0, 0.0))) * 0.5; c = vec3(lum(c)) + (m - lum(m)) * 1.35; c = c * 0.92 + 0.05; c *= 0.93 + 0.07 * sin(gl_FragCoord.y / sc * 3.1416); return c * vec3(1.02, 0.98, 1.06) + grain(0.09);'],
   ['mini', '🔍', 'Tiny model town', 'art', 'float y = abs(u.y - 0.45), r = smoothstep(0.1, 0.5, y) * 11.0; vec3 c = r > 0.4 ? soft(u, r) * 0.6 + soft(u, r * 0.5) * 0.4 : src(u); return curve(sat(c, 1.45), 0.35) * 1.04;'],
   ['blueprint', '📐', 'Blueprint', 'art', 'vec2 g = gl_FragCoord.xy / sc; float l = lum(brush(u, 4.0)), a = ink(u, 1.0, 0.9), n = max(step(0.97, fract(g.x / 48.0)), step(0.97, fract(g.y / 48.0))); vec3 c = mix(vec3(0.03, 0.14, 0.36), vec3(0.1, 0.33, 0.66), l) * (0.94 + 0.1 * paper(g)); c += vec3(0.06, 0.09, 0.12) * n; return mix(c, vec3(0.9, 0.97, 1.0), a * 0.9);'],
-].map(q => ({ id: q[0], e: q[1], n: q[2], kind: q[3], fs: HEAD + 'vec3 look(vec2 u) { ' + q[4] + ' }' + TAIL }));
+].map(row);
+function row(q) { return { id: q[0], e: q[1], n: q[2], kind: q[3], fs: HEAD + 'vec3 look(vec2 u) { ' + q[4] + ' }' + TAIL }; }
 
-function create(THREE) {
-  const mats = new Map(), L = { list: LIST, id: null, k: 1, mat: null };
+function create(THREE, rows) {   // rows: another list of looks, for a layer of its own (cft-tale-data.js LOOKS -> W.post.tale)
+  const mats = new Map(), LIST_ = rows ? rows.map(row) : LIST, L = { list: LIST_, id: null, k: 1, mat: null };
   L.set = function (id, k) {
-    const q = LIST.find(x => x.id === id); L.id = q ? id : null; L.k = k == null ? L.k : Math.max(0, Math.min(1, k));
+    const q = LIST_.find(x => x.id === id); L.id = q ? id : null; L.k = k == null ? L.k : Math.max(0, Math.min(1, k));
     if (!q || L.k < 0.01) { L.mat = null; return; }
     let m = mats.get(id);
     if (!m) mats.set(id, m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: q.fs, depthTest: false, depthWrite: false,
@@ -81,5 +82,5 @@ function create(THREE) {
   L.dispose = () => { for (const m of mats.values()) m.dispose(); mats.clear(); L.mat = null; };
   return L;
 }
-window.CFTLooks = ON ? { create, list: LIST } : null;
+window.CFTLooks = ON ? { create, list: LIST } : { create, list: [] };   // create stays: the storybook looks (cft-tale.js) are part of the game
 })();

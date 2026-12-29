@@ -918,7 +918,7 @@ function mount(root, opts) {
     if (m.outro && m.outro.length) await sayLines({ who: m.giver, raw: m.outro, kind: 'outro', m: MISSION[id] ? m : null });
     if (hush) U.feed('🌅', m.title); else U.banner('🏆 ' + m.title, parts.join(' · ') || 'Mission complete!', 'done');
     if (G.hero && !hush) G.hero.event('mission', { m });
-    if (G.story) G.story.onMission(m);
+    if (G.story) G.story.onMission(m); if (G.tale) G.tale.onMission(m);
     if (save.dyn[id]) { delete save.dyn[id]; delete save.m[id]; }
     refreshAvailability();
     dirty(true);
@@ -3156,6 +3156,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.life) G.life.tick(dt, paused || rt.busy);
     if (G.color) G.color.tick(dt, paused || rt.busy);
     if (G.story) G.story.tick(dt, paused || rt.busy);
+    if (G.tale) G.tale.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
     if (G.babies) G.babies.tick(dt, paused || rt.busy);
     if (G.house) G.house.tick(dt, paused || rt.busy);
@@ -3306,6 +3307,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
+    if (window.CFTTale && D.TALE && G.story) G.tale = window.CFTTale.attach(G, { bump, setBusy: v => { rt.busy = !!v; } });   // The Runaway Book: storybook people, their missions and the last page (cft-tale.js, 2026-12-28)
     if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
     if (window.CFTWreck && G.fun) G.wreck = window.CFTWreck.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // knocking buildings down, six ways (cft-wreck.js, 2026-12-24)
@@ -3384,9 +3386,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'story', 'color', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
-        if (n === 'life' || n === 'story') G[n] = null;
+        if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }
       cancelAnimationFrame(raf);
       off('world', () => { if (W) W.destroy(); });

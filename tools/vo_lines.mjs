@@ -1,4 +1,5 @@
 // Every spoken mission line, as the voice should say it. Used by tools/voice_missions.py (Kokoro) - not shipped.
+//   node tools/vo_lines.mjs --tales    the storybook missions and battle only (cft-tale-data.js, tools/voice_tales.py); without it they are left out
 //   node tools/vo_lines.mjs            -> JSON on stdout: {lines: [{key, variant, speaker, raw, say}], caps: [...]}
 // The clip key comes from cft-cine.js (CFTCine.speaker / CFTCine.key), the same code the game uses to find a clip,
 // so a line's voice is found again as long as its text, speaker and voice context ({place} at the intro) are unchanged.
@@ -9,10 +10,11 @@ import vm from 'node:vm';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const assets = path.join(here, '..', 'theme', 'assets');
+const TALES = process.argv.includes('--tales');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of ['cft-content.js', 'cft-story-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word
@@ -55,21 +57,25 @@ function add(id, raw, place, kind) {
     out.push({ key, variant, speaker: sp.id === 'sam' && variant === 'bf' ? 'sam_b' : sp.id, raw, say: voiceText(sp.text, place, variant) });
   }
 }
+const had = new Set();   // --tales: what the announcer says already without them
+if (TALES) { const tl = D.MISSIONS.filter(m => m.tale), ch = D.CHAPTERS.filter(c => c.id === D.TALE.CH), M = D.MISSIONS, H = D.CHAPTERS; D.MISSIONS = M.filter(m => !m.tale); D.CHAPTERS = H.filter(c => c.id !== D.TALE.CH); for (const l of C.SHOUT.lines(D)) had.add(l); D.MISSIONS = tl; D.CHAPTERS = ch; }
 for (const m of D.MISSIONS) {
   const pl = C.introPlace(m, D);
   for (const l of m.intro || []) add(m.giver, l, pl);
   for (const l of m.outro || []) add(m.giver, l, '');
   for (const s of m.steps) {
+    for (const l of s.scene || []) add('alice', l, '', 'scene');   // the talk before a wave (cft-tale.js)
     if (s.do !== 'choice') { for (const l of s.say || []) add(m.giver, l, '', 'say'); continue; }
     // a voiced scene (cft-story.js): whoever stands there speaks, and every answer has a reply; {place} never appears in them
     for (const l of (s.say || []).concat(...(s.opts || []).map(o => o.reply))) if (l !== '{diary}') add(s.who, l.replace(/^\?\w+=\w+\|/, ''), '', 'scene');
   }
 }
-for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // the first thing anybody says to you (cft-camp.js endIntro)
+if (TALES) for (const w in D.TALE.BARK) for (const l of D.TALE.BARK[w]) add(w, l, '', 'scene');   // what they shout in the battle
+if (!TALES) for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // the first thing anybody says to you (cft-camp.js endIntro)
 for (const ch of D.CHAPTERS) {
   const raw = C.chapterRaw(ch);
   out.push({ key: C.key('narrator', raw, ''), variant: null, speaker: 'narrator', raw, say: voiceText(C.chapterSay(ch), '', null) });
 }
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer
-for (const raw of C.SHOUT.lines(D)) out.push({ key: C.key('announcer', raw, ''), variant: null, speaker: 'announcer', raw, say: voiceText(raw, '', null) });
+for (const raw of C.SHOUT.lines(D)) if (!had.has(raw)) out.push({ key: C.key('announcer', raw, ''), variant: null, speaker: 'announcer', raw, say: voiceText(raw, '', null) });
 process.stdout.write(JSON.stringify({ lines: out, caps: [...caps].sort() }));
