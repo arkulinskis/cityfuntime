@@ -2517,11 +2517,11 @@ D.TUNE = {
     streakT: 7,                   // seconds after a landing to launch again and keep the streak (x1.25, x1.5 ... x2)
   },
   color: {                        // cft-color.js (2026-11-21): colour blocks, 2 x 2 km squares that start grey (docs/colour-blocks.md)
-    // 2026-12-29, the user's rules: orange = 80% of the stashes, purple = 50% of the stores liberated, green = 80% of the block's missions
+    // 2026-12-29, the user's rules: orange = 80% of the stashes, purple = 50% of the stores liberated, green = 60% of the block's missions
     stashes: 10, secretNeed: 0.8,    // 🏠 buildings: stashes a block has at most, the share to find
-    storeNeed: 0.5, storeMax: 8,     // 🛣️ streets: the share of the block's stores to liberate, never more than storeMax (downtown blocks have 100)
+    storeNeed: 0.5,                  // 🛣️ streets: the share of the block's stores to liberate (no upper limit: "38 fights seems reasonable")
     shopsInstead: 5,                 // ... a block without a single store: walk into this many shops instead
-    missionNeed: 0.8,                // 🌳 nature: the share of the block's missions (D.BLOCKS) to do
+    missionNeed: 0.6,                // 🌳 nature: the share of the block's missions (D.BLOCKS) to do
     wOutpost: 4, wMetro: 4, wShop: 1, wMadeUp: 0.5,   // what kind of place it is (only the ones that count have a weight)
     minSat: 0,                    // colour a block keeps at the very start (0 = pure grey)
     rewardCash: 300, rewardXp: 400,   // BLOCK RESTORED (all three layers full): money and XP (+15% / +10% per level)

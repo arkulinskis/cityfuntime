@@ -90,9 +90,9 @@ flowchart TD
 | Knob | Default | Meaning |
 |---|---|---|
 | `stashes`, `secretNeed` | 10, 0.8 | Stashes a block has at most, the share to find |
-| `storeNeed`, `storeMax` | 0.5, 8 | Share of the stores to liberate, never more than |
+| `storeNeed` | 0.5 | Share of the stores to liberate |
 | `shopsInstead` | 5 | Shops to walk into in a block without stores |
-| `missionNeed` | 0.8 | Share of the block's missions |
+| `missionNeed` | 0.6 | Share of the block's missions |
 | `wOutpost`, `wMetro`, `wShop`, `wMadeUp` | 4, 4, 1, 0.5 | What kind of place it is (0 = does not count) |
 | `minSat` | 0 | Colour a block keeps at the start (0 = pure grey) |
 | `rewardCash`, `rewardXp` | 300, 400 | BLOCK RESTORED reward, × (1 + 0.15 × (level − 1)) and × (1 + 0.1 × (level − 1)) |

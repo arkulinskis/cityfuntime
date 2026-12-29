@@ -71,18 +71,18 @@ window.__colOut = []; window.__colDone = false;
     ok(full > grey * 2 + 0.03, 'the rendered city goes grey in a grey block and colourful in a full one (' + grey.toFixed(2) + ' -> ' + full.toFixed(2) + ')');
     ok(W.greyify && document.querySelector('[data-colour]'), 'the 🎨 chip is in the HUD');
 
-    // ---------- 🛣️ streets: liberated stores (half of the block's, never more than storeMax)
+    // ---------- 🛣️ streets: liberated stores (half of the block's)
     const isStore = pl => pl.kind === 'grocery' || pl.kind === 'hearton', at0 = pl => W.blockOf(pl.pin.x, pl.pin.z).key === '0_0';
     const outp = G.allPlaces().find(pl => isStore(pl) && at0(pl)), p0 = C.progress('0_0');
-    ok(p0.need[1] === Math.max(1, Math.min(TC.storeMax, Math.ceil(p0.all[1] * TC.storeNeed))), 'half of the stores, ' + TC.storeMax + ' at most: ' + p0.need[1] + ' of ' + p0.all[1]);
+    ok(p0.need[1] === Math.max(1, Math.ceil(p0.all[1] * TC.storeNeed)), 'half of the stores: ' + p0.need[1] + ' of ' + p0.all[1]);
     if (outp) { C.freed(outp, 'outpost'); const q = C.progress('0_0'); ok(q.have[1] === p0.have[1] + 1 && q.lv[1] > p0.lv[1], 'liberating a store brings the streets back (' + Math.round(q.lv[1] * 100) + '%)'); C.freed(outp, 'outpost'); ok(C.progress('0_0').have[1] === q.have[1], 'the same store only counts once'); }
     else info('no outpost in block 0,0 here');
     { const far = s.color.b['7_7'] = { lib: {}, sn: 40, hn: 9, done: 0 }, f = n => { far.lib = {}; for (let i = 0; i < n; i++) far.lib['t' + i] = 4; return C.progress('7_7').lv[1]; };
-      ok(f(4) === 0.5 && f(8) === 1, 'forty stores: eight are enough'); far.sn = 6; ok(f(2) < 1 && f(3) === 1, 'six stores: three');
+      ok(f(10) === 0.5 && f(19) < 1 && f(20) === 1, 'forty stores: twenty'); far.sn = 6; ok(f(2) < 1 && f(3) === 1, 'six stores: three');
       far.sn = 0; far.lib = {}; const sh = G.allPlaces().filter(pl => C.test.worth(pl) && !isStore(pl) && pl.kind !== 'metro').slice(0, 5); for (const pl of sh) { far.lib[pl.id] = 1; s.color.visited[pl.id] = 1; } ok(sh.length < 5 || C.progress('7_7').lv[1] === 1, 'no store at all: five shops walked into');
       for (const pl of sh) delete s.color.visited[pl.id]; far.lib = {}; far.sn = 6;
       // 🌳 nature in a block without a story: odd jobs
-      far.jobs = 3; const j3 = C.progress('7_7').lv[2]; far.jobs = 4; ok(j3 < 1 && C.progress('7_7').lv[2] === 1, 'a block without a story: four odd jobs');
+      far.jobs = 2; const j3 = C.progress('7_7').lv[2]; far.jobs = 3; ok(j3 < 1 && C.progress('7_7').lv[2] === 1, 'a block without a story: three odd jobs');
       far.done = 1; ok(C.progress('7_7').lv.every(v => v === 1), 'a block restored before stays restored'); delete s.color.b['7_7']; }
     // the scan picks up places freed elsewhere in the game (old saves too)
     const op2 = G.allPlaces().find(pl => (pl.kind === 'grocery' || pl.kind === 'hearton') && pl !== outp);
@@ -107,7 +107,7 @@ window.__colOut = []; window.__colDone = false;
     const before = s.money, bl0 = c('blocks');
     const b = s.color.b['0_0'];
     for (let i = 0; i < TC.stashes; i++) { s.camp.secrets['q9' + i + ':9' + i] = 1; const q = G.ll(hx.x + 20 + i * 7, hx.z - 30); s.camp.secrets['q' + Math.round(q.lat * 20000) + ':' + Math.round(q.lon * 20000)] = 1; }   // the first ones are elsewhere: not this block
-    for (let i = 0; i < TC.storeMax; i++) b.lib['x' + i] = 4;
+    for (let i = 0; i < C.progress('0_0').need[1] + 5; i++) b.lib['x' + i] = 4;
     for (const id of mine) s.m[id] = { s: 'done', done: 1 };
     C.mission(mine[0]);
     ok(b.done && c('blocks') === bl0 + 1 && s.money > before, 'all three layers full = BLOCK RESTORED (+$' + (s.money - before) + ', blocks ' + c('blocks') + ')');

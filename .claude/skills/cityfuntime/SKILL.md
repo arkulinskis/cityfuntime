@@ -982,8 +982,8 @@ the world becomes colourful; all buildings liberated = full colour; all secret p
 Brainstorm, write out how it works, implement. And I can't look high enough to kill flying enemies: I should be able to look
 at the sky." The write-up: **`docs/colour-blocks.md`**.
 - **Colour blocks (cft-color.js, G.color; knobs `D.TUNE.color`; rules in docs/colour-blocks.md, state in docs/dev/modules/cft-color.md):**
-  2 km squares, home in the middle of `0_0`. 🏠 buildings = 80% of the block's stashes, 🛣️ streets = 50% of its stores liberated (8 at most),
-  🌳 nature = 80% of its missions (`G.blocks.missions`). Hooks: `C.visit`, `C.freed`, `C.secret`, `C.mission`. HUD chip `[data-colour]`, phone 🎨 Colour.
+  2 km squares, home in the middle of `0_0`. 🏠 buildings = 80% of the block's stashes, 🛣️ streets = 50% of its stores liberated,
+  🌳 nature = 60% of its missions (`G.blocks.missions`). Hooks: `C.visit`, `C.freed`, `C.secret`, `C.mission`. HUD chip `[data-colour]`, phone 🎨 Colour.
 - **A story per block (cft-blocks.js, G.blocks, 2026-12-29):** every mission has a block (`m.blk`, none = home). For where a giver stands use
   `G.giverSpot(m)`. The main story and every villain's first mission stay at home. New missions: docs/dev/modules/cft-blocks.md.
 - **The shader (cft-world.js "colour blocks"):** `greyify(mat, layer)` chains onto a material's `onBeforeCompile` (keeping

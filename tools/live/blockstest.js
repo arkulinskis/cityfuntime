@@ -51,7 +51,7 @@ window.__blkOut = []; window.__blkDone = false;
     for (let i = 0; i < 20; i++) { G.stepSim(4); await sleep(10); } ok(s.m.f2.st === 0, 'and standing at home does not finish it');
     // ---------- the colours
     const key = B.at('fine'), T = D.TUNE.color; s.camp.secrets = {}; const pg = C.progress(key), c = B.test.centre(key);
-    ok(pg.need[0] === Math.ceil(pg.all[0] * 0.8) && pg.need[1] === Math.max(1, Math.min(T.storeMax, Math.ceil(pg.all[1] / 2))) && pg.need[2] === Math.ceil(BL.ofBlock('fine').length * 0.8), 'orange ' + pg.need[0] + ' of ' + pg.all[0] + ' stashes, purple ' + pg.need[1] + ' of ' + pg.all[1] + ' stores, green ' + pg.need[2] + ' of ' + pg.all[2] + ' missions');
+    ok(pg.need[0] === Math.ceil(pg.all[0] * 0.8) && pg.need[1] === Math.max(1, Math.ceil(pg.all[1] / 2)) && pg.need[2] === Math.ceil(BL.ofBlock('fine').length * 0.6), 'orange ' + pg.need[0] + ' of ' + pg.all[0] + ' stashes, purple ' + pg.need[1] + ' of ' + pg.all[1] + ' stores, green ' + pg.need[2] + ' of ' + pg.all[2] + ' missions');
     for (let i = 0; i < pg.need[0]; i++) { const l = G.ll(c.x + i * 20, c.z); s.camp.secrets['q' + Math.round(l.lat * 20000) + ':' + Math.round(l.lon * 20000)] = 1; }
     ok(C.progress(key).lv[0] === 1 && C.progress(key).lv[1] < 1, 'stashes fill orange alone');
     for (let i = 0; i < pg.need[1]; i++) s.color.b[key].lib['t' + i] = 4; ok(C.progress(key).lv[1] === 1, 'stores fill purple');

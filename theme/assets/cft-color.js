@@ -8,10 +8,10 @@
    on the other two and bonked figments coloured the trees):
      🏠 Buildings (orange bar)   the secret stashes in tight gaps: full at 80% of the block's stashes (secretNeed). A block has
                                  stashes: 10 of them at most (cft-camp.js K.room), fewer where the houses stand far apart.
-     🛣️ Streets (purple bar)    liberated stores (Tom Hearton's, groceries): full at 50% of the block's stores (storeNeed), never
-                                 more than storeMax (some downtown blocks have a hundred). No stores at all: shops you walk into.
-     🌳 Nature (green bar)       missions: full at 80% of the block's missions (missionNeed; whose block it is: cft-blocks.js). A block
-                                 without a story: 80% of D.BLOCKS.JOBS odd jobs done in it.
+     🛣️ Streets (purple bar)    liberated stores (Tom Hearton's, groceries): full at 50% of the block's stores (storeNeed).
+                                 No stores at all: shops you walk into.
+     🌳 Nature (green bar)       missions: full at 60% of the block's missions (missionNeed; whose block it is: cft-blocks.js). A block
+                                 without a story: 60% of D.BLOCKS.JOBS odd jobs done in it.
    The sky is the average of the three in the block you stand in. All three full = BLOCK RESTORED (cash, XP, a banner).
    People, figments, you, moving cars, signs, pickups and lights always keep their colour. Every freed place, found stash and
    filled layer sends a ring of colour running out over the city (W.colorWave).
@@ -92,7 +92,7 @@ function attach(G, api) {
     for (const id in b.lib) if (seen[id]) shops++; else free++;
     const sAll = Math.max(found, stashes(b)), sNeed = Math.ceil(sAll * T.secretNeed - 1e-6);
     const known = b.sn != null || (G.blocks && G.blocks.stores(key) != null), lAll = Math.max(b.sn || 0, (G.blocks && G.blocks.stores(key)) || 0, free);
-    const shopsOnly = known && !lAll, lNeed = shopsOnly ? Math.min(T.shopsInstead, b.hn || 0) : Math.max(1, Math.min(T.storeMax, Math.ceil(lAll * T.storeNeed)));
+    const shopsOnly = known && !lAll, lNeed = shopsOnly ? Math.min(T.shopsInstead, b.hn || 0) : Math.max(1, Math.ceil(lAll * T.storeNeed));
     const q = G.blocks ? G.blocks.missions(key) : { ids: [], done: 0, jobs: true }, mAll = q.jobs ? D.BLOCKS ? D.BLOCKS.JOBS : 5 : q.ids.length, mDone = q.jobs ? b.jobs || 0 : q.done, mNeed = Math.ceil(mAll * T.missionNeed - 1e-6);
     const have = [found, shopsOnly ? shops : free, mDone], need = [sNeed, lNeed, mNeed], all = [sAll, shopsOnly ? b.hn || 0 : lAll, mAll];
     const raw = have.map((v, i) => (need[i] > 0 ? Math.min(1, v / need[i]) : 1)), lv = b.done ? [1, 1, 1] : raw;   // restored stays restored

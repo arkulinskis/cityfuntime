@@ -27,9 +27,9 @@ They replace the version of 2026-12-28 (liberation held a lock on the other two 
 
 - 🏠 **Buildings (orange)**: 80% of the block's stashes. A block has 10 at most (`stashes`): one per map tile, until ten are placed or found.
   Fewer where the houses stand far apart: `C.sub` notes what each tile had, and the total is what the seen part of the block suggests.
-- 🛣️ **Streets (purple)**: half of the block's stores (Tom Hearton's, groceries), 8 at most (`storeMax`: a downtown block can have a hundred).
+- 🛣️ **Streets (purple)**: half of the block's stores (Tom Hearton's, groceries). No upper limit (the user, about 38 of 75: "seems reasonable, make it half please").
   The survey of cft-blocks.js counts them; without it, the ones seen. No store at all: 5 shops walked into.
-- 🌳 **Nature (green)**: 80% of the missions that live in the block (`D.BLOCKS`). A block without a story: 4 odd jobs done there.
+- 🌳 **Nature (green)**: 60% (the user, later the same day; first 80%) of the missions that live in the block (`D.BLOCKS`). A block without a story: 3 odd jobs done there.
 - Freed metro stations carry no colour. Restored blocks stay restored. Older saves keep what they found, freed and did, and see one banner.
 - Once the main story is over (`G.life.quiet()`) everything has its colour, except the blocks whose own story is still going.
 
@@ -42,8 +42,8 @@ They replace the version of 2026-12-28 (liberation held a lock on the other two 
   | Layer | What turns colour | How you bring it back | Full at (default) |
   |---|---|---|---|
   | 🏠 Buildings | walls, windows, roofs, balconies | open secret stashes in the block's tight gaps | 80% of its stashes (8 of 10) |
-  | 🛣️ Streets | roads, pavements, plazas, paths, street furniture, parked cars, decor | liberate stores (Tom Hearton's, groceries) | 50% of its stores, 8 at most |
-  | 🌳 Nature | trees, bushes, grass, woods, parks, water, sand | do the missions of the block | 80% of them |
+  | 🛣️ Streets | roads, pavements, plazas, paths, street furniture, parked cars, decor | liberate stores (Tom Hearton's, groceries) | 50% of its stores |
+  | 🌳 Nature | trees, bushes, grass, woods, parks, water, sand | do the missions of the block | 60% of them |
   | ☁️ Sky | the sky dome, horizon and fog | the average of the three layers of the block you stand in | |
 
 - **Block restored**: all three layers full = a rainbow wave over the whole block, a banner, cash (300, +15% per level) and XP

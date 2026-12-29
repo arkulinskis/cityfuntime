@@ -158,7 +158,7 @@ Stamina `stamMax` 100, `regen` 35, `regenDelay` 0.5; costs `climb` 9, `hang` 1.5
 `count` 7 / `countLow` 4, `minD` 45, `maxD` 260, `dropD` 420, `apart` 70, `airG` 0.6, `hop` 7.5, `flipRate` 8.4, `spinRate` 7.4, `rollRate` 10.5, `landTol` 1, `spinTol` 1, `catchT` 0.38, `catchTol` 1.9, `regrip` 7, `driftMin` 4, `assist` 2.2, `boostMul` 1.3, `boostSecs` 1.6, `pivot` 0.75, `minAir` 0.8, `ptsPerCoin` 110, `cashCap` 160, `ptsPerXp` 55, `streakT` 7, `closeR` 1.5, `closeV` 13.
 
 ### `color` (L1894) — cft-color.js (docs/colour-blocks.md)
-`stashes` 10, `secretNeed` 0.8, `storeNeed` 0.5, `storeMax` 8, `shopsInstead` 5, `missionNeed` 0.8, `minSat` 0, `rewardCash` 300, `rewardXp` 400.
+`stashes` 10, `secretNeed` 0.8, `storeNeed` 0.5, `shopsInstead` 5, `missionNeed` 0.6, `minSat` 0, `rewardCash` 300, `rewardXp` 400.
 
 ### `blocks`: cft-blocks.js
 `minRoad` 8 km, `edge` 220 m, `extras` 2, `sight` 350 m, `homeTaken` 1.
