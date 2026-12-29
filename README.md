@@ -550,6 +550,8 @@ theme/assets/cft-world.js     the 3D city: tile streaming, buildings, roads, tre
 theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named places (poi layer)
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
 theme/assets/cft-blocks.js    a story per 2 km block (+ cft-blocks-data.js: which missions live where)
+theme/assets/cft-inside.js    rooms inside buildings (own scene, drawn instead of the city)
+theme/assets/cft-cinema.js    the cinemas: marquee, ticket window, hall with a real screen, two films
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
 theme/assets/cft-life.js      the five needs: chapters, how loud the figments get, calling somebody, the ending
 theme/assets/cft-rogues.js    three more villains (Careful, Greener & Greener, Buzz) and the odd machines (text in cft-rogues-data.js)

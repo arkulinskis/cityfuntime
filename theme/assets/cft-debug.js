@@ -100,6 +100,10 @@ function attach(G) {
       ['🖋️ Start the war', () => { story(); for (const w of D.TALE.cast()) s().m['tl-' + w] = { s: 'done', done: s().day }; const w = D.TALE.WAR; s().m[w] = { s: 'active', st: 0 }; s().track = w; G.beginStep(w); const q = s().m[w].tg, a = q && G.xz(q); if (a) goTo(a.x, a.z, 'The Last Page'); }],
       ['🎨 Next storybook look', () => { if (!G.tale) return; const l = [null].concat(Object.keys(D.TALE.LOOKS)); G.tale.preview = l[(l.indexOf(G.tale.preview) + 1) % l.length]; U.toast('🐞 ' + (G.tale.preview ? D.TALE.LOOKS[G.tale.preview].slice(0, 2).join(' ') : 'No storybook look')); }],
     ]],
+    ['Cinema', G.cinema ? [
+      ['🎬 To the door', () => { story(); const q = G.cinema.goal(); if (q) goTo(q.x, q.z, q.label); }],
+      ...G.cinema.films.map(f => ['🍿 ' + f.n, () => { story(); G.ui.closeAll(); G.cinema.watch(f.id, G.cinema.guests()[0] || null, null); }]),
+    ] : []],
     ['Go to', [
       ['🍩 Tom Hearton\'s', () => { const pl = near(W.places.filter(q => q.kind === 'hearton'), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); else U.toast('🐞 None loaded here'); }],
       ['🛒 Grocery', () => { const pl = near(W.places.filter(q => q.kind === 'grocery' && !(s().hero.out || {})[q.id]), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); }],

@@ -131,6 +131,8 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 49 | cft-super.js | `CFTSuper` | super powers from odd cans (Z), made better with character points | its header |
 | 50 | cft-rogues.js | `CFTRogues` | adds to `G.story`: things in the street, bosses and mission steps of chapters 16-19 | its header |
 | 51 | cft-surprise.js | `CFTSurprise` | fourteen small things that just happen near you | its header |
+| 52 | cft-inside.js | `CFTInside` | a room inside a building: own scene, drawn instead of the city (since 2026-12-29) | [cft-inside](modules/cft-inside.md) |
+| 53 | cft-cinema.js | `CFTCinema` | the cinemas: icon, marquee, ticket window, hall, films, dates (since 2026-12-29) | [cft-cinema](modules/cft-cinema.md) |
 | 52 | cft-tale.js | `CFTTale` | The Runaway Book: eight public domain characters and the last battle | its header |
 | 53 | cft-life.js | `CFTLife` | the five needs: chapters, how loud the figments get, the ending (since 2026-12-26) | [cft-life](modules/cft-life.md) |
 | 54 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |

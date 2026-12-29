@@ -8926,6 +8926,21 @@ float cftWhole() {
   // gets a figure's pictures onto the GPU one at a time, a few frames apart, before it is drawn for the first time
   W.preUpload = async g => { const seen = new Set(); g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !renderer.properties.get(m[k]).__webglInit) seen.add(m[k]); }); for (const t of seen) { if (destroyed) return; const t0 = performance.now(); renderer.initTexture(t); (W.upMs = W.upMs || []).push(Math.round(performance.now() - t0)); await new Promise(r => setTimeout(r, 40)); } };
   W.myBody = () => body;
+  // Inside a building (cft-inside.js): one figure's bones and face, wherever it is, and the city's own light tricks off while a room is drawn
+  W.syncOne = (g, dt) => { const u = g.userData; if (u.model) { if (g.parent) g.updateWorldMatrix(true, false); syncModels(dt, g); g.updateMatrixWorld(true); } else if (u.hair) hairBend(u.hair, dt); };
+  let outLight = null;
+  W.insideLights = on => {
+    if (on === !!outLight) return;
+    if (on) {
+      outLight = { off: CGU.cftOff.value, up: renderer.shadowMap.needsUpdate, a: GFX ? [GFX.sun4, GFX.sunC, GFX.fx4, GFX.env4, GFX.lampC].map(q => q && [q, Array.from(q)]) : [] };
+      CGU.cftOff.value = 1; renderer.shadowMap.needsUpdate = false;
+      if (GFX) { GFX.sun4[3] = 0; GFX.sunC[3] = 0; GFX.fx4[0] = GFX.fx4[1] = 0; for (const q of [GFX.env4, GFX.lampC]) if (q) q.fill(0); }
+    } else {
+      CGU.cftOff.value = outLight.off; renderer.shadowMap.needsUpdate = outLight.up;
+      for (const q of outLight.a) if (q) for (let i = 0; i < q[1].length; i++) q[0][i] = q[1][i];
+      outLight = null;
+    }
+  };
 
   // ---------------------------------------------------------------- little effects: bursts of emoji, comic words
   const fx = [];
@@ -9107,6 +9122,7 @@ float cftWhole() {
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;
       if (edge && !mk.edge) continue;
       if (edge) { sx *= lim / d; sz *= lim / d; }
+      if (mk.paint) { mk.paint(g, R + sx, R + sz, mk.r * dpr * (edge ? 0.8 : 1)); continue; }   // a place with a picture of its own (cft-cinema.js)
       const x = R + sx, y = R + sz, r = (mk.r || 5) * dpr * (edge ? (mk.letter ? 0.8 : 0.62) : 1);   // far shops and events: small on the rim, the mission letters (cft-ui placeBadges) sit over them
       if (edge && mk.letter) { // off the map: a little arrow points the way (GTA-style)
         const a = Math.atan2(sz, sx);
@@ -9149,6 +9165,7 @@ float cftWhole() {
       const x = Wd / 2 + (mk.x - o.cx) * k, y = H / 2 + (mk.z - o.cz) * k;
       if (x < -20 || y < -20 || x > Wd + 20 || y > H + 20) continue;
       const r = (mk.r || 6) * dpr;
+      if (mk.paint) { mk.paint(g, x, y, r, k > 0.5 && mk.name); continue; }
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = mk.color || '#ffc400'; g.fill();
       g.lineWidth = 1.5 * dpr; g.strokeStyle = mk.ring || 'rgba(0,0,0,.55)'; g.stroke();
       if (mk.letter) { g.font = '900 ' + Math.round(r * 1.35) + 'px Fredoka, Nunito, system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5 * dpr; g.strokeStyle = '#1f1a3d'; g.strokeText(mk.letter, x, y + 1); g.fillStyle = '#fff'; g.fillText(mk.letter, x, y + 1); }

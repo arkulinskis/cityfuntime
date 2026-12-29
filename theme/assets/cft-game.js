@@ -1263,6 +1263,7 @@ function mount(root, opts) {
     const outposts = kind => { const pl = G.hero && nearestOf('out', G.hero.occupied(kind), q => q.pin); return pl ? goalAt(pl.pin, pl.name, '😈') : null; };
     const ramp = mega => { if (!driving) return carGoal(); const c = G.stunt && nearestOf('ramp', G.stunt.courses.filter(q => !q.out && (!mega || q.kind === 'mega')), self); return c ? goalAt(c, 'a ramp', c.K.e) : null; };
     switch (k) {
+      case 'films': case 'samfilm': case 'filmdates': return G.cinema ? G.cinema.goal() : shopGoal('cinema');
       case 'bonks': case 'dodges': case 'perfectdodges': case 'opened': case 'maincharacter': return anyFoe();
       case 'sat_with': return G.life ? G.life.goal() : null;
       case 'bonk_gull': return foe(m => m.kind === 'gull');
@@ -2851,6 +2852,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (pl.kind === 'metro' && metroOpen(pl)) visitMetro(pl);
       const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank
       if (gate) return gate;
+      if (pl.kind === 'cinema' && G.cinema) return G.cinema.interaction(pl);
       const og = G.hero && G.hero.placeGate(pl); // Tom Hearton's / groceries: occupied, or a free treat once liberated
       if (og) return og;
       const k = D.KINDS[pl.kind];
@@ -3237,6 +3239,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.story) G.story.tick(dt, paused || rt.busy);
     if (G.super) G.super.tick(dt, paused || rt.busy);
     if (G.surprise) G.surprise.tick(dt, paused || rt.busy);
+    if (G.cinema) G.cinema.tick(dt, paused || rt.busy);
     if (G.tale) G.tale.tick(dt, paused || rt.busy);
     if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
     if (G.babies) G.babies.tick(dt, paused || rt.busy);
@@ -3267,6 +3270,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (rt.slowmo > 0) { rt.slowmo -= dt; dt *= rt.slowK || 0.3; }  // slow motion: a perfect dodge, a shot high in the air (cft-wild.js)  // hit-stop: the action freezes for a blink on a big hit (cft-chaos.js sets it)
     if (!W || state === 'start') return;
     if (state === 'loading') { W.render(); return; }
+    if (G.inside && G.inside.on) { G.inside.frame(dt); return; }   // in a room: the city sleeps
     const paused = U.isOpen();
     W.controls.enabled = !paused && !rt.busy;
     tick(dt, paused);
@@ -3341,7 +3345,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     };
     W.signInfo = pl => {
       const k = D.KINDS[pl.kind];
-      if (!k) return null;
+      if (!k || (pl.kind === 'cinema' && G.cinema)) return null;   // a cinema has its marquee
       for (const id of Object.keys(save.biz)) if (dist(xz(save.biz[id]), pl.pin) < 16) return null; // your own sign hangs there
       const info = { e: k.e, name: pl.name || k.n, col: D.SIGN_COLS[pl.kind] || '#6b4eff' };
       return G.hero ? G.hero.signInfo(pl, info) : info;
@@ -3394,6 +3398,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTSuper && D.SUPER && G.fun) G.super = window.CFTSuper.attach(G, { bump, spawnPickup });   // super powers from odd cans (cft-super.js, 2026-12-29)
     if (window.CFTRogues && D.SUPER && G.story) window.CFTRogues.attach(G, { bump, spawnPickup });   // three more villains + the odd machines: adds to G.story (cft-rogues.js, 2026-12-29)
     if (window.CFTSurprise && D.SURPRISE && G.fun) G.surprise = window.CFTSurprise.attach(G, { bump, spawnPickup });   // small things that just happen (cft-surprise.js, 2026-12-29)
+    if (window.CFTInside) G.inside = window.CFTInside.attach(G);   // rooms inside buildings (cft-inside.js, 2026-12-29)
+    if (window.CFTCinema && G.inside) G.cinema = window.CFTCinema.attach(G, { bump });   // the cinemas (cft-cinema.js, 2026-12-29)
     if (window.CFTTale && D.TALE && G.story) G.tale = window.CFTTale.attach(G, { bump, setBusy: v => { rt.busy = !!v; } });   // The Runaway Book: storybook people, their missions and the last page (cft-tale.js, 2026-12-28)
     if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
@@ -3475,7 +3481,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }

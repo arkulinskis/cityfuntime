@@ -1546,6 +1546,7 @@ function create(G, root) {
     { const n = markers.length; tag('secret', G.camp); for (let i = n; i < markers.length; i++) { const m = markers[i]; if (m.edge) m.kind = 'keep'; else if (m.emoji === '🔥') m.kind = 'fight'; } }   // a MEGA always shows
     tag('secret', G.wild); tag('secret', G.roofs); tag('move', G.stunt);
     if (G.blocks) tag('keep', G.blocks);   // the stations your tickets are for
+    if (G.cinema) tag('keep', G.cinema);   // 🎬 the cinemas, with an icon of their own
     if (G.finder) tag('keep', G.finder);   // 🐕 Rex on a hunt
     if (G.babies) G.babies.markers(markers);
     if (G.build) G.build.markers(markers);   // 🏴 your rooftop base, 📯 the siren
@@ -1815,7 +1816,7 @@ function create(G, root) {
   };
   VIEWS.map = function () {
     return '<div class="cft-mapwrap"><canvas class="cft-bigmap" data-bigmap></canvas><div class="cft-mapbtns"><button type="button" class="cft-pbtn" data-act="zin">＋</button><button type="button" class="cft-pbtn" data-act="zout">－</button></div></div>' +
-      '<div class="cft-legend"><span>🚩 borough names, coloured</span><span>🏠 home</span><span>❗ missions</span><span>💼 your businesses</span><span>🟪 your blocks</span><span>🧡 street folk</span><span>💕 sweethearts</span><span>💢 banned</span><span>⭐ goal</span></div>';
+      '<div class="cft-legend"><span>🚩 borough names, coloured</span><span>🏠 home</span><span>❗ missions</span><span>💼 your businesses</span><span>🟪 your blocks</span><span>🧡 street folk</span><span>💕 sweethearts</span><span>💢 banned</span><span>⭐ goal</span><span>🎬 cinemas</span></div>';
   };
   let mapScale = 0.5;
   function drawBigMap() {
@@ -1887,8 +1888,9 @@ function create(G, root) {
     let taskKey = '';
     const KEY = '<p class="cft-fm-key"><span><i class="cft-mb">M</i> A mission. <i class="cft-mb on">M</i> The one you follow. Tap to go.</span>' +
       '<span>🔴 Figments hold it: win it back. 💀 Closed station.</span><span>＋ Zoom in for every pin, or tap a button on top.</span></p>';
+    const taskList = () => (G.cinema ? G.cinema.task() : []).concat(G.hero && G.hero.miniTasks ? G.hero.miniTasks() : []);
     function tasks() {
-      const list = G.hero && G.hero.miniTasks ? G.hero.miniTasks() : [];
+      const list = taskList();
       const P0 = G.W.player.pos, ms = missionMarks().map(q => Object.assign(q, { d: Math.hypot(q.x - P0.x, q.z - P0.z) })).sort((a, b) => a.d - b.d);
       const k = list.map(t => t.id + Math.round(t.d / 10)).join() + '|' + ms.map(q => q.key + q.on + Math.round(q.d / 10)).join();
       if (k === taskKey) return;
@@ -1912,7 +1914,7 @@ function create(G, root) {
     taskEl.addEventListener('click', e => {
       const mb = e.target.closest('[data-mission]'); if (mb) { goMission(mb.dataset.mission); return; }
       const b = e.target.closest('[data-task]'); if (!b) return;
-      const t = (G.hero.miniTasks() || []).find(x => x.id === b.dataset.task); if (!t) return;
+      const t = taskList().find(x => x.id === b.dataset.task); if (!t) return;
       const m = G.marks(), ll = G.ll(t.x, t.z);
       let i = m.list.findIndex(x => x.task === t.id);
       if (i < 0) { if (m.list.length >= 9) m.list.shift(); m.list.push(Object.assign(ll, { label: t.n, e: t.e, task: t.id })); i = m.list.length - 1; }
@@ -1930,8 +1932,9 @@ function create(G, root) {
       else if (hit >= 0) { m.nav = hit; U.toast('📍 Heading to marker ' + (hit + 1) + '. Follow the arrow!'); }
       else {
         if (m.list.length >= 9) m.list.shift();
-        m.list.push(G.ll(wx, wz)); m.nav = m.list.length - 1;
-        U.toast('📍 Marker ' + m.list.length + ' dropped. Follow the arrow!');
+        const cin = G.cinema && G.cinema.near(wx, wz, 24 / fmScale);   // a tap on a cinema: straight to its door
+        m.list.push(cin ? Object.assign(G.ll(cin.x, cin.z), { label: cin.name, e: '🎬' }) : G.ll(wx, wz)); m.nav = m.list.length - 1;
+        U.toast(cin ? '🎬 Heading to ' + cin.name + '. Follow the arrow!' : '📍 Marker ' + m.list.length + ' dropped. Follow the arrow!');
       }
       changed();
     }
@@ -2263,7 +2266,7 @@ function create(G, root) {
     return '<div class="cft-sec"><h4>You</h4><div class="cft-row"><span>Name: <b>' + esc(s.name) + '</b></span><button type="button" class="cft-btn sm" data-act="rename">Change</button></div>' +
       '<div class="cft-row"><span>Skin, hair, style, glasses...</span><button type="button" class="cft-btn sm primary" data-act="look">🪞 Change your look</button></div>' +
       (s.pref ? '<div class="cft-row"><span>Looking for: <b>' + (s.pref === 'bf' ? 'a boyfriend' : 'a girlfriend') + '</b></span><button type="button" class="cft-btn sm" data-act="pref">Switch</button></div>' : '') + '</div>' + loadout() +
-      '<div class="cft-sec" data-sound><h4>🔊 Sound</h4>' + [['music', '🎵 Music'], ['sfx', '💥 Effects and city sounds'], ['speech', '💬 Speech']].map(q => { const v = Math.round(window.CFTVolume.get(q[0]) * 100); return '<label class="cft-vol"><span>' + q[1] + '</span><input type="range" min="0" max="100" step="5" data-vol="' + q[0] + '" value="' + v + '"><output>' + v + '%</output></label>'; }).join('') +
+      '<div class="cft-sec" data-sound><h4>🔊 Sound</h4>' + [['music', '🎵 Music'], ['sfx', '💥 Effects and city sounds'], ['speech', '💬 Speech'], ['film', '🎬 Films at the cinema']].map(q => { const v = Math.round(window.CFTVolume.get(q[0]) * 100); return '<label class="cft-vol"><span>' + q[1] + '</span><input type="range" min="0" max="100" step="5" data-vol="' + q[0] + '" value="' + v + '"><output>' + v + '%</output></label>'; }).join('') +
       '<p class="muted small">The sliders are kept on this device only, not in your save.</p>' +
       '<label class="cft-check"><input type="checkbox" data-set="sound" ' + (st.sound ? 'checked' : '') + '> Sound effects</label>' +
       '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +

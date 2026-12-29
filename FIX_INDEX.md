@@ -55,6 +55,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Car tricks and courses | `cft-stunt.js` | `G.stunt` | --stunt |
 | A story per 2 km block: whose missions show where, tickets | `cft-blocks.js` | `G.blocks` | --blocks |
 | Which mission lives in which block, invitations | `cft-blocks-data.js` | `D.BLOCKS` | --blocks |
+| The cinemas: icon, marquee, ticket window, hall, films, dates | `cft-cinema.js` | `G.cinema`; `D.CINEMA` (end of the file) | --cinema |
+| Rooms inside buildings | `cft-inside.js` | `G.inside.enter(room)` | --cinema |
 | Grey city that gets its colour back | `cft-color.js` | `G.color` | --color |
 | Baby minions | `cft-babies.js` | `G.babies` | --hero |
 | Address search on the start screen | `cft-addr.js` | `CFTAddr` | --addr |
@@ -283,6 +285,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Level curve, health, damage growth, champions, guardians, rares | "levels too slow", "guardian too tanky" | `D.calc` (cft-content), `D.TUNE.player`, `D.TUNE.monsters.hpGrow/champ*`, `D.TUNE.bosses`; server `Game.level_of` + `Balance.tune` | Admin > Balance | --balance, server tests |
 | Admin > Balance wiki, live test, publish | "wiki shows wrong numbers", "live test doesn't reach the game" | cft-wiki.js (`VIEW.*`, `num`, `foe`, `ctx`), cft-kit `CFT.balance` `CFT.mountWiki`, cft-game `G.applyBalance` (storage listener), `D.applyBalance`, server `server_code/Balance.py`, `client_code/Pages/Admin` (`balance_part`) | localStorage `cityfuntime.balance.draft`, `app_settings` `balance` | --balance, harness `?wiki=1` |
 | A story per block | "the mission is not on the map", "the arrow points to the metro", "wrong block", "no ticket", "too many missions here" | cft-blocks `B.pick` `B.far` `B.token` `B.ticket` `settle` `B.survey` `B.mayTake`; `D.BLOCKS`; cft-game `atOf` `G.giverSpot` | `TUNE.blocks` | --blocks |
+| Cinema | "no film", "too dark", "wrong seat", "the arm", "date did not count", "icon" | cft-cinema `S.menu` `S.watch` `after` `hall` (`shot()` = the views, `sitting` = poses) `front` (marquee) `icon`; loudness = Settings > Sound > Films | `D.CINEMA` (min, house, crowd, hug, price = item movie) | --cinema, --cinemashots |
 | Colour blocks (grey until freed) | "too grey", "streets never come back", "targets too high", "border line visible" | cft-color `worth` `isFree` `progress` `scan` `checkDone` `layerNews` `C.visit` `C.freed` `C.secret` `C.mission` `ease` `C.hud` `C.summary`; cft-world "colour blocks" (`greyify` `cgPatch` layers, `W.setBlockColor` `W.colorWave` `greyCol`); cft-ui `VIEWS.colour` + `[data-colour]`; docs/colour-blocks.md | `D.TUNE.color` (libTarget, wOutpost, wMetro, wShop, wMadeUp, secretTarget, killTarget, minSat, reward*) | --color |
 | Every label in the city: speech bubbles, names, plates, signs | "bubble covers the screen", "sign too big", "label too small", "people talk during a fight" | cft-world `labelIn` (size + fade while drawn) `W.label` (`sign`, `free`, `wrap`) `W.say`; cft-ui `W.sayGate` (`bystander`) | `D.TUNE.labels` | --hero |
 | Goal card texts | "text cut off", "counter gone", "phone hint on a PC" | cft-game `G.hintText` `G.stepParts`; cft-ui `U.hud.frame`; cft-camp `K.goalCard` (opening); CSS `.cft-quest` `.cft-qright` | | --hero |

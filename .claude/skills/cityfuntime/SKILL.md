@@ -105,6 +105,7 @@ theme/assets/
   cft-story.js        window.CFTStory.attach(G, api) -> G.story: the three villains (text and missions in cft-story-data.js)
   cft-foes.js         window.CFTFoes.attach(G, api) -> G.foes: the figment ladder (3 kinds at level 1, 25 at 200), introductions, crews, colours + sizes (D.FOES)
   cft-blocks.js       window.CFTBlocks.attach(G, api) -> G.blocks: a story per 2 km block, + cft-blocks-data.js (docs/dev/modules/cft-blocks.md)
+  cft-inside.js / cft-cinema.js   G.inside = rooms inside buildings, G.cinema = the cinemas (docs/dev/modules/cft-inside.md, cft-cinema.md)
   cft-color.js        window.CFTColor.attach(G, api) -> G.color: colour blocks (2 km squares, grey until freed; docs/colour-blocks.md)
   cft-wiki.js         window.CFTWiki.mount(root, {api}): Admin > Balance, the wiki of characters and numbers (loaded on demand by
                       CFT.mountWiki, not in the game's ALL list)
@@ -986,6 +987,7 @@ at the sky." The write-up: **`docs/colour-blocks.md`**.
   🌳 nature = 60% of its missions (`G.blocks.missions`). Hooks: `C.visit`, `C.freed`, `C.secret`, `C.mission`. HUD chip `[data-colour]`, phone 🎨 Colour.
 - **A story per block (cft-blocks.js, G.blocks, 2026-12-29):** every mission has a block (`m.blk`, none = home). For where a giver stands use
   `G.giverSpot(m)`. The main story and every villain's first mission stay at home. New missions: docs/dev/modules/cft-blocks.md.
+- **A new engine file** goes in three lists or it silently does not load: anvil.yaml (`cft-asset`), `ALL` in cft-kit.js, `ENGINE` in tools/live/harness.py.
 - **The shader (cft-world.js "colour blocks"):** `greyify(mat, layer)` chains onto a material's `onBeforeCompile` (keeping
   groundify / gfx patches) and its `customProgramCacheKey` (+ `|cftgrey:<layer>`, or three would share programs): the vertex
   shader passes `vCftW` (world x/z, instancing aware), the fragment shader (before `fog_fragment`) reads the block's texel

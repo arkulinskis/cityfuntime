@@ -1286,7 +1286,8 @@ function attach(G, api) {
         if (sp) walk(a, p.x - f2.x * 1.6 + f2.z * 1.1, p.z - f2.z * 1.6 - f2.x * 1.1, sp, dt);
         W.animate(a.obj, sp, dt);
         const spot = dateSpot(p);
-        if (spot && a.date < 140 && !quiet()) finishDate(a, spot);
+        if (spot && spot.kind === 'cinema' && G.cinema) { a.date = Math.max(a.date, 40); if (!a.cine) { a.cine = 1; sayAt(a.obj, 'Ooh, the cinema! You pick. Not the scary one.', 3); } }   // the date goes on inside (cft-cinema.js)
+        else if (spot && a.date < 140 && !quiet()) finishDate(a, spot);
         else if (a.date <= 0) { sayAt(a.obj, 'I should head back. Next time, somewhere nice?', 2.6); }
         continue;
       }
@@ -1311,6 +1312,11 @@ function attach(G, api) {
     U.banner('💕 A lovely date with ' + c.name, (D.KINDS[spot.kind].e + ' ' + spot.name) + (cost ? ' · ' + fmt$(-cost) : ' · free'), 'friend');
     G.sfx.done(); G.dirty();
   }
+  // you saw a film together (cft-cinema.js): love = how much warmer
+  F.filmDate = function (c, love) {
+    const a = F.sweet.get(c.id); if (a) { a.date = 0; a.cine = 0; }
+    c.love = clamp(c.love + love, 0, 100); c.seen = save().day; api.bump('dates'); G.dirty();
+  };
   function drama(dating) {
     F.dramaT = G.rt.t;
     const p = P(), others = [...F.sweet.values()].filter(a => a !== dating && Math.hypot(a.x - p.x, a.z - p.z) < 16).slice(0, 2);
@@ -1346,7 +1352,7 @@ function attach(G, api) {
         if (g) { G.giveItem(g, -1); c.love = clamp(c.love + D.ITEMS[g].rel * 1.5, 0, 100); c.seen = s.day; G.addHappy(2); sayAt(a.obj, 'For me?! You remembered!', 2.6); W.burst(a.x, a.obj.position.y + 2.2, a.z, '💕', 7, { spread: 1.5, up: 3, grav: 1.5, life: 1.3 }); }
       } else if (v === 'date') {
         if ([...F.sweet.values()].some(x => x.date > 0)) U.toast('One date at a time! You are not THAT smooth.');
-        else { a.date = 150; c.seen = s.day; U.banner('🚶 A walk with ' + c.name, 'Take them to a café, a park, ice cream, the cinema... and avoid your other sweethearts.', 'friend'); }
+        else { a.date = 150; a.cine = 0; c.seen = s.day; U.banner('🚶 A walk with ' + c.name, 'Take them to a café, a park, ice cream, the cinema... and avoid your other sweethearts.', 'friend'); }
       } else if (v === 'baby' && G.babies && G.babies.canMake(c)) {
         sayAt(a.obj, pick(['A baby? With YOU? ...Yes!! 💕', 'I thought you\'d never ask!', 'Our very own tiny menace!']), 2.6);
         W.burst(a.x, a.obj.position.y + 2.2, a.z, '💕', 12, { spread: 2, up: 3, grav: 1.5, life: 1.5 });

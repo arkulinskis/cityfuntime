@@ -63,7 +63,7 @@ D.KINDS = {
   pharmacy: { e: '💊', n: 'Pharmacy', fake: ['Pharma Plux', 'Remedy Corner'], sells: ['vitamins', 'energydrink', 'bandage'] },
   school: { e: '🏫', n: 'School', fake: ['City Community College', 'Night School'], sells: ['class', 'license_moped', 'license_car', 'mba'] },
   park: { e: '🌳', n: 'Park', fake: ['Pocket Park', 'Little Green'], sells: [] },
-  cinema: { e: '🎬', n: 'Cinema & theatre', fake: ['The Bijou', 'Starlight Cinema'], sells: ['movie', 'show'] },
+  cinema: { e: '🎬', n: 'Cinema & theatre', fake: ['The Bijou', 'Starlight Cinema', 'The Velvet Reel', 'Moonlight Pictures', 'The Popcorn Palace'], sells: ['movie', 'show'] },
   museum: { e: '🖼️', n: 'Museum & gallery', fake: ['City Gallery', 'Museum of Odd Things'], sells: ['museum'] },
   clinic: { e: '🏥', n: 'Clinic', fake: ['Neighbourhood Clinic'], sells: ['checkup'] },
   bank: { e: '🏦', n: 'Bank', fake: ['Piggy Bank & Trust', 'First Neighbourhood Bank'], sells: [] },
@@ -935,7 +935,7 @@ S('s-dmitri-test', 'Test Drive', 'dmitri', 'garage', { m: ['c3-scooter'] }, ['Dm
 S('s-sam-florist', "Florist's Helper", 'sam', 'flowers', { m: ['c5-coffee'] }, ['Sam: Busy day! Can you deliver 3 bouquets for me? I\'ll make it up to you.'],
   [{ do: 'deliver', item: 'package', to: 'addr', n: 3, text: 'Deliver 3 bouquets ({n} left)' }], ['Sam: You\'re the best delivery person I\'ve ever kissed. Er. Had.'], { money: 70, xp: 180, rel: { sam: 10 } });
 S('s-sam-movie', 'Movie Night', 'sam', 'flowers', { m: ['c5-ask'] }, ['Sam: Movie night! Walk me to {place}? You pick the film. Not the scary one.'],
-  [{ do: 'escort', who: 'sam', to: 'cinema', text: 'Take Sam to {place} 🍿' }, { do: 'pay', money: 30, at: 'here', text: 'Buy two tickets ($30)' }], ['Sam: You picked the scary one. I knew you would.'], { xp: 220, rel: { sam: 15 }, happy: 10 });
+  [{ do: 'escort', who: 'sam', to: 'cinema', text: 'Take Sam to {place} 🍿' }, { do: 'count', key: 'samfilm', n: 1, text: 'See a movie with Sam (E at the door, then pick Sam) 🎬' }], ['Sam: You picked the scary one. I knew you would.'], { xp: 220, rel: { sam: 15 }, happy: 10 });
 S('s-sam-anniv', 'Anniversary', 'sam', 'flowers', { m: ['c8-wedding'] }, ['Sam (in a text): Happy anniversary!! Don\'t you dare forget. 💕'],
   [{ do: 'buy', item: 'necklace', text: 'Buy a necklace 📿' }, { do: 'escort', who: 'sam', to: 'restaurant', text: 'Anniversary dinner at {place}' }], ['Sam: You remembered! And the necklace! I love you.'], { xp: 600, rel: { sam: 20 }, happy: 15, items: { necklace: -1 } });
 S('s-kid-icecream', 'Ice Cream Promise', 'sam', 'home', { m: ['c8-school'] }, ['{kid}: You PROMISED ice cream if I was good at the dentist. I was SO good.'],
@@ -977,7 +977,7 @@ S('s-salon', 'Fresh Cut', 'max', 'home', { m: ['c5-meet'] }, ['Max: Cuz, that ha
 S('s-museum', 'Culture Vulture', 'okafor', 'library', { m: ['s-prof-quiz'] }, ['Okafor: Visit a museum. Properly. Buy a ticket and look at things.'],
   [{ do: 'buy', item: 'museum', text: 'Visit a museum 🏺' }], ['Okafor: And what did you learn? ...Good answer.'], { xp: 160, stats: { smarts: 0.5 } });
 S('s-cinema', 'Popcorn Break', 'jay', 'tech', { m: ['c4-jay'] }, ['Jay: New movie\'s out! Watch it and tell me if it\'s good. No spoilers.'],
-  [{ do: 'buy', item: 'movie', text: 'Watch a movie 🍿' }], ['Jay: It was good?! I KNEW IT.'], { xp: 140, happy: 5, rel: { jay: 8 } });
+  [{ do: 'buy', item: 'movie', text: 'See a movie at a cinema 🍿' }], ['Jay: It was good?! I KNEW IT.'], { xp: 140, happy: 5, rel: { jay: 8 } });
 S('s-pet', 'Purr-fect Companion', 'ollie', 'pet', { m: ['s-ollie-fetch'] }, ['Ollie: Have you considered a cat? They mostly ignore you, it\'s very relaxing.'],
   [{ do: 'buy', item: 'cat', text: 'Adopt a cat 🐈' }], ['Ollie: Look, it\'s ignoring you already. That means love.'], { xp: 300, happy: 10, rel: { ollie: 10 } });
 S('s-stickers', 'Set Collector', 'jay', 'tech', { m: ['s-jay-loot'] }, ['Jay: Complete one full sticker set. Duplicates can be swapped in the album.'],
