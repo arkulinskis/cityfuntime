@@ -59,7 +59,7 @@ Coordinates in records are **tile-local units 0..4096** (`EXT`), y down. cft-wor
 | Key | Content |
 |---|---|
 | `b` | buildings `{h, m, p, hs?, c, g?, r?}`: height m, min height m, outer ring, holes, wall colour, gable height (simple 4-corner houses), roof colour |
-| `r` | roads/paths `{t, w, p, k?, br?, be?}`: type (`motorway`...`residential`, `service`, `footway`, `pedestrian`, `steps`, `cycleway`...), width m, polyline, coins allowed, bridge, bridge end points |
+| `r` | roads/paths `{t, w, p, k?, br?, be?}`: type (`motorway`...`residential`, `service`, `footway`, `pedestrian`, `steps`, `cycleway`...), width m, polyline, coins allowed, bridge, bridge end points; `ly` layer, `tu` a car tunnel (also `br`); `t: 'rail'` = railway tracks. Roads with layer < 0 but no `brunnel` are open cuttings: normal roads |
 | `a` | areas `{k, p, hs?}` with `k` in `grass`, `wood`, `park`, `cemetery`, `pitch`, `playground`, `sand`, `plaza` |
 | `wa` | water areas `{k: 'water', p, hs?}` |
 | `nm` | street names `{n, c, p}` (`c` = 1 for car roads, 0 for paths) |

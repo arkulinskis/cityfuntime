@@ -81,7 +81,7 @@ Everything below is a property of the returned `W`. "Called by" lists modules (`
 | Name | Signature | What it does | Called by |
 |---|---|---|---|
 | `W.groundAt` (~L1292) | `(x, z) -> y` | Terrain height (0 until the home tile is known or when the world is flat). Same triangles as the ground mesh | aim, camp, chaos, cine, color, fun, game, hero, wild |
-| `W.surfaceAt` (~L1346) | `(x, z, y?) -> y` | `standAt`, or a bridge deck (+ road lift) when you are on it (y above deck − 1.6) | cine, fun, game |
+| `W.surfaceAt` (~L1346) | `(x, z, y?) -> y` | `standAt`, or a bridge deck (+ road lift) when you are on it, or a tunnel's floor when you are in it ([cft-levels](cft-levels.md)); without y: your own level within 45 m of you | cine, fun, game |
 | `W.standAt` (~L1487) | `(x, z) -> y` | Ground + drawn road lift (`roadLift`) or + `KERB_Y` on a pavement: where feet go | aim, stunt, tests |
 | `W.roadLift` / `W.paveAt` | `(x, z)` | Road surface lift in metres / 1 on a pavement band (high quality only) | tests |
 | `W.elevAt` (~L1276) | `(x, z) -> metres` | Real elevation above sea level, NaN while unknown | game |
@@ -224,7 +224,7 @@ All inside `create(opts)` unless noted. Ranges from `tools/where.py --toc`.
 | 964-977 | state | `W` object, tile/sub-tile collections, grids and buckets, `player`, `cam`, `input`, `ride` |
 | 978-1060 | tile sources | IndexedDB (`db`, `idb`, store `tiles` in database `cityfuntime`), `tileUrl` (TileJSON cached a day in localStorage), `fetchT` (10 s abort), `fetchTile` (upstream, else backup), `tileBuffer`, `fromBackup` |
 | 1061-1190 | boroughs + archive | `LOOKS`, `districtAt`, `assignLooks`, `subLooks`, `addBoroughs` (marks built sub-tiles stale), `requestBoroTile`, `pumpBoroughs`; archive queue to the server (`queueArchive`, `flushArchive`, batches of 8); `loadGround()` call |
-| 1191-1385 | terrain | `terr` state, `to15`, `terrainBuffer`, `decodeTerrain` (512 px -> 256 px averages), `terrainSource` (zoom fallback), `requestTerrain`, `onTerrain` (home tile sets `terr.h0` or turns the world flat), `elevAt`, `node`, `groundAt`, `groundFace`, `normalAt`, bridges (`deckFn`, `deckAt`), `surfaceAt`, `terrainReady`, `pumpTerrain` |
+| 1191-1385 | terrain | `terr` state, `to15`, `terrainBuffer`, `decodeTerrain` (512 px -> 256 px averages), `terrainSource` (zoom fallback), `requestTerrain`, `onTerrain` (home tile sets `terr.h0` or turns the world flat), `elevAt`, `node`, `groundAt`, `groundFace`, `normalAt`, bridges (`deckAt`), `surfaceAt`, `terrainReady`, `pumpTerrain` |
 | 1386-1458 | tile streaming | `requestTile`, `rectDist`, `pumpTiles` (the streaming heart), `W.isBusy`, `W.stats`, `W.registerAround`, `W.loadStatus` |
 | 1459-1529 | grids | `ckey`, `gridSet`, `gridGet`, `heightAt`, `roadAt`, `roadLift` (+ `lchunks`), `roadLiftCm`, `paveAt`, `standAt`, `rasterize` (scanline fill), `bkey`, `addToBuckets`, `inRings` |
 | 1530-1834 | sub-tile data | `registerSub` (buildings, roads, walk graph, grids, names, areas, water, house numbers, trees, props, decor, places, made-up shops), `realNear`, traffic-light nodes (`nodeAt`, `trySignal`, `groupEnds`, `sigState`), `indexProp`, `layProps`, `PAVE_MIX`, `AREA_DECOR`, `layDecor`, `carAt` |
@@ -271,7 +271,7 @@ pedestrians move along these as **agents** `{sg, dir: ±1, t (metres along), off
 **Grids** (chunked typed arrays, `CH` = 32 cells per chunk side, key `ckey`): `hchunks` (Float32, building top height,
 `CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.5 m), `cchunks` (surface of streets with cars, `LCELL`: it beats the pavement, a footpath does not), `pchunks` (pavement
 band mask, `LCELL`), `nodes` (terrain heights per `GS` grid node, 5 m high / 8 m low). **Buckets** (25 m cells, key
-`bkey`): `buckets` (solid buildings), `nameBuckets`, `segBuckets`, `bridgeBuckets`, `propBuckets` (smashables),
+`bkey`): `buckets` (solid buildings), `nameBuckets`, `segBuckets`, `propBuckets` (smashables),
 `carBuckets` (parked and loose cars). `snodes` (4 m cells) holds street-corner nodes; `sigList` the nodes with lights.
 
 **Smash state**: `smashed` Map `propKey(kind, x, z)` -> `true` (gone) / `'wreck'` / `'gone'` (borrowed); `propHp`
