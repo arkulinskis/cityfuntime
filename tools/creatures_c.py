@@ -568,7 +568,7 @@ def lampo():
         sq, sus = hold(t, 0.16, 0.36, 0.05), hold(t, 0.52, 0.8, 0.03); side = curve(t, (0.52, 0), (0.58, 1), (0.66, 1), (0.71, -1), (0.77, -1), (0.8, 0))
         arms = {f"arm{n}{j}": {"r": (0, 0, s * -7 * (sq + sus)), "l": (0, -0.012 * (sq + sus), 0)} for s, n in ((-1, "L"), (1, "R")) for j in (0, 1)}
         return add({"root": {"l": (0, 0, 0.05 * sin(t, 12, 0.25) + 0.03 * sin(t, 1)), "r": (3 * sin(t, 1), 3 * sin(t, 2, 0.2), 0)}, "head": {"r": (7 * sq - 4 * sus, 9 * sq + 3 * sin(t, 2) * (1 - sus), 34 * side * sus)}, "abd": {"r": (5 * sin(t, 4), 0, 0)}, "bulb": {"r": (0, -5 * sq, 0), "s": 1 + 0.02 * sin(t, 6) - 0.03 * sq}, "shade": {"r": (3 * sin(t, 12, 0.1), 0, 0), "l": (0, 0, 0.012 * sin(t, 12, 0.4))}},
-                   wings(t, 26, 12), soft(t, 6, 5), arms, f.look(blinks(t, 0.08, 0.46, 0.9) + 0.75 * sq, -4 * (1 - sus), 16 * side * sus, wide=14 * sus))
+                   wings(t, 26, 12), soft(t, 6, 5), arms, f.look(blinks(t, 0.08, 0.46, 0.9) + 0.3 * sq, -4 * (1 - sus), 16 * side * sus, wide=14 * sus))
     walk = lambda t: add({"root": {"l": (0, 0, 0.06 * sin(t, 2, 0.25)), "r": (16, 4 * sin(t), 0)}, "head": {"r": (-8, 4 * sin(t), 0)}, "abd": {"r": (12 + 6 * sin(t, 2), 0, 0)}, "shade": {"r": (-5 + 4 * sin(t, 2), 0, 0)}}, wings(t, 34, 2, 24), soft(t, 2, 10), f.look(0))
     run = lambda t: add({"root": {"l": (0, 0, 0.07 * sin(t, 2, 0.25)), "r": (42, 5 * sin(t), 0)}, "head": {"r": (-28, 0, 0)}, "abd": {"r": (14 + 6 * sin(t, 2), 0, 0)}, "shade": {"r": (-14 + 5 * sin(t, 2), 0, 0)}}, wings(t, 40, 2, 30), soft(t, 2, 16), f.look(0, wide=16))
     f.three(idle, walk, run)
