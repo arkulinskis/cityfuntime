@@ -534,9 +534,11 @@ C.attach = function (G) {
       }
       // ---- the lines
       const kinds = o.kind === 'outro' ? ['low', 'close', 'ots', 'close', 'two'] : o.kind === 'say' ? ['close', 'ots', 'close', 'low'] : ['close', 'ots', 'close', 'low', 'ots', 'two'];
-      let firstLine = true;
+      let firstLine = true, logged = 0;
+      const logLine = raw => { logged++; const q = C.speaker(raw, o.who, D, o.kind), c = castInfo(q.id); U.log.add({ kind: 'talk', e: c.e, k: c.key, who: c.n, text: U.touchWords(G.text(q.text, o.ctx)) }); };   // the phone's Messages
       for (let i = 0; i < lines.length && !sc.skipAll; i++) {
         const raw = lines[i], sp = C.speaker(raw, o.who, D, o.kind), ci = castInfo(sp.id);
+        logLine(raw);
         const fig = sp.id ? figOf(sp.id) : null;
         if (fig) addFig(fig);
         speaker = { id: sp.id, fig };
@@ -586,6 +588,7 @@ C.attach = function (G) {
         vq.stop();
         speaker = { id: sp.id, fig };
       }
+      while (logged < lines.length) logLine(lines[logged]);   // you skipped the rest: it can be read later
       envFn = () => 0;
       // ---- the outro's stamp
       if (o.kind === 'outro' && o.m && !sc.skipAll) {
@@ -687,6 +690,7 @@ C.attach = function (G) {
     p = n > 1 && lastPraise != null && lastPraise >= 0 ? (lastPraise + 1 + Math.floor(Math.random() * (n - 1))) % n : Math.floor(Math.random() * n);
     lastPraise = p;
     e.praise = C.SHOUT.praise[p]; e.at = Date.now();
+    U.log.add({ kind: 'street', e: '📣', who: 'A voice from above', text: e.praise });
     Cn.shoutLog.push({ id: e.id, raw: e.raw, praise: e.praise });
     if (Cn.shoutLog.length > 30) Cn.shoutLog.shift();
     shoutQ.push(e);

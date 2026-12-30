@@ -157,6 +157,8 @@ window.__cineOut = []; window.__cineDone = false;
     ok(await waitFor(() => W.cine && W.cine.pose === 'phone', 1500), 'you hold the phone to your ear');
     ok(/Sam/.test($('[data-ccname]').textContent), 'the call card shows who is calling');
     Cn.skip(); await pCall;
+    { const n0 = U.log.list().length, pL = Cn.play({ who: 'max', raw: ['Max: Line one for the log.', 'Max: Line two for the log.', 'Max: Line three for the log.'], kind: 'say', m: D.MISSIONS[0] }); await waitFor(() => U.log.list().length > n0, 6000); Cn.skip(); await pL;
+      const got = U.log.list().filter(l => l.kind === 'talk' && /for the log/.test(l.text)); ok(got.length === 3 && got.every(l => /Max/.test(l.who)), 'a scene you skip is in the phone\'s Messages to the last line (' + got.length + ' of 3)'); }
 
     // ---------- the narrator for a step line without a name
     const pNar = Cn.play({ who: 'max', raw: D.MISSIONS.find(x => x.id === 'c1-coffee').steps[0].say, kind: 'say', m: D.MISSIONS.find(x => x.id === 'c1-coffee') });

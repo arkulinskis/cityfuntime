@@ -5938,6 +5938,7 @@ float cftWhole() {
     else sp.position.set(0, 2.45, 0);
     obj.add(sp);
     const bub = { obj, sp, t: secs || 3, hush: !answer && !!W.sayGate }; bubbles.push(bub);
+    if (W.onBubble) W.onBubble(obj, String(text));   // the message log (cft-ui.js)
     if (W.onSay) W.onSay(obj, String(text), bub, !!answer, raw);
   };
 

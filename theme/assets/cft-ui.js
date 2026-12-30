@@ -160,6 +160,35 @@ function touchWords(text) {
 }
 // END touchWords (the marker is for tools that try it on every written line)
 
+// ================================================================== the message log (phone, Messages)
+// Everything the game told you, so nothing is lost when you looked away or skipped a scene (the user, 2026-12-29: "see the log of all
+// the messages in case i missed one"). kind: 'talk' somebody talking to you (scenes, calls, answers), 'note' toasts, tips and news,
+// 'street' passers-by near you, small gains and jokes: these have their own page and their own room, they never push a talk out.
+// Kept on this device (localStorage), not in the online save: it belongs to one life (save.created).
+function messageLog(G) {
+  const KEY = 'cityfuntime.msgs', MAX = { talk: 160, note: 120, street: 80 };
+  let L = null, t = 0;
+  const box = () => {
+    const id = G.save.created || 0; if (L && L.id === id) return L;
+    if (!L) try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.id === id && Array.isArray(o.list)) L = o; } catch (e) { /* blocked or broken: a new log */ }
+    if (!L || L.id !== id) L = { id, n: 0, seen: 0, list: [] };
+    return L;
+  };
+  const flush = () => { clearTimeout(t); t = 0; if (L) try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { /* full or blocked: until the page closes */ } };
+  // m = {kind, e emoji, k whose face, who name, text}
+  function add(m) {
+    if (!G.save || !m.text || !String(m.text).trim()) return;
+    const b = box(), text = String(m.text).trim().slice(0, 600), l = b.list;
+    const o = { i: ++b.n, kind: m.kind, e: m.e || '', k: m.k || '', who: m.who || '', text, d: G.save.day, h: G.save.clock };
+    if (m.kind !== 'talk') for (let i = l.length - 1, near = 0; i >= 0 && near < 6; i--) if (l[i].kind === m.kind) { near++; if (l[i].text === text && l[i].who === o.who) { o.x = (l[i].x || 1) + 1; l.splice(i, 1); break; } }   // the same again: once, with a count
+    l.push(o);
+    if (l.filter(q => q.kind === m.kind).length > MAX[m.kind]) l.splice(l.findIndex(q => q.kind === m.kind), 1);
+    if (!t) t = setTimeout(flush, 4000);
+  }
+  addEventListener('pagehide', flush);
+  return { add, list: () => box().list, seen: () => box().seen, look: () => { const b = box(); b.seen = b.n; flush(); }, flush, destroy: () => { flush(); removeEventListener('pagehide', flush); } };
+}
+
 // ================================================================== the director: every short-lived word on screen goes through here
 // (2026-12-25, toxic round 1: "RESISTS, CAN'T TOUCH THIS, SLAP and COMBO x3 print on top of each other"). The numbers: D.TUNE.words.
 // Callers keep using U.banner, U.toast, U.tip, U.feed, W.pop and G.hero.word / .ticker; this decides what shows, where and when:
@@ -242,6 +271,7 @@ function director(G, U, shell) {
   S.wipe = () => { queue.length = tips.length = 0; for (const c of [cur.word, cur.banner]) if (c) take(c); hideNote(); for (const q of ['[data-feed]', '[data-ticker]']) { const b = $(q); if (b) b.textContent = ''; } };
 
   S.banner = function (title, sub, kind, color) {
+    U.log.add({ kind: 'note', e: '📣', who: title, text: sub || title });
     const k = kind || '', box = $('[data-banners]'); if (!box) return;
     const card = k === 'level' && /^Level \d+!$/.test(title), lines = card && sub ? String(sub).split(' · ').slice(0, 3) : sub ? [sub] : [];
     const keep = /^(ach|level|loot|friend|done)/.test(k) ? 1e9 : k === 'fail' ? 6 : T.newsKeep;
@@ -259,6 +289,7 @@ function director(G, U, shell) {
   let tilt = 0;
   S.word = function (text, tone, sub, big) {
     const box = $('[data-hype]'); if (!box) return;
+    if (big) U.log.add({ kind: 'note', e: '📣', who: sub ? text : '', text: sub || text });
     const count = /^\d+!$/.test(text), pri = count || /^(\d+ SECONDS LEFT|TIME)!$/.test(text) ? DANGER : big || /^\d+ LEFT!$/.test(text) ? NEWS : JOKE;
     headline({ type: 'word', pri, keep: big ? T.wordKeep : 1.5, ms: count ? 980 : big ? 2300 : 1700, build() {
       const el = document.createElement('div');
@@ -290,6 +321,7 @@ function director(G, U, shell) {
     const el = $('[data-toast]'), c = cur.banner; if (!el) return;
     if (c && (c.card || news(c))) { take(c); if (now() - c.shown < c.ms / 1700) queue.unshift(c); }   // not read yet: back after this answer
     if (note) { clearTimeout(note.timer); if (!n.tip) unread(note); }
+    U.log.add({ kind: 'note', e: n.tip ? '💡' : '🔔', text: n.text });
     note = n; n.at = now(); el.textContent = U.touchWords(n.text); el.classList.toggle('tip', !!n.tip); el.classList.add('show');
     n.timer = setTimeout(hideNote, n.ms);
   }
@@ -309,6 +341,7 @@ function director(G, U, shell) {
   // ---- the feed (top right): the same line twice counts up
   S.feed = function (e, text) {
     const box = $('[data-feed]'); if (!box) return;
+    U.log.add({ kind: 'street', e, text });
     const top = box.firstElementChild, key = e + '|' + text;
     if (top && top.dataset.k === key && !top.classList.contains('out')) { const n = top.dataset.n = (+top.dataset.n || 1) + 1; let b = top.querySelector('b'); if (!b) top.appendChild(b = document.createElement('b')); b.textContent = '×' + n; return; }
     const it = document.createElement('div');
@@ -322,6 +355,7 @@ function director(G, U, shell) {
   // ---- the ticker (top middle): one compliment at a time, a joke by nature
   S.ticker = function (text, who, e) {
     const box = $('[data-ticker]'); if (!box || box.children.length || read() > 1 || levelling() || hush()) return;
+    U.log.add({ kind: 'street', e, who, text });
     const el = document.createElement('div');
     el.className = 'cft-tk';
     el.innerHTML = '<i></i><p><b></b> <span></span></p>';
@@ -392,7 +426,8 @@ function director(G, U, shell) {
   let freeT = 0, tickT = now(), askT = -99;   // askT: when the label was last on screen
   function tick() {
     const W = G.W; if (!W || !shell.isConnected) return;
-    if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj); }
+    if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj);
+      const at = new W.THREE.Vector3(); W.onBubble = (obj, text) => { if (obj === W.avatar || obj.getWorldPosition(at).distanceTo(W.player.pos) < T.near) U.log.add({ kind: 'street', e: '💬', who: obj === W.avatar ? 'You' : '', text }); }; }   // what was said close enough to read
     const t = now(), gone = t - tickT; tickT = t;
     if (S.still()) { for (const q of queue) if (q.keep > 2) q.at += gone; }   // a talk doesn't use up their time (a stale countdown just goes)
     else if (queue.length) next();
@@ -676,6 +711,7 @@ function create(G, root) {
 
   // ------------------------------------------------------------------ small notices
   // All of them go through the director (top of this file): it decides what shows, where and when.
+  U.log = messageLog(G);
   const words = U.words = director(G, U, shell);
   U.toast = text => words.toast(text);             // an answer or a warning: at once
   U.tip = (text, undo) => { if (G.dreaming && G.dreaming()) { if (undo) undo(); return; } words.tip(text, undo); };   // something to learn: not in the nightmare, and when it is quiet; undo() if it never got shown
@@ -796,7 +832,7 @@ function create(G, root) {
         sp = sp || speakerOf(line, o.who);
         if (o.name) { sp.name = o.name; sp.e = o.e || sp.e; sp.id = o.name; }
         face.innerHTML = G.face(sp.id, sp.e || '💬'); nm.textContent = sp.name || '';
-        full = U.touchWords(G.text(sp.text)); tx.textContent = '';
+        full = U.touchWords(G.text(sp.text)); tx.textContent = ''; U.log.add({ kind: 'talk', e: sp.e, k: sp.id, who: sp.name, text: full });
         if (G.W && G.W.mood && window.CFTFaces) { const md = window.CFTFaces.moodOf(sp.text, sp.id, null), f = sp.id && sp.id !== 'me' && G.actorOf ? G.actorOf(sp.id, 8) : null; if (f) G.W.mood(f, md, 6); G.W.mood(null, sp.id === 'me' ? md : window.CFTFaces.back(md), 5); }
         let k = 0;
         clearInterval(typing);
@@ -830,6 +866,7 @@ function create(G, root) {
           lines.length = 0; i = 0; o.askAgain = true;
           return;
         }
+        U.log.add({ kind: 'talk', e: '🙂', k: 'me', who: G.save.name, text: a.t });
         show('', { id: o.who, e: (speakerOf('', o.who).e), name: (speakerOf('', o.who).name), text: a.reply });
         lines.length = 0; i = 0;
         o.result = !!a.good;
@@ -1698,12 +1735,12 @@ function create(G, root) {
   // ------------------------------------------------------------------ the phone
   const APPS = [
     ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
-    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['settings', '⚙️', 'Settings'],
+    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['msgs', '💬', 'Messages'], ['settings', '⚙️', 'Settings'],
   ];
   // The phone starts with the apps that matter on day one (2026-12-25, toxic round 2: "24 apps, all open from second one").
   // The others turn up when they first matter, one at a time, each with one short tip. save.apps = {id: 1 new, 2 opened};
   // a save from before gets everything it has a use for, without a word. "Show all apps" at the end of the home screen.
-  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'hero', 'bag', 'settings']);
+  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'hero', 'bag', 'msgs', 'settings']);
   const any = o => !!o && Object.keys(o).length > 0;
   const APP_WHEN = {
     foes: [(s, c) => c('bonks') > 0, 'Every figment you have met, and what it can\'t stand'],
@@ -2250,6 +2287,20 @@ function create(G, root) {
     const s = save();
     return '<div class="cft-sec">' + (s.log.length ? s.log.map(l => '<div class="cft-li"><span>' + esc(l.e) + '</span><div><b>' + esc(l.t) + '</b><small>Day ' + l.d + ' · ' + String(l.h).padStart(2, '0') + ':00</small></div></div>').join('') : '<p class="muted">Your story starts now.</p>') + '</div>';
   };
+  // the message log, newest first; what came since you last looked is marked
+  let msgTab = 'main', msgNew = 0;
+  const MSG_TABS = [['main', 'All'], ['talk', 'Talks'], ['note', 'Notices'], ['street', 'Street and small things']];
+  VIEWS.msgs = function () {
+    const all = U.log.list(), fits = (l, k) => k === 'main' ? l.kind !== 'street' : l.kind === k, list = all.filter(l => fits(l, msgTab)).reverse();
+    if (U.log.seen() < (all.length ? all[all.length - 1].i : 0)) { msgNew = U.log.seen(); U.log.look(); }
+    let day = null;
+    return '<div class="cft-chips cft-msgtabs">' + MSG_TABS.map(q => '<button type="button" class="cft-chipb ' + (msgTab === q[0] ? 'on' : '') + '" aria-pressed="' + (msgTab === q[0]) + '" data-act="msgtab" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>' +
+      '<div class="cft-sec cft-msgs">' + (list.length ? list.map(l => {
+        const head = l.d !== day ? '<h4>Day ' + (+l.d || 1) + '</h4>' : ''; day = l.d;
+        return head + '<div class="cft-li' + (l.i > msgNew ? ' fresh' : '') + '"><span>' + (l.k ? G.face(l.k, l.e || '💬') : esc(l.e || '💬')) + '</span><div>' + (l.who && l.who !== l.text ? '<b>' + esc(U.touchWords(l.who)) + '</b>' : '') +
+          '<p>' + esc(U.touchWords(l.text)) + (l.x > 1 ? ' <em>×' + (+l.x) + '</em>' : '') + '</p><small>' + fmtClock(+l.h || 0) + (l.i > msgNew ? ' · new' : '') + '</small></div></div>';
+      }).join('') : '<p class="muted">' + (msgTab === 'street' ? 'Nobody has said anything near you yet.' : 'Nothing yet. Whatever people and the game tell you is kept here.') + '</p>') + '</div>';
+  };
   // what the scroll wheel shows (the user, 2026-12-26: "in settings you can select which distance weapons you want to equip, that way we
   // can control distance weapon overwhelm. same goes for powers"): one tap = carried or left at home (cft-aim A.carry)
   function loadout() {
@@ -2348,6 +2399,7 @@ function create(G, root) {
       case 'quality': G.setGfx({ preset: id, sw: {} }); U.refreshPhone(); break;
       case 'gfxmore': if (phoneOv) phoneOv.close(); U.gfxPanel(); break;
       case 'wet': s.settings.wet = id; G.dirty(); U.refreshPhone(); break;
+      case 'msgtab': msgTab = id; render('msgs'); break;
       case 'uisize': s.settings.uiSize = id; U.fit(); sizeMinimap(); G.dirty(); U.refreshPhone(); break;
       case 'carry': G.aim.carry(id, b.getAttribute('aria-pressed') !== 'true'); U.refreshPhone(); break;
       case 'carryall': { const [sec, on] = id.split(':'); for (const x of G.aim.everything(sec)) G.aim.carry(x.id, on === '1'); U.refreshPhone(); break; }
@@ -2465,7 +2517,7 @@ function create(G, root) {
   U.init = function () { sizeMinimap(); setTimeout(() => U.onReady && U.onReady(), 0); };
   U.applySettings = function () { const s = save(); U.fit(); if (s && s.settings.mapSize) $('[data-mmwrap]').dataset.size = s.settings.mapSize; requestAnimationFrame(sizeMinimap); };
   U.destroy = function () {
-    words.destroy();
+    words.destroy(); U.log.destroy();
     if (keysCard) keysCard.close();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp); window.removeEventListener('keydown', talkDown, true); window.removeEventListener('keyup', talkUp, true);

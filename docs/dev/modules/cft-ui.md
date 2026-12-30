@@ -129,6 +129,7 @@ Order in `APPS` = order on the home screen. Each view returns an HTML string; cl
 | `camp` | 🌀 Campaign | `VIEWS.camp` (1111) | `G.camp.summary()` |
 | `album` | 🎴 Album | `VIEWS.album` (1167) | `s.stickers`, `G.STICKERS`, `D.STICKER_SETS`, `G.setDone` |
 | `diary` | 📔 Diary | `VIEWS.diary` (1175) | `s.log` |
+| `msgs` | 💬 Messages | `VIEWS.msgs` | `U.log` (`messageLog`, top of the file): talks, notices, street; localStorage `cityfuntime.msgs`, one life (`save.created`) |
 | `settings` | ⚙️ Settings | `VIEWS.settings` (1179) | `s.settings`: `sound`, `music`, `voice`, `cine`, `reach`, `colour` (checkboxes `data-set`), `hype`, `quality`, `mapSize` (chips), rename, look, pref, reset |
 
 Views for optional sub-systems (`street`, `dex`, `chaos`, `colour`, `stunt`, `camp`, `hero`) return a "still loading" `.cft-empty` card when their `G.*` module is missing.
