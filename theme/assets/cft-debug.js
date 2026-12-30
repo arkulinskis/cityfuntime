@@ -82,6 +82,7 @@ function attach(G) {
       ['🥫 All cans, rank 5', () => { story(); D.SUPER.LIST.forEach(d => { G.super.unlock(d.id); s().super.own[d.id] = D.SUPER.MAX; }); U.toast('🐞 Every can at rank 5 (the points are not checked)'); }],
       ['⏱️ Cans are full', () => { if (G.super) { G.super.test.cool(); U.toast('🐞 Press Z'); } }],
     ] : []],
+    ['Big scenes', G.show ? Object.keys(G.show.scenes).map(k => [k.split(':')[0], () => { const [id, kind] = k.split(':'), m = D.MISSIONS.find(q => q.id === id); story(); G.ui.closeAll(); G.cine.play({ who: m.giver, raw: m[kind], ctx: { place: '' }, vplace: '', kind, m }); if (!G.show.now) U.toast('🐞 No room for it here: go to a park'); }]) : []],
     ['Surprises', D.SURPRISE ? (G.surprise ? G.surprise.ids : []).map(id => [id, () => { story(); G.surprise.stop(); if (!G.surprise.start(id)) U.toast('🐞 No room for it here'); }]) : []],
     ['New villains', ['k', 'g', 'b', 'o'].map(ch => [{ k: '🦺 Careful', g: '🌱 Greener', b: '🔔 Buzz', o: '🥤 Odd Machine' }[ch] + ': next mission', () => {   // finishes the ones before it and starts the next one
       story(); const l = D.MISSIONS.filter(m => m.ch === { k: 16, g: 17, b: 18, o: 19 }[ch] && m.id !== 'party'), cur = l.find(m => s().m[m.id] && s().m[m.id].s === 'active');

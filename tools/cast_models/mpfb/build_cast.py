@@ -579,6 +579,12 @@ def build(cid, out):
         o.parent = None
         o.data.transform(M @ o.matrix_world)
         o.matrix_world = Matrix.Identity(4)
+    for o in objs:   # puff: {garment: metres} pushes a garment out where the layer under it pokes through (crowd_looks.py)
+        push = s.get("puff", {}).get(o.name.split(".", 1)[-1])
+        if push:
+            nv = [v.normal.copy() for v in o.data.vertices]
+            for v, q in zip(o.data.vertices, nv):
+                v.co += q * push
     bpy.data.objects.remove(mrig)
     T = {n: M @ v for n, v in P.items()}
     J = {

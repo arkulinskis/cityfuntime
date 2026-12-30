@@ -57,6 +57,8 @@
     python -I tools/live/game_test.py --holes [OUTDIR]    only holetest.js (elevation clean-up, every sub-tile built at six spots, no cliffs: W.groundCheck)
     python -I tools/live/game_test.py --addr [OUTDIR]     the start screen's address check: card + map, tap to move the pin, move in at the pin
     python -I tools/live/game_test.py --aerial [OUTDIR]   no tests: the city from 150-190 m up over six spots (holes in the ground show)
+    python -I tools/live/game_test.py --streetshots [--only=outfits,back,bodies,poses,scenes:0-9,moments] [OUTDIR]   no tests: the street-life files
+    python -I tools/live/game_test.py --showshots [--only=c8-wedding] [OUTDIR]   no tests: two pictures of every beat of the big scenes
     python -I tools/live/game_test.py --crowdposes [OUTDIR]   no tests: every pose of the passers-by (cft-crowd.js), eight a picture
     python -I tools/live/game_test.py --livingshots [OUTDIR]   no tests: ivy, cloud shadows, leaves, butterflies, fireflies, starlings, northern lights, rainbow
     python -I tools/live/game_test.py --ground [OUTDIR]   no tests: the ground photo textures (pavement, road, lawn, plaza, woods/sand, overview, dusk)
@@ -314,7 +316,7 @@ def pose_line(k):
             "const names = Object.keys(W.crowd.poses).slice(%d, %d), ids = Object.keys(W.crowdModels()), fx = -Math.sin(W.player.face), fz = -Math.cos(W.player.face), rx = -fz, rz = fx;"
             "window.__line = names.map((n, i) => { const g = W.person({ model: i %% 4 === 3 ? undefined : ids[(i * 5 + %d) %% ids.length], h: 1 }), c = i - (names.length - 1) / 2, x = p.x + fx * 6 + rx * c * 1.25, z = p.z + fz * 6 + rz * c * 1.25; g.position.set(x, W.standAt(x, z), z); g.rotation.y = W.player.face + Math.PI + (i %% 2 ? 0.7 : 0); W.scene.add(g); return { g, n }; });"
             "window.__lineT = setInterval(() => window.__line.forEach(o => W.animate(o.g, 0, 0.03, o.n)), 30); W.player.pos.x -= 0; W.cam.pitch = 0.1; W.cam.dist = W.cam.cur = 2.5; console.log('[label] ' + names.join(' '));" % (k * 8, k * 8 + 8, k))
-CROWDPOSES = [{"waitFor": "window.__cft.W.groundTextures === true", "timeout": 60000}] + [x for k in range(6) for x in scene("p%d" % k, pose_line(k), 5, 3500)]
+CROWDPOSES = [{"waitFor": "window.__cft.W.groundTextures === true", "timeout": 60000}] + [x for k in range(10) for x in scene("p%d" % k, pose_line(k), 5, 3500)]
 
 # The cast as real people (2026-11-24): Actor Troop's characters in a line-up (every pose), close-ups, you as one of
 # them, and a mission giver played by one. Models come from R2 (internet), so each shot waits for them.
@@ -788,6 +790,34 @@ elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
     if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
         steps += [{"cpu": float(__import__("os").environ["CFT_CPU"])}, {"eval": evalfile}]
+elif "--streetshots" in flags:   # the street-life files: every outfit, pose, scene, moment and body (docs/dev/street-life.md); --only=scenes:5-12 = a part
+    _only = ([a[len("--only="):] for a in flags if a.startswith("--only=")] or ["outfits,back,bodies,poses,scenes,moments"])[0].split(",")
+    steps = START + [{"wait": 4000}, {"eval": "(() => { %s return 1; })()" % ("const s = window.__cft.save, G = window.__cft, W = G.W; " + _calm)}, {"eval": (HERE / "streetshots.js").read_text(encoding="utf-8")}]
+    for _w in _only:
+        _w, _, _r = _w.partition(":")
+        _a, _, _b = (_r or "0-%d" % {"outfits": 4, "back": 4, "bodies": 4, "poses": 9, "scenes": 32, "moments": 23}[_w]).partition("-")
+        for _n in range(int(_a), int(_b or _a) + 1):
+            steps += [{"eval": "window.__street('%s', %d)" % (_w, _n)}, {"wait": 2600 if _w != "moments" else 2200}, {"shot": "%s-%02d" % (_w, _n)}]
+            if _w == "moments":
+                steps += [{"wait": 4500}, {"shot": "%s-%02d-b" % (_w, _n)}]
+elif "--showshots" in flags:   # the big scenes (cft-show-scenes.js): two pictures of every beat; --only=c8-wedding,c8-baby; CFT_PREF=bf = Sam is a man
+    import os as _os
+    _src = (HERE.parents[1] / "theme" / "assets" / "cft-show-scenes.js").read_text(encoding="utf-8")
+    _ids = [x for x in __import__("re").findall(r"\n    '([\w-]+:\w+)': \{", _src)]
+    _only = [q for a in flags if a.startswith("--only=") for q in a[len("--only="):].split(",")]
+    steps = START + [{"wait": 4000}, {"eval": "(() => { const s = window.__cft.save, G = window.__cft, W = G.W; %s s.settings.voice = false; s.pref = '%s'; s.partner = 'sam'; return 1; })()" % (_calm.split("if (!window.__hud)")[0], _os.environ.get("CFT_PREF", "gf"))},
+        {"eval": """(() => { const G = window.__cft, W = G.W, wait = ms => new Promise(r => setTimeout(r, ms));
+          window.__show = async id => { G.ui.closeAll(); window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, noWhimsy: true, cine: true, cineHold: true, norender: false }); const [mid, kind] = id.split(':'), m = G.D.MISSIONS.find(q => q.id === mid);
+            G.save.clock = 13; const a = W.findArea(['park', 'grass'], 3000); if (a) W.teleport(a.x, a.z, 0); await wait(900); window.__sh = { id, end: 0 }; G.cine.play({ who: m.giver, raw: m[kind], ctx: { place: '' }, vplace: '', kind, m }).then(() => { window.__sh.end = 1; });
+            for (let i = 0; i < 80; i++) { await wait(80); if (G.show.now && G.show.now.beat) break; if (window.__sh.end) break; } return G.show.now ? id + ' runs' : 'NO SHOW ' + G.show.why; };
+          window.__beat = async (n, k) => { const s = G.show.now; if (!s) return 'over'; for (let i = 0; i < 40 && s.at < n + 1; i++) { document.querySelector('[data-cine-root]').click(); await wait(90); } const t = s.beat && s.beat.secs ? s.beat.secs * k : 3 * k; for (let i = 0; i < 160 && s.bt < t; i++) await wait(40); return [s.id, n, +s.bt.toFixed(1), s.at]; }; return 1; })()"""}]
+    for _i in _ids:
+        if _only and _i.split(":")[0] not in _only: continue
+        _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("'%s': {" % _i)[1].split("\n    // =====")[0]))
+        steps += [{"eval": "window.__show('%s')" % _i}]
+        for _k in range(_n):
+            steps += [{"eval": "window.__beat(%d, 0.3)" % _k}, {"shot": "%s-%02da" % (_i.split(":")[0], _k)}, {"eval": "window.__beat(%d, 0.85)" % _k}, {"shot": "%s-%02db" % (_i.split(":")[0], _k)}]
+        steps += [{"eval": "(async () => { window.__cft.cine.skip(); await new Promise(r => setTimeout(r, 1200)); return [window.__sh, !!window.__cft.show.now, window.__cft.W.avatar.visible]; })()"}]
 elif "--talkshots" in flags:   # only the two talks of --lifeshots
     steps = START + _talks("d")
 elif "--lifeshots" in flags:
@@ -987,9 +1017,9 @@ for line in r.stdout.splitlines():
     if line.startswith("[eval] ["):
         for item in json.loads(line[len("[eval] "):]):
             print(item)
-            if item.startswith("PASS"):
+            if str(item).startswith("PASS"):
                 passes += 1
-            elif not item.startswith("INFO"):
+            elif not str(item).startswith("INFO"):
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)

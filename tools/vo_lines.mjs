@@ -59,6 +59,13 @@ function add(id, raw, place, kind) {
 }
 const had = new Set();   // --tales: what the announcer says already without them
 if (TALES) { const tl = D.MISSIONS.filter(m => m.tale), ch = D.CHAPTERS.filter(c => c.id === D.TALE.CH), M = D.MISSIONS, H = D.CHAPTERS; D.MISSIONS = M.filter(m => !m.tale); D.CHAPTERS = H.filter(c => c.id !== D.TALE.CH); for (const l of C.SHOUT.lines(D)) had.add(l); D.MISSIONS = tl; D.CHAPTERS = ch; }
+// the big scenes have words of their own (cft-show-scenes.js)
+if (!TALES) {
+  vm.runInContext(readFileSync(path.join(assets, 'cft-show-scenes.js'), 'utf8'), ctx, { filename: 'cft-show-scenes.js' });
+  const any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => any });
+  const shows = ctx.CFTShows(new Proxy({ D, TAU: Math.PI * 2 }, { get: (t, k) => (k in t ? t[k] : any) })).scenes;
+  for (const id in shows) { const m = D.MISSIONS.find(q => q.id === id.split(':')[0]); if (!m) throw new Error('cft-show-scenes.js: no mission ' + id); for (const l of shows[id].lines) add(m.giver, l, ''); }
+}
 for (const m of D.MISSIONS) {
   const pl = C.introPlace(m, D);
   for (const l of m.intro || []) add(m.giver, l, pl);

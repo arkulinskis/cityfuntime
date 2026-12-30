@@ -62,6 +62,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Address search on the start screen | `cft-addr.js` | `CFTAddr` | --addr |
 | Bridges and tunnels: heights, walls, what is under and over | `cft-levels.js` | `L.solve` `L.floor`; drawn by cft-world `levelMeshes` | levels_test.js, bridge_shots.py |
 | Pavements, kerbs, junctions | `cft-streets.js` | pure geometry | --holes |
+| Street phrases, activities, whimsical moments, outfits (lists: how to add in docs/dev/street-life.md) | `cft-street-lines.js` `cft-street-acts.js` `cft-street-moments.js` `cft-street-outfits.js` | the header of each file | --streetshots (pictures), --rogues |
+| Big scenes: wedding, baby, coronation, gig (docs/dev/big-scenes.md) | `cft-show-scenes.js` (list), `cft-show.js` (engine) | `CFTShow` (`G.show`) | --cine, --showshots (pictures) |
 | What passers-by do: habits, errands, meetings, street scenes | `cft-crowd.js` | `CFTCrowd` (`W.crowd`) | --crowdposes, --ground (pictures) |
 | How movement feels: steps, landings, stops, idling, head turns, each walker's gait | `cft-motion.js` | `CFTMotion` (`W.motion`) | --moves, --gfxset |
 | Map tiles | `cft-tiles.js` | vector tiles, heights | --holes |
@@ -131,6 +133,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Loops, corkscrews, springs, close calls, dashboard | "loop looks odd", "too many drift points", "speedometer in the way" | cft-world `tryLoop` `loopTick`; cft-stunt `loopGeo` `plan` `build` `feat` `closeTick` `sparkTick` `hud`; app.css `.cft-drive` | `D.STUNT.KINDS/PTS`, `D.TUNE.stunt` closeR closeV | --stunt --stuntshots |
 | Car models, wheels, headlamps | "car looks odd", "wheels do not turn", "beam too bright" | cft-world `loadCars` `dressCar` `carsNear` `W.rollCar`; tools/car_models.py; cft-air `beam` | `CAR_NEAR` | --gfx |
 | Dust, fog, steam, tyre smoke | "too foggy", "cannot see the dust" | cft-air `tick` `haze` `puff`, cft-world `updateAir` `wheelDust` | strengths in `tick` | --gfx |
+| Message log on the phone | "I missed a message", "what did they say" | cft-ui `messageLog` (U.log.add) `VIEWS.msgs`; fed by the director, `U.dialog`, cft-cine `logLine`, cft-world `W.say` -> `W.onBubble` |
+| People far away (light version, from 16 m) | "they turn brown", "clothes gone in the distance" | cft-figures `loSkin` (every attribute of the full skin has to be in it), `PERF.modelLoR` in cft-world |
 | Hair: your plain cuts, the wild ones | "hair through the hat", "too silly", "I picked Short", "hair doesn't belong to the head", "her old hair shows" | cft-hair `STYLES` `PLAIN` `pick` `goesWith`, cft-figures `wearHair` `bareHead` `bareCast` `headFit`, the scalp in the picture: tools/cast_models/mpfb/bare_scalp.py, cft-ui `hairRows` `bust` (start screen drawing) | `look.style` `look.wild` | --people |
 | Rides, driving, handbrake drift, getting out | "car turns badly", "bike too fast", "drift too slidey", "E doesn't get me out" | cft-world `updatePlayer` (drive branch: `player.drift`, grip block with `player.moveYaw` / `sliding`), cft-game `setRide` `G.toggleRide`, `findInteraction` ("🚪 Get out") | `D.VEHICLES`, `D.TUNE.drive`, `D.TUNE.stunt` regrip | --hero |
 | Borrowed cars | "can't borrow", "park spot wrong" | cft-hero `H.borrow` `H.park`, cft-world `W.borrowable` `W.borrowCar` `W.parkCar`, cft-game `findInteraction` | | --hero |

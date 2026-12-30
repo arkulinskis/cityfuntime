@@ -898,6 +898,7 @@ button.cft-slot { font: inherit; color: #1f1a3d; cursor: pointer; } .cft-slot.em
 .cft-li > span:first-child { font-size: 1.6rem; width: 36px; text-align: center; flex: none; font-family: "cft-emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 .cft-li > div { flex: 1; min-width: 0; display: grid; gap: 3px; } .cft-li b { font-weight: 800; font-size: .92rem; } .cft-li small { color: #5f5980; font-size: .78rem; line-height: 1.3; }
 .cft-li .cft-bar { width: 100%; height: 8px; }
+.cft-msgtabs { margin-bottom: 14px; } .cft-msgs .cft-li { align-items: flex-start; } .cft-msgs .cft-li p { margin: 0; font-size: .92rem; line-height: 1.4; overflow-wrap: anywhere; } .cft-msgs .cft-li em { font-style: normal; font-weight: 800; } .cft-msgs .cft-li.fresh { background: #ece7ff; }
 .cft-q { background: #fff; border: 2.5px solid #1f1a3d; border-radius: 16px; padding: 12px; margin-bottom: 10px; box-shadow: 2px 2px 0 #1f1a3d; }
 .cft-q.tracked { background: #ece7ff; box-shadow: 3px 3px 0 #6b4eff; }
 .cft-q-h { display: flex; gap: 8px; align-items: center; } .cft-q-h span { font-size: 1.4rem; font-family: "cft-emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif; } .cft-q-h b { font: 700 1rem var(--font-display); }

@@ -119,6 +119,13 @@ window.__cftOut = []; window.__cftDone = false;
     await drain();
     ok(st('c2-meatball') === 'done', 'caught Meatball');
 
+    // the bike thief gets away on the bike, not on foot (2026-12-29)
+    G.accept('s-cop-bike'); goLL(s.m['s-cop-bike'].tg); G.triggerStep('s-cop-bike');
+    { const c = G.rt.chase, w = c && c.wheels && c.wheels.userData.ride.wheels; ok(c && c.fig !== c.obj && w && w.length > 1, 'the bike thief sits on a bike');
+      if (c) { const r0 = w[0].rotation.x, k0 = c.fig.userData.phase; sim(20); ok(c.fig.userData.poseKey === 'pedal' && c.fig.userData.phase !== k0 && w[0].rotation.x !== r0, 'pedals, and the wheels turn'); }
+      for (let i = 0; i < 200 && G.rt.chase; i++) { const o = G.rt.chase.obj.position; W.teleport(o.x + 1.2, o.z); sim(1); }
+      await drain(); ok(st('s-cop-bike') === 'done', 'caught the bike thief'); }
+
     G.accept('c2-walkies');
     goLL(s.m['c2-walkies'].tg);
     await talk('ollie');
@@ -186,6 +193,16 @@ window.__cftOut = []; window.__cftDone = false;
     for (const app of ['quests', 'map', 'me', 'bag', 'people', 'homes', 'business', 'turf', 'album', 'diary', 'settings']) { U.phone(app); await sleep(120); }
     U.closeAll();
     ok(true, 'every phone app opened');
+    {
+      const now = () => U.log.list().slice(-1)[0], pg = k => { U.phone('msgs'); document.querySelector('[data-act="msgtab"][data-id="' + k + '"]').click(); return document.querySelector('.cft-msgs').textContent; };
+      ok(U.log.list().some(l => l.kind === 'talk' && l.who), 'the message log kept what people said (' + U.log.list().filter(l => l.kind === 'talk').length + ' lines)');
+      U.toast('Log test <b>one</b>'); U.toast('Log test <b>one</b>'); ok(now().x === 2 && now().text === 'Log test <b>one</b>', 'the same notice twice is one line, counted');
+      U.feed('🪙', 'Log test two');
+      ok(/Log test <b>one<\/b>/.test(pg('main')) && !/Log test two/.test(pg('main')) && /Log test two/.test(pg('street')) && !/Log test/.test(pg('talk')), 'Messages on the phone: notices and talks together, small things on their own page, nothing run as HTML'); U.closeAll();
+      for (let i = 0; i < 300; i++) U.log.add({ kind: 'street', e: '🪙', text: 'filler ' + i });
+      ok(U.log.list().filter(l => l.kind === 'street').length <= 80 && U.log.list().some(l => l.kind === 'talk'), 'small things never push a talk out');
+      U.log.flush(); ok(JSON.parse(localStorage.getItem('cityfuntime.msgs')).id === G.save.created, 'the log stays on this device after a reload');
+    }
     ok(G.jobs().length === 3, 'three odd jobs today');
     G.takeJob(0); ok(G.activeMissions().some(x => x.startsWith('job-')), 'took an odd job');
 

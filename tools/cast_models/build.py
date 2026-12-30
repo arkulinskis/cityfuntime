@@ -137,7 +137,7 @@ def manifest():
     return [(cid, have[cid]) for cid in [c for c in ORDER if c in have]]
 
 
-BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.3lender.exe"
+BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 
 
 def blender_portraits(files, raw):
