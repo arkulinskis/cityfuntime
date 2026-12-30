@@ -26,7 +26,9 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 
 ## Done
 
-<!-- "- [x] 146. (Tagging) "the symbol i should be tagging with should be the icon of the app, not a rainbow" → the app icon, sprayed over the crew's poster, with your name and "was here" (`tagArt`).
+<!-- "- [x] 149. (Website) "not stylish enough ... the nighttime scenes are pretty amazing too ... the fighting video is from an older version" → rebuilt: scrolling down is one day in your city. Noon goose, one street from noon to night as you scroll, new night fight clip (dance floor, guitar, gnome bazooka), monster shadows on the roofs under a moon, night glide and drive, lava, sunrise postcards, neighbours, wedding, and the goose again at night. A small clock follows. Sticker lettering, no boxes, no grey pictures.
+- [x] 146. (Tagging) "the symbol i should be tagging with should be the icon of the app, not a rainbow" → the app icon, sprayed over the crew's poster, with your name and "was here" (`tagArt`).
+- [x] 149. (Tagging) "tagging mission is too long, tagged 20 posters... isn't a block just a few houses?" → the 4 posters of a block hang on neighbouring houses (`closeWalls`, `D.TUNE.turf`), the arrow finishes one block and its boss before the next (`nearestTagTarget`), the map shows just those houses; old saves move over and keep their tags.
 - [x] 147. (Tagging) "animate spray painting" → about 3 s: you walk up to the wall, shake the can, and the picture appears where the paint lands; a rival's tag is scrubbed off the same way (`paintWall`, `W.tagPose`). Posters hang higher, above the stone base.
 - [x] 148. (Tagging) "had an issue tagging a wall when it was on a cafe ... the shop owner was also chasing me" → the poster is first in the E list; with someone after you E paints at once, no menu; a choice made while the game is busy waits up to 2 s instead of being lost; chasers wait while you paint (`posterNear`).
 - [x] 145. (Life page) "stats column ... is out of bounds" → the new loading bar had the same class as the progress bars; it is `.cf-load` now. Also: welcome text centred, "1 person has a mission".

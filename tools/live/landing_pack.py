@@ -6,7 +6,7 @@ figures -> theme/assets/land-figures.webp + .json (the running hero and monsters
 frames), people -> land-people.webp (the neighbours) + their .css positions printed, goose -> land-goose.webp + -tall (honk_shots.py first),
 street -> land-street.webp / -sky / -things (the layers behind the live goose, cft-honk.js) + land-street-depth.png + .json +
 land-car.glb, teaser -> land-shadows.webp (monsters as plain black shapes: the page gives nothing away),
-stills -> land-*.webp, clips -> land-*.mp4 + first pictures.
+stills -> land-*.webp (landing/picks.json), hours -> land-hour*.webp, clips -> land-*.mp4 + first pictures.
 """
 import json
 import pathlib
@@ -118,13 +118,30 @@ def stills():
 
 
 def clips():
-    fs = sorted((CUT / "film" / "wedding").glob("[01]*.jpg")); (CUT / "film" / "wedding.txt").write_text("".join("file '%s'\nduration 0.0333333\n" % f.as_posix() for f in fs))   # two takes in one clip
-    for name, a, n, w in (("fight", 0, 165, 1600), ("glide", 0, 150, 1280), ("car", 18, 100, 1280), ("wedding", 0, 0, 1280)):
+    """Clips of the page. The night ones come from landing/night.js (CUTDIR/film/nfight, nglide, ncar), several takes in one clip."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(job):
+        name, takes, w = job
+        fs = [f for d, a, b in takes for f in sorted((CUT / "film" / d).glob("*.jpg"))[a:b]]
+        txt = CUT / "film" / (name + ".txt"); txt.write_text("".join("file '%s'\nduration 0.0333333\n" % f.as_posix() for f in fs))
         p = OUT / ("land-%s.mp4" % name)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *(["-framerate", "30", "-start_number", str(a), "-i", str(CUT / "film" / name / "%04d.jpg"), "-frames:v", str(n)] if n else ["-f", "concat", "-safe", "0", "-i", str(CUT / "film" / (name + ".txt")), "-r", "30"]), "-vf", "scale=%d:-2:flags=lanczos" % w,
-                        "-c:v", "libx264", "-preset", "slow", "-crf", "28" if name == "fight" else "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(p)], check=True)
-        im = Image.open(CUT / "film" / name / ("%04d.jpg" % a)).convert("RGB").resize((w, w * 9 // 16), Image.LANCZOS); im.save(OUT / ("land-%s.webp" % name), quality=78, method=6)
-        print(p.name, p.stat().st_size // 1024, "KB")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(txt), "-r", "30", "-vf", "scale=%d:-2:flags=lanczos" % w,
+                        "-c:v", "libx264", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(p)], check=True)
+        im = Image.open(fs[0]).convert("RGB").resize((w, w * 9 // 16), Image.LANCZOS); im.save(OUT / ("land-%s.webp" % name), quality=78, method=6)
+        return "%s %d KB" % (p.name, p.stat().st_size // 1024)
+    with ThreadPoolExecutor(3) as ex:
+        for line in ex.map(one, (("fight", [("nfight/1", 0, 80), ("nfight/0", 0, 80), ("nfight/2", 0, 80)], 1600), ("glide", [("nglide/0", 0, 150)], 1600), ("car", [("ncar/0", 0, 120)], 1600))):
+            print(line)
+
+
+def hours():
+    """One street, one camera, seven times of the day (landing/night.js lapse): land-hour0..6.webp, and -tall for phones."""
+    for i, h in enumerate(("12.5", "17.2", "18.6", "19.4", "20.1", "0021", "22.5")):
+        im = Image.open(CUT / "night" / ("lapse-0_%s.jpg" % h)).convert("RGB")
+        im.resize((1920, 1200), Image.LANCZOS).save(OUT / ("land-hour%d.webp" % i), quality=78, method=6)
+        im.crop((520, 0, 1420, 1375)).save(OUT / ("land-hour%d-tall.webp" % i), quality=74, method=6)
+        print(h, *((OUT / ("land-hour%d%s.webp" % (i, t))).stat().st_size // 1024 for t in ("", "-tall")), "KB")
 
 
 def street():

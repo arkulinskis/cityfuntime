@@ -163,10 +163,13 @@ window.__cftOut = []; window.__cftDone = false;
     W.teleport(0, 0); sim(90);
     const t0 = s.turf['0_0'];
     ok(t0 && t0.spots && t0.spots.length === 4, 'the home block has 4 crew posters on real walls: ' + (t0 && t0.name));
+    { const wide = Object.keys(s.turf).filter(id => s.turf[id].spots).map(id => { const b = G.turfBounds(id); return Math.round(Math.max(b.x1 - b.x0, b.z1 - b.z0) - 36); });
+      out.push('INFO block sizes (m, poster to poster): ' + wide.join(', '));
+      ok(wide.length && wide.slice().sort((a, b) => a - b)[wide.length >> 1] <= 100, 'a block is a few houses, not a district'); }
     if (t0 && t0.spots) {
       s.bag.spray = 10;
       const seen = [];
-      for (let k = 0; k < 4; k++) { const sp = t0.spots[k]; goLL({ lat: sp[0], lon: sp[1] }); sim(6); await drain(); const it = G.peek(); seen.push((it ? it.t : 'nothing') + ' @' + Math.round(Math.hypot(G.xz({ lat: sp[0], lon: sp[1] }).x - W.player.pos.x, G.xz({ lat: sp[0], lon: sp[1] }).z - W.player.pos.z) * 10) / 10 + 'm'); G.interact(); await sleep(1300); for (let w = 0; w < 50 && (G.rt.busy || U.isOpen()); w++) await sleep(100); await drain(); seen[seen.length - 1] += ' -> tags ' + t0.tags.map(Number).join('') + (G.rt.busy ? ' busy' : '') + (U.isOpen() ? ' open:' + ((document.querySelector('.cft-ov') || {}).className || '') : ''); }
+      for (let k = 0; k < 4; k++) { const sp = t0.spots[k]; goLL({ lat: sp[0], lon: sp[1] }); sim(6); await drain(); const it = G.peek(); seen.push((it ? it.t : 'nothing') + ' @' + Math.round(Math.hypot(G.xz({ lat: sp[0], lon: sp[1] }).x - W.player.pos.x, G.xz({ lat: sp[0], lon: sp[1] }).z - W.player.pos.z) * 10) / 10 + 'm'); G.interact(); await sleep(1300); for (let w = 0; w < 50 && (G.rt.busy || U.isOpen()); w++) await sleep(100); await drain(); for (let w = 0; w < 80 && G.rt.busy; w++) await sleep(100); seen[seen.length - 1] += ' -> tags ' + t0.tags.map(Number).join('') + (G.rt.busy ? ' busy' : '') + (U.isOpen() ? ' open:' + ((document.querySelector('.cft-ov') || {}).className || '') : ''); }
       out.push('INFO posters: ' + seen.join(' | '));
       ok(t0.tags.every(Boolean), 'tagged all four posters');
       // every untagged poster in the neighbouring blocks can be reached (an unreachable one blocked a block in Old Montreal, Nov 2026)

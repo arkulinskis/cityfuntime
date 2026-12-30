@@ -1182,7 +1182,7 @@ function mount(root, opts) {
         return { x: f.x, z: f.z, label: pl.name, e: D.ITEMS[step.item].e };
       }
       case 'tag': case 'own': {
-        if (step.do === 'tag' || step.what === 'turf') { const t = nearestTagTarget(); if (t) return t; }
+        if (step.do === 'tag' || step.what === 'turf') { const t = nearestTagTarget(step.do === 'tag'); if (t) return t; }
         if (step.what === 'apt' || step.what === 'bizid' || step.what === 'biz' || step.what === 'managers' || step.what === 'upgrades') return null;
         return null;
       }
@@ -1828,7 +1828,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     for (const tid of Object.keys(save.turf)) {
       const t = save.turf[tid];
       if (t.own || !t.spots || !t.tags || t.tags.some(x => !x)) continue;
-      const c = turfCenter(tid);
+      const c = turfMid(tid);
       const w = W.nearestWalk(c.x, c.z, 200);
       if (!w) continue;
       out.set('boss@' + tid, { key: 'boss@' + tid, who: 'boss', turf: tid, x: w.x, z: w.z, open: [], active: [], place: t.name });
@@ -2377,8 +2377,16 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   G.turfIdOf = turfIdOf;
   function turfIJ(id) { const [i, j] = id.split('_').map(Number); return { i, j }; }
   function turfBounds(id) { const { i, j } = turfIJ(id); return { x0: i * TURF - TURF / 2, z0: j * TURF - TURF / 2, x1: i * TURF + TURF / 2, z1: j * TURF + TURF / 2 }; }
-  G.turfBounds = turfBounds;
+  // What a block looks like on the map and where its boss waits: the few houses its posters hang on (2026-12-30, the user: "isn't a
+  // block just a few houses?"), not the whole 300 m square of the grid it was found in.
+  function turfBox(id) {
+    const t = save.turf[id]; if (!t || !t.spots) return turfBounds(id);
+    const q = t.spots.map(s => xz({ lat: s[0], lon: s[1] })), X = q.map(a => a.x), Z = q.map(a => a.z), m = 18;
+    return { x0: Math.min(...X) - m, z0: Math.min(...Z) - m, x1: Math.max(...X) + m, z1: Math.max(...Z) + m };
+  }
+  G.turfBounds = turfBox;
   function turfCenter(id) { const { i, j } = turfIJ(id); return { x: i * TURF, z: j * TURF }; }
+  function turfMid(id) { const b = turfBox(id); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }; }
   const turfRing = id => { const { i, j } = turfIJ(id); return Math.max(Math.abs(i), Math.abs(j)); };
   G.turfRing = turfRing;
   function turfCrew(id) { if (id === '0_0') return 'grannies'; const { i, j } = turfIJ(id); return D.CREWS[Math.floor(hash(i * 7349 + j * 9157 + 11) * D.CREWS.length)].id; }
@@ -2434,36 +2442,48 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     rt.spotsOk[id] = true;
     if (!bad.length) return;
     const taken = t.spots.filter((s, k) => bad.indexOf(k) < 0).map(s => xz({ lat: s[0], lon: s[1] }));
-    for (const w of turfWalls(id)) {
+    const mid = turfMid(id), walls = turfWalls(id).sort((a, b) => Math.hypot(a.x - mid.x, a.z - mid.z) - Math.hypot(b.x - mid.x, b.z - mid.z));
+    for (const w of walls) {
       if (!bad.length) break;
-      if (taken.some(s => Math.hypot(s.x - w.x, s.z - w.z) < 55)) continue;
+      if (taken.some(s => Math.hypot(s.x - w.x, s.z - w.z) < D.TUNE.turf.gap)) continue;
       t.spots[bad.shift()] = spotRow(w);
       taken.push(w);
     }
     for (const [k, m] of rt.posters) if (k.indexOf(id + ':') === 0) { W.scene.remove(m); rt.posters.delete(k); }
     dirty();
   }
+  // Four walls on houses next to each other: the tightest group in the square, wider only where houses are few.
+  function closeWalls(id) {
+    const walls = turfWalls(id), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    for (const reach of D.TUNE.turf.reach) {
+      let best = null, bs = 1e9;
+      for (const a of walls.slice(0, 40)) {
+        const got = [a];
+        for (const w of walls.filter(w => w !== a && far(w, a) <= reach).sort((u, v) => far(u, a) - far(v, a))) { if (got.every(g => far(g, w) >= D.TUNE.turf.gap)) got.push(w); if (got.length === 4) break; }
+        if (got.length === 4 && far(got[3], a) < bs) { bs = far(got[3], a); best = got; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
   // Makes sure a turf has its 4 crew posters (on real walls) once the area is loaded.
   function ensureTurf(id) {
     let t = save.turf[id];
-    if (t && t.spots) { fixTurfSpots(id, t); return t; }
+    if (t && t.spots && t.near) { fixTurfSpots(id, t); return t; }
     rt.turfFail = rt.turfFail || {};
     if (rt.turfFail[id] && rt.t - rt.turfFail[id] < 20) return null;
     rt.turfFail[id] = rt.t;
-    const spots = [];
-    for (const w of turfWalls(id)) {
-      if (spots.length >= 4) break;
-      if (spots.some(s => Math.hypot(s.x - w.x, s.z - w.z) < 55)) continue;
-      spots.push(w);
-    }
-    if (spots.length < 4) return null;
+    const spots = closeWalls(id);
+    if (!spots) return t && t.spots ? t : null;
+    // a block from an older save: its posters move together, and what you tagged stays tagged
+    if (t && t.spots) { const n = t.tags.filter(Boolean).length; t.tags = [0, 1, 2, 3].map(k => k < n ? 1 : 0); for (const [k, m] of rt.posters) if (k.indexOf(id + ':') === 0) { W.scene.remove(m); rt.posters.delete(k); } }
     const names = {};
     for (const s of spots) { const n = W.streetAt(s.street.x, s.street.z); if (n) names[n] = (names[n] || 0) + 1; }
     const top = Object.keys(names).sort((a, b) => names[b] - names[a])[0];
     t = save.turf[id] = Object.assign(save.turf[id] || {}, {
       name: (top ? top.replace(/^(Rue|Avenue|Boulevard|Street|St\.?|Avenue de la|Rue de la|Rue du|Rue des)\s+/i, '') : 'Block ' + id) + ' block',
       crew: (t && t.crew) || turfCrew(id), own: !!(t && t.own), tags: (t && t.tags) || (t && t.own ? [1, 1, 1, 1] : [0, 0, 0, 0]),
-      spots: spots.map(spotRow),
+      spots: spots.map(spotRow), near: 1,
     });
     dirty();
     return t;
@@ -2581,14 +2601,20 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W.scene.add(m);
     return m;
   }
-  function nearestTagTarget() {
-    const p = P(); let best = null, bd = 1e9;
-    for (const id of Object.keys(save.turf)) {
-      const t = save.turf[id];
-      if (!t.spots || t.own) continue;
-      t.spots.forEach((s, k) => { if (t.tags[k]) return; const q = xz({ lat: s[0], lon: s[1] }); const d = dist(q, p); if (d < bd) { bd = d; best = { x: q.x, z: q.z, label: 'Tag the ' + CREW[t.crew].n + ' poster', e: '🎨' }; } });
+  // One block at a time: the one you started (else the nearest), then its boss, and only then another block. It used to be the nearest
+  // poster of ANY block, which led from one half-done block into the next (2026-12-30, the user: "i seem to have tagged 20 posters").
+  function nearestTagTarget(tagOnly) {
+    const p = P(); let id = null, bd = 1e9, boss = null, bb = 1e9;
+    for (const x of Object.keys(save.turf)) {
+      const t = save.turf[x]; if (!t.spots || t.own) continue;
+      const n = t.tags.filter(Boolean).length, d = dist(turfMid(x), p);
+      if (n === t.spots.length) { if (d < bb && stat('cred') >= G.turfNeed(x)) { bb = d; boss = x; } continue; }
+      const v = n && d < 1500 ? d - 1e6 : d; if (v < bd) { bd = v; id = x; }
     }
-    if (!best) for (const id of Object.keys(save.turf)) { const t = save.turf[id]; if (!t.own && t.tags && t.tags.every(Boolean)) { const c = (rt.spots && rt.spots.get('boss@' + id)) || turfCenter(id); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[t.crew].boss, e: '⚔️' }; } }
+    if (boss && (!tagOnly || !id)) { const c = (rt.spots && rt.spots.get('boss@' + boss)) || turfMid(boss); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[save.turf[boss].crew].boss, e: '⚔️' }; }
+    if (!id) return null;
+    const t = save.turf[id], n = t.tags.filter(Boolean).length; let best = null; bd = 1e9;
+    t.spots.forEach((s, k) => { if (t.tags[k]) return; const q = xz({ lat: s[0], lon: s[1] }), d = dist(q, p); if (d < bd) { bd = d; best = { x: q.x, z: q.z, label: 'Tag the ' + CREW[t.crew].n + ' poster (' + (n + 1) + '/' + t.spots.length + ')', e: '🎨' }; } });
     return best;
   }
   function rivalTarget() {

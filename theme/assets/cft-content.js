@@ -2261,6 +2261,7 @@ D.MOVES = {
 };
 
 D.TUNE = {
+  turf: { gap: 11, reach: [45, 70, 110, 220] },   // a block's 4 posters: metres between two of them, and how far from the first (widens only where houses are few)
   faces: { near: 60, every: 0.45, calm: 24 },   // head shots for dialogs and name plates: people this near get theirs in advance (m), seconds between two, no figment this near (m)
   combat: {                       // cft-fun.js: wind-up, tough until dodged, then open (also read as D.COMBAT)
     wind: [0.55, 1.05],           // seconds a figment winds up before it strikes (random in this range)

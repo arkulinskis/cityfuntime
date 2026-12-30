@@ -443,7 +443,7 @@ html.ui-modal-open { overflow: hidden; }
 .cf-wait { position: absolute; left: 14px; top: 14px; z-index: 7; display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px; background: #171233; color: #fff; border: 2px solid #fff; font: 600 1rem/1.2 var(--font-display); pointer-events: none; }
 .cf-wait::before { content: ""; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .3); border-top-color: var(--c-accent); animation: cf-turn .8s linear infinite; }
 .lp-hero > .cf-wait { left: max(32px, calc(50% - 788px)); top: 84px; }
-.cf-wait.mid { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
+.land-scene > .cf-wait { left: 24px; top: auto; bottom: 96px; } .land-stage > .cf-wait { left: 50%; top: 58%; transform: translateX(-50%); } .cf-wait.mid { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
 @keyframes cf-turn { to { transform: rotate(360deg); } }
 .cf-load { display: block; width: min(340px, 70vw); height: 14px; border-radius: 999px; background: rgba(23, 18, 51, .55); border: 2px solid #fff; overflow: hidden; }
 .cf-load i { display: block; height: 100%; width: 34%; border-radius: 999px; background: #ffc21f; animation: cf-run 1.3s ease-in-out infinite; }
@@ -456,12 +456,10 @@ html.ui-modal-open { overflow: hidden; }
 .cft-booting #loadingSpinner { display: none !important; }
 
 /* ===== landing.html ===== */
-/* The page is a level of the game: big pictures from the engine, and the hero and monsters of cft-land.js running along
-   their top edges. Headings keep to the left; every .land-shot has air above it for a figure to stand in. */
+/* Scrolling down is one day in your city: pictures and clips from the engine from edge to edge, and the hero and monsters of
+   cft-land.js running along the ground of each scene (.land-ground). */
 .page-landing { position: relative; overflow-x: clip; --ink: #1f1a3d; }
-.land-wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 .ui .page-landing h1, .ui .page-landing h2 { letter-spacing: -.025em; line-height: 1.02; }
-.ui .land-sec h2, .ui .land-parade h2, .ui .land-lava h2, .ui .land-end h2 { font-size: clamp(2.1rem, 5vw, 3.9rem); margin: 0 0 14px; }
 .lp-hero { position: relative; overflow: hidden; background: #171233; min-height: calc(100vh / var(--pg)); min-height: calc(100svh / var(--pg)); display: grid; align-items: center; }
 .land-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 88% 50%; } .lp-hero .land-art { object-position: 92% 40%; }
 /* the same street live in 3D over the picture (cft-honk.js); it bites words out of the headline */
@@ -469,66 +467,92 @@ html.ui-modal-open { overflow: hidden; }
 .land-word { display: inline-block; transform-origin: 0 50%; } .land-word.held { position: relative; z-index: 9; will-change: transform; } .land-word.landed { animation: land-plop .45s var(--ease-out); }
 .land-word.bitten { mask: radial-gradient(circle at .02em 40%, #0000 .17em, #000 .18em), radial-gradient(circle at .1em 58%, #0000 .15em, #000 .16em), radial-gradient(circle at .3em 24%, #0000 .1em, #000 .11em); mask-composite: intersect; }
 @keyframes land-plop { 0% { transform: scale(1.14, .72); } 45% { transform: scale(.95, 1.09); } 100% { transform: none; } }
-/* the words stand on a solid card; nothing see-through lies over a picture on this page (2026-12-30, the user: "make sure it does not look hazy") */
-.land-card { background: #171233; border: 3px solid var(--ink); outline: 3px solid #fff; border-radius: 26px; padding: 30px 32px 28px; box-shadow: 8px 8px 0 rgba(23, 18, 51, .9); }
+/* The words are big stickers straight on the picture: white letters with a thick dark edge, and short lines on solid white strips.
+   No dark boxes and nothing see-through over a picture (2026-12-30, the user: "make sure it does not look hazy", "not stylish enough"). */
+.ui .page-landing :is(.land-title h1, .land-say h2) { color: #fff; -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; letter-spacing: -.005em; line-height: 1.06; text-wrap: balance; }
+.land-title p, .land-say p { margin: 0; font-weight: 700; font-size: 1.16rem; line-height: 1.86; color: var(--ink); }
+.land-title p > span, .land-say p > span { background: #fff; color: var(--ink); padding: .28em .6em .32em; border-radius: 9px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .lp-hero .land-copy { position: relative; z-index: 6; width: min(1640px, 100%); margin: 0 auto; padding: 92px 32px 130px; pointer-events: none; }
-.lp-hero .land-card { margin-left: auto; width: min(600px, 45%); pointer-events: auto; }
-.ui .lp-hero h1 { color: #fff; font-size: clamp(2.5rem, 4.5vw, 4.3rem); margin-bottom: 18px; }
-.lp-lead { color: #e9e5ff; font-size: 1.2rem; line-height: 1.5; font-weight: 600; margin-top: 0; margin-bottom: 26px; }
-.land-form label { display: block; color: #fff; font: 700 1.05rem var(--font-display); margin-bottom: 8px; }
+.lp-hero .land-title { margin-left: auto; width: min(640px, 47%); pointer-events: auto; }
+.ui .lp-hero h1 { font-size: clamp(2.7rem, 5.4vw, 5.2rem); margin-bottom: 18px; }
+.lp-hero .lp-lead { margin-bottom: 24px; } .lp-lead { font-size: 1.16rem; }
+.land-form label { display: inline-block; color: var(--ink); background: var(--c-accent); font: 700 1.05rem var(--font-display); margin-bottom: 8px; padding: 5px 12px; border: 3px solid var(--ink); border-radius: 11px; transform: rotate(-1.5deg); }
 .land-form > div { display: flex; gap: 10px; }
-.land-form input { flex: 1; min-width: 0; min-height: 54px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); font: 600 1.05rem var(--font-body); }
-.land-form input::placeholder { color: #6c6690; }
+.land-form input { flex: 1; min-width: 0; min-height: 58px; padding: 0 18px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); font: 600 1.05rem var(--font-body); }
+.land-form input::placeholder { color: #6c6690; } .land-form .ui-btn { min-height: 58px; border: 3px solid var(--ink); }
 .land-form input:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 2px; }
-.land-small { color: #d6d0f5; margin: 14px 0 0; font-size: 1rem; } .land-small a { color: #fff; text-underline-offset: 3px; }
+.land-title .land-small { margin-top: 12px; font-size: 1rem; line-height: 1.8; } .land-small a { color: inherit; text-underline-offset: 3px; }
 .lp-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .land-again, .has-life .land-form { display: none; } .has-life .land-again { display: flex; }
 .land-ground { position: absolute; left: 0; right: 0; bottom: 34px; height: 1px; }
 
-.land-sec { padding: clamp(56px, 8vw, 104px) 0; }
-.land-head { max-width: 760px; position: relative; z-index: 6; pointer-events: none; }
-.land-head p, .land-lava p { font-size: 1.18rem; line-height: 1.55; font-weight: 600; margin: 0; max-width: 60ch; color: var(--c-muted); }
-.land-shot { position: relative; margin: 150px 0 0; border: 3px solid var(--c-edge); border-radius: 22px; background: var(--ink); }
-.land-shot img, .land-shot video { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 19px; aspect-ratio: 16 / 9; }
-.land-shot figcaption { position: absolute; left: 14px; bottom: 14px; padding: 7px 14px; border-radius: 12px; background: var(--ink); color: #fff; font: 600 1rem/1.3 var(--font-display); }
-/* grey below, colour on top: the colour opens from where the monster was beaten (cft-land.js free) */
-.land-shot > .land-grey { position: absolute; inset: 0; filter: grayscale(1) contrast(1.05); }
-.is-grey > img:not(.land-grey), .is-grey > video { position: relative; clip-path: circle(0 at 50% 50%); }
-.is-grey.is-free > img:not(.land-grey), .is-grey.is-free > video { animation: land-free 1.4s cubic-bezier(.3, .7, .2, 1) both; }
-@keyframes land-free { from { clip-path: circle(0 at var(--fx) var(--fy)); } to { clip-path: circle(1500px at var(--fx) var(--fy)); } }
+/* the slanted white edge between two scenes, like the gap between two pictures in a comic */
+.land-cut { --s: 5vw; display: block; position: relative; z-index: 4; width: 100%; height: var(--s); margin: calc(var(--s) * -1) 0 0; overflow: visible; pointer-events: none; }
+.land-cut path { stroke: var(--ink); stroke-width: 26px; vector-effect: non-scaling-stroke; fill: none; } .land-cut path + path { stroke: #fff; stroke-width: 14px; }
+.land-cut.flip { transform: scaleX(-1); }
+.land-cut + section { margin-top: -5vw; clip-path: polygon(0 5vw, 100% 0, 100% 100%, 0 100%); } .land-cut.flip + section { clip-path: polygon(0 0, 100% 5vw, 100% 100%, 0 100%); }
 
-/* a clip from edge to edge */
-.land-shot.full { border-width: 3px 0; border-radius: 0; } .land-shot.full :is(img, video) { border-radius: 0; aspect-ratio: auto; height: min(56.25vw, 92vh); } .land-shot.full figcaption { left: max(24px, calc(50vw - 596px)); }
-.land-two { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: start; }
-.land-two .land-shot + .land-shot { margin-top: 270px; } .land-love .land-two .land-shot + .land-shot { margin-top: 190px; }
-.land-places { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: end; }
-.land-places .land-shot { margin-top: 140px; } .land-places .land-shot:nth-child(2) { margin-top: 0; } .land-places .land-shot:nth-child(3) { margin-top: 0; align-self: start; }
-.land-places .land-shot:nth-child(4) { margin-top: 130px; }
-.land-places img { aspect-ratio: 16 / 10; }
+/* a picture or a clip from edge to edge, words in its sky */
+.land-scene { position: relative; overflow: hidden; background: #0d0a26; height: calc(100vh / var(--pg)); height: calc(100svh / var(--pg)); min-height: 560px; max-height: 1100px; }
+.land-scene > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.land-say { position: relative; z-index: 6; box-sizing: border-box; max-width: 1640px; margin: 0 auto; padding: calc(5vw + 34px) clamp(20px, 4vw, 64px) 0; pointer-events: none; } .land-say a, .land-say form, .land-say .land-again { pointer-events: auto; }
+.ui .land-say h2 { font-size: clamp(2.5rem, 6.2vw, 5.9rem); margin-block: 0 16px; max-width: 13ch; } .land-say p { max-width: 34em; text-wrap: balance; }
+.land-say.right > * { margin-left: auto; } .land-say.right { text-align: right; } .land-say.mid { text-align: center; } .land-say.mid > * { margin-left: auto; margin-right: auto; } .ui .land-say.mid h2 { max-width: 17ch; }
 
-.land-parade { background: var(--c-accent); padding: clamp(56px, 7vw, 92px) 0; border-block: 3px solid var(--c-edge); }
-.ui .land-parade h2 { color: var(--ink); } .land-parade .land-head p { color: #463b12; }
-.land-cells { --k: .56; list-style: none; margin: 40px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 30px 22px; }
-.land-cells li { display: grid; justify-items: center; gap: 8px; text-align: center; font: 600 1rem/1.2 var(--font-display); color: var(--ink); }
-.land-cells i { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-people.webp?v=4) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(2000px * var(--k)) auto; transform-origin: 50% 100%; }
-/* the other monsters: dark shapes, no names (the user: "keep the monster list hidden for the discovery part") */
-.land-shadows { --k: .8; display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 26px clamp(18px, 4vw, 56px); margin-top: 44px; }
-.land-shadows i { width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-shadows.webp?v=4) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(1040px * var(--k)) auto; transform-origin: 50% 100%; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {   .land-cells li:hover i, .land-shadows i:hover { animation: land-hop .5s var(--ease-out); } }
+/* one street, one camera: the hours pass as you scroll (cft-land.js day) */
+.land-day { position: relative; z-index: 1; height: calc(560vh / var(--pg)); background: #0d0a26; }
+.land-stage { position: sticky; top: 0; height: calc(100vh / var(--pg)); height: calc(100svh / var(--pg)); overflow: hidden; }
+.land-stage picture { position: absolute; inset: 0; } .land-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+.land-says { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.land-says li { position: absolute; left: 0; right: 0; top: 0; padding: calc(5vw + 40px) 20px 0; text-align: center; visibility: hidden; }
+.land-says li.on { visibility: visible; } .land-says li.on h2 { animation: land-stick .42s cubic-bezier(.2, 1.5, .4, 1) both; } .land-says li.on p { animation: land-stick .42s .1s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ui .land-says h2 { color: #fff; -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; letter-spacing: -.005em; line-height: 1.06; text-wrap: balance; font-size: clamp(2.6rem, 6.4vw, 6.2rem); margin: 0 auto 14px; max-width: 15ch; }
+.land-says p { margin: 0 auto; max-width: 33em; text-wrap: balance; font-weight: 700; font-size: 1.16rem; line-height: 1.86; } .land-says p > span { background: #fff; color: var(--ink); padding: .28em .6em .32em; border-radius: 9px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.land-honk { position: absolute; left: 56%; top: 58vh; font: 700 clamp(1.6rem, 3vw, 2.8rem)/1 var(--font-display); color: var(--c-accent); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; rotate: -8deg; } .land-says li.on .land-honk { animation: land-stick .4s .45s cubic-bezier(.2, 1.7, .4, 1) backwards; }
+@keyframes land-stick { from { transform: scale(.7) rotate(-5deg); } to { transform: none; } }
+
+/* the clock: what time it is on the page */
+.land-clock { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 5px 16px 5px 5px; border-radius: 999px; background: #fff; color: #1f1a3d; border: 3px solid #1f1a3d; font: 700 1.2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.land-clock i { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; position: relative; background: #7fd0ff; } .land-clock.night i { background: #221a5c; } .land-clock.gold i { background: #ff9a6b; }
+.land-clock i::before, .land-clock i::after { content: ""; position: absolute; left: 50%; top: 84%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; transform: rotate(var(--sun)) translateY(-18px); background: #ffcf3f; border: 2px solid #1f1a3d; box-sizing: border-box; }
+.land-clock i::after { transform: rotate(calc(var(--sun) + 180deg)) translateY(-18px); background: #fff3cf; }
+
+/* the roofs by night: the other monsters are dark shapes, no names (the user: "keep the monster list hidden for the discovery part") */
+.land-moon { position: relative; z-index: 1; overflow: hidden; min-height: calc(100vh / var(--pg)); display: flex; flex-direction: column; justify-content: space-between; gap: 30px; background: #2a1c78 radial-gradient(circle at 12% 18%, #fff 0 1.5px, #0000 2px) 0 0 / 210px 190px; }
+.land-moon::before { content: ""; position: absolute; left: 50%; bottom: 4%; width: min(86vw, 104vh); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 30% 30%, #f3d58a 0 6%, #0000 6.3%), radial-gradient(circle at 70% 22%, #f3d58a 0 9%, #0000 9.3%), radial-gradient(circle at 82% 52%, #f3d58a 0 5%, #0000 5.3%), radial-gradient(circle at 18% 56%, #f3d58a 0 8%, #0000 8.3%), #ffe9ae; }
+.land-moon .land-say { padding-top: calc(5vw + 40px); }
+.land-roofs { --k: .62; list-style: none; margin: 0; padding: 0; position: relative; z-index: 2; display: flex; align-items: flex-end; width: 100%; }
+.land-roofs li { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; }
+.land-roofs i { width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-shadows.webp?v=5) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(1040px * var(--k)) auto; transform-origin: 50% 100%; margin-bottom: -3px; }
+.land-roofs b { justify-self: stretch; height: calc(150px + var(--t) * 2.6px); position: relative; background: #171233 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='132'%3E%3Cg fill='%23ffd257'%3E%3Crect x='14' y='26' width='22' height='30'/%3E%3Crect x='60' y='92' width='22' height='30'/%3E%3C/g%3E%3Cg fill='%232d2560'%3E%3Crect x='60' y='26' width='22' height='30'/%3E%3Crect x='14' y='92' width='22' height='30'/%3E%3C/g%3E%3C/svg%3E") 50% 0; }
+.land-roofs b::before { content: ""; position: absolute; left: -4px; right: -4px; top: 0; height: 10px; background: #171233; }
+.land-roofs em { position: absolute; left: calc(50% + 12px); top: 34px; width: 22px; height: 14px; background: radial-gradient(circle at 5px 7px, #fff 0 4px, #0000 4.5px), radial-gradient(circle at 17px 7px, #fff 0 4px, #0000 4.5px); animation: land-blink 4.6s infinite; } .land-roofs li:nth-child(4) em { animation-delay: -1.7s; } .land-roofs li:nth-child(6) em { animation-delay: -3s; }
+@keyframes land-blink { 0%, 90%, 100% { transform: none; } 94% { transform: scaleY(.08); } }
+
+/* sunrise: four postcards */
+.land-dawn { position: relative; padding-bottom: 90px; background: linear-gradient(#ff8f7a, #ffc27a 62%, #ffe3a3); }
+.land-posts { position: relative; z-index: 2; max-width: 1360px; margin: 52px auto 0; padding: 0 clamp(20px, 4vw, 48px); display: grid; grid-template-columns: repeat(12, 1fr); gap: 34px 30px; }
+.land-card-post { margin: 0; padding: 12px 12px 0; background: #fff; border: 3px solid var(--ink); border-radius: 8px; box-shadow: 9px 9px 0 var(--ink); transition: transform .25s var(--ease-out); position: relative; }
+.land-card-post :is(img, video) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 11; object-fit: cover; border-radius: 3px; background: var(--ink); }
+.land-card-post figcaption { padding: 12px 6px 14px; color: var(--ink); font: 700 1.15rem/1.2 var(--font-display); }
+.land-card-post.a { grid-column: 1 / 8; transform: rotate(-1.6deg); } .land-card-post.b { grid-column: 8 / 13; align-self: end; transform: rotate(2.4deg); } .land-card-post.c { grid-column: 2 / 7; transform: rotate(1.6deg); } .land-card-post.d { grid-column: 7 / 12; margin-top: 44px; transform: rotate(-2.2deg); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .land-card-post:hover { transform: rotate(0) scale(1.02); z-index: 3; } .land-folk li:hover i, .land-roofs li:hover i { animation: land-hop .5s var(--ease-out); } }
 @keyframes land-hop { 30% { transform: translateY(-16px) scale(.96, 1.06); } 70% { transform: scale(1.08, .92); } }
 
-.land-lava { position: relative; background: #3a0f08; overflow: hidden; border-block: 3px solid var(--c-edge); }
-.land-lava .land-art { object-position: 50% 60%; }
-.land-lava .land-wrap { position: relative; z-index: 2; display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; padding-top: 80px; padding-bottom: 190px; }
-.ui .land-lava h2 { color: #fff; } .land-lava p { color: #ffe9d6; }
-.land-lava .land-kit { margin: 0; transform: rotate(2deg); } .land-kit img { aspect-ratio: 97 / 76; }
+/* morning: the neighbours on the pavement */
+.land-morning { position: relative; overflow: hidden; background: #8bd4ff; border-top: 3px solid var(--ink); }
+.land-morning .land-say { padding-top: 76px; }
+.land-folk { --k: .72; list-style: none; margin: 46px auto 0; padding: 0 clamp(12px, 3vw, 48px) 120px; max-width: 1560px; display: flex; justify-content: space-between; align-items: flex-end; position: relative; z-index: 2; }
+.land-morning::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 196px; background: linear-gradient(#cfc9dd 0 110px, #1f1a3d 110px 113px, #a39cb8 113px 126px, #4b4660 126px); border-top: 3px solid var(--ink); }
+.land-folk li { display: grid; justify-items: center; gap: 12px; text-align: center; font: 700 1rem/1.1 var(--font-display); color: var(--ink); }
+.land-folk i { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: url(land-people.webp?v=5) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(2000px * var(--k)) auto; transform-origin: 50% 100%; }
+.land-folk span { background: #fff; border: 2px solid var(--ink); border-radius: 8px; padding: 4px 8px; white-space: nowrap; font-size: .94rem; }
 
-.land-cells.folk { --k: .64; gap: 24px 10px; justify-content: space-between; }
-.land-cells.folk li { color: var(--c-ink); }
+.land-love { position: relative; background: #ff9ec2; border-top: 3px solid var(--ink); padding-bottom: 100px; } .land-love .land-say { padding-top: 76px; } .ui .land-love .land-say h2 { max-width: none; }
+.land-album { max-width: 1360px; margin: 48px auto 0; padding: 0 clamp(20px, 4vw, 48px); display: grid; grid-template-columns: 1.55fr 1fr; gap: 34px; align-items: end; }
+.land-album .w { transform: rotate(-1.2deg); } .land-album .w video { aspect-ratio: 16 / 9; } .land-album .m { transform: rotate(2.6deg); margin-bottom: 40px; }
 
-.land-end { background: #171233; color: #fff; position: relative; }
-.land-end .land-wrap { position: relative; padding-top: 88px; padding-bottom: 210px; }
-.ui .land-end h2 { color: #fff; max-width: 14ch; } .land-end .land-form { max-width: 560px; margin-top: 24px; }
+.land-end > img { object-position: 20% 40%; } .land-end .land-say { width: 100%; } .land-end .land-say > * { width: min(620px, 48%); margin-left: auto; } .land-end .land-again { display: none; } .has-life .land-end .land-again { display: flex; }
 
 /* the figures and what flies off them */
 .land-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: clip; }
@@ -560,20 +584,24 @@ html.ui-modal-open { overflow: hidden; }
 .lp-faq details p { color: var(--c-muted); margin: 0 0 16px; }
 @media (max-width: 760px) {
   .lp-section { padding: 38px 0; }
-  .lp-hero { min-height: 0; align-items: end; }
+  .lp-hero { min-height: 0; align-items: end; background: #6db7ea; }
   .lp-hero .land-art, .land-live { height: 500px; } .lp-hero .land-art { object-position: 44% 8%; }
-  .lp-hero .land-copy { padding: 424px 14px 34px; } .lp-hero .land-ground { top: 386px; bottom: auto; } .lp-hero .land-card { width: 100%; } .land-card { padding: 22px 20px; border-radius: 22px; }
+  .lp-hero .land-copy { padding: 408px 16px 60px; } .lp-hero .land-ground { top: 386px; bottom: auto; } .lp-hero .land-title { width: 100%; }
   .land-form > div { flex-direction: column; } .land-form .ui-btn { width: 100%; }
-  .land-wrap { padding: 0 20px; }
-  .land-shot { margin-top: 112px; border-radius: 18px; } .land-shot img, .land-shot video { border-radius: 15px; }
-  .land-two, .land-places, .land-lava .land-wrap { grid-template-columns: minmax(0, 1fr); }
-  .land-two .land-shot + .land-shot, .land-places .land-shot, .land-places .land-shot:nth-child(4) { margin-top: 90px; } .land-places .land-shot:nth-child(2), .land-places .land-shot:nth-child(3) { margin-top: 0; }
-  .land-lava .land-wrap { padding-top: 64px; padding-bottom: 150px; }
-  .land-cells { --k: .42; gap: 24px 8px; } .land-shadows { --k: .52; gap: 20px 16px; } .land-cells.folk { --k: .47; justify-content: center; } .land-cells.folk li { min-width: 76px; }
-  .land-end .land-wrap { padding-top: 64px; padding-bottom: 150px; }
-  .land-hud small { display: none; } .land-hud.up { top: 70px; bottom: auto; left: 12px; } .lp-hero > .cf-wait { left: 12px; top: 126px; }   /* never over the address box */
+  .land-title p, .land-say p, .land-says p { font-size: 1.05rem; line-height: 1.8; }
+  .land-scene { height: calc(82svh / var(--pg)); min-height: 520px; } .land-say, .land-says li { padding-top: 58px; } .land-day { height: calc(480vh / var(--pg)); }
+  .land-cut path { stroke-width: 18px; } .land-cut path + path { stroke-width: 9px; }
+  .land-moon { min-height: calc(88svh / var(--pg)); } .land-moon::before { width: 118vw; bottom: 12%; } .land-roofs { --k: .5; } .land-roofs li:nth-child(n+5) { display: none; } .land-roofs b { height: calc(110px + var(--t) * 2px); }
+  .land-posts, .land-album { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 34px; } .land-posts .land-card-post { grid-column: 1; margin-top: 0; } .land-album .m { margin-bottom: 0; } .land-card-post { box-shadow: 6px 6px 0 var(--ink); }
+  .land-folk { --k: .5; flex-wrap: wrap; justify-content: center; gap: 20px 10px; } .land-folk li { min-width: 78px; }
+  .land-end { height: auto; min-height: calc(92svh / var(--pg)); } .land-end .land-say { padding-bottom: 150px; } .land-end .land-say > * { width: 100%; } .ui .land-end .land-say h2 { max-width: none; } .land-end { min-height: 860px; background: #03031a; } .land-end > img { top: 300px; height: calc(100% - 300px); object-position: 24% 40%; }
+  .land-hud small { display: none; } .land-hud.up { opacity: 0; pointer-events: none; } .lp-hero > .cf-wait { left: 12px; top: 126px; }   /* never over the address box */
+  .at-form .land-clock { opacity: 0; } .land-clock { right: 12px; } .land-hud { left: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .land-kit { transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { .land-card-post, .land-form label { transform: none !important; } .land-roofs em, .land-says li h2, .land-says li p { animation: none !important; } }
+/* nothing moves (reduced motion or data saver): the street at dusk, and what would have passed by as a list under it */
+.is-still .land-day { height: auto; } .is-still .land-stage { position: relative; height: auto; overflow: visible; } .is-still .land-stage picture { position: relative; display: block; height: min(80vh, 70vw); opacity: 1 !important; } .is-still .land-stage picture:not(:nth-child(4)) { display: none; }
+.is-still .land-says { position: relative; padding: 30px 20px 60px; } .is-still .land-says li { position: relative; visibility: visible; padding: 14px 0; } .is-still .ui .land-says h2, .ui .is-still .land-says h2 { font-size: 2rem; }
 /* ===== life.html ===== */
 .lf-hero { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; padding: 24px; background: var(--c-brand); color: var(--c-brand-ink);
   border: 2px solid var(--c-edge); border-radius: 24px; box-shadow: 6px 6px 0 var(--c-edge); position: relative; overflow: hidden; }
