@@ -158,7 +158,10 @@ Stamina `stamMax` 100, `regen` 35, `regenDelay` 0.5; costs `climb` 9, `hang` 1.5
 `count` 7 / `countLow` 4, `minD` 45, `maxD` 260, `dropD` 420, `apart` 70, `airG` 0.6, `hop` 7.5, `flipRate` 8.4, `spinRate` 7.4, `rollRate` 10.5, `landTol` 1, `spinTol` 1, `catchT` 0.38, `catchTol` 1.9, `regrip` 7, `driftMin` 4, `assist` 2.2, `boostMul` 1.3, `boostSecs` 1.6, `pivot` 0.75, `minAir` 0.8, `ptsPerCoin` 110, `cashCap` 160, `ptsPerXp` 55, `streakT` 7, `closeR` 1.5, `closeV` 13.
 
 ### `color` (L1894) — cft-color.js (docs/colour-blocks.md)
-`libTarget` 40, `wOutpost` 4, `wMetro` 4, `wShop` 1, `wMadeUp` 0.5, `secretTarget` 8, `killTarget` 25, `minSat` 0, `rewardCash` 300, `rewardXp` 400.
+`stashes` 10, `secretNeed` 0.8, `storeNeed` 0.5, `shopsInstead` 5, `missionNeed` 0.6, `minSat` 0, `rewardCash` 300, `rewardXp` 400.
+
+### `blocks`: cft-blocks.js
+`minRoad` 8 km, `edge` 220 m, `extras` 2, `sight` 350 m, `homeTaken` 1.
 
 ### `camp` (L1903) — cft-camp.js
 Opening `ducks` 24 / `ducksLow` 14; ammo `ammoStart` 20, `ammoMax` 60, `ammoCrate` 12, `ammoCrates` 6, `crateMin` 70, `crateMax` 320; powers `foamMax` 100, `foamNear` 18, `foamMost` 4 (extinguishers beside fires), `hydrant` 10, `orbs` 5, `waterRange` 14, `waterKnock` 14, `voltRange` 24, `voltDmg` 3.2, `voltChain` 3, `wetMul` 2.5; fire `fireMax` 28 / `fireMaxLow` 14, `fireSpread` [2.5, 5], `fireHurt` 6, `fireEvery` [70, 140]; storms `stormEvery` [240, 420], `stormSecs` 45, `strikeEvery` [1.6, 3.2]; MEGA `megaEvery` [420, 720], `megaHits` 36, `megaWeak` 3, `megaArmor` 0.15, `megaAtk` 0.17, `megaSpeed` 3.4; secrets `secretsPerTile` 2, `secretSee` 38, `secretGap` [1.0, 4.2].

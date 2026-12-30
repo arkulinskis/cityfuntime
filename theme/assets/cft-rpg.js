@@ -222,7 +222,8 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ talents
   const spentIn = b => X.TALENTS.filter(t => t.b === b).reduce((a, t) => a + (st().tal[t.id] || 0), 0);
-  const spent = () => X.TALENTS.reduce((a, t) => a + (st().tal[t.id] || 0), 0);
+  const cans = () => (save().super && save().super.own) || {};   // odd cans (cft-super.js): the first rank is free, each one after it costs a point
+  const spent = () => X.TALENTS.reduce((a, t) => a + (st().tal[t.id] || 0), 0) + Object.values(cans()).reduce((a, r) => a + r - 1, 0);
   const points = () => Math.max(0, G.level() - 1 - spent());
   const isOpen = t => (st().tal[t.id] || 0) > 0 || spentIn(t.b) >= (t.tier - 1) * X.TIER_COST;   // one you already have stays open (talents moved a tier on 2026-12-25)
   function canLearn(t) { return points() > 0 && (st().tal[t.id] || 0) < t.max && isOpen(t); }
@@ -243,7 +244,7 @@ function attach(G, api) {
   function respec() {
     const cost = respecCost();
     if (save().money < cost) { U.toast('Resetting talents costs ' + fmt$(cost) + '.'); return false; }
-    save().money -= cost; st().tal = {}; st().grants.respec = 1; mark(); G.dirty();
+    save().money -= cost; st().tal = {}; for (const k in cans()) cans()[k] = 1; st().grants.respec = 1; mark(); G.dirty();
     U.toast('🌳 Talents reset. ' + points() + ' points to spend.');
     return true;
   }

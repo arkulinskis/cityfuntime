@@ -77,18 +77,33 @@ function attach(G) {
       ['🌀 Next crazy thing', () => { const next = D.MISSIONS.find(m => !s().m[m.id] || s().m[m.id].s !== 'done'); if (next) { s().m[next.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + next.title); } }],
       ['🔍 Nearest secret', () => { if (!G.camp) return; const p = P(), q = G.camp.spots.filter(x => !s().camp.secrets[x.id]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (q) { W.teleport(q.x - q.uz * 3, q.z + q.ux * 3); U.toast('🐞 Secret ' + q.id + ' (gap ' + q.gap.toFixed(1) + ' m)'); } else U.toast('🐞 No secret found yet: walk around'); }],
     ]],
+    ['Super powers', D.SUPER ? [   // odd cans (cft-super.js)
+      ['🥫 All cans, rank 1', () => { story(); D.SUPER.LIST.forEach(d => G.super.unlock(d.id)); }],
+      ['🥫 All cans, rank 5', () => { story(); D.SUPER.LIST.forEach(d => { G.super.unlock(d.id); s().super.own[d.id] = D.SUPER.MAX; }); U.toast('🐞 Every can at rank 5 (the points are not checked)'); }],
+      ['⏱️ Cans are full', () => { if (G.super) { G.super.test.cool(); U.toast('🐞 Press Z'); } }],
+    ] : []],
+    ['Surprises', D.SURPRISE ? (G.surprise ? G.surprise.ids : []).map(id => [id, () => { story(); G.surprise.stop(); if (!G.surprise.start(id)) U.toast('🐞 No room for it here'); }]) : []],
+    ['New villains', ['k', 'g', 'b', 'o'].map(ch => [{ k: '🦺 Careful', g: '🌱 Greener', b: '🔔 Buzz', o: '🥤 Odd Machine' }[ch] + ': next mission', () => {   // finishes the ones before it and starts the next one
+      story(); const l = D.MISSIONS.filter(m => m.ch === { k: 16, g: 17, b: 18, o: 19 }[ch] && m.id !== 'party'), cur = l.find(m => s().m[m.id] && s().m[m.id].s === 'active');
+      if (cur) { G.story.endAct(cur.id); s().m[cur.id] = { s: 'done', done: s().day }; }
+      const n = l.find(m => !s().m[m.id] || s().m[m.id].s !== 'done'); if (n) { G.accept(n.id); G.track(n.id); U.toast('🐞 Started: ' + n.title); } else U.toast('🐞 That story is finished');
+    }])],
     ['Villains', [   // the story round (cft-story.js)
-      ...['fine', 'star', 'club'].map(k => [D.STORY.SIDES[k].e + ' Takes this block', () => { story(); if (!G.story) return; const p = P(), v = G.story.takeOver(k, p.x, p.z); U.toast('🐞 ' + (v ? D.STORY.SIDES[k].n + ' is here' : 'No room for the props here')); }]),
+      ...Object.keys(D.STORY.SIDES).map(k => [D.STORY.SIDES[k].e + ' Takes this block', () => { story(); if (!G.story) return; const p = P(), v = G.story.takeOver(k, p.x, p.z); U.toast('🐞 ' + (v ? D.STORY.SIDES[k].n + ' is here' : 'No room for the props here')); }]),
       ['🐌 Snail at 40 m', () => { story(); if (G.story) { const p = P(), f = facing(); G.story.putSnail(p.x + f.x * 40, p.z + f.z * 40); } }],
       ['🌅 Next villain move', () => { story(); if (G.story) { G.story.force = true; G.story.newDay([]); G.story.force = false; U.toast('🐞 One game day of villainy'); } }],
       ['⏭️ Skip villain mission', () => { const n = D.MISSIONS.find(m => m.vil && !m.tale && (!s().m[m.id] || s().m[m.id].s !== 'done')); if (n) { s().m[n.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + n.title); } }],
     ]],
     ['Storybook', [   // The Runaway Book (cft-tale.js)
-      ['📖 Next friend', () => { story(); G.refreshAvailability && G.refreshAvailability(); const m = D.MISSIONS.find(q => q.tale && (!s().m[q.id] || s().m[q.id].s !== 'done')); if (!m) return; for (const r of m.req.m) s().m[r] = { s: 'done', done: s().day }; if (!s().m[m.id] || s().m[m.id].s !== 'active') s().m[m.id] = { s: 'open' }; const q = G.spotOf(m.giver, m.at), a = q && G.xz(q); if (a) goTo(a.x, a.z, D.CAST[m.giver].n); }],
+      ['📖 Next friend', () => { story(); G.refreshAvailability && G.refreshAvailability(); const m = D.MISSIONS.find(q => q.tale && (!s().m[q.id] || s().m[q.id].s !== 'done')); if (!m) return; for (const r of m.req.m) s().m[r] = { s: 'done', done: s().day }; if (!s().m[m.id] || s().m[m.id].s !== 'active') s().m[m.id] = { s: 'open' }; const q = G.giverSpot(m), a = q && G.xz(q); if (a) goTo(a.x, a.z, D.CAST[m.giver].n); }],
       ['⏭️ Friend helped', () => { const m = D.MISSIONS.find(q => q.tale && (!s().m[q.id] || s().m[q.id].s !== 'done')); if (m) { if (G.story) G.story.endAct(m.id); s().m[m.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + m.title); if (G.tale) G.tale.onMission(m); } }],
       ['🖋️ Start the war', () => { story(); for (const w of D.TALE.cast()) s().m['tl-' + w] = { s: 'done', done: s().day }; const w = D.TALE.WAR; s().m[w] = { s: 'active', st: 0 }; s().track = w; G.beginStep(w); const q = s().m[w].tg, a = q && G.xz(q); if (a) goTo(a.x, a.z, 'The Last Page'); }],
       ['🎨 Next storybook look', () => { if (!G.tale) return; const l = [null].concat(Object.keys(D.TALE.LOOKS)); G.tale.preview = l[(l.indexOf(G.tale.preview) + 1) % l.length]; U.toast('🐞 ' + (G.tale.preview ? D.TALE.LOOKS[G.tale.preview].slice(0, 2).join(' ') : 'No storybook look')); }],
     ]],
+    ['Cinema', G.cinema ? [
+      ['🎬 To the door', () => { story(); const q = G.cinema.goal(); if (q) goTo(q.x, q.z, q.label); }],
+      ...G.cinema.films.map(f => ['🍿 ' + f.n, () => { story(); G.ui.closeAll(); G.cinema.watch(f.id, G.cinema.guests()[0] || null, null); }]),
+    ] : []],
     ['Go to', [
       ['🍩 Tom Hearton\'s', () => { const pl = near(W.places.filter(q => q.kind === 'hearton'), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); else U.toast('🐞 None loaded here'); }],
       ['🛒 Grocery', () => { const pl = near(W.places.filter(q => q.kind === 'grocery' && !(s().hero.out || {})[q.id]), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); }],

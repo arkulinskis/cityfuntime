@@ -217,6 +217,7 @@ function create(opts) {
     { k: 'sealight', n: 'Glowing water at night', min: 1 }, { k: 'through', n: 'Light through cloth and leaves', min: 1 }, { k: 'decals', n: 'Paint, scorch marks, stickers', min: 2 },
     { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
     { k: 'mist', n: 'Mist and haze', min: 1 }, { k: 'rim', n: 'Bright edges in the sun', min: 1 }, { k: 'wear', n: 'Peeling paint and moss', min: 1 }, { k: 'rooms', n: 'Rooms behind windows', min: 0 }, { k: 'grade', n: 'Colours of the hour', min: 1 },
+    { k: 'gust', n: 'Gusts of wind', min: 1 }, { k: 'blur', n: 'Motion blur when you go fast', min: 2 }, { k: 'focus', n: 'Soft background in conversations', min: 2 },   // 2026-12-29
     { k: 'ivy', n: 'Ivy on the walls', min: 1 }, { k: 'shade', n: 'Cloud shadows', min: 1 }, { k: 'skyshow', n: 'Northern lights, shooting stars, rainbows', min: 1 }, { k: 'drift', n: 'Leaves, butterflies, fireflies, flocks', min: 1 },   // 2026-12-28
   ];
   const FXO = {}; FX_LIST.forEach(f => { FXO[f.k] = true; });
@@ -277,7 +278,7 @@ function create(opts) {
     { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
     if (AIR) AIR.state.mist = FXO.mist;
     if (POST) {
-      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
+      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade, blur: FXO.blur && !STILL, focus: FXO.focus }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
       POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
       lin(_fc, 1.5, POST.sun.col);
     }
@@ -494,10 +495,26 @@ function create(opts) {
   // Level of detail (high quality): beyond LOD_R metres from you a sub-tile swaps its trees and parked cars for light stand-ins
   // (TREE_LO, PROP.carLo / vanLo) and hides its bushes (updateLod). The full models only where you can see them.
   const TREE_LO = LOW ? null : GROWN.LO;
+  // Room to walk under the leaves (2026-12-29, the user: "some of the trees are too close to the ground with their canopy"): a crown that
+  // starts lower than CLEAR metres goes up and the trunk grows with it. The same tree (kind, set) moves by the same amount in every level.
+  const CLEAR = [3.3, 3.2, 1.7, 3.2, 3.0], crownLow = new Map();   // maple, linden, spruce, birch, crab apple
+  function liftTree(k, set, trunk, crown) {
+    const id = set + k, C = crown.attributes.position; let low = crownLow.get(id);
+    if (low == null) { const y = []; for (let i = 0; i < C.count; i++) y.push(C.getY(i)); y.sort((a, b) => a - b); crownLow.set(id, low = Math.max(0.4, y[Math.floor(y.length * 0.03)])); }
+    const up = CLEAR[k] - low; if (!(up > 0)) return;
+    for (const g of [trunk, crown]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) p.setY(i, y < low ? y * CLEAR[k] / low : y + up); } p.needsUpdate = true; g.computeBoundingSphere(); }
+  }
+  for (const L of new Set([TREE_HI, TREE, TREE_LO])) if (L) L.forEach((t, k) => liftTree(k, 'grown', t.trunk, t.crown));
   // The leaf cards' texture and the few shader lines every tree material shares: the cut-out (kept full in small mip levels, or
   // far crowns would thin out), brightness x tint, brown twigs, light on both sides of a card, a little wind; near = fold away
   // the instances the pool draws in detail (TREEU.uNear: x, z, radius). Nothing shows until the photo has loaded.
-  const TREEU = { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uWind: { value: 0 } };
+  const TREEU = { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uWind: { value: 0 }, cftGale: { value: new THREE.Vector4(0.8, 0.6, 0, 0.6) } };   // cftGale: the way the wind blows (x, z), its clock, its strength
+  // gusts (2026-12-29): waves of wind that cross the city, so one tree bends after the other and the grass ripples along with them
+  const GUST = `uniform vec4 cftGale;
+float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y, cftGale.x)); float f = 0.5 + 0.5 * sin(a * 0.075 - cftGale.z * 0.95 + 1.3 * sin(b * 0.045 + cftGale.z * 0.11)); return f * f * f * cftGale.w; }
+`;
+  // a push in the world's directions, in an instance's own (turned and scaled) space
+  const INST = 'vec3 cftIn(vec3 w, mat4 m) { return w * mat3(m) / max(dot(m[0].xyz, m[0].xyz), 1e-6); }\n';
   const leafTex = new THREE.TextureLoader().load((window.CFT_ASSET_BASE || '_/theme/') + 'leaf-cards.jpg?v=2', t => { leafMats.forEach(m => { m.visible = true; }); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; });
   leafTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const leafMats = [];
@@ -508,12 +525,13 @@ function create(opts) {
     mat.onBeforeCompile = function (sh, r) {
       if (prev) prev.call(this, sh, r);
       Object.assign(sh.uniforms, TREEU);
-      sh.vertexShader = 'uniform vec4 uNear; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = 'uniform vec4 uNear; uniform float uWind;\n' + GUST + INST + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 	#ifdef USE_INSTANCING
 	{ vec2 tw = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz;
 	${o.sway ? `float bend = max(0.0, position.y - 1.0) * 0.012;
 	transformed.xz += bend * vec2(sin(uWind * 0.9 + tw.x * 0.31), cos(uWind * 0.7 + tw.y * 0.27));
-	${o.cards ? 'transformed += normal * 0.018 * sin(uWind * 2.6 + position.x * 5.0 + position.z * 4.0 + tw.x);' : ''}` : ''}
+	float gu = cftGust(tw); transformed += cftIn(vec3(cftGale.x, 0.0, cftGale.y) * bend * length(instanceMatrix[0].xyz) * gu * (2.6 + 0.7 * sin(uWind * 3.1 + tw.x)), instanceMatrix);
+	${o.cards ? 'transformed += normal * (0.013 + 0.03 * gu) * sin(uWind * (2.6 + 0.0) + position.x * 5.0 + position.z * 4.0 + tw.x);' : ''}` : ''}
 	${o.near ? 'if (distance(tw, uNear.xy) < uNear.z) transformed = vec3(0.0);' : ''} }
 	#endif`);
       if (o.cards) sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', `{
@@ -1475,6 +1493,19 @@ float cftWhole() {
     return r.buf;
   }
 
+  // Looks at the map of a rectangle (metres) without loading it: fn(kind, x, z, value) for streets (metres), stores and metro stations
+  // (TM.peek). One tile at a time with a breath between them. false = the map server gave no answer.
+  W.peekMap = async function (x0, z0, x1, z1, fn, free) {
+    const M = origin.M, g = gen;
+    for (let x = Math.floor(origin.gx0 + x0 / M); x <= Math.floor(origin.gx0 + x1 / M); x++) for (let y = Math.floor(origin.gy0 + z0 / M); y <= Math.floor(origin.gy0 + z1 / M); y++) {
+      let buf; try { buf = await tileBuffer(x, y); } catch (e) { return false; }
+      do await new Promise(r => setTimeout(r, 160)); while (free && g === gen && !free());
+      if (g !== gen) return false;
+      const ox = (x - origin.gx0) * M, oz = (y - origin.gy0) * M, s = M / TM.EXT;
+      if (buf.byteLength) TM.peek(buf, (k, a, b, v) => fn(k, ox + a * s, oz + b * s, k === 'road' ? v * s : v));
+    }
+    return true;
+  };
   // The server's backup copy (window.CFT.tiles, set up by the page). undefined = not there, null = "no tile here".
   const b64buf = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
   async function fromBackup(key) {
@@ -1827,6 +1858,11 @@ float cftWhole() {
     nodes.get(ckey(i, j))[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = y;
     return true;
   }
+  function raiseNode(i, j, y) {   // and up to y: the bank under the end of a bridge
+    if (!(node(i, j) < y - 0.02) || !known(i * GS, j * GS)) return false;
+    nodes.get(ckey(i, j))[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] = y;
+    return true;
+  }
   const known = (x, z) => terr.off || (terr.h0 != null && elevAt(x, z) === elevAt(x, z));
   function groundAt(x, z) {
     if (terr.h0 == null) return 0;
@@ -1858,7 +1894,7 @@ float cftWhole() {
   // ---- levels (2026-12-28): bridges and tunnels, everything that is not on the height field. The heights come from cft-levels.js
   // (LV); here: which roads go in (levelTile), when it is worked out (levelStep), and the surface under somebody's feet.
   let LV = null;
-  const newLevels = () => { LV = window.CFTLevels.create({ ground: groundAt, known, cap: capNode, GS, blocked: (x, z) => heightAt(x, z) > 0 || heightAt(x + 1, z) > 0 || heightAt(x - 1, z) > 0 }); W.levels = LV; };
+  const newLevels = () => { LV = window.CFTLevels.create({ ground: groundAt, known, cap: capNode, raise: raiseNode, GS, blocked: (x, z) => heightAt(x, z) > 0 || heightAt(x + 1, z) > 0 || heightAt(x - 1, z) > 0 }); W.levels = LV; };
   function levelTile(t) {   // a map tile has arrived: its roads go into the net of levels (the lifted ones keep their heights in lv)
     const { ox, oz, s: k } = t, M = origin.M, list = [];
     for (const s of t.subs) {
@@ -1907,7 +1943,9 @@ float cftWhole() {
     const f = LV.floor(x, z, y, g);
     if (!f) return g;
     const h = f.y + liftOf(f.r);
-    if (f.e < 2.5) { const t = f.e / 2.5; return h - Math.max(-0.5, Math.min(0.5, h - g)) * (1 - t * t * (3 - 2 * t)); }   // no doorstep where a deck or a ramp meets the street
+    // no doorstep where a deck or a ramp meets the street: eased to the street where the deck ENDS. Not to the ground under your feet:
+    // that falls away beside a bridge, and you dipped 40 cm just before the end (2026-12-29)
+    if (f.e < 2.5) { const t = f.e / 2.5, d = standAt(f.ex, f.ez) - f.ey - liftOf(f.r); return h + (Math.abs(d) > 1 ? 0 : Math.max(-0.5, Math.min(0.5, d))) * (1 - t * t * (3 - 2 * t)); }
     return h;
   }
   const buried = (x, z, y) => { if (y == null || !LV || !LV.any()) return false; const f = LV.floor(x, z, y + 0.6, groundAt(x, z)); return !!(f && f.roof); };   // under a tunnel's roof
@@ -2135,11 +2173,15 @@ float cftWhole() {
 
   // ---------------------------------------------------------------- grids
   const ckey = (i, j) => Math.floor(i / CH) * 1e6 + Math.floor(j / CH);
+  // (the chunk of the last call is kept: a filled road asks for the same one hundreds of times in a row)
+  let gsMap = null, gsA = null, gsI = 0, gsJ = 0;
   function gridSet(map, Type, i, j, v) {
-    const k = ckey(i, j);
-    let a = map.get(k);
-    if (!a) map.set(k, a = new Type(CH * CH));
-    const idx = (j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH);
+    const ci = Math.floor(i / CH), cj = Math.floor(j / CH); let a = gsA;
+    if (map !== gsMap || ci !== gsI || cj !== gsJ || !a) {
+      const k = ckey(i, j); a = map.get(k); if (!a) map.set(k, a = new Type(CH * CH));
+      gsMap = map; gsA = a; gsI = ci; gsJ = cj;
+    }
+    const idx = (j - cj * CH) * CH + (i - ci * CH);
     if (a[idx] < v) a[idx] = v;
   }
   function gridGet(map, x, z) {
@@ -2152,9 +2194,9 @@ float cftWhole() {
   // Feet on the road (2026-11-21, the user: "check why feet sometimes go through the ground"): roads are drawn ROAD_STYLE.y +
   // 0.03 above the terrain (car roads 11 cm), but people stood on the bare terrain, so on every road their shoes sank in
   // (measured: 42% of steps more than 3 cm, worst 34 cm in the middle of wide roads, which were only shaped at their edges).
-  // lchunks (a 0.5 m grid) keeps the drawn lift in centimetres, pavements use the same fine grid; road quads are split so
+  // lchunks (a 0.25 m grid) keeps the drawn lift in centimetres, pavements use the same fine grid; road quads are split so
   // the surface follows the hill across.
-  const LCELL = 0.5;   // the road-surface grid (lchunks) is finer than CELL so feet don't float or sink at road edges
+  const LCELL = 0.25;   // the road-surface grid (lchunks) is finer than CELL so feet don't float or sink at road edges
   const roadLift = (x, z) => { const i = Math.floor(x / LCELL), j = Math.floor(z / LCELL), a = lchunks.get(ckey(i, j)); return a ? a[(j - Math.floor(j / CH) * CH) * CH + (i - Math.floor(i / CH) * CH)] / 100 : 0; };
   W.roadLift = (x, z) => roadLift(x, z);
   const roadLiftCm = rd => Math.max(1, Math.round((roadStyle(rd.t).y + 0.03 + (rd.br ? 0.006 : 0)) * 100));
@@ -2266,9 +2308,9 @@ float cftWhole() {
   // the border. surfaces = true: only what feet need (raised footpaths, joints), before the hills are in.
   function* streetPlanSteps(s, surfaces) {
     const box = roadBox(s), list = [];
-    if (s.rec.r.length) for (const q of allSubs) {
+    if (s.rec.r.length) for (const q of [...allSubs]) {   // a copy: tiles may come and go between two slices
       if (!q.rec.r.length || apart(roadBox(q), box, 30)) continue;
-      regRoads(q);
+      if (!q.roads) { regRoads(q); if (due()) yield; }   // up to nine blocks of streets: never all in one frame
       q.roads.forEach((rd, id) => {
         if (q !== s && apart(rd.box || (rd.box = boxOf(rd.p, [Infinity, Infinity, -Infinity, -Infinity])), box, 30)) return;
         const car = CAR.has(rd.t);
@@ -2495,9 +2537,11 @@ float cftWhole() {
             const x = x1 + ux * d - uz * (hw - 0.95) * sd, z = z1 + uz * d + ux * (hw - 0.95) * sd;
             const yaw = Math.atan2(-ux * sd, -uz * sd), tint = CAR_TINT[Math.floor(rnd() * CAR_TINT.length)];
             const van = rnd() < 0.18, q2 = rnd(), sp = van ? null : q2 < 0.45 ? 0 : q2 < 0.78 ? 1 : 2;  // hatchback, saloon, SUV
+            if (Math.abs(groundAt(x + ux * 2, z + uz * 2) - groundAt(x - ux * 2, z - uz * 2)) > 1.3 || Math.abs(groundAt(x - uz, z + ux) - groundAt(x + uz, z - ux)) > 0.7) continue;   // nobody parks on the side of a trench (beside a tunnel mouth)
             const pc = { x, z, yaw, ux, uz, van, tint, sp };
             const list = van ? P.van : P['car' + sp];
             pc.prop = indexProp(s, van ? 'van' : 'car', list.length / 4, x, z, van ? { car: pc, tint } : { car: pc, tint, sp });
+            if (smashed.get(pc.prop.key) === 'gone') pc.gone = true;   // you borrowed it before this street was laid out again: not drawn, so not solid
             list.push(x, z, yaw, tint);
             if (!van) P.car.push(x, z, yaw, tint);
             addToBuckets(carBuckets, x - 2.5, z - 2.5, x + 2.5, z + 2.5, pc);
@@ -2671,17 +2715,18 @@ float cftWhole() {
   // The box is the drawn car (CAR_SPEC x CAR_K). 2026-12-28, the user: "i can't fit between parked cars where i should": the cars
   // were drawn 20% smaller since 2026-12-02 and the boxes were not, 0.4 to 0.5 m too long at each end.
   const CAR_BOX = ['hatch', 'sedan', 'suv', 'van'].map(k => ({ hl: CAR_SPEC[k].L * CAR_K / 2, hw: CAR_SPEC[k].Wd * CAR_K / 2 })), carBox2 = c => CAR_BOX[c.van ? 3 : c.sp || 0];
-  function carAt(x, z, R) {
+  // y (your feet): a car on the street under your bridge, or over your tunnel, is not in your way (2026-12-29: one stopped you dead on the Van Horne viaduct)
+  function carAt(x, z, R, y) {
     const list = carBuckets.get(bkey(x, z));
     if (!list) return null;
     for (const c of list) {
       if (c.gone) continue;  // borrowed (or a loose car that drove off)
       const dx = x - c.x, dz = z - c.z, along = dx * c.ux + dz * c.uz, across = -dx * c.uz + dz * c.ux, b = carBox2(c);
-      if (Math.abs(along) < b.hl + R && Math.abs(across) < b.hw + R) return c;
+      if (Math.abs(along) < b.hl + R && Math.abs(across) < b.hw + R && !(y != null && Math.abs(y - groundAt(c.x, c.z)) > 2.6)) return c;
     }
     return null;
   }
-  W.carAt = carAt;
+  W.carAt = carAt; W.traffic = () => life.cars;
   // A car driving in traffic at (x, z)? {c, along, across, hl, hw, top (world y of the bonnet or roof under that point), ux, uz}.
   // They are solid and springy (2026-12-24, the user: "give the cars that are driven on the road physics too so i can bounce
   // on them"): you bounce off the roof, they rock, dip and get shoved, then drive on. Never smashed, exploded or borrowed.
@@ -3626,7 +3671,7 @@ float cftWhole() {
     // parked cars next to you are drawn with the Blender model: a second, short instance list per kind that carsNear fills
     const nearCars = (im, geo) => {
       const hi = new THREE.InstancedMesh(cullGeo(geo), MAT.car, Math.min(im.count, CAR_MAX));
-      hi.setColorAt(0, white); hi.count = 0; hi.castShadow = true; hi.receiveShadow = false; hi.userData.near = true; hi.raycast = () => {};
+      hi.setColorAt(0, white); hi.count = 0; hi.castShadow = true; hi.receiveShadow = false; hi.userData.near = true; hi.userData.box = im.userData.box = spread(im); hi.raycast = () => {};
       culled(hi); im.userData.hi = hi; im.userData.on = []; (sCars = sCars || []).push(im);
     };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
@@ -3802,7 +3847,7 @@ float cftWhole() {
     }
     const named = s.named ? d < PERF.nameR + 20 : d < PERF.nameR;   // painted street names: gone before they are too small to read
     if (named !== s.named || s.namedG !== s.group) { s.named = named; s.namedG = s.group; for (const o of s.group.children) if (o.userData.lod) o.visible = named; }
-    if (s.cars) carsNear(s, d);
+    if (s.cars) carsNear(s);
   }
   // ---------------------------------------------------------------- the pools (2026-12-24)
   // The frame was limited by triangles (6-9 million, drawn at every quality level): a sub-tile is 400 m wide and switched its
@@ -3898,6 +3943,18 @@ float cftWhole() {
     }
     return p;
   }
+  // Where a list's things really stand. A long road belongs to one sub-tile and runs far out of it, with its parked cars, lamps and
+  // trees: measured to the sub-tile they were "too far" and not drawn right in front of you (2026-12-29, the user: "invisible cars").
+  function spread(im) {
+    const A = im.instanceMatrix.array, X = im.position.x, Z = im.position.z, b = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
+    for (let i = 0, a = 0; i < im.count; i++, a += 16) { const x = A[a + 12] + X, z = A[a + 14] + Z; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (z < b.z0) b.z0 = z; if (z > b.z1) b.z1 = z; }
+    return b;
+  }
+  // metres to a sub-tile's street furniture, wherever its roads go
+  function propDist(s, x, z) {
+    if (!s.propBox || s.propBox.of !== s.props) { const b = s.propBox = { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, of: s.props }; for (const k of ['lamp', 'hole']) { const L = (s.props && s.props[k]) || []; for (let i = 0; i < L.length; i += 3) { b.x0 = Math.min(b.x0, L[i]); b.x1 = Math.max(b.x1, L[i]); b.z0 = Math.min(b.z0, L[i + 1]); b.z1 = Math.max(b.z1, L[i + 1]); } } }
+    return rectDist(s.propBox, x, z);
+  }
   const _pf = new THREE.Vector3(), _pr = new THREE.Vector3();
   function updatePools() {
     const cp = camera.position, k = PERF.k || 1;
@@ -3910,12 +3967,11 @@ float cftWhole() {
     for (const p of POOLS.values()) p.n = 0;
     for (const s of allSubs) {
       if (!s.pool || !s.group || !s.group.visible) continue;
-      const sd = rectDist(s, cp.x, cp.z);
       for (const im of s.pool) {
         const u = im.userData, g0 = (cullSrc.get(im.geometry) || im.geometry).attributes.position;
         if (!u.bands || u.bandsAt !== g0 || u.bandsLow !== k < 0.6) { u.bands = poolBands(im); u.bandsAt = g0; u.bandsLow = k < 0.6; }
         const B = u.bands, last = B[B.length - 1][2] * k;
-        if (sd > last || !im.count) continue;
+        if (!im.count || rectDist(u.box || (u.box = spread(im)), cp.x, cp.z) > last) continue;
         const A = im.instanceMatrix.array, C = im.instanceColor && im.instanceColor.array, X = im.position.x, Y = im.position.y, Z = im.position.z, br = Math.min(9, B[0][0].boundingSphere.radius * 1.3);
         for (let i = 0, a = 0; i < im.count; i++, a += 16) {
           const x = A[a + 12] + X, z = A[a + 14] + Z, dx = x - cp.x, dz = z - cp.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -3957,9 +4013,9 @@ float cftWhole() {
     u.on.forEach((i, j) => im.setMatrixAt(i, u.sv[j]));
     u.on = []; u.hi.count = 0; im.instanceMatrix.needsUpdate = true; poolT = null;
   }
-  function carsNear(s, d) {
+  function carsNear(s) {
     for (const im of s.cars) {
-      const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
+      const u = im.userData, A = im.instanceMatrix.array, hi = u.hi, on = [], d = rectDist(u.box, player.pos.x, player.pos.z), px = player.pos.x - im.position.x, pz = player.pos.z - im.position.z;
       if (CARS.ready && d < PERF.carR + 4) for (let i = 0; i < im.count; i++) {
         const j = u.on.indexOf(i), x = j >= 0 ? u.sv[j].elements[12] : A[i * 16 + 12], z = j >= 0 ? u.sv[j].elements[14] : A[i * 16 + 14], q = Math.hypot(x - px, z - pz);
         if (q < (j >= 0 ? PERF.carR + 4 : PERF.carR) && (j >= 0 || A[i * 16 + 5] !== 0)) on.push([q, i]);   // [5] = 0: smashed, not there
@@ -4001,7 +4057,7 @@ float cftWhole() {
       const amt = Math.max(W.night, rainNow, (W.haze || 0) * 1.2);
       if (amt > 0.3) for (const s of allSubs) {
         const L = s.props && s.props.hole;
-        if (!L || rectDist(s, p.x, p.z) > 45) continue;
+        if (!L || propDist(s, p.x, p.z) > 45) continue;
         for (let i = 0; i < L.length; i += 3) if (Math.hypot(L[i] - p.x, L[i + 1] - p.z) < 48 && hash(Math.round(L[i] * 3 + L[i + 1])) < 0.6 && Math.random() < 0.55) {
           AIR.puff(L[i], standAt(L[i], L[i + 1]) + 0.1, L[i + 1], { size: 0.5, grow: 3.2, life: 2.8, up: 1.0, spread: 0.16, col: 0xd6dce4, a: 0.15 * amt });
         }
@@ -5086,10 +5142,11 @@ float cftWhole() {
   };
 
   // ---------------------------------------------------------------- people, animals, figments: how they look and move (cft-figures.js)
+  const MOTION = W.motion = window.CFTMotion ? window.CFTMotion.create({ still: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), poses: n => !!(W.poses && W.poses[n]) }) : null;   // how movement feels (cft-motion.js)
   const { shade, hipsAt, skateLegs, RIDE_FIT, plantFeet, castSrc, modelPeople, modelEntry, hairBend, FACES, syncModels,
     MON_MODELS, MON_LAZY, MON_H, monSrc } = window.CFTFigures.create({
     opts, THREE, LOW, GFX, camera, MAT, _c, Merge, CYL, SPHERE, CONE, CYL8, TAPER, seg, SHARED, shared, W, CHAR_K, PERF,
-    hash, angDiff, destroyed: () => destroyed, me: () => body, monModel: (...a) => monModel(...a) });
+    hash, angDiff, motion: MOTION, destroyed: () => destroyed, me: () => body, monModel: (...a) => monModel(...a) });
 
   // ---------------------------------------------------------------- the modelled cars (2026-12-16, tools/car_models.py)
   // cars.glb: b_<kind> bodies, l_<kind> light strips, two wheels. Parked cars = one instanced geometry per style (body +
@@ -5227,12 +5284,13 @@ float cftWhole() {
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
     new THREE.GLTFLoader().load('_/theme/trees.glb?v=1', gl => {
       if (destroyed) return;
-      const lv = { hi: TREE_HI, mid: TREE, lo: TREE_LO };
+      const lv = { hi: TREE_HI, mid: TREE, lo: TREE_LO }, pairs = {};
       gl.scene.traverse(o => {
         if (!o.isMesh) return;
         const m = /^([tc])(\d)_(hi|mid|lo)$/.exec(o.name), b = /^b(\d)$/.exec(o.name);
-        if (m) swapGeo(lv[m[3]][+m[2]][m[1] === 't' ? 'trunk' : 'crown'], unpackGeo(o)); else if (b) swapGeo(BUSH[+b[1]], unpackGeo(o));
+        if (m) (pairs[m[3] + m[2]] = pairs[m[3] + m[2]] || {})[m[1]] = unpackGeo(o); else if (b) swapGeo(BUSH[+b[1]], unpackGeo(o));
       });
+      for (const n of ['hi', 'mid', 'lo']) for (let k = 0; k < 5; k++) { const q = pairs[n + k], T = lv[n][k]; if (!q) continue; if (q.t && q.c) liftTree(k, 'model', q.t, q.c); if (q.t) swapGeo(T.trunk, q.t); if (q.c) swapGeo(T.crown, q.c); }
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Tree models did not load; the simple trees stay.', e && e.message));
   }
@@ -6046,6 +6104,13 @@ float cftWhole() {
     body.userData.handR.add(weaponMesh);
   }
   W.setWeapon = function (kind) { weaponKind = kind || null; holdWeapon(); };
+  // something in your hand for a moment instead of the weapon (a camera: cft-game.js aimCamera); null puts it away
+  let heldUp = null;
+  W.holdUp = function (kind) {
+    if (heldUp) { if (heldUp.parent) heldUp.parent.remove(heldUp); if (body && body.userData.held === heldUp) body.userData.held = null; heldUp = null; if (weaponMesh) weaponMesh.visible = true; if (body && body.userData.shield) body.userData.shield.visible = true; }
+    if (!kind || !body || !CROWD || !body.userData.handR) return;
+    heldUp = CROWD.make(kind); body.userData.handR.add(heldUp); body.userData.held = heldUp; body.userData.ct = 0; if (weaponMesh) weaponMesh.visible = false; if (body.userData.shield) body.userData.shield.visible = false;
+  };
   // A swing shows its reach (2026-11-19, the user: "different weapons to bonk with... I want to see them have different
   // ranges"): a bright crescent as far out as the weapon reaches, as wide as its arc (degrees).
   const arcGeos = new Map(), arcs = [];
@@ -6540,7 +6605,7 @@ float cftWhole() {
         const e = W.propNear(player.pos.x + hx2 * ride.radius, player.pos.z + hz2 * ride.radius, ride.radius + 0.5, { cars: Math.abs(player.speed) > 9 });
         if (e) { W.onDriveHit(e, Math.abs(player.speed), { x: hx2, z: hz2 }); player.speed *= e.car ? 0.8 : e.k === 'tree' || e.k === 'lamp' ? 0.86 : 0.97; player.nitro = Math.min(1, (player.nitro || 0) + (e.car ? 0.12 : 0.05)); }   // smashing is fun, not a full stop (it was 0.45 / 0.7 / 0.88)
       }
-      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5) : null;
+      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5, player.pos.y) : null;
       if (pc && pc.prop && smashed.get(pc.prop.key) === 'wreck') player.speed *= Math.exp(-0.5 * dt);   // over a wreck you already flattened: bump, bump
       else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
         const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (carBox2(pc).hw + 0.03 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
@@ -6618,7 +6683,7 @@ float cftWhole() {
       }
       player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
       const preX = player.pos.x, preZ = player.pos.z;
-      const wallHit = collide(player.pos, ride.radius, player.pos.y);
+      const wallHit = W.ghost ? false : collide(player.pos, ride.radius, player.pos.y);   // W.ghost: straight through (cft-super.js)
       // everything is jumpable (campaign update): a wall you run into in the air can be kicked off (wall jump), and a roof
       // edge within reach pulls you up (mantle). Roofs are walkable (roofAt below).
       let wnx = player.pos.x - preX, wnz = player.pos.z - preZ;
@@ -6770,7 +6835,7 @@ float cftWhole() {
       }
       // parked cars: walk around them, or land on the roof and bounce
       const giant = W.bigK > 2 || onPlat;   // house-sized, or riding on top of something: cars don't push you about
-      const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3);
+      const pc = giant ? null : carAt(player.pos.x, player.pos.z, 0.3, player.pos.y);
       if (pc) {
         if (player.vy < -1 && player.pos.y - gy < 1.7 && player.pos.y - gy > 0.8) {
           player.vy = 12.5; player.jumps = 1; player.grounded = false; hopOff(pc.x, pc.z);
@@ -6808,6 +6873,7 @@ float cftWhole() {
       else player.grounded = false;
       if (player.climb && player.grounded && player.vy <= 0) player.climb = null;
       if (wasAir && player.grounded && W.feet && ride.mode === 'foot' && (player.fell || 0) > 0.18) W.feet('land', Math.min(1, (player.fell || 0) / 1.2));
+      if (wasAir && player.grounded && MOTION && body && ride.mode === 'foot' && (player.fell || 0) > 0.12) MOTION.land(body.userData, Math.min(16, player.fell * 14));
       if (wasAir && player.grounded) { player.jumps = 0; player.chain = 0; if (player.fell > 0.45) W.burst(player.pos.x, gy + 0.1, player.pos.z, '💨', 3, { up: 0.3, spread: 2, size: 0.45, life: 0.45 }); player.fell = 0; }
       if (!player.grounded) player.fell = (player.fell || 0) + dt;
       const tilt = ride.mode === 'ride' && player.grounded ? Math.atan(slopeAlong(-Math.sin(player.face), -Math.cos(player.face))) : 0;
@@ -6832,6 +6898,7 @@ float cftWhole() {
     // pose
     if (body) {
       const k = ride.kind;
+      { const u = body.userData; if (MOTION && !player.grounded && !player.climb && !player.vault && !player.dodge && !k) { u.air = u.air || { vy: 0, t: 0 }; u.air.vy = player.vy; u.air.t = player.fell || 0; } else u.air = null; }
       if (player.climb) { // hand over hand up the wall
         W.animate(body, 0, dt, 'air');
         const u = body.userData, ph = player.climb.t * (Math.abs(player.vy) > 0.3 || Math.abs(sideIn) > 0.2 ? 9 : 0);
@@ -6846,7 +6913,9 @@ float cftWhole() {
       else { // lean into the bend: how fast you turn x how fast you go
         const u = body.userData, turn = dt > 0 ? angDiff(player.face, u.face0 == null ? player.face : u.face0) / dt : 0;
         u.bank = (u.bank || 0) + (Math.max(-0.26, Math.min(0.26, turn * player.speed * 0.008)) - (u.bank || 0)) * Math.min(1, dt * 7);
-        body.rotation.y = 0; W.animate(body, Math.abs(player.speed) / (W.bigK > 1 ? 1 + (W.bigK - 1) * 0.45 : 1), dt, W.pose || null);
+        body.rotation.y = 0; W.animate(body, Math.abs(player.speed) / (W.bigK > 1 ? 1 + (W.bigK - 1) * 0.45 : 1), dt, W.pose || (MOTION && MOTION.idle(u, dt, player.speed < 0.1 && !W.aiming && !W.blocking && !W.cine && STRIKE.weight() < 0.05 && !foeNear(24))));
+        if (MOTION && !W.aiming && !W.tether && !MOTION.idling()) MOTION.gaze(u, dt, player.pos, gazeAt(dt), player.face);
+        if (u.brk > 0.5 && !u.puff) { u.puff = true; W.burst(player.pos.x, player.pos.y + 0.08, player.pos.z, '💨', 3, { up: 0.3, spread: 2.2, size: 0.4, life: 0.45 }); } else if (!(u.brk > 0.15)) u.puff = false;   // wheels sideways: a little dust
       }
       if (SMALL_RIDE[k]) W.rollRide(rideMesh, dt, player.speed, body.userData.phase);
       body.userData.face0 = player.face;
@@ -6904,6 +6973,8 @@ float cftWhole() {
       }
     }
     avatar.position.copy(player.pos);
+    player.rise = MOTION ? MOTION.rise(player, dt, player.grounded && !player.climb && !player.dodge && ride.mode !== 'drive') : 0;   // kerbs and steps glide
+    avatar.position.y += player.rise;
     avatar.rotation.y = player.face;
     avatar.rotation.x = player.pitch;
     avatar.rotation.z = 0;
@@ -6928,6 +6999,21 @@ float cftWhole() {
     }
     if (body) sprayHold();
     if (body && ride.mode === 'foot') STRIKE.trailTick(body.userData, weaponMesh);
+  }
+
+  const foeNear = r => { if (W.foes) for (const m of W.foes()) if (!m.dead && Math.hypot(m.x - player.pos.x, m.z - player.pos.z) < r) return true; return false; };
+  // who you look at: a figment close by first, then whoever passes within a few metres
+  let gazeT = 0, gazeO = null; const gazeP = { x: 0, y: 0, z: 0 };
+  function gazeAt(dt) {
+    gazeT -= dt;
+    if (gazeT <= 0) {
+      gazeT = 0.35; let bd = 1; const was = gazeO; gazeO = null;
+      const see = (o, x, z, reach, y) => { const dx = x - player.pos.x, dz = z - player.pos.z, d = Math.hypot(dx, dz); if (d < 0.8 || d > reach || Math.abs(angDiff(Math.atan2(-dx, -dz), player.face)) > 1.5) return; const k = d / reach * (o === was ? 0.75 : 1); if (k < bd) { bd = k; gazeO = o; gazeP.y = y; } };
+      if (W.foes) for (const m of W.foes()) if (!m.dead) see(m, m.x, m.z, 14, (m.alt || 0) + ((m.obj && m.obj.userData.h) || 1.4) * 0.6 - 1.1);
+      if (!gazeO) for (const q of life.peds) see(q.obj, q.obj.position.x, q.obj.position.z, 6, q.type === 'kid' ? -0.4 : 0);
+    }
+    if (!gazeO) return null;
+    const q = gazeO.x != null ? gazeO : gazeO.position; gazeP.x = q.x; gazeP.z = q.z; return gazeP;
   }
 
   // ---------------------------------------------------------------- car stunts (2026-11-19, the user: "add more things for
@@ -7223,7 +7309,7 @@ float cftWhole() {
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
     if (cineStand) standUp(false);
-    const target = _v.set(player.pos.x, player.pos.y + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K * (W.bigK || 1)), player.pos.z);   // W.bigK: how many times your own size you are (cft-wacky.js)
+    const target = _v.set(player.pos.x, player.pos.y + (player.rise || 0) + (ride.mode === 'drive' ? 1.4 : 1.6 * CHAR_K * (W.bigK || 1)), player.pos.z);   // W.bigK: how many times your own size you are (cft-wacky.js)
     if (ride.mode === 'drive') { // look a little up the road; round a loop, stay back and watch the whole thing
       const lp = player.loop, my = player.moveYaw == null ? player.heading : player.moveYaw, ah = lp ? 0 : Math.max(0, Math.min(2.4, player.speed * 0.07));
       cam.loopK = (cam.loopK || 0) + ((lp ? 1 : 0) - (cam.loopK || 0)) * (1 - Math.exp(-4 * dt));
@@ -7265,9 +7351,10 @@ float cftWhole() {
     camera.position.set(cx, Math.max(surfaceAt(cx, cz, player.pos.y + 0.6) + 0.35, target.y + dy * cam.cur + up), cz);
     if (ride.mode !== 'drive') camera.position.y += overCars(camera.position);   // never inside a parked car or van
     if (cam.shake > 0.001) { // a bonk, a landing, a monster: the view jolts and settles
-      camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake * 0.7; camera.position.z += (Math.random() - 0.5) * cam.shake;
+      cam.shT = (cam.shT || 0) + dt; const q = MOTION ? MOTION.shake(cam.shake, cam.shT) : [0, 0, 0, 0];   // a swing that dies away, not noise (cft-motion.js)
+      camera.position.x += q[0]; camera.position.y += q[1]; camera.position.z += q[2]; cam.shR = q[3];
       cam.shake *= Math.exp(-9 * dt);
-    }
+    } else cam.shR = cam.shT = 0;
     if (cam.op > 0.01) { target.x -= Math.sin(yaw) * cam.op * 0.5; target.z -= Math.cos(yaw) * cam.op * 0.5; }   // raised over you: it looks a little ahead
     camera.lookAt(target);
     if (tilt > 0.001) { // up to the sky: the same direction, raised by the extra pitch (flying figments, balloons, the whale)
@@ -7275,6 +7362,7 @@ float cftWhole() {
       const el = Math.min(1.45, Math.atan2(target.y - camera.position.y, hd) + tilt * 1.15);
       camera.lookAt(camera.position.x + ddx / hd * Math.cos(el) * 10, camera.position.y + Math.sin(el) * 10, camera.position.z + ddz / hd * Math.cos(el) * 10);
     }
+    if (cam.shR) camera.rotateZ(cam.shR);
     // the view widens a little when you go fast
     const sp = Math.abs(ride.mode === 'drive' ? player.speed : Math.hypot(player.vel.x, player.vel.z));
     const fov = (62 + Math.max(0, Math.min(13, (sp - 7) * 0.85)) + 7 * Math.min(1, fly.k) + (ride.mode === 'drive' && (player.boostT > 0 || player.nitroOn) ? 9 : 0)) * (1 - ak) + 50 * ak;
@@ -7382,7 +7470,7 @@ float cftWhole() {
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), cx = player.pos.x + fx * 12, cz = player.pos.z + fz * 12;
     lampList.length = 0;
     for (const s of allSubs) {
-      if (!s.props || !s.props.lamp || rectDist(s, cx, cz) > 70) continue;
+      if (!s.props || !s.props.lamp || propDist(s, cx, cz) > 70) continue;
       const L = s.props.lamp;
       for (let i = 0; i < L.length; i += 3) {
         const x = L[i] - Math.sin(L[i + 2]) * 1.35, z = L[i + 1] - Math.cos(L[i + 2]) * 1.35, d = Math.hypot(x - cx, z - cz);
@@ -8170,8 +8258,10 @@ float cftWhole() {
       const mul = (W.lifeMul == null ? 1 : W.lifeMul) * (1 - 0.45 * smooth(0.75, 1, W.night));
       // one new person and one car a tick once the street has a few (each is a model build: 3 + 2 at once was a hitch while
       // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
-      for (let k = 0; k < (life.peds.length < 10 ? 3 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
-      for (let k = 0; k < (life.cars.length < 5 ? 2 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
+      // since 2026-12-29 a person one time, a car the next: both in one frame was the stutter you felt while running
+      const full = life.peds.length >= 10 && life.cars.length >= 5; life.turn = !life.turn; if (full) lifeTimer = 0.25;
+      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn ? 0 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
+      for (let k = 0; k < (life.cars.length < 5 ? 2 : full && !life.turn ? 0 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
     if (CROWD) CROWD.tick(dt);
@@ -8185,7 +8275,7 @@ float cftWhole() {
       const pt = segPoint(p.a);
       // keep peds out of walls: pull toward the street centre if the sidewalk spot is inside a building
       if (!p.a.sg.br && heightAt(pt.x, pt.z)) { p.a.off *= 0.9; }
-      p.obj.position.set(pt.x, pt.y, pt.z);
+      { const y0 = p.obj.position.y, dy = pt.y - y0; p.obj.position.set(pt.x, Math.abs(dy) < 0.6 ? y0 + dy * Math.min(1, dt * 12) : pt.y, pt.z); }   // up a kerb in a glide, not a jump
       p.obj.rotation.y += angDiff(Math.atan2(-pt.ux, -pt.uz), p.obj.rotation.y) * Math.min(1, dt * 6);
       W.animate(p.fig, p.speed, dt, p.type === 'skate' ? 'ride' : p.type === 'bike' ? 'pedal' : null);
       if (p.wm) W.rollRide(p.wm, dt, p.speed, p.fig.userData.phase);
@@ -8341,12 +8431,12 @@ float cftWhole() {
     for (const s of allSubs) if (s.group) dropSub(s);
     for (const t of tiles.values()) if (t.ph) dropSub({ group: t.ph });   // stand-in ground of failed tiles
     tiles.clear(); allSubs = []; jobs.clear(); inflight = 0; detCells.clear(); detKey = '';
-    buckets.clear(); upBuckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); stoopB.clear(); segBuckets.clear();
+    gsMap = gsA = null; buckets.clear(); upBuckets.clear(); nameBuckets.clear(); hchunks.clear(); rchunks.clear(); pchunks.clear(); lchunks.clear(); cchunks.clear(); stoopB.clear(); segBuckets.clear();
     terr.tiles.clear(); terr.src.clear(); nodes.clear(); terr.inflight = 0; terr.h0 = null; terr.off = false; terr.minY = 0;
     W.places.length = 0; W.placeIds.clear(); stations.length = 0; stationSubs = -1;
     boro.tiles.clear(); boro.pts.length = 0; boro.stale.clear();
     for (const n of sigList) dropSignal(n);
-    snodes.clear(); sigList.length = 0; carBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;
+    snodes.clear(); sigList.length = 0; carBuckets.clear(); propBuckets.clear(); wayNet = wayJob = null; wayIdle = 0;
     for (const id of [...signs.keys()]) dropSign(id);
     for (const p of life.peds) { removeObj(p.obj); if (p.dog) removeObj(p.dog); }
     for (const c of life.cars) removeObj(c.obj);
@@ -8399,7 +8489,7 @@ float cftWhole() {
   // flowers, clover, fallen leaves per cell; their colours (2026-12-24)
   const DET_SMALL = { grass: [16, 40, 6], park: [20, 40, 10], cemetery: [12, 30, 14], wood: [8, 26, 60], yard: [12, 34, 16], playground: [2, 4, 4], pitch: [3, 12, 0] };
   const DET_SMALL_COL = [[0xffffff, 0xffe05a, 0xf6a6d0, 0xb79cf2, 0xffffff, 0xff8f6a, 0xfff3b8], [0x5f9a48, 0x6faa50, 0x4f8a40], [0xc9803a, 0xa8602e, 0xd9a545, 0x9a4a30, 0x8a9a48, 0xb5653a]];
-  const detCells = new Map(), detUniforms = { uTime: { value: 0 } };
+  const detCells = new Map(), detUniforms = { uTime: { value: 0 }, uPush: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4(0, 0, 1, 0)) } };
   let detKey = '', detT = 0, detPending = 0;
   function detailMeshes() {
     if (detGrass) return;
@@ -8418,8 +8508,8 @@ float cftWhole() {
     gg.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     detMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     detMat.onBeforeCompile = sh => {   // wind: the tips sway, each tuft a little out of step with its neighbours
-      sh.uniforms.uTime = detUniforms.uTime;
-      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.uniforms.uTime = detUniforms.uTime; sh.uniforms.cftGale = TREEU.cftGale; sh.uniforms.uPush = detUniforms.uPush;
+      sh.vertexShader = 'uniform float uTime; uniform vec4 uPush[5];\n' + GUST + INST + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         float detH = clamp(position.y, 0.0, 1.0);
         #ifdef USE_INSTANCING
           vec4 detP = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -8428,7 +8518,14 @@ float cftWhole() {
         #endif
         float detPh = detP.x * 0.37 + detP.z * 0.23;
         transformed.x += sin(uTime * 1.7 + detPh) * 0.12 * detH * detH;
-        transformed.z += cos(uTime * 1.3 + detPh * 1.3) * 0.09 * detH * detH;`);
+        transformed.z += cos(uTime * 1.3 + detPh * 1.3) * 0.09 * detH * detH;
+        #ifdef USE_INSTANCING
+        {   // the gust lays it over; feet and wheels part it (uPush: x, z, how wide, how hard)
+          float detT = length(instanceMatrix[1].xyz) * detH, gu = cftGust(detP.xz); vec3 w = vec3(cftGale.x, 0.0, cftGale.y) * gu * detT * (0.55 + 0.15 * sin(uTime * 5.0 + detPh * 3.0)); w.y -= gu * detT * 0.18;
+          for (int i = 0; i < 5; i++) { vec2 dv = detP.xz - uPush[i].xy; float l = length(dv), q = (1.0 - smoothstep(uPush[i].z * 0.25, uPush[i].z, l)) * uPush[i].w; w.xz += dv / max(l, 0.05) * q * detT * 0.95; w.y -= q * detT * 0.62; }
+          transformed += cftIn(w, instanceMatrix);
+        }
+        #endif`);
       // double-sided, but both sides lit from above: three would turn the back face's normal down (black blades)
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal );');
     };
@@ -8567,10 +8664,22 @@ float cftWhole() {
     if (detGrass.instanceColor) detGrass.instanceColor.needsUpdate = true;
     if (detPeb.instanceColor) detPeb.instanceColor.needsUpdate = true;
   }
+  // who bends the grass: you (or your car) and the four nearest people, figments or animals
+  const near5 = [];
+  function pushGrass(dt) {
+    const L = detUniforms.uPush.value, p = player.pos, low = player.grounded || ride.mode === 'drive' ? 1 : 0, you = L[0];
+    you.x = p.x; you.y = p.z; you.z = ride.mode === 'drive' ? 2.1 : 0.62 * Math.max(1, W.bigK || 1); you.w += (low - you.w) * Math.min(1, dt * 12);
+    near5.length = 0;
+    const add = (x, z, r) => { const d = Math.hypot(x - p.x, z - p.z); if (d < DET_R) near5.push([d, x, z, r]); };
+    for (const q of life.peds) add(q.obj.position.x, q.obj.position.z, 0.5);
+    if (W.foes) for (const m of W.foes()) if (!m.dead && !(m.alt > 0.6)) add(m.x, m.z, Math.min(3, 0.4 + (m.r || 0.5)));
+    near5.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < 5; i++) { const q = near5[i - 1], v = L[i]; if (q) v.set(q[1], q[2], q[3], 1); else v.w = 0; }
+  }
   function updateDetail(dt) {
     if (DET_R !== PERF.detailR) { DET_R = PERF.detailR; detKey = ''; }
     if (LOW || W.detailOff || DET_R <= 0) { if (detGrass) { detGrass.count = detPeb.count = 0; for (const m of detSmall) m.count = 0; } return; }
-    detUniforms.uTime.value += dt;
+    detUniforms.uTime.value += dt; pushGrass(dt);
     detailMeshes();
     const px = player.pos.x, pz = player.pos.z, key = Math.floor(px / 4) + ',' + Math.floor(pz / 4);
     detT -= dt;
@@ -8591,7 +8700,7 @@ float cftWhole() {
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
-    TREEU.uWind.value += dt;
+    { const G = TREEU.cftGale.value, a = 0.65 + 0.5 * Math.sin(TREEU.uWind.value * 0.013); TREEU.uWind.value += dt; G.x = Math.cos(a); G.y = Math.sin(a); G.z = TREEU.uWind.value; G.w = STILL || !FXO.gust ? 0 : 0.6 + 0.5 * Math.max(W.rain || 0, rainNow); }
     PM('lod', () => updateLod(dt));
     PM('detail', () => updateDetail(dt));
     updateCamera(dt);
@@ -8742,6 +8851,12 @@ float cftWhole() {
     }
     { const now = performance.now(); capeDraw(Math.min(0.05, capeT ? (now - capeT) / 1000 : 0.016)); capeT = now; }   // after the models' bones are set
     if (!POST) { renderer.render(scene, camera); return; }
+    { // the last pass (cft-post FIN_FS): what goes by blurs, you and what you ride stay sharp; in a conversation the street behind goes soft
+      const F = POST.fin, c = W.cine, now = performance.now(); F.dt = Math.min(0.1, Math.max(0.002, (now - (F.t || now - 16)) / 1000)); F.t = now;
+      F.keep = Math.hypot(camera.position.x - player.pos.x, camera.position.y - player.pos.y - 1, camera.position.z - player.pos.z) + (ride.mode === 'drive' ? 3.4 : 1.3);
+      if (c) F.focus = Math.max(1, Math.hypot(c.pos.x - c.look.x, c.pos.y - c.look.y, c.pos.z - c.look.z));
+      F.dof += ((c && F.focus < 9 ? 1 : 0) - F.dof) * (c ? 0.12 : 0.3); if (F.dof < 0.01) F.dof = 0;
+      const v = ride.mode === 'drive' ? Math.abs(player.speed) : Math.hypot(player.vel.x, player.vel.y || 0, player.vel.z, player.grounded ? 0 : player.vy); F.k = c ? 0 : Math.min(1, Math.max(0, (v - 8) / 14)); }
     POST.render(scene, camera);
   }
 
@@ -8811,6 +8926,21 @@ float cftWhole() {
   // gets a figure's pictures onto the GPU one at a time, a few frames apart, before it is drawn for the first time
   W.preUpload = async g => { const seen = new Set(); g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !renderer.properties.get(m[k]).__webglInit) seen.add(m[k]); }); for (const t of seen) { if (destroyed) return; const t0 = performance.now(); renderer.initTexture(t); (W.upMs = W.upMs || []).push(Math.round(performance.now() - t0)); await new Promise(r => setTimeout(r, 40)); } };
   W.myBody = () => body;
+  // Inside a building (cft-inside.js): one figure's bones and face, wherever it is, and the city's own light tricks off while a room is drawn
+  W.syncOne = (g, dt) => { const u = g.userData; if (u.model) { if (g.parent) g.updateWorldMatrix(true, false); syncModels(dt, g); g.updateMatrixWorld(true); } else if (u.hair) hairBend(u.hair, dt); };
+  let outLight = null;
+  W.insideLights = on => {
+    if (on === !!outLight) return;
+    if (on) {
+      outLight = { off: CGU.cftOff.value, up: renderer.shadowMap.needsUpdate, a: GFX ? [GFX.sun4, GFX.sunC, GFX.fx4, GFX.env4, GFX.lampC].map(q => q && [q, Array.from(q)]) : [] };
+      CGU.cftOff.value = 1; renderer.shadowMap.needsUpdate = false;
+      if (GFX) { GFX.sun4[3] = 0; GFX.sunC[3] = 0; GFX.fx4[0] = GFX.fx4[1] = 0; for (const q of [GFX.env4, GFX.lampC]) if (q) q.fill(0); }
+    } else {
+      CGU.cftOff.value = outLight.off; renderer.shadowMap.needsUpdate = outLight.up;
+      for (const q of outLight.a) if (q) for (let i = 0; i < q[1].length; i++) q[0][i] = q[1][i];
+      outLight = null;
+    }
+  };
 
   // ---------------------------------------------------------------- little effects: bursts of emoji, comic words
   const fx = [];
@@ -8879,7 +9009,9 @@ float cftWhole() {
     const people = [], add = o => { if (o) objs.push(o); return o; };
     if (!LOW && W.modelsOn() && Object.keys(W.crowdModels()).length) {
       for (const [seed, h] of [[7, 1], [11, 0.55]]) { try { people.push(add(W.realPerson(Object.assign(W.randomLook(seed), { h }), h < 1 ? 'kid' : null))); } catch (e) { /* no models */ } }
-      try { for (const far of [false, true]) { const g = add(W.person(Object.assign(W.randomLook(5), { model: 'marcus' }))); g.userData.warmFar = far; people.push(g); } } catch (e) { /* no models */ }   // a mission giver's body has shaders of its own, near and (the lighter one) far
+      try { for (const far of [false, true]) { const g = add(W.person(Object.assign(W.randomLook(5), { model: 'marcus' }))); g.userData.warmFar = far; people.push(g); }
+        for (const l of [{ model: 'marcus' }, null]) { const g = add(l ? W.person(Object.assign(W.randomLook(5), l)) : W.realPerson(Object.assign(W.randomLook(7), { h: 1 }))); g.userData.mood = 'joy'; g.userData.moodT = 9; people.push(g); } }   // and with a face that moves: another kind of mesh for the driver (2026-12-29)
+      catch (e) { /* no models */ }   // a mission giver's body has shaders of its own, near and (the lighter one) far
     }
     const monNames = [...new Set(Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k)).flatMap(k => MON_MODELS[k]))];
     const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n] || monFailed.has(n)) && (!body || body.userData.model || !body.userData.modelId);
@@ -8913,7 +9045,7 @@ float cftWhole() {
         const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), c0 = performance.now();
         const progs = () => (renderer.info.programs || []).map(p => p.program).filter(Boolean);
         info.programs = progs().length;
-        const drawAll = () => {
+        const drawAll = async () => {
           info.compile = Math.round(performance.now() - c0);
           const d0 = performance.now();
           try {
@@ -8922,7 +9054,8 @@ float cftWhole() {
             if (PS) { PS.on = Object.assign({}, POST.on); POST.level = 3; POST.warm = true; for (const k in POST.on) POST.on[k] = true; POST.params.ao = Math.max(0.2, PS.ao || 0); }
             try { for (let i = 0; i < 3; i++) { if (!LOW) renderer.shadowMap.needsUpdate = true; draw(); } }
             finally { if (PS) { POST.warm = false; Object.assign(POST.on, PS.on); POST.level = PS.level; POST.params.ao = PS.ao; POST.params.refl = PS.refl; } }
-            W.headShot(body);   // the photo studio's own target, so the first face costs nothing later
+            // the photo studio's own target, for every kind of person: the first portrait of a mission giver froze the game for 0.2 s
+            for (const g of [body, ...people]) { if (g && !(g.userData.warmFar)) await Promise.race([W.headShot(g), new Promise(r => setTimeout(r, 1200))]); if (destroyed) return done(); }
             gl.finish();   // wait for the driver to really build everything (the shadow and post shaders made by these draws)
           } catch (e) { console.warn('[cft] warm-up', e); }
           info.draw = Math.round(performance.now() - d0);
@@ -8989,6 +9122,7 @@ float cftWhole() {
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;
       if (edge && !mk.edge) continue;
       if (edge) { sx *= lim / d; sz *= lim / d; }
+      if (mk.paint) { mk.paint(g, R + sx, R + sz, mk.r * dpr * (edge ? 0.8 : 1)); continue; }   // a place with a picture of its own (cft-cinema.js)
       const x = R + sx, y = R + sz, r = (mk.r || 5) * dpr * (edge ? (mk.letter ? 0.8 : 0.62) : 1);   // far shops and events: small on the rim, the mission letters (cft-ui placeBadges) sit over them
       if (edge && mk.letter) { // off the map: a little arrow points the way (GTA-style)
         const a = Math.atan2(sz, sx);
@@ -9031,6 +9165,7 @@ float cftWhole() {
       const x = Wd / 2 + (mk.x - o.cx) * k, y = H / 2 + (mk.z - o.cz) * k;
       if (x < -20 || y < -20 || x > Wd + 20 || y > H + 20) continue;
       const r = (mk.r || 6) * dpr;
+      if (mk.paint) { mk.paint(g, x, y, r, k > 0.5 && mk.name); continue; }
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = mk.color || '#ffc400'; g.fill();
       g.lineWidth = 1.5 * dpr; g.strokeStyle = mk.ring || 'rgba(0,0,0,.55)'; g.stroke();
       if (mk.letter) { g.font = '900 ' + Math.round(r * 1.35) + 'px Fredoka, Nunito, system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5 * dpr; g.strokeStyle = '#1f1a3d'; g.strokeText(mk.letter, x, y + 1); g.fillStyle = '#fff'; g.fillText(mk.letter, x, y + 1); }

@@ -14,7 +14,7 @@ const TALES = process.argv.includes('--tales');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-blocks-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word
@@ -70,6 +70,7 @@ for (const m of D.MISSIONS) {
     for (const l of (s.say || []).concat(...(s.opts || []).map(o => o.reply))) if (l !== '{diary}') add(s.who, l.replace(/^\?\w+=\w+\|/, ''), '', 'scene');
   }
 }
+if (!TALES) for (const w in D.ALREADY) for (const l of D.ALREADY[w]) add(w, l, '', 'say');   // you had done it before they asked (cft-game.js finish)
 if (TALES) for (const w in D.TALE.BARK) for (const l of D.TALE.BARK[w]) add(w, l, '', 'scene');   // what they shout in the battle
 if (!TALES) for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // the first thing anybody says to you (cft-camp.js endIntro)
 for (const ch of D.CHAPTERS) {

@@ -15,7 +15,7 @@ flowchart LR
   G --> H[talent points, stronger hits, more health, shop + mission unlocks]
   F --> I[outposts, fires, storms, MEGAs, rares ...]
   I --> J[loot drops, reputation, achievements]
-  I --> K[colour blocks: places freed, secrets, kills]
+  I --> K[colour blocks: stashes, stores, missions]
   K --> L[BLOCK RESTORED: cash + XP]
   I --> M[stickers, sets, the Dex]
 ```
@@ -133,10 +133,10 @@ Equipped items feed `bonus` (~L58), read across the game (stats, damage, armour,
 | Outposts appear (tier 8) | cft-hero.js | `outpostTick` (~L265), `D.OUTPOSTS` | Tom Hearton's and groceries occupied by a figment pack |
 | Liberate | cft-hero.js | `liberate` (~L311) | `save.hero.out[placeId] = day`, counters `liberated`, `lib_<kind>`; +5 max energy (`H.energyBonus` ~L263, read by cft-game.js `G.maxEnergy` ~L204) or +5 max health (`H.hpBonus` ~L264), capped by `D.OUTPOSTS[kind].cap`; XP `60 + 10L`; chest loot; `G.color.freed(pl, 'outpost')` |
 | Metro station freed | cft-fun.js | `freeStation` (~L679) | metro travel; `G.color.freed(pl, 'metro')`; boss loot |
-| Shop visited | cft-game.js | `findInteraction` → cft-color.js `C.visit` (~L139) | a small building-layer point |
-| Secret found | cft-camp.js | `openSecret` (~L1000) → cft-color.js `C.secret` (~L155) | street-layer progress |
-| Figment bonked | cft-fun.js | `hitMonster` (~L395) → cft-color.js `C.onKill` (~L161) | nature-layer progress (champion 2, rare/boss 3, guardian 5) |
-| Block restored | cft-color.js | `checkDone` (~L107) | all three layers full (`D.TUNE.color.libTarget`, `secretTarget`, `killTarget`): money `rewardCash × (1 + 0.15(L − 1))`, XP `rewardXp × (1 + 0.1(L − 1))`, counter `blocks` |
+| Shop visited | cft-game.js | `findInteraction` → cft-color.js `C.visit` (~L139) | counts for the streets only in a block without stores |
+| Secret found | cft-camp.js | `openSecret` (~L1000) → cft-color.js `C.secret` (~L155) | building-layer progress |
+| Mission done | cft-game.js | `completeMission` → cft-color.js `C.mission` | nature-layer progress of the mission's block (cft-blocks.js) |
+| Block restored | cft-color.js | `checkDone` (~L107) | all three layers full (`D.TUNE.color.secretNeed`, `storeNeed`, `missionNeed`): money `rewardCash × (1 + 0.15(L − 1))`, XP `rewardXp × (1 + 0.1(L − 1))`, counter `blocks` |
 
 Antennas help here: cft-wild.js `tuneIn` (~L224) reveals the secrets of its 400 m square on the minimap (`X.markers`), which
 feeds the street layer. Full design: docs/colour-blocks.md.

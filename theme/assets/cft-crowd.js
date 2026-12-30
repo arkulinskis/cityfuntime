@@ -104,6 +104,9 @@ function create(ctx) {
     cPhoto(u, t, J) { // the camera at the eye, sometimes from a crouch
       const c = ease(3, 3.8, t % 10) * (1 - ease(8, 8.8, t % 10)); ik(u, 0, -0.02 - c * 0.3, 0.03, 0.13, 0.1 + c * 0.1); J.B.x = -0.1; J.AL.x = J.AR.x = 1.15; J.EL.x = J.ER.x = 1.72; J.AL.z = 0.16; J.AR.z = -0.16; J.H.x = -0.02; J.H.z = 0.05; level(u, 0);
     },
+    photo(u, t, J) { // you, taking a picture: up to the eye in a third of a second, a little nod at the click
+      const k = ease(0, 0.34, t), n = beat(t, 9, 0.5, 0.58, 0.62, 0.8); stand(u, t, J, { w: 0.14 }); ik(u, 0, -0.03 * k, 0.03, 0.14, 0.12); J.B.x = -0.1 * k; J.AL.x = J.AR.x = 0.1 + 1.05 * k; J.EL.x = J.ER.x = 0.2 + 1.52 * k; J.AL.z = 0.42 * k; J.AR.z = -0.16 * k; J.H.x = -0.02 + n * 0.08; J.H.z = 0.05 * k; level(u, 0);
+    },
     cPosing(u, t, J) { const k = Math.floor(t / 2.4) % 4, m = P[['cHips', 'cSelfie', 'cGroove', 'cFold'][k]]; m(u, t, J); if (k === 1) { J.AR.x = 2.75; J.AR.z = 0.35; } J.H.y = 0; J.H.x = 0.05; },
     cChi(u, t, J) { // cloud hands, slowly
       const a = t * 0.62, s = sin(a), c = cos(a); ik(u, s * 0.1, -0.13 - 0.03 * c, 0, 0.2, 0); J.B.y = s * 0.45; J.AR.x = 1.05 + c * 0.42; J.AR.z = 0.1 + s * 0.2; J.ER.x = 0.75; J.ER.z = -0.45; J.AL.x = 1.05 - c * 0.42; J.AL.z = -0.1 + s * 0.2; J.EL.x = 0.75; J.EL.z = 0.45; J.H.y = s * 0.2;
@@ -411,7 +414,7 @@ function create(ctx) {
   function show(id, x, z, yaw) { const sp = x == null ? findSpot(SCENES[id], { near: 5, far: 90, any: true }) : { x, z, yaw: yaw || 0, room: SCENES[id].where === 'pave' ? 1 : 0 }; if (!sp) return null; const s = stage(id, sp); while (s.todo.length) addOne(s); return s; }
 
   const poses = {}; for (const k in P) poses[k] = (u, dt) => { const t = clock(u, dt); u.ikA = null; P[k](u, t, joints(u)); if (u.ikA) ctx.plant(u, ...u.ikA); else ctx.pin(u); };
-  return { poses, low: LOWP, before, after, spawned, tick, reset, drop, scenes, show, errand, start, thing, ids: Object.keys(SCENES), stats: () => ({ busy: life.peds.filter(p => p.act).length, pairs: life.peds.filter(p => p.lead).length, scenes: scenes.map(s => s.id) }) };
+  return { poses, low: LOWP, make: thing, before, after, spawned, tick, reset, drop, scenes, show, errand, start, thing, ids: Object.keys(SCENES), stats: () => ({ busy: life.peds.filter(p => p.act).length, pairs: life.peds.filter(p => p.lead).length, scenes: scenes.map(s => s.id) }) };
 }
 window.CFTCrowd = { create };
 })();

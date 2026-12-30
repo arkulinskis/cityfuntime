@@ -71,55 +71,45 @@ window.__colOut = []; window.__colDone = false;
     ok(full > grey * 2 + 0.03, 'the rendered city goes grey in a grey block and colourful in a full one (' + grey.toFixed(2) + ' -> ' + full.toFixed(2) + ')');
     ok(W.greyify && document.querySelector('[data-colour]'), 'the 🎨 chip is in the HUD');
 
-    // ---------- 🏠 buildings: walking into shops, an outpost, a metro station
-    const shops = G.allPlaces().filter(pl => C.test.worth(pl) && pl.kind !== 'metro' && pl.kind !== 'hearton' && pl.kind !== 'grocery' && W.blockOf(pl.pin.x, pl.pin.z).key === '0_0');
-    ok(shops.length >= 3, 'block 0,0 has shops to free (' + shops.length + ' known)');
-    const p0 = C.progress('0_0').lv[0];
-    for (const pl of shops.slice(0, 3)) C.visit(pl);
-    const p1 = C.progress('0_0').lv[0];
-    ok(p1 > p0, 'walking into shops brings the buildings\' colour back (' + Math.round(p0 * 100) + '% -> ' + Math.round(p1 * 100) + '%)');
-    const v0 = C.progress('0_0').lib; C.visit(shops[0]);
-    ok(C.progress('0_0').lib === v0, 'the same shop only counts once');
-    const outp = G.allPlaces().find(pl => (pl.kind === 'grocery' || pl.kind === 'hearton') && W.blockOf(pl.pin.x, pl.pin.z).key === '0_0');
-    if (outp) { const l0 = C.progress('0_0').lib; C.freed(outp, 'outpost'); ok(C.progress('0_0').lib - l0 >= TC.wOutpost - 0.01, 'liberating an outpost counts ' + TC.wOutpost + ' points'); }
+    // ---------- 🛣️ streets: liberated stores (half of the block's)
+    const isStore = pl => pl.kind === 'grocery' || pl.kind === 'hearton', at0 = pl => W.blockOf(pl.pin.x, pl.pin.z).key === '0_0';
+    const outp = G.allPlaces().find(pl => isStore(pl) && at0(pl)), p0 = C.progress('0_0');
+    ok(p0.need[1] === Math.max(1, Math.ceil(p0.all[1] * TC.storeNeed)), 'half of the stores: ' + p0.need[1] + ' of ' + p0.all[1]);
+    if (outp) { C.freed(outp, 'outpost'); const q = C.progress('0_0'); ok(q.have[1] === p0.have[1] + 1 && q.lv[1] > p0.lv[1], 'liberating a store brings the streets back (' + Math.round(q.lv[1] * 100) + '%)'); C.freed(outp, 'outpost'); ok(C.progress('0_0').have[1] === q.have[1], 'the same store only counts once'); }
     else info('no outpost in block 0,0 here');
-    // the gate (2026-12-28): liberation decides how much of the rest can show
-    { const b = s.color.b['0_0'], keep = JSON.stringify(b), k0 = b.kills, m0 = s.m; b.kills = TC.killTarget; for (const id in b.lib) if (!s.color.visited[id]) delete b.lib[id];
-      const q = C.progress('0_0'); ok(Math.abs(q.lv[2] - TC.gateHome) < 0.01 && q.raw[2] === 1 && q.held[2] > 0.4, 'nothing liberated: all figments bonked shows only ' + Math.round(q.lv[2] * 100) + '% nature at home, the rest waits');
-      const far = s.color.b['7_7'] = { lib: {}, kills: 99, done: 0 }, q2 = C.progress('7_7'); ok(Math.abs(q2.lv[2] - TC.gateAway) < 0.01, 'in another block only ' + Math.round(q2.lv[2] * 100) + '%');
-      far.lib.a = 4; const q3 = C.progress('7_7'); far.lib.b = TC.libTarget; const q4 = C.progress('7_7'); ok(q3.lv[2] > q2.lv[2] + 0.1 && q3.avg > q2.avg + 0.08 && q4.lv[2] === 1, 'each place liberated lets more of it out (' + [q2, q3, q4].map(z => Math.round(z.avg * 100) + '%').join(' -> ') + ')');
-      far.lib = {}; for (let i = 0; i < 40; i++) { far.lib['s' + i] = 1; s.color.visited['s' + i] = 1; } const q5 = C.progress('7_7'); ok(q5.lv[0] <= TC.shopShare + 0.001 && q5.avg < 0.2, 'forty shops and 99 figments without a liberation: ' + Math.round(q5.avg * 100) + '%');
-      far.done = 1; ok(C.progress('7_7').lv.every(v => v === 1), 'a block restored before stays restored');
-      for (let i = 0; i < 40; i++) delete s.color.visited['s' + i]; delete s.color.b['7_7']; s.color.b['0_0'] = JSON.parse(keep); }
+    { const far = s.color.b['7_7'] = { lib: {}, sn: 40, hn: 9, done: 0 }, f = n => { far.lib = {}; for (let i = 0; i < n; i++) far.lib['t' + i] = 4; return C.progress('7_7').lv[1]; };
+      ok(f(10) === 0.5 && f(19) < 1 && f(20) === 1, 'forty stores: twenty'); far.sn = 6; ok(f(2) < 1 && f(3) === 1, 'six stores: three');
+      far.sn = 0; far.lib = {}; const sh = G.allPlaces().filter(pl => C.test.worth(pl) && !isStore(pl) && pl.kind !== 'metro').slice(0, 5); for (const pl of sh) { far.lib[pl.id] = 1; s.color.visited[pl.id] = 1; } ok(sh.length < 5 || C.progress('7_7').lv[1] === 1, 'no store at all: five shops walked into');
+      for (const pl of sh) delete s.color.visited[pl.id]; far.lib = {}; far.sn = 6;
+      // 🌳 nature in a block without a story: odd jobs
+      far.jobs = 2; const j3 = C.progress('7_7').lv[2]; far.jobs = 3; ok(j3 < 1 && C.progress('7_7').lv[2] === 1, 'a block without a story: three odd jobs');
+      far.done = 1; ok(C.progress('7_7').lv.every(v => v === 1), 'a block restored before stays restored'); delete s.color.b['7_7']; }
     // the scan picks up places freed elsewhere in the game (old saves too)
     const op2 = G.allPlaces().find(pl => (pl.kind === 'grocery' || pl.kind === 'hearton') && pl !== outp);
-    if (op2) { s.hero.out = s.hero.out || {}; s.hero.out[op2.id] = s.day; C.test.scan(); const k = W.blockOf(op2.pin.x, op2.pin.z).key; ok(s.color.b[k] && s.color.b[k].lib[op2.id] === TC.wOutpost, 'the scan counts outposts freed before (old saves keep their progress)'); }
+    if (op2) { s.hero.out = s.hero.out || {}; s.hero.out[op2.id] = s.day; C.test.scan(); const k = W.blockOf(op2.pin.x, op2.pin.z).key; ok(s.color.b[k] && s.color.b[k].lib[op2.id] > 0, 'the scan counts outposts freed before (old saves keep their progress)'); }
     // easing: the texture follows
     for (let i = 0; i < 12; i++) C.tick(0.5, false);
-    ok(W.blockColor(0, 0)[0] > 0.02, 'the block\'s building colour rises on screen (' + W.blockColor(0, 0)[0].toFixed(2) + ')');
+    if (outp) ok(W.blockColor(0, 0)[1] > 0.02, 'the block\'s street colour rises on screen (' + W.blockColor(0, 0)[1].toFixed(2) + ')');
 
-    // ---------- 🛣️ streets: secret stashes (counted from their ids)
+    // ---------- 🏠 buildings: secret stashes (counted from their ids)
     const hx = G.xz(s.color.origin), ll = G.ll(hx.x + 50, hx.z + 50), id = 'q' + Math.round(ll.lat * 20000) + ':' + Math.round(ll.lon * 20000);
     ok(C.test.secretBlock(id) === '0_0', 'a stash id tells which block it is in');
     s.camp.secrets = s.camp.secrets || {};
     const sec0 = C.progress('0_0').found;
     s.camp.secrets[id] = s.day; C.secret({ x: hx.x + 50, z: hx.z + 50 });
-    ok(C.progress('0_0').found === sec0 + 1 && C.progress('0_0').lv[1] > 0, 'finding a stash brings the streets\' colour back (' + Math.round(C.progress('0_0').lv[1] * 100) + '%)');
+    ok(C.progress('0_0').found === sec0 + 1 && C.progress('0_0').lv[0] > 0 && C.progress('0_0').need[0] === Math.ceil(C.progress('0_0').all[0] * TC.secretNeed), 'finding a stash brings the buildings\' colour back (' + Math.round(C.progress('0_0').lv[0] * 100) + '%)');
 
-    // ---------- 🌳 nature: figments bonked in the block
-    const k0 = C.progress('0_0').kills;
-    const m = F.spawnMonster('slime', pp.x + 3, pp.z, { lvl: 1, hp: 0.01 }); F.hitMonster(m, { dmg: 5, word: 'TEST' });
-    const champ = F.spawnMonster('slime', pp.x + 3, pp.z, { lvl: 1, hp: 0.01, champ: true }); F.hitMonster(champ, { dmg: 50, word: 'TEST' });
-    ok(C.progress('0_0').kills === k0 + 3, 'bonking figments in the block counts for its nature (+1, a champion +2)');
+    // ---------- 🌳 nature: the missions of the block
+    const mine = D.BLOCKS.ofBlock('home'), n0 = C.progress('0_0'), nx = mine.find(id => !s.m[id] || s.m[id].s !== 'done'); s.m[nx] = { s: 'done', done: 1 }; C.mission(nx);
+    ok(C.progress('0_0').have[2] === n0.have[2] + 1 && n0.need[2] === Math.ceil(mine.length * TC.missionNeed), 'missions colour the trees: ' + n0.need[2] + ' of ' + n0.all[2] + ' at home');
 
     // ---------- a layer fills, then BLOCK RESTORED
     const before = s.money, bl0 = c('blocks');
     const b = s.color.b['0_0'];
-    b.kills = TC.killTarget; for (let i = 0; i < TC.secretTarget; i++) s.camp.secrets['q9' + i + ':9' + i] = 1;   // ids elsewhere: not this block
-    for (let i = 0; i < TC.secretTarget; i++) { const q = G.ll(hx.x + 20 + i * 7, hx.z - 30); s.camp.secrets['q' + Math.round(q.lat * 20000) + ':' + Math.round(q.lon * 20000)] = 1; }
-    for (const pl of G.allPlaces()) if (W.blockOf(pl.pin.x, pl.pin.z).key === '0_0' && C.test.worth(pl)) { b.lib[pl.id] = C.test.worth(pl); if (!/^(hearton|grocery|metro)$/.test(pl.kind)) s.color.visited[pl.id] = 1; }
-    b.lib.extra = TC.libTarget;
-    C.onKill({ x: pp.x, z: pp.z, def: {} });
+    for (let i = 0; i < TC.stashes; i++) { s.camp.secrets['q9' + i + ':9' + i] = 1; const q = G.ll(hx.x + 20 + i * 7, hx.z - 30); s.camp.secrets['q' + Math.round(q.lat * 20000) + ':' + Math.round(q.lon * 20000)] = 1; }   // the first ones are elsewhere: not this block
+    for (let i = 0; i < C.progress('0_0').need[1] + 5; i++) b.lib['x' + i] = 4;
+    for (const id of mine) s.m[id] = { s: 'done', done: 1 };
+    C.mission(mine[0]);
     ok(b.done && c('blocks') === bl0 + 1 && s.money > before, 'all three layers full = BLOCK RESTORED (+$' + (s.money - before) + ', blocks ' + c('blocks') + ')');
     for (let i = 0; i < 20; i++) C.tick(0.5, false);
     const lvF = W.blockColor(0, 0);

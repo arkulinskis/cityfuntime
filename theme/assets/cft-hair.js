@@ -42,6 +42,9 @@ const rgb = c => [c >> 16 & 255, c >> 8 & 255, c & 255];
 const natural = h => { let best = h, d = 46; const a = rgb(h); for (const n of NATURAL) { const b = rgb(n), q = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (q < d) { d = q; best = n; } } return best; };
 const DYES = [0xff3d8b, 0x22d3c5, 0x8b5cff, 0xff8a1f, 0x4ade4a, 0x3b9dff, 0xffd21f, 0xff4b3e, 0xf7f3ff];
 // the atlas: 8 columns; v runs from the root (0) to the tip (1)
+// the dye nearest in hue to a shirt, or null for a grey, white or black one (a fixed list, so that people still share their hair)
+const hue = c => { const [r, g, b] = rgb(c), M = Math.max(r, g, b), d = M - Math.min(r, g, b); return d < 60 ? null : ((M === r ? (g - b) / d + 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) / 6; };
+const goesWith = c => { const h = hue(c); if (h == null) return null; let best = null, d = 1; for (const q of DYES) { const k = hue(q); if (k == null) continue; const e = Math.abs(k - h), f = Math.min(e, 1 - e); if (f < d) { d = f; best = q; } } return best; };
 const COLS = 8, C_WISP = 3, C_FULL = 4, C_WAVE = 5, C_CURL = 6, C_SOLID = 7;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
@@ -274,6 +277,7 @@ function create(THREE) {
     (m, R) => { // sky-high mohawk: shaved sides, a tall brush from the forehead to the nape, tips leaning back
       m.cap({ th: () => 1.025, sh: 0.55 }); m.edge({ len: 0.4 });
       const at = s => { const a = -1.05 + s * 2.95, az = a < 0 ? PI : 0, p = skull(az, Math.abs(a), 1.0), d = V(0, Math.cos(a * 0.62) + 0.12, Math.sin(a * 0.72) * 1.05).normalize(); return { p, d, h: 0.1 + 0.2 * Math.pow(Math.sin(PI * Math.pow(clamp(s, 0, 1) * 0.94 + 0.03, 0.85)), 0.8) }; };
+      for (const sx of [-1, 1]) for (let l = 0; l < 2; l++) for (let i = 0; i < 15; i++) { const s = (i + 0.5 * l + 0.4 * R()) / 15.5, q = at(s), az = Math.atan2(sx, -Math.cos(PI * s) * 1.7), lo = skull(az, Math.min(hairline(az) * (l ? 0.62 : 0.9), 1.6), 1.03), top = q.p.clone().addScaledVector(q.d, q.h * (0.16 + 0.16 * R())); top.x = sx * 0.024; m.ribbon(between(lo, top, 6, 1.045 + 0.012 * l, 0.006), { w: 0.018, k0: 0, k1: 0.22, root: 0.25, loose: 0, sh: 0.86 + 0.2 * R(), keep: i % 3 === 0 }); }
       const pt = (s, v, x, L) => { const q = at(s); return V(x, q.p.y + q.d.y * q.h * v * L, q.p.z + q.d.z * q.h * v * L + 0.05 * v * v * L); };
       for (const sx of [-1, 1]) {
         m.shell((u, v) => pt(u, v * 0.8, sx * 0.034 * Math.pow(1 - v, 0.6), 1), { nu: 16, nv: 5, open: true, c: V(-sx * 0.5, 0.15, 0.03), rep: 0.8, vol: 0.2, vary: 0.8, k: (u, v) => v * 0.75, sh: (u, v) => 0.55 + 0.4 * v });
@@ -302,18 +306,21 @@ function create(THREE) {
       for (const [x, d, w] of [[-0.72, -0.2, 0.026], [-0.2, 0.32, 0.034], [0.34, 0.3, 0.028], [0.72, 0.26, 0.024]]) { const az = PI + x, a = skull(az, 0.5, 1.08), c = skull(az, 0.84, 1.36), e = skull(az + d, 1.15, 1.42); e.y = Math.max(0.042, e.y); clump(spline([a, c, e], 6), w, 0.9, 0.4); }
     },
     (m, R) => { // soft-serve swirl: a fat rope of hair wound up to a point. With a cherry.
-      m.cap({ th: (az, e) => 1.1 + 0.1 * (1 - e) }); m.edge();
-      const F = t => { const a = t * 2 * PI * 4.35 + 2.6, r = 0.083 * Math.pow(1 - t, 0.78); return V(Math.sin(a) * r, 0.068 + 0.262 * Math.pow(t, 0.86), Math.cos(a) * r * 1.12 + 0.016 + 0.035 * t * t); }, rr = t => (0.047 * Math.pow(1 - t, 0.62) + 0.004) * (0.25 + 0.75 * smooth(0, 0.09, t)), pts = [];
-      for (let i = 0; i <= 84; i++) pts.push(F(i / 84));
-      m.shell((u, v) => { const a = u * 2 * PI, r = 0.062 * (1 - v); return V(Math.sin(a) * r, 0.06 + 0.24 * v, Math.cos(a) * r + 0.02); }, { nu: 8, nv: 3, sh: () => 0.45 });
+      m.cap({ th: () => 1.12 }); m.edge();
+      const TURN = 5.1, ax = t => 0.004 + 0.045 * t * t, rr = t => (0.041 * Math.pow(1 - t, 0.6) + 0.004) * (0.3 + 0.7 * smooth(0, 0.07, t)), F = t => {   // t 0..1 along the rope
+        const a = t * 2 * PI * TURN + 2.6, on = 1 - smooth(0.06, 0.42, t), r = lerp(0, 1.02, Math.pow(1 - t, 0.72)), h = skull(a, hairline(a) * 0.8, 1).y + 0.004, y = lerp(0.052 + 0.3 * Math.pow(t, 1.12), h + 0.27 * t, on), s = lerp(1, Math.sin(Math.min(1.5, hairline(a) * 0.8)), on);
+        return V(Math.sin(a) * RX * 1.06 * r * s, y, Math.cos(a) * RZ * 1.04 * r * s + ax(t));
+      }, pts = [];
+      for (let i = 0; i <= 96; i++) pts.push(F(i / 96));
+      m.shell((u, v) => { const a = u * 2 * PI, r = 0.07 * (1 - v); return V(Math.sin(a) * r, 0.05 + 0.26 * v, Math.cos(a) * r + 0.02); }, { nu: 8, nv: 3, sh: () => 0.45 });
       m.tube(pts, rr, 9, { k0: 0.2, k1: 1, rep: 9, vol: 0.12, root: 0.1, lod: 0.5, id: 0.5, c: V(0, 0.1, 0.016), sh: 0.9 });
       for (let i = 0; i < 58; i++) {   // locks lying in the coil, their ends coming loose
         const t0 = Math.pow(i / 58, 1.15) * 0.86, dt = 0.055 + 0.05 * R(), off = -0.9 + 1.9 * R(), p = [], nn = [];
-        for (let j = 0; j <= 6; j++) { const t = Math.min(0.995, t0 + dt * j / 6 * (1 + t0)), c = F(t), ax = V(0, c.y, 0.018 + 0.035 * t * t), o = c.clone().sub(ax); o.y = 0; o.normalize(); const d = o.multiplyScalar(Math.cos(off)).add(V(0, Math.sin(off), 0)); nn.push(d); p.push(c.addScaledVector(d, rr(t) + 0.0015 + (j === 6 ? 0.004 : 0))); }
+        for (let j = 0; j <= 6; j++) { const t = Math.min(0.995, t0 + dt * j / 6 * (1 + t0)), c = F(t), mid = V(0, c.y, ax(t)), o = c.clone().sub(mid); o.y = 0; o.normalize(); const d = o.multiplyScalar(Math.cos(off)).add(V(0, Math.sin(off), 0)); nn.push(d); p.push(c.addScaledVector(d, rr(t) + 0.0015 + (j === 6 ? 0.004 : 0))); }
         m.ribbon(p, { w: 0.019 * (1 - 0.6 * t0), nn, vol: 0, cup: 0.35, k0: 0.2 + 0.8 * t0, k1: Math.min(1, t0 + 0.32), id: 0.3 + 0.4 * R(), root: 0.12, loose: 0.1, sh: 0.92 + 0.22 * R() });
       }
-      for (let i = 0; i < 16; i++) { const az = (i + 0.5) / 16 * 2 * PI, a = skull(az, hairline(az) * 0.97, 1.07); m.ribbon(between(a, V(Math.sin(az + 0.5) * 0.07, 0.085, Math.cos(az + 0.5) * 0.08 + 0.016), 5, 1.13, 0.02), { w: 0.024, k1: 0.12, loose: 0, root: 0.15 }); }
-      const c = V(0.004, 0.352, 0.05), b = m.B(c); m.ball(c, 0.021, 0.02, 0.021, 0xd81e2c, b, 10, 8); m.tube(spline([c.clone().add(V(0, 0.016, 0)), c.clone().add(V(0.006, 0.04, 0)), c.clone().add(V(0.022, 0.058, 0.004))], 4), () => 0.0018, 4, { hex: 0x5a7a2c, b, root: 0 });
+      for (let i = 0; i < 26; i++) { const az = (i + 0.5) / 26 * 2 * PI, h = hairline(az); m.ribbon(between(skull(az, h * 0.985, 1.03), skull(az + 0.55, h * 0.72, 1.36), 5, 1.06, 0.05), { w: 0.02, k1: 0.12, loose: 0, root: 0.1, sh: 0.92 + 0.18 * R(), keep: i % 2 === 0 }); }   // swept off the hairline into the first turn
+      const c = F(1).add(V(0, 0.017, 0)), b = m.B(c); m.ball(c, 0.021, 0.02, 0.021, 0xd81e2c, b, 10, 8); m.tube(spline([c.clone().add(V(0, 0.016, 0)), c.clone().add(V(0.006, 0.04, 0)), c.clone().add(V(0.022, 0.058, 0.004))], 4), () => 0.0018, 4, { hex: 0x5a7a2c, b, root: 0 });
     },
     (m, R) => { // antenna braids: two thick braids that never heard of gravity
       m.cap({ th: (az, e) => 1.1 });
@@ -330,7 +337,7 @@ function create(THREE) {
       bangs(m, 9, { sweep: 0.3, k: 0.35 });
     },
     (m, R) => { // troll doll: a candle flame of soft hair, straight up
-      const f = (az, v, k) => { const h0 = skull(az, hairline(az), 1.0), a = az + 0.55 * v * v, r = curve([[0, 1.04], [0.12, 1.34], [0.32, 1.46], [0.55, 1.2], [0.8, 0.74], [1, 0.3]], v) * k; return V(Math.sin(a) * RX * r * lerp(Math.sin(hairline(az)), 1, smooth(0, 0.2, v)), lerp(h0.y, 0.39, Math.pow(v, 0.94)), Math.cos(a) * RZ * r * lerp(Math.sin(hairline(az)), 1, smooth(0, 0.2, v)) * (1 - 0.12 * v) + 0.004 + 0.03 * v * v); };
+      const f = (az, v, k) => { const h0 = skull(az, hairline(az), 1.0), a = az + 0.55 * v * v, r = curve([[0, 1.02], [0.14, 1.17], [0.36, 1.34], [0.58, 1.16], [0.8, 0.74], [1, 0.3]], v) * k; return V(Math.sin(a) * RX * r * lerp(Math.sin(hairline(az)), 1, smooth(0, 0.2, v)), lerp(h0.y, 0.39, Math.pow(v, 0.94)), Math.cos(a) * RZ * r * lerp(Math.sin(hairline(az)), 1, smooth(0, 0.2, v)) * (1 - 0.12 * v) + 0.004 + 0.03 * v * v); };
       m.C = V(0, 0.14, 0.015);
       m.shell((u, v) => f(u * 2 * PI, v * 0.86, 0.92), { nu: 20, nv: 10, rep: 1, vary: 0.9, k: (u, v) => v * 0.8, sh: (u, v) => 0.6 + 0.3 * v });
       m.edge({ len: 1.2 });
@@ -411,7 +418,7 @@ function create(THREE) {
         const n = l ? 7 : 8, a = (i / n - 0.5) * 2 * (l ? 1.45 : 1.62), L = (l ? 0.245 : 0.31) - 0.035 * Math.abs(a) / 1.6, zb = l ? 0.014 : 0.03, d = V(Math.sin(a), Math.cos(a), 0), s = V(Math.cos(a), -Math.sin(a), 0), p0 = V(Math.sin(a) * RX * 0.75, Math.cos(a) * CROWN * 0.72, zb), W = l ? 0.036 : 0.044;
         const at = (t, x, o) => p0.clone().addScaledVector(d, L * t).addScaledVector(s, x).add(V(0, 0, 0.06 * t * t + o + 7 * x * x));
         const wd = t => W * curve([[0, 0.4], [0.3, 0.62], [0.74, 1.05], [0.9, 0.86], [1, 0.3]], t), id = R();
-        for (const f of [-1, 1]) m.ribbon([0, 1, 2, 3, 4, 5, 6, 7].map(j => at(j / 7 * 0.97, 0, f * 0.003)), { w: 1, prof: wd, nn: Array(8).fill(V(0, 0.25, f)), vol: 0, cup: f * -0.15, col: C_FULL, k0: 0.0, k1: 0.75, root: 0.55, id, keep: true, loose: 0.22, sh: f > 0 ? 0.62 : 0.86 });
+        for (const f of [-1, 1]) m.ribbon([0, 1, 2, 3, 4, 5, 6, 7].map(j => at(j / 7 * 0.97, 0, f * 0.003)), { w: 1, prof: wd, nn: Array(8).fill(V(0, 0.25, f)), vol: 0, cup: f * -0.15, col: C_FULL, k0: 0.12, k1: 0.9, root: 0.4, id, keep: true, loose: 0.22, sh: f > 0 ? 0.95 : 0.88 });
         for (let j = 0; j < 7; j++) { const x = (j / 6 - 0.5) * 2, p = []; for (let q = 0; q <= 5; q++) { const t = lerp(0.12, 0.8 + 0.27 * (1 - x * x * 0.7) + 0.04 * R(), q / 5); p.push(at(t, x * wd(Math.min(1, t)) * 0.92, -0.007 - 0.003 * (j % 2))); } m.ribbon(p, { w: W * 0.42, nn: Array(6).fill(V(x * 0.5 * Math.cos(a), 0.2, -1)), vol: 0, flat: true, cup: 0, k0: 0.05, k1: 0.95, id: (id + (j % 3) * 0.03) % 1, loose: 0.24, root: 0.45, sh: 1 + 0.2 * R() }); }
         const c = at(0.76, 0, -0.013), b = m.B(c);   // the feather's eye: a flat coil of hair, darker in the middle
         for (const [r, k, z, sh] of [[0.6, 1, 0, 1.18], [0.36, 0.05, -0.005, 0.6], [0.15, 1, -0.009, 1.35]]) m.shell((u, v) => c.clone().addScaledVector(s, Math.sin(u * 2 * PI) * W * r * v).addScaledVector(d, Math.cos(u * 2 * PI) * W * r * 1.2 * v).add(V(0, 0, z - 0.006 * (1 - v * v))), { nu: 12, nv: 2, c: c.clone().add(V(0, 0, 0.2)), along: 'u', rep: 1, k: () => k, sh: () => sh, b, id });
@@ -438,7 +445,7 @@ function create(THREE) {
     },
     (m, R) => { // beehive with a tenant: thirty-five centimetres of hairspray and a rent-paying bird
       m.C = V(0, 0.14, 0.02); m.sway = 0.75;
-      const r = v => curve([[0, 1.0], [0.16, 1.3], [0.4, 1.34], [0.7, 1.05], [0.9, 0.7], [1, 0.42]], v), S = (az, v, o) => { const h = skull(az, hairline(az), 1).y, y = lerp(h, 0.365, v), band = Math.abs(Math.sin((v * 6.2 + az / (2 * PI)) * PI)), q = r(v) * (0.94 + 0.075 * Math.pow(band, 0.6)) + (o || 0), e = lerp(Math.sin(hairline(az)), 1, smooth(0, 0.18, v)); return V(Math.sin(az) * RX * q * e, y, Math.cos(az) * RZ * q * e * 0.95 + 0.004 + 0.035 * v); };
+      const r = v => curve([[0, 1.0], [0.2, 1.17], [0.46, 1.27], [0.72, 1.04], [0.9, 0.7], [1, 0.42]], v), S = (az, v, o) => { const h = skull(az, hairline(az), 1).y, y = lerp(h, 0.365, v), band = Math.abs(Math.sin((v * 6.2 + az / (2 * PI)) * PI)), q = r(v) * (0.94 + 0.075 * Math.pow(band, 0.6)) + (o || 0), e = lerp(Math.sin(hairline(az)), 1, smooth(0, 0.18, v)); return V(Math.sin(az) * RX * q * e, y, Math.cos(az) * RZ * q * e * 0.95 + 0.004 + 0.035 * v); };
       m.shell((u, v) => S(u * 2 * PI, v), { nu: 22, nv: 26, along: 'u', rep: 3, vary: 0.2, k: (u, v) => v * 0.8, sh: (u, v) => { const b = Math.abs(Math.sin((v * 6.2 + u) * PI)); return 0.55 + 0.45 * Math.pow(b, 0.5); } });
       m.edge();
       for (let i = 0; i < 64; i++) { const v0 = 0.12 + 0.84 * i / 64, a0 = R() * 6.28, L = 1.3 + 1.1 * R(), p = [], nn = []; const v1 = (Math.round(v0 * 6.2 + a0 / (2 * PI)) + 0.5 + (R() - 0.5) * 0.55 - a0 / (2 * PI)) / 6.2; for (let j = 0; j <= 7; j++) { const a = a0 + L * j / 7, q = S(a, clamp(v1 - (L * j / 7) / (2 * PI) / 6.2, 0.05, 1), 0.02 + (j === 7 ? 0.04 : 0)); p.push(q); nn.push(V(q.x, 0.02, q.z - 0.02)); } m.ribbon(p, { w: 0.0165, nn, vol: 0.2, cup: 0.5, k0: v0 * 0.8, k1: Math.min(1, v0 * 0.8 + 0.12), id: 0.35 + 0.3 * R(), root: 0.15, loose: 0.08, sh: 0.95 + 0.2 * R() }); }
@@ -452,14 +459,20 @@ function create(THREE) {
       for (const sx of [-1, 1]) { m.ball(B.clone().add(V(sx * 0.0095, 0.033, -0.0295)), 0.0042, 0.0046, 0.0035, 0xffffff, b, 6, 5); m.ball(B.clone().add(V(sx * 0.0095, 0.033, -0.0325)), 0.0022, 0.0026, 0.002, 0x15151a, b, 5, 4); m.ball(B.clone().add(V(sx * 0.021, 0.002, 0.005)), 0.006, 0.014, 0.02, 0x2f6fb8, b, 6, 5); }
     },
     (m, R) => { // cat on the head: brushed, sprayed and purring
-      m.cap({ th: () => 1.1 }); m.edge(); m.sway = 0.55; m.faceY = 0.05;
-      const parts = [[V(0, 0.155, 0.045), 0.088, 0.068, 0.115, 0], [V(0, 0.205, -0.072), 0.066, 0.056, 0.057, 0.15], [V(-0.055, 0.128, 0.1), 0.048, 0.042, 0.055, 0], [V(0.055, 0.128, 0.1), 0.048, 0.042, 0.055, 0]];
+      m.cap({ th: () => 1.12, k: () => 0.12 }); m.edge(); m.sway = 0.4; m.faceY = 0.05;
+      const parts = [[V(0, 0.103, 0.045), 0.096, 0.076, 0.112, 0.12], [V(0, 0.168, -0.062), 0.066, 0.056, 0.057, 0.2], [V(-0.066, 0.06, 0.07), 0.044, 0.058, 0.062, 0.12], [V(0.066, 0.06, 0.07), 0.044, 0.058, 0.062, 0.12]];
+      for (let i = 0; i < 74; i++) {   // the head's own hair: the same striped fur, brushed down to the hairline
+        const az = i * 2.39996, h = hairline(az), f = Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) > 2.2, e = h * (f ? 0.7 : 0.5 + 0.34 * Math.sqrt((i % 9) / 8)), p = [], st = Math.sin(e * 15) > 0.35 ? 0.9 : 0.12;
+        for (let j = 0; j <= 4; j++) p.push(skull(az, Math.min(h * 1.0, e + (f ? 0.27 : 0.42) * j / 4), 1.14 + 0.03 * Math.sin(j / 4 * PI) - 0.07 * smooth(2, 4, j)));
+        m.ribbon(p, { w: 0.02, k0: st, k1: st, root: 0.12, loose: 0, sh: 0.92 + 0.2 * R(), keep: i % 2 === 0 });
+      }
       const fur = (C, rx, ry, rz, k, n, flow, len) => {
         m.shell((u, v) => { const th = v * PI, a = u * 2 * PI; return V(C.x + Math.sin(th) * Math.sin(a) * rx, C.y + Math.cos(th) * ry, C.z + Math.sin(th) * Math.cos(a) * rz); }, { nu: 14, nv: 9, c: C, k: () => k, sh: () => 0.8, vary: 0.5 });
         for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 1.7, a = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), e = V(Math.sin(a) * q, y, Math.cos(a) * q), p = C.clone().add(V(e.x * rx, e.y * ry, e.z * rz).multiplyScalar(0.97)), nn = V(e.x / rx, e.y / ry, e.z / rz).normalize(), f = flow.clone().addScaledVector(nn, -flow.dot(nn)).normalize(); const st = Math.sin((p.z + 0.02) * 95) > 0.45 && y > -0.1 ? 0.95 : k; m.ribbon(path(p, f.multiplyScalar(1).addScaledVector(nn, 0.42), len * (0.8 + 0.5 * R()), 0, nn.clone().multiplyScalar(-0.42), 3), { w: 0.0145, c: C, vol: 0.8, col: i % 2, v0: 0.25, k0: st, k1: st, root: 0.3, loose: 0.08, sh: 0.92 + 0.22 * R() }); }
       };
       const bk = V(0, -0.15, 1);
-      fur(...parts[0], 84, bk, 0.052); fur(...parts[1], 56, bk, 0.03); fur(...parts[2], 18, bk, 0.04); fur(...parts[3], 18, bk, 0.04);
+      fur(...parts[0], 84, bk, 0.052); fur(...parts[1], 56, bk, 0.03); const dn = V(0, -1, 0.25); fur(...parts[2], 34, dn, 0.04); fur(...parts[3], 34, dn, 0.04);
+      for (const sx of [-1, 1]) { fur(V(sx * 0.094, 0.018, 0.004), 0.017, 0.044, 0.024, 0.2, 22, V(0, -1, 0), 0.026); fur(V(sx * 0.097, -0.03, -0.002), 0.0185, 0.017, 0.026, 0.95, 12, V(0, -0.4, -1), 0.016); }   // its back legs hang down in front of the ears: sideburns
       const H0 = parts[1][0], b = m.B(H0) ;
       for (const sx of [-1, 1]) {
         const e = H0.clone().add(V(sx * 0.038, 0.04, 0.004)), tip = e.clone().add(V(sx * 0.016, 0.052, 0.004));
@@ -469,10 +482,10 @@ function create(THREE) {
         m.tube(spline([E.clone().add(V(-0.0125, -0.003, 0.002 + (sx < 0 ? 0.006 : 0))), E.clone().add(V(0, 0.0065, -0.001)), E.clone().add(V(0.0125, -0.003, 0.002 + (sx > 0 ? 0.006 : 0)))], 6), () => 0.0022, 4, { hex: 0x1a1518, b, root: 0, lod: 1 });
         m.ball(H0.clone().add(V(sx * 0.0125, -0.0215, -0.054)), 0.0155, 0.0125, 0.012, 0xf4efe6, b, 8, 6);
         for (const y of [-1, 0, 1]) m.bar(H0.clone().add(V(sx * 0.02, -0.02 + y * 0.004, -0.06)), H0.clone().add(V(sx * 0.082, -0.018 + y * 0.013, -0.062)), 0.0008, 0xffffff, b);
-        fur(V(sx * 0.036, 0.112, -0.105), 0.02, 0.015, 0.032, 0.9, 12, V(0, 0, -1), 0.018);   // paws on the forehead
+        fur(V(sx * 0.036, 0.09, -0.098), 0.021, 0.016, 0.03, 0.9, 12, V(0, 0, -1), 0.018);   // paws on the forehead
       }
       m.ball(H0.clone().add(V(0, -0.0105, -0.0645)), 0.0062, 0.0045, 0.004, 0xef7f8d, b, 6, 5);
-      const tail = spline([V(0.03, 0.15, 0.15), V(0.075, 0.17, 0.195), V(0.11, 0.25, 0.19), V(0.09, 0.33, 0.155), V(0.045, 0.345, 0.14), V(0.035, 0.31, 0.145)], 16);
+      const tail = spline([V(0.02, 0.09, 0.14), V(0.06, 0.1, 0.19), V(0.105, 0.18, 0.195), V(0.09, 0.265, 0.16), V(0.045, 0.285, 0.14), V(0.035, 0.25, 0.145)], 16);
       m.tube(tail, t => 0.02 * (1 - 0.45 * t), 7, { k1: 1, rep: 2, c: V(0.07, 0.25, 0.17), loose: 0.6 });
       for (let i = 0; i < 40; i++) { const j = 1 + i % 14, a = i * 2.4, t = tail[j + 1].clone().sub(tail[j]).normalize(), s = t.clone().cross(V(0, 0, 1)).normalize(), u = t.clone().cross(s), e = s.multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a)); m.ribbon(path(tail[j].clone().addScaledVector(e, 0.013), t.clone().addScaledVector(e, 0.5), 0.045, 0, null, 2), { w: 0.013, c: tail[j], vol: 0.8, col: 1, v0: 0.25, k0: j / 14, k1: j / 14, root: 0.2, loose: 0.3 }); }
     },
@@ -535,9 +548,9 @@ function create(THREE) {
     (m, R) => { m.cap({ th: () => 1.15 }); m.edge({ len: 0.5 }); fall(m, -0.088, 2.12, 58, 0.01); if (!m.cover) bangs(m, 11, { w: 0.019, k: 0.3, wide: 0.75 }); },   // bob: to the jaw, with a fringe
     (m, R) => { // thin on top: a shiny crown, short sides
       const hi = 1.12;
-      if (!m.cover) m.shell((u, v) => skull(u * 2 * PI, Math.max(0.01, 1.24 * v), 1.035 - 0.07 * smooth(0.84, 1, v)), { nu: 24, nv: 8, c: V(0, 0, 0), hex: SKIN, b: 0 });
-      m.shell((u, v) => { const az = (u - 0.5) * 2 * 2.1, low = hairline(az), a = Math.min(low * 0.9, hi); return skull(az, lerp(a, low, v), v < 0.05 || v > 0.95 ? 1.0 : 1.09); }, { nu: 18, nv: 4, open: true, sh: () => 0.78, vary: 0.8 });
-      for (let i = 0; i < 54; i++) { const az = (i / 53 - 0.5) * 2 * 2.05, low = hairline(az), e = lerp(Math.min(low * 0.88, hi), low * 0.93, R()), s = Math.sign(az) || 1, p = []; for (let j = 0; j <= 3; j++) p.push(skull(az - s * 0.07 * j, e + 0.09 * j, 1.09 + 0.02 * Math.sin(j))); m.ribbon(p, { w: 0.017, k1: 0.2, root: 0.15, loose: 0, sh: 0.92 + 0.18 * R() }); }
+      if (!m.cover) m.shell((u, v) => skull(u * 2 * PI, Math.max(0.01, 1.24 * v), 1.075 - 0.1 * smooth(0.84, 1, v)), { nu: 24, nv: 8, c: V(0, 0, 0), hex: SKIN, b: 0 });
+      m.shell((u, v) => { const az = (u - 0.5) * 2 * 2.1, low = hairline(az), a = Math.min(low * 0.9, hi); return skull(az, lerp(a, low, v), v < 0.05 || v > 0.95 ? 1.02 : 1.12); }, { nu: 18, nv: 4, open: true, sh: () => 0.78, vary: 0.8 });
+      for (let i = 0; i < 54; i++) { const az = (i / 53 - 0.5) * 2 * 2.05, low = hairline(az), e = lerp(Math.min(low * 0.88, hi), low * 0.93, R()), s = Math.sign(az) || 1, p = []; for (let j = 0; j <= 3; j++) p.push(skull(az - s * 0.07 * j, e + 0.09 * j, 1.125 + 0.015 * Math.sin(j))); m.ribbon(p, { w: 0.017, k1: 0.2, root: 0.15, loose: 0, sh: 0.92 + 0.18 * R() }); }
     },
     (m, R) => { // side part: combed over from one side, a clean line
       m.cap({ th: (az, e) => 1.14 - 0.05 * e }); m.edge({ len: 0.5 });
@@ -595,7 +608,7 @@ function create(THREE) {
       let g = cache.get(key);
       if (!g) {
         const b = base(style, o.cover, o.lo), n = b.K.length, C = new Uint8Array(n * 3), f = DYE[mode] || DYE[0], put = (i, r, g2, b2) => { C[i * 3] = Math.min(255, r * 255); C[i * 3 + 1] = Math.min(255, g2 * 255); C[i * 3 + 2] = Math.min(255, b2 * 255); };
-        _a.setHex(root); _b.setHex(tip).multiplyScalar(0.88);
+        _a.setHex(root); { const l = 0.3 * _a.r + 0.59 * _a.g + 0.11 * _a.b, k = 0.075 * (1 - smooth(0.05, 0.4, l)); _a.r += k * 1.25; _a.g += k * 0.9; _a.b += k * 0.85; } _b.setHex(tip).multiplyScalar(0.88);
         for (let i = 0; i < n; i++) {
           if (b.HX[i] >= 0) { _h.setHex(b.HX[i] === SKIN ? (shadeSkin(o.skin == null ? 0xe9b98f : o.skin)) : b.HX[i]); put(i, _h.r, _h.g, _h.b); continue; }
           const id = b.ID[i], r1 = Math.abs(id * 13.7 % 1), r2 = Math.abs(id * 29.3 % 1), r3 = Math.abs(id * 53.9 % 1), d = clamp(f(b.K[i], r1, r2), 0, 1), l = 0.91 + 0.18 * r3, w = (r2 - 0.5) * 0.05, t = mode === 4 ? _b.setHSL((b.P[i * 3] * 2.3 + b.P[i * 3 + 1] * 1.9 + r2 * 0.12 + 1) % 1, 0.72, 0.55) : _b;
@@ -608,7 +621,7 @@ function create(THREE) {
       }
       return g;
     },
-    pick(look, own) {   // own = the model's real hair colour (the root matches what shows underneath)
+    pick(look, own, shirt) {   // own = the model's real hair colour (the root matches what shows underneath)
       if (look && look.me && look.wild < 0) look = Object.assign({}, look, { wild: null });   // the old "None": the plain Style now
       if (!look || look.wild === -1 || look.silly === 'cone' || look.silly === 'antlers' || look.silly === 'propeller') return null;
       const c = v => v == null ? 0 : v, cover = !!(look.hat || look.beanie || look.crown || look.hatted || look.silly === 'party');
@@ -622,6 +635,8 @@ function create(THREE) {
       // you, with no dye chosen: your own colour, a little lighter at the tips (2026-12-25: "dark brown came out red and black"); -2 = surprise me
       if (look.me && look.dye == null && look.dyeM == null) look = Object.assign({}, look, { dye: -1 });
       let tip = look.dye != null && look.dye >= 0 ? look.dye : p >= 12 ? DYES[s2 % DYES.length] : SOFT[s2 % SOFT.length];
+      if (style === 14 && look.dye == null) look = Object.assign({}, look, { dye: -1 });   // a cat keeps a cat's colours
+      if (look.dye == null && shirt != null && !look.me && mode !== 5) { const q = goesWith(shirt); if (q != null && s2 % 3) tip = q; }   // two in three: hair that goes with the clothes
       if (look.dye === -1 || (look.dye == null && mode === 5)) { const [r, g, b] = rgb(root), f = (1.16 + 0.5 * (1 - r / 255)) * (look.me ? 0.85 : 1), up = (v, a) => Math.min(255, Math.round(v * f + a)); tip = (up(r, 16) << 16) | (up(g, 9) << 8) | up(b * 0.92, 3); return { style, root, tip, mode: 5, cover, skin: look.skin }; }
       return { style, root, tip, mode, cover, skin: look.skin };
     },

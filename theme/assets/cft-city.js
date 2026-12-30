@@ -134,7 +134,7 @@ function attach(G) {
   S.tick = function (dt, paused) {
     if (!alive) return;
     if (!S.on()) { if (loops.size) for (const k of [...loops.keys()]) drop(k); S.want = {}; return; }
-    const talk = U.talking() || W.cine, vol = document.hidden ? 0 : talk ? T.duck : U.menuOpen() || paused ? T.menu : G.jokes && G.jokes.now ? T.joke : 1; S.vol = vol;
+    const talk = U.talking() || W.cine, vol = document.hidden || (G.inside && G.inside.on) ? 0 : talk ? T.duck : U.menuOpen() || paused ? T.menu : G.jokes && G.jokes.now ? T.joke : 1; S.vol = vol;
     if (ax && bus) bus.gain.setTargetAtTime(T.vol * vol, ax.currentTime, 0.35);
     if (paused || document.hidden) return;
     if (S.gush && (S.gush.t -= dt) <= 0) S.gush = null;

@@ -213,7 +213,9 @@ window.__funOut = []; window.__funDone = false;
       const walkSp = W.ride().walk * W.speedMul;
       let top = 0;
       ok(Math.hypot(ch.x - pp.x, ch.z - pp.z) >= 6, 'the owner bursts out a few steps away (' + Math.hypot(ch.x - pp.x, ch.z - pp.z).toFixed(1) + ' m), not on top of you');
-      sim(45);                                    // the head start while they shake a fist in the doorway
+      const k0 = [ch.x, ch.z]; sim(90);
+      ok(ch.wait > 0 && Math.hypot(ch.x - k0[0], ch.z - k0[1]) < 0.1 && /comes out in/.test(document.querySelector('[data-timer]').textContent), 'the owner says so first, from the doorway, and the clock counts it down');
+      sim(60);                                    // and off they go
       for (let i = 0; i < 12 && F.chasers.length; i++) {
         const ahead = W.randomWalkSpot(ch.x, ch.z, 14, 24) || { x: ch.x + 16, z: ch.z };
         W.teleport(ahead.x, ahead.z);
@@ -221,7 +223,7 @@ window.__funOut = []; window.__funDone = false;
         top = Math.max(top, Math.hypot(ch.x - kx, ch.z - kz));
       }
       info('chase state: chasers ' + F.chasers.length + (F.chasers[0] ? ' t ' + F.chasers[0].t.toFixed(1) + ' wait ' + F.chasers[0].wait.toFixed(2) + ' stun ' + F.chasers[0].stun.toFixed(2) : '') + ' busy ' + G.rt.busy + ' open ' + U.isOpen() + ' (' + [...document.querySelectorAll('.cft-ov')].map(o => o.className).join('|') + ') escapes ' + c('escapes') + ' caught ' + c('caught') + ' king ' + s.fun.king);
-      ok(top > 1 && top < walkSp * 0.92, 'the owner runs at ' + top.toFixed(1) + ' m/s at most; you walk at ' + walkSp.toFixed(1) + ' m/s: always faster');
+      ok(top > 1 && top < walkSp * 0.75, 'the owner runs at ' + top.toFixed(1) + ' m/s at most; you walk at ' + walkSp.toFixed(1) + ' m/s: always faster');
       for (let i = 0; i < 80 && F.chasers.length; i++) { W.teleport(ch.x + 70, ch.z); sim(10); }
       ok(!F.chasers.length && c('escapes') === 1 && c('caught') === 0, 'you got away (they are slower than your walk)');
       ok(s.fun.grudges[shop.id] > s.day, 'the shop has banned you for two days');
@@ -291,7 +293,7 @@ window.__funOut = []; window.__funDone = false;
     ok(F.startEvent('dogs') && F.event.dogs.length > 0, 'a pack of friendly dogs'); if (F.event) { F.event.t = 999; sim(2); }
 
     // ---------- missions, the phone, a new day, the save
-    ok(D.MISSIONS.filter(x => /^s-(armed|night-shift|king-blob|soup|crown|smooth|heartthrob|prank-war|banana|ufo)$/.test(x.id)).length === 10 && !!s.m['s-armed'] && !!s.m['s-banana'], 'ten new side stories; the first ones are open already');
+    ok(D.MISSIONS.filter(x => /^s-(armed|night-shift|king-blob|soup|crown|smooth|heartthrob|prank-war|banana|ufo)$/.test(x.id)).length === 10 && !!s.m['s-armed'] && G.getM('s-banana').blk === 'care', 'ten new side stories; the first is open already, the others wait in their blocks');
     G.accept('s-armed'); sim(40); await drain();
     ok(s.m['s-armed'].st === 1, '"Armed and Ridiculous": owning a weapon completes the first step');
     const b1 = c('bonks'); s.counters.bonks = b1 + 2; sim(40); await drain();

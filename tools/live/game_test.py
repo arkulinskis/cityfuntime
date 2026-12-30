@@ -22,6 +22,7 @@
     python -I tools/live/game_test.py --towers [OUTDIR]   only towertest.js (tall buildings are solid from the foot to the top; CFT_START="lat,lon" = another city)
     python -I tools/live/game_test.py --city [OUTDIR]     only citytest.js (the sounds of the city: what is heard where, and what stays silent)
     python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
+    python -I tools/live/game_test.py --rogues [OUTDIR]   only roguestest.js (three more villains, odd machines, super powers, small surprises: a bot plays every mission)
     python -I tools/live/game_test.py --snag [OUTDIR]     only snagtest.js (the six games round things you collect, played with the real controls)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -37,6 +38,8 @@
     python -I tools/live/game_test.py --capeshots [OUTDIR] no tests: the jacket cape from all sides, mission letters on both maps, the wheel's path badges, aiming each kind of path
     python -I tools/live/game_test.py --aimshots [OUTDIR] no tests: the sight on a wall, the web pulling, a 360° swing, a rainbow guide, the Dex gallery
     python -I tools/live/game_test.py --balance [OUTDIR] only balancetest.js (slot 5 shooter belt + scroll wheel + shooters in town, the bonk reach on the ground, weaknesses, balance overrides + live draft, feet on roads, light through the day)
+    python -I tools/live/game_test.py --cinema [OUTDIR]  only cinematest.js (the cinemas: icon, ticket window, the hall, a film, a date, back on the street); --cinemashots = pictures (CFT_GPU=1)
+    python -I tools/live/game_test.py --blocks [OUTDIR]  only blockstest.js (a story per 2 km block: invitations, tickets, the ride, the arrow back, the colour rules)
     python -I tools/live/game_test.py --color [OUTDIR]   only colortest.js (2 km colour blocks that start grey + their three layers, name plates over figments, looking up, every weapon's numbers, the raised reach arc)
     python -I tools/live/game_test.py --stunt [OUTDIR]    only stunttest.js (courses pop up in a car, boost, ramp launch, ring of fire, flips, rolls, wipeout, hop, fire alley, phone app)
     python -I tools/live/game_test.py --megacost [OUTDIR]    no tests: time and health a MEGA fight costs a dodger, a half dodger and a masher
@@ -74,6 +77,7 @@ Montreal's Plateau and runs the scripts inside the page. A few minutes: software
 simulation without drawing (window.CFT_TEST.norender). Not part of check.py. Screenshots land in OUTDIR.
 """
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -114,6 +118,7 @@ if _start:
 
 def script(name, done, result, wait):
     extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
+    if name == "roguestest.js" and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
     return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 
@@ -808,6 +813,16 @@ elif "--fightshots" in flags:
     steps = START + FIGHTSHOTS
 elif "--strikeshots" in flags:
     steps = START + STRIKESHOTS
+elif "--cinemashots" in flags:   # the cinema: the street by day and night, the maps, the ticket window, the hall from every seat (CFT_GPU=1)
+    _c = "(async () => { const G = window.__cft, W = G.W, U = G.ui, s = G.save, C = G.cinema, sleep = ms => new Promise(r => setTimeout(r, ms)); window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { calm: true, noLuck: true, noWhimsy: true, cinema: true }); try { return JSON.stringify(await (async () => { %s })() || 1); } catch (e) { return 'ERR ' + e.stack; } })()"
+    _hall = "const T = C.room.test; T.act('view'); return T.state();"
+    steps = START + [{"wait": 5000}, {"eval": _c % "U.closeAll(); if (G.camp) G.camp.skipIntro(); s.clock = 13; const q = C.goal(); if (!q) return 'none'; W.teleport(q.x, q.z); await sleep(3500); const pl = G.placesOf('cinema').sort((a, b) => Math.hypot(a.pin.x - q.x, a.pin.z - q.z) - Math.hypot(b.pin.x - q.x, b.pin.z - q.z))[0], f = G.frontOf(pl); window.__pl = pl; const nx = f.wall ? f.wall.nx : 0, nz = f.wall ? f.wall.nz : 1; const x = f.x + nx * 5 + nz * 2.5, z = f.z + nz * 5 - nx * 2.5; W.teleport(x, z, Math.atan2(nx, nz)); W.cam.yaw = Math.atan2(nx, nz) - 0.35; W.cam.pitch = 0.05; W.cam.dist = 8; return [pl.name, pl.virtual, !!f.wall, C.shown().length];"},
+        {"wait": 3500}, {"shot": "cin-street-day"}, {"eval": _c % "s.clock = 22; await sleep(200);"}, {"wait": 2500}, {"shot": "cin-street-night"},
+        {"eval": _c % "s.clock = 13; U.fullMap(); await sleep(900);"}, {"shot": "cin-map"}, {"eval": _c % "U.closeAll(); const p = s.friends; s.friends = Object.assign(p, { jay: 1, max: 1 }); s.partner = 'sam'; await sleep(300); C.menu(window.__pl); await sleep(900);"}, {"shot": "cin-menu"},
+        {"eval": _c % "U.closeAll(); const g = C.guests(); C.watch('nine', g[0], window.__pl); for (let i = 0; i < 120 && !(G.inside.on && !document.querySelector('.cft-in-cover.on')); i++) await sleep(100); await sleep(1500); return [g.map(q => q.name), C.room.test.state()];"}, {"shot": "cin-us"},
+        {"wait": 4200}, {"shot": "cin-dim"}, {"eval": _c % "for (let i = 0; i < 100 && C.room.test.state().phase !== 'film'; i++) await sleep(100); await sleep(9000); return [C.room.test.state(), C.room.test.vid.currentTime];"}, {"shot": "cin-seat"},
+        {"eval": _c % _hall}, {"wait": 900}, {"shot": "cin-eyes"}, {"eval": _c % _hall}, {"wait": 900}, {"shot": "cin-film"}, {"eval": _c % (_hall.replace("return", "T.act('cuddle'); T.act('corn'); await sleep(900); return"))}, {"wait": 100}, {"shot": "cin-cuddle"},
+        {"eval": _c % "const T = C.room.test; T.act('leave'); await sleep(2500); return [G.inside.on, G.state(), W.myBody().parent === W.avatar, U.isOpen()];"}, {"wait": 1500}, {"shot": "cin-after"}]
 elif "--magnetshots" in flags:
     steps = START + MAGNETSHOTS
 elif "--foeshots" in flags:
@@ -882,6 +897,8 @@ else:
         steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
     elif "--wild" in flags:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
+    elif "--rogues" in flags:
+        steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
     elif "--story" in flags:
         steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
     elif "--magnet" in flags:
@@ -916,6 +933,10 @@ else:
         steps += script("balancetest.js", "__balDone", "__balOut", 600000)
     elif "--game" in flags:   # only gametest.js, the first part of the whole run
         steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
+    elif "--cinema" in flags:
+        steps += script("cinematest.js", "__cinemaDone", "__cinemaOut", 300000)
+    elif "--blocks" in flags:
+        steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
     elif "--color" in flags:
         steps += script("colortest.js", "__colDone", "__colOut", 600000)
     elif "--house" in flags:
@@ -941,6 +962,7 @@ else:
             steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
             steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
             steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
+            steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
             steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
             steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
             steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
@@ -949,6 +971,8 @@ else:
             steps += SCALETEST
             steps += script("balancetest.js", "__balDone", "__balOut", 600000)
             steps += script("colortest.js", "__colDone", "__colOut", 600000)
+            steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
+            steps += script("cinematest.js", "__cinemaDone", "__cinemaOut", 300000)
             steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
             steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
     steps += [{"wait": 1500}, {"shot": "after"}]
@@ -969,13 +993,13 @@ for line in r.stdout.splitlines():
                 fails += 1
     elif evalfile == "perf" and (line.startswith("[eval] ") or line.startswith("[profile") or line[:8].strip().isdigit()):
         print(line)
-    elif line.startswith("[eval] ") and ("--shots" in flags or "--aerial" in flags or "--ground" in flags or "--crowdposes" in flags or "--livingshots" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
+    elif line.startswith("[eval] ") and ("--cinemashots" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--crowdposes" in flags or "--livingshots" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile):
         print(line)
     elif any(k in line for k in ("EXCEPTION", "console.error", "TIMEOUT", "EVAL ERROR", "driver error")):
         print(line)
         fails += 1
 print("screenshots:", out)
-if "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--crowdposes" in flags or "--livingshots" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
+if "--cinemashots" in flags or "--fightcost" in flags or "--megacost" in flags or "--shots" in flags or "--aerial" in flags or "--ground" in flags or "--crowdposes" in flags or "--livingshots" in flags or "--castshots" in flags or "--crowdshots" in flags or "--people" in flags or "--models" in flags or "--gfx" in flags or "--lookshots" in flags or "--fxshots" in flags or "--worldshots" in flags or "--long" in flags or "--monsters" in flags or "--heroshots" in flags or "--boroshots" in flags or "--chaosshots" in flags or "--lifeshots" in flags or "--talkshots" in flags or "--campshots" in flags or "--aimshots" in flags or "--stuntshots" in flags or "--fightshots" in flags or "--capeshots" in flags or "--strikeshots" in flags or "--scaleshots" in flags or "--gfxsetshots" in flags or "--cineshots" in flags or evalfile:
     sys.exit(1 if fails else 0)
 print("GAME TEST " + ("PASSED (%d checks)" % passes if not fails and passes else "FAILED (%d)" % fails))
 sys.exit(1 if fails or not passes else 0)

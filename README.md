@@ -528,6 +528,7 @@ python -I tools/live/game_test.py --people DIR   # close-ups of the characters: 
 python -I tools/live/game_test.py --models DIR   # the 3D models up close: faces, silly extras, vehicles, trees, bushes, animals
 python -I tools/live/game_test.py --long DIR     # the Character / Reputation / Achievements apps, a Legendary drop, a rare monster
 python -I tools/live/game_test.py --monsters DIR # the 15 monster types, a metro guardian, a fight, loot gear on you
+python -I tools/live/game_test.py --blocks       # a story per 2 km block
 python -I tools/live/game_test.py --color        # colour blocks, name plates, looking up, weapon numbers
 python -I tools/live/game_test.py --balance      # distance weapons, shooters in town, the reach arc, weaknesses, balance values, feet, light
 git push origin master                           # the deploy: Anvil pulls master
@@ -548,8 +549,14 @@ theme/assets/cft-world.js     the 3D city: tile streaming, buildings, roads, tre
                               shop signs, people, traffic, pigeons, monsters' and props' shapes, rides, day/night, minimap
 theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named places (poi layer)
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
+theme/assets/cft-blocks.js    a story per 2 km block (+ cft-blocks-data.js: which missions live where)
+theme/assets/cft-inside.js    rooms inside buildings (own scene, drawn instead of the city)
+theme/assets/cft-cinema.js    the cinemas: marquee, ticket window, hall with a real screen, two films
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
 theme/assets/cft-life.js      the five needs: chapters, how loud the figments get, calling somebody, the ending
+theme/assets/cft-rogues.js    three more villains (Careful, Greener & Greener, Buzz) and the odd machines (text in cft-rogues-data.js)
+theme/assets/cft-super.js     super powers that wear off, made better with character points
+theme/assets/cft-surprise.js  fourteen small surprises that happen near you
 theme/assets/cft-story.js     the three villains: taken streets, the snail, scenes with decisions, endings (text in cft-story-data.js)
 theme/assets/cft-foes.js      which figments you meet: the level ladder, introductions, neighbourhood crews, colours and sizes
 theme/assets/cft-wiki.js      Admin > Balance: the wiki of characters and numbers, editable, live test + publish

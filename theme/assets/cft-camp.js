@@ -1037,7 +1037,7 @@ function attach(G, api) {
   K.spawnMega = function (x, z, def, intro) {
     { const d = Math.hypot(x - P().x, z - P().z); if (d > 14 && d < 90 && (W.roofAt(x, z) != null || !clearLine(x, gy(x, z) + 6, z))) { const q = openPlace(x, z, d, 12); if (q) { x = q.x; z = q.z; } } }   // never born inside or behind a house
     if (!def) { const all = G.foes ? G.foes.megas() : CP.MEGA, ok = all.filter(d => W.monsterReady(d.kind)); for (const d of all) W.needMonster(d.kind); def = pick(ok.length ? ok : all); }   // only kinds you have reached, and in their own body (not a stand-in while its model loads)
-    const L = lvl(), obj = def.make && G.story ? G.story.office() : W.monster(def.kind), size = def.size;
+    const L = lvl(), obj = def.make && G.story ? G.story.mega(def.make) : W.monster(def.kind), size = def.size;
     obj.userData.size = size; obj.scale.setScalar(size);
     obj.traverse(c => { if (c.isMesh) c.castShadow = !LOW; });
     const bb = new THREE.Box3().setFromObject(obj), wide = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;   // its real width: the camera needs it (megaView)
@@ -1331,7 +1331,7 @@ function attach(G, api) {
     }
     m.obj.position.x = m.x; m.obj.position.z = m.z;
     if (m.state !== 'stomp') m.obj.position.y = m.state === 'mv' ? gy(m.x, m.z) : g0;
-    if (m.obj.userData.office) G.story.animOffice(m.obj, dt, sp); else W.animateMonster(m.obj, dt, sp * 0.4);
+    if (m.obj.userData.anim) m.obj.userData.anim(m.obj, dt, sp); else if (m.obj.userData.office) G.story.animOffice(m.obj, dt, sp); else W.animateMonster(m.obj, dt, sp * 0.4);
     if (m.mv) G.moves.pose(m, dt);
     m.label.position.set(m.x, m.obj.position.y + m.h + 3.5, m.z);
     m.label.visible = d < 260 && !m.hidden;
@@ -1520,6 +1520,12 @@ function attach(G, api) {
     }
     return 0;
   }
+  K.spare = [];
+  const capped = () => !!G.blocks && G.blocks.on() && !wants('secrets'), inOne = (q, k) => W.blockOf(q.x, q.z).key === k;
+  function room(c) {   // may this block have one more?
+    const k = W.blockOf(c.x, c.z).key, got = st().secrets, open = K.spots.filter(q => !got[q.id] && inOne(q, k)).length;
+    return open + G.color.progress(k).found < D.TUNE.color.stashes;
+  }
   K.analyse = function (s) {
     const B = s.buildings.filter(b => b.m < 2.5 && b.area > 12), gmin = T.secretGap[0], gmax = T.secretGap[1], cands = [];
     for (let i = 0; i < B.length; i++) {
@@ -1552,7 +1558,11 @@ function attach(G, api) {
     }
     const good = cands.filter(c => c.out && c.enc >= 4 && c.road > 4).sort((a, b) => b.score - a.score), out = [];
     for (const c of good) { if (out.length >= T.secretsPerTile) break; if (out.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 30) && K.spots.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 30)) out.push(c); }
-    for (const c of out) { const ll = G.ll(c.x, c.z); c.id = 'q' + Math.round(ll.lat * 20000) + ':' + Math.round(ll.lon * 20000); K.spots.push(c); }
+    for (const c of out) { const ll = G.ll(c.x, c.z); c.id = 'q' + Math.round(ll.lat * 20000) + ':' + Math.round(ll.lon * 20000); }
+    // a block has D.TUNE.color.stashes of them (2026-12-29: 80% of them are its orange bar), so one per tile and no more once it is full;
+    // the rest wait in K.spare for a mission that needs a stash right here (secretTick)
+    let n = 0; for (const c of out) if (st().secrets[c.id] || !capped() || (n < 1 && room(c))) { K.spots.push(c); n++; } else K.spare.push(c);
+    if (G.color) G.color.sub(s, out.length);
     return { cands: cands.length, spots: out };
   };
   function analyseTick(dt) {
@@ -1581,6 +1591,7 @@ function attach(G, api) {
     if (secretT > 0) return;
     secretT = 0.4;
     const p = P(), c = st();
+    if (K.spare.length && !capped()) K.spots.push(...K.spare.splice(0));
     // the nearest unfound spots get a stash; far ones lose it
     for (const [id, o] of K.stash) { if (c.secrets[id] || Math.hypot(o.sp.x - p.x, o.sp.z - p.z) > 230) { W.scene.remove(o.obj); K.stash.delete(id); } }
     const near = K.spots.filter(s => !c.secrets[s.id] && Math.hypot(s.x - p.x, s.z - p.z) < 200).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 14);
@@ -1589,15 +1600,15 @@ function attach(G, api) {
       const d = Math.hypot(o.sp.x - p.x, o.sp.z - p.z);
       o.obj.visible = d < T.secretSee;
       if (d < 18 && Math.random() < 0.3) W.burst(o.sp.x, gy(o.sp.x, o.sp.z) + 0.9, o.sp.z, '✨', 2, { spread: 0.8, up: 1.4, size: 0.35, life: 0.8, grav: 1 });
-      if (d < 22 && !hintSaid && G.storyOn() && G.hero) { hintSaid = true; G.hero.ticker('Psst... something glints in a gap near here. X: the Nosy-O-Meter beeps the way.', 'Your nosy side', '👃'); }
+      if (d < 22 && !hintSaid && G.storyOn() && G.hero) { hintSaid = true; G.hero.ticker('Psst... something glints in a gap near here. X rents a dog who can smell it.', 'Your nosy side', '👃'); }
     }
   }
   function openSecret(o) {
     const c = st(), s = save(), L = lvl();
     c.secrets[o.sp.id] = s.day;
     if (G.story) G.story.onSecret();
-    if (G.finder) G.finder.found();
-    if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the streets back
+    if (G.finder) G.finder.found(o.sp);
+    if (G.color) G.color.secret(o.sp);   // colour blocks: stashes bring the buildings back
     W.scene.remove(o.obj); K.stash.delete(o.sp.id);
     api.bump('secrets');
     let tot = 0; for (const r of CP.SECRET_LOOT) tot += r[1];
@@ -1643,7 +1654,7 @@ function attach(G, api) {
     const p = P();
     for (const f of K.fires) if (Math.abs(f.x - p.x) < 260 && Math.abs(f.z - p.z) < 260) list.push({ x: f.x, z: f.z, color: '#ff6a1a', r: 4, emoji: '🔥', ring: '#1f1a3d' });
     for (const m of K.megas) if (!m.dead) list.push({ x: m.x, z: m.z, color: '#ff2d6b', r: 10, emoji: m.def.e, ring: '#ffffff', edge: true });
-    for (const o of K.stash.values()) if (Math.hypot(o.sp.x - p.x, o.sp.z - p.z) < 30) list.push({ x: o.sp.x, z: o.sp.z, color: '#b79cff', r: 3.5, emoji: '✨', ring: '#1f1a3d' });
+    if (!(G.finder && G.finder.hunting())) for (const o of K.stash.values()) if (Math.hypot(o.sp.x - p.x, o.sp.z - p.z) < 30) list.push({ x: o.sp.x, z: o.sp.z, color: '#b79cff', r: 3.5, emoji: '✨', ring: '#1f1a3d' });
   };
   K.summary = function () {
     const c = st();

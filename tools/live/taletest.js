@@ -13,7 +13,7 @@ window.__taleOut = []; window.__taleDone = false;
   const go = q => { const w = W.clearAt(q.x, q.z, 0.5) ? q : W.nearestWalk(q.x, q.z, 30) || q; W.teleport(w.x, w.z); };
   const open = id => { const m = G.MISSION[id]; for (const r of m.req.m) if (!s.m[r] || s.m[r].s !== 'done') s.m[r] = { s: 'done', done: 1 }; };
   const DO = {
-    async choice(id, st, ms) { if (ms.tg && ms.tg.lat != null) go(G.xz(ms.tg)); sim(20); G.triggerStep(id); await drain(); return !!s.story.ch[st.key]; },
+    async choice(id, st, ms) { if (ms.tg && ms.tg.lat != null) go(G.xz(ms.tg)); sim(20); G.triggerStep(id); await drain(); return !st.key || !!s.story.ch[st.key]; },
     async collect(id, st) { for (let r = 0; r < 60 && G.curStep(id) === st; r++) { const k = G.rt.pickups.find(q => q.mission === id && !q.dead); if (k) W.teleport(k.x, k.z, 0); sim(12); await drain(); if (k && !k.dead && k.lift) { W.player.pos.y = k.gy; sim(3); } } return G.curStep(id) !== st; },
     async count(id, st) { s.counters[st.key] = (s.counters[st.key] || 0) + st.n; sim(40); return G.curStep(id) !== st; },
     async chat(id, st) { s.counters.chats = (s.counters.chats || 0) + st.n; sim(40); return G.curStep(id) !== st; },

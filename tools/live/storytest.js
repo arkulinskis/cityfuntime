@@ -28,7 +28,7 @@ window.__storyOut = []; window.__storyDone = false;
   const sim = n => { for (let i = 0; i < n; i++) { if (!G.rt.busy) W.controls.enabled = true; G.stepSim(1); } };
   const reset = () => { for (const k of Object.keys(S.state().blocks)) S.freeBlock(k, true); s.story = undefined; S.state(); };
   try {
-    ok(!!S && D.MISSIONS.filter(m => m.vil && !m.tale).length === 19, 'the story module is attached with its 19 missions');
+    ok(!!S && D.MISSIONS.filter(m => m.vil && !m.tale && m.ch < 15).length === 19, 'the story module is attached with its 19 missions');
     await ready();
     for (const id of G.activeMissions()) G.abandon(id);
     s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 12; s.money = 5000; s.settings.colour = true; s.settings.sound = false; s.xp = 0;
@@ -91,7 +91,7 @@ window.__storyOut = []; window.__storyDone = false;
     ok(S.test.lines(['?kiosk=bonk|x', 'y']).length === 1, 'a line about a choice you did not make is not said');
 
     // ---------- on the map
-    { for (const m of D.MISSIONS) if (m.vil) delete s.m[m.id]; reset(); s.xp = 1e6; G.refreshAvailability(); const open = G.openMissions(); ok(open.includes('f1'), 'the first villain mission is on the map even when the cap is full'); }
+    { for (const m of D.MISSIONS) if (m.vil) delete s.m[m.id]; reset(); s.xp = 1e6; for (const r of G.getM('f1').req.m) s.m[r] = { s: 'done', done: 1 }; G.refreshAvailability(); const open = G.openMissions(); ok(open.includes('f1'), 'the first villain mission is on the map even when the cap is full'); }
 
     // ---------- every mission, played
     const place = async id => { const g = G.stepGoal(id); if (g) { const w = W.nearestWalk(g.x, g.z, 60) || g; go(w); sim(2); } };

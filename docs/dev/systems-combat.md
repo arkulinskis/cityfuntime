@@ -144,7 +144,7 @@ hit from further (their `m.r` is larger).
    rested XP; a level-up calls `R.onLevel`, `H.event('level')` and refills energy); cred +0.05 (0.5 boss/guardian); feed
    line; guardian -> `freeStation` (station joins your metro, `save.fun.cleared`, `G.visitMetro`, `R.drop('boss')`,
    `G.color.freed(pl, 'metro')`); King Blob gem + banner; 6% sticker otherwise; feats; monster titles;
-   **loot** `R.onKill(m)` -> `drop('rare' | 'boss' | 'pigeon' | 'monster')`; colour blocks `G.color.onKill(m)`;
+   **loot** `R.onKill(m)` -> `drop('rare' | 'boss' | 'pigeon' | 'monster')`;
    **hype** `H.event('kill', {m})`; outposts `H.outpostKill(m)` if `m.outpost`; `removeMonster(m, true)`.
 
 ### Your damage in one line

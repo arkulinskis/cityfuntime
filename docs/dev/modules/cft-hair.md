@@ -21,6 +21,13 @@ The rule (2026-12-24, "it looks like sticks"): **the surface is realistic, the s
 sculpted under-volume, layers of wide flat ribbon locks over it whose tips are cut out by an alpha test, normals that lean
 out from the volume, dark roots. Never a bare tapered spike, never a gap to the skull.
 
+**It grows out of the head** (2026-12-29, "they look dissociated with the head"). Under a hairdo the model's own hair is gone:
+cft-figures `bareHead` (townspeople: every triangle in the hair quarter of the picture) or `bareCast` (characters with a name: the
+hair mesh), and `headFit` measures the skull without it. The picture was made for this: `tools/cast_models/build.py --bare` takes the
+old hair's baked shadow off the face and the shirt and paints a cropped scalp in the person's hair colour down to the same hairline
+as `LOW_EDGE`. A new style starts at `hairline(az)` close to the skull (1.0 to 1.2) and only gets wide further up; a style that
+begins wide sits there like a hat.
+
 ## Public API
 
 | Name | What it does |
@@ -30,7 +37,7 @@ out from the volume, dark roots. Never a bare tapered spike, never a gap to the 
 | `CROWN`, `RX`, `RZ` | the skull the shapes are built round (origin = eye level, mid-head) |
 | `texture(low)` | the strand atlas, one canvas texture for everyone (2048 x 1024; low: 1024 x 1024) |
 | `geo(style, root, tip, {mode, cover, lo})` | the geometry, cached; `cover` = grows out from under a hat, `lo` = the light version |
-| `pick(look, own)` | `{style, root, tip, mode, cover}` or null; `look.wild`: 0-17 = that style, -1 = none, missing = from the look; `look.dye` = a colour, -1 = no dye |
+| `pick(look, own, shirt)` | `{style, root, tip, mode, cover}` or null; `look.wild`: 0-17 = that style, -1 = none, missing = from the look; `look.dye` = a colour, -1 = no dye; `shirt` = the top's colour: two dyes in three go with it (`goesWith`) |
 
 ## Internal structure
 

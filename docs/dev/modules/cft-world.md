@@ -269,7 +269,7 @@ pedestrians move along these as **agents** `{sg, dir: ±1, t (metres along), off
 `segPoint`.
 
 **Grids** (chunked typed arrays, `CH` = 32 cells per chunk side, key `ckey`): `hchunks` (Float32, building top height,
-`CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.5 m), `cchunks` (surface of streets with cars, `LCELL`: it beats the pavement, a footpath does not), `pchunks` (pavement
+`CELL` 1.5 m), `rchunks` (road mask, `CELL`), `lchunks` (drawn road lift in cm, `LCELL` 0.25 m), `cchunks` (surface of streets with cars, `LCELL`: it beats the pavement, a footpath does not), `pchunks` (pavement
 band mask, `LCELL`), `nodes` (terrain heights per `GS` grid node, 5 m high / 8 m low). **Buckets** (25 m cells, key
 `bkey`): `buckets` (solid buildings), `nameBuckets`, `segBuckets`, `propBuckets` (smashables),
 `carBuckets` (parked and loose cars). `snodes` (4 m cells) holds street-corner nodes; `sigList` the nodes with lights.
@@ -371,7 +371,7 @@ not here. cft-world.js never reads `window.CFT_DATA` directly.
 | `GRAV` | 26 m/s² | gravity (cars in the air: x `STUNT.airG`) |
 | `EXAG` | 1.5 | hill exaggeration |
 | `GS` | 5 m (low 8) | terrain grid; ground mesh and `groundAt` share it |
-| `CELL`, `LCELL`, `BUCKET`, `CH` | 1.5 m, 0.5 m, 25 m, 32 | grid cells, fine road grid, bucket size, chunk size |
+| `CELL`, `LCELL`, `BUCKET`, `CH` | 1.5 m, 0.25 m, 25 m, 32 | grid cells, fine road grid, bucket size, chunk size |
 | `PERF.treeR` | 55 / 45 / 36 / 26 / 0 m by quality level | trees nearer than this are drawn with every branch (`updateNearTrees`) |
 | `PERF.treeR` / `carR` / `extraR` | 44 / 34 / 110 m | full trees, full parked cars, benches and small decor only nearer than this |
 | `FLOOR_H`, `WIN_W` | 3.3 m, 3.6 m | storey height and window bay (also assumed by cft-gfx's facade shader) |

@@ -1,5 +1,5 @@
 /* City Fun Time: how loud (2026-12-28, the user: "add an option in the settings to change music and sfx volume as well as speech ... saved
-   locally not to the online save"). Three sliders under Settings: music, sfx (effects and the sounds of the city), speech.
+   locally not to the online save"). Four sliders under Settings: music, sfx (effects and the sounds of the city), speech, film (the cinemas).
    They belong to this device: localStorage "cityfuntime.volume", never G.save.
      CFTVolume.get(kind) 0..1   .set(kind, v)   .on(fn) -> off(); fn(kind, v)
      CFTVolume.out(ctx, 'sfx')  the node to connect to INSTEAD OF ctx.destination: it follows its slider
@@ -7,7 +7,7 @@
    A new sound: never connect to ctx.destination yourself. */
 (function () {
 'use strict';
-const KEY = 'cityfuntime.volume', KINDS = ['music', 'sfx', 'speech'], vol = { music: 1, sfx: 1, speech: 1 }, outs = new Map(), fns = new Set(), talking = new Map();
+const KEY = 'cityfuntime.volume', KINDS = ['music', 'sfx', 'speech', 'film'], vol = { music: 1, sfx: 1, speech: 1, film: 1 }, outs = new Map(), fns = new Set(), talking = new Map();
 const fit = v => Math.max(0, Math.min(1, +v || 0));
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; for (const k of KINDS) if (typeof s[k] === 'number') vol[k] = fit(s[k]); } catch (e) { /* blocked: full volume */ }
 // half way on a slider should sound like half as loud: the ear needs the square

@@ -13,6 +13,7 @@ The ones that ask for a credit have it in the game under Settings; the edited me
 | `fountain`, `river` | Fountain in toulouse.ogg | aldor | public domain |
 | `fire`, `sizzle` | Dry grass burning in open fireplace.ogg | ezwa | public domain |
 | `works` | Construction.ogg | Dsw4 | public domain |
+| `dog` | Barking of a dog 2.ogg | Amada44 | CC BY-SA 3.0 |
 | `coo` | Wood pigeon call 128.ogg | Crunchysaviour | public domain |
 | `crash` (the thud) | Explosion-LS100155.ogg | Fg2 | public domain |
 | `metro` | Arrivée et départ d'une rame MP 05.ogg | Litlok | CC BY-SA 4.0 |
@@ -21,5 +22,4 @@ The ones that ask for a credit have it in the game under Settings; the edited me
 
 `crowd` is our own street voices laid over each other. Everything else is made from noise and tones in the script.
 
-Dogs don't bark yet: no good recording at hand and a made one did not sound like a dog. To add one: a recipe for it in the script, its line in
-`D.CITY_CLIPS`, and a `S.play('dog', ...)` for `W.life.peds` with a `.dog` in `now()`.
+`dog` is Rex on a hunt (cft-finder.js). The other dogs in the street keep quiet.
