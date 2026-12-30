@@ -484,6 +484,17 @@ function create(env) {
     return true;
   };
 
+  // a spray can (W.tagPose, cft-world.js): x, y = where on the wall the hand is, -1..1; shake 1 = rattling the can first
+  S.tagPose = function (u, k, x, y, shake, t) {
+    if (k < 0.02) return false;
+    const B = u.body, r = shake * Math.sin(t * 46), tw2 = -x * 0.3;
+    B.rotation.y += (tw2 - B.rotation.y) * k; B.rotation.x += (-0.06 * Math.max(0, y) * (1 - shake) - B.rotation.x) * k; B.rotation.z += (-x * 0.07 - B.rotation.z) * k;
+    u.head.rotation.y += (-x * 0.25 + shake * 0.3 - u.head.rotation.y) * k; u.head.rotation.x += ((0.25 + y * 0.3) * (1 - shake) - 0.12 * shake - u.head.rotation.x) * k;
+    toBody(u, tw, 0.12 + (x * 0.3 + 0.02) * (1 - shake) + 0.16 * shake, 1.2 + (0.3 + y * 0.42) * (1 - shake) + shake * (0.05 + r * 0.09), -0.44 + 0.16 * shake); armTo(u, 1, tw, 0.35, k);
+    toBody(u, tw, -0.27, 0.98, -0.1); armTo(u, -1, tw, 0.5, k);   // the free hand rests near the hip
+    return true;
+  };
+
   // ------------------------------------------------------------------ the ribbon
   const TN = 18, SUB = 5, TV = (TN - 1) * SUB + 1;
   const trail = { n: 0, p: new Float32Array(TN * 6), t: new Float32Array(TN), dead: 1 };

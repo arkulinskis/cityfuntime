@@ -26,7 +26,10 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 
 ## Done
 
-<!-- "- [x] 145. (Life page) "stats column ... is out of bounds" → the new loading bar had the same class as the progress bars; it is `.cf-load` now. Also: welcome text centred, "1 person has a mission".
+<!-- "- [x] 146. (Tagging) "the symbol i should be tagging with should be the icon of the app, not a rainbow" → the app icon, sprayed over the crew's poster, with your name and "was here" (`tagArt`).
+- [x] 147. (Tagging) "animate spray painting" → about 3 s: you walk up to the wall, shake the can, and the picture appears where the paint lands; a rival's tag is scrubbed off the same way (`paintWall`, `W.tagPose`). Posters hang higher, above the stone base.
+- [x] 148. (Tagging) "had an issue tagging a wall when it was on a cafe ... the shop owner was also chasing me" → the poster is first in the E list; with someone after you E paints at once, no menu; a choice made while the game is busy waits up to 2 s instead of being lost; chasers wait while you paint (`posterNear`).
+- [x] 145. (Life page) "stats column ... is out of bounds" → the new loading bar had the same class as the progress bars; it is `.cf-load` now. Also: welcome text centred, "1 person has a mission".
 - [x] 12. (combat) ... → what changed (commit abc1234)" -->
 - [x] 119. (events) "a lot of random things i remember noticing last time, now I don't see them as much" → the five-needs update had moved the wacky events to stage 4 and loud days only; they start at stage 1-2 again, come every 40-75 s and none repeats until 14 others have played. New: fourteen small surprises every 35-60 s without a banner (cft-surprise.js).
 - [x] 120. (powers) "super powers but they expire fast ... spend character points to upgrade" → eight odd cans, Z opens one, J picks the next; 4 s at rank 1, 15 s at rank 5 (cft-super.js; phone → Character).

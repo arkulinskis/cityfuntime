@@ -2495,18 +2495,69 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     for (const [k, m] of rt.posters) if (!want.has(k)) { W.scene.remove(m); rt.posters.delete(k); }
   }
-  const posterTex = new Map();
+  const posterTex = new Map(), TAGW = 512, TAGH = 680;
+  // What you spray: the game's own icon (2026-12-30, the user: "the symbol i should be tagging with should be the icon of the app"),
+  // with the soft edge, the specks and the drips of a spray can, and your name under it.
+  const POST_Y = 2.4;   // its middle: above the stone base of the houses
+  let artP = null, artName = '';
+  function tagArt() {
+    const who = (save.name || 'You').slice(0, 10); if (artP && artName === who) return artP; artName = who;
+    return artP = new Promise(res => {
+      const im = new Image(), done = ok => {
+        const c = document.createElement('canvas'); c.width = TAGW; c.height = TAGH; const g = c.getContext('2d');
+        let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        for (let i = 0; i < 90; i++) { const a = R() * 6.283, x = 256 + Math.cos(a) * (165 + R() * 50), y = 250 + Math.sin(a) * (165 + R() * 50), r = 26 + R() * 34, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, i % 3 ? 'rgba(107,78,255,.5)' : 'rgba(255,92,138,.5)'); q.addColorStop(1, 'rgba(107,78,255,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+        for (let i = 0; i < 26; i++) { const x = 30 + i / 25 * 452, y = 545 + Math.sin(i * 2.1) * 26, q = g.createRadialGradient(x, y, 10, x, y, 92); q.addColorStop(0, i % 4 ? 'rgba(107,78,255,.95)' : 'rgba(150,90,255,.95)'); q.addColorStop(1, 'rgba(107,78,255,0)'); g.fillStyle = q; g.fillRect(x - 92, y - 92, 184, 184); }   // over the crew's name
+        for (let i = 0; i < 160; i++) { const a = R() * 6.283, d = 195 + R() * R() * 90; g.fillStyle = ['#6b4eff', '#ff5c8a', '#ffc21f', '#ffffff'][i % 4]; g.beginPath(); g.arc(256 + Math.cos(a) * d, 250 + Math.sin(a) * d, 1 + R() * 3.4, 0, 6.3); g.fill(); }
+        for (const [x, l, w, col] of [[118, 92, 11, '#ff5c8a'], [176, 48, 8, '#ff5c8a'], [262, 74, 10, '#1f1a3d'], [346, 112, 12, '#ff5c8a'], [402, 40, 7, '#6b4eff']]) { g.fillStyle = col; g.beginPath(); g.roundRect(x - w / 2, 410, w, l, w / 2); g.arc(x, 410 + l, w * 0.72, 0, 6.3); g.fill(); }
+        if (ok) g.drawImage(im, 66, 60, 380, 380); else { g.fillStyle = '#6b4eff'; g.fillRect(66, 60, 380, 380); }
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#1f1a3d'; g.fillStyle = '#ffc21f'; g.font = '800 84px Fredoka, Nunito, sans-serif'; g.lineWidth = 20; g.strokeText(who, 256, 556, 470); g.fillText(who, 256, 556, 470);
+        g.fillStyle = '#fff'; g.font = '700 44px Fredoka, Nunito, sans-serif'; g.lineWidth = 13; g.strokeText('was here ★', 256, 632); g.fillText('was here ★', 256, 632); res(c);
+      };
+      im.onload = () => done(true); im.onerror = () => done(false); im.src = '_/theme/icon.svg';
+    });
+  }
+  // The can (or the sponge, on a rival's tag) goes over the wall in rows, and what it passes changes. Real time, like U.progress.
+  async function paintWall(id, k, sponge) {
+    const t = save.turf[id], s = t.spots[k], q = xz({ lat: s[0], lon: s[1] }), nx = s[2], nz = s[3], p = P(), T = W.tagPose, art = await tagArt();
+    const old = posterTexture(t.rival === k ? t.rivalCrew || t.crew : t.crew).image, key = [...rt.posters.keys()].find(x => x.startsWith(id + ':' + k + ':')), mesh = key && rt.posters.get(key);
+    const c = document.createElement('canvas'); c.width = TAGW; c.height = TAGH; const g = c.getContext('2d'), m = document.createElement('canvas'); m.width = TAGW; m.height = TAGH; const mg = m.getContext('2d'), l = document.createElement('canvas'); l.width = TAGW; l.height = TAGH; const lg = l.getContext('2d');
+    const tex = new W.THREE.CanvasTexture(c), draw = () => { g.drawImage(old, 0, 0, TAGW, TAGH); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, TAGW, TAGH); lg.drawImage(art, 0, 0); lg.globalCompositeOperation = 'destination-in'; lg.drawImage(m, 0, 0); g.drawImage(l, 0, 0); tex.needsUpdate = true; };
+    draw(); if (mesh) mesh.material.map = tex;
+    const x0 = p.x, z0 = p.z, x1 = q.x + nx * 0.95, z1 = q.z + nz * 0.95, face = Math.atan2(nx, nz), yaw0 = W.cam.yaw, turn = Math.atan2(Math.sin(face + 0.5 - yaw0), Math.cos(face + 0.5 - yaw0));
+    const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, cols = [0x6b4eff, 0x6b4eff, 0xffffff, 0xff5c8a, 0xffc21f], ROWS = 5, COME = 0.35, RATTLE = sponge ? 0 : 0.5, PAINT = 1.9, was = W.controls.enabled;
+    const y0 = W.groundAt(q.x + nx, q.z + nz) + POST_Y, rx = Math.cos(face), rz = -Math.sin(face); let lx = null, ly = 0, hiss = 0, rattle = 0, fx = 0, last = performance.now(), dead = false;
+    W.controls.enabled = false; T.sponge = !!sponge; T.x = T.y = 0; T.shake = sponge ? 0 : 1; T.col = cols[0]; T.on = true; rt.painting = true;
+    try {
+      await new Promise(res => {
+        const t1 = performance.now(), tick = () => {
+          const now = performance.now(), e = (now - t1) / 1000, dt = Math.min(0.1, (now - last) / 1000), go = ease(e / COME); last = now; if (dead || !alive || !rt.painting) return res();
+          p.x = x0 + (x1 - x0) * go; p.z = z0 + (z1 - z0) * go; W.player.face = face; W.cam.yaw = yaw0 + turn * ease(e / 0.6);
+          const f = (e - COME - RATTLE) / PAINT; T.shake = f < 0 && !sponge ? 1 : Math.max(0, T.shake - dt * 8);
+          if (f < 0 && !sponge && G.chaos) { rattle -= dt; if (rattle <= 0 && e > 0.1) { rattle = 0.075; G.chaos.synth.noise(0.03, 0.09, 3800 + Math.random() * 1500, 6); } }
+          if (f >= 0) {
+            const v = Math.min(1, f) * ROWS, row = Math.min(ROWS - 1, v | 0), u = v - row, sx = (row % 2 ? 1 - u : u) * TAGW, sy = (row + 0.5) / ROWS * TAGH + Math.sin(u * 19) * 14;
+            mg.fillStyle = '#000'; const n = lx == null ? 1 : Math.max(1, Math.ceil(Math.hypot(sx - lx, sy - ly) / 26)); if (lx == null) { lx = sx; ly = sy; }
+            for (let i = 1; i <= n; i++) { const X = lx + (sx - lx) * i / n, Y = ly + (sy - ly) * i / n, r = 112, h = mg.createRadialGradient(X, Y, 30, X, Y, r); h.addColorStop(0, 'rgba(0,0,0,.95)'); h.addColorStop(1, 'rgba(0,0,0,0)'); mg.fillStyle = h; mg.fillRect(X - r, Y - r, r * 2, r * 2); }
+            lx = sx; ly = sy; draw(); T.x += ((sx / TAGW - 0.5) * 2 - T.x) * Math.min(1, dt * 20); T.y += ((0.5 - sy / TAGH) * 2 - T.y) * Math.min(1, dt * 14); T.col = cols[row];
+            hiss -= dt; fx -= dt; const wx = q.x + nx * 0.12 + rx * (sx / TAGW - 0.5) * 1.7, wz = q.z + nz * 0.12 + rz * (sx / TAGW - 0.5) * 1.7, wy = y0 + (0.5 - sy / TAGH) * 2.25;
+            if (hiss <= 0 && G.chaos && f < 1) { hiss = sponge ? 0.2 : 0.11; G.chaos.synth.noise(sponge ? 0.12 : 0.2, 0.05, sponge ? 900 : 5200 + Math.random() * 1200, sponge ? 1.2 : 0.6); }
+            if (fx <= 0 && f < 1) { fx = 0.03; W.paintMist(wx, wy, wz, sponge ? 0xffffff : cols[row]); }
+          }
+          if (f >= 1.12) return res(); requestAnimationFrame(tick);
+        }; tick();
+      });
+    } finally { dead = true; T.on = false; rt.painting = false; W.controls.enabled = was; }
+    setTimeout(() => tex.dispose(), 2500);   // the finished poster has its own picture by then
+  }
   function posterTexture(kind) {
     if (posterTex.has(kind)) return posterTex.get(kind);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 340;
+    const c = document.createElement('canvas'), mine = kind.startsWith('mine:'); c.width = mine ? TAGW : 256; c.height = mine ? TAGH : 340;
     const g = c.getContext('2d');
-    if (kind === 'mine') {
-      const grd = g.createLinearGradient(0, 0, 256, 340);
-      ['#ff5c8a', '#ffc21f', '#20c997', '#3b82f6', '#6b4eff'].forEach((col, i) => grd.addColorStop(i / 4, col));
-      g.fillStyle = grd; g.fillRect(0, 0, 256, 340);
-      g.font = '150px "cft-emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🌈', 128, 140);
-      g.fillStyle = '#fff'; g.font = '800 40px Fredoka, Nunito, sans-serif'; g.fillText((save.name || 'You').slice(0, 10), 128, 270);
-      g.font = '700 26px Nunito, sans-serif'; g.fillText('was here ★', 128, 310);
+    if (mine) {   // your tag, sprayed over what the crew had there
+      const t = new W.THREE.CanvasTexture(c), under = posterTexture(kind.slice(5)).image; posterTex.set(kind, t);
+      g.drawImage(under, 0, 0, TAGW, TAGH); tagArt().then(art => { g.drawImage(art, 0, 0); t.needsUpdate = true; });
+      return t;
     } else {
       const crew = CREW[kind];
       g.fillStyle = crew.color; g.fillRect(0, 0, 256, 340);
@@ -2524,8 +2575,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const THREE = W.THREE;
     const rival = t.rival === k;
     const tagged = t.tags[k] && !rival;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.25), new THREE.MeshBasicMaterial({ map: posterTexture(tagged ? 'mine' : rival ? t.rivalCrew || t.crew : t.crew), side: THREE.DoubleSide }));
-    m.position.set(q.x + nx * 0.06, W.groundAt(q.x + nx, q.z + nz) + 1.9, q.z + nz * 0.06);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.25), new THREE.MeshBasicMaterial({ map: posterTexture(tagged ? 'mine:' + t.crew : rival ? t.rivalCrew || t.crew : t.crew), side: THREE.DoubleSide }));
+    m.position.set(q.x + nx * 0.1, W.groundAt(q.x + nx, q.z + nz) + POST_Y, q.z + nz * 0.1);
     m.rotation.y = Math.atan2(nx, nz);
     W.scene.add(m);
     return m;
@@ -2564,7 +2615,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (t.own) {
       if (t.rival === k) {
         rt.busy = true;
-        try { await U.progress('🧽 Scrubbing...', 1.4); } finally { rt.busy = false; }
+        try { await paintWall(id, k, true); } finally { rt.busy = false; }
         t.rival = null; delete t.rivalCrew; bump('defends'); addStat('cred', 0.5); G.sfx.done(); U.feed('🧽', 'Clean! ' + t.name + ' is safe.'); turfTimer = 0; dirty();
       }
       return;
@@ -2573,7 +2624,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const free = isFriend('luna') && Math.random() < 0.34;
     if (!free && !has('spray')) { U.toast('You need a spray can 🎨. Find them on the street or buy them at hardware and gift shops.'); return; }
     rt.busy = true;
-    try { await U.progress('🎨 Tagging...', 1.2); } finally { rt.busy = false; }
+    try { await paintWall(id, k); } finally { rt.busy = false; }
     if (!free) giveItem('spray', -1);
     t.tags[k] = 1; bump('tags'); addStat('cred', 0.25, true); G.sfx.pick();
     const n = t.tags.filter(Boolean).length;
@@ -2815,6 +2866,10 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
     if (W.ride().mode === 'drive') return L.length ? L : [{ t: '🚪 Get out', fn: () => G.toggleRide() }];
+    // posters come before the shop behind them, the people and the cars (2026-12-30, the user: "had an issue tagging a wall when it was
+    // on a cafe"): E, then E again paints. With an angry shopkeeper after you there is nothing to choose: E paints at once.
+    const wall = posterNear(p);
+    if (wall) { add(wall); if (G.fun && G.fun.chasers.length) return L; }
     // people with missions
     let best = null, bd = 99;   // somebody with something to say is heard from further away, so they win over your own door
     for (const a of rt.actors.values()) { if (a.leaving) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
@@ -2827,17 +2882,6 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     // street folk, sweethearts, a flash mob (cft-fun.js)
     const fi = G.fun && G.fun.interaction(p);
     add(fi);
-    // posters
-    for (const id of Object.keys(save.turf)) {
-      const t = save.turf[id];
-      if (!t.spots) continue;
-      for (let k = 0; k < 4; k++) {
-        const s = t.spots[k], q = xz({ lat: s[0], lon: s[1] });
-        if (Math.hypot(q.x - p.x, q.z - p.z) > 3.5) continue;
-        if (t.own && t.rival === k) add({ t: '🧽 Clean the rival tag', fn: () => tagSpot(id, k) });
-        if (!t.own && !t.tags[k]) add({ t: '🎨 Tag the poster (' + (save.bag.spray || 0) + ' 🎨)', fn: () => tagSpot(id, k) });
-      }
-    }
     // your businesses
     for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) add({ t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }); }
     // home: at the door, never from the road
@@ -2922,11 +2966,25 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     else if (r < 0.23) addSticker();
     dirty();
   }
+  function posterNear(p) {   // the nearest poster in reach that you can do something with
+    let best = null, bd = 3.5;
+    for (const id of Object.keys(save.turf)) {
+      const t = save.turf[id]; if (!t.spots) continue;
+      for (let k = 0; k < 4; k++) {
+        const clean = t.own && t.rival === k; if (!clean && (t.own || t.tags[k])) continue;
+        const s = t.spots[k], q = xz({ lat: s[0], lon: s[1] }), d = Math.hypot(q.x - p.x, q.z - p.z); if (d > bd) continue;
+        bd = d; best = { t: clean ? '🧽 Clean the rival tag' : '🎨 Tag the poster (' + (save.bag.spray || 0) + ' 🎨)', fn: () => tagSpot(id, k) };
+      }
+    }
+    return best;
+  }
   G.peek = () => findInteraction();
   G.attack = yaw => (G.fun && state === 'play' ? G.fun.attack(yaw) : false);   // yaw: face that way first (left click)
   G.chatPed = chatPed;
   G.interact = function () { if (rt.busy || U.isOpen() || state !== 'play') return; const it = findInteraction(); rt.interact = it; if (!it) return; if (!it.all) return it.fn();
-    U.choose({ title: 'What would you like to do?', text: '', quick: true, opts: it.all.map((x, i) => ({ t: x.t, v: i })) }).then(i => { if (i != null && !rt.busy && state === 'play') it.all[i].fn(); });   // E again = the first one
+    U.choose({ title: 'What would you like to do?', text: '', quick: true, opts: it.all.map((x, i) => ({ t: x.t, v: i })) }).then(async i => {
+      for (let n = 0; rt.busy && n < 20; n++) await new Promise(r => setTimeout(r, 100));   // something else had the floor for a moment: your choice still counts
+      if (i != null && !rt.busy && state === 'play') it.all[i].fn(); });   // E again = the first one
   };
 
   // ------------------------------------------------------------------ the beam over the tracked goal
@@ -3290,7 +3348,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const paused = U.isOpen();
     W.controls.enabled = !paused && !rt.busy;
     tick(dt, paused);
-    W.frame(dt, { simulate: !paused && !rt.busy, render: !(window.CFT_TEST && window.CFT_TEST.norender) });
+    W.frame(dt, { simulate: !paused && (!rt.busy || rt.painting), render: !(window.CFT_TEST && window.CFT_TEST.norender) });
     U.hud.frame(dt);
   }
   G.stepSim = function (n, render, step) { const h = step || 1 / 30; for (let i = 0; i < n; i++) { tick(h, false); W.frame(h, { budget: 1e9, render: !!render }); } };

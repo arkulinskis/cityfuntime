@@ -1531,6 +1531,7 @@ function attach(G, api) {
   function updateChasers(dt) {
     if (!F.chasers.length) return;
     const p = P(), s = save();
+    if (G.rt.painting) { for (const c of F.chasers) W.animate(c.obj, 0, dt, 'wave'); return; }   // even an angry shopkeeper waits for art
     const top = W.ride().walk * (W.speedMul || 1);
     let worst = 0, name = '', soon = 0;
     for (let i = F.chasers.length - 1; i >= 0; i--) {

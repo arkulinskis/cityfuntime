@@ -193,6 +193,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | The magnet, loot of a fight (small, flies to you) | "pulls too far", "loot too big / hangs around" | cft-game `managePickups`, `G.magnet`, `G.spawnLoot` (street and mission things: `spawnPickup`) | `D.ITEMS.magnetwatch.magnet` (metres), `D.TUNE.loot` | --magnet |
 | Shops, buying | "can't buy", "price" | cft-ui `U.shopPanel`, cft-game `G.buy` | `D.ITEMS`, `D.KINDS[kind].sells` | gametest |
 | Businesses, turf, homes | | cft-game (`G.buyBiz`, turf: `updateTurf`, homes: `U.homePanel`) | `D.BUSINESSES`, `D.CREWS`, `D.APARTMENTS` | gametest |
+| Tagging a poster: the picture, the spraying, what E picks | | cft-game (`tagSpot`, `paintWall`, `tagArt`, `posterNear`), cft-world (`W.tagPose`, `W.paintMist`), cft-strike (`S.tagPose`) | `POST_Y`, `TAGW` | gametest |
 | HUD chips, buttons | "button too small on phone" | cft-ui markup at the top of `create`, `U.hud.frame`; CSS `/* ===== the HUD redesign` block (end of app.css) | | --campshots, ui_test --shots |
 | Phone apps, which apps show when | "Street life card wrong", "app missing" | cft-ui `render` + `VIEWS.<app>` (e.g. `VIEWS.street`); `DAY1`, `APP_WHEN` (condition + tip), `appTick`, `appList` (fixed places: save.appSpots), save.apps; numbers on them: `homeScreen` `badge` | `D.TUNE.words.appGap` | --heroshots |
 | Buildings, roads, pavements | "pavement over the road", "roof ledge odd" | cft-world `buildSub` `addWalls` `cornice` `gable` `roofClutter`; constants `KERB_Y` `paveCol` | | --heroshots |

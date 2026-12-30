@@ -6087,6 +6087,34 @@ float cftWhole() {
     p.needsUpdate = n.needsUpdate = true;
     W.sprayTip.set(0, 0, -0.34 * s).applyEuler(e.noz.rotation).add(_eL); body.localToWorld(W.sprayTip);
   }
+  // Tagging a wall (cft-game.js paintWall sets W.tagPose = {on, x, y, shake, col}; 2026-12-30, the user: "animate spray painting"):
+  // the right arm sweeps over the wall with a can in the fist. W.canTip = where the paint comes out (world).
+  W.tagPose = { on: false, x: 0, y: 0, shake: 0, col: 0x6b4eff, sponge: false }; W.canTip = new THREE.Vector3();
+  let can = null, canK = 0, canT = 0;
+  function makeCan() {
+    const g = new THREE.Group(), t = new Merge(), c = new Merge(), s = new Merge(), mk = m => { const o = new THREE.Mesh(m.build(), MAT.held); o.castShadow = !LOW; return o; };
+    t.add(CYL, 0xf4f1ea, 0, 0, 0, 0, 0, 0, 0.1, 0.24, 0.1); t.add(CYL, 0x23262c, 0, -0.118, 0, 0, 0, 0, 0.104, 0.014, 0.104); t.add(CYL, 0x9aa3ad, 0, 0.13, 0, 0, 0, 0, 0.078, 0.03, 0.078); t.add(CYL8, 0xffffff, 0, 0.165, 0, 0, 0, 0, 0.036, 0.045, 0.036);
+    c.add(CYL, 0xffffff, 0, 0.01, 0, 0, 0, 0, 0.103, 0.13, 0.103); s.box(0.2, 0.09, 0.13, 0xffd23f, 0, 0, 0); s.box(0.2, 0.03, 0.13, 0x2f9e6e, 0, -0.055, 0);
+    const label = mk(c); label.material = new THREE.MeshLambertMaterial({ color: 0x6b4eff }); const tin = mk(t); tin.add(label); const sponge = mk(s); g.add(tin, sponge); g.userData = { tin, label, sponge }; return g;
+  }
+  function tagPose(dt) {
+    const T = W.tagPose, on = T.on && !ride.kind; canK += ((on ? 1 : 0) - canK) * Math.min(1, dt * 12); canT += dt;
+    if (!on && canK < 0.05) { if (canK) { canK = 0; if (can && can.parent) can.parent.remove(can); if (weaponMesh) weaponMesh.visible = true; if (body.userData.shield) body.userData.shield.visible = true; } return false; }
+    if (!can) can = makeCan(); if (can.parent !== body) body.add(can);
+    if (weaponMesh) weaponMesh.visible = false; if (body.userData.shield) body.userData.shield.visible = false;
+    can.userData.tin.visible = !T.sponge; can.userData.sponge.visible = T.sponge; can.userData.label.material.color.setHex(T.col);
+    STRIKE.tagPose(body.userData, canK, T.x, T.y, T.shake, canT); return true;
+  }
+  function tagHold() {   // the can goes where the fist will be drawn
+    if (!can || !can.parent) return;
+    body.updateMatrixWorld(true); body.userData.handR.getWorldPosition(_eR); body.worldToLocal(_eR); can.position.copy(_eR); can.position.z -= 0.03;
+    can.rotation.set(-0.12 + W.tagPose.shake * Math.sin(canT * 46) * 0.35, 0, W.tagPose.shake * 0.5); can.scale.setScalar(Math.min(1, 0.3 + canK));
+    W.canTip.set(0, 0.17, -0.03).applyEuler(can.rotation).add(can.position); body.localToWorld(W.canTip);
+  }
+  W.paintMist = function (x, y, z, col) {   // from the can to the point on the wall
+    const t = W.canTip, dx = x - t.x, dy = y - t.y, dz = z - t.z, v = 5;
+    if (AIR && AIR.puff) { AIR.puff(t.x + dx * 0.15, t.y + dy * 0.15, t.z + dz * 0.15, { n: 2, size: 0.07, grow: 4, life: 0.16, up: dy * v, spread: 0.12, vx: dx * v, vz: dz * v, col, a: 0.8 }); AIR.puff(x, y, z, { n: 1, size: 0.2, grow: 1.8, life: 0.45, up: 0.15, spread: 0.35, col, a: 0.4 }); }
+  };
   // the foam: thick white puffs that shoot out of the nozzle, swell and hang (vx, vy, vz = the way it goes, unit length)
   W.foamJet = function (x, y, z) {
     const t = W.sprayTip, v = 15;
@@ -6943,6 +6971,7 @@ float cftWhole() {
       const ak = body.userData.aimK = (body.userData.aimK || 0) + ((W.aiming && !ride.kind && !player.climb ? 1 : 0) - (body.userData.aimK || 0)) * Math.min(1, dt * 16);
       if (!ride.kind && !player.climb && STRIKE.aimPose(body.userData, body, ak, -Math.max(-1.35, Math.min(0.9, cam.pitch - 0.3)), weaponKind, weaponMesh)) posed = true;
       if (sprayPose(dt)) posed = true;
+      if (tagPose(dt)) posed = true;
       { // on the web (2026-12-16, the user: "make the legs spread apart to a 90 degree angle with the torso and 120 degrees with
         // each other"): a flying split. Both thighs level (90 degrees to the torso), 60 degrees out to each side, knees
         // straight, toes flicking; the web hand up on the strand, the other flung out, the body swaying under it. It snaps
@@ -7000,7 +7029,7 @@ float cftWhole() {
       const c = STUNT.pivot, v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
       avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
     }
-    if (body) sprayHold();
+    if (body) { sprayHold(); tagHold(); }
     if (body && ride.mode === 'foot') STRIKE.trailTick(body.userData, weaponMesh);
   }
 
