@@ -277,7 +277,7 @@ function mount(root, opts) {
   }
   G.speedMul = speedMul;
   G.happyTarget = function () {
-    const apt = D.APARTMENTS[save.apt.tier] || D.APARTMENTS[0];
+    const apt = D.APARTMENTS[G.bestTier()] || D.APARTMENTS[0];
     let furn = 0;
     for (const id of Object.keys(save.owned)) { const it = D.ITEMS[id]; if (it && (it.type === 'furniture') && it.happy) furn += it.happy; }
     const t = 35 + apt.happy + Math.min(25, furn) + (save.partner ? 8 : 0) + (save.married ? 6 : 0) + save.kids.length * 6 +
@@ -441,7 +441,7 @@ function mount(root, opts) {
   function usedBuildings() {
     const out = [];
     for (const id of Object.keys(save.biz)) out.push(xz(save.biz[id]));
-    if (save.apt.tier > 0) out.push(xz(save.apt));
+    for (const h of homes()) if (h.tier > 0) out.push(xz(h));
     for (const v of save.vplaces) out.push(xz(v));
     for (const q of W.places) if (q.made) out.push(q);
     return out;
@@ -613,32 +613,50 @@ function mount(root, opts) {
     return save.spots[key];
   }
   G.spotOf = spotOf;
-  function homeSpot() {
-    if (!rt.homeXZ || rt.homeKey !== save.apt.lat + ',' + save.apt.lon) {
-      const a = xz(save.apt);
-      // in front of the house, on the street. While its streets aren't loaded there is no answer: keep asking (the raw
-      // address, the middle of the house, used to be remembered for good: Max stood inside the building; 2026-12-24)
-      const w = W.nearestWalk(a.x, a.z, 80, true) || W.nearestWalk(a.x, a.z, 160);
-      rt.homeXZ = { x: w ? w.x : a.x, z: w ? w.z : a.z, bx: a.x, bz: a.z };
-      if (w) rt.homeKey = save.apt.lat + ',' + save.apt.lon;
+  // ---- your homes (2026-12-30, the user: "i don't know where my home is anymore... I would like to keep every property i buy"): save.homes is
+  // every place you have, save.apt the one you live in. A row = {id, tier, lat, lon, label, bh}. 'couch' = Cousin Max's, always there.
+  function homes() {
+    if (!Array.isArray(save.homes)) {
+      const c = save.home; save.homes = [{ id: 'couch', tier: 0, lat: c.lat, lon: c.lon, label: c.short || c.label }];
+      if (save.apt.tier > 0) { save.apt.id = 'h1'; save.homes.push(Object.assign({}, save.apt)); } else save.apt.id = 'couch';
+      // until today a new place replaced the old one: what the diary still knows comes back as a set of keys (G.claimHome), free
+      const mine = save.apt.label; save.deeds = [];
+      for (const l of save.log || []) { const m = /^Moved to a (.+?) at (.+)$/.exec(l.t || ''), a = m && D.APARTMENTS.find(q => q.n === m[1]); if (a && a.tier > 0 && !(a.tier === save.apt.tier && m[2] === mine)) save.deeds.push({ tier: a.tier, label: m[2] }); }
+      dirty();
     }
-    return rt.homeXZ;
+    return save.homes;
   }
+  G.homes = homes;
+  G.bestTier = () => homes().reduce((a, h) => Math.max(a, h.tier), save.apt.tier || 0);
+  // Where a home is: {x, z} the street in front of it, {bx, bz} the raw address, ok = its streets are there. While the map round it is still
+  // loading the answer is only for now (once a second again): the nearest street LOADED used to be remembered for good, up to 160 m
+  // from the house, and the flag with the door stood there (2026-12-30: "i can't come back home").
+  const homeAt = new Map();
+  function spotOfHome(h) {
+    const key = h.lat + ',' + h.lon; let o = homeAt.get(key);
+    if (o && (o.ok || rt.t - o.t < 1 && rt.t >= o.t)) return o;
+    const a = xz(h), st = W.loadStatus(a.x, a.z, 90), w = W.nearestWalk(a.x, a.z, 80, true) || W.nearestWalk(a.x, a.z, 160);
+    o = { x: w ? w.x : a.x, z: w ? w.z : a.z, bx: a.x, bz: a.z, ok: !!w && st.total > 0 && st.built === st.total, t: rt.t || 0, key };
+    homeAt.set(key, o); return o;
+  }
+  const homeSpot = () => spotOfHome(save.apt);
   G.homeSpot = homeSpot;
   // Your front door (2026-12-25): homeSpot() is the middle of the street; this is the open ground right before the wall of the
   // house. E opens Home only here. {x, z} the door, {wx, wz} the pavement where you step out, {ux, uz} the way you look then.
-  function homeDoor() {
-    const h = homeSpot(), key = h.x + ',' + h.z;
-    if (rt.door && rt.door.key === key) return rt.door;
+  function doorOf(home) {
+    const h = spotOfHome(home);
+    if (h.door) return h.door;
     const w = W.nearestWalk(h.bx, h.bz, 300) || { x: h.x, z: h.z, yaw: 0 }, d = Math.hypot(h.bx - h.x, h.bz - h.z);
     const reach = (ux, uz) => { for (let r = 1; r < 18; r += 0.5) if (!W.clearAt(h.x + ux * r, h.z + uz * r, 0.4)) return r - 0.5; return 99; };   // metres of open ground that way
     let ux = (h.bx - h.x) / (d || 1), uz = (h.bz - h.z) / (d || 1), r = 0;
     if (d > 1.5) { r = reach(ux, uz); if (r > 18) r = d; }   // an address out in the open: on to the wall behind it
     else { ux = Math.cos(w.yaw); uz = -Math.sin(w.yaw); const a = reach(ux, uz), b = reach(-ux, -uz); if (b < a) { ux = -ux; uz = -uz; } r = Math.min(a, b); if (r > 18) r = 5; }   // the address is on the street itself: the nearer wall
-    const o = { key, x: h.x + ux * r, z: h.z + uz * r, wx: w.x, wz: w.z, ux: -Math.sin(w.yaw), uz: -Math.cos(w.yaw) };
-    if (state === 'play' && rt.homeKey === save.apt.lat + ',' + save.apt.lon) rt.door = o;
-    return o;
+    const k = r > 2 ? (r - 0.8) / r : 1;
+    h.door = { x: h.x + ux * r, z: h.z + uz * r, wx: w.x, wz: w.z, ux: -Math.sin(w.yaw), uz: -Math.cos(w.yaw), fx: h.x + ux * r * k, fz: h.z + uz * r * k, ok: h.ok };   // fx, fz: the flag, beside the door
+    return h.door;
   }
+  const homeDoor = () => doorOf(save.apt);
+  G.doorOf = doorOf;
   G.homeDoor = homeDoor;
 
   // ------------------------------------------------------------------ missions
@@ -1129,7 +1147,7 @@ function mount(root, opts) {
   function followersOk() { return (!save.partner || save.settings.follow.partner) && (!save.kids.length || save.settings.follow.kids); }
   function ownCount(step) {
     switch (step.what) {
-      case 'apt': return save.apt.tier >= step.n ? step.n : 0;
+      case 'apt': return G.bestTier() >= step.n ? step.n : 0;
       case 'biz': return Object.keys(save.biz).length;
       case 'bizid': return save.biz[step.id] ? 1 : 0;
       case 'turf': return Object.values(save.turf).filter(t => t.own).length;
@@ -2062,7 +2080,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (it.req && it.req.item && !owned(it.req.item)) return 'Needs ' + D.ITEMS[it.req.item].n;
     if (it.req && it.req.m && !(save.m[it.req.m] && save.m[it.req.m].s === 'done')) return 'Needs the "' + MISSION[it.req.m].title + '" mission';
     if (it.req && it.req.lvl && G.level() < it.req.lvl) return 'Needs level ' + it.req.lvl;
-    if (it.apt && save.apt.tier < it.apt) return 'Needs a ' + D.APARTMENTS[it.apt].n.toLowerCase();
+    if (it.apt && G.bestTier() < it.apt) return 'Needs a ' + D.APARTMENTS[it.apt].n.toLowerCase();
     if (!D.ITEMS[id].happy && !(D.ITEMS[id].energy > 0)) { const w = G.boostWhy(id, place); if (w) return w; }   // nothing else in it for you; a haircut still makes you happy
     if (save.money < G.priceOf(id)) return 'Not enough money';
     return null;
@@ -2237,9 +2255,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     return '';
   }
   G.addressOf = addressOf;
-  G.moveHome = async function (tier) {
-    const a = D.APARTMENTS[tier];
-    if (save.money < a.cost) { U.toast('You need ' + fmt$(a.cost) + '.'); return; }
+  G.moveHome = async function (tier, claim) {   // claim: the number of a set of keys you had before (save.deeds)
+    const a = D.APARTMENTS[tier], free = claim != null, cost = free ? 0 : a.cost, had = homes().length;
+    if (save.money < cost) { U.toast('You need ' + fmt$(a.cost) + '.'); return; }
     const cands = aptCandidates(tier);
     if (!cands.length) { U.toast('The movers couldn\'t find a building like that nearby. Try another neighbourhood street.'); return; }
     let i = 0;
@@ -2247,38 +2265,61 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const c = cands[i % cands.length];
       const addr = addressOf(c.wall.street.x, c.wall.street.z);
       const floor = c.b.h > 12 ? ', floor ' + Math.max(2, Math.floor(c.b.h / 3.3)) : '';
-      const v = await U.choose({ who: null, title: a.e + ' ' + a.n, text: 'The movers found a place at ' + addr + floor + ' (' + Math.round(Math.hypot(c.b.cx - P().x, c.b.cz - P().z)) + ' m away, ' + Math.round(c.b.h) + ' m tall).\n' + (a.rent ? fmt$(a.cost) + ' to move in, ' + fmt$(a.rent) + ' rent per day.' : 'Buy it for ' + fmt$(a.cost) + '. No rent!'),
+      const v = await U.choose({ who: null, title: a.e + ' ' + a.n, text: 'The movers found a place at ' + addr + floor + ' (' + Math.round(Math.hypot(c.b.cx - P().x, c.b.cz - P().z)) + ' m away, ' + Math.round(c.b.h) + ' m tall).\n' + (free ? 'You paid for one before, so this one is yours.' + (a.rent ? ' ' + fmt$(a.rent) + ' rent per day.' : '') : a.rent ? fmt$(a.cost) + ' to move in, ' + fmt$(a.rent) + ' rent per day.' : 'Buy it for ' + fmt$(a.cost) + '. No rent!') + (had > 1 ? '\nYour other homes stay yours.' : ''),
         opts: [{ t: '🔑 Take it', v: 'y' }].concat(cands.length > 1 ? [{ t: '🔄 Show another', v: 'next' }] : []).concat([{ t: 'Cancel', v: 'n' }]) });
       if (v === 'next') { i++; continue; }
       if (v !== 'y') return;
-      save.money -= a.cost;
+      save.money -= cost; if (free) save.deeds.splice(claim, 1);
       const q = ll(c.wall.street.x, c.wall.street.z);
-      save.apt = { tier, lat: q.lat, lon: q.lon, label: addr, bh: Math.round(c.b.h) };
-      rt.homeXZ = null;
-      placeHomeFlag();
+      let n = 1; while (homes().some(h => h.id === 'h' + n)) n++;
+      save.apt = { id: 'h' + n, tier, lat: q.lat, lon: q.lon, label: addr, bh: Math.round(c.b.h) }; homes().push(Object.assign({}, save.apt));
+      placeHomeFlag(); G.goHome(save.apt.id);   // the arrow shows the way to the new door
       addHappy(a.happy);
       G.sfx.done(); U.confetti();
-      U.banner(a.e + ' Home sweet home!', a.n + ' at ' + addr, 'done');
+      U.banner(a.e + ' Home sweet home!', a.n + ' at ' + addr + '. Follow the arrow, press E at the door.', 'done');
       log('Moved to a ' + a.n + ' at ' + addr, a.e);
       dirty(true);
       return;
     }
   };
-  function placeHomeFlag() {
-    const THREE = W.THREE;
-    if (!rt.flag) {
-      const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xeeeeee })));
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex('🏠', '#ff5c8a'), side: THREE.DoubleSide, transparent: true })); W.seeThrough(cloth.material);
-      cloth.position.y = 6.3;
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 90, 10, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: 0xff5c8a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
-      g.add(pole, cloth, beam); g.userData.cloth = cloth;
-      W.scene.add(g); rt.flag = g;
-    }
-    const h = homeSpot(), o = homeDoor(), d = Math.hypot(o.x - h.x, o.z - h.z), k = d > 2 ? (d - 0.8) / d : 1;   // beside the door, off the road (2026-12-25)
-    const fx = h.x + (o.x - h.x) * k, fz = h.z + (o.z - h.z) * k;
-    rt.flag.position.set(fx, W.standAt(fx, fz), fz);
+  // a flag at every home of yours: pink 🏠 where you live, violet for the others. They follow the door, once a second.
+  const flags = new Map();
+  function homeFlag(live, e) {
+    const THREE = W.THREE, col = live ? 0xff5c8a : 0x8b6bff, g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xeeeeee })));
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex(e, live ? '#ff5c8a' : '#8b6bff'), side: THREE.DoubleSide, transparent: true })); W.seeThrough(cloth.material);
+    cloth.position.y = 6.3;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 90, 10, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: live ? 0.3 : 0.14, depthWrite: false, blending: THREE.AdditiveBlending }));
+    g.add(pole, cloth, beam); g.userData.cloth = cloth; W.scene.add(g); return g;
   }
+  function placeHomeFlag() {
+    const want = new Set();
+    for (const h of homes()) {
+      const live = h.id === save.apt.id, key = h.id + (live ? '+' : '');
+      if (h.id === 'couch' && !live) continue;   // Max's couch is only on the phone
+      want.add(key); let f = flags.get(key); if (!f) flags.set(key, f = homeFlag(live, live ? '🏠' : D.APARTMENTS[h.tier].e));
+      const o = doorOf(h); f.position.set(o.fx, W.standAt(o.fx, o.fz), o.fz); f.visible = o.ok || Math.hypot(o.x - P().x, o.z - P().z) > 60;
+    }
+    for (const [k, f] of flags) if (!want.has(k)) { W.scene.remove(f); f.traverse(o => { if (o.geometry) o.geometry.dispose(); }); flags.delete(k); }
+  }
+  // ---- what the phone does with them
+  G.liveAt = function (id) { const h = homes().find(q => q.id === id); if (!h || h.id === save.apt.id) return; save.apt = Object.assign({}, h); placeHomeFlag(); U.toast(D.APARTMENTS[h.tier].e + ' You live at ' + h.label + ' now.'); log('Moved back to ' + h.label, D.APARTMENTS[h.tier].e); dirty(true); };
+  G.giveUpHome = async function (id) {   // rented places only
+    const h = homes().find(q => q.id === id), a = h && D.APARTMENTS[h.tier]; if (!h || !a.rent || h.id === save.apt.id) return;
+    if (await U.choose({ who: null, title: a.e + ' ' + a.n, text: 'Hand back the keys of ' + h.label + '? You save ' + fmt$(a.rent) + ' a day.', opts: [{ t: 'Hand them back', v: 'y' }, { t: 'Keep it', v: 'n' }] }) !== 'y') return;
+    save.homes = homes().filter(q => q !== h); placeHomeFlag(); dirty(true);
+  };
+  G.goHome = function (id) { const h = homes().find(q => q.id === id); if (!h) return; const o = doorOf(h); save.track = null; G.marks().nav = null; rt.pinGoal = Object.assign(ll(o.x, o.z), { name: h.id === save.apt.id ? 'Home' : D.APARTMENTS[h.tier].n, home: id }); rt.goalDirty = true; dirty(); return h; };
+  G.taxiFare = h => { const d = dist(xz(h), P()); return Math.round(5 + d / 1000 * 3); };
+  G.taxiHome = async function (id) {
+    const h = homes().find(q => q.id === id); if (!h) return; const pay = G.taxiFare(h);
+    if (save.money < pay) { U.toast('The taxi costs ' + fmt$(pay) + '.'); return; }
+    if (rt.race || rt.chase || (G.fun && (G.fun.dying || G.fun.chasers.length))) { U.toast('Not now!'); return; }
+    if (G.hero && G.hero.borrowed) G.hero.park(); save.money -= pay; G.sfx.cash();
+    await travel(xz(h), '🚕 ' + h.label + ', please!'); homeAt.delete(h.lat + ',' + h.lon); const o = doorOf(h); W.teleport(o.wx, o.wz, Math.atan2(-(o.x - o.wx), -(o.z - o.wz))); placeHomeFlag();
+  };
+  G.claimHome = i => { const q = (homes(), save.deeds || [])[i]; if (q) G.moveHome(q.tier, i); };
+  G.enterHome = h => (G.home ? G.home.enter(h) : U.homePanel());
 
   // ------------------------------------------------------------------ businesses
   G.bizIncome = id => { const b = save.biz[id], d = BIZ[id]; return b ? d.income * (1 + 0.6 * ((b.lvl || 1) - 1)) * G.incomeMul(id) : 0; };
@@ -2800,8 +2841,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function newDay() {
     while (save.clock >= 24) {
       save.clock -= 24; save.day++;
-      const apt = D.APARTMENTS[save.apt.tier];
-      const rent = Math.round(apt.rent * (isFriend('max') ? 0.8 : 1));
+      const rent = Math.round(homes().reduce((a, h) => a + D.APARTMENTS[h.tier].rent, 0) * (isFriend('max') ? 0.8 : 1));
       const parts = [];
       if (rent) {
         if (save.money >= rent) { save.money -= rent; parts.push('rent ' + fmt$(-rent)); }
@@ -2949,8 +2989,10 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     // your businesses
     for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) add({ t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }); }
     // home: at the door, never from the road
-    const h = homeDoor();
-    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) add({ t: '🏠 Home', fn: () => U.homePanel() });
+    if (!G.dreaming()) for (const q of homes()) {
+      const h = doorOf(q), live = q.id === save.apt.id; if (q.id === 'couch' && !live && save.apt.tier === 0) continue;
+      if (Math.min(Math.hypot(h.x - p.x, h.z - p.z), Math.hypot(h.fx - p.x, h.fz - p.z)) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) add({ t: live ? '🏠 Go inside' : D.APARTMENTS[q.tier].e + ' Go inside: ' + D.APARTMENTS[q.tier].n, fn: () => G.enterHome(q) });
+    }
     // a parked car you're touching: borrow it (GTA-style; cft-hero.js)
     const onFootNow = W.ride().mode === 'foot';
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);
@@ -3396,7 +3438,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     holoT.value = rt.t;
     G.way.tick(dt);
     W.afterCamera = updateArrow;
-    if (rt.flag) rt.flag.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
+    for (const f of flags.values()) f.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
+    if ((rt.flagT = (rt.flagT || 0) - dt) <= 0) { rt.flagT = 1; placeHomeFlag(); }
     if (rt.dirtyT > 0) { rt.dirtyT -= dt; if (rt.dirtyT <= 0) doSave('auto'); }
     rt.saveTimer += dt;
     if (rt.saveTimer > 25) { rt.saveTimer = 0; doSave('timer'); }
@@ -3541,6 +3584,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTSurprise && D.SURPRISE && G.fun) G.surprise = window.CFTSurprise.attach(G, { bump, spawnPickup });   // small things that just happen (cft-surprise.js, 2026-12-29)
     if (window.CFTInside) G.inside = window.CFTInside.attach(G);   // rooms inside buildings (cft-inside.js, 2026-12-29)
     if (window.CFTCinema && G.inside) G.cinema = window.CFTCinema.attach(G, { bump });   // the cinemas (cft-cinema.js, 2026-12-29)
+    if (window.CFTHome && G.inside) G.home = window.CFTHome.attach(G, { bump });   // your homes from the inside (cft-home.js, 2026-12-30)
     if (window.CFTTale && D.TALE && G.story) G.tale = window.CFTTale.attach(G, { bump, setBusy: v => { rt.busy = !!v; } });   // The Runaway Book: storybook people, their missions and the last page (cft-tale.js, 2026-12-28)
     if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
     if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
@@ -3625,7 +3669,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['learn', 'cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['learn', 'home', 'cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }

@@ -554,6 +554,7 @@ theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named pla
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
 theme/assets/cft-blocks.js    a story per 2 km block (+ cft-blocks-data.js: which missions live where)
 theme/assets/cft-inside.js    rooms inside buildings (own scene, drawn instead of the city)
+theme/assets/cft-home.js      your homes from the inside: seven rooms with what you own in them (tests: tools/live/hometest.js, --home)
 theme/assets/cft-cinema.js    the cinemas: marquee, ticket window, hall with a real screen, three films
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
 theme/assets/cft-life.js      the five needs: chapters, how loud the figments get, calling somebody, the ending

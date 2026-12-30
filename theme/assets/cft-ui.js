@@ -1581,7 +1581,8 @@ function create(G, root) {
     }
     if (G.rt.race) G.rt.race.cps.forEach((c, i) => { if (i >= G.rt.race.i) markers.push({ x: c.x, z: c.z, color: i === G.rt.race.i ? '#ffc21f' : '#6b4eff', r: 6, emoji: '🏁', ring: '#fff', edge: i === G.rt.race.i }); });
     const h = G.homeSpot();
-    markers.push({ x: h.x, z: h.z, color: '#ff5c8a', r: 8, emoji: '🏠', ring: '#fff', edge: true });
+    markers.push({ x: h.x, z: h.z, color: '#ff5c8a', r: 8, emoji: '🏠', ring: '#fff', edge: true, kind: 'keep', top: true });
+    for (const q of G.homes()) if (q.id !== s.apt.id && q.id !== 'couch') { const o = G.doorOf(q); markers.push({ x: o.x, z: o.z, color: '#8b6bff', r: 7.5, emoji: D.APARTMENTS[q.tier].e, ring: '#fff', kind: 'keep', top: true }); }
     // every pin has a kind: 'keep' (always drawn), 'small', or a chip of the full map (MAP_KINDS); top = drawn from far away too
     const tag = (kind, o) => { const n = markers.length; if (o) o.markers(markers); for (let i = n; i < markers.length; i++) if (!markers[i].kind) markers[i].kind = kind; };
     tag('keep', G.fun); tag('secret', G.chaos); tag('keep', G.wacky); tag('fight', G.story); if (G.story) G.story.rects(rects);   // taken blocks, the snail
@@ -1763,7 +1764,7 @@ function create(G, root) {
     rep: [(s, c, L) => L >= 4, 'Five groups have noticed you. The more they like you, the better their presents'],
     chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'Your best mayhem so far, and your aura'],
     turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'Take over the city block by block, tag by tag'],
-    homes: [(s, c, L) => s.apt.tier > 0 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
+    homes: [(s, c, L) => s.apt.tier > 0 || (s.homes || []).length > 1 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
     story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Somebody wants your city. Choose a side, or none'],
   };
   let appT = 0;
@@ -2073,12 +2074,15 @@ function create(G, root) {
     return h;
   };
   VIEWS.homes = function () {
-    const s = save(), cur = D.APARTMENTS[s.apt.tier];
-    const furn = Object.keys(s.owned).filter(k => D.ITEMS[k] && D.ITEMS[k].type === 'furniture');
-    return '<div class="cft-pcard big"><span class="cft-big-e">' + cur.e + '</span><b>' + esc(cur.n) + '</b><span>' + esc(s.apt.label) + '</span><small>' + (cur.rent ? G.fmt$(cur.rent) + ' rent per day' : 'No rent') + ' · +' + cur.happy + ' 😊</small></div>' +
-      '<div class="cft-sec"><h4>Move up</h4>' + D.APARTMENTS.filter(a => a.tier > s.apt.tier).map(a => '<div class="cft-li"><span>' + a.e + '</span><div><b>' + esc(a.n) + '</b><small>' + esc(a.blurb) + '<br>' + (a.rent ? G.fmt$(a.cost) + ' to move in · ' + G.fmt$(a.rent) + '/day' : G.fmt$(a.cost) + ' to buy · no rent') + ' · +' + a.happy + ' 😊' + (a.kids ? ' · room for ' + a.kids + ' kid' + (a.kids > 1 ? 's' : '') : '') + '</small></div>' +
-        '<button type="button" class="cft-btn sm ' + (s.money >= a.cost ? 'primary' : '') + '" data-act="move" data-id="' + a.tier + '" ' + (s.money >= a.cost ? '' : 'disabled') + '>Move</button></div>').join('') + '</div>' +
-      '<div class="cft-sec"><h4>Furniture</h4>' + (furn.length ? '<div class="cft-chips">' + furn.map(k => '<span class="cft-chipb">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</span>').join('') + '</div>' : '<p class="muted">Furniture shops sell sofas, TVs, pianos... Every piece makes you happier.</p>') + '</div>';
+    const s = save(), list = G.homes(), p = G.W.player.pos, live = s.apt.id;
+    const furn = Object.keys(s.owned).filter(k => D.ITEMS[k] && D.ITEMS[k].type === 'furniture'), btn = (act, id, t, c) => '<button type="button" class="cft-btn sm ' + (c || '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' + t + '</button>';
+    const card = h => { const a = D.APARTMENTS[h.tier], q = G.xz(h), d = Math.hypot(q.x - p.x, q.z - p.z), on = h.id === live; return '<div class="cft-biz' + (on ? ' own' : '') + '"><div class="cft-li"><span>' + a.e + '</span><div><b>' + esc(a.n) + (on ? ' <i class="cft-tag">You live here</i>' : '') + '</b><small>' + esc(h.label || '') + ' · ' + fmtDist(d) + ' away · ' + (a.rent ? G.fmt$(a.rent) + ' rent a day' : h.tier ? 'yours, no rent' : 'no rent') + '</small></div></div><div class="cft-row">' +
+      btn('gohome', h.id, '🎯 Show me the way', on ? 'primary' : '') + btn('taxihome', h.id, '🚕 Taxi ' + G.fmt$(G.taxiFare(h))) + (on ? '' : btn('livehome', h.id, '🏠 Live here')) + (!on && a.rent ? btn('leavehome', h.id, 'Hand back', 'ghost') : '') + '</div></div>'; };
+    return '<div class="cft-sec"><h4>🏠 Your homes (' + list.length + ')</h4>' + list.slice().sort((a, b) => (b.id === live) - (a.id === live) || b.tier - a.tier).map(card).join('') + '<p class="muted small">Press E at the door to go in. What you own is in there. Everything you buy stays yours.</p></div>' +
+      ((s.deeds || []).length ? '<div class="cft-sec"><h4>🔑 Keys you still have</h4><p class="muted small">You paid for these before homes could be kept. The movers find you a new one near where you stand, for free.</p>' + s.deeds.map((q, i) => { const a = D.APARTMENTS[q.tier]; return '<div class="cft-li"><span>' + a.e + '</span><div><b>' + esc(a.n) + '</b><small>was at ' + esc(q.label) + '</small></div>' + btn('claimhome', i, 'Get it back', 'primary') + '</div>'; }).join('') + '</div>' : '') +
+      '<div class="cft-sec"><h4>Get another place</h4>' + D.APARTMENTS.filter(a => a.tier > 0).map(a => '<div class="cft-li"><span>' + a.e + '</span><div><b>' + esc(a.n) + '</b><small>' + esc(a.blurb) + '<br>' + (a.rent ? G.fmt$(a.cost) + ' to move in · ' + G.fmt$(a.rent) + '/day' : G.fmt$(a.cost) + ' to buy · no rent') + ' · +' + a.happy + ' 😊' + (a.kids ? ' · room for ' + a.kids + ' kid' + (a.kids > 1 ? 's' : '') : '') + '</small></div>' +
+        '<button type="button" class="cft-btn sm ' + (s.money >= a.cost ? 'primary' : '') + '" data-act="move" data-id="' + a.tier + '" ' + (s.money >= a.cost ? '' : 'disabled') + '>' + (a.rent ? 'Rent' : 'Buy') + '</button></div>').join('') + '</div>' +
+      '<div class="cft-sec"><h4>Furniture</h4>' + (furn.length ? '<div class="cft-chips">' + furn.map(k => '<span class="cft-chipb">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</span>').join('') + '</div>' : '<p class="muted">Furniture shops sell sofas, TVs, pianos... Every piece makes you happier, and it stands in your home.</p>') + '</div>';
   };
   VIEWS.business = function () {
     const s = save();
@@ -2390,6 +2394,11 @@ function create(G, root) {
       case 'gift': await G.giveGift(id); U.refreshPhone(); break;
       case 'hang': s.settings.follow.friend = s.settings.follow.friend === id ? null : id; G.refreshFollowers(); U.refreshPhone(); G.dirty(); break;
       case 'move': phoneOv.close(); await G.moveHome(+id); break;
+      case 'claimhome': phoneOv.close(); await G.claimHome(+id); break;
+      case 'gohome': { const h = G.goHome(id); phoneOv.close(); if (h) U.toast('🏠 To ' + h.label + '. Follow the arrow!'); break; }
+      case 'taxihome': phoneOv.close(); await G.taxiHome(id); break;
+      case 'livehome': G.liveAt(id); U.refreshPhone(); break;
+      case 'leavehome': await G.giveUpHome(id); U.refreshPhone(); break;
       case 'buybiz': phoneOv.close(); await G.buyBiz(id); break;
       case 'upgrade': G.upgradeBiz(id); U.refreshPhone(); break;
       case 'mgr': G.hireManager(id); U.refreshPhone(); break;

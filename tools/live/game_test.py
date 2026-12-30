@@ -23,6 +23,7 @@
     python -I tools/live/game_test.py --city [OUTDIR]     only citytest.js (the sounds of the city: what is heard where, and what stays silent)
     python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
     python -I tools/live/game_test.py --rogues [OUTDIR]   only roguestest.js (three more villains, odd machines, super powers, small surprises: a bot plays every mission)
+    python -I tools/live/game_test.py --home [OUTDIR]     only hometest.js (your homes: keep them, find them, go in)
     python -I tools/live/game_test.py --snag [OUTDIR]     only snagtest.js (the six games round things you collect, played with the real controls)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -925,6 +926,8 @@ else:
         steps += script("citytest.js", "__cityDone", "__cityOut", 120000)
     elif "--snag" in flags:
         steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
+    elif "--home" in flags:
+        steps += script("hometest.js", "__homeDone", "__homeOut", 200000)
     elif "--wild" in flags:
         steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
     elif "--rogues" in flags:

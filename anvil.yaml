@@ -415,7 +415,7 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=c15968c8bc">
+    <link rel="stylesheet" href="_/theme/app.css?v=13752d4367">
     <script>
     /* The page needs a moment before Anvil can draw it: say so from the first picture on (2026-12-30). Gone as soon as a page is there. */
     (function () {
@@ -432,7 +432,7 @@ native_deps:
     </script>
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=e5918ddc10"></script>
+    <script src="_/theme/cft-kit.js?v=d0d3a583f3"></script>
     <script src="_/theme/cft-land.js?v=e560b9f1c5" defer></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
@@ -490,8 +490,9 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-street-moments.js?v=209f233096">
     <meta name="cft-asset" content="_/theme/cft-rogues.js?v=948a758e7e">
     <meta name="cft-asset" content="_/theme/cft-surprise.js?v=0f8e7cb33a">
-    <meta name="cft-asset" content="_/theme/cft-inside.js?v=a03bf36454">
+    <meta name="cft-asset" content="_/theme/cft-inside.js?v=d06e3cf836">
     <meta name="cft-asset" content="_/theme/cft-cinema.js?v=f8cc1d1765">
+    <meta name="cft-asset" content="_/theme/cft-home.js?v=a230229d2a">
     <meta name="cft-asset" content="_/theme/cft-tale.js?v=055485832e">
     <meta name="cft-asset" content="_/theme/cft-life.js?v=7d157c003e">
     <meta name="cft-asset" content="_/theme/cft-story-data.js?v=433885a284">
@@ -511,10 +512,10 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-cine.js?v=037f13cd49">
     <meta name="cft-asset" content="_/theme/cft-dance.js?v=72ef4d44a3">
     <meta name="cft-asset" content="_/theme/cft-learn.js?v=21bdc0cf37">
-    <meta name="cft-asset" content="_/theme/cft-debug.js?v=082b4cee77">
+    <meta name="cft-asset" content="_/theme/cft-debug.js?v=1f88bb804c">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=13a9915cd4">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=b86f3d46a2">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=19a9ea9c6f">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=dca525eead">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=878856e5b9">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

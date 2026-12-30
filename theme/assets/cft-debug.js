@@ -102,6 +102,7 @@ function attach(G) {
       ['🎨 Next storybook look', () => { if (!G.tale) return; const l = [null].concat(Object.keys(D.TALE.LOOKS)); G.tale.preview = l[(l.indexOf(G.tale.preview) + 1) % l.length]; U.toast('🐞 ' + (G.tale.preview ? D.TALE.LOOKS[G.tale.preview].slice(0, 2).join(' ') : 'No storybook look')); }],
     ]],
     ['Cinema', G.cinema ? [
+      ['🏠 Go home (with everything)', () => { story(); for (const k in G.D.ITEMS) if (['furniture', 'gear', 'vehicle'].includes(G.D.ITEMS[k].type)) G.save.owned[k] = true; G.home.enter(Object.assign({}, G.save.apt, { tier: Math.max(4, G.save.apt.tier) })); }],
       ['🎬 To the door', () => { story(); const q = G.cinema.goal(); if (q) goTo(q.x, q.z, q.label); }],
       ...G.cinema.films.map(f => ['🍿 ' + f.n, () => { story(); G.ui.closeAll(); G.cinema.watch(f.id, G.cinema.guests()[0] || null, null); }]),
     ] : []],

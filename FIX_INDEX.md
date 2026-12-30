@@ -58,6 +58,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Which mission lives in which block, invitations | `cft-blocks-data.js` | `D.BLOCKS` | --blocks |
 | The cinemas: icon, marquee, ticket window, hall, films, dates | `cft-cinema.js` | `G.cinema`; `D.CINEMA` (end of the file) | --cinema |
 | Rooms inside buildings | `cft-inside.js` | `G.inside.enter(room)` | --cinema |
+| Your homes from the inside | `cft-home.js` | `G.home.enter(home)`, `THINGS`, `PLAN`, `DATA.rooms`; which homes you have: cft-game `homes` `doorOf` `placeHomeFlag` | --home |
 | Grey city that gets its colour back | `cft-color.js` | `G.color` | --color |
 | Baby minions | `cft-babies.js` | `G.babies` | --hero |
 | Address search on the start screen | `cft-addr.js` | `CFTAddr` | --addr |
