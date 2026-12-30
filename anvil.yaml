@@ -357,7 +357,7 @@ metadata:
 name: City Fun Time
 native_deps:
   head_html: |
-    <script src="_/theme/legal-kit.js?v=4b7b3a2f03"></script>
+    <script src="_/theme/legal-kit.js?v=2661181fc4"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/cityfuntime.json and run seo.py, not here) -->
     <link rel="canonical" href="https://cityfuntime.arvifun.com/">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -495,7 +495,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-life.js?v=7d157c003e">
     <meta name="cft-asset" content="_/theme/cft-story-data.js?v=433885a284">
     <meta name="cft-asset" content="_/theme/cft-rogues-data.js?v=ca07e954f0">
-    <meta name="cft-asset" content="_/theme/cft-tale-data.js?v=6cf1a71b93">
+    <meta name="cft-asset" content="_/theme/cft-tale-data.js?v=5a8a70ad66">
     <meta name="cft-asset" content="_/theme/cft-blocks-data.js?v=13b1fd4c56">
     <meta name="cft-asset" content="_/theme/cft-street-lines.js?v=3d491f435f">
     <meta name="cft-asset" content="_/theme/cft-stunt.js?v=e87229a917">

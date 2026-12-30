@@ -14,7 +14,7 @@ if (!D || D.TALE) return;
 
 const T = D.TALE = {
   CH: 15, WAR: 'tl-war',
-  LIVE: /(^|\.)(cityfuntime\.arvifun\.com|city-fun-time\.anvil\.app)$/i,
+  LIVE: /(^|\.)(cityfuntime\.com|cityfuntime\.arvifun\.com|city-fun-time\.anvil\.app)$/i,
   LATER: { pooh: Date.UTC(2027, 0, 1) },
   // Spain protects some authors for 80 years, so there he waits until 2037 (2026-12-28, the user: keep Pooh, hide him in Spain). The country is
   // read from the device's time zone: nothing is sent or stored.
