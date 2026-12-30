@@ -54,4 +54,4 @@ A tunnel that never gets under the ground (flat map) is `flat`: drawn on the gro
 - Where the data leaves a deck's end in a bad place (`anchor`, 2026-12-29): over a tunnel's open ramp it starts at the street beside the trench (`n.up`, St-Jacques); partway up a bank the bank under its last metres is filled up to it (`o.raise`, Turcot). Never on a street that runs through there.
 - `L.floor` gives `ex, ez, ey`, where a deck or ramp ENDS; `surfaceAt` eases to the street there, not to the ground under your feet.
 - A parked car only blocks you on its own level (`carAt(x, z, R, y)`), and nobody parks on a slope as steep as a trench's side.
-- Check: `BRIDGE_EVAL=tools/live/bridgetest.js VIEWS=none python -I tools/live/bridge_shots.py PLACE OUTDIR` walks and drives every bridge there; `bad` must be 0.
+- Check: `tools/live/bridge_shots.py PLACE OUTDIR` with `BRIDGE_EVAL` set to `tools/live/bridgetest.js` and `VIEWS=none` walks and drives every bridge there; `bad` must be 0.

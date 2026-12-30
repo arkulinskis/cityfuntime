@@ -38,6 +38,7 @@ window.__storyOut = []; window.__storyDone = false;
     go(sp); sim(10);
 
     // ---------- a takeover changes the colours of the picture, and nothing you earned
+    sim(240);   // the bit of green for the mission marked done above fades in first
     const key = W.blockOf(p.x, p.z).key, [bx, bz] = key.split('_').map(Number), lv0 = JSON.stringify(W.blockColor(bx, bz));
     function rgb() {
       W.render(); const src = U.canvas, cv = document.createElement('canvas'); cv.width = 64; cv.height = 40; const g = cv.getContext('2d');
@@ -49,7 +50,7 @@ window.__storyOut = []; window.__storyDone = false;
     sim(120); const c1 = rgb(); W.setAura(1); window.CFT_TEST.norender = true;
     const warm = c => (c[0] - c[2]) / (c[0] + c[1] + c[2]);
     ok(warm(c1) > warm(c0) + 0.02, 'the rendered street turns beige (' + warm(c0).toFixed(3) + ' -> ' + warm(c1).toFixed(3) + ')');
-    ok(JSON.stringify(W.blockColor(bx, bz)) === lv0, 'the colour you earned is untouched underneath');
+    ok(JSON.stringify(W.blockColor(bx, bz)) === lv0, 'the colour you earned is untouched underneath: ' + lv0 + ' -> ' + JSON.stringify(W.blockColor(bx, bz)));
     const L = S.test.live[key];
     ok(L && L.props.length === b.props.length, 'the sheets stand in the street');
     const q0 = L.props[0]; go({ x: q0.x + 1.6, z: q0.z }); sim(3);

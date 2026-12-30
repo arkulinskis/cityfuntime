@@ -841,23 +841,24 @@ function create(X) {
   // A person further than PERF.modelLoR: the same figure with corners closer than ~1/60 of its height welded together, per bone
   // and per patch of its texture (15,000 triangles -> about 3,000). Same skeleton, so only the geometry is swapped.
   function loSkin(g) {
-    const P = g.attributes.position, S = g.attributes.skinIndex, Wt = g.attributes.skinWeight, U = g.attributes.uv, N = g.attributes.normal, I = g.index, n = I ? I.count : P.count;
+    const P = g.attributes.position, S = g.attributes.skinIndex, Wt = g.attributes.skinWeight, U = g.attributes.uv, N = g.attributes.normal, C = g.attributes.color, I = g.index, n = I ? I.count : P.count;
     if (!S || !N || n < 3 * 2500) return null;
     g.computeBoundingBox();
-    const sz = g.boundingBox.getSize(new THREE.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 62, map = new Map(), at = new Uint32Array(P.count), o = { p: [], n: [], u: [], s: [], w: [], q: [] };
+    const sz = g.boundingBox.getSize(new THREE.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 62, map = new Map(), at = new Uint32Array(P.count), o = { p: [], n: [], u: [], s: [], w: [], q: [], c: [] };
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), u = U ? U.getX(i) : 0, v = U ? U.getY(i) : 0;
       const key = ((((((Math.floor(x / cell) + 64) * 128 + Math.floor(y / cell) + 64) * 128 + Math.floor(z / cell) + 64) * 256 + S.getX(i)) * 256) + (Math.floor(u * 14) & 255)) * 256 + (Math.floor(v * 14) & 255);   // one number, not a string: a third of the time
       let k = map.get(key);
-      if (k == null) { map.set(key, k = o.q.length); o.p.push(0, 0, 0); o.n.push(0, 0, 0); o.u.push(0, 0); o.q.push(0); o.s.push(S.getX(i), S.getY(i), S.getZ(i), S.getW(i)); o.w.push(Wt.getX(i), Wt.getY(i), Wt.getZ(i), Wt.getW(i)); }
-      o.p[k * 3] += x; o.p[k * 3 + 1] += y; o.p[k * 3 + 2] += z; o.n[k * 3] += nx; o.n[k * 3 + 1] += ny; o.n[k * 3 + 2] += nz; o.u[k * 2] += u; o.u[k * 2 + 1] += v; o.q[k]++; at[i] = k;
+      if (k == null) { map.set(key, k = o.q.length); o.p.push(0, 0, 0); o.n.push(0, 0, 0); o.u.push(0, 0); o.q.push(0); if (C) o.c.push(0, 0, 0); o.s.push(S.getX(i), S.getY(i), S.getZ(i), S.getW(i)); o.w.push(Wt.getX(i), Wt.getY(i), Wt.getZ(i), Wt.getW(i)); }
+      o.p[k * 3] += x; o.p[k * 3 + 1] += y; o.p[k * 3 + 2] += z; o.n[k * 3] += nx; o.n[k * 3 + 1] += ny; o.n[k * 3 + 2] += nz; o.u[k * 2] += u; o.u[k * 2 + 1] += v; if (C) { o.c[k * 3] += C.getX(i); o.c[k * 3 + 1] += C.getY(i); o.c[k * 3 + 2] += C.getZ(i); } o.q[k]++; at[i] = k;
     }
-    for (let k = 0; k < o.q.length; k++) { const l = Math.hypot(o.n[k * 3], o.n[k * 3 + 1], o.n[k * 3 + 2]) || 1; for (let e = 0; e < 3; e++) { o.p[k * 3 + e] /= o.q[k]; o.n[k * 3 + e] /= l; } o.u[k * 2] /= o.q[k]; o.u[k * 2 + 1] /= o.q[k]; }
+    for (let k = 0; k < o.q.length; k++) { const l = Math.hypot(o.n[k * 3], o.n[k * 3 + 1], o.n[k * 3 + 2]) || 1; for (let e = 0; e < 3; e++) { o.p[k * 3 + e] /= o.q[k]; o.n[k * 3 + e] /= l; if (C) o.c[k * 3 + e] /= o.q[k]; } o.u[k * 2] /= o.q[k]; o.u[k * 2 + 1] /= o.q[k]; }
     const ix = [];
     for (let t = 0; t < n; t += 3) { const a = at[I ? I.getX(t) : t], b = at[I ? I.getX(t + 1) : t + 1], c = at[I ? I.getX(t + 2) : t + 2]; if (a !== b && b !== c && a !== c) ix.push(a, b, c); }
     if (ix.length > n * 0.6) return null;
     const lo = new THREE.BufferGeometry(), F = (k, a, m) => lo.setAttribute(k, new THREE.Float32BufferAttribute(a, m));
-    F('position', o.p, 3); F('normal', o.n, 3); if (U) F('uv', o.u, 2); F('skinWeight', o.w, 4); lo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.s, 4)); lo.setIndex(ix);
+    F('position', o.p, 3); F('normal', o.n, 3); if (U) F('uv', o.u, 2); if (C) F('color', o.c, 3);   // the baked shading: without it the whole person is multiplied by black
+    F('skinWeight', o.w, 4); lo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.s, 4)); lo.setIndex(ix);
     lo.boundingSphere = g.boundingSphere;
     return shared(lo);
   }
@@ -1259,6 +1260,7 @@ function create(X) {
   }
   function hairRest(hair) { const b = hair.userData.bend; for (const a of [b.o, b.ov, b.q, b.qv, b.pv, b.U.uBend.value, b.U.uTip.value]) a.set(0, 0, 0); b.wv = b.tw = b.twv = b.U.uWave.value = b.U.uTwist.value = 0; }
   const loGeoOf = new Map();   // full skin geometry -> [full, light] (userData doesn't survive a clone with geometries in it)
+  W.lightSkin = o => (loOf(o) || [])[1] || null;   // tests: the light version of somebody's skin
   function loOf(o) { return loGeoOf.get(o.userData.faceOf || o.geometry) || null; }
   // faces that feel something (cft-faces.js): W.mood(figure or null = you, mood, seconds) and W.moodRest(figure or null, mood) = how
   // they look in between. Only you and the people somebody asks a mood of (quest givers); passers-by keep their plain face.

@@ -78,7 +78,8 @@ window.__roguesOut = []; window.__roguesDone = false;
         const g = S.goal(id, step, ms), e = () => { const it = S.interaction(p); if (it) it.fn(); return !!it; };
         const a = step.act;
         if (a === 'unwrap') { if (g && k % 12 === 0) { go({ x: g.x + 1, z: g.z }); S.meleeHit(p, { x: -1, z: 0 }, { reach: 1.6 }); } }
-        else if (a === 'slow') { const q = W.randomWalkSpot(p.x, p.z, 0, 4); jig += 0.09; if (R.px != null) { const nx = p.x + Math.cos(Math.floor(k / 200) * 1.7) * 0.09, nz = p.z + Math.sin(Math.floor(k / 200) * 1.7) * 0.09; p.x = nx; p.z = nz; p.y = W.standAt(nx, nz); W.player.grounded = true; } void q; }
+        else if (a === 'slow') { if (k % 200 === 199) { if ((ms.k || 0) - jig < 8) go(W.randomWalkSpot(p.x, p.z, 10, 60) || sp); jig = ms.k || 0; } else if (R.px != null) { const nx = p.x + Math.cos(Math.floor(k / 200) * 1.7) * 0.09, nz = p.z + Math.sin(Math.floor(k / 200) * 1.7) * 0.09; p.x = nx; p.z = nz; p.y = W.standAt(nx, nz); W.player.grounded = true; } }   // against a wall: somewhere else
+
         else if (a === 'heist') { F.unseen = true; if (g && k % 8 === 0) { if (R.held) { const c = G.xz(ms.tg); const q = W.randomWalkSpot(c.x, c.z, 29, 60); go(q || g); } else go(g); } }
         else if (a === 'reckless') { if (!R.m) { if (g && k % 30 === 0) go(g); } else { if (far(R.m, p) > 25) go({ x: R.m.x + 9, z: R.m.z }); if (k % 40 === 0) S.ACTS.reckless.did(id, ['jump', 'dodge', 'hit', 'fart'][(k / 40) % 4]); } }
         else if (a === 'greener' || a === 'streak') { if (g && k % 10 === 0) go(g); else if (!g && k % 60 === 59) go(W.randomWalkSpot(p.x, p.z, 20, 90) || sp); }

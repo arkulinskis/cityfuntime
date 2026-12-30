@@ -13,7 +13,7 @@ Words, films and numbers: `DATA` at the end of the file (`D.CINEMA`). State: `sa
 
 ## The films
 
-The user's own films, from `Documents/CLAUDE/blender-studio/chamber/final` (1080p, picture 1920 x 960 between black bars: `crop`). In the
+The user's own films, from the blender-studio folder next to this app (chamber, final) (1080p, picture 1920 x 960 between black bars: `crop`). In the
 game: 480p on the media server, `films/cft/<name>-<hash>.mp4`. Credits: the ticket window (`credits`), from chamber/CREDITS.txt.
 
 A new film:
