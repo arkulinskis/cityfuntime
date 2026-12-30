@@ -202,7 +202,7 @@ window.__rpgOut = []; window.__rpgDone = false;
       const see = async o => {   // -> the average colour of each painted part of the player's own picture
         s.look = Object.assign({ skin: 0xe9b98f, hair: 0x3a2618, shirt: 0xe8453c, style: 0, long: false }, o); W.setLook(G.playerLook());
         for (let i = 0; i < 100 && !W.meTest().ready; i++) await sleep(100);
-        const t = W.meTest(), q = [0, 1, 2, 3].map(() => [0, 0, 0, 0]); if (!t.paint || !t.map || !t.map.image.data) return null;
+        const t = W.meTest(), q = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0]); if (!t.paint || !t.map || !t.map.image.data) return null;
         for (const i of t.paint.idx) { const m = q[t.paint.part[i]]; for (let k = 0; k < 3; k++) m[k] += t.map.image.data[i * 4 + k]; m[3]++; }
         const col = t.hair && t.hair.geometry.attributes.color.array, avg = m => m.slice(0, 3).map(v => Math.round(v / m[3]));
         return { id: t.id, skin: avg(q[1]), shirt: avg(q[2]), top: col ? [0, 1, 2].map(k => { let v = 0; for (let i = k; i < col.length; i += 3) v += col[i]; return Math.round(v / (col.length / 3)); }) : [0, 0, 0] };
