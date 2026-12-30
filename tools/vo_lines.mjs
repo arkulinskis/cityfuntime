@@ -3,6 +3,7 @@
 //   node tools/vo_lines.mjs            -> JSON on stdout: {lines: [{key, variant, speaker, raw, say}], caps: [...]}
 // The clip key comes from cft-cine.js (CFTCine.speaker / CFTCine.key), the same code the game uses to find a clip,
 // so a line's voice is found again as long as its text, speaker and voice context ({place} at the intro) are unchanged.
+import { DATA } from './engine_files.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -14,7 +15,7 @@ const TALES = process.argv.includes('--tales');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-payback-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-blocks-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of [...DATA.filter(f => !/street/.test(f) && (TALES || !/tale/.test(f))), 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word

@@ -133,7 +133,7 @@ Run it after any change to `session_guard.py`, `KeepAlive.py`, `startup.py` or `
 
 - **`tools/live/harness.py`**: a tiny HTTP server (default port 8772 when run alone; `game_test.py` picks a free port) that
   serves `theme/assets` under the same _/theme/ paths as Anvil and one page that loads `app.css`, `ark-music.js` and
-  `cft-kit.js`, writes one `cft-asset` meta per engine file (`ENGINE`, same order as `ALL` in `cft-kit.js`) and mounts the
+  `cft-kit.js`, writes one `cft-asset` meta per engine file (`ALL`, read from `cft-kit.js`) and mounts the
   game with `CFT.mountGame`. **No Anvil**: `window.CFT_HOST` is a fake that answers `tile_archive`, `tile_backup`,
   `get_balance`, `admin_balance_get`, `admin_balance_save` and returns `{ok: true}` for anything else (so the player is
   always a guest; `get_save`/`put_save` are not exercised). `window.HARNESS` records `calls` and `archived` tiles.

@@ -94,6 +94,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | What money can buy for good | `cft-content.js`, `cft-game.js` | `D.TUNE.shop`, `G.boostWhy`, `save.boost` | --game |
 | Hair | `cft-hair.js` | `CFTHair` | --hero |
 | Cape and gliding | `cft-cape.js` | `CFTCape` | --wild |
+| The table of all parts: which are attached, in what order they tick, whose pins are on the maps, `G.hook`, shared helpers | `cft-parts.js` | `LIST`, `CFTParts.tools`; a broken part = "PART <name>" in the console and in the panel's note info | --game |
+| Words of the insurance man, the gnome king, time stop, sweetheart | `cft-payback-data.js` | data only | --payback |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |

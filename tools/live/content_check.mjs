@@ -1,18 +1,14 @@
 // Checks theme/assets/cft-content.js: every mission's references (requirements, givers, items, place kinds, pickups,
 // rewards, quizzes), shop lists, and that every story mission can actually be reached.
 //   node tools/live/content_check.mjs          -> "CONTENT OK (214 missions)" or a list of problems
+import { DATA } from '../engine_files.mjs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 globalThis.window = {};
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-content.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-story-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-rogues-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-tale-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-blocks-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-street-lines.js'));
+for (const f of DATA) createRequire(import.meta.url)(path.join(root, 'theme', 'assets', f));   // every data file the game loads (cft-kit.js)
 const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));

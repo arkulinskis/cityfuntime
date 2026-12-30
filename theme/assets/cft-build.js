@@ -301,13 +301,13 @@ function attach(G, api) {
     s.mats[k] += v; got[k] = (got[k] || 0) + v; gotT = 2.2; if (!quietly) api.bump('scrap', v); chips();
   }
   B.gain = gain;
-  { const prev = W.onSmash; W.onSmash = function (e) {
-    if (prev) prev(e); if (!e || !e.k || !alive) return;
+  G.hook('onSmash', e => {
+    if (!e || !e.k || !alive) return;
     if (!G.fun.mine()) return;   // a storm or a MEGA broke it, not you
     const p = P(); if (Math.hypot(e.x - p.x, e.z - p.z) > 45) return;
     if (METAL[e.k]) gain('metal', METAL[e.k]); else if (STONE[e.k]) gain('brick', STONE[e.k]); else gain('wood', WOODY[e.k] || 1);
     tip('scrap', '🪵🔩🧱🟢 Everything you smash turns into building material. Press C (🔨 on a phone) to build with it.');
-  }; }
+  }, 'build');
   B.onWreck = function (b, d) { if (d > 100) return; const v = (b.h || 6) * Math.sqrt((b.area || 80)); gain('brick', clamp(4 + v / 60, 4, 14)); if (b.g || (b.h || 0) < 9) gain('wood', 3); if ((b.h || 0) > 15) gain('metal', 5); };
   B.onKill = function (m) { gain('goo', m.def.boss ? 10 : m.champ || m.guard ? 3 : Math.random() < 0.65 ? 1 : 0); if (m.raid && raid) raid.killed++; };
 

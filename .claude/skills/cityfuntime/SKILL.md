@@ -601,7 +601,7 @@ plan: `docs/open-air-report.md` (mechanics only; no names/art; durability and co
 ## The graphics overhaul (2026-11-19: "improve city fun time graphics by a large factor... enemies, the world, the characters, buildings.. all need more detail")
 
 High quality only (low keeps the old Lambert look, except the figment models, which load on both). Three new engine files,
-loaded before cft-world.js (cft-kit.js `ALL`, harness.py `ENGINE`, a `cft-asset` meta each in anvil.yaml):
+loaded before cft-world.js (cft-kit.js `ALL`):
 - **cft-post.js** (`W.post`, null on low / WebGL1 / `?nopost=1`): the world renders into a half-float 4x MSAA target with a
   depth texture, then SAO-style ambient occlusion (half res + depth-aware blur), bloom (bright pass + 4-level chain), and one
   composite (AO, bloom, gamma -> linear, exposure, ACES curve, saturation, contrast, warmth, vignette, dither). Knobs:
@@ -722,7 +722,7 @@ nearby monster (the head arrow is for missions). Fix angled roofs you can't walk
 (reading appendChild)'. Remove the level cap and make city enemies scale with you. The photo things: is there a gallery? How
 am I collecting? Spiderwebs: in the right-left click combo it shoots out and pulls you; it must attach to a wall."
 - **cft-aim.js** (`G.aim`, attached after G.wild; api {bump}; knobs `D.TUNE.aim`; state `save.aim` {slot, tips}). A new engine
-  file: listed in cft-kit.js `ALL`, harness.py `ENGINE` and a `cft-asset` meta in anvil.yaml (tools/assets.py keeps its hash).
+  file: listed in cft-kit.js `ALL` (tools/assets.py adds its tag to anvil.yaml).
   - **Input (cft-ui.js):** right mouse down on the canvas -> `G.aim.setAim(true)`, up (window) -> off + `fire(false)`; left
     mouse down: `G.aim.on()` ? `G.aim.fire(true)` : (pointer locked) `G.attack()`; keys 1-4 -> `G.aim.select(slot)` (`SLOT_KEYS`
     water / volt / foam / web); hotbar `[data-pw]` buttons: mouse = select, touch = `G.aim.tap(slot, down)` (select + use;
@@ -988,7 +988,7 @@ at the sky." The write-up: **`docs/colour-blocks.md`**.
   🌳 nature = 60% of its missions (`G.blocks.missions`). Hooks: `C.visit`, `C.freed`, `C.secret`, `C.mission`. HUD chip `[data-colour]`, phone 🎨 Colour.
 - **A story per block (cft-blocks.js, G.blocks, 2026-12-29):** every mission has a block (`m.blk`, none = home). For where a giver stands use
   `G.giverSpot(m)`. The main story and every villain's first mission stay at home. New missions: docs/dev/modules/cft-blocks.md.
-- **A new engine file** goes in three lists or it silently does not load: anvil.yaml (`cft-asset`), `ALL` in cft-kit.js, `ENGINE` in tools/live/harness.py.
+- **A new part of the game**: `python tools/new_part.py <name> "<what it is>"` writes the file, its test and every list entry (docs/dev/changing-code.md 1b). By hand: `ALL` in cft-kit.js + a row in cft-parts.js; tools/quick.py says what is missing.
 - **The shader (cft-world.js "colour blocks"):** `greyify(mat, layer)` chains onto a material's `onBeforeCompile` (keeping
   groundify / gfx patches) and its `customProgramCacheKey` (+ `|cftgrey:<layer>`, or three would share programs): the vertex
   shader passes `vCftW` (world x/z, instancing aware), the fragment shader (before `fog_fragment`) reads the block's texel

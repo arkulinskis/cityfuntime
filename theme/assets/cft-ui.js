@@ -1590,17 +1590,8 @@ function create(G, root) {
     markers.push({ x: h.x, z: h.z, color: '#ff5c8a', r: 8, emoji: '🏠', ring: '#fff', edge: true, kind: 'keep', top: true });
     for (const q of G.homes()) if (q.id !== s.apt.id && q.id !== 'couch') { const o = G.doorOf(q); markers.push({ x: o.x, z: o.z, color: '#8b6bff', r: 7.5, emoji: D.APARTMENTS[q.tier].e, ring: '#fff', kind: 'keep', top: true }); }
     // every pin has a kind: 'keep' (always drawn), 'small', or a chip of the full map (MAP_KINDS); top = drawn from far away too
-    const tag = (kind, o) => { const n = markers.length; if (o) o.markers(markers); for (let i = n; i < markers.length; i++) if (!markers[i].kind) markers[i].kind = kind; };
-    tag('keep', G.fun); tag('secret', G.chaos); tag('keep', G.wacky); tag('fight', G.story); if (G.story) G.story.rects(rects);   // taken blocks, the snail
-    { const n = markers.length; tag('secret', G.camp); for (let i = n; i < markers.length; i++) { const m = markers[i]; if (m.edge) m.kind = 'keep'; else if (m.emoji === '🔥') m.kind = 'fight'; } }   // a MEGA always shows
-    tag('secret', G.wild); tag('secret', G.roofs); tag('move', G.stunt);
-    if (G.blocks) tag('keep', G.blocks);   // the stations your tickets are for
-    if (G.cinema) tag('keep', G.cinema);   // 🎬 the cinemas, with an icon of their own
-    if (G.finder) tag('keep', G.finder);   // 🐕 Rex on a hunt
-    if (G.babies) G.babies.markers(markers);
-    if (G.build) G.build.markers(markers);   // 🏴 your rooftop base, 📯 the siren
-    if (G.house) G.house.markers(markers);   // 🏠 crates the kaijus dropped
-    if (G.aim && G.aim.markers) tag('secret', G.aim);   // shooters lying around town
+    if (G.parts) G.parts.markers(markers);   // every part's own pins: `pins` in the table of cft-parts.js
+    if (G.story) G.story.rects(rects);   // taken blocks, the snail
     const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
     if (ms) ms.list.forEach((m, i) => { const q = G.xz(m), on = ms.nav === i; markers.push({ x: q.x, z: q.z, color: on ? '#ff3d8b' : '#2bb3a3', r: on ? 8.5 : 7, letter: String(i + 1), ring: '#fff', edge: on, line: on, mark: i }); });
     const goal = G.rt.goal;

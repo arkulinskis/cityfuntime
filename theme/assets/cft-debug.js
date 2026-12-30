@@ -132,6 +132,7 @@ function attach(G) {
     const mons = G.fun ? G.fun.monsters.filter(m => Math.hypot(m.x - p.x, m.z - p.z) < 40).map(m => m.kind + (m.champ ? '*' : '') + (m.outpost ? '@outpost' : '') + (m.guard ? '@guard' : '')) : [];
     const hv = G.hero ? G.hero.summary() : {};
     const ver = ((document.querySelector('meta[name="cft-asset"][content*="cft-game.js"]') || {}).content || '').split('v=')[1] || '?';
+    const broke = G.parts ? G.parts.broken : [];
     return ['CFT note info · build ' + ver + ' · ' + new Date().toISOString().slice(0, 16).replace('T', ' '),
       'where: ' + ll.lat.toFixed(5) + ',' + ll.lon.toFixed(5) + ' · ' + (W.streetAt(p.x, p.z) || '?') + (pl ? ' · near ' + (pl.name || pl.kind) + ' (' + pl.kind + (pl.virtual ? ', made-up' : '') + ', ' + Math.round(pd) + ' m)' : ''),
       'time: day ' + sv.day + ' ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + ' · level ' + G.level() + ' · $' + Math.round(sv.money) + ' · hp ' + (G.fun ? Math.round(G.fun.hp()) + '/' + G.fun.maxHp() : '?') + ' · energy ' + Math.round(sv.energy) + '/' + G.maxEnergy(),
@@ -139,7 +140,7 @@ function attach(G) {
       'missions: ' + (act.join(', ') || 'none active') + (sv.track ? ' · tracking ' + sv.track : ''),
       'figments near: ' + (mons.join(', ') || 'none') + ' · smashed this visit: ' + W.smashCount() + ' · outposts freed: ' + Object.keys((sv.hero || {}).out || {}).length,
       'chaos: ' + (G.chaos ? 'mayhem ' + G.chaos.mayhem().rank + ' ' + G.chaos.mayhem().pts + ' · aura ' + ((sv.chaos || {}).aura || 0) + ' · flying ' + (G.chaos.flying() || 'no') + ' · fuel ' + Math.round(G.chaos.fuel() * 100) + '% · event ' + (G.fun.event ? G.fun.event.id : 'none') + ' · critters ' + G.chaos.critters.length + ' · brainrot ' + G.chaos.rot.map(r => r.id).join('/') : 'off'),
-      'screen: ' + innerWidth + 'x' + innerHeight + (matchMedia('(pointer: coarse)').matches ? ' touch' : '') + ' · ' + navigator.userAgent.replace(/^.*?\) /, '').slice(0, 60)].join('\n');
+      'screen: ' + innerWidth + 'x' + innerHeight + (matchMedia('(pointer: coarse)').matches ? ' touch' : '') + ' · ' + navigator.userAgent.replace(/^.*?\) /, '').slice(0, 60)].concat(broke.map(b => 'BROKEN: ' + b.part + ' ' + b.what + ' (x' + b.times + ')')).join('\n');
   }
 
   // ------------------------------------------------------------------ the panel

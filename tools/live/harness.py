@@ -10,11 +10,12 @@ internet. tools/live/game_test.py starts this by itself. ?wiki=1 shows Admin > B
 import http.server
 import os
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 ASSETS = ROOT / "theme" / "assets"
-ENGINE = ["three.min.js", "cft-volume.js", "cft-water.js", "cft-post.js", "cft-gfx.js", "cft-air.js", "cft-drift.js", "cft-bits.js", "cft-looks.js", "cft-faces.js", "cft-hair.js", "cft-cape.js", "three-gltf.js", "cft-content.js", "cft-story-data.js", "cft-rogues-data.js", "cft-payback-data.js", "cft-tale-data.js", "cft-blocks-data.js", "cft-street-lines.js", "cft-tiles.js", "cft-addr.js", "cft-levels.js", "cft-streets.js", "cft-street-acts.js", "cft-crowd.js", "cft-motion.js", "cft-street-outfits.js", "cft-trees.js", "cft-strike.js", "cft-ground.js", "cft-figures.js", "cft-world.js", "cft-ui.js", "cft-fun.js", "cft-rpg.js", "cft-hero.js", "cft-chaos.js", "cft-camp.js", "cft-wild.js", "cft-roofs.js", "cft-jokevo.js", "cft-jokes.js", "cft-finder.js", "cft-snag-more.js", "cft-snag.js", "cft-npcvo.js", "cft-voices.js", "cft-city.js", "cft-moves.js", "cft-foes.js", "cft-wacky.js", "cft-aim.js", "cft-blocks.js", "cft-color.js", "cft-story.js", "cft-payback.js", "cft-focus.js", "cft-partner.js", "cft-super.js", "cft-street-moments.js", "cft-rogues.js", "cft-surprise.js", "cft-inside.js", "cft-cinema.js", "cft-home.js", "cft-tale.js", "cft-life.js", "cft-stunt.js", "cft-wreck.js", "cft-house.js", "cft-build.js", "cft-babies.js", "cft-vo.js", "cft-talevo.js", "cft-show-scenes.js", "cft-show.js", "cft-cine.js", "cft-dance.js", "cft-learn.js", "cft-debug.js", "cft-game.js"]
+ENGINE = re.findall(r"'([\w.-]+\.js)'", re.search(r"var ALL = \[(.*?)\]", (ASSETS / "cft-kit.js").read_text(encoding="utf-8"), re.S).group(1))   # the loader's own list
 LOCAL_MODELS = pathlib.Path(os.environ["CFT_LOCAL_MODELS"]).resolve() if os.environ.get("CFT_LOCAL_MODELS") else None
 VOICES = ROOT.parent / "APP_MAKER" / "media" / "public"   # clips recorded on this PC (tools/voice_missions.py) play here before they are uploaded
 TYPES = {".mp3": "audio/mpeg", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg"}

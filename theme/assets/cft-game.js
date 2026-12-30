@@ -3282,7 +3282,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   // it hung where you were a frame ago; now it is placed after you and the camera moved. It points straight at the goal; the maps
   // still draw the way over the streets (G.way).
   function updateArrow(dt) {
-    if (G.dance) G.dance.tick(dt);
+    G.parts.call('dance', 'tick', dt);
     if (!rt.arrow) makeArrow();
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
     a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run') && !(G.payback && G.payback.fighting());   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
@@ -3391,7 +3391,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     W.dayNo = save.day; W.wetMode = save.settings.wet || 'auto';   // wet streets (W.wetness)
     W.setClock(G.show && G.show.now && G.show.now.hour != null ? G.show.now.hour : save.clock);   // a big scene has its own hour
-    if (G.learn) G.learn.tick(dt);
+    G.parts.call('learn', 'tick', dt);
     music(dt);
     managePickups(dt);
     updateActors(dt);
@@ -3401,38 +3401,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     updateChase(paused ? 0 : dt);
     updateTurf(dt);
     updateSigns();
-    if (G.fun) G.fun.tick(dt, paused || rt.busy);
-    if (G.rpg) G.rpg.tick(dt, paused || rt.busy);
-    if (G.hero) G.hero.tick(dt, paused || rt.busy);
-    if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
-    if (G.camp) G.camp.tick(dt, paused || rt.busy);
-    if (G.wild) G.wild.tick(dt, paused || rt.busy);
-    if (G.jokes) G.jokes.tick(paused ? 0 : dt);
-    if (G.finder) G.finder.tick(dt, paused);
-    if (G.snag) G.snag.tick(dt, paused || rt.busy);
-    if (G.voices) G.voices.tick();
-    if (G.city) G.city.tick(dt, paused);
-    if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
-    if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
-    if (G.payback) G.payback.tick(dt, paused || rt.busy);
-    if (G.focus) G.focus.tick(dt);
-    if (G.partner) G.partner.tick(dt, paused || rt.busy);
-    if (G.foes) G.foes.tick(dt);
-    if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
-    if (G.aim) G.aim.tick(dt, paused || rt.busy);
-    if (G.life) G.life.tick(dt, paused || rt.busy);
-    if (G.blocks) G.blocks.tick(dt, paused || rt.busy);
-    if (G.color) G.color.tick(dt, paused || rt.busy);
-    if (G.story) G.story.tick(dt, paused || rt.busy);
-    if (G.super) G.super.tick(dt, paused || rt.busy);
-    if (G.surprise) G.surprise.tick(dt, paused || rt.busy);
-    if (G.cinema) G.cinema.tick(dt, paused || rt.busy);
-    if (G.tale) G.tale.tick(dt, paused || rt.busy);
-    if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
-    if (G.babies) G.babies.tick(dt, paused || rt.busy);
-    if (G.house) G.house.tick(dt, paused || rt.busy);
-    if (G.wreck) G.wreck.tick(dt, paused);
-    if (G.build) G.build.tick(dt, paused || rt.busy);
+    G.parts.tick(dt, paused, rt.busy);
     rt.promptTimer -= dt;
     if (rt.promptTimer <= 0) { rt.promptTimer = 0.15; rt.interact = (paused || rt.busy) ? null : findInteraction(); U.prompt(rt.interact ? rt.interact.t : null); }
     // goal beam + arrow
@@ -3570,46 +3539,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W.player.footMoved = save.walked || 0;
     placeHomeFlag();
     for (const id of Object.keys(save.biz)) buildBizSign(id);
-    if (window.CFTFun) G.fun = window.CFTFun.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, chatPed, setBusy: v => { rt.busy = !!v; } });
-    if (window.CFTRpg) G.rpg = window.CFTRpg.attach(G, { spawnPickup });
-    if (window.CFTHero) G.hero = window.CFTHero.attach(G, { bump, spawnPickup });
-    if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
-    if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
-    if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
-    if (window.CFTFinder) G.finder = window.CFTFinder.attach(G);   // Rex, the sniffer dog you rent (cft-finder.js, 2026-12-29)
-    if (window.CFTJokes) G.jokes = window.CFTJokes.attach(G);   // a voice from above between two things to collect (cft-jokes.js, 2026-12-28)
-    if (window.CFTSnag && G.fun) G.snag = window.CFTSnag.attach(G, { bump, collect });   // six small games round the things you collect (cft-snag.js, 2026-12-28)
-    if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)
-    if (window.CFTRoofs && G.fun) G.roofs = window.CFTRoofs.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // weird rooftops (cft-roofs.js, 2026-12-28)
-    if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
-    if (window.CFTFoes && D.FOES && G.fun) G.foes = window.CFTFoes.attach(G, { bump, bumpTo: (k, n) => { if (n > (save.counters[k] || 0)) bump(k, n - (save.counters[k] || 0)); } });   // which figments you meet, their sizes and colours (cft-foes.js, 2026-12-25)
-    if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
-    if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
-    if (window.CFTBlocks && D.BLOCKS && G.fun) G.blocks = window.CFTBlocks.attach(G, { bump });   // which story lives in which 2 km block (cft-blocks.js, 2026-12-29)
-    if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
-    if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
-    if (window.CFTPayback && D.PAYBACK && G.story && G.moves) G.payback = window.CFTPayback.attach(G, { bump });   // the insurance man, the gnome king, the gnome charge on G (cft-payback.js, 2026-12-30)
-    if (window.CFTFocus && D.FOCUS && G.aim) G.focus = window.CFTFocus.attach(G, { bump });   // every creature photographed: time stops while you aim (cft-focus.js, 2026-12-30)
-    if (window.CFTPartner && D.SWEET) G.partner = window.CFTPartner.attach(G);   // what your sweetheart says about it all (cft-partner.js, 2026-12-30)
-    if (window.CFTSuper && D.SUPER && G.fun) G.super = window.CFTSuper.attach(G, { bump, spawnPickup });   // super powers from odd cans (cft-super.js, 2026-12-29)
-    if (window.CFTRogues && D.SUPER && G.story) window.CFTRogues.attach(G, { bump, spawnPickup });   // three more villains + the odd machines: adds to G.story (cft-rogues.js, 2026-12-29)
-    if (window.CFTSurprise && D.SURPRISE && G.fun) G.surprise = window.CFTSurprise.attach(G, { bump, spawnPickup });   // small things that just happen (cft-surprise.js, 2026-12-29)
-    if (window.CFTInside) G.inside = window.CFTInside.attach(G);   // rooms inside buildings (cft-inside.js, 2026-12-29)
-    if (window.CFTCinema && G.inside) G.cinema = window.CFTCinema.attach(G, { bump });   // the cinemas (cft-cinema.js, 2026-12-29)
-    if (window.CFTHome && G.inside) G.home = window.CFTHome.attach(G, { bump });   // your homes from the inside (cft-home.js, 2026-12-30)
-    if (window.CFTTale && D.TALE && G.story) G.tale = window.CFTTale.attach(G, { bump, setBusy: v => { rt.busy = !!v; } });   // The Runaway Book: storybook people, their missions and the last page (cft-tale.js, 2026-12-28)
-    if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
-    if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
-    if (window.CFTWreck && G.fun) G.wreck = window.CFTWreck.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // knocking buildings down, six ways (cft-wreck.js, 2026-12-24)
-    if (window.CFTHouse && G.aim && G.wreck) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
-    if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
-    if (window.CFTBuild && G.aim) G.build = window.CFTBuild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup });   // building things (cft-build.js, 2026-12-24)
-    if (window.CFTShow) G.show = window.CFTShow.attach(G);   // the big scenes (cft-show.js + the plug-in file cft-show-scenes.js)
-    if (window.CFTDance) G.dance = window.CFTDance.attach(G);   // the arrow game: you do the moves beside the card (cft-dance.js)
-    if (window.CFTLearn) G.learn = window.CFTLearn.attach(G);   // real lessons in your ears instead of the music (cft-learn.js, 2026-12-30)
-    if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
-    if (window.CFTCity) G.city = window.CFTCity.attach(G);   // the sounds of the city (cft-city.js, 2026-12-28); last: it listens to what the others hook
-    if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1
+    G.parts = window.CFTParts.run(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, bumpMax: (k, n) => { if (n > counter(k)) bump(k, n - counter(k)); }, spawnPickup, chatPed, collect, travel,
+      setBusy: v => { rt.busy = !!v; }, setState: v => { state = v; } });   // everything that plugs into G: one table (cft-parts.js)
     // driving into things smashes them (borrowed cars and your own rides alike)
     W.onDriveHit = (e, speed, dir) => { if (G.fun) G.fun.smashProp(e, speed > 9 ? 99 : speed * 0.5, dir, true); };
     W.setLook(playerLook());
@@ -3681,10 +3612,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['payback', 'focus', 'partner', 'learn', 'home', 'cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
-        if (G[n]) off(n, () => G[n].destroy());
-        if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
-      }
+      if (G.parts) G.parts.destroy(off);
       cancelAnimationFrame(raf);
       off('world', () => { if (W) W.destroy(); });
       off('screen', () => U.destroy());

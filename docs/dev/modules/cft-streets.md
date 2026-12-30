@@ -8,7 +8,7 @@ Added 2026-12-16 (the user, with a close-up of a sidewalk end: "weird gaps and s
 |---|---|
 | File | `theme/assets/cft-streets.js` (plain JavaScript, 2D geometry in metres, no three.js, no DOM) |
 | Global | `CFTStreets` = `{ plan, planSteps, minus, inside, area, net, wayLine }` |
-| Loaded | after `cft-addr.js`, before `cft-world.js` (`ALL` in cft-kit.js, `ENGINE` in `tools/live/harness.py`, a `cft-asset` meta tag) |
+| Loaded | after `cft-addr.js`, before `cft-world.js` (`ALL` in cft-kit.js, a `cft-asset` meta tag) |
 | Used by | cft-world `streetPlanSteps` (collects the roads of a sub-tile and its neighbours), drawn by `layPavements` |
 | Tests | `node tools/testing/streets_test.js` (offline, in check.py): every edge of the paving has a kerb or a wall, no wall stands alone |
 

@@ -9,7 +9,7 @@ that the address is found and make sure it is the right one").
 |---|---|
 | File | `theme/assets/cft-addr.js` (~300 lines, plain JavaScript, no DOM) |
 | Global | `window.CFTAddr` in the browser, `module.exports` in Node |
-| Loaded | after `cft-tiles.js`, before `cft-world.js` (`ALL` in `theme/assets/cft-kit.js`, `ENGINE` in `tools/live/harness.py`, a `cft-asset` meta tag in `anvil.yaml`) |
+| Loaded | after `cft-tiles.js`, before `cft-world.js` (`ALL` in `theme/assets/cft-kit.js`, a `cft-asset` meta tag in `anvil.yaml`) |
 | Used by | cft-ui `U.startScreen` (submit and "Use where I am"), through `addrLookup` / `addrOpts` / `confirmAddress` |
 | Network | Nominatim search + reverse, Photon, OpenFreeMap zoom-14 street tiles. All passed in as `opts.get(url)` and `opts.tile(x, y)` |
 | Tests | `node tools/testing/addr_test.js` (offline, in check.py), `node tools/testing/addr_live.js` (real services), `game_test.py --addr` (the real start screen) |

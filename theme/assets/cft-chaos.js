@@ -287,16 +287,14 @@ function attach(G, api) {
   // on a bonk, the freeze waits for the swing to land (cft-fun atImpact: the contact frame); parries and the rest freeze now
   function hitstop(s) { if (!(s > 0)) return; const go = () => { G.rt.hitstop = Math.max(G.rt.hitstop || 0, s); }; if (G.fun && G.fun.atImpact) G.fun.atImpact(go); else go(); }
   { // smashing a decor piece: its own counter (smash_gnome...), and a porta-potty lets out what was inside
-    const prev = W.onSmash;
-    W.onSmash = function (e) {
-      if (prev) prev(e);
+    G.hook('onSmash', e => {
       if (!e || !e.k) return;
       if (e.k === 'potty') stinkBomb(e.x, e.z, false);
       if (!F.mine()) return;
       if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
       if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) G.spawnLoot('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5), { from: e }); }
       if (e.k === 'gnome' && Math.random() < 0.2) later(400, () => { const p = P(); W.pop(e.x, gy(e.x, e.z) + 2, e.z, pick(['The gnomes will remember this.', 'A gnome has fallen.', 'Gnome-icide!']), '#ff8fb8', 0.7); if (Math.hypot(e.x - p.x, e.z - p.z) < 30) C.aura(-5); });
-    };
+    }, 'chaos');
   }
   const CH_DECOR = new Set(['planter', 'cafe', 'cones', 'gnome', 'flamingo', 'vend', 'balloons', 'couch', 'potty', 'cart', 'mushroom', 'duckbig', 'statue', 'statue2', 'statue3', 'donut', 'crystal', 'sunflower', 'picnic']);
 

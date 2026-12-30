@@ -2,6 +2,7 @@
 //   node tools/npc_lines.mjs   -> JSON on stdout: {lines: [{key, raw, say, cast}]}   cast: 'folk' or 'soft' (rendered twice, a woman and
 //   a man) or 'beast' (not rendered since 2026-12-28: creatures make noises, tools/creature_noises.py). Key = CFTVoices.key (cft-voices.js), the same code the game uses.
 // Sources: the street-life files (street_lines.mjs), lists of cft-content.js (below) and every piece of text inside a W.say( / sayAt( / chatter( call.
+import { DATA } from './engine_files.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -13,7 +14,7 @@ const read = f => readFileSync(path.join(assets, f), 'utf8');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-payback-data.js', 'cft-blocks-data.js', 'cft-voices.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of [...DATA.filter(f => !/tale|street/.test(f)), 'cft-voices.js']) vm.runInContext(read(f), ctx, { filename: f });
 const D = ctx.CFT_DATA, V = ctx.CFTVoices, out = new Map();
 
 function spoken(t) {

@@ -9,7 +9,7 @@ builds roads from maps has trouble with that/ think about how we can do tunnels 
 |---|---|
 | File | `theme/assets/cft-levels.js` (plain JavaScript, metres, no three.js, no DOM) |
 | Global | `CFTLevels.create({ ground, known, cap, GS, blocked })` -> one solver per world (`W.levels`) |
-| Loaded | after `cft-addr.js`, before `cft-streets.js` (`ALL` in cft-kit.js, `ENGINE` in `tools/live/harness.py`, a `cft-asset` meta tag) |
+| Loaded | after `cft-addr.js`, before `cft-streets.js` (`ALL` in cft-kit.js, a `cft-asset` meta tag) |
 | Used by | cft-world: `newLevels` `levelTile` `levelStep` (solve), `surfaceAt` (feet), `collide` (walls), camera, traffic, `levelMeshes` `tunnelRamp` (drawing) |
 | Tests | `node tools/testing/levels_test.js` (offline); `tools/live/bridgetest.js` (walks and drives every bridge and tunnel near a place); `tools/live/bridge_shots.py` (pictures) |
 

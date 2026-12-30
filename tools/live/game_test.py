@@ -93,6 +93,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import harness  # noqa: E402
+from suites import SUITES
 
 argv = sys.argv[1:]
 evalfile = None
@@ -904,116 +905,19 @@ elif "--heroshots" in flags:
     steps = START + HERO
 else:
     steps = START + [{"shot": "start"}]
-    if "--combat" in flags:
-        steps += script("combattest.js", "__cmbDone", "__cmbOut", 500000)
-    elif "--goals" in flags:
-        steps += script("goaltest.js", "__goalDone", "__goalOut", 600000)
-    elif "--hero" in flags:
-        steps += script("herotest.js", "__heroDone", "__heroOut", 600000)
-    elif "--holes" in flags:
-        steps += script("holetest.js", "__holeDone", "__holeOut", 600000)
-    elif "--rpg" in flags:
-        steps += script("rpgtest.js", "__rpgDone", "__rpgOut", 500000)
-    elif "--boro" in flags:
-        steps += script("borotest.js", "__boroDone", "__boroOut", 300000)
-    elif "--chaos" in flags:
-        steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
-    elif "--camp" in flags:
-        steps += script("camptest.js", "__campDone", "__campOut", 900000)
-    elif "--tale" in flags:
-        steps += script("taletest.js", "__taleDone", "__taleOut", 300000)
-    elif "--towers" in flags:
-        steps += script("towertest.js", "__towDone", "__towOut", 120000)
-    elif "--city" in flags:
-        steps += script("citytest.js", "__cityDone", "__cityOut", 120000)
-    elif "--snag" in flags:
-        steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
-    elif "--payback" in flags:
-        steps += script("paybacktest.js", "__payDone", "__payOut", 300000)
-    elif "--folk" in flags:
-        steps += script("folktest.js", "__folkDone", "__folkOut", 200000)
-    elif "--home" in flags:
-        steps += script("hometest.js", "__homeDone", "__homeOut", 200000)
-    elif "--wild" in flags:
-        steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
-    elif "--rogues" in flags:
-        steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
-    elif "--story" in flags:
-        steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
-    elif "--magnet" in flags:
-        steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
-    elif "--foes" in flags:
-        steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
-    elif "--life" in flags:
-        steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
-    elif "--wacky" in flags:
-        steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
-    elif "--aim" in flags:
-        steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
-    elif "--gfxset" in flags:
-        steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
-    elif "--scale" in flags:
-        steps += SCALETEST
-    elif "--strike" in flags:
-        steps += script("striketest.js", "__strikeDone", "__strikeOut", 600000)
-    elif "--moves" in flags:
-        steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
-    elif "--fightcost" in flags:   # numbers, no tests: what the same fight costs a masher, a dodger and somebody who stands there
+    names = [n for n in SUITES if "--" + n in flags]   # one flag = that suite; none = all of a release, one after the other in one game
+    if "--fightcost" in flags:   # numbers, no tests: what the same fight costs a masher, a dodger and somebody who stands there
         steps += FIGHTCOST + [{"eval": "window.__fcOut = []; window.__fightcost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
                               {"waitFor": "window.__fcDone === true", "timeout": 400000}, {"eval": "window.__fcOut"}]
     elif "--megacost" in flags:   # numbers, no tests: three bots fight every MEGA figment with bare hands
         steps += [{"eval": (HERE / "megacost.js").read_text(encoding="utf-8") + "\nwindow.__fcOut = []; window.__megacost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
                   {"waitFor": "window.__fcDone === true", "timeout": 900000}, {"eval": "window.__fcOut"}]
-    elif "--stunt" in flags:
-        steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
-    elif "--cine" in flags:
-        steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
-    elif "--balance" in flags:
-        steps += script("balancetest.js", "__balDone", "__balOut", 600000)
-    elif "--game" in flags:   # only gametest.js, the first part of the whole run
-        steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
-    elif "--cinema" in flags:
-        steps += script("cinematest.js", "__cinemaDone", "__cinemaOut", 300000)
-    elif "--blocks" in flags:
-        steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
-    elif "--color" in flags:
-        steps += script("colortest.js", "__colDone", "__colOut", 600000)
-    elif "--house" in flags:
-        steps += script("housetest.js", "__houseDone", "__houseOut", 600000)
-    elif "--wreck" in flags:
-        steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
-    elif "--build" in flags:
-        steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
     else:
-        if "--fun" not in flags:
-            steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
-        steps += script("funtest.js", "__funDone", "__funOut", 500000)
-        if "--fun" not in flags:
-            steps += script("rpgtest.js", "__rpgDone", "__rpgOut", 500000)
-            steps += script("combattest.js", "__cmbDone", "__cmbOut", 500000)
-            steps += script("herotest.js", "__heroDone", "__heroOut", 600000)
-            steps += script("borotest.js", "__boroDone", "__boroOut", 300000)
-            steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
-            steps += script("camptest.js", "__campDone", "__campOut", 900000)
-            steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
-            steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
-            steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
-            steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
-            steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
-            steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
-            steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
-            steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
-            steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
-            steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
-            steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
-            steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
-            steps += SCALETEST
-            steps += script("balancetest.js", "__balDone", "__balOut", 600000)
-            steps += script("colortest.js", "__colDone", "__colOut", 600000)
-            steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
-            steps += script("cinematest.js", "__cinemaDone", "__cinemaOut", 300000)
-            steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
-            steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
+        unknown = [f for f in flags if f != "--eval" and f[2:] not in SUITES]
+        if unknown:
+            sys.exit("game_test.py: no suite or picture set called %s. Suites: %s" % (", ".join(unknown), " ".join(SUITES)))
+        for n in names or [n for n, s in SUITES.items() if s[4]]:
+            steps += SCALETEST if n == "scale" else (FIGHTCOST if n == "moves" else []) + script(*SUITES[n][:4])
     steps += [{"wait": 1500}, {"shot": "after"}]
 
 sf = out / "steps.json"

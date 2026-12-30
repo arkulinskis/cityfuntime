@@ -17,22 +17,39 @@ change can be judged against written facts instead of trust.
 4. **Run the narrowest test** for the area ([testing.md](testing.md) "Which test for which change"), then
    `python tools/check.py` (must end with `ALL CHECKS PASSED`). After editing `theme/assets/*`, run
    `python tools/assets.py` (check.py fails on stale hashes). After editing cft-content.js, also run
-   `node tools/live/content_check.mjs` (not part of check.py).
+   `node tools/live/content_check.mjs` (quick.py and check.py run it too).
 5. **Update the docs in the same commit**: the module page(s) you touched, plus FIX_INDEX.md if a feature moved.
    `python -I tools/doc_check.py` must pass (check.py runs it).
 6. **Ship** per [deploy.md](deploy.md); then refresh the code map and graph:
    `python -I C:/Users/arkvi/Documents/CLAUDE/APP_MAKER/standard/app_map.py cityfuntime` and
    `C:/Users/arkvi/AppData/Roaming/uv/tools/graphifyy/Scripts/python.exe C:/Users/arkvi/Documents/CLAUDE/APP_MAKER/tools/graphify_apps.py cityfuntime`.
 
+## 1b. Adding a new part
+
+`python tools/new_part.py kites "Kites you can fly from rooftops"` (options: `--needs "fun aim"`, `--data`, `--pins secret`). It
+writes the part, a test and every list entry; the game starts with it at once. Then:
+
+1. **Words and numbers** go in `D` (own data file with `--data`), so they can be changed without touching code.
+2. **Helpers** come from `CFTParts.tools(G)`; don't write `pick`, `rnd`, `clamp` again. `busy()` = don't start anything now.
+3. **Its state** lives in `G.save.<name>`, made on first use: older saves need nothing.
+4. **Reach other parts** as `G.other && G.other.method()`. `tools/js_check.cjs` fails when that method doesn't exist.
+5. **The order matters?** `before: 'foes'` in its row (cft-parts.js) says why it can't simply come last.
+6. **Smaller than a part?** Lists that take one more entry: street life ([street-life.md](street-life.md)), big scenes
+   ([big-scenes.md](big-scenes.md)), rooftops (cft-roofs.js), short games (cft-snag-more.js), wacky events (cft-wacky.js).
+7. `python tools/quick.py`, then its own suite: `python -I tools/live/game_test.py --kites`.
+
+A part that throws no longer stops the others: the console says `PART kites tick: ...` once, every test fails on it, and the
+play-test panel's note info lists it.
+
 ## 2. Rules that keep the engine healthy
 
-- **One file, one global, no build step.** New engine files must be registered in three places (cft-kit `ALL`,
-  `ENGINE` in `tools/live/harness.py`, a `cft-asset` meta in `anvil.yaml`) — see [architecture.md](architecture.md).
+- **One file, one global, no build step.** A new part is made with `tools/new_part.py` (section 1b); nothing about it goes into
+  cft-game.js. The load order is `ALL` in cft-kit.js, the wiring is the table in cft-parts.js: see [architecture.md](architecture.md).
 - **Data in cft-content.js, behaviour in modules.** New numbers go in `D` (ideally `D.TUNE`) so Admin > Balance can
   change them. Overrides only reach values that already exist and are numbers.
 - **Saves are forever.** New fields: default in `newSave`, tolerate missing in `migrate` or the module's `st()`. Never
   rename or repurpose an existing field. Keep the save under 400,000 characters.
-- **World hooks have one slot.** If you set a `W.on*` hook another module already uses, wrap the old value.
+- **World hooks have one slot.** Listen with `G.hook('onSmash', fn, 'mypart')` (cft-parts.js): it keeps whoever listens already.
 - **Guard cross-module calls** (`G.rpg && G.rpg.bonus(...)`): modules can be missing (tests, `G.fun` failing).
 - **Respect pause.** Ticks receive `paused`; do nothing that moves the game while an overlay is open (`U.isOpen()`).
   Note `rt.t` still advances while paused.
@@ -68,7 +85,7 @@ Then check:
 - [ ] New data entries match the schema in [modules/cft-content.md](modules/cft-content.md) (ids unique, references
       resolve, mission `ch` exists in `D.CHAPTERS`, `req` uses only keys `reqMet` reads: `m`, `lvl`, `partner`,
       `married`, `kids`, `stat`; new `count` keys are actually bumped in code).
-- [ ] World hooks are wrapped, not overwritten; cross-module calls are guarded.
+- [ ] World hooks are joined with `G.hook`, not overwritten; cross-module calls are guarded.
 - [ ] Pause, low quality (`!W.renderer.shadowMap.enabled`) and touch/mobile are handled like neighbouring code.
 - [ ] Nothing leaks per frame (no new geometry/material/DOM per tick, no listeners added without removal in `destroy`).
 - [ ] The module page's "Review checklist" section is satisfied (each page has one).
@@ -95,4 +112,4 @@ Real code/doc mismatches the doc writers found. None was fixed; each is recorded
 | SKILL.md | older numbers (night/day spawns, keys 1–4, the `ALL` list, `.cft-boss` bar) are out of date; these docs follow the code |
 | FIX_INDEX.md | says the no-flag `game_test` run is 5 scripts; it is 14 |
 | session_guard.py, build_icons.py docstrings | name files that don't exist (`tools/ui/session.js`, `lh-kit.js`) <!-- doc-check: skip --> |
-| check.py | doesn't run `tools/testing/test_app_status.py` or `content_check.mjs` |
+| check.py | doesn't run `tools/testing/test_app_status.py` |
