@@ -8,6 +8,8 @@
     python tools/cast_models/build.py --crowd [ids]   the townspeople (passers-by): mpfb/build_crowd.py, looks in
                                                       mpfb/crowd_looks.py -> crowd-<id>-<md5>.glb + D.CROWD_MODELS
     python tools/cast_models/build.py --crowd --from DIR   reuse a finished crowd build
+    python tools/cast_models/build.py --bare [ids]    after --crowd: (and after a cast build) mpfb/bare_scalp.py: hair shadow out of the
+                                                      picture and paints a cropped scalp (for the crazy hairdos)
     python tools/cast_models/build.py --crowd-manifest     only rewrite D.CROWD_MODELS from the files already built
 
 Realistic build (default since 2026-11-27): mpfb/build_cast.py runs in headless Blender (MPFB MakeHuman bodies, CC0 skins,
@@ -113,7 +115,7 @@ def portraits(files, tmp):
 
 def manifest():
     cat = json.loads((AT / "catalog.json").read_text(encoding="utf-8"))["characters"]
-    have = {p.name.rsplit("-", 1)[0]: p for p in MEDIA.glob("*.glb")}
+    have = {p.name.rsplit("-", 1)[0]: p for p in sorted(MEDIA.glob("*.glb"), key=lambda p: p.stat().st_mtime)}
     rows = []
     for cid in [c for c in ORDER if c in have]:
         c = cat.get(cid, {})
@@ -178,10 +180,29 @@ def crowd(ids, src):
             print("missing", cid)
             continue
         h = hashlib.md5(f.read_bytes()).hexdigest()[:8]
-        for old in MEDIA.glob("crowd-%s-*.glb" % cid):
-            old.unlink()
-        shutil.copy(f, MEDIA / ("crowd-%s-%s.glb" % (cid, h)))
+        shutil.copy(f, MEDIA / ("crowd-%s-%s.glb" % (cid, h)))   # the old file stays: a version of the game that is live still asks for it
     crowd_manifest()
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def bare(ids, src=None, threads=6):
+    """Their own hair's shadow out of the picture, a cropped scalp in: mpfb/bare_scalp.py (on the processor, 20 s each), for the
+    townspeople and the characters with a name. Once per build: it reads the files cft-content.js names now and puts the new names
+    in. The old files stay in MEDIA. src = a folder where it has already run."""
+    s = CONTENT.read_bytes().decode("utf-8")
+    now = {(n.split("-")[1] if n.startswith("crowd-") else n.split("-")[0]): n for n in re.findall(r'file: "([\w-]+-[0-9a-f]{8}\.glb)"', s)}
+    ids = ids or [c for c in now if c not in ("m5", "otis")]          # these two wear a hat
+    tmp = Path(tempfile.mkdtemp(prefix="cft-bare-"))
+    if src is None:
+        src = tmp
+        run([BLENDER, "-b", "-P", str(HERE / "mpfb" / "bare_scalp.py"), "--", str(src), str(threads), *[str(MEDIA / now[c]) for c in ids]])
+    for c in ids:
+        f = Path(src) / (c + ".glb")
+        new = now[c][:-12] + hashlib.md5(f.read_bytes()).hexdigest()[:8] + ".glb"
+        shutil.copyfile(f, MEDIA / new)
+        s = s.replace('"%s"' % now[c], '"%s"' % new)
+    CONTENT.write_bytes(s.encode("utf-8"))
+    print("%d models -> cft-content.js; next: python -I ../APP_MAKER/media/r2_deploy.py --only=models/cft/ ; python tools/assets.py" % len(ids))
     shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -190,7 +211,7 @@ def crowd_manifest():
     sys.path.insert(0, str(HERE / "mpfb"))
     from crowd_looks import CROWD, meta
     b = lambda v: "true" if v else "false"
-    have = {p.name.split("-")[1]: p.name for p in MEDIA.glob("crowd-*.glb")}
+    have = {p.name.split("-")[1]: p.name for p in sorted(MEDIA.glob("crowd-*.glb"), key=lambda p: p.stat().st_mtime)}   # the newest of each
     rows = []
     for cid in [c for c in CROWD if c in have]:
         m = meta(cid)
@@ -216,13 +237,13 @@ def main():
     if "--crowd-manifest" in args:
         crowd_manifest()
         return
-    if "--crowd" in args:
+    if "--crowd" in args or "--bare" in args:
         src = None
         if "--from" in args:
             i = args.index("--from")
             src = Path(args[i + 1])
             args = args[:i] + args[i + 2:]
-        crowd([a for a in args if not a.startswith("--")], src)
+        (bare if "--bare" in args else crowd)([a for a in args if not a.startswith("--")], src)
         return
     if args == ["--manifest"]:
         manifest()

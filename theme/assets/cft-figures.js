@@ -79,7 +79,7 @@ function create(X) {
 	vec2 hpx = vUv * vec2(${HAIR.texture().image.width}.0, 1024.0); float hm = max(0.0, 0.5 * log2(max(max(dot(dFdx(hpx), dFdx(hpx)), dot(dFdy(hpx), dFdy(hpx))), 1e-6)));
 	vec3 hc = texture2D(alphaMap, vUv).rgb; hS = hc.b; hR = hc.r;
 	diffuseColor.a *= min(1.0, hc.g * (1.0 + hm * 0.28));                    // small mip levels keep their tips
-	if (vHG > 0.25) diffuseColor.rgb = min(diffuseColor.rgb * (0.22 + 1.68 * hc.r), vec3(0.86)) * (gl_FrontFacing ? 1.0 : 0.55); }`)   // the underside of a lock is in its own shade
+	if (vHG > 0.25) diffuseColor.rgb = min(diffuseColor.rgb * (0.5 + 1.12 * hc.r), vec3(0.9)) * (gl_FrontFacing ? 1.0 : 0.7); }`)   // the underside of a lock is in its own shade
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tif (vHG > 0.25) { material.specularColor *= 0.3; material.specularF90 *= 0.25; }')   // the strands have their own shine, below
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -864,8 +864,8 @@ function create(X) {
   W.preloadCast = id => castModel(id, () => {});
   // Puts a hairdo on a head: parent = the head joint or the model's Head bone, fit = {y, z, sx, sy, sz} where the middle of the
   // skull is there and how much bigger than cft-hair's (headFit), k = metres to the bone's units, light = always the light one
-  function wearHair(g, look, parent, fit, k, own, light) {
-    const p = HAIR && !opts.plainhair && HAIR.pick(look, own);
+  function wearHair(g, look, parent, fit, k, own, light, shirt) {   // shirt = the colour of the model's top: the dye goes with it
+    const p = HAIR && !opts.plainhair && HAIR.pick(look, own, shirt);
     if (!p) return null;
     const geo = lo => { const o = HAIR.geo(p.style, p.root, p.tip, { mode: p.mode, cover: p.cover, lo, skin: p.skin }); SHARED.add(o); return o; };
     const m = new THREE.Mesh(geo(!!light), MAT.hair);
@@ -878,15 +878,16 @@ function create(X) {
   }
   // A model's skull, measured once per model in its Head bone's space (metres): the nose tip gives the eye level, the rest how
   // far its own baked hair stands out, so the hairdo's cap covers it. k as in wearHair.
-  function headFit(obj, bone, k, hat) {
+  function headFit(obj, bone, k, hat, gone) {   // gone: corners that no longer count (bareHead); hidden meshes don't either
     const v = new THREE.Vector3(), inv = new THREE.Matrix4(), j4 = new THREE.Vector4(), w4 = new THREE.Vector4(), pts = [];
     obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert();
     obj.traverse(o => {
-      if (!o.isSkinnedMesh) return;
+      if (!o.isSkinnedMesh || !o.visible) return;
       const at = o.skeleton.bones.indexOf(bone), J = o.geometry.attributes.skinIndex, S = o.geometry.attributes.skinWeight, P = o.geometry.attributes.position;
       if (at < 0) return;
       o.skeleton.update();
       for (let i = 0; i < P.count; i++) {
+        if (gone && gone[i]) continue;
         j4.fromBufferAttribute(J, i); w4.fromBufferAttribute(S, i);
         let w = 0; for (let c = 0; c < 4; c++) if (j4.getComponent(c) === at) w += w4.getComponent(c);
         if (w > 0.6) { o.boneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv).divideScalar(k); pts.push(v.x, v.y, v.z); }
@@ -907,7 +908,19 @@ function create(X) {
     for (let pass = 0; pass < 12; pass++) for (let iy = 0; iy < NY; iy++) for (let ia = 0; ia < NA; ia++) if (!G[iy * NA + ia]) { let a = 0, n = 0; for (const [x, w] of [[look(ia - 1, iy), 2], [look(ia + 1, iy), 2], [look(ia, iy - 1), 1], [look(ia, iy + 1), 1]]) if (x) { a += x * w; n += w; } if (n) G[iy * NA + ia] = a / n; }
     const face = { z0, ny, r: (az, q) => { const a = Math.min(NA - 1.001, Math.abs(az) / 1.5 * (NA - 1)), h = Math.min(NY - 1.001, Math.max(0, (0.035 - q) / 0.015)), i = a | 0, j = h | 0, u = a - i, v = h - j; return (look(i, j) * (1 - u) + look(i + 1, j) * u) * (1 - v) + (look(i, j + 1) * (1 - u) + look(i + 1, j + 1) * u) * v || 0.08; } };
     if (hat) return { y, nose, face, z: 0.002, sx: 1.12, sy: 1.12, sz: 1.08 };
-    return { y, nose, face, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+    const fit = { y, nose, face, z: c((f + b) / 2 - 0.004, -0.02, 0.02), sx: c((hw + 0.003) / 0.0905, 0.8, 1.3), sy: c((top - y + 0.004) / 0.1145, 0.8, 1.45), sz: c(((b - f) / 2 + 0.003) / 0.111, 0.8, 1.25) };
+    // a head is not an egg: where the crown or the back of it comes out further than the measured skull, the fit grows that way
+    if (HAIR) {
+      let up = 1, bk = 1, sd = 1;
+      for (let i = 0; i < pts.length; i += 3) {
+        const X = pts[i] / (HAIR.RX * fit.sx), Y = (pts[i + 1] - y) / (HAIR.CROWN * fit.sy), Z = (pts[i + 2] - fit.z - 0.004 * fit.sz) / (HAIR.RZ * fit.sz), r = Math.hypot(X, Y, Z);
+        if (Y < 0.12 || r < 1) continue;
+        if (Y > Z && Y > Math.abs(X)) up = Math.max(up, r); else if (Z > Math.abs(X) * 0.8) bk = Math.max(bk, r); else if (Y > 0.45) sd = Math.max(sd, r);
+      }
+      const g = (r, m) => Math.min(m, Math.max(1, r / 1.015)), gb = g(bk, 1.16), d = HAIR.RZ * fit.sz * (gb - 1);   // the sides hardly: the hair has to meet the temples
+      fit.sy *= g(up, 1.07); fit.sx *= g(sd, 1.055); fit.sz *= (1 + gb) / 2; fit.z += d / 2;
+    }
+    return fit;
   }
   // Your own colours on a townsperson's body (2026-12-25: "my character isn't mine"). A townsperson is one mesh with one picture
   // (build_crowd.py: skin bottom left, clothes and hair in cells of their own), so you get your own copy of that picture:
@@ -915,6 +928,19 @@ function create(X) {
   // or trousers), then each part keeps its light and shade and takes the colour you chose. look.me = this is the player.
   const SKIN_BAKE = 0.57;   // how bright a hand is in those pictures, next to the swatch that looks the same in the game
   const meTex = new Map();   // 'model|skin|shirt|hair' -> picture; the last few are kept, so the look editor doesn't pile them up
+  // which triangle of a townsperson hangs on which bones (grp per corner) and which quarters of its picture are skin and hair. Once per model.
+  function sortTris(src, o) {
+    if (src.tris) return src.tris;
+    const uv = o.geometry.attributes.uv;
+    const g = o.geometry, J = g.attributes.skinIndex, S = g.attributes.skinWeight, I = g.index, n = uv.count, names = o.skeleton.bones.map(b => /Head|Neck|Lid|Lip/.test(b.name) ? 0 : /Chest|Spine|Arm/.test(b.name) ? 1 : /Hips/.test(b.name) ? 2 : /Hand/.test(b.name) ? 3 : 4);
+    const grp = new Uint8Array(n), sum = [0, 0, 0, 0, 0];
+    for (let i = 0; i < n; i++) { sum.fill(0); for (const [a, b] of [[J.getX(i), S.getX(i)], [J.getY(i), S.getY(i)], [J.getZ(i), S.getZ(i)], [J.getW(i), S.getW(i)]]) sum[names[a]] += b; grp[i] = sum.indexOf(Math.max(...sum)); if (grp[i] === 4 && sum[1] + sum[2] > 0.12 * (sum[0] + sum[1] + sum[2] + sum[3] + sum[4])) grp[i] = 2; }   // a shirt's hem can hang on the leg bones
+    const T = I ? I.count / 3 : n / 3, at = I ? k => I.getX(k) : k => k, cell = i => (uv.getX(i) > 0.5 ? 1 : 0) + (uv.getY(i) > 0.5 ? 2 : 0), heads = [0, 0, 0, 0], legs = [0, 0, 0, 0], hands = [0, 0, 0, 0], tops = [0, 0, 0, 0];   // the picture's four quarters
+    for (let t = 0; t < T; t++) { const a = at(t * 3), c = cell(a); if (grp[a] === 0) heads[c]++; else if (grp[a] === 4) legs[c]++; else if (grp[a] === 3) hands[c]++; else if (grp[a] === 1) tops[c]++; }
+    const skinCell = hands.indexOf(Math.max(...hands)), hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c];
+    tops[skinCell] = 0;
+    return (src.tris = { grp, T, at, cell, skinCell, hairCell, topCell: tops.indexOf(Math.max(...tops)) });
+  }
   function mePaint(src) {   // -> {w, h, px (the original), part: 0 leave, 1 skin, 2 shirt, 3 hair, mean: [, hands, shirt, hair]} or null
     if (src.paint !== undefined) return src.paint;
     src.paint = null;
@@ -924,15 +950,10 @@ function create(X) {
     const w = im.width, h = im.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
     let px; try { px = cx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
-    const g = o.geometry, J = g.attributes.skinIndex, S = g.attributes.skinWeight, I = g.index, n = uv.count, names = o.skeleton.bones.map(b => /Head|Neck|Lid|Lip/.test(b.name) ? 0 : /Chest|Spine|Arm/.test(b.name) ? 1 : /Hips/.test(b.name) ? 2 : /Hand/.test(b.name) ? 3 : 4);
-    const grp = new Uint8Array(n), sum = [0, 0, 0, 0, 0];
-    for (let i = 0; i < n; i++) { sum.fill(0); for (const [a, b] of [[J.getX(i), S.getX(i)], [J.getY(i), S.getY(i)], [J.getZ(i), S.getZ(i)], [J.getW(i), S.getW(i)]]) sum[names[a]] += b; grp[i] = sum.indexOf(Math.max(...sum)); if (grp[i] === 4 && sum[1] + sum[2] > 0.12 * (sum[0] + sum[1] + sum[2] + sum[3] + sum[4])) grp[i] = 2; }   // a shirt's hem can hang on the leg bones
-    const T = I ? I.count / 3 : n / 3, at = I ? k => I.getX(k) : k => k, cell = i => (uv.getX(i) > 0.5 ? 1 : 0) + (uv.getY(i) > 0.5 ? 2 : 0), heads = [0, 0, 0, 0], legs = [0, 0, 0, 0], hands = [0, 0, 0, 0];   // the picture's four quarters
-    for (let t = 0; t < T; t++) { const a = at(t * 3), c = cell(a); if (grp[a] === 0) heads[c]++; else if (grp[a] === 4) legs[c]++; else if (grp[a] === 3) hands[c]++; }
-    const skinCell = hands.indexOf(Math.max(...hands)), hairTri = [], hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c], raw = new Uint8Array(w * h);   // 1 skin, 2 shirt, 3 hair, 4 trousers, 5 shirt or trousers, 6 a hand (the skin to measure)
+    const { grp, T, at, cell, skinCell, hairCell, topCell } = sortTris(src, o), hairTri = [], raw = new Uint8Array(w * h);   // 1 skin, 2 shirt, 3 hair, 4 trousers, 5 shirt or trousers, 6 a hand (the skin to measure)
     for (let t = 0; t < T; t++) {
       const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2), q = cell(a), k = [grp[a], grp[b], grp[c]].sort()[1];
-      const v = q === skinCell ? (k === 3 ? 6 : 1) : hairCell(q) ? 3 : k === 1 ? 2 : k === 2 ? 5 : k === 4 ? 4 : 0;
+      const v = q === skinCell ? (k === 3 ? 6 : 1) : hairCell(q) ? 3 : k === 1 || (k === 0 && q === topCell) ? 2 : k === 2 ? 5 : k === 4 ? 4 : 0;
       if (!v) continue;
       if (v === 3) hairTri.push(t);
       const ax = uv.getX(a) * w, ay = uv.getY(a) * h, bx = uv.getX(b) * w, by = uv.getY(b) * h, dx = uv.getX(c) * w, dy = uv.getY(c) * h, A = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay);
@@ -955,21 +976,31 @@ function create(X) {
     const idx = new Uint32Array(nn); nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) idx[nn++] = i;
     return (src.paint = { w, h, px, part, idx, hairTri, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3]] });
   }
-  // the hair a townsperson came with, above the brows: gone under the hairdo you picked (its fringe hung out of a "Short"). Once per model.
-  const ME_TRIM = new Set(['m1', 'm12']);   // the others have a painted scalp and tied-back hair: nothing hangs out
-  function meTrim(obj, src, bone, k) {
-    const P = mePaint(src); let o = null; obj.traverse(q => { if (q.isSkinnedMesh && !o) o = q; });
-    if (!P || !o || !o.geometry.index) return;
-    if (!src.trim) {
-      const g = o.geometry, I = g.index, v = new THREE.Vector3(), inv = new THREE.Matrix4(), hi = new Map(), drop = new Set();
-      obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert(); o.skeleton.update();
-      const up = i => { let h = hi.get(i); if (h == null) { o.boneTransform(i, v.fromBufferAttribute(g.attributes.position, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv); hi.set(i, h = v.y / k > src.fit.y + 0.032); } return h; };
-      for (const t of P.hairTri) if (up(I.getX(t * 3)) && up(I.getX(t * 3 + 1)) && up(I.getX(t * 3 + 2))) drop.add(t);
-      const out = []; for (let t = 0; t < I.count / 3; t++) if (!drop.has(t)) out.push(I.getX(t * 3), I.getX(t * 3 + 1), I.getX(t * 3 + 2));
-      const n = src.trim = new THREE.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]);
-      n.morphAttributes = g.morphAttributes; n.morphTargetsRelative = g.morphTargetsRelative; n.setIndex(out); n.boundingSphere = g.boundingSphere; SHARED.add(n);
+  // The hair a townsperson came with is gone under a hairdo (2026-12-29, the user: the crazy hair looks "dissociated with the head":
+  // a mohawk stood on somebody's long straight hair). All of it goes (brows, lashes and beard are not part of it), and the skull
+  // is measured without it (headFit), so the new hair grows out of the head itself. The scalp in the picture is short-cropped hair in
+  // their own colour, and that old hair's shadow is out of it (tools/cast_models/mpfb/bare_scalp.py). Once per model; the light version too.
+  function bareHead(obj, src, bone, k) {
+    if (src.bare !== undefined) return src.bare;
+    src.bare = null;
+    let o = null; obj.traverse(q => { if (q.isSkinnedMesh && !o) o = q; });
+    if (!o || !o.geometry.index || !o.geometry.attributes.uv) return null;
+    const g = o.geometry, I = g.index, K = sortTris(src, o), out = [], gone = new Uint8Array(g.attributes.position.count);
+    for (let t = 0; t < K.T; t++) {   // hair has a quarter of the picture to itself: brows, lashes and beards are not in it
+      const a = I.getX(t * 3), b = I.getX(t * 3 + 1), c = I.getX(t * 3 + 2);
+      if (K.hairCell(K.cell(a))) gone[a] = gone[b] = gone[c] = 1; else out.push(a, b, c);
     }
-    o.geometry = src.trim;
+    const n = new THREE.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]);
+    n.morphAttributes = g.morphAttributes; n.morphTargetsRelative = g.morphTargetsRelative; n.setIndex(out); n.boundingSphere = g.boundingSphere; SHARED.add(n);
+    const lo = loSkin(n); if (lo) { const pair = [n, lo]; loGeoOf.set(n, pair); loGeoOf.set(lo, pair); }
+    return (src.bare = { geo: n, fit: headFit(obj, bone, k, false, gone) || src.fit });
+  }
+  // the same for a character with a name: their hair is a mesh of its own
+  const WIG = /\.(bob|ponytail|short|afro|long|braid)\d/i, isWig = o => o.isSkinnedMesh && WIG.test(o.material.name);
+  function bareCast(obj, src, bone, k) {
+    let any = false; obj.traverse(o => { if (isWig(o)) { o.visible = false; any = true; } });
+    if (src.bare === undefined) src.bare = any ? { fit: headFit(obj, bone, k, false) || src.fit } : null;
+    return src.bare;
   }
   function meColours(obj, src, id, look) {
     const P = mePaint(src);
@@ -1042,8 +1073,9 @@ function create(X) {
         }
         const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
         if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
-        if (!look || !look.me || me.crowd || look.wild >= 0) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, src.fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair));   // you as one of the characters: their own hair, like the portrait you picked
-        if (u.hair && look && look.me && ME_TRIM.has(id) && !HAIR.pick(look).cover) meTrim(obj, src, bones.Head, u.model.k);
+        const does = HAIR && !opts.plainhair && (!look || !look.me || me.crowd || look.wild >= 0) && HAIR.pick(look), bare = does && !hatted && (me.crowd ? bareHead : bareCast)(obj, src, bones.Head, u.model.k), fit = bare ? bare.fit : src.fit;
+        if (bare && bare.geo) obj.traverse(o => { if (o.isSkinnedMesh) o.geometry = bare.geo; });
+        if (does) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair), false, look && look.paint != null ? look.paint : me.tc);   // you as one of the characters: their own hair, like the portrait you picked
         if (look && (look.me || look.named && me.crowd) && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && !(look.named && me.fb) && HAIR && meBeard(src.fit, look.named ? me.hc : me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
         const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
