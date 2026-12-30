@@ -527,7 +527,7 @@ function create(G, root) {
     <div class="cft-banners" data-banners></div>
     <div class="cft-toast" data-toast></div>
     <div class="cft-layer" data-layer></div>
-    <div class="cft-loading" data-loading hidden><div class="cft-spin">🏙️</div><p data-loadtext></p><span class="cf-bar" data-loadbar aria-hidden="true"><i></i></span><div data-loadbtns></div><p class="cft-tip" data-tip></p></div>
+    <div class="cft-loading" data-loading hidden><div class="cft-spin">🏙️</div><p data-loadtext></p><span class="cf-load" data-loadbar aria-hidden="true"><i></i></span><div data-loadbtns></div><p class="cft-tip" data-tip></p></div>
     <div class="cft-flash" data-flash></div>
     <div class="cft-hurt" data-hurt></div>
     <canvas class="cft-confetti" data-confetti></canvas>

@@ -26,7 +26,8 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 
 ## Done
 
-<!-- "- [x] 12. (combat) ... → what changed (commit abc1234)" -->
+<!-- "- [x] 145. (Life page) "stats column ... is out of bounds" → the new loading bar had the same class as the progress bars; it is `.cf-load` now. Also: welcome text centred, "1 person has a mission".
+- [x] 12. (combat) ... → what changed (commit abc1234)" -->
 - [x] 119. (events) "a lot of random things i remember noticing last time, now I don't see them as much" → the five-needs update had moved the wacky events to stage 4 and loud days only; they start at stage 1-2 again, come every 40-75 s and none repeats until 14 others have played. New: fourteen small surprises every 35-60 s without a banner (cft-surprise.js).
 - [x] 120. (powers) "super powers but they expire fast ... spend character points to upgrade" → eight odd cans, Z opens one, J picks the next; 4 s at rank 1, 15 s at rank 5 (cft-super.js; phone → Character).
 - [x] 121. (missions) "render more missions that allow the player to explore things" → eight Odd Machine missions: footprints, a machine that runs when you look, a cat, a roof, doors to other streets, notes, fakes (chapter 19).

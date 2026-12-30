@@ -91,7 +91,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |
 | Landing pictures and clips look old or hazy | `tools/live/landing_shots.py` + `landing/*.js` take them, `landing_pack.py` packs them (`picks.json` = which) | raise `?v=` on `land-*` in the template, app.css, cft-land, cft-honk | by eye |
-| "Loading ..." signs and bars | `.cf-wait` `.cf-bar` (app.css), `sign`/`soon` (cft-land), `U.loading(text, error, part)` (cft-ui), `#cft-boot` (anvil.yaml head) | | ui_test |
+| "Loading ..." signs and bars | `.cf-wait` `.cf-load` (app.css), `sign`/`soon` (cft-land), `U.loading(text, error, part)` (cft-ui), `#cft-boot` (anvil.yaml head) | | ui_test |
 | The live goose on top of the landing page | `cft-honk.js` | `CFTHonk.mount`, one coroutine per trick | honk_shots.py |
 | Between Python and the game | `cft-kit.js` | `window.CFT` | tools/ui_test.py |
 

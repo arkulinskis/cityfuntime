@@ -439,17 +439,17 @@ html.ui-modal-open { overflow: hidden; }
 @media (max-width: 720px) { .al-sets { grid-template-columns: 1fr; } }
 
 /* ---- something is on its way (2026-12-30, the user: "if something needs time to load before it shows, show loading"): one look everywhere.
-   .cf-wait = a round spinner and a word, over what it belongs to; .cf-bar = how far (--p 0-100; without .is-known it just runs). */
+   .cf-wait = a round spinner and a word, over what it belongs to; .cf-load = how far (--p 0-100; without .is-known it just runs). */
 .cf-wait { position: absolute; left: 14px; top: 14px; z-index: 7; display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px; background: #171233; color: #fff; border: 2px solid #fff; font: 600 1rem/1.2 var(--font-display); pointer-events: none; }
 .cf-wait::before { content: ""; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .3); border-top-color: var(--c-accent); animation: cf-turn .8s linear infinite; }
 .lp-hero > .cf-wait { left: max(32px, calc(50% - 788px)); top: 84px; }
 .cf-wait.mid { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
 @keyframes cf-turn { to { transform: rotate(360deg); } }
-.cf-bar { display: block; width: min(340px, 70vw); height: 14px; border-radius: 999px; background: rgba(23, 18, 51, .55); border: 2px solid #fff; overflow: hidden; }
-.cf-bar i { display: block; height: 100%; width: 34%; border-radius: 999px; background: #ffc21f; animation: cf-run 1.3s ease-in-out infinite; }
-.cf-bar.is-known i { width: calc(var(--p, 0) * 1%); animation: none; transition: width .25s ease-out; }
+.cf-load { display: block; width: min(340px, 70vw); height: 14px; border-radius: 999px; background: rgba(23, 18, 51, .55); border: 2px solid #fff; overflow: hidden; }
+.cf-load i { display: block; height: 100%; width: 34%; border-radius: 999px; background: #ffc21f; animation: cf-run 1.3s ease-in-out infinite; }
+.cf-load.is-known i { width: calc(var(--p, 0) * 1%); animation: none; transition: width .25s ease-out; }
 @keyframes cf-run { from { transform: translateX(-110%); } to { transform: translateX(320%); } }
-@media (prefers-reduced-motion: reduce) { .cf-wait::before { animation-duration: 3s; } .cf-bar i { animation-duration: 4s; } }
+@media (prefers-reduced-motion: reduce) { .cf-wait::before { animation-duration: 3s; } .cf-load i { animation-duration: 4s; } }
 
 #cft-boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 14px; background: #16122e; color: #fff; text-align: center; font: 600 1.1rem/1.4 var(--font-body); }
 #cft-boot img { border-radius: 26px; } #cft-boot b { font: 700 1.9rem/1.1 var(--font-display); } #cft-boot p { margin: 0; }
@@ -728,7 +728,7 @@ html.ui-modal-open { overflow: hidden; }
 @keyframes cft-countpop { from { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 30% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .cft-loading { position: absolute; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px; background: radial-gradient(circle at 50% 40%, #8b74ff, #6b4eff 60%, #4a2fd6); color: #fff; }
 .cft-loading p { margin: 0; font: 700 1.15rem/1.4 var(--font-display); max-width: 440px; }
-.cft-loading .cf-bar[hidden] { display: none; }
+.cft-loading .cf-load[hidden] { display: none; }
 .cft-loading .cft-tip { font: 600 .95rem/1.4 var(--font-body); opacity: .85; }
 .cft-spin { font-size: 4rem; animation: cft-bounce 1.2s ease-in-out infinite; font-family: "cft-emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 @keyframes cft-bounce { 50% { transform: translateY(-14px) rotate(-6deg); } }
@@ -1303,7 +1303,7 @@ anvil-dropzone { display: contents; }
 .anvil-role-lf-diary-text { flex: 1; min-width: 0; }
 .anvil-role-lf-diary-day { color: var(--c-muted); font-size: .85rem; white-space: nowrap; }
 .lf-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
-.lf-welcome-lead { max-width: 560px; margin: 0 auto; }
+.ui .lf-welcome .lf-welcome-lead { max-width: 560px; margin: 0 auto; }
 .anvil-role-lf-adopt { margin: 0 auto 16px; max-width: 560px; }
 
 /* ---- quests */

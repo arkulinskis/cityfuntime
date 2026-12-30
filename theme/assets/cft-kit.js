@@ -220,7 +220,7 @@
           game = null; window.CFT_GAME = null;
         }
       };
-      var balance = {}, bar = root.querySelector('.cf-bar'), step = function (n, all) { if (bar) { bar.classList.add('is-known'); bar.style.setProperty('--p', Math.round(n / all * 100)); } };
+      var balance = {}, bar = root.querySelector('.cf-load'), step = function (n, all) { if (bar) { bar.classList.add('is-known'); bar.style.setProperty('--p', Math.round(n / all * 100)); } };
       ctl.ready = CFT.load(step).then(function () { return CFT.balance().then(function (b) { balance = b || {}; }); }).then(function () { return CFT.loadSave(); }).then(function (save) {
         if (dead) return;
         if (!save && CFT.adopt) { save = CFT.adopt; CFT.adopt = null; CFT.push(save); }
@@ -317,7 +317,7 @@
         welcome: false, name: s.name, initials: initials(s.name), sub: '⭐ Level ' + lv + ' · Day ' + s.day + ' · ' + (S.home || ''),
         xp: pct(s.xp - x0, x1 - x0), money: money(s.money), worth: 'Net worth ' + money(S.worth),
         now: M ? { on: true, title: M.title, text: 'Step ' + (s.m[track].st + 1) + ' of ' + M.steps.length + ': ' + stepText(s, track, M) }
-          : { on: false, title: 'Free roaming', text: openCount(s) + ' people in the neighbourhood have a mission for you.' },
+          : { on: false, title: 'Free roaming', text: (openCount(s) === 1 ? '1 person in the neighbourhood has' : openCount(s) + ' people in the neighbourhood have') + ' a mission for you.' },
         home: { e: apt.e, title: apt.n, label: s.apt.label || '', note: (apt.rent ? money(apt.rent) + ' rent / day' : 'Owned, no rent') + ' · +' + apt.happy + ' 😊' },
         love: love,
         stats: D.STATS.map(function (st) { var v = s.stats[st.id] || 0; return { e: st.e, name: st.name, pct: pct(v % 1, 1), value: String(Math.floor(v)), tone: 'mint' }; })

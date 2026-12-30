@@ -15,7 +15,7 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
 **For everyone (no account needed):**
 - **Landing page** (`#landing`): a level of the game. The hero (filmed from the real engine, see-through
   background) runs along the pictures and bonks the monsters on them; grey pictures turn to colour (`cft-land.js`). No header bar:
-  the logo and buttons float on the picture. Anything still on its way says so (`.cf-wait`, `.cf-bar`).
+  the logo and buttons float on the picture. Anything still on its way says so (`.cf-wait`, `.cf-load`).
 - **Be a real 3D person:** "Who are you?" on the move-in screen and in Your look offers Actor Troop's 11 characters
   (realistic CC0 MakeHuman bodies with their own clothes and hair: Ava, Diego, Grace, Kenji, Lena, Marcus, Nora, Otis, Raj,
   Zoe, Vitalijs) or your own built look. The same characters play eleven mission givers (Grace is Nonna Rosa, Marcus is
