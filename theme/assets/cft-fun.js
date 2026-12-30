@@ -1505,7 +1505,8 @@ function attach(G, api) {
   }
 
   // ------------------------------------------------------------------ angry shopkeepers (and furious sweethearts): chasers
-  // They run straight at you, a little slower than your walking pace, shout, and give up. You are always faster.
+  // A shopkeeper first says so from the doorway and counts to three (D.TUNE.keeper.warn). Then they come straight at you, a good
+  // deal slower than you walk, shout, and give up. You are always faster.
   function chase(o) {
     const c = Object.assign({ t: 0, stun: 0, wait: 0, shout: 0.4, secs: 22, x: 0, z: 0 }, o);
     place(c.obj, c.x, c.z);
@@ -1531,19 +1532,21 @@ function attach(G, api) {
     if (!F.chasers.length) return;
     const p = P(), s = save();
     const top = W.ride().walk * (W.speedMul || 1);
-    let worst = 0, name = '';
+    let worst = 0, name = '', soon = 0;
     for (let i = F.chasers.length - 1; i >= 0; i--) {
       const c = F.chasers[i];
       c.t += dt;
       const d = Math.hypot(c.x - p.x, c.z - p.z), left = c.secs - c.t;
-      if (left > worst) { worst = left; name = c.name; }
+      if (left > worst) { worst = left; name = c.name; soon = c.kind === 'keeper' ? Math.max(0, c.wait) : 0; }
       if (c.stun > 0) { c.stun -= dt; c.obj.rotation.y += dt * 10; W.animate(c.obj, 0, dt, 'air'); continue; }
       if (c.wait > 0) { // bursting out of the door, shaking a fist: your head start
         c.wait -= dt; c.obj.rotation.y = Math.atan2(p.x - c.x, p.z - c.z) + Math.PI; W.animate(c.obj, 0, dt, 'wave');
-        if (c.shout > 0.2) { c.shout = 0; sayAt(c.obj, G.text(pick(c.lines)), 2); c.shout = 2.4; }
+        if (c.said == null) { c.said = 0; c.shout = 2.6; sayAt(c.obj, G.text(c.kind === 'keeper' ? pick(D.KEEPER_COMING) : pick(c.lines)), 2.2); }
+        else if (c.kind === 'keeper') { const n = 3 - Math.ceil(c.wait / 0.7); if (n >= c.said && c.wait < 2.1 && c.wait > 0) { c.said = n + 1; sayAt(c.obj, D.KEEPER_GO[n], 0.7); } }
+        if (c.wait <= 0) { c.shout = 0.2; if (c.kind === 'keeper') W.pop(c.x, c.obj.position.y + 2.6, c.z, 'GO!', '#ff5c8a'); }
         continue;
       }
-      const sp = Math.max(3.2, Math.min(onFoot() ? top * 0.86 : 9, 11.5));
+      const K = D.TUNE.keeper, sp = c.kind === 'keeper' ? Math.max(2.4, Math.min(onFoot() ? top * K.pace : K.max, K.max)) : Math.max(3.2, Math.min(onFoot() ? top * 0.86 : 9, 11.5));
       walk(c, p.x, p.z, sp, dt);
       W.animate(c.obj, sp, dt);
       if (c.kind !== 'sweet') { c.obj.userData.armR.rotation.x = 2.7 + Math.sin(c.t * 9) * 0.35; c.obj.userData.elbowR.rotation.x = 0.5; }  // the rolling pin, held high
@@ -1560,7 +1563,7 @@ function attach(G, api) {
       }
       if (left <= 0 || d > 60) { endChase(c, true); continue; }
     }
-    if (F.chasers.length && !G.rt.race && !G.rt.chase) U.timer('💢 ' + name, Math.max(0, worst));
+    if (F.chasers.length && !G.rt.race && !G.rt.chase) U.timer('💢 ' + name + (soon ? ' comes out in' : ''), soon || Math.max(0, worst));
   }
   const grudgeOn = pl => { const g = fun().grudges[pl.id]; return !!g && g > save().day; };
   // A shop that banned you: E offers to make peace (or to make it worse)
@@ -1594,7 +1597,7 @@ function attach(G, api) {
     if (!pr) return;
     api.bump('pranks');
     for (const k of Object.keys(pr.gain)) { if (k === 'energy') G.addEnergy(pr.gain[k]); else if (k === 'happy') G.addHappy(pr.gain[k]); else G.addStat(k, pr.gain[k], true); }
-    U.banner('🤡 ' + pr.t.replace(/^\S+\s/, ''), 'RUN! ' + pl.name + ' is not amused.', 'fail');
+    U.banner('🤡 ' + pr.t.replace(/^\S+\s/, ''), pl.name + ' is not amused, and is coming out. RUN!', 'fail');
     G.sfx.alarm();
     // the owner bursts out of the door: a few steps towards the building from where you stand, never right on top of you
     const p = P();
@@ -1603,12 +1606,12 @@ function attach(G, api) {
     dx /= dd; dz /= dd;
     let kx = pl.pin.x + (pl.x - pl.pin.x) * 0.3, kz = pl.pin.z + (pl.z - pl.pin.z) * 0.3;
     if (Math.hypot(kx - p.x, kz - p.z) < 8) { const q = streetSpot(p.x, p.z, 9, 13); if (q && Math.hypot(q.x - p.x, q.z - p.z) >= 7) { kx = q.x; kz = q.z; } else { kx = p.x + dx * 9; kz = p.z + dz * 9; } }  // never right on top of you
-    startKeeper(pl, { x: kx, z: kz, secs: 22, xp: pr.xp, ban: true, wait: 2 });
+    startKeeper(pl, { x: kx, z: kz, secs: 22, xp: pr.xp, ban: true });
     feat('prankster');
   };
   function startKeeper(pl, o) {
     const lines = (D.KEEPER_LINES[pl.kind] || []).concat(D.KEEPER_LINES.any);
-    chase({ kind: 'keeper', obj: keeperObj(pl), x: o.x, z: o.z, name: pl.name, lines: o.lines || lines, secs: o.secs, wait: o.wait || 0.8, catchCost: o.rival ? 0 : 5 + G.level() * 2, giveUp: o.rival && D.RIVAL_GIVEUP, rival: o.rival,
+    chase({ kind: 'keeper', obj: keeperObj(pl), x: o.x, z: o.z, name: pl.name, lines: o.lines || lines, secs: o.secs + D.TUNE.keeper.warn, wait: D.TUNE.keeper.warn, catchCost: o.rival ? 0 : 5 + G.level() * 2, giveUp: o.rival && D.RIVAL_GIVEUP, rival: o.rival,
       onEnd: won => {
         const f = fun();
         if (won) {
@@ -1637,7 +1640,7 @@ function attach(G, api) {
       pl.rivalT = G.rt.t; rivalCool = 50;
       const biz = Object.keys(s.biz).find(id => D.RIVALS[id] === pl.kind);
       const line = grudge ? 'YOU AGAIN!' : pick(D.RIVAL_LINES).replace('{biz}', biz ? G.BIZ[biz].n.toLowerCase() : 'shop');
-      U.banner('💢 ' + pl.name + ' spotted you!', grudge ? 'They remember the prank. Leg it!' : 'You did nothing wrong: your ' + (biz ? G.BIZ[biz].n.toLowerCase() : 'shop') + ' sells the same things. Leg it anyway!', 'fail');
+      U.banner('💢 ' + pl.name + ' is coming out!', grudge ? 'They remember the prank. You have until they count to three!' : 'You did nothing wrong: your ' + (biz ? G.BIZ[biz].n.toLowerCase() : 'shop') + ' sells the same things. You have until they count to three!', 'fail');
       startKeeper(pl, { x: pl.pin.x, z: pl.pin.z, secs: 14, xp: 10, rival: !grudge, lines: [line].concat(grudge ? D.KEEPER_LINES.any : D.RIVAL_SHOUT) });
       return;
     }

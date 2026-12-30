@@ -1260,6 +1260,9 @@ D.KEEPER_LINES = {
   joke: ['Not funny! Okay, a little funny! COME BACK!', 'I INVENTED that prank!'], salon: ['Bad hair day incoming!', 'I\'ll give you bangs!'],
   any: ['HEY! YOU!', 'Get back here!', 'I know your face!', 'My shop! My beautiful shop!', 'You\'ll pay for that! Literally!', 'STOP! In the name of retail!'],
 };
+// what they shout from the door before they set off (cft-fun updateChasers), then they count to three (D.TUNE.keeper)
+D.KEEPER_COMING = ['Right. I am coming out there!', 'Apron on. Rolling pin ready. HERE I COME!', 'I\'m coming out! I am giving you a head start!', 'Attention, street! I am about to chase somebody!', 'Do NOT move! Okay, you can move. I\'m coming!'];
+D.KEEPER_GO = ['THREE!', 'TWO!', 'ONE!'];
 D.KEEPER_GIVEUP = ['*wheeze* ...next time...', 'I\'m too old for this.', 'You\'re banned! BANNED!', 'I\'ll remember that face!'];   // after a prank
 // a grumpy competitor: you did nothing wrong, so nobody is banned and nothing costs money
 D.RIVAL_SHOUT = ['Two shops! ONE street! Do the maths!', 'I was here FIRST! By a week!', 'My cousin buys from YOU now! My COUSIN!', 'Your sign is nicer than mine and I HATE it!'];
@@ -2575,6 +2578,7 @@ D.TUNE.pay = { job: 0.6, typCash: 20, typXp: 100, cash: 80, cashUp: 0.15, xp: 17
 // energy / stat: the most you can ever buy of max energy and of each stat. Food, drinks and bandages have no limit.
 D.TUNE.shop = { perStore: 1, lessons: 3, energy: 100, stat: 20 };
 D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2, stays: 35, also: 1.6 };   // also: a second shop this many metres further is still the same spot (E asks which one)   // stays: somebody you are done with stays until you are this far away;   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
+D.TUNE.keeper = { warn: 4.5, pace: 0.68, max: 7 };   // seconds in the doorway; speed next to your walk (it was 0.86), and at most (m/s)
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)

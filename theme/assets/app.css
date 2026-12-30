@@ -2106,6 +2106,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-tk-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -18px; padding: 18px 16px 14px 20px; background: #7a1428; color: #fff; }
 .cft-tk-top i { position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; background: radial-gradient(circle at 9px 4px, #ffe9a8 0 3.4px, transparent 4px) 0 0 / 18px 8px; animation: cft-bulbs .8s steps(2) infinite; }
 @keyframes cft-bulbs { to { background-position-x: 18px; } }
+.cft-tickets h3 small { display: block; margin-top: 2px; font: 500 .85rem/1.35 var(--font-body, inherit); opacity: .8; }
 .cft-tk-top small { display: block; color: #ffd9a0; font-size: .82rem; } .cft-tk-top b { font: 700 1.35rem/1.15 var(--font-display); } .cft-tickets h3 { margin: 16px 0 10px; font: 700 1.25rem/1.2 var(--font-display); }
 .cft-posters { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .cft-poster { position: relative; display: flex; align-items: flex-end; min-height: 316px; padding: 0; border: 3px solid #1f1a3d; border-radius: 14px; background: #140d1a var(--pic) center top / cover; color: #fff; text-align: left; cursor: pointer; overflow: hidden; transition: transform .16s var(--ease-out), box-shadow .16s var(--ease-out); }
