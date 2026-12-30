@@ -938,7 +938,8 @@ function create(X) {
     for (let i = 0; i < n; i++) { sum.fill(0); for (const [a, b] of [[J.getX(i), S.getX(i)], [J.getY(i), S.getY(i)], [J.getZ(i), S.getZ(i)], [J.getW(i), S.getW(i)]]) sum[names[a]] += b; grp[i] = sum.indexOf(Math.max(...sum)); if (grp[i] === 4 && sum[1] + sum[2] > 0.12 * (sum[0] + sum[1] + sum[2] + sum[3] + sum[4])) grp[i] = 2; }   // a shirt's hem can hang on the leg bones
     const T = I ? I.count / 3 : n / 3, at = I ? k => I.getX(k) : k => k, cell = i => (uv.getX(i) > 0.5 ? 1 : 0) + (uv.getY(i) > 0.5 ? 2 : 0), heads = [0, 0, 0, 0], legs = [0, 0, 0, 0], hands = [0, 0, 0, 0], tops = [0, 0, 0, 0];   // the picture's four quarters
     for (let t = 0; t < T; t++) { const a = at(t * 3), c = cell(a); if (grp[a] === 0) heads[c]++; else if (grp[a] === 4) legs[c]++; else if (grp[a] === 3) hands[c]++; else if (grp[a] === 1) tops[c]++; }
-    const skinCell = hands.indexOf(Math.max(...hands)), hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c];
+    const skinCell = hands.indexOf(Math.max(...hands)), hairCell = c => c !== skinCell && heads[c] > 60 && !legs[c] && heads[c] > neck[c];   // a collar moves with the neck too: that quarter is a shirt, not hair
+    const neck = tops.map(v => v * 0.25);
     tops[skinCell] = 0;
     return (src.tris = { grp, T, at, cell, skinCell, hairCell, topCell: tops.indexOf(Math.max(...tops)) });
   }
@@ -971,11 +972,11 @@ function create(X) {
     for (const m of M) for (let c = 0; c < 3; c++) m[c] /= m[3] || 1;
     const lum3 = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b + 8;
     const far = (i, m) => { const a = lum3(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]), b = lum3(m[0], m[1], m[2]); let q = 0; for (let c = 0; c < 3; c++) q += (px[i * 4 + c] / a - m[c] / b) ** 2; return Math.sqrt(q) * 110 + Math.abs(a - b) * 0.5; };   // the hue counts most: shade doesn't turn trousers into a shirt
-    const part = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) { const v = raw[i]; part[i] = v === 6 ? 1 : v === 5 ? (far(i, M[2]) < far(i, M[4]) ? 2 : 0) : v === 4 ? 0 : v; }
+    const part = new Uint8Array(raw.length);   // 4 = trousers: only an outfit paints them
+    for (let i = 0; i < raw.length; i++) { const v = raw[i]; part[i] = v === 6 ? 1 : v === 5 ? (far(i, M[2]) < far(i, M[4]) ? 2 : 4) : v; }
     let nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) nn++;
     const idx = new Uint32Array(nn); nn = 0; for (let i = 0; i < part.length; i++) if (part[i]) idx[nn++] = i;
-    return (src.paint = { w, h, px, part, idx, hairTri, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3]] });
+    return (src.paint = { w, h, px, part, idx, hairTri, mean: [null, M[6][3] ? M[6] : M[1], M[2], M[3], M[4]] });
   }
   // The hair a townsperson came with is gone under a hairdo (2026-12-29, the user: the crazy hair looks "dissociated with the head":
   // a mohawk stood on somebody's long straight hair). All of it goes (brows, lashes and beard are not part of it), and the skull
@@ -1006,12 +1007,12 @@ function create(X) {
   function meColours(obj, src, id, look) {
     const P = mePaint(src);
     if (!P) return;
-    const want = [0, look.skin, look.shirt, look.hair], key = id + want.join('|');
+    const want = [0, look.skin, look.shirt, look.hair].concat(look.legs == null ? [] : [look.legs]), key = id + want.join('|') + (look.even ? 'e' : '');
     let tex = meTex.get(key), map0 = null;
     obj.traverse(o => { if (o.isSkinnedMesh && !map0) map0 = o.material.map; });
     if (!tex) {
       const out = new Uint8Array(P.px), lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], T = want.map(c => c == null ? null : [c >> 16 & 255, c >> 8 & 255, c & 255]), E = modelEntry(id), rgb = c => [c >> 16 & 255, c >> 8 & 255, c & 255], L = P.mean.map(m => m ? Math.max(6, lum(m)) : 1);
-      if (E.tc != null) L[2] = Math.max(12, L[2] * 0.6 + lum(rgb(E.tc)) * 0.4);   // the baked picture is a little darker than the cloth's own colour: keep some of that
+      if (E.tc != null && !look.even) L[2] = Math.max(12, L[2] * 0.6 + lum(rgb(E.tc)) * 0.4);   // the baked picture is a little darker than the cloth's own colour: keep some of that
       const skinK = [0, 1, 2].map(c => T[1] ? Math.min(2, Math.max(0.35, SKIN_BAKE * (0.5 * lum(T[1]) / L[1] + 0.5 * T[1][c] / Math.max(12, P.mean[1][c])))) : 1), px = P.px;
       for (const i of P.idx) {
         const j = i * 4, v = P.part[i], t = T[v];
@@ -1046,6 +1047,8 @@ function create(X) {
   const meBeards = new Map();
   // the hair the Actor Troop characters come with: the roots of a hairdo match it
   const CAST_HAIR = { ava: 0x1a1412, diego: 0x1c1512, grace: 0xc8c4be, kenji: 0x15110f, lena: 0xd2ab6c, marcus: 0x120f0e, nora: 0x241812, otis: 0xa8a49e, raj: 0x15110f, zoe: 0x241812, vitalijs: 0x34221a };
+  // the clothes of a character with a name are meshes of their own: a plain colour for a costume
+  function tintCast(obj, c) { obj.traverse(o => { if (o.isSkinnedMesh && /suit|shirt|dress|skirt|pants|jeans|trouser|coat|jacket|sweater|top\d/i.test(o.material.name)) { const m = o.material.clone(); m.map = null; m.color.set(c); m.needsUpdate = true; o.material = m; } }); }
   function wearModel(g, id, mk, look) {
     const u = g.userData, built = [];
     const keep = new Set([u.shield, u.prop, u.balloon].filter(Boolean));
@@ -1062,6 +1065,7 @@ function create(X) {
       const holder = obj.getObjectByName('Body') || obj;
       if (mk) obj.scale.setScalar(mk);   // townspeople: g is scaled by look.h, the model has its own height (W.crowdFor)
       if (look && look.me && modelEntry(id).crowd) meColours(obj, src, id, look);   // you: the colours you chose
+      else if (look && look.outfit && (W.outfits()[look.outfit] || {}).paint) { const p = W.outfits()[look.outfit].paint; if (modelEntry(id).crowd) meColours(obj, src, id, { shirt: p.top, legs: p.legs, even: 1 }); else tintCast(obj, p.top); }   // a suit is one colour all over
       else if (look && look.paint != null) meColours(obj, src, id, { shirt: look.paint });   // two people with one body: another shirt
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
@@ -1078,11 +1082,95 @@ function create(X) {
         if (bare && bare.geo) obj.traverse(o => { if (o.isSkinnedMesh) o.geometry = bare.geo; });
         if (does) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair), false, look && look.paint != null ? look.paint : me.tc);   // you as one of the characters: their own hair, like the portrait you picked
         if (look && (look.me || look.named && me.crowd) && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && !(look.named && me.fb) && HAIR && meBeard(src.fit, look.named ? me.hc : me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
-        const t = u.silly && u.silly !== 'balloon' ? sillyTopper(u.silly, src.top) : null;
+        if (look && look.outfit) dressUp(look, src, obj, bones, u, fit);
+        const t = u.silly && u.silly !== 'balloon' && !look.outfit ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
       modelPeople.add(g);
     });
+  }
+  // ---- outfits (2026-12-29): costumes and accessories over any body, all of them in cft-street-outfits.js
+  const DG = { SPHERE: new THREE.SphereGeometry(0.5, 14, 10).toNonIndexed(), CYL: new THREE.CylinderGeometry(0.5, 0.5, 1, 18).toNonIndexed(), CONE: new THREE.ConeGeometry(0.5, 1, 14).toNonIndexed(), RING: new THREE.TorusGeometry(0.42, 0.08, 8, 22).toNonIndexed() };
+  const vtx = (m, x, y, z, nx, ny, nz) => { m.p.push(x, y, z); m.n.push(nx, ny, nz); m.c.push(_dc.r, _dc.g, _dc.b); m.mk.push(0); }, _dc = new THREE.Color();
+  // a turned shape: [[radius, y], ...] from the inside out and round; sz = how much deeper than wide
+  function lathe(m, col, pts, x, y, z, sx, sz) {
+    sx = sx || 1; sz = sz || 1; const N = 24; _dc.set(col);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [r0, y0] = pts[i], [r1, y1] = pts[i + 1], l = Math.hypot(r1 - r0, y1 - y0) || 1, ny = (r0 - r1) / l, nr = (y1 - y0) / l;
+      for (let k = 0; k < N; k++) {
+        const a = k * Math.PI * 2 / N, b = (k + 1) * Math.PI * 2 / N, A = [Math.sin(a), Math.cos(a)], B = [Math.sin(b), Math.cos(b)];
+        const q = (r, yy, d, f) => vtx(m, x + d[0] * r * sx, y + yy, z + d[1] * r * sz, d[0] * nr * f, ny * f, d[1] * nr * f);
+        q(r0, y0, A, 1); q(r0, y0, B, 1); q(r1, y1, B, 1); q(r0, y0, A, 1); q(r1, y1, B, 1); q(r1, y1, A, 1);
+        q(r0, y0, A, -1); q(r1, y1, B, -1); q(r0, y0, B, -1); q(r0, y0, A, -1); q(r1, y1, A, -1); q(r1, y1, B, -1);
+      }
+    }
+  }
+  // cloth over a body from height y0 to y1 and from angle a0 to a1 (0 = front), off = how loose, flare = looser still towards the bottom
+  function cloth(m, col, b, y0, y1, a0, a1, off, flare) {
+    const NA = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 0.2)), NY = Math.max(1, Math.ceil((y1 - y0) / 0.05)), at = (i, j) => { const a = a0 + (a1 - a0) * i / NA, y = y0 + (y1 - y0) * j / NY, r = Math.max(b.r(a, y), b.r(a - 0.24, y) * 0.985, b.r(a + 0.24, y) * 0.985, b.r(a, y - 0.045), b.r(a, y + 0.045)) + (off || 0.012) + (y < 0 ? Math.min(0.03, -y * 0.16) : 0) + 0.008 + (flare || 0) * (1 - j / NY); return [Math.sin(a) * r, y, -Math.cos(a) * r, Math.sin(a), 0.1, -Math.cos(a)]; }; _dc.set(col);
+    for (let i = 0; i < NA; i++) for (let j = 0; j < NY; j++) {
+      const p = at(i, j), q = at(i + 1, j), r = at(i + 1, j + 1), s = at(i, j + 1);
+      for (const v of [p, s, r, p, r, q]) vtx(m, ...v); for (const v of [p, r, s, p, q, r]) vtx(m, v[0] * 0.99, v[1], v[2] * 0.99, -v[3] * 0.4, 0.85, -v[5] * 0.4);
+    }
+  }
+  function strap(m, col, b, pts, width, off) {   // a band along [[angle, y], ...]
+    const at = ([a, y]) => { const r = b.r(a, Math.min(y, b.shoulder - 0.005)) + (off || 0.014); return new THREE.Vector3(Math.sin(a) * r, y, -Math.cos(a) * r); }, P = [];
+    for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < 5; k++) P.push(at([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / 5, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / 5])); P.push(at(pts[pts.length - 1]));
+    _dc.set(col); const t = new THREE.Vector3(), n = new THREE.Vector3(), w = new THREE.Vector3(), E = P.map((p, i) => { t.subVectors(P[Math.min(P.length - 1, i + 1)], P[Math.max(0, i - 1)]).normalize(); n.set(p.x, 0.02, p.z).normalize(); w.crossVectors(t, n).normalize().multiplyScalar(width / 2); return { a: p.clone().add(w), b: p.clone().sub(w), n: n.clone() }; });
+    for (let i = 0; i + 1 < E.length; i++) { const p = E[i], q = E[i + 1]; for (const [v, o] of [[p.a, p], [p.b, p], [q.b, q], [p.a, p], [q.b, q], [q.a, q]]) vtx(m, v.x, v.y, v.z, o.n.x, o.n.y, o.n.z); for (const [v, o] of [[p.a, p], [q.b, q], [p.b, p], [p.a, p], [q.a, q], [q.b, q]]) vtx(m, v.x, v.y, v.z, o.n.x, o.n.y, o.n.z); }
+  }
+  // A model's trunk, measured once (rest pose, metres, y = 0 at the hip joint): how far it reaches at every height and angle
+  function bodyFit(obj, bones, k) {
+    const inv = new THREE.Matrix4(), v = new THREE.Vector3(), j4 = new THREE.Vector4(), w4 = new THREE.Vector4(), NA = 28, Y0 = -0.45, DY = 0.03, NY = 40, R = new Float32Array(NA * NY), hip = bones.Hips, hy = n => bones[n] ? v.setFromMatrixPosition(bones[n].matrixWorld).applyMatrix4(inv).y / k : 0;
+    obj.updateMatrixWorld(true); inv.copy(hip.matrixWorld).invert();
+    obj.traverse(o => {
+      if (!o.isSkinnedMesh || !o.visible) return; o.skeleton.update();
+      const ok = o.skeleton.bones.map(b => /^(Hips|Spine|Chest|Neck|LeftUpperLeg|RightUpperLeg)$/.test(b.name)), J = o.geometry.attributes.skinIndex, S = o.geometry.attributes.skinWeight, P = o.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        j4.fromBufferAttribute(J, i); w4.fromBufferAttribute(S, i); let w = 0; for (let c = 0; c < 4; c++) if (ok[j4.getComponent(c)]) w += w4.getComponent(c); if (w < 0.55) continue;
+        o.boneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld).applyMatrix4(inv).divideScalar(k);
+        const j = Math.round((v.y - Y0) / DY), a = Math.atan2(v.x, -v.z), n = ((Math.round(a / (Math.PI * 2) * NA) % NA) + NA) % NA; if (j >= 0 && j < NY) R[j * NA + n] = Math.max(R[j * NA + n], Math.hypot(v.x, v.z));
+      }
+    });
+    for (let j = 0; j < NY; j++) for (let n = 0; n < NA; n++) { const m = (NA - n) % NA, q = Math.max(R[j * NA + n], R[j * NA + m]); R[j * NA + n] = R[j * NA + m] = q; }   // both halves alike
+    const g = (n, j) => { n = ((n % NA) + NA) % NA; j = Math.max(0, Math.min(NY - 1, j)); for (let d = 0; d < 9; d++) for (const [x, y] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const q = R[Math.max(0, Math.min(NY - 1, j + y)) * NA + (((n + x) % NA) + NA) % NA]; if (q) return q; } return 0.12; };
+    const r = (a, y) => { const u = a / (Math.PI * 2) * NA, h = (y - Y0) / DY, i = Math.floor(u), j = Math.floor(h), f = u - i, e = h - j; return (g(i, j) * (1 - f) + g(i + 1, j) * f) * (1 - e) + (g(i, j + 1) * (1 - f) + g(i + 1, j + 1) * f) * e; };
+    const b = { shoulder: hy('LeftUpperArm') + 0.045, neck: hy('Neck') + 0.02, chest: hy('Chest'), r, front: y => -r(0, y), back: y => r(Math.PI, y), side: y => r(Math.PI / 2, y) }; b.waist = Math.max(0.08, b.chest * 0.62); return b;
+  }
+  let OUT = null;
+  W.outfits = () => OUT || (OUT = window.CFTStreetOutfits ? window.CFTStreetOutfits({ G: DG, lathe, cloth, strap, shade }) : {});
+  // somebody in the street gets one now and then (cft-world.js spawnPed), or the one a scene asks for
+  W.outfitFor = function (look, type, want) {
+    const L = W.outfits(), M = look.model && W.crowdModels()[look.model]; look.outfit = null; if (!M || (want && !L[want])) return null;
+    let id = want || null;
+    if (!id) { const kid = !!M.kid, old = M.age >= 60, T = (opts.tune && opts.tune.crowd) || {}; if (Math.random() > (kid ? T.costumes : T.outfits)) return null; const l = Object.keys(L).filter(k => { const o = L[k]; return o.w > 0 && (kid ? o.who === 'kid' : !o.who || (o.who === 'elder' && old)) && (o.g == null || o.g === M.g); }); let n = 0; for (const k of l) n += L[k].w; n *= Math.random(); for (const k of l) if ((n -= L[k].w) <= 0) { id = k; break; } }
+    if (!id) return null; look.outfit = id; look.bag = null; if (L[id].head) look.silly = null; if (L[id].hat) look.hatted = true; return id;
+  };
+  function dressUp(look, src, obj, bones, u, fit) {
+    const o = W.outfits()[look.outfit], k = u.model.k, v = (look.hs || 0) % 3; if (!o) return;
+    const b = src.body || (src.body = bodyFit(obj, bones, k)), top = fit.y + 0.1145 * (fit.sy || 1.1) + 0.006, h = { top: fit.top != null ? fit.top : top, eye: fit.y, nose: fit.nose == null ? -0.11 : fit.nose, rx: 0.0905 * (fit.sx || 1.1) + 0.006, rz: 0.111 * (fit.sz || 1.05) + 0.004, z: fit.z || 0 };
+    const on = (part, bone, a, dy) => { if (!o[part] || !bone) return; const m = new Merge(); o[part](m, a, v); const q = m.mesh(); q.scale.setScalar(k); q.position.y = -dy * k; q.frustumCulled = false; bone.add(q); (u.model.outfit || (u.model.outfit = [])).push(q); };
+    on('head', bones.Head, h, 0); on('body', bones.Chest || bones.Spine, b, b.chest); on('hips', bones.Hips, b, 0);
+    if (o.sleeves != null) sleeves(o, src, obj, bones, u);
+    if (o.spin) for (const q of u.model.outfit || []) q.castShadow = true;
+  }
+  // long sleeves (outfit.sleeves = their colour): a tube round each half of the arm, as wide as that body's arm there
+  function sleeves(o, src, obj, bones, u) {
+    const v = new THREE.Vector3(), inv = new THREE.Matrix4(), j4 = new THREE.Vector4(), w4 = new THREE.Vector4(), R = src.arms || (src.arms = {}), up = new THREE.Vector3(0, 1, 0);
+    for (const s of ['Left', 'Right']) for (const [a, b] of [['UpperArm', 'LowerArm'], ['LowerArm', 'Hand']]) {
+      const bone = bones[s + a], end = bones[s + b]; if (!bone || !end) continue;
+      const L = end.position.length(), ax = end.position.clone().divideScalar(L || 1);
+      if (!R[s + a]) {   // the width at the near and the far end, measured once
+        const far = [[], []]; obj.updateMatrixWorld(true); inv.copy(bone.matrixWorld).invert();
+        obj.traverse(q => { if (!q.isSkinnedMesh) return; const at = q.skeleton.bones.indexOf(bone), g = q.geometry.attributes, J = g.skinIndex, W4 = g.skinWeight, P = g.position; if (at < 0) return; q.skeleton.update();
+          for (let i = 0; i < P.count; i += 2) { j4.fromBufferAttribute(J, i); w4.fromBufferAttribute(W4, i); let w = 0; for (let c = 0; c < 4; c++) if (j4.getComponent(c) === at) w += w4.getComponent(c); if (w < 0.6) continue; q.boneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(q.matrixWorld).applyMatrix4(inv); const d = v.dot(ax), r = Math.sqrt(Math.max(0, v.lengthSq() - d * d)); if (d > -0.05 * L && d < 1.05 * L) far[d < L / 2 ? 0 : 1].push(r); } });
+        R[s + a] = far.map(l => { l.sort((x, y) => x - y); return l.length ? l[Math.floor(l.length * 0.9)] : L * 0.17; });
+      }
+      const [r0, r1] = R[s + a], fore = a === 'LowerArm', m = new Merge(), k = 1.12;
+      lathe(m, o.sleeves, [[0.001, -r0 * 0.7], [r0 * 0.8, -r0 * 0.45], [r0 * k, 0], [(r0 * 0.4 + r1 * 0.6) * k, L * 0.55], [r1 * k, L * (fore ? 0.93 : 1)], [fore ? r1 * 0.9 : r1 * 0.8, L * (fore ? 0.93 : 1) + (fore ? 0 : r1 * 0.45)]], 0, 0, 0);
+      if (fore && o.cuffs != null) lathe(m, o.cuffs, [[r1 * 1.05, L * 0.92], [r1 * 1.05, L * 0.975], [r1 * 0.8, L * 0.975]], 0, 0, 0);
+      const q = m.mesh(); q.quaternion.setFromUnitVectors(up, ax); q.frustumCulled = false; bone.add(q); (u.model.outfit || (u.model.outfit = [])).push(q);
+    }
   }
   // A model's skates: its foot is measured once (the vertices that follow the foot bone, in that bone's own space), the skate
   // is stretched round it and hung on the bone, and the figure stands as much higher as the wheels need.

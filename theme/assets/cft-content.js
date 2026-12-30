@@ -353,6 +353,18 @@ D.CROWD_MODELS = {
   m12: { file: "crowd-m12-fc589ee9.glb", g: 1, age: 69, kid: false, tone: 0.72, h: 1.68, hc: 0xa6a29c, tc: 0x28365a, lh: false, fb: false, gl: false, crowd: 1 },
   m13: { file: "crowd-m13-f34a0c5a.glb", g: 1, age: 35, kid: false, tone: 0.74, h: 1.76, hc: 0x16110e, tc: 0xf2c230, lh: false, fb: true, gl: false, crowd: 1 },
   w13: { file: "crowd-w13-2726b7f3.glb", g: 0, age: 33, kid: false, tone: 0.74, h: 1.64, hc: 0x24180f, tc: 0x3f9c6d, lh: true, fb: false, gl: false, crowd: 1 },
+  w14: { file: "crowd-w14-daf0192b.glb", g: 0, age: 31, kid: false, tone: 0.44, h: 1.7, hc: 0x2a1710, tc: 0x808080, lh: true, fb: false, gl: false, crowd: 1 },
+  w15: { file: "crowd-w15-317d79ec.glb", g: 0, age: 29, kid: false, tone: 0.82, h: 1.67, hc: 0xa8482a, tc: 0x808080, lh: false, fb: false, gl: false, crowd: 1 },
+  w16: { file: "crowd-w16-d1a84cfe.glb", g: 0, age: 76, kid: false, tone: 0.82, h: 1.57, hc: 0xded9d2, tc: 0x808080, lh: false, fb: false, gl: false, crowd: 1 },
+  w17: { file: "crowd-w17-b5182951.glb", g: 0, age: 44, kid: false, tone: 0.72, h: 1.63, hc: 0x1a1412, tc: 0xb03a48, lh: false, fb: false, gl: false, crowd: 1 },
+  w18: { file: "crowd-w18-e00517cc.glb", g: 0, age: 25, kid: false, tone: 0.74, h: 1.66, hc: 0x3a2016, tc: 0x808080, lh: true, fb: false, gl: false, crowd: 1 },
+  w19: { file: "crowd-w19-6b5b0676.glb", g: 0, age: 52, kid: false, tone: 0.62, h: 1.68, hc: 0x5a4a44, tc: 0x808080, lh: true, fb: false, gl: true, crowd: 1 },
+  m14: { file: "crowd-m14-a91ad8d7.glb", g: 1, age: 32, kid: false, tone: 0.82, h: 1.82, hc: 0x8a4a22, tc: 0x808080, lh: false, fb: true, gl: false, crowd: 1 },
+  m15: { file: "crowd-m15-e8e5b831.glb", g: 1, age: 38, kid: false, tone: 0.44, h: 1.85, hc: 0x100d0c, tc: 0x2f5d8a, lh: false, fb: false, gl: false, crowd: 1 },
+  m16: { file: "crowd-m16-2ec5b229.glb", g: 1, age: 27, kid: false, tone: 0.72, h: 1.75, hc: 0x17110e, tc: 0x808080, lh: false, fb: false, gl: false, crowd: 1 },
+  m17: { file: "crowd-m17-6d4f66b2.glb", g: 1, age: 54, kid: false, tone: 0.74, h: 1.74, hc: 0x77706a, tc: 0x808080, lh: false, fb: true, gl: true, crowd: 1 },
+  m18: { file: "crowd-m18-af183a1b.glb", g: 1, age: 74, kid: false, tone: 0.44, h: 1.73, hc: 0xc9c5bf, tc: 0x808080, lh: false, fb: true, gl: false, crowd: 1 },
+  m19: { file: "crowd-m19-89f72909.glb", g: 1, age: 24, kid: false, tone: 0.62, h: 1.8, hc: 0x241510, tc: 0x808080, lh: true, fb: false, gl: false, crowd: 1 },
   k1: { file: "crowd-k1-5424a747.glb", g: 1, age: 10, kid: true, tone: 0.82, h: 1.38, hc: 0x7a5634, tc: 0x2f74c0, lh: false, fb: false, gl: false, crowd: 1 },
   k2: { file: "crowd-k2-06e36b1d.glb", g: 0, age: 10, kid: true, tone: 0.44, h: 1.36, hc: 0x1a1210, tc: 0xef6aa5, lh: true, fb: false, gl: false, crowd: 1 },
   k3: { file: "crowd-k3-3453708f.glb", g: 1, age: 10, kid: true, tone: 0.72, h: 1.35, hc: 0x120e0d, tc: 0x3f9c4a, lh: false, fb: false, gl: false, crowd: 1 },
@@ -887,7 +899,7 @@ S('s-cop-purse', 'Purse Snatcher', 'bouchard', 'community', { m: ['c1-sleep'] },
 S('s-cop-lostkid', 'Lost Kid', 'bouchard', 'community', { m: ['s-cop-purse'] }, ['Bouchard: This little one lost their parents at the park. They\'re waiting at {place}. Walk the kid there?'],
   [{ do: 'escort', who: 'lostkid', to: 'park', speed: 4, text: 'Walk the lost kid to their parents at {place}' }], ['Bouchard: Happy tears all round. Good work.'], { money: 50, xp: 160, happy: 8, rel: { bouchard: 10 } });
 S('s-cop-bike', 'Bike Thief', 'bouchard', 'community', { m: ['s-cop-purse', 'c3-bike'] }, ['Bouchard: Someone\'s riding off with a stolen bike. Faster than the last one. Use wheels!'],
-  [{ do: 'chase', who: 'thief', at: 'here', time: 75, speed: 12.5, text: 'Catch the bike thief 🚲' }], ['Bouchard: The bike is back with its owner. You\'re a local hero.'], { money: 120, xp: 250, stats: { cred: 1 }, rel: { bouchard: 15 } });
+  [{ do: 'chase', who: 'thief', at: 'here', time: 75, speed: 12.5, ride: 'bike', text: 'Catch the bike thief 🚲' }], ['Bouchard: The bike is back with its owner. You\'re a local hero.'], { money: 120, xp: 250, stats: { cred: 1 }, rel: { bouchard: 15 } });
 S('s-cop-stakeout', 'Stakeout', 'bouchard', 'community', { m: ['s-cop-bike'] }, ['Bouchard: Graffiti vandals hit {place} at night. Stake it out between 22:00 and 2:00 and photograph them.'],
   [{ do: 'photo', of: 'spot', when: [22, 2], text: 'Stake out the spot and take a photo (22:00–2:00) 🌙' }], ['Bouchard: Caught on camera. Turns out it was raccoons. Very artistic raccoons.'], { money: 150, xp: 300, rel: { bouchard: 15 }, friend: 'bouchard' });
 S('s-cop-keys', 'The Mayor\'s Keys', 'bouchard', 'community', { m: ['s-cop-stakeout'] }, ['Bouchard: Don\'t laugh. The mayor lost the keys to City Hall. Somewhere around here. Please find them before anyone finds out.'],
@@ -1016,44 +1028,7 @@ D.JOBS = [
   { t: 'Hill climb', e: '⛰️', steps: [{ do: 'race', n: 4, time: 75, ride: 'foot', hill: true, text: 'Run uphill: 4 checkpoints, each one higher' }], pay: [40, 80] },
 ];
 
-// People on the street say these. {place} = a real place nearby.
-// 2026-12-28 (the user: "the pedestrian voices need to be normal and encouraging"): ordinary, kind words. The odd ones are the creatures
-D.CHATTER = [
-  'Lovely day, isn\'t it?',
-  'Have you tried {place}? So good.',
-  'My dog likes you! He has very good taste.',
-  'Nonna Rosa\'s cannoli changed my life. Treat yourself.',
-  'Did you see the new mural? Gorgeous.',
-  'Nice shoes!',
-  'They say a gem is hidden somewhere around here. I bet you\'ll find it.',
-  'Have a great day!',
-  'Ever been to {place}? Ask for the special.',
-  'Bonjour! Hi!',
-  'Love your vibe.',
-  'You\'re doing great. Just so you know.',
-  'Keep going! You\'ve got this.',
-  'Whatever you\'re working on, I hope it goes well.',
-  'I like your energy today.',
-  'You always look like you\'re off to do something good.',
-  'Small steps still count, you know.',
-  'If nobody told you today: well done.',
-  'You\'ve got a kind face. Never lose that.',
-  'The city feels brighter when you walk by.',
-  'Good luck out there!',
-  'I saw you help somebody yesterday. That was lovely.',
-  'Take your time. The street isn\'t going anywhere.',
-  'You look like you could take on the whole city today.',
-  'The coffee machine at Tom Hearton\'s works again. Was that you?',
-  'Have a nap at home now and then. You come back sharper.',
-  'You look tired. Get some sleep, friend. You\'ve earned it.',
-  'It\'s never too late to start something new. I took up skating at sixty.',
-  'Somebody put a scarf on a lamp post. I love this city.',
-  'Hope today is good to you!',
-  'You belong here. I can tell.',
-  'One good deed a day. You\'re ahead already, I think.',
-  'Go on, be brave today.',
-  'My cousin found a purple charm under a bench. You could be next!',
-];
+// What people on the street say (D.CHATTER, D.CHAOS.CHATTER, D.CHAOS.KIDS): cft-street-lines.js
 
 D.TIPS = [
   'The gold arrow over your head points to your goal. The minimap shows everything around you.',
@@ -1894,33 +1869,6 @@ D.CHAOS = {
   // aura: a number that only goes up for cool things (and down for very uncool ones). Purely for the meme.
   AURA: { kill: 10, bigKill: 100, parry: 50, reflect: 150, photo: 100, legendary: 1000, mission: 500, level: 250, hoop: 30, rankS: 670, rankSSS: 6700, stink: 67,
     poop: -100, blackout: -1000, tomato: -50, lag: -25, peel: 20 },
-  CHATTER: [
-    'This is my favourite street in the whole world.',
-    'I baked too much bread. Have some, any time!',
-    'That jump was amazing!',
-    'My kids want to be like you when they grow up.',
-    'There are blimps in the sky today. I waved. One waved back!',
-    'You make being yourself look easy.',
-    'I saw a seagull with somebody\'s sandwich. Good for the seagull.',
-    'Every day here is an adventure, isn\'t it?',
-    'I\'m learning the ukulele. It\'s going... it\'s going!',
-    'You\'re braver than you think.',
-    'Wow, look at you go!',
-    'That outfit is a delight.',
-    'Somebody put a rubber duck on my car. Made my week.',
-    'I\'m proud of this neighbourhood. And of you, a little.',
-    'If you need a hand, just ask. Really.',
-    'Today I\'m going to try something new. You should too!',
-    'You\'ve got this, champ.',
-    'I planted sunflowers. Come and see them in the summer!',
-    'I talked to a stranger today, and now I have a friend.',
-    'Laugh once for me today, will you?',
-    'The gnomes are smiling again. I think they like you.',
-    'Dance a little. Nobody minds.',
-    'You inspire me. I took the stairs today!',
-    'Good things are coming. I can feel it.',
-  ],
-  KIDS: ['SIX SEVEN!', '6 7!!', 'SIX... SEVEEEN!', 'six seven six seven', '67!!!', 'Six seven? SIX SEVEN!'],
   FART: ['EW!', 'Who did that?!', 'Bro...', 'My eyes are watering!', 'Was that a duck?', 'Respectfully: no.', 'I can taste it.', '10/10, no notes.', 'The audacity!', 'Sir, this is a sidewalk.', 'Biohazard!'],
   FART_WORDS: ['*PFFFRT*', 'BRAAAP!', '*toot*', 'THHHPPPT!', 'PRRRRP!', '*squeak*'],
   BLIMPS: ['BUY MORE BANANAS', 'YOU ARE THE MAIN CHARACTER', 'TOUCH GRASS', '6 7', 'STAY HYDRATED', 'THIS BLIMP HAS NO PURPOSE', 'HONK IF YOU LOVE GEESE', 'NO CAP', 'SEND SNACKS', 'AURA +1000', 'BEWARE OF GULLS', 'MOM, I\'M ON A BLIMP'],
@@ -2443,7 +2391,7 @@ D.TUNE = {
   // what passers-by do (cft-crowd.js): errand = chance a second to stop for something (bench, shop window, selfie...), meet = chance that
   // two who pass each other stop to talk, friends = share of walkers with company, scenes = street scenes around you, sceneEvery = seconds between tries
   whimsy: { first: [300, 420], every: [780, 1020], small: 0.4, whale: 0.1 },   // seconds of play between two big silly things, of ANY kind (street event, small surprise, whale): 2026-12-29, the user: "every 15 minutes or so, otherwise it is too much". small / whale = their share
-  crowd: { errand: 0.035, meet: 0.5, friends: 0.14, scenes: 5, sceneEvery: 2.2 },
+  crowd: { errand: 0.035, meet: 0.5, friends: 0.14, scenes: 6, sceneEvery: 2.2, outfits: 0.22, costumes: 0.4 },   // outfits / costumes: how many grown-ups / children wear one
   wild: {                         // cft-wild.js (2026-11-18): Breath of the Wild-style movement and chemistry
     stamMax: 100, regen: 35, regenDelay: 0.5,          // the stamina donut: max, refill per second on the ground, wait after use
     climb: 9, hang: 1.5, climbJump: 12, glide: 4,      // stamina per second climbing / hanging on a wall / gliding; per climb-jump

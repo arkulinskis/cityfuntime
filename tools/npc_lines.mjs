@@ -1,11 +1,12 @@
 // Every line people, drivers, animals and figments say in a speech bubble (W.say), for tools/voice_npcs.py - not shipped.
 //   node tools/npc_lines.mjs   -> JSON on stdout: {lines: [{key, raw, say, cast}]}   cast: 'folk' or 'soft' (rendered twice, a woman and
 //   a man) or 'beast' (not rendered since 2026-12-28: creatures make noises, tools/creature_noises.py). Key = CFTVoices.key (cft-voices.js), the same code the game uses.
-// Sources: lists of cft-content.js (below) and every piece of text inside a W.say( / sayAt( / chatter( call.
+// Sources: the street-life files (street_lines.mjs), lists of cft-content.js (below) and every piece of text inside a W.say( / sayAt( / chatter( call.
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import vm from 'node:vm';
+import { street } from './street_lines.mjs';
 
 const assets = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'theme', 'assets');
 const read = f => readFileSync(path.join(assets, f), 'utf8');
@@ -44,20 +45,22 @@ for (const k in D.MOVES.list || {}) if (D.MOVES.list[k] && D.MOVES.list[k].say) 
 // 'soft': kind or worried words about you. The voices are still odd, but nobody clowns with these lines
 for (const s of D.LIFE.STAGES) { all(s.calm, 'soft'); all(s.tense, 'soft'); }
 all(D.LIFE.HEALED, 'soft'); for (const k in D.PRAISE) all(D.PRAISE[k].say, 'soft');
-for (const k of ['CHATTER', 'STATIC_LINES', 'JOKE_REPLIES', 'BONKED', 'PILLOW_FIGHT', 'FOLK_THANKS', 'FOLK_SNUB', 'FOLK_KING', 'FOLK_RUDE', 'KEEPER_LINES', 'KEEPER_GIVEUP', 'RIVAL_LINES']) all(D[k], 'folk');
+// the street-life files: every line in them (docs/dev/street-life.md). The things in cft-street-moments.js that aren't people make a noise
+for (const { t, thing } of street(assets).lines) if (!thing) add(t, 'folk');
+for (const k of ['STATIC_LINES', 'JOKE_REPLIES', 'BONKED', 'PILLOW_FIGHT', 'FOLK_THANKS', 'FOLK_SNUB', 'FOLK_KING', 'FOLK_RUDE', 'KEEPER_LINES', 'KEEPER_GIVEUP', 'RIVAL_LINES']) all(D[k], 'folk');
 for (const k of ['yes', 'no', 'taken', 'sweet', 'miss', 'date', 'drama']) all(D.FLIRT[k], 'folk');
 for (const k of ['flirts', 'cheers', 'welcome', 'gift', 'selfie', 'mainLines', 'outpost', 'borrow']) all(D.HYPE[k], 'folk');
-all(D.WACKY.LINES, 'folk'); all(D.CHAOS.CHATTER, 'folk'); all(D.CHAOS.KIDS, 'folk'); all(D.CHAOS.FART, 'folk');
+all(D.WACKY.LINES, 'folk'); all(D.CHAOS.FART, 'folk');
 for (const k in D.STORY.SIDES) for (const q of ['say', 'npc', 'hit']) all(D.STORY.SIDES[k][q], 'folk');
 for (const k of ['wrapped', 'popped', 'slow', 'torch', 'phone', 'lookup', 'bump', 'held']) all(D.STORY.ACTLINES[k], 'folk'); for (const q of D.STORY.ACTLINES.hold) add(q[0], 'folk');   // cft-rogues.js
-for (const k of ['piano', 'cheese', 'manhole', 'phone', 'ducks', 'trolley', 'hat', 'statue']) all(D.SURPRISE.LINES[k], 'folk'); all(D.SUPER.LIST.find(x => x.id === 'crew').say, 'folk');   // cft-surprise.js, cft-super.js
+all(D.SUPER.LIST.find(x => x.id === 'crew').say, 'folk');   // cft-surprise.js, cft-super.js
 all(D.STORY.TAUNT, 'folk'); all(D.BUILD.DRIVERS, 'folk');
 for (const k in D.WRECK) if (/^(CHAIN|LOVED|MEH|HATED|INSIDE|CAUGHT)$/.test(k)) all(D.WRECK[k], 'folk');
 
 // the text inside the calls themselves
 const BEASTS = /['"](MEOW|WOOF|Woof|Quack|QUACK|\*pur|\*happy wig|Hug|\*plays dead|HONK!|Ptoo|SKRAAA|One bar|Catch!|Boys\.|Bada|Pleasure)/;
 function strings(s) { const r = []; const re = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g; let m; while ((m = re.exec(s))) r.push((m[1] != null ? m[1] : m[2]).replace(/\\(['"\\])/g, '$1')); return r; }
-for (const f of readdirSync(assets).filter(f => /^cft-.*\.js$/.test(f) && !/content|story-data|voices|vo\.js|debug/.test(f))) {
+for (const f of readdirSync(assets).filter(f => /^cft-.*\.js$/.test(f) && !/content|story-data|voices|vo\.js|debug|street-/.test(f))) {
   const src = read(f);
   for (const m of src.matchAll(/(?:\bW\.say|\bsayAt|\bsnailSay|\bchatter)\(/g)) {
     let i = m.index + m[0].length, d = 1, q = null; const a = i;

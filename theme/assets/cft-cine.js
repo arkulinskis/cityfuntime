@@ -177,6 +177,9 @@ C.attach = function (G) {
         bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(kind === 'whoosh' ? 2600 : 4200, t + len);
         out.gain.value = kind === 'whoosh' ? 0.22 : 0.12;
         src.connect(bp); bp.connect(out); src.start(t);
+      } else if (kind === 'pop') { // a firework opens, far away
+        const len = 0.9, buf = actx.createBuffer(1, actx.sampleRate * len, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+        const src = actx.createBufferSource(), lp = actx.createBiquadFilter(); src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 700; out.gain.value = 0.3; src.connect(lp); lp.connect(out); src.start(t);
       } else if (kind === 'boom') { // a low hit under a title card
         const o = actx.createOscillator();
         o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.9);
@@ -387,7 +390,7 @@ C.attach = function (G) {
   // ------------------------------------------------------------------ playing a scene
   // o: {first (the first line's shot), who, raw: [content lines], ctx (G.text tokens), vplace (the voice's {place}), kind, m, actor (the giver's figure)}
   Cn.play = async function (o) {
-    const lines = (o.raw || []).filter(Boolean);
+    let lines = (o.raw || []).filter(Boolean);
     if (!lines.length && !o.chapter) return true;
     // you are in a shop, on the phone, at the map: the scene waits until you close it (2026-12-26: buying the smartphone started Max's call
     // behind the shop window). Only sheets you can always close yourself; a question or a fade that leads here is no sheet.
@@ -401,7 +404,10 @@ C.attach = function (G) {
     const sc = scene = { o, lines, i: -1, skipAll: false, next: null, t: 0, side: 1, figs: new Set(), done: false };
     sc.ended = new Promise(r => { sc.endRes = r; });
     Cn.playing = true;
+    let show = null;   // a big scene (cft-show-scenes.js) with its own set, people and words
     const held = await stand(o);   // a roll or a jump ends first (at most TC.wait); a web pull, a climb or a drive goes on afterwards
+    if (!held && G.show) try { show = sc.show = G.show.open(o); } catch (e) { console.error('[cft] show', e); }
+    if (show) lines = sc.lines = show.lines;
     const ov = sc.ov = buildOverlay(), el = ov.el;
     const $ = s => el.querySelector(s);
     const root = $('[data-cine-root]'), card = $('[data-ccard]'), call = $('[data-ccall]'), sub = $('[data-csub]'), who = $('[data-cwho]'), tx = $('[data-ctext]');
@@ -410,14 +416,14 @@ C.attach = function (G) {
     sfx('whoosh');
     setTimeout(() => root.classList.add('in'), 20);
     // the people in the scene
-    const main = { id: o.who, fig: held ? null : o.actor || (G.actorOf ? G.actorOf(o.who) : null) };
+    const main = { id: o.who, fig: held || show ? null : o.actor || (G.actorOf ? G.actorOf(o.who) : null) };
     if (main.fig && !close(main.fig)) main.fig = null;   // too far off to talk to: a call
     // face to face: you step to a set spot right in front of them, half a person apart (W.TALK_GAP) (2026-11-24, the user: the main character stood
     // "weirdly placed", wherever E was pressed: beside them, too close or metres away)
     if (main.fig && W.stageBefore && !W.stageBefore(main.fig)) turnTo(main.fig);
     sc.side = 1;
     if (main.fig) sc.figs.add(main.fig);
-    const figOf = id => (id === o.who ? main.fig : held || !G.actorOf ? null : (f => (f && close(f) ? f : null))(G.actorOf(id, TC.near)));
+    const figOf = id => show ? show.fig(id) : (id === o.who ? main.fig : held || !G.actorOf ? null : (f => (f && close(f) ? f : null))(G.actorOf(id, TC.near)));
     // input: next line / skip all
     const next = () => { if (sc.next) sc.next(); };
     const skipAll = () => { sc.skipAll = true; next(); };
@@ -437,7 +443,8 @@ C.attach = function (G) {
       if (sc.done) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; sc.t += dt;
       shotT += dt;
-      if (shot) {
+      if (show) { if (sc.live) try { show.frame(dt, speaker && speaker.id, envFn()); } catch (e) { if (!sc.bad) console.error('[cft] show ' + show.id, e); sc.bad = 1; } }
+      else if (shot) {
         const k = REDUCED ? 0 : Math.min(1, shotT / shotDur), e = k * k * (3 - 2 * k);
         const pos = shot.a.clone().lerp(shot.b, e), look = shot.la.clone().lerp(shot.lb, e);
         const fov = shot.fa + (shot.fb - shot.fa) * e;
@@ -467,7 +474,7 @@ C.attach = function (G) {
         sc.shown = Math.max(sc.shown, n);
       }
     };
-    const addFig = f => { if (f && !f.userData.cine) { sc.figs.add(f); f.userData.cine = true; f.rotation.y = faceYaw(f.position, W.player.pos); f.updateMatrixWorld(true); } };
+    const addFig = f => { if (f && !show && !f.userData.cine) { sc.figs.add(f); f.userData.cine = true; f.rotation.y = faceYaw(f.position, W.player.pos); f.updateMatrixWorld(true); } };
     if (main.fig) addFig(main.fig);
     raf = requestAnimationFrame(loop);
     const faceNow = () => { const tgt = speaker && speaker.fig ? speaker.fig.position : main.fig ? main.fig.position : null; return tgt && pose !== 'phone' ? faceYaw(W.player.pos, tgt) : sc.yaw != null ? sc.yaw : W.player.face || 0; };   // you face whoever talks
@@ -477,6 +484,7 @@ C.attach = function (G) {
     const faceCard = (ci, isCall) => ({ face: G.face(ci.key, ci.e), n: isCall ? '📞 ' + ci.n : ci.n, call: isCall });
     // picks and sets a shot that was looked at first; without a good one: the card q
     const setShot = (kind, S, dur, q) => {
+      if (show) return true;
       let s = held ? null : plan(kind, S, sc.side);
       if (!s && !held && kind === 'hero' && W.cine && W.cine.still) {   // your nose to a wall: turn round for the call
         const f0 = W.cine.face == null ? W.player.face || 0 : W.cine.face;
@@ -486,8 +494,9 @@ C.attach = function (G) {
       if (s) { shot = s; sc.side = s.side; dark(null); } else dark(q || { face: '🎬' });
       return !!s;
     };
+    if (show) { dark({ face: esc(show.def.card[0]), n: show.def.card[1] }); try { await show.ready(); } catch (e) { console.error('[cft] show ' + show.id, e); } sc.live = true; await sleep(200); dark(null); }   // built behind a card
     // the first picture: names, marks and beams leave the street before the first shot is looked at
-    if (!held) { const c = W.camera.position.clone(), d = W.camera.getWorldDirection(V3(0, 0, 0)).add(c); W.cine = { pos: c, look: d, fov: W.camera.fov, face: faceNow(), pose: null, still: true }; }
+    if (!held && !show) { const c = W.camera.position.clone(), d = W.camera.getWorldDirection(V3(0, 0, 0)).add(c); W.cine = { pos: c, look: d, fov: W.camera.fov, face: faceNow(), pose: null, still: true }; }
     await new Promise(r => { const tm = setTimeout(r, 90); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(); })); });
     sc.bar = root.querySelector('.cft-cine-bar.bot').offsetHeight / Math.max(1, innerHeight);
     // wait for a line's time to pass (or a click); resolves 'next' | 'skip'
@@ -537,6 +546,7 @@ C.attach = function (G) {
       let firstLine = true, logged = 0;
       const logLine = raw => { logged++; const q = C.speaker(raw, o.who, D, o.kind), c = castInfo(q.id); U.log.add({ kind: 'talk', e: c.e, k: c.key, who: c.n, text: U.touchWords(G.text(q.text, o.ctx)) }); };   // the phone's Messages
       for (let i = 0; i < lines.length && !sc.skipAll; i++) {
+        if (show) { sub.hidden = true; speaker = null; envFn = () => 0; await show.before(i, wait, () => sc.skipAll); if (sc.skipAll) break; }
         const raw = lines[i], sp = C.speaker(raw, o.who, D, o.kind), ci = castInfo(sp.id);
         logLine(raw);
         const fig = sp.id ? figOf(sp.id) : null;
@@ -549,7 +559,8 @@ C.attach = function (G) {
         const dur = clip && voiceOn() ? clip.dur : Math.max(2.2, text.length * 0.058);
         // the shot
         const callOff = () => { sc.callOn = false; call.hidden = true; call.classList.remove('in'); };
-        if (fig) { pose = null; callOff(); setShot(firstLine && o.first ? o.first : o.kind === 'intro' && firstLine && !o.m ? 'two' : kinds[i % kinds.length], speaker, dur + 0.6, faceCard(ci)); }
+        if (show) show.line(i, dur + 0.5);
+        else if (fig) { pose = null; callOff(); setShot(firstLine && o.first ? o.first : o.kind === 'intro' && firstLine && !o.m ? 'two' : kinds[i % kinds.length], speaker, dur + 0.6, faceCard(ci)); }
         else if (sp.id && sp.id !== 'everyone' && sp.id !== 'narrator') { // nobody here to look at: a phone call, with the caller's face
           const again = sc.callOn; if (!again) sfx('ring');
           sc.callOn = true; pose = 'phone';
@@ -588,6 +599,7 @@ C.attach = function (G) {
         vq.stop();
         speaker = { id: sp.id, fig };
       }
+      if (show && !sc.skipAll) { sub.hidden = true; speaker = null; envFn = () => 0; await show.before(-1, wait, () => sc.skipAll); }
       while (logged < lines.length) logLine(lines[logged]);   // you skipped the rest: it can be read later
       envFn = () => 0;
       // ---- the outro's stamp
@@ -606,10 +618,11 @@ C.attach = function (G) {
       }
     } finally {
       vq.stop();
-      sc.done = true;
+      sc.done = true; for (const s of sc.osc || []) try { s.stop(); } catch (e) { /* over */ }
       cancelAnimationFrame(raf);
       clearInterval(watchdog);
       document.removeEventListener('keydown', key, true);
+      if (show) try { show.close(); } catch (e) { console.error('[cft] show', e); }
       for (const f of sc.figs) { f.userData.cine = false; f.userData.talk = 0; if (W.mouth) W.mouth(f, 0); if (W.mood && f.userData.mood) W.mood(f, f.userData.mood, 2.5); }
       if (W.mood) W.mood(null, o.kind === 'outro' ? 'joy' : 'smile', o.kind === 'outro' ? 6 : 2);
       root.classList.remove('in');
@@ -661,6 +674,15 @@ C.attach = function (G) {
     if (!s) { W.cine = null; return () => {}; }
     const mine = talk = W.cine = Object.assign(s, { face: W.player.face, pose: null, still: true });
     return () => { if (talk === mine) talk = null; if (W.cine === mine) W.cine = null; };
+  };
+  Cn.sfx = sfx;
+  // a tune out of nothing: [[note (semitones from A4, null = rest), beats], ...], o = {bpm, wave, vol, down}
+  Cn.tune = function (notes, q) {
+    q = q || {}; if (!G.save.settings.sound || testing()) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)(); let t = actx.currentTime + 0.05; const b = 60 / (q.bpm || 100), mine = scene;
+      for (const [n, l] of notes) { const len = l * b; for (const c of n == null ? [] : [].concat(n)) for (const [h, v] of [[1, 1], [2, 0.28], [3, 0.1]]) { const s = actx.createOscillator(), g = actx.createGain(); s.type = q.wave || 'triangle'; s.frequency.value = 440 * Math.pow(2, (c + (q.down || 0)) / 12) * h; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((q.vol || 0.07) * v, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len * 1.15 + 0.12); s.connect(g); g.connect(window.CFTVolume.out(actx, 'music')); s.start(t); s.stop(t + len * 1.15 + 0.2); if (mine) mine.osc = (mine.osc || []).concat(s); } t += len; }
+    } catch (e) { /* no audio */ }
   };
   Cn.skip = () => { if (scene) { scene.skipAll = true; if (scene.next) scene.next(); } };
   // the first mission of a chapter opens with the narrator (once per save)

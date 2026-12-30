@@ -756,11 +756,12 @@ function attach(G, api) {
     if (chatT > 0) return;
     chatT = rnd(T.chatter[0], T.chatter[1]);
     if (calm() || quiet() || !onStory() || !G.allow('chatter')) return;
+    if (W.crowd && W.crowd.speak()) return;   // a scene, two friends or somebody busy had something to say (cft-crowd.js)
     const p = P(), list = W.life.peds.filter(q => !q.ctl && !(q.hold > 0) && q.obj.parent && Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z) < 20);
     if (!list.length) return;
     const ped = pick(list), kid = W.isKid && W.isKid(ped.look, ped.type);
-    if (kid && Math.random() < 0.6) { W.holdPed(ped, 2, 'wave'); W.say(ped.obj, pick(CH.KIDS), 2.4); }
-    else W.say(ped.obj, ((Math.random() < 0.4 && G.life && G.life.street()) || pick(CH.CHATTER)).replace('{name}', G.save.name), 3);
+    if (kid && Math.random() < 0.3) { W.holdPed(ped, 2, 'wave'); W.say(ped.obj, pick(CH.KIDS), 2.4); }
+    else W.say(ped.obj, ((!kid && Math.random() < 0.3 && G.life && G.life.street()) || (W.crowd ? W.crowd.words(ped) : pick(CH.CHATTER))).replace('{name}', G.save.name), 3);
   }
 
   // ------------------------------------------------------------------ animal neighbours and street brainrot (the Dex)

@@ -2784,6 +2784,8 @@ float cftWhole() {
     }
     return best;
   };
+  // is there a bush within r? (a big scene looks for a place without one: cft-show.js)
+  W.bushNear = (x, z, r) => allSubs.some(s => { const b = s.bushes; if (b) for (let i = 0; i < b.length; i += 4) if (Math.abs(b[i] - x) < r && Math.abs(b[i + 1] - z) < r) return true; return false; });
   // the nearest thing to smash / parked car to borrow within R (the mission arrow; 2026-12-16)
   // the nearest open water within R, a point a little inside it (tests, pictures)
   W.nearestWater = (x, z, R) => { let b = null, bd = R; for (const s of allSubs) for (const w of s.water || []) { const q = w.p; let cx = 0, cz = 0; for (let i = 0; i < q.length; i += 2) { cx += q[i]; cz += q[i + 1]; } cx /= q.length / 2; cz /= q.length / 2; for (let i = 0; i < q.length; i += 2) { const d = Math.hypot(q[i] - x, q[i + 1] - z); if (d < bd) { bd = d; b = { x: q[i] + (cx - q[i]) * 0.3, z: q[i + 1] + (cz - q[i + 1]) * 0.3 }; } } } return b; };
@@ -7447,7 +7449,7 @@ float cftWhole() {
     camera.lookAt(c.look.x, c.look.y, c.look.z);
     cam.pun0 = cam.punch = 0;
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
-    avatar.visible = true;
+    avatar.visible = !c.solo;   // a big scene has its own you (cft-show.js)
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
     if (body && (still || !ride.kind)) W.animate(body, 0, dt, c.pose || null);
     cam.cur = cam.dist;   // the normal camera comes back at full distance
@@ -7803,6 +7805,11 @@ float cftWhole() {
   W.wayHas = (x, z) => allSubs.some(s => s.way && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1);
   // metres of house on the straight line between two places (0 = you can see one from the other)
   W.houseBetween = (x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(L); let c = 0; for (let i = 0; i <= n; i++) if (heightAt(x1 + (x2 - x1) * i / (n || 1), z1 + (z2 - z1) * i / (n || 1))) c++; return c; };
+  // somebody on wheels: a holder that does the moving, with the rider and the bike in it (drive it with W.animate(rider, v, dt, 'pedal') and W.rollRide)
+  W.rider = function (fig, kind, color) {
+    const g = new THREE.Group(), wm = W.vehicle(kind, color); fig.position.set(0, (kind === 'bike' ? 0.32 : 0.15) * CHAR_K, 0); if (kind === 'skateboard') fig.rotation.y = Math.PI / 2 * 0.9;
+    wm.scale.setScalar(CHAR_K); g.add(fig, wm); g.userData.wheels = wm; return g;
+  };
   function spawnPed(minD, o) {   // o: {type, x, z} = this kind of person, here (cft-crowd.js: friends, scenes)
     const p = o ? { x: o.x, z: o.z } : randomWalkSpot(player.pos.x, player.pos.z, minD, 125, LEVELS(() => true));
     if (!p) return;
@@ -7822,6 +7829,7 @@ float cftWhole() {
     else if (q < 0.33) { type = 'skate'; speed = 4 + Math.random() * 1.5; wheels = 'skateboard'; look.dress = false; }
     else if (q < 0.41) { type = 'bike'; speed = 4.8 + Math.random() * 1.6; wheels = 'bike'; look.dress = false; look.hat = 0xf2b134; }
     W.crowdFor(look, type);   // most passers-by are realistic townspeople (D.CROWD_MODELS)
+    if (type !== 'jog' && !wheels) W.outfitFor(look, type, o && o.outfit);   // and some of them are dressed for something (cft-street-outfits.js)
     const fig = W.person(look, true);
     let obj = fig, wm = null;
     if (wheels) { // the figure stands on (or sits over) its wheels inside a holder that does the moving

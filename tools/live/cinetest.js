@@ -200,6 +200,24 @@ window.__cineOut = []; window.__cineDone = false;
       U.clearBanners();
     }
 
+    // ---------- the big scenes (cft-show-scenes.js, 2026-12-29): every one is built, runs through all its beats and leaves nothing behind
+    {
+      delete window.CFT_TEST.cine; const area = W.findArea(['park', 'grass'], 3000); if (area) { W.teleport(area.x, area.z); sim(3); }
+      const P = W.player.pos;
+      for (const key of Object.keys(G.show.scenes)) {
+        const [id, kind] = key.split(':'), m = D.MISSIONS.find(q => q.id === id), at = P.clone(), e0 = console.error, errs = []; console.error = (...a) => { errs.push(a.map(String).join(' ')); };
+        const show = G.show.open({ m, kind }); if (!show) { console.error = e0; ok(false, 'big scene ' + id + ': ' + G.show.why); continue; }
+        let beats = 0; const run = secs => { for (let t = 0; t < secs; t += 0.1) show.frame(0.1, null, 0); }, hold = async ms => { beats++; run(ms / 1000); };
+        try { await show.ready(); for (let i = 0; i < show.lines.length; i++) { await show.before(i, hold, () => false); show.line(i, 2.5); beats++; run(2.5); } await show.before(-1, hold, () => false); } catch (e) { errs.push(String(e && e.stack || e)); }
+        const cam = !!W.cine && isFinite(W.cine.pos.x + W.cine.look.y), novo = show.lines.filter(l => !/\{|^Everyone:/.test(l) && !Cn.clip(C.speaker(l, m.giver, D, kind).id, l, '')); show.close(); W.cine = null; console.error = e0; const back = P.distanceTo(at) < 0.01; const left = Object.values(show.A).map(a => a.g).concat(Object.values(show.T), show.bits.map(b => b.m)).filter(o => o.parent === W.scene).length + [...show.hid].filter(o => !o.visible).length; sim(3);
+        ok(!errs.length && cam && beats === show.def.beats.length && !G.show.now && back && !left, 'big scene ' + id + ': ' + beats + ' beats, all cleared up (' + left + ')' + (errs.length ? ' ERROR ' + errs[0].slice(0, 160) : ''));
+        ok(!novo.length, 'big scene ' + id + ' is voiced' + (novo.length ? ': no clip for ' + novo[0] : '')); await sleep(0);
+      }
+      window.CFT_TEST.cine = true; const w = D.MISSIONS.find(q => q.id === 'c8-propose'), q = Cn.play({ who: w.giver, raw: w.outro, ctx: { place: '' }, vplace: '', kind: 'outro', m: w });
+      ok(await waitFor(() => G.show.now && G.show.now.beat, 6000), 'the proposal plays as a big scene'); Cn.skip(); await q; await sleep(100);
+      ok(!G.show.now && !W.cine && W.avatar.visible, 'Skip ends it and you are back'); delete window.CFT_TEST.cine;
+    }
+
     // ---------- the setting
     s.settings.cine = false;
     const pOff = Cn.play({ who: 'max', raw: ['Old school.'], kind: 'say', m: D.MISSIONS[0] });

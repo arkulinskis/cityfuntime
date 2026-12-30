@@ -12,6 +12,7 @@ createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-story-dat
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-rogues-data.js'));
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-tale-data.js'));
 createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-blocks-data.js'));
+createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-street-lines.js'));
 const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));

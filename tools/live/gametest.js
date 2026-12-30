@@ -119,6 +119,13 @@ window.__cftOut = []; window.__cftDone = false;
     await drain();
     ok(st('c2-meatball') === 'done', 'caught Meatball');
 
+    // the bike thief gets away on the bike, not on foot (2026-12-29)
+    G.accept('s-cop-bike'); goLL(s.m['s-cop-bike'].tg); G.triggerStep('s-cop-bike');
+    { const c = G.rt.chase, w = c && c.wheels && c.wheels.userData.ride.wheels; ok(c && c.fig !== c.obj && w && w.length > 1, 'the bike thief sits on a bike');
+      if (c) { const r0 = w[0].rotation.x, k0 = c.fig.userData.phase; sim(20); ok(c.fig.userData.poseKey === 'pedal' && c.fig.userData.phase !== k0 && w[0].rotation.x !== r0, 'pedals, and the wheels turn'); }
+      for (let i = 0; i < 200 && G.rt.chase; i++) { const o = G.rt.chase.obj.position; W.teleport(o.x + 1.2, o.z); sim(1); }
+      await drain(); ok(st('s-cop-bike') === 'done', 'caught the bike thief'); }
+
     G.accept('c2-walkies');
     goLL(s.m['c2-walkies'].tg);
     await talk('ollie');

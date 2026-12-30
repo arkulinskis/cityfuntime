@@ -22,6 +22,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Open
 
 <!-- new notes go here, numbered on: "- [ ] 12. (combat) ...", then a line "  info: ..." when you pasted note info -->
+- [ ] 144. (tests) --hero "stepping out of reach before the strike = DODGED" fails since before this round (also on a2f8d24): the figment of the test never winds up there (`windUp` / `F.walled` in cft-fun)
 
 ## Done
 
@@ -34,6 +35,9 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 - [x] 123. (missions) "Add more bad guy missions" → six one-day villains: the Sock Baron, Doctor Decaf, a parking queen, a moon thief, a mime, an intern.
 - [x] 125. (graphics, movement) "improve graphics wise? smoothness wise too? more intricate animations and motions" → branch motion-polish: steady frame clock, freezes sliced up, gliding over kerbs, new landings / air poses / sideways stop / idle habits / head turns, a gait per passer-by, wind gusts, grass that parts, motion blur, soft background in conversations.
 - [x] 126. (cars) "there are sometimes invisible cars" → a long road belongs to one map tile and runs far out of it; its parked cars and lamps were judged by the distance to the tile, so they were solid but not drawn. Now measured to the things themselves (cft-world `spread`); the lamp light and manhole steam had it too. A borrowed car never comes back as a solid ghost.
+- [x] 143. (chases) "bike thief is getting away by foot. he should be getting away by bike" -> the thief pedals a red bike (step `ride: 'bike'`, cft-game `startChase`, cft-world `W.rider`); the purse snatcher still runs.
+- [x] 142. (story) "for the marriage can the other character wear a black suit or a white wedding dress ... more elaborate cut scenes for some bigger missions" -> nine big scenes with a set, a cast, camera moves and their own voiced lines: first date, proposal, wedding, baby, crown, five shops, best block, statue, the big gig (cft-show-scenes.js, docs/dev/big-scenes.md). Sam wears a white dress or a black suit.
+- [x] 141. (city) "another round of content to make the city alive ... all those categories have their own proper place" -> 542 street lines, 34 chats, more activities and street scenes, 24 whimsical moments, 29 outfits, 12 new bodies; each kind in its own plug-in file (docs/dev/street-life.md).
 - [x] 140. (phone) "i would like to see the log of all the messages in case i missed one" -> 💬 Messages on the phone: talks (skipped scene lines too), notices, street and small things; new ones marked (cft-ui `messageLog`, `VIEWS.msgs`)
 - [x] 139. (music) "i added 13 new songs" -> 10 new ones + Detroit in the day / night / driving playlists (cft-game `MUSIC`); How Do You Love was in already, Altitude waits (strong language)
 - [x] 138. (people) found in the release tests: everybody further than 16 m was drawn brown all over, clothes too -> the light version of a person (cft-figures `loSkin`) had lost the shading baked per corner; it keeps it now, rpg suite checks it

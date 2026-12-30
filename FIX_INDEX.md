@@ -62,6 +62,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Address search on the start screen | `cft-addr.js` | `CFTAddr` | --addr |
 | Bridges and tunnels: heights, walls, what is under and over | `cft-levels.js` | `L.solve` `L.floor`; drawn by cft-world `levelMeshes` | levels_test.js, bridge_shots.py |
 | Pavements, kerbs, junctions | `cft-streets.js` | pure geometry | --holes |
+| Street phrases, activities, whimsical moments, outfits (lists: how to add in docs/dev/street-life.md) | `cft-street-lines.js` `cft-street-acts.js` `cft-street-moments.js` `cft-street-outfits.js` | the header of each file | --streetshots (pictures), --rogues |
+| Big scenes: wedding, baby, coronation, gig (docs/dev/big-scenes.md) | `cft-show-scenes.js` (list), `cft-show.js` (engine) | `CFTShow` (`G.show`) | --cine, --showshots (pictures) |
 | What passers-by do: habits, errands, meetings, street scenes | `cft-crowd.js` | `CFTCrowd` (`W.crowd`) | --crowdposes, --ground (pictures) |
 | How movement feels: steps, landings, stops, idling, head turns, each walker's gait | `cft-motion.js` | `CFTMotion` (`W.motion`) | --moves, --gfxset |
 | Map tiles | `cft-tiles.js` | vector tiles, heights | --holes |

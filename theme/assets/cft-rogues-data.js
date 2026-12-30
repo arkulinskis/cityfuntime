@@ -661,24 +661,9 @@ D.SUPER = {
 };
 
 // ------------------------------------------------------------------------------------------ small surprises (cft-surprise.js)
-// Things that just happen near you, without a banner. every = seconds between them.
+// Things that just happen near you, without a banner. The moments with their words: cft-street-moments.js. How often: D.TUNE.whimsy
 D.SURPRISE = {
   pay: [6, 14],   // how often: D.TUNE.whimsy
-  LINES: {
-    piano: ['It was in tune when it left!', 'Sorry! Wrong floor!'],
-    cheese: ['MY GOUDA!', 'STOP THAT CHEESE!', 'It has a head start!'],
-    manhole: [['Psst. Umbrella?', 'It is not raining down here.'], ['Is it Wednesday?', 'Good. I\'ll wait.'], ['Would you like a doughnut?', 'I have had eleven.'], ['Tell the pigeon we have a deal.', 'You didn\'t see a hand.']],
-    cloud: ['It has picked you.', 'You can walk away from it. It\'s slow. It\'s only sad.'],
-    cloudOk: ['It feels better now.', 'It just wanted company.'],
-    phone: [['"Hello, this is your left shoe. We need to talk."', 6], ['"Is that Marcel? ...No? Well, you sound nice, too."', 8], ['"You have won! You have won a phone call! This is it!"', 5], ['"Don\'t turn round. ...You turned round. There was a really good dog."', 6], ['"Mum says dinner\'s ready. Whoever you are. There\'s enough."', 12], ['"Quick, name a vegetable! ...Correct! It\'s all of them!"', 15], ['"This is the moon. Have I been sold again?"', 10]],
-    ducks: ['Please let the ducks through!', 'Nobody honk!', 'The one at the front knows the way.'],
-    trolley: ['BINGO STARTS AT FOUR!', 'MOVE IT, GLADYS!', 'I HAVE NO BRAKES AND NO REGRETS!'],
-    hat: ['Come back! I\'m nothing without you!', 'It always does this!', 'It was a GIFT!'],
-    door: 'A door, with no house. It is slightly open 🚪',
-    statue: ['Don\'t tell anyone. It\'s my lunch break.', 'You blinked first.', 'Forty years I\'ve been holding this pose. My nose itches.'],
-    letter: ['A paper plane lands at your feet. It says "look behind the green one". Nobody knows.', 'A paper plane lands at your feet. It is your homework from 2009. You got a B.', 'A paper plane lands at your feet. It says "thank you". It doesn\'t say what for. Keep it.', 'A paper plane lands at your feet. Inside is a drawing of you. It\'s quite good. They got the hair.'],
-    couch: ['Two people carry a couch past. They\'ve been turning it round this corner since March.', 'PIVOT! ...No. The other pivot!'],
-  },
 };
 // they talk about it (the wiki and the help read this)
 D.SUPER.HELP = 'Z opens an odd can, J changes which one. Put character points into a can (phone → Character) and it lasts longer, comes back sooner and does more.';

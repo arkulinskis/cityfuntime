@@ -1043,7 +1043,7 @@ function mount(root, opts) {
       } else if (step.do === 'race') {
         if (!rt.race) startRace(raceOf(id));
       } else if (step.do === 'chase') {
-        if (!rt.chase) startChase({ mission: id, who: step.who, time: step.time, speed: step.speed });
+        if (!rt.chase) startChase({ mission: id, who: step.who, time: step.time, speed: step.speed, ride: step.ride });
       }
     } finally { rt.busy = false; done(); }
   }
@@ -1598,12 +1598,13 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const s = W.randomWalkSpot(p.x, p.z, 18, 35) || { x: p.x + 20, z: p.z };
     const a = W.agentOn(s.x, s.z, false);
     if (!a) { U.toast('Nowhere to run here!'); return; }
-    const obj = o.obj || makeCastObj(o.who);
+    let obj = o.obj || makeCastObj(o.who), fig = obj, wheels = null;
+    if (o.ride) { fig = obj; obj = W.rider(fig, o.ride, 0xe8453c); wheels = obj.userData.wheels; }   // the bike thief is on the bike (2026-12-29)
     obj.position.set(s.x, W.standAt(s.x, s.z), s.z);
     W.scene.add(obj);
     const name = o.name || (D.CAST[o.who] ? D.CAST[o.who].n : 'them');
     W.say(obj, o.taunt || 'Catch me if you can!', 2.5);
-    rt.chase = { mission: o.mission, who: o.who, obj, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail };
+    rt.chase = { mission: o.mission, who: o.who, obj, fig, wheels, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail };
     updateBeam();
   }
   function stopChase() { if (!rt.chase) return; W.scene.remove(rt.chase.obj); rt.chase = null; U.timer(null); updateBeam(); }
@@ -1624,9 +1625,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const q = W.agentPoint(c.a);
     o.set(q.x, q.y, q.z);
     c.obj.rotation.y = Math.atan2(-q.ux, -q.uz);
-    W.animate(c.obj, sp, dt);
+    W.animate(c.fig, sp, dt, c.wheels ? 'pedal' : null); if (c.wheels) W.rollRide(c.wheels, dt, sp, c.fig.userData.phase);
     const left = c.time - (rt.t - c.t0);
-    U.timer('🏃 ' + Math.round(d) + ' m', Math.max(0, left));
+    U.timer((c.wheels ? '🚲 ' : '🏃 ') + Math.round(d) + ' m', Math.max(0, left));
     if (d < 2.4 + (save.equip.ride ? 1 : 0)) { const cb = c.onWin, id = c.mission; G.sfx.done(); U.feed('🙌', 'Caught ' + c.name + '!'); stopChase(); if (cb) cb(); else if (id) completeStep(id); return; }
     if (left <= 0) { const cb = c.onFail, id = c.mission; stopChase(); if (cb) cb(); else if (id) failStep(id, c.name + ' got away!'); }
   }
@@ -2909,7 +2910,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     ped.chatted = rt.t; rt.chatCooldown = 1;
     bump('chats');
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
-    const said = pick(D.CHATTER); let line = said.replace('{place}', near ? near.name : 'the café on the corner'); const filled = line;
+    const said = W.crowd && Math.random() < 0.45 ? W.crowd.words(ped) : pick(D.CHATTER); let line = said.replace('{place}', near ? near.name : 'the café on the corner'); const filled = line;
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }
     if (G.life && Math.random() < 0.6) line = (G.life.street() || line).replace('{name}', save.name);   // how they see you these days
     W.holdPed(ped, 3, Math.random() < 0.5 ? 'wave' : null);
@@ -3221,7 +3222,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       rt.chatCooldown -= dt;
     }
     W.dayNo = save.day; W.wetMode = save.settings.wet || 'auto';   // wet streets (W.wetness)
-    W.setClock(save.clock);
+    W.setClock(G.show && G.show.now && G.show.now.hour != null ? G.show.now.hour : save.clock);   // a big scene has its own hour
     music(dt);
     managePickups(dt);
     updateActors(dt);
@@ -3421,6 +3422,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTHouse && G.aim && G.wreck) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
     if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
     if (window.CFTBuild && G.aim) G.build = window.CFTBuild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup });   // building things (cft-build.js, 2026-12-24)
+    if (window.CFTShow) G.show = window.CFTShow.attach(G);   // the big scenes (cft-show.js + the plug-in file cft-show-scenes.js)
     if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
     if (window.CFTCity) G.city = window.CFTCity.attach(G);   // the sounds of the city (cft-city.js, 2026-12-28); last: it listens to what the others hook
     if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1

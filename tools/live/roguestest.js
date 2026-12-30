@@ -65,7 +65,7 @@ window.__roguesOut = []; window.__roguesDone = false;
     if (part('surprises')) for (const id of Q.ids) {
       go(sp); sim(3); clear(); X.stop(); let on = false; for (let i = 0; i < 20 && !on; i++) { on = Q.start(id); if (!on) { const q = W.randomWalkSpot(home.x, home.z, 30, 300); if (q) go(q); } }
       const n0 = W.scene.children.length; let n = 0, it = null, used = false; const x0 = { x: p.x, z: p.z }; errs.length = 0;
-      while (Q.now && n < 3000) { sim(1); n++; const e = Q.now; if (!e) break; if (n === 90 && ['phone', 'manhole', 'door', 'can', 'statue', 'cheese', 'hat'].includes(id)) { const t = e.x != null ? e : e.c; if (t) go({ x: t.x, z: t.z }); } if (n > 90 && ['cheese', 'hat'].includes(id) && e.c && !e.got && !e.stop && n % 20 === 0) go(e.c); it = Q.interaction(p) || it; if (it && !used) { used = true; it.fn(); } }
+      while (Q.now && n < 3000) { sim(1); n++; const e = Q.now; if (!e) break; if (n === 90 && ['phone', 'manhole', 'door', 'can', 'statue', 'cheese', 'hat', 'button', 'postbox', 'echo', 'dandelion'].includes(id)) { const t = e.x != null ? e : e.c; if (t) go({ x: t.x, z: t.z }); } if (n > 90 && ['cheese', 'hat'].includes(id) && e.c && !e.got && !e.stop && n % 20 === 0) go(e.c); it = Q.interaction(p) || it; if (it && !used) { used = true; it.fn(); } }
       ok(on && n > 60 && n < 3000 && !errs.length, 'surprise "' + id + '" runs ' + (n / 30).toFixed(0) + ' s' + (it ? ', E: ' + it.t : '') + (errs.length ? ' ERROR ' + errs[0] : '')); X.stop(); await ready();
     }
 

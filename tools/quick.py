@@ -102,6 +102,10 @@ def quick(game):
     code, text = run(["node", "tools/live/content_check.mjs"])
     if code or "CONTENT OK" not in text:
         bad.append("content: " + text[-500:])
+    code, text = run(["node", "tools/street_check.mjs"])
+    print(text.strip()[-1500:])
+    if code:
+        bad.append("street life: " + text[-500:])
     if game and not bad:
         d = pathlib.Path(tempfile.mkdtemp(prefix="cft-quick-"))
         (d / "smoke.js").write_text(SMOKE, encoding="utf-8")
