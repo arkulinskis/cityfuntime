@@ -8,7 +8,7 @@ won back from the crews. 256 missions, played at real places near you. Built on 
 City Coin Run (`Documents/CLAUDE/citycoinrun`).
 
 - **App repo:** github.com/arkulinskis/cityfuntime (branch `master`). Anvil pulls `master`.
-- **Live:** https://cityfuntime.arvifun.com
+- **Live:** https://cityfuntime.com
 
 ## What it does
 

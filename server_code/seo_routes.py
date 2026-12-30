@@ -63,7 +63,7 @@ SEO = {
    "Long. There are 256 missions in nineteen chapters, and the monsters grow with your level."
   ]
  ],
- "site": "https://cityfuntime.arvifun.com",
+ "site": "https://cityfuntime.com",
  "guides": [
   {
    "path": "/play-in-your-own-neighbourhood",
