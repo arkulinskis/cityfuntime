@@ -142,7 +142,9 @@ function create(ctx) {
   function follow(p, dt) {
     const l = p.lead;
     if (l.ctl || !l.obj.parent || !life.peds.includes(l)) { p.lead = null; l.mate = null; const a = W.agentOn(pos(p).x, pos(p).z, false); if (a) { a.off = p.a.off; p.a = a; } return false; }
-    const y = l.obj.rotation.y, s = p.beside, o = pos(p), x = pos(l).x + cos(y) * s + sin(y) * 0.12, z = pos(l).z - sin(y) * s + cos(y) * 0.12, d = Math.hypot(x - o.x, z - o.z), still = l.pause > 0 || l.hold > 0;
+    const y = l.obj.rotation.y, s = p.beside, o = pos(p); let x = pos(l).x + cos(y) * s + sin(y) * 0.12, z = pos(l).z - sin(y) * s + cos(y) * 0.12;
+    if (heightAt(x, z) || heightAt(x + cos(y) * s * 0.4, z - sin(y) * s * 0.4)) { x = pos(l).x + sin(y) * 1.05; z = pos(l).z + cos(y) * 1.05; }   // a house on that side: one behind the other
+    const d = Math.hypot(x - o.x, z - o.z), still = l.pause > 0 || l.hold > 0;
     const k = d > 6 ? 1 : min(1, dt * 5); o.x += (x - o.x) * k; o.z += (z - o.z) * k; o.y = standAt(o.x, o.z);
     if (still && d < 0.5) { turn(p, y + (s > 0 ? 1.2 : -1.2), dt); W.animate(p.fig, 0, dt, p.type === 'kid' ? 'cHop' : 'cTalk'); } else { turn(p, y, dt); W.animate(p.fig, l.speed, dt); after(p, dt); }
     return true;

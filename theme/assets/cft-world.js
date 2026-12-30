@@ -2394,7 +2394,7 @@ float cftWhole() {
     for (let i = 0; i < s.trees.length; i += 2) { const k = s.treeK[i / 2], li = tc[k]++; if (heightAt(s.trees[i], s.trees[i + 1]) === 0) indexProp(s, 'tree', li, s.trees[i], s.trees[i + 1], { sp: k }); }
     s.reg = true;
     for (const sg of s.walk) if (sg.car) { sg.n1 = nodeAt(sg.x1, sg.z1, sg, 1); sg.n2 = nodeAt(sg.x2, sg.z2, sg, 2); }
-    s.props = layProps(s);
+    s.props = layProps(s); evictCars(s);
     yield;
     s.decor = layDecor(s);
     yield;
@@ -2500,6 +2500,22 @@ float cftWhole() {
   // (2026-12-18, the user: "objects placed in the middle of the road").
   const laneNear = (x, z, r) => !!(onStreet(x, z) || onStreet(x + r, z) || onStreet(x - r, z) || onStreet(x, z + r) || onStreet(x, z - r));
   W.laneNear = laneNear;
+  // Does a box (half length hl along ux, uz; half width hw) touch a house? (2026-12-30, the user: "some times a parked car is half inside a building")
+  function boxInHouse(x, z, ux, uz, hl, hw) {
+    for (const i of [-1, -0.33, 0.33, 1]) for (const j of [-1, 0, 1]) if (heightAt(x + ux * hl * i - uz * hw * j, z + uz * hl * i + ux * hw * j)) return true;
+    return false;
+  }
+  W.boxInHouse = boxInHouse;
+  // a house of the next sub-tile arrives after the cars of this one: those that stand in it leave
+  function evictCars(s) {
+    for (const b of s.buildings) {
+      if (b.m >= 2.5 || b.gone) continue;
+      for (let x = b.x0 - 3; x < b.x1 + 3 + BUCKET; x += BUCKET) for (let z = b.z0 - 3; z < b.z1 + 3 + BUCKET; z += BUCKET) for (const c of carBuckets.get(bkey(x, z)) || []) {
+        if (c.gone || !c.prop || c.loose || c.x < b.x0 - 3 || c.x > b.x1 + 3 || c.z < b.z0 - 3 || c.z > b.z1 + 3) continue;
+        const k = carBox2(c); if (boxInHouse(c.x, c.z, c.ux, c.uz, k.hl, k.hw)) W.borrowCar(c);
+      }
+    }
+  }
   function layProps(s) {
     const P = { hole: [], lamp: [], bench: [], hydrant: [], bin: [], box: [], car: [], car0: [], car1: [], car2: [], van: [] };
     let seed = (s.tile.x * 613 + s.tile.y * 271 + s.idx * 97) | 0;
@@ -2537,6 +2553,7 @@ float cftWhole() {
             const x = x1 + ux * d - uz * (hw - 0.95) * sd, z = z1 + uz * d + ux * (hw - 0.95) * sd;
             const yaw = Math.atan2(-ux * sd, -uz * sd), tint = CAR_TINT[Math.floor(rnd() * CAR_TINT.length)];
             const van = rnd() < 0.18, q2 = rnd(), sp = van ? null : q2 < 0.45 ? 0 : q2 < 0.78 ? 1 : 2;  // hatchback, saloon, SUV
+            if (boxInHouse(x, z, ux, uz, CAR_BOX[van ? 3 : sp].hl + 0.2, CAR_BOX[van ? 3 : sp].hw + 0.2)) continue;   // the house stands over the kerb here
             if (Math.abs(groundAt(x + ux * 2, z + uz * 2) - groundAt(x - ux * 2, z - uz * 2)) > 1.3 || Math.abs(groundAt(x - uz, z + ux) - groundAt(x + uz, z - ux)) > 0.7) continue;   // nobody parks on the side of a trench (beside a tunnel mouth)
             const pc = { x, z, yaw, ux, uz, van, tint, sp };
             const list = van ? P.van : P['car' + sp];
@@ -2820,6 +2837,7 @@ float cftWhole() {
     }
     propHp.delete(e.key);
     const car = e.k === 'car' || e.k === 'van';
+    if (car && W.toughCars) { debris(e.x, y + 1.2, e.z, e.k, 4, dir); if (W.onTough) W.onTough(e); return 'hit'; }   // reinforced (cft-payback.js): it bounces, dents and stands
     smashed.set(e.key, car ? 'wreck' : true);
     if (car) {
       if (e.loose) { e.loose.traverse(o => { if (o.isMesh && o.material && o.material.vertexColors) { o.material = MAT.wreck; } }); e.loose.rotation.z = 0.12; e.loose.position.y -= 0.18; }
@@ -5148,7 +5166,7 @@ float cftWhole() {
   const { shade, hipsAt, skateLegs, RIDE_FIT, plantFeet, castSrc, modelPeople, modelEntry, hairBend, FACES, syncModels,
     MON_MODELS, MON_LAZY, MON_H, monSrc } = window.CFTFigures.create({
     opts, THREE, LOW, GFX, camera, MAT, _c, Merge, CYL, SPHERE, CONE, CYL8, TAPER, seg, SHARED, shared, W, CHAR_K, PERF,
-    hash, angDiff, motion: MOTION, destroyed: () => destroyed, me: () => body, monModel: (...a) => monModel(...a) });
+    hash, angDiff, motion: MOTION, destroyed: () => destroyed, me: () => body, still: () => !!W.frozen, monModel: (...a) => monModel(...a) });
 
   // ---------------------------------------------------------------- the modelled cars (2026-12-16, tools/car_models.py)
   // cars.glb: b_<kind> bodies, l_<kind> light strips, two wheels. Parked cars = one instanced geometry per style (body +
@@ -5937,11 +5955,12 @@ float cftWhole() {
     const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
     if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
     else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
-    else sp.position.set(0, 2.45, 0);
+    else sp.position.set(0, (obj.userData && obj.userData.sayY) || 2.45, 0);
     obj.add(sp);
     const bub = { obj, sp, t: secs || 3, hush: !answer && !!W.sayGate }; bubbles.push(bub);
     if (W.onBubble) W.onBubble(obj, String(text));   // the message log (cft-ui.js)
     if (W.onSay) W.onSay(obj, String(text), bub, !!answer, raw);
+    return true;
   };
 
   // contact shadows (see above) follow every figure, animal, figment and vehicle built from here on: sized once from the
@@ -7776,6 +7795,36 @@ float cftWhole() {
     const off = sg.br ? Math.max(-sg.w / 2 + 0.7, Math.min(sg.w / 2 - 0.7, a.off)) : a.off, x = sx + ux * a.t - uz * off, z = sz + uz * a.t + ux * off;   // no pavement on a bridge: along its edge
     return { x, z, y: sg.lv ? LV.y(sg.lv, x, z) + liftOf(sg) : standAt(x, z), ux, uz };
   }
+  // Nobody walks or drives through a house (2026-12-30): a street whose middle runs into one is closed to them (looked at again after a while:
+  // the houses of the next tile come later). Tunnels and bridges are never closed.
+  function shut(sg) {
+    if (sg.br || sg.lv) return false;
+    if (sg.shutT > life.t) return sg.shut;
+    let s = false; const n = Math.ceil(sg.L / 2); for (let i = 0; i <= n && !s; i++) if (heightAt(sg.x1 + (sg.x2 - sg.x1) * i / n, sg.z1 + (sg.z2 - sg.z1) * i / n)) s = true;
+    sg.shutT = life.t + 8 + Math.random() * 6; return (sg.shut = s);
+  }
+  const tight = (x, z, r) => !!(heightAt(x, z) || heightAt(x + r, z) || heightAt(x - r, z) || heightAt(x, z + r) || heightAt(x, z - r));
+  // One step of somebody on foot: they walk to their place on the pavement (never jump there: a corner is a few steps across), closer to
+  // the kerb where a house stands out, back where the street ends in one, and off every wall. Returns the way they go {ux, uz}.
+  const _aim = {};
+  function walkOn(p, dt) {
+    const o = p.obj.position, a = p.a;
+    if (!(p.gap > 1.1)) advance(a, p.speed * dt, false);
+    if (p.k == null) p.k = 1;
+    Object.assign(_aim, a); _aim.t = Math.min(a.sg.L, a.t + 0.9); _aim.off = a.off * p.k;
+    let q = segPoint(_aim);
+    if (tight(q.x, q.z, 0.4)) { p.k = Math.max(0, p.k - dt * 1.6); if (!p.k && heightAt(q.x, q.z) && !(p.backT > life.t)) { p.backT = life.t + 3; a.dir = -a.dir; a.t = a.sg.L - a.t; a.off = -a.off; } }
+    else if (p.k < 1) { const k = Math.min(1, p.k + 0.12); _aim.off = a.off * k; q = segPoint(_aim); if (!tight(q.x, q.z, 0.5)) p.k = Math.min(1, p.k + dt * 0.5); }
+    _aim.t = a.t; _aim.off = a.off * p.k; q = segPoint(_aim);
+    let dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz);
+    if (d > 16 || p.lost > 4) { const n = W.agentOn(o.x, o.z, false); p.lost = 0; if (n && !shut(n.sg)) { n.off = a.sg.car === n.sg.car ? a.off : (Math.random() < 0.5 ? 1 : -1) * (n.sg.car ? n.sg.w / 2 + 0.9 : 0.3); p.a = n; } else { o.x = q.x; o.z = q.z; } q.x = o.x; q.z = o.z; q.y = standAt(o.x, o.z); return q; }
+    const s = Math.min(d, p.speed * (d > 0.35 ? 1.3 : 1.02) * dt), x0 = o.x, z0 = o.z;
+    if (d > 1e-4) { o.x += dx / d * s; o.z += dz / d * s; }
+    if (collideMap(o, 0.3)) p.lost = (p.lost || 0) + (Math.hypot(o.x - x0, o.z - z0) < s * 0.4 ? dt : 0); else p.lost = 0;
+    p.gap = Math.hypot(q.x - o.x, q.z - o.z);
+    if (p.gap > 0.5 && d > 1e-4) { q.ux = dx / d; q.uz = dz / d; }
+    q.x = o.x; q.z = o.z; q.y = standAt(o.x, o.z); return q;
+  }
   // Moves an agent along the street graph. choose(options) picks the next segment (default random).
   function advance(a, dist, carOnly, choose) {
     a.t += dist;
@@ -7783,7 +7832,7 @@ float cftWhole() {
     while (a.t > a.sg.L && guard++ < 4) {
       const over = a.t - a.sg.L;
       const ex = a.dir > 0 ? a.sg.x2 : a.sg.x1, ez = a.dir > 0 ? a.sg.z2 : a.sg.z1;
-      let opts = nextSegs(ex, ez, a.sg, carOnly);
+      const opts = nextSegs(ex, ez, a.sg, carOnly).filter(q => !shut(q[0]));
       if (!opts.length) { a.dir = -a.dir; a.t = over; continue; }
       const pick = choose ? choose(opts, ex, ez) : opts[Math.floor(Math.random() * opts.length)];
       a.sg = pick[0]; a.dir = pick[1]; a.t = over;
@@ -7839,12 +7888,25 @@ float cftWhole() {
     const g = new THREE.Group(), wm = W.vehicle(kind, color); fig.position.set(0, (kind === 'bike' ? 0.32 : 0.15) * CHAR_K, 0); if (kind === 'skateboard') fig.rotation.y = Math.PI / 2 * 0.9;
     wm.scale.setScalar(CHAR_K); g.add(fig, wm); g.userData.wheels = wm; return g;
   };
+  // Where the next one starts: with few people round you (6 within 45 m) close by, out of sight, and coming your way (2026-12-30: there was
+  // on average one person near enough to be heard); else anywhere about.
+  function nearNew(minD) {
+    const px = player.pos.x, pz = player.pos.z; let n = 0;
+    for (const q of life.peds) if (Math.hypot(q.obj.position.x - px, q.obj.position.z - pz) < 45) n++;
+    if (n < TW.pedsNear && minD > 20) {
+      const fx = -Math.sin(W.cam ? W.cam.yaw : 0), fz = -Math.cos(W.cam ? W.cam.yaw : 0);
+      const p = randomWalkSpot(px, pz, 22, 60, LEVELS((x, z) => { const d = Math.hypot(x - px, z - pz); return d > 42 || (x - px) * fx + (z - pz) * fz < d * 0.2; }));
+      if (p) { p.come = true; return p; }
+    }
+    return randomWalkSpot(px, pz, minD, 125, LEVELS(() => true));
+  }
   function spawnPed(minD, o) {   // o: {type, x, z} = this kind of person, here (cft-crowd.js: friends, scenes)
-    const p = o ? { x: o.x, z: o.z } : randomWalkSpot(player.pos.x, player.pos.z, minD, 125, LEVELS(() => true));
+    const p = o ? { x: o.x, z: o.z } : nearNew(minD);
     if (!p) return;
     const a = W.agentOn(p.x, p.z, false);
-    if (!a) return;
+    if (!a || shut(a.sg)) return;
     a.dir = Math.random() < 0.5 ? 1 : -1;
+    if (p.come) a.dir = (a.sg.x2 - a.sg.x1) * (player.pos.x - p.x) + (a.sg.z2 - a.sg.z1) * (player.pos.z - p.z) > 0 ? 1 : -1;
     a.t = a.dir > 0 ? a.t : a.sg.L - a.t;
     const side = Math.random() < 0.5 ? 1 : -1;
     a.off = a.sg.car ? side * (a.sg.w / 2 + 0.9) : side * 0.4 * Math.random();
@@ -7871,6 +7933,7 @@ float cftWhole() {
     const ped = { a, obj, fig, wm, speed, pause: 0, look, id: Math.random() * 1e9 | 0, dog: null, chatted: 0, type, sway: 0.3 + Math.random() * 1.9 };
     if (!o && type === 'walk' && Math.random() < 0.14) { ped.dog = W.animal('dog', [0xc8894a, 0x2b2b2b, 0xf0e6d6, 0x8a5a2b, 0xd9b38c][Math.random() * 5 | 0]); scene.add(ped.dog); }
     if (type === 'walk' && Math.random() < 0.15) ped.pause = 3 + Math.random() * 6;
+    { const q = segPoint(a); obj.position.set(q.x, q.y, q.z); if (!a.sg.br && !a.sg.lv) collideMap(obj.position, 0.35); }
     scene.add(obj);
     life.peds.push(ped);
     if (!o && CROWD) CROWD.spawned(ped);
@@ -7887,7 +7950,7 @@ float cftWhole() {
     const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 190, LEVELS((x, z, sg) => sg.car && sg.w >= 7));
     if (!p) return;
     const a = W.agentOn(p.x, p.z, true);
-    if (!a) return;
+    if (!a || shut(a.sg)) return;
     a.dir = Math.random() < 0.5 ? 1 : -1;
     a.t = a.dir > 0 ? a.t : a.sg.L - a.t;
     a.off = laneOff(a.sg);
@@ -8284,6 +8347,11 @@ float cftWhole() {
         const p = life.peds[i];
         if (Math.hypot(p.obj.position.x - px, p.obj.position.z - pz) > 165 && !p.keep) { removeObj(p.obj); if (p.dog) removeObj(p.dog); life.peds.splice(i, 1); }
       }
+      // the street is full but nobody is near you: the one furthest away makes room for somebody round the corner (nearNew)
+      if (life.peds.length >= life.max * 0.8) {
+        let n = 0, far = -1, fd = 80; life.peds.forEach((q, i) => { const d = Math.hypot(q.obj.position.x - px, q.obj.position.z - pz); if (d < 45) n++; if (d > fd && !q.keep && !q.ctl && !q.act && !q.lead && !q.mate) { fd = d; far = i; } });
+        if (n < TW.pedsNear && far >= 0) { const q = life.peds[far]; removeObj(q.obj); if (q.dog) removeObj(q.dog); life.peds.splice(far, 1); }
+      }
       for (let i = life.cars.length - 1; i >= 0; i--) {
         const c = life.cars[i];
         if (Math.hypot(c.obj.position.x - px, c.obj.position.z - pz) > 230) { removeObj(c.obj); life.cars.splice(i, 1); }
@@ -8304,15 +8372,14 @@ float cftWhole() {
     }
     if (CROWD) CROWD.tick(dt);
     for (const p of life.peds) {
-      if (p.ctl) { if (CROWD && p.act) CROWD.drop(p); continue; } // the game is moving this one (a flash mob, a chase, a date)
+      const by = Math.abs(p.obj.position.x - px) < 80 && Math.abs(p.obj.position.z - pz) < 80 && !(p.a.sg.br || p.a.sg.lv);
+      if (p.ctl) { if (CROWD && p.act) CROWD.drop(p); if (by && p.obj.position.y - standAt(p.obj.position.x, p.obj.position.z) < 1.2) collideMap(p.obj.position, 0.3); continue; } // the game is moving this one (a flash mob, a chase, a date)
       if (p.hold > 0) { p.hold -= dt; const seat = p.act && p.act.st === 'do' && W.lowPoses[p.act.pose]; W.animate(p.fig, 0, dt, seat ? (p.act.up ? 'cSit' : 'cGround') : p.holdPose || (p.type === 'bike' ? 'pedal' : null)); continue; }
-      if (CROWD && (!p.a.sg.br || p.act) && CROWD.before(p, dt)) continue;
+      if (CROWD && (!p.a.sg.br || p.act) && CROWD.before(p, dt)) { if (by) collideMap(p.obj.position, 0.26); continue; }
       if (p.pause > 0) { p.pause -= dt; W.animate(p.fig, 0, dt); if (p.dog) W.animate(p.dog, 0, dt); continue; }
       if (p.type === 'walk' && Math.random() < dt * 0.01) p.pause = 2 + Math.random() * 5;
-      advance(p.a, p.speed * dt, false);
-      const pt = segPoint(p.a);
-      // keep peds out of walls: pull toward the street centre if the sidewalk spot is inside a building
-      if (!p.a.sg.br && heightAt(pt.x, pt.z)) { p.a.off *= 0.9; }
+      let pt;
+      if (p.a.sg.br || p.a.sg.lv) { advance(p.a, p.speed * dt, false); pt = segPoint(p.a); } else pt = walkOn(p, dt);
       { const y0 = p.obj.position.y, dy = pt.y - y0; p.obj.position.set(pt.x, Math.abs(dy) < 0.6 ? y0 + dy * Math.min(1, dt * 12) : pt.y, pt.z); }   // up a kerb in a glide, not a jump
       p.obj.rotation.y += angDiff(Math.atan2(-pt.ux, -pt.uz), p.obj.rotation.y) * Math.min(1, dt * 6);
       W.animate(p.fig, p.speed, dt, p.type === 'skate' ? 'ride' : p.type === 'bike' ? 'pedal' : null);
@@ -8344,9 +8411,13 @@ float cftWhole() {
       const v0 = c.speed, y0 = c.ry == null ? c.obj.rotation.y : c.ry;   // c.ry: the lane's direction, without a twist from a bump
       c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
       c.honk -= dt;
-      c.a.off += (laneOff(c.a.sg) - c.a.off) * Math.min(1, dt * 5);
-      advance(c.a, c.speed * dt, true);
+      // where a house stands out over the lane the car keeps to the middle; round a corner it glides into the new lane
+      if (!c.a.sg.br && !c.a.sg.lv) { const h = c.box.hl; c.k = c.k == null ? 1 : c.k; if (boxInHouse(pt.x + pt.ux * h, pt.z + pt.uz * h, pt.ux, pt.uz, h * 1.6, c.box.hw + 0.15)) c.k = Math.max(0, c.k - dt * 2.5); else if (c.k < 1) c.k = Math.min(1, c.k + dt * 0.4); }
+      c.a.off += (laneOff(c.a.sg) * (c.k == null ? 1 : c.k) - c.a.off) * Math.min(1, dt * 5);
+      const sg0 = c.a.sg; advance(c.a, c.speed * dt, true);
       const q = segPoint(c.a);
+      if (c.a.sg !== sg0 && dt < 0.2) { c.jx = (c.jx || 0) + pt.x - q.x + pt.ux * c.speed * dt; c.jz = (c.jz || 0) + pt.z - q.z + pt.uz * c.speed * dt; if (Math.hypot(c.jx, c.jz) > 14) c.jx = c.jz = 0; }
+      if (c.jx || c.jz) { const e = Math.exp(-dt * 2.6); c.jx *= e; c.jz *= e; if (Math.abs(c.jx) + Math.abs(c.jz) < 0.02) c.jx = c.jz = 0; q.x += c.jx; q.z += c.jz; }
       c.ry = y0 + angDiff(Math.atan2(-q.ux, -q.uz), y0) * Math.min(1, dt * 5);
       if (c.hv || c.hy || c.vx || c.vz || c.vr || c.or) {   // springs after a bounce or a bump: down and up, pushed aside and back into its lane
         const h = Math.min(dt, 0.04);
@@ -8731,17 +8802,18 @@ float cftWhole() {
     opts = opts || {};
     if (opts.simulate !== false) PM('player', () => updatePlayer(dt));
     PM('tiles', () => pumpTiles(player.pos.x, player.pos.z, opts.budget || 6));
+    const you = dt; if (opts.still) dt = 1e-5;   // time stands still for everybody but you (cft-focus.js)
     if (opts.life !== false) PM('life', () => updateLife(dt));
     if (W.afterLife) W.afterLife(dt);   // cft-wacky.js: moves you, people and cars about once everyone has been placed
     updateFollowers(dt);
-    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0 || (b.hush && !W.sayGate(b.obj))) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
+    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0 || (b.hush && !(W.hushGate || W.sayGate)(b.obj))) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
     { const G = TREEU.cftGale.value, a = 0.65 + 0.5 * Math.sin(TREEU.uWind.value * 0.013); TREEU.uWind.value += dt; G.x = Math.cos(a); G.y = Math.sin(a); G.z = TREEU.uWind.value; G.w = STILL || !FXO.gust ? 0 : 0.6 + 0.5 * Math.max(W.rain || 0, rainNow); }
     PM('lod', () => updateLod(dt));
     PM('detail', () => updateDetail(dt));
-    updateCamera(dt);
+    updateCamera(you);
     if (W.afterCamera) W.afterCamera(dt);   // the mission arrow (cft-game.js): placed once you and the camera stand where they will be drawn
     PM('sky', () => updateSky(dt));
     PM('air', () => updateAir(dt));

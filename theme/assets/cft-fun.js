@@ -195,6 +195,7 @@ function attach(G, api) {
   F.toughOf = () => { const L = G.level(); return CB.toughLow + (CB.tough - CB.toughLow) * clamp((L - 1) / Math.max(1, CB.toughLvl - 1), 0, 1); };
   F.crack = function (m, how) {
     if (!m || m.dead) return;
+    if (m.own) return;   // the ones of cft-payback.js open up by their own rules
     if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
     if (!F.monsters.includes(m) || !F.awake()) return;
     const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
@@ -349,6 +350,7 @@ function attach(G, api) {
     if (w.ranged === 'proj' && G.chaos) { cool = w.rate || 0.5; return G.chaos.fire(w); }  // real projectiles (cft-chaos.js)
     if (chargeGo && !w.ranged) { const Q = D.TUNE.talents.charge; Object.assign(w, { dmg: w.dmg * Q.dmg, stun: (w.stun || 0) + Q.stun, knock: (w.knock || 3) * 1.8, reach: w.reach + Q.reach, arc: Math.max(w.arc || 160, 200), hits: 6, charged: true, word: 'KABONK!' }); }
     // the villains' things: a beige sheet, a cutout, a lamp, an Adjuster, yourself (cft-story.js)
+    if (!w.ranged && G.payback && G.payback.meleeHit(p, f, w)) { cool = 0.34; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }   // Percy, Gnorbert, his fairies (cft-payback.js)
     if (!w.ranged && !lined && G.story && G.story.meleeHit(p, f, w)) { cool = 0.36; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     // a MEGA figment's weak spot (or its huge body) in reach (cft-camp.js)
     if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
@@ -469,6 +471,8 @@ function attach(G, api) {
     return r;
   }
   F.smashProp = smashProp;
+  F.shoo = m => removeMonster(m, true);
+  F.coolTick = dt => { cool -= dt; };   // time stands still, your hands don't (cft-focus.js)
   F.removeMonster = (m, poof) => removeMonster(m, poof);
   F.hitMonster = (m, w, f) => hitMonster(m, w, f || { x: 0, z: 1 });  // outposts + tests
   F.weakMul = (m, type) => { const wk = (m.def && m.def.weak) || (D.MONSTERS[m.kind] || {}).weak; const v = wk && wk[type]; return typeof v === 'number' && v > 0 ? v : 1; };

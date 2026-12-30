@@ -33,6 +33,10 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Three more villains (Careful, Greener, Buzz) and the odd machines | `cft-rogues.js` | adds to `G.story`: `S.props`, `S.megas`, `S.ACTS`; words in cft-rogues-data.js | --rogues |
 | Words of the new villains, machines, powers, surprises | `cft-rogues-data.js` | data only | --rogues |
 | Super powers (cans, Z / J) | `cft-super.js` | `CFTSuper` (`G.super`); numbers `D.SUPER` | --rogues |
+| The insurance man, the gnome king, the gnome charge (G), cars that bounce | `cft-payback.js` | `CFTPayback` (`G.payback`): `ACT` the attacks, `fight` `openUp` `hurt` `swarm`; `W.toughCars` in cft-world `hitProp`; numbers + lines `D.PAYBACK` | --payback |
+| Time stops while aiming (all creatures photographed) | `cft-focus.js` | `CFTFocus` (`G.focus`), cft-game `step`, cft-world `W.frame({still})` | --payback |
+| What your sweetheart says | `cft-partner.js` | `CFTPartner` (`G.partner`): `WATCH` what counts; lines, how often `D.SWEET`; one voice at a time: cft-cine `Cn.tell` | --payback |
+| Who you hear on the street, and people / cars staying out of houses | `cft-ui.js`, `cft-chaos.js`, `cft-world.js` | `W.sayGate` (`D.TUNE.words.street`), `passTick` `chatterTick` (`D.TUNE.chaos.pass/chatter`); `walkOn` `shut` `boxInHouse` `evictCars` `nearNew` (`D.TUNE.world.pedsNear`) | --folk |
 | Small surprises near you | `cft-surprise.js` | `CFTSurprise` (`G.surprise`); one block per id in `EV`; `D.SURPRISE` | --rogues |
 | Villain words and chapters | `cft-story-data.js` | data only | --story |
 | All data: texts, prices, missions, numbers | `cft-content.js` | `D.TUNE` `D.ITEMS` `D.MONSTERS` `D.CAMPAIGN` `D.LIFE` | content_check |

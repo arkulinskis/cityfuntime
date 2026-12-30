@@ -560,6 +560,9 @@ theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and co
 theme/assets/cft-life.js      the five needs: chapters, how loud the figments get, calling somebody, the ending
 theme/assets/cft-rogues.js    three more villains (Careful, Greener & Greener, Buzz) and the odd machines (text in cft-rogues-data.js)
 theme/assets/cft-super.js     super powers that wear off, made better with character points
+theme/assets/cft-payback.js   Percy Premium (too many wrecked cars), King Gnorbert (too many smashed gnomes), the gnome charge on G (text in cft-payback-data.js; tests: --payback)
+theme/assets/cft-focus.js     super visibility: every creature photographed, time stops while you aim
+theme/assets/cft-partner.js   what your sweetheart says about your exploits (lines in cft-payback-data.js)
 theme/assets/cft-surprise.js  fourteen small surprises that happen near you
 theme/assets/cft-story.js     the three villains: taken streets, the snail, scenes with decisions, endings (text in cft-story-data.js)
 theme/assets/cft-foes.js      which figments you meet: the level ladder, introductions, neighbourhood crews, colours and sizes

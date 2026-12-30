@@ -77,6 +77,8 @@ VOICES = {
     "glenn": ("am_echo*0.5+bm_fable*0.5", 0.95, 1.0),         # Glenn, across the street from her
     "buddy": ("am_puck*0.6+am_liam*0.4", 1.2, 1.05),          # Buddy Buzz: never finishes a thought, has another one
     "machine": ("am_onyx*0.5+af_nicole*0.5", 0.84, 0.96),     # the Odd Machine: old, polite, hums
+    "percy": ("bm_daniel*0.6+bm_fable*0.4", 1.1, 1.04),        # Percy Premium, insurance: brisk, delighted by paperwork
+    "gnorbert": ("bm_lewis*0.5+am_santa*0.5", 1.08, 1.3),      # King Gnorbert: very small, very royal
     "sockbaron": ("bm_fable*0.7+am_fenrir*0.3", 1.06, 1.0),
     "parking": ("bf_alice*0.7+af_river*0.3", 0.96, 1.0),
     "moonman": ("am_santa*0.4+am_michael*0.6", 1.1, 1.0),

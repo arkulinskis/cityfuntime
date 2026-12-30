@@ -1364,12 +1364,12 @@ function create(X) {
     return false;
   }
   const _twq = new THREE.Quaternion(), _twi = new THREE.Quaternion(), _twe = new THREE.Euler();
-  function syncModels(dt, only) {   // only = just this figure, wherever it is (W.headShot)
+  function syncModels(dt0, only) {   // only = just this figure, wherever it is (W.headShot)
     camera.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const cx = camera.position.x, cz = camera.position.z;
     for (const g of only ? [only] : modelPeople) {
-      const u = g.userData, m = u.model;
+      const u = g.userData, m = u.model, dt = X.still && X.still() && g !== X.me() ? 0 : dt0;   // time stands still (cft-focus.js)
       if (!g.parent) { if (++m.miss > 240) { modelPeople.delete(g); if (FACES) FACES.drop(u); } continue; }
       m.miss = 0;
       g.getWorldPosition(_gp);

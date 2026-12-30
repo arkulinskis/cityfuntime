@@ -24,6 +24,8 @@
     python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
     python -I tools/live/game_test.py --rogues [OUTDIR]   only roguestest.js (three more villains, odd machines, super powers, small surprises: a bot plays every mission)
     python -I tools/live/game_test.py --home [OUTDIR]     only hometest.js (your homes: keep them, find them, go in)
+    python -I tools/live/game_test.py --payback [OUTDIR]  only paybacktest.js (Percy Premium, King Gnorbert, the gnome charge, time stops while aiming, the sweetheart; CFT_ONLY='"agent"' | '"king"' | '"rest"')
+    python -I tools/live/game_test.py --folk [OUTDIR]     only folktest.js (what you hear from the people on the street; nobody and no car in a house)
     python -I tools/live/game_test.py --snag [OUTDIR]     only snagtest.js (the six games round things you collect, played with the real controls)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -121,7 +123,7 @@ if _start:
 
 def script(name, done, result, wait):
     extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
-    if name == "roguestest.js" and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
+    if name in ("roguestest.js", "paybacktest.js") and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
     return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 
@@ -926,6 +928,10 @@ else:
         steps += script("citytest.js", "__cityDone", "__cityOut", 120000)
     elif "--snag" in flags:
         steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
+    elif "--payback" in flags:
+        steps += script("paybacktest.js", "__payDone", "__payOut", 300000)
+    elif "--folk" in flags:
+        steps += script("folktest.js", "__folkDone", "__folkOut", 200000)
     elif "--home" in flags:
         steps += script("hometest.js", "__homeDone", "__homeOut", 200000)
     elif "--wild" in flags:

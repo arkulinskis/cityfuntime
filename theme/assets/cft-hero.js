@@ -225,7 +225,7 @@ function attach(G, api) {
   // a fan comes running for a selfie, or an admirer brings you a present (gear)
   function startFan(gift) {
     const ped = nearPed(34);
-    if (!ped) return false;
+    if (!ped || (G.fun && G.fun.walled(ped.obj.position))) return false;   // a house in between: somebody else, another time
     ped.ctl = true;
     fan = { ped, t: 0, gift, phase: 'run' };
     return true;
@@ -239,7 +239,7 @@ function attach(G, api) {
       const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
       if (d > 2.1) {
         const sp = Math.min(d, 7 * dt);
-        o.x += dx / d * sp; o.z += dz / d * sp; o.y = W.standAt(o.x, o.z);
+        const e = { x: o.x + dx / d * sp, z: o.z + dz / d * sp }; W.collide(e, 0.35); o.x = e.x; o.z = e.z; o.y = W.standAt(o.x, o.z);
         ped.obj.rotation.y = Math.atan2(-dx, -dz);
         W.animate(ped.fig, 7, dt);
         if (f.t > 0.4 && !f.called) { f.called = true; W.say(ped.obj, f.gift ? 'Wait! I have something for you!' : fill(pick(HY.selfie)), 2.4); }

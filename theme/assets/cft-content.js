@@ -2383,13 +2383,14 @@ D.TUNE = {
     critters: 6, crittersLow: 3,  // animal neighbours around you
     brainrot: [40, 75],           // seconds between rare creatures (one or two out at a time)
     pinatas: 4, balls: 3, manholes: 3, cushions: 4, tubes: 5,   // toys around you (within ~150 m)
-    chatter: [5, 9],              // seconds between meme lines from passers-by
+    pass: [3.5, 6.5, 5],          // somebody you walk past says something: seconds between two, and how near (m)
+    chatter: [4, 7],              // seconds between meme lines from passers-by
     jetFuel: 7, jetThrust: 40, jetUp: 10, jetRefill: 0.35,      // jetpack: seconds of thrust, push, top climb speed, refill per second on the ground (share)
     glideFall: 2.2, glideSpeed: 1.25,                           // Swoop Jacket: fall speed, speed boost
     hitstop: { kill: 0.05, big: 0.12, parry: 0.1 },             // seconds the action freezes on a hit (juice)
     enemyShots: 1,                // enemy projectile damage multiplier
   },
-  world: { peds: 44, pedsLow: 22, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
+  world: { peds: 44, pedsLow: 22, pedsNear: 7, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
   // what passers-by do (cft-crowd.js): errand = chance a second to stop for something (bench, shop window, selfie...), meet = chance that
   // two who pass each other stop to talk, friends = share of walkers with company, scenes = street scenes around you, sceneEvery = seconds between tries
   whimsy: { first: [300, 420], every: [780, 1020], small: 0.4, whale: 0.1 },   // seconds of play between two big silly things, of ANY kind (street event, small surprise, whale): 2026-12-29, the user: "every 15 minutes or so, otherwise it is too much". small / whale = their share
@@ -2547,6 +2548,7 @@ D.COMBAT = D.TUNE.combat;
 D.TUNE.words = {
   appGap: 300,                               // seconds of play between two new apps on the phone (cft-ui.js APP_WHEN)
   grab: 0.6, closeGrab: 0.35,                // a left click this soon (s) after "Click to look around" was on screen / after a sheet closed only takes the mouse
+  street: 5,                                 // in a fight passers-by say one line every so many seconds (none in a busy one)
   near: 14, busy: 3, megaNear: 60, calm: 4,   // a figment this near (m) that is after you = a fight; this many (or a MEGA) = a busy one; over after calm s
   jokeMin: 0.7, queue: 8, newsKeep: 15, wordKeep: 5,   // a newer joke replaces one older than this (s); banners that may wait; s before waiting news is stale (levels, loot and "done" never are)
   cardWait: 25,                               // the card of a new level waits for the end of the fight, at most this long (s)
@@ -2688,7 +2690,7 @@ D.SNAG = {
 };
 // people talking out loud (cft-voices.js): how far you hear them (m), how many at once, loudness, seconds after which a slow
 // clip is dropped, clips kept in memory
-D.TUNE.voices = { range: 24, max: 2, vol: 0.9, late: 1.6, keep: 40 };
+D.TUNE.voices = { range: 30, max: 2, vol: 0.9, late: 1.6, keep: 40 };
 // The sounds of the city (cft-city.js): vol: how loud all of it; beds: how loud what lasts is (traffic, birds, rain) against what happens once; cars: engines heard at once; most: one-off sounds at once; duck / joke / menu:
 // what is left of it while somebody talks, the voice from above tells a joke, a menu is open; bells: hour -> strikes; reach: metres
 D.TUNE.city = { vol: 0.66, beds: 0.42, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };

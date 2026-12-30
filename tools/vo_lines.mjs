@@ -14,7 +14,7 @@ const TALES = process.argv.includes('--tales');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-blocks-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-payback-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-blocks-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word
@@ -83,6 +83,11 @@ if (!TALES) for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // th
 for (const ch of D.CHAPTERS) {
   const raw = C.chapterRaw(ch);
   out.push({ key: C.key('narrator', raw, ''), variant: null, speaker: 'narrator', raw, say: voiceText(C.chapterSay(ch), '', null) });
+}
+// Percy Premium, King Gnorbert, and your sweetheart on what you have done (cft-payback-data.js)
+if (!TALES && D.PAYBACK) {
+  for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
+  for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer
 for (const raw of C.SHOUT.lines(D)) if (!had.has(raw)) out.push({ key: C.key('announcer', raw, ''), variant: null, speaker: 'announcer', raw, say: voiceText(raw, '', null) });

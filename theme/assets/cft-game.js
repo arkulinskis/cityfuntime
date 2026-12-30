@@ -2211,6 +2211,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     dirty();
   }
   G.setRide = setRide;
+  G.offRide = function () { if (G.hero && G.hero.borrowed) { G.hero.park(); refreshFollowers(); } else if (save.equip.ride) setRide(null); };   // somebody takes you out of it
   G.toggleRide = function () {
     if (G.hero && G.hero.borrowed) { G.hero.park(); U.toast('🚗 Parked. Press E next to it to drive again.'); refreshFollowers(); return; }
     if (save.equip.ride) { setRide(null); U.toast('On foot'); return; }
@@ -3284,7 +3285,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.dance) G.dance.tick(dt);
     if (!rt.arrow) makeArrow();
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
-    a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run');   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
+    a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run') && !(G.payback && G.payback.fighting());   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
     if (!a.visible) return;
     const ease = k => 1 - Math.exp(-k * dt), to = g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * ease(13);   // turning over smoothly
     const yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -3413,6 +3414,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.city) G.city.tick(dt, paused);
     if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
     if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
+    if (G.payback) G.payback.tick(dt, paused || rt.busy);
+    if (G.focus) G.focus.tick(dt);
+    if (G.partner) G.partner.tick(dt, paused || rt.busy);
     if (G.foes) G.foes.tick(dt);
     if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
     if (G.aim) G.aim.tick(dt, paused || rt.busy);
@@ -3445,6 +3449,12 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (rt.saveTimer > 25) { rt.saveTimer = 0; doSave('timer'); }
     if (Math.floor(rt.t) % 2 === 0 && refreshAvailability.t !== Math.floor(rt.t)) { refreshAvailability.t = Math.floor(rt.t); refreshAvailability(); }
   }
+  // one step of the world. Super visibility (cft-focus.js): while you aim everything but you stands still, a frame of next to nothing
+  function step(dt, paused, o) {
+    if (G.focus && G.focus.update()) { tick(1e-5, paused); G.focus.live(dt); o.still = true; } else tick(dt, paused);
+    W.frame(dt, o);
+  }
+  G.step = step;
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
@@ -3457,8 +3467,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.inside && G.inside.on) { G.inside.frame(dt); return; }   // in a room: the city sleeps
     const paused = U.isOpen();
     W.controls.enabled = !paused && !rt.busy;
-    tick(dt, paused);
-    W.frame(dt, { simulate: !paused && (!rt.busy || rt.painting), render: !(window.CFT_TEST && window.CFT_TEST.norender) });
+    step(dt, paused, { simulate: !paused && (!rt.busy || rt.painting), render: !(window.CFT_TEST && window.CFT_TEST.norender) });
     U.hud.frame(dt);
   }
   G.stepSim = function (n, render, step) { const h = step || 1 / 30; for (let i = 0; i < n; i++) { tick(h, false); W.frame(h, { budget: 1e9, render: !!render }); } };
@@ -3579,6 +3588,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTBlocks && D.BLOCKS && G.fun) G.blocks = window.CFTBlocks.attach(G, { bump });   // which story lives in which 2 km block (cft-blocks.js, 2026-12-29)
     if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
     if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
+    if (window.CFTPayback && D.PAYBACK && G.story && G.moves) G.payback = window.CFTPayback.attach(G, { bump });   // the insurance man, the gnome king, the gnome charge on G (cft-payback.js, 2026-12-30)
+    if (window.CFTFocus && D.FOCUS && G.aim) G.focus = window.CFTFocus.attach(G, { bump });   // every creature photographed: time stops while you aim (cft-focus.js, 2026-12-30)
+    if (window.CFTPartner && D.SWEET) G.partner = window.CFTPartner.attach(G);   // what your sweetheart says about it all (cft-partner.js, 2026-12-30)
     if (window.CFTSuper && D.SUPER && G.fun) G.super = window.CFTSuper.attach(G, { bump, spawnPickup });   // super powers from odd cans (cft-super.js, 2026-12-29)
     if (window.CFTRogues && D.SUPER && G.story) window.CFTRogues.attach(G, { bump, spawnPickup });   // three more villains + the odd machines: adds to G.story (cft-rogues.js, 2026-12-29)
     if (window.CFTSurprise && D.SURPRISE && G.fun) G.surprise = window.CFTSurprise.attach(G, { bump, spawnPickup });   // small things that just happen (cft-surprise.js, 2026-12-29)
@@ -3669,7 +3681,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['learn', 'home', 'cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
+      for (const n of ['payback', 'focus', 'partner', 'learn', 'home', 'cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
         if (G[n]) off(n, () => G[n].destroy());
         if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
       }

@@ -102,7 +102,7 @@ function attach(G) {
     if (room.stop) room.stop();
     k.cover(true, ''); await sleep(I.quick ? 0 : 480);
     try { if (room.close) room.close(); } catch (e) { console.warn('[cft] inside close', e); }
-    const you = mine && mine.b; giveBack(); I.on = false; I.room = null; K = null;
+    const you = mine && mine.b; giveBack(); I.on = false; I.room = null; K = null; if (G.payback) G.payback.outside();
     document.removeEventListener('keydown', I.key, true);
     k.scene.traverse(o => { if (o.userData && o.userData.shared) return; if (figOf(o, k.people)) return; if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } });
     for (const f of k.figs) if (f !== you && f.parent) { f.parent.remove(f); W.removeObj(f); }

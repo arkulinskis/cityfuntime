@@ -523,6 +523,7 @@ function attach(G, api) {
       }
       // yours: a MEGA figment (cft-camp.js), figments (also in the air), piñatas, balloons, balls, people, street furniture
       let done = false;
+      if (G.payback && !s.hit.has('payback') && G.payback.shotHit(s, o)) { s.hit.add('payback'); impact(s); continue; }
       if (G.story && !s.hit.has('story') && G.story.shotHit(s, o)) { s.hit.add('story'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       if (G.camp && !s.hit.has('mega') && G.camp.shotHit(s, o)) { s.hit.add('mega'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       for (const m of F.monsters) {
@@ -751,7 +752,20 @@ function attach(G, api) {
   }
 
   // ------------------------------------------------------------------ meme chatter from passers-by
+  // somebody you pass says something, once each (2026-12-30): the street is heard as you walk through it, not only when the clock says so
+  let passT = 3;
+  function passTick(dt) {
+    if ((passT -= dt) > 0) return; passT = 0.3;
+    if (calm() || quiet() || !onStory() || !G.allow('chatter') || !W.crowd || W.crowd.talking()) return;
+    const p = P(); let best = null, bd = T.pass[2];
+    for (const q of W.life.peds) { if (q.ctl || q.hold > 0 || q.greeted || !q.obj.parent) continue; const d = Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z); if (d < bd && Math.abs(q.obj.position.y - p.y) < 3) { bd = d; best = q; } }
+    if (!best) return;
+    const t = W.crowd.words(best);
+    if (!W.say(best.obj, t.replace('{name}', G.save.name), Math.max(2.2, 1 + t.length * 0.07), false, t)) return;   // not now (the gate): the next time round
+    best.greeted = 1; passT = rnd(T.pass[0], T.pass[1]); chatT = Math.max(chatT, 2.5);
+  }
   function chatterTick(dt) {
+    passTick(dt);
     chatT -= dt;
     if (chatT > 0) return;
     chatT = rnd(T.chatter[0], T.chatter[1]);

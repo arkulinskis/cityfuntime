@@ -19,7 +19,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-SUITES = ("aim balance blocks boro build camp chaos cine cinema color combat foes fun game gfxset goals hero holes home house life magnet moves rogues rpg scale snag "
+SUITES = ("aim balance blocks boro build camp chaos cine cinema color combat foes folk fun game gfxset goals hero holes home house life magnet moves payback rogues rpg scale snag "
           "story strike stunt tale wacky wild wreck").split()
 SMOKE = r"""(async () => { const G = window.__cft, W = G.W, U = G.ui, A = G.aim, bad = [], sleep = ms => new Promise(r => setTimeout(r, ms));
   const step = async (n, f) => { try { if (f() === false) bad.push(n); await sleep(120); } catch (e) { bad.push(n + ': ' + e.message); } };

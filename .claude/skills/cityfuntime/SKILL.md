@@ -102,6 +102,7 @@ theme/assets/
   cft-cine.js         window.CFTCine.attach(G) -> G.cine: voiced cinematic mission scenes (camera shots, cards, subtitles, phone calls)
   cft-debug.js        window.CFTDebug.attach(G) -> G.debug: the play-test panel (?debug=1 only)
   cft-rogues.js / cft-super.js / cft-surprise.js   three more villains + odd machines / super powers (Z) / small surprises (words: cft-rogues-data.js)
+  cft-payback.js / cft-focus.js / cft-partner.js   Percy + Gnorbert + gnomes on G / time stops while aiming / the sweetheart's words (2026-12-30; data cft-payback-data.js)
   cft-story.js        window.CFTStory.attach(G, api) -> G.story: the three villains (text and missions in cft-story-data.js)
   cft-foes.js         window.CFTFoes.attach(G, api) -> G.foes: the figment ladder (3 kinds at level 1, 25 at 200), introductions, crews, colours + sizes (D.FOES)
   cft-blocks.js       window.CFTBlocks.attach(G, api) -> G.blocks: a story per 2 km block, + cft-blocks-data.js (docs/dev/modules/cft-blocks.md)

@@ -211,7 +211,7 @@ function director(G, U, shell) {
     if (!F || !W || G.state() !== 'play') return (S.fight = 0);
     const p = W.player.pos, aggro = G.D.TUNE.monsters.aggro; let n = 0;
     for (const m of F.monsters) if (!m.dead) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < T.near && d < (m.aggro || aggro) + 3) n++; }
-    const mega = !!G.camp && G.camp.megas.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.megaNear);
+    const mega = !!G.camp && G.camp.megas.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < T.megaNear) || (!!G.payback && G.payback.fighting());
     const storm = !!G.camp && G.camp.inIntro() && !G.camp.calmBefore();
     if (n || mega || storm) { if (t - seenT > T.calm || (storm && !stormy)) S.since = t; seenT = t; }   // the ducks are a new fight
     stormy = storm;
@@ -423,10 +423,14 @@ function director(G, U, shell) {
   const mouse = document.createElement('div'); mouse.className = 'cft-mouse'; mouse.hidden = true; mouse.textContent = '🖱️ Click to look around';
   shell.insertBefore(mouse, $('[data-layer]'));
   const fine = !shell.classList.contains('touch') && !matchMedia('(pointer: coarse)').matches;
-  let freeT = 0, tickT = now(), askT = -99;   // askT: when the label was last on screen
+  let freeT = 0, tickT = now(), askT = -99, streetT = -99;   // askT: when the label was last on screen
   function tick() {
     const W = G.W; if (!W || !shell.isConnected) return;
-    if (!W.popGate) { W.popGate = gate; W.placeWords = place; W.sayGate = obj => !read() || !bystander(obj);
+    if (!W.popGate) { W.popGate = gate; W.placeWords = place; 
+      // the street in a fight (2026-12-30, the user: "it seems people say less"; measured: this gate ate 95 % of their lines): one line
+      // every few seconds, silence only in a big one. hushGate: does a bubble that is up have to go?
+      W.sayGate = obj => { const l = read(); if (!l || !bystander(obj)) return true; if (l > 1 || now() - streetT < T.street) return false; streetT = now(); return true; };
+      W.hushGate = obj => read() < 2 || !bystander(obj);
       const at = new W.THREE.Vector3(); W.onBubble = (obj, text) => { if (obj === W.avatar || obj.getWorldPosition(at).distanceTo(W.player.pos) < T.near) U.log.add({ kind: 'street', e: '💬', who: obj === W.avatar ? 'You' : '', text }); }; }   // what was said close enough to read
     const t = now(), gone = t - tickT; tickT = t;
     if (S.still()) { for (const q of queue) if (q.keep > 2) q.at += gone; }   // a talk doesn't use up their time (a stale countdown just goes)
@@ -511,6 +515,7 @@ function create(G, root) {
           <button type="button" class="cft-hb smart" data-smartbtn title="Web: hold it at a wall, let go to fly on (R)" aria-label="Web"><span data-smart>🕸️</span><kbd>R</kbd><em data-smartn></em></button>
           <button type="button" class="cft-hb smart cft-mouseonly" data-foamhb title="Fire extinguisher: hold it at a fire (Q)" aria-label="Fire extinguisher"><span data-foamicon>🧯</span><kbd>Q</kbd><em data-foamn></em></button>
           <button type="button" class="cft-hb super" data-superhb title="Super power: open an odd can (Z). J = the next one" aria-label="Super power" hidden><span data-supericon>🥫</span><kbd>Z</kbd><em data-supern></em></button>
+          <button type="button" class="cft-hb super gnome" data-gnomehb title="Gnome charge (G): they run at the nearest figments" aria-label="Gnome charge" hidden><span>🍄</span><kbd>G</kbd><em></em></button>
           <button type="button" class="cft-hb photo" data-photo title="Take a photo (P): snaps a creature for the Dex when one is close, otherwise a photo for your Album" aria-label="Take a photo"><span>📸</span><kbd>P</kbd></button>
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (T)" aria-label="Heal"><span>🍵</span><kbd>T</kbd></button>
         </div>
@@ -1025,7 +1030,7 @@ function create(G, root) {
   // ------------------------------------------------------------------ help + start screen
   // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
   const HELP_KEYS = [
-    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space while climbing', 'leap up if you look at the wall, jump off if you look away'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space, or G', 'dodge; with Shift: a low roll'], ['V', 'on / off your ride']]],
+    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space while climbing', 'leap up if you look at the wall, jump off if you look away'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['G', 'dodge, until the gnomes are yours: then they charge'], ['V', 'on / off your ride']]],
     ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
     ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
@@ -1571,6 +1576,7 @@ function create(G, root) {
     // every boss who waits for you, near or far: gold = go, grey = not enough street cred yet; the nearest ready one also at the minimap's edge
     if (G.bosses) G.bosses().forEach((b, i) => markers.push({ x: b.x, z: b.z, color: b.ok ? '#ffc21f' : '#b9b4c8', r: b.ok ? 9 : 7, emoji: '⚔️', ring: b.ok ? '#e0301e' : '#6d6786', edge: b.ok && i === 0, kind: 'keep', top: true }));
     if (G.hero) G.hero.markers(markers);
+    if (G.payback) G.payback.markers(markers);
     for (const id of Object.keys(s.turf)) {
       const t = s.turf[id];
       if (!t.spots) continue;
@@ -1674,7 +1680,7 @@ function create(G, root) {
     else if (/^(Digit|Numpad)1$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.wheel(true); }   // 1 held = the wheel, like the middle mouse button
     else if (/^(Digit|Numpad)[2-4]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 2 distance, 3 elements, 4 powers (cft-aim.js)
     else if (e.code === 'KeyL') { e.preventDefault(); U.loadout(); }
-    else if (e.code === 'KeyG') { if (!e.repeat) G.W.dodgeNow(); }
+    else if (e.code === 'KeyG') { if (!e.repeat) { if (G.payback && G.payback.hasSwarm()) G.payback.swarm(); else G.W.dodgeNow(); } }
     else if (e.code === 'KeyR') { if (!e.repeat) handDown('web'); }
     else if (e.code === 'KeyQ') { if (!e.repeat) handDown('foam'); }
     else if (e.code === 'KeyH') U.help();
@@ -1711,6 +1717,7 @@ function create(G, root) {
   foamB.addEventListener('pointerdown', e => { e.preventDefault(); if (free()) handDown('foam'); });
   $('[data-farhb]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) { mainB.addEventListener(ev, () => { if (G.aim) G.aim.main(false); if (G.fun) G.fun.hold(false); }); for (const b of [smartB, foamB]) b.addEventListener(ev, () => { if (G.aim) G.aim.smart(false); }); }
+  $('[data-gnomehb]').addEventListener('click', () => { if (free() && G.payback) G.payback.swarm(); });
   $('[data-superhb]').addEventListener('click', () => { if (free() && G.super) G.super.use(); });
   $('[data-pickopen]').addEventListener('click', () => { if (free()) G.aim.showPick(true); });
   $('[data-quaff]').addEventListener('click', () => G.fun && G.fun.quaff());

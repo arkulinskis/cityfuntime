@@ -77,6 +77,14 @@ function attach(G) {
       ['🌀 Next crazy thing', () => { const next = D.MISSIONS.find(m => !s().m[m.id] || s().m[m.id].s !== 'done'); if (next) { s().m[next.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + next.title); } }],
       ['🔍 Nearest secret', () => { if (!G.camp) return; const p = P(), q = G.camp.spots.filter(x => !s().camp.secrets[x.id]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (q) { W.teleport(q.x - q.uz * 3, q.z + q.ux * 3); U.toast('🐞 Secret ' + q.id + ' (gap ' + q.gap.toFixed(1) + ' m)'); } else U.toast('🐞 No secret found yet: walk around'); }],
     ]],
+    ['Payback', G.payback ? [   // cft-payback.js, cft-focus.js, cft-partner.js
+      ['💼 The insurance man', () => { story(); G.payback.leave(); delete G.payback.save().ap; G.payback.start('agent'); }],
+      ['👑 The gnome king', () => { story(); G.payback.leave(); delete G.payback.save().kp; G.payback.start('king'); }],
+      ['🍄 Gnomes on G', () => { story(); G.payback.save().king = 'done'; G.payback.test.cool0(); U.toast('🐞 Press G near a figment'); }],
+      ['🚗 Cars bounce on / off', () => { const p = G.payback.save(); p.agent = p.agent === 'done' ? undefined : 'done'; if (p.agent) G.payback.test.tough(); else G.W.toughCars = false; U.toast('🐞 Cars ' + (p.agent ? 'bounce' : 'blow up again')); }],
+      ['👁️ Time stops while aiming', () => { story(); if (s().focus) { delete s().focus; U.toast('🐞 Off again'); } else G.focus.give(); }],
+      ['💗 A sweetheart who notices', () => { story(); s().partner = s().partner || 'sam'; G.partner.on('mega'); }],
+    ] : []],
     ['Super powers', D.SUPER ? [   // odd cans (cft-super.js)
       ['🥫 All cans, rank 1', () => { story(); D.SUPER.LIST.forEach(d => G.super.unlock(d.id)); }],
       ['🥫 All cans, rank 5', () => { story(); D.SUPER.LIST.forEach(d => { G.super.unlock(d.id); s().super.own[d.id] = D.SUPER.MAX; }); U.toast('🐞 Every can at rank 5 (the points are not checked)'); }],
