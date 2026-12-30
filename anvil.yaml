@@ -377,15 +377,15 @@ native_deps:
     <meta name="twitter:description" content="Type your address and your real neighbourhood becomes a 3D game. Bonk monsters with a rubber chicken, glide off roofs, live a whole life. Free in your browser.">
     <meta name="twitter:image" content="https://cityfuntime.arvifun.com/_/theme/og-image.png">
     <link rel="alternate" type="text/plain" title="City Fun Time for AI assistants" href="https://cityfuntime.arvifun.com/llms.txt">
-    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "VideoGame", "@id": "https://cityfuntime.arvifun.com/#app", "name": "City Fun Time", "url": "https://cityfuntime.arvifun.com/", "description": "Type your address and your real neighbourhood becomes a 3D game. Bonk monsters with a rubber chicken, glide off roofs, live a whole life. Free in your browser.", "image": "https://cityfuntime.arvifun.com/_/theme/og-image.png", "inLanguage": "en", "publisher": {"@id": "https://arkvital.com/#org"}, "keywords": "life simulation game, 3D game on real streets, play in your neighbourhood, OpenStreetMap game, city life sim browser, open world browser game, real map game, business sim game, free browser game 3D, funny monster fighting game", "applicationCategory": "GameApplication", "operatingSystem": "Any (web browser)", "featureList": ["Any address rebuilt in 3D from OpenStreetMap, with real hills from Mapterhorn elevation data", "Traffic lights, shop signs on every place, street lamps, parked cars, busy pavements", "214 missions: 110 story missions in 13 chapters, plus 104 side missions and daily odd jobs", "Friends, love, a family and fifteen businesses", "28 kinds of cartoon monster and 25 silly weapons, from a stale baguette to a gnome bazooka", "Climb any wall, swing on webs, glide off roofs with a cape, and drive cars over ramps, loops and rings of fire", "24 surprise street events: a giant goose, a house-sized kitten, a floor that turns to lava", "An album of 84 stickers and photo missions", "Leaderboards for net worth, level, blocks and missions", "Play as a guest; saves stay in the browser"], "audience": {"@type": "Audience", "audienceType": "Players who want a life-sim adventure set in their own neighbourhood"}}, {"@type": "WebSite", "@id": "https://cityfuntime.arvifun.com/#site", "url": "https://cityfuntime.arvifun.com/", "name": "City Fun Time", "publisher": {"@id": "https://arkvital.com/#org"}}, {"@type": "Organization", "@id": "https://arkvital.com/#org", "name": "Arkvital", "url": "https://arkvital.com", "email": "arkvital@outlook.com", "address": {"@type": "PostalAddress", "addressLocality": "Montreal", "addressRegion": "QC", "addressCountry": "CA"}}]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "VideoGame", "@id": "https://cityfuntime.arvifun.com/#app", "name": "City Fun Time", "url": "https://cityfuntime.arvifun.com/", "description": "Type your address and your real neighbourhood becomes a 3D game. Bonk monsters with a rubber chicken, glide off roofs, live a whole life. Free in your browser.", "image": "https://cityfuntime.arvifun.com/_/theme/og-image.png", "inLanguage": "en", "publisher": {"@id": "https://arkvital.com/#org"}, "keywords": "life simulation game, 3D game on real streets, play in your neighbourhood, OpenStreetMap game, city life sim browser, open world browser game, real map game, business sim game, free browser game 3D, funny monster fighting game", "applicationCategory": "GameApplication", "operatingSystem": "Any (web browser)", "featureList": ["Any address rebuilt in 3D from OpenStreetMap, with real hills from Mapterhorn elevation data", "Traffic lights, shop signs on every place, street lamps, parked cars, busy pavements", "256 missions in 19 chapters, plus daily odd jobs", "Friends, love, a family and fifteen businesses", "28 kinds of cartoon monster and 25 silly weapons, from a stale baguette to a gnome bazooka", "Climb any wall, swing on webs, glide off roofs with a cape, and drive cars over ramps, loops and rings of fire", "24 surprise street events: a giant goose, a house-sized kitten, a floor that turns to lava", "An album of 84 stickers and photo missions", "Leaderboards for net worth, level, blocks and missions", "Play as a guest; saves stay in the browser"], "audience": {"@type": "Audience", "audienceType": "Players who want a life-sim adventure set in their own neighbourhood"}}, {"@type": "WebSite", "@id": "https://cityfuntime.arvifun.com/#site", "url": "https://cityfuntime.arvifun.com/", "name": "City Fun Time", "publisher": {"@id": "https://arkvital.com/#org"}}, {"@type": "Organization", "@id": "https://arkvital.com/#org", "name": "Arkvital", "url": "https://arkvital.com", "email": "arkvital@outlook.com", "address": {"@type": "PostalAddress", "addressLocality": "Montreal", "addressRegion": "QC", "addressCountry": "CA"}}]}</script>
     <noscript><div class="seo-noscript">
     <h1>City Fun Time: a life-sim game on your real streets in 3D</h1>
     <p>Type your address and your real neighbourhood becomes a 3D game. Bonk monsters with a rubber chicken, glide off roofs, live a whole life. Free in your browser.</p>
     <p>City Fun Time is a life-simulation game on your real streets. Type your address and the neighbourhood around it is rebuilt in 3D from OpenStreetMap: real buildings, streets, parks, hills, house numbers and shop names, filled with people walking dogs, traffic and pigeons.</p>
-    <p>You arrive with $20 and a backpack, crash on Cousin Max&#x27;s couch and work your way up: errands, odd jobs, a lemonade stand, friends, love, a wedding, kids, fifteen businesses, a penthouse and every block won back from the crews. 214 missions, played at real places near you. Meanwhile 28 kinds of cartoon monster, made of traffic cones, trash cans and hot-dog stands, are loose in the streets, and you bonk them with a rubber chicken, a stale baguette or an electric guitar.</p>
+    <p>You arrive with $20 and a backpack, crash on Cousin Max&#x27;s couch and work your way up: errands, odd jobs, a lemonade stand, friends, love, a wedding, kids, fifteen businesses, a penthouse and every block won back from the crews. 256 missions, played at real places near you. Meanwhile 28 kinds of cartoon monster, made of traffic cones, trash cans and hot-dog stands, are loose in the streets, and you bonk them with a rubber chicken, a stale baguette or an electric guitar.</p>
     <p>Who it's for: Players who want a life-sim adventure set in their own neighbourhood</p>
-    <h2>What it does</h2><ul><li>Any address rebuilt in 3D from OpenStreetMap, with real hills from Mapterhorn elevation data</li><li>Traffic lights, shop signs on every place, street lamps, parked cars, busy pavements</li><li>214 missions: 110 story missions in 13 chapters, plus 104 side missions and daily odd jobs</li><li>Friends, love, a family and fifteen businesses</li><li>28 kinds of cartoon monster and 25 silly weapons, from a stale baguette to a gnome bazooka</li><li>Climb any wall, swing on webs, glide off roofs with a cape, and drive cars over ramps, loops and rings of fire</li><li>24 surprise street events: a giant goose, a house-sized kitten, a floor that turns to lava</li><li>An album of 84 stickers and photo missions</li><li>Leaderboards for net worth, level, blocks and missions</li><li>Play as a guest; saves stay in the browser</li></ul>
-    <h2>Questions</h2><h3>Is the city really my neighbourhood?</h3><p>Yes. Type an address (or use where you are) and the streets, buildings, parks and shop names around it come from OpenStreetMap. The hills are real too, from Mapterhorn&#x27;s open elevation data.</p><h3>Do I need an account?</h3><p>No. Guests play and save in the browser; an account keeps your progress.</p><h3>How long is the game?</h3><p>Long. There are 214 missions: 110 story missions in thirteen chapters plus 104 side missions, and the monsters grow with your level.</p>
+    <h2>What it does</h2><ul><li>Any address rebuilt in 3D from OpenStreetMap, with real hills from Mapterhorn elevation data</li><li>Traffic lights, shop signs on every place, street lamps, parked cars, busy pavements</li><li>256 missions in 19 chapters, plus daily odd jobs</li><li>Friends, love, a family and fifteen businesses</li><li>28 kinds of cartoon monster and 25 silly weapons, from a stale baguette to a gnome bazooka</li><li>Climb any wall, swing on webs, glide off roofs with a cape, and drive cars over ramps, loops and rings of fire</li><li>24 surprise street events: a giant goose, a house-sized kitten, a floor that turns to lava</li><li>An album of 84 stickers and photo missions</li><li>Leaderboards for net worth, level, blocks and missions</li><li>Play as a guest; saves stay in the browser</li></ul>
+    <h2>Questions</h2><h3>Is the city really my neighbourhood?</h3><p>Yes. Type an address (or use where you are) and the streets, buildings, parks and shop names around it come from OpenStreetMap. The hills are real too, from Mapterhorn&#x27;s open elevation data.</p><h3>Do I need an account?</h3><p>No. Guests play and save in the browser; an account keeps your progress.</p><h3>How long is the game?</h3><p>Long. There are 256 missions in nineteen chapters, and the monsters grow with your level.</p>
     <h2>Guides</h2><ul><li><a href="https://cityfuntime.arvifun.com/play-in-your-own-neighbourhood">A game set in your own neighbourhood: how it works</a></li></ul>
     <p><a href="https://cityfuntime.arvifun.com/about">About City Fun Time</a> &middot; <a href="https://cityfuntime.arvifun.com/llms.txt">City Fun Time for AI assistants</a> &middot; Made by <a href="https://arkvital.com">Arkvital</a>, Montreal, Canada. City Fun Time needs JavaScript in your browser.</p>
     </div></noscript>
@@ -415,11 +415,25 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=c569f66f94">
+    <link rel="stylesheet" href="_/theme/app.css?v=0eead0f74d">
+    <script>
+    /* The page needs a moment before Anvil can draw it: say so from the first picture on (2026-12-30). Gone as soon as a page is there. */
+    (function () {
+      var h = document.documentElement, b = document.createElement('div'), t0 = Date.now();
+      b.id = 'cft-boot'; b.setAttribute('role', 'status');
+      b.innerHTML = '<img src="_/theme/icon.svg" alt="" width="96" height="96"><b>City Fun Time</b><p>Opening the city...</p><span class="cf-bar" aria-hidden="true"><i></i></span>';
+      h.appendChild(b); h.classList.add('cft-booting');
+      var iv = setInterval(function () {
+        var there = document.querySelector('.ui-main > *, .ui-main .page-landing, .cft-host');
+        if (!there && Date.now() - t0 < 30000) { if (Date.now() - t0 > 9000) b.querySelector('p').textContent = 'Still opening. The connection is slow.'; return; }
+        clearInterval(iv); h.classList.remove('cft-booting'); b.remove();
+      }, 60);
+    })();
+    </script>
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=68f1eb9112"></script>
-    <script src="_/theme/cft-land.js?v=3c1215bf11" defer></script>
+    <script src="_/theme/cft-kit.js?v=bbd5e8d314"></script>
+    <script src="_/theme/cft-land.js?v=a793c14518" defer></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
     <meta name="cft-asset" content="_/theme/cft-volume.js?v=05f8507acf">
@@ -434,7 +448,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-hair.js?v=7a32816fdf">
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=c480de07c9">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
-    <meta name="cft-asset" content="_/theme/cft-honk.js?v=57bd631663">
+    <meta name="cft-asset" content="_/theme/cft-honk.js?v=070f8be997">
     <meta name="cft-asset" content="_/theme/cft-content.js?v=8cbbb25bf9">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=ecc1918e52">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
@@ -446,7 +460,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-street-outfits.js?v=4b5a359bbd">
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=a30fdff7c5">
-    <meta name="cft-asset" content="_/theme/cft-figures.js?v=56c877e8ac">
+    <meta name="cft-asset" content="_/theme/cft-figures.js?v=6d7a158e2e">
     <meta name="cft-asset" content="_/theme/cft-world.js?v=599ba50077">
     <meta name="cft-asset" content="_/theme/cft-fun.js?v=5147b3e9f4">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=8257d86bbf">
@@ -496,8 +510,8 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-cine.js?v=74ed9a53d6">
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=082b4cee77">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=13a9915cd4">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=25ee5d0d3c">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=f17143f689">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=fc2659ff0b">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=d69a530709">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

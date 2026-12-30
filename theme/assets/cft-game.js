@@ -2661,6 +2661,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       W.pumpAt(q.x, q.z, 40);
       const st = W.loadStatus(q.x, q.z, 200);
       if ((st.total && st.built === st.total && !st.pending) || performance.now() - t0 > 30000) break;
+      U.loading(msg || '🚇 Riding the metro...', false, st.total ? st.built / st.total : null);
       await new Promise(r => requestAnimationFrame(r));
     }
     const w = W.nearestWalk(q.x, q.z, 80);
@@ -3380,7 +3381,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const st = W.loadStatus(start.x, start.z, 260);
       if (st.total && st.built === st.total && !st.pending) { ok = true; break; }
       if (st.built !== lastBuilt) { lastBuilt = st.built; lastProg = performance.now(); }
-      U.loading(st.errors && !st.total ? 'The map server isn\'t answering. Retrying...' : 'Loading your neighbourhood... ' + st.built + ' / ' + Math.max(st.total, 1) + ' blocks');
+      U.loading(st.errors && !st.total ? 'The map server isn\'t answering. Retrying...' : 'Loading your neighbourhood... ' + st.built + ' / ' + Math.max(st.total, 1) + ' blocks', false, st.total ? st.built / st.total : null);
       // give up only when nothing has arrived for 30 s (a slow computer still building is not a broken map), or after 150 s
       if (performance.now() - lastProg > 30000 || performance.now() - t0 > 150000) break;
       await new Promise(r => requestAnimationFrame(r));

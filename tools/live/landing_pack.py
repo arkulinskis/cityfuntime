@@ -97,33 +97,33 @@ def figures():
 
 
 def people():
-    for src, name, h in (("cast", "people", 330),):
+    for src, name, h in (("cast", "people", 0.78),):
         items = []
         for f in sorted((CUT / src).glob("*.png")):
             im = Image.open(f).convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox())
-            k = h / 448 * (1 if src == "cast" else 1) if src == "cast" else min(h / im.height, 250 / im.width)
-            items.append((f.stem, lift(im.resize((max(1, round(im.width * (k if src == "faces" else 0.95))), max(1, round(im.height * (k if src == "faces" else 0.95)))), Image.LANCZOS), 1.12, 1.06)))
-        at, size = pack(items, 1400, OUT / ("land-%s.webp" % name), 84)
-        (CUT / ("%s.json" % name)).write_text(json.dumps({"size": size, "at": at}))
+            items.append((f.stem, lift(im.resize((max(1, round(im.width * h)), max(1, round(im.height * h))), Image.LANCZOS), 1.3, 1.06)))
+        at, size = pack(items, 2000, OUT / ("land-%s.webp" % name), 84)
+        print(json.dumps({"size": size, "at": at}))
 
 
 def stills():
     from json import loads
-    for src, name, w, flip in loads((pathlib.Path(__file__).parent / "landing" / "picks.json").read_text()):
+    for src, name, w, crop in loads((pathlib.Path(__file__).parent / "landing" / "picks.json").read_text()):
         im = Image.open(CUT / src).convert("RGB")
-        if flip:
-            im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        if crop:
+            im = im.crop(crop)
         if w < im.width:
             im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
-        p = OUT / ("land-%s.webp" % name); im.save(p, quality=80, method=6); print(p.name, im.size, p.stat().st_size // 1024, "KB")
+        p = OUT / ("land-%s.webp" % name); im.save(p, quality=82, method=6); print(p.name, im.size, p.stat().st_size // 1024, "KB")
 
 
 def clips():
-    for name, a, n in (("fight", 0, 165), ("glide", 0, 150), ("car", 18, 100)):
+    fs = sorted((CUT / "film" / "wedding").glob("[01]*.jpg")); (CUT / "film" / "wedding.txt").write_text("".join("file '%s'\nduration 0.0333333\n" % f.as_posix() for f in fs))   # two takes in one clip
+    for name, a, n, w in (("fight", 0, 165, 1600), ("glide", 0, 150, 1280), ("car", 18, 100, 1280), ("wedding", 0, 0, 1280)):
         p = OUT / ("land-%s.mp4" % name)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-start_number", str(a), "-i", str(CUT / "film" / name / "%04d.jpg"), "-frames:v", str(n), "-vf", "scale=1040:-2:flags=lanczos",
-                        "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(p)], check=True)
-        im = Image.open(CUT / "film" / name / ("%04d.jpg" % a)).convert("RGB").resize((1040, 586), Image.LANCZOS); im.save(OUT / ("land-%s.webp" % name), quality=78, method=6)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *(["-framerate", "30", "-start_number", str(a), "-i", str(CUT / "film" / name / "%04d.jpg"), "-frames:v", str(n)] if n else ["-f", "concat", "-safe", "0", "-i", str(CUT / "film" / (name + ".txt")), "-r", "30"]), "-vf", "scale=%d:-2:flags=lanczos" % w,
+                        "-c:v", "libx264", "-preset", "slow", "-crf", "28" if name == "fight" else "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(p)], check=True)
+        im = Image.open(CUT / "film" / name / ("%04d.jpg" % a)).convert("RGB").resize((w, w * 9 // 16), Image.LANCZOS); im.save(OUT / ("land-%s.webp" % name), quality=78, method=6)
         print(p.name, p.stat().st_size // 1024, "KB")
 
 
@@ -135,9 +135,9 @@ def street():
     info = json.loads((CUT / "info.json").read_text())
     W, H = info["size"]
     rgb = lambda n: Image.open(CUT / (n + ".png")).convert("RGB")
-    rgb("sky").resize((1280, round(1280 * H / W)), Image.LANCZOS).save(OUT / "land-street-sky.webp", quality=62, method=6)
+    rgb("sky").resize((1920, round(1920 * H / W)), Image.LANCZOS).save(OUT / "land-street-sky.webp", quality=62, method=6)
     layers, items, maps = {}, [], []
-    for name, grid, scale in (("base", 6, 0.8), ("mid", 4, 0.9), ("yellow", 6, 0.9), ("pink", 7, 0.8), ("green", 5, 0.9)):
+    for name, grid, scale in (("base", 6, 1), ("mid", 4, 1), ("yellow", 6, 1), ("pink", 7, 1), ("green", 5, 1)):
         raw = np.fromfile(CUT / (name + ".depth"), np.uint8).reshape(H, W, 4)[::-1].astype(np.float64)
         cov = raw[..., 3]
         inv = (raw[..., 0] * 65536 + raw[..., 1] * 256 + raw[..., 2]) / 16777216 * 2   # one over the distance
@@ -180,7 +180,7 @@ def street():
 
 def goose():
     """The live goose's own first frame, so the picture turns into the scene without a jump."""
-    for src, name, size in (("wide", "land-goose", (2000, 850)), ("tall", "land-goose-tall", (900, 1057))):
+    for src, name, size in (("wide", "land-goose", (2560, 1259)), ("wide", "land-goose-s", (1440, 708)), ("tall", "land-goose-tall", (900, 1057))):
         p = OUT / (name + ".webp"); Image.open(CUT / (src + ".png")).convert("RGB").resize(size, Image.LANCZOS).save(p, quality=80, method=6); print(p.name, p.stat().st_size // 1024, "KB")
 
 

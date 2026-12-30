@@ -28,13 +28,32 @@
     var listen = function (el, ev, fn, o) { el.addEventListener(ev, fn, o); off.push(function () { el.removeEventListener(ev, fn, o); }); };
     var rnd = function (a, b) { return a + Math.random() * (b - a); }, pick = function (a) { return a[Math.random() * a.length | 0]; }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
+    /* ---- "it is coming": a small sign on anything that is not there yet (.cf-wait in app.css) ---- */
+    function sign(el, text) { if (el._wait) return; var s = el._wait = document.createElement('span'); s.className = 'cf-wait'; s.setAttribute('role', 'status'); s.textContent = text; el.appendChild(s); }
+    function unsign(el) { clearTimeout(el._waitT); if (el._wait) el._wait.remove(); el._wait = null; }
+    function soon(el, text, ms) { clearTimeout(el._waitT); el._waitT = setTimeout(function () { if (!dead) sign(el, text); }, ms); }   // only when it takes longer than a blink
+    function pictures() {
+      root.querySelectorAll('.land-shot img:not(.land-grey), img.land-art').forEach(function (im) {
+        if (im.complete && im.naturalWidth) return; var el = im.closest('.land-shot, section'), hero = el.classList.contains('lp-hero'), done = function () { if (!hero) unsign(el); };
+        if (hero) return;   // the goose has its own sign (goose below)
+        listen(im, 'load', done); listen(im, 'error', done); sign(el, 'Loading the picture');
+      });
+      root.querySelectorAll('.land-shot video').forEach(function (v) {
+        var el = v.closest('.land-shot'); if (still) return;
+        listen(v, 'play', function () { if (v.readyState < 3) soon(el, 'Loading the clip', 250); }); listen(v, 'waiting', function () { soon(el, 'Loading the clip', 250); });
+        ['playing', 'pause', 'error'].forEach(function (ev) { listen(v, ev, function () { unsign(el); }); });
+      });
+    }
+    var top = root.querySelector('.lp-hero'), goose = function (on) { if (!top) return; if (on) sign(top, 'The goose is waking up...'); else unsign(top); };
+
     /* ---- pictures: grey underneath, colour on top behind a growing circle ---- */
     function shots() {
       root.querySelectorAll('[data-free]').forEach(function (el) {
         var v = el.querySelector('video'), im = el.querySelector('img');
         if (v) { v.muted = true; v.src = v.dataset.src; if (still) { v.controls = true; } }
         if (still || el._grey) return;
-        var g = document.createElement('img'); g.className = 'land-grey'; g.alt = ''; g.src = v ? v.poster : im.currentSrc || im.src; g.setAttribute('aria-hidden', 'true');
+        var g = document.createElement('img'); g.className = 'land-grey'; g.alt = ''; g.loading = 'lazy'; if (im) listen(g, 'load', function () { im.loading = 'eager'; });   // the colour one is clipped to nothing: a browser never sees a reason to fetch it
+        g.src = v ? v.poster : im.currentSrc || im.src; g.setAttribute('aria-hidden', 'true');
         el.insertBefore(g, el.firstChild); el._grey = g; el.classList.add('is-grey');
       });
       var io = new IntersectionObserver(function (es) {
@@ -187,12 +206,12 @@
 
     /* ---- Honkzilla: the picture at the top comes alive (cft-honk.js); what it does to the page is here ---- */
     function wake() {
-      var top = root.querySelector('.lp-hero'), net = navigator.connection || {}; if (still || dead || !top || !window.CFT || !CFT.load3d || /2g|3g/.test(net.effectiveType || '') || navigator.deviceMemory < 3 || !window.WebGL2RenderingContext) return;
+      var net = navigator.connection || {}; if (still || dead || !top || !window.CFT || !CFT.load3d || /2g|3g/.test(net.effectiveType || '') || navigator.deviceMemory < 3 || !window.WebGL2RenderingContext) { goose(false); return; }
       var at = function () { var a = top.getBoundingClientRect(), b = root.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top }; };
       CFT.load3d().then(function () {
         if (dead) return;
         live = CFTHonk.mount(top, {
-          awake: function () { if (hud) hud.hidden = false; },
+          awake: function () { goose(false); if (hud) hud.hidden = false; },
           say: function (x, y, text, cls) { var o = at(); bit('word goose ' + cls, x + o.x, y + o.y, text, { '--r': rnd(-9, 9) + 'deg' }); },
           stomp: function () { mons.forEach(function (m) { if (m.l === ledges[0] && !m.out && !m.fall) { m.fall = true; m.vy = -rnd(6, 9) * U; m.y -= 1; } }); if (hero.l === ledges[0] && hero.st === 'free') { hero.st = 'cheer'; hero.play('jump', 0.12); } },
           snack: function () {   // somebody small at the front, if there is anybody
@@ -200,8 +219,8 @@
             return { at: function () { var o = at(); return mons.indexOf(m) < 0 || m.out ? null : { x: m.x - o.x, y: m.y - o.y - U * 0.7 }; }, eat: function () { var i = mons.indexOf(m); if (i < 0) return; puff(m.x, m.y); m.gone(); mons.splice(i, 1); } };
           }
         });
-        live.pause(paused);
-      }).catch(function () { /* the picture stays a picture */ });
+        live.pause(paused); if (live.went) live.went.catch(function () { goose(false); });
+      }).catch(function () { goose(false); /* the picture stays a picture */ });
     }
     function start() {
       layer = document.createElement('div'); layer.className = 'land-layer'; layer.setAttribute('aria-hidden', 'true'); root.appendChild(layer);
@@ -216,14 +235,14 @@
       listen(root, 'click', drop); listen(window, 'resize', measure); last = performance.now(); raf = requestAnimationFrame(frame); wake();
     }
     this.debug = function () { return { hero: hero, mons: mons, ledges: ledges, count: count, U: U, still: still, frame: frame, add: add, layer: layer, live: live }; };
-    this.end = function () { dead = true; if (live) live.end(); live = null; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); if (layer) layer.remove(); if (hud) hud.remove(); root.querySelectorAll('[data-free]').forEach(function (el) { clearTimeout(el._alone); }); };
+    this.end = function () { dead = true; if (live) live.end(); live = null; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); if (layer) layer.remove(); if (hud) hud.remove(); root.querySelectorAll('[data-free]').forEach(function (el) { clearTimeout(el._alone); }); root.querySelectorAll('.land-shot, section').forEach(unsign); };
 
     /* ---- the address box: what you typed waits on the start screen (cft-ui.js U.startScreen) ---- */
     try { if (localStorage.getItem('cityfuntime.save.guest')) root.classList.add('has-life'); } catch (e) { /* blocked */ }
-    root.querySelectorAll('[data-land-form]').forEach(function (f) { listen(f, 'submit', function (e) { e.preventDefault(); try { sessionStorage.setItem('cityfuntime.addr', f.elements.q.value.trim().slice(0, 160)); } catch (x) { /* blocked */ } location.hash = '#play'; }); });
+    root.querySelectorAll('[data-land-form]').forEach(function (f) { listen(f, 'submit', function (e) { e.preventDefault(); var b = f.querySelector('button'); if (b) { b.textContent = 'Opening...'; b.disabled = true; } try { sessionStorage.setItem('cityfuntime.addr', f.elements.q.value.trim().slice(0, 160)); } catch (x) { /* blocked */ } location.hash = '#play'; }); });
 
-    shots();
-    var base = '_/theme/', im = new Image(), load = function () { if (dead) return; fetch(base + 'land-figures.json').then(function (r) { return r.json(); }).then(function (d) { data = d; im.onload = function () { if (!dead) { sheet = im; start(); } }; im.src = base + 'land-figures.webp'; }).catch(function () { /* the page is fine without them */ }); };
+    pictures(); shots(); if (!still) goose(true);
+    var base = '_/theme/', im = new Image(), load = function () { if (dead) return; fetch(base + 'land-figures.json?v=4').then(function (r) { return r.json(); }).then(function (d) { data = d; im.onload = function () { if (!dead) { sheet = im; start(); } }; im.src = base + 'land-figures.webp?v=4'; }).catch(function () { goose(false); /* the page is fine without them */ }); };
     if (document.readyState === 'complete') setTimeout(load, 60); else listen(window, 'load', function () { setTimeout(load, 60); });
   }
 

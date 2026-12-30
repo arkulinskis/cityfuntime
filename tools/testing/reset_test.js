@@ -47,7 +47,7 @@ const tick = () => new Promise(r => setTimeout(r, 20));
     store.set('cityfuntime.photos.' + id, '[{"url":"x"}]');
     store.set('cityfuntime.dexpics.' + id, '{"slime":"x"}');
     let reloaded = 0;
-    const ctl = win.CFT.mountGame({ innerHTML: '' }, { exit() {}, reload() { reloaded++; } });
+    const ctl = win.CFT.mountGame({ innerHTML: '', querySelector: () => null }, { exit() {}, reload() { reloaded++; } });
     await ctl.ready;
     ok(win.lastOpts.save && win.lastOpts.save.money === 999999, who + ': the old life loads first');
     win.lastOpts.onReset();

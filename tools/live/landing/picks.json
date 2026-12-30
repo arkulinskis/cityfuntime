@@ -1,2 +1,4 @@
-[["wacky/lava2.jpg", "lava", 1280, 0],
- ["above/riga1.jpg", "riga", 1280, 0], ["above/paris2.jpg", "paris", 900, 0], ["above/newyork1.jpg", "newyork", 900, 0], ["above/montreal1.jpg", "montreal", 900, 0]]
+[["wacky/lava4.jpg", "lava", 1920, null],
+ ["wacky/kit4.jpg", "kitten", 1240, [560, 10, 1640, 857]],
+ ["../cin/cin-us.png", "cinema", 1680, [200, 0, 1880, 1050]],
+ ["above/riga1.jpg", "riga", 1760, null], ["above/paris0.jpg", "paris", 1280, null], ["above/newyork0.jpg", "newyork", 1280, null], ["above/montreal1.jpg", "montreal", 1280, null]]

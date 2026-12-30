@@ -8,57 +8,65 @@
          Keep .lp-hero and its sign-up link (tests look for them). -->
     <div class="page-landing" anvil:dom-node="land">
 <section class="lp-hero">
-  <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=2"><img class="land-art" src="_/theme/land-goose.webp?v=2" width="2000" height="850" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
-  <div class="land-copy">
+  <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=4"><img class="land-art" src="_/theme/land-goose.webp?v=4" srcset="_/theme/land-goose-s.webp?v=4 1440w, _/theme/land-goose.webp?v=4 2560w" sizes="100vw" width="2560" height="1259" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
+  <div class="land-copy"><div class="land-card">
     <h1>There's a giant goose on your street.</h1>
     <p class="lp-lead">City Fun Time rebuilds your real neighbourhood in 3D, straight from the map. Then the monsters move in. Grab a rubber chicken.</p>
     <div anvil:name="guest_cta"><form class="land-form" data-land-form><label for="land-q">Where do you live?</label><div><input id="land-q" name="q" maxlength="160" placeholder="1234 Rue Saint-Denis, Montréal" autocomplete="street-address"><button class="ui-btn accent lg" type="submit">Play there</button></div></form><div class="lp-cta land-again"><a class="ui-btn accent lg" href="#play">Keep playing</a></div>
       <p class="land-small">Free, in your browser. Nothing to download. <a href="#auth/signup">Create an account</a> only if you want your city saved in the cloud.</p></div>
     <div class="lp-cta" anvil:name="member_cta"><a class="ui-btn accent lg" href="#play">Keep playing</a><a class="ui-btn lg" href="#life">My life</a></div>
-  </div>
+  </div></div>
   <span class="land-ground" data-ledge="0.02,0.98" data-mons="duck,cone,goose"></span>
 </section>
 
 <section class="land-sec"><div class="land-wrap">
-  <div class="land-head"><h2>Hit them with whatever you've got.</h2><p>Twenty-five silly weapons, from a stale baguette to a gnome bazooka. Roll out of the way when the ring turns white. Swing when it turns gold.</p></div>
-  <figure class="land-shot" data-free data-ledge="0.05,0.97" data-mons="tomato,bin,rat"><video muted loop playsinline preload="none" poster="_/theme/land-fight.webp" data-src="_/theme/land-fight.mp4" aria-label="A player in a cape swings a guitar and then a rubber chicken at a crowd of cartoon monsters"></video></figure>
-</div></section>
+  <div class="land-head"><h2>Hit them with whatever you've got.</h2><p>Twenty-five silly weapons, from a stale baguette to a gnome bazooka. Roll out of the way when the ring turns white. Swing when it turns gold.</p></div></div>
+  <figure class="land-shot full" data-free data-ledge="0.05,0.97" data-mons="tomato,bin,rat"><video muted loop playsinline preload="none" poster="_/theme/land-fight.webp?v=4" data-src="_/theme/land-fight.mp4?v=4" aria-label="A player in a cape swings a guitar and then a rubber chicken at a crowd of cartoon monsters"></video></figure>
+</section>
 
 <section class="land-parade"><div class="land-wrap">
-  <div class="land-head"><h2>The goose is the polite one.</h2><p>Twenty-seven other kinds of trouble live in your city. We're not telling you what they are. You'll know them when they bite.</p></div>
-  <div class="land-shadows" role="img" aria-label="Eight dark shapes of monsters you have not met yet"><i style="--x:234;--y:0;--w:218;--h:230"></i><i style="--x:0;--y:0;--w:232;--h:230"></i><i style="--x:454;--y:0;--w:120;--h:230"></i><i style="--x:576;--y:0;--w:260;--h:222"></i><i style="--x:262;--y:232;--w:260;--h:215"></i><i style="--x:0;--y:232;--w:260;--h:218"></i><i style="--x:524;--y:232;--w:260;--h:204"></i><i style="--x:0;--y:452;--w:260;--h:163"></i></div>
+  <div class="land-head"><h2>The goose is the polite one.</h2><p>Twenty-seven other kinds of trouble live in your city, and six people who think they run it. We're not telling you who. You'll know them when they bite.</p></div>
+  <div class="land-shadows" role="img" aria-label="Eight dark shapes of monsters you have not met yet"><i style="--x:233;--y:0;--w:218;--h:230"></i><i style="--x:0;--y:0;--w:231;--h:230"></i><i style="--x:453;--y:0;--w:120;--h:230"></i><i style="--x:575;--y:0;--w:260;--h:222"></i><i style="--x:262;--y:232;--w:260;--h:216"></i><i style="--x:0;--y:232;--w:260;--h:217"></i><i style="--x:524;--y:232;--w:260;--h:203"></i><i style="--x:0;--y:451;--w:260;--h:163"></i></div>
 </div></section>
 
 <section class="land-sec"><div class="land-wrap">
   <div class="land-head"><h2>Stairs are for other people.</h2><p>Climb any wall. Sling a web at the next one. Step off the roof and open your cape. Take the car instead, and the street grows ramps, loops and rings of fire.</p></div>
   <div class="land-two">
-    <figure class="land-shot" data-free data-ledge="0.03,0.97" data-mons="hermit,duck"><video muted loop playsinline preload="none" poster="_/theme/land-glide.webp" data-src="_/theme/land-glide.mp4" aria-label="The player glides down an evening street under a red cape"></video><figcaption>Off the roof, cape open</figcaption></figure>
-    <figure class="land-shot" data-free data-ledge="0.05,0.97" data-mons="cart,cone"><video muted loop playsinline preload="none" poster="_/theme/land-car.webp" data-src="_/theme/land-car.mp4" aria-label="A yellow car drives over a boost pad and through burning rings"></video><figcaption>A perfectly normal commute</figcaption></figure>
+    <figure class="land-shot" data-free data-ledge="0.03,0.97" data-mons="hermit,duck"><video muted loop playsinline preload="none" poster="_/theme/land-glide.webp?v=4" data-src="_/theme/land-glide.mp4?v=4" aria-label="The player glides down a sunny street under a red cape"></video><figcaption>Off the roof, cape open</figcaption></figure>
+    <figure class="land-shot" data-free data-ledge="0.05,0.97" data-mons="cart,cone"><video muted loop playsinline preload="none" poster="_/theme/land-car.webp?v=4" data-src="_/theme/land-car.mp4?v=4" aria-label="A yellow car drives over a boost pad and through burning rings"></video><figcaption>A perfectly normal commute</figcaption></figure>
   </div>
 </div></section>
 
 <section class="land-sec"><div class="land-wrap">
   <div class="land-head"><h2>It really is your street.</h2><p>Streets, buildings, parks and shop names come from OpenStreetMap, the hills from real elevation data. These four pictures are all from the game.</p></div>
   <div class="land-places">
-    <figure class="land-shot" data-free data-ledge="0.04,0.96" data-mons="stoplight,goose"><img src="_/theme/land-riga.webp" width="1280" height="800" loading="lazy" decoding="async" alt="The Freedom Monument in Riga with its canal and parks, seen from above in the game"><figcaption>Freedom Monument, Riga</figcaption></figure>
-    <figure class="land-shot" data-free><img src="_/theme/land-paris.webp" width="900" height="562" loading="lazy" decoding="async" alt="Place des Vosges in Paris, seen from above in the game"><figcaption>Place des Vosges, Paris</figcaption></figure>
-    <figure class="land-shot" data-free><img src="_/theme/land-newyork.webp" width="900" height="562" loading="lazy" decoding="async" alt="Washington Square Park in New York, seen from above in the game"><figcaption>Washington Square, New York</figcaption></figure>
-    <figure class="land-shot" data-free data-ledge="0.05,0.95" data-mons="pothole"><img src="_/theme/land-montreal.webp" width="900" height="562" loading="lazy" decoding="async" alt="Carré Saint-Louis in Montréal, seen from above in the game"><figcaption>Carré Saint-Louis, Montréal</figcaption></figure>
+    <figure class="land-shot" data-free data-ledge="0.04,0.96" data-mons="stoplight,goose"><img src="_/theme/land-riga.webp?v=4" width="1760" height="1100" loading="lazy" decoding="async" alt="The Freedom Monument in Riga with its canal and parks, seen from above in the game"><figcaption>Freedom Monument, Riga</figcaption></figure>
+    <figure class="land-shot" data-free><img src="_/theme/land-paris.webp?v=4" width="1280" height="800" loading="lazy" decoding="async" alt="Place des Vosges in Paris, seen from above in the game"><figcaption>Place des Vosges, Paris</figcaption></figure>
+    <figure class="land-shot" data-free><img src="_/theme/land-newyork.webp?v=4" width="1280" height="800" loading="lazy" decoding="async" alt="Washington Square Park in New York, seen from above in the game"><figcaption>Washington Square, New York</figcaption></figure>
+    <figure class="land-shot" data-free data-ledge="0.05,0.95" data-mons="pothole"><img src="_/theme/land-montreal.webp?v=4" width="1280" height="800" loading="lazy" decoding="async" alt="Carré Saint-Louis in Montréal, seen from above in the game"><figcaption>Carré Saint-Louis, Montréal</figcaption></figure>
   </div>
 </div></section>
 
 <section class="land-lava">
-  <img class="land-art" src="_/theme/land-lava.webp" width="1280" height="800" loading="lazy" decoding="async" alt="The whole street has turned to lava and giant donuts float on it">
+  <img class="land-art" src="_/theme/land-lava.webp?v=4" width="1920" height="1200" loading="lazy" decoding="async" alt="The whole street has turned to lava and giant donuts float on it">
   <div class="land-wrap">
-    <div class="land-copy"><h2>Some days the floor is lava.</h2><p>Other days it rains cats and dogs, a cheese meteor shower hits, or a goose decides it has chosen you. Two dozen street events, no warning.</p></div>
-    <figure class="land-shot land-kit"><img src="_/theme/land-kitten.webp" width="970" height="760" loading="lazy" decoding="async" alt="A kitten the size of a house leaps over a street corner"><figcaption>A house-sized kitten. It wants your laser pointer.</figcaption></figure>
+    <div class="land-card"><h2>Some days the floor is lava.</h2><p>Other days it rains cats and dogs, a cheese meteor shower hits, or a goose decides it has chosen you. Two dozen street events, no warning.</p></div>
+    <figure class="land-shot land-kit"><img src="_/theme/land-kitten.webp?v=4" width="1080" height="847" loading="lazy" decoding="async" alt="A kitten the size of a house leaps over a street corner"><figcaption>A house-sized kitten. It wants your laser pointer.</figcaption></figure>
   </div>
   <span class="land-ground" data-ledge="0.02,0.98" data-mons="duck,tomato"></span>
 </section>
 
 <section class="land-sec land-life"><div class="land-wrap">
-  <div class="land-head"><h2>And Nonna Rosa still needs her basil.</h2><p>You start with $20 and Cousin Max's couch. 214 missions happen at real places near you: errands, friends, a crush at the flower shop, a wedding, kids, fifteen businesses, and one day the penthouse.</p></div>
-  <ul class="land-cells folk"><li><i style="--x:0;--y:0;--w:106;--h:335"></i><span>Cousin Max</span></li><li><i style="--x:287;--y:0;--w:148;--h:291"></i><span>Zoe</span></li><li><i style="--x:516;--y:0;--w:88;--h:288"></i><span>Priya</span></li><li><i style="--x:196;--y:0;--w:89;--h:326"></i><span>Jay</span></li><li><i style="--x:769;--y:0;--w:75;--h:284"></i><span>Nonna Rosa</span></li><li><i style="--x:606;--y:0;--w:161;--h:286"></i><span>Kai</span></li><li><i style="--x:846;--y:0;--w:77;--h:282"></i><span>Luna</span></li><li><i style="--x:925;--y:0;--w:94;--h:275"></i><span>Dmitri</span></li><li><i style="--x:1102;--y:0;--w:77;--h:249"></i><span>Noor</span></li><li><i style="--x:108;--y:0;--w:86;--h:328"></i><span>Benny</span></li><li><i style="--x:1021;--y:0;--w:79;--h:273"></i><span>Prof. Okafor</span></li><li><i style="--x:437;--y:0;--w:77;--h:290"></i><span>Sam</span></li></ul>
+  <div class="land-head"><h2>And Nonna Rosa still needs her basil.</h2><p>You start with $20 and Cousin Max's couch. 256 missions happen at real places near you: errands, friends, a crush at the flower shop, kids, fifteen businesses, and one day the penthouse.</p></div>
+  <ul class="land-cells folk"><li><i style="--x:0;--y:0;--w:119;--h:441"></i><span>Cousin Max</span></li><li><i style="--x:893;--y:0;--w:196;--h:374"></i><span>Zoe</span></li><li><i style="--x:673;--y:0;--w:117;--h:378"></i><span>Priya</span></li><li><i style="--x:239;--y:0;--w:116;--h:425"></i><span>Jay</span></li><li><i style="--x:792;--y:0;--w:99;--h:375"></i><span>Nonna Rosa</span></li><li><i style="--x:460;--y:0;--w:211;--h:378"></i><span>Kai</span></li><li><i style="--x:1222;--y:0;--w:131;--h:361"></i><span>Luna</span></li><li><i style="--x:1091;--y:0;--w:129;--h:364"></i><span>Dmitri</span></li><li><i style="--x:1461;--y:0;--w:101;--h:328"></i><span>Noor</span></li><li><i style="--x:121;--y:0;--w:116;--h:430"></i><span>Benny</span></li><li><i style="--x:1355;--y:0;--w:104;--h:358"></i><span>Prof. Okafor</span></li><li><i style="--x:357;--y:0;--w:101;--h:381"></i><span>Sam</span></li></ul>
+</div></section>
+
+<section class="land-sec land-love"><div class="land-wrap">
+  <div class="land-head"><h2>Get married. The cat has the rings.</h2><p>Bring flowers, be charming, propose somewhere nice, and the whole neighbourhood turns up to cry. The cinemas on your map are open too: two real films, popcorn, and a seat next to somebody you like.</p></div>
+  <div class="land-two">
+    <figure class="land-shot" data-free data-ledge="0.04,0.96" data-mons="duck,cone"><video muted loop playsinline preload="none" poster="_/theme/land-wedding.webp?v=4" data-src="_/theme/land-wedding.mp4?v=4" aria-label="A wedding in the park: the bride walks in, the couple kiss under an arch of flowers, she throws the bouquet and they dance under strings of lights"></video><figcaption>Everybody is here</figcaption></figure>
+    <figure class="land-shot" data-free data-ledge="0.05,0.95" data-mons="rat"><img src="_/theme/land-cinema.webp?v=4" width="1680" height="1050" loading="lazy" decoding="async" alt="Two friends share popcorn in the red seats of a small cinema in the game"><figcaption>Sunday, at the movies</figcaption></figure>
+  </div>
 </div></section>
 
 <section class="lp-section ytf ytp" id="watch" aria-labelledby="ytp-h">

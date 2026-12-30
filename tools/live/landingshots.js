@@ -9,13 +9,21 @@
   G.rt.slowmo = 1e9; G.rt.slowK = 1e-9;   // the game's own loop stands still
   s.m['c1-couch'] = { s: 'done', done: 1 }; s.settings.colour = false; s.settings.wet = 'dry'; W.colorOff(true); W.skySat = 1; W.wetMode = 'dry';
   s.camp.intro = 'done'; G.ui.closeAll(); G.rt.busy = false; W.controls.enabled = true;
+  // crisp pictures (2026-12-30, the user: "make sure it does not look hazy"): every pixel of the window, no mist, no soft background,
+  // no motion blur, no dark corners. Take them in a big window (WINDOW=2560,1607) and let landing_pack.py make them smaller.
+  W.setGfx({ preset: 'gorgeous', sw: { res: 'max', fx_mist: 'off', fx_blur: 'off', fx_focus: 'off', fx_rays: 'off' } });
+  const crisp = () => { const P = W.post && W.post.params; if (P) { P.vig = 0; P.con = Math.max(P.con, 1.08); P.bloom = Math.min(P.bloom, 0.3); if (LS.expose && P.exposure !== LS.exposed) LS.exposed = P.exposure *= LS.expose; } if (W.scene.fog) { W.scene.fog.near = 700; W.scene.fog.far = 3000; } };
   for (const k of Object.keys(D.ITEMS)) if (/^w_/.test(k)) s.owned[k] = 1;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const LS = window.LS = {
     G, W, F, s, p, THREE, D, wait,
     // n steps of 1/60 s; the last one drawn
     step(n, draw) { for (let i = 0; i < n; i++) { vt += 1000 / 60; W.input.hold = LS.holdJump || false; G.rt.hitstop = 0; G.stepSim(1, false, 1 / 60); } if (draw) LS.draw(); },
-    draw() { if (LS.nobody) W.avatar.visible = W.cape.group.visible = false; if (G.rt.arrow) G.rt.arrow.visible = false; if (G.rt.beam) G.rt.beam.visible = false; if (LS.clear_air && W.scene.fog) { W.scene.fog.near = 900; W.scene.fog.far = 4000; } W.render(); },
+    draw() { if (LS.nobody) W.avatar.visible = W.cape.group.visible = false; if (G.rt.arrow) G.rt.arrow.visible = false; if (G.rt.beam) G.rt.beam.visible = false; crisp(); W.render(); },
+    // cut-scenes run on the browser's frames: own() takes those over, then frame(ms) is the only thing that moves time
+    own() { const q = []; window.requestAnimationFrame = f => q.push(f); LS.frame = ms => { vt += ms; for (const f of q.splice(0)) try { f(vt); } catch (e) { console.error(e); } }; },
+    // the light beams over missions, homes and loot are signs for a player, not part of a picture
+    noBeams() { W.scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position || !o.material || !o.material.transparent) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (b.max.y - b.min.y > 20 && b.max.x - b.min.x < 8) o.layers.disableAll(); }); },
     hour(h) { s.clock = h; W.setClock(h); },
     async settle(ms) { const end = Date.now() + ms; while (Date.now() < end) { W.pumpAt && W.pumpAt(p.x, p.z, 30); LS.step(1); LS.draw(); await wait(30); } },
     clear() { for (const m of F.monsters.slice()) F.removeMonster(m); },
@@ -25,7 +33,7 @@
     grab(w, h) { LS.draw(); const c = document.createElement('canvas'); c.width = w || src.width; c.height = h || src.height; const k = Math.max(c.width / src.width, c.height / src.height), sw = c.width / k, sh = c.height / k; c.getContext('2d').drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, c.width, c.height); return c; },
     async shot(name, w, h) { return LS.save(LS.grab(w, h), name + '.jpg'); },
     // a clip at 30 frames a second: each(i) sets things up, then two steps pass
-    async film(name, n, each, w, h) { for (let i = 0; i < n; i++) { if (each) each(i); LS.step(2); await LS.save(LS.grab(w, h), name + '/' + String(i).padStart(4, '0') + '.jpg', 0.96); } },
+    async film(name, n, each, w, h) { for (let i = 0; i < n; i++) { if (each) each(i); LS.step(2); LS.noBeams(); await LS.save(LS.grab(w, h), name + '/' + String(i).padStart(4, '0') + '.jpg', 0.96); } },
     // a cut-out: only these objects, see-through behind. The camera stands off to the figure's side, a little in front.
     cut(objs, o) {
       o = o || {}; const S = o.size || 448, V = o.tall || 2.7, at = o.at || p, yaw = (o.yaw || 0), a = o.angle == null ? 0.42 : o.angle, R = W.renderer;

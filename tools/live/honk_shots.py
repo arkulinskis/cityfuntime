@@ -45,13 +45,13 @@ if "serve" in what:
 out.mkdir(parents=True, exist_ok=True)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 FIRST = """(async () => { const D = H.debug(), hero = document.querySelector('.lp-hero'), c = document.querySelector('.land-live'); D.C.k = 0;
-  for (const [n, x, y] of [['wide', 2000, 850], ['tall', 900, 1057]]) { hero.style.width = x + 'px'; hero.style.height = y + 'px'; D.R.setPixelRatio(1); D.R.setSize(x * 2, y * 2, false); D.C.W = x; D.C.H = y; SHADE; await 0; D.draw(); await save(c, n + '.png', 'image/png'); } return D.R.info.render.triangles; })()"""
+  for (const [n, x, y] of [['wide', 2560, 1259], ['tall', 900, 1057]]) { hero.style.width = x + 'px'; hero.style.height = y + 'px'; D.R.setPixelRatio(1); D.R.setSize(x * 2, y * 2, false); D.C.W = x; D.C.H = y; VIEW; await 0; D.draw(); await save(c, n + '.png', 'image/png'); } return D.R.info.render.triangles; })()"""
 TRICK = """(async () => { const D = H.debug(), c = document.querySelector('.land-live'), mv = %s; for (let i = 0; i < 90; i++) D.tick(1 / 60); if (mv === 'honk') D.honk(); else if (mv !== 'life') D.run(mv);
   D.G.yawTo = D.G.yaw = .6; for (let i = 0; i < 36; i++) { for (let k = 0; k < 10; k++) D.tick(1 / 60); D.draw(); const s = document.createElement('canvas'); s.width = %d; s.height = %d; const g = s.getContext('2d'); g.drawImage(c, 0, 0, s.width, s.height); g.fillStyle = '#fff'; g.font = '700 22px sans-serif'; const z = s.width / D.C.W; for (const w of D.words) { const r = w.getBoundingClientRect(); g.fillText(w.textContent, r.left * z, (r.top + r.height * .7) * z); } if (said.length) { const q = said.pop(); said.length = 0; g.fillStyle = '#ffd21f'; g.fillText(q[2], q[0] * z, q[1] * z); } await save(s, mv + String(i).padStart(2, '0') + '.jpg'); } return JSON.stringify(D.words.map(w => [w.textContent, w.getBoundingClientRect().toJSON()])).slice(0, 300); })()"""
 steps = [{"waitFor": "window.H && H.debug().alive", "timeout": 30000}]
 for t in what:
     if t == "first":
-        steps.append({"eval": FIRST.replace("SHADE", "D.shade(0, n)")})
+        steps.append({"eval": FIRST.replace("VIEW", "D.view(n)")})
     else:
         steps += [{"eval": "location.reload()"}, {"wait": 600}, {"waitFor": "window.H && H.debug().alive", "timeout": 30000}, {"eval": TRICK % (json.dumps(t), 300 if PHONE else 640, 354 if PHONE else 338)}]
 sf = out / "steps.json"

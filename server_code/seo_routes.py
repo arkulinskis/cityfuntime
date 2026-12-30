@@ -35,12 +35,12 @@ SEO = {
  "audience": "Players who want a life-sim adventure set in their own neighbourhood",
  "about": [
   "City Fun Time is a life-simulation game on your real streets. Type your address and the neighbourhood around it is rebuilt in 3D from OpenStreetMap: real buildings, streets, parks, hills, house numbers and shop names, filled with people walking dogs, traffic and pigeons.",
-  "You arrive with $20 and a backpack, crash on Cousin Max's couch and work your way up: errands, odd jobs, a lemonade stand, friends, love, a wedding, kids, fifteen businesses, a penthouse and every block won back from the crews. 214 missions, played at real places near you. Meanwhile 28 kinds of cartoon monster, made of traffic cones, trash cans and hot-dog stands, are loose in the streets, and you bonk them with a rubber chicken, a stale baguette or an electric guitar."
+  "You arrive with $20 and a backpack, crash on Cousin Max's couch and work your way up: errands, odd jobs, a lemonade stand, friends, love, a wedding, kids, fifteen businesses, a penthouse and every block won back from the crews. 256 missions, played at real places near you. Meanwhile 28 kinds of cartoon monster, made of traffic cones, trash cans and hot-dog stands, are loose in the streets, and you bonk them with a rubber chicken, a stale baguette or an electric guitar."
  ],
  "features": [
   "Any address rebuilt in 3D from OpenStreetMap, with real hills from Mapterhorn elevation data",
   "Traffic lights, shop signs on every place, street lamps, parked cars, busy pavements",
-  "214 missions: 110 story missions in 13 chapters, plus 104 side missions and daily odd jobs",
+  "256 missions in 19 chapters, plus daily odd jobs",
   "Friends, love, a family and fifteen businesses",
   "28 kinds of cartoon monster and 25 silly weapons, from a stale baguette to a gnome bazooka",
   "Climb any wall, swing on webs, glide off roofs with a cape, and drive cars over ramps, loops and rings of fire",
@@ -60,7 +60,7 @@ SEO = {
   ],
   [
    "How long is the game?",
-   "Long. There are 214 missions: 110 story missions in thirteen chapters plus 104 side missions, and the monsters grow with your level."
+   "Long. There are 256 missions in nineteen chapters, and the monsters grow with your level."
   ]
  ],
  "site": "https://cityfuntime.arvifun.com",
@@ -115,7 +115,7 @@ SEO = {
     {
      "h2": "Your first hour",
      "paras": [
-      "You arrive with $20 and a backpack, and sleep on Cousin Max's couch. Run errands, do odd jobs, open a lemonade stand and get to know people. There are 214 missions, 110 of them in a thirteen-chapter story, played at real places near you. Cartoon monsters will get in the way, and a rubber chicken is a perfectly good answer."
+      "You arrive with $20 and a backpack, and sleep on Cousin Max's couch. Run errands, do odd jobs, open a lemonade stand and get to know people. There are 256 missions in nineteen chapters, played at real places near you. Cartoon monsters will get in the way, and a rubber chicken is a perfectly good answer."
      ]
     }
    ],

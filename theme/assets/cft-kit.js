@@ -48,8 +48,9 @@
   var emoji = emojiFont(/[?&]emojifont=1/.test(location.search));
   // All files are asked for at once and still run in the order of the list (async = false); one after the other, each of the 60 cost
   // a trip to the server (2026-12-28). When one fails, those behind it ran without it: forget them, so "try again" runs them again.
-  function chain(list) {
-    return Promise.all(list.map(script)).catch(function (e) {
+  function chain(list, step) {   // step(done, all): for a bar
+    var n = 0;
+    return Promise.all(list.map(function (x) { return script(x).then(function () { if (step) step(++n, list.length); }); })).catch(function (e) {
       var i = 0; while (i < list.length && loaded[list[i]]) i++;
       list.slice(i).forEach(function (n) { delete loaded[n]; });
       throw e;
@@ -128,7 +129,7 @@
       return ctl;
     },
     emojiFont: emojiFont,
-    load: function () { return emoji.then(function () { return chain(ALL); }); },   // the 3D icons are drawn once: the font first
+    load: function (step) { return emoji.then(function () { return chain(ALL, step); }); },   // the 3D icons are drawn once: the font first
     load3d: function () { return chain(['three.min.js', 'three-gltf.js', 'cft-honk.js']); },   // the live goose on the landing page (cft-land.js)
     key: function () { return 'save.' + (CFT.me ? CFT.me.id : 'guest'); },
     local: function (who) { return get(who ? 'save.' + who : CFT.key(), null); },
@@ -219,8 +220,8 @@
           game = null; window.CFT_GAME = null;
         }
       };
-      var balance = {};
-      ctl.ready = CFT.load().then(function () { return CFT.balance().then(function (b) { balance = b || {}; }); }).then(function () { return CFT.loadSave(); }).then(function (save) {
+      var balance = {}, bar = root.querySelector('.cf-bar'), step = function (n, all) { if (bar) { bar.classList.add('is-known'); bar.style.setProperty('--p', Math.round(n / all * 100)); } };
+      ctl.ready = CFT.load(step).then(function () { return CFT.balance().then(function (b) { balance = b || {}; }); }).then(function () { return CFT.loadSave(); }).then(function (save) {
         if (dead) return;
         if (!save && CFT.adopt) { save = CFT.adopt; CFT.adopt = null; CFT.push(save); }
         root.innerHTML = '';

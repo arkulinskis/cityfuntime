@@ -829,6 +829,7 @@ function create(X) {
         if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; m.map.needsUpdate = true; }   // this game draws in display colours
         if (m.envMapIntensity != null) m.envMapIntensity = 0.5;
         m.metalness = 0;
+        if (m.normalMap) { m.normalMap.dispose(); m.normalMap = null; }   // the relief pictures of the Actor Troop clothes are empty: they lit the clothes from the wrong side (2026-12-30)
         if (GFX) GFX.rim(m);
         if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; }   // one atlas material: hair cards and brows cut out
       });

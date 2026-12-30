@@ -527,7 +527,7 @@ function create(G, root) {
     <div class="cft-banners" data-banners></div>
     <div class="cft-toast" data-toast></div>
     <div class="cft-layer" data-layer></div>
-    <div class="cft-loading" data-loading hidden><div class="cft-spin">🏙️</div><p data-loadtext></p><div data-loadbtns></div><p class="cft-tip" data-tip></p></div>
+    <div class="cft-loading" data-loading hidden><div class="cft-spin">🏙️</div><p data-loadtext></p><span class="cf-bar" data-loadbar aria-hidden="true"><i></i></span><div data-loadbtns></div><p class="cft-tip" data-tip></p></div>
     <div class="cft-flash" data-flash></div>
     <div class="cft-hurt" data-hurt></div>
     <canvas class="cft-confetti" data-confetti></canvas>
@@ -736,11 +736,12 @@ function create(G, root) {
     const s = Math.ceil(secs);
     el.innerHTML = '<span>' + esc(label) + '</span><b class="' + (s <= 10 ? 'low' : '') + '">' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '</b>';
   };
-  U.loading = function (text, error) {
+  U.loading = function (text, error, part) {   // part: how far, 0 to 1 (left out: the bar just runs)
     const el = $('[data-loading]');
     if (text == null) { el.hidden = true; hudEl.hidden = false; return; }
     el.hidden = false; hudEl.hidden = true;
     $('[data-loadtext]').textContent = text;
+    const bar = $('[data-loadbar]'); bar.hidden = !!error; bar.classList.toggle('is-known', part != null); if (part != null) bar.style.setProperty('--p', Math.round(Math.max(0, Math.min(1, part)) * 100));
     $('[data-tip]').textContent = '💡 ' + U.touchWords(D.TIPS[Math.floor(Date.now() / 6000) % D.TIPS.length]);
     $('[data-loadbtns]').innerHTML = error ? '<button class="cft-btn" type="button" onclick="location.reload()">Try again</button>' : '';
   };

@@ -7,7 +7,7 @@ LS.hour(10.5); W.teleport(236.5, -187.35, yaw); await LS.settle(2500); LS.nobody
 const m = G.camp.spawnMega(p.x + ax * 34, p.z + az * 34, D.CAMPAIGN.MEGA.find(x => x.id === 'honk')); m.cd = 99; LS.step(8);
 const O = { x: m.x, y: W.groundAt(m.x, m.z), z: m.z }, H = m.h, cam = W.camera;
 const cx = m.x - ax * 44 + rx * 0.5, cz = m.z - az * 44 + rz * 0.5, eye = [cx, W.groundAt(cx, cz) + 2.4, cz];
-p.x = m.x - ax * 75; p.z = m.z - az * 75; LS.eye(...eye, m.x + rx * 11, O.y + 9, m.z + rz * 11, 64); LS.step(1); W.frame(1e-6, { budget: 1e9, render: false });
+p.x = m.x - ax * 62; p.z = m.z - az * 62; LS.eye(...eye, m.x + rx * 11, O.y + 9, m.z + rz * 11, 64); LS.step(1); W.frame(1e-6, { budget: 1e9, render: false }); W.frame(0.02, { budget: 1e9, render: true });
 m.obj.rotation.y = yaw + Math.PI - 0.9; LS.draw(); await LS.shot('ref', R.domElement.width, R.domElement.height);   // what the live goose has to look like
 G.camp.megas.length = 0; m.obj.visible = false; if (m.label) m.label.visible = false; if (m.tag) m.tag.visible = false; if (m.heart) m.heart.visible = false; if (m.rings) m.rings.forEach(r => { r.mesh.visible = false; });
 const V = new THREE.Vector3(), M = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), names = new Map(Object.entries(W.MAT).map(([k, v]) => [v, k]));
@@ -21,7 +21,7 @@ if (geo.index) await fetch('/_/save?name=car-index.bin', { method: 'POST', body:
 const CM = c.A.clone().premultiply(c.o.matrixWorld);
 hide(cars, true); hide(pick(-38.2, -5.8, n => /car|tint|blobRect/.test(n), 1.2), true);   // that one, and the one half out of the picture
 const TREES = { yellow: [-21.4, -8.9], pink: [-34.2, 6.5], green: [-21.4, 6.5] }, trees = {};
-for (const k in TREES) { trees[k] = pick(...TREES[k], n => /trunkN|crownN/.test(n), 1.5); hide(trees[k], true); }
+for (const k in TREES) { trees[k] = pick(...TREES[k], n => /^(trunk|crown)N?$/.test(n), 1.5); hide(trees[k], true); }
 // beams, dust and other glowing things in the air are not part of the street
 W.scene.children.forEach(o => { if ((o.isMesh || o.isGroup) && o.visible) { const n = o.isMesh && names.get(o.material); if (o.isPoints || (o.isMesh && !o.isInstancedMesh && o.material.type === 'MeshBasicMaterial' && !o.material.map)) o.visible = false; } });
 const beams = []; W.scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && o.geometry.attributes.position) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y; if (h > 40 && w < 8 && o.material.transparent) { o.visible = false; beams.push([o.material.type, w, h]); } } if (o.isPoints) o.visible = false; });

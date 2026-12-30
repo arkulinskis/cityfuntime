@@ -4,7 +4,7 @@ A life-simulation game on your real streets. Type your address and the neighbour
 OpenStreetMap, on its real hills: buildings, streets, parks, house numbers and shop names, filled with people walking dogs, traffic
 (that stops at red lights), pigeons and, after dark, cartoon monsters you bonk with a baguette. You arrive with $20 and a backpack, crash on Cousin Max's couch, and work your way up: errands for Nonna Rosa,
 odd jobs, a lemonade stand, a skateboard, friends, love, a wedding, kids, fifteen businesses, a penthouse, and every block
-won back from the crews. 214 missions, played at real places near you. Built on [Anvil](https://anvil.works); grown out of
+won back from the crews. 256 missions, played at real places near you. Built on [Anvil](https://anvil.works); grown out of
 City Coin Run (`Documents/CLAUDE/citycoinrun`).
 
 - **App repo:** github.com/arkulinskis/cityfuntime (branch `master`). Anvil pulls `master`.
@@ -14,7 +14,8 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
 
 **For everyone (no account needed):**
 - **Landing page** (`#landing`): a level of the game. The hero (filmed from the real engine, see-through
-  background) runs along the pictures and bonks the monsters on them; grey pictures turn to colour (`cft-land.js`).
+  background) runs along the pictures and bonks the monsters on them; grey pictures turn to colour (`cft-land.js`). No header bar:
+  the logo and buttons float on the picture. Anything still on its way says so (`.cf-wait`, `.cf-bar`).
 - **Be a real 3D person:** "Who are you?" on the move-in screen and in Your look offers Actor Troop's 11 characters
   (realistic CC0 MakeHuman bodies with their own clothes and hair: Ava, Diego, Grace, Kenji, Lena, Marcus, Nora, Otis, Raj,
   Zoe, Vitalijs) or your own built look. The same characters play eleven mission givers (Grace is Nonna Rosa, Marcus is
@@ -23,12 +24,11 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
   from Cloudflare R2 (0.7-1.9 MB each) and copy every pose of the game's own figures.
 - **The game** (`#play`, full screen): a move-in screen (name, skin/hair/shirt, then an address search, "use where I am", or six
   featured neighbourhoods in Montréal and New York), then the 3D city. Guests save in the browser.
-- **Quests** (`#quests`): all 214 missions by chapter with status, story, steps and rewards. **Album** (`#album`): 84 stickers in 14
+- **Quests** (`#quests`): all 256 missions by chapter with status, story, steps and rewards. **Album** (`#album`): 84 stickers in 14
   sets plus the photos from photo missions. **Leaderboard** (`#ranks`): net worth, level, blocks, missions.
 
 **In the game:**
-- **Missions:** 110 story missions in 13 chapters (New in Town, The Hustle, Wheels, The Crew, Love, Turf, Boss Mode, Family, The Big Leagues, and the three villain stories)
-  + 104 side stories. People with a yellow **!** stand at real places (cafés, bakeries, banks, libraries, parks...). Step types: go,
+- **Missions:** 256 missions in 19 chapters (New in Town, The Hustle, Wheels, The Crew, Love, Turf, Boss Mode, Family, The Big Leagues, the villain stories, and the side stories "Around the Block"). People with a yellow **!** stand at real places (cafés, bakeries, banks, libraries, parks...). Step types: go,
   talk (with charm-checked choices), collect, deliver (to real house numbers, some timed), buy, have money, reach a stat or level,
   own (home, business, blocks, friends...), pay, escort (slow grandpas, dogs, your partner), chase, race (checkpoints), photo (some
   only at golden hour or night), visit several places, dance-off, quiz, sleep, walk a distance, chat with strangers, tag, defend, count (bonk monsters, help street folk, charm

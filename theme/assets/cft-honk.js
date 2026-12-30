@@ -10,13 +10,13 @@
   var T = {
     still: 1.7,                  // seconds it stays a picture
     rest: [2.2, 4],              // seconds between tricks
-    maxPx: 2.3e6,                // most pixels drawn
+    maxPx: 4.2e6,                // most pixels drawn
     sway: 1.1                    // metres the camera moves with the mouse
   };
   var FIRST = ['word', 'tree', 'stomp', 'car', 'screen', 'snack'];
   // the part of the picture's plane that land-goose.webp (wide) and land-goose-tall.webp (phones) show: left, right, bottom, top
   // (tangents, straight ahead = 0). cft-honk crops them the way the page's CSS crops the picture (object-fit: cover).
-  var VIEW = { wide: [-1.147, 1.147, -0.475, 0.5], tall: [-0.66, 0.14, -0.44, 0.5] };
+  var VIEW = { wide: [-1.22, 1.22, -0.6, 0.6], tall: [-0.66, 0.14, -0.44, 0.5] };
 
   function mount(hero, o) {
     var THREE = window.THREE, dead = false, paused = false, raf = 0, base = o.base || '_/theme/', img = hero.querySelector('img.land-art');
@@ -24,7 +24,6 @@
     var V3 = THREE.Vector3, Q = THREE.Quaternion, v1 = new V3(), v2 = new V3(), v3 = new V3(), q1 = new Q(), q2 = new Q(), q3 = new Q(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4(), eu = new THREE.Euler();
     var rnd = function (a, b) { return a + Math.random() * (b - a); }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); }, ease = function (k) { return k * k * (3 - 2 * k); }, out = function (k) { return 1 - Math.pow(1 - k, 3); };
     var listen = function (el, ev, fn, p) { el.addEventListener(ev, fn, p); off.push(function () { el.removeEventListener(ev, fn, p); }); };
-    var shade = { value: new THREE.Vector4(0, 0, 1, 0) }, res = { value: new THREE.Vector2(1, 1) };
     cv.className = 'land-live'; cv.setAttribute('aria-hidden', 'true');
 
     /* ---- files ---- */
@@ -33,15 +32,6 @@
     function tex(i) { var t = new THREE.Texture(i); t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; }
 
     /* ---- the street: each layer is a sheet of points at the distance the game measured ---- */
-    // the page's dark side (behind the words) is drawn into the street, not over the goose
-    function dark(m) {
-      m.onBeforeCompile = function (sh) {
-        sh.uniforms.uShade = shade; sh.uniforms.uRes = res;
-        sh.fragmentShader = 'uniform vec4 uShade; uniform vec2 uRes;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n{ vec2 p = gl_FragCoord.xy / uRes; float k = uShade.w > .5 ? mix(0., .9, smoothstep(.35, .19, p.y)) + .1 * smoothstep(.19, .04, p.y) : p.x < .54 ? mix(0., .66, clamp((p.x - .42) / .12, 0., 1.)) : mix(.66, .84, clamp((p.x - .54) / .2, 0., 1.)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.09, .07, .2), k * uShade.x); }');
-      };
-      m.customProgramCacheKey = function () { return 'honk-dark'; };
-      return m;
-    }
     function sheet(name, d) {
       var L = info.layers[name], gw = L.grid[0], gh = L.grid[1], st = phone && name === 'base' ? 2 : 1, w = Math.floor((gw - 1) / st) + 1, h = Math.floor((gh - 1) / st) + 1;
       var pos = new Float32Array(w * h * 3), uv = new Float32Array(w * h * 2), ok = new Uint8Array(w * h), idx = [], b = L.box, U = L.uv || [0, 0, 1, 1], ty = Math.tan(info.fov * Math.PI / 360), tx = ty * info.aspect, n = 0, mid = new V3(), low = 1e9;
@@ -55,7 +45,7 @@
       for (j = 0; j < h - 1; j++) for (i = 0; i < w - 1; i++) { var p = j * w + i, q = p + 1, r = p + w, s = r + 1; if (ok[p] && ok[r] && ok[q]) idx.push(p, r, q); if (ok[q] && ok[r] && ok[s]) idx.push(q, r, s); }
       mid.divideScalar(n || 1); if (name !== 'base' && name !== 'mid') { for (k = 0; k < w * h; k++) if (ok[k]) { pos[k * 3] -= mid.x; pos[k * 3 + 1] -= low; pos[k * 3 + 2] -= mid.z; } }
       var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-      var m = new THREE.Mesh(g, dark(new THREE.MeshBasicMaterial({ map: name === 'base' ? S.tBase : S.tThings, transparent: true, alphaTest: 0.03, side: THREE.DoubleSide }))); m.frustumCulled = false;
+      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: name === 'base' ? S.tBase : S.tThings, transparent: true, alphaTest: 0.03, side: THREE.DoubleSide })); m.frustumCulled = false;
       if (name !== 'base' && name !== 'mid') { m.position.set(mid.x, low, mid.z); m.userData.home = m.position.clone(); m.userData.mid = new V3(mid.x, mid.y, mid.z); }
       return m;
     }
@@ -64,7 +54,7 @@
       var c = document.createElement('canvas'); c.width = f[4].width; c.height = f[4].height; var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(f[4], 0, 0); var d = g.getImageData(0, 0, c.width, c.height);
       scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1, 0.3, 3500);
       var y = info.yaw; S.ax = new V3(-Math.sin(y), 0, -Math.cos(y)); S.rx = new V3(Math.cos(y), 0, -Math.sin(y));   // down the street, and to its right
-      var ty = Math.tan(info.fov * Math.PI / 360) * 2600, sky = new THREE.Mesh(new THREE.PlaneGeometry(ty * 2 * info.aspect * 1.25, ty * 2 * 1.25), dark(new THREE.MeshBasicMaterial({ map: S.tSky, depthWrite: false })));
+      var ty = Math.tan(info.fov * Math.PI / 360) * 2600, sky = new THREE.Mesh(new THREE.PlaneGeometry(ty * 2 * info.aspect * 1.25, ty * 2 * 1.25), new THREE.MeshBasicMaterial({ map: S.tSky, depthWrite: false }));
       sky.position.set(0, 0, -2600).applyQuaternion(S.quat).add(S.eye); sky.quaternion.copy(S.quat); sky.renderOrder = -5; sky.frustumCulled = false; scene.add(sky);
       var uvs = sky.geometry.attributes.uv; for (var i = 0; i < uvs.count; i++) uvs.setXY(i, (uvs.getX(i) - 0.5) * 1.25 + 0.5, (uvs.getY(i) - 0.5) * 1.25 + 0.5);
       S.base = sheet('base', d); S.base.renderOrder = 1; scene.add(S.base);
@@ -154,7 +144,7 @@
     var C = { x: 0, y: 0, tx: 0, ty: 0, k: 0, shake: 0, roll: 0, jolt: new V3(), W: 1, H: 1 };
     function size() {
       var r = cv.getBoundingClientRect(); if (!r.width) return; C.W = r.width; C.H = r.height; phone = innerWidth < 760;
-      var d = Math.min(devicePixelRatio || 1, 1.75) * (S.drop || 1); d = Math.min(d, Math.sqrt(T.maxPx / (C.W * C.H))); R.setPixelRatio(d); R.setSize(C.W, C.H, false); res.value.set(cv.width, cv.height); shade.value.set(1, 0, 1, phone ? 1 : 0);
+      var d = Math.min(devicePixelRatio || 1, 2) * (S.drop || 1); d = Math.min(d, Math.sqrt(T.maxPx / (C.W * C.H))); R.setPixelRatio(d); R.setSize(C.W, C.H, false);
     }
     function lens() {   // the same crop as the picture's object-fit: cover
       var tall = o.view ? o.view === 'tall' : /tall/.test(img.currentSrc || ''), v = VIEW[tall ? 'tall' : 'wide'], w = v[1] - v[0], h = v[3] - v[2], a = C.W / C.H, pos = o.view ? [50, 50] : (getComputedStyle(img).objectPosition || '50% 50%').split(' ').map(parseFloat), l = v[0], t = v[3], cw = w, ch = h;
@@ -293,7 +283,7 @@
     img.closest('picture').insertAdjacentElement('afterend', cv);
     var stop = function () { dead = true; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); words.forEach(function (w) { w.style.transform = ''; w.className = 'land-word'; }); hero.classList.remove('is-live'); cv.remove(); if (scene) scene.traverse(function (n) { if (n.geometry) n.geometry.dispose(); if (n.material) { ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach(function (k) { if (n.material[k]) n.material[k].dispose(); }); n.material.dispose(); } }); R.dispose(); };
     listen(cv, 'webglcontextlost', function () { stop(); });   // the picture is still there
-    var went = Promise.all([fetch(base + 'land-street.json').then(function (r) { return r.json(); }), pic('land-street.webp'), pic('land-street-things.webp'), pic('land-street-sky.webp'), pic('land-street-depth.png'), glb('mon-goose.glb'), glb('land-car.glb')]).then(function (f) { if (dead) return; build(f); ready(); });
+    var went = Promise.all([fetch(base + 'land-street.json?v=4').then(function (r) { return r.json(); }), pic('land-street.webp?v=4'), pic('land-street-things.webp?v=4'), pic('land-street-sky.webp?v=4'), pic('land-street-depth.png?v=4'), glb('mon-goose.glb'), glb('land-car.glb?v=4')]).then(function (f) { if (dead) return; build(f); ready(); });
     went.catch(function (e) { if (!dead) stop(); console.warn('Honkzilla stays a picture: ' + (e && e.message || e)); });
     listen(window, 'resize', function () { if (alive) size(); });
     listen(hero, 'pointermove', function (e) { var r = cv.getBoundingClientRect(); C.px = e.clientX - r.left; C.py = e.clientY - r.top; C.tx = clamp(C.px / r.width * 2 - 1, -1, 1); C.ty = clamp(C.py / r.height * 2 - 1, -1, 1); }, { passive: true });
@@ -304,7 +294,7 @@
         if (!alive || paused) return false; var r = cv.getBoundingClientRect(), p = { x: x - r.left, y: y - r.top }; if (p.x < 0 || p.y < 0 || p.x > r.width || p.y > r.height) return false;
         var a = screen(v2.copy(G.g.position).setY(info.h * 0.42)), b = screen(G.head.getWorldPosition(v2)), u = Math.abs(screen(v2.copy(G.g.position).setY(info.h)).y - screen(G.g.position).y); if (Math.hypot(p.x - a.x, p.y - a.y) > u * 0.34 && Math.hypot(p.x - b.x, p.y - b.y) > u * 0.2) return false; poked = p; return true;
       },
-      debug: function () { return { G: G, C: C, S: S, T: T, TRICK: TRICK, scene: scene, cam: cam, R: R, tick: tick, draw: draw, size: size, shade: function (k, view) { shade.value.x = k; res.value.set(cv.width, cv.height); o.view = view; lens(); }, alive: alive, words: words, info: info, run: function (n) { job = (function* () { yield* TRICK[n](); for (;;) yield; })(); }, honk: function () { job = (function* () { yield* honk(true); for (;;) yield; })(); } }; }
+      debug: function () { return { G: G, C: C, S: S, T: T, TRICK: TRICK, scene: scene, cam: cam, R: R, tick: tick, draw: draw, size: size, view: function (v) { o.view = v; lens(); }, alive: alive, words: words, info: info, run: function (n) { job = (function* () { yield* TRICK[n](); for (;;) yield; })(); }, honk: function () { job = (function* () { yield* honk(true); for (;;) yield; })(); } }; }
     };
   }
   window.CFTHonk = { mount: mount, VIEW: VIEW };
