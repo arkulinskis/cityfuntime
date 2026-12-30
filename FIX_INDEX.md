@@ -24,6 +24,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Fists, weapons, figments' health | `cft-fun.js` | `F.attack` `hitMonster` `updateMonsters` `spawnMonster` `F.hurt`, talking to strangers, street events | --fun --combat |
 | Weapon choice, aiming, web, extinguisher | `cft-aim.js` | `A.main` `A.setAim` `A.cycle` `A.wheel` `A.smart` `A.carry` | --aim |
 | How a hit looks | `cft-strike.js` | swings, rings, sparks, buffered press | --strike |
+| You in the arrow games | `cft-dance.js` | `CFTDance.attach`, `start` | --game |
 | Figments' attack patterns, dodging | `cft-moves.js` | `M.think` `M.run`, floor marks | --moves |
 | Which figments come, sizes, colours | `cft-foes.js` | `plan` `roll` `introduce` | --foes |
 | Opening nightmare, waking up, missions map, elements, MEGAs, storms, fire | `cft-camp.js` | `startIntro` `introTick` `endIntro` `wakeTalk` `K.allow` `K.power` | --camp |
@@ -194,6 +195,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Shops, buying | "can't buy", "price" | cft-ui `U.shopPanel`, cft-game `G.buy` | `D.ITEMS`, `D.KINDS[kind].sells` | gametest |
 | Businesses, turf, homes | "a block is too big", "too many posters" | cft-game (`G.buyBiz`, turf: `updateTurf`, `closeWalls`, `nearestTagTarget`, homes: `U.homePanel`) | `D.TUNE.turf`, `D.BUSINESSES`, `D.CREWS`, `D.APARTMENTS` | gametest |
 | Tagging a poster: the picture, the spraying, what E picks | | cft-game (`tagSpot`, `paintWall`, `tagArt`, `posterNear`), cft-world (`W.tagPose`, `W.paintMist`), cft-strike (`S.tagPose`) | `POST_Y`, `TAGW` | gametest |
+| Arrow games (dance-off, shows, lifting): the card, and you doing the moves beside it | "moves look odd", "camera in a wall", "tiles in the ground" | cft-ui `U.dance` (arrows, score), cft-dance (`M` `L` moves, `room` camera place, `travel`, `T`) | `T` in cft-dance.js | gametest |
 | HUD chips, buttons | "button too small on phone" | cft-ui markup at the top of `create`, `U.hud.frame`; CSS `/* ===== the HUD redesign` block (end of app.css) | | --campshots, ui_test --shots |
 | Phone apps, which apps show when | "Street life card wrong", "app missing" | cft-ui `render` + `VIEWS.<app>` (e.g. `VIEWS.street`); `DAY1`, `APP_WHEN` (condition + tip), `appTick`, `appList` (fixed places: save.appSpots), save.apps; numbers on them: `homeScreen` `badge` | `D.TUNE.words.appGap` | --heroshots |
 | Buildings, roads, pavements | "pavement over the road", "roof ledge odd" | cft-world `buildSub` `addWalls` `cornice` `gable` `roofClutter`; constants `KERB_Y` `paveCol` | | --heroshots |

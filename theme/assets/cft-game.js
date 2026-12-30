@@ -1033,7 +1033,7 @@ function mount(root, opts) {
         addMoney(-amt, ''); G.sfx.cash();
         await completeStep(id);
       } else if (step.do === 'dance') {
-        const sc = await U.dance(step.n || 8, (step.speed || 1) * (isFriend('zoe') ? 0.85 : 1), step.title);
+        const sc = await U.dance(step.n || 8, (step.speed || 1) * (isFriend('zoe') ? 0.85 : 1), step.title, { who: G.actorOf(step.who || m.giver, 14), lift: step.gain === 'fit' });
         if (sc >= 0.7) { addStat(step.gain || 'charm', 0.25, true); await completeStep(id); } else { U.banner('So close!', 'You hit ' + Math.round(sc * 100) + '%. You need 70%. Try again!', 'fail'); }
       } else if (step.do === 'quiz') {
         const ok = await U.quiz(step.qs, step.need || Math.ceil(step.qs.length * 0.7), D.CAST[m.giver]);
@@ -2669,7 +2669,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         opts: [{ t: '⚔️ Challenge (' + { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' }[crew.ch] + ')', v: 'go' }, { t: 'Not yet', v: 'n' }] });
       if (v !== 'go') return;
       if (stat('cred') < need) { await U.dialog({ who: null, name: crew.boss, e: crew.e, lines: [crew.boss + ': Come back when the street knows your name. (Street cred ' + need + ')'] }); return; }
-      if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1))) >= 0.7;
+      if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1), null, { who: (rt.actors.get('boss@' + id) || {}).obj })) >= 0.7;
       else if (crew.ch === 'quiz') res = await U.quiz(crew.id === 'latte' ? D.QUIZ.coffee : crew.id === 'oldmoney' ? D.QUIZ.posh : D.QUIZ.trivia, 3, { n: crew.boss, e: crew.e });
       else if (crew.ch === 'cred') res = true;
       else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ key: 'turf-' + crew.id, n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Try again: back on the start line at once, or talk to them later.', 'fail') }); return; }
@@ -3201,6 +3201,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   // it hung where you were a frame ago; now it is placed after you and the camera moved. It points straight at the goal; the maps
   // still draw the way over the streets (G.way).
   function updateArrow(dt) {
+    if (G.dance) G.dance.tick(dt);
     if (!rt.arrow) makeArrow();
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
     a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run');   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
@@ -3508,6 +3509,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
     if (window.CFTBuild && G.aim) G.build = window.CFTBuild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup });   // building things (cft-build.js, 2026-12-24)
     if (window.CFTShow) G.show = window.CFTShow.attach(G);   // the big scenes (cft-show.js + the plug-in file cft-show-scenes.js)
+    if (window.CFTDance) G.dance = window.CFTDance.attach(G);   // the arrow game: you do the moves beside the card (cft-dance.js)
     if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
     if (window.CFTCity) G.city = window.CFTCity.attach(G);   // the sounds of the city (cft-city.js, 2026-12-28); last: it listens to what the others hook
     if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1

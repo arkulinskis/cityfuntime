@@ -929,26 +929,28 @@ function create(G, root) {
   };
 
   // ------------------------------------------------------------------ minigames
-  U.dance = function (n, speed, title) {
+  U.dance = function (n, speed, title, o) {   // o: {who: the figure you dance against, lift: true}. You do the moves beside the card: cft-dance.js
     return new Promise(resolve => {
       const arrows = [['ArrowLeft', '⬅️', 'KeyA'], ['ArrowUp', '⬆️', 'KeyW'], ['ArrowDown', '⬇️', 'KeyS'], ['ArrowRight', '➡️', 'KeyD']];
       const ov = overlay('<div class="cft-card cft-dance"><h3>' + (title || '💃 Dance-off!') + '</h3><p class="muted">Hit the arrow (or WASD) before the ring closes.</p>' +
         '<div class="cft-dance-stage"><div class="cft-dance-ring"></div><div class="cft-dance-arrow">🎵</div></div>' +
         '<div class="cft-dance-score"><span data-hit>0</span> / ' + n + '</div><div class="cft-dance-pads">' +
         arrows.map((a, k) => '<button type="button" data-k="' + k + '">' + a[1] + '</button>').join('') + '</div></div>', 'cft-center');
+      const D3 = G.dance ? G.dance.start(o) : null; if (D3) ov.el.classList.add('cft-dance3d');
       const ring = ov.el.querySelector('.cft-dance-ring'), arr = ov.el.querySelector('.cft-dance-arrow'), hitEl = ov.el.querySelector('[data-hit]');
-      if (G.W) G.W.pose = 'dance';
+      if (G.W && !D3) G.W.pose = 'dance';
+      const shut = ov.close; ov.close = () => { if (D3) D3.stop(); shut(); };
       let i = 0, hits = 0, cur = -1, t0 = 0, win = 1.25 / (speed || 1), raf = 0, done = false, wait = 0;
       function nextBeat() {
         if (i >= n) return end();
         cur = Math.floor(Math.random() * 4); t0 = performance.now(); i++;
-        arr.textContent = arrows[cur][1]; arr.className = 'cft-dance-arrow'; ring.style.transform = 'scale(1)';
+        arr.textContent = arrows[cur][1]; arr.className = 'cft-dance-arrow'; ring.style.transform = 'scale(1)'; ov.el.dataset.k = cur; if (D3) D3.call(cur);
       }
       function judge(k) {
         if (cur < 0 || done) return;
         const t = (performance.now() - t0) / 1000 / win;
-        if (k === cur && t <= 1) { hits++; arr.className = 'cft-dance-arrow ' + (t < 0.55 ? 'perfect' : 'good'); G.sfx.tick(); }
-        else { arr.className = 'cft-dance-arrow miss'; }
+        if (k === cur && t <= 1) { hits++; if (D3) D3.hit(k, t < 0.55); arr.className = 'cft-dance-arrow ' + (t < 0.55 ? 'perfect' : 'good'); G.sfx.tick(); }
+        else { arr.className = 'cft-dance-arrow miss'; if (D3) D3.miss(); }
         hitEl.textContent = hits;
         cur = -1; wait = performance.now() + 260;
       }
@@ -959,15 +961,15 @@ function create(G, root) {
         if (cur < 0) { if (now > wait) nextBeat(); return; }
         const t = (now - t0) / 1000 / win;
         ring.style.transform = 'scale(' + Math.max(0.05, 1 - t) + ')';
-        if (t > 1) { arr.className = 'cft-dance-arrow miss'; cur = -1; wait = now + 260; }
+        if (t > 1) { arr.className = 'cft-dance-arrow miss'; if (D3) D3.miss(); cur = -1; wait = now + 260; }
       }
       function end() {
         done = true; cancelAnimationFrame(raf);
         document.removeEventListener('keydown', key, true);
-        if (G.W) G.W.pose = null;
-        const sc = hits / n;
+        if (G.W && !D3) G.W.pose = null;
+        const sc = hits / n; if (D3) D3.end(sc >= 0.7);
         arr.textContent = sc >= 0.7 ? '🎉' : '😅';
-        setTimeout(() => { ov.close(); resolve(sc); }, 900);
+        setTimeout(() => { ov.close(); resolve(sc); }, D3 ? 1700 : 900);
       }
       function key(e) {
         const k = arrows.findIndex(a => a[0] === e.code || a[2] === e.code);

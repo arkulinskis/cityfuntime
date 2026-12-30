@@ -415,7 +415,7 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=4096882d00">
+    <link rel="stylesheet" href="_/theme/app.css?v=01a9d2a7c8">
     <script>
     /* The page needs a moment before Anvil can draw it: say so from the first picture on (2026-12-30). Gone as soon as a page is there. */
     (function () {
@@ -432,7 +432,7 @@ native_deps:
     </script>
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=cf5141774c"></script>
+    <script src="_/theme/cft-kit.js?v=d05c125c65"></script>
     <script src="_/theme/cft-land.js?v=e560b9f1c5" defer></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
@@ -508,10 +508,11 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-show-scenes.js?v=c4fff72a57">
     <meta name="cft-asset" content="_/theme/cft-show.js?v=6bdda991e4">
     <meta name="cft-asset" content="_/theme/cft-cine.js?v=74ed9a53d6">
+    <meta name="cft-asset" content="_/theme/cft-dance.js?v=72ef4d44a3">
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=082b4cee77">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=13a9915cd4">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=ce4d23b9c3">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=4689008934">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=a7a8ee0dba">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=97e1e91afc">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'
