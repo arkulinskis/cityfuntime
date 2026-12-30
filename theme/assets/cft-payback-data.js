@@ -63,7 +63,7 @@ D.PAYBACK = {
 };
 
 // all creatures in the Dex photographed: time stands still while you aim
-D.FOCUS = { n: 'Super visibility', e: '👁️', d: 'You have photographed every creature there is, and now nothing gets past you: hold the right mouse button to aim and time stops completely. Walk, look, line up as many shots as you like. Let go, and they all fly at once.', r: 90 };
+D.FOCUS = { n: 'Super visibility', e: '👁️', d: 'You have photographed every creature there is, and now nothing gets past you: take aim and time stops completely. Walk, look, line up as many shots as you like. Let go, and they all fly at once.', r: 90 };
 
 // your sweetheart. always: said every time (after `wait` seconds, never over the announcer, a scene, a course or a joke: it waits its turn);
 // the rest now and then: at least `gap` seconds apart, `chance` of the time.

@@ -51,8 +51,9 @@ function analyse(src) {   // -> {free: [[name, line]], scopes}
       case 'SwitchStatement': { walk(n.discriminant, s); const b = Scope(s); n.cases.forEach(c => block(c.consequent, b)); n.cases.forEach(c => { walk(c.test, b); c.consequent.forEach(x => walk(x, b)); }); return; }
       case 'CatchClause': { const b = Scope(s); names(n.param, i => decl(b, i.name, i, 'param')); walk(n.body, b); return; }
       case 'VariableDeclaration': n.declarations.forEach(d => { target(d.id, s, false); walk(d.init, s); }); return;
-      case 'AssignmentExpression': target(n.left, s, true); walk(n.right, s); return;
-      case 'UpdateExpression': if (n.argument.type === 'Identifier') refs.push([n.argument, s, true]); else walk(n.argument, s); return;
+      case 'AssignmentExpression': target(n.left, s, true); if (n.operator !== '=' && n.left.type === 'Identifier') refs.push([n.left, s, false]);   // (t -= dt) <= 0 reads it
+        walk(n.right, s); return;
+      case 'UpdateExpression': walk(n.argument, s); return;
       case 'MemberExpression': walk(n.object, s); if (n.computed) walk(n.property, s); return;
       case 'Property': case 'MethodDefinition': case 'PropertyDefinition': if (n.computed) walk(n.key, s); walk(n.value, s); return;
       case 'LabeledStatement': walk(n.body, s); return;

@@ -19,11 +19,11 @@
 
 function attach(G, api) {
   const D = G.D, W = G.W, U = G.ui, F = G.fun, THREE = W.THREE, S = G.story, T = D.STORY, L = T.ACTLINES, ACTS = S.ACTS, K = S.kit;
-  const { shape, wash, body, front, figure, R, roof, word, shake, isPerson } = K;
-  const LOW = !W.renderer.shadowMap.enabled, GEO = W.GEO, keep = W.keepGeo || (g => g);
+  const { shape, wash, body, front, R, word, shake } = K;
+  const GEO = W.GEO, keep = W.keepGeo || (g => g);
   const save = () => G.save, P = () => W.player.pos;
   const pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), gy = (x, z) => W.standAt(x, z), calm = () => !!(window.CFT_TEST && window.CFT_TEST.calm);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), gy = (x, z) => W.standAt(x, z);
   const synth = () => (G.chaos && G.chaos.synth) || { chirp() {}, noise() {} };
   const put = (r, o, x, z, y) => { o.position.set(x, y == null ? gy(x, z) : y, z); W.scene.add(o); (r.objs = r.objs || []).push(o); return o; };
   const drop = (r, o) => { W.removeObj(o); const i = (r.objs || []).indexOf(o); if (i >= 0) r.objs.splice(i, 1); };

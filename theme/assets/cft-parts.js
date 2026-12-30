@@ -10,7 +10,8 @@
 
    A NEW PART = one row here (or let `python tools/new_part.py <name> "<what it is>"` do everything). Nothing in cft-game.js changes.
    A part that throws is reported once as "PART <name>" (console, note info) and the others go on: before, one mistake in
-   the first part stopped all those behind it, every frame. Every test fails on such a line (console.error).
+   the first part stopped all those behind it, every frame. Every test fails on such a line (console.error); on a player's
+   device it also goes to the admin error list.
 
    A row: name    G.<name>
           is      the global its file sets, with attach(G, api)
@@ -76,6 +77,8 @@ function run(G, api) {
     if (b) { b.times++; return; }
     broken.push({ part, what: msg, times: 1 });
     console.error('PART ' + part + ' ' + msg, (e && e.stack) || '');
+    // the admin error list (server_code/AppStatus.py): the engine's own errors never reached it. The first five of a visit, no player data
+    if (broken.length <= 5 && window.CFT && window.CFT.api) window.CFT.api('log_client_error', ['PART ' + part, msg.slice(0, 1000), String((e && e.stack) || '').slice(0, 4000), location.pathname + location.hash], true).catch(() => {});
   };
   const call = (name, fn, ...a) => { const o = G[name]; if (!o || !o[fn]) return undefined; try { return o[fn](...a); } catch (e) { oops(name, fn, e); } };
   // The world tells one listener per event (W.onSmash = ...). This puts yours behind the one that is there; what yours returns counts, if anything.

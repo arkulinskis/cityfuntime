@@ -78,7 +78,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the fight
   function start(id, again) {
     if (B || !alive) return null;
-    const t = T[id], p = P(), L = G.level(), s = st(); s[id] = 'on';
+    const t = T[id], L = G.level(), s = st(); s[id] = 'on';
     const obj = id === 'agent' ? percy() : kingObj(), at = id === 'king' ? arena() : front(6);
     B = { id, t, obj, voice: id === 'agent' ? 'percy' : 'gnorbert', x: at.x, z: at.z, r: id === 'agent' ? 0.7 : 1.1, h: id === 'agent' ? 2.6 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[id[0] + 'p'] || 0, 0, 2),
       i: 0, act: null, wait: again ? 1.6 : 3.4, open: 0, caught: 0, done: 0, tl: [], things: [], fairies: [], pads: [], t0: G.rt.t, hush: 0, far: 0, high: 0, w0: F.here() };
@@ -326,7 +326,7 @@ function attach(G, api) {
     }
   }
   function bite(g, m, fx, fz, big, miss) {   // it headbutts, and that is the end of the gnome (they are ceramic)
-    const t = T.swarm, y = gy(g.x, g.z); if (miss) return; const w = pick(t.WORDS);
+    const t = T.swarm; if (miss) return; const w = pick(t.WORDS);
     if (big) G.camp.shotHit({ w: { dmg: m.mhp * t.mega, word: w } }, { x: m.x, y: gy(m.x, m.z) + 1, z: m.z });
     else F.hitMonster(m, { dmg: m.mhp * (m.def.boss || m.guard || m.captain || m.champ || m.def.rare ? t.big : t.share), knock: 4, stun: 0.7, type: 'bonk', move: 'car', auto: true, word: w }, { x: fx, z: fz });
     synth().noise(0.12, 3800, 1600, 0.16);
@@ -354,7 +354,6 @@ function attach(G, api) {
     if (wait.t > 0 || P().y - gy(P().x, P().z) > 2.5) return; const w = wait; wait = null; start(w.id, !w.first);
   }
   // you went into a building or came out of one (cft-inside.js stops our clock): he is there at once
-  let inside = false;
   Y.tick = function (dt, paused) {
     if (!alive) return; hud(); watch(dt); if (cd > 0 && !paused) { cd = Math.max(0, cd - dt); if (!cd) { U.feed('🍄', 'The gnomes are ready again (G)'); } }
     if (F.dying) { if (B && !B.leaving) { const id = B.id; line(B, LN(B).won[0], 5); leave(); wait = { id, t: id === 'agent' ? 14 : T.king.back, home: {}, again: true }; if (id === 'king') wait.home = null; outT = 1; } return; }
