@@ -245,16 +245,16 @@ D.BUSINESSES = [
 
 // Rival crews. Each turf belongs to one until you win it. challenge: race | dance | quiz | chase | cred
 D.CREWS = [
-  { id: 'pigeons', n: 'The Pigeon Mafia', e: '🐦', color: '#8b8f9c', boss: 'Don Coo-leone', ch: 'chase', taunt: 'This block belongs to the birds, capisce? Catch me if you can!', lose: 'Coo... fine. The crumbs are yours.', look: { shirt: 0x5c6f8a, pants: 0x1f2937, hat: 0x1f2937, glasses: true } },
+  { id: 'pigeons', n: 'The Pigeon Mafia', e: '🐦', color: '#8b8f9c', boss: 'Don Coo-leone', ch: 'chase', taunt: 'This block belongs to the birds, capisce? Catch me if you can!', slip: 'You got the hat! Only the hat!', lose: 'Coo... fine. The crumbs are yours.', look: { shirt: 0x5c6f8a, pants: 0x1f2937, hat: 0x1f2937, glasses: true } },
   { id: 'latte', n: 'The Latte Lords', e: '☕', color: '#a0715a', boss: 'Barista Bianca', ch: 'quiz', taunt: 'Nobody takes our block without knowing their stuff. Quiz time.', lose: 'Well brewed. Respect.', look: { shirt: 0xa0715a, pants: 0x3a2618, apron: 0xf4f1ea, long: true } },
   { id: 'skaterats', n: 'Skate Rats', e: '🛹', color: '#ef6aa5', boss: 'Kickflip Kenny', ch: 'race', taunt: 'Race me to the checkpoints, slowpoke!', lose: 'Gnarly. You earned the block.', look: { shirt: 0xef6aa5, pants: 0x24324a, hat: 0xf2b134 } },
   { id: 'grannies', n: 'The Bingo Grannies', e: '🧶', color: '#c084fc', boss: 'Granny Smith', ch: 'quiz', taunt: 'Sit down, dearie. Answer my questions and the block is yours.', lose: 'Oh, you clever thing. Come for cookies on Sunday.', look: { shirt: 0xc084fc, pants: 0x8a8a8a, hair: 0xd9d4cc, glasses: true, dress: true } },
   { id: 'buskers', n: 'The Busker Union', e: '🎻', color: '#f59e0b', boss: "Fiddlin' Phil", ch: 'dance', taunt: 'Dance-off! Keep up with my fiddle!', lose: 'You got rhythm, friend.', look: { shirt: 0xf59e0b, pants: 0x5b4636, beard: true, hat: 0x5b4636 } },
-  { id: 'squirrels', n: 'The Squirrel Syndicate', e: '🐿️', color: '#b45309', boss: 'Nutsy', ch: 'chase', taunt: 'You want my nuts? Catch me first!', lose: 'Okay okay, you win! Here, have an acorn.', look: { shirt: 0xb45309, pants: 0x5b4636, hat: 0xb45309 } },
+  { id: 'squirrels', n: 'The Squirrel Syndicate', e: '🐿️', color: '#b45309', boss: 'Nutsy', ch: 'chase', taunt: 'You want my nuts? Catch me first!', slip: 'Zigzag, zigzag, zigzag!', lose: 'Okay okay, you win! Here, have an acorn.', look: { shirt: 0xb45309, pants: 0x5b4636, hat: 0xb45309 } },
   { id: 'spandex', n: 'The Spandex Squad', e: '🚴', color: '#22c55e', boss: 'Lance Pedalton', ch: 'race', taunt: 'Clip in. Hit every checkpoint. Try not to cry.', lose: 'Impressive cadence. The block is yours.', look: { shirt: 0x22c55e, pants: 0x111111, hat: 0xffffff } },
   { id: 'donuts', n: 'The Donut Patrol', e: '🍩', color: '#ec4899', boss: 'Officer Sprinkles', ch: 'cred', taunt: 'Only someone with real street cred runs this block.', lose: 'Fair and square. Have a sprinkle.', look: { shirt: 0x24324a, pants: 0x24324a, hat: 0x24324a } },
   { id: 'murals', n: 'The Mural Mob', e: '🎨', color: '#14b8a6', boss: 'Spray Rae', ch: 'dance', taunt: 'Art is rhythm. Show me yours.', lose: 'Okay, artist. Paint the town.', look: { shirt: 0x14b8a6, pants: 0x1f2937, long: true, bag: 0xf2b134 } },
-  { id: 'dogpark', n: 'The Dog Park Posse', e: '🐕', color: '#84cc16', boss: 'Barkley', ch: 'chase', taunt: "Bet you can't catch me. My dogs can't either!", lose: 'Good human. Very good human.', look: { shirt: 0x84cc16, pants: 0x5b4636 } },
+  { id: 'dogpark', n: 'The Dog Park Posse', e: '🐕', color: '#84cc16', boss: 'Barkley', ch: 'chase', taunt: "Bet you can't catch me. My dogs can't either!", slip: 'Ha! Fetch!', lose: 'Good human. Very good human.', look: { shirt: 0x84cc16, pants: 0x5b4636 } },
   { id: 'influencers', n: 'The Influencer Clique', e: '📸', color: '#f472b6', boss: 'Kayleigh Klicks', ch: 'cred', taunt: 'Like, do you even have followers? Street cred, babe.', lose: 'OMG. Fine. Tagging you as the new queen of the block.', look: { shirt: 0xf472b6, pants: 0xf4f1ea, long: true, glasses: true } },
   { id: 'oldmoney', n: 'The Old Money Club', e: '🎩', color: '#64748b', boss: 'Sir Reginald Pennywise', ch: 'quiz', taunt: 'A gentleman settles matters with wit. Answer, if you can.', lose: 'Jolly good show. The block is yours, old sport.', look: { shirt: 0x1f2937, pants: 0x1f2937, hat: 0x111111, glasses: true, beard: true } },
 ];
@@ -2262,6 +2262,7 @@ D.MOVES = {
 
 D.TUNE = {
   turf: { gap: 11, reach: [45, 70, 110, 220] },   // a block's 4 posters: metres between two of them, and how far from the first (widens only where houses are few)
+  learn: { calm: 1.1, fight: 15, vol: 1, perChar: 85, count: 0.6, xp: 40, smarts: 0.5, retry: 20, tellAt: 4 },   // cft-learn.js: quiet seconds before the lesson goes on, no angry figment this near (m), loudness, ms a letter takes at most, share you must have heard, what a lesson pays, seconds before asking again, minutes of play until the tip
   faces: { near: 60, every: 0.45, calm: 24 },   // head shots for dialogs and name plates: people this near get theirs in advance (m), seconds between two, no figment this near (m)
   combat: {                       // cft-fun.js: wind-up, tough until dodged, then open (also read as D.COMBAT)
     wind: [0.55, 1.05],           // seconds a figment winds up before it strikes (random in this range)
@@ -2649,8 +2650,13 @@ D.TUNE.jokes = { vol: 0.95, after: 1.1, patience: 6 };
 // run*: speed (m/s, you run 12.5), seconds of a dash, of a rest, grab distance; dial*: radians a second, width of the gold;
 // cupT: seconds per swap; rain*: how many fall, how many you need, seconds between them and to the ground, how near is caught;
 // balloonY: metres up (you reach 1.75 + a 1.4 m jump)
+// a boss who runs from you: metres a second (base + ring of the block, never over max: you run 12.5), seconds and speed of the burst at the start and after a grab,
+// how fast he tires, how often you have to grab him, seconds you have
+D.TUNE.chase = { base: 8.5, ring: 0.25, max: 10.5, dash: 2, burst: 17, tire: 0.008, grabs: 3, time: 75, slip: ['HUP!', 'SLIPPERY!', 'MISSED THE COLLAR!'] };
 D.TUNE.snag = { near: 3.4, all: 4, give: 3, pay: 2, payLvl: 0.3, xp: 5, runV: 12, runDash: 1.5, runRest: 0.95, grab: 1.45, dialV: 2.7, dialW: 1.05, dialMin: 0.42, cupT: 0.42,
-  rainN: 6, rainNeed: 4, rainGap: 0.95, rainFall: 1.55, rainR: 1.15, balloonY: 3.05 };
+  rainN: 6, rainNeed: 4, rainGap: 0.95, rainFall: 1.55, rainR: 1.15, balloonY: 3.05,
+  recent: 9,   // the last so many games don't come again yet
+  moleUp: 1.5, ropeV: 1.9, warmR: 1.3, gateW: 1.25, sneakRun: 6.5, sneakTurn: 0.35, headR: 1.1, headT: 1.5, pairsBad: 3, tug: 0.09, tugBack: 0.22, floorT: 1.7 };
 D.SNAG = {
   kinds: {
     run: { e: '🏃', t: 'It has legs!', word: 'IT HAS LEGS!', how: 'Chase it. Grab it twice while it catches its breath.' },
@@ -2659,14 +2665,23 @@ D.SNAG = {
     tiles: { e: '🎹', t: 'Play it back', word: 'IT KNOWS A TUNE!', how: 'Watch the tune.' },
     rain: { e: '🌧️', t: 'Catch it', word: 'HEADS UP!', how: 'Stand where they land. Catch four.' },
     balloons: { e: '🎈', t: 'Pop the balloons', word: 'IT IS FLOATING OFF!', how: 'Jump into all three balloons (Space).' },
+    mole: { e: '🕳️', t: 'Bonk it', word: 'IT WENT UNDER!', how: 'Run to the hole it pops out of and press E. Four times.' },
+    rope: { e: '🪢', t: 'Jump the bar', word: 'SKIPPING TIME!', how: 'Jump over the bar (Space). Four times.' },
+    warm: { e: '🌡️', t: 'Warm or cold?', word: 'IT DUG ITSELF IN!', how: 'Walk about, listen to the beeps.' },
+    gate: { e: '🌀', t: 'Through the gaps', word: 'DEFENCES UP!', how: 'Two turning walls. Walk in through the gaps.' },
+    sneak: { e: '🤫', t: 'Sneak up on it', word: 'IT IS SHY!', how: 'Creep up on it while it looks away.' },
+    odd: { e: '🕵️', t: 'Spot the fake', word: 'WHICH ONE?', how: 'One of the six is different. Stand at it and press E. Twice.' },
+    header: { e: '⚽', t: 'Keep it up', word: 'USE YOUR HEAD!', how: 'Stand in the ring and head it. Five times.' },
+    pairs: { e: '🃏', t: 'Find the pairs', word: 'IT PLAYS CARDS!', how: 'Turn two cards that match.' },
+    tug: { e: '💪', t: 'Pull it out', word: 'IT IS STUCK!', how: 'Press E as fast as you can.' },
+    floor: { e: '🌋', t: 'The floor is hot', word: 'HOT, HOT, HOT!', how: 'Get to the green tile before it flares up. Four times.' },
   },
-  // which games suit which thing, the best first; the others follow
-  like: { lemon: ['run', 'rain', 'cups'], cart: ['dial', 'tiles', 'run'], herb: ['balloons', 'cups', 'rain'], vinyl: ['tiles', 'dial', 'cups'], rose: ['balloons', 'cups', 'dial'], spray: ['dial', 'rain', 'run'], teddy: ['run'],
-    dumbbell: ['dial', 'balloons', 'run'], key: ['cups'], note: ['tiles', 'rain', 'run'], ball: ['run', 'rain', 'balloons'], bone: ['run', 'cups', 'rain'], battery: ['dial', 'cups', 'run'], part: ['dial', 'cups', 'run'], egg: ['run', 'cups', 'balloons'],
-    leaf: ['rain', 'balloons', 'run'], glitter: ['rain', 'tiles', 'balloons'], coin: ['rain', 'cups', 'dial', 'run'], clue: ['cups', 'dial', 'run'], book: ['run', 'balloons', 'cups'], postcard: ['rain', 'run', 'balloons'] },
   cups: { watch: 'Watch the cup it is under.', pick: 'Stand at a cup and press E.' },
   tiles: { watch: 'Watch the tune.', play: 'Step on the same pads, in the same order.' },
-  e: { dial: '🎯 Stop!', cups: '🥤 This one!' },
+  e: { dial: '🎯 Stop!', cups: '🥤 This one!', mole: '🔨 Bonk!', warm: '⛏️ Dig here', odd: '🕵️ This one!', pairs: '🃏 Turn it', tug: '💪 Pull!' },
+  bonk: ['BONK!', 'BOP!', 'GOTCHA!', 'DOINK!'], plop: ['PLOP!', 'POP!', 'OUT IT COMES!'], seen: ['I SAW THAT!', 'HEY!', 'YOU MOVED!'],
+  rope: { stand: 'Stand inside the ring, then jump over the bar.' }, warm: ['Freezing. Try another way.', 'Cold.', 'Warmer...', 'Hot!', 'BOILING! Press E to dig.'],
+  sneak: ['It looks away: creep closer. No running, it hears you.', 'FREEZE!'], pairs: { watch: 'Remember where they are.', pick: 'Stand on a card and press E. Find the pair.' },
   leap: ['HUP!', 'SLIPPERY!', 'OVER YOU!'], pant: ['*wheeze*', 'PHEW...', 'STITCH!', 'ONE SEC...'],
   miss: ['SO CLOSE!', 'ALMOST!', 'AGAIN!', 'NEARLY!'], give: ['FINE. TAKE IT.', 'OKAY, YOU WIN.'],
   ok: ['GOT IT!', 'GOTCHA!'], good: ['NICE!', 'SMOOTH!', 'CLEAN!'], perfect: ['PERFECT!', 'FLAWLESS!', 'SHOW-OFF!'], ride: 'This one needs your feet. Hop off your ride (V).',

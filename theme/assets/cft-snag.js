@@ -1,24 +1,24 @@
 /* City Fun Time: things worth collecting put up a fight (2026-12-28, the user: "missions to collect stuff, where you run to a
    location, then it auto-collects and you have to run to the next point... not interactive enough... more dopamine through a
-   challenge at those points"). When you reach a mission's thing it starts one of six short games on the spot, a different one at
-   every stop. Everything is walking, jumping and E, so a phone can do all of it:
+   challenge at those points"). When you reach a mission's thing it starts one of sixteen short games on the spot, never one
+   of the last nine (TUNE.recent). Everything is walking, jumping and E, so a phone can do all of it:
      run      it grows legs and bolts, in bursts; grab it while it catches its breath
      dial     a needle races round a ring over it: E when it is on the gold, three times
      cups     it hides under one of three cups, they shuffle: E at the right one
      tiles    four pads play a tune: step on them in the same order
      rain     it bursts into copies that drop from the sky: be under them
      balloons it hangs from three balloons: jump into each one
+   and ten more in cft-snag-more.js (2026-12-30): mole, rope, warm, gate, sneak, odd, header, pairs, tug, floor.
    Nobody gets stuck: every miss makes it easier, the third one (TUNE.give) hands it over. No misses and quick = PERFECT; every
    game won without a miss adds to a streak that pays more. In a long list only some of the things do this (chosen()).
    const S = CFTSnag.attach(G, api)   by cft-game.js (G.snag = S). api: {bump, collect(k)}
    S.guards(k) the thing doesn't just come to you · S.moving(k) this file draws it now · S.reached(k) you are there ·
    S.interaction(p) · S.goal(missionId) · S.tick(dt, paused) · S.g the game going on or null · S.destroy()
-   Data: D.TUNE.snag, D.SNAG (cft-content.js). State: save.snag {n, perfect, streak, best, told}. Counters: snags, snagperfect.
+   Data: D.TUNE.snag, D.SNAG (cft-content.js). State: save.snag {n, perfect, streak, best, told, last: the games you had lately}. Counters: snags, snagperfect.
    The suites play without it unless CFT_TEST.snag (snagtest.js). */
 (function () {
 'use strict';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
-const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const NOTES = [523, 659, 784, 988], PADS = [0xff5c8a, 0xffc21f, 0x35c46a, 0x38a8f8];
 
 function attach(G, api) {
@@ -26,7 +26,7 @@ function attach(G, api) {
   const P = () => W.player.pos, S = { g: null }, shell = U.canvas.parentElement;
   let alive = true, rideTold = 0;
   const geos = [], mats = [], keepG = g => (geos.push(g), g), keepM = m => (mats.push(m), m);
-  function st() { const s = G.save; if (!s.snag || typeof s.snag !== 'object') s.snag = {}; const q = s.snag; for (const k of ['n', 'perfect', 'streak', 'best']) if (!(q[k] >= 0)) q[k] = 0; if (!q.told || typeof q.told !== 'object') q.told = {}; return q; }
+  function st() { const s = G.save; if (!s.snag || typeof s.snag !== 'object') s.snag = {}; const q = s.snag; for (const k of ['n', 'perfect', 'streak', 'best']) if (!(q[k] >= 0)) q[k] = 0; if (!q.told || typeof q.told !== 'object') q.told = {}; if (!Array.isArray(q.last)) q.last = []; return q; }
   const chirp = (...a) => { if (G.chaos) G.chaos.synth.chirp(...a); }, note = (i, v) => chirp(NOTES[i] || 440, NOTES[i] || 440, 0.3, 'triangle', v || 0.1);
   const step = id => G.curStep(id);
   const later = (ms, fn) => setTimeout(() => { if (alive) fn(); }, ms);
@@ -37,11 +37,12 @@ function attach(G, api) {
   function chosen(n, i) { return n <= T.all || i === n - 1 || i % Math.max(2, Math.ceil(n / T.all)) === 0; }
   S.guards = k => on() && !!k.mission && !k.free && (st1 => !!st1 && st1.do === 'collect' && !st1.trail && chosen(st1.n, k.idx))(step(k.mission));
   S.moving = k => !!S.g && S.g.k === k;
-  function order(k) { const l = TX.like[k.type] || [], all = Object.keys(KINDS), r = hash(k.mission) % all.length; return l.concat(all.slice(r), all.slice(0, r)).filter((x, i, a) => a.indexOf(x) === i); }
+  // the games you didn't have lately in any order, then the others, the longest ago first
+  function order() { const last = st().last.filter(q => KINDS[q]), l = Object.keys(KINDS).filter(q => !last.includes(q)); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.concat(last); }
   function flat(x, z, r) { const y = W.surfaceAt(x, z); if (W.roofAt(x, z) != null || !W.clearAt(x, z, 0.5)) return false; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (!W.clearAt(px, pz, 0.4) || W.roofAt(px, pz) != null || W.carAt(px, pz, 0.6) || Math.abs(W.surfaceAt(px, pz) - y) > 0.5) return false; } return true; }
   // open ground for a game that needs some: here, or a hop away (off the lane where cars drive, if there is a choice)
   function ground(x, z, r) { let road = null; for (let d = 0; d <= 9; d += 1.5) for (let i = 0; i < (d ? 10 : 1); i++) { const a = i / 10 * TAU + d, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!flat(px, pz, r)) continue; if (!W.onStreet(px, pz)) return { x: px, z: pz }; road = road || { x: px, z: pz }; } return road; }
-  S.kindOf = k => { let j = 0; const n = step(k.mission).n; for (let i = 0; i < k.idx; i++) if (chosen(n, i)) j++; const o = order(k); return o[j % o.length]; };
+  S.kindOf = () => order()[0];
 
   // ------------------------------------------------------------------ the card: what to do, how far you are
   const card = document.createElement('div'); card.className = 'cft-snag'; card.hidden = true; card.setAttribute('role', 'status');
@@ -58,7 +59,7 @@ function attach(G, api) {
   const DISC = keepG(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2)), RIM = keepG(new THREE.RingGeometry(0.93, 1, 44).rotateX(-Math.PI / 2)), TOP = { depthTest: false };
   const twin = g => { const m = new THREE.Mesh(g.k.mesh.geometry, g.k.mesh.material); m.scale.setScalar(g.k.sz); m.castShadow = g.k.mesh.castShadow; g.grp.add(m); return m; };
 
-  // ------------------------------------------------------------------ the six games. begin(g) sets one try up (again after a miss),
+  // ------------------------------------------------------------------ the first six games. begin(g) sets one try up (again after a miss),
   // tick(g, dt, p) plays it, act(g, p) is E. hit(g) = one step nearer, slip(g) = a miss, win(g) = yours. g.ease = misses so far
   const KINDS = {
     run: { r: 0, fast: 11, leave: 60,
@@ -146,10 +147,13 @@ function attach(G, api) {
   const RIMG = { back: keepG(new THREE.CircleGeometry(0.95, 48)), track: keepG(new THREE.RingGeometry(0.62, 0.86, 48)), hand: keepG(new THREE.PlaneGeometry(0.42, 0.07).translate(0.71, 0, 0)) };
   const turn = a => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI; };
 
+  if (window.CFTSnagMore) Object.assign(KINDS, window.CFTSnagMore({ G, W, U, THREE, GEO, T, TX, P, put, solid, model, lit, twin, keepG, hit, slip, win, chirp, note, turn, clamp, pick, DISC, RIM, KINDS: () => KINDS }));
+
   // ------------------------------------------------------------------ one game from start to end
   function start(k) {
     const s = step(k.mission), n = s.n; let kind = S.kindOf(k), at = { x: k.x, z: k.z }, perched = (k.lift || 0) > 0.3 || W.roofAt(k.x, k.z) != null;
-    const o = [kind].concat(order(k)); for (const q of o) { kind = q; if (!KINDS[q].r) { if (q === 'run' && perched) { const w = W.nearestWalk(k.x, k.z, 30); if (!w || !W.clearAt(w.x, w.z, 0.5)) continue; at = { x: w.x, z: w.z }; } break; } const g0 = ground(k.x, k.z, KINDS[q].r); if (g0) { at = g0; break; } }
+    const o = [kind].concat(order()); for (const q of o) { kind = q; if (KINDS[q].place) { const g1 = KINDS[q].place(); if (!g1) continue; at = g1; break; } if (!KINDS[q].r) { if (q === 'run' && perched) { const w = W.nearestWalk(k.x, k.z, 30); if (!w || !W.clearAt(w.x, w.z, 0.5)) continue; at = { x: w.x, z: w.z }; } break; } const g0 = ground(k.x, k.z, KINDS[q].r); if (g0) { at = g0; break; } }
+    st().last = st().last.filter(q => q !== kind).concat(kind).slice(-T.recent);
     const kd = KINDS[kind], done = st().n, g = S.g = { k, kind, id: k.mission, x0: at.x, z0: at.z, x: at.x, z: at.z, t: 0, wait: 0.75, got: 0, need: 0, ease: 0, miss: 0, tired: 0, lvl: done < 3 ? 0 : clamp((k.idx === n - 1 ? 1 : 0) + (done > 12 ? 1 : 0) + (st().streak > 4 ? 1 : 0), 0, 3), grp: new THREE.Group() };
     g.y = kind === 'dial' ? k.gy : W.surfaceAt(at.x, at.z); g.from = [k.mesh.position.x, k.mesh.position.y, k.mesh.position.z]; g.grp.position.set(g.x, g.y, g.z); W.scene.add(g.grp); if (k.beam) k.beam.visible = false;
     kd.make(g); kd.begin(g); show(g); W.pop(g.x, g.y + 2.7, g.z, TX.kinds[kind].word, '#ffc21f', 1.2); chirp(420, 840, 0.14, 'square', 0.06); later(110, () => chirp(840, 1260, 0.16, 'square', 0.06));
@@ -186,7 +190,7 @@ function attach(G, api) {
     if (F && F.monsters.some(m => !m.dead && m.mad > G.rt.t && Math.hypot(m.x - P().x, m.z - P().z) < 10)) return;   // first things first
     start(k);
   };
-  S.interaction = p => { const g = S.g; if (!g || g.over || g.wait > 0 || !KINDS[g.kind].act || Math.hypot(p.x - g.x, p.z - g.z) > 5.5) return null; return KINDS[g.kind].act(g, p); };
+  S.interaction = p => { const g = S.g; if (!g || g.over || g.wait > 0 || !KINDS[g.kind].act || Math.hypot(p.x - g.x, p.z - g.z) > (KINDS[g.kind].reach || 5.5)) return null; return KINDS[g.kind].act(g, p); };
   S.goal = id => { const g = S.g; return g && g.id === id ? { x: g.x, z: g.z } : null; };
   S.tick = function (dt, paused) {
     const g = S.g; if (!g) return; const p = P(), k = g.k;

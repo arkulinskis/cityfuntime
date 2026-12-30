@@ -120,7 +120,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 36 | cft-jokevo.js | `CFT_JOKEVO` | the jokes' clips (generated, never hand-edit) | its header |
 | 37 | cft-jokes.js | `CFTJokes` | jokes from above between two errands | its header |
 | 38 | cft-finder.js | `CFTFinder` | Rex, the sniffer dog you rent: chase him to a hidden package (since 2026-12-29) | its header |
-| 39 | cft-snag.js | `CFTSnag` | six short games played round mission pickups (since 2026-12-28) | its header |
+| 39 | cft-snag.js | `CFTSnag` | sixteen short games played round mission pickups (six here, ten in cft-snag-more.js, loaded just before) | its header |
 | 40 | cft-npcvo.js | `CFT_NPCVO` | which speech bubbles have a clip (generated, never hand-edit) | its header |
 | 41 | cft-voices.js | `CFTVoices` | speech bubbles out loud, a pitch and a quirk per person | its header |
 | 42 | cft-city.js | `CFTCity` | the sounds of the city: loops that follow what is near, one-off sounds, what you smash (since 2026-12-28) | sources: [city-sounds](city-sounds.md) |

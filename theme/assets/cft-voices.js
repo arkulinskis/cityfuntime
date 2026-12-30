@@ -72,7 +72,7 @@ V.attach = function (G) {
   }
   // a speech bubble appears: b = the bubble ({t: seconds left}), it stays until the voice is done
   W.onSay = function (obj, text, b, answer, raw) {
-    if (!S.on() || obj === W.avatar || /^💭/.test(text) || !/[a-z]{2}/i.test(text) || document.hidden || (G.cine && G.cine.playing)) return;
+    if (!S.on() || obj === W.avatar || /^💭/.test(text) || !/[a-z]{2}/i.test(text) || document.hidden || (G.cine && G.cine.playing) || (!answer && G.learn && G.learn.active())) return;   // passers-by keep it down during a lesson
     obj.getWorldPosition(_p); if (_p.distanceTo(W.player.pos) > T.range * 0.9) return;
     if (live.length >= T.max) { if (!answer) return; end(live[0]); }
     const v = S.who(obj), c = v.noise ? null : S.clip(text, raw), pitch = c && c.c === 'soft' ? 1 + (v.pitch - 1) * 0.7 : v.pitch;

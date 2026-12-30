@@ -1,7 +1,7 @@
 # cft-cinema.js: `G.cinema`, the cinemas (2026-12-29)
 
 Every place of kind `cinema` (OpenStreetMap cinemas and theatres; one is made up in a 2 km block that has none) has a marquee, its own
-icon on both maps (`paint: icon`), a row in the map's list, and E at the door opens the ticket window: film A or B, who comes along.
+icon on both maps (`paint: icon`), a row in the map's list, and E at the door opens the ticket window: film A, B or C, who comes along.
 Words, films and numbers: `DATA` at the end of the file (`D.CINEMA`). State: `save.cinema = {n, seen, at, made}`.
 
 - The first visit is free, then the price of the item `movie` per person.
@@ -23,6 +23,6 @@ ffmpeg -i film.mp4 -vf scale=854:480:flags=lanczos -c:v libx264 -preset slow -cr
 ```
 
 Name it `<name>-<first 8 of its sha256>.mp4`, put it in `APP_MAKER/media/public/films/cft/`, run `python r2_deploy.py --only=films/cft/` in
-`APP_MAKER/media`, add a 400 x 600 picture `cft-film-<id>.jpg` and a row in `DATA.films`. The ticket window has room for two posters a row.
+`APP_MAKER/media`, add a 400 x 600 picture `cft-film-<id>.jpg` and a row in `DATA.films`. The ticket window has room for three posters a row.
 
 Tests: `game_test.py --cinema` (cinematest.js, plays the real films, needs the internet); pictures: `CFT_GPU=1 game_test.py --cinemashots`.

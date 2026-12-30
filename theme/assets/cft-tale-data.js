@@ -41,7 +41,6 @@ Object.assign(D.CAST, {
 });
 D.PICKUPS.honey = { e: '🍯', n: 'Pot of honey', bg: '#ffe2a0', w: 0 };
 D.ITEMS.poem = { n: 'A poem for Dulcinea', e: '💌', p: 0, type: 'quest' };
-if (D.SNAG) Object.assign(D.SNAG.like, { honey: ['balloons', 'cups', 'run'] });
 
 D.CHAPTERS.push({ id: T.CH, n: 'The Runaway Book', e: '📖', side: 'A story inside the story', blurb: 'Somebody left a library book out in the rain. The ink ran. So did everybody in it.' });
 if (D.LIFE) D.LIFE.CH[T.CH] = 2;

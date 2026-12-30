@@ -26,7 +26,7 @@ function attach(G) {
   const busy = () => { const p = W.player.pos, F = G.fun, rt = G.rt; return !!(U.talking() || rt.busy || rt.race || rt.chase || W.cine || F && (F.dying || F.monsters.some(m => !m.dead && m.mad > rt.t && Math.hypot(m.x - p.x, m.z - p.z) < 14))); };
   S.on = () => alive && L.length > 0 && G.save.settings.jokes !== false && !(window.CFT_TEST && !window.CFT_TEST.jokes);
   S.left = left; S.order = order;
-  S.fetched = id => { if (S.on() && !S.now && left(id) > 0) wait = { id, t: T.after, n: left(id) }; };
+  S.fetched = id => { if (!(G.learn && G.learn.active()) && S.on() && !S.now && left(id) > 0) wait = { id, t: T.after, n: left(id) }; };
   function audio() { if (!ax) ax = new (window.AudioContext || window.webkitAudioContext)(); if (ax.state === 'suspended') ax.resume(); return ax; }
   function tell(id) {
     const s = G.save, i = s.jokes >= 0 ? s.jokes : 0, q = L[order(i)], j = S.now = { id, q, t: 0, said: 0, ready: !loud() }; s.jokes = i + 1; G.dirty(); S.told++;

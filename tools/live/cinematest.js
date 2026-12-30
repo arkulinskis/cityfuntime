@@ -13,7 +13,7 @@ window.__cinemaOut = []; window.__cinemaDone = false;
   const inHall = () => until(() => I.on && C.room && C.room.test.state().phase === 'film' && C.room.test.vid.currentTime > 0.3, 40000);
   try {
     U.closeAll(); if (G.camp) G.camp.skipIntro(); I.quick = true; D.CINEMA.house = 0.3; await sleep(1500);
-    ok(!!C && !!I && D.CINEMA.films.length === 2 && D.CINEMA.films.map(f => f.n).join() === 'Sunday at Nine,Forty Thousand Over', 'two films, one hall');
+    ok(!!C && !!I && D.CINEMA.films.map(f => f.n).join() === 'Sunday at Nine,Forty Thousand Over,The Width of the Street', 'three films, one hall');
     // ---------- on the map
     const g0 = C.goal(); ok(!!g0 && G.placesOf('cinema').length > 0, 'there is a cinema: ' + (g0 && g0.label) + ' of ' + G.placesOf('cinema').length);
     const ml = []; C.markers(ml); ok(ml.length > 0 && ml.every(m => m.paint === C.icon && m.kind === 'keep' && m.r >= 12) && ml.filter(m => m.edge).length <= 1, 'its own big icon on the maps, the nearest one also at the edge');
@@ -30,7 +30,7 @@ window.__cinemaOut = []; window.__cinemaDone = false;
     s.friends = { max: 1, jay: 1 }; s.partner = 'sam'; const crush = { id: 'tst1', name: 'Robin', love: 30, seen: 0, look: {} }; s.fun.crushes = [crush];
     ok(C.guests().filter(g => g.love).length === 2 && C.guests().length === 4, 'a partner, a sweetheart, two friends: ' + C.guests().map(g => g.name).join(', '));
     s.money = 0; s.cinema = { n: 0, seen: {}, at: {}, made: {} }; C.interaction(pl).fn(); await sleep(150);
-    ok(document.querySelectorAll('.cft-poster').length === 2 && document.querySelectorAll('[data-who]').length === 5 && /on the house/.test(q$('[data-pay]').textContent), 'E at the door: film A, film B, who comes, the first visit free');
+    ok(document.querySelectorAll('.cft-poster').length === 3 && document.querySelectorAll('[data-who]').length === 5 && /on the house/.test(q$('[data-pay]').textContent), 'E at the door: three films, who comes, the first visit free');
     q$('[data-who="sam"]').click(); ok(/date/.test(q$('[data-pay]').textContent) && q$('[data-who="sam"]').getAttribute('aria-pressed') === 'true', 'with Sam it is a date');
     // ---------- film A with Sam
     const body = W.myBody(), par = body.parent, at = { x: W.player.pos.x, z: W.player.pos.z }, dates = s.counters.dates || 0, rel = (s.rel && s.rel.sam) || 0, clock = s.day * 24 + s.clock;

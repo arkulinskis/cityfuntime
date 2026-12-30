@@ -583,7 +583,7 @@ function create(G, root) {
   const talkDown = e => { if (!isTalkKey(e) || e.repeat) return; talkKeys.ok = !talkKeys.on || (!talkKeys.held && !guarded() && performance.now() - talkKeys.up >= D.TUNE.start.keyGuard * 1000); if (talkKeys.ok) talkKeys.on = false; talkKeys.held = true; };
   const talkUp = e => { if (isTalkKey(e)) { talkKeys.held = false; talkKeys.up = performance.now(); } };
   window.addEventListener('keydown', talkDown, true); window.addEventListener('keyup', talkUp, true);
-  U.isOpen = () => stack.length > 0;
+  U.isOpen = () => stack.length > 0; U.esc = esc;
   function overlay(html, cls, o) {
     o = o || {};
     const el = document.createElement('div');
@@ -1029,13 +1029,13 @@ function create(G, root) {
     ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
     ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
-    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'rent Rex, the sniffer dog: he runs to a hidden package'], ['B', 'toot (yes, really)'], ['Z', 'super power: open an odd can'], ['J', 'the next can'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
+    ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['K', 'your lesson: pause and go on (phone → Learn)'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'rent Rex, the sniffer dog: he runs to a hidden package'], ['B', 'toot (yes, really)'], ['Z', 'super power: open an odd can'], ['J', 'the next can'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
   ];
   const HELP_TOUCH = [
     ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
     ['Fighting', [['The big yellow button', 'use what you chose (hold: keeps firing)'], ['⇄', 'choose a weapon, element or power'], ['🤸', 'dodge a swing: they are wide open after it'], ['🕸️ held', 'at a wall: web, let go to fly on; at a fire: extinguisher'], ['🍵', 'heal']]],
     ['Driving', [['Stick all the way up', 'nitro'], ['⤒ held + steer', 'drift, let go for a burst']]],
-    ['Around town', [['The Talk button', 'comes up when there is something to do: talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo']]],
+    ['Around town', [['The Talk button', 'comes up when there is something to do: talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo'], ['🎓', 'phone → Learn: lessons instead of music']]],
   ];
   U.help = function () {
     const t = shell.classList.contains('touch');
@@ -1567,8 +1567,9 @@ function create(G, root) {
     if (radar) for (const pl of G.allPlaces()) { if (Math.abs(pl.pin.x - p.x) > mmRadius * 1.4 || Math.abs(pl.pin.z - p.z) > mmRadius * 1.4) continue; const k = D.KINDS[pl.kind]; if (k && (k.sells.length || pl.kind === 'metro' || pl.kind === 'bank')) markers.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: k.e, ring: 'rgba(31,26,61,.5)', kind: pl.kind === 'metro' ? 'move' : 'shop' }); }
     for (const id of Object.keys(s.biz)) { const q = G.xz(s.biz[id]); markers.push({ x: q.x, z: q.z, color: '#6b4eff', r: 7, emoji: G.BIZ[id].e, ring: '#fff', edge: true }); }
     // missions: a big letter per person (M for Max...), GTA-style; they stick to the minimap's edge with an arrow
-    if (G.rt.spots) for (const sp of G.rt.spots.values()) if ((sp.open.length && !badges) || sp.who === 'boss') markers.push(sp.who === 'boss' ? { x: sp.x, z: sp.z, color: '#ffc21f', r: 6.5, emoji: '⚔️', ring: '#1f1a3d', edge: true }
-      : { x: sp.x, z: sp.z, color: '#ffc21f', r: 8, letter: G.hero ? G.hero.letterOf(sp) : '!', ring: '#1f1a3d', edge: true });
+    if (G.rt.spots) for (const sp of G.rt.spots.values()) if (sp.open.length && !badges && sp.who !== 'boss') markers.push({ x: sp.x, z: sp.z, color: '#ffc21f', r: 8, letter: G.hero ? G.hero.letterOf(sp) : '!', ring: '#1f1a3d', edge: true });
+    // every boss who waits for you, near or far: gold = go, grey = not enough street cred yet; the nearest ready one also at the minimap's edge
+    if (G.bosses) G.bosses().forEach((b, i) => markers.push({ x: b.x, z: b.z, color: b.ok ? '#ffc21f' : '#b9b4c8', r: b.ok ? 9 : 7, emoji: '⚔️', ring: b.ok ? '#e0301e' : '#6d6786', edge: b.ok && i === 0, kind: 'keep', top: true }));
     if (G.hero) G.hero.markers(markers);
     for (const id of Object.keys(s.turf)) {
       const t = s.turf[id];
@@ -1680,6 +1681,7 @@ function create(G, root) {
     else if (e.code === 'KeyX') { if (!e.repeat && G.finder) G.finder.toggle(); }   // Rex, the sniffer dog (cft-finder.js)
     else if (e.code === 'KeyZ') { if (!e.repeat && G.super) G.super.use(); }   // an odd can (cft-super.js)
     else if (e.code === 'KeyJ') { if (!e.repeat && G.super) G.super.next(); }
+    else if (e.code === 'KeyK') { if (!e.repeat && G.learn) G.learn.key(); }   // the lesson: pause, go on (cft-learn.js)
     else if (e.code === 'KeyB') { if (!e.repeat && G.chaos) G.chaos.fart(); }
   }
   document.addEventListener('keydown', onKey);
@@ -1738,12 +1740,12 @@ function create(G, root) {
   // ------------------------------------------------------------------ the phone
   const APPS = [
     ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
-    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['msgs', '💬', 'Messages'], ['settings', '⚙️', 'Settings'],
+    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['msgs', '💬', 'Messages'], ['learn', '🎓', 'Learn'], ['settings', '⚙️', 'Settings'],
   ];
   // The phone starts with the apps that matter on day one (2026-12-25, toxic round 2: "24 apps, all open from second one").
   // The others turn up when they first matter, one at a time, each with one short tip. save.apps = {id: 1 new, 2 opened};
   // a save from before gets everything it has a use for, without a word. "Show all apps" at the end of the home screen.
-  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'hero', 'bag', 'msgs', 'settings']);
+  const DAY1 = new Set(['quests', 'map', 'me', 'wardrobe', 'hero', 'bag', 'msgs', 'learn', 'settings']);
   const any = o => !!o && Object.keys(o).length > 0;
   const APP_WHEN = {
     foes: [(s, c) => c('bonks') > 0, 'Every figment you have met, and what it can\'t stand'],
@@ -1820,11 +1822,12 @@ function create(G, root) {
     body.scrollTop = 0;
     if (app === 'map') setTimeout(drawBigMap, 20);
   }
+  U.phoneOn = () => (phoneOv ? phoneApp || 'home' : null);   // which app is open
   U.refreshPhone = () => { if (phoneOv) { const b = phoneOv.el.querySelector('[data-pbody]'), st = b.scrollTop; render(phoneApp); b.scrollTop = st; } };
   function homeScreen() {
     const s = save(), act = G.activeMissions().length, open = G.openMissions().length;
     // a number only when there is something to do in there right now: a mission to choose, a till to empty, a talent point to spend
-    const badge = { quests: act ? 0 : open, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length, hero: G.rpg ? G.rpg.badge() : 0 };
+    const badge = { quests: act ? 0 : open, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length, hero: G.rpg ? G.rpg.badge() : 0, turf: G.bosses().filter(b => b.ok).length };
     const got = apps(), list = appList(), fresh = (list.filter(a => got[a[0]] === 1).pop() || [])[0], hidden = APPS.filter(a => !DAY1.has(a[0]) && !got[a[0]]).length;
     return '<div class="cft-apps">' + list.map(a => '<button type="button" class="cft-app" data-app="' + a[0] + '"><span>' + a[1] + '</span><b>' + a[2] + '</b>' +
       (a[0] === fresh ? '<i>new</i>' : badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>').join('') + '</div>' +
@@ -1929,14 +1932,15 @@ function create(G, root) {
     let taskKey = '';
     const KEY = '<p class="cft-fm-key"><span><i class="cft-mb">M</i> A mission. <i class="cft-mb on">M</i> The one you follow. Tap to go.</span>' +
       '<span>🔴 Figments hold it: win it back. 💀 Closed station.</span><span>＋ Zoom in for every pin, or tap a button on top.</span></p>';
+    const bossList = () => (G.bosses ? G.bosses().slice(0, 8).map(b => Object.assign({ boss: b.id }, b, { id: 'boss@' + b.id })) : []);
     const taskList = () => (G.cinema ? G.cinema.task() : []).concat(G.hero && G.hero.miniTasks ? G.hero.miniTasks() : []);
     function tasks() {
-      const list = taskList();
+      const list = taskList(), bl = bossList();
       const P0 = G.W.player.pos, ms = missionMarks().map(q => Object.assign(q, { d: Math.hypot(q.x - P0.x, q.z - P0.z) })).sort((a, b) => a.d - b.d);
-      const k = list.map(t => t.id + Math.round(t.d / 10)).join() + '|' + ms.map(q => q.key + q.on + Math.round(q.d / 10)).join();
+      const k = list.concat(bl).map(t => t.id + (t.ok || '') + Math.round(t.d / 10)).join() + '|' + ((G.rt.pinGoal || {}).boss || '') + '|' + ms.map(q => q.key + q.on + Math.round(q.d / 10)).join();
       if (k === taskKey) return;
       taskKey = k;
-      taskEl.innerHTML = (ms.length ? '<b>Missions</b>' + ms.map(q => '<button type="button" class="' + (q.on ? 'on' : '') + '" data-mission="' + esc(q.key) + '"><i class="cft-mb' + (q.on ? ' on' : q.open ? '' : ' act') + (q.l.length > 1 ? ' two' : '') + '">' + esc(q.l) + '</i><i>' + esc(q.t) + '<small>' + esc(q.who) + ' · ' + fmtDist(q.d) + '</small></i><em>' + (q.on ? 'Following' : 'Go') + '</em></button>').join('') : '') + '<b>📍 Mini-tasks</b>' + (list.length ? list.slice(0, 12).map(t => '<button type="button" data-task="' + esc(t.id) + '"><span>' + t.e + '</span><i>' + esc(t.n) + '<small>' + (t.d < 1000 ? Math.round(t.d) + ' m' : (t.d / 1000).toFixed(1) + ' km') + (t.held ? ' · figments inside!' : '') + '</small></i><em>Go</em></button>').join('')
+      taskEl.innerHTML = (ms.length ? '<b>Missions</b>' + ms.map(q => '<button type="button" class="' + (q.on ? 'on' : '') + '" data-mission="' + esc(q.key) + '"><i class="cft-mb' + (q.on ? ' on' : q.open ? '' : ' act') + (q.l.length > 1 ? ' two' : '') + '">' + esc(q.l) + '</i><i>' + esc(q.t) + '<small>' + esc(q.who) + ' · ' + fmtDist(q.d) + '</small></i><em>' + (q.on ? 'Following' : 'Go') + '</em></button>').join('') : '') + (bl.length ? '<b>⚔️ Bosses waiting for you</b>' + bl.map(b => { const on = (G.rt.pinGoal || {}).boss === b.boss; return '<button type="button" class="' + (on ? 'on' : '') + '" data-boss="' + esc(b.boss) + '"><span>' + b.e + '</span><i>' + esc(b.n) + '<small>' + esc(b.block) + ' · ' + (b.ok ? CH_N[b.ch] : 'needs 🔥' + b.need + ' street cred') + ' · ' + fmtDist(b.d) + '</small></i><em>' + (on ? 'Following' : 'Go') + '</em></button>'; }).join('') : '') + '<b>📍 Mini-tasks</b>' + (list.length ? list.slice(0, 12).map(t => '<button type="button" data-task="' + esc(t.id) + '"><span>' + t.e + '</span><i>' + esc(t.n) + '<small>' + (t.d < 1000 ? Math.round(t.d) + ' m' : (t.d / 1000).toFixed(1) + ' km') + (t.held ? ' · figments inside!' : '') + '</small></i><em>Go</em></button>').join('')
         : '<small>Pass a shop the figments hold (😈 on its sign) and it waits here until you free it.</small>') + KEY;
       requestAnimationFrame(() => { if (taskEl.isConnected) draw(); });   // the list just changed size: letters keep clear of it
     }
@@ -1953,6 +1957,7 @@ function create(G, root) {
     U.fullMap.goMission = goMission;
     ov.el.querySelector('[data-fm-badges]').addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b) goMission(b.dataset.key); });
     taskEl.addEventListener('click', e => {
+      const bb = e.target.closest('[data-boss]'); if (bb) { const b = G.goBoss(bb.dataset.boss); if (b) { G.rt.goal = G.currentGoal(); c.x = b.x; c.z = b.z; U.toast('⚔️ ' + b.n + ' waits in ' + b.block + '. Follow the arrow!'); changed(); } return; }
       const mb = e.target.closest('[data-mission]'); if (mb) { goMission(mb.dataset.mission); return; }
       const b = e.target.closest('[data-task]'); if (!b) return;
       const t = taskList().find(x => x.id === b.dataset.task); if (!t) return;
@@ -2090,14 +2095,16 @@ function create(G, root) {
         return '<div class="cft-biz"><div class="cft-li"><span>' + d.e + '</span><div><b>' + esc(d.n) + '</b><small>' + G.fmt$(d.cost) + ' · earns ~' + G.fmt$(d.income * G.incomeMul(d.id)) + '/h</small></div><button type="button" class="cft-btn sm ' + (can ? 'primary' : '') + '" data-act="buybiz" data-id="' + d.id + '" ' + (can ? '' : 'disabled') + '>Open</button></div></div>';
       }).join('') + '<p class="muted small">New businesses open in a free storefront near where you\'re standing. Visit to collect the till, or hire a manager.</p>';
   };
+  const CH_N = { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' };
   VIEWS.turf = function () {
     const s = save(), p = G.W.player.pos;
     if (!s.m['c6-luna'] || s.m['c6-luna'].s === 'open') return '<div class="cft-empty">🎨<p>Every block around here belongs to a crew. Luna the street artist knows how to win them back. Finish the "Wall Flower" mission to start.</p></div>';
     const ids = Object.keys(s.turf).filter(id => s.turf[id].spots).sort((a, b) => { const A = G.turfBounds(a), B = G.turfBounds(b); return Math.hypot((A.x0 + A.x1) / 2 - p.x, (A.z0 + A.z1) / 2 - p.z) - Math.hypot((B.x0 + B.x1) / 2 - p.x, (B.z0 + B.z1) / 2 - p.z); });
-    const own = ids.filter(id => s.turf[id].own).length;
+    const own = ids.filter(id => s.turf[id].own).length, wait = G.bosses();
     return '<div class="cft-pcard"><b>🏳️‍🌈 ' + own + ' blocks</b><span>' + G.fmt$(G.turfIncome()) + ' per hour · 🎨 ' + (s.bag.spray || 0) + ' spray cans · 🔥 cred ' + Math.floor(G.stat('cred')) + '</span><small>Tag all 4 crew posters in a block, then beat the boss.</small></div>' +
+      (wait.length ? '<div class="cft-sec cft-bosses"><h4>⚔️ Waiting for you (' + wait.length + ')</h4>' + wait.map(b => '<div class="cft-li' + (b.ok ? '' : ' off') + '"><span>' + b.e + '</span><div><b>' + esc(b.n) + '</b><small>' + esc(b.block) + ' · ' + fmtDist(b.d) + ' · ' + CH_N[b.ch] + (b.ok ? '' : '<br>Talks to you from 🔥 ' + b.need + ' street cred: you have ' + Math.floor(G.stat('cred'))) + '</small></div><button type="button" class="cft-btn sm' + (b.ok ? ' primary' : '') + '" data-act="goboss" data-id="' + esc(b.id) + '">' + ((G.rt.pinGoal || {}).boss === b.id ? 'Following' : 'Go there') + '</button></div>').join('') + '</div><h4 class="cft-h4">All blocks</h4>' : '') +
       ids.slice(0, 25).map(id => { const t = s.turf[id], c = G.CREW[t.crew]; const n = t.tags.filter(Boolean).length;
-        return '<div class="cft-li"><span>' + (t.own ? '🏳️‍🌈' : c.e) + '</span><div><b>' + esc(t.name) + '</b><small>' + (t.own ? 'Yours · +' + G.fmt$(15 + 10 * G.turfRing(id)) + '/h' + (t.rival != null ? ' · 🚨 rival tag!' : '') : esc(c.n) + ' · ' + n + '/4 tagged · needs 🔥' + G.turfNeed(id) + ' · ' + { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' }[c.ch]) + '</small></div></div>'; }).join('') +
+        return '<div class="cft-li"><span>' + (t.own ? '🏳️‍🌈' : c.e) + '</span><div><b>' + esc(t.name) + '</b><small>' + (t.own ? 'Yours · +' + G.fmt$(15 + 10 * G.turfRing(id)) + '/h' + (t.rival != null ? ' · 🚨 rival tag!' : '') : esc(c.n) + ' · ' + n + '/4 tagged · needs 🔥' + G.turfNeed(id) + ' · ' + CH_N[c.ch]) + '</small></div></div>'; }).join('') +
       (ids.length ? '' : '<p class="muted">Walk around to discover blocks.</p>');
   };
   // Baby squad (cft-babies.js, 2026-12-18): every baby you had with a sweetheart; up to three walk with you
@@ -2316,6 +2323,7 @@ function create(G, root) {
       row('gun', '🎯 Distance weapons', 'None yet: they lie around town (🎯 on the map), and toy, gift and hardware shops sell them.') + row('elem', '🔮 Elements', '') + row('tool', '🌀 Powers', 'None yet: beat a MEGA figment and it drops one.') + '</div>';
   }
   U.loadout = () => { U.phone('settings'); requestAnimationFrame(() => { const el = shell.querySelector('[data-loadout]'); if (el) el.scrollIntoView({ block: 'start' }); }); };
+  VIEWS.learn = () => (G.learn ? G.learn.view(esc) : '');   // lessons instead of music (cft-learn.js)
   VIEWS.settings = function () {
     const s = save(), st = s.settings;
     return '<div class="cft-sec"><h4>You</h4><div class="cft-row"><span>Name: <b>' + esc(s.name) + '</b></span><button type="button" class="cft-btn sm" data-act="rename">Change</button></div>' +
@@ -2349,10 +2357,12 @@ function create(G, root) {
     if (app) { if (app.dataset.app === 'wardrobe') { phoneOv.close(); U.wardrobe(); } else render(app.dataset.app); return; }
     const fol = e.target.closest('[data-follow]');
     if (fol) { save().settings.follow[fol.dataset.follow] = fol.checked; G.refreshFollowers(); G.dirty(); return; }
+    const lon = e.target.closest('[data-lon]');
+    if (lon) { G.learn.act('on:' + (lon.checked ? 1 : 0)); U.refreshPhone(); return; }
     const set = e.target.closest('[data-set]');
     if (set) {
       save().settings[set.dataset.set] = set.checked; G.dirty();
-      if (set.dataset.set === 'music' && window.ArkMusic) window.ArkMusic.enabled(set.checked);
+      if (set.dataset.set === 'music') G.music();
       if (set.dataset.set === 'colour' && G.color) G.color.apply('snap');
       if (set.dataset.set === 'allApps') U.refreshPhone();
       return;
@@ -2361,6 +2371,7 @@ function create(G, root) {
     if (!b) return;
     const s = save(), id = b.dataset.id, act = b.dataset.act;
     switch (act) {
+      case 'learn': G.learn.act(b.dataset.v); U.refreshPhone(); break;
       case 'super': G.super.act(b.dataset.v); U.refreshPhone(); break;
       case 'story': if (G.story.act(b.dataset.v)) phoneOv.close(); else U.refreshPhone(); break;
       case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;
@@ -2382,6 +2393,7 @@ function create(G, root) {
       case 'buybiz': phoneOv.close(); await G.buyBiz(id); break;
       case 'upgrade': G.upgradeBiz(id); U.refreshPhone(); break;
       case 'mgr': G.hireManager(id); U.refreshPhone(); break;
+      case 'goboss': { const b = G.goBoss(id); if (b) { phoneOv.close(); U.toast('⚔️ ' + b.n + ' waits in ' + b.block + '. Follow the arrow!'); } break; }
       case 'findbiz': { const q = s.biz[id]; G.rt.pinGoal = { lat: q.lat, lon: q.lon, name: q.name }; s.track = null; phoneOv.close(); break; }
       case 'findcrush': { const q = s.fun.crushes.find(c => c.id === id); if (q) { G.rt.pinGoal = { lat: q.lat, lon: q.lon, name: q.name }; s.track = null; phoneOv.close(); U.toast('💕 ' + q.name + ' is waiting. Follow the arrow!'); } break; }
       case 'talent': if (G.rpg.learn(id)) U.refreshPhone(); else U.toast(G.rpg.points() ? 'That tier is still locked: spend points lower in the branch.' : 'No points left. You get one every level.'); break;

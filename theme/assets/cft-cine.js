@@ -729,7 +729,7 @@ C.attach = function (G) {
     shoutBusy = true;
     if (Cn.playing) { shoutQ.unshift(e); shoutT = setTimeout(nextShout, 600); return; }   // a mission scene is talking: after it
     const a = Cn.clip('announcer', e.raw, ''), b = Cn.clip('announcer', e.praise, '');
-    if (!voiceOn() || (!a && !b)) { shoutT = setTimeout(nextShout, 300); return; }
+    if (!voiceOn() || (!a && !b) || (G.learn && G.learn.speaking())) { shoutT = setTimeout(nextShout, 300); return; }
     if (window.ArkMusic) window.ArkMusic.duck(0.45);
     const done = () => { if (window.ArkMusic && !Cn.playing) window.ArkMusic.duck(1); shoutT = setTimeout(nextShout, 700); };
     const play = (clip, then) => {
