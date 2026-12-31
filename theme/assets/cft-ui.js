@@ -1482,7 +1482,7 @@ function create(G, root) {
     frame(dt) {
       const s = save(); if (!s) return;
       const W = G.W;
-      setText('money', '[data-money]', G.fmt$(s.money));
+      setText('money', '[data-money]', G.fmt$(G.taxman && G.taxman.shown != null ? G.taxman.shown : s.money));   // shown: it runs down while he takes it
       setText('name', '[data-name]', s.name || 'You');
       const lv = G.level(), a = G.xpAt(lv), b = G.xpAt(lv + 1);
       setText('lvl', '[data-lvl]', String(lv));

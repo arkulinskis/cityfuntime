@@ -68,6 +68,7 @@ const LIST = [
   { name: 'doing', is: 'CFTDoing', data: 'DOING', tick: 'play' },   // What missions talk about, seen: what you carry, hand over, eat, push and put down
   { name: 'family', is: 'CFTFamily', needs: 'fun', data: 'FAMILY', tick: 'play' },   // Your family and pets help you in a fight
   { name: 'grudge', is: 'CFTGrudge', needs: 'payback', data: 'GRUDGE', tick: 'play' },   // Eight more bosses you call by smashing things, and what they give you
+  { name: 'taxman', is: 'CFTTaxman', needs: 'payback', data: 'TAXMAN', tick: 'play' },   // The tax man: a boss for every million you earn, and half your money if he wins
   // new parts go here (tools/new_part.py)
   { name: 'city', is: 'CFTCity', tick: 'menu', before: 'roofs' },                             // the sounds of the city; attached late: it listens to what the others hook
   { name: 'debug', is: 'CFTDebug' },                                                          // the play-test panel (?debug=1)

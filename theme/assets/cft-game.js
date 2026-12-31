@@ -2918,7 +2918,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         if (save.money >= rent) { save.money -= rent; parts.push('rent ' + fmt$(-rent)); }
         else { save.money = 0; addHappy(-10); parts.push('rent was late 😟'); log('Couldn\'t pay the rent', '😟'); }
       }
-      if (save.savings > 0) { const i = Math.round(save.savings * (0.01 + (G.rpg ? G.rpg.bonus('interest') : 0))); save.savings += i; parts.push('interest +' + fmt$(i)); }
+      if (save.savings > 0) { const i = Math.round(save.savings * (0.01 + (G.rpg ? G.rpg.bonus('interest') : 0)) * (G.taxman ? G.taxman.interest() : 1)); save.savings += i; parts.push('interest +' + fmt$(i)); }
       // rival tags expire into lost blocks
       for (const id of Object.keys(save.turf)) {
         const t = save.turf[id];
@@ -3491,6 +3491,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   // one step of the world. Super visibility (cft-focus.js): while you aim everything but you stands still, a frame of next to nothing
   function step(dt, paused, o) {
     if (G.focus && G.focus.update()) { tick(1e-5, paused); G.focus.live(dt); o.still = true; } else tick(dt, paused);
+    if (G.taxman && G.taxman.frozen()) o.life = false;   // he saws your money in half: people and cars stand still (cft-taxman.js)
     W.frame(dt, o);
   }
   G.step = step;

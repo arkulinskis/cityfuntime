@@ -135,7 +135,7 @@ function attach(G, api) {
   function land(o) {   // the shapes go off: were you in one?
     const p = P(); let hit = false, near = false;
     for (const q of B.tl) { if (G.moves.inside(q, p.x, p.z, 0.1)) hit = true; near = near || q.near; }
-    B.atk = F.maxHp() * T[B.id].atk; if (o.gap != null && !hit) near = true; const r = M.land(B, hit, Object.assign({ src: { x: p.x, z: p.z }, from: B, mul: 1, push: 5 }, o));
+    B.atk = B.R && B.R.atk ? B.R.atk(B) : F.maxHp() * T[B.id].atk; if (o.gap != null && !hit) near = true; const r = M.land(B, hit, Object.assign({ src: { x: p.x, z: p.z }, from: B, mul: 1, push: 5 }, o));
     if (r === 'hit') { B.caught++; if (F.dying) return r; } else if (r === 'miss' && near && F.moved(B.w0)) { M.dodged('', B, B.w0); B.dodges = (B.dodges || 0) + 1; }
     return r;
   }
@@ -295,7 +295,7 @@ function attach(G, api) {
     const id = B.id, L = G.level(), s = st(), x = B.x, z = B.z; wipe(); B.act = null; B.open = 0; B.hp = 0; B.leaving = 9; B.tag.visible = false; B.up = 0; B.tiny = false; setSize(1); s[id] = 'done'; delete s[pk(id)]; const R = B.R; B.win = null; B.tg.length = 0;
     line(B, LN(B).lost[0], 5); B.next = [LN(B).deal[0], 7.5]; G.moves.clearOf(B); W.burst(x, gy(x, z) + 2, z, '⭐', 24, { spread: 6, up: 9 }); G.rt.hitstop = 0.2; sfx('boom'); U.flash && U.flash(); U.confetti(); G.sfx.level();
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, cx = x + Math.cos(a) * 3, cz = z + Math.sin(a) * 3; if (!W.heightAt(cx, cz)) G.spawnLoot(i % 4 ? 'coin' : 'cash', cx, cz, { from: B }); }
-    G.addXp(250 + 40 * L, 'monster'); G.addMoney(120 + 25 * L, 'for ' + B.def.n); if (G.rpg) G.rpg.drop('boss'); api.bump(R ? 'grudgedown' : id === 'agent' ? 'agentdown' : id === 'tree' ? 'treedown' : 'kingdown');
+    G.addXp(250 + 40 * L, 'monster'); G.addMoney(120 + 25 * L, 'for ' + B.def.n); if (G.rpg) G.rpg.drop('boss'); api.bump(R ? R.bump || 'grudgedown' : id === 'agent' ? 'agentdown' : id === 'tree' ? 'treedown' : 'kingdown');
     if (R) { U.banner(B.t.won[0], B.t.won[1], 'done'); G.log(B.t.short + ': ' + B.t.won[1], B.t.e); if (R.won) R.won(B); }
     else if (id === 'agent') { reinforce(); U.banner('💼 Claim settled!', 'Percy calls the car makers: from today cars do not blow up any more. They bounce.', 'done'); G.log('Beat Percy Premium. Cars no longer blow up', '💼'); }
     else if (id === 'tree') { season(3); W.burst(x, gy(x, z) + 6, z, '🌸', 40, { spread: 9, up: 4, grav: 2, life: 3 }); U.banner('🌿 Photosynthesis!', 'In daylight, outside, your health comes back ' + T.sun.mul + ' times as fast.', 'done'); G.log('Barkimedes gave you photosynthesis: you heal faster in daylight', '🌿'); }
@@ -319,10 +319,10 @@ function attach(G, api) {
     if (B.open > 0) { B.open -= dt; B.tag.visible = true; B.tag.position.set(B.x, gy(B.x, B.z) + B.h + 1.6 + Math.sin(G.rt.t * 6) * 0.1, B.z); anim(dt, 0, true); put(); if (B.open <= 0) { B.tag.visible = false; shut(); } return; }
     B.tag.visible = false;
     // he always gets to you (Percy); Gnorbert lets you go, for now
-    if (B.id === 'agent') {
+    if (B.id === 'agent' || (B.R && B.R.chase)) {   // chase: the tax man too (cft-taxman.js)
       const up = p.y - gy(p.x, p.z); B.high = up > 3.2 ? B.high + dt : 0; const wheels = W.ride().mode !== 'foot';
       if (B.high > 2.2) { B.high = 0; const q = W.nearestWalk(p.x, p.z, 60); if (q) { W.burst(p.x, p.y + 1, p.z, '📄', 10, { spread: 3, up: 4 }); if (W.webLetGo) W.webLetGo(); p.x = q.x; p.z = q.z; p.y = gy(q.x, q.z); W.player.vel.x = W.player.vel.z = 0; W.player.vy = 0; W.player.climb = null; say('roof', 4); arrive(); } }
-      else if ((d > t.far || (wheels && d < 9 && B.wait <= 0.4)) && !(B.act && d < 30)) { if (wheels && W.ride().mode === 'drive' || wheels) { G.offRide(); say('ride', 4); } else if (G.rt.t > (B.runSay || 0)) { B.runSay = G.rt.t + 9; say('catchup', 3); } arrive(); }
+      else if ((d > t.far || (wheels && d < 9 && B.wait <= 0.4)) && !(B.act && d < (B.R ? 45 : 30))) { if (wheels && W.ride().mode === 'drive' || wheels) { G.offRide(); say('ride', 4); } else if (G.rt.t > (B.runSay || 0)) { B.runSay = G.rt.t + 9; say('catchup', 3); } arrive(); }
     } else { const fd = B.R && !B.R.arena ? Math.min(dist(B.c, p), dist(B, p)) : dist(B.c, p); B.far = fd > t.far ? B.far + dt : 0; if (B.far > 5 || (B.far && fd > 120)) { say('flee', 4); if (B.R) later[B.id] = G.rt.t + t.back; else wait = { id: B.id, t: t.back }; leave(); return; } }
     if (B.win && !B.act) {   // his weak moment: do the one thing that opens him
       const w = B.win; w.t -= dt; if (w.upd) w.upd(dt); if (!B || B.leaving) return; if (B.win === w && w.t <= 0) { B.win = null; B.tg.length = 0; B.i = 0; B.wait = 0.9; if (w.miss) w.miss(); }
@@ -342,8 +342,8 @@ function attach(G, api) {
     }
     anim(dt, B.v || 0); B.v = 0; put();
   }
-  function go(dt, near) { const p = P(), d = dist(B, p), s = Math.min(B.t.speed * dt, d - near), e = { x: B.x + (p.x - B.x) / d * s, z: B.z + (p.z - B.z) / d * s }; if (s <= 0) return; W.collide(e, B.r * 0.8); const m = Math.hypot(e.x - B.x, e.z - B.z); B.stuck = m < s * 0.3 ? (B.stuck || 0) + dt : 0; B.x = e.x; B.z = e.z; B.v = B.t.speed; if (B.stuck > 1.2) { B.stuck = 0; if (B.id === 'agent') arrive(); else { const q = front(6); B.x = q.x; B.z = q.z; } } }
-  function arrive() { wipe(); B.act = null; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '📄', 6, { spread: 2, up: 3 }); const q = front(5.5); B.x = q.x; B.z = q.z; B.wait = 0.8; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '💼', 5, { spread: 2, up: 4 }); synth().noise(0.2, 0.06, 900, 0.6); }
+  function go(dt, near) { const p = P(), d = dist(B, p), s = Math.min(B.t.speed * dt, d - near), e = { x: B.x + (p.x - B.x) / d * s, z: B.z + (p.z - B.z) / d * s }; if (s <= 0) return; W.collide(e, B.r * 0.8); const m = Math.hypot(e.x - B.x, e.z - B.z); B.stuck = m < s * 0.3 ? (B.stuck || 0) + dt : 0; B.x = e.x; B.z = e.z; B.v = B.t.speed; if (B.stuck > 1.2) { B.stuck = 0; if (B.id === 'agent' || (B.R && B.R.chase)) arrive(); else { const q = front(6); B.x = q.x; B.z = q.z; } } }
+  function arrive() { wipe(); if (B.R && B.act) B.i++; /* you ran out of it: that one is over, not again and again */ B.act = null; if (B.R && B.R.cut) B.R.cut(B); W.burst(B.x, gy(B.x, B.z) + 1, B.z, '📄', 6, { spread: 2, up: 3 }); const q = front(5.5); B.x = q.x; B.z = q.z; B.wait = 0.8; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '💼', 5, { spread: 2, up: 4 }); synth().noise(0.2, 0.06, 900, 0.6); }
   function anim(dt, v, dizzy) {
     B.sq = Math.max(0, (B.sq || 0) - dt * 4);
     if (B.R) { B.R.anim(B, dt, v, dizzy); B.obj.scale.set(1 + B.sq * 0.08, 1 - B.sq * 0.12, 1 + B.sq * 0.08); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } return; }

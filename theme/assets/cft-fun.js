@@ -174,15 +174,16 @@ function attach(G, api) {
   }
 
   // ------------------------------------------------------------------ weapons
-  function weapon() { const lw = G.rpg && G.rpg.weapon(); if (lw) return lw; const it = D.ITEMS[save().equip.weapon]; return it && it.weapon ? Object.assign({ e: it.e, n: it.n }, it.weapon) : Object.assign({ e: '👊', n: 'Fists' }, D.SLAP); }
+  function weapon() { if (F.noWeapon > G.rt.t) return Object.assign({ e: '👊', n: 'Fists' }, D.SLAP);   // deducted by the tax man (cft-taxman.js)
+    const lw = G.rpg && G.rpg.weapon(); if (lw) return lw; const it = D.ITEMS[save().equip.weapon]; return it && it.weapon ? Object.assign({ e: it.e, n: it.n }, it.weapon) : Object.assign({ e: '👊', n: 'Fists' }, D.SLAP); }
   function syncWeapon() {
     const trying = !!(U.wardrobeOpen && U.wardrobeOpen());   // the wardrobe shows the main hand you pick, not the shooter you carry
-    const ov = (!trying && F.handOverride) || null, lw = G.rpg && G.rpg.weapon(), id = (lw ? 'loot:' + G.rpg.weaponId() : save().equip.weapon || null) + (onFoot() ? '' : ':ride') + (ov ? ':ov:' + ov : '');
+    const ov = (!trying && F.handOverride) || null, lw = G.rpg && G.rpg.weapon(), id = (lw ? 'loot:' + G.rpg.weaponId() : save().equip.weapon || null) + (onFoot() ? '' : ':ride') + (ov ? ':ov:' + ov : '') + (F.noWeapon > G.rt.t ? ':gone' : '');
     if (id === weaponOn) return;
     weaponOn = id;
     const it = D.ITEMS[save().equip.weapon];
-    W.setWeapon(!onFoot() ? null : ov ? ov : lw ? lw.mesh : it && it.weapon ? it.weapon.mesh : null);
-    if (ov || trying) return;   // a shooter in the hand is not a change of your close weapon
+    W.setWeapon(!onFoot() || F.noWeapon > G.rt.t ? null : ov ? ov : lw ? lw.mesh : it && it.weapon ? it.weapon.mesh : null);
+    if (ov || trying || F.noWeapon > G.rt.t) return;   // a shooter in the hand is not a change of your close weapon
     // a new weapon in hand shows how far it reaches: a faint white ring on the ground (gold means "open: hit now")
     const wk = id.replace(':ride', ''), changed = weaponHeld !== undefined && wk !== weaponHeld; weaponHeld = wk;
     if (changed && onFoot() && W.showReach) { const w = weapon(); W.showReach(F.trueReach(w)); if (!w.ranged) W.pop(P().x, P().y + 2.3, P().z, 'REACH ' + F.trueReach(w).toFixed(1) + ' m', '#ffffff', 0.7); }
@@ -617,6 +618,7 @@ function attach(G, api) {
     if (F.mine()) for (const o of F.monsters) if (o === m || (!o.guard && (o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
     if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
     if (G.grudge && F.mine() && !w.auto) G.grudge.chain(m, w);   // Sir Watts-a-Lot's present, at night
+    if (G.taxman && F.mine() && !w.auto) G.taxman.stamp(m, w);   // the tax man's stamp
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
@@ -1041,7 +1043,7 @@ function attach(G, api) {
     if (W.mood) W.mood(null, 'ouch', 0.7);
     if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
-    if (f.hp <= 0) die(src);
+    if (f.hp <= 0 && !(G.taxman && G.taxman.lost())) die(src);   // he takes half your money instead (cft-taxman.js)
     return dmg;
   };
   // a bite that hurts but never ends your day (the snail, cft-story.js): takes n, always leaves you `keep`; armour doesn't help

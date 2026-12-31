@@ -49,6 +49,7 @@ SUITES = {
     "doing":    ("doingtest.js", "__doingDone", "__doingOut", 300000, True),
     "family":   ("familytest.js", "__familyDone", "__familyOut", 300000, True),
     "grudge":   ("grudgetest.js", "__grudgeDone", "__grudgeOut", 300000, True),
+    "taxman":   ("taxmantest.js", "__taxmanDone", "__taxmanOut", 600000, True),
     # new suites go here (tools/new_part.py)
 }
 BY_HAND = {"bridgetest.js": "tools/live/bridge_shots.py", "upaimtest.js": "game_test.py --eval tools/live/upaimtest.js"}
