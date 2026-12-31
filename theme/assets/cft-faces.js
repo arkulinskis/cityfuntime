@@ -10,7 +10,7 @@
    Smooth faces (2026-12-31, the user: "some of them have jagged edges especially when emoting"): the models have six triangles
    along an eyelid and eight along a lip, and a townsperson's brows are cut out of a small picture. So the people near you wear
      F.fine(geometry, bones, skeleton, bind, k)   the same skin with the front of the face divided twice on a curve (PN triangles):
-                                           {geo, brow} once per model; brow = brows and lashes on their own, blended softly
+                                           {geo, brow, mouth} once per model; brow = brows and lashes on their own, blended softly; mouth = smooth teeth and the dark inside (MOUTH)
      F.wearFine(m, on)                     from syncModels: near you on, further away the model's own skin
      CFTFaces.moodOf(line, who, kind)       the mood of a mission line: from its words, else the person's own way of looking */
 (function () {
@@ -18,21 +18,21 @@
 // sl / sr smile left and right (minus = mouth corners down), ck cheeks up, bu brows up, bi inner ends up (worry), bd brows down and together,
 // ul upper lip up (the teeth show), pk lips pushed together, lid eyes narrowed (minus = wide), op mouth open, nod chin down, tilt head to the side
 const MOODS = {
-  calm: { sl: 0.26, sr: 0.26, bu: 0.14, bi: 0.14 },
-  smile: { sl: 0.85, sr: 0.85, ck: 0.6, bu: 0.32, bi: 0.15, lid: 0.08, tilt: 0.03 },
-  joy: { sl: 1.15, sr: 1.15, ck: 0.9, ul: 0.6, bu: 0.55, bi: 0.2, lid: 0.12, op: 0.14, nod: -0.06, tilt: 0.05 },
-  laugh: { sl: 1.25, sr: 1.25, ck: 1, ul: 0.9, bu: 0.55, bi: 0.3, lid: 0.3, op: 0.34, nod: -0.12 },
-  proud: { sl: 0.55, sr: 0.7, ck: 0.35, bu: 0.3, lid: 0.18, nod: -0.1 },
-  smirk: { sl: 0.02, sr: 0.95, ck: 0.25, bu: 0.25, lid: 0.2, tilt: -0.07 },
-  love: { sl: 0.95, sr: 0.95, ck: 0.5, bi: 0.4, lid: 0.18, tilt: 0.09 },
-  sad: { sl: -0.85, sr: -0.85, bi: 1, lid: 0.22, nod: 0.12, tilt: 0.04 },
-  worried: { sl: -0.45, sr: -0.45, bi: 0.9, bu: 0.3, lid: -0.1 },
+  calm: { sl: 0.3, sr: 0.3, bu: 0.14, bi: 0.1 },
+  smile: { sl: 0.9, sr: 0.9, ck: 0.6, bu: 0.4, bi: 0.1, lid: 0.08, tilt: 0.03 },
+  joy: { sl: 1.1, sr: 1.1, ck: 1, ul: 0.75, bu: 0.6, bi: 0.05, lid: 0.14, op: 0.16, nod: -0.05, tilt: 0.03 },
+  laugh: { sl: 1.15, sr: 1.15, ck: 1.1, ul: 0.95, bu: 0.6, bi: 0.1, lid: 0.36, op: 0.5, nod: -0.12 },
+  proud: { sl: 0.65, sr: 0.75, ck: 0.4, bu: 0.45, lid: 0.16, nod: -0.1 },
+  smirk: { sl: 0.05, sr: 0.95, ck: 0.3, bu: 0.35, lid: 0.18, tilt: -0.07 },
+  love: { sl: 0.95, sr: 0.95, ck: 0.6, bu: 0.3, bi: 0.35, lid: 0.18, tilt: 0.09 },
+  sad: { sl: -0.7, sr: -0.7, bi: 1.05, lid: 0.24, nod: 0.12, tilt: 0.04 },
+  worried: { sl: -0.4, sr: -0.4, bi: 0.95, bu: 0.35, lid: -0.1 },
   angry: { sl: -0.5, sr: -0.5, bd: 1, pk: 0.25, lid: 0.2, nod: 0.07 },
-  firm: { sl: -0.12, sr: -0.02, bd: 0.6, lid: 0.12, nod: 0.03 },
-  surprised: { bu: 1, pk: 0.35, lid: -0.28, op: 0.35, nod: -0.05 },
-  thinking: { sl: -0.15, sr: 0.2, bu: 0.3, bd: 0.25, pk: 0.3, lid: 0.12, tilt: 0.1 },
-  tired: { sl: -0.3, sr: -0.3, bi: 0.35, lid: 0.45, nod: 0.1 },
-  ouch: { sl: -0.35, sr: -0.35, bd: 0.8, bi: 0.35, ck: 0.6, ul: 0.15, lid: 1, op: 0.2 },
+  firm: { sl: -0.12, sr: -0.02, bd: 0.55, lid: 0.12, nod: 0.03 },
+  surprised: { bu: 1, bi: 0.3, pk: 0.45, ul: 0.55, lid: -0.28, op: 0.62, nod: -0.05 },
+  thinking: { sl: -0.1, sr: 0.2, bu: 0.4, pk: 0.3, lid: 0.12, tilt: 0.1 },
+  tired: { sl: -0.25, sr: -0.25, bi: 0.4, lid: 0.45, nod: 0.1 },
+  ouch: { sl: -0.3, sr: -0.3, bd: 0.7, bi: 0.3, ck: 0.7, ul: 0.35, lid: 1, op: 0.18 },
 };
 const SKIN = ['sl', 'sr', 'ck', 'ul', 'bu', 'bi', 'bd', 'pk'], BONE = ['lid', 'op', 'nod', 'tilt'], ALL = SKIN.concat(BONE);
 
@@ -78,7 +78,7 @@ function create(THREE, share) {
   function weightOf(q, i, at) { let w = 0; if (q.J.getX(i) === at) w += q.S.getX(i); if (q.J.getY(i) === at) w += q.S.getY(i); if (q.J.getZ(i) === at) w += q.S.getZ(i); if (q.J.getW(i) === at) w += q.S.getW(i); return w; }
   // ---- the fine skin
   const K3 = (x, y, z) => ((Math.round(x * 2e4) + 65536) * 131072 + Math.round(y * 2e4) + 65536) * 131072 + Math.round(z * 2e4) + 65536, kinds = new WeakMap();
-  // what every vertex belongs to: 0 skin; 1 a brow; 2 lashes; 3 an eyeball; 4 teeth; 5 glasses, 6 hair and clothes, 7 the gums and the mouth's inside. By the
+  // what every vertex belongs to: 0 skin; 1 a brow; 2 lashes; 3 an eyeball; 4 teeth (F.fine leaves them out and makes its own); 5 glasses, 6 hair and clothes, 7 the gums and the mouth's inside. By the
   // loose pieces of the mesh round the eyes (the townspeople are one mesh; the numbers hold for all 42 of them). at(i) = the place in the head.
   function kindOf(g, X, eye) {
     const P = g.attributes.position, had = kinds.get(P); if (had) return had;
@@ -170,20 +170,20 @@ function create(THREE, share) {
       }
       tri = next; acc.clear();
     }
+    let dark = null, shine = null;   // shine: the wet edge of the lower lip threw the noon sun back as a pale line
     const near = t => { const y = hx[t * 4 + 1], z = hx[t * 4 + 2]; return hx[t * 4 + 3] > 0.02 && z < eye.z + 0.06 && y > my - 0.055 && y < eye.y + 0.06; }, r1 = [], r2 = [];   // what a face moves comes first: only that is sent again (write)
     for (let t = 0; t < rest.length; t += 3) (near(rest[t]) || near(rest[t + 1]) || near(rest[t + 2]) ? r1 : r2).push(rest[t], rest[t + 1], rest[t + 2]);
+    const needle = new Set(), tint = [], stubble = i => hx[i * 4 + 3] < 0.5 ? 0 : 0.4 * st(0.026, 0.036, hx[i * 4 + 1] - eye.y + 0.9 * Math.max(0, Math.abs(hx[i * 4]) - 0.05));
     const pack = (ids, col) => {
       const to = new Int32Array(kd.length).fill(-1), order = []; const ix = new Uint32Array(ids.length); for (let t = 0; t < ids.length; t++) { const i = ids[t]; if (to[i] < 0) { to[i] = order.length; order.push(i); } ix[t] = to[i]; }
       const G = new THREE.BufferGeometry(), m = order.length, f = (src, w, T) => { const a = new (T || Float32Array)(m * w); for (let j = 0; j < m; j++) for (let c = 0; c < w; c++) a[j * w + c] = src[order[j] * w + c]; return a; };
       G.setAttribute('position', new THREE.BufferAttribute(f(p, 3), 3)); G.setAttribute('normal', new THREE.BufferAttribute(f(nn, 3), 3)); G.setAttribute('uv', new THREE.BufferAttribute(f(uv, 2), 2));
-      if (C || col) G.setAttribute('color', new THREE.BufferAttribute(col ? Float32Array.from(order.flatMap(i => kd[i] === 2 ? [0.16, 0.16, 0.16] : [1, 1, 1])) : f(co, 3), 3));
+      if (C || col) G.setAttribute('color', new THREE.BufferAttribute(col ? Float32Array.from(order.flatMap(i => col === 'mouth' ? tint[i] || [0.11, 0.032, 0.035] : kd[i] === 2 ? [0.16, 0.16, 0.16] : [1, 1, 1])) : f(co, 3), 3));
       G.setAttribute('skinIndex', new THREE.BufferAttribute(f(si, 4, Uint16Array), 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(f(sw, 4), 4)); G.setIndex(new THREE.BufferAttribute(m < 65536 ? Uint16Array.from(ix) : ix, 1)); G.boundingSphere = g.boundingSphere;
-      if (kind && !col) G.setAttribute('cftSolid', new THREE.BufferAttribute(Uint8Array.from(order, i => kd[i] === 4 ? 2 : kd[i] === 7 ? 3 : kd[i] === 0 || kd[i] === 3 ? 1 : 0), 1));   // cft-gfx softCut: skin is never cut out, teeth are teeth
-      if (kind) kinds.set(G.attributes.position, Uint8Array.from(order, i => kd[i]));
+      if (!col) G.setAttribute('cftSolid', new THREE.BufferAttribute(Float32Array.from(order, i => kd[i] === 3 ? 1 : needle.has(i) ? 1.5 : kd[i] === 0 ? 1 + stubble(i) - 0.4 * (1 - (shine[i] == null ? 1 : shine[i])) : 0), 1));   // cft-gfx softCut: skin is never cut out; up to 1.4 = its painted hairline goes over soft, down to 0.6 = inside the mouth, no shine; 1.5 = a needle, seen from both sides
+      if (kind || col) kinds.set(G.attributes.position, Uint8Array.from(order, i => kd[i]));
       return G;
     };
-    if (kind) { const d = new THREE.Vector3(0, -0.003 * k, 0).applyMatrix3(q.B); for (let i = 0; i < n0; i++) if (kind[i] === 4 && !(weightOf(q, i, q.li) > 0.1)) { p[i * 3] += d.x; p[i * 3 + 1] += d.y; p[i * 3 + 2] += d.z; }   // the upper row sat too high to be seen
-      v.set(0, 0.25, -1).applyMatrix3(q.Ni).normalize(); for (let i = 0; i < n0; i++) if (kind[i] === 4 || kind[i] === 7) { nn[i * 3] = v.x; nn[i * 3 + 1] = v.y; nn[i * 3 + 2] = v.z; } }   // teeth take the light as one smooth row
     yield;
     { // light on a face goes over soft: the corners of the first few triangles still showed in the shade beside the nose and the mouth
       const nr = kd.length, s = new Float32Array(nr * 3), cur = new Float32Array(nr * 3), own = []; for (const i of tri) { const r = rd[i], w = weld[r]; if (!cur[r * 3] && !cur[r * 3 + 1] && !cur[r * 3 + 2]) { own.push(r); cur[r * 3] = w[0]; cur[r * 3 + 1] = w[1]; cur[r * 3 + 2] = w[2]; } }
@@ -194,15 +194,33 @@ function create(THREE, share) {
       const edgeOf = new Uint8Array(nr); for (const i of rest) if (i < n0) edgeOf[rd[i]] = 1;   // where the plain skin goes on, its own normal
       for (const i of tri) { const r = rd[i]; if (!edgeOf[r]) { nn[i * 3] = cur[r * 3]; nn[i * 3 + 1] = cur[r * 3 + 1]; nn[i * 3 + 2] = cur[r * 3 + 2]; } }
       // inside the mouth (skin that looks at the middle of the mouth) it is dark: the sun lit the back of the lips bright orange
-      if (C) for (const i of new Set(tri.concat(rest))) { if (hx[i * 4 + 3] < 0.5) continue; const x = hx[i * 4], y = hx[i * 4 + 1], z = hx[i * 4 + 2]; if (kd[i] > 2 || Math.abs(x) > 0.038 || Math.abs(y - my) > 0.03) continue; v.set(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]).applyMatrix3(q.Nm).normalize(); const oz = z - mz - 0.026, oy = (y - my) * 0.6, d = 1 - 0.9 * st(0, 0.003, z - mz - 6 * x * x) * st(-0.15, 0.15, -(v.x * x + v.y * oy + v.z * oz) / Math.hypot(x, oy, oz)); co[i * 3] *= d; co[i * 3 + 1] *= d; co[i * 3 + 2] *= d; }
+      dark = new Float32Array(kd.length).fill(1); shine = new Float32Array(kd.length).fill(1);
+      if (C) for (const i of new Set(tri.concat(rest))) { if (hx[i * 4 + 3] < 0.5) continue; const x = hx[i * 4], y = hx[i * 4 + 1], z = hx[i * 4 + 2]; if (kd[i] > 2 || Math.abs(x) > 0.038 || Math.abs(y - my) > 0.03) continue; v.set(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]).applyMatrix3(q.Nm).normalize(); const oz = z - mz - 0.026, oy = (y - my) * 0.6, d = 1 - 0.97 * st(0, 0.003, z - mz - 6 * x * x) * st(-0.15, 0.15, -(v.x * x + v.y * oy + v.z * oz) / Math.hypot(x, oy, oz)); dark[i] = d; shine[i] = d * (1 - st(0.1, 0.55, v.y) * (1 - st(0.026, 0.034, Math.abs(x))) * (1 - st(0.004, 0.009, Math.abs(y - my - 9 * x * x * 0.2)))); co[i * 3] *= d; co[i * 3 + 1] *= d; co[i * 3 + 2] *= d; }
     }
     for (let t = 0; t < thin.length; t += 3) {   // the needles: the three corners keep their places, the picture, colour and light come from the corner in between
       const L = [0, 1, 2].map(e => { const a = thin[t + (e + 1) % 3] * 3, b = thin[t + (e + 2) % 3] * 3; return Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]); }), c = thin[t + L.indexOf(Math.max(...L))];
-      for (let e = 0; e < 3; e++) { const i = thin[t + e], m = kd.length; for (let w = 0; w < 3; w++) { p.push(p[i * 3 + w]); nn.push(nn[c * 3 + w]); if (C) co.push(co[c * 3 + w]); } uv.push(uv[c * 2], uv[c * 2 + 1]); for (let w = 0; w < 4; w++) { si.push(si[i * 4 + w]); sw.push(sw[i * 4 + w]); hx.push(hx[i * 4 + w]); } kd.push(kd[i]); thin[t + e] = m; }
+      for (let e = 0; e < 3; e++) { const i = thin[t + e], m = kd.length; for (let w = 0; w < 3; w++) { p.push(p[i * 3 + w]); nn.push(nn[c * 3 + w]); if (C) co.push(co[c * 3 + w]); } uv.push(uv[c * 2], uv[c * 2 + 1]); for (let w = 0; w < 4; w++) { si.push(si[i * 4 + w]); sw.push(sw[i * 4 + w]); hx.push(hx[i * 4 + w]); } kd.push(kd[i]); thin[t + e] = m; needle.add(m); }
     }
-    yield; const main = share(pack(tri.concat(thin, r1, r2))); yield;
-    const out = { geo: main, brow: browT.length ? share(pack(browT, true)) : null, tris: tri.length / 3 };
-    fine.set(g, out); fine.set(out.geo, out); if (out.brow) fine.set(out.brow, FULL); return out;
+    yield;
+    // The mouth (2026-12-31, the user: "jagged edges especially when emoting"): the models' teeth are little stones of a few triangles. Near you a
+    // person has one smooth row above and one below on an even curve, and what lies inside goes to the same skin: MOUTH lights it evenly.
+    const inside = [], keep = l => { const out = []; for (let t = 0; t < l.length; t += 3) { const a = l[t], b = l[t + 1], c = l[t + 2]; if (kd[a] === 4) continue; (kd[a] === 7 || Math.max(dark[a] || 1, dark[b] || 1, dark[c] || 1) < 0.45 ? inside : out).push(a, b, c); } return out; };
+    dark = Float32Array.from(kd, (v, i) => i < dark.length ? dark[i] : 1); const skin = keep(tri).concat(keep(thin), keep(r1), keep(r2));
+    if (q.li >= 0) {
+      const inv = q.A.clone().invert(), u = Math.max(0.6, Math.min(1.1, Math.abs(eye.x) / 0.03)), NX = 60, add = (x, y, z, bone, c) => { v.set(x * k, y * k, z * k).applyMatrix4(inv); p.push(v.x, v.y, v.z); nn.push(0, 0, 1); uv.push(0, 0); co.push(1, 1, 1); si.push(bone, 0, 0, 0); sw.push(1, 0, 0, 0); hx.push(x, y, z, 1); tint[kd.length] = c; kd.push(4); return kd.length - 1; };
+      for (const upper of [true, false]) {
+        const rows = upper ? [0.022, 0.01, 0.0035, 0.0008, 0] : [-0.018, -0.006, -0.002, 0], ids = [];
+        for (const h of rows) for (let e = 0; e <= NX; e++) {
+          const s = e / NX * 2 - 1, a = s * 1.42, side = Math.sin(a), w = (upper ? 0.0295 : 0.0265) * u, edge = upper ? my + (0.0002 + 0.0042 * side * side) * u : my - (0.0068 - 0.003 * side * side) * u;
+          const cut = Math.pow(Math.abs(Math.cos(s * 6 * Math.PI)), 24), deep = 1 - 0.93 * st(0.34, 0.92, Math.abs(s)), low = upper ? 1 : 0.82, g = deep * low * (1 - 0.1 * cut * (Math.abs(h) > 0.0005 ? 1 : 0.3)) * (upper ? 1 - 0.3 * st(0.004, 0.012, h) : 1 - 0.4 * st(0.002, 0.008, -h));
+          ids.push(add(w * side, edge + h * u, mz + ((upper ? 0.0125 : 0.0145) + 0.022 * (1 - Math.cos(a)) + (Math.abs(h) < 0.0005 ? 0.0007 : 0)) * u, upper ? q.hi : q.li, [0.86 * g, 0.83 * g, 0.765 * g]));
+        }
+        for (let r = 0; r + 1 < rows.length; r++) for (let e = 0; e < NX; e++) { const a = ids[r * (NX + 1) + e], b = ids[r * (NX + 1) + e + 1], c = ids[(r + 1) * (NX + 1) + e], d = ids[(r + 1) * (NX + 1) + e + 1]; inside.push(a, c, b, b, c, d); }
+      }
+    }
+    yield; const main = share(pack(skin)); yield;
+    const out = { geo: main, brow: browT.length ? share(pack(browT, true)) : null, mouth: inside.length ? share(pack(inside, 'mouth')) : null, tris: tri.length / 3 };
+    fine.set(g, out); fine.set(out.geo, out); for (const x of [out.brow, out.mouth]) if (x) fine.set(x, FULL); return out;
   }
   function measure(list, m) {   // where the eyes and the lips are
     let my = -9, mz = 9; const eye = new THREE.Vector3(), q0 = list[0].q, o0 = list[0].o, at = o0.skeleton.bones.indexOf(m.bones.LidL);
@@ -237,6 +255,8 @@ function create(THREE, share) {
     const list = []; m.obj.traverse(o => { if (!o.isSkinnedMesh) return; const q = prepare(o, m.bones, m.k); if (q) list.push({ o, q }); });
     const f = { list: [], w: {}, on: {} }; for (const k of ALL) { f.w[k] = 0; f.on[k] = 0; }
     const L = list.length && m.bones.LidL ? measure(list, m) : null; if (!L) return f;
+    // some models are born with a scowl: how far the inner ends of the brows hang below their middle, as a push of `bi`
+    { let a = 0, na = 0, b = 0, nb = 0; for (const { o, q } of list) { const all = /eyebrow/i.test(o.name); if (!all && !q.kind) continue; for (let i = 0; i < q.P.count; i++) { if (!all && q.kind[i] !== 1) continue; q.v.fromBufferAttribute(q.P, i).applyMatrix4(q.A).divideScalar(q.k); const x = Math.abs(q.v.x); if (x < 0.02) { a += q.v.y; na++; } else if (x > 0.028 && x < 0.042) { b += q.v.y; nb++; } } } f.relax = na && nb ? Math.max(0, Math.min(0.8, (b / nb - a / na) / 0.0095)) : 0; }
     for (const { o, q } of list) {
       deltas(q, L); if (!q.ids.length) continue;
       const g0 = o.geometry, g = new THREE.BufferGeometry(), n = q.P.count, p = new Float32Array(n * 3), r = new Float32Array(n * 3);
@@ -269,7 +289,7 @@ function create(THREE, share) {
     const t = MOODS[u.mood || u.moodRest] || {}, talk = u.mouthOpen || 0, e = 1 - Math.exp(-dt * 9); let off = 0; f.t = (f.t || 0) + dt;
     f.talk = (f.talk || 0) + (talk - (f.talk || 0)) * e;
     for (const k of ALL) {
-      let v = t[k] || 0; if (k === 'bu') v += f.talk * 0.35 * (0.5 + 0.5 * Math.sin(f.t * 2.3)); else if (k === 'op' && talk > 0.02) v *= 0.35; else if (k === 'ul') v = Math.min(1, v + f.talk * 0.7);   // brows and the upper lip go with the voice
+      let v = t[k] || 0; if (k === 'bi') v += (f.relax || 0) * (1 - Math.min(1, t.bd || 0)) * (1 - 0.3 * Math.min(1, t.bu || 0)), v = Math.min(v, 1.2, 1.45 - 0.7 * (t.bu || 0)); else if (k === 'bu') v += f.talk * 0.35 * (0.5 + 0.5 * Math.sin(f.t * 2.3)); else if (k === 'op' && talk > 0.02) v *= 0.35; else if (k === 'ul') v = Math.min(1, v + f.talk * 0.7);   // brows and the upper lip go with the voice
       f.w[k] += (v - f.w[k]) * e; off = Math.max(off, SKIN.includes(k) ? Math.abs(f.w[k] - f.on[k]) : 0);
     }
     if (near && off > 0.012) { for (const k of SKIN) f.on[k] = Math.abs(f.w[k]) < 0.004 ? 0 : f.w[k]; write(f); }
@@ -284,24 +304,14 @@ function create(THREE, share) {
     m.onBeforeCompile = sh => { sh.uniforms.cftBrow = v; sh.fragmentShader = 'uniform vec3 cftBrow;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = cftBrow; diffuseColor.a *= min(1.0, texture2D(map, vUv).a * 1.15);'); };
     m.customProgramCacheKey = () => 'cftbrow'; by.set(c, m); return m;
   }
-  const TEETH = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, envMapIntensity: 0.3 });
-  const rows = new WeakMap();
-  function teeth(o, bones, k) {   // the quest givers' teeth: their picture is nearly black, and every tooth caught the sun its own way
-    let g = rows.get(o.geometry); const sk = o.skeleton, h = sk.bones.indexOf(bones.Head); if (h < 0) return;
-    if (!g) { const g0 = o.geometry, v = new THREE.Vector3(0, 0.25, -1).applyMatrix3(new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().multiplyMatrices(sk.boneInverses[h], o.bindMatrix)).invert()).normalize(), n = new Float32Array(g0.attributes.position.count * 3); for (let i = 0; i < n.length; i += 3) { n[i] = v.x; n[i + 1] = v.y; n[i + 2] = v.z; }
-      const P = g0.attributes.position, up = new Int32Array(P.count), by = new Map(), f = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, size = new Int32Array(P.count), col = new Float32Array(P.count * 3);
-      for (let i = 0; i < P.count; i++) { const k = P.getX(i) + '_' + P.getY(i) + '_' + P.getZ(i), j = by.get(k); if (j == null) by.set(k, i); up[i] = j == null ? i : j; }
-      for (let t = 0; t < g0.index.count; t += 3) { const a = f(g0.index.getX(t)); up[f(g0.index.getX(t + 1))] = a; up[f(g0.index.getX(t + 2))] = a; }
-      for (let i = 0; i < P.count; i++) size[f(i)]++; for (let i = 0; i < P.count; i++) col.set(size[f(i)] > 250 ? [0.3, 0.1, 0.1] : [0.74, 0.71, 0.64], i * 3);   // the big piece is the gums
-      const li = sk.bones.indexOf(bones.LipLower), q = { J: g0.attributes.skinIndex, S: g0.attributes.skinWeight }, p = new Float32Array(P.count * 3), A = new THREE.Matrix4().multiplyMatrices(sk.boneInverses[h], o.bindMatrix), d = new THREE.Vector3(0, -0.003 * k, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(A.invert()));
-      for (let i = 0; i < P.count; i++) { const up3 = size[f(i)] > 250 || weightOf(q, i, li) > 0.1 ? 0 : 1; p[i * 3] = P.getX(i) + d.x * up3; p[i * 3 + 1] = P.getY(i) + d.y * up3; p[i * 3 + 2] = P.getZ(i) + d.z * up3; }
-      g = new THREE.BufferGeometry(); for (const a in g0.attributes) g.setAttribute(a, g0.attributes[a]); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere; rows.set(g0, share(g)); rows.set(g, g); }
-    o.geometry = g; o.material = TEETH; o.receiveShadow = false;
-  }
+  // teeth and the inside of a mouth: only the light that is everywhere (sky, room), a little of its colour, never a ray of the low sun on one tooth
+  const MOUTH = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide });
+  MOUTH.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <output_fragment>', 'outgoingLight = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.333))) * diffuseColor.rgb / max(0.001, dot(diffuseColor.rgb, vec3(0.333))), reflectedLight.indirectDiffuse, 0.35) * 1.7; outgoingLight *= 1.1 / (1.0 + dot(outgoingLight, vec3(0.333)));\n#include <output_fragment>'); };
+  MOUTH.customProgramCacheKey = () => 'cftmouth';
   F.wearFine = function (m, on, now) {
     if (!m.fine) {
       if (!on) return true;
-      if (!m.crowd) m.obj.traverse(o => { if (o.isSkinnedMesh && /teeth/i.test(o.name)) teeth(o, m.bones, m.k); });
+      if (!m.crowd) m.obj.traverse(o => { if (o.isSkinnedMesh && /teeth|tongue/i.test(o.name)) o.visible = false; });   // the quest givers' own teeth: F.fine makes better ones
       const todo = []; m.obj.traverse(o => { if (o.isSkinnedMesh && o.visible && !/teeth|low-poly|hair|short|bob|pony|afro|fedora|glasses|tongue/i.test(o.name)) todo.push(o); });
       const next = now ? null : todo.find(o => !fine.has(o.geometry));
       if (next) {   // one body at a time, 3 ms a frame
@@ -313,12 +323,14 @@ function create(THREE, share) {
       m.fine = [];
       for (const o of todo) {
         const w = F.fine(o, m.bones, m.k, m.crowd); if (/eyebrow/i.test(o.name) && o.material.map && m.browC != null) o.material = browMat(o.material.map, m.browC, true);
-        if (!w.geo) continue; const x = { o, full: o.geometry, geo: w.geo, brow: null };
+        if (!w.geo) continue; const x = { o, full: o.geometry, geo: w.geo, brow: null, mouth: null };
+        const own = (g, mat, name) => { const b = new THREE.SkinnedMesh(g, mat); b.name = name; b.bind(o.skeleton, o.bindMatrix); b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale); b.frustumCulled = false; b.castShadow = false; b.receiveShadow = false; b.userData.noShadow = true; b.layers.mask = o.layers.mask; o.parent.add(b); return b; };
+        if (w.mouth) x.mouth = own(w.mouth, MOUTH, 'softmouth');
         if (w.brow) { const b = x.brow = new THREE.SkinnedMesh(w.brow, browMat(o.material.map, m.browC == null ? 0x2a1c14 : m.browC)); b.name = 'softbrow'; b.bind(o.skeleton, o.bindMatrix); b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale); b.frustumCulled = false; b.castShadow = false; b.receiveShadow = o.receiveShadow; b.userData.noShadow = true; b.layers.mask = o.layers.mask; o.parent.add(b); }
         m.fine.push(x);
       }
     }
-    for (const x of m.fine) { x.o.geometry = on ? x.o.userData.faceGeo || x.geo : x.full; if (x.brow) x.brow.visible = on; }
+    for (const x of m.fine) { x.o.geometry = on ? x.o.userData.faceGeo || x.geo : x.full; if (x.brow) x.brow.visible = on; if (x.mouth) x.mouth.visible = on; }
     return true;
   };
   F.drop = u => { const f = u && u.model && u.model.face; if (!f) return; for (const x of f.list) { x.o.geometry = x.g0; x.o.userData.faceOf = x.o.userData.faceGeo = null; x.g.dispose(); } u.model.face = null; };
