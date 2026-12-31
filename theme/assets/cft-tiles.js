@@ -328,7 +328,7 @@ function poiKind(cls, sub) {
   if (cls === 'shop' || SHOP_SUB[sub] && cls !== 'library') return SHOP_SUB[sub] || null;
   if (cls === 'library') return sub === 'books' ? 'books' : 'library';
   if (cls === 'art_gallery') return sub === 'artwork' ? null : 'museum';
-  if (cls === 'bar') return 'lounge';
+  if (cls === 'bar') return sub === 'nightclub' ? 'club' : 'lounge';
   if (cls === 'post') return sub === 'post_office' ? 'post' : null;
   if (cls === 'lodging') return sub === 'hotel' ? 'hotel' : null;
   if (cls === 'fuel') return sub === 'fuel' ? 'garage' : null;

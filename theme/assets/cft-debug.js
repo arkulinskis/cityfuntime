@@ -120,6 +120,13 @@ function attach(G) {
       ['🎬 To the door', () => { story(); const q = G.cinema.goal(); if (q) goTo(q.x, q.z, q.label); }],
       ...G.cinema.films.map(f => ['🍿 ' + f.n, () => { story(); G.ui.closeAll(); G.cinema.watch(f.id, G.cinema.guests()[0] || null, null); }]),
     ] : []],
+    ['Dance clubs', G.club ? [
+      ['🪩 To the door', () => { story(); const q = G.club.goal(); if (q) goTo(q.x, q.z, q.label); }],
+      ...Object.keys(G.D.CLUB.THEMES).map(k => [G.D.CLUB.THEMES[k].e + ' ' + G.D.CLUB.THEMES[k].n, () => { story(); G.ui.closeAll(); G.club.enter({ name: G.D.CLUB.NAMES.find(q => q[1] === k)[0] }, { theme: k, teach: false }); }]),
+      ['💃 Dance by itself', () => { window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { dance: window.CFT_TEST && window.CFT_TEST.dance ? null : 'perfect', music: true, club: true, voice: true, norender: false }); U.toast('🐞 In a club: a perfect dancer is ' + (window.CFT_TEST.dance ? 'on' : 'off')); }],
+      ['🏆 Win this song', () => { const g = G.club.test && G.club.test.game(); if (!g) return U.toast('🐞 Start a song in a club first'); g.score += 200000; g.worth = g.max; g.over = true; }],
+      ['🎬 The club mission', () => { story(); G.save.m['s-club'] = { s: 'active', st: 0 }; G.save.track = 's-club'; G.beginStep('s-club'); }],
+    ] : []],
     ['Go to', [
       ['🍩 Tom Hearton\'s', () => { const pl = near(W.places.filter(q => q.kind === 'hearton'), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); else U.toast('🐞 None loaded here'); }],
       ['🛒 Grocery', () => { const pl = near(W.places.filter(q => q.kind === 'grocery' && !(s().hero.out || {})[q.id]), q => q.pin); if (pl) goTo(pl.pin.x, pl.pin.z, pl.name); }],

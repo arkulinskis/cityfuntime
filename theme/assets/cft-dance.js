@@ -36,7 +36,7 @@ const mirror = m => { const o = {}; for (const k in m) { const s = { l: 'r', r: 
 const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
 
 function pose(u, dt) {
-  const d = u.dn; if (!d) return; d.t += dt; d.ph += dt * 7.4;
+  const d = u.dn; if (!d) return; d.t += dt; if (d.beat != null) d.ph = (d.beat + 0.5) * Math.PI; else d.ph += dt * 7.4;   // d.beat: a step on every beat of the music (cft-club.js)
   const s = Math.sin(d.ph), q = Math.abs(Math.sin(d.ph / 2)), g = d.g, o = d.o;
   Object.assign(g, P0);
   if (d.lift) Object.assign(g, RACK, { lk: -0.12 - q * 0.12, rk: -0.12 - q * 0.12, lx: 0.06 + q * 0.06, rx: 0.06 + q * 0.06, lz: 0.2, rz: 0.2 });
@@ -44,6 +44,7 @@ function pose(u, dt) {
   let e = 0, m = d.m;
   if (d.st === 'move') { const k = d.t / T.move; e = k < 0.16 ? ease(k / 0.16) * 1.06 : k < 0.62 ? 1 : 1 - ease((k - 0.62) / 0.38); if (k >= 1) d.st = 'groove'; }
   else if (d.st === 'miss') { const k = d.t / 0.75, w = Math.sin(d.t * 24) * (1 - k); m = d.w; Object.assign(m, { lx: 0.5, lz: 0.1, lk: -0.7, rx: -0.2, rz: 0.2, rk: -0.2, ax: 0.6 + w * 0.7, az: 1.35, ae: 0.3, cx: 0.6 - w * 0.7, cz: 1.35, ce: 0.3, bx: 0.16, bt: 0, bz: w * 0.3, hx: -0.15, hy: 0, hz: -w * 0.3, by: 0 }); e = k < 0.15 ? k / 0.15 : 1 - ease((k - 0.5) / 0.5); if (k >= 1) d.st = 'groove'; }
+  else if (d.st === 'show') { m = d.w; Object.assign(m, P0); d.fn(d.beat == null ? d.ph / Math.PI : d.beat, m, d); e = ease(d.t / 0.2); }   // a move of somebody else's making: fn(beat, m) writes the limbs into m
   else if (d.st === 'win') { m = Math.floor(d.t / 0.55) % 2 ? M.up[1] : M.up[0]; if (d.lift) m = L.up[0]; e = ease(Math.min(1, d.t / 0.15)); }
   else if (d.st === 'lose') { m = d.w; Object.assign(m, P0, { ax: 0.12, az: 0.02, ae: 0.1, cx: 0.12, cz: 0.02, ce: 0.1, bx: -0.24, hx: -0.55, hy: Math.sin(d.t * 5) * 0.3 }); e = ease(d.t / 0.4); }
   for (const k in g) { const to = m && m[k] !== undefined ? m[k] : m ? P0[k] : 0; o[k] += (g[k] + (to - g[k]) * e - o[k]) * Math.min(1, dt * 26); }
@@ -144,5 +145,5 @@ function attach(G) {
   }
   return { start, T, live: () => live, tick: dt => { if (live) live.tick(dt); } };   // tick: every frame, after the camera (cft-game.js updateArrow)
 }
-window.CFTDance = { attach };
+window.CFTDance = { attach, fresh, go, travel, mirror, M, COL };   // the figures' part, for the clubs (cft-club.js)
 })();

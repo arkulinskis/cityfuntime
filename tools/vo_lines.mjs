@@ -92,6 +92,7 @@ if (!TALES && D.PAYBACK) {
   for (const id in D.GRUDGE.BOSS) { const b = D.GRUDGE.BOSS[id]; for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene'); }   // cft-grudge-data.js
   for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }
+if (!TALES && D.CLUB) for (const id in D.CLUB.SAY) for (const l of D.CLUB.SAY[id]) add(id, l, '', 'scene');   // inside a dance club (cft-club.js)
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer
 for (const raw of C.SHOUT.lines(D)) if (!had.has(raw)) out.push({ key: C.key('announcer', raw, ''), variant: null, speaker: 'announcer', raw, say: voiceText(raw, '', null) });
 process.stdout.write(JSON.stringify({ lines: out, caps: [...caps].sort() }));

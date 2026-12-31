@@ -1890,7 +1890,7 @@ function create(G, root) {
   };
   VIEWS.map = function () {
     return '<div class="cft-mapwrap"><canvas class="cft-bigmap" data-bigmap></canvas><div class="cft-mapbtns"><button type="button" class="cft-pbtn" data-act="zin">＋</button><button type="button" class="cft-pbtn" data-act="zout">－</button></div></div>' +
-      '<div class="cft-legend"><span>🚩 borough names, coloured</span><span>🏠 home</span><span>❗ missions</span><span>💼 your businesses</span><span>🟪 your blocks</span><span>🧡 street folk</span><span>💕 sweethearts</span><span>💢 banned</span><span>⭐ goal</span><span>🎬 cinemas</span></div>';
+      '<div class="cft-legend"><span>🚩 borough names, coloured</span><span>🏠 home</span><span>❗ missions</span><span>💼 your businesses</span><span>🟪 your blocks</span><span>🧡 street folk</span><span>💕 sweethearts</span><span>💢 banned</span><span>⭐ goal</span><span>🎬 cinemas</span><span>🪩 dance clubs</span></div>';
   };
   let mapScale = 0.5;
   function drawBigMap() {
@@ -1963,7 +1963,7 @@ function create(G, root) {
     const KEY = '<p class="cft-fm-key"><span><i class="cft-mb">M</i> A mission. <i class="cft-mb on">M</i> The one you follow. Tap to go.</span>' +
       '<span>🔴 Figments hold it: win it back. 💀 Closed station.</span><span>＋ Zoom in for every pin, or tap a button on top.</span></p>';
     const bossList = () => (G.bosses ? G.bosses().slice(0, 8).map(b => Object.assign({ boss: b.id }, b, { id: 'boss@' + b.id })) : []);
-    const taskList = () => (G.cinema ? G.cinema.task() : []).concat(G.hero && G.hero.miniTasks ? G.hero.miniTasks() : []);
+    const taskList = () => (G.cinema ? G.cinema.task() : []).concat(G.club ? G.club.task() : []).concat(G.hero && G.hero.miniTasks ? G.hero.miniTasks() : []);
     function tasks() {
       const list = taskList(), bl = bossList();
       const P0 = G.W.player.pos, ms = missionMarks().map(q => Object.assign(q, { d: Math.hypot(q.x - P0.x, q.z - P0.z) })).sort((a, b) => a.d - b.d);
@@ -2008,9 +2008,9 @@ function create(G, root) {
       else if (hit >= 0) { m.nav = hit; U.toast('📍 Heading to marker ' + (hit + 1) + '. Follow the arrow!'); }
       else {
         if (m.list.length >= 9) m.list.shift();
-        const cin = G.cinema && G.cinema.near(wx, wz, 24 / fmScale);   // a tap on a cinema: straight to its door
-        m.list.push(cin ? Object.assign(G.ll(cin.x, cin.z), { label: cin.name, e: '🎬' }) : G.ll(wx, wz)); m.nav = m.list.length - 1;
-        U.toast(cin ? '🎬 Heading to ' + cin.name + '. Follow the arrow!' : '📍 Marker ' + m.list.length + ' dropped. Follow the arrow!');
+        const clb = G.club && G.club.near(wx, wz, 24 / fmScale), cin = clb || G.cinema && G.cinema.near(wx, wz, 24 / fmScale), ce = clb ? '🪩' : '🎬';   // a tap on a cinema or a dance club: straight to its door
+        m.list.push(cin ? Object.assign(G.ll(cin.x, cin.z), { label: cin.name, e: ce }) : G.ll(wx, wz)); m.nav = m.list.length - 1;
+        U.toast(cin ? ce + ' Heading to ' + cin.name + '. Follow the arrow!' : '📍 Marker ' + m.list.length + ' dropped. Follow the arrow!');
       }
       changed();
     }
