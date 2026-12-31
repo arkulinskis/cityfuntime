@@ -237,7 +237,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ Gnorbert's garden
   function grow() {   // a ring of mushrooms, his throne, three fairies
     const R0 = B.t.ring; B.c = { x: B.x, z: B.z };
-    const n = 13; for (let i = 0; i < n; i++) { const a = i / n * TAU, x = B.c.x + Math.cos(a) * R0, z = B.c.z + Math.sin(a) * R0; if (W.heightAt(x, z)) continue; const o = W.decorMesh('mushroom', HUES[0][i % 3]); o.position.set(x, gy(x, z), z); o.rotation.y = a; o.scale.setScalar(0.01); W.scene.add(o); B.pads.push({ o, x, z, s: 0.01, to: 1 + (i % 3) * 0.25, ring: 1 }); }
+    const n = 13; for (let i = 0; i < n; i++) { const a = i / n * TAU, k = [1, 0.8, 0.62, 0.45].find(q => !W.heightAt(B.c.x + Math.cos(a) * R0 * q, B.c.z + Math.sin(a) * R0 * q)); if (!k) continue; const x = B.c.x + Math.cos(a) * R0 * k, z = B.c.z + Math.sin(a) * R0 * k;   /* a house in the way: it grows nearer */ const o = W.decorMesh('mushroom', HUES[0][i % 3]); o.position.set(x, gy(x, z), z); o.rotation.y = a; o.scale.setScalar(0.01); W.scene.add(o); B.pads.push({ o, x, z, s: 0.01, to: 1 + (i % 3) * 0.25, ring: 1 }); }
     const th = W.decorMesh('mushroom', 0xffc21f); th.position.set(B.x, gy(B.x, B.z), B.z); W.scene.add(th); B.throne = th; B.up = B.ph ? 0 : 2.05; th.visible = !B.ph; put();
     if (!B.ph) fairies(3);
   }
