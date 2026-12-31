@@ -303,7 +303,8 @@ class Fig:
             a = np.empty(S * S * 4, np.float32); im.pixels.foreach_get(a); got[what] = a.reshape(S, S, 4)
         glow = got["glow"][..., :3].max(-1, keepdims=True)
         ao = got["ao"][..., :1]
-        ao = np.clip(0.22 + 0.95 * ao, 0, 1); ao = np.maximum(ao, np.clip(glow * 1.6, 0, 1))
+        # aofill: what is wholly covered at rest (under a shoulder) gets some light, for when the limb swings away
+        ao = ao + getattr(self, "aofill", 0.0) * np.clip(1 - ao / 0.07, 0, 1); ao = np.clip(0.22 + 0.95 * ao, 0, 1); ao = np.maximum(ao, np.clip(glow * 1.6, 0, 1))
         tint = np.stack([ao[..., 0] ** 0.85, ao[..., 0], ao[..., 0] ** 0.92], -1)   # shadows lean warm-violet, not black
         col = got["col"].copy(); col[..., :3] *= tint
         tmp = os.path.join(out, "_tex"); os.makedirs(tmp, exist_ok=True)
