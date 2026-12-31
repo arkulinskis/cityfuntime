@@ -111,3 +111,12 @@ By hand: `?debug=1`, the Villains row (a takeover here, the snail at 40 m, the n
 - [ ] New lines have a speaker with a voice in `tools/voice_missions.py`; `--cine` finds every clip.
 - [ ] Callers in other modules guard `G.story`.
 - [ ] `--story`, `--color` and `--cine` pass; `python tools/assets.py` run.
+
+## Second helpings (cft-encore.js, 2026-12-31)
+
+19 more missions: two per villain and seven for the quiet last chapter (`cft-encore-data.js`: missions, and `D.ENCORE.<act>` for what people say while
+you do them). Each has its own act, added to `G.story.ACTS` by `act(name, {near, far, room, pre, set, tick, use, hit, goal, fin, done})`; the header of
+cft-encore.js lists all 19. A new one: words in `D.ENCORE`, one `act(...)`, its name in STORY_ACTS of tools/live/content_check.mjs, a line in the bot
+(tools/live/encoretest.js). `--encore` plays them all; `tools/live/encore_shots.py OUTDIR [ids]` takes pictures while they happen; the play-test panel
+("Villain missions") starts each at the part you play. People that swell: `inflate(obj, f)` scales the bones of the rigged model.
+A save in which `z-pan` was done before these missions existed stays healed (`calc` in cft-life.js).

@@ -14,7 +14,7 @@ the best examples to copy from are tools/models_boss3.py / boss3_kit.py and tool
 | v5 | cft-taxman.js (all `tax_*`: torso, head, eye, brow, grin, hat, limbs, case, bigstamp, percent, calcu, auditeye...); cft-grudge.js `gr_can0..2`, `gr_plinth`, `gr_slab`, `gr_ribbon`; cft-payback.js `percystamp`, `percytape`, `percylens`, `percyfile`, `oakslam`, `oakacorn`, `oaksquirrel`, `oakroot` | tools/models_vil5.py -> mod-vil5.glb |
 
 A piece is `s_` + the name of its shape: `s_bigcone`; in cft-tale.js `s_tl_` + the name (`s_tl_aliceB` body, `aliceH` head, `aliceA` or `aliceA-1` /
-`aliceA1` arms, `aliceL` legs, `aliceE` lids). The packs are already listed in `PACKS_LATE`. For a painted piece (`oddmachine` + colour, `hazbox` + number)
+aliceA1 arms, `aliceL` legs, `aliceE` lids). The packs are already listed in `PACKS_LATE`. For a painted piece (`oddmachine` + colour, `hazbox` + number)
 the code may call `W.usePiece(o, 's_oddmachine', colour)`: surface class 1 takes the paint.
 
 Same origin, size within 5 %, front and joints as the stand-in; what moves, hides or glows on its own stays its own mesh (eyes that blink, mouths that open, flames,
