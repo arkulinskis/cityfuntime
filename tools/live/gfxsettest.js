@@ -60,6 +60,12 @@ window.__gfxOut = []; window.__gfxDone = false;
       ok(!bad.length, 'every effect goes off and on by its own switch' + (bad.length ? ': ' + bad : ''));
       ok(R.info.programs.length - prog0 <= 1, 'the switches build no shaders: ' + prog0 + ' -> ' + R.info.programs.length);
       $('.cft-gfx [data-ga="off"]').click(); ok(W.fxList.every(f => !W.perf().fx[f.k]) && picture().sd > 8, 'All off'); $('.cft-gfx [data-ga="on"]').click(); ok(W.fxList.every(f => W.perf().fx[f.k]) && picture().sd > 8, 'All on'); }
+    { // edge smoothing: four levels, each draws, is saved and says what it does
+      const P = W.post, want = { off: [0, 1], light: [1, 1], strong: [1, 1], ultra: [1, 1.5] }, bad = [], says = new Set();
+      for (const v of ['off', 'light', 'strong', 'ultra']) { $('.cft-gfx [data-gs="aa"][data-gv="' + v + '"]').click(); const q = picture(), a = P.aa; says.add($('.cft-gaa').textContent);
+        if (q.sd < 8 || !!a.fx !== !!want[v][0] || (v === 'ultra' ? !(P.ss > 1 && P.ss <= 1.5) : P.ss !== 1) || s.settings.gfx.sw.aa !== v) bad.push(v + ' ' + JSON.stringify(a) + ' x' + P.ss + ' sd ' + Math.round(q.sd)); }
+      ok(!bad.length && says.size === 4, 'Edge smoothing: Off, Light, Strong and Ultra each draw, are saved and say what they do' + (bad.length ? ': ' + bad : ''));
+      $('.cft-gfx [data-gp="gorgeous"]').click(); picture(); ok(P.aa.fx && P.ss === 1, 'and it is on without choosing it'); }
     { // fire, marks, stickers
       const n0 = W.decals().marks, f = G.camp.spawnFire(W.player.pos.x + 6, W.player.pos.z + 6, 1.2); G.stepSim(40, true);
       const fl = f && f.obj.children.find(m => m.userData.flame), cone = f && f.obj.children.find(m => m.userData.s);

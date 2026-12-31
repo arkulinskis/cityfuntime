@@ -7,6 +7,10 @@
         texture and picks up what it hits (lamps, windows, people), blurred a little downwards like real wet asphalt
      4. one composite: AO, bloom, exposure + a filmic curve, contrast / saturation / warmth, vignette, dither (+ FXAA
         when the target has no MSAA)
+     5. edge smoothing (2026-12-31, the user: "rough edge smoothing? is it called anti aliasing?"): P.setAA({samples, fx, ss}). samples = MSAA
+        of the scene; fx = EDGE_FS over the finished picture (it finds each step's whole edge and moves the pixel by exactly the part
+        the edge covers, so nothing between the edges changes); ss = draws the scene that much bigger and scales it down with a
+        sharp cubic (DOWNS_FS). Nothing is taken from the frame before: no ghosts, no smear.
    const P = CFTPost.create(renderer, {low})   P.setSize(w, h) / P.render(scene, camera) / P.set({...}) / P.dispose()
    P.params: exposure, ao (strength 0-1), aoR (metres), bloom (strength), thr (bloom threshold), sat, con, warm, vig, crisp (sharpening, 2026-12-30).
    P.level: 1 or more = on (P.on says which effects), 0 = off (the world renders straight to the screen). P.adapt(dt) lowers the level
@@ -300,6 +304,50 @@ void main() {
   }
   gl_FragColor = vec4(c, 1.0);
 }`;
+// Edge smoothing over the finished picture: steps that MSAA can't see (drawn in a shader, cut out of a texture, made by the light).
+// Which way the edge runs, how far it goes both ways, and how much of this pixel the other side covers.
+const EDGE_FS = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tSrc; uniform vec2 px;
+float L(vec2 uv) { return dot(texture2D(tSrc, uv).rgb, vec3(0.299, 0.587, 0.114)); }
+void main() {
+  vec3 c = texture2D(tSrc, vUv).rgb; float m = dot(c, vec3(0.299, 0.587, 0.114));
+  float n = L(vUv + vec2(0.0, px.y)), s = L(vUv - vec2(0.0, px.y)), e = L(vUv + vec2(px.x, 0.0)), w = L(vUv - vec2(px.x, 0.0));
+  float hi = max(m, max(max(n, s), max(e, w))), lo = min(m, min(min(n, s), min(e, w))), rng = hi - lo;
+  gl_FragColor = vec4(c, 1.0);
+  if (rng < max(0.055, hi * 0.13)) return;
+  float ne = L(vUv + px), sw = L(vUv - px), nw = L(vUv + vec2(-px.x, px.y)), se = L(vUv + vec2(px.x, -px.y));
+  float eh = abs(nw + sw - 2.0 * w) + 2.0 * abs(n + s - 2.0 * m) + abs(ne + se - 2.0 * e), ev = abs(nw + ne - 2.0 * n) + 2.0 * abs(w + e - 2.0 * m) + abs(sw + se - 2.0 * s);
+  bool hz = eh >= ev; float a = hz ? s : w, b = hz ? n : e, ga = abs(a - m), gb = abs(b - m), stp = hz ? px.y : px.x;
+  float g = max(ga, gb) * 0.25, mid; if (ga >= gb) { stp = -stp; mid = 0.5 * (a + m); } else mid = 0.5 * (b + m);
+  vec2 q = vUv, o = hz ? vec2(px.x, 0.0) : vec2(0.0, px.y); if (hz) q.y += stp * 0.5; else q.x += stp * 0.5;
+  vec2 p1 = q - o, p2 = q + o; float d1 = L(p1) - mid, d2 = L(p2) - mid; bool r1 = abs(d1) >= g, r2 = abs(d2) >= g;
+  for (int i = 0; i < 10; i++) {
+    if (r1 && r2) break;
+    float k = i < 4 ? 1.0 : i < 7 ? 2.0 : 4.0;
+    if (!r1) { p1 -= o * k; d1 = L(p1) - mid; r1 = abs(d1) >= g; }
+    if (!r2) { p2 += o * k; d2 = L(p2) - mid; r2 = abs(d2) >= g; }
+  }
+  float l1 = hz ? vUv.x - p1.x : vUv.y - p1.y, l2 = hz ? p2.x - vUv.x : p2.y - vUv.y; bool one = l1 < l2;
+  float off = ((one ? d1 : d2) < 0.0) != (m < mid) ? 0.5 - min(l1, l2) / (l1 + l2) : 0.0;
+  float av = (2.0 * (n + s + e + w) + ne + nw + se + sw) / 12.0, sp = smoothstep(0.0, 1.0, clamp(abs(av - m) / rng, 0.0, 1.0));   // a lone bright or dark dot: a little
+  off = max(off, sp * sp * 0.3);
+  vec2 f = vUv; if (hz) f.y += off * stp; else f.x += off * stp;
+  gl_FragColor = vec4(texture2D(tSrc, f).rgb, 1.0);
+}`;
+// from the bigger picture to the screen's own pixels: a cubic as wide as one screen pixel asks for (it keeps edges crisp)
+const DOWNS_FS = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tSrc; uniform vec2 size; uniform float k;
+float w3(float x) { x = abs(x); return x < 1.0 ? (1.4 * x - 2.4) * x * x + 1.0 : x < 2.0 ? ((-0.6 * x + 3.0) * x - 4.8) * x + 2.4 : 0.0; }
+void main() {
+  vec2 p = vUv * size - 0.5, b = floor(p) - 2.0; vec3 c = vec3(0.0); float s = 0.0; ivec2 mx = ivec2(size) - 1;
+  for (int y = 0; y < 6; y++) { float wy = w3((b.y + float(y) - p.y) / k); if (wy == 0.0) continue;
+    for (int x = 0; x < 6; x++) { float w = wy * w3((b.x + float(x) - p.x) / k); c += texelFetch(tSrc, clamp(ivec2(b) + ivec2(x, y), ivec2(0), mx), 0).rgb * w; s += w; } }
+  gl_FragColor = vec4(clamp(c / s, 0.0, 1.0), 1.0);
+}`;
 const COMP_FS = `
 precision highp float;
 varying vec2 vUv;
@@ -381,7 +429,7 @@ function create(renderer, opts) {
   };
   const msaa = gl2 ? 4 : 0;
   const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false };
-  let W = 1, H = 1;
+  let W = 1, H = 1, OW = 1, OH = 1;   // the picture we draw, and the screen's own pixels (P.setAA ss)
   const depthTex = new THREE.DepthTexture(1, 1);
   depthTex.type = THREE.UnsignedIntType;
   const rtScene = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: msaa, depthTexture: depthTex, stencilBuffer: false });
@@ -436,7 +484,9 @@ function create(renderer, opts) {
 
   P.setSize = function (w, h) {
     // w, h = drawing-buffer pixels
-    W = Math.max(1, w | 0); H = Math.max(1, h | 0);
+    OW = Math.max(1, w | 0); OH = Math.max(1, h | 0);
+    let k = gl2 ? AA.ss : 1; if (k > 1) { k = Math.min(k, Math.sqrt(AA.most / (OW * OH)), renderer.capabilities.maxTextureSize / Math.max(OW, OH)); if (k < 1.12) k = 1; }   // a 4K screen is fine enough already
+    P.ss = k; W = Math.round(OW * k); H = Math.round(OH * k);
     rtScene.setSize(W, H);
     const aw = Math.max(1, W >> 1), ah = Math.max(1, H >> 1);
     rtAO.setSize(aw, ah); rtAO2.setSize(aw, ah); rtR.setSize(aw, ah);
@@ -448,6 +498,12 @@ function create(renderer, opts) {
   // edge smoothing samples (4, 2, 0 = FXAA in the last pass instead); P.bloomOn = false skips the glow (cft-world applyPerf)
   P.bloomOn = true;
   P.setSamples = n => { n = gl2 ? n : 0; if (rtScene.samples === n) return; rtScene.samples = n; rtScene.dispose(); };
+  // {samples, fx: the pass over the finished picture, ss: how much bigger the scene is drawn}: see 5 at the top
+  const AA = { fx: true, ss: 1, most: 9.5e6 };
+  P.ss = 1; P.aa = AA;
+  P.setAA = o => { P.setSamples(o.samples); AA.fx = !!o.fx; const s = o.ss || 1; if (s !== AA.ss) { AA.ss = s; P.setSize(OW, OH); } };
+  const edgeMat = mat(EDGE_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } }), downsMat = mat(DOWNS_FS, { tSrc: { value: null }, size: { value: new THREE.Vector2() }, k: { value: 1 } });
+  let rtEdge = null;
 
   P.render = function (scene, camera) {
     if (P.level <= 0) { renderer.setRenderTarget(null); renderer.render(scene, camera); P.info = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }; return; }
@@ -507,23 +563,27 @@ function create(renderer, opts) {
     const c = compMat.uniforms;
     c.px.value.set(1 / W, 1 / H);
     c.useRay.value = rayK > 0.01 ? 1 : 0; c.rayC.value.fromArray(P.sun.col).multiplyScalar(rayK); c.grade.value = P.on.grade ? 1 : 0; c.useDecal.value = useDecal ? 1 : 0; c.decalAmb.value = P.decalAmb; c.shT.value.fromArray(P.shT); c.hiT.value.fromArray(P.hiT);
-    c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = useBloom ? p.bloom : 0; c.fxaa.value = rtScene.samples ? 0 : 1; c.exposure.value = p.exposure;
+    c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = useBloom ? p.bloom : 0; c.fxaa.value = 0; c.exposure.value = p.exposure;
     c.crisp.value = P.on.crisp ? p.crisp : 0; c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
     const LK = P.looks && P.looks.mat ? P.looks : null;   // a style to try over the finished picture (cft-looks.js, for testing)
-    if (LK) { if (!rtLook) rtLook = new THREE.WebGLRenderTarget(1, 1, lin); if (rtLook.width !== W || rtLook.height !== H) rtLook.setSize(W, H); }
-    const TK = P.tale && P.tale.mat ? P.tale : null; if (TK) { if (!rtTale) rtTale = new THREE.WebGLRenderTarget(1, 1, lin); if (rtTale.width !== W || rtTale.height !== H) rtTale.setSize(W, H); }
-    const end = LK ? rtLook : TK ? rtTale : null, F = P.fin, moved = wasAt.distanceTo(camera.position);
+    if (LK) { if (!rtLook) rtLook = new THREE.WebGLRenderTarget(1, 1, lin); if (rtLook.width !== OW || rtLook.height !== OH) rtLook.setSize(OW, OH); }
+    const TK = P.tale && P.tale.mat ? P.tale : null; if (TK) { if (!rtTale) rtTale = new THREE.WebGLRenderTarget(1, 1, lin); if (rtTale.width !== OW || rtTale.height !== OH) rtTale.setSize(OW, OH); }
+    const out = LK ? rtLook : TK ? rtTale : null, big = P.ss > 1, smooth = big || AA.fx, F = P.fin, moved = wasAt.distanceTo(camera.position);
     const blur = P.on.blur && F.k > 0.01 && moved < 4 ? F.k * 0.5 * Math.min(1.5, 1 / 60 / F.dt) : 0, soft = P.on.focus ? F.dof : 0;   // a cut or a jump to another place is no movement
+    if (smooth || P.warm) { if (!rtEdge) rtEdge = new THREE.WebGLRenderTarget(1, 1, lin); if (rtEdge.width !== W || rtEdge.height !== H) rtEdge.setSize(W, H); }
+    const end = smooth ? rtEdge : out;
     if (blur > 0 || soft > 0 || P.warm) {
       if (!rtFin) rtFin = new THREE.WebGLRenderTarget(1, 1, lin); if (rtFin.width !== W || rtFin.height !== H) rtFin.setSize(W, H);
       pass(compMat, rtFin);
       const u = finMat.uniforms; u.tSrc.value = rtFin.texture; u.projInv.value.copy(camera.projectionMatrixInverse); u.camW.value.copy(camera.matrixWorld); u.prevVP.value.copy(wasVP); u.px.value.set(1 / W, 1 / H);
       u.amt.value = blur; u.keep.value = F.keep; u.dof.value = soft; u.focus.value = F.focus; pass(finMat, end);
     } else pass(compMat, end);
+    if (big || P.warm) { const u = downsMat.uniforms; u.tSrc.value = rtEdge.texture; u.size.value.set(W, H); u.k.value = P.ss; pass(downsMat, out); }
+    if (smooth && !big || P.warm) { edgeMat.uniforms.tSrc.value = rtEdge.texture; edgeMat.uniforms.px.value.set(1 / W, 1 / H); pass(edgeMat, out); }
     wasVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); wasAt.copy(camera.position);
-    if (LK) { LK.feed(rtLook.texture, depthTex, W, H, camera); pass(LK.mat, TK ? rtTale : null); }
-    if (TK) { TK.feed(rtTale.texture, depthTex, W, H, camera); pass(TK.mat, null); }
+    if (LK) { LK.feed(rtLook.texture, depthTex, OW, OH, camera); pass(LK.mat, TK ? rtTale : null); }
+    if (TK) { TK.feed(rtTale.texture, depthTex, OW, OH, camera); pass(TK.mat, null); }
     renderer.info.autoReset = auto;
   };
 
@@ -538,7 +598,7 @@ function create(renderer, opts) {
   };
 
   P.dispose = function () {
-    if (rtFin) rtFin.dispose(); finMat.dispose(); if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose(); if (rtTale) rtTale.dispose(); if (P.tale) P.tale.dispose();
+    if (rtFin) rtFin.dispose(); finMat.dispose(); if (rtEdge) rtEdge.dispose(); edgeMat.dispose(); downsMat.dispose(); if (rtLook) rtLook.dispose(); if (P.looks) P.looks.dispose(); if (rtTale) rtTale.dispose(); if (P.tale) P.tale.dispose();
     [rtScene, rtAO, rtAO2, rtR, rtDecal].concat(rtB, rtU, rtRay).forEach(r => r.dispose());
     [dGeo, dBox, dMat, ssrMat, rayMat, rayBlurMat, aoMat, blurMat, brightMat, downMat, upMat, compMat].forEach(m => m.dispose());
     quad.geometry.dispose(); depthTex.dispose();
