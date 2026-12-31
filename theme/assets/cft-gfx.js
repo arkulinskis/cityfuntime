@@ -976,7 +976,20 @@ function create(THREE, renderer) {
   // samples it really covers. The picture's alpha is the mirror strength (cft-post), so the edge must not write its own: MAX keeps 1.
   // a2c 0 = no samples to share out (edge smoothing off or light on a weak machine): a plain cut.
   X.a2c = { value: 1 };
-  // solid: an attribute cftSolid says 1 = never cut (skin; and only its outside is drawn: slivers that look the wrong way made dark dots), 2 = a tooth, 3 = the gums (cft-faces.js F.fine); a mesh without it reads 0
+  // solid: an attribute cftSolid says 1 = never cut (skin; and only its outside is drawn: slivers that look the wrong way made dark dots); more than 1, up to 1.4 = painted stubble, see softHairline (cft-faces.js F.fine); a mesh without it reads 0
+  // the hairline painted on a skin is a small picture seen from very near: thirteen soft looks at it instead of one (only where cftSolid is over 1)
+  const HAIRLINE = `#ifdef USE_MAP
+	{ vec4 skin = texture2D(map, vUv); float hl = clamp((vSolid - 1.02) * 2.7, 0.0, 1.0); if (hl > 0.0) { vec2 px = 2.6 / vec2(textureSize(map, 0)); vec3 s = skin.rgb * 0.16;
+	for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472; vec2 d = vec2(cos(a), sin(a)); s += textureLod(map, vUv + d * px, 0.0).rgb * 0.08 + textureLod(map, vUv + d.yx * px * 2.0, 0.0).rgb * 0.06; }
+	skin.rgb = mix(skin.rgb, s, hl); } diffuseColor *= skin; }
+#endif`;
+  // the back of the lips (cftSolid 0.6 to 1): no shine of the sun or the sky in there
+  const LIPS = s => s.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\tfloat lipIn = vSolid > 0.55 ? clamp((vSolid - 0.62) * 2.8, 0.0, 1.0) : 1.0; reflectedLight.directSpecular *= lipIn; reflectedLight.indirectSpecular *= lipIn;').replace('#include <output_fragment>', '#include <output_fragment>\n\tgl_FragColor.rgb *= mix(0.5, 1.0, lipIn);');
+  X.softHairline = mat => {   // for a skin that has no cut-outs (the quest givers)
+    if (!renderer.capabilities.isWebGL2) return mat; const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey();
+    mat.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.vertexShader = 'attribute float cftSolid; varying float vSolid;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSolid = cftSolid;'); sh.fragmentShader = 'varying float vSolid;\n' + LIPS(sh.fragmentShader).replace('#include <map_fragment>', HAIRLINE); };
+    mat.customProgramCacheKey = () => key0 + '|hairline'; return mat;
+  };
   X.softCut = (mat, cut, solid) => {
     if (!renderer.capabilities.isWebGL2) return mat;
     const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey();
@@ -985,7 +998,8 @@ function create(THREE, renderer) {
       if (prev) prev.call(this, sh, r);
       sh.uniforms.cftA2C = X.a2c;
       if (solid) sh.vertexShader = 'attribute float cftSolid; varying float vSolid;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSolid = cftSolid;');
-      sh.fragmentShader = 'uniform float cftA2C;\n' + (solid ? 'varying float vSolid;\n' : '') + sh.fragmentShader.replace('#include <alphatest_fragment>', `{ float cw = max(fwidth(diffuseColor.a), 1e-3); diffuseColor.a = clamp((diffuseColor.a - ${cut.toFixed(3)}) / cw + 0.5, 0.0, 1.0); if (diffuseColor.a <= 0.5 - 0.49 * cftA2C) discard; if (cftA2C < 0.5) diffuseColor.a = 1.0; }`.replace('{', solid ? '{ if (vSolid > 0.5) { if (vSolid < 1.5 && !gl_FrontFacing) discard; diffuseColor.a = 1.0; if (vSolid > 1.5) diffuseColor.rgb = vSolid > 2.5 ? vec3(0.3, 0.1, 0.1) : vec3(0.74, 0.71, 0.64); }' : '{'));
+      if (solid) sh.fragmentShader = LIPS(sh.fragmentShader).replace('#include <map_fragment>', HAIRLINE);
+      sh.fragmentShader = 'uniform float cftA2C;\n' + (solid ? 'varying float vSolid;\n' : '') + sh.fragmentShader.replace('#include <alphatest_fragment>', `{ float cw = max(fwidth(diffuseColor.a), 1e-3); diffuseColor.a = clamp((diffuseColor.a - ${cut.toFixed(3)}) / cw + 0.5, 0.0, 1.0); if (diffuseColor.a <= 0.5 - 0.49 * cftA2C) discard; if (cftA2C < 0.5) diffuseColor.a = 1.0; }`.replace('{', solid ? '{ if (vSolid > 0.5) { if (vSolid < 1.45 && !gl_FrontFacing) discard; diffuseColor.a = 1.0; }' : '{'));
     };
     mat.customProgramCacheKey = () => key0 + '|soft' + cut + (solid ? 's' : '');
     return mat;

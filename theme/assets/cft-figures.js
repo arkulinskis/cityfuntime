@@ -837,6 +837,7 @@ function create(X) {
         if (GFX) GFX.rim(m);
         if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; if (GFX && GFX.softCut) GFX.softCut(m, 0.35, true); }   // one atlas material: hair cards and brows cut out
         else if (m.alphaTest > 0 && !m.transparent && GFX && GFX.softCut) GFX.softCut(m, m.alphaTest);   // the quest givers' curls
+        else if (/body/i.test(m.name || '') && GFX && GFX.softHairline) GFX.softHairline(m);
       });
       gl.scene.traverse(o => { if (o.isSkinnedMesh) { const lo = loSkin(o.geometry); if (lo) { const pair = [o.geometry, lo]; loGeoOf.set(o.geometry, pair); loGeoOf.set(lo, pair); } } });
       // its pictures go to the graphics card first, one at a time: the first look at somebody new was a stutter
