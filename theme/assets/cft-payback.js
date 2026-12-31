@@ -40,18 +40,23 @@ function attach(G, api) {
     K.wash(g, [0.62, 0.74, 1.15, 0.45]); g.userData.ownVoice = true;
     const k = (g.scale.y || 1) * 1.22; g.scale.setScalar(k); g.userData.mk = k;
     const bag = K.shape('percybag', m => { m.box(0.62, 0.44, 0.17, 0x7a4a24, 0, 0, 0); m.box(0.64, 0.05, 0.19, 0xffc21f, 0, 0.08, 0); m.box(0.2, 0.05, 0.05, 0x3a2412, 0, 0.26, 0); m.box(0.07, 0.08, 0.02, 0xffe066, 0, 0.05, -0.1); });
-    bag.position.set(0.42, 0.62, 0); bag.rotation.y = Math.PI / 2; g.add(bag);
+    bag.position.set(0.42, 0.62, 0); g.userData.hold = () => hold(g); bag.rotation.y = Math.PI / 2; g.add(bag);
     const um = K.shape('percybrolly', m => {
       m.add(GEO.CYL, 0x3a2412, 0, 0.55, 0, 0, 0, 0, 0.035, 1.5, 0.035); m.add(new THREE.CylinderGeometry(0.03, 1.15, 0.5, 8, 1, false).toNonIndexed(), 0xffc21f, 0, 1.35, 0); m.add(new THREE.CylinderGeometry(0.02, 0.62, 0.3, 8, 1, false).toNonIndexed(), 0x2d5fd8, 0, 1.5, 0); m.add(GEO.CYL, 0xffffff, 0, 1.72, 0, 0, 0, 0, 0.04, 0.16, 0.04);
     });
     um.position.set(0, 1.0, -0.12); g.add(um); g.userData.brolly = um; g.userData.bag = bag;
     return g;
   }
+  const HV = new THREE.Vector3();
+  function hold(g) {   // the bag hangs from his right hand, the umbrella stands in his left: both stay upright while the arms swing
+    const u = g.userData; if (!u.handL || !u.handR) return; g.updateWorldMatrix(true, true);
+    g.worldToLocal(u.handR.getWorldPosition(HV)); u.bag.position.set(HV.x + 0.02, HV.y - 0.29, HV.z); g.worldToLocal(u.handL.getWorldPosition(HV)); u.brolly.position.set(HV.x, HV.y, HV.z); u.brolly.rotation.set(0.17, 0, -0.13);   // leaned back: his face is seen
+  }
   // Barkimedes: a grown tree of the city with a face, two arms, root feet, and a crown for every season
   const SEASON = [0x4f9a3a, 0xe8791f, 0, 0xf7a8cf];
   function oak() {
     const root = new THREE.Group(), g = new THREE.Group(), crowns = [], bark = 0x6b4a30, dark = 0x4a3220; root.add(g);
-    SEASON.forEach((c, i) => { if (!c) { crowns.push(new THREE.Group()); return; } const t = W.treeMesh(0, c), b = new THREE.Box3().setFromObject(t), k = 8.2 / Math.max(1, b.max.y - b.min.y); t.scale.set(k * 1.05, k, k * 1.05); if (i) t.children[0].visible = false; t.visible = !i; g.add(t); crowns.push(t.children[1]); t.children[1].userData.of = t; });
+    SEASON.forEach((c, i) => { if (!c) { crowns.push(new THREE.Group()); return; } const t = W.treeMesh(0, c), b = new THREE.Box3().setFromObject(t), k = 8.2 / Math.max(1, b.max.y - b.min.y); t.scale.set(k * 1.05, k, k * 1.05); W.onPiece('s_oakbody', () => t.position.set(0, 0.6, 0.3)); /* above the modelled brows */ if (i) t.children[0].visible = false; t.visible = !i; g.add(t); crowns.push(t.children[1]); t.children[1].userData.of = t; });
     g.add(K.shape('oakbody', m => {
       m.add(new THREE.CylinderGeometry(0.8, 1.15, 3.7, 12, 1).toNonIndexed(), bark, 0, 1.85, 0); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; m.box(0.1, 3.3 - (i % 3) * 0.5, 0.12, i % 2 ? dark : 0x7d5a3c, Math.cos(a) * 0.95, 1.8, Math.sin(a) * 0.95, Math.sin(a) * 0.09, -a, -Math.cos(a) * 0.09); }
       for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.2; m.add(GEO.CONE, i % 2 ? bark : dark, Math.cos(a) * 1.45, 0.3, Math.sin(a) * 1.45, Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25, 0.7, 1.9, 0.6); }
@@ -59,12 +64,14 @@ function attach(G, api) {
       m.add(GEO.CONE, 0x7d5a3c, 0, 2.35, -1.15, -1.75, 0, 0, 0.3, 0.75, 0.3); m.add(GEO.SPHERE, 0x2c1d12, 0, 1.72, -0.93, 0, 0, 0, 0.8, 0.36, 0.26); for (const x of [-0.2, 0.04, 0.24]) m.box(0.11, 0.13, 0.06, 0xf4e6c0, x, 1.83, -1.05);
       for (let i = 0; i < 9; i++) m.add(GEO.SPHERE, i % 2 ? 0x4c8a3f : 0x3f7a35, (i - 4) * 0.13, 1.98 - Math.abs(i - 4) * 0.05, -1.05, 0, 0, 0, 0.24, 0.3 + (i % 3) * 0.12, 0.2); for (const [x, y, z] of [[0.75, 1.1, -0.7], [-0.85, 1.4, -0.55], [0.9, 0.8, -0.5]]) m.add(GEO.SPHERE, 0xe8453c, x, y, z, 0, 0, 0, 0.34, 0.16, 0.34);
     }));
-    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.95, 3.1, -0.1); a.add(K.shape('oakarm', m => { m.add(new THREE.CylinderGeometry(0.2, 0.34, 2.1, 8).toNonIndexed(), bark, 0, -1, 0); m.add(new THREE.CylinderGeometry(0.13, 0.24, 1.7, 8).toNonIndexed(), 0x7d5a3c, 0, -2.6, -0.25, 0.3); for (let i = 0; i < 4; i++) m.add(GEO.CONE, dark, (i - 1.5) * 0.2, -3.6, -0.55, 2.9, 0, (i - 1.5) * -0.28, 0.13, 0.8, 0.13); m.add(GEO.CONE, dark, 0.3, -1.6, 0, 0, 0, -0.9, 0.12, 0.9, 0.12); })); const lf = K.shape('oakleaf', m => { for (let i = 0; i < 6; i++) m.add(GEO.SPHERE, i % 2 ? 0x5fa546 : 0x4f9a3a, 0.55 + Math.cos(i * 2.4) * 0.22, -1.25 + Math.sin(i * 2.4) * 0.22, 0.05 * i, i, i, 0, 0.36, 0.16, 0.3); }); a.add(lf); a.userData.leaf = lf; a.rotation.z = s * 0.45; g.add(a); return a; });
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.95, 3.1, -0.1); a.add(K.shape('oakarm', m => { m.add(new THREE.CylinderGeometry(0.2, 0.34, 2.1, 8).toNonIndexed(), bark, 0, -1, 0); m.add(new THREE.CylinderGeometry(0.13, 0.24, 1.7, 8).toNonIndexed(), 0x7d5a3c, 0, -2.6, -0.25, 0.3); for (let i = 0; i < 4; i++) m.add(GEO.CONE, dark, (i - 1.5) * 0.2, -3.6, -0.55, 2.9, 0, (i - 1.5) * -0.28, 0.13, 0.8, 0.13); m.add(GEO.CONE, dark, 0.3, -1.6, 0, 0, 0, -0.9, 0.12, 0.9, 0.12); })); const lf = K.shape('oakleaf', m => { for (let i = 0; i < 6; i++) m.add(GEO.SPHERE, i % 2 ? 0x5fa546 : 0x4f9a3a, 0.55 + Math.cos(i * 2.4) * 0.22, -1.25 + Math.sin(i * 2.4) * 0.22, 0.05 * i, i, i, 0, 0.36, 0.16, 0.3); }); a.add(lf); a.userData.leaf = lf; a.rotation.z = s * 0.45; a.scale.x = s; /* the twig points outward on both */ W.onPiece('s_oakleaf', () => tint(lf)); g.add(a); return a; });
     const twigs = K.shape('oaktwigs', m => { for (let i = 0; i < 9; i++) { const a = i * 2.4, t = 0.35 + (i % 3) * 0.22, l = 2.6 + (i % 4) * 0.5; m.add(new THREE.CylinderGeometry(0.05, 0.17, l, 6).toNonIndexed(), i % 2 ? bark : dark, Math.cos(a) * Math.sin(t) * l * 0.5, 3.5 + Math.cos(t) * l * 0.5, Math.sin(a) * Math.sin(t) * l * 0.5, Math.sin(a) * t, 0, -Math.cos(a) * t); } for (let i = 0; i < 7; i++) m.add(GEO.SPHERE, 0xffffff, Math.cos(i * 2.4) * 0.8, 3.75 + (i % 3) * 0.12, Math.sin(i * 2.4) * 0.8, 0, 0, 0, 0.6, 0.2, 0.6); }); twigs.visible = false; g.add(twigs);
     root.userData = { h: 7, size: 1, sayY: 5.4, ownVoice: true, arms, crowns, twigs, g };
     return root;
   }
-  function season(i) { const u = B.obj.userData; u.crowns.forEach((c, k) => { if (c.userData.of) c.userData.of.visible = k === i || k === 0; c.visible = k === i; }); u.twigs.visible = i === 2; u.arms.forEach(a => { a.userData.leaf.visible = i !== 2; }); }
+  // the modelled leaves of his arms are white: dyed to match the crown
+  function tint(lf, i) { if (i != null) lf.userData.hue = SEASON[i]; const q = W.paintedPiece('s_oakleaf', lf.userData.hue || SEASON[0], 8); if (q) lf.geometry = q; }
+  function season(i) { const u = B.obj.userData; u.crowns.forEach((c, k) => { if (c.userData.of) c.userData.of.visible = k === i || k === 0; c.visible = k === i; }); u.twigs.visible = i === 2; u.crowns[0].userData.of.children[0].visible = i !== 2; u.arms.forEach(a => { a.userData.leaf.visible = i !== 2; if (i !== 2) tint(a.userData.leaf, i); }); }
   const SUNM = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false });
   const HAT = [0xe8453c, 0x2b6cb0, 0x9b5cf6, 0xffc21f]; let proto = null;
   function gnome(i, h) {   // one of the garden's, as tall as h metres
@@ -72,19 +79,37 @@ function attach(G, api) {
     const p = proto[i % proto.length], o = p.clone(); o.scale.setScalar((h || 0.95) / p.userData.tall); o.userData = {}; return o;
   }
   function kingObj() {
-    const root = new THREE.Group(), g = gnome(3, 2.5);
+    const root = new THREE.Group(), g = new THREE.Group(), plain = gnome(3, 2.5);   // the garden's gnome until his own model is here
+    const me = K.shape('gnomeking', m => m.box(0.6, 1.2, 0.5, 0x1f7a48, 0, 0.6, 0)); me.visible = false; g.add(plain, me);
     const crown = K.shape('gnomecrown', m => { m.add(new THREE.CylinderGeometry(0.42, 0.38, 0.24, 14, 1, true).toNonIndexed(), 0xffc21f, 0, 0, 0); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; m.add(GEO.CONE, 0xffd84a, Math.cos(a) * 0.4, 0.22, Math.sin(a) * 0.4, 0, 0, 0, 0.14, 0.26, 0.14); m.add(GEO.SPHERE, [0xff5c8a, 0x38bdf8, 0x35e06a][i % 3], Math.cos(a) * 0.4, 0.38, Math.sin(a) * 0.4, 0, 0, 0, 0.09, 0.09, 0.09); } });
-    crown.position.set(0, 1.72, 0); const cape = K.shape('gnomecape', m => { m.box(1.15, 1.35, 0.07, 0xb3122e, 0, 0.72, 0.42, 0.18, 0, 0); m.box(1.2, 0.16, 0.12, 0xffffff, 0, 0.06, 0.55, 0.18, 0, 0); m.box(1.0, 0.14, 0.16, 0xffffff, 0, 1.38, 0.28); });
+    crown.position.set(0, 1.72, 0); W.onPiece('s_gnomeking', () => { plain.visible = false; me.visible = true; crown.position.set(0, 1.82, -0.03); }); const cape = K.shape('gnomecape', m => { m.box(1.15, 1.35, 0.07, 0xb3122e, 0, 0.72, 0.42, 0.18, 0, 0); m.box(1.2, 0.16, 0.12, 0xffffff, 0, 0.06, 0.55, 0.18, 0, 0); m.box(1.0, 0.14, 0.16, 0xffffff, 0, 1.38, 0.28); });
     const stick = K.shape('gnomestick', m => { m.add(GEO.CYL, 0x8a5a2b, 0, 0.95, 0, 0, 0, 0, 0.08, 1.9, 0.08); m.add(GEO.SPHERE, 0xe8453c, 0, 1.95, 0, 0, 0, 0, 0.52, 0.3, 0.52); for (let i = 0; i < 5; i++) { const a = i * 1.26; m.add(GEO.SPHERE, 0xffffff, Math.cos(a) * 0.18, 2.04, Math.sin(a) * 0.18, 0, 0, 0, 0.09, 0.05, 0.09); } });
-    stick.position.set(0.95, 0, -0.1); root.add(g, crown, cape, stick); root.userData = { h: 2.7, size: 1, sayY: 3.1, ownVoice: true, stick };
+    stick.position.set(0.95, 0, -0.1); g.add(crown, cape, stick); root.add(g);   /* he hops with everything on */ root.userData = { h: 2.7, size: 1, sayY: 3.1, ownVoice: true, stick };
     return root;
   }
-  const WINGM = new THREE.MeshBasicMaterial({ color: 0xd9f6ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, fog: false });
-  const WINGG = (W.keepGeo || (g => g))(new THREE.CircleGeometry(0.3, 14));
+  // a fairy's wings: two see-through ones on each side, coloured from the root to the rim, with a rim and veins; beside x = 0, on +x
+  const WINGM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, fog: false });
+  const VEINM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, fog: false }), WINGG = {};
+  function wing(i) {
+    if (WINGG[i]) return WINGG[i];
+    const hue = [[0xff9ed6, 0xb48cff, 0x8fdcff], [0x8fe3ff, 0x7f9cff, 0xc59cff], [0xffe27a, 0xffa65c, 0xa8f08a]][i].map(c => new THREE.Color(c)), skin = [[], []], line = [[], []], c = new THREE.Color();
+    const put = (to, x, y, z, k, dim) => { to[0].push(x, y, z); if (k < 0.55) c.copy(hue[0]).lerp(hue[1], k / 0.55); else c.copy(hue[1]).lerp(hue[2], (k - 0.55) / 0.45); c.multiplyScalar(dim); to[1].push(c.r, c.g, c.b); };
+    // each wing in polar form round its root: length by angle, with little scallops between the veins
+    for (const [x0, y0, a0, a1, L, V] of [[0.04, 0.47, -0.12, 1.35, 0.66, 5], [0.04, 0.42, -1.25, -0.1, 0.44, 4]]) {
+      const N = V * 8, at = (u, r) => { const e = Math.sin(Math.PI * Math.min(1, u * 0.94 + 0.03)), l = L * (0.42 + 0.58 * Math.pow(e, 0.7)) * (1 + 0.16 * Math.sin((u - 0.32) * 4)) * (1 - 0.07 * Math.pow(Math.abs(Math.cos(u * Math.PI * V)), 1.5)) * r, a = a0 + (a1 - a0) * (0.5 + (u - 0.5) * (0.45 + 0.55 * r)); return [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l, 0.1 + 0.09 * r * r]; };
+      const quad = (to, a, b, d, e, ka, kb, dim) => { for (const [p, k] of [[a, ka], [b, ka], [d, kb], [a, ka], [d, kb], [e, kb]]) put(to, p[0], p[1], p[2], k, dim); };
+      for (let j = 0; j < N; j++) for (let r = 0; r < 3; r++) quad(skin, at(j / N, r / 3), at((j + 1) / N, r / 3), at((j + 1) / N, (r + 1) / 3), at(j / N, (r + 1) / 3), r / 3, (r + 1) / 3, 1);
+      for (let j = 0; j < N; j++) quad(line, at(j / N, 0.965), at((j + 1) / N, 0.965), at((j + 1) / N, 1.005), at(j / N, 1.005), 0.9, 1, 0.95);
+      const rib = (p, q, w0, w1, k0, k1) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; quad(line, [p[0] - nx * w0, p[1] - ny * w0, p[2]], [p[0] + nx * w0, p[1] + ny * w0, p[2]], [q[0] + nx * w1, q[1] + ny * w1, q[2]], [q[0] - nx * w1, q[1] - ny * w1, q[2]], k0, k1, 0.95); };
+      for (let v = 0; v <= V; v++) { const u = v / V; for (let r = 0; r < 3; r++) rib(at(u, r / 3), at(u, (r + 1) / 3), 0.0075 * (1 - r / 4), 0.0075 * (1 - (r + 1) / 4), r / 3, (r + 1) / 3); if (v < V) { const m = (v + 0.5) / V; rib(at(u, 0.55), at(m, 0.76), 0.004, 0.004, 0.55, 0.76); rib(at((v + 1) / V, 0.55), at(m, 0.76), 0.004, 0.004, 0.55, 0.76); rib(at(m, 0.76), at(m, 0.98), 0.004, 0.003, 0.76, 1); } }
+      for (let v = 0; v < V; v++) { const p = at((v + 0.5) / V, 0.87); for (let j = 0; j < 8; j++) { const a = j / 8 * TAU, b = (j + 1) / 8 * TAU, r = 0.015; put(line, p[0], p[1], p[2], 0.1, 1); put(line, p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, p[2], 0.1, 1); put(line, p[0] + Math.cos(b) * r, p[1] + Math.sin(b) * r, p[2], 0.1, 1); } }
+    }
+    return (WINGG[i] = [skin, line].map(q => (W.keepGeo || (g => g))(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(q[0], 3)).setAttribute('color', new THREE.Float32BufferAttribute(q[1], 3)))));
+  }
   function fairy(i) {
     const c = [0xff8fd0, 0x8fe3ff, 0xfff08a][i], g = new THREE.Group();
     g.add(K.shape('fairy' + i, m => { m.add(GEO.SPHERE, 0xf2c9a0, 0, 0.62, 0, 0, 0, 0, 0.26, 0.27, 0.26); m.add(GEO.SPHERE, [0xffc21f, 0x7a3fb0, 0xe85a10][i], 0, 0.71, 0.04, 0, 0, 0, 0.3, 0.2, 0.3); m.add(GEO.CONE, c, 0, 0.32, 0, 0, 0, 0, 0.42, 0.5, 0.42); for (const s of [-1, 1]) { m.box(0.05, 0.22, 0.05, 0xf2c9a0, s * 0.08, 0.02, 0); m.box(0.24, 0.045, 0.045, 0xf2c9a0, s * 0.2, 0.44, 0, 0, 0, s * 0.5); m.add(GEO.SPHERE, 0x1f1a3d, s * 0.055, 0.63, -0.12, 0, 0, 0, 0.045, 0.06, 0.03); } m.add(GEO.CYL, 0xffffff, 0.34, 0.6, -0.05, 0, 0, 0, 0.02, 0.4, 0.02); m.add(GEO.SPHERE, 0xffe066, 0.34, 0.82, -0.05, 0, 0, 0, 0.12, 0.12, 0.12); }));
-    g.userData.w = [-1, 1].map(s => { const q = new THREE.Group(); for (const [y, k] of [[0.55, 1], [0.3, 0.7]]) { const w = new THREE.Mesh(WINGG, WINGM); w.position.set(s * 0.28 * k, y, 0.1); w.scale.set(k, k * 1.15, 1); q.add(w); } g.add(q); return q; });
+    g.userData.w = [-1, 1].map(s => { const q = new THREE.Group(), [skin, line] = wing(i); q.add(new THREE.Mesh(skin, WINGM), new THREE.Mesh(line, VEINM)); q.scale.x = s; g.add(q); return q; });
     g.scale.setScalar(1.35); return g;
   }
 
@@ -347,7 +372,7 @@ function attach(G, api) {
   function anim(dt, v, dizzy) {
     B.sq = Math.max(0, (B.sq || 0) - dt * 4);
     if (B.R) { B.R.anim(B, dt, v, dizzy); B.obj.scale.set(1 + B.sq * 0.08, 1 - B.sq * 0.12, 1 + B.sq * 0.08); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } return; }
-    if (B.id === 'agent') { W.animate(B.obj, v, dt); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
+    if (B.id === 'agent') { W.animate(B.obj, v, dt); hold(B.obj); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
     else if (B.id === 'tree') {
       const u = B.obj.userData, t = G.rt.t; B.slam = Math.max(0, (B.slam || 0) - dt); u.g.rotation.z = dizzy ? Math.sin(t * 6) * 0.09 : v ? Math.sin(t * 5) * 0.07 : Math.sin(t * 1.3) * 0.02; u.g.position.y = v ? Math.abs(Math.sin(t * 5)) * 0.25 : 0; u.g.rotation.x = dizzy ? -0.16 : 0;
       u.arms.forEach((a, i) => { const s = i ? 1 : -1, up = B.lift ? B.lift[i] : 0, to = dizzy ? 0.95 : B.slam > 0 ? 1.35 : up * 2.9; a.rotation.x += (to - a.rotation.x) * Math.min(1, dt * (B.slam > 0 ? 22 : 8)); a.rotation.z += ((dizzy ? 0.15 : B.spin > 0 ? 1.4 : 0.45 - up * 0.3) * s + Math.sin(t * 1.7 + i) * 0.05 - a.rotation.z) * Math.min(1, dt * 9); });
