@@ -1850,7 +1850,7 @@ function attach(G, api) {
   const inTheWay = F.whimBlock = () => {
     if (quiet()) return 'busy'; if (calm() || (window.CFT_TEST && window.CFT_TEST.noWhimsy)) return 'test'; if (!onStory()) return 'first mission';
     if (F.dying || W.cine || (G.dreaming && G.dreaming()) || (U.talking && U.talking())) return 'scene'; if (G.rt.race || G.rt.chase || F.chasers.length) return 'chase';
-    if (G.camp && G.camp.inIntro && G.camp.inIntro()) return 'boss'; if (bossFight()) return 'boss';
+    if (G.camp && G.camp.inIntro && G.camp.inIntro()) return 'opening'; if (bossFight()) return 'boss';
     if (G.life && G.life.hush()) return 'quiet mission'; if ((G.snag && G.snag.g) || (G.build && G.build.on && (G.build.on() || G.build.raiding()))) return 'mini game'; if (G.super && G.super.on) return 'power'; return '';
   };
   // the next one: mostly something to play with, the favourites most often, nothing you had just now
@@ -1871,8 +1871,12 @@ function attach(G, api) {
     }
     return false;
   }
+  // a boss in the street holds it back for WH.wait seconds, not longer: a MEGA that follows you about kept the city normal for minutes on
+  // end (2026-12-31). A duel (cft-payback.js: insurance man, king, street bosses, the tax man) is never disturbed
+  let overT = 0;
   function weirdTick(dt) {
-    const p = P(), why = inTheWay(); if (why) { clearT = 0; omen = null; return; }
+    const p = P(); let why = inTheWay(); if (why === 'boss' && whim <= 0 && !(G.payback && G.payback.fighting && G.payback.fighting())) { overT += dt; if (overT > WH.wait) why = ''; } else if (!why && whim > 0) overT = 0;
+    if (why) { clearT = 0; omen = null; return; }
     clearT += dt; fightT = F.monsters.some(m => !m.dead && m.mad > G.rt.t && Math.hypot(m.x - p.x, m.z - p.z) < 14) ? fightT + dt : 0;
     if (whim > 0 || clearT < WH.after || (fightT > 0 && fightT < WH.fight) || (G.surprise && G.surprise.now)) return;   // not on the last word of a talk; a fight gets a while to end
     if (!omen) {   // the sign: three rising notes and sparkles in the air ahead of you

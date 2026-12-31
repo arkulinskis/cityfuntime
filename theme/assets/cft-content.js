@@ -2471,7 +2471,7 @@ D.TUNE = {
   // has to be over this long, fight = a fight can hold it up at most this long, boss = this long after the last blow of a boss fight, plain = between two ordinary troubles (goose, slimes, crate).
   // Shares: hands = to play with, small = little surprises, whale; the rest = glitches and showers. fav = how often a hands-on one is a favourite
   // (D.WACKY.favs), apart / favApart = how many others come before the same one again, short = the wait after a small one, x every
-  whimsy: { first: [35, 75], every: [75, 125], omen: 1.5, after: 2.5, fight: 20, boss: 25, plain: [240, 400], hands: 0.6, small: 0.16, whale: 0.05, fav: 0.35, apart: 9, favApart: 3, short: 0.55 },
+  whimsy: { first: [35, 75], every: [75, 125], omen: 1.5, after: 2.5, fight: 20, boss: 25, wait: 45, plain: [240, 400], hands: 0.6, small: 0.16, whale: 0.05, fav: 0.35, apart: 9, favApart: 3, short: 0.55 },
   crowd: { errand: 0.035, meet: 0.5, friends: 0.14, scenes: 6, sceneEvery: 2.2, outfits: 0.22, costumes: 0.4 },   // outfits / costumes: how many grown-ups / children wear one
   wild: {                         // cft-wild.js (2026-11-18): Breath of the Wild-style movement and chemistry
     stamMax: 100, regen: 35, regenDelay: 0.5,          // the stamina donut: max, refill per second on the ground, wait after use
