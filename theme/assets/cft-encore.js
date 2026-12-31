@@ -75,11 +75,21 @@ window.CFTEncore = { attach(G, api) {
     const d = near2(q, to); if (d <= (stop || 0.3)) { anim(q, 0, dt, pose || null); return d; }
     const v = min(sp, d / max(dt, 1e-3)), e = { x: q.x + (to.x - q.x) / d * v * dt, z: q.z + (to.z - q.z) / d * v * dt }; W.collide(e, 0.3); q.x = e.x; q.z = e.z; at(q); face(q, to); anim(q, v, dt); return d;
   }
+  // full of air: chest, arms and legs swell, head, hands' reach and skates stay as they are (f = 1: as they were)
+  function inflate(o, f) {
+    const u = o.userData, a = 1 + (f - 1) * 1.5; if (!u.body || !u.legL) return; u.chest = u.chest || u.body.children.filter(c => c.isMesh);
+    for (const c of u.chest) c.scale.set(1 + (f - 1) * 1.05, 1 + (f - 1) * 0.05, 1 + (f - 1) * 1.9); for (const l of [u.legL, u.legR, u.armL, u.armR]) l.scale.set(a, 1, a); for (const l of [u.footL, u.footR, u.handL, u.handR]) if (l) l.scale.set(1 / a, 1, 1 / a);
+  }
   const FOLK = ['m1', 'w2', 'm3', 'w4', 'm8', 'w10', 'm11', 'w13', 'm14', 'w17', 'm16', 'w18', 'm17', 'w9', 'm9', 'w12'];
   const folk = i => FOLK[i % FOLK.length];
   // a place for people and things: no wall, no car lane, no tree, bin or parked car; wide = with room all round it
   const free = (x, z, r) => W.clearAt(x, z, r) && !W.onStreet(x, z) && !W.nearestSmash(x, z, r + 0.4) && !W.propNear(x, z, r + 0.6, { cars: true });
   const wide = (x, z, r) => { if (!free(x, z, r)) return false; if (r > 1.2) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, u = x + cos(a) * r, v = z + sin(a) * r; if (!W.clearAt(u, v, 0.4) || W.onStreet(u, v)) return false; } return true; };
+  // the nearest open place round b with room w; no such place = a smaller one
+  function opening(b, w, from) {
+    for (const k of [1, 0.75, 0.5, 0.3]) for (let d = from; d < (k > 0.6 ? 60 : 40); d += 2.5) for (let i = 0, n = max(1, Math.round(d * 1.6)); i < n; i++) { const a = i / n * TAU + d, x = b.x + cos(a) * d, z = b.z + sin(a) * d; if (wide(x, z, w * k)) return { x, z }; }
+    return null;
+  }
   const clearSpot = (c, a, d, r) => { const x = c.x + cos(a) * d, z = c.z + sin(a) * d; if (free(x, z, r || 0.5)) return { x, z }; for (let i = 1; i < 9; i++) { const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.22, e = d + (i > 4 ? 1.2 : 0), u = c.x + cos(b) * e, v = c.z + sin(b) * e; if (free(u, v, r || 0.5)) return { x: u, z: v }; } return W.randomWalkSpot(c.x, c.z, max(0, d - 4), d + 6, (x, z) => free(x, z, r || 0.5)) || W.nearestWalk(x, z, 25) || { x, z }; };
   const roam = (a, b, ok) => W.randomWalkSpot(P().x, P().z, a, b, (x, z) => free(x, z, 0.8) && (!ok || ok(x, z)));
   const closest = l => l.slice().sort((a, b) => dist(a) - dist(b))[0];
@@ -100,9 +110,8 @@ window.CFTEncore = { attach(G, api) {
         const r = R(id); if (r.c && dist(r.c) > (o.far || 100)) fresh(r);
         if (!r.c) {
           const q = place(step, ms); if (q && dist(q) > (o.near || 30)) return; if ((r.wait = (r.wait || 0) - dt) > 0) return; r.wait = 0.4;
-          const w = o.room || 1, b = q || P(), n = q ? 0 : 3; if (q || w > 1.2) r.try = (r.try || 0) + 1;
-          const c = q || w > 1.2 ? W.randomWalkSpot(b.x, b.z, n, 24, (x, z) => wide(x, z, w)) || (r.try < 8 ? null : W.randomWalkSpot(b.x, b.z, n, 40, (x, z) => wide(x, z, w)) || (r.try < 16 ? null : W.randomWalkSpot(b.x, b.z, 0, 30, (x, z) => free(x, z, 1)) || W.nearestWalk(b.x, b.z, 40) || b)) : { x: b.x, z: b.z };
-          if (!c) return;
+          if (o.pre && W.needMonster) { for (const k of o.pre) if (D.MONSTERS[k]) W.needMonster(k); if (o.pre.some(k => D.MONSTERS[k] && W.monsterReady && !W.monsterReady(k)) && (r.load = (r.load || 0) + 1) < 15) return; }
+          const w = o.room || 1, b = q || P(), n = q ? 0 : 3, c = q || w > 1.2 ? opening(b, w, n) || W.nearestWalk(b.x, b.z, 40) || b : { x: b.x, z: b.z };
           r.c = { x: c.x, z: c.z }; r.t = 0; if (o.set && o.set(r, step, ms) === false) { fresh(r); r.wait = 0.4; return; }
         }
         r.t += dt; o.tick(r, dt, ms, step);
@@ -126,21 +135,21 @@ window.CFTEncore = { attach(G, api) {
   act('giggles', {
     e: '😂', far: 80,
     set(r, step, ms) {
-      r.list = []; for (let i = 0; i < 4; i++) { const q = roam(7, 26, (x, z) => r.list.every(o => near2(o, { x, z }) > 5)); if (q) r.list.push(Object.assign(person(r, folk(i + ms.k), q.x, q.z), { s: 'hold', puff: 0, say: rnd(0, 3) })); }
+      r.list = []; for (let i = 0; i < 4; i++) { const q = roam(7, 26, (x, z) => r.list.every(o => near2(o, { x, z }) > 5)) || clearSpot(P(), i * 1.6, 8); if (q) r.list.push(Object.assign(person(r, folk(i + ms.k), q.x, q.z), { s: 'hold', puff: 0, say: rnd(0, 3) })); }
       if (!r.list.length) return false; const q = roam(14, 30) || r.c; r.sh = person(r, ST.kit && D.STORY.SIDES.fine.staff ? D.STORY.SIDES.fine.staff[0] : 'm4', q.x, q.z, [1.0, 0.88, 0.7, 0.8]); r.lid = lidMesh(); hold(r.sh.obj, r.lid); holdL(r.sh.obj, en('meter', m => { m.box(0.1, 0.17, 0.05, 0x2f9f8a, 0, 0.09, 0); m.box(0.08, 0.06, 0.01, 0xfff6e0, 0, 0.12, -0.03); m.add(GEO.SPHERE, 0x2a2e37, 0, 0.21, 0, 0, 0, 0, 0.06, 0.06, 0.06); })); r.i = 0;
       U.toast('🤫 They are all holding a laugh in. Get to them before the Shusher does. It is catching!');
     },
     tick(r, dt, ms, step) {
       for (const q of r.list) {
         q.t += dt; q.say -= dt;
-        if (q.s === 'hold') { q.puff = min(1, q.puff + dt * 0.12); const w = 1 + q.puff * 0.13 * (1 + sin(q.t * 17) * 0.15); q.obj.scale.set(q.k0 * w, q.k0, q.k0 * w); if (dist(q) < 12) face(q, P()); anim(q, 0, dt, 'eHold'); if (q.say < 0) { q.say = rnd(4, 8); if (dist(q) < 22) say(q.obj, pick(L.giggles.hold), 2); } }
-        else if (q.s === 'laugh') { q.lt += dt; q.obj.scale.set(q.k0, q.k0 * (1 + abs(sin(q.lt * 8)) * 0.03), q.k0); anim(q, 0, dt, q.lt % 3.4 < 2 ? 'eRoar' : 'cLaugh'); if (q.lt < 4 && (q.ha = (q.ha || 0) - dt) < 0) { q.ha = 0.34; chirp(rnd(330, 620), rnd(260, 420), 0.09, 'triangle', 0.05); burst(q, 1.7, '😂', 1, { spread: 1.5, up: 4 }); } if (q.lt > 7 && ms.k < step.n) { const s = roam(9, 26, (x, z) => r.list.every(o => o === q || near2(o, { x, z }) > 5)); if (s && r.list.filter(o => o.s === 'hold').length < min(3, step.n - ms.k)) { drop(r, q.obj); Object.assign(q, person(r, folk(ms.k + 5 + (r.n = (r.n || 0) + 1)), s.x, s.z), { s: 'hold', puff: 0, say: 1 }); } } }
+        if (q.s === 'hold') { q.puff = min(1, q.puff + dt * 0.12); inflate(q.obj, 1 + q.puff * 0.32 * (1 + sin(q.t * 17) * 0.12)); if (dist(q) < 12) face(q, P()); anim(q, 0, dt, 'eHold'); if (q.say < 0) { q.say = rnd(4, 8); if (dist(q) < 22) say(q.obj, pick(L.giggles.hold), 2); } }
+        else if (q.s === 'laugh') { q.lt += dt; inflate(q.obj, 1 + max(0, 0.3 - q.lt) + abs(sin(q.lt * 8)) * 0.04); anim(q, 0, dt, q.lt % 3.4 < 2 ? 'eRoar' : 'cLaugh'); if (q.lt < 4 && (q.ha = (q.ha || 0) - dt) < 0) { q.ha = 0.34; chirp(rnd(330, 620), rnd(260, 420), 0.09, 'triangle', 0.05); burst(q, 1.7, '😂', 1, { spread: 1.5, up: 4 }); } if (q.lt > 7 && ms.k < step.n) { const s = roam(9, 26, (x, z) => r.list.every(o => o === q || near2(o, { x, z }) > 5)); if (s && r.list.filter(o => o.s === 'hold').length < min(3, step.n - ms.k)) { drop(r, q.obj); Object.assign(q, person(r, folk(ms.k + 5 + (r.n = (r.n || 0) + 1)), s.x, s.z), { s: 'hold', puff: 0, say: 1 }); } } }
         else { q.lt += dt; anim(q, 0, dt, 'cFold'); if (q.lt > 9) { q.s = 'hold'; q.puff = 0; } }
       }
       const h = r.sh; h.say = (h.say || 0) - dt;
       if (r.fin != null || r.lastT) { r.lastT = (r.lastT || 0) + dt; anim(h, 0, dt, r.lastT < 1.6 ? 'eHold' : 'eRoar'); return; }
       const t = r.list.filter(q => q.s === 'hold' && q.puff > 0.25).sort((a, b) => near2(a, h) - near2(b, h))[0];
-      if (h.lay > 0) { h.lay -= dt; anim(h, 0, dt, 'dPut'); if (h.lay <= 0 && h.on && h.on.s === 'hold') { h.on.s = 'lid'; h.on.lt = 0; h.on.obj.scale.setScalar(h.on.k0); pop(h.on, 2.6, 'CLONK!', '#d9ccb4', 1.2); chirp(260, 200, 0.3, 'square', 0.05); say(h.obj, next(L.giggles.lid, r.i++), 2); } }
+      if (h.lay > 0) { h.lay -= dt; anim(h, 0, dt, 'dPut'); if (h.lay <= 0 && h.on && h.on.s === 'hold') { h.on.s = 'lid'; h.on.lt = 0; inflate(h.on.obj, 1.12); pop(h.on, 2.6, 'CLONK!', '#d9ccb4', 1.2); chirp(260, 200, 0.3, 'square', 0.05); say(h.obj, next(L.giggles.lid, r.i++), 2); } }
       else if (t) { if (walk(h, t, 2.5, dt, 1.1) <= 1.15) { h.lay = 1.2; h.on = t; } else if (h.say < 0) { h.say = rnd(3, 6); say(h.obj, pick(L.giggles.shush), 2); burst(h, 1.9, '🤫', 1, { spread: 0.4, up: 2 }); } }
       else anim(h, 0, dt, 'dHush');
     },
@@ -249,11 +258,11 @@ window.CFTEncore = { attach(G, api) {
       face(r.te, P()); anim(r.te, 0, dt, 'cYoga');
       for (const q of r.list) {
         q.t += dt; q.say -= dt;
-        if (q.s === 'full') { q.f = (q.f || 1) + (q.fat - (q.f || 1)) * min(1, dt * 2); q.yy = (q.yy || 0) + (q.y - (q.yy || 0)) * min(1, dt); q.x = q.hx + sin(q.t * 0.4 + q.a) * 0.35; q.z = q.hz + cos(q.t * 0.33) * 0.35; q.obj.scale.set(q.k0 * q.f, q.k0 * (1 + (q.f - 1) * 0.06), q.k0 * q.f); q.obj.position.set(q.x, gy(q.x, q.z) + q.yy + sin(q.t * 1.1) * 0.12, q.z); q.obj.rotation.y += dt * 0.25; q.obj.rotation.z = sin(q.t * 0.7) * 0.12; anim(q, 0, dt, 'eFloat'); if (q.say < 0) { q.say = rnd(5, 10); if (dist(q) < 18) say(q.obj, pick(L.puff.hold), 1.8); } }
+        if (q.s === 'full') { q.f = (q.f || 1) + (q.fat - (q.f || 1)) * min(1, dt * 2); q.yy = (q.yy || 0) + (q.y - (q.yy || 0)) * min(1, dt); q.x = q.hx + sin(q.t * 0.4 + q.a) * 0.35; q.z = q.hz + cos(q.t * 0.33) * 0.35; inflate(q.obj, q.f); q.obj.position.set(q.x, gy(q.x, q.z) + q.yy + sin(q.t * 1.1) * 0.12, q.z); q.obj.rotation.y += dt * 0.25; q.obj.rotation.z = sin(q.t * 0.7) * 0.12; anim(q, 0, dt, 'eFloat'); if (q.say < 0) { q.say = rnd(5, 10); if (dist(q) < 18) say(q.obj, pick(L.puff.hold), 1.8); } }
         else if (q.s === 'fly') { // a balloon that got away
-          q.ft += dt; const k = q.ft / 2.3, a = q.fa + q.ft * 6.5, rr = 0.6 + sin(min(1, k) * 3.14) * 3.2; q.f = 1 + (q.f0 - 1) * max(0, 1 - k); q.obj.scale.set(q.k0 * q.f, q.k0, q.k0 * q.f); q.x = q.hx + cos(a) * rr; q.z = q.hz + sin(a) * rr; q.obj.position.set(q.x, gy(q.hx, q.hz) + q.h0 * (1 - k) + sin(min(1, k) * 3.14) * 3.4, q.z); q.obj.rotation.set(sin(q.ft * 9) * 0.9, -a, cos(q.ft * 7) * 0.9); anim(q, 0, dt, 'air');
+          q.ft += dt; const k = q.ft / 2.3, a = q.fa + q.ft * 6.5, rr = 0.6 + sin(min(1, k) * 3.14) * 3.2; q.f = 1 + (q.f0 - 1) * max(0, 1 - k); inflate(q.obj, q.f); q.x = q.hx + cos(a) * rr; q.z = q.hz + sin(a) * rr; q.obj.position.set(q.x, gy(q.hx, q.hz) + q.h0 * (1 - k) + sin(min(1, k) * 3.14) * 3.4, q.z); q.obj.rotation.set(sin(q.ft * 9) * 0.9, -a, cos(q.ft * 7) * 0.9); anim(q, 0, dt, 'air');
           if ((q.pf = (q.pf || 0) - dt) < 0) { q.pf = 0.09; chirp(rnd(130, 260) * (1.4 - k * 0.6), rnd(90, 160), 0.09, 'sawtooth', 0.045); W.burst(q.x, q.obj.position.y + 0.5, q.z, '💨', 1, { spread: 2, up: 1 }); }
-          if (k >= 1) { q.s = 'down'; q.dt = 0; q.x = q.hx; q.z = q.hz; q.obj.rotation.set(0, q.a, 0); q.obj.scale.setScalar(q.k0); at({ obj: q.obj, x: q.x, z: q.z }); say(q.obj, next(L.puff.out, r.n = (r.n || 0) + 1), 3); pop(q, 2.4, 'AAAH.', '#ff9a7a', 1.3); G.sfx.bump(0.3); }
+          if (k >= 1) { q.s = 'down'; q.dt = 0; q.x = q.hx; q.z = q.hz; q.obj.rotation.set(0, q.a, 0); inflate(q.obj, 1); at({ obj: q.obj, x: q.x, z: q.z }); say(q.obj, next(L.puff.out, r.n = (r.n || 0) + 1), 3); pop(q, 2.4, 'AAAH.', '#ff9a7a', 1.3); G.sfx.bump(0.3); }
         } else { q.dt += dt; anim(q, 0, dt, q.dt < 3 ? 'eSprawl' : 'cStretch'); }
       }
     },
@@ -395,7 +404,7 @@ window.CFTEncore = { attach(G, api) {
   act('pairs', {
     e: '📱', far: 90,
     set(r, step, ms) {
-      r.list = []; for (let i = ms.k; i < step.n; i++) for (let j = 0; j < 2; j++) { const s = roam(6, 30, (x, z) => r.list.every(o => near2(o, { x, z }) > 6)); if (!s) return false; const q = Object.assign(person(r, folk(i * 4 + j * 5 + 1), s.x, s.z), { i, e: L.pairs.sign[i % 3], say: rnd(0, 6), s: 'type' }); hold(q.obj, 'phone'); q.l = sign(q.e); q.l.position.set(0, 2.2, 0); q.obj.add(q.l); q.obj.rotation.y = rnd(0, 6.28); r.list.push(q); }
+      r.list = []; for (let i = ms.k; i < step.n; i++) for (let j = 0; j < 2; j++) { const s = [6, 4, 2.5].reduce((q, g) => q || roam(6, 34, (x, z) => r.list.every(o => near2(o, { x, z }) > g)), null) || clearSpot(P(), i * 2 + j + 1, 8 + i * 4 + j * 3); const q = Object.assign(person(r, folk(i * 4 + j * 5 + 1), s.x, s.z), { i, e: L.pairs.sign[i % 3], say: rnd(0, 6), s: 'type' }); hold(q.obj, 'phone'); q.l = sign(q.e); q.l.position.set(0, 2.2, 0); q.obj.add(q.l); q.obj.rotation.y = rnd(0, 6.28); r.list.push(q); }
       U.toast('📱 The sign over their head is what they are chatting about. Take one along to the other one with the same sign!');
     },
     tick(r, dt, ms) {
@@ -477,7 +486,7 @@ window.CFTEncore = { attach(G, api) {
   const chair = () => en('chair', m => { m.box(0.44, 0.04, 0.44, 0x4d8fb8, 0, 0.45, 0); m.box(0.44, 0.36, 0.04, 0x4d8fb8, 0, 0.78, 0.21); for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) m.box(0.03, 0.45, 0.03, 0x8a8a92, x, 0.22, z); });
   const CHUMS = ['slime', 'goose', 'sock', 'bin', 'wisp', 'slime'];
   act('circle', {
-    e: '🪑', room: 2.6, far: 60, near: 26,
+    pre: CHUMS, e: '🪑', room: 2.6, far: 60, near: 26,
     set(r, step, ms) {
       const g = L.circle.guest, extra = Object.keys(g).filter(k => ended(k)).map(k => g[k]), who = L.circle.who.slice(0, step.n); for (let i = 0; i < min(3, extra.length); i++) who[step.n - 1 - i] = extra[i];
       const n = step.n + 1; r.list = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, x = r.c.x + sin(a) * 2.1, z = r.c.z + cos(a) * 2.1, c = put(r, chair(), x, z); c.rotation.y = a; if (i === 0) { r.seat = { x, z, a, obj: c }; continue; } const q = Object.assign(person(r, who[i - 1][0], x, z), { a, line: who[i - 1][1], i: i - 1, s: 'sit' }); q.obj.rotation.y = a; hold(q.obj, i % 2 ? 'cup' : null); const f = W.monster(D.MONSTERS[CHUMS[i - 1]] ? CHUMS[i - 1] : 'slime'), s = 0.34; f.scale.setScalar(s); put(r, f, x + cos(a) * 0.62 + sin(a) * 0.25, z - sin(a) * 0.62 + cos(a) * 0.25); f.rotation.y = a; q.f = f; q.fy = gy(f.position.x, f.position.z); r.list.push(q); }
@@ -518,7 +527,7 @@ window.CFTEncore = { attach(G, api) {
 
   // ------------------------------------------------------------------ two words
   act('badday', {
-    e: '📞', far: 90, room: 1.4,
+    pre: ['wisp', 'slime', 'ghost', 'goose'], e: '📞', far: 90, room: 1.4,
     set(r, step, ms) { r.ring = []; r.fr = []; r.lvl = ms.k; for (let i = 0; i < 9; i++) { const o = put(r, W.monster(pick(['wisp', 'slime', 'ghost', 'goose'].filter(k => D.MONSTERS[k]))), r.c.x, r.c.z); r.ring.push({ obj: o, a: i / 9 * TAU, t: rnd(0, 6), s: 0.1 }); } U.toast('🌩️ Here it comes. Leave the weapon. Two words are enough (E).'); r.nz = 1; },
     tick(r, dt, ms, step) {
       const p = P(); r.nz -= dt; r.grow = max(0, (r.grow || 0) - dt * 0.2); const k = r.fin != null || ms.k >= step.n ? step.n : ms.k, R0 = 5 + k * 0.9, S0 = (1.9 - k * 0.4) * (1 + (r.grow || 0));
@@ -534,7 +543,7 @@ window.CFTEncore = { attach(G, api) {
 
   // ------------------------------------------------------------------ something under the bench
   act('tame', {
-    e: '🍪', room: 2, near: 26, far: 60,
+    pre: ['wisp'], e: '🍪', room: 2, near: 26, far: 60,
     set(r) {
       const o = W.decorMesh('bench') || shape('en_bench', m => { for (let i = 0; i < 4; i++) m.box(1.8, 0.05, 0.11, 0xa8743f, 0, 0.45, -0.2 + i * 0.13); for (let i = 0; i < 3; i++) m.box(1.8, 0.1, 0.05, 0xa8743f, 0, 0.62 + i * 0.14, 0.26 + i * 0.03); for (const x of [-0.75, 0.75]) { m.box(0.07, 0.45, 0.5, 0x3a3f4c, x, 0.22, 0); m.box(0.07, 0.6, 0.07, 0x3a3f4c, x, 0.7, 0.28); } }); put(r, o, r.c.x, r.c.z); const p = P(); r.yaw = atan2(r.c.x - p.x, r.c.z - p.z); o.rotation.y = r.yaw;
       const f = put(r, W.monster('wisp'), r.c.x, r.c.z); f.scale.setScalar(0.42); f.userData.sayY = 1.6; r.f = { obj: f, x: r.c.x, z: r.c.z, t: 0, s: 'hide', out: 0 }; const d = clearSpot(r.c, 1, 3.4); r.rex = put(r, G.makeCastObj('rex') || W.animal('dog', 0x8a5a2b), d.x, d.z); r.rex.rotation.y = atan2(d.x - r.c.x, d.z - r.c.z); r.o = person(r, 'ollie', d.x + 0.9, d.z + 0.3); r.px = p.x; r.pz = p.z; r.say = 2;
