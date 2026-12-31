@@ -91,6 +91,14 @@ function attach(G) {
       ...[['meter', '🅿️ Major Meter'], ['loo', '🚽 The Loo Tenant'], ['watts', '💡 Sir Watts-a-Lot (makes it night)'], ['duck', '🦆 Quackzilla'], ['bin', '🦝 Baron von Bin'], ['vend', '🥤 Vendetta'], ['press', '🚒 Captain Pressure'], ['mayor', '🗿 The Marble Mayor']].map(([id, n]) => [n, () => { story(); if (id === 'watts') s().clock = 21; G.payback.leave(); delete G.payback.save()[id + '_p']; G.payback.start(id); }]),
       ['🎁 All eight presents on / off', () => { const p = G.payback.save(), on = p.loo !== 'done'; for (const id of ['meter', 'loo', 'watts', 'duck', 'bin', 'vend', 'press', 'mayor']) p[id] = on ? 'done' : undefined; if (on) { s().owned.duck = true; G.grudge.test.cool0(); } U.toast(on ? '🐞 All eight: Y flushes, U is the duck' : '🐞 Off again'); }],
     ] : []],
+    ['The Tax Man', G.taxman ? [   // cft-taxman.js
+      ['🧾 Tax Man now', () => { story(); G.taxman.now(); }],
+      ['📨 His letters first (20 s)', () => { story(); G.taxman.notice(20); }],
+      ['😱 Lose to the Tax Man', () => { story(); G.taxman.lose(); }],
+      ['✅ Win', () => { story(); G.taxman.win(); }],
+      ['💰 +$1,000,000', () => { story(); s().money += 1e6; U.hud.bump('money'); }],
+      ['🖃 His stamp on / off', () => { const q = G.taxman.save(); q.won = q.won ? 0 : 1; U.toast('🐞 The stamp is ' + (q.won ? 'yours' : 'gone')); }],
+    ] : []],
     ['Super powers', D.SUPER ? [   // odd cans (cft-super.js)
       ['🥫 All cans, rank 1', () => { story(); D.SUPER.LIST.forEach(d => G.super.unlock(d.id)); }],
       ['🥫 All cans, rank 5', () => { story(); D.SUPER.LIST.forEach(d => { G.super.unlock(d.id); s().super.own[d.id] = D.SUPER.MAX; }); U.toast('🐞 Every can at rank 5 (the points are not checked)'); }],

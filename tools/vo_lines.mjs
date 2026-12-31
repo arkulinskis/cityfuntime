@@ -90,6 +90,7 @@ if (!TALES && D.PAYBACK) {
   for (const k in D.FAMILY.LINES) for (const l of D.FAMILY.LINES[k]) add('sam', l, '', 'scene');   // cft-family.js
   for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king], ['barkimedes', D.PAYBACK.tree]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
   for (const id in D.GRUDGE.BOSS) { const b = D.GRUDGE.BOSS[id]; for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene'); }   // cft-grudge-data.js
+for (const k in D.TAXMAN.t.LINES) for (const l of D.TAXMAN.t.LINES[k]) add('taxman', l, '', 'scene');   // the tax man (cft-taxman-data.js)
   for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }
 if (!TALES && D.CLUB) for (const id in D.CLUB.SAY) for (const l of D.CLUB.SAY[id]) add(id, l, '', 'scene');   // inside a dance club (cft-club.js)

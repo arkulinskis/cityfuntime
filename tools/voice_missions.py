@@ -61,6 +61,7 @@ VOICES = {
     "tiny": ("am_onyx", 0.86, 0.82),           # the very large man at the door of a dance club
     "toaster": ("am_puck*0.5+af_nicole*0.5", 1.08, 1.12),   # DJ Toaster
     "mayor": ("bm_fable", 0.97, 1.0),
+    "taxman": ("bm_george*0.5+bm_daniel*0.5", 1.04, 0.86),      # Mr. Cuthbert Decimal, the Tax Man: precise, deep, unhinged
     "tourist": ("bf_emma", 1.05, 1.0),
     "grandpa": ("am_santa", 0.88, 1.0),        # retired mailman
     "busker": ("am_puck*0.5+am_onyx*0.5", 1.0, 1.0),
