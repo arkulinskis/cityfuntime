@@ -111,6 +111,13 @@ flags = {a for a in argv if a.startswith("--")}
 out = pathlib.Path(args[0] if args else tempfile.mkdtemp(prefix="cft-game-")).resolve()
 out.mkdir(parents=True, exist_ok=True)
 
+# At most three of these windows at once on this PC (several agents test side by side): the others wait their turn. CFT_NOSLOT=1 skips it.
+sys.path.insert(0, str(HERE.parent))
+import slots  # noqa: E402
+_slot = None if os.environ.get("CFT_NOSLOT") else slots.take("browser", 3)
+if _slot:
+    _slot.__enter__()   # given back when this process ends
+
 server = harness.serve(0)  # any free port
 port = server.server_address[1]
 threading.Thread(target=server.serve_forever, daemon=True).start()
