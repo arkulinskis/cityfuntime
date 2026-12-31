@@ -169,6 +169,7 @@ ${WATER ? WATER.COLOR : ''}
 	// the water lies flat before it turns to a mirror: rough stones under a thin glossy film sparkled white all along the shore
 	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));
 	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6 + gNight * mix(vec3(0.03, 0.55, 0.85), vec3(0.2, 1.35, 1.15), min(gNight, 1.0));`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n\t{ float rim = 1.0 - 0.9 * gShore * (1.0 - smoothstep(0.5, 1.0, gPud)); reflectedLight.directSpecular *= rim; reflectedLight.indirectSpecular *= rim; }   // the half-wet rim threw the low sun back as a gold lace round every puddle')
       .replace('#include <premultiplied_alpha_fragment>', `{
 		float nv = clamp(dot(normalize(vGN), normalize(cameraPosition - vGW)), 0.0, 1.0);
 		float fr = mix(0.05 + 0.95 * pow(1.0 - nv, 3.6), 0.02 + 0.98 * pow(1.0 - nv, 4.6), step(0.001, gWat));   // water: 2% straight down, a mirror far off
@@ -367,6 +368,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       if (GFX) loadGroundMaps('-m', false);   // height + roughness: where water collects
     });
   }
+  const LIN = Uint8Array.from({ length: 256 }, (_, i) => { const c = i / 255; return Math.round(255 * (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); });   // sRGB byte -> linear byte
   function loadGroundMaps(suffix, normals) {
     const S = LOW ? 256 : 512;
     const load = t => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = '_/theme/ground-' + t.f + suffix + '.jpg?v=3'; });
@@ -377,7 +379,9 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       ims.forEach((im, i) => {
         g.clearRect(0, 0, S, S); g.drawImage(im, 0, 0, S, S);
         const px = g.getImageData(0, 0, S, S).data;
-        if (normals) for (let k = 1; k < px.length; k += 4) px[k] = 255 - px[k];   // Blender's green = image up = -v here
+        // Blender saved these through its sRGB curve (flat = 188, not 128): read raw, every road leaned 30 degrees and lay dark in
+        // the sun (2026-12-30). LIN undoes the curve; green is turned round, because Blender's green = image up = -v here.
+        if (normals) for (let k = 0; k < px.length; k += 4) { px[k] = LIN[px[k]]; px[k + 1] = 255 - LIN[px[k + 1]]; px[k + 2] = LIN[px[k + 2]]; }
         data.set(px, i * S * S * 4);
       });
       const tex = new THREE.DataArrayTexture(data, S, S, NT);
