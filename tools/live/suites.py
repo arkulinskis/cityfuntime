@@ -17,7 +17,7 @@ SUITES = {
     "wild":      ("wildtest.js",      "__wildDone",      "__wildOut",      900000,  True),
     "magnet":    ("magnettest.js",    "__magnetDone",    "__magnetOut",    300000,  True),
     "foes":      ("foestest.js",      "__foesDone",      "__foesOut",      600000,  True),
-    "wacky":     ("wackytest.js",     "__wackyDone",     "__wackyOut",     900000,  True),
+    "wacky":     ("wackytest.js",     "__wackyDone",     "__wackyOut",     1500000,  True),
     "life":      ("lifetest.js",      "__lifeDone",      "__lifeOut",      300000,  True),
     "story":     ("storytest.js",     "__storyDone",     "__storyOut",     900000,  True),
     "rogues":    ("roguestest.js",    "__roguesDone",    "__roguesOut",    900000,  True),

@@ -1,7 +1,7 @@
 /* City Fun Time: small surprises (2026-12-29). The user: "There are a lot of random things i remember noticing last time, now I don't see
    them as much. Add more surprising stuff ... Add more random events and happenings."
 
-   Now and then something small just happens near you (cft-fun F.whim: one clock with the street events, about every 15 minutes): no banner, no clock, no goal. You can watch it, or do something with it.
+   Now and then something small just happens near you (cft-fun F.whim: one clock with the street events): no banner, no clock, no goal. You can watch it, or do something with it.
    (The big street events with a banner are cft-fun.js / cft-chaos.js / cft-wacky.js.) Fourteen of them:
    piano · cheese (stop it) · manhole (E) · cloud (it follows you; stand still with it) · phone (E: answer) · ducks · trolley · hat (catch it)
    door (walk through: you are on a roof) · statue (E) · letter · couch · can (a free super power, cft-super.js) · mirror (somebody copies you)
@@ -26,7 +26,8 @@ function attach(G, api) {
   function shape(name, fn) { if (!GEOS[name]) { const m = new W.Merge(); fn(m); const o = m.mesh(); GEOS[name] = keep(o.geometry); VC = VC || o.material; } const o = new THREE.Mesh(GEOS[name], VC); o.castShadow = !LOW; return o; }
   const put = (e, o, x, z, y) => { o.position.set(x, y == null ? gy(x, z) : y, z); W.scene.add(o); e.objs.push(o); return o; };
   const person = (id, look) => { const l = Object.assign(W.randomLook(id.charCodeAt(1) * 131 + (id.charCodeAt(2) || 0)), look || {}), M = W.crowdModels ? W.crowdModels() : {}; if (M[id] && W.modelsOn && W.modelsOn()) { l.model = id; l.mk = 1 / (l.h || 1); } return W.person(l); };
-  const spot = (a, b, r) => W.randomWalkSpot(P().x, P().z, a, b, (x, z) => W.clearAt(x, z, r || 0.7));
+  const seenFrom = (x, z) => { const c = W.camera.position, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(W.cam.yaw) * dx - Math.cos(W.cam.yaw) * dz) / d > 0.7 && ![0.4, 0.7].some(k => W.heightAt(c.x + dx * k, c.z + dz * k) > 5); };
+  const spot = (a, b, r) => W.randomWalkSpot(P().x, P().z, a, b, (x, z) => seenFrom(x, z) && W.clearAt(x, z, r || 0.7)) || W.randomWalkSpot(P().x, P().z, a, b, (x, z) => W.clearAt(x, z, r || 0.7));   // where you are looking first (2026-12-31: most of them happened behind your back)
   const pay = (e, n, x, z) => { for (let i = 0; i < n; i++) api.spawnPickup(Math.random() < 0.12 ? 'cash' : 'coin', x + rnd(-1.6, 1.6), z + rnd(-1.6, 1.6)); };
   const runner = (x, z) => W.agentOn(x, z, false);
   const go = (a, o, sp, dt) => { W.agentAdvance(a, sp * dt, false); const q = W.agentPoint(a); o.x = q.x; o.z = q.z; o.ux = q.ux; o.uz = q.uz; o.y = q.y; return q; };
@@ -61,18 +62,20 @@ function attach(G, api) {
     let ok = false; try { ok = d.start(e); } finally { if (!ok) for (const o of e.objs) W.removeObj(o); }
     if (!ok) return false;
     Q.now = e; api.bump('surprises');
+    const at = Q.at(); if (at) { W.pop(at.x, gy(at.x, at.z) + 3, at.z, '?!', '#ffd54a', 1.5); W.burst(at.x, gy(at.x, at.z) + 2, at.z, '✨', 5, { spread: 2, up: 3, size: 0.5 }); }
     return true;
   };
-  function stop() { const e = Q.now; if (!e) return; Q.now = null; if (EV[e.id].end) EV[e.id].end(e); for (const o of e.objs) if (o.parent) W.removeObj(o); F.whim.done(); }
+  function stop() { const e = Q.now; if (!e) return; Q.now = null; if (EV[e.id].end) EV[e.id].end(e); for (const o of e.objs) if (o.parent) W.removeObj(o); F.whim.done(D.TUNE.whimsy.short); }
   Q.stop = stop;
+  Q.at = () => { const e = Q.now; if (!e) return null; if (e.x != null && e.z != null) return e; const o = e.objs[0]; return o ? o.position : null; };   // where: its pin on the map
   Q.interaction = p => { const e = Q.now; return e && EV[e.id].use ? EV[e.id].use(e, p) || null : null; };
-  const quiet = () => G.rt.race || G.rt.chase || F.event || F.dying || G.dreaming() || W.cine || W.ride().mode === 'drive' || (G.life && G.life.hush && G.life.hush()) || !(save().m['c1-couch'] && save().m['c1-couch'].s === 'done') || (G.camp && G.camp.megas.length > 0) || (G.build && G.build.on && G.build.on());
+  const quiet = () => F.event || W.ride().mode === 'drive' || !!F.whimBlock();   // the rest: cft-fun.js inTheWay (a MEGA anywhere in town used to stop them all)
   Q.tick = function (dt, paused) {
     if (!alive || paused) return;
     const e = Q.now;
     if (e) { e.t += dt; let done = false; try { done = EV[e.id].tick(e, dt); } catch (err) { console.error('[cft] surprise ' + e.id, err); done = true; } if (done || e.t > EV[e.id].secs || W.cine || G.dreaming()) stop(); return; }
   };
-  // one of them, if this is a good moment (cft-fun.js asks when it is time for something silly)
+  // one of them, if this is a good moment (cft-fun.js nextWeird asks)
   Q.any = function () {
     if (!alive || Q.now || calm() || quiet()) return false;
     const l = Q.ids.filter(id => !bag.includes(id)), id = pick(l.length ? l : Q.ids);   // every one of them once before any comes back

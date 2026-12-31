@@ -53,7 +53,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Praise, hype, outposts, main character mode | `cft-hero.js` | `ticker`, compliments | --hero |
 | Toys, shooters, critters, mayhem rank | `cft-chaos.js` | `G.chaos`, `aimPath` | --chaos |
 | Wind, water, steam, climbing, viewpoints | `cft-wild.js` | `X.steam` `X.interaction` | --wild |
-| The ten wacky street events | `cft-wacky.js` | one block per event id | --wacky |
+| Weird things to play with in the street (24) | `cft-wacky.js` (engine + the first ten) `cft-weird.js` (fourteen more) | one block per event id in `EV` | --wacky |
 | Smashing buildings and cars | `cft-wreck.js` | `G.wreck` | --wreck |
 | House gun, telekinesis | `cft-house.js` | `G.house` | --house |
 | Building with pieces | `cft-build.js` | `B.toggle` `B.tick` | --build |

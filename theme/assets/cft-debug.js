@@ -62,7 +62,14 @@ function attach(G) {
       ['🪅 Toys', () => { story(); if (!G.chaos) return; const p = P(), f = facing(); G.chaos.spawnPinata(p.x + f.x * 5 + f.z * 3, p.z + f.z * 5 - f.x * 3); G.chaos.spawnBall(p.x + f.x * 4 - f.z * 2, p.z + f.z * 4 + f.x * 2); G.chaos.spawnHole(p.x + f.x * 8, p.z + f.z * 8); G.chaos.spawnCushion(p.x + f.x * 2.5, p.z + f.z * 2.5); }],
       ['🌀 Chaos event', () => { story(); const ids = D.EVENTS.filter(e => e.chaos).map(e => e.id); if (G.fun.event) { G.fun.event.t = 1e9; } setTimeout(() => { const id = ids[Math.floor(Math.random() * ids.length)]; U.toast('🐞 ' + (G.fun.startEvent(id) ? id : id + ' could not start here')); }, 300); }],
     ]],
-    ['Wacky', D.EVENTS.filter(e => e.wacky).map(e => [e.n, () => { story(); if (G.fun.event) G.fun.endEvent(); if (!G.fun.startEvent(e.id)) U.toast('🐞 It could not start here (get out of the car, or go where there are people)'); }])],   // cft-wacky.js
+    ['Weird: when', [   // the clock of all weird things (cft-fun.js weirdTick)
+      ['🎲 The next one, now', () => { story(); if (G.fun.event) G.fun.endEvent(); if (G.surprise) G.surprise.stop(); G.fun.whim.set(0); U.toast('🐞 Close this panel: it comes in a few seconds' + (G.fun.whimBlock() ? ' (now: ' + G.fun.whimBlock() + ')' : '')); }],
+      ['⏱️ How long until the next one', () => { U.toast('🐞 ' + Math.max(0, Math.round(G.fun.whim.left())) + ' s of play' + (G.fun.whimBlock() ? ', held up by: ' + G.fun.whimBlock() : '')); }],
+      ['🛑 Stop what is going on', () => { if (G.fun.event) G.fun.endEvent(); if (G.surprise) G.surprise.stop(); }],
+      ...D.EVENTS.filter(e => !e.wacky).map(e => [e.n, () => { story(); if (G.fun.event) G.fun.endEvent(); if (!G.fun.startEvent(e.id)) U.toast('🐞 It could not start here'); }]),
+      ['🐋 The sky whale', () => { story(); U.toast('🐞 ' + (G.chaos && G.chaos.whale() ? 'Look up in a moment' : 'There is one already')); }],
+    ]],
+    ['Weird: play', D.EVENTS.filter(e => e.wacky).map(e => [e.n, () => { story(); if (G.fun.event) G.fun.endEvent(); if (!G.fun.startEvent(e.id)) U.toast('🐞 It could not start here (get out of the car, or go where there are people)'); }])],   // cft-wacky.js
     ['Figments', [   // the ladder (cft-foes.js)
       ['👾 Meet the next one', () => { story(); if (!G.foes) return; const k = G.foes.order().find(q => !G.foes.met(q)); if (!k) { U.toast('🐞 You know them all'); return; } const p = P(), f = facing(), m = G.fun.spawnMonster(k, p.x + f.x * 12, p.z + f.z * 12); if (m) G.foes.introduce(m); }],
       ['🌈 One of every colour', () => { story(); if (!G.foes) return; const p = P(), f = facing(), ks = G.foes.order(); D.FOES.tints.forEach((t, i) => G.fun.spawnMonster(ks[i % ks.length], p.x + f.x * 11 + f.z * (i - 4.5) * 2.2, p.z + f.z * 11 - f.x * (i - 4.5) * 2.2, { tint: t.id })); }],

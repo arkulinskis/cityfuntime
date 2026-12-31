@@ -1187,7 +1187,7 @@ function attach(G, api) {
     skyT = 3;
     const count = k => C.sky.filter(s => s.kind === k).length;
     const add = (kind, obj, y, speed) => {
-      const a = rnd(0, 6.283), r = rnd(160, 360), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = rnd(0, 6.283);
+      const big = kind === 'whale', a = big ? Math.atan2(-Math.cos(W.cam.yaw), -Math.sin(W.cam.yaw)) + rnd(-0.35, 0.35) : rnd(0, 6.283), r = big ? rnd(85, 115) : rnd(160, 360), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = big ? a + pick([-1, 1]) * rnd(1.3, 1.8) : rnd(0, 6.283);   // the whale swims past in front of you
       obj.position.set(x, gy(p.x, p.z) + y, z); obj.rotation.y = Math.atan2(-Math.cos(h), -Math.sin(h)) + Math.PI;
       obj.traverse(c => { if (c.isMesh) c.castShadow = false; });
       W.scene.add(obj);
@@ -1196,7 +1196,7 @@ function attach(G, api) {
     };
     if (count('blimp') < (LOW ? 1 : 2)) add('blimp', blimpModel(pick(CH.BLIMPS)), rnd(55, 75), rnd(3, 5));
     if (count('balloon') < (LOW ? 1 : 3)) add('balloon', balloonModel(), rnd(35, 80), rnd(1, 2.5));
-    if (whaleDue && !count('whale')) { whaleDue = false; add('whale', whaleModel(), rnd(70, 90), 2.5); U.feed('🐋', 'Is that... a whale? In the sky? Sure. Why not.'); }
+    if (whaleDue && !count('whale')) { whaleDue = false; add('whale', whaleModel(), rnd(30, 38), 4.5); for (const [t, f] of [[0, 130], [900, 190], [2100, 110]]) setTimeout(() => { if (alive) { chirp(f, f * 1.8, 0.8, 'sine', 0.16); } }, t); /* it sings */ U.feed('🐋', 'Is that... a whale? In the sky? Sure. Why not.'); }
   }
 
   // screenshots and the play-test panel: put one of each where you want it

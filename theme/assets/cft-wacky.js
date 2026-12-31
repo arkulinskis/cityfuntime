@@ -1,4 +1,4 @@
-/* City Fun Time: ten wackier street events (2026-12-24). The user: "come up with 10 more wacky things that can happen in
+/* City Fun Time: wacky street events, the first ten and the engine for all of them (2026-12-24; fourteen more: cft-weird.js). The user: "come up with 10 more wacky things that can happen in
    this game." Every one has a thing to DO, not only something to look at, and each asks for something else:
    - wgiant   you are house-sized: walking stomps, traffic bounces off your ankles, a jump lands as a shockwave (scale)
    - wlava    the ground is lava: hop over donuts, couches, cars and heads; touching it just toasts you upwards (platforms)
@@ -143,16 +143,17 @@ function attach(G, api) {
     hip.knee = knee; return hip;
   }
   // the hand: fingers up +y, palm towards -z, about 7 m tall. fingers[i] = {a, b} (two joints), thumb the same
-  function hand() {
-    const g = new THREE.Group(), w = 0xe6e0d4, ink = 0x2a2a34;
+  const GLOVES = [[0xe6e0d4, 0x2a2a34, 0x2f56c4, 0xf2c33c], [0xffcf2e, 0x9a6400, 0xe85a8a, 0xffffff], [0xe8483e, 0xfff4e6, 0x2f8f5a, 0xfff4e6], [0x7fdcc4, 0x1f5a50, 0x7b52c7, 0xffd76a]];   // glove, its lines, sleeve, cuff: white, rubber, mitten red, mint
+  function hand(skin) {
+    const g = new THREE.Group(), K0 = (skin || 0) % GLOVES.length, w = GLOVES[K0][0], ink = GLOVES[K0][1], id = K0 ? '_' + K0 : '';
     g.rotation.order = 'YXZ';
-    g.add(shape('palm', m => {
+    g.add(shape('palm' + id, m => {
       m.as(6); m.add(S, w, 0, 0.1, 0, 0, 0, 0, 3.3, 3.5, 1.65); m.add(S, w, 0, 0.95, 0, 0, 0, 0, 3.35, 1.7, 1.5); m.add(S, w, 0.95, -0.5, -0.3, 0, 0, 0.3, 1.5, 2.1, 1.3); m.add(S, w, -0.9, -0.5, -0.25, 0, 0, 0, 1.3, 1.9, 1.2); limb(m, w, 0, -1.0, 0, 0, -1.9, 0, 1.15, 1.0);
       m.add(torus(1.0, 0.36), w, 0, -1.95, 0, Math.PI / 2, 0, 0, 1, 1, 1); m.as(9); for (const x of [-0.85, 0, 0.85]) m.add(S, ink, x, 0.35, 0.74 - Math.abs(x) * 0.1, 0.06, 0, x * -0.12, 0.17, 1.35, 0.16); m.as(null);   // the three lines on the back of every cartoon glove
     }));
     const finger = (k, x, y, z, rz) => {
       const a = new THREE.Group(), b = new THREE.Group(); a.position.set(x, y, z); a.rotation.set(0, 0, rz); a.rz = rz; b.position.y = 1.15 * k;
-      a.add(shape('fingerA' + k, m => { m.as(6); limb(m, w, 0, 0, 0, 0, 1.15 * k, 0, 0.7, 0.66); m.as(null); }), b); b.add(shape('fingerB' + k, m => { m.as(6); limb(m, w, 0, 0, 0, 0, 0.95 * k, 0, 0.66, 0.6); m.add(S, w, 0, 1.0 * k, 0, 0, 0, 0, 1.24, 1.24, 1.24); m.as(null); }));
+      a.add(shape('fingerA' + k + id, m => { m.as(6); limb(m, w, 0, 0, 0, 0, 1.15 * k, 0, 0.7, 0.66); m.as(null); }), b); b.add(shape('fingerB' + k + id, m => { m.as(6); limb(m, w, 0, 0, 0, 0, 0.95 * k, 0, 0.66, 0.6); m.add(S, w, 0, 1.0 * k, 0, 0, 0, 0, 1.24, 1.24, 1.24); m.as(null); }));
       g.add(a); return { a, b, c: 0 };
     };
     g.fingers = [finger(1, -1.05, 1.35, 0, 0.16), finger(1.12, 0, 1.6, 0, 0), finger(1, 1.05, 1.35, 0, -0.16)]; g.thumb = finger(0.9, 1.45, -0.35, -0.15, -0.95);
@@ -160,8 +161,8 @@ function attach(G, api) {
     return g;
   }
   // the sleeve: a bent tube from the wrist up into the sky, re-laid every frame
-  function sleeve() {
-    const R = 16, N = 14, n = (R + 1) * (N + 1), g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), mk = new Float32Array(n).fill(6), idx = [], A = new THREE.Color(0x2f56c4), B = new THREE.Color(0xf2c33c);
+  function sleeve(skin) {
+    const R = 16, N = 14, n = (R + 1) * (N + 1), g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), mk = new Float32Array(n).fill(6), idx = [], A = new THREE.Color(GLOVES[(skin || 0) % GLOVES.length][2]), B = new THREE.Color(GLOVES[(skin || 0) % GLOVES.length][3]);
     for (let i = 0; i <= R; i++) for (let j = 0; j <= N; j++) { (i === 0 ? B : A).toArray(col, (i * (N + 1) + j) * 3); if (i < R && j < N) { const q = i * (N + 1) + j; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); } }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('mk', new THREE.BufferAttribute(mk, 1)); g.setIndex(idx);
     const o = new THREE.Mesh(g, VC), p = [0, 1, 2, 3].map(() => new THREE.Vector3()), c = new THREE.Vector3(), d = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(); o.frustumCulled = false; o.castShadow = !LOW;
@@ -200,12 +201,14 @@ function attach(G, api) {
       vec2 q = vP.xz / vec2(0.95, 0.8227); float row = floor(q.y + 0.5), sh = mod(row, 2.0) * 0.5, cx = floor(q.x - sh + 0.5) + sh; vec2 d = (vP.xz - vec2(cx * 0.95, row * 0.8227)); float l = length(d);
       float seam = smoothstep(0.4, 0.47, l), wr = n2(vP.xz * 2.3) * 0.12; gl_FragColor = vec4(mix(vec3(0.62, 0.85, 1.0), vec3(0.93, 0.98, 1.0), seam + wr), e * k * (0.34 + 0.2 * seam)); }`,
   };
-  function sheet(kind, R, step, lift) {
+  // (more kinds: cft-weird.js puts them in FRAG / VERT; uni = uniforms of their own)
+  const VERT = {}, VS = 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', FS = f => 'varying vec3 vP; uniform float t, k, R, hot; uniform vec2 c;\n' + NOISE + f;
+  function sheet(kind, R, step, lift, uni) {
     const N = Math.ceil(R * 2 / step) + 2, N1 = N + 1, g = new THREE.BufferGeometry(), pos = new Float32Array(N1 * N1 * 3), idx = [], H = new Float32Array(N1 * N1), I = new Int32Array(N1 * N1).fill(-1e9), J = new Int32Array(N1 * N1).fill(-1e9), mod = v => ((v % N1) + N1) % N1;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = j * N1 + i; idx.push(q, q + N1, q + 1, q + 1, q + N1, q + N1 + 1); }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 0 }, R: { value: R }, c: { value: new THREE.Vector2() }, hot: { value: 0 } },
-      vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 vP; uniform float t, k, R, hot; uniform vec2 c;\n' + NOISE + FRAG[kind] });
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: Object.assign({ t: { value: 0 }, k: { value: 0 }, R: { value: R }, c: { value: new THREE.Vector2() }, hot: { value: 0 } }, uni),
+      vertexShader: VERT[kind] || VS, fragmentShader: FS(FRAG[kind]) });
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 2; o.visible = false;
     let ci = NaN, cj = NaN; o.ready = false;
     o.follow = (x, z) => {
@@ -507,8 +510,8 @@ function attach(G, api) {
   EV.wbubble = {
     e: '🫧', foot: true, short: 'the bubble wrap', label: ev => '🫧 ' + ev.n + ' / ' + ev.goal + ' popped',
     start(ev) {
-      const p = P(); ev.x0 = p.x; ev.z0 = p.z; ev.R = LOW ? 18 : 30; ev.sheet = sheet('film', ev.R, 1.6, 0.17); W.scene.add(ev.sheet); ev.max = LOW ? 900 : 2100; ev.list = []; ev.map = new Map(); ev.row = -Math.ceil(ev.R / 0.8227); ev.cells = new Map(); ev.spare = []; ev.anim = []; ev.combo = 0; ev.quiet = 0; ev.vy = 0; ev.top = 0;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xc4e4f6, transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0, emissive: 0x2f86c8, emissiveIntensity: 0.2, envMapIntensity: 1.3, depthWrite: false });
+      const p = P(), film = pick([[0.52, 0xc4e4f6, 0x2f86c8], [0.88, 0xf9cfe4, 0xc83f86], [0.36, 0xcdf3d6, 0x2fa85a], [0.72, 0xdccff8, 0x6a48c8]]); ev.hue = film[0]; ev.gold = Math.random() < 0.3 ? 0.03 : 0.006; ev.x0 = p.x; ev.z0 = p.z; ev.R = LOW ? 18 : 30; ev.sheet = sheet('film', ev.R, 1.6, 0.17); W.scene.add(ev.sheet); ev.max = LOW ? 900 : 2100; ev.list = []; ev.map = new Map(); ev.row = -Math.ceil(ev.R / 0.8227); ev.cells = new Map(); ev.spare = []; ev.anim = []; ev.combo = 0; ev.quiet = 0; ev.vy = 0; ev.top = 0;
+      const mat = new THREE.MeshStandardMaterial({ color: film[1], transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0, emissive: film[2], emissiveIntensity: 0.2, envMapIntensity: 1.3, depthWrite: false });
       ev.dots = new THREE.InstancedMesh(DOME, mat, ev.max); ev.dots.count = 0; ev.dots.frustumCulled = false; ev.dots.renderOrder = 3; ev.dots.setColorAt(0, new THREE.Color(1, 1, 1)); W.scene.add(ev.dots); ev.x = p.x; ev.z = p.z; return true;
     },
     set(ev, b, k, h) { _m.makeScale(k, h, k); _m.setPosition(b.x, b.y, b.z); ev.dots.setMatrixAt(b.i, _m); ev.dirty = true; },
@@ -516,8 +519,8 @@ function attach(G, api) {
       const C = new THREE.Color(), rows = Math.ceil(ev.R / 0.8227), j0 = Math.round(ev.z0 / 0.8227), i0 = Math.round(ev.x0 / 0.95);
       for (let r = 0; r < (LOW ? 2 : 3) && ev.row <= rows; r++, ev.row++) for (let i = -Math.ceil(ev.R / 0.95); i <= ev.R / 0.95; i++) {
         const j = j0 + ev.row, x = (i0 + i + (((j % 2) + 2) % 2) * 0.5) * 0.95, z = j * 0.8227, cell = j * 65536 + i0 + i; if (ev.cells.has(cell) || (ev.list.length >= ev.max && !ev.spare.length) || Math.hypot(x - ev.x0, z - ev.z0) > ev.R - 0.6 || W.heightAt(x, z) || W.carAt(x, z, 0.1)) continue;
-        const gold = Math.random() < 0.006 && Math.hypot(x - ev.x0, z - ev.z0) > 4, b = { i: ev.spare.length ? ev.spare.pop() : ev.top++, cell, x, z, y: gy(x, z) + 0.17, gold, born: ev.t + Math.hypot(x - ev.x0, z - ev.z0) * 0.03 };
-        ev.list.push(b); ev.cells.set(cell, b); const key = Math.floor(x) * 8192 + Math.floor(z); if (!ev.map.has(key)) ev.map.set(key, []); ev.map.get(key).push(b); ev.dots.setColorAt(b.i, gold ? C.setHex(0xffb400) : C.setHSL(0.52 + Math.random() * 0.1, 0.55, 0.86)); EV.wbubble.set(ev, b, 0.01, 0.01); ev.anim.push(b);
+        const gold = Math.random() < ev.gold && Math.hypot(x - ev.x0, z - ev.z0) > 4, b = { i: ev.spare.length ? ev.spare.pop() : ev.top++, cell, x, z, y: gy(x, z) + 0.17, gold, born: ev.t + Math.hypot(x - ev.x0, z - ev.z0) * 0.03 };
+        ev.list.push(b); ev.cells.set(cell, b); const key = Math.floor(x) * 8192 + Math.floor(z); if (!ev.map.has(key)) ev.map.set(key, []); ev.map.get(key).push(b); ev.dots.setColorAt(b.i, gold ? C.setHex(0xffb400) : C.setHSL((ev.hue + Math.random() * 0.1) % 1, 0.55, 0.86)); EV.wbubble.set(ev, b, 0.01, 0.01); ev.anim.push(b);
       }
       if (ev.row > rows && !ev.laid) { ev.laid = true; ev.goal = clamp(Math.round(ev.list.length * 0.028) * 10, 50, ev.goal); }   // what this street has room for
       ev.dots.count = ev.top; if (ev.dots.instanceColor) ev.dots.instanceColor.needsUpdate = true;
@@ -554,8 +557,8 @@ function attach(G, api) {
   EV.whand = {
     e: '🧤', foot: true, short: 'the giant hand', label: ev => '🖐️ ' + ev.n + ' / ' + ev.goal + ' high fives',
     start(ev) {
-      const p = P(), f = W.player.face; ev.h = put(ev, hand()); ev.arm = put(ev, sleeve()); ev.arm.ax = p.x - Math.sin(f) * 40; ev.arm.az = p.z - Math.cos(f) * 40; ev.h.position.set(p.x - Math.sin(f) * 14, p.y + 70, p.z - Math.cos(f) * 14); ev.h.quaternion.setFromEuler(_e.set(0, f + Math.PI, Math.PI, 'YXZ'));
-      ev.sh = flat(DISC, 0x120a24, 0); ev.rim = flat(RING, 0xff3b4e, 0); W.scene.add(ev.sh, ev.rim); ev.acts = ['hello', 'car', 'five', 'poke', 'five', 'poke', 'five', 'poke', 'five']; ev.go = new THREE.Vector3().copy(ev.h.position); ev.gq = new THREE.Quaternion().copy(ev.h.quaternion); ev.curl = [0.2, 0.15, 0.2]; ev.th = 0.2; ev.spd = 3; if (carsNear(40, p.x, p.z).length < 2) addCar(14, 30); G.sfx.slide(); return true;
+      const p = P(), f = W.player.face; const skin = Math.floor(rnd(0, GLOVES.length)); ev.h = put(ev, hand(skin)); ev.arm = put(ev, sleeve(skin)); ev.arm.ax = p.x - Math.sin(f) * 40; ev.arm.az = p.z - Math.cos(f) * 40; ev.h.position.set(p.x - Math.sin(f) * 14, p.y + 70, p.z - Math.cos(f) * 14); ev.h.quaternion.setFromEuler(_e.set(0, f + Math.PI, Math.PI, 'YXZ'));
+      ev.sh = flat(DISC, 0x120a24, 0); ev.rim = flat(RING, 0xff3b4e, 0); W.scene.add(ev.sh, ev.rim); ev.acts = pick([['hello', 'car', 'five', 'poke', 'five', 'poke', 'five', 'poke', 'five'], ['hello', 'poke', 'poke', 'five', 'car', 'five', 'poke', 'five', 'poke', 'five'], ['poke', 'poke', 'poke', 'five', 'poke', 'five', 'poke', 'poke', 'five']]); ev.go = new THREE.Vector3().copy(ev.h.position); ev.gq = new THREE.Quaternion().copy(ev.h.quaternion); ev.curl = [0.2, 0.15, 0.2]; ev.th = 0.2; ev.spd = 3; if (carsNear(40, p.x, p.z).length < 2) addCar(14, 30); G.sfx.slide(); return true;
     },
     aimAt(ev, x, y, z, rx, yaw, rz) { ev.go.set(x, y, z); ev.gq.setFromEuler(_e.set(rx, yaw, rz, 'YXZ')); },
     next(ev) { ev.act = ev.acts.shift() || 'bye'; ev.a = 0; ev.st = 0; },
@@ -573,7 +576,7 @@ function attach(G, api) {
       } else if (ev.act === 'poke') {   // its shadow follows you, stops, and down comes the finger
         const y = gy(ev.px || p.x, ev.pz || p.z); ev.curl = [0.05, 1.5, 1.5]; ev.th = 1.1; if (a < dt * 1.5) { ev.px = p.x; ev.pz = p.z; ev.hitd = false; } if (a < 1.5) ev.from = F.here();
         if (a < 1.5) { ev.px = near(ev.px, p.x, 5, dt); ev.pz = near(ev.pz, p.z, 5, dt); } sh = smooth(0, 0.8, a) * 0.5; rim = a < 2.05 ? 0.9 : 0; ev.lock = a > 1.5;
-        const dn = a < 2.0 ? 9 : a < 2.12 ? 9 * (1 - (a - 2.0) / 0.12) : a < 2.5 ? 0 : (a - 2.5) * 9; EV.whand.aimAt(ev, ev.px + 1.05, y + 4.35 + dn, ev.pz, 0, 0, Math.PI); ev.spd = a > 1.95 ? 40 : 7; ev.snap = a > 1.9;
+        const dn = a < 2.0 ? 9 : a < 2.12 ? 9 * (1 - (a - 2.0) / 0.12) : a < 2.5 ? 0 : (a - 2.5) * 9; EV.whand.aimAt(ev, ev.px - 1.45, y + 4.1 + dn, ev.pz, 0, 0, Math.PI); ev.spd = a > 1.95 ? 40 : 7; ev.snap = a > 1.9;
         if (a > 2.12 && !ev.hitd) { ev.hitd = true; const d = Math.hypot(p.x - ev.px, p.z - ev.pz); shake(0.5); csfx('thump'); ringFx(ev.px, ev.pz, 6, 0xffffff); W.burst(ev.px, y + 0.4, ev.pz, '💨', 6, { spread: 5, up: 2, size: 1.2 }); const e = W.propNear(ev.px, ev.pz, 2); if (e) F.smashProp(e, 99, { x: 1, z: 0 }, false); for (const q of folkNear(5, ev.px, ev.pz)) tossPed(q, rnd(-3, 3), 8, rnd(-3, 3), pick(L.kicked));
           if (d < 2.2 && p.y < y + 2) { launch(17); pl.vel.x += rnd(-5, 5); pl.vel.z += rnd(-5, 5); W.pop(p.x, p.y + 2.6, p.z, 'BOOP!', '#ff7ab8', 1.6); G.sfx.boing(); mayhem('launch'); } else if (F.moved(ev.from)) { tip(ev, 4, pick(['TOO SLOW!', 'MISSED ME!', 'DODGED!'])); G.sfx.swing(); mayhem('dodge'); } }
         if (a > 3.3) { ev.snap = false; EV.whand.next(ev); }
@@ -725,12 +728,18 @@ function attach(G, api) {
     end(ev) { for (const m of ev.line) { W.say(m.q.obj, pick(['Same time tomorrow?', 'My feet!', 'ENCORE!', 'I missed my bus. Worth it.']), 2); letGo(m.q); } if (ev.line.length) U.feed('💃', ev.line.length + (ev.line.length === 1 ? ' person' : ' people') + ' danced behind you'); ev.line.length = 0; },
   };
 
+  // ------------------------------------------------------------------ fourteen more: cft-weird.js
+  const PLUG = window.CFTWeird ? { G, api, W, F, THREE, L, LOW, pick, rnd, clamp, smooth, near, P, gy, csfx, synth, blip, word, mayhem, shake, face, shape, put, take, limb, torus, S, CYL, CONE, RING, DISC, flat, unflat, ringFx, note, sheet, FRAG, VERT, VS, FS,
+    keep, cars, tossPed, folkNear, carsNear, hop, chatter, launch, tip, score, hand, sleeve, on: ev => alive && M.ev === ev } : null;
+  if (PLUG) Object.assign(EV, window.CFTWeird(PLUG));
+
   // ------------------------------------------------------------------ what cft-fun.js and cft-game.js call
+  const clear = ev => { for (const f of ev.bin) f(); ev.bin.length = 0; for (const o of ev.mine) W.removeObj(o); ev.mine.length = 0; };
   M.fits = id => { const E = EV[id]; return !!E && !(G.build && (G.build.on() || G.build.raiding())) && (!E.foot || onFoot()) && !W.player.climb && (!E.can || E.can()); };
   M.startEvent = function (id, ev) {
     const E = EV[id]; if (!E || M.ev || !M.fits(id)) return false;
-    Object.assign(ev, { secs: T.secs[id], goal: T.goal[id], e: E.e, short: E.short, n: 0, tips: 0, mine: [], won: false }); if (shrink) { shrink = 0; size(1); }
-    if (!E.start(ev)) { for (const o of ev.mine) W.removeObj(o); return false; }
+    Object.assign(ev, { secs: T.secs[id], goal: T.goal[id], e: E.e, short: E.short, n: 0, tips: 0, mine: [], bin: [], won: false }); if (shrink) { shrink = 0; size(1); }
+    let ok = false; try { ok = E.start(ev); } finally { if (!ok) { clear(ev); W.standOn = null; } } if (!ok) return false;
     M.ev = ev; ev.px0 = P().x; ev.pz0 = P().z; ev.hudT = 0; sayT = 1.5; api.bump('wacky'); return true;
   };
   M.updateEvent = function (ev, dt) {   // true = over
@@ -742,7 +751,7 @@ function attach(G, api) {
     return false;
   };
   M.endEvent = function (ev) {
-    if (M.ev !== ev) return; M.ev = null; EV[ev.id].end(ev); for (const o of ev.mine) W.removeObj(o); ev.mine.length = 0; ev.x = null;
+    if (M.ev !== ev) return; M.ev = null; EV[ev.id].end(ev); clear(ev); ev.x = null;
     if (ev.hud && !G.rt.race && !G.rt.chase && !F.chasers.length) U.timer(null);
     const cash = Math.round(Math.min(T.cap, ev.tips) * lvl()); if (cash > 0) G.addMoney(cash, 'from ' + ev.short); G.addXp(T.xp); if (cash > 0) G.sfx.coin(); G.dirty();
   };
@@ -775,10 +784,10 @@ function attach(G, api) {
   // one of everything see-through or odd, for the shader warm-up behind the loading screen (the solid things use the city's material)
   M.sample = function () {
     const g = new THREE.Group(), p = P(); for (const k of Object.keys(FRAG)) { const s = sheet(k, 4, 2, 0.2); s.follow(p.x, p.z); s.material.uniforms.k.value = 1; g.add(s); }
-    const im = new THREE.InstancedMesh(DOME, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.6, roughness: 0.08, emissive: 0x4f9fd8, depthWrite: false }), 1); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.setMatrixAt(0, _m.makeTranslation(p.x, p.y + 0.5, p.z)); im.frustumCulled = false; const r = flat(RING, 0xffffff, 0.5); r.position.set(p.x, p.y + 0.3, p.z); g.add(im, r); return g;
+    const im = new THREE.InstancedMesh(DOME, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.6, roughness: 0.08, emissive: 0x4f9fd8, depthWrite: false }), 1); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.setMatrixAt(0, _m.makeTranslation(p.x, p.y + 0.5, p.z)); im.frustumCulled = false; const r = flat(RING, 0xffffff, 0.5); r.position.set(p.x, p.y + 0.3, p.z); g.add(im, r); if (PLUG) PLUG.sample(g, p.x, p.y, p.z); return g;
   };
-  M.test = { EV, cars, folk, homing, hops, busy: () => cars.size + folk.size + homing.length + hops.size + M.fx.length + (shrink ? 1 : 0), models: { hand, kitten, pigeon, meatball, carLeg, donut, yarn, loaf } };
-  M.destroy = function () { if (M.ev) { const ev = M.ev; EV[ev.id].end(ev); for (const o of ev.mine) W.removeObj(o); M.ev = null; } alive = false; W.afterLife = W.standOn = null; W.bigK = 0; F.attack = attack0; for (const f of M.fx) f.o.material.dispose(); for (const k in GEOS) GEOS[k].dispose(); for (const g of [DOME, RING, DISC]) g.dispose(); };
+  M.test = { EV, cars, folk, homing, hops, busy: () => cars.size + folk.size + homing.length + hops.size + M.fx.length + (shrink ? 1 : 0), models: { ...(PLUG ? PLUG.models : {}), hand, sleeve, kitten, pigeon, meatball, carLeg, donut, yarn, loaf } };
+  M.destroy = function () { if (M.ev) { const ev = M.ev; EV[ev.id].end(ev); clear(ev); M.ev = null; } alive = false; W.afterLife = W.standOn = null; W.bigK = 0; F.attack = attack0; for (const f of M.fx) f.o.material.dispose(); for (const k in GEOS) GEOS[k].dispose(); for (const g of [DOME, RING, DISC]) g.dispose(); };
   return M;
 }
 

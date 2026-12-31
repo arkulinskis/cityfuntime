@@ -1768,12 +1768,13 @@ function attach(G, api) {
   function startEvent(id) {
     const def = D.EVENTS.find(e => e.id === id), p = P(), home = G.homeSpot();
     if (!def || F.event) return false;
-    const spot = (a, b) => { for (let i = 0; i < 4; i++) { const q = streetSpot(p.x, p.z, a, b); if (q && Math.hypot(q.x - home.x, q.z - home.z) > 15) return q; } return null; };
+    const inView = q => { const c = W.camera.position, dx = q.x - c.x, dz = q.z - c.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(W.cam.yaw) * dx - Math.cos(W.cam.yaw) * dz) / d > 0.72 && ![0.35, 0.6, 0.85].some(k => W.heightAt(c.x + dx * k, c.z + dz * k) > 6); };
+    const spot = (a, b) => { let any = null; for (let i = 0; i < 14; i++) { const q = streetSpot(p.x, p.z, a, b); if (!q || Math.hypot(q.x - home.x, q.z - home.z) <= 15) continue; if (inView(q)) return q; any = any || q; } return any; };   // where you are looking, if there is room
     const ev = { id, def, t: 0, secs: 30, objs: [] };
     if (def.chaos) { if (!G.chaos || !G.chaos.startEvent(id, ev)) return false; ev.chaos = true; }   // the chaos update's events (cft-chaos.js)
     else if (def.wacky) { if (!G.wacky || !G.wacky.startEvent(id, ev)) return false; ev.wacky = true; }   // cft-wacky.js
     else if (id === 'moneyrain') {
-      const c = spot(25, 60); if (!c) return false;
+      const c = spot(12, 30); if (!c) return false;
       ev.x = c.x; ev.z = c.z; ev.e = '💸'; ev.secs = 40;
       for (let i = 0; i < 16; i++) { const s = W.randomWalkSpot(c.x, c.z, 0, 20) || c; api.spawnPickup(i % 6 === 5 ? 'cash' : 'coin', s.x + rnd(-1, 1), s.z + rnd(-1, 1)); }
       W.burst(c.x, W.groundAt(c.x, c.z) + 3, c.z, '💵', 12, { spread: 6, up: 7, grav: 5, life: 1.6 });
@@ -1783,7 +1784,7 @@ function attach(G, api) {
       ev.x = c.x; ev.z = c.z; ev.e = '🕺'; ev.secs = 32; ev.peds = peds;
       peds.forEach((q, i) => { q.ctl = true; q.keep = true; const a = i / peds.length * 6.283; q.mx = c.x + Math.cos(a) * 3.2; q.mz = c.z + Math.sin(a) * 3.2; q.e = { x: q.obj.position.x, z: q.obj.position.z, obj: q.obj }; });
     } else if (id === 'ufo') {
-      const c = spot(45, 85); if (!c) return false;
+      const c = spot(20, 45); if (!c) return false;
       ev.x = c.x; ev.z = c.z; ev.e = '🛸'; ev.secs = 55; ev.under = 0;
       const g = new THREE.Group(), saucer = W.propMesh('ufo'); saucer.castShadow = false;
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 4.2, 15, 20, 1, true).translate(0, -7.5, 0), new THREE.MeshBasicMaterial({ color: 0x9fffe0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
@@ -1800,7 +1801,7 @@ function attach(G, api) {
       const c = spot(35, 60); if (!c) return false;
       ev.m = spawnMonster('pigeon', c.x, c.z, { event: 90, aggro: 45 }); ev.secs = 90; ev.e = '🐦';
     } else if (id === 'crate') {
-      const c = spot(30, 65); if (!c) return false;
+      const c = spot(16, 38); if (!c) return false;
       ev.x = c.x; ev.z = c.z; ev.e = '🪂'; ev.secs = 60; ev.fall = 14;
       const g = new THREE.Group(), crate = W.propMesh('crate'), chute = W.propMesh('chute');
       g.add(crate, chute); ev.chute = chute;
@@ -1818,12 +1819,59 @@ function attach(G, api) {
     return true;
   }
   F.startEvent = startEvent;
-  // One clock for everything silly that starts by itself: street events here, the small surprises (cft-surprise.js) and the sky whale
-  // (cft-chaos.js). They had a clock each and came back to back (giant, giant kitten, whale). It counts play time and waits for a
-  // quiet moment. Whatever starts, also from a mission or a fight, sets it back.
-  const WH = D.TUNE.whimsy, span = a => a[0] + Math.random() * (a[1] - a[0]);
-  let whim = span(WH.first);
-  F.whim = { left: () => whim, set: s => { whim = s; eventT = 0; }, done: () => { whim = span(WH.every); } };
+  // ---- WHEN SOMETHING WEIRD HAPPENS (2026-12-31, the user: "playing this version for hours, and have only seen one or two things that I
+  // would call weird"). One clock for all of it: the hands-on ones (cft-wacky.js, cft-weird.js), glitches and showers (cft-chaos.js), the small
+  // surprises (cft-surprise.js) and the sky whale. It counts play time only. When it is time and nothing is in the way (inTheWay), there is a
+  // little sign in front of you (omen) and then it starts, in view. What fails to start is replaced by the next one at once.
+  // Ordinary trouble (goose, slimes, Pigeonzilla, the crate) has a slower clock of its own: it used to use up the weird turns.
+  const WH = D.TUNE.whimsy, span = a => a[0] + Math.random() * (a[1] - a[0]), PLAIN = ['goose', 'slimes', 'pigeonzilla', 'crate'];
+  let whim = span(WH.first), plainT = span(WH.plain), clearT = 0, fightT = 0, omen = null, seen = [];
+  const weird = def => !PLAIN.includes(def.id);
+  F.whim = { left: () => whim, set: s => { whim = s; eventT = 0; omen = null; plainT = Math.max(plainT, s + 60); }, done: k => { whim = span(WH.every) * (k || 1); omen = null; } };
+  // a talk, a scene, a chase, a boss, a mini game, the quiet last missions, a menu: nothing weird starts now. The word says which (tests)
+  // a boss fight is a boss close by AND blows (yours or his) in the last WH.boss seconds, or he has only just turned up. One you ignore, or that only
+  // stands somewhere in the next street, stops nothing: that alone used to keep the city normal for 45 minutes of an hour
+  let bossT = -1;
+  const bossFight = () => {
+    const p = P(), t = G.rt.t, near = !!(G.camp && G.camp.megaNear(70)) || !!(G.payback && G.payback.fighting && G.payback.fighting()) || F.monsters.some(m => !m.dead && m.def.boss && Math.hypot(m.x - p.x, m.z - p.z) < 40);
+    if (!near) { bossT = -1; return false; } if (bossT < 0 || bossT > t) bossT = t; return t - Math.max(bossT, lastHitT, lastHurt) < WH.boss;
+  };
+  const inTheWay = F.whimBlock = () => {
+    if (quiet()) return 'busy'; if (calm() || (window.CFT_TEST && window.CFT_TEST.noWhimsy)) return 'test'; if (!onStory()) return 'first mission';
+    if (F.dying || W.cine || (G.dreaming && G.dreaming()) || (U.talking && U.talking())) return 'scene'; if (G.rt.race || G.rt.chase || F.chasers.length) return 'chase';
+    if (G.camp && G.camp.inIntro && G.camp.inIntro()) return 'boss'; if (bossFight()) return 'boss';
+    if (G.life && G.life.hush()) return 'quiet mission'; if ((G.snag && G.snag.g) || (G.build && G.build.on && (G.build.on() || G.build.raiding()))) return 'mini game'; if (G.super && G.super.on) return 'power'; return '';
+  };
+  // the next one: mostly something to play with, the favourites most often, nothing you had just now
+  function nextWeird() {
+    const night = isNight(), lv = G.level(), foot = onFoot() && W.ride().mode !== 'drive', luck = Math.random(), l = [], ok = e => (!e.day || !night) && (!e.lvl || lv >= e.lvl) && !seen.slice(e.wacky ? -WH.apart : -3).includes(e.id);
+    const draw = q => { let tot = 0; for (const e of q) tot += e.w; let r = Math.random() * tot; for (const e of q) { if (r < e.w) return e; r -= e.w; } return null; };
+    const hands = G.wacky && foot ? D.EVENTS.filter(e => e.wacky && ok(e) && G.wacky.fits(e.id)) : [], other = D.EVENTS.filter(e => !e.wacky && weird(e) && ok(e) && G.allow(e.chaos ? 'chaosEvents' : 'events'));
+    const fav = D.EVENTS.filter(e => D.WACKY.favs.includes(e.id) && foot && G.wacky && G.wacky.fits(e.id) && !seen.slice(-WH.favApart).includes(e.id));
+    if (luck < WH.small && foot) l.push('small'); else if (luck < WH.small + WH.whale) l.push('whale'); else if (luck < WH.small + WH.whale + WH.hands || !other.length) { if (fav.length && Math.random() < WH.fav) l.push(pick(fav)); } else l.push(draw(other));
+    for (let i = 0; i < 5; i++) { const e = draw(hands.filter(q => !l.includes(q))); if (e) l.push(e); }
+    const e = draw(other.filter(q => !l.includes(q))); if (e) l.push(e); l.push('small', 'whale'); return l.filter(Boolean);
+  }
+  function startWeird(l) {
+    for (const e of l) {
+      if (e === 'small') { if (G.surprise && G.surprise.any()) return true; continue; }
+      if (e === 'whale') { if (G.chaos && G.chaos.whale && G.chaos.whale()) { F.whim.done(WH.short); return true; } continue; }
+      if (startEvent(e.id)) { seen.push(e.id); if (seen.length > 24) seen.shift(); return true; }
+    }
+    return false;
+  }
+  function weirdTick(dt) {
+    const p = P(), why = inTheWay(); if (why) { clearT = 0; omen = null; return; }
+    clearT += dt; fightT = F.monsters.some(m => !m.dead && m.mad > G.rt.t && Math.hypot(m.x - p.x, m.z - p.z) < 14) ? fightT + dt : 0;
+    if (whim > 0 || clearT < WH.after || (fightT > 0 && fightT < WH.fight) || (G.surprise && G.surprise.now)) return;   // not on the last word of a talk; a fight gets a while to end
+    if (!omen) {   // the sign: three rising notes and sparkles in the air ahead of you
+      omen = { t: WH.omen, n: 0 }; return;
+    }
+    omen.t -= dt; const k = 1 - omen.t / WH.omen;
+    if (k > omen.n / 3 && omen.n < 3) { omen.n++; const f = W.cam.yaw, d = 6, x = p.x - Math.sin(f) * d, z = p.z - Math.cos(f) * d, y = p.y + 1.2 + omen.n * 0.8, s = G.chaos && G.chaos.synth; if (s) { const h = [523, 659, 988][omen.n - 1]; s.chirp(h, h * 1.02, 0.35, 'triangle', 0.09); } W.burst(x, y, z, pick(['✨', '🌀', '⭐']), 4, { spread: 1.6, up: 2.4, grav: 1.5, size: 0.55, life: 1.1 }); if (omen.n === 3) W.pop(x, y + 0.8, z, pick(D.WACKY.omen), '#ffd54a', 1.3); }
+    if (omen.t > 0) return;
+    omen = null; if (!startWeird(nextWeird())) whim = 4;
+  }
   F.endEvent = () => endEvent();
   function endEvent() {
     const ev = F.event; if (!ev) return;
@@ -1831,30 +1879,22 @@ function attach(G, api) {
     if (ev.wacky && G.wacky) G.wacky.endEvent(ev);
     for (const o of ev.objs) if (o.parent) W.removeObj(o);
     if (ev.peds && !ev.chaos) for (const q of ev.peds) { q.ctl = false; q.keep = false; const a = W.agentOn(q.obj.position.x, q.obj.position.z, false); if (a) { a.off = q.a.off; q.a = a; } }
-    F.event = null; F.whim.done();
+    F.event = null; if (weird(ev.def)) F.whim.done(); else { whim = Math.max(whim, 14); plainT = span(WH.plain); }
     eventT = 40 + Math.random() * 35;
   }
-  let eventBag = [];   // no event twice in a row, and the ones you have not seen for longest first
   function updateEvent(dt) {
     const s = save(), p = P();
+    if (!F.event || !weird(F.event.def)) whim -= dt;
     if (!F.event) {
-      whim -= dt;
-      if (quiet() || calm() || !onStory() || !G.allow('events') || G.rt.race || G.rt.chase || F.chasers.length) return;
+      weirdTick(dt); plainT -= dt; if (F.event) return;
       eventT -= dt;
-      if (eventT > 0) return;
+      if (eventT > 0 || inTheWay() || !G.allow('events')) return;
       eventT = 12; // try again soon if nothing could start here
       const night = isNight(), lv = G.level();
       const wantUfo = s.m['s-ufo'] && s.m['s-ufo'].s === 'active' && !(s.counters.ufos > (s.m['s-ufo'].b || 0));
       if (wantUfo && startEvent('ufo')) return;   // a mission waits for it
-      if (whim > 0 || (G.surprise && G.surprise.now)) return;
-      const luck = Math.random();
-      if (luck < WH.whale && G.chaos && G.chaos.whale && G.allow('sky') && G.chaos.whale()) { F.whim.done(); return; }
-      if (luck < WH.whale + WH.small && G.surprise && G.surprise.any()) return;
-      const pool = D.EVENTS.filter(e => (!e.day || !night) && (!e.lvl || lv >= e.lvl) && (!e.chaos || (G.chaos && G.allow('chaosEvents'))) && (!e.wacky || (G.wacky && G.allow('chaosEvents') && G.wacky.fits(e.id))));
-      const fresh = pool.filter(e => !eventBag.includes(e.id)), from = fresh.length ? fresh : pool;
-      let tot = 0; for (const e of from) tot += e.w;
-      let r = Math.random() * tot;
-      for (const e of from) { if (r < e.w) { if (startEvent(e.id)) { eventBag.push(e.id); if (eventBag.length > 14) eventBag.shift(); } return; } r -= e.w; }
+      if (plainT > 0 || whim < 40 || (G.surprise && G.surprise.now)) return;
+      const pool = D.EVENTS.filter(e => PLAIN.includes(e.id) && (!e.day || !night) && (!e.lvl || lv >= e.lvl)); if (pool.length) startEvent(pick(pool).id);
       return;
     }
     const ev = F.event;
@@ -1958,7 +1998,8 @@ function attach(G, api) {
     for (const c of F.chasers) out.push({ x: c.x, z: c.z, color: '#ff3b30', r: 6, emoji: '💢', ring: '#fff', edge: true });
     for (const q of F.pads) out.push({ x: q.x, z: q.z, color: '#ff5c8a', r: 3.5, ring: '#1f1a3d', kind: 'secret' });
     for (const id of Object.keys(f.grudges)) { const pl = gplace[id] || (gplace[id] = W.places.find(x => x.id === id)); if (pl && f.grudges[id] > save().day && Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) < 500) out.push({ x: pl.pin.x, z: pl.pin.z, color: '#ffffff', r: 5.5, emoji: '💢', ring: '#ff3b30', kind: 'shop' }); }
-    const ev = F.event;
+    const ev = F.event, sm = G.surprise && G.surprise.at && G.surprise.at();
+    if (sm) out.push({ x: sm.x, z: sm.z, color: '#ffc21f', r: 6, emoji: '✨', ring: '#1f1a3d', edge: true });
     if (ev && ev.x != null) out.push({ x: ev.x, z: ev.z, color: '#ffc21f', r: 8, emoji: ev.e, ring: '#1f1a3d', edge: true });
     if (f.king) for (const k of G.rt.pickups) if (!k.dead && k.type === 'gem') out.push({ x: k.x, z: k.z, color: '#c9f1ff', r: 6, emoji: '💎', ring: '#1f1a3d', edge: true });
   };
