@@ -14,3 +14,4 @@ The user's wishes after hours of play, split into work packages. Each one is bui
 | weird | Weird things much more often, repeats allowed, and more to play with (like the bubble wrap and the giant finger) | cft-wacky.js, cft-surprise.js, cft-street-moments.js, `D.TUNE.whimsy` |
 | club | Dance clubs around the city: walk in, dance with falling arrows; a voiced mission shows the player they exist | cft-club.js, cft-club-data.js |
 | base | A shopkeeper's bonk costs 30% of your health; notifications on the left, as wide as the ticket; more people on the street; merging | cft-fun.js `updateChasers`, app.css, `D.TUNE.world` |
+| taxman | The Tax Man: a boss fight for every million earned; ridiculously strong, cool attacks, deranged sentences; losing costs half your money and you are really shown it | cft-taxman.js, cft-taxman-data.js |

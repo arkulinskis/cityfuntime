@@ -1054,6 +1054,13 @@ function attach(G, api) {
     if (U.hurt) U.hurt(); G.sfx.fail(); if (W.flinch) W.flinch();
     return Math.max(0.5, dmg);
   };
+  // a share of your whole health, armour or not (a shopkeeper's rolling pin): true = it was more than you had left
+  F.bonkShare = function (k, src) {
+    if (!(k > 0) || F.dying || !alive || G.debugGod || (G.camp && G.camp.immortal())) return false;
+    const f = fun(), dmg = Math.round(F.maxHp() * k), p = P(); f.hp = Math.max(0, hp() - dmg); lastHurt = G.rt.t;
+    W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + dmg, '#ff3b30', 1); if (U.hurt) U.hurt(); if (W.mood) W.mood(null, 'ouch', 0.9); if (W.flinch) W.flinch(); api.bump('hurt', dmg);
+    if (f.hp > 0) return false; die(src); return true;
+  };
   F.heal = function (n) { if (!(n > 0)) return; const f = fun(); f.hp = Math.min(F.maxHp(), hp() + n); };
   // Q / the 🍵 button: the best healing thing in your bag
   F.quaff = function () {
@@ -1607,11 +1614,12 @@ function attach(G, api) {
       if (c.shout <= 0) { c.shout = 2.6 + Math.random() * 1.6; sayAt(c.obj, G.text(pick(c.lines)), 2); }
       // the royal guard: street folk trip up anyone chasing their monarch
       if (fun().king && c.kind !== 'sweet') { const g = F.folk.find(a => Math.hypot(a.x - c.x, a.z - c.z) < 7); if (g) { sayAt(g.obj, 'Not on my corner, pal!', 2.4); W.pop(c.x, c.obj.position.y + 2.6, c.z, 'TRIP!', '#ffc21f'); c.won = true; endChase(c, true); continue; } }
-      if (d < 1.25 && Math.abs(p.y - c.obj.position.y) < 2) { // caught (you were standing still, weren't you)
+      if (d < 1.25 && Math.abs(p.y - c.obj.position.y) < 2 && !(W.iframe && W.iframe())) { // caught (you were standing still, weren't you; a dodge slips past)
+        if (c.kind !== 'sweet' && F.bonkShare(K.bonk, c.name)) { endChase(c, false); api.bump('caught'); continue; }   // that was the last of your health
         const cost = c.catchCost ? Math.min(Math.floor(s.money), c.catchCost) : 0;
         if (cost) { s.money -= cost; U.hud.bump('money'); }
         W.pop(p.x, p.y + 2.5, p.z, 'BONK!', '#ff5c8a'); W.shake(0.5); G.sfx.fail();
-        if (c.kind !== 'sweet') { U.banner('💢 Caught by ' + c.name + '!', c.rival ? 'A long speech about loyalty cards. That was the whole punishment.' : cost ? 'You paid ' + fmt$(cost) + ' for the damages. You\'re even.' : 'A firm bonk on the head. You\'re even.', 'fail'); api.bump('caught'); }
+        if (c.kind !== 'sweet') { U.banner('💢 Caught by ' + c.name + '!', c.rival ? 'A long speech about loyalty cards, and a rolling pin: -' + Math.round(K.bonk * 100) + '% health.' : cost ? 'You paid ' + fmt$(cost) + ' for the damages, and it hurt: -' + Math.round(K.bonk * 100) + '% health.' : 'A firm bonk on the head: -' + Math.round(K.bonk * 100) + '% health. You\'re even.', 'fail'); api.bump('caught'); }
         endChase(c, false); continue;
       }
       if (left <= 0 || d > 60) { endChase(c, true); continue; }

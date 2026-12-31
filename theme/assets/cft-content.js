@@ -2402,7 +2402,7 @@ D.TUNE = {
     hitstop: { kill: 0.05, big: 0.12, parry: 0.1 },             // seconds the action freezes on a hit (juice)
     enemyShots: 1,                // enemy projectile damage multiplier
   },
-  world: { peds: 54, pedsLow: 26, pedsNear: 13, loved: 1.7, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
+  world: { peds: 110, pedsLow: 38, pedsNear: 36, loved: 1.4, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
   // what passers-by do (cft-crowd.js): errand = chance a second to stop for something (bench, shop window, selfie...), meet = chance that
   // two who pass each other stop to talk, friends = share of walkers with company, scenes = street scenes around you, sceneEvery = seconds between tries
   whimsy: { first: [300, 420], every: [780, 1020], small: 0.4, whale: 0.1 },   // seconds of play between two big silly things, of ANY kind (street event, small surprise, whale): 2026-12-29, the user: "every 15 minutes or so, otherwise it is too much". small / whale = their share
@@ -2541,7 +2541,7 @@ D.TUNE.pay = { job: 0.6, typCash: 20, typXp: 100, cash: 80, cashUp: 0.15, xp: 17
 // energy / stat: the most you can ever buy of max energy and of each stat. Food, drinks and bandages have no limit.
 D.TUNE.shop = { perStore: 1, lessons: 3, energy: 100, stat: 20 };
 D.TUNE.near = { talk: 5, home: 3, shop: 3, face: 2, stays: 35, also: 1.6 };   // also: a second shop this many metres further is still the same spot (E asks which one)   // stays: somebody you are done with stays until you are this far away;   // a person with something to say, your front door, a shop's front, a stranger you look at (wins over the shop)
-D.TUNE.keeper = { warn: 4.5, pace: 0.68, max: 7 };   // seconds in the doorway; speed next to your walk (it was 0.86), and at most (m/s)
+D.TUNE.keeper = { warn: 4.5, pace: 0.68, max: 7, bonk: 0.3 };   // seconds in the doorway; speed next to your walk (it was 0.86), and at most (m/s); the share of your health a bonk takes
 // climbing (cft-world.js updatePlayer, toxic round 2): seconds pushing at the wall before you grab it (a jump into it grabs at once), how
 // straight (1 = right at it, 0.8 = within 37 degrees), no grabbing this long after a hit / after an attack, block, dodge or aiming;
 // every key up this long = let go: under dropH metres you step off, higher you slide down at slide m/s (webHold: extra time after the web)

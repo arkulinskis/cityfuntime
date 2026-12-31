@@ -227,6 +227,7 @@ window.__funOut = []; window.__funDone = false;
       ok(top > 1 && top < walkSp * 0.75, 'the owner runs at ' + top.toFixed(1) + ' m/s at most; you walk at ' + walkSp.toFixed(1) + ' m/s: always faster');
       for (let i = 0; i < 80 && F.chasers.length; i++) { W.teleport(ch.x + 70, ch.z); sim(10); }
       ok(!F.chasers.length && c('escapes') === 1 && c('caught') === 0, 'you got away (they are slower than your walk)');
+      { const h0 = s.fun.hp = F.maxHp(); F.bonkShare(D.TUNE.keeper.bonk, 'test'); ok(Math.abs(h0 - s.fun.hp - h0 * 0.3) <= 1, 'a bonk from a shopkeeper takes 30% of your health: ' + (h0 - s.fun.hp) + ' of ' + h0); s.fun.hp = F.maxHp(); }
       ok(s.fun.grudges[shop.id] > s.day, 'the shop has banned you for two days');
       go(G.frontOf(shop).x, G.frontOf(shop).z); sim(2);
       const g1 = G.peek();

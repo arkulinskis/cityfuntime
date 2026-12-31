@@ -338,7 +338,7 @@ function director(G, U, shell) {
     tipT = t; setNote(tips.shift());
   }
 
-  // ---- the feed (top right): the same line twice counts up
+  // ---- the feed (under the ticket, top left): the same line twice counts up
   S.feed = function (e, text) {
     const box = $('[data-feed]'); if (!box) return;
     U.log.add({ kind: 'street', e, text });
@@ -483,6 +483,10 @@ function create(G, root) {
             </button>
           </div>
         </div>
+        <!-- what is happening, under the ticket and as wide (2026-12-31, the user: "put the happenings and notifications on the left, not the right under the map") -->
+        <div class="cft-tc"></div>
+        <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
+        <div class="cft-feed" data-feed></div>
         <!-- not on the screen any more, still kept up to date: the phone has them -->
         <div class="cft-offhud" hidden>
           <b data-name></b><div class="cft-mlist" data-mlist></div><button type="button" class="cft-mcount" data-mcount></button>
@@ -514,9 +518,6 @@ function create(G, root) {
           <button type="button" class="cft-mmb cft-gfxb" data-gfx title="Graphics: prettier or faster (O)" aria-label="Graphics settings">✨</button>
           <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
         </div>
-        <div class="cft-tc"></div>
-        <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
-        <div class="cft-feed" data-feed></div>
       </div>
       <div class="cft-bl">
         <div class="cft-timer" data-timer hidden></div>

@@ -2296,3 +2296,16 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
   .cft-tr { width: calc(var(--mm) * 1.5 + 40px); } .cft-ticker, .cft-boss, .cft-raceclock { left: 284px; right: calc(var(--mmr) * 1.5 + 56px); }
   .cft-tl { width: 256px; } .cft-tl > .cft-hcard { width: 100%; } .cft-hb { width: 40px; height: 40px; } .cft-hb.main { width: 46px; height: 46px; } .cft-btns button { width: 40px; height: 40px; } .cft-hotbar { flex-wrap: nowrap; }
 }
+
+/* ---------- what is happening, under the ticket and as wide as it (2026-12-31) ---------- */
+.cft-tl { max-height: calc(62 * var(--vh)); } .cft-tl > * { flex: none; }
+.cft-tl > .cft-tc, .cft-tl > .cft-feed { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; }
+.cft-tl > .cft-tc:not(:has(> :not([hidden]))), .cft-tl > .cft-feed:empty { display: none; }
+.cft-tl > .cft-tc > *, .cft-tl > .cft-foe { width: 100%; max-width: 100%; box-sizing: border-box; order: 0; }
+.cft-hud .cft-tl > .cft-feed.cft-feed:not(:empty) { display: flex; pointer-events: none; } .cft-tl > .cft-feed.cft-feed > :nth-child(-n+3) { display: flex; } .eh760 .cft-tl > .cft-feed.cft-feed > :nth-child(n+3) { display: none; }
+.cft-tl .cft-fi { order: 0; box-sizing: border-box; width: 100%; border-radius: 14px; padding: 7px 12px 7px 9px; border-width: 2.5px; box-shadow: 3px 3px 0 #1f1a3d; line-height: 1.25; }
+.cft-tl .cft-fi.out { transform: translateX(-20px); }
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
+  .cft-tl > .cft-feed { display: flex; } .cft-tl .cft-fi { font-size: .78rem; padding: 4px 8px 4px 6px; border-width: 2px; box-shadow: 2px 2px 0 #1f1a3d; } .cft-tl > .cft-feed.cft-feed > :nth-child(n+2) { display: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) { .cft:has(> .cft-banners > .cft-banner) .cft-tl > :is(.cft-tc, .cft-foe, .cft-feed.cft-feed) { visibility: hidden; } }   /* no room for both */

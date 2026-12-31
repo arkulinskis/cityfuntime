@@ -415,7 +415,7 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=b0af636b56">
+    <link rel="stylesheet" href="_/theme/app.css?v=526efa8fdd">
     <script>
     /* The page needs a moment before Anvil can draw it: say so from the first picture on (2026-12-30). Gone as soon as a page is there. */
     (function () {
@@ -449,7 +449,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=7b6ca21a91">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
     <meta name="cft-asset" content="_/theme/cft-honk.js?v=b4753a9838">
-    <meta name="cft-asset" content="_/theme/cft-content.js?v=22fbb6065c">
+    <meta name="cft-asset" content="_/theme/cft-content.js?v=c09a3f356a">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=ecc1918e52">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
     <meta name="cft-asset" content="_/theme/cft-levels.js?v=ce17a5089a">
@@ -462,7 +462,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=c9b5871999">
     <meta name="cft-asset" content="_/theme/cft-figures.js?v=4879c23604">
     <meta name="cft-asset" content="_/theme/cft-world.js?v=41f16ea1e3">
-    <meta name="cft-asset" content="_/theme/cft-fun.js?v=085eef1159">
+    <meta name="cft-asset" content="_/theme/cft-fun.js?v=8f7884ae9b">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=8257d86bbf">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=02e79eea9d">
     <meta name="cft-asset" content="_/theme/cft-chaos.js?v=9e7fc46b53">
@@ -518,7 +518,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-learn.js?v=d40d867cc6">
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=173560e53e">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=13a9915cd4">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=2b6a8e4721">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=d65c894dbe">
     <meta name="cft-asset" content="_/theme/cft-parts.js?v=36da1f66e0">
     <meta name="cft-asset" content="_/theme/cft-quiz-data.js?v=fd13c7bf1a">
     <meta name="cft-asset" content="_/theme/cft-doing-data.js?v=9d2282e0d0">
