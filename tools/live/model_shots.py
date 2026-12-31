@@ -74,5 +74,5 @@ def main():
 
 
 if __name__ == "__main__":
-    with slots.take("browser", 2):   # several of us may be at it
+    with slots.take("browser", 3):   # several of us may be at it (3 windows on this PC, like game_test.py)
         main()

@@ -412,7 +412,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     playground: [0xc4a679, 0.036, '#e5d4b3', TL.sand], sand: [0xd8c9a0, 0.036, '#efe4c4', TL.sand], water: [0x4f8fbf, 0.045, '#9fcff0', TL.none],
   };
 
-  return { TEX, TL, TERRAIN_COL, GU, PRIO, biasMat, WATER, loadGround, CAR, MAJOR, ROAD_STYLE, roadStyle, AREA };
+  return { TEX, TL, TERRAIN_COL, GU, PRIO, biasMat, DEPTH_STEP, WATER, loadGround, CAR, MAJOR, ROAD_STYLE, roadStyle, AREA };
 }
 
 window.CFTGround = { create };

@@ -1714,7 +1714,7 @@ function create(X) {
     cone: 1.3, bin: 1.4, cart: 1.65, tomato: 1.35, wifi: 1.8, rat: 1.0, spider: 1.15, goose: 1.75, pothole: 1.35, jelly: 1.9, meter: 2.1, hermit: 2.1, squeeze: 1.7, stairs: 1.65, stoplight: 2.5, plow: 2.3 };
   const monSrc = {};
   W.monModels = monSrc;
-  // Street furniture from Blender (tools/prop_models.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
+  // Street furniture from Blender (tools/models_pave.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
   // baked occlusion. The shapes are swapped inside the shared geometries, so everything already standing changes with them.
 
   return { shade, hipsAt, skateLegs, RIDE_FIT, plantFeet, castSrc, modelPeople, modelEntry, hairBend, FACES, syncModels,

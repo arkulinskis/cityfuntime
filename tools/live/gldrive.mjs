@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
 
 const [url, stepsFile, outDir] = process.argv.slice(2);
 // "$TEST_PASSWORD" in a steps file is replaced by the test account's password (tools/live/.test-account-password.txt).
@@ -15,7 +16,9 @@ const testPw = fs.existsSync(pwFile) ? fs.readFileSync(pwFile, 'utf8').trim() : 
 // (the generated password only uses letters, digits, "-" and "_", so it is safe inside a JSON string)
 const steps = JSON.parse(fs.readFileSync(stepsFile, 'utf8').split('$TEST_PASSWORD').join(testPw));
 fs.mkdirSync(outDir, { recursive: true });
-const port = process.env.CDP_PORT ? +process.env.CDP_PORT : 9300 + Math.floor(Math.random() * 500);
+// a port nobody listens on: two test runs that drew the same number drove each other's browser (2026-12-31)
+const freePort = async () => { for (;;) { const p = 9300 + Math.floor(Math.random() * 500); if (await new Promise(r => { const s = net.createServer(); s.once('error', () => r(false)); s.listen(p, '127.0.0.1', () => s.close(() => r(true))); })) return p; } };
+const port = process.env.CDP_PORT ? +process.env.CDP_PORT : await freePort();
 const chrome = process.env.CDP_PORT ? { kill() {} } : spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', ...(process.env.CFT_GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--enable-webgl-draft-extensions', '--disable-features=UseEcoQoSForBackgroundProcess,CalculateNativeWinOcclusion'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), `--remote-debugging-port=${port}`, `--user-data-dir=${path.resolve(outDir, 'profile')}`,
   `--window-size=${process.env.WINDOW || '1280,1000'}`, '--no-first-run', '--disable-extensions', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });

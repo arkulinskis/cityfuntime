@@ -385,7 +385,7 @@ function create(opts) {
   };
 
   // ---------------------------------------------------------------- the surface of the ground: photos, wetness, layers, road and area styles (cft-ground.js)
-  const { TEX, TL, TERRAIN_COL, GU, PRIO, biasMat, WATER, loadGround, CAR, MAJOR, ROAD_STYLE, roadStyle, AREA } = window.CFTGround.create({
+  const { TEX, TL, TERRAIN_COL, GU, PRIO, biasMat, DEPTH_STEP, WATER, loadGround, CAR, MAJOR, ROAD_STYLE, roadStyle, AREA } = window.CFTGround.create({
     THREE, LOW, renderer, GFX, MAT, destroyed: () => destroyed, W: () => W });
 
   // Merges coloured primitives into one vertex-coloured geometry (people, cars, props).
@@ -696,7 +696,7 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
     def('flag', m => { m.as(6); m.add(TRI, W1, 0, -0.2, 0, Math.PI / 2, 0, 0, 0.5, 0.03, 0.62); }, m => { m.box(0.62, 0.025, 0.025, 0xf4f1ea, 0, 0, 0); });   // a pennant hanging point-down, and its bit of string
     return out;
   })();
-  // the everyday street (2026-12-15, the user: "richer and denser"): modelled in Blender (tools/prop_models.py, d_* in
+  // the everyday street (2026-12-15, the user: "richer and denser"): modelled in Blender (tools/models_pave.py, d_* in
   // props.glb, put in by loadProps); these boxes only stand in until the file is there, and where it can't load
   if (GFX) {
     const part = (k, a, b) => { const m = f => { if (!f) return null; const g = new Merge(); f(g); return shared(g.build()); }; DECOR[k] = { a: m(a), b: m(b), glow: null }; };
@@ -722,6 +722,7 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
   // The bed a tree on the pavement stands in (2026-12-28, the user: "a little square or round bed of grass under them ... stones
   // around it"): [square, round] = {a: the stones, tinted per bed, b: earth, grass, a few daisies}. About 1.5 m across; stands on the pavement.
   const PITS = LOW ? null : [0, 1].map(round => {
+    BEVEL = !!GFX;
     const a = new Merge(), b = new Merge(), h = i => hash(5200 + round * 900 + i), R0 = 0.72;
     const at = t => { if (round) return [Math.cos(t * 6.2832) * R0, Math.sin(t * 6.2832) * R0, -t * 6.2832 + Math.PI / 2]; const q = Math.floor(t * 4) % 4, f = (t * 4 % 1) * 2 - 1, c = [[f, -1], [1, f], [-f, 1], [-1, -f]][q]; return [c[0] * R0, c[1] * R0, q % 2 ? Math.PI / 2 : 0]; };
     const n = round ? 15 : 16;
@@ -741,9 +742,21 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
       const x = (h(i * 3 + 300) - 0.5) * 1.28, z = (h(i * 3 + 301) - 0.5) * 1.28, d = Math.hypot(x, z); if (d < 0.17 || (round && d > 0.63) || Math.sin(x * 7 + round) * Math.cos(z * 6) > 0.8) continue;
       k++; const q = h(i * 3 + 302); blade(x, z, 0.05, 0.07 + q * 0.12, 0.018 + h(i + 77) * 0.016, h(i + 55) * 6.28, (h(i + 33) - 0.5) * 0.14, GREEN[Math.floor(q * 97) % 5]);
     }
+    // flowers (2026-12-31): daisies, violets, poppies and buttercups with real petals on leafy stems, taller towards the trunk; clover between
+    const petal = (x, y, z, r, n, hex, eye, cup, tx, tz) => {
+      const put = (q, s, c) => { P.push(x + q[0], y + q[1] + q[0] * tx + q[2] * tz, z + q[2]); N.push(q[0] * 2, 1, q[2] * 2); col.setHex(c); C.push(Math.min(1, col.r * s), Math.min(1, col.g * s), Math.min(1, col.b * s)); };
+      for (let k = 0; k < n; k++) { const a0 = k / n * 6.2832, w = 3.0 / n, at = (a, d, up) => [Math.cos(a) * d, up, Math.sin(a) * d], o = [0, 0, 0], l = at(a0 - w, r * 0.68, r * cup * 0.5), t = at(a0, r, r * cup), m = at(a0 + w, r * 0.68, r * cup * 0.5); for (const f of [[o, m, t], [o, t, l], [o, t, m], [o, l, t]]) for (const q of f) put(q, q === o ? 0.6 : q === t ? 1.1 : 0.95, hex); }
+      for (let k = 0; k < 5; k++) { const e = r * 0.3, A = k * 1.2566, B = A + 1.2566; put([Math.cos(B) * e, r * 0.12, Math.sin(B) * e], 0.8, eye); put([Math.cos(A) * e, r * 0.12, Math.sin(A) * e], 0.8, eye); put([0, r * 0.32, 0], 1.1, eye); }
+    };
+    const KINDS = [[9, 0.046, 0xfbf7ec, 0xf2b134, 0.1], [5, 0.04, 0x8a68dc, 0xffd84a, 0.12], [5, 0.05, 0xe8402e, 0x2a2024, 0.55], [6, 0.034, 0xffcf2e, 0xe09a1a, 0.5], [9, 0.044, 0xf4a8c8, 0xf2b134, 0.12]];
+    for (let i = 0; i < 17; i++) {
+      const k = KINDS[(i * 2 + round) % 5], t = i * 2.4 + h(i + 600) * 0.9, r = 0.27 + 0.3 * h(i + 610), x = Math.cos(t) * r, z = Math.sin(t) * r, y = 0.17 + 0.12 * h(i + 620) * (1.2 - r);
+      blade(x, z, 0.04, y - 0.045, 0.0045, t, 0, 0x5f9c3c); blade(x, z, 0.04, y - 0.045, 0.0045, t + 1.57, 0, 0x5f9c3c); blade(x, z, 0.05, y * 0.6, 0.017, t + 2, 0.07, 0x6fae42);
+      petal(x, y, z, k[1], k[0], k[2], k[3], k[4], (h(i + 640) - 0.5) * 0.7, (h(i + 650) - 0.5) * 0.7);
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); b.addRaw(g);
-    for (let i = 0; i < 7; i++) { const t = h(i + 600) * 6.28, r = 0.3 + 0.26 * h(i + 610), x = Math.cos(t) * r, z = Math.sin(t) * r, y = 0.17 + 0.05 * h(i + 620); b.add(CYL6, 0x5f9c3c, x, y / 2 + 0.03, z, 0, 0, 0, 0.01, y, 0.01); b.add(CYL8, i % 3 ? 0xf7f4ea : 0xf2b8d0, x, y + 0.03, z, 0.2, 0, 0.1, 0.07, 0.012, 0.07); b.add(CYL6, 0xf2b134, x, y + 0.038, z, 0.2, 0, 0.1, 0.026, 0.014, 0.026); }
     for (let i = 0; i < 6; i++) { const t = h(i + 700) * 6.28, r = 0.25 + 0.3 * h(i + 710), s = 0.05 + 0.05 * h(i + 720); b.add(SPHERE, 0x8f8b84, Math.cos(t) * r, 0.075, Math.sin(t) * r, 0, t, 0, s * 1.4, s * 0.7, s); }
+    BEVEL = false;
     return { a: shared(a.build()), b: shared(b.build()) };
   });
   const PIT_STONE = [0xb9b2a6, 0x9a958d, 0xc9b79c, 0xa9785f, 0x87898c];
@@ -767,7 +780,32 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
     vend: [0xe8453c, 0x2b6cb0, 0x35a05a, 0x9b5cf6, 0xff8a3d], couch: [0xc9a227, 0x6b8e23, 0xd98fb0, 0x8b4513, 0x5f9ea0], potty: [0x2b6cb0, 0x35a05a, 0xff8a3d, 0x9b5cf6],
     mushroom: [0xe8453c, 0x9b5cf6, 0x38bdf8, 0xff5c8a, 0xff8a3d], donut: [0xff8fb8, 0x7a4a2a, 0xb48cff, 0x9effa8], floatring: [0xff5c8a, 0x38bdf8, 0xffc21f, 0x35e06a],
     flag: [0xff5c8a, 0xffc21f, 0x35e06a, 0x38bdf8, 0x9b5cf6, 0xff8a3d, 0xffffff] };
-  MAT.hole = GFX ? biasMat(GFX.pbr(), PRIO.name, 'h') : null;   // manhole covers: in the road, over its markings
+  // Storm drains (2026-12-31, the user: "great idea to have them on the side of the road, but they need to look better"): a real shaft
+  // under a real iron grate, seen through a road that has no hole in it. Every point below the road is moved along the line of sight to
+  // where that line meets the road (same place on the picture, but in front of the asphalt); of two points the higher one is the nearer
+  // one, so it gets the bigger bias; and what is seen past the opening's edge is thrown away. op = the opening: centre x, z, half
+  // width, half depth (negative: round). Models: tools/models_pave.py drain0..2, laid by layPavements (s.drains).
+  MAT.drain = GFX ? drainMat(GFX.pbr()) : null;
+  MAT.hole = GFX ? drainMat(GFX.pbr()) : null;   // manhole covers lie in the road the same way (no shaft)
+  function drainMat(mat) {
+    const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey();
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      sh.vertexShader = 'attribute vec4 op; varying vec4 vOp; varying vec3 vOq;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+	#ifdef USE_INSTANCING
+	{ mat4 dw = modelMatrix * instanceMatrix; vec3 dq = transformed, dc = transpose(mat3(dw)) * (cameraPosition - dw[3].xyz);
+	  float dh = (dq.y < -0.01 ? 0.0 : dq.y) + 0.022;   // and everything counts as 2 cm higher, still along the line of sight: long pieces of road lie a little over the slope
+	  if (dc.y > dh + 0.03) dq = dc + (dq - dc) * ((dc.y - dh) / (dc.y - dq.y));
+	  vOp = op; vOq = vec3(dq.x, transformed.y, dq.z);
+	  gl_Position = projectionMatrix * (viewMatrix * (dw * vec4(dq, 1.0)));
+	  gl_Position.z -= (23.0 + 20.0 * clamp(transformed.y, -0.42, 0.1)) * ${DEPTH_STEP.toExponential(3)} * gl_Position.w; }
+	#endif`);
+      sh.fragmentShader = 'varying vec4 vOp; varying vec3 vOq;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+	if (vOq.y < -0.004) { vec2 od = vOq.xz - vOp.xy; if (vOp.w < 0.0 ? length(od) > vOp.z + 0.002 : max(abs(od.x) - vOp.z, abs(od.y) - vOp.w) > 0.002) discard; }`);
+    };
+    mat.customProgramCacheKey = () => key0 + '|drain';
+    return mat;
+  }
   MAT.decor = GFX ? GFX.pbr() : new THREE.MeshLambertMaterial({ vertexColors: true });   // decor's own colours, instanced, never tinted
   MAT.dglow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const KITON = !!(GFX && THREE.GLTFLoader && !opts.nomodels && !/[?&]nomodels=1/.test(location.search));
@@ -866,7 +904,7 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
   CGW.greyify = greyify;
   if (GFX) GFX.rim(MAT.held);
   if (GFX) GFX.rim(MAT.vc);   // built figures, hair, figments made of shapes, driven cars: the sun or moon draws their edge
-  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g']]) greyify(MAT[k], ch);
+  for (const [k, ch] of [['walls', 'r'], ['plain', 'r'], ['terrain', 'ground'], ['drape', 'ground'], ['trunk', 'b'], ['crown', 'b'], ['trunkN', 'b'], ['crownN', 'b'], ['bush', 'b'], ['hedge', 'b'], ['prop', 'g'], ['kit', 'r'], ['tint', 'g'], ['car', 'g'], ['wreck', 'g'], ['decor', 'g'], ['dglow', 'g'], ['hole', 'g'], ['drain', 'g']]) greyify(MAT[k], ch);
   greyify(ground.material, 'b'); greyify(MAT.tunnel, 'r');
   // ---------------------------------------------------------------- see-through (2026-12-25, "a tree covers him"): what stands
   // between the camera and you gets a soft hole of fine dots around your body, and nothing is drawn right in front of the lens.
@@ -1072,6 +1110,7 @@ float cftWhole() {
     lamp: propGeo(m => { m.add(CYL6, 0x3a3f4a, 0, 2.7, 0, 0, 0, 0, 0.15, 5.4, 0.15); m.add(CYL6, 0x2a2e37, 0, 0.18, 0, 0, 0, 0, 0.34, 0.36, 0.34); m.box(0.1, 0.1, 1.5, 0x3a3f4a, 0, 5.36, -0.7); m.box(0.4, 0.14, 0.66, 0x2a2e37, 0, 5.32, -1.35); }),
     bulb: shared(LOW ? new THREE.BoxGeometry(0.3, 0.08, 0.54).translate(0, 5.22, -1.35) : new THREE.SphereGeometry(0.27, 14, 8).scale(1, 0.34, 1).translate(0, 5.15, -1.35)),
     hole: shared(new THREE.CircleGeometry(0.01, 3).rotateX(-Math.PI / 2)),   // nothing until props.glb is in (loadProps)
+    drain: [0, 1, 2].map(() => shared(new THREE.CircleGeometry(0.01, 3).rotateX(-Math.PI / 2))),   // slots, waves, round: the same
     pool: shared(new THREE.CircleGeometry(5.5, 18).rotateX(-Math.PI / 2).translate(0, 0.215, -1.35)),   // just over the 20 cm pavement (KERB_Y)
     halo: shared(new THREE.IcosahedronGeometry(1.5, 3).translate(0, 5.12, -1.35)),
     cone: shared(new THREE.CylinderGeometry(0.28, 2.7, 4.9, 28, 1, true).translate(0, 2.62, -1.35)),   // the light standing in the mist under a lamp
@@ -2601,6 +2640,8 @@ float cftWhole() {
     sand: { rate: 900, mix: [['duckbig', 8], ['crystal', 6], ['balloons', 4]] },
   };
   const PAVE_HEAVY = new Set(['truck', 'stand', 'fountain', 'terrace', 'arcade', 'mural', 'booth', 'piano', 'bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet', 'planter']);
+  // the same bags, beds and bikes seldom stand the same way round twice (from the place, not from rnd: every spot stays what it was)
+  const TURNED = (k, x, z) => { const h = hash(Math.round(x * 13 + z * 7)); return k === 'planter' ? h * 6.283 : k === 'bags' ? (h < 0.5 ? 0 : Math.PI) + (hash(Math.round(x * 5 + z * 11)) - 0.5) * 0.7 : k === 'bikes' || k === 'boxplanter' || k === 'aframe' || k === 'crates' ? (h < 0.5 ? 0 : Math.PI) : 0; };
   const PAVE_AT = { meter: 0.42, bollards: 0.4, bikes: 0.95, news: 0.6, cabinet: 0.75, boxplanter: 1.0 };   // metres behind the kerb for the things that always stand at the kerb
   // Street landmarks (2026-12-24): one kind on the pavements and two on open ground per sub-tile, at most HERO_EACH of each, so
   // they stay a surprise (and a few draw calls). Never in a lane, against a wall, on a shop's doorstep, under a tree or at home.
@@ -2650,6 +2691,7 @@ float cftWhole() {
   }
   // the ones near a point (tests, screenshots)
   W.heroesNear = (x, z, r) => { const out = []; for (const s of allSubs) if (s.decor) for (const k of HERO_PAVE.concat(HERO_OPEN)) { const L = s.decor[k] || []; for (let i = 0; i < L.length; i += 5) { const d = Math.hypot(L[i] - x, L[i + 1] - z); if (d < r) out.push({ k, x: L[i], z: L[i + 1], yaw: L[i + 2], d }); } } return out.sort((a, b) => a.d - b.d); };
+  W.drainsNear = (x, z, r) => { const out = []; for (const s of allSubs) (s.drains || []).forEach((L, k) => { for (const m of L) { const e = m.elements, d = Math.hypot(e[12] - x, e[14] - z); if (d < r) out.push({ k, x: e[12], y: e[13], z: e[14], rx: e[8], rz: e[10], d }); } }); return out.sort((a, b) => a.d - b.d); };   // rx, rz: towards the road
   W.statuesNear = (x, z, r) => { const out = []; for (const s of allSubs) if (s.decor) for (const k of ['statue', 'statue2', 'statue3']) { const L = s.decor[k] || []; for (let i = 0; i < L.length; i += 5) if (Math.hypot(L[i] - x, L[i + 1] - z) < r) out.push({ k, x: L[i], z: L[i + 1] }); } return out; };
   function layDecor(s) {
     const P = {};
@@ -2685,7 +2727,7 @@ float cftWhole() {
           const r0 = chalk ? 1 : k === 'couch' || k === 'potty' || k === 'cafe' || k === 'boxplanter' || k === 'bikes' ? 1.0 : 0.55, stat = k.startsWith('statue');
           if (heightAt(x, z) || heightAt(x + r0, z) || heightAt(x - r0, z) || heightAt(x, z + r0) || heightAt(x, z - r0)) continue;
           if (!chalk && laneNear(x, z, Math.min(r0, Math.max(0.2, off - hw - 0.15)))) continue;   // a crossing street's lanes
-          put(k, x, z, Math.atan2(-uz * sd, ux * sd) + (k === 'gnome' || k === 'flamingo' ? (rnd() - 0.5) * 1.5 : 0), k === 'gnome' ? 0.9 + rnd() * 0.5 : stat ? 0.5 : 1);   // small ones on the pavement, so you can pass
+          put(k, x, z, Math.atan2(-uz * sd, ux * sd) + (k === 'gnome' || k === 'flamingo' ? (rnd() - 0.5) * 1.5 : TURNED(k, x, z)), k === 'gnome' ? 0.9 + rnd() * 0.5 : stat ? 0.5 : 1);   // small ones on the pavement, so you can pass
         }
         if (rd.t === 'residential' && rd.w >= 6 && L > 18 && rnd() < 0.45 * dens) { // bunting: a line of little flags from kerb to kerb, sagging in the middle
           const d = L * (0.3 + rnd() * 0.4), cx = x1 + ux * d, cz = z1 + uz * d, nx = -uz, nz = ux, half = hw + 1.2, n = Math.max(6, Math.round(half * 2 / 0.6));
@@ -3336,7 +3378,9 @@ float cftWhole() {
   const bayY = (base, x, z) => Math.max(base - BAY_DOWN, Math.min(base, curbY(x, z)));
   // Draws a street plan: road joints and rounded corners, the paving, a stone kerb along every edge that meets a road, and
   // the low back wall with its verge where the paving meets the yards.
+  const _gutC = Array.from({ length: 24 }, () => new THREE.Color()), _gutX = new THREE.Vector3(), _gutY = new THREE.Vector3(), _gutZ = new THREE.Vector3();
   function layPavements(flat, s, plan) {
+    s.drains = [[], [], []];
     const fan = (p, hf, lift, col, maxE) => { for (let i = 2; i + 3 < p.length; i += 2) flat.dtri(p[0], p[1], p[i], p[i + 1], p[i + 2], p[i + 3], hf, lift, col, maxE); };
     const roadOf = q => q.road.own ? s.roads[q.road.id] : null;
     flat.fr = null;
@@ -3366,14 +3410,33 @@ float cftWhole() {
       if (k.line && r && k.road.paved) {
         const hw = k.road.w / 2, g = k.s;
         if (MAJOR.has(r.t) || r.t === 'tertiary') if (hw > 3.2) { flat.prio = PRIO.marking; strip(-0.45, -0.6, lift + 0.02, edgeCol); }   // solid white edge lines: they stop where the kerb turns into a side street
-        // a storm-drain grate in the gutter about every 31 m (each side its own rhythm): small street detail
+        // a storm drain in the gutter about every 31 m (each side its own rhythm): near you a model with a real shaft (MAT.drain,
+        // one draw call per kind; one kind per 260 m, so rarely more than one); these bars are what stays far away and on low quality
         const off = g.run + (k.sd > 0 ? 0 : 15.5), n1 = Math.floor((off + k.t1) / 31), t = n1 * 31 - off;
         if (n1 > Math.floor((off + k.t0) / 31) && t > k.t0 + 0.5 && t < k.t1 - 0.5) {
           const cx = ax + g.ux * (t - k.t0), cz = az + g.uz * (t - k.t0);
           const bar = (a, b, o1, o2, up, col) => flat.dquad(cx + g.ux * a - nax * o1, cz + g.uz * a - naz * o1, cx + g.ux * b - nax * o1, cz + g.uz * b - naz * o1, cx + g.ux * b - nax * o2, cz + g.uz * b - naz * o2, cx + g.ux * a - nax * o2, cz + g.uz * a - naz * o2, groundAt, up, col);
+          const kind = LOW ? 0 : Math.floor(hash(Math.round(cx / 260) * 31 + Math.round(cz / 260) * 17 + 5) * 3) % 3;
+          // the gutter runs wet and dark towards the grate, along the kerb (the road's own colours, so it melts into them)
+          flat.layer = st.l; flat.fr = null; flat.prio = PRIO.gutter + rk * 0.5 + 0.2;
+          const X = [-1.5, -0.95, -0.42, 0.42, 0.95, 2.6], Z = [0, 0.26, 0.6, 0.86], wet = (i, j) => { const k = [0, 0.45, 1, 1, 0.45, 0][i] * [1, 0.95, 0.5, 0][j], o = Math.min(1, Z[j] / 0.5); return _gutC[i * 4 + j].copy(gutterCol).lerp(st.col, o).multiplyScalar(1 - 0.5 * k); };
+          for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) wet(i, j);
+          if (t - 1.5 > k.t0 && t + 2.6 < k.t1) for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+            const q = (a, o) => [cx + g.ux * a - nax * o, cz + g.uz * a - naz * o], A = q(X[i], Z[j]), B = q(X[i + 1], Z[j]), C = q(X[i + 1], Z[j + 1]), D = q(X[i], Z[j + 1]), m = i * 4 + j;
+            flat.dtriC(A[0], A[1], _gutC[m], B[0], B[1], _gutC[m + 4], C[0], C[1], _gutC[m + 5], groundAt, lift + 0.01); flat.dtriC(A[0], A[1], _gutC[m], C[0], C[1], _gutC[m + 5], D[0], D[1], _gutC[m + 1], groundAt, lift + 0.01);
+          }
           flat.layer = -1; flat.prio = PRIO.marking;
-          bar(-0.45, 0.45, 0.08, 0.5, lift + 0.02, drainCol);
-          for (let i = -2; i <= 2; i++) bar(i * 0.16 - 0.025, i * 0.16 + 0.025, 0.14, 0.44, lift + 0.022, drainBar);
+          const bw = kind === 2 ? 0.2 : 0.33, bn = kind === 2 ? 1 : 2;   // under the round one it stays inside the ring
+          bar(-bw, bw, 0.12, 0.45, lift + 0.014, drainCol);
+          for (let i = -bn; i <= bn; i++) bar(i * 0.12 - 0.02, i * 0.12 + 0.02, 0.12, 0.45, lift + 0.016, drainBar);
+          if (!LOW) {   // the model lies on the plane of the ground there: y up from the slope, z out to the road, x along the kerb
+            // the gutter is one long straight piece from corner to corner of the kerb: where it lies over the hill, it counts
+            const len = k.t1 - k.t0, f = (t - k.t0) / len, over = o => { const y1 = groundFace(ax - nax * o, az - naz * o), y2 = groundFace(bx - nbx * o, bz - nbz * o), y = y1 + (y2 - y1) * f, q = groundFace(cx - nax * o, cz - naz * o); return [Math.max(y, q), y > q ? (y2 - y1) / len : (groundFace(cx + g.ux * 0.35, cz + g.uz * 0.35) - groundFace(cx - g.ux * 0.35, cz - g.uz * 0.35)) / 0.7]; };
+            const [h0, sl] = over(0), h1 = over(0.5)[0], e = 0.35, kx = sl * 2 * e, kz = (h1 - h0) * 1.2, hy = h0 + kz * 0.5;
+            _gutZ.set(-nax * 0.6, kz, -naz * 0.6).normalize(); _gutX.set(g.ux * e * 2, kx, g.uz * e * 2).normalize(); _gutY.crossVectors(_gutZ, _gutX); if (_gutY.y < 0) { _gutY.negate(); _gutX.negate(); }
+            _gutX.crossVectors(_gutY.normalize(), _gutZ).normalize();
+            const m = new THREE.Matrix4().makeBasis(_gutX, _gutY, _gutZ).setPosition(cx, hy - kz * 0.5 + lift + 0.006, cz); s.drains[kind].push(m);
+          }
         }
       }
       // the kerb: a smooth stone strip (plain concrete texture), plain grey everywhere (2026-12-15); the borough shows in
@@ -3778,7 +3841,16 @@ float cftWhole() {
     };
     // small street furniture only near you (LOD_R; performance pass 2026-11-27): lamps stay, you see them from far at night
     for (const kind of ['lamp', 'bench', 'hydrant', 'bin', 'box']) if (pr[kind]) { const im = inst(kind, PROP[kind], MAT.prop, pr[kind], 3, true); if (im && !LOW) im.userData.lod = kind === 'lamp' ? undefined : 'hi'; }
-    if (pr.hole && !LOW) { const im = inst('hole', PROP.hole, MAT.hole, pr.hole, 3, false); if (im) { im.userData.lod = 'hi'; im.receiveShadow = true; } }
+    if (pr.hole && !LOW) { // manhole covers lie as the road does (a flat one stuck out of a slope)
+      const im = inst('hole', PROP.hole, MAT.hole, pr.hole, 3, false), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), e = 0.4;
+      if (im) { im.userData.lod = 'hi'; im.receiveShadow = true; for (let i = 0, L = pr.hole; i * 3 < L.length; i++) { const x = L[i * 3], z = L[i * 3 + 1]; n.set(groundFace(x - e, z) - groundFace(x + e, z), 2 * e, groundFace(x, z - e) - groundFace(x, z + e)).normalize(); im.getMatrixAt(i, m); v.setFromMatrixPosition(m); q.setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, L[i * 3 + 2])); im.setMatrixAt(i, m.compose(v, q, one)); } }
+    }
+    if (s.drains && !LOW) s.drains.forEach((L, k) => {
+      if (!L.length) return;
+      const im = new THREE.InstancedMesh(cullGeo(PROP.drain[k]), MAT.drain, L.length), m = new THREE.Matrix4();
+      L.forEach((q, i) => { m.copy(q); m.elements[12] -= ccx; m.elements[13] -= ccy; m.elements[14] -= ccz; im.setMatrixAt(i, m); });
+      im.receiveShadow = true; im.castShadow = false; im.userData.lod = 'hi'; culled(im);
+    });
     if (pr.lamp) {
       inst('lamp', PROP.bulb, MAT.bulb, pr.lamp, 3, false);
       const pool = inst('lamp', PROP.pool, MAT.pool, pr.lamp, 3, false); if (pool) pool.renderOrder = 2;
@@ -4026,6 +4098,7 @@ float cftWhole() {
     if (m === MAT.blob || m === MAT.blobRect) return [[g, 0, m === MAT.blob ? 75 : 110, false]];
     if (m === MAT.pool || m === MAT.bulb || m === MAT.halo) return [[g, 0, 420, false]];
     if (m === MAT.hole) return [[g, 0, 60, false]];
+    if (m === MAT.drain) return [[g, 0, 50, false]];
     if (m.transparent) return [[g, 0, 130, false]];
     const lamp = b > 1.8 && m === MAT.prop, full = clampR(b * 20, 13, 45), cast = clampR(b * 34, 26, 70), far = lamp ? 420 : u.lod ? clampR(b * 75, 45, 140) : 260, lo = LOW ? g : loGeo(g);
     return [[g, 0, full, sh], [lo, full, Math.max(full, cast), sh], [lo, Math.max(full, cast), far, false]];
@@ -5375,13 +5448,20 @@ float cftWhole() {
   };
   function loadProps() {
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
-    new THREE.GLTFLoader().load('_/theme/props.glb?v=4', gl => {
+    new THREE.GLTFLoader().load('_/theme/props.glb?v=5', gl => {
       if (destroyed) return;
-      const to = { lamp: PROP.lamp, bench: PROP.bench, hydrant: PROP.hydrant, bin: PROP.bin, box: PROP.box, manhole: PROP.hole, planter_a: DECOR.planter.a, planter_b: DECOR.planter.b, da_boxplanter: DECOR.boxplanter.a };
+      const to = { lamp: PROP.lamp, bench: PROP.bench, hydrant: PROP.hydrant, bin: PROP.bin, box: PROP.box, manhole: PROP.hole, drain0: PROP.drain[0], drain1: PROP.drain[1], drain2: PROP.drain[2], planter_a: DECOR.planter.a, planter_b: DECOR.planter.b, da_boxplanter: DECOR.boxplanter.a };
       for (const k of ['bags', 'bikes', 'news', 'aframe', 'meter', 'bollards', 'barrier', 'boxplanter', 'crates', 'cabinet']) to['d_' + k] = DECOR[k].b;
-      gl.scene.traverse(o => { if (o.isMesh && to[o.name]) swapGeo(to[o.name], unpackGeo(o)); });   // packed since 2026-12-24 (glb_pack.py)
+      gl.scene.traverse(o => { if (o.isMesh && to[o.name]) { swapGeo(to[o.name], unpackGeo(o)); if (/^drain/.test(o.name)) drainOpening(to[o.name], o.name === 'drain2'); } });   // packed since 2026-12-24 (glb_pack.py)
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     }, undefined, e => console.warn('Street furniture models did not load; the simple shapes stay.', e && e.message));
+  }
+  // the opening of a drain (op, see MAT.drain) = the box round its floor, 42 cm down
+  function drainOpening(t, round) {
+    const P = t.attributes.position, b = [1e9, -1e9, 1e9, -1e9], n = P.count, a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) if (P.getY(i) < -0.419) { b[0] = Math.min(b[0], P.getX(i)); b[1] = Math.max(b[1], P.getX(i)); b[2] = Math.min(b[2], P.getZ(i)); b[3] = Math.max(b[3], P.getZ(i)); }
+    for (let i = 0; i < n; i++) a.set([(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2 * (round ? -1 : 1)], i * 4);
+    for (const x of [t, cullGeos.get(t)]) if (x) x.setAttribute('op', new THREE.BufferAttribute(a, 4));
   }
   // Shapes packed by tools/glb_pack.py: int16 positions in steps of the node's extras.q metres
   function unpackGeo(o) {
