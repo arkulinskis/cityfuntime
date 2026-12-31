@@ -40,7 +40,7 @@ const LIST = [
   { name: 'roofs', is: 'CFTRoofs', needs: 'fun', tick: 'play', pins: 'secret' },              // weird rooftops
   { name: 'moves', is: 'CFTMoves', needs: 'fun', tick: 'zero' },                              // attack patterns + what they draw on the ground
   { name: 'foes', is: 'CFTFoes', needs: 'fun', data: 'FOES', tick: 'always' },                // which figments you meet, sizes, colours
-  { name: 'wacky', is: 'CFTWacky', needs: 'chaos', tick: 'play', pins: 'keep' },              // ten wacky street events
+  { name: 'wacky', is: 'CFTWacky', needs: 'chaos', tick: 'play', pins: 'keep' },              // wacky street events (24: cft-wacky.js + cft-weird.js)
   { name: 'aim', is: 'CFTAim', needs: 'fun', tick: 'play', pins: 'secret' },                  // aiming, weapon choice, web
   { name: 'blocks', is: 'CFTBlocks', needs: 'fun', data: 'BLOCKS', tick: 'play', pins: 'keep' },   // which story lives in which 2 km block
   { name: 'color', is: 'CFTColor', needs: 'fun', tick: 'play' },                              // squares that start grey

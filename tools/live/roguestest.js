@@ -49,17 +49,30 @@ window.__roguesOut = []; window.__roguesDone = false;
       U.phone('hero'); await sleep(60); const pg = document.querySelector('.cft-phone-body'); ok(pg && /Super powers/.test(pg.textContent) && !/undefined|NaN/.test(pg.textContent), 'the Character page shows the cans'); U.closeAll(); await ready();
     }
 
-    // ---------- one clock for everything silly (2026-12-29: "every 15 minutes or so, otherwise it is too much")
+    // ---------- one clock for everything weird (2026-12-31: "increase frequency of weird stuff happening")
     if (part('surprises')) {
       const CT = window.CFT_TEST, calm0 = CT.calm, names = [], T0w = D.TUNE.whimsy, whales = () => G.chaos.sky.filter(q => q.kind === 'whale').length;
       const now = () => (F.event ? F.event.id : Q.now ? Q.now.id : null), stop = () => { if (F.event) F.endEvent(); if (Q.now) Q.stop(); };
-      stop(); let early = 0, late = 0, short = 0;
+      stop(); let early = 0, late = 0, short = 0; const why = {};
       for (let round = 0; round < 3; round++) {
         go(sp); clear(); await ready(); CT.calm = false; F.whim.set(600); const w0 = whales(); for (let i = 0; i < 60 && !now(); i++) sim(30); if (now() || whales() > w0) early++;   // a minute of play before it is time: nothing
-        clear(); F.whim.set(0); let got = null; for (let i = 0; i < 90 && !got; i++) { sim(30); clear(); got = now() || (whales() > w0 ? 'whale' : null); } CT.calm = calm0; if (got) names.push(got); else late++;
-        stop(); if (F.whim.left() < T0w.every[0] - 100) short++; await ready();
+        clear(); F.whim.set(0); let got = null; for (let i = 0; i < 90 && !got; i++) { sim(30); clear(); got = now() || (whales() > w0 ? 'whale' : null); const b = F.whimBlock() || 'free'; why[b] = (why[b] || 0) + 1; } CT.calm = calm0; if (got) names.push(got); else late++;
+        stop(); if (F.whim.left() < T0w.every[0] * T0w.short - 1) short++; await ready();
       }
-      ok(!early && !late && !short, 'silly things share one clock: nothing early (' + early + '), each came when due (' + names.join(', ') + '), then ' + Math.round(F.whim.left() / 60) + ' minutes of peace' + (late || short ? ' LATE ' + late + ' SHORT ' + short : ''));
+      ok(!early && !late && !short, 'silly things share one clock: nothing early (' + early + '), each came when due (' + names.join(', ') + '), then ' + Math.round(F.whim.left()) + ' s of peace' + (late || short ? ' LATE ' + late + ' SHORT ' + short + ' ' + JSON.stringify(why) : ''));
+    }
+    // twelve minutes of ordinary walking: something weird at least every four minutes, the first within 100 s, most of it to play with, all of it in view, never two at once
+    if (part('surprises')) {
+      const CT = window.CFT_TEST, calm0 = CT.calm, at = [], ids = []; let was = null, two = 0, seen = 0, vis = false; go(sp); clear(); await ready(); CT.calm = false; F.whim.set(60); let goal = null, gt = 0; const pp = W.player.pos;
+      const plain = ['goose', 'slimes', 'pigeonzilla', 'crate'];
+      for (let i = 0; i < 12 * 60 * 30; i++) {
+        if (!goal || i > gt || Math.hypot(goal.x - pp.x, goal.z - pp.z) < 3) { goal = F.streetSpot(pp.x, pp.z, 30, 70); gt = i + 420; } if (goal) W.cam.yaw = Math.atan2(-(goal.x - pp.x), -(goal.z - pp.z)); Object.assign(W.input, { f: goal ? 1 : 0, jump: W.player.speed < 1 && i % 40 === 0 }); sim(1); if (i % 30 === 0) clear();
+        const e = F.event && !plain.includes(F.event.id) ? F.event : null, q = Q.now, id = e ? e.id : q ? q.id : null; if (F.event && q) two++; if (id !== was) { was = id; vis = false; if (id) { at.push(i / 30); ids.push(id); } }
+        if (id && !vis) { const o = e ? (e.x != null && !e.wacky ? e : null) : Q.at(), c = W.camera.position; if (e && !o || o && Math.hypot(o.x - c.x, o.z - c.z) < 60 && (-Math.sin(W.cam.yaw) * (o.x - c.x) - Math.cos(W.cam.yaw) * (o.z - c.z)) / (Math.hypot(o.x - c.x, o.z - c.z) || 1) > 0.6) { vis = true; seen++; } } if (i % 1500 === 0) await new Promise(r => setTimeout(r, 0));
+      }
+      Object.assign(W.input, { f: 0, jump: false }); CT.calm = calm0; if (F.event) F.endEvent(); if (Q.now) Q.stop(); await ready(); const gaps = at.slice(1).map((t, i) => t - at[i]);
+      ok(at.length >= 4 && at[0] < 100 && Math.max(...gaps) < 260 && !two, 'twelve minutes of walking: ' + at.length + ' weird things (' + ids.join(', ') + '), first after ' + Math.round(at[0]) + ' s, longest wait ' + Math.round(Math.max(...gaps)) + ' s' + (two ? ', TWO AT ONCE' : ''));
+      ok(seen >= at.length - 1, 'and you see them: ' + seen + ' of ' + at.length + ' in front of you');
     }
     // ---------- the surprises
     if (part('surprises')) for (const id of Q.ids) {

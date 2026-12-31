@@ -1,4 +1,4 @@
-/* City Fun Time: WHIMSICAL MOMENTS, a plug-in file (2026-12-29). Small things that just happen near you, about every 15 minutes
+/* City Fun Time: WHIMSICAL MOMENTS, a plug-in file (2026-12-29). Small things that just happen near you, on one clock
    together with the big street events (one clock: cft-fun F.whim, D.TUNE.whimsy). No banner, no goal: watch it or play with it.
    cft-surprise.js (the engine) picks one, runs it and clears it up, so a new moment = one new entry here, nothing else to touch.
    How to add one, with examples: docs/dev/street-life.md. See one now: ?debug=1 -> Surprises. Test: game_test.py --rogues plays them all.

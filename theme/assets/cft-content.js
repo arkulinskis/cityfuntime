@@ -1862,14 +1862,33 @@ D.EVENTS.push(
   { id: 'wkitten', n: '🐈 A house-sized kitten!', sub: 'You hold the laser pointer. Look where it should pounce: get the yarn!', w: 3, wacky: true },
   { id: 'wball', n: '🧆 Runaway meatball!', sub: 'Jump on top and steer it. It picks up everything it rolls over.', w: 3, wacky: true },
   { id: 'wconga', n: '💃 Conga line!', sub: 'Touch people to add them. Don\'t run into your own line!', w: 3, wacky: true, day: true },
+  // fourteen more to play with (cft-weird.js, 2026-12-31: "bubble wrap popping is so fun, avoiding a finger from god is fun too. more of that please")
+  { id: 'wroll', n: '🫧 A carpet of GIANT bubble wrap!', sub: 'Run along it and pop the bright ones. They play a tune.', w: 4, wacky: true },
+  { id: 'wpiano', n: '🎹 The street is a piano!', sub: 'Step on the golden keys. The finger shows you the next one.', w: 3, wacky: true },
+  { id: 'wmarble', n: '🔮 Somebody up there plays marbles', sub: 'Step aside or jump over them. Hit one to send it back!', w: 4, wacky: true },
+  { id: 'wcrayon', n: '🖍️ The hand found a crayon', sub: 'Run along the line it draws and turn it to gold.', w: 3, wacky: true },
+  { id: 'wwalk', n: '✌️ Two fingers are out for a walk', sub: 'They want to catch you! Jump away when they crouch, tickle them when they land.', w: 4, wacky: true },
+  { id: 'wjelly', n: '🍮 The street is jelly!', sub: 'Keep bouncing, higher and higher. Catch the fruit in the air.', w: 3, wacky: true },
+  { id: 'wclouds', n: '☁️ Cloud stairs!', sub: 'Bounce up from cloud to cloud and touch the star.', w: 3, wacky: true },
+  { id: 'wzip', n: '🤐 The street has a zipper', sub: 'Grab the golden tab and run!', w: 3, wacky: true },
+  { id: 'wducks', n: '🦆 It\'s raining rubber ducks!', sub: 'Bounce from duck to duck. Don\'t touch the ground!', w: 3, wacky: true },
+  { id: 'wpaws', n: '🐾 Cats in boxes!', sub: 'Boop every paw before it is gone. Hit it or jump on it.', w: 3, wacky: true },
+  { id: 'wsneeze', n: '🤧 Something huge is about to sneeze', sub: 'Be in the air when it does, and fly!', w: 3, wacky: true },
+  { id: 'weraser', n: '✏️ Somebody is rubbing out the street!', sub: 'Run over the white paper to colour it in again.', w: 3, wacky: true },
+  { id: 'wcopy', n: '🪞 Everybody copies you!', sub: 'Jump, swing, spin round. They all do it too.', w: 3, wacky: true, day: true },
+  { id: 'wbowl', n: '🎳 Street bowling!', sub: 'Run into the ball, or hit it. Knock them all down!', w: 3, wacky: true },
 );
 // How long, how much for the prize, what people say (cft-wacky.js)
 D.WACKY = {
   win: { money: 45, xp: 60 },   // the prize for reaching the goal, x (1 + 8% per level); a small tip for each good move on top
   xp: 20,                       // just for being there
   cap: 90,                      // the most the small tips of one event add up to (x level)
-  secs: { wgiant: 34, wlava: 42, wbeat: 40, wmafia: 55, wstrike: 55, wbubble: 40, whand: 58, wkitten: 50, wball: 48, wconga: 45 },
-  goal: { wgiant: 20, wlava: 12, wbeat: 12, wmafia: 5, wstrike: 4, wbubble: 260, whand: 3, wkitten: 5, wball: 30, wconga: 8 },
+  favs: ['wbubble', 'wroll', 'whand', 'wwalk', 'wmarble'],   // the user's favourites and their family: they come back most often (D.TUNE.whimsy.fav)
+  omen: ['?!', 'HUH?', 'UH-OH!', 'OOH?', 'WAIT, WHAT?'],     // in the air in front of you, just before
+  secs: { wgiant: 34, wlava: 42, wbeat: 40, wmafia: 55, wstrike: 55, wbubble: 40, whand: 58, wkitten: 50, wball: 48, wconga: 45,
+    wroll: 40, wpiano: 44, wmarble: 40, wcrayon: 40, wwalk: 45, wjelly: 38, wclouds: 45, wzip: 36, wducks: 42, wpaws: 36, wsneeze: 34, weraser: 42, wcopy: 32, wbowl: 48 },
+  goal: { wgiant: 20, wlava: 12, wbeat: 12, wmafia: 5, wstrike: 4, wbubble: 260, whand: 3, wkitten: 5, wball: 30, wconga: 8,
+    wroll: 16, wpiano: 14, wmarble: 9, wcrayon: 10, wwalk: 6, wjelly: 9, wclouds: 11, wzip: 10, wducks: 14, wpaws: 10, wsneeze: 90, weraser: 420, wcopy: 12, wbowl: 16 },
   LINES: {
     giant: ['Nice shoes!!', 'Do NOT look up.', 'Is that a building? It waved!', 'Watch the begonias!', 'My insurance doesn\'t cover feet!', 'Can you see my house from up there?'],
     kicked: ['WHEEEE!', 'I can see the bakery!', 'Not again!', 'Five stars!', 'My coffee!'],
@@ -1886,6 +1905,21 @@ D.WACKY = {
     ball: ['Is that... marinara?', 'MY GNOME!', 'Nonna, what have you done?!', 'Save some for me!', 'It\'s got my hydrant!'],
     stuck: ['WHEEE-blub-EEE!', 'I smell oregano!', 'This is fine!', 'I live here now!'],
     conga: ['Wait for me!', 'I was on my way to the dentist. Forget the dentist!', 'Hands on hips!', 'Best commute ever.', 'Is this the line for the bus?'],
+    piano: ['Do you take requests?', 'My feet only know the drums!', 'That was a B flat. I stepped on it.', 'My piano teacher should see this!'],
+    marble: ['Whose turn is it?', 'I lost mine years ago!', 'Is that a cat\'s eye?!', 'Heads up! And down! And up!'],
+    crayon: ['It\'s outside the lines!', 'My kid could draw that. Bigger, though.', 'Somebody hide the wallpaper!', 'Is it a snake? It\'s a snake.'],
+    walk: ['Those fingers have no business here!', 'It walks better than my uncle!', 'Do NOT let it find the phone book.', 'Run! It\'s feeling peckish!'],
+    jelly: ['My shoes are strawberry now!', 'I am wobbling and I like it!', 'Who left the street out of the fridge?', 'Whoa-oa-oa-oa!'],
+    clouds: ['Is it going to rain UP?', 'Say hello to my kite!', 'I told you it was nice up there!', 'That one looks like a cloud!'],
+    zip: ['Somebody\'s fly is open!', 'So THAT is where my socks go!', 'Mind the gap! The sparkly gap!', 'Is that... underneath?'],
+    ducks: ['QUACK! I mean: ouch!', 'Is somebody running a bath?', 'I only wanted ONE duck!', 'It squeaked at me!'],
+    paws: ['Is that box... purring?', 'Don\'t pet the box. Okay, pet the box.', 'I ordered shoes!', 'So many toe beans!'],
+    sneeze: ['Bless you!!', 'Hold on to your hat!', 'Somebody get it a tissue! A BIG one!', 'Not again, I just did my hair!'],
+    eraser: ['It rubbed out my parking spot!', 'Am I a sketch? Do I look like a sketch?', 'I was STANDING there!', 'Quick, colour it in!'],
+    copy: ['Why am I doing this?', 'I can\'t stop!', 'Do the arm thing again!', 'You lead, we follow!'],
+    copyend: ['Same time tomorrow?', 'My knees! Worth it.', 'What just happened?'],
+    bowl: ['Do you need special shoes for this?', 'Watch out, split!', 'My whole street is a lane!', 'Who picks them up again?'],
+    pins: ['Not the face!', 'Wheee!', 'I just stood up!', 'Tell my bowling ball I love it!'],
   },
 };
 
@@ -2432,7 +2466,12 @@ D.TUNE = {
   world: { peds: 110, pedsLow: 38, pedsNear: 36, loved: 1.4, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
   // what passers-by do (cft-crowd.js): errand = chance a second to stop for something (bench, shop window, selfie...), meet = chance that
   // two who pass each other stop to talk, friends = share of walkers with company, scenes = street scenes around you, sceneEvery = seconds between tries
-  whimsy: { first: [300, 420], every: [780, 1020], small: 0.4, whale: 0.1 },   // seconds of play between two big silly things, of ANY kind (street event, small surprise, whale): 2026-12-29, the user: "every 15 minutes or so, otherwise it is too much". small / whale = their share
+  // how often something weird happens (cft-fun.js weirdTick; 2026-12-31, the user: "increase frequency of weird stuff happening"; it was every 15 minutes).
+  // Seconds of play: first = until the first one, every = from the end of one to the next, omen = the little sign before, after = a talk or menu
+  // has to be over this long, fight = a fight can hold it up at most this long, boss = this long after the last blow of a boss fight, plain = between two ordinary troubles (goose, slimes, crate).
+  // Shares: hands = to play with, small = little surprises, whale; the rest = glitches and showers. fav = how often a hands-on one is a favourite
+  // (D.WACKY.favs), apart / favApart = how many others come before the same one again, short = the wait after a small one, x every
+  whimsy: { first: [35, 75], every: [75, 125], omen: 1.5, after: 2.5, fight: 20, boss: 25, plain: [240, 400], hands: 0.6, small: 0.16, whale: 0.05, fav: 0.35, apart: 9, favApart: 3, short: 0.55 },
   crowd: { errand: 0.035, meet: 0.5, friends: 0.14, scenes: 6, sceneEvery: 2.2, outfits: 0.22, costumes: 0.4 },   // outfits / costumes: how many grown-ups / children wear one
   wild: {                         // cft-wild.js (2026-11-18): Breath of the Wild-style movement and chemistry
     stamMax: 100, regen: 35, regenDelay: 0.5,          // the stamina donut: max, refill per second on the ground, wait after use
