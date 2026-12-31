@@ -1,9 +1,8 @@
-/* cft-weird.js (2026-12-31): fourteen more weird things to PLAY with in the street. The user: "bubble wrap popping is so fun, avoiding a
+/* cft-weird.js (2026-12-31): thirteen more weird things to PLAY with in the street. The user: "bubble wrap popping is so fun, avoiding a
    finger from god is fun too. more of that please."
 
    A plug-in list for cft-wacky.js (the engine): window.CFTWeird(K) -> { id: event }. The engine starts, times, pays and clears them up;
    the clock that picks them is F.whim in cft-fun.js (D.TUNE.whimsy). Rows: D.EVENTS (wacky: true), seconds / goals / words: D.WACKY.
-     wroll    a carpet of giant bubble wrap rolls out: pop the bright ones, they play a tune
      wpiano   the pavement is a piano, the giant hand points at the next key: run the tune with your feet
      wmarble  the hand flicks marbles down the street: step aside, jump, or hit one back
      wcrayon  the hand draws a line on the road with a crayon: run along it and it turns to gold
@@ -104,39 +103,7 @@ window.CFTWeird = function (K) {
   function point(ev, x, y, z, yaw, lean) { ev.curl = [0.04, 1.5, 1.5]; ev.th = 1.1; const c = Math.cos(yaw), s = Math.sin(yaw); poseTo(ev, x - TIP.x * c, y + TIP.y, z + TIP.x * s, lean || 0, yaw, PI); }
   const bye = (ev, dt) => { ev.curl = [0, 0, 0]; ev.th = 0; const h = ev.h.position, p = P(); ev.byeT = (ev.byeT || 0) + dt; poseTo(ev, h.x, p.y + 8 + Math.max(0, ev.byeT - 1.4) * 60, h.z, 0.1, face(p.x - h.x, p.z - h.z), 0.75 + Math.sin(ev.byeT * 9) * 0.35); ev.spd = 5; };   // it waves
 
-  // ================================================================== 1. a carpet of giant bubble wrap that plays a tune
   const DOME2 = () => new THREE.SphereGeometry(0.5, LOW ? 14 : 26, LOW ? 5 : 10, 0, PI * 2, 0, PI * 0.5);
-  const WRAPS = [[0xaee3ff, 0xffb400], [0xffb8dc, 0x35d0ff], [0xb6f5c8, 0xff5c8a], [0xd3c4ff, 0xffd23f]];
-  EV.wroll = {
-    e: '🫧', foot: true, short: 'the big bubble wrap', label: ev => '🫧 ' + ev.n + ' / ' + ev.goal + ' bright ones',
-    start(ev) {
-      const J = ev.J = lane(LOW ? 36 : 54, 3, 2.6); if (!J) return false; const B = 1.9, rows = Math.floor((J.len - 2) / B), t = pick(WRAPS), big = ev.big = Math.random() < 0.3, lanes = big ? 2 : 3; ev.cols = t; ev.B = B; ev.rows = rows; ev.lanes = lanes; ev.tune = pick(TUNES); ev.list = []; ev.next = 0; ev.combo = 0; ev.out = 0; ev.vy = 0;
-      ev.dots = many(ev, kept('dome2', DOME2), rows * lanes, true); ev.mat = ribbon(ev, J, 0, J.len, [[-2.95, 0.05, t[0]], [-2.85, 0.13, 0xffffff], [-2.7, 0.12, t[0]], [2.7, 0.12, t[0]], [2.85, 0.13, 0xffffff], [2.95, 0.05, t[0]]], paint(0.62)); ev.mat.show(0);
-      ev.tube = put(ev, shape('wroller', m => { m.as(9); m.add(CYL, 0xf4fbff, 0, 0, 0, 0, 0, PI / 2, 1.7, 5.9, 1.7); m.add(CYL, 0xc98a4b, 0, 0, 0, 0, 0, PI / 2, 0.6, 6.5, 0.6); for (let i = 0; i < 12; i++) for (let j = -3; j <= 3; j++) { const a = i / 12 * PI * 2 + (j & 1) * 0.26; m.add(S, 0xd8f1ff, j * 0.82, Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0, 0, 0, 0.52, 0.3, 0.52); } m.as(null); }));
-      let c = 1; for (let r = 0; r < rows; r++) { c = clamp(c + pick(big ? [-1, 1] : [-1, -1, 0, 1, 1]), 0, lanes - 1); for (let k = 0; k < lanes; k++) { const s = 1.6 + r * B, side = big ? (k - 0.5) * 2.7 : (k - 1) * 1.8, o = J.put(s, side), hot = k === c && r > 0; ev.list.push({ i: ev.list.length, r, k, s, side, x: o.x, z: o.z, y: gy(o.x, o.z) + 0.12, yaw: o.yaw, hot, big: big ? 1.35 : 1, up: 0 }); if (hot) ev.goal0 = (ev.goal0 || 0) + 1; ev.dots.tint(ev.list.length - 1, hot ? t[1] : t[0]); } }
-      ev.goal = Math.max(8, Math.round(ev.goal0 * 0.7)); csfx('whoosh'); return true;
-    },
-    pop(ev, b, mine) {
-      if (b.off) return false; b.off = true; ev.dots.set(b.i, b.x, b.y, b.z, b.yaw, 1.6 * b.big, 0.12, 1.6 * b.big); const s = synth(), f = mine ? 560 : 420; s.chirp(f + rnd(-60, 60), f * 2.3, 0.07, 'sine', mine ? 0.14 : 0.05); s.noise(0.06, mine ? 0.16 : 0.05, 1900, 1.2);
-      if (!mine) return true; W.burst(b.x, b.y + 0.5, b.z, '🫧', 2, { spread: 2, up: 3, size: 0.5 }); tip(ev, 0.3);
-      if (b.hot) { ev.combo++; tone(ev.tune[ev.n % ev.tune.length], 0.45, 0.14); if (ev.combo % 5 === 0) boopWord(ev.combo + ' IN A ROW!', '#7ae8ff', 1.1); tip(ev, 1.2); mayhem('hit'); F.boost = 0.7; F.boostMul = 1.25; score(ev, 1, 'POP STAR!', 'the bubbles wrote you a song'); }
-      return true;
-    },
-    tick(ev, dt) {
-      const J = ev.J, t = ev.tube, q = J.at(ev.out, ev.q0 || (ev.q0 = {})); hold(ev); ev.out = Math.min(J.len, ev.out + 24 * dt); ev.mat.show(ev.out / J.len); const k = 1 - ev.out / J.len * 0.65;
-      t.position.set(q.x, q.y + 0.85 * k, q.z); t.rotation.set(-ev.out / 0.85, q.yaw, 0, 'YXZ'); t.scale.set(1, k, k); t.visible = ev.out < J.len;
-      for (const b of ev.list) if (!b.off) { const g = clamp((ev.out - b.s) / 5, 0, 1); if (b.up !== 1 || b.hot) { b.up = g; const w = (b.hot ? 1.04 + Math.sin(ev.t * 6 - b.r * 0.7) * 0.07 : 1) * g * (1 + Math.sin(g * PI) * 0.3); ev.dots.set(b.i, b.x, b.y, b.z, b.yaw, 1.6 * b.big * w || 0.001, (b.hot ? 1.5 : 1.15) * w || 0.001, 1.6 * b.big * w || 0.001); } }
-      let nx = null; const me = J.on(P().x, P().z, true).s; for (const b of ev.list) if (b.hot && !b.off && b.s > me - 1) { nx = b; break; } ev.x = nx ? nx.x : null; ev.z = nx ? nx.z : null;
-      ev.crowd = (ev.crowd || 0) - dt; if (ev.crowd <= 0) { ev.crowd = 0.15; for (const o of folkNear(34, P().x, P().z, true)) for (const b of ev.list) if (!b.off && b.up === 1 && Math.hypot(b.x - o.obj.position.x, b.z - o.obj.position.z) < 0.8) EV.wroll.pop(ev, b); }
-      chatter(folkNear(26, P().x, P().z), L.bubble, 2.8, dt);
-      if ((!nx && ev.out >= J.len && me > J.len - 4 || ev.t > ev.secs - 2.2) && !ev.fin) { ev.fin = true; ev.secs = Math.min(ev.secs, ev.t + 2.4); ev.list.filter(b => !b.off).forEach(b => later(ev, (J.len - b.s) / J.len * 1500, () => { EV.wroll.pop(ev, b); W.burst(b.x, b.y + 0.4, b.z, '🫧', 1, { spread: 1, up: 4, size: 0.5 }); })); }   // what is left goes off in one long wave
-    },
-    after(ev) {
-      const pl = W.player, p = pl.pos, me = ev.J.on(p.x, p.z, true); if (pl.grounded && Math.abs(me.off) < 3.4) { const land = ev.vy < -5; let n = 0; for (const b of ev.list) if (!b.off && b.up === 1 && Math.hypot(b.x - p.x, b.z - p.z) < (land ? 2.7 : 0.75 + b.big * 0.35) && EV.wroll.pop(ev, b, true)) n++; if (land && n > 1) { ringFx(p.x, p.z, 3.6, ev.cols[0]); boopWord('BIG POP!', '#7ae8ff', 1.1); } for (const b of ev.list) if (b.hot && !b.off && !b.miss && b.s < me.s - 2.4) { b.miss = true; ev.combo = 0; } }
-      ev.vy = pl.grounded ? 0 : pl.vy;
-    },
-    end() {},
-  };
 
   // ================================================================== 2. a piano for your feet
   const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24], KEYW = 1.5;

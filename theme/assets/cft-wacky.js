@@ -1,4 +1,4 @@
-/* City Fun Time: wacky street events, the first ten and the engine for all of them (2026-12-24; fourteen more: cft-weird.js). The user: "come up with 10 more wacky things that can happen in
+/* City Fun Time: wacky street events, the first ten and the engine for all of them (2026-12-24; thirteen more: cft-weird.js). The user: "come up with 10 more wacky things that can happen in
    this game." Every one has a thing to DO, not only something to look at, and each asks for something else:
    - wgiant   you are house-sized: walking stomps, traffic bounces off your ankles, a jump lands as a shockwave (scale)
    - wlava    the ground is lava: hop over donuts, couches, cars and heads; touching it just toasts you upwards (platforms)
@@ -511,8 +511,8 @@ function attach(G, api) {
   EV.wbubble = {
     e: '🫧', foot: true, short: 'the bubble wrap', label: ev => '🫧 ' + ev.n + ' / ' + ev.goal + ' popped',
     start(ev) {
-      const p = P(), film = pick([[0.52, 0xc4e4f6, 0x2f86c8], [0.88, 0xf9cfe4, 0xc83f86], [0.36, 0xcdf3d6, 0x2fa85a], [0.72, 0xdccff8, 0x6a48c8]]); ev.hue = film[0]; ev.gold = Math.random() < 0.3 ? 0.03 : 0.006; ev.x0 = p.x; ev.z0 = p.z; ev.R = LOW ? 18 : 30; ev.sheet = sheet('film', ev.R, 1.6, 0.17); W.scene.add(ev.sheet); ev.max = LOW ? 900 : 2100; ev.list = []; ev.map = new Map(); ev.row = -Math.ceil(ev.R / 0.8227); ev.cells = new Map(); ev.spare = []; ev.anim = []; ev.combo = 0; ev.quiet = 0; ev.vy = 0; ev.top = 0;
-      const mat = new THREE.MeshStandardMaterial({ color: film[1], transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0, emissive: film[2], emissiveIntensity: 0.2, envMapIntensity: 1.3, depthWrite: false });
+      const p = P(); ev.x0 = p.x; ev.z0 = p.z; ev.R = LOW ? 18 : 30; ev.sheet = sheet('film', ev.R, 1.6, 0.17); W.scene.add(ev.sheet); ev.max = LOW ? 900 : 2100; ev.list = []; ev.map = new Map(); ev.row = -Math.ceil(ev.R / 0.8227); ev.cells = new Map(); ev.spare = []; ev.anim = []; ev.combo = 0; ev.quiet = 0; ev.vy = 0; ev.top = 0;
+      const mat = new THREE.MeshStandardMaterial({ color: 0xc4e4f6, transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0, emissive: 0x2f86c8, emissiveIntensity: 0.2, envMapIntensity: 1.3, depthWrite: false });
       ev.dots = new THREE.InstancedMesh(DOME, mat, ev.max); ev.dots.count = 0; ev.dots.frustumCulled = false; ev.dots.renderOrder = 3; ev.dots.setColorAt(0, new THREE.Color(1, 1, 1)); W.scene.add(ev.dots); ev.x = p.x; ev.z = p.z; return true;
     },
     set(ev, b, k, h) { _m.makeScale(k, h, k); _m.setPosition(b.x, b.y, b.z); ev.dots.setMatrixAt(b.i, _m); ev.dirty = true; },
@@ -520,8 +520,8 @@ function attach(G, api) {
       const C = new THREE.Color(), rows = Math.ceil(ev.R / 0.8227), j0 = Math.round(ev.z0 / 0.8227), i0 = Math.round(ev.x0 / 0.95);
       for (let r = 0; r < (LOW ? 2 : 3) && ev.row <= rows; r++, ev.row++) for (let i = -Math.ceil(ev.R / 0.95); i <= ev.R / 0.95; i++) {
         const j = j0 + ev.row, x = (i0 + i + (((j % 2) + 2) % 2) * 0.5) * 0.95, z = j * 0.8227, cell = j * 65536 + i0 + i; if (ev.cells.has(cell) || (ev.list.length >= ev.max && !ev.spare.length) || Math.hypot(x - ev.x0, z - ev.z0) > ev.R - 0.6 || W.heightAt(x, z) || W.carAt(x, z, 0.1)) continue;
-        const gold = Math.random() < ev.gold && Math.hypot(x - ev.x0, z - ev.z0) > 4, b = { i: ev.spare.length ? ev.spare.pop() : ev.top++, cell, x, z, y: gy(x, z) + 0.17, gold, born: ev.t + Math.hypot(x - ev.x0, z - ev.z0) * 0.03 };
-        ev.list.push(b); ev.cells.set(cell, b); const key = Math.floor(x) * 8192 + Math.floor(z); if (!ev.map.has(key)) ev.map.set(key, []); ev.map.get(key).push(b); ev.dots.setColorAt(b.i, gold ? C.setHex(0xffb400) : C.setHSL((ev.hue + Math.random() * 0.1) % 1, 0.55, 0.86)); EV.wbubble.set(ev, b, 0.01, 0.01); ev.anim.push(b);
+        const gold = Math.random() < 0.006 && Math.hypot(x - ev.x0, z - ev.z0) > 4, b = { i: ev.spare.length ? ev.spare.pop() : ev.top++, cell, x, z, y: gy(x, z) + 0.17, gold, born: ev.t + Math.hypot(x - ev.x0, z - ev.z0) * 0.03 };
+        ev.list.push(b); ev.cells.set(cell, b); const key = Math.floor(x) * 8192 + Math.floor(z); if (!ev.map.has(key)) ev.map.set(key, []); ev.map.get(key).push(b); ev.dots.setColorAt(b.i, gold ? C.setHex(0xffb400) : C.setHSL(0.52 + Math.random() * 0.1, 0.55, 0.86)); EV.wbubble.set(ev, b, 0.01, 0.01); ev.anim.push(b);
       }
       if (ev.row > rows && !ev.laid) { ev.laid = true; ev.goal = clamp(Math.round(ev.list.length * 0.028) * 10, 50, ev.goal); }   // what this street has room for
       ev.dots.count = ev.top; if (ev.dots.instanceColor) ev.dots.instanceColor.needsUpdate = true;
@@ -729,7 +729,7 @@ function attach(G, api) {
     end(ev) { for (const m of ev.line) { W.say(m.q.obj, pick(['Same time tomorrow?', 'My feet!', 'ENCORE!', 'I missed my bus. Worth it.']), 2); letGo(m.q); } if (ev.line.length) U.feed('💃', ev.line.length + (ev.line.length === 1 ? ' person' : ' people') + ' danced behind you'); ev.line.length = 0; },
   };
 
-  // ------------------------------------------------------------------ fourteen more: cft-weird.js
+  // ------------------------------------------------------------------ thirteen more: cft-weird.js
   const PLUG = window.CFTWeird ? { G, api, W, F, THREE, L, LOW, pick, rnd, clamp, smooth, near, P, gy, csfx, synth, blip, word, mayhem, shake, face, shape, put, take, limb, torus, S, CYL, CONE, RING, DISC, flat, unflat, ringFx, note, sheet, FRAG, VERT, VS, FS,
     keep, cars, tossPed, folkNear, carsNear, hop, chatter, launch, tip, score, hand, sleeve, on: ev => alive && M.ev === ev } : null;
   if (PLUG) Object.assign(EV, window.CFTWeird(PLUG));

@@ -1862,8 +1862,7 @@ D.EVENTS.push(
   { id: 'wkitten', n: '🐈 A house-sized kitten!', sub: 'You hold the laser pointer. Look where it should pounce: get the yarn!', w: 3, wacky: true },
   { id: 'wball', n: '🧆 Runaway meatball!', sub: 'Jump on top and steer it. It picks up everything it rolls over.', w: 3, wacky: true },
   { id: 'wconga', n: '💃 Conga line!', sub: 'Touch people to add them. Don\'t run into your own line!', w: 3, wacky: true, day: true },
-  // fourteen more to play with (cft-weird.js, 2026-12-31: "bubble wrap popping is so fun, avoiding a finger from god is fun too. more of that please")
-  { id: 'wroll', n: '🫧 A carpet of GIANT bubble wrap!', sub: 'Run along it and pop the bright ones. They play a tune.', w: 4, wacky: true },
+  // thirteen more to play with (cft-weird.js, 2026-12-31: "bubble wrap popping is so fun, avoiding a finger from god is fun too. more of that please")
   { id: 'wpiano', n: '🎹 The street is a piano!', sub: 'Step on the golden keys. The finger shows you the next one.', w: 3, wacky: true },
   { id: 'wmarble', n: '🔮 Somebody up there plays marbles', sub: 'Step aside or jump over them. Hit one to send it back!', w: 4, wacky: true },
   { id: 'wcrayon', n: '🖍️ The hand found a crayon', sub: 'Run along the line it draws and turn it to gold.', w: 3, wacky: true },
@@ -1883,12 +1882,12 @@ D.WACKY = {
   win: { money: 45, xp: 60 },   // the prize for reaching the goal, x (1 + 8% per level); a small tip for each good move on top
   xp: 20,                       // just for being there
   cap: 90,                      // the most the small tips of one event add up to (x level)
-  favs: ['wbubble', 'wroll', 'whand', 'wwalk', 'wmarble'],   // the user's favourites and their family: they come back most often (D.TUNE.whimsy.fav)
+  favs: ['wbubble', 'whand', 'wwalk', 'wmarble'],   // the user's favourites and their family: they come back most often (D.TUNE.whimsy.fav)
   omen: ['?!', 'HUH?', 'UH-OH!', 'OOH?', 'WAIT, WHAT?'],     // in the air in front of you, just before
   secs: { wgiant: 34, wlava: 42, wbeat: 40, wmafia: 55, wstrike: 55, wbubble: 40, whand: 58, wkitten: 50, wball: 48, wconga: 45,
-    wroll: 40, wpiano: 44, wmarble: 40, wcrayon: 40, wwalk: 45, wjelly: 38, wclouds: 45, wzip: 36, wducks: 42, wpaws: 36, wsneeze: 34, weraser: 42, wcopy: 32, wbowl: 48 },
+    wpiano: 44, wmarble: 40, wcrayon: 40, wwalk: 45, wjelly: 38, wclouds: 45, wzip: 36, wducks: 42, wpaws: 36, wsneeze: 34, weraser: 42, wcopy: 32, wbowl: 48 },
   goal: { wgiant: 20, wlava: 12, wbeat: 12, wmafia: 5, wstrike: 4, wbubble: 260, whand: 3, wkitten: 5, wball: 30, wconga: 8,
-    wroll: 16, wpiano: 14, wmarble: 9, wcrayon: 10, wwalk: 6, wjelly: 9, wclouds: 11, wzip: 10, wducks: 14, wpaws: 10, wsneeze: 90, weraser: 420, wcopy: 12, wbowl: 16 },
+    wpiano: 14, wmarble: 9, wcrayon: 10, wwalk: 6, wjelly: 9, wclouds: 11, wzip: 10, wducks: 14, wpaws: 10, wsneeze: 90, weraser: 420, wcopy: 12, wbowl: 16 },
   LINES: {
     giant: ['Nice shoes!!', 'Do NOT look up.', 'Is that a building? It waved!', 'Watch the begonias!', 'My insurance doesn\'t cover feet!', 'Can you see my house from up there?'],
     kicked: ['WHEEEE!', 'I can see the bakery!', 'Not again!', 'Five stars!', 'My coffee!'],

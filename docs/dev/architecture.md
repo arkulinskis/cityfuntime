@@ -137,7 +137,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 58 | cft-city.js | `CFTCity` | the sounds of the city: loops that follow what is near, one-off sounds, what you smash (since 2026-12-28) | sources: [city-sounds](city-sounds.md) |
 | 59 | cft-moves.js | `CFTMoves` | figment attack patterns, shapes on the ground (since 2026-12-24) | [cft-moves](modules/cft-moves.md) |
 | 60 | cft-foes.js | `CFTFoes` | which figments you meet at your level, introductions, crews, colours and sizes (since 2026-12-25; loaded before cft-wacky) | [cft-foes](modules/cft-foes.md) |
-| 61 | cft-weird.js | `CFTWeird` | fourteen more wacky street events, a plug-in list for cft-wacky.js (since 2026-12-31) | [cft-wacky](modules/cft-wacky.md) |
+| 61 | cft-weird.js | `CFTWeird` | thirteen more wacky street events, a plug-in list for cft-wacky.js (since 2026-12-31) | [cft-wacky](modules/cft-wacky.md) |
 | 62 | cft-wacky.js | `CFTWacky` | ten wacky street events (since 2026-12-24) | [cft-wacky](modules/cft-wacky.md) |
 | 63 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
 | 64 | cft-blocks.js | `CFTBlocks` | a story per 2 km block: survey, tickets, whose missions show where (since 2026-12-29) | [cft-blocks](modules/cft-blocks.md) |
