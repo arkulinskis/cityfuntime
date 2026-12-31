@@ -76,6 +76,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Trees | `cft-trees.js` | models, wind | --shots |
 | Materials, facades | `cft-gfx.js` | shaders | --gfxset |
 | Glow, light rays, sharpness | `cft-post.js` | `W.post` | --gfxset |
+| What shops show in their windows | `cft-windows.js` | `CFTWindows` | --gfxset |
 | Dust, fog | `cft-air.js` | `CFTAir` | --gfxset |
 | Leaves, butterflies, fireflies, bird flocks | `cft-drift.js` | `CFTDrift` (`W.drift`) | --gfxset, --livingshots (pictures) |
 | Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
@@ -142,7 +143,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Mission letters on the maps | "letter missing", "letters overlap" | cft-ui `U.missionMarks` `placeBadges`, cft-hero `letterOf` | | --aim |
 | Straight / lobbed badges, aim preview | "path is wrong" | cft-content `D.PATHS`, cft-chaos `C.aimPath`, cft-aim `pathTick` | | --aim |
 | Building facades, windows, shop windows | "windows look flat", "too many shops", "brick too strong", "windows flash at night" | cft-gfx.js `wallMaterial` (WALL_HEAD: `facade`, `room`, `wallH`; lamplight `warmOf`, `gHouse`, TV glow and `uCalm` in `room`), cft-world `facadeStyle` | `ENV_K`, shop share in buildSub `walls.wv` | --gfx, --gfxset (windows hold still) |
-| What a shop shows in its window | "every shop has the same shelves", "wrong window" | cft-gfx `SHOP_WIN` `paintShop` `shopRoom`, cft-world `shopWin` `WIN_OF` `WIN_ANY` | | --rpg, --gfx |
+| What a shop shows in its window | "every shop has the same shelves", "wrong window" | cft-windows.js (`KINDS`, the displays, `load`), cft-gfx `shopRoom`, cft-world `shopWin` `WIN_OF` `WIN_ANY` | | --rpg, --gfxset |
 | Faces on cards, name plates and lists | "the portrait isn't him", "two people look the same" | cft-game `G.face` `updateFaces` `castLook` `G.bossObj`, cft-fun `F.folkObj`, cft-world / cft-figures `W.headShot` `W.crowdFor` (own) `W.ownHair` | `D.TUNE.faces`, `D.OWN_LOOK` (body, hairdo, dye, glasses, beard, shirt) | --rpg |
 | Balconies, outdoor stairs, AC units, chimneys | "stairs in the way", "too many balconies" | cft-world `facadeExtras` | r0 thresholds | --gfx |
 | Figment models (animated monsters) | "ghost too big", "wrong monster for X" | cft-world / cft-figures `MON_MODELS`, `MON_H`, `monModel`, `W.animateMonster` | tools/monster_models.py | --gfx / --monsters |

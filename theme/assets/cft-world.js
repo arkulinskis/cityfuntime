@@ -2455,11 +2455,11 @@ float cftWhole() {
       });
     }
   }
-  // What is in a shop's window: the display in cft-gfx's SHOP_WIN by kind of place; an unknown kind gets one of the ordinary
+  // What is in a shop's window: the display in cft-windows.js KINDS by kind of place; an unknown kind gets one of the ordinary
   // shops by its own number, so it is always the same one.
-  const WIN_OF = { clothes: 0, grocery: 1, pet: 1, cafe: 2, bakery: 2, icecream: 2, hearton: 2, tech: 3, jewelry: 4, books: 5, library: 5, flowers: 6, salon: 7, pharmacy: 7, toys: 8, gift: 8, joke: 8, restaurant: 9, fastfood: 9, lounge: 9, hotel: 10,
-    furniture: 10, laundry: 10, hardware: 11, bike: 11, garage: 11, gym: 11, stadium: 11, music: 12, bank: 13, post: 13, clinic: 13, school: 13, museum: 13, community: 13, cinema: 13, landmark: 13, metro: 13, park: 6, fortune: 4 };
-  const WIN_ANY = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 2, 9, 1];
+  const WIN_OF = { clothes: 0, grocery: 1, pet: 16, cafe: 2, bakery: 14, icecream: 15, hearton: 2, tech: 3, jewelry: 4, books: 5, library: 5, flowers: 6, salon: 7, pharmacy: 17, toys: 8, gift: 8, joke: 21, restaurant: 9, fastfood: 23, lounge: 9, hotel: 10,
+    furniture: 10, laundry: 19, hardware: 18, bike: 11, garage: 11, gym: 11, stadium: 11, music: 12, bank: 13, post: 13, clinic: 17, school: 5, museum: 20, community: 20, cinema: 13, landmark: 20, metro: 13, park: 6, fortune: 22 };
+  const WIN_ANY = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 14, 9, 15, 16, 18, 19, 20, 21];
   const shopWin = (kind, n) => 1 + (WIN_OF[kind] != null ? WIN_OF[kind] : WIN_ANY[Math.floor(hash((n | 0) * 13 + 5) * WIN_ANY.length)]);
   // Is a real place from the map within r of (x, z)? Looks at every loaded sub-tile, registered or not.
   function realNear(x, z, r) {
