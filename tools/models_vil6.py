@@ -262,7 +262,7 @@ def megaphone():
     p.tube([(-0.05, Y, 0.03), (-0.075, Y - 0.05, 0.05), (-0.068, Y - 0.12, 0.055), (-0.03, Y - 0.17, 0.035), (0, Y - 0.18, 0.02)], 0.0058, 0x3d2f78, CLOTH, 5, n=12)
     # letters round the horn on both sides
     for s in (-1, 1):
-        q = p.inside((s * 0.0568, Y + 0.0, -0.125), (0, s * 90 + s * 0, 0)); tilt = lambda x, y, z, s=s: (x, y, z + (x * s) * 0.225 + 0.004 + 0.0 * y - y * y * 8)
+        q = p.inside((s * 0.0568, Y + 0.0, -0.125), (0, s * 90 + s * 0, 0)); tilt = lambda x, y, z, s=s: (x, y, z + (x * s) * 0.225 + 0.0045 + 1.1 * x * x - y * y * 8)
         q.text("LOUDER", 0.036, W, PLASTIC, warp=tilt, res=1, sx=0.95)
     return p
 
