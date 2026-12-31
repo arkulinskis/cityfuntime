@@ -3617,6 +3617,7 @@ float cftWhole() {
     }
     yield;
     if (plan) layPavements(flat, s, plan);
+    if (!LOW) wallFeet(flat, s);
     if (!flat.empty) { const m = new THREE.Mesh(flat.build(), MAT.drape); m.receiveShadow = true; group.add(m); }
     yield;
     if (s.lifted) { levelMeshes(s, group); yield; }
@@ -3648,11 +3649,12 @@ float cftWhole() {
       walls.wv = [fst, Math.floor(hash(idx * 31 + Math.round(b.cx * 3 + b.cz * 7)) * 997), gf && (b.shop || hash(idx * 7 + 3) < 0.25) ? (b.shops ? b.shops[0][2] : shopWin(null, idx * 7 + Math.round(b.cx * 3 + b.cz * 5))) : 0];
       b.fac = { wa: walls.wv, wc: wc.getHex(), rc: 0 };   // what its walls look like (cft-wreck.js)
       const homely = !LOW && b.m <= 0.5 && fst !== 6 && b.area > 40 && b.h > 2.6, doors = homely && KITON && !walls.wv[2] ? homeDoors(b, idx, s) : null;
-      for (const ring of b.rings) addWalls(walls, ring, y0, top, wc, b.base, gf, b.shops && b.shops.length > 1 ? b.shops : null, ring === b.p ? doors : null);
+      const plH = walls.wv[2] > 0 ? 0.34 : homely ? 0.66 : 0.45 + hash(idx * 5 + 17) * 0.25, cased = !LOW && b.area > 40 && b.m <= 0.5 && fst !== 6;   // a stone course covers the wall's foot (baseCourse): the wall itself starts behind it, see footLine
+      for (const ring of b.rings) addWalls(walls, ring, cased && ring === b.p ? b.base + plH - 0.08 : y0, top, wc, b.base, gf, b.shops && b.shops.length > 1 ? b.shops : null, ring === b.p ? doors : null);
       const kitHere = KITON && b.m <= 0.5, ornate = kitHere && (fst <= 1 || fst === 5) && !b.g && b.h >= 5 && b.h < 30 && hash(idx * 19 + 5) < 0.55;
       let xg = null, x0 = 0;
       if (kitHere) facadeKit(kit, b, idx, fst, top, walls.wv[2], wc, ornate, doors);   // modelled pieces (KIT): no merged chunks
-      if (doors) for (const d of doors) stoop(kit, b, d, idx);
+      if (doors) for (const d of doors) stoop(kit, b, d, idx, fst);
       if (!kitHere && GFX && b.m <= 0.5) {
         const ck = Math.floor((b.cx - s.x0) / 64) + ',' + Math.floor((b.cz - s.z0) / 64);
         xg = chunks.get(ck); if (!xg) chunks.set(ck, xg = new Geo(false));
@@ -3677,15 +3679,15 @@ float cftWhole() {
         // brick, stucco and stone buildings: real ledges that catch the light and throw a line of shadow
         // 2026-12-27 (the user: "the bottom of the houses is too plain"): it is real masonry now, waist-high on homes, with cellar
         // windows, a moulded cap, dirt and moss (cft-gfx footing), and homes have front doors up a few steps (homeDoors)
-        const plH = walls.wv[2] > 0 ? 0.34 : homely ? 0.66 : 0.45 + hv * 0.25, pc = plinthC.copy(wc).lerp(stoneGrey, 0.45).multiplyScalar(0.92);
-        if (b.m <= 0.5 && fst !== 6) baseCourse(walls, roofs, b, plH, fst, pc, doors, walls.wv[2] > 0);
+        const pc = plinthC.copy(wc).lerp(stoneGrey, 0.45).multiplyScalar(0.92);
+        if (b.m <= 0.5 && fst !== 6) { baseCourse(walls, roofs, b, plH, fst, pc, doors, walls.wv[2] > 0); wallFoot(roofs, b, plH, pc, doors, walls.wv[2] > 0, kitHere ? kit : null, idx); }
         const floors = Math.floor((b.h + 0.4) / FLOOR_H), sc = hash(idx * 3 + 29);
         if (b.m <= 0.5 && (fst <= 2 || fst === 5) && floors >= 2 && floors <= 7 && sc < 0.62) {
           for (let f = gf ? 2 : 1; f < floors; f++) if (sc < 0.25 || f === (gf ? 2 : 1)) cornice(roofs, b.p, b.base + f * FLOOR_H + 0.06, lc, 0.06, 0.13);
         }
       }
       b.fac.rc = rc.getHex();
-      if (b.g) { gable(roofs, b.p, top, b.g, rc, wc); if (kitHere) gableKit(kit, b, top, idx, wc); }
+      if (b.g) { gable(walls, roofs, b, top, rc, wc, idx, kitHere ? kit : null); if (kitHere) gableKit(kit, b, top, idx, wc); }
       else {
         roofs.rf = rf; roofs.polygon(b.p, b.hs, top, rc); roofs.rf = null;
         if (kitHere) roofKit(kit, b, top, idx, wc); else roofClutter(roofs, b, top, idx);
@@ -3899,12 +3901,16 @@ float cftWhole() {
   // and everything on the roofs are modelled pieces (tools/city_models.py). buildSub only notes where they go (s.kit, by
   // facadeKit / roofKit); one pool per piece for the whole city draws the nearest ones (like updateNearTrees), so a street
   // costs a draw call per kind however many buildings it has.
-  // [piece, ring: 0 street level, 1 roofs and silhouettes (further), most at once, casts a shadow]
+  // [piece, ring: 0 street level, 1 roofs and silhouettes (further), most at once, casts a shadow, drawn within so many metres]
   const KIT = [['balcony', 0, 120, 1], ['escape', 0, 70, 1], ['stair', 0, 24], ['ac', 0, 50], ['pipe', 0, 50], ['front', 0, 110], ['cornice', 0, 140], ['winbox', 0, 45], ['baywin', 0, 70, 1],
     ['dormer', 1, 60], ['tank', 1, 26, 1], ['sky', 1, 50], ['plant', 1, 45], ['chimney', 1, 70], ['parapet', 1, 900], ['terrace', 1, 20], ['tooth', 0, 6]];
   const STEPS = 7;   // front steps (stepGeos): the most a door can be above the street
-  for (let n = 1; n <= STEPS; n++) for (const L of 'FLR') KIT.push(['step' + L + n, 0, 20]);
+  for (const M of 'SBW') for (let n = 1; n <= STEPS; n++) for (const L of 'FLR') KIT.push(['step' + M + L + n, 0, 8]);   // stone, brick or wood: within STEP_LO metres; further off a light one in the same colours
+  for (let n = 1; n <= STEPS; n++) for (const L of 'FLR') KIT.push(['far' + L + n, 0, 20]);
+  const STEP_LO = 20, FAR_TINT = { S: 0xffffff, B: 0xe08a74, W: 0xfff2dc };
   KIT.push(['doorway', 0, 60], ['porch', 0, 60]);
+  KIT.push(['gwRound', 1, 16, 0, 48], ['gwArch', 1, 16, 0, 48], ['gwSash', 1, 16, 0, 48], ['gwTwin', 1, 16, 0, 48], ['gwLun', 1, 16, 0, 48], ['gwVent', 1, 16, 0, 40], ['finial', 1, 30, 0, 70], ['gtruss', 1, 24, 0, 60]);   // the triangles under slanted roofs (gableGeos)
+  KIT.push(['weeds', 0, 50, 0, 26], ['shoe', 0, 24, 0, 30], ['well', 0, 20, 0, 36], ['stairx', 0, 10, 0, 32], ['stairpad', 0, 12, 0, 40]);   // where a house meets the ground (footGeos)
   const KIT_I = {}; KIT.forEach((k, i) => { KIT_I[k[0]] = i; });
   let kitPool = null;
   W.kitName = i => KIT[i][0];   // (cft-roofs.js: what else stands on a roof)
@@ -3916,7 +3922,7 @@ float cftWhole() {
     const px = camera.position.x, pz = camera.position.z, E = PERF.extraR >= 60 ? PERF.extraR : 0, RR = [E * 0.72, E * 1.15], lists = KIT.map(() => []);
     if (E) for (const s of allSubs) {
       if (!s.group || !s.group.visible || !s.kit || rectDist(s, px, pz) > RR[1]) continue;
-      for (const e of s.kit) { const K = KIT[e[0]], d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[K[1]] && !s.buildings[e[9]].gone && (d < (K[3] && PERF.shadows ? 30 : 7) || seen(e[1], e[2], e[3], K[0] === 'parapet' ? e[5] / 2 + 1 : 4))) lists[e[0]].push([d, e]); }
+      for (const e of s.kit) { const K = KIT[e[0]], d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[K[1]] && (!K[4] || d < K[4]) && !s.buildings[e[9]].gone && (d < (K[3] && PERF.shadows ? 30 : 7) || seen(e[1], e[2], e[3], K[0] === 'parapet' ? e[5] / 2 + 1 : 4))) { const far = e[10] != null && d > STEP_LO; lists[far ? e[10] : e[0]].push([d, e, far ? e[11] : e[8]]); } }
     }
     const oy = player.pos.y;
     lists.forEach((L, k) => {
@@ -3924,7 +3930,7 @@ float cftWhole() {
       if (L.length > cap) { L.sort((a, b) => a[0] - b[0]); L.length = cap; }
       im.count = L.length; im.visible = L.length > 0; im.castShadow = !!KIT[k][3] && PERF.shadows !== false;
       if (!L.length) return;
-      L.forEach(([, e], j) => { _tq.setFromAxisAngle(_up, e[4]); im.setMatrixAt(j, _tm.compose(_tv.set(e[1] - px, e[2] - oy, e[3] - pz), _tq, _ts.set(e[5], e[6], e[7]))); im.setColorAt(j, _tc.setHex(e[8])); });
+      L.forEach(([, e, tint], j) => { _tq.setFromAxisAngle(_up, e[4]); im.setMatrixAt(j, _tm.compose(_tv.set(e[1] - px, e[2] - oy, e[3] - pz), _tq, _ts.set(e[5], e[6], e[7]))); im.setColorAt(j, _tc.setHex(tint)); });
       im.position.set(px, oy, pz); im.updateMatrixWorld(); im.instanceMatrix.updateRange.count = L.length * 16; im.instanceColor.updateRange.count = L.length * 3; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
     });
   }
@@ -4217,9 +4223,9 @@ float cftWhole() {
           if (follow) { let k = q + 1; while (k < e && Math.abs(yOf(k) - yl) < 0.02) k++; e = k; }
           const a = q / bays, c = e / bays, ax = x1 + dx * a, az = z1 + dz * a, cx = e === bays ? x2 : x1 + dx * c, cz = e === bays ? z2 : z1 + dz * c, ua = u0 + (u1 - u0) * a, uc = e === bays ? u1 : u0 + (u1 - u0) * c;
           if (yl < base) {   // down the slope: this bay's door and windows start at the street, a little taller (under it: behind the stone course)
-            const vb = (y0 - yl) / FLOOR_H / 4;
-            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, vb); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0);
-            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0); geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0);
+            const vb = (y0 - yl) / FLOOR_H / 4; if (y0 < yl)
+            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb), geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, vb), geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0),
+            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb), geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0), geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0);
             geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
             geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
           } else {
@@ -4242,23 +4248,38 @@ float cftWhole() {
   // The masonry a house stands on: a course DB in front of the wall, from under the ground up to h over the floor line. It
   // carries the walls' own bay grid (so cellar windows sit under windows) and style 7 + fst, which cft-gfx draws (footing).
   const DB = 0.08, DOOR_Y = 0.66;
+  // The foot of a wall has to END on the ground (2026-12-31). The bare ground and the lawns count as up to 32 cm deeper than they are
+  // drawn (cft-ground gEye, against flicker), so whatever stood buried in them shone through: every house looked as if it hung a
+  // foot too low, its wall running on over the grass. On the paving (no such trick) it may go in a little.
+  // into how many pieces a stretch of wall has to be cut to follow the ground to 2 cm (flat streets: long ones)
+  function footCuts(x1, z1, x2, z2) {
+    const L = Math.hypot(x2 - x1, z2 - z1), most = Math.max(1, Math.ceil(L / 1.4)), g = t => groundAt(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t);
+    for (let m = Math.max(1, Math.ceil(L / 7)); m < most; m = Math.max(m + 1, Math.ceil(m * 1.6))) { let ok = true; for (let q = 0; q < m && ok; q++) { const a = g(q / m), b = g((q + 1) / m); for (const k of [0.25, 0.5, 0.75]) if (Math.abs(g((q + k) / m) - a - (b - a) * k) > 0.02) { ok = false; break; } } if (ok) return m; }
+    return most;
+  }
+  const footLine = (x, z) => groundAt(x, z) + (paveAt(x, z) ? KERB_Y - 0.12 : -0.025);
   function baseCourse(geo, roofs, b, h, fst, col, doors, follow) {   // follow: a shopfront, bay by bay down the street
-    const p = b.p, n = p.length / 2, y0 = Math.min(b.lo - 0.4, b.base - 0.3), v0 = (y0 - b.base) / FLOOR_H / 4, v1 = h / FLOOR_H / 4, wv = geo.wv, lo = bcA.copy(col).multiplyScalar(0.78), cap = bcB.copy(col).lerp(WHITE1, 0.25);
+    const p = b.p, n = p.length / 2, v1 = h / FLOOR_H / 4, wv = geo.wv, lo = bcA.copy(col).multiplyScalar(0.78), cap = bcB.copy(col).lerp(WHITE1, 0.25);
     geo.wv = [7 + fst, wv[1], h];
     let u = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, x1 = p[2 * i], z1 = p[2 * i + 1], x2 = p[2 * j], z2 = p[2 * j + 1], dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz);
-      if (L < 0.3) continue;
+      if (L < 0.05) continue;
       let u0, u1; if (L < 2.5) { u0 = u; u1 = u + L / WIN_W; u = u1; } else { u0 = i % 4; u1 = u0 + Math.max(1, Math.round(L / WIN_W)); u = 0; }
       const nx = -dz / L, nz = dx / L, ux = dx / L, uz = dz / L, door = doors && doors.find(d => d.i === i), per = (u1 - u0) / L;
       // left of the door, right of it: the course stops at the steps' landing
-      let runs = door ? [[-DB, door.a - 0.56], [door.a + 0.56, L + DB]] : [[-DB, L + DB]];
+      let runs = door ? [[-DB, door.a - 0.56], [door.a + 0.56, L + DB], [door.a - 0.58, door.a + 0.58, null, 0]]   /* the last: plain wall behind the steps, which are drawn near you only */ : [[-DB, L + DB]];
       if (follow && L >= 2.5) { const nb = Math.max(1, Math.round(L / WIN_W)), cw = L / nb; runs = []; for (let q = 0; q < nb; q++) { let y = bayY(b.base, x1 + ux * (q + 0.5) * cw + nx * 0.6, z1 + uz * (q + 0.5) * cw + nz * 0.6); if (b.base - y < 0.06) y = b.base; const l = runs[runs.length - 1], e = q === nb - 1 ? L + DB : (q + 1) * cw; if (l && Math.abs(l[2] - y) < 0.02) l[1] = e; else runs.push([l ? l[1] : -DB, e, y]); } }
-      for (const [a, c, yb0] of runs) {
-        const y1 = (yb0 == null ? b.base : yb0) + h;
-        const ax = x1 + ux * a + nx * DB, az = z1 + uz * a + nz * DB, bx = x1 + ux * c + nx * DB, bz = z1 + uz * c + nz * DB, ua = (u0 + a * per) / 4, uc = (u0 + c * per) / 4;
-        geo.vert(ax, y0, az, nx, 0, nz, lo, ua, v0); geo.vert(bx, y0, bz, nx, 0, nz, lo, uc, v0); geo.vert(bx, y1, bz, nx, 0, nz, col, uc, v1);
-        geo.vert(ax, y0, az, nx, 0, nz, lo, ua, v0); geo.vert(bx, y1, bz, nx, 0, nz, col, uc, v1); geo.vert(ax, y1, az, nx, 0, nz, col, ua, v1);
+      for (const [a, c, yb0, flush] of runs) {
+        const DP = flush == null ? DB : flush, y1 = (yb0 == null ? b.base : yb0) + h;
+        const ax = x1 + ux * a + nx * DP, az = z1 + uz * a + nz * DP, bx = x1 + ux * c + nx * DP, bz = z1 + uz * c + nz * DP, ua = (u0 + a * per) / 4, uc = (u0 + c * per) / 4;
+        const m = footCuts(ax, az, bx, bz), yf = y1 - h, foot = t => { const o = Math.max(0.02, Math.min(L - 0.02, a + (c - a) * t)); return Math.min(y1 - 0.02, footLine(x1 + ux * o + nx * 0.14, z1 + uz * o + nz * 0.14)); };
+        for (let q = 0, ya = foot(0); q < m; q++) {   // in pieces, its lower edge on the ground
+          const t0 = q / m, t1 = (q + 1) / m, yb2 = foot(t1), px = ax + (bx - ax) * t0, pz = az + (bz - az) * t0, qx = q === m - 1 ? bx : ax + (bx - ax) * t1, qz = q === m - 1 ? bz : az + (bz - az) * t1, up = ua + (uc - ua) * t0, uq = ua + (uc - ua) * t1, va = (ya - yf) / FLOOR_H / 4, vb = (yb2 - yf) / FLOOR_H / 4;
+          geo.vert(px, ya, pz, nx, 0, nz, lo, up, va); geo.vert(qx, yb2, qz, nx, 0, nz, lo, uq, vb); geo.vert(qx, y1, qz, nx, 0, nz, col, uq, v1);
+          geo.vert(px, ya, pz, nx, 0, nz, lo, up, va); geo.vert(qx, y1, qz, nx, 0, nz, col, uq, v1); geo.vert(px, y1, pz, nx, 0, nz, col, up, v1); ya = yb2;
+        }
+        if (flush != null) continue;
         // its cap: a stone lip that throws a line of shadow
         const e = 0.03, cx = ax + nx * e - ux * e, cz = az + nz * e - uz * e, ex = bx + nx * e + ux * e, ez = bz + nz * e + uz * e, yt = y1 + 0.012, yb = y1 - 0.06;
         roofs.vert(cx, yb, cz, nx, 0, nz, cap, 0, 0); roofs.vert(ex, yb, ez, nx, 0, nz, cap, 0, 0); roofs.vert(ex, yt, ez, nx, 0, nz, cap, 0, 0);
@@ -4282,9 +4303,12 @@ float cftWhole() {
       const pt = (a, d) => [x1 + ux * a + nx * d, z1 + uz * a + nz * d];
       const first = Math.floor(hash(hh + i) * bays);
       for (let t = 0; t < bays; t++) {
-        const q = (first + t) % bays, a = (q + 0.5) * cw, g = Math.min(groundAt(...pt(a - 0.5, 0.9)), groundAt(...pt(a + 0.5, 0.9))), rise = b.base + DOOR_Y - g - (paveAt(...pt(a, 0.6)) ? KERB_Y : 0);
+        const q = (first + t) % bays, a = (q + 0.5) * cw, g = Math.min(groundAt(...pt(a - 0.5, 0.9)), groundAt(...pt(a + 0.5, 0.9))); let rise = b.base + DOOR_Y - g - (paveAt(...pt(a, 0.6)) ? KERB_Y : 0);
         if (rise < 0.12 || rise > STEPS * 0.2) continue;
-        const steps = Math.max(1, Math.min(STEPS, Math.round(rise / 0.185))), run = steps * 0.27, land = 0.75;
+        // counted down to the ground at the FOOT of the flight, or on a slope the lowest step came out knee-high (2026-12-31)
+        const land = 0.75, count = () => Math.max(1, Math.min(STEPS, Math.round(rise / 0.185))); let steps = count();
+        for (let r = 0; r < 2; r++) { const e = land + (steps - 1) * 0.27 + 0.2, y = Math.min(curbY(...pt(a - 0.5, e)), curbY(...pt(a + 0.5, e))), d = b.base + DOOR_Y - y; if (d > rise && d < STEPS * 0.215) { rise = d; steps = count(); } }
+        const run = steps * 0.27;
         const bad = (a0, a1, d1, most) => { for (let u = a0; u <= a1 + 0.01; u += 0.4) for (let d = 0.35; d <= d1 + 0.01; d += 0.3) { const [x, z] = pt(u, d); if (heightAt(x, z) || onStreet(x, z) || roadAt(x, z) && !paveAt(x, z) || (d > most && paveAt(x, z))) return true; } return W.propNear(...pt((a0 + a1) / 2, d1 / 2), 0.9 + (a1 - a0) / 2) != null; };
         const base = { i, q, a, rise, steps, x: x1 + ux * a, z: z1 + uz * a, ux, uz, nx, nz, land };
         if (!bad(a - 0.6, a + 0.6, land + run, 0.8)) { out.push(Object.assign(base, { side: 0 })); break; }
@@ -4297,31 +4321,249 @@ float cftWhole() {
   // The steps up to a front door: shared pieces of the architecture kit (one per number of steps and direction, stepGeos), drawn
   // near you only; b.stoops = the doors, stoopAt = where feet stand on them.
   const STOOPC = [0xffffff, 0xf4e6d2, 0xd8c4b4, 0xe8d0bc];
-  function stoop(K, b, d, idx) {
-    const h = hash(idx * 53 + d.i), yaw = Math.atan2(-d.nx, -d.nz), top = b.base + DOOR_Y;
-    kitPut(K, idx, 'step' + (d.side ? d.side > 0 ? 'L' : 'R' : 'F') + d.steps, d.x, top, d.z, yaw, 1, d.rise / (d.steps * 0.185), 1, STOOPC[Math.floor(h * 4)]);
+  // ---- where a house meets the street (2026-12-31, the user: "the edge between the house and the street feels unnatural"). It was a
+  // knife cut: the wall ran straight into slabs and grass. Now, from the wall outwards: a low footing with a bevelled top that
+  // follows the ground (wallFoot), then a border on the ground (wallFeet): setts or a stone strip that the pavement is cut
+  // against, or in a yard a bed of earth and gravel that the grass grows into; dark and mossy right at the wall. Weeds in the
+  // joint, a shoe and a splash stone under the downpipe, a grated light well here and there (footGeos).
+  // each wall in pieces short enough to follow the hill; fn(a, a2, middle x, z) in metres along it
+  function footRuns(b, fn) {
+    const p = b.p, n = p.length / 2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x1 = p[2 * i], z1 = p[2 * i + 1], dx = p[2 * j] - x1, dz = p[2 * j + 1] - z1, L = Math.hypot(dx, dz); if (L < 0.5) continue;
+      const w = { i, L, x1, z1, ux: dx / L, uz: dz / L, nx: -dz / L, nz: dx / L }, m = footCuts(x1, z1, x1 + dx, z1 + dz);
+      const key = t => { const x = x1 + w.ux * t + w.nx * 0.3, z = z1 + w.uz * t + w.nz * 0.3; return builtAt(x, z, b) ? 0 : paveAt(x, z) ? 1 : roadAt(x, z) ? 2 : 3; };
+      for (let q = 0; q < m; q++) {   // cut again where the paving ends or a neighbour begins
+        const a = L * q / m, c = L * (q + 1) / m, k = Math.ceil((c - a) / 1.2), st = (c - a) / k; let s0 = 0, was = key(a + st / 2);
+        for (let o = 1; o <= k; o++) { const now = o < k ? key(a + st * (o + 0.5)) : -1; if (now === was) continue; const A = a + st * s0, C = a + st * o; if (was) fn(w, A, C, x1 + w.ux * (A + C) / 2, z1 + w.uz * (A + C) / 2, A < 0.01, C > L - 0.01); s0 = o; was = now; }
+      }
+    }
+  }
+  const ftA = new THREE.Color(), ftB = new THREE.Color(), ftC = new THREE.Color(), FT_STONE = [0x8e8a82, 0x7f7a72, 0x9a8f80, 0x86796c].map(h => new THREE.Color(h)), FT_DARK = new THREE.Color(0x2c2a26), FT_EARTH = [new THREE.Color(0x6b5a45), new THREE.Color(0x8a8072)], FT_MOSS = new THREE.Color(0x5f7a3a);
+  function wallFeet(flat, s) {
+    const l0 = flat.layer, p0 = flat.prio, f0 = flat.fr;
+    s.buildings.forEach((b, idx) => {
+      if (b.m > 0.5 || b.h < 2.4 || b.area < 12) return;
+      const h = hash(idx * 67 + Math.round(b.cx)), setts = h < 0.45, stone = FT_STONE[Math.floor(h * 37) % 4], earth = FT_EARTH[h * 13 % 1 < 0.6 ? 0 : 1];
+      footRuns(b, (w, a, c, x, z, first, last) => {
+        const { x1, z1, ux, uz, nx, nz } = w, mx = x + nx * 0.3, mz = z + nz * 0.3, pv = paveAt(mx, mz), kind = pv ? null : detKindAt(s, mx, mz);
+        if (kind === 'water' || !pv && (onStreet(mx, mz) || roadAt(mx, mz))) return;
+        const hard = pv || kind === 'plaza', y = pv ? KERB_Y : kind === 'yard' ? 0.004 : AREA[kind][1] + 0.03, ext = hard ? 0.5 : 0.3, a0 = first ? a - ext : a, c0 = last ? c + ext : c;
+        const P = (t, d, up, col, cv) => [x1 + ux * t + nx * d, z1 + uz * t + nz * d, up, col, cv], strip = (d1, d2, up, col, cv1, cv2) => flat.strip(P(a0, d1, up, col, cv1), P(c0, d1, up, col, cv1), P(c0, d2, up, col, cv2), P(a0, d2, up, col, cv2));
+        const fade = (d1, col1, d2, col2, up) => { const q = [P(a0, d1), P(c0, d1), P(c0, d2), P(a0, d2)]; flat.dtriC(q[0][0], q[0][1], col1, q[1][0], q[1][1], col1, q[2][0], q[2][1], col2, groundAt, up); flat.dtriC(q[0][0], q[0][1], col1, q[2][0], q[2][1], col2, q[3][0], q[3][1], col2, groundAt, up); };
+        const r = hash(Math.round(x * 3) + Math.round(z * 7) * 31);
+        if (hard) {
+          flat.fr = [x1, z1, ux, uz, nx, nz, 0, 0]; const base = pv ? PRIO.pave + 1.05 : PRIO.plaza + 0.3, W1 = 0.5, dark = ftA.copy(stone).multiplyScalar(0.5);
+          flat.layer = setts ? TL.bricks : TL.path; flat.prio = base; strip(0.26, W1, y + 0.003, stone); fade(0, dark, 0.26, stone, y + 0.003);
+          flat.layer = -1; flat.prio = base + 0.1; strip(W1, W1 + 0.018, y + 0.004, FT_DARK);                          // the joint the slabs are cut to
+          if (!setts) for (let t = Math.ceil(a / 1.6) * 1.6; t < c; t += 1.6) flat.dquad(...P(t - 0.006, 0.1).slice(0, 2), ...P(t + 0.006, 0.1).slice(0, 2), ...P(t + 0.006, W1).slice(0, 2), ...P(t - 0.006, W1).slice(0, 2), groundAt, y + 0.004, FT_DARK);
+          if (r < 0.4) { flat.layer = TL.grass; flat.prio = base + 0.15; flat.fr = null; strip(0.05, 0.3, y + 0.006, FT_MOSS, 0.62, 0.05); }   // moss creeping out of the corner
+        } else {
+          flat.fr = null; flat.layer = TL.sand; flat.prio = PRIO.creep; const dark = ftA.copy(earth).multiplyScalar(0.45);
+          fade(0, dark, 0.3, earth, y + 0.008); const e0 = first ? a - 0.62 : a, e1 = last ? c + 0.62 : c;   // mitred, so two beds meet round a corner
+          flat.strip(P(a0, 0.3, y + 0.008, earth, 1), P(c0, 0.3, y + 0.008, earth, 1), P(e1, 0.62, y + 0.008, earth, 0), P(e0, 0.62, y + 0.008, earth, 0));
+        }
+      });
+    });
+    flat.layer = l0; flat.prio = p0; flat.fr = f0;
+  }
+  // the footing: a low step of stone in front of the base course, its top edge bevelled, on the slope of the ground
+  function wallFoot(geo, b, plH, col, doors, shop, K, idx) {
+    const hi = shop ? 0.035 : 0.13, bv = shop ? 0.02 : 0.055, face = ftA.copy(col).lerp(FT_STONE[0], 0.45), low = ftB.copy(face).multiplyScalar(0.42), top = ftC.copy(face).lerp(WHITE1, 0.22), hh = idx * 71 + Math.round(b.cz);
+    const put = (a, c, d, colr, n) => { geo.vert(a[0], a[1], a[2], n[0], n[1], n[2], colr, 0, 0); };
+    let well = hash(hh + 1) < 0.4 && !shop;
+    footRuns(b, (w, a, c, x, z, first, last) => {
+      const { x1, z1, ux, uz, nx, nz, L, i } = w, door = doors && doors.find(d => d.i === i), D = DB + 0.085, D2 = DB + 0.028;
+      const runs = [], d0 = door ? door.a - 0.78 : 0, d1 = door ? door.a + 0.78 : 0, aa = first ? -D : a, cc = last ? L + D : c;
+      if (!door || cc <= d0 || aa >= d1) runs.push([aa, cc]); else { if (d0 - aa > 0.05) runs.push([aa, d0]); if (cc - d1 > 0.05) runs.push([d1, cc]); }
+      const gy = (t, d) => curbY(x1 + ux * t + nx * d, z1 + uz * t + nz * d), pt = (t, d, y) => [x1 + ux * t + nx * d, y, z1 + uz * t + nz * d];
+      for (const [t0, t1] of runs) {
+        const y0 = gy(Math.max(0.05, Math.min(L - 0.05, t0)), D + 0.05), y1 = gy(Math.max(0.05, Math.min(L - 0.05, t1)), D + 0.05), bury = paveAt(x + nx * 0.25, z + nz * 0.25) ? 0.1 : 0.02, cap = b.base + plH - 0.1; if (y0 + hi > cap && y1 + hi > cap) continue;
+        const A = [pt(t0, D, y0 - bury), pt(t1, D, y1 - bury), pt(t1, D, Math.min(cap, y1 + hi)), pt(t0, D, Math.min(cap, y0 + hi))], B = [pt(t1, D2, Math.min(cap, y1 + hi) + bv), pt(t0, D2, Math.min(cap, y0 + hi) + bv)], N = [nx, 0, nz], M = [nx * 0.7, 0.7, nz * 0.7];
+        // wound like the walls: dark at the ground, pale on the bevel
+        put(A[0], 0, 0, low, N); put(A[1], 0, 0, low, N); put(A[2], 0, 0, face, N); put(A[0], 0, 0, low, N); put(A[2], 0, 0, face, N); put(A[3], 0, 0, face, N);
+        put(A[3], 0, 0, top, M); put(A[2], 0, 0, top, M); put(B[0], 0, 0, face, M); put(A[3], 0, 0, top, M); put(B[0], 0, 0, face, M); put(B[1], 0, 0, face, M);
+      }
+      if (!K) return;
+      for (let k = 0, kn = Math.max(1, Math.round((c - a) / 2.4)); k < kn; k++) plant(w, door, a + (c - a) * k / kn, a + (c - a) * (k + 1) / kn, gy);
+    });
+    function plant(w, door, a, c, gy) {   // what stands along the foot: a light well, weeds
+      const { x1, z1, ux, uz, nx, nz, i } = w, D = DB + 0.085, mid = (a + c) / 2, x = x1 + ux * mid, z = z1 + uz * mid, near = door && Math.abs(mid - door.a) < 2.6, r = hash(hh + Math.round(x * 5) + Math.round(z * 3)), ox = x + nx * (D + 0.02), oz = z + nz * (D + 0.02), yaw = Math.atan2(-nx, -nz); if (near) return;
+      const slope = Math.abs(gy(mid - 0.5, 0.5) - gy(mid + 0.5, 0.5));
+      if (well && slope < 0.05 && paveAt(x + nx * 0.5, z + nz * 0.5) && c - a > 1.4 && r < 0.6) { well = false; kitPut(K, idx, 'well', ox, gy(mid, 0.45), oz, yaw, 1, 1, 1); }
+      else if (r < (shop ? 0.12 : 0.42)) { const t = a + (c - a) * hash(hh + i * 7 + Math.round(x)); if (!door || Math.abs(t - door.a) > 1.1) kitPut(K, idx, 'weeds', x1 + ux * t + nx * (D + 0.03), gy(t, D + 0.03) - 0.01, z1 + uz * t + nz * (D + 0.03), yaw + (r > 0.2 ? 0.2 : -0.15), 0.8 + r * 1.3, 0.75 + r, 1); }
+    }
+  }
+  function footGeos(out) {
+    const put = (n, fn) => { const m = new Merge(); fn(m); out[n] = shared(m.build()); };
+    // what the Montreal staircase (tools/city_models.py stair, the same path) gets on top: a steel nosing and a bracket under every
+    // tread, a middle rail with diamonds, newels with a ball at the foot, ties to the wall; and the stone it lands on
+    const path = t => [-t * 4.1, 3.3 * (1 - t), -(0.55 + 0.75 * Math.max(0, t - 0.45) ** 1.6)];
+    const edge = (t, s, dy) => { const a = path(Math.max(0, t - 0.02)), b = path(Math.min(1, t + 0.02)), dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), p = path(t); return [p[0] + dz / L * s, p[1] + (dy || 0), p[2] - dx / L * s, dx / L, dz / L]; };
+    put('stairx', m => {
+      const W1 = 0xffffff, go = (a, b, r, r2) => seg(m, STICK, W1, a[0], a[1], a[2], b[0], b[1], b[2], r, r2); m.as(3);
+      for (let i = 0; i < 15; i++) {
+        const t = (i + 0.7) / 15, y = 3.3 - (i + 1) * 3.3 / 16, a = edge(t, -0.46), b = edge(t, 0.46), sh = (p, o, yy) => [p[0] + p[3] * o, yy, p[2] + p[4] * o];
+        go(sh(a, 0.15, y - 0.004), sh(b, 0.15, y - 0.004), 0.034, 0.052); go(sh(a, -0.13, y - 0.012), sh(b, -0.13, y - 0.012), 0.02, 0.03);
+        for (const p of [a, b]) go(sh(p, -0.1, y - 0.13), sh(p, 0.12, y - 0.02), 0.016, 0.03);
+      }
+      for (const s of [-0.46, 0.46]) {
+        for (let i = 0; i < 8; i++) { go(edge(i / 8, s, 0.47), edge((i + 1) / 8, s, 0.47), 0.02, 0.014); go(edge(i / 8, s, 0.03), edge((i + 1) / 8, s, 0.03), 0.02, 0.014); }
+        for (let i = 0; i < 11; i++) { const t = (i + 1) / 12, d = 0.028, T = edge(t, s, 0.86), B = edge(t, s, 0.54), l = edge(t - d, s, 0.7 - d * 3.3), r = edge(t + d, s, 0.7 + d * 3.3); if (i % 2) for (const [p, q] of [[T, l], [l, B], [B, r], [r, T]]) go(p, q, 0.012); else { go(edge(t, s, 0.04), edge(t, s, 0.92), 0.014); m.add(SPHERE, W1, B[0], B[1] + 0.16, B[2], 0, 0, 0, 0.045, 0.08, 0.045); } }
+        const f = edge(1, s, 0); m.box(0.06, 1.04, 0.06, W1, f[0], 0.52, f[2]); m.box(0.1, 0.06, 0.1, W1, f[0], 0.03, f[2]); m.box(0.085, 0.03, 0.085, W1, f[0], 1.05, f[2]); m.add(SPHERE, W1, f[0], 1.12, f[2], 0, 0, 0, 0.12, 0.12, 0.12);
+      }
+      for (const t of [0.16, 0.42]) { const p = edge(t, 0.46, -0.1), q = edge(t, -0.46, -0.1), w = Math.abs(p[2]) < Math.abs(q[2]) ? p : q; go(w, [w[0], w[1], 0], 0.035); m.box(0.12, 0.12, 0.02, W1, w[0], w[1], -0.01); }
+    });
+    put('stairpad', m => { const p = path(1); m.box(0.62, 0.09, 1.26, 0xaaa396, p[0] - 0.05, 0.012, p[2]); m.box(0.56, 0.012, 1.2, 0xbdb6a9, p[0] - 0.05, 0.06, p[2]); m.box(0.012, 0.003, 1.2, 0x6b665e, p[0] - 0.05, 0.0675, p[2]); });
+    put('weeds', m => {   // a dandelion, grass and clover out of the joint
+      m.as(8); const leaf = (x, z, a, len, up, w, col) => { let px = x, py = 0, pz = z; for (let i = 0; i < 3; i++) { const e = up * (1 - i * 0.42), l = len / 3, qx = px + Math.sin(a) * Math.cos(e) * l, qy = py + Math.sin(e) * l, qz = pz - Math.abs(Math.cos(a)) * Math.cos(e) * l; seg(m, STICK, col, px, py, pz, qx, qy, qz, w * (1 - i * 0.28), 0.006); px = qx; py = qy; pz = qz; } return [px, py, pz]; };
+      for (let i = 0; i < 9; i++) leaf((i - 4) * 0.045, -0.01 - (i % 3) * 0.012, (i - 4) * 0.35, 0.16 + (i * 7 % 5) * 0.03, 1.25, 0.013, [0x7fa24a, 0x6b9140, 0x94b057][i % 3]);
+      for (let i = 0; i < 6; i++) leaf(-0.3, -0.03, (i - 2.5) * 0.75, 0.15, 0.5, 0.035, 0x55823a);
+      leaf(-0.3, -0.03, 0.2, 0.2, 1.45, 0.009, 0x86a558); m.as(null); m.add(SPHERE, 0xffcf2e, -0.29, 0.2, -0.06, 0, 0, 0, 0.055, 0.035, 0.055);
+      m.as(8); for (let i = 0; i < 8; i++) m.add(SPHERE, i % 2 ? 0x5d8f3f : 0x76a54e, 0.3 + (i % 4 - 1.5) * 0.05, 0.03 + (i % 3) * 0.012, -0.03 - (i >> 2) * 0.05, 0, i, 0, 0.06, 0.016, 0.06); m.as(null);
+    });
+    put('shoe', m => {   // the elbow under a downpipe, its stone and the little grated gully
+      m.as(3); seg(m, STICK, 0x3a3d42, 0, 0.34, -0.17, 0, 0.16, -0.17, 0.1); seg(m, STICK, 0x3a3d42, 0, 0.19, -0.16, 0, 0.09, -0.3, 0.1); m.box(0.13, 0.03, 0.13, 0x4a4e55, 0, 0.35, -0.17); m.as(null);
+      m.box(0.36, 0.05, 0.42, 0xa09a8e, 0, 0.012, -0.4); m.box(0.22, 0.012, 0.3, 0x6e6a62, 0, 0.034, -0.42); m.as(3); for (let i = 0; i < 5; i++) m.box(0.022, 0.014, 0.24, 0x50545c, -0.08 + i * 0.04, 0.041, -0.43); m.as(null);
+    });
+    put('well', m => {   // a cellar's light well in the pavement: a stone frame, dark below, an iron grate over it
+      m.box(1.24, 0.04, 0.62, 0xa8a297, 0, 0.004, -0.31); m.box(1.06, 0.042, 0.44, 0x15161a, 0, 0.0055, -0.31); m.as(3); for (let i = 0; i < 17; i++) m.box(0.02, 0.018, 0.44, 0x3c4048, -0.51 + i * 0.064, 0.026, -0.31); for (const z of [-0.18, -0.44]) m.box(1.06, 0.014, 0.025, 0x4a4e57, 0, 0.026, z); m.as(null);
+    });
+  }
+  function stoop(K, b, d, idx, st) {   // st = the wall's style: boards get wooden steps, brick brick ones, the rest cut stone
+    const h = hash(idx * 53 + d.i), hm = hash(idx * 59 + 4); d.mat = st === 4 ? hm < 0.75 ? 'W' : 'S' : st <= 1 ? hm < 0.5 ? 'B' : 'S' : 'S';
+    const yaw = Math.atan2(-d.nx, -d.nz), top = b.base + DOOR_Y;
+    kitPut(K, idx, 'step' + (d.mat || 'S') + (d.side ? d.side > 0 ? 'L' : 'R' : 'F') + d.steps, d.x, top, d.z, yaw, 1, d.rise / (d.steps * 0.185), 1, STOOPC[Math.floor(h * 4)]);
+    K[K.length - 1].push(KIT_I['far' + (d.side ? d.side > 0 ? 'L' : 'R' : 'F') + d.steps], FAR_TINT[d.mat]);
     kitPut(K, idx, h > 0.45 && b.h > 3.4 + DOOR_Y ? 'porch' : 'doorway', d.x, top, d.z, yaw, 1, 1, 1, TRIM[Math.floor(hash(idx * 13 + 7) * TRIM.length)]);
     d.top = top;
     b.stoops = (b.stoops || []).filter(q => q.i !== d.i); b.stoops.push(d);
     if (!b.stoopIx) { b.stoopIx = true; addToBuckets(stoopB, b.x0 - 4, b.z0 - 4, b.x1 + 4, b.z1 + 4, b); }
   }
   // the pieces: origin = the door's sill at the wall, looking along -z (so out of the wall = -z, along it = -x)
+  // 2026-12-31 (the user: "upgrade the model of the stairs into buildings, more detail from all sides"): S cut stone, B brick with
+  // stone treads, W wood. Treads with a round nosing over set-back risers, cheek walls of laid blocks (or wooden stringers and
+  // lattice), a coping, newels with a ball or a flower urn, railings with bars a hand apart, a handrail that curls at the foot,
+  // a boot scraper, a drain. s = metres along the flight (0 = the wall, or the middle of the door), t = across it.
+  const BALL = new THREE.IcosahedronGeometry(0.5, 0).toNonIndexed();   // small knobs: 20 faces, not 80
   function stepGeos(out) {
-    const ST = 0x8b857b, LIP = 0xa39d92, IR = 0x24262b, dy = 0.185, land = 0.75, put = (n, fn) => { const m = new Merge(); fn(m); out[n] = shared(m.build()); };
-    for (let n = 1; n <= STEPS; n++) for (const [L, side] of [['F', 0], ['L', 1], ['R', -1]]) put('step' + L + n, m => {
-      const at = (a, a2, y, d0, d1) => { const h = n * dy + y + 0.45; m.box(a2 - a, h - 0.045, d1 - d0, ST, -(a + a2) / 2, y - 0.045 - (h - 0.045) / 2, -(d0 + d1) / 2); m.box(a2 - a + 0.04, 0.045, d1 - d0 + 0.03, LIP, -(a + a2) / 2, y - 0.0225, -(d0 + d1) / 2 - 0.012); };
-      at(-0.62, 0.62, 0, 0, land);
-      for (let k = 1; k < n; k++) { const e = (k - 1) * 0.27; if (side) { const u = 0.62 + e; at(side > 0 ? u : -u - 0.27, side > 0 ? u + 0.27 : -u, -dy * k, 0, land); } else at(-0.62, 0.62, -dy * k, land + e, land + e + 0.27); }
-      const end = (n - 1) * 0.27, yb = -dy * (n - 1), H = 0.82, bar = (a, d, y, a2, d2, y2) => seg(m, STICK, IR, -a, y + H, -d, -a2, y2 + H, -d2, 0.02), post = (a, d, y) => m.box(0.026, H, 0.026, IR, -a, y + H / 2, -d);
-      if (side) {
-        const a0 = -side * 0.59, a1 = side * 0.6, a2 = side * (0.6 + end), z = land - 0.05;
-        bar(a0, 0.04, 0, a0, z, 0); bar(a0, z, 0, a1, z, 0); if (n > 1) bar(a1, z, 0, a2, z, yb);
-        for (let q = 0; q <= 6; q++) post(a0 + (a1 - a0) * q / 6, z, 0); post(a0, 0.25, 0); post(a0, 0.48, 0); for (let k = 1; k < n; k++) post(side * (0.62 + (k - 0.5) * 0.27), z, -dy * k);
-      } else for (const a of [-0.59, 0.59]) { bar(a, 0.04, 0, a, land, 0); if (n > 1) bar(a, land, 0, a, land + end, yb); for (const d of [0.2, 0.45, 0.7]) post(a, d, 0); for (let k = 1; k < n; k++) post(a, land + (k - 0.5) * 0.27, -dy * k); }
+    const dy = 0.185, land = 0.75, IR = 0x24262b, put = (n, fn) => { const m = new Merge(); fn(m); out[n] = shared(m.build()); };
+    const PAL = { S: { body: 0x7d776d, blk: [0xa29b8e, 0x989184, 0xaca597, 0x918a7d], lip: 0xb9b3a6, ris: 0x86807a, cw: 0.4, ch: 0.2 }, B: { body: 0x9d958a, blk: [0x9a4f3b, 0x8a4331, 0xa85b44, 0x7c3d30], lip: 0xb9b3a6, ris: 0x8e4a38, cw: 0.24, ch: 0.095 }, W: { lip: 0xb08d63, lip2: 0xa58259, ris: 0xece6d8, wh: 0xf4efe3, dark: 0x3a332b } };
+    for (const M of 'SBW') for (let n = 1; n <= STEPS; n++) for (const [L, side] of [['F', 0], ['L', 1], ['R', -1]]) put('step' + M + L + n, m => {
+      const C = PAL[M], S0 = side ? -0.62 : 0, S1 = side ? 0.62 : land, E = S1 + (n - 1) * 0.27, yb = -dy * (n - 1), bot = -n * dy - 0.07,   // they end just in the ground (footLine says why)
+        T0 = side ? 0 : -0.62, T1 = side ? land : 0.62;
+      const at = (s, t, y) => side ? [-side * s, y, -t] : [-t, y, -s];
+      const box = (s0, s1, y0, y1, t0, t1, col) => { const c = at((s0 + s1) / 2, (t0 + t1) / 2, (y0 + y1) / 2), a = s1 - s0, b = t1 - t0; m.add(UNIT_BOX, col, c[0], c[1], c[2], 0, 0, 0, side ? a : b, y1 - y0, side ? b : a); };
+      const bar = (s, t, y, s2, t2, y2, col, r, r2) => { const a = at(s, t, y), b = at(s2, t2, y2); seg(m, STICK, col, a[0], a[1], a[2], b[0], b[1], b[2], r, r2); };
+      const prism = (pts, t0, t1, col) => {   // a plate cut to the outline pts [[s, y]...], from t0 to t1 across
+        const sh = new THREE.Shape(); pts.forEach(([s, y], i) => sh[i ? 'lineTo' : 'moveTo'](side ? -side * s : s, y));
+        m.add(new THREE.ExtrudeGeometry(sh, { depth: t1 - t0, bevelEnabled: false }), col, side ? 0 : -t1, 0, side ? -t1 : 0, 0, side ? 0 : Math.PI / 2, 0);
+      };
+      const nose = (s, y, t0, t1, col) => { const c = at(s, (t0 + t1) / 2, y); m.add(CYL8, col, c[0], c[1], c[2], side ? Math.PI / 2 : 0, 0, side ? 0 : Math.PI / 2, 0.05, t1 - t0, 0.05); };
+      const lineY = s => s <= S1 ? 0 : -dy * (s - S1) / 0.27, wood = M === 'W', iron = () => m.as(3), plain = () => m.as(null);
+      // which edges have a side wall: both of a straight flight; the outer one and the far end of a flight along the wall
+      const cheeks = side ? [[T1, T1 + 0.14, 1]] : [[T0 - 0.14, T0, -1], [T1, T1 + 0.14, 1]];
+      // --- the steps
+      if (wood) {
+        m.as(10);
+        for (let k = 0; k < n; k++) {
+          m.as(10); const a = k ? S1 + (k - 1) * 0.27 : S0, c = k ? a + 0.27 : S1, y = -dy * k, w = (c - a + (k ? 0.03 : 0)) / (k ? 2 : 5);
+          for (let i = 0; i < (k ? 2 : 5); i++) box(a + i * w + (i ? 0.004 : 0), a + (i + 1) * w - 0.004 + (i === (k ? 1 : 4) ? 0.034 : 0), y - 0.036, y, T0 - 0.02, T1 + 0.02, i % 2 ? C.lip : C.lip2);
+          nose(c + 0.03, y - 0.018, T0 - 0.02, T1 + 0.02, C.lip); plain();
+          box(c - 0.03, c - 0.008, y - dy - (k === n - 1 ? 0.07 : 0), y - 0.036, T0, T1, C.ris);
+        }
+        box(S0 + 0.02, S1 - 0.06, bot, -0.06, T0 + 0.08, T1 - 0.08, C.dark);   // the dark under the boards
+      } else {
+        for (let k = 0; k < n; k++) {
+          const a = k ? S1 + (k - 1) * 0.27 : S0, c = k ? a + 0.27 : S1, y = -dy * k;
+          box(a - 0.02, c - 0.02, bot, y - 0.055, T0, T1, C.ris);                                            // the riser, set back
+          box(a, c + 0.012, y - 0.055, y, T0 - 0.004, T1 + 0.004, C.lip); nose(c + 0.012, y - 0.0275, T0, T1, C.lip);
+          box(c - 0.021, c - 0.017, y - 0.078, y - 0.055, T0, T1, 0x4e4a44);                                     // the shadow under the lip
+          const tm = (T0 + T1) / 2; if (k) box(a + 0.03, c - 0.01, y, y + 0.003, tm - 0.24, tm + 0.2, 0xbeb8ab);         // worn pale where everybody treads
+          if (M === 'S' && k && k % 2) box(a + 0.02, c + 0.036, y - 0.053, y + 0.002, tm + 0.31 - 0.004, tm + 0.31 + 0.004, 0x6b665e);   // the joint between two stones
+        }
+        const sm = (S0 + S1) / 2, tm = (T0 + T1) / 2; box(S0 + 0.02, S1, 0, 0.002, tm - 0.004, tm + 0.004, 0x6b665e); box(sm - 0.004, sm + 0.004, 0, 0.002, T0, T1, 0x6b665e);
+      }
+      // --- the cheeks: a dark core with laid blocks standing out of it, a sloping coping on top
+      const face = (t0, t1, d) => {   // blocks on the outer face of one cheek
+        const tf = d > 0 ? t1 : t0, rows = Math.ceil((0.06 - bot) / C.ch);
+        for (let r = 0; r < rows; r++) {
+          const y0 = bot + r * C.ch, y1 = y0 + C.ch - 0.012; 
+          for (let q = -1, SA = S0 - (side ? 0.14 : 0), s = SA - (r % 2) * C.cw / 2; s < E; s += C.cw, q++) {
+            const a = Math.max(SA, s), c = Math.min(E, s + C.cw - 0.012), hi = Math.max(lineY(a), lineY(c)), low = Math.min(lineY(a), lineY(c)); if (c - a < 0.05 || y0 + 0.03 > low + 0.05) continue;
+            box(a, c, y0, Math.min(y1, low + 0.05), d > 0 ? tf - 0.01 : tf - 0.013, d > 0 ? tf + 0.013 : tf + 0.01, C.blk[(r * 7 + q * 3 + 21) % 4]); if (hi === low && y1 > hi) break;
+          }
+        }
+      };
+      const pier = (s, t, y) => {   // the newel at the foot: a block with a cap, and a ball or an urn of flowers on it
+        const h = 0.5; box(s - 0.11, s + 0.11, bot, y + h, t - 0.11, t + 0.11, M === 'B' ? C.blk[0] : C.blk[2]); box(s - 0.135, s + 0.135, bot, y - dy + 0.1, t - 0.135, t + 0.135, C.lip);
+        box(s - 0.145, s + 0.145, y + h, y + h + 0.05, t - 0.145, t + 0.145, C.lip); box(s - 0.11, s + 0.11, y + h + 0.05, y + h + 0.08, t - 0.11, t + 0.11, C.blk[1]);
+        if (M === 'B') for (let r = 1; r < 5; r++) box(s - 0.112, s + 0.112, y + h - r * 0.1, y + h - r * 0.1 + 0.01, t - 0.112, t + 0.112, C.body);
+        const [x, , z] = at(s, t, 0), Y = y + h + 0.08;
+        if (n % 2) { m.add(CYL, C.blk[1], x, Y + 0.02, z, 0, 0, 0, 0.12, 0.04, 0.12); m.add(SPHERE, C.lip, x, Y + 0.12, z, 0, 0, 0, 0.2, 0.2, 0.2); }
+        else { m.add(CYL, C.lip, x, Y + 0.025, z, 0, 0, 0, 0.13, 0.05, 0.13); m.add(CONE, C.lip, x, Y + 0.1, z, Math.PI, 0, 0, 0.28, 0.22, 0.28); m.add(CYL, C.lip, x, Y + 0.17, z, 0, 0, 0, 0.27, 0.035, 0.27);
+          m.as(8); for (let i = 0; i < 6; i++) { const a = i * 1.05, r = i ? 0.075 : 0; m.add(SPHERE, i % 2 ? 0x4f8a3c : 0x67a048, x + Math.cos(a) * r, Y + 0.23 + (i % 3) * 0.02, z + Math.sin(a) * r, 0, a, 0, 0.13, 0.11, 0.13); } plain();
+          for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.4, r = 0.04 + 0.06 * (i % 2); m.add(BALL, [0xe8485a, 0xffd24a, 0xf58ab0][i % 3], x + Math.cos(a) * r, Y + 0.3 + (i % 3) * 0.015, z + Math.sin(a) * r, 0, 0, 0, 0.05, 0.045, 0.05); } }
+      };
+      const H = 0.86, CP = wood ? 0 : 0.1;   // CP: how far the coping stands above the treads' line
+      const rail = (t, far) => {   // a railing from the wall (or the far end) down to the foot
+        const a = far == null ? S0 + (side ? 0 : 0.05) : far, col = wood ? C.wh : IR, r = wood ? 0.075 : 0.05, e = E - (wood ? 0.02 : 0.04); if (!wood) iron();
+        bar(a, t, H, S1, t, H, col, r, 0.03); bar(a, t, CP + 0.07, S1, t, CP + 0.07, col, wood ? 0.05 : 0.022);
+        if (n > 1) { bar(S1, t, H, e, t, lineY(e) + H, col, r, 0.03); bar(S1, t, CP + 0.07, e, t, lineY(e) + CP + 0.07, col, wood ? 0.05 : 0.022); }
+        const cnt = Math.max(2, Math.round((e - a) / (wood ? 0.13 : 0.12)));
+        for (let q = 0; q < cnt; q++) { const s = a + (e - a) * (q + 0.5) / cnt, y = lineY(s); box(s - (wood ? 0.017 : 0.008), s + (wood ? 0.017 : 0.008), y + CP + 0.05, y + H - 0.01, t - (wood ? 0.017 : 0.008), t + (wood ? 0.017 : 0.008), col); if (!wood && q % 3 === 1) { const p = at(s, t, y + 0.52); m.add(BALL, col, p[0], p[1], p[2], 0, 0, 0, 0.045, 0.075, 0.045); } }
+        for (const s of side && far == null ? [S0, S1] : [S1]) { const w = wood ? 0.045 : 0.018; box(s - w, s + w, wood ? bot : 0, H + 0.03, t - w, t + w, col); const p = at(s, t, H + 0.06); m.add(BALL, col, p[0], p[1], p[2], 0, 0, 0, wood ? 0.1 : 0.06, wood ? 0.1 : 0.06, wood ? 0.1 : 0.06); }
+        const ye = lineY(e); if (wood) { box(e - 0.05, e + 0.05, bot, ye + H + 0.08, t - 0.05, t + 0.05, col); box(e - 0.068, e + 0.068, ye + H + 0.08, ye + H + 0.105, t - 0.068, t + 0.068, col); const p = at(e, t, ye + H + 0.15); m.add(BALL, col, p[0], p[1], p[2], 0, 0, 0, 0.11, 0.11, 0.11); box(e - 0.062, e + 0.062, ye - dy - 0.02, ye - dy + 0.12, t - 0.062, t + 0.062, col); }
+        else { let s = e, y = ye + H; for (const [a1, l] of [[0, 0.09], [-0.7, 0.05], [-1.6, 0.05], [-2.6, 0.05], [-3.6, 0.04]]) { const s2 = s + Math.cos(a1) * l, y2 = y + Math.sin(a1) * l; bar(s, t, y, s2, t, y2, col, r * 0.8, 0.026); s = s2; y = y2; } }   // it curls under itself
+        plain();
+      };
+      for (const [t0, t1, d] of cheeks) {
+        const tm = (t0 + t1) / 2, out = [[S0, bot], [E, bot], [E, yb + 0.06], [S1, 0.06], [S0, 0.06]];
+        if (n === 1) out.splice(2, 1);
+        if (wood) {
+          if (n > 1) prism([[S1 - 0.02, -0.04], [S1 - 0.02, -0.34], [E, yb - 0.3 - 0.04], [E + 0.01, yb - 0.04]], d > 0 ? T1 - 0.01 : T0 - 0.03, d > 0 ? T1 + 0.03 : T0 + 0.01, C.wh);   // the stringer
+          const tf = d > 0 ? T1 : T0; box(S0, S1 + 0.02, -0.2, -0.036, tf - 0.02, tf + 0.02, C.wh);
+          // lattice under the landing
+          const lo = bot, hi = -0.2; if (n > 1) for (const k of [1, -1]) for (let s = S0 - (hi - lo); s < S1 + (hi - lo); s += 0.13) { let a = s, c = s + (hi - lo), ya = k > 0 ? lo : hi, yc = k > 0 ? hi : lo; const g = (yc - ya) / (c - a); if (a < S0) { ya += (S0 - a) * g; a = S0; } if (c > S1) { yc -= (c - S1) * g; c = S1; } if (c - a > 0.04) bar(a, tf + 0.004 * k * d, ya, c, tf + 0.004 * k * d, yc, C.wh, 0.026, 0.01); }
+          plain();
+        } else {
+          prism(out, t0, t1, C.body); face(t0, t1, d);
+          box(S0, S1, 0.06, CP, t0 - 0.02, t1 + 0.02, C.lip);
+          if (n > 1) prism([[S1, 0.06], [E, yb + 0.06], [E, yb + CP], [S1, CP]], t0 - 0.02, t1 + 0.02, C.lip);
+          pier(E + 0.04, tm, yb);
+        }
+        if (n > 1 || side) rail(wood ? (d > 0 ? T1 - 0.03 : T0 + 0.03) : tm);
+        if (!wood && n > 2) { const [x, , z] = at((S0 + S1) / 2 + 0.1, d > 0 ? t1 + 0.012 : t0 - 0.012, 0), rx = side ? Math.PI / 2 : 0, rz = side ? 0 : Math.PI / 2; m.add(CYL8, C.lip, x, -dy * n + 0.14, z, rx, 0, rz, 0.13, 0.03, 0.13); m.add(CYL8, 0x17181a, x, -dy * n + 0.14, z, rx, 0, rz, 0.085, 0.036, 0.085); }   // where the rain runs out
+      }
+      if (side) {   // the far end of a landing along the wall
+        const t1 = T1 + 0.14; if (!wood) { box(S0 - 0.14, S0, bot, 0.06, 0, t1, C.body); box(S0 - 0.16, S0, 0.06, CP, 0, t1 + 0.02, C.lip); for (let r = 0; r < Math.ceil((0.05 - bot) / C.ch); r++) for (let t = -(r % 2) * C.cw / 2, q = 0; t < t1; t += C.cw, q++) { const a = Math.max(0, t), c = Math.min(t1, t + C.cw - 0.012), y = bot + r * C.ch; if (c - a > 0.05) box(S0 - 0.153, S0 - 0.13, y, Math.min(0.05, y + C.ch - 0.012), a, c, C.blk[(r * 5 + q * 3) % 4]); } }
+        const s = wood ? S0 + 0.03 : S0 - 0.07, col = wood ? C.wh : IR, r = wood ? 0.017 : 0.008; if (wood) { box(S0 - 0.02, S0 + 0.02, -0.2, -0.036, 0, T1, C.wh); box(S0, S0 + 0.03, bot, -0.2, 0, T1, C.ris); } else iron();
+        const te = wood ? T1 - 0.03 : T1 + 0.07; bar(s, 0.03, H, s, te, H, col, wood ? 0.075 : 0.05, 0.03); bar(s, 0.03, CP + 0.07, s, te, CP + 0.07, col, wood ? 0.05 : 0.022);
+        for (let q = 0; q < 6; q++) { const t = 0.05 + (te - 0.05) * (q + 0.5) / 6; box(s - r, s + r, CP + 0.05, H - 0.01, t - r, t + r, col); } plain();
+      }
+      // a boot scraper on the landing beside the door
+      { const s = side ? S0 + 0.12 : 0.3, t = side ? T1 - 0.16 : T1 - 0.1; iron(); for (const o of [-0.07, 0.07]) { box(s + (side ? o : 0) - 0.008, s + (side ? o : 0) + 0.008, 0, 0.13, t + (side ? 0 : o * 0.4) - 0.008, t + (side ? 0 : o * 0.4) + 0.008, IR); } if (side) box(s - 0.075, s + 0.075, 0.07, 0.085, t - 0.012, t + 0.012, IR); else box(s - 0.012, s + 0.012, 0.07, 0.085, t - 0.03, t + 0.03, IR); plain(); }
     });
-    for (const porch of [0, 1]) put(porch ? 'porch' : 'doorway', m => {   // a frame round the wall's own painted door, a mat, on some houses a little roof
-      for (const x of [-0.6, 0.6]) m.box(0.14, 2.14, 0.1, 0xffffff, x, 1.07, -0.05); m.box(1.46, 0.17, 0.14, 0xffffff, 0, 2.16, -0.07); m.box(0.74, 0.018, 0.42, 0x6a5a48, 0, 0.012, -0.36);
-      if (porch) { m.box(1.72, 0.08, 0.72, 0xffffff, 0, 2.36, -0.36); m.box(1.8, 0.035, 0.77, 0xb9b4a8, 0, 2.42, -0.38); for (const x of [-0.72, 0.72]) { m.box(0.06, 0.34, 0.06, 0xffffff, x, 2.17, -0.04); m.box(0.05, 0.05, 0.62, 0xffffff, x, 2.18, -0.32, 0.5); } }
+    // the same flights seen from across the street: the same outline, few triangles
+    for (let n = 1; n <= STEPS; n++) for (const [L, side] of [['F', 0], ['L', 1], ['R', -1]]) put('far' + L + n, m => {
+      const S0 = side ? -0.62 : 0, S1 = side ? 0.62 : land, E = S1 + (n - 1) * 0.27, bot = -n * dy - 0.07, T0 = side ? 0 : -0.62, T1 = side ? land : 0.62;
+      const at = (s, t, y) => side ? [-side * s, y, -t] : [-t, y, -s], box = (s0, s1, y0, y1, t0, t1, col) => { const c = at((s0 + s1) / 2, (t0 + t1) / 2, (y0 + y1) / 2); m.add(UNIT_BOX, col, c[0], c[1], c[2], 0, 0, 0, side ? s1 - s0 : t1 - t0, y1 - y0, side ? t1 - t0 : s1 - s0); };
+      for (let k = 0; k < n; k++) { const a = k ? S1 + (k - 1) * 0.27 : S0, c = k ? a + 0.27 : S1, y = -dy * k; box(a, c, bot, y - 0.05, T0, T1, 0x8f887c); box(a, c + 0.03, y - 0.05, y, T0, T1, 0xb9b3a6);
+        for (const t of side ? [T1 + 0.07] : [T0 - 0.07, T1 + 0.07]) { box(a, c, bot, y + 0.07, t - 0.07, t + 0.07, 0xa29b8e); for (const s of k ? [(a + c) / 2] : [a + 0.1, (a + c) / 2, c - 0.1]) box(s - 0.012, s + 0.012, y, y + 0.86, t - 0.012, t + 0.012, 0x24262b); } }
+      for (const t of side ? [T1 + 0.07] : [T0 - 0.07, T1 + 0.07]) { const p = at(S0, t, 0.86), q = at(S1, t, 0.86), r = at(E, t, 0.86 - dy * (n - 1)); seg(m, STICK, 0x24262b, p[0], p[1], p[2], q[0], q[1], q[2], 0.045); if (n > 1) seg(m, STICK, 0x24262b, q[0], q[1], q[2], r[0], r[1], r[2], 0.045); box(E - 0.07, E + 0.15, bot, -dy * (n - 1) + 0.55, t - 0.11, t + 0.11, 0xa29b8e); box(E - 0.04, E + 0.12, -dy * (n - 1) + 0.55, -dy * (n - 1) + 0.75, t - 0.08, t + 0.08, 0xb9b3a6); }
+      if (side) box(S0 - 0.14, S0, bot, 0.1, 0, T1 + 0.14, 0xa29b8e);
+    });
+    for (const porch of [0, 1]) put(porch ? 'porch' : 'doorway', m => {   // a frame round the wall's own painted door, a mat, a lamp, on some houses a little roof
+      const WH = 0xffffff, SH = 0xd9d3c6;
+      for (const x of [-0.6, 0.6]) { m.box(0.14, 2.06, 0.08, WH, x, 1.05, -0.04); m.box(0.08, 1.7, 0.1, SH, x, 1.13, -0.05); m.box(0.18, 0.2, 0.13, WH, x, 0.1, -0.065); m.box(0.18, 0.09, 0.13, WH, x, 2.03, -0.065); }
+      m.box(1.46, 0.17, 0.12, WH, 0, 2.16, -0.06); m.box(1.56, 0.045, 0.19, WH, 0, 2.265, -0.095); m.box(1.2, 0.05, 0.14, 0xb9b3a6, 0, 0.0, -0.06);
+      m.as(6); m.box(0.8, 0.02, 0.46, 0x5d4a38, 0, 0.012, -0.38); m.box(0.7, 0.022, 0.36, 0x8a7050, 0, 0.0135, -0.38); for (const z of [-0.27, -0.49]) m.box(0.66, 0.024, 0.02, 0xb9473a, 0, 0.0145, z); m.as(null);
+      m.as(3); m.box(0.07, 0.16, 0.02, 0x2b2d31, 0.84, 1.78, -0.012); m.box(0.02, 0.02, 0.14, 0x2b2d31, 0.84, 1.84, -0.08); m.add(CONE, 0x2b2d31, 0.84, 1.83, -0.15, 0, 0, 0, 0.17, 0.09, 0.17); m.box(0.1, 0.02, 0.1, 0x2b2d31, 0.84, 1.6, -0.15); for (const x of [-0.045, 0.045]) for (const z of [-0.045, 0.045]) m.box(0.01, 0.18, 0.01, 0x2b2d31, 0.84 + x, 1.7, -0.15 + z); m.as(9); m.box(0.075, 0.16, 0.075, 0xffe2a0, 0.84, 1.7, -0.15); m.as(null);
+      if (porch) {
+        m.box(1.76, 0.07, 0.74, WH, 0, 2.4, -0.37); m.box(1.86, 0.05, 0.8, SH, 0, 2.455, -0.4); m.box(1.94, 0.03, 0.85, 0x55504a, 0, 2.495, -0.425);
+        for (const x of [-0.72, 0.72]) { m.box(0.08, 0.5, 0.05, WH, x, 2.13, -0.025); for (let i = 0; i < 5; i++) { const a = i / 5 * 1.5, c = (i + 1) / 5 * 1.5; seg(m, STICK, WH, x, 1.93 + 0.42 * Math.sin(a), -0.04 - 0.5 * (1 - Math.cos(a)), x, 1.93 + 0.42 * Math.sin(c), -0.04 - 0.5 * (1 - Math.cos(c)), 0.055); } m.add(SPHERE, SH, x, 1.88, -0.05, 0, 0, 0, 0.09, 0.12, 0.09); }
+        for (let i = 0; i < 9; i++) m.box(0.07, 0.05, 0.05, WH, -0.76 + i * 0.19, 2.345, -0.7);
+      }
     });
   }
   // how high the steps are at (x, z) over the world's zero, or -Infinity
@@ -4535,7 +4777,7 @@ float cftWhole() {
         for (let q = 0; q < nb; q++) { const a = (q + 0.5) * cw, y = bayY(b.base, x1 + ux * a + nx * 0.6, z1 + uz * a + nz * 0.6) - 0.1; at('front', a, y, cw / 3.6, (3.2 + b.base - y) / 3.2, 1, kcA); }
         if (sign && floors >= 2) { sign = false; at('tooth', 0.5, b.base + 4.3, 1, 1, 1); }
       }
-      if (pipe) { pipe = false; const a = hash(idx * 43) < 0.5 ? 0.28 : L - 0.28, h = top - 0.35 - y00, m = Math.max(1, Math.round(h / 3)); for (let q = 0; q < m; q++) at('pipe', a, y00 + q * h / m, 1, h / m, 1, PIPE_COL); }
+      if (pipe) { pipe = false; const a = hash(idx * 43) < 0.5 ? 0.28 : L - 0.28, h = top - 0.35 - y00, m = Math.max(1, Math.round(h / 3)); for (let q = 0; q < m; q++) at('pipe', a, y00 + q * h / m, 1, h / m, 1, PIPE_COL); at('shoe', a, curbY(x1 + ux * a + nx * 0.4, z1 + uz * a + nz * 0.4), 1, 1, 1); }
       const foot = a => b.base - Math.max(-0.4, Math.min(1.4, b.base - groundAt(x1 + ux * a + nx, z1 + uz * a + nz)));   // where the ground is, a metres along
       const taken = new Set();   // bays with something built in front of them
       if (!escDone && L > 7) {
@@ -4550,7 +4792,7 @@ float cftWhole() {
           if (wide && (q + (r0 * 10 | 0)) % 2) continue;
           const a = (q + 0.5) * cw; taken.add(q);
           for (let f = 1; f < floors; f++) at('balcony', a, b.base + f * FLOOR_H, sc, 1, 1, iron);
-          if (!stairDone && a + 1.5 * sc + 4.4 < L && !(doors && doors.some(d => d.i === i && d.a > a - 1 && d.a < a + 1.5 * sc + 6.5))) { stairDone = true; const y = foot(a + 1.5 * sc + 4) + 0.03; at('stair', a + 1.5 * sc, y, 1, (b.base + FLOOR_H - y) / 3.3, 1, iron); }
+          if (!stairDone && a + 1.5 * sc + 4.4 < L && !(doors && doors.some(d => d.i === i && d.a > a - 1 && d.a < a + 1.5 * sc + 6.5))) { stairDone = true; const y = foot(a + 1.5 * sc + 4) + 0.03; for (const pc of ['stair', 'stairx', 'stairpad']) at(pc, a + 1.5 * sc, y, 1, (b.base + FLOOR_H - y) / 3.3, 1, pc === 'stairpad' ? null : iron); }
         }
       }
       if (bays) for (let q = nb > 2 ? 1 - (hh & 1) : 0; q < nb; q += 2) {
@@ -4628,19 +4870,118 @@ float cftWhole() {
     }
     if (b.h > 38 && fits(b.cx, b.cz, 1)) { gbox(geo, b.cx, b.cz, top, top + 9, 0.14, 0.14, MAST_COL); gbox(geo, b.cx, b.cz, top + 9, top + 9.5, 0.2, 0.2, MAST_RED); }
   }
-  function gable(geo, p, y, rh, rc, wc) {
-    const P = i => [p[2 * (i % 4)], p[2 * (i % 4) + 1]];
+  // A slanted roof (2026-12-31, the user: "rework the front triangle of the roofs"): the roof reaches over the walls on boards
+  // with some thickness, and the two triangles under it go on with the wall's own material, windows and all (cft-gfx gableEnd).
+  // An end that a neighbour stands against stays flush, so nothing pokes into the house next door.
+  // attic windows: [piece of the kit, wide, high] in metres at scale 1; the same order as the shader's
+  const GWIN = [null, ['gwRound', 0.95, 0.95], ['gwArch', 0.95, 1.35], ['gwSash', 0.9, 1.15], ['gwTwin', 1.7, 1.1], ['gwLun', 1.6, 0.8], ['gwVent', 0.6, 0.6]];
+  const gcA = new THREE.Color(), gcB = new THREE.Color(), gcC = new THREE.Color(), gcD = new THREE.Color(), GPANE = new THREE.Color(0x39434f);
+  function gable(walls, geo, b, y, rc, wc, idx, K) {
+    const p = b.p, rh = b.g, P = i => [p[2 * (i % 4)], p[2 * (i % 4) + 1]];
     const s = Math.hypot(p[2] - p[0], p[3] - p[1]) >= Math.hypot(p[4] - p[2], p[5] - p[3]) ? 0 : 1;
-    const A = P(s), B = P(s + 1), C = P(s + 2), D = P(s + 3);
-    const top = y + rh;
-    const m1 = [(D[0] + A[0]) / 2, top, (D[1] + A[1]) / 2], m2 = [(B[0] + C[0]) / 2, top, (B[1] + C[1]) / 2];
-    const v = q => [q[0], y, q[1]];
-    geo.tri(v(A), v(B), m2, rc, 0, 1, 0); geo.tri(v(A), m2, m1, rc, 0, 1, 0);
-    geo.tri(v(C), v(D), m1, rc, 0, 1, 0); geo.tri(v(C), m1, m2, rc, 0, 1, 0);
-    const out = (a, b) => [-(b[1] - a[1]), 0, b[0] - a[0]];
-    const o1 = out(B, C), o2 = out(D, A);
-    geo.tri(v(B), v(C), m2, wc, o1[0], 0, o1[2]);
-    geo.tri(v(D), v(A), m1, wc, o2[0], 0, o2[2]);
+    const A = P(s), B = P(s + 1), C = P(s + 2), D = P(s + 3), top = y + rh;
+    const m1 = [(D[0] + A[0]) / 2, (D[1] + A[1]) / 2], m2 = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], RL = Math.hypot(m2[0] - m1[0], m2[1] - m1[1]) || 1, ux = (m2[0] - m1[0]) / RL, uz = (m2[1] - m1[1]) / RL;
+    const free = (x, z) => !builtAt(x, z, b), hh = idx * 41 + Math.round(b.cx * 2), r1 = hash(hh + 1), r2 = hash(hh + 2), r3 = hash(hh + 3);
+    const clear = (a, c, nx, nz, d) => !LOW && [0.02, 0.5, 0.98].every(t => free(a[0] + (c[0] - a[0]) * t + nx * d, a[1] + (c[1] - a[1]) * t + nz * d));
+    const o1 = clear(D, A, -ux, -uz, 0.45) ? 0.34 : 0.03, o2 = clear(B, C, ux, uz, 0.45) ? 0.34 : 0.03;   // how far it reaches out over each end
+    const side = (E, F, nx, nz) => clear(E, F, nx, nz, 0.4) ? 0.26 : 0;
+    // the two slopes: from the ridge down past the eaves
+    const trim = gcA.setHex(TRIM_HEX[Math.floor(r1 * TRIM_HEX.length)]), under = gcB.copy(trim).multiplyScalar(0.55), ridge = gcC.copy(rc).multiplyScalar(0.72);
+    const tri = (a, c, d, col, n) => geo.tri(a, c, d, col, n[0], n[1], n[2]), quad = (a, c, d, e, col, n) => { tri(a, c, d, col, n); tri(a, d, e, col, n); };
+    const R1 = [m1[0] - ux * o1, top, m1[1] - uz * o1], R2 = [m2[0] + ux * o2, top, m2[1] + uz * o2], dn = (q, d) => [q[0], q[1] - d, q[2]], up = [0, 1, 0];
+    const ends = [[], []];
+    for (const [E, e, F, f] of [[A, m1, B, m2], [D, m1, C, m2]]) {   // E at the first end, F at the second
+      const h1 = Math.hypot(E[0] - m1[0], E[1] - m1[1]) || 1, h2 = Math.hypot(F[0] - m2[0], F[1] - m2[1]) || 1, nx = (E[0] - m1[0]) / h1, nz = (E[1] - m1[1]) / h1, o = side(E, F, nx, nz);
+      const out = (q, m, h, k, oe) => [q[0] + (q[0] - m[0]) / h * o + ux * oe * k, y - rh * o / h, q[1] + (q[1] - m[1]) / h * o + uz * oe * k];
+      const E1 = out(E, m1, h1, -1, o1), F1 = out(F, m2, h2, 1, o2), side3 = [nx, 0, nz];
+      quad(E1, F1, R2, R1, rc, up); ends[0].push(E1); ends[1].push(F1);
+      if (LOW) continue;
+      // the ridge tiles, the board along the eaves (its gutter), and the boxed-in underside
+      const rx = nx * 0.17, rz = nz * 0.17, rd = rh / h1 * 0.17;
+      quad([R1[0], top + 0.05, R1[2]], [R2[0], top + 0.05, R2[2]], [R2[0] + rx, top + 0.035 - rd, R2[2] + rz], [R1[0] + rx, top + 0.035 - rd, R1[2] + rz], ridge, up);
+      if (o) {
+        const fd = 0.17, E2 = dn(E1, fd), F2 = dn(F1, fd), ew = [E[0] - ux * o1, E2[1], E[1] - uz * o1], fw = [F[0] + ux * o2, F2[1], F[1] + uz * o2];
+        quad(dn(E1, 0.005), dn(F1, 0.005), F2, E2, trim, side3); quad(E2, F2, fw, ew, under, [0, -1, 0]);
+        const g1 = [E1[0] + nx * 0.09, E1[1] - 0.02, E1[2] + nz * 0.09], g2 = [F1[0] + nx * 0.09, F1[1] - 0.02, F1[2] + nz * 0.09];   // the gutter
+        quad(g1, g2, dn(g2, 0.09), dn(g1, 0.09), PIPE_COL, side3); quad(dn(g1, 0.09), dn(g2, 0.09), dn(F1, 0.13), dn(E1, 0.13), PIPE_COL, [0, -1, 0]);
+      }
+    }
+    // the triangles, on the grid of the wall under them (the same u as addWalls)
+    const wv = walls.wv, seed = wv[1], st = wv[0], h01 = Math.min(3, Math.floor(r2 * 8));
+    [[(s + 3) % 4, m1, -1, o1], [(s + 1) % 4, m2, 1, o2]].forEach(([i, m, k, oe], end) => {
+      const q1 = P(i), q2 = P(i + 1), L = Math.hypot(q2[0] - q1[0], q2[1] - q1[1]); if (L < 0.3) return;
+      const n = Math.max(1, Math.round(L / WIN_W)), u0 = i % 4, nx = -(q2[1] - q1[1]) / L, nz = (q2[0] - q1[0]) / L, out = [nx, 0, nz];
+      const hx = m[0] + nx * 0.6, hz = m[1] + nz * 0.6, seen = free(hx, hz) || heightAt(hx, hz) < b.h + rh * 0.35;
+      if (LOW) {
+        geo.tri([q1[0], y, q1[1]], [q2[0], y, q2[1]], [m[0], top, m[1]], wc, nx, 0, nz);
+        if (seen && rh > 1.2 && L > 4) { const vx = (q2[0] - q1[0]) / L, vz = (q2[1] - q1[1]) / L, box = (w, y0, y1, d, col) => quad([m[0] - vx * w + nx * d, y0, m[1] - vz * w + nz * d], [m[0] + vx * w + nx * d, y0, m[1] + vz * w + nz * d], [m[0] + vx * w + nx * d, y1, m[1] + vz * w + nz * d], [m[0] - vx * w + nx * d, y1, m[1] - vz * w + nz * d], col, out), wy = y + rh * 0.2, wh = rh * 0.36; box(0.52, wy, wy + wh, 0.02, trim); box(0.42, wy + 0.1, wy + wh - 0.1, 0.03, GPANE); }
+        return;
+      }
+      // what fills it: brick houses keep their brick (some with a pattern), boarded ones get shingles or battens, some of each are half-timbered
+      const inf = L < 3 ? 0 : st === 4 ? (r3 < 0.3 ? 2 : r3 < 0.5 ? 3 : r3 < 0.62 ? 1 : 0) : r3 < 0.16 ? 1 : r3 < 0.32 ? 2 : r3 < 0.4 ? 3 : r3 < 0.58 && st <= 1 ? 4 : 0;
+      // the attic window: the biggest that fits between the ledge and the slopes
+      const want = st === 4 || inf === 1 ? [3, 4, 1, 6] : [2, 1, 5, 4, 3, 6], from = Math.floor(r2 * (want.length - 1)); let kind = 0, sc = 0, wy = 0;
+      if (seen && L >= 2.5) for (let t = 0; t < want.length && !kind; t++) {
+        const w = want[(from + t) % want.length], [, ww, wh] = GWIN[w], yb = 0.34, fit = (0.84 - yb / rh) / (wh / rh + ww / L);
+        if (fit < (w === 6 ? 0.5 : 0.7)) continue;
+        kind = w; sc = Math.floor(Math.min(w === 6 ? 1 : 1.3, fit) * 10) / 10; const spare = rh * (0.84 - sc * ww / L) - yb - sc * wh; wy = Math.round((b.h + yb + sc * wh / 2 + Math.max(0, spare) * 0.35) * 20) / 20;
+      }
+      walls.wv = [20 + st + 10 * inf, seed + 1000 * (Math.max(12, Math.min(63, Math.round(L / (n * WIN_W) * 32))) + 64 * Math.round(sc * 10)), -(1000 + Math.min(63, 2 * u0 + n) + 64 * kind + 512 * Math.round(wy * 20))];
+      const v0 = b.h / FLOOR_H / 4, v1 = (b.h + rh) / FLOOR_H / 4;
+      walls.vert(q1[0], y, q1[1], nx, 0, nz, wc, u0 / 4, v0); walls.vert(q2[0], y, q2[1], nx, 0, nz, wc, (u0 + n) / 4, v0); walls.vert(m[0], top, m[1], nx, 0, nz, wc, (u0 + n / 2) / 4, v1);
+      if (!seen) return;
+      // the ledge between wall and triangle, and the boards under the two slopes, thick enough to throw a shadow
+      const vx = (q2[0] - q1[0]) / L, vz = (q2[1] - q1[1]) / L, ap = end ? R2 : R1;
+      obox(geo, m[0], m[1], y - 0.09, y + 0.07, vx, vz, L / 2 - 0.02, 0.09, trim); const cut = b.h % FLOOR_H, frz = cut > 0.8 && cut < 1.5 ? cut - 0.7 : 0.17;   // a row of windows that the roof cut down to a slit goes behind a taller frieze
+      obox(geo, m[0], m[1], y - frz, y - 0.09, vx, vz, L / 2 - 0.02, 0.045, frz > 0.2 ? gcD.copy(trim).multiplyScalar(0.9) : under);
+      const deep = 0.24, th = 0.055, bk = q => [q[0] - nx * th, q[1], q[2] - nz * th], top0 = q => [q[0] - nx * 0.012, q[1] - 0.012, q[2] - nz * 0.012];
+      for (const e of ends[end]) {
+        const a = top0(ap), c = top0(e), a2 = dn(a, deep), c2 = dn(c, deep), inw = [m[0] - e[0], 0, m[1] - e[2]];
+        quad(a, c, c2, a2, trim, out); quad(a2, c2, bk(c2), bk(a2), under, [inw[0], -1, inw[2]]); quad(c, c2, bk(c2), bk(c), trim, [-inw[0], 0, -inw[2]]);
+        if (oe > 0.1) quad(bk(a), bk(c), bk(c2), bk(a2), under, [-nx, 0, -nz]);
+        // a second, thinner board on top of it: the step in the moulding
+        const f = q => [q[0] + nx * 0.03, q[1], q[2] + nz * 0.03]; quad(f(a), f(c), dn(f(c), 0.08), dn(f(a), 0.08), trim, out); quad(dn(f(a), 0.08), dn(f(c), 0.08), dn(c, 0.08), dn(a, 0.08), under, [0, -1, 0]);
+        if (oe > 0.1) { const wa = [m[0], top - 0.02, m[1]], we = [e[0] - ux * oe * k, e[1] - 0.02, e[2] - uz * oe * k]; quad(bk(a), bk(c), we, wa, under, [0, -1, 0]); }   // the underside
+      }
+      if (!K) return;
+      const yaw = Math.atan2(-nx, -nz), tc = trim.getHex();
+      if (kind) kitPut(K, idx, GWIN[kind][0], m[0], b.base + wy, m[1], yaw, sc, sc, 1, tc);
+      if (oe > 0.1) {
+        const fx = ap[0] - nx * 0.03, fz = ap[2] - nz * 0.03;
+        if (r1 * 7 % 1 < 0.6) kitPut(K, idx, 'finial', fx, top, fz, yaw, 1, 1, 1, tc);
+        if (rh > 1.9 && r2 * 9 % 1 < 0.45 && (!kind || b.h + rh - wy - GWIN[kind][2] * sc / 2 > 1.05)) kitPut(K, idx, 'gtruss', fx, top - 0.06, fz, yaw, L / 2 / rh, 1, 1, tc);
+      }
+    });
+    walls.wv = wv;
+  }
+  const TRIM_HEX = [0xf1ece0, 0xf1ece0, 0xe4dbc6, 0x2f4a3e, 0x4a3024, 0x2d3a50, 0x6d2a26];
+  // the modelled parts of a gable (the kit draws them near you): mouldings round the attic windows with their sills and
+  // keystones, a louvred vent, the finial on the point of the roof, a little truss under it. Origin: the middle of the window,
+  // on the wall, looking along -z
+  function gableGeos(out) {
+    const WH = 0xffffff, SH = 0xcfc8ba, put = (n, fn) => { const m = new Merge(); fn(m); out[n] = shared(m.build()); };
+    const shape = (k, w, h, o) => {   // the opening, o metres bigger
+      const S = new THREE.Shape(), W2 = w / 2 + o, H = h / 2;
+      if (k === 1) S.absarc(0, 0, W2, 0, Math.PI * 2, false);
+      else if (k === 2) { S.moveTo(-W2, -H - o); S.lineTo(W2, -H - o); S.lineTo(W2, H - w / 2); S.absarc(0, H - w / 2, W2, 0, Math.PI, false); S.lineTo(-W2, -H - o); }
+      else if (k === 5) { S.moveTo(-W2, -H - o); S.lineTo(W2, -H - o); S.lineTo(W2, -H); S.absarc(0, -H, W2, 0, Math.PI, false); S.lineTo(-W2, -H - o); }
+      else { S.moveTo(-W2, -H - o); S.lineTo(W2, -H - o); S.lineTo(W2, H + o); S.lineTo(-W2, H + o); S.lineTo(-W2, -H - o); }
+      return S;
+    };
+    const ring = (m, k, w, h, o1, o2, d, col) => { const S = shape(k, w, h, o2); S.holes.push(shape(k, w, h, o1)); m.add(new THREE.ExtrudeGeometry(S, { depth: d - 0.008, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelOffset: -0.008, bevelSegments: 1, curveSegments: 7 }), col, 0, 0, -d); };
+    GWIN.forEach((G, k) => { if (G) put(G[0], m => {
+      const [, w, h] = G, H = h / 2;
+      ring(m, k, w, h, 0, 0.12, 0.05, WH); ring(m, k, w, h, 0.075, 0.135, 0.085, WH);
+      if (k > 1 && k < 6) { m.box(w + 0.42, 0.07, 0.17, WH, 0, -H - 0.055, -0.08); m.box(w + 0.32, 0.05, 0.1, SH, 0, -H - 0.115, -0.045); for (const x of [-1, 1]) m.box(0.09, 0.15, 0.09, SH, x * (w / 2 + 0.03), -H - 0.2, -0.045); }
+      if (k === 2 || k === 5 || k === 1) { m.box(0.13, 0.2, 0.12, WH, 0, H + 0.075, -0.06); m.box(0.17, 0.04, 0.14, SH, 0, H + 0.19, -0.07); }
+      if (k === 1) for (const a of [Math.PI / 2, Math.PI, -Math.PI / 2]) m.box(0.11, 0.17, 0.11, WH, Math.sin(a) * (H + 0.065), Math.cos(a) * (H + 0.065), -0.055, 0, 0, -a);
+      if (k === 3 || k === 4) { m.box(w + 0.34, 0.06, 0.13, WH, 0, H + 0.15, -0.065); m.box(w + 0.42, 0.035, 0.18, SH, 0, H + 0.197, -0.09); }
+      if (k === 6) for (let i = 0; i < 7; i++) m.box(w - 0.02, 0.016, 0.085, i % 2 ? WH : SH, 0, -H + 0.06 + i * 0.08, -0.03, 0.7);
+      if (k === 4) m.box(0.09, h, 0.045, WH, 0, 0, -0.012);
+    }); });
+    put('finial', m => { m.box(0.12, 0.62, 0.12, WH, 0, 0.0, 0); m.box(0.19, 0.05, 0.19, SH, 0, 0.32, 0); m.add(SPHERE, WH, 0, 0.44, 0, 0, 0, 0, 0.19, 0.19, 0.19); m.add(CONE, WH, 0, 0.68, 0, 0, 0, 0, 0.09, 0.36, 0.09); m.add(CONE, SH, 0, -0.38, 0, Math.PI, 0, 0, 0.15, 0.16, 0.15); });
+    // half as wide as deep: stretched to the roof's own pitch
+    put('gtruss', m => { const t = -0.95; m.box(1.9, 0.09, 0.07, WH, 0, t, 0); for (const x of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = i / 5 * 1.45, c = (i + 1) / 5 * 1.45, R = 0.62; seg(m, STICK, WH, x * (0.72 - R * Math.sin(a) * 0.95), t + 0.04 + R * (1 - Math.cos(a)) * 0.75, 0, x * (0.72 - R * Math.sin(c) * 0.95), t + 0.04 + R * (1 - Math.cos(c)) * 0.75, 0, 0.055); } m.add(SPHERE, SH, x * 0.32, t + 0.17, 0, 0, 0, 0, 0.1, 0.1, 0.07); } });
   }
   const dashCol = new THREE.Color(0xe9e2c4);
   // 2026-11-17 graphics pass: road edge lines, pavements and their kerb strip (KERB_Y = height above the ground: just above
@@ -5423,7 +5764,7 @@ float cftWhole() {
         if (m[1] !== 'k') { if (DECOR[m[2]]) swapGeo(DECOR[m[2]][m[1] === 'h' ? 'b' : 'glow'], g); return; }
         const A = g.attributes; geos[m[2]] = shared(new THREE.BufferGeometry().setAttribute('position', A.position).setAttribute('normal', A.normal).setAttribute('color', A._col).setAttribute('mk', A._mk).setIndex(g.index));
       });
-      stepGeos(geos);
+      stepGeos(geos); gableGeos(geos); footGeos(geos);
       kitPool = KIT.map(([name, , cap, cast]) => { const im = new THREE.InstancedMesh(geos[name], MAT.kit, cap); im.setColorAt(0, _c.set(0xffffff)); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = !!cast; im.receiveShadow = false; im.raycast = () => {}; scene.add(im); return im; });
       poolT = null; W.cityModels = true;
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
