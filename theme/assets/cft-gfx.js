@@ -1003,6 +1003,24 @@ function create(THREE, renderer) {
   X.sun4 = new Float32Array([0, 1, 0, 0]); X.sunC = new Float32Array([1, 1, 1, 0]); X.haze4 = new Float32Array(4); X.hazeC = new Float32Array(4);
   X.fx4 = new Float32Array([1, 0, 0, 0]);   // [light through cloth and leaves on / off, how dark cloud shadows are, how far they have drifted x, z]
   X.rim = (mat, sss) => { if (!mat || mat.isMeshBasicMaterial) return mat; mat.defines = Object.assign(mat.defines || {}, { CFT_RIM: '' }, sss ? { CFT_SSS: '' } : null); mat.needsUpdate = true; return mat; };
+  // Cut-out edges (leaves, hair, brows) without steps (2026-12-31): instead of yes or no per pixel, the edge covers the part of the MSAA
+  // samples it really covers. The picture's alpha is the mirror strength (cft-post), so the edge must not write its own: MAX keeps 1.
+  // a2c 0 = no samples to share out (edge smoothing off or light on a weak machine): a plain cut.
+  X.a2c = { value: 1 };
+  // solid: an attribute cftSolid says 1 = never cut (skin; and only its outside is drawn: slivers that look the wrong way made dark dots), 2 = a tooth, 3 = the gums (cft-faces.js F.fine); a mesh without it reads 0
+  X.softCut = (mat, cut, solid) => {
+    if (!renderer.capabilities.isWebGL2) return mat;
+    const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey();
+    Object.assign(mat, { alphaToCoverage: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      sh.uniforms.cftA2C = X.a2c;
+      if (solid) sh.vertexShader = 'attribute float cftSolid; varying float vSolid;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSolid = cftSolid;');
+      sh.fragmentShader = 'uniform float cftA2C;\n' + (solid ? 'varying float vSolid;\n' : '') + sh.fragmentShader.replace('#include <alphatest_fragment>', `{ float cw = max(fwidth(diffuseColor.a), 1e-3); diffuseColor.a = clamp((diffuseColor.a - ${cut.toFixed(3)}) / cw + 0.5, 0.0, 1.0); if (diffuseColor.a <= 0.5 - 0.49 * cftA2C) discard; if (cftA2C < 0.5) diffuseColor.a = 1.0; }`.replace('{', solid ? '{ if (vSolid > 0.5) { if (vSolid < 1.5 && !gl_FrontFacing) discard; diffuseColor.a = 1.0; if (vSolid > 1.5) diffuseColor.rgb = vSolid > 2.5 ? vec3(0.3, 0.1, 0.1) : vec3(0.74, 0.71, 0.64); }' : '{'));
+    };
+    mat.customProgramCacheKey = () => key0 + '|soft' + cut + (solid ? 's' : '');
+    return mat;
+  };
   linearChunks(THREE, true);
   for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC }, cftFx: { value: X.fx4 } });
   const U = X.U = {

@@ -58,7 +58,7 @@ function create(X) {
   const PRIM_HI = prims(26, 18, 14, 10, 6, 18, 26, 9, 22, 18), PRIM_MID = LOW ? prims(10, 7, 6, 3, 2, 8, 10, 4, 10, 8) : prims(14, 10, 8, 5, 3, 10, 14, 5, 12, 10),  // smoother since 2026-11-19 (high quality)
     PRIM_LO = prims(8, 5, 5, 3, 1, 6, 8, 3, 8, 6);
   // brows, lash lines and fingers (the face pass): small, so a few sides are plenty
-  const STROKE = new THREE.CapsuleGeometry(0.5, 1, 1, 6).toNonIndexed(), FINGER = new THREE.CapsuleGeometry(0.5, 1, 2, 7).toNonIndexed();
+  const FINGER = new THREE.CapsuleGeometry(0.5, 1, 2, 7).toNonIndexed();
   const DUCK_RING = new THREE.TorusGeometry(0.5, 0.16, 6, 16).rotateX(Math.PI / 2).toNonIndexed();
   const shade = (c, k) => { _c.set(c).multiplyScalar(k); return _c.getHex(); };
   const mix = (a, b, t) => { _c.set(a).lerp(new THREE.Color(b), t); return _c.getHex(); };
@@ -95,7 +95,7 @@ function create(X) {
     mat.customProgramCacheKey = () => key0 + '|hair';
     return mat;
   }
-  if (HAIR) { MAT.hair = hairify(GFX ? GFX.pbr({ hair: true }) : new THREE.MeshLambertMaterial({ vertexColors: true })); if (GFX) GFX.rim(MAT.hair); }
+  if (HAIR) { MAT.hair = hairify(GFX ? GFX.pbr({ hair: true }) : new THREE.MeshLambertMaterial({ vertexColors: true })); if (GFX) GFX.rim(MAT.hair); if (GFX && GFX.softCut) GFX.softCut(MAT.hair, 0.45); }
   W.HAIR_STYLES = ['Short', 'Long', 'Bun', 'Ponytail', 'Curly', 'Spiky', 'Bob', 'Thin on top', 'Side part'];
   const EYES = [0x5a3a22, 0x3b2616, 0x6b8e4e, 0x4a7ab0, 0x8a6a3a, 0x2c2c2c];
   // Silly extras about one passer-by in eleven wears (W.SILLY): the city is realistic, its people are not quite.
@@ -225,6 +225,16 @@ function create(X) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
     m.add(g, col);
   }
+  // one soft line on a face (2026-12-31, smooth brows, lids and lips): n + 1 rings of k points along f(t) = [x, y, z, ry, rz], x growing (flip: falling);
+  // down: a line that runs downwards, its rings lie flat
+  const strand = (m, col, n, k, f, flip, down) => loft(m, col, Array.from({ length: n + 1 }, (_, i) => { const p = f(i / n), q = flip ? -1 : 1; return down ? a => [p[0] + Math.cos(a) * p[3], p[1], p[2] + Math.sin(a) * p[4]] : a => [p[0], p[1] + Math.cos(a) * p[3], p[2] + Math.sin(a) * p[4] * q]; }), k);
+  // an eyelid: the piece of a shell round the eyeball above (up) or below the line lo(a), a = -1..1 from corner to corner
+  function lidShell(m, col, ex, ey, ez, R, n, lo, up) {
+    const pos = [], ix = [], V = 4, s = up ? 1 : -1;
+    for (let v = 0; v <= V; v++) for (let i = 0; i <= n; i++) { const a = i / n * 2 - 1, az = a * 1.45, e0 = lo(a), el = e0 + (1.5 - e0) * v / V, k = v ? 1 : 0.985; pos.push(ex + Math.sin(az) * Math.cos(el) * R[0] * k, ey + s * Math.sin(el) * R[1] * k, ez - Math.cos(az) * Math.cos(el) * R[2] * k); }
+    for (let v = 0; v < V; v++) for (let i = 0; i < n; i++) { const a = v * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (up) ix.push(a, c, b, b, c, d); else ix.push(a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); m.add(g, col);
+  }
   function skateGeo(boot, wheel) {
     const key = boot + '|' + wheel;
     let g = skateGeos.get(key);
@@ -343,11 +353,10 @@ function create(X) {
       if (hi) hm.add(P_SM, shade(skin, 0.97), sx * 0.099, 0.082, 0.014, 0, 0, 0, 0.014, 0.017, 0.015);
     }
     // nose: bridge, tip, wings and nostrils
-    hm.add(P_SM, skin, 0, 0.114, fz(0, 0.114) + 0.004, -0.22, 0, 0, 0.018, 0.046, 0.02);
-    hm.add(P_SM, skin, 0, 0.098, fz(0, 0.098) + 0.001, -0.35, 0, 0, 0.024, 0.036, 0.024);
-    hm.add(P_SM, skin, 0, 0.0885, fz(0, 0.0885) - 0.003, 0, 0, 0, 0.024, 0.022, 0.021);
+    const NS = hi ? 12 : LOW ? 4 : 7, NK = hi ? 10 : LOW ? 5 : 7;   // steps along a line of the face, points round it
+    strand(hm, skin, NS, NK + 2, t => { const y = 0.137 - 0.0525 * t, e = Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.9)), w = 0.0045 + 0.0078 * t * t, tip = t > 0.86 ? Math.sqrt(Math.max(0.02, 1 - ((t - 0.86) / 0.14) ** 2)) : 1; return [0, y, fz(0, y) + 0.0035 - 0.0065 * t * t, w * Math.max(0.45, Math.min(1, e * 2.2)) * tip, (0.0065 + 0.0065 * t) * tip]; }, false, true);   // bridge and tip in one piece
     for (const sx of [-1, 1]) {
-      hm.add(P_SM, shade(skin, 0.97), sx * 0.0125, 0.0835, fz(0.0125, 0.0835) + 0.0005, 0, 0, sx * 0.2, 0.014, 0.0125, 0.013);
+      hm.add(P_SM, skin, sx * 0.0102, 0.0838, fz(0.0102, 0.0838) + 0.0008, 0, sx * 0.35, sx * 0.3, 0.0125, 0.0115, 0.0165);
       hm.add(P_SM, shade(skin, 0.4), sx * 0.0075, 0.0785, fz(0.0075, 0.0785) - 0.0045, 0.3, 0, 0, 0.0075, 0.0035, 0.006);
     }
     for (const sx of [-1, 1]) {
@@ -359,20 +368,15 @@ function create(X) {
       hm.add(P_SM, dark, ex, ey - 0.001, ez - 0.0168, 0, 0, 0, 0.01, 0.011, 0.006);                         // pupil
       hm.add(P_SM, 0xffffff, ex + 0.006, ey + 0.006, ez - 0.0195, 0, 0, 0, 0.0065, 0.0065, 0.003);          // glints: a big one, a small one
       if (hi) hm.add(P_SM, 0xffffff, ex - 0.005, ey - 0.005, ez - 0.019, 0, 0, 0, 0.003, 0.003, 0.002);
-      // upper lid with the lash line along its edge; lower lid
-      hm.add(P_SM, lid, ex, angry ? 0.14 : 0.1462, ez - 0.0005, angry ? 0 : -0.25, 0, angry ? sx * 0.3 : 0, 0.041, 0.012, 0.029);
-      const ly = angry ? 0.1365 : 0.1405, lz = ez - 0.0125;
-      const stroke = (x, y, z, len, th, rz) => hm.add(STROKE, dark, x, y, z, 0, 0, Math.PI / 2 + rz, th, len / 2, th * 0.8);
-      stroke(ex - sx * 0.011, ly - 0.0015, lz + 0.001, 0.02, 0.0034, sx * (angry ? 0.45 : 0.24));
-      stroke(ex + sx * 0.005, ly + 0.0004, lz, 0.018, 0.0036, angry ? sx * 0.3 : 0);
-      stroke(ex + sx * 0.018, ly - 0.0022, lz + 0.002, 0.014, 0.0032, angry ? 0 : -sx * 0.32);
-      if (lashes) stroke(ex + sx * 0.026, ly + 0.0012, lz + 0.004, 0.012, 0.0026, sx * 0.75);   // a flick at the outer corner
-      hm.add(P_SM, shade(skin, 0.97), ex, ey - 0.0165, ez - 0.004, 0.2, 0, 0, 0.04, 0.009, 0.026);
+      // lids that follow the eyeball, the lash line along the edge of the upper one
+      const RL = [0.0182, 0.0152, 0.0146], z0 = ez + 0.0015, top = a => (angry ? 0.3 + 0.28 * sx * a : 0.62) * Math.sqrt(Math.max(0, 1 - a * a * 0.97)) + 0.03, low = a => 0.72 * Math.sqrt(Math.max(0, 1 - a * a * 0.97)) + 0.03;
+      lidShell(hm, lid, ex, ey, z0, RL, NS, top, true); lidShell(hm, shade(skin, 0.97), ex, ey, z0, RL, NS, low, false);
+      strand(hm, dark, NS, 5, t => { const a = t * 1.96 - 0.98, el = top(a), az = a * 1.45, out = sx * a, w = 0.0008 + 0.0011 * Math.sqrt(Math.max(0, 1 - a * a)) + (out > 0 ? 0.0005 * out : 0); return [ex + Math.sin(az) * Math.cos(el) * 0.0187, ey + Math.sin(el) * 0.0155, z0 - Math.cos(az) * Math.cos(el) * 0.0151, w, w]; });
+      if (lashes) strand(hm, dark, 4, 5, t => [ex + sx * (0.0165 + 0.009 * t), ey + 0.0015 + 0.006 * t * t, z0 - 0.0035 + 0.005 * t, 0.0014 * (1 - t * 0.85), 0.0013 * (1 - t * 0.85)], sx < 0);   // a flick at the outer corner
       if (old) hm.box(0.016, 0.0025, 0.003, shade(skin, 0.8), ex + sx * 0.03, ey - 0.006, fz(ex + sx * 0.03, ey - 0.006) - 0.0005, 0, sx * 0.6, sx * 0.4);   // crow's feet
       // brows: three tapered pieces along an arch (angry: low and slanted in)
       const bc = shade(hair, 0.78), bt = look.beard || (!look.long && f < 0.4) ? 1.25 : 1;
-      const brow = angry ? [[0.02, 0.146, 0.45], [0.04, 0.153, 0.3], [0.058, 0.157, 0.1]] : [[0.021, 0.156, -0.05], [0.04, 0.1615, -0.12], [0.058, 0.158, -0.42]];
-      brow.forEach((b, k) => { const bx = sx * b[0]; hm.add(STROKE, bc, bx, b[1], fz(bx, b[1]) - 0.0025, 0, sx * k * 0.3, Math.PI / 2 + sx * b[2], (0.0105 - k * 0.0018) * bt, 0.0148, 0.006); });
+      strand(hm, bc, NS, NK, t => { const x = 0.0135 + 0.052 * t, y = angry ? 0.1435 + 0.0165 * Math.sin(t * 1.75) : 0.1545 + 0.0085 * Math.sin(Math.PI * Math.pow(t, 0.8)) - 0.003 * t, w = bt * (0.0008 + 0.0042 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.14 + 0.86 * Math.pow(t, 0.72))), 0.8)); return [sx * x, y, fz(x, y) - 0.0012, w, 0.0008 + w * 0.42]; }, sx < 0);   // one brow, thick near the nose, thin at the temple
     }
     // freckles (fair skin, one in four) and laugh lines (grey hair)
     if (((look.hs || 0) % 4 === 1) && _c.set(skin).getHSL({}).l > 0.68) for (let k = 0; k < (hi ? 9 : 5); k++) {
@@ -387,11 +391,11 @@ function create(X) {
     }
     if (!look.beard || angry) {   // lips: a cupid's bow on top, a fuller lower lip, the line between them, smile corners
       const mz = fz(0, 0.058) + 0.001;
-      for (const sx of [-1, 1]) hm.add(P_SM, lip, sx * 0.0105, 0.0625, mz, 0, 0, sx * 0.18, 0.027, 0.0115, 0.013);
-      hm.add(P_SM, shade(lip, 1.08), 0, 0.0505, mz + 0.0015, 0, 0, 0, 0.036, 0.0145, 0.012);
-      hm.box(0.038, 0.0022, 0.004, shade(lip, 0.45), 0, 0.0568, mz - 0.0045);
-      if (!angry && !look.beard) for (const sx of [-1, 1]) hm.box(0.011, 0.0045, 0.006, shade(lip, 0.62), sx * 0.022, 0.0588, mz - 0.0015, 0, sx * 0.4, sx * 0.55);
-      if (angry) for (const sx of [-1, 1]) hm.box(0.01, 0.004, 0.006, shade(lip, 0.6), sx * 0.021, 0.054, mz - 0.0015, 0, sx * 0.4, -sx * 0.5);
+      const LX = 0.0245, bend = angry ? -0.0042 : look.beard ? 0 : 0.0036, ly = u => 0.0568 + bend * u * u * (0.4 + 0.6 * u * u), at = u => fz(Math.abs(u) * LX, 0.057) + 0.0012;   // the line between the lips, u = -1..1
+      const LN = NS + (hi ? 6 : 2), env = u => Math.pow(Math.max(0, 1 - u * u), 0.62);
+      strand(hm, lip, LN, NK, t => { const u = t * 2 - 1, w = 0.0004 + (0.0036 + 0.0013 * Math.exp(-(((Math.abs(u) - 0.3) / 0.2) ** 2)) - 0.0007 * Math.exp(-((u / 0.12) ** 2))) * env(u); return [u * LX, ly(u) + w * 0.92, at(u) + 0.0004, w, 0.0006 + 0.0062 * env(u)]; });   // a cupid's bow
+      strand(hm, shade(lip, 1.08), LN, NK, t => { const u = t * 2 - 1, w = 0.0004 + 0.0062 * Math.pow(Math.max(0, 1 - u * u), 0.8); return [u * LX * 0.95, ly(u) - w * 0.95, at(u) + 0.0004, w, 0.0006 + 0.0068 * env(u)]; });
+      strand(hm, shade(lip, 0.5), LN, 5, t => { const u = (t * 2 - 1) * 1.06; return [u * LX, ly(u), at(Math.min(1, Math.abs(u))) - 0.0052 * env(u) + 0.0002, 0.0005 + 0.0006 * env(u), 0.0016]; });
     }
     const gl = look.glasses || silly === 'nosegl';
     if (gl) {
@@ -831,7 +835,8 @@ function create(X) {
         m.metalness = 0;
         if (m.normalMap) { m.normalMap.dispose(); m.normalMap = null; }   // the relief pictures of the Actor Troop clothes are empty: they lit the clothes from the wrong side (2026-12-30)
         if (GFX) GFX.rim(m);
-        if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; }   // one atlas material: hair cards and brows cut out
+        if (e.crowd) { m.alphaTest = 0.35; m.transparent = false; if (GFX && GFX.softCut) GFX.softCut(m, 0.35, true); }   // one atlas material: hair cards and brows cut out
+        else if (m.alphaTest > 0 && !m.transparent && GFX && GFX.softCut) GFX.softCut(m, m.alphaTest);   // the quest givers' curls
       });
       gl.scene.traverse(o => { if (o.isSkinnedMesh) { const lo = loSkin(o.geometry); if (lo) { const pair = [o.geometry, lo]; loGeoOf.set(o.geometry, pair); loGeoOf.set(lo, pair); } } });
       // its pictures go to the graphics card first, one at a time: the first look at somebody new was a stutter
@@ -1027,7 +1032,7 @@ function create(X) {
       if (meTex.size > 7) { const [k0, t0] = meTex.entries().next().value; meTex.delete(k0); t0.dispose(); }
     } else meTex.delete(key);
     meTex.set(key, tex);
-    obj.traverse(o => { if (o.isSkinnedMesh) { const m = o.material.clone(); m.map = tex; o.material = GFX ? GFX.rim(m) : m; } });
+    obj.traverse(o => { if (o.isSkinnedMesh) { const m = o.material.clone(); m.map = tex; o.material = GFX ? GFX.rim(m) : m; if (GFX && GFX.softCut) GFX.softCut(m, 0.35, true); } });
   }
   W.meTest = () => { const u = X.me() && X.me().userData; let m = null; if (u && u.model) u.model.obj.traverse(o => { if (o.isSkinnedMesh) m = o; }); return { id: u && u.modelId, ready: !!(u && u.model), hair: u && u.hair, map: m && m.material.map, paint: u && castSrc[u.modelId] && castSrc[u.modelId].paint }; };   // tests
   // glasses for a townsperson who came without: two rims, a bridge and the arms, at eye level
@@ -1070,6 +1075,7 @@ function create(X) {
       else if (look && look.paint != null) meColours(obj, src, id, { shirt: look.paint });   // two people with one body: another shirt
       g.add(obj);
       u.model = { obj, bones, hip: bones.Hips.position.clone(), k: 1 / ((holder.scale.y || 1) * (mk || 1)), blinkT: 1 + Math.random() * 4, blink: 0, miss: 0 };
+      { const e = modelEntry(id), h = look && look.me && e.crowd ? look.hair : e.hc != null ? e.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : look && look.hair; u.model.crowd = !!e.crowd; u.model.browC = HAIR && look && look.me && h != null ? HAIR.natural(h) : h; }   // brows go with the hair (cft-faces.js)
       wearSkates(u, src, obj, bones, g);
       if (bones.Head) {
         if (src.top == null) {   // the crown of the head above the Head bone, in metres (rest pose), measured once per model
@@ -1353,7 +1359,7 @@ function create(X) {
   function loOf(o) { return loGeoOf.get(o.userData.faceOf || o.geometry) || null; }
   // faces that feel something (cft-faces.js): W.mood(figure or null = you, mood, seconds) and W.moodRest(figure or null, mood) = how
   // they look in between. Only you and the people somebody asks a mood of (quest givers); passers-by keep their plain face.
-  const FACES = !LOW && window.CFTFaces ? window.CFTFaces.create(THREE) : null;
+  const FACES = !LOW && window.CFTFaces ? window.CFTFaces.create(THREE, shared) : null;
   W.faces = FACES;
   W.mood = (g, mood, secs) => { const u = g ? g.userData : X.me() && X.me().userData; if (FACES && u) FACES.set(u, mood, secs); };
   W.moodRest = (g, mood) => { const u = g ? g.userData : X.me() && X.me().userData; if (FACES && u) FACES.rest(u, mood); };
@@ -1387,9 +1393,10 @@ function create(X) {
       if (!show) continue;   // hidden: no bones to copy (the built figure keeps animating; it is hidden too)
       const lo = g !== X.me() && !only && d > PERF.modelLoR + (m.lo ? 0 : 2);
       if (u.hair) u.hair.userData.lod(lo && d > 5);
-      if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } for (const o of m.skins) o.geometry = lo ? loOf(o)[1] : o.userData.faceGeo || loOf(o)[0]; }
+      if (m.lo !== lo) { m.lo = lo; if (!m.skins) { m.skins = []; m.obj.traverse(o => { if (o.isSkinnedMesh && loOf(o)) m.skins.push(o); }); } if (lo && m.hi) { FACES.wearFine(m, false); m.hi = false; } for (const o of m.skins) o.geometry = loOf(o)[lo ? 1 : 0]; }
+      if (FACES) { const hi = !lo && (g === X.me() || !!only || d < (u.mood || u.moodRest || m.face ? 14 : 7) + (m.hi ? 1.5 : 0)); if (!!m.hi !== hi && FACES.wearFine(m, hi, !!only)) { m.hi = hi; if (hi) for (const x of m.fine) { const p = loGeoOf.get(x.full); if (p && !loGeoOf.has(x.geo)) loGeoOf.set(x.geo, p); } } }   // near you the skin has smooth lids and lips
       const sh = !LOW && PERF.shadows && d < PERF.modelShadowR;
-      if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
+      if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh && !o.userData.noShadow; }); }
       const B = m.bones;
       m.obj.position.y = u.lift.position.y;
       if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; } }
@@ -1411,7 +1418,7 @@ function create(X) {
         if (m.hb !== bend) { m.hb = bend; if (bend) u.hair.rotation.set(0, 0, 0); if (u.hair.userData.bend) { if (bend) u.hair.userData.bend.pa = null; else hairRest(u.hair); } }
         if (bend) hairBend(u.hair, dt); else hairSpring(u, m, _gp, dt);
       }
-      const fc = FACES && FACES.tick(u, m, dt, !lo && (g === X.me() || !!only || d < 14));
+      const fc = FACES && FACES.tick(u, m, dt, !!m.hi);
       if (fc && B.Head) B.Head.quaternion.multiply(_twq.setFromEuler(_twe.set(-fc.nod, 0, fc.tilt)));
       if (B.LipLower) B.LipLower.quaternion.setFromAxisAngle(XAX, 0.03 - Math.min(1, (u.mouthOpen || 0) + (fc ? fc.op : 0)) * 0.27);
       m.blinkT -= dt;

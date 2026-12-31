@@ -556,7 +556,7 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
     };
     const key = key0 + '|leaf' + (o.cards ? 'c' : '') + (o.near ? 'n' : '') + (o.sway ? 's' : '');
     mat.customProgramCacheKey = () => key;
-    return mat;
+    return o.cards && GFX && GFX.softCut ? GFX.softCut(mat, 0.42) : mat;
   }
   leafify(MAT.crown, { cards: true, near: !LOW, sway: !LOW }); leafify(MAT.crownN, { cards: true, sway: true }); leafify(MAT.bush, { cards: true });
   if (!LOW) { leafify(MAT.trunk, { near: true, sway: true }); leafify(MAT.trunkN, { sway: true }); }
@@ -9031,11 +9031,13 @@ float cftWhole() {
     { px: 0.72, mp: 1.7, fxq: 1, msaa: 0, post: 1, shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024, k: 0.42, extraR: 32, nameR: 50, signR: 80, viewR: 330, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 50, modelShadowR: 14, modelLoR: 0, pedK: 0.45, carK: 0.6 },
     { px: 0.6, mp: 1.2, fxq: 0, msaa: 0, post: 1, bloom: false, shadows: true, shadowEvery: 8, shadowR: 40, shadowPx: 1024, k: 0.32, extraR: 18, nameR: 35, signR: 55, viewR: 250, detailR: 0, treeR: 0, treeN: 0, carR: 0, carN: 0, modelR: 40, modelShadowR: 10, modelLoR: 0, pedK: 0.35, carK: 0.5 },
   ];
+  for (const L of PERF_LEVELS) Object.assign(L, { edge: 1, ss: 1 });   // edge smoothing (cft-post P.setAA): msaa = samples, edge = the pass over the picture, ss = how much bigger the scene is drawn
   const GFX_PRESETS = { gorgeous: 0, pretty: 2, smooth: 3, potato: 5 };
   // the switches in the panel: each overrides one part of the level; null / missing = as the preset
   const GFX_SWITCH = {
     res: { low: { px: 0.6 }, mid: { px: 0.85 }, high: { px: 1 }, max: { px: 1.5 } },
     shadows: { off: { shadows: false }, on: L => (L.shadows ? {} : { shadows: true, shadowEvery: 6, shadowR: 45, shadowPx: 1024 }) },
+    aa: { off: { msaa: 0, edge: 0, ss: 1 }, light: L => ({ msaa: Math.min(2, L.msaa), edge: 1, ss: 1 }), strong: { msaa: 4, edge: 1, ss: 1 }, ultra: { msaa: 4, edge: 1, ss: 1.5 } },
     glow: { off: { fxq: 0, bloom: false, post: 1 }, on: { fxq: 3, bloom: true, post: 2 } },
     crowd: { few: { pedK: 0.3, carK: 0.4 }, some: { pedK: 0.6, carK: 0.75 }, busy: { pedK: 1, carK: 1.1 } },
     detail: { near: { k: 0.35, extraR: 22, viewR: 280, detailR: 0, treeR: 0, treeN: 0 }, mid: { k: 0.7, extraR: 70, viewR: 520, detailR: 14, treeR: 18, treeN: 10 }, far: { k: 1.1, extraR: 125, viewR: 900, detailR: 28, treeR: 44, treeN: 36 } },
@@ -9073,7 +9075,7 @@ float cftWhole() {
     if (n) gov.full = false;
     Object.assign(PERF, L, { level: n });
     refit();
-    if (POST) { POST.level = L.post; POST.bloomOn = L.bloom !== false; if (POST.setSamples) POST.setSamples(L.msaa); }   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
+    if (POST) { POST.level = L.post; POST.bloomOn = L.bloom !== false; if (POST.setAA) POST.setAA({ samples: L.msaa, fx: L.edge, ss: L.ss }); if (GFX && GFX.a2c) GFX.a2c.value = L.msaa ? 1 : 0; }   // the governor replaces cft-post's one-way watchdog (POST.adapt is no longer called)
     life.max = Math.round((LOW ? TW.pedsLow : TW.peds) * L.pedK);
     while (life.cars.length > Math.max(3, life.maxCars * L.carK + 2)) { const far = life.cars.reduce((a, c, i) => { const q = c.obj ? c.obj.position : c, d = Math.hypot(q.x - player.pos.x, q.z - player.pos.z); return d > a[0] ? [d, i] : a; }, [70, -1]); if (far[1] < 0) break; const c = life.cars.splice(far[1], 1)[0]; removeObj(c.obj); }
     if (!LOW) {
