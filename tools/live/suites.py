@@ -23,6 +23,7 @@ SUITES = {
     "rogues":    ("roguestest.js",    "__roguesDone",    "__roguesOut",    900000,  True),
     "aim":       ("aimtest.js",       "__aimDone",       "__aimOut",       600000,  True),
     "moves":     ("movestest.js",     "__movesDone",     "__movesOut",     900000,  True),
+    "learn":     ("learntest.js",    "__learnDone",     "__learnOut",     120000,  True),
     "gfxset":    ("gfxsettest.js",    "__gfxDone",       "__gfxOut",       300000,  True),
     "stunt":     ("stunttest.js",     "__stuntDone",     "__stuntOut",     600000,  True),
     "cine":      ("cinetest.js",      "__cineDone",      "__cineOut",      300000,  True),

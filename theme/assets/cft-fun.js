@@ -1248,9 +1248,9 @@ function attach(G, api) {
       const spot = W.nearestWalk(o.x, o.z, 30) || { x: o.x, z: o.z }, a = G.ll(o.x + (o.x - spot.x) * 0.2, o.z + (o.z - spot.z) * 0.2);
       const lk = ped.look, c = { id: 'c' + Date.now().toString(36), name, lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, love: 40, met: s.day, seen: s.day, talk: 0,
         look: { skin: lk.skin, hair: lk.hair, shirt: lk.shirt, pants: lk.pants, shoe: lk.shoe, long: !!lk.long, dress: !!lk.dress, hat: lk.hat || null, glasses: !!lk.glasses, h: Math.max(0.9, lk.h || 1) } };
+      if (lk.model) Object.assign(c.look, { model: lk.model, mk: lk.mk, paint: lk.paint, beard: !!lk.beard });   // the same face tomorrow
       f.crushes.push(c);
-      countSweet();
-      later(2600, () => { const i = W.life.peds.indexOf(ped); if (i >= 0) { W.life.peds.splice(i, 1); W.removeObj(ped.obj); if (ped.dog) W.removeObj(ped.dog); } });
+      countSweet(); becomeSweet(ped, c);
       U.banner('💘 ' + name + ' likes you!', 'A new sweetheart. They hang out on ' + (W.streetAt(o.x, o.z) || 'this street') + '. Visit, chat, bring gifts.', 'friend');
       G.log(name + ' became a sweetheart', '💘');
       const t = D.CRUSH_TITLES.find(x => x[0] === f.crushes.length);
@@ -1258,6 +1258,26 @@ function attach(G, api) {
       if (f.crushes.length >= 3) feat('heartthrob');
       G.dirty(true);
     });
+  }
+  // The very person you talked to is your sweetheart from now on (2026-12-30, the user: "it creates a duplicate of the person"): out of the
+  // crowd's hands, into updateSweet's. Somebody on wheels gets off; a dog stays with them.
+  function becomeSweet(ped, c) {
+    const i = W.life.peds.indexOf(ped); if (i < 0) return;
+    if (W.crowd && ped.act) W.crowd.drop(ped);
+    W.life.peds.splice(i, 1);
+    const at = ped.obj.position.clone(), yaw = ped.obj.rotation.y, obj = ped.fig || ped.obj, h = G.xz(c);
+    if (obj !== ped.obj) { ped.obj.remove(obj); W.removeObj(ped.obj); obj.rotation.set(0, 0, 0); }
+    if (!obj.parent) W.scene.add(obj);
+    place(obj, at.x, at.z, yaw);
+    const tag = sweetTag(c, obj); obj.add(tag);
+    F.sweet.set(c.id, { c, obj, x: at.x, z: at.z, hx: h.x, hz: h.z, tag, date: 0, wave: G.rt.t, dog: ped.dog });
+  }
+  const sweetTag = (c, obj) => nameTag('💕 ' + c.name, (0.2 + 1.75 * W.CHAR_K) / (obj.scale.y || 1));
+  function dropSweet(id, a) { W.removeObj(a.obj); if (a.dog) W.removeObj(a.dog); F.sweet.delete(id); }
+  function dogTick(a, dt) {   // half a step behind, and sits still when they do
+    const o = a.dog.position, y = a.obj.rotation.y, x = a.x + Math.sin(y) * 0.9 + Math.cos(y) * 0.7, z = a.z + Math.cos(y) * 0.9 - Math.sin(y) * 0.7, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), sp = d > 0.5 ? Math.min(12, d * 3) : 0;
+    if (sp) { const m = Math.min(d, sp * dt); place(a.dog, o.x + dx / d * m, o.z + dz / d * m, Math.atan2(-dx, -dz)); }
+    W.animate(a.dog, sp, dt);
   }
   function countSweet() { api.bumpTo('sweet', fun().crushes.length); }
 
@@ -1269,18 +1289,19 @@ function attach(G, api) {
         const q = G.xz(c), d = Math.hypot(q.x - p.x, q.z - p.z), a = F.sweet.get(c.id);
         if (!a && d < 170) {
           const obj = W.realPerson(Object.assign(W.randomLook(c.id.length * 77 + c.name.charCodeAt(0)), c.look));
-          const tag = nameTag('💕 ' + c.name, (0.2 + 1.75 * W.CHAR_K) / (obj.scale.y || 1)); obj.add(tag);
+          const tag = sweetTag(c, obj); obj.add(tag);
           place(obj, q.x, q.z, Math.random() * 6.28);
           W.scene.add(obj);
           F.sweet.set(c.id, { c, obj, x: q.x, z: q.z, hx: q.x, hz: q.z, tag, date: 0, wave: 0 });
-        } else if (a && d > 230 && !a.date) { W.removeObj(a.obj); F.sweet.delete(c.id); }
+        } else if (a && d > 230 && !a.date) dropSweet(c.id, a);
       }
-      for (const [id, a] of F.sweet) if (!f.crushes.includes(a.c)) { W.removeObj(a.obj); F.sweet.delete(id); }
+      for (const [id, a] of F.sweet) if (!f.crushes.includes(a.c)) dropSweet(id, a);
     }
     let near = 0, dating = null;
     for (const a of F.sweet.values()) {
       const d = Math.hypot(a.x - p.x, a.z - p.z);
       if (d < 16) near++;
+      if (a.dog) dogTick(a, dt);
       if (a.date > 0) dating = a;
       a.tag.visible = d < 45;
       if (a.mad > 0) continue; // being handled as a chaser
@@ -1364,7 +1385,7 @@ function attach(G, api) {
       } else if (v === 'bye') {
         f.crushes.splice(f.crushes.indexOf(c), 1); countSweet();
         sayAt(a.obj, 'Fine. I\'m keeping the hoodie.', 2.8);
-        later(2500, () => { if (F.sweet.get(c.id) === a) { W.burst(a.x, a.obj.position.y + 1.5, a.z, '💔', 4, { spread: 1, up: 2 }); W.removeObj(a.obj); F.sweet.delete(c.id); } });
+        later(2500, () => { if (F.sweet.get(c.id) === a) { W.burst(a.x, a.obj.position.y + 1.5, a.z, '💔', 4, { spread: 1, up: 2 }); dropSweet(c.id, a); } });
         G.log('Broke up with ' + c.name, '💔');
       }
       G.dirty();
@@ -1513,7 +1534,7 @@ function attach(G, api) {
   // deal slower than you walk, shout, and give up. You are always faster.
   function chase(o) {
     const c = Object.assign({ t: 0, stun: 0, wait: 0, shout: 0.4, secs: 22, x: 0, z: 0 }, o);
-    place(c.obj, c.x, c.z);
+    place(c.obj, c.x, c.z); c.x0 = c.x; c.z0 = c.z;
     if (!c.obj.parent) W.scene.add(c.obj);
     F.chasers.push(c);
     return c;
@@ -1529,10 +1550,21 @@ function attach(G, api) {
     const i = F.chasers.indexOf(c);
     if (i >= 0) F.chasers.splice(i, 1);
     if (c.onEnd) c.onEnd(won);
-    if (!c.keepObj) { const obj = c.obj; sayAt(obj, pick(c.giveUp || D.KEEPER_GIVEUP), 2.2); c.fade = 1; later(2300, () => W.removeObj(obj)); }
+    if (!c.keepObj) { const obj = c.obj; sayAt(obj, pick(c.giveUp || D.KEEPER_GIVEUP), 2.2); c.fade = 1; c.t = 0; homeward.push(c); }
     if (!F.chasers.length && !G.rt.race && !G.rt.chase) U.timer(null);
   }
+  // had enough: they get their breath back, walk home and are gone at their own door, not in front of your eyes
+  const homeward = [];
+  function goHome(dt) {
+    const p = P();
+    for (const c of homeward.slice()) {
+      c.t += dt; if (c.t < 1.6) { W.animate(c.obj, 0, dt); continue; }
+      const left = walk(c, c.x0, c.z0, 2.6, dt), d = Math.hypot(c.x - p.x, c.z - p.z); W.animate(c.obj, 2.6, dt);
+      if (left < 0.6 || d > 45 || (c.t > 25 && d > 12) || c.t > 60) { homeward.splice(homeward.indexOf(c), 1); W.removeObj(c.obj); }
+    }
+  }
   function updateChasers(dt) {
+    goHome(dt);
     if (!F.chasers.length) return;
     const p = P(), s = save();
     if (G.rt.painting) { for (const c of F.chasers) W.animate(c.obj, 0, dt, 'wave'); return; }   // even an angry shopkeeper waits for art

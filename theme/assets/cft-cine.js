@@ -738,11 +738,12 @@ C.attach = function (G) {
     if (!e) { shoutBusy = false; return; }
     shoutBusy = true;
     if (Cn.playing) { shoutQ.unshift(e); shoutT = setTimeout(nextShout, 600); return; }   // a mission scene is talking: after it
-    if (e.own && ((G.learn && G.learn.speaking()) || (G.jokes && G.jokes.now))) { shoutQ.unshift(e); shoutT = setTimeout(nextShout, 500); return; }   // it can wait
+    if (e.own && G.jokes && G.jokes.now) { shoutQ.unshift(e); shoutT = setTimeout(nextShout, 500); return; }   // it can wait
     const a = e.own ? e.clip : Cn.clip('announcer', e.raw, ''), b = e.own ? null : Cn.clip('announcer', e.praise, '');
-    if (!voiceOn() || (!a && !b) || (G.learn && G.learn.speaking())) { shoutT = setTimeout(nextShout, 300); return; }
+    if (!voiceOn() || (!a && !b) || (!e.own && G.learn && G.learn.speaking())) { shoutT = setTimeout(nextShout, 300); return; }
     if (window.ArkMusic) window.ArkMusic.duck(0.45);
-    const done = () => { if (window.ArkMusic && !Cn.playing) window.ArkMusic.duck(1); shoutT = setTimeout(nextShout, 700); };
+    if (e.own && G.learn) G.learn.duck(true);   // over the lesson, which gets softer meanwhile
+    const done = () => { if (G.learn) G.learn.duck(false); if (window.ArkMusic && !Cn.playing) window.ArkMusic.duck(1); shoutT = setTimeout(nextShout, 700); };
     const play = (clip, then) => {
       if (!clip) { then(); return; }
       const h = shoutVq.playClip(clip);

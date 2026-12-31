@@ -109,11 +109,12 @@ window.__cftOut = []; window.__cftDone = false;
     goLL(s.m['c2-meatball'].tg);
     G.triggerStep('c2-meatball');
     ok(!!G.rt.chase, 'chase started');
+    if (G.rt.chase) { const o = G.rt.chase.obj.position, d0 = Math.hypot(o.x - W.player.pos.x, o.z - W.player.pos.z); let hop = 0, x = o.x, z = o.z; for (let i = 0; i < 60; i++) { sim(1); hop = Math.max(hop, Math.hypot(o.x - x, o.z - z)); x = o.x; z = o.z; } ok(d0 < 17 && hop < 1.5, 'Meatball sets off in front of you (' + d0.toFixed(1) + ' m) and never jumps (' + hop.toFixed(2) + ' m a frame)'); }
     { const E = s.equip, was = E.ride, sh = E.shoes, id = Object.keys(D.ITEMS).filter(i => D.ITEMS[i].type === 'gear' && D.ITEMS[i].speed).sort((a, b) => D.ITEMS[b].speed - D.ITEMS[a].speed)[0], r = [];
       for (const shoe of [null, id]) { E.shoes = shoe; E.ride = null; const foot = D.WALK.run * G.speedMul(); E.ride = 'bicycle'; r.push(D.VEHICLES.bicycle.run * G.speedMul() / foot); }
       E.ride = was; E.shoes = sh; ok(r.every(q => q >= 1.29 && q < 1.4), 'the bicycle is 30% faster than running, with fast shoes too (' + r.map(q => q.toFixed(2)).join(', ') + ')'); }
     let fled = 0;
-    if (G.rt.chase) { const o = G.rt.chase.obj.position, a = { x: o.x, z: o.z }; for (let i = 0; i < 30 && G.rt.chase; i++) { sim(1); fled = Math.max(fled, Math.hypot(o.x - a.x, o.z - a.z)); } }
+    if (G.rt.chase) { const o = G.rt.chase.obj.position, a = { x: o.x, z: o.z }; for (let i = 0; i < 90 && G.rt.chase; i++) { sim(1); fled = Math.max(fled, Math.hypot(o.x - a.x, o.z - a.z)); } }
     ok(fled > 2, 'Meatball runs along the streets (' + fled.toFixed(1) + ' m)');
     for (let i = 0; i < 200 && G.rt.chase; i++) { const o = G.rt.chase.obj.position; W.teleport(o.x + 1.2, o.z); sim(1); }
     await drain();
@@ -122,7 +123,7 @@ window.__cftOut = []; window.__cftDone = false;
     // the bike thief gets away on the bike, not on foot (2026-12-29)
     G.accept('s-cop-bike'); goLL(s.m['s-cop-bike'].tg); G.triggerStep('s-cop-bike');
     { const c = G.rt.chase, w = c && c.wheels && c.wheels.userData.ride.wheels; ok(c && c.fig !== c.obj && w && w.length > 1, 'the bike thief sits on a bike');
-      if (c) { const r0 = w[0].rotation.x, k0 = c.fig.userData.phase; sim(20); ok(c.fig.userData.poseKey === 'pedal' && c.fig.userData.phase !== k0 && w[0].rotation.x !== r0, 'pedals, and the wheels turn'); }
+      if (c) { while (c.wind > 0) sim(1); const r0 = w[0].rotation.x, k0 = c.fig.userData.phase; sim(20); ok(c.fig.userData.poseKey === 'pedal' && c.fig.userData.phase !== k0 && w[0].rotation.x !== r0, 'pedals, and the wheels turn'); }
       for (let i = 0; i < 200 && G.rt.chase; i++) { const o = G.rt.chase.obj.position; W.teleport(o.x + 1.2, o.z); sim(1); }
       await drain(); ok(st('s-cop-bike') === 'done', 'caught the bike thief'); }
 
@@ -193,6 +194,7 @@ window.__cftOut = []; window.__cftDone = false;
     ok(sc >= 0.7, 'dance-off (robot) scores ' + Math.round(sc * 100) + '%');
     const qp = U.quiz(D.QUIZ.trivia, 3, null); await sleep(4500); await drain(); const qz = await qp;
     ok(qz, 'quiz (robot) passes');
+    for (const k of ['coffee', 'granny', 'posh', 'trivia']) { const got = new Set(), pool = D.QUIZ[k], n = Math.min(20, Math.floor(pool.length / 4)); for (let i = 0; i < n; i++) for (const q of G.quizPick(pool, 4)) got.add(q[0]); ok(pool.length >= 30 && got.size === n * 4, n + ' quizzes about ' + k + ' without the same question twice (' + pool.length + ' in all)'); }
     for (const app of ['quests', 'map', 'me', 'bag', 'people', 'homes', 'business', 'turf', 'album', 'diary', 'settings']) { U.phone(app); await sleep(120); }
     U.closeAll();
     ok(true, 'every phone app opened');

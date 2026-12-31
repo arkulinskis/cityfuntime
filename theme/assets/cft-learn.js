@@ -10,13 +10,14 @@
      G.learn = CFTLearn.attach(G)   .tick(dt) every frame, also while the phone is open   .on()  switched on and connected
        .active()  a lesson has the floor: no music, no jokes, no chatter from passers-by (it may be waiting for a talk to end)
        .speaking()  the voice is heard right now   .view(esc) the phone app   .act(v) its buttons   .key() the K key   .why  what it waits for
-   It waits by itself (reason() below) while somebody talks, in scenes, menus, fights, races and chases, and goes on from the start of the
+   It waits by itself (reason() below) while there is something to READ: a talk, a scene, a menu. Sounds never stop it: people shouting,
+   fights, races (2026-12-30, the user: "if it is a sound don't pause it, if it is text then pause it"). It goes on from the start of the
    sentence it stopped in. save.learn = {c: course, key, on, cls: 'en' | 'fr', at: {en: [lesson, ms]}, done: {lesson: 1}, told}.
    Knobs: D.TUNE.learn. window.CFT_LEARN_HOST = another address for the course app (tests). */
 (function () {
 'use strict';
 const COURSES = { innovationlead: { n: 'Innovation leadership', by: 'yourupskill.com', host: 'https://innovation.yourupskill.com', cls: [['en', 'English'], ['fr', 'Français (Québec)']] } };
-const WAITS = { talk: 'until you are done talking', scene: 'until the scene is over', menu: 'while a menu is open', fight: 'until the fight is over', race: 'until this is over' };
+const WAITS = { talk: 'until you are done talking', scene: 'until the scene is over', menu: 'while a menu is open' };
 function attach(G) {
   const D = G.D, W = G.W, U = G.ui, T = D.TUNE.learn, V = window.CFTVolume, s = G.save, shell = U.canvas.parentElement;
   try { const k = sessionStorage.getItem('cft.learn'); if (k) { sessionStorage.removeItem('cft.learn'); if (!s.learn) s.learn = JSON.parse(k); } } catch (e) { /* blocked: connect again */ }   // a new life keeps your lessons (G.reset)
@@ -94,15 +95,16 @@ function attach(G) {
 
   // ---- when it is polite to keep quiet
   function reason() {
-    const F = G.fun, rt = G.rt, p = W.player.pos, app = U.phoneOn();
+    const F = G.fun, rt = G.rt, app = U.phoneOn();
     if (document.hidden || G.state() !== 'play' || G.dreaming() || (F && F.dying)) return 'scene';
     if (U.isOpen() && app !== 'learn') return U.talking() ? 'talk' : 'menu';
     if (W.cine || (G.cine && G.cine.playing) || (G.show && G.show.now)) return 'scene';
-    if (rt.busy || U.talking() || (G.voices && G.voices.live && G.voices.live.length)) return 'talk';
-    if (rt.race || rt.chase) return 'race';
-    if (F && F.monsters.some(m => !m.dead && m.mad > rt.t && Math.hypot(m.x - p.x, m.z - p.z) < T.fight)) return 'fight';
+    if (U.talking() || (rt.busy && !rt.painting)) return 'talk';   // busy = a question, a quiz, the arrow game; paint is only a sound
     return null;
   }
+  // a boss or your sweetheart says something out loud: the lesson goes on, softer, until they are done
+  let soft = false; const loud = () => (window.CFT_TEST && window.CFT_TEST.mute !== false ? 0 : T.vol * (soft ? T.soft : 1));
+  S.duck = on => { soft = !!on; if (S.speaking()) V.play(cur.au, loud()); };
   S.on = () => alive && !!L.key && !!L.on;
   S.active = () => S.on() && !held && (!!cur || !!loading || !list);
   S.speaking = () => !!(cur && cur.au && !cur.au.paused);
@@ -122,7 +124,7 @@ function attach(G) {
     if (w) { if (!a.paused) { a.pause(); L.at[L.cls] = [c.id, lineAt()]; G.dirty(); } }
     else if (a.paused && !a.ended && calm > T.calm && !c.starting) {
       c.starting = true; const t = (c.i >= 0 ? c.says[c.i][0] : c.from) / 1000; if (Math.abs(a.currentTime - t) > 0.05) a.currentTime = t;   // from the start of the sentence
-      V.play(a, window.CFT_TEST && window.CFT_TEST.mute !== false ? 0 : T.vol);
+      V.play(a, loud());
       a.play().then(() => { c.starting = false; tries = 0; }, () => { setTimeout(() => { c.starting = false; }, 1500); });   // no click yet on this page: again in a moment
     } else if (!a.paused) {
       c.heard += dt; const ms = a.currentTime * 1000; let i = Math.max(0, c.i); if (c.says[i] && c.says[i][0] > ms) i = 0;
@@ -160,7 +162,7 @@ function attach(G) {
   S.view = function (esc) {
     const bad = err ? '<p class="cft-lerr" role="alert">' + esc(err) + '</p>' : '';
     if (!L.key) {
-      return '<div class="cft-sec cft-lhead"><span>🎓</span><h4>' + C.n + '</h4><p>Real lessons in your ears while you run around the city, instead of the music. The words run along the bottom of the screen. The voice waits when somebody talks to you, and in fights and scenes.</p></div>' +
+      return '<div class="cft-sec cft-lhead"><span>🎓</span><h4>' + C.n + '</h4><p>Real lessons in your ears while you run around the city, instead of the music. The words run along the bottom of the screen. The voice waits while there is something to read: a talk, a scene, a menu.</p></div>' +
         (pair ? '<div class="cft-sec cft-lpair">' + (pair.code ? '<p>Sign in on the page that opened (' + C.by + '), check that it shows this code and press Connect:</p><b class="cft-lcode">' + esc(pair.code) + '</b><p class="cft-lwait"><i></i> Waiting for your yes…</p>' +
           (pair.blocked ? '<p>Your browser kept the page shut. Open it yourself:</p>' : '') + '<div class="cft-row"><a class="cft-btn sm' + (pair.blocked ? ' primary' : '') + '" target="_blank" rel="noopener" href="' + esc(pair.url) + '">Open the page</a>' + btn('cancel', 'Cancel') + '</div>'
           : '<p class="cft-lwait"><i></i> Asking the course…</p>') + '</div>'

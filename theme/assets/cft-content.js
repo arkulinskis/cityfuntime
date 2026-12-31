@@ -1012,7 +1012,8 @@ S('s-hill-race', 'King of the Hill', 'kai', 'park', { m: ['s-hilltop', 'c3-ollie
   [{ do: 'race', n: 4, time: 80, ride: 'ride', hill: true, text: 'Uphill race on wheels: 4 checkpoints, each one higher 🛹' }],
   ['Kai: You climbed that?! The ride down is the reward.'], { money: 120, xp: 300, stats: { fit: 1 }, rel: { kai: 10 }, sticker: 'cablecar' });
 
-D.QUIZ = QUIZ;
+D.QUIZ = QUIZ; QUIZ.granny = [];   // hundreds more: cft-quiz-data.js
+D.QUIZ_KEEP = 700;   // how many asked questions a save remembers
 
 // Repeatable odd jobs (phone → Odd jobs). Generated each game day from these templates.
 D.JOBS = [
@@ -2262,7 +2263,7 @@ D.MOVES = {
 
 D.TUNE = {
   turf: { gap: 11, reach: [45, 70, 110, 220] },   // a block's 4 posters: metres between two of them, and how far from the first (widens only where houses are few)
-  learn: { calm: 1.1, fight: 15, vol: 1, perChar: 85, count: 0.6, xp: 40, smarts: 0.5, retry: 20, tellAt: 4 },   // cft-learn.js: quiet seconds before the lesson goes on, no angry figment this near (m), loudness, ms a letter takes at most, share you must have heard, what a lesson pays, seconds before asking again, minutes of play until the tip
+  learn: { calm: 1.1, vol: 1, soft: 0.3, perChar: 85, count: 0.6, xp: 40, smarts: 0.5, retry: 20, tellAt: 4 },   // cft-learn.js: quiet seconds before the lesson goes on, loudness, x that while a boss or your sweetheart speaks, ms a letter takes at most, share you must have heard, what a lesson pays, seconds before asking again, minutes of play until the tip
   faces: { near: 60, every: 0.45, calm: 24 },   // head shots for dialogs and name plates: people this near get theirs in advance (m), seconds between two, no figment this near (m)
   combat: {                       // cft-fun.js: wind-up, tough until dodged, then open (also read as D.COMBAT)
     wind: [0.55, 1.05],           // seconds a figment winds up before it strikes (random in this range)
@@ -2654,7 +2655,7 @@ D.TUNE.jokes = { vol: 0.95, after: 1.1, patience: 6 };
 // balloonY: metres up (you reach 1.75 + a 1.4 m jump)
 // a boss who runs from you: metres a second (base + ring of the block, never over max: you run 12.5), seconds and speed of the burst at the start and after a grab,
 // how fast he tires, how often you have to grab him, seconds you have
-D.TUNE.chase = { base: 8.5, ring: 0.25, max: 10.5, dash: 2, burst: 17, tire: 0.008, grabs: 3, time: 75, slip: ['HUP!', 'SLIPPERY!', 'MISSED THE COLLAR!'] };
+D.TUNE.chase = { wait: 1.2, off: 1.7, offBurst: 14, base: 8.5, ring: 0.25, max: 10.5, dash: 2, burst: 17, tire: 0.008, grabs: 3, time: 75, slip: ['HUP!', 'SLIPPERY!', 'MISSED THE COLLAR!'] };
 D.TUNE.snag = { near: 3.4, all: 4, give: 3, pay: 2, payLvl: 0.3, xp: 5, runV: 12, runDash: 1.5, runRest: 0.95, grab: 1.45, dialV: 2.7, dialW: 1.05, dialMin: 0.42, cupT: 0.42,
   rainN: 6, rainNeed: 4, rainGap: 0.95, rainFall: 1.55, rainR: 1.15, balloonY: 3.05,
   recent: 9,   // the last so many games don't come again yet

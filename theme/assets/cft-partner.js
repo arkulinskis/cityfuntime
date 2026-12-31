@@ -29,8 +29,8 @@ function attach(G) {
     if (G.cine && G.cine.tell) G.cine.tell(who, t, { pri: 2, keep: T.keep }); Q.log.push({ ev, t, at: G.rt.t }); if (Q.log.length > 30) Q.log.shift(); G.addHappy(2);
     quietT = 9; helloT = 0;
   }
-  // may somebody talk now? not over a fight, a scene, a course, a joke from above, or another voice
-  const free = () => G.state() === 'play' && !G.rt.busy && !U.isOpen() && !W.cine && !(G.cine && (G.cine.playing || (G.cine.talking && G.cine.talking()))) && !(G.learn && G.learn.speaking && G.learn.speaking()) && !(G.jokes && G.jokes.now) && !(G.fun && G.fun.dying) && !(G.payback && G.payback.boss);
+  // may somebody talk now? not over a fight, a scene, a joke from above, or another voice
+  const free = () => G.state() === 'play' && !G.rt.busy && !U.isOpen() && !W.cine && !(G.cine && (G.cine.playing || (G.cine.talking && G.cine.talking()))) && !(G.jokes && G.jokes.now) && !(G.fun && G.fun.dying) && !(G.payback && G.payback.boss);
   Q.tick = function (dt, paused) {
     if (!alive || !dt) return; if (quietT > 0) quietT -= dt;
     if ((lookT -= dt) <= 0) { lookT = 1; for (const k in WATCH) { const v = WATCH[k](); if (was[k] == null) { was[k] = v; continue; } const up = v > was[k]; was[k] = v; if (up) Q.on(k); } if (have() && !paused) { helloT += 1; if (helloT > T.gap * 3) { helloT = 0; Q.on('hello'); } } }

@@ -81,7 +81,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
 | People talking out loud | `cft-voices.js`, clip list `cft-npcvo.js` (made by tools/voice_npcs.py) | `CFTVoices` (`G.voices`: who, clip, stats) | quick |
 | The sounds of the city: traffic, birds, rain, bells, what you smash | `cft-city.js`, clips by tools/city_sounds.py | `CFTCity` (`G.city`: play, want, log) | city |
-| Lessons while you play (Learn app, K) | `cft-learn.js` | `CFTLearn` (`G.learn`: view, act, on, speaking); course side: app innovationlead, PlayAlong.py | none |
+| Lessons while you play (Learn app, K) | `cft-learn.js` | `CFTLearn` (`G.learn`: view, act, on, speaking); course side: app innovationlead, PlayAlong.py; what it waits for: `reason` | --learn |
 | Small games round the things you collect | `cft-snag.js`, ten more in `cft-snag-more.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
 | Rex, the sniffer dog you rent (X): runs to a hidden package | `cft-finder.js` | `CFTFinder` (`G.finder`: toggle, goal, hunting, found) | --snag |
 | Jokes from above while collecting | `cft-jokes.js`, clip list `cft-jokevo.js` (made by tools/voice_jokes.py from tools/jokes.txt) | `CFTJokes` (`G.jokes`: fetched, stop, now) | snag |
@@ -95,6 +95,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Hair | `cft-hair.js` | `CFTHair` | --hero |
 | Cape and gliding | `cft-cape.js` | `CFTCape` | --wild |
 | The table of all parts: which are attached, in what order they tick, whose pins are on the maps, `G.hook`, shared helpers | `cft-parts.js` | `LIST`, `CFTParts.tools`; a broken part = "PART <name>" in the console and in the panel's note info | --game |
+| Quiz questions (bosses, professor) | `cft-quiz-data.js` (one a line), who asks what: cft-game `bossQuiz` `G.quizPick`, the card: cft-ui `U.quiz` | `D.QUIZ` `D.QUIZ_KEEP` | --game |
 | Words of the insurance man, the gnome king, time stop, sweetheart | `cft-payback-data.js` | data only | --payback |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
@@ -280,7 +281,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Ponds, lakes, rivers | "water looks fake", "grass in the pond", "trees in the water" | cft-water.js (`WAVES`, `COLOR`, `BANK`), `waterTile` + `Geo.waterPoly` in cft-world.js; docs/dev/water.md | pictures: tools/live/water_shots.py | --gfxset |
 | Volume sliders | "music too loud", "a slider doesn't do anything", "voices too quiet" | cft-volume.js (music, sfx, speech; this device only); overall levels: `D.TUNE.city.vol`, `D.TUNE.voices.vol`, music 0.4 in cft-game `music`; sliders: cft-ui `VIEWS.settings` | city |
 | City sounds | "too loud", "the birds never stop", "this makes no noise", "wrong sound when I smash it" | cft-city `scan` (what lasts: `hold`), `now` (what happens by itself), `MADE` (what each thing is made of), the hooks at the end; clips: tools/city_sounds.py, sources in docs/dev/city-sounds.md | `D.TUNE.city` (vol, cars, bells, reach), `D.CITY_CLIPS` (second number = how loud each is) | --city |
-| Bosses of the blocks | "can't catch him", "where is the boss" | cft-game `startChase` `updateChase` `challengeBoss` `G.bosses` `G.goBoss`; cft-ui `VIEWS.turf` `bossList`; `D.TUNE.chase`; suite `--snag` |
+| Bosses of the blocks | "can't catch him", "where is the boss" | cft-game `startChase` (`takeFigure`: the one who stood there runs) `updateChase` `runOn` `updateRan` (caught / got away) `challengeBoss` `G.bosses` `G.goBoss`; cft-ui `VIEWS.turf` `bossList`; `D.TUNE.chase`; suite `--snag` |
 | Collecting: the sixteen games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses, `recent = how long until one comes back), `D.SNAG` (words), cft-snag `KINDS`; suite `--snag` |
 | Rex | "dog too fast / slow", "he waits too long", "ran through a house", "costs too much" | cft-finder `step` (come, sniff, run, play, wait, dig, joy, home) `flood` `plan`; cft-game `G.way.ask`; `D.TUNE.dog`, words `D.DOG` |
 | Mission done before it was asked | "jumps to mission complete" | cft-game `met` `finish` (`ms.had`), lines `D.ALREADY`, voices tools/vo_lines.mjs |

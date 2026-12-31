@@ -13,6 +13,8 @@ const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));
 if (ids.size !== D.MISSIONS.length) bad.push('duplicate mission ids');
+for (const k in D.QUIZ) { const had = new Set(); for (const q of D.QUIZ[k]) { if (had.has(q[0])) bad.push('quiz ' + k + ': twice "' + q[0] + '"'); had.add(q[0]);   // the question library (cft-quiz-data.js)
+  if (q[1].length < 3 || q[1].length > 4 || !(q[2] >= 0 && q[2] < q[1].length) || q[1].some(a => !a) || new Set(q[1]).size !== q[1].length) bad.push('quiz ' + k + ': answers of "' + q[0] + '"'); } }
 const TARGETS = ['giver', 'who', 'home', 'here', 'addr', 'tall', 'water', 'spot', 'hilltop'];
 const STICKER_IDS = new Set();
 for (const s of D.STICKER_SETS) for (const [id] of s.items) { if (STICKER_IDS.has(id)) bad.push('duplicate sticker id ' + id); STICKER_IDS.add(id); }

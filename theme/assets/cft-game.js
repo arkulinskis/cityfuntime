@@ -1613,39 +1613,39 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (r.onWin) r.onWin(); else if (id) completeStep(id);
   }
   const CH = D.TUNE.chase;
-  function startChase(o) {
-    stopChase();
-    const p = P();
-    // a boss runs from where he stands (o.from), everybody else turns up a little way off
-    const s = o.from || W.randomWalkSpot(p.x, p.z, 18, 35) || { x: p.x + 20, z: p.z };
-    let a = W.agentOn(s.x, s.z, false);
-    if (!a && o.from) { const q = W.randomWalkSpot(p.x, p.z, 4, 80); a = q && W.agentOn(q.x, q.z, false); }
-    if (!a) { U.toast('Nowhere to run here!'); return; }
-    let obj = o.obj || makeCastObj(o.who), fig = obj, wheels = null;
-    if (o.ride) { fig = obj; obj = W.rider(fig, o.ride, 0xe8453c); wheels = obj.userData.wheels; }   // the bike thief is on the bike (2026-12-29)
-    obj.position.set(s.x, W.standAt(s.x, s.z), s.z);
-    W.scene.add(obj);
-    const name = o.name || (D.CAST[o.who] ? D.CAST[o.who].n : 'them');
-    W.say(obj, o.taunt || 'Catch me if you can!', 2.5);
-    rt.chase = { mission: o.mission, who: o.who, obj, fig, wheels, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail,
-      crew: o.crew, turf: o.turf, need: o.grabs || 1, got: 0, dash: o.from ? CH.dash : 0 };
-    if (o.crew) {   // his name over his head, and the one who stood here is the one who runs (2026-12-30: there were two of him)
-      const c = rt.chase; c.tag = W.label('⚔️ ' + name, { size: 38, height: 0.6, bg: '#ffc21f', fg: '#1f1a3d', border: '#1f1a3d', depthTest: false }); c.tag.position.y = (0.7 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(c.tag);
-      rt.actorTimer = 0;
-    }
-    updateBeam();
+  // Whoever stood here is the one who runs: the same figure, from the same place (2026-12-30, the user: "the character disappears and then
+  // appears running away 40 meters out"). Out of the street's own list, without the name and the mark over the head.
+  function takeFigure(who, key) {
+    const p = P(); let hit = null, bd = 60;
+    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if ((key ? a.key === key : a.who === who) && d < bd) { bd = d; hit = a; } }
+    if (hit) { rt.actors.delete(hit.key); hit.obj.remove(hit.nm); if (hit.mark) hit.obj.remove(hit.mark); return hit.obj; }
+    const f = who && G.story && G.story.figs && G.story.figs[who];
+    if (f && Math.hypot(f.x - p.x, f.z - p.z) < bd) { delete G.story.figs[who]; return f.obj; }
+    return null;
   }
-  function stopChase() { if (!rt.chase) return; W.scene.remove(rt.chase.obj); if (rt.chase.crew) rt.actorTimer = 0; rt.chase = null; U.timer(null); updateBeam(); }
-  function updateChase(dt) {
-    const c = rt.chase; if (!c) return;
+  // nobody to be seen yet: a free place a few steps in front of you
+  function inSight() {
+    const p = P(), y = W.cam.yaw;
+    for (const d of [8, 10, 6]) for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95]) { const x = p.x - Math.sin(y + a) * d, z = p.z - Math.cos(y + a) * d; if (W.clearAt(x, z, 0.5) && !W.houseBetween(p.x, p.z, x, z)) return { x, z }; }
+    return W.randomWalkSpot(p.x, p.z, 5, 16) || W.randomWalkSpot(p.x, p.z, 5, 35);
+  }
+  rt.ran = [];   // who ran and is done with it: caught (gets their breath back) or away (runs on until you can't see them)
+  function dropRan(r) { const i = rt.ran.indexOf(r); if (i >= 0) rt.ran.splice(i, 1); W.scene.remove(r.obj); }
+  function updateRan(dt) {
+    const p = P();
+    for (const r of rt.ran.slice()) {
+      const o = r.obj.position, d = Math.hypot(o.x - p.x, o.z - p.z), man = r.fig.userData.kind === 'person'; r.t += dt;
+      if (r.away) { runOn(r, 11, dt); if (d > 60 || r.t > 20) dropRan(r); continue; }
+      if (!r.fig.userData.cine) { r.obj.rotation.y += turnTo(r.obj, p.x - o.x, p.z - o.z) * Math.min(1, dt * 6); W.animate(r.fig, 0, dt, r.wheels ? 'pedal' : man && W.poses && W.poses.cHips ? 'cHips' : null); }
+      if (!rt.busy && !W.cine && (r.t > 3 && d > 30 || r.t > 60)) dropRan(r);
+    }
+  }
+  const turnTo = (obj, dx, dz) => { const a = Math.atan2(-dx, -dz) - obj.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); };
+  // one step along the streets, away from you; from the pavement into the street in a glide, round the corners in a turn
+  function runOn(c, sp, dt) {
     const p = P(), o = c.obj.position;
-    const d = Math.hypot(o.x - p.x, o.z - p.z);
-    // a burst when he sets off and after a grab, then he tires; never faster than somebody who runs, except in the burst
-    c.dash = Math.max(0, c.dash - dt); const tired = c.crew ? Math.max(0.72, 1 - (rt.t - c.t0) * CH.tire) : 1;
-    const you = c.crew ? clamp((W.ride().mode === 'drive' ? 12.5 : W.ride().run * speedMul()) / 12.5, 1, 1.9) : 1;   // skates on? he hurries too
-    const sp = you * (c.dash > 0 ? CH.burst : c.speed * tired) * (c.dash > 0 ? 1 : d < 8 ? 1.15 : d > 45 ? 0.55 : 1);
-    if (c.crew && (c.puff = (c.puff || 0) - dt) <= 0) { c.puff = c.dash > 0 ? 0.12 : 0.55; W.burst(o.x, o.y + 0.9, o.z, c.crew.e, 1, { spread: 1.6, up: 2.4, size: 0.4 }); }
-    W.agentAdvance(c.a, sp * dt, false, (opts, ex, ez) => {
+    c.v += (sp - c.v) * Math.min(1, dt * 5);
+    W.agentAdvance(c.a, c.v * dt, false, (opts, ex, ez) => {
       let best = opts[0], bd = -1;
       for (const op of opts) {
         const sg = op[0], fx = op[1] > 0 ? sg.x2 : sg.x1, fz = op[1] > 0 ? sg.z2 : sg.z1;
@@ -1654,10 +1654,61 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       }
       return best;
     });
-    const q = W.agentPoint(c.a);
-    o.set(q.x, q.y, q.z);
-    c.obj.rotation.y = Math.atan2(-q.ux, -q.uz);
-    W.animate(c.fig, sp, dt, c.wheels ? 'pedal' : null); if (c.wheels) W.rollRide(c.wheels, dt, sp, c.fig.userData.phase);
+    const q = W.agentPoint(c.a), L = Math.hypot(c.ox, c.oz), k = L > 0.05 ? Math.max(0, 1 - 4.5 * dt / L) : 0; c.ox *= k; c.oz *= k;
+    const x = q.x + c.ox, z = q.z + c.oz;
+    o.set(x, k ? W.standAt(x, z) : q.y, z);
+    c.obj.rotation.y += turnTo(c.obj, q.ux, q.uz) * Math.min(1, dt * 10);
+    W.animate(c.fig, c.v, dt, c.wheels ? 'pedal' : null); if (c.wheels) W.rollRide(c.wheels, dt, c.v, c.fig.userData.phase);
+  }
+  function startChase(o) {
+    stopChase(true);
+    const p = P(), was = takeFigure(o.who, o.key);
+    for (const r of rt.ran.slice()) if (o.turf ? r.turf === o.turf : r.who === o.who) dropRan(r);
+    const s = was ? { x: was.position.x, z: was.position.z } : o.from || inSight() || { x: p.x + 8, z: p.z };
+    let a = W.agentOn(s.x, s.z, false);
+    if (!a && o.from) { const q = W.randomWalkSpot(p.x, p.z, 4, 80); a = q && W.agentOn(q.x, q.z, false); }
+    if (!a) { U.toast('Nowhere to run here!'); return; }
+    let obj = was || o.obj || makeCastObj(o.who), fig = obj, wheels = null; const face0 = was ? was.rotation.y : Math.atan2(s.x - p.x, s.z - p.z);
+    if (o.ride) { fig = obj; fig.rotation.set(0, 0, 0); obj = W.rider(fig, o.ride, 0xe8453c); wheels = obj.userData.wheels; }   // the bike thief is on the bike (2026-12-29)
+    obj.position.set(s.x, W.standAt(s.x, s.z), s.z); obj.rotation.y = face0;
+    W.scene.add(obj); if (!was) W.burst(s.x, obj.position.y + 1, s.z, '💨', 6, { spread: 2, up: 2 });
+    let q0 = W.agentPoint(a);
+    if (q0.ux * (s.x - p.x) + q0.uz * (s.z - p.z) < 0) { a.dir = -a.dir; a.t = a.sg.L - a.t; q0 = W.agentPoint(a); }   // away from you
+    const far = Math.hypot(s.x - q0.x, s.z - q0.z) > 25;
+    const name = o.name || (D.CAST[o.who] ? D.CAST[o.who].n : 'them');
+    W.say(obj, o.taunt || 'Catch me if you can!', 2.5);
+    rt.chase = { mission: o.mission, who: o.who, obj, fig, wheels, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail,
+      crew: o.crew, turf: o.turf, need: o.grabs || 1, got: 0, v: 0, ox: far ? 0 : s.x - q0.x, oz: far ? 0 : s.z - q0.z, wind: CH.wait, dash: o.crew ? CH.dash : CH.off, burst: o.crew ? CH.burst : Math.max(CH.offBurst, (o.speed || 0) * 1.1) };
+    if (o.crew) {   // his name over his head, and the one who stood here is the one who runs (2026-12-30: there were two of him)
+      const c = rt.chase; c.tag = W.label('⚔️ ' + name, { size: 38, height: 0.6, bg: '#ffc21f', fg: '#1f1a3d', border: '#1f1a3d', depthTest: false }); c.tag.position.y = (0.7 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(c.tag);
+      rt.actorTimer = 0;
+    }
+    updateBeam();
+  }
+  // caught: they stay where you got them. Not caught (or you gave it up): they run on, out of sight
+  function stopChase(gone, caught) {
+    const c = rt.chase; if (!c) return;
+    if (gone) W.scene.remove(c.obj); else { if (c.tag) c.obj.remove(c.tag); rt.ran.push(Object.assign(c, { t: 0, away: !caught })); }
+    rt.chase = null; if (c.crew) rt.actorTimer = 0; U.timer(null); updateBeam();
+  }
+  function updateChase(dt) {
+    updateRan(dt);
+    const c = rt.chase; if (!c) return;
+    const p = P(), o = c.obj.position;
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    if (c.wind > 0) {   // first they look at you and say so, then they turn on their heel
+      c.wind -= dt; c.t0 += dt; const q = W.agentPoint(c.a), off = c.wind < 0.4;
+      c.obj.rotation.y += (off ? turnTo(c.obj, q.ux, q.uz) : turnTo(c.obj, p.x - o.x, p.z - o.z)) * Math.min(1, dt * 9);
+      W.animate(c.fig, 0, dt, c.wheels ? 'pedal' : !off && c.fig.userData.kind === 'person' ? 'wave' : null);
+      if (c.wind <= 0) W.burst(o.x, o.y + 0.3, o.z, '💨', 5, { spread: 1.8, up: 1.4 });
+      return;
+    }
+    // a burst when he sets off and after a grab, then he tires; never faster than somebody who runs, except in the burst
+    c.dash = Math.max(0, c.dash - dt); const tired = c.crew ? Math.max(0.72, 1 - (rt.t - c.t0) * CH.tire) : 1;
+    const you = c.crew ? clamp((W.ride().mode === 'drive' ? 12.5 : W.ride().run * speedMul()) / 12.5, 1, 1.9) : 1;   // skates on? he hurries too
+    const sp = you * (c.dash > 0 ? c.burst : c.speed * tired) * (c.dash > 0 ? 1 : d < 8 ? 1.15 : d > 45 ? 0.55 : 1);
+    if (c.crew && (c.puff = (c.puff || 0) - dt) <= 0) { c.puff = c.dash > 0 ? 0.12 : 0.55; W.burst(o.x, o.y + 0.9, o.z, c.crew.e, 1, { spread: 1.6, up: 2.4, size: 0.4 }); }
+    runOn(c, sp, dt);
     const left = c.time - (rt.t - c.t0);
     U.timer((c.wheels ? '🚲 ' : '🏃 ') + Math.round(d) + ' m' + (c.need > 1 ? '  ' + '●'.repeat(c.got) + '○'.repeat(c.need - c.got) : ''), Math.max(0, left));
     const got = d < 2.4 + (save.equip.ride ? 1 : 0) && c.dash <= 0 && Math.abs(o.y - p.y) < 3;
@@ -1665,7 +1716,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       c.dash = CH.dash; G.sfx.pick(); W.burst(o.x, o.y + 1.2, o.z, c.crew ? c.crew.e : '💨', 12, { spread: 4.5, up: 5, size: 0.6 }); W.pop(o.x, o.y + 2.6, o.z, CH.slip[c.got % CH.slip.length], '#ffc21f', 1.2);
       W.say(c.obj, c.crew && c.crew.slip || 'Not so fast!', 1.8); return;
     }
-    if (got) { const cb = c.onWin, id = c.mission; G.sfx.done(); U.feed('🙌', 'Caught ' + c.name + '!'); stopChase(); if (cb) cb(); else if (id) completeStep(id); return; }
+    if (got) { const cb = c.onWin, id = c.mission; G.sfx.done(); U.feed('🙌', 'Caught ' + c.name + '!'); stopChase(false, true); if (cb) cb(); else if (id) completeStep(id); return; }
     if (left <= 0) { const cb = c.onFail, id = c.mission; stopChase(); if (cb) cb(); else if (id) failStep(id, c.name + ' got away!'); }
   }
 
@@ -1839,6 +1890,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const out = new Map();
     const add = (who, at, id, kind) => {
       if (rt.followers.some(f => f.who === who)) return;  // walking with you
+      if (rt.ran.some(r => r.away && r.who === who)) return;  // still running from you
       const s = spotOf(who, at);
       if (!s || s.kind === 'block') return;
       const key = who + '@' + (at === 'home' ? 'home' : at);
@@ -1864,7 +1916,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     // turf bosses
     for (const tid of Object.keys(save.turf)) {
       const t = save.turf[tid];
-      if (t.own || !t.spots || !t.tags || t.tags.some(x => !x) || rt.chase && rt.chase.turf === tid) continue;
+      if (t.own || !t.spots || !t.tags || t.tags.some(x => !x) || rt.chase && rt.chase.turf === tid || rt.ran.some(r => r.away && r.turf === tid)) continue;
       const c = turfMid(tid);
       const w = W.nearestWalk(c.x, c.z, 200);
       if (!w) continue;
@@ -1904,12 +1956,14 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       for (const [key, s] of spots) {
         if (rt.actors.has(key) || Math.hypot(s.x - p.x, s.z - p.z) > 240) continue;
         let obj, name, e;
-        if (s.who === 'boss') { const crew = crewAt(s.turf); obj = G.bossObj(crew); name = crew.boss; e = crew.e; }
+        const ran = s.who !== 'boss' && rt.ran.find(r => !r.away && !r.wheels && r.who === s.who && Math.hypot(r.obj.position.x - s.x, r.obj.position.z - s.z) < 60);   // you just caught them: they are standing right there
+        if (ran) { rt.ran.splice(rt.ran.indexOf(ran), 1); obj = ran.obj; name = D.CAST[s.who].n; e = D.CAST[s.who].e; }
+        else if (s.who === 'boss') { const crew = crewAt(s.turf); obj = G.bossObj(crew); name = crew.boss; e = crew.e; }
         else { obj = makeCastObj(s.who); name = D.CAST[s.who].n; e = D.CAST[s.who].e; }
         // a fixed place on the pavement in front of their spot, facing the street (2026-11-24: the old random nudge put
         // givers inside shops); people sharing a spot stand a slot apart along the kerb
         const slot = Math.floor(hash(s.key.length * 31 + s.key.charCodeAt(0) * 7 + (s.key.charCodeAt(2) || 0)) * 5) - 2;
-        const st = W.standSpot ? W.standSpot(s.x, s.z, slot) : { x: s.x, z: s.z, yaw: 0, onStreet: true };
+        const st = ran ? { x: obj.position.x, z: obj.position.z, yaw: obj.rotation.y, onStreet: true } : W.standSpot ? W.standSpot(s.x, s.z, slot) : { x: s.x, z: s.z, yaw: 0, onStreet: true };
         s.x = st.x; s.z = st.z;
         obj.position.set(s.x, W.surfaceAt(s.x, s.z), s.z);
         obj.rotation.y = st.yaw; obj.userData.standYaw = st.yaw;
@@ -1974,6 +2028,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     let best = null, bd = maxD || 40;
     for (const a of rt.actors.values()) if (a.who === who) { const d = Math.hypot(a.obj.position.x - p.x, a.obj.position.z - p.z); if (d < bd) { bd = d; best = a.obj; } }
     if (best) return best;
+    for (const r of rt.ran) if (r.who === who && !r.away && !r.wheels && Math.hypot(r.obj.position.x - p.x, r.obj.position.z - p.z) < bd) return r.obj;
     const f = rt.followers.find(x => x.who === who);
     return f && f.obj.userData && f.obj.userData.kind === 'person' && Math.hypot(f.obj.position.x - p.x, f.obj.position.z - p.z) < (maxD || 40) ? f.obj : null;
   };
@@ -2750,13 +2805,24 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (v !== 'go') return;
       if (stat('cred') < need) { await U.dialog({ who: null, name: crew.boss, e: crew.e, lines: [crew.boss + ': Come back when the street knows your name. (Street cred ' + need + ')'] }); return; }
       if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1), null, { who: (rt.actors.get('boss@' + id) || {}).obj })) >= 0.7;
-      else if (crew.ch === 'quiz') res = await U.quiz(crew.id === 'latte' ? D.QUIZ.coffee : crew.id === 'oldmoney' ? D.QUIZ.posh : D.QUIZ.trivia, 3, { n: crew.boss, e: crew.e });
+      else if (crew.ch === 'quiz') res = await U.quiz(bossQuiz(crew), 3, { n: crew.boss, e: crew.e });
       else if (crew.ch === 'cred') res = true;
       else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ key: 'turf-' + crew.id, n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Try again: back on the start line at once, or talk to them later.', 'fail') }); return; }
-      else if (crew.ch === 'chase') { { const a = rt.actors.get('boss@' + id); startChase({ obj: G.bossObj(crew), crew, turf: id, from: a ? { x: a.x, z: a.z } : null, grabs: CH.grabs, name: crew.boss, taunt: 'Catch me if you can!', speed: Math.min(CH.max, CH.base + ring * CH.ring), time: CH.time, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Back on the old corner in a moment. Talk to them to try again.', 'fail') }); } return; }
+      else if (crew.ch === 'chase') { { const a = rt.actors.get('boss@' + id); startChase({ obj: a ? null : G.bossObj(crew), key: 'boss@' + id, crew, turf: id, from: a ? { x: a.x, z: a.z } : null, grabs: CH.grabs, name: crew.boss, taunt: 'Catch me if you can!', speed: Math.min(CH.max, CH.base + ring * CH.ring), time: CH.time, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Back on the old corner in a moment. Talk to them to try again.', 'fail') }); } return; }
     } finally { rt.busy = false; }
     if (res) winTurf(id); else if (res === false) U.banner(crew.boss + ' wins this round', 'Try again when you\'re ready.', 'fail');
   }
+  // Questions for a quiz: first those you have not had, then the ones you had longest ago (2026-12-30, the user: "i keep answering the same
+  // questions to beat local bosses"). save.quiz = short marks of the last ones asked, oldest first.
+  const quizMark = q => { let h = 7; for (const c of q[0]) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+  G.quizPick = function (pool, n) {
+    const had = save.quiz = save.quiz || [], at = new Map(had.map((k, i) => [k, i]));
+    const l = pool.map(q => { const k = quizMark(q); return { q, k, a: at.has(k) ? at.get(k) : -1, r: Math.random() }; }).sort((a, b) => a.a - b.a || a.r - b.r).slice(0, n);
+    save.quiz = had.filter(k => !l.some(e => e.k === k)).concat(l.map(e => e.k)).slice(-D.QUIZ_KEEP);
+    dirty(); return l.map(e => e.q).sort(() => Math.random() - 0.5);
+  };
+  // a boss asks half about what they love, half about anything
+  const bossQuiz = crew => { const own = { latte: 'coffee', oldmoney: 'posh', grannies: 'granny' }[crew.id]; return own ? G.quizPick(D.QUIZ[own], 2).concat(G.quizPick(D.QUIZ.trivia, 2)) : D.QUIZ.trivia; };
   function winTurf(id) {
     const t = save.turf[id], crew = CREW[t.crew];
     t.own = true; t.since = save.day; t.rival = null;
