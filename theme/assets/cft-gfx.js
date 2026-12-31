@@ -181,7 +181,7 @@ vec3 shopRoom(vec2 p, vec2 sz, vec3 d, float sill, float seed, float lit, int ki
   else {
     float ledgeT = d.y < 0.0 ? (LY - p.y) / d.y * -d.z : 9.0, top = b0 + H; vec2 q; vec4 f;
     float var = floor(mod(gBay + floor(h2 * 1.99), SHOP_NUM[kind])), hang = h3 < 0.14 ? 2.0 : step(0.57, h3); bool frontB = fract(h1 * 7.0) < 0.5;
-    if (hang > 1.5) { q = vec2(p.x / dw.x, (p.y - (top - 0.86)) / 0.7833); if (q.y > 0.004 && q.y < 0.996) under(acc, winPic(vec2(q.x, (q.y + 2.0 - floor(h1 * 3.0)) / 3.0), SHOP_GLASS, ax, ay), vec3(day * 0.7 + 0.25) + lamp * 0.6); }
+    if (hang > 1.5) { q = vec2(p.x / dw.x, (p.y - (top - 0.86)) / 0.7833); if (q.y > 0.004 && q.y < 0.996) under(acc, winPic(vec2(q.x, (q.y + 2.0 - floor(h1 * 3.0)) / 3.0), SHOP_GLASS, ax, ay), vec3(day * 0.66 + 0.04) + lamp * 0.8); }
     q = p + sl * 0.17; q = vec2(q.x / dw.x, (q.y - LY) / 0.3917 + 0.035);
     if (kind == 8 && !frontB) q.x = fract(q.x - uTime * 0.03 * (1.0 - uCalm));   // the toy train goes round (30 whole laps per 1000 s)
     if (q.y > 0.01 && q.y < 0.95 && q.x > 0.0 && q.x < 1.0) under(acc, winPic(vec2(q.x, (q.y + (frontB ? 0.0 : 1.0)) / 6.0), SHOP_SHEET + float(kind), ax, ay), vec3(day * 0.68) + lamp * 1.02);
