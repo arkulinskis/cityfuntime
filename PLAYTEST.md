@@ -22,9 +22,9 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 ## Open
 
 <!-- new notes go here, numbered on: "- [ ] 12. (combat) ...", then a line "  info: ..." when you pasted note info -->
-- [ ] 144. (tests) --hero "stepping out of reach before the strike = DODGED" fails since before this round (also on a2f8d24): the figment of the test never winds up there (`windUp` / `F.walled` in cft-fun)
 
 ## Done
+- [x] 144. (tests) --hero "stepping out of reach before the strike = DODGED" fails since before this round (also on a2f8d24): the figment of the test never winds up there (`windUp` / `F.walled` in cft-fun) → the test stepped behind a house, where a figment rightly does not strike; it steps into the open now, --hero passes.
 - [x] 196. (bosses) "tax man - for every million you get you have to fight him... half the money is gone" → Mr. Cuthbert Decimal, voiced; beaten by him you watch your money sawn in half, with a receipt (cft-taxman.js; `--taxman`).
 - [x] 195. (clubs) "add clubs around the city where you can dance... falling down arrows... a recorded mission" → dance clubs to walk into, the falling-arrow game, and a voiced mission that takes you there (cft-club.js; `--club`).
 - [x] 194. (HUD) "put the happenings and notifications on the left... the length of the left side element" → the feed sits under the ticket, exactly as wide.
