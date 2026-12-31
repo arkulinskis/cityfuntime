@@ -26,7 +26,7 @@ window.__encoreOut = []; window.__encoreDone = false;
     await ready(); for (const id of G.activeMissions()) G.abandon(id);
     s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 12; s.settings.sound = false; s.xp = 60000; s.hp = 1e9; S.state(); F.heal(1e9);
     const home = G.homeSpot(), sp = W.randomWalkSpot(home.x, home.z, 40, 160) || W.nearestWalk(home.x + 60, home.z, 200); go(sp); sim(10); clear();
-    const shape0 = W.scene.children.length;
+    const all = new Set();
     async function act(id, step) {
       const ms = s.m[id], R = S.kit.R(id), i0 = ms.st, a = step.act, moved = () => !s.m[id] || s.m[id].s !== 'active' || s.m[id].st !== i0; let n = 0, lost = 0;
       for (let k = 0; k < 9000 && !moved(); k++) {
@@ -39,7 +39,7 @@ window.__encoreOut = []; window.__encoreDone = false;
         else if (a === 'dial') { const w = R.low ? (R.val < 4 ? -1 : 0) : 1, dx = p.x - R.c.x, dz = p.z - R.c.z, an = Math.atan2(-dx, -dz) + (Math.hypot(dx, dz) > 6 ? 0 : w * 0.045), r = 3.1; put(R.c.x - Math.sin(an) * r, R.c.z - Math.cos(an) * r); }
         else if (a === 'tame') { if (!R.b && g && far(g, p) > 1) { go(g); } else if (!R.b) { e(); const x = R.c.x - Math.sin(R.yaw) * 5, z = R.c.z - Math.cos(R.yaw) * 5; go({ x, z }); sim(20); } }
         else if (a === 'newone') { if (far(R.q, p) > 6 || far(R.q, p) < 2.4) put(R.q.x + 4, R.q.z); }
-        else if (a === 'noises') { if (g && k % 6 === 0) { const d = far(g, p) || 1; put(p.x + (g.x - p.x) / d * Math.min(3, d - 2), p.z + (g.z - p.z) / d * Math.min(3, d - 2)); } }
+        else if (a === 'noises') { if (g && k % 6 === 0) { const d = far(g, p) || 1; if (d > 12) go({ x: g.x + 10, z: g.z }); else go({ x: g.x + 2, z: g.z }); } else if (k % 600 === 599) out.push('INFO noises: ' + JSON.stringify({ g, b: R.b && [R.b.t, R.b.sh], cd: R.cd, at: [p.x, p.z] })); }
         else if (a === 'fronts') { if (g && k % 10 === 0) { go(g); if (k % 20 === 0) e(); else { const f = W.player.face; S.meleeHit(p, { x: -Math.sin(f), z: -Math.cos(f) }, { reach: 1.8 }); } } }
         else if (a === 'plants') { if (g && k % 6 === 0) { go({ x: g.x + 1, z: g.z }); e(); } }
         else if (a === 'pairs') { if (g && k % 10 === 0) { if (R.on) { go({ x: g.x + 1.2, z: g.z }); R.on.x = g.x + 2; R.on.z = g.z; } else { go({ x: g.x + 1, z: g.z }); e(); } } }
@@ -47,7 +47,7 @@ window.__encoreOut = []; window.__encoreDone = false;
         else if (a === 'circle' || a === 'chores' || a === 'badday' || a === 'whatif') { if (g && far(g, p) > 3 && k % 10 === 0) go({ x: g.x + 1.5, z: g.z }); if (k % 15 === 0) e(); if (a === 'badday' && k === 60) S.meleeHit(p, { x: 1, z: 0 }, { reach: 1.6 }); }
         else if (g && k % 10 === 0) { if (far(g, p) > 1.2) go({ x: g.x + 0.9, z: g.z }); e(); }
         sim(1);
-        for (const o of R.objs || []) if (!isFinite(o.position.x + o.position.y + o.position.z + o.scale.x + o.rotation.y)) { errs.push(a + ': a thing without a place'); break; }
+        for (const o of R.objs || []) all.add(o); for (const o of R.objs || []) if (!isFinite(o.position.x + o.position.y + o.position.z + o.scale.x + o.rotation.y)) { errs.push(a + ': a thing without a place'); break; }
       }
       const r = moved(); if (r) secs[id] = Math.round(n / 30); await drain(); await sleep(20); return r;
     }
@@ -66,7 +66,7 @@ window.__encoreOut = []; window.__encoreDone = false;
     S.state().end = { fine: 'street', club: 'club' };
     for (const m of NEW) if (!ONLY || ONLY.includes(m.id)) { want = NEW.indexOf(m) % 3; await play(m.id); }
     sim(200); ok(!Object.keys(S.run).length && !W.pose, 'nothing is left running ' + JSON.stringify([Object.keys(S.run), W.pose]));
-    const left = W.scene.children.length - shape0; ok(left < 60, 'and nothing is left standing in the street (' + left + ' more things than before)');
+    const left = [...all].filter(o => o.parent).length; ok(!left && all.size > 100, 'and of ' + all.size + ' people and things none is left standing in the street (' + left + ')');
     ok(!G.parts.broken.some(b => b.part === 'encore'), 'the part ticks');
   } catch (e) { ok(false, 'encoretest crashed: ' + (e && e.stack || e)); }
   console.error = ce; window.__encoreDone = true;

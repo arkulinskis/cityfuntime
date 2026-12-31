@@ -475,7 +475,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-finder.js?v=63930382c0">
     <meta name="cft-asset" content="_/theme/cft-snag-more.js?v=c551c88ebf">
     <meta name="cft-asset" content="_/theme/cft-snag.js?v=cdbe504e20">
-    <meta name="cft-asset" content="_/theme/cft-npcvo.js?v=3ae4b8ad09">
+    <meta name="cft-asset" content="_/theme/cft-npcvo.js?v=cb73c1f07d">
     <meta name="cft-asset" content="_/theme/cft-voices.js?v=1edad11c6d">
     <meta name="cft-asset" content="_/theme/cft-city.js?v=be6e7c2e70">
     <meta name="cft-asset" content="_/theme/cft-moves.js?v=545bd155b6">
@@ -509,7 +509,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-house.js?v=eadfe6d02d">
     <meta name="cft-asset" content="_/theme/cft-build.js?v=bdd04baf40">
     <meta name="cft-asset" content="_/theme/cft-babies.js?v=0db04df582">
-    <meta name="cft-asset" content="_/theme/cft-vo.js?v=fc16970a8a">
+    <meta name="cft-asset" content="_/theme/cft-vo.js?v=64edac8baf">
     <meta name="cft-asset" content="_/theme/cft-talevo.js?v=1e3b4ca22c">
     <meta name="cft-asset" content="_/theme/cft-show-scenes.js?v=4f7875e620">
     <meta name="cft-asset" content="_/theme/cft-show.js?v=6bdda991e4">
@@ -536,7 +536,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-taxman.js?v=8063eb1546">
     <meta name="cft-asset" content="_/theme/cft-weird.js?v=7582e0dd76">
     <meta name="cft-asset" content="_/theme/cft-encore-data.js?v=4d4be87d6f">
-    <meta name="cft-asset" content="_/theme/cft-encore.js?v=dfda0d2f11">
+    <meta name="cft-asset" content="_/theme/cft-encore.js?v=fe9449e3eb">
     <meta name="cft-asset" content="_/theme/cft-game.js?v=7290322a4f">
 package_name: City_Fun_Time
 runtime_options:
