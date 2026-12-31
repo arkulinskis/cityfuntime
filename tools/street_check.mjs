@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { street } from './street_lines.mjs';
 
 const assets = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'theme', 'assets'), bad = [], warn = [];
-const { D, A, M, O, V, lines } = street(assets), S = D.STREET, POSES = new Set([...Object.keys(A.poses), 'wave', 'cheer', 'dance', 'sit', 'phone', 'talk', 'air']);
+const { D, A, M, O, V, lines } = street(assets), S = D.STREET, POSES = new Set([...Object.keys(A.poses), 'wave', 'cheer', 'dance', 'sit', 'phone', 'talk', 'air', 'ground']);
+// what missions talk about (cft-doing.js): its things and poses are there for everybody
+{ const w = {}; new Function('window', readFileSync(path.join(assets, 'cft-doing.js'), 'utf8'))(w); const any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any });
+  const p = w.CFTDoing.props({}), q = w.CFTDoing.poses(any); for (const k in p) A.props[k] = A.props[k] || p[k]; for (const k in q) POSES.add(k); }
 const pose = (p, w) => { if (!POSES.has(p)) bad.push(`${w}: no pose "${p}"`); }, prop = (p, w) => { if (p && !A.props[p] && p !== 'blanket') bad.push(`${w}: no prop "${p}"`); }, outfit = (o, w) => { if (o && !O[o]) bad.push(`${w}: no outfit "${o}"`); };
 for (const k of A.low) pose(k, 'low');
 for (const l of ['errands', 'bench']) A[l].forEach((e, i) => { pose(e.pose, `${l}[${i}]`); prop(e.prop, `${l}[${i}]`); if (!(e.w > 0)) bad.push(`${l}[${i}]: no weight`); if (l === 'errands' && !(e.secs > 0)) bad.push(`${l}[${i}]: no secs`); });
@@ -33,8 +36,13 @@ for (const { t, w, thing } of lines) {
 {
   const src = readFileSync(path.join(assets, 'cft-show-scenes.js'), 'utf8'), shows = K => K.CFTShows(new Proxy({ TAU: 6.28 }, { get: (t, k) => (k in t ? t[k] : any) })), any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => any });
   const box = { window: {} }; new Function('window', src)(box.window); const X = shows(box.window); for (const p in X.poses) POSES.add(p);
+  { // every thing and pose the missions name (cft-doing-data.js)
+    if (!D.DOING) new Function('window', readFileSync(path.join(assets, 'cft-doing-data.js'), 'utf8'))({ CFT_DATA: D });
+    const T = D.DOING, L = [...Object.values(T.item || {}), ...Object.values(T.visit || {}).map(act => ({ act })), ...Object.values(T.m || {}), ...Object.values(T.jobs || {}), ...Object.values(T.collect || {}), ...Object.values(T.buy || {}), ...Object.values(T.loose || {})];
+    for (const o of L) { if (!o || typeof o !== 'object') continue; const a = o.act || (o.pose || o.prop ? o : {}), at = 'doing ' + JSON.stringify(o).slice(0, 70); for (const k of [o.carry && o.carry[0], a.prop, typeof a.give === 'string' && a.give, a.mail, a.withProp, a.withBack, ...(a.set || []).map(q => q[0])]) if (k && !X.props[k] && !A.props[k]) bad.push(`${at}: no prop "${k}"`); for (const k of [a.pose, a.with]) if (k && !['ground'].includes(k)) pose(k, at); }
+  }
   for (const f of ['show-scenes', 'street-acts', 'street-moments', 'street-outfits']) for (const m of readFileSync(path.join(assets, `cft-${f}.js`), 'utf8').matchAll(/\bG\.([A-Z][A-Z0-9]{2,})\b/g)) if (!['SPHERE', 'CYL', 'CYL6', 'CONE', 'RING'].includes(m[1])) bad.push(`cft-${f}.js: no shape G.${m[1]}`);
-  const pr = (k, w) => { if (k && !X.props[k] && !A.props[k]) bad.push(`${w}: no prop "${k}"`); }, NAMES = new Set(Object.keys(D.CAST).concat('me', 'sam', 'busker'));
+  const pr = (k, w) => { if (k && !X.props[k] && !A.props[k]) bad.push(`${w}: no prop "${k}"`); }, NAMES = new Set(Object.keys(D.CAST).concat('me', 'sam', 'kid', 'busker'));
   for (const [id, s] of Object.entries(X.scenes)) {
     const w = 'big scene ' + id; if (!D.MISSIONS.find(m => m.id === id.split(':')[0])) bad.push(w + ': no such mission');
     for (const [n, c] of Object.entries(s.cast)) { if (!c.animal && c.extra == null && !c.who && !NAMES.has(n)) bad.push(`${w}: who is ${n}?`); if (c.pose) pose(c.pose, w); pr(c.hold, w); if (c.outfit) outfit(c.outfit, w); if (c.wear && c.wear !== 'wedding') outfit(c.wear, w); }

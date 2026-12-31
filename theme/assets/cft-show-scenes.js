@@ -75,6 +75,13 @@ window.CFTShows = function (K) {
   const FLOWER = [0xff9ec4, 0xffffff, 0xffd9e6, 0xffc21f, 0xf7a1c9, 0xfff6e0];
   const bloom = (m, c, x, y, z, s) => { ring(5, a => m.add(G.SPHERE, c, x + cos(a) * s * 0.42, y + sin(a) * s * 0.42, z, 0, 0, 0, s * 0.62, s * 0.62, s * 0.35)); m.add(G.SPHERE, 0xffc21f, x, y, z + s * 0.12, 0, 0, 0, s * 0.35, s * 0.35, s * 0.35); };
   const props = {
+    // a corner of the nursery: a wall with a window, stars and a duck, and a round rug. tint 1: at night, with the moon in it
+    nursery(m, night) { m.box(5.4, 2.7, 0.08, night ? 0x4a5f9e : 0x5a86a0, 0, 1.35, 0); m.box(5.4, 0.14, 0.12, 0xb9b4a8, 0, 0.07, 0.03); m.box(5.4, 0.05, 0.1, 0xb9b4a8, 0, 0.95, 0.03); m.box(5.4, 0.9, 0.09, night ? 0x3b4c84 : 0x7d7a72, 0, 0.5, 0.005);
+      m.box(1.2, 1.1, 0.1, 0xb9b4a8, -1.3, 1.75, 0.02); m.box(1.06, 0.96, 0.11, night ? 0x16204a : 0x5fa8d6, -1.3, 1.75, 0.025); m.box(0.05, 0.96, 0.12, 0xb9b4a8, -1.3, 1.75, 0.03); m.box(1.06, 0.05, 0.12, 0xb9b4a8, -1.3, 1.75, 0.03); m.add(G.SPHERE, night ? 0xfff3c4 : 0xffd23f, -1.05, 1.98, 0.08, 0, 0, 0, 0.26, 0.26, 0.05);
+      for (const s of [-1, 1]) m.box(0.26, 1.35, 0.07, 0xc7628c, -1.3 + s * 0.68, 1.72, 0.08, 0, 0, s * 0.05); for (let k = 0; k < 12; k++) m.add(G.SPHERE, k % 3 ? 0xe0b23c : 0xc9c4b8, -0.35 + (k % 6) * 0.42, 1.35 + ((k * 7) % 5) * 0.24, 0.05, 0, 0, 0, 0.09, 0.09, 0.03);
+      m.box(0.62, 0.62, 0.05, 0xd9a441, 1.75, 1.8, 0.05); m.box(0.52, 0.52, 0.06, 0xc9bfa2, 1.75, 1.8, 0.055); m.add(G.SPHERE, 0xffc21f, 1.73, 1.74, 0.09, 0, 0, 0, 0.3, 0.2, 0.05); m.add(G.SPHERE, 0xffc21f, 1.84, 1.89, 0.09, 0, 0, 0, 0.16, 0.16, 0.05); m.box(0.08, 0.03, 0.04, 0xff7a1f, 1.94, 1.88, 0.09);
+      m.add(G.CYL, 0xb8557f, 0, 0.012, 1.8, 0, 0, 0, 3.6, 0.02, 2.9); m.add(G.CYL, 0xc9bfa2, 0, 0.016, 1.8, 0, 0, 0, 3.1, 0.02, 2.4); m.add(G.CYL, 0x5a93b8, 0, 0.02, 1.8, 0, 0, 0, 2.2, 0.02, 1.6); },
+    stand(m) { m.box(1.5, 0.06, 0.7, 0xa0683f, 0, 0.49, 0); for (const x of [-0.68, 0.68]) for (const z of [-0.28, 0.28]) m.box(0.06, 0.48, 0.06, 0x7a4a2c, x, 0.24, z); m.box(0.2, 0.06, 0.06, 0x35e07a, 0.5, 0.55, 0.15); m.box(0.2, 0.06, 0.06, 0xe8453c, 0.52, 0.55, 0.02, 0, 0.5); },
     arch(m) { for (const s of [-1, 1]) { m.add(G.CYL6, 0xf6efe2, s * 1.05, 1.1, 0, 0, 0, 0, 0.09, 2.2, 0.09); m.add(G.CYL6, 0xf6efe2, s * 1.05, 1.1, -0.45, 0, 0, 0, 0.09, 2.2, 0.09); }
       for (let k = 0; k <= 34; k++) { const q = k / 34, x = q < 0.3 ? -1.05 : q > 0.7 ? 1.05 : -1.05 * cos((q - 0.3) / 0.4 * PI), y = q < 0.3 ? q / 0.3 * 2.15 : q > 0.7 ? (1 - q) / 0.3 * 2.15 : 2.15 + sin((q - 0.3) / 0.4 * PI) * 0.62; for (let j = 0; j < 2; j++) { m.add(G.SPHERE, 0x5f9e58, x + sin(k * 3 + j) * 0.09, y, -0.45 * j + sin(k * 5) * 0.05, 0, k, 0, 0.24, 0.2, 0.2); } bloom(m, FLOWER[k % 6], x + sin(k * 2.1) * 0.1, y + cos(k * 1.7) * 0.06, 0.12, 0.17 + (k % 3) * 0.035); }
       for (let k = 0; k < 7; k++) m.box(0.3, 0.02, 0.5, k % 2 ? 0xfff6f2 : 0xffe3ec, -0.9 + k * 0.3, 2.28 + sin(k / 6 * PI) * 0.4, -0.22, 0, 0, 0.5 * cos(k / 6 * PI)); },
@@ -156,6 +163,71 @@ window.CFTShows = function (K) {
         { line: 2, cam: { a: [1.1, 1.4, 0.4], b: [1.35, 1.4, -0.3], la: 'rosa', fa: 44, fb: 36 }, start(S) { S.pose('rosa', 'cOffer'); S.pose('max', 'cLaugh'); } },
         { line: 3, cam: { a: [0, 2.2, 5.2], b: [0, 1.5, 3.6], la: [0, 1.1, -0.6], fa: 46 }, start(S) { S.hold('sam', 'phone'); S.pose('sam', 'sPhone'); S.pose('me', 'cLaugh'); S.face('me', 'sam'); S.pose('max', 'cheer'); }, tick(S, t) { const a = t * 1.5, q = S.A.sam; q.x = sin(a) * 1.25; q.z = cos(a) * 1.0; q.yaw = a + PI * 1.5; q.sp = 1.7; q.stepPose = null; fireworks(S, 0.9); } },
         { secs: 1.6, cam: { a: [0, 1.7, 3.6], b: [0, 2.6, 6.4], la: [0, 1.3, -0.6], fa: 46 }, start(S) { S.A.sam.sp = 0; S.A.sam.yaw = null; S.at('me', -0.35, 0.3); S.at('sam', 0.4, 0.3); S.pose('me', 'cheer'); S.face('me', [0, 5]); S.face('sam', [0, 5]); S.pose('sam', 'sJump'); S.firework(-3, -8, 11); S.firework(3, -8, 12); } },
+      ],
+    },
+
+    // ================================================================== 2026-12-30: what the family talks about is there to see: the crib, the baby falling asleep, the picnic, the volcano, the robot
+    'c8-nest:outro': {
+      card: ['🍼', 'Some assembly required'], r: 3.4, hour: 15.5,
+      cast: { me: { at: [-1.3, 0.75], face: [0, 0], pose: 'dPut' }, sam: { at: [1.25, 0.35], face: 'me', pose: 'cHips' } },
+      things: [['wall', 'nursery', [0, -1.6]], ['box', 'cribbox', [-2.0, 0.05, 0.16], { k: 1.6, turn: 0.4 }], ['crib', 'crib', [0, 0], { turn: PI / 2 }], ['mob', 'mobile', [0, 0, 2.15], { hide: 1 }], ['ted', 'teddy', [0.2, 0, 0.6], { hide: 1 }]],
+      lines: ['Sam: It\'s perfect. Tiny socks are next.'],
+      tick(S, t) { S.T.mob.rotation.y = t * 0.7; },
+      beats: [
+        { secs: 4, cam: { a: [2.6, 1.9, 3.4], b: [1.7, 1.7, 3.1], la: [-0.3, 0.8, 0], fa: 46 }, start(S) { S.tune(TUNE.lullaby, { bpm: 92 }); S.T.crib.scale.y = 0.05; }, tick(S, t) { const k = ease(0.3, 2.6, t), c = S.T.crib; c.scale.y = Math.max(0.05, k + sin(k * PI * 4) * 0.05); S.every('w', 0.5, () => { S.fx(['🔩', '🔧', '🪛'][Math.floor(t * 2) % 3], S.rand(-0.5, 0.5), 1.1, 0.1, 1, { up: 1.6, spread: 1, life: 0.9, size: 0.35 }); S.sfx('pop'); }); } },
+        { secs: 3, cam: { a: [-0.9, 2.2, 2.5], b: [-0.3, 2.0, 2.2], la: [0, 1.2, 0], fa: 44 }, start(S) { S.T.crib.scale.y = 1; S.show('mob'); S.show('ted'); S.pose('me', 'cheer'); S.go('sam', 1.05, 0.7, 1, 'sPlace'); S.mood(['me', 'sam'], 'joy'); S.paper(0, 1.6, 0, 30, { up: 4 }); }, tick(S) { S.move('ted', 0.3, 0.56, 0, PI / 2 + 1.2); } },
+        { line: 0, cam: { a: [1.0, 1.55, 2.5], b: [0.75, 1.5, 1.9], la: 'sam', fa: 40, fb: 33 }, start(S) { S.hold('sam', 'socks'); S.pose('sam', 'dShow'); S.face('sam', [0.8, 5]); S.pose('me', 'cClap'); S.face('me', 'sam'); } },
+        { secs: 2.6, cam: { a: [0, 1.5, 3.4], b: [0, 1.9, 4.8], la: [0, 0.95, 0], fa: 46 }, start(S) { S.at('me', -0.95, 0.75); S.at('sam', -0.55, 0.8); S.hold('sam', null); S.face(['me', 'sam'], [0.1, 0]); S.pose('me', 'cHips'); S.pose('sam', 'sSwoon'); S.fx('💗', -0.6, 1.9, 0.6, 5, { up: 1.4, spread: 1, grav: 0.5, life: 1.8 }); } },
+      ],
+    },
+    'c8-stroll:outro': {
+      card: ['🌙', 'Shh. Back home, on tiptoe'], r: 3.4, hour: 20.6,
+      cast: { me: { at: [-0.35, 2.4], face: [0, 0] }, sam: { at: [1.35, 0.9], face: 'me', pose: 'dHush' } },
+      things: [['wall', 'nursery', [0, -1.6], { tint: 1 }], ['crib', 'crib', [0, 0], { turn: PI / 2 }], ['mob', 'mobile', [0, 0, 2.15]], ['lamp', 'nightlamp', [-1.75, -0.7]], ['l1', 'lantern', [1.9, -0.9]], ['pram', 'stroller', [1.75, 2.0], { turn: 0.9 }], ['ted', 'teddy', [0.38, 0, 0.6], { turn: 2.6 }], ['baby', 'babyzz', [0, 0]]],
+      lines: ['Sam: Out like a light. You\'re a natural parent.'],
+      setup(S) { S.arms = 1; },
+      tick(S, t) { S.T.mob.rotation.y = t * 0.6; const a = S.A.me, b = S.T.baby; if (S.arms) { const f = a.g.rotation.y; S.move('baby', a.x + 0.02, 1.02 + sin(t * 1.5) * 0.015, a.z - 0.3, PI / 2 + 0.25); b.rotation.z = 0; } b.scale.y = 1 + sin(t * 1.6) * 0.05; S.every('z', 1.9, () => S.fx('💤', b.userData.set.x - 0.2, S.arms ? 1.5 : 1.25, b.userData.set.z, 1, { up: 0.7, spread: 0.25, grav: 0.05, size: 0.3, life: 1.8 })); },
+      beats: [
+        { secs: 4, cam: { a: [-2.3, 1.75, 1.7], b: [-1.6, 1.6, 1.2], la: [0, 1.05, 0.6], fa: 46, fb: 42 }, start(S) { S.tune(TUNE.lullaby.concat(TUNE.lullaby), { bpm: 74, wave: 'sine', vol: 0.09 }); S.pose('me', 'sCradle'); S.go('me', 0, 0.78, 3.2, 'sCradle'); S.mood(['me', 'sam'], 'love'); }, tick(S, t) { const a = S.A.me; if (a.go) a.stepPose = 'sCradle'; } },
+        { secs: 3.6, cam: { a: [-1.35, 1.75, 0.75], b: [-1.1, 1.6, 0.55], la: [0, 0.85, 0.1], fa: 44, fb: 40 }, start(S) { S.at('me', 0, 0.78); S.pose('me', 'dLay'); }, tick(S, t) { const k = ease(0.3, 1.7, t); S.arms = k < 1 ? 1 : 0; S.move('baby', 0.02, 1.02 - 0.5 * k - (k < 1 ? 0 : 0), 0.48 * (1 - k), PI / 2); if (k >= 1) S.arms = 0; } },
+        { secs: 3.4, cam: { a: [-0.55, 1.75, 0.55], b: [-0.3, 1.45, 0.32], la: [-0.1, 0.6, 0], fa: 40, fb: 32 }, start(S) { S.arms = 0; S.move('baby', 0.02, 0.52, 0, PI / 2); S.at('me', 0.85, 1.1); S.pose('me', 'cHips'); } },
+        { line: 0, cam: { a: [-0.6, 1.5, 2.2], b: [-0.3, 1.45, 1.8], la: 'sam', fa: 42, fb: 36 }, start(S) { S.at('me', 0.35, 0.95); S.at('sam', 0.95, 0.9); S.face(['me', 'sam'], [0, 0]); S.face('sam', 'me'); S.pose('sam', 'cTalk'); S.pose('me', 'sSwoon'); } },
+        { secs: 4, cam: { a: [0, 1.5, 2.9], b: [0, 2.1, 5.2], la: [0, 0.95, 0], fa: 44, fb: 50 }, start(S) { S.at('me', -0.14, 0.95); S.at('sam', 0.22, 0.95); S.A.me.yaw = -0.35; S.A.sam.yaw = 0.35; S.pose(['me', 'sam'], 'cHug'); S.mood(['me', 'sam'], 'smile'); }, tick(S, t) { S.every('st', 0.6, () => S.fx('✨', S.rand(-1, 1), 1.9, -0.6, 1, { up: 0.5, spread: 0.4, grav: 0.1, life: 1.6, size: 0.3 })); } },
+      ],
+    },
+    'c8-picnic:outro': {
+      card: ['🧺', 'The good spot, before anybody else'], r: 3.8, hour: 13.5,
+      cast: { me: { at: [-0.75, 0.15], face: [0.2, 0.6], pose: 'ground' }, sam: { at: [0.75, 0.05], face: [-0.2, 0.6], pose: 'ground' }, kid: { at: [0.05, -0.65], face: [0, 3], pose: 'ground', if: s => s.kids.length > 0 } },
+      things: [['b', 'blanket', [0, 0]], ['bask', 'picnicbag', [-0.25, 0.5, 0.42], { turn: 0.4 }], ['dish', 'loaf', [0.3, 0.55, 0.12], { turn: 0.8, k: 1.1 }], ['cake', 'cake', [0.1, 0.3], { k: 0.14 }], ['kite', 'kite', [2.4, -2.6, 3.6]], ['bu', 'bush', [-2.3, -1.9]], ['bu2', 'bush', [2.4, -2.0]]],
+      lines: ['Sam: Sun, sandwiches and the people I love. Perfect day.'],
+      tick(S, t) { S.move('kite', 2.4 + sin(t * 0.9) * 0.6, 3.5 + sin(t * 1.4) * 0.3, -2.6, sin(t) * 0.3); S.every('b', 1.6, () => S.fx('🦋', S.rand(-1.6, 1.6), 1.0, S.rand(-1, 0.4), 1, { up: 0.9, spread: 1, grav: 0, life: 2.4, size: 0.28 })); },
+      beats: [
+        { secs: 4.4, cam: { a: orbit(k => 4.4 - k, 1.7, -0.9, -0.2), la: [0, 0.6, 0], fa: 46 }, start(S) { S.tune(TUNE.joy, { bpm: 150 }); S.hold('me', 'sandwich'); S.hold('sam', 'cup'); S.mood(['me', 'sam', 'kid'], 'joy'); } },
+        { line: 0, cam: { a: [-0.3, 0.95, 2.0], b: [0, 0.9, 1.6], la: 'sam', fa: 40, fb: 34 }, start(S) { S.face('sam', 'me'); S.face('me', 'sam'); } },
+        { secs: 4.2, cam: { a: [0, 0.9, 3.0], b: [0, 2.6, 5.6], la: [0, 0.6, 0], lb: [0, 0.9, -0.4], fa: 44, fb: 50 }, start(S) { S.hold('me', null); S.hold('sam', null); S.face(['me', 'sam'], 'kid'); if (S.A.kid) { S.at('kid', 0.0, -0.95); S.pose('kid', 'sJump'); } S.pose(['me', 'sam'], 'ground'); S.fx('💛', 0, 1.6, 0, 6, { up: 1.5, spread: 1.4, grav: 0.4, life: 2 }); } },
+      ],
+    },
+    's-kid-science:outro': {
+      card: ['🌋', 'Stand back. Further.'], r: 4, hour: 14,
+      cast: { me: { at: [-1.6, 0.5], face: [0, 0], pose: 'cWatch' }, sam: { at: [-2.2, -0.2], face: [0, 0], pose: 'cWatch' }, kid: { at: [0.95, 0.25], face: [0, 0], pose: 'cPoint' }, judge: { extra: 63, at: [1.9, -0.5], face: [0, 0], pose: 'cWatch', hold: 'clipboard' }, a: { extra: 91, kid: 1, at: [-1.4, -1.3], face: [0, 0], pose: 'cWatch' }, b: { extra: 105, kid: 1, at: [1.5, -1.5], face: [0, 0], pose: 'cWatch' } },
+      things: [['v', 'volcano', [0, 0]], ['t1', 'toast', [0, 0, 1.2], { hide: 1 }], ['t2', 'toast', [0, 0, 1.2], { hide: 1 }], ['bn', 'balloons', [2.7, -1.6]]],
+      lines: ['{kid}: First prize!! The volcano erupted AND made toast.'],
+      beats: [
+        { secs: 3, cam: { a: [1.7, 1.5, 2.6], b: [1.0, 1.35, 2.2], la: [0, 1.0, 0], fa: 44 }, start(S) { S.tune(TUNE.fanfare, { bpm: 100 }); }, tick(S, t) { S.move('v', sin(t * 40) * 0.012 * t, 0, 0); S.every('s', 0.3, () => S.fx('💨', 0, 1.35, 0, 1, { up: 1.4, spread: 0.3, grav: 0, life: 1.1, size: 0.3 })); } },
+        { secs: 4, cam: { a: [0.2, 0.95, 3.6], b: [0, 1.2, 4.6], la: [0, 1.5, 0], lb: [0, 1.9, 0], fa: 46, fb: 52 }, start(S) { S.sfx('whoosh'); S.pose(S.crowd(['judge']), 'sGasp'); S.pose('judge', 'sReel'); S.show('t1'); S.show('t2'); S.mood(S.crowd([]), 'joy'); }, tick(S, t) { S.every('l', 0.08, () => S.fx(t % 0.4 < 0.2 ? '🔥' : '🟠', 0, 1.35, 0, 1, { up: 6, spread: 1.6, grav: 7, life: 1.4, size: 0.3 })); for (const [n, x, d] of [['t1', -0.95, 0], ['t2', 0.8, 0.25]]) { const k = Math.min(1, Math.max(0, (t - 0.2 - d) / 1.9)); S.move(n, x * k, 1.25 + sin(k * PI) * 1.7 - k * 0.45 + (k >= 1 ? 0 : 0), 0.1 * k); S.T[n].rotation.x = k < 1 ? t * 9 : -PI / 2; S.T[n].visible = k < 1; } S.once('grab', () => {}); if (t > 2.2) S.once('got', () => { S.hold('me', 'toast'); S.pose('me', 'dShow'); S.sfx('pop'); }); } },
+        { line: 0, cam: { a: [0.3, 1.25, 2.2], b: [0.5, 1.15, 1.8], la: 'kid', fa: 42, fb: 34 }, start(S) { S.hold('kid', 'cup'); S.face('kid', [0.4, 4]); S.pose('kid', 'sJump'); S.pose(S.crowd(['kid', 'me']), 'cClap'); S.paper(0.9, 1.9, 0.2, 50, { up: 5 }); } },
+        { secs: 3, cam: { a: [0, 1.3, 3.8], b: [0, 1.9, 5.4], la: [0, 1.1, 0], fa: 46 }, start(S) { S.at('me', 0.35, 0.75); S.at('sam', 1.55, 0.7); S.at('kid', 0.95, 0.8); S.face(S.crowd([]), [0.9, 6]); S.pose(['me', 'sam', 'kid'], 'cheer'); S.tune(TUNE.joy, { bpm: 170 }); }, tick(S) { S.every('l', 0.4, () => S.fx('🔥', 0, 1.35, 0, 1, { up: 3, spread: 0.8, grav: 5, life: 1, size: 0.25 })); } },
+      ],
+    },
+    's-jay-battery:outro': {
+      card: ['🤖', 'Four batteries later'], r: 3.4, hour: 15,
+      cast: { jay: { at: [0.75, 0.15], face: [0, 0], pose: 'dPut' }, me: { at: [-0.95, 0.35], face: [0, 0], pose: 'cHips' } },
+      things: [['table', 'stand', [0, -0.1]], ['bot', 'toaster', [0, -0.1, 0.52], { k: 1.5 }], ['t1', 'toast', [0, -0.1, 0.7], { hide: 1, k: 1.3 }]],
+      lines: ['Jay: It lives! It... makes toast. Perfect toast.'],
+      beats: [
+        { secs: 3.2, cam: { a: [-0.2, 1.4, 2.5], b: [0, 1.15, 1.8], la: [0, 0.75, 0], fa: 44, fb: 38 }, start(S) { S.tune(TUNE.fanfare, { bpm: 96 }); }, tick(S, t) { S.every('z', 0.3, () => S.fx('⚡', S.rand(-0.2, 0.2), 0.9, 0, 1, { up: 1.5, spread: 1, life: 0.6, size: 0.3 })); const w = ease(1.4, 2.4, t); S.move('bot', sin(t * 30) * 0.02 * w, 0.52 + abs(sin(t * 9)) * 0.06 * w, -0.1, sin(t * 6) * 0.35 * w); } },
+        { line: 0, cam: { a: [0.1, 1.5, 2.9], b: [0.25, 1.45, 2.6], la: 'jay', lb: [0.45, 1.35, 0], fa: 42, fb: 42 }, start(S) { S.sfx('pop'); S.show('t1'); S.face('jay', [0.2, 4]); S.pose('jay', 'sJump'); S.pose('me', 'sGasp'); S.mood(['jay', 'me'], 'joy'); S.fx('🍞', 0, 1.1, 0, 3, { up: 4, spread: 1.4, life: 1.3 }); }, tick(S, t) { const k = Math.min(1, t / 1.3); S.move('t1', -0.7 * k, 0.8 + sin(k * PI) * 1.1 + 0.25 * k, 0.15 * k); S.T.t1.rotation.x = t * 8; if (k >= 1) S.once('got', () => { S.show('t1', false); S.hold('me', 'toast'); S.pose('me', 'cIce'); }); S.move('bot', 0, 0.52 + abs(sin(t * 5)) * 0.05, -0.1, sin(t * 3) * 0.3); } },
+        { secs: 2.6, cam: { a: [0, 1.2, 2.6], b: [0, 1.5, 3.8], la: [0, 1.0, 0], fa: 44 }, start(S) { S.pose('jay', 'cHips'); S.face('jay', 'me'); S.fx('⭐', -0.9, 1.9, 0.3, 4, { up: 1.6, spread: 1, life: 1.4 }); }, tick(S, t) { S.move('bot', 0, 0.52 + abs(sin(t * 5)) * 0.05, -0.1, sin(t * 3) * 0.3); } },
       ],
     },
 

@@ -324,7 +324,7 @@ function create(ctx) {
   const poses = {}, addPoses = l => { for (const k in l) poses[k] = (u, dt) => { const t = clock(u, dt); u.ikA = null; const J = joints(u); for (const j of ['AL', 'AR', 'EL', 'ER', 'L', 'R', 'KL', 'KR']) J[j].x = 0; l[k](u, t, J); if (u.ikA) ctx.plant(u, ...u.ikA); else ctx.pin(u); }; }; addPoses(P);
   // for the big scenes (cft-show.js): their own things and poses, made with the same tools
   const build = (f, col) => { const m = mk(); f(m, col); const o = new THREE.Mesh(m.build(), MAT.vc); o.castShadow = !ctx.LOW; o.userData.own = 1; return o; }, body = { sin, cos, max, min, abs, ease, beat, rand, pick, ARM, ik, stand, bow, level, sitLegs, sit, G, TAU, P };
-  return { poses, addPoses, build, body, acts: ACTS, words, speak, talk, talking: () => conv, low: LOWP, make: thing, before, after, spawned, tick, reset, drop, scenes, show, errand, start, thing, ids: Object.keys(SCENES), stats: () => ({ busy: life.peds.filter(p => p.act).length, pairs: life.peds.filter(p => p.lead).length, scenes: scenes.map(s => s.id) }) };
+  return { poses, addPoses, addProps: l => Object.assign(MAKE, l), build, body, acts: ACTS, words, speak, talk, talking: () => conv, low: LOWP, make: thing, before, after, spawned, tick, reset, drop, scenes, show, errand, start, thing, ids: Object.keys(SCENES), stats: () => ({ busy: life.peds.filter(p => p.act).length, pairs: life.peds.filter(p => p.lead).length, scenes: scenes.map(s => s.id) }) };
 }
 window.CFTCrowd = { create };
 })();

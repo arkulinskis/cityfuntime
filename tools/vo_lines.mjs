@@ -87,7 +87,8 @@ for (const ch of D.CHAPTERS) {
 }
 // Percy Premium, King Gnorbert, and your sweetheart on what you have done (cft-payback-data.js)
 if (!TALES && D.PAYBACK) {
-  for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
+  for (const k in D.FAMILY.LINES) for (const l of D.FAMILY.LINES[k]) add('sam', l, '', 'scene');   // cft-family.js
+  for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king], ['barkimedes', D.PAYBACK.tree]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
   for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer

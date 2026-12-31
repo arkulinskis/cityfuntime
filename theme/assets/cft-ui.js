@@ -758,9 +758,9 @@ function create(G, root) {
     setText('foe', '[data-foename]', o.name + ' · level ' + o.lvl); $('[data-foebar]').style.setProperty('--p', Math.max(0, Math.min(1, (o.pct * 100) / 100)));
   };
   U.flash = () => words.flash();
-  U.fade = async function (fn, text) {
-    const o = overlay('<div class="cft-fadetext">' + esc(text || '') + '</div>', 'cft-fade');
-    await new Promise(r => setTimeout(r, 900));
+  U.fade = async function (fn, text, night) {   // night: a face, asleep: the moon goes past the window and the sun comes up
+    const o = overlay((night ? '<div class="cft-night" aria-hidden="true"><div class="win"><i class="moon"></i><i class="sun"></i><b></b></div><div class="bed"><span class="face">' + night + '</span><span class="quilt"></span><em>z</em><em>z</em><em>Z</em></div></div>' : '') + '<div class="cft-fadetext">' + esc(text || '') + '</div>', 'cft-fade');
+    await new Promise(r => setTimeout(r, night ? 2300 : 900));
     await fn();
     await new Promise(r => setTimeout(r, 700));
     o.close();
@@ -2114,11 +2114,17 @@ function create(G, root) {
   // Baby squad (cft-babies.js, 2026-12-18): every baby you had with a sweetheart; up to three walk with you
   function babySquad() {
     if (!G.babies) return '';
-    const list = G.babies.list(), on = list.filter(b => b.follow).length;
-    return '<div class="cft-sec"><h4>👶 Baby squad (' + on + ' / ' + G.babies.MAX_FOLLOW + ' with you)</h4>' + (list.length ? list.map(b =>
+    const s = save(), list = G.babies.list(), walk = !!s.settings.follow.kids, on = list.filter(b => b.follow).length + (walk ? s.kids.length : 0), pt = s.partner && D.CAST[s.partner];
+    // your own children with your partner come first (2026-12-30, the user: "i have one baby with me but it says 0")
+    return '<div class="cft-sec"><h4>👶 Baby squad (' + on + ' with you)</h4>' + s.kids.map(k => '<div class="cft-li"><span>' + (s.day - k.born > 12 ? '🧒' : '👶') + '</span><div><b>' + esc(k.name) + '</b><small>' + (pt ? 'With ' + esc(pt.n) + ' · ' : '') + (s.day - k.born) + ' days old</small></div>' +
+        '<button type="button" class="cft-btn sm' + (walk ? ' primary' : '') + '" data-act="kidsfollow">' + (walk ? 'With you' : 'At home') + '</button></div>').join('') + (list.length ? list.map(b =>
       '<div class="cft-li"><span>👶</span><div><b>' + esc(b.name) + '</b><small>With ' + esc(b.fromName || 'a sweetheart') + ' · born day ' + b.born + ' · can\'t be hurt, bonks figments for you</small></div>' +
       '<button type="button" class="cft-btn sm' + (b.follow ? ' primary' : '') + '" data-act="babyfollow" data-id="' + b.id + '">' + (b.follow ? 'With you' : 'At home') + '</button></div>').join('')
-      : '<p class="muted small">No babies yet. A sweetheart whose love reaches ' + G.babies.LOVE_NEED + ' can have one with you (one each): talk to them (E).</p>') + '</div>';
+      : s.kids.length ? '' : '<p class="muted small">' + (s.married ? 'No babies yet. Your family story goes on in the missions.' : 'No babies yet. A sweetheart whose love reaches ' + G.babies.LOVE_NEED + ' can have one with you (one each): talk to them (E).') + '</p>') + '</div>';
+  }
+  function offMarket(s) {   // married: one person, and something nice about it
+    const c = D.CAST[s.partner], r = Math.round(s.rel[s.partner] || 0), l = D.MARRIED.market, with1 = s.settings.follow.partner;
+    return '<div class="cft-sec"><h4>💍 Off the market</h4><div class="cft-li"><span>' + G.face(s.partner, c.e) + '</span><div><b>' + esc(c.n) + ' ' + '❤️'.repeat(Math.max(1, Math.round(r / 20))) + '</b><small>Your one and only · ' + (with1 ? 'walks with you' : 'waiting at home') + '</small>' + bar(r, 100, 'rel') + '</div></div><p>' + esc(l[(s.day || 0) % l.length]) + '</p><p class="muted small">Flirt with a stranger now and your ring takes half your health.</p></div>';
   }
   VIEWS.street = function () {
     if (!G.fun) return '<div class="cft-empty">👑<p>The street is still waking up.</p></div>';
@@ -2130,10 +2136,10 @@ function create(G, root) {
       '<small>🍩 Tom Hearton\'s freed: ' + hv.hearton + ' (+' + hv.energy + ' max energy) · 🛒 groceries freed: ' + hv.grocery + ' (+' + hv.hp + ' max health)<br>💥 ' + hv.smash + ' smashed · ' + hv.wrecks + ' wreck' + (hv.wrecks === 1 ? '' : 's') + ' · 🚗 ' + hv.borrowed + ' borrowed · 💨 ' + hv.perfect + ' perfect dodge' + (hv.perfect === 1 ? '' : 's') + '</small></div>' : '';
     return heroCard + '<div class="cft-pcard"><b>' + (v.king ? '👑 ' : '🧡 ') + esc(v.folkTitle) + '</b><span>' + v.hearts + ' street hearts' + (v.king ? ' · a tribute arrives every morning' : ' · crowned at ' + v.crownAt) + '</span>' +
       (v.king ? '' : bar(v.hearts, v.crownAt)) + '<small>Street folk sit on corners all over town (🧡 on the map). A coin, some food or a listening ear earns hearts.</small></div>' +
-      '<div class="cft-sec"><h4>💕 Sweethearts (' + v.crushes.length + ')' + (v.crushTitle ? ' · ' + esc(v.crushTitle) : '') + '</h4>' +
+      (s.married && s.partner ? offMarket(s) : '<div class="cft-sec"><h4>💕 Sweethearts (' + v.crushes.length + ')' + (v.crushTitle ? ' · ' + esc(v.crushTitle) : '') + '</h4>' +
       (v.crushes.length ? v.crushes.map(c => '<div class="cft-li"><span>' + G.face(c.name, '💕') + '</span><div><b>' + esc(c.name) + ' ' + hearts(c.love) + '</b><small>' + c.dist + ' m away · ' + (c.seen > 1 ? 'misses you (' + c.seen + ' days)' : 'saw you ' + (c.seen ? 'yesterday' : 'today')) + '</small>' + bar(c.love, 100, 'rel') + '</div>' +
         '<button type="button" class="cft-btn sm" data-act="findcrush" data-id="' + c.id + '">🎯</button></div>').join('')
-        : '<p class="muted">Nobody yet. Walk up to a stranger, press E and try a pick-up line. Charm and style help.</p>') + '</div>' +
+        : '<p class="muted">Nobody yet. Walk up to a stranger, press E and try a pick-up line. Charm and style help.</p>') + '</div>') +
       babySquad() +
       '<div class="cft-sec"><h4>👾 Monsters · ' + esc(v.monsterTitle || 'Not a bonker yet') + '</h4><div class="cft-li"><span>' + w.e + '</span><div><b>' + esc(w.n) + '</b><small>Bonk ' + w.dmg + ' · reach ' + w.reach + ' m' + (w.ranged ? ' · ranged' : '') + ' · press F</small></div></div>' +
       (weapons.length > 1 || (weapons.length === 1 && s.equip.weapon !== weapons[0]) ? '<div class="cft-chips">' + weapons.map(k => '<button type="button" class="cft-chipb ' + (s.equip.weapon === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + '</button>').join('') + '</div>' : '') +
@@ -2380,6 +2386,7 @@ function create(G, root) {
       case 'story': if (G.story.act(b.dataset.v)) phoneOv.close(); else U.refreshPhone(); break;
       case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;
       case 'track': G.track(id); U.refreshPhone(); break;
+      case 'kidsfollow': s.settings.follow.kids = !s.settings.follow.kids; G.dirty(); if (G.refreshFollowers) G.refreshFollowers(); U.refreshPhone(); break;
       case 'babyfollow': if (G.babies) { G.babies.toggle(id); U.refreshPhone(); } break;
       case 'mapsize': U.mapSize(id); U.refreshPhone(); break;
       case 'abandon': if (await U.confirm('Drop "' + G.getM(id).title + '"? You can pick it up again later.', 'Drop it')) { G.abandon(id); U.refreshPhone(); } break;

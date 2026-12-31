@@ -97,6 +97,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | The table of all parts: which are attached, in what order they tick, whose pins are on the maps, `G.hook`, shared helpers | `cft-parts.js` | `LIST`, `CFTParts.tools`; a broken part = "PART <name>" in the console and in the panel's note info | --game |
 | Quiz questions (bosses, professor) | `cft-quiz-data.js` (one a line), who asks what: cft-game `bossQuiz` `G.quizPick`, the card: cft-ui `U.quiz` | `D.QUIZ` `D.QUIZ_KEEP` | --game |
 | Words of the insurance man, the gnome king, time stop, sweetheart | `cft-payback-data.js` | data only | --payback |
+| What missions talk about, seen: what you carry, hand over, eat, push and put down | `cft-doing.js`, words in `cft-doing-data.js` | `CFTDoing` (`G.doing`) | --doing |
+| Your family and pets help you in a fight | `cft-family.js`, words in `cft-family-data.js` | `CFTFamily` (`G.family`) | --family |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |

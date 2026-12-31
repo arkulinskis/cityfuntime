@@ -1194,7 +1194,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ strangers: hi, jokes, flirting
   // No flirting with someone who looks like a child, nor while your own character looks like one.
   const noFlirt = ped => W.isKid(ped && ped.look, ped && ped.type) || W.isKid(save().look);
-  F.noFlirt = noFlirt;
+  F.noFlirt = noFlirt; F.flirt = ped => flirt(ped);
   F.pedMenu = async function (ped) {
     if (quiet()) return;
     api.setBusy(true);
@@ -1226,7 +1226,11 @@ function attach(G, api) {
     const s = save(), f = fun();
     if (noFlirt(ped)) return;
     if (ped.flirted) { sayAt(ped.obj, 'One line per person, hotshot.', 2.2); return; }
-    if (s.married) { U.toast('💍 Your ring finger tingles. Maybe just say hi.'); return; }
+    if (s.married) {   // off the market (2026-12-30, the user): the ring bites, half of what health you have left. It never knocks you out
+      ped.flirted = true; W.holdPed(ped, 5, null); sayAt(W.avatar, pick(D.FLIRT.lines), 2.6); api.bump('flirts');
+      later(1900, () => { if (F.dying) return; const p = P(); W.burst(p.x, p.y + 1.2, p.z, '💍', 5, { spread: 2, up: 4 }); F.bite(hp() / 2, 1); U.feed('💍', pick(D.MARRIED.ring)); if (s.partner) G.addRel(s.partner, -4); if (ped.obj.parent) sayAt(ped.obj, pick(D.MARRIED.them), 2.8); G.dirty(); });
+      return;
+    }
     ped.flirted = true;
     W.holdPed(ped, 6, null);
     sayAt(W.avatar, pick(D.FLIRT.lines), 3);
@@ -1279,12 +1283,18 @@ function attach(G, api) {
     if (sp) { const m = Math.min(d, sp * dt); place(a.dog, o.x + dx / d * m, o.z + dz / d * m, Math.atan2(-dx, -dz)); }
     W.animate(a.dog, sp, dt);
   }
-  function countSweet() { api.bumpTo('sweet', fun().crushes.length); }
+  function countSweet() { api.bumpTo('sweet', save().married ? 3 : fun().crushes.length); }   // the one you married counts for three (mission s-heartthrob)
+  function settleDown() {   // married: the others wish you well and go their own way (their babies stay yours)
+    const s = save(), f = fun(); if (!s.married || (!f.crushes.length && f.settled)) return; f.settled = 1;
+    if (f.crushes.length) { U.feed('💐', f.crushes.map(c => c.name).slice(0, 3).join(', ') + (f.crushes.length > 3 ? ' and friends' : '') + ' heard about the wedding and wish you both the best.'); f.old = (f.old || []).concat(f.crushes); f.crushes = []; }
+    countSweet(); G.dirty();
+  }
 
   // ------------------------------------------------------------------ sweethearts around town
   function updateSweet(dt) {
     const f = fun(), p = P();
     if (slow <= 0) {
+      settleDown();
       for (const c of f.crushes) {
         const q = G.xz(c), d = Math.hypot(q.x - p.x, q.z - p.z), a = F.sweet.get(c.id);
         if (!a && d < 170) {
@@ -1991,7 +2001,8 @@ function attach(G, api) {
     updateProps(dt);
     updateEvent(dt);
     foeTick(dt);
-    if (!F.dying && G.rt.t - lastHurt > TM.regenDelay) F.heal(F.maxHp() * TM.regen * dt * (G.camp && G.camp.megaNear(D.TUNE.camp.megaReach) ? D.TUNE.camp.megaHeal : 1));  // catching your breath (slower beside a MEGA)
+    const sun = G.payback && G.payback.sunny() ? D.PAYBACK.sun : null;   // photosynthesis (cft-payback.js)
+    if (!F.dying && G.rt.t - lastHurt > (sun ? sun.delay : TM.regenDelay)) F.heal(F.maxHp() * TM.regen * (sun ? sun.mul : 1) * dt * (G.camp && G.camp.megaNear(D.TUNE.camp.megaReach) ? D.TUNE.camp.megaHeal : 1));  // catching your breath (slower beside a MEGA)
     if (hp() > F.maxHp()) fun().hp = F.maxHp();
     guardT -= dt;
     if (guardT <= 0) { guardT = 1; guardTick(); walletTick(); }

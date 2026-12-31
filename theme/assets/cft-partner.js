@@ -13,7 +13,7 @@ function attach(G) {
   let alive = true, due = [], quietT = 0, small = G.rt.t - T.gap * 0.5, lookT = 0, helloT = 0;
   const c = k => (G.save.counters || {})[k] || 0, homes = () => (Array.isArray(G.save.homes) ? G.save.homes.length : 0), biz = () => (Array.isArray(G.save.biz) ? G.save.biz.length : Object.keys(G.save.biz || {}).length);
   const chapters = () => { const m = G.save.m || {}, by = {}; for (const q of D.MISSIONS) if (q.ch != null && !q.side) (by[q.ch] = by[q.ch] || []).push(m[q.id] && (m[q.id].s === 'done' || m[q.id].done)); return Object.values(by).filter(l => l.length > 1 && l.every(Boolean)).length; };
-  const WATCH = { mega: () => c('megas'), boss: () => c('boss'), agent: () => c('agentdown'), king: () => c('kingdown'), block: () => c('blocks'), turf: () => c('turfs'), film: () => c('films'), blackout: () => c('deaths'), store: () => c('liberated'), secret: () => c('secrets'), hero: () => Math.floor(c('fires_out') / 5),
+  const WATCH = { mega: () => c('megas'), boss: () => c('boss'), agent: () => c('agentdown'), king: () => c('kingdown'), tree: () => c('treedown'), block: () => c('blocks'), turf: () => c('turfs'), film: () => c('films'), blackout: () => c('deaths'), store: () => c('liberated'), secret: () => c('secrets'), hero: () => Math.floor(c('fires_out') / 5),
     level: () => Math.floor(G.level() / 5), home: homes, biz, dex: () => (G.save.focus ? 1 : 0), friend: () => Object.values(G.save.friends || {}).filter(Boolean).length, chapter: chapters };
   const have = () => !!G.save.partner && !G.dreaming();
   Q.on = function (ev) {

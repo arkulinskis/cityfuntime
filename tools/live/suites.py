@@ -45,6 +45,8 @@ SUITES = {
     "strike":    ("striketest.js",    "__strikeDone",    "__strikeOut",    600000,  True),
     "towers":    ("towertest.js",     "__towDone",       "__towOut",       120000,  False),
     "city":      ("citytest.js",      "__cityDone",      "__cityOut",      120000,  False),
+    "doing":    ("doingtest.js", "__doingDone", "__doingOut", 300000, True),
+    "family":   ("familytest.js", "__familyDone", "__familyOut", 300000, True),
     # new suites go here (tools/new_part.py)
 }
 BY_HAND = {"bridgetest.js": "tools/live/bridge_shots.py", "upaimtest.js": "game_test.py --eval tools/live/upaimtest.js"}

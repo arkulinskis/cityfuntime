@@ -6335,7 +6335,14 @@ float cftWhole() {
     if (!last || Math.hypot(last.x - player.pos.x, last.z - player.pos.z) > 0.6) { trail.push({ x: player.pos.x, z: player.pos.z }); if (trail.length > 160) trail.shift(); }
     const inCar = ride.mode === 'drive';
     followers.forEach((f, idx) => {
-      f.obj.visible = !inCar;
+      f.obj.visible = !inCar && !f.obj.userData.tucked;   // tucked: the baby lies in the stroller
+      if (f.obj.userData.doing) return;   // cft-doing.js moves them: they hand you something
+      const du = f.obj.userData.duty; if (du && !inCar && f.obj.visible) {   // helping you in a fight (cft-family.js)
+        const o = f.obj.position, dx = du.x - o.x, dz = du.z - o.z, d = Math.hypot(dx, dz), sp = du.warp ? 0 : Math.min(d * 5, du.sp || 0);
+        if (du.warp) { o.x = du.x; o.z = du.z; } else if (d > 0.05) { const e = { x: o.x + dx / d * Math.min(d, sp * dt), z: o.z + dz / d * Math.min(d, sp * dt) }; W.collide(e, 0.3); o.x = e.x; o.z = e.z; }
+        const y = d > 0.3 && !du.warp ? Math.atan2(-dx, -dz) : du.face; if (y != null) f.obj.rotation.y += angDiff(y, f.obj.rotation.y) * Math.min(1, dt * 12);
+        o.y = surfaceAt(o.x, o.z, player.pos.y + 0.6) + (du.hop || 0); f.speed = d > 0.15 ? sp : 0; W.animate(f.obj, f.speed, dt, f.speed ? null : du.pose || null); if (f.obj.userData.after) f.obj.userData.after(f.obj.userData); return;
+      }
       const want = 2.2 + idx * 1.5;
       let acc = 0, tx = player.pos.x, tz = player.pos.z;
       for (let i = trail.length - 1; i > 0; i--) {
@@ -6352,7 +6359,7 @@ float cftWhole() {
         f.speed = d > 0.15 ? sp : 0;
       }
       p.y = surfaceAt(p.x, p.z, player.pos.y + 0.6);
-      W.animate(f.obj, f.speed, dt);
+      W.animate(f.obj, f.speed, dt); if (f.obj.userData.after) f.obj.userData.after(f.obj.userData);   // hands on the stroller (cft-doing.js)
     });
   }
 
@@ -6978,6 +6985,7 @@ float cftWhole() {
       STRIKE.pose(body.userData, body, dt, { speed: player.speed, stride: body.userData.poseKey === 'move', air: !player.grounded || !!player.dodge, weapon: weaponMesh, dodgeK: player.dodge ? player.dodge.k : 0 });
       { const F = RIDE_FIT[body.userData.poseKey]; if (F && F.grips) body.userData.fist = Math.max(0.95, body.userData.fist); }   // still holding on
       const strikeW = STRIKE.weight();
+      if (W.onPose) W.onPose(body.userData, dt, strikeW);   // your arms round what you carry (cft-doing.js)
       // a flinch when something hits you (W.flinch): the body snaps back and settles
       if (body.userData.flinch > 0) {
         const u = body.userData, f = u.flinch; u.flinch = Math.max(0, f - dt * 5);
@@ -7499,7 +7507,7 @@ float cftWhole() {
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     avatar.visible = !c.solo;   // a big scene has its own you (cft-show.js)
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
-    if (body && (still || !ride.kind)) W.animate(body, 0, dt, c.pose || null);
+    if (body && (still || !ride.kind)) W.animate(body, c.speed || 0, dt, c.pose || null);
     cam.cur = cam.dist;   // the normal camera comes back at full distance
     SEE.cftSeeA.value.w = 0;
     followLight();

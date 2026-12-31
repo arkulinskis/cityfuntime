@@ -43,6 +43,7 @@ for (const m of D.MISSIONS) {
     const at = w + ' step ' + (i + 1);
     if (!DOS.has(s.do)) bad.push(at + ': unknown step ' + s.do);
     if (!s.text) bad.push(at + ': no text');
+    const seen = D.DOING.of(m, i); if (!seen) bad.push(at + ': nothing to see of what it talks about (cft-doing-data.js D.DOING): ' + s.do + ' "' + s.text + '"');   // 2026-12-30: said = seen
     if (s.item && !D.ITEMS[s.item]) bad.push(at + ': unknown item ' + s.item);
     if (s.who && s.who !== 'kid' && !D.CAST[s.who]) bad.push(at + ': unknown person ' + s.who);
     if (s.do === 'collect' && !D.PICKUPS[s.what]) bad.push(at + ': unknown pickup ' + s.what);

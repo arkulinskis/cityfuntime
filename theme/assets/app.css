@@ -756,7 +756,20 @@ html.ui-modal-open { overflow: hidden; }
 .cft-prog { background: #fff; border: 3px solid #1f1a3d; border-radius: 18px; box-shadow: 5px 5px 0 #1f1a3d; padding: 16px 20px; width: min(320px, 90 * var(--vw)); text-align: center; font-family: var(--font-display); }
 .cft-fade { background: #000; animation: cft-fadein .8s forwards; display: grid; place-items: center; }
 @keyframes cft-fadein { from { background: rgba(0,0,0,0); } to { background: rgba(10,8,25,.96); } }
-.cft-fadetext { color: #fff; font: 700 2rem var(--font-display); }
+.cft-fade { align-content: center; gap: 18px; }
+.cft-night { position: relative; width: min(360px, 80vw); height: 240px; margin: 0 auto; }
+.cft-night .win { position: absolute; left: 50%; top: 0; width: 150px; height: 120px; margin-left: -75px; border: 7px solid #8a5a2b; border-radius: 10px; overflow: hidden; background: #16204a; animation: cft-dawn 2.6s .3s ease-in both; }
+.cft-night .win b { position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #8a5a2b; }
+.cft-night .win i { position: absolute; width: 34px; height: 34px; border-radius: 50%; left: 50%; margin-left: -17px; }
+.cft-night .moon { background: #fff3c4; animation: cft-moonset 1.7s .2s ease-in both; } .cft-night .sun { background: #ffc21f; animation: cft-sunup 1.1s 1.7s ease-out both; }
+.cft-night .bed { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-radius: 14px 14px 6px 6px; background: #a0683f; }
+.cft-night .face { position: absolute; left: 34px; top: -26px; font-size: 58px; line-height: 1; } .cft-night .bed::before { content: ""; position: absolute; left: 16px; top: -10px; width: 104px; height: 42px; border-radius: 18px; background: #fff; }
+.cft-night .quilt { position: absolute; left: 104px; right: 8px; top: -26px; height: 74px; border-radius: 46px 22px 10px 10px; background: repeating-linear-gradient(90deg, #ff9ec4 0 34px, #ffd9e6 34px 68px); transform-origin: 50% 100%; animation: cft-breathe 1.5s ease-in-out infinite; }
+.cft-night em { position: absolute; left: 92px; top: -40px; color: #fff; font: 700 1.6rem var(--font-display); font-style: normal; opacity: 0; animation: cft-zz 1.8s infinite; } .cft-night em:nth-of-type(2) { animation-delay: .5s; font-size: 2rem; } .cft-night em:nth-of-type(3) { animation-delay: 1s; font-size: 2.5rem; }
+@keyframes cft-dawn { 50% { background: #16204a; } 100% { background: #9fd8ff; } } @keyframes cft-moonset { from { top: 14px; } to { top: 130px; } } @keyframes cft-sunup { from { top: 130px; } to { top: 38px; } }
+@keyframes cft-breathe { 50% { transform: scaleY(1.08); } } @keyframes cft-zz { 20% { opacity: 1; } 100% { opacity: 0; transform: translate(44px, -58px); } }
+@media (prefers-reduced-motion: reduce) { .cft-night *, .cft-night .bed::before { animation: none !important; } .cft-night .moon { top: 14px; } .cft-night .sun { display: none; } }
+.cft-fadetext { justify-self: center; color: #fff; font: 700 2rem var(--font-display); }
 .cft-count { position: absolute; left: 50%; top: 35%; transform: translate(-50%, -50%); font: 700 6rem/1 var(--font-display); color: #ffc21f; -webkit-text-stroke: 4px #1f1a3d; pointer-events: none; z-index: 8; }
 .cft-count.pop { animation: cft-countpop .8s ease-out; }
 @keyframes cft-countpop { from { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 30% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }

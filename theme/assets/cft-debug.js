@@ -80,6 +80,8 @@ function attach(G) {
     ['Payback', G.payback ? [   // cft-payback.js, cft-focus.js, cft-partner.js
       ['💼 The insurance man', () => { story(); G.payback.leave(); delete G.payback.save().ap; G.payback.start('agent'); }],
       ['👑 The gnome king', () => { story(); G.payback.leave(); delete G.payback.save().kp; G.payback.start('king'); }],
+      ['🌳 The tree boss', () => { story(); G.payback.leave(); delete G.payback.save().tp; G.payback.start('tree'); }],
+      ['🌿 Photosynthesis on / off', () => { const p = G.payback.save(); p.tree = p.tree === 'done' ? undefined : 'done'; U.toast('🐞 Photosynthesis ' + (p.tree ? 'on' : 'off')); }],
       ['🍄 Gnomes on G', () => { story(); G.payback.save().king = 'done'; G.payback.test.cool0(); U.toast('🐞 Press G near a figment'); }],
       ['🚗 Cars bounce on / off', () => { const p = G.payback.save(); p.agent = p.agent === 'done' ? undefined : 'done'; if (p.agent) G.payback.test.tough(); else G.W.toughCars = false; U.toast('🐞 Cars ' + (p.agent ? 'bounce' : 'blow up again')); }],
       ['👁️ Time stops while aiming', () => { story(); if (s().focus) { delete s().focus; U.toast('🐞 Off again'); } else G.focus.give(); }],

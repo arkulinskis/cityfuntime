@@ -1190,6 +1190,12 @@ D.FLIRT = {
   drama: ['WHO IS THAT?!', 'So I\'m "the only one", huh?!', 'You said you were at the LIBRARY!', 'Hold my handbag. Actually, no: FEEL my handbag!'],
   gone: '{n} moved on and gave your nickname to a houseplant.',
 };
+// married (2026-12-30): the sweethearts card is about one person now, and flirting costs you half your health
+D.MARRIED = {
+  market: ['Off the market, and the market is sulking.', 'You stopped looking the day you found the best one.', 'One heart, one address, two toothbrushes.', 'Somebody out there picks you again every single morning.', 'Taken. Gladly, loudly and for good.', 'The search is over. You won.', 'Two people, one blanket, endless negotiations.', 'You two are why the street believes in love.', 'Retired from flirting, undefeated.'],
+  ring: ['Your wedding ring bites. Half your health, gone.', 'Zap! The ring remembers your vows better than you do. Half your health, gone.', 'The ring gets hot. Very hot. Half your health, gone.'],
+  them: ['Is that a wedding ring? Go home!', 'That ring just moved. I am leaving.', 'Aren\'t you married? Go and flirt with them!', 'I was AT your wedding!'],
+};
 D.CRUSH_TITLES = [[1, 'Has a crush'], [3, 'Heartthrob'], [5, 'Casanova of the block'], [8, 'Legend of love']];
 D.JOKES = [
   ['Why did the pigeon cross the road?', 'It was the chicken\'s day off.'], ['What do you call a fake noodle?', 'An impasta.'],

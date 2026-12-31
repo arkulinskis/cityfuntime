@@ -946,6 +946,7 @@ function mount(root, opts) {
   }
   async function completeStep(id, quiet) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
+    const act = G.doing ? (step.do === 'visit' ? G.doing.now && G.doing.now.promise : G.doing.done(id, step, ms)) : null;   // what you do is there to see (cft-doing.js)
     endStepRuntime(id);
     clearMissionPickups(id);
     if (step.item && step.do === 'deliver') delete save.bag[step.item];
@@ -954,6 +955,7 @@ function mount(root, opts) {
     G.sfx.pick();
     let shown = null;   // it's yours before the scene (a reload can't lose it), the banner comes after
     if (step.get) { if (step.get.energy) addEnergy(step.get.energy); if (step.get.money) addMoney(step.get.money); if (step.get.gear) shown = giveGear(step.get.gear); }
+    if (act) await act;
     if (step.say && !quiet) await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null });
     if (shown) shown();
     if (ms.st >= m.steps.length) return completeMission(id);
@@ -1074,6 +1076,7 @@ function mount(root, opts) {
 
   // Passive progress checks + arrival checks for every active mission
   function updateMissions(dt, still) {   // still: a window or a scene is open, the clocks wait
+    if (G.doing && G.doing.now && G.doing.now.block) return;   // you are just handing something over
     rt.missionTimer -= dt;
     const slow = rt.missionTimer <= 0;
     if (slow) rt.missionTimer = 0.5;
@@ -1105,14 +1108,14 @@ function mount(root, opts) {
           if (near()) {
             ms.p++; giveItem(step.item, -1); G.sfx.coin(); U.feed(D.ITEMS[step.item].e, 'Delivered! (' + ms.p + '/' + (step.n || 1) + ')');
             if (m.rush) bump('rush');
-            if (ms.p >= (step.n || 1)) completeStep(id); else { ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
+            if (ms.p >= (step.n || 1)) completeStep(id); else { if (G.doing) G.doing.done(id, step, ms); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
           }
           break;
         case 'visit':
           if (slow) for (const k of step.kinds) {
             if (ms.p.includes(k)) continue;
             const pl = placesOf(k).find(q => dist(q.pin, p) < 10);
-            if (pl) { ms.p.push(k); U.feed(D.KINDS[k].e, 'Visited ' + pl.name + ' (' + ms.p.length + '/' + step.kinds.length + ')'); G.sfx.pick(); if (k === 'metro' && metroOpen(pl)) visitMetro(pl); updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
+            if (pl) { ms.p.push(k); U.feed(D.KINDS[k].e, 'Visited ' + pl.name + ' (' + ms.p.length + '/' + step.kinds.length + ')'); G.sfx.pick(); if (G.doing) G.doing.done(id, step, ms, k); if (k === 'metro' && metroOpen(pl)) visitMetro(pl); updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
           }
           if (ms.p.length >= step.kinds.length) completeStep(id);
           break;
@@ -2941,7 +2944,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   async function sleep() {
     const h = save.clock;
     const until = 7, add = h < until ? until - h : 24 - h + until;
-    await U.fade(() => { advanceClock(add); save.energy = G.maxEnergy(); addHappy(2); }, '😴 Zzz...');
+    await U.fade(() => { advanceClock(add); save.energy = G.maxEnergy(); addHappy(2); }, 'Zzz...', '😴');
     if (G.rpg) G.rpg.onSleep();
     if (G.fun) G.fun.heal(1e9);
     if (G.life) G.life.woke();
@@ -3127,7 +3130,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function chatPed(ped) {
     if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2, true); return; }
     ped.chatted = rt.t; rt.chatCooldown = 1;
-    bump('chats');
+    bump('chats'); if (G.doing) setTimeout(() => G.doing && G.doing.signed(ped), 0);
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
     const said = W.crowd && Math.random() < 0.45 ? W.crowd.words(ped) : pick(D.CHATTER); let line = said.replace('{place}', near ? near.name : 'the café on the corner'); const filled = line;
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }

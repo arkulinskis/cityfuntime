@@ -28,7 +28,7 @@ function attach(G, api) {
   const sfx = k => { if (G.chaos && G.chaos.sfx && G.chaos.sfx[k]) G.chaos.sfx[k](); }, synth = () => (G.chaos && G.chaos.synth) || { chirp() {}, noise() {} };
   const pop = (x, y, z, t, c, s) => W.pop(x, y, z, t, c || '#ffc21f', s || 1.1);
   const free = () => G.state() === 'play' && !G.rt.busy && !F.dying && !(G.inside && G.inside.on) && !G.dreaming() && !W.cine;
-  const COL = { agent: 'wrecks', king: 'smash_gnome' };
+  const COL = { agent: 'wrecks', king: 'smash_gnome', tree: 'trees_down' }, VOICE = { agent: 'percy', king: 'gnorbert', tree: 'barkimedes' };
   let alive = true, B = null, outT = 0, wait = null, swarmL = [], cd = 0, said = {};
 
   // ------------------------------------------------------------------ what they look like
@@ -44,6 +44,25 @@ function attach(G, api) {
     um.position.set(0, 1.0, -0.12); g.add(um); g.userData.brolly = um; g.userData.bag = bag;
     return g;
   }
+  // Barkimedes: a grown tree of the city with a face, two arms, root feet, and a crown for every season
+  const SEASON = [0x4f9a3a, 0xe8791f, 0, 0xf7a8cf];
+  function oak() {
+    const root = new THREE.Group(), g = new THREE.Group(), crowns = [], bark = 0x6b4a30, dark = 0x4a3220; root.add(g);
+    SEASON.forEach((c, i) => { if (!c) { crowns.push(new THREE.Group()); return; } const t = W.treeMesh(0, c), b = new THREE.Box3().setFromObject(t), k = 8.2 / Math.max(1, b.max.y - b.min.y); t.scale.set(k * 1.05, k, k * 1.05); if (i) t.children[0].visible = false; t.visible = !i; g.add(t); crowns.push(t.children[1]); t.children[1].userData.of = t; });
+    g.add(K.shape('oakbody', m => {
+      m.add(new THREE.CylinderGeometry(0.8, 1.15, 3.7, 12, 1).toNonIndexed(), bark, 0, 1.85, 0); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; m.box(0.1, 3.3 - (i % 3) * 0.5, 0.12, i % 2 ? dark : 0x7d5a3c, Math.cos(a) * 0.95, 1.8, Math.sin(a) * 0.95, Math.sin(a) * 0.09, -a, -Math.cos(a) * 0.09); }
+      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.2; m.add(GEO.CONE, i % 2 ? bark : dark, Math.cos(a) * 1.45, 0.3, Math.sin(a) * 1.45, Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25, 0.7, 1.9, 0.6); }
+      for (const s of [-1, 1]) { m.add(GEO.SPHERE, 0x2c1d12, s * 0.38, 2.75, -0.82, 0, 0, 0, 0.52, 0.5, 0.26); m.add(GEO.SPHERE, 0xffe9a8, s * 0.38, 2.74, -0.9, 0, 0, 0, 0.36, 0.36, 0.2); m.add(GEO.SPHERE, 0x1f1a14, s * 0.35, 2.72, -0.99, 0, 0, 0, 0.16, 0.2, 0.08); m.box(0.62, 0.17, 0.24, 0x3f7a35, s * 0.4, 3.12, -0.9, 0, 0, s * -0.32); }
+      m.add(GEO.CONE, 0x7d5a3c, 0, 2.35, -1.15, -1.75, 0, 0, 0.3, 0.75, 0.3); m.add(GEO.SPHERE, 0x2c1d12, 0, 1.72, -0.93, 0, 0, 0, 0.8, 0.36, 0.26); for (const x of [-0.2, 0.04, 0.24]) m.box(0.11, 0.13, 0.06, 0xf4e6c0, x, 1.83, -1.05);
+      for (let i = 0; i < 9; i++) m.add(GEO.SPHERE, i % 2 ? 0x4c8a3f : 0x3f7a35, (i - 4) * 0.13, 1.98 - Math.abs(i - 4) * 0.05, -1.05, 0, 0, 0, 0.24, 0.3 + (i % 3) * 0.12, 0.2); for (const [x, y, z] of [[0.75, 1.1, -0.7], [-0.85, 1.4, -0.55], [0.9, 0.8, -0.5]]) m.add(GEO.SPHERE, 0xe8453c, x, y, z, 0, 0, 0, 0.34, 0.16, 0.34);
+    }));
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.95, 3.1, -0.1); a.add(K.shape('oakarm', m => { m.add(new THREE.CylinderGeometry(0.2, 0.34, 2.1, 8).toNonIndexed(), bark, 0, -1, 0); m.add(new THREE.CylinderGeometry(0.13, 0.24, 1.7, 8).toNonIndexed(), 0x7d5a3c, 0, -2.6, -0.25, 0.3); for (let i = 0; i < 4; i++) m.add(GEO.CONE, dark, (i - 1.5) * 0.2, -3.6, -0.55, 2.9, 0, (i - 1.5) * -0.28, 0.13, 0.8, 0.13); m.add(GEO.CONE, dark, 0.3, -1.6, 0, 0, 0, -0.9, 0.12, 0.9, 0.12); })); const lf = K.shape('oakleaf', m => { for (let i = 0; i < 6; i++) m.add(GEO.SPHERE, i % 2 ? 0x5fa546 : 0x4f9a3a, 0.55 + Math.cos(i * 2.4) * 0.22, -1.25 + Math.sin(i * 2.4) * 0.22, 0.05 * i, i, i, 0, 0.36, 0.16, 0.3); }); a.add(lf); a.userData.leaf = lf; a.rotation.z = s * 0.45; g.add(a); return a; });
+    const twigs = K.shape('oaktwigs', m => { for (let i = 0; i < 9; i++) { const a = i * 2.4, t = 0.35 + (i % 3) * 0.22, l = 2.6 + (i % 4) * 0.5; m.add(new THREE.CylinderGeometry(0.05, 0.17, l, 6).toNonIndexed(), i % 2 ? bark : dark, Math.cos(a) * Math.sin(t) * l * 0.5, 3.5 + Math.cos(t) * l * 0.5, Math.sin(a) * Math.sin(t) * l * 0.5, Math.sin(a) * t, 0, -Math.cos(a) * t); } for (let i = 0; i < 7; i++) m.add(GEO.SPHERE, 0xffffff, Math.cos(i * 2.4) * 0.8, 3.75 + (i % 3) * 0.12, Math.sin(i * 2.4) * 0.8, 0, 0, 0, 0.6, 0.2, 0.6); }); twigs.visible = false; g.add(twigs);
+    root.userData = { h: 7, size: 1, sayY: 5.4, ownVoice: true, arms, crowns, twigs, g };
+    return root;
+  }
+  function season(i) { const u = B.obj.userData; u.crowns.forEach((c, k) => { if (c.userData.of) c.userData.of.visible = k === i || k === 0; c.visible = k === i; }); u.twigs.visible = i === 2; u.arms.forEach(a => { a.userData.leaf.visible = i !== 2; }); }
+  const SUNM = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false });
   const HAT = [0xe8453c, 0x2b6cb0, 0x9b5cf6, 0xffc21f]; let proto = null;
   function gnome(i, h) {   // one of the garden's, as tall as h metres
     proto = proto || HAT.map(c => { const o = W.decorMesh('gnome', c), b = new THREE.Box3().setFromObject(o); o.userData.tall = Math.max(0.2, b.max.y - b.min.y); return o; });
@@ -79,14 +98,14 @@ function attach(G, api) {
   function start(id, again) {
     if (B || !alive) return null;
     const t = T[id], L = G.level(), s = st(); s[id] = 'on';
-    const obj = id === 'agent' ? percy() : kingObj(), at = id === 'king' ? arena() : front(6);
-    B = { id, t, obj, voice: id === 'agent' ? 'percy' : 'gnorbert', x: at.x, z: at.z, r: id === 'agent' ? 0.7 : 1.1, h: id === 'agent' ? 2.6 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[id[0] + 'p'] || 0, 0, 2),
+    const obj = id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), at = id !== 'agent' ? arena() : front(6);
+    B = { id, t, obj, voice: VOICE[id], x: at.x, z: at.z, r: id === 'agent' ? 0.7 : id === 'tree' ? 1.6 : 1.1, h: id === 'agent' ? 2.6 : id === 'tree' ? 4.4 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[id[0] + 'p'] || 0, 0, 2),
       i: 0, act: null, wait: again ? 1.6 : 3.4, open: 0, caught: 0, done: 0, tl: [], things: [], fairies: [], pads: [], t0: G.rt.t, hush: 0, far: 0, high: 0, w0: F.here() };
     B.hp = 100 - B.ph * 33.4; B.atk = 1; W.scene.add(obj); put();
-    if (id === 'king') grow();
+    if (id === 'king') grow(); if (id === 'tree') { B.c = { x: B.x, z: B.z }; season(B.ph); }
     B.tag = W.label(id === 'agent' ? '💥 LOOPHOLE! HIT HIM!' : '💥 HE IS STUCK! HIT HIM!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); B.tag.visible = false; W.scene.add(B.tag);
-    shoo(); W.burst(B.x, gy(B.x, B.z) + 1, B.z, id === 'agent' ? '📄' : '🍄', 14, { spread: 4, up: 6 }); sfx('boom'); W.shakeAt(B.x, B.z, 0.5, 40);
-    U.banner(t.e + ' ' + t.n + (again ? ' is back' : ''), id === 'agent' ? 'You cannot run from him. Dodge the whole routine, then hit him in the loophole.' : 'Dodge his fairies and hit them when they land. Then his throne folds.', 'fail');
+    shoo(); W.burst(B.x, gy(B.x, B.z) + 1, B.z, id === 'agent' ? '📄' : id === 'tree' ? '🍃' : '🍄', 14, { spread: 4, up: 6 }); sfx('boom'); W.shakeAt(B.x, B.z, 0.5, 40);
+    U.banner(t.e + ' ' + t.n + (again ? ' is back' : ''), id === 'agent' ? 'You cannot run from him. Dodge the whole routine, then hit him in the loophole.' : id === 'tree' ? 'You felled one tree too many. Dodge until his branches get stuck, then hit him. Never let him have the sunbeam.' : 'Dodge his fairies and hit them when they land. Then his throne folds.', 'fail');
     if (again) say('again', 4); else line(B, T[id].LINES.hello[0], 4); if (T[id].LINES.hello[1] && !again) B.next = [T[id].LINES.hello[1], 6];
     if (B.ph && !again) phaseSet();
     G.dirty(); return B;
@@ -141,12 +160,46 @@ function attach(G, api) {
         fire() { if (bad) { B.tl.length && follow(q, P().x, P().z); land({ hue: 'hit', push: 3 }); pop(P().x, P().y + 2.7, P().z, 'YOU MOVED!', '#ff3b30', 1.2); } else { M.dodged('still', B, B.w0); B.dodges = (B.dodges || 0) + 1; } } };
     },
     sweep() {   // the briefcase, or the royal stick, at head height: roll under it
-      const q = tele({ shape: 'cone', hue: 'roll', x: B.x, z: B.z, yaw: B.obj.rotation.y, r: 8, arc: 220 });
-      return { T: 1.15 * quick(), come: 4, upd(k) { if (k < 0.7) { q.x = B.x; q.z = B.z; q.yaw = B.obj.rotation.y; M.lay(q); } else B.obj.rotation.y = q.yaw + (k - 0.7) * 2; }, fire() { land({ hue: 'roll', mul: 1.1, push: 9 }); B.spin = 0.45; sfx('whoosh'); W.burst(B.x, gy(B.x, B.z) + 1.5, B.z, B.id === 'agent' ? '💼' : '✨', 6, { spread: 6, up: 1 }); } };
+      const q = tele({ shape: 'cone', hue: 'roll', x: B.x, z: B.z, yaw: B.obj.rotation.y, r: B.id === 'tree' ? 9 : 8, arc: 220 });
+      return { T: 1.15 * quick(), come: B.id === 'tree' ? 5 : 4, upd(k) { if (k < 0.7) { q.x = B.x; q.z = B.z; q.yaw = B.obj.rotation.y; M.lay(q); } else B.obj.rotation.y = q.yaw + (k - 0.7) * 2; }, fire() { land({ hue: 'roll', mul: 1.1, push: 9 }); B.spin = 0.45; sfx('whoosh'); W.burst(B.x, gy(B.x, B.z) + 1.5, B.z, B.id === 'agent' ? '💼' : B.id === 'tree' ? '🍂' : '✨', 6, { spread: 6, up: 1 }); } };
     },
     ring() {   // the file closes: run out through it
       const p = P(), q = tele({ shape: 'circle', hue: 'dash', x: p.x, z: p.z, r: 6 }), at = { x: p.x, z: p.z };
       return { T: 1.35 * quick(), upd(k) { q.r = 6; if (k < 0.15) follow(q, P().x, P().z), at.x = P().x, at.z = P().z; }, fire() { land({ hue: 'hit', mul: 1.15 }); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, o = K.shape('percyfile', m => { m.box(1.5, 2.1, 0.12, 0xe9d8a6, 0, 1.05, 0); m.box(0.6, 0.2, 0.13, 0xc9b37a, -0.4, 2.15, 0); m.box(1.0, 0.06, 0.13, 0x8a7a50, 0, 1.5, -0.02); m.box(1.0, 0.06, 0.13, 0x8a7a50, 0, 1.2, -0.02); }); o.rotation.y = -a + Math.PI / 2; const y = gy(at.x, at.z); thing(o, 0.7, (e, k) => { const r = 6 * (1 - Math.min(1, k * 2.2)) + 0.5; e.o.position.set(at.x + Math.cos(a) * r, y + (k > 0.5 ? (k - 0.5) * -5 : 0), at.z + Math.sin(a) * r); }); } sfx('thump'); W.shakeAt(at.x, at.z, 0.35, 20); } };
+    },
+    // ---- Barkimedes
+    slam() {   // an arm comes down along a lane; from autumn on both do, one after the other's side
+      const two = B.ph > 0, s0 = B.i % 2 ? 1 : -1, p = P(), yaw = Math.atan2(B.x - p.x, B.z - p.z), qs = (two ? [-0.3, 0.3] : [0]).map(d => lane(B.x, B.z, yaw + d, 15, 2.7));
+      return { T: 1.25 * quick(), arm: two ? 0 : s0, upd(k) { if (k < 0.62) { const l = lead(), y = Math.atan2(B.x - l.x, B.z - l.z); qs.forEach((q, i) => { q.x = B.x; q.z = B.z; q.yaw = y + (two ? (i ? 0.3 : -0.3) : 0); M.lay(q); }); B.obj.rotation.y = y; } B.lift = [two || s0 < 0 ? Math.min(1, k * 1.4) : 0, two || s0 > 0 ? Math.min(1, k * 1.4) : 0]; },
+        fire() { land({ hue: 'hit', push: 7 }); B.lift = null; B.slam = 0.5; for (const q of qs) { const o = K.shape('oakslam', m => { m.add(new THREE.CylinderGeometry(0.16, 0.55, 14, 8).toNonIndexed(), 0x6b4a30, 0, 0.5, -7, -Math.PI / 2); for (let i = 0; i < 9; i++) { m.add(GEO.CONE, 0x4a3220, (i % 2 ? 1 : -1) * 0.55, 0.6, -2.5 - i * 1.25, 0, 0, (i % 2 ? -1 : 1) * 1.1, 0.2, 1.2, 0.2); m.add(GEO.SPHERE, i % 2 ? 0x5fa546 : 0x8a6a2a, (i % 2 ? 1 : -1) * 0.95, 0.85, -2.5 - i * 1.25, 0, i, 0, 0.7, 0.4, 0.6); } }); o.position.set(q.x, gy(q.x, q.z), q.z); o.rotation.y = q.yaw; o.rotation.x = 0; thing(o, 0.75, (e, k) => { e.o.scale.z = k > 0.6 ? Math.max(0.05, (1 - k) * 2.5) : 1; }); for (let j = 4; j < 15; j += 4) W.burst(q.x - Math.sin(q.yaw) * j, gy(q.x, q.z) + 0.4, q.z - Math.cos(q.yaw) * j, '🍂', 2, { spread: 2, up: 3 }); } W.shakeAt(P().x, P().z, 0.45, 26); sfx('boom'); } };
+    },
+    roots() {   // roots burst up where you stand and where you were going, one after the other in a line
+      const p = P(), v = W.player.vel, m = Math.hypot(v.x, v.z), a = m > 1 ? Math.atan2(v.x, v.z) : rnd(0, TAU), n = 3 + B.ph, qs = []; for (let i = 0; i < n; i++) qs.push(tele({ shape: 'circle', hue: 'hit', x: p.x, z: p.z, r: 2 }));
+      const set = l => qs.forEach((q, i) => { const s = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 3.5; follow(q, l.x + Math.sin(a) * s, l.z + Math.cos(a) * s); }); let c = 0;
+      return { T: 1.2 * quick(), upd(k, dt) { if (k < 0.6) set(lead()); if ((c -= dt) <= 0) { c = 0.12; const q = pick(qs); W.burst(q.x, gy(q.x, q.z) + 0.1, q.z, '🪨', 1, { spread: 1.5, up: 2, size: 0.22, life: 0.5 }); } },
+        fire() { land({ hue: 'hit', push: 5 }); for (const q of qs) spikes(q.x, q.z, 1.2, 5, 0.9); synth().noise(0.35, 240, 90, 0.2); W.shakeAt(p.x, p.z, 0.3, 20); } };
+    },
+    acorns() {   // acorns as big as you: one for where you are, the rest around
+      const p = P(), n = 5 + B.ph * 2, qs = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + rnd(0, 0.8), d = i ? rnd(3.8, 9) : 0; qs.push(tele({ shape: 'circle', hue: 'hit', x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r: i ? 1.8 : 2.2 })); }
+      const os = qs.map(() => { const o = K.shape('oakacorn', m => { m.add(GEO.SPHERE, 0xb5793f, 0, 0.75, 0, 0, 0, 0, 1.1, 1.5, 1.1); m.add(GEO.CONE, 0x8a5a2b, 0, 0.08, 0, Math.PI, 0, 0, 0.3, 0.3, 0.3); m.add(GEO.SPHERE, 0x5a3f22, 0, 1.2, 0, 0, 0, 0, 1.3, 0.75, 1.3); m.add(GEO.CYL, 0x4a3220, 0, 1.7, 0, 0, 0, 0, 0.14, 0.4, 0.14); }); o.visible = false; thing(o, 99); return B.things[B.things.length - 1]; });
+      return { T: 1.35 * quick(), upd(k) { if (k < 0.6) { const l = lead(); follow(qs[0], l.x, l.z); } os.forEach((e, i) => { const q = qs[i], s = clamp((k - 0.4) / 0.6, 0, 1); e.o.visible = s > 0; e.o.position.set(q.x, gy(q.x, q.z) + (1 - s * s) * 14, q.z); }); },
+        fire() { land({ hue: 'hit', mul: 0.85, push: 3 }); os.forEach((e, i) => { const q = qs[i], y = gy(q.x, q.z), r = rnd(0, TAU); e.o.position.set(q.x, y, q.z); e.t = 0; e.secs = 0.7; e.tick = (b, k) => { b.o.position.set(q.x + Math.cos(r) * k * 2, y + Math.abs(Math.sin(k * 7)) * (1 - k) * 1.2, q.z + Math.sin(r) * k * 2); b.o.rotation.z = k * 3; b.o.scale.setScalar(k > 0.7 ? Math.max(0.05, (1 - k) * 3.3) : 1); }; W.burst(q.x, y + 0.4, q.z, '🌰', 2, { spread: 3, up: 3 }); }); sfx('thump'); [0, 90, 170].forEach(ms => setTimeout(() => { if (alive) synth().chirp(320, 180, 0.09, 0.14); }, ms)); } };
+    },
+    cage() {   // a ring of roots closes: run out through it
+      const p = P(), q = tele({ shape: 'circle', hue: 'dash', x: p.x, z: p.z, r: 6 });
+      return { T: 1.35 * quick(), upd(k) { q.r = 6; if (k < 0.15) follow(q, P().x, P().z); }, fire() { land({ hue: 'hit', mul: 1.15 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; spikes(q.x + Math.cos(a) * 4.6, q.z + Math.sin(a) * 4.6, 1.7, 1, 1, a); } spikes(q.x, q.z, 1.2, 4, 0.9); sfx('thump'); W.shakeAt(q.x, q.z, 0.4, 20); } };
+    },
+    squirrels() {   // rows of squirrels with one gap: stand in the gap
+      const p = P(), a = rnd(0, TAU), L0 = 26, w = 2.7, n = 5, gap = Math.floor(rnd(0, n)), ux = -Math.sin(a), uz = -Math.cos(a), qs = [];
+      for (let i = 0; i < n; i++) if (i !== gap) { const o = (i - (n - 1) / 2) * w; qs.push(lane(p.x - ux * L0 / 2 - uz * o, p.z - uz * L0 / 2 + ux * o, a, L0, w - 0.25)); }
+      return { T: 1.75 * quick(), upd() {}, fire() { land({ hue: 'hit', push: 8, from: { x: p.x - ux * 9, z: p.z - uz * 9 } }); for (const q of qs) for (let j = 0; j < (LOW ? 2 : 4); j++) { const o = K.shape('oaksquirrel', m => { const c = 0xb5632a, l = 0xf0d2a4; m.add(GEO.SPHERE, c, 0, 0.42, 0.05, -0.5, 0, 0, 0.42, 0.46, 0.7); m.add(GEO.SPHERE, l, 0, 0.36, -0.16, 0, 0, 0, 0.28, 0.34, 0.3); m.add(GEO.SPHERE, c, 0, 0.78, -0.3, 0, 0, 0, 0.38, 0.36, 0.42); m.add(GEO.SPHERE, 0x1f1a14, 0, 0.74, -0.52, 0, 0, 0, 0.07, 0.06, 0.05); for (const s of [-1, 1]) { m.add(GEO.CONE, c, s * 0.12, 1.02, -0.26, 0, 0, 0, 0.12, 0.2, 0.09); m.add(GEO.SPHERE, 0x1f1a14, s * 0.12, 0.83, -0.46, 0, 0, 0, 0.08, 0.1, 0.06); m.box(0.09, 0.3, 0.1, c, s * 0.14, 0.12, -0.1); } m.add(GEO.SPHERE, 0xd98a4a, 0, 0.75, 0.55, 0.5, 0, 0, 0.36, 1.0, 0.42); m.add(GEO.SPHERE, 0xd98a4a, 0, 1.2, 0.72, 0, 0, 0, 0.34, 0.4, 0.36); m.add(GEO.CYL, 0x8b939f, 0, 0.98, -0.3, 0, 0, 0, 0.36, 0.12, 0.38); }); o.rotation.y = a; thing(o, 1.15, (e, k) => { const s = k * (L0 + 6) - j * 1.7; e.o.visible = s > 0 && s < L0; const x = q.x + ux * s, z = q.z + uz * s; e.o.position.set(x, gy(x, z) + Math.abs(Math.sin(k * 20 + j)) * 0.55, z); e.o.rotation.x = Math.cos(k * 20 + j) * 0.35; }); } synth().chirp(2200, 3000, 0.12, 0.12); setTimeout(() => { if (alive) synth().chirp(2500, 3300, 0.12, 0.12); }, 130); } };
+    },
+    sun() {   // a sunbeam: whoever stands in it when it closes gets it. He heals, or you do
+      const p = P(); let at = null; for (let i = 0; i < 30 && !at; i++) { const a = rnd(0, TAU), r = rnd(6, 9), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (W.clearAt(x, z, 0.8) && !F.walled({ x, z }) && Math.hypot(x - B.x, z - B.z) > 3.5) at = { x, z }; } at = at || { x: p.x, z: p.z };
+      const R = B.t.light, o = new THREE.Group(), beam = new THREE.Mesh(SUNG, SUNM), ring = new THREE.Mesh(RINGG, RINGM); beam.scale.set(R, 26, R); beam.position.y = 13; ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; o.add(beam, ring); o.position.set(at.x, gy(at.x, at.z), at.z); thing(o, 99); const rec = B.things[B.things.length - 1], IN = () => Math.hypot(P().x - at.x, P().z - at.z) < R + 0.2; let sp = 0;
+      pop(at.x, o.position.y + 3, at.z, 'GET IN THE LIGHT!', '#ffd21f', 1.5); synth().chirp(700, 1500, 0.5, 0.14); if (G.camp) B.beam = at;
+      return { T: 2.8, hold: 1, at, upd(k, dt) { const s = R * (1.02 - k * 0.0); ring.scale.setScalar(s * (IN() ? 1.06 + Math.sin(k * 60) * 0.03 : 1)); RINGM.color.setHex(IN() ? 0x7dff6a : 0xffd21f); if ((sp -= dt) <= 0) { sp = 0.12; const a = rnd(0, TAU); W.burst(at.x + Math.cos(a) * R * 0.7, o.position.y + rnd(0.5, 4), at.z + Math.sin(a) * R * 0.7, '✨', 1, { spread: 0.3, up: 1.5, size: 0.3 }); } },
+        fire() { B.beam = null; rec.t = 0; rec.secs = 0.4; if (IN()) { F.heal(F.maxHp() * 0.2); M.dodged('sun', B, B.w0); B.dodges = (B.dodges || 0) + 1; pop(P().x, P().y + 2.6, P().z, 'SUNLIGHT! +❤️', '#7dff6a', 1.4); W.burst(P().x, P().y + 1.4, P().z, '🌞', 6, { spread: 2.5, up: 4 }); } else { const top = 100 - B.ph * 33.4; B.hp = Math.min(top, B.hp + B.t.heal); B.caught++; pop(B.x, gy(B.x, B.z) + 6, B.z, 'HE DRANK IT!', '#ffd21f', 1.5); W.burst(B.x, gy(B.x, B.z) + 5, B.z, '🌞', 8, { spread: 3, up: 3 }); G.sfx.fail(); } } };
     },
     // ---- Gnorbert
     dust() {   // pixie dust: one patch where you are, the others where you might go
@@ -173,6 +226,11 @@ function attach(G, api) {
     },
   };
 
+  const SUNG = (W.keepGeo || (g => g))(new THREE.CylinderGeometry(0.8, 1, 1, 24, 1, true)), RINGG = (W.keepGeo || (g => g))(new THREE.RingGeometry(0.86, 1, 40)), RINGM = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, fog: false });
+  function spikes(x, z, h, n, secs, lean) {   // roots out of the ground
+    const o = K.shape('oakroot' + n, m => { for (let i = 0; i < n; i++) { const a = i * 2.4, r = n > 1 ? 0.35 + (i % 3) * 0.4 : 0; m.add(GEO.CONE, i % 2 ? 0x6b4a30 : 0x4a3220, Math.cos(a) * r, 0.7, Math.sin(a) * r, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4, 0.55, 1.9 - (i % 3) * 0.35, 0.55); } }); o.rotation.y = lean == null ? rnd(0, TAU) : -lean; const y = gy(x, z); o.position.set(x, y - 2, z);
+    thing(o, secs || 0.9, (e, k) => { const up = k < 0.12 ? k / 0.12 : k > 0.65 ? Math.max(0, 1 - (k - 0.65) / 0.35) : 1; e.o.position.y = y - 2 * h * (1 - up); e.o.scale.set(h, h, h); }); W.burst(x, y + 0.3, z, '🪨', 3, { spread: 2.5, up: 4, size: 0.35 });
+  }
   // ------------------------------------------------------------------ Gnorbert's garden
   function grow() {   // a ring of mushrooms, his throne, three fairies
     const R0 = B.t.ring; B.c = { x: B.x, z: B.z };
@@ -200,6 +258,7 @@ function attach(G, api) {
   function fold() { if (B.throne && B.throne.visible) { B.throne.visible = false; W.burst(B.x, gy(B.x, B.z) + 1.5, B.z, '🍄', 12, { spread: 4, up: 5 }); sfx('thump'); } B.up = 0; openUp(); }
   // the world by phase: 1 his throne · 2 you are tiny, the mushrooms are houses · 3 everything bounces
   function phaseSet() {
+    if (B.id === 'tree') { season(B.ph); W.burst(B.x, gy(B.x, B.z) + 5, B.z, B.ph === 1 ? '🍂' : '❄️', 26, { spread: 9, up: 3, grav: 2, life: 2.6 }); return; }
     if (B.id !== 'king') return;
     const tiny = B.ph === 1; B.throne.visible = false; B.up = 0; for (const f of B.fairies) if (!f.out) { f.out = true; W.removeObj(f.o); }
     B.pads.forEach((q, i) => { if (q.ring) { q.to = tiny ? 2.6 + (i % 3) * 0.5 : 1.3; const m = q.o.children[0]; if (m && m.material) m.material.color.setHex(HUES[B.ph][i % 3]); } });
@@ -218,11 +277,11 @@ function attach(G, api) {
   function shut() { B.open = 0; B.wait = 0.9; if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; if (B.id === 'king' && !B.ph) { B.throne.visible = true; B.throne.position.set(B.x, gy(B.x, B.z), B.z); B.up = 2.05; fairies(3); } }
   function hurt(w, f, shot) {
     if (!B || B.leaving) return true; const y = gy(B.x, B.z) + (B.up || 0) + B.h * 0.75;
-    if (!(B.open > 0)) { pop(B.x, y + 0.9, B.z, B.id === 'agent' ? pick(['NOT COVERED!', 'TONK!', 'EXCLUDED!']) : pick(['TONK!', 'TOO HIGH!', 'ROYAL TONK!']), '#cfc9de', 0.9); G.sfx.bonk(); if (G.rt.t > B.hush) { B.hush = G.rt.t + 7; say('covered', 2); } return true; }
+    if (!(B.open > 0)) { pop(B.x, y + 0.9, B.z, B.id === 'agent' ? pick(['NOT COVERED!', 'TONK!', 'EXCLUDED!']) : B.id === 'tree' ? pick(['TOCK!', 'SOLID OAK!', 'JUST BARK!']) : pick(['TONK!', 'TOO HIGH!', 'ROYAL TONK!']), '#cfc9de', 0.9); G.sfx.bonk(); if (G.rt.t > B.hush) { B.hush = G.rt.t + 7; say('covered', 2); } return true; }
     // what counts is that you hit him, not what with: `hits` good ones a phase; quick shots count for less, crits for more
     const k = (shot ? 0.45 : 1) * (/CRIT|COUNTER|KABONK/.test(w.word || '') ? 1.5 : 1) * clamp((w.stun || 0) > 1 ? 1.25 : 1, 1, 1.25), floor = 100 - (B.ph + 1) * 33.4;
     B.hp = Math.max(floor <= 1 ? 0 : floor, B.hp - 33.4 / B.t.hits * k); B.got++; B.obj.userData.hurt = 0.25; B.sq = 1;
-    pop(B.x, y + 0.9, B.z, pick(['BONK!', 'CLAIM THAT!', 'SETTLED!', 'KAPOW!', 'PAID IN FULL!']), '#ff5c8a', 1.3); W.burst(B.x, y, B.z, B.id === 'agent' ? '📄' : '⭐', 5, { spread: 3, up: 4 }); G.sfx.bonk(); W.shake(0.16); if (W.hitFlash) W.hitFlash(B.obj, 1, f || { x: 0, z: 1 });
+    pop(B.x, y + 0.9, B.z, pick(B.id === 'tree' ? ['TIMBER!', 'CHOP!', 'KAPOW!', 'SPLINTERS!', 'KNOTHOLE!'] : ['BONK!', 'CLAIM THAT!', 'SETTLED!', 'KAPOW!', 'PAID IN FULL!']), '#ff5c8a', 1.3); W.burst(B.x, y, B.z, B.id === 'agent' ? '📄' : B.id === 'tree' ? '🍃' : '⭐', 5, { spread: 3, up: 4 }); G.sfx.bonk(); W.shake(0.16); if (W.hitFlash) W.hitFlash(B.obj, 1, f || { x: 0, z: 1 });
     if (!shot) G.rt.hitstop = Math.max(G.rt.hitstop || 0, 0.06); if (G.hero) G.hero.swag(1.5); if (B.got % 3 === 1 && G.rt.t > B.hush) { B.hush = G.rt.t + 4; say('ouch', 2); }
     if (B.hp <= 0) beaten(); else if (B.hp <= floor + 0.01) next();
     return true;
@@ -232,8 +291,9 @@ function attach(G, api) {
     const id = B.id, L = G.level(), s = st(), x = B.x, z = B.z; wipe(); B.act = null; B.open = 0; B.hp = 0; B.leaving = 9; B.tag.visible = false; B.up = 0; B.tiny = false; setSize(1); s[id] = 'done'; delete s[id[0] + 'p'];
     line(B, LN(B).lost[0], 5); B.next = [LN(B).deal[0], 7.5]; G.moves.clearOf(B); W.burst(x, gy(x, z) + 2, z, '⭐', 24, { spread: 6, up: 9 }); G.rt.hitstop = 0.2; sfx('boom'); U.flash && U.flash(); U.confetti(); G.sfx.level();
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, cx = x + Math.cos(a) * 3, cz = z + Math.sin(a) * 3; if (!W.heightAt(cx, cz)) G.spawnLoot(i % 4 ? 'coin' : 'cash', cx, cz, { from: B }); }
-    G.addXp(250 + 40 * L, 'monster'); G.addMoney(120 + 25 * L, 'for ' + B.def.n); if (G.rpg) G.rpg.drop('boss'); api.bump(id === 'agent' ? 'agentdown' : 'kingdown');
+    G.addXp(250 + 40 * L, 'monster'); G.addMoney(120 + 25 * L, 'for ' + B.def.n); if (G.rpg) G.rpg.drop('boss'); api.bump(id === 'agent' ? 'agentdown' : id === 'tree' ? 'treedown' : 'kingdown');
     if (id === 'agent') { reinforce(); U.banner('💼 Claim settled!', 'Percy calls the car makers: from today cars do not blow up any more. They bounce.', 'done'); G.log('Beat Percy Premium. Cars no longer blow up', '💼'); }
+    else if (id === 'tree') { season(3); W.burst(x, gy(x, z) + 6, z, '🌸', 40, { spread: 9, up: 4, grav: 2, life: 3 }); U.banner('🌿 Photosynthesis!', 'In daylight, outside, your health comes back ' + T.sun.mul + ' times as fast.', 'done'); G.log('Barkimedes gave you photosynthesis: you heal faster in daylight', '🌿'); }
     else { U.banner('👑 The gnomes are yours!', 'Press G: they charge at the nearest figments and give everything they have.', 'done'); G.log('King Gnorbert gave you his gnomes (G)', '👑'); hud(true); }
     G.dirty(true);
   }
@@ -257,7 +317,7 @@ function attach(G, api) {
       const up = p.y - gy(p.x, p.z); B.high = up > 3.2 ? B.high + dt : 0; const wheels = W.ride().mode !== 'foot';
       if (B.high > 2.2) { B.high = 0; const q = W.nearestWalk(p.x, p.z, 60); if (q) { W.burst(p.x, p.y + 1, p.z, '📄', 10, { spread: 3, up: 4 }); if (W.webLetGo) W.webLetGo(); p.x = q.x; p.z = q.z; p.y = gy(q.x, q.z); W.player.vel.x = W.player.vel.z = 0; W.player.vy = 0; W.player.climb = null; say('roof', 4); arrive(); } }
       else if ((d > t.far || (wheels && d < 9 && B.wait <= 0.4)) && !(B.act && d < 30)) { if (wheels && W.ride().mode === 'drive' || wheels) { G.offRide(); say('ride', 4); } else if (G.rt.t > (B.runSay || 0)) { B.runSay = G.rt.t + 9; say('catchup', 3); } arrive(); }
-    } else { B.far = dist(B.c, p) > t.far ? B.far + dt : 0; if (B.far > 5 || (B.far && dist(B.c, p) > 120)) { say('flee', 4); wait = { id: 'king', t: t.back }; leave(); return; } }
+    } else { B.far = dist(B.c, p) > t.far ? B.far + dt : 0; if (B.far > 5 || (B.far && dist(B.c, p) > 120)) { say('flee', 4); wait = { id: B.id, t: t.back }; leave(); return; } }
     if (B.act) {
       const a = B.act; a.t += dt; const k = Math.min(1, a.t / a.T); if (!a.hold) for (const q of B.tl) q.k = k; for (const q of B.tl) if (G.moves.inside(q, p.x, p.z, 0.1)) q.near = true;
       if (a.come && k < 0.65 && d > a.come) go(dt, a.come); a.upd(k, dt); if (!B || !B.act) return;
@@ -277,9 +337,13 @@ function attach(G, api) {
   function anim(dt, v, dizzy) {
     B.sq = Math.max(0, (B.sq || 0) - dt * 4);
     if (B.id === 'agent') { W.animate(B.obj, v, dt); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
-    else { const h = v ? Math.abs(Math.sin(G.rt.t * 9)) * 0.35 : 0; B.obj.children[0].position.y = h; B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 6) * 0.25 : v ? Math.sin(G.rt.t * 9) * 0.1 : 0; B.obj.scale.set(1 + B.sq * 0.12, 1 - B.sq * 0.16, 1 + B.sq * 0.12); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
+    else if (B.id === 'tree') {
+      const u = B.obj.userData, t = G.rt.t; B.slam = Math.max(0, (B.slam || 0) - dt); u.g.rotation.z = dizzy ? Math.sin(t * 6) * 0.09 : v ? Math.sin(t * 5) * 0.07 : Math.sin(t * 1.3) * 0.02; u.g.position.y = v ? Math.abs(Math.sin(t * 5)) * 0.25 : 0; u.g.rotation.x = dizzy ? -0.16 : 0;
+      u.arms.forEach((a, i) => { const s = i ? 1 : -1, up = B.lift ? B.lift[i] : 0, to = dizzy ? 0.95 : B.slam > 0 ? 1.35 : up * 2.9; a.rotation.x += (to - a.rotation.x) * Math.min(1, dt * (B.slam > 0 ? 22 : 8)); a.rotation.z += ((dizzy ? 0.15 : B.spin > 0 ? 1.4 : 0.45 - up * 0.3) * s + Math.sin(t * 1.7 + i) * 0.05 - a.rotation.z) * Math.min(1, dt * 9); });
+      B.obj.scale.set(1 + B.sq * 0.06, 1 - B.sq * 0.08, 1 + B.sq * 0.06); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; }
+    } else { const h = v ? Math.abs(Math.sin(G.rt.t * 9)) * 0.35 : 0; B.obj.children[0].position.y = h; B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 6) * 0.25 : v ? Math.sin(G.rt.t * 9) * 0.1 : 0; B.obj.scale.set(1 + B.sq * 0.12, 1 - B.sq * 0.16, 1 + B.sq * 0.12); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
   }
-  const HINT = { stamp: 'Red: step out of it!', tape: 'Red: stand between the strips!', fine: 'Yellow: do not move!', sweep: 'Violet: roll under it (Shift + A or D + Space)!', ring: 'Orange: run out of it!', dust: 'Red: out of the sparkles!', dive: 'Out of her way, then hit her!', march: 'Find the gap!', hop: 'Step away, then jump the wave!' };
+  const HINT = { stamp: 'Red: step out of it!', tape: 'Red: stand between the strips!', fine: 'Yellow: do not move!', sweep: 'Violet: roll under it (Shift + A or D + Space)!', ring: 'Orange: run out of it!', dust: 'Red: out of the sparkles!', dive: 'Out of her way, then hit her!', march: 'Find the gap!', hop: 'Step away, then jump the wave!', slam: 'Red: step out of the branch!', roots: 'Red: off the roots!', acorns: 'Red: out from under the acorns!', cage: 'Orange: run out of it!', squirrels: 'Find the gap!', sun: 'Stand in the sunbeam before he drinks it!' };
   const hint = () => (B.leaving ? '' : B.open > 0 ? (B.id === 'agent' ? 'Loophole! Hit him!' : 'He is stuck! Hit him!') : B.act ? HINT[B.act.id] || '' : B.fairies.some(f => f.down > 0 && !f.out) ? 'Hit the dizzy fairy!' : '');
   // hits: a fairy on the ground, or him
   function hitAt(x, z, r, w, f, shot, y) {
@@ -295,6 +359,7 @@ function attach(G, api) {
       const q = list.sort((a, b) => dist(a, p) - dist(b, p))[0], d = dist(q, p), far = d - r; if (far > 0 && far < 3.4 && (q !== B || B.open > 0)) { const e = { x: p.x + (q.x - p.x) / d * far, z: p.z + (q.z - p.z) / d * far }; W.collide(e, 0.4); p.x = e.x; p.z = e.z; } if (dist(q, p) > r + 1) return false;
       W.player.face = Math.atan2(p.x - q.x, p.z - q.z); return hitAt(q.x, q.z, 0.4, w, f);
     },
+    help: word => { if (B && B.open > 0 && !B.leaving) hurt({ word }, null, true); },   // your family (cft-family.js)
     shotHit: (s, o) => hitAt(o.x, o.z, 0.5, s.w, null, true, o.y),
     bar: () => (B && !B.leaving ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: B.open > 0, hint: hint() || 'Dodge the whole routine, then he is open' } : null),
   };
@@ -302,6 +367,9 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the gnome charge (G)
   Y.hasSwarm = () => st().king === 'done';
   Y.cool = () => cd;
+  // photosynthesis (cft-fun.js heals you faster): outside, in daylight
+  Y.sunny = () => { const h = save().clock; return st().tree === 'done' && h >= T.sun.from && h < T.sun.to && !(G.inside && G.inside.on); };
+  G.hook('onSmash', e => { if (e && e.k === 'tree' && F.mine()) api.bump('trees_down'); }, 'payback');
   Y.swarm = function () {
     if (!Y.hasSwarm() || G.state() !== 'play' || G.rt.busy || U.isOpen() || W.ride().mode === 'drive' || F.dying) return false;
     if (cd > 0) { U.toast('🍄 The gnomes are still gluing themselves together: ' + Math.ceil(cd) + ' s'); return false; }
@@ -340,15 +408,15 @@ function attach(G, api) {
   function watch(dt) {
     if ((look0 -= dt) > 0) return; look0 = 0.5;
     const s = st();
-    for (const id of ['agent', 'king']) {
+    for (const id of ['agent', 'king', 'tree']) {
       const n = cnt(COL[id]), t = T[id]; if (prev[id] == null) { prev[id] = n; continue; } if (n <= prev[id]) continue; const was = prev[id]; prev[id] = n; if (s[id]) continue;
       if (n > t.after) { wait = wait || { id, t: 2.5, first: true }; continue; }
-      t.warn.forEach((k, i) => { if (was <= t.after - k && n > t.after - k) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.WARN[i] }); if (G.hero) G.hero.ticker(t.WARN[i].replace(/^\S+\s/, ''), id === 'agent' ? 'Post' : 'The garden', t.WARN[i].split(' ')[0]); } });
+      t.warn.forEach((k, i) => { if (was <= t.after - k && n > t.after - k) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.WARN[i] }); if (G.hero) G.hero.ticker(t.WARN[i].replace(/^\S+\s/, ''), id === 'agent' ? 'Post' : id === 'tree' ? 'The park' : 'The garden', t.WARN[i].split(' ')[0]); } });
     }
   }
   function due(dt) {   // somebody is on their way, or waits for you outside
     const s = st(); if (B || G.rt.race || G.rt.chase || (G.camp && G.camp.megaNear(80))) return;
-    if (!wait) { if (s.agent === 'on') wait = { id: 'agent', t: 6, again: true }; else if (s.king === 'on') wait = { id: 'king', t: T.king.back, again: true }; else return; }
+    if (!wait) { if (s.agent === 'on') wait = { id: 'agent', t: 6, again: true }; else if (s.king === 'on') wait = { id: 'king', t: T.king.back, again: true }; else if (s.tree === 'on') wait = { id: 'tree', t: T.tree.back, again: true }; else return; }
     if (wait.home) { const h = wait.home; wait.home = null; h.x = P().x; h.z = P().z; wait.from = { x: h.x, z: h.z }; }
     wait.t -= dt; if (wait.from && dist(wait.from, P()) > 9) wait.t = 0;
     if (wait.t > 0 || P().y - gy(P().x, P().z) > 2.5) return; const w = wait; wait = null; start(w.id, !w.first);
@@ -356,7 +424,7 @@ function attach(G, api) {
   // you went into a building or came out of one (cft-inside.js stops our clock): he is there at once
   Y.tick = function (dt, paused) {
     if (!alive) return; hud(); watch(dt); if (cd > 0 && !paused) { cd = Math.max(0, cd - dt); if (!cd) { U.feed('🍄', 'The gnomes are ready again (G)'); } }
-    if (F.dying) { if (B && !B.leaving) { const id = B.id; line(B, LN(B).won[0], 5); leave(); wait = { id, t: id === 'agent' ? 14 : T.king.back, home: {}, again: true }; if (id === 'king') wait.home = null; outT = 1; } return; }
+    if (F.dying) { if (B && !B.leaving) { const id = B.id; line(B, LN(B).won[0], 5); leave(); wait = { id, t: id === 'agent' ? 14 : T.king.back, home: {}, again: true }; if (id !== 'agent') wait.home = null; outT = 1; } return; }
     if (outT && free()) { outT = 0; F.heal(9999); if (wait && wait.id === 'agent') U.tip('💼 Percy is waiting for you on the pavement. Have something to eat first: you start again where you were in the fight.'); }
     if (paused || !dt || !free()) return;
     swarmTick(dt); if (calm()) return;
@@ -364,8 +432,8 @@ function attach(G, api) {
   };
   Y.outside = () => { if (wait && wait.id === 'agent') wait.t = 0; else if (st().agent === 'on' && !B) wait = { id: 'agent', t: 0.8, again: true }; };
   Y.markers = list => { if (B) list.push({ x: B.x, z: B.z, color: '#ff3b30', r: 7, emoji: B.t.e, ring: '#1f1a3d' }); };
-  Y.destroy = function () { leave(); alive = false; for (const g of swarmL) W.scene.remove(g.o); swarmL = []; W.toughCars = false; W.onTough = null; if (btn) btn.hidden = true; WINGM.dispose(); };
-  Y.test = { ACT, tough: reinforce, hurt: (w, s) => hurt(w || { word: '' }, null, s), openUp: () => openUp(), get wait() { return wait; }, set wait(v) { wait = v; }, get swarmN() { return swarmL.length; }, cool0: () => { cd = 0; }, targets, prev };
+  Y.destroy = function () { leave(); alive = false; for (const g of swarmL) W.scene.remove(g.o); swarmL = []; W.toughCars = false; W.onTough = null; if (btn) btn.hidden = true; WINGM.dispose(); SUNM.dispose(); RINGM.dispose(); };
+  Y.test = { ACT, season: i => season(i), tough: reinforce, hurt: (w, s) => hurt(w || { word: '' }, null, s), openUp: () => openUp(), get wait() { return wait; }, set wait(v) { wait = v; }, get swarmN() { return swarmL.length; }, cool0: () => { cd = 0; }, targets, prev };
   if (st().agent === 'done') reinforce(); hud(true);
   return Y;
 }

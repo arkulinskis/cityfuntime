@@ -65,6 +65,8 @@ const LIST = [
   { name: 'dance', is: 'CFTDance' },                                                          // the arrow game (ticks after the camera: cft-game updateArrow)
   { name: 'learn', is: 'CFTLearn' },                                                          // lessons instead of the music (ticks before it: cft-game tick)
   { name: 'cine', is: 'CFTCine' },                                                            // voiced scenes
+  { name: 'doing', is: 'CFTDoing', data: 'DOING', tick: 'play' },   // What missions talk about, seen: what you carry, hand over, eat, push and put down
+  { name: 'family', is: 'CFTFamily', needs: 'fun', data: 'FAMILY', tick: 'play' },   // Your family and pets help you in a fight
   // new parts go here (tools/new_part.py)
   { name: 'city', is: 'CFTCity', tick: 'menu', before: 'roofs' },                             // the sounds of the city; attached late: it listens to what the others hook
   { name: 'debug', is: 'CFTDebug' },                                                          // the play-test panel (?debug=1)

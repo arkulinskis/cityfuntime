@@ -75,6 +75,7 @@
     python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls (--more: the landmarks and the building pieces too)
     python -I tools/live/game_test.py --fxshots [OUTDIR]  no tests: each effect of 2026-12-25 on and off (needs water: CFT_START="45.5262,-73.5695")
     python -I tools/live/game_test.py --lookshots [OUTDIR] no tests: light, sky, god rays, the colour you carry, facades, through the day
+    python -I tools/live/game_test.py --pics FILE.json [OUTDIR]   start a game, for every [name, js, wait ms] in FILE.json run js in the page and take a picture
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
 It serves the game from theme/assets with tools/live/harness.py (a plain page, no Anvil), starts a fresh guest game in
@@ -97,6 +98,10 @@ from suites import SUITES
 
 argv = sys.argv[1:]
 evalfile = None
+picsfile = None
+if "--pics" in argv:
+    picsfile = pathlib.Path(argv[argv.index("--pics") + 1])
+    del argv[argv.index("--pics"):argv.index("--pics") + 2]
 if "--eval" in argv:
     evalfile = pathlib.Path(argv[argv.index("--eval") + 1]).read_text(encoding="utf-8")
     del argv[argv.index("--eval"):argv.index("--eval") + 2]
@@ -790,6 +795,9 @@ if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and
     _qs = "window.CFT_PERF_SECS = %s; window.CFT_PERF_DRIVE = %s;" % (__import__("os").environ.get("CFT_PERF_SECS", "90"), "1" if __import__("os").environ.get("CFT_PERF_DRIVE") else "0")
     steps = START + [{"wait": 4000}, {"eval": _qs}, {"profile": (HERE / "perfrun.js").read_text(encoding="utf-8")}, {"shot": "perf"}]
     evalfile = "perf"
+elif picsfile:   # any pictures: FILE.json = [[name, js run in the page (may be async), wait ms], ...]
+    evalfile = "perf"
+    steps = START + [x for n, js, w in json.loads(picsfile.read_text(encoding="utf-8")) for x in ({"eval": "(async () => { %s })()" % js}, {"wait": w}, {"shot": n})]
 elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
     if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
@@ -817,7 +825,7 @@ elif "--showshots" in flags:   # the big scenes (cft-show-scenes.js): two pictur
           window.__beat = async (n, k) => { const s = G.show.now; if (!s) return 'over'; for (let i = 0; i < 40 && s.at < n + 1; i++) { document.querySelector('[data-cine-root]').click(); await wait(90); } const t = s.beat && s.beat.secs ? s.beat.secs * k : 3 * k; for (let i = 0; i < 160 && s.bt < t; i++) await wait(40); return [s.id, n, +s.bt.toFixed(1), s.at]; }; return 1; })()"""}]
     for _i in _ids:
         if _only and _i.split(":")[0] not in _only: continue
-        _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("'%s': {" % _i)[1].split("\n    // =====")[0]))
+        _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("'%s': {" % _i)[1].split("\n    // =====")[0].split("\n    '")[0]))   # this scene only
         steps += [{"eval": "window.__show('%s')" % _i}]
         for _k in range(_n):
             steps += [{"eval": "window.__beat(%d, 0.3)" % _k}, {"shot": "%s-%02da" % (_i.split(":")[0], _k)}, {"eval": "window.__beat(%d, 0.85)" % _k}, {"shot": "%s-%02db" % (_i.split(":")[0], _k)}]
