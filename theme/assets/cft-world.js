@@ -5870,7 +5870,7 @@ float cftWhole() {
     if (monBusy >= 4 || !monQ.length || destroyed) return;
     const name = monQ.shift(); monBusy++;
     const over = () => { monBusy--; nextMon(); };
-    monLoader.load('_/theme/mon-' + name + '.glb?v=3', gl => {
+    monLoader.load('_/theme/mon-' + name + '.glb?v=4', gl => {
       if (destroyed) return;
       const sc = gl.scene, texs = [];
       sc.traverse(o => {
