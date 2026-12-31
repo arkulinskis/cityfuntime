@@ -50,7 +50,8 @@ window.__roguesOut = []; window.__roguesDone = false;
     }
 
     // ---------- one clock for everything weird (2026-12-31: "increase frequency of weird stuff happening")
-    if (part('surprises')) {
+    const god0 = G.debugGod; if (part('surprises')) {
+      G.debugGod = true;   // a MEGA walking by would knock the bot out, and a blackout can't end while time is stepped by hand
       const CT = window.CFT_TEST, calm0 = CT.calm, names = [], T0w = D.TUNE.whimsy, whales = () => G.chaos.sky.filter(q => q.kind === 'whale').length;
       const now = () => (F.event ? F.event.id : Q.now ? Q.now.id : null), stop = () => { if (F.event) F.endEvent(); if (Q.now) Q.stop(); };
       stop(); let early = 0, late = 0, short = 0; const why = {};
@@ -63,16 +64,16 @@ window.__roguesOut = []; window.__roguesDone = false;
     }
     // twelve minutes of ordinary walking: something weird at least every four minutes, the first within 100 s, most of it to play with, all of it in view, never two at once
     if (part('surprises')) {
-      const CT = window.CFT_TEST, calm0 = CT.calm, at = [], ids = [], held = {}; let was = null, two = 0, seen = 0, vis = false; go(sp); clear(); await ready(); CT.calm = false; F.whim.set(60); let goal = null, gt = 0; const pp = W.player.pos;
+      const CT = window.CFT_TEST, calm0 = CT.calm, at = [], ids = [], held = {}, talks = []; let was = null, two = 0, seen = 0, vis = false; go(sp); clear(); await ready(); CT.calm = false; F.whim.set(60); let goal = null, gt = 0; const pp = W.player.pos;
       const plain = ['goose', 'slimes', 'pigeonzilla', 'crate'];
       for (let i = 0; i < 12 * 60 * 30; i++) {
         if (!goal || i > gt || Math.hypot(goal.x - pp.x, goal.z - pp.z) < 3) { goal = F.streetSpot(pp.x, pp.z, 30, 70); gt = i + 420; } if (goal) W.cam.yaw = Math.atan2(-(goal.x - pp.x), -(goal.z - pp.z)); Object.assign(W.input, { f: goal ? 1 : 0, jump: W.player.speed < 1 && i % 40 === 0 }); sim(1); if (i % 30 === 0) clear();
-        if (i % 30 === 0 && !F.event && !Q.now) { const w = F.whimBlock(); if (w) held[w] = (held[w] || 0) + 1; }
+        if (i % 30 === 0 && !F.event && !Q.now) { const w = F.whimBlock(); if (w) held[w] = (held[w] || 0) + 1; if (w === 'busy' || w === 'scene') { const o = [...document.querySelectorAll('.cft-dialog, .cft-modal, .cft-talk, .cft-card, [role=dialog]')].filter(x => x.offsetParent).map(x => x.textContent.trim().slice(0, 70)); talks.push(Math.round(i / 30) + ' s: ' + (o[0] || 'busy ' + G.rt.busy + ', open ' + U.isOpen() + ', cine ' + !!W.cine + ', dying ' + F.dying)); await ready(); } }
         const e = F.event && !plain.includes(F.event.id) ? F.event : null, q = Q.now, id = e ? e.id : q ? q.id : null; if (F.event && q) two++; if (id !== was) { was = id; vis = false; if (id) { at.push(i / 30); ids.push(id); } }
         if (id && !vis) { const o = e ? (e.x != null && !e.wacky ? e : null) : Q.at(), c = W.camera.position; if (e && !o || o && Math.hypot(o.x - c.x, o.z - c.z) < 60 && (-Math.sin(W.cam.yaw) * (o.x - c.x) - Math.cos(W.cam.yaw) * (o.z - c.z)) / (Math.hypot(o.x - c.x, o.z - c.z) || 1) > 0.6) { vis = true; seen++; } } if (i % 1500 === 0) await new Promise(r => setTimeout(r, 0));
       }
       Object.assign(W.input, { f: 0, jump: false }); CT.calm = calm0; if (F.event) F.endEvent(); if (Q.now) Q.stop(); await ready(); const gaps = at.slice(1).map((t, i) => t - at[i]);
-      ok(at.length >= 4 && at[0] < 100 && Math.max(...gaps) < 260 && !two, 'twelve minutes of walking: ' + at.length + ' weird things (' + ids.join(', ') + '), first after ' + Math.round(at[0]) + ' s, longest wait ' + Math.round(Math.max(...gaps)) + ' s' + (two ? ', TWO AT ONCE' : '') + '; seconds held back: ' + JSON.stringify(held) + ', clock ' + Math.round(F.whim.left()));
+      ok(at.length >= 4 && at[0] < 100 && Math.max(...gaps) < 260 && !two, 'twelve minutes of walking: ' + at.length + ' weird things (' + ids.join(', ') + '), first after ' + Math.round(at[0]) + ' s, longest wait ' + Math.round(Math.max(...gaps)) + ' s' + (two ? ', TWO AT ONCE' : '') + '; seconds held back: ' + JSON.stringify(held) + ', clock ' + Math.round(F.whim.left()) + (talks.length ? '; talks: ' + talks.slice(0, 5).join(' | ') : ''));
       ok(seen >= at.length - 1, 'and you see them: ' + seen + ' of ' + at.length + ' in front of you');
     }
     // ---------- the surprises
@@ -83,6 +84,7 @@ window.__roguesOut = []; window.__roguesDone = false;
       ok(on && n > 60 && n < 3000 && !errs.length, 'surprise "' + id + '" runs ' + (n / 30).toFixed(0) + ' s' + (it ? ', E: ' + it.t : '') + (errs.length ? ' ERROR ' + errs[0] : '')); X.stop(); await ready();
     }
 
+    G.debugGod = god0;
     // ---------- the missions
     const side = (id, step) => ({ care: 'care' }[id]);
     async function act(id, step) {

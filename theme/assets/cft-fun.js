@@ -1871,14 +1871,15 @@ function attach(G, api) {
     }
     return false;
   }
-  // a boss in the street holds it back for WH.wait seconds, not longer: a MEGA that follows you about kept the city normal for minutes on
+  // a boss in the street, or one little fight after the other, holds it back for WH.wait seconds, not longer: a MEGA that follows you about kept the city normal for minutes on
   // end (2026-12-31). A duel (cft-payback.js: insurance man, king, street bosses, the tax man) is never disturbed
   let overT = 0;
   function weirdTick(dt) {
-    const p = P(); let why = inTheWay(); if (why === 'boss' && whim <= 0 && !(G.payback && G.payback.fighting && G.payback.fighting())) { overT += dt; if (overT > WH.wait) why = ''; } else if (!why && whim > 0) overT = 0;
+    const p = P(); let why = inTheWay(); const duel = G.payback && G.payback.fighting && G.payback.fighting(); if (whim > 0) overT = 0; else if ((why === 'boss' && !duel) || (!why && fightT > 0)) overT += dt;
+    const due = overT > WH.wait; if (why === 'boss' && !duel && due) why = '';
     if (why) { clearT = 0; omen = null; return; }
     clearT += dt; fightT = F.monsters.some(m => !m.dead && m.mad > G.rt.t && Math.hypot(m.x - p.x, m.z - p.z) < 14) ? fightT + dt : 0;
-    if (whim > 0 || clearT < WH.after || (fightT > 0 && fightT < WH.fight) || (G.surprise && G.surprise.now)) return;   // not on the last word of a talk; a fight gets a while to end
+    if (whim > 0 || clearT < WH.after || (fightT > 0 && fightT < WH.fight && !due) || (G.surprise && G.surprise.now)) return;   // not on the last word of a talk; a fight gets a while to end
     if (!omen) {   // the sign: three rising notes and sparkles in the air ahead of you
       omen = { t: WH.omen, n: 0 }; return;
     }
