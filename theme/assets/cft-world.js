@@ -5955,7 +5955,7 @@ float cftWhole() {
     piecePaint.set(key, shared(g)); return g;
   };
   W.usePiece = function (mesh, n, paint) {
-    if (/^s_(gr_|gnome|percy|oak|fairy)/.test(n)) W.latePacks();
+    if (/^s_(gr_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
     W.onPiece(n, g => { const was = mesh.geometry; mesh.geometry = paint == null ? g : W.paintedPiece(n, paint); if (was && !SHARED.has(was)) was.dispose(); }); return mesh;
   };
   function loadPacks() {
