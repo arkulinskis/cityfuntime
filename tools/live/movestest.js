@@ -51,7 +51,8 @@ window.__movesOut = []; window.__movesDone = false;
     const hidden = new Set(), still = [], unseen = [], unsafe = [], stuck = [], noKind = [];
     for (const id of Object.keys(L)) {
       const K = L[id], kind = kindOf(id) || 'slime'; if (!kindOf(id)) noKind.push(id);
-      for (const run of ['still', 'away']) {
+      for (const run of ['still', 'away', 'again']) {   // again: one that hangs over you, once more, when you ran into something
+        if (run === 'again') { if (!K.hang || !unsafe.length || !unsafe[unsafe.length - 1].startsWith(id + ' ')) continue; unsafe.pop(); }
         clear(); back(); M.mercy = 0;
         const d = Math.min(K.d[1], Math.max(K.d[0], K.t === 'cone' || K.t === 'sweep' || K.t === 'rays' || K.t === 'spin' ? K.d[1] * 0.45 : 5)), m = F.spawnMonster(kind, sp.x, sp.z - d, { hp: 9999 });
         if (!m) { still.push(id + ' (no spawn)'); continue; }

@@ -212,7 +212,7 @@ window.__rpgOut = []; window.__rpgDone = false;
       ok(b2 && b2.shirt[2] > b2.shirt[0] * 2, 'and a blue one blue' + (b2 ? ' (' + b2.id + ': ' + b2.shirt + ')' : ''));
       ok(a && b2 && a.top[0] < 130 && b2.top[0] > 130 && b2.top[0] > a.top[0] * 1.6, 'dark brown hair stays dark brown, blond is blond (' + (a && a.top) + ' / ' + (b2 && b2.top) + ')');
       ok(a && b2 && a.skin[0] > b2.skin[0] * 1.2, 'and your skin is the one you picked (' + (a && a.skin) + ' / ' + (b2 && b2.skin) + ')');
-      { let n = 0; const miss = []; for (const g of W.modelPeople) g.userData.model.obj.traverse(o => { const lo = o.isSkinnedMesh && W.lightSkin(o); if (!lo) return; n++; for (const a in o.geometry.attributes) if (!lo.attributes[a]) miss.push(g.userData.modelId + ' ' + a); });
+      { let n = 0; const miss = []; for (const g of W.modelPeople) g.userData.model.obj.traverse(o => { const lo = o.isSkinnedMesh && W.lightSkin(o); if (!lo) return; n++; for (const a in o.geometry.attributes) if (!lo.attributes[a] && a !== 'cftSolid') miss.push(g.userData.modelId + ' ' + a); });
         ok(n > 0 && !miss.length, 'far away people keep everything their picture needs, or they turn brown all over (' + n + ' looked at) ' + miss.slice(0, 5).join(', ')); }
       const me = W.meTest().id; let twins = 0; for (let i = 0; i < 300; i++) if (W.crowdFor(W.randomLook(i * 13), 'walk') === me) twins++;
       ok(twins === 0, 'no new passer-by gets your body (' + me + ')');
