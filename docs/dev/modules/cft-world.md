@@ -527,7 +527,7 @@ What to look at:
 
 ## Visual upgrade 2026-11-27 (Blender assets)
 
-- **Ground normal maps**: `TEX[i].nk` (strength), `GU.groundNrm` (second texture array, 512 px, 256 on low), `loadGroundMaps` (every layer loads `ground-<f>-n.jpg` from `tools/ground_render.py`, green flipped because the image's up is -v here). `groundify` tilts the lit normal in `normal_fragment_maps` (tangent x = world x, y = world z), fading with distance. `W.groundNormals` = loaded.
+- **Ground normal maps**: `TEX[i].nk` (strength), `GU.groundNrm` (second texture array, 512 px, 256 on low), `loadGroundMaps` (every layer loads `ground-<f>-n.jpg` from `tools/ground_render.py`, read back from sRGB to linear with `LIN` since 2026-12-30 (raw, flat ground leaned 30 degrees), green flipped because the image's up is -v here). `groundify` tilts the lit normal in `normal_fragment_maps` (tangent x = world x, y = world z), fading with distance. `W.groundNormals` = loaded.
 - **Bark and classes**: `MAT.trunk` is `GFX.pbr({ bark: true })` on high quality. `PROP_K` gives Merge colours a surface class when no `kOf`/`KOF` is set (bench slats = 10 wood, dark street-furniture greys = 3 metal): those get the cft-gfx detail textures.
 - **Figment models**: `mon-*.glb` are re-textured in Blender by `tools/monster_render.py` (own UVs, baked colour x creature surface x AO, normal map); `loadMonsters` (`?v=2`) passes the glTF `normalMap` and roughness through.
 - **Cast models**: built in Blender (`tools/cast_models/mpfb/build_cast.py`, MPFB humans) since 2026-11-27; same bone names and rest convention, so `MODEL_JOINTS` / `syncModels` are unchanged.
@@ -601,6 +601,7 @@ The user's reference was a photoreal rainy evening. High and Medium quality only
 - **Street furniture**: ten everyday decor kinds (bags, bikes, news, aframe, meter, bollards, barrier, boxplanter, crates,
   cabinet) exist only when `GFX` is on. `PAVE_MIX` = weights, `PAVE_AT` = distance behind the kerb. `loadProps` swaps the
   Blender shapes from `props.glb` into `PROP` / `DECOR`; the boxes are stand-ins. `bevelBox` rounds the coded decor.
+- **Graphics round** (2026-12-30): `near` (second sun shadow map, see cft-gfx.md; never add or remove lights at run time, it rebuilds every shader), `bounce`, `glass`, `crisp`, `lag` (`LAG_S`, `LAG_M` in `updateCamera`). A new switch also needs its line in `seen` in `tools/live/gfxsettest.js`.
 - **Switches** (2026-12-25): `FX_LIST` / `FXO` / `W.fxOn(key)`, one per effect, default on; `W.decal({...})` leaves a mark; `restTick` lowers only the sharpness while the default is untouched.
 - **Quality**: `quality: 'medium'` = high without mirror reflections, fewer drops, 1:1 pixels. `?gfx=low|medium|high` in the
   address tries a level without saving it.
