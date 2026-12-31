@@ -103,7 +103,7 @@ window.__wackyOut = []; window.__wackyDone = false;
       G.addMoney = moneyF; keys();
       ok(twist, id + ': ' + TWIST[id][0]); ok(ev.n > 0 || ev.tips > 0, id + ': playing it scores (' + Math.floor(ev.n) + ' of ' + ev.goal + (wonAt ? ', won after ' + wonAt.toFixed(0) + ' s' : ', not won by the bot') + ')');
       ok(paid > 0 && (!wonAt || wins1 === 1), id + ': it pays (' + paid + ')'); ok(over > 0 && ev.t <= 62, id + ': it ends by itself after ' + ev.t.toFixed(0) + ' s'); ok(!bad, id + ': you never fall out of the world');
-      if (F.event === ev) F.endEvent(); sim(270);
+      if (F.event === ev) F.endEvent(); sim(330);   /* thrown people: 1.2 s in the air, 1.1 s down, up to 7 s home */
       const left = [...all].filter(inScene), why = [];
       if (left.length) why.push(left.length + ' things in the scene'); if (K.test.busy()) why.push('busy ' + ['cars', 'folk', 'homing', 'hops'].map(k => k + ' ' + (K.test[k].size || K.test[k].length || 0)).join(', ')); if (W.bigK) why.push('bigK'); if (Math.abs(W.avatar.scale.x - 1) > 0.01) why.push('size ' + W.avatar.scale.x); if (W.standOn) why.push('standOn');
       if (W.sway.x || W.sway.y || W.sway.w) why.push('sway'); if (W.onTraffic !== on0) why.push('onTraffic'); if (K.speedMul() !== 1) why.push('speed'); if (K.interaction(p)) why.push('prompt'); if (ev.mine.length || ev.bin.length) why.push('mine'); if ((W.gravMul || 1) !== 1) why.push('gravity');
@@ -121,14 +121,14 @@ window.__wackyOut = []; window.__wackyDone = false;
         ok(moved < 0.6 && !lost, 'turn all the way round: he stays put and payable (moved ' + moved.toFixed(2) + ' m, ' + lost + ' frames out of reach)');
         let q = null; for (let k = 0; k < 40 && !q; k++) q = F.streetSpot(p.x, p.z, 12, 24); if (!q) ok(false, 'a spot to walk off to'); else { W.teleport(q.x, q.z, 0); let best = 1e9; for (let i = 0; i < 180; i++) { sim(1); best = Math.min(best, far(b, p)); } ok(best < 8, 'walk off and he follows (' + best.toFixed(1) + ' m)'); }
         look(b.x, b.z); for (let i = 0; i < 120 && !K.interaction(p); i++) { look(b.x, b.z); keys({ f: 1 }); sim(1); } keys(); pl.face = Math.atan2(-(b.x - p.x), -(b.z - p.z)); ok(!!K.faced(p), 'face him and he comes before shop doors'); pl.face += Math.PI; ok(!K.faced(p), 'turn your back and the shop door wins again'); const pr = K.interaction(p), cash = s.money; ok(!!pr, 'walk at him and he lets you'); if (pr) { pr.fn(); ok(ev.done && s.money < cash, 'slip him cash and the deal is done'); }
-        if (F.event === ev) F.endEvent(); sim(270);
+        if (F.event === ev) F.endEvent(); sim(330);   /* thrown people: 1.2 s in the air, 1.1 s down, up to 7 s home */
       } s.money = Math.max(s.money, m0);
     }
     // stopped half-way, and won for certain: every one pays its prize once
     for (const id of IDS) {
       let ev = null; for (let k = 0; k < 6 && !ev; k++) { go(); if (k) sim(200); if (id === 'wconga' || id === 'wcopy') crowd(); if (F.startEvent(id)) ev = F.event; } if (!ev) { ok(false, id + ' starts again'); continue; }
-      sim(130); const all = made(ev), w0 = c('wackywins'), m0 = s.money; ev.tips = 1e6; ev.n = ev.goal - 1; K.test.EV[id] && (F.event === ev) && (() => { ev.won = false; })(); const cap = G.addMoney; let most = 0; G.addMoney = (n, w) => { most = Math.max(most, n); return cap(n, w); }; F.endEvent(); G.addMoney = cap; sim(220);
-      const left = [...all].filter(inScene).length; ok(!left && !K.test.busy() && !W.standOn && !W.bigK && !F.event && most > 0 && most <= D.WACKY.cap * 12, id + ': stopped half-way, it tidies up and the tips are capped (' + most + (left ? ', left ' + left : '') + ')');
+      sim(130); const all = made(ev), w0 = c('wackywins'), m0 = s.money; ev.tips = 1e6; ev.n = ev.goal - 1; K.test.EV[id] && (F.event === ev) && (() => { ev.won = false; })(); const cap = G.addMoney; let most = 0; G.addMoney = (n, w) => { most = Math.max(most, n); return cap(n, w); }; F.endEvent(); G.addMoney = cap; sim(330);
+      const left = [...all].filter(inScene).length; ok(!left && !K.test.busy() && !W.standOn && !W.bigK && !F.event && most > 0 && most <= D.WACKY.cap * 12, id + ': stopped half-way, it tidies up and the tips are capped (' + most + (left ? ', left ' + left : '') + (K.test.busy() ? ', busy ' + ['cars', 'folk', 'homing', 'hops'].map(k => k + ' ' + (K.test[k].size || K.test[k].length || 0)).join(', ') : '') + (W.standOn ? ', standOn' : '') + (F.event ? ', event' : '') + ')');
     }
     // it gives way: a car, a dying hero
     go(); const had = s.owned.car; s.owned.car = 1; G.setRide('car'); sim(3); const inCar = K.fits('wlava'); G.setRide(null); if (!had) delete s.owned.car; ok(!inCar, 'no foot events while you drive'); go(); ok(K.fits('wlava'), 'and they are back on foot');

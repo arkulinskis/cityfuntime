@@ -527,7 +527,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-family.js?v=9111f8b82f">
     <meta name="cft-asset" content="_/theme/cft-grudge-data.js?v=42c3c74b82">
     <meta name="cft-asset" content="_/theme/cft-grudge.js?v=2ec3a6c434">
-    <meta name="cft-asset" content="_/theme/cft-weird.js?v=f1315aa2db">
+    <meta name="cft-asset" content="_/theme/cft-weird.js?v=81340f640d">
     <meta name="cft-asset" content="_/theme/cft-game.js?v=cfd18af3f9">
 package_name: City_Fun_Time
 runtime_options:
