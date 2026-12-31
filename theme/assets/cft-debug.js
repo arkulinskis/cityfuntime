@@ -87,6 +87,10 @@ function attach(G) {
       ['👁️ Time stops while aiming', () => { story(); if (s().focus) { delete s().focus; U.toast('🐞 Off again'); } else G.focus.give(); }],
       ['💗 A sweetheart who notices', () => { story(); s().partner = s().partner || 'sam'; G.partner.on('mega'); }],
     ] : []],
+    ['Bosses from the street', G.grudge ? [   // cft-grudge.js: each fight, and its present
+      ...[['meter', '🅿️ Major Meter'], ['loo', '🚽 The Loo Tenant'], ['watts', '💡 Sir Watts-a-Lot (makes it night)'], ['duck', '🦆 Quackzilla'], ['bin', '🦝 Baron von Bin'], ['vend', '🥤 Vendetta'], ['press', '🚒 Captain Pressure'], ['mayor', '🗿 The Marble Mayor']].map(([id, n]) => [n, () => { story(); if (id === 'watts') s().clock = 21; G.payback.leave(); delete G.payback.save()[id + '_p']; G.payback.start(id); }]),
+      ['🎁 All eight presents on / off', () => { const p = G.payback.save(), on = p.loo !== 'done'; for (const id of ['meter', 'loo', 'watts', 'duck', 'bin', 'vend', 'press', 'mayor']) p[id] = on ? 'done' : undefined; if (on) { s().owned.duck = true; G.grudge.test.cool0(); } U.toast(on ? '🐞 All eight: Y flushes, U is the duck' : '🐞 Off again'); }],
+    ] : []],
     ['Super powers', D.SUPER ? [   // odd cans (cft-super.js)
       ['🥫 All cans, rank 1', () => { story(); D.SUPER.LIST.forEach(d => G.super.unlock(d.id)); }],
       ['🥫 All cans, rank 5', () => { story(); D.SUPER.LIST.forEach(d => { G.super.unlock(d.id); s().super.own[d.id] = D.SUPER.MAX; }); U.toast('🐞 Every can at rank 5 (the points are not checked)'); }],

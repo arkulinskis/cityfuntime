@@ -516,6 +516,8 @@ function create(G, root) {
           <button type="button" class="cft-hb smart cft-mouseonly" data-foamhb title="Fire extinguisher: hold it at a fire (Q)" aria-label="Fire extinguisher"><span data-foamicon>🧯</span><kbd>Q</kbd><em data-foamn></em></button>
           <button type="button" class="cft-hb super" data-superhb title="Super power: open an odd can (Z). J = the next one" aria-label="Super power" hidden><span data-supericon>🥫</span><kbd>Z</kbd><em data-supern></em></button>
           <button type="button" class="cft-hb super gnome" data-gnomehb title="Gnome charge (G): they run at the nearest figments" aria-label="Gnome charge" hidden><span>🍄</span><kbd>G</kbd><em></em></button>
+          <button type="button" class="cft-hb super" data-flushhb title="Royal flush (Y): small figments near you go down the drain" aria-label="Royal flush" hidden><span>🚽</span><kbd>Y</kbd><em></em></button>
+          <button type="button" class="cft-hb super" data-duckhb title="Duck taxi (U): on and off" aria-label="Duck taxi" hidden><span>🦆</span><kbd>U</kbd><em></em></button>
           <button type="button" class="cft-hb photo" data-photo title="Take a photo (P): snaps a creature for the Dex when one is close, otherwise a photo for your Album" aria-label="Take a photo"><span>📸</span><kbd>P</kbd></button>
           <button type="button" class="cft-hb" data-quaff title="Eat or drink to heal (T)" aria-label="Heal"><span>🍵</span><kbd>T</kbd></button>
         </div>
@@ -1032,8 +1034,8 @@ function create(G, root) {
   // ------------------------------------------------------------------ help + start screen
   // All the controls, grouped (H, or the phone's Help): [heading, [[keys, what], ...]]
   const HELP_KEYS = [
-    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space while climbing', 'leap up if you look at the wall, jump off if you look away'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['G', 'dodge, until the gnomes are yours: then they charge'], ['V', 'on / off your ride']]],
-    ['Fighting', [['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
+    ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space while climbing', 'leap up if you look at the wall, jump off if you look away'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['G', 'dodge, until the gnomes are yours: then they charge'], ['V', 'on / off your ride'], ['U', 'your duck taxi, once Quackzilla likes you']]],
+    ['Fighting', [['Y', 'royal flush, a present of the Loo Tenant'], ['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
     ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
     ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['K', 'your lesson: pause and go on (phone → Learn)'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'rent Rex, the sniffer dog: he runs to a hidden package'], ['B', 'toot (yes, really)'], ['Z', 'super power: open an odd can'], ['J', 'the next can'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
@@ -1674,6 +1676,8 @@ function create(G, root) {
     else if (/^(Digit|Numpad)[2-4]$/.test(e.code)) { if (!e.repeat && G.aim) G.aim.select(SLOT_KEYS[+e.code.slice(-1) - 1]); }   // 2 distance, 3 elements, 4 powers (cft-aim.js)
     else if (e.code === 'KeyL') { e.preventDefault(); U.loadout(); }
     else if (e.code === 'KeyG') { if (!e.repeat) { if (G.payback && G.payback.hasSwarm()) G.payback.swarm(); else G.W.dodgeNow(); } }
+    else if (e.code === 'KeyY') { if (!e.repeat && G.grudge) G.grudge.flush(); }   // cft-grudge.js
+    else if (e.code === 'KeyU') { if (!e.repeat && G.grudge) G.grudge.taxi(); }
     else if (e.code === 'KeyR') { if (!e.repeat) handDown('web'); }
     else if (e.code === 'KeyQ') { if (!e.repeat) handDown('foam'); }
     else if (e.code === 'KeyH') U.help();

@@ -1618,8 +1618,8 @@ anvil-dropzone { display: contents; }
 .cft-stormfx { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(rgba(18, 22, 46, .3), rgba(18, 22, 46, .12)), repeating-linear-gradient(105deg, transparent 0 16px, rgba(205, 222, 255, .18) 16px 17px); background-size: auto, 220px 220px; animation: cft-rain .45s linear infinite; }
 .cft-stormfx[hidden] { display: none; }
 @keyframes cft-rain { to { background-position: 0 0, -60px 220px; } }
-/* the stamina donut (Breath of the Wild-style, 2026-11-18): next to you, only while it isn't full */
-.cft-donut { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; pointer-events: none; z-index: 3; transition: opacity var(--dur-base) var(--ease-out); }
+/* the stamina donut (Breath of the Wild-style, 2026-11-18): beside the middle of the screen, always the same spot (2026-12-31), only while it isn't full */
+.cft-donut { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 32px; pointer-events: none; z-index: 3; transition: opacity var(--dur-base) var(--ease-out); }
 .cft-donut[hidden] { display: none; }
 .cft-donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .cft-donut .bg { fill: none; stroke: rgba(31, 26, 61, .55); stroke-width: 7; }

@@ -99,6 +99,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Words of the insurance man, the gnome king, time stop, sweetheart | `cft-payback-data.js` | data only | --payback |
 | What missions talk about, seen: what you carry, hand over, eat, push and put down | `cft-doing.js`, words in `cft-doing-data.js` | `CFTDoing` (`G.doing`) | --doing |
 | Your family and pets keep figments wide open in a fight | `cft-family.js`, words in `cft-family-data.js` | `CFTFamily` (`G.family`) | --family |
+| Eight more bosses you call by smashing things, and what they give you | `cft-grudge.js`, words in `cft-grudge-data.js` | `CFTGrudge` (`G.grudge`) | --grudge |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |

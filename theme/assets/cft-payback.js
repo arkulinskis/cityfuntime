@@ -13,6 +13,8 @@
    - Gnorbert: with the 13th gnome. 1 his throne, a toadstool: hit the fairies after their dive, then it folds. 2 you are tiny, his gnomes
      march in lanes with one gap. 3 the mushrooms bounce you, he hops. Walk away and he comes back another time.
    - Y.swarm() (G): gnomes run at the nearest figments, each takes a bite out of one and falls to bits.
+   Y.add(id, R, t): one more boss (cft-grudge.js has eight): R = {count(), make(t), r, h, acts, when, begin, tick, phase, end, anim, won, leave}, t = words
+   and numbers like T.agent. Y.kit: what its attacks are made of.
    Y.start('agent' | 'king') · Y.meleeHit / Y.shotHit (cft-fun, cft-chaos) · Y.bar() the boss bar (cft-camp hud) · Y.fighting()
    save.payback: {agent, king: undefined | 'on' | 'done', ap, kp: the phase you got to}. Tests: tools/live/paybacktest.js (--payback). */
 (function () {
@@ -29,7 +31,8 @@ function attach(G, api) {
   const pop = (x, y, z, t, c, s) => W.pop(x, y, z, t, c || '#ffc21f', s || 1.1);
   const free = () => G.state() === 'play' && !G.rt.busy && !F.dying && !(G.inside && G.inside.on) && !G.dreaming() && !W.cine;
   const COL = { agent: 'wrecks', king: 'smash_gnome', tree: 'trees_down' }, VOICE = { agent: 'percy', king: 'gnorbert', tree: 'barkimedes' };
-  let alive = true, B = null, outT = 0, wait = null, swarmL = [], cd = 0, said = {};
+  const REG = {}, IDS = ['agent', 'king', 'tree'], pk = id => REG[id] ? id + '_p' : id[0] + 'p', colOf = id => REG[id] ? REG[id].count() : cnt(COL[id]);
+  let alive = true, B = null, outT = 0, restT = 0, wait = null, swarmL = [], cd = 0, said = {};
 
   // ------------------------------------------------------------------ what they look like
   function percy() {
@@ -97,15 +100,15 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the fight
   function start(id, again) {
     if (B || !alive) return null;
-    const t = T[id], L = G.level(), s = st(); s[id] = 'on';
-    const obj = id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), at = id !== 'agent' ? arena() : front(6);
-    B = { id, t, obj, voice: VOICE[id], x: at.x, z: at.z, r: id === 'agent' ? 0.7 : id === 'tree' ? 1.6 : 1.1, h: id === 'agent' ? 2.6 : id === 'tree' ? 4.4 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[id[0] + 'p'] || 0, 0, 2),
+    const t = T[id], L = G.level(), s = st(), R = REG[id]; s[id] = 'on';
+    const obj = R ? R.make(t) : id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), at = id !== 'agent' ? arena() : front(6);
+    B = { id, t, R, obj, voice: R ? id : VOICE[id], x: at.x, z: at.z, r: R ? R.r : id === 'agent' ? 0.7 : id === 'tree' ? 1.6 : 1.1, h: R ? R.h : id === 'agent' ? 2.6 : id === 'tree' ? 4.4 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[pk(id)] || 0, 0, 2), tg: [], win: null,
       i: 0, act: null, wait: again ? 1.6 : 3.4, open: 0, caught: 0, done: 0, tl: [], things: [], fairies: [], pads: [], t0: G.rt.t, hush: 0, far: 0, high: 0, w0: F.here() };
     B.hp = 100 - B.ph * 33.4; B.atk = 1; W.scene.add(obj); put();
-    if (id === 'king') grow(); if (id === 'tree') { B.c = { x: B.x, z: B.z }; season(B.ph); }
-    B.tag = W.label(id === 'agent' ? '💥 LOOPHOLE! HIT HIM!' : '💥 HE IS STUCK! HIT HIM!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); B.tag.visible = false; W.scene.add(B.tag);
-    shoo(); W.burst(B.x, gy(B.x, B.z) + 1, B.z, id === 'agent' ? '📄' : id === 'tree' ? '🍃' : '🍄', 14, { spread: 4, up: 6 }); sfx('boom'); W.shakeAt(B.x, B.z, 0.5, 40);
-    U.banner(t.e + ' ' + t.n + (again ? ' is back' : ''), id === 'agent' ? 'You cannot run from him. Dodge the whole routine, then hit him in the loophole.' : id === 'tree' ? 'You felled one tree too many. Dodge until his branches get stuck, then hit him. Never let him have the sunbeam.' : 'Dodge his fairies and hit them when they land. Then his throne folds.', 'fail');
+    if (id === 'king') grow(); if (id === 'tree') { B.c = { x: B.x, z: B.z }; season(B.ph); } if (R) { B.c = { x: B.x, z: B.z }; look(1e3, 1); if (R.begin) R.begin(B); }
+    B.tag = W.label(R ? t.tag : id === 'agent' ? '💥 LOOPHOLE! HIT HIM!' : '💥 HE IS STUCK! HIT HIM!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); B.tag.visible = false; W.scene.add(B.tag);
+    shoo(); W.burst(B.x, gy(B.x, B.z) + 1, B.z, R ? t.chip : id === 'agent' ? '📄' : id === 'tree' ? '🍃' : '🍄', 14, { spread: 4, up: 6 }); sfx('boom'); W.shakeAt(B.x, B.z, 0.5, 40);
+    U.banner(t.e + ' ' + t.n + (again ? ' is back' : ''), R ? t.intro : id === 'agent' ? 'You cannot run from him. Dodge the whole routine, then hit him in the loophole.' : id === 'tree' ? 'You felled one tree too many. Dodge until his branches get stuck, then hit him. Never let him have the sunbeam.' : 'Dodge his fairies and hit them when they land. Then his throne folds.', 'fail');
     if (again) say('again', 4); else line(B, T[id].LINES.hello[0], 4); if (T[id].LINES.hello[1] && !again) B.next = [T[id].LINES.hello[1], 6];
     if (B.ph && !again) phaseSet();
     G.dirty(); return B;
@@ -121,7 +124,7 @@ function attach(G, api) {
     return best || front(6);
   }
   function put(y) { B.obj.position.set(B.x, y == null ? gy(B.x, B.z) + (B.up || 0) : y, B.z); }
-  function look(k, dt) { const p = P(), w = Math.atan2(B.x - p.x, B.z - p.z), d = Math.atan2(Math.sin(w - B.obj.rotation.y), Math.cos(w - B.obj.rotation.y)); B.obj.rotation.y += d * Math.min(1, dt * k); }
+  function look(k, dt) { if (B.R && B.R.frozen && B.seen && !B.act) return; const p = P(), w = Math.atan2(B.x - p.x, B.z - p.z), d = Math.atan2(Math.sin(w - B.obj.rotation.y), Math.cos(w - B.obj.rotation.y)); B.obj.rotation.y += d * Math.min(1, dt * k); }
   // ordinary figments want nothing to do with it
   function shoo() { for (const m of F.monsters.slice()) if (!m.guard && !m.outpost && !m.introFoe && !m.event && !m.def.boss && dist(m, P()) < 45) F.shoo(m); }
 
@@ -132,7 +135,7 @@ function attach(G, api) {
   function land(o) {   // the shapes go off: were you in one?
     const p = P(); let hit = false, near = false;
     for (const q of B.tl) { if (G.moves.inside(q, p.x, p.z, 0.1)) hit = true; near = near || q.near; }
-    B.atk = F.maxHp() * T[B.id].atk; const r = M.land(B, hit, Object.assign({ src: { x: p.x, z: p.z }, from: B, mul: 1, push: 5 }, o));
+    B.atk = F.maxHp() * T[B.id].atk; if (o.gap != null && !hit) near = true; const r = M.land(B, hit, Object.assign({ src: { x: p.x, z: p.z }, from: B, mul: 1, push: 5 }, o));
     if (r === 'hit') { B.caught++; if (F.dying) return r; } else if (r === 'miss' && near && F.moved(B.w0)) { M.dodged('', B, B.w0); B.dodges = (B.dodges || 0) + 1; }
     return r;
   }
@@ -258,6 +261,7 @@ function attach(G, api) {
   function fold() { if (B.throne && B.throne.visible) { B.throne.visible = false; W.burst(B.x, gy(B.x, B.z) + 1.5, B.z, '🍄', 12, { spread: 4, up: 5 }); sfx('thump'); } B.up = 0; openUp(); }
   // the world by phase: 1 his throne · 2 you are tiny, the mushrooms are houses · 3 everything bounces
   function phaseSet() {
+    if (B.R) { if (B.R.phase) B.R.phase(B); return; }
     if (B.id === 'tree') { season(B.ph); W.burst(B.x, gy(B.x, B.z) + 5, B.z, B.ph === 1 ? '🍂' : '❄️', 26, { spread: 9, up: 3, grav: 2, life: 2.6 }); return; }
     if (B.id !== 'king') return;
     const tiny = B.ph === 1; B.throne.visible = false; B.up = 0; for (const f of B.fairies) if (!f.out) { f.out = true; W.removeObj(f.o); }
@@ -270,34 +274,35 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ open, hit, next phase, beaten
   function openUp() {
-    wipe(); B.act = null; const o = B.t.open, n = B.t.SEQ[B.ph].length; B.open = o[0] + (o[1] - o[0]) * clamp(1 - B.caught / Math.max(1, n * 0.6), 0, 1); B.got = 0; B.i = 0; B.caught = 0; B.up = 0; B.fam = 0;
+    wipe(); B.act = null; const o = B.t.open, n = B.t.SEQ[B.ph].length; B.open = o[0] + (o[1] - o[0]) * clamp(1 - B.caught / Math.max(1, n * 0.6), 0, 1); B.got = 0; B.i = 0; B.caught = 0; B.up = 0; B.fam = 0; B.win = null; B.tg.length = 0; if (B.R && B.R.opened) B.R.opened(B);
     if (B.obj.userData.brolly) { B.obj.userData.brolly.visible = false; W.burst(B.x, gy(B.x, B.z) + 3, B.z, '☂️', 1, { spread: 1, up: 6, size: 1.2, life: 1.4 }); }
     pop(B.x, gy(B.x, B.z) + B.h + 1, B.z, 'OPEN!', '#ffc21f', 1.8); synth().chirp(500, 1500, 0.3, 'sine', 0.06); say('open', 3); W.burst(B.x, gy(B.x, B.z) + B.h, B.z, '💫', 8, { spread: 2, up: 3 });
   }
-  function shut() { B.open = 0; B.wait = 0.9; if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; if (B.id === 'king' && !B.ph) { B.throne.visible = true; B.throne.position.set(B.x, gy(B.x, B.z), B.z); B.up = 2.05; fairies(3); } }
+  function shut() { B.open = 0; B.wait = 0.9; if (B.R && B.R.shut) B.R.shut(B); if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; if (B.id === 'king' && !B.ph) { B.throne.visible = true; B.throne.position.set(B.x, gy(B.x, B.z), B.z); B.up = 2.05; fairies(3); } }
   function hurt(w, f, shot) {
-    if (!B || B.leaving) return true; const y = gy(B.x, B.z) + (B.up || 0) + B.h * 0.75;
-    if (!(B.open > 0)) { pop(B.x, y + 0.9, B.z, B.id === 'agent' ? pick(['NOT COVERED!', 'TONK!', 'EXCLUDED!']) : B.id === 'tree' ? pick(['TOCK!', 'SOLID OAK!', 'JUST BARK!']) : pick(['TONK!', 'TOO HIGH!', 'ROYAL TONK!']), '#cfc9de', 0.9); G.sfx.bonk(); if (G.rt.t > B.hush) { B.hush = G.rt.t + 7; say('covered', 2); } return true; }
+    if (!B || B.leaving) return true; if (B.win && B.win.hit && !(B.open > 0)) { B.win.hit(w, shot); return true; } const y = gy(B.x, B.z) + (B.up || 0) + B.h * 0.75;
+    if (!(B.open > 0)) { pop(B.x, y + 0.9, B.z, B.R ? pick(B.t.TONK) : B.id === 'agent' ? pick(['NOT COVERED!', 'TONK!', 'EXCLUDED!']) : B.id === 'tree' ? pick(['TOCK!', 'SOLID OAK!', 'JUST BARK!']) : pick(['TONK!', 'TOO HIGH!', 'ROYAL TONK!']), '#cfc9de', 0.9); G.sfx.bonk(); if (G.rt.t > B.hush) { B.hush = G.rt.t + 7; say('covered', 2); } return true; }
     // what counts is that you hit him, not what with: `hits` good ones a phase; quick shots count for less, crits for more
     const k = (shot ? 0.45 : 1) * (/CRIT|COUNTER|KABONK/.test(w.word || '') ? 1.5 : 1) * clamp((w.stun || 0) > 1 ? 1.25 : 1, 1, 1.25), floor = 100 - (B.ph + 1) * 33.4;
     B.hp = Math.max(floor <= 1 ? 0 : floor, B.hp - 33.4 / B.t.hits * k); B.got++; B.obj.userData.hurt = 0.25; B.sq = 1;
-    pop(B.x, y + 0.9, B.z, pick(B.id === 'tree' ? ['TIMBER!', 'CHOP!', 'KAPOW!', 'SPLINTERS!', 'KNOTHOLE!'] : ['BONK!', 'CLAIM THAT!', 'SETTLED!', 'KAPOW!', 'PAID IN FULL!']), '#ff5c8a', 1.3); W.burst(B.x, y, B.z, B.id === 'agent' ? '📄' : B.id === 'tree' ? '🍃' : '⭐', 5, { spread: 3, up: 4 }); G.sfx.bonk(); W.shake(0.16); if (W.hitFlash) W.hitFlash(B.obj, 1, f || { x: 0, z: 1 });
+    pop(B.x, y + 0.9, B.z, pick(B.R ? B.t.HIT : B.id === 'tree' ? ['TIMBER!', 'CHOP!', 'KAPOW!', 'SPLINTERS!', 'KNOTHOLE!'] : ['BONK!', 'CLAIM THAT!', 'SETTLED!', 'KAPOW!', 'PAID IN FULL!']), '#ff5c8a', 1.3); W.burst(B.x, y, B.z, B.R ? B.t.chip : B.id === 'agent' ? '📄' : B.id === 'tree' ? '🍃' : '⭐', 5, { spread: 3, up: 4 }); G.sfx.bonk(); W.shake(0.16); if (W.hitFlash) W.hitFlash(B.obj, 1, f || { x: 0, z: 1 });
     if (!shot) G.rt.hitstop = Math.max(G.rt.hitstop || 0, 0.06); if (G.hero) G.hero.swag(1.5); if (B.got % 3 === 1 && G.rt.t > B.hush) { B.hush = G.rt.t + 4; say('ouch', 2); }
     if (B.hp <= 0) beaten(); else if (B.hp <= floor + 0.01) next();
     return true;
   }
-  function next() { B.ph++; st()[B.id[0] + 'p'] = B.ph; B.open = 0; B.i = 0; B.wait = 3; B.tag.visible = false; if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; line(B, LN(B).phase[B.ph - 1], 4); W.shakeAt(B.x, B.z, 0.5, 40); sfx('boom'); U.flash && U.flash(); phaseSet(); G.dirty(); }
+  function next() { B.ph++; st()[pk(B.id)] = B.ph; if (B.R && B.R.shut) B.R.shut(B); B.open = 0; B.i = 0; B.wait = 3; B.tag.visible = false; if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; line(B, LN(B).phase[B.ph - 1], 4); W.shakeAt(B.x, B.z, 0.5, 40); sfx('boom'); U.flash && U.flash(); phaseSet(); G.dirty(); }
   function beaten() {
-    const id = B.id, L = G.level(), s = st(), x = B.x, z = B.z; wipe(); B.act = null; B.open = 0; B.hp = 0; B.leaving = 9; B.tag.visible = false; B.up = 0; B.tiny = false; setSize(1); s[id] = 'done'; delete s[id[0] + 'p'];
+    const id = B.id, L = G.level(), s = st(), x = B.x, z = B.z; wipe(); B.act = null; B.open = 0; B.hp = 0; B.leaving = 9; B.tag.visible = false; B.up = 0; B.tiny = false; setSize(1); s[id] = 'done'; delete s[pk(id)]; const R = B.R; B.win = null; B.tg.length = 0;
     line(B, LN(B).lost[0], 5); B.next = [LN(B).deal[0], 7.5]; G.moves.clearOf(B); W.burst(x, gy(x, z) + 2, z, '⭐', 24, { spread: 6, up: 9 }); G.rt.hitstop = 0.2; sfx('boom'); U.flash && U.flash(); U.confetti(); G.sfx.level();
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, cx = x + Math.cos(a) * 3, cz = z + Math.sin(a) * 3; if (!W.heightAt(cx, cz)) G.spawnLoot(i % 4 ? 'coin' : 'cash', cx, cz, { from: B }); }
-    G.addXp(250 + 40 * L, 'monster'); G.addMoney(120 + 25 * L, 'for ' + B.def.n); if (G.rpg) G.rpg.drop('boss'); api.bump(id === 'agent' ? 'agentdown' : id === 'tree' ? 'treedown' : 'kingdown');
-    if (id === 'agent') { reinforce(); U.banner('💼 Claim settled!', 'Percy calls the car makers: from today cars do not blow up any more. They bounce.', 'done'); G.log('Beat Percy Premium. Cars no longer blow up', '💼'); }
+    G.addXp(250 + 40 * L, 'monster'); G.addMoney(120 + 25 * L, 'for ' + B.def.n); if (G.rpg) G.rpg.drop('boss'); api.bump(R ? 'grudgedown' : id === 'agent' ? 'agentdown' : id === 'tree' ? 'treedown' : 'kingdown');
+    if (R) { U.banner(B.t.won[0], B.t.won[1], 'done'); G.log(B.t.short + ': ' + B.t.won[1], B.t.e); if (R.won) R.won(B); }
+    else if (id === 'agent') { reinforce(); U.banner('💼 Claim settled!', 'Percy calls the car makers: from today cars do not blow up any more. They bounce.', 'done'); G.log('Beat Percy Premium. Cars no longer blow up', '💼'); }
     else if (id === 'tree') { season(3); W.burst(x, gy(x, z) + 6, z, '🌸', 40, { spread: 9, up: 4, grav: 2, life: 3 }); U.banner('🌿 Photosynthesis!', 'In daylight, outside, your health comes back ' + T.sun.mul + ' times as fast.', 'done'); G.log('Barkimedes gave you photosynthesis: you heal faster in daylight', '🌿'); }
     else { U.banner('👑 The gnomes are yours!', 'Press G: they charge at the nearest figments and give everything they have.', 'done'); G.log('King Gnorbert gave you his gnomes (G)', '👑'); hud(true); }
     G.dirty(true);
   }
-  function leave() { if (!B) return; const b = B; wipe(); G.moves.clearOf(b); setSize(1); for (const e of b.things) W.removeObj(e.o); for (const q of b.pads) W.removeObj(q.o); for (const f of b.fairies) if (!f.out) W.removeObj(f.o); if (b.throne) W.removeObj(b.throne); W.scene.remove(b.tag); W.burst(b.x, gy(b.x, b.z) + 1.2, b.z, '💨', 8, { spread: 2, up: 3 }); W.removeObj(b.obj); B = null; }
+  function leave() { if (!B) return; const b = B; wipe(); restT = T.gap; if (b.R && b.R.leave) b.R.leave(b); G.moves.clearOf(b); setSize(1); for (const e of b.things) W.removeObj(e.o); for (const q of b.pads) W.removeObj(q.o); for (const f of b.fairies) if (!f.out) W.removeObj(f.o); if (b.throne) W.removeObj(b.throne); W.scene.remove(b.tag); W.burst(b.x, gy(b.x, b.z) + 1.2, b.z, '💨', 8, { spread: 2, up: 3 }); W.removeObj(b.obj); B = null; }
 
   // cars that bounce (W.toughCars, cft-world.js hitProp)
   function reinforce() { W.toughCars = true; W.onTough = e => { pop(e.x, W.groundAt(e.x, e.z) + 2.2, e.z, pick(['BOING!', 'REINFORCED!', 'BUMPER!', 'NICE TRY!']), '#38bdf8', 1.2); synth().chirp(220, 640, 0.25, 'sine', 0.06); }; }
@@ -310,6 +315,7 @@ function attach(G, api) {
     if (B.id === 'king') { garden(dt); const w = B.tiny ? 0.5 : 1; if (w !== sizeK) setSize(Math.abs(w - sizeK) < 0.02 ? w : sizeK + (w - sizeK) * Math.min(1, dt * 5)); }
     if (B.leaving) { B.leaving -= dt; look(6, dt); anim(dt, 0); put(); if (B.leaving <= 0 && !B.next) leave(); return; }
     if ((B.shooT = (B.shooT || 0) - dt) <= 0) { B.shooT = 1; shoo(); }
+    if (B.R && B.R.tick) { B.R.tick(B, dt); if (!B || B.leaving) return; }
     if (B.open > 0) { B.open -= dt; B.tag.visible = true; B.tag.position.set(B.x, gy(B.x, B.z) + B.h + 1.6 + Math.sin(G.rt.t * 6) * 0.1, B.z); anim(dt, 0, true); put(); if (B.open <= 0) { B.tag.visible = false; shut(); } return; }
     B.tag.visible = false;
     // he always gets to you (Percy); Gnorbert lets you go, for now
@@ -317,7 +323,11 @@ function attach(G, api) {
       const up = p.y - gy(p.x, p.z); B.high = up > 3.2 ? B.high + dt : 0; const wheels = W.ride().mode !== 'foot';
       if (B.high > 2.2) { B.high = 0; const q = W.nearestWalk(p.x, p.z, 60); if (q) { W.burst(p.x, p.y + 1, p.z, '📄', 10, { spread: 3, up: 4 }); if (W.webLetGo) W.webLetGo(); p.x = q.x; p.z = q.z; p.y = gy(q.x, q.z); W.player.vel.x = W.player.vel.z = 0; W.player.vy = 0; W.player.climb = null; say('roof', 4); arrive(); } }
       else if ((d > t.far || (wheels && d < 9 && B.wait <= 0.4)) && !(B.act && d < 30)) { if (wheels && W.ride().mode === 'drive' || wheels) { G.offRide(); say('ride', 4); } else if (G.rt.t > (B.runSay || 0)) { B.runSay = G.rt.t + 9; say('catchup', 3); } arrive(); }
-    } else { B.far = dist(B.c, p) > t.far ? B.far + dt : 0; if (B.far > 5 || (B.far && dist(B.c, p) > 120)) { say('flee', 4); wait = { id: B.id, t: t.back }; leave(); return; } }
+    } else { const fd = B.R && !B.R.arena ? Math.min(dist(B.c, p), dist(B, p)) : dist(B.c, p); B.far = fd > t.far ? B.far + dt : 0; if (B.far > 5 || (B.far && fd > 120)) { say('flee', 4); if (B.R) later[B.id] = G.rt.t + t.back; else wait = { id: B.id, t: t.back }; leave(); return; } }
+    if (B.win && !B.act) {   // his weak moment: do the one thing that opens him
+      const w = B.win; w.t -= dt; if (w.upd) w.upd(dt); if (!B || B.leaving) return; if (B.win === w && w.t <= 0) { B.win = null; B.tg.length = 0; B.i = 0; B.wait = 0.9; if (w.miss) w.miss(); }
+      if (!w.still) look(6, dt); anim(dt, B.v || 0); B.v = 0; put(); return;
+    }
     if (B.act) {
       const a = B.act; a.t += dt; const k = Math.min(1, a.t / a.T); if (!a.hold) for (const q of B.tl) q.k = k; for (const q of B.tl) if (G.moves.inside(q, p.x, p.z, 0.1)) q.near = true;
       if (a.come && k < 0.65 && d > a.come) go(dt, a.come); a.upd(k, dt); if (!B || !B.act) return;
@@ -326,8 +336,8 @@ function attach(G, api) {
       look(8, dt); if (d > t.near && !B.up) go(dt, t.near);
       if ((B.wait -= dt) <= 0 && free()) {
         const S = t.SEQ[B.ph];
-        if (B.i >= S.length) { if (B.id === 'king' && !B.ph) { B.i = 0; if (B.fairies.every(f => f.out || f.down > 0)) { B.wait = 0.5; } } else { openUp(); return; } }
-        if (B.i < S.length && B.wait <= 0) { const id = S[B.i]; B.w0 = F.here(); B.act = ACT[id](); B.act.t = 0; B.act.id = id; if (Math.random() < 0.6 || B.i === 0) say(id, 2); }
+        if (B.i >= S.length) { if (B.R && B.R.end) { B.R.end(B); return; } if (B.id === 'king' && !B.ph) { B.i = 0; if (B.fairies.every(f => f.out || f.down > 0)) { B.wait = 0.5; } } else { openUp(); return; } }
+        if (B.i < S.length && B.wait <= 0) { const id = S[B.i]; B.w0 = F.here(); B.act = ((B.R && B.R.acts[id]) || ACT[id])(B); B.act.t = 0; B.act.id = id; if (Math.random() < 0.6 || B.i === 0) say(id, 2); }
       }
     }
     anim(dt, B.v || 0); B.v = 0; put();
@@ -336,6 +346,7 @@ function attach(G, api) {
   function arrive() { wipe(); B.act = null; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '📄', 6, { spread: 2, up: 3 }); const q = front(5.5); B.x = q.x; B.z = q.z; B.wait = 0.8; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '💼', 5, { spread: 2, up: 4 }); synth().noise(0.2, 0.06, 900, 0.6); }
   function anim(dt, v, dizzy) {
     B.sq = Math.max(0, (B.sq || 0) - dt * 4);
+    if (B.R) { B.R.anim(B, dt, v, dizzy); B.obj.scale.set(1 + B.sq * 0.08, 1 - B.sq * 0.12, 1 + B.sq * 0.08); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } return; }
     if (B.id === 'agent') { W.animate(B.obj, v, dt); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
     else if (B.id === 'tree') {
       const u = B.obj.userData, t = G.rt.t; B.slam = Math.max(0, (B.slam || 0) - dt); u.g.rotation.z = dizzy ? Math.sin(t * 6) * 0.09 : v ? Math.sin(t * 5) * 0.07 : Math.sin(t * 1.3) * 0.02; u.g.position.y = v ? Math.abs(Math.sin(t * 5)) * 0.25 : 0; u.g.rotation.x = dizzy ? -0.16 : 0;
@@ -344,18 +355,24 @@ function attach(G, api) {
     } else { const h = v ? Math.abs(Math.sin(G.rt.t * 9)) * 0.35 : 0; B.obj.children[0].position.y = h; B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 6) * 0.25 : v ? Math.sin(G.rt.t * 9) * 0.1 : 0; B.obj.scale.set(1 + B.sq * 0.12, 1 - B.sq * 0.16, 1 + B.sq * 0.12); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
   }
   const HINT = { stamp: 'Red: step out of it!', tape: 'Red: stand between the strips!', fine: 'Yellow: do not move!', sweep: 'Violet: roll under it (Shift + A or D + Space)!', ring: 'Orange: run out of it!', dust: 'Red: out of the sparkles!', dive: 'Out of her way, then hit her!', march: 'Find the gap!', hop: 'Step away, then jump the wave!', slam: 'Red: step out of the branch!', roots: 'Red: off the roots!', acorns: 'Red: out from under the acorns!', cage: 'Orange: run out of it!', squirrels: 'Find the gap!', sun: 'Stand in the sunbeam before he drinks it!' };
-  const hint = () => (B.leaving ? '' : B.open > 0 ? (B.id === 'agent' ? 'Loophole! Hit him!' : 'He is stuck! Hit him!') : B.act ? HINT[B.act.id] || '' : B.fairies.some(f => f.down > 0 && !f.out) ? 'Hit the dizzy fairy!' : '');
+  const hint = () => (B.leaving ? '' : B.R && !(B.open > 0) ? (B.win ? B.win.hint : B.act ? B.t.HINT[B.act.id] || HINT[B.act.id] || '' : B.t.HINT.idle || '') : B.open > 0 ? (B.R ? B.t.tag.replace(/^\S+ /, '') : B.id === 'agent' ? 'Loophole! Hit him!' : 'He is stuck! Hit him!') : B.act ? HINT[B.act.id] || '' : B.fairies.some(f => f.down > 0 && !f.out) ? 'Hit the dizzy fairy!' : '');
   // hits: a fairy on the ground, or him
   function hitAt(x, z, r, w, f, shot, y) {
     if (!B) return false; if (B.leaving) return false;
     for (const e of B.fairies) if (!e.out && e.down > 0 && Math.hypot(e.o.position.x - x, e.o.position.z - z) < r + 1.1) return hitFairy(e);
+    for (const e of B.tg) if (Math.hypot(e.x - x, e.z - z) < r + e.r) { e.hit(w, shot); return true; }
+    if (B.hid) return false;
     if (Math.hypot(B.x - x, B.z - z) < r + B.r && !(shot && y != null && Math.abs(y - (gy(B.x, B.z) + (B.up || 0) + B.h / 2)) > B.h)) return hurt(w, f, shot);
     return false;
   }
+  // one more boss (cft-grudge.js), and what its attacks are made of
+  function add(id, R, t) { REG[id] = R; T[id] = t; IDS.push(id); }
+  const kit = { K, M, GEO, ACT, LOW, TAU, tele, lane, lead, land, follow, thing, wipe, quick, say, pop, sfx, synth, look, front, openUp, go, pick, rnd, clamp, dist, gy, P };
   const Y = {
+    add, kit, has: id => st()[id] === 'done',
     start: (id, again) => start(id, again), leave, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
     meleeHit(p, f, w) {   // a step short of him while he is open (or of a fairy): you lunge, like at a figment
-      if (!B || B.leaving) return false; const r = (w.reach || 1.6) + 0.5, list = B.fairies.filter(e => !e.out && e.down > 0).map(e => ({ x: e.o.position.x, z: e.o.position.z })); if (!list.length || B.open > 0 || dist(B, p) < r + B.r) list.push(B);
+      if (!B || B.leaving) return false; const r = (w.reach || 1.6) + 0.5, list = B.fairies.filter(e => !e.out && e.down > 0).map(e => ({ x: e.o.position.x, z: e.o.position.z })); for (const e of B.tg) list.push(e); if (!B.hid && (!list.length || B.open > 0 || dist(B, p) < r + B.r)) list.push(B); if (!list.length) return false;
       const q = list.sort((a, b) => dist(a, p) - dist(b, p))[0], d = dist(q, p), far = d - r; if (far > 0 && far < 3.4 && (q !== B || B.open > 0)) { const e = { x: p.x + (q.x - p.x) / d * far, z: p.z + (q.z - p.z) / d * far }; W.collide(e, 0.4); p.x = e.x; p.z = e.z; } if (dist(q, p) > r + 1) return false;
       W.player.face = Math.atan2(p.x - q.x, p.z - q.z); return hitAt(q.x, q.z, 0.4, w, f);
     },
@@ -408,15 +425,17 @@ function attach(G, api) {
   function watch(dt) {
     if ((look0 -= dt) > 0) return; look0 = 0.5;
     const s = st();
-    for (const id of ['agent', 'king', 'tree']) {
-      const n = cnt(COL[id]), t = T[id]; if (prev[id] == null) { prev[id] = n; continue; } if (n <= prev[id]) continue; const was = prev[id]; prev[id] = n; if (s[id]) continue;
+    for (const id of IDS) {
+      const n = colOf(id), t = T[id]; if (prev[id] == null) { prev[id] = n; continue; } if (n <= prev[id]) continue; const was = prev[id]; prev[id] = n; if (s[id]) continue;
+      if (REG[id] && n > t.after) { s[id] = 'due'; const R = REG[id]; if (R.when && !R.when()) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.later }); if (G.hero) G.hero.ticker(t.later.replace(/^\S+\s/, ''), t.from, t.e); } continue; }
       if (n > t.after) { wait = wait || { id, t: 2.5, first: true }; continue; }
-      t.warn.forEach((k, i) => { if (was <= t.after - k && n > t.after - k) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.WARN[i] }); if (G.hero) G.hero.ticker(t.WARN[i].replace(/^\S+\s/, ''), id === 'agent' ? 'Post' : id === 'tree' ? 'The park' : 'The garden', t.WARN[i].split(' ')[0]); } });
+      t.warn.forEach((k, i) => { if (was <= t.after - k && n > t.after - k) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.WARN[i] }); if (G.hero) G.hero.ticker(t.WARN[i].replace(/^\S+\s/, ''), REG[id] ? t.from : id === 'agent' ? 'Post' : id === 'tree' ? 'The park' : 'The garden', t.WARN[i].split(' ')[0]); } });
     }
   }
+  const later = {};   // you lost, or walked away: not before then
   function due(dt) {   // somebody is on their way, or waits for you outside
     const s = st(); if (B || G.rt.race || G.rt.chase || (G.camp && G.camp.megaNear(80))) return;
-    if (!wait) { if (s.agent === 'on') wait = { id: 'agent', t: 6, again: true }; else if (s.king === 'on') wait = { id: 'king', t: T.king.back, again: true }; else if (s.tree === 'on') wait = { id: 'tree', t: T.tree.back, again: true }; else return; }
+    if (!wait) { if (s.agent === 'on') wait = { id: 'agent', t: 6, again: true }; else if (s.king === 'on') wait = { id: 'king', t: T.king.back, again: true }; else if (s.tree === 'on') wait = { id: 'tree', t: T.tree.back, again: true }; else { if (restT > 0) { restT -= dt; return; } const id = IDS.find(q => REG[q] && (s[q] === 'due' || s[q] === 'on') && (!REG[q].when || REG[q].when()) && !(later[q] > G.rt.t)); if (!id) return; wait = { id, t: 2.5, first: s[id] === 'due', again: s[id] !== 'due' }; } }
     if (wait.home) { const h = wait.home; wait.home = null; h.x = P().x; h.z = P().z; wait.from = { x: h.x, z: h.z }; }
     wait.t -= dt; if (wait.from && dist(wait.from, P()) > 9) wait.t = 0;
     if (wait.t > 0 || P().y - gy(P().x, P().z) > 2.5) return; const w = wait; wait = null; start(w.id, !w.first);
@@ -424,7 +443,7 @@ function attach(G, api) {
   // you went into a building or came out of one (cft-inside.js stops our clock): he is there at once
   Y.tick = function (dt, paused) {
     if (!alive) return; hud(); watch(dt); if (cd > 0 && !paused) { cd = Math.max(0, cd - dt); if (!cd) { U.feed('🍄', 'The gnomes are ready again (G)'); } }
-    if (F.dying) { if (B && !B.leaving) { const id = B.id; line(B, LN(B).won[0], 5); leave(); wait = { id, t: id === 'agent' ? 14 : T.king.back, home: {}, again: true }; if (id !== 'agent') wait.home = null; outT = 1; } return; }
+    if (F.dying) { if (B && !B.leaving) { const id = B.id; line(B, LN(B).won[0], 5); leave(); if (REG[id]) later[id] = G.rt.t + T[id].back; else { wait = { id, t: id === 'agent' ? 14 : T.king.back, home: {}, again: true }; if (id !== 'agent') wait.home = null; } outT = 1; } return; }
     if (outT && free()) { outT = 0; F.heal(9999); if (wait && wait.id === 'agent') U.tip('💼 Percy is waiting for you on the pavement. Have something to eat first: you start again where you were in the fight.'); }
     if (paused || !dt || !free()) return;
     swarmTick(dt); if (calm()) return;

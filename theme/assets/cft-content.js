@@ -150,6 +150,7 @@ D.ITEMS = {
   checkup: { n: 'Check-up', e: '🩺', p: 0, type: 'service', energy: 40, happy: 2 },
   haircut: { n: 'Fresh haircut', e: '✂️', p: 30, type: 'service', stats: { style: 1 }, happy: 2 },
   makeover: { n: 'Full makeover', e: '💄', p: 250, type: 'service', stats: { style: 4, charm: 1 }, happy: 5 },
+  duck: { n: 'Duck taxi', e: '🦆', p: 0, type: 'vehicle', gift: true },
   skateboard: { n: 'Skateboard', e: '🛹', p: 120, type: 'vehicle' },
   kickscooter: { n: 'Kick scooter', e: '🛴', p: 220, type: 'vehicle' },
   bicycle: { n: 'Bicycle', e: '🚲', p: 450, type: 'vehicle' },
@@ -204,6 +205,7 @@ D.ITEMS = {
 // How rides move (W.setRide). walk = cruise speed, run = with Shift (m/s).
 // The bicycle is 30% faster than running (D.WALK.run x 1.3; 2026-12-28, the user), and shoes count on it too (speedMul, cft-game.js) so it stays that way.
 D.VEHICLES = {
+  duck: { mode: 'ride', walk: 15, run: 23, jump: 12, radius: 0.95, color: 0xffd23f },   // Quackzilla's present (cft-grudge.js)
   skateboard: { mode: 'ride', walk: 9.5, run: 14.5, jump: 7.5, radius: 0.4, color: 0xff5c8a },
   kickscooter: { mode: 'ride', walk: 10.5, run: 15, jump: 0, radius: 0.4, color: 0x3aa6b9 },
   bicycle: { mode: 'ride', kind: 'bike', walk: 12.5, run: 20.2, jump: 0, radius: 0.5, color: 0x2f9e6e },
@@ -2390,14 +2392,17 @@ D.TUNE = {
     critters: 6, crittersLow: 3,  // animal neighbours around you
     brainrot: [40, 75],           // seconds between rare creatures (one or two out at a time)
     pinatas: 4, balls: 3, manholes: 3, cushions: 4, tubes: 5,   // toys around you (within ~150 m)
-    pass: [3.5, 6.5, 5],          // somebody you walk past says something: seconds between two, and how near (m)
+    pass: [2, 4, 7],              // somebody you walk past says something: seconds between two, and how near (m)
+    // the town adores you, far too much (2026-12-30, the user: "an unnaturally overwhelming amount of compliments... especially where at
+    // least half the colour is back"): share of those words that are compliments, in a grey block / a loved one (from = half its colour)
+    adore: { from: 0.5, share: [0.35, 0.85], pass: [0.7, 1.7, 11], again: 40, wave: [16, 28], crowd: 5 },   // pass, again: seconds and metres in a loved block; wave: seconds between two times that everybody (crowd) says it at once
     chatter: [4, 7],              // seconds between meme lines from passers-by
     jetFuel: 7, jetThrust: 40, jetUp: 10, jetRefill: 0.35,      // jetpack: seconds of thrust, push, top climb speed, refill per second on the ground (share)
     glideFall: 2.2, glideSpeed: 1.25,                           // Swoop Jacket: fall speed, speed boost
     hitstop: { kill: 0.05, big: 0.12, parry: 0.1 },             // seconds the action freezes on a hit (juice)
     enemyShots: 1,                // enemy projectile damage multiplier
   },
-  world: { peds: 44, pedsLow: 22, pedsNear: 7, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
+  world: { peds: 54, pedsLow: 26, pedsNear: 13, loved: 1.7, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
   // what passers-by do (cft-crowd.js): errand = chance a second to stop for something (bench, shop window, selfie...), meet = chance that
   // two who pass each other stop to talk, friends = share of walkers with company, scenes = street scenes around you, sceneEvery = seconds between tries
   whimsy: { first: [300, 420], every: [780, 1020], small: 0.4, whale: 0.1 },   // seconds of play between two big silly things, of ANY kind (street event, small surprise, whale): 2026-12-29, the user: "every 15 minutes or so, otherwise it is too much". small / whale = their share
@@ -2697,7 +2702,7 @@ D.SNAG = {
 };
 // people talking out loud (cft-voices.js): how far you hear them (m), how many at once, loudness, seconds after which a slow
 // clip is dropped, clips kept in memory
-D.TUNE.voices = { range: 30, max: 2, vol: 0.9, late: 1.6, keep: 40 };
+D.TUNE.voices = { range: 30, max: 3, vol: 0.9, late: 1.6, keep: 40 };
 // The sounds of the city (cft-city.js): vol: how loud all of it; beds: how loud what lasts is (traffic, birds, rain) against what happens once; cars: engines heard at once; most: one-off sounds at once; duck / joke / menu:
 // what is left of it while somebody talks, the voice from above tells a joke, a menu is open; bells: hour -> strikes; reach: metres
 D.TUNE.city = { vol: 0.66, beds: 0.42, scan: 0.25, cars: 3, most: 12, duck: 0.25, joke: 0.35, menu: 0.4, bells: { 8: 3, 12: 4, 18: 3 }, reach: { tree: 30, truck: 18, terrace: 22, cafe: 22, barrier: 34 } };

@@ -89,6 +89,7 @@ for (const ch of D.CHAPTERS) {
 if (!TALES && D.PAYBACK) {
   for (const k in D.FAMILY.LINES) for (const l of D.FAMILY.LINES[k]) add('sam', l, '', 'scene');   // cft-family.js
   for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king], ['barkimedes', D.PAYBACK.tree]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
+  for (const id in D.GRUDGE.BOSS) { const b = D.GRUDGE.BOSS[id]; for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene'); }   // cft-grudge-data.js
   for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer

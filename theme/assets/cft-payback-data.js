@@ -13,6 +13,7 @@ D.FIRE_LINES = ['FIRE!!', 'Is that... fire?', 'Somebody do something!', 'Hot hot
     'I only came out for milk!', 'My eyebrows! Are my eyebrows still there?', 'Has anyone tried asking it to stop?', 'This is why I don\'t cook!', 'Stand back, everybody! ...Further than that!', 'It\'s all right! I have seen a film about this!', 'Marshmallows? No? Too soon?'];
 
 D.PAYBACK = {
+  gap: 45,   // seconds between one of them leaving and the next of cft-grudge.js
   // after: this many cars blown up / gnomes smashed (in all) and the next one calls them; warn: letters at so many before that
   agent: { n: 'Percy Premium', e: '💼', after: 12, warn: [6, 2], hits: 7, open: [3.2, 5.5], atk: 0.13, speed: 7.6, near: 5, far: 17, rest: 0.45,
     WARN: ['📄 A letter from Full Coverage Insurance: "We have noticed some cars."', '📄 A second letter: "Our Mr. Premium has packed his briefcase."'],
@@ -99,6 +100,7 @@ D.SWEET = { wait: 2.5, gap: 260, chance: 0.6, keep: 40, EV: {
   king: { always: 1, l: ['A gnome just saluted me at the door. I saluted back. I am very proud of us.', 'You made peace with the gnomes! Can one of them stay by the roses? Just one?'] },
   block: { always: 1, l: ['Look at the colour! The whole block is back! I am standing in the street just looking at it.', 'You gave them their street back. I hope you know how much that means to people.', 'Every time you do that, somebody opens a window. I love that about you.'] },
   chapter: { always: 1, l: ['A whole chapter of your life, done. And you were kind all the way through it. I noticed.', 'You did it! Tonight we celebrate. I am thinking cake, and then more cake.', 'I am so proud of you. I just wanted to say it out loud.'] },
+  grudge: { always: 1, l: ['Another one? You are running out of things that can be cross with you!', 'I heard it from the window. I cheered. The neighbours cheered. Even the pigeons cheered.', 'You make friends in the strangest way. But you do make friends.'] },
   tree: { always: 1, l: ['The old oak by the shop is in blossom. In this weather! That was you, was it not?', 'You look a little bit green. It suits you. Stay in the sun.'] },
   level: { always: 1, l: ['You are getting really good at this. Do not forget to eat something!', 'Look at you go. Remember your first day? You could not find the couch.', 'Every week you are a little braver. It is lovely to watch.'] },
   home: { always: 1, l: ['A new place! I am bringing a plant. You cannot stop me, it is already in my arms.', 'Is that ours to walk around in? Oh, I love the light in there!'] },

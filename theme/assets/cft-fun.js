@@ -199,7 +199,7 @@ function attach(G, api) {
     if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
     if (!F.monsters.includes(m) || !F.awake()) return;
     if (how === 'family') { if (!F.isOpen(m)) { m.openAt = G.rt.t; m.tonk = 0; api.bump('famopen'); } m.open = Math.max(m.open || 0, G.rt.t + 0.8); if (!m.openFx) openLook(m); return; }   // one of your family has its attention (cft-family.js): open for as long as they do
-    const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
+    const was = F.isOpen(m), secs = (how === 'perfect' ? CB.openPerfect : CB.openSecs) + (G.grudge ? G.grudge.extraOpen() : 0);
     m.open = Math.max(m.open || 0, G.rt.t + secs);
     if (!m.openFx) openLook(m);
     if (was) return;
@@ -449,6 +449,7 @@ function attach(G, api) {
   };
   // Smashing street furniture, trees and parked cars: it stays broken until the next visit (cft-world.js W.hitProp)
   function smashProp(e, dmg, f, byCar) {
+    if (!by && G.grudge && G.grudge.refill(e)) return 'hit';   // Vendetta's present: a kick fills you up and it stands
     if (!by && G.super && G.super.is('strong') && G.super.on.r >= 2) dmg = 99;   // the can of Big Feelings: one bonk is enough
     const r = W.hitProp(e, dmg, f);
     if (!r) return null;
@@ -615,6 +616,7 @@ function attach(G, api) {
     const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
     if (F.mine()) for (const o of F.monsters) if (o === m || (!o.guard && (o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
     if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
+    if (G.grudge && F.mine() && !w.auto) G.grudge.chain(m, w);   // Sir Watts-a-Lot's present, at night
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
@@ -1995,7 +1997,7 @@ function attach(G, api) {
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
     syncWeapon();
-    if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? F.reachInfo() : null);   // the bonk reach on the ground
+    if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? (G.aim && G.aim.reachInfo && G.aim.reachInfo()) || F.reachInfo() : null);   // the bonk reach on the ground
     updateMonsters(dt); nookTick(dt); openTick();
     updateShots(dt);
     updateSweet(dt);

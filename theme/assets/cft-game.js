@@ -21,7 +21,7 @@ const MISSION = {}; D.MISSIONS.forEach(m => { MISSION[m.id] = m; });
 const BIZ = {}; D.BUSINESSES.forEach(b => { BIZ[b.id] = b; });
 const CREW = {}; D.CREWS.forEach(c => { CREW[c.id] = c; });
 const STICKERS = []; D.STICKER_SETS.forEach(s => s.items.forEach(([id, e, n]) => STICKERS.push({ id, e, n, set: s.id, rare: !!s.rare, feat: !!s.feat })));
-const RIDE_KIND = { skateboard: 'skateboard', kickscooter: 'kickscooter', bicycle: 'bike', moped: 'moped', car: 'car', suv: 'suv', sports: 'sports' };
+const RIDE_KIND = { duck: 'duck', skateboard: 'skateboard', kickscooter: 'kickscooter', bicycle: 'bike', moped: 'moped', car: 'car', suv: 'suv', sports: 'sports' };
 const FOOD_BIZ = new Set(['coffee', 'foodtruck', 'pizzeria', 'sushi', 'bistro', 'lemonade']);
 
 // ------------------------------------------------------------------------------------------- saves

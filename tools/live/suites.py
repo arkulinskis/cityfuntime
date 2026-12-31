@@ -40,6 +40,7 @@ SUITES = {
     "snag":      ("snagtest.js",      "__snagDone",      "__snagOut",      300000,  True),
     "payback":   ("paybacktest.js",   "__payDone",       "__payOut",       300000,  True),
     "folk":      ("folktest.js",      "__folkDone",      "__folkOut",      200000,  True),
+    "traffic":   ("traffictest.js",   "__trafficDone",   "__trafficOut",   200000,  True),
     "home":      ("hometest.js",      "__homeDone",      "__homeOut",      200000,  True),
     "house":     ("housetest.js",     "__houseDone",     "__houseOut",     600000,  True),
     "strike":    ("striketest.js",    "__strikeDone",    "__strikeOut",    600000,  True),
@@ -47,6 +48,7 @@ SUITES = {
     "city":      ("citytest.js",      "__cityDone",      "__cityOut",      120000,  False),
     "doing":    ("doingtest.js", "__doingDone", "__doingOut", 300000, True),
     "family":   ("familytest.js", "__familyDone", "__familyOut", 300000, True),
+    "grudge":   ("grudgetest.js", "__grudgeDone", "__grudgeOut", 300000, True),
     # new suites go here (tools/new_part.py)
 }
 BY_HAND = {"bridgetest.js": "tools/live/bridge_shots.py", "upaimtest.js": "game_test.py --eval tools/live/upaimtest.js"}

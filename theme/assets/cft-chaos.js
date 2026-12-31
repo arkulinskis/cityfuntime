@@ -751,18 +751,27 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ meme chatter from passers-by
   // somebody you pass says something, once each (2026-12-30): the street is heard as you walk through it, not only when the clock says so
-  let passT = 3;
+  let passT = 3, waveT = 6, loveT = 0; const told = [];
+  function adored(short) { const S = D.STREET || {}, l = (short ? S.adoreAll : S.adore) || CH.CHATTER, q = l.filter(t => !told.includes(t)), t = pick(q.length ? q : l); told.push(t); if (told.length > l.length * 0.7) told.shift(); return t; }
+  // everybody near you at once: they turn, they wave, they all say it
+  function adoreWave(p) {
+    const l = W.life.peds.filter(q => !q.ctl && !(q.hold > 0) && q.obj.parent && Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z) < 15).slice(0, T.adore.crowd); if (l.length < 3) return false;
+    l.forEach((q, i) => { q.greeted = G.rt.t; W.holdPed(q, 3, i % 3 === 1 ? 'cheer' : 'wave'); setTimeout(() => { if (!q.obj.parent) return; const t = adored(true); W.say(q.obj, t.replace('{name}', G.save.name), 2.6, false, t); W.burst(q.obj.position.x, q.obj.position.y + 2.4, q.obj.position.z, '💖', 2, { spread: 1, up: 1.6, size: 0.4 }); }, i * 260); });
+    api.bump('compliments', l.length); api.bump('adored'); return true;
+  }
   function passTick(dt) {
     if ((passT -= dt) > 0) return; passT = 0.3;
-    if (calm() || quiet() || !onStory() || !G.allow('chatter') || !W.crowd || W.crowd.talking()) return;
-    const p = P(); let best = null, bd = T.pass[2];
-    for (const q of W.life.peds) { if (q.ctl || q.hold > 0 || q.greeted || !q.obj.parent) continue; const d = Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z); if (d < bd && Math.abs(q.obj.position.y - p.y) < 3) { bd = d; best = q; } }
+    if (calm() || quiet() || !onStory() || !G.allow('chatter') || !W.crowd) return;
+    const Q = T.adore, love = W.love >= Q.from, tm = love ? Q.pass : T.pass, p = P(); if (W.crowd.talking() && !love) return; let best = null, bd = tm[2];
+    if (love && (waveT -= 0.3) <= 0) { waveT = rnd(Q.wave[0], Q.wave[1]); if (adoreWave(p)) { passT = 2.5; return; } }
+    for (const q of W.life.peds) { if (q.ctl || q.hold > 0 || (q.greeted && !(love && G.rt.t - q.greeted > Q.again)) || !q.obj.parent) continue; const d = Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z); if (d < bd && Math.abs(q.obj.position.y - p.y) < 3) { bd = d; best = q; } }
     if (!best) return;
-    const t = W.crowd.words(best);
+    const nice = Math.random() < Q.share[love ? 1 : 0], t = nice ? adored() : W.crowd.words(best);
     if (!W.say(best.obj, t.replace('{name}', G.save.name), Math.max(2.2, 1 + t.length * 0.07), false, t)) return;   // not now (the gate): the next time round
-    best.greeted = 1; passT = rnd(T.pass[0], T.pass[1]); chatT = Math.max(chatT, 2.5);
+    best.greeted = G.rt.t || 1; if (nice) { api.bump('compliments'); if (love && Math.random() < 0.5) W.holdPed(best, 1.8, 'wave'); } passT = rnd(tm[0], tm[1]); chatT = Math.max(chatT, 2.5);
   }
   function chatterTick(dt) {
+    if ((loveT -= dt) <= 0) { loveT = 1; const b = G.color && G.color.block ? G.color.block() : null; W.love = b ? b.avg : 0; }
     passTick(dt);
     chatT -= dt;
     if (chatT > 0) return;

@@ -800,6 +800,7 @@ function attach(G, api) {
     api.bump('elem_spirit');
   }
   const ELEM_FN = { water: () => waterBlast(), volt: () => zap(), ice: iceBlast, fire: fireBlast, earth: earthBurst, spirit: spiritWave };
+  K.reach = k => ({ water: { r: T.waterRange, dot: 0.72, c: '#4db8ff' }, volt: { r: T.voltRange, dot: 0.5, c: '#ffe14a' }, ice: { r: T.iceRange, dot: 0.7, c: '#a8ecff' }, fire: { r: T.fireRange, dot: 0.72, c: '#ff8a3d' }, earth: { r: T.earthRange, dot: 0.94, c: '#e0a860', splash: T.earthR }, spirit: { r: T.spiritRange, dot: 0.55, c: '#c79bff' } })[k] || null;   // how far and how wide a power goes: drawn while you aim (cft-aim.js)
   const ELEM_CD = { water: 0.35, volt: 0.55, ice: 0.5, fire: 0.45, earth: 0.7, spirit: 0.6 };
   // burning and frozen figments, each frame
   let elemAcc = 0;

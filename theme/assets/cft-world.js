@@ -2763,6 +2763,44 @@ float cftWhole() {
     return null;
   }
   W.carAt = carAt; W.traffic = () => life.cars;
+  // Cars have a real outline (2026-12-31, the user: "the cars in traffic are all overlapping and clipping into each other"): a box that turns with
+  // them, {x, z, ux, uz, hl, hw}. carHit(a, b): how far a has to move (nx, nz, d) to be out of b, or null. Tests: tools/live/traffictest.js.
+  const carBoxAt = (x, z, ux, uz, b) => ({ x, z, ux, uz, hl: b.hl, hw: b.hw });
+  const trafficBoxOf = c => { const o = c.obj.position, y = c.obj.rotation.y; return carBoxAt(o.x, o.z, -Math.sin(y), -Math.cos(y), c.box); };
+  function carHit(a, b) {
+    const dx = a.x - b.x, dz = a.z - b.z; if (dx * dx + dz * dz > (a.hl + a.hw + b.hl + b.hw) ** 2) return null;
+    let d = Infinity, nx = 0, nz = 0;
+    for (let i = 0; i < 4; i++) {
+      const q = i < 2 ? a : b, x = i % 2 ? -q.uz : q.ux, z = i % 2 ? q.ux : q.uz, m = dx * x + dz * z;
+      const g = a.hl * Math.abs(a.ux * x + a.uz * z) + a.hw * Math.abs(a.ux * z - a.uz * x) + b.hl * Math.abs(b.ux * x + b.uz * z) + b.hw * Math.abs(b.ux * z - b.uz * x) - Math.abs(m);
+      if (g <= 0) return null;
+      if (g < d) { d = g; const s = m < 0 ? -1 : 1; nx = x * s; nz = z * s; }
+    }
+    return { d, nx, nz };
+  }
+  // the box of the car you drive (null: on foot, on a moped or a board: those stay a circle)
+  const RIDE_BOX = { car: 'hatch', suv: 'suv', sports: 'sports' };
+  function rideBox() {
+    const s = ride.mode === 'drive' && CAR_SPEC[RIDE_BOX[ride.kind]]; if (!s) return null;
+    return { x: player.pos.x, z: player.pos.z, ux: -Math.sin(player.heading), uz: -Math.cos(player.heading), hl: s.L * CAR_K / 2, hw: s.Wd * CAR_K / 2 };
+  }
+  // your car against the walls: its middle, its nose and its tail
+  function rideWalls() {
+    const b = rideBox(); if (!b) return collide(player.pos, ride.radius, player.pos.y);
+    let hit = false; const q = { x: 0, y: player.pos.y, z: 0 }, r = b.hl - b.hw;
+    for (const i of [0, r, -r]) { const x = q.x = player.pos.x + b.ux * i, z = q.z = player.pos.z + b.uz * i; if (collide(q, b.hw, player.pos.y)) { player.pos.x += q.x - x; player.pos.z += q.z - z; hit = true; } }
+    return hit;
+  }
+  // the parked car (not a flattened one) your car stands in: {pc, d, nx, nz}, the deepest
+  function parkedHit(b, y) {
+    let r = null; const seen = new Set();
+    for (const i of [0, 1, -1]) for (const c of carBuckets.get(bkey(b.x + b.ux * b.hl * i, b.z + b.uz * b.hl * i)) || []) {
+      if (c.gone || seen.has(c)) continue; seen.add(c);
+      const h = carHit(b, carBoxAt(c.x, c.z, c.ux, c.uz, carBox2(c)));
+      if (h && (!r || h.d > r.d) && !(y != null && Math.abs(y - groundAt(c.x, c.z)) > 2.6)) { h.pc = c; r = h; }
+    }
+    return r;
+  }
   // A car driving in traffic at (x, z)? {c, along, across, hl, hw, top (world y of the bonnet or roof under that point), ux, uz}.
   // They are solid and springy (2026-12-24, the user: "give the cars that are driven on the road physics too so i can bounce
   // on them"): you bounce off the roof, they rock, dip and get shoved, then drive on. Never smashed, exploded or borrowed.
@@ -2827,6 +2865,11 @@ float cftWhole() {
   W.nearestWater = (x, z, R) => { let b = null, bd = R; for (const s of allSubs) for (const w of s.water || []) { const q = w.p; let cx = 0, cz = 0; for (let i = 0; i < q.length; i += 2) { cx += q[i]; cz += q[i + 1]; } cx /= q.length / 2; cz /= q.length / 2; for (let i = 0; i < q.length; i += 2) { const d = Math.hypot(q[i] - x, q[i + 1] - z); if (d < bd) { bd = d; b = { x: q[i] + (cx - q[i]) * 0.3, z: q[i + 1] + (cz - q[i + 1]) * 0.3 }; } } } return b; };
   const nearestIn = (B, x, z, R, ok) => { let b = null, bd = R; for (let gx = x - R; gx <= x + R; gx += BUCKET) for (let gz = z - R; gz <= z + R; gz += BUCKET) for (const e of B.get(bkey(gx, gz)) || []) { const d = Math.hypot(e.x - x, e.z - z); if (d < bd && ok(e)) { bd = d; b = e; } } return b; };
   W.nearestSmash = (x, z, R) => nearestIn(propBuckets, x, z, R, e => !e.car && !smashed.has(e.key));
+  W.nearestBroken = (x, z, R, k) => nearestIn(propBuckets, x, z, R, e => e.k === k && smashed.get(e.key) === true);   // where one stood (cft-grudge.js: the hydrants)
+  W.tuckProp = function (e, away) {   // not broken, only gone for a while: a statue that stepped down (cft-grudge.js)
+    if (away) { smashed.set(e.key, 'away'); setInstance(e, im => { im.getMatrixAt(e.i, _sm); e.back = _sm.clone(); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); }); }
+    else { smashed.delete(e.key); if (e.back) setInstance(e, im => im.setMatrixAt(e.i, e.back)); e.back = null; }
+  };
   W.nearestKind = (x, z, R, k) => nearestIn(propBuckets, x, z, R, e => e.k === k && !smashed.has(e.key));
   W.nearestCar = (x, z, R) => nearestIn(carBuckets, x, z, R, c => !c.gone && !(c.prop && smashed.get(c.prop.key) === 'wreck'));
   W.isSmashed = key => smashed.has(key);
@@ -5796,6 +5839,7 @@ float cftWhole() {
     }
   }
   W.vehicle = function (kind, color, opts) {
+    if (kind === 'duck') { const g = new THREE.Group(), d = W.decorMesh('duckbig'); d.scale.setScalar(0.62); g.add(d); g.userData = { kind: 'vehicle', vkind: 'duck' }; return g; }   // the duck taxi (cft-grudge.js): you stand on its back
     const m = new Merge(), col = color || 0xe8453c, dark = 0x222428, glass = 0x9fc3dd, chrome = 0xcfd3d6;
     const wheel = (x, y, z, r, w) => m.add(CYL, dark, x, y, z, 0, 0, Math.PI / 2, r * 2, w, r * 2);
     if (kind === 'skateboard') { m.box(0.24, 0.025, 0.8, col, 0, 0.12, 0); m.box(0.2, 0.03, 0.12, col, 0, 0.13, -0.42, -0.35); m.box(0.2, 0.03, 0.12, col, 0, 0.13, 0.42, 0.35); m.box(0.18, 0.04, 0.05, chrome, 0, 0.085, -0.28); m.box(0.18, 0.04, 0.05, chrome, 0, 0.085, 0.28); for (const z of [-0.28, 0.28]) { wheel(-0.09, 0.04, z, 0.035, 0.04); wheel(0.09, 0.04, z, 0.035, 0.04); } }
@@ -6271,7 +6315,6 @@ float cftWhole() {
 	  ${band ? 'diffuseColor.a *= exp(-abs(r - rr) * 11.0);' : 'diffuseColor.rgb *= 1.25;'} }`);
     }; m.customProgramCacheKey = () => 'cft-reach' + band; };
     soft(reachLine.material, 1); soft(reachEdge.material, 0);
-    reachLine.material.blending = THREE.AdditiveBlending;
   }
   reachFill.renderOrder = 2; reachLine.renderOrder = 3; reachEdge.renderOrder = 4; reachFill.visible = reachEdge.visible = reachLine.visible = false;
   scene.add(reachFill, reachLine, reachEdge);
@@ -6282,7 +6325,7 @@ float cftWhole() {
     let g = reachGeos.get(key);
     if (!g) {
       const a = Math.min(Math.PI * 2, deg * Math.PI / 180), seg = Math.max(10, Math.round(deg / 6));
-      const [r0, r1] = GFX ? (edge === 'o' ? [Math.max(0.2, r - 0.34), r + 0.22] : edge ? [Math.max(0.2, r - 0.035), r + 0.015] : [0.55, r - 0.04])
+      const [r0, r1] = GFX ? (edge === 'o' ? [Math.max(0.2, r - 0.34), r + 0.22] : edge ? [Math.max(0.2, r - 0.075), r + 0.035] : [0.55, r - 0.08])
         : edge === 'o' ? [r + 0.04, r + 0.12] : edge ? [Math.max(0.2, r - 0.11), r + 0.04] : [0.55, r - 0.11];
       g = new THREE.RingGeometry(r0, r1, seg, 1, -a / 2, a); g.rotateX(-Math.PI / 2); reachGeos.set(key, g);
     }
@@ -6294,7 +6337,7 @@ float cftWhole() {
   W.reachHeight = () => reachEdge.position.y - player.pos.y;   // tests: how far above your feet the arc floats
   function updateReach() {
     const i = reachInfo;
-    const show = !!i && !i.ranged && i.near !== false && ride.mode === 'foot' && !W.aiming && !W.cine && !W.showOff && avatar.visible && !player.climb && !W.tether;
+    const show = !!i && !i.ranged && ride.mode === 'foot' && (!W.aiming || !!i.aim) && !W.cine && !W.showOff && avatar.visible && !player.climb && !W.tether;
     reachFill.visible = reachEdge.visible = reachLine.visible = show;
     if (!show) return;
     const key = i.r.toFixed(2) + ':' + Math.round(i.arc);
@@ -6303,9 +6346,12 @@ float cftWhole() {
     const y = Math.max(player.pos.y, standNear(px + fx * i.r * 0.5, pz + fz * i.r * 0.5), standNear(px + fx * i.r, pz + fz * i.r)) + 0.3, rot = player.face + Math.PI / 2;
     reachFill.position.set(player.pos.x, y, player.pos.z); reachLine.position.set(player.pos.x, y + 0.004, player.pos.z); reachEdge.position.set(player.pos.x, y + 0.008, player.pos.z);
     reachFill.rotation.y = reachEdge.rotation.y = reachLine.rotation.y = rot;
-    reachEdge.material.opacity = i.hot ? 0.55 : 0.3;
-    reachFill.material.opacity = (i.hot ? 0.08 : 0.04) * (GFX ? 0.6 : 1);
-    if (GFX) { reachLine.material.color.setHex(0xffffff); reachLine.material.opacity = i.hot ? 0.28 : 0.14; }
+    // always there on foot (2026-12-30, the user: "the arc of the weapon range is hidden now"): quiet in an empty street, clear with a
+    // figment near, bright when a swing would hit. White on a dark rim, so it reads on sunlit paving too; a power has its own colour
+    const near = i.near !== false; for (const m of [reachEdge, reachFill]) m.material.color.set(i.col || 0xffffff);
+    reachEdge.material.opacity = i.hot ? 0.95 : near ? 0.7 : 0.42;
+    reachFill.material.opacity = i.hot ? 0.13 : near ? 0.08 : 0.035;
+    reachLine.material.color.setHex(0x1f1a3d); reachLine.material.opacity = i.hot ? 0.42 : near ? 0.32 : 0.18;
   }
   // Rainbow light guides on the floor (2026-11-19, the user: "when a monster is nearby a little wave of rainbow energy
   // emanates towards it on the floor... the arrow on the head is for missions"): chevrons run from you to (x, z) in two waves.
@@ -6358,7 +6404,7 @@ float cftWhole() {
     if (!body) return;
     const k = ride.kind;
     body.visible = !(k === 'car' || k === 'suv' || k === 'sports');
-    body.position.set(0, (k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : 0) * CHAR_K, k === 'moped' ? 0.15 * CHAR_K : 0);
+    body.position.set(0, (k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : k === 'duck' ? 1.72 : 0) * CHAR_K, k === 'moped' ? 0.15 * CHAR_K : 0);
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
@@ -6706,25 +6752,31 @@ float cftWhole() {
       const fx0 = player.pos.x, fz0 = player.pos.z;
       if (!player.loop) { player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; tryLoop(); }
       const wx = player.pos.x, wz = player.pos.z;
-      if (!player.loop && collide(player.pos, ride.radius, player.pos.y)) carWall(player.pos.x - wx, player.pos.z - wz, dt);
+      if (!player.loop && rideWalls()) carWall(player.pos.x - wx, player.pos.z - wz, dt);
       const lowAir = !player.loop && (!air || player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) < 1.4);
       // driving into street furniture, trees and parked cars smashes them (the game decides what that's worth: W.onDriveHit)
       if (lowAir && Math.abs(player.speed) > 4.5 && W.onDriveHit) {
         const hx2 = -Math.sin(player.heading) * Math.sign(player.speed), hz2 = -Math.cos(player.heading) * Math.sign(player.speed);
-        const e = W.propNear(player.pos.x + hx2 * ride.radius, player.pos.z + hz2 * ride.radius, ride.radius + 0.5, { cars: Math.abs(player.speed) > 9 });
+        const nb = rideBox(), nose = nb ? nb.hl : ride.radius, e = W.propNear(player.pos.x + hx2 * nose, player.pos.z + hz2 * nose, (nb ? nb.hw : ride.radius) + 0.5, { cars: Math.abs(player.speed) > 9 });
         if (e) { W.onDriveHit(e, Math.abs(player.speed), { x: hx2, z: hz2 }); player.speed *= e.car ? 0.8 : e.k === 'tree' || e.k === 'lamp' ? 0.86 : 0.97; player.nitro = Math.min(1, (player.nitro || 0) + (e.car ? 0.12 : 0.05)); }   // smashing is fun, not a full stop (it was 0.45 / 0.7 / 0.88)
       }
-      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5, player.pos.y) : null;
+      const mine = !air && !player.loop ? rideBox() : null, ph = mine && parkedHit(mine, player.pos.y), pc = mine ? ph && ph.pc : !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5, player.pos.y) : null;
       if (pc && pc.prop && smashed.get(pc.prop.key) === 'wreck') player.speed *= Math.exp(-0.5 * dt);   // over a wreck you already flattened: bump, bump
-      else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
+      else if (ph) { // your car's outline against a parked one: along its side you scrape past, nose first it is a wall
+        const px = ph.nx * ph.d, pz = ph.nz * ph.d; player.pos.x += px; player.pos.z += pz;
+        if (ph.nx * player.vel.x + ph.nz * player.vel.z < -0.5 * Math.abs(player.speed)) carWall(px, pz, dt); else player.speed *= Math.exp(-0.7 * dt);
+        rideWalls();
+      } else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
         const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (carBox2(pc).hw + 0.03 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
         player.pos.x += px; player.pos.z += pz; player.speed *= Math.exp(-0.7 * dt);
         if (px * player.vel.x + pz * player.vel.z < -0.6 * Math.abs(push) * Math.abs(player.speed)) carWall(px, pz, dt);
       }
-      const tc = !air && !player.loop ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null;
+      let tc = !air && !player.loop && !mine ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null, th = null;
+      if (mine) { const me = rideBox(); for (const c of life.cars) { if (Math.abs(c.obj.position.y - player.pos.y) > 1.5) continue; const b = trafficBoxOf(c), h = carHit(me, b); if (h && (!th || h.d > th.d)) { th = h; const dx = me.x - b.x, dz = me.z - b.z; tc = { c, along: dx * b.ux + dz * b.uz, across: -dx * b.uz + dz * b.ux, hl: b.hl, hw: b.hw, ux: b.ux, uz: b.uz, top: c.obj.position.y + c.box.h }; } } }
       if (tc && player.pos.y < tc.top - 0.2) { // bumper cars: it gets shoved and twisted, you lose speed, both drive on
         const v = player.speed, vx = player.vel.x - tc.ux * tc.c.speed, vz = player.vel.z - tc.uz * tc.c.speed, hit = Math.hypot(vx, vz);
-        const side = outOfTraffic(tc, player.pos, ride.radius * 0.7), now = performance.now();
+        const side = !th ? outOfTraffic(tc, player.pos, ride.radius * 0.7) : Math.abs(th.nx * tc.ux + th.nz * tc.uz) > 0.7 ? 'front' : 'side', now = performance.now();
+        if (th) { player.pos.x += th.nx * th.d; player.pos.z += th.nz * th.d; rideWalls(); if (th.nx * player.vel.x + th.nz * player.vel.z < -0.7 * Math.abs(v)) player.speed *= Math.exp(-5 * dt); }   // pushing against it slows you
         if (hit > 3 && now - (tc.c.bumpT || 0) > 500) {
           tc.c.bumpT = now; player.speed = v * 0.75;
           W.rockTraffic(tc.c, { down: 0.8, vx: vx * 0.45, vz: vz * 0.45, spin: (side === 'side' ? tc.along / tc.hl * Math.sign(tc.across || 1) : tc.across / tc.hw) * Math.min(3, hit * 0.2), roll: Math.sign(tc.across || 1) * Math.min(1.6, hit * 0.12) });
@@ -7969,10 +8021,12 @@ float cftWhole() {
   };
   // Where the next one starts: with few people round you (6 within 45 m) close by, out of sight, and coming your way (2026-12-30: there was
   // on average one person near enough to be heard); else anywhere about.
+  // a block with half its colour back or more draws people: W.love (0..1, cft-chaos.js) = how much of it is back here
+  const loved = () => ((W.love || 0) >= 0.5 ? TW.loved : 1);
   function nearNew(minD) {
     const px = player.pos.x, pz = player.pos.z; let n = 0;
     for (const q of life.peds) if (Math.hypot(q.obj.position.x - px, q.obj.position.z - pz) < 45) n++;
-    if (n < TW.pedsNear && minD > 20) {
+    if (n < TW.pedsNear * loved() && minD > 20) {
       const fx = -Math.sin(W.cam ? W.cam.yaw : 0), fz = -Math.cos(W.cam ? W.cam.yaw : 0);
       const p = randomWalkSpot(px, pz, 22, 60, LEVELS((x, z) => { const d = Math.hypot(x - px, z - pz); return d > 42 || (x - px) * fx + (z - pz) * fz < d * 0.2; }));
       if (p) { p.come = true; return p; }
@@ -8033,7 +8087,7 @@ float cftWhole() {
     a.dir = Math.random() < 0.5 ? 1 : -1;
     a.t = a.dir > 0 ? a.t : a.sg.L - a.t;
     a.off = laneOff(a.sg);
-    for (const o of life.cars) if (Math.hypot(o.obj.position.x - p.x, o.obj.position.z - p.z) < 9) return; // not on top of another car
+    { const q = segPoint(a); for (const o of life.cars) if (Math.hypot(o.obj.position.x - q.x, o.obj.position.z - q.z) < 9 + o.box.hl) return; } // not on top of another car
     const kind = TRAFFIC[Math.random() * TRAFFIC.length | 0];
     const silly = !LOW && kind !== 'bus' && kind !== 'truck' && kind !== 'police' && Math.random() < 0.085 ? W.SILLY_CARS[Math.random() * W.SILLY_CARS.length | 0] : null;
     const obj = W.vehicle(kind, CAR_TINT[Math.random() * CAR_TINT.length | 0], { silly });
@@ -8411,6 +8465,45 @@ float cftWhole() {
   W.underAwning = (x, z) => { for (const s of signs.values()) { const w = s.wall; if (!w || !s.obj.userData.aw) continue; const dx = x - w.x, dz = z - w.z, b = dx * w.nx + dz * w.nz; if (b > -0.3 && b < 1.7 && Math.abs(dx * w.ux + dz * w.uz) < s.bw / 2 + 0.35) return true; } return false; };
   W.wallOf = pl => { if (pl.kind === 'metro') return null; const s = signs.get(pl.id); return s ? s.wall : wallFor(pl); };   // the wall a shop's sign hangs on: {x, z, nx, nz (outwards), ux, uz, w} or null
 
+  // Traffic keeps its distance (2026-12-31). Every car knows its next street before the corner (c.next), so it can look round it.
+  const byKey = (sg, end) => { const k = end > 0 ? 'x2T' : 'x1T'; if (!(sg[k] > life.t)) { sg[k] = life.t + 12; sg[k + 'n'] = nextSegs(end > 0 ? sg.x2 : sg.x1, end > 0 ? sg.z2 : sg.z1, sg, true).length; } return sg[k + 'n']; };   // how many streets go on from this end
+  const endOf = a => a.dir > 0 ? [a.sg.x2, a.sg.z2] : [a.sg.x1, a.sg.z1];
+  const pickNext = c => opts => opts.find(q => c.next && q[0] === c.next[0]) || opts[Math.random() * opts.length | 0];
+  // metres of free road in front of its bumper (up to 20), along its lane and round the corner it will take
+  function roomAhead(c, pt, me) {
+    let room = 20; const a = c.a, left = a.sg.L - a.t, B = c.box, ry = c.obj.rotation.y, fx = -Math.sin(ry), fz = -Math.cos(ry);
+    if (left < 14 && (!c.next || c.nextOf !== a.sg)) { const [x, z] = endOf(a), l = nextSegs(x, z, a.sg, true).filter(q => !shut(q[0])); c.next = l.length ? l[Math.random() * l.length | 0] : null; c.nextOf = a.sg; }
+    let turn = null;
+    if (left < 14 && c.next && c.nextOf === a.sg) { const t = { sg: c.next[0], dir: c.next[1], t: 0, off: laneOff(c.next[0]) }; turn = []; for (let d = 1.5; d < 9 && d < t.sg.L; d += 2.5) { t.t = d; const q = segPoint(t); turn.push([left + d, carBoxAt(q.x, q.z, q.ux, q.uz, B)]); } }
+    const see = (b, still) => {
+      const dx = b.x - pt.x, dz = b.z - pt.z; if (dx * dx + dz * dz > 900) return;
+      const f = dx * pt.ux + dz * pt.uz, s = Math.abs(-dx * pt.uz + dz * pt.ux), cs = Math.abs(b.ux * pt.ux + b.uz * pt.uz), sn = Math.abs(b.ux * pt.uz - b.uz * pt.ux);
+      const g = f - b.hl * cs - b.hw * sn - B.hl;
+      if (f > 0 && g > -1.5 && g < left + B.hl && s < B.hw + b.hw * cs + b.hl * sn + 0.12) room = Math.min(room, Math.max(0, g));
+      if (fx * pt.ux + fz * pt.uz < 0.97) { const f2 = dx * fx + dz * fz, s2 = Math.abs(-dx * fz + dz * fx), c2 = Math.abs(b.ux * fx + b.uz * fz), n2 = Math.abs(b.ux * fz - b.uz * fx), g2 = f2 - b.hl * c2 - b.hw * n2 - B.hl; if (f2 > 0 && g2 > -0.5 && g2 < 2.5 && s2 < B.hw + b.hw * c2 + b.hl * n2) room = Math.min(room, Math.max(0, g2)); }   // still turning: where the nose points, too
+      if (turn) for (const [d, q] of turn) if (d - 2.5 < room && carHit(q, b)) { room = Math.min(room, Math.max(0, d - 2.5)); break; }
+    };
+    if (me) see(me);
+    for (const o of life.cars) if (o !== c && Math.abs(o.obj.position.y - pt.y) < 2.5) see(trafficBoxOf(o));
+    // a corner of three streets or more: who is nearer goes first
+    if (left > B.hl + 2 && left < 12 && byKey(a.sg, a.dir) >= 2) {
+      const [x, z] = endOf(a);
+      for (const o of life.cars) {
+        if (o === c || o.waiting || o.a.sg === a.sg || o.still > 2.5 || Math.abs(o.obj.position.y - pt.y) > 2.5) continue;
+        const e = endOf(o.a), ol = o.a.sg.L - o.a.t; if (Math.hypot(e[0] - x, e[1] - z) > 3 || ol > 10) continue;
+        if (ol < left - 0.01) { room = Math.min(room, Math.max(0, left - B.hl - 2.5)); break; }
+      }
+    }
+    return room;
+  }
+  // would it stand deeper in another car there than it does now? (the last word: whatever the look ahead missed)
+  function bumps(c, now, then, me) {
+    const y = c.obj.position.y;
+    for (let i = me ? -1 : 0; i < life.cars.length; i++) { const o = i < 0 ? null : life.cars[i]; if (o === c || (o && Math.abs(o.obj.position.y - y) > 2)) continue; const b = o ? trafficBoxOf(o) : me, h = carHit(then, b); if (h && h.d > 0.02) { const h0 = carHit(now, b); if (h.d > (h0 ? h0.d : 0) + 0.001) return true; } }
+    return false;
+  }
+  const _look = new THREE.Vector3(), inView = o => { _look.copy(o.position).project(camera); return _look.z < 1 && Math.abs(_look.x) < 1.15 && Math.abs(_look.y) < 1.3; };
+
   let lifeTimer = 0, lifeSlow = 0;
   function updateLife(dt) {
     const px = player.pos.x, pz = player.pos.z;
@@ -8429,7 +8522,7 @@ float cftWhole() {
       // the street is full but nobody is near you: the one furthest away makes room for somebody round the corner (nearNew)
       if (life.peds.length >= life.max * 0.8) {
         let n = 0, far = -1, fd = 80; life.peds.forEach((q, i) => { const d = Math.hypot(q.obj.position.x - px, q.obj.position.z - pz); if (d < 45) n++; if (d > fd && !q.keep && !q.ctl && !q.act && !q.lead && !q.mate) { fd = d; far = i; } });
-        if (n < TW.pedsNear && far >= 0) { const q = life.peds[far]; removeObj(q.obj); if (q.dog) removeObj(q.dog); life.peds.splice(far, 1); }
+        if (n < TW.pedsNear * loved() && far >= 0) { const q = life.peds[far]; removeObj(q.obj); if (q.dog) removeObj(q.dog); life.peds.splice(far, 1); }
       }
       for (let i = life.cars.length - 1; i >= 0; i--) {
         const c = life.cars[i];
@@ -8445,7 +8538,7 @@ float cftWhole() {
       // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
       // since 2026-12-29 a person one time, a car the next: both in one frame was the stutter you felt while running
       const full = life.peds.length >= 10 && life.cars.length >= 5; life.turn = !life.turn; if (full) lifeTimer = 0.25;
-      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn ? 0 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
+      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn ? 0 : 1) && life.peds.length < life.max * mul * Math.min(1.3, loved()); k++) spawnPed(life.peds.length < 10 ? 12 : 38);
       for (let k = 0; k < (life.cars.length < 5 ? 2 : full && !life.turn ? 0 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
@@ -8471,31 +8564,35 @@ float cftWhole() {
         W.animate(p.dog, p.speed, dt);
       }
     }
+    let jam = null; const mineBox = rideBox(); if (mineBox) mineBox.y = player.pos.y;
     for (const c of life.cars) {
-      const pt = segPoint(c.a);
+      const pt = segPoint(c.a), me = mineBox && Math.abs(player.pos.y - pt.y) < 2 ? mineBox : null;
       // stop for the player or a car ahead
       let block = false;
       const ah = c.len / 2 + 2, ax = pt.x + pt.ux * ah, az = pt.z + pt.uz * ah;
-      if (Math.hypot(ax - px, az - pz) < 4.2 && Math.abs(player.pos.y - pt.y) < 2) block = true;
+      if (!mineBox && Math.abs(player.pos.y - pt.y) < 2) { const dx = px - pt.x, dz = pz - pt.z, f = dx * pt.ux + dz * pt.uz; if (f > 0 && f < c.box.hl + 4.5 && Math.abs(-dx * pt.uz + dz * pt.ux) < c.box.hw + 0.9) block = true; }   // you in its lane; on the pavement beside it you are in nobody's way
       if (!block && W.trafficBlock && W.trafficBlock(ax, az, c, dt)) block = true;   // something built on the road (cft-build.js)
-      if (!block) for (const o of life.cars) { if (o !== c && Math.abs(o.obj.position.y - pt.y) < 2.5 && Math.hypot(o.obj.position.x - ax, o.obj.position.z - az) < 1.5 + o.len / 2) { block = true; break; } }
-      if (block && c.honk <= 0 && Math.hypot(ax - px, az - pz) < 4.2) { c.honk = 6; W.say(c.obj, ['Beep beep!', 'Honk!', 'Coming through!', 'Hey, the road!', 'Move it, pal!', 'HOOOONK!'][Math.random() * 6 | 0], 1.6); if (W.onHonk) W.onHonk(c); }
+      const you = block, room = block ? 0 : roomAhead(c, pt, me);
+      if ((you || (me && room < 2)) && c.honk <= 0 && Math.hypot(ax - px, az - pz) < 5) { c.honk = 6; W.say(c.obj, ['Beep beep!', 'Honk!', 'Coming through!', 'Hey, the road!', 'Move it, pal!', 'HOOOONK!'][Math.random() * 6 | 0], 1.6); if (W.onHonk) W.onHonk(c); }
       // traffic lights: stop at the line on red (and on yellow, unless already crossing)
       if (!block) {
         const sg = c.a.sg, node = c.a.dir > 0 ? sg.n2 : sg.n1, left = sg.L - c.a.t;
         if (node && node.sig && left < 16 && left > 6) { const st = sigState(node, c.a.dir > 0 ? sg.g2 : sg.g1); if (st === 0 || (st === 1 && left > 10)) { block = true; c.waiting = true; } }
       }
       if (!block) c.waiting = false;
-      const want = block ? 0 : c.max;
+      const want = block ? 0 : Math.min(c.max, Math.sqrt(12 * Math.max(0, room - 1.1)));
       const v0 = c.speed, y0 = c.ry == null ? c.obj.rotation.y : c.ry;   // c.ry: the lane's direction, without a twist from a bump
       c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
       c.honk -= dt;
       // where a house stands out over the lane the car keeps to the middle; round a corner it glides into the new lane
       if (!c.a.sg.br && !c.a.sg.lv) { const h = c.box.hl; c.k = c.k == null ? 1 : c.k; if (boxInHouse(pt.x + pt.ux * h, pt.z + pt.uz * h, pt.ux, pt.uz, h * 1.6, c.box.hw + 0.15)) c.k = Math.max(0, c.k - dt * 2.5); else if (c.k < 1) c.k = Math.min(1, c.k + dt * 0.4); }
       c.a.off += (laneOff(c.a.sg) * (c.k == null ? 1 : c.k) - c.a.off) * Math.min(1, dt * 5);
-      const sg0 = c.a.sg; advance(c.a, c.speed * dt, true);
+      const sg0 = c.a.sg, d0 = c.a.dir, back = { sg: sg0, dir: d0, t: c.a.t }, keep = [c.jx, c.jz, c.ox, c.oz, c.or], from = trafficBoxOf(c); advance(c.a, c.speed * dt, true, pickNext(c));
+      c.still = c.waiting || you ? 0 : c.speed < 0.6 ? (c.still || 0) + dt : Math.max(0, (c.still || 0) - dt * 4);
+      if (c.still > 7 && !(c.turnT > life.t)) { c.turnT = life.t + 9; c.a.dir = -c.a.dir; c.a.t = Math.max(0, c.a.sg.L - c.a.t); c.next = null; }   // nobody gives way: it turns round
+      if (c.still > 14 && (!inView(c.obj) || Math.hypot(pt.x - px, pt.z - pz) > 70)) jam = c;   // and one you can't see makes room for another
       const q = segPoint(c.a);
-      if (c.a.sg !== sg0 && dt < 0.2) { c.jx = (c.jx || 0) + pt.x - q.x + pt.ux * c.speed * dt; c.jz = (c.jz || 0) + pt.z - q.z + pt.uz * c.speed * dt; if (Math.hypot(c.jx, c.jz) > 14) c.jx = c.jz = 0; }
+      if ((c.a.sg !== sg0 || c.a.dir !== d0) && dt < 0.2) { c.jx = (c.jx || 0) + pt.x - q.x + pt.ux * c.speed * dt; c.jz = (c.jz || 0) + pt.z - q.z + pt.uz * c.speed * dt; if (Math.hypot(c.jx, c.jz) > 14) c.jx = c.jz = 0; }
       if (c.jx || c.jz) { const e = Math.exp(-dt * 2.6); c.jx *= e; c.jz *= e; if (Math.abs(c.jx) + Math.abs(c.jz) < 0.02) c.jx = c.jz = 0; q.x += c.jx; q.z += c.jz; }
       c.ry = y0 + angDiff(Math.atan2(-q.ux, -q.uz), y0) * Math.min(1, dt * 5);
       if (c.hv || c.hy || c.vx || c.vz || c.vr || c.or) {   // springs after a bounce or a bump: down and up, pushed aside and back into its lane
@@ -8509,6 +8606,11 @@ float cftWhole() {
         const ch = c.obj.userData.car && c.obj.userData.car.ch;
         if (ch) { if (c.chY == null) c.chY = ch.position.y; ch.position.y = c.chY + Math.min(0, c.hy); }   // the body sinks on its wheels...
       }
+      { const y = c.ry + (c.or || 0), o = c.obj.position;
+        if (c.placed && dt > 0 && bumps(c, from, carBoxAt(q.x + (c.ox || 0), q.z + (c.oz || 0), -Math.sin(y), -Math.cos(y), c.box), me)) {   // no room: it stays where it is
+          Object.assign(c.a, back); [c.jx, c.jz, c.ox, c.oz, c.or] = keep; c.vx = c.vz = c.vr = 0; c.ry = y0; c.speed = Math.min(c.speed, 0.2); o.y = q.y + Math.max(0, c.hy || 0); if (dt > 0) W.rollCar(c.obj, dt, 0, 0, 0, (0 - v0) / dt * 0.3); continue;
+        } }
+      c.placed = true;
       c.obj.position.set(q.x + (c.ox || 0), q.y + Math.max(0, c.hy || 0), q.z + (c.oz || 0));   // ...then the whole car hops
       c.obj.rotation.y = c.ry + (c.or || 0);
       if (dt > 0) W.rollCar(c.obj, dt, c.speed, 0, -angDiff(c.ry, y0) / dt * c.speed, (c.speed - v0) / dt);
@@ -8516,6 +8618,7 @@ float cftWhole() {
       if (c.a.sg.lv) c.obj.rotation.x = Math.atan((LV.y(c.a.sg.lv, q.x + q.ux * 1.8, q.z + q.uz * 1.8) - LV.y(c.a.sg.lv, q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
       else c.obj.rotation.x = Math.atan((groundAt(q.x + q.ux * 1.8, q.z + q.uz * 1.8) - groundAt(q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
     }
+    if (jam) { removeObj(jam.obj); life.cars.splice(life.cars.indexOf(jam), 1); }
     for (const f of life.birds) {
       const near = Math.hypot(f.x - px, f.z - pz) < 5.5 || f.gone > 0;
       if (near && !f.gone) { f.gone = 0.01; f.birds.forEach(b => { b.fly = 1; b.vx = (Math.random() - 0.5) * 6; b.vz = (Math.random() - 0.5) * 6; b.vy = 4 + Math.random() * 3; }); W.onBirds && W.onBirds(f); }
