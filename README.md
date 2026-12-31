@@ -147,7 +147,7 @@ detail near you, lighter stand-ins further away.
   all of them; hits while it recovers are **OPENINGS**; quick hits build
   combos; a little aim assist and lunge. Luck plays a part too (lucky dodges, guard breaks, crits). A bit more Diablo:
   more figments by day and night.
-- **Figments that arrive one by one** (2026-12-25): three kinds at level 1, a new one every few levels, all 25 at level 200. Each new
+- **Figments that arrive one by one** (2026-12-25): three kinds at level 1, a new one every few levels, 25 kinds by level 200 and twenty more, one every ten levels, up to level 400. Each new
   one introduces itself with its weakness; every neighbourhood has its own crew each day. Once you know a figment it also comes in
   four sizes (Pocket to Colossal) and ten colours, each with one trait (Spicy hates water, Golden is full of coins). Phone: Figments.
 - **People notice what you do:** their praise names the thing you did right ("you waited for the miss"), and gets warmer from

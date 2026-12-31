@@ -2202,7 +2202,7 @@ function create(G, root) {
       '<div class="cft-dexg">' + v.kinds.map(d => '<div class="cft-dexp ' + (d.met ? 'got' : '') + (d.isNext ? ' next' : '') + '"><span>' + (d.met ? d.e : d.open ? '👀' : '🔒') + '</span><b>' + esc(d.met ? d.n : d.open ? 'Somebody new' : 'Level ' + d.lvl) + '</b><small>' +
         (d.met ? esc(d.weak) + (d.kills ? ' · ×' + d.kills : '') : d.open ? 'Looking for you' + (d.night ? ' at night' : '') : d.isNext ? 'Moves in next' : 'Not yet') + '</small></div>').join('') + '</div>' +
       '<div class="cft-sec"><h4>🎨 Colours</h4><p class="muted small">A colour means the same thing on every figment.</p><div class="cft-foel">' + v.tints.map(t => '<div class="' + (t.open ? '' : 'off') + '"><i style="background:' + (!t.open ? 'transparent' : t.id === 'disco' ? 'conic-gradient(#ff3b3b,#ffc21f,#35e06a,#38bdf8,#9b5cf6,#ff3b3b)' : hex(t.col)) + '"></i><b>' + (t.open ? esc(t.n) : 'Level ' + t.lvl) + '</b><small>' + (t.open ? esc(t.d) : 'Not yet') + '</small></div>').join('') + '</div></div>' +
-      '<div class="cft-sec"><h4>📏 Sizes</h4><p class="muted small">' + v.bulks.map(b => b.open ? '<b>' + esc(b.n0) + '</b>' + (b.n ? ' (always ' + b.n + ')' : '') : 'level ' + b.lvl).join(' · ') + '</p></div>';
+      '<div class="cft-sec"><h4>📏 Sizes</h4><p class="muted small">' + v.bulks.map(b => b.open ? '<b>' + esc(b.n0) + '</b>' + (b.n ? ' (always ' + b.n + ')' : b.split ? ' (somebody is inside)' : b.note || '') : 'level ' + b.lvl).join(' · ') + '</p></div>';
   };
   VIEWS.chaos = function () {
     if (!G.chaos) return '<div class="cft-empty">🤪<p>The chaos is still loading.</p></div>';

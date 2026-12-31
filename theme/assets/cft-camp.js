@@ -1063,8 +1063,9 @@ function attach(G, api) {
     tag.visible = false; W.scene.add(tag);
     // always equally hard for your level: its health is a fixed number of a basic weapon's hits on the weak spot
     const ref = D.SLAP.dmg * 1.6 * D.calc.dmgMul(L);
-    const mhp = T.megaHits * ref * T.megaWeak * (intro ? 0.35 : 1);
-    const m = { def, obj, heart, label, tag, x, z, hp: mhp, mhp, atk: T.megaAtk * baseHp(L), lvl: L + 3, size, h: (obj.userData.h || 1.6) * size, r: size * 0.55,
+    const up = D.calc.mega(L, F.gear() / 1.6, F.maxHp() / baseHp(L), F.armor());   // above level 200: follows your gear
+    const mhp = T.megaHits * ref * T.megaWeak * (intro ? 0.35 : 1) * up.hp;
+    const m = { def, obj, heart, label, tag, x, z, hp: mhp, mhp, atk: T.megaAtk * baseHp(L) * up.atk, lvl: L + 3, size, h: (obj.userData.h || 1.6) * size, r: size * 0.55,
       state: 'walk', t: 0, cd: 4, expose: 0, wet: 0, stepT: 0, n: 0, intro: !!intro, hx: x, hy: 0, hz: z, rings: [], open: true, openT: 0, hid: 0, go: null, met: 0,
       kind: 'mega', stun: 0, recover: 0, left: intro || def.make ? 0 : T.megaMoves, tl: [] };   // open = in plain view of you; hid = seconds it wasn't; go = where it will be; met = its entrance (megaView)
     m.body = isFinite(wide) ? clamp(wide, m.r, m.r * 1.5) : m.r;

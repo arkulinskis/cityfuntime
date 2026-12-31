@@ -1715,6 +1715,8 @@ function create(X) {
   // kinds that come with their own data file (D.FOE_MODELS, cft-foes-late.js): one model of the same name, fetched when it is due
   const FOE_MODELS = (window.CFT_DATA && window.CFT_DATA.FOE_MODELS) || {};
   for (const k in FOE_MODELS) { MON_MODELS[k] = [k]; MON_LAZY.add(k); STAND_IN[k] = FOE_MODELS[k].stand; MON_H[k] = FOE_MODELS[k].h; }
+  // kinds that bring their own row (D.MONSTERS[k].model = { h, like }, cft-foes-mid.js and later): mon-<kind>.glb, loaded when due
+  for (const [k, d] of Object.entries((window.CFT_DATA || {}).MONSTERS || {})) if (d.model) { MON_MODELS[k] = [k]; MON_LAZY.add(k); MON_H[k] = d.model.h; STAND_IN[k] = d.model.like; }
   const monSrc = {};
   W.monModels = monSrc;
   // Street furniture from Blender (tools/models_pave.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with

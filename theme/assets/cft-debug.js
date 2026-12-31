@@ -65,8 +65,8 @@ function attach(G) {
     ['Wacky', D.EVENTS.filter(e => e.wacky).map(e => [e.n, () => { story(); if (G.fun.event) G.fun.endEvent(); if (!G.fun.startEvent(e.id)) U.toast('🐞 It could not start here (get out of the car, or go where there are people)'); }])],   // cft-wacky.js
     ['Figments', [   // the ladder (cft-foes.js)
       ['👾 Meet the next one', () => { story(); if (!G.foes) return; const k = G.foes.order().find(q => !G.foes.met(q)); if (!k) { U.toast('🐞 You know them all'); return; } const p = P(), f = facing(), m = G.fun.spawnMonster(k, p.x + f.x * 12, p.z + f.z * 12); if (m) G.foes.introduce(m); }],
-      ['🌈 One of every colour', () => { story(); if (!G.foes) return; const p = P(), f = facing(), ks = G.foes.order(); D.FOES.tints.forEach((t, i) => G.fun.spawnMonster(ks[i % ks.length], p.x + f.x * 11 + f.z * (i - 4.5) * 2.2, p.z + f.z * 11 - f.x * (i - 4.5) * 2.2, { tint: t.id })); }],
-      ['📏 Every size', () => { story(); const p = P(), f = facing(); D.FOES.bulks.forEach((b, i) => G.fun.spawnMonster('slime', p.x + f.x * 11 + f.z * (i - 1.5) * 4, p.z + f.z * 11 - f.x * (i - 1.5) * 4, { bulk: b.id })); }],
+      ['🌈 One of every colour', () => { story(); if (!G.foes) return; const p = P(), f = facing(), ks = G.foes.order(); D.FOES.tints.forEach((t, i) => G.fun.spawnMonster(ks[i % ks.length], p.x + f.x * 11 + f.z * (i - (D.FOES.tints.length - 1) / 2) * 2.2, p.z + f.z * 11 - f.x * (i - (D.FOES.tints.length - 1) / 2) * 2.2, { tint: t.id })); }],
+      ['📏 Every size', () => { story(); const p = P(), f = facing(); D.FOES.bulks.forEach((b, i) => G.fun.spawnMonster('slime', p.x + f.x * 11 + f.z * (i - (D.FOES.bulks.length - 1) / 2) * 4, p.z + f.z * 11 - f.x * (i - (D.FOES.bulks.length - 1) / 2) * 4, { bulk: b.id })); }],
     ]],
     ['Campaign', [   // the campaign update (cft-camp.js)
       ['⏭️ Skip the opening', () => { if (G.camp) { G.camp.skipIntro(); U.toast('🐞 Opening skipped'); } }],
