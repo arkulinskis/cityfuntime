@@ -171,10 +171,11 @@ def gift():
     # the back: a taped flap, folded in a hurry
     p.patch(on, [(-.20, -.31, .215), (.20, -.31, .215), (.06, -.31, .40), (-.06, -.31, .40)], PAPER, PAINT, .010, (0, 1, 0)); p.patch(on, [(.055, -.32, .44), (.125, -.32, .43), (.115, -.32, .34), (.045, -.32, .35)], 0xc9d4c8, GLASS, .016, (0, 1, 0))
     # tissue paper peeping out at the edges
+    inside = lambda q: V((max(-.274, min(.274, q.x)), max(-.274, min(.274, q.y)), q.z))
     for i in range(12):
         a = i / 12 * TAU + .13; x, y = max(-.250, min(.250, cos(a) * .36)), max(-.250, min(.250, sin(a) * .36)); u = V((-y, x, 0)).normalized(); o = V((x, y, 0)).normalized(); h = .035 + .03 * (i * 7 % 5) / 5
         if y > .1: h *= .6
-        p.cloth(3, 2, lambda s, t: V((x, y, .655)) + u * (s - .5) * .18 * (1 - (.55 + .3 * (i % 3) / 2) * t) + o * (.012 * sin(s * 9 + i) + .012 * t) + V((0, 0, t * (h * .5 + .035) * (.75 + .5 * abs(sin(s * 4 + i))))), 0xf0e0ff if i % 2 else 0xfff6e8, CLOTH, .004)
+        p.cloth(3, 2, lambda s, t: inside(V((x, y, .655)) + u * (s - .5) * .18 * (1 - (.55 + .3 * (i % 3) / 2) * t) + o * (.012 * sin(s * 9 + i) + .012 * t) + V((0, 0, t * (h * .5 + .035) * (.75 + .5 * abs(sin(s * 4 + i)))))), 0xf0e0ff if i % 2 else 0xfff6e8, CLOTH, .004)
     # ------ the face: cross, and it has no idea why it is here
     for s, r, up, sl in ((-1, .074, .62, .30), (1, .062, .26, .42)):
         p.eye(T((s * .108, .272, .508)) @ rz(-s * .10) @ D(r, r * .82, r * 1.08), (-s * .10, .06 if s < 0 else -.04), iris=0x7a5428, lid=PAPER2, up=up, low=.80, slant=-s * sl, seg=14, pupil=.32, ir=.56)
