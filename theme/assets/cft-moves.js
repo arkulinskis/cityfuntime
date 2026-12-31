@@ -9,6 +9,7 @@
        violet = a swing at head height: ROLL under it (Shift + A or D + Space)
        orange = a ring that shuts on you: DASH out through it
        yellow = red light: DON'T MOVE while it looks
+       green  = a doormat: the only safe place inside a big red shape
      The shape follows you, then LOCKS (a flash and a tick) for the last stretch: that is the moment to dodge.
    - Dodge right before a hit = the old perfect dodge (slow motion + flurry, cft-wild.js). (The shield, G, is gone since 2026-12-26: a dodge is the defence, and it opens the figment: cft-fun F.crack.)
    - Only a few figments attack at once (D.MOVES.tokens); the others circle you, so a crowd stays readable.
@@ -35,7 +36,7 @@ function attach(G, api) {
   const sfx = k => { if (G.chaos && G.chaos.sfx && G.chaos.sfx[k]) G.chaos.sfx[k](); };
   const M = { teles: [], bombs: [], waves: [], puddles: [], walls: [] };
   let alive = true, rootT = 0, slowT = 0, tipT = 0;
-  const HUE = { hit: 0xff2e43, jump: 0x28c8ff, roll: 0xb45cff, goo: 0x6fe04a, web: 0xf4f1ff, dash: 0xff8a1a, still: 0xffd21f };
+  const HUE = { hit: 0xff2e43, jump: 0x28c8ff, roll: 0xb45cff, goo: 0x6fe04a, web: 0xf4f1ff, dash: 0xff8a1a, still: 0xffd21f, safe: 0x2fe07a };
 
   // ------------------------------------------------------------------ shapes on the ground
   // A 11 x 11 grid laid over the terrain (so it follows hills and kerbs), drawn by one shader: a bright edge, a glow that
@@ -77,13 +78,13 @@ function attach(G, api) {
     mesh.frustumCulled = false; mesh.renderOrder = 4;
     return { mesh, shape: 'circle' };
   }
-  const KIND = { circle: 0, ring: 1, cone: 2, lane: 3 }, PAT = { hit: 0, jump: 1, roll: 2, goo: 3, web: 0, dash: 4, still: 5 };
+  const KIND = { circle: 0, ring: 1, cone: 2, lane: 3 }, PAT = { hit: 0, jump: 1, roll: 2, goo: 3, web: 0, dash: 4, still: 5, safe: 5 };
   // o: {shape, hue, x, z, yaw, r, r0 (ring: inner), arc (cone: degrees), len, w (lane)}; yaw = a figure's facing (-z)
   function tele(o) {
     const q = pool.pop() || newTele();
     Object.assign(q, { r: 1, r0: 0, arc: 90, len: 1, w: 1, yaw: 0, k: 0, a: 1, near: false, dx: null, hue: 'hit', y: null, t0: 0, s: 0 }, o);
     q.mesh.material.uniforms.col.value.setHex(HUE[q.hue] || HUE.hit);
-    q.mesh.material.uniforms.kind.value = KIND[q.shape]; q.mesh.material.uniforms.pat.value = PAT[q.hue] || 0;
+    q.mesh.material.uniforms.kind.value = KIND[q.shape]; q.mesh.material.uniforms.pat.value = PAT[q.hue] || 0; q.mesh.renderOrder = q.hue === 'safe' ? 5 : 4;
     lay(q, true); W.scene.add(q.mesh); M.teles.push(q);
     return q;
   }
@@ -122,11 +123,11 @@ function attach(G, api) {
   // out or had just woken up (2026-12-26). The statue is the exception; MEGA figments keep their own rules.
   function dodged(how, m, p0) {
     if (!F.awake()) return false;
-    if (m && !m.mega && !/^(still|jump|roll)$/.test(how) && !F.moved(p0 || (m.mv && m.mv.p0))) return false;
+    if (m && !m.mega && !/^(still|jump|roll|home)$/.test(how) && !F.moved(p0 || (m.mv && m.mv.p0))) return false;
     if (m && G.fun.crack) G.fun.crack(m, how);
     api.bump('teledodges'); api.bump('dodges');
     const p = P();
-    W.pop(p.x, p.y + 2.3, p.z, how === 'jump' ? pick(['OVER IT!', 'HOP!', 'SKIPPED IT!']) : how === 'roll' ? pick(['UNDER IT!', 'LIMBO!', 'TOO LOW!']) : how === 'still' ? pick(['STATUE!', 'WHO, ME?', 'NOT A TWITCH!']) : how === 'gap' ? pick(['THROUGH THE GAP!', 'THREADED IT!', 'MIND THE GAP!']) : pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
+    W.pop(p.x, p.y + 2.3, p.z, how === 'jump' ? pick(['OVER IT!', 'HOP!', 'SKIPPED IT!']) : how === 'roll' ? pick(['UNDER IT!', 'LIMBO!', 'TOO LOW!']) : how === 'still' ? pick(['STATUE!', 'WHO, ME?', 'NOT A TWITCH!']) : how === 'home' ? pick(['HOME, SWEET HOME!', 'SAFE ON THE MAT!', 'FEET WIPED!']) : how === 'gap' ? pick(['THROUGH THE GAP!', 'THREADED IT!', 'MIND THE GAP!']) : pick(D.HYPE ? D.HYPE.dodge : ['DODGED!']), '#20c997', 0.9);
     if (G.hero) G.hero.event('dodge', {});
     return true;
   }
@@ -275,21 +276,22 @@ function attach(G, api) {
     sign(m, K);
     m.mv.B.tell(m, m.mv);
     if (K.say) W.say(m.obj, pick(K.say), 1.2);
+    cry(m);
     if (tipT < 5 && (!M._tipHue || !M._tipHue[K.hue || 'hit'])) {   // the first of each colour: what it means
       M._tipHue = M._tipHue || {}; M._tipHue[K.hue || 'hit'] = 1; tipT++;
       const s = G.save.fun || (G.save.fun = {}); s.hues = s.hues || {};
-      if (!s.hues[K.hue || 'hit'] && U.words.first('hue:' + (K.hue || 'hit'))) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.' }[K.hue || 'hit']); }
+      if (!s.hues[K.hue || 'hit'] && U.words.first('hue:' + (K.hue || 'hit'))) { s.hues[K.hue || 'hit'] = 1; U.toast({ hit: '🔴 A red shape on the ground: a hit lands there when it fills up. Get out, or dodge: A or D + Space.', jump: '🔵 A blue wave: jump over it (Space).', roll: '🟣 A violet swing: roll under it (Shift + A or D + Space).', dash: '🟠 A ring is closing on you: dash out through it (A or D + Space) before it shuts.', still: '🟡 Red light! Stand perfectly still until it looks away.', safe: '🟢 Get on a green doormat before the red fills up. Everything else gets hit.' }[K.hue || 'hit']); }
     }
   }
   // the sign over its head: ❗, or what to do
   function sign(m, K) {
     unsign(m); if (m.mega) return;   // it shouts instead (cft-camp.js)
-    const c = { jump: ['⤴ JUMP', '#1687c9'], roll: ['⤵ ROLL', '#7a35d6'], dash: ['⇥ DASH OUT', '#d9620e'], still: ['✋ FREEZE', '#b98600'] }[K.hue] || ['!', '#ff3b30'], s = m.obj.userData.size || 1;
+    const c = { jump: ['⤴ JUMP', '#1687c9'], roll: ['⤵ ROLL', '#7a35d6'], dash: ['⇥ DASH OUT', '#d9620e'], still: ['✋ FREEZE', '#b98600'], safe: ['⌂ DOORMAT', '#12804a'] }[K.hue] || ['!', '#ff3b30'], s = m.obj.userData.size || 1;
     m.mvTag = W.label(c[0], { bg: c[1], fg: '#ffffff', size: 54, height: K.hue ? 0.6 : 0.75, border: '#1f1a3d', depthTest: false, sign: true });
     m.mvTag.position.y = ((m.obj.userData.h || 1.6) + 0.9) / s; m.obj.add(m.mvTag);
   }
   function unsign(m) { if (!m.mvTag) return; m.obj.remove(m.mvTag); if (m.mvTag.material.map) m.mvTag.material.map.dispose(); m.mvTag.material.dispose(); m.mvTag = null; }
-  function clear(m, v) { for (const q of v.q) drop(q); v.q.length = 0; }
+  function clear(m, v) { if (v.B.off) v.B.off(m, v); for (const q of v.q) drop(q); v.q.length = 0; }
   M.cancel = function (m) {
     const v = m.mv;
     unsign(m);
@@ -377,6 +379,7 @@ function attach(G, api) {
         const lost = Math.hypot(e.x - x, e.z - z);
         m.x = e.x; m.z = e.z; put(m); m.obj.rotation.y = v.yaw;
         if (q) q.a = Math.max(0, 1 - v.t * sp / v.K.len);
+        if (v.K.trail && (v.tr = (v.tr || 0) + sp * dt) > 2.8) { v.tr = 0; puddle(m.x - f.x * (m.r + 1), m.z - f.z * (m.r + 1), 1.4, v.K.trail); }
         if (Math.random() < dt * 14) W.burst(m.x, m.obj.position.y + 0.2, m.z, '💨', 1, { spread: 0.8, up: 0.8, size: 0.5, life: 0.4 });
         if (!v.hit && (!q || inside(q, p.x, p.z, 0.5)) && Math.hypot(p.x - m.x, p.z - m.z) < m.r + 0.8 && Math.abs(p.y - m.obj.position.y) < 1.7) { v.hit = true; land(m, true, O(v.K)); if (m.mv !== v) return 0; }
         if (lost > sp * dt * 0.6 && v.t > 0.08) {
@@ -472,7 +475,7 @@ function attach(G, api) {
         if (W.clearAt && !W.clearAt(x, z, m.r)) { x = p.x - Math.sin(yaw) * 2; z = p.z - Math.cos(yaw) * 2; }
         W.burst(m.x, m.obj.position.y + 1, m.z, '💨', 5, { spread: 1.5, up: 1, size: 0.6 });
         if (!W.clearAt || W.clearAt(x, z, 0.4)) { m.x = x; m.z = z; } put(m); turn(m, p.x, p.z, 1);
-        W.pop(m.x, m.obj.position.y + 2.4, m.z, 'BOO!', '#ffffff', 0.8); sfx('squeak');
+        W.pop(m.x, m.obj.position.y + 2.4, m.z, v.K.pop || 'BOO!', '#ffffff', 0.8); sfx('squeak');
         v.q.push(tele({ shape: 'circle', x: m.x, z: m.z, r: v.K.r + m.r }));
       },
       act(m, v, dt) { const k = Math.min(1, v.t / v.K.after), q = v.q[0], p = P(); void dt; v.scale = Math.min(1, 0.2 + k * 1.6); q.k = k; if (inside(q, p.x, p.z)) q.near = true; if (k < 1) return 0.1; W.burst(m.x, m.obj.position.y + 1, m.z, v.K.e || '👻', 5, { spread: 2.5, up: 2, size: 0.6 }); strikeTeles(m, v.q, O(v.K)); return -1; },
@@ -564,7 +567,7 @@ function attach(G, api) {
     freeze: {
       tell(m, v) { v.q.push(tele({ shape: 'circle', hue: 'still', x: m.x, z: m.z, r: v.K.r })); v.q[0].a = 0.6; },
       aim(m, v, dt) { const p = P(); turn(m, p.x, p.z, dt * 8); },
-      go(m, v) { const p = P(); v.px = p.x; v.pz = p.z; v.py = p.y; v.moved = 0; sfx('honk'); W.pop(m.x, m.obj.position.y + 2.6, m.z, 'RED LIGHT!', '#ff3b30', 1); v.q[0].mesh.material.uniforms.col.value.setHex(HUE.hit); },
+      go(m, v) { const p = P(); v.px = p.x; v.pz = p.z; v.py = p.y; v.moved = 0; sfx('honk'); W.pop(m.x, m.obj.position.y + 2.6, m.z, v.K.look || 'RED LIGHT!', '#ff3b30', 1); v.q[0].mesh.material.uniforms.col.value.setHex(HUE.hit); },
       act(m, v, dt) {
         const K = v.K, p = P(), q = v.q[0], sp = Math.hypot(p.x - v.px, p.z - v.pz) / Math.max(dt, 0.001), up = Math.abs(p.y - v.py) / Math.max(dt, 0.001);
         v.px = p.x; v.pz = p.z; v.py = p.y; q.k = v.t / K.secs; q.a = 0.85;
@@ -590,6 +593,82 @@ function attach(G, api) {
     for (const s of g.pl) { const x = v.x0 + f.x * a + rx * s.userData.u, z = v.z0 + f.z * a + rz * s.userData.u; s.position.set(x, gy(x, z) + 1, z); s.scale.y = 2 * Math.max(0.05, k); }
   }
   function unwall(g) { const i = M.walls.indexOf(g); if (i >= 0) M.walls.splice(i, 1); for (const s of g.sp) { W.scene.remove(s); s.material.dispose(); } for (const s of g.pl) W.scene.remove(s); }
+  // ------------------------------------------------------------------ the figments of levels 310 to 400 (cft-foes-late.js, 2026-12-31)
+  // what a kind sounds like as it starts an attack (D.KIND_CRY), at most one voice every 0.35 s
+  let cryT = -9;
+  function cry(m) {
+    const l = D.KIND_CRY && D.KIND_CRY[m.kind], S = G.chaos && G.chaos.synth, p = P(), now = G.rt.t; if (!l || !S || (now >= cryT && now - cryT < 0.35)) return;
+    const d = Math.hypot(p.x - m.x, p.z - m.z); if (d > 30) return;
+    cryT = now; const g = 1 - d / 40;
+    for (const c of l) { const go = () => { if (!alive) return; if (c[1] === 'n') S.noise(c[2], c[3] * g, c[4], c[5]); else S.chirp(c[2], c[3], c[4], c[5], c[6] * g); }; if (c[0]) setTimeout(go, c[0] * 1000); else go(); }
+  }
+  let beamG = null, beamM = null;   // the lamp's beam: one cone, its tip in the lamp, its foot on the circle
+  const DOWN = new THREE.Vector3(0, -1, 0), beamD = new THREE.Vector3();
+  function newBeam() {
+    if (!beamG) { beamG = new THREE.ConeGeometry(1, 1, LOW ? 12 : 24, 1, true); beamG.translate(0, -0.5, 0); beamM = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, fog: false }); }
+    const b = new THREE.Mesh(beamG, beamM); b.renderOrder = 5; b.frustumCulled = false; W.scene.add(b); return b;
+  }
+  function layBeam(m, q, b) {
+    const h = (m.obj.userData.h || 3) * 0.93, f = fwd(m.obj.rotation.y), x = m.x + f.x * m.r, y = m.obj.position.y + h, z = m.z + f.z * m.r;
+    beamD.set(q.x - x, gy(q.x, q.z) + 0.1 - y, q.z - z); const len = beamD.length() || 1; beamD.divideScalar(len);
+    b.position.set(x, y, z); b.quaternion.setFromUnitVectors(DOWN, beamD); b.scale.set(q.r, len, q.r);
+  }
+  Object.assign(TYPES, {
+    // a spotlight that hunts you: slower than you run, and it stings while you stand in it
+    spot: {
+      tell(m, v) { const p = P(); v.q.push(tele({ shape: 'circle', x: p.x, z: p.z, r: v.K.r })); v.beam = newBeam(); layBeam(m, v.q[0], v.beam); },
+      aim(m, v, dt) { const p = P(), q = v.q[0], k = Math.min(1, dt * 5); turn(m, p.x, p.z, dt * 8); q.x += (p.x - q.x) * k; q.z += (p.z - q.z) * k; layBeam(m, q, v.beam); },
+      act(m, v, dt) {
+        const K = v.K, p = P(), q = v.q[0], dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, K.speed * dt);
+        q.x += dx / d * s; q.z += dz / d * s; q.k = 1; lay(q); turn(m, q.x, q.z, dt * 8); layBeam(m, q, v.beam);
+        const in_ = inside(q, p.x, p.z); if (in_) q.near = true;
+        v.cd = (v.cd || 0) - dt;
+        if (in_ && v.cd <= 0 && height() < 2.4) { v.cd = K.every || 0.7; if (land(m, true, O(K)) === 'hit') v.hit = true; if (m.mv !== v) return 0; }
+        if (v.t < K.secs) return 0.1;
+        if (q.near && !v.hit) dodged('', m);
+        return -1;
+      },
+      off(m, v) { if (v.beam) { W.scene.remove(v.beam); v.beam = null; } },
+    },
+    // the two hands of a clock go round it, a long one and a short one: jump over each as it comes by
+    hands: {
+      tell(m, v) { const p = P(), K = v.K, y = faceYaw(m, p.x, p.z); v.dir = Math.random() < 0.5 ? -1 : 1; for (const [len, a] of [[K.len, 1.1], [K.len2, 1.1 + Math.PI]]) v.q.push(tele({ shape: 'lane', hue: 'jump', x: m.x, z: m.z, len: len + m.r, w: K.w, yaw: y - v.dir * a })); },
+      act(m, v, dt) {
+        const K = v.K, p = P(), a = v.dir * K.turn * dt * Math.min(1, v.t * 2.5);
+        v.cd = (v.cd || 0) - dt; v.turned = (v.turned || 0) + Math.abs(a);
+        for (const q of v.q) {
+          q.yaw += a; q.k = 1; lay(q);
+          if (v.cd <= 0 && inside(q, p.x, p.z, 0.1)) { const r = land(m, true, O(K)); if (r !== 'none') v.cd = 0.55; if (m.mv !== v) return 0; }
+        }
+        m.obj.rotation.y = v.q[0].yaw;   // the long hand is its sword
+        if (Math.random() < dt * 8) { const q = v.q[0], f = fwd(q.yaw); W.burst(m.x + f.x * q.len * 0.9, gy(m.x, m.z) + 0.6, m.z + f.z * q.len * 0.9, '✨', 1, { spread: 0.5, up: 1, size: 0.45, life: 0.35 }); }
+        return v.turned < K.turns * Math.PI * 2 ? 0.1 : -1;
+      },
+    },
+    // everything round it is hit, except a few green doormats: get on one
+    safe: {
+      tell(m, v) {
+        const p = P(), K = v.K, n = K.mats, a0 = Math.random() * 6.283; v.sp = [];
+        v.q.push(tele({ shape: 'circle', hue: 'hit', x: m.x, z: m.z, r: K.r + m.r })); v.q[0].a = 0.8;
+        for (let i = 0; i < n; i++) {
+          let x = 0, z = 0, ok = false;
+          for (let t = 0; t < 14 && !ok; t++) { const a = a0 + i / n * 6.283 + t * 0.45, d = K.matR + 1.9 + (i + t) % 3 * 0.7; x = p.x + Math.cos(a) * d; z = p.z + Math.sin(a) * d; ok = Math.hypot(x - m.x, z - m.z) > m.r + K.matR * 0.6 && (!W.clearAt || W.clearAt(x, z, 0.5)); }
+          if (!ok && i) continue;   // no room there: one mat less
+          const y = faceYaw(m, x, z), f = fwd(y), l = K.matR * 1.5;   // a mat is a rectangle: green rounds are goo
+          v.q.push(tele({ shape: 'lane', hue: 'safe', x: x - f.x * l / 2, z: z - f.z * l / 2, yaw: y, len: l, w: K.matR * 2.1 }));
+          const s = W.emojiSprite('🏠', 0.9); s.position.set(x, gy(x, z) + 1.7, z); W.scene.add(s); v.sp.push(s);
+        }
+      },
+      aim(m, v, dt) { const p = P(); turn(m, p.x, p.z, dt * 8); },
+      go(m, v) {
+        const p = P(), q = v.q[0], home = v.q.some((o, i) => i && inside(o, p.x, p.z, 0.25)), n = LOW ? 5 : 10;
+        for (let i = 0; i < n; i++) { const a = i / n * 6.283, r = q.r * (0.35 + 0.5 * (i % 2)); W.burst(q.x + Math.cos(a) * r, gy(q.x, q.z) + 0.4, q.z + Math.sin(a) * r, '🏠', 1, { spread: 1, up: 4, size: 0.7, life: 0.6 }); }
+        W.shakeAt(m.x, m.z, 0.35, 14); sfx('boom');
+        if (home) { if (inside(q, p.x, p.z)) dodged('home', m); } else strikeTeles(m, [q], Object.assign(O(v.K), { hue: 'hit' }));
+      },
+      off(m, v) { for (const s of v.sp || []) { W.scene.remove(s); s.material.dispose(); } v.sp = null; },
+    },
+  });
   M.types = Object.keys(TYPES);
 
   // something is about to hit you (cft-world: S + Space hops backwards; cft-ui)
@@ -615,7 +694,7 @@ function attach(G, api) {
   };
   M.kit = { tele, drop, lay, land, dodged, wave, puddle, slow: M.slow };   // cft-camp.js draws a MEGA's stomp, boulder and fire with it
   M.test = { tele, drop, land, wave, bomb, puddle, tokens, big };
-  M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); WALL_G.dispose(); WALL_M.dispose(); for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };
+  M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); WALL_G.dispose(); WALL_M.dispose(); if (beamG) { beamG.dispose(); beamM.dispose(); } for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };
   return M;
 }
 

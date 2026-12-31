@@ -99,6 +99,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 20 | cft-doing-data.js | adds `D.DOING` | words and numbers of cft-doing.js | its header |
 | 21 | cft-family-data.js | adds `D.FAMILY` | words and numbers of cft-family.js | its header |
 | 22 | cft-grudge-data.js | adds `D.GRUDGE` | words and numbers of cft-grudge.js | its header |
+| 23 | cft-foes-late.js | adds to `D.MONSTERS`, `D.FOES`, `D.MOVES`; `D.FOE_MODELS`, `D.KIND_CRY` | the ten figments of levels 310 to 400: numbers, names, lines, voices, attacks | its header |
 | 23 | cft-blocks-data.js | `D.BLOCKS` | which story and which missions live in which 2 km block (since 2026-12-29) | [cft-blocks](modules/cft-blocks.md) |
 | 24 | cft-street-lines.js | `D.STREET` | plug-in list: what people say in the street | [street-life](street-life.md) |
 | 25 | cft-tiles.js | `TileMaker` | MVT/protobuf decoder → sub-tiles | [cft-tiles](modules/cft-tiles.md) |

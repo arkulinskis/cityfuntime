@@ -88,6 +88,16 @@ window.__movesOut = []; window.__movesDone = false;
     ok(!unsafe.length, 'out of the shape, none of them do' + (unsafe.length ? ': except ' + unsafe.join(', ') : ''));
     ok(!stuck.length, 'every attack ends' + (stuck.length ? ': not ' + stuck.join(', ') : ''));
 
+    // ---------- the late figments' three new ones (2026-12-31): a doormat, the clock's hands, the spotlight
+    { const start = (kind, id, d) => { clear(); back(); M.mercy = 0; const m = F.spawnMonster(kind, sp.x, sp.z - d, { hp: 9999 }); m.aggro = 999; m.x = sp.x; m.z = sp.z - d; sim(1); m.stun = m.wind = m.recover = 0; M.force(m, id); return m; };
+      let m = start('landlord', 'houserules', 5), hp = F.hp(), mats = M.teles.filter(q => q.hue === 'safe').length, q = M.teles.find(q => q.hue === 'safe'), t = 0; sim(8); if (q) { pp.x = q.x - Math.sin(q.yaw) * q.len / 2; pp.z = q.z - Math.cos(q.yaw) * q.len / 2; } for (; t < 120 && m.mv; t++) sim(1);
+      ok(mats >= 1 && F.hp() === hp && !m.mv, 'house rules: on one of the ' + mats + ' doormats nothing hits you');
+      m = start('clock', 'clockhands', 5); hp = F.hp(); const j0 = c('teledodges'); let over = 0;
+      for (t = 0; t < 300 && m.mv; t++) { if (m.mv.phase === 'act') { const near = M.teles.some(q => q.shape === 'lane' && M.inside(q, pp.x, pp.z, 1.6)); if (near) over = 10; } pp.x = sp.x; pp.z = sp.z; pp.y = W.standAt(pp.x, pp.z) + (over-- > 0 ? 1 : 0); sim(1); }
+      ok(F.hp() === hp && c('teledodges') - j0 >= 2 && !m.mv, 'the clock\'s hands: jumped over (' + (c('teledodges') - j0) + ' times), they miss');
+      m = start('lamp', 'spotlight', 8); hp = F.hp(); const kids = W.scene.children.length; for (t = 0; t < 300 && m.mv; t++) { const a = t * 0.06; pp.x = sp.x + Math.sin(a) * 4 * Math.min(1, t / 20); pp.z = sp.z + (1 - Math.cos(a)) * 4; sim(1); }
+      ok(F.hp() === hp && !m.mv && W.scene.children.length <= kids, 'the spotlight never catches you while you run, and its beam goes out'); m = start('lamp', 'spotlight', 8); M.cancel(m); clear(); ok(!M.teles.length, 'an attack that is stopped leaves nothing on the ground'); }
+
     // ---------- the colours: jump the blue, roll under the violet; a miss counts
     clear(); back(); { const m = F.spawnMonster('brute', sp.x, sp.z - 3, { hp: 9999 }); m.mcd = 99; m.recover = 9; const t0 = c('teledodges'), hp = F.hp();
       M.mercy = 0; W.player.pos.y += 1.2; const r1 = M.test.land(m, true, { hue: 'jump', mul: 1 }); back(); W.dodge(1, 0, 1, true); W.player.dodge.t = 0.42; const r2 = M.test.land(m, true, { hue: 'roll', mul: 1 });

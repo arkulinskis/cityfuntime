@@ -34,6 +34,9 @@ KINDS = {
 }
 
 
+EXTRA = {}   # more bump recipes from a script of its own (tools/figments_late.py): name -> fn(N, link, P, noise, mt, mix, out, col) -> (height, colour)
+
+
 class Fig:
     def __init__(self, name, height):
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -231,6 +234,7 @@ class Fig:
         elif bump == "fur": hgt = noise(26, 6, 0.7, 1.4)
         elif bump == "weave":
             a = N("ShaderNodeTexWave"); a.inputs["Scale"].default_value = 26; link(P, a.inputs["Vector"]); b = N("ShaderNodeTexWave"); b.bands_direction = "Z"; b.inputs["Scale"].default_value = 26; link(P, b.inputs["Vector"]); hgt = mt("ADD", a.outputs["Fac"], b.outputs["Fac"])
+        elif bump in EXTRA: hgt, out = EXTRA[bump](N, link, P, noise, mt, mix, out, col)
         geo = N("ShaderNodeNewGeometry")
         met = metal
         if edge:   # chipped edges: bright bare metal on paint, lighter dust elsewhere

@@ -4,7 +4,7 @@ window.__foesOut = []; window.__foesDone = false;
 (async () => {
   const out = window.__foesOut, T0 = Date.now();
   const ok = (c, m) => out.push((c ? 'PASS ' : 'FAIL ') + m + '  [' + Math.round((Date.now() - T0) / 1000) + 's]');
-  const G = window.__cft, W = G.W, U = G.ui, s = G.save, D = G.D, F = G.fun, V = G.foes, X = D.FOES, p = W.player.pos;
+  const G = window.__cft, W = G.W, U = G.ui, s = G.save, D = G.D, F = G.fun, V = G.foes, M = G.moves, X = D.FOES, p = W.player.pos;
   window.CFT_TEST = Object.assign(window.CFT_TEST || {}, { norender: true, calm: true, noLuck: true, outposts: false });
   const banners = [], ub = U.banner; U.banner = (a, b, c) => { banners.push(a + ' | ' + b); };
   const clear = () => { for (const m of F.monsters.slice()) F.removeMonster(m); };
@@ -17,18 +17,19 @@ window.__foesOut = []; window.__foesDone = false;
   try {
     U.closeAll(); G.rt.busy = false; s.settings.sound = false; s.m['c1-couch'] = { s: 'done', done: 1 }; clear(); wipe();
     const kinds = V.order();
-    ok(kinds.length === 25 && X.ladder.length === 25 && kinds.every(k => X.ladder.some(a => a[0] === k)), 'every ordinary figment is on the ladder (' + kinds.length + ')');
+    ok(kinds.length >= 25 && X.ladder.length === kinds.length && kinds.every(k => X.ladder.some(a => a[0] === k)), 'every ordinary figment is on the ladder (' + kinds.length + ')');
     level(1);
     ok(pool(true).sort().join() === 'cone,rat,slime', 'level 1: ' + pool(true).join(', '));
+    const to200 = kinds.filter(k => D.MONSTERS[k].lvl <= 200);
     const at = [1, 10, 50, 100, 200].map(L => kinds.filter(k => D.MONSTERS[k].lvl <= L).length);
     ok(at[0] === 3 && at[4] === 25 && kinds.filter(k => D.MONSTERS[k].lvl <= 199).length === 24, 'kinds at level 1 / 10 / 50 / 100 / 200: ' + at.join(' / '));
-    const steps = [...new Set(X.ladder.map(a => a[1]).concat(X.tints.map(t => t.lvl), X.bulks.map(b => b.lvl)))].sort((a, b) => a - b);
+    const steps = [...new Set(X.ladder.map(a => a[1]).concat(X.tints.map(t => t.lvl), X.bulks.map(b => b.lvl)))].filter(l => l <= 200).sort((a, b) => a - b);
     let gap = 0; for (let i = 1; i < steps.length; i++) gap = Math.max(gap, steps[i] - steps[i - 1]);
     ok(gap <= 20, 'something new at least every ' + gap + ' levels: ' + steps.join(' '));
     // the models are fetched when they are due
     level(200); V.tick(10);
-    for (let i = 0; i < 120 && !kinds.every(k => W.monsterReady(k)); i++) await sleep(250);
-    ok(kinds.every(k => W.monsterReady(k)), 'all models arrive once they are due');
+    for (let i = 0; i < 120 && !to200.every(k => W.monsterReady(k)); i++) await sleep(250);
+    ok(to200.every(k => W.monsterReady(k)), 'all models arrive once they are due');
     // introductions
     level(3); G.rt.t += 1000;
     ok(!F.canSpawn('bin', false) && F.canSpawn('bin', false, true), 'a stranger stays out of the ordinary mix');
@@ -45,7 +46,7 @@ window.__foesOut = []; window.__foesDone = false;
     level(9); s.fun.met.sock = 1;
     ok(!V.plan(pool(false), false, p.x, p.z, false).intro && V.plan(pool(false), false, p.x, p.z, true).kind === 'spitter', 'no shooter before the campaign lets shooters out');
     // the crew
-    level(200); know(kinds);
+    level(200); know(to200);
     const P0 = pool(true), c1 = V.crew(P0, 100, 100), c2 = V.crew(P0, 110, 120), day = s.day; let differ = 0, all = new Set();
     for (let i = 0; i < 30; i++) { const c = V.crew(P0, i * 700, 0); c.forEach(k => all.add(k)); if (c.join() !== c1.join()) differ++; }
     s.day = day + 1; const c3 = V.crew(P0, 100, 100); s.day = day;
@@ -78,6 +79,26 @@ window.__foesOut = []; window.__foesDone = false;
     // an old save: bonked before, still too low for it
     wipe(); level(5); s.counters.bonk_brute = 4; ok(!F.canSpawn('brute', true), 'an older save: a brute you once bonked waits for its level again'); wipe();
     ok(/new figment/.test(G.rpg.levelText(3)) && /Spicy/.test(G.rpg.levelText(2)), 'the level-up message says who moved in: ' + G.rpg.levelText(3));
+    // ---------- the late ones, levels 310 to 400 (cft-foes-late.js, 2026-12-31): one every ten levels, each introduces itself, and a fight can be won
+    { const late = D.LATE_FOES, bad = [], T = D.MOVES, cities = Object.keys(D.CITY_MONSTERS);
+      ok(late.length === 10 && late.every((k, i) => D.MONSTERS[k].lvl === 310 + i * 10 && kinds.includes(k)), 'ten late figments, one every ten levels: ' + late.map(k => D.MONSTERS[k].lvl + ' ' + k).join(', '));
+      for (const k of late) { const d = D.MONSTERS[k], mv = T.kinds[k] || [];
+        if (mv.length < 4 || new Set(mv.map(id => (T.list[id] || {}).t)).size < 3 || mv.some(id => !T.list[id] || !M.types.includes(T.list[id].t))) bad.push(k + ' attacks');
+        if (!D.DMG_TYPES.every(t => d.weak[t[0]] > 0) || !/^Weak to/.test(V.weakText(d))) bad.push(k + ' weakness');
+        if (!(D.KIND_LINES[k] || []).length || !(D.KIND_CRY[k] || []).length || !(D.MONSTER_LOCAL[k] || []).length || !cities.every(c => D.CITY_MONSTERS[c][k])) bad.push(k + ' words'); }
+      ok(!bad.length, 'each has four attacks of three types, a weakness, a voice, lines and a name in every city' + (bad.length ? ': not ' + bad.join(', ') : ''));
+      const xp = late.map(k => D.MONSTERS[k].xp), hp = late.map(k => D.MONSTERS[k].hp); ok(xp.every((v, i) => !i || v > xp[i - 1]) && hp[9] > hp[0] && xp[0] > D.MONSTERS.plow.xp, 'each is worth more than the one before (' + xp.join(' ') + ' XP)');
+      clear(); wipe(); level(309); know(kinds.filter(k => !late.includes(k))); ok(late.every(k => !F.canSpawn(k, true)), 'level 309: none of them yet');
+      const no = [], shy = [], lost = [];
+      for (const k of late) { const L = D.MONSTERS[k].lvl; level(L); G.rt.t += 1000; V.intro = null; V.lastIntro = -999; V.tick(10); for (let i = 0; i < 80 && !W.monsterReady(k); i++) await sleep(250);
+        if (!W.monModels[k]) lost.push(k);
+        const pl = V.plan(pool(true), true, p.x, p.z, true); if (!(pl && pl.intro && pl.kind === k && pl.n === 1)) shy.push(k + ' (' + (pl && pl.kind) + ')');
+        if (!/new figment/.test(G.rpg.levelText(L))) shy.push(k + ' level text');
+        const q = F.spawnMonster(k, p.x + 8, p.z); V.introduce(q); const x0 = s.xp; F.hitMonster(q, { dmg: 1e9, word: 'T' }); if (!V.met(k) || !(s.xp > x0) || !F.canSpawn(k, true, true)) no.push(k); clear(); }
+      ok(!lost.length, 'their models arrive' + (lost.length ? ': not ' + lost.join(', ') : '')); ok(!shy.length, 'each introduces itself at its level' + (shy.length ? ': not ' + shy.join(', ') : '')); ok(!no.length, 'and once beaten it is known and joins the mix' + (no.length ? ': not ' + no.join(', ') : ''));
+      // a fight, in numbers: how much of you a plain hit takes, armour counted
+      const rows = []; let fair = true; for (const k of late) { level(D.MONSTERS[k].lvl); const q = F.spawnMonster(k, p.x + 8, p.z), share = D.calc.armorCut(q.atk, F.armor()) / F.maxHp(); rows.push(k + ' ' + Math.round(share * 100) + '%'); if (!(share > 0.05 && share < 0.45)) fair = false; clear(); }
+      ok(fair, 'a hit takes a good bite, never half of you: ' + rows.join(', ')); }
     // the real spawner
     clear(); wipe(); level(1); window.CFT_TEST.calm = false; s.clock = 23; G.rt.t += 1000; const seen = {}, al = G.allow; G.allow = () => true;
     const home = G.homeSpot(), q = W.randomWalkSpot(home.x, home.z, 150, 400); if (q) W.teleport(q.x, q.z, 0);

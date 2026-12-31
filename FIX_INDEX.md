@@ -27,6 +27,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | You in the arrow games | `cft-dance.js` | `CFTDance.attach`, `start` | --game |
 | Figments' attack patterns, dodging | `cft-moves.js` | `M.think` `M.run`, floor marks | --moves |
 | Which figments come, sizes, colours | `cft-foes.js` | `plan` `roll` `introduce` | --foes |
+| The ten figments of levels 310 to 400: numbers, names, lines, voices, attacks | `cft-foes-late.js` (models: tools/figments_late.py) | `LATE` `D.KIND_CRY` `D.FOE_MODELS` | --foes --moves |
 | Opening nightmare, waking up, missions map, elements, MEGAs, storms, fire | `cft-camp.js` | `startIntro` `introTick` `endIntro` `wakeTalk` `K.allow` `K.power` | --camp |
 | The five needs and the healing story | `cft-life.js` | `G.life`, `D.LIFE` | --life |
 | The three villains | `cft-story.js` | `G.story`; words in cft-story-data.js | --story |
