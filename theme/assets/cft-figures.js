@@ -1709,7 +1709,7 @@ function create(X) {
   // real objects. Loaded in the background after the world starts; until then (or without THREE.GLTFLoader) every
   // figment is the built one. W.animateMonster plays the clips: idle / walk / run, the attack while it winds up
   // (userData.act = 'wind', set by cft-fun), a flinch when hurt.
-  const MON_MODELS = { slime: ['greenblob', 'pinkblob', 'spikyblob'], blob: ['spikyblob'], sock: ['ghost'], wisp: ['ghostskull'], pigeon: ['fatpigeon'],
+  const MON_MODELS = { slime: ['greenblob', 'pinkblob'], blob: ['spikyblob'], sock: ['ghost'], wisp: ['ghostskull'], pigeon: ['fatpigeon'],
     gull: ['pigeon'], raccoon: ['ninja'], worm: ['fish'], gargoyle: ['bluedemon'], brute: ['orc'], spitter: ['alien'],
     // our own, sculpted in Blender by tools/figment_models.py (2026-12-24): the old boxes remade, then the city's absurdities
     cone: ['cone'], bin: ['bin'], cart: ['cart'], tomato: ['tomato'], wifi: ['wifi'], rat: ['rat'], spider: ['spider'], goose: ['goose'],
