@@ -25,6 +25,18 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 - [ ] 144. (tests) --hero "stepping out of reach before the strike = DODGED" fails since before this round (also on a2f8d24): the figment of the test never winds up there (`windUp` / `F.walled` in cft-fun)
 
 ## Done
+- [x] 196. (bosses) "tax man - for every million you get you have to fight him... half the money is gone" → Mr. Cuthbert Decimal, voiced; beaten by him you watch your money sawn in half, with a receipt (cft-taxman.js; `--taxman`).
+- [x] 195. (clubs) "add clubs around the city where you can dance... falling down arrows... a recorded mission" → dance clubs to walk into, the falling-arrow game, and a voiced mission that takes you there (cft-club.js; `--club`).
+- [x] 194. (HUD) "put the happenings and notifications on the left... the length of the left side element" → the feed sits under the ticket, exactly as wide.
+- [x] 193. (shopkeepers) "when bonked by shop keepers it should take 30% of health" → each bonk takes 30% of your full health (`D.TUNE.keeper.bonk`); a dodge still avoids it.
+- [x] 192. (street) "more detail to all sidewalk objects... Upgrade storm drain holes" → new models for the things on the pavement and storm drains cut into the kerb (tools/models_street.py).
+- [x] 191. (weird things) "only seen one or two things that i would call weird... more of that please" → far more often, repeats allowed, new playful ones (cft-weird.js, cft-wacky.js; `--wacky`).
+- [x] 190. (shops) "window displays, upgrade them to be more detailed" → richer displays behind the glass (cft-gfx.js `SHOP_WIN`).
+- [x] 189. (street life) "increase people density" → twice as many people in the streets, almost three times as many close to you (`D.TUNE.world`).
+- [x] 188. (graphics) "is it possible to add... anti aliasing? as an enabled setting" → Edge smoothing in the graphics panel (key O): Off, Light, Strong, Ultra.
+- [x] 187. (faces) "some of them have jagged edges especially when emoting" → smoother face shapes, mouths and teeth in every mood (cft-faces.js, cft-figures.js).
+- [x] 186. (houses) "the front triangle of the roofs... just a plain flat surface" → brick, boards, shingles and attic windows in the gables; the wall now meets the pavement through a proper edge; front steps have detail from every side (cft-world.js, cft-gfx.js).
+- [x] 185. (enemies) "add more enemies... progressive uncovering... up to level 400" → 20 new kinds, one every ten levels from 210 to 400, each with its own model, attacks and weak spot, and new colours between them (cft-foes-mid.js, cft-foes-late.js; `--foes`, `--moves`).
 - [x] 184. (metro) "I can't take the metro home now... every time I am close to it the purple of the mission disappears" → the arrow led to the map's bare point for the station and went out 6 m from it, while the stairs stand up to 160 m away. It leads to the stairs now and stays lit until you ride; a block without a station gets a stop, one without room for stairs is ridden from the pavement (`B.entrance`, checked by --blocks).
 - [x] 183. (HUD) "Hud option 1 is perfect let's implement it" → one ticket top left (level with the XP line under it, time, money, day and street, the active mission); round the map: health, energy, happiness, the block's name with its three colours; one row of buttons bottom right. The mission list and count are in the phone; swagger shows only while active.
 - [x] 182. (weapons) "the arch of the weapon range is hidden now" → white on a dark rim, always there on foot, thicker aim path, powers have one too (`A.reachInfo`, `G.camp.reach`).
