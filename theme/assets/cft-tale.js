@@ -44,6 +44,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the figures
   // h hips, n neck (over the hips), s shoulders [x, y] over the hips, l how far apart the legs, k size, mouth [y, z, width], lid [x, y, z, r, colour],
   // b body, hd head, a(m, side) arm, g(m, side) leg, x(u) anything that moves on its own. Everybody faces -z.
+  // With joints: el = the elbow, so far under the shoulder, fo(m, side) = forearm and hand; kn = the knee, sh(m) = shin and foot; lip = colour of an own mouth.
   const SKIN = 0xf3c9a5;
   const FIG = {
     alice: { h: 0.62, n: 0.56, s: [0.17, 0.47], l: 0.08, k: 0.9, mouth: [0.1, -0.205, 0.06], lid: [0.088, 0.215, -0.165, 0.052, SKIN],
@@ -138,7 +139,7 @@ function attach(G, api) {
       g(m) { limb(m, 0xf4e9c8, [0, 0, 0], [0, -0.12, 0], 0.07, 0.075); ball(m, 0xb67c42, 0, -0.2, 0, 0.075); limb(m, 0xd9a366, [0, -0.22, 0], [0, -0.38, 0], 0.034, 0.03); m.add(BALL, 0x6b4a2e, 0, -0.43, -0.05, 0, 0, 0, 0.14, 0.11, 0.27); for (let i = 0; i < 3; i++) m.box(0.12, 0.014, 0.03, 0x8a6540, 0, -0.392 - i * 0.012, -0.07 - i * 0.05, 0.3); },
       x(u) { u.nose = new THREE.Group(); u.nose.add(shape('pnose', m => { limb(m, 0xc98a4a, [0, 0, 0], [0, 0, -1], 0.036, 0.027); for (let i = 1; i < 6; i++) ring(m, 0xb67c42, 0.028, 0.004, 0, 0, -i / 6);  })); u.nose.position.set(0, 0.185, -0.185); u.head.add(u.nose); u.noseL = 0.27; } },
 
-    quixote: { h: 0.86, n: 0.68, s: [0.215, 0.56], l: 0.105, k: 1.06, mouth: [0.075, -0.17, 0.06], lid: [0.066, 0.2, -0.14, 0.034, 0xe3b68e],
+    quixote: { el: 0.25, kn: 0.38, lip: 0xb0604a, h: 0.86, n: 0.68, s: [0.215, 0.56], l: 0.105, k: 1.06, mouth: [0.075, -0.17, 0.06], lid: [0.066, 0.2, -0.14, 0.034, 0xe3b68e],
       b(m) {   // rust, dents and a great deal of dignity
         const A = 0xb3b7bd, A2 = 0x8d9299; lathe(m, A, [[0, -0.06], [0.17, -0.06], [0.16, 0.08], [0.215, 0.3], [0.205, 0.5], [0.09, 0.64], [0, 0.65]], 0, 0, 0, 1, 0.82); limb(m, A2, [0, 0.55, -0.155], [0, 0.05, -0.15], 0.012, 0.012); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) ball(m, 0x6b6f76, s * 0.15, 0.14 + i * 0.09, -0.1, 0.024);
         for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; m.add(BALL, i % 2 ? A : A2, Math.cos(a) * 0.18, -0.13, Math.sin(a) * 0.15, 0, -a + 1.57, 0, 0.15, 0.22, 0.04); } ball(m, 0x9a5a34, 0.09, 0.36, -0.165, 0.09, 0.07, 0.02); ball(m, 0x9a5a34, -0.12, 0.2, -0.14, 0.07, 0.09, 0.02);
@@ -150,15 +151,17 @@ function attach(G, api) {
         limb(m, H, [0, 0.035, -0.13], [0, -0.13, -0.19], 0.045, 0.008); const G1 = 0xd9b04a;   // the barber's basin, a golden helmet to him
         lathe(m, G1, [[0.3, 0], [0.305, 0.018], [0.19, 0.03], [0.175, 0.07], [0.14, 0.15], [0.06, 0.19], [0, 0.195]], 0, 0.31, 0, 0.95, 1.05, -0.06); lathe(m, 0xb98d30, [[0.17, 0.02], [0.24, -0.005], [0.3, 0]], 0, 0.31, 0, 0.95, 1.05, -0.06); ball(m, 0xf0d78a, -0.07, 0.43, -0.11, 0.06, 0.05, 0.03);
       },
-      a(m, s) { ball(m, 0xb3b7bd, 0, 0, 0, 0.17, 0.15, 0.17); limb(m, 0x8d9299, [0, -0.04, 0], [0, -0.24, 0], 0.045, 0.04); ball(m, 0xb3b7bd, 0, -0.25, 0, 0.1); limb(m, 0xb3b7bd, [0, -0.27, 0], [0, -0.42, 0], 0.042, 0.052); ball(m, 0x8a5a34, 0, -0.485, 0, 0.09, 0.11, 0.075); },
-      g(m) { limb(m, 0x8d9299, [0, 0, 0], [0, -0.36, 0], 0.07, 0.055); ball(m, 0xb3b7bd, 0, -0.38, -0.02, 0.13, 0.13, 0.13); limb(m, 0xb3b7bd, [0, -0.42, 0], [0, -0.74, 0], 0.055, 0.045); m.add(BALL, 0x8d9299, 0, -0.81, -0.06, 0, 0, 0, 0.12, 0.1, 0.3); },
+      a(m) { ball(m, 0xb3b7bd, 0, 0, 0, 0.17, 0.15, 0.17); limb(m, 0x8d9299, [0, -0.04, 0], [0, -0.24, 0], 0.045, 0.04); },
+      fo(m) { ball(m, 0xb3b7bd, 0, 0, 0, 0.1); limb(m, 0xb3b7bd, [0, -0.02, 0], [0, -0.17, 0], 0.042, 0.052); ball(m, 0x8a5a34, 0, -0.235, 0, 0.09, 0.11, 0.075); },
+      g(m) { limb(m, 0x8d9299, [0, 0, 0], [0, -0.36, 0], 0.07, 0.055); },
+      sh(m) { ball(m, 0xb3b7bd, 0, 0, -0.02, 0.13, 0.13, 0.13); limb(m, 0xb3b7bd, [0, -0.04, 0], [0, -0.36, 0], 0.055, 0.045); m.add(BALL, 0x8d9299, 0, -0.43, -0.06, 0, 0, 0, 0.12, 0.1, 0.3); },
       x(u) {   // the lance (a curtain pole with ambitions) and Rocinante, half a horse on a stick
-        u.lance = new THREE.Group(); u.lance.add(shape('lance', m => { limb(m, 0x8a5a34, [0, -0.7, 0], [0, 1.75, 0], 0.024, 0.017); m.add(new THREE.ConeGeometry(0.04, 0.2, 10), 0xc9ced6, 0, 1.85, 0); lathe(m, 0xb3b7bd, [[0.1, -0.09], [0.03, 0.02]], 0, 0.14, 0); m.add(BALL, 0xc8322c, 0.13, 1.58, 0, 0, 0, -0.2, 0.26, 0.13, 0.015); m.add(BALL, 0xe5b84a, 0.12, 1.58, 0, 0, 0, -0.2, 0.09, 0.07, 0.022); })); u.lance.position.set(0, -0.47, -0.03); u.armR.add(u.lance); u.hold = 1;
+        u.lance = new THREE.Group(); u.lance.add(shape('lance', m => { limb(m, 0x8a5a34, [0, -0.7, 0], [0, 1.75, 0], 0.024, 0.017); m.add(new THREE.ConeGeometry(0.04, 0.2, 10), 0xc9ced6, 0, 1.85, 0); lathe(m, 0xb3b7bd, [[0.1, -0.09], [0.03, 0.02]], 0, 0.14, 0); m.add(BALL, 0xc8322c, 0.13, 1.58, 0, 0, 0, -0.2, 0.26, 0.13, 0.015); m.add(BALL, 0xe5b84a, 0.12, 1.58, 0, 0, 0, -0.2, 0.09, 0.07, 0.022); })); u.lance.position.set(0, -0.246, 0); u.foreR.add(u.lance); u.hold = 1;
         u.horse = new THREE.Group(); u.horse.add(shape('rocinante', m => { const H = 0xd8cdb8, H2 = 0x8d7a62; limb(m, 0x8a5a34, [0, -0.62, 0.62], [0, 0.18, -0.42], 0.02, 0.02); limb(m, H, [0, 0.14, -0.4], [0, 0.5, -0.56], 0.1, 0.085); limb(m, H, [0, 0.52, -0.56], [0, 0.4, -0.86], 0.088, 0.06); ball(m, 0xb9a88e, 0, 0.385, -0.885, 0.13, 0.12, 0.1);
           for (const s of [-1, 1]) { ball(m, 0x14101c, s * 0.078, 0.54, -0.66, 0.035, 0.045, 0.035); ball(m, 0x5a4632, s * 0.035, 0.4, -0.94, 0.022); m.add(new THREE.ConeGeometry(0.03, 0.12, 8), H, s * 0.055, 0.64, -0.52, 0.1, 0, s * -0.2); m.add(BALL, H, s * 0.082, 0.57, -0.655, 0, 0, s * 0.3, 0.03, 0.03, 0.07); limb(m, 0x8e3b2e, [s * 0.075, 0.42, -0.79], [s * 0.09, 0.3, -0.42], 0.009, 0.009); }
           for (let i = 0; i < 7; i++) limb(m, H2, [0, 0.6 - i * 0.07, -0.47 + i * 0.022], [(i % 2 ? 0.05 : -0.05), 0.54 - i * 0.07, -0.37 + i * 0.022], 0.035, 0.012); ring(m, 0x8e3b2e, 0.074, 0.01, 0, 0.44, -0.78, 0.4); limb(m, H2, [0, -0.6, 0.6], [0, -0.74, 0.8], 0.04, 0.012); })); u.horse.position.set(0, 0.02, -0.04); u.body.add(u.horse); } },
 
-    tin: { h: 0.72, n: 0.66, s: [0.265, 0.52], l: 0.12, k: 1.0, mouth: [0.075, -0.168, 0.1], lid: [0.075, 0.215, -0.15, 0.04, 0xaeb9bd],
+    tin: { el: 0.25, kn: 0.32, lip: 0x8f9ca1, h: 0.72, n: 0.66, s: [0.265, 0.52], l: 0.12, k: 1.0, mouth: [0.075, -0.168, 0.1], lid: [0.075, 0.215, -0.15, 0.04, 0xaeb9bd],
       b(m) {
         const A = 0xb9c4c8, A2 = 0x8f9ca1; lathe(m, A, [[0, -0.05], [0.2, -0.05], [0.225, -0.02], [0.235, 0.25], [0.225, 0.52], [0.18, 0.6], [0.07, 0.64], [0, 0.64]], 0, 0, 0, 1, 0.92); for (const y of [0, 0.5]) { ring(m, A2, 0.23, 0.014, 0, y, 0, 1.57, 0, 0, 1, 0.93); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; ball(m, 0xdfe8ea, Math.cos(a) * 0.238, y + 0.03, Math.sin(a) * 0.221, 0.022); } }
         limb(m, A2, [0, 0.6, 0], [0, 0.7, 0], 0.055, 0.055); ball(m, 0x9a5a34, 0.13, 0.12, -0.175, 0.06, 0.09, 0.02); ball(m, 0x9a5a34, -0.16, 0.42, -0.14, 0.05, 0.05, 0.02); m.box(0.17, 0.19, 0.02, A2, 0.045, 0.32, -0.213);
@@ -168,14 +171,16 @@ function attach(G, api) {
         for (const s of [-1, 1]) { ring(m, A2, 0.045, 0.01, s * 0.075, 0.215, -0.152); eye(m, s * 0.075, 0.215, -0.142, 0.036, 0x4f86b8); brow(m, 0x6b777c, s * 0.08, 0.292, -0.155, 0.09, s * -0.28); m.add(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 12), A2, s * 0.18, 0.19, 0, 0, 0, 1.57); ball(m, 0xe39a86, s * 0.115, 0.13, -0.125, 0.06, 0.05, 0.02); }
         lathe(m, A2, [[0.2, 0], [0.205, 0.02], [0.1, 0.14], [0.035, 0.2], [0.028, 0.34], [0, 0.345]], 0, 0.385, 0); ring(m, 0xdfe8ea, 0.2, 0.012, 0, 0.39, 0, 1.57);
       },
-      a(m) { const A = 0xb9c4c8, A2 = 0x8f9ca1; ball(m, A2, 0, 0, 0, 0.13); limb(m, A, [0, -0.04, 0], [0, -0.22, 0], 0.05, 0.05); ball(m, A2, 0, -0.25, 0, 0.1); limb(m, A, [0, -0.28, 0], [0, -0.43, 0], 0.045, 0.055); ball(m, A2, 0, -0.49, 0, 0.1, 0.11, 0.08); },
-      g(m) { const A = 0xb9c4c8, A2 = 0x8f9ca1; limb(m, A, [0, 0, 0], [0, -0.28, 0], 0.07, 0.065); ball(m, A2, 0, -0.32, 0, 0.12); limb(m, A, [0, -0.36, 0], [0, -0.6, 0], 0.06, 0.07); m.add(BALL, A2, 0, -0.665, -0.05, 0, 0, 0, 0.16, 0.12, 0.3); },
+      a(m) { const A = 0xb9c4c8, A2 = 0x8f9ca1; ball(m, A2, 0, 0, 0, 0.13); limb(m, A, [0, -0.04, 0], [0, -0.22, 0], 0.05, 0.05); },
+      fo(m) { const A = 0xb9c4c8, A2 = 0x8f9ca1; ball(m, A2, 0, 0, 0, 0.1); limb(m, A, [0, -0.03, 0], [0, -0.18, 0], 0.045, 0.055); ball(m, A2, 0, -0.24, 0, 0.1, 0.11, 0.08); },
+      g(m) { const A = 0xb9c4c8, A2 = 0x8f9ca1; limb(m, A, [0, 0, 0], [0, -0.28, 0], 0.07, 0.065); },
+      sh(m) { const A = 0xb9c4c8, A2 = 0x8f9ca1; ball(m, A2, 0, 0, 0, 0.12); limb(m, A, [0, -0.04, 0], [0, -0.28, 0], 0.06, 0.07); m.add(BALL, A2, 0, -0.345, -0.05, 0, 0, 0, 0.16, 0.12, 0.3); },
       x(u) {
-        u.heart = new THREE.Mesh(shape('tinheart', m => { ball(m, 0xffffff, 0.022, 0.018, 0, 0.062, 0.062, 0.03); ball(m, 0xffffff, -0.022, 0.018, 0, 0.062, 0.062, 0.03); m.add(new THREE.ConeGeometry(0.052, 0.085, 14), 0xffffff, 0, -0.026, 0, 3.1416, 0, 0, 1, 1, 0.4); }).geometry, new THREE.MeshBasicMaterial({ color: 0xff4a4f })); u.heart.position.set(0.045, 0.32, -0.236); u.body.add(u.heart); u.own = [u.heart.material];
-        u.axe = shape('tinaxe', m => { limb(m, 0x8a5a34, [0, -0.35, 0], [0, 0.62, 0], 0.022, 0.02); m.add(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 20, 1, false, 0, Math.PI), 0xd5dde0, 0.05, 0.53, 0, 1.57, 0, 0, 1, 1, 0.85); m.box(0.1, 0.12, 0.05, 0x8f9ca1, 0, 0.53, 0); }); u.axe.position.set(0, -0.5, -0.02); u.axe.rotation.y = 1.57; u.armR.add(u.axe); u.hold = 1;
+        u.heart = shape('tinheart', m => { ball(m, 0xffffff, 0.022, 0.018, 0, 0.062, 0.062, 0.03); ball(m, 0xffffff, -0.022, 0.018, 0, 0.062, 0.062, 0.03); m.add(new THREE.ConeGeometry(0.052, 0.085, 14), 0xffffff, 0, -0.026, 0, 3.1416, 0, 0, 1, 1, 0.4); }); u.heart.material = new THREE.MeshBasicMaterial({ color: 0xff4a4f }); u.heart.castShadow = false; u.heart.position.set(0.045, 0.32, -0.236); u.body.add(u.heart); u.own = [u.heart.material];
+        u.axe = shape('tinaxe', m => { limb(m, 0x8a5a34, [0, -0.35, 0], [0, 0.62, 0], 0.022, 0.02); m.add(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 20, 1, false, 0, Math.PI), 0xd5dde0, 0.05, 0.53, 0, 1.57, 0, 0, 1, 1, 0.85); m.box(0.1, 0.12, 0.05, 0x8f9ca1, 0, 0.53, 0); }); u.axe.position.set(0, -0.253, 0); u.axe.rotation.y = 1.57; u.foreR.add(u.axe); u.hold = 1;
       } },
 
-    yaga: { h: 0.5, n: 0.5, nz: -0.13, s: [0.2, 0.42], l: 0.11, k: 0.94, mouth: [0.05, -0.175, 0.11], lid: [0.08, 0.2, -0.155, 0.044, 0xd9b48c],
+    yaga: { el: 0.2, lip: 0xb8604e, h: 0.5, n: 0.5, nz: -0.13, s: [0.2, 0.42], l: 0.11, k: 0.94, mouth: [0.05, -0.175, 0.11], lid: [0.08, 0.2, -0.155, 0.044, 0xd9b48c],
       b(m) {   // small, bent, and in charge
         lathe(m, 0x4a3a5e, [[0, -0.36], [0.34, -0.38], [0.31, -0.2], [0.23, 0], [0.19, 0.14], [0, 0.16]], 0, 0, 0.02); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; ball(m, [0xd8574a, 0xe0a62e, 0x5f9a5a][i % 3], Math.cos(a) * 0.335, -0.33, 0.02 + Math.sin(a) * 0.335, 0.045); }
         m.add(BALL, 0x5a7a4e, 0, 0.25, 0.02, -0.35, 0, 0, 0.5, 0.52, 0.46); lathe(m, 0x7a3040, [[0.31, 0.06], [0.3, 0.12], [0.24, 0.32], [0.14, 0.47], [0.06, 0.52]], 0, 0.02, -0.02, 1, 0.92, -0.25); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; limb(m, 0xe0b45a, [Math.cos(a) * 0.305, 0.1 - Math.sin(a) * 0.075, Math.sin(a) * 0.285 - 0.03], [Math.cos(a) * 0.32, 0.02 - Math.sin(a) * 0.075, Math.sin(a) * 0.3 - 0.03], 0.012, 0.007); }
@@ -188,22 +193,26 @@ function attach(G, api) {
         const R = 0xc8322c; ball(m, R, 0, 0.225, 0.045, 0.45, 0.43, 0.4); ring(m, 0xe0b45a, 0.195, 0.014, 0, 0.21, -0.07, 0.12, 0, 0, 1, 1.02); for (let i = 0; i < 14; i++) { const a = i * 2.39996, y = 0.12 + (i % 5) * 0.07, r = Math.sqrt(Math.max(0, 1 - Math.pow((y - 0.225) / 0.215, 2))); if (Math.sin(a) > -0.2) ball(m, i % 2 ? 0xfff3d6 : 0xe0a62e, Math.cos(a) * 0.226 * r, y, 0.045 + Math.sin(a) * 0.2 * r, 0.04); }
         for (const s of [-1, 1]) m.add(BALL, R, s * 0.06, -0.03, -0.14, 0.3, 0, s * 0.7, 0.13, 0.06, 0.04); smile(m, 0x7a3a30, 0.035, -0.192, 0.09, 1.3, 0.008); m.add(BALL, 0xfffdf6, 0.034, 0.05, -0.198, 0, 0, 0, 0.02, 0.03, 0.015);
       },
-      a(m, s) { limb(m, 0x5a7a4e, [0, 0, 0], [0, -0.24, -0.04], 0.07, 0.075); limb(m, 0xd9b48c, [0, -0.26, -0.045], [0, -0.33, -0.06], 0.032, 0.028); ball(m, 0xd9b48c, 0, -0.37, -0.07, 0.085, 0.09, 0.07); for (const i of [-1, 0, 1]) limb(m, 0xd9b48c, [i * 0.025, -0.4, -0.08], [i * 0.035, -0.46, -0.1], 0.013, 0.009); },
+      a(m) { limb(m, 0x5a7a4e, [0, 0, 0], [0, -0.2, 0], 0.07, 0.072); },
+      fo(m) { limb(m, 0x5a7a4e, [0, 0, 0], [0, -0.09, 0], 0.07, 0.075); limb(m, 0xd9b48c, [0, -0.1, 0], [0, -0.16, 0], 0.032, 0.028); ball(m, 0xd9b48c, 0, -0.2, 0, 0.085, 0.09, 0.07); for (const i of [-1, 0, 1]) limb(m, 0xd9b48c, [i * 0.025, -0.23, 0], [i * 0.035, -0.29, 0], 0.013, 0.009); },
       g(m, s) { if (s > 0) { limb(m, 0xf0e8d6, [0, -0.1, 0], [0, -0.4, 0], 0.025, 0.022); ball(m, 0xf0e8d6, 0, -0.42, 0, 0.075, 0.06, 0.07); m.add(BALL, 0xf0e8d6, 0, -0.46, -0.07, 0, 0, 0, 0.09, 0.05, 0.22); } else { limb(m, 0x8a7a68, [0, -0.05, 0], [0, -0.38, 0], 0.055, 0.05); m.add(BALL, 0x7a5a38, 0, -0.44, -0.05, 0, 0, 0, 0.16, 0.12, 0.3); } },   // one leg of bone, as everybody knows
       x(u) {
-        u.broom = shape('broom', m => { limb(m, 0x7a5230, [0, -0.6, 0], [0.02, 0.75, 0], 0.02, 0.018); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.03 + (i % 4) * 0.022; limb(m, i % 2 ? 0xc9a24a : 0xa8843a, [Math.cos(a) * 0.02, 0.72, Math.sin(a) * 0.02], [Math.cos(a) * r, 1.06, Math.sin(a) * r], 0.013, 0.008); } ring(m, 0xc8322c, 0.035, 0.012, 0.02, 0.77, 0, 1.57); }); u.broom.position.set(0, -0.38, -0.08); u.armR.add(u.broom); u.hold = 1;
+        u.broom = shape('broom', m => { limb(m, 0x7a5230, [0, -0.6, 0], [0.02, 0.75, 0], 0.02, 0.018); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.03 + (i % 4) * 0.022; limb(m, i % 2 ? 0xc9a24a : 0xa8843a, [Math.cos(a) * 0.02, 0.72, Math.sin(a) * 0.02], [Math.cos(a) * r, 1.06, Math.sin(a) * r], 0.013, 0.008); } ring(m, 0xc8322c, 0.035, 0.012, 0.02, 0.77, 0, 1.57); }); u.broom.position.set(0, -0.221, 0); u.foreR.add(u.broom); u.hold = 1;
         u.mortar = shape('mortar', m => { lathe(m, 0x8a6a48, [[0.0, -0.44], [0.3, -0.44], [0.33, -0.36], [0.26, -0.3], [0.3, -0.18], [0.4, 0.1], [0.44, 0.16], [0.4, 0.17], [0.36, 0.1], [0.27, -0.12], [0, -0.14]]); for (const y of [-0.36, -0.1, 0.06]) ring(m, 0x5a4230, y < -0.3 ? 0.33 : 0.34 + y * 0.55, 0.018, 0, y, 0, 1.57); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ball(m, 0xc8322c, Math.cos(a) * 0.362, -0.02, Math.sin(a) * 0.362, 0.06); ball(m, 0xe0b45a, Math.cos(a + 0.39) * 0.362, -0.02, Math.sin(a + 0.39) * 0.362, 0.04); } }); u.mortar.position.y = -0.02; u.mortar.visible = false; u.body.add(u.mortar);
       } },
 
-    blank: { h: 0.5, n: 0, s: [0.32, 0.38], l: 0.12, k: 0.88, mouth: [0.36, -0.05, 0.11], lid: [0.11, 0.56, -0.035, 0.05, 0xf4efe2], paper: 1,
+    blank: { el: 0.13, kn: 0.22, lip: 0x252c66, h: 0.5, n: 0, s: [0.32, 0.38], l: 0.12, k: 0.88, mouth: [0.36, -0.05, 0.11], lid: [0.11, 0.56, -0.035, 0.05, 0xf4efe2], paper: 1,
       b(m) {   // a sheet of paper standing up, a corner turned down, ink running from the bottom
         const w = 0.62, h = 0.92, N = 9; for (let i = 0; i < N; i++) for (let j = 0; j < 6; j++) { const x = (i + 0.5) / N - 0.5, y = (j + 0.5) / 6; if (i === N - 1 && j === 5) continue; m.add(W.GEO.BOX, 0xfaf6ea, x * w, y * h, Math.cos(x * 2.6) * -0.08 + 0.05 + Math.sin(y * 3) * 0.02, 0, x * -0.75, 0, w / N * 1.06, h / 6 * 1.01, 0.022); }
-        m.add(W.GEO.BOX, 0xd9d2bf, 0.262, 0.83, -0.015, 0, -0.35, 0.78, 0.1, 0.1, 0.02); for (let i = 0; i < 7; i++) ball(m, 0x2a3162, -0.27 + i * 0.09, 0.02 + (i % 3) * 0.022, -0.02 - Math.cos((i - 3) * 0.3) * 0.022, 0.1, 0.08 + (i % 2) * 0.07, 0.05);
+        for (let i = 0; i < 7; i++) ball(m, 0x2a3162, -0.27 + i * 0.09, 0.02 + (i % 3) * 0.022, -0.02 - Math.cos((i - 3) * 0.3) * 0.022, 0.1, 0.08 + (i % 2) * 0.07, 0.05);
         for (let i = 0; i < 4; i++) m.box(0.34 - (i === 3 ? 0.16 : 0), 0.008, 0.005, 0xcfd6e6, -0.02 - (i === 3 ? 0.08 : 0), 0.27 - i * 0.05, -0.047);
       },
       hd(m) { for (const s of [-1, 1]) { ball(m, 0x232a58, s * 0.11, 0.56, -0.035, 0.085, 0.11, 0.045); ball(m, 0xffffff, s * 0.11 + 0.016, 0.585, -0.056, 0.026); brow(m, 0x232a58, s * 0.115, 0.67, -0.03, 0.085, s * -0.35); if (s > 0) smile(m, 0x232a58, 0.41, -0.045, 0.06, 1.5, 0.008); ball(m, 0xf0a9a0, s * 0.19, 0.46, -0.02, 0.075, 0.045, 0.02); } },
-      a(m) { limb(m, 0xfaf6ea, [0, 0, 0], [0, -0.22, 0], 0.022, 0.02); ball(m, 0xfaf6ea, 0, -0.25, 0, 0.07, 0.07, 0.04); },
-      g(m) { limb(m, 0x2a3162, [0, 0.02, 0], [0, -0.42, 0], 0.022, 0.018); m.add(BALL, 0x2a3162, 0, -0.46, -0.04, 0, 0, 0, 0.1, 0.07, 0.2); } },
+      a(m) { limb(m, 0x2a3162, [0, 0, 0], [0, -0.13, 0], 0.022, 0.02); },
+      fo(m) { limb(m, 0x2a3162, [0, 0, 0], [0, -0.09, 0], 0.02, 0.02); ball(m, 0x2a3162, 0, -0.12, 0, 0.07, 0.07, 0.04); },
+      g(m) { limb(m, 0x2a3162, [0, 0.02, 0], [0, -0.22, 0], 0.022, 0.02); },
+      sh(m) { limb(m, 0x2a3162, [0, 0, 0], [0, -0.2, 0], 0.02, 0.018); m.add(BALL, 0x2a3162, 0, -0.24, -0.04, 0, 0, 0, 0.1, 0.07, 0.2); },
+      x(u) { const q = new THREE.Group(); q.position.set(0.243, 0.852, -0.013); q.rotation.z = -Math.PI / 4; u.ear = shape('blankC', m => { for (let i = 0; i < 4; i++) m.box(0.17 - i * 0.045, 0.025, 0.012, 0xe0d7c0, 0, -0.012 - i * 0.022, -0.012 - i * 0.006); }); q.add(u.ear); u.body.add(q); } },
   };
   function potModel(m) { lathe(m, 0xb0623a, [[0, 0], [0.15, 0], [0.21, 0.08], [0.23, 0.2], [0.19, 0.31], [0.15, 0.34], [0.17, 0.39], [0.15, 0.4], [0, 0.38]]); ball(m, 0xf2ae2e, 0, 0.39, 0, 0.29, 0.09, 0.29); limb(m, 0xf2ae2e, [0.12, 0.38, -0.1], [0.15, 0.24, -0.15], 0.032, 0.04); limb(m, 0xf2ae2e, [-0.09, 0.38, -0.12], [-0.1, 0.3, -0.165], 0.025, 0.03); m.box(0.2, 0.1, 0.02, 0xf4ecd6, 0, 0.17, -0.225); for (const s of [-1, 1]) ball(m, 0xf2ae2e, s * 0.03, 0.17, -0.238, 0.04, 0.03, 0.01); }
 
@@ -211,8 +220,9 @@ function attach(G, api) {
     const f = FIG[who], g = new THREE.Group(), u = g.userData, up = (o, x, y, z) => { const q = new THREE.Group(); q.position.set(x, y, z || 0); o.add(q); return q; };
     Object.assign(u, { kind: 'tale', who, g, t: Math.random() * 9, ph: 0, sp: 0, blink: 2, m: 0, gest: 0, talk: 0, h: 1.7, r1: Math.random() });
     u.body = up(g, 0, f.h); u.body.add(shape(who + 'B', f.b)); u.head = up(u.body, 0, f.n, f.nz); u.head.add(shape(who + 'H', f.hd)); u.hk = f.k;
-    for (const s of [-1, 1]) { const a = up(u.body, s * f.s[0], f.s[1]), l = up(g, s * f.l, f.h); a.add(shape(who + 'A' + (f.a.length > 1 ? s : ''), m => f.a(m, s))); l.add(shape(who + 'L' + (f.g.length > 1 ? s : ''), m => f.g(m, s))); u[s < 0 ? 'armL' : 'armR'] = a; u[s < 0 ? 'legL' : 'legR'] = l; }
-    u.mouth = shape('talemouth', m => m.add(BALL, 0x5a1a26)); u.mouth.castShadow = false; u.mouth.position.set(0, f.mouth[0], f.mouth[1]); u.mw = f.mouth[2]; u.head.add(u.mouth);
+    for (const s of [-1, 1]) { const a = up(u.body, s * f.s[0], f.s[1]), l = up(g, s * f.l, f.h); a.add(shape(who + 'A' + (f.a.length > 1 ? s : ''), m => f.a(m, s))); l.add(shape(who + 'L' + (f.g.length > 1 ? s : ''), m => f.g(m, s))); u[s < 0 ? 'armL' : 'armR'] = a; u[s < 0 ? 'legL' : 'legR'] = l;
+      if (f.el) { const q = u[s < 0 ? 'foreL' : 'foreR'] = up(a, 0, -f.el); q.add(shape(who + 'F' + s, m => f.fo(m, s))); } if (f.kn) { const q = u[s < 0 ? 'shinL' : 'shinR'] = up(l, 0, -f.kn); q.add(shape(who + 'S', f.sh)); } }
+    u.mouth = f.lip ? W.usePiece(shape('mouth4', m => m.add(BALL, 0x5a1a26)), 's_tl_mouth4', f.lip) : shape('talemouth', m => m.add(BALL, 0x5a1a26)); u.mouth.castShadow = false; u.mouth.position.set(0, f.mouth[0], f.mouth[1]); u.mw = f.mouth[2]; u.head.add(u.mouth);
     const L = f.lid; u.lids = shape(who + 'E', m => { for (const s of [-1, 1]) ball(m, L[4], s * L[0], L[1], L[2] - L[3] * 0.35, L[3] * 2.1, L[3] * 2.4, L[3] * 1.5); }); u.lids.castShadow = false; u.lids.visible = false; u.head.add(u.lids);
     if (f.x) f.x(u);
     g.scale.setScalar((W.CHAR_K || 0.77) * f.k); u.k0 = g.scale.y; u.voice = { sex: 'm', pitch: 1, quirk: 'plain' };
@@ -221,6 +231,28 @@ function attach(G, api) {
   T.make = puppet;
 
   const pose = { aL: [0, 0], aR: [0, 0] };
+  // Figures with elbows and knees (FIG.el, kn). bend: where the joints want to go, once the pose of the arms is known. A fist holds a pole across the
+  // forearm, so a pole stands up when the forearm points forward (arm + elbow = 1.5) and lies level when the arm hangs.
+  function bend(u, s, ps, w, run, act) {
+    const t = u.t, L = pose.aL, Z = pose.aR, e = ps === 'talk' && u.talk != null ? u.gest : 0, q = Math.sin(t * 2.3) * 0.5 + Math.sin(t * 3.7 + 1) * 0.5, still = 1 - Math.min(1, u.sp);
+    u.eL = 0.25 + 0.55 * run + Math.max(0, w) * 0.4; u.eR = 0.25 + 0.55 * run + Math.max(0, -w) * 0.4; u.wL = 0; u.lv = u.level || (u.axe && u.over) ? 1 : 0;
+    if (u.hold && !u.over && ps !== 'cheer') Z[0] = u.lv ? 0.12 : (u.who === 'yaga' ? 0.42 : 0.3) + Math.sin(t * 1.3) * 0.03 - w * 0.12;
+    if (u.who === 'quixote' && ps !== 'talk' && ps !== 'wave' && ps !== 'cheer') { L[0] = 0.72; L[1] = -0.3; u.eL = 0.42 + Math.sin(u.ph * 2) * 0.12 * run; }   // one hand on the reins
+    if (s.paper && !act && !ps) { L[0] = ease(L[0], 0.42, still); Z[0] = ease(Z[0], 0.42, still); L[1] = Z[1] = ease(0.12, -0.42, still); u.eL = u.eR = ease(u.eL, 1.35 + Math.sin(t * 5) * 0.06, still); }   // shy: it folds its hands
+    if (e) { L[0] = ease(L[0], 0.5 + q * 0.22, e); L[1] = ease(L[1], 0.3 + Math.sin(t * 1.9) * 0.16, e); u.eL = ease(u.eL, 1.15 + Math.sin(t * 3.1 + 0.6) * 0.4, e); u.wL = Math.sin(t * 2.7) * 0.3 * e; if (!u.hold) { Z[0] = ease(Z[0], 0.45 - q * 0.22, e); u.eR = ease(u.eR, 1.1 - Math.sin(t * 2.9) * 0.4, e); } }
+    if (ps === 'cheer') { u.eL = 0.35 + Math.sin(t * 11) * 0.25; u.eR = 0.35 - Math.sin(t * 11) * 0.25; } else if (ps === 'wave') { L[0] = 2.15; L[1] = 0.45; u.eL = 0.45; u.wL = Math.sin(t * 8) * 0.5; } else if (ps === 'phone') { L[0] = 0.75; L[1] = 0.1; u.eL = 2.25; }
+    if (u.hold) u.eR = clamp((u.lv && u.who === 'quixote' ? 0.15 : 1.5) - Z[0], 0.05, 2.2);
+  }
+  function joints(u, s, k, dt, talk) {
+    const t = u.t, L = u.foreL.rotation, R = u.foreR.rotation, amt = Math.min(1, u.sp * 1.2) * (0.55 + 0.6 * clamp(u.sp / 3, 0, 1)), c = Math.cos(u.ph);
+    L.x += (u.eL - L.x) * k * 0.8; R.x += (u.eR - R.x) * k * 0.8; L.z += (-u.wL - L.z) * k; u.lvl = (u.lvl || 0) + (u.lv - (u.lvl || 0)) * k;
+    if (u.shinL) { u.shinL.rotation.x = -Math.max(0, -c) * amt; u.shinR.rotation.x = -Math.max(0, c) * amt; }
+    const pole = u.lance || u.axe || u.broom; if (pole) pole.rotation.x = -(u.armR.rotation.x + R.x) + 0.04 - (1.5 + u.body.rotation.x - (u.lance ? 0.22 : 0)) * u.lvl;
+    if (u.broom) u.broom.position.y = -0.221 + Math.max(0, Math.sin(t * 4.4)) * 0.05 * talk;   // she makes her point on the floor
+    if (u.ear) { const v = (u.body.rotation.z - (u.earZ || 0)) / Math.max(dt, 0.008); u.earZ = u.body.rotation.z; u.earV = (u.earV || 0) + (-(u.earA || 0) * 90 - (u.earV || 0) * 5 + v * 6 + Math.sin(t * 1.9) * 2 + Math.sin(u.ph * 2) * 24 * Math.min(1, u.sp)) * dt; u.earA = clamp((u.earA || 0) + u.earV * dt, -0.35, 0.8); u.ear.rotation.x = u.earA; }   // the dog-ear flaps after it
+    if (s.paper) { const h = u.head.rotation, B = u.body, q = 1 + Math.sin(u.ph * 2) * 0.035 * Math.min(1, u.sp) + Math.sin(t * 2.1) * 0.006; B.rotation.y = h.y * 1.3; B.rotation.z += h.z; B.rotation.x += h.x; h.set(0, 0, 0); B.scale.set(1 / Math.sqrt(q), q, 1); }   // a face on a page: the whole page turns
+    else { u.body.rotation.y = Math.sin(t * 0.37 + u.r1 * 5) * 0.05 + Math.sin(u.ph) * 0.09 * Math.min(1, u.sp); u.body.rotation.z += Math.sin(t * 0.7 + u.r1 * 4) * 0.018; if (u.lance) u.body.rotation.x -= 0.22 * u.lvl; }
+  }
   function animate(g, speed, dt, ps) {
     const u = g.userData, s = FIG[u.who]; dt = Math.min(dt, 0.1); u.anF = frame; u.t += dt; u.sp += ((speed || 0) - u.sp) * Math.min(1, dt * 9);
     const t = u.t, run = clamp(u.sp / 3, 0, 1), big = g.scale.y / u.k0; u.ph += u.sp * dt * 3.4 / big; const w = Math.sin(u.ph) * (0.25 + 0.5 * run) * Math.min(1, u.sp * 1.5), hop = Math.abs(Math.cos(u.ph)) * 0.05 * Math.min(1, u.sp);
@@ -238,12 +270,12 @@ function attach(G, api) {
     else if (ps === 'phone') { pose.aL[0] = 2.2; pose.aL[1] = -0.25; }
     if (u.over) u.over(pose, u);   // a move of the war
     if (car || mort) { pose.aL[0] = car ? 1.15 : pose.aL[0]; if (car) pose.aR = [1.15, -0.1]; }
+    if (s.el) bend(u, s, ps, w, run, car || mort);
     const k = Math.min(1, dt * 12), A = u.armL.rotation, Z = u.armR.rotation; A.x += (pose.aL[0] - A.x) * k; A.z += (-pose.aL[1] - A.z) * k; Z.x += (pose.aR[0] - Z.x) * k; Z.z += (pose.aR[1] - Z.z) * k;
-    if (u.lance) u.lance.rotation.x = -Z.x + (u.level ? -1.5 : 0.04); if (u.axe) u.axe.rotation.x = -Z.x * 0.85; if (u.broom) u.broom.rotation.x = -Z.x + 0.05;
     u.head.rotation.x += (nod - u.head.rotation.x) * k; u.head.rotation.z = tilt; u.head.rotation.y = Math.sin(t * 0.41 + u.r1 * 9) * 0.16 * (ps === 'talk' ? 0.4 : 1);
     if (s.paper) { u.body.rotation.z = Math.sin(t * 1.3) * 0.05; u.body.rotation.x = Math.sin(t * 0.9) * 0.05; }
     u.body.rotation.x = s.paper ? u.body.rotation.x : -lean; u.body.position.y = s.h + y / u.k0 + (car ? 0.18 : 0) + (mort ? 0.25 + Math.sin(t * 2.6) * 0.09 : 0);
-    if (mort) u.body.rotation.z = Math.sin(t * 1.9) * 0.07;
+    if (!s.paper) u.body.rotation.z = mort ? Math.sin(t * 1.9) * 0.07 : 0; if (s.el) joints(u, s, k, dt, ps === 'talk' ? u.gest : 0);
     if (u.horse) u.horse.rotation.x = Math.sin(u.ph * 2) * 0.12 * run + Math.sin(t * 0.9) * 0.03;
     if (u.heart) { const b = Math.pow(Math.abs(Math.sin(t * 2.6)), 6); u.heart.scale.setScalar(1 + b * 0.35); u.heart.material.color.setRGB(0.85 + b * 0.15, 0.22 + b * 0.2, 0.25 + b * 0.15); }
     if (u.nose) { const L = u.noseT || 0.27; u.noseL += (L - u.noseL) * Math.min(1, dt * 7); u.nose.scale.set(1, 1, u.noseL); }
@@ -317,9 +349,23 @@ function attach(G, api) {
     const k = boss ? w.boss : pick(w.list), b = D.MONSTERS[k[0]]; if (!b) return null;
     const def = Object.assign({}, b, { n: k[1], e: '🖋️' }); if (boss) Object.assign(def, { boss: false, gem: false, hp: b.hp * TU.blotHp, coins: [20, 26] });
     const m = F.spawnMonster(k[0], q.x, q.z, { def, event: 900, aggro: 44, ink: true, blot: !!boss, size: boss ? TU.blotSize : b.size || 1 }); if (!m) return null;
-    W.tintFoe(m.obj, 'ink', INK, B.INK[3]); W.burst(q.x, m.obj.position.y + 0.4, q.z, '💧', boss ? 14 : 5, { spread: boss ? 4 : 1.8, up: 3 });
+    W.tintFoe(m.obj, 'ink', INK, B.INK[3]); if (boss) blotBody(m.obj); W.burst(q.x, m.obj.position.y + 0.4, q.z, '💧', boss ? 14 : 5, { spread: boss ? 4 : 1.8, up: 3 });
     return m;
   }
+  // The Great Blot: our own sculpted one in place of the borrowed slime, as soon as its pack is here. Its body leans, its arms reach, it blinks.
+  function blotBody(o) {
+    W.onPiece('s_tl_blot', () => {
+      const u = o.userData, b = u.body; if (!b || u.blot) return; const g = new THREE.Group(), part = (n, x, y, z, sx) => { const q = shape(n, m => ball(m, 0x252c66, 0, 0, 0, 0.1)); q.position.set(x, y, z); q.scale.x = sx || 1; g.add(q); return q; };
+      for (const c of b.children) c.visible = false; u.blot = { g, body: part('blot', 0, 0, 0), arms: [-1, 1].map(s => part('blotA', s * 0.92, 1.55, -0.1, s)), lids: part('blotE', 0, 0, 0), t: 0, blink: 2, x: null }; b.add(g); blotTick(o, 0);
+    });
+  }
+  function blotTick(o, dt) {
+    const u = o.userData, q = u.blot; if (!q) return; const t = q.t += dt, p = o.position, v = q.x == null || !dt ? 0 : Math.min(4, Math.hypot(p.x - q.x, p.z - q.z) / dt); q.x = p.x; q.z = p.z; q.v = ease(q.v || 0, v, Math.min(1, dt * 5)); const m = Math.min(1, q.v / 2), hit = u.act === 'wind' ? 1 : 0; q.w = ease(q.w || 0, hit, Math.min(1, dt * 7));
+    const s = 1 + Math.sin(t * 2.4) * 0.03 + Math.abs(Math.sin(t * 5)) * 0.05 * m + q.w * 0.07; q.g.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); q.g.rotation.z = Math.sin(t * 1.7) * 0.035 + Math.sin(t * 5) * 0.05 * m; q.g.rotation.x = -0.06 * m + 0.1 * q.w;
+    q.arms.forEach((a, i) => { const d = i ? 1 : -1; a.rotation.x = Math.sin(t * 2.4 + i * 1.3) * 0.12 + Math.sin(t * 5 + i * 3.14) * 0.3 * m + q.w * 1.5; a.rotation.z = d * (0.08 + Math.sin(t * 2.4 - 0.6) * 0.07 + q.w * 0.35); });
+    q.blink -= dt; if (q.blink < 0) q.blink = rnd(2, 5); q.lids.visible = q.blink < 0.14;
+  }
+  T.blot = blotBody; T.blotTick = blotTick; T.animate = animate; T.hutTick = hutTick; T.giantTick = giantTick;
   const fieldOf = ms => { const s = store(), q = ms && ms.tg || s.field; return q && q.lat != null ? G.xz(q) : P(); };
   const store = () => save().tale || (save().tale = {});
   async function talk(raw) { api.setBusy(true); try { if (G.cine) await G.cine.play({ who: 'alice', raw, ctx: {}, kind: 'scene' }); else await U.dialog({ who: 'alice', lines: raw }); } finally { api.setBusy(false); } }
@@ -347,7 +393,7 @@ function attach(G, api) {
       if (w.boss && !r.won && !(r.boss && F.monsters.includes(r.boss)) && ms.k >= 3 && r.cd <= 0) { r.boss = spawnFoe(c, w, true); r.cd = 1.5; if (r.boss) { r.list.push(r.boss); U.banner('🖋️ The Great Blot', 'It is trying to say something. It comes out as ink.', 'fail'); } }
       const small = r.list.filter(m => !m.blot).length, more = w.boss ? (r.won ? 0 : ms.k < 3 ? 3 - ms.k - small : r.boss && small < 3 ? 1 : 0) : total - ms.k - small;
       if (more > 0 && r.list.length < w.alive && r.cd <= 0 && !U.isOpen()) { const m = spawnFoe(c, w); r.cd = 0.55; if (m) r.list.push(m); }
-      r.fight = 1;
+      r.fight = 1; if (r.boss) blotTick(r.boss.obj, dt);
       if (w.boss ? r.won : ms.k >= st.n) {
         for (const m of r.list) if (!m.dead) F.removeMonster(m, true); r.list = []; crew.forEach(endMove);
         if (w.boss) {   // a breath, then everybody round the little page that was inside it, right in front of you
@@ -373,11 +419,17 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ Don Quixote's giants: big fans. Fast = the wind pushes you off, slow = now
   function giantModel() {
-    const g = new THREE.Group(); g.add(shape('giant', m => {
+    const g = new THREE.Group(), b = g.b = new THREE.Group(); g.add(b); b.add(shape('giant', m => {
       const A = 0xdad6c8, A2 = 0xb3aea0; lathe(m, A2, [[0, 0], [0.95, 0], [0.98, 0.18], [0.7, 0.3], [0, 0.3]]); lathe(m, A, [[0.66, 0.25], [0.6, 1.4], [0.46, 3.1], [0.5, 3.3], [0.44, 3.75], [0.2, 4.0], [0, 4.02]]); for (const y of [1.1, 2.1, 3.12]) ring(m, A2, 0.64 - y * 0.055, 0.035, 0, y, 0, 1.57);
       for (const s of [-1, 1]) { ball(m, 0xfffdf6, s * 0.17, 2.78, -0.43, 0.24, 0.24, 0.14); ball(m, 0x24222b, s * 0.15, 2.76, -0.5, 0.1, 0.12, 0.06); brow(m, 0x5a4632, s * 0.18, 2.96, -0.46, 0.32, s * 0.4); } for (let i = 0; i < 4; i++) m.box(0.5 - i * 0.05, 0.05, 0.06, 0x5f5a50, 0, 2.4 - i * 0.1, -0.5 - i * 0.006, -0.3); m.box(0.34, 0.2, 0.03, 0xe5b84a, 0, 1.45, -0.6); m.box(0.24, 0.03, 0.04, 0x24222b, 0, 1.47, -0.61); limb(m, A2, [0, 3.55, -0.35], [0, 3.55, -0.85], 0.12, 0.1); }));
-    const sail = g.sail = new THREE.Group(); sail.position.set(0, 3.55, -0.9); sail.add(shape('giantsail', m => { ball(m, 0xc8322c, 0, 0, -0.05, 0.4, 0.4, 0.3); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = -Math.sin(a), y = Math.cos(a); limb(m, 0x8a5a34, [0, 0, 0], [x * 2.3, y * 2.3, 0], 0.05, 0.035); m.add(W.GEO.BOX, 0xf6efdd, x * 1.4 + y * 0.26, y * 1.4 - x * 0.26, 0.02, 0, 0.16, a, 0.5, 1.7, 0.03); for (let k = 0; k < 4; k++) m.add(W.GEO.BOX, 0xb98a55, x * (0.75 + k * 0.42) + y * 0.26, y * (0.75 + k * 0.42) - x * 0.26, -0.015, 0, 0.16, a, 0.52, 0.035, 0.035); } })); g.add(sail);
+    const sail = g.sail = new THREE.Group(); sail.position.set(0, 3.55, -0.9); g.lids = shape('giantlid', m => { for (const s of [-1, 1]) ball(m, 0xcfc8b4, s * 0.19, 2.79, -0.45, 0.28, 0.28, 0.2); }); g.lids.visible = false; b.add(g.lids); sail.add(shape('giantsail', m => { ball(m, 0xc8322c, 0, 0, -0.05, 0.4, 0.4, 0.3); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = -Math.sin(a), y = Math.cos(a); limb(m, 0x8a5a34, [0, 0, 0], [x * 2.3, y * 2.3, 0], 0.05, 0.035); m.add(W.GEO.BOX, 0xf6efdd, x * 1.4 + y * 0.26, y * 1.4 - x * 0.26, 0.02, 0, 0.16, a, 0.5, 1.7, 0.03); for (let k = 0; k < 4; k++) m.add(W.GEO.BOX, 0xb98a55, x * (0.75 + k * 0.42) + y * 0.26, y * (0.75 + k * 0.42) - x * 0.26, -0.015, 0, 0.16, a, 0.52, 0.035, 0.035); } })); b.add(sail);
     return g;
+  }
+  function giantTick(g, dt) {   // leans into its own wind with its chest out; then it is out of breath
+    const o = g.obj, b = o.b, u = o.userData, k = Math.min(1, dt * 4), t = u.t = (u.t || Math.random() * 9) + dt, f = u.f = (u.f || 0) + ((g.fast ? 1 : 0) - (u.f || 0)) * k; g.shake = Math.max(0, (g.shake || 0) - dt * 2);
+    const q = 1 + 0.03 * f + Math.sin(t * (f > 0.5 ? 2 : 5)) * (0.008 + 0.014 * (1 - f)) - 0.025 * (1 - f); b.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
+    b.rotation.x = -0.09 * f + 0.05 * (1 - f) * Math.sin(t * 1.3) + 0.1 * g.shake; b.rotation.z = Math.sin(t * 1.1) * 0.02 + Math.sin(t * 38) * 0.05 * g.shake; b.rotation.y = Math.sin(t * 0.8) * 0.06;
+    u.blink = (u.blink == null ? 2 : u.blink) - dt; if (u.blink < 0) u.blink = rnd(1.5, 4); o.lids.visible = u.blink < 0.13 || g.shake > 0.55;
   }
   S.ACTS.giants = {
     begin(id, st, ms) { ms.k = 0; },
@@ -389,7 +441,7 @@ function attach(G, api) {
       for (const g of r.list) {
         if (g.fall) { g.fall += dt; g.obj.rotation.x = Math.min(1.5, g.fall * g.fall * 2.2); if (g.fall > 0.84 && !g.puff) { g.puff = 1; W.burst(g.x, g.obj.position.y + 0.6, g.z, '💨', 12, { spread: 5, up: 2 }); W.burst(g.x, g.obj.position.y + 1, g.z, '🧺', 3, { spread: 3, up: 4 }); } if (g.fall > 3.2) g.obj.scale.multiplyScalar(Math.max(0.01, 1 - dt * 5)); continue; }
         g.t += dt; const per = TU.giantFast + TU.giantSlow, f = g.t % per, d = dist(g, p); g.fast = f < TU.giantFast && g.stun <= 0; g.stun -= dt;
-        g.v += ((g.fast ? 11 : 0.7) - g.v) * Math.min(1, dt * 3.5); g.obj.sail.rotation.z += g.v * dt; if (d < 30) { const a = Math.atan2(g.x - p.x, g.z - p.z); let q = a - g.obj.rotation.y; q = Math.atan2(Math.sin(q), Math.cos(q)); g.obj.rotation.y += q * Math.min(1, dt * 1.6); }
+        g.v += ((g.fast ? 11 : 0.7) - g.v) * Math.min(1, dt * 3.5); giantTick(g, dt); g.obj.sail.rotation.z += g.v * dt; if (d < 30) { const a = Math.atan2(g.x - p.x, g.z - p.z); let q = a - g.obj.rotation.y; q = Math.atan2(Math.sin(q), Math.cos(q)); g.obj.rotation.y += q * Math.min(1, dt * 1.6); }
         if (g.fast && d < 6.5 && G.playerOnFoot() && !U.isOpen()) { const k = (1 - d / 6.5) * 6.5 * dt, n = flat(g, p), e = { x: p.x + n.x * k, z: p.z + n.z * k }; if (W.clearAt(e.x, e.z, 0.4)) { p.x = e.x; p.z = e.z; } if (Math.random() < dt * 7) W.burst(p.x, p.y + 1, p.z, '🍃', 1, { spread: 3, up: 1 }); }
         if (g.fast && !g.was && d < 14) W.pop(g.x, g.obj.position.y + 4.6, g.z, 'WHOOOSH!', '#8fd3ff', 1); if (!g.fast && g.was && d < 14) W.pop(g.x, g.obj.position.y + 4.6, g.z, 'phew...', '#ffc21f', 1); g.was = g.fast;
       }
@@ -402,7 +454,7 @@ function attach(G, api) {
       put(don); animate(don.obj, v, dt, null);
       if (ms.k >= st.n && r.list.every(g => !g.fall || g.fall > 1.6)) { don.solo = 0; don.obj.userData.level = 0; return true; }
     },
-    blow(id, g, k, from) { const ms = save().m[id]; g.hp -= k; g.v = 5; if (W.hitFlash) W.hitFlash(g.obj, 1, flat(from, g)); W.burst(g.x, g.obj.position.y + 1.4, g.z, '🔩', 4, { spread: 2.5, up: 3 }); W.pop(g.x, g.obj.position.y + 3, g.z, g.hp <= 0 ? 'TIMBER!' : 'CRACK!', '#ffc21f', 1); if (g.hp <= 0) { g.fall = 0.01; ms.k++; G.dirty(); if (ms.k < 3) U.feed('🌀', ['', 'One giant down. He says he helped.', 'Two! The last one looks worried.'][ms.k]); } },
+    blow(id, g, k, from) { const ms = save().m[id]; g.hp -= k; g.v = 5; g.shake = 1; if (W.hitFlash) W.hitFlash(g.obj, 1, flat(from, g)); W.burst(g.x, g.obj.position.y + 1.4, g.z, '🔩', 4, { spread: 2.5, up: 3 }); W.pop(g.x, g.obj.position.y + 3, g.z, g.hp <= 0 ? 'TIMBER!' : 'CRACK!', '#ffc21f', 1); if (g.hp <= 0) { g.fall = 0.01; ms.k++; G.dirty(); if (ms.k < 3) U.feed('🌀', ['', 'One giant down. He says he helped.', 'Two! The last one looks worried.'][ms.k]); } },
     hit(id, p, f, reach) { const r = R(id); for (const g of r.list || []) { if (g.fall) continue; const d = dist(g, p); if (d > reach + 1.5 || (d > 1.6 && ((g.x - p.x) * f.x + (g.z - p.z) * f.z) / d < 0.3)) continue; if (g.fast) { W.pop(g.x, g.obj.position.y + 3, g.z, 'TOO FAST! WAIT...', '#8fd3ff', 0.9); G.sfx.swing(); } else { G.sfx.bonk(); S.ACTS.giants.blow(id, g, 1, p); } return true; } return false; },
     goal(id, st, ms) { const r = R(id), c = ms.tg && G.xz(ms.tg), g = (r.list || []).filter(q => !q.fall).sort((a, b) => dist(a, P()) - dist(b, P()))[0]; return g ? { x: g.x, z: g.z, label: 'a giant', e: '🌀' } : c && { x: c.x, z: c.z, label: ms.tg.name, e: '🐴' }; },
     left: (id, st, ms) => Math.max(0, st.n - (ms.k || 0)),
@@ -416,9 +468,20 @@ function attach(G, api) {
       const L = 0x8a6038, L2 = 0x6e4a2a; for (let i = 0; i < 6; i++) { const y = 0.12 + i * 0.22; for (const s of [-1, 1]) { limb(m, i % 2 ? L : L2, [-0.95, y, s * 0.72], [0.95, y, s * 0.72], 0.115, 0.115); limb(m, i % 2 ? L2 : L, [s * 0.82, y, -0.85], [s * 0.82, y, 0.85], 0.115, 0.115); } } m.box(1.6, 0.14, 1.4, L2, 0, 0, 0); m.box(1.5, 1.3, 1.36, 0x4a3220, 0, 0.7, 0);
       for (const s of [-1, 1]) m.add(W.GEO.BOX, 0xb98f45, s * 0.58, 1.75, 0, 0, 0, s * -0.86, 1.5, 0.16, 2.05); for (let i = 0; i < 22; i++) { const s = i % 2 ? 1 : -1, z = -0.95 + (i >> 1) * 0.19; limb(m, i % 3 ? 0xcaa556 : 0xa88038, [s * 0.12, 2.25, z], [s * 1.08, 1.17, z + 0.03], 0.055, 0.03); } limb(m, 0x6e4a2a, [0, 2.28, -1.1], [0, 2.28, 1.1], 0.07, 0.07);
       m.add(new THREE.ConeGeometry(0.62, 0.8, 3), L2, 0, 1.68, -0.72, 0, 0, 0, 1.1, 1, 0.12); m.box(0.24, 0.6, 0.24, 0x9a8f86, 0.45, 2.2, 0.35); ring(m, 0x7a7068, 0.13, 0.03, 0.45, 2.52, 0.35, 1.57);
-      for (const s of [-1, 1]) { m.box(0.42, 0.44, 0.06, 0xd8574a, s * 0.46, 0.85, -0.86); m.box(0.32, 0.34, 0.07, 0xffd97a, s * 0.46, 0.85, -0.875); ball(m, 0x3a2418, s * 0.44, 0.83, -0.92, 0.13, 0.16, 0.05); m.add(W.GEO.BOX, 0x5f8f86, s * 0.74, 0.85, -0.87, 0, s * -0.5, 0, 0.2, 0.44, 0.04); } m.add(BALL, 0x5a2a1c, 0, 0.42, -0.86, 0, 0, 0, 0.42, 0.62, 0.08); ball(m, 0xe0b45a, 0.12, 0.42, -0.91, 0.06); }));
-    g.legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.45, 1.35, 0); l.add(shape('hutleg', m => { const Y = 0xe0a83a; ball(m, 0xc98f3a, 0, 0, 0, 0.5, 0.55, 0.55); limb(m, 0xc98f3a, [0, -0.05, 0], [0, -0.5, 0.16], 0.17, 0.1); limb(m, Y, [0, -0.5, 0.16], [0, -1.2, 0.02], 0.075, 0.06); for (const a of [-0.55, 0, 0.55]) { limb(m, Y, [0, -1.24, 0], [Math.sin(a) * 0.45, -1.3, -Math.cos(a) * 0.45], 0.06, 0.045); m.add(new THREE.ConeGeometry(0.04, 0.12, 8), 0x3a2a22, Math.sin(a) * 0.52, -1.31, -Math.cos(a) * 0.52, -1.57, 0, 0); } limb(m, Y, [0, -1.24, 0], [0, -1.3, 0.26], 0.05, 0.035); })); g.add(l); return l; });
-    b.position.y = 1.45; return g;
+      for (const s of [-1, 1]) { m.box(0.42, 0.44, 0.06, 0xd8574a, s * 0.46, 0.85, -0.86); m.box(0.32, 0.34, 0.07, 0xffd97a, s * 0.46, 0.85, -0.875); ball(m, 0x3a2418, s * 0.44, 0.83, -0.92, 0.13, 0.16, 0.05); } m.add(BALL, 0x5a2a1c, 0, 0.42, -0.86, 0, 0, 0, 0.42, 0.62, 0.08); ball(m, 0xe0b45a, 0.12, 0.42, -0.91, 0.06); }));
+    g.feet = []; g.legs = [-1, 1].map(s => {   // the hip, then the hock
+      const l = new THREE.Group(), q = new THREE.Group(), Y = 0xe0a83a; l.position.set(s * 0.45, 1.35, 0); l.add(shape('hutleg', m => { ball(m, 0xc98f3a, 0, 0, 0, 0.5, 0.55, 0.55); limb(m, 0xc98f3a, [0, -0.05, 0], [0, -0.5, 0.16], 0.17, 0.1); })); q.position.set(0, -0.5, 0.16);
+      q.add(shape('hutfoot', m => { limb(m, Y, [0, 0, 0], [0, -0.7, -0.14], 0.075, 0.06); for (const a of [-0.55, 0, 0.55]) { limb(m, Y, [0, -0.74, -0.16], [Math.sin(a) * 0.45, -0.8, -0.16 - Math.cos(a) * 0.45], 0.06, 0.045); m.add(new THREE.ConeGeometry(0.04, 0.12, 8), 0x3a2a22, Math.sin(a) * 0.52, -0.81, -0.16 - Math.cos(a) * 0.52, -1.57, 0, 0); } limb(m, Y, [0, -0.74, -0.16], [0, -0.8, 0.1], 0.05, 0.035); })); l.add(q); g.feet.push(q); g.add(l); return l; });
+    g.shut = [-1, 1].map(s => { const q = new THREE.Group(), o = shape('hutshut', m => m.box(0.38, 0.44, 0.04, 0x5f8f86, 0.19, 0, 0)); q.position.set(s * 0.7, 0.86, -0.9); o.scale.x = s; q.add(o); q.rotation.y = s * 0.85; b.add(q); return q; });   // its eyelids
+    g.puffs = [0, 1, 2].map(() => { const o = shape('hutpuff', m => { ball(m, 0xe9e6e6, 0, 0, 0, 0.26); ball(m, 0xf4f2f0, 0.1, 0.04, 0, 0.18); }); o.castShadow = false; b.add(o); return o; });
+    b.position.y = 1.45; hutTick(g, 0, 0, 0, 0); return g;
+  }
+  function hutTick(g, dt, v, ph, mood) {   // legs like a hen's, shutters that blink, smoke that trails behind. mood: 0 awake, 1 tired, 2 caught (it sits)
+    const u = g.userData, t = u.t = (u.t || 0) + dt, m = Math.min(1, v), sit = mood === 2 ? 1 : 0; u.sit = ease(u.sit || 0, sit, Math.min(1, dt * 5)); u.lid = u.lid || 0; u.blink = (u.blink == null ? 1.5 : u.blink) - dt; if (u.blink < -0.16) u.blink = rnd(1.6, 4);
+    [-1, 1].forEach((s, i) => { const a = Math.sin(ph) * -s, up = Math.max(0, Math.cos(ph) * -s); if (mood !== 2) g.legs[i].rotation.x = a * 0.62 * m + up * 0.35 * m; g.feet[i].rotation.x = mood === 2 ? 0.2 * u.sit : -(a * 0.62 + up * 0.35) * m - up * 0.75 * m; });   // the foot stays flat until it is lifted
+    if (mood !== 2) g.b.rotation.z = v ? Math.sin(ph) * 0.07 * m : Math.sin(t * 5) * (mood ? 0.03 : 0.012);
+    u.lid = ease(u.lid, u.blink < 0 ? 1 : mood ? 0.42 + Math.sin(t * 2.2) * 0.1 : 0, Math.min(1, dt * 22)); g.shut.forEach((q, i) => { q.rotation.y = (i ? 1 : -1) * (0.85 + u.lid * 1.95 + Math.sin(ph * 2 + i) * 0.12 * m); });
+    g.puffs.forEach((o, i) => { const k = (t * (0.3 + 0.1 * m) + i / 3) % 1; o.position.set(0.46 + Math.sin(k * 5 + i) * 0.1, 2.6 + k * 1.15, 0.35 + k * (0.15 + v * 0.16)); o.scale.setScalar(Math.max(0.01, Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.02)), 0.6) * (0.45 + k * 0.9))); o.rotation.y = i * 2 + t * 0.4; });
   }
   T.hut = hutModel; T.giant = giantModel;
   S.ACTS.hut = {
@@ -435,13 +498,13 @@ function attach(G, api) {
         if (ms.k >= st.n) { r.sit = 0.01; } else { U.toast(ms.k === 1 ? '🛖 Nearly! It hopped clean over you. It gets tired: wait for it to sit.' : '🛖 It has started to enjoy this.'); r.rest = 0; r.run = TU.hutTired + 2; r.to = null; }
       }
       if (r.sit) { r.sit += dt; r.obj.b.position.y = ease(1.45, 0.55, r.sit * 1.6); r.obj.legs.forEach(l => { l.rotation.x = ease(0, 1.25, r.sit * 1.6); l.position.y = ease(1.35, 0.55, r.sit * 1.6); }); if (r.sit > 1.8) return true; }
-      else if (r.rest > 0) { r.rest -= dt; r.obj.b.rotation.z = Math.sin(r.t * 5) * 0.03; if (d < 11 && r.rest < TU.hutTired * 0.35) r.rest = 0; if (r.rest <= 0) { r.run = rnd(3.4, 4.8); r.to = null; } }
+      else if (r.rest > 0) { r.rest -= dt; if (d < 11 && r.rest < TU.hutTired * 0.35) r.rest = 0; if (r.rest <= 0) { r.run = rnd(3.4, 4.8); r.to = null; } }
       else {
         r.run -= dt; if (!r.to || dist(r, r.to) < 1.5 || r.stuck > 0.6) { r.stuck = 0; const n = flat(p, r); let best = null, bs = -9; for (let i = 0; i < 9; i++) { const q = W.randomWalkSpot(r.x, r.z, 8, 26); if (!q) continue; const s = ((q.x - r.x) * n.x + (q.z - r.z) * n.z) / (dist(q, r) || 1) - W.houseBetween(r.x, r.z, q.x, q.z) * 2; if (s > bs) { bs = s; best = q; } } r.to = best || r.to; }
         if (r.to) { v = TU.hutSpeed * (r.safe > 0 ? 1.6 : 1); const l = dist(r, r.to) || 1, e = { x: r.x + (r.to.x - r.x) / l * v * dt, z: r.z + (r.to.z - r.z) / l * v * dt }; W.collide(e, 0.9); const mv = Math.hypot(e.x - r.x, e.z - r.z); r.stuck = mv < v * dt * 0.3 ? (r.stuck || 0) + dt : 0; let a = Math.atan2(r.x - r.to.x, r.z - r.to.z) - r.obj.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); r.obj.rotation.y += a * Math.min(1, dt * 7); r.x = e.x; r.z = e.z; }
         if (r.run <= 0) { r.rest = TU.hutTired; W.pop(r.x, r.obj.position.y + 4, r.z, 'huff... huff...', '#ffffff', 0.9); }
       }
-      r.ph += v * dt * 1.5; if (!r.sit) { r.obj.legs[0].rotation.x = Math.sin(r.ph) * 0.75 * Math.min(1, v); r.obj.legs[1].rotation.x = -Math.sin(r.ph) * 0.75 * Math.min(1, v); r.obj.b.rotation.x = v ? Math.sin(r.ph * 2) * 0.06 : 0; r.obj.b.position.y = 1.45 + Math.abs(Math.cos(r.ph)) * 0.16 * Math.min(1, v); }
+      r.ph += v * dt * 1.5; hutTick(r.obj, dt, v, r.ph, r.sit ? 2 : r.rest > 0 ? 1 : 0); if (!r.sit) { r.obj.b.rotation.x = v ? Math.sin(r.ph * 2) * 0.06 : 0; r.obj.b.position.y = 1.45 + Math.abs(Math.cos(r.ph)) * 0.16 * Math.min(1, v); }
       r.obj.position.set(r.x, W.standAt(r.x, r.z) + Math.sin(r.hop * Math.PI) * 2.6, r.z);
     },
     goal(id, st, ms) { const r = R(id), c = ms.tg && G.xz(ms.tg); return r.obj ? { x: r.x, z: r.z, label: 'the hut', e: '🛖' } : c && { x: c.x, z: c.z, label: ms.tg.name, e: '🛖' }; },
