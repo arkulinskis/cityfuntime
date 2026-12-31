@@ -388,7 +388,7 @@ function mount(root, opts) {
     if (r.partner) { save.partner = r.partner; save.rel[r.partner] = Math.max(save.rel[r.partner] || 0, 80); log('Started dating ' + D.CAST[r.partner].n, '💘'); refreshFollowers(); }
     if (r.engaged) { save.engaged = true; log('Got engaged!', '💍'); }
     if (r.married) { save.married = true; log('Got married!', '💒'); }
-    if (r.kid) bornKid();
+    if (r.kid) rt.naming = bornKid();
     return parts;
   }
   function bornKid() {
@@ -397,7 +397,7 @@ function mount(root, opts) {
     const kid = { name: dflt, born: save.day, seed: Math.random() * 1e6 | 0 };
     save.kids.push(kid);
     log('Welcome, baby ' + kid.name + '!', '👶');
-    U.ask('Name your baby', dflt).then(n => { if (n && n.trim()) { kid.name = n.trim().slice(0, 20); log('The baby is named ' + kid.name, '👶'); } refreshFollowers(); dirty(); });
+    return U.ask('Name your baby', dflt).then(n => { if (n && n.trim()) { kid.name = n.trim().slice(0, 20); log('The baby is named ' + kid.name, '👶'); } refreshFollowers(); dirty(); });
   }
 
   // ------------------------------------------------------------------ text tokens
@@ -968,6 +968,7 @@ function mount(root, opts) {
     const hush = /^z-/.test(id);   // the last three are quiet ones: no confetti, no shouting (cft-life.js)
     if (!hush) G.sfx.done();
     const parts = applyReward(m.reward || {}, m.title);
+    if (rt.naming) { dirty(true); await rt.naming; rt.naming = null; }   // first the name, in peace: the scene took the keys while you typed (2026-12-30)
     if (G.rpg && MISSION[id]) G.rpg.questDone(m);  // a reward to choose from three
     if (MISSION[id]) bump('missions'); else bump('jobs');
     if (G.color) G.color.mission(MISSION[id] ? id : null);   // the block's green (cft-color.js)

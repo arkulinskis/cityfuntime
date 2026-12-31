@@ -25,6 +25,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 - [ ] 144. (tests) --hero "stepping out of reach before the strike = DODGED" fails since before this round (also on a2f8d24): the figment of the test never winds up there (`windUp` / `F.walled` in cft-fun)
 
 ## Done
+- [x] 167. (family) "let me type in the baby's name before proceeding with an animation. i started typing and it just jumped forward" → the mission waits for the name; reward card and birth scene come after it.
 - [x] 166. (bosses, quizzes) "spice up the question library... i keep answering the same questions to beat local bosses" → cft-quiz-data.js: hundreds of questions, half about what the boss loves (coffee, baking and bingo, manners), half general (Open Trivia Database); the ones you have not had come first (`G.quizPick`), answers are shuffled, a wrong answer shows the right one longer.
 - [x] 165. (learning) "if it is a sound don't pause it, if it is text then pause it" → fights, races, chases and voices in the street no longer stop a lesson; talks, scenes, menus and questions do. A boss or Sam speaks over it while it gets softer. New suite --learn.
 - [x] 164. (people) "flirting with someone... creates a duplicate of the person" → the person you talked to becomes the sweetheart (same figure, same face tomorrow; a dog stays, a cyclist gets off).

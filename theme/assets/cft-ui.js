@@ -926,8 +926,9 @@ function create(G, root) {
     return new Promise(resolve => {
       const ov = overlay('<form class="cft-card cft-askf"><h3>' + esc(label) + '</h3><input type="text" maxlength="32" value="' + esc(dflt || '') + '"><div class="cft-opts row"><button class="cft-btn primary" type="submit">OK</button><button class="cft-btn" type="button" data-x>Cancel</button></div></form>', 'cft-center', { onclose: () => resolve(null) });
       const f = ov.el.querySelector('form'), inp = f.querySelector('input');
-      setTimeout(() => { inp.focus(); inp.select(); }, 30);
-      f.addEventListener('submit', e => { e.preventDefault(); const v = inp.value; resolve(v); ov.close(); });
+      setTimeout(() => { inp.focus(); inp.select(); }, 30); const t0 = performance.now();
+      f.addEventListener('submit', e => { e.preventDefault(); if (performance.now() - t0 < 400 && !window.CFT_TEST) return;   // the Enter that ended the talk before this
+        const v = inp.value; resolve(v); ov.close(); });
       f.querySelector('[data-x]').onclick = () => { ov.close(); resolve(null); };
       inp.addEventListener('keydown', e => e.stopPropagation());
     });

@@ -238,6 +238,14 @@ window.__cftOut = []; window.__cftDone = false;
 
     for (let i = 0; i < 4; i++) G.addSticker();
     ok(Object.keys(s.stickers).length > 0, 'stickers go into the album');
+    { // the baby's name first, the birth scene after it (it took the keys while you typed)
+      const n = s.kids.length, id = 'c8-baby', was = s.m[id]; U.closeAll(); s.m[id] = { s: 'active', st: D.MISSIONS.find(m => m.id === id).steps.length - 1, p: 0 };
+      const go8 = G.completeStep(id, true); await sleep(900); const box = document.querySelector('.cft-askf input'), early = !!(G.cine && G.cine.playing);
+      if (box) for (const c of ['KeyE', 'Space', 'KeyE']) box.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true, cancelable: true })); await sleep(200);
+      ok(box && box.isConnected && !early && document.querySelectorAll('.cft-ov').length === 1, 'the baby gets a name before anything else happens');
+      if (box) { box.value = 'Eve Lee'; box.form.querySelector('[type=submit]').click(); } await sleep(300); ok(s.kids.length === n + 1 && s.kids[n].name === 'Eve Lee', 'and keeps it: ' + (s.kids[n] || {}).name);
+      for (let i = 0; i < 100; i++) { if (G.cine && G.cine.playing) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else await drain(); if (await Promise.race([go8.then(() => 1), sleep(100)])) break; }
+      ok(s.m[id].s === 'done' && !(G.cine && G.cine.playing), 'then the scene plays and the mission ends'); if (was) s.m[id] = was; else delete s.m[id]; s.kids.length = n; }
     ok(W.life.peds.length > 0 && W.life.cars.length > 0, 'the streets have people (' + W.life.peds.length + ') and cars (' + W.life.cars.length + ')');
     G.saveNow('now');
     ok(!!localStorage.getItem('cityfuntime.save.guest'), 'the guest save is in this browser');

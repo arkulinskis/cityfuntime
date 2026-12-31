@@ -518,10 +518,10 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-learn.js?v=d40d867cc6">
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=2776f113fb">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=13a9915cd4">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=90dfa05d3d">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=fbb1e0b8cd">
     <meta name="cft-asset" content="_/theme/cft-parts.js?v=28db1ddf65">
     <meta name="cft-asset" content="_/theme/cft-quiz-data.js?v=fd13c7bf1a">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=1e3a2585a4">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=5eaf01d5e6">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'
