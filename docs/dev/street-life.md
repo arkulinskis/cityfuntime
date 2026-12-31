@@ -12,7 +12,7 @@ Each file explains its own format at the top.
 | a big animated scene | `cft-show-scenes.js` | [big-scenes.md](big-scenes.md) | cft-show |
 
 How many scenes, outfits and costumes there are at once: `D.TUNE.crowd` (`scenes`, `outfits`, `costumes`). How often silly things
-happen: `D.TUNE.whimsy` (one clock, about every 15 minutes).
+happen: `D.TUNE.whimsy` (one clock, every 2 to 3 minutes; `F.whimBlock()` says why nothing starts now).
 
 ## A phrase
 

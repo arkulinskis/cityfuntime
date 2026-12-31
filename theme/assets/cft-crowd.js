@@ -229,7 +229,7 @@ function create(ctx) {
   function speak() {
     loudT = life.t + 12; if (conv) return true;
     const o = [], R = 17;
-    for (const s of scenes) if ((s.def.say || s.def.talk) && !s.todo.length && s.ps.length && Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < R) o.push([4, () => { if (s.def.talk && s.ps.length > 1 && (!s.def.say || Math.random() < 0.6)) { talk(s.ps[0], s.ps[1], fresh(s.def.talk)); return; } const t = fresh(s.def.say), p = Array.isArray(t) ? s.ps[t[0]] : pick(s.ps); if (there(p)) say(p, Array.isArray(t) ? t[1] : t); }]);
+    for (const s of scenes) if ((s.def.say || (s.def.talk && s.ps.length > 1)) && !s.todo.length && s.ps.length && Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < R) o.push([4, () => { if (s.def.talk && s.ps.length > 1 && (!s.def.say || Math.random() < 0.6)) { talk(s.ps[0], s.ps[1], fresh(s.def.talk)); return; } const t = fresh(s.def.say), p = Array.isArray(t) ? s.ps[t[0]] : pick(s.ps); if (there(p)) say(p, Array.isArray(t) ? t[1] : t); }]);
     for (const p of life.peds) { if (!there(p) || near(p) > R) continue; if (p.lead && there(p.lead) && p.type !== 'kid') o.push([2.5, () => talk(p, p.lead, fresh(ST.talks))]); else if (p.act && p.act.words && p.act.st === 'do' && !p.act.spoke) o.push([5, () => { p.act.spoke = 1; say(p, fresh(p.act.words)); }]); }
     if (!o.length || Math.random() < 0.3) return false; draw(o, q => q[0])[1](); return true;
   }
