@@ -37,7 +37,7 @@ window.__campOut = []; window.__campDone = false;
     const need = ['.cft-me', '.cft-vitals', '[data-hpbar]', '[data-restbar]', '.cft-missions', '[data-mcount]', '.cft-hotbar', '[data-smartbtn]', '[data-bonk]', '[data-mms]', '[data-boro]', '[data-foe]', '[data-boss]', '.cft-swag'];
     const missing = need.filter(q => !document.querySelector(q));
     ok(!missing.length, 'the redesigned HUD has every piece (you, vitals, missions, hotbar, powers, map buttons, boss bar)' + (missing.length ? ': missing ' + missing.join(' ') : ''));
-    ok(!!document.querySelector('.cft-vitals .cft-swag'), 'the swagger meter sits in the vitals card');
+    ok(document.querySelectorAll('.cft-ring .v').length === 6 && document.querySelector('[data-ringhp]').style.strokeDasharray, 'health, energy, mood and the three colours wrap round the map');
     const mm = document.querySelector('[data-mmwrap]'), w0 = mm.getBoundingClientRect().width;
     const sz1 = U.mapSize('l'); await sleep(80); const w1 = mm.getBoundingClientRect().width;
     const sz2 = U.mapSize('s'); await sleep(80); const w2 = mm.getBoundingClientRect().width;

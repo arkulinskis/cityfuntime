@@ -216,14 +216,15 @@ function attach(G, api) {
     const txt = p.done ? '🌈 Block restored' : '🎨 ' + Math.round(p.avg * 100) + '% colour';
     const t = el.querySelector('[data-colourtext]'); if (t && t.textContent !== txt) t.textContent = txt;
     // colour went up: the chip pulses once (2026-12-15), so progress feels like a reward
-    const pct = Math.round(p.avg * 100), was = el._pct;
+    el.parentElement.closest('.cft').querySelectorAll('[data-cring]').forEach((c, i) => { const v = Math.round(p.lv[i] * 100); if (c._v !== v) { c._v = v; c.style.strokeDasharray = v + ' 200'; c.style.opacity = v < 1 ? 0 : 1; } });   // the three arcs over the block's name
+    const pct = Math.round(p.avg * 100), was = el._pct, rn = el.closest('.cft').querySelector('[data-ringname]');
     el._pct = pct;
-    if (was != null && pct > was) { el.classList.remove('gain'); void el.offsetWidth; el.classList.add('gain'); clearTimeout(el._gt); el._gt = setTimeout(() => el.classList.remove('gain'), 700); }
+    if (was != null && pct > was) { el.classList.remove('gain'); void el.offsetWidth; el.classList.add('gain'); if (rn) { rn.classList.remove('gain'); void rn.getBoundingClientRect(); rn.classList.add('gain'); } clearTimeout(el._gt); el._gt = setTimeout(() => { el.classList.remove('gain'); if (rn) rn.classList.remove('gain'); }, 900); }
     el.classList.toggle('done', !!p.done);
     const bars = el.querySelectorAll('[data-cbar]');
     bars.forEach((b, i) => { const w = String(Math.round(p.lv[i] * 100) / 100); if (b.style.getPropertyValue('--p') !== w) b.style.setProperty('--p', w); });   // transform, not width (2026-12-15)
     const tip = '2 km block: 🏠 buildings ' + Math.round(p.lv[0] * 100) + '% (' + p.left[0] + ' more stashes) · 🛣️ streets ' + Math.round(p.lv[1] * 100) + '% (' + p.left[1] + ' more ' + (p.shopsOnly ? 'shops to walk into' : 'stores to liberate') + ') · 🌳 nature ' + Math.round(p.lv[2] * 100) + '% (' + p.left[2] + ' more ' + (p.jobs ? 'odd jobs' : 'missions') + ')';
-    if (el.title !== tip) el.title = tip;
+    if (el.title !== tip) { el.title = tip; if (rn) { let q = rn.querySelector('title'); if (!q) rn.prepend(q = document.createElementNS('http://www.w3.org/2000/svg', 'title')); q.textContent = tip; } }
   };
   C.summary = function () {
     const c = st(), p = P(), here = keyOf(p.x, p.z), list = [];
@@ -249,7 +250,7 @@ function attach(G, api) {
     const c = st();
     if (!c.intro && on() && G.storyOn && G.storyOn() && !(G.camp && G.camp.inIntro && G.camp.inIntro())) {
       c.intro = save().day; G.dirty();
-      U.banner('🎨 The Static drained the colour', 'Hidden stashes colour the buildings, liberated stores (Tom Hearton\'s, groceries) the streets, missions the trees. The 🎨 chip shows how far this block is.', 'boro');
+      U.banner('🎨 The Static drained the colour', 'Hidden stashes colour the buildings, liberated stores (Tom Hearton\'s, groceries) the streets, missions the trees. The three little arcs over the map show how far this block is.', 'boro');
       c.v = 3;
     } else if (c.intro && c.v !== 3 && on() && G.storyOn && G.storyOn()) {   // a save from before 2026-12-29: say why the bars moved
       c.v = 3; G.dirty(); U.banner('🎨 New colours, same city', 'Stashes colour the buildings now, liberated stores the streets, missions the trees. Everything you did still counts.', 'boro');

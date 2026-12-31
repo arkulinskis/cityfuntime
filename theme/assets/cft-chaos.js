@@ -135,7 +135,7 @@ function attach(G, api) {
   if (tc) tc.appendChild(fuelEl);
   const btns = shell.querySelector('.cft-btns');
   const fartBtn = document.createElement('button');
-  fartBtn.type = 'button'; fartBtn.dataset.fart = ''; fartBtn.title = 'Toot (B)'; fartBtn.setAttribute('aria-label', 'Toot'); fartBtn.textContent = '💨';
+  fartBtn.type = 'button'; fartBtn.dataset.fart = ''; fartBtn.dataset.k = 'B'; fartBtn.title = 'Toot (B)'; fartBtn.setAttribute('aria-label', 'Toot'); fartBtn.textContent = '💨';
   if (btns) btns.insertBefore(fartBtn, btns.querySelector('[data-ride]'));
   fartBtn.addEventListener('click', () => C.fart());
   const fxEl = document.createElement('div');

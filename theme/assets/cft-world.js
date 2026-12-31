@@ -6325,7 +6325,7 @@ float cftWhole() {
     let g = reachGeos.get(key);
     if (!g) {
       const a = Math.min(Math.PI * 2, deg * Math.PI / 180), seg = Math.max(10, Math.round(deg / 6));
-      const [r0, r1] = GFX ? (edge === 'o' ? [Math.max(0.2, r - 0.34), r + 0.22] : edge ? [Math.max(0.2, r - 0.075), r + 0.035] : [0.55, r - 0.08])
+      const [r0, r1] = GFX ? (edge === 'o' ? [Math.max(0.2, r - 0.34), r + 0.22] : edge ? [Math.max(0.2, r - 0.12), r + 0.05] : [0.55, r - 0.08])
         : edge === 'o' ? [r + 0.04, r + 0.12] : edge ? [Math.max(0.2, r - 0.11), r + 0.04] : [0.55, r - 0.11];
       g = new THREE.RingGeometry(r0, r1, seg, 1, -a / 2, a); g.rotateX(-Math.PI / 2); reachGeos.set(key, g);
     }
@@ -6349,7 +6349,7 @@ float cftWhole() {
     // always there on foot (2026-12-30, the user: "the arc of the weapon range is hidden now"): quiet in an empty street, clear with a
     // figment near, bright when a swing would hit. White on a dark rim, so it reads on sunlit paving too; a power has its own colour
     const near = i.near !== false; for (const m of [reachEdge, reachFill]) m.material.color.set(i.col || 0xffffff);
-    reachEdge.material.opacity = i.hot ? 0.95 : near ? 0.7 : 0.42;
+    reachEdge.material.opacity = i.hot ? 1 : near ? 0.85 : 0.6;
     reachFill.material.opacity = i.hot ? 0.13 : near ? 0.08 : 0.035;
     reachLine.material.color.setHex(0x1f1a3d); reachLine.material.opacity = i.hot ? 0.42 : near ? 0.32 : 0.18;
   }
@@ -8291,7 +8291,11 @@ float cftWhole() {
   }
   function settle(st) {
     const pl = st.pl, m = st.main, was = pl.pin, q = stairsSpot(m.x, m.z, 70) || stairsSpot(m.x, m.z, 160);
-    if (!q) { st.wait = life.t + 5; return; }
+    if (!q) {   // no room for stairs anywhere near: after a few tries you ride from the pavement itself
+      st.wait = life.t + 5; st.tries = (st.tries || 0) + 1; const w = st.tries >= 3 && W.nearestWalk(m.x, m.z, 160);
+      if (w) { pl.noStairs = true; pl.pin = { x: w.x, z: w.z, yaw: w.yaw || 0 }; if (W.onMetro) W.onMetro(pl, was); st.wait = 1e12; }
+      return;
+    }
     pl.spot = q; const r = PIT.hl + PIT.mouth;
     pl.pin = { x: q.x + q.ux * r, z: q.z + q.uz * r, yaw: Math.atan2(-q.ux, -q.uz) };
     dropSign(pl.id); if (W.onMetro) W.onMetro(pl, was);

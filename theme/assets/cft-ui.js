@@ -462,26 +462,33 @@ function create(G, root) {
     <div class="cft-hud" hidden>
       <!-- HUD redesign (2026-11-18): you (top left) · where and when (top centre) · the map (top right) · missions (left)
            · the hotbar: attack + ammo, water, lightning, extinguisher, heal (bottom centre) · actions (bottom right) -->
+      <!-- one ticket (2026-12-31, the user's pick of three): level with its XP right under it, time, money, day and street, and the one mission you
+           are on. Health, energy and mood wrap round the map; the block's name and its three colours bend over it (.cft-ring) -->
       <div class="cft-tl">
-        <div class="cft-hcard cft-me">
-          <button type="button" class="cft-lvl" title="Level: open your Character (talents, charms)"><span class="cft-star">⭐</span><b data-lvl>1</b><i class="cft-pts" data-pts hidden></i></button>
-          <div class="cft-me-main">
-            <div class="cft-me-top"><b class="cft-me-name" data-name></b><span class="cft-money" data-money-chip><span>💵</span><b data-money>$0</b></span></div>
-            <div class="cft-bar xp" title="Experience (blue = rested bonus)"><s data-restbar></s><i data-xpbar></i></div>
+        <div class="cft-hcard cft-ticket">
+          <div class="cft-me">
+            <div class="cft-lvlbox">
+              <button type="button" class="cft-lvl" title="Level: open your Character (talents, charms)"><b data-lvl>1</b><i class="cft-pts" data-pts hidden></i></button>
+              <div class="cft-bar xp" title="Experience (blue = rested bonus)"><s data-restbar></s><i data-xpbar></i></div>
+            </div>
+            <div class="cft-me-main">
+              <div class="cft-me-top"><b class="cft-clock" data-clock></b><span class="cft-money" data-money-chip><span>💵</span><b data-money>$0</b></span></div>
+              <div class="cft-street" data-street></div>
+            </div>
+          </div>
+          <div class="cft-missions">
+            <button class="cft-quest" data-quest type="button">
+              <span class="cft-qarrow"><svg viewBox="0 0 24 24" data-qarrow><path d="M12 2 20 21 12 16.5 4 21z"/></svg><i class="cft-ql" data-qletter hidden></i></span>
+              <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><span class="cft-qright"><strong class="cft-qtime" data-qtime></strong><strong data-qcount></strong><em data-qdist></em></span>
+            </button>
           </div>
         </div>
-        <div class="cft-hcard cft-vitals" data-meters>
-          <div class="cft-meter cft-hp" title="Health"><span>❤️</span><div class="cft-bar hp"><i data-hpbar></i></div><b data-hptext></b></div>
-          <div class="cft-meter" title="Energy"><span>⚡</span><div class="cft-bar e"><i data-ebar></i></div></div>
-          <div class="cft-meter" title="Happiness"><span data-hface>😊</span><div class="cft-bar h"><i data-hbar></i></div></div>
-        </div>
-        <div class="cft-missions">
-          <button class="cft-quest" data-quest type="button">
-            <span class="cft-qarrow"><svg viewBox="0 0 24 24" data-qarrow><path d="M12 2 20 21 12 16.5 4 21z"/></svg><i class="cft-ql" data-qletter hidden></i></span>
-            <span class="cft-qtext"><b data-qtitle></b><span data-qstep></span></span><span class="cft-qright"><strong class="cft-qtime" data-qtime></strong><strong data-qcount></strong><em data-qdist></em></span>
-          </button>
-          <div class="cft-mlist" data-mlist></div>
-          <button type="button" class="cft-mcount" data-mcount title="Missions on the map, and how weird the city has become (open the Campaign app)"></button>
+        <!-- not on the screen any more, still kept up to date: the phone has them -->
+        <div class="cft-offhud" hidden>
+          <b data-name></b><div class="cft-mlist" data-mlist></div><button type="button" class="cft-mcount" data-mcount></button>
+          <div class="cft-vitals" data-meters><div class="cft-meter cft-hp"><div class="cft-bar hp"><i data-hpbar></i></div><b data-hptext></b></div><div class="cft-meter"><div class="cft-bar e"><i data-ebar></i></div></div><div class="cft-meter"><span data-hface>😊</span><div class="cft-bar h"><i data-hbar></i></div></div></div>
+          <div class="cft-boro" data-boro hidden><i></i><b></b></div>
+          <button type="button" class="cft-colour" data-colour hidden aria-label="Colour in this block"><span data-colourtext></span><span class="cft-cbars" aria-hidden="true"><i><b data-cbar></b></i><i><b data-cbar></b></i><i><b data-cbar></b></i></span></button>
         </div>
       </div>
       <!-- the four corners (2026-11-18, the user: "all info in the 4 corners, nothing in the middle column or the middle row";
@@ -492,12 +499,22 @@ function create(G, root) {
       <div class="cft-tr">
         <!-- the minimap lives top right since 2026-12-18 (the user: "more space for mobile play": the bottom left is the thumb's) -->
         <div class="cft-mmwrap" data-mmwrap data-size="m" title="Minimap: click for the big map">
-          <canvas class="cft-mm" data-mm></canvas><div class="cft-mbs" data-mmbadges aria-hidden="true"></div><span data-mmzoom></span>
+          <canvas class="cft-mm" data-mm></canvas>
+          <svg class="cft-ring" data-ring viewBox="-24 -24 248 248" aria-hidden="true"><defs><path id="cftNameArc" d="M15.2 53.0A97 97 0 0 1 184.8 53.0"/></defs>
+            <g class="hp"><path class="o" d="M110.0 195.5A96 96 0 0 1 4.5 90.0"/><path class="b" d="M110.0 195.5A96 96 0 0 1 4.5 90.0"/><path class="v" data-ringhp pathLength="100" d="M110.0 195.5A96 96 0 0 1 4.5 90.0"/></g>
+            <g class="e"><path class="o" d="M173.5 161.7A96 96 0 0 1 136.0 189.0"/><path class="b" d="M173.5 161.7A96 96 0 0 1 136.0 189.0"/><path class="v" data-ringe pathLength="100" d="M173.5 161.7A96 96 0 0 1 136.0 189.0"/></g>
+            <g class="h"><path class="o" d="M195.5 90.0A96 96 0 0 1 187.7 139.0"/><path class="b" d="M195.5 90.0A96 96 0 0 1 187.7 139.0"/><path class="v" data-ringh pathLength="100" d="M195.5 90.0A96 96 0 0 1 187.7 139.0"/></g>
+            <g class="n" data-ringname hidden><path class="band" d="M8.5 57.3A101 101 0 0 1 191.5 57.3"/><text><textPath href="#cftNameArc" startOffset="50%" data-rname></textPath></text><g class="c c0" data-ringc><path class="o" d="M-4.2 46.9A117 117 0 0 1 50.6 -6.0"/><path class="b" d="M-4.2 46.9A117 117 0 0 1 50.6 -6.0"/><path class="v" data-cring pathLength="100" d="M-4.2 46.9A117 117 0 0 1 50.6 -6.0"/></g><g class="c c1" data-ringc><path class="o" d="M60.0 -9.9A117 117 0 0 1 136.2 -11.3"/><path class="b" d="M60.0 -9.9A117 117 0 0 1 136.2 -11.3"/><path class="v" data-cring pathLength="100" d="M60.0 -9.9A117 117 0 0 1 136.2 -11.3"/></g><g class="c c2" data-ringc><path class="o" d="M145.7 -7.7A117 117 0 0 1 202.3 43.3"/><path class="b" d="M145.7 -7.7A117 117 0 0 1 202.3 43.3"/><path class="v" data-cring pathLength="100" d="M145.7 -7.7A117 117 0 0 1 202.3 43.3"/></g></g>
+            <g class="i hp"><circle cx="110.0" cy="195.5" r="13"/><g transform="translate(102.0 187.5) scale(.667)"><path d="M12 20S4 14.700 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 14.700 12 20 12 20z"/></g></g>
+            <g class="i e"><circle cx="173.5" cy="161.7" r="13"/><g transform="translate(165.5 153.7) scale(.667)"><path d="M13.500 3 5.500 13.500H11L10 21l8-10.500h-5.500z"/></g></g>
+            <g class="i h"><circle cx="195.5" cy="90.0" r="13"/><g transform="translate(187.5 82.0) scale(.667)"><circle cx="12" cy="12" r="8.500"/><path data-rmood d="M8.300 14c1.800 2.600 5.600 2.600 7.400 0M9 9.500v.6M15 9.500v.6"/></g></g>
+          </svg>
+          <div class="cft-mbs" data-mmbadges aria-hidden="true"></div><span data-mmzoom></span>
           <button type="button" class="cft-mmb cft-mmz" data-mmz title="Zoom the minimap" aria-label="Zoom the minimap">±</button>
           <button type="button" class="cft-mmb cft-gfxb" data-gfx title="Graphics: prettier or faster (O)" aria-label="Graphics settings">✨</button>
           <button type="button" class="cft-mmb cft-mms" data-mms title="Map size: small, medium, large (N)" aria-label="Change the map size">⤢</button>
         </div>
-        <div class="cft-tc"><div class="cft-where"><div class="cft-clock" data-clock></div><div class="cft-boro" data-boro hidden title="The borough you're in: each one has its own colours, banners and road lines"><i></i><b></b></div></div><div class="cft-street" data-street></div><button type="button" class="cft-colour" data-colour hidden aria-label="Colour in this block"><span data-colourtext></span><span class="cft-cbars" aria-hidden="true"><i><b data-cbar></b></i><i><b data-cbar></b></i><i><b data-cbar></b></i></span></button></div>
+        <div class="cft-tc"></div>
         <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
         <div class="cft-feed" data-feed></div>
       </div>
@@ -508,7 +525,8 @@ function create(G, root) {
       <div class="cft-br">
         <button class="cft-act" data-act type="button" hidden><kbd>E</kbd><span data-acttext></span></button>
         <div class="cft-hbpick" data-hbpick hidden></div>
-        <div class="cft-hotbar" data-hotbar>
+        <!-- every button in one row (2026-12-31): what you fight and heal with, then what you do -->
+        <div class="cft-row"><div class="cft-hotbar" data-hotbar>
           <button type="button" class="cft-hb pick" data-pickopen title="Choose a weapon, element or power" aria-label="Choose a weapon, element or power"><span>⇄</span></button>
           <button type="button" class="cft-hb main" data-bonk title="Attack (left click)" aria-label="Attack"><span data-bonkicon>👊</span>${MOUSE('l')}<em data-ammo></em></button>
           <button type="button" class="cft-hb far cft-mouseonly" data-farhb title="Hold the right button and left click. Scroll to change it" aria-label="What you fire while aiming"><span data-faricon>💧</span>${MOUSE('rl')}<em data-farammo></em></button>
@@ -523,10 +541,10 @@ function create(G, root) {
         </div>
         <div class="cft-btns">
           <button type="button" data-dodge class="cft-touch" title="Dodge: jump aside, away from a hit" aria-label="Dodge">🤸</button>
-          <button type="button" data-ride title="Ride (V)" aria-label="Ride">🛹</button>
-          <button type="button" data-phone title="Phone (Tab)" aria-label="Phone">📱</button>
+          <button type="button" data-ride data-k="V" title="Ride (V)" aria-label="Ride">🛹</button>
+          <button type="button" data-phone data-k="Tab" title="Phone (Tab)" aria-label="Phone">📱</button>
           <button type="button" data-jump class="cft-touch" title="Jump (wall jump off walls, bounce off everything)" aria-label="Jump">⤒</button>
-        </div>
+        </div></div>
       </div>
     </div>
     <div class="cft-sight" data-sight hidden aria-hidden="true"><i></i><b data-sightlbl></b></div>
@@ -1447,12 +1465,18 @@ function create(G, root) {
     const r = U.rect(mm), dpr = pxK();
     mm.width = Math.max(1, Math.round(r.width * dpr)); mm.height = Math.max(1, Math.round(r.height * dpr));
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    mmGeo = { R: r.width / 2, solid: ['[data-mmz]', '[data-mms]'].map(q => { const b = U.rect($(q)); return [b.left + b.width / 2 - cx, b.top + b.height / 2 - cy, b.width / 2]; }).filter(b => b[2] > 0) };
+    mmGeo = { R: r.width / 2, solid: [].map(q => { const b = U.rect($(q)); return [b.left + b.width / 2 - cx, b.top + b.height / 2 - cy, b.width / 2]; }).filter(b => b[2] > 0) };
   }
   window.addEventListener('resize', sizeMinimap);
   const fmtClock = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
   const fmtDist = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
   function setText(key, sel, v) { if (last[key] !== v) { last[key] = v; $(sel).textContent = v; } }
+  // the ring round the map: health, energy, mood; the block's name over it, a size smaller when it is long
+  const RING = {}; for (const k of ['hp', 'e', 'h']) RING[k] = { el: $('[data-ring' + k + ']'), v: -1 };
+  function ringSet(k, v) { const o = RING[k], q = Math.round(Math.max(0, Math.min(1, v)) * 200) / 200; if (o.v === q) return; o.v = q; o.el.style.strokeDasharray = q * 100 + ' 200'; o.el.style.opacity = q < 0.01 ? 0 : 1; o.el.parentNode.classList.toggle('low', q < 0.25); }
+  function ringTick(s) { if (G.fun && G.fun.maxHp) ringSet('hp', G.fun.hp() / G.fun.maxHp()); ringSet('e', s.energy / G.maxEnergy()); ringSet('h', s.happy / 100); const m = s.happy > 50 ? 'M8.3 14c1.8 2.6 5.6 2.6 7.4 0M9 9.500v.6M15 9.500v.6' : s.happy > 30 ? 'M8.500 15h7M9 9.500v.6M15 9.500v.6' : 'M8.3 16c1.8-2.600 5.600-2.600 7.400 0M9 9.500v.6M15 9.500v.6'; if (RING.m !== m) { RING.m = m; $('[data-rmood]').setAttribute('d', m); } }
+  function ringName(n) { const g = $('[data-ringname]'), t = $('[data-rname]'); g.toggleAttribute('hidden', !n); if (n.length > 32) n = n.slice(0, 31) + '…'; t.textContent = n; t.parentNode.style.fontSize = Math.min(15, 196 / Math.max(1, n.length * 0.55)).toFixed(1) + 'px'; }
+  $('[data-ringname]').addEventListener('click', e => { e.stopPropagation(); U.phone('colour'); });
   U.hud = {
     bump(k) { const el = k === 'money' ? $('[data-money-chip]') : $('.cft-lvl'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); },
     frame(dt) {
@@ -1469,18 +1493,19 @@ function create(G, root) {
       $('[data-hbar]').style.setProperty('--p', Math.max(0, Math.min(1, (s.happy) / 100)));
       setText('hface', '[data-hface]', s.happy > 75 ? '😄' : s.happy > 50 ? '😊' : s.happy > 30 ? '😐' : '😟');
       const h = s.clock;
-      const sky = h >= 6 && h < 18 ? '☀️' : h >= 18 && h < 21 ? '🌇' : '🌙';
-      setText('clock', '[data-clock]', sky + ' Day ' + s.day + ' · ' + fmtClock(h));
+      setText('clock', '[data-clock]', fmtClock(h));
+      ringTick(s);
       hudT -= dt; appTick();
       if (hudT <= 0) {
         hudT = 0.3;
         const st = W.streetAt(W.player.pos.x, W.player.pos.z);
         const tid = G.turfIdOf(W.player.pos.x, W.player.pos.z), t = s.turf[tid];
-        setText('street', '[data-street]', (st ? '📍 ' + st : '') + (t && t.name ? '  ·  ' + (t.own ? '🏳️‍🌈 ' : G.CREW[t.crew].e + ' ') + t.name : ''));
+        setText('street', '[data-street]', 'Day ' + s.day + (st ? ', ' + st : '') + (t && t.name ? '  ·  ' + (t.own ? '🏳️‍🌈 ' : G.CREW[t.crew].e + ' ') + t.name : ''));
         // the borough chip (2026-11-17): name + the borough's colour, so you always know where you are
         const bd = W.districtAt ? W.districtAt(W.player.pos.x, W.player.pos.z) : null, be = $('[data-boro]'), bk = bd ? bd.n + bd.look.id : '';
         if (be.dataset.k !== bk) {
           be.dataset.k = bk; be.hidden = !bd;
+          ringName(bd ? bd.n : '');
           if (bd) { be.querySelector('b').textContent = bd.n; be.style.setProperty('--boro', bd.look.css); be.style.setProperty('--boro-ink', bd.look.ink); be.classList.remove('cft-boro-new'); void be.offsetWidth; be.classList.add('cft-boro-new'); }
         }
         // quest card
@@ -1620,7 +1645,7 @@ function create(G, root) {
     calmPins(d.markers);
     G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
     const R = mmGeo.R; if (!R) return;
-    const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 3;
+    const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 13;
     placeBadges($('[data-mmbadges]'), missionMarks(), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
       project: (x, z) => { const dx = x - p.x, dz = z - p.z; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; },
       inside: (x, y) => Math.hypot(x, y) < R - 10, border: (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l * lim, y / l * lim]; } });

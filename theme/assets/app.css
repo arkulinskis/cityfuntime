@@ -2037,7 +2037,7 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-bd-keys { display: flex; gap: 14px; margin-top: 6px; font-size: .74rem; color: #d9d4f2; } .cft-bd-keys kbd { font-size: .7rem; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, .16); border: 0; color: #fff; box-shadow: none; }
 .cft-bd-touch { display: none; gap: 8px; margin-top: 8px; } .cft-bd-touch button { flex: 1; min-height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 .9rem/1 inherit; font-family: inherit; cursor: pointer; } .cft-bd-touch button.go { flex: 1.6; background: #ffc21f; color: #1f1a3d; }
 .touch .cft-bd-keys, .touch .cft-bd-p kbd { display: none; } .touch .cft-bd-touch { display: flex; }
-.building .cft-br > .cft-hotbar, .building .cft-br > .cft-hbpick { visibility: hidden; }
+.building .cft-br .cft-row, .building .cft-br > .cft-hbpick { visibility: hidden; }
 /* messages move above the piece bar, and a short message stands above a banner instead of on it */
 .building .cft-banners { bottom: 250px; } .building .cft-toast { bottom: 262px; }
 :has(> .cft-banners > .cft-banner) > .cft-toast { bottom: calc(112px + var(--mm-out, 200px)); }
@@ -2234,3 +2234,65 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 .cft-lnow { background: #1f1a3d; color: #fff; border-radius: 16px; padding: 12px 14px; margin-bottom: 18px; display: grid; gap: 5px; } .cft-lnow small, .cft-lnow span[data-ltime] { color: #c9c1f2; font-size: .8rem; } .cft-lnow > b { font: 700 1.05rem/1.25 var(--font-display); } .cft-lnow .cft-bar { width: 100%; height: 9px; border: 0; } .cft-lnow .cft-row { justify-content: center; margin-top: 4px; } .cft-lnow .cft-btn:not(.primary) { color: #1f1a3d; }
 .cft-lgroup, .cft-lles { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 10px 4px; cursor: pointer; color: inherit; font: 600 .95rem/1.3 var(--font-body); } .cft-lgroup > b, .cft-lles > b { flex: 1; font-weight: inherit; } .cft-lgroup { font: 700 1rem/1.3 var(--font-display); border-top: 2px solid #e4deff; } .cft-lgroup::after { content: '+'; font-size: 1.2rem; } .cft-lgroup[aria-expanded="true"]::after { content: '–'; } .cft-lgroup small, .cft-lles small { color: #5f5980; }
 .cft-lles { background: #fff; border-radius: 12px; padding: 9px 11px; margin-bottom: 6px; } .cft-lles.on { background: #6b4eff; color: #fff; } .cft-lles.on small { color: #fff; } .cft-lles[disabled] { opacity: .6; cursor: default; } .cft-lgroup:focus-visible, .cft-lles:focus-visible { outline: 3px solid #6b4eff; outline-offset: 2px; }
+
+/* ---------- the HUD of 2026-12-31 (the user's pick: the ticket top left, everything about you round the map, one row of buttons) ---------- */
+.cft-offhud[hidden] { display: none; }
+.cft-hud { --mm: 164px; } .cft { --mmr: 164px; } .cft-hud:has([data-size="s"]) { --mm: 128px; } .cft:has([data-size="s"]) { --mmr: 128px; } .cft-hud:has([data-size="l"]) { --mm: 226px; } .cft:has([data-size="l"]) { --mmr: 226px; }
+.eh760 .cft-hud { --mm: 150px; } .eh760 .cft, .cft.eh760 { --mmr: 150px; } .eh760 .cft-hud:has([data-size="s"]) { --mm: 118px; } .eh760 .cft:has([data-size="s"]), .cft.eh760:has([data-size="s"]) { --mmr: 118px; } .eh760 .cft-hud:has([data-size="l"]) { --mm: 190px; } .eh760 .cft:has([data-size="l"]), .cft.eh760:has([data-size="l"]) { --mmr: 190px; }
+.cft-tl { width: min(322px, 34 * var(--vw)); }
+.cft-ticket { border-radius: 20px; overflow: hidden; box-shadow: 4px 4px 0 #1f1a3d; }
+.cft-ticket .cft-me { gap: 12px; padding: 10px 13px 9px 10px; align-items: flex-start; }
+.cft-lvlbox { flex: none; display: grid; gap: 5px; width: 46px; } .cft-lvlbox .cft-lvl { box-shadow: none; } .cft-lvlbox .cft-lvl b { font-size: 1.35rem; }
+.cft-lvl:has(.cft-pts:not([hidden])) b { transform: translateY(8px); font-size: 1.15rem; }   /* the level stays readable under the skill-point tag */
+.cft-me .cft-lvlbox .cft-bar.xp { width: 46px; height: 6px; border-width: 1.5px; }
+.cft-ticket .cft-me-main { gap: 4px; padding-top: 2px; } .cft-ticket .cft-me-top { flex-direction: row; align-items: center; }
+.cft-ticket .cft-clock { background: none; box-shadow: none; color: #1f1a3d; padding: 0; font: 700 1.4rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.cft-ticket .cft-street { display: block; background: none; border: 0; border-radius: 0; padding: 0; font: 700 .86rem/1.25 var(--font-body); color: #5b557c; }
+.cft-ticket .cft-missions { border-top: 3px dashed #1f1a3d; background: #fff6d6; }
+.cft-ticket .cft-quest, .cft-ticket .cft-quest.idle { border: 0; border-radius: 0; box-shadow: none; background: none; padding: 9px 13px 10px 12px; }
+.cft-ticket .cft-quest:hover { transform: none; background: #ffefb8; } .cft-ticket .cft-quest:active { transform: none; } .cft-ticket .cft-quest:focus-visible { outline-offset: -4px; }
+.cft-ticket .cft-quest em { font-size: .95rem; color: #5a3df0; }
+.cft-tl > .cft-swag { display: none; } .cft-tl > .cft-swag.on { display: flex; background: #1f1a3d; color: #ffc21f; border: 0; border-radius: 999px; padding: 4px 12px 4px 6px; }
+/* the ring: the map is 168 of its 248 units wide */
+.cft-tr { width: min(360px, 34 * var(--vw)); max-height: none; overflow: visible; }
+.cft-tr .cft-mmwrap { margin: calc(var(--mm) * .245) calc(var(--mm) * .2) calc(var(--mm) * .2) 0; }
+.cft-mm { box-shadow: none; }
+.cft-ring { position: absolute; left: calc(var(--mm) * -.238); top: calc(var(--mm) * -.238); width: calc(var(--mm) * 1.476); height: calc(var(--mm) * 1.476); overflow: visible; pointer-events: none; }
+.cft-ring path { fill: none; stroke-linecap: round; }
+.cft-ring .o { stroke: #1f1a3d; stroke-width: 15; } .cft-ring .b { stroke: #6d688a; stroke-width: 10; } .cft-ring .v { stroke-width: 10; transition: stroke-dasharray var(--dur-slow) var(--ease-out); }
+.cft-ring .hp .v { stroke: #f0433a; } .cft-ring .e .v { stroke: #ffc21f; } .cft-ring .h .v { stroke: #ff8fb8; }
+.cft-ring .low .v { animation: cft-ringlow .8s ease-in-out infinite; } @keyframes cft-ringlow { 50% { stroke: #fff; } }
+.cft-ring .i circle:first-child { fill: #1f1a3d; } .cft-ring .i g { stroke-width: 2; stroke-linejoin: round; } .cft-ring .i.hp path { fill: #ff6a60; } .cft-ring .i.e path { fill: #ffc21f; } .cft-ring .i.h g * { fill: none; stroke: #ff8fb8; stroke-linecap: round; }
+.cft-ring .n[hidden] { display: none; } .cft-ring .n { cursor: pointer; pointer-events: auto; } .cft-ring .band { stroke: #1f1a3d; stroke-width: 24; } .cft-ring text { fill: #fff; font: 600 15px "Fredoka", var(--font-display); text-anchor: middle; }
+.cft-ring .c .o { stroke-width: 9; } .cft-ring .c .b, .cft-ring .c .v { stroke-width: 6; } .cft-ring .c0 .v { stroke: #ff8a3d; } .cft-ring .c1 .v { stroke: #9a86ff; } .cft-ring .c2 .v { stroke: #20c997; }
+.cft-ring .n.gain .c .v { animation: cft-ringgain .9s var(--ease-out); } @keyframes cft-ringgain { 30% { stroke-width: 13; } }
+@media (prefers-reduced-motion: reduce) { .cft-ring .low .v, .cft-ring .n.gain .c .v { animation: none; } }
+/* its three small buttons sit in the corners the circle leaves free */
+.cft-tr .cft-mmb { width: 28px; height: 28px; font-size: .85rem; top: auto; } .cft-tr .cft-gfxb { left: calc(var(--mm) * -.26); top: calc(var(--mm) * -.2); } .cft-tr .cft-mmz { left: calc(var(--mm) * -.18); bottom: calc(var(--mm) * -.17); } .cft-tr .cft-mms { right: calc(var(--mm) * -.17); bottom: calc(var(--mm) * -.17); }
+.cft-ticker, .cft-boss, .cft-raceclock { left: calc(min(322px, 34 * var(--vw)) + 28px); right: calc(var(--mmr) * 1.5 + 36px); }
+/* one row of buttons; the tips stand above it, however long it gets */
+@media (min-width: 721px) and (min-height: 501px) { .cft:not(.touch):not(.building):not(:has(.cft-drive:not([hidden]))) :is(.cft-banners, .cft-toast) { margin-bottom: calc(var(--tmh, 0px) + 88px); } }
+.cft-row { display: flex; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap-reverse; gap: 10px; }
+.cft-hotbar { background: none; padding: 0; gap: 10px; align-items: flex-end; } .cft-btns { gap: 10px; }
+.cft-hb { width: 54px; height: 54px; border-width: 3px; border-radius: 16px; box-shadow: 3px 3px 0 #1f1a3d; } .cft-hb.main { width: 70px; height: 70px; border-radius: 21px; }
+.cft-btns button { position: relative; width: 54px; height: 54px; border-width: 3px; }
+.cft-btns button[data-k]::before { content: attr(data-k); position: absolute; left: -7px; top: -9px; min-width: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 6px; background: #1f1a3d; color: #fff; font: 800 .72rem/18px var(--font-body); text-align: center; }
+.touch .cft-btns button[data-k]::before { display: none; }
+@media (max-width: 1180px) and (min-width: 721px) { .cft-hb, .cft-btns button { width: 46px; height: 46px; } .cft-hb.main { width: 58px; height: 58px; } .cft-row, .cft-hotbar, .cft-btns { gap: 8px; } }
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
+  .cft-row { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; } .cft-hotbar { gap: 9px 6px; } .cft-btns { gap: 6px; }
+  .cft-hb, .cft-btns button { border-width: 2.5px; box-shadow: 2px 2px 0 #1f1a3d; }
+  .cft-ticket .cft-me { padding: 7px 9px 6px 7px; gap: 8px; } .cft-ticket .cft-clock { font-size: 1.05rem; } .cft-ticket .cft-street { font-size: .74rem; } .cft-ticket .cft-quest, .cft-ticket .cft-quest.idle { padding: 6px 9px 7px 7px; }
+  .cft-lvlbox, .cft-me .cft-lvlbox .cft-bar.xp { width: 38px; } .cft-lvlbox .cft-lvl { width: 38px; height: 36px; } .cft-lvlbox .cft-lvl b { font-size: 1.1rem; }
+  .cft-tr .cft-mmb { width: 24px; height: 24px; } .cft-tr::before { display: none; }
+}
+@media (max-width: 720px) {
+  .cft-hud, .eh760 .cft-hud { --mm: 92px; } .cft, .eh760 .cft, .cft.eh760 { --mmr: 92px; } .cft-hud:has([data-size="s"]), .eh760 .cft-hud:has([data-size="s"]) { --mm: 80px; } .cft:has([data-size="s"]), .eh760 .cft:has([data-size="s"]), .cft.eh760:has([data-size="s"]) { --mmr: 80px; } .cft-hud:has([data-size="l"]), .eh760 .cft-hud:has([data-size="l"]) { --mm: 98px; } .cft:has([data-size="l"]), .eh760 .cft:has([data-size="l"]), .cft.eh760:has([data-size="l"]) { --mmr: 98px; }
+  .cft-tl { width: calc(60 * var(--vw) - 18px); } .cft-tl > .cft-hcard { width: 100%; } .cft-tr { width: calc(40 * var(--vw) - 8px); flex-flow: column nowrap; align-items: flex-end; }
+  .cft-ticker { left: 0; right: 0; } .cft-boss, .cft-raceclock { left: 8px; right: 8px; } .cft-hb, .cft-hb.main { width: 44px; height: 44px; } .cft-btns button { width: 46px; height: 46px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .cft-hud, .eh760 .cft-hud { --mm: 84px; } .cft, .eh760 .cft, .cft.eh760 { --mmr: 84px; } .cft-hud:has([data-size="s"]), .eh760 .cft-hud:has([data-size="s"]) { --mm: 72px; } .cft:has([data-size="s"]), .eh760 .cft:has([data-size="s"]), .cft.eh760:has([data-size="s"]) { --mmr: 72px; } .cft-hud:has([data-size="l"]), .eh760 .cft-hud:has([data-size="l"]) { --mm: 110px; } .cft:has([data-size="l"]), .eh760 .cft:has([data-size="l"]), .cft.eh760:has([data-size="l"]) { --mmr: 110px; }
+  .cft-tr { width: calc(var(--mm) * 1.5 + 40px); } .cft-ticker, .cft-boss, .cft-raceclock { left: 284px; right: calc(var(--mmr) * 1.5 + 56px); }
+  .cft-tl { width: 256px; } .cft-tl > .cft-hcard { width: 100%; } .cft-hb { width: 40px; height: 40px; } .cft-hb.main { width: 46px; height: 46px; } .cft-btns button { width: 40px; height: 40px; } .cft-hotbar { flex-wrap: nowrap; }
+}

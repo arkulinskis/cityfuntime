@@ -1264,7 +1264,7 @@ function mount(root, opts) {
   // metres to a shop's front (its whole width counts), 99 = E doesn't reach it: from the road, from behind the wall
   function toFront(pl, p) {
     if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 40) return 99;
-    if (pl.kind === 'metro') return !pl.spot || p.y - W.standAt(p.x, p.z) > 1.2 ? 99 : 0.7 + 0.8 * Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);   // at the top of its stairs, never from a roof
+    if (pl.kind === 'metro') return !(pl.spot || pl.noStairs) || p.y - W.standAt(p.x, p.z) > 1.2 ? 99 : 0.7 + 0.8 * Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);   // at the top of its stairs, never from a roof
     const f = frontOf(pl), w = f.wall, pin = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
     if (W.onStreet(p.x, p.z) && !W.onStreet(f.x, f.z)) return 99;
     if (!w) return 0.7 + 0.8 * Math.hypot(f.x - p.x, f.z - p.z);

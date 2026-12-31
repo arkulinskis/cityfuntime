@@ -446,7 +446,7 @@ function attach(G, api) {
   const shell = U.canvas.parentElement, hud = shell.querySelector('.cft-hud'), el = (c, h) => { const e = document.createElement('div'); e.className = c; e.hidden = true; if (h) e.innerHTML = h; hud.appendChild(e); return e; };
   const barEl = el('cft-build'), chipEl = el('cft-scrap'), raidEl = el('cft-raid', '<b>📯 <span data-rw></span></b><div class="cft-bar boss"><i data-rb></i></div><small data-rl></small>');
   const btns = shell.querySelector('.cft-btns'), openBtn = document.createElement('button');
-  openBtn.type = 'button'; openBtn.dataset.build = ''; openBtn.title = 'Build (C)'; openBtn.setAttribute('aria-label', 'Build'); openBtn.textContent = '🔨'; if (btns) btns.insertBefore(openBtn, btns.querySelector('[data-ride]'));
+  openBtn.type = 'button'; openBtn.dataset.build = ''; openBtn.dataset.k = 'C'; openBtn.title = 'Build (C)'; openBtn.setAttribute('aria-label', 'Build'); openBtn.textContent = '🔨'; if (btns) btns.insertBefore(openBtn, btns.querySelector('[data-ride]'));
   openBtn.addEventListener('click', () => B.toggle());
   const matRow = () => Object.keys(MATS).map(k => '<span title="' + MATS[k].n + '">' + MATS[k].e + '<b>' + st().mats[k] + '</b></span>').join('');
   let tab = 0;

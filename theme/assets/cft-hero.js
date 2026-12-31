@@ -70,7 +70,7 @@ function attach(G, api) {
   const swagEl = document.createElement('button');
   swagEl.type = 'button'; swagEl.className = 'cft-meter cft-swag'; swagEl.title = 'Swagger: fill it up for MAIN CHARACTER MODE';
   swagEl.innerHTML = '<span>✨</span><div class="cft-bar sw"><i data-swbar></i></div><b data-swtext></b>';
-  { const mt = shell.querySelector('[data-meters]'); if (mt) mt.appendChild(swagEl); else if (tl) tl.insertBefore(swagEl, tl.children[1] || null); }  // the HUD's vitals card (2026-11-18)
+  if (tl) tl.appendChild(swagEl);   // under the ticket, only while you are the main character (2026-12-31)
   swagEl.addEventListener('click', () => U.toast(H.mainOn() ? '✨ MAIN CHARACTER MODE! Everyone is watching.' : '✨ Swagger ' + Math.round(st().swag) + '/100. Fight, dodge, smash. Full = MAIN CHARACTER MODE.'));
 
   // H.word('UNSTOPPABLE!', 'gold' | 'pink' | 'mint' | 'red' | 'violet', 'a smaller line')

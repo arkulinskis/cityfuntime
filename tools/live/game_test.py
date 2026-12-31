@@ -644,6 +644,9 @@ def cine_at(name, cond, settle=2500):
 
 # Big screens (2026-12-24): the same game in windows of many sizes. SCALETEST = scaletest.js at each one, SCALESHOTS = pictures.
 SIZES = [(1366, 768, 1), (1920, 950, 1), (2560, 1300, 1), (2560, 1300, 1.5), (3840, 2020, 1), (390, 844, 2), (844, 390, 2)]
+_part = __import__("os").environ.get("SCALEPART")   # "1" or "2": half of the sizes, so two windows can share the work
+if _part:
+    SIZES = SIZES[:4] if _part == "1" else SIZES[4:]
 
 
 def sized(w, h, dpr=1):
