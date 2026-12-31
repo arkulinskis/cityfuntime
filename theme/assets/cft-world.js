@@ -3617,7 +3617,7 @@ float cftWhole() {
     }
     yield;
     if (plan) layPavements(flat, s, plan);
-    if (!LOW) wallFeet(flat, s);
+    if (!LOW) { yield; yield* wallFeet(flat, s); }
     if (!flat.empty) { const m = new THREE.Mesh(flat.build(), MAT.drape); m.receiveShadow = true; group.add(m); }
     yield;
     if (s.lifted) { levelMeshes(s, group); yield; }
@@ -4340,10 +4340,11 @@ float cftWhole() {
     }
   }
   const ftA = new THREE.Color(), ftB = new THREE.Color(), ftC = new THREE.Color(), FT_STONE = [0x8e8a82, 0x7f7a72, 0x9a8f80, 0x86796c].map(h => new THREE.Color(h)), FT_DARK = new THREE.Color(0x2c2a26), FT_EARTH = [new THREE.Color(0x6b5a45), new THREE.Color(0x8a8072)], FT_MOSS = new THREE.Color(0x5f7a3a);
-  function wallFeet(flat, s) {
+  function* wallFeet(flat, s) {   // in slices, like the rest of buildSubSteps
     const l0 = flat.layer, p0 = flat.prio, f0 = flat.fr;
-    s.buildings.forEach((b, idx) => {
-      if (b.m > 0.5 || b.h < 2.4 || b.area < 12) return;
+    for (let idx = 0; idx < s.buildings.length; idx++) {
+      const b = s.buildings[idx]; if (b.m > 0.5 || b.h < 2.4 || b.area < 12) continue;
+      if (due()) yield;
       const h = hash(idx * 67 + Math.round(b.cx)), setts = h < 0.45, stone = FT_STONE[Math.floor(h * 37) % 4], earth = FT_EARTH[h * 13 % 1 < 0.6 ? 0 : 1];
       footRuns(b, (w, a, c, x, z, first, last) => {
         const { x1, z1, ux, uz, nx, nz } = w, mx = x + nx * 0.3, mz = z + nz * 0.3, pv = paveAt(mx, mz), kind = pv ? null : detKindAt(s, mx, mz);
@@ -4364,7 +4365,7 @@ float cftWhole() {
           flat.strip(P(a0, 0.3, y + 0.008, earth, 1), P(c0, 0.3, y + 0.008, earth, 1), P(e1, 0.62, y + 0.008, earth, 0), P(e0, 0.62, y + 0.008, earth, 0));
         }
       });
-    });
+    }
     flat.layer = l0; flat.prio = p0; flat.fr = f0;
   }
   // the footing: a low step of stone in front of the base course, its top edge bevelled, on the slope of the ground
