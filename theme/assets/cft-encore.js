@@ -75,10 +75,16 @@ window.CFTEncore = { attach(G, api) {
     const d = near2(q, to); if (d <= (stop || 0.3)) { anim(q, 0, dt, pose || null); return d; }
     const v = min(sp, d / max(dt, 1e-3)), e = { x: q.x + (to.x - q.x) / d * v * dt, z: q.z + (to.z - q.z) / d * v * dt }; W.collide(e, 0.3); q.x = e.x; q.z = e.z; at(q); face(q, to); anim(q, v, dt); return d;
   }
-  // full of air: chest, arms and legs swell, head, hands' reach and skates stay as they are (f = 1: as they were)
+  // full of air (f = 1: as they were): the chest, arms and legs swell, neck and head stay. People are rigged models, so it is their bones
+  // that swell: a limb across its length, the chest every way; low quality has the built figure's groups
+  const across = (b, child, a) => { if (!b) return; const c = child && child.position, m = c ? max(abs(c.x), abs(c.y), abs(c.z)) : 0; b.scale.set(c && abs(c.x) === m ? 1 : a, !c || abs(c.y) === m ? 1 : a, c && abs(c.z) === m && abs(c.y) !== m ? 1 : a); };
   function inflate(o, f) {
-    const u = o.userData, a = 1 + (f - 1) * 1.5; if (!u.body || !u.legL) return; u.chest = u.chest || u.body.children.filter(c => c.isMesh);
-    for (const c of u.chest) c.scale.set(1 + (f - 1) * 1.05, 1 + (f - 1) * 0.05, 1 + (f - 1) * 1.9); for (const l of [u.legL, u.legR, u.armL, u.armR]) l.scale.set(a, 1, a); for (const l of [u.footL, u.footR, u.handL, u.handR]) if (l) l.scale.set(1 / a, 1, 1 / a);
+    const u = o.userData, a = 1 + (f - 1) * 1.1, m = u.model && u.model.bones; if (!u.body || !u.legL) return;
+    if (m && m.Spine) {
+      const c = 1 + (f - 1) * 0.62; m.Spine.scale.setScalar(c); if (m.Neck) m.Neck.scale.setScalar(1 / c); for (const s of ['Left', 'Right']) { const sh = m[s + 'Shoulder'], up = m[s + 'UpperArm'], lo = m[s + 'LowerArm'], ul = m[s + 'UpperLeg'], ll = m[s + 'LowerLeg']; if (sh) sh.scale.setScalar(1 / c); across(up, lo, a); if (up && !sh) up.scale.multiplyScalar(1 / c); across(ul, ll, a * 1.06); }
+      return;
+    }
+    u.chest = u.chest || u.body.children.filter(c => c.isMesh); for (const c of u.chest) c.scale.set(1 + (f - 1) * 1.05, 1 + (f - 1) * 0.05, 1 + (f - 1) * 1.9); for (const l of [u.legL, u.legR, u.armL, u.armR]) l.scale.set(a, 1, a);
   }
   const FOLK = ['m1', 'w2', 'm3', 'w4', 'm8', 'w10', 'm11', 'w13', 'm14', 'w17', 'm16', 'w18', 'm17', 'w9', 'm9', 'w12'];
   const folk = i => FOLK[i % FOLK.length];
@@ -545,7 +551,7 @@ window.CFTEncore = { attach(G, api) {
   act('tame', {
     pre: ['wisp'], e: '🍪', room: 2, near: 26, far: 60,
     set(r) {
-      const o = W.decorMesh('bench') || shape('en_bench', m => { for (let i = 0; i < 4; i++) m.box(1.8, 0.05, 0.11, 0xa8743f, 0, 0.45, -0.2 + i * 0.13); for (let i = 0; i < 3; i++) m.box(1.8, 0.1, 0.05, 0xa8743f, 0, 0.62 + i * 0.14, 0.26 + i * 0.03); for (const x of [-0.75, 0.75]) { m.box(0.07, 0.45, 0.5, 0x3a3f4c, x, 0.22, 0); m.box(0.07, 0.6, 0.07, 0x3a3f4c, x, 0.7, 0.28); } }); put(r, o, r.c.x, r.c.z); const p = P(); r.yaw = atan2(r.c.x - p.x, r.c.z - p.z); o.rotation.y = r.yaw;
+      const o = W.streetMesh('bench') || shape('en_bench', m => m.box(1.8, 0.05, 0.5, 0xa8743f, 0, 0.45, 0)); put(r, o, r.c.x, r.c.z); const p = P(); r.yaw = atan2(r.c.x - p.x, r.c.z - p.z); o.rotation.y = r.yaw;
       const f = put(r, W.monster('wisp'), r.c.x, r.c.z); f.scale.setScalar(0.42); f.userData.sayY = 1.6; r.f = { obj: f, x: r.c.x, z: r.c.z, t: 0, s: 'hide', out: 0 }; const d = clearSpot(r.c, 1, 3.4); r.rex = put(r, G.makeCastObj('rex') || W.animal('dog', 0x8a5a2b), d.x, d.z); r.rex.rotation.y = atan2(d.x - r.c.x, d.z - r.c.z); r.o = person(r, 'ollie', d.x + 0.9, d.z + 0.3); r.px = p.x; r.pz = p.z; r.say = 2;
     },
     tick(r, dt, ms) {
