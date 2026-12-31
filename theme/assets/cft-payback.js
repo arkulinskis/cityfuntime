@@ -270,7 +270,7 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ open, hit, next phase, beaten
   function openUp() {
-    wipe(); B.act = null; const o = B.t.open, n = B.t.SEQ[B.ph].length; B.open = o[0] + (o[1] - o[0]) * clamp(1 - B.caught / Math.max(1, n * 0.6), 0, 1); B.got = 0; B.i = 0; B.caught = 0; B.up = 0;
+    wipe(); B.act = null; const o = B.t.open, n = B.t.SEQ[B.ph].length; B.open = o[0] + (o[1] - o[0]) * clamp(1 - B.caught / Math.max(1, n * 0.6), 0, 1); B.got = 0; B.i = 0; B.caught = 0; B.up = 0; B.fam = 0;
     if (B.obj.userData.brolly) { B.obj.userData.brolly.visible = false; W.burst(B.x, gy(B.x, B.z) + 3, B.z, '☂️', 1, { spread: 1, up: 6, size: 1.2, life: 1.4 }); }
     pop(B.x, gy(B.x, B.z) + B.h + 1, B.z, 'OPEN!', '#ffc21f', 1.8); synth().chirp(500, 1500, 0.3, 0.18); say('open', 3); W.burst(B.x, gy(B.x, B.z) + B.h, B.z, '💫', 8, { spread: 2, up: 3 });
   }
@@ -359,7 +359,7 @@ function attach(G, api) {
       const q = list.sort((a, b) => dist(a, p) - dist(b, p))[0], d = dist(q, p), far = d - r; if (far > 0 && far < 3.4 && (q !== B || B.open > 0)) { const e = { x: p.x + (q.x - p.x) / d * far, z: p.z + (q.z - p.z) / d * far }; W.collide(e, 0.4); p.x = e.x; p.z = e.z; } if (dist(q, p) > r + 1) return false;
       W.player.face = Math.atan2(p.x - q.x, p.z - q.z); return hitAt(q.x, q.z, 0.4, w, f);
     },
-    help: word => { if (B && B.open > 0 && !B.leaving) hurt({ word }, null, true); },   // your family (cft-family.js)
+    help: secs => { if (!B || B.leaving || !(B.open > 0) || (B.fam || 0) >= D.FAMILY.boss.most) return false; B.fam = (B.fam || 0) + secs; B.open += secs; return true; },   // your family keeps him busy a little longer (cft-family.js)
     shotHit: (s, o) => hitAt(o.x, o.z, 0.5, s.w, null, true, o.y),
     bar: () => (B && !B.leaving ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: B.open > 0, hint: hint() || 'Dodge the whole routine, then he is open' } : null),
   };

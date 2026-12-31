@@ -198,6 +198,7 @@ function attach(G, api) {
     if (m.own) return;   // the ones of cft-payback.js open up by their own rules
     if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
     if (!F.monsters.includes(m) || !F.awake()) return;
+    if (how === 'family') { if (!F.isOpen(m)) { m.openAt = G.rt.t; m.tonk = 0; api.bump('famopen'); } m.open = Math.max(m.open || 0, G.rt.t + 0.8); if (!m.openFx) openLook(m); return; }   // one of your family has its attention (cft-family.js): open for as long as they do
     const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
     m.open = Math.max(m.open || 0, G.rt.t + secs);
     if (!m.openFx) openLook(m);
@@ -602,6 +603,7 @@ function attach(G, api) {
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
     // on its guard or wide open (F.crack). The dream lets you mash; whatever the world does to them (fires, falling houses) ignores it
     const open = F.isOpen(m), guarded = !open && F.mine() && !m.introFoe && w.move !== 'car' && !(G.camp && G.camp.inIntro && G.camp.inIntro());
+    if (m.held > G.rt.t && !w.auto && F.mine()) m.back = G.rt.t + D.FAMILY.back;   // you hit it: it remembers who it came for
     if (open) w = Object.assign({}, w, { dmg: w.dmg * CB.open });
     else if (guarded) {
       w = Object.assign({}, w, { dmg: w.dmg * F.toughOf() }); m.tonk = (m.tonk || 0) + 1;
@@ -874,6 +876,7 @@ function attach(G, api) {
       else if (m.grab > 0) { // it got what it wanted: backs off for a moment
         m.grab -= dt; sp = def.speed * 0.8;
         walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
+      } else if (m.held > G.rt.t && !(m.back > G.rt.t) && G.family && !quiet()) { sp = G.family.held(m, dt, walk);   // busy with your dog (cft-family.js)
       } else if (m.mv) { // an attack pattern is running (cft-moves.js)
         sp = quiet() ? 0 : G.moves.run(m, dt);
         if (!F.monsters.includes(m)) continue;
@@ -966,6 +969,7 @@ function attach(G, api) {
     if (m.obj) m.obj.scale.setScalar(m.obj.userData.size || 1);
   }
   F.windUp = windUp;  // tests
+  F.calmDown = m => { m.wind = 0; removeTele(m); };   // it drops the attack it was winding up
   function strike(m) {
     removeTele(m);
     m.recover = CB.recover * (m.champ ? D.MOVES.breath : 1);
