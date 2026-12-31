@@ -104,13 +104,14 @@ Shader compile errors show in the browser console as three.js program errors; th
 `pbr({ car: true })` tints only surface class 1 (paint) with the instance colour, so one body geometry has any paint while tyres,
 glass, chrome and lamps keep their own colours (cft-world `MAT.car`).
 
-## Shop windows (2026-12-25, toxic round 2)
+## Shop windows (2026-12-31, all new)
 
-`SHOP_WIN` = 14 window displays and 7 back walls, painted in code by `paintShop(g, k)` (512 x 384, no downloads, no real names)
-into one texture array: `loadShops()` works in slices of 6 ms at most behind the loading screen (`X.shopMs`, `X.shopsReady`; until then
-the old shelves). In the shader `shopRoom` puts the display 0.42 m behind the glass and its wall 3.1 m back. Which one: the
-third number of the wall attribute (`wa.z`, 1 + k) from cft-world `shopWin(kind, n)`: the shop's type (`WIN_OF`), a stable hash for
-the rest (`WIN_ANY`). New display: add it to `SHOP_WIN` before the walls, draw it in `paintShop`, map kinds in `WIN_OF`.
+The pictures come from `cft-windows.js` (`CFTWindows`; its header explains every layer): 24 kinds of shop (`KINDS`), 44 displays, a sheet of
+hanging and ledge things per kind, 9 back walls and 9 rooms with a keeper, shop door signs, letters for the pane. Two workers paint them during
+loading and pack them as DXT5 (`load`), 1024 x 768 each, about 90 MB on the card; half as sharp with little memory. `X.shopsReady`, `X.shopMs`,
+`X.shopMB`, `X.shopHow`; until then the old shelves. In the shader `shopRoom` looks through them front to back, each at its own depth, and
+stops as soon as nothing behind can be seen. Which kind: the third number of the wall attribute (`wa.z`, 1 + k) from cft-world
+`shopWin(kind, n)`: the shop's type (`WIN_OF`), a stable hash for the rest (`WIN_ANY`); which display: `gBay`, so neighbours differ.
 
 ## Windows at night (2026-12-25, toxic round 3)
 

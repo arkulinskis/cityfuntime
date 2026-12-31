@@ -432,14 +432,14 @@ native_deps:
     </script>
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=fd63741a9f"></script>
+    <script src="_/theme/cft-kit.js?v=c8b5286395"></script>
     <script src="_/theme/cft-land.js?v=e560b9f1c5" defer></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
     <meta name="cft-asset" content="_/theme/cft-volume.js?v=05f8507acf">
     <meta name="cft-asset" content="_/theme/cft-water.js?v=c35cd5b1b8">
     <meta name="cft-asset" content="_/theme/cft-post.js?v=2cce1f6fe5">
-    <meta name="cft-asset" content="_/theme/cft-gfx.js?v=6cb5a941f8">
+    <meta name="cft-asset" content="_/theme/cft-gfx.js?v=23ac21f0df">
     <meta name="cft-asset" content="_/theme/cft-air.js?v=69124e78cc">
     <meta name="cft-asset" content="_/theme/cft-drift.js?v=e94eba8b86">
     <meta name="cft-asset" content="_/theme/cft-bits.js?v=a10d6b6c99">
@@ -461,7 +461,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=c9b5871999">
     <meta name="cft-asset" content="_/theme/cft-figures.js?v=4879c23604">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=41f16ea1e3">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=5bcbf593c9">
     <meta name="cft-asset" content="_/theme/cft-fun.js?v=8f7884ae9b">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=8257d86bbf">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=02e79eea9d">
@@ -527,6 +527,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-family.js?v=9111f8b82f">
     <meta name="cft-asset" content="_/theme/cft-grudge-data.js?v=42c3c74b82">
     <meta name="cft-asset" content="_/theme/cft-grudge.js?v=2ec3a6c434">
+    <meta name="cft-asset" content="_/theme/cft-windows.js?v=6d0c9e8caa">
     <meta name="cft-asset" content="_/theme/cft-game.js?v=cfd18af3f9">
 package_name: City_Fun_Time
 runtime_options:
