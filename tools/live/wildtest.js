@@ -51,7 +51,8 @@ window.__wildOut = []; window.__wildDone = false;
       for (const ch of [e, ...e.querySelectorAll('*')]) {
         if (ch.offsetParent === null) continue;
         const r = ch.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
-        if (r.left < vw * 0.6 && r.right > vw * 0.4) { bad.push(q + ' (' + (ch.className || ch.tagName) + ') crosses the middle column ' + Math.round(r.left) + '-' + Math.round(r.right)); break; }
+        if (r.left < vw * 0.6 && r.right > vw * 0.4 && !(q === '.cft-br' && r.top > vh * 0.85)) {   // the one row of buttons runs along the bottom edge (HUD of 2026-12-30)
+ bad.push(q + ' (' + (ch.className || ch.tagName) + ') crosses the middle column ' + Math.round(r.left) + '-' + Math.round(r.right)); break; }
         if (r.top < vh * 0.6 && r.bottom > vh * 0.4) { bad.push(q + ' (' + (ch.className || ch.tagName) + ') crosses the middle row ' + Math.round(r.top) + '-' + Math.round(r.bottom)); break; }
       }
     }

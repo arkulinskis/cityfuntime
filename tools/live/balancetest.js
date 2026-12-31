@@ -114,7 +114,7 @@ window.__balOut = []; window.__balDone = false;
     // ---------- the bonk reach on the ground
     W.aiming = false; s.equip.weapon = 'w_pan'; clear(); sim(3);
     const pan = D.ITEMS.w_pan.weapon;
-    ok(!W.reachShown(), 'nobody near: no reach on the ground (2026-12-26)');
+    ok(W.reachShown(), 'nobody near: the reach arc is still there, only quieter (the user, 2026-12-30)');
     { const f = fwd(), m = F.spawnMonster('slime', pp.x + f.x * 4, pp.z + f.z * 4, { lvl: 1, hp: 50 }); m.stun = 60; } sim(1);
     ok(W.reachShown(), 'a figment near: the bonk reach shows on the ground on foot'); clear();
     ok(Math.abs(W.reachRadius() - (pan.reach + F.REACH_BODY)) < 0.01, 'its edge is at the real hit distance (' + W.reachRadius().toFixed(2) + ' m = reach ' + pan.reach + ' + body ' + F.REACH_BODY + ')');

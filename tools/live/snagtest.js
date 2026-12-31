@@ -29,6 +29,7 @@ window.__snagOut = []; window.__snagDone = false;
     tug(g) { stop(); if (Math.floor(g.t * 6) !== g.beat) { g.beat = Math.floor(g.t * 6); G.interact(); } },
     floor(g) { const c = g.c[g.safe]; to(g.x + c.x, g.z + c.z, false, 0.3); },
   };
+  const why = () => JSON.stringify({ dying: !!F.dying, hp: Math.round(F.hp()), ride: W.ride().mode, state: G.state(), busy: G.rt.busy, open: U.isOpen(), cine: !!(G.cine && G.cine.playing), ev: F.event && (F.event.id || F.event.e && F.event.e.id), near: F.monsters.slice(0, 4).map(m => m.kind), dlg: (document.querySelector('.cft-dlg, .cft-choose, .cft-modal') || {}).textContent }).slice(0, 400);
   const ID = 's-rosa-basil', lay = async () => { stop(); if (S.g) S.test.close(S.g); G.abandon(ID); delete s.m[ID]; s.m[ID] = { s: 'active', st: D.MISSIONS.find(m => m.id === ID).steps.findIndex(q => q.do === 'collect') }; G.beginStep(ID); G.stepSim(2); return G.rt.pickups.filter(k => k.mission === ID && !k.dead).sort((a, b) => a.idx - b.idx); };
   const by = k => { for (let a = 0; a < 6.3; a += 0.7) { const x = k.x + Math.cos(a) * 3, z = k.z + Math.sin(a) * 3; if (W.clearAt(x, z, 0.5) && W.roofAt(x, z) == null) { W.teleport(x, z); return; } } W.teleport(k.x, k.z); };
   const play = async (kind, secs, bot) => { const g = S.g; let shot = 0; for (let i = 0; i < secs * 60 && S.g === g; i++) { bot(g); G.stepSim(1); I.jump = false; if (kind && !shot && g.t > (BOT[kind] === BOT.rain ? 2.4 : kind === 'tiles' ? 1 : 1.5)) { shot = 1; W.pose = null; await snap(kind, g); } if (i % 200 === 199) await sleep(0); } stop(); return g; };
@@ -38,7 +39,7 @@ window.__snagOut = []; window.__snagDone = false;
       let L = await lay(), k = L[0]; const w = W.nearestWalk(k.x, k.z, 80), at = w && S.test.ground(w.x, w.z, 3) || S.test.ground(k.x, k.z, 3) || k; k.x = at.x; k.z = at.z; k.gy = W.surfaceAt(k.x, k.z); k.lift = 0; by(k); s.energy = 100;
       if (kind === 'sneak') for (let i = 0; i < 25 && !S.test.KINDS.sneak.place(); i++) { const q = W.randomWalkSpot(k.x, k.z, 5, 200); if (q) W.teleport(q.x, q.z); G.stepSim(2); }   // it needs a straight line of open ground
       const n0 = s.snag.n, m0 = s.money; S.test.start(k, kind); const g = await play(kind, 60, BOT[kind]);
-      ok(g.kind === kind && g.over && g.t >= (kind === 'warm' ? 0.5 : 1.5) && g.miss < 3 && s.snag.n === n0 + 1 && s.money > m0 && !!s.m[ID].items[k.idx][2], kind + ': won with the ordinary controls in ' + g.t.toFixed(1) + ' s, ' + g.miss + ' missed' + (g.kind !== kind ? ' BUT IT WAS ' + g.kind : '') + (g.t < 1.5 && kind !== 'warm' ? ' TOO EASY' : '') + ', +$' + Math.round(s.money - m0));
+      ok(g.kind === kind && g.over && g.t >= (kind === 'warm' ? 0.5 : 1.5) && g.miss < 3 && s.snag.n === n0 + 1 && s.money > m0 && !!s.m[ID].items[k.idx][2], kind + ': won with the ordinary controls in ' + g.t.toFixed(1) + ' s, ' + g.miss + ' missed' + (g.kind !== kind ? ' BUT IT WAS ' + g.kind : '') + (!g.over ? ' STOPPED: ' + why() : g.t < 1.5 && kind !== 'warm' ? ' TOO EASY' : '') + ', +$' + Math.round(s.money - m0));
       if (!g.over) S.test.close(g);
     }
     { // losing on purpose
