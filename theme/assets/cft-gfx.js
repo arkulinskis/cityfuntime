@@ -286,10 +286,84 @@ void footing(vec3 base, float H, int fst) {
   alb *= 1.0 - 0.3 * smoothstep(0.55, 0.8, gn2(vec2(m.x * 9.0 + seed, y * 0.7)));
   gAlb = alb; gRough = rough; gMetal = 0.0; gEmi = emi; gNT = nt;
 }
+// The triangle under a slanted roof (2026-12-31, the user: "there is no brick or window, just a plain flat surface of color").
+// The wall's own brick, boards or plaster simply carry on (same grid as the wall below), and over it, by house: 1 half-timber,
+// 2 fish-scale shingles, 3 boards and battens, 4 a diamond pattern in darker bricks; and an attic window (GWIN in cft-world):
+// 1 round, 2 arched, 3 sash, 4 twin sash, 5 half round, 6 a louvred vent. cft-world gable() packs what it needs into vWA:
+// x = 20 + style + 10 * pattern · y = seed + 1000 * (metres per wall metre * 32 + 64 * window scale * 10)
+// z = -(1000 + twice the bay the middle is at + 64 * window + 512 * the window's height * 20)
+float gableShape(int k, vec2 p, vec2 h) {   // metres outside the opening (negative = in it)
+  if (k == 1) return length(p) - h.x;
+  if (k == 2) { float y = p.y - (h.y - h.x); return y > 0.0 ? length(vec2(p.x, y)) - h.x : max(abs(p.x) - h.x, -p.y - h.y); }
+  if (k == 5) return max(length(p + vec2(0.0, h.y)) - h.x, -p.y - h.y);
+  vec2 d = abs(p) - h; return max(d.x, d.y);
+}
+void gableEnd(vec3 base, vec3 alb, vec3 nt, float rough, vec2 m, float seed, float fw, vec3 V, vec3 N, vec3 T, vec3 vt) {
+  float yc = floor(floor(vWA.y + 0.5) / 1000.0 + 0.0005), sc = floor(yc / 64.0) * 0.1, asp = (yc - 64.0 * floor(yc / 64.0)) / 32.0;
+  float z = floor(-vWA.z - 999.5), hq = floor((z + 0.25) / 512.0), r = z - 512.0 * hq, kq = floor((r + 0.25) / 64.0), cx = (r - 64.0 * kq) * 0.5;
+  int kind = int(kq + 0.5), inf = int((vWA.x - 19.5) / 10.0);
+  vec2 g = vec2((m.x / CW - cx) * CW * asp, m.y - hq / 20.0);       // real metres from the middle of the window
+  float detail = 1.0 - smoothstep(0.012, 0.045, fw), mid = 1.0 - smoothstep(0.06, 0.25, fw), tk = gh21(vec2(seed, 81.0)), pk = gh21(vec2(seed, 82.0));
+  vec3 trim = tk < 0.6 ? vec3(0.9, 0.87, 0.8) : tk < 0.75 ? vec3(0.2, 0.3, 0.25) : tk < 0.88 ? vec3(0.27, 0.17, 0.12) : vec3(0.2, 0.25, 0.35);
+  vec3 paint = pk < 0.2 ? vec3(0.45, 0.55, 0.43) : pk < 0.4 ? vec3(0.36, 0.47, 0.56) : pk < 0.55 ? vec3(0.72, 0.54, 0.28) : pk < 0.7 ? vec3(0.56, 0.27, 0.2) : pk < 0.85 ? vec3(0.8, 0.75, 0.64) : mix(base, vec3(0.6), 0.2);
+  vec2 dim = (kind == 1 ? vec2(0.95) : kind == 2 ? vec2(0.95, 1.35) : kind == 3 ? vec2(0.9, 1.15) : kind == 4 ? vec2(1.7, 1.1) : kind == 5 ? vec2(1.6, 0.8) : vec2(0.6)) * sc * 0.5;
+  float metal = 0.0; vec3 emi = vec3(0.0); float dirt = 0.85 + 0.2 * gfbm(m * vec2(0.9, 0.5) + seed);
+  if (inf == 1) {                      // half-timber: plaster between dark oak beams
+    float hy = dim.y + 0.24, d = abs(fract(g.x / 0.92 + 0.5) - 0.5) * 0.92 - 0.07;                      // posts
+    d = kind > 0 && abs(g.y) < hy && abs(g.x) < 0.46 * ceil(dim.x / 0.46 + 0.35) - 0.02 ? 9.0 : d;                 // none behind the window
+    d = min(d, abs(abs(g.y) - hy) - 0.075); d = min(d, abs(g.y + hy + 1.15) - 0.075);                              // rails
+    float br = abs(g.y) < hy ? (abs(g.x) - dim.x - 0.75 - 0.75 * (g.y + hy)) : (g.y < -hy ? abs(fract(g.x / 1.84) - 0.5) * 1.84 - 0.46 - 0.4 * (g.y + hy + 0.55) : 9.0);
+    d = min(d, abs(br) * 0.78 - 0.055);                                                                    // braces
+    float wood = 1.0 - smoothstep(-0.004, 0.004 + fw * 0.7, d), gr = gn2(vec2(m.x * 34.0 + gn2(m * 3.0) * 4.0, m.y * 5.0));
+    vec3 pl = vec3(0.86, 0.8, 0.68) * (0.86 + 0.2 * gfbm(m * 6.0)) * dirt, wd = vec3(0.2, 0.13, 0.085) * (0.7 + 0.6 * mix(0.5, gr, detail));
+    pl *= 1.0 - 0.32 * mid * (1.0 - smoothstep(0.0, 0.05, d));                                             // the beams stand out a little
+    alb = mix(pl, wd, wood); nt = normalize(vec3(0.0, (gr - 0.5) * 0.3 * wood * detail, 1.0)); rough = 0.88;
+  } else if (inf == 2) {               // fish-scale shingles, each with its own shade and a shadow under its round lip
+    const float RH = 0.145, SW = 0.2; float row = floor(m.y / RH), ly = m.y - row * RH, rx = m.x * asp, xf = fract(rx / SW + 0.5 * mod(row, 2.0)) - 0.5;
+    float lip = 0.1 - sqrt(max(0.0, 0.01 - xf * xf * SW * SW)), own = step(lip, ly), rr = own > 0.5 ? row : row - 1.0;
+    float id = floor(rx / SW + 0.5 * mod(rr, 2.0)), h1 = gh21(vec2(id, rr) + seed);
+    float sh = own > 0.5 ? 1.0 + 0.14 * (1.0 - smoothstep(0.0, 0.03, ly - lip)) : 0.5 + 0.5 * smoothstep(0.0, 0.05, lip - ly);
+    alb = paint * mix(1.0, (0.8 + 0.34 * h1) * sh, mid) * dirt * (0.94 + 0.12 * gn2(m * vec2(60.0, 6.0)));
+    nt = normalize(vec3((h1 - 0.5) * 0.14 * mid, own > 0.5 ? -0.5 * (1.0 - smoothstep(0.0, 0.03, ly - lip)) * detail : 0.12 * detail, 1.0)); rough = 0.76;
+  } else if (inf == 3) {               // boards and battens
+    float bx = (abs(fract(g.x / 0.27) - 0.5)) * 0.27, bat = 1.0 - smoothstep(0.022, 0.026 + fw * 0.5, bx), h1 = gh21(vec2(floor(g.x / 0.27 + 0.5), seed));
+    float gr = gn2(vec2(m.x * 70.0, m.y * 3.0 + h1 * 40.0)); alb = paint * (0.86 + 0.18 * h1) * (0.88 + 0.2 * mix(0.5, gr, detail)) * dirt;
+    alb *= 1.0 - 0.42 * mid * (1.0 - bat) * (1.0 - smoothstep(0.026, 0.05, bx)); alb *= 1.0 + 0.1 * bat;
+    nt = normalize(vec3(bat * detail * step(0.012, bx) * 0.7 * sign(fract(g.x / 0.27) - 0.5), 0.0, 1.0)); rough = 0.78;
+  } else if (inf == 4) {               // diamonds of burnt bricks
+    vec2 b = vec2(floor(m.x / 0.225 + mod(floor(m.y / 0.075), 2.0) * 0.5) + 0.5 - mod(floor(m.y / 0.075), 2.0) * 0.5, floor(m.y / 0.075)); b *= vec2(0.225, 0.075); b.x = (b.x / CW - cx) * CW * asp;
+    float dd = abs(abs(fract(b.x / 1.5 + 0.5) - 0.5) * 1.5 - abs(fract(b.y / 1.2) - 0.5) * 1.5); alb = mix(alb, alb * vec3(0.4, 0.36, 0.38), (1.0 - smoothstep(0.1, 0.12, dd)) * mid);
+  }
+  if (kind > 0) {
+    float d = gableShape(kind, g, dim); vec2 dir = normalize(kind == 1 ? g : kind == 5 ? g + vec2(0.0, dim.y) : abs(g.x) / dim.x > abs(g.y) / dim.y ? vec2(sign(g.x), 0.001) : vec2(0.001, sign(g.y)));
+    alb *= 1.0 - 0.45 * (1.0 - smoothstep(0.02, 0.16, gableShape(kind, g + vec2(0.0, 0.07), dim + 0.13))) * step(0.12, d);   // its shadow on the wall
+    if (d < 0.125) { alb = trim * (0.9 + 0.1 * gn2(m * 18.0)); rough = 0.7; nt = normalize(vec3(dir * (d > 0.1 ? 0.6 : d < 0.02 ? -0.5 : 0.0) * detail, 1.0)); }
+    if (kind > 1 && kind < 6 && abs(g.x) < dim.x + 0.2 && g.y < -dim.y && g.y > -dim.y - 0.13) { alb = trim * 0.96; nt = normalize(vec3(0.0, g.y > -dim.y - 0.03 ? 0.7 : -0.2, 1.0)); rough = 0.7; }
+    if (d < 0.0) {
+      gOpen = 1.0; vec2 pg = g - vt.xy / max(vt.z, 0.08) * 0.1; float di = gableShape(kind, pg, dim); nt = vec3(0.0, 0.0, 1.0);
+      if (kind == 6) { float sl = fract(g.y / 0.075); alb = trim * mix(0.6, 0.25 + 0.75 * smoothstep(0.15, 0.75, sl), mid); nt = vec3(0.0, -0.5 * detail, 1.0); rough = 0.7; }
+      else if (di > 0.0) { alb = trim * 0.45; rough = 0.9; }
+      else {
+        float mu = kind == 1 ? min(abs(pg.x), abs(pg.y)) : kind == 2 ? min(abs(pg.x), abs(pg.y - (dim.y - dim.x))) : kind == 3 ? min(abs(pg.y) - 0.012, abs(pg.x) + 0.004) : kind == 4 ? min(abs(pg.x) - 0.035, min(abs(pg.y) - 0.008, abs(abs(pg.x) - dim.x * 0.52) + 0.004)) : 9.0;
+        if (kind == 5) { vec2 q = pg + vec2(0.0, dim.y); float rr = length(q), an = atan(q.x, q.y); mu = min(abs(fract(an / 0.6283 + 0.5) - 0.5) * 0.6283 * rr, abs(rr - dim.x * 0.42)); if (rr < dim.x * 0.42) mu = 9.0; }
+        if (di > -0.055 || mu < 0.02) { alb = mix(trim, vec3(0.9, 0.88, 0.83), step(0.6, tk) * 0.8); rough = 0.5; }
+        else {
+          float ws = gh21(vec2(seed, 83.0)) + (kind == 4 ? step(0.0, g.x) * 0.37 : 0.0), lit = step(gh21(vec2(ws, 84.0)), 0.6) * smoothstep(0.3, 0.7, uNight);
+          vec3 rc = room(pg + dim, dim * 2.0, -vt, 0.55, ws, lit, 0.0); alb = vec3(0.02); rough = 0.03;
+          float fres = 0.08 + 0.5 * pow(1.0 - clamp(vt.z, 0.0, 1.0), 4.0); vec3 sky = reflSky(vt);
+          if (uGlass > 0.5) { fres = 0.46 - 0.32 * lit + 0.6 * pow(1.0 - clamp(vt.z, 0.0, 1.0), 4.0); sky = reflCity(V, N, T, m.y, fw, ws, distance(cameraPosition, vWP)); }
+          emi = rc * (1.0 - fres) + sky * fres;
+        }
+      }
+    }
+  }
+  gAlb = alb; gRough = rough; gMetal = metal; gEmi = emi; gNT = nt;
+}
 void facade0(vec3 base) {
-  if (vWA.x > 6.5) { footing(base, vWA.z, int(vWA.x - 6.5)); gOpen = step(gRough, 0.7); return; }
-  int st = int(vWA.x + 0.5);
-  float seed = floor(vWA.y + 0.5), shopBand = vWA.z;   // rounded: an interpolated varying wobbles in the last bits, and the hashes would turn that into noise
+  bool gab = vWA.x > 19.5;                            // the triangle under a slanted roof (cft-world gable)
+  if (vWA.x > 6.5 && !gab) { footing(base, vWA.z, int(vWA.x - 6.5)); gOpen = step(gRough, 0.7); return; }
+  int st = int(vWA.x + 0.5); if (gab) st -= 10 * (st / 10);
+  float seed = floor(vWA.y + 0.5), shopBand = gab ? 0.0 : vWA.z; if (gab) seed -= 1000.0 * floor((seed + 0.5) / 1000.0);   // rounded: an interpolated varying wobbles in the last bits, and the hashes would turn that into noise
   vec3 N = normalize(vWN);
   vec3 T = normalize(vec3(N.z, 0.0, -N.x));
   vec3 V = normalize(cameraPosition - vWP);
@@ -375,6 +449,7 @@ void facade0(vec3 base) {
     alb *= 0.86 + 0.18 * g;
     rough = st == 4 ? 0.7 : 0.9;
   }
+  if (gab) { gHouse = gh21(vec2(seed, 33.0)); gableEnd(base, alb, nt, rough, m, seed, fw, V, N, T, vt); return; }
   // ---- windows
   float lit = 0.0;
   vec3 emi = vec3(0.0);
@@ -530,9 +605,9 @@ vec4 ivyLeaf(vec2 p, float sc, float seed, out vec2 tilt) {   // rgb-less: x = i
 }
 void ivy() {
   if (uIvy < 0.5 || gOpen > 0.5) return;
-  float st = vWA.x > 6.5 ? vWA.x - 7.0 : vWA.x, seed = floor(vWA.y + 0.5); if (st > 5.5) return;
+  bool gab = vWA.x > 19.5; float st = gab ? mod(floor(vWA.x + 0.5), 10.0) : vWA.x > 6.5 ? vWA.x - 7.0 : vWA.x, seed = floor(vWA.y + 0.5); if (gab) seed -= 1000.0 * floor((seed + 0.5) / 1000.0); if (st > 5.5) return;
   float who = gh21(vec2(seed, 71.0)); if (who > 0.27) return;
-  vec2 m = vec2(vFU.x * 4.0 * CW, vFU.y * 4.0 * FH); if (vWA.x > 6.5) m.y -= vWA.z * 0.5;
+  vec2 m = vec2(vFU.x * 4.0 * CW, vFU.y * 4.0 * FH); if (vWA.x > 6.5 && !gab) m.y -= vWA.z * 0.5;
   float fw = max(fwidth(m.x), fwidth(m.y)), x = m.x * 0.16 + seed * 3.7;
   float reach = (gn2(vec2(x, 2.0)) * 1.5 - 0.42) * (5.0 + 34.0 * who) + 1.3 * gn2(vec2(m.x * 0.9, seed)) + 0.5 * gn2(m * 2.3);
   float cov = reach - m.y; cov = min(cov * 0.5, 1.0) + (gfbm(m * vec2(0.8, 0.55) + seed) - 0.5) * 1.5;           // 0 at the ragged edge
@@ -1029,7 +1104,7 @@ function create(THREE, renderer) {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + tangentNormal)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = gEmi;');
     };
-    mat.customProgramCacheKey = () => 'cft-facade';
+    mat.customProgramCacheKey = () => 'cft-facade2';
     return mat;
   };
 
