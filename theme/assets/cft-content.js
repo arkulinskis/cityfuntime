@@ -1781,13 +1781,22 @@ D.FOES = {
     { id: 'crystal', n: 'Crystal', e: '💎', col: 0xf1e4ff, lvl: 96, w: 2.5, hp: 1.6, speed: 0.92, xp: 1.8, coins: 1.5, weak: { earth: 1.7, stomp: 1.5, bonk: 0.75, shot: 0.75 }, d: 'Bonks slide off. Stomp it or shatter it with earth.' },
     { id: 'disco', n: 'Disco', e: '🪩', col: 0xff4fd8, lvl: 153, w: 1.6, hp: 1.7, speed: 1.15, atk: 1.15, xp: 2.4, coins: 2, d: 'Every colour at once. Worth a lot.' },
     { id: 'glitch', n: 'Glitched', e: '👾', col: 0x00ffd5, lvl: 180, w: 1.6, hp: 1.8, speed: 1.2, atk: 1.3, xp: 2.8, coins: 2, weak: { volt: 1.6, spirit: 1.4 }, d: 'It should not exist. Turn it off with lightning.' },
+    // level 201 to 400 (2026-12-31): the colours between the new kinds
+    { id: 'rusty', n: 'Rusty', e: '🔩', col: 0xc4561a, lvl: 215, w: 3, hp: 2, speed: 0.8, atk: 1.2, xp: 2, knock: 0.35, weak: { water: 1.9, volt: 1.3, bonk: 0.8 }, d: 'Heavy and slow, and bonks hardly move it. Water finishes what the rain began.' },
+    { id: 'espresso', n: 'Overcaffeinated', e: '☕', col: 0x7a4425, lvl: 255, w: 3, hp: 0.9, speed: 1.4, atk: 1.15, xp: 1.9, weak: { ice: 1.8, water: 1.3, spirit: 1.2 }, d: 'It had six coffees. Ice coffee is a different matter.' },
+    { id: 'neon', n: 'Neon', e: '💡', col: 0xb6ff00, lvl: 285, w: 2.4, hp: 1.5, speed: 1.15, atk: 1.25, xp: 2.4, coins: 1.5, weak: { shot: 1.6, stomp: 1.3, volt: 0.3 }, d: 'You see it from three streets away. So shoot it from three streets away.' },
+    { id: 'stormy', n: 'Stormy', e: '⛈️', col: 0x56789c, lvl: 325, w: 2.4, hp: 1.7, atk: 1.35, xp: 2.6, weak: { earth: 1.9, fire: 1.2, water: 0.4, volt: 0.4 }, d: 'A bad mood with legs. Earth grounds it.' },
+    { id: 'cosmic', n: 'Cosmic', e: '🌌', col: 0x4a2bff, lvl: 385, w: 1.6, hp: 2, speed: 1.2, atk: 1.35, xp: 3.4, coins: 3, weak: { spirit: 1.7, stomp: 1.4 }, d: 'It fell from very far up. Jump on it, so it knows how that feels.' },
   ],
   bulks: [
     { id: 'pocket', n0: 'Pocket', k: 0.62, n: 3, lvl: 1, w: 4, hp: 0.4, atk: 0.6, speed: 1.12, xp: 0.45, coins: 0.5 },   // tiny, always three
     { id: 'chunky', n0: 'Chunky', k: 1.35, lvl: 4, w: 5, hp: 1.7, atk: 1.15, speed: 0.92, xp: 1.6, coins: 1.4 },
     { id: 'giant', n0: 'Giant', k: 1.85, lvl: 24, w: 1.5, hp: 3, atk: 1.3, speed: 0.85, xp: 2.8, coins: 2.2 },
     { id: 'colossal', n0: 'Colossal', k: 2.4, lvl: 88, w: 0.5, hp: 5, atk: 1.45, speed: 0.8, xp: 5, coins: 4 },
+    { id: 'nesting', n0: 'Nesting', k: 1.55, lvl: 235, w: 2, hp: 1.7, atk: 1.15, speed: 0.95, xp: 1.5, coins: 1.3, split: { bulk: 'pocket', n: 2 } },   // beat it and two small ones climb out (cft-foes.js onKill)
   ],
+  twoTone: { lvl: 345, share: 0.35 },   // from this level that share of the coloured ones wears TWO colours, with both traits (the pairs change every day)
+  late: { from: 200, near: 110, w: 5 },   // above level `from`: a kind that moved in during your last `near` levels counts at least w, so the new ones do not drown in slimes
   introGap: 75,          // seconds between two introductions
   introXp: 2,            // extra XP for beating a kind the first time (x its own)
   plain: 3,              // bonk this many of a kind before it comes in colours and sizes
@@ -2102,8 +2111,11 @@ D.RPG.ACH.push(
   { id: 'nosy15', cat: 'Campaign', e: '🕵️', n: 'Professionally Nosy', d: 'Find 15 secrets', k: 'secrets', c: 15, pts: 25, title: 'the Nosy Neighbour' },
   { id: 'fires10', cat: 'Campaign', e: '🧯', n: 'Hero of the Hydrant', d: 'Put out 10 fires', k: 'fires_out', c: 10, pts: 10 },
   { id: 'foes8', cat: 'Campaign', e: '👾', n: 'Know Your Neighbours', d: 'Bonk 8 kinds of figments', k: 'foekinds', c: 8, pts: 15 },
-  { id: 'foes25', cat: 'Campaign', e: '📖', n: 'The Whole Zoo', d: 'Bonk all 25 kinds of figments (the last one moves in at level 200)', k: 'foekinds', c: 25, pts: 100, title: 'the Figmentologist' },
-  { id: 'tints10', cat: 'Campaign', e: '🌈', n: 'Taste the Rainbow', d: 'Bonk a figment of every colour', k: 'foetints', c: 10, pts: 50 },
+  { id: 'foes25', cat: 'Campaign', e: '📖', n: 'The Whole Zoo', d: 'Bonk 25 kinds of figments (the 25th moves in at level 200)', k: 'foekinds', c: 25, pts: 100, title: 'the Figmentologist' },
+  { id: 'tints10', cat: 'Campaign', e: '🌈', n: 'Taste the Rainbow', d: 'Bonk figments of 10 colours', k: 'foetints', c: 10, pts: 50 },
+  { id: 'foes35', cat: 'Campaign', e: '🏗️', n: 'Third Edition, Revised', d: 'Bonk 35 kinds of figments (the 35th moves in at level 300)', k: 'foekinds', c: 35, pts: 150 },
+  { id: 'foesall', cat: 'Campaign', e: '🗂️', n: 'The Complete Unabridged Zoo', d: 'Bonk every kind of figment there is', k: 'foekinds', c: 36, pts: 250, title: 'the Encyclopedia', all: 'kinds' },
+  { id: 'tintsall', cat: 'Campaign', e: '🎨', n: 'The Whole Paint Shop', d: 'Bonk a figment of every colour', k: 'foetints', c: 15, pts: 100, all: 'tints' },
   { id: 'mega1', cat: 'Campaign', e: '🦖', n: 'Kaiju Hour', d: 'Beat a MEGA figment', k: 'megas', c: 1, pts: 25 },
   { id: 'mega5', cat: 'Campaign', e: '🏙️', n: 'Bigger Than Buildings', d: 'Beat 5 MEGA figments', k: 'megas', c: 5, pts: 50, title: 'the Kaiju Whisperer' },
   { id: 'zaps', cat: 'Campaign', e: '⚡', n: 'Unlimited Power (Limited)', d: 'Hit 50 things with lightning', k: 'zaps', c: 50, pts: 10 },
@@ -2306,6 +2318,9 @@ D.TUNE = {
     gearShare: 0.5,               // how much of your weapon + damage bonus figment health follows (0 = none, 1 = all of it)
     lifeShare: 0.85, armorShare: 0.6,     // how much of your max health / armour their hits follow
     challenge: 0.03, challengeMax: 0.3,   // extra toughness per level of yours (from level 2), capped
+    gearMax: 40,                  // your weapon counts at most this many times bare hands (above level lateFrom the limit grows with your level)
+    lateFrom: 200, lateHp: 1.8, lateAtk: 0.8,   // loot grows faster than the shares above follow, so fights got easier and easier. From this level on figments gain (level / lateFrom) ^ lateHp health and ^ lateAtk bite: 0.5 and 0.55 = as easy as at 200, more = harder again (foestest.js prints the hits to win and to lose)
+    megaLate: [200, 240], megaGear: 0.65, megaTough: 0.85,   // a MEGA's health and hits were made for bare hands and no armour: between these two levels they learn to follow your gear (share of your weapon, share of your health and armour)
     levelEvery: 400,              // metres from home per extra monster level
     regenDelay: 5, regen: 0.025,  // you heal regen x max health per second, after regenDelay seconds out of a fight
     hpGrow: 0.15,                 // figment health growth per level of yours (= player.dmgPerLevel: the same hits to win at every level)
@@ -2877,9 +2892,15 @@ D.calc = {
   scale(L, lvl, gear, maxHp, armor) {
     const TM = D.TUNE.monsters, rel = Math.max(-1, (lvl || L) - L);
     const grow = 1 + TM.hpGrow * (L - 1), push = 1 + Math.min(TM.challengeMax, TM.challenge * (L - 1));
-    const hp = grow * Math.pow(Math.max(1, Math.min(40, gear || 1)), TM.gearShare) * (1 + TM.hpPerLevel * rel) * push;
-    const tough = Math.pow(Math.max(1, (maxHp || 71) / 71), TM.lifeShare) * Math.pow(1 + (armor || 0) / 100, TM.armorShare);
+    const late = Math.max(1, L / (TM.lateFrom || 200));
+    const hp = grow * Math.pow(Math.max(1, Math.min((TM.gearMax || 40) * late, gear || 1)), TM.gearShare) * Math.pow(late, TM.lateHp || 0) * (1 + TM.hpPerLevel * rel) * push;
+    const tough = Math.pow(late, TM.lateAtk || 0) * Math.pow(Math.max(1, (maxHp || 71) / 71), TM.lifeShare) * Math.pow(1 + (armor || 0) / 100, TM.armorShare);
     return { hp, atk: tough * (1 + TM.atkPerLevel * rel) * push };
+  },
+  // x a MEGA figment's health and hits, for your gear (weapon as in scale; maxHp x more than a bare body has); 1 and 1 up to level 200
+  mega(L, gear, body, armor) {
+    const TM = D.TUNE.monsters, k = Math.max(0, Math.min(1, (L - TM.megaLate[0]) / (TM.megaLate[1] - TM.megaLate[0])));
+    return { hp: Math.pow(Math.max(1, gear || 1), TM.megaGear * k), atk: Math.pow(Math.max(1, body || 1) * (1 + (armor || 0) / 100), TM.megaTough * k) };
   },
   xpFor(def, lvl, champ) { return def.xp * (1 + D.TUNE.player.xpPerMonsterLevel * ((lvl || 1) - 1)) * (champ ? D.TUNE.monsters.champXp : 1); },
   armorCut(n, armor) { return n * 100 / (100 + (armor || 0)); },

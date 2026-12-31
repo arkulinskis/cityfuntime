@@ -529,9 +529,9 @@ function attach(G, api) {
   // they are actually a challenge to kill"). Health follows your damage (your level growth x a share of your weapon and
   // damage bonuses: gear still helps, it just doesn't trivialise them) and their hits follow your health and armour, so the
   // number of hits to win or lose stays about the same at every level. Further from home = stronger (monsterLevel).
+  F.gear = () => { const w = weapon(); return clamp((w.dmg + (w.add || 0)) * (1 + (G.rpg ? G.rpg.bonus('dmg') : 0)) / (D.SLAP.dmg + (D.SLAP.add || 0)), 1, 1e4); };   // your weapon x bare hands; D.calc.scale caps it (TUNE.monsters.gearMax)
   F.scaleFor = function (lvl) {
-    const L = G.level(), w = weapon();
-    const gear = clamp((w.dmg + (w.add || 0)) * (1 + (G.rpg ? G.rpg.bonus('dmg') : 0)) / (D.SLAP.dmg + (D.SLAP.add || 0)), 1, 40);
+    const L = G.level(), gear = F.gear();
     return D.calc.scale(L, lvl || L, gear, F.maxHp(), F.armor());   // the formula lives in cft-content.js (the Balance wiki shows it)
   };
   // who can turn up now: by night / day, your level (def.lvl), and only once its model is in (the big ones load when you get
@@ -905,7 +905,7 @@ function attach(G, api) {
         else if (patterns && d < m.r + 9 && (G.moves.full(m, d) || (d < m.r + 6.5 && G.moves.crowded(m)))) sp = G.moves.orbit(m, d, dt);   // others are attacking: circle, wait for a turn
         else {
           sp = m.called > G.rt.t && d > 5 ? Math.max(def.speed, 5) : def.speed;
-          if (d > m.r + CB.reach * 0.7) walk(m, p.x, p.z, sp, dt, m.r);
+          if (d > m.r + CB.reach * 0.7) { if (def.gait && G.foes) sp = G.foes.stride(m, d, dt, sp, walk); else walk(m, p.x, p.z, sp, dt, m.r); }   // its own way of moving (D.MONSTERS[k].gait)
           if (d < m.r + CB.reach * 0.85 && Math.abs(p.y - m.obj.position.y) < 2.2 && (def.fly || !F.walled(m))) windUp(m);
         }
       } else { // wandering
@@ -917,9 +917,10 @@ function attach(G, api) {
       m.obj.userData.act = m.wind > 0 || m.mv ? 'wind' : null;   // animated figment models play their attack while winding up
       if (!iceT) W.animateMonster(m.obj, dt, sp);
       if (m.mv && !iceT) G.moves.pose(m, dt);
+      if (def.gait && !iceT && G.foes) G.foes.sway(m, dt, sp);
       keepOut(m); if (!F.monsters.includes(m)) continue;
       m.say -= dt;
-      if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.KIND_LINES[m.kind] || D.MONSTER_LINES), 1.8); }
+      if (m.say <= 0 && d < 25) { m.say = 5 + Math.random() * 7; if (def.voice && G.foes) G.foes.voice(m, 'say'); sayAt(m.obj, m.kind === 'goose' ? 'HONK!' : pick(D.KIND_LINES[m.kind] || D.MONSTER_LINES), 1.8); }
     }
     spread(dt);
   }

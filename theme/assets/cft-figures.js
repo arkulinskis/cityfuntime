@@ -1712,6 +1712,8 @@ function create(X) {
   const STAND_IN = { pothole: 'slime', jelly: 'wisp', meter: 'cone', hermit: 'cart', squeeze: 'wifi', stairs: 'cart', stoplight: 'brute', plow: 'brute' };
   const MON_H = { greenblob: 1.05, pinkblob: 1.05, spikyblob: 1.15, fatpigeon: 1.5, ghost: 1.55, ghostskull: 1.6, pigeon: 1.25, ninja: 1.75, fish: 1.85, bluedemon: 2.0, orc: 2.15, alien: 1.6,
     cone: 1.3, bin: 1.4, cart: 1.65, tomato: 1.35, wifi: 1.8, rat: 1.0, spider: 1.15, goose: 1.75, pothole: 1.35, jelly: 1.9, meter: 2.1, hermit: 2.1, squeeze: 1.7, stairs: 1.65, stoplight: 2.5, plow: 2.3 };
+  // kinds that bring their own row (D.MONSTERS[k].model = { h, like }, cft-foes-mid.js and later): mon-<kind>.glb, loaded when due
+  for (const [k, d] of Object.entries((window.CFT_DATA || {}).MONSTERS || {})) if (d.model) { MON_MODELS[k] = [k]; MON_LAZY.add(k); MON_H[k] = d.model.h; STAND_IN[k] = d.model.like; }
   const monSrc = {};
   W.monModels = monSrc;
   // Street furniture from Blender (tools/prop_models.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with

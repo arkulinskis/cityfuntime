@@ -274,6 +274,7 @@ function attach(G, api) {
     m.mv = { id, K, B: TYPES[K.t], phase: 'tell', t: 0, p0: F.here(), T: K.tell * (angry(m) ? 0.8 : 1) * (m.champ ? 0.92 : 1), n: (K.n || 1) + (angry(m) && K.n ? 1 : 0), q: [], y: 0, x0: m.x, z0: m.z };
     sign(m, K);
     m.mv.B.tell(m, m.mv);
+    if (m.def.voice && !m.mega && G.foes) G.foes.voice(m, 'atk');   // its own sound (cft-foes-mid.js)
     if (K.say) W.say(m.obj, pick(K.say), 1.2);
     if (tipT < 5 && (!M._tipHue || !M._tipHue[K.hue || 'hit'])) {   // the first of each colour: what it means
       M._tipHue = M._tipHue || {}; M._tipHue[K.hue || 'hit'] = 1; tipT++;
@@ -560,11 +561,31 @@ function attach(G, api) {
         return -1;
       },
     },
+    // it draws you in: run the other way or dash out of the circle. Whoever touches its body, or is still in the circle when it stops, is hit
+    pull: {
+      tell(m, v) { v.q.push(tele({ shape: 'circle', hue: 'dash', x: m.x, z: m.z, r: v.K.r + m.r })); },
+      aim(m, v, dt) { const p = P(); turn(m, p.x, p.z, dt * 9); },
+      go() { sfx('whoosh'); },
+      act(m, v, dt) {
+        const K = v.K, p = P(), q = v.q[0], dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 1, on = inside(q, p.x, p.z), g = W.dodging && W.dodging();
+        q.k = Math.min(1, v.t / K.secs); q.a = 0.9; turn(m, p.x, p.z, dt * 9);
+        if (on) q.near = true;
+        if (on && !v.hit && !(g || W.iframe && W.iframe()) && F.awake() && W.ride().mode !== 'drive' && !G.rt.busy && height() < 2.4 && !F.walled(m)) {
+          const s = Math.min(Math.max(0, d - m.r), K.force * Math.min(1, v.t * 3) * dt), e = { x: p.x + dx / d * s, z: p.z + dz / d * s }; W.collide(e, 0.4); p.x = e.x; p.z = e.z;
+        }
+        if (Math.random() < dt * 22) { const a = Math.random() * 6.283, r = q.r * (0.5 + Math.random() * 0.5); W.burst(m.x + Math.cos(a) * r, gy(m.x, m.z) + 0.6, m.z + Math.sin(a) * r, K.e || '💨', 1, { spread: 0.3, up: 0.6, size: 0.5, life: 0.45 }); }
+        if (on && !v.hit && d < m.r + 1) { const r = land(m, true, O(K)); if (m.mv !== v) return 0; if (r !== 'none' && r !== 'miss' && r !== 'mercy') v.hit = true; }
+        if (v.t < K.secs && !v.hit) return 0.1;
+        if (!v.hit && on && land(m, true, O(K)) !== 'miss') { v.hit = true; if (m.mv !== v) return 0; }
+        if (!v.hit && q.near) dodged('', m);
+        return -1;
+      },
+    },
     // red light: whoever moves inside the circle while it looks gets a ticket
     freeze: {
       tell(m, v) { v.q.push(tele({ shape: 'circle', hue: 'still', x: m.x, z: m.z, r: v.K.r })); v.q[0].a = 0.6; },
       aim(m, v, dt) { const p = P(); turn(m, p.x, p.z, dt * 8); },
-      go(m, v) { const p = P(); v.px = p.x; v.pz = p.z; v.py = p.y; v.moved = 0; sfx('honk'); W.pop(m.x, m.obj.position.y + 2.6, m.z, 'RED LIGHT!', '#ff3b30', 1); v.q[0].mesh.material.uniforms.col.value.setHex(HUE.hit); },
+      go(m, v) { const p = P(); v.px = p.x; v.pz = p.z; v.py = p.y; v.moved = 0; sfx('honk'); W.pop(m.x, m.obj.position.y + 2.6, m.z, v.K.shout || 'RED LIGHT!', '#ff3b30', 1); v.q[0].mesh.material.uniforms.col.value.setHex(HUE.hit); },
       act(m, v, dt) {
         const K = v.K, p = P(), q = v.q[0], sp = Math.hypot(p.x - v.px, p.z - v.pz) / Math.max(dt, 0.001), up = Math.abs(p.y - v.py) / Math.max(dt, 0.001);
         v.px = p.x; v.pz = p.z; v.py = p.y; q.k = v.t / K.secs; q.a = 0.85;

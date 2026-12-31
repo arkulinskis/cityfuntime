@@ -72,7 +72,7 @@ window.__movesOut = []; window.__movesDone = false;
             if (M.waves.length || K.t === 'stamp') { pp.x = sp.x + 30; pp.z = sp.z + 30; }
             else if (q || K.t === 'spin') { const an = Math.atan2(pp.z - m.z, pp.x - m.x) + 1.57; pp.x += Math.cos(an) * 12; pp.z += Math.sin(an) * 12; }   // aside, not down the lane
           }
-          sim(1); saw = Math.max(saw, M.teles.length); low = Math.min(low, F.hp());
+          sim(1); saw = Math.max(saw, M.teles.length); low = Math.min(low, F.hp()); if (F.hp() < F.maxHp() * 0.5) s.fun.hp = F.maxHp();   // the late kinds would knock out this level 1 player, and nothing moves while you lie there
           if (!m.mv && !M.bombs.length && !M.waves.length && t > 5) break;
         }
         if (t >= 330) stuck.push(id);
