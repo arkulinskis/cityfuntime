@@ -285,7 +285,8 @@ function attach(G, api) {
   const dist = (o, x, z) => Math.hypot(o.obj.position.x - x, o.obj.position.z - z);
   const folkNear = (r, x, z, any) => W.life.peds.filter(q => !q.ctl && (any || (q.type !== 'bike' && q.type !== 'skate')) && dist(q, x, z) < r).sort((a, b) => dist(a, x, z) - dist(b, x, z));
   const carsNear = (r, x, z) => W.life.cars.filter(c => dist(c, x, z) < r).sort((a, b) => dist(a, x, z) - dist(b, x, z));
-  function chatter(list, lines, every, dt) { sayT -= dt; if (sayT > 0 || !list.length) return; sayT = every * rnd(0.7, 1.3); W.say(pick(list.slice(0, 6)).obj, pick(lines), 2); }
+  const heard = new Set(); let heardEv = null;
+  function chatter(list, lines, every, dt) { sayT -= dt; if (sayT > 0 || !list.length) return; sayT = every * rnd(0.7, 1.3); if (F.event !== heardEv) { heardEv = F.event; heard.clear(); } const l = lines.filter(t => !heard.has(t)); if (!l.length) return; const t = pick(l); if (W.say(pick(list.slice(0, 6)).obj, t, 2)) heard.add(t); }   // each line once per event (2026-12-31: "Do you take requests?" six times)
   // one more car for the street (the same kind the traffic code makes; it drives on by itself afterwards)
   function addCar(r0, r1) {
     const p = P(), s = W.randomWalkSpot(p.x, p.z, r0, r1, (x, z, sg) => sg.car && sg.w >= 6), a = s && W.agentOn(s.x, s.z, true); if (!a) return null;
