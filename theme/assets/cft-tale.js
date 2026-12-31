@@ -38,7 +38,7 @@ function attach(G, api) {
   const brow = (m, c, x, y, z, w, tilt) => m.add(BALL, c, x, y, z, 0, 0, tilt, w, w * 0.26, w * 0.3);
   function shape(name, fn) {
     if (!geos[name]) { const m = new W.Merge(); fn(m); const o = m.mesh(); geos[name] = keep(o.geometry); MAT = o.material; }
-    const o = new THREE.Mesh(geos[name], MAT); o.castShadow = !LOW; return o;
+    const o = new THREE.Mesh(geos[name], MAT); o.castShadow = !LOW; return W.usePiece(o, 's_tl_' + name);   // the sculpted one once its pack is here (tools/models_vil3.py, _vil4.py)
   }
 
   // ------------------------------------------------------------------ the figures

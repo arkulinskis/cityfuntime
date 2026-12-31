@@ -5937,6 +5937,11 @@ float cftWhole() {
     boss2: 1,   // tools/models_boss2.py: the Watts knight, Baron von Bin, raccoons, lids, bags
     boss3: 1,   // tools/models_boss3.py: Captain Pressure, the Marble Mayor, Vendetta, Quackzilla's crest and jaw
     boss4: 1,   // tools/models_boss4.py: the Gnome King, Percy's things, Barkimedes, the fairies
+    vil1: 1,   // tools/models_vil1.py: Careful's and the Greeners' things, the walking cone and hedge
+    vil2: 1,   // tools/models_vil2.py: Buzz's poles and mast, the Odd Machines
+    vil3: 1,   // tools/models_vil3.py: the book: Alice, Toad and his car, the bear, Holmes, Pinocchio
+    vil4: 1,   // tools/models_vil4.py: the book: Quixote, the Tin Man, Yaga, the blank page, the giant, the hut
+    vil5: 1,   // tools/models_vil5.py: the Tax Man, his things, what the bosses throw and leave
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map(), asked = new Set();
   W.piece = n => PIECE[n] || null;
