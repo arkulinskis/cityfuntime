@@ -23,6 +23,10 @@
     python -I tools/live/game_test.py --city [OUTDIR]     only citytest.js (the sounds of the city: what is heard where, and what stays silent)
     python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
     python -I tools/live/game_test.py --rogues [OUTDIR]   only roguestest.js (three more villains, odd machines, super powers, small surprises: a bot plays every mission)
+    python -I tools/live/game_test.py --home [OUTDIR]     only hometest.js (your homes: keep them, find them, go in)
+    python -I tools/live/game_test.py --payback [OUTDIR]  only paybacktest.js (Percy Premium, King Gnorbert, the gnome charge, time stops while aiming, the sweetheart; CFT_ONLY='"agent"' | '"king"' | '"rest"')
+    python -I tools/live/game_test.py --folk [OUTDIR]     only folktest.js (what you hear from the people on the street; nobody and no car in a house)
+    python -I tools/live/game_test.py --traffic [OUTDIR]  only traffictest.js (no car in another one, in a parked one or in a house; your own car against walls and cars)
     python -I tools/live/game_test.py --snag [OUTDIR]     only snagtest.js (the six games round things you collect, played with the real controls)
     python -I tools/live/game_test.py --wild [OUTDIR]     only wildtest.js (four-corner HUD, pavement footing, climbing + stamina, umbrella + updrafts, perfect dodge + flurry, air slow-mo, chemistry, rooftop antennas)
     python -I tools/live/game_test.py --aim [OUTDIR]      only aimtest.js (right-mouse sight, slots 1-4, the web, weapon reach + arcs, gabled roofs, scaling figments, no level cap, rainbow guides, the Dex gallery)
@@ -72,6 +76,7 @@
     python -I tools/live/game_test.py --worldshots [OUTDIR] no tests: streets, a yard, roofs, a park, night, the trees: same spots every time, + triangles / draw calls (--more: the landmarks and the building pieces too)
     python -I tools/live/game_test.py --fxshots [OUTDIR]  no tests: each effect of 2026-12-25 on and off (needs water: CFT_START="45.5262,-73.5695")
     python -I tools/live/game_test.py --lookshots [OUTDIR] no tests: light, sky, god rays, the colour you carry, facades, through the day
+    python -I tools/live/game_test.py --pics FILE.json [OUTDIR]   start a game, for every [name, js, wait ms] in FILE.json run js in the page and take a picture
     python -I tools/live/game_test.py --eval FILE.js [OUTDIR]   start a game, run FILE.js in the page, print what it returns
 
 It serves the game from theme/assets with tools/live/harness.py (a plain page, no Anvil), starts a fresh guest game in
@@ -90,9 +95,14 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import harness  # noqa: E402
+from suites import SUITES
 
 argv = sys.argv[1:]
 evalfile = None
+picsfile = None
+if "--pics" in argv:
+    picsfile = pathlib.Path(argv[argv.index("--pics") + 1])
+    del argv[argv.index("--pics"):argv.index("--pics") + 2]
 if "--eval" in argv:
     evalfile = pathlib.Path(argv[argv.index("--eval") + 1]).read_text(encoding="utf-8")
     del argv[argv.index("--eval"):argv.index("--eval") + 2]
@@ -120,7 +130,7 @@ if _start:
 
 def script(name, done, result, wait):
     extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
-    if name == "roguestest.js" and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
+    if name in ("roguestest.js", "paybacktest.js", "grudgetest.js") and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
     return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 
@@ -634,6 +644,9 @@ def cine_at(name, cond, settle=2500):
 
 # Big screens (2026-12-24): the same game in windows of many sizes. SCALETEST = scaletest.js at each one, SCALESHOTS = pictures.
 SIZES = [(1366, 768, 1), (1920, 950, 1), (2560, 1300, 1), (2560, 1300, 1.5), (3840, 2020, 1), (390, 844, 2), (844, 390, 2)]
+_part = __import__("os").environ.get("SCALEPART")   # "1" or "2": half of the sizes, so two windows can share the work
+if _part:
+    SIZES = SIZES[:4] if _part == "1" else SIZES[4:]
 
 
 def sized(w, h, dpr=1):
@@ -786,6 +799,9 @@ if "--perf" in flags:   # the stall finder: play on the real GPU (CFT_GPU=1) and
     _qs = "window.CFT_PERF_SECS = %s; window.CFT_PERF_DRIVE = %s;" % (__import__("os").environ.get("CFT_PERF_SECS", "90"), "1" if __import__("os").environ.get("CFT_PERF_DRIVE") else "0")
     steps = START + [{"wait": 4000}, {"eval": _qs}, {"profile": (HERE / "perfrun.js").read_text(encoding="utf-8")}, {"shot": "perf"}]
     evalfile = "perf"
+elif picsfile:   # any pictures: FILE.json = [[name, js run in the page (may be async), wait ms], ...]
+    evalfile = "perf"
+    steps = START + [x for n, js, w in json.loads(picsfile.read_text(encoding="utf-8")) for x in ({"eval": "(async () => { %s })()" % js}, {"wait": w}, {"shot": n})]
 elif evalfile:
     steps = START + [{"eval": evalfile}, {"wait": 1500}, {"shot": "eval"}]
     if __import__("os").environ.get("CFT_CPU"):   # CFT_CPU=4: the same script once more with the processor slowed 4 times (a weak laptop)
@@ -813,7 +829,7 @@ elif "--showshots" in flags:   # the big scenes (cft-show-scenes.js): two pictur
           window.__beat = async (n, k) => { const s = G.show.now; if (!s) return 'over'; for (let i = 0; i < 40 && s.at < n + 1; i++) { document.querySelector('[data-cine-root]').click(); await wait(90); } const t = s.beat && s.beat.secs ? s.beat.secs * k : 3 * k; for (let i = 0; i < 160 && s.bt < t; i++) await wait(40); return [s.id, n, +s.bt.toFixed(1), s.at]; }; return 1; })()"""}]
     for _i in _ids:
         if _only and _i.split(":")[0] not in _only: continue
-        _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("'%s': {" % _i)[1].split("\n    // =====")[0]))
+        _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("'%s': {" % _i)[1].split("\n    // =====")[0].split("\n    '")[0]))   # this scene only
         steps += [{"eval": "window.__show('%s')" % _i}]
         for _k in range(_n):
             steps += [{"eval": "window.__beat(%d, 0.3)" % _k}, {"shot": "%s-%02da" % (_i.split(":")[0], _k)}, {"eval": "window.__beat(%d, 0.85)" % _k}, {"shot": "%s-%02db" % (_i.split(":")[0], _k)}]
@@ -901,110 +917,19 @@ elif "--heroshots" in flags:
     steps = START + HERO
 else:
     steps = START + [{"shot": "start"}]
-    if "--combat" in flags:
-        steps += script("combattest.js", "__cmbDone", "__cmbOut", 500000)
-    elif "--goals" in flags:
-        steps += script("goaltest.js", "__goalDone", "__goalOut", 600000)
-    elif "--hero" in flags:
-        steps += script("herotest.js", "__heroDone", "__heroOut", 600000)
-    elif "--holes" in flags:
-        steps += script("holetest.js", "__holeDone", "__holeOut", 600000)
-    elif "--rpg" in flags:
-        steps += script("rpgtest.js", "__rpgDone", "__rpgOut", 500000)
-    elif "--boro" in flags:
-        steps += script("borotest.js", "__boroDone", "__boroOut", 300000)
-    elif "--chaos" in flags:
-        steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
-    elif "--camp" in flags:
-        steps += script("camptest.js", "__campDone", "__campOut", 900000)
-    elif "--tale" in flags:
-        steps += script("taletest.js", "__taleDone", "__taleOut", 300000)
-    elif "--towers" in flags:
-        steps += script("towertest.js", "__towDone", "__towOut", 120000)
-    elif "--city" in flags:
-        steps += script("citytest.js", "__cityDone", "__cityOut", 120000)
-    elif "--snag" in flags:
-        steps += script("snagtest.js", "__snagDone", "__snagOut", 300000)
-    elif "--wild" in flags:
-        steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
-    elif "--rogues" in flags:
-        steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
-    elif "--story" in flags:
-        steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
-    elif "--magnet" in flags:
-        steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
-    elif "--foes" in flags:
-        steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
-    elif "--life" in flags:
-        steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
-    elif "--wacky" in flags:
-        steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
-    elif "--aim" in flags:
-        steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
-    elif "--gfxset" in flags:
-        steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
-    elif "--scale" in flags:
-        steps += SCALETEST
-    elif "--strike" in flags:
-        steps += script("striketest.js", "__strikeDone", "__strikeOut", 600000)
-    elif "--moves" in flags:
-        steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
-    elif "--fightcost" in flags:   # numbers, no tests: what the same fight costs a masher, a dodger and somebody who stands there
+    names = [n for n in SUITES if "--" + n in flags]   # one flag = that suite; none = all of a release, one after the other in one game
+    if "--fightcost" in flags:   # numbers, no tests: what the same fight costs a masher, a dodger and somebody who stands there
         steps += FIGHTCOST + [{"eval": "window.__fcOut = []; window.__fightcost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
                               {"waitFor": "window.__fcDone === true", "timeout": 400000}, {"eval": "window.__fcOut"}]
     elif "--megacost" in flags:   # numbers, no tests: three bots fight every MEGA figment with bare hands
         steps += [{"eval": (HERE / "megacost.js").read_text(encoding="utf-8") + "\nwindow.__fcOut = []; window.__megacost().then(r => { window.__fcOut = r.lines.map(l => 'INFO ' + l); window.__fcDone = true; });"},
                   {"waitFor": "window.__fcDone === true", "timeout": 900000}, {"eval": "window.__fcOut"}]
-    elif "--stunt" in flags:
-        steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
-    elif "--cine" in flags:
-        steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
-    elif "--balance" in flags:
-        steps += script("balancetest.js", "__balDone", "__balOut", 600000)
-    elif "--game" in flags:   # only gametest.js, the first part of the whole run
-        steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
-    elif "--cinema" in flags:
-        steps += script("cinematest.js", "__cinemaDone", "__cinemaOut", 300000)
-    elif "--blocks" in flags:
-        steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
-    elif "--color" in flags:
-        steps += script("colortest.js", "__colDone", "__colOut", 600000)
-    elif "--house" in flags:
-        steps += script("housetest.js", "__houseDone", "__houseOut", 600000)
-    elif "--wreck" in flags:
-        steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
-    elif "--build" in flags:
-        steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
     else:
-        if "--fun" not in flags:
-            steps += script("gametest.js", "__cftDone", "__cftOut", 500000)
-        steps += script("funtest.js", "__funDone", "__funOut", 500000)
-        if "--fun" not in flags:
-            steps += script("rpgtest.js", "__rpgDone", "__rpgOut", 500000)
-            steps += script("combattest.js", "__cmbDone", "__cmbOut", 500000)
-            steps += script("herotest.js", "__heroDone", "__heroOut", 600000)
-            steps += script("borotest.js", "__boroDone", "__boroOut", 300000)
-            steps += script("chaostest.js", "__chaosDone", "__chaosOut", 600000)
-            steps += script("camptest.js", "__campDone", "__campOut", 900000)
-            steps += script("wildtest.js", "__wildDone", "__wildOut", 900000)
-            steps += script("magnettest.js", "__magnetDone", "__magnetOut", 300000)
-            steps += script("foestest.js", "__foesDone", "__foesOut", 600000)
-            steps += script("wackytest.js", "__wackyDone", "__wackyOut", 900000)
-            steps += script("lifetest.js", "__lifeDone", "__lifeOut", 300000)
-            steps += script("storytest.js", "__storyDone", "__storyOut", 900000)
-            steps += script("roguestest.js", "__roguesDone", "__roguesOut", 900000)
-            steps += script("aimtest.js", "__aimDone", "__aimOut", 600000)
-            steps += FIGHTCOST + script("movestest.js", "__movesDone", "__movesOut", 900000)
-            steps += script("gfxsettest.js", "__gfxDone", "__gfxOut", 300000)
-            steps += script("stunttest.js", "__stuntDone", "__stuntOut", 600000)
-            steps += script("cinetest.js", "__cineDone", "__cineOut", 300000)
-            steps += SCALETEST
-            steps += script("balancetest.js", "__balDone", "__balOut", 600000)
-            steps += script("colortest.js", "__colDone", "__colOut", 600000)
-            steps += script("blockstest.js", "__blkDone", "__blkOut", 300000)
-            steps += script("cinematest.js", "__cinemaDone", "__cinemaOut", 300000)
-            steps += script("wrecktest.js", "__wreckDone", "__wreckOut", 600000)
-            steps += script("buildtest.js", "__buildDone", "__buildOut", 600000)
+        unknown = [f for f in flags if f != "--eval" and f[2:] not in SUITES]
+        if unknown:
+            sys.exit("game_test.py: no suite or picture set called %s. Suites: %s" % (", ".join(unknown), " ".join(SUITES)))
+        for n in names or [n for n, s in SUITES.items() if s[4]]:
+            steps += SCALETEST if n == "scale" else (FIGHTCOST if n == "moves" else []) + script(*SUITES[n][:4])
     steps += [{"wait": 1500}, {"shot": "after"}]
 
 sf = out / "steps.json"
@@ -1012,6 +937,7 @@ sf.write_text(json.dumps(steps), encoding="utf-8")
 env = dict(__import__("os").environ, WINDOW=__import__("os").environ.get("WINDOW", "1280,800"))
 r = subprocess.run(["node", str(HERE / "gldrive.mjs"), "http://127.0.0.1:%d/?fresh=1&music=0&nointro=1&noperf=1" % port + __import__("os").environ.get("CFT_QS", ""), str(sf), str(out)],
                    capture_output=True, text=True, env=env, encoding="utf-8", errors="replace", timeout=3000)
+__import__("shutil").rmtree(out / "profile", ignore_errors=True)   # the browser's own folder, 200+ MB a run: they filled the disk on 2026-12-30
 fails = passes = 0
 for line in r.stdout.splitlines():
     if line.startswith("[eval] ["):

@@ -195,9 +195,11 @@ function attach(G, api) {
   F.toughOf = () => { const L = G.level(); return CB.toughLow + (CB.tough - CB.toughLow) * clamp((L - 1) / Math.max(1, CB.toughLvl - 1), 0, 1); };
   F.crack = function (m, how) {
     if (!m || m.dead) return;
+    if (m.own) return;   // the ones of cft-payback.js open up by their own rules
     if (m.mega) { if (G.camp && G.camp.crackMega) G.camp.crackMega(m, how === 'perfect'); return; }
     if (!F.monsters.includes(m) || !F.awake()) return;
-    const was = F.isOpen(m), secs = how === 'perfect' ? CB.openPerfect : CB.openSecs;
+    if (how === 'family') { if (!F.isOpen(m)) { m.openAt = G.rt.t; m.tonk = 0; api.bump('famopen'); } m.open = Math.max(m.open || 0, G.rt.t + 0.8); if (!m.openFx) openLook(m); return; }   // one of your family has its attention (cft-family.js): open for as long as they do
+    const was = F.isOpen(m), secs = (how === 'perfect' ? CB.openPerfect : CB.openSecs) + (G.grudge ? G.grudge.extraOpen() : 0);
     m.open = Math.max(m.open || 0, G.rt.t + secs);
     if (!m.openFx) openLook(m);
     if (was) return;
@@ -239,7 +241,7 @@ function attach(G, api) {
       q.ring.position.set(m.x, W.standAt(m.x, m.z) + 0.12, m.z); q.ring.scale.set(r, 1, r);
       q.halo.position.set(m.x, m.obj.position.y + h * 0.5, m.z); q.halo.scale.set(hs, hs, 1);
       q.word.position.set(m.x, m.obj.position.y + h + 1.45, m.z); q.word.scale.set(ws * q.word.material.map.userData.aspect, ws, 1);
-      q.ring.visible = q.halo.visible = q.word.visible = !m.hidden;
+      q.ring.visible = q.halo.visible = !m.hidden; q.word.visible = !m.hidden && !(m.held > G.rt.t);   // held by your family: the glow says it (five words on top of each other said nothing)
       if (!(u.flash > 0.15)) for (const mt of u.flashMats || []) { mt.emissive.copy(mt.userData.e0).lerp(OPEN_COL, 0.3 + 0.3 * beat); mt.emissiveIntensity = mt.userData.ei0 + 0.25 + 0.35 * beat; }
     }
   }
@@ -349,6 +351,7 @@ function attach(G, api) {
     if (w.ranged === 'proj' && G.chaos) { cool = w.rate || 0.5; return G.chaos.fire(w); }  // real projectiles (cft-chaos.js)
     if (chargeGo && !w.ranged) { const Q = D.TUNE.talents.charge; Object.assign(w, { dmg: w.dmg * Q.dmg, stun: (w.stun || 0) + Q.stun, knock: (w.knock || 3) * 1.8, reach: w.reach + Q.reach, arc: Math.max(w.arc || 160, 200), hits: 6, charged: true, word: 'KABONK!' }); }
     // the villains' things: a beige sheet, a cutout, a lamp, an Adjuster, yourself (cft-story.js)
+    if (!w.ranged && G.payback && G.payback.meleeHit(p, f, w)) { cool = 0.34; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }   // Percy, Gnorbert, his fairies (cft-payback.js)
     if (!w.ranged && !lined && G.story && G.story.meleeHit(p, f, w)) { cool = 0.36; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
     // a MEGA figment's weak spot (or its huge body) in reach (cft-camp.js)
     if (!w.ranged && G.camp && G.camp.meleeHit(p, f, w, lined)) { cool = 0.42; W.swing(w.reach + REACH_BODY, w.arc, { col: F.swingCol(w) }); G.sfx.swing(); return true; }
@@ -446,6 +449,7 @@ function attach(G, api) {
   };
   // Smashing street furniture, trees and parked cars: it stays broken until the next visit (cft-world.js W.hitProp)
   function smashProp(e, dmg, f, byCar) {
+    if (!by && G.grudge && G.grudge.refill(e)) return 'hit';   // Vendetta's present: a kick fills you up and it stands
     if (!by && G.super && G.super.is('strong') && G.super.on.r >= 2) dmg = 99;   // the can of Big Feelings: one bonk is enough
     const r = W.hitProp(e, dmg, f);
     if (!r) return null;
@@ -469,6 +473,8 @@ function attach(G, api) {
     return r;
   }
   F.smashProp = smashProp;
+  F.shoo = m => removeMonster(m, true);
+  F.coolTick = dt => { cool -= dt; };   // time stands still, your hands don't (cft-focus.js)
   F.removeMonster = (m, poof) => removeMonster(m, poof);
   F.hitMonster = (m, w, f) => hitMonster(m, w, f || { x: 0, z: 1 });  // outposts + tests
   F.weakMul = (m, type) => { const wk = (m.def && m.def.weak) || (D.MONSTERS[m.kind] || {}).weak; const v = wk && wk[type]; return typeof v === 'number' && v > 0 ? v : 1; };
@@ -598,6 +604,7 @@ function attach(G, api) {
     if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
     // on its guard or wide open (F.crack). The dream lets you mash; whatever the world does to them (fires, falling houses) ignores it
     const open = F.isOpen(m), guarded = !open && F.mine() && !m.introFoe && w.move !== 'car' && !(G.camp && G.camp.inIntro && G.camp.inIntro());
+    if (m.held > G.rt.t && !w.auto && F.mine()) m.back = G.rt.t + D.FAMILY.back;   // you hit it: it remembers who it came for
     if (open) w = Object.assign({}, w, { dmg: w.dmg * CB.open });
     else if (guarded) {
       w = Object.assign({}, w, { dmg: w.dmg * F.toughOf() }); m.tonk = (m.tonk || 0) + 1;
@@ -609,6 +616,7 @@ function attach(G, api) {
     const stun0 = m.stun, poise = G.moves && G.moves.poise(m, w, fin);
     if (F.mine()) for (const o of F.monsters) if (o === m || (!o.guard && (o.kind === m.kind || (o.champ && m.champ)) && Math.hypot(o.x - m.x, o.z - m.z) < 20)) o.mad = G.rt.t + TM.grudge;   // you started it: it and its pack come for you, on your doorstep too
     if (m.introFoe && !F.mine() && F.active() && m.hp - w.dmg <= 0) w = Object.assign({}, w, { dmg: Math.max(0, m.hp * 0.9) });   // the dream's fires and storms soften them up; the last bonk is left for you
+    if (G.grudge && F.mine() && !w.auto) G.grudge.chain(m, w);   // Sir Watts-a-Lot's present, at night
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
@@ -870,6 +878,7 @@ function attach(G, api) {
       else if (m.grab > 0) { // it got what it wanted: backs off for a moment
         m.grab -= dt; sp = def.speed * 0.8;
         walk(m, m.x + (m.x - p.x), m.z + (m.z - p.z), sp, dt, m.r);
+      } else if (m.held > G.rt.t && !(m.back > G.rt.t) && G.family && !quiet()) { sp = G.family.held(m, dt, walk);   // busy with your dog (cft-family.js)
       } else if (m.mv) { // an attack pattern is running (cft-moves.js)
         sp = quiet() ? 0 : G.moves.run(m, dt);
         if (!F.monsters.includes(m)) continue;
@@ -962,6 +971,7 @@ function attach(G, api) {
     if (m.obj) m.obj.scale.setScalar(m.obj.userData.size || 1);
   }
   F.windUp = windUp;  // tests
+  F.calmDown = m => { m.wind = 0; removeTele(m); };   // it drops the attack it was winding up
   function strike(m) {
     removeTele(m);
     m.recover = CB.recover * (m.champ ? D.MOVES.breath : 1);
@@ -1190,7 +1200,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ strangers: hi, jokes, flirting
   // No flirting with someone who looks like a child, nor while your own character looks like one.
   const noFlirt = ped => W.isKid(ped && ped.look, ped && ped.type) || W.isKid(save().look);
-  F.noFlirt = noFlirt;
+  F.noFlirt = noFlirt; F.flirt = ped => flirt(ped);
   F.pedMenu = async function (ped) {
     if (quiet()) return;
     api.setBusy(true);
@@ -1222,7 +1232,11 @@ function attach(G, api) {
     const s = save(), f = fun();
     if (noFlirt(ped)) return;
     if (ped.flirted) { sayAt(ped.obj, 'One line per person, hotshot.', 2.2); return; }
-    if (s.married) { U.toast('💍 Your ring finger tingles. Maybe just say hi.'); return; }
+    if (s.married) {   // off the market (2026-12-30, the user): the ring bites, half of what health you have left. It never knocks you out
+      ped.flirted = true; W.holdPed(ped, 5, null); sayAt(W.avatar, pick(D.FLIRT.lines), 2.6); api.bump('flirts');
+      later(1900, () => { if (F.dying) return; const p = P(); W.burst(p.x, p.y + 1.2, p.z, '💍', 5, { spread: 2, up: 4 }); F.bite(hp() / 2, 1); U.feed('💍', pick(D.MARRIED.ring)); if (s.partner) G.addRel(s.partner, -4); if (ped.obj.parent) sayAt(ped.obj, pick(D.MARRIED.them), 2.8); G.dirty(); });
+      return;
+    }
     ped.flirted = true;
     W.holdPed(ped, 6, null);
     sayAt(W.avatar, pick(D.FLIRT.lines), 3);
@@ -1244,9 +1258,9 @@ function attach(G, api) {
       const spot = W.nearestWalk(o.x, o.z, 30) || { x: o.x, z: o.z }, a = G.ll(o.x + (o.x - spot.x) * 0.2, o.z + (o.z - spot.z) * 0.2);
       const lk = ped.look, c = { id: 'c' + Date.now().toString(36), name, lat: Math.round(a.lat * 1e6) / 1e6, lon: Math.round(a.lon * 1e6) / 1e6, love: 40, met: s.day, seen: s.day, talk: 0,
         look: { skin: lk.skin, hair: lk.hair, shirt: lk.shirt, pants: lk.pants, shoe: lk.shoe, long: !!lk.long, dress: !!lk.dress, hat: lk.hat || null, glasses: !!lk.glasses, h: Math.max(0.9, lk.h || 1) } };
+      if (lk.model) Object.assign(c.look, { model: lk.model, mk: lk.mk, paint: lk.paint, beard: !!lk.beard });   // the same face tomorrow
       f.crushes.push(c);
-      countSweet();
-      later(2600, () => { const i = W.life.peds.indexOf(ped); if (i >= 0) { W.life.peds.splice(i, 1); W.removeObj(ped.obj); if (ped.dog) W.removeObj(ped.dog); } });
+      countSweet(); becomeSweet(ped, c);
       U.banner('💘 ' + name + ' likes you!', 'A new sweetheart. They hang out on ' + (W.streetAt(o.x, o.z) || 'this street') + '. Visit, chat, bring gifts.', 'friend');
       G.log(name + ' became a sweetheart', '💘');
       const t = D.CRUSH_TITLES.find(x => x[0] === f.crushes.length);
@@ -1255,28 +1269,55 @@ function attach(G, api) {
       G.dirty(true);
     });
   }
-  function countSweet() { api.bumpTo('sweet', fun().crushes.length); }
+  // The very person you talked to is your sweetheart from now on (2026-12-30, the user: "it creates a duplicate of the person"): out of the
+  // crowd's hands, into updateSweet's. Somebody on wheels gets off; a dog stays with them.
+  function becomeSweet(ped, c) {
+    const i = W.life.peds.indexOf(ped); if (i < 0) return;
+    if (W.crowd && ped.act) W.crowd.drop(ped);
+    W.life.peds.splice(i, 1);
+    const at = ped.obj.position.clone(), yaw = ped.obj.rotation.y, obj = ped.fig || ped.obj, h = G.xz(c);
+    if (obj !== ped.obj) { ped.obj.remove(obj); W.removeObj(ped.obj); obj.rotation.set(0, 0, 0); }
+    if (!obj.parent) W.scene.add(obj);
+    place(obj, at.x, at.z, yaw);
+    const tag = sweetTag(c, obj); obj.add(tag);
+    F.sweet.set(c.id, { c, obj, x: at.x, z: at.z, hx: h.x, hz: h.z, tag, date: 0, wave: G.rt.t, dog: ped.dog });
+  }
+  const sweetTag = (c, obj) => nameTag('💕 ' + c.name, (0.2 + 1.75 * W.CHAR_K) / (obj.scale.y || 1));
+  function dropSweet(id, a) { W.removeObj(a.obj); if (a.dog) W.removeObj(a.dog); F.sweet.delete(id); }
+  function dogTick(a, dt) {   // half a step behind, and sits still when they do
+    const o = a.dog.position, y = a.obj.rotation.y, x = a.x + Math.sin(y) * 0.9 + Math.cos(y) * 0.7, z = a.z + Math.cos(y) * 0.9 - Math.sin(y) * 0.7, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), sp = d > 0.5 ? Math.min(12, d * 3) : 0;
+    if (sp) { const m = Math.min(d, sp * dt); place(a.dog, o.x + dx / d * m, o.z + dz / d * m, Math.atan2(-dx, -dz)); }
+    W.animate(a.dog, sp, dt);
+  }
+  function countSweet() { api.bumpTo('sweet', save().married ? 3 : fun().crushes.length); }   // the one you married counts for three (mission s-heartthrob)
+  function settleDown() {   // married: the others wish you well and go their own way (their babies stay yours)
+    const s = save(), f = fun(); if (!s.married || (!f.crushes.length && f.settled)) return; f.settled = 1;
+    if (f.crushes.length) { U.feed('💐', f.crushes.map(c => c.name).slice(0, 3).join(', ') + (f.crushes.length > 3 ? ' and friends' : '') + ' heard about the wedding and wish you both the best.'); f.old = (f.old || []).concat(f.crushes); f.crushes = []; }
+    countSweet(); G.dirty();
+  }
 
   // ------------------------------------------------------------------ sweethearts around town
   function updateSweet(dt) {
     const f = fun(), p = P();
     if (slow <= 0) {
+      settleDown();
       for (const c of f.crushes) {
         const q = G.xz(c), d = Math.hypot(q.x - p.x, q.z - p.z), a = F.sweet.get(c.id);
         if (!a && d < 170) {
           const obj = W.realPerson(Object.assign(W.randomLook(c.id.length * 77 + c.name.charCodeAt(0)), c.look));
-          const tag = nameTag('💕 ' + c.name, (0.2 + 1.75 * W.CHAR_K) / (obj.scale.y || 1)); obj.add(tag);
+          const tag = sweetTag(c, obj); obj.add(tag);
           place(obj, q.x, q.z, Math.random() * 6.28);
           W.scene.add(obj);
           F.sweet.set(c.id, { c, obj, x: q.x, z: q.z, hx: q.x, hz: q.z, tag, date: 0, wave: 0 });
-        } else if (a && d > 230 && !a.date) { W.removeObj(a.obj); F.sweet.delete(c.id); }
+        } else if (a && d > 230 && !a.date) dropSweet(c.id, a);
       }
-      for (const [id, a] of F.sweet) if (!f.crushes.includes(a.c)) { W.removeObj(a.obj); F.sweet.delete(id); }
+      for (const [id, a] of F.sweet) if (!f.crushes.includes(a.c)) dropSweet(id, a);
     }
     let near = 0, dating = null;
     for (const a of F.sweet.values()) {
       const d = Math.hypot(a.x - p.x, a.z - p.z);
       if (d < 16) near++;
+      if (a.dog) dogTick(a, dt);
       if (a.date > 0) dating = a;
       a.tag.visible = d < 45;
       if (a.mad > 0) continue; // being handled as a chaser
@@ -1360,7 +1401,7 @@ function attach(G, api) {
       } else if (v === 'bye') {
         f.crushes.splice(f.crushes.indexOf(c), 1); countSweet();
         sayAt(a.obj, 'Fine. I\'m keeping the hoodie.', 2.8);
-        later(2500, () => { if (F.sweet.get(c.id) === a) { W.burst(a.x, a.obj.position.y + 1.5, a.z, '💔', 4, { spread: 1, up: 2 }); W.removeObj(a.obj); F.sweet.delete(c.id); } });
+        later(2500, () => { if (F.sweet.get(c.id) === a) { W.burst(a.x, a.obj.position.y + 1.5, a.z, '💔', 4, { spread: 1, up: 2 }); dropSweet(c.id, a); } });
         G.log('Broke up with ' + c.name, '💔');
       }
       G.dirty();
@@ -1509,7 +1550,7 @@ function attach(G, api) {
   // deal slower than you walk, shout, and give up. You are always faster.
   function chase(o) {
     const c = Object.assign({ t: 0, stun: 0, wait: 0, shout: 0.4, secs: 22, x: 0, z: 0 }, o);
-    place(c.obj, c.x, c.z);
+    place(c.obj, c.x, c.z); c.x0 = c.x; c.z0 = c.z;
     if (!c.obj.parent) W.scene.add(c.obj);
     F.chasers.push(c);
     return c;
@@ -1525,12 +1566,24 @@ function attach(G, api) {
     const i = F.chasers.indexOf(c);
     if (i >= 0) F.chasers.splice(i, 1);
     if (c.onEnd) c.onEnd(won);
-    if (!c.keepObj) { const obj = c.obj; sayAt(obj, pick(c.giveUp || D.KEEPER_GIVEUP), 2.2); c.fade = 1; later(2300, () => W.removeObj(obj)); }
+    if (!c.keepObj) { const obj = c.obj; sayAt(obj, pick(c.giveUp || D.KEEPER_GIVEUP), 2.2); c.fade = 1; c.t = 0; homeward.push(c); }
     if (!F.chasers.length && !G.rt.race && !G.rt.chase) U.timer(null);
   }
+  // had enough: they get their breath back, walk home and are gone at their own door, not in front of your eyes
+  const homeward = [];
+  function goHome(dt) {
+    const p = P();
+    for (const c of homeward.slice()) {
+      c.t += dt; if (c.t < 1.6) { W.animate(c.obj, 0, dt); continue; }
+      const left = walk(c, c.x0, c.z0, 2.6, dt), d = Math.hypot(c.x - p.x, c.z - p.z); W.animate(c.obj, 2.6, dt);
+      if (left < 0.6 || d > 45 || (c.t > 25 && d > 12) || c.t > 60) { homeward.splice(homeward.indexOf(c), 1); W.removeObj(c.obj); }
+    }
+  }
   function updateChasers(dt) {
+    goHome(dt);
     if (!F.chasers.length) return;
     const p = P(), s = save();
+    if (G.rt.painting) { for (const c of F.chasers) W.animate(c.obj, 0, dt, 'wave'); return; }   // even an angry shopkeeper waits for art
     const top = W.ride().walk * (W.speedMul || 1);
     let worst = 0, name = '', soon = 0;
     for (let i = F.chasers.length - 1; i >= 0; i--) {
@@ -1944,7 +1997,7 @@ function attach(G, api) {
     if (buffered && cool <= 0) { const b = buffered; buffered = null; if (G.rt.t - b.t < 0.4) F.attack(b.yaw); }
     if (F.boost > 0) { F.boost -= dt; if (Math.random() < dt * 14) W.burst(P().x, P().y + 0.2, P().z, '💨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.4 }); }
     syncWeapon();
-    if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? F.reachInfo() : null);   // the bonk reach on the ground
+    if (W.reachMarker) W.reachMarker(onFoot() && !F.dying && save().settings.reach !== false ? (G.aim && G.aim.reachInfo && G.aim.reachInfo()) || F.reachInfo() : null);   // the bonk reach on the ground
     updateMonsters(dt); nookTick(dt); openTick();
     updateShots(dt);
     updateSweet(dt);
@@ -1954,7 +2007,8 @@ function attach(G, api) {
     updateProps(dt);
     updateEvent(dt);
     foeTick(dt);
-    if (!F.dying && G.rt.t - lastHurt > TM.regenDelay) F.heal(F.maxHp() * TM.regen * dt * (G.camp && G.camp.megaNear(D.TUNE.camp.megaReach) ? D.TUNE.camp.megaHeal : 1));  // catching your breath (slower beside a MEGA)
+    const sun = G.payback && G.payback.sunny() ? D.PAYBACK.sun : null;   // photosynthesis (cft-payback.js)
+    if (!F.dying && G.rt.t - lastHurt > (sun ? sun.delay : TM.regenDelay)) F.heal(F.maxHp() * TM.regen * (sun ? sun.mul : 1) * dt * (G.camp && G.camp.megaNear(D.TUNE.camp.megaReach) ? D.TUNE.camp.megaHeal : 1));  // catching your breath (slower beside a MEGA)
     if (hp() > F.maxHp()) fun().hp = F.maxHp();
     guardT -= dt;
     if (guardT <= 0) { guardT = 1; guardTick(); walletTick(); }

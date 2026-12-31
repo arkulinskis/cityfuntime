@@ -4,7 +4,8 @@
 
 native_deps.head_html in anvil.yaml loads the app's own files as _/theme/<file>?v=<hash>. After changing any of them,
 run this so browsers fetch the new copy. It also rebuilds icons.css from lh-kit.js. Anvil's own IDE edits to
-head_html (Native Libraries) are kept: only the ?v= values change.
+head_html (Native Libraries) are kept: only the ?v= values change, and an engine file the loader names (ALL in cft-kit.js)
+but head_html doesn't gets its tag.
 """
 import hashlib
 import pathlib
@@ -49,9 +50,16 @@ def main():
             sys.exit("head_html loads _/theme/%s, but theme/assets/%s doesn't exist" % (m.group(1), m.group(1)))
         return "_/theme/%s?v=%s" % (m.group(1), hashlib.sha1(f.read_bytes()).hexdigest()[:10])
 
+    # an engine file without a tag would load from the browser's old copy for ever: add what the loader (ALL in cft-kit.js) names
+    order = re.findall(r"'([\w.-]+\.js)'", re.search(r"var ALL = \[(.*?)\]", (ASSETS / "cft-kit.js").read_text(encoding="utf-8"), re.S).group(1))
+    for name in order:
+        if "_/theme/%s?v=" % name not in head:
+            line = re.search(r'^( *)<meta name="cft-asset" content="_/theme/cft-game\.js\?v=[0-9a-f]+">', head, re.M)
+            head = head[:line.start()] + '%s<meta name="cft-asset" content="_/theme/%s?v=0">\n' % (line.group(1), name) + head[line.start():]
+            print("anvil.yaml: %s added" % name)
     new = re.sub(r"_/theme/([\w.\-/]+)\?v=[0-9a-f]+", fresh, head)
     block = "head_html: |" in path.read_text(encoding="utf-8")
-    if new != head or not block:
+    if new != meta["native_deps"]["head_html"] or not block:
         meta["native_deps"]["head_html"] = new
         path.write_text(dump(meta), encoding="utf-8", newline="\n")
         print("anvil.yaml: asset hashes updated")

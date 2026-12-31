@@ -123,8 +123,8 @@ function attach(G, api) {
     const f = mem(), first = m.newbie || (!f.met[m.kind] && lvlOf(m.kind) > 1 && bonked(m.kind) <= 1);
     f.met[m.kind] = f.met[m.kind] || G.save.day || 1;
     if (m.tint) f.tints[m.tint] = (f.tints[m.tint] || 0) + 1;
-    api.bumpTo('foekinds', V.order().filter(k => bonked(k) > 0).length);
-    api.bumpTo('foetints', X.tints.filter(t => f.tints[t.id] > 1).length);
+    api.bumpMax('foekinds', V.order().filter(k => bonked(k) > 0).length);
+    api.bumpMax('foetints', X.tints.filter(t => f.tints[t.id] > 1).length);
     if (!first || m.introFoe) return;
     if (V.intro === m) V.intro = null;
     V.lastIntro = G.rt.t;

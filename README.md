@@ -13,9 +13,12 @@ City Coin Run (`Documents/CLAUDE/citycoinrun`).
 ## What it does
 
 **For everyone (no account needed):**
-- **Landing page** (`#landing`): a level of the game. The hero (filmed from the real engine, see-through
-  background) runs along the pictures and bonks the monsters on them; grey pictures turn to colour (`cft-land.js`). No header bar:
-  the logo and buttons float on the picture. Anything still on its way says so (`.cf-wait`, `.cf-bar`).
+- **Landing page** (`#landing`): scrolling down is one day in your city. The giant goose at noon (a picture, then live 3D:
+  `cft-honk.js`), one street from noon to night with a fixed camera (`.land-day`: seven pictures that fade into each other), the
+  night fight, monster shadows on the roofs, the night glide and drive, lava, sunrise postcards of four real places, the
+  neighbours, a wedding, and the goose again with the address box. A clock in the corner follows. The hero and monsters
+  (`cft-land.js`) run along the ground of the scenes and bonk. Every picture and clip is taken from the running game
+  (`tools/live/landing_shots.py` + `landing/night.js`, packed by `landing_pack.py`). Nothing see-through lies over a picture.
 - **Be a real 3D person:** "Who are you?" on the move-in screen and in Your look offers Actor Troop's 11 characters
   (realistic CC0 MakeHuman bodies with their own clothes and hair: Ava, Diego, Grace, Kenji, Lena, Marcus, Nora, Otis, Raj,
   Zoe, Vitalijs) or your own built look. The same characters play eleven mission givers (Grace is Nonna Rosa, Marcus is
@@ -551,11 +554,15 @@ theme/assets/cft-tiles.js     vector-tile decoder (protobuf/MVT) incl. named pla
 theme/assets/cft-kit.js       window.CFT: loads the engine on demand, save sync, plain JSON views for the Forms pages
 theme/assets/cft-blocks.js    a story per 2 km block (+ cft-blocks-data.js: which missions live where)
 theme/assets/cft-inside.js    rooms inside buildings (own scene, drawn instead of the city)
-theme/assets/cft-cinema.js    the cinemas: marquee, ticket window, hall with a real screen, two films
+theme/assets/cft-home.js      your homes from the inside: seven rooms with what you own in them (tests: tools/live/hometest.js, --home)
+theme/assets/cft-cinema.js    the cinemas: marquee, ticket window, hall with a real screen, three films
 theme/assets/cft-color.js     colour blocks: 2 km squares that start grey and come back as you free them
 theme/assets/cft-life.js      the five needs: chapters, how loud the figments get, calling somebody, the ending
 theme/assets/cft-rogues.js    three more villains (Careful, Greener & Greener, Buzz) and the odd machines (text in cft-rogues-data.js)
 theme/assets/cft-super.js     super powers that wear off, made better with character points
+theme/assets/cft-payback.js   Percy Premium (too many wrecked cars), King Gnorbert (too many smashed gnomes), the gnome charge on G (text in cft-payback-data.js; tests: --payback)
+theme/assets/cft-focus.js     super visibility: every creature photographed, time stops while you aim
+theme/assets/cft-partner.js   what your sweetheart says about your exploits (lines in cft-payback-data.js)
 theme/assets/cft-surprise.js  fourteen small surprises that happen near you
 theme/assets/cft-story.js     the three villains: taken streets, the snail, scenes with decisions, endings (text in cft-story-data.js)
 theme/assets/cft-foes.js      which figments you meet: the level ladder, introductions, neighbourhood crews, colours and sizes

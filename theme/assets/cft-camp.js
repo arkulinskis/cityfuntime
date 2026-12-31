@@ -24,6 +24,8 @@
 'use strict';
 
 function attach(G, api) {
+  const FIRE_LINES = G.D.FIRE_LINES || ['FIRE!!'];
+  let fireSay = 0, fireN = Math.floor(Math.random() * 14);
   const D = G.D, W = G.W, U = G.ui, THREE = W.THREE, CP = D.CAMPAIGN, T = D.TUNE.camp, F = G.fun;
   const LOW = !W.renderer.shadowMap.enabled;
   const save = () => G.save;
@@ -148,8 +150,11 @@ function attach(G, api) {
       sub: q.soft > G.rt.t && !(q.expose > 0) ? '💫 IT WENT SOFT: hit it anywhere, shoot it!' : q.expose > 0 ? '💥 WEAK SPOT OPEN! Hit the glowing heart!' : q.state === 'stomp' ? '⚠️ STOMP INCOMING: JUMP!' : q.wave ? '⚠️ Shockwave: jump when it reaches you' : q.yell ? '⚠️ ' + q.yell : 'Jump its stomp, then hit the glowing heart' }, 0.25);
     const bb = $('[data-boss]');
     if (bb) {
-      const m = plateOn || W.cine ? null : K.megaNear(90);
-      bb.hidden = !m;
+      const own = !W.cine && G.payback ? G.payback.bar() : null, m = own || plateOn || W.cine ? null : K.megaNear(90);
+      bb.hidden = !m && !own;
+      if (own) {   // Percy Premium, King Gnorbert (cft-payback.js): what to do now, in the line itself
+        setT('[data-bossname]', own.hint && own.hint.length < 48 ? own.name + ' · ' + own.hint : own.name); $('[data-bossbar]').style.setProperty('--p', own.p); bb.classList.toggle('open', own.open); setT('[data-bosshint]', own.hint);
+      }
       if (m) {
         setT('[data-bossname]', m.soft > G.rt.t && !(m.expose > 0) ? '💫 It went soft: hit it anywhere!' : m.expose > 0 ? '💥 Weak spot open: hit the heart!' : m.state === 'stomp' ? '⚠️ Stomp coming: jump!' : m.yell ? '⚠️ ' + m.yell.slice(m.yell.indexOf('!') + 2) : m.def.e + ' ' + m.def.n + ' · level ' + m.lvl);   // one line: the middle row stays free
         $('[data-bossbar]').style.setProperty('--p', Math.max(0, Math.min(1, (m.hp / m.mhp * 100) / 100)));
@@ -795,6 +800,7 @@ function attach(G, api) {
     api.bump('elem_spirit');
   }
   const ELEM_FN = { water: () => waterBlast(), volt: () => zap(), ice: iceBlast, fire: fireBlast, earth: earthBurst, spirit: spiritWave };
+  K.reach = k => ({ water: { r: T.waterRange, dot: 0.72, c: '#4db8ff' }, volt: { r: T.voltRange, dot: 0.5, c: '#ffe14a' }, ice: { r: T.iceRange, dot: 0.7, c: '#a8ecff' }, fire: { r: T.fireRange, dot: 0.72, c: '#ff8a3d' }, earth: { r: T.earthRange, dot: 0.94, c: '#e0a860', splash: T.earthR }, spirit: { r: T.spiritRange, dot: 0.55, c: '#c79bff' } })[k] || null;   // how far and how wide a power goes: drawn while you aim (cft-aim.js)
   const ELEM_CD = { water: 0.35, volt: 0.55, ice: 0.5, fire: 0.45, earth: 0.7, spirit: 0.6 };
   // burning and frozen figments, each frame
   let elemAcc = 0;
@@ -922,7 +928,9 @@ function attach(G, api) {
         if (e) F.smashProp(e, 1, null, false);
         for (const m of F.monsters.slice()) if (!m.dead && Math.hypot(m.x - f.x, m.z - f.z) < 1.2 + f.size * 0.6) F.hitMonster(m, { dmg: 0.4 * lvlMul(), type: 'fire', knock: 1.5, stun: 0.3, word: pick(['TOASTY!', 'HOT HOT HOT!', 'OUCH!']), puff: '🔥' }, { x: (m.x - f.x) || 0.1, z: (m.z - f.z) || 0.1 });
         });
-        const ped = W.nearestPed(f.x, f.z, 9); if (ped && !ped.ctl && Math.random() < 0.3) W.say(ped.obj, pick(['FIRE!!', 'Is that... fire?', 'Somebody do something!', 'Hot hot hot!']), 1.8);
+        const ped = W.nearestPed(f.x, f.z, 9); if (ped && !ped.ctl && !ped.sawFire && G.rt.t > fireSay) {   // one of them, now and then, each once (2026-12-30: four shouts were nine tenths of all you heard)
+          const said = W.say(ped.obj, FIRE_LINES[fireN++ % FIRE_LINES.length], 2.4); if (said) { ped.sawFire = 1; fireSay = G.rt.t + rnd(9, 15); }
+        }
       }
     }
     // standing in a fire hurts (less than you'd think: it's a cartoon)

@@ -77,6 +77,17 @@ VOICES = {
     "glenn": ("am_echo*0.5+bm_fable*0.5", 0.95, 1.0),         # Glenn, across the street from her
     "buddy": ("am_puck*0.6+am_liam*0.4", 1.2, 1.05),          # Buddy Buzz: never finishes a thought, has another one
     "machine": ("am_onyx*0.5+af_nicole*0.5", 0.84, 0.96),     # the Odd Machine: old, polite, hums
+    "percy": ("bm_daniel*0.6+bm_fable*0.4", 1.1, 1.04),        # Percy Premium, insurance: brisk, delighted by paperwork
+    "barkimedes": ("am_onyx*0.6+bm_george*0.4", 0.86, 0.84),   # Barkimedes: a three hundred year old tree, slow, deep
+    "meter": ("bm_lewis*0.7+bm_daniel*0.3", 1.0, 0.9),          # Major Meter: a parade ground, in one man
+    "loo": ("am_santa*0.5+am_puck*0.5", 1.04, 1.06),            # The Loo Tenant: interrupted
+    "watts": ("bm_george*0.7+am_onyx*0.3", 0.94, 0.9),          # Sir Watts-a-Lot: a knight, from another century
+    "duck": ("bf_isabella*0.6+af_nova*0.4", 1.08, 0.94),        # Quackzilla: somebody's mother
+    "bin": ("bm_fable*0.6+bm_lewis*0.4", 1.02, 1.0),            # Baron von Bin: velvet, and what was in the bin
+    "vend": ("af_kore*0.6+af_nicole*0.4", 1.0, 0.96),           # Vendetta: polite until you kick her
+    "press": ("am_fenrir*0.5+am_onyx*0.5", 1.12, 0.88),         # Captain Pressure: has been holding it in for sixty years
+    "mayor": ("bm_george*0.5+bm_fable*0.5", 0.88, 0.92),        # The Marble Mayor: a speech that never ended
+    "gnorbert": ("bm_lewis*0.5+am_santa*0.5", 1.08, 1.3),      # King Gnorbert: very small, very royal
     "sockbaron": ("bm_fable*0.7+am_fenrir*0.3", 1.06, 1.0),
     "parking": ("bf_alice*0.7+af_river*0.3", 0.96, 1.0),
     "moonman": ("am_santa*0.4+am_michael*0.6", 1.1, 1.0),

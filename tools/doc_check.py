@@ -82,6 +82,8 @@ def find_file(name):
 def path_exists(tok, doc):
     t = tok.strip().rstrip("/").split("#")[0].split("?")[0]
     t = re.sub(r"\s.*$", "", t)  # "tools/where.py --toc" -> "tools/where.py"
+    if "graphify-out" in t or t == "GRAPH_REPORT.md":   # made on this computer only, never in git (a worktree has none)
+        return True
     if not t or "*" in t or "<" in t or "..." in t or t.startswith(("http", "~", "$", "_/", "/_/")):
         return True
     if t.startswith("APP_MAKER/"):
@@ -99,11 +101,9 @@ def labels():
     read = lambda p: (ROOT / p).read_text(encoding="utf-8")
     names = lambda t: re.findall(r"""['"]([\w.-]+\.js)['"]""", t)
     order = names(re.search(r"var ALL = \[(.*?)\]", read("theme/assets/cft-kit.js"), re.S).group(1))
-    engine = names(re.search(r"^ENGINE = \[(.*?)\]", read("tools/live/harness.py"), re.S | re.M).group(1))
     arch, index, meta = read("docs/dev/architecture.md"), read("FIX_INDEX.md"), read("anvil.yaml")
     table = re.findall(r"^\| \d+b? \| ([\w.-]+\.js) \|", arch, re.M)
-    bad = [] if order == engine else ["ENGINE in tools/live/harness.py is not ALL in cft-kit.js"]
-    bad += [] if order == table else ["the load table in docs/dev/architecture.md is not ALL in cft-kit.js: " + ", ".join(sorted(set(order) ^ set(table)) or ["other order"])]
+    bad = [] if order == table else ["the load table in docs/dev/architecture.md is not ALL in cft-kit.js: " + ", ".join(sorted(set(order) ^ set(table)) or ["other order"])]
     parts = index[index.index("## Parts of the game"):index.index("## Balance first")]
     for f in sorted((ROOT / "theme/assets").glob("cft-*.js")):
         if "`" + f.name + "`" not in parts:
@@ -112,6 +112,10 @@ def labels():
             bad.append(f.name + " has no cft-asset tag in anvil.yaml")
         if not re.match(r"\s*(/\*|//)", f.read_text(encoding="utf-8")):
             bad.append(f.name + " doesn't say what it is in its first line")
+    suites = read("tools/live/suites.py")
+    for f in sorted((ROOT / "tools/live").glob("*test.js")):
+        if '"' + f.name + '"' not in suites:
+            bad.append("tools/live/%s is in neither SUITES nor BY_HAND (tools/live/suites.py), so nothing runs it" % f.name)
     return bad
 
 

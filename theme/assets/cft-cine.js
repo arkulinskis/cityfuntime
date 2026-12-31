@@ -700,9 +700,19 @@ C.attach = function (G) {
   // Cn.shoutLog = what it said (tests read it, also when voices are muted). settings.announcer false = silent.
   const shoutVq = new VoiceQueue([]), shoutQ = [];
   let shoutBusy = false, shoutT = 0, lastPraise = -1;
-  Cn.shoutLog = [];
+  Cn.shoutLog = []; Cn.voiceLog = [];
   Cn.sample = () => { if (!Cn.playing) shoutVq.playClip(Cn.clip('announcer', C.SHOUT.praise[0], '')); };   // a word to judge the speech slider by
   const shoutOn = () => G.save.settings.announcer !== false;
+  // Somebody else's recorded line (your sweetheart, Percy, Gnorbert), in the announcer's queue: two of them never talk at once.
+  // o: {pri (the announcer's are 1-3), keep: seconds it may wait before it is old news}
+  Cn.tell = function (id, raw, o) {
+    if (!alive) return null; o = o || {};
+    const e = { own: id, clip: Cn.clip(id, raw, ''), raw, pri: o.pri || 2, keep: (o.keep || 12) * 1000, at: Date.now() };
+    Cn.tellLog.push({ id, raw, clip: !!e.clip }); if (Cn.tellLog.length > 40) Cn.tellLog.shift();
+    if (!e.clip) return e; shoutQ.push(e); if (shoutQ.length > 2) { shoutQ.sort((a, b) => b.pri - a.pri || b.at - a.at); shoutQ.length = 2; }
+    if (!shoutBusy) nextShout(); return e;
+  };
+  Cn.tellLog = []; Cn.talking = () => shoutBusy || shoutQ.length > 0;
   Cn.shout = function (title, kind) {
     if (!alive || !shoutOn()) return null;
     const e = C.SHOUT.match(title, kind, D);
@@ -723,17 +733,21 @@ C.attach = function (G) {
   function nextShout() {
     clearTimeout(shoutT);
     if (!alive) return;
-    while (shoutQ.length && Date.now() - shoutQ[0].at > 12000) shoutQ.shift();
+    while (shoutQ.length && Date.now() - shoutQ[0].at > (shoutQ[0].keep || 12000)) shoutQ.shift();
     const e = shoutQ.shift();
     if (!e) { shoutBusy = false; return; }
     shoutBusy = true;
     if (Cn.playing) { shoutQ.unshift(e); shoutT = setTimeout(nextShout, 600); return; }   // a mission scene is talking: after it
-    const a = Cn.clip('announcer', e.raw, ''), b = Cn.clip('announcer', e.praise, '');
-    if (!voiceOn() || (!a && !b)) { shoutT = setTimeout(nextShout, 300); return; }
+    if (e.own && G.jokes && G.jokes.now) { shoutQ.unshift(e); shoutT = setTimeout(nextShout, 500); return; }   // it can wait
+    const a = e.own ? e.clip : Cn.clip('announcer', e.raw, ''), b = e.own ? null : Cn.clip('announcer', e.praise, '');
+    if (!voiceOn() || (!a && !b) || (!e.own && G.learn && G.learn.speaking())) { shoutT = setTimeout(nextShout, 300); return; }
     if (window.ArkMusic) window.ArkMusic.duck(0.45);
-    const done = () => { if (window.ArkMusic && !Cn.playing) window.ArkMusic.duck(1); shoutT = setTimeout(nextShout, 700); };
+    if (e.own && G.learn) G.learn.duck(true);   // over the lesson, which gets softer meanwhile
+    const done = () => { if (G.learn) G.learn.duck(false); if (window.ArkMusic && !Cn.playing) window.ArkMusic.duck(1); shoutT = setTimeout(nextShout, 700); };
     const play = (clip, then) => {
+      if (!clip) { then(); return; }
       const h = shoutVq.playClip(clip);
+      Cn.voiceLog.push({ who: e.own || 'announcer', t0: Date.now(), dur: clip ? clip.dur : 0 }); if (Cn.voiceLog.length > 40) Cn.voiceLog.shift();
       if (!h) { then(); return; }
       const t0 = Date.now(), lim = (clip.dur + 1.5) * 1000;
       const tick = () => { if (!alive) return; if (h.ended() || Date.now() - t0 > lim || Cn.playing) then(); else shoutT = setTimeout(tick, 120); };

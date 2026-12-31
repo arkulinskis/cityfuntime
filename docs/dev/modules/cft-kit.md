@@ -130,7 +130,7 @@ The harness fake answers `tile_archive`, `tile_backup`, `get_balance`, `admin_ba
 
 ## How to modify safely
 
-- **Add an engine file**: add it to `ALL` in the right position, to `ENGINE` in `tools/live/harness.py`, and a `<meta name="cft-asset" content="_/theme/<file>?v=0">` line in `anvil.yaml` head_html; then `python tools/assets.py` (it only refreshes `?v=` hashes on existing entries, it does not add lines).
+- **Add an engine file**: `tools/new_part.py` for a part of the game; anything else goes into `ALL` at the right position (and `DATA` when the pages need it), then `python tools/assets.py` adds its `<meta name="cft-asset">` to `anvil.yaml`.
 - **Add a field to a page**: add it in the matching `VIEWS` function (plain JSON only), then show it in `client_code/Pages/<Name>/`. Views receive the save as stored, after `migrate`; guard optional module sub-objects (`s.fun || {}`, `s.rpg || {}`).
 - **New step type**: update `stepLabel` (Quests / Mission pages) and `stepText` (Life "now" card) for its text tokens.
 - **New server call from JS**: add an `@anvil.server.callable` in server_code and call it with `CFT.api(name, [args], quiet)`; return dicts (an `{ok: False, error}` result is turned into a rejected promise).
@@ -138,7 +138,7 @@ The harness fake answers `tile_archive`, `tile_backup`, `get_balance`, `admin_ba
 
 ## Review checklist for AI-made diffs
 
-- [ ] `ALL` order still satisfies dependencies (content before game, post/gfx before world, game last) and matches `harness.py` `ENGINE` and the head_html metas.
+- [ ] `ALL` order still satisfies dependencies (content before game, post/gfx before world, game last) and the head_html metas are there (`tools/doc_check.py`).
 - [ ] Views return only JSON-safe data and tolerate missing sub-objects and a `null` save.
 - [ ] No new direct `anvil`/`fetch` call: server access goes through `CFT.api`.
 - [ ] Save conflict logic (`loadSave`) still prefers the newer copy and never drops a guest save silently.

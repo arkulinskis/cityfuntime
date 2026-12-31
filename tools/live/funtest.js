@@ -151,7 +151,8 @@ window.__funOut = []; window.__funDone = false;
     const pj = F.pedMenu(pd); await drain(/joke/); await pj; await sleep(4700);
     ok(c('jokes') === 1, 'told a joke (they laughed)');
     const pf = F.pedMenu(pd); await drain(/Flirt/); await pf; await sleep(3300);
-    Math.random = rand;
+    Math.random = rand; sim(60);
+    { const a = [...F.sweet.values()][0]; ok(a && a.obj === pd.fig && !W.life.peds.includes(pd) && F.sweet.size === 1 && a.obj.parent === W.scene, 'the sweetheart is the person you talked to, not a second one'); }
     ok(s.fun.crushes.length === 1 && c('flirts') === 1 && c('sweet') === 1, 'the pick-up line worked: ' + (s.fun.crushes[0] || {}).name + ' is a sweetheart');
     // nobody who looks like a child can be flirted with (nor while you look like one)
     const kidPed = { type: 'kid', look: { h: 0.6 } }, adult = { type: 'walk', look: { h: 1 } }, hadLook = s.look;

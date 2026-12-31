@@ -25,7 +25,7 @@ window.__scaleTest = (() => {
       $('[data-bonk]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); $('[data-bonk]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       ok(pk.hidden, 'the big button puts the picker away'); pk.hidden = true; act.hidden = hid;
       // every written line of the game, as a phone shows it
-      const D = window.CFT_DATA, seen = new Set(), bad = [], line = t => { const q = U.touchWords(/\bphone: /.test(t) ? G.hintText(t) : t); if (KEYS.test(q)) bad.push(q.slice(0, 70)); };
+      const D = window.CFT_DATA, seen = new Set(), bad = [], line = t => { const q = U.touchWords(/\bphone: /.test(t) ? G.hintText(t) : t); if (KEYS.test(q.replace(/Space Needle/g, ''))) bad.push(q.slice(0, 70)); };
       (function walk(o, d) { if (typeof o === 'string') { if (o.length < 900 && o.includes(' ')) line(o); } else if (o && typeof o === 'object' && d < 9 && !seen.has(o)) { seen.add(o); for (const k in o) walk(o[k], d + 1); } })(D, 0);
       ok(!bad.length, 'no written line asks a thumb for a key' + (bad.length ? ': ' + bad.length + ' left, ' + bad.slice(0, 5).join(' | ') : ''));
       const say = [['FLURRY: hit F as fast as you can!', 'the big button'], ['Hold Space in the air', '⤒'], ['Dodge: A or D + Space.', '🤸'], ['any shot, or lightning (1).', '⇄'], ['snap it with E', '📸'], ['Press E at the stairs.', 'Talk button'], ['Look at a fire and hold Q: foam.', '🕸️'], ['Scroll to one, hold the right button to aim, left click to fire.', '⇄']].filter(q => { const t = U.touchWords(q[0]); return !t.includes(q[1]) || KEYS.test(t); });
@@ -51,7 +51,7 @@ window.__scaleTest = (() => {
     ok(Math.abs(c.width - innerWidth) < 1 && Math.abs(c.height - innerHeight) < 1, 'the 3D picture fills the window, not scaled');
     ok(cv.width * cv.height <= 5.7e6 || W.perf().preset === 'gorgeous', 'it draws ' + (cv.width * cv.height / 1e6).toFixed(1) + ' million pixels (x' + pr.toFixed(2) + ')');
     G.stepSim(4); await sleep(60);
-    const lost = ['.cft-me', '.cft-vitals', '.cft-quest', '[data-mmwrap]', '.cft-clock', '.cft-hotbar', '.cft-btns'].filter(q => !$(q) || !real($(q)).width || !inside(real($(q))));
+    const lost = ['.cft-me', '[data-ring]', '.cft-quest', '[data-mmwrap]', '.cft-clock', '.cft-hotbar', '.cft-btns'].filter(q => !$(q) || !real($(q)).width || !inside(real($(q))));
     ok(!lost.length, 'the HUD is inside the window ' + lost.join(' '));
     const name = real($('.cft-me')).width / innerWidth;
     ok(phone() || (name > 0.13 && name < 0.25), 'your card takes ' + (name * 100).toFixed(0) + '% of the width');
@@ -106,9 +106,9 @@ window.__scaleTest = (() => {
     G.hero.word('SOMETHING WEIRD NEARBY', 'pink', 'find it', true); U.banner('THE BANNER', 'With a second line of words to make it a bit bigger.', 'fail'); U.toast('\ud83d\udca5 Its glowing heart popped out! Hit it NOW: F, any shot, or lightning (1).');
     await sleep(650);
     bar.hidden = pill.hidden = false;
-    const parts = { bar: '[data-boss]', rank: '.cft-mayhem', headline: '.cft-hw b', card: '.cft-me', vitals: '.cft-vitals', quest: '.cft-quest', map: '[data-mmwrap]', clock: '.cft-clock', keys: '.cft-keycard', toast: '.cft-toast.show', banner: '.cft-banner' }, r = {}, bad = [];
+    const parts = { bar: '[data-boss]', rank: '.cft-mayhem', headline: '.cft-hw b', card: '.cft-me', vitals: '[data-ring]', quest: '.cft-quest', map: '[data-mmwrap]', clock: '.cft-clock', keys: '.cft-keycard', toast: '.cft-toast.show', banner: '.cft-banner' }, r = {}, bad = [];
     for (const k in parts) { const e = $(parts[k]); if (e && real(e).width) r[k] = real(e); else if (k !== 'keys' || kc) bad.push('no ' + k); }
-    const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (A.left < B.right - 6 && B.left < A.right - 6 && A.top < B.bottom - 6 && B.top < A.bottom - 6) bad.push(a + ' on ' + b); }));
+    const ks = Object.keys(r); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { const A = r[a], B = r[b]; if (['card on clock', 'vitals on map'].includes(a + ' on ' + b)) return;   /* by design since 2026-12-31: the clock is on the ticket, the bars are round the map */ if (A.left < B.right - 6 && B.left < A.right - 6 && A.top < B.bottom - 6 && B.top < A.bottom - 6) bad.push(a + ' on ' + b); }));
     for (const k of ks) if (!inside(r[k])) bad.push(k + ' cut off');
     ok(!bad.length, 'the MEGA bar, the rank, the headline, the key card, banner and toast have a place each ' + bad.join(', '));
     clearInterval(force); [bar.hidden, pill.hidden] = hid; if (kc) kc.close(); quiet();

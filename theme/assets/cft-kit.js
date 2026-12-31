@@ -56,8 +56,8 @@
       throw e;
     });
   }
-  var DATA = ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-tale-data.js', 'cft-blocks-data.js', 'cft-street-lines.js', 'cft-game.js'];
-  var ALL = ['three.min.js', 'cft-volume.js', 'cft-water.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-drift.js', 'cft-bits.js', 'cft-looks.js', 'cft-faces.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-tale-data.js', 'cft-blocks-data.js', 'cft-street-lines.js', 'cft-tiles.js', 'cft-addr.js', 'cft-levels.js', 'cft-streets.js', 'cft-street-acts.js', 'cft-crowd.js', 'cft-motion.js', 'cft-street-outfits.js', 'cft-trees.js', 'cft-strike.js', 'cft-ground.js', 'cft-figures.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-roofs.js', 'cft-jokevo.js', 'cft-jokes.js', 'cft-finder.js', 'cft-snag.js', 'cft-npcvo.js', 'cft-voices.js', 'cft-city.js', 'cft-moves.js', 'cft-foes.js', 'cft-wacky.js', 'cft-aim.js', 'cft-blocks.js', 'cft-color.js', 'cft-story.js', 'cft-super.js', 'cft-street-moments.js', 'cft-rogues.js', 'cft-surprise.js', 'cft-inside.js', 'cft-cinema.js', 'cft-tale.js', 'cft-life.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-talevo.js', 'cft-show-scenes.js', 'cft-show.js', 'cft-cine.js', 'cft-debug.js', 'cft-game.js'];
+  var DATA = ['cft-content.js', 'cft-quiz-data.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-payback-data.js', 'cft-tale-data.js', 'cft-doing-data.js', 'cft-family-data.js', 'cft-grudge-data.js', 'cft-blocks-data.js', 'cft-street-lines.js', 'cft-game.js'];
+  var ALL = ['three.min.js', 'cft-volume.js', 'cft-water.js', 'cft-post.js', 'cft-gfx.js', 'cft-air.js', 'cft-drift.js', 'cft-bits.js', 'cft-looks.js', 'cft-faces.js', 'cft-hair.js', 'cft-cape.js', 'three-gltf.js', 'cft-content.js', 'cft-quiz-data.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-payback-data.js', 'cft-tale-data.js', 'cft-doing-data.js', 'cft-family-data.js', 'cft-grudge-data.js', 'cft-blocks-data.js', 'cft-street-lines.js', 'cft-tiles.js', 'cft-addr.js', 'cft-levels.js', 'cft-streets.js', 'cft-street-acts.js', 'cft-crowd.js', 'cft-motion.js', 'cft-street-outfits.js', 'cft-trees.js', 'cft-strike.js', 'cft-ground.js', 'cft-figures.js', 'cft-world.js', 'cft-ui.js', 'cft-fun.js', 'cft-rpg.js', 'cft-hero.js', 'cft-chaos.js', 'cft-camp.js', 'cft-wild.js', 'cft-roofs.js', 'cft-jokevo.js', 'cft-jokes.js', 'cft-finder.js', 'cft-snag-more.js', 'cft-snag.js', 'cft-npcvo.js', 'cft-voices.js', 'cft-city.js', 'cft-moves.js', 'cft-foes.js', 'cft-wacky.js', 'cft-aim.js', 'cft-blocks.js', 'cft-color.js', 'cft-story.js', 'cft-payback.js', 'cft-focus.js', 'cft-partner.js', 'cft-super.js', 'cft-street-moments.js', 'cft-rogues.js', 'cft-surprise.js', 'cft-inside.js', 'cft-cinema.js', 'cft-home.js', 'cft-tale.js', 'cft-life.js', 'cft-stunt.js', 'cft-wreck.js', 'cft-house.js', 'cft-build.js', 'cft-babies.js', 'cft-vo.js', 'cft-talevo.js', 'cft-show-scenes.js', 'cft-show.js', 'cft-cine.js', 'cft-dance.js', 'cft-learn.js', 'cft-debug.js', 'cft-doing.js', 'cft-family.js', 'cft-grudge.js', 'cft-parts.js', 'cft-game.js'];
 
   function get(k, dflt) { try { var v = localStorage.getItem(STORE + k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } }
   function set(k, v) { try { localStorage.setItem(STORE + k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
@@ -220,7 +220,7 @@
           game = null; window.CFT_GAME = null;
         }
       };
-      var balance = {}, bar = root.querySelector('.cf-bar'), step = function (n, all) { if (bar) { bar.classList.add('is-known'); bar.style.setProperty('--p', Math.round(n / all * 100)); } };
+      var balance = {}, bar = root.querySelector('.cf-load'), step = function (n, all) { if (bar) { bar.classList.add('is-known'); bar.style.setProperty('--p', Math.round(n / all * 100)); } };
       ctl.ready = CFT.load(step).then(function () { return CFT.balance().then(function (b) { balance = b || {}; }); }).then(function () { return CFT.loadSave(); }).then(function (save) {
         if (dead) return;
         if (!save && CFT.adopt) { save = CFT.adopt; CFT.adopt = null; CFT.push(save); }
@@ -317,7 +317,7 @@
         welcome: false, name: s.name, initials: initials(s.name), sub: '⭐ Level ' + lv + ' · Day ' + s.day + ' · ' + (S.home || ''),
         xp: pct(s.xp - x0, x1 - x0), money: money(s.money), worth: 'Net worth ' + money(S.worth),
         now: M ? { on: true, title: M.title, text: 'Step ' + (s.m[track].st + 1) + ' of ' + M.steps.length + ': ' + stepText(s, track, M) }
-          : { on: false, title: 'Free roaming', text: openCount(s) + ' people in the neighbourhood have a mission for you.' },
+          : { on: false, title: 'Free roaming', text: (openCount(s) === 1 ? '1 person in the neighbourhood has' : openCount(s) + ' people in the neighbourhood have') + ' a mission for you.' },
         home: { e: apt.e, title: apt.n, label: s.apt.label || '', note: (apt.rent ? money(apt.rent) + ' rent / day' : 'Owned, no rent') + ' · +' + apt.happy + ' 😊' },
         love: love,
         stats: D.STATS.map(function (st) { var v = s.stats[st.id] || 0; return { e: st.e, name: st.name, pct: pct(v % 1, 1), value: String(Math.floor(v)), tone: 'mint' }; })

@@ -6,7 +6,7 @@
   1. Anvil's own validator (`anvil validate`, @anvil-works/anvil-cli): anvil.yaml, every form template and every
      client/server Python file, type-checked against Anvil's API stubs. Kit files shared by all apps (SEO, legal) are
      reported but don't fail the check.
-  2. node --check on the JavaScript engines in theme/assets.
+  2. The JavaScript engine without running it (tools/js_check.cjs), the missions (content_check.mjs), the street life (street_check.mjs).
   3. Asset hashes in anvil.yaml are current (tools/assets.py); Start over + the address check (node, offline).
   4. Server tests (tools/testing/test_server.py, strict Anvil mock).
   4b. Developer docs (docs/dev) only name functions, files and paths that exist (tools/doc_check.py).
@@ -78,9 +78,11 @@ def main():
     docs = [f.name for f in (ROOT / "README.md", *ROOT.glob(".claude/skills/*/SKILL.md")) if f.exists() and "FILL IN" in f.read_text(encoding="utf-8")]
     if docs:
         print("     (still FILL IN in: %s)" % ", ".join(docs))
-    js = sorted((ROOT / "theme" / "assets").glob("*.js"))
-    errs = [p.name + ": " + run(["node", "--check", str(p)]).stderr.strip() for p in js if run(["node", "--check", str(p)]).returncode]
-    step("JavaScript parses (%d files)" % len(js), not errs, "\n".join(errs))
+    r = run(["node", str(ROOT / "tools" / "js_check.cjs")])
+    step("JavaScript: parses, no unknown names, every part registered", r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:])
+    for name, f in (("missions, items and words fit together", "live/content_check.mjs"), ("street life and big scenes", "street_check.mjs")):
+        r = run(["node", str(ROOT / "tools" / f)])
+        step(name, r.returncode == 0, (r.stdout + r.stderr)[-2000:])
     r = run([sys.executable, str(ROOT / "tools" / "assets.py")])
     step("asset hashes", r.returncode == 0, r.stdout + r.stderr)
     if "updated" in r.stdout:

@@ -24,6 +24,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Fists, weapons, figments' health | `cft-fun.js` | `F.attack` `hitMonster` `updateMonsters` `spawnMonster` `F.hurt`, talking to strangers, street events | --fun --combat |
 | Weapon choice, aiming, web, extinguisher | `cft-aim.js` | `A.main` `A.setAim` `A.cycle` `A.wheel` `A.smart` `A.carry` | --aim |
 | How a hit looks | `cft-strike.js` | swings, rings, sparks, buffered press | --strike |
+| You in the arrow games | `cft-dance.js` | `CFTDance.attach`, `start` | --game |
 | Figments' attack patterns, dodging | `cft-moves.js` | `M.think` `M.run`, floor marks | --moves |
 | Which figments come, sizes, colours | `cft-foes.js` | `plan` `roll` `introduce` | --foes |
 | Opening nightmare, waking up, missions map, elements, MEGAs, storms, fire | `cft-camp.js` | `startIntro` `introTick` `endIntro` `wakeTalk` `K.allow` `K.power` | --camp |
@@ -32,6 +33,10 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Three more villains (Careful, Greener, Buzz) and the odd machines | `cft-rogues.js` | adds to `G.story`: `S.props`, `S.megas`, `S.ACTS`; words in cft-rogues-data.js | --rogues |
 | Words of the new villains, machines, powers, surprises | `cft-rogues-data.js` | data only | --rogues |
 | Super powers (cans, Z / J) | `cft-super.js` | `CFTSuper` (`G.super`); numbers `D.SUPER` | --rogues |
+| The insurance man, the gnome king, the gnome charge (G), cars that bounce | `cft-payback.js` | `CFTPayback` (`G.payback`): `ACT` the attacks, `fight` `openUp` `hurt` `swarm`; `W.toughCars` in cft-world `hitProp`; numbers + lines `D.PAYBACK` | --payback |
+| Time stops while aiming (all creatures photographed) | `cft-focus.js` | `CFTFocus` (`G.focus`), cft-game `step`, cft-world `W.frame({still})` | --payback |
+| What your sweetheart says | `cft-partner.js` | `CFTPartner` (`G.partner`): `WATCH` what counts; lines, how often `D.SWEET`; one voice at a time: cft-cine `Cn.tell` | --payback |
+| Who you hear on the street, and people / cars staying out of houses | `cft-ui.js`, `cft-chaos.js`, `cft-world.js` | `W.sayGate` (`D.TUNE.words.street`), `passTick` `chatterTick` (`D.TUNE.chaos.pass/chatter`); `walkOn` `shut` `boxInHouse` `evictCars` `nearNew` (`D.TUNE.world.pedsNear`) | --folk |
 | Small surprises near you | `cft-surprise.js` | `CFTSurprise` (`G.surprise`); one block per id in `EV`; `D.SURPRISE` | --rogues |
 | Villain words and chapters | `cft-story-data.js` | data only | --story |
 | All data: texts, prices, missions, numbers | `cft-content.js` | `D.TUNE` `D.ITEMS` `D.MONSTERS` `D.CAMPAIGN` `D.LIFE` | content_check |
@@ -57,6 +62,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Which mission lives in which block, invitations | `cft-blocks-data.js` | `D.BLOCKS` | --blocks |
 | The cinemas: icon, marquee, ticket window, hall, films, dates | `cft-cinema.js` | `G.cinema`; `D.CINEMA` (end of the file) | --cinema |
 | Rooms inside buildings | `cft-inside.js` | `G.inside.enter(room)` | --cinema |
+| Your homes from the inside | `cft-home.js` | `G.home.enter(home)`, `THINGS`, `PLAN`, `DATA.rooms`; which homes you have: cft-game `homes` `doorOf` `placeHomeFlag` | --home |
 | Grey city that gets its colour back | `cft-color.js` | `G.color` | --color |
 | Baby minions | `cft-babies.js` | `G.babies` | --hero |
 | Address search on the start screen | `cft-addr.js` | `CFTAddr` | --addr |
@@ -75,7 +81,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Weird rooftops (ten things to play with) | `cft-roofs.js` | `CFTRoofs` (`G.roofs`: interaction, find, markers) | --wild |
 | People talking out loud | `cft-voices.js`, clip list `cft-npcvo.js` (made by tools/voice_npcs.py) | `CFTVoices` (`G.voices`: who, clip, stats) | quick |
 | The sounds of the city: traffic, birds, rain, bells, what you smash | `cft-city.js`, clips by tools/city_sounds.py | `CFTCity` (`G.city`: play, want, log) | city |
-| Small games round the things you collect | `cft-snag.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
+| Lessons while you play (Learn app, K) | `cft-learn.js` | `CFTLearn` (`G.learn`: view, act, on, speaking); course side: app innovationlead, PlayAlong.py; what it waits for: `reason` | --learn |
+| Small games round the things you collect | `cft-snag.js`, ten more in `cft-snag-more.js` | `CFTSnag` (`G.snag`: guards, reached, interaction, g) | snag |
 | Rex, the sniffer dog you rent (X): runs to a hidden package | `cft-finder.js` | `CFTFinder` (`G.finder`: toggle, goal, hunting, found) | --snag |
 | Jokes from above while collecting | `cft-jokes.js`, clip list `cft-jokevo.js` (made by tools/voice_jokes.py from tools/jokes.txt) | `CFTJokes` (`G.jokes`: fetched, stop, now) | snag |
 | Small 3D things: hit bursts, thrown emoji, comic words, markers, pickups | `cft-bits.js` | `CFTBits` (`W.bits`: make, thing, word, token, flash, fly) | --strike, --gfxset |
@@ -87,11 +94,17 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | What money can buy for good | `cft-content.js`, `cft-game.js` | `D.TUNE.shop`, `G.boostWhy`, `save.boost` | --game |
 | Hair | `cft-hair.js` | `CFTHair` | --hero |
 | Cape and gliding | `cft-cape.js` | `CFTCape` | --wild |
+| The table of all parts: which are attached, in what order they tick, whose pins are on the maps, `G.hook`, shared helpers | `cft-parts.js` | `LIST`, `CFTParts.tools`; a broken part = "PART <name>" in the console and in the panel's note info | --game |
+| Quiz questions (bosses, professor) | `cft-quiz-data.js` (one a line), who asks what: cft-game `bossQuiz` `G.quizPick`, the card: cft-ui `U.quiz` | `D.QUIZ` `D.QUIZ_KEEP` | --game |
+| Words of the insurance man, the gnome king, time stop, sweetheart | `cft-payback-data.js` | data only | --payback |
+| What missions talk about, seen: what you carry, hand over, eat, push and put down | `cft-doing.js`, words in `cft-doing-data.js` | `CFTDoing` (`G.doing`) | --doing |
+| Your family and pets keep figments wide open in a fight | `cft-family.js`, words in `cft-family-data.js` | `CFTFamily` (`G.family`) | --family |
+| Eight more bosses you call by smashing things, and what they give you | `cft-grudge.js`, words in `cft-grudge-data.js` | `CFTGrudge` (`G.grudge`) | --grudge |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |
 | Landing pictures and clips look old or hazy | `tools/live/landing_shots.py` + `landing/*.js` take them, `landing_pack.py` packs them (`picks.json` = which) | raise `?v=` on `land-*` in the template, app.css, cft-land, cft-honk | by eye |
-| "Loading ..." signs and bars | `.cf-wait` `.cf-bar` (app.css), `sign`/`soon` (cft-land), `U.loading(text, error, part)` (cft-ui), `#cft-boot` (anvil.yaml head) | | ui_test |
+| "Loading ..." signs and bars | `.cf-wait` `.cf-load` (app.css), `sign`/`soon` (cft-land), `U.loading(text, error, part)` (cft-ui), `#cft-boot` (anvil.yaml head) | | ui_test |
 | The live goose on top of the landing page | `cft-honk.js` | `CFTHonk.mount`, one coroutine per trick | honk_shots.py |
 | Between Python and the game | `cft-kit.js` | `window.CFT` | tools/ui_test.py |
 
@@ -111,6 +124,12 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Interface size on big screens (1080p, 1440p, 4K) | "menus are tiny", "too big", "the pointer is off on 4K" | cft-kit `CFT.fit`, cft-ui `U.fit` `U.rect` `U.pt`, app.css `--ui` `--pg` | Settings > Interface size | --scale |
 | Graphics presets, Auto, speed | "slow on my laptop", "looks worse on its own" | cft-world `PERF_LEVELS` `GFX_PRESETS` `perfTick` `updatePools`, cft-ui `U.gfxPanel` | `PERF.fxq` | --gfxset |
 | One graphics effect, its switch | "the fire", "the mirror", "turn off the stickers" | cft-world / cft-ground `FX_LIST` `RELIEF` `decalTick` `addMark` `restTick`, cft-gfx `FLAME_FS`, cft-post `DECAL_FS` `SSR_FS`, cft-game `boot` | `dep` in `TEX`, `min` in `FX_LIST` | --gfxset |
+| Sharp figure shadows round you (2026-12-30) | "my shadow is a blob", "shadow is jagged", "dots on faces" | cft-gfx `NEAR_SHADOW` `cftSunShadow`, cft-world `near` `nearOn` `followLight` (15 m box, 24 driving) `draw()` `updateBlobs` (the soft long blob goes away in the sun) | switch `near`; `S.bias` / `S.normalBias` in `followLight`; softness 0.02 and 0.13 in `NEAR_SHADOW` | --gfxset |
+| Shade by day is blue / dark, colours pale (2026-12-30) | "shade is navy", "colours washed out" | cft-gfx `BOUNCE` (changes the light, before the paint), cft-world `W.setClock` (`FXO.bounce`: hemi colours, `POST.shT`) | switch `bounce`; 1.22 and 0.6 in `BOUNCE` | --gfxset, --balance |
+| Reflections in windows (2026-12-30) | "windows are black", "windows too shiny" | cft-gfx `reflCity` and where `uGlass` is used in `wallMaterial` | switch `glass` (`uGlass`) | --gfxset, --gfx |
+| Sharpness of the picture (2026-12-30) | "a bit soft", "too crunchy" | cft-post `COMP_FS` (`crisp`) | switch `crisp`; `P.params.crisp` | --gfxset |
+| Camera trails a little behind you (2026-12-30) | "camera feels loose", "camera is stiff" | cft-world `updateCamera` (`cam.lx`; off when aiming, driving, reduced motion) | switch `lag`; `LAG_S` `LAG_M` | --gfxset |
+| Roads and pavements too dark, lit from the wrong side (2026-12-30) | "the road is black in the sun" | cft-ground `loadGroundMaps` (`LIN`: the `-n` pictures are stored through the sRGB curve) | `nk` in `TEX` | --holes |
 | Motion blur, soft background in conversations, gusts of wind | "too blurry", "background out of focus", "trees move too much" | cft-post `FIN_FS` `P.fin`, cft-world `draw()` (`POST.fin`), `GUST` / `TREEU.cftGale` | switches `blur` `focus` `gust` in the graphics panel | --gfxset |
 | Movement looks stiff or odd: landing, sideways stop, yawns, head turning | "slides to a stop", "keeps yawning", "head twists" | cft-motion `M.land` `M.move` `M.idle` `M.gaze`; mixed in by cft-figures `W.animate` | | --moves |
 | A short freeze while running or when a new person appears | "it hangs for a moment" | cft-world warm-up `drawAll` (shaders, portraits), `streetPlanSteps` (yields), `life.turn` (one person or car per frame), cft-gfx `updateEnv` | | --wild |
@@ -155,6 +174,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | The first mission's five coins, each its own moment | "just collecting coins", "which coin counts?" | cft-camp `K.coinMoments` `K.coinGoal` `makeMoment` `momentTick`, cft-game `beginStep` `coinTrail` | `D.CAMPAIGN.COINS`, `D.TUNE.trail` | --camp |
 | The one thing you keep from the dream | "all my loot is gone", "souvenir too good" | cft-camp `souvenir` `K.souvenirs` (`camp.ducks` in the dream -> `camp.gift`) | `D.CAMPAIGN.SOUVENIRS` | --camp |
 | Metro stations: one entrance each, rides | "prompt is not at the stairs", "sign in a house", "ride list empty" | cft-world `metroTick` `groupStations` `stairsSpot` `metroModel` (`W.stations`, `W.stationOf`), cft-game `toFront` `G.rides` `G.secondStation` `travel(q, msg, station)` | `PIT` | --combat |
+| The way home by metro | "the arrow goes out near the metro", "can't ride home" | cft-blocks `B.goal` `B.entrance` `madeStop`; `pl.noStairs` = ridden from the pavement (cft-world `settle`) | `D.TUNE.near.shop` | --blocks |
 | Metro guardians | "guardian too strong" | cft-fun `guardTick` `spawnGuardian` `freeStation` | `D.GUARDIANS` | --combat |
 | Outposts (Tom Hearton's, groceries) | "pack too big", "no free coffee", "sign wrong" | cft-hero `outpostTick` `spawnPack` `H.outpostKill` `liberate` `H.placeGate` `H.signInfo` `H.markers` | `D.TUNE.outposts`, `D.OUTPOSTS` | --hero |
 | Tim Hortons name | "I saw Tim Hortons" | cft-game `startWorld` (`W.placeFix`), cft-content `D.HEARTON_RE` `D.shopName` | | --hero |
@@ -192,7 +212,9 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Weapon levels in shops | "that weapon opens too late" | cft-content `D.ARSENAL`, cft-ui `U.shopPanel` | `D.ITEMS.<w>.req.lvl` (Admin > Balance > Weapons) | --magnet |
 | The magnet, loot of a fight (small, flies to you) | "pulls too far", "loot too big / hangs around" | cft-game `managePickups`, `G.magnet`, `G.spawnLoot` (street and mission things: `spawnPickup`) | `D.ITEMS.magnetwatch.magnet` (metres), `D.TUNE.loot` | --magnet |
 | Shops, buying | "can't buy", "price" | cft-ui `U.shopPanel`, cft-game `G.buy` | `D.ITEMS`, `D.KINDS[kind].sells` | gametest |
-| Businesses, turf, homes | | cft-game (`G.buyBiz`, turf: `updateTurf`, homes: `U.homePanel`) | `D.BUSINESSES`, `D.CREWS`, `D.APARTMENTS` | gametest |
+| Businesses, turf, homes | "a block is too big", "too many posters" | cft-game (`G.buyBiz`, turf: `updateTurf`, `closeWalls`, `nearestTagTarget`, homes: `U.homePanel`) | `D.TUNE.turf`, `D.BUSINESSES`, `D.CREWS`, `D.APARTMENTS` | gametest |
+| Tagging a poster: the picture, the spraying, what E picks | | cft-game (`tagSpot`, `paintWall`, `tagArt`, `posterNear`), cft-world (`W.tagPose`, `W.paintMist`), cft-strike (`S.tagPose`) | `POST_Y`, `TAGW` | gametest |
+| Arrow games (dance-off, shows, lifting): the card, and you doing the moves beside it | "moves look odd", "camera in a wall", "tiles in the ground" | cft-ui `U.dance` (arrows, score), cft-dance (`M` `L` moves, `room` camera place, `travel`, `T`) | `T` in cft-dance.js | gametest |
 | HUD chips, buttons | "button too small on phone" | cft-ui markup at the top of `create`, `U.hud.frame`; CSS `/* ===== the HUD redesign` block (end of app.css) | | --campshots, ui_test --shots |
 | Phone apps, which apps show when | "Street life card wrong", "app missing" | cft-ui `render` + `VIEWS.<app>` (e.g. `VIEWS.street`); `DAY1`, `APP_WHEN` (condition + tip), `appTick`, `appList` (fixed places: save.appSpots), save.apps; numbers on them: `homeScreen` `badge` | `D.TUNE.words.appGap` | --heroshots |
 | Buildings, roads, pavements | "pavement over the road", "roof ledge odd" | cft-world `buildSub` `addWalls` `cornice` `gable` `roofClutter`; constants `KERB_Y` `paveCol` | | --heroshots |
@@ -210,7 +232,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Performance | "laggy", "low fps" | cft-world / cft-figures quality governor `PERF_LEVELS` `applyPerf` `perfTick` (`W.perf()`, `W.setPerf(n)`), `syncModels` culling, `lodSub` shadow reach, `PERF.treeR` `carR` `extraR` (full models only near you), `layProps` (density), bushes in `plantTrees`, `SHADOW`, `D.TUNE.world`; `W.renderInfo()` | `PERF_LEVELS` rows | real device |
 | Music, sounds | | cft-game `music` / `MUSIC`, `G.sfx` | | |
 | Saving | "progress lost" | cft-game `doSave`, cft-kit `persist` `loadSave`, server `server_code/Game.py` `put_save` | | ui_test |
-| Landing page (#landing): hero running over the pictures, monsters on them, grey → colour | "the front page is boring", "monsters too fast on the landing" | `cft-land.js` (`T` = the knobs, `heroTick`, `monTick`, `drop`), words + pictures in `client_code/Pages/Landing/`, `.land-*` in app.css | `T` in cft-land.js; `data-mons` / `data-ledge` / `data-free` in the template | ui_test; new pictures: `tools/live/landing_shots.py` + `landing_pack.py` |
+| Landing page (#landing): one day as you scroll (`.land-day`, `data-hours`), the clock (`data-hour`), clips, hero and monsters | "the front page is boring", "monsters too fast on the landing" | `cft-land.js` (`T` = the knobs, `heroTick`, `monTick`, `drop`), words + pictures in `client_code/Pages/Landing/`, `.land-*` in app.css | `T` in cft-land.js; `data-mons` / `data-ledge` / `data-hour` in the template | ui_test; new pictures: `tools/live/landing_shots.py` + `landing_pack.py` |
 | Pages outside the game (Life, Quests, Album, Ranks, Landing) | | `client_code/Pages/<Name>/` (template + Python), data from cft-kit `VIEWS` | | ui_test |
 | Decor (gnomes, planters, mushrooms, ducks, flags...) | "too many gnomes", "a couch on the road", "parks still empty" | cft-world `DECOR` (shapes) `layDecor` (`PAVE_MIX`, `AREA_DECOR`, the `d +=` step) `decorInst` | `DECOR_HP` (hits), `DECOR_TINTS`, `DECOR_HI` | --chaosshots |
 | Statues on open ground | "too many statues", "a statue in the way" | cft-world `layDecor` part 2b (uses `placeHeroes` `clear`), shapes `def('statue2'` / `statue3`, `W.statuesNear` | `D.TUNE.statues` (step, gap, max) | --chaos |
@@ -257,6 +279,7 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Secrets in tight gaps | "secret in a wall", "can't reach it", "too few" | cft-camp `K.analyse` `reachable` `enclosure` `secretTick` `openSecret` `K.interaction` | `D.TUNE.camp.secret*`, `D.CAMPAIGN.SECRET_LOOT/NOTES` | --camp |
 | Bouncy world, roofs, wall jumps | "bounce too high", "can't climb", "stuck on a roof" | cft-world `updatePlayer` (wall jump, mantle, prop bounce, roof landing), `collide` (footY), `W.roofAt`; cft-camp `W.stompHook` `W.onPropBounce` | numbers in updatePlayer (×1.55 wall jump, 11.5 bounce) | --camp |
 | The HUD layout, map size | "chip covers the map", "hotbar too big on phone" | cft-ui markup at the top of `create`, `U.hud.frame` `missionList` `U.mapSize`; cft-camp `hud()` (hotbar counts, mission count, boss bar); CSS `/* ===== the HUD redesign` (end of app.css) | `--mm` sizes in the CSS | --camp --campshots |
+| The ticket and the ring round the map | "bar at the wrong place", "ticker over the card" | cft-ui `ringSet` `ringTick` `ringName`, markup `.cft-ticket` `.cft-ring`; CSS "the HUD of 2026-12-31" (end of app.css); `--mm` = map size inside the HUD, `--mmr` = the same for the ticker, race clock and boss bar | | --scale (SCALEPART=1 / 2 = half each) |
 | Buildings you fall into, tall towers | "not solid", "I clip through it", "fell through the roof" | cft-world `solidsAt` (`buckets` = parts on the ground, `upBuckets` = parts that start higher, `b.m`), `collideMap` `wayOut`, `roofAt(x, z, y)` (give y when you are up there), `ceilAt`, ledges: `cl.out` in `updatePlayer` | `HEADROOM` `BODY` | --towers |
 | Climbing, stamina donut | "climbing too slow", "drains too fast", "sticks to walls" | cft-world `updatePlayer` (`player.climb`, grab/let go/climb-jump), `startVault` `vaultTick` `vaultPose` (over the edge), cft-wild `W.stam` `staminaTick` `drawDonut`, CSS `.cft-donut` | `D.TUNE.climb` (when a wall grabs you, letting go, sliding), `player.noClimb`; `D.TUNE.wild.climb/hang/climbJump/regen/stamMax/tired*` | --wild |
 | Umbrella glide, updrafts | "falls too fast", "no lift over fire" | cft-wild `W.flyHook` wrapper, `updraftAt` | `D.TUNE.wild.glide/glideSink/draftUp` | --wild |
@@ -269,7 +292,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Ponds, lakes, rivers | "water looks fake", "grass in the pond", "trees in the water" | cft-water.js (`WAVES`, `COLOR`, `BANK`), `waterTile` + `Geo.waterPoly` in cft-world.js; docs/dev/water.md | pictures: tools/live/water_shots.py | --gfxset |
 | Volume sliders | "music too loud", "a slider doesn't do anything", "voices too quiet" | cft-volume.js (music, sfx, speech; this device only); overall levels: `D.TUNE.city.vol`, `D.TUNE.voices.vol`, music 0.4 in cft-game `music`; sliders: cft-ui `VIEWS.settings` | city |
 | City sounds | "too loud", "the birds never stop", "this makes no noise", "wrong sound when I smash it" | cft-city `scan` (what lasts: `hold`), `now` (what happens by itself), `MADE` (what each thing is made of), the hooks at the end; clips: tools/city_sounds.py, sources in docs/dev/city-sounds.md | `D.TUNE.city` (vol, cars, bells, reach), `D.CITY_CLIPS` (second number = how loud each is) | --city |
-| Collecting: the six games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses), `D.SNAG` (words, which game suits which thing), cft-snag `KINDS`; suite `--snag` |
+| Bosses of the blocks | "can't catch him", "where is the boss" | cft-game `startChase` (`takeFigure`: the one who stood there runs) `updateChase` `runOn` `updateRan` (caught / got away) `challengeBoss` `G.bosses` `G.goBoss`; cft-ui `VIEWS.turf` `bossList`; `D.TUNE.chase`; suite `--snag` |
+| Collecting: the sixteen games | "too hard", "too easy", "too often", "pays too little" | `D.TUNE.snag` (all = how many play, give = misses, `recent = how long until one comes back), `D.SNAG` (words), cft-snag `KINDS`; suite `--snag` |
 | Rex | "dog too fast / slow", "he waits too long", "ran through a house", "costs too much" | cft-finder `step` (come, sniff, run, play, wait, dig, joy, home) `flood` `plan`; cft-game `G.way.ask`; `D.TUNE.dog`, words `D.DOG` |
 | Mission done before it was asked | "jumps to mission complete" | cft-game `met` `finish` (`ms.had`), lines `D.ALREADY`, voices tools/vo_lines.mjs |
 | Taking a picture | "no camera in the hand" | cft-game `G.aimCamera` `takePhoto`, cft-world `W.holdUp`, pose `photo` in cft-crowd |
@@ -338,6 +362,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Bridges, tunnels, underpasses, railings, railway tracks | "bridge lies on the road", "step at the bridge", "tunnel mouth blocked", "I fall through the bridge" | cft-levels.js `anchor` `burn` `relax` `sides` `L.floor` `L.push`; cft-world `surfaceAt` `levelMeshes` `tunnelRamp` `railsOn`; cft-tiles (which roads) | `CLEAR` `GRADE` `COVER_MIN` `HEAD` in cft-levels | levels_test.js, bridge_shots.py with bridgetest.js |
 | Edges of paths, lawns and pavements | "path floats on the grass", "hard edge" | cft-streets `edges`, `backs` (`path` = a path arrives there); cft-world / cft-ground `layPavements` (banks, ramps, growing edges), `Geo.strip` + `gedge` in `groundify`, `ROAD_STYLE` | bank widths and `wide` in `layPavements`; PRIO.creep | --holes |
 | Bottom of the houses, front doors, steps | "base too plain", "door in the air", "steps on the road" | cft-gfx `footing`; cft-world `baseCourse` `homeDoors` `stoop` `stepGeos` `stoopAt` | `DOOR_Y`, `STEPS` | --ground |
+| Buildings sunk in or floating over the street | "sagging into the ground", "door under the pavement" | cft-world `groundOf` (the floor: from the pavement in front, `frontPts`), `bayY` (a shop bay down a slope) | `SAG_UP`, `BAY_DOWN` | --ground |
+| Balloons, blimps, the whale | "balloon in the ground / in a tower" | cft-chaos `skyTick` `skyAlt` | `SKY_CLEAR` | --chaosshots |
 | Passers-by stand around, odd poses, too many scenes | "people do nothing", "busker everywhere" | cft-crowd `P` (poses), `LOOKS` (while walking), `ERRANDS`, `meet`, `SCENES`, `findSpot`; cft-world / cft-figures `updateLife` `spawnPed` `plantFeet` | `D.TUNE.crowd` | --crowdposes |
 | Kerb, gutter, verge, drains, road lines at junctions | "kerb looks pasted on", "dashes cross the junction", "dirt edge too strong" | cft-world `layPavements` (gutter strip, kerb bevel, drain grates, verge strip), `dashes` (skips junctions), edge lines; colours `kerbBevel` `gutterCol` `drainCol` | | --ground |
 | Street names painted on the road | "names too big", "name clipped", "names too often" | cft-world `streetNames`, `nameMat` | `NAME_K`, `NAME_MIN`, `NAME_MAXH`, `NAME_EVERY` | --ground, --wild |

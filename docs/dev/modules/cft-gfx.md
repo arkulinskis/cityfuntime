@@ -116,3 +116,10 @@ the rest (`WIN_ANY`). New display: add it to `SHOP_WIN` before the walls, draw i
 
 Each lit room keeps one warm colour all night: `warmOf(seed)` = the house's shade (`gHouse`, set in the facade from the building's seed) with a small step per window. About one dark room in ten has a TV: a soft blue that breathes over 7 to 12 s, each in its own time. `uCalm` (1 with the reduced-motion setting) holds the TV and the people in the rooms still. Nothing in a window may change faster: `--gfxset` measures it (the party rooms jumped 141 of 255 every 0.6 s).
 
+## Shadows, shade and glass (2026-12-30)
+- `NEAR_SHADOW`: `cftSunShadow()` replaces the sun's shadow lookup. Light 0 is the sun, light 1 (`near` in cft-world) is black and only owns a
+  second shadow map of the 30 m round the player. 9 taps find how far the thing that throws the shadow is, 16 more blur the edge by that much;
+  it blends into the wide map at the edge of the box. `cftHaze.z` = on.
+- `BOUNCE` makes the light in the shade paler and 1.22 x stronger by day (`cftHaze.w`). It works on `irradiance` and `iblIrradiance`, before the
+  surface colour: done on `reflectedLight` it greyed every colour.
+- `reflCity`: the ray off a pane goes to a made-up street 17 m away, over its roofs to the sky and the sun. No extra pass. `uGlass` = on, `uSunD`, `uSunCol`.

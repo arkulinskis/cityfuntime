@@ -87,10 +87,22 @@ function attach(G, api) {
   };
   B.stores = key => st().st[key];
   B.fights = () => { const h = B.here(); return h.length > 0 && h[0] !== 'home' && h.some(B.open); };   // shops held by figments, whatever the day is like at home
+  // The stairs you can really go down. The point in the save is where the map has the station; its entrance is built on a pavement up to 160 m from
+  // there (cft-world settle), and some blocks have no station at all (2026-12-31, the user: "every time I am close the purple disappears": the
+  // arrow led to the bare map point and went out 6 m from it). It stays on until you ride.
+  let ent = null;
+  function entrance(id, q) {
+    const p = P(), d = Math.hypot(q.x - p.x, q.z - p.z); if (ent && ent.id === id && G.rt.t - ent.t < 1 && G.rt.t >= ent.t) return ent;
+    let b = null, bd = 420; for (const pl of G.allPlaces()) { if (pl.kind !== 'metro' || pl.gone) continue; const e = Math.hypot(pl.pin.x - q.x, pl.pin.z - q.z) + (pl.spot || pl.noStairs ? 0 : 60); if (e < bd && inBlock(B.at(id) || '0_0', pl.pin.x, pl.pin.z)) { bd = e; b = pl; } }
+    if (!b && d < 180) { const l = W.loadStatus(q.x, q.z, 120); if (l.total && l.built === l.total) madeStop(id, G.ll(q.x, q.z), BL.byId[id] ? BL.byId[id].n : 'Metro'); }   // the block is built and has none: a stop of our own
+    if (b && (b.spot || b.noStairs) && G.fun && !G.fun.metroOpen(b)) row(id, BL.byId[id] ? BL.byId[id].n : b.name, G.ll(b.pin.x, b.pin.z));   // your ticket is for this one
+    ent = b ? { id, t: G.rt.t, x: b.pin.x, z: b.pin.z, pl: b } : { id, t: G.rt.t, x: q.x, z: q.z }; return ent;
+  }
+  B.entrance = entrance;
   // nothing to do here (a chapter waits for a level, or it is all done): the way out
   B.goal = function () {
     if (!B.on()) return null; const h = B.here(); if (!h.length || h[0] === 'home' || G.activeMissions().length) return null;
-    const s = B.stop(h[0]), q = s && metres(s); return q && Math.hypot(q.x - P().x, q.z - P().z) > 6 ? { x: q.x, z: q.z, label: 'The metro home', e: '🚇' } : null;
+    const s = B.stop(h[0]), q = s && metres(s); if (!q) return null; const g = entrance(h[0], q); return { x: g.x, z: g.z, label: 'The metro home', e: '🚇' };
   };
 
   // ------------------------------------------------------------------ the map of the city, once per save

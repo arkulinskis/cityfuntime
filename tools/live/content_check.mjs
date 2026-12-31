@@ -1,22 +1,20 @@
 // Checks theme/assets/cft-content.js: every mission's references (requirements, givers, items, place kinds, pickups,
 // rewards, quizzes), shop lists, and that every story mission can actually be reached.
 //   node tools/live/content_check.mjs          -> "CONTENT OK (214 missions)" or a list of problems
+import { DATA } from '../engine_files.mjs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 globalThis.window = {};
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-content.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-story-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-rogues-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-tale-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-blocks-data.js'));
-createRequire(import.meta.url)(path.join(root, 'theme', 'assets', 'cft-street-lines.js'));
+for (const f of DATA) createRequire(import.meta.url)(path.join(root, 'theme', 'assets', f));   // every data file the game loads (cft-kit.js)
 const D = globalThis.window.CFT_DATA;
 const bad = [];
 const ids = new Set(D.MISSIONS.map(m => m.id));
 if (ids.size !== D.MISSIONS.length) bad.push('duplicate mission ids');
+for (const k in D.QUIZ) { const had = new Set(); for (const q of D.QUIZ[k]) { if (had.has(q[0])) bad.push('quiz ' + k + ': twice "' + q[0] + '"'); had.add(q[0]);   // the question library (cft-quiz-data.js)
+  if (q[1].length < 3 || q[1].length > 4 || !(q[2] >= 0 && q[2] < q[1].length) || q[1].some(a => !a) || new Set(q[1]).size !== q[1].length) bad.push('quiz ' + k + ': answers of "' + q[0] + '"'); } }
 const TARGETS = ['giver', 'who', 'home', 'here', 'addr', 'tall', 'water', 'spot', 'hilltop'];
 const STICKER_IDS = new Set();
 for (const s of D.STICKER_SETS) for (const [id] of s.items) { if (STICKER_IDS.has(id)) bad.push('duplicate sticker id ' + id); STICKER_IDS.add(id); }
@@ -45,6 +43,7 @@ for (const m of D.MISSIONS) {
     const at = w + ' step ' + (i + 1);
     if (!DOS.has(s.do)) bad.push(at + ': unknown step ' + s.do);
     if (!s.text) bad.push(at + ': no text');
+    const seen = D.DOING.of(m, i); if (!seen) bad.push(at + ': nothing to see of what it talks about (cft-doing-data.js D.DOING): ' + s.do + ' "' + s.text + '"');   // 2026-12-30: said = seen
     if (s.item && !D.ITEMS[s.item]) bad.push(at + ': unknown item ' + s.item);
     if (s.who && s.who !== 'kid' && !D.CAST[s.who]) bad.push(at + ': unknown person ' + s.who);
     if (s.do === 'collect' && !D.PICKUPS[s.what]) bad.push(at + ': unknown pickup ' + s.what);

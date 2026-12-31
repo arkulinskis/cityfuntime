@@ -219,6 +219,7 @@ function attach(G, api) {
     }
     for (const m of F.monsters) if (m.mcd > 0) m.mcd -= dt;
   };
+  M.puddle = puddle; M.slow = secs => { slowT = Math.max(slowT, secs); };   // cft-grudge.js
   M.speedMul = () => (rootT > 0 ? 0.08 : slowT > 0 && !(W.dodging && W.dodging()) ? 0.5 : 1);
 
   // ------------------------------------------------------------------ who attacks, and with what
@@ -612,7 +613,7 @@ function attach(G, api) {
     for (let i = M.waves.length - 1; i >= 0; i--) if (M.waves[i].m === m) { drop(M.waves[i].q); M.waves.splice(i, 1); }
     for (let i = M.bombs.length - 1; i >= 0; i--) if (M.bombs[i].m === m) { const b = M.bombs[i]; W.scene.remove(b.sp); b.sp.material.dispose(); drop(b.q); M.bombs.splice(i, 1); }
   };
-  M.kit = { tele, drop, lay, land, dodged };   // cft-camp.js draws a MEGA's stomp, boulder and fire with it
+  M.kit = { tele, drop, lay, land, dodged, wave, puddle, slow: M.slow };   // cft-camp.js draws a MEGA's stomp, boulder and fire with it
   M.test = { tele, drop, land, wave, bomb, puddle, tokens, big };
   M.destroy = function () { M.clearAll(); alive = false; if (sampleQ) pool.push(sampleQ); WALL_G.dispose(); WALL_M.dispose(); for (const q of pool) { q.mesh.geometry.dispose(); q.mesh.material.dispose(); } W.threat = null; };
   return M;

@@ -2,6 +2,7 @@
 //   node tools/npc_lines.mjs   -> JSON on stdout: {lines: [{key, raw, say, cast}]}   cast: 'folk' or 'soft' (rendered twice, a woman and
 //   a man) or 'beast' (not rendered since 2026-12-28: creatures make noises, tools/creature_noises.py). Key = CFTVoices.key (cft-voices.js), the same code the game uses.
 // Sources: the street-life files (street_lines.mjs), lists of cft-content.js (below) and every piece of text inside a W.say( / sayAt( / chatter( call.
+import { DATA } from './engine_files.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -13,7 +14,7 @@ const read = f => readFileSync(path.join(assets, f), 'utf8');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', 'cft-blocks-data.js', 'cft-voices.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of [...DATA.filter(f => !/tale|street/.test(f)), 'cft-voices.js']) vm.runInContext(read(f), ctx, { filename: f });
 const D = ctx.CFT_DATA, V = ctx.CFTVoices, out = new Map();
 
 function spoken(t) {
@@ -50,7 +51,7 @@ for (const { t, thing } of street(assets).lines) if (!thing) add(t, 'folk');
 for (const k of ['STATIC_LINES', 'JOKE_REPLIES', 'BONKED', 'PILLOW_FIGHT', 'FOLK_THANKS', 'FOLK_SNUB', 'FOLK_KING', 'FOLK_RUDE', 'KEEPER_LINES', 'KEEPER_GIVEUP', 'RIVAL_LINES']) all(D[k], 'folk');
 for (const k of ['yes', 'no', 'taken', 'sweet', 'miss', 'date', 'drama']) all(D.FLIRT[k], 'folk');
 for (const k of ['flirts', 'cheers', 'welcome', 'gift', 'selfie', 'mainLines', 'outpost', 'borrow']) all(D.HYPE[k], 'folk');
-all(D.WACKY.LINES, 'folk'); all(D.CHAOS.FART, 'folk');
+all(D.FIRE_LINES, 'folk'); all(D.WACKY.LINES, 'folk'); all(D.CHAOS.FART, 'folk');
 for (const k in D.STORY.SIDES) for (const q of ['say', 'npc', 'hit']) all(D.STORY.SIDES[k][q], 'folk');
 for (const k of ['wrapped', 'popped', 'slow', 'torch', 'phone', 'lookup', 'bump', 'held']) all(D.STORY.ACTLINES[k], 'folk'); for (const q of D.STORY.ACTLINES.hold) add(q[0], 'folk');   // cft-rogues.js
 all(D.SUPER.LIST.find(x => x.id === 'crew').say, 'folk');   // cft-surprise.js, cft-super.js

@@ -366,7 +366,7 @@ Positions are always `{lat, lon}`; world x and z are metres from `save.home` (x 
 
 ### Runtime `G.rt` (~L111; never saved)
 
-`pickups` (live tokens `{type, x, z, gy, mesh, beam, mission, idx, phase, dead}`), `actors` (Map key → giver figure), `followers` (`[{who, obj}]`), `escorts` (`{missionId: {who, obj, name}}`), `race`, `chase`, `signs`, `posters`, `t` (game seconds since mount), `busy` (a dialog/minigame is running: blocks `G.interact`, freezes simulation), timers (`actorTimer`, `missionTimer`, `promptTimer`, `saveTimer`, `dirtyT`, `goalT`, `chatCooldown`), `interact`, `vpins`, `beam`, `arrow`, `flag`, `goal`, `goalDirty`, `pinGoal` (a map pin set by cft-ui), `spots` (last `actorSpots` result), `homeXZ`/`homeKey`, `hitstop`, `slowmo`, `slowK` (set by chaos/wild), `spotsOk`, `turfFail`, `tiredNote`.
+`pickups` (live tokens `{type, x, z, gy, mesh, beam, mission, idx, phase, dead}`), `actors` (Map key → giver figure), `followers` (`[{who, obj}]`), `escorts` (`{missionId: {who, obj, name}}`), `race`, `chase`, `signs`, `posters`, `t` (game seconds since mount), `busy` (a dialog/minigame is running: blocks `G.interact`, freezes simulation), timers (`actorTimer`, `missionTimer`, `promptTimer`, `saveTimer`, `dirtyT`, `goalT`, `chatCooldown`), `interact`, `vpins`, `beam`, `arrow`, `flag`, `goal`, `goalDirty`, `pinGoal` (a map pin set by cft-ui), `spots` (last `actorSpots` result), `hitstop`, `slowmo`, `slowK` (set by chaos/wild), `spotsOk`, `turfFail`, `tiredNote`.
 
 ### Constants
 
@@ -480,7 +480,7 @@ python tools/check.py                                   # node --check, asset ha
 
 **Add a counter-based goal**: `bump('mykey')` where it happens (or `api.bump` in a module) and use `{do: 'count', key: 'mykey', n}` in content.
 
-**Add an attach module**: write `attach(G, api)` returning an object with `tick(dt, paused)` and `destroy()`; add the attach line in `startWorld` at the right position (dependencies first), the `tick` call in `tick`, the `destroy` call in the returned `destroy`; add the file to cft-kit `ALL` (before `cft-game.js`), to `ENGINE` in `tools/live/harness.py`, and a `<meta name="cft-asset">` line in `anvil.yaml` head_html; then `python tools/assets.py`.
+**Add an attach module**: `python tools/new_part.py <name> "<what it is>"` ([changing-code.md](../changing-code.md) 1b). The wiring is one row in cft-parts.js; nothing changes in this file.
 
 **Add a G → module hook**: call it guarded (`if (G.x && G.x.fn) ...`), document it in the module's header comment and in the hook table above.
 
@@ -503,7 +503,7 @@ Pitfalls:
 
 - [ ] New save field has a default in `newSave`, and nested additions have explicit `migrate` code; no x/z stored.
 - [ ] No module accessed without a guard (`G.fun`, `G.rpg`, `G.hero`... can be missing; `G.debug` is usually `null`).
-- [ ] New attach module wired in all four places (attach line, `tick`, `destroy`, cft-kit `ALL` + harness `ENGINE` + anvil.yaml meta) and attached after what it depends on.
+- [ ] New attach module has its row in cft-parts.js, below what it needs (`tools/js_check.cjs` checks it).
 - [ ] `rt.busy` / `api.setBusy` released in `finally`; no awaited dialog without it.
 - [ ] Money/XP changes go through `addMoney` / `addXp` (or a stated reason not to), followed by `dirty()`.
 - [ ] Step-type changes touch every function in the "Add a step type" list, including cft-kit `stepLabel`.

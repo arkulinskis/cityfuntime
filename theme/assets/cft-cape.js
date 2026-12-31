@@ -228,7 +228,8 @@ function create(THREE, o) {
     trailT += dt;
     ribbon.visible = glow > 0.02 && trail[0].length > 1;
     if (glow <= 0.02) { trail[0].length = trail[1].length = 0; return; }
-    if (trailT > 0.028) { trailT = 0; [tipL, tipR].forEach((t, s) => { trail[s].unshift(t.clone().add(org)); if (trail[s].length > TRAIL) trail[s].pop(); }); }
+    if (trailT > 0.028 || !trail[0].length) { trailT = 0;   // an empty trail (just cleared, a fast screen) has no point to copy
+      [tipL, tipR].forEach((t, s) => { trail[s].unshift(t.clone().add(org)); if (trail[s].length > TRAIL) trail[s].pop(); }); }
     let n = 0;
     for (let s = 0; s < 2; s++) for (let i = 0; i < TRAIL; i++) {
       const q = trail[s][Math.min(i, trail[s].length - 1)], q0 = i === 0 ? (s ? tipR : tipL) : null;

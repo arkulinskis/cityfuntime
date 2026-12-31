@@ -75,6 +75,14 @@ function create(opts) {
   Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: SUN_FAR * 2 });   // the size, the bias: fitShadow
   sun.shadow.radius = 3;
   scene.add(sun, sun.target);
+  // Sharp shadows near you (2026-12-30): the same sun once more, black, only for its own small shadow map of the 30 m round you
+  // (cft-gfx NEAR_SHADOW reads it). Drawn every frame (every second one from level 1 down), so your shadow moves as smoothly as you do.
+  // It stays in the scene when it is off: another number of lights would mean new shaders for everything.
+  const near = LOW || !GFX ? null : new THREE.DirectionalLight(0x000000, 1);
+  if (near) {
+    near.castShadow = true; near.shadow.mapSize.set(SHADOW / 2, SHADOW / 2); near.shadow.autoUpdate = sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
+    Object.assign(near.shadow.camera, { near: 1, far: SUN_FAR * 2 }); scene.add(near, near.target);
+  }
   // a cool fill light from the other side, so walls in shade still show their shape (no shadows: cheap)
   const fill = new THREE.DirectionalLight(0xbcd2ff, LOW ? 0 : 0.22);
   fill.position.set(0.5, 0.35, -0.6);
@@ -213,6 +221,8 @@ function create(opts) {
   // disable it in the settings menu"). Saved as settings.gfx.sw['fx_' + key]; without a switch the level decides: on when
   // its fxq is at least `min` (3 Gorgeous, 2 Pretty, 1 Smooth, 0 Potato).
   const FX_LIST = [
+    { k: 'near', n: 'Sharp shadows near you', min: 2 },   // 2026-12-30, the graphics round
+    { k: 'bounce', n: 'Soft light in the shade', min: 0 }, { k: 'glass', n: 'Real reflections in windows', min: 1 }, { k: 'crisp', n: 'Extra sharp picture', min: 1 }, { k: 'lag', n: 'Camera with weight', min: 0 },
     { k: 'mirror', n: 'Mirror water and puddles', min: 3 }, { k: 'relief', n: 'Deep ground', min: 3 }, { k: 'fire', n: 'Living fire', min: 1 },
     { k: 'sealight', n: 'Glowing water at night', min: 1 }, { k: 'through', n: 'Light through cloth and leaves', min: 1 }, { k: 'decals', n: 'Paint, scorch marks, stickers', min: 2 },
     { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
@@ -269,17 +279,20 @@ function create(opts) {
     lin(_fc, 1, GFX.sunC); GFX.sunC[3] = FXO.rim ? (day ? 0.55 + 0.5 * low : 0.5) * (0.35 + 0.65 * k / (day ? 1 : 0.4)) : 0;
     if (auraY == null || Math.abs(player.pos.y - auraY) > 30) auraY = player.pos.y;
     auraY += (player.pos.y - auraY) * Math.min(1, dt * 0.8);
-    GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
-    GFX.hazeC[3] = FXO.mist ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
+    GFX.haze4[2] = near && near.shadow.map && nearOn() ? 1 : 0;
+    GFX.haze4[3] = FXO.bounce ? 1 - W.night : 0;
+    GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.05 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
+    GFX.hazeC[3] = FXO.mist ? k * (day ? 0.5 : 0.55) : 0;
     GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = FXO.wear ? 1 : 0; GFX.U.uRoom.value = FXO.rooms ? 1 : 0; GFX.fx4[0] = FXO.through ? 1 : 0;
+    GFX.U.uGlass.value = FXO.glass ? 1 : 0; GFX.U.uSunD.value.set(sunPos.x, sunPos.y, sunPos.z, day ? up * (1 - 0.9 * wet) : 0); { const c = skyMat.uniforms.sunC.value; GFX.U.uSunCol.value.set(c.r, c.g, c.b, 0); }
     GFX.U.uIvy.value = FXO.ivy ? 1 : 0; GFX.fx4[1] = FXO.shade && day ? 0.24 * up * (1 - Math.min(1, wet * 1.5)) : 0; GFX.fx4[2] = skyT * 0.022; GFX.fx4[3] = skyT * 0.012;   // the shadows drift the way the clouds do
     GU.gDisp.value = FXO.relief ? 1 : 0; GU.gCau.value = FXO.caustics ? 1 : 0; GU.gBio.value = FXO.sealight ? 1 : 0;
     const mir = FXO.mirror ? 1 : 0; if (GU.gMir.value !== mir || !fxSeen) { fxSeen = true; GU.gMir.value = mir; TEX.forEach((t, i) => { GU.gPudK.value[i] = mir * (t.pud || 0); }); }
     { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
     if (AIR) AIR.state.mist = FXO.mist;
     if (POST) {
-      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade, blur: FXO.blur && !STILL, focus: FXO.focus }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
-      POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
+      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade, crisp: FXO.crisp, blur: FXO.blur && !STILL, focus: FXO.focus }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
+      POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.3 + 0.2 * low) * (1 - 0.85 * wet) : 0;
       lin(_fc, 1.5, POST.sun.col);
     }
   }
@@ -1221,9 +1234,15 @@ float cftWhole() {
       if (up > 14) continue;
       const fade = 1 / (1 + up * 0.35), sc = o.parent === scene ? (o.scale.x || 1) : 1, e = o.matrixWorld.elements;
       const yaw = !rect ? 0 : o.parent === scene ? (o.rotation.y || 0) : Math.atan2(e[8], e[10]);
-      if (b.tall) {   // somebody real: a second, long one away from the sun. Most streets lie in a building's shade, where the sun's own shadow of you is swallowed (2026-12-28, "I still see no shadows"); low quality has no other
+      if (b.tall && (b.sunT = (b.sunT || 0) - 1) <= 0) {   // in the sun the real shadow is sharp (cft-gfx NEAR_SHADOW): no soft one on top of it. Asked a few times a second: is there a house towards the sun?
+        b.sunT = 8 + (i * 5) % 9; const hl = Math.hypot(sunDir.x, sunDir.z) || 1, el = sunDir.y / hl; let shade = 0;
+        if (near && nearOn() && W.night < 0.5 && rainNow < 0.4) for (let s = 1.5; s < 46 && !shade; s += 2.2) if (heightAt(_csw.x + sunDir.x / hl * s, _csw.z + sunDir.z / hl * s) > s * el + (_csw.y - gy) + 0.8) shade = 1;
+        b.sunTo = near && nearOn() && W.night < 0.5 && rainNow < 0.4 && !shade ? 0 : 1; if (b.sun == null) b.sun = b.sunTo;
+      }
+      if (b.tall) b.sun += (b.sunTo - b.sun) * 0.12;
+      if (b.tall && b.sun > 0.03) {   // somebody real: a second, long one away from the sun. Most streets lie in a building's shade, where the sun's own shadow of you is swallowed (2026-12-28, "I still see no shadows"); low quality has no other
         const hl = Math.hypot(sunDir.x, sunDir.z) || 1, len = Math.min(1.7, b.tall * hl / Math.max(0.35, sunDir.y)) * sc, w = b.r * 1.7 * sc, m = len * 0.5 + 0.1 + up * 0.5, x = _csw.x - sunDir.x / hl * m, z = _csw.z - sunDir.z / hl * m;
-        if (nr < DYN_MAX - 1) { blobMatrix(x, LV && LV.any() ? surfaceAt(x, z, _csw.y + 0.6) : standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade)); }
+        if (nr < DYN_MAX - 1) { blobMatrix(x, LV && LV.any() ? surfaceAt(x, z, _csw.y + 0.6) : standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade * b.sun)); }
       }
       blobMatrix(_csw.x, gy, _csw.z, yaw, (rect ? b.w : b.r * 2) * sc * (0.6 + 0.4 * fade), (rect ? b.l : b.r * 2) * sc * (0.6 + 0.4 * fade), false);
       const j = rect ? nc++ : Math.min(nr++, DYN_MAX - 1);
@@ -2394,7 +2413,7 @@ float cftWhole() {
     for (let i = 0; i < s.trees.length; i += 2) { const k = s.treeK[i / 2], li = tc[k]++; if (heightAt(s.trees[i], s.trees[i + 1]) === 0) indexProp(s, 'tree', li, s.trees[i], s.trees[i + 1], { sp: k }); }
     s.reg = true;
     for (const sg of s.walk) if (sg.car) { sg.n1 = nodeAt(sg.x1, sg.z1, sg, 1); sg.n2 = nodeAt(sg.x2, sg.z2, sg, 2); }
-    s.props = layProps(s);
+    s.props = layProps(s); evictCars(s);
     yield;
     s.decor = layDecor(s);
     yield;
@@ -2500,6 +2519,22 @@ float cftWhole() {
   // (2026-12-18, the user: "objects placed in the middle of the road").
   const laneNear = (x, z, r) => !!(onStreet(x, z) || onStreet(x + r, z) || onStreet(x - r, z) || onStreet(x, z + r) || onStreet(x, z - r));
   W.laneNear = laneNear;
+  // Does a box (half length hl along ux, uz; half width hw) touch a house? (2026-12-30, the user: "some times a parked car is half inside a building")
+  function boxInHouse(x, z, ux, uz, hl, hw) {
+    for (const i of [-1, -0.33, 0.33, 1]) for (const j of [-1, 0, 1]) if (heightAt(x + ux * hl * i - uz * hw * j, z + uz * hl * i + ux * hw * j)) return true;
+    return false;
+  }
+  W.boxInHouse = boxInHouse;
+  // a house of the next sub-tile arrives after the cars of this one: those that stand in it leave
+  function evictCars(s) {
+    for (const b of s.buildings) {
+      if (b.m >= 2.5 || b.gone) continue;
+      for (let x = b.x0 - 3; x < b.x1 + 3 + BUCKET; x += BUCKET) for (let z = b.z0 - 3; z < b.z1 + 3 + BUCKET; z += BUCKET) for (const c of carBuckets.get(bkey(x, z)) || []) {
+        if (c.gone || !c.prop || c.loose || c.x < b.x0 - 3 || c.x > b.x1 + 3 || c.z < b.z0 - 3 || c.z > b.z1 + 3) continue;
+        const k = carBox2(c); if (boxInHouse(c.x, c.z, c.ux, c.uz, k.hl, k.hw)) W.borrowCar(c);
+      }
+    }
+  }
   function layProps(s) {
     const P = { hole: [], lamp: [], bench: [], hydrant: [], bin: [], box: [], car: [], car0: [], car1: [], car2: [], van: [] };
     let seed = (s.tile.x * 613 + s.tile.y * 271 + s.idx * 97) | 0;
@@ -2537,6 +2572,7 @@ float cftWhole() {
             const x = x1 + ux * d - uz * (hw - 0.95) * sd, z = z1 + uz * d + ux * (hw - 0.95) * sd;
             const yaw = Math.atan2(-ux * sd, -uz * sd), tint = CAR_TINT[Math.floor(rnd() * CAR_TINT.length)];
             const van = rnd() < 0.18, q2 = rnd(), sp = van ? null : q2 < 0.45 ? 0 : q2 < 0.78 ? 1 : 2;  // hatchback, saloon, SUV
+            if (boxInHouse(x, z, ux, uz, CAR_BOX[van ? 3 : sp].hl + 0.2, CAR_BOX[van ? 3 : sp].hw + 0.2)) continue;   // the house stands over the kerb here
             if (Math.abs(groundAt(x + ux * 2, z + uz * 2) - groundAt(x - ux * 2, z - uz * 2)) > 1.3 || Math.abs(groundAt(x - uz, z + ux) - groundAt(x + uz, z - ux)) > 0.7) continue;   // nobody parks on the side of a trench (beside a tunnel mouth)
             const pc = { x, z, yaw, ux, uz, van, tint, sp };
             const list = van ? P.van : P['car' + sp];
@@ -2727,6 +2763,44 @@ float cftWhole() {
     return null;
   }
   W.carAt = carAt; W.traffic = () => life.cars;
+  // Cars have a real outline (2026-12-31, the user: "the cars in traffic are all overlapping and clipping into each other"): a box that turns with
+  // them, {x, z, ux, uz, hl, hw}. carHit(a, b): how far a has to move (nx, nz, d) to be out of b, or null. Tests: tools/live/traffictest.js.
+  const carBoxAt = (x, z, ux, uz, b) => ({ x, z, ux, uz, hl: b.hl, hw: b.hw });
+  const trafficBoxOf = c => { const o = c.obj.position, y = c.obj.rotation.y; return carBoxAt(o.x, o.z, -Math.sin(y), -Math.cos(y), c.box); };
+  function carHit(a, b) {
+    const dx = a.x - b.x, dz = a.z - b.z; if (dx * dx + dz * dz > (a.hl + a.hw + b.hl + b.hw) ** 2) return null;
+    let d = Infinity, nx = 0, nz = 0;
+    for (let i = 0; i < 4; i++) {
+      const q = i < 2 ? a : b, x = i % 2 ? -q.uz : q.ux, z = i % 2 ? q.ux : q.uz, m = dx * x + dz * z;
+      const g = a.hl * Math.abs(a.ux * x + a.uz * z) + a.hw * Math.abs(a.ux * z - a.uz * x) + b.hl * Math.abs(b.ux * x + b.uz * z) + b.hw * Math.abs(b.ux * z - b.uz * x) - Math.abs(m);
+      if (g <= 0) return null;
+      if (g < d) { d = g; const s = m < 0 ? -1 : 1; nx = x * s; nz = z * s; }
+    }
+    return { d, nx, nz };
+  }
+  // the box of the car you drive (null: on foot, on a moped or a board: those stay a circle)
+  const RIDE_BOX = { car: 'hatch', suv: 'suv', sports: 'sports' };
+  function rideBox() {
+    const s = ride.mode === 'drive' && CAR_SPEC[RIDE_BOX[ride.kind]]; if (!s) return null;
+    return { x: player.pos.x, z: player.pos.z, ux: -Math.sin(player.heading), uz: -Math.cos(player.heading), hl: s.L * CAR_K / 2, hw: s.Wd * CAR_K / 2 };
+  }
+  // your car against the walls: its middle, its nose and its tail
+  function rideWalls() {
+    const b = rideBox(); if (!b) return collide(player.pos, ride.radius, player.pos.y);
+    let hit = false; const q = { x: 0, y: player.pos.y, z: 0 }, r = b.hl - b.hw;
+    for (const i of [0, r, -r]) { const x = q.x = player.pos.x + b.ux * i, z = q.z = player.pos.z + b.uz * i; if (collide(q, b.hw, player.pos.y)) { player.pos.x += q.x - x; player.pos.z += q.z - z; hit = true; } }
+    return hit;
+  }
+  // the parked car (not a flattened one) your car stands in: {pc, d, nx, nz}, the deepest
+  function parkedHit(b, y) {
+    let r = null; const seen = new Set();
+    for (const i of [0, 1, -1]) for (const c of carBuckets.get(bkey(b.x + b.ux * b.hl * i, b.z + b.uz * b.hl * i)) || []) {
+      if (c.gone || seen.has(c)) continue; seen.add(c);
+      const h = carHit(b, carBoxAt(c.x, c.z, c.ux, c.uz, carBox2(c)));
+      if (h && (!r || h.d > r.d) && !(y != null && Math.abs(y - groundAt(c.x, c.z)) > 2.6)) { h.pc = c; r = h; }
+    }
+    return r;
+  }
   // A car driving in traffic at (x, z)? {c, along, across, hl, hw, top (world y of the bonnet or roof under that point), ux, uz}.
   // They are solid and springy (2026-12-24, the user: "give the cars that are driven on the road physics too so i can bounce
   // on them"): you bounce off the roof, they rock, dip and get shoved, then drive on. Never smashed, exploded or borrowed.
@@ -2791,6 +2865,11 @@ float cftWhole() {
   W.nearestWater = (x, z, R) => { let b = null, bd = R; for (const s of allSubs) for (const w of s.water || []) { const q = w.p; let cx = 0, cz = 0; for (let i = 0; i < q.length; i += 2) { cx += q[i]; cz += q[i + 1]; } cx /= q.length / 2; cz /= q.length / 2; for (let i = 0; i < q.length; i += 2) { const d = Math.hypot(q[i] - x, q[i + 1] - z); if (d < bd) { bd = d; b = { x: q[i] + (cx - q[i]) * 0.3, z: q[i + 1] + (cz - q[i + 1]) * 0.3 }; } } } return b; };
   const nearestIn = (B, x, z, R, ok) => { let b = null, bd = R; for (let gx = x - R; gx <= x + R; gx += BUCKET) for (let gz = z - R; gz <= z + R; gz += BUCKET) for (const e of B.get(bkey(gx, gz)) || []) { const d = Math.hypot(e.x - x, e.z - z); if (d < bd && ok(e)) { bd = d; b = e; } } return b; };
   W.nearestSmash = (x, z, R) => nearestIn(propBuckets, x, z, R, e => !e.car && !smashed.has(e.key));
+  W.nearestBroken = (x, z, R, k) => nearestIn(propBuckets, x, z, R, e => e.k === k && smashed.get(e.key) === true);   // where one stood (cft-grudge.js: the hydrants)
+  W.tuckProp = function (e, away) {   // not broken, only gone for a while: a statue that stepped down (cft-grudge.js)
+    if (away) { smashed.set(e.key, 'away'); setInstance(e, im => { im.getMatrixAt(e.i, _sm); e.back = _sm.clone(); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); }); }
+    else { smashed.delete(e.key); if (e.back) setInstance(e, im => im.setMatrixAt(e.i, e.back)); e.back = null; }
+  };
   W.nearestKind = (x, z, R, k) => nearestIn(propBuckets, x, z, R, e => e.k === k && !smashed.has(e.key));
   W.nearestCar = (x, z, R) => nearestIn(carBuckets, x, z, R, c => !c.gone && !(c.prop && smashed.get(c.prop.key) === 'wreck'));
   W.isSmashed = key => smashed.has(key);
@@ -2820,6 +2899,7 @@ float cftWhole() {
     }
     propHp.delete(e.key);
     const car = e.k === 'car' || e.k === 'van';
+    if (car && W.toughCars) { debris(e.x, y + 1.2, e.z, e.k, 4, dir); if (W.onTough) W.onTough(e); return 'hit'; }   // reinforced (cft-payback.js): it bounces, dents and stands
     smashed.set(e.key, car ? 'wreck' : true);
     if (car) {
       if (e.loose) { e.loose.traverse(o => { if (o.isMesh && o.material && o.material.vertexColors) { o.material = MAT.wreck; } }); e.loose.rotation.z = 0.12; e.loose.position.y -= 0.18; }
@@ -3219,8 +3299,11 @@ float cftWhole() {
     m.receiveShadow = !LOW; m.renderOrder = 1; m.userData.graffiti = pos.length / 18;
     return m;
   }
-  // Where a building stands: its walls start at the lowest ground under it (so no gap on a slope) and its floors
-  // count from a little above that.
+  // Where a building stands: its walls start at the lowest ground under it (so no gap on a slope) and its floors count from the
+  // STREET in front of it (2026-12-30, the user: "a lot of buildings are sagging into the ground. the doors must be at street
+  // level": it was half way between the lowest and the highest corner, so on a slope the street side sank, up to 2 m). The highest
+  // pavement along its street walls counts, but no more than SAG_UP over the lowest; what is lower gets a taller stone base, and
+  // shopfronts follow the street bay by bay (bayY). No street near: the highest ground round it, with the same limit.
   // A part that starts higher up counts from the building it stands on, not from its own patch of hill.
   function buildingBase(b) {
     if (b.m >= 2.5) { let f = null; for (const o of buckets.get(bkey(b.cx, b.cz)) || []) if ((!f || o.area > f.area) && inRings(o.rings, b.cx, b.cz)) f = o; if (f) { const q = groundOf(f); b.lo = q.lo; b.base = q.base; return b; } }
@@ -3232,8 +3315,25 @@ float cftWhole() {
     for (let i = 0; i < p.length; i += 2) { const g = groundAt(p[i], p[i + 1]); if (g < lo) lo = g; if (g > hi) hi = g; }
     const c = groundAt(b.cx, b.cz); if (c < lo) lo = c; if (c > hi) hi = c;
     if (lo === Infinity) lo = hi = 0;
-    return { lo, base: lo + Math.min(hi - lo, 6) * 0.5 };
+    let sl = Infinity, sh = -Infinity;
+    for (const q of frontPts(b)) { const y = curbY(q[0], q[1]); if (y < sl) sl = y; if (y > sh) sh = y; }
+    return { lo, base: sh > -Infinity ? Math.min(sh, sl + SAG_UP) : Math.min(hi, lo + SAG_UP) };
   }
+  const SAG_UP = 3.5, BAY_DOWN = 2.6, curbY = (x, z) => groundAt(x, z) + (paveAt(x, z) ? KERB_Y : 0);
+  // points just outside the walls that look at a street, kept with the building (its parts and rebuilds stand on the same ones)
+  function frontPts(b) {
+    if (b.fp) return b.fp;
+    const p = b.p, n = p.length / 2, out = [];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x1 = p[2 * i], z1 = p[2 * i + 1], dx = p[2 * j] - x1, dz = p[2 * j + 1] - z1, L = Math.hypot(dx, dz); if (L < 3) continue;
+      const nx = -dz / L, nz = dx / L, mx = x1 + dx / 2, mz = z1 + dz / 2;
+      if (![3, 6, 9].some(k => roadAt(mx + nx * k, mz + nz * k)) || builtAt(mx + nx * 1.5, mz + nz * 1.5, b)) continue;
+      for (const t of L > 12 ? [0.06, 0.28, 0.5, 0.72, 0.94] : [0.1, 0.5, 0.9]) out.push([x1 + dx * t + nx * 0.6, z1 + dz * t + nz * 0.6]);
+    }
+    return (b.fp = out);
+  }
+  // the street in front of one bay of a shopfront: its floor there, never above the building's own
+  const bayY = (base, x, z) => Math.max(base - BAY_DOWN, Math.min(base, curbY(x, z)));
   // Draws a street plan: road joints and rounded corners, the paving, a stone kerb along every edge that meets a road, and
   // the low back wall with its verge where the paving meets the yards.
   function layPavements(flat, s, plan) {
@@ -3578,7 +3678,7 @@ float cftWhole() {
         // 2026-12-27 (the user: "the bottom of the houses is too plain"): it is real masonry now, waist-high on homes, with cellar
         // windows, a moulded cap, dirt and moss (cft-gfx footing), and homes have front doors up a few steps (homeDoors)
         const plH = walls.wv[2] > 0 ? 0.34 : homely ? 0.66 : 0.45 + hv * 0.25, pc = plinthC.copy(wc).lerp(stoneGrey, 0.45).multiplyScalar(0.92);
-        if (b.m <= 0.5 && fst !== 6) baseCourse(walls, roofs, b, plH, fst, pc, doors);
+        if (b.m <= 0.5 && fst !== 6) baseCourse(walls, roofs, b, plH, fst, pc, doors, walls.wv[2] > 0);
         const floors = Math.floor((b.h + 0.4) / FLOOR_H), sc = hash(idx * 3 + 29);
         if (b.m <= 0.5 && (fst <= 2 || fst === 5) && floors >= 2 && floors <= 7 && sc < 0.62) {
           for (let f = gf ? 2 : 1; f < floors; f++) if (sc < 0.25 || f === (gf ? 2 : 1)) cornice(roofs, b.p, b.base + f * FLOOR_H + 0.06, lc, 0.06, 0.13);
@@ -4105,17 +4205,27 @@ float cftWhole() {
       const door = doors && doors.find(d => d.i === i), wv0 = geo.wv; if (door) geo.wv = [wv0[0], wv0[1], -(i % 4 + door.q + 1)];
       if (gcol) {
         aoC.copy(gcol).multiplyScalar(0.72);
-        const wv = geo.wv, bays = shops && L >= 2.5 ? Math.round((u1 - u0) * 4) : 1;
+        const wv = geo.wv, follow = wv[2] > 0 && L >= 2.5, bays = (shops || follow) && L >= 2.5 ? Math.max(1, Math.round((u1 - u0) * 4)) : 1;
+        const yOf = k => { const t = (k + 0.5) / bays, y = follow ? bayY(base, x1 + dx * t + nx * 0.6, z1 + dz * t + nz * 0.6) : base; return base - y < 0.06 ? base : y; };
         for (let q = 0; q < bays;) {
-          let e = bays;
+          let e = bays, yl = yOf(q);
           if (shops) {
             const near = k => { const t = (k + 0.5) / bays; let bd = 1e9, w = 0; for (const s of shops) { const d = Math.hypot(s[0] - x1 - dx * t, s[1] - z1 - dz * t); if (d < bd) { bd = d; w = s[2]; } } return w; }, w = near(q);
             for (e = q + 1; e < bays && near(e) === w;) e++;
             geo.wv = [wv[0], wv[1], w];
           }
+          if (follow) { let k = q + 1; while (k < e && Math.abs(yOf(k) - yl) < 0.02) k++; e = k; }
           const a = q / bays, c = e / bays, ax = x1 + dx * a, az = z1 + dz * a, cx = e === bays ? x2 : x1 + dx * c, cz = e === bays ? z2 : z1 + dz * c, ua = u0 + (u1 - u0) * a, uc = e === bays ? u1 : u0 + (u1 - u0) * c;
+          if (yl < base) {   // down the slope: this bay's door and windows start at the street, a little taller (under it: behind the stone course)
+            const vb = (y0 - yl) / FLOOR_H / 4;
+            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, vb); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0);
+            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0); geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0);
+            geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
+            geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
+          } else {
           geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
           geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
+          }
           q = e;
         }
         geo.wv = wv;
@@ -4132,8 +4242,8 @@ float cftWhole() {
   // The masonry a house stands on: a course DB in front of the wall, from under the ground up to h over the floor line. It
   // carries the walls' own bay grid (so cellar windows sit under windows) and style 7 + fst, which cft-gfx draws (footing).
   const DB = 0.08, DOOR_Y = 0.66;
-  function baseCourse(geo, roofs, b, h, fst, col, doors) {
-    const p = b.p, n = p.length / 2, y0 = Math.min(b.lo - 0.4, b.base - 0.3), y1 = b.base + h, v0 = (y0 - b.base) / FLOOR_H / 4, v1 = h / FLOOR_H / 4, wv = geo.wv, lo = bcA.copy(col).multiplyScalar(0.78), cap = bcB.copy(col).lerp(WHITE1, 0.25);
+  function baseCourse(geo, roofs, b, h, fst, col, doors, follow) {   // follow: a shopfront, bay by bay down the street
+    const p = b.p, n = p.length / 2, y0 = Math.min(b.lo - 0.4, b.base - 0.3), v0 = (y0 - b.base) / FLOOR_H / 4, v1 = h / FLOOR_H / 4, wv = geo.wv, lo = bcA.copy(col).multiplyScalar(0.78), cap = bcB.copy(col).lerp(WHITE1, 0.25);
     geo.wv = [7 + fst, wv[1], h];
     let u = 0;
     for (let i = 0; i < n; i++) {
@@ -4142,7 +4252,10 @@ float cftWhole() {
       let u0, u1; if (L < 2.5) { u0 = u; u1 = u + L / WIN_W; u = u1; } else { u0 = i % 4; u1 = u0 + Math.max(1, Math.round(L / WIN_W)); u = 0; }
       const nx = -dz / L, nz = dx / L, ux = dx / L, uz = dz / L, door = doors && doors.find(d => d.i === i), per = (u1 - u0) / L;
       // left of the door, right of it: the course stops at the steps' landing
-      for (const [a, c] of door ? [[-DB, door.a - 0.56], [door.a + 0.56, L + DB]] : [[-DB, L + DB]]) {
+      let runs = door ? [[-DB, door.a - 0.56], [door.a + 0.56, L + DB]] : [[-DB, L + DB]];
+      if (follow && L >= 2.5) { const nb = Math.max(1, Math.round(L / WIN_W)), cw = L / nb; runs = []; for (let q = 0; q < nb; q++) { let y = bayY(b.base, x1 + ux * (q + 0.5) * cw + nx * 0.6, z1 + uz * (q + 0.5) * cw + nz * 0.6); if (b.base - y < 0.06) y = b.base; const l = runs[runs.length - 1], e = q === nb - 1 ? L + DB : (q + 1) * cw; if (l && Math.abs(l[2] - y) < 0.02) l[1] = e; else runs.push([l ? l[1] : -DB, e, y]); } }
+      for (const [a, c, yb0] of runs) {
+        const y1 = (yb0 == null ? b.base : yb0) + h;
         const ax = x1 + ux * a + nx * DB, az = z1 + uz * a + nz * DB, bx = x1 + ux * c + nx * DB, bz = z1 + uz * c + nz * DB, ua = (u0 + a * per) / 4, uc = (u0 + c * per) / 4;
         geo.vert(ax, y0, az, nx, 0, nz, lo, ua, v0); geo.vert(bx, y0, bz, nx, 0, nz, lo, uc, v0); geo.vert(bx, y1, bz, nx, 0, nz, col, uc, v1);
         geo.vert(ax, y0, az, nx, 0, nz, lo, ua, v0); geo.vert(bx, y1, bz, nx, 0, nz, col, uc, v1); geo.vert(ax, y1, az, nx, 0, nz, col, ua, v1);
@@ -4419,7 +4532,7 @@ float cftWhole() {
       if (ornate) { const m = Math.max(1, Math.round(L / 1.2)), w = L / m; for (let q = 0; q < m; q++) at('cornice', (q + 0.5) * w, top + 0.12, w / 1.2, 1, 1, kcB); }
       if (L < 4.5) continue;
       if (shopBand && st !== 6) {
-        for (let q = 0; q < nb; q++) at('front', (q + 0.5) * cw, y00, cw / 3.6, (3.2 + b.base - y00) / 3.2, 1, kcA);
+        for (let q = 0; q < nb; q++) { const a = (q + 0.5) * cw, y = bayY(b.base, x1 + ux * a + nx * 0.6, z1 + uz * a + nz * 0.6) - 0.1; at('front', a, y, cw / 3.6, (3.2 + b.base - y) / 3.2, 1, kcA); }
         if (sign && floors >= 2) { sign = false; at('tooth', 0.5, b.base + 4.3, 1, 1, 1); }
       }
       if (pipe) { pipe = false; const a = hash(idx * 43) < 0.5 ? 0.28 : L - 0.28, h = top - 0.35 - y00, m = Math.max(1, Math.round(h / 3)); for (let q = 0; q < m; q++) at('pipe', a, y00 + q * h / m, 1, h / m, 1, PIPE_COL); }
@@ -5148,7 +5261,7 @@ float cftWhole() {
   const { shade, hipsAt, skateLegs, RIDE_FIT, plantFeet, castSrc, modelPeople, modelEntry, hairBend, FACES, syncModels,
     MON_MODELS, MON_LAZY, MON_H, monSrc } = window.CFTFigures.create({
     opts, THREE, LOW, GFX, camera, MAT, _c, Merge, CYL, SPHERE, CONE, CYL8, TAPER, seg, SHARED, shared, W, CHAR_K, PERF,
-    hash, angDiff, motion: MOTION, destroyed: () => destroyed, me: () => body, monModel: (...a) => monModel(...a) });
+    hash, angDiff, motion: MOTION, destroyed: () => destroyed, me: () => body, still: () => !!W.frozen, monModel: (...a) => monModel(...a) });
 
   // ---------------------------------------------------------------- the modelled cars (2026-12-16, tools/car_models.py)
   // cars.glb: b_<kind> bodies, l_<kind> light strips, two wheels. Parked cars = one instanced geometry per style (body +
@@ -5726,6 +5839,7 @@ float cftWhole() {
     }
   }
   W.vehicle = function (kind, color, opts) {
+    if (kind === 'duck') { const g = new THREE.Group(), d = W.decorMesh('duckbig'); d.scale.setScalar(0.62); g.add(d); g.userData = { kind: 'vehicle', vkind: 'duck' }; return g; }   // the duck taxi (cft-grudge.js): you stand on its back
     const m = new Merge(), col = color || 0xe8453c, dark = 0x222428, glass = 0x9fc3dd, chrome = 0xcfd3d6;
     const wheel = (x, y, z, r, w) => m.add(CYL, dark, x, y, z, 0, 0, Math.PI / 2, r * 2, w, r * 2);
     if (kind === 'skateboard') { m.box(0.24, 0.025, 0.8, col, 0, 0.12, 0); m.box(0.2, 0.03, 0.12, col, 0, 0.13, -0.42, -0.35); m.box(0.2, 0.03, 0.12, col, 0, 0.13, 0.42, 0.35); m.box(0.18, 0.04, 0.05, chrome, 0, 0.085, -0.28); m.box(0.18, 0.04, 0.05, chrome, 0, 0.085, 0.28); for (const z of [-0.28, 0.28]) { wheel(-0.09, 0.04, z, 0.035, 0.04); wheel(0.09, 0.04, z, 0.035, 0.04); } }
@@ -5937,11 +6051,12 @@ float cftWhole() {
     const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
     if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
     else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
-    else sp.position.set(0, 2.45, 0);
+    else sp.position.set(0, (obj.userData && obj.userData.sayY) || 2.45, 0);
     obj.add(sp);
     const bub = { obj, sp, t: secs || 3, hush: !answer && !!W.sayGate }; bubbles.push(bub);
     if (W.onBubble) W.onBubble(obj, String(text));   // the message log (cft-ui.js)
     if (W.onSay) W.onSay(obj, String(text), bub, !!answer, raw);
+    return true;
   };
 
   // contact shadows (see above) follow every figure, animal, figment and vehicle built from here on: sized once from the
@@ -6087,6 +6202,34 @@ float cftWhole() {
     p.needsUpdate = n.needsUpdate = true;
     W.sprayTip.set(0, 0, -0.34 * s).applyEuler(e.noz.rotation).add(_eL); body.localToWorld(W.sprayTip);
   }
+  // Tagging a wall (cft-game.js paintWall sets W.tagPose = {on, x, y, shake, col}; 2026-12-30, the user: "animate spray painting"):
+  // the right arm sweeps over the wall with a can in the fist. W.canTip = where the paint comes out (world).
+  W.tagPose = { on: false, x: 0, y: 0, shake: 0, col: 0x6b4eff, sponge: false }; W.canTip = new THREE.Vector3();
+  let can = null, canK = 0, canT = 0;
+  function makeCan() {
+    const g = new THREE.Group(), t = new Merge(), c = new Merge(), s = new Merge(), mk = m => { const o = new THREE.Mesh(m.build(), MAT.held); o.castShadow = !LOW; return o; };
+    t.add(CYL, 0xf4f1ea, 0, 0, 0, 0, 0, 0, 0.1, 0.24, 0.1); t.add(CYL, 0x23262c, 0, -0.118, 0, 0, 0, 0, 0.104, 0.014, 0.104); t.add(CYL, 0x9aa3ad, 0, 0.13, 0, 0, 0, 0, 0.078, 0.03, 0.078); t.add(CYL8, 0xffffff, 0, 0.165, 0, 0, 0, 0, 0.036, 0.045, 0.036);
+    c.add(CYL, 0xffffff, 0, 0.01, 0, 0, 0, 0, 0.103, 0.13, 0.103); s.box(0.2, 0.09, 0.13, 0xffd23f, 0, 0, 0); s.box(0.2, 0.03, 0.13, 0x2f9e6e, 0, -0.055, 0);
+    const label = mk(c); label.material = new THREE.MeshLambertMaterial({ color: 0x6b4eff }); const tin = mk(t); tin.add(label); const sponge = mk(s); g.add(tin, sponge); g.userData = { tin, label, sponge }; return g;
+  }
+  function tagPose(dt) {
+    const T = W.tagPose, on = T.on && !ride.kind; canK += ((on ? 1 : 0) - canK) * Math.min(1, dt * 12); canT += dt;
+    if (!on && canK < 0.05) { if (canK) { canK = 0; if (can && can.parent) can.parent.remove(can); if (weaponMesh) weaponMesh.visible = true; if (body.userData.shield) body.userData.shield.visible = true; } return false; }
+    if (!can) can = makeCan(); if (can.parent !== body) body.add(can);
+    if (weaponMesh) weaponMesh.visible = false; if (body.userData.shield) body.userData.shield.visible = false;
+    can.userData.tin.visible = !T.sponge; can.userData.sponge.visible = T.sponge; can.userData.label.material.color.setHex(T.col);
+    STRIKE.tagPose(body.userData, canK, T.x, T.y, T.shake, canT); return true;
+  }
+  function tagHold() {   // the can goes where the fist will be drawn
+    if (!can || !can.parent) return;
+    body.updateMatrixWorld(true); body.userData.handR.getWorldPosition(_eR); body.worldToLocal(_eR); can.position.copy(_eR); can.position.z -= 0.03;
+    can.rotation.set(-0.12 + W.tagPose.shake * Math.sin(canT * 46) * 0.35, 0, W.tagPose.shake * 0.5); can.scale.setScalar(Math.min(1, 0.3 + canK));
+    W.canTip.set(0, 0.17, -0.03).applyEuler(can.rotation).add(can.position); body.localToWorld(W.canTip);
+  }
+  W.paintMist = function (x, y, z, col) {   // from the can to the point on the wall
+    const t = W.canTip, dx = x - t.x, dy = y - t.y, dz = z - t.z, v = 5;
+    if (AIR && AIR.puff) { AIR.puff(t.x + dx * 0.15, t.y + dy * 0.15, t.z + dz * 0.15, { n: 2, size: 0.07, grow: 4, life: 0.16, up: dy * v, spread: 0.12, vx: dx * v, vz: dz * v, col, a: 0.8 }); AIR.puff(x, y, z, { n: 1, size: 0.2, grow: 1.8, life: 0.45, up: 0.15, spread: 0.35, col, a: 0.4 }); }
+  };
   // the foam: thick white puffs that shoot out of the nozzle, swell and hang (vx, vy, vz = the way it goes, unit length)
   W.foamJet = function (x, y, z) {
     const t = W.sprayTip, v = 15;
@@ -6172,7 +6315,6 @@ float cftWhole() {
 	  ${band ? 'diffuseColor.a *= exp(-abs(r - rr) * 11.0);' : 'diffuseColor.rgb *= 1.25;'} }`);
     }; m.customProgramCacheKey = () => 'cft-reach' + band; };
     soft(reachLine.material, 1); soft(reachEdge.material, 0);
-    reachLine.material.blending = THREE.AdditiveBlending;
   }
   reachFill.renderOrder = 2; reachLine.renderOrder = 3; reachEdge.renderOrder = 4; reachFill.visible = reachEdge.visible = reachLine.visible = false;
   scene.add(reachFill, reachLine, reachEdge);
@@ -6183,7 +6325,7 @@ float cftWhole() {
     let g = reachGeos.get(key);
     if (!g) {
       const a = Math.min(Math.PI * 2, deg * Math.PI / 180), seg = Math.max(10, Math.round(deg / 6));
-      const [r0, r1] = GFX ? (edge === 'o' ? [Math.max(0.2, r - 0.34), r + 0.22] : edge ? [Math.max(0.2, r - 0.035), r + 0.015] : [0.55, r - 0.04])
+      const [r0, r1] = GFX ? (edge === 'o' ? [Math.max(0.2, r - 0.34), r + 0.22] : edge ? [Math.max(0.2, r - 0.12), r + 0.05] : [0.55, r - 0.08])
         : edge === 'o' ? [r + 0.04, r + 0.12] : edge ? [Math.max(0.2, r - 0.11), r + 0.04] : [0.55, r - 0.11];
       g = new THREE.RingGeometry(r0, r1, seg, 1, -a / 2, a); g.rotateX(-Math.PI / 2); reachGeos.set(key, g);
     }
@@ -6195,7 +6337,7 @@ float cftWhole() {
   W.reachHeight = () => reachEdge.position.y - player.pos.y;   // tests: how far above your feet the arc floats
   function updateReach() {
     const i = reachInfo;
-    const show = !!i && !i.ranged && i.near !== false && ride.mode === 'foot' && !W.aiming && !W.cine && !W.showOff && avatar.visible && !player.climb && !W.tether;
+    const show = !!i && !i.ranged && ride.mode === 'foot' && (!W.aiming || !!i.aim) && !W.cine && !W.showOff && avatar.visible && !player.climb && !W.tether;
     reachFill.visible = reachEdge.visible = reachLine.visible = show;
     if (!show) return;
     const key = i.r.toFixed(2) + ':' + Math.round(i.arc);
@@ -6204,9 +6346,12 @@ float cftWhole() {
     const y = Math.max(player.pos.y, standNear(px + fx * i.r * 0.5, pz + fz * i.r * 0.5), standNear(px + fx * i.r, pz + fz * i.r)) + 0.3, rot = player.face + Math.PI / 2;
     reachFill.position.set(player.pos.x, y, player.pos.z); reachLine.position.set(player.pos.x, y + 0.004, player.pos.z); reachEdge.position.set(player.pos.x, y + 0.008, player.pos.z);
     reachFill.rotation.y = reachEdge.rotation.y = reachLine.rotation.y = rot;
-    reachEdge.material.opacity = i.hot ? 0.55 : 0.3;
-    reachFill.material.opacity = (i.hot ? 0.08 : 0.04) * (GFX ? 0.6 : 1);
-    if (GFX) { reachLine.material.color.setHex(0xffffff); reachLine.material.opacity = i.hot ? 0.28 : 0.14; }
+    // always there on foot (2026-12-30, the user: "the arc of the weapon range is hidden now"): quiet in an empty street, clear with a
+    // figment near, bright when a swing would hit. White on a dark rim, so it reads on sunlit paving too; a power has its own colour
+    const near = i.near !== false; for (const m of [reachEdge, reachFill]) m.material.color.set(i.col || 0xffffff);
+    reachEdge.material.opacity = i.hot ? 1 : near ? 0.85 : 0.6;
+    reachFill.material.opacity = i.hot ? 0.13 : near ? 0.08 : 0.035;
+    reachLine.material.color.setHex(0x1f1a3d); reachLine.material.opacity = i.hot ? 0.42 : near ? 0.32 : 0.18;
   }
   // Rainbow light guides on the floor (2026-11-19, the user: "when a monster is nearby a little wave of rainbow energy
   // emanates towards it on the floor... the arrow on the head is for missions"): chevrons run from you to (x, z) in two waves.
@@ -6259,7 +6404,7 @@ float cftWhole() {
     if (!body) return;
     const k = ride.kind;
     body.visible = !(k === 'car' || k === 'suv' || k === 'sports');
-    body.position.set(0, (k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : 0) * CHAR_K, k === 'moped' ? 0.15 * CHAR_K : 0);
+    body.position.set(0, (k === 'skateboard' || k === 'kickscooter' ? 0.15 : k === 'moped' ? 0.1 : k === 'bike' ? 0.32 : k === 'duck' ? 1.72 : 0) * CHAR_K, k === 'moped' ? 0.15 * CHAR_K : 0);
   }
   // spec: {kind: null|'skateboard'|..., mode: 'foot'|'ride'|'drive', walk, run, jump, radius, turn, accel}
   W.setRide = function (spec) {
@@ -6288,7 +6433,14 @@ float cftWhole() {
     if (!last || Math.hypot(last.x - player.pos.x, last.z - player.pos.z) > 0.6) { trail.push({ x: player.pos.x, z: player.pos.z }); if (trail.length > 160) trail.shift(); }
     const inCar = ride.mode === 'drive';
     followers.forEach((f, idx) => {
-      f.obj.visible = !inCar;
+      f.obj.visible = !inCar && !f.obj.userData.tucked;   // tucked: the baby lies in the stroller
+      if (f.obj.userData.doing) return;   // cft-doing.js moves them: they hand you something
+      const du = f.obj.userData.duty; if (du && !inCar && f.obj.visible) {   // helping you in a fight (cft-family.js)
+        const o = f.obj.position, dx = du.x - o.x, dz = du.z - o.z, d = Math.hypot(dx, dz), sp = du.warp ? 0 : Math.min(d * 5, du.sp || 0);
+        if (du.warp) { o.x = du.x; o.z = du.z; } else if (d > 0.05) { const e = { x: o.x + dx / d * Math.min(d, sp * dt), z: o.z + dz / d * Math.min(d, sp * dt) }; W.collide(e, 0.3); o.x = e.x; o.z = e.z; }
+        const y = d > 0.3 && !du.warp ? Math.atan2(-dx, -dz) : du.face; if (y != null) f.obj.rotation.y += angDiff(y, f.obj.rotation.y) * Math.min(1, dt * 12);
+        o.y = surfaceAt(o.x, o.z, player.pos.y + 0.6) + (du.hop || 0); f.speed = d > 0.15 ? sp : 0; W.animate(f.obj, f.speed, dt, f.speed ? null : du.pose || null); if (f.obj.userData.after) f.obj.userData.after(f.obj.userData); return;
+      }
       const want = 2.2 + idx * 1.5;
       let acc = 0, tx = player.pos.x, tz = player.pos.z;
       for (let i = trail.length - 1; i > 0; i--) {
@@ -6305,7 +6457,7 @@ float cftWhole() {
         f.speed = d > 0.15 ? sp : 0;
       }
       p.y = surfaceAt(p.x, p.z, player.pos.y + 0.6);
-      W.animate(f.obj, f.speed, dt);
+      W.animate(f.obj, f.speed, dt); if (f.obj.userData.after) f.obj.userData.after(f.obj.userData);   // hands on the stroller (cft-doing.js)
     });
   }
 
@@ -6600,25 +6752,31 @@ float cftWhole() {
       const fx0 = player.pos.x, fz0 = player.pos.z;
       if (!player.loop) { player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; tryLoop(); }
       const wx = player.pos.x, wz = player.pos.z;
-      if (!player.loop && collide(player.pos, ride.radius, player.pos.y)) carWall(player.pos.x - wx, player.pos.z - wz, dt);
+      if (!player.loop && rideWalls()) carWall(player.pos.x - wx, player.pos.z - wz, dt);
       const lowAir = !player.loop && (!air || player.pos.y - surfaceAt(player.pos.x, player.pos.z, player.pos.y + 0.6) < 1.4);
       // driving into street furniture, trees and parked cars smashes them (the game decides what that's worth: W.onDriveHit)
       if (lowAir && Math.abs(player.speed) > 4.5 && W.onDriveHit) {
         const hx2 = -Math.sin(player.heading) * Math.sign(player.speed), hz2 = -Math.cos(player.heading) * Math.sign(player.speed);
-        const e = W.propNear(player.pos.x + hx2 * ride.radius, player.pos.z + hz2 * ride.radius, ride.radius + 0.5, { cars: Math.abs(player.speed) > 9 });
+        const nb = rideBox(), nose = nb ? nb.hl : ride.radius, e = W.propNear(player.pos.x + hx2 * nose, player.pos.z + hz2 * nose, (nb ? nb.hw : ride.radius) + 0.5, { cars: Math.abs(player.speed) > 9 });
         if (e) { W.onDriveHit(e, Math.abs(player.speed), { x: hx2, z: hz2 }); player.speed *= e.car ? 0.8 : e.k === 'tree' || e.k === 'lamp' ? 0.86 : 0.97; player.nitro = Math.min(1, (player.nitro || 0) + (e.car ? 0.12 : 0.05)); }   // smashing is fun, not a full stop (it was 0.45 / 0.7 / 0.88)
       }
-      const pc = !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5, player.pos.y) : null;
+      const mine = !air && !player.loop ? rideBox() : null, ph = mine && parkedHit(mine, player.pos.y), pc = mine ? ph && ph.pc : !air && !player.loop ? carAt(player.pos.x, player.pos.z, ride.radius * 0.5, player.pos.y) : null;
       if (pc && pc.prop && smashed.get(pc.prop.key) === 'wreck') player.speed *= Math.exp(-0.5 * dt);   // over a wreck you already flattened: bump, bump
-      else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
+      else if (ph) { // your car's outline against a parked one: along its side you scrape past, nose first it is a wall
+        const px = ph.nx * ph.d, pz = ph.nz * ph.d; player.pos.x += px; player.pos.z += pz;
+        if (ph.nx * player.vel.x + ph.nz * player.vel.z < -0.5 * Math.abs(player.speed)) carWall(px, pz, dt); else player.speed *= Math.exp(-0.7 * dt);
+        rideWalls();
+      } else if (pc) { // squeeze past parked cars; one standing across your way is a wall (it used to hold you there at full speed)
         const dx = player.pos.x - pc.x, dz = player.pos.z - pc.z, across = -dx * pc.uz + dz * pc.ux, sd = across >= 0 ? 1 : -1, push = (carBox2(pc).hw + 0.03 + ride.radius * 0.5 - Math.abs(across)) * sd, px = -pc.uz * push, pz = pc.ux * push;
         player.pos.x += px; player.pos.z += pz; player.speed *= Math.exp(-0.7 * dt);
         if (px * player.vel.x + pz * player.vel.z < -0.6 * Math.abs(push) * Math.abs(player.speed)) carWall(px, pz, dt);
       }
-      const tc = !air && !player.loop ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null;
+      let tc = !air && !player.loop && !mine ? W.trafficAt(player.pos.x, player.pos.z, ride.radius * 0.7, player.pos.y) : null, th = null;
+      if (mine) { const me = rideBox(); for (const c of life.cars) { if (Math.abs(c.obj.position.y - player.pos.y) > 1.5) continue; const b = trafficBoxOf(c), h = carHit(me, b); if (h && (!th || h.d > th.d)) { th = h; const dx = me.x - b.x, dz = me.z - b.z; tc = { c, along: dx * b.ux + dz * b.uz, across: -dx * b.uz + dz * b.ux, hl: b.hl, hw: b.hw, ux: b.ux, uz: b.uz, top: c.obj.position.y + c.box.h }; } } }
       if (tc && player.pos.y < tc.top - 0.2) { // bumper cars: it gets shoved and twisted, you lose speed, both drive on
         const v = player.speed, vx = player.vel.x - tc.ux * tc.c.speed, vz = player.vel.z - tc.uz * tc.c.speed, hit = Math.hypot(vx, vz);
-        const side = outOfTraffic(tc, player.pos, ride.radius * 0.7), now = performance.now();
+        const side = !th ? outOfTraffic(tc, player.pos, ride.radius * 0.7) : Math.abs(th.nx * tc.ux + th.nz * tc.uz) > 0.7 ? 'front' : 'side', now = performance.now();
+        if (th) { player.pos.x += th.nx * th.d; player.pos.z += th.nz * th.d; rideWalls(); if (th.nx * player.vel.x + th.nz * player.vel.z < -0.7 * Math.abs(v)) player.speed *= Math.exp(-5 * dt); }   // pushing against it slows you
         if (hit > 3 && now - (tc.c.bumpT || 0) > 500) {
           tc.c.bumpT = now; player.speed = v * 0.75;
           W.rockTraffic(tc.c, { down: 0.8, vx: vx * 0.45, vz: vz * 0.45, spin: (side === 'side' ? tc.along / tc.hl * Math.sign(tc.across || 1) : tc.across / tc.hw) * Math.min(3, hit * 0.2), roll: Math.sign(tc.across || 1) * Math.min(1.6, hit * 0.12) });
@@ -6931,6 +7089,7 @@ float cftWhole() {
       STRIKE.pose(body.userData, body, dt, { speed: player.speed, stride: body.userData.poseKey === 'move', air: !player.grounded || !!player.dodge, weapon: weaponMesh, dodgeK: player.dodge ? player.dodge.k : 0 });
       { const F = RIDE_FIT[body.userData.poseKey]; if (F && F.grips) body.userData.fist = Math.max(0.95, body.userData.fist); }   // still holding on
       const strikeW = STRIKE.weight();
+      if (W.onPose) W.onPose(body.userData, dt, strikeW);   // your arms round what you carry (cft-doing.js)
       // a flinch when something hits you (W.flinch): the body snaps back and settles
       if (body.userData.flinch > 0) {
         const u = body.userData, f = u.flinch; u.flinch = Math.max(0, f - dt * 5);
@@ -6943,6 +7102,7 @@ float cftWhole() {
       const ak = body.userData.aimK = (body.userData.aimK || 0) + ((W.aiming && !ride.kind && !player.climb ? 1 : 0) - (body.userData.aimK || 0)) * Math.min(1, dt * 16);
       if (!ride.kind && !player.climb && STRIKE.aimPose(body.userData, body, ak, -Math.max(-1.35, Math.min(0.9, cam.pitch - 0.3)), weaponKind, weaponMesh)) posed = true;
       if (sprayPose(dt)) posed = true;
+      if (tagPose(dt)) posed = true;
       { // on the web (2026-12-16, the user: "make the legs spread apart to a 90 degree angle with the torso and 120 degrees with
         // each other"): a flying split. Both thighs level (90 degrees to the torso), 60 degrees out to each side, knees
         // straight, toes flicking; the web hand up on the strand, the other flung out, the body swaying under it. It snaps
@@ -7000,7 +7160,7 @@ float cftWhole() {
       const c = STUNT.pivot, v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
       avatar.position.x -= v.x; avatar.position.y += c - v.y; avatar.position.z -= v.z;
     }
-    if (body) sprayHold();
+    if (body) { sprayHold(); tagHold(); }
     if (body && ride.mode === 'foot') STRIKE.trailTick(body.userData, weaponMesh);
   }
 
@@ -7309,6 +7469,7 @@ float cftWhole() {
     }
     return up;
   }
+  const LAG_S = 0.075, LAG_M = 0.55;   // the camera is this many seconds behind your speed, at most so many metres
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
     if (cineStand) standUp(false);
@@ -7328,6 +7489,11 @@ float cftWhole() {
       cam.shoulder += (Math.max(0, r) - cam.shoulder) * Math.min(1, dt * 14);
       target.x += ux * cam.shoulder * ak; target.z += uz * cam.shoulder * ak; target.y += 0.15 * CHAR_K * ak;
     } else cam.shoulder = 0.85 * CHAR_K;
+    {   // a camera with weight (2026-12-30): it sets off a moment after you and drifts on when you stop, so you see yourself lean into a run
+      const go = FXO.lag && !STILL && ride.mode !== 'drive' && !W.showOff, vx = go ? player.vel.x : 0, vz = go ? player.vel.z : 0, v = Math.hypot(vx, vz), k = Math.min(LAG_S, LAG_M / Math.max(v, 0.01)), e = 1 - Math.exp(-4.5 * dt);
+      cam.lx = (cam.lx || 0) + (vx * k - (cam.lx || 0)) * e; cam.lz = (cam.lz || 0) + (vz * k - (cam.lz || 0)) * e;
+      target.x -= cam.lx * (1 - ak); target.z -= cam.lz * (1 - ak);
+    }
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
     const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0) + (!W.showOff ? cam.dist * Math.max(CAMV.boss * cam.bossK, CAMV.tallBack * (cam.tallK || 0)) * (1 - ak) : 0);   // gliding: the camera drops back to show the wings; bossK: a MEGA is near
     cam.bossK += ((W.bossNear ? 1 : 0) - cam.bossK) * Math.min(1, dt * 1.5);   // W.bossNear: set by cft-camp while a MEGA is near
@@ -7451,7 +7617,7 @@ float cftWhole() {
     if (c.fov && Math.abs(c.fov - camera.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     avatar.visible = !c.solo;   // a big scene has its own you (cft-show.js)
     if (c.face != null && !ride.kind) { avatar.rotation.y = c.face; avatar.rotation.x = 0; }
-    if (body && (still || !ride.kind)) W.animate(body, 0, dt, c.pose || null);
+    if (body && (still || !ride.kind)) W.animate(body, c.speed || 0, dt, c.pose || null);
     cam.cur = cam.dist;   // the normal camera comes back at full distance
     SEE.cftSeeA.value.w = 0;
     followLight();
@@ -7583,11 +7749,19 @@ float cftWhole() {
     const c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix();
     sun.shadow.bias = -(0.02 + t * 0.6) / (c.far - c.near); sun.shadow.normalBias = 0.015 + t * 0.7; return t;
   }
+  const nearOn = () => FXO.near && PERF.shadows !== false && recvOn, _ln = new THREE.Vector3();
   const _lr = new THREE.Vector3(), _lu = new THREE.Vector3(), _lp = new THREE.Vector3(), UP3 = new THREE.Vector3(0, 1, 0);
   function followLight() {
     // it moves in whole texels, along the light's own axes: edges stay still while you walk
     const snap = fitShadow(); _lr.crossVectors(UP3, sunDir).normalize(); _lu.crossVectors(sunDir, _lr); _lp.set(player.pos.x, player.pos.y, player.pos.z);
     const a = _lp.dot(_lr), b = _lp.dot(_lu); _lp.addScaledVector(_lr, Math.round(a / snap) * snap - a).addScaledVector(_lu, Math.round(b / snap) * snap - b);
+    if (near && nearOn()) {   // a little ahead of you, where you look; wider at the wheel
+      const e = ride.mode === 'drive' ? 24 : 15, S = near.shadow, c = S.camera, t = 2 * e / S.mapSize.x, f = ride.mode === 'drive' ? 9 : 6;
+      if (c.right !== e) { c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); S.radius = 2 * e; S.bias = -(0.012 + t * 0.6) / (c.far - c.near); S.normalBias = 0.006 + t * 0.8; }
+      _ln.set(player.pos.x - Math.sin(cam.yaw) * f, player.pos.y, player.pos.z - Math.cos(cam.yaw) * f); const u = _ln.dot(_lr), v = _ln.dot(_lu);
+      _ln.addScaledVector(_lr, Math.round(u / t) * t - u).addScaledVector(_lu, Math.round(v / t) * t - v);
+      near.target.position.copy(_ln); near.position.copy(_ln).addScaledVector(sunDir, SUN_FAR);
+    }
     const px = _lp.x, py = _lp.y, pz = _lp.z;
     sun.target.position.set(px, py, pz);
     if (GFX) nightLight.position.set(player.pos.x + Math.sin(W.cam.yaw) * 2.6, player.pos.y + 4.6, player.pos.z + Math.cos(W.cam.yaw) * 2.6);   // behind you, on the camera's side: your back isn't a black shape
@@ -7654,8 +7828,12 @@ float cftWhole() {
     // strong as the sun, so a patch in shade was hardly darker. By day the sun now does more and the sky less (lit ground
     // about as bright as before, shade clearly darker); the night is as it was. 2026-12-28 ("bring back shadows, the world looks bad
     // without them"): a cloud took 62% of the sun and every shadow under it with it: now 24%; the sky fills a little less.
-    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
+    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? FXO.bounce ? 0 : 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
+    // light that bounces off sunny walls and streets into the shade (2026-12-30, switch 'bounce'): by day the shade is a soft neutral
+    // tone you can see into, not navy blue, and walls get a little warmth from the ground; the other half is cft-gfx BOUNCE. The sun is as
+    // strong as before, so shadows stay clear.
+    if (GFX && FXO.bounce) { hemi.color.lerp(lc.setHex(0xf4eee2), 0.45 * day); hemi.groundColor.lerp(lc.setHex(L.sun), 0.3 * day); }
     sun.intensity = L.sunI * (1 + (GFX ? 0.45 : 0.25) * day) + (GFX ? 0.14 * W.night : 0);
     nameTint.setScalar(0.4 + 0.55 * day);  // street names painted on the road
     MAT.blob.opacity = MAT.blobRect.opacity = 0.42 + 0.4 * day;   // contact shadows: softer under the night sky (lamps light from above)
@@ -7673,7 +7851,8 @@ float cftWhole() {
     if (GFX) { GFX.U.uNight.value = W.night; GFX.U.uDay.value = day; }
     // mist: thicker at night and after rain (high quality)
     updateRain(h);
-    const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) : 0; W.haze = hz;
+    const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) * 0.55 : 0;   // 0.55: the owner wants a clear picture (2026-12-30)
+    W.haze = hz;
     const mist = GFX ? Math.max(rainNow, hz * 0.85) : 0;   // rain, dawn mist and night haze hang a veil between the houses
     scene.fog.near = GFX ? (110 - W.night * 88) * (1 - 0.7 * mist) : 120 - W.night * 40; scene.fog.far = GFX ? (600 - W.night * 250) * (1 - 0.38 * mist) : 600 - W.night * 180;
     if (scene.fog.far > PERF.viewR * 0.94) { scene.fog.far = PERF.viewR * 0.94; scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.45); }   // a short view (Smooth, Potato) ends in haze, not at an edge
@@ -7699,7 +7878,7 @@ float cftWhole() {
       if (GFX) { cb.copy(skyCol).lerp(_c.setHex(L.sun), 0.35 + 0.4 * lowSun).multiplyScalar(1.05 + 0.14 * lowSun); if (W.night > 0.8) cb.copy(skyCol).lerp(_c.setHex(0x7d92d8), 0.3); GFX.hazeC[0] = cb.r; GFX.hazeC[1] = cb.g; GFX.hazeC[2] = cb.b; }
       if (POST) {   // split tone of the hour: cool shadows, warm lights; stronger in the golden hour, blue at night
         const w = [day * (1 - Math.min(1, lowSun)), Math.min(1, lowSun), W.night * (1 - Math.min(1, lowSun))], mixT = (a, b, c) => a.map((v, j) => v * w[0] + b[j] * w[1] + c[j] * w[2]);
-        POST.shT = mixT([-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);
+        POST.shT = mixT(FXO.bounce ? [0.0, 0.0, 0.008] : [-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);
       }
     }
     starMat.opacity = Math.max(0, (W.night - 0.45) * 1.8) * (1 - Math.min(1, (GFX ? rainNow : 0) * 1.6));   // no stars through rain clouds
@@ -7747,6 +7926,36 @@ float cftWhole() {
     const off = sg.br ? Math.max(-sg.w / 2 + 0.7, Math.min(sg.w / 2 - 0.7, a.off)) : a.off, x = sx + ux * a.t - uz * off, z = sz + uz * a.t + ux * off;   // no pavement on a bridge: along its edge
     return { x, z, y: sg.lv ? LV.y(sg.lv, x, z) + liftOf(sg) : standAt(x, z), ux, uz };
   }
+  // Nobody walks or drives through a house (2026-12-30): a street whose middle runs into one is closed to them (looked at again after a while:
+  // the houses of the next tile come later). Tunnels and bridges are never closed.
+  function shut(sg) {
+    if (sg.br || sg.lv) return false;
+    if (sg.shutT > life.t) return sg.shut;
+    let s = false; const n = Math.ceil(sg.L / 2); for (let i = 0; i <= n && !s; i++) if (heightAt(sg.x1 + (sg.x2 - sg.x1) * i / n, sg.z1 + (sg.z2 - sg.z1) * i / n)) s = true;
+    sg.shutT = life.t + 8 + Math.random() * 6; return (sg.shut = s);
+  }
+  const tight = (x, z, r) => !!(heightAt(x, z) || heightAt(x + r, z) || heightAt(x - r, z) || heightAt(x, z + r) || heightAt(x, z - r));
+  // One step of somebody on foot: they walk to their place on the pavement (never jump there: a corner is a few steps across), closer to
+  // the kerb where a house stands out, back where the street ends in one, and off every wall. Returns the way they go {ux, uz}.
+  const _aim = {};
+  function walkOn(p, dt) {
+    const o = p.obj.position, a = p.a;
+    if (!(p.gap > 1.1)) advance(a, p.speed * dt, false);
+    if (p.k == null) p.k = 1;
+    Object.assign(_aim, a); _aim.t = Math.min(a.sg.L, a.t + 0.9); _aim.off = a.off * p.k;
+    let q = segPoint(_aim);
+    if (tight(q.x, q.z, 0.4)) { p.k = Math.max(0, p.k - dt * 1.6); if (!p.k && heightAt(q.x, q.z) && !(p.backT > life.t)) { p.backT = life.t + 3; a.dir = -a.dir; a.t = a.sg.L - a.t; a.off = -a.off; } }
+    else if (p.k < 1) { const k = Math.min(1, p.k + 0.12); _aim.off = a.off * k; q = segPoint(_aim); if (!tight(q.x, q.z, 0.5)) p.k = Math.min(1, p.k + dt * 0.5); }
+    _aim.t = a.t; _aim.off = a.off * p.k; q = segPoint(_aim);
+    let dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz);
+    if (d > 16 || p.lost > 4) { const n = W.agentOn(o.x, o.z, false); p.lost = 0; if (n && !shut(n.sg)) { n.off = a.sg.car === n.sg.car ? a.off : (Math.random() < 0.5 ? 1 : -1) * (n.sg.car ? n.sg.w / 2 + 0.9 : 0.3); p.a = n; } else { o.x = q.x; o.z = q.z; } q.x = o.x; q.z = o.z; q.y = standAt(o.x, o.z); return q; }
+    const s = Math.min(d, p.speed * (d > 0.35 ? 1.3 : 1.02) * dt), x0 = o.x, z0 = o.z;
+    if (d > 1e-4) { o.x += dx / d * s; o.z += dz / d * s; }
+    if (collideMap(o, 0.3)) p.lost = (p.lost || 0) + (Math.hypot(o.x - x0, o.z - z0) < s * 0.4 ? dt : 0); else p.lost = 0;
+    p.gap = Math.hypot(q.x - o.x, q.z - o.z);
+    if (p.gap > 0.5 && d > 1e-4) { q.ux = dx / d; q.uz = dz / d; }
+    q.x = o.x; q.z = o.z; q.y = standAt(o.x, o.z); return q;
+  }
   // Moves an agent along the street graph. choose(options) picks the next segment (default random).
   function advance(a, dist, carOnly, choose) {
     a.t += dist;
@@ -7754,7 +7963,7 @@ float cftWhole() {
     while (a.t > a.sg.L && guard++ < 4) {
       const over = a.t - a.sg.L;
       const ex = a.dir > 0 ? a.sg.x2 : a.sg.x1, ez = a.dir > 0 ? a.sg.z2 : a.sg.z1;
-      let opts = nextSegs(ex, ez, a.sg, carOnly);
+      const opts = nextSegs(ex, ez, a.sg, carOnly).filter(q => !shut(q[0]));
       if (!opts.length) { a.dir = -a.dir; a.t = over; continue; }
       const pick = choose ? choose(opts, ex, ez) : opts[Math.floor(Math.random() * opts.length)];
       a.sg = pick[0]; a.dir = pick[1]; a.t = over;
@@ -7810,12 +8019,27 @@ float cftWhole() {
     const g = new THREE.Group(), wm = W.vehicle(kind, color); fig.position.set(0, (kind === 'bike' ? 0.32 : 0.15) * CHAR_K, 0); if (kind === 'skateboard') fig.rotation.y = Math.PI / 2 * 0.9;
     wm.scale.setScalar(CHAR_K); g.add(fig, wm); g.userData.wheels = wm; return g;
   };
+  // Where the next one starts: with few people round you (6 within 45 m) close by, out of sight, and coming your way (2026-12-30: there was
+  // on average one person near enough to be heard); else anywhere about.
+  // a block with half its colour back or more draws people: W.love (0..1, cft-chaos.js) = how much of it is back here
+  const loved = () => ((W.love || 0) >= 0.5 ? TW.loved : 1);
+  function nearNew(minD) {
+    const px = player.pos.x, pz = player.pos.z; let n = 0;
+    for (const q of life.peds) if (Math.hypot(q.obj.position.x - px, q.obj.position.z - pz) < 45) n++;
+    if (n < TW.pedsNear * loved() && minD > 20) {
+      const fx = -Math.sin(W.cam ? W.cam.yaw : 0), fz = -Math.cos(W.cam ? W.cam.yaw : 0);
+      const p = randomWalkSpot(px, pz, 22, 60, LEVELS((x, z) => { const d = Math.hypot(x - px, z - pz); return d > 42 || (x - px) * fx + (z - pz) * fz < d * 0.2; }));
+      if (p) { p.come = true; return p; }
+    }
+    return randomWalkSpot(px, pz, minD, 125, LEVELS(() => true));
+  }
   function spawnPed(minD, o) {   // o: {type, x, z} = this kind of person, here (cft-crowd.js: friends, scenes)
-    const p = o ? { x: o.x, z: o.z } : randomWalkSpot(player.pos.x, player.pos.z, minD, 125, LEVELS(() => true));
+    const p = o ? { x: o.x, z: o.z } : nearNew(minD);
     if (!p) return;
     const a = W.agentOn(p.x, p.z, false);
-    if (!a) return;
+    if (!a || shut(a.sg)) return;
     a.dir = Math.random() < 0.5 ? 1 : -1;
+    if (p.come) a.dir = (a.sg.x2 - a.sg.x1) * (player.pos.x - p.x) + (a.sg.z2 - a.sg.z1) * (player.pos.z - p.z) > 0 ? 1 : -1;
     a.t = a.dir > 0 ? a.t : a.sg.L - a.t;
     const side = Math.random() < 0.5 ? 1 : -1;
     a.off = a.sg.car ? side * (a.sg.w / 2 + 0.9) : side * 0.4 * Math.random();
@@ -7842,6 +8066,7 @@ float cftWhole() {
     const ped = { a, obj, fig, wm, speed, pause: 0, look, id: Math.random() * 1e9 | 0, dog: null, chatted: 0, type, sway: 0.3 + Math.random() * 1.9 };
     if (!o && type === 'walk' && Math.random() < 0.14) { ped.dog = W.animal('dog', [0xc8894a, 0x2b2b2b, 0xf0e6d6, 0x8a5a2b, 0xd9b38c][Math.random() * 5 | 0]); scene.add(ped.dog); }
     if (type === 'walk' && Math.random() < 0.15) ped.pause = 3 + Math.random() * 6;
+    { const q = segPoint(a); obj.position.set(q.x, q.y, q.z); if (!a.sg.br && !a.sg.lv) collideMap(obj.position, 0.35); }
     scene.add(obj);
     life.peds.push(ped);
     if (!o && CROWD) CROWD.spawned(ped);
@@ -7858,11 +8083,11 @@ float cftWhole() {
     const p = randomWalkSpot(player.pos.x, player.pos.z, minD, 190, LEVELS((x, z, sg) => sg.car && sg.w >= 7));
     if (!p) return;
     const a = W.agentOn(p.x, p.z, true);
-    if (!a) return;
+    if (!a || shut(a.sg)) return;
     a.dir = Math.random() < 0.5 ? 1 : -1;
     a.t = a.dir > 0 ? a.t : a.sg.L - a.t;
     a.off = laneOff(a.sg);
-    for (const o of life.cars) if (Math.hypot(o.obj.position.x - p.x, o.obj.position.z - p.z) < 9) return; // not on top of another car
+    { const q = segPoint(a); for (const o of life.cars) if (Math.hypot(o.obj.position.x - q.x, o.obj.position.z - q.z) < 9 + o.box.hl) return; } // not on top of another car
     const kind = TRAFFIC[Math.random() * TRAFFIC.length | 0];
     const silly = !LOW && kind !== 'bus' && kind !== 'truck' && kind !== 'police' && Math.random() < 0.085 ? W.SILLY_CARS[Math.random() * W.SILLY_CARS.length | 0] : null;
     const obj = W.vehicle(kind, CAR_TINT[Math.random() * CAR_TINT.length | 0], { silly });
@@ -8066,7 +8291,11 @@ float cftWhole() {
   }
   function settle(st) {
     const pl = st.pl, m = st.main, was = pl.pin, q = stairsSpot(m.x, m.z, 70) || stairsSpot(m.x, m.z, 160);
-    if (!q) { st.wait = life.t + 5; return; }
+    if (!q) {   // no room for stairs anywhere near: after a few tries you ride from the pavement itself
+      st.wait = life.t + 5; st.tries = (st.tries || 0) + 1; const w = st.tries >= 3 && W.nearestWalk(m.x, m.z, 160);
+      if (w) { pl.noStairs = true; pl.pin = { x: w.x, z: w.z, yaw: w.yaw || 0 }; if (W.onMetro) W.onMetro(pl, was); st.wait = 1e12; }
+      return;
+    }
     pl.spot = q; const r = PIT.hl + PIT.mouth;
     pl.pin = { x: q.x + q.ux * r, z: q.z + q.uz * r, yaw: Math.atan2(-q.ux, -q.uz) };
     dropSign(pl.id); if (W.onMetro) W.onMetro(pl, was);
@@ -8240,6 +8469,45 @@ float cftWhole() {
   W.underAwning = (x, z) => { for (const s of signs.values()) { const w = s.wall; if (!w || !s.obj.userData.aw) continue; const dx = x - w.x, dz = z - w.z, b = dx * w.nx + dz * w.nz; if (b > -0.3 && b < 1.7 && Math.abs(dx * w.ux + dz * w.uz) < s.bw / 2 + 0.35) return true; } return false; };
   W.wallOf = pl => { if (pl.kind === 'metro') return null; const s = signs.get(pl.id); return s ? s.wall : wallFor(pl); };   // the wall a shop's sign hangs on: {x, z, nx, nz (outwards), ux, uz, w} or null
 
+  // Traffic keeps its distance (2026-12-31). Every car knows its next street before the corner (c.next), so it can look round it.
+  const byKey = (sg, end) => { const k = end > 0 ? 'x2T' : 'x1T'; if (!(sg[k] > life.t)) { sg[k] = life.t + 12; sg[k + 'n'] = nextSegs(end > 0 ? sg.x2 : sg.x1, end > 0 ? sg.z2 : sg.z1, sg, true).length; } return sg[k + 'n']; };   // how many streets go on from this end
+  const endOf = a => a.dir > 0 ? [a.sg.x2, a.sg.z2] : [a.sg.x1, a.sg.z1];
+  const pickNext = c => opts => opts.find(q => c.next && q[0] === c.next[0]) || opts[Math.random() * opts.length | 0];
+  // metres of free road in front of its bumper (up to 20), along its lane and round the corner it will take
+  function roomAhead(c, pt, me) {
+    let room = 20; const a = c.a, left = a.sg.L - a.t, B = c.box, ry = c.obj.rotation.y, fx = -Math.sin(ry), fz = -Math.cos(ry);
+    if (left < 14 && (!c.next || c.nextOf !== a.sg)) { const [x, z] = endOf(a), l = nextSegs(x, z, a.sg, true).filter(q => !shut(q[0])); c.next = l.length ? l[Math.random() * l.length | 0] : null; c.nextOf = a.sg; }
+    let turn = null;
+    if (left < 14 && c.next && c.nextOf === a.sg) { const t = { sg: c.next[0], dir: c.next[1], t: 0, off: laneOff(c.next[0]) }; turn = []; for (let d = 1.5; d < 9 && d < t.sg.L; d += 2.5) { t.t = d; const q = segPoint(t); turn.push([left + d, carBoxAt(q.x, q.z, q.ux, q.uz, B)]); } }
+    const see = (b, still) => {
+      const dx = b.x - pt.x, dz = b.z - pt.z; if (dx * dx + dz * dz > 900) return;
+      const f = dx * pt.ux + dz * pt.uz, s = Math.abs(-dx * pt.uz + dz * pt.ux), cs = Math.abs(b.ux * pt.ux + b.uz * pt.uz), sn = Math.abs(b.ux * pt.uz - b.uz * pt.ux);
+      const g = f - b.hl * cs - b.hw * sn - B.hl;
+      if (f > 0 && g > -1.5 && g < left + B.hl && s < B.hw + b.hw * cs + b.hl * sn + 0.12) room = Math.min(room, Math.max(0, g));
+      if (fx * pt.ux + fz * pt.uz < 0.97) { const f2 = dx * fx + dz * fz, s2 = Math.abs(-dx * fz + dz * fx), c2 = Math.abs(b.ux * fx + b.uz * fz), n2 = Math.abs(b.ux * fz - b.uz * fx), g2 = f2 - b.hl * c2 - b.hw * n2 - B.hl; if (f2 > 0 && g2 > -0.5 && g2 < 2.5 && s2 < B.hw + b.hw * c2 + b.hl * n2) room = Math.min(room, Math.max(0, g2)); }   // still turning: where the nose points, too
+      if (turn) for (const [d, q] of turn) if (d - 2.5 < room && carHit(q, b)) { room = Math.min(room, Math.max(0, d - 2.5)); break; }
+    };
+    if (me) see(me);
+    for (const o of life.cars) if (o !== c && Math.abs(o.obj.position.y - pt.y) < 2.5) see(trafficBoxOf(o));
+    // a corner of three streets or more: who is nearer goes first
+    if (left > B.hl + 2 && left < 12 && byKey(a.sg, a.dir) >= 2) {
+      const [x, z] = endOf(a);
+      for (const o of life.cars) {
+        if (o === c || o.waiting || o.a.sg === a.sg || o.still > 2.5 || Math.abs(o.obj.position.y - pt.y) > 2.5) continue;
+        const e = endOf(o.a), ol = o.a.sg.L - o.a.t; if (Math.hypot(e[0] - x, e[1] - z) > 3 || ol > 10) continue;
+        if (ol < left - 0.01) { room = Math.min(room, Math.max(0, left - B.hl - 2.5)); break; }
+      }
+    }
+    return room;
+  }
+  // would it stand deeper in another car there than it does now? (the last word: whatever the look ahead missed)
+  function bumps(c, now, then, me) {
+    const y = c.obj.position.y;
+    for (let i = me ? -1 : 0; i < life.cars.length; i++) { const o = i < 0 ? null : life.cars[i]; if (o === c || (o && Math.abs(o.obj.position.y - y) > 2)) continue; const b = o ? trafficBoxOf(o) : me, h = carHit(then, b); if (h && h.d > 0.02) { const h0 = carHit(now, b); if (h.d > (h0 ? h0.d : 0) + 0.001) return true; } }
+    return false;
+  }
+  const _look = new THREE.Vector3(), inView = o => { _look.copy(o.position).project(camera); return _look.z < 1 && Math.abs(_look.x) < 1.15 && Math.abs(_look.y) < 1.3; };
+
   let lifeTimer = 0, lifeSlow = 0;
   function updateLife(dt) {
     const px = player.pos.x, pz = player.pos.z;
@@ -8255,6 +8523,11 @@ float cftWhole() {
         const p = life.peds[i];
         if (Math.hypot(p.obj.position.x - px, p.obj.position.z - pz) > 165 && !p.keep) { removeObj(p.obj); if (p.dog) removeObj(p.dog); life.peds.splice(i, 1); }
       }
+      // the street is full but nobody is near you: the one furthest away makes room for somebody round the corner (nearNew)
+      if (life.peds.length >= life.max * 0.8) {
+        let n = 0, far = -1, fd = 80; life.peds.forEach((q, i) => { const d = Math.hypot(q.obj.position.x - px, q.obj.position.z - pz); if (d < 45) n++; if (d > fd && !q.keep && !q.ctl && !q.act && !q.lead && !q.mate) { fd = d; far = i; } });
+        if (n < TW.pedsNear * loved() && far >= 0) { const q = life.peds[far]; removeObj(q.obj); if (q.dog) removeObj(q.dog); life.peds.splice(far, 1); }
+      }
       for (let i = life.cars.length - 1; i >= 0; i--) {
         const c = life.cars[i];
         if (Math.hypot(c.obj.position.x - px, c.obj.position.z - pz) > 230) { removeObj(c.obj); life.cars.splice(i, 1); }
@@ -8269,21 +8542,20 @@ float cftWhole() {
       // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
       // since 2026-12-29 a person one time, a car the next: both in one frame was the stutter you felt while running
       const full = life.peds.length >= 10 && life.cars.length >= 5; life.turn = !life.turn; if (full) lifeTimer = 0.25;
-      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn ? 0 : 1) && life.peds.length < life.max * mul; k++) spawnPed(life.peds.length < 10 ? 12 : 38);
+      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn ? 0 : 1) && life.peds.length < life.max * mul * Math.min(1.3, loved()); k++) spawnPed(life.peds.length < 10 ? 12 : 38);
       for (let k = 0; k < (life.cars.length < 5 ? 2 : full && !life.turn ? 0 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
     if (CROWD) CROWD.tick(dt);
     for (const p of life.peds) {
-      if (p.ctl) { if (CROWD && p.act) CROWD.drop(p); continue; } // the game is moving this one (a flash mob, a chase, a date)
+      const by = Math.abs(p.obj.position.x - px) < 80 && Math.abs(p.obj.position.z - pz) < 80 && !(p.a.sg.br || p.a.sg.lv);
+      if (p.ctl) { if (CROWD && p.act) CROWD.drop(p); if (by && p.obj.position.y - standAt(p.obj.position.x, p.obj.position.z) < 1.2) collideMap(p.obj.position, 0.3); continue; } // the game is moving this one (a flash mob, a chase, a date)
       if (p.hold > 0) { p.hold -= dt; const seat = p.act && p.act.st === 'do' && W.lowPoses[p.act.pose]; W.animate(p.fig, 0, dt, seat ? (p.act.up ? 'cSit' : 'cGround') : p.holdPose || (p.type === 'bike' ? 'pedal' : null)); continue; }
-      if (CROWD && (!p.a.sg.br || p.act) && CROWD.before(p, dt)) continue;
+      if (CROWD && (!p.a.sg.br || p.act) && CROWD.before(p, dt)) { if (by) collideMap(p.obj.position, 0.26); continue; }
       if (p.pause > 0) { p.pause -= dt; W.animate(p.fig, 0, dt); if (p.dog) W.animate(p.dog, 0, dt); continue; }
       if (p.type === 'walk' && Math.random() < dt * 0.01) p.pause = 2 + Math.random() * 5;
-      advance(p.a, p.speed * dt, false);
-      const pt = segPoint(p.a);
-      // keep peds out of walls: pull toward the street centre if the sidewalk spot is inside a building
-      if (!p.a.sg.br && heightAt(pt.x, pt.z)) { p.a.off *= 0.9; }
+      let pt;
+      if (p.a.sg.br || p.a.sg.lv) { advance(p.a, p.speed * dt, false); pt = segPoint(p.a); } else pt = walkOn(p, dt);
       { const y0 = p.obj.position.y, dy = pt.y - y0; p.obj.position.set(pt.x, Math.abs(dy) < 0.6 ? y0 + dy * Math.min(1, dt * 12) : pt.y, pt.z); }   // up a kerb in a glide, not a jump
       p.obj.rotation.y += angDiff(Math.atan2(-pt.ux, -pt.uz), p.obj.rotation.y) * Math.min(1, dt * 6);
       W.animate(p.fig, p.speed, dt, p.type === 'skate' ? 'ride' : p.type === 'bike' ? 'pedal' : null);
@@ -8296,28 +8568,36 @@ float cftWhole() {
         W.animate(p.dog, p.speed, dt);
       }
     }
+    let jam = null; const mineBox = rideBox(); if (mineBox) mineBox.y = player.pos.y;
     for (const c of life.cars) {
-      const pt = segPoint(c.a);
+      const pt = segPoint(c.a), me = mineBox && Math.abs(player.pos.y - pt.y) < 2 ? mineBox : null;
       // stop for the player or a car ahead
       let block = false;
       const ah = c.len / 2 + 2, ax = pt.x + pt.ux * ah, az = pt.z + pt.uz * ah;
-      if (Math.hypot(ax - px, az - pz) < 4.2 && Math.abs(player.pos.y - pt.y) < 2) block = true;
+      if (!mineBox && Math.abs(player.pos.y - pt.y) < 2) { const dx = px - pt.x, dz = pz - pt.z, f = dx * pt.ux + dz * pt.uz; if (f > 0 && f < c.box.hl + 4.5 && Math.abs(-dx * pt.uz + dz * pt.ux) < c.box.hw + 0.9) block = true; }   // you in its lane; on the pavement beside it you are in nobody's way
       if (!block && W.trafficBlock && W.trafficBlock(ax, az, c, dt)) block = true;   // something built on the road (cft-build.js)
-      if (!block) for (const o of life.cars) { if (o !== c && Math.abs(o.obj.position.y - pt.y) < 2.5 && Math.hypot(o.obj.position.x - ax, o.obj.position.z - az) < 1.5 + o.len / 2) { block = true; break; } }
-      if (block && c.honk <= 0 && Math.hypot(ax - px, az - pz) < 4.2) { c.honk = 6; W.say(c.obj, ['Beep beep!', 'Honk!', 'Coming through!', 'Hey, the road!', 'Move it, pal!', 'HOOOONK!'][Math.random() * 6 | 0], 1.6); if (W.onHonk) W.onHonk(c); }
+      const you = block, room = block ? 0 : roomAhead(c, pt, me);
+      if ((you || (me && room < 2)) && c.honk <= 0 && Math.hypot(ax - px, az - pz) < 5) { c.honk = 6; W.say(c.obj, ['Beep beep!', 'Honk!', 'Coming through!', 'Hey, the road!', 'Move it, pal!', 'HOOOONK!'][Math.random() * 6 | 0], 1.6); if (W.onHonk) W.onHonk(c); }
       // traffic lights: stop at the line on red (and on yellow, unless already crossing)
       if (!block) {
         const sg = c.a.sg, node = c.a.dir > 0 ? sg.n2 : sg.n1, left = sg.L - c.a.t;
         if (node && node.sig && left < 16 && left > 6) { const st = sigState(node, c.a.dir > 0 ? sg.g2 : sg.g1); if (st === 0 || (st === 1 && left > 10)) { block = true; c.waiting = true; } }
       }
       if (!block) c.waiting = false;
-      const want = block ? 0 : c.max;
+      const want = block ? 0 : Math.min(c.max, Math.sqrt(12 * Math.max(0, room - 1.1)));
       const v0 = c.speed, y0 = c.ry == null ? c.obj.rotation.y : c.ry;   // c.ry: the lane's direction, without a twist from a bump
       c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
       c.honk -= dt;
-      c.a.off += (laneOff(c.a.sg) - c.a.off) * Math.min(1, dt * 5);
-      advance(c.a, c.speed * dt, true);
+      // where a house stands out over the lane the car keeps to the middle; round a corner it glides into the new lane
+      if (!c.a.sg.br && !c.a.sg.lv) { const h = c.box.hl; c.k = c.k == null ? 1 : c.k; if (boxInHouse(pt.x + pt.ux * h, pt.z + pt.uz * h, pt.ux, pt.uz, h * 1.6, c.box.hw + 0.15)) c.k = Math.max(0, c.k - dt * 2.5); else if (c.k < 1) c.k = Math.min(1, c.k + dt * 0.4); }
+      c.a.off += (laneOff(c.a.sg) * (c.k == null ? 1 : c.k) - c.a.off) * Math.min(1, dt * 5);
+      const sg0 = c.a.sg, d0 = c.a.dir, back = { sg: sg0, dir: d0, t: c.a.t }, keep = [c.jx, c.jz, c.ox, c.oz, c.or], from = trafficBoxOf(c); advance(c.a, c.speed * dt, true, pickNext(c));
+      c.still = c.waiting || you ? 0 : c.speed < 0.6 ? (c.still || 0) + dt : Math.max(0, (c.still || 0) - dt * 4);
+      if (c.still > 7 && !(c.turnT > life.t)) { c.turnT = life.t + 9; c.a.dir = -c.a.dir; c.a.t = Math.max(0, c.a.sg.L - c.a.t); c.next = null; }   // nobody gives way: it turns round
+      if (c.still > 14 && (!inView(c.obj) || Math.hypot(pt.x - px, pt.z - pz) > 70)) jam = c;   // and one you can't see makes room for another
       const q = segPoint(c.a);
+      if ((c.a.sg !== sg0 || c.a.dir !== d0) && dt < 0.2) { c.jx = (c.jx || 0) + pt.x - q.x + pt.ux * c.speed * dt; c.jz = (c.jz || 0) + pt.z - q.z + pt.uz * c.speed * dt; if (Math.hypot(c.jx, c.jz) > 14) c.jx = c.jz = 0; }
+      if (c.jx || c.jz) { const e = Math.exp(-dt * 2.6); c.jx *= e; c.jz *= e; if (Math.abs(c.jx) + Math.abs(c.jz) < 0.02) c.jx = c.jz = 0; q.x += c.jx; q.z += c.jz; }
       c.ry = y0 + angDiff(Math.atan2(-q.ux, -q.uz), y0) * Math.min(1, dt * 5);
       if (c.hv || c.hy || c.vx || c.vz || c.vr || c.or) {   // springs after a bounce or a bump: down and up, pushed aside and back into its lane
         const h = Math.min(dt, 0.04);
@@ -8330,6 +8610,11 @@ float cftWhole() {
         const ch = c.obj.userData.car && c.obj.userData.car.ch;
         if (ch) { if (c.chY == null) c.chY = ch.position.y; ch.position.y = c.chY + Math.min(0, c.hy); }   // the body sinks on its wheels...
       }
+      { const y = c.ry + (c.or || 0), o = c.obj.position;
+        if (c.placed && dt > 0 && bumps(c, from, carBoxAt(q.x + (c.ox || 0), q.z + (c.oz || 0), -Math.sin(y), -Math.cos(y), c.box), me)) {   // no room: it stays where it is
+          Object.assign(c.a, back); [c.jx, c.jz, c.ox, c.oz, c.or] = keep; c.vx = c.vz = c.vr = 0; c.ry = y0; c.speed = Math.min(c.speed, 0.2); o.y = q.y + Math.max(0, c.hy || 0); if (dt > 0) W.rollCar(c.obj, dt, 0, 0, 0, (0 - v0) / dt * 0.3); continue;
+        } }
+      c.placed = true;
       c.obj.position.set(q.x + (c.ox || 0), q.y + Math.max(0, c.hy || 0), q.z + (c.oz || 0));   // ...then the whole car hops
       c.obj.rotation.y = c.ry + (c.or || 0);
       if (dt > 0) W.rollCar(c.obj, dt, c.speed, 0, -angDiff(c.ry, y0) / dt * c.speed, (c.speed - v0) / dt);
@@ -8337,6 +8622,7 @@ float cftWhole() {
       if (c.a.sg.lv) c.obj.rotation.x = Math.atan((LV.y(c.a.sg.lv, q.x + q.ux * 1.8, q.z + q.uz * 1.8) - LV.y(c.a.sg.lv, q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
       else c.obj.rotation.x = Math.atan((groundAt(q.x + q.ux * 1.8, q.z + q.uz * 1.8) - groundAt(q.x - q.ux * 1.8, q.z - q.uz * 1.8)) / 3.6);
     }
+    if (jam) { removeObj(jam.obj); life.cars.splice(life.cars.indexOf(jam), 1); }
     for (const f of life.birds) {
       const near = Math.hypot(f.x - px, f.z - pz) < 5.5 || f.gone > 0;
       if (near && !f.gone) { f.gone = 0.01; f.birds.forEach(b => { b.fly = 1; b.vx = (Math.random() - 0.5) * 6; b.vz = (Math.random() - 0.5) * 6; b.vy = 4 + Math.random() * 3; }); W.onBirds && W.onBirds(f); }
@@ -8702,17 +8988,18 @@ float cftWhole() {
     opts = opts || {};
     if (opts.simulate !== false) PM('player', () => updatePlayer(dt));
     PM('tiles', () => pumpTiles(player.pos.x, player.pos.z, opts.budget || 6));
+    const you = dt; if (opts.still) dt = 1e-5;   // time stands still for everybody but you (cft-focus.js)
     if (opts.life !== false) PM('life', () => updateLife(dt));
     if (W.afterLife) W.afterLife(dt);   // cft-wacky.js: moves you, people and cars about once everyone has been placed
     updateFollowers(dt);
-    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0 || (b.hush && !W.sayGate(b.obj))) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
+    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.t <= 0 || (b.hush && !(W.hushGate || W.sayGate)(b.obj))) { b.obj.remove(b.sp); b.sp.material.dispose(); bubbles.splice(i, 1); } }
     updateFx(dt);
     updateArcs(dt);
     updateSmash(dt);
     { const G = TREEU.cftGale.value, a = 0.65 + 0.5 * Math.sin(TREEU.uWind.value * 0.013); TREEU.uWind.value += dt; G.x = Math.cos(a); G.y = Math.sin(a); G.z = TREEU.uWind.value; G.w = STILL || !FXO.gust ? 0 : 0.6 + 0.5 * Math.max(W.rain || 0, rainNow); }
     PM('lod', () => updateLod(dt));
     PM('detail', () => updateDetail(dt));
-    updateCamera(dt);
+    updateCamera(you);
     if (W.afterCamera) W.afterCamera(dt);   // the mission arrow (cft-game.js): placed once you and the camera stand where they will be drawn
     PM('sky', () => updateSky(dt));
     PM('air', () => updateAir(dt));
@@ -8852,6 +9139,10 @@ float cftWhole() {
   function draw(live) {
     updatePools();
     if (!LOW && PERF.shadows) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
+    if (near) {   // renderer.shadowMap.needsUpdate asks for the wide map; the near one has its own beat
+      if (renderer.shadowMap.needsUpdate) sun.shadow.needsUpdate = true;
+      if (nearOn() && (!PERF.level || !live || gov.frames % 2 === 0)) { near.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; }
+    }
     if (live) { const now = performance.now(); if (gov.last) perfTick((now - gov.last) / 1000); gov.last = now; }
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
     if (body && body.userData.hair && !body.userData.model) {   // your own built figure's hair sways too (one figure: free)

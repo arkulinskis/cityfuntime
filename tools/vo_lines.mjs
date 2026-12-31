@@ -3,6 +3,7 @@
 //   node tools/vo_lines.mjs            -> JSON on stdout: {lines: [{key, variant, speaker, raw, say}], caps: [...]}
 // The clip key comes from cft-cine.js (CFTCine.speaker / CFTCine.key), the same code the game uses to find a clip,
 // so a line's voice is found again as long as its text, speaker and voice context ({place} at the intro) are unchanged.
+import { DATA } from './engine_files.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -14,7 +15,7 @@ const TALES = process.argv.includes('--tales');
 const ctx = { console };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['cft-content.js', 'cft-story-data.js', 'cft-rogues-data.js', ...(TALES ? ['cft-tale-data.js'] : []), 'cft-blocks-data.js', 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
+for (const f of [...DATA.filter(f => !/street/.test(f) && (TALES || !/tale/.test(f))), 'cft-cine.js']) vm.runInContext(readFileSync(path.join(assets, f), 'utf8'), ctx, { filename: f });
 const D = ctx.CFT_DATA, C = ctx.CFTCine;
 
 // Words in capitals: true acronyms keep a spoken form, everything else is shouting and is said as a normal word
@@ -83,6 +84,13 @@ if (!TALES) for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // th
 for (const ch of D.CHAPTERS) {
   const raw = C.chapterRaw(ch);
   out.push({ key: C.key('narrator', raw, ''), variant: null, speaker: 'narrator', raw, say: voiceText(C.chapterSay(ch), '', null) });
+}
+// Percy Premium, King Gnorbert, and your sweetheart on what you have done (cft-payback-data.js)
+if (!TALES && D.PAYBACK) {
+  for (const k in D.FAMILY.LINES) for (const l of D.FAMILY.LINES[k]) add('sam', l, '', 'scene');   // cft-family.js
+  for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king], ['barkimedes', D.PAYBACK.tree]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
+  for (const id in D.GRUDGE.BOSS) { const b = D.GRUDGE.BOSS[id]; for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene'); }   // cft-grudge-data.js
+  for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer
 for (const raw of C.SHOUT.lines(D)) if (!had.has(raw)) out.push({ key: C.key('announcer', raw, ''), variant: null, speaker: 'announcer', raw, say: voiceText(raw, '', null) });

@@ -27,7 +27,7 @@ float gfbm(vec2 p) { return gn2(p) * 0.55 + gn2(p * 2.07 + 13.1) * 0.3 + gn2(p *
 
 // ------------------------------------------------------------------ facades
 const WALL_HEAD = NOISE + `
-uniform float uNight, uDay, uDbg, uTime, uFx, uRoom, uCalm, uIvy;
+uniform float uNight, uDay, uDbg, uTime, uFx, uRoom, uCalm, uIvy, uGlass; uniform vec4 uSunD, uSunCol;
 // One calm, warm colour per window for the whole night (2026-12-25, toxic round 3: "haunted disco windows"): every house has its
 // own shade (gHouse), from candle amber to soft cream, and each room sits a little beside it.
 float gHouse = 0.5;
@@ -199,6 +199,28 @@ vec3 reflSky(vec3 vt) {
   vec3 city = mix(vec3(0.24, 0.23, 0.25), uSkyLow * 0.5, 0.3);
   return mix(city, sky, smoothstep(-0.02, 0.22, ry)) * (0.9 - 0.3 * uNight);
 }
+// Real reflections in the windows (2026-12-30): the ray that bounces off a pane goes to a street across the road worked out on
+// the spot (houses 9 m wide, each its own height, colour and rows of windows), and over their roofs to the sky with its clouds
+// and the sun. Every pane hangs a hair crooked, like real ones, so no two show the same piece and one here and there flashes in
+// the sun. yh = metres above the street, dist = metres to your eye, fw = metres a pixel covers. No picture is drawn twice for it.
+vec3 reflCity(vec3 V, vec3 N, vec3 T, float yh, float fw, float pane, float dist) {
+  vec3 n2 = normalize(N + T * (gh21(vec2(pane, 61.0)) - 0.5) * 0.05 + vec3(0.0, (gh21(vec2(pane, 62.0)) - 0.5) * 0.045, 0.0));
+  n2 = normalize(n2 + T * (gn2(vWP.xy * 1.9 + vWP.z * 1.9) - 0.5) * 0.012);          // old glass is not flat
+  vec3 R = reflect(-V, n2); float rn = max(dot(R, N), 0.03), far = 17.0 / rn, y = yh + R.y * far, u = dot(vWP, T) + dot(R, T) * far;
+  float px = fw * (1.0 + far / max(dist, 1.0)), id = floor(u / 9.0), h1 = gh21(vec2(id, 71.0)), h2 = gh21(vec2(id, 72.0)), top = 7.0 + 8.0 * h1, soft = 1.0 - smoothstep(1.5, 9.0, px);
+  float up = clamp(R.y, 0.0, 1.0); vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(0.02, 0.75, up));
+  vec2 cu = R.xz / (up + 0.16) * 1.25 + vec2(uTime * 0.011, uTime * 0.006); float cl = gn2(cu) * 0.55 + gn2(cu * 2.1 + 4.0) * 0.3 + gn2(cu * 4.3) * 0.15;
+  sky = mix(sky, vec3(1.0, 0.99, 0.97) * (0.35 + 0.65 * uDay) * mix(vec3(1.0), uSunCol.rgb, 0.4), smoothstep(0.5, 0.72, cl) * 0.8 * smoothstep(0.02, 0.2, up) * (1.0 - 0.8 * uNight));
+  float s = max(dot(R, uSunD.xyz), 0.0), s2 = s * s; s2 *= s2; s2 *= s2; s2 *= s2;
+  sky += uSunCol.rgb * uSunD.w * (0.35 * s2 + 7.0 * smoothstep(0.9988, 0.9996, s));
+  vec3 wall = mix(vec3(0.5, 0.29, 0.22), h2 < 0.5 ? vec3(0.6, 0.56, 0.5) : vec3(0.42, 0.4, 0.4), step(0.35, h2)) * (0.75 + 0.4 * h1);
+  vec2 wq = vec2(fract(u / 2.25) * 2.25, mod(y, 3.3)); float win = step(0.6, wq.x) * step(wq.x, 1.65) * step(0.9, wq.y) * step(wq.y, 2.6) * step(0.0, y);
+  wall = mix(wall * 0.86, mix(wall, mix(vec3(0.2, 0.25, 0.32), vec3(1.0, 0.74, 0.42), uNight * step(0.55, gh21(vec2(floor(u / 2.25), floor(y / 3.3))))), win), soft);
+  float lit = 0.42 + 0.58 * clamp(dot(uSunD.xyz, -N) * 1.6, 0.0, 1.0);   // the far side of the street in the sun or in its own shade
+  wall *= mix(vec3(0.1, 0.11, 0.17), mix(vec3(1.0), uSunCol.rgb, 0.5 * lit) * lit, uDay) + win * soft * uNight * 0.7;
+  if (y < 0.0) wall = vec3(0.3, 0.3, 0.32) * (0.12 + 0.55 * uDay);
+  return mix(wall, sky, smoothstep(top - 0.05 - px, top + 0.05 + px, y)) * (0.95 - 0.35 * uNight);
+}
 float gOpen = 0.0;   // 1 = a window, a door, a shopfront: no ivy there (see ivy())
 // The bottom of a house (2026-12-27, the user: "the bottom of the houses is too plain"): the base course cft-world sets in front
 // of the wall (vWA.x = 7 + the wall's style, vWA.z = its height). Cut stone, field stone, dark brick or scored cement by house,
@@ -352,6 +374,7 @@ void facade0(vec3 base) {
       alb = tint * 0.25; rough = 0.04; metal = 0.55;
       float fres = 0.25 + 0.6 * pow(1.0 - clamp(vt.z, 0.0, 1.0), 3.0);
       vec3 sky = reflSky(vt);
+      if (uGlass > 0.5) { fres = 0.42 + 0.5 * pow(1.0 - clamp(vt.z, 0.0, 1.0), 3.0); fres *= shopFloor ? 0.45 : 1.0 - 0.45 * lit; sky = reflCity(V, N, T, m.y, fw, wseed, distance(cameraPosition, vWP)); tint = mix(tint, vec3(0.3333), 0.45); }
       emi = rc * 0.35 * (1.0 - fres) + sky * fres * mix(vec3(1.0), tint * 3.0, 0.35);
     }
     nt = vec3(0.0, 0.0, 1.0);
@@ -452,6 +475,7 @@ void facade0(vec3 base) {
             // glass reflects the sky, more at a glancing angle (Fresnel); the room shows through the rest
             float fres = 0.08 + 0.5 * pow(1.0 - clamp(vt.z, 0.0, 1.0), 4.0);
             vec3 sky = reflSky(vt);
+            if (uGlass > 0.5) { fres = (shopFloor ? 0.1 : 0.46 - 0.32 * lit) + 0.6 * pow(1.0 - clamp(vt.z, 0.0, 1.0), 4.0); sky = reflCity(V, N, T, m.y, fw, wseed, distance(cameraPosition, vWP)); }
             emi = rc * (1.0 - fres) + sky * fres;
           }
         }
@@ -769,12 +793,56 @@ const RIM = `#ifndef CFT_RIMW
 	}
 #endif
 `;
+// Sharp shadows near you (2026-12-30): a second light in cft-world (`near`, black, the sun's direction) draws only the 30 m round you
+// into its own map, every frame: 1.5 cm a texel instead of 6. It gives no light; where its map reaches, the sun takes its shade from
+// it (cftHaze.z = 1: on). The edge is hard where a thing touches the ground and softer the further it is from what throws it.
+const NEAR_SHADOW = `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+	float cftNearShadow(vec3 c) {
+		c.z += directionalLightShadows[1].shadowBias;
+		if (c.z > 1.0) return 1.0;
+		vec2 px = 1.0 / directionalLightShadows[1].shadowMapSize; float per = 1.0 / directionalLightShadows[1].shadowRadius;   // radius = metres across the map
+		float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, n = 0.0, d = 0.0;
+		for (int i = 0; i < 9; i++) {
+			float r = sqrt(float(i) / 8.0) * 0.13 * per, t = a + float(i) * 2.39996; float z = unpackRGBAToDepth(texture2D(directionalShadowMap[1], c.xy + vec2(cos(t), sin(t)) * r));
+			if (z < c.z) { n += 1.0; d += c.z - z; }
+		}
+		if (n < 0.5) return 1.0;
+		float w = clamp(d / n * 840.0 * 0.02, 0.012, 0.13) * per, s = 0.0; w = max(w, px.x * 1.1);
+		for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + 0.5) / 16.0) * w, t = a + float(i) * 2.39996; s += step(c.z, unpackRGBAToDepth(texture2D(directionalShadowMap[1], c.xy + vec2(cos(t), sin(t)) * r))); }
+		return s / 16.0;
+	}
+	float cftSunShadow() {
+		vec3 c = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; vec2 e = abs(c.xy - 0.5) * 2.0;
+		float k = cftHaze.z > 0.5 ? 1.0 - smoothstep(0.86, 0.98, max(e.x, e.y)) : 0.0, f = 1.0;
+		if (k < 1.0) f = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowBias, 1.0, vDirectionalShadowCoord[0]);
+		return k > 0.0 ? mix(f, cftNearShadow(c), k) : f;
+	}
+#endif
+`;
+// Light in the shade by day (2026-12-30, cftHaze.w): the sky alone made every shadow navy. In a real street half of that light has
+// bounced off sunny brick and asphalt first, so it is paler and a little stronger. It changes the LIGHT, before the paint: done after
+// it, red shirts went salmon and autumn trees grey.
+const BOUNCE = `
+	#if defined( RE_IndirectDiffuse )
+	irradiance = mix(irradiance, vec3(1.08, 1.0, 0.9) * dot(irradiance, vec3(0.25, 0.6, 0.15)) * 1.22, 0.6 * cftHaze.w);
+	#ifdef STANDARD
+	iblIrradiance = mix(iblIrradiance, vec3(1.08, 1.0, 0.9) * dot(iblIrradiance, vec3(0.25, 0.6, 0.15)) * 1.22, 0.6 * cftHaze.w);
+	#endif
+	#endif
+`;
 let chunks0 = null;
 function linearChunks(THREE, on) {
   const C = THREE.ShaderChunk;
-  if (!chunks0) chunks0 = { pars: C.lights_pars_begin, phys: C.lights_physical_fragment, lam: C.lights_lambert_fragment, end: C.lights_fragment_end, out: C.output_fragment, fog: C.fog_fragment };
-  if (!on) { C.lights_pars_begin = chunks0.pars; C.lights_physical_fragment = chunks0.phys; C.lights_lambert_fragment = chunks0.lam; C.lights_fragment_end = chunks0.end; C.output_fragment = chunks0.out; C.fog_fragment = chunks0.fog; return; }
+  if (!chunks0) chunks0 = { pars: C.lights_pars_begin, phys: C.lights_physical_fragment, lam: C.lights_lambert_fragment, end: C.lights_fragment_end, out: C.output_fragment, fog: C.fog_fragment, beg: C.lights_fragment_begin, shp: C.shadowmap_pars_fragment };
+  if (!on) { C.lights_pars_begin = chunks0.pars; C.lights_physical_fragment = chunks0.phys; C.lights_lambert_fragment = chunks0.lam; C.lights_fragment_end = chunks0.end; C.output_fragment = chunks0.out; C.fog_fragment = chunks0.fog; C.lights_fragment_begin = chunks0.beg; C.shadowmap_pars_fragment = chunks0.shp; return; }
   C.fog_fragment = HAZE_FOG;
+  C.shadowmap_pars_fragment = chunks0.shp + NEAR_SHADOW;
+  {   // the sun (light 0) asks both maps; light 1 is only there for its map
+    const head = 'directionalLight = directionalLights[ i ];', call = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
+    const loop = chunks0.beg.indexOf(head), a = chunks0.beg.indexOf('directLight.color *= ( directLight.visible && receiveShadow ) ? ' + call, loop), b = chunks0.beg.indexOf('RE_Direct( directLight', a);
+    if (loop > 0 && a > 0 && b > 0) C.lights_fragment_begin = chunks0.beg.slice(0, a) + '#if NUM_DIR_LIGHT_SHADOWS > 1\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= ( directLight.visible && receiveShadow ) ? cftSunShadow() : 1.0;\n#endif\n#else\n' + chunks0.beg.slice(a, b).replace('#endif', '#endif\n#endif\n#if NUM_DIR_LIGHT_SHADOWS < 2 || UNROLLED_LOOP_INDEX != 1') + 'RE_Direct( directLight, geometry, material, reflectedLight );\n#endif' + chunks0.beg.slice(chunks0.beg.indexOf(';', b) + 1);
+  }
   C.lights_pars_begin = CFT_PARS + chunks0.pars.replace('light.color = directionalLight.color;', 'light.color = cftLightLin(directionalLight.color) * cftCloud(geometry.position);')
     .replace('light.color = pointLight.color;', 'light.color = cftLightLin(pointLight.color);')
     .replace('vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = cftLightLin(mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ));')
@@ -782,7 +850,7 @@ function linearChunks(THREE, on) {
   const pre = 'diffuseColor.rgb = cftToLin(diffuseColor.rgb);\ntotalEmissiveRadiance = cftToLin(totalEmissiveRadiance);\n';
   C.lights_physical_fragment = pre + chunks0.phys;
   C.lights_lambert_fragment = pre + chunks0.lam;
-  C.lights_fragment_end = CFT_LAMPS + chunks0.end;
+  C.lights_fragment_end = CFT_LAMPS + BOUNCE + chunks0.end;
   C.output_fragment = RIM + `#ifdef CFT_LIN
 	cftKeep = clamp(dot(cftWarm + totalEmissiveRadiance * cftEnv.z, vec3(0.3333)) / max(dot(outgoingLight, vec3(0.3333)), 1e-4), 0.0, 1.0);
 	cftKeep = smoothstep(0.1, 0.75, cftKeep);
@@ -931,14 +999,14 @@ function create(THREE, renderer) {
   X.LAMPS = LAMPS;
   X.lamp = new Float32Array(LAMPS * 4); X.lampC = new Float32Array(LAMPS * 4); X.env4 = new Float32Array([0, 0.5, 0, 0]);
   // sun4 = direction to the sun (by night the moon) + how strong its light is; sunC = its colour (linear) + rim strength;
-  // haze4 = [amount, street height, -, -]; hazeC = the haze's colour towards the sun (display) + how much
+  // haze4 = [amount, street height, sharp shadows near you 0 / 1, light in the shade 0..1]; hazeC = the haze's colour towards the sun (display) + how much
   X.sun4 = new Float32Array([0, 1, 0, 0]); X.sunC = new Float32Array([1, 1, 1, 0]); X.haze4 = new Float32Array(4); X.hazeC = new Float32Array(4);
   X.fx4 = new Float32Array([1, 0, 0, 0]);   // [light through cloth and leaves on / off, how dark cloud shadows are, how far they have drifted x, z]
   X.rim = (mat, sss) => { if (!mat || mat.isMeshBasicMaterial) return mat; mat.defines = Object.assign(mat.defines || {}, { CFT_RIM: '' }, sss ? { CFT_SSS: '' } : null); mat.needsUpdate = true; return mat; };
   linearChunks(THREE, true);
   for (const k of ['standard', 'physical', 'lambert']) Object.assign(THREE.ShaderLib[k].uniforms, { cftLamp: { value: X.lamp }, cftLampC: { value: X.lampC }, cftEnv: { value: X.env4 }, cftSun: { value: X.sun4 }, cftSunC: { value: X.sunC }, cftHaze: { value: X.haze4 }, cftHzC: { value: X.hazeC }, cftFx: { value: X.fx4 } });
   const U = X.U = {
-    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uIvy: { value: 1 }, uRoom: { value: 1 }, uCalm: { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDbg: { value: 0 }, uTime: { value: 0 }, uFx: { value: 1 }, uIvy: { value: 1 }, uGlass: { value: 1 }, uSunD: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunCol: { value: new THREE.Vector4(1, 1, 1, 0) }, uRoom: { value: 1 }, uCalm: { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 },
     uSkyTop: { value: new THREE.Color(0x4f8fe0) }, uSkyLow: { value: new THREE.Color(0xaecde9) },
   };
   const blankW = new THREE.DataArrayTexture(new Uint8Array(4 * WALL_TEX.length).fill(128), 1, 1, WALL_TEX.length);

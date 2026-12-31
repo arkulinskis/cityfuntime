@@ -12,7 +12,8 @@
   // crisp pictures (2026-12-30, the user: "make sure it does not look hazy"): every pixel of the window, no mist, no soft background,
   // no motion blur, no dark corners. Take them in a big window (WINDOW=2560,1607) and let landing_pack.py make them smaller.
   W.setGfx({ preset: 'gorgeous', sw: { res: 'max', fx_mist: 'off', fx_blur: 'off', fx_focus: 'off', fx_rays: 'off' } });
-  const crisp = () => { const P = W.post && W.post.params; if (P) { P.vig = 0; P.con = Math.max(P.con, 1.08); P.bloom = Math.min(P.bloom, 0.3); if (LS.expose && P.exposure !== LS.exposed) LS.exposed = P.exposure *= LS.expose; } if (W.scene.fog) { W.scene.fog.near = 700; W.scene.fog.far = 3000; } };
+  const crisp = () => { const P = W.post && W.post.params; if (LS.dark) { if (P) P.vig = 0; if (W.scene.fog) { W.scene.fog.near = 500; W.scene.fog.far = 3000; } return; }   // evening and night keep the game's own glow
+    if (P) { P.vig = 0; P.con = Math.max(P.con, 1.08); P.bloom = Math.min(P.bloom, 0.3); if (LS.expose && P.exposure !== LS.exposed) LS.exposed = P.exposure *= LS.expose; } if (W.scene.fog) { W.scene.fog.near = 700; W.scene.fog.far = 3000; } };
   for (const k of Object.keys(D.ITEMS)) if (/^w_/.test(k)) s.owned[k] = 1;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const LS = window.LS = {

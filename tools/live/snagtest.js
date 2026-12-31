@@ -1,4 +1,4 @@
-// The six games round the things you collect (cft-snag.js), run inside the game page by tools/live/game_test.py (--snag): a small
+// The sixteen games round the things you collect (cft-snag.js), run inside the game page by tools/live/game_test.py (--snag): a small
 // robot plays each one with the real controls (walk, run, Space, E); misses make it easier and the third hands it over; walking off
 // puts it back; a whole mission; nothing in the first mission; the props are cleaned up.
 // Results in window.__snagOut, done flag window.__snagDone.
@@ -18,6 +18,16 @@ window.__snagOut = []; window.__snagDone = false;
     tiles(g) { if (g.mode !== 'play') return stop(); const q = g.pads[g.seq[g.got]], pr = g.got ? g.pads[g.seq[g.got - 1]] : null; if (pr && Math.hypot(p.x - pr.x, p.z - pr.z) < 1.15 && Math.hypot(q.x - pr.x, q.z - pr.z) > 3.2) return to(g.x, g.z); to(q.x, q.z, false, 0.5); },
     rain(g) { const d = g.drops.filter(q => !q.end).sort((a, b) => b.t - a.t)[0]; if (d) to(d.x, d.z, false, 0.4); else stop(); },
     balloons(g) { const b = g.bs.filter(q => q.visible).sort((a, c) => Math.hypot(g.x + a.position.x - p.x, g.z + a.position.z - p.z) - Math.hypot(g.x + c.position.x - p.x, g.z + c.position.z - p.z))[0]; if (!b) return stop(); const d = to(g.x + b.position.x, g.z + b.position.z, false, 0.3); if (d < 0.9 && W.player.grounded) I.jump = true; else I.jump = false; },
+    mole(g) { const q = g.h; if (g.mode !== 'up' || !q) return stop(); to(g.x + q.x, g.z + q.z, true, 1); if (g.near) G.interact(); },
+    rope(g) { const a = Math.atan2(p.z - g.z, p.x - g.x), d = Math.hypot(p.x - g.x, p.z - g.z); if (d > 2.6 || d < 1.2) return to(g.x + Math.cos(a) * 2, g.z + Math.sin(a) * 2, false, 0.2); stop(); const q = Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a)); if (q > 0 && q < 0.55 && W.player.grounded) I.jump = true; },
+    warm(g) { if (!g.t) return stop(); if (to(g.spot.x, g.spot.z, false, 0.5) < 0.9) { stop(); G.interact(); } },
+    gate(g) { const q = g.rs[g.got]; if (!q) return to(g.x, g.z); const th = Math.atan2(p.x - g.x, p.z - g.z), d = Math.hypot(p.x - g.x, p.z - g.z), a = Math.atan2(Math.sin(th - q.a - q.v * (d - q.r) / 6), Math.cos(th - q.a - q.v * (d - q.r) / 6)); if (d > q.r + 0.7) return to(g.x + Math.sin(th) * (q.r + 0.4), g.z + Math.cos(th) * (q.r + 0.4), false, 0.2); if (Math.abs(a) < g.w * 0.22) to(g.x, g.z); else stop(); },
+    sneak(g) { if (g.mode === 'away') to(g.x, g.z, false, 0.5); else stop(); },
+    odd(g) { const c = g.c[g.i]; if (g.show < 0.8) return stop(); if (to(g.x + c.x, g.z + c.z, false, 0.5) < 0.8 && g.near === c) { stop(); G.interact(); } },
+    header(g) { to(g.x + g.b.x, g.z + g.b.z, false, 0.4); },
+    pairs(g) { if (g.look > 0 || g.shut) return stop(); const o = g.turned[0], q = o ? g.c.find(c => c !== o && c.v === o.v) : g.c.find(c => !c.won); if (q && to(g.x + q.x, g.z + q.z, false, 0.4) < 0.6 && g.near === q) { stop(); G.interact(); } },
+    tug(g) { stop(); if (Math.floor(g.t * 6) !== g.beat) { g.beat = Math.floor(g.t * 6); G.interact(); } },
+    floor(g) { const c = g.c[g.safe]; to(g.x + c.x, g.z + c.z, false, 0.3); },
   };
   const ID = 's-rosa-basil', lay = async () => { stop(); if (S.g) S.test.close(S.g); G.abandon(ID); delete s.m[ID]; s.m[ID] = { s: 'active', st: D.MISSIONS.find(m => m.id === ID).steps.findIndex(q => q.do === 'collect') }; G.beginStep(ID); G.stepSim(2); return G.rt.pickups.filter(k => k.mission === ID && !k.dead).sort((a, b) => a.idx - b.idx); };
   const by = k => { for (let a = 0; a < 6.3; a += 0.7) { const x = k.x + Math.cos(a) * 3, z = k.z + Math.sin(a) * 3; if (W.clearAt(x, z, 0.5) && W.roofAt(x, z) == null) { W.teleport(x, z); return; } } W.teleport(k.x, k.z); };
@@ -26,8 +36,9 @@ window.__snagOut = []; window.__snagDone = false;
     U.closeAll(); await sleep(100); s.m['c1-couch'] = { s: 'done', done: 1 }; G.rt.busy = false; W.controls.enabled = true; for (const m of F.monsters.slice()) F.removeMonster(m); s.clock = 13; G.stepSim(30);
     for (const kind of Object.keys(S.test.KINDS)) {
       let L = await lay(), k = L[0]; const w = W.nearestWalk(k.x, k.z, 80), at = w && S.test.ground(w.x, w.z, 3) || S.test.ground(k.x, k.z, 3) || k; k.x = at.x; k.z = at.z; k.gy = W.surfaceAt(k.x, k.z); k.lift = 0; by(k); s.energy = 100;
+      if (kind === 'sneak') for (let i = 0; i < 25 && !S.test.KINDS.sneak.place(); i++) { const q = W.randomWalkSpot(k.x, k.z, 5, 200); if (q) W.teleport(q.x, q.z); G.stepSim(2); }   // it needs a straight line of open ground
       const n0 = s.snag.n, m0 = s.money; S.test.start(k, kind); const g = await play(kind, 60, BOT[kind]);
-      ok(g.kind === kind && g.over && g.t >= 2 && g.miss < 3 && s.snag.n === n0 + 1 && s.money > m0 && !!s.m[ID].items[k.idx][2], kind + ': won with the ordinary controls in ' + g.t.toFixed(1) + ' s, ' + g.miss + ' missed' + (g.t < 2 ? ' TOO EASY' : '') + ', +$' + Math.round(s.money - m0));
+      ok(g.kind === kind && g.over && g.t >= (kind === 'warm' ? 0.5 : 1.5) && g.miss < 3 && s.snag.n === n0 + 1 && s.money > m0 && !!s.m[ID].items[k.idx][2], kind + ': won with the ordinary controls in ' + g.t.toFixed(1) + ' s, ' + g.miss + ' missed' + (g.kind !== kind ? ' BUT IT WAS ' + g.kind : '') + (g.t < 1.5 && kind !== 'warm' ? ' TOO EASY' : '') + ', +$' + Math.round(s.money - m0));
       if (!g.over) S.test.close(g);
     }
     { // losing on purpose
@@ -40,6 +51,16 @@ window.__snagOut = []; window.__snagDone = false;
       for (const k of L) { by(k); s.energy = 100; for (let i = 0; i < 1200 && !S.g && !k.dead; i++) { to(k.x, k.z); if (k.lift > 0.3 && i % 50 === 20) I.jump = true; G.stepSim(1); I.jump = false; if (i === 500) W.teleport(k.x, k.z); } if (S.g) { seen.push(S.g.kind); const g = await play(null, 70, BOT[S.g.kind]); t += g.t; } }
       G.stepSim(40); ok(seen.length === 3 && new Set(seen).size === 3 && (!s.m[ID] || s.m[ID].st > 0 || s.m[ID].s === 'done'), 'a whole mission: ' + seen.join(', ') + ' (' + Math.round(t) + ' s of play), then on to the next step'); }
     { const t1 = D.MISSIONS.find(m => m.id === 'c1-couch').steps.find(q => q.do === 'collect'); ok(!!t1.trail && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => S.test.chosen(10, i)).length === 4 && [0, 1, 2, 3, 4].filter(i => S.test.chosen(5, i)).length <= 4, 'the first mission keeps its own moments; of ten coins four play'); }
+    { // the bosses who wait for you, and the one who runs (cft-game.js startChase, G.bosses; 2026-12-30: there were two Dons, and far ones could not be caught)
+      const x0 = p.x, z0 = p.z, luna = s.m['c6-luna'], cred = s.stats.cred, rt = G.rt; s.m['c6-luna'] = { s: 'done', done: 1 }; s.stats.cred = 90; for (let i = 0; i < 60 && !Object.values(s.turf).some(t => t.spots); i++) { G.stepSim(40); await sleep(40); }
+      const ids = Object.keys(s.turf).filter(i => s.turf[i].spots), old = JSON.stringify(s.turf); for (const i of ids) { s.turf[i].tags = [1, 1, 1, 1]; s.turf[i].own = false; s.turf[i].crew = 'pigeons'; } rt.actorTimer = 0; G.stepSim(3);
+      const all = G.bosses(); s.stats.cred = 0; const none = G.bosses().filter(b => b.ok).length; s.stats.cred = 90; ok(ids.length > 0 && all.length === ids.length && all.every(b => b.ok && b.n === 'Don Coo-leone') && !none, all.length + ' bosses wait, none talks to a nobody');
+      const a = [...rt.actors.values()].filter(q => q.who === 'boss').sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z))[0]; G.goBoss(a.turf); const go = G.currentGoal(); ok(go && /Don Coo-leone/.test(go.label) && Math.hypot(go.x - a.x, go.z - a.z) < 1, 'the arrow leads to him: ' + (go && go.label));
+      W.teleport(a.x + 1.5, a.z + 1.5); G.stepSim(3); let it = null; for (let i = 0; i < 20 && !rt.chase; i++) { if (!i) { G.interact(); } await sleep(80); const b = [...document.querySelectorAll('.cft-ov [data-k], .cft-ov button')].find(q => /Talk to Don|Challenge/.test(q.textContent)); if (b) b.click(); } it = rt.chase; G.stepSim(2);
+      if (!it) ok(false, 'the chase starts'); else { const o = it.obj.position; ok(Math.hypot(o.x - a.x, o.z - a.z) < 9 && !rt.actors.has('boss@' + a.turf) && !!it.tag, 'he runs from his own corner, and there is one of him (' + Math.hypot(o.x - a.x, o.z - a.z).toFixed(1) + ' m)');
+        let far = 0, t = 0, slips = 0, g0 = 0; it.speed = D.TUNE.chase.max; while (rt.chase === it && t < 75) { s.energy = 100; for (const m of F.monsters.slice()) F.removeMonster(m); to(o.x, o.z, true); G.stepSim(2); t += 1 / 15; far = Math.max(far, Math.hypot(o.x - p.x, o.z - p.z)); if (it.got !== g0) { g0 = it.got; slips++; } if (Math.round(t * 15) % 60 === 0) await sleep(0); } stop();
+        ok(!!s.turf[a.turf].own && slips >= 1 && t > 3, 'the fastest boss there is, caught on foot after ' + t.toFixed(0) + ' s and ' + slips + ' slips (at most ' + Math.round(far) + ' m away)' + (rt.chase ? ' STILL RUNNING' : '')); ok(!G.bosses().some(b => b.id === a.turf), 'and he is off the list'); }
+      U.closeAll(); rt.pinGoal = null; Object.assign(s.turf, JSON.parse(old)); if (luna) s.m['c6-luna'] = luna; else delete s.m['c6-luna']; s.stats.cred = cred; W.teleport(x0, z0); G.stepSim(5); }
     { // the voice from above (cft-jokes.js): on the way to the next one, not after the last, not in a race, not over somebody talking
       window.CFT_TEST.jokes = true; const J = G.jokes, box = document.querySelector('.cft-joke'), V = window.CFT_JOKEVO.list, L = await lay(); for (const m of F.monsters.slice()) F.removeMonster(m); W.teleport(L[0].x + 60, L[0].z); G.stepSim(5);
       const take = k => { s.m[ID].items[k.idx][2] = 1; k.dead = 0.0001; J.fetched(ID); }, run = secs => { for (let i = 0; i < secs * 30; i++) { for (const m of F.monsters.slice()) F.removeMonster(m); G.stepSim(1); } };

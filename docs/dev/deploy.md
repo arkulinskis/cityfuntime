@@ -16,9 +16,9 @@ is the deploy**. Live address: https://cityfuntime.com. There is no build step: 
    every engine file as a `<meta name="cft-asset" content="_/theme/<file>?v=<hash>">` tag that `cft-kit.js` (`assetUrl`) reads
    when it loads the engine. A stale hash means players keep the old cached file. `tools/check.py` runs `assets.py` too and
    tells you when it rewrote `anvil.yaml`: commit that file.
-   - A brand-new engine file must be added in three places: a `cft-asset` meta in `head_html`, the `ALL` (or `DATA`) list in
-     `cft-kit.js`, and `ENGINE` in `tools/live/harness.py`; then run `assets.py`.
-   - Edits to `head_html` made in the Anvil IDE (Native Libraries) are kept; `assets.py` only replaces the `?v=` values.
+   - A brand-new engine file goes into the `ALL` (or `DATA`) list in `cft-kit.js`; `assets.py` then adds its `cft-asset` meta to
+     `head_html` (`tools/new_part.py` does it all).
+   - Edits to `head_html` made in the Anvil IDE (Native Libraries) are kept; `assets.py` only replaces the `?v=` values and adds missing engine files.
 4. **Tests:** the narrowest ones from the table in [testing.md](testing.md) section 9, then
    `python tools/check.py` → **ALL CHECKS PASSED**. Page changes: `python -I tools/ui_test.py` → **ALL UI TESTS PASSED**.
    Game changes: `node tools/live/content_check.mjs` and the matching `python -I tools/live/game_test.py --<flag>`.
@@ -100,8 +100,7 @@ guessing.
 - [ ] The branch was up to date with origin/master (`git pull --ff-only`) and IDE "Edited ..." commits were not overwritten.
 - [ ] Every edited file under `theme/assets/` has a matching new `?v=` hash in `anvil.yaml` (run `python tools/assets.py`;
       `git diff anvil.yaml` shows only hash changes unless head_html was meant to change).
-- [ ] A new engine file appears in `head_html` (`cft-asset` meta), `ALL`/`DATA` in `cft-kit.js` and `ENGINE` in
-      `tools/live/harness.py`.
+- [ ] A new engine file appears in `head_html` (`cft-asset` meta, added by `assets.py`) and `ALL`/`DATA` in `cft-kit.js`.
 - [ ] `python tools/check.py` printed ALL CHECKS PASSED on the exact tree being pushed; the relevant UI/game tests ran.
 - [ ] Schema changes are listed in the hand-over with the "accept the Schema Mismatch" instruction; new App Secrets are named.
 - [ ] No secrets, admin emails or personal data in the diff; kit-managed files untouched (or changed at their source).

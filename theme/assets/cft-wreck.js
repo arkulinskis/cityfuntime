@@ -568,9 +568,7 @@ function attach(G, api) {
     X.crack(b, T.bonk, { x: q.x, y: p.y + W.charH(1.2), z: q.z, nx: q.nx, nz: q.nz }, 'you');
     return true;
   };
-  { const prev = W.onCarWall;   // a car into a wall
-    W.onCarWall = function (v, x, z) {
-      if (prev) prev(v, x, z);
+  G.hook('onCarWall', (v, x, z) => {   // a car into a wall
       if (v < 9) return null;
       const b = W.buildingAt(x, z, 3.5); if (!b || (X.carT || 0) > now()) return null;
       X.carT = now() + 0.5;
@@ -578,13 +576,11 @@ function attach(G, api) {
       const r = X.crack(b, v * T.car, { x: q.x, y: W.groundAt(x, z) + 1.2, z: q.z, nx: q.nx, nz: q.nz }, 'car');
       if (r === 'down') W.player.speed = Math.max(W.player.speed, 8);
       return r;   // 'down' = you go through it: no crash (cft-world.js carWall)
-    }; }
-  const prevBounce = W.onPropBounce;   // stomping on a roof
-  W.onPropBounce = function (e, n) {
-    if (prevBounce) prevBounce(e, n);
+  }, 'wreck');
+  G.hook('onPropBounce', (e, n) => {   // stomping on a roof
     if (!e || e.k !== 'roof') return;
     const b = W.buildingAt(e.x, e.z, 0.1); if (b) X.crack(b, T.stomp * Math.min(2, 1 + n * 0.2), { x: e.x, y: P().y, z: e.z, ny: 1 }, 'you');
-  };
+  }, 'wreck');
   // a MEGA figment walks or stomps here (cft-camp): what stands in its way goes, now and then
   X.mega = function (m, x, z, r, sure) {
     if (!sure && (m.wreckT || 0) > now()) return false;

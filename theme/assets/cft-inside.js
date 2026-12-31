@@ -1,6 +1,6 @@
 /* City Fun Time: inside a building (2026-12-29, the user: "this is the first time we are doing an inside the building experience so you might
    want to set up some stuff"). A room is its own small 3D scene, drawn by the game's renderer instead of the city. While you are inside, the
-   city sleeps: no clock, no figments, no traffic, nothing to miss. The first room is the cinema (cft-cinema.js).
+   city sleeps: no clock, no figments, no traffic, nothing to miss. Rooms: the cinema (cft-cinema.js), your homes (cft-home.js).
      G.inside = CFTInside.attach(G)     G.inside.on   a room is open (cft-game.js frame() then calls G.inside.frame and nothing else)
      await G.inside.enter(room)         fades out, builds, fades in; resolves with room.result once you are back on the street
      G.inside.leave()                   fades out, puts everything back
@@ -77,7 +77,8 @@ function attach(G) {
     const key = e => { if (!U.isTop(ov) || !I.room) return; if (/^(INPUT)$/.test(e.target.tagName || '') && e.code !== 'Escape') return; if (room.key && room.key(e)) { e.preventDefault(); e.stopPropagation(); } };
     void cov.offsetWidth; cover(true, room.name); U.cineMode(true); G.rt.busy = true;
     document.addEventListener('keydown', key, true);
-    if (window.ArkMusic) window.ArkMusic.pause();
+    if (window.ArkMusic && !room.music) window.ArkMusic.pause();   // room.music: at home it plays on
+    if (G.learn) G.learn.tick(0.01);   // a lesson waits outside
     await sleep(I.quick ? 0 : 480);
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80); scene.background = new THREE.Color(0x050308);
     const people = new THREE.Group(); people.scale.setScalar(1 / W.CHAR_K); scene.add(people);
@@ -101,13 +102,13 @@ function attach(G) {
     if (room.stop) room.stop();
     k.cover(true, ''); await sleep(I.quick ? 0 : 480);
     try { if (room.close) room.close(); } catch (e) { console.warn('[cft] inside close', e); }
-    const you = mine && mine.b; giveBack(); I.on = false; I.room = null; K = null;
+    const you = mine && mine.b; giveBack(); I.on = false; I.room = null; K = null; if (G.payback) G.payback.outside();
     document.removeEventListener('keydown', I.key, true);
     k.scene.traverse(o => { if (o.userData && o.userData.shared) return; if (figOf(o, k.people)) return; if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } });
     for (const f of k.figs) if (f !== you && f.parent) { f.parent.remove(f); W.removeObj(f); }
     if (rt) { rt.dispose(); rt = null; }
     U.cineMode(false); G.rt.busy = false; G.rt.last = performance.now();
-    if (window.ArkMusic) window.ArkMusic.resume();
+    if (window.ArkMusic && !room.music) window.ArkMusic.resume();
     await sleep(I.quick ? 0 : 60); k.cover(false); if (!I.quick) await sleep(260);
     k.ov.close(); going = false; const r = ended; ended = null; if (r) r(room.result);
   };

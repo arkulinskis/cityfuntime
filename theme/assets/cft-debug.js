@@ -77,6 +77,20 @@ function attach(G) {
       ['🌀 Next crazy thing', () => { const next = D.MISSIONS.find(m => !s().m[m.id] || s().m[m.id].s !== 'done'); if (next) { s().m[next.id] = { s: 'done', done: s().day }; U.toast('🐞 Marked done: ' + next.title); } }],
       ['🔍 Nearest secret', () => { if (!G.camp) return; const p = P(), q = G.camp.spots.filter(x => !s().camp.secrets[x.id]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (q) { W.teleport(q.x - q.uz * 3, q.z + q.ux * 3); U.toast('🐞 Secret ' + q.id + ' (gap ' + q.gap.toFixed(1) + ' m)'); } else U.toast('🐞 No secret found yet: walk around'); }],
     ]],
+    ['Payback', G.payback ? [   // cft-payback.js, cft-focus.js, cft-partner.js
+      ['💼 The insurance man', () => { story(); G.payback.leave(); delete G.payback.save().ap; G.payback.start('agent'); }],
+      ['👑 The gnome king', () => { story(); G.payback.leave(); delete G.payback.save().kp; G.payback.start('king'); }],
+      ['🌳 The tree boss', () => { story(); G.payback.leave(); delete G.payback.save().tp; G.payback.start('tree'); }],
+      ['🌿 Photosynthesis on / off', () => { const p = G.payback.save(); p.tree = p.tree === 'done' ? undefined : 'done'; U.toast('🐞 Photosynthesis ' + (p.tree ? 'on' : 'off')); }],
+      ['🍄 Gnomes on G', () => { story(); G.payback.save().king = 'done'; G.payback.test.cool0(); U.toast('🐞 Press G near a figment'); }],
+      ['🚗 Cars bounce on / off', () => { const p = G.payback.save(); p.agent = p.agent === 'done' ? undefined : 'done'; if (p.agent) G.payback.test.tough(); else G.W.toughCars = false; U.toast('🐞 Cars ' + (p.agent ? 'bounce' : 'blow up again')); }],
+      ['👁️ Time stops while aiming', () => { story(); if (s().focus) { delete s().focus; U.toast('🐞 Off again'); } else G.focus.give(); }],
+      ['💗 A sweetheart who notices', () => { story(); s().partner = s().partner || 'sam'; G.partner.on('mega'); }],
+    ] : []],
+    ['Bosses from the street', G.grudge ? [   // cft-grudge.js: each fight, and its present
+      ...[['meter', '🅿️ Major Meter'], ['loo', '🚽 The Loo Tenant'], ['watts', '💡 Sir Watts-a-Lot (makes it night)'], ['duck', '🦆 Quackzilla'], ['bin', '🦝 Baron von Bin'], ['vend', '🥤 Vendetta'], ['press', '🚒 Captain Pressure'], ['mayor', '🗿 The Marble Mayor']].map(([id, n]) => [n, () => { story(); if (id === 'watts') s().clock = 21; G.payback.leave(); delete G.payback.save()[id + '_p']; G.payback.start(id); }]),
+      ['🎁 All eight presents on / off', () => { const p = G.payback.save(), on = p.loo !== 'done'; for (const id of ['meter', 'loo', 'watts', 'duck', 'bin', 'vend', 'press', 'mayor']) p[id] = on ? 'done' : undefined; if (on) { s().owned.duck = true; G.grudge.test.cool0(); } U.toast(on ? '🐞 All eight: Y flushes, U is the duck' : '🐞 Off again'); }],
+    ] : []],
     ['Super powers', D.SUPER ? [   // odd cans (cft-super.js)
       ['🥫 All cans, rank 1', () => { story(); D.SUPER.LIST.forEach(d => G.super.unlock(d.id)); }],
       ['🥫 All cans, rank 5', () => { story(); D.SUPER.LIST.forEach(d => { G.super.unlock(d.id); s().super.own[d.id] = D.SUPER.MAX; }); U.toast('🐞 Every can at rank 5 (the points are not checked)'); }],
@@ -102,6 +116,7 @@ function attach(G) {
       ['🎨 Next storybook look', () => { if (!G.tale) return; const l = [null].concat(Object.keys(D.TALE.LOOKS)); G.tale.preview = l[(l.indexOf(G.tale.preview) + 1) % l.length]; U.toast('🐞 ' + (G.tale.preview ? D.TALE.LOOKS[G.tale.preview].slice(0, 2).join(' ') : 'No storybook look')); }],
     ]],
     ['Cinema', G.cinema ? [
+      ['🏠 Go home (with everything)', () => { story(); for (const k in G.D.ITEMS) if (['furniture', 'gear', 'vehicle'].includes(G.D.ITEMS[k].type)) G.save.owned[k] = true; G.home.enter(Object.assign({}, G.save.apt, { tier: Math.max(4, G.save.apt.tier) })); }],
       ['🎬 To the door', () => { story(); const q = G.cinema.goal(); if (q) goTo(q.x, q.z, q.label); }],
       ...G.cinema.films.map(f => ['🍿 ' + f.n, () => { story(); G.ui.closeAll(); G.cinema.watch(f.id, G.cinema.guests()[0] || null, null); }]),
     ] : []],
@@ -123,6 +138,7 @@ function attach(G) {
     const mons = G.fun ? G.fun.monsters.filter(m => Math.hypot(m.x - p.x, m.z - p.z) < 40).map(m => m.kind + (m.champ ? '*' : '') + (m.outpost ? '@outpost' : '') + (m.guard ? '@guard' : '')) : [];
     const hv = G.hero ? G.hero.summary() : {};
     const ver = ((document.querySelector('meta[name="cft-asset"][content*="cft-game.js"]') || {}).content || '').split('v=')[1] || '?';
+    const broke = G.parts ? G.parts.broken : [];
     return ['CFT note info · build ' + ver + ' · ' + new Date().toISOString().slice(0, 16).replace('T', ' '),
       'where: ' + ll.lat.toFixed(5) + ',' + ll.lon.toFixed(5) + ' · ' + (W.streetAt(p.x, p.z) || '?') + (pl ? ' · near ' + (pl.name || pl.kind) + ' (' + pl.kind + (pl.virtual ? ', made-up' : '') + ', ' + Math.round(pd) + ' m)' : ''),
       'time: day ' + sv.day + ' ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + ' · level ' + G.level() + ' · $' + Math.round(sv.money) + ' · hp ' + (G.fun ? Math.round(G.fun.hp()) + '/' + G.fun.maxHp() : '?') + ' · energy ' + Math.round(sv.energy) + '/' + G.maxEnergy(),
@@ -130,7 +146,7 @@ function attach(G) {
       'missions: ' + (act.join(', ') || 'none active') + (sv.track ? ' · tracking ' + sv.track : ''),
       'figments near: ' + (mons.join(', ') || 'none') + ' · smashed this visit: ' + W.smashCount() + ' · outposts freed: ' + Object.keys((sv.hero || {}).out || {}).length,
       'chaos: ' + (G.chaos ? 'mayhem ' + G.chaos.mayhem().rank + ' ' + G.chaos.mayhem().pts + ' · aura ' + ((sv.chaos || {}).aura || 0) + ' · flying ' + (G.chaos.flying() || 'no') + ' · fuel ' + Math.round(G.chaos.fuel() * 100) + '% · event ' + (G.fun.event ? G.fun.event.id : 'none') + ' · critters ' + G.chaos.critters.length + ' · brainrot ' + G.chaos.rot.map(r => r.id).join('/') : 'off'),
-      'screen: ' + innerWidth + 'x' + innerHeight + (matchMedia('(pointer: coarse)').matches ? ' touch' : '') + ' · ' + navigator.userAgent.replace(/^.*?\) /, '').slice(0, 60)].join('\n');
+      'screen: ' + innerWidth + 'x' + innerHeight + (matchMedia('(pointer: coarse)').matches ? ' touch' : '') + ' · ' + navigator.userAgent.replace(/^.*?\) /, '').slice(0, 60)].concat(broke.map(b => 'BROKEN: ' + b.part + ' ' + b.what + ' (x' + b.times + ')')).join('\n');
   }
 
   // ------------------------------------------------------------------ the panel

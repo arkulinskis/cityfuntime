@@ -78,7 +78,7 @@ function attach(G, api) {
       const n = Math.floor(a.sampleRate * len), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
       const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8; g.gain.value = vol || 0.12;
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8; g.gain.value = Math.min(0.5, vol || 0.12);   // (length, VOLUME, pitch): a pitch in the volume's place was a roar (2026-12-30)
       src.connect(f); f.connect(g); g.connect(window.CFTVolume.out(a, 'sfx')); src.start();
     } catch (e) { /* no audio */ }
   }
@@ -87,7 +87,7 @@ function attach(G, api) {
     try {
       const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
       o.type = type || 'square'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
-      g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      g.gain.setValueAtTime(Math.min(0.5, vol || 0.06), t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
       o.connect(g); g.connect(window.CFTVolume.out(a, 'sfx')); o.start(t); o.stop(t + len + 0.02);
     } catch (e) { /* no audio */ }
   }
@@ -135,7 +135,7 @@ function attach(G, api) {
   if (tc) tc.appendChild(fuelEl);
   const btns = shell.querySelector('.cft-btns');
   const fartBtn = document.createElement('button');
-  fartBtn.type = 'button'; fartBtn.dataset.fart = ''; fartBtn.title = 'Toot (B)'; fartBtn.setAttribute('aria-label', 'Toot'); fartBtn.textContent = '💨';
+  fartBtn.type = 'button'; fartBtn.dataset.fart = ''; fartBtn.dataset.k = 'B'; fartBtn.title = 'Toot (B)'; fartBtn.setAttribute('aria-label', 'Toot'); fartBtn.textContent = '💨';
   if (btns) btns.insertBefore(fartBtn, btns.querySelector('[data-ride]'));
   fartBtn.addEventListener('click', () => C.fart());
   const fxEl = document.createElement('div');
@@ -287,16 +287,14 @@ function attach(G, api) {
   // on a bonk, the freeze waits for the swing to land (cft-fun atImpact: the contact frame); parries and the rest freeze now
   function hitstop(s) { if (!(s > 0)) return; const go = () => { G.rt.hitstop = Math.max(G.rt.hitstop || 0, s); }; if (G.fun && G.fun.atImpact) G.fun.atImpact(go); else go(); }
   { // smashing a decor piece: its own counter (smash_gnome...), and a porta-potty lets out what was inside
-    const prev = W.onSmash;
-    W.onSmash = function (e) {
-      if (prev) prev(e);
+    G.hook('onSmash', e => {
       if (!e || !e.k) return;
       if (e.k === 'potty') stinkBomb(e.x, e.z, false);
       if (!F.mine()) return;
       if (CH_DECOR.has(e.k)) api.bump('smash_' + e.k);
       if (e.k === 'balloons') { SFX.pop(); for (let i = 0; i < 2; i++) G.spawnLoot('coin', e.x + rnd(-1.5, 1.5), e.z + rnd(-1.5, 1.5), { from: e }); }
       if (e.k === 'gnome' && Math.random() < 0.2) later(400, () => { const p = P(); W.pop(e.x, gy(e.x, e.z) + 2, e.z, pick(['The gnomes will remember this.', 'A gnome has fallen.', 'Gnome-icide!']), '#ff8fb8', 0.7); if (Math.hypot(e.x - p.x, e.z - p.z) < 30) C.aura(-5); });
-    };
+    }, 'chaos');
   }
   const CH_DECOR = new Set(['planter', 'cafe', 'cones', 'gnome', 'flamingo', 'vend', 'balloons', 'couch', 'potty', 'cart', 'mushroom', 'duckbig', 'statue', 'statue2', 'statue3', 'donut', 'crystal', 'sunflower', 'picnic']);
 
@@ -523,6 +521,7 @@ function attach(G, api) {
       }
       // yours: a MEGA figment (cft-camp.js), figments (also in the air), piñatas, balloons, balls, people, street furniture
       let done = false;
+      if (G.payback && !s.hit.has('payback') && G.payback.shotHit(s, o)) { s.hit.add('payback'); impact(s); continue; }
       if (G.story && !s.hit.has('story') && G.story.shotHit(s, o)) { s.hit.add('story'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       if (G.camp && !s.hit.has('mega') && G.camp.shotHit(s, o)) { s.hit.add('mega'); if (s.w.splash || !(s.pierce > 0)) { impact(s); continue; } }
       for (const m of F.monsters) {
@@ -751,7 +750,29 @@ function attach(G, api) {
   }
 
   // ------------------------------------------------------------------ meme chatter from passers-by
+  // somebody you pass says something, once each (2026-12-30): the street is heard as you walk through it, not only when the clock says so
+  let passT = 3, waveT = 6, loveT = 0; const told = [];
+  function adored(short) { const S = D.STREET || {}, l = (short ? S.adoreAll : S.adore) || CH.CHATTER, q = l.filter(t => !told.includes(t)), t = pick(q.length ? q : l); told.push(t); if (told.length > l.length * 0.7) told.shift(); return t; }
+  // everybody near you at once: they turn, they wave, they all say it
+  function adoreWave(p) {
+    const l = W.life.peds.filter(q => !q.ctl && !(q.hold > 0) && q.obj.parent && Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z) < 15).slice(0, T.adore.crowd); if (l.length < 3) return false;
+    l.forEach((q, i) => { q.greeted = G.rt.t; W.holdPed(q, 3, i % 3 === 1 ? 'cheer' : 'wave'); setTimeout(() => { if (!q.obj.parent) return; const t = adored(true); W.say(q.obj, t.replace('{name}', G.save.name), 2.6, false, t); W.burst(q.obj.position.x, q.obj.position.y + 2.4, q.obj.position.z, '💖', 2, { spread: 1, up: 1.6, size: 0.4 }); }, i * 260); });
+    api.bump('compliments', l.length); api.bump('adored'); return true;
+  }
+  function passTick(dt) {
+    if ((passT -= dt) > 0) return; passT = 0.3;
+    if (calm() || quiet() || !onStory() || !G.allow('chatter') || !W.crowd) return;
+    const Q = T.adore, love = W.love >= Q.from, tm = love ? Q.pass : T.pass, p = P(); if (W.crowd.talking() && !love) return; let best = null, bd = tm[2];
+    if (love && (waveT -= 0.3) <= 0) { waveT = rnd(Q.wave[0], Q.wave[1]); if (adoreWave(p)) { passT = 2.5; return; } }
+    for (const q of W.life.peds) { if (q.ctl || q.hold > 0 || (q.greeted && !(love && G.rt.t - q.greeted > Q.again)) || !q.obj.parent) continue; const d = Math.hypot(q.obj.position.x - p.x, q.obj.position.z - p.z); if (d < bd && Math.abs(q.obj.position.y - p.y) < 3) { bd = d; best = q; } }
+    if (!best) return;
+    const nice = Math.random() < Q.share[love ? 1 : 0], t = nice ? adored() : W.crowd.words(best);
+    if (!W.say(best.obj, t.replace('{name}', G.save.name), Math.max(2.2, 1 + t.length * 0.07), false, t)) return;   // not now (the gate): the next time round
+    best.greeted = G.rt.t || 1; if (nice) { api.bump('compliments'); if (love && Math.random() < 0.5) W.holdPed(best, 1.8, 'wave'); } passT = rnd(tm[0], tm[1]); chatT = Math.max(chatT, 2.5);
+  }
   function chatterTick(dt) {
+    if ((loveT -= dt) <= 0) { loveT = 1; const b = G.color && G.color.block ? G.color.block() : null; W.love = b ? b.avg : 0; }
+    passTick(dt);
     chatT -= dt;
     if (chatT > 0) return;
     chatT = rnd(T.chatter[0], T.chatter[1]);
@@ -1143,12 +1164,21 @@ function attach(G, api) {
   }
   let whaleDue = false;
   C.whale = () => { if (whaleDue || C.sky.some(s => s.kind === 'whale')) return false; whaleDue = true; return true; };   // cft-fun.js F.whim: when
+  // How high something floats (2026-12-30, the user: "the air balloons touch the ground when next to the mountain or a very high
+  // building"): `up` metres over the ground under IT (it was the ground under you when it came), and clear of every roof on its way.
+  const SKY_CLEAR = 16;
+  function skyAlt(s) {
+    const v = Math.hypot(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v; let y = -1e9;
+    for (const a of [-14, 0, 14, 32, 55, 80]) for (const o of [-11, 0, 11]) { const x = s.x + ux * a - uz * o, z = s.z + uz * a + ux * o, g = W.groundAt(x, z), r = W.roofAt(x, z); if (g === g) y = Math.max(y, g + (a ? Math.min(s.up, 30) : s.up)); if (r != null) y = Math.max(y, r + SKY_CLEAR); }
+    return y > -1e9 ? y : s.y;
+  }
   function skyTick(dt) {
     skyT -= dt;
     const p = P();
     for (let i = C.sky.length - 1; i >= 0; i--) {
       const s = C.sky[i];
       s.x += s.vx * dt; s.z += s.vz * dt; s.t += dt;
+      if (s.up) { if ((s.look = (s.look || 0) - dt) <= 0) { s.look = 0.7; s.want = skyAlt(s); } s.y += Math.max(-1.5 * dt, Math.min(9 * dt, (s.want - s.y) * Math.min(1, dt * 0.5))); }
       s.obj.position.set(s.x, s.y + Math.sin(s.t * 0.4) * (s.kind === 'whale' ? 2 : 0.8), s.z);
       if (s.kind === 'whale') { s.obj.rotation.z = Math.sin(s.t * 0.5) * 0.08; if (Math.random() < dt * 0.15) W.burst(s.x, s.y + 6, s.z, '💦', 8, { spread: 2, up: 9, size: 1.4, life: 2, grav: 6 }); }
       if (Math.hypot(s.x - p.x, s.z - p.z) > 520) { drop(s.obj); C.sky.splice(i, 1); }
@@ -1161,7 +1191,7 @@ function attach(G, api) {
       obj.position.set(x, gy(p.x, p.z) + y, z); obj.rotation.y = Math.atan2(-Math.cos(h), -Math.sin(h)) + Math.PI;
       obj.traverse(c => { if (c.isMesh) c.castShadow = false; });
       W.scene.add(obj);
-      C.sky.push({ kind, obj, x, z, y: gy(p.x, p.z) + y, vx: Math.cos(h) * speed, vz: Math.sin(h) * speed, t: 0 });
+      const s = { kind, obj, x, z, up: y, y: gy(p.x, p.z) + y, vx: Math.cos(h) * speed, vz: Math.sin(h) * speed, t: 0 }; s.y = s.want = skyAlt(s); C.sky.push(s);
       obj.rotation.y = Math.atan2(-Math.cos(h), -Math.sin(h));
     };
     if (count('blimp') < (LOW ? 1 : 2)) add('blimp', blimpModel(pick(CH.BLIMPS)), rnd(55, 75), rnd(3, 5));

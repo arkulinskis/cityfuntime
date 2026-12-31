@@ -8,7 +8,7 @@
      4. one composite: AO, bloom, exposure + a filmic curve, contrast / saturation / warmth, vignette, dither (+ FXAA
         when the target has no MSAA)
    const P = CFTPost.create(renderer, {low})   P.setSize(w, h) / P.render(scene, camera) / P.set({...}) / P.dispose()
-   P.params: exposure, ao (strength 0-1), aoR (metres), bloom (strength), thr (bloom threshold), sat, con, warm, vig.
+   P.params: exposure, ao (strength 0-1), aoR (metres), bloom (strength), thr (bloom threshold), sat, con, warm, vig, crisp (sharpening, 2026-12-30).
    P.level: 1 or more = on (P.on says which effects), 0 = off (the world renders straight to the screen). P.adapt(dt) lowers the level
    when frames are slow for a few seconds (and never raises it again in this session). */
 (function () {
@@ -307,7 +307,7 @@ uniform sampler2D tColor, tAO, tBloom, tRefl, tRay, tDecal; uniform float useDec
 uniform vec3 rayC, shT, hiT; uniform float useRay, grade;
 uniform vec2 px, rpx;
 uniform float useRefl, reflK;
-uniform float aoK, bloomK, exposure, sat, con, warm, vig, fxaa, useAO;
+uniform float aoK, bloomK, exposure, sat, con, warm, vig, fxaa, useAO, crisp;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 vec3 fetch(vec2 uv) { return texture2D(tColor, uv).rgb; }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -326,6 +326,11 @@ vec3 fxaaColor(vec2 uv) {
 }
 void main() {
   vec3 c = fxaa > 0.5 ? fxaaColor(vUv) : fetch(vUv);
+  if (crisp > 0.001) {   // sharpen what is a little soft, leave hard edges alone (no halos): the more contrast round a pixel, the less
+    vec3 n = fetch(vUv + vec2(0.0, px.y)), s = fetch(vUv - vec2(0.0, px.y)), e = fetch(vUv + vec2(px.x, 0.0)), w = fetch(vUv - vec2(px.x, 0.0)), lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
+    vec3 k = sqrt(clamp(min(lo, 1.0 - min(hi, 1.0)) / max(hi, 1e-3), 0.0, 1.0));
+    c = clamp(c + (c - (n + s + e + w) * 0.25) * k * crisp, lo * 0.9, hi * 1.08);
+  }
   if (useDecal > 0.5) { vec4 d = texture2D(tDecal, vUv); c = c * (1.0 - d.a) + d.rgb * (decalAmb * (0.5 + 0.75 * min(luma(c), 1.0))); }
   if (useAO > 0.5) { float ao = mix(1.0, texture2D(tAO, vUv).x, aoK); c *= ao + (1.0 - ao) * ao * vec3(0.05, 0.05, 0.16); }   // shade in a corner is a little blue, not black
   c += texture2D(tBloom, vUv).rgb * bloomK;
@@ -365,11 +370,11 @@ function create(renderer, opts) {
   const halfOK = gl2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
   const P = {
     level: 3,
-    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 1.15 },
+    params: { exposure: 0.84, ao: 0.9, aoR: 1.5, bloom: 0.45, thr: 0.98, sat: 1.1, con: 1.04, warm: 1, vig: 0.26, refl: 1.15, crisp: 0.9 },
     // the look round (2026-12-24): fxq 3 = all, 2 = no god rays + half the AO samples, 1 = the grade only, 0 = the plain picture
     // (cft-world fxTick copies PERF.fxq here). sun = {dir (world), col [linear], k 0..1}; shT / hiT = split-tone colours of the hour
     // on = the switches of the graphics panel (2026-12-25, cft-world FX_LIST): each off one skips its pass
-    on: { ao: true, rays: true, mirror: true, decals: true, grade: true, blur: true, focus: true }, fin: { k: 0, keep: 6, dof: 0, focus: 3, dt: 1 / 60 },   // fin: cft-world draw()
+    on: { ao: true, rays: true, mirror: true, decals: true, grade: true, blur: true, focus: true, crisp: true }, fin: { k: 0, keep: 6, dof: 0, focus: 3, dt: 1 / 60 },   // fin: cft-world draw()
     decals: [], decalAmb: 1,
     fxq: 3, sun: { dir: new THREE.Vector3(0, 1, 0), col: [1, 0.8, 0.5], k: 0 }, shT: [0, 0, 0], hiT: [0, 0, 0],
     info: null,
@@ -401,7 +406,7 @@ function create(renderer, opts) {
   const brightMat = mat(BRIGHT_FS, { tColor: { value: rtScene.texture }, px: { value: new THREE.Vector2() }, thr: { value: 0.8 } });
   const downMat = mat(DOWN_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
   const upMat = mat(UP_FS, { tSrc: { value: null }, tBase: { value: null }, px: { value: new THREE.Vector2() } });
-  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 }, tRay: { value: rtRay[1].texture }, rayC: { value: new THREE.Vector3() }, useRay: { value: 0 }, tDecal: { value: rtDecal.texture }, useDecal: { value: 0 }, decalAmb: { value: 1 }, shT: { value: new THREE.Vector3() }, hiT: { value: new THREE.Vector3() }, grade: { value: 1 } });
+  const compMat = mat(COMP_FS, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, tBloom: { value: rtU[0].texture }, px: { value: new THREE.Vector2() }, aoK: { value: 0.8 }, bloomK: { value: 0.5 }, exposure: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, warm: { value: 1 }, vig: { value: 0.3 }, fxaa: { value: msaa ? 0 : 1 }, useAO: { value: 1 }, crisp: { value: 0 }, tRefl: { value: rtR.texture }, rpx: { value: new THREE.Vector2() }, useRefl: { value: 0 }, reflK: { value: 1 }, tRay: { value: rtRay[1].texture }, rayC: { value: new THREE.Vector3() }, useRay: { value: 0 }, tDecal: { value: rtDecal.texture }, useDecal: { value: 0 }, decalAmb: { value: 1 }, shT: { value: new THREE.Vector3() }, hiT: { value: new THREE.Vector3() }, grade: { value: 1 } });
   // the marks, all in one draw: P.decals = [{x, y, z, nx, ny, nz, size, depth, r, g, b, a, kind, seed}]
   const DN = 96, dGeo = new THREE.InstancedBufferGeometry(), dAt = {}, dBox = new THREE.BoxGeometry(2, 2, 2);
   dGeo.setIndex(dBox.index); dGeo.setAttribute('position', dBox.attributes.position);
@@ -503,7 +508,7 @@ function create(renderer, opts) {
     c.px.value.set(1 / W, 1 / H);
     c.useRay.value = rayK > 0.01 ? 1 : 0; c.rayC.value.fromArray(P.sun.col).multiplyScalar(rayK); c.grade.value = P.on.grade ? 1 : 0; c.useDecal.value = useDecal ? 1 : 0; c.decalAmb.value = P.decalAmb; c.shT.value.fromArray(P.shT); c.hiT.value.fromArray(P.hiT);
     c.aoK.value = p.ao; c.useAO.value = useAO ? 1 : 0; c.bloomK.value = useBloom ? p.bloom : 0; c.fxaa.value = rtScene.samples ? 0 : 1; c.exposure.value = p.exposure;
-    c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
+    c.crisp.value = P.on.crisp ? p.crisp : 0; c.sat.value = p.sat; c.con.value = p.con; c.warm.value = p.warm; c.vig.value = p.vig;
     c.useRefl.value = useRefl ? 1 : 0; c.reflK.value = p.refl; c.rpx.value.set(1 / rtR.width, 1 / rtR.height);
     const LK = P.looks && P.looks.mat ? P.looks : null;   // a style to try over the finished picture (cft-looks.js, for testing)
     if (LK) { if (!rtLook) rtLook = new THREE.WebGLRenderTarget(1, 1, lin); if (rtLook.width !== W || rtLook.height !== H) rtLook.setSize(W, H); }

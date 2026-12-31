@@ -106,6 +106,19 @@ const S = D.STREET = {
     'I\'m not lost. I\'m on a tour of places I didn\'t mean to visit.',
     'Did you know you can just whistle? For free?',
   ],
+  // the town adores you, for no reason anybody can explain (cft-chaos.js passTick, most of all where the colour is back). Children say them too: kind, never a flirt
+  adore: [
+    'You are the best thing on this street, and there is a bakery on this street!', 'I told my plants about you. They grew.', 'Look at you, walking! With both legs! Magnificent!', 'My day was a four. You just made it an eleven.', 'Did you do something with your hair? It has changed my life.',
+    'I came outside because I felt you coming.', 'Excuse me, are you famous? No? Well, that is about to change.', 'I have never seen anybody stand so well.', 'You smell like a good idea!', 'My mother asks about you. She has never met you.',
+    'I named my bicycle after you.', 'You blinked! Did everybody see that? Beautiful!', 'I would like to frame that jacket. With you in it.', 'Everything is brighter when you walk past. I checked with a lamp.', 'You have the elbows of a champion.',
+    'I practised saying hello to you all morning. Hello!', 'Even the pigeons look up when you come by.', 'I was going to complain about something, and then I saw you.', 'That is how you cross a street! Take notes, everyone!', 'You make this pavement look expensive.',
+    'If kindness had shoes, they would be yours.', 'I wrote you a poem. It is just your name, eleven times.', 'Whatever you had for breakfast, I want that.', 'I am not crying. Your posture is just very moving.', 'You are my favourite stranger!',
+    'The whole block voted. You won. There was no election, we just voted.', 'I moved to this street for the view. You are the view.', 'Somebody should make a statue of you. Bigger than the other ones.', 'You are doing so well! At everything! In general!', 'My cat does not like anybody. My cat asked for your number.',
+    'I have waited my whole lunch break for this moment.', 'That walk! Eleven out of ten! No notes!', 'I feel taller when you are near. Am I taller?', 'You should charge people for looking this great.', 'Look, the colours came back, and then you came. In the right order!',
+    'The street was grey, and now look at it! And look at YOU!', 'You fixed our street. And my mood. And possibly my knee.', 'I painted my door in your honour. It is door-coloured.', 'We talk about you at dinner. Only you. For weeks.', 'I will tell my grandchildren I stood here. Right here. Near you.',
+  ],
+  // ... and a whole street of them at once
+  adoreAll: ['We love you!', 'You are amazing!', 'Best person ever!', 'Look, it is {name}!', 'Marvellous! Simply marvellous!', 'You look incredible!', 'What a legend!', 'Hooray for you!', 'I touched your shadow!', 'Never change!', 'You are glowing!', 'So talented!', 'The nicest ears in town!', 'I am your biggest fan!', 'No, I am the biggest fan!', 'Ten out of ten!'],
   six: ['SIX SEVEN!', '6 7!!', 'SIX... SEVEEEN!', 'six seven six seven', '67!!!', 'Six seven? SIX SEVEN!'],
   kids: [
     'Can you do a cartwheel? I can do half of one!',

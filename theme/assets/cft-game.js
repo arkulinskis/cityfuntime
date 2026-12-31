@@ -21,7 +21,7 @@ const MISSION = {}; D.MISSIONS.forEach(m => { MISSION[m.id] = m; });
 const BIZ = {}; D.BUSINESSES.forEach(b => { BIZ[b.id] = b; });
 const CREW = {}; D.CREWS.forEach(c => { CREW[c.id] = c; });
 const STICKERS = []; D.STICKER_SETS.forEach(s => s.items.forEach(([id, e, n]) => STICKERS.push({ id, e, n, set: s.id, rare: !!s.rare, feat: !!s.feat })));
-const RIDE_KIND = { skateboard: 'skateboard', kickscooter: 'kickscooter', bicycle: 'bike', moped: 'moped', car: 'car', suv: 'suv', sports: 'sports' };
+const RIDE_KIND = { duck: 'duck', skateboard: 'skateboard', kickscooter: 'kickscooter', bicycle: 'bike', moped: 'moped', car: 'car', suv: 'suv', sports: 'sports' };
 const FOOD_BIZ = new Set(['coffee', 'foodtruck', 'pizzeria', 'sushi', 'bistro', 'lemonade']);
 
 // ------------------------------------------------------------------------------------------- saves
@@ -150,7 +150,7 @@ function mount(root, opts) {
     musicT -= dt;
     if (musicT > 0) return;
     musicT = 3;
-    M.enabled(save.settings.music !== false);
+    M.enabled(save.settings.music !== false && !(G.learn && G.learn.active()));   // a lesson takes the music's place
     const drive = !!(save.equip.ride && W && W.ride().mode === 'drive');
     const h = save.clock;
     musicMood = drive ? 'drive' : (h >= 20 || h < 6) ? 'night' : 'day';
@@ -158,6 +158,7 @@ function mount(root, opts) {
   }
   const offVolume = window.CFTVolume.on(k => { if (k === 'music' && window.ArkMusic) window.ArkMusic.volume(0.4 * window.CFTVolume.gain('music')); });
   G.musicMood = () => musicMood;
+  G.music = () => { musicT = 0; music(0); };   // something changed (a setting, a lesson): now, not at the next look
 
   // ------------------------------------------------------------------ sound
   let actx = null;
@@ -276,7 +277,7 @@ function mount(root, opts) {
   }
   G.speedMul = speedMul;
   G.happyTarget = function () {
-    const apt = D.APARTMENTS[save.apt.tier] || D.APARTMENTS[0];
+    const apt = D.APARTMENTS[G.bestTier()] || D.APARTMENTS[0];
     let furn = 0;
     for (const id of Object.keys(save.owned)) { const it = D.ITEMS[id]; if (it && (it.type === 'furniture') && it.happy) furn += it.happy; }
     const t = 35 + apt.happy + Math.min(25, furn) + (save.partner ? 8 : 0) + (save.married ? 6 : 0) + save.kids.length * 6 +
@@ -387,7 +388,7 @@ function mount(root, opts) {
     if (r.partner) { save.partner = r.partner; save.rel[r.partner] = Math.max(save.rel[r.partner] || 0, 80); log('Started dating ' + D.CAST[r.partner].n, '💘'); refreshFollowers(); }
     if (r.engaged) { save.engaged = true; log('Got engaged!', '💍'); }
     if (r.married) { save.married = true; log('Got married!', '💒'); }
-    if (r.kid) bornKid();
+    if (r.kid) rt.naming = bornKid();
     return parts;
   }
   function bornKid() {
@@ -396,7 +397,7 @@ function mount(root, opts) {
     const kid = { name: dflt, born: save.day, seed: Math.random() * 1e6 | 0 };
     save.kids.push(kid);
     log('Welcome, baby ' + kid.name + '!', '👶');
-    U.ask('Name your baby', dflt).then(n => { if (n && n.trim()) { kid.name = n.trim().slice(0, 20); log('The baby is named ' + kid.name, '👶'); } refreshFollowers(); dirty(); });
+    return U.ask('Name your baby', dflt).then(n => { if (n && n.trim()) { kid.name = n.trim().slice(0, 20); log('The baby is named ' + kid.name, '👶'); } refreshFollowers(); dirty(); });
   }
 
   // ------------------------------------------------------------------ text tokens
@@ -440,7 +441,7 @@ function mount(root, opts) {
   function usedBuildings() {
     const out = [];
     for (const id of Object.keys(save.biz)) out.push(xz(save.biz[id]));
-    if (save.apt.tier > 0) out.push(xz(save.apt));
+    for (const h of homes()) if (h.tier > 0) out.push(xz(h));
     for (const v of save.vplaces) out.push(xz(v));
     for (const q of W.places) if (q.made) out.push(q);
     return out;
@@ -612,32 +613,50 @@ function mount(root, opts) {
     return save.spots[key];
   }
   G.spotOf = spotOf;
-  function homeSpot() {
-    if (!rt.homeXZ || rt.homeKey !== save.apt.lat + ',' + save.apt.lon) {
-      const a = xz(save.apt);
-      // in front of the house, on the street. While its streets aren't loaded there is no answer: keep asking (the raw
-      // address, the middle of the house, used to be remembered for good: Max stood inside the building; 2026-12-24)
-      const w = W.nearestWalk(a.x, a.z, 80, true) || W.nearestWalk(a.x, a.z, 160);
-      rt.homeXZ = { x: w ? w.x : a.x, z: w ? w.z : a.z, bx: a.x, bz: a.z };
-      if (w) rt.homeKey = save.apt.lat + ',' + save.apt.lon;
+  // ---- your homes (2026-12-30, the user: "i don't know where my home is anymore... I would like to keep every property i buy"): save.homes is
+  // every place you have, save.apt the one you live in. A row = {id, tier, lat, lon, label, bh}. 'couch' = Cousin Max's, always there.
+  function homes() {
+    if (!Array.isArray(save.homes)) {
+      const c = save.home; save.homes = [{ id: 'couch', tier: 0, lat: c.lat, lon: c.lon, label: c.short || c.label }];
+      if (save.apt.tier > 0) { save.apt.id = 'h1'; save.homes.push(Object.assign({}, save.apt)); } else save.apt.id = 'couch';
+      // until today a new place replaced the old one: what the diary still knows comes back as a set of keys (G.claimHome), free
+      const mine = save.apt.label; save.deeds = [];
+      for (const l of save.log || []) { const m = /^Moved to a (.+?) at (.+)$/.exec(l.t || ''), a = m && D.APARTMENTS.find(q => q.n === m[1]); if (a && a.tier > 0 && !(a.tier === save.apt.tier && m[2] === mine)) save.deeds.push({ tier: a.tier, label: m[2] }); }
+      dirty();
     }
-    return rt.homeXZ;
+    return save.homes;
   }
+  G.homes = homes;
+  G.bestTier = () => homes().reduce((a, h) => Math.max(a, h.tier), save.apt.tier || 0);
+  // Where a home is: {x, z} the street in front of it, {bx, bz} the raw address, ok = its streets are there. While the map round it is still
+  // loading the answer is only for now (once a second again): the nearest street LOADED used to be remembered for good, up to 160 m
+  // from the house, and the flag with the door stood there (2026-12-30: "i can't come back home").
+  const homeAt = new Map();
+  function spotOfHome(h) {
+    const key = h.lat + ',' + h.lon; let o = homeAt.get(key);
+    if (o && (o.ok || rt.t - o.t < 1 && rt.t >= o.t)) return o;
+    const a = xz(h), st = W.loadStatus(a.x, a.z, 90), w = W.nearestWalk(a.x, a.z, 80, true) || W.nearestWalk(a.x, a.z, 160);
+    o = { x: w ? w.x : a.x, z: w ? w.z : a.z, bx: a.x, bz: a.z, ok: !!w && st.total > 0 && st.built === st.total, t: rt.t || 0, key };
+    homeAt.set(key, o); return o;
+  }
+  const homeSpot = () => spotOfHome(save.apt);
   G.homeSpot = homeSpot;
   // Your front door (2026-12-25): homeSpot() is the middle of the street; this is the open ground right before the wall of the
   // house. E opens Home only here. {x, z} the door, {wx, wz} the pavement where you step out, {ux, uz} the way you look then.
-  function homeDoor() {
-    const h = homeSpot(), key = h.x + ',' + h.z;
-    if (rt.door && rt.door.key === key) return rt.door;
+  function doorOf(home) {
+    const h = spotOfHome(home);
+    if (h.door) return h.door;
     const w = W.nearestWalk(h.bx, h.bz, 300) || { x: h.x, z: h.z, yaw: 0 }, d = Math.hypot(h.bx - h.x, h.bz - h.z);
     const reach = (ux, uz) => { for (let r = 1; r < 18; r += 0.5) if (!W.clearAt(h.x + ux * r, h.z + uz * r, 0.4)) return r - 0.5; return 99; };   // metres of open ground that way
     let ux = (h.bx - h.x) / (d || 1), uz = (h.bz - h.z) / (d || 1), r = 0;
     if (d > 1.5) { r = reach(ux, uz); if (r > 18) r = d; }   // an address out in the open: on to the wall behind it
     else { ux = Math.cos(w.yaw); uz = -Math.sin(w.yaw); const a = reach(ux, uz), b = reach(-ux, -uz); if (b < a) { ux = -ux; uz = -uz; } r = Math.min(a, b); if (r > 18) r = 5; }   // the address is on the street itself: the nearer wall
-    const o = { key, x: h.x + ux * r, z: h.z + uz * r, wx: w.x, wz: w.z, ux: -Math.sin(w.yaw), uz: -Math.cos(w.yaw) };
-    if (state === 'play' && rt.homeKey === save.apt.lat + ',' + save.apt.lon) rt.door = o;
-    return o;
+    const k = r > 2 ? (r - 0.8) / r : 1;
+    h.door = { x: h.x + ux * r, z: h.z + uz * r, wx: w.x, wz: w.z, ux: -Math.sin(w.yaw), uz: -Math.cos(w.yaw), fx: h.x + ux * r * k, fz: h.z + uz * r * k, ok: h.ok };   // fx, fz: the flag, beside the door
+    return h.door;
   }
+  const homeDoor = () => doorOf(save.apt);
+  G.doorOf = doorOf;
   G.homeDoor = homeDoor;
 
   // ------------------------------------------------------------------ missions
@@ -927,6 +946,7 @@ function mount(root, opts) {
   }
   async function completeStep(id, quiet) {
     const ms = save.m[id], m = getM(id), step = m.steps[ms.st];
+    const act = G.doing ? (step.do === 'visit' ? G.doing.now && G.doing.now.promise : G.doing.done(id, step, ms)) : null;   // what you do is there to see (cft-doing.js)
     endStepRuntime(id);
     clearMissionPickups(id);
     if (step.item && step.do === 'deliver') delete save.bag[step.item];
@@ -935,6 +955,7 @@ function mount(root, opts) {
     G.sfx.pick();
     let shown = null;   // it's yours before the scene (a reload can't lose it), the banner comes after
     if (step.get) { if (step.get.energy) addEnergy(step.get.energy); if (step.get.money) addMoney(step.get.money); if (step.get.gear) shown = giveGear(step.get.gear); }
+    if (act) await act;
     if (step.say && !quiet) await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null });
     if (shown) shown();
     if (ms.st >= m.steps.length) return completeMission(id);
@@ -949,6 +970,7 @@ function mount(root, opts) {
     const hush = /^z-/.test(id);   // the last three are quiet ones: no confetti, no shouting (cft-life.js)
     if (!hush) G.sfx.done();
     const parts = applyReward(m.reward || {}, m.title);
+    if (rt.naming) { dirty(true); await rt.naming; rt.naming = null; }   // first the name, in peace: the scene took the keys while you typed (2026-12-30)
     if (G.rpg && MISSION[id]) G.rpg.questDone(m);  // a reward to choose from three
     if (MISSION[id]) bump('missions'); else bump('jobs');
     if (G.color) G.color.mission(MISSION[id] ? id : null);   // the block's green (cft-color.js)
@@ -1033,7 +1055,7 @@ function mount(root, opts) {
         addMoney(-amt, ''); G.sfx.cash();
         await completeStep(id);
       } else if (step.do === 'dance') {
-        const sc = await U.dance(step.n || 8, (step.speed || 1) * (isFriend('zoe') ? 0.85 : 1), step.title);
+        const sc = await U.dance(step.n || 8, (step.speed || 1) * (isFriend('zoe') ? 0.85 : 1), step.title, { who: G.actorOf(step.who || m.giver, 14), lift: step.gain === 'fit' });
         if (sc >= 0.7) { addStat(step.gain || 'charm', 0.25, true); await completeStep(id); } else { U.banner('So close!', 'You hit ' + Math.round(sc * 100) + '%. You need 70%. Try again!', 'fail'); }
       } else if (step.do === 'quiz') {
         const ok = await U.quiz(step.qs, step.need || Math.ceil(step.qs.length * 0.7), D.CAST[m.giver]);
@@ -1054,6 +1076,7 @@ function mount(root, opts) {
 
   // Passive progress checks + arrival checks for every active mission
   function updateMissions(dt, still) {   // still: a window or a scene is open, the clocks wait
+    if (G.doing && G.doing.now && G.doing.now.block) return;   // you are just handing something over
     rt.missionTimer -= dt;
     const slow = rt.missionTimer <= 0;
     if (slow) rt.missionTimer = 0.5;
@@ -1085,14 +1108,14 @@ function mount(root, opts) {
           if (near()) {
             ms.p++; giveItem(step.item, -1); G.sfx.coin(); U.feed(D.ITEMS[step.item].e, 'Delivered! (' + ms.p + '/' + (step.n || 1) + ')');
             if (m.rush) bump('rush');
-            if (ms.p >= (step.n || 1)) completeStep(id); else { ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
+            if (ms.p >= (step.n || 1)) completeStep(id); else { if (G.doing) G.doing.done(id, step, ms); ms.tg = resolveTarget(step.to, m, Object.assign({ ms }, step)); ms.tg.r = 8; updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
           }
           break;
         case 'visit':
           if (slow) for (const k of step.kinds) {
             if (ms.p.includes(k)) continue;
             const pl = placesOf(k).find(q => dist(q.pin, p) < 10);
-            if (pl) { ms.p.push(k); U.feed(D.KINDS[k].e, 'Visited ' + pl.name + ' (' + ms.p.length + '/' + step.kinds.length + ')'); G.sfx.pick(); if (k === 'metro' && metroOpen(pl)) visitMetro(pl); updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
+            if (pl) { ms.p.push(k); U.feed(D.KINDS[k].e, 'Visited ' + pl.name + ' (' + ms.p.length + '/' + step.kinds.length + ')'); G.sfx.pick(); if (G.doing) G.doing.done(id, step, ms, k); if (k === 'metro' && metroOpen(pl)) visitMetro(pl); updateBeam(); dirty(); if (G.jokes) G.jokes.fetched(id); }
           }
           if (ms.p.length >= step.kinds.length) completeStep(id);
           break;
@@ -1128,7 +1151,7 @@ function mount(root, opts) {
   function followersOk() { return (!save.partner || save.settings.follow.partner) && (!save.kids.length || save.settings.follow.kids); }
   function ownCount(step) {
     switch (step.what) {
-      case 'apt': return save.apt.tier >= step.n ? step.n : 0;
+      case 'apt': return G.bestTier() >= step.n ? step.n : 0;
       case 'biz': return Object.keys(save.biz).length;
       case 'bizid': return save.biz[step.id] ? 1 : 0;
       case 'turf': return Object.values(save.turf).filter(t => t.own).length;
@@ -1182,7 +1205,7 @@ function mount(root, opts) {
         return { x: f.x, z: f.z, label: pl.name, e: D.ITEMS[step.item].e };
       }
       case 'tag': case 'own': {
-        if (step.do === 'tag' || step.what === 'turf') { const t = nearestTagTarget(); if (t) return t; }
+        if (step.do === 'tag' || step.what === 'turf') { const t = nearestTagTarget(step.do === 'tag'); if (t) return t; }
         if (step.what === 'apt' || step.what === 'bizid' || step.what === 'biz' || step.what === 'managers' || step.what === 'upgrades') return null;
         return null;
       }
@@ -1241,7 +1264,7 @@ function mount(root, opts) {
   // metres to a shop's front (its whole width counts), 99 = E doesn't reach it: from the road, from behind the wall
   function toFront(pl, p) {
     if (Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z) > 40) return 99;
-    if (pl.kind === 'metro') return !pl.spot || p.y - W.standAt(p.x, p.z) > 1.2 ? 99 : 0.7 + 0.8 * Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);   // at the top of its stairs, never from a roof
+    if (pl.kind === 'metro') return !(pl.spot || pl.noStairs) || p.y - W.standAt(p.x, p.z) > 1.2 ? 99 : 0.7 + 0.8 * Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);   // at the top of its stairs, never from a roof
     const f = frontOf(pl), w = f.wall, pin = Math.hypot(pl.pin.x - p.x, pl.pin.z - p.z);
     if (W.onStreet(p.x, p.z) && !W.onStreet(f.x, f.z)) return 99;
     if (!w) return 0.7 + 0.8 * Math.hypot(f.x - p.x, f.z - p.z);
@@ -1385,7 +1408,8 @@ function mount(root, opts) {
   // everybody on the street who has a name: [key, figure, name label, its words without the emoji]
   function facePeople() {
     const out = [], F = G.fun, b = W.myBody && W.myBody();
-    for (const a of rt.actors.values()) { const c = D.CAST[a.who]; if (a.who === 'boss') out.push([CREW[turfCrew(a.turf)].boss, a.obj, a.nm, CREW[turfCrew(a.turf)].boss]); else if (c && !c.animal) out.push([a.who, a.obj, a.nm, c.n]); }
+    for (const a of rt.actors.values()) { const c = D.CAST[a.who]; if (a.who === 'boss') out.push([crewAt(a.turf).boss, a.obj, a.nm, crewAt(a.turf).boss]); else if (c && !c.animal) out.push([a.who, a.obj, a.nm, c.n]); }
+    if (rt.chase && rt.chase.crew) out.push([rt.chase.name, rt.chase.obj, rt.chase.tag, rt.chase.name]);
     if (F && F.sweet) for (const a of F.sweet.values()) out.push([a.c.name, a.obj, a.tag, a.c.name, '💕 ']);
     if (F && F.folk) for (const a of F.folk) out.push([a.d.n, a.fig, a.tag, a.d.n]);
     if (b) out.push(['me', b]);
@@ -1592,28 +1616,40 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     G.sfx.done(); dirty();
     if (r.onWin) r.onWin(); else if (id) completeStep(id);
   }
-  function startChase(o) {
-    stopChase();
-    const p = P();
-    const s = W.randomWalkSpot(p.x, p.z, 18, 35) || { x: p.x + 20, z: p.z };
-    const a = W.agentOn(s.x, s.z, false);
-    if (!a) { U.toast('Nowhere to run here!'); return; }
-    let obj = o.obj || makeCastObj(o.who), fig = obj, wheels = null;
-    if (o.ride) { fig = obj; obj = W.rider(fig, o.ride, 0xe8453c); wheels = obj.userData.wheels; }   // the bike thief is on the bike (2026-12-29)
-    obj.position.set(s.x, W.standAt(s.x, s.z), s.z);
-    W.scene.add(obj);
-    const name = o.name || (D.CAST[o.who] ? D.CAST[o.who].n : 'them');
-    W.say(obj, o.taunt || 'Catch me if you can!', 2.5);
-    rt.chase = { mission: o.mission, who: o.who, obj, fig, wheels, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail };
-    updateBeam();
+  const CH = D.TUNE.chase;
+  // Whoever stood here is the one who runs: the same figure, from the same place (2026-12-30, the user: "the character disappears and then
+  // appears running away 40 meters out"). Out of the street's own list, without the name and the mark over the head.
+  function takeFigure(who, key) {
+    const p = P(); let hit = null, bd = 60;
+    for (const a of rt.actors.values()) { const d = Math.hypot(a.x - p.x, a.z - p.z); if ((key ? a.key === key : a.who === who) && d < bd) { bd = d; hit = a; } }
+    if (hit) { rt.actors.delete(hit.key); hit.obj.remove(hit.nm); if (hit.mark) hit.obj.remove(hit.mark); return hit.obj; }
+    const f = who && G.story && G.story.figs && G.story.figs[who];
+    if (f && Math.hypot(f.x - p.x, f.z - p.z) < bd) { delete G.story.figs[who]; return f.obj; }
+    return null;
   }
-  function stopChase() { if (!rt.chase) return; W.scene.remove(rt.chase.obj); rt.chase = null; U.timer(null); updateBeam(); }
-  function updateChase(dt) {
-    const c = rt.chase; if (!c) return;
+  // nobody to be seen yet: a free place a few steps in front of you
+  function inSight() {
+    const p = P(), y = W.cam.yaw;
+    for (const d of [8, 10, 6]) for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95]) { const x = p.x - Math.sin(y + a) * d, z = p.z - Math.cos(y + a) * d; if (W.clearAt(x, z, 0.5) && !W.houseBetween(p.x, p.z, x, z)) return { x, z }; }
+    return W.randomWalkSpot(p.x, p.z, 5, 16) || W.randomWalkSpot(p.x, p.z, 5, 35);
+  }
+  rt.ran = [];   // who ran and is done with it: caught (gets their breath back) or away (runs on until you can't see them)
+  function dropRan(r) { const i = rt.ran.indexOf(r); if (i >= 0) rt.ran.splice(i, 1); W.scene.remove(r.obj); }
+  function updateRan(dt) {
+    const p = P();
+    for (const r of rt.ran.slice()) {
+      const o = r.obj.position, d = Math.hypot(o.x - p.x, o.z - p.z), man = r.fig.userData.kind === 'person'; r.t += dt;
+      if (r.away) { runOn(r, 11, dt); if (d > 60 || r.t > 20) dropRan(r); continue; }
+      if (!r.fig.userData.cine) { r.obj.rotation.y += turnTo(r.obj, p.x - o.x, p.z - o.z) * Math.min(1, dt * 6); W.animate(r.fig, 0, dt, r.wheels ? 'pedal' : man && W.poses && W.poses.cHips ? 'cHips' : null); }
+      if (!rt.busy && !W.cine && (r.t > 3 && d > 30 || r.t > 60)) dropRan(r);
+    }
+  }
+  const turnTo = (obj, dx, dz) => { const a = Math.atan2(-dx, -dz) - obj.rotation.y; return Math.atan2(Math.sin(a), Math.cos(a)); };
+  // one step along the streets, away from you; from the pavement into the street in a glide, round the corners in a turn
+  function runOn(c, sp, dt) {
     const p = P(), o = c.obj.position;
-    const d = Math.hypot(o.x - p.x, o.z - p.z);
-    const sp = c.speed * (d < 8 ? 1.15 : d > 45 ? 0.55 : 1);
-    W.agentAdvance(c.a, sp * dt, false, (opts, ex, ez) => {
+    c.v += (sp - c.v) * Math.min(1, dt * 5);
+    W.agentAdvance(c.a, c.v * dt, false, (opts, ex, ez) => {
       let best = opts[0], bd = -1;
       for (const op of opts) {
         const sg = op[0], fx = op[1] > 0 ? sg.x2 : sg.x1, fz = op[1] > 0 ? sg.z2 : sg.z1;
@@ -1622,13 +1658,69 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       }
       return best;
     });
-    const q = W.agentPoint(c.a);
-    o.set(q.x, q.y, q.z);
-    c.obj.rotation.y = Math.atan2(-q.ux, -q.uz);
-    W.animate(c.fig, sp, dt, c.wheels ? 'pedal' : null); if (c.wheels) W.rollRide(c.wheels, dt, sp, c.fig.userData.phase);
+    const q = W.agentPoint(c.a), L = Math.hypot(c.ox, c.oz), k = L > 0.05 ? Math.max(0, 1 - 4.5 * dt / L) : 0; c.ox *= k; c.oz *= k;
+    const x = q.x + c.ox, z = q.z + c.oz;
+    o.set(x, k ? W.standAt(x, z) : q.y, z);
+    c.obj.rotation.y += turnTo(c.obj, q.ux, q.uz) * Math.min(1, dt * 10);
+    W.animate(c.fig, c.v, dt, c.wheels ? 'pedal' : null); if (c.wheels) W.rollRide(c.wheels, dt, c.v, c.fig.userData.phase);
+  }
+  function startChase(o) {
+    stopChase(true);
+    const p = P(), was = takeFigure(o.who, o.key);
+    for (const r of rt.ran.slice()) if (o.turf ? r.turf === o.turf : r.who === o.who) dropRan(r);
+    const s = was ? { x: was.position.x, z: was.position.z } : o.from || inSight() || { x: p.x + 8, z: p.z };
+    let a = W.agentOn(s.x, s.z, false);
+    if (!a && o.from) { const q = W.randomWalkSpot(p.x, p.z, 4, 80); a = q && W.agentOn(q.x, q.z, false); }
+    if (!a) { U.toast('Nowhere to run here!'); return; }
+    let obj = was || o.obj || makeCastObj(o.who), fig = obj, wheels = null; const face0 = was ? was.rotation.y : Math.atan2(s.x - p.x, s.z - p.z);
+    if (o.ride) { fig = obj; fig.rotation.set(0, 0, 0); obj = W.rider(fig, o.ride, 0xe8453c); wheels = obj.userData.wheels; }   // the bike thief is on the bike (2026-12-29)
+    obj.position.set(s.x, W.standAt(s.x, s.z), s.z); obj.rotation.y = face0;
+    W.scene.add(obj); if (!was) W.burst(s.x, obj.position.y + 1, s.z, '💨', 6, { spread: 2, up: 2 });
+    let q0 = W.agentPoint(a);
+    if (q0.ux * (s.x - p.x) + q0.uz * (s.z - p.z) < 0) { a.dir = -a.dir; a.t = a.sg.L - a.t; q0 = W.agentPoint(a); }   // away from you
+    const far = Math.hypot(s.x - q0.x, s.z - q0.z) > 25;
+    const name = o.name || (D.CAST[o.who] ? D.CAST[o.who].n : 'them');
+    W.say(obj, o.taunt || 'Catch me if you can!', 2.5);
+    rt.chase = { mission: o.mission, who: o.who, obj, fig, wheels, a, speed: o.speed || 6.5, time: o.time || 60, t0: rt.t, name, onWin: o.onWin, onFail: o.onFail,
+      crew: o.crew, turf: o.turf, need: o.grabs || 1, got: 0, v: 0, ox: far ? 0 : s.x - q0.x, oz: far ? 0 : s.z - q0.z, wind: CH.wait, dash: o.crew ? CH.dash : CH.off, burst: o.crew ? CH.burst : Math.max(CH.offBurst, (o.speed || 0) * 1.1) };
+    if (o.crew) {   // his name over his head, and the one who stood here is the one who runs (2026-12-30: there were two of him)
+      const c = rt.chase; c.tag = W.label('⚔️ ' + name, { size: 38, height: 0.6, bg: '#ffc21f', fg: '#1f1a3d', border: '#1f1a3d', depthTest: false }); c.tag.position.y = (0.7 + 1.75 * W.CHAR_K) / (obj.scale.y || 1); obj.add(c.tag);
+      rt.actorTimer = 0;
+    }
+    updateBeam();
+  }
+  // caught: they stay where you got them. Not caught (or you gave it up): they run on, out of sight
+  function stopChase(gone, caught) {
+    const c = rt.chase; if (!c) return;
+    if (gone) W.scene.remove(c.obj); else { if (c.tag) c.obj.remove(c.tag); rt.ran.push(Object.assign(c, { t: 0, away: !caught })); }
+    rt.chase = null; if (c.crew) rt.actorTimer = 0; U.timer(null); updateBeam();
+  }
+  function updateChase(dt) {
+    updateRan(dt);
+    const c = rt.chase; if (!c) return;
+    const p = P(), o = c.obj.position;
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    if (c.wind > 0) {   // first they look at you and say so, then they turn on their heel
+      c.wind -= dt; c.t0 += dt; const q = W.agentPoint(c.a), off = c.wind < 0.4;
+      c.obj.rotation.y += (off ? turnTo(c.obj, q.ux, q.uz) : turnTo(c.obj, p.x - o.x, p.z - o.z)) * Math.min(1, dt * 9);
+      W.animate(c.fig, 0, dt, c.wheels ? 'pedal' : !off && c.fig.userData.kind === 'person' ? 'wave' : null);
+      if (c.wind <= 0) W.burst(o.x, o.y + 0.3, o.z, '💨', 5, { spread: 1.8, up: 1.4 });
+      return;
+    }
+    // a burst when he sets off and after a grab, then he tires; never faster than somebody who runs, except in the burst
+    c.dash = Math.max(0, c.dash - dt); const tired = c.crew ? Math.max(0.72, 1 - (rt.t - c.t0) * CH.tire) : 1;
+    const you = c.crew ? clamp((W.ride().mode === 'drive' ? 12.5 : W.ride().run * speedMul()) / 12.5, 1, 1.9) : 1;   // skates on? he hurries too
+    const sp = you * (c.dash > 0 ? c.burst : c.speed * tired) * (c.dash > 0 ? 1 : d < 8 ? 1.15 : d > 45 ? 0.55 : 1);
+    if (c.crew && (c.puff = (c.puff || 0) - dt) <= 0) { c.puff = c.dash > 0 ? 0.12 : 0.55; W.burst(o.x, o.y + 0.9, o.z, c.crew.e, 1, { spread: 1.6, up: 2.4, size: 0.4 }); }
+    runOn(c, sp, dt);
     const left = c.time - (rt.t - c.t0);
-    U.timer((c.wheels ? '🚲 ' : '🏃 ') + Math.round(d) + ' m', Math.max(0, left));
-    if (d < 2.4 + (save.equip.ride ? 1 : 0)) { const cb = c.onWin, id = c.mission; G.sfx.done(); U.feed('🙌', 'Caught ' + c.name + '!'); stopChase(); if (cb) cb(); else if (id) completeStep(id); return; }
+    U.timer((c.wheels ? '🚲 ' : '🏃 ') + Math.round(d) + ' m' + (c.need > 1 ? '  ' + '●'.repeat(c.got) + '○'.repeat(c.need - c.got) : ''), Math.max(0, left));
+    const got = d < 2.4 + (save.equip.ride ? 1 : 0) && c.dash <= 0 && Math.abs(o.y - p.y) < 3;
+    if (got && ++c.got < c.need) {   // the first grab: out of the coat and off, in a cloud of his crew
+      c.dash = CH.dash; G.sfx.pick(); W.burst(o.x, o.y + 1.2, o.z, c.crew ? c.crew.e : '💨', 12, { spread: 4.5, up: 5, size: 0.6 }); W.pop(o.x, o.y + 2.6, o.z, CH.slip[c.got % CH.slip.length], '#ffc21f', 1.2);
+      W.say(c.obj, c.crew && c.crew.slip || 'Not so fast!', 1.8); return;
+    }
+    if (got) { const cb = c.onWin, id = c.mission; G.sfx.done(); U.feed('🙌', 'Caught ' + c.name + '!'); stopChase(false, true); if (cb) cb(); else if (id) completeStep(id); return; }
     if (left <= 0) { const cb = c.onFail, id = c.mission; stopChase(); if (cb) cb(); else if (id) failStep(id, c.name + ' got away!'); }
   }
 
@@ -1802,6 +1894,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const out = new Map();
     const add = (who, at, id, kind) => {
       if (rt.followers.some(f => f.who === who)) return;  // walking with you
+      if (rt.ran.some(r => r.away && r.who === who)) return;  // still running from you
       const s = spotOf(who, at);
       if (!s || s.kind === 'block') return;
       const key = who + '@' + (at === 'home' ? 'home' : at);
@@ -1827,8 +1920,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     // turf bosses
     for (const tid of Object.keys(save.turf)) {
       const t = save.turf[tid];
-      if (t.own || !t.spots || !t.tags || t.tags.some(x => !x)) continue;
-      const c = turfCenter(tid);
+      if (t.own || !t.spots || !t.tags || t.tags.some(x => !x) || rt.chase && rt.chase.turf === tid || rt.ran.some(r => r.away && r.turf === tid)) continue;
+      const c = turfMid(tid);
       const w = W.nearestWalk(c.x, c.z, 200);
       if (!w) continue;
       out.set('boss@' + tid, { key: 'boss@' + tid, who: 'boss', turf: tid, x: w.x, z: w.z, open: [], active: [], place: t.name });
@@ -1867,12 +1960,14 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       for (const [key, s] of spots) {
         if (rt.actors.has(key) || Math.hypot(s.x - p.x, s.z - p.z) > 240) continue;
         let obj, name, e;
-        if (s.who === 'boss') { const crew = CREW[turfCrew(s.turf)]; obj = G.bossObj(crew); name = crew.boss; e = crew.e; }
+        const ran = s.who !== 'boss' && rt.ran.find(r => !r.away && !r.wheels && r.who === s.who && Math.hypot(r.obj.position.x - s.x, r.obj.position.z - s.z) < 60);   // you just caught them: they are standing right there
+        if (ran) { rt.ran.splice(rt.ran.indexOf(ran), 1); obj = ran.obj; name = D.CAST[s.who].n; e = D.CAST[s.who].e; }
+        else if (s.who === 'boss') { const crew = crewAt(s.turf); obj = G.bossObj(crew); name = crew.boss; e = crew.e; }
         else { obj = makeCastObj(s.who); name = D.CAST[s.who].n; e = D.CAST[s.who].e; }
         // a fixed place on the pavement in front of their spot, facing the street (2026-11-24: the old random nudge put
         // givers inside shops); people sharing a spot stand a slot apart along the kerb
         const slot = Math.floor(hash(s.key.length * 31 + s.key.charCodeAt(0) * 7 + (s.key.charCodeAt(2) || 0)) * 5) - 2;
-        const st = W.standSpot ? W.standSpot(s.x, s.z, slot) : { x: s.x, z: s.z, yaw: 0, onStreet: true };
+        const st = ran ? { x: obj.position.x, z: obj.position.z, yaw: obj.rotation.y, onStreet: true } : W.standSpot ? W.standSpot(s.x, s.z, slot) : { x: s.x, z: s.z, yaw: 0, onStreet: true };
         s.x = st.x; s.z = st.z;
         obj.position.set(s.x, W.surfaceAt(s.x, s.z), s.z);
         obj.rotation.y = st.yaw; obj.userData.standYaw = st.yaw;
@@ -1937,6 +2032,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     let best = null, bd = maxD || 40;
     for (const a of rt.actors.values()) if (a.who === who) { const d = Math.hypot(a.obj.position.x - p.x, a.obj.position.z - p.z); if (d < bd) { bd = d; best = a.obj; } }
     if (best) return best;
+    for (const r of rt.ran) if (r.who === who && !r.away && !r.wheels && Math.hypot(r.obj.position.x - p.x, r.obj.position.z - p.z) < bd) return r.obj;
     const f = rt.followers.find(x => x.who === who);
     return f && f.obj.userData && f.obj.userData.kind === 'person' && Math.hypot(f.obj.position.x - p.x, f.obj.position.z - p.z) < (maxD || 40) ? f.obj : null;
   };
@@ -2043,7 +2139,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (it.req && it.req.item && !owned(it.req.item)) return 'Needs ' + D.ITEMS[it.req.item].n;
     if (it.req && it.req.m && !(save.m[it.req.m] && save.m[it.req.m].s === 'done')) return 'Needs the "' + MISSION[it.req.m].title + '" mission';
     if (it.req && it.req.lvl && G.level() < it.req.lvl) return 'Needs level ' + it.req.lvl;
-    if (it.apt && save.apt.tier < it.apt) return 'Needs a ' + D.APARTMENTS[it.apt].n.toLowerCase();
+    if (it.apt && G.bestTier() < it.apt) return 'Needs a ' + D.APARTMENTS[it.apt].n.toLowerCase();
     if (!D.ITEMS[id].happy && !(D.ITEMS[id].energy > 0)) { const w = G.boostWhy(id, place); if (w) return w; }   // nothing else in it for you; a haircut still makes you happy
     if (save.money < G.priceOf(id)) return 'Not enough money';
     return null;
@@ -2174,6 +2270,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     dirty();
   }
   G.setRide = setRide;
+  G.offRide = function () { if (G.hero && G.hero.borrowed) { G.hero.park(); refreshFollowers(); } else if (save.equip.ride) setRide(null); };   // somebody takes you out of it
   G.toggleRide = function () {
     if (G.hero && G.hero.borrowed) { G.hero.park(); U.toast('🚗 Parked. Press E next to it to drive again.'); refreshFollowers(); return; }
     if (save.equip.ride) { setRide(null); U.toast('On foot'); return; }
@@ -2218,9 +2315,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     return '';
   }
   G.addressOf = addressOf;
-  G.moveHome = async function (tier) {
-    const a = D.APARTMENTS[tier];
-    if (save.money < a.cost) { U.toast('You need ' + fmt$(a.cost) + '.'); return; }
+  G.moveHome = async function (tier, claim) {   // claim: the number of a set of keys you had before (save.deeds)
+    const a = D.APARTMENTS[tier], free = claim != null, cost = free ? 0 : a.cost, had = homes().length;
+    if (save.money < cost) { U.toast('You need ' + fmt$(a.cost) + '.'); return; }
     const cands = aptCandidates(tier);
     if (!cands.length) { U.toast('The movers couldn\'t find a building like that nearby. Try another neighbourhood street.'); return; }
     let i = 0;
@@ -2228,38 +2325,61 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const c = cands[i % cands.length];
       const addr = addressOf(c.wall.street.x, c.wall.street.z);
       const floor = c.b.h > 12 ? ', floor ' + Math.max(2, Math.floor(c.b.h / 3.3)) : '';
-      const v = await U.choose({ who: null, title: a.e + ' ' + a.n, text: 'The movers found a place at ' + addr + floor + ' (' + Math.round(Math.hypot(c.b.cx - P().x, c.b.cz - P().z)) + ' m away, ' + Math.round(c.b.h) + ' m tall).\n' + (a.rent ? fmt$(a.cost) + ' to move in, ' + fmt$(a.rent) + ' rent per day.' : 'Buy it for ' + fmt$(a.cost) + '. No rent!'),
+      const v = await U.choose({ who: null, title: a.e + ' ' + a.n, text: 'The movers found a place at ' + addr + floor + ' (' + Math.round(Math.hypot(c.b.cx - P().x, c.b.cz - P().z)) + ' m away, ' + Math.round(c.b.h) + ' m tall).\n' + (free ? 'You paid for one before, so this one is yours.' + (a.rent ? ' ' + fmt$(a.rent) + ' rent per day.' : '') : a.rent ? fmt$(a.cost) + ' to move in, ' + fmt$(a.rent) + ' rent per day.' : 'Buy it for ' + fmt$(a.cost) + '. No rent!') + (had > 1 ? '\nYour other homes stay yours.' : ''),
         opts: [{ t: '🔑 Take it', v: 'y' }].concat(cands.length > 1 ? [{ t: '🔄 Show another', v: 'next' }] : []).concat([{ t: 'Cancel', v: 'n' }]) });
       if (v === 'next') { i++; continue; }
       if (v !== 'y') return;
-      save.money -= a.cost;
+      save.money -= cost; if (free) save.deeds.splice(claim, 1);
       const q = ll(c.wall.street.x, c.wall.street.z);
-      save.apt = { tier, lat: q.lat, lon: q.lon, label: addr, bh: Math.round(c.b.h) };
-      rt.homeXZ = null;
-      placeHomeFlag();
+      let n = 1; while (homes().some(h => h.id === 'h' + n)) n++;
+      save.apt = { id: 'h' + n, tier, lat: q.lat, lon: q.lon, label: addr, bh: Math.round(c.b.h) }; homes().push(Object.assign({}, save.apt));
+      placeHomeFlag(); G.goHome(save.apt.id);   // the arrow shows the way to the new door
       addHappy(a.happy);
       G.sfx.done(); U.confetti();
-      U.banner(a.e + ' Home sweet home!', a.n + ' at ' + addr, 'done');
+      U.banner(a.e + ' Home sweet home!', a.n + ' at ' + addr + '. Follow the arrow, press E at the door.', 'done');
       log('Moved to a ' + a.n + ' at ' + addr, a.e);
       dirty(true);
       return;
     }
   };
-  function placeHomeFlag() {
-    const THREE = W.THREE;
-    if (!rt.flag) {
-      const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xeeeeee })));
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex('🏠', '#ff5c8a'), side: THREE.DoubleSide, transparent: true })); W.seeThrough(cloth.material);
-      cloth.position.y = 6.3;
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 90, 10, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: 0xff5c8a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
-      g.add(pole, cloth, beam); g.userData.cloth = cloth;
-      W.scene.add(g); rt.flag = g;
-    }
-    const h = homeSpot(), o = homeDoor(), d = Math.hypot(o.x - h.x, o.z - h.z), k = d > 2 ? (d - 0.8) / d : 1;   // beside the door, off the road (2026-12-25)
-    const fx = h.x + (o.x - h.x) * k, fz = h.z + (o.z - h.z) * k;
-    rt.flag.position.set(fx, W.standAt(fx, fz), fz);
+  // a flag at every home of yours: pink 🏠 where you live, violet for the others. They follow the door, once a second.
+  const flags = new Map();
+  function homeFlag(live, e) {
+    const THREE = W.THREE, col = live ? 0xff5c8a : 0x8b6bff, g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7, 8).translate(0, 3.5, 0), W.seeThrough(new THREE.MeshLambertMaterial({ color: 0xeeeeee })));
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3).translate(1, 0, 0), new THREE.MeshBasicMaterial({ map: W.emojiTex(e, live ? '#ff5c8a' : '#8b6bff'), side: THREE.DoubleSide, transparent: true })); W.seeThrough(cloth.material);
+    cloth.position.y = 6.3;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 90, 10, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: live ? 0.3 : 0.14, depthWrite: false, blending: THREE.AdditiveBlending }));
+    g.add(pole, cloth, beam); g.userData.cloth = cloth; W.scene.add(g); return g;
   }
+  function placeHomeFlag() {
+    const want = new Set();
+    for (const h of homes()) {
+      const live = h.id === save.apt.id, key = h.id + (live ? '+' : '');
+      if (h.id === 'couch' && !live) continue;   // Max's couch is only on the phone
+      want.add(key); let f = flags.get(key); if (!f) flags.set(key, f = homeFlag(live, live ? '🏠' : D.APARTMENTS[h.tier].e));
+      const o = doorOf(h); f.position.set(o.fx, W.standAt(o.fx, o.fz), o.fz); f.visible = o.ok || Math.hypot(o.x - P().x, o.z - P().z) > 60;
+    }
+    for (const [k, f] of flags) if (!want.has(k)) { W.scene.remove(f); f.traverse(o => { if (o.geometry) o.geometry.dispose(); }); flags.delete(k); }
+  }
+  // ---- what the phone does with them
+  G.liveAt = function (id) { const h = homes().find(q => q.id === id); if (!h || h.id === save.apt.id) return; save.apt = Object.assign({}, h); placeHomeFlag(); U.toast(D.APARTMENTS[h.tier].e + ' You live at ' + h.label + ' now.'); log('Moved back to ' + h.label, D.APARTMENTS[h.tier].e); dirty(true); };
+  G.giveUpHome = async function (id) {   // rented places only
+    const h = homes().find(q => q.id === id), a = h && D.APARTMENTS[h.tier]; if (!h || !a.rent || h.id === save.apt.id) return;
+    if (await U.choose({ who: null, title: a.e + ' ' + a.n, text: 'Hand back the keys of ' + h.label + '? You save ' + fmt$(a.rent) + ' a day.', opts: [{ t: 'Hand them back', v: 'y' }, { t: 'Keep it', v: 'n' }] }) !== 'y') return;
+    save.homes = homes().filter(q => q !== h); placeHomeFlag(); dirty(true);
+  };
+  G.goHome = function (id) { const h = homes().find(q => q.id === id); if (!h) return; const o = doorOf(h); save.track = null; G.marks().nav = null; rt.pinGoal = Object.assign(ll(o.x, o.z), { name: h.id === save.apt.id ? 'Home' : D.APARTMENTS[h.tier].n, home: id }); rt.goalDirty = true; dirty(); return h; };
+  G.taxiFare = h => { const d = dist(xz(h), P()); return Math.round(5 + d / 1000 * 3); };
+  G.taxiHome = async function (id) {
+    const h = homes().find(q => q.id === id); if (!h) return; const pay = G.taxiFare(h);
+    if (save.money < pay) { U.toast('The taxi costs ' + fmt$(pay) + '.'); return; }
+    if (rt.race || rt.chase || (G.fun && (G.fun.dying || G.fun.chasers.length))) { U.toast('Not now!'); return; }
+    if (G.hero && G.hero.borrowed) G.hero.park(); save.money -= pay; G.sfx.cash();
+    await travel(xz(h), '🚕 ' + h.label + ', please!'); homeAt.delete(h.lat + ',' + h.lon); const o = doorOf(h); W.teleport(o.wx, o.wz, Math.atan2(-(o.x - o.wx), -(o.z - o.wz))); placeHomeFlag();
+  };
+  G.claimHome = i => { const q = (homes(), save.deeds || [])[i]; if (q) G.moveHome(q.tier, i); };
+  G.enterHome = h => (G.home ? G.home.enter(h) : U.homePanel());
 
   // ------------------------------------------------------------------ businesses
   G.bizIncome = id => { const b = save.biz[id], d = BIZ[id]; return b ? d.income * (1 + 0.6 * ((b.lvl || 1) - 1)) * G.incomeMul(id) : 0; };
@@ -2377,14 +2497,36 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   G.turfIdOf = turfIdOf;
   function turfIJ(id) { const [i, j] = id.split('_').map(Number); return { i, j }; }
   function turfBounds(id) { const { i, j } = turfIJ(id); return { x0: i * TURF - TURF / 2, z0: j * TURF - TURF / 2, x1: i * TURF + TURF / 2, z1: j * TURF + TURF / 2 }; }
-  G.turfBounds = turfBounds;
+  // What a block looks like on the map and where its boss waits: the few houses its posters hang on (2026-12-30, the user: "isn't a
+  // block just a few houses?"), not the whole 300 m square of the grid it was found in.
+  function turfBox(id) {
+    const t = save.turf[id]; if (!t || !t.spots) return turfBounds(id);
+    const q = t.spots.map(s => xz({ lat: s[0], lon: s[1] })), X = q.map(a => a.x), Z = q.map(a => a.z), m = 18;
+    return { x0: Math.min(...X) - m, z0: Math.min(...Z) - m, x1: Math.max(...X) + m, z1: Math.max(...Z) + m };
+  }
+  G.turfBounds = turfBox;
   function turfCenter(id) { const { i, j } = turfIJ(id); return { x: i * TURF, z: j * TURF }; }
+  function turfMid(id) { const b = turfBox(id); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }; }
   const turfRing = id => { const { i, j } = turfIJ(id); return Math.max(Math.abs(i), Math.abs(j)); };
   G.turfRing = turfRing;
   function turfCrew(id) { if (id === '0_0') return 'grannies'; const { i, j } = turfIJ(id); return D.CREWS[Math.floor(hash(i * 7349 + j * 9157 + 11) * D.CREWS.length)].id; }
   G.turfCrew = turfCrew;
   G.turfIncome = () => Object.keys(save.turf).filter(t => save.turf[t].own).reduce((a, t) => a + (15 + 10 * turfRing(t)) * (1 + stat('cred') * 0.02), 0) * (1 + (G.rpg ? G.rpg.bonus('turf') : 0));
   G.turfNeed = id => 1 + turfRing(id) * 3;
+  // the crew that holds a block now (a rival may have taken it: 2026-12-30, the boss on the street was another one than in the fight)
+  function crewAt(id) { const t = save.turf[id]; return CREW[t && t.crew || turfCrew(id)]; }
+  // Every boss who waits for you: all four posters of the block tagged, not beaten yet. ok = you have the street cred. Ready ones first, then the
+  // nearest (2026-12-30, the user: "i have tagged a lot of walls, make sure the player can identify which bosses are waiting"). Maps, phone, arrow.
+  G.bosses = function () {
+    const p = P(), cred = stat('cred'), out = [];
+    for (const id of Object.keys(save.turf)) {
+      const t = save.turf[id]; if (t.own || !t.spots || !t.tags || t.tags.length < 4 || t.tags.some(x => !x) || rt.chase && rt.chase.turf === id) continue;
+      const c = crewAt(id), at = (rt.spots && rt.spots.get('boss@' + id)) || turfMid(id), need = G.turfNeed(id);
+      out.push({ id, x: at.x, z: at.z, n: c.boss, e: c.e, crew: c, ch: c.ch, block: t.name, need, ok: cred >= need, d: Math.hypot(at.x - p.x, at.z - p.z) });
+    }
+    return out.sort((a, b) => b.ok - a.ok || a.d - b.d);
+  };
+  G.goBoss = function (id) { const b = G.bosses().find(q => q.id === id); if (!b) return null; save.track = null; G.marks().nav = null; rt.pinGoal = Object.assign(ll(b.x, b.z), { name: 'Challenge ' + b.n, boss: id }); rt.goalDirty = true; dirty(); return b; };
   // A poster can be tagged only if the player can stand within reach (3.5 m) of it: free ground just outside the wall,
   // a clear straight walk from the street, and still close enough after the walls push the player out.
   // (A spot on Notre-Dame Ouest in Old Montreal sat where an attached building covered the ground, Nov 2026.)
@@ -2434,36 +2576,48 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     rt.spotsOk[id] = true;
     if (!bad.length) return;
     const taken = t.spots.filter((s, k) => bad.indexOf(k) < 0).map(s => xz({ lat: s[0], lon: s[1] }));
-    for (const w of turfWalls(id)) {
+    const mid = turfMid(id), walls = turfWalls(id).sort((a, b) => Math.hypot(a.x - mid.x, a.z - mid.z) - Math.hypot(b.x - mid.x, b.z - mid.z));
+    for (const w of walls) {
       if (!bad.length) break;
-      if (taken.some(s => Math.hypot(s.x - w.x, s.z - w.z) < 55)) continue;
+      if (taken.some(s => Math.hypot(s.x - w.x, s.z - w.z) < D.TUNE.turf.gap)) continue;
       t.spots[bad.shift()] = spotRow(w);
       taken.push(w);
     }
     for (const [k, m] of rt.posters) if (k.indexOf(id + ':') === 0) { W.scene.remove(m); rt.posters.delete(k); }
     dirty();
   }
+  // Four walls on houses next to each other: the tightest group in the square, wider only where houses are few.
+  function closeWalls(id) {
+    const walls = turfWalls(id), far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    for (const reach of D.TUNE.turf.reach) {
+      let best = null, bs = 1e9;
+      for (const a of walls.slice(0, 40)) {
+        const got = [a];
+        for (const w of walls.filter(w => w !== a && far(w, a) <= reach).sort((u, v) => far(u, a) - far(v, a))) { if (got.every(g => far(g, w) >= D.TUNE.turf.gap)) got.push(w); if (got.length === 4) break; }
+        if (got.length === 4 && far(got[3], a) < bs) { bs = far(got[3], a); best = got; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
   // Makes sure a turf has its 4 crew posters (on real walls) once the area is loaded.
   function ensureTurf(id) {
     let t = save.turf[id];
-    if (t && t.spots) { fixTurfSpots(id, t); return t; }
+    if (t && t.spots && t.near) { fixTurfSpots(id, t); return t; }
     rt.turfFail = rt.turfFail || {};
     if (rt.turfFail[id] && rt.t - rt.turfFail[id] < 20) return null;
     rt.turfFail[id] = rt.t;
-    const spots = [];
-    for (const w of turfWalls(id)) {
-      if (spots.length >= 4) break;
-      if (spots.some(s => Math.hypot(s.x - w.x, s.z - w.z) < 55)) continue;
-      spots.push(w);
-    }
-    if (spots.length < 4) return null;
+    const spots = closeWalls(id);
+    if (!spots) return t && t.spots ? t : null;
+    // a block from an older save: its posters move together, and what you tagged stays tagged
+    if (t && t.spots) { const n = t.tags.filter(Boolean).length; t.tags = [0, 1, 2, 3].map(k => k < n ? 1 : 0); for (const [k, m] of rt.posters) if (k.indexOf(id + ':') === 0) { W.scene.remove(m); rt.posters.delete(k); } }
     const names = {};
     for (const s of spots) { const n = W.streetAt(s.street.x, s.street.z); if (n) names[n] = (names[n] || 0) + 1; }
     const top = Object.keys(names).sort((a, b) => names[b] - names[a])[0];
     t = save.turf[id] = Object.assign(save.turf[id] || {}, {
       name: (top ? top.replace(/^(Rue|Avenue|Boulevard|Street|St\.?|Avenue de la|Rue de la|Rue du|Rue des)\s+/i, '') : 'Block ' + id) + ' block',
       crew: (t && t.crew) || turfCrew(id), own: !!(t && t.own), tags: (t && t.tags) || (t && t.own ? [1, 1, 1, 1] : [0, 0, 0, 0]),
-      spots: spots.map(spotRow),
+      spots: spots.map(spotRow), near: 1,
     });
     dirty();
     return t;
@@ -2480,6 +2634,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const id = (i + a) + '_' + (j + b), c = turfCenter(id);
       if (Math.hypot(c.x - p.x, c.z - p.z) < 420) ensureTurf(id);
     }
+    if (!rt.bossTold) { rt.bossTold = true; const n = G.bosses().filter(b => b.ok).length; if (n) U.feed('⚔️', n === 1 ? 'A boss is waiting for you: ⚔️ on the map' : n + ' bosses are waiting for you: ⚔️ on the map, 🏳️ Turf on the phone'); }
     // posters within 260 m
     const want = new Set();
     for (const id of Object.keys(save.turf)) {
@@ -2495,18 +2650,69 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     for (const [k, m] of rt.posters) if (!want.has(k)) { W.scene.remove(m); rt.posters.delete(k); }
   }
-  const posterTex = new Map();
+  const posterTex = new Map(), TAGW = 512, TAGH = 680;
+  // What you spray: the game's own icon (2026-12-30, the user: "the symbol i should be tagging with should be the icon of the app"),
+  // with the soft edge, the specks and the drips of a spray can, and your name under it.
+  const POST_Y = 2.4;   // its middle: above the stone base of the houses
+  let artP = null, artName = '';
+  function tagArt() {
+    const who = (save.name || 'You').slice(0, 10); if (artP && artName === who) return artP; artName = who;
+    return artP = new Promise(res => {
+      const im = new Image(), done = ok => {
+        const c = document.createElement('canvas'); c.width = TAGW; c.height = TAGH; const g = c.getContext('2d');
+        let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        for (let i = 0; i < 90; i++) { const a = R() * 6.283, x = 256 + Math.cos(a) * (165 + R() * 50), y = 250 + Math.sin(a) * (165 + R() * 50), r = 26 + R() * 34, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, i % 3 ? 'rgba(107,78,255,.5)' : 'rgba(255,92,138,.5)'); q.addColorStop(1, 'rgba(107,78,255,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+        for (let i = 0; i < 26; i++) { const x = 30 + i / 25 * 452, y = 545 + Math.sin(i * 2.1) * 26, q = g.createRadialGradient(x, y, 10, x, y, 92); q.addColorStop(0, i % 4 ? 'rgba(107,78,255,.95)' : 'rgba(150,90,255,.95)'); q.addColorStop(1, 'rgba(107,78,255,0)'); g.fillStyle = q; g.fillRect(x - 92, y - 92, 184, 184); }   // over the crew's name
+        for (let i = 0; i < 160; i++) { const a = R() * 6.283, d = 195 + R() * R() * 90; g.fillStyle = ['#6b4eff', '#ff5c8a', '#ffc21f', '#ffffff'][i % 4]; g.beginPath(); g.arc(256 + Math.cos(a) * d, 250 + Math.sin(a) * d, 1 + R() * 3.4, 0, 6.3); g.fill(); }
+        for (const [x, l, w, col] of [[118, 92, 11, '#ff5c8a'], [176, 48, 8, '#ff5c8a'], [262, 74, 10, '#1f1a3d'], [346, 112, 12, '#ff5c8a'], [402, 40, 7, '#6b4eff']]) { g.fillStyle = col; g.beginPath(); g.roundRect(x - w / 2, 410, w, l, w / 2); g.arc(x, 410 + l, w * 0.72, 0, 6.3); g.fill(); }
+        if (ok) g.drawImage(im, 66, 60, 380, 380); else { g.fillStyle = '#6b4eff'; g.fillRect(66, 60, 380, 380); }
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#1f1a3d'; g.fillStyle = '#ffc21f'; g.font = '800 84px Fredoka, Nunito, sans-serif'; g.lineWidth = 20; g.strokeText(who, 256, 556, 470); g.fillText(who, 256, 556, 470);
+        g.fillStyle = '#fff'; g.font = '700 44px Fredoka, Nunito, sans-serif'; g.lineWidth = 13; g.strokeText('was here ★', 256, 632); g.fillText('was here ★', 256, 632); res(c);
+      };
+      im.onload = () => done(true); im.onerror = () => done(false); im.src = '_/theme/icon.svg';
+    });
+  }
+  // The can (or the sponge, on a rival's tag) goes over the wall in rows, and what it passes changes. Real time, like U.progress.
+  async function paintWall(id, k, sponge) {
+    const t = save.turf[id], s = t.spots[k], q = xz({ lat: s[0], lon: s[1] }), nx = s[2], nz = s[3], p = P(), T = W.tagPose, art = await tagArt();
+    const old = posterTexture(t.rival === k ? t.rivalCrew || t.crew : t.crew).image, key = [...rt.posters.keys()].find(x => x.startsWith(id + ':' + k + ':')), mesh = key && rt.posters.get(key);
+    const c = document.createElement('canvas'); c.width = TAGW; c.height = TAGH; const g = c.getContext('2d'), m = document.createElement('canvas'); m.width = TAGW; m.height = TAGH; const mg = m.getContext('2d'), l = document.createElement('canvas'); l.width = TAGW; l.height = TAGH; const lg = l.getContext('2d');
+    const tex = new W.THREE.CanvasTexture(c), draw = () => { g.drawImage(old, 0, 0, TAGW, TAGH); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, TAGW, TAGH); lg.drawImage(art, 0, 0); lg.globalCompositeOperation = 'destination-in'; lg.drawImage(m, 0, 0); g.drawImage(l, 0, 0); tex.needsUpdate = true; };
+    draw(); if (mesh) mesh.material.map = tex;
+    const x0 = p.x, z0 = p.z, x1 = q.x + nx * 0.95, z1 = q.z + nz * 0.95, face = Math.atan2(nx, nz), yaw0 = W.cam.yaw, turn = Math.atan2(Math.sin(face + 0.5 - yaw0), Math.cos(face + 0.5 - yaw0));
+    const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, cols = [0x6b4eff, 0x6b4eff, 0xffffff, 0xff5c8a, 0xffc21f], ROWS = 5, COME = 0.35, RATTLE = sponge ? 0 : 0.5, PAINT = 1.9, was = W.controls.enabled;
+    const y0 = W.groundAt(q.x + nx, q.z + nz) + POST_Y, rx = Math.cos(face), rz = -Math.sin(face); let lx = null, ly = 0, hiss = 0, rattle = 0, fx = 0, last = performance.now(), dead = false;
+    W.controls.enabled = false; T.sponge = !!sponge; T.x = T.y = 0; T.shake = sponge ? 0 : 1; T.col = cols[0]; T.on = true; rt.painting = true;
+    try {
+      await new Promise(res => {
+        const t1 = performance.now(), tick = () => {
+          const now = performance.now(), e = (now - t1) / 1000, dt = Math.min(0.1, (now - last) / 1000), go = ease(e / COME); last = now; if (dead || !alive || !rt.painting) return res();
+          p.x = x0 + (x1 - x0) * go; p.z = z0 + (z1 - z0) * go; W.player.face = face; W.cam.yaw = yaw0 + turn * ease(e / 0.6);
+          const f = (e - COME - RATTLE) / PAINT; T.shake = f < 0 && !sponge ? 1 : Math.max(0, T.shake - dt * 8);
+          if (f < 0 && !sponge && G.chaos) { rattle -= dt; if (rattle <= 0 && e > 0.1) { rattle = 0.075; G.chaos.synth.noise(0.03, 0.09, 3800 + Math.random() * 1500, 6); } }
+          if (f >= 0) {
+            const v = Math.min(1, f) * ROWS, row = Math.min(ROWS - 1, v | 0), u = v - row, sx = (row % 2 ? 1 - u : u) * TAGW, sy = (row + 0.5) / ROWS * TAGH + Math.sin(u * 19) * 14;
+            mg.fillStyle = '#000'; const n = lx == null ? 1 : Math.max(1, Math.ceil(Math.hypot(sx - lx, sy - ly) / 26)); if (lx == null) { lx = sx; ly = sy; }
+            for (let i = 1; i <= n; i++) { const X = lx + (sx - lx) * i / n, Y = ly + (sy - ly) * i / n, r = 112, h = mg.createRadialGradient(X, Y, 30, X, Y, r); h.addColorStop(0, 'rgba(0,0,0,.95)'); h.addColorStop(1, 'rgba(0,0,0,0)'); mg.fillStyle = h; mg.fillRect(X - r, Y - r, r * 2, r * 2); }
+            lx = sx; ly = sy; draw(); T.x += ((sx / TAGW - 0.5) * 2 - T.x) * Math.min(1, dt * 20); T.y += ((0.5 - sy / TAGH) * 2 - T.y) * Math.min(1, dt * 14); T.col = cols[row];
+            hiss -= dt; fx -= dt; const wx = q.x + nx * 0.12 + rx * (sx / TAGW - 0.5) * 1.7, wz = q.z + nz * 0.12 + rz * (sx / TAGW - 0.5) * 1.7, wy = y0 + (0.5 - sy / TAGH) * 2.25;
+            if (hiss <= 0 && G.chaos && f < 1) { hiss = sponge ? 0.2 : 0.11; G.chaos.synth.noise(sponge ? 0.12 : 0.2, 0.05, sponge ? 900 : 5200 + Math.random() * 1200, sponge ? 1.2 : 0.6); }
+            if (fx <= 0 && f < 1) { fx = 0.03; W.paintMist(wx, wy, wz, sponge ? 0xffffff : cols[row]); }
+          }
+          if (f >= 1.12) return res(); requestAnimationFrame(tick);
+        }; tick();
+      });
+    } finally { dead = true; T.on = false; rt.painting = false; W.controls.enabled = was; }
+    setTimeout(() => tex.dispose(), 2500);   // the finished poster has its own picture by then
+  }
   function posterTexture(kind) {
     if (posterTex.has(kind)) return posterTex.get(kind);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 340;
+    const c = document.createElement('canvas'), mine = kind.startsWith('mine:'); c.width = mine ? TAGW : 256; c.height = mine ? TAGH : 340;
     const g = c.getContext('2d');
-    if (kind === 'mine') {
-      const grd = g.createLinearGradient(0, 0, 256, 340);
-      ['#ff5c8a', '#ffc21f', '#20c997', '#3b82f6', '#6b4eff'].forEach((col, i) => grd.addColorStop(i / 4, col));
-      g.fillStyle = grd; g.fillRect(0, 0, 256, 340);
-      g.font = '150px "cft-emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🌈', 128, 140);
-      g.fillStyle = '#fff'; g.font = '800 40px Fredoka, Nunito, sans-serif'; g.fillText((save.name || 'You').slice(0, 10), 128, 270);
-      g.font = '700 26px Nunito, sans-serif'; g.fillText('was here ★', 128, 310);
+    if (mine) {   // your tag, sprayed over what the crew had there
+      const t = new W.THREE.CanvasTexture(c), under = posterTexture(kind.slice(5)).image; posterTex.set(kind, t);
+      g.drawImage(under, 0, 0, TAGW, TAGH); tagArt().then(art => { g.drawImage(art, 0, 0); t.needsUpdate = true; });
+      return t;
     } else {
       const crew = CREW[kind];
       g.fillStyle = crew.color; g.fillRect(0, 0, 256, 340);
@@ -2524,20 +2730,26 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const THREE = W.THREE;
     const rival = t.rival === k;
     const tagged = t.tags[k] && !rival;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.25), new THREE.MeshBasicMaterial({ map: posterTexture(tagged ? 'mine' : rival ? t.rivalCrew || t.crew : t.crew), side: THREE.DoubleSide }));
-    m.position.set(q.x + nx * 0.06, W.groundAt(q.x + nx, q.z + nz) + 1.9, q.z + nz * 0.06);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.25), new THREE.MeshBasicMaterial({ map: posterTexture(tagged ? 'mine:' + t.crew : rival ? t.rivalCrew || t.crew : t.crew), side: THREE.DoubleSide }));
+    m.position.set(q.x + nx * 0.1, W.groundAt(q.x + nx, q.z + nz) + POST_Y, q.z + nz * 0.1);
     m.rotation.y = Math.atan2(nx, nz);
     W.scene.add(m);
     return m;
   }
-  function nearestTagTarget() {
-    const p = P(); let best = null, bd = 1e9;
-    for (const id of Object.keys(save.turf)) {
-      const t = save.turf[id];
-      if (!t.spots || t.own) continue;
-      t.spots.forEach((s, k) => { if (t.tags[k]) return; const q = xz({ lat: s[0], lon: s[1] }); const d = dist(q, p); if (d < bd) { bd = d; best = { x: q.x, z: q.z, label: 'Tag the ' + CREW[t.crew].n + ' poster', e: '🎨' }; } });
+  // One block at a time: the one you started (else the nearest), then its boss, and only then another block. It used to be the nearest
+  // poster of ANY block, which led from one half-done block into the next (2026-12-30, the user: "i seem to have tagged 20 posters").
+  function nearestTagTarget(tagOnly) {
+    const p = P(); let id = null, bd = 1e9, boss = null, bb = 1e9;
+    for (const x of Object.keys(save.turf)) {
+      const t = save.turf[x]; if (!t.spots || t.own) continue;
+      const n = t.tags.filter(Boolean).length, d = dist(turfMid(x), p);
+      if (n === t.spots.length) { if (d < bb && stat('cred') >= G.turfNeed(x)) { bb = d; boss = x; } continue; }
+      const v = n && d < 1500 ? d - 1e6 : d; if (v < bd) { bd = v; id = x; }
     }
-    if (!best) for (const id of Object.keys(save.turf)) { const t = save.turf[id]; if (!t.own && t.tags && t.tags.every(Boolean)) { const c = (rt.spots && rt.spots.get('boss@' + id)) || turfCenter(id); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[t.crew].boss, e: '⚔️' }; } }
+    if (boss && (!tagOnly || !id)) { const c = (rt.spots && rt.spots.get('boss@' + boss)) || turfMid(boss); return { x: c.x, z: c.z, label: 'Challenge ' + CREW[save.turf[boss].crew].boss, e: '⚔️' }; }
+    if (!id) return null;
+    const t = save.turf[id], n = t.tags.filter(Boolean).length; let best = null; bd = 1e9;
+    t.spots.forEach((s, k) => { if (t.tags[k]) return; const q = xz({ lat: s[0], lon: s[1] }), d = dist(q, p); if (d < bd) { bd = d; best = { x: q.x, z: q.z, label: 'Tag the ' + CREW[t.crew].n + ' poster (' + (n + 1) + '/' + t.spots.length + ')', e: '🎨' }; } });
     return best;
   }
   function rivalTarget() {
@@ -2564,7 +2776,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (t.own) {
       if (t.rival === k) {
         rt.busy = true;
-        try { await U.progress('🧽 Scrubbing...', 1.4); } finally { rt.busy = false; }
+        try { await paintWall(id, k, true); } finally { rt.busy = false; }
         t.rival = null; delete t.rivalCrew; bump('defends'); addStat('cred', 0.5); G.sfx.done(); U.feed('🧽', 'Clean! ' + t.name + ' is safe.'); turfTimer = 0; dirty();
       }
       return;
@@ -2573,12 +2785,16 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const free = isFriend('luna') && Math.random() < 0.34;
     if (!free && !has('spray')) { U.toast('You need a spray can 🎨. Find them on the street or buy them at hardware and gift shops.'); return; }
     rt.busy = true;
-    try { await U.progress('🎨 Tagging...', 1.2); } finally { rt.busy = false; }
+    try { await paintWall(id, k); } finally { rt.busy = false; }
     if (!free) giveItem('spray', -1);
     t.tags[k] = 1; bump('tags'); addStat('cred', 0.25, true); G.sfx.pick();
     const n = t.tags.filter(Boolean).length;
     U.feed('🎨', 'Tagged! ' + n + '/4 in ' + t.name);
-    if (n === 4) U.banner('⚔️ ' + CREW[t.crew].boss + ' wants a word', 'All four posters are yours. Find the boss in ' + t.name + '.', 'level');
+    if (n === 4) {
+      const need = G.turfNeed(id), ok = stat('cred') >= need;
+      U.banner('⚔️ ' + CREW[t.crew].boss + ' wants a word', ok ? 'All four posters are yours. Find the boss in ' + t.name + ': the ⚔️ on your map.' : 'All four posters are yours. The boss talks to you from Street cred ' + need + '.', 'level');
+      if (ok && !save.track && !rt.pinGoal && !(save.marks && save.marks.nav != null)) G.goBoss(id);   // nothing else to follow: the arrow leads there
+    }
     turfTimer = 0; rt.actorTimer = 0;
     dirty();
   }
@@ -2592,14 +2808,25 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         opts: [{ t: '⚔️ Challenge (' + { race: 'race', dance: 'dance-off', quiz: 'quiz', chase: 'chase', cred: 'cred check' }[crew.ch] + ')', v: 'go' }, { t: 'Not yet', v: 'n' }] });
       if (v !== 'go') return;
       if (stat('cred') < need) { await U.dialog({ who: null, name: crew.boss, e: crew.e, lines: [crew.boss + ': Come back when the street knows your name. (Street cred ' + need + ')'] }); return; }
-      if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1))) >= 0.7;
-      else if (crew.ch === 'quiz') res = await U.quiz(crew.id === 'latte' ? D.QUIZ.coffee : crew.id === 'oldmoney' ? D.QUIZ.posh : D.QUIZ.trivia, 3, { n: crew.boss, e: crew.e });
+      if (crew.ch === 'dance') res = (await U.dance(10 + ring * 2, 1 + ring * 0.08 * (isFriend('zoe') ? 0.85 : 1), null, { who: (rt.actors.get('boss@' + id) || {}).obj })) >= 0.7;
+      else if (crew.ch === 'quiz') res = await U.quiz(bossQuiz(crew), 3, { n: crew.boss, e: crew.e });
       else if (crew.ch === 'cred') res = true;
       else if (crew.ch === 'race') { const a = rt.actors.get('boss@' + id); startRace({ key: 'turf-' + crew.id, n: 4 + ring, time: 60 + ring * 12, x: a ? a.x : P().x, z: a ? a.z : P().z, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' wins this time', 'Try again: back on the start line at once, or talk to them later.', 'fail') }); return; }
-      else if (crew.ch === 'chase') { startChase({ obj: G.bossObj(crew), name: crew.boss, taunt: crew.taunt.split('!')[0] + '!', speed: 6 + ring * 0.6, time: 60, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Talk to them to try again.', 'fail') }); return; }
+      else if (crew.ch === 'chase') { { const a = rt.actors.get('boss@' + id); startChase({ obj: a ? null : G.bossObj(crew), key: 'boss@' + id, crew, turf: id, from: a ? { x: a.x, z: a.z } : null, grabs: CH.grabs, name: crew.boss, taunt: 'Catch me if you can!', speed: Math.min(CH.max, CH.base + ring * CH.ring), time: CH.time, onWin: () => winTurf(id), onFail: () => U.banner(crew.boss + ' got away', 'Back on the old corner in a moment. Talk to them to try again.', 'fail') }); } return; }
     } finally { rt.busy = false; }
     if (res) winTurf(id); else if (res === false) U.banner(crew.boss + ' wins this round', 'Try again when you\'re ready.', 'fail');
   }
+  // Questions for a quiz: first those you have not had, then the ones you had longest ago (2026-12-30, the user: "i keep answering the same
+  // questions to beat local bosses"). save.quiz = short marks of the last ones asked, oldest first.
+  const quizMark = q => { let h = 7; for (const c of q[0]) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+  G.quizPick = function (pool, n) {
+    const had = save.quiz = save.quiz || [], at = new Map(had.map((k, i) => [k, i]));
+    const l = pool.map(q => { const k = quizMark(q); return { q, k, a: at.has(k) ? at.get(k) : -1, r: Math.random() }; }).sort((a, b) => a.a - b.a || a.r - b.r).slice(0, n);
+    save.quiz = had.filter(k => !l.some(e => e.k === k)).concat(l.map(e => e.k)).slice(-D.QUIZ_KEEP);
+    dirty(); return l.map(e => e.q).sort(() => Math.random() - 0.5);
+  };
+  // a boss asks half about what they love, half about anything
+  const bossQuiz = crew => { const own = { latte: 'coffee', oldmoney: 'posh', grannies: 'granny' }[crew.id]; return own ? G.quizPick(D.QUIZ[own], 2).concat(G.quizPick(D.QUIZ.trivia, 2)) : D.QUIZ.trivia; };
   function winTurf(id) {
     const t = save.turf[id], crew = CREW[t.crew];
     t.own = true; t.since = save.day; t.rival = null;
@@ -2685,8 +2912,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function newDay() {
     while (save.clock >= 24) {
       save.clock -= 24; save.day++;
-      const apt = D.APARTMENTS[save.apt.tier];
-      const rent = Math.round(apt.rent * (isFriend('max') ? 0.8 : 1));
+      const rent = Math.round(homes().reduce((a, h) => a + D.APARTMENTS[h.tier].rent, 0) * (isFriend('max') ? 0.8 : 1));
       const parts = [];
       if (rent) {
         if (save.money >= rent) { save.money -= rent; parts.push('rent ' + fmt$(-rent)); }
@@ -2718,7 +2944,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   async function sleep() {
     const h = save.clock;
     const until = 7, add = h < until ? until - h : 24 - h + until;
-    await U.fade(() => { advanceClock(add); save.energy = G.maxEnergy(); addHappy(2); }, '😴 Zzz...');
+    await U.fade(() => { advanceClock(add); save.energy = G.maxEnergy(); addHappy(2); }, 'Zzz...', '😴');
     if (G.rpg) G.rpg.onSleep();
     if (G.fun) G.fun.heal(1e9);
     if (G.life) G.life.woke();
@@ -2815,10 +3041,14 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     // in a car (borrowed or your own): E gets you out, as it got you in (2026-12-02, play-test 24)
     if (W.ride().mode === 'drive') return L.length ? L : [{ t: '🚪 Get out', fn: () => G.toggleRide() }];
+    // posters come before the shop behind them, the people and the cars (2026-12-30, the user: "had an issue tagging a wall when it was
+    // on a cafe"): E, then E again paints. With an angry shopkeeper after you there is nothing to choose: E paints at once.
+    const wall = posterNear(p);
+    if (wall) { add(wall); if (G.fun && G.fun.chasers.length) return L; }
     // people with missions
     let best = null, bd = 99;   // somebody with something to say is heard from further away, so they win over your own door
     for (const a of rt.actors.values()) { if (a.leaving) continue; const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd && d < ((a.open && a.open.length) || (a.active && a.active.length) || a.who === 'boss' ? D.TUNE.near.talk : 3.6)) { bd = d; best = a; } }
-    if (best) add({ t: '💬 Talk to ' + (best.who === 'boss' ? CREW[turfCrew(best.turf)].boss : D.CAST[best.who].n), fn: () => talkTo(best) });
+    if (best) add({ t: '💬 Talk to ' + (best.who === 'boss' ? crewAt(best.turf).boss : D.CAST[best.who].n), fn: () => talkTo(best) });
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
     if (don) return [don];
     const spi = G.surprise && G.surprise.interaction(p); if (spi) return [spi];   // a ringing phone box, a hand in a manhole (cft-surprise.js)
@@ -2827,22 +3057,13 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     // street folk, sweethearts, a flash mob (cft-fun.js)
     const fi = G.fun && G.fun.interaction(p);
     add(fi);
-    // posters
-    for (const id of Object.keys(save.turf)) {
-      const t = save.turf[id];
-      if (!t.spots) continue;
-      for (let k = 0; k < 4; k++) {
-        const s = t.spots[k], q = xz({ lat: s[0], lon: s[1] });
-        if (Math.hypot(q.x - p.x, q.z - p.z) > 3.5) continue;
-        if (t.own && t.rival === k) add({ t: '🧽 Clean the rival tag', fn: () => tagSpot(id, k) });
-        if (!t.own && !t.tags[k]) add({ t: '🎨 Tag the poster (' + (save.bag.spray || 0) + ' 🎨)', fn: () => tagSpot(id, k) });
-      }
-    }
     // your businesses
     for (const bid of Object.keys(save.biz)) { const q = xz(save.biz[bid]); if (bizNear(save.biz[bid], q, p)) add({ t: BIZ[bid].e + ' ' + save.biz[bid].name + (save.biz[bid].till >= 1 ? ' · ' + fmt$(save.biz[bid].till) : ''), fn: () => U.bizPanel(bid) }); }
     // home: at the door, never from the road
-    const h = homeDoor();
-    if (!G.dreaming() && Math.hypot(h.x - p.x, h.z - p.z) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) add({ t: '🏠 Home', fn: () => U.homePanel() });
+    if (!G.dreaming()) for (const q of homes()) {
+      const h = doorOf(q), live = q.id === save.apt.id; if (q.id === 'couch' && !live && save.apt.tier === 0) continue;
+      if (Math.min(Math.hypot(h.x - p.x, h.z - p.z), Math.hypot(h.fx - p.x, h.fz - p.z)) < D.TUNE.near.home && (!W.onStreet(p.x, p.z) || W.onStreet(h.x, h.z))) add({ t: live ? '🏠 Go inside' : D.APARTMENTS[q.tier].e + ' Go inside: ' + D.APARTMENTS[q.tier].n, fn: () => G.enterHome(q) });
+    }
     // a parked car you're touching: borrow it (GTA-style; cft-hero.js)
     const onFootNow = W.ride().mode === 'foot';
     const pcar = G.hero && onFootNow && !save.equip.ride && W.borrowable(p.x, p.z, 1.3);
@@ -2909,7 +3130,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function chatPed(ped) {
     if (ped.chatted && rt.t - ped.chatted < 60) { W.say(ped.obj, pick(['We already talked!', 'Hi again!', ':)']), 2, true); return; }
     ped.chatted = rt.t; rt.chatCooldown = 1;
-    bump('chats');
+    bump('chats'); if (G.doing) setTimeout(() => G.doing && G.doing.signed(ped), 0);
     const near = G.allPlaces().filter(q => q.name && !q.virtual).sort((a, b) => dist(a.pin, P()) - dist(b.pin, P()))[Math.floor(Math.random() * 5)];
     const said = W.crowd && Math.random() < 0.45 ? W.crowd.words(ped) : pick(D.CHATTER); let line = said.replace('{place}', near ? near.name : 'the café on the corner'); const filled = line;
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'chat') { line = pick(['Save the park? Of course I\'ll sign!', 'Sure, happy to help!', 'Here you go! ✍️', 'Count me in!', 'Absolutely!']); break; } }
@@ -2922,11 +3143,25 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     else if (r < 0.23) addSticker();
     dirty();
   }
+  function posterNear(p) {   // the nearest poster in reach that you can do something with
+    let best = null, bd = 3.5;
+    for (const id of Object.keys(save.turf)) {
+      const t = save.turf[id]; if (!t.spots) continue;
+      for (let k = 0; k < 4; k++) {
+        const clean = t.own && t.rival === k; if (!clean && (t.own || t.tags[k])) continue;
+        const s = t.spots[k], q = xz({ lat: s[0], lon: s[1] }), d = Math.hypot(q.x - p.x, q.z - p.z); if (d > bd) continue;
+        bd = d; best = { t: clean ? '🧽 Clean the rival tag' : '🎨 Tag the poster (' + (save.bag.spray || 0) + ' 🎨)', fn: () => tagSpot(id, k) };
+      }
+    }
+    return best;
+  }
   G.peek = () => findInteraction();
   G.attack = yaw => (G.fun && state === 'play' ? G.fun.attack(yaw) : false);   // yaw: face that way first (left click)
   G.chatPed = chatPed;
   G.interact = function () { if (rt.busy || U.isOpen() || state !== 'play') return; const it = findInteraction(); rt.interact = it; if (!it) return; if (!it.all) return it.fn();
-    U.choose({ title: 'What would you like to do?', text: '', quick: true, opts: it.all.map((x, i) => ({ t: x.t, v: i })) }).then(i => { if (i != null && !rt.busy && state === 'play') it.all[i].fn(); });   // E again = the first one
+    U.choose({ title: 'What would you like to do?', text: '', quick: true, opts: it.all.map((x, i) => ({ t: x.t, v: i })) }).then(async i => {
+      for (let n = 0; rt.busy && n < 20; n++) await new Promise(r => setTimeout(r, 100));   // something else had the floor for a moment: your choice still counts
+      if (i != null && !rt.busy && state === 'play') it.all[i].fn(); });   // E again = the first one
   };
 
   // ------------------------------------------------------------------ the beam over the tracked goal
@@ -3117,9 +3352,10 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   // it hung where you were a frame ago; now it is placed after you and the camera moved. It points straight at the goal; the maps
   // still draw the way over the streets (G.way).
   function updateArrow(dt) {
+    G.parts.call('dance', 'tick', dt);
     if (!rt.arrow) makeArrow();
     const p = P(), g = rt.goal, a = rt.arrow, u = a.userData;
-    a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run');   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
+    a.visible = !!g && !W.cine && !(G.snag && G.snag.g && G.snag.g.kind !== 'run') && !(G.payback && G.payback.fighting());   // a mission cut-scene: no arrow in the shot, nor in front of the game you are playing (cft-snag.js)
     if (!a.visible) return;
     const ease = k => 1 - Math.exp(-k * dt), to = g, yaw1 = Math.atan2(-(to.x - p.x), -(to.z - p.z)); u.yaw = u.yaw == null ? yaw1 : u.yaw + Math.atan2(Math.sin(yaw1 - u.yaw), Math.cos(yaw1 - u.yaw)) * ease(13);   // turning over smoothly
     const yaw = u.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -3145,6 +3381,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const id = save.track;
     if (id && save.m[id] && save.m[id].s === 'active') return stepGoal(id);
     if (rt.pinGoal) {
+      if (rt.pinGoal.boss) { const b = G.bosses().find(z => z.id === rt.pinGoal.boss); if (b) return { x: b.x, z: b.z, label: 'Challenge ' + b.n, e: '⚔️' }; rt.pinGoal = null; return nearGiver() || (G.blocks && G.blocks.goal()); }
       const q = xz(rt.pinGoal);
       if (dist(q, P()) < 10) rt.pinGoal = null;
       else return { x: q.x, z: q.z, label: rt.pinGoal.name || 'Your pin', e: '📍' };
@@ -3224,6 +3461,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     W.dayNo = save.day; W.wetMode = save.settings.wet || 'auto';   // wet streets (W.wetness)
     W.setClock(G.show && G.show.now && G.show.now.hour != null ? G.show.now.hour : save.clock);   // a big scene has its own hour
+    G.parts.call('learn', 'tick', dt);
     music(dt);
     managePickups(dt);
     updateActors(dt);
@@ -3233,35 +3471,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     updateChase(paused ? 0 : dt);
     updateTurf(dt);
     updateSigns();
-    if (G.fun) G.fun.tick(dt, paused || rt.busy);
-    if (G.rpg) G.rpg.tick(dt, paused || rt.busy);
-    if (G.hero) G.hero.tick(dt, paused || rt.busy);
-    if (G.chaos) G.chaos.tick(dt, paused || rt.busy);
-    if (G.camp) G.camp.tick(dt, paused || rt.busy);
-    if (G.wild) G.wild.tick(dt, paused || rt.busy);
-    if (G.jokes) G.jokes.tick(paused ? 0 : dt);
-    if (G.finder) G.finder.tick(dt, paused);
-    if (G.snag) G.snag.tick(dt, paused || rt.busy);
-    if (G.voices) G.voices.tick();
-    if (G.city) G.city.tick(dt, paused);
-    if (G.roofs) G.roofs.tick(dt, paused || rt.busy);
-    if (G.moves) G.moves.tick(paused || rt.busy ? 0 : dt);
-    if (G.foes) G.foes.tick(dt);
-    if (G.wacky) G.wacky.tick(dt, paused || rt.busy);
-    if (G.aim) G.aim.tick(dt, paused || rt.busy);
-    if (G.life) G.life.tick(dt, paused || rt.busy);
-    if (G.blocks) G.blocks.tick(dt, paused || rt.busy);
-    if (G.color) G.color.tick(dt, paused || rt.busy);
-    if (G.story) G.story.tick(dt, paused || rt.busy);
-    if (G.super) G.super.tick(dt, paused || rt.busy);
-    if (G.surprise) G.surprise.tick(dt, paused || rt.busy);
-    if (G.cinema) G.cinema.tick(dt, paused || rt.busy);
-    if (G.tale) G.tale.tick(dt, paused || rt.busy);
-    if (G.stunt) G.stunt.tick(dt, paused || rt.busy);
-    if (G.babies) G.babies.tick(dt, paused || rt.busy);
-    if (G.house) G.house.tick(dt, paused || rt.busy);
-    if (G.wreck) G.wreck.tick(dt, paused);
-    if (G.build) G.build.tick(dt, paused || rt.busy);
+    G.parts.tick(dt, paused, rt.busy);
     rt.promptTimer -= dt;
     if (rt.promptTimer <= 0) { rt.promptTimer = 0.15; rt.interact = (paused || rt.busy) ? null : findInteraction(); U.prompt(rt.interact ? rt.interact.t : null); }
     // goal beam + arrow
@@ -3271,12 +3481,19 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     holoT.value = rt.t;
     G.way.tick(dt);
     W.afterCamera = updateArrow;
-    if (rt.flag) rt.flag.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
+    for (const f of flags.values()) f.userData.cloth.rotation.y = Math.sin(rt.t * 2) * 0.25;
+    if ((rt.flagT = (rt.flagT || 0) - dt) <= 0) { rt.flagT = 1; placeHomeFlag(); }
     if (rt.dirtyT > 0) { rt.dirtyT -= dt; if (rt.dirtyT <= 0) doSave('auto'); }
     rt.saveTimer += dt;
     if (rt.saveTimer > 25) { rt.saveTimer = 0; doSave('timer'); }
     if (Math.floor(rt.t) % 2 === 0 && refreshAvailability.t !== Math.floor(rt.t)) { refreshAvailability.t = Math.floor(rt.t); refreshAvailability(); }
   }
+  // one step of the world. Super visibility (cft-focus.js): while you aim everything but you stands still, a frame of next to nothing
+  function step(dt, paused, o) {
+    if (G.focus && G.focus.update()) { tick(1e-5, paused); G.focus.live(dt); o.still = true; } else tick(dt, paused);
+    W.frame(dt, o);
+  }
+  G.step = step;
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
@@ -3289,8 +3506,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (G.inside && G.inside.on) { G.inside.frame(dt); return; }   // in a room: the city sleeps
     const paused = U.isOpen();
     W.controls.enabled = !paused && !rt.busy;
-    tick(dt, paused);
-    W.frame(dt, { simulate: !paused && !rt.busy, render: !(window.CFT_TEST && window.CFT_TEST.norender) });
+    step(dt, paused, { simulate: !paused && (!rt.busy || rt.painting), render: !(window.CFT_TEST && window.CFT_TEST.norender) });
     U.hud.frame(dt);
   }
   G.stepSim = function (n, render, step) { const h = step || 1 / 30; for (let i = 0; i < n; i++) { tick(h, false); W.frame(h, { budget: 1e9, render: !!render }); } };
@@ -3393,40 +3609,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W.player.footMoved = save.walked || 0;
     placeHomeFlag();
     for (const id of Object.keys(save.biz)) buildBizSign(id);
-    if (window.CFTFun) G.fun = window.CFTFun.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, chatPed, setBusy: v => { rt.busy = !!v; } });
-    if (window.CFTRpg) G.rpg = window.CFTRpg.attach(G, { spawnPickup });
-    if (window.CFTHero) G.hero = window.CFTHero.attach(G, { bump, spawnPickup });
-    if (window.CFTChaos && G.fun) G.chaos = window.CFTChaos.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the chaos update (cft-chaos.js)
-    if (window.CFTCamp && G.fun) G.camp = window.CFTCamp.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; }, travel, setState: v => { state = v; } });  // the campaign update (cft-camp.js)
-    if (window.CFTWild && G.fun) G.wild = window.CFTWild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup, setBusy: v => { rt.busy = !!v; } });  // the open-air update (cft-wild.js)
-    if (window.CFTFinder) G.finder = window.CFTFinder.attach(G);   // Rex, the sniffer dog you rent (cft-finder.js, 2026-12-29)
-    if (window.CFTJokes) G.jokes = window.CFTJokes.attach(G);   // a voice from above between two things to collect (cft-jokes.js, 2026-12-28)
-    if (window.CFTSnag && G.fun) G.snag = window.CFTSnag.attach(G, { bump, collect });   // six small games round the things you collect (cft-snag.js, 2026-12-28)
-    if (window.CFTVoices) G.voices = window.CFTVoices.attach(G);   // people talk out loud (cft-voices.js, 2026-12-28)
-    if (window.CFTRoofs && G.fun) G.roofs = window.CFTRoofs.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // weird rooftops (cft-roofs.js, 2026-12-28)
-    if (window.CFTMoves && G.fun) G.moves = window.CFTMoves.attach(G, { bump });   // attack patterns + what they draw on the ground (cft-moves.js, 2026-12-24)
-    if (window.CFTFoes && D.FOES && G.fun) G.foes = window.CFTFoes.attach(G, { bump, bumpTo: (k, n) => { if (n > (save.counters[k] || 0)) bump(k, n - (save.counters[k] || 0)); } });   // which figments you meet, their sizes and colours (cft-foes.js, 2026-12-25)
-    if (window.CFTWacky && G.chaos) G.wacky = window.CFTWacky.attach(G, { bump, spawnPickup });   // ten wacky street events (cft-wacky.js, 2026-12-24)
-    if (window.CFTAim && G.fun) G.aim = window.CFTAim.attach(G, { bump });
-    if (window.CFTBlocks && D.BLOCKS && G.fun) G.blocks = window.CFTBlocks.attach(G, { bump });   // which story lives in which 2 km block (cft-blocks.js, 2026-12-29)
-    if (window.CFTColor && G.fun) G.color = window.CFTColor.attach(G, { bump });  // colour blocks (cft-color.js): 2 km squares that start grey  // the aim update (cft-aim.js): right-mouse sight, slots 1-4, the web, rainbow guides
-    if (window.CFTStory && D.STORY && G.color) G.story = window.CFTStory.attach(G, { bump, spawnPickup, setBusy: v => { rt.busy = !!v; } });   // the three villains (cft-story.js, 2026-12-25)
-    if (window.CFTSuper && D.SUPER && G.fun) G.super = window.CFTSuper.attach(G, { bump, spawnPickup });   // super powers from odd cans (cft-super.js, 2026-12-29)
-    if (window.CFTRogues && D.SUPER && G.story) window.CFTRogues.attach(G, { bump, spawnPickup });   // three more villains + the odd machines: adds to G.story (cft-rogues.js, 2026-12-29)
-    if (window.CFTSurprise && D.SURPRISE && G.fun) G.surprise = window.CFTSurprise.attach(G, { bump, spawnPickup });   // small things that just happen (cft-surprise.js, 2026-12-29)
-    if (window.CFTInside) G.inside = window.CFTInside.attach(G);   // rooms inside buildings (cft-inside.js, 2026-12-29)
-    if (window.CFTCinema && G.inside) G.cinema = window.CFTCinema.attach(G, { bump });   // the cinemas (cft-cinema.js, 2026-12-29)
-    if (window.CFTTale && D.TALE && G.story) G.tale = window.CFTTale.attach(G, { bump, setBusy: v => { rt.busy = !!v; } });   // The Runaway Book: storybook people, their missions and the last page (cft-tale.js, 2026-12-28)
-    if (window.CFTLife && D.LIFE && G.camp) G.life = window.CFTLife.attach(G, { bump });   // the five needs: calm, loud, calm again (cft-life.js, 2026-12-26)
-    if (window.CFTStunt && G.fun) G.stunt = window.CFTStunt.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });  // the stunt update (cft-stunt.js): ramps + rings of fire pop up when you drive
-    if (window.CFTWreck && G.fun) G.wreck = window.CFTWreck.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; } });   // knocking buildings down, six ways (cft-wreck.js, 2026-12-24)
-    if (window.CFTHouse && G.aim && G.wreck) G.house = window.CFTHouse.attach(G, { bump });   // the house gun + telekinesis (cft-house.js, 2026-12-18)
-    if (window.CFTBabies && G.fun) G.babies = window.CFTBabies.attach(G, { bump });  // baby minions (cft-babies.js, 2026-12-18): Little Hero App children who fight for you
-    if (window.CFTBuild && G.aim) G.build = window.CFTBuild.attach(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, spawnPickup });   // building things (cft-build.js, 2026-12-24)
-    if (window.CFTShow) G.show = window.CFTShow.attach(G);   // the big scenes (cft-show.js + the plug-in file cft-show-scenes.js)
-    if (window.CFTCine) G.cine = window.CFTCine.attach(G);  // voiced cinematic mission scenes (cft-cine.js + the clip list cft-vo.js)
-    if (window.CFTCity) G.city = window.CFTCity.attach(G);   // the sounds of the city (cft-city.js, 2026-12-28); last: it listens to what the others hook
-    if (window.CFTDebug) G.debug = window.CFTDebug.attach(G);  // the play-test panel: only with ?debug=1
+    G.parts = window.CFTParts.run(G, { bump, bumpTo: (k, n) => { save.counters[k] = n; }, bumpMax: (k, n) => { if (n > counter(k)) bump(k, n - counter(k)); }, spawnPickup, chatPed, collect, travel,
+      setBusy: v => { rt.busy = !!v; }, setState: v => { state = v; } });   // everything that plugs into G: one table (cft-parts.js)
     // driving into things smashes them (borrowed cars and your own rides alike)
     W.onDriveHit = (e, speed, dir) => { if (G.fun) G.fun.smashProp(e, speed > 9 ? 99 : speed * 0.5, dir, true); };
     W.setLook(playerLook());
@@ -3482,7 +3666,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     startWorld();
   };
-  G.reset = function () { if (opts.onReset) opts.onReset(); };
+  G.reset = function () { try { if (save.learn) sessionStorage.setItem('cft.learn', JSON.stringify(save.learn)); } catch (e) { /* blocked: connect the lessons again */ } if (opts.onReset) opts.onReset(); };
   G.exit = function () { doSave('exit'); if (opts.onExit) opts.onExit(); };
   raf = requestAnimationFrame(frame);
   U.init();
@@ -3498,10 +3682,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       // tools/quick.py leaves the game once and fails on a LEAVING line
       const off = (n, fn) => { try { fn(); } catch (e) { console.error('LEAVING ' + n, e); } };
       off('music', () => { offVolume(); if (window.ArkMusic) window.ArkMusic.stop(); });
-      for (const n of ['cinema', 'inside', 'city', 'finder', 'jokes', 'tale', 'snag', 'voices', 'roofs', 'moves', 'foes', 'wacky', 'fun', 'rpg', 'hero', 'chaos', 'camp', 'wild', 'aim', 'life', 'surprise', 'super', 'story', 'color', 'blocks', 'stunt', 'babies', 'house', 'build', 'wreck', 'cine', 'debug']) {
-        if (G[n]) off(n, () => G[n].destroy());
-        if (n === 'life' || n === 'story' || n === 'tale') G[n] = null;
-      }
+      if (G.parts) G.parts.destroy(off);
       cancelAnimationFrame(raf);
       off('world', () => { if (W) W.destroy(); });
       off('screen', () => U.destroy());

@@ -496,10 +496,10 @@ function attach(G, api) {
   // wide as its splash, a spread a fan of lines, a boomerang the loop it flies. The path itself is the real one
   // (G.chaos.aimPath, 20 times a second); five pooled meshes, nothing made while you play.
   const PATH = (() => {
-    const mat = o => new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }, o));
+    const mat = o => new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, fog: false }, o));   // painted, not added light: added light is nothing on a sunlit street (2026-12-30)
     const g = new THREE.Group(), DOTS = 46, LINES = 20;
-    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat({ opacity: 0.95 }), DOTS), lines = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.35, 1, 6, 1, true).translate(0, 0.5, 0), mat({ opacity: 0.55 }), LINES);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), mat({ opacity: 0.95, side: THREE.DoubleSide, depthTest: false })), disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40), mat({ opacity: 0.16, side: THREE.DoubleSide, depthTest: false })), mark = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 24), mat({ opacity: 0.95, side: THREE.DoubleSide, depthTest: false }));
+    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat({ opacity: 0.95 }), DOTS), lines = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.35, 1, 6, 1, true).translate(0, 0.5, 0), mat({ opacity: 0.9 }), LINES);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), mat({ opacity: 0.95, side: THREE.DoubleSide, depthTest: false })), disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40), mat({ opacity: 0.26, side: THREE.DoubleSide, depthTest: false })), mark = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 24), mat({ opacity: 0.95, side: THREE.DoubleSide, depthTest: false }));
     ring.add(disc); g.add(dots, lines, ring, mark); g.visible = false;
     for (const m of [dots, lines, ring, disc, mark]) { m.frustumCulled = false; m.renderOrder = 6; }
     W.scene.add(g);
@@ -507,11 +507,11 @@ function attach(G, api) {
   })();
   const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _ps = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function pathTick(dt) {
-    const w = aiming && !soft && A.far() === 'gun' && !quiet() && G.chaos && G.chaos.aimPath ? gunWeapon() : null;
+    const E = elemReach(), w = E ? E.w : aiming && !soft && A.far() === 'gun' && !quiet() && G.chaos && G.chaos.aimPath ? gunWeapon() : null;
     if (!w || !W.aimPoint) { PATH.g.visible = false; PATH.path = null; PATH.t = 0; return; }
     PATH.t -= dt;
-    if (PATH.t <= 0) { PATH.t = 0.05; PATH.path = w.ranged === 'shot' ? bubblePath(w) : G.chaos.aimPath(w); PATH.path.r = w.splash || 0; }
-    const q = PATH.path, tt = performance.now() / 1000, dotted = q.kind === 'lobbed' || q.kind === 'returns', col = D.PATHS[q.kind].c;
+    if (PATH.t <= 0) { PATH.t = 0.05; PATH.path = E ? Object.assign(bubblePath(w), E.R.splash ? { kind: 'lobbed' } : null) : w.ranged === 'shot' ? bubblePath(w) : G.chaos.aimPath(w); PATH.path.r = w.splash || 0; }
+    const q = PATH.path, tt = performance.now() / 1000, dotted = q.kind === 'lobbed' || q.kind === 'returns', col = E ? E.R.c : D.PATHS[q.kind].c;
     PATH.g.visible = true;
     for (const m of [PATH.dots, PATH.lines, PATH.ring, PATH.disc, PATH.mark]) m.material.color.set(col);
     PATH.dots.visible = dotted; PATH.lines.visible = !dotted;
@@ -521,7 +521,7 @@ function attach(G, api) {
       const all = L[L.length - 1], gap = Math.max(0.42, all / (PATH.DOTS - 1)), ph = (tt * 3.2) % gap; let n = 0, i = 1;
       for (let d = ph + 0.35; d < all && n < PATH.DOTS; d += gap) {
         while (i < L.length - 1 && L[i] < d) i++;
-        const k = Math.min(1, Math.max(0, (d - L[i - 1]) / Math.max(1e-5, L[i] - L[i - 1]))), a = (i - 1) * 3, r = (0.028 + 0.03 * d / all) * Math.min(1, d / 1.2);
+        const k = Math.min(1, Math.max(0, (d - L[i - 1]) / Math.max(1e-5, L[i] - L[i - 1]))), a = (i - 1) * 3, r = (0.05 + 0.05 * d / all) * Math.min(1, d / 1.2);
         _pm.makeScale(r, r, r).setPosition(pts[a] + (pts[a + 3] - pts[a]) * k, pts[a + 1] + (pts[a + 4] - pts[a + 1]) * k, pts[a + 2] + (pts[a + 5] - pts[a + 2]) * k);
         PATH.dots.setMatrixAt(n++, _pm);
       }
@@ -531,7 +531,7 @@ function attach(G, api) {
       for (const l of q.lines) { const m = l.pts.length / 3 - 1; if (m < 1) continue;
         for (let s = 0; s < segs && n < PATH.LINES; s++) {
           const a = Math.round(m * s / segs) * 3, b = Math.round(m * (s + 1) / segs) * 3; if (a === b) continue;
-          _pa.set(l.pts[a], l.pts[a + 1], l.pts[a + 2]); _pb.set(l.pts[b], l.pts[b + 1], l.pts[b + 2]).sub(_pa); const len = _pb.length(), r = (q.kind === 'spread' ? 0.017 : 0.028) + 0.005 * Math.sin(tt * 9);
+          _pa.set(l.pts[a], l.pts[a + 1], l.pts[a + 2]); _pb.set(l.pts[b], l.pts[b + 1], l.pts[b + 2]).sub(_pa); const len = _pb.length(), r = (q.kind === 'spread' ? 0.026 : 0.04) + 0.005 * Math.sin(tt * 9);
           _pq.setFromUnitVectors(UP, _pb.divideScalar(len || 1)); PATH.lines.setMatrixAt(n++, _pm.compose(_pa, _pq, _ps.set(r, len, r)));
         } }
       PATH.lines.count = n; PATH.lines.instanceMatrix.needsUpdate = true;
@@ -542,6 +542,12 @@ function attach(G, api) {
     if (flat) { const r = Math.max(0.55, q.r) * (1 + 0.03 * Math.sin(tt * 7)); PATH.ring.position.set(hit.x, W.standAt(hit.x, hit.z) + 0.07, hit.z); PATH.ring.rotation.set(-Math.PI / 2, 0, 0); PATH.ring.scale.setScalar(r); }
     if (small) { const c = W.camera.position, r = 0.012 * Math.hypot(c.x - hit.x, c.y - hit.y, c.z - hit.z) * (1.1 + 0.2 * Math.sin(tt * 9)); PATH.mark.position.set(hit.x, hit.y, hit.z); PATH.mark.quaternion.copy(W.camera.quaternion); PATH.mark.scale.setScalar(Math.max(0.09, r)); }
   }
+  // a power has a range too: a fan on the ground as far and as wide as it really goes, in its colour, and the line to where it lands
+  function elemReach() { if (!aiming || soft || A.far() !== 'elem' || quiet() || !G.camp || !G.camp.reach) return null; const R = G.camp.reach(st().elem); return R ? { R, w: { reach: R.r, splash: R.splash || 0 } } : null; }
+  A.reachInfo = function () {
+    const E = elemReach(); if (!E) return null; const p = P(), fx = -Math.sin(W.cam.yaw), fz = -Math.cos(W.cam.yaw);
+    return { r: E.R.r, arc: Math.acos(E.R.dot) * 360 / Math.PI, near: true, aim: true, col: E.R.c, hot: F.monsters.some(m => { if (m.dead) return false; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 1; return d < E.R.r + m.r && (dx * fx + dz * fz) / d > E.R.dot; }) };
+  };
   function bubblePath(w) { // cft-fun F.shoot's straight bubbles
     const p = P(), ap = W.aimPoint, y0 = p.y + W.charH(1.3), dx = ap.x - p.x, dz = ap.z - p.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(1, w.reach / Math.hypot(dx, ap.y - y0, dz));
     return { kind: 'straight', lines: [{ pts: [p.x + dx / dd * 0.8, y0, p.z + dz / dd * 0.8, p.x + dx * k, y0 + (ap.y - y0) * k, p.z + dz * k], hit: k >= 1 && ap.kind !== 'sky' ? { x: ap.x, y: ap.y, z: ap.z, kind: ap.kind } : null }] };

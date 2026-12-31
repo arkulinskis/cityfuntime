@@ -19,8 +19,9 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-SUITES = ("aim balance blocks boro build camp chaos cine cinema color combat foes fun game gfxset goals hero holes house life magnet moves rogues rpg scale snag "
-          "story strike stunt tale wacky wild wreck").split()
+sys.path.insert(0, str(ROOT / "tools" / "live"))
+from suites import SUITES as TABLE   # noqa: E402  (tools/live/suites.py: the one list of suites)
+SUITES = sorted(n for n, s in TABLE.items() if s[4])
 SMOKE = r"""(async () => { const G = window.__cft, W = G.W, U = G.ui, A = G.aim, bad = [], sleep = ms => new Promise(r => setTimeout(r, ms));
   const step = async (n, f) => { try { if (f() === false) bad.push(n); await sleep(120); } catch (e) { bad.push(n + ': ' + e.message); } };
   U.closeAll(); G.rt.busy = false;
@@ -51,10 +52,10 @@ def changed():
 
 
 def parts(names):
-    """The rows of "Parts of the game" in FIX_INDEX.md whose file changed."""
-    rows = re.findall(r"^\| ([^|]+) \| `(cft-[\w-]+\.js)` \| ([^|]+) \| ([^|]+) \|$", (ROOT / "FIX_INDEX.md").read_text(encoding="utf-8"), re.M)
+    """The rows of "Parts of the game" in FIX_INDEX.md with a file that changed (a row may name several)."""
+    rows = re.findall(r"^\| ([^|]+) \| ([^|]*`cft-[^|]+) \| ([^|]+) \| ([^|]+) \|$", (ROOT / "FIX_INDEX.md").read_text(encoding="utf-8"), re.M)
     touched = {pathlib.Path(n).name for n in names}
-    return [(p.strip(), f, t.strip()) for p, f, _, t in rows if f in touched]
+    return [(p.strip(), f, t.strip()) for p, fs, _, t in rows for f in re.findall(r"`(cft-[\w-]+\.js)`", fs) if f in touched]
 
 
 def suite(name):
@@ -99,19 +100,22 @@ def quick(game):
     code, text = run([sys.executable, "tools/assets.py"])
     if code:
         bad.append("assets.py: " + text[-300:])
-    code, text = run(["node", "tools/live/content_check.mjs"])
-    if code or "CONTENT OK" not in text:
-        bad.append("content: " + text[-500:])
-    code, text = run(["node", "tools/street_check.mjs"])
-    print(text.strip()[-1500:])
-    if code:
-        bad.append("street life: " + text[-500:])
+    d = pathlib.Path(tempfile.mkdtemp(prefix="cft-quick-"))
+    (d / "smoke.js").write_text(SMOKE, encoding="utf-8")
+    checks = {"js_check": ["node", "tools/js_check.cjs"],   # names that exist nowhere, parts somebody forgot to register
+              "docs and lists": [sys.executable, "-I", "tools/doc_check.py"],
+              "content": ["node", "tools/live/content_check.mjs"], "street life": ["node", "tools/street_check.mjs"]}
     if game and not bad:
-        d = pathlib.Path(tempfile.mkdtemp(prefix="cft-quick-"))
-        (d / "smoke.js").write_text(SMOKE, encoding="utf-8")
-        code, text = run([sys.executable, "-I", "tools/live/game_test.py", "--eval", str(d / "smoke.js"), str(d)], 150, dict(os.environ, CFT_GPU="1"))
-        if code or "SMOKE OK" not in text:
-            bad.append("the game: " + "\n".join(x[:300] for x in text.splitlines() if re.search("SMOKE|EXCEPTION|ERROR|TIMEOUT", x))[:1200])
+        checks["the game"] = [sys.executable, "-I", "tools/live/game_test.py", "--eval", str(d / "smoke.js"), str(d)]
+    with cf.ThreadPoolExecutor(5) as ex:   # all at once: they only read
+        for (name, _), (code, text) in zip(checks.items(), ex.map(lambda c: run(c, 150, dict(os.environ, CFT_GPU="1")), checks.values())):
+            if name == "street life":
+                print(text.strip()[-1500:])
+            if name == "the game":
+                text = "\n".join(x[:300] for x in text.splitlines() if re.search("SMOKE|EXCEPTION|ERROR|TIMEOUT|console.error", x))
+                code = code or "SMOKE OK" not in text
+            if code:
+                bad.append("%s: %s" % (name, text.strip()[-1200:]))
     for p, f, t in parts(names):
         print("changed: %-34s %-20s its own suite: %s" % (p, f, t))
     print("\n".join(bad))
