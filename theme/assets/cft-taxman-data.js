@@ -17,9 +17,17 @@ D.TAXMAN = {
   // ---- how strong. n = which million this is (1, 2, 3 ...)
   atk: 0.21, atkMore: 0.02, atkMost: 0.31,    // share of your full health a hit costs, + per further million, at most
   pierce: 0.8,                                // so much of your armour he ignores
-  hits: 16, hitsMore: 2, hitsMost: 26,        // good hits for a third of his health, + per further million, at most
+  hits: 14, hitsMore: 2, hitsMost: 20,        // good hits for a third of his health, + per further million, at most
   quick: 0.16,                                // he winds up this much faster at level `quickAt` (nothing at level 1)
   quickAt: 400,
+  gear: { most: 40, add: 1 },                 // the better your weapon, the deeper it bites: `most` x bare hands = (1 + add) x the slice of him
+  shot: 0.7,                                  // what a shot is worth next to a blow
+  // he is only at full strength until he has won or lost once (save.taxman.lost + .won): then you know his routine. All of it stays in the save
+  known: { hits: 12, hitsLess: 1.5, hitsMin: 7, atk: 0.17, atkLess: 0.015, atkMin: 0.12, open: [4.2, 6], pierce: 0.5, quick: 0.5, refund: 0.6,   // Less: for every further time he beat you
+    hitsWon: 1, atkWon: 0.015,                // and a little harder again for every time you beat him
+    intro: 'You know this routine now, and he is out of surprises: he hits softer, his ink runs out for longer, and good weapons bite deep.' },
+  // giving it away (mission s-charity, Nonna Rosa's kitchen): at a bank or a community centre. The standing order gives away what would make the next million
+  give: { slack: 25000, happy: [[1, 1], [1000, 3], [100000, 8]] },
   refund: 0.35,                               // your health back when a phase is over: a tax refund
   deduct: 6,                                  // seconds a deduction (your weapon, or half your size) lasts
   // ---- what it costs, what it pays
@@ -80,10 +88,12 @@ D.TAXMAN = {
   ],
   BACK: ['🧾 Unfinished business', 'The Tax Man has kept your place. He is on his way back.'],
   RECEIPT: { head: 'OFFICE OF EVERYTHING YOU HAVE', no: 'Receipt no. ', rows: ['BEFORE', 'TAKEN', 'LEFT'], extras: [['Smiling in public', 0], ['Use of the pavement', 0], ['One sunset, partly cloudy', 0], ['Breathing, both ways', 0]], incl: 'included',
-    foot: 'Your things and your homes are still yours. He comes back at your next million.', beat: 'Beat him then, and you keep it all.', btn: 'I acknowledge this' },
+    foot: 'Your things and your homes are still yours. He comes back at your next million.', beat: 'You know his routine now. Next time he can be beaten.', btn: 'I acknowledge this' },
 };
 D.RPG.ACH.push(
   { id: 'taxman1', cat: 'Monsters', e: '🧾', n: 'Paid in Full', d: 'Beat the Tax Man', k: 'taxdown', c: 1, pts: 50, title: 'the Untaxable' },
+  { id: 'giver1', cat: 'People', e: '🍲', n: 'Lighter Pockets', d: 'Give $100,000 to the kitchen', k: 'given', c: 100000, pts: 25 },
+  { id: 'giver2', cat: 'People', e: '🫶', n: 'A Million, Elsewhere', d: 'Give $1,000,000 to the kitchen', k: 'given', c: 1000000, pts: 50, title: 'the Generous' },
   { id: 'taxman3', cat: 'Monsters', e: '🎩', n: 'Three Good Hats', d: 'Beat the Tax Man at three different millions', k: 'taxdown', c: 3, pts: 100, title: 'the Loophole' },
 );
 })();

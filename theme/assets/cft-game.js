@@ -3112,6 +3112,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (og) return og;
     const k = D.KINDS[pl.kind];
     if (pl.kind === 'metro') return metroOpen(pl) ? { t: '🚇 Ride the metro', fn: () => U.metroPanel(pl) } : { t: '🚇 ' + (G.fun ? G.fun.stationName(pl) : pl.name || 'Metro') + ': a guardian blocks the stairs', fn: () => U.toast('Beat the guardian here and this station joins your metro network.') };
+    if (pl.kind === 'community' && G.taxman && G.taxman.canGive()) return { t: '🫙 Nonna Rosa\'s jar: give', fn: () => U.givePanel() };
     if (pl.kind === 'bank') return { t: '🏦 ' + (pl.name || 'Bank'), fn: () => U.bankPanel(pl) };
     if (k && k.sells.length) return { t: k.e + ' ' + (pl.name || k.n), fn: () => { if (G.color) G.color.visit(pl); U.shopPanel(pl); } };   // walking in counts for the colour blocks
     return null;

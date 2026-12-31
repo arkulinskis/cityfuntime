@@ -2555,17 +2555,33 @@ function create(G, root) {
       const s = save();
       ov.el.querySelector('[data-body]').innerHTML = '<div class="cft-grid2"><div class="cft-mini"><small>Pocket</small><b>' + G.fmt$(s.money) + '</b></div><div class="cft-mini"><small>Savings (1%/day)</small><b>' + G.fmt$(s.savings) + '</b></div></div>' +
         '<div class="cft-row"><button type="button" class="cft-btn sm" data-a="dep" data-v="0.5">Deposit half</button><button type="button" class="cft-btn sm" data-a="dep" data-v="1">Deposit all</button><button type="button" class="cft-btn sm" data-a="wd">Withdraw all</button></div>' +
-        '<p class="muted small">Savings earn 1% interest every game day. Missions count money in your pocket, so withdraw before big purchases.</p>';
+        '<p class="muted small">Savings earn 1% interest every game day. Missions count money in your pocket, so withdraw before big purchases.</p>' +
+        (G.taxman && G.taxman.canGive() ? '<div class="cft-row"><button type="button" class="cft-btn sm" data-a="give">🫙 Give to Nonna Rosa\'s kitchen</button></div>' : '');
     };
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🏦</span><div><b>' + esc(pl.name || 'Bank') + '</b><small>Savings account</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div><div data-body></div></div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-x]').onclick = () => ov.close();
     ov.el.addEventListener('click', e => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       const s = save();
+      if (b.dataset.a === 'give') { ov.close(); U.givePanel(); return; }
       if (b.dataset.a === 'dep') { const v = Math.floor(s.money * +b.dataset.v); s.money -= v; s.savings += v; }
       if (b.dataset.a === 'wd') { s.money += s.savings; s.savings = 0; }
       G.sfx.cash(); G.dirty(); draw(ov);
     });
+    draw(ov);
+  };
+  // Nonna Rosa's jar: give money away, by hand or with a standing order that keeps you under the next million (G.taxman.give, cft-taxman.js)
+  U.givePanel = function () {
+    const X = G.taxman, draw = ov => {
+      const s = save(), q = X.giving(), all = s.money + (s.savings || 0), l = [1000, 10000, 100000].filter(v => v <= all).map(v => [v, 'Give ' + G.fmt$(v)]); if (q.over > 0) l.push([q.over, 'Give ' + G.fmt$(q.over) + ' and stay under ' + G.fmt$(q.limit)]);
+      ov.el.querySelector('[data-body]').innerHTML = '<div class="cft-grid2"><div class="cft-mini"><small>You have (pocket and bank)</small><b>' + G.fmt$(all) + '</b></div><div class="cft-mini"><small>You gave so far</small><b>' + G.fmt$(q.given) + '</b></div></div>' +
+        '<div class="cft-row">' + (l.length ? l.map(v => '<button type="button" class="cft-btn sm" data-give="' + v[0] + '">' + v[1] + '</button>').join('') : '<span class="muted">Come back with $1,000 or more.</span>') + '</div>' +
+        '<div class="cft-row"><button type="button" class="cft-btn sm' + (q.auto ? ' primary' : '') + '" data-auto aria-pressed="' + q.auto + '">🫙 Standing order: ' + (q.auto ? 'on' : 'off') + '</button></div>' +
+        '<p class="muted small">' + (q.late ? 'The Tax Man has already begun with you. Giving does not send him home any more.' : 'The Tax Man comes when you reach ' + G.fmt$(q.limit) + '. With the standing order the extra goes into the jar and you never get there. Switch it off when you save up for something bigger.') + '</p>';
+    };
+    const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🫙</span><div><b>Nonna Rosa\'s jar</b><small>Everybody eats, nobody pays</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div><div data-body></div></div>', 'cft-center', { dismiss: true });
+    ov.el.querySelector('[data-x]').onclick = () => ov.close();
+    ov.el.addEventListener('click', e => { const b = e.target.closest('[data-give], [data-auto]'); if (!b) return; if (b.dataset.give) { if (X.give(+b.dataset.give)) G.sfx.cash(); } else X.standing(!X.giving().auto); draw(ov); });
     draw(ov);
   };
   U.metroPanel = function (here) {

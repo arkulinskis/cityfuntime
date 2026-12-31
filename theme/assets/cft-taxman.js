@@ -13,7 +13,7 @@
    THE FIGHT runs in cft-payback.js (order of attacks, covered until it is over, a third of his health per phase, he always finds you); here
    are his looks, his eleven powers and his three scenes (he lands; he saws your money in half; the receipt).
    THE LOSS is written to the save the moment you go down, then shown: a reload in the middle takes nothing twice and shows the receipt again.
-   In the save: save.taxman = {paid, due (the million he comes for), left (s), step (letters sent), on (fight began), n, won, lost, free (day), receipt} */
+   In the save: save.taxman = {paid, due (the million he comes for), left (s), step (letters sent), on (fight began), n, won, lost, free (day), receipt, given, auto, nudge} */
 (function () {
 'use strict';
 window.CFTTaxman = { attach(G, api) {
@@ -136,9 +136,10 @@ window.CFTTaxman = { attach(G, api) {
 
   // ------------------------------------------------------------------ what his powers are made of
   const speech = (kind, pri) => { k.say(kind, pri); if (B) B.obj.userData.talk = 2.2; };
-  const qk = () => (1 - B.ph * 0.09) * (1 - Math.min(1, G.level() / T.quickAt) * T.quick), toYou = l => Math.atan2(B.x - l.x, B.z - l.z), along = (q, s) => ({ x: q.x - Math.sin(q.yaw) * s, z: q.z - Math.cos(q.yaw) * s });
+  let ez = null; T.t0 = T.t0 || { open: T.t.open, intro: T.t.intro };   // ez: he has fought you before (T.known)
+  const qk = () => (1 - B.ph * 0.09) * (1 - Math.min(1, G.level() / T.quickAt) * T.quick * (ez ? ez.quick : 1)), toYou = l => Math.atan2(B.x - l.x, B.z - l.z), along = (q, s) => ({ x: q.x - Math.sin(q.yaw) * s, z: q.z - Math.cos(q.yaw) * s });
   const inside = (q, pad) => G.moves.inside(q, P().x, P().z, pad == null ? 0.1 : pad);
-  const atk = () => F.maxHp() * B.t.atk * (100 + F.armor() * T.pierce) / 100;
+  const atk = () => F.maxHp() * B.t.atk * (100 + F.armor() * (ez ? ez.pierce : T.pierce)) / 100;
   // the shapes in qs go off (the others of the attack stay): 'hit', 'dodge' ...; then they are gone
   function strike(qs, o) { const b = B, rest = b.tl.filter(q => !qs.includes(q)); b.tl.length = 0; b.tl.push(...qs); const r = k.land(o); b.tl.length = 0; b.tl.push(...rest); for (const q of qs) M.drop(q); return r; }
   function sting(mul, o) { B.atk = atk(); const p = P(), r = M.land(B, true, Object.assign({ src: { x: p.x, z: p.z }, from: B, hue: 'hit', mul, push: 6 }, o)); if (r === 'hit') B.caught++; return r; }
@@ -296,12 +297,14 @@ window.CFTTaxman = { attach(G, api) {
   // ------------------------------------------------------------------ his row for cft-payback.js
   const R = {
     r: 0.95, h: 4.1, chase: true, bump: 'taxdown', count: () => 0, when: () => false /* never by itself: this file calls him */, acts: ACT, atk,
-    make(t) { const n = Math.max(1, st().due || 1); t.atk = Math.min(T.atkMost, T.atk + T.atkMore * (n - 1)); t.hits = Math.min(T.hitsMost, T.hits + T.hitsMore * (n - 1)); return make(); },
+    make(t) { const n = Math.max(1, st().due || 1); t.atk = Math.min(T.atkMost, T.atk + T.atkMore * (n - 1)); t.hits = Math.min(T.hitsMost, T.hits + T.hitsMore * (n - 1)); t.open = T.t0.open; t.intro = T.t0.intro;
+      ez = null; const s = st(), won = s.won || 0, lost = s.lost || 0, K = T.known; if (won + lost > 0) { ez = K; const x = Math.max(0, lost - 1); t.hits = Math.max(K.hitsMin, K.hits - K.hitsLess * x + K.hitsWon * won); t.atk = Math.max(K.atkMin, K.atk - K.atkLess * x + K.atkWon * won); t.hits = Math.min(T.hits, t.hits); t.atk = Math.min(T.atk, t.atk); t.open = K.open; t.intro = K.intro; } return make(); },
+    worth: shot => (shot ? T.shot : 1) * (1 + T.gear.add * Math.min(1, Math.log(Math.max(1, F.gear())) / Math.log(T.gear.most))),
     begin(b) { B = b; b.scarf = scarfOf(b.obj); b.wait = 2.4; },
     end(b) { if (!b.ph) k.openUp(); else triple(b); },
     cut(b) { if (b.act && b.act.off) b.act.off(); clearDebt(); unfold(); b.caged = false; b.tg.length = 0; for (const e of b.things) if (e.secs > 50) { e.t = 0; e.secs = 0.05; } b.obj.userData.bag.visible = true; },
     opened(b) { calmDown(); R.cut(b); },
-    phase(b) { if (b.lastPh === b.ph) return; b.lastPh = b.ph; if (b.ph) { F.heal(F.maxHp() * T.refund); const p = P(); pop(p.x, p.y + 2.9, p.z, 'TAX REFUND! +❤️', '#20c997', 1.6); b.obj.userData.talk = 4; W.burst(b.x, gy(b.x, b.z) + 3, b.z, '🧾', 26, { spread: 9, up: 9, grav: 4, life: 2.2 }); } },
+    phase(b) { if (b.lastPh === b.ph) return; b.lastPh = b.ph; if (b.ph) { F.heal(F.maxHp() * (ez ? ez.refund : T.refund)); const p = P(); pop(p.x, p.y + 2.9, p.z, 'TAX REFUND! +❤️', '#20c997', 1.6); b.obj.userData.talk = 4; W.burst(b.x, gy(b.x, b.z) + 3, b.z, '🧾', 26, { spread: 9, up: 9, grav: 4, life: 2.2 }); } },
     tick(b, dt) { windTick(dt); if (B !== b) return; copyTick(dt); if ((b.clearT = (b.clearT || 0) - dt) <= 0) { b.clearT = 1.5; for (const m of F.monsters.slice()) if (!m.guard && !m.outpost && !m.event && !m.own && !m.dead && dist(m, b) < 45) F.shoo(m); }   /* he works alone */ },
     anim(b, dt, v, dizzy) { const u = b.obj.userData; u.slam = Math.max(0, (u.slam || 0) - dt); const id = u.slam > 0 ? 'slam' : b.act ? b.act.id : b.win ? 'triple' : null; animate(b.obj, dt, { v: b.act ? 0 : v, dizzy: dizzy || b.leaving > 0, act: id, c: b.act ? Math.min(1, b.act.t / b.act.T) : 0 }); b.obj.updateMatrixWorld(); b.scarf.at(); },
     won, leave(b) { calmDown(); clearDebt(); unfold(); b.scarf.off(); giveBack(); B = null; },
@@ -396,7 +399,7 @@ window.CFTTaxman = { attach(G, api) {
       const push = ease(t / 9), bk = back * (1.06 - push * 0.08), sway = Math.sin(t * 0.25) * 0.8, cy = y + (port ? 3.4 : 2.7), ly = port ? y + 3.9 : y + 2.35, e = at(sway, bk); cam(e.x, cy, e.z, A.x, ly, A.z, fov, null, youFace); return this.signed != null && t - this.signed > 3.6;
     }, end() { p.x = from.x; p.y = from.y; p.z = from.z; finish(rc); } });
   }
-  function finish(rc) { rc.seen = true; S.shown = null; G.save.fun.hp = Math.max(1, F.maxHp() * T.wake); U.hud.bump('money'); G.dirty(true); if (G.saveNow) G.saveNow('now'); U.banner('🧾 ' + fmt(rc.taken) + ' taken', 'You have ' + fmt(rc.left) + ' left. The receipt is in your messages. Next time, beat him.', 'fail'); if (G.moves && G.moves.thrown) G.moves.thrown(); }
+  function finish(rc) { rc.seen = true; S.shown = null; G.save.fun.hp = Math.max(1, F.maxHp() * T.wake); U.hud.bump('money'); G.dirty(true); if (G.saveNow) G.saveNow('now'); U.banner('🧾 ' + fmt(rc.taken) + ' taken', 'You have ' + fmt(rc.left) + ' left. The receipt is in your messages. You know his routine now: next time he is weaker.', 'fail'); if (G.moves && G.moves.thrown) G.moves.thrown(); }
   // the receipt: long, silly, and it wants your signature
   function receipt(rc, done) {
     const Q = T.RECEIPT, row = (a, b, c) => '<div class="' + (c || '') + '"><span>' + a + '</span><i></i><b>' + b + '</b></div>', bank = rc.bank && rc.bank[0] > 0;
@@ -437,6 +440,21 @@ window.CFTTaxman = { attach(G, api) {
       try { for (const f of F.monsters.slice()) if (!f.dead && !f.hidden && !f.introFoe && Math.hypot(f.x - x, f.z - z) < Q.r) { any++; F.hitMonster(f, { dmg: f.mhp * (f.def.boss || f.guard || f.captain || f.champ || f.def.rare ? Q.big : Q.share), knock: 5, stun: 1, type: 'bonk', auto: true, word: pick(['PAID!', 'STAMPED!', 'APPROVED!', 'FILED!']) }, { x: 0, z: 1 }); } } finally { stamping = false; } if (any) sfx('boom'); api.bump('taxstamps'); } });
   };
 
+  // ------------------------------------------------------------------ giving it away (mission s-charity): under the next million he has nothing to come for
+  // In the save: save.taxman.given (all you gave), .auto (the standing order), .nudge (Rosa's hint was shown)
+  const nextAt = () => (Math.max(0, st().paid || 0) + 1) * T.million, late = () => !!(st().on || S.on() || sc || pending);
+  S.canGive = () => { const m = G.save.m['s-charity']; return !!(st().given || st().auto || (m && m.s === 'done')); };
+  S.giving = () => ({ given: st().given || 0, auto: !!st().auto, limit: nextAt(), over: total() >= nextAt() ? Math.ceil(total() - nextAt() + T.give.slack) : 0, late: late() });
+  S.give = function (n, quiet) {
+    const g = G.save, s = st(); n = Math.floor(Math.min(n, total())); if (!(n > 0) || S.on() || sc || pending) return 0;
+    const a = Math.min(n, Math.floor(g.money || 0)); g.money -= a; g.savings = Math.max(0, (g.savings || 0) - (n - a)); s.given = (s.given || 0) + n; G.bump('given', n);
+    if (!quiet) { let h = 0; for (const q of T.give.happy) if (n >= q[0]) h = q[1]; G.addHappy(h); } U.feed('🫙', fmt(n) + ' for Nonna Rosa\'s kitchen'); U.hud.bump('money'); recount(); G.dirty(true); return n;
+  };
+  S.standing = on => { const s = st(); if (on) s.auto = 1; else delete s.auto; if (on) skim(); G.dirty(true); };
+  // his letters are out, but there is no million any more: he turns round. Not once the fight has begun
+  function recount() { const s = st(); if (!s.due || late()) return; const n = millions(); if (n > (s.paid || 0)) { s.due = n; return; } delete s.due; delete s.left; delete s.step; delete s.all; delete s.test; waitT = 0; pill.hidden = true; U.banner('🫙 Nothing to count', 'You gave it away, so the Tax Man turned round at the corner. He looked very sad.', 'done'); }
+  function skim() { if (st().auto && !late() && total() >= nextAt()) S.give(total() - nextAt() + T.give.slack, true); }
+
   // ------------------------------------------------------------------ every frame
   S.tick = function (dt, still) {
     if (!alive) return;
@@ -446,7 +464,7 @@ window.CFTTaxman = { attach(G, api) {
     if (still || !dt || G.state() !== 'play') { pill.hidden = true; return; }
     const s = st(); if (s.receipt && !s.receipt.seen && free()) { const rc = s.receipt; S.shown = null; receipt(rc, () => { finish(rc); }); return; }   // you closed the game in the middle of it
     if (calm()) return;
-    if ((lookT -= dt) <= 0) { lookT = 0.5; const n = millions(); if (!G.dreaming() && n > Math.max(s.paid || 0, s.due || 0)) { const first = !s.due; s.due = n; if (first) { delete s.left; waitT = 0; G.dirty(true); } } }
+    if ((lookT -= dt) <= 0) { lookT = 0.5; if (!G.dreaming()) { skim(); if (!s.nudge && !S.canGive() && total() >= nextAt() * 0.7 && G.save.m['c2-room'] && G.save.m['c2-room'].s === 'done') { s.nudge = 1; U.log.add({ kind: 'street', e: '🫙', who: 'Nonna Rosa', text: 'You are nearly a millionaire, and a man in a tall hat likes millionaires. Come and see me at the community centre first: "Too Many Zeros".' }); U.feed('🫙', 'A message from Nonna Rosa'); } } const n = millions(); if (!G.dreaming() && n > Math.max(s.paid || 0, s.due || 0)) { const first = !s.due; s.due = n; if (first) { delete s.left; waitT = 0; G.dirty(true); } } }
     if (s.due && !S.on()) coming(dt); else pill.hidden = true;
   };
   // ---- the play-test panel

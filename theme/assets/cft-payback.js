@@ -308,7 +308,7 @@ function attach(G, api) {
     if (!B || B.leaving) return true; if (B.win && B.win.hit && !(B.open > 0)) { B.win.hit(w, shot); return true; } const y = gy(B.x, B.z) + (B.up || 0) + B.h * 0.75;
     if (!(B.open > 0)) { pop(B.x, y + 0.9, B.z, B.R ? pick(B.t.TONK) : B.id === 'agent' ? pick(['NOT COVERED!', 'TONK!', 'EXCLUDED!']) : B.id === 'tree' ? pick(['TOCK!', 'SOLID OAK!', 'JUST BARK!']) : pick(['TONK!', 'TOO HIGH!', 'ROYAL TONK!']), '#cfc9de', 0.9); G.sfx.bonk(); if (G.rt.t > B.hush) { B.hush = G.rt.t + 7; say('covered', 2); } return true; }
     // what counts is that you hit him, not what with: `hits` good ones a phase; quick shots count for less, crits for more
-    const k = (shot ? 0.45 : 1) * (/CRIT|COUNTER|KABONK/.test(w.word || '') ? 1.5 : 1) * clamp((w.stun || 0) > 1 ? 1.25 : 1, 1, 1.25), floor = 100 - (B.ph + 1) * 33.4;
+    const k = (B.R && B.R.worth ? B.R.worth(shot) : shot ? 0.45 : 1) * (/CRIT|COUNTER|KABONK/.test(w.word || '') ? 1.5 : 1) * clamp((w.stun || 0) > 1 ? 1.25 : 1, 1, 1.25), floor = 100 - (B.ph + 1) * 33.4;
     B.hp = Math.max(floor <= 1 ? 0 : floor, B.hp - 33.4 / B.t.hits * k); B.got++; B.obj.userData.hurt = 0.25; B.sq = 1;
     pop(B.x, y + 0.9, B.z, pick(B.R ? B.t.HIT : B.id === 'tree' ? ['TIMBER!', 'CHOP!', 'KAPOW!', 'SPLINTERS!', 'KNOTHOLE!'] : ['BONK!', 'CLAIM THAT!', 'SETTLED!', 'KAPOW!', 'PAID IN FULL!']), '#ff5c8a', 1.3); W.burst(B.x, y, B.z, B.R ? B.t.chip : B.id === 'agent' ? '📄' : B.id === 'tree' ? '🍃' : '⭐', 5, { spread: 3, up: 4 }); G.sfx.bonk(); W.shake(0.16); if (W.hitFlash) W.hitFlash(B.obj, 1, f || { x: 0, z: 1 });
     if (!shot) G.rt.hitstop = Math.max(G.rt.hitstop || 0, 0.06); if (G.hero) G.hero.swag(1.5); if (B.got % 3 === 1 && G.rt.t > B.hush) { B.hush = G.rt.t + 4; say('ouch', 2); }

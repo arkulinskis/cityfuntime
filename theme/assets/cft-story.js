@@ -229,6 +229,7 @@ function attach(G, api) {
   };
   function effect(key, v) {
     const s = st(), day = save().day;
+    if (key === 'charity' && G.taxman) G.taxman.standing(v === 'auto');   // Rosa's jar (cft-taxman.js)
     if (key === 'kiosk') {
       if (v === 'sign') { s.signed = true; U.feed('🖊️', 'Signed. A small payment every morning for every beige street.'); }
       if (v === 'kevin') { s.kevin = true; s.pause.fine = day + 2; U.feed('🐦', 'The pigeons are now clients. The Adjusters lose two days to paperwork.'); }

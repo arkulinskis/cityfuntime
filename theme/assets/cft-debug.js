@@ -104,6 +104,8 @@ function attach(G) {
       ['😱 Lose to the Tax Man', () => { story(); G.taxman.lose(); }],
       ['✅ Win', () => { story(); G.taxman.win(); }],
       ['💰 +$1,000,000', () => { story(); s().money += 1e6; U.hud.bump('money'); }],
+      ['🥊 He has beaten you once (weaker)', () => { const q = G.taxman.save(); q.lost = q.lost ? 0 : 1; U.toast('🐞 ' + (q.lost ? 'He knows you: weaker' : 'First visit: full strength')); }],
+      ['🫙 Rosa\'s jar', () => { G.taxman.save().given = G.taxman.save().given || 1; U.givePanel(); }],
       ['🖃 His stamp on / off', () => { const q = G.taxman.save(); q.won = q.won ? 0 : 1; U.toast('🐞 The stamp is ' + (q.won ? 'yours' : 'gone')); }],
     ] : []],
     ['Super powers', D.SUPER ? [   // odd cans (cft-super.js)

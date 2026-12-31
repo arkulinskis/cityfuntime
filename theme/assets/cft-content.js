@@ -1323,6 +1323,12 @@ S('s-night-shift', 'Night Shift', 'bouchard', 'community', { m: ['s-armed'] }, [
 S('s-king-blob', 'Long Wobble the King', 'bouchard', 'community', { m: ['s-night-shift'], lvl: 4 }, ['Bouchard: I am reading back your statement. "A big one. Purple. Wears a crown. Calls itself King Blob." I spelled it right.',
   'Bouchard: It only comes out in the dead of night. Bring your best bonking stick.'],
   [{ do: 'count', key: 'boss', n: 1, text: 'Find and bonk King Blob (after 22:00) 👑' }], ['Bouchard: You dethroned a jelly, you say. I am putting that in the report.'], { money: 300, xp: 500, stats: { cred: 2 }, sticker: 'trophy' });
+S('s-charity', 'Too Many Zeros', 'rosa', 'community', { m: ['c2-room'] }, ['Rosa: I run a kitchen here. Everybody eats, nobody pays, and the pot has a hole in it.',
+  'Rosa: And you, you are getting rich. I hear a man in a tall hat visits people with a million. He takes half! So do not have a million. Have friends.'],
+  [{ do: 'pay', money: 100, at: 'community', text: 'Give $100 for a new pot at {place} 🍲' }, { do: 'deliver', item: 'sauce', to: 'addr', n: 3, text: 'Bring lunch to 3 neighbours ({n} left)' },
+   { do: 'choice', key: 'charity', who: 'rosa', at: 'community', text: 'Tell Rosa how it went', say: ['Rosa: They ate? All of it? Good. Now, listen. I have a very big jar.', 'Rosa: When your money comes near a million, the extra can fall in the jar by itself. The man in the hat finds nothing to count.'],
+     q: 'Give away whatever would make you a millionaire?', opts: [{ v: 'auto', t: '🫙 Yes, straight into the jar', reply: ['Rosa: Good. You sleep well, the street eats well, and he can go and count pigeons.'] }, { v: 'self', t: '✋ I will give when I want to', reply: ['Rosa: Also good. The jar is here, and at the bank. It does not run away.'] }] }],
+  ['Rosa: You can change your mind any day, here or at the bank. Now sit. You are too thin.'], { xp: 300, happy: 10, rel: { rosa: 10 } });
 S('s-soup', 'The Street Remembers', 'rosa', 'bakery', { m: ['c1-rosa'] }, ['Rosa: You see the people on the corners, yes? Marcel, Dolores, the Captain? They are neighbours too.',
   'Rosa: A coin, a sandwich, five minutes of listening. Help three of them. This is how a street stays a street.'],
   [{ do: 'count', key: 'helped', n: 3, text: 'Help 3 street folk: a coin, some food or a listening ear 🧡' }], ['Rosa: Good. You have a heart. I was almost sure.'], { xp: 200, happy: 8, stats: { charm: 1 }, rel: { rosa: 10 } });
@@ -1485,7 +1491,7 @@ D.RPG = {
     { id: 'ev25', cat: 'Shenanigans', e: '🎪', n: 'Never a Dull Day', d: 'See 25 street events', k: 'events', c: 25, pts: 10 },
     { id: 'q25', cat: 'Story', e: '📜', n: 'Helpful', d: 'Finish 25 missions', k: 'missions', c: 25, pts: 10 },
     { id: 'q85', cat: 'Story', e: '📜', n: 'Pillar of the Plateau', d: 'Finish 85 missions', k: 'missions', c: 85, pts: 25 },
-    { id: 'q165', cat: 'Story', e: '🏅', n: 'Completionist', d: 'Finish all 165 missions', k: 'missions', c: 165, pts: 50, title: 'the Completionist' },
+    { id: 'q165', cat: 'Story', e: '🏅', n: 'Completionist', d: 'Finish 165 missions', k: 'missions', c: 165, pts: 50, title: 'the Completionist' },
     { id: 'b1', cat: 'Business', e: '🍋', n: 'Open for Business', d: 'Open a business', k: 'biz', c: 1, pts: 10 },
     { id: 'b15', cat: 'Business', e: '🏨', n: 'Mogul', d: 'Own all 15 businesses', k: 'biz', c: 15, pts: 50, title: 'the Mogul' },
     { id: 't10', cat: 'Business', e: '🎨', n: 'Turf Lord', d: 'Own 10 blocks', k: 'turfs', c: 10, pts: 25, title: 'the Turf Lord' },
