@@ -75,6 +75,14 @@ function create(opts) {
   Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: SUN_FAR * 2 });   // the size, the bias: fitShadow
   sun.shadow.radius = 3;
   scene.add(sun, sun.target);
+  // Sharp shadows near you (2026-12-30): the same sun once more, black, only for its own small shadow map of the 30 m round you
+  // (cft-gfx NEAR_SHADOW reads it). Drawn every frame (every second one from level 1 down), so your shadow moves as smoothly as you do.
+  // It stays in the scene when it is off: another number of lights would mean new shaders for everything.
+  const near = LOW || !GFX ? null : new THREE.DirectionalLight(0x000000, 1);
+  if (near) {
+    near.castShadow = true; near.shadow.mapSize.set(SHADOW / 2, SHADOW / 2); near.shadow.autoUpdate = sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
+    Object.assign(near.shadow.camera, { near: 1, far: SUN_FAR * 2 }); scene.add(near, near.target);
+  }
   // a cool fill light from the other side, so walls in shade still show their shape (no shadows: cheap)
   const fill = new THREE.DirectionalLight(0xbcd2ff, LOW ? 0 : 0.22);
   fill.position.set(0.5, 0.35, -0.6);
@@ -213,6 +221,8 @@ function create(opts) {
   // disable it in the settings menu"). Saved as settings.gfx.sw['fx_' + key]; without a switch the level decides: on when
   // its fxq is at least `min` (3 Gorgeous, 2 Pretty, 1 Smooth, 0 Potato).
   const FX_LIST = [
+    { k: 'near', n: 'Sharp shadows near you', min: 2 },   // 2026-12-30, the graphics round
+    { k: 'bounce', n: 'Soft light in the shade', min: 0 }, { k: 'glass', n: 'Real reflections in windows', min: 1 }, { k: 'crisp', n: 'Extra sharp picture', min: 1 }, { k: 'lag', n: 'Camera with weight', min: 0 },
     { k: 'mirror', n: 'Mirror water and puddles', min: 3 }, { k: 'relief', n: 'Deep ground', min: 3 }, { k: 'fire', n: 'Living fire', min: 1 },
     { k: 'sealight', n: 'Glowing water at night', min: 1 }, { k: 'through', n: 'Light through cloth and leaves', min: 1 }, { k: 'decals', n: 'Paint, scorch marks, stickers', min: 2 },
     { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
@@ -269,17 +279,20 @@ function create(opts) {
     lin(_fc, 1, GFX.sunC); GFX.sunC[3] = FXO.rim ? (day ? 0.55 + 0.5 * low : 0.5) * (0.35 + 0.65 * k / (day ? 1 : 0.4)) : 0;
     if (auraY == null || Math.abs(player.pos.y - auraY) > 30) auraY = player.pos.y;
     auraY += (player.pos.y - auraY) * Math.min(1, dt * 0.8);
-    GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.24 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
-    GFX.hazeC[3] = FXO.mist ? k * (day ? 0.55 + 0.35 * low : 0.55) : 0;
+    GFX.haze4[2] = near && near.shadow.map && nearOn() ? 1 : 0;
+    GFX.haze4[3] = FXO.bounce ? 1 - W.night : 0;
+    GFX.haze4[0] = FXO.mist ? Math.min(0.7, 0.2 + 0.3 * (W.haze || 0) + 0.05 * low + 0.1 * W.night) : 0; GFX.haze4[1] = auraY;
+    GFX.hazeC[3] = FXO.mist ? k * (day ? 0.5 : 0.55) : 0;
     GFX.U.uTime.value = skyT % 1000; GFX.U.uFx.value = FXO.wear ? 1 : 0; GFX.U.uRoom.value = FXO.rooms ? 1 : 0; GFX.fx4[0] = FXO.through ? 1 : 0;
+    GFX.U.uGlass.value = FXO.glass ? 1 : 0; GFX.U.uSunD.value.set(sunPos.x, sunPos.y, sunPos.z, day ? up * (1 - 0.9 * wet) : 0); { const c = skyMat.uniforms.sunC.value; GFX.U.uSunCol.value.set(c.r, c.g, c.b, 0); }
     GFX.U.uIvy.value = FXO.ivy ? 1 : 0; GFX.fx4[1] = FXO.shade && day ? 0.24 * up * (1 - Math.min(1, wet * 1.5)) : 0; GFX.fx4[2] = skyT * 0.022; GFX.fx4[3] = skyT * 0.012;   // the shadows drift the way the clouds do
     GU.gDisp.value = FXO.relief ? 1 : 0; GU.gCau.value = FXO.caustics ? 1 : 0; GU.gBio.value = FXO.sealight ? 1 : 0;
     const mir = FXO.mirror ? 1 : 0; if (GU.gMir.value !== mir || !fxSeen) { fxSeen = true; GU.gMir.value = mir; TEX.forEach((t, i) => { GU.gPudK.value[i] = mir * (t.pud || 0); }); }
     { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
     if (AIR) AIR.state.mist = FXO.mist;
     if (POST) {
-      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade, blur: FXO.blur && !STILL, focus: FXO.focus }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
-      POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.4 + 0.6 * low) * (1 - 0.85 * wet) : 0;
+      Object.assign(POST.on, { ao: FXO.ao, rays: FXO.rays, mirror: FXO.mirror, decals: FXO.decals, grade: FXO.grade, crisp: FXO.crisp, blur: FXO.blur && !STILL, focus: FXO.focus }); POST.decalAmb = 1 - 0.68 * W.night; decalTick(dt);
+      POST.fxq = q; POST.sun.dir.copy(sunPos); POST.sun.k = day ? up * (0.3 + 0.2 * low) * (1 - 0.85 * wet) : 0;
       lin(_fc, 1.5, POST.sun.col);
     }
   }
@@ -1221,9 +1234,15 @@ float cftWhole() {
       if (up > 14) continue;
       const fade = 1 / (1 + up * 0.35), sc = o.parent === scene ? (o.scale.x || 1) : 1, e = o.matrixWorld.elements;
       const yaw = !rect ? 0 : o.parent === scene ? (o.rotation.y || 0) : Math.atan2(e[8], e[10]);
-      if (b.tall) {   // somebody real: a second, long one away from the sun. Most streets lie in a building's shade, where the sun's own shadow of you is swallowed (2026-12-28, "I still see no shadows"); low quality has no other
+      if (b.tall && (b.sunT = (b.sunT || 0) - 1) <= 0) {   // in the sun the real shadow is sharp (cft-gfx NEAR_SHADOW): no soft one on top of it. Asked a few times a second: is there a house towards the sun?
+        b.sunT = 8 + (i * 5) % 9; const hl = Math.hypot(sunDir.x, sunDir.z) || 1, el = sunDir.y / hl; let shade = 0;
+        if (near && nearOn() && W.night < 0.5 && rainNow < 0.4) for (let s = 1.5; s < 46 && !shade; s += 2.2) if (heightAt(_csw.x + sunDir.x / hl * s, _csw.z + sunDir.z / hl * s) > s * el + (_csw.y - gy) + 0.8) shade = 1;
+        b.sunTo = near && nearOn() && W.night < 0.5 && rainNow < 0.4 && !shade ? 0 : 1; if (b.sun == null) b.sun = b.sunTo;
+      }
+      if (b.tall) b.sun += (b.sunTo - b.sun) * 0.12;
+      if (b.tall && b.sun > 0.03) {   // somebody real: a second, long one away from the sun. Most streets lie in a building's shade, where the sun's own shadow of you is swallowed (2026-12-28, "I still see no shadows"); low quality has no other
         const hl = Math.hypot(sunDir.x, sunDir.z) || 1, len = Math.min(1.7, b.tall * hl / Math.max(0.35, sunDir.y)) * sc, w = b.r * 1.7 * sc, m = len * 0.5 + 0.1 + up * 0.5, x = _csw.x - sunDir.x / hl * m, z = _csw.z - sunDir.z / hl * m;
-        if (nr < DYN_MAX - 1) { blobMatrix(x, LV && LV.any() ? surfaceAt(x, z, _csw.y + 0.6) : standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade)); }
+        if (nr < DYN_MAX - 1) { blobMatrix(x, LV && LV.any() ? surfaceAt(x, z, _csw.y + 0.6) : standAt(x, z), z, Math.atan2(sunDir.x, sunDir.z), w, len + w, true); dynRound.setMatrixAt(nr, _csm); dynRound.setColorAt(nr++, _csc.setScalar(0.85 * fade * b.sun)); }
       }
       blobMatrix(_csw.x, gy, _csw.z, yaw, (rect ? b.w : b.r * 2) * sc * (0.6 + 0.4 * fade), (rect ? b.l : b.r * 2) * sc * (0.6 + 0.4 * fade), false);
       const j = rect ? nc++ : Math.min(nr++, DYN_MAX - 1);
@@ -7365,6 +7384,7 @@ float cftWhole() {
     }
     return up;
   }
+  const LAG_S = 0.075, LAG_M = 0.55;   // the camera is this many seconds behind your speed, at most so many metres
   function updateCamera(dt) {
     if (W.cine) { cineCamera(dt); return; }
     if (cineStand) standUp(false);
@@ -7384,6 +7404,11 @@ float cftWhole() {
       cam.shoulder += (Math.max(0, r) - cam.shoulder) * Math.min(1, dt * 14);
       target.x += ux * cam.shoulder * ak; target.z += uz * cam.shoulder * ak; target.y += 0.15 * CHAR_K * ak;
     } else cam.shoulder = 0.85 * CHAR_K;
+    {   // a camera with weight (2026-12-30): it sets off a moment after you and drifts on when you stop, so you see yourself lean into a run
+      const go = FXO.lag && !STILL && ride.mode !== 'drive' && !W.showOff, vx = go ? player.vel.x : 0, vz = go ? player.vel.z : 0, v = Math.hypot(vx, vz), k = Math.min(LAG_S, LAG_M / Math.max(v, 0.01)), e = 1 - Math.exp(-4.5 * dt);
+      cam.lx = (cam.lx || 0) + (vx * k - (cam.lx || 0)) * e; cam.lz = (cam.lz || 0) + (vz * k - (cam.lz || 0)) * e;
+      target.x -= cam.lx * (1 - ak); target.z -= cam.lz * (1 - ak);
+    }
     // cars keep their old camera distance (7.5 x 1.35 at the default zoom): the car did not shrink
     const dist = W.showOff ? 3.4 * CHAR_K : cam.dist * (ride.mode === 'drive' ? (1.3 + Math.min(0.3, Math.abs(player.speed) * 0.008) + 0.7 * (cam.loopK || 0)) * 7.5 / CAM_DIST : 1) * (1 - ak) * (1 + 0.5 * Math.min(1, fly.k)) + Math.min(cam.dist, 3.6 * CHAR_K) * ak + (W.bigK > 1 && !W.showOff ? cam.dist * (W.bigK - 1) * 0.62 : 0) + (!W.showOff ? cam.dist * Math.max(CAMV.boss * cam.bossK, CAMV.tallBack * (cam.tallK || 0)) * (1 - ak) : 0);   // gliding: the camera drops back to show the wings; bossK: a MEGA is near
     cam.bossK += ((W.bossNear ? 1 : 0) - cam.bossK) * Math.min(1, dt * 1.5);   // W.bossNear: set by cft-camp while a MEGA is near
@@ -7639,11 +7664,19 @@ float cftWhole() {
     const c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix();
     sun.shadow.bias = -(0.02 + t * 0.6) / (c.far - c.near); sun.shadow.normalBias = 0.015 + t * 0.7; return t;
   }
+  const nearOn = () => FXO.near && PERF.shadows !== false && recvOn, _ln = new THREE.Vector3();
   const _lr = new THREE.Vector3(), _lu = new THREE.Vector3(), _lp = new THREE.Vector3(), UP3 = new THREE.Vector3(0, 1, 0);
   function followLight() {
     // it moves in whole texels, along the light's own axes: edges stay still while you walk
     const snap = fitShadow(); _lr.crossVectors(UP3, sunDir).normalize(); _lu.crossVectors(sunDir, _lr); _lp.set(player.pos.x, player.pos.y, player.pos.z);
     const a = _lp.dot(_lr), b = _lp.dot(_lu); _lp.addScaledVector(_lr, Math.round(a / snap) * snap - a).addScaledVector(_lu, Math.round(b / snap) * snap - b);
+    if (near && nearOn()) {   // a little ahead of you, where you look; wider at the wheel
+      const e = ride.mode === 'drive' ? 24 : 15, S = near.shadow, c = S.camera, t = 2 * e / S.mapSize.x, f = ride.mode === 'drive' ? 9 : 6;
+      if (c.right !== e) { c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); S.radius = 2 * e; S.bias = -(0.012 + t * 0.6) / (c.far - c.near); S.normalBias = 0.006 + t * 0.8; }
+      _ln.set(player.pos.x - Math.sin(cam.yaw) * f, player.pos.y, player.pos.z - Math.cos(cam.yaw) * f); const u = _ln.dot(_lr), v = _ln.dot(_lu);
+      _ln.addScaledVector(_lr, Math.round(u / t) * t - u).addScaledVector(_lu, Math.round(v / t) * t - v);
+      near.target.position.copy(_ln); near.position.copy(_ln).addScaledVector(sunDir, SUN_FAR);
+    }
     const px = _lp.x, py = _lp.y, pz = _lp.z;
     sun.target.position.set(px, py, pz);
     if (GFX) nightLight.position.set(player.pos.x + Math.sin(W.cam.yaw) * 2.6, player.pos.y + 4.6, player.pos.z + Math.cos(W.cam.yaw) * 2.6);   // behind you, on the camera's side: your back isn't a black shape
@@ -7710,8 +7743,12 @@ float cftWhole() {
     // strong as the sun, so a patch in shade was hardly darker. By day the sun now does more and the sky less (lit ground
     // about as bright as before, shade clearly darker); the night is as it was. 2026-12-28 ("bring back shadows, the world looks bad
     // without them"): a cloud took 62% of the sun and every shadow under it with it: now 24%; the sky fills a little less.
-    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
+    hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? FXO.bounce ? 0 : 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
+    // light that bounces off sunny walls and streets into the shade (2026-12-30, switch 'bounce'): by day the shade is a soft neutral
+    // tone you can see into, not navy blue, and walls get a little warmth from the ground; the other half is cft-gfx BOUNCE. The sun is as
+    // strong as before, so shadows stay clear.
+    if (GFX && FXO.bounce) { hemi.color.lerp(lc.setHex(0xf4eee2), 0.45 * day); hemi.groundColor.lerp(lc.setHex(L.sun), 0.3 * day); }
     sun.intensity = L.sunI * (1 + (GFX ? 0.45 : 0.25) * day) + (GFX ? 0.14 * W.night : 0);
     nameTint.setScalar(0.4 + 0.55 * day);  // street names painted on the road
     MAT.blob.opacity = MAT.blobRect.opacity = 0.42 + 0.4 * day;   // contact shadows: softer under the night sky (lamps light from above)
@@ -7729,7 +7766,8 @@ float cftWhole() {
     if (GFX) { GFX.U.uNight.value = W.night; GFX.U.uDay.value = day; }
     // mist: thicker at night and after rain (high quality)
     updateRain(h);
-    const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) : 0; W.haze = hz;
+    const hz = AIR ? AIR.haze(h, rainNow, W.dayNo || 0) * 0.55 : 0;   // 0.55: the owner wants a clear picture (2026-12-30)
+    W.haze = hz;
     const mist = GFX ? Math.max(rainNow, hz * 0.85) : 0;   // rain, dawn mist and night haze hang a veil between the houses
     scene.fog.near = GFX ? (110 - W.night * 88) * (1 - 0.7 * mist) : 120 - W.night * 40; scene.fog.far = GFX ? (600 - W.night * 250) * (1 - 0.38 * mist) : 600 - W.night * 180;
     if (scene.fog.far > PERF.viewR * 0.94) { scene.fog.far = PERF.viewR * 0.94; scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.45); }   // a short view (Smooth, Potato) ends in haze, not at an edge
@@ -7755,7 +7793,7 @@ float cftWhole() {
       if (GFX) { cb.copy(skyCol).lerp(_c.setHex(L.sun), 0.35 + 0.4 * lowSun).multiplyScalar(1.05 + 0.14 * lowSun); if (W.night > 0.8) cb.copy(skyCol).lerp(_c.setHex(0x7d92d8), 0.3); GFX.hazeC[0] = cb.r; GFX.hazeC[1] = cb.g; GFX.hazeC[2] = cb.b; }
       if (POST) {   // split tone of the hour: cool shadows, warm lights; stronger in the golden hour, blue at night
         const w = [day * (1 - Math.min(1, lowSun)), Math.min(1, lowSun), W.night * (1 - Math.min(1, lowSun))], mixT = (a, b, c) => a.map((v, j) => v * w[0] + b[j] * w[1] + c[j] * w[2]);
-        POST.shT = mixT([-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);
+        POST.shT = mixT(FXO.bounce ? [0.0, 0.0, 0.008] : [-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);
       }
     }
     starMat.opacity = Math.max(0, (W.night - 0.45) * 1.8) * (1 - Math.min(1, (GFX ? rainNow : 0) * 1.6));   // no stars through rain clouds
@@ -8961,6 +8999,10 @@ float cftWhole() {
   function draw(live) {
     updatePools();
     if (!LOW && PERF.shadows) { gov.frames++; if (gov.frames % PERF.shadowEvery === 0 || !live) renderer.shadowMap.needsUpdate = true; }
+    if (near) {   // renderer.shadowMap.needsUpdate asks for the wide map; the near one has its own beat
+      if (renderer.shadowMap.needsUpdate) sun.shadow.needsUpdate = true;
+      if (nearOn() && (!PERF.level || !live || gov.frames % 2 === 0)) { near.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; }
+    }
     if (live) { const now = performance.now(); if (gov.last) perfTick((now - gov.last) / 1000); gov.last = now; }
     if (modelPeople.size) { const now = performance.now(); syncModels(Math.min(0.1, lastSync ? (now - lastSync) / 1000 : 0)); lastSync = now; }
     if (body && body.userData.hair && !body.userData.model) {   // your own built figure's hair sways too (one figure: free)
