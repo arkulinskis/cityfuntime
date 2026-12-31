@@ -127,7 +127,7 @@ window.CFTEncore = { attach(G, api) {
     e: '😂', far: 80,
     set(r, step, ms) {
       r.list = []; for (let i = 0; i < 4; i++) { const q = roam(7, 26, (x, z) => r.list.every(o => near2(o, { x, z }) > 5)); if (q) r.list.push(Object.assign(person(r, folk(i + ms.k), q.x, q.z), { s: 'hold', puff: 0, say: rnd(0, 3) })); }
-      if (!r.list.length) return false; const q = roam(14, 30) || r.c; r.sh = person(r, ST.kit && D.STORY.SIDES.fine.staff ? D.STORY.SIDES.fine.staff[0] : 'm4', q.x, q.z, [1.0, 0.88, 0.7, 0.8]); r.lid = lidMesh(); hold(r.sh.obj, r.lid); r.i = 0;
+      if (!r.list.length) return false; const q = roam(14, 30) || r.c; r.sh = person(r, ST.kit && D.STORY.SIDES.fine.staff ? D.STORY.SIDES.fine.staff[0] : 'm4', q.x, q.z, [1.0, 0.88, 0.7, 0.8]); r.lid = lidMesh(); hold(r.sh.obj, r.lid); holdL(r.sh.obj, en('meter', m => { m.box(0.1, 0.17, 0.05, 0x2f9f8a, 0, 0.09, 0); m.box(0.08, 0.06, 0.01, 0xfff6e0, 0, 0.12, -0.03); m.add(GEO.SPHERE, 0x2a2e37, 0, 0.21, 0, 0, 0, 0, 0.06, 0.06, 0.06); })); r.i = 0;
       U.toast('🤫 They are all holding a laugh in. Get to them before the Shusher does. It is catching!');
     },
     tick(r, dt, ms, step) {
