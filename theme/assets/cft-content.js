@@ -2463,7 +2463,7 @@ D.TUNE = {
     hitstop: { kill: 0.05, big: 0.12, parry: 0.1 },             // seconds the action freezes on a hit (juice)
     enemyShots: 1,                // enemy projectile damage multiplier
   },
-  world: { peds: 110, pedsLow: 38, pedsNear: 36, loved: 1.4, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
+  world: { peds: 110, pedsLow: 38, pedsNear: 36, pedsAhead: 16, loved: 1.4, cars: 20, carsLow: 9 },   // people and traffic around you (cft-world.js)
   // what passers-by do (cft-crowd.js): errand = chance a second to stop for something (bench, shop window, selfie...), meet = chance that
   // two who pass each other stop to talk, friends = share of walkers with company, scenes = street scenes around you, sceneEvery = seconds between tries
   // how often something weird happens (cft-fun.js weirdTick; 2026-12-31, the user: "increase frequency of weird stuff happening"; it was every 15 minutes).

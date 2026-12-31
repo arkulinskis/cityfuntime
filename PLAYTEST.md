@@ -32,7 +32,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 - [x] 192. (street) "more detail to all sidewalk objects... Upgrade storm drain holes" → new models for the things on the pavement and storm drains cut into the kerb (tools/models_street.py).
 - [x] 191. (weird things) "only seen one or two things that i would call weird... more of that please" → far more often, repeats allowed, new playful ones (cft-weird.js, cft-wacky.js; `--wacky`).
 - [x] 190. (shops) "window displays, upgrade them to be more detailed" → richer displays behind the glass (cft-gfx.js `SHOP_WIN`).
-- [x] 189. (street life) "increase people density" → twice as many people in the streets, almost three times as many close to you (`D.TUNE.world`).
+- [x] 189. (street life) "increase people density" → people who are far behind you now walk in from the end of the street you look down: about 18 in sight standing (was 7), 14 running (was under 1) (`recyclePed`, `D.TUNE.world`).
 - [x] 188. (graphics) "is it possible to add... anti aliasing? as an enabled setting" → Edge smoothing in the graphics panel (key O): Off, Light, Strong, Ultra.
 - [x] 187. (faces) "some of them have jagged edges especially when emoting" → smoother face shapes, mouths and teeth in every mood (cft-faces.js, cft-figures.js).
 - [x] 186. (houses) "the front triangle of the roofs... just a plain flat surface" → brick, boards, shingles and attic windows in the gables; the wall now meets the pavement through a proper edge; front steps have detail from every side (cft-world.js, cft-gfx.js).

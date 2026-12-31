@@ -8323,7 +8323,7 @@ float cftWhole() {
   let envH = null;
 
   // ---------------------------------------------------------------- ambient life: pedestrians, traffic, pigeons
-  const TW = (opts.tune && opts.tune.world) || { peds: 44, pedsLow: 22, cars: 20, carsLow: 9 };  // D.TUNE.world
+  const TW = (opts.tune && opts.tune.world) || { peds: 44, pedsLow: 22, pedsNear: 13, pedsAhead: 8, loved: 1.4, cars: 20, carsLow: 9 };  // D.TUNE.world
   const life = { peds: [], cars: [], birds: [], max: LOW ? TW.pedsLow : TW.peds, maxCars: LOW ? TW.carsLow : TW.cars, flocks: LOW ? 1 : 3, t: 0 };
   W.life = life;
   const laneOff = sg => Math.max(1.3, Math.min(3.2, sg.w * 0.25 - 0.6)); // moving cars keep clear of the parked ones
@@ -8448,12 +8448,29 @@ float cftWhole() {
   function nearNew(minD) {
     const px = player.pos.x, pz = player.pos.z; let n = 0;
     for (const q of life.peds) if (Math.hypot(q.obj.position.x - px, q.obj.position.z - pz) < 45) n++;
+    if (minD > 20 && newN++ % 2) { const p = aheadSpot(); if (p) { p.come = true; return p; } }
     if (n < TW.pedsNear * loved() && minD > 20) {
       const fx = -Math.sin(W.cam ? W.cam.yaw : 0), fz = -Math.cos(W.cam ? W.cam.yaw : 0);
       const p = randomWalkSpot(px, pz, 22, 60, LEVELS((x, z) => { const d = Math.hypot(x - px, z - pz); return d > 42 || (x - px) * fx + (z - pz) * fz < d * 0.2; }));
       if (p) { p.come = true; return p; }
     }
     return randomWalkSpot(px, pz, minD, 125, LEVELS(() => true));
+  }
+  // The street round you is thin: whoever is far away (nobody sees them) walks in from round the corner. No new person is built, so it
+  // costs nothing; building them alone (2 a second) never kept up with a player who runs (2026-12-31: twice the people set, none more seen)
+  const aheadSpot = () => { const px = player.pos.x, pz = player.pos.z, yaw = W.cam ? W.cam.yaw : 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw); return randomWalkSpot(px, pz, 48, 95, LEVELS((x, z) => { const d = Math.hypot(x - px, z - pz); return (x - px) * fx + (z - pz) * fz > d * 0.8 && !W.houseBetween(px, pz, x, z); })); };   // far down the street you look into
+  let newN = 0;
+  function recyclePed() {
+    const px = player.pos.x, pz = player.pos.z, fx = -Math.sin(W.cam ? W.cam.yaw : 0), fz = -Math.cos(W.cam ? W.cam.yaw : 0); let n = 0, m = 0, q = null, fd = 72;
+    for (const o of life.peds) { const x = o.obj.position.x - px, z = o.obj.position.z - pz, d = Math.hypot(x, z); const on = x * fx + z * fz; if (d < 45) n++; if (d < 85 && on > d * 0.7 && !W.houseBetween(px, pz, x + px, z + pz)) m++; else if (d > fd && !o.keep && !o.ctl && !o.act && !o.lead && !o.mate && !(o.hold > 0) && (x * fx + z * fz < d * 0.3 || d > 95)) { fd = d; q = o; } }
+    const K = loved() * Math.min(1, life.max / TW.peds), ahead = m < TW.pedsAhead * K;   // ahead: the street you look down, which is what "busy" means to a player
+    if (!q || (!ahead && n >= TW.pedsNear * K)) return false;
+    const s = (ahead && aheadSpot()) || randomWalkSpot(px, pz, 24, 78, LEVELS((x, z) => { const d = Math.hypot(x - px, z - pz); return (x - px) * fx + (z - pz) * fz < d * 0.2 || d > 62 || W.houseBetween(px, pz, x, z) > 3; }));
+    const a = s && W.agentOn(s.x, s.z, false); if (!a || shut(a.sg)) return false;
+    a.dir = (a.sg.x2 - a.sg.x1) * (px - s.x) + (a.sg.z2 - a.sg.z1) * (pz - s.z) > 0 ? 1 : -1; a.t = a.dir > 0 ? a.t : a.sg.L - a.t;
+    const side = Math.random() < 0.5 ? 1 : -1; a.off = a.sg.car ? side * (a.sg.w / 2 + 0.9) : side * 0.4 * Math.random();
+    q.a = a; q.pause = 0; q.chatted = 0; q.greeted = 0; const g = segPoint(a); q.obj.position.set(g.x, g.y, g.z); if (!a.sg.br && !a.sg.lv) collideMap(q.obj.position, 0.35); if (q.dog) q.dog.position.copy(q.obj.position);
+    return true;
   }
   function spawnPed(minD, o) {   // o: {type, x, z} = this kind of person, here (cft-crowd.js: friends, scenes)
     const p = o ? { x: o.x, z: o.z } : nearNew(minD);
@@ -8964,7 +8981,8 @@ float cftWhole() {
       // running, 2026-12-18 stall finder); a near-empty street (just arrived) still fills fast
       // since 2026-12-29 a person one time, a car the next: both in one frame was the stutter you felt while running
       const full = life.peds.length >= 10 && life.cars.length >= 5; life.turn = !life.turn; if (full) lifeTimer = 0.25;
-      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn ? 0 : 1) && life.peds.length < life.max * mul * Math.min(1.3, loved()); k++) spawnPed(life.peds.length < 10 ? 12 : 38);
+      if (life.peds.length > 14) for (let k = 0; k < 2 && recyclePed(); k++);
+      for (let k = 0; k < (life.peds.length < 10 ? 3 : full && life.turn && life.peds.length > 45 && life.cars.length < life.maxCars * PERF.carK * mul ? 0 : 1) && life.peds.length < life.max * mul * Math.min(1.3, loved()); k++) spawnPed(life.peds.length < 10 ? 12 : 38);
       for (let k = 0; k < (life.cars.length < 5 ? 2 : full && !life.turn ? 0 : 1) && life.cars.length < life.maxCars * PERF.carK * mul; k++) spawnCar(life.cars.length < 5 ? 35 : 70);
       if (life.birds.length < life.flocks) spawnFlock();
     }
