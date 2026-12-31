@@ -183,7 +183,7 @@ window.__campOut = []; window.__campDone = false;
     ok(e1.frozenT > G.rt.t && !!e1.iceMesh && e1.hp < hpX, 'ice freezes a figment in a block of ice');
     const ex = e1.x, ez = e1.z; sim(30);
     ok(Math.hypot(e1.x - ex, e1.z - ez) < 0.3, 'a frozen figment doesn\'t move');
-    const back = () => { if (F.monsters.indexOf(e1) >= 0) { e1.x = pp.x + fx * 5; e1.z = pp.z + fz * 5; } };   // figments circle you now: put it in front again
+    const back = () => { if (F.monsters.indexOf(e1) >= 0) { e1.x = pp.x + fx * 5; e1.z = pp.z + fz * 5; } W.player.face = Math.atan2(-fx, -fz); };   // figments circle you now: put it in front again
     sim(40); hpX = e1.hp; K.power('earth', true); sim(2);
     ok(e1.hp < hpX && !(e1.frozenT > G.rt.t), 'earth shatters a frozen figment (' + (hpX - e1.hp).toFixed(1) + ' damage)');
     sim(60); e1.stun = 0; back(); hpX = e1.hp; K.power('fire', true); sim(2);
@@ -195,6 +195,8 @@ window.__campOut = []; window.__campDone = false;
     ok(s.camp.elem === 6, 'each element costs one token (' + s.camp.elem + ' left of 10)');
     clear();
     const fi = K.spawnFire(pp.x + fx * 3, pp.z + fz * 3, 1);
+    if (fi) W.player.face = Math.atan2(pp.x - fi.x, pp.z - fi.z);   // a house 3 m ahead: spawnFire puts it somewhere else, look there
+    info('the fire is ' + (fi ? Math.hypot(fi.x - pp.x, fi.z - pp.z).toFixed(1) : '?') + ' m away');
     s.camp.foam = 100; const out0 = c('fires_out');
     ok(!!fi && K.power('foam', true), 'the extinguisher sprays while held');
     sim(60); K.power('foam', false);

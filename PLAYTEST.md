@@ -24,6 +24,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 <!-- new notes go here, numbered on: "- [ ] 12. (combat) ...", then a line "  info: ..." when you pasted note info -->
 
 ## Done
+- [x] 198. (characters) "upgrade the low poly models of bosses and characters" → ten bosses and their things sculpted again (packs boss1 to boss4, loaded about 25 s after the start or when a boss needs them), the twelve oldest figments sculpted again, so the MEGAs made from them are new too. Percy himself, the Tax Man and the townspeople are unchanged. (branch boss-models)
 - [x] 197. (weird things) "the new buble popping sucks? the last one was much better, smaller bubbles and yellow made you jump" → the carpet of GIANT bubble wrap is gone; the bubble wrap street is exactly the old one again: small, always blue, gold ones launch you
 - [x] 144. (tests) --hero "stepping out of reach before the strike = DODGED" fails since before this round (also on a2f8d24): the figment of the test never winds up there (`windUp` / `F.walled` in cft-fun) → the test stepped behind a house, where a figment rightly does not strike; it steps into the open now, --hero passes.
 - [x] 196. (bosses) "tax man - for every million you get you have to fight him... half the money is gone" → Mr. Cuthbert Decimal, voiced; beaten by him you watch your money sawn in half, with a receipt (cft-taxman.js; `--taxman`).
