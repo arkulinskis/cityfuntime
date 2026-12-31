@@ -173,7 +173,9 @@ window.CFTGrudge = { attach(G, api) {
         const d = W.decorMesh('duckbig'); fitted(d, 4.4);
         const crest = K.shape('gr_duckcrest', m => { for (const q of [-1, 1]) m.box(0.75, 0.17, 0.2, 0x7a3f10, q * 0.42, 0, 0, 0, 0, q * 0.42); m.add(GEO.CONE, 0xff8a1a, 0, 1.0, 0.75, 0.2, 0, 0, 0.3, 0.8, 0.3); for (const q of [-1, 1]) m.add(GEO.CONE, 0xffb31a, q * 0.28, 0.9, 0.75, 0.2, 0, q * -0.5, 0.24, 0.6, 0.24); });
         const jaw = K.shape('gr_duckjaw', m => { m.add(GEO.SPHERE, 0xe87410, 0, 0, -0.35, 0, 0, 0, 0.95, 0.2, 1.1); m.add(GEO.SPHERE, 0xff6f7d, 0, 0.07, -0.3, 0, 0, 0, 0.6, 0.12, 0.75); });
-        return rig(4.6, { body: [d, crest, jaw], arm: null, u: { crest, jaw, duck: d } });
+        W.onPiece('s_gr_duckbody', g => { for (const c of d.children) c.visible = false; const o = new THREE.Mesh(g, crest.material); o.castShadow = !LOW; d.add(o); });   // her own hide (tools/models_boss3.py) in the park duck's measures
+        const u = { crest, jaw, duck: d }, hinge = new THREE.Group(), turn = new THREE.Group(); duckFace(u); hinge.position.copy(jaw.position); jaw.position.set(0, 0, 0); hinge.rotation.y = jaw.rotation.y = Math.PI; turn.add(jaw); hinge.add(turn); u.jaw = turn;   // turned round twice, so that the beak opens downwards
+        return rig(4.6, { body: [d, crest, hinge], arm: null, u });
       },
       move(B, dt, v, dizzy) {
         const u = B.obj.userData, t = G.rt.t, yawn = !!B.win, e = Math.min(1, dt * 5); if (!u.at) duckFace(u);
