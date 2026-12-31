@@ -457,7 +457,7 @@ function mount(root, opts) {
     return null;
   }
   function createVirtual(kind, x, z) {
-    const fb = freeBuilding(x, z, 60, 450) || freeBuilding(x, z, 10, 900);
+    const fb = kind === 'club' && G.club && freeBuilding(x, z, 40, 600, G.club.good) || freeBuilding(x, z, 60, 450) || freeBuilding(x, z, 10, 900);
     let pin = fb ? fb.street : W.randomWalkSpot(x, z, 60, 400);
     if (!pin) pin = openSpot(x, z, 40, 400);
     const k = D.KINDS[kind] || { fake: ['The ' + kind] };
@@ -469,6 +469,7 @@ function mount(root, opts) {
     dirty();
     return vplacePins().find(q => q.id === v.id);
   }
+  G.makePlace = createVirtual;   // one more made-up place of a kind near (x, z) (cft-club.js)
   // Ground you can always walk to, about min to max metres from (x, z): a pavement, else any street, else open ground close by,
   // else the very spot. Never null (2026-12-25, toxic round 3: a goal must always have a place).
   function openSpot(x, z, min, max) {
@@ -487,7 +488,7 @@ function mount(root, opts) {
     if (!good.length) good = c.filter(e => e[0] <= 1800);
     if (o.inside) { const own = good.filter(e => o.inside(e[1].pin.x, e[1].pin.z)); if (own.length) good = own; else if (good.length && o.inside(x, z)) good = []; }   // in its own block, or a made-up one here
     const real = good.filter(e => !e[1].made);  // missions go to real places from the map whenever there is one; made-up shops fill the gaps
-    if (real.length) good = real;
+    if (real.length && kind !== 'club') good = real;   // the nearest club is the one with the neon you can see
     if (good.length) return (o.random ? good[Math.floor(Math.random() * Math.min(4, good.length))] : good[0])[1];
     return createVirtual(kind, x, z);
   }
@@ -586,7 +587,7 @@ function mount(root, opts) {
       const t = tallest(p.x, p.z, 900);
       if (t) return mk(t.x, t.z, 'the tallest tower around', 'tall');
     }
-    if (D.KINDS[spec]) { const pl = findPlace(spec, p.x, p.z, { min: 40, random: step && step.do === 'deliver' }); return mk(pl.pin.x, pl.pin.z, pl.name, spec); }
+    if (D.KINDS[spec]) { const pl = findPlace(spec, p.x, p.z, { min: spec === 'club' ? 0 : 40, random: step && step.do === 'deliver' }); return mk(pl.pin.x, pl.pin.z, pl.name, spec); }
     const r = openSpot(p.x, p.z, 40, 200); return mk(r.x, r.z, 'somewhere', 'spot');
   }
   // how far away (as the crow flies) the next address of a timed step may be: D.TUNE.goal.pace x the seconds you have per address
@@ -605,7 +606,7 @@ function mount(root, opts) {
       if (!W) return null;
       const p = P(), q = G.blocks ? G.blocks.place(at) : { at, blk: null };
       if (G.blocks && G.blocks.away(q.blk)) return G.blocks.stop(q.blk);   // not looked for yet
-      const pl = findPlace(q.at, p.x, p.z, { min: 20, max: 900, inside: G.blocks && G.blocks.on() && G.blocks.inside(q.blk) });
+      const pl = findPlace(q.at, p.x, p.z, { min: q.at === 'club' ? 0 : 20, max: 900, inside: G.blocks && G.blocks.on() && G.blocks.inside(q.blk) });
       const a = ll(pl.pin.x, pl.pin.z);
       save.spots[key] = freeSpot({ lat: a.lat, lon: a.lon, name: pl.name, kind: q.at });
       dirty();
@@ -1287,6 +1288,7 @@ function mount(root, opts) {
     const ramp = mega => { if (!driving) return carGoal(); const c = G.stunt && nearestOf('ramp', G.stunt.courses.filter(q => !q.out && (!mega || q.kind === 'mega')), self); return c ? goalAt(c, 'a ramp', c.K.e) : null; };
     switch (k) {
       case 'films': case 'samfilm': case 'filmdates': return G.cinema ? G.cinema.goal() : shopGoal('cinema');
+      case 'clubsongs': case 'danceoffs': return G.club ? G.club.goal() : shopGoal('club');
       case 'bonks': case 'dodges': case 'perfectdodges': case 'opened': case 'maincharacter': return anyFoe();
       case 'sat_with': return G.life ? G.life.goal() : null;
       case 'bonk_gull': return foe(m => m.kind === 'gull');
@@ -1454,7 +1456,7 @@ function mount(root, opts) {
       const k = save.kids[id === 'kid' ? 0 : +id.split(':')[1]] || { seed: 1, name: 'Kid' };
       return W.realPerson(Object.assign(W.randomLook(k.seed), { h: save.day - k.born > 12 ? 0.68 : 0.5, hat: null, bag: null }), 'kid');
     }
-    return W.person(castLook(id));
+    const o = W.person(castLook(id)); if (c && c.big) o.scale.multiplyScalar(c.big); return o;   // Tiny is not (cft-club.js)
   }
   G.makeCastObj = makeCastObj;
   function startEscort(id, step) {
@@ -2199,7 +2201,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (eq.body === 'outfit_date') { base.sleeve = 'long'; base.collar = true; base.scarf = 0xf4f1ea; }
     if (eq.body === 'suit') { base.sleeve = 'long'; base.tie = 0xe8453c; base.pants = 0x1f2937; base.shoe = 0x222222; }
     if (eq.body === 'designer') { base.sleeve = 'long'; base.stripes = 0xffc21f; base.pants = 0xf4f1ea; }
-    const SHOE_COL = { sneakers1: 0x3aa6b9, sneakers2: 0xff8a3d, sneakers3: 0xe8453c };
+    const SHOE_COL = { sneakers1: 0x3aa6b9, sneakers2: 0xff8a3d, sneakers3: 0xe8453c, discoshoes: 0xff4fa3 };
     if (SHOE_COL[eq.feet]) base.shoe = SHOE_COL[eq.feet];
     if (eq.face === 'headphones') base.phones = 0xff5c8a;
     if (eq.face === 'fakenose' || eq.face === 'sunnies') base.glasses = true;
@@ -3104,6 +3106,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     const gate = G.fun && G.fun.shopGate(pl); // a made-up shop that banned you after a prank
     if (gate) return gate;
     if (pl.kind === 'cinema' && G.cinema) return G.cinema.interaction(pl);
+    if (pl.kind === 'club' && G.club) return G.club.interaction(pl);
     const og = G.hero && G.hero.placeGate(pl); // Tom Hearton's / groceries: occupied, or a free treat once liberated
     if (og) return og;
     const k = D.KINDS[pl.kind];
@@ -3568,6 +3571,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
         if (['cafe', 'fastfood', 'bakery', 'restaurant'].includes(pl.kind) || !pl.kind) { pl.name = 'Tom Hearton\'s'; pl.kind = 'hearton'; return; }
         pl.name = pl.name.replace(/tim\s*hortons?/ig, 'Tom Hearton\'s');
       }
+      if (pl.kind === 'club' && !pl.made && D.CLUB) { pl.name = D.CLUB.nameAt(pl.pin.x, pl.pin.z); return; }   // a real club gets a made-up name
       if (!D.NUDGE_KEEP.has(pl.kind)) pl.name = D.nudgeName(pl.name).replace(/Tom H\w+ton's/g, 'Tom Hearton\'s');
     };
     W.signList = () => G.allPlaces();
@@ -3577,7 +3581,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     };
     W.signInfo = pl => {
       const k = D.KINDS[pl.kind];
-      if (!k || (pl.kind === 'cinema' && G.cinema)) return null;   // a cinema has its marquee
+      if (!k || (pl.kind === 'cinema' && G.cinema) || (pl.kind === 'club' && G.club)) return null;   // a cinema has its marquee, a club its neon
       for (const id of Object.keys(save.biz)) if (dist(xz(save.biz[id]), pl.pin) < 16) return null; // your own sign hangs there
       const info = { e: k.e, name: pl.name || k.n, col: D.SIGN_COLS[pl.kind] || '#6b4eff' };
       return G.hero ? G.hero.signInfo(pl, info) : info;

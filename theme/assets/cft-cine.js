@@ -760,7 +760,7 @@ C.attach = function (G) {
   U.banner = shoutBanner;
 
   const COLS = { max: '#8fd14f', rosa: '#ff7aa2', kim: '#ff8a5c', okafor: '#b49bff', priya: '#9fb4ff', dmitri: '#6fb7ff', luna: '#3fe0c5', kai: '#ffd23f', jay: '#c79bff',
-    noor: '#f4f1ea', benny: '#ffa45c', zoe: '#e58cff', ollie: '#b6e35a', sam: '#ff9ccc', tomas: '#ffffff', bouchard: '#8fb3ff', chad: '#ffd166', mayor: '#ffc21f', kid: '#ffe08a' };
+    noor: '#f4f1ea', benny: '#ffa45c', zoe: '#e58cff', ollie: '#b6e35a', sam: '#ff9ccc', tomas: '#ffffff', bouchard: '#8fb3ff', chad: '#ffd166', mayor: '#ffc21f', kid: '#ffe08a', tiny: '#7fe0ff', toaster: '#ffb14f' };
   const colorOf = id => COLS[id] || '#ffc21f';
   return Cn;
 };

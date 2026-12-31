@@ -58,6 +58,8 @@ VOICES = {
     "tomas": ("bm_daniel", 1.0, 1.0),          # chef
     "bouchard": ("bm_lewis", 1.0, 1.0),        # neighbourhood cop
     "chad": ("am_fenrir", 1.02, 1.0),          # the developer
+    "tiny": ("am_onyx", 0.86, 0.82),           # the very large man at the door of a dance club
+    "toaster": ("am_puck*0.5+af_nicole*0.5", 1.08, 1.12),   # DJ Toaster
     "mayor": ("bm_fable", 0.97, 1.0),
     "tourist": ("bf_emma", 1.05, 1.0),
     "grandpa": ("am_santa", 0.88, 1.0),        # retired mailman

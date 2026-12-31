@@ -291,6 +291,7 @@ D.CAST = {
   jay: { n: 'Jay', e: '🎮', role: 'Gamer, coder, snack enthusiast', look: { skin: 0x8d5a33, hair: 0x1d1d1d, shirt: 0x7b52c7, pants: 0x1f2937, glasses: true, bag: 0x3aa6b9 }, likes: ['comic', 'console', 'fries'] },
   noor: { n: 'Noor', e: '📸', role: 'Photographer chasing the perfect light', look: { skin: 0xd39d6c, hair: 0x2b1a10, shirt: 0xf4f1ea, pants: 0x6b7280, long: true, bag: 0x1f2937 }, likes: ['camera', 'souvenir', 'latte'] },
   benny: { n: 'Benny', e: '🍜', role: 'Food blogger with a bottomless stomach', look: { skin: 0xf6d7c0, hair: 0x3a2618, shirt: 0xff8a3d, pants: 0x5b4636, h: 1.05 }, likes: ['cake', 'cannoli', 'sundae'] },
+  tiny: { n: 'Tiny', e: '🚪', role: 'The man at the door of every dance club. Not tiny', big: 1.22, look: { skin: 0x6b4126, hair: 0x1d1d1d, shirt: 0x24324a, pants: 0x1f2937, beard: true }, likes: ['cake', 'records'] },
   zoe: { n: 'Zoe', e: '🎧', role: 'DJ who hears music everywhere', look: { skin: 0x6b4126, hair: 0x7b52c7, shirt: 0x1f2937, pants: 0xef6aa5, long: true, glasses: true }, likes: ['records', 'headphones', 'mocktail'] },
   ollie: { n: 'Ollie', e: '🐶', role: 'Animal shelter volunteer', look: { skin: 0xf1c9a5, hair: 0xb24a2a, shirt: 0x84cc16, pants: 0x5b4636 }, likes: ['treats', 'plushie', 'cookie'] },
   sam: { n: 'Sam', e: '🌷', role: 'Works at the flower shop', look: { skin: 0xe9b98f, hair: 0x6b4423, shirt: 0xef6aa5, pants: 0x24324a, long: true }, lookB: { skin: 0xe9b98f, hair: 0x6b4423, shirt: 0x3aa6b9, pants: 0x24324a }, likes: ['bouquet', 'orchid', 'necklace', 'chocolates'] },
@@ -383,6 +384,7 @@ D.OWN_LOOK = {
   rosa: { w: 13, dye: -1 }, okafor: { w: 9, dye: 0xf7f3ff, m: 0 }, priya: { w: 12, dye: -1 }, dmitri: { w: 15, dye: 0xff8a1f, m: 2 }, luna: { w: 10, dye: 0xff3d8b, m: 3 },
   kai: { w: 8, dye: 0xffd21f, m: 1 }, jay: { w: 2, dye: 0x8b5cff, m: 2 }, zoe: { w: 0, dye: 0x8b5cff, m: 0 }, sam: { w: 4, dye: 0xff3d8b, m: 2 }, bouchard: { w: 9, dye: -1 },
   busker: { b: 'm2', w: 1, dye: 0xffd21f, m: 3, gl: 1 }, noor: { b: 'w4', w: 7, dye: 0x22d3c5, m: 2 }, benny: { b: 'm3', w: 5, dye: 0xff8a1f, m: 0, fb: 1 }, ollie: { b: 'm1', w: 14, dye: 0xff8a1f, m: 0 },
+  tiny: { b: 'm7', w: 9, dye: -1, sh: 0x2b2f3a, fb: 1 },
   tomas: { b: 'm11', w: 3, dye: 0xf7f3ff, m: 3, fb: 1 }, chad: { b: 'm10', w: 11, dye: 0xffd21f, m: 0, gl: 1 }, tourist: { b: 'w8', w: 8, dye: -1 }, grandpa: { b: 'm12', w: 15, dye: -1, gl: 1 },
   thief: { b: 'm6', w: 17, dye: -1 }, mayor: { b: 'w5', w: 13, dye: 0xff4b3e, m: 0, gl: 1 },
   'crew:pigeons': { b: 'm7', w: 11, dye: 0x22d3c5, m: 0, gl: 1 }, 'crew:latte': { b: 'w2', w: 3, dye: 0xd9a85c, m: 1 }, 'crew:skaterats': { b: 'm11', w: 2, dye: 0xff3d8b, m: 3, sh: 0xef6aa5 },
@@ -1330,6 +1332,16 @@ S('s-crown', 'A Crown of Cardboard', 'grandpa', 'park', { m: ['s-soup'] }, ['Wal
 S('s-smooth', 'Smooth Operator', 'zoe', 'lounge', { lvl: 3 }, ['Zoe: You have rhythm in your feet but none in your mouth. Go flirt with three strangers.',
   'Zoe: Worst case, they laugh. Best case, they laugh AND give you their number.'],
   [{ do: 'count', key: 'flirts', n: 3, text: 'Charm 3 strangers (E on a person, then Flirt 😘)' }], ['Zoe: Look at you. A menace to hearts everywhere.'], { xp: 220, stats: { charm: 1.5 }, rel: { zoe: 8 } });
+// the dance clubs (cft-club.js): what is said inside is in D.CLUB.SAY
+S('s-club', 'The Floor Is Happy to See You', 'max', 'home', { m: ['c1-couch'], lvl: 3 }, ['Max: Cuz! There is a club down the street with a floor that lights up when you step on it. A FLOOR. That is happy to see you!',
+  'Max: I can\'t go. I am banned. I did the worm there. The worm went down the stairs, through the coat room, and into a wedding.',
+  'Max: So go to {place} and dance one song for the both of us. The man at the door is called Tiny. You will see why that is funny.'],
+  [{ do: 'talk', who: 'tiny', at: 'club', text: 'Meet Tiny at the door of {place} 🚪', say: ['Tiny: Stop. Are you on the list? Milk. Eggs. Toothpaste. No. That is my shopping list.', 'Tiny: Cousin Max sent you? Hm. Then I have to ask. Are you going to do the worm? No worms tonight. Good. Go in.'] },
+    { do: 'count', key: 'clubsongs', n: 1, text: 'Go in (E at the door; phone: tap the button) and dance one song 🪩' }],
+  ['Max: Tiny did the WORM? Tiny?! I am not banned any more, Cuz. I am an inspiration.'], { money: 80, xp: 220, happy: 10, rel: { max: 8 } });
+S('s-club-off', 'Beat the Regular', 'zoe', 'club', { m: ['s-club'], lvl: 6 }, ['Zoe: Every club has one. The one who is always there. The one nobody ever beats.',
+  'Zoe: Look for them next to the floor. Then do me a favour and beat them.'],
+  [{ do: 'count', key: 'danceoffs', n: 1, text: 'Win a dance-off against the regular of a dance club 🔥' }], ['Zoe: You WON? I felt that from outside. My headphones fell off.'], { money: 180, xp: 350, stats: { style: 1 }, rel: { zoe: 10 } });
 S('s-heartthrob', 'Heartthrob', 'noor', 'museum', { m: ['s-smooth'] }, ['Noor: I am doing a photo series: "People Who Are Somehow Dating Half the Street". I need a model.',
   'Noor: Three sweethearts at the same time. And {name}: do NOT let them meet.'],
   [{ do: 'count', key: 'sweet', abs: true, n: 3, text: 'Have 3 sweethearts at the same time 💕' }], ['Noor: Got the shot. Also: I give this two weeks before the drama.'], { money: 120, xp: 300, stats: { charm: 1, style: 1 }, rel: { noor: 8 } });

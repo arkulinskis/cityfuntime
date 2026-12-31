@@ -1079,7 +1079,7 @@ function create(X) {
         }
         const me = modelEntry(id), hatted = id === 'otis' || id === 'm5';   // these two have a hat in the model
         if (src.fit === undefined) src.fit = headFit(obj, bones.Head, u.model.k, hatted) || { y: src.top - 0.075, z: 0, sx: 1.12, sy: 1.17, sz: 1.08 };
-        const does = HAIR && !opts.plainhair && (!look || !look.me || me.crowd || look.wild >= 0) && HAIR.pick(look), bare = does && !hatted && (me.crowd ? bareHead : bareCast)(obj, src, bones.Head, u.model.k), fit = bare ? bare.fit : src.fit;
+        const does = HAIR && !opts.plainhair && (!look || !look.me || me.crowd || look.wild >= 0) && HAIR.pick(look), bare = does && !hatted && (me.crowd ? bareHead : bareCast)(obj, src, bones.Head, u.model.k), fit = bare ? bare.fit : src.fit; u.model.fit = fit;
         if (bare && bare.geo) obj.traverse(o => { if (o.isSkinnedMesh) o.geometry = bare.geo; });
         if (does) u.hair = wearHair(g, hatted ? Object.assign({}, look, { hatted }) : look, bones.Head, fit, u.model.k, look && look.me && me.crowd ? look.hair : me.hc != null ? me.hc : CAST_HAIR[id] != null ? CAST_HAIR[id] : (look && look.hair), false, look && look.paint != null ? look.paint : me.tc);   // you as one of the characters: their own hair, like the portrait you picked
         if (look && (look.me || look.named && me.crowd) && src.fit.nose) for (const x of [look.glasses && !me.gl && meGlasses(src.fit), look.beard && !(look.named && me.fb) && HAIR && meBeard(src.fit, look.named ? me.hc : me.crowd || CAST_HAIR[id] == null ? look.hair : CAST_HAIR[id], id)]) if (x) { x.scale.setScalar(u.model.k); bones.Head.add(x); }   // what you ticked shows on every body
