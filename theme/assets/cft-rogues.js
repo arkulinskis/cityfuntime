@@ -92,18 +92,32 @@ function attach(G, api) {
   const legsOf = (name, col, foot, n, y, gap) => Array.from({ length: n }, (_, i) => { const a = n === 2 ? (i ? 1 : -1) * gap : 0, q = new THREE.Group(), an = i / n * 6.283 + 0.5; q.position.set(n === 2 ? a : Math.cos(an) * gap, y, n === 2 ? 0 : Math.sin(an) * gap); q.add(shape(name, m => { m.add(GEO.CYL, col, 0, -y * 0.45, 0, 0, 0, 0, 0.1, y * 0.95, 0.1); m.add(GEO.SPHERE, foot, 0, -y + 0.04, -0.06, 0, 0, 0, 0.2, 0.09, 0.32); })); return q; });
   const stride = (g, legs, dt, sp, lean) => { const u = g.userData; u.phase += dt * (1.8 + sp * 1.3); const k = sp > 0.05 ? 0.55 : 0.06; legs.forEach((l, i) => { l.rotation.x = Math.sin(u.phase + i * Math.PI * (legs.length > 2 ? 0.66 : 1)) * k; }); g.children[0].rotation.z = Math.sin(u.phase) * lean; };
   const eyes = (m, y, z, s, gap, angry) => { for (const q of [-1, 1]) { m.add(GEO.SPHERE, 0xffffff, q * gap, y, z, 0, 0, 0, 0.17 * s, 0.19 * s, 0.07 * s); m.add(GEO.SPHERE, 0x1f1a3d, q * gap, y - 0.01, z - 0.035 * s, 0, 0, 0, 0.07 * s, 0.09 * s, 0.03 * s); if (angry) m.box(0.2 * s, 0.035 * s, 0.05, 0x1f1a3d, q * gap, y + 0.12 * s, z - 0.02, 0, 0, q * -0.35); } };
+  // the cone and the hedge: feet stay on the ground (the hips sink as the legs open), no jump from standing to walking, and they blink
+  const shut = (o, name, col, y, z, s, gap) => { const l = shape(name, m => { for (const q of [-1, 1]) m.add(GEO.SPHERE, col, q * gap, y, z - 0.01, 0, 0, 0, 0.2 * s, 0.22 * s, 0.12 * s); }); l.visible = false; o.add(l); return l; };
+  const gait = (g, legs, dt, sp, lean, lid, hip) => {
+    const u = g.userData, o = g.children[0], k = u.k = (u.k || 0) + ((sp > 0.05 ? 1 : 0) - (u.k || 0)) * Math.min(1, dt * 5); u.phase += dt * (1.8 + sp * 1.3);
+    const a = Math.sin(u.phase) * (0.04 + 0.5 * k), y = (Math.cos(a) - 1) * hip; legs.forEach((l, i) => { l.rotation.x = i ? -a : a; l.position.y = hip + y; });
+    o.position.y = y + Math.sin(u.phase * 2 - 0.6) * 0.008; o.rotation.z = Math.sin(u.phase) * lean; o.rotation.x = Math.sin(u.phase * 2 - 0.9) * 0.02 * k;
+    u.wink = (u.wink == null ? 2 : u.wink) - dt; if (u.wink < -0.14) u.wink = Math.random() < 0.2 ? 0.12 : rnd(1.6, 4.6); lid.visible = u.wink < 0; return k;
+  };
   S.megas.cone = function () {
     const legs = legsOf('coneleg', 0xe85a10, 0x3a3a44, 2, 0.4, 0.2);
-    return boss([shape('megacone', m => { m.box(1.0, 0.09, 1.0, 0xe85a10, 0, 0.42, 0); m.add(new THREE.CylinderGeometry(0.05, 0.4, 1.3, 30, 1).toNonIndexed(), 0xff7a1a, 0, 1.1, 0); hazard(m, 0.325, 0.26, 0.76, 0.22, 30); hazard(m, 0.185, 0.13, 1.28, 0.2, 30); eyes(m, 1.06, -0.24, 1, 0.1, true); m.box(0.17, 0.035, 0.03, 0x1f1a3d, 0, 0.92, -0.29); for (const s of [-1, 1]) { m.add(GEO.CYL, 0xe85a10, s * 0.42, 0.86, -0.04, 0, 0, s * 1.0, 0.07, 0.36, 0.07); m.box(0.17, 0.22, 0.03, 0xffffff, s * 0.6, 0.8, -0.1, 0.2, s * 0.3, 0); m.box(0.1, 0.03, 0.035, 0x1f1a3d, s * 0.6, 0.85, -0.12, 0.2, s * 0.3, 0); } })].concat(legs), (g, dt, sp) => stride(g, legs, dt, sp, 0.05));
+    const cone = shape('megacone', m => { m.box(1.0, 0.09, 1.0, 0xe85a10, 0, 0.42, 0); m.add(new THREE.CylinderGeometry(0.05, 0.4, 1.3, 30, 1).toNonIndexed(), 0xff7a1a, 0, 1.1, 0); hazard(m, 0.325, 0.26, 0.76, 0.22, 30); hazard(m, 0.185, 0.13, 1.28, 0.2, 30); eyes(m, 1.06, -0.24, 1, 0.1, true); m.box(0.17, 0.035, 0.03, 0x1f1a3d, 0, 0.92, -0.29); });
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.262, 0.9, -0.03); a.add(shape('conearm' + (s > 0 ? 1 : 0), m => { m.add(GEO.CYL, 0xe85a10, s * 0.16, -0.04, -0.01, 0, 0, s * 1.0, 0.07, 0.36, 0.07); m.box(0.17, 0.22, 0.03, 0xffffff, s * 0.34, -0.1, -0.07, 0.2, s * 0.3, 0); m.box(0.1, 0.03, 0.035, 0x1f1a3d, s * 0.34, -0.05, -0.09, 0.2, s * 0.3, 0); })); cone.add(a); return a; });
+    const lid = shut(cone, 'conelid', 0xe85a10, 1.06, -0.24, 1, 0.1);
+    return boss([cone].concat(legs), (g, dt, sp) => {   // it waddles; the boards swing after it, and when it stands it reads one, then the other
+      const u = g.userData, k = gait(g, legs, dt, sp, 0.05, lid, 0.4), look = Math.sin(u.phase * 0.35); arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.x = Math.sin(u.phase - 0.5 + i * Math.PI) * 0.3 * k + (1 - k) * Math.max(0, look * s) * 0.25; a.rotation.z = s * (0.05 + 0.05 * Math.sin(u.phase * 2 - 0.8)) * (0.4 + k); a.rotation.y = s * (1 - k) * Math.max(0, look * s) * 0.3; });
+    });
   };
   S.megas.hedge = function () {
     const legs = legsOf('hedgeleg', 0x5b4028, 0x5b4028, 2, 0.3, 0.26);
-    return boss([shape('megahedge', m => {
+    const hedge = shape('megahedge', m => {
       m.box(1.15, 1.2, 0.6, 0x2a7a34, 0, 0.92, 0);
       for (let i = 0; i < 90; i++) { const a = Math.sin(i * 12.98) * 43758.5, b = Math.sin(i * 39.3) * 24634.6, u = a - Math.floor(a), v = b - Math.floor(b), f = i % 5, x = f === 0 ? -0.58 : f === 1 ? 0.58 : -0.56 + u * 1.12, z = f < 2 ? -0.28 + u * 0.56 : f === 2 ? -0.31 : f === 3 ? 0.31 : -0.28 + u * 0.56, y = f === 4 ? 1.52 : 0.36 + v * 1.14; m.add(GEO.SPHERE, [0x2f8f3c, 0x3fae4a, 0x256d2e][i % 3], x, y, z, 0, 0, 0, 0.2, 0.18, 0.2); }
       for (const [x, y] of [[-0.35, 1.3], [0.42, 0.7], [0.1, 0.55], [-0.45, 0.62]]) { m.add(GEO.SPHERE, 0xff6fae, x, y, -0.42, 0, 0, 0, 0.1, 0.1, 0.06); m.add(GEO.SPHERE, 0xffe27a, x, y, -0.45, 0, 0, 0, 0.04, 0.04, 0.04); }
       eyes(m, 1.12, -0.42, 1.35, 0.2, false); for (const s of [-1, 1]) for (const k of [0, 1, 2]) m.box(0.02, 0.09, 0.02, 0x1f1a3d, s * (0.14 + k * 0.06), 1.3, -0.43, 0, 0, s * (0.2 - k * 0.25)); m.add(GEO.SPHERE, 0xe8453c, 0, 0.86, -0.42, 0, 0, 0, 0.2, 0.07, 0.05);
-    })].concat(legs), (g, dt, sp) => stride(g, legs, dt, sp, 0.035));
+    }), lid = shut(hedge, 'hedgelid', 0xa878d0, 1.12, -0.42, 1.35, 0.2);
+    return boss([hedge].concat(legs), (g, dt, sp) => { const k = gait(g, legs, dt, sp, 0.035, lid, 0.3); hedge.rotation.y = Math.sin(g.userData.phase + 0.6) * 0.09 * k; });   // with a swing of the hips
   };
   S.megas.mast = function () {
     const legs = legsOf('mastleg', 0x5b3fa0, 0x3a2b5c, 3, 0.55, 0.26);
