@@ -5931,7 +5931,14 @@ float cftWhole() {
     rides: 1,     // tools/models_rides.py: what you ride, what cars carry
     street: 1,    // tools/models_street.py: traffic signals, banners, awnings, sign posts, metro stairs
   };
-  const PIECE = {}, pieceWait = new Map(), piecePaint = new Map();
+  // late: fetched a while after the start, or at once when somebody asks for a piece that is not here (the bosses)
+  const PACKS_LATE = {
+    boss1: 1,   // tools/models_boss1.py: Major Meter, the Throne, what they throw
+    boss2: 1,   // tools/models_boss2.py: the Watts knight, Baron von Bin, raccoons, lids, bags
+    boss3: 1,   // tools/models_boss3.py: Captain Pressure, the Marble Mayor, Vendetta, Quackzilla's crest and jaw
+    boss4: 1,   // tools/models_boss4.py: the Gnome King, Percy's things, Barkimedes, the fairies
+  };
+  const PIECE = {}, pieceWait = new Map(), piecePaint = new Map(), asked = new Set();
   W.piece = n => PIECE[n] || null;
   W.onPiece = (n, fn) => { if (PIECE[n]) fn(PIECE[n]); else { if (!pieceWait.has(n)) pieceWait.set(n, []); pieceWait.get(n).push(fn); } };
   W.paintedPiece = function (n, paint, as) {   // as: the painted parts take this surface class instead (6 = an awning's cloth)
@@ -5943,11 +5950,18 @@ float cftWhole() {
     piecePaint.set(key, shared(g)); return g;
   };
   W.usePiece = function (mesh, n, paint) {
+    if (/^s_(gr_|gnome|percy|oak|fairy)/.test(n)) W.latePacks();
     W.onPiece(n, g => { const was = mesh.geometry; mesh.geometry = paint == null ? g : W.paintedPiece(n, paint); if (was && !SHARED.has(was)) was.dispose(); }); return mesh;
   };
   function loadPacks() {
     if (LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return;
-    for (const p of Object.keys(PACKS)) new THREE.GLTFLoader().load('_/theme/mod-' + p + '.glb?v=' + PACKS[p], gl => {
+    for (const p of Object.keys(PACKS)) loadPack(p, PACKS[p]);
+    setTimeout(() => { if (!destroyed) W.latePacks(); }, 25000);
+  }
+  W.latePacks = () => { for (const p of Object.keys(PACKS_LATE)) loadPack(p, PACKS_LATE[p]); };
+  function loadPack(p, v) {
+    if (asked.has(p) || LOW || !THREE.GLTFLoader || opts.nomodels || /[?&]nomodels=1/.test(location.search)) return; asked.add(p);
+    new THREE.GLTFLoader().load('_/theme/mod-' + p + '.glb?v=' + v, gl => {
       if (destroyed) return;
       gl.scene.traverse(o => {
         if (!o.isMesh) return; const m = /^d([acg])_(\w+)$/.exec(o.name), src = unpackGeo(o), at = m && DECOR[m[2]];
@@ -5961,7 +5975,7 @@ float cftWhole() {
   }
   // the instanced ones change their shape in place (signals and banners that stand already, too)
   for (const [n, t] of [['sig_pole', PROP.sigPole], ['sig_lamp', PROP.sigLamp], ['banner', PROP.banner]]) W.onPiece(n, g => { for (const x of [t, cullGeos.get(t)]) if (x) { for (const k in g.attributes) x.setAttribute(k, g.attributes[k]); x.setIndex(g.index); if (x === t) x.computeBoundingSphere(); } });
-  W.packsReady = () => LOW || Object.keys(PACKS).every(p => W.packs && W.packs.has(p));
+  W.packsReady = late => LOW || Object.keys(late ? PACKS_LATE : PACKS).every(p => W.packs && W.packs.has(p));
   setTimeout(loadPacks, 500);
   function monModel(kind) {
     const list = (MON_MODELS[kind] || []).filter(n => monSrc[n]);

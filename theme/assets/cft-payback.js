@@ -452,7 +452,7 @@ function attach(G, api) {
   Y.outside = () => { if (wait && wait.id === 'agent') wait.t = 0; else if (st().agent === 'on' && !B) wait = { id: 'agent', t: 0.8, again: true }; };
   Y.markers = list => { if (B) list.push({ x: B.x, z: B.z, color: '#ff3b30', r: 7, emoji: B.t.e, ring: '#1f1a3d' }); };
   Y.destroy = function () { leave(); alive = false; for (const g of swarmL) W.scene.remove(g.o); swarmL = []; W.toughCars = false; W.onTough = null; if (btn) btn.hidden = true; WINGM.dispose(); SUNM.dispose(); RINGM.dispose(); };
-  Y.test = { ACT, season: i => season(i), tough: reinforce, hurt: (w, s) => hurt(w || { word: '' }, null, s), openUp: () => openUp(), get wait() { return wait; }, set wait(v) { wait = v; }, get swarmN() { return swarmL.length; }, cool0: () => { cd = 0; }, targets, prev };
+  Y.test = { ACT, models: { king: kingObj, agent: percy, tree: oak, fairy, gnome }, season: i => season(i), tough: reinforce, hurt: (w, s) => hurt(w || { word: '' }, null, s), openUp: () => openUp(), get wait() { return wait; }, set wait(v) { wait = v; }, get swarmN() { return swarmL.length; }, cool0: () => { cd = 0; }, targets, prev };
   if (st().agent === 'done') reinforce(); hud(true);
   return Y;
 }

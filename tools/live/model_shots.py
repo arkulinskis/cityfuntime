@@ -3,6 +3,7 @@
     CFT_GPU=1 python -I tools/live/model_shots.py OUTDIR ITEM[,ITEM...] [--old] [--turn=DEG] [--clip=walk]
 
 ITEM  dex:squirrel    a creature (critterModel)            decor:gnome      a decor piece        prop:rake   what a hand holds
+      mon:brute    a figment (mon:slime/pinkblob = one of its models)
       shield:pan      an off-hand shield                   ride:bike        a vehicle            animal:dog  a street animal
       piece:name      a piece of a pack (mod-*.glb)        js:EXPR          any expression that gives an Object3D (G, W, D, THREE at hand; no commas)
 --old = with ?nomodels=1: the simple shapes, to compare. --clip: idle, walk, run for creatures. INFO lines: size (m) and triangles.
@@ -23,11 +24,13 @@ import slots  # noqa: E402
 
 SET = r"""(async () => { const G = window.__cft, W = G.W, D = G.D, THREE = W.THREE; G.ui.closeAll(); window.CFT_TEST = { norender: true, calm: true }; G.save.m['c1-couch'] = { s: 'done', done: 1 }; G.save.clock = 11; G.save.settings.colour = false; if (G.color) G.color.apply('snap'); W.teleport(0, 0); G.stepSim(2);
   for (let i = 0; i < 60 && !(W.packsReady && W.packsReady()) && !OLD; i++) await new Promise(r => setTimeout(r, 100));
+  if (!OLD && W.latePacks) { W.latePacks(); for (let i = 0; i < 40 && !W.packsReady(true); i++) await new Promise(r => setTimeout(r, 100)); }
   const y = W.groundAt(0, 0) + 60, floor = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 0.2, 48), new THREE.MeshLambertMaterial({ color: 0x5f646b })); floor.position.set(45, y - 0.1, 45); floor.receiveShadow = true; W.scene.add(floor);
   const back = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 40, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0x74828f, side: THREE.BackSide, fog: false })); back.position.set(45, y + 10, 45); W.scene.add(back);
   window.__room = { y, o: null, OLD }; const st = document.createElement('style'); st.textContent = '.cft-hud,.cft-pin,[class*="cft-way"],[class*="cft-mark"]{display:none!important}'; document.head.appendChild(st); for (const e of W.renderer.domElement.parentElement.children) if (e !== W.renderer.domElement) e.style.display = 'none'; W.avatar.visible = false; return 'ok'; })()"""
 ITEM = r"""(async () => { const G = window.__cft, W = G.W, D = G.D, THREE = W.THREE, R = window.__room, item = ITEMS, i = item.indexOf(':'), kind = item.slice(0, i), id = item.slice(i + 1); if (R.o) W.scene.remove(R.o);
   let o; if (kind === 'dex') { o = G.chaos.model(id); if (!R.OLD) for (let k = 0; k < 50 && !o.userData.mm; k++) await new Promise(r => setTimeout(r, 100)); }
+  else if (kind === 'mon') { const [k, n] = id.split('/'); W.needMonster(k); for (let q = 0; q < 80 && !(n ? W.monModels[n] : W.monsterReady(k)); q++) await new Promise(r => setTimeout(r, 100)); for (let q = 0; q < 40; q++) { o = W.monster(k); if (!n || (o.userData.mm && o.userData.mm.name === n)) break; } }
   else if (kind === 'decor') o = W.decorMesh(id); else if (kind === 'prop') o = W.propMesh(id); else if (kind === 'shield') o = W.shieldMesh(id, 0x38bdf8); else if (kind === 'ride') o = W.vehicle(id); else if (kind === 'animal') { o = W.animal(id); await new Promise(r => setTimeout(r, 1500)); }
   else if (kind === 'piece') { const m = new W.Merge(); m.box(0.1, 0.1, 0.1, 0xff00ff, 0, 0.05, 0); o = W.usePiece(m.mesh(), id, 0xe8453c); } else o = eval(id);
   const g = new THREE.Group(); g.add(o); o.updateMatrixWorld(true); const mm = o.userData && o.userData.mm; if (mm) { const a = mm.acts[CLIP] || mm.acts.idle; for (const k in mm.acts) mm.acts[k].stop(); a.reset().play(); mm.mixer.update(a.getClip().duration * 0.3); }
