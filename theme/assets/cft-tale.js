@@ -44,9 +44,11 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the figures
   // h hips, n neck (over the hips), s shoulders [x, y] over the hips, l how far apart the legs, k size, mouth [y, z, width], lid [x, y, z, r, colour],
   // b body, hd head, a(m, side) arm, g(m, side) leg, x(u) anything that moves on its own. Everybody faces -z.
+  // With joints (tools/models_vil3.py): e the elbow's height under the shoulder and fa(m, side) the forearm, kn / sh knee and shin, m2 the mouth
+  // [y, z, width] on the sculpted face, w what swings: [on 'head' | 'body', x, y, z, how much, [furthest back, forward, to a side], shape].
   const SKIN = 0xf3c9a5;
   const FIG = {
-    alice: { h: 0.62, n: 0.56, s: [0.17, 0.47], l: 0.08, k: 0.9, mouth: [0.1, -0.205, 0.06], lid: [0.088, 0.215, -0.165, 0.052, SKIN],
+    alice: { e: -0.19, kn: -0.25, m2: [0.095, -0.141, 0.078], h: 0.62, n: 0.56, s: [0.17, 0.47], l: 0.08, k: 0.9, mouth: [0.1, -0.205, 0.06], lid: [0.088, 0.215, -0.165, 0.052, SKIN],
       b(m) {
         lathe(m, 0xdca92a, [[0.0, 0.6], [0.09, 0.59], [0.155, 0.5], [0.15, 0.36], [0.125, 0.22], [0.2, 0.1], [0.34, -0.08], [0.41, -0.2], [0.4, -0.235], [0.3, -0.2], [0, -0.16]].reverse(), 0, 0, 0, 1, 0.9);
         lathe(m, 0xece6da, [[0.415, -0.17], [0.352, -0.06], [0.212, 0.11], [0.137, 0.22], [0.16, 0.36], [0.165, 0.48]], 0, 0, -0.006, 1.02, 0.95, 0, 0, Math.PI * 0.68, Math.PI * 0.64);   // the pinafore, in front only
@@ -58,19 +60,22 @@ function attach(G, api) {
         limb(m, SKIN, [0, -0.02, 0], [0, 0.08, 0], 0.045, 0.045); ball(m, SKIN, 0, 0.2, 0, 0.4, 0.42, 0.38); ball(m, 0xf2a58e, 0.12, 0.13, -0.135, 0.09, 0.06, 0.04); ball(m, 0xf2a58e, -0.12, 0.13, -0.135, 0.09, 0.06, 0.04);
         ball(m, 0xf0b795, 0, 0.165, -0.195, 0.045, 0.04, 0.05); smile(m, 0xb5494a, 0.093, -0.178, 0.05, 1.7); for (const s of [-1, 1]) { eye(m, s * 0.088, 0.215, -0.16, 0.043, 0x3f8f6a); brow(m, 0xb98a34, s * 0.09, 0.3, -0.165, 0.09, s * -0.15); }
         const H = 0xe9bd52, H2 = 0xd7a63c;   // fair hair, falling to the waist
-        ball(m, H, 0, 0.27, 0.035, 0.46, 0.38, 0.44); for (let i = 0; i < 9; i++) { const a = -1.25 + i * 0.3125; limb(m, i % 2 ? H : H2, [Math.sin(a) * 0.17, 0.2, 0.06 + Math.cos(a) * 0.12], [Math.sin(a) * 0.23, -0.2 + Math.abs(a) * 0.08, 0.05 + Math.cos(a) * 0.15], 0.075, 0.035); }
+        ball(m, H, 0, 0.27, 0.035, 0.46, 0.38, 0.44); 
         for (let i = 0; i < 6; i++) ball(m, i % 2 ? H : H2, -0.14 + i * 0.056, 0.355 - Math.abs(i - 2.5) * 0.014, -0.115, 0.1, 0.075, 0.09);
         ring(m, 0x2f7fb8, 0.215, 0.018, 0, 0.29, 0.02, 0, 0, 0, 1, 0.9); for (const s of [-1, 1]) ball(m, 0x2f7fb8, s * 0.07, 0.5, 0.02, 0.14, 0.08, 0.05, 0, 0, s * 0.45); ball(m, 0x2f7fb8, 0, 0.485, 0.02, 0.05);
       },
-      a(m) { ball(m, 0xdca92a, 0, 0, 0, 0.17, 0.15, 0.17); ring(m, 0xece6da, 0.055, 0.016, 0, -0.07, 0, 1.57); limb(m, SKIN, [0, -0.05, 0], [0, -0.36, 0], 0.036, 0.028); ball(m, SKIN, 0, -0.4, 0, 0.075, 0.09, 0.06); },
-      g(m) { for (let i = 0; i < 7; i++) limb(m, i % 2 ? 0x2f7fb8 : 0xece6da, [0, -0.05 - i * 0.07, 0], [0, -0.12 - i * 0.07, 0], 0.05 - i * 0.002, 0.048 - i * 0.002, true); m.add(BALL, 0x2a2430, 0, -0.57, -0.04, 0, 0, 0, 0.11, 0.1, 0.22); ring(m, 0x2a2430, 0.045, 0.012, 0, -0.52, -0.01, 1.4); } },
+      a(m) { ball(m, 0xdca92a, 0, 0, 0, 0.17, 0.15, 0.17); ring(m, 0xece6da, 0.055, 0.016, 0, -0.07, 0, 1.57); limb(m, SKIN, [0, -0.05, 0], [0, -0.19, 0], 0.036, 0.034); },
+      fa(m) { limb(m, SKIN, [0, 0, 0], [0, -0.17, 0], 0.034, 0.028); ball(m, SKIN, 0, -0.21, 0, 0.075, 0.09, 0.06); },
+      g(m) { for (let i = 0; i < 3; i++) limb(m, i % 2 ? 0x2f7fb8 : 0xece6da, [0, -0.05 - i * 0.07, 0], [0, -0.12 - i * 0.07, 0], 0.05 - i * 0.002, 0.048 - i * 0.002, true); },
+      sh(m) { for (let i = 0; i < 4; i++) limb(m, i % 2 ? 0xece6da : 0x2f7fb8, [0, -i * 0.07, 0], [0, -0.07 - i * 0.07, 0], 0.044 - i * 0.002, 0.042 - i * 0.002, true); m.add(BALL, 0x2a2430, 0, -0.32, -0.04, 0, 0, 0, 0.11, 0.1, 0.22); ring(m, 0x2a2430, 0.045, 0.012, 0, -0.27, -0.01, 1.4); },
+      w: [['head', 0, 0.26, 0.06, 1, [-0.5, 0.04, 0.3], m => { for (let i = 0; i < 9; i++) { const a = -1.25 + i * 0.3125; limb(m, i % 2 ? 0xe9bd52 : 0xd7a63c, [Math.sin(a) * 0.17, -0.06, Math.cos(a) * 0.12], [Math.sin(a) * 0.23, -0.46 + Math.abs(a) * 0.08, -0.01 + Math.cos(a) * 0.15], 0.075, 0.035); } }]] },
 
-    toad: { h: 0.5, n: 0.6, s: [0.27, 0.46], l: 0.13, k: 0.92, mouth: [0.1, -0.29, 0.26], lid: [0.15, 0.36, -0.12, 0.1, 0x6fa04a],
+    toad: { e: -0.2, m2: [0.1, -0.268, 0.34], h: 0.5, n: 0.6, s: [0.27, 0.46], l: 0.13, k: 0.92, mouth: [0.1, -0.29, 0.26], lid: [0.15, 0.36, -0.12, 0.1, 0x6fa04a],
       b(m) {   // a driving coat over a very fine figure
         lathe(m, 0xc99a4a, [[0, -0.22], [0.33, -0.24], [0.36, -0.1], [0.37, 0.12], [0.33, 0.34], [0.24, 0.5], [0.12, 0.58], [0, 0.6]], 0, 0, 0, 1, 0.92);
         ball(m, 0xe9d9a0, 0, 0.17, -0.19, 0.44, 0.66, 0.36); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) ball(m, 0x7a3f22, s * 0.085, 0.36 - i * 0.12, -0.352 + Math.abs(i - 1.6) * 0.03, 0.045, 0.045, 0.03);
         for (const s of [-1, 1]) { m.add(BALL, 0xa87b34, s * 0.14, 0.42, -0.23, 0.4, 0, s * 0.5, 0.12, 0.3, 0.05); m.box(0.13, 0.025, 0.04, 0x9b6f2c, s * 0.24, 0.05, -0.27, 0, s * -0.6, 0); }
-        ring(m, 0xc8322c, 0.17, 0.055, 0, 0.55, 0, 1.57); limb(m, 0xc8322c, [0.1, 0.52, 0.14], [0.3, 0.38, 0.42], 0.05, 0.075); limb(m, 0xe04a3e, [0.06, 0.5, 0.15], [0.1, 0.24, 0.42], 0.05, 0.07);
+        ring(m, 0xc8322c, 0.17, 0.055, 0, 0.55, 0, 1.57);
       },
       hd(m) {
         const K = 0x6fa04a, K2 = 0x86b85a; ball(m, K, 0, 0.17, 0, 0.66, 0.4, 0.56); ball(m, 0xdfe0a4, 0, 0.075, -0.05, 0.6, 0.24, 0.5); ball(m, K2, 0, 0.23, -0.06, 0.52, 0.28, 0.46);
@@ -79,22 +84,25 @@ function attach(G, api) {
         lathe(m, 0x8a5a2c, [[0.29, 0], [0.3, 0.05], [0.24, 0.14], [0.12, 0.19], [0, 0.2]], 0, 0.36, 0.1, 1, 0.9, 0.35); m.add(BALL, 0x6e4520, 0, 0.42, -0.13, 0.25, 0, 0, 0.36, 0.03, 0.2);   // a cap, goggles pushed up on it
         for (const s of [-1, 1]) { ring(m, 0xd9b25a, 0.075, 0.018, s * 0.09, 0.51, -0.1, -0.5); m.add(BALL, 0x9fd6e8, s * 0.09, 0.51, -0.1, -0.5, 0, 0, 0.14, 0.14, 0.03); }
       },
-      a(m, s) { limb(m, 0xc99a4a, [0, 0, 0], [0, -0.26, 0], 0.085, 0.07); ring(m, 0x9b6f2c, 0.07, 0.022, 0, -0.27, 0, 1.57); limb(m, 0x6b4a2a, [0, -0.28, 0], [0, -0.34, 0], 0.06, 0.055); ball(m, 0x6b4a2a, 0, -0.38, 0, 0.13, 0.13, 0.11); for (const i of [-1, 0, 1]) limb(m, 0x6b4a2a, [i * 0.035, -0.41, 0], [i * 0.06, -0.48, -0.01], 0.022, 0.026); },
+      a(m) { limb(m, 0xc99a4a, [0, 0, 0], [0, -0.2, 0], 0.085, 0.074); },
+      fa(m) { limb(m, 0xc99a4a, [0, 0, 0], [0, -0.06, 0], 0.074, 0.07); ring(m, 0x9b6f2c, 0.07, 0.022, 0, -0.07, 0, 1.57); limb(m, 0x6b4a2a, [0, -0.08, 0], [0, -0.14, 0], 0.06, 0.055); ball(m, 0x6b4a2a, 0, -0.18, 0, 0.11, 0.13, 0.13); for (const i of [-1, 0, 1]) limb(m, 0x6b4a2a, [0, -0.21, i * 0.035], [0.01, -0.28, i * 0.06], 0.022, 0.026); },
+      w: [['body', 0.06, 0.54, 0.16, 1.5, [-0.9, 0.05, 0.5], m => { limb(m, 0xc8322c, [0.02, 0, 0], [0.14, -0.3, 0.14], 0.05, 0.07); limb(m, 0xe04a3e, [-0.02, 0, 0], [-0.04, -0.26, 0.12], 0.05, 0.065); }]],
       g(m) { limb(m, 0x5a4632, [0, 0, 0], [0, -0.3, 0], 0.1, 0.075); m.add(BALL, 0xf0e6d2, 0, -0.39, -0.02, 0, 0, 0, 0.17, 0.15, 0.2); m.add(BALL, 0x2a2430, 0, -0.45, -0.1, 0, 0, 0, 0.2, 0.1, 0.36); },
       x(u) { u.car = shape('toadcar', m => {
         const R = 0xc8322c, Y = 0xe5b84a; lathe(m, R, [[0, -0.62], [0.2, -0.6], [0.27, -0.45], [0.31, 0.1], [0.3, 0.5], [0, 0.55]], 0, 0.52, -0.55, 1, 0.85, -1.57); m.box(0.78, 0.36, 0.95, R, 0, 0.5, 0.34); ball(m, R, 0, 0.55, 0.85, 0.78, 0.5, 0.5); m.box(0.6, 0.34, 0.14, 0x5a3420, 0, 0.82, 0.62, -0.2);
         ring(m, Y, 0.25, 0.03, 0, 0.52, -1.16, 0, 0, 0, 1, 0.9); for (let i = -2; i < 3; i++) m.box(0.02, 0.4, 0.02, Y, i * 0.085, 0.52, -1.16);
-        for (const s of [-1, 1]) { ball(m, Y, s * 0.36, 0.72, -1.02, 0.2, 0.2, 0.22); ball(m, 0xfff3c0, s * 0.36, 0.72, -1.11, 0.16, 0.16, 0.08); m.box(0.16, 0.04, 1.5, 0x3a2a22, s * 0.47, 0.3, 0); for (const z of [-0.78, 0.72]) { m.add(new THREE.TorusGeometry(0.27, 0.075, 10, 24), 0x24222b, s * 0.5, 0.33, z, 0, 1.57); m.add(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 12), Y, s * 0.5, 0.33, z, 0, 0, 1.57); for (let i = 0; i < 4; i++) m.box(0.025, 0.5, 0.025, Y, s * 0.5, 0.33, z, i * 0.785); m.add(new THREE.TorusGeometry(0.36, 0.04, 6, 14, Math.PI), R, s * 0.5, 0.35, z, 0, 1.57, 0, 1, 1, 2.4); } }
+        for (const s of [-1, 1]) { ball(m, Y, s * 0.36, 0.72, -1.02, 0.2, 0.2, 0.22); ball(m, 0xfff3c0, s * 0.36, 0.72, -1.11, 0.16, 0.16, 0.08); m.box(0.16, 0.04, 1.5, 0x3a2a22, s * 0.47, 0.3, 0); for (const z of [-0.78, 0.72]) { m.add(new THREE.TorusGeometry(0.36, 0.04, 6, 14, Math.PI), R, s * 0.5, 0.35, z, 0, 1.57, 0, 1, 1, 2.4); } }
         ring(m, 0x3a2a22, 0.15, 0.022, 0, 0.92, -0.05, -0.9); limb(m, 0x3a2a22, [0, 0.65, -0.3], [0, 0.92, -0.05], 0.018, 0.018); m.box(0.7, 0.3, 0.02, 0xbfe3ee, 0, 0.92, -0.32, -0.25);
-      }); u.car.visible = false; u.g.add(u.car); } },
+      }); u.car.visible = false; u.car.position.z = -0.22; u.g.add(u.car); u.whl = [];
+        for (const s of [-1, 1]) for (const z of [-0.78, 0.72]) { const q = shape('toadwheel', m => { m.add(new THREE.TorusGeometry(0.27, 0.075, 10, 24), 0x24222b, 0, 0, 0, 0, 1.57); m.add(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 12), 0xe5b84a, 0, 0, 0, 0, 0, 1.57); for (let i = 0; i < 4; i++) m.box(0.025, 0.5, 0.025, 0xe5b84a, 0, 0, 0, i * 0.785); }); q.position.set(s * 0.5, 0.335, z); q.scale.x = s; u.car.add(q); u.whl.push(q); } } },
 
-    pooh: { h: 0.34, n: 0.62, s: [0.235, 0.5], l: 0.14, k: 0.94, mouth: [0.075, -0.3, 0.09], lid: [0.1, 0.235, -0.195, 0.036, 0xb98a55],
+    pooh: { e: -0.16, m2: [0.078, -0.268, 0.09], h: 0.34, n: 0.62, s: [0.235, 0.5], l: 0.14, k: 0.94, mouth: [0.075, -0.3, 0.09], lid: [0.1, 0.235, -0.195, 0.036, 0xb98a55],
       b(m) {   // a corduroy toy bear, much mended
         const K = 0xb98a55, K2 = 0xa87a47; lathe(m, K, [[0, -0.14], [0.2, -0.12], [0.31, 0.02], [0.335, 0.18], [0.29, 0.38], [0.2, 0.54], [0.1, 0.62], [0, 0.63]], 0, 0, 0, 1, 0.92);
         ball(m, 0xe3c496, 0, 0.17, -0.09, 0.48, 0.54, 0.5); for (let i = 0; i < 7; i++) limb(m, 0x7a4f2a, [-0.02, 0.37 - i * 0.07, -0.318 - Math.sin(i / 6 * 3.1) * 0.022], [0.025, 0.385 - i * 0.07, -0.318 - Math.sin(i / 6 * 3.1) * 0.022], 0.008, 0.008);
         for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.4; if (Math.sin(a) > -0.75) limb(m, K2, [Math.cos(a) * 0.32, 0.06, Math.sin(a) * 0.29], [Math.cos(a) * 0.2, 0.54, Math.sin(a) * 0.18], 0.016, 0.011); }
         m.add(BALL, 0x5f8f86, 0.285, 0.2, -0.1, 0, -0.9, 0.2, 0.17, 0.19, 0.06); m.add(BALL, 0xc8743c, -0.24, 0.36, 0.13, 0, 0.9, 0.3, 0.16, 0.15, 0.07);
-        ring(m, 0x5f8f86, 0.165, 0.05, 0, 0.57, 0, 1.57); limb(m, 0x5f8f86, [-0.12, 0.55, -0.13], [-0.19, 0.28, -0.29], 0.045, 0.06); for (let i = 0; i < 3; i++) m.box(0.12, 0.022, 0.03, 0xf0e2c0, -0.165 - i * 0.012, 0.39 - i * 0.045, -0.27 - i * 0.012, 0.3, 0.3);
+        ring(m, 0x5f8f86, 0.165, 0.05, 0, 0.57, 0, 1.57); 
       },
       hd(m) {
         const K = 0xb98a55; ball(m, K, 0, 0.21, 0, 0.5, 0.46, 0.46); ball(m, 0xe3c496, 0, 0.13, -0.17, 0.27, 0.21, 0.23); ball(m, 0x3a2418, 0, 0.19, -0.285, 0.09, 0.065, 0.06); limb(m, 0x7a4f2a, [0, 0.16, -0.288], [0, 0.105, -0.285], 0.008, 0.008); smile(m, 0x5a3420, 0.075, -0.266, 0.05, 2, 0.008);
@@ -102,14 +110,15 @@ function attach(G, api) {
         ball(m, 0x18121a, -0.1, 0.235, -0.2, 0.06, 0.068, 0.04); ball(m, 0xffffff, -0.088, 0.25, -0.22, 0.017); m.add(new THREE.CylinderGeometry(0.036, 0.036, 0.018, 16), 0x3f2a1c, 0.1, 0.235, -0.212, 1.4, 0, -0.35); for (const q of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ball(m, 0xe3c496, 0.1 + q[0] * 0.011, 0.235 + q[1] * 0.011, -0.224, 0.011);   // one button eye isn't the first
         for (const s of [-1, 1]) brow(m, 0x7a4f2a, s * 0.1, 0.315, -0.19, 0.075, s * 0.22); for (let i = 0; i < 6; i++) limb(m, 0x8a5f34, [-0.018, 0.43 - i * 0.012, -0.05 - i * 0.026], [0.018, 0.43 - i * 0.012, -0.05 - i * 0.026], 0.007, 0.007);
       },
-      a(m) { limb(m, 0xb98a55, [0, 0, 0], [0, -0.3, -0.02], 0.085, 0.082); ball(m, 0xe3c496, 0, -0.35, -0.045, 0.12, 0.11, 0.1); },
+      a(m) { limb(m, 0xb98a55, [0, 0, 0], [0, -0.16, 0], 0.085, 0.083); },
+      fa(m) { limb(m, 0xb98a55, [0, 0, 0], [0, -0.15, 0], 0.083, 0.08); ball(m, 0xe3c496, -0.03, -0.19, 0, 0.1, 0.11, 0.12); },
+      w: [['body', 0.12, 0.54, -0.16, 1, [-0.05, 0.5, 0.35], m => { limb(m, 0x5f8f86, [0, 0, 0], [0.07, -0.27, -0.13], 0.045, 0.06); for (let i = 0; i < 3; i++) m.box(0.12, 0.022, 0.03, 0xf0e2c0, 0.045 + i * 0.012, -0.16 - i * 0.045, -0.12 - i * 0.012, 0.3, -0.3); }]],
       g(m) { limb(m, 0xb98a55, [0, 0, 0], [0, -0.2, -0.02], 0.115, 0.105); m.add(BALL, 0xb98a55, 0, -0.27, -0.08, 0, 0, 0, 0.21, 0.15, 0.32); ball(m, 0xe3c496, 0, -0.27, -0.21, 0.15, 0.11, 0.07); },
-      x(u) { u.pot = shape('honeypot', potModel); u.pot.scale.setScalar(0.62); u.pot.position.set(0, -0.36, -0.13); u.armL.add(u.pot); } },
+      x(u) { u.pot = shape('honeypot', potModel); u.pot.scale.setScalar(0.62); u.pot.position.set(-0.1, 0.2, -0.36); u.body.add(u.pot); } },
 
-    holmes: { h: 0.84, n: 0.66, s: [0.2, 0.56], l: 0.1, k: 1.02, mouth: [0.075, -0.185, 0.07], lid: [0.07, 0.205, -0.15, 0.036, 0xeec6a4],
+    holmes: { e: -0.23, kn: -0.37, m2: [0.075, -0.12, 0.078], h: 0.84, n: 0.66, s: [0.2, 0.56], l: 0.1, k: 1.02, mouth: [0.075, -0.185, 0.07], lid: [0.07, 0.205, -0.15, 0.036, 0xeec6a4],
       b(m) {   // the long coat with the cape
         lathe(m, 0x7a6248, [[0, -0.5], [0.27, -0.52], [0.235, -0.2], [0.185, 0.05], [0.2, 0.35], [0.21, 0.52], [0.09, 0.64], [0, 0.65]], 0, 0, 0, 1, 0.8);
-        lathe(m, 0x8c7354, [[0.335, 0.14], [0.31, 0.3], [0.255, 0.5], [0.13, 0.63], [0.07, 0.65]], 0, 0, 0, 1, 0.82); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; limb(m, i % 2 ? 0x6a543c : 0xa88d68, [Math.cos(a) * 0.338, 0.15, Math.sin(a) * 0.278], [Math.cos(a) * 0.255, 0.51, Math.sin(a) * 0.21], 0.007, 0.006, true); }
         limb(m, 0xf5f0e6, [0, 0.6, -0.09], [0, 0.42, -0.2], 0.05, 0.05); ball(m, 0x4a2f52, 0, 0.585, -0.13, 0.12, 0.06, 0.06); for (let i = 0; i < 4; i++) ball(m, 0x3a2a22, 0, 0.06 - i * 0.13, -0.17 - i * 0.022, 0.035, 0.035, 0.02); ring(m, 0x5a4632, 0.09, 0.035, 0, 0.62, 0, 1.57);
       },
       hd(m) {
@@ -118,10 +127,13 @@ function attach(G, api) {
         const C = 0x9a7d57, C2 = 0x765c3e; lathe(m, C, [[0.205, 0], [0.21, 0.07], [0.17, 0.17], [0.08, 0.225], [0, 0.23]], 0, 0.27, 0.005, 0.94, 1.02); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; limb(m, C2, [Math.cos(a) * 0.195, 0.33, Math.sin(a) * 0.21], [Math.cos(a) * 0.08, 0.49, Math.sin(a) * 0.085], 0.007, 0.005, true); }
         m.add(BALL, C2, 0, 0.28, -0.22, 0.24, 0, 0, 0.27, 0.035, 0.2); m.add(BALL, C2, 0, 0.28, 0.23, -0.24, 0, 0, 0.27, 0.035, 0.2); for (const s of [-1, 1]) ball(m, C, s * 0.16, 0.4, 0, 0.09, 0.2, 0.17, 0, 0, s * 0.35); ball(m, C2, 0, 0.51, 0, 0.06, 0.04, 0.06);
       },
-      a(m, s) { limb(m, 0x7a6248, [0, 0, 0], [0, -0.42, 0], 0.06, 0.05); ball(m, 0xeec6a4, 0, -0.48, 0, 0.08, 0.11, 0.07); if (s > 0) { limb(m, 0x5a3420, [0, -0.5, -0.02], [0, -0.52, -0.16], 0.018, 0.018); ring(m, 0xd9b25a, 0.085, 0.013, 0, -0.535, -0.255, 1.45); m.add(BALL, 0xd6eef5, 0, -0.535, -0.255, 1.45, 0, 0, 0.16, 0.16, 0.02); } },
-      g(m) { limb(m, 0x3f3a44, [0, 0, 0], [0, -0.74, 0], 0.075, 0.055); m.add(BALL, 0x2a2024, 0, -0.79, -0.05, 0, 0, 0, 0.13, 0.1, 0.28); } },
+      a(m) { limb(m, 0x7a6248, [0, 0, 0], [0, -0.23, 0], 0.06, 0.055); },
+      fa(m, s) { limb(m, 0x7a6248, [0, 0, 0], [0, -0.17, 0], 0.055, 0.05); ball(m, 0xeec6a4, 0, -0.24, 0, 0.07, 0.11, 0.08); if (s > 0) { limb(m, 0x5a3420, [0, -0.25, 0.06], [0, -0.25, -0.1], 0.016, 0.016); ring(m, 0xd9b25a, 0.08, 0.012, 0, -0.25, -0.175, 1.57); m.add(BALL, 0xd6eef5, 0, -0.25, -0.175, 1.57, 0, 0, 0.15, 0.15, 0.02); } },
+      g(m) { limb(m, 0x3f3a44, [0, 0, 0], [0, -0.37, 0], 0.075, 0.065); },
+      sh(m) { limb(m, 0x3f3a44, [0, 0, 0], [0, -0.37, 0], 0.065, 0.055); m.add(BALL, 0x2a2024, 0, -0.42, -0.05, 0, 0, 0, 0.13, 0.1, 0.28); },
+      w: [['body', 0, 0.62, 0, 0.35, [-0.2, 0.03, 0.09], m => { lathe(m, 0x8c7354, [[0.335, -0.48], [0.31, -0.32], [0.255, -0.12], [0.13, 0.01], [0.07, 0.03]], 0, 0, 0, 1, 0.82); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; limb(m, i % 2 ? 0x6a543c : 0xa88d68, [Math.cos(a) * 0.338, -0.47, Math.sin(a) * 0.278], [Math.cos(a) * 0.255, -0.11, Math.sin(a) * 0.21], 0.007, 0.006, true); } }]] },
 
-    pinocchio: { h: 0.48, n: 0.46, s: [0.155, 0.39], l: 0.085, k: 0.82, mouth: [0.09, -0.2, 0.09], lid: [0.095, 0.235, -0.17, 0.05, 0xd9a366],
+    pinocchio: { e: -0.165, kn: -0.2, m2: [0.085, -0.147, 0.12], h: 0.48, n: 0.46, s: [0.155, 0.39], l: 0.085, k: 0.82, mouth: [0.09, -0.2, 0.09], lid: [0.095, 0.235, -0.17, 0.05, 0xd9a366],
       b(m) {   // Collodi's own words: a suit of flowered paper, shoes of bark, a cap of bread
         lathe(m, 0xf4e9c8, [[0, -0.12], [0.17, -0.12], [0.2, -0.02], [0.155, 0.12], [0.165, 0.3], [0.14, 0.42], [0.06, 0.47], [0, 0.47]], 0, 0, 0, 1, 0.86);
         const FL = [0xd8574a, 0x4f86b8, 0xe0a62e, 0x5f9a5a]; for (let i = 0; i < 22; i++) { const a = i * 2.4, y = -0.06 + (i % 7) * 0.066, r = 0.165 + (y < 0.08 ? 0.02 : 0); const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.87; for (let k = 0; k < 4; k++) ball(m, FL[i % 4], x + Math.cos(k * 1.57) * 0.016 * -Math.sin(a), y + Math.sin(k * 1.57) * 0.016, z + Math.cos(k * 1.57) * 0.016 * Math.cos(a), 0.022); ball(m, 0xfff3b0, x * 1.03, y, z * 1.03, 0.016); }
@@ -134,9 +146,13 @@ function attach(G, api) {
         ball(m, 0x3a2418, 0, 0.27, 0.05, 0.44, 0.34, 0.4); for (let i = 0; i < 5; i++) limb(m, 0x3a2418, [-0.12 + i * 0.05, 0.38, -0.12], [-0.13 + i * 0.045, 0.33, -0.19], 0.035, 0.012);
         lathe(m, 0xd49a4c, [[0.22, 0], [0.235, 0.04], [0.17, 0.15], [0.1, 0.27], [0.03, 0.36], [0, 0.37]], 0, 0.35, 0.03, 1, 1, 0.12, -0.18); for (let i = 0; i < 4; i++) m.add(BALL, 0xf0cf8e, 0.012 + i * 0.016, 0.42 + i * 0.065, -0.17 + i * 0.043, -0.4, 0, 0.7, 0.09 - i * 0.012, 0.018, 0.02);
       },
-      a(m) { ball(m, 0xf4e9c8, 0, 0, 0, 0.13); limb(m, 0xf4e9c8, [0, 0, 0], [0, -0.12, 0], 0.05, 0.055); ball(m, 0xb67c42, 0, -0.17, 0, 0.065); limb(m, 0xd9a366, [0, -0.19, 0], [0, -0.32, 0], 0.03, 0.026); ball(m, 0xd9a366, 0, -0.365, 0, 0.08, 0.09, 0.055); for (const i of [-1, 0, 1]) limb(m, 0xd9a366, [i * 0.022, -0.39, 0], [i * 0.032, -0.43, -0.005], 0.012, 0.012); },
-      g(m) { limb(m, 0xf4e9c8, [0, 0, 0], [0, -0.12, 0], 0.07, 0.075); ball(m, 0xb67c42, 0, -0.2, 0, 0.075); limb(m, 0xd9a366, [0, -0.22, 0], [0, -0.38, 0], 0.034, 0.03); m.add(BALL, 0x6b4a2e, 0, -0.43, -0.05, 0, 0, 0, 0.14, 0.11, 0.27); for (let i = 0; i < 3; i++) m.box(0.12, 0.014, 0.03, 0x8a6540, 0, -0.392 - i * 0.012, -0.07 - i * 0.05, 0.3); },
-      x(u) { u.nose = new THREE.Group(); u.nose.add(shape('pnose', m => { limb(m, 0xc98a4a, [0, 0, 0], [0, 0, -1], 0.036, 0.027); for (let i = 1; i < 6; i++) ring(m, 0xb67c42, 0.028, 0.004, 0, 0, -i / 6);  })); u.nose.position.set(0, 0.185, -0.185); u.head.add(u.nose); u.noseL = 0.27; } },
+      a(m) { ball(m, 0xf4e9c8, 0, 0, 0, 0.13); limb(m, 0xf4e9c8, [0, 0, 0], [0, -0.12, 0], 0.05, 0.055); ball(m, 0xb67c42, 0, -0.165, 0, 0.065); },
+      fa(m) { limb(m, 0xd9a366, [0, -0.025, 0], [0, -0.155, 0], 0.03, 0.026); ball(m, 0xd9a366, 0, -0.2, 0, 0.055, 0.09, 0.08); for (const i of [-1, 0, 1]) limb(m, 0xd9a366, [0, -0.225, i * 0.022], [0.005, -0.265, i * 0.032], 0.012, 0.012); },
+      g(m) { limb(m, 0xf4e9c8, [0, 0, 0], [0, -0.12, 0], 0.07, 0.075); ball(m, 0xb67c42, 0, -0.2, 0, 0.075); },
+      sh(m) { limb(m, 0xd9a366, [0, -0.02, 0], [0, -0.18, 0], 0.034, 0.03); m.add(BALL, 0x6b4a2e, 0, -0.23, -0.05, 0, 0, 0, 0.14, 0.11, 0.27); for (let i = 0; i < 3; i++) m.box(0.12, 0.014, 0.03, 0x8a6540, 0, -0.192 - i * 0.012, -0.07 - i * 0.05, 0.3); },
+      w: [],
+      x(u) { u.nose = new THREE.Group(); u.nose.add(shape('pnose', m => { limb(m, 0xc98a4a, [0, 0, 0], [0, 0, -1], 0.036, 0.027); for (let i = 1; i < 6; i++) ring(m, 0xb67c42, 0.028, 0.004, 0, 0, -i / 6);  })); u.nose.position.set(0, 0.185, -0.185); u.head.add(u.nose); u.noseL = 0.27;
+        u.leaf = shape('pleaf', m => { limb(m, 0x7a4a1e, [0, 0, 0], [0, 0.1, -0.04], 0.009, 0.006); for (const s of [-1, 1]) m.add(BALL, 0x5f9a3a, s * 0.05, 0.14, -0.05, 0, 0, s * -0.7, 0.05, 0.12, 0.012); }); u.leaf.visible = false; u.head.add(u.leaf); } },
 
     quixote: { h: 0.86, n: 0.68, s: [0.215, 0.56], l: 0.105, k: 1.06, mouth: [0.075, -0.17, 0.06], lid: [0.066, 0.2, -0.14, 0.034, 0xe3b68e],
       b(m) {   // rust, dents and a great deal of dignity
@@ -207,12 +223,23 @@ function attach(G, api) {
   };
   function potModel(m) { lathe(m, 0xb0623a, [[0, 0], [0.15, 0], [0.21, 0.08], [0.23, 0.2], [0.19, 0.31], [0.15, 0.34], [0.17, 0.39], [0.15, 0.4], [0, 0.38]]); ball(m, 0xf2ae2e, 0, 0.39, 0, 0.29, 0.09, 0.29); limb(m, 0xf2ae2e, [0.12, 0.38, -0.1], [0.15, 0.24, -0.15], 0.032, 0.04); limb(m, 0xf2ae2e, [-0.09, 0.38, -0.12], [-0.1, 0.3, -0.165], 0.025, 0.03); m.box(0.2, 0.1, 0.02, 0xf4ecd6, 0, 0.17, -0.225); for (const s of [-1, 1]) ball(m, 0xf2ae2e, s * 0.03, 0.17, -0.238, 0.04, 0.03, 0.01); }
 
+  function joints(u, f, who, up) {   // elbows, knees and what swings; a piece made for the right side is mirrored for the left
+    const add = (o, n, fn, s) => { const two = fn.length > 1, q = shape(who + n + (two ? s : ''), m => fn(m, s)); if (s < 0 && !two) q.scale.x = -1; o.add(q); };
+    for (const s of [-1, 1]) {
+      const q = s < 0 ? 'L' : 'R', A = u['arm' + q], L = u['leg' + q]; if (s < 0) A.children[0].scale.x = L.children[0].scale.x = -1;
+      add(u['el' + q] = up(A, 0, f.e), 'F', f.fa, s); if (f.kn) add(u['kn' + q] = up(L, 0, f.kn), 'S', f.sh, s);
+    }
+    u.sway = f.w.map(([on, x, y, z, k, lim, fn], i) => { const o = up(u[on], x, y, z); o.add(shape(who + 'W' + i, fn)); return { o, k, lim, back: z < 0 ? -1 : 1, x: 0, z: 0, vx: 0, vz: 0 }; });
+  }
+
   function puppet(who) {
     const f = FIG[who], g = new THREE.Group(), u = g.userData, up = (o, x, y, z) => { const q = new THREE.Group(); q.position.set(x, y, z || 0); o.add(q); return q; };
     Object.assign(u, { kind: 'tale', who, g, t: Math.random() * 9, ph: 0, sp: 0, blink: 2, m: 0, gest: 0, talk: 0, h: 1.7, r1: Math.random() });
     u.body = up(g, 0, f.h); u.body.add(shape(who + 'B', f.b)); u.head = up(u.body, 0, f.n, f.nz); u.head.add(shape(who + 'H', f.hd)); u.hk = f.k;
     for (const s of [-1, 1]) { const a = up(u.body, s * f.s[0], f.s[1]), l = up(g, s * f.l, f.h); a.add(shape(who + 'A' + (f.a.length > 1 ? s : ''), m => f.a(m, s))); l.add(shape(who + 'L' + (f.g.length > 1 ? s : ''), m => f.g(m, s))); u[s < 0 ? 'armL' : 'armR'] = a; u[s < 0 ? 'legL' : 'legR'] = l; }
+    if (f.fa) joints(u, f, who, up);
     u.mouth = shape('talemouth', m => m.add(BALL, 0x5a1a26)); u.mouth.castShadow = false; u.mouth.position.set(0, f.mouth[0], f.mouth[1]); u.mw = f.mouth[2]; u.head.add(u.mouth);
+    if (f.m2) W.onPiece('s_tl_' + who + 'H', () => { u.mouth.position.set(0, f.m2[0], f.m2[1]); u.mw = f.m2[2]; });   // the sculpted face is flatter there than the ball
     const L = f.lid; u.lids = shape(who + 'E', m => { for (const s of [-1, 1]) ball(m, L[4], s * L[0], L[1], L[2] - L[3] * 0.35, L[3] * 2.1, L[3] * 2.4, L[3] * 1.5); }); u.lids.castShadow = false; u.lids.visible = false; u.head.add(u.lids);
     if (f.x) f.x(u);
     g.scale.setScalar((W.CHAR_K || 0.77) * f.k); u.k0 = g.scale.y; u.voice = { sex: 'm', pitch: 1, quirk: 'plain' };
@@ -220,7 +247,30 @@ function attach(G, api) {
   }
   T.make = puppet;
 
-  const pose = { aL: [0, 0], aR: [0, 0] };
+  const pose = { aL: [0, 0], aR: [0, 0], eL: 0, eR: 0 };
+  // Figures with joints: how far the elbows bend and what the shoulders do about it (before a move of the war has its say)...
+  function bend(u, ps, w, run) {
+    const t = u.t, L = pose.aL, R = pose.aR, e = 0.22 + Math.sin(t * 1.3 + u.r1 * 5) * 0.05 + run * 0.95; pose.eL = e + w * 0.35; pose.eR = e - w * 0.35;
+    if (ps === 'talk') { const g = u.gest, q = Math.sin(t * 2.3) * 0.5 + Math.sin(t * 3.7 + 1) * 0.5; L[0] -= 0.42 * g; R[0] -= 0.36 * g; pose.eL = ease(pose.eL, 1.25 + q * 0.45, g); pose.eR = ease(pose.eR, 1.1 - Math.sin(t * 2.9 + 2) * 0.45, g); }
+    else if (ps === 'cheer') pose.eL = pose.eR = 0.35 + Math.sin(t * 11) * 0.2; else if (ps === 'wave') { L[1] *= 0.5; R[1] *= 0.5; pose.eL = pose.eR = 0.25; } else if (ps === 'phone') { L[0] = 1.0; pose.eL = 1.95; }
+    if (u.pot && u.pot.visible) { L[0] = 0.62; L[1] = -0.12; pose.eL = 1.0; }
+    if (u.who === 'holmes' && !ps) { const k = clamp(Math.sin(t * 0.37 + u.r1 * 6) * 3 - 1.4, 0, 1) * (1 - run); R[0] = 0.45 + k * 0.62; R[1] = 0.05 - k * 0.3; pose.eR = 1.2 + k * 0.42; L[0] = -0.2 + w * 0.3; pose.eL = 0.9; }   // now and then the lens goes up to his eye
+    if (u.car && u.car.visible) { L[0] = R[0] = 0.86; L[1] = R[1] = -0.2; pose.eL = pose.eR = 0.35; }
+  }
+  // ... and then: elbows, knees, the weight from one leg to the other, hair and scarves that come after, a blink that sometimes comes twice.
+  function flex(u, f, dt, k, run, g) {
+    const t = u.t, go = Math.min(1, u.sp * 1.2), c = Math.cos(u.ph), car = u.car && u.car.visible, B = u.body, H = u.head.rotation, yaw = clamp(Math.atan2(Math.sin(g.rotation.y - (u.yw || 0)), Math.cos(g.rotation.y - (u.yw || 0))) / Math.max(dt, 0.004), -5, 5); u.yw = g.rotation.y;
+    u.elL.rotation.x += (pose.eL - u.elL.rotation.x) * k; u.elR.rotation.x += (pose.eR - u.elR.rotation.x) * k;
+    if (u.knL) { u.knL.rotation.x = -Math.max(0, -c) * go * (0.55 + 0.7 * run); u.knR.rotation.x = -Math.max(0, c) * go * (0.55 + 0.7 * run); }
+    const sh = Math.sin(t * 0.55 + u.r1 * 8) * (1 - go); B.position.x = sh * 0.014; B.rotation.z = -sh * 0.022 + Math.sin(u.ph) * go * (f.kn ? 0.03 : 0.075); B.rotation.y = Math.sin(u.ph) * go * 0.1; H.z -= B.rotation.z * 0.7;   // short legs waddle
+    if (car) { B.position.x = 0; B.rotation.y = 0; B.rotation.z = Math.sin(t * 23) * 0.012; u.car.position.y = Math.abs(Math.sin(t * 19)) * 0.012; for (const q of u.whl) q.rotation.x -= Math.max(u.sp, 8) * dt * 2.6; }
+    if (u.leaf) { const q = clamp((u.noseL - 0.9) / 2.5, 0, 1); u.leaf.visible = q > 0; if (q > 0) { u.leaf.position.set(0, 0.21, -0.185 - u.noseL * 0.94); u.leaf.scale.setScalar(0.4 + q * 1.2); u.leaf.rotation.z = Math.sin(t * 9) * 0.15; } }
+    for (const q of u.sway) {
+      const head = q.o.parent === u.head, px = (head ? -H.x : 0) - B.rotation.x, tx = clamp((-(u.sp * 0.075 + (car ? 0.5 : 0)) * q.back + Math.sin(t * 1.4 + 1) * 0.02 - Math.abs(c) * go * 0.07 * q.back) * q.k + px, q.lim[0], q.lim[1]), tz = clamp((-yaw * 0.09 * q.back + Math.sin(t * 1.1) * 0.02) * q.k - (head ? H.z : 0) - B.rotation.z, -q.lim[2], q.lim[2]), h = Math.min(dt, 0.033);
+      q.vx += ((tx - q.x) * 70 - q.vx * 7) * h; q.vz += ((tz - q.z) * 70 - q.vz * 6) * h; q.x = clamp(q.x + q.vx * h, q.lim[0], q.lim[1]); q.z = clamp(q.z + q.vz * h, -q.lim[2], q.lim[2]); q.o.rotation.set(q.x, 0, q.z);
+    }
+    if (u.blink > 1) u.two = Math.random() < 0.3; else if (u.two && u.blink < dt) { u.two = false; u.blink = 0.27; }
+  }
   function animate(g, speed, dt, ps) {
     const u = g.userData, s = FIG[u.who]; dt = Math.min(dt, 0.1); u.anF = frame; u.t += dt; u.sp += ((speed || 0) - u.sp) * Math.min(1, dt * 9);
     const t = u.t, run = clamp(u.sp / 3, 0, 1), big = g.scale.y / u.k0; u.ph += u.sp * dt * 3.4 / big; const w = Math.sin(u.ph) * (0.25 + 0.5 * run) * Math.min(1, u.sp * 1.5), hop = Math.abs(Math.cos(u.ph)) * 0.05 * Math.min(1, u.sp);
@@ -236,14 +286,16 @@ function attach(G, api) {
     else if (ps === 'cheer') { const q = Math.abs(Math.sin(t * 7)); pose.aL = [2.7 + Math.sin(t * 11) * 0.2, 0.3]; pose.aR = [u.hold ? 1.6 : 2.7 - Math.sin(t * 11) * 0.2, 0.3]; y += q * 0.12; nod = 0.12; }
     else if (ps === 'wave') { pose.aL[0] = u.pot ? pose.aL[0] : 0.1; const a = u.pot ? pose.aR : pose.aL; a[0] = 2.5; a[1] = 0.35 + Math.sin(t * 8) * 0.35; tilt += 0.08; }
     else if (ps === 'phone') { pose.aL[0] = 2.2; pose.aL[1] = -0.25; }
+    if (u.sway) bend(u, ps, w, run);
     if (u.over) u.over(pose, u);   // a move of the war
-    if (car || mort) { pose.aL[0] = car ? 1.15 : pose.aL[0]; if (car) pose.aR = [1.15, -0.1]; }
+    if (car || mort) { pose.aL[0] = car && !u.sway ? 1.15 : pose.aL[0]; if (car && !u.sway) pose.aR = [1.15, -0.1]; }
     const k = Math.min(1, dt * 12), A = u.armL.rotation, Z = u.armR.rotation; A.x += (pose.aL[0] - A.x) * k; A.z += (-pose.aL[1] - A.z) * k; Z.x += (pose.aR[0] - Z.x) * k; Z.z += (pose.aR[1] - Z.z) * k;
     if (u.lance) u.lance.rotation.x = -Z.x + (u.level ? -1.5 : 0.04); if (u.axe) u.axe.rotation.x = -Z.x * 0.85; if (u.broom) u.broom.rotation.x = -Z.x + 0.05;
     u.head.rotation.x += (nod - u.head.rotation.x) * k; u.head.rotation.z = tilt; u.head.rotation.y = Math.sin(t * 0.41 + u.r1 * 9) * 0.16 * (ps === 'talk' ? 0.4 : 1);
     if (s.paper) { u.body.rotation.z = Math.sin(t * 1.3) * 0.05; u.body.rotation.x = Math.sin(t * 0.9) * 0.05; }
-    u.body.rotation.x = s.paper ? u.body.rotation.x : -lean; u.body.position.y = s.h + y / u.k0 + (car ? 0.18 : 0) + (mort ? 0.25 + Math.sin(t * 2.6) * 0.09 : 0);
+    u.body.rotation.x = s.paper ? u.body.rotation.x : -lean; u.body.position.y = s.h + y / u.k0 + (car ? 0.26 : 0) + (mort ? 0.25 + Math.sin(t * 2.6) * 0.09 : 0);
     if (mort) u.body.rotation.z = Math.sin(t * 1.9) * 0.07;
+    if (u.sway) flex(u, s, dt, k, run, g);
     if (u.horse) u.horse.rotation.x = Math.sin(u.ph * 2) * 0.12 * run + Math.sin(t * 0.9) * 0.03;
     if (u.heart) { const b = Math.pow(Math.abs(Math.sin(t * 2.6)), 6); u.heart.scale.setScalar(1 + b * 0.35); u.heart.material.color.setRGB(0.85 + b * 0.15, 0.22 + b * 0.2, 0.25 + b * 0.15); }
     if (u.nose) { const L = u.noseT || 0.27; u.noseL += (L - u.noseL) * Math.min(1, dt * 7); u.nose.scale.set(1, 1, u.noseL); }
@@ -293,7 +345,7 @@ function attach(G, api) {
     alice: [2.6, 1.7, null, (c, k, dt) => { const s = 1 + 2.3 * Math.sin(Math.min(1, k * 1.25) * Math.PI); c.obj.scale.setScalar(c.obj.userData.k0 * s); c.y = k < 0.55 ? Math.sin(k / 0.55 * Math.PI) * 1.2 : 0; if (k > 0.55 && !c.did) { c.did = 1; W.burst(c.x, c.obj.position.y + 0.3, c.z, '💨', 8, { spread: 5, up: 1.5 }); for (const m of foesNear(c.x, c.z, 4)) strike(m, 1.1, 'STOMP!', { stun: 1 }, flat(c, m)); } }, c => { c.obj.scale.setScalar(c.obj.userData.k0); }],
     toad: [11, 1.5, (c, m) => { c.obj.userData.car.visible = true; c.dir = flat(c, m); W.burst(c.x, c.obj.position.y + 0.4, c.z, '💨', 5, { spread: 1.5, up: 1 }); }, (c, k, dt) => { const e = { x: c.x + c.dir.x * 15 * dt, z: c.z + c.dir.z * 15 * dt }; W.collide(e, 0.6); c.x = e.x; c.z = e.z; c.obj.rotation.y = Math.atan2(-c.dir.x, -c.dir.z); for (const m of foesNear(c.x, c.z, 1.9)) if (!c.hits.has(m)) { c.hits.add(m); strike(m, 1.2, 'HONK HONK!', { stun: 0.8, knock: m.blot ? 0 : 5 }, c.dir); } }, c => { c.obj.userData.car.visible = false; }],
     pooh: [10, 1.1, (c, m) => { c.obj.userData.pot.visible = false; const o = shape('honeypot', potModel); o.scale.setScalar(0.7); W.scene.add(o); c.shot = { o, x: c.x, z: c.z, y: c.obj.position.y + 1.1, m }; }, (c, k) => { const s = c.shot; if (!s.o) return; const q = Math.min(1, k * 1.5), x = s.x + (s.m.x - s.x) * q, z = s.z + (s.m.z - s.z) * q, y1 = s.m.obj.position.y + 0.7; s.o.position.set(x, s.y + (y1 - s.y) * q + Math.sin(q * Math.PI) * 2, z); s.o.rotation.x = q * 9; if (q >= 1) { W.scene.remove(s.o); s.o = null; W.burst(x, y1, z, '🍯', 5, { spread: 2.2, up: 2.5 }); for (const m of foesNear(x, z, 3.2)) strike(m, 0.75, 'STICKY!', { stun: 2.6, knock: 0 }, flat(c, m)); } }, c => { c.obj.userData.pot.visible = true; if (c.shot && c.shot.o) W.scene.remove(c.shot.o); }],
-    holmes: [6, 1.3, null, (c, k, dt, m) => { c.obj.userData.over = p => { p.aR[0] = 1.55; p.aL[0] = -0.4; }; if (k > 0.5 && !c.did) { c.did = 1; strike(m, 0.8, 'ELEMENTARY!', { stun: 3, knock: 0 }, flat(c, m)); if (!m.dead && F.crack && !m.blot) F.crack(m); } }, c => { c.obj.userData.over = null; }],
+    holmes: [6, 1.3, null, (c, k, dt, m) => { c.obj.userData.over = p => { p.aR[0] = 1.55; p.aL[0] = -0.4; p.eR = 0.1; }; if (k > 0.5 && !c.did) { c.did = 1; strike(m, 0.8, 'ELEMENTARY!', { stun: 3, knock: 0 }, flat(c, m)); if (!m.dead && F.crack && !m.blot) F.crack(m); } }, c => { c.obj.userData.over = null; }],
     pinocchio: [5, 1.2, c => { c.obj.userData.noseT = 7.2; }, (c, k, dt, m) => { if (k < 0.45 && !m.dead) face(c, m); const L = c.obj.userData.noseL * c.obj.scale.y, a = c.obj.rotation.y, fx = -Math.sin(a), fz = -Math.cos(a); for (const q of foesNear(c.x, c.z, L + 1)) { const dx = q.x - c.x, dz = q.z - c.z, al = dx * fx + dz * fz; if (al > 0 && al < L + q.r && Math.abs(dx * fz - dz * fx) < q.r + 0.4 && !c.hits.has(q)) { c.hits.add(q); strike(q, 1, 'BOING!', { stun: 0.6 }, { x: fx, z: fz }); } } if (k > 0.6) c.obj.userData.noseT = 0.27; }, c => { c.obj.userData.noseT = 0.27; }],
     quixote: [12, 1.6, (c, m) => { c.dir = flat(c, m); c.obj.userData.level = 1; }, (c, k, dt) => { const e = { x: c.x + c.dir.x * 11 * dt, z: c.z + c.dir.z * 11 * dt }; W.collide(e, 0.5); c.x = e.x; c.z = e.z; c.y = Math.abs(Math.sin(k * 14)) * 0.3; c.v = 8; c.obj.rotation.y = Math.atan2(-c.dir.x, -c.dir.z); for (const m of foesNear(c.x + c.dir.x, c.z + c.dir.z, 1.9)) if (!c.hits.has(m)) { c.hits.add(m); strike(m, 1.5, 'FOR DULCINEA!', { stun: 1, knock: m.blot ? 0 : 6 }, c.dir); } }, c => { c.obj.userData.level = 0; c.v = 0; }],
     tin: [2.2, 1.3, null, (c, k, dt) => { c.obj.rotation.y += dt * 13; c.obj.userData.over = p => { p.aR[0] = 1.5; p.aR[1] = 0.6; p.aL[0] = 0.6; p.aL[1] = 1.2; }; for (const m of foesNear(c.x, c.z, 2.9)) if (!c.hits.has(m)) { c.hits.add(m); strike(m, 1.2, 'PARDON ME!', { stun: 0.7 }, flat(c, m)); } }, c => { c.obj.userData.over = null; }],
