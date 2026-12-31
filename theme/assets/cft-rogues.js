@@ -67,13 +67,14 @@ function attach(G, api) {
       for (const s of [-1, 1]) { m.box(0.42, 0.62, 0.06, 0x1f1a3d, s * 0.3, 1.95, 0, 0, s * 0.25, 0); m.box(0.35, 0.5, 0.02, 0xdcc8ff, s * 0.3 - s * 0.008, 1.96, -0.035, 0, s * 0.25, 0); }
     }));
     const b = new THREE.Mesh(BALL, VIOLET); b.scale.setScalar(0.2); b.position.set(0.24, 3.42, 0); g.add(b);
-    const l = W.label('1', { size: 44, height: 0.3, bg: '#ff3b30', fg: '#ffffff' }); l.position.set(0.3, 3.5, 0); g.add(l);
+    const l = W.label('1', { size: 44, height: 0.3, bg: '#ff3b30', fg: '#ffffff' }); l.position.set(0.24, 3.7, 0); g.add(l);
     return g;
   };
+  const PANE = new THREE.MeshPhongMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.15, shininess: 160, specular: 0xffffff, depthWrite: false });
   // the Odd Machine: old, round, a bit shy, on four small feet
   S.props.machine = function (scratch, col) {
-    const g = new THREE.Group(), c = col || 0x2f9f97;
-    g.add(shape('oddmachine' + c, m => {
+    const g = new THREE.Group(), b = new THREE.Group(), c = col || 0x2f9f97; g.add(b);   // b: all but the feet, it sways on them
+    const box = shape('oddmachine' + c, m => {
       m.box(1.12, 1.86, 0.78, c, 0, 1.13, 0); m.add(GEO.CYL, c, 0, 2.05, 0, 0, 0, 1.5708, 0.36, 1.12, 0.78);
       m.box(0.66, 1.0, 0.04, 0x16303a, -0.15, 1.42, -0.39); for (let i = 0; i < 9; i++) { m.add(GEO.CYL, [0xff5c8a, 0xffc21f, 0x7fe0c8, 0xa78bff, 0xffa53d][i % 5], -0.36 + (i % 3) * 0.21, 1.14 + Math.floor(i / 3) * 0.31, -0.4, 0, 0, 0, 0.13, 0.21, 0.08); }
       m.box(0.72, 0.05, 0.07, 0xf4efe2, -0.15, 1.95, -0.4); m.box(0.72, 0.05, 0.07, 0xf4efe2, -0.15, 0.9, -0.4);
@@ -81,9 +82,23 @@ function attach(G, api) {
       m.box(0.05, 0.16, 0.05, 0x1f1a3d, 0.37, 1.12, -0.4); m.box(0.56, 0.22, 0.05, 0x16303a, -0.12, 0.58, -0.39); m.box(0.5, 0.05, 0.08, 0xf4efe2, -0.12, 0.7, -0.4);
       for (const x of [-0.42, 0.42]) for (const z of [-0.25, 0.25]) { m.add(GEO.CYL, 0x8a8a92, x, 0.13, z, 0, 0, 0, 0.12, 0.18, 0.12); m.add(GEO.SPHERE, 0x4a4038, x, 0.05, z - 0.05, 0, 0, 0, 0.2, 0.1, 0.3); }
       for (const x of [-0.2, 0.2]) { m.add(GEO.SPHERE, 0xffffff, x, 2.13, -0.37, 0, 0, 0, 0.2, 0.2, 0.1); m.add(GEO.SPHERE, 0x1f1a3d, x, 2.12, -0.42, 0, 0, 0, 0.09, 0.11, 0.05); }
-    }));
-    const l = W.label('YES', { size: 40, height: 0.13, bg: 'rgba(255,255,255,0)', fg: '#ffffff' }); l.position.set(0.37, 1.45, -0.5); g.add(l);
-    if (scratch !== false) g.add(shape('scratch', m => { for (let i = 0; i < 4; i++) m.box(0.028, 0.5 - i * 0.06, 0.02, 0xf2efe6, 0.27 + i * 0.075, 0.72 + i * 0.03, -0.4, 0, 0, 0.45 + i * 0.05); }));
+    });
+    b.add(W.usePiece(box, 's_oddmachine', c));
+    const l = W.label('YES', { size: 40, height: 0.13, bg: 'rgba(255,255,255,0)', fg: '#ffffff' }); l.position.set(0.37, 1.45, -0.5); b.add(l); W.onPiece('s_oddmachine', () => { l.visible = false; });   // the sculpted button has its own YES
+    const u = { t: G.rt.t, ph: 0, w: 0, next: rnd(1, 4), feet: [], lid: null };   // tools/models_vil2.py: lids that blink, boots that step, a real pane
+    W.onPiece('s_oddlid', () => { u.lid = W.pieceMesh('s_oddlid', c); u.lid.position.set(0, 2.035, -0.322); u.lid.rotation.x = -0.3; b.add(u.lid); });
+    W.onPiece('s_oddglass', p => { const q = new THREE.Mesh(p, PANE); q.renderOrder = 2; b.add(q); });
+    W.onPiece('s_oddfoot', () => { for (const x of [-0.4, 0.4]) for (const z of [-0.22, 0.22]) { const q = W.pieceMesh('s_oddfoot'); q.position.set(x, 0.24, z); g.add(q); u.feet.push(q); } });
+    box.onBeforeRender = () => {   // it lives whenever it is in view, whoever moves it: the waddle comes from the ground it covers
+      const t = G.rt.t, dt = Math.min(0.1, t - u.t), p = g.position; if (dt <= 0) return; u.t = t;
+      const v = u.x == null ? 0 : Math.hypot(p.x - u.x, p.z - u.z) / dt; u.x = p.x; u.z = p.z;
+      u.w += (clamp(v > 40 ? 0 : v / 3, 0, 1) - u.w) * Math.min(1, dt * 8); u.ph += dt * (5 + Math.min(v, 12) * 0.9) * (u.w > 0.03 ? 1 : 0);
+      const w = u.w, s = Math.sin(u.ph), hum = Math.sin(t * 6);
+      b.rotation.set(-0.09 * w, s * 0.05 * w, Math.sin(u.ph - 0.5) * 0.12 * w + Math.sin(t * 1.1) * 0.012); b.position.y = Math.abs(Math.cos(u.ph)) * 0.07 * w + 0.006 + hum * 0.004; b.scale.y = 1 + hum * 0.004 + Math.sin(u.ph * 2) * 0.025 * w;
+      u.feet.forEach((f, i) => { const a = u.ph + (i === 0 || i === 3 ? 0 : Math.PI), up = Math.max(0, Math.sin(a)); f.position.y = 0.24 + up * 0.12 * w; f.position.z = (i % 2 ? 0.22 : -0.22) + Math.cos(a) * 0.1 * w; f.rotation.x = -Math.cos(a) * 0.35 * up * w; });
+      if (u.lid) { if (t > u.next + 0.26) u.next = t + (Math.random() < 0.2 ? 0.12 : rnd(1.6, 5)); const k = t > u.next ? Math.sin(Math.min(1, (t - u.next) / 0.26) * Math.PI) : 0, rest = -0.3 + 0.42 * w; u.lid.rotation.x = rest + (-0.94 - rest) * k; }
+    };
+    if (scratch !== false) b.add(shape('scratch', m => { for (let i = 0; i < 4; i++) m.box(0.028, 0.5 - i * 0.06, 0.02, 0xf2efe6, 0.27 + i * 0.075, 0.72 + i * 0.03, -0.4, 0, 0, 0.45 + i * 0.05); }));
     g.userData = Object.assign(g.userData, { kind: 'thing', h: 2.2 });
     return g;
   };
@@ -106,13 +121,36 @@ function attach(G, api) {
     })].concat(legs), (g, dt, sp) => stride(g, legs, dt, sp, 0.035));
   };
   S.megas.mast = function () {
-    const legs = legsOf('mastleg', 0x5b3fa0, 0x3a2b5c, 3, 0.55, 0.26);
-    return boss([shape('megamast', m => {
+    const b = shape('megamast', m => {
       m.add(GEO.CYL, 0x3a2b5c, 0, 0.56, 0, 0, 0, 0, 0.62, 0.08, 0.62); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785, c = Math.cos(a), s = Math.sin(a); m.add(GEO.CYL, 0x8b6cd0, c * 0.13, 1.0, s * 0.13, s * -0.1, 0, c * 0.1, 0.04, 0.95, 0.04); }
       for (let y = 0; y < 5; y++) { m.box(0.32 - y * 0.03, 0.025, 0.025, 0xcbb7ff, 0, 0.66 + y * 0.17, -0.13, 0, 0, y % 2 ? 0.5 : -0.5); m.box(0.025, 0.025, 0.32 - y * 0.03, 0xcbb7ff, 0.13, 0.66 + y * 0.17, 0, y % 2 ? 0.5 : -0.5, 0, 0); }
       m.box(0.52, 0.42, 0.12, 0x1f1a3d, 0, 1.42, -0.12); m.box(0.46, 0.35, 0.02, 0xe8dcff, 0, 1.42, -0.185); eyes(m, 1.46, -0.19, 0.75, 0.1, true); m.box(0.2, 0.05, 0.02, 0xff3b30, 0, 1.31, -0.2);
       for (const s of [-1, 1]) { m.add(new THREE.CylinderGeometry(0.17, 0.05, 0.1, 18).toNonIndexed(), 0xf4f1ff, s * 0.36, 1.2, -0.05, 0, 0, s * -1.3); m.add(GEO.CYL, 0xff3b30, s * 0.14, 1.72, 0, 0, 0, s * -0.2, 0.025, 0.24, 0.025); m.add(GEO.SPHERE, 0xff3b30, s * 0.165, 1.85, 0, 0, 0, 0, 0.07, 0.07, 0.07); }
-    })].concat(legs), (g, dt, sp) => stride(g, legs, dt, sp, 0.04));
+    });
+    // the sculpted one comes in parts (tools/models_vil2.py): ears that listen round, springy antennas, lids, brows, two arms that want you
+    const part = (n, k, x, y, z) => { const h = new THREE.Group(); h.position.set(x, y, z); b.add(h); W.onPiece(n, () => { const q = W.pieceMesh(n); q.scale.x = k; h.add(q); }); return h; };
+    const both = (n, x, y, z) => [-1, 1].map(s => part(n, s, s * x, y, z));
+    const ears = both('s_mastear', 0.335, 1.455, -0.035), ants = both('s_mastant', 0.14, 1.675, 0), arms = both('s_mastarm', 0.185, 1.09, 0), lid = part('s_mastlid', 1, 0, 1.495, -0.128), brow = part('s_mastbrow', 1, 0, 1.6, -0.185);
+    // three legs with knees, spread like a camera stand's
+    const OUT = 0.475, legs = [0, 1, 2].map(i => {
+      const an = i / 3 * 6.283 + 0.5, q = new THREE.Group(), k = new THREE.Group(); q.position.set(Math.cos(an) * 0.245, 0.52, Math.sin(an) * 0.245); k.position.y = -0.27; k.rotation.order = 'ZYX';
+      q.add(shape('mastleg', m => m.add(GEO.CYL, 0x5b3fa0, 0, -0.135, 0, 0, 0, 0, 0.1, 0.27, 0.1)), k); k.add(shape('mastshin', m => { m.add(GEO.CYL, 0x5b3fa0, 0, -0.13, 0, 0, 0, 0, 0.09, 0.26, 0.09); m.add(GEO.SPHERE, 0x3a2b5c, 0, -0.24, -0.06, 0, 0, 0, 0.2, 0.09, 0.32); }));
+      return { q, k, x: -Math.sin(an) * OUT, z: Math.cos(an) * OUT, a: i * 2.0944 };
+    });
+    let t = 0, w = 0, next = 2, a = 0, va = 0, was = 0; const pose = arms.map(() => ({ x: 0.7, z: 0.35 }));
+    const anim = (g, dt, sp) => {
+      const u = g.userData, d = Math.min(0.05, dt); t += d; w += ((sp > 0.05 ? 1 : 0) - w) * Math.min(1, d * 5); u.phase += dt * (1.8 + sp * 1.3);
+      for (const l of legs) { const s = Math.sin(u.phase + l.a), up = Math.max(0, Math.cos(u.phase + l.a)) * w, x = l.x + s * 0.42 * w + up * 0.3; l.q.rotation.set(x, 0, l.z); l.k.rotation.set(-x - up * 0.45, 0, -l.z); }   // the foot stays level, and lifts on its way forward
+      b.rotation.z = Math.sin(u.phase) * 0.05 * w + Math.sin(t * 1.3) * 0.015; b.rotation.x = -0.04 * w + Math.sin(t * 0.9) * 0.012; b.position.y = Math.abs(Math.sin(u.phase * 1.5)) * 0.025 * w;
+      va += (-a * 130 - va * 5) * d - (b.rotation.z - was) * 26 + (Math.sin(t * 0.8) > 0.995 ? 0.5 : 0); was = b.rotation.z; a = clamp(a + va * d, -0.6, 0.6);
+      ants.forEach((q, i) => q.rotation.set(a * 0.4, 0, (i ? -0.2 : 0.2) + a));
+      ears.forEach((q, i) => { const s = i ? 1 : -1; q.rotation.y = s * 0.2 * Math.sin(t * 1.1 + i) + 0.35 * Math.sin(t * 0.6); q.rotation.z = s * 0.12 * Math.sin(t * 2.3 + i * 2); });
+      const turn = Math.floor(t / 2.6) % 4;   // left waves, both reach out, right waves, both reach out
+      arms.forEach((q, i) => { const s = i ? 1 : -1, hi = turn === i * 2, e = Math.min(1, d * 7); pose[i].x += ((hi ? 2.15 : 0.95 + Math.sin(t * 5 + i * 1.5) * 0.18) - pose[i].x) * e; pose[i].z += ((hi ? 0.8 + Math.sin(t * 11) * 0.38 : 0.28) - pose[i].z) * e; q.rotation.set(pose[i].x, 0, s * pose[i].z); });
+      if (t > next + 0.24) next = t + (Math.random() < 0.25 ? 0.1 : rnd(1.5, 4)); const k = t > next ? Math.sin(Math.min(1, (t - next) / 0.24) * Math.PI) : 0;
+      lid.rotation.x = -1.5 * k + 0.08 * Math.sin(t * 0.7); brow.position.y = 1.6 + 0.012 * Math.sin(t * 2.1) - 0.02 * k;
+    };
+    const g = boss([b].concat(legs.map(l => l.q)), anim); anim(g, 0.01, 0); return g;
   };
 
   // ------------------------------------------------------------------ the bosses, all three the same way: normal hits don't wear them down, your progress does
@@ -367,7 +405,7 @@ function attach(G, api) {
     return l;
   }
   const settle = (r, x, z, y) => { r.at = { x, z, y: y == null ? gy(x, z) : y }; if (!r.mach) { r.mach = S.props.machine(); put(r, r.mach, x, z, r.at.y); } r.mach.position.set(x, r.at.y, z); const p = P(); r.mach.rotation.y = Math.atan2(x - p.x, z - p.z); r.hum = 0; };
-  const humTick = (r, dt) => { const d = dist(r.at, P()); r.hum -= dt; if (r.hum < 0 && d < 45) { r.hum = 1.6; synth().chirp(98, 100, 1.2, 'triangle', 0.05 * (1 - d / 50)); } r.mach.position.y = r.at.y + Math.abs(Math.sin(G.rt.t * 3)) * 0.03; };
+  const humTick = (r, dt) => { const d = dist(r.at, P()); r.hum -= dt; if (r.hum < 0 && d < 45) { r.hum = 1.6; synth().chirp(98, 100, 1.2, 'triangle', 0.05 * (1 - d / 50)); } r.mach.position.y = r.at.y; };   // it hums and sways by itself (S.props.machine)
   const reached = r => { const p = P(); return dist(r.at, p) < 2.6 && Math.abs(p.y - r.at.y) < 2.2; };
   const WAYS = {
     prints: {
@@ -388,7 +426,7 @@ function attach(G, api) {
         const p = P(); if (!r.mach) { const q = spot(24, 36); if (!q) return; settle(r, q.x, q.z); r.a = W.agentOn(q.x, q.z, false); U.toast('🙈 Turn round so that you can\'t see it, then walk backwards (S). The distance is on the arrow.'); }
         const d = dist(r.at, p), see = d < 60 && looking(r.at) > 0.45 && !F.unseen; r.run = see ? Math.min(1, (r.run || 0) + dt * 4) : Math.max(0, (r.run || 0) - dt * 3);
         if (d > 85) { const q = spot(24, 36); if (q) { settle(r, q.x, q.z); r.a = W.agentOn(q.x, q.z, false); } return; }
-        if (r.run > 0.1 && r.a && d < 34) { W.agentAdvance(r.a, 12 * r.run * dt, false); const q = W.agentPoint(r.a); r.at.x = q.x; r.at.z = q.z; r.at.y = gy(q.x, q.z); r.mach.position.set(q.x, r.at.y + Math.abs(Math.sin(G.rt.t * 16)) * 0.16, q.z); r.mach.rotation.set(0, Math.atan2(-q.ux, -q.uz), Math.sin(G.rt.t * 16) * 0.1); if (!(r.say > G.rt.t)) { r.say = G.rt.t + 3; W.pop(q.x, r.at.y + 2.9, q.z, pick(['EEK!', 'DON\'T LOOK!', 'NO PICTURES!']), '#7fe0c8', 1.2); synth().chirp(300, 700, 0.15, 'triangle', 0.08); } }
+        if (r.run > 0.1 && r.a && d < 34) { W.agentAdvance(r.a, 12 * r.run * dt, false); const q = W.agentPoint(r.a); r.at.x = q.x; r.at.z = q.z; r.at.y = gy(q.x, q.z); r.mach.position.set(q.x, r.at.y, q.z); r.mach.rotation.set(0, Math.atan2(-q.ux, -q.uz), 0); if (!(r.say > G.rt.t)) { r.say = G.rt.t + 3; W.pop(q.x, r.at.y + 2.9, q.z, pick(['EEK!', 'DON\'T LOOK!', 'NO PICTURES!']), '#7fe0c8', 1.2); synth().chirp(300, 700, 0.15, 'triangle', 0.08); } }
         else { r.mach.rotation.z = 0; humTick(r, dt); }
         return reached(r);
       },
