@@ -54,6 +54,7 @@ for (const k of ['flirts', 'cheers', 'welcome', 'gift', 'selfie', 'mainLines', '
 all(D.FIRE_LINES, 'folk'); all(D.WACKY.LINES, 'folk'); all(D.CHAOS.FART, 'folk');
 for (const k in D.STORY.SIDES) for (const q of ['say', 'npc', 'hit']) all(D.STORY.SIDES[k][q], 'folk');
 for (const k of ['wrapped', 'popped', 'slow', 'torch', 'phone', 'lookup', 'bump', 'held']) all(D.STORY.ACTLINES[k], 'folk'); for (const q of D.STORY.ACTLINES.hold) add(q[0], 'folk');   // cft-rogues.js
+all(D.ENCORE, 'folk');   // cft-encore.js: what people say while you do the 19 missions
 all(D.SUPER.LIST.find(x => x.id === 'crew').say, 'folk');   // cft-surprise.js, cft-super.js
 all(D.STORY.TAUNT, 'folk'); all(D.BUILD.DRIVERS, 'folk');
 for (const k in D.WRECK) if (/^(CHAIN|LOVED|MEH|HATED|INSIDE|CAUGHT)$/.test(k)) all(D.WRECK[k], 'folk');

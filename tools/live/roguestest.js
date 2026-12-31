@@ -25,7 +25,7 @@ window.__roguesOut = []; window.__roguesDone = false;
   const go = (q, y) => { if (G.setRide) G.setRide(null); W.teleport(q.x, q.z, 0); if (y != null) p.y = y; W.player.vel.set(0, 0, 0); W.player.vy = 0; };
   const lookAt = (q, away) => { const c = W.camera; c.position.set(p.x, p.y + 2, p.z); const k = away ? -1 : 1; c.lookAt(p.x + (q.x - p.x) * k, p.y + 1.5, p.z + (q.z - p.z) * k); c.updateMatrixWorld(); };
   try {
-    const NEW = D.MISSIONS.filter(m => m.ch >= 16 && m.ch <= 19 && !m.extra); ok(!!X && !!Q && NEW.length === 27, 'everything is attached: ' + NEW.length + ' missions, ' + D.SUPER.LIST.length + ' cans, ' + Q.ids.length + ' surprises');
+    const NEW = D.MISSIONS.filter(m => m.ch >= 16 && m.ch <= 19 && !m.extra); ok(!!X && !!Q && NEW.length === 33, 'everything is attached: ' + NEW.length + ' missions, ' + D.SUPER.LIST.length + ' cans, ' + Q.ids.length + ' surprises');
     await ready(); for (const id of G.activeMissions()) G.abandon(id);
     s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 12; s.money = 5000; s.settings.sound = false; s.xp = 60000; s.hp = 1e9; S.state(); F.heal(1e9);
     const home = G.homeSpot(), sp = W.randomWalkSpot(home.x, home.z, 60, 220, (x, z, sg) => sg.car) || W.nearestWalk(home.x + 80, home.z, 200);

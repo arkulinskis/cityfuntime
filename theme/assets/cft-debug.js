@@ -70,6 +70,9 @@ function attach(G) {
       ['🐋 The sky whale', () => { story(); U.toast('🐞 ' + (G.chaos && G.chaos.whale() ? 'Look up in a moment' : 'There is one already')); }],
     ]],
     ['Weird: play', D.EVENTS.filter(e => e.wacky).map(e => [e.n, () => { story(); if (G.fun.event) G.fun.endEvent(); if (!G.fun.startEvent(e.id)) U.toast('🐞 It could not start here (get out of the car, or go where there are people)'); }])],   // cft-wacky.js
+    ...(G.encore ? [['Villain missions: straight to the part you play', D.MISSIONS.filter(m => m.steps.some(q => G.encore.acts.includes(q.act))).map(m => [m.title, () => {   // cft-encore.js
+      story(); for (const id of G.activeMissions()) G.abandon(id); const n = m.steps.findIndex(q => G.encore.acts.includes(q.act)); s().m[m.id] = { s: 'open' }; G.accept(m.id); const g = s().m[m.id]; if (g.st < n) { g.st = n; const q = m.steps[n]; g.k = 0; g.tg = null; if (G.beginStep) G.beginStep(m.id); else if (G.story.ACTS[q.act]) G.story.ACTS[q.act].begin(m.id, q, g); } U.toast('🐞 ' + m.title);
+    }])]] : []),
     ['Figments', [   // the ladder (cft-foes.js)
       ['👾 Meet the next one', () => { story(); if (!G.foes) return; const k = G.foes.order().find(q => !G.foes.met(q)); if (!k) { U.toast('🐞 You know them all'); return; } const p = P(), f = facing(), m = G.fun.spawnMonster(k, p.x + f.x * 12, p.z + f.z * 12); if (m) G.foes.introduce(m); }],
       ['🌈 One of every colour', () => { story(); if (!G.foes) return; const p = P(), f = facing(), ks = G.foes.order(); D.FOES.tints.forEach((t, i) => G.fun.spawnMonster(ks[i % ks.length], p.x + f.x * 11 + f.z * (i - (D.FOES.tints.length - 1) / 2) * 2.2, p.z + f.z * 11 - f.x * (i - (D.FOES.tints.length - 1) / 2) * 2.2, { tint: t.id })); }],

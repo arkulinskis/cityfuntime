@@ -60,7 +60,7 @@ window.__lifeOut = []; window.__lifeDone = false;
     G.rt.t += 60 * LI.CALL.mins + 1; ok(Math.abs(L.figMul(true) - n0) < 0.01, 'and then the day goes on');
 
     // ---------- the last night
-    upTo(6, 2); s.life = { n: 6, start: { 6: 1 }, end: { 5: 1 } }; L.calc(); s.m['z-pan'] = { s: 'active', st: 0, b: s.counters.sat_with || 0, p: 0 }; G.track && G.track('z-pan');
+    upTo(6, 8); s.life = { n: 6, start: { 6: 1 }, end: { 5: 1 } }; L.calc(); s.m['z-pan'] = { s: 'active', st: 0, b: s.counters.sat_with || 0, p: 0 }; G.track && G.track('z-pan');
     s.clock = 14; const dd = s.day; sim(1); for (let i = 0; i < 60 && (s.clock < 20.5 || L.test.talking); i++) { sim(0.5); await sleep(60); }
     ok(s.clock >= 20.5 && s.day === dd, 'her last mission by day: you help until it gets dark (' + s.clock.toFixed(1) + ')'); ok(L.hush() && !G.allow('chaosEvents') && !L.warm(), 'and nothing silly happens that night'); sim(3);
     const one = L.test.one; ok(!!one && L.figMul(true) === 0, 'the last night: one figment, no others'); ok(!!L.goal(), 'the arrow leads to it');
@@ -68,7 +68,7 @@ window.__lifeOut = []; window.__lifeDone = false;
       for (let i = 0; i < 80 && L.test.talking; i++) { const o = document.querySelector('.cft-dlg [data-k]'); if (o) o.click(); else if (document.querySelector('.cft-dlg')) document.querySelector('.cft-dlg').click(); sim(4); await sleep(40); } await sit; sim(150);
       ok((s.counters.sat_with || 0) > 0 && one.obj.scale.x < big * 0.3, 'you sat with it, and it got small (' + big.toFixed(1) + ' -> ' + one.obj.scale.x.toFixed(2) + ')');
       ok(s.day === dd + 1 && s.clock < 8 && !W.cine, 'it is morning, the next day, and you stand up'); }
-    await shut(); done(['z-pan']); L.calc(); G.color.apply();
+    await shut(); done(['z-pan']); for (const id of ['z-noises', 'z-tea', 'z-knob']) delete s.m[id]; L.calc(); G.color.apply();   // a save from before the quiet chapter grew
     ok(L.healed() && W.colorIsOff() && L.figMul(true) === 0 && !G.allow('night') && !G.allow('mega') && G.allow('critters'), 'the ending: full colour everywhere, no figments, the squirrels stay');
     ok(says().every(t => LI.HEALED.includes(t)), 'and the street says good morning');
     L.toggleLoud(); ok(G.allow('mega') && L.figMul(true) === 1 && !W.colorIsOff(), 'whoever misses the fights can let them back in'); L.toggleLoud(); ok(W.colorIsOff(), 'and turn it down again');

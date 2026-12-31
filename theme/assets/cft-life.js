@@ -52,7 +52,7 @@ function attach(G, api) {
     return (SM[id] = n);
   };
   function calc() {
-    const sk = st().skip, got = id => isDone(id) || !!sk[id];   // skip: what an older life had walked past already
+    const sk = st().skip, last = ST[ST.length - 1].spine, over = isDone('z-pan'), got = id => isDone(id) || !!sk[id] || (over && last.includes(id));   // skip: what an older life had walked past already; and a life that has put the pan down stays healed, also when later chapters got more missions
     let i = 0;
     while (i < ST.length && ST[i].spine.every(got)) i++;
     healed = i >= ST.length;
