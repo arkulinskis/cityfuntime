@@ -1235,7 +1235,7 @@ float cftWhole() {
       const fade = 1 / (1 + up * 0.35), sc = o.parent === scene ? (o.scale.x || 1) : 1, e = o.matrixWorld.elements;
       const yaw = !rect ? 0 : o.parent === scene ? (o.rotation.y || 0) : Math.atan2(e[8], e[10]);
       if (b.tall && (b.sunT = (b.sunT || 0) - 1) <= 0) {   // in the sun the real shadow is sharp (cft-gfx NEAR_SHADOW): no soft one on top of it. Asked a few times a second: is there a house towards the sun?
-        b.sunT = 8 + Math.random() * 8; const hl = Math.hypot(sunDir.x, sunDir.z) || 1, el = sunDir.y / hl; let shade = 0;
+        b.sunT = 8 + (i * 5) % 9; const hl = Math.hypot(sunDir.x, sunDir.z) || 1, el = sunDir.y / hl; let shade = 0;
         if (near && nearOn() && W.night < 0.5 && rainNow < 0.4) for (let s = 1.5; s < 46 && !shade; s += 2.2) if (heightAt(_csw.x + sunDir.x / hl * s, _csw.z + sunDir.z / hl * s) > s * el + (_csw.y - gy) + 0.8) shade = 1;
         b.sunTo = near && nearOn() && W.night < 0.5 && rainNow < 0.4 && !shade ? 0 : 1; if (b.sun == null) b.sun = b.sunTo;
       }
