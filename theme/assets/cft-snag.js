@@ -166,7 +166,7 @@ function attach(G, api) {
     W.pop(P().x, P().y + 2.6, P().z, pick(TX.miss), '#ff9a7a', 0.9); g.wait = 0.55; KINDS[g.kind].begin(g);
   }
   function win(g, given) {
-    if (g.over) return; g.over = true; const s = st(), stars = given ? 0 : g.miss ? 1 : g.t < KINDS[g.kind].fast ? 3 : 2, k = g.k, p = P(), x = g.at ? g.at[0] : g.x, y = g.at ? Math.min(g.at[1], g.y + 3) : g.y + 1, z = g.at ? g.at[2] : g.z;
+    if (g.over) return; g.over = true; if (KINDS[g.kind].act) S.eT = G.rt.t + 0.7; const s = st(), stars = given ? 0 : g.miss ? 1 : g.t < KINDS[g.kind].fast ? 3 : 2, k = g.k, p = P(), x = g.at ? g.at[0] : g.x, y = g.at ? Math.min(g.at[1], g.y + 3) : g.y + 1, z = g.at ? g.at[2] : g.z;
     s.n++; api.bump('snags');
     if (stars) {
       s.streak = g.miss ? 0 : s.streak + 1; s.best = Math.max(s.best, s.streak); if (stars === 3) { s.perfect++; api.bump('snagperfect'); }
@@ -191,6 +191,8 @@ function attach(G, api) {
     start(k);
   };
   S.interaction = p => { const g = S.g; if (!g || g.over || g.wait > 0 || !KINDS[g.kind].act || Math.hypot(p.x - g.x, p.z - g.z) > (KINDS[g.kind].reach || 5.5)) return null; return KINDS[g.kind].act(g, p); };
+  // E belongs to a game that is played with E: between its rounds too, and for a moment after it (2026-12-31: with more people about, the next press talked to a stranger)
+  S.ownsE = p => { const g = S.g; return g ? !g.over && !!KINDS[g.kind].act && Math.hypot(p.x - g.x, p.z - g.z) <= (KINDS[g.kind].reach || 5.5) + 0.5 : G.rt.t < (S.eT || 0); };
   S.goal = id => { const g = S.g; return g && g.id === id ? { x: g.x, z: g.z } : null; };
   S.tick = function (dt, paused) {
     const g = S.g; if (!g) return; const p = P(), k = g.k;

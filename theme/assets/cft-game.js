@@ -3029,6 +3029,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (sit) return [sit];
     const sni = G.snag && G.snag.interaction(p);   // a thing that puts up a fight: E is part of it
     if (sni) return [sni];
+    if (G.snag && G.snag.ownsE(p)) return [];   // you are hammering E in a game: a passer-by must not start a talk
     const rfi = G.roofs && G.roofs.interaction(p);   // up on a roof next to something weird: before the shop far below (cft-roofs.js)
     if (rfi) return [rfi];
     // mission steps with a target here
