@@ -79,9 +79,9 @@ window.CFTEncore = { attach(G, api) {
   // that swell: a limb across its length, the chest every way; low quality has the built figure's groups
   const across = (b, child, a) => { if (!b) return; const c = child && child.position, m = c ? max(abs(c.x), abs(c.y), abs(c.z)) : 0; b.scale.set(c && abs(c.x) === m ? 1 : a, !c || abs(c.y) === m ? 1 : a, c && abs(c.z) === m && abs(c.y) !== m ? 1 : a); };
   function inflate(o, f) {
-    const u = o.userData, a = 1 + (f - 1) * 1.1, m = u.model && u.model.bones; if (!u.body || !u.legL) return;
+    const u = o.userData, a = 1 + (f - 1) * 1.5, m = u.model && u.model.bones; if (!u.body || !u.legL) return;
     if (m && m.Spine) {
-      const c = 1 + (f - 1) * 0.62; m.Spine.scale.setScalar(c); if (m.Neck) m.Neck.scale.setScalar(1 / c); for (const s of ['Left', 'Right']) { const sh = m[s + 'Shoulder'], up = m[s + 'UpperArm'], lo = m[s + 'LowerArm'], ul = m[s + 'UpperLeg'], ll = m[s + 'LowerLeg']; if (sh) sh.scale.setScalar(1 / c); across(up, lo, a); if (up && !sh) up.scale.multiplyScalar(1 / c); across(ul, ll, a * 1.06); }
+      const c = 1 + (f - 1) * 0.85; m.Spine.scale.setScalar(c); if (m.Neck) m.Neck.scale.setScalar(1 / c); for (const s of ['Left', 'Right']) { const sh = m[s + 'Shoulder'], up = m[s + 'UpperArm'], lo = m[s + 'LowerArm'], ul = m[s + 'UpperLeg'], ll = m[s + 'LowerLeg']; if (sh) sh.scale.setScalar(1 / c); across(up, lo, a); if (up && !sh) up.scale.multiplyScalar(1 / c); across(ul, ll, a * 1.06); }
       return;
     }
     u.chest = u.chest || u.body.children.filter(c => c.isMesh); for (const c of u.chest) c.scale.set(1 + (f - 1) * 1.05, 1 + (f - 1) * 0.05, 1 + (f - 1) * 1.9); for (const l of [u.legL, u.legR, u.armL, u.armR]) l.scale.set(a, 1, a);
@@ -148,7 +148,7 @@ window.CFTEncore = { attach(G, api) {
     tick(r, dt, ms, step) {
       for (const q of r.list) {
         q.t += dt; q.say -= dt;
-        if (q.s === 'hold') { q.puff = min(1, q.puff + dt * 0.12); inflate(q.obj, 1 + q.puff * 0.32 * (1 + sin(q.t * 17) * 0.12)); if (dist(q) < 12) face(q, P()); anim(q, 0, dt, 'eHold'); if (q.say < 0) { q.say = rnd(4, 8); if (dist(q) < 22) say(q.obj, pick(L.giggles.hold), 2); } }
+        if (q.s === 'hold') { q.puff = min(1, q.puff + dt * 0.12); inflate(q.obj, 1 + q.puff * 0.24 * (1 + sin(q.t * 17) * 0.12)); if (dist(q) < 12) face(q, P()); anim(q, 0, dt, 'eHold'); if (q.say < 0) { q.say = rnd(4, 8); if (dist(q) < 22) say(q.obj, pick(L.giggles.hold), 2); } }
         else if (q.s === 'laugh') { q.lt += dt; inflate(q.obj, 1 + max(0, 0.3 - q.lt) + abs(sin(q.lt * 8)) * 0.04); anim(q, 0, dt, q.lt % 3.4 < 2 ? 'eRoar' : 'cLaugh'); if (q.lt < 4 && (q.ha = (q.ha || 0) - dt) < 0) { q.ha = 0.34; chirp(rnd(330, 620), rnd(260, 420), 0.09, 'triangle', 0.05); burst(q, 1.7, '😂', 1, { spread: 1.5, up: 4 }); } if (q.lt > 7 && ms.k < step.n) { const s = roam(9, 26, (x, z) => r.list.every(o => o === q || near2(o, { x, z }) > 5)); if (s && r.list.filter(o => o.s === 'hold').length < min(3, step.n - ms.k)) { drop(r, q.obj); Object.assign(q, person(r, folk(ms.k + 5 + (r.n = (r.n || 0) + 1)), s.x, s.z), { s: 'hold', puff: 0, say: 1 }); } } }
         else { q.lt += dt; anim(q, 0, dt, 'cFold'); if (q.lt > 9) { q.s = 'hold'; q.puff = 0; } }
       }
@@ -260,7 +260,7 @@ window.CFTEncore = { attach(G, api) {
       r.te = person(r, 'w8', r.c.x, r.c.z, D.STORY.SIDES.club.wash); r.in = 5; U.toast('🧘 They have been breathing in for two hours. Get hold of a foot and let the air out. Somebody a bit high? Jump!');
     },
     tick(r, dt, ms) {
-      r.in -= dt; if (r.in < 0 && r.fin == null) { r.in = rnd(7, 10); const l = pick(L.puff.teach); say(r.te.obj, l, 3); for (const q of r.list) if (q.s === 'full') { q.y = min(1.9, q.y + 0.35); q.fat = min(2.2, q.fat + 0.09); } chirp(300, 620, 0.7, 'sine', 0.04); }
+      r.in -= dt; if (r.in < 0 && r.fin == null) { r.in = rnd(7, 10); const l = pick(L.puff.teach); say(r.te.obj, l, 3); for (const q of r.list) if (q.s === 'full') { q.y = min(1.9, q.y + 0.35); q.fat = min(2.0, q.fat + 0.09); } chirp(300, 620, 0.7, 'sine', 0.04); }
       face(r.te, P()); anim(r.te, 0, dt, 'cYoga');
       for (const q of r.list) {
         q.t += dt; q.say -= dt;
