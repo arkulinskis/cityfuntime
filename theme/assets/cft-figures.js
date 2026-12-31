@@ -1717,7 +1717,7 @@ function create(X) {
   for (const k in FOE_MODELS) { MON_MODELS[k] = [k]; MON_LAZY.add(k); STAND_IN[k] = FOE_MODELS[k].stand; MON_H[k] = FOE_MODELS[k].h; }
   const monSrc = {};
   W.monModels = monSrc;
-  // Street furniture from Blender (tools/prop_models.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
+  // Street furniture from Blender (tools/models_pave.py -> theme/assets/props.glb, 2026-12-15): bevelled, turned and with
   // baked occlusion. The shapes are swapped inside the shared geometries, so everything already standing changes with them.
 
   return { shade, hipsAt, skateLegs, RIDE_FIT, plantFeet, castSrc, modelPeople, modelEntry, hairBend, FACES, syncModels,

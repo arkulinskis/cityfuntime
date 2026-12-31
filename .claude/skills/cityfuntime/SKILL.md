@@ -1187,7 +1187,7 @@ made-up characters kept inside the save. Ages 16+ (kit default); flirting stays 
 
 - The user's target is a photoreal rainy evening: wet dark asphalt, big slabs, puddles, warm lamps and windows, misty blue
   air, dense street furniture. Grey colour blocks keep grey surfaces; only lamp light, lit windows and signs are warm there.
-- Assets: `tools/ground_render.py` (ground, `--masks`), `tools/wall_textures.py` (walls), `tools/prop_models.py` (Blender
+- Assets: `tools/ground_render.py` (ground, `--masks`), `tools/wall_textures.py` (walls), `tools/models_pave.py` (Blender
   street furniture -> `theme/assets/props.glb`). Bump the `?v=` in `loadGroundMaps`, `loadWalls`, `loadProps` after a re-render.
 - Everything lives behind `GFX` (High, Medium). Low (phones) is untouched: check it with `?gfx=low`.
 - Details and gotchas: docs/dev/modules/cft-world.md, "Rainy city pass".
