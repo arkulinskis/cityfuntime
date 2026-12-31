@@ -17,7 +17,7 @@ window.__wackyOut = []; window.__wackyDone = false;
     U.closeAll(); G.rt.busy = false; W.controls.enabled = true; s.settings.sound = false;
     for (const id of G.activeMissions()) G.abandon(id);
     s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 13;
-    ok(!!K && (window.CFT_ONLY || IDS.length === 24), 'the module is attached, ' + IDS.length + ' events');
+    ok(!!K && (window.CFT_ONLY || IDS.length === 23), 'the module is attached, ' + IDS.length + ' events');
     const inList = IDS.filter(id => D.EVENTS.some(e => e.id === id && e.wacky && e.w > 0));
     ok(inList.length === IDS.length, 'all of them are in the random pool');
     ok(IDS.every(id => K.test.EV[id] && D.WACKY.goal[id] > 0 && D.WACKY.secs[id] >= 20 && D.WACKY.secs[id] <= 60), 'each has a goal and lasts 20 to 60 seconds');
