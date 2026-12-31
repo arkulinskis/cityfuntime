@@ -1693,6 +1693,7 @@ function create(X) {
     }
     const mm = X.monModel(kind);   // a rigged, animated figment model once it has loaded (2026-11-19), else the built one
     if (mm) {
+      if (wings) body.remove(wings.wl, wings.wr);   // the stand-in's own
       body.add(mm.obj);
       g.userData = { kind: 'monster', mkind: kind, body, lid: null, wings: null, phase: Math.random() * 6, h: mm.h, hurt: 0, model: mm };
       return g;
