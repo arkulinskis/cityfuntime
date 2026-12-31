@@ -48,9 +48,10 @@ window.__heroOut = []; window.__heroDone = false;
     let hp0 = F.hp(), r; const shut = swing(); F.crack(m, 'dodge'); const open = swing();
     ok(shut > 0 && F.isOpen(m) && open > shut * 2, 'a guarded figment shrugs most of it off (' + shut.toFixed(2) + '), after a dodge the same swing does ' + open.toFixed(2));
     sim(60 * 5); ok(!F.isOpen(m), 'it closes up again'); s.xp = L0;
-    m.wind = m.recover = m.stun = m.grab = 0; F.windUp(m); W.teleport(m.x + 9, m.z + 1); hp0 = F.hp(); const dg0 = c('dodges');
+    m.wind = m.recover = m.stun = m.grab = 0; F.windUp(m); { let to = null; for (let a = 0; a < 6.28 && !to; a += 0.4) { const q = { x: m.x + Math.cos(a) * 9, z: m.z + Math.sin(a) * 9 }; if (W.clearAt(q.x, q.z, 0.6)) { W.teleport(q.x, q.z); if (!F.walled(m)) to = q; } } }   // 9 m away in the open: behind a house it would not strike at all
+    hp0 = F.hp(); const dg0 = c('dodges');
     const mk = m.from || m.mark; r = F.strike(m);
-    if (r !== 'dodge') info('strike said ' + r + ', awake ' + F.awake() + ', from ' + JSON.stringify(mk || null) + ', me ' + pp.x.toFixed(1) + ' ' + pp.z.toFixed(1) + ', t ' + G.rt.t.toFixed(2) + ', dodges +' + (c('dodges') - dg0));
+    if (r !== 'dodge') info('strike said ' + r + ', walled ' + F.walled(m) + ', wind ' + (m.wind || 0).toFixed(2) + ', awake ' + F.awake() + ', from ' + JSON.stringify(mk || null) + ', me ' + pp.x.toFixed(1) + ' ' + pp.z.toFixed(1) + ', t ' + G.rt.t.toFixed(2) + ', dodges +' + (c('dodges') - dg0));
     ok(r === 'dodge' && c('dodges') === dg0 + 1 && F.hp() === hp0, 'stepping out of reach before the strike = DODGED');
     W.teleport(m.x + f0.x * -1.5, m.z + f0.z * -1.5); hp0 = F.hp();
     r = F.strike(m);

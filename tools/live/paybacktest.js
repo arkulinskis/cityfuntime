@@ -48,7 +48,7 @@ window.__payOut = []; window.__payDone = false;
     }
     if (want('king')) {
       calmStreet(); s.counters.smash_gnome = D.PAYBACK.king.after; step(40); s.counters.smash_gnome++; step(110); ok(Y.boss && Y.boss.id === 'king', 'too many gnomes: the king comes out'); const b = Y.boss;
-      ok(b.pads.length >= 5 && b.fairies.length === 3 && b.throne.visible, 'mushrooms, three fairies, a throne'); Y.test.hurt({ word: '' }); ok(b.hp === 100, 'on his throne nothing reaches him'); await snap();
+      ok(b.pads.length >= 5 && b.fairies.length === 3 && b.throne.visible, 'mushrooms (' + b.pads.length + '), ' + b.fairies.length + ' fairies, a throne (' + b.throne.visible + ', part ' + b.ph + ')'); Y.test.hurt({ word: '' }); ok(b.hp === 100, 'on his throne nothing reaches him'); await snap();
       let tiny = false, bounced = false; const wb = W.pop; W.pop = function (x, y, z, t) { if (t === 'BOING!') bounced = true; return wb.apply(this, arguments); };
       const watch = () => { if (Y.boss && Y.boss.ph === 1 && W.avatar.scale.x < 0.6) tiny = true; if (Y.boss && Y.boss.ph === 2 && !bounced && !Y.boss.act) { const q = Y.boss.pads.find(e => e.pad && e.s > 0.4); if (q) { p.x = q.x; p.z = q.z; W.player.grounded = true; } } };
       const st0 = step; const T1 = simT; const seen = new Set(); while (simT - T1 < 260 && Y.boss && !Y.boss.leaving) { bot(); watch(); if (Y.boss.act) seen.add(Y.boss.act.id); if (F.hp() < F.maxHp() * 0.35) F.heal(9999); st0(1); if (Math.floor(simT * 30) % 45 === 0) await sleep(0); } W.pop = wb;
