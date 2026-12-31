@@ -26,7 +26,7 @@ function attach(G, api) {
   function hide() { for (const m of marks) W.scene.remove(m); marks = []; }
   function set(v) {
     if (v === on) return; on = v; tint.hidden = !v; shell.classList.toggle('stilled', v); W.frozen = v; G.rt.still = v;
-    if (v) { t0 = performance.now(); show(); api.bump('timestops'); if (G.chaos) G.chaos.synth.chirp(700, 120, 0.4, 0.16); } else { hide(); if (G.chaos && performance.now() - t0 > 250) G.chaos.synth.chirp(140, 900, 0.22, 0.16); }
+    if (v) { t0 = performance.now(); show(); api.bump('timestops'); if (G.chaos) G.chaos.synth.chirp(700, 120, 0.4, 'sine', 0.06); } else { hide(); if (G.chaos && performance.now() - t0 > 250) G.chaos.synth.chirp(140, 900, 0.22, 'sine', 0.06); }
   }
   X.update = () => { set(X.still()); if (on) for (const m of marks) m.quaternion.copy(W.camera.quaternion); return on; };
   X.live = dt => { G.aim.tick(dt, false); G.fun.coolTick(dt); };

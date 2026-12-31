@@ -98,7 +98,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Quiz questions (bosses, professor) | `cft-quiz-data.js` (one a line), who asks what: cft-game `bossQuiz` `G.quizPick`, the card: cft-ui `U.quiz` | `D.QUIZ` `D.QUIZ_KEEP` | --game |
 | Words of the insurance man, the gnome king, time stop, sweetheart | `cft-payback-data.js` | data only | --payback |
 | What missions talk about, seen: what you carry, hand over, eat, push and put down | `cft-doing.js`, words in `cft-doing-data.js` | `CFTDoing` (`G.doing`) | --doing |
-| Your family and pets help you in a fight | `cft-family.js`, words in `cft-family-data.js` | `CFTFamily` (`G.family`) | --family |
+| Your family and pets keep figments wide open in a fight | `cft-family.js`, words in `cft-family-data.js` | `CFTFamily` (`G.family`) | --family |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |
@@ -359,6 +359,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Bridges, tunnels, underpasses, railings, railway tracks | "bridge lies on the road", "step at the bridge", "tunnel mouth blocked", "I fall through the bridge" | cft-levels.js `anchor` `burn` `relax` `sides` `L.floor` `L.push`; cft-world `surfaceAt` `levelMeshes` `tunnelRamp` `railsOn`; cft-tiles (which roads) | `CLEAR` `GRADE` `COVER_MIN` `HEAD` in cft-levels | levels_test.js, bridge_shots.py with bridgetest.js |
 | Edges of paths, lawns and pavements | "path floats on the grass", "hard edge" | cft-streets `edges`, `backs` (`path` = a path arrives there); cft-world / cft-ground `layPavements` (banks, ramps, growing edges), `Geo.strip` + `gedge` in `groundify`, `ROAD_STYLE` | bank widths and `wide` in `layPavements`; PRIO.creep | --holes |
 | Bottom of the houses, front doors, steps | "base too plain", "door in the air", "steps on the road" | cft-gfx `footing`; cft-world `baseCourse` `homeDoors` `stoop` `stepGeos` `stoopAt` | `DOOR_Y`, `STEPS` | --ground |
+| Buildings sunk in or floating over the street | "sagging into the ground", "door under the pavement" | cft-world `groundOf` (the floor: from the pavement in front, `frontPts`), `bayY` (a shop bay down a slope) | `SAG_UP`, `BAY_DOWN` | --ground |
+| Balloons, blimps, the whale | "balloon in the ground / in a tower" | cft-chaos `skyTick` `skyAlt` | `SKY_CLEAR` | --cha |
 | Passers-by stand around, odd poses, too many scenes | "people do nothing", "busker everywhere" | cft-crowd `P` (poses), `LOOKS` (while walking), `ERRANDS`, `meet`, `SCENES`, `findSpot`; cft-world / cft-figures `updateLife` `spawnPed` `plantFeet` | `D.TUNE.crowd` | --crowdposes |
 | Kerb, gutter, verge, drains, road lines at junctions | "kerb looks pasted on", "dashes cross the junction", "dirt edge too strong" | cft-world `layPavements` (gutter strip, kerb bevel, drain grates, verge strip), `dashes` (skips junctions), edge lines; colours `kerbBevel` `gutterCol` `drainCol` | | --ground |
 | Street names painted on the road | "names too big", "name clipped", "names too often" | cft-world `streetNames`, `nameMat` | `NAME_K`, `NAME_MIN`, `NAME_MAXH`, `NAME_EVERY` | --ground, --wild |

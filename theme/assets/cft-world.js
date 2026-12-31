@@ -3256,8 +3256,11 @@ float cftWhole() {
     m.receiveShadow = !LOW; m.renderOrder = 1; m.userData.graffiti = pos.length / 18;
     return m;
   }
-  // Where a building stands: its walls start at the lowest ground under it (so no gap on a slope) and its floors
-  // count from a little above that.
+  // Where a building stands: its walls start at the lowest ground under it (so no gap on a slope) and its floors count from the
+  // STREET in front of it (2026-12-30, the user: "a lot of buildings are sagging into the ground. the doors must be at street
+  // level": it was half way between the lowest and the highest corner, so on a slope the street side sank, up to 2 m). The highest
+  // pavement along its street walls counts, but no more than SAG_UP over the lowest; what is lower gets a taller stone base, and
+  // shopfronts follow the street bay by bay (bayY). No street near: the highest ground round it, with the same limit.
   // A part that starts higher up counts from the building it stands on, not from its own patch of hill.
   function buildingBase(b) {
     if (b.m >= 2.5) { let f = null; for (const o of buckets.get(bkey(b.cx, b.cz)) || []) if ((!f || o.area > f.area) && inRings(o.rings, b.cx, b.cz)) f = o; if (f) { const q = groundOf(f); b.lo = q.lo; b.base = q.base; return b; } }
@@ -3269,8 +3272,25 @@ float cftWhole() {
     for (let i = 0; i < p.length; i += 2) { const g = groundAt(p[i], p[i + 1]); if (g < lo) lo = g; if (g > hi) hi = g; }
     const c = groundAt(b.cx, b.cz); if (c < lo) lo = c; if (c > hi) hi = c;
     if (lo === Infinity) lo = hi = 0;
-    return { lo, base: lo + Math.min(hi - lo, 6) * 0.5 };
+    let sl = Infinity, sh = -Infinity;
+    for (const q of frontPts(b)) { const y = curbY(q[0], q[1]); if (y < sl) sl = y; if (y > sh) sh = y; }
+    return { lo, base: sh > -Infinity ? Math.min(sh, sl + SAG_UP) : Math.min(hi, lo + SAG_UP) };
   }
+  const SAG_UP = 3.5, BAY_DOWN = 2.6, curbY = (x, z) => groundAt(x, z) + (paveAt(x, z) ? KERB_Y : 0);
+  // points just outside the walls that look at a street, kept with the building (its parts and rebuilds stand on the same ones)
+  function frontPts(b) {
+    if (b.fp) return b.fp;
+    const p = b.p, n = p.length / 2, out = [];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x1 = p[2 * i], z1 = p[2 * i + 1], dx = p[2 * j] - x1, dz = p[2 * j + 1] - z1, L = Math.hypot(dx, dz); if (L < 3) continue;
+      const nx = -dz / L, nz = dx / L, mx = x1 + dx / 2, mz = z1 + dz / 2;
+      if (![3, 6, 9].some(k => roadAt(mx + nx * k, mz + nz * k)) || builtAt(mx + nx * 1.5, mz + nz * 1.5, b)) continue;
+      for (const t of L > 12 ? [0.06, 0.28, 0.5, 0.72, 0.94] : [0.1, 0.5, 0.9]) out.push([x1 + dx * t + nx * 0.6, z1 + dz * t + nz * 0.6]);
+    }
+    return (b.fp = out);
+  }
+  // the street in front of one bay of a shopfront: its floor there, never above the building's own
+  const bayY = (base, x, z) => Math.max(base - BAY_DOWN, Math.min(base, curbY(x, z)));
   // Draws a street plan: road joints and rounded corners, the paving, a stone kerb along every edge that meets a road, and
   // the low back wall with its verge where the paving meets the yards.
   function layPavements(flat, s, plan) {
@@ -3615,7 +3635,7 @@ float cftWhole() {
         // 2026-12-27 (the user: "the bottom of the houses is too plain"): it is real masonry now, waist-high on homes, with cellar
         // windows, a moulded cap, dirt and moss (cft-gfx footing), and homes have front doors up a few steps (homeDoors)
         const plH = walls.wv[2] > 0 ? 0.34 : homely ? 0.66 : 0.45 + hv * 0.25, pc = plinthC.copy(wc).lerp(stoneGrey, 0.45).multiplyScalar(0.92);
-        if (b.m <= 0.5 && fst !== 6) baseCourse(walls, roofs, b, plH, fst, pc, doors);
+        if (b.m <= 0.5 && fst !== 6) baseCourse(walls, roofs, b, plH, fst, pc, doors, walls.wv[2] > 0);
         const floors = Math.floor((b.h + 0.4) / FLOOR_H), sc = hash(idx * 3 + 29);
         if (b.m <= 0.5 && (fst <= 2 || fst === 5) && floors >= 2 && floors <= 7 && sc < 0.62) {
           for (let f = gf ? 2 : 1; f < floors; f++) if (sc < 0.25 || f === (gf ? 2 : 1)) cornice(roofs, b.p, b.base + f * FLOOR_H + 0.06, lc, 0.06, 0.13);
@@ -4142,17 +4162,27 @@ float cftWhole() {
       const door = doors && doors.find(d => d.i === i), wv0 = geo.wv; if (door) geo.wv = [wv0[0], wv0[1], -(i % 4 + door.q + 1)];
       if (gcol) {
         aoC.copy(gcol).multiplyScalar(0.72);
-        const wv = geo.wv, bays = shops && L >= 2.5 ? Math.round((u1 - u0) * 4) : 1;
+        const wv = geo.wv, follow = wv[2] > 0 && L >= 2.5, bays = (shops || follow) && L >= 2.5 ? Math.max(1, Math.round((u1 - u0) * 4)) : 1;
+        const yOf = k => { const t = (k + 0.5) / bays, y = follow ? bayY(base, x1 + dx * t + nx * 0.6, z1 + dz * t + nz * 0.6) : base; return base - y < 0.06 ? base : y; };
         for (let q = 0; q < bays;) {
-          let e = bays;
+          let e = bays, yl = yOf(q);
           if (shops) {
             const near = k => { const t = (k + 0.5) / bays; let bd = 1e9, w = 0; for (const s of shops) { const d = Math.hypot(s[0] - x1 - dx * t, s[1] - z1 - dz * t); if (d < bd) { bd = d; w = s[2]; } } return w; }, w = near(q);
             for (e = q + 1; e < bays && near(e) === w;) e++;
             geo.wv = [wv[0], wv[1], w];
           }
+          if (follow) { let k = q + 1; while (k < e && Math.abs(yOf(k) - yl) < 0.02) k++; e = k; }
           const a = q / bays, c = e / bays, ax = x1 + dx * a, az = z1 + dz * a, cx = e === bays ? x2 : x1 + dx * c, cz = e === bays ? z2 : z1 + dz * c, ua = u0 + (u1 - u0) * a, uc = e === bays ? u1 : u0 + (u1 - u0) * c;
+          if (yl < base) {   // down the slope: this bay's door and windows start at the street, a little taller (under it: behind the stone course)
+            const vb = (y0 - yl) / FLOOR_H / 4;
+            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, vb); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0);
+            geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, vb); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0); geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0);
+            geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0); geo.vert(cx, yl, cz, nx, 0, nz, aoC, uc, 0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
+            geo.vert(ax, yl, az, nx, 0, nz, aoC, ua, 0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
+          } else {
           geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, y0, cz, nx, 0, nz, aoC, uc, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs);
           geo.vert(ax, y0, az, nx, 0, nz, aoC, ua, v0); geo.vert(cx, ys, cz, nx, 0, nz, gcol, uc, vs); geo.vert(ax, ys, az, nx, 0, nz, gcol, ua, vs);
+          }
           q = e;
         }
         geo.wv = wv;
@@ -4169,8 +4199,8 @@ float cftWhole() {
   // The masonry a house stands on: a course DB in front of the wall, from under the ground up to h over the floor line. It
   // carries the walls' own bay grid (so cellar windows sit under windows) and style 7 + fst, which cft-gfx draws (footing).
   const DB = 0.08, DOOR_Y = 0.66;
-  function baseCourse(geo, roofs, b, h, fst, col, doors) {
-    const p = b.p, n = p.length / 2, y0 = Math.min(b.lo - 0.4, b.base - 0.3), y1 = b.base + h, v0 = (y0 - b.base) / FLOOR_H / 4, v1 = h / FLOOR_H / 4, wv = geo.wv, lo = bcA.copy(col).multiplyScalar(0.78), cap = bcB.copy(col).lerp(WHITE1, 0.25);
+  function baseCourse(geo, roofs, b, h, fst, col, doors, follow) {   // follow: a shopfront, bay by bay down the street
+    const p = b.p, n = p.length / 2, y0 = Math.min(b.lo - 0.4, b.base - 0.3), v0 = (y0 - b.base) / FLOOR_H / 4, v1 = h / FLOOR_H / 4, wv = geo.wv, lo = bcA.copy(col).multiplyScalar(0.78), cap = bcB.copy(col).lerp(WHITE1, 0.25);
     geo.wv = [7 + fst, wv[1], h];
     let u = 0;
     for (let i = 0; i < n; i++) {
@@ -4179,7 +4209,10 @@ float cftWhole() {
       let u0, u1; if (L < 2.5) { u0 = u; u1 = u + L / WIN_W; u = u1; } else { u0 = i % 4; u1 = u0 + Math.max(1, Math.round(L / WIN_W)); u = 0; }
       const nx = -dz / L, nz = dx / L, ux = dx / L, uz = dz / L, door = doors && doors.find(d => d.i === i), per = (u1 - u0) / L;
       // left of the door, right of it: the course stops at the steps' landing
-      for (const [a, c] of door ? [[-DB, door.a - 0.56], [door.a + 0.56, L + DB]] : [[-DB, L + DB]]) {
+      let runs = door ? [[-DB, door.a - 0.56], [door.a + 0.56, L + DB]] : [[-DB, L + DB]];
+      if (follow && L >= 2.5) { const nb = Math.max(1, Math.round(L / WIN_W)), cw = L / nb; runs = []; for (let q = 0; q < nb; q++) { let y = bayY(b.base, x1 + ux * (q + 0.5) * cw + nx * 0.6, z1 + uz * (q + 0.5) * cw + nz * 0.6); if (b.base - y < 0.06) y = b.base; const l = runs[runs.length - 1], e = q === nb - 1 ? L + DB : (q + 1) * cw; if (l && Math.abs(l[2] - y) < 0.02) l[1] = e; else runs.push([l ? l[1] : -DB, e, y]); } }
+      for (const [a, c, yb0] of runs) {
+        const y1 = (yb0 == null ? b.base : yb0) + h;
         const ax = x1 + ux * a + nx * DB, az = z1 + uz * a + nz * DB, bx = x1 + ux * c + nx * DB, bz = z1 + uz * c + nz * DB, ua = (u0 + a * per) / 4, uc = (u0 + c * per) / 4;
         geo.vert(ax, y0, az, nx, 0, nz, lo, ua, v0); geo.vert(bx, y0, bz, nx, 0, nz, lo, uc, v0); geo.vert(bx, y1, bz, nx, 0, nz, col, uc, v1);
         geo.vert(ax, y0, az, nx, 0, nz, lo, ua, v0); geo.vert(bx, y1, bz, nx, 0, nz, col, uc, v1); geo.vert(ax, y1, az, nx, 0, nz, col, ua, v1);
@@ -4456,7 +4489,7 @@ float cftWhole() {
       if (ornate) { const m = Math.max(1, Math.round(L / 1.2)), w = L / m; for (let q = 0; q < m; q++) at('cornice', (q + 0.5) * w, top + 0.12, w / 1.2, 1, 1, kcB); }
       if (L < 4.5) continue;
       if (shopBand && st !== 6) {
-        for (let q = 0; q < nb; q++) at('front', (q + 0.5) * cw, y00, cw / 3.6, (3.2 + b.base - y00) / 3.2, 1, kcA);
+        for (let q = 0; q < nb; q++) { const a = (q + 0.5) * cw, y = bayY(b.base, x1 + ux * a + nx * 0.6, z1 + uz * a + nz * 0.6) - 0.1; at('front', a, y, cw / 3.6, (3.2 + b.base - y) / 3.2, 1, kcA); }
         if (sign && floors >= 2) { sign = false; at('tooth', 0.5, b.base + 4.3, 1, 1, 1); }
       }
       if (pipe) { pipe = false; const a = hash(idx * 43) < 0.5 ? 0.28 : L - 0.28, h = top - 0.35 - y00, m = Math.max(1, Math.round(h / 3)); for (let q = 0; q < m; q++) at('pipe', a, y00 + q * h / m, 1, h / m, 1, PIPE_COL); }

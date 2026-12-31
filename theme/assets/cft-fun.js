@@ -241,7 +241,7 @@ function attach(G, api) {
       q.ring.position.set(m.x, W.standAt(m.x, m.z) + 0.12, m.z); q.ring.scale.set(r, 1, r);
       q.halo.position.set(m.x, m.obj.position.y + h * 0.5, m.z); q.halo.scale.set(hs, hs, 1);
       q.word.position.set(m.x, m.obj.position.y + h + 1.45, m.z); q.word.scale.set(ws * q.word.material.map.userData.aspect, ws, 1);
-      q.ring.visible = q.halo.visible = q.word.visible = !m.hidden;
+      q.ring.visible = q.halo.visible = !m.hidden; q.word.visible = !m.hidden && !(m.held > G.rt.t);   // held by your family: the glow says it (five words on top of each other said nothing)
       if (!(u.flash > 0.15)) for (const mt of u.flashMats || []) { mt.emissive.copy(mt.userData.e0).lerp(OPEN_COL, 0.3 + 0.3 * beat); mt.emissiveIntensity = mt.userData.ei0 + 0.25 + 0.35 * beat; }
     }
   }

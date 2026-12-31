@@ -151,7 +151,7 @@ function attach(G, api) {
     tape() {   // red tape: three strips, you stand between them
       const p = P(), yaw = Math.atan2(B.x - p.x, B.z - p.z), qs = [-0.42, 0, 0.42].map(d => lane(B.x, B.z, yaw + d, 24, 1.9));
       return { T: 1.2 * quick(), upd(k) { if (k < 0.62) { const l = lead(), y = Math.atan2(B.x - l.x, B.z - l.z); qs.forEach((q, i) => { q.yaw = y + (i - 1) * 0.42; M.lay(q); }); B.obj.rotation.y = y; } },
-        fire() { land({ hue: 'hit', push: 7 }); for (const q of qs) { const o = K.shape('percytape', m => { m.box(1.5, 0.06, 24, 0xe11d2e, 0, 0.5, -12); for (let i = 0; i < 12; i++) m.box(1.0, 0.07, 0.35, 0xffffff, 0, 0.505, -1 - i * 2); }); o.position.set(q.x, gy(q.x, q.z), q.z); o.rotation.y = q.yaw; o.scale.z = 0.05; thing(o, 0.6, (e, k) => { e.o.scale.z = Math.min(1, k * 5); e.o.scale.x = k > 0.7 ? Math.max(0.05, (1 - k) * 3.3) : 1; }); } synth().noise(0.3, 1800, 500, 0.12); } };
+        fire() { land({ hue: 'hit', push: 7 }); for (const q of qs) { const o = K.shape('percytape', m => { m.box(1.5, 0.06, 24, 0xe11d2e, 0, 0.5, -12); for (let i = 0; i < 12; i++) m.box(1.0, 0.07, 0.35, 0xffffff, 0, 0.505, -1 - i * 2); }); o.position.set(q.x, gy(q.x, q.z), q.z); o.rotation.y = q.yaw; o.scale.z = 0.05; thing(o, 0.6, (e, k) => { e.o.scale.z = Math.min(1, k * 5); e.o.scale.x = k > 0.7 ? Math.max(0.05, (1 - k) * 3.3) : 1; }); } synth().noise(0.4, 0.07, 700, 0.5); } };
     },
     fine() {   // the fine print: do not move while he reads
       const p = P(), q = tele({ shape: 'circle', hue: 'still', x: p.x, z: p.z, r: 5.5 }), T0 = 0.95; let at = null, bad = false;
@@ -177,13 +177,13 @@ function attach(G, api) {
       const p = P(), v = W.player.vel, m = Math.hypot(v.x, v.z), a = m > 1 ? Math.atan2(v.x, v.z) : rnd(0, TAU), n = 3 + B.ph, qs = []; for (let i = 0; i < n; i++) qs.push(tele({ shape: 'circle', hue: 'hit', x: p.x, z: p.z, r: 2 }));
       const set = l => qs.forEach((q, i) => { const s = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 3.5; follow(q, l.x + Math.sin(a) * s, l.z + Math.cos(a) * s); }); let c = 0;
       return { T: 1.2 * quick(), upd(k, dt) { if (k < 0.6) set(lead()); if ((c -= dt) <= 0) { c = 0.12; const q = pick(qs); W.burst(q.x, gy(q.x, q.z) + 0.1, q.z, '🪨', 1, { spread: 1.5, up: 2, size: 0.22, life: 0.5 }); } },
-        fire() { land({ hue: 'hit', push: 5 }); for (const q of qs) spikes(q.x, q.z, 1.2, 5, 0.9); synth().noise(0.35, 240, 90, 0.2); W.shakeAt(p.x, p.z, 0.3, 20); } };
+        fire() { land({ hue: 'hit', push: 5 }); for (const q of qs) spikes(q.x, q.z, 1.2, 5, 0.9); synth().noise(0.35, 0.12, 180, 0.6); W.shakeAt(p.x, p.z, 0.3, 20); } };
     },
     acorns() {   // acorns as big as you: one for where you are, the rest around
       const p = P(), n = 5 + B.ph * 2, qs = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + rnd(0, 0.8), d = i ? rnd(3.8, 9) : 0; qs.push(tele({ shape: 'circle', hue: 'hit', x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r: i ? 1.8 : 2.2 })); }
       const os = qs.map(() => { const o = K.shape('oakacorn', m => { m.add(GEO.SPHERE, 0xb5793f, 0, 0.75, 0, 0, 0, 0, 1.1, 1.5, 1.1); m.add(GEO.CONE, 0x8a5a2b, 0, 0.08, 0, Math.PI, 0, 0, 0.3, 0.3, 0.3); m.add(GEO.SPHERE, 0x5a3f22, 0, 1.2, 0, 0, 0, 0, 1.3, 0.75, 1.3); m.add(GEO.CYL, 0x4a3220, 0, 1.7, 0, 0, 0, 0, 0.14, 0.4, 0.14); }); o.visible = false; thing(o, 99); return B.things[B.things.length - 1]; });
       return { T: 1.35 * quick(), upd(k) { if (k < 0.6) { const l = lead(); follow(qs[0], l.x, l.z); } os.forEach((e, i) => { const q = qs[i], s = clamp((k - 0.4) / 0.6, 0, 1); e.o.visible = s > 0; e.o.position.set(q.x, gy(q.x, q.z) + (1 - s * s) * 14, q.z); }); },
-        fire() { land({ hue: 'hit', mul: 0.85, push: 3 }); os.forEach((e, i) => { const q = qs[i], y = gy(q.x, q.z), r = rnd(0, TAU); e.o.position.set(q.x, y, q.z); e.t = 0; e.secs = 0.7; e.tick = (b, k) => { b.o.position.set(q.x + Math.cos(r) * k * 2, y + Math.abs(Math.sin(k * 7)) * (1 - k) * 1.2, q.z + Math.sin(r) * k * 2); b.o.rotation.z = k * 3; b.o.scale.setScalar(k > 0.7 ? Math.max(0.05, (1 - k) * 3.3) : 1); }; W.burst(q.x, y + 0.4, q.z, '🌰', 2, { spread: 3, up: 3 }); }); sfx('thump'); [0, 90, 170].forEach(ms => setTimeout(() => { if (alive) synth().chirp(320, 180, 0.09, 0.14); }, ms)); } };
+        fire() { land({ hue: 'hit', mul: 0.85, push: 3 }); os.forEach((e, i) => { const q = qs[i], y = gy(q.x, q.z), r = rnd(0, TAU); e.o.position.set(q.x, y, q.z); e.t = 0; e.secs = 0.7; e.tick = (b, k) => { b.o.position.set(q.x + Math.cos(r) * k * 2, y + Math.abs(Math.sin(k * 7)) * (1 - k) * 1.2, q.z + Math.sin(r) * k * 2); b.o.rotation.z = k * 3; b.o.scale.setScalar(k > 0.7 ? Math.max(0.05, (1 - k) * 3.3) : 1); }; W.burst(q.x, y + 0.4, q.z, '🌰', 2, { spread: 3, up: 3 }); }); sfx('thump'); [0, 90, 170].forEach(ms => setTimeout(() => { if (alive) synth().chirp(320, 180, 0.09, 'sine', 0.06); }, ms)); } };
     },
     cage() {   // a ring of roots closes: run out through it
       const p = P(), q = tele({ shape: 'circle', hue: 'dash', x: p.x, z: p.z, r: 6 });
@@ -192,12 +192,12 @@ function attach(G, api) {
     squirrels() {   // rows of squirrels with one gap: stand in the gap
       const p = P(), a = rnd(0, TAU), L0 = 26, w = 2.7, n = 5, gap = Math.floor(rnd(0, n)), ux = -Math.sin(a), uz = -Math.cos(a), qs = [];
       for (let i = 0; i < n; i++) if (i !== gap) { const o = (i - (n - 1) / 2) * w; qs.push(lane(p.x - ux * L0 / 2 - uz * o, p.z - uz * L0 / 2 + ux * o, a, L0, w - 0.25)); }
-      return { T: 1.75 * quick(), upd() {}, fire() { land({ hue: 'hit', push: 8, from: { x: p.x - ux * 9, z: p.z - uz * 9 } }); for (const q of qs) for (let j = 0; j < (LOW ? 2 : 4); j++) { const o = K.shape('oaksquirrel', m => { const c = 0xb5632a, l = 0xf0d2a4; m.add(GEO.SPHERE, c, 0, 0.42, 0.05, -0.5, 0, 0, 0.42, 0.46, 0.7); m.add(GEO.SPHERE, l, 0, 0.36, -0.16, 0, 0, 0, 0.28, 0.34, 0.3); m.add(GEO.SPHERE, c, 0, 0.78, -0.3, 0, 0, 0, 0.38, 0.36, 0.42); m.add(GEO.SPHERE, 0x1f1a14, 0, 0.74, -0.52, 0, 0, 0, 0.07, 0.06, 0.05); for (const s of [-1, 1]) { m.add(GEO.CONE, c, s * 0.12, 1.02, -0.26, 0, 0, 0, 0.12, 0.2, 0.09); m.add(GEO.SPHERE, 0x1f1a14, s * 0.12, 0.83, -0.46, 0, 0, 0, 0.08, 0.1, 0.06); m.box(0.09, 0.3, 0.1, c, s * 0.14, 0.12, -0.1); } m.add(GEO.SPHERE, 0xd98a4a, 0, 0.75, 0.55, 0.5, 0, 0, 0.36, 1.0, 0.42); m.add(GEO.SPHERE, 0xd98a4a, 0, 1.2, 0.72, 0, 0, 0, 0.34, 0.4, 0.36); m.add(GEO.CYL, 0x8b939f, 0, 0.98, -0.3, 0, 0, 0, 0.36, 0.12, 0.38); }); o.rotation.y = a; thing(o, 1.15, (e, k) => { const s = k * (L0 + 6) - j * 1.7; e.o.visible = s > 0 && s < L0; const x = q.x + ux * s, z = q.z + uz * s; e.o.position.set(x, gy(x, z) + Math.abs(Math.sin(k * 20 + j)) * 0.55, z); e.o.rotation.x = Math.cos(k * 20 + j) * 0.35; }); } synth().chirp(2200, 3000, 0.12, 0.12); setTimeout(() => { if (alive) synth().chirp(2500, 3300, 0.12, 0.12); }, 130); } };
+      return { T: 1.75 * quick(), upd() {}, fire() { land({ hue: 'hit', push: 8, from: { x: p.x - ux * 9, z: p.z - uz * 9 } }); for (const q of qs) for (let j = 0; j < (LOW ? 2 : 4); j++) { const o = K.shape('oaksquirrel', m => { const c = 0xb5632a, l = 0xf0d2a4; m.add(GEO.SPHERE, c, 0, 0.42, 0.05, -0.5, 0, 0, 0.42, 0.46, 0.7); m.add(GEO.SPHERE, l, 0, 0.36, -0.16, 0, 0, 0, 0.28, 0.34, 0.3); m.add(GEO.SPHERE, c, 0, 0.78, -0.3, 0, 0, 0, 0.38, 0.36, 0.42); m.add(GEO.SPHERE, 0x1f1a14, 0, 0.74, -0.52, 0, 0, 0, 0.07, 0.06, 0.05); for (const s of [-1, 1]) { m.add(GEO.CONE, c, s * 0.12, 1.02, -0.26, 0, 0, 0, 0.12, 0.2, 0.09); m.add(GEO.SPHERE, 0x1f1a14, s * 0.12, 0.83, -0.46, 0, 0, 0, 0.08, 0.1, 0.06); m.box(0.09, 0.3, 0.1, c, s * 0.14, 0.12, -0.1); } m.add(GEO.SPHERE, 0xd98a4a, 0, 0.75, 0.55, 0.5, 0, 0, 0.36, 1.0, 0.42); m.add(GEO.SPHERE, 0xd98a4a, 0, 1.2, 0.72, 0, 0, 0, 0.34, 0.4, 0.36); m.add(GEO.CYL, 0x8b939f, 0, 0.98, -0.3, 0, 0, 0, 0.36, 0.12, 0.38); }); o.rotation.y = a; thing(o, 1.15, (e, k) => { const s = k * (L0 + 6) - j * 1.7; e.o.visible = s > 0 && s < L0; const x = q.x + ux * s, z = q.z + uz * s; e.o.position.set(x, gy(x, z) + Math.abs(Math.sin(k * 20 + j)) * 0.55, z); e.o.rotation.x = Math.cos(k * 20 + j) * 0.35; }); } synth().chirp(2200, 3000, 0.12, 'sine', 0.06); setTimeout(() => { if (alive) synth().chirp(2500, 3300, 0.12, 'sine', 0.06); }, 130); } };
     },
     sun() {   // a sunbeam: whoever stands in it when it closes gets it. He heals, or you do
       const p = P(); let at = null; for (let i = 0; i < 30 && !at; i++) { const a = rnd(0, TAU), r = rnd(6, 9), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (W.clearAt(x, z, 0.8) && !F.walled({ x, z }) && Math.hypot(x - B.x, z - B.z) > 3.5) at = { x, z }; } at = at || { x: p.x, z: p.z };
       const R = B.t.light, o = new THREE.Group(), beam = new THREE.Mesh(SUNG, SUNM), ring = new THREE.Mesh(RINGG, RINGM); beam.scale.set(R, 26, R); beam.position.y = 13; ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; o.add(beam, ring); o.position.set(at.x, gy(at.x, at.z), at.z); thing(o, 99); const rec = B.things[B.things.length - 1], IN = () => Math.hypot(P().x - at.x, P().z - at.z) < R + 0.2; let sp = 0;
-      pop(at.x, o.position.y + 3, at.z, 'GET IN THE LIGHT!', '#ffd21f', 1.5); synth().chirp(700, 1500, 0.5, 0.14); if (G.camp) B.beam = at;
+      pop(at.x, o.position.y + 3, at.z, 'GET IN THE LIGHT!', '#ffd21f', 1.5); synth().chirp(700, 1500, 0.5, 'sine', 0.06); if (G.camp) B.beam = at;
       return { T: 2.8, hold: 1, at, upd(k, dt) { const s = R * (1.02 - k * 0.0); ring.scale.setScalar(s * (IN() ? 1.06 + Math.sin(k * 60) * 0.03 : 1)); RINGM.color.setHex(IN() ? 0x7dff6a : 0xffd21f); if ((sp -= dt) <= 0) { sp = 0.12; const a = rnd(0, TAU); W.burst(at.x + Math.cos(a) * R * 0.7, o.position.y + rnd(0.5, 4), at.z + Math.sin(a) * R * 0.7, '✨', 1, { spread: 0.3, up: 1.5, size: 0.3 }); } },
         fire() { B.beam = null; rec.t = 0; rec.secs = 0.4; if (IN()) { F.heal(F.maxHp() * 0.2); M.dodged('sun', B, B.w0); B.dodges = (B.dodges || 0) + 1; pop(P().x, P().y + 2.6, P().z, 'SUNLIGHT! +❤️', '#7dff6a', 1.4); W.burst(P().x, P().y + 1.4, P().z, '🌞', 6, { spread: 2.5, up: 4 }); } else { const top = 100 - B.ph * 33.4; B.hp = Math.min(top, B.hp + B.t.heal); B.caught++; pop(B.x, gy(B.x, B.z) + 6, B.z, 'HE DRANK IT!', '#ffd21f', 1.5); W.burst(B.x, gy(B.x, B.z) + 5, B.z, '🌞', 8, { spread: 3, up: 3 }); G.sfx.fail(); } } };
     },
@@ -205,19 +205,19 @@ function attach(G, api) {
     dust() {   // pixie dust: one patch where you are, the others where you might go
       const p = P(), n = 4 + B.ph * 2, qs = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + rnd(0, 0.8), d = i ? rnd(3.6, 8.5) : 0; qs.push(tele({ shape: 'circle', hue: 'hit', x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r: i ? 2.1 : 2.5 })); } let sp = 0;
       return { T: 1.25 * quick(), upd(k, dt) { if (k < 0.6) { const l = lead(); follow(qs[0], l.x, l.z); } if ((sp -= dt) <= 0) { sp = 0.09; const q = pick(qs); W.burst(q.x, gy(q.x, q.z) + 4 * (1 - k) + 0.4, q.z, pick(['✨', '🌟', '💫']), 1, { spread: 1.5, up: -1, size: 0.45, life: 0.5 }); } },
-        fire() { land({ hue: 'hit', mul: 0.8, push: 2 }); for (const q of qs) W.burst(q.x, gy(q.x, q.z) + 0.4, q.z, pick(['✨', '🌸', '💖']), LOW ? 3 : 6, { spread: q.r * 1.6, up: 3.5, size: 0.5 }); synth().chirp(1400, 2600, 0.25, 0.12); } };
+        fire() { land({ hue: 'hit', mul: 0.8, push: 2 }); for (const q of qs) W.burst(q.x, gy(q.x, q.z) + 0.4, q.z, pick(['✨', '🌸', '💖']), LOW ? 3 : 6, { spread: q.r * 1.6, up: 3.5, size: 0.5 }); synth().chirp(1400, 2600, 0.25, 'sine', 0.06); } };
     },
     dive() {   // a fairy dives along a lane and lands at its end, dizzy: that is when you hit her
       const f = B.fairies.filter(e => !e.out && !(e.down > 0))[0]; if (!f) return ACT.dust();
       const q = lane(f.o.position.x, f.o.position.z, 0, 15, 2.1), x0 = f.o.position.x, z0 = f.o.position.z, y0 = f.o.position.y; f.busy = true;
       const aim = () => { const l = lead(); q.x = f.o.position.x; q.z = f.o.position.z; q.yaw = Math.atan2(q.x - l.x, q.z - l.z); q.len = clamp(Math.hypot(q.x - l.x, q.z - l.z) + 3.5, 8, 22); M.lay(q, true); };
       aim(); return { T: 1.15 * quick(), upd(k) { if (k < 0.65) aim(); f.o.position.y = y0 + Math.sin(k * 6) * 0.3; f.o.rotation.y = q.yaw; f.o.rotation.x = -k * 0.8; if (Math.random() < 0.4) W.burst(f.o.position.x, f.o.position.y, f.o.position.z, '✨', 1, { spread: 0.8, up: 0.5, size: 0.35 }); },
-        fire() { land({ hue: 'hit', push: 8, from: { x: x0, z: z0 } }); let l = q.len - 1.6; while (l > 3 && W.heightAt(q.x - Math.sin(q.yaw) * l, q.z - Math.cos(q.yaw) * l)) l -= 0.8; f.fly = { x0, y0, z0, x1: q.x - Math.sin(q.yaw) * l, z1: q.z - Math.cos(q.yaw) * l, t: 0 }; synth().chirp(2600, 700, 0.35, 0.16); } };
+        fire() { land({ hue: 'hit', push: 8, from: { x: x0, z: z0 } }); let l = q.len - 1.6; while (l > 3 && W.heightAt(q.x - Math.sin(q.yaw) * l, q.z - Math.cos(q.yaw) * l)) l -= 0.8; f.fly = { x0, y0, z0, x1: q.x - Math.sin(q.yaw) * l, z1: q.z - Math.cos(q.yaw) * l, t: 0 }; synth().chirp(2600, 700, 0.35, 'sine', 0.06); } };
     },
     march() {   // lanes of gnomes with one gap: stand in the gap (you are tiny: they are as tall as you)
       const p = P(), a = rnd(0, TAU), L0 = 26, w = 2.6, n = 5, gap = Math.floor(rnd(0, n)), ux = -Math.sin(a), uz = -Math.cos(a), qs = [], ls = [];
       for (let i = 0; i < n; i++) if (i !== gap) { const o = (i - (n - 1) / 2) * w; ls.push(o); qs.push(lane(p.x - ux * L0 / 2 - uz * o, p.z - uz * L0 / 2 + ux * o, a, L0, w - 0.25)); }
-      return { T: 1.75 * quick(), upd() {}, fire() { land({ hue: 'hit', push: 8, from: { x: p.x - ux * 9, z: p.z - uz * 9 } }); qs.forEach((q, i) => { for (let j = 0; j < (LOW ? 2 : 4); j++) { const o = gnome(i + j, 1); o.rotation.y = a; thing(o, 1.15, (e, k) => { const s = k * (L0 + 6) - j * 1.7; e.o.visible = s > 0 && s < L0; const x = q.x + ux * s, z = q.z + uz * s; e.o.position.set(x, gy(x, z) + Math.abs(Math.sin(k * 26 + j)) * 0.3, z); e.o.rotation.z = Math.sin(k * 26 + j) * 0.16; }); } }); synth().noise(0.6, 300, 900, 0.14); } };
+      return { T: 1.75 * quick(), upd() {}, fire() { land({ hue: 'hit', push: 8, from: { x: p.x - ux * 9, z: p.z - uz * 9 } }); qs.forEach((q, i) => { for (let j = 0; j < (LOW ? 2 : 4); j++) { const o = gnome(i + j, 1); o.rotation.y = a; thing(o, 1.15, (e, k) => { const s = k * (L0 + 6) - j * 1.7; e.o.visible = s > 0 && s < L0; const x = q.x + ux * s, z = q.z + uz * s; e.o.position.set(x, gy(x, z) + Math.abs(Math.sin(k * 26 + j)) * 0.3, z); e.o.rotation.z = Math.sin(k * 26 + j) * 0.16; }); } }); for (let i = 0; i < 6; i++) setTimeout(() => { if (alive) synth().chirp(i % 2 ? 150 : 190, 80, 0.09, 'sine', 0.09); }, i * 105)   /* little boots, left right left right */; } };
     },
     hop() {   // he jumps at you: out of the circle, then over the wave
       const p = P(), q = tele({ shape: 'circle', hue: 'hit', x: p.x, z: p.z, r: 3.3 }), x0 = B.x, z0 = B.z;
@@ -244,7 +244,7 @@ function attach(G, api) {
     for (const q of B.pads) {
       if (Math.abs(q.s - q.to) > 0.01) { q.s += (q.to - q.s) * Math.min(1, dt * 3); }
       q.sq = Math.max(0, (q.sq || 0) - dt * 3); q.o.scale.set(q.s * (1 + q.sq * 0.25), q.s * (1 - q.sq * 0.45), q.s * (1 + q.sq * 0.25));
-      const p = P(); if (B.ph === 2 && q.pad && Math.hypot(p.x - q.x, p.z - q.z) < 1.5 && W.player.grounded && !(q.sq > 0.3)) { q.sq = 1; W.player.vy = 12.5; W.player.grounded = false; pop(q.x, gy(q.x, q.z) + 2.4, q.z, 'BOING!', '#35e06a', 1.2); synth().chirp(300, 900, 0.22, 0.16); }
+      const p = P(); if (B.ph === 2 && q.pad && Math.hypot(p.x - q.x, p.z - q.z) < 1.5 && W.player.grounded && !(q.sq > 0.3)) { q.sq = 1; W.player.vy = 12.5; W.player.grounded = false; pop(q.x, gy(q.x, q.z) + 2.4, q.z, 'BOING!', '#35e06a', 1.2); synth().chirp(300, 900, 0.22, 'sine', 0.06); }
     }
     for (const f of B.fairies) {
       if (f.out) continue; const o = f.o, w = Math.sin(G.rt.t * 34) * 0.7; o.userData.w[0].rotation.y = -w; o.userData.w[1].rotation.y = w;
@@ -254,7 +254,7 @@ function attach(G, api) {
       if (!f.up) { f.up = 1; o.position.set(tx, gy(tx, tz) + 3.6, tz); }
     }
   }
-  function hitFairy(f) { f.out = true; const o = f.o.position; W.burst(o.x, o.y + 0.6, o.z, '✨', 14, { spread: 3, up: 4 }); pop(o.x, o.y + 1.8, o.z, pick(['POOF!', 'RUDE!', 'MY HAIR!']), '#ff8fd0', 1.3); W.removeObj(f.o); G.sfx.bonk(); synth().chirp(1800, 500, 0.3, 0.16); W.shake(0.15); if (B.fairies.every(e => e.out)) { B.act = null; wipe(); G.moves.clearOf(B); fold(); } return true; }
+  function hitFairy(f) { f.out = true; const o = f.o.position; W.burst(o.x, o.y + 0.6, o.z, '✨', 14, { spread: 3, up: 4 }); pop(o.x, o.y + 1.8, o.z, pick(['POOF!', 'RUDE!', 'MY HAIR!']), '#ff8fd0', 1.3); W.removeObj(f.o); G.sfx.bonk(); synth().chirp(1800, 500, 0.3, 'sine', 0.06); W.shake(0.15); if (B.fairies.every(e => e.out)) { B.act = null; wipe(); G.moves.clearOf(B); fold(); } return true; }
   function fold() { if (B.throne && B.throne.visible) { B.throne.visible = false; W.burst(B.x, gy(B.x, B.z) + 1.5, B.z, '🍄', 12, { spread: 4, up: 5 }); sfx('thump'); } B.up = 0; openUp(); }
   // the world by phase: 1 his throne · 2 you are tiny, the mushrooms are houses · 3 everything bounces
   function phaseSet() {
@@ -262,7 +262,7 @@ function attach(G, api) {
     if (B.id !== 'king') return;
     const tiny = B.ph === 1; B.throne.visible = false; B.up = 0; for (const f of B.fairies) if (!f.out) { f.out = true; W.removeObj(f.o); }
     B.pads.forEach((q, i) => { if (q.ring) { q.to = tiny ? 2.6 + (i % 3) * 0.5 : 1.3; const m = q.o.children[0]; if (m && m.material) m.material.color.setHex(HUES[B.ph][i % 3]); } });
-    B.tiny = tiny; if (tiny) { pop(P().x, P().y + 2.5, P().z, 'SHRINK!', '#c78bff', 1.8); synth().chirp(1600, 300, 0.6, 0.2); } else setSize(1);
+    B.tiny = tiny; if (tiny) { pop(P().x, P().y + 2.5, P().z, 'SHRINK!', '#c78bff', 1.8); synth().chirp(1600, 300, 0.6, 'sine', 0.06); } else setSize(1);
     if (B.ph === 2) for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 5 + (i % 3) * 3, x = B.c.x + Math.cos(a) * r, z = B.c.z + Math.sin(a) * r; if (!W.clearAt(x, z, 0.8)) continue; const o = W.decorMesh('mushroom', HUES[2][i % 3]); o.position.set(x, gy(x, z), z); W.scene.add(o); B.pads.push({ o, x, z, s: 0.01, to: 0.62, pad: 1 }); }
     W.burst(B.c.x, gy(B.c.x, B.c.z) + 2, B.c.z, '🍄', 16, { spread: 14, up: 6 });
   }
@@ -272,7 +272,7 @@ function attach(G, api) {
   function openUp() {
     wipe(); B.act = null; const o = B.t.open, n = B.t.SEQ[B.ph].length; B.open = o[0] + (o[1] - o[0]) * clamp(1 - B.caught / Math.max(1, n * 0.6), 0, 1); B.got = 0; B.i = 0; B.caught = 0; B.up = 0; B.fam = 0;
     if (B.obj.userData.brolly) { B.obj.userData.brolly.visible = false; W.burst(B.x, gy(B.x, B.z) + 3, B.z, '☂️', 1, { spread: 1, up: 6, size: 1.2, life: 1.4 }); }
-    pop(B.x, gy(B.x, B.z) + B.h + 1, B.z, 'OPEN!', '#ffc21f', 1.8); synth().chirp(500, 1500, 0.3, 0.18); say('open', 3); W.burst(B.x, gy(B.x, B.z) + B.h, B.z, '💫', 8, { spread: 2, up: 3 });
+    pop(B.x, gy(B.x, B.z) + B.h + 1, B.z, 'OPEN!', '#ffc21f', 1.8); synth().chirp(500, 1500, 0.3, 'sine', 0.06); say('open', 3); W.burst(B.x, gy(B.x, B.z) + B.h, B.z, '💫', 8, { spread: 2, up: 3 });
   }
   function shut() { B.open = 0; B.wait = 0.9; if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; if (B.id === 'king' && !B.ph) { B.throne.visible = true; B.throne.position.set(B.x, gy(B.x, B.z), B.z); B.up = 2.05; fairies(3); } }
   function hurt(w, f, shot) {
@@ -300,7 +300,7 @@ function attach(G, api) {
   function leave() { if (!B) return; const b = B; wipe(); G.moves.clearOf(b); setSize(1); for (const e of b.things) W.removeObj(e.o); for (const q of b.pads) W.removeObj(q.o); for (const f of b.fairies) if (!f.out) W.removeObj(f.o); if (b.throne) W.removeObj(b.throne); W.scene.remove(b.tag); W.burst(b.x, gy(b.x, b.z) + 1.2, b.z, '💨', 8, { spread: 2, up: 3 }); W.removeObj(b.obj); B = null; }
 
   // cars that bounce (W.toughCars, cft-world.js hitProp)
-  function reinforce() { W.toughCars = true; W.onTough = e => { pop(e.x, W.groundAt(e.x, e.z) + 2.2, e.z, pick(['BOING!', 'REINFORCED!', 'BUMPER!', 'NICE TRY!']), '#38bdf8', 1.2); synth().chirp(220, 640, 0.25, 0.18); }; }
+  function reinforce() { W.toughCars = true; W.onTough = e => { pop(e.x, W.groundAt(e.x, e.z) + 2.2, e.z, pick(['BOING!', 'REINFORCED!', 'BUMPER!', 'NICE TRY!']), '#38bdf8', 1.2); synth().chirp(220, 640, 0.25, 'sine', 0.06); }; }
 
   // ------------------------------------------------------------------ every frame of the fight
   function fight(dt) {
@@ -333,7 +333,7 @@ function attach(G, api) {
     anim(dt, B.v || 0); B.v = 0; put();
   }
   function go(dt, near) { const p = P(), d = dist(B, p), s = Math.min(B.t.speed * dt, d - near), e = { x: B.x + (p.x - B.x) / d * s, z: B.z + (p.z - B.z) / d * s }; if (s <= 0) return; W.collide(e, B.r * 0.8); const m = Math.hypot(e.x - B.x, e.z - B.z); B.stuck = m < s * 0.3 ? (B.stuck || 0) + dt : 0; B.x = e.x; B.z = e.z; B.v = B.t.speed; if (B.stuck > 1.2) { B.stuck = 0; if (B.id === 'agent') arrive(); else { const q = front(6); B.x = q.x; B.z = q.z; } } }
-  function arrive() { wipe(); B.act = null; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '📄', 6, { spread: 2, up: 3 }); const q = front(5.5); B.x = q.x; B.z = q.z; B.wait = 0.8; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '💼', 5, { spread: 2, up: 4 }); synth().noise(0.2, 1500, 300, 0.12); }
+  function arrive() { wipe(); B.act = null; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '📄', 6, { spread: 2, up: 3 }); const q = front(5.5); B.x = q.x; B.z = q.z; B.wait = 0.8; W.burst(B.x, gy(B.x, B.z) + 1, B.z, '💼', 5, { spread: 2, up: 4 }); synth().noise(0.2, 0.06, 900, 0.6); }
   function anim(dt, v, dizzy) {
     B.sq = Math.max(0, (B.sq || 0) - dt * 4);
     if (B.id === 'agent') { W.animate(B.obj, v, dt); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
@@ -376,7 +376,7 @@ function attach(G, api) {
     const p = P(), t = T.swarm, foes = targets(), n = LOW ? Math.min(10, t.n) : t.n;
     cd = foes.length ? t.cd : t.idle; api.bump('swarms');
     for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(-0.1, 0.1), r = 1.8 + (i % 3) * 0.8; const e = { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; W.collide(e, 0.3); const o = gnome(i, rnd(0.8, 1.05)); W.scene.add(o); o.position.set(e.x, gy(e.x, e.z) - 1, e.z); swarmL.push({ o, x: e.x, z: e.z, t: -i * 0.045, i, ph: rnd(0, 6), foe: null, sad: !foes.length }); }
-    W.burst(p.x, gy(p.x, p.z) + 0.3, p.z, '🍄', 8, { spread: 5, up: 4 }); G.sfx.swing(); [0, 0.12, 0.24, 0.36].forEach((d, i) => setTimeout(() => { if (alive) synth().chirp(900 + i * 140, 1500 + i * 160, 0.16, 0.13); }, d * 1000));
+    W.burst(p.x, gy(p.x, p.z) + 0.3, p.z, '🍄', 8, { spread: 5, up: 4 }); G.sfx.swing(); [0, 0.12, 0.24, 0.36].forEach((d, i) => setTimeout(() => { if (alive) synth().chirp(900 + i * 140, 1500 + i * 160, 0.16, 'sine', 0.06); }, d * 1000));
     if (G.hero) G.hero.word(foes.length ? 'GNOMES, CHARGE!' : 'AT EASE, GNOMES', 'gold', foes.length ? foes.length + (foes.length === 1 ? ' figment' : ' figments') + ' in for it' : 'No figments near: they salute and go home', true); hud(true); return true;
   };
   function targets() { const p = P(), r = T.swarm.r, l = F.monsters.filter(m => !m.dead && !m.hidden && !m.introFoe && dist(m, p) < r).sort((a, b) => dist(a, p) - dist(b, p)); if (G.camp) for (const m of G.camp.megas) if (!m.dead && dist(m, p) < r + 10) l.push(m); return l; }
@@ -397,7 +397,7 @@ function attach(G, api) {
     const t = T.swarm; if (miss) return; const w = pick(t.WORDS);
     if (big) G.camp.shotHit({ w: { dmg: m.mhp * t.mega, word: w } }, { x: m.x, y: gy(m.x, m.z) + 1, z: m.z });
     else F.hitMonster(m, { dmg: m.mhp * (m.def.boss || m.guard || m.captain || m.champ || m.def.rare ? t.big : t.share), knock: 4, stun: 0.7, type: 'bonk', move: 'car', auto: true, word: w }, { x: fx, z: fz });
-    synth().noise(0.12, 3800, 1600, 0.16);
+    synth().noise(0.12, 0.08, 2200, 0.8);
   }
   function gone(i, crash) { const g = swarmL[i]; swarmL.splice(i, 1); if (crash) { W.burst(g.x, g.o.position.y + 0.5, g.z, pick(['🍄', '✨', '💥']), 4, { spread: 2.4, up: 3.5, size: 0.4 }); api.bump('gnomes_spent'); } W.scene.remove(g.o); }
 
