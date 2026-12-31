@@ -5942,6 +5942,7 @@ float cftWhole() {
     vil3: 1,   // tools/models_vil3.py: the book: Alice, Toad and his car, the bear, Holmes, Pinocchio
     vil4: 1,   // tools/models_vil4.py: the book: Quixote, the Tin Man, Yaga, the blank page, the giant, the hut
     vil5: 1,   // tools/models_vil5.py: the Tax Man, his things, what the bosses throw and leave
+    vil6: 1,   // tools/models_vil6.py: things of the new missions (cft-encore.js)
   };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map(), asked = new Set();
   W.piece = n => PIECE[n] || null;
