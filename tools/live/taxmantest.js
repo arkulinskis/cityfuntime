@@ -1,5 +1,5 @@
 // The tax man: a boss for every million you earn, and half your money if he wins (2026-12-31), run inside the game page by tools/live/game_test.py (--taxman). Lines: PASS / FAIL count, INFO is only shown.
-// CFT_ONLY = '"rule"' | '"attacks"' | '"fight"' | '"loss"' | '"win"' (or a list) runs only that part. The bot sees what a player sees: shapes on the ground, copies, coins.
+// CFT_ONLY = '"mouse"' | '"rule"' | '"attacks"' | '"fight"' | '"loss"' | '"win"' (or a list) runs only that part. The bot sees what a player sees: shapes on the ground, copies, coins.
 window.__taxmanOut = []; window.__taxmanDone = false;
 (async () => {
   const out = window.__taxmanOut, T0 = Date.now(), ok = (c, m) => out.push((c ? 'PASS ' : 'FAIL ') + m + '  [' + Math.round((Date.now() - T0) / 1000) + 's]'), G = window.__cft, U = G.ui, W = G.W, F = G.fun, D = G.D, s = G.save, Y = G.payback, X = G.taxman, T = D.TAXMAN, I = W.input, p = W.player.pos, only = window.CFT_ONLY;
@@ -33,6 +33,11 @@ window.__taxmanOut = []; window.__taxmanDone = false;
   }
   try {
     s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 12; s.xp = G.xpAt(30); s.settings.voice = false; calm(); spot(); await sleep(200); step(30); ok(!!X, 'the part is there');
+    if (want('mouse')) {   // the mouse is caught (as in a real fight) when he lands: no phone, and you still have your mouse (2027-01-01)
+      fresh(1e6); const cv = W.renderer.domElement; let held = cv; const ev = () => document.dispatchEvent(new Event('pointerlockchange')); Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => held }); document.exitPointerLock = () => { held = null; ev(); }; ev();
+      X.now(); step(5); ok(X.test.sc && !U.phoneOn(), 'he lands and the phone stays in your pocket'); ok(held === cv, 'you keep the mouse while he lands'); skipScene(); step(5); ok(!U.isOpen(), 'nothing is open when the fight begins');
+      held = cv; ev(); W.unlock(); ok(!U.phoneOn(), 'the game letting go of the mouse opens nothing'); held = cv; ev(); held = null; ev(); ok(U.phoneOn(), 'you letting go of it (Esc) still opens the phone'); U.closeAll(); delete document.pointerLockElement; delete document.exitPointerLock; U.wasLocked = false; Y.leave(); delete s.taxman.on;
+    }
     if (want('rule')) {
       fresh(999999); step(60); ok(!s.taxman.due, '$999,999: nobody comes'); s.money = 1000000; step(30); ok(s.taxman.due === 1 && s.taxman.step === 1, 'one more dollar: the first letter'); ok(!Y.boss, 'he does not stand there at once');
       ok(s.taxman.told && X.canGive() && G.cine.tellLog.some(q => q.id === 'taxman' && /charity/.test(q.raw) && q.clip), 'he says himself how to keep him away, and from now on a bank takes your gift');

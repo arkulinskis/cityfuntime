@@ -1803,7 +1803,7 @@ function create(G, root) {
   $('[data-jump]').addEventListener('touchstart', e => { if (G.W) { G.W.input.jump = true; G.W.input.hold = true; } e.preventDefault(); }, { passive: false });
   for (const ev of ['touchend', 'touchcancel']) $('[data-jump]').addEventListener(ev, () => { if (G.W) G.W.input.hold = false; });  // held: jetpack thrust, gliding
   const onLock = () => { if (document.pointerLockElement) { hadMouse = true; words.mouseGone(); if (stack.length && G.W) G.W.unlock(); }   // a sheet opened while the browser was still capturing
-    if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked) U.phone(); U.wasLocked = !!document.pointerLockElement; };
+    if (!document.pointerLockElement && G.W && G.state() === 'play' && !stack.length && U.wasLocked && !G.W.letGo) U.phone(); if (G.W) G.W.letGo = false; U.wasLocked = !!document.pointerLockElement; };
   document.addEventListener('pointerlockchange', onLock);
 
   // ------------------------------------------------------------------ the phone

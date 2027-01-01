@@ -9256,7 +9256,7 @@ float cftWhole() {
   let drag = null;
   const lockSupported = W.lockSupported = 'requestPointerLock' in canvas && !W.TOUCH;
   W.lock = function () { if (!lockSupported) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
-  W.unlock = function () { if (document.pointerLockElement === canvas) document.exitPointerLock(); };
+  W.unlock = function () { if (document.pointerLockElement === canvas) { W.letGo = true; document.exitPointerLock(); } };   // letGo: the game did it, not Esc (cft-ui.js onLock)
   W.isLocked = () => document.pointerLockElement === canvas;
   // turn to this yaw now and keep facing it for secs even while walking (left-click bonks, 2026-12-18)
   W.faceFor = function (yaw, secs) { player.face = player.holdYaw = yaw; player.holdT = secs || 0.45; };
