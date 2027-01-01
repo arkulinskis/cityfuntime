@@ -465,7 +465,7 @@ function attach(G, api) {
     W.pop(e.x, y + 2.4, e.z, r === 'wreck' ? 'KABOOM!' : pick(D.HYPE ? D.HYPE.smash : ['SMASH!']), r === 'wreck' ? '#ff8a3d' : '#ffc21f', r === 'wreck' ? 1.4 : 1.0);
     // a little something falls out: coins from bins and mailboxes, more from cars
     const k = F.worth(r === 'wreck' ? 'wreck' : e.k), all = r === 'wreck' ? 4 : e.k === 'couch' || e.k === 'vend' ? 3 : e.k === 'bin' || e.k === 'box' ? (Math.random() < 0.5 ? 2 : 0) : Math.random() < 0.3 ? 1 : 0;
-    let coins = 0; for (let i = 0; i < all; i++) if (Math.random() < k) coins++;
+    let coins = 0; for (let i = 0; i < all; i++) if (Math.random() < k) coins++; if (G.rubble) coins *= G.rubble.coins();   // the Editor in Grief's present (cft-rubble.js)
     if (k < 0.2 && !save().counters.smashtip) { save().counters.smashtip = 1; U.tip('🪙 The same thing smashed again and again pays less and less for a minute. Smash something else, or do a mission: those pay best.', () => { delete save().counters.smashtip; }); }
     for (let i = 0; i < coins; i++) { const a = Math.random() * 6.28; G.spawnLoot('coin', e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6, { from: e }); }
     if (r === 'wreck') { if (k > 0.1) G.addXp(6 * k, 'explore'); const by = W.nearestPed(e.x, e.z, 25); if (by) { W.holdPed(by, 2.2, 'air'); sayAt(by.obj, pick(['WHOA!', 'That was AWESOME!', 'Do it again!', 'Insurance will cover it!']), 2.2); } }
@@ -622,6 +622,8 @@ function attach(G, api) {
     if (G.grudge && F.mine() && !w.auto) G.grudge.chain(m, w);   // Sir Watts-a-Lot's present, at night
     if (G.taxman && F.mine() && !w.auto) G.taxman.stamp(m, w);   // the tax man's stamp
     m.hp -= w.dmg; m.stun = Math.max(m.stun, 0.5 + (w.stun || 0) * (m.guard ? 0.25 : 1));
+    if (G.rubble && F.mine() && !w.auto && m.hp > 0) G.rubble.onHit(m, w);   // the Chairman, Judge Bench, the Deep Friar
+    if (m.dead) return;
     if (poise) m.stun = stun0;   // a big one in the middle of its attack shrugs it off
     if (F.mine()) { F.lastFoe = m; foeT = 0; m.youT = G.rt.t; if (G.chaos) G.chaos.hit(w, { melee, sw, weak: wk >= 1.2 }); }   // m.youT: you hit it; if something else finishes it soon, it's still yours
     const kk = poise ? 0 : (w.knock || 3) * 2.2 * (m.tint && G.foes ? G.foes.TINT[m.tint].knock || 1 : 1), kx = f.x * kk, kz = f.z * kk, killed = m.hp <= 0, dmg = w.dmg, crit = /CRIT|COUNTER/.test(w.word || '');
@@ -1037,7 +1039,7 @@ function attach(G, api) {
     W.player.noClimb = Math.max(W.player.noClimb || 0, D.TUNE.climb.hitWait);   // hit: no wall grabs you now (cft-world updatePlayer)
     if (F.dying || !alive || G.debugGod) return 0;  // G.debugGod: the play-test panel's god mode
     if (G.camp && G.camp.immortal()) { G.camp.shrug(n); return 0; }  // the campaign's opening: you can't be hurt
-    const f = fun(), dmg = Math.max(1, n * 100 / (100 + F.armor()));
+    const f = fun(), dmg = Math.max(1, n * 100 / (100 + F.armor()) * (G.rubble ? G.rubble.cushion() : 1));
     f.hp = Math.max(0, hp() - dmg); lastHurt = G.rt.t;
     const p = P();
     W.pop(p.x - 0.6, p.y + 2.0, p.z, '-' + Math.round(dmg), '#ff3b30', 0.7);
@@ -1046,7 +1048,7 @@ function attach(G, api) {
     if (W.mood) W.mood(null, 'ouch', 0.7);
     if (W.flinch) W.flinch();   // the body snaps back from the blow and settles
     api.bump('hurt', Math.round(dmg));
-    if (f.hp <= 0 && !(G.taxman && G.taxman.lost())) die(src);   // he takes half your money instead (cft-taxman.js)
+    if (f.hp <= 0 && !(G.taxman && G.taxman.lost()) && !(G.rubble && G.rubble.life())) die(src);   // he takes half your money instead (cft-taxman.js)
     return dmg;
   };
   // a bite that hurts but never ends your day (the snail, cft-story.js): takes n, always leaves you `keep`; armour doesn't help

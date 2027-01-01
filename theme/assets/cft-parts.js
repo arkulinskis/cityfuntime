@@ -71,6 +71,7 @@ const LIST = [
   { name: 'club', is: 'CFTClub', needs: 'inside', data: 'CLUB', tick: 'play', pins: 'keep' },   // Dance clubs around the city: walk in, dance with falling arrows
   { name: 'taxman', is: 'CFTTaxman', needs: 'payback', data: 'TAXMAN', tick: 'play' },   // The tax man: a boss for every million you earn, and half your money if he wins
   { name: 'encore', is: 'CFTEncore', needs: 'story', data: 'ENCORE', tick: 'play' },   // Second helpings of the six villains and the quiet last chapter: the missions between and after, and what you do in them
+  { name: 'rubble', is: 'CFTRubble', needs: 'payback grudge', data: 'RUBBLE', tick: 'play' },   // Ten bosses that come when you wreck the city, and what they give you
   // new parts go here (tools/new_part.py)
   { name: 'city', is: 'CFTCity', tick: 'menu', before: 'roofs' },                             // the sounds of the city; attached late: it listens to what the others hook
   { name: 'debug', is: 'CFTDebug' },                                                          // the play-test panel (?debug=1)

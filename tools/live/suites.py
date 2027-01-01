@@ -52,6 +52,7 @@ SUITES = {
     "club":     ("clubtest.js", "__clubDone", "__clubOut", 300000, True),
     "taxman":   ("taxmantest.js", "__taxmanDone", "__taxmanOut", 600000, True),
     "encore":   ("encoretest.js", "__encoreDone", "__encoreOut", 900000, True),
+    "rubble":   ("rubbletest.js", "__rubbleDone", "__rubbleOut", 300000, True),
     # new suites go here (tools/new_part.py)
 }
 BY_HAND = {"bridgetest.js": "tools/live/bridge_shots.py", "upaimtest.js": "game_test.py --eval tools/live/upaimtest.js"}

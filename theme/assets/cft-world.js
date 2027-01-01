@@ -5963,6 +5963,9 @@ float cftWhole() {
     boss2: 1,   // tools/models_boss2.py: the Watts knight, Baron von Bin, raccoons, lids, bags
     boss3: 1,   // tools/models_boss3.py: Captain Pressure, the Marble Mayor, Vendetta, Quackzilla's crest and jaw
     boss4: 1,   // tools/models_boss4.py: the Gnome King, Percy's things, Barkimedes, the fairies
+    boss5: 1,   // tools/models_boss5.py: the Wrecking Belle, the Chairman, General Delivery, their things (cft-rubble.js)
+    boss6: 1,   // tools/models_boss6.py: Judge Bench, Duke Detour, the Spokesman, their things
+    boss7: 1,   // tools/models_boss7.py: the Editor, the Couch Potentate, the Deep Friar, the Game Ogre, their things
     vil1: 1,   // tools/models_vil1.py: Careful's and the Greeners' things, the walking cone and hedge
     vil2: 1,   // tools/models_vil2.py: Buzz's poles and mast, the Odd Machines
     vil3: 1,   // tools/models_vil3.py: the book: Alice, Toad and his car, the bear, Holmes, Pinocchio
@@ -5983,7 +5986,7 @@ float cftWhole() {
     piecePaint.set(key, shared(g)); return g;
   };
   W.usePiece = function (mesh, n, paint) {
-    if (/^s_(gr_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
+    if (/^s_(gr_|rb_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
     W.onPiece(n, g => { const was = mesh.geometry; mesh.geometry = paint == null ? g : W.paintedPiece(n, paint); if (was && !SHARED.has(was)) was.dispose(); }); return mesh;
   };
   function loadPacks() {

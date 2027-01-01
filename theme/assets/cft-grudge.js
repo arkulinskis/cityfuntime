@@ -317,6 +317,7 @@ window.CFTGrudge = { attach(G, api) {
   }
   function fxTick(dt) { for (let i = fxL.length - 1; i >= 0; i--) { const e = fxL[i]; e.t += dt; if (e.tick) e.tick(e, e.t / e.secs, dt); if (e.t >= e.secs) { W.scene.remove(e.o); fxL.splice(i, 1); } } }
 
+  S.kit = { glove, boot, face, rig, anim, toYou, along, fly, fan, rows, rain, leap, closing, window_ };   // cft-rubble.js builds ten more with these
   for (const id in BOSS) { const R = BOSS[id]; R.anim = anim; R.phase = B => { W.burst(B.x, gy(B.x, B.z) + 2, B.z, B.t.chip, 18, { spread: 9, up: 5 }); }; Y.add(id, R, T.BOSS[id]); }
   BOSS.duck.won = () => { G.save.owned.duck = true; hud(true); }; BOSS.loo.won = () => hud(true);
   const SMASH = { meter: 1, bin: 1, bags: 1, hydrant: 1, lamp: 1 };   // the rest is counted by cft-chaos.js already

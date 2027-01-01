@@ -92,6 +92,16 @@ VOICES = {
     "vend": ("af_kore*0.6+af_nicole*0.4", 1.0, 0.96),           # Vendetta: polite until you kick her
     "press": ("am_fenrir*0.5+am_onyx*0.5", 1.12, 0.88),         # Captain Pressure: has been holding it in for sixty years
     "mayor": ("bm_george*0.5+bm_fable*0.5", 0.88, 0.92),        # The Marble Mayor: a speech that never ended
+    "belle": ("bf_isabella*0.7+bf_emma*0.3", 0.98, 0.9),        # the Wrecking Belle: a diva, and a big one
+    "chair": ("bm_daniel*0.7+bm_lewis*0.3", 0.98, 0.92),        # the Chairman of the Boards: item one
+    "post": ("bm_lewis*0.6+am_fenrir*0.4", 1.08, 0.94),         # General Delivery: a parade ground, in a mailbox
+    "judge": ("bm_george*0.8+am_onyx*0.2", 0.84, 0.88),         # Judge Bench: old, sleepy, final
+    "duke": ("bm_fable*0.8+bm_daniel*0.2", 0.96, 1.0),          # Duke Detour: very grand, very late
+    "spoke": ("am_michael*0.6+am_liam*0.4", 1.16, 1.02),        # the Spokesman: never stops talking
+    "editor": ("bm_fable*0.5+bm_george*0.5", 0.86, 1.0),        # the Editor in Grief: near tears
+    "couch": ("am_santa*0.6+am_onyx*0.4", 0.9, 0.86),           # the Couch Potentate: horizontal
+    "friar": ("am_santa*0.7+bm_george*0.3", 0.96, 1.0),         # the Deep Friar: warm, slow, smells of chips
+    "ogre": ("am_onyx*0.5+am_fenrir*0.5", 1.02, 0.84),          # the Game Ogre: forty years of playing alone
     "gnorbert": ("bm_lewis*0.5+am_santa*0.5", 1.08, 1.3),      # King Gnorbert: very small, very royal
     "sockbaron": ("bm_fable*0.7+am_fenrir*0.3", 1.06, 1.0),
     "parking": ("bf_alice*0.7+af_river*0.3", 0.96, 1.0),

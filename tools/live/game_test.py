@@ -137,7 +137,7 @@ if _start:
 
 def script(name, done, result, wait):
     extra = (HERE / "camwalk.js").read_text(encoding="utf-8") + "\n" + (HERE / "megacost.js").read_text(encoding="utf-8") + "\n" if name == "camptest.js" else ""   # window.__camWalk, window.__megacost
-    if name in ("roguestest.js", "paybacktest.js", "grudgetest.js", "wackytest.js", "taxmantest.js", "encoretest.js") and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
+    if name in ("roguestest.js", "paybacktest.js", "grudgetest.js", "rubbletest.js", "wackytest.js", "taxmantest.js", "encoretest.js") and os.environ.get("CFT_ONLY"): extra = "window.CFT_ONLY = %s;\n" % os.environ["CFT_ONLY"]   # one part of it: '"powers"', '"surprises"', '["k1","k2"]'
     return [{"eval": extra + (HERE / name).read_text(encoding="utf-8")}, {"waitFor": "window.%s === true" % done, "timeout": wait}, {"eval": "window." + result}]
 
 

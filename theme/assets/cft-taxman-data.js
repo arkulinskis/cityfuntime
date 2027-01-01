@@ -9,6 +9,7 @@ const D = window.CFT_DATA;
 D.TAXMAN = {
   // ---- when he comes. The million that counts is the highest you ever had (pocket + savings): save.taxman.paid = how many are settled
   million: 1000000,
+  rest: 10,            // you beat him: he stays away until you have so many millions more than the most you had then (the user, 2027-01-01)
   savings: true,       // the bank counts too, and is halved too (false: only the money in your pocket)
   notice: 75,          // seconds from the first letter to "he is here" (play time)
   again: 25,           // the same when you left the game in the middle of the fight

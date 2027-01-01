@@ -223,7 +223,7 @@ function attach(G, api) {
     downs.push(rec);
     rec.actT = { jelly: 1.15, domino: 9, popcorn: 0.9, balloon: 1.1, stage: 0.7, jack: 1.0 }[style] || 0.8;
     draw(rec);
-    if (F.mine()) { api.bump('houses_down'); if (G.life) G.life.wrecked(); api.bump('wreck_' + style); }
+    if (F.mine()) { if (G.rubble) G.rubble.onWreck(b); api.bump('houses_down'); if (G.life) G.life.wrecked(); api.bump('wreck_' + style); }
     const p = P(), near = Math.hypot(b.cx - p.x, b.cz - p.z);
     W.burst(b.cx, y0 + 1, b.cz, '💨', 7, { spread: Math.max(ob.w, ob.d) * 0.6, up: 2.5, size: 1.3, life: 1.2, grav: -1 });
     if (near < 90) { W.pop(b.cx, y0 + h + 1.5, b.cz, pick(TX.START[style]), TX.COL[style], clamp(near / 22, 1, 3)); if (near < 60) sfx(style === 'jelly' || style === 'balloon' ? 'squeak' : 'thump'); }

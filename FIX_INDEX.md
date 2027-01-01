@@ -107,6 +107,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | The tax man: a boss for every million you earn, and half your money if he wins | `cft-taxman.js`, words in `cft-taxman-data.js` | `CFTTaxman` (`G.taxman`) | --taxman |
 | Tax man too strong / too weak; giving money away so he never comes | how strong the first time `D.TAXMAN.hits` `.atk` `.gear`, after he won or lost once `.known`; `R.make` `R.worth`; Rosa's jar: `S.give` `S.standing` `skim`, `D.TAXMAN.give`, `U.givePanel`, mission `s-charity` | all of it in `save.taxman` | --taxman (CFT_ONLY='["give","known","second"]') |
 | Second helpings of the six villains and the quiet last chapter: the missions between and after, and what you do in them | `cft-encore.js`, words in `cft-encore-data.js` | `CFTEncore` (`G.encore`) | --encore |
+| Ten bosses that come when you wreck the city, and what they give you | `cft-rubble.js`, words in `cft-rubble-data.js` | `CFTRubble` (`G.rubble`) | --rubble |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |
