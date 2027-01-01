@@ -565,7 +565,7 @@ C.attach = function (G) {
           const again = sc.callOn; if (!again) sfx('ring');
           sc.callOn = true; pose = 'phone';
           $('[data-ccface]').innerHTML = G.face(ci.key, ci.e); $('[data-ccname]').textContent = ci.n;
-          setShot('hero', { fig: null }, dur + 0.6, faceCard(ci, true));
+          if (!(firstLine && o.first && plan(o.first, { fig: null }, sc.side) && setShot(o.first, { fig: null }, dur + 0.6))) setShot('hero', { fig: null }, dur + 0.6, faceCard(ci, true));   // o.first: this call opens with the city (the roof of the first mission)
           call.hidden = false; if (!again) setTimeout(() => call.classList.add('in'), 20);
         } else if (main.fig && (sp.id === 'everyone' || o.kind === 'scene')) { pose = null; callOff(); setShot('two', main, dur + 0.6, faceCard(castInfo(o.who))); }   // about the two of you, here
         else { pose = null; callOff(); dark(storyCard(o, raw)); }   // told: a barista, a cashier, a girl with a cake. They are not in this street, so no street
@@ -684,6 +684,7 @@ C.attach = function (G) {
       for (const [n, l] of notes) { const len = l * b; for (const c of n == null ? [] : [].concat(n)) for (const [h, v] of [[1, 1], [2, 0.28], [3, 0.1]]) { const s = actx.createOscillator(), g = actx.createGain(); s.type = q.wave || 'triangle'; s.frequency.value = 440 * Math.pow(2, (c + (q.down || 0)) / 12) * h; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((q.vol || 0.07) * v, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len * 1.15 + 0.12); s.connect(g); g.connect(window.CFTVolume.out(actx, 'music')); s.start(t); s.stop(t + len * 1.15 + 0.2); if (mine) mine.osc = (mine.osc || []).concat(s); } t += len; }
     } catch (e) { /* no audio */ }
   };
+  Cn.on = enabled;   // scenes play (Settings, and not in the tests)
   Cn.skip = () => { if (scene) { scene.skipAll = true; if (scene.next) scene.next(); } };
   // the first mission of a chapter opens with the narrator (once per save)
   Cn.chapterFor = function (m) {

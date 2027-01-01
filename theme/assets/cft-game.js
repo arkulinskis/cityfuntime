@@ -782,6 +782,17 @@ function mount(root, opts) {
     }
     return null;
   }
+  // the nearest flat roof you can climb on to from open ground (5 to 12 m high, room to stand on): {x, z, y, fx, fz (the foot of the wall)}, or null
+  function climbRoof(x, z) {
+    for (const [lo, hi] of [[5, 10.5], [3.5, 14]]) for (let R = 10; R <= 90; R += 3) for (let k = 0, n = Math.ceil(R * 0.8); k < n; k++) {
+      const a = k * 6.283 / n, px = x + Math.cos(a) * R, pz = z + Math.sin(a) * R, h = W.roofAt(px, pz); if (h == null) continue;
+      const up = h - W.groundAt(px, pz); if (up < lo || up > hi || [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(o => { const q = W.roofAt(px + o[0], pz + o[1]); return q == null || Math.abs(q - h) > 0.25; })) continue;
+      for (let b = 0; b < 8; b++) { const ux = Math.cos(b * 0.785), uz = Math.sin(b * 0.785); let d = 2; while (d < 9 && W.roofAt(px + ux * d, pz + uz * d) != null && Math.abs(W.roofAt(px + ux * d, pz + uz * d) - h) < 0.3) d += 0.5; if (d >= 9) continue;
+        const fx = px + ux * (d + 1.6), fz = pz + uz * (d + 1.6); if (W.clearAt(fx, fz, 1) && !W.carAt(fx, fz, 1) && W.nearestWalk(fx, fz, 14)) return { x: px, z: pz, y: h, fx, fz }; }
+    }
+    return null;
+  }
+  G.climbRoof = climbRoof;
   // how high above the ground a mission's thing hangs at (x, z): on a low roof, over a car or a bench, else 0. Asked again all the time: the car drove off = it comes down
   function perchAt(x, z) {
     const r = W.roofAt(x, z); if (r != null) { const h = r - W.surfaceAt(x, z); return h < TH.roof + 1 ? Math.max(0, h) : 0; }
@@ -797,7 +808,8 @@ function mount(root, opts) {
     const ms = save.m[id], step = curStep(id), m = getM(id), p = P(); let c = p;
     if (step.near === 'giver') { const s = rt.actors.get(m.giver + '@' + atOf(m, m.at)) || G.giverSpot(m); if (s) c = s.obj ? { x: s.x, z: s.z } : xz(s); }
     let items = null;
-    if (step.trail) {   // the first mission: its own five moments
+    if (step.roof) { const r = climbRoof(p.x, p.z); items = [r || W.randomWalkSpot(p.x, p.z, 15, 60, (x, z) => wallGap(x, z) > 2) || openSpot(p.x, p.z, 15, 80)]; items[0].how = r ? 'top' : 'hole'; }   // no roof you could climb near here: the manhole throws you up to it
+    else if (step.trail) {   // the first mission: its own five moments
       items = coinTrail(c, step.n);
       for (let i = items.length; i < step.n; i++) items.push(W.randomWalkSpot(c.x, c.z, 45, 280, (x, z) => items.every(q => Math.hypot(q.x - x, q.z - z) > 35) && wallGap(x, z) >= D.TUNE.trail.wall) ||
         W.randomWalkSpot(c.x, c.z, 20, 500, (x, z) => wallGap(x, z) > 2) || openSpot(c.x, c.z, 20, 500));
@@ -879,7 +891,7 @@ function mount(root, opts) {
   // coffee) used to be left to luck: with none within 600 m there was no arrow, for minutes. Now the step always has one, and
   // things made for a mission come back when they are gone, stand in a wall or sank into a hill that loaded later.
   function keepPickups(id) {
-    const ms = save.m[id], step = curStep(id), p = P(); if (!ms || !step || step.do !== 'collect' || !D.PICKUPS[step.what]) return;
+    const ms = save.m[id], step = curStep(id), p = P(); if (!ms || rt.saying === id || !step || step.do !== 'collect' || !D.PICKUPS[step.what]) return;
     if (!ms.items) {
       if (ms.p >= step.n) return;
       layItems(id, clamp(+ms.p || 0, 0, step.n)); rt.goalDirty = true; dirty(); return;
@@ -952,17 +964,17 @@ function mount(root, opts) {
     clearMissionPickups(id);
     if (step.item && step.do === 'deliver') delete save.bag[step.item];
     ms.st++;
-    ms.left = null;
+    ms.left = null; ms.items = null; ms.p = 0;   // the next step begins after the talk: with the old things still in it, a second collect step was over before it began
     G.sfx.pick();
     let shown = null;   // it's yours before the scene (a reload can't lose it), the banner comes after
     if (step.get) { if (step.get.energy) addEnergy(step.get.energy); if (step.get.money) addMoney(step.get.money); if (step.get.gear) shown = giveGear(step.get.gear); }
     if (act) await act;
-    if (step.say && !quiet) await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null });
+    if (step.say && !quiet) { rt.saying = id; try { await sayLines({ who: m.giver, raw: step.say, ctx: { place: ms.tg && ms.tg.name }, kind: 'say', m: MISSION[id] ? m : null }); } finally { rt.saying = null; } }
     if (shown) shown();
     if (ms.st >= m.steps.length) return completeMission(id);
     U.feed('✅', G.text(G.hintText(step.text || 'Step done'), { place: ms.tg && ms.tg.name, n: '' }));
     beginStep(id);
-    if (G.jokes) G.jokes.next(id, step.do);   // on the way to the next one
+    if (G.jokes && !(curStep(id) || {}).roof) G.jokes.next(id, step.do);   // on the way to the next one
   }
   G.completeStep = completeStep;
   async function completeMission(id) {
@@ -980,7 +992,7 @@ function mount(root, opts) {
     if (save.track === id) save.track = G.activeMissions()[0] || null;
     updateBeam();
     if (!hush) U.confetti();
-    if (m.outro && m.outro.length) await sayLines({ who: m.giver, raw: m.outro, kind: 'outro', m: MISSION[id] ? m : null });
+    if (m.outro && m.outro.length) await sayLines({ who: m.giver, raw: m.outro, kind: 'outro', m: MISSION[id] ? m : null, first: m.first });
     if (hush) U.feed('🌅', m.title); else U.banner('🏆 ' + m.title, parts.join(' · ') || 'Mission complete!', 'done');
     if (G.hero && !hush) G.hero.event('mission', { m });
     if (G.story) G.story.onMission(m); if (G.tale) G.tale.onMission(m);
@@ -1121,6 +1133,7 @@ function mount(root, opts) {
           if (ms.p.length >= step.kinds.length) completeStep(id);
           break;
         case 'collect':
+          if (rt.saying === id) break;
           if (ms.items) { if (ms.items.every(q => q[2]) && (!step.trail || W.player.grounded)) completeStep(id); }   // the trail's last coin is up in the air: enjoy the flight first
           else if (ms.p >= step.n) completeStep(id);
           break;

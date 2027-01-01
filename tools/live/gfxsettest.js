@@ -51,7 +51,7 @@ window.__gfxOut = []; window.__gfxDone = false;
         mirror: () => P.on.mirror, decals: () => P.on.decals, ao: () => P.on.ao, rays: () => P.on.rays, grade: () => P.on.grade, bloom: () => P.bloomOn, wear: () => U4.uFx.value > 0, rooms: () => U4.uRoom.value > 0,
         through: () => W.gfx.fx4[0] > 0, rim: () => W.gfx.sunC[3] > 0, mist: () => W.gfx.haze4[0] > 0, relief: () => W.groundU.gDisp.value > 0, caustics: () => W.groundU.gCau.value > 0, sealight: () => W.groundU.gBio.value > 0, fire: () => W.fxOn('fire'),
         ivy: () => U4.uIvy.value > 0, shade: () => W.fxOn('shade'), skyshow: () => W.fxOn('skyshow'), drift: () => W.fxOn('drift'), gust: () => W.fxOn('gust'), blur: () => P.on.blur, focus: () => P.on.focus,
-        near: () => W.gfx.haze4[2] > 0, bounce: () => W.gfx.haze4[3] > 0, glass: () => U4.uGlass.value > 0, crisp: () => P.on.crisp, lag: () => W.fxOn('lag'), sky: () => W.fxOn('sky') };
+        near: () => W.gfx.haze4[2] > 0, bounce: () => W.gfx.haze4[3] > 0, glass: () => U4.uGlass.value > 0, crisp: () => P.on.crisp, lag: () => W.fxOn('lag') };
       ok(W.fxList.every(f => seen[f.k]) && Object.keys(seen).length === W.fxList.length, 'the test knows every effect');
       const bad = [];
       for (const f of W.fxList) { const sel = '.cft-gfx [data-ge="' + f.k + '"]'; const a = !!seen[f.k]() && $(sel).getAttribute('aria-checked') === 'true';
@@ -84,8 +84,9 @@ window.__gfxOut = []; window.__gfxDone = false;
     // auto: starts at the top, steps down on slow frames, tells you once
     G.setGfx({ preset: 'auto', sw: {} }); const top = W.perf().level; ok(top === (W.perf().igpu ? 3 : 0), 'Auto starts at the top on this card (level ' + top + ', ' + W.perf().gpu.slice(0, 60) + ')');
     ok(W.isIntegrated('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)') && W.isIntegrated('ANGLE (Intel, Intel(R) UHD Graphics 620)') && W.isIntegrated('ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)') && W.isIntegrated('ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics)') && !W.isIntegrated('ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU)') && !W.isIntegrated('ANGLE (AMD, AMD Radeon RX 6600 XT)') && !W.isIntegrated('ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)') && !W.isIntegrated('ANGLE (Apple, ANGLE Metal Renderer: Apple M2)'), 'integrated graphics chips are recognised, graphics cards are not');
-    let told = 0; const old = W.onSlow; W.onSlow = (l, n) => { told++; old(l, n); }; W.perfTest(1 / 20, 200);
+    let told = 0; const old = W.onSlow; W.onSlow = (l, n) => { told++; old(l, n); }; G.rt.gfxTold = false; if (s.said) for (const k of Object.keys(s.said)) if (/Running slowly/i.test(k)) delete s.said[k]; W.perfTest(1 / 20, 200);
     ok(W.perf().level > top && told >= 1, 'slow frames bring the level down: ' + W.perf().level + ' after 10 slow seconds');
+    for (let i = 0; i < 60 && !/Switch a few effects off/.test($('[data-toast]').textContent); i++) { U.clearBanners(); await sleep(100); }   // a tip waits for a quiet moment
     ok(/Switch a few effects off/.test($('[data-toast]').textContent) && btn.classList.contains('pulse'), 'and it says so, pointing at the button: "' + $('[data-toast]').textContent.slice(0, 90) + '" · ' + [...document.querySelectorAll('.cft-banner, [data-banner]')].map(e => e.className + ':' + e.textContent.slice(0, 60)).join(' | '));
     const low = W.perf().level; W.perfTest(1 / 100, 2500); ok(W.perf().level < low, 'fast frames bring it back up: ' + W.perf().level); W.onSlow = old;
     G.setGfx({ preset: 'smooth', sw: {} }); W.perfTest(1 / 15, 200); ok(W.perf().level === 3, 'a preset you chose is never changed for you');

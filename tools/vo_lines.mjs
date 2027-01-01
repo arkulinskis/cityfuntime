@@ -65,7 +65,7 @@ if (!TALES) {
   vm.runInContext(readFileSync(path.join(assets, 'cft-show-scenes.js'), 'utf8'), ctx, { filename: 'cft-show-scenes.js' });
   const any = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, construct: () => any });
   const shows = ctx.CFTShows(new Proxy({ D, TAU: Math.PI * 2 }, { get: (t, k) => (k in t ? t[k] : any) })).scenes;
-  for (const id in shows) { const m = D.MISSIONS.find(q => q.id === id.split(':')[0]); if (!m) throw new Error('cft-show-scenes.js: no mission ' + id); for (const l of shows[id].lines) add(m.giver, l, ''); }
+  for (const id in shows) { const m = D.MISSIONS.find(q => q.id === id.split(':')[0]); const who = shows[id].who || (m && m.giver); if (!who) throw new Error('cft-show-scenes.js: no mission ' + id); for (const l of shows[id].all || shows[id].lines) add(who, l, ''); }
 }
 for (const m of D.MISSIONS) {
   const pl = C.introPlace(m, D);
@@ -80,6 +80,7 @@ for (const m of D.MISSIONS) {
 }
 if (!TALES) for (const w in D.ALREADY) for (const l of D.ALREADY[w]) add(w, l, '', 'say');   // you had done it before they asked (cft-game.js finish)
 if (TALES) for (const w in D.TALE.BARK) for (const l of D.TALE.BARK[w]) add(w, l, '', 'scene');   // what they shout in the battle
+if (!TALES) for (const k in D.CAMPAIGN.ROOF) for (const l of D.CAMPAIGN.ROOF[k]) add('max', l, '', 'scene');   // from the pavement, while you climb (cft-camp.js)
 if (!TALES) for (const l of D.CAMPAIGN.WAKE) add('max', l, '', 'scene');   // the first thing anybody says to you (cft-camp.js endIntro)
 for (const ch of D.CHAPTERS) {
   const raw = C.chapterRaw(ch);

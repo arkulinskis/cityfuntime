@@ -487,7 +487,7 @@ doesn't answer, so every neighbourhood someone has played keeps working; places 
 
 The animated figments (blobs, ghosts, the pigeon, the ninja bandit, the fish, the blue demon, the orc, the alien) are from Quaternius' [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) pack (CC0, free for any use); `tools/monster_models.py` packs them into small GLB files.
 
-The road, pavement, grass, woods, plaza, sand, path and wall textures are photos from [Poly Haven](https://polyhaven.com) (CC0, free for any use): asphalt_02, concrete_pavement, leafy_grass, forest_leaves_02, pavement_03, sand_01, grass_path_3, concrete_floor_01. `tools/ground_textures.py` downloads and prepares them. The clouds are cut out of three Poly Haven skies (CC0): kloofendal_48d_partly_cloudy_puresky, kloppenheim_06_puresky, overcast_soil_puresky (`tools/sky_clouds.py`); that idea, and the rings in puddles, come from the [threejs-game-rendering](https://github.com/marginsystems/threejs-game-rendering) skills (MIT; no code copied).
+The road, pavement, grass, woods, plaza, sand, path and wall textures are photos from [Poly Haven](https://polyhaven.com) (CC0, free for any use): asphalt_02, concrete_pavement, leafy_grass, forest_leaves_02, pavement_03, sand_01, grass_path_3, concrete_floor_01. `tools/ground_textures.py` downloads and prepares them. The rings in puddles come from an idea in the [threejs-game-rendering](https://github.com/marginsystems/threejs-game-rendering) skills (MIT; no code copied).
 
 <!-- libraries:start -->
 ## Libraries and outside services

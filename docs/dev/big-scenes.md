@@ -15,6 +15,12 @@ subtitles and Skip. A big scene takes the place of a mission's ordinary intro or
 Good to know: tall hair blocks a camera behind the front row, so keep close shots between the speaker and the guests. Heads are
 about 1.35 m up. `wear: 'wedding'` gives a white dress or a black suit, `who: 'me'` makes a double of you (the golden statue).
 
+## A set in the sky, words that depend on your life
+
+`sky: 46` puts the set 46 m above the street you stand in: it needs no free ground. `plan(G, mode)` returns `lines`, `beats`, `setup`, `tick` when
+the scene opens; `all` lists every line it could say (for the voices), `who` = who speaks when there is no mission. `S.mesh(name, mesh, [x, z, y])`
+adds something ready-made. Example: `needs:scene` (Max and the five floors).
+
 ## When it can't play
 
 The set needs a flat, empty circle (`r` metres) within 70 m: no street, building or tree, and no bush if there is a choice. Without one,

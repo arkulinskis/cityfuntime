@@ -317,3 +317,11 @@ Tests: `--scale` (scaletest.js at seven window sizes), pictures: `--scaleshots`.
 
 `U.banner('Level N!', text, 'level')` is a card (`it.card`): the big word first, then the card (the text split at ' · ', at most three lines), then whatever waited. It waits for the end of a fight (`D.TUNE.words.cardWait` at most) and for a note that is being read; a toast (an answer) makes it step aside and come back; jokes, the ticker and "+AURA" keep quiet meanwhile. A second level updates the waiting card.
 
+### Settings in six rooms, Play now, buttons one by one (2027-01-01)
+
+- **Settings**: `ROOMS` (Playing, Picture, Sound, Gear, You, About). Every room is in the page, only the open one shows (`[data-room]`), so
+  a test finds any switch without opening its room. `U.settings('look')` opens one; `U.loadout()` (L) opens Gear. A new setting goes where you would look for it.
+- **The graphics window** (`U.gfxPanel`, O) never takes the mouse: `backToMouse` does nothing while it is open, and closing it leaves the mouse free. A click on the game takes it again.
+- **`SLOT` / `slotTick`**: the tool buttons turn up when they are taught or first used (`save.slots`); every key works from the start. A life that
+  has finished a mission has them all. New button = a line in `SLOT`. Suites see them all unless `CFT_TEST.slots`.
+- **Play now** on the start screen: name and look as they stand, the address you typed or else `PLACES[0]`.

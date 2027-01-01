@@ -148,6 +148,8 @@ ride, kills dream pickups; Max's scene (`D.CAMPAIGN.WAKE`, voiced: tools/vo_line
 `K.duckDown()` (from cft-fun `hitMonster`) counts the ducks you bonk (`camp.ducks`); the count becomes `camp.gift`,
 and after Max's talk `souvenir()` offers three things of `D.CAMPAIGN.SOUVENIRS` (one press, `G.giveGear`); closed the game before
 picking: `K.tick` asks again. `U.words.wipe()` clears every word of the dream.
+**First mission's last coin** (2027-01-01): a step of its own on a flat roof you can climb (`roof: 1`, cft-game `climbRoof`, `how` = `top`). `roofCoin` puts Max on the pavement below (the real one is hidden meanwhile), `roofTick` lets him point, cheer and shout (`D.CAMPAIGN.ROOF`, voiced). No roof near = the manhole.
+
 **First mission coins:** `K.coinMoments(items)` (from `beginStep`) sets `how` per coin: `pinata`, `foe`, `roof`, `hole` or none;
 saved as `ms.items[i][3]`. `momentTick` makes the thing within 100 m (also after a reload) and drops the coin as an ordinary pickup when
 it is popped or bonked; no room, no car: a plain coin. `K.coinGoal(id)` = the next coin for the arrow and the goal card. Suites: only

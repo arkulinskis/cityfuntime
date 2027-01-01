@@ -41,6 +41,7 @@ window.__aimOut = []; window.__aimDone = false;
     W.teleport(sp0.x, sp0.z); sim(40); G.setRide(null);
 
     // ---------- the HUD: your hand, what you fire while aiming, web, extinguisher, photo, heal; no crosshair
+    for (let i = 0; i < 40 && document.querySelector('.cft-hotbar .cft-unborn'); i++) await sleep(100);   // the buttons are set at the next screen refresh
     const seen0 = [...document.querySelectorAll('.cft-hotbar .cft-hb')].filter(e => e.getBoundingClientRect().width), sight = document.querySelector('[data-sight]');
     ok(seen0.length === 6 && ['[data-bonk]', '[data-farhb]', '[data-smartbtn]', '[data-foamhb]'].every(q => seen0.includes(document.querySelector(q))), 'the bar: your hand, the distance thing, web R, extinguisher Q, photo, heal (' + seen0.length + ')');
     sim(30); ok(sight.hidden, 'no crosshair while you are not aiming');
@@ -111,6 +112,7 @@ window.__aimOut = []; window.__aimDone = false;
       W.teleport(setup.sx, setup.sz); sim(5);
       faceTo(setup.mx, setup.mz); W.cam.pitch = -0.1; sim(3);
       A.select('hand', true); sim(20);
+      { const r = W.aimRay, h = r && W.rayCast(r.ox, r.oy, r.oz, r.dx, r.dy, r.dz, 40, r.from || 0); info('aim: ' + JSON.stringify([A.test.smartLook('web').k, r && [r.dx, r.dy, r.dz, r.from], h && [h.kind, h.d], [setup.nx, setup.nz], pp.y, W.cam.pitch, A.webbing(), document.querySelector('[data-smart]').className])); }
       ok(A.test.smartLook('web').k === 'web' && document.querySelector('[data-smart]').classList.contains('ready') && sight.hidden, 'a wall in reach: the 🕸️ button lights up, still no dot in the picture');
       const d0 = Math.hypot(setup.mx - pp.x, setup.mz - pp.z), pulls0 = c('webpulls');
       key('KeyR'); const aimed = Object.assign({}, A.test.strand), dT0 = Math.hypot(aimed.x - pp.x, aimed.z - pp.z);
@@ -140,7 +142,7 @@ window.__aimOut = []; window.__aimDone = false;
       sim(1); ok(Math.hypot(W.player.vel.x, W.player.vel.z) > v1 * 0.85 && W.player.vy > 0, 'and you keep your speed (' + v1.toFixed(1) + ' -> ' + Math.hypot(W.player.vel.x, W.player.vel.z).toFixed(1) + ' m/s) with a little lift');
       { // from a wall you cling to into the next swing, and a new web never brakes you
       W.teleport(setup.sx, setup.sz); sim(4); const pl = W.player; pl.pos.x = setup.mx + setup.nx * 0.5; pl.pos.z = setup.mz + setup.nz * 0.5; pl.pos.y += 4; pl.climb = { nx: setup.nx, nz: setup.nz, t: 0, lost: 0 }; const x0 = pl.pos.x, z0 = pl.pos.z;
-      const far = { x: setup.mx + setup.nz * 14, z: setup.mz - setup.nx * 14 }; faceTo(far.x, far.z); W.cam.pitch = -0.2; sim(1); key('KeyR'); sim(12); const teth = !!W.tether, off = Math.hypot(pl.pos.x - x0, pl.pos.z - z0); keyUp('KeyR');
+      const far = { x: setup.mx + setup.nz * 14, z: setup.mz - setup.nx * 14 }; faceTo(far.x, far.z); W.cam.pitch = -0.2; sim(1); key('KeyR'); sim(12); let teth = !!W.tether, off = 0; for (let i = 0; i < 18 && (off = Math.hypot(pl.pos.x - x0, pl.pos.z - z0)) <= 1.5; i++) { sim(1); teth = teth || !!W.tether; } keyUp('KeyR');
       if (teth || off > 1) ok(off > 1.5, 'clinging to a wall, the next web pulls you off it (' + off.toFixed(1) + ' m)'); else info('no second wall in reach from the first'); pl.climb = null; sim(20); }
     { const n0 = c('webpulls'); let air = true; W.teleport(setup.sx, setup.sz); sim(3); faceTo(setup.mx, setup.mz); W.cam.pitch = -0.35; sim(12);
         const lg = []; let could = 0; for (let k = 0; k < 3; k++) { if (k) { const e = k % 2 ? 1 : -1; for (const o of [5, 8, 3, 11, -5, -8, 1, 0, 14, -11, -14, 18, -18]) { faceTo(setup.mx + setup.nz * o * e, setup.mz - setup.nx * o * e); sim(2); if (A.test.smartLook('web').k === 'web') break; } } if (A.test.smartLook('web').k === 'web') could++; key('KeyR'); for (let i = 0; i < 6; i++) sim(1); keyUp('KeyR'); lg.push([A.test.strand && A.test.strand.kind, !!W.tether, W.player.pos.y.toFixed(1), W.player.grounded, W.player.climb ? 'climb' : '', W.player.vel.length().toFixed(0), document.querySelector('[data-sight]').className]); sim(1); if (k && k < could && W.player.grounded) air = false; } info('swings ' + JSON.stringify(lg));
@@ -183,6 +185,17 @@ window.__aimOut = []; window.__aimDone = false;
     sim(10); A.test.shootWeb({ k: '', p: { x: pp.x, y: pp.y + 60, z: pp.z - 5, kind: 'sky' } });
     for (let i = 0; i < 12; i++) sim(1);
     ok(!W.tether, 'no wall = no pull ("NO WALL!")'); A.smart(false);
+    // ---------- the web instead of the hook (Settings, Playing; 2027-01-01): it only ever swings you, and hangs on the side you look at
+    { ok(!A.webbing() && A.rig().e === '🪝', 'you start with the grappling hook'); A.setRig('web');
+      if (setup) { let hung = 0, pulled = 0, right = 0, n = 0; const tx = -setup.nz, tz = setup.nx;
+        for (const e of [1, -1]) for (const up of [0, 3, 6]) for (const away of [5, 9]) {
+          A.smart(false); W.tether = null; W.teleport(setup.mx + setup.nx * away, setup.mz + setup.nz * away); sim(4); faceTo(pp.x + tx * e * 20 - setup.nx * 7, pp.z + tz * e * 20 - setup.nz * 7); W.cam.pitch = -0.15; sim(2);
+          if (up) { pp.y += up; W.player.grounded = false; W.player.vy = -5; }
+          n++; A.smart(true); let t = null; for (let k = 0; k < 14 && !t; k++) { sim(1); t = W.tether; }
+          if (t && t.swing) { hung++; if (((t.x - pp.x) * -setup.nx + (t.z - pp.z) * -setup.nz) > 0) right++; } else if (t) pulled++; A.smart(false); sim(6); }
+        ok(!pulled, 'the web never pulls you to a wall (' + n + ' throws)'); ok(hung >= 4, 'it swings you, also out of a fall (' + hung + ' of ' + n + ')'); ok(right === hung, 'it hangs on the side you look at (' + right + ' of ' + hung + ')'); }
+      A.setRig('hook'); ok(!A.webbing(), 'back to the hook'); W.tether = null; W.teleport(setup ? setup.sx : pp.x, setup ? setup.sz : pp.z); sim(30); }
+
     // webbing a figment
     clear(); sim(15);
     const f0 = fwd(), fm = F.spawnMonster('slime', pp.x + f0.x * 8, pp.z + f0.z * 8, { event: 60 }); fm.aggro = 0;

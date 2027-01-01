@@ -205,7 +205,7 @@ window.__cineOut = []; window.__cineDone = false;
       delete window.CFT_TEST.cine; const area = W.findArea(['park', 'grass'], 3000); if (area) { W.teleport(area.x, area.z); sim(3); }
       const P = W.player.pos;
       for (const key of Object.keys(G.show.scenes)) {
-        const [id, kind] = key.split(':'), m = D.MISSIONS.find(q => q.id === id), at = P.clone(), e0 = console.error, errs = []; console.error = (...a) => { errs.push(a.map(String).join(' ')); };
+        const [id, kind] = key.split(':'), m = D.MISSIONS.find(q => q.id === id) || { id, giver: G.show.scenes[key].who }, at = P.clone(), e0 = console.error, errs = []; console.error = (...a) => { errs.push(a.map(String).join(' ')); };
         const show = G.show.open({ m, kind }); if (!show) { console.error = e0; ok(false, 'big scene ' + id + ': ' + G.show.why); continue; }
         let beats = 0; const run = secs => { for (let t = 0; t < secs; t += 0.1) show.frame(0.1, null, 0); }, hold = async ms => { beats++; run(ms / 1000); };
         try { await show.ready(); for (let i = 0; i < show.lines.length; i++) { await show.before(i, hold, () => false); show.line(i, 2.5); beats++; run(2.5); } await show.before(-1, hold, () => false); } catch (e) { errs.push(String(e && e.stack || e)); }

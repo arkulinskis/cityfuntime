@@ -131,7 +131,80 @@ window.CFTShows = function (K) {
   const GUESTS = { max: { at: [-1.25, 0.1], face: 'me' }, kim: { at: [-2.05, 0.15], face: 'me' }, jay: { at: [1.25, 0.1], face: 'me' }, benny: { at: [2.05, 0.15], face: 'me' }, zoe: { at: [-1.25, 1.45], face: 'me' }, chad: { at: [-2.05, 1.5], face: 'me' }, priya: { at: [1.25, 1.45], face: 'me' }, ollie: { at: [2.05, 1.5], face: 'me' } };
   const cheerers = (n, f) => { const o = {}; for (let i = 0; i < n; i++) o['g' + i] = Object.assign({ extra: 40 + i * 13, at: [0, 0] }, f(i)); return o; };
 
+  // ------------------------------------------------------------------ the five floors (2027-01-01, the user: "I would even go as far as adding an animation by
+  // Max telling you what is in it and how you are advancing"). A set high above your street: the pyramid of the five needs, block by block.
+  //   G.cine.play({ who: 'max', kind: 'scene', m: { id: 'needs', mode: 'tour' | 'step' } })   by cft-life.js L.tour
+  // tour = Max explains all five and where you are; step = the floor you just finished turns to gold and you hop on to it. Gold = done, colour = now, pale = later.
+  const N5 = {
+    H: 0.62, Z: -1.5, W: [2.6, 2.1, 1.6, 1.1, 0.62], C: [0x4fa564, 0x3f8fc4, 0xe8823a, 0xd9527f, 0x7f5fe0],
+    FLOOR: ['Max: Bottom floor: money. Not yacht money. Soup money. You can\'t think about anything else while you are counting coins.',
+      'Max: Second floor: a door that locks. Right now you have my couch. And you can\'t slam a couch.',
+      'Max: Third floor: a reason to get up. Something that misses you on a Tuesday.',
+      'Max: Fourth floor: somebody to call. Somebody who steals your fries, and you let them.',
+      'Max: And the top one: being you, out loud. With a hat, if you want.'],
+    HERE: ['Max: And this is you! Down here, looking up. Everybody starts there. I did. I may still live there.',
+      'Max: Look at that, the money floor is gold! Next up: a door of your own.',
+      'Max: Two floors in gold! You have soup AND a key. Next: a reason to get up.',
+      'Max: Three floors! People are starting to look up at you. Next: somebody to call.',
+      'Max: Four floors, cuz. You should see how small I look from up there. One to go, and that one is all you.',
+      'Max: All five. All gold. I am not crying. It is windy up here.'],
+    PART: ['Max: This floor has only just begun. One thing at a time. Left foot, right foot.', 'Max: And you are about half way through this floor. I checked. I have a ruler.', 'Max: And this floor is nearly done! I can smell the icing.'],
+    INTRO: 'Max: Okay cuz, close your eyes. Picture a birthday cake. But the cake is your life, and it has five floors.',
+    END: 'Max: It can wobble. That is allowed. Then you build it up again, and I hold the ladder.',
+  };
+  const n5top = d => d <= 0 ? [1.7, N5.Z + 3.5, 0] : d >= 5 ? [0, N5.Z, 5 * N5.H] : [N5.W[d - 1] - 0.24, N5.Z + N5.W[d - 1] - 0.24, d * N5.H];   // where you stand with d floors done: the right corner of the last one
+  const n5max = k => k <= 0 ? [-3.1, 1.3, 0] : [-N5.W[k - 1] + 0.24, N5.Z + N5.W[k - 1] - 0.24, k * N5.H];          // ... and Max on the left corner
+  const n5hop = (S, id, to, then) => { const a = S.A[id]; (S.hp = S.hp || {})[id] = { x: a.x, z: a.z, y: a.y, to, t: 0, d: 0.5 + Math.hypot(a.x - to[0], a.z - to[1]) * 0.09, then }; S.pose(id, 'sJump'); S.sfx('whoosh'); };
+  const n5state = (S, k, st) => { for (const q of ['c', 'g', 'p']) S.show(q + k, q === st); S.n5[k].st = st; };
+  const n5drop = (S, k, st) => { const q = S.n5[k]; if (q.t != null) return; q.t = 0; n5state(S, k, st || 'c'); };
+  const n5gold = (S, k) => { n5state(S, k, 'g'); S.paper(0, (k + 1) * N5.H, N5.Z + N5.W[k], 46, { wide: N5.W[k] * 2, col: [0xffc21f, 0xfff6e0, 0xffe08a], up: 4.5 }); };
+  function needs(G, mode) {
+    const v = G && G.life && G.life.summary ? G.life.summary() : { stage: 3, done: 2, total: 8, healed: false, stages: [] }, now = v.healed ? 6 : Math.max(1, +v.stage || 1), d = Math.min(5, now - 1), part = v.total ? v.done / v.total : 0;
+    const Z = N5.Z, H = N5.H, face = k => Z + N5.W[k], names = (v.stages.length ? v.stages : [['💵', 'Get by'], ['🔑', 'A door that locks'], ['💼', 'A reason to get up'], ['🤝', 'Somebody to call'], ['👑', 'Being somebody']].map(q => ({ e: q[0], n: q[1] }))).slice(0, 5);
+    const sign = (S, text, bg, fg, hgt) => { const q = S.W.label(text, { bg, fg, size: 60, height: hgt }), T = S.W.THREE, m = new T.Mesh(new T.PlaneGeometry(q.scale.x, q.scale.y), new T.MeshBasicMaterial({ map: q.material.map, transparent: true, fog: false, toneMapped: false })); m.userData.own = 1; q.material.dispose(); return m; };   // painted on the cake, not turned to the camera
+    const setup = S => {
+      S.n5 = names.map(() => ({ t: null, st: null })); names.forEach((q, k) => { const y = k * H;
+        S.mesh('n' + k, sign(S, q.n, 'rgba(31,26,61,1)', '#fff6e0', k > 3 ? 0.18 : 0.3), [k > 3 ? 0.13 : 0.15, face(k) + 0.04, y + H * 0.43]);
+        if (S.W.bits) { const e = S.mesh('e' + k, S.W.bits.thing(q.e), [k > 3 ? -0.5 : -0.95 + (k === 0 ? 0.3 : 0), face(k) + 0.16, y + H * 0.45]); e.scale.setScalar(k > 3 ? 0.24 : 0.4); } });
+      names.forEach((q, k) => { for (const t of ['c', 'g', 'p', 'n', 'e']) S.show(t + k, false); });
+      S.mood(['me', 'max'], 'joy');
+    };
+    const tick = (S, t, dt) => {
+      names.forEach((q, k) => { const o = S.n5[k]; if (o.t == null) return; o.t += dt; const a = o.t, y = a < 0.55 ? 9 * (1 - (a / 0.55) * (a / 0.55)) : a < 0.95 ? abs(sin((a - 0.55) / 0.4 * PI)) * 0.16 : 0;   // falls, bounces once, stays
+        if (a >= 0.55 && !o.hit) { o.hit = 1; S.sfx('pop'); S.fx('💨', N5.W[k], k * H + 0.1, face(k), 2, { up: 0.8, spread: 1.2, grav: 0.6, life: 0.7 }); S.fx('💨', -N5.W[k], k * H + 0.1, face(k), 2, { up: 0.8, spread: 1.2, grav: 0.6, life: 0.7 }); }
+        for (const c of ['c', 'g', 'p']) S.move(c + k, 0, k * H + y, Z); const nm = a > 0.7; S.show('n' + k, nm); S.show('e' + k, nm); if (S.T['e' + k]) { S.T['e' + k].rotation.y = sin(t * 1.6 + k) * 0.5; } });
+      for (const id in S.hp || {}) { const h = S.hp[id], a = S.A[id]; if (!h) continue; h.t += dt; const k = Math.min(1, h.t / h.d); a.x = h.x + (h.to[0] - h.x) * k; a.z = h.z + (h.to[1] - h.z) * k; a.y = h.y + (h.to[2] - h.y) * k + sin(k * PI) * 0.75; if (k >= 1) { S.hp[id] = null; S.pose(id, h.then); } }
+    };
+    const prog = (S, k) => { if (k > 4 || S.T.prog) return; S.mesh('prog', sign(S, v.done + ' of ' + v.total + ' done', 'rgba(255,194,31,1)', '#1f1a3d', k > 3 ? 0.2 : 0.28), k > 2 ? [0, face(k) + 0.5, k * H - 0.1] : [k ? N5.W[k] - 0.72 : -1.7, face(k) + 0.05, k * H + H * 0.43]); };
+    const end = { secs: 2.8, cam: { a: [-0.6, 2.3, 7.4], b: [0.4, 4.6, 10.6], la: [0, 1.7, -1], lb: [0, 1.5, -1], fa: 48, fb: 50 }, start(S) { S.pose(['me', 'max'], 'cheer'); } };
+    const at = (k, x, up, far) => ({ a: [x, k * H + up, face(Math.min(4, k)) + far], b: [x * 0.6, k * H + up * 0.85, face(Math.min(4, k)) + far * 0.84] });
+    if (mode === 'step' && d > 0) return { setup(S) { setup(S); names.forEach((q, k) => { n5drop(S, k, k < d - 1 ? 'g' : k < d ? 'c' : 'p'); S.n5[k].t = 2; S.n5[k].hit = 1; }); const a = n5top(d - 1), b = n5max(d - 1); S.at('me', a[0], a[1]); S.up('me', a[2]); S.at('max', b[0], b[1]); S.up('max', b[2]); }, tick, lines: [N5.HERE[d]], beats: [
+      { secs: 4, cam: { a: [-2.2, 0.9 + d * 0.3, 6.6], b: [1.4, 1.6 + d * H, 5.2], la: [0, 0.9, 0], lb: [0.3, d * H + 0.5, -0.6], fa: 50, fb: 44 }, start(S) { S.tune(TUNE.fanfare, { bpm: 120 }); S.pose(['me', 'max'], 'cListen'); }, tick(S, t) { if (t > 0.8) S.once('g', () => n5gold(S, d - 1)); if (t > 1.5) S.once('h', () => { n5hop(S, 'me', n5top(d), 'cheer'); n5hop(S, 'max', n5max(d > 4 ? 4 : d), 'cClap'); }); } },
+      { line: 0, cam: Object.assign(at(d, 1.5, 1.5, 3.7), { la: [0, d * H + 0.95, Z + 0.9], fa: 44, fb: 38 }), start(S) { S.face('max', [0.4, 6]); S.pose('max', 'cPoint'); S.face('me', [0.6, 7]); S.pose('me', 'cHips'); prog(S, d); } },
+      Object.assign({}, end, { start(S) { end.start(S); S.tune(TUNE.joy, { bpm: 170 }); } }),
+    ] };
+    return { setup, tick, lines: [N5.INTRO].concat(N5.FLOOR, N5.HERE[d], now > 5 ? [] : N5.PART[part < 0.34 ? 0 : part < 0.75 ? 1 : 2], N5.END), beats: [
+      { secs: 2.4, cam: { a: [0.5, 3.6, 9.5], b: [-0.8, 1.9, 6.0], la: [0, 0.6, 0], lb: [-1.2, 1.0, 1], fa: 52, fb: 46 }, start(S) { S.tune(TUNE.lullaby, { bpm: 110, vol: 0.05 }); } },
+      { line: 0, cam: { a: [-0.9, 1.5, 3.7], b: [-1.5, 1.45, 3.0], la: 'max', fa: 44, fb: 38 }, start(S) { S.pose('max', 'cTalk'); S.face('max', 'me'); } },
+      ...names.map((q, k) => ({ line: k + 1, cam: { a: [1.3 - k * 0.2, k * H + 1.9, face(k) + 4.6], b: [0.5, k * H + 1.35, face(k) + 3.5], la: [-0.35, k * H + 0.75, face(k) - 0.2], fa: 48, fb: 42 }, start(S) { n5drop(S, k); if (k) { n5hop(S, 'max', n5max(k), 'cTalk'); } S.face('max', [1.5, 7]); S.face('me', [0, Z]); S.pose('me', k % 2 ? 'cListen' : 'cHips'); } })),
+      { line: 6, cam: d ? Object.assign(at(d, 1.6, 1.5, 4.0), { la: [0.3, d * H + 0.8, Z + 1], fa: 48, fb: 40 }) : { a: [1.9, 2.5, 9.4], b: [1.5, 2.0, 7.9], la: [0.2, 1.75, 0], fa: 46, fb: 44 }, start(S) { names.forEach((q, k) => { if (k < d) n5gold(S, k); else if (k > d) n5state(S, k, 'p'); }); if (d) n5hop(S, 'me', n5top(d), 'cheer'); else S.pose('me', 'wave'); S.face('me', [0.6, 8]); S.pose('max', 'cPoint'); S.face('max', 'me'); } },
+      ...(now > 5 ? [] : [{ line: 7, cam: !d ? { a: [-2.0, 1.7, face(0) + 4.6], b: [-1.3, 1.4, face(0) + 3.8], la: [-0.1, 0.65, face(0)], fa: 46, fb: 42 } : { a: [2.6, d * H + 1.3, face(d) + 3.4], b: [1.9, d * H + 1.1, face(d) + 2.9], la: [0.7, d * H + 0.5, face(d)], fa: 46, fb: 40 }, start(S) { prog(S, d); S.pose('me', 'cHips'); S.face('me', [0.4, Z]); } }]),
+      { line: now > 5 ? 7 : 8, cam: { a: [-1.6, 2.7, 6.4], b: [0.9, 3.2, 7.6], la: [0, 1.6, -1], fa: 46, fb: 50 }, start(S) { S.face(['me', 'max'], [0, 8]); S.pose('max', 'cHips'); S.pose('me', 'cListen'); S.tune(TUNE.joy, { bpm: 150, vol: 0.05 }); }, tick(S, t) { for (const k of [0, 1, 2, 3, 4]) { const w = sin(t * 2.6 + k * 0.5) * 0.02 * (k + 1) * (1 - ease(2, 3.4, t)); for (const c of ['c', 'g', 'p']) S.T[c + k].rotation.z = w; } } },
+      end,
+    ] };
+  }
+  Object.assign(props, {
+    n5floor(m, o) { const w = N5.W[o.k] * 2, h = N5.H, c = o.s === 'g' ? 0xd99a1e : o.s === 'p' ? 0x77718a : N5.C[o.k], ice = o.s === 'g' ? 0xa5843c : o.s === 'p' ? 0x8f8a9e : 0x94866c, r = w / 2; m.box(w, h - 0.02, w, c, 0, h / 2, 0); m.box(w + 0.08, 0.07, w + 0.08, ice, 0, h - 0.035, 0);   // a block of cake with icing that runs over the edge
+      for (const [ux, uz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let i = 0; i < w * 3.2; i++) { const q = -r + 0.14 + i / (w * 3.2) * (w - 0.1), l = 0.05 + abs(sin(i * 2.7 + o.k)) * 0.07; m.add(G.SPHERE, ice, ux * (r + 0.02) + (uz ? q : 0), h - 0.07, uz * (r + 0.02) + (ux ? q : 0), 0, 0, 0, 0.19, l * 2, 0.1); } },
+    n5plate(m) { m.add(G.CYL, 0x50647a, 0, -0.1, 0, 0, 0, 0, 10.4, 0.2, 10.4); m.add(G.CYL, 0xd99a1e, 0, -0.16, 0, 0, 0, 0, 10.8, 0.12, 10.8); for (let k = 0; k < 30; k++) { const a = k * 2.4, r = 1 + Math.sqrt(k / 30) * 4.4, s = 2.6 + abs(sin(k * 3.1)) * 1.8; m.add(G.SPHERE, k % 3 ? 0x707a8a : 0x626e82, cos(a) * r, -1.1 - abs(sin(k * 1.9)) * 0.9 + r * 0.09, sin(a) * r, 0, k, 0, s, s * 0.55, s); } },   // a cake plate on a cloud
+  });
+
   const scenes = {
+    'needs:scene': Object.assign({ card: ['🎂', 'The five floors'], who: 'max', sky: 46, r: 6, hour: 11,
+      cast: { max: { at: [-3.1, 1.3], face: 'me' }, me: { at: n5top(0).slice(0, 2), face: 'max', pose: 'cListen' } },
+      things: [['plate', 'n5plate', [0, 0]]].concat(...[0, 1, 2, 3, 4].map(k => ['c', 'g', 'p'].map(s => [s + k, 'n5floor', [0, N5.Z, k * N5.H], { tint: { k, s }, hide: 1 }]))),
+      all: [N5.INTRO, N5.END].concat(N5.FLOOR, N5.HERE, N5.PART), plan: needs }, needs(null, 'tour')),
+
     // ================================================================== yes
     'c5-ask:outro': {
       card: ['💐', 'So...'], r: 3.4, hour: 18.4,

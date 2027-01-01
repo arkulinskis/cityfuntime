@@ -45,6 +45,10 @@ Three scenes per stage, each once: a card at the start, a quiet talk halfway (`l
   `L.healed()`: full colour, no figments (missions that need some still get them). Some evenings a small one sits near you
   and you nod at it. `save.life.loud` (a switch on the Campaign page) lets the figments back in for whoever misses the fights.
 
+- **Max explains the five floors** (`L.tour('tour' | 'step')`, big scene `needs:scene` in cft-show-scenes.js, 2027-01-01): the whole tour in
+  place of the first page's card (after mission 1), a short one after each finished stage (the floor turns gold, you hop on to it),
+  and "Let Max explain it" on the phone's Campaign page. Scenes off = the cards, as before. Words: `N5`.
+
 ## Change it safely
 
 - Another mission in a spine: `D.LIFE.STAGES[n].spine`; `tools/live/content_check.mjs` checks that it can be reached.

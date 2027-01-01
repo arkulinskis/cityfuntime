@@ -438,10 +438,15 @@ const QUIZ = {
 // ---- Chapter 1: New in Town
 M('c1-couch', 1, 'Welcome to the Couch', 'max', 'home', {}, [
   'Cuz! You made it! Welcome to the big city. My couch is your couch. Literally, that is the only furniture.',
-  'First lesson: this neighbourhood is full of loose change. People drop it everywhere. Go grab 5 coins and get a feel for the streets.',
+  'First lesson: this neighbourhood is full of loose change. People drop it everywhere. Go and grab five coins. One of them is a bit... higher up.',
   "Follow the gold arrow over your head. It always points to what you're looking for.",
-], [{ do: 'collect', what: 'coin', n: 5, near: 'giver', trail: 1, text: 'Collect 5 coins 🪙' }],
-['See? The city pays you just for walking around. Keep your eyes open: books, roses, dumbbells... it all makes you better at something.'], { money: 20, xp: 30 });
+], [{ do: 'collect', what: 'coin', n: 4, near: 'giver', trail: 1, text: 'Collect 4 coins 🪙', say: [
+    'Max: Four! Now look up. See the light on that roof? That is number five. I threw it up there myself. It was an accident, but a BEAUTIFUL accident.',
+    'Max: Walk into the wall and keep walking, and you climb it. Or look at the edge of the roof and hold R: that is my grappling hook. Do not tell Mom.'] },
+  // the last one is on a real roof near you (cft-game.js climbRoof): Max comes running and shouts from the pavement (D.CAMPAIGN.ROOF)
+  { do: 'collect', what: 'coin', n: 1, trail: 1, roof: 1, text: 'Climb up: the last coin is on the roof 🪙' }],
+['You are on a ROOF! Turn around, slowly. All of that? That is your city now.',
+  'The city pays you just for being curious. So keep your eyes open, and keep looking up. Now come down. I am NOT explaining this to Mom.'], { money: 20, xp: 30 }, { first: 'crane' });
 // Street school (2026-12-24, the user: "there should be some missions explaining the controls"): one at a time, from Max,
 // right after the couch. Every step counts something you do, on a keyboard and mouse or on a phone.
 M('c1-dodge', 1, 'Street School: Dodge', 'max', 'home', { m: ['c1-couch'] }, [
@@ -454,10 +459,10 @@ M('c1-dodge', 1, 'Street School: Dodge', 'max', 'home', { m: ['c1-couch'] }, [
 M('c1-wheel', 1, 'Street School: Both Hands', 'max', 'home', { m: ['c1-dodge'], gear: 'w_straw' }, [
   'Here, take my spitball straw. It is a family heirloom. LEFT click is always whatever is in your hand: your fist, a pan, a baguette, I do not judge.',
   'For the straw you aim. Hold the RIGHT button, breathe out, think about dessert, and now LEFT click shoots. Roll the mouse wheel and other things go past: shooters, elements, powers.',
-  'Then your left hand. Hold R and you throw a web at a wall. Let go in mid-air, throw the next one, and you are basically weather. Hold Q and you are a fire extinguisher. Please do not extinguish my couch.',
+  'Then your left hand. Hold R and you throw my grappling hook at a wall. Let go in mid-air, throw it again, and you are basically weather. Hold Q and you are a fire extinguisher. Please do not extinguish my couch.',
 ], [{ do: 'count', key: 'aimshots', n: 4, text: 'Hold the right button to aim and left click: shoot 4 times (phone: choose the straw 🥤 with ⇄ and tap the big button)' },
   { do: 'count', key: 'wheelpicks', n: 2, text: 'Roll the mouse wheel and stop at 2 different things (phone: tap ⇄)' },
-  { do: 'count', key: 'webpulls', n: 2, text: 'Look at a wall and hold R: throw 2 webs, let go to fly on (phone: hold 🕸️)' }],
+  { do: 'count', key: 'webpulls', n: 2, text: 'Look at a wall and hold R: throw the hook twice, let go to fly on (phone: hold 🕸️)' }],
 ['You stuck yourself to a building on purpose! Mom would be so confused. One more lesson, and it is the important one.'], { xp: 80, money: 15 });
 M('c1-floor', 1, 'Street School: Read the Floor', 'max', 'home', { m: ['c1-wheel'] }, [
   'Okay, the wobbly things. You talk in your sleep, cuz. Apparently they always draw where they are going to hit. It is very polite of them, really.',
@@ -1053,7 +1058,7 @@ D.TIPS = [
   'Banana peels are not a hazard. They are a free speed boost.',
   'Better shoes and more Fitness make you faster, but each step adds a little less than the one before. Nobody outruns a tram. Almost nobody.',
   'A figment is tough until it misses you. Step aside, and for a few seconds it is wide open.',
-  'R throws a web at a wall. Q is the fire extinguisher. Hold the middle mouse button to change what is in your hand.',
+  'R throws your hook at a wall. Q is the fire extinguisher. Hold the middle mouse button to change what is in your hand.',
   'A bad day? Phone → Campaign → call somebody. It gets quieter. That is what people are for.',
 ];
 
@@ -2099,8 +2104,10 @@ D.CAMPAIGN = {
   // the first mission's coins, each its own moment (cft-camp.js K.coinMoments): what the goal card says
   COINS: {
     line: ['🪙', 'Grab the coin'], pinata: ['🪅', 'Whack the piñata'], foe: ['🟢', 'Bonk the coin thief'],
-    roof: ['🚗', 'Jump on the car: BOING'], hole: ['🕳️', 'Step on the manhole'],
+    roof: ['🚗', 'Jump on the car: BOING'], hole: ['🕳️', 'Step on the manhole'], top: ['🧗', 'Climb up to the last coin'],
   },
+  // ... and what Max shouts from the pavement while you climb (voiced; cft-camp.js 'top')
+  ROOF: { foot: ['This wall! This one here! Just walk up it like you own the place!'], half: ['Do not look down! I looked down for you. It is fine. It is a bit far.', 'You are doing it! You are basically a squirrel!'], fell: ['You are okay! The ground caught you. Again!'], top: ['WOOOO! That is my cousin! That is my cousin on that roof!'] },
   CAP: [1, 3, 5],                 // missions on the map after 0 / 1 / 2+ missions done (never more than the last)
   // the crazy list: every story or side mission you finish switches on the next one (the world starts calm)
   WILD: [
@@ -2493,13 +2500,14 @@ D.TUNE = {
     range: 70,                    // metres the sight looks for a figment / wall / ground
     foamR: 9.5,                    // a fire this near where you look: the 🧯 button lights up
     wheelGap: 0.09,                // seconds between two steps of the scroll wheel, so one flick is not five weapons
-    webHop: 3.5, webAgain: 0.08, webHelp: [[0, -0.07], [0, 0.22], [0.22, 0.1], [-0.22, 0.1], [0.42, 0.25], [-0.42, 0.25], [0.7, 0.3], [-0.7, 0.3]],   // letting go: lift (m/s), seconds until the next web; where else it feels for a wall [turn, up] (rad)
+    webHop: 3.5, webAgain: 0.08, webRing: [0.08, 0.17, 0.28, 0.41, 0.56],   // letting go: lift (m/s), seconds until the next throw; how far round the dot it feels for a wall (rad, ring by ring)
     webRange: 42, webCd: 0.3, webSpeed: 230,   // web: how far it sticks, seconds between shots, how fast the strand flies (m/s)
     webV0: 9, webAcc: 70, webMax: 30, webLife: 3.2,   // the pull: start speed, speed gained per second, top speed, give up after (s)
-    // swinging (2027-01-01): R while you run or fall. on false = R always reels you in, as before. from = how fast you must run; grav / pump (W) /
+    // swinging (2027-01-01, Settings > Controls > Web): on false = there is only the hook. high = how far above you a web must stick, near = how much
+    // it prefers what is close to the dot, turn = how fast you curve to where you look (rad/s), hold = the part of a fall's speed the rope keeps; grav / pump (W) /
     // lean (A, D) / max = the pendulum (m/s2, m/s); clear = how high over the street you skim; lift = how far above the wall's own hook the
     // rope may really hang (low houses); mid = how much of its distance to the side is left (0 = straight down the street); again = seconds of flight between two
-    swing: { on: true, from: 7, grav: 21, pump: 11, lean: 9, max: 27, clear: 1.5, reel: 9, minL: 5, hop: 9.5, secs: 6, range: 40, lift: 8, mid: 0.22, again: 0.2, kick: 12, off: 0.6, keep: 13, up: 7 },
+    swing: { on: true, high: 3.5, near: 4, turn: 1.5, hold: 0.94, grav: 21, pump: 11, lean: 9, max: 27, clear: 1.5, reel: 9, minL: 5, hop: 9.5, secs: 6, range: 40, lift: 8, mid: 0.22, again: 0.2, kick: 12, off: 0.6, keep: 13, up: 7 },
     webStun: 2.2,                 // seconds a webbed figment is stuck
     guideR: 48, megaR: 260, rotR: 110, critterR: 26,  // how near something is when its rainbow guide runs (figment, MEGA, weird creature, new animal)
     guideCd: 7, guideMax: 80,     // seconds between ordinary guides (special ones always run), longest trail (m)

@@ -103,8 +103,8 @@ const TOUCH_WORDS = [
   // street school, the two hands: a phone has one button for both
   [/LEFT click is always whatever is in your hand/g, 'The big button uses whatever you chose'],
   [/For the straw you aim\. Hold the RIGHT button, breathe out, think about dessert, and now LEFT click shoots\. Roll the mouse wheel and other things go past/g, 'Tap ⇄ and choose the straw. Breathe out, think about dessert, and now the big button shoots. Behind ⇄ you find other things too'],
-  [/\bHold R and you throw a web at a wall/g, 'Hold 🕸️ at a wall and you throw a web'], [/\bHold Q and you are a fire extinguisher/g, 'Hold it at a fire and you are a fire extinguisher'],
-  [/\bR throws a web at a wall\. Q is the fire extinguisher\. Hold the middle mouse button to change what is in your hand\./g, 'Hold 🕸️ at a wall for a web, at a fire for the extinguisher. ⇄ changes what is in your hand.'],
+  [/\bHold R and you throw my grappling hook at a wall/g, 'Hold 🕸️ at a wall and you throw my grappling hook'], [/\bHold Q and you are a fire extinguisher/g, 'Hold it at a fire and you are a fire extinguisher'],
+  [/\bR throws your hook at a wall\. Q is the fire extinguisher\. Hold the middle mouse button to change what is in your hand\./g, 'Hold 🕸️ at a wall for the hook, at a fire for the extinguisher. ⇄ changes what is in your hand.'],
   [/\b(Hold|hold) (?:the )?(?:RIGHT|right)(?: mouse)? button to aim(?: it)?(?:,| and| at it,)? (?:LEFT|left) click(?: to)?/g, (m, a) => cap(a, 'use the big button to')],
   [/\b(Hold|hold) [RQ]\b/g, '$1 🕸️'],
   [/ \(hold the right mouse button\)/g, ''],
@@ -531,7 +531,7 @@ function create(G, root) {
           <button type="button" class="cft-hb pick" data-pickopen title="Choose a weapon, element or power" aria-label="Choose a weapon, element or power"><span>⇄</span></button>
           <button type="button" class="cft-hb main" data-bonk title="Attack (left click)" aria-label="Attack"><span data-bonkicon>👊</span>${MOUSE('l')}<em data-ammo></em></button>
           <button type="button" class="cft-hb far cft-mouseonly" data-farhb title="Hold the right button and left click. Scroll to change it" aria-label="What you fire while aiming"><span data-faricon>💧</span>${MOUSE('rl')}<em data-farammo></em></button>
-          <button type="button" class="cft-hb smart" data-smartbtn title="Web: hold it at a wall, let go to fly on (R)" aria-label="Web"><span data-smart>🕸️</span><kbd>R</kbd><em data-smartn></em></button>
+          <button type="button" class="cft-hb smart" data-smartbtn title="Grappling hook: hold it at a wall, let go to fly on (R)" aria-label="Grappling hook"><span data-smart>🪝</span><kbd>R</kbd><em data-smartn></em></button>
           <button type="button" class="cft-hb smart cft-mouseonly" data-foamhb title="Fire extinguisher: hold it at a fire (Q)" aria-label="Fire extinguisher"><span data-foamicon>🧯</span><kbd>Q</kbd><em data-foamn></em></button>
           <button type="button" class="cft-hb super" data-superhb title="Super power: open an odd can (Z). J = the next one" aria-label="Super power" hidden><span data-supericon>🥫</span><kbd>Z</kbd><em data-supern></em></button>
           <button type="button" class="cft-hb super gnome" data-gnomehb title="Gnome charge (G): they run at the nearest figments" aria-label="Gnome charge" hidden><span>🍄</span><kbd>G</kbd><em></em></button>
@@ -565,13 +565,14 @@ function create(G, root) {
   const save = () => G.save;
   // the names of the buttons on the screen instead of keys, for thumbs only (touchWords, top of this file)
   const thumbs = () => shell.classList.contains('touch');
-  U.touchWords = t => (thumbs() ? touchWords(t) : String(t == null ? '' : t));
+  U.touchWords = t => (thumbs() ? touchWords(t).replace(/🕸️/g, rigIcon()) : String(t == null ? '' : t));
+  const rigIcon = () => (G.aim && G.aim.rig ? G.aim.rig().e : '🪝');   // the button shows the tool you chose in Settings
   U.touchWords.pure = touchWords;   // tests
   // the same for every line inside an element (panels, phone pages); key caps and fields stay as they are
   function thumbLines(el) {
     if (!thumbs() || !el) return;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.data.trim().length < 3 || (n.parentElement && n.parentElement.closest('kbd, textarea, style'))) continue; const t = touchWords(n.data); if (t !== n.data) n.data = t; }
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.data.trim().length < 3 || (n.parentElement && n.parentElement.closest('kbd, textarea, style'))) continue; const t = U.touchWords(n.data); if (t !== n.data) n.data = t; }
   }
 
   // ------------------------------------------------------------------ big screens (2026-12-24)
@@ -631,7 +632,7 @@ function create(G, root) {
   let hadMouse = false;
   function backToMouse() {
     if (!hadMouse) return;
-    setTimeout(() => { if (hadMouse && !stack.length && G.W && G.state() === 'play' && !G.rt.busy && !G.W.cine) G.W.lock(); }, 60);   // a dialog may be followed by the next one
+    setTimeout(() => { if (hadMouse && !stack.length && !gfxOv && G.W && G.state() === 'play' && !G.rt.busy && !G.W.cine) G.W.lock(); }, 60);   // a dialog may be followed by the next one
   }
   U.closeAll = () => { while (stack.length) stack[stack.length - 1].close(); if (gfxOv) gfxOv.close(); };
   // a card that stays beside the game: no pause, not in the stack (U.menuOpen doesn't know it)
@@ -715,7 +716,7 @@ function create(G, root) {
     ov.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       byMouse = e.detail > 0; if (byMouse) b.blur();
-      if (b.dataset.gx != null) { ov.close(); backToMouse(); return; }
+      if (b.dataset.gx != null) { ov.close(); return; }   // closed with the mouse: it stays yours, a click on the game takes it (2027-01-01)
       if (b.dataset.gl != null) { G.setStyle({ id: b.dataset.gl || null }); G.dirty(); again('[data-gl="' + b.dataset.gl + '"]'); return; }
       if (b.dataset.gp) { G.setGfx({ preset: b.dataset.gp, sw: {} }); G.sfx && G.sfx.click && G.sfx.click(); again('[data-gp="' + b.dataset.gp + '"]'); }
       else if (b.dataset.ge || b.dataset.ga) {
@@ -1057,13 +1058,13 @@ function create(G, root) {
   const HELP_KEYS = [
     ['Moving', [['W A S D', 'walk, the mouse looks (click to capture it)'], ['Shift', 'sprint'], ['Space', 'jump, again in the air: double jump'], ['Space at a wall', 'wall jump; benches, bins and heads are bouncy'], ['Space while climbing', 'leap up if you look at the wall, jump off if you look away'], ['Space held in the air', 'glide or jetpack'], ['A / D + Space', 'dodge; with Shift: a low roll'], ['G', 'dodge, until the gnomes are yours: then they charge'], ['V', 'on / off your ride'], ['U', 'your duck taxi, once Quackzilla likes you']]],
     ['Fighting', [['Y', 'royal flush, a present of the Loo Tenant'], ['Left click', 'hit with what is in your hand (also F)'], ['Right mouse held + left click', 'aim and fire your distance weapon, element or power'], ['Dodge a swing', 'they are wide open for a few seconds: hit them now'], ['T', 'eat or drink to heal'], ['Red shape', 'get out of it'], ['Blue shape', 'jump over it'], ['Violet shape', 'roll under it']]],
-    ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
+    ['Choosing', [['Middle mouse held (or 1)', 'the wheel: what is in your hand'], ['Scroll', 'what you fire while aiming'], ['2 3 4', 'distance weapons, elements, powers; again = the next one'], ['L', 'choose which of them the scroll wheel shows'], ['R held', 'hook or web at a wall, let go to fly on'], ['Q held', 'fire extinguisher']]],
     ['Driving', [['E', 'borrow a parked car, get out'], ['Shift', 'nitro'], ['Space held + A / D', 'drift, let go for a burst'], ['Shift + Space', 'hop'], ['In the air', 'W / S flip, A / D spin, Space barrel roll']]],
     ['Around town', [['E', 'talk, shop, tag'], ['Tab', 'phone: quests, bag, people'], ['M', 'big map: tap to drop a marker'], ['P', 'photo'], ['K', 'your lesson: pause and go on (phone → Learn)'], ['C', 'build with what you smashed'], ['I', 'wardrobe'], ['X', 'rent Rex, the sniffer dog: he runs to a hidden package'], ['B', 'toot (yes, really)'], ['Z', 'super power: open an odd can'], ['J', 'the next can'], ['O', 'graphics'], ['N', 'minimap size'], ['Ctrl + scroll', 'camera zoom']]],
   ];
   const HELP_TOUCH = [
     ['Moving', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['⤒', 'jump: off walls, onto roofs'], ['Push left / right + ⤒', 'dodge'], ['🛹', 'on / off your ride']]],
-    ['Fighting', [['The big yellow button', 'use what you chose (hold: keeps firing)'], ['⇄', 'choose a weapon, element or power'], ['🤸', 'dodge a swing: they are wide open after it'], ['🕸️ held', 'at a wall: web, let go to fly on; at a fire: extinguisher'], ['🍵', 'heal']]],
+    ['Fighting', [['The big yellow button', 'use what you chose (hold: keeps firing)'], ['⇄', 'choose a weapon, element or power'], ['🤸', 'dodge a swing: they are wide open after it'], ['🕸️ held', 'at a wall: hook or web, let go to fly on; at a fire: extinguisher'], ['🍵', 'heal']]],
     ['Driving', [['Stick all the way up', 'nitro'], ['⤒ held + steer', 'drift, let go for a burst']]],
     ['Around town', [['The Talk button', 'comes up when there is something to do: talk, shop, tag'], ['📱', 'phone: quests, map, bag'], ['🔨', 'build with what you smashed'], ['📸', 'photo'], ['🎓', 'phone → Learn: lessons instead of music']]],
   ];
@@ -1112,6 +1113,8 @@ function create(G, root) {
         <div class="cft-start-in">
           <div class="cft-start-hero"><span>🏙️</span><h2>City Fun Time</h2><p>Move to the city. Your real neighbourhood, built from the map. Run errands, make friends, fall in love, open businesses, take over the blocks.</p></div>
           <form class="cft-start-form" data-f1>
+            <div class="cft-now"><button type="button" class="cft-btn primary" data-now>▶ Play now</button><p data-nowp></p></div>
+            <h3 class="cft-or"><span>or set it up your way</span></h3>
             <h3>1 · Who are you?</h3>
             <div class="cft-who"><div>
             <label class="cft-field"><span>Your name</span><input name="name" maxlength="20" required value="${esc(me && me.name ? me.name.split(' ')[0] : '')}" placeholder="Alex"></label>
@@ -1160,6 +1163,10 @@ function create(G, root) {
         ov.close();
         resolve({ name: name.slice(0, 20), look, home });
       };
+      // one click and you are in (2027-01-01): the name and look as they stand, your address if you typed one, else the first neighbourhood
+      const nowP = () => { const q = f.elements.q.value.trim(), n = (f.elements.name.value || '').trim() || 'Alex'; ov.el.querySelector('[data-nowp]').innerHTML = 'As <b>' + esc(n) + '</b>, at <b>' + esc(q || PLACES[0].name + ', ' + PLACES[0].city) + '</b>. Name and looks can change any time.'; };
+      f.addEventListener('input', nowP); nowP();
+      ov.el.querySelector('[data-now]').onclick = () => { if (f.elements.q.value.trim()) { f.requestSubmit(); return; } const p = PLACES[0]; done({ lat: p.lat, lon: p.lon, label: p.name + ', ' + p.city, short: p.name }); };
       // The address check (2026-11-27): what was found is shown on a small map before you move in (confirmAddress).
       const box = ov.el.querySelector('[data-addr]');
       let asking = 0;
@@ -1498,7 +1505,7 @@ function create(G, root) {
       const h = s.clock;
       setText('clock', '[data-clock]', fmtClock(h));
       ringTick(s);
-      hudT -= dt; appTick();
+      hudT -= dt; appTick(); slotTick();
       if (hudT <= 0) {
         hudT = 0.3;
         const st = W.streetAt(W.player.pos.x, W.player.pos.z);
@@ -1689,6 +1696,7 @@ function create(G, root) {
       }
       return;
     }
+    if (SLOT_KEY[e.code] && !e.repeat && !G.dreaming()) U.slot(SLOT_KEY[e.code]);
     if (G.build && G.build.key(e)) return;   // C = build; while building R, T, 1-9 and Esc are its keys (cft-build.js)
     if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat && talkKeys.ok) G.interact(); }
     else if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); U.phone(); }
@@ -1825,6 +1833,32 @@ function create(G, root) {
     s.appAt = s.playMs; got[id] = 1; appList(); G.dirty();
     U.tip('📱 New on your phone (Tab): ' + a[1] + ' ' + a[2] + '. ' + (need ? 'Your goal needs it' : APP_WHEN[id][1]) + '.');
   }
+  // ---- the tool buttons turn up one by one, when they are taught or first used (2027-01-01, Kyle: "ten slots I don't own"). save.slots = {id: 1};
+  // every key works from the start, its button simply isn't in the row yet. A life from before has them all. Tests see them all (CFT_TEST.slots).
+  const on1 = (s, id) => !!s.m[id] && (s.m[id].s === 'active' || s.m[id].s === 'done'), SLOT = {
+    hook: ['[data-smartbtn]', (s, c) => c('webs') > 0 || s.m['c1-couch'] && (s.m['c1-couch'].s === 'done' || s.m['c1-couch'].st > 0), () => rigIcon() + ' ' + (G.aim && G.aim.webbing && G.aim.webbing() ? 'The web' : 'The grappling hook') + ' is yours: look at a wall and hold R'],
+    far: ['[data-farhb],[data-pickopen]', (s, c) => c('aimshots') > 0 || on1(s, 'c1-wheel')],
+    foam: ['[data-foamhb]', (s, c) => c('fires_out') > 0 || on1(s, 'c1-wheel')],
+    heal: ['[data-quaff]', s => on1(s, 'c1-coffee') || (G.fun && G.fun.maxHp && s.fun && s.fun.hp < G.fun.maxHp() * 0.6), () => '🍵 Hurt or tired? Press T: you eat or drink what is in your bag'],
+    photo: ['[data-photo]', (s, c, L) => c('photos') > 0 || L >= 3 || G.activeMissions().some(m => (G.curStep(m) || {}).do === 'photo'), () => '📸 P takes a picture of a strange creature, or of you'],
+    ride: ['.cft-btns [data-ride]', (s, c, L) => !!s.equip.ride || L >= 4],
+    build: ['.cft-btns [data-build]', (s, c, L) => c('built') > 0 || L >= 3],
+    toot: ['.cft-btns [data-fart]', (s, c, L) => c('farts') > 0 || L >= 2],
+  };
+  let slotT = 0, slotAll = null;
+  U.slot = id => { const s = save(); if (s && s.slots && SLOT[id] && !s.slots[id]) { s.slots[id] = 1; showSlots(id); G.dirty(); } };   // used or given right now
+  function showSlots(born) {
+    const s = save(), all = !!window.CFT_TEST && !window.CFT_TEST.slots;
+    for (const id in SLOT) for (const el of shell.querySelectorAll(SLOT[id][0])) { el.classList.toggle('cft-unborn', !all && !(s.slots && s.slots[id])); if (born === id) { el.classList.add('cft-born'); setTimeout(() => el.classList.remove('cft-born'), 2400); } }
+  }
+  function slotTick() {
+    const t = performance.now() / 1000, s = save(); const all = !!window.CFT_TEST && !window.CFT_TEST.slots; if (!s || (t < slotT && all === slotAll) || G.state() !== 'play') return; slotAll = all; slotT = t + 0.5;
+    if (!s.slots) { s.slots = {}; if (Object.keys(s.m).some(k => s.m[k].s === 'done') || G.level() > 2) for (const id in SLOT) s.slots[id] = 1; }
+    showSlots(); if (G.dreaming() || stack.length || (window.CFT_TEST && !window.CFT_TEST.slots)) return;
+    const L = G.level(), id = Object.keys(SLOT).find(k => { try { return !s.slots[k] && SLOT[k][1](s, c => s.counters[c] || 0, L); } catch (e) { console.error('[cft] slot ' + k, e); return true; } }); if (!id) return;
+    U.slot(id); slotT = t + 2.5; if (G.sfx && G.sfx.pick) G.sfx.pick(); if (SLOT[id][2]) U.tip(SLOT[id][2]() + '.');
+  }
+  const SLOT_KEY = { KeyR: 'hook', KeyQ: 'foam', KeyT: 'heal', KeyP: 'photo', KeyV: 'ride', KeyC: 'build', KeyB: 'toot' };
   let phoneOv = null, phoneApp = null;
   U.phone = function (app) {
     if (app === 'map') { if (phoneOv) phoneOv.close(); return U.fullMap(); }   // the map is always the full-screen one (2026-12-02)
@@ -2271,7 +2305,7 @@ function create(G, root) {
     const head = v.intro !== 'done' ? '<div class="cft-pcard cft-aura"><b>🌀 The opening: ' + Math.floor(v.left / 60) + ':' + String(v.left % 60).padStart(2, '0') + ' left</b><span>You can\'t die. Everything is chasing you. Survive, then go home.</span></div>'
       : '<div class="cft-pcard"><b>🌀 The city is ' + mood + '</b><span>' + Math.min(v.tier, v.wild.length) + ' of ' + v.wild.length + ' crazy things switched on · up to ' + v.cap + ' missions on the map at once</span>' +
         '<small>Every mission you finish switches on the next crazy thing below. The map never shows more than ' + v.cap + ' missions, so you always know what to do next.</small></div>';
-    const needs = lf && ('<div class="cft-pcard cft-lifepage">' + G.life.pyramid(lf.healed ? 0 : lf.stage, lf.healed ? 7 : lf.stage) + '<b>' + (lf.healed ? '🌅 The volume, down' : lf.S.e + ' ' + esc(lf.S.n)) + '</b><span>' + esc(lf.healed ? 'It is quiet. You did that, and you didn\'t do it alone.' : lf.S.need) + '</span></div>' +
+    const needs = lf && ('<div class="cft-pcard cft-lifepage">' + G.life.pyramid(lf.healed ? 0 : lf.stage, lf.healed ? 7 : lf.stage) + '<button type="button" class="cft-btn sm" data-act="lifetour">▶ Let Max explain it</button><b>' + (lf.healed ? '🌅 The volume, down' : lf.S.e + ' ' + esc(lf.S.n)) + '</b><span>' + esc(lf.healed ? 'It is quiet. You did that, and you didn\'t do it alone.' : lf.S.need) + '</span></div>' +
       (lf.call ? '<button type="button" class="cft-btn primary" data-act="lifecall">📞 A bad day: call ' + esc(lf.call) + '</button>' : lf.eased ? '<p class="muted small">📞 You called somebody. It is quieter for a while.</p>' : '') +
       (lf.healed ? '<button type="button" class="cft-btn sm" data-act="lifeloud">' + (lf.loud ? '🌅 Turn the volume back down' : '🔊 Let the figments back in (for the fights)') + '</button>' :
         '<div class="cft-sec"><h4>What it takes · ' + lf.done + ' of ' + lf.total + '</h4>' + lf.missions.map(m => '<div class="cft-li ' + (m.done ? '' : m.now ? '' : 'locked') + '"><span>' + (m.done ? '✅' : m.now ? '👉' : '⚪') + '</span><div><b>' + esc(m.t) + '</b></div></div>').join('') + '</div>') +
@@ -2364,35 +2398,38 @@ function create(G, root) {
     return '<div class="cft-sec" data-loadout><h4>🎒 ' + (t ? 'What ⇄ shows' : 'What the scroll wheel shows (L)') + '</h4><p class="muted small">Purple comes along, the rest stays at home. ' + (t ? '' : 'Your close weapon is on the wheel: hold the middle mouse button or 1.') + '</p>' +
       row('gun', '🎯 Distance weapons', 'None yet: they lie around town (🎯 on the map), and toy, gift and hardware shops sell them.') + row('elem', '🔮 Elements', '') + row('tool', '🌀 Powers', 'None yet: beat a MEGA figment and it drops one.') + '</div>';
   }
-  U.loadout = () => { U.phone('settings'); requestAnimationFrame(() => { const el = shell.querySelector('[data-loadout]'); if (el) el.scrollIntoView({ block: 'start' }); }); };
+  U.settings = id => { room = ROOMS.some(q => q[0] === id) ? id : 'play'; U.phone('settings'); };
+  U.loadout = () => { U.settings('gear'); requestAnimationFrame(() => { const el = shell.querySelector('[data-loadout]'); if (el) el.scrollIntoView({ block: 'start' }); }); };
   VIEWS.learn = () => (G.learn ? G.learn.view(esc) : '');   // lessons instead of music (cft-learn.js)
+  // Settings (2027-01-01, the user: "settings panel is now convoluted, rethink it to get categories going"): six rooms, one open at a
+  // time. Everything is in the page, only the open one shows. A new setting goes into the room where you would look for it.
+  const ROOMS = [['play', '🎮', 'Playing'], ['look', '✨', 'Picture'], ['sound', '🔊', 'Sound'], ['gear', '🎒', 'Gear'], ['you', '🧑', 'You'], ['about', '📄', 'About']];
+  let room = 'play';
+  const pill = (act, list, on) => '<div class="cft-chips">' + list.map(q => '<button type="button" class="cft-chipb ' + (on === q[0] ? 'on' : '') + '" aria-pressed="' + (on === q[0]) + '" data-act="' + act + '" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>';
   VIEWS.settings = function () {
-    const s = save(), st = s.settings;
-    return '<div class="cft-sec"><h4>You</h4><div class="cft-row"><span>Name: <b>' + esc(s.name) + '</b></span><button type="button" class="cft-btn sm" data-act="rename">Change</button></div>' +
-      '<div class="cft-row"><span>Skin, hair, style, glasses...</span><button type="button" class="cft-btn sm primary" data-act="look">🪞 Change your look</button></div>' +
-      (s.pref ? '<div class="cft-row"><span>Looking for: <b>' + (s.pref === 'bf' ? 'a boyfriend' : 'a girlfriend') + '</b></span><button type="button" class="cft-btn sm" data-act="pref">Switch</button></div>' : '') + '</div>' + loadout() +
-      '<div class="cft-sec" data-sound><h4>🔊 Sound</h4>' + [['music', '🎵 Music'], ['sfx', '💥 Effects and city sounds'], ['speech', '💬 Speech'], ['film', '🎬 Films at the cinema']].map(q => { const v = Math.round(window.CFTVolume.get(q[0]) * 100); return '<label class="cft-vol"><span>' + q[1] + '</span><input type="range" min="0" max="100" step="5" data-vol="' + q[0] + '" value="' + v + '"><output>' + v + '%</output></label>'; }).join('') +
-      '<p class="muted small">The sliders are kept on this device only, not in your save.</p>' +
-      '<label class="cft-check"><input type="checkbox" data-set="sound" ' + (st.sound ? 'checked' : '') + '> Sound effects</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="music" ' + (st.music !== false ? 'checked' : '') + '> Music</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="voice" ' + (st.voice !== false ? 'checked' : '') + '> Voiced missions</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="street" ' + (st.street !== false ? 'checked' : '') + '> People talk out loud</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="city" ' + (st.city !== false ? 'checked' : '') + '> City sounds (traffic, birds, rain, bells)</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="jokes" ' + (st.jokes !== false ? 'checked' : '') + '> Jokes from above while you collect things</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="announcer" ' + (st.announcer !== false ? 'checked' : '') + '> Announcer (cheers out loud when you do something great)</label>' +
-      '</div><div class="cft-sec"><h4>Game</h4>' +
-      '<label class="cft-check"><input type="checkbox" data-set="cine" ' + (st.cine !== false ? 'checked' : '') + '> Cinematic mission scenes</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="reach" ' + (st.reach !== false ? 'checked' : '') + '> Show how far my bonk reaches (gold arc on the ground)</label>' +
-      '<label class="cft-check"><input type="checkbox" data-set="colour" ' + (st.colour !== false ? 'checked' : '') + '> Colour comes back block by block (off = full colour everywhere)</label>' +
-      '<div class="cft-row"><span>Compliments and hype</span><div class="cft-chips">' + [['max', 'Max'], ['some', 'Some'], ['off', 'Off']].map(q => '<button type="button" class="cft-chipb ' + ((st.hype || 'max') === q[0] ? 'on' : '') + '" data-act="hype" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
-      '<div class="cft-row"><span>Graphics</span><div class="cft-chips">' + GFX_NAMES.map(q => '<button type="button" class="cft-chipb ' + (G.gfxOf().preset === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + ' ' + q[2] + '</button>').join('') + '<button type="button" class="cft-chipb" data-act="gfxmore">Every effect…</button></div></div>' +
-      '<div class="cft-row"><span>Streets</span><div class="cft-chips">' + [['auto', 'Weather'], ['wet', 'Wet'], ['dry', 'Dry']].map(q => '<button type="button" class="cft-chipb ' + ((st.wet || 'auto') === q[0] ? 'on' : '') + '" data-act="wet" data-id="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>' +
-      (innerWidth <= 1000 || innerHeight <= 560 ? '' : '<div class="cft-row"><span>Interface size</span><div class="cft-chips">' + Object.keys(UI_SIZES).map(q => '<button type="button" class="cft-chipb ' + ((st.uiSize || 'm') === q ? 'on' : '') + '" data-act="uisize" data-id="' + q + '">' + UI_NAMES[q] + '</button>').join('') + '</div></div>') +
-      '<div class="cft-row"><span>Map size (N)</span><div class="cft-chips">' + MAP_SIZES.map(q => '<button type="button" class="cft-chipb ' + ((st.mapSize || 'm') === q ? 'on' : '') + '" data-act="mapsize" data-id="' + q + '">' + MAP_NAMES[q] + '</button>').join('') + '</div></div>' +
-      '<p class="muted small">Every effect is on to begin with. Every effect… (or the ✨ button by the map, or O) switches each one off or on over the live picture. Auto steps down by itself when the game slows. Smooth suits laptops without a graphics card, Potato is for when speed is all that matters.</p></div>' +
-      '<div class="cft-sec"><h4>Home address</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>' +
-      '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p><p class="muted small">Rex\'s voice, from Wikimedia Commons, edited: “Barking of a dog 2” by Amada44 (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>)</p><p class="muted small">Whoopee cushion sounds, from Wikimedia Commons, edited: “Flatulence” by JohnSumisu (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>), “Flatulences 03°2° JJZh” by Prononcateur and “Flatulence d\'Aimée” by PlatypussyPatrick (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</p><p class="muted small">City sounds, edited: car and bus horns by Work With Sounds / Technical Museum of Slovenia and breaking glass and metal by Gravity Sound (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), a metro train by Litlok (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), and public domain recordings from Wikimedia Commons</p><p class="muted small">Quiz questions: many from the <a href="https://opentdb.com" target="_blank" rel="noopener">Open Trivia Database</a>, selected and sorted (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</p><p class="muted small">People: MakeHuman bodies; some of their clothes and hair by Elvaerwyn, Mindfront and punkduck, recoloured (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</p></div>';
+    const s = save(), st = s.settings, big = !(innerWidth <= 1000 || innerHeight <= 560), rig = st.swing === 'web' ? 'web' : 'hook';
+    const box = (k, text, on, note) => '<label class="cft-check cft-sw2"><span>' + text + (note ? '<small>' + note + '</small>' : '') + '</span><input type="checkbox" role="switch" data-set="' + k + '" ' + (on ? 'checked' : '') + '></label>';
+    const vol = (k, text, set, on) => { const v = Math.round(window.CFTVolume.get(k) * 100); return '<div class="cft-vol"><label><span>' + text + '</span><input type="range" min="0" max="100" step="5" data-vol="' + k + '" value="' + v + '"><output>' + v + '%</output></label>' + (set ? '<input type="checkbox" role="switch" aria-label="' + text + ' on or off" data-set="' + set + '" ' + (on ? 'checked' : '') + '>' : '') + '</div>'; };
+    const rigs = [['hook', '🪝', 'Grappling hook', 'Pulls you straight to where you look. Best with short buildings, like most of Montréal.'], ['web', '🕸️', 'Web', 'You hang from it and swing. More fun between tall buildings, like downtown.']];
+    const P = {
+      play: '<div class="cft-sec"><h4>Getting around (' + (thumbs() ? 'the ' + (rig === 'web' ? '🕸️' : '🪝') + ' button' : 'hold R') + ')</h4><div class="cft-rigs" role="group" aria-label="Hook or web">' + rigs.map(q => '<button type="button" class="cft-rig" aria-pressed="' + (rig === q[0]) + '" data-act="rig" data-id="' + q[0] + '"><i aria-hidden="true">' + q[1] + '</i><b>' + q[2] + '</b><span>' + q[3] + '</span></button>').join('') + '</div></div>' +
+        '<div class="cft-sec"><h4>While you play</h4>' + box('reach', 'Show how far I reach', st.reach !== false, 'A gold arc on the ground') + box('cine', 'Mission scenes', st.cine !== false, 'Off: a talk box instead of a film') + box('colour', 'Colour comes back block by block', st.colour !== false, 'Off: full colour everywhere') +
+        '<div class="cft-row"><span>Compliments</span>' + pill('hype', [['max', 'Max'], ['some', 'Some'], ['off', 'Off']], st.hype || 'max') + '</div></div><button type="button" class="cft-btn" data-act="help">🎮 All the keys</button>',
+      look: '<div class="cft-sec"><h4>Graphics</h4><div class="cft-chips">' + GFX_NAMES.map(q => '<button type="button" class="cft-chipb ' + (G.gfxOf().preset === q[0] ? 'on' : '') + '" data-act="quality" data-id="' + q[0] + '">' + q[1] + ' ' + q[2] + '</button>').join('') + '</div><p class="muted small">Auto steps down by itself when the game slows. Smooth suits a laptop without a graphics card.</p><button type="button" class="cft-btn primary" data-act="gfxmore">✨ Every effect, next to the game</button></div>' +
+        '<div class="cft-sec"><h4>On the screen</h4><div class="cft-row"><span>Streets</span>' + pill('wet', [['auto', 'Weather'], ['wet', 'Wet'], ['dry', 'Dry']], st.wet || 'auto') + '</div>' + (big ? '<div class="cft-row"><span>Buttons and text</span>' + pill('uisize', Object.keys(UI_SIZES).map(q => [q, UI_NAMES[q]]), st.uiSize || 'm') + '</div>' : '') +
+        '<div class="cft-row"><span>Map' + (thumbs() ? '' : ' (N)') + '</span>' + pill('mapsize', MAP_SIZES.map(q => [q, MAP_NAMES[q]]), st.mapSize || 'm') + '</div></div>',
+      sound: '<div class="cft-sec" data-sound><h4>How loud</h4>' + vol('music', '🎵 Music', 'music', st.music !== false) + vol('sfx', '💥 Effects', 'sound', st.sound) + vol('speech', '💬 Speech', 'voice', st.voice !== false) + vol('film', '🎬 Cinema') + '<p class="muted small">The sliders are kept on this device, not in your save.</p></div>' +
+        '<div class="cft-sec"><h4>Who you hear</h4>' + box('street', 'People on the street', st.street !== false) + box('city', 'The city', st.city !== false, 'Traffic, birds, rain, bells') + box('announcer', 'The announcer', st.announcer !== false, 'Cheers when you do something great') + box('jokes', 'Jokes from above', st.jokes !== false, 'While you collect things') + '</div>',
+      gear: loadout() || '<p class="muted">Still loading.</p>',
+      you: '<div class="cft-sec"><h4>Who you are</h4><div class="cft-row"><span>Name: <b>' + esc(s.name) + '</b></span><button type="button" class="cft-btn sm" data-act="rename">Change</button></div><div class="cft-row"><span>Skin, hair, style, glasses</span><button type="button" class="cft-btn sm primary" data-act="look">🪞 Change</button></div>' +
+        (s.pref ? '<div class="cft-row"><span>Looking for: <b>' + (s.pref === 'bf' ? 'a boyfriend' : 'a girlfriend') + '</b></span><button type="button" class="cft-btn sm" data-act="pref">Switch</button></div>' : '') + '</div>' +
+        '<div class="cft-sec"><h4>Where you live</h4><p class="muted small">Your world is built around ' + esc(s.home.short || s.home.label) + '. To live somewhere else, start a new life.</p><button type="button" class="cft-btn danger" data-act="reset">Start a new life…</button></div>',
+      about: CREDITS,
+    };
+    return '<div class="cft-rooms" role="tablist" aria-label="Settings">' + ROOMS.map(q => '<button type="button" role="tab" id="cft-room-' + q[0] + '" aria-selected="' + (room === q[0]) + '" data-act="room" data-id="' + q[0] + '"><i aria-hidden="true">' + q[1] + '</i>' + q[2] + '</button>').join('') + '</div>' +
+      ROOMS.map(q => '<div role="tabpanel" aria-labelledby="cft-room-' + q[0] + '" data-room="' + q[0] + '"' + (room === q[0] ? '' : ' hidden') + '>' + P[q[0]] + '</div>').join('');
   };
+  const CREDITS = '<div class="cft-sec"><p class="muted small">Map data © OpenStreetMap contributors · tiles by OpenFreeMap / OpenMapTiles · hills © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (open elevation data, shown 1.5× taller)</p><p class="muted small">Rex\'s voice, from Wikimedia Commons, edited: “Barking of a dog 2” by Amada44 (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>)</p><p class="muted small">Whoopee cushion sounds, from Wikimedia Commons, edited: “Flatulence” by JohnSumisu (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>), “Flatulences 03°2° JJZh” by Prononcateur and “Flatulence d\'Aimée” by PlatypussyPatrick (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</p><p class="muted small">City sounds, edited: car and bus horns by Work With Sounds / Technical Museum of Slovenia and breaking glass and metal by Gravity Sound (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), a metro train by Litlok (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), and public domain recordings from Wikimedia Commons</p><p class="muted small">Quiz questions: many from the <a href="https://opentdb.com" target="_blank" rel="noopener">Open Trivia Database</a>, selected and sorted (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</p><p class="muted small">People: MakeHuman bodies; some of their clothes and hair by Elvaerwyn, Mindfront and punkduck, recoloured (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</p></div>';
 
   async function onPhoneClick(e) {
     const app = e.target.closest('[data-app]');
@@ -2450,17 +2487,20 @@ function create(G, root) {
       case 'unequipc': G.rpg.unequip(id); U.refreshPhone(); break;
       case 'sellc': G.rpg.sell(id); U.refreshPhone(); break;
       case 'selljunk': G.rpg.sellJunk(); U.refreshPhone(); break;
+      case 'lifetour': phoneOv.close(); if (!(await G.life.tour('tour'))) U.feed('🎬', 'Turn on Mission scenes in Settings first'); break;
       case 'lifecall': phoneOv.close(); G.life.call(); break;
       case 'lifeloud': U.toast(G.life.toggleLoud() ? '🔊 The Static is back. You know the way out now.' : '🌅 Quiet again.'); U.refreshPhone(); break;
       case 'title': G.rpg.setTitle(id || null); U.refreshPhone(); break;
       case 'claim': await G.rpg.claim(); U.refreshPhone(); break;
       case 'weapon': if (G.aim && G.aim.isShooter(D.ITEMS[id] && D.ITEMS[id].weapon)) { G.aim.pickGun(id); G.aim.select('gun', true); } else if (s.equip.weapon === id) delete s.equip.weapon; else { s.equip.weapon = id; if (G.rpg) G.rpg.unequip('weapon'); } U.refreshPhone(); G.dirty(); break;
       case 'swap': await swapStickers(); U.refreshPhone(); break;
+      case 'room': room = id; render('settings'); { const t = phoneOv && phoneOv.el.querySelector('#cft-room-' + id); if (t) t.focus({ preventScroll: true }); } break;
+      case 'rig': if (G.aim) G.aim.setRig(id); else s.settings.swing = id; U.refreshPhone(); { const t = phoneOv && phoneOv.el.querySelector('[data-act="rig"][data-id="' + id + '"]'); if (t) t.focus({ preventScroll: true }); } break;
       case 'rename': { const n = await U.ask('Your name', s.name); if (n && n.trim()) { s.name = n.trim().slice(0, 20); G.dirty(); } U.refreshPhone(); break; }
       case 'look': phoneOv.close(); U.lookEditor(); break;
       case 'pref': s.pref = s.pref === 'bf' ? 'gf' : 'bf'; G.refreshFollowers(); G.dirty(); U.refreshPhone(); break;
       case 'quality': G.setGfx({ preset: id, sw: {} }); U.refreshPhone(); break;
-      case 'gfxmore': if (phoneOv) phoneOv.close(); U.gfxPanel(); break;
+      case 'gfxmore': if (!gfxOv) U.gfxPanel(); if (phoneOv) phoneOv.close(); break;   // the window first: closing the phone gives the game the mouse unless it is open
       case 'wet': s.settings.wet = id; G.dirty(); U.refreshPhone(); break;
       case 'msgtab': msgTab = id; render('msgs'); break;
       case 'uisize': s.settings.uiSize = id; U.fit(); sizeMinimap(); G.dirty(); U.refreshPhone(); break;

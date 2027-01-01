@@ -111,10 +111,9 @@ function create(opts) {
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: skyTop }, mid: { value: skyMid }, low: { value: skyCol }, cftSun: { value: fxSun }, hzC: { value: fxHzC }, sunD: { value: new THREE.Vector3(0, 1, 0) }, moonD: { value: new THREE.Vector3(0, 1, 0) },
       sunC: { value: new THREE.Color(1, 0.9, 0.7) }, cLit: { value: cloudLit }, cShade: { value: cloudShade }, k: { value: new THREE.Vector4(1, 0, 0, 0.45) },
-      cA: { value: null }, cB: { value: null }, ph: { value: new THREE.Vector4(0, 0, 0, 0) }, ph2: { value: new THREE.Vector4(0, 0, 0, 0) },   // photo clouds: see CLOUDS
       show: { value: new THREE.Vector4(0, 0, 0, 0) }, mA: { value: new THREE.Vector3(0, 1, 0) }, mB: { value: new THREE.Vector3(0, 1, 0.1) } },   // k = sun on, night, time, cloud cover
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k, show, ph, ph2; uniform sampler2D cA, cB; uniform vec3 mA, mB; varying vec3 vD;   // show = northern lights, rainbow, shooting star (0..1 each), its trail's place
+    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k, show; uniform vec3 mA, mB; varying vec3 vD;   // show = northern lights, rainbow, shooting star (0..1 each), its trail's place
       float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       float cl(vec2 p) { float a = n2(p) * 0.5; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.27; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.15; p = mat2(1.6, 1.2, -1.2, 1.6) * p; return a + n2(p) * ${LOW ? '0.0' : '0.08'}; }
@@ -150,28 +149,14 @@ function create(opts) {
             }
           }
           if (show.z > 0.001) { vec3 ab = mB - mA; float u = clamp(dot(d - mA, ab) / dot(ab, ab), 0.0, 1.0), ds = length(d - mA - ab * u); c += vec3(0.85, 0.93, 1.0) * show.z * (u * u * (1.0 - smoothstep(0.0, 0.0008 + 0.0022 * u, ds)) + 0.3 * u * exp(-ds * 260.0)); }
-          if (ph.x < 0.99) {
+          // drawn clouds (2027-01-01: photographed ones were tried and taken out again, they did not suit a drawn city). What they taught:
+          // clouds come in groups with open sky between them, the side away from the sun is darker twice over, and low sun paints them from below
           vec2 uv = d.xz / (h + 0.16) * 1.25 + vec2(k.z * 0.011, k.z * 0.006);
           vec2 to = cftSun.xz / (max(cftSun.y, 0.0) + 0.35); to *= 0.17 / max(length(to), 0.6);
-          float a = cl(uv), dens = smoothstep(1.0 - k.w, 1.26 - k.w, a), lit = clamp(0.52 + (a - cl(uv + to)) * 3.4, 0.0, 1.0);
-          vec3 cc = mix(cShade, cLit, lit) + sunC * (s8 * 0.5 + 0.08) * (1.0 - dens) * dens * 3.0 * k.x;
-          c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94 * (1.0 - ph.x));
-          }
-          if (ph.x > 0.01) {   // photographed clouds (CLOUDS, below): where they are and how the light falls on them; the hour gives the colours
-            float az = atan(d.x, d.z) * 0.15915494, v = asin(clamp(h, 0.0, 1.0)) * 0.63661977;
-            vec2 wob = (vec2(n2(d.xz * 5.0 / (h + 0.3) + k.z * 0.05), n2(d.zx * 5.0 / (h + 0.3) - k.z * 0.04 + 7.0)) - 0.5) * vec2(0.0035, 0.009);   // they slowly boil
-            vec3 A = textureLod(cA, vec2(az - ph.y, v) + wob, 0.0).rgb, B = textureLod(cB, vec2(az - ph.z, v) + wob, 0.0).rgb;
-            float fine = (n2(d.xz / (h + 0.2) * 70.0) - 0.5) * 0.05;
-            float al = mix(A.r, B.r, ph.w), sh = mix(A.g, B.g, ph.w) + fine;
-            al = smoothstep(ph2.y, ph2.y + 0.5, al + fine);
-            al = mix(al, 1.0, smoothstep(1.0 - 1.4 * ph2.x, 1.35 - 1.35 * ph2.x, 0.35 + 0.55 * (1.0 - A.b) + fine)); sh = mix(sh, 0.16 + 0.62 * A.b, ph2.x);   // rain: the closed cover
-            float lit2 = smoothstep(0.2, 0.78, sh);
-            vec3 pc = mix(cShade, cLit, lit2) * (0.9 + 0.22 * smoothstep(0.55, 0.95, sh));
-            float s4 = sd * sd; s4 *= s4;
-            pc += sunC * ((s8 * 0.55 + s4 * 0.1 * ph2.z) * lit2 + (s8 * 0.5 + 0.05) * (1.0 - al) * al * 3.0) * k.x * (1.0 - ph2.x);   // the sun behind them: bright rims, and low in the evening a glow that spreads
-            pc = mix(pc, pc * mix(vec3(1.0), sunC * 1.25, 0.75), ph2.z * s4 * (1.0 - lit2 * 0.4));   // undersides catch the low sun
-            c = mix(c, mix(pc, hc, (1.0 - smoothstep(0.0, 0.14, h)) * 0.75), al * smoothstep(0.012, 0.05, h) * 0.97 * ph.x);
-          }
+          float cover = k.w + (n2(uv * 0.42 + 9.0) - 0.5) * 0.16, a = cl(uv), dens = smoothstep(1.0 - cover, 1.24 - cover, a), lit = clamp(0.52 + (a - cl(uv + to)) * 2.7 + (a - n2(uv * 1.0 + to * 2.6) * 0.5 - 0.25) * 0.35, 0.0, 1.0);
+          float s4 = sd * sd; s4 *= s4;
+          vec3 cc = mix(cShade, cLit, lit) + sunC * (s8 * 0.5 + 0.08) * (1.0 - dens) * dens * 3.0 * k.x + sunC * s4 * (1.0 - lit) * hzC.w * 0.22 * k.x;
+          c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94);
         }
         if (show.y > 0.01) {   // a rainbow after rain, where it really stands: 42 degrees round the point opposite the sun, the fainter second one at 51 with its colours turned round
           float an = degrees(acos(clamp(-dot(d, cftSun.xyz), -1.0, 1.0))), a = (an - 40.3) / 2.4, b = (53.6 - an) / 3.4;
@@ -186,31 +171,6 @@ function create(opts) {
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1700, 24, 12), skyMat);
   skyDome.renderOrder = 4; skyDome.frustumCulled = false; skyDome.raycast = () => {};
   scene.add(skyDome);
-  // CLOUDS (2027-01-01): real clouds, cut out of two Poly Haven panoramas (tools/sky_clouds.py; CC0) after the
-  // threejs-polyhaven-sky skill. clouds-a = fair weather (r where, g light) + a storm cover (b), clouds-b = evening. Each
-  // picture's own sun is in its middle, so the lit side is turned towards ours: all the way in the evening, a third of the
-  // way at noon (it would race). ph = [how much, turn of a, turn of b, a or b], ph2 = [storm, thinner, low sun, -].
-  // Until they have loaded, on phones, or with the switch 'sky' off, the drawn clouds stay. The dome never uses mipmaps:
-  // at 4096 wide the picture is always magnified.
-  const CLOUDS = { n: 0, k: 0 };
-  if (!LOW && renderer.capabilities.isWebGL2 && renderer.capabilities.maxTextureSize >= 4096) for (const [u, f] of [['cA', 'clouds-a.jpg?v=1'], ['cB', 'clouds-b.jpg?v=1']]) {
-    const url = (window.CFT_ASSET_BASE || '_/theme/') + f, fail = () => console.warn('[cft] ' + f + ' did not load; the drawn clouds stay.');
-    // decoded on another thread: as a plain picture (TextureLoader) it froze the game for 0.7 s just after the start
-    fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' })).then(bm => {
-      const t = new THREE.Texture(bm); Object.assign(t, { flipY: false, wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
-      const t0 = performance.now(); if (renderer.initTexture) renderer.initTexture(t); CLOUDS.ms = Math.max(CLOUDS.ms || 0, Math.round(performance.now() - t0));
-      skyMat.uniforms[u].value = t; CLOUDS.n++;
-    }).catch(fail);
-  }
-  function cloudTick(dt) {
-    const on = CLOUDS.n === 2 && FXO.sky, U = skyMat.uniforms, wet = GFX ? rainNow : 0, low = W.lowSun || 0, day = W.dayNo || 0;
-    CLOUDS.k += ((on ? 1 : 0) - CLOUDS.k) * Math.min(1, dt ? dt * 1.5 : 1); U.ph.value.x = CLOUDS.k < 0.01 ? 0 : CLOUDS.k > 0.99 ? 1 : CLOUDS.k;
-    if (!on && !CLOUDS.k) return;
-    const az = Math.atan2(sunPos.x, sunPos.z) / 6.2831853, drift = (skyT % 86400) * 0.00002;
-    U.ph.value.y = az * 0.35 - 0.5 + hash(day * 7 + 5) * 0.12 + drift; U.ph.value.z = az - 0.5;
-    const eve = Math.max(smooth(0.25, 0.8, low), hash(day * 13 + 1) < 0.35 ? 1 : 0);   // one day in three is a day of small scattered clouds
-    U.ph.value.w = eve; U.ph2.value.set(smooth(0.12, 0.7, wet), 0.02 + 0.22 * hash(day * 3 + 2), low, 0);
-  }
   const starGeo = new THREE.BufferGeometry();
   {
     const sp = [];
@@ -240,7 +200,6 @@ function create(opts) {
     skyDome.position.copy(camera.position); stars.position.copy(camera.position);
     skyT += dt; skyMat.uniforms.k.value.z = skyT % 4000; starT.value = skyT % 6283;
     showTick(dt);
-    cloudTick(dt);
     fxTick(dt);
   }
   // The sky show (2026-12-28): northern lights on about two clear nights in five, a shooting star every quarter minute or so on
@@ -276,7 +235,7 @@ function create(opts) {
     { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
     { k: 'mist', n: 'Mist and haze', min: 1 }, { k: 'rim', n: 'Bright edges in the sun', min: 1 }, { k: 'wear', n: 'Peeling paint and moss', min: 1 }, { k: 'rooms', n: 'Rooms behind windows', min: 0 }, { k: 'grade', n: 'Colours of the hour', min: 1 },
     { k: 'gust', n: 'Gusts of wind', min: 1 }, { k: 'blur', n: 'Motion blur when you go fast', min: 2 }, { k: 'focus', n: 'Soft background in conversations', min: 2 },   // 2026-12-29
-    { k: 'ivy', n: 'Ivy on the walls', min: 1 }, { k: 'shade', n: 'Cloud shadows', min: 1 }, { k: 'sky', n: 'Real clouds', min: 0 }, { k: 'skyshow', n: 'Northern lights, shooting stars, rainbows', min: 1 }, { k: 'drift', n: 'Leaves, butterflies, fireflies, flocks', min: 1 },   // 2026-12-28
+    { k: 'ivy', n: 'Ivy on the walls', min: 1 }, { k: 'shade', n: 'Cloud shadows', min: 1 }, { k: 'skyshow', n: 'Northern lights, shooting stars, rainbows', min: 1 }, { k: 'drift', n: 'Leaves, butterflies, fireflies, flocks', min: 1 },   // 2026-12-28
   ];
   const FXO = {}; FX_LIST.forEach(f => { FXO[f.k] = true; });
   let fxSeen = false;
@@ -1291,7 +1250,7 @@ float cftWhole() {
       if (!list.length) { s.blobIms.push(null); continue; }
       const im = new THREE.InstancedMesh(cullGeo(BLOB_GEO), mat, list.length);
       list.forEach((b, j) => {
-        const gone = b[6] && smashed.get(b[6]) === true;
+        const gone = b[6] && (smashed.get(b[6]) === true || cleared.has(b[6]));
         blobMatrix(b[0] - ccx, standAt(b[0], b[1]) - ccy, b[1] - ccz, b[2], gone ? 0 : b[3], gone ? 0 : b[4], true);
         im.setMatrixAt(j, _csm); im.setColorAt(j, _csc.setScalar(b[5]));
       });
@@ -1507,7 +1466,7 @@ float cftWhole() {
   }
 
   // ---------------------------------------------------------------- state
-  const W = { THREE, scene, camera, renderer, places: [], placeIds: new Set(), onPlace: null, clouds: CLOUDS };
+  const W = { THREE, scene, camera, renderer, places: [], placeIds: new Set(), onPlace: null };
   Object.assign(W, CGW);   // colour blocks (defined with the materials, above)
   let origin = null, gen = 0;
   const tiles = new Map();
@@ -2599,6 +2558,7 @@ float cftWhole() {
   // Everything you can smash (2026-11-17): street furniture, trees and parked cars, indexed by place. smashed: key ->
   // true (gone) | 'wreck' (a parked car, burnt out but still there) | 'gone' (borrowed). Lives as long as this world
   // (the session): a new visit builds a new world, so the city is whole again.
+  const cleared = new Set();   // trees that would stand right in front of a shop sign (clearFront): not drawn, not solid
   const propBuckets = new Map(), smashed = new Map(), WRECK_COL = 0x2b2a2e, ZERO3 = new THREE.Vector3(0, 0, 0);
   const propKey = (kind, x, z) => kind + ':' + x.toFixed(1) + ',' + z.toFixed(1);
   function indexProp(s, kind, i, x, z, extra) {
@@ -2958,7 +2918,7 @@ float cftWhole() {
     let best = null, bd = r;
     for (const e of list) {
       const st = smashed.get(e.key);
-      if (st === true || st === 'gone' || (st === 'wreck')) continue;
+      if (st === true || st === 'gone' || (st === 'wreck') || cleared.has(e.key)) continue;
       if (e.car && !(opts && opts.cars)) continue;
       if (opts && opts.kind && e.k !== opts.kind) continue;
       const d = Math.hypot(e.x - x, e.z - z) - (e.car ? 1.2 : e.k === 'tree' ? 0.3 : 0);
@@ -3975,7 +3935,7 @@ float cftWhole() {
     worldGroup.add(group);
     still(group);
     s.inst = sInst; s.cars = sCars; s.pool = sPool; s.extras = extras; s.xOn = null;
-    s.group = group; s.kit = kit; poolT = null;
+    s.group = group; s.kit = kit; poolT = null; for (const q of signs.values()) clearFront(q, s);
     lodSub(s);
     if (!s.canvas) s.canvas = drawSubMap(s);
   }
@@ -3991,7 +3951,7 @@ float cftWhole() {
   function treeMatrix(s, i, ox, oy, oz) {
     const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = (0.75 + hash(hh) * 0.6) * ((s.treeQ && s.treeQ.get(i)) || 1);
     _tq.setFromAxisAngle(_up, hash(hh + 1) * 6.28); _ts.set(size, size * (0.9 + hash(hh + 2) * 0.3), size);
-    if (smashed.has(propKey('tree', sx, sz))) _ts.set(0, 0, 0);
+    const tk = propKey('tree', sx, sz); if (smashed.has(tk) || cleared.has(tk)) _ts.set(0, 0, 0);
     return _tm.compose(_tv.set(sx - ox, groundAt(sx, sz) - 0.1 - oy, sz - oz), _tq, _ts);
   }
   function treeTint(s, i) {
@@ -4060,7 +4020,7 @@ float cftWhole() {
     const px = camera.position.x, pz = camera.position.z, E = PERF.extraR >= 60 ? PERF.extraR : 0, RR = [E * 0.72, E * 1.15], lists = KIT.map(() => []);
     if (E) for (const s of allSubs) {
       if (!s.group || !s.group.visible || !s.kit || rectDist(s, px, pz) > RR[1]) continue;
-      for (const e of s.kit) { const K = KIT[e[0]], d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[K[1]] && (!K[4] || d < K[4]) && !s.buildings[e[9]].gone && (d < (K[3] && PERF.shadows ? 30 : 7) || seen(e[1], e[2], e[3], K[0] === 'parapet' ? e[5] / 2 + 1 : 4))) { const far = e[10] != null && d > STEP_LO; lists[far ? e[10] : e[0]].push([d, e, far ? e[11] : e[8]]); } }
+      for (const e of s.kit) { if (e.off) continue; const K = KIT[e[0]], d = Math.hypot(e[1] - px, e[3] - pz); if (d < RR[K[1]] && (!K[4] || d < K[4]) && !s.buildings[e[9]].gone && (d < (K[3] && PERF.shadows ? 30 : 7) || seen(e[1], e[2], e[3], K[0] === 'parapet' ? e[5] / 2 + 1 : 4))) { const far = e[10] != null && d > STEP_LO; lists[far ? e[10] : e[0]].push([d, e, far ? e[11] : e[8]]); } }
     }
     const oy = player.pos.y;
     lists.forEach((L, k) => {
@@ -4817,7 +4777,7 @@ float cftWhole() {
       if (escape && L > 8) {
         escape = false; if ((W.escapes = W.escapes || []).push([mx, mz, nx, nz]) > 60) W.escapes.shift();   // where they hang (tests, debug)
         const q = Math.floor(bays / 2), hl = Math.min(cw * 0.95, 2.7), c = (q + 0.5) * cw, D = 1.15, a0 = Math.max(0.2, c - hl), a1 = Math.min(L - 0.2, c + hl);
-        for (let f = 1; f < floors; f++) {
+        for (let f = shopBand ? 2 : 1; f < floors; f++) {
           const y = y0 + f * FLOOR_H + 0.1, run = a1 - a0;
           for (let k = 0; k < 5; k++) on(a0, a1, y - 0.04, y, 0.06 + k * (D / 5), 0.06 + k * (D / 5) + 0.13, iron);      // the grating: five flat bars you can see through
           for (const h of [0.5, 0.95]) { on(a0, a1, y + h, y + h + 0.035, D - 0.035, D, iron); for (const a of [a0, a1 - 0.035]) on(a, a + 0.035, y + h, y + h + 0.035, 0, D, iron); }
@@ -4858,7 +4818,7 @@ float cftWhole() {
       const bays = Math.max(1, Math.round(L / WIN_W)), cw = L / bays;
       for (let q = 0; q < bays; q++) {
         const along = (q + 0.5) * cw, bx = x1 + ux * along, bz = z1 + uz * along;
-        for (let f = 1; f < floors; f++) {
+        for (let f = shopBand ? 2 : 1; f < floors; f++) {   // the first floor of a shop stays free for its sign
           const y = b.base + f * FLOOR_H;
           if (balconies) {
             if ((q + (r0 * 10 | 0)) % 2 && bays > 2) continue;   // every other bay on wide walls
@@ -7013,11 +6973,12 @@ float cftWhole() {
   // pulls, the rope only stops you from going further away than L (your speed along the arc stays), W pushes you on along
   // the arc, A / D lean. The rope gets shorter where the street would come too near, so you always skim over it. At the far end of
   // the arc it lets go by itself (W.onTetherEnd 'swing'; cft-aim.js throws the next one while R stays down). Numbers: D.TUNE.aim.swing.
-  const SW = Object.assign({ grav: 21, pump: 11, lean: 9, max: 27, clear: 1.5, reel: 9, minL: 5, hop: 9.5, secs: 6, off: 0.6, keep: 13, up: 7 }, (opts.tune && opts.tune.aim && opts.tune.aim.swing) || {});
+  const SW = Object.assign({ grav: 21, pump: 11, lean: 9, max: 27, clear: 1.5, reel: 9, minL: 5, hop: 9.5, secs: 6, off: 0.6, keep: 13, up: 7, turn: 1.5, hold: 0.94 }, (opts.tune && opts.tune.aim && opts.tune.aim.swing) || {});
   function swingTick(t, dt, ctl, fwdIn, sideIn) {
     const P = player.pos, v = player.vel, hy = 1.1 * CHAR_K, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
     const end = how => { W.tether = null; player.webAir = 2; if (W.onTetherEnd) W.onTetherEnd(how); return false; };
-    t.t += dt; player.grounded = false; player.fell = 0;
+    const feet = player.grounded; t.t += dt; player.grounded = false; player.fell = 0;
+    if (feet && t.t > 0.05 && player.vy < 6.5) player.vy = 6.5;   // your feet touched the street: you push off and swing on
     if (ctl && input.jump) { input.jump = false; player.jumps = 1; player.vy = Math.max(player.vy, 0) * 0.6 + SW.hop; return end('jump'); }
     player.vy -= SW.grav * (W.gravMul || 1) * dt;
     const h = Math.hypot(v.x, v.z);
@@ -7025,14 +6986,17 @@ float cftWhole() {
       const go = h < SW.max ? fwdIn * (fwdIn > 0 ? SW.pump : SW.pump * 0.7) : 0, le = sideIn * SW.lean;
       v.x += (-sy * go + cy * le) * dt; v.z += (-cy * go - sy * le) * dt;
     }
+    if (ctl && h > 3) { let q = (cam.yaw - Math.atan2(-v.x, -v.z)) % 6.28318; if (q > Math.PI) q -= 6.28318; if (q < -Math.PI) q += 6.28318; if (Math.abs(q) < 1.7) { q = Math.max(-SW.turn * dt, Math.min(SW.turn * dt, q)); const c = Math.cos(q), n = Math.sin(q), vx = v.x; v.x = vx * c + v.z * n; v.z = -vx * n + v.z * c; } }   // you curve towards where you look
     const s = Math.hypot(v.x, player.vy, v.z), top = SW.max * 1.15; if (s > top) { const q = top / s; v.x *= q; v.z *= q; player.vy *= q; }
     // the street under you and a little ahead: the rope must end above it
     const gy = Math.max(surfaceAt(P.x, P.z, P.y + 0.6), surfaceAt(P.x + v.x * 0.35, P.z + v.z * 0.35, P.y + 0.6)), want = Math.max(SW.minL, Math.min(t.L0, t.y - gy - SW.clear - hy));
-    t.L = t.L > want ? Math.max(want, t.L - SW.reel * dt) : Math.min(want, t.L + 3 * dt);
+    if (player.vy < 0) { const low = Math.sqrt(90 * Math.max(0, P.y - gy - 0.5)); if (-player.vy > low) { const was = Math.hypot(v.x, player.vy, v.z), h1 = Math.hypot(v.x, v.z); player.vy = -low; if (h1 > 1) { const q = Math.min(top, Math.sqrt(Math.max(h1 * h1, was * was - low * low))) / h1; v.x *= q; v.z *= q; } } }   // caught late and low: the fall bends into the way you fly, not into the street
+    t.L = t.L > want ? Math.max(want, t.L - Math.min(SW.reel, 2 + (t.L - want) * 2.5) * dt)   /* softly: it must never feel like being reeled in */ : Math.min(want, t.L + 3 * dt);
     let x = P.x + v.x * dt - t.x, y = P.y + player.vy * dt + hy - t.y, z = P.z + v.z * dt - t.z; const d = Math.hypot(x, y, z) || 1e-6;
     if (d > t.L && dt > 0) {   // at the end of the rope: back onto the ball round its hook, and the speed is what that leaves
       const q = Math.max(t.L, d - 14 * dt) / d; x *= q; y *= q; z *= q;
       v.x = (x + t.x - P.x) / dt; player.vy = (y + t.y - hy - P.y) / dt; v.z = (z + t.z - P.z) / dt;
+      if (!t.caught) { t.caught = true; const s0 = Math.min(top, s) * SW.hold, s1 = Math.hypot(v.x, player.vy, v.z); if (s1 > 1 && s1 < s0) { const q2 = s0 / s1; v.x *= q2; v.z *= q2; player.vy *= q2; } }   // the rope catches a fall: its speed goes round the arc instead of into a jerk
     }
     const ahead = h > 1 ? (x * v.x + z * v.z) / h : 0;   // how far past the hook you are, the way you fly
     t.tx = -x; t.ty = -y; t.tz = -z;
@@ -8381,7 +8345,6 @@ float cftWhole() {
     // strong as the sun, so a patch in shade was hardly darker. By day the sun now does more and the sky less (lit ground
     // about as bright as before, shade clearly darker); the night is as it was. 2026-12-28 ("bring back shadows, the world looks bad
     // without them"): a cloud took 62% of the sun and every shadow under it with it: now 24%; the sky fills a little less.
-    W.lowSun = Math.min(1, lowSun);   // for the clouds (cloudTick)
     hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? FXO.bounce ? 0 : 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
     // light that bounces off sunny walls and streets into the shade (2026-12-30, switch 'bounce'): by day the shade is a soft neutral
@@ -8757,6 +8720,32 @@ float cftWhole() {
   // Shop signs: every place near you gets a board on its wall (or a post, when there's no wall), an awning and a
   // round blade sign you can read from down the street. The game says what goes on them: W.signInfo(place) -> {e, name, col}.
   const signs = new Map();
+  // Nothing stands in front of a sign (2027-01-01, the user: "the signs are obscured by balconies and occasional other artifacts"): what
+  // is built on the wall there (a balcony, a bay window, a fire escape...) is not drawn as long as the sign hangs (e.off, updateKit).
+  // A balcony that goes takes the stairs up to it along. sg.zone = the sign's wall, half width and heights.
+  const ON_WALL = new Set(['balcony', 'escape', 'stair', 'stairx', 'stairpad', 'ac', 'pipe', 'winbox', 'baywin', 'tooth']);
+  const kitBox = k => { const g = kitPool && kitPool[k] && kitPool[k].geometry; if (!g) return null; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; };
+  function clearFront(sg, only) {
+    const Z = sg.zone; if (!Z) return; if (!kitPool) sg.late = true;
+    const hide = e => { if (sg.hid.includes(e)) return; e.off = (e.off || 0) + 1; sg.hid.push(e); poolT = null; };
+    for (const s of only ? [only] : allSubs) {
+      if (rectDist(s, Z.x, Z.z) > 40) continue;
+      if (s.trees) for (let i = 0; i < s.trees.length; i += 2) {   // no tree right in front of a shop either (it stays away for good, like one somebody cut down)
+        const tx = s.trees[i], tz = s.trees[i + 1], dx = tx - Z.x, dz = tz - Z.z, out = dx * Z.nx + dz * Z.nz; if (out < 0 || out > 7.5 || Math.abs(dx * Z.ux + dz * Z.uz) > Z.hw + 1.2) continue;
+        const key = propKey('tree', tx, tz); if (smashed.has(key) || cleared.has(key)) continue; cleared.add(key);
+        const e = (propBuckets.get(bkey(tx, tz)) || []).find(q => q.key === key); if (e) { setInstance(e, im => { im.getMatrixAt(e.i, _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); }); hideBlob(e); }
+      }
+      if (!s.kit) continue;
+      for (const e of s.kit) {
+        const n = KIT[e[0]][0]; if (!ON_WALL.has(n)) continue;
+        const dx = e[1] - Z.x, dz = e[3] - Z.z, out = dx * Z.nx + dz * Z.nz; if (Math.abs(out) > 2.2 || -Math.sin(e[4]) * Z.nx - Math.cos(e[4]) * Z.nz < 0.7) continue;   // on this very wall
+        const a = dx * Z.ux + dz * Z.uz, b = kitBox(e[0]), hw = b ? Math.max(Math.abs(b.min.x), Math.abs(b.max.x)) * e[5] : 1.5; if (Math.abs(a) > hw + Z.hw) continue;
+        if (b && (e[2] + b.min.y * e[6] > Z.y1 || e[2] + b.max.y * e[6] < Z.y0)) continue;
+        hide(e);
+        if (n === 'balcony') for (const q of s.kit) if (/^stair/.test(KIT[q[0]][0]) && q[9] === e[9]) hide(q);
+      }
+    }
+  }
   function wallFor(pl) {
     let best = null, bd = 30;
     for (const b of buildingsNear(pl.x, pl.z, 60)) {
@@ -8956,11 +8945,11 @@ float cftWhole() {
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     const face = seeThrough(new THREE.MeshBasicMaterial({ map: tex })), edge = seeThrough(new THREE.MeshLambertMaterial({ color: ec }));
     const bw = w ? Math.max(2.4, w.w) : 3.0;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, 0.14), face);
+    const deep = w ? 0.5 : 0.14, board = new THREE.Mesh(new THREE.BoxGeometry(bw, bw * 0.25, deep), face);   // on a wall it is a deep light box: its face is in front of every moulding
     board.geometry.clearGroups();
     for (let i = 0, uv = board.geometry.attributes.uv; i < 16; i++) uv.setXY(i, 0.5, 0.012);   // the first 16 corners are the four edges
     const blade = W.emojiSprite(info.e, 1.25, '#ffffff', info.col); seeThrough(blade.material);
-    let top0 = 0, out0 = 0;
+    let top0 = 0, out0 = 0, zone = null;
     if (w) {
       const gy = groundAt(w.x + w.nx * 1.2, w.z + w.nz * 1.2);
       let top = Math.max(gy + 2.9, Math.min(gy + 3.6, w.base + w.h - 0.5));
@@ -8969,15 +8958,21 @@ float cftWhole() {
       w.x += w.ux * room.along; w.z += w.uz * room.along; top += room.up; top0 = top; out0 = room.out;
       g.position.set(w.x + w.nx * (0.12 + room.out), gy, w.z + w.nz * (0.12 + room.out));
       g.rotation.y = Math.atan2(w.nx, w.nz);
-      board.position.set(0, top - gy, 0.08);
+      board.position.set(0, top - gy, 0.17);   // its face 0.5 m in front of the wall
+      zone = { x: w.x, z: w.z, nx: w.nx, nz: w.nz, ux: w.ux, uz: w.uz, hw: bw / 2 + 0.9, y0: top - bw * 0.125 - 0.5, y1: top + 1.8 };
       if (w.h > 4.4 && !room.up) { // a striped awning under the board
         const aw = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.07, 1.25), seeThrough(new THREE.MeshLambertMaterial({ map: awningTex(info.col) })));
         aw.position.set(0, top - gy - bw * 0.125 - 0.42, 0.62); aw.rotation.x = 0.36; aw.castShadow = false; g.userData.aw = aw;   // a shadow only near you (updateSigns): 70 far awnings were 70 draws
         g.add(aw);
         W.onPiece('awning', () => { aw.material.dispose(); aw.geometry.dispose(); aw.material = MAT.vc; aw.geometry = W.paintedPiece('awning', info.col, 6); aw.rotation.set(0, Math.PI, 0); aw.scale.x = bw + 0.3; });
       }
-      blade.position.set(bw / 2 + 0.1, top - gy + 0.95, 0.85);
-      W.onPiece('sign_bracket', p => { const br = new THREE.Mesh(p, MAT.vc); br.position.set(blade.position.x, blade.position.y, 0); br.rotation.y = Math.PI; br.visible = false; g.userData.br = br; g.add(br); });
+      // the round one sticks out from the wall, square to it, on an arm: you read it from both ends of the street (the board is for who stands in front)
+      blade.position.set(bw / 2 - 0.25, top - gy + bw * 0.125 + 0.72, 1.02);
+      if (blade.material.uniforms && blade.material.uniforms.mode) {
+        blade.material.uniforms.mode.value = 2; blade.scale.z = blade.scale.y; blade.rotation.y = Math.PI / 2;   // 2 = stands still (the others turn to you)
+        const back = blade.clone(); back.material = blade.material; back.rotation.y = -Math.PI / 2; g.add(back); g.userData.back = back;
+      }
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.1), edge); arm.position.set(blade.position.x, blade.position.y + 0.6, 0.47); arm.visible = false; g.userData.br = arm; g.add(arm);
     } else if (pl.kind === 'metro') { // the board hangs over the stairs: one model, and E works at its mouth
       metroModel(g, pl); board.position.set(0, 2.75, 1.7); board.scale.setScalar(0.8); blade.position.set(0, 3.95, 1.7);
     } else { // no wall close by (a park): a sign on two posts by the street
@@ -8993,7 +8988,8 @@ float cftWhole() {
     g.add(board, blade);
     board.castShadow = blade.castShadow = false;
     scene.add(g);
-    return { obj: g, tex, mats: [face, edge], pl, wall: w, bw, top: top0, out: out0 };
+    const sg = { obj: g, tex, mats: [face, edge], pl, wall: w, bw, top: top0, out: out0, zone, hid: [] }; clearFront(sg);
+    return sg;
   }
   const awnings = new Map();
   function awningTex(col) {
@@ -9008,7 +9004,7 @@ float cftWhole() {
   function dropSign(id) {
     const s = signs.get(id);
     if (!s) return;
-    scene.remove(s.obj);
+    scene.remove(s.obj); for (const e of s.hid) e.off--; if (s.hid.length) poolT = null;
     s.obj.traverse(o => { if (o.isMesh) { if (!SHARED.has(o.geometry)) o.geometry.dispose(); if (!Array.isArray(o.material) && o.material !== MAT.vc) o.material.dispose(); } else if (o.isSprite) o.material.dispose(); });
     s.tex.dispose(); s.mats.forEach(m => m.dispose());
     signs.delete(id);
@@ -9019,7 +9015,7 @@ float cftWhole() {
     for (const [id, s] of signs) if (Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz) > 230 || s.pl.gone) dropSign(id);
     for (const s of signs.values()) {
       const d = Math.hypot(s.pl.pin.x - px, s.pl.pin.z - pz), aw = s.obj.userData.aw, br = s.obj.userData.br;
-      s.obj.visible = d < PERF.signR; if (br) br.visible = d < 55;
+      s.obj.visible = d < PERF.signR; if (br) br.visible = d < 55; if (s.late && kitPool) { s.late = false; clearFront(s); }
       if (aw) { aw.visible = d < PERF.signR * 0.6; if (!LOW) aw.castShadow = d < 45; }
     }
     for (const st of stations) { const pl = st.pl, i = pl && pl.spot && !pl.gone && !signs.has(pl.id) && Math.hypot(pl.pin.x - px, pl.pin.z - pz) < 170 && W.signInfo(pl); if (i) signs.set(pl.id, buildSign(pl, i)); }   // stairs first: they never wait for a hundred shop signs

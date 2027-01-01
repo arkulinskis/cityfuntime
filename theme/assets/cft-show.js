@@ -49,14 +49,15 @@ function attach(G) {
     return g;
   }
   Q.open = function (o) {
-    const id = o.m && o.m.id + ':' + o.kind, def = id && Q.scenes[id]; Q.why = '';
+    const id = o.m && o.m.id + ':' + o.kind; let def = id && Q.scenes[id]; Q.why = '';
     if (!def) return null;
     if (!W.crowd || Q.now || (def.ok && !def.ok(G.save))) { Q.why = 'not now'; return null; }
-    const P = W.player.pos, sp = place(def); if (!sp) { Q.why = 'no room'; return null; }
+    if (def.plan) def = Object.assign({}, def, def.plan(G, o.m.mode));   // words and shots that depend on your life
+    const P = W.player.pos, sp = def.sky ? { x: P.x, z: P.z, yaw: def.yaw || 0, y: W.standAt(P.x, P.z) + def.sky } : place(def);   // sky: metres above the ground where you are, needs no room if (!sp) { Q.why = 'no room'; return null; }
     const s = Q.now = { id, def, lines: def.lines, t: 0, bt: 0, dur: 1, beat: null, at: 0, A: {}, T: {}, bits: [], hid: new Set(), talk: null, hour: def.hour };
-    const cs = Math.cos(sp.yaw), sn = Math.sin(sp.yaw), was = P.clone(), y0 = W.standAt(sp.x, sp.z);
+    const cs = Math.cos(sp.yaw), sn = Math.sin(sp.yaw), was = P.clone(), y0 = W.standAt(sp.x, sp.z), floor = sp.y != null ? sp.y : y0;
     // the set's own directions: x to the right, z towards the camera, 0 0 the middle
-    const wx = (x, z) => sp.x + x * cs + z * sn, wz = (x, z) => sp.z - x * sn + z * cs, gy = (x, z) => W.standAt(wx(x, z), wz(x, z)), world = (x, y, z) => V3(wx(x, z), gy(x, z) + y, wz(x, z));
+    const wx = (x, z) => sp.x + x * cs + z * sn, wz = (x, z) => sp.z - x * sn + z * cs, gy = (x, z) => sp.y != null ? sp.y : W.standAt(wx(x, z), wz(x, z)), world = (x, y, z) => V3(wx(x, z), gy(x, z) + y, wz(x, z));
     P.set(sp.x, y0, sp.z); W.player.vel.set(0, 0, 0);
 
     const S = s.S = { save: G.save, W, G, D, world, rand: (a, b) => a + Math.random() * (b - a), T: s.T, A: s.A };
@@ -66,6 +67,7 @@ function attach(G) {
     };
     S.thing = (name, kind, at, o2) => { o2 = o2 || {}; const m = plug.props[kind] ? W.crowd.build(plug.props[kind], o2.tint) : W.crowd.make(kind, o2.tint); m.userData.set = { x: at[0], z: at[1], y: at[2] || 0, ry: o2.turn || 0 }; if (o2.k) m.scale.setScalar(o2.k); if (plug.glow && plug.glow.has(kind)) m.material = GLOW; if (o2.hide) m.visible = false; s.T[name] = m; W.scene.add(m); lay(m); return m; };
     const lay = m => { const q = m.userData.set; m.position.set(wx(q.x, q.z), gy(q.x, q.z) + q.y, wz(q.x, q.z)); m.rotation.y = sp.yaw + q.ry; };
+    S.mesh = (name, m, at) => { m.userData.set = { x: at[0], z: at[1], y: at[2] || 0, ry: 0 }; s.T[name] = m; W.scene.add(m); lay(m); return m; };   // something ready-made: a label, a thing of W.bits
     S.move = (name, x, y, z, ry) => { const m = s.T[name], q = m.userData.set; q.x = x; q.z = z; q.y = y; if (ry != null) q.ry = ry; lay(m); };
     S.hour = h => { s.hour = h; };   // the light of this scene (your own clock doesn't move)
     S.show = (name, on) => { const m = s.T[name] || (s.A[name] && s.A[name].g); if (m) m.visible = on !== false; };
@@ -90,7 +92,7 @@ function attach(G) {
     const COL = [0xff5c8a, 0xffc21f, 0x2b9fd9, 0x2f9e6e, 0xb18cff, 0xfff6e0, 0xff8a1a];
     S.paper = (x, y, z, n, o2) => {
       o2 = o2 || {}; const g = s.paperG || (s.paperG = new THREE.PlaneGeometry(0.075, 0.05)), q = world(x, y, z);
-      for (let i = 0; i < n && s.bits.length < 420; i++) { const c = o2.col ? o2.col[i % o2.col.length] : COL[i % 7], M = s.paperM || (s.paperM = {}), m = new THREE.Mesh(o2.petal ? s.petalG || (s.petalG = new THREE.CircleGeometry(0.045, 7)) : g, M[c] || (M[c] = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }))), a = Math.random() * TAU, v = (o2.spread == null ? 2.4 : o2.spread) * Math.sqrt(Math.random()); m.position.copy(q); m.position.x += (Math.random() - 0.5) * (o2.wide || 0); m.position.z += (Math.random() - 0.5) * (o2.wide || 0); W.scene.add(m); s.bits.push({ m, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (o2.up == null ? 4 : o2.up) * (0.5 + Math.random() * 0.7), r: Math.random() * 9, w: 3 + Math.random() * 6, fl: y0 + 0.02 }); }
+      for (let i = 0; i < n && s.bits.length < 420; i++) { const c = o2.col ? o2.col[i % o2.col.length] : COL[i % 7], M = s.paperM || (s.paperM = {}), m = new THREE.Mesh(o2.petal ? s.petalG || (s.petalG = new THREE.CircleGeometry(0.045, 7)) : g, M[c] || (M[c] = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }))), a = Math.random() * TAU, v = (o2.spread == null ? 2.4 : o2.spread) * Math.sqrt(Math.random()); m.position.copy(q); m.position.x += (Math.random() - 0.5) * (o2.wide || 0); m.position.z += (Math.random() - 0.5) * (o2.wide || 0); W.scene.add(m); s.bits.push({ m, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (o2.up == null ? 4 : o2.up) * (0.5 + Math.random() * 0.7), r: Math.random() * 9, w: 3 + Math.random() * 6, fl: floor + 0.02 }); }
     };
     // a firework: a spark goes up, a ball of light opens
     S.firework = (x, z, h, c) => { const m = new THREE.Mesh(s.sparkG || (s.sparkG = new THREE.SphereGeometry(0.07, 6, 5)), new THREE.MeshBasicMaterial({ color: c || COL[Math.random() * 5 | 0] })); m.position.copy(world(x, 0.5, z)); W.scene.add(m); s.bits.push({ m, rocket: h || 11, y0: m.position.y, t: 0 }); };
@@ -118,7 +120,8 @@ function attach(G) {
     }
 
     // whoever really stands here waits behind the scenes
-    const real = () => { const own = new Set(Object.values(s.A).map(a => a.g)), R = def.r + 7, no = q => { if (q && q.visible && !own.has(q) && Math.hypot(q.position.x - sp.x, q.position.z - sp.z) < R) { q.visible = false; s.hid.add(q); } };
+    const real = () => { if (def.sky && !s.lit) { s.lit = 1; for (const o of W.scene.children) o.traverse(m => { if (!m.visible || !m.isMesh || !m.material || m.material.blending !== THREE.AdditiveBlending || !m.geometry) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); if (m.geometry.boundingBox.max.y > 20) { m.visible = false; s.hid.add(m); } }); }   // no goal lights (tall beams) through a set in the sky
+      const own = new Set(Object.values(s.A).map(a => a.g)), R = def.r + 7, no = q => { if (q && !def.sky && q.visible && !own.has(q) && Math.hypot(q.position.x - sp.x, q.position.z - sp.z) < R) { q.visible = false; s.hid.add(q); } };
       for (const p of W.peds()) { no(p.obj); if (p.dog) no(p.dog); } for (const a of G.rt.actors.values()) no(a.obj); for (const f of G.rt.followers || []) no(f.obj); for (const f of (G.fun && G.fun.monsters) || []) no(f.obj); for (const f of (G.fun && G.fun.folk) || []) no(f.obj); };
 
     // ------------------------------------------------------------------ the camera: from a to b, looking from la to lb (points of the set, or somebody's name)
@@ -129,8 +132,8 @@ function attach(G) {
       const p = spot(c.a, s.bt, k).lerp(spot(c.b || c.a, s.bt, k), typeof c.a === 'function' ? 0 : k), l = spot(c.la, s.bt, k).lerp(spot(c.lb || c.la, s.bt, k), k);
       if (typeof c.la === 'string') l.y -= c.low || 0.06; if (s.cut || !lookNow) { lookNow = l.clone(); s.cut = false; } else lookNow.lerp(l, Math.min(1, dt * 6));
       const asp = innerWidth / Math.max(1, innerHeight), d = p.clone().sub(lookNow); if (asp < 1.25 && !c.close) d.multiplyScalar(Math.min(1.9, 1.25 / asp));   // a tall phone: further back
-      const L = d.length(); if (W.rayCast) { const n = d.clone().divideScalar(L), h = W.rayCast(lookNow.x, lookNow.y, lookNow.z, n.x, n.y, n.z, L, 0.3); if (h && h.d < L) d.setLength(Math.max(1, h.d - 0.35)); }
-      for (let q = 3; q < d.length(); q += 0.5) if (tree(lookNow.x + d.x / L * q, lookNow.z + d.z / L * q)) { d.setLength(q - 0.4); break; }   // not inside a tree
+      const L = d.length(); if (W.rayCast && !def.sky) { const n = d.clone().divideScalar(L), h = W.rayCast(lookNow.x, lookNow.y, lookNow.z, n.x, n.y, n.z, L, 0.3); if (h && h.d < L) d.setLength(Math.max(1, h.d - 0.35)); }
+      if (!def.sky) for (let q = 3; q < d.length(); q += 0.5) if (tree(lookNow.x + d.x / L * q, lookNow.z + d.z / L * q)) { d.setLength(q - 0.4); break; }   // not inside a tree
       const pos = lookNow.clone().add(d); pos.y = Math.max(pos.y, W.standAt(pos.x, pos.z) + 0.25);
       W.cine = { pos, look: lookNow.clone(), fov: (c.fa || 44) + ((c.fb || c.fa || 44) - (c.fa || 44)) * k, face: 0, still: true, solo: true };
     }
@@ -148,7 +151,7 @@ function attach(G) {
       for (const id in s.A) put(s.A[id], dt); bitsTick(dt); camera(dt);
     };
     s.close = () => {
-      for (const a of Object.values(s.A)) W.scene.remove(a.g); for (const m of Object.values(s.T)) { W.scene.remove(m); if (m.userData.own && m.geometry) m.geometry.dispose(); } for (const b of s.bits) W.scene.remove(b.m);
+      for (const a of Object.values(s.A)) W.scene.remove(a.g); for (const m of Object.values(s.T)) { W.scene.remove(m); if (m.userData.own && m.geometry) m.geometry.dispose(); if (m.userData.own && m.material.map) m.material.dispose(); } for (const b of s.bits) W.scene.remove(b.m);
       for (const q of s.hid) q.visible = true; P.copy(was); W.player.vel.set(0, 0, 0); if (Q.now === s) Q.now = null;
     };
     try {

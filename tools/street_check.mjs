@@ -44,7 +44,7 @@ for (const { t, w, thing } of lines) {
   for (const f of ['show-scenes', 'street-acts', 'street-moments', 'street-outfits']) for (const m of readFileSync(path.join(assets, `cft-${f}.js`), 'utf8').matchAll(/\bG\.([A-Z][A-Z0-9]{2,})\b/g)) if (!['SPHERE', 'CYL', 'CYL6', 'CONE', 'RING'].includes(m[1])) bad.push(`cft-${f}.js: no shape G.${m[1]}`);
   const pr = (k, w) => { if (k && !X.props[k] && !A.props[k]) bad.push(`${w}: no prop "${k}"`); }, NAMES = new Set(Object.keys(D.CAST).concat('me', 'sam', 'kid', 'busker'));
   for (const [id, s] of Object.entries(X.scenes)) {
-    const w = 'big scene ' + id; if (!D.MISSIONS.find(m => m.id === id.split(':')[0])) bad.push(w + ': no such mission');
+    const w = 'big scene ' + id; if (!s.who && !D.MISSIONS.find(m => m.id === id.split(':')[0])) bad.push(w + ': no such mission');
     for (const [n, c] of Object.entries(s.cast)) { if (!c.animal && c.extra == null && !c.who && !NAMES.has(n)) bad.push(`${w}: who is ${n}?`); if (c.pose) pose(c.pose, w); pr(c.hold, w); if (c.outfit) outfit(c.outfit, w); if (c.wear && c.wear !== 'wedding') outfit(c.wear, w); }
     for (const t of s.things) pr(t[1], w); s.lines.forEach((l, i) => { if (!s.beats.some(b => b.line === i)) bad.push(`${w}: no beat for line ${i}`); }); for (const b of s.beats) if (!(b.secs > 0) && b.line == null) bad.push(w + ': a beat without secs or line'); else if (!b.cam) bad.push(w + ': a beat without a camera');
   }

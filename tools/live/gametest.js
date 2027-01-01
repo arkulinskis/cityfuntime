@@ -39,8 +39,8 @@ window.__cftOut = []; window.__cftDone = false;
     ok(st('c1-couch') === 'active', 'talking to Max starts "Welcome to the Couch"');
     for (let i = 0; i < 50 && st('c1-couch') === 'active'; i++) {
       sim(2);
-      const k = G.rt.pickups.find(p => !p.dead && p.type === 'coin');
-      if (k) go(k.x, k.z); else sim(25);
+      const k = G.rt.pickups.find(p => !p.dead && p.mission === 'c1-couch') || G.rt.pickups.find(p => !p.dead && p.type === 'coin');
+      if (k) { go(k.x, k.z); if (k.gy > W.player.pos.y + 1.5) { W.player.pos.set(k.x, k.gy + 0.4, k.z); W.player.vy = 0; sim(12); } } else sim(25);   // the fifth is on a roof
       await drain();
     }
     ok(st('c1-couch') === 'done', 'five coins collected, mission complete');

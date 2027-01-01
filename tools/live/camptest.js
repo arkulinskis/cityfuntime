@@ -130,17 +130,22 @@ window.__campOut = []; window.__campDone = false;
     { const m0 = JSON.parse(JSON.stringify(s.m)), seen0 = s.camp.seen; s.equip.weapon = null; delete s.owned[best[0][0]]; for (const m of D.MISSIONS) delete s.m[m.id]; s.m['c1-couch'] = { s: 'open' }; W.teleport(home.x, home.z); sim(20);
       window.CFT_TEST.moments = true; G.accept('c1-couch'); sim(5);
       const ms = s.m['c1-couch'], how = ms.items.map(q => q[3] || 'line'), at = i => G.xz({ lat: ms.items[i][0], lon: ms.items[i][1] }), rode = {}, said = {}, x0 = s.xp, lone = c('pickups');
-      ok(how[4] === 'hole' && how.includes('foe') && how.includes('line') && new Set(how).size >= 4, 'the first mission lays five different coins: ' + how.join(', '));
-      for (let i = 0; i < 5 && ms.s === 'active'; i++) {
-        const q = ms.items[i], a = at(i); said[i] = G.stepText('c1-couch'); const g = G.stepGoal('c1-couch'); rode[i] = !!g && Math.hypot(g.x - a.x, g.z - a.z) < 12; W.teleport(a.x + 0.5, a.z + (how[i] === 'line' ? 0 : 4)); sim(4);
+      ok(how.length === 4 && how.includes('foe') && how.includes('line') && new Set(how).size === 4, 'the first mission lays four different coins: ' + how.join(', '));
+      for (let i = 0; i < 4 && ms.st === 0; i++) {
+        const q = ms.items && ms.items[i]; if (!q) break; const a = at(i); said[i] = G.stepText('c1-couch'); const g = G.stepGoal('c1-couch'); rode[i] = !!g && Math.hypot(g.x - a.x, g.z - a.z) < 12; W.teleport(a.x + 0.5, a.z + (how[i] === 'line' ? 0 : 4)); sim(4);
         if (how[i] === 'pinata') { const o = K.moments.get('c1-couch:' + i); if (o) G.chaos.pinataHit(o.pin, 9); }
         else if (how[i] === 'foe') { const o = K.moments.get('c1-couch:' + i); if (o) F.hitMonster(o.m, { dmg: 99, word: 'X' }, { x: 0, z: 1 }); }
-        sim(3); const b = at(i);
+        sim(3); const b = ms.items ? at(i) : a;
         W.teleport(b.x, b.z); if (how[i] === 'roof') { pp.y += 3; W.player.vy = 0; W.player.grounded = false; }
         for (let k = 0; k < 60 && !q[2]; k++) sim(1);
         ok(q[2] === 1 && rode[i], 'coin ' + (i + 1) + ' (' + how[i] + '): "' + said[i] + '", the arrow points at it, got it');
       }
       ok(c('pickups') - lone < 12, 'and no other coins lie in between');
+      for (let k = 0; k < 80 && !(ms.st === 1 && ms.items); k++) { sim(5); await sleep(20); const d = document.querySelector('.cft-dlg'); if (d) d.click(); }
+      { const q = ms.items && ms.items[0], a = q && at(0), y = q && W.roofAt(a.x, a.z), h = q ? y - W.groundAt(a.x, a.z) : 0; sim(5); const k = G.rt.pickups.find(o => o.mission === 'c1-couch'), m = K.roofMax();
+        ok(!!q && q[3] === 'top' && h > 3.4 && h < 14.1 && !!k && Math.abs(k.gy - y) < 0.2, 'the fifth is on a roof you can climb: ' + h.toFixed(1) + ' m up, "' + G.stepText('c1-couch') + '"');
+        ok(!!m && m.parent === W.scene && Math.abs(m.position.y - W.standAt(m.position.x, m.position.z)) < 0.3 && W.roofAt(m.position.x, m.position.z) == null, 'Max stands on the pavement below it');
+        if (k) { W.teleport(a.x, a.z); sim(20); ok(!q[2], 'from the ground you can not take it'); pp.set(a.x, y + 0.4, a.z); W.player.vy = 0; for (let n = 0; n < 40 && !q[2]; n++) sim(1); } }
       for (let k = 0; k < 60 && ms.s === 'active'; k++) { sim(5); await sleep(20); }
       ok(ms.s === 'done' && s.xp - x0 >= G.xpPay(30, 'quest'), 'landed: mission done');
       window.CFT_TEST.moments = false; await ready();

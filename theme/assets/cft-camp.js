@@ -424,11 +424,12 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the first mission's five coins, each its own tiny moment
   // (2026-12-25, toxic round 2: "then five coins"). beginStep (cft-game.js) lays the trail and hands it over here: one just lies
   // there, one is in a piñata, one is on a figment's head, one hangs over a parked car (its roof throws you up to it), the last one
-  // over a manhole that shoots you up. ms.items[i][3] = the moment a coin still waits in; 0 / missing = an ordinary coin on the
+  // over a manhole that shoots you up. Since 2027-01-01 four of them, and the fifth is a step of its own: on a roof you climb ('top'),
+  // with Max on the pavement below, shouting. ms.items[i][3] = the moment a coin still waits in; 0 / missing = an ordinary coin on the
   // ground (also whenever the street doesn't offer the thing). The things are made when you come near and again after a reload.
   const moments = new Map();
   K.coinMoments = function (items) {
-    if ((window.CFT_TEST && !window.CFT_TEST.moments) || items.length < 5 || !G.chaos) return;
+    if ((window.CFT_TEST && !window.CFT_TEST.moments) || items.length < 4 || !G.chaos) return;
     const N = D.TUNE.trail, left = [0, 1, 2, 3];
     // a parked car close to one of the coins (the later the better) takes that one onto its roof
     for (const i of [3, 2, 1, 0]) {
@@ -437,7 +438,7 @@ function attach(G, api) {
       items[i].x = c.x; items[i].z = c.z; items[i].how = 'roof'; left.splice(left.indexOf(i), 1); break;
     }
     const pin = left[1]; if (hang(items[pin].x, items[pin].z, items[pin - 1] || items[0]) != null) items[pin].how = 'pinata';
-    items[left[2]].how = 'foe'; items[4].how = 'hole';
+    items[left[2]].how = 'foe'; if (left[3] != null) items[left[3]].how = 'hole';   // no car in this street: the manhole
     for (const k of G.rt.pickups) if (k.type === 'coin' && !k.mission && !k.dead && items.some(q => Math.hypot(q.x - k.x, q.z - k.z) < 60)) k.dead = 0.0001;   // no loose change in between: which coin is the one must be clear
   };
   // the coin that is next (they go in order): {x, z, label, e}; also what the goal card says (G.stepText)
@@ -459,8 +460,32 @@ function attach(G, api) {
       const sp = W.emojiSprite('🪙', 0.6 / (m.obj.userData.size || 1)); sp.position.y = (m.obj.userData.h || 1.4) + 1.5; m.obj.add(sp); return { m };
     }
     if (how === 'roof') return W.carAt(a.x, a.z, 0.3) ? { k: high(N.roofUp), car: true } : null;
+    if (how === 'top') return roofCoin(a, id, i);
     if (how === 'hole') { G.chaos.spawnHole(a.x, a.z); return { k: high(N.holeUp) }; }
     return null;
+  }
+  // the coin on the roof: gold light down to the street, and Max (the real one is out of sight meanwhile) at the foot of the wall
+  const RF = { m: null, at: 0, far: 0, said: {}, hid: new Set() };
+  function bark(kind) { const L = CP.ROOF[kind], n = RF.said[kind] || 0; if (n >= L.length || !RF.m) return; RF.said[kind] = n + 1; W.say(RF.m, U.touchWords(L[n]), 4.5); if (G.cine && G.cine.tell) G.cine.tell('max', L[n], { pri: 3, keep: 3 }); }
+  function roofCoin(a, id, i) {
+    const y = W.roofAt(a.x, a.z); if (y == null) return null;
+    const k = G.spawnPickup('coin', a.x, a.z, id, i), r = G.climbRoof(a.x, a.z); k.gy = y; k.reach = 2.2; if (k.beam) { k.beam.position.y = y; k.beam.material.color.set(0xffc21f); k.beam.material.opacity = 0.5; }
+    endRoof(); let f = null;   // the nearest open spot outside that wall
+    for (let b = 0; b < 16; b++) { const ux = Math.cos(b * 0.3927), uz = Math.sin(b * 0.3927); let d = 2; while (d < 24 && W.roofAt(a.x + ux * d, a.z + uz * d) != null) d += 0.5; d += 3.2; const x = a.x + ux * d, z = a.z + uz * d; if (d < 24 && W.clearAt(x, z, 0.9) && !W.carAt(x, z, 0.8) && (!f || d - (W.nearestWalk(x, z, 6) ? 6 : 0) < f.d)) f = { x, z, d: d - (W.nearestWalk(x, z, 6) ? 6 : 0) }; }
+    if (!f && r) f = { x: r.fx, z: r.fz };
+    if (f) { RF.m = G.makeCastObj('max'); RF.m.position.set(f.x, W.standAt(f.x, f.z), f.z); W.scene.add(RF.m); RF.at = 0; RF.y0 = RF.m.position.y; RF.top = y; RF.said = {}; W.burst(f.x, RF.y0 + 1, f.z, '💨', 5, { up: 1.5, spread: 1.4, size: 0.4 }); }
+    return { k, top: true };
+  }
+  function endRoof() { if (RF.m) W.scene.remove(RF.m); RF.m = null; for (const o of RF.hid) o.visible = true; RF.hid.clear(); }
+  K.roofMax = () => RF.m;
+  let roofLast = 0;
+  function roofTick(live) {
+    if (!RF.m) return; const dt = Math.min(0.1, Math.max(0, G.rt.t - roofLast)), p = P(), o = RF.m; roofLast = G.rt.t; RF.at += dt;
+    for (const a of G.rt.actors.values()) if (a.who === 'max' && a.obj.visible) { a.obj.visible = false; RF.hid.add(a.obj); }
+    const d = Math.hypot(p.x - o.position.x, p.z - o.position.z), up = (p.y - RF.y0) / Math.max(1, RF.top - RF.y0), on = up > 0.92 && W.player.grounded;
+    o.rotation.y = Math.atan2(-(p.x - o.position.x), -(p.z - o.position.z)); W.animate(o, 0, dt, live ? (up > 0.25 ? 'cheer' : d < 30 ? 'cPoint' : 'wave') : 'cheer');
+    if (live) { if (d < 22 && up < 0.15) bark('foot'); if (up > 0.45 && up < 0.95 && !(RF.hi > 0.45)) bark('half'); if (RF.hi > 0.5 && up < 0.1) bark('fell'); RF.hi = up < 0.1 ? 0 : Math.max(RF.hi || 0, up); if (on) bark('top'); RF.left = 9; }
+    else if ((RF.left -= dt) < 0 && !W.cine) endRoof();
   }
   function momentTick() {
     const p = P(), live = new Set();
@@ -473,9 +498,11 @@ function attach(G, api) {
         if (o.pin) { if (o.open) { moments.delete(key); W.pop(a.x, gy(a.x, a.z) + 2, a.z, 'A COIN!', '#ffd23f', 1); dropCoin(q, id, i, a.x, a.z, true); } else if (!G.chaos.pinatas.includes(o.pin)) moments.delete(key); }
         else if (o.m) { if (o.m.dead) { moments.delete(key); const s = W.clearAt(o.m.x, o.m.z, 0.5) ? o.m : a; dropCoin(q, id, i, s.x, s.z, true); } else if (!F.monsters.includes(o.m)) moments.delete(key); }
         else if (!G.rt.pickups.includes(o.k)) moments.delete(key);
+        else if (o.top) { const y = W.roofAt(a.x, a.z); if (y == null) { moments.delete(key); G.rt.pickups.splice(G.rt.pickups.indexOf(o.k), 1); W.scene.remove(o.k.mesh); if (o.k.beam) W.scene.remove(o.k.beam); dropCoin(q, id, i, a.x, a.z); } else if (Math.abs(y - o.k.gy) > 0.1) { o.k.gy = RF.top = y; if (o.k.beam) o.k.beam.position.y = y; } }   // the house is gone: the coin lies in what is left of it
         else if (o.car && !W.carAt(a.x, a.z, 0.3)) { o.car = false; o.k.gy = W.surfaceAt(a.x, a.z); }   // somebody blew up the car: it comes down
       });
     }
+    roofTick([...moments.values()].some(o => o.top));
     for (const [key, o] of moments) if (!live.has(key)) { moments.delete(key); if (o.m && !o.m.dead && F.monsters.includes(o.m)) F.removeMonster(o.m, true); if (o.pin) o.pin.onPop = null; }
   }
   K.moments = moments;

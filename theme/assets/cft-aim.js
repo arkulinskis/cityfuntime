@@ -313,11 +313,18 @@ function attach(G, api) {
     if (best && !(ap && ap.kind === 'foe' && d < bd + 1)) return { k: 'foam', f: best };   // the dot on a figment that stands nearer means the figment
     if (ap && ap.kind === 'foe' && d <= T.webRange) return { k: 'foe', p: ap };
     if (ap && ap.kind === 'wall' && d <= T.webRange) return { k: 'web', p: ap };
-    // nearly: a wall a little beside or above the dot is meant too
-    const yaw = Math.atan2(-r.dx, -r.dz), pit = Math.asin(Math.max(-1, Math.min(1, r.dy)));
-    for (const [a, b] of T.webHelp) {
-      const pt = Math.min(1.2, pit + b), c = Math.cos(pt), h = W.rayCast(p.x, y0, p.z, -Math.sin(yaw + a) * c, Math.sin(pt), -Math.cos(yaw + a) * c, T.webRange, 0.3);
-      if (h && h.kind === 'wall') return { k: 'web', p: h };
+    // nearly: the wall nearest to the dot is meant, whichever side that is (2027-01-01, the user: "the web or hook often attaches to the
+    // left ... the invisible crosshair should guide where it attaches"): rings round the dot, and the first ring with a wall in it
+    // (with a wall at your back the camera looks down on you: then the search starts level, still straight ahead)
+    const L0 = Math.hypot(r.dx, r.dz) || 1e-6, by = Math.max(r.dy, 0.1), L = Math.sqrt(1 - Math.min(0.98, by * by)), bx = r.dx / L0 * L, bz = r.dz / L0 * L, rx = -bz / L, rz = bx / L, ux = -by * bx / L, uz = -by * bz / L, i = W.input, lean = (i.r ? 1 : 0) - (i.l ? 1 : 0), from = Math.max(0.5, r.from + 0.4);
+    for (const t of by > r.dy ? [0].concat(T.webRing) : T.webRing) {
+      let hit = null, hs = 1e9; const c = Math.cos(t), s = Math.sin(t);
+      for (let n = 0; n < 8; n++) {
+        const a = n * Math.PI / 4, R = Math.sin(a) * s, U2 = Math.cos(a) * s, h = W.rayCast(r.ox, r.oy, r.oz, bx * c + rx * R + ux * U2, by * c + L * U2, bz * c + rz * R + uz * U2, T.webRange + from, from);
+        if (!h || h.kind !== 'wall' || Math.hypot(h.x - p.x, h.y - y0, h.z - p.z) > T.webRange || h.y < p.y + 1) continue;
+        const v = h.d * 0.02 + (U2 < -0.01 ? 0.4 : 0) - Math.sign(Math.round(R * 100)) * lean * 0.5; if (v < hs) { hs = v; hit = h; }
+      }
+      if (hit) return { k: 'web', p: hit };
     }
     return { k: '', p: ap };
   }
@@ -336,32 +343,37 @@ function attach(G, api) {
     const q = smartLook(kind);
     api.bump('tooluses');
     if (q.k === 'foam' || kind === 'foam') { W.faceFor && W.faceFor(q.f ? Math.atan2(-(q.f.x - P().x), -(q.f.z - P().z)) : W.cam.yaw); foamDown = !!G.camp.power('foam', true); return foamDown; }
+    if (!A.webbing()) return shootWeb(q);   // the hook: straight to where the dot is
     webHeld = true;
-    const sw = q.k === 'foe' ? null : swingSpot(); if (sw) return shootWeb(q, sw);
-    return shootWeb(q);
+    if (q.k === 'foe') return shootWeb(q);
+    const sw = swingSpot(); return sw ? shootWeb(q, sw) : shootWeb({ k: '', p: q.p });   // the web never pulls you to a wall: no place to hang from = a miss
   };
-  // ---- swinging (2027-01-01, Kyle's old roast "the web is a tow rope"): R while you run or are in the air, and not aiming (right mouse),
-  // hangs you from a wall ahead on your way (cft-world swingTick is the pendulum); standing still or aiming, R reels you in as always. Sides
-  // take turns. The web sticks where you see it; the rope really hangs a little nearer to the middle of the street and, on low houses,
-  // higher up, so you fly along the street and not round a lamp post. Keep R down and at the end of each arc the next one goes out.
+  // ---- two tools, one button (2027-01-01, the user: "a setting between grappling hook and web ... by default the grappling hook"):
+  // save.settings.swing = 'hook' (or nothing): R reels you straight to the wall under the dot. 'web': R hangs you from a wall and you
+  // swing (cft-world swingTick, a pendulum); it never reels you in, also not when you fall or find no wall.
+  const RIG = { hook: { e: '🪝', n: 'Grappling hook', col: 0xe8c48a, say: ['CLANK!', 'FWIP!', 'HOOKED!', 'ZIP!'] }, web: { e: '🕸️', n: 'Web', col: 0xffffff, say: ['THWIP!', 'THWIP!', 'FWSSH!', 'PEW-WEB!'] } };
   const SWK = Object.assign({ on: false }, T.swing || {});
+  A.webbing = () => SWK.on && !!save().settings && save().settings.swing === 'web';
+  A.rig = () => RIG[A.webbing() ? 'web' : 'hook'];
+  A.setRig = id => { save().settings.swing = id === 'web' ? 'web' : 'hook'; smartNow = null; if (strand) letGo(); webHeld = false; G.dirty(); };
+  // Where a web would hang: {h = the wall it sticks to, x y z = where the rope really hangs (a little nearer to the middle of the
+  // street, and higher on low houses, so you fly along the street and not round a lamp post), sd = which side}. The dot decides: on a
+  // wall it is that wall; looking towards one side of the street it is that side; only straight down the middle do the sides take turns.
   let webHeld = false, swSide = 1, swN = 0, againT = 0;
   function swingSpot() {
-    const pl = W.player, p = pl.pos; if (!SWK.on || W.aiming || pl.climb || pl.vault || (pl.grounded && !(pl.speed > SWK.from || Math.hypot(pl.vel.x, pl.vel.z) > SWK.from))) return null;
-    const yaw = W.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), y0 = p.y + W.charH(1.4); let best = null, bs = -1e9;
-    for (const sd of [swSide, -swSide]) {
-      for (const a of [0.3, 0.55, 0.85, 1.15]) for (const e of [0.2, 0.42, 0.75]) {   // low first: most of the plateau is two floors high
-        const c = Math.cos(e), h = W.rayCast(p.x, y0, p.z, -Math.sin(yaw - a * sd) * c, Math.sin(e), -Math.cos(yaw - a * sd) * c, SWK.range, 0.5);
-        if (!h || h.kind !== 'wall' || h.y - p.y < 3.5) continue;
-        const f = (h.x - p.x) * fx + (h.z - p.z) * fz, s = Math.min(9, h.y - p.y) - Math.abs(f - 15) * 0.5 + (sd === swSide ? 3 : 0);
-        if (s > bs) { bs = s; best = { h, f, sd }; }
-      }
-      if (best && bs > 4) break;   // this side will do
+    const pl = W.player, p = pl.pos, r = W.aimRay; if (!r || !A.webbing() || pl.vault) return null;
+    const yaw = Math.atan2(-r.dx, -r.dz), fx = -Math.sin(yaw), fz = -Math.cos(yaw), y0 = p.y + W.charH(1.4), far = h => (h ? h.d : 80); let best = null, bs = -1e9;
+    const score = (h, a, sd) => { if (!h || h.kind !== 'wall' || h.y - p.y < SWK.high) return; const f = (h.x - p.x) * fx + (h.z - p.z) * fz, s = Math.min(9, h.y - p.y) - Math.abs(f - 15) * 0.4 - Math.abs(a) * SWK.near; if (f > 2 && s > bs) { bs = s; best = { h, f, sd }; } };
+    const ray = (a, e, m) => { const c = Math.cos(e); return W.rayCast(p.x, y0, p.z, -Math.sin(yaw - a) * c, Math.sin(e), -Math.cos(yaw - a) * c, m, 0.5); };   // a > 0 = to the right
+    const ap = aimAt(), lat0 = ap ? (ap.x - p.x) * -fz + (ap.z - p.z) * fx : 0; if (ap && ap.kind === 'wall' && Math.hypot(ap.x - p.x, ap.y - y0, ap.z - p.z) <= SWK.range) score(ap, -1.5, lat0 < 0 ? -1 : 1);
+    if (!best) {
+      let sides = [swSide, -swSide]; const mid = ray(0, 0.05, 60);
+      if (mid && mid.kind === 'wall') { const dl = far(ray(-0.12, 0.05, 80)), dr = far(ray(0.12, 0.05, 80)); if (Math.abs(dl - dr) > 1) sides = [dr < dl ? 1 : -1]; }   // you look towards a side: the one where the wall comes nearer
+      for (const sd of sides) { for (const a of [0.02, 0.16, 0.32, 0.48, 0.64, 0.82]) for (const e of [0.2, 0.42, 0.75, 1.05]) score(ray(a * sd, e, SWK.range), a, sd); if (best) break; }
     }
     if (!best) return null;
-    const { h, f, sd } = best, go = Math.max(9, Math.min(20, f)), lat = (h.x - p.x) * -fz + (h.z - p.z) * fx, gy = W.groundAt(p.x, p.z);   // lat: metres to your right
-    swSide = -sd;
-    return { h, x: p.x + fx * go - fz * lat * SWK.mid, y: Math.min(h.y + SWK.lift, Math.max(h.y, p.y + 9, gy + 12)), z: p.z + fz * go + fx * lat * SWK.mid };
+    const { h, f, sd } = best, go = Math.max(7, Math.min(20, f)), lat = (h.x - p.x) * -fz + (h.z - p.z) * fx, gy = W.groundAt(p.x, p.z);   // lat: metres to your right
+    return { h, sd, x: p.x + fx * go - fz * lat * SWK.mid, y: Math.min(h.y + SWK.lift, Math.max(h.y, p.y + 9, gy + 12)), z: p.z + fz * go + fx * lat * SWK.mid };
   }
   A.swingSpot = swingSpot; A.swings = () => swN;
   function swingOn(s) {   // the web stuck: off the ground, and into the arc
@@ -369,7 +381,7 @@ function attach(G, api) {
     if (go < SWK.kick) { v.x += fx * (SWK.kick - Math.max(0, go)); v.z += fz * (SWK.kick - Math.max(0, go)); }
     if (pl.grounded) { pl.pos.y += 0.1; pl.vy = Math.max(pl.vy, 7.5); pl.grounded = false; swN = 0; }
     const L = Math.hypot(w.x - pl.pos.x, w.y - pl.pos.y - W.charH(1.1), w.z - pl.pos.z);
-    W.tether = { swing: true, x: w.x, y: w.y, z: w.z, L, L0: L, t: 0 }; pl.jumps = 1;
+    W.tether = { swing: true, x: w.x, y: w.y, z: w.z, L, L0: L, t: 0 }; pl.jumps = 1; swSide = -w.sd;
   }
   function swung() {   // one arc done
     swN++; api.bump('webswings'); if (G.chaos) G.chaos.add('bounce');
@@ -377,9 +389,9 @@ function attach(G, api) {
   }
   function swingTick(dt) {
     const pl = W.player; if (swN && pl.grounded) swN = 0;
-    if (!webHeld || !SWK.on) return;
+    if (!webHeld || !A.webbing()) return;
     if (quiet() || !onFoot() || F.dying) { webHeld = false; return; }
-    if (W.tether || strand || pl.grounded || pl.climb || pl.vault || W.aiming) { againT = SWK.again; return; }
+    if (W.tether || strand || pl.climb || pl.vault || (pl.grounded && !W.input.f && !(W.input.jy > 0.3))) { againT = SWK.again; return; }   // on the ground: running on with R down swings you up again
     if ((againT -= dt) > 0 || webCd > 0) return;
     const sw = swingSpot(); if (sw) shootWeb({ k: '' }, sw); else againT = 0.12;   // nothing to hang from just now: keep looking
   }
@@ -425,14 +437,16 @@ function attach(G, api) {
   // no dot in the middle of the picture (2026-12-26, "constant green crosshair is no good"): the 🕸️ button lights up when a wall or a
   // figment is in reach, the 🧯 button when you look at a fire. On a phone one button is both and changes its picture.
   const smartEl = shell.querySelector('[data-smart]'), foamEl = shell.querySelector('[data-foamicon]'), foamN = shell.querySelector('[data-foamn]'), smartN = shell.querySelector('[data-smartn]');
+  const smartBtn = shell.querySelector('[data-smartbtn]');
+  const handNow = only => { const k = smartLook(only).k; return !A.webbing() || k === 'foe' || k === 'foam' ? k : swingSpot() ? 'web' : ''; };   // what the button would do
   function lampTick(dt) {
     const ok = alive && onFoot() && !quiet() && !F.dying && !W.cine && !W.showOff && !(G.build && G.build.on());
     if (sight.hidden === (ok && A.focus())) sight.hidden = !sight.hidden;
     smartT -= dt; if (smartT > 0) return;
     smartT = 0.14;
-    const t = thumbs(), web = ok ? smartLook(t ? null : 'web').k : '', foam = foamDown || (ok && (t ? web === 'foam' : smartLook('foam').k === 'foam')), now = web + foam + t;
+    const t = thumbs(), web = ok ? handNow(t ? null : 'web') : '', foam = foamDown || (ok && (t ? web === 'foam' : smartLook('foam').k === 'foam')), now = web + foam + t;
     if (smartNow === now) return; smartNow = now;
-    if (smartEl) { smartEl.textContent = t && foam ? '🧯' : '🕸️'; smartEl.classList.toggle('ready', !!web || (t && foam)); }
+    if (smartEl) { const rg = A.rig(); smartEl.textContent = t && foam ? '🧯' : rg.e; if (smartBtn) { smartBtn.title = rg.n + (A.webbing() ? ': hold it and you swing, let go to fly on (R)' : ': hold it at a wall, let go to fly on (R)'); smartBtn.setAttribute('aria-label', rg.n); } smartEl.classList.toggle('ready', !!web || (t && foam)); }
     if (foamEl) foamEl.classList.toggle('ready', foam);
   }
 
@@ -688,14 +702,15 @@ function attach(G, api) {
     if (sw) { target = sw.h; kind = 'wall'; }
     dropStrand();
     if (W.tether) { W.tether = null; }
-    const line = new THREE.Mesh(strandGeo, strandMat), end = W.emojiSprite('🕸️', kind === 'wall' ? 1.1 : 0.7);
+    const rg = A.rig(); strandMat.color.setHex(rg.col);
+    const line = new THREE.Mesh(strandGeo, strandMat), end = W.emojiSprite(rg.e, kind === 'wall' ? 1.1 : 0.7);
     line.renderOrder = 4; end.visible = false;
     W.scene.add(line); W.scene.add(end);
     strand = { line, end, x: target.x, y: target.y, z: target.z, kind, m: target.m || null, len: 0, t: 0, stuck: false, fade: 0, sw: sw || null };
     webCd = T.webCd;
     W.castPose('web');
     if (G.sfx) G.sfx.swing();
-    W.pop(hp.x, hp.y + 0.6, hp.z, pick(['THWIP!', 'THWIP!', 'FWSSH!', 'PEW-WEB!']), '#ffffff', 0.6);
+    W.pop(hp.x, hp.y + 0.6, hp.z, pick(rg.say), '#ffffff', 0.6);
     api.bump('webs');
     return true;
   }
@@ -714,23 +729,23 @@ function attach(G, api) {
           if (on) { pl.climb = null; pl.noGrab = 0.3; pl.noClimb = Math.max(pl.noClimb || 0, 0.3); pl.pos.x += on.nx * 0.25; pl.pos.z += on.nz * 0.25; }   // off the wall and into the next swing
           if (s.sw) {
             swingOn(s); s.tether = W.tether; api.bump('webpulls');
-            tip('swing', '🕸️ You are swinging! Keep R down and W too: the webs go out by themselves. A / D or the mouse steer, Space jumps off. Standing still, R pulls you to the wall.');
+            tip('swing', '🕸️ You are swinging! Keep R down and the webs go out by themselves, on the side you look at. The mouse and A / D steer, W pushes, Space jumps off.');
             return;
           }
           const v0 = Math.max(T.webV0, Math.min(T.webMax, on ? 0 : Math.hypot(pl.vel.x, pl.vel.z, Math.max(0, pl.vy))));   // never slower than you were
           W.tether = { x: s.x, y: s.y, z: s.z, v0, acc: T.webAcc, max: T.webMax, life: T.webLife, t: 0 };
           s.tether = W.tether;
           api.bump('webpulls');
-          tip('web', '🕸️ Hold R and the web pulls you in. Let go halfway and you fly on with all that speed: throw the next one, and the next one.');
+          tip('web', '🪝 Hold R and the hook pulls you in. Let go halfway and you fly on with all that speed: throw it again, and again. (Phone, Settings, Controls: swap it for a web.)');
         } else if (s.kind === 'foe' && s.m && !s.m.dead) {
           s.m.stun = Math.max(s.m.stun || 0, T.webStun); s.m.webbed = G.rt.t + T.webStun;
-          W.pop(s.m.x, s.y + 1.2, s.m.z, 'WEBBED!', '#ffffff', 1);
-          W.burst(s.m.x, s.y, s.m.z, '🕸️', 4, { spread: 1.5, up: 1, size: 0.5, life: 0.6 });
+          W.pop(s.m.x, s.y + 1.2, s.m.z, A.webbing() ? 'WEBBED!' : 'HOOKED!', '#ffffff', 1);
+          W.burst(s.m.x, s.y, s.m.z, A.rig().e, 4, { spread: 1.5, up: 1, size: 0.5, life: 0.6 });
           api.bump('webbed');
           s.fade = 0.35;
         } else {
           { const p = P(); W.pop(p.x, p.y + 2.5, p.z, 'NO WALL!', '#b0a9c8', 0.8); }
-          tip('nowall', '🕸️ The web needs a wall: when the 🕸️ button lights up, there is one in reach.');
+          if (A.webbing()) tip('nohang', '🕸️ A web needs a wall higher than you, on the side you look at. When the button lights up, there is one.'); else tip('nowall', '🪝 The hook needs a wall: when its button lights up, there is one in reach.');
           s.fade = 0.3;
         }
       }

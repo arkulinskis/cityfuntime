@@ -139,6 +139,14 @@ function attach(G, api) {
       ov.el.querySelector('[data-go]').addEventListener('click', () => ov.close());
     });
   }
+  // Max explains the five floors, in pictures (the big scene 'needs:scene', cft-show-scenes.js): 'tour' = all of it, 'step' = the floor you just finished.
+  // false: scenes are off (Settings, tests), the cards say it then
+  L.tour = async function (mode) {
+    if (!G.cine || !G.cine.on || !G.cine.on() || !G.show || !G.show.scenes['needs:scene']) return false;
+    const q = G.show.scenes['needs:scene'].plan(G, mode || 'tour');
+    await G.cine.play({ who: 'max', raw: q.lines, ctx: {}, kind: 'scene', m: { id: 'needs', title: 'The five floors', mode: mode || 'tour' } });
+    st().toured = save().day; G.dirty(); return true;
+  };
   const free = () => G.state() === 'play' && !U.isOpen() && !G.rt.busy && !G.rt.race && !G.rt.chase && !W.cine && !W.showOff && !F.dying && W.ride().mode === 'foot' && W.player.grounded && G.storyOn();
   const fighting = () => F.monsters.some(m => !m.dead && Math.hypot(m.x - P().x, m.z - P().z) < 12) || (G.camp && G.camp.megaNear && !!G.camp.megaNear(70));
 
@@ -166,11 +174,12 @@ function attach(G, api) {
           if (i + 1 < stage || (healed && i < ST.length)) { l.low[i] = l.low[i] || s.day; l.start[i + 1] = l.start[i + 1] || s.day; l.n = i + 1; continue; }   // several at once (an older life): only the newest gets its card
           if (!(await turn())) return;
           await card(q, 'end');
+          if (alive && i < 6 && i + 1 === stage) await L.tour(l.toured == null ? 'tour' : 'step');   // the floor turns to gold and you hop on to it
         }
         if (!alive) return;
         l.n = i;
         if (over) continue;
-        if (!l.start[i]) { if (!(await turn())) return; l.start[i] = s.day; G.dirty(); await card(q, 'start'); }
+        if (!l.start[i]) { if (!(await turn())) return; l.start[i] = s.day; G.dirty(); if (i !== 1 || !(await L.tour('tour'))) await card(q, 'start'); }   // your first page: Max tells it himself
         break;
       }
       G.dirty(true);

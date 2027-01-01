@@ -689,16 +689,19 @@ without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by
 
 The map has a point per exit; `groupStations` joins them (same name within 320 m, or 50 to 90 m) and `metroTick` keeps ONE place per station in `W.places` (`pl.st`, id and name of its main exit). Once the streets round it are loaded `settle` finds room for the stairs beside a street with cars (`stairsSpot`, `stairsFit`: no wall, lane, parked car, prop, water or slope), sets `pl.spot` and moves `pl.pin` to the top of the stairs and calls `W.onMetro(pl, oldPin)`. Everything (prompt, guardian, arrow, maps, sign) uses `pl.pin`. `metroModel` = shaft, invisible lid, railing: the shaft is drawn first and the lid writes only depth, so no hole in the ground is needed. `inMetro` keeps people and coins off it (`clearAt`) and makes the railing solid (`W.plats`). `W.underAwning(x, z)`: under a shop awning.
 
-## Swinging, real clouds, rings in puddles, two late shaders (2027-01-01)
+## Swinging, clouds, signs, rings in puddles, two late shaders (2027-01-01)
 
 - **`swingTick(t, dt, ctl, fwdIn, sideIn)`** moves you while `W.tether.swing`: gravity `SW.grav`, W pumps (`pump`), A / D lean
-  (`lean`), the rope is a ball round its hook and shortens (`reel`) until the bottom of the arc is `clear` m above the street. It
+  (`lean`), the way you look bends your flight (`turn`), a fall's speed goes round the arc (`hold`, `t.caught`), the rope is a ball round its hook and shortens softly (`reel`) until the bottom of the arc is `clear` m above the street. It
   lets go by itself at `off` (sine of the angle past the hook) or at the top of the arc, and the speed of the climb goes forward (`keep`,
   `up`): letting go later sent you 22 m/s up and 4 forward. Space jumps off (`hop`). A wall: you slide, after 0.18 s you hold on and climb.
   All numbers: `D.TUNE.aim.swing`.
-- **`CLOUDS` / `cloudTick`**: photo clouds in the sky dome (`clouds-a.jpg` = fair + storm, `clouds-b.jpg` = evening; made by
-  `tools/sky_clouds.py` from three Poly Haven skies). Only the shapes and the light come from the photo; the hour still gives
-  the colours. Switch `sky` in `FX_LIST`; drawn clouds stay on phones, until loaded, or with the switch off.
+- **Clouds** are drawn in `skyMat` (groups with blue between them, lit from the sun's side, from below at dawn and dusk). Clouds cut out
+  of sky photos were tried on 2027-01-01 and taken out again: they made the rest of the city look worse next to them.
+- **Shop signs are never covered** (`buildSign`, `clearFront`): the board is a 0.5 m deep light box, so its face stands in front of every
+  moulding; the round badge sticks out square to the wall on an arm (`uniforms.mode` 2 = stands still, two faces). While a sign
+  hangs, balconies, bay windows, fire escapes, air conditioners and the like in front of it are not drawn (`e.off` on the kit entry, undone
+  in `dropSign`; a balcony takes its stairs along), and trees within 7.5 m in front are gone for good (`cleared`: not drawn, not solid). `sg.zone` = the free box.
 - **`ripple(x, z, k)`** puts a ring in the list `GU.gStep` (10, the oldest goes): steps, landings, the tyres of your car (`wheelRings`).
   cft-ground draws slope and glint, cft-post's mirror pass (`POST.rings`) bends its picture with the same list.
 - **Warm-up**: a shader that only some blocks need must be in `W.warmUp` too. Hedges (`MAT.hedge`) cost 0.4 to 0.7 s at the first hedge,
