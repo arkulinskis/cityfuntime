@@ -3500,6 +3500,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     W.frame(dt, o);
   }
   G.step = step;
+  const WARM = !/[?&]nowarm=1/.test(location.search);
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
@@ -3508,7 +3509,9 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (rt.hitstop > 0) { rt.hitstop -= dt; dt *= 0.06; }
     if (rt.slowmo > 0) { rt.slowmo -= dt; dt *= rt.slowK || 0.3; }  // slow motion: a perfect dodge, a shot high in the air (cft-wild.js)  // hit-stop: the action freezes for a blink on a big hit (cft-chaos.js sets it)
     if (!W || state === 'start') return;
-    if (state === 'loading') { W.render(); return; }
+    // nothing of this is seen (the loading screen covers it all), and each first draw built its shader while the page stood still; worse, with one lamp
+    // instead of the later four, so all were built twice: a first visit waited a minute (2027-01-01). Now W.warmUp queues them all at once.
+    if (state === 'loading') { W.render(WARM && !W.softwareGL && W.warmMs == null); return; }
     if (G.inside && G.inside.on) { G.inside.frame(dt); return; }   // in a room: the city sleeps
     const paused = U.isOpen();
     W.controls.enabled = !paused && !rt.busy;
@@ -3633,7 +3636,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (away > 2) for (const id of Object.keys(save.biz)) if (save.biz[id].mgr) off += G.bizIncome(id) * away / 60;
     // draw one of everything once while the loading screen is up, so the GPU builds its shaders now and not mid-play
     // (2026-12-18: first-time shaders froze the game for 2-5 s; cft-world W.warmUp)
-    if (W.warmUp && !W.softwareGL && !/[?&]nowarm=1/.test(location.search)) {   // software rendering: each shader takes seconds, skip
+    if (WARM && !W.softwareGL) {   // software rendering: each shader takes seconds, skip
       U.loading('Warming up the city...');
       const extra = [];
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }

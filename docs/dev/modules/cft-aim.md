@@ -34,6 +34,12 @@ Ctrl + scroll zooms the camera. There is no block button and no shield any more 
 - **The web** (`shootWeb`, `strandTick`): a strand flies to the crosshair, sticks to a building and reels you in
   (`W.tether` in cft-world.js `updatePlayer`). Letting go of the key cuts it at once (`letGo` → `W.webLetGo`): you keep
   your speed plus a small lift, and you can shoot the next one in the air.
+- **Swinging** (2027-01-01; Kyle's "the web is a tow rope"): R while you run (over `swing.from` m/s) or are in the air, not
+  aiming and with no figment under the dot, hangs you from a wall ahead (`swingSpot` casts up to 24 low rays, 0.4 ms; sides
+  take turns; the real hook is pulled towards the middle of the street and up to `swing.lift` m above a low roof, or you
+  would scrape along the houses). `swingOn` lifts you off and sets `W.tether = {swing: true, L, L0, ...}`; the pendulum is
+  cft-world `swingTick`. While R stays down (`webHeld`) this file's `swingTick` throws the next web. Standing still, climbing or
+  aiming = the straight pull as before. `D.TUNE.aim.swing.on = false` = only the old web. Bumps `webpulls`, `webswings`.
 - **The crosshair**: only while aiming. The 🕸️ button lights up when a wall or figment is in reach, 🧯 when you look at a fire (`lampTick`).
   Nothing here works during the opening nightmare (`dreaming`). `W.aimPoint` is what everything that flies aims at.
 - **Rainbow guides** (`scanTick`, `guideTo`): the first time a figment, MEGA, weird creature or missing Dex animal comes

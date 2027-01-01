@@ -44,6 +44,7 @@ function create(X) {
     // 2026-12-25: gDep = how deep each photo's surface really is (metres), gDisp / gCau / gBio / gMir = the panel's switches,
     // gEye = how high the camera is over the ground, metres; gFoot = [x, z, how much you stir the water, -]
     gDep: { value: TEX.map(t => t.dep) }, gDisp: { value: 1 }, gCau: { value: 1 }, gBio: { value: 1 }, gMir: { value: 1 }, gEye: { value: 2 }, gFoot: { value: new THREE.Vector4(0, 0, 0, 0) },
+    gStep: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 9, 0)) },   // rings in puddles: [x, z, age in seconds, how hard] (cft-world ripple)
   };
   // Draw priority (2026-12-15, the user: "the road often has layer on top of layer overlay creating weird clipping"):
   // parks, roads, markings, kerbs and pavements overlap in one mesh a few centimetres apart, and far away (or on a slope,
@@ -74,10 +75,10 @@ function create(X) {
   //  - leaves: a few fallen leaves on paved layers, one per 0.45 m cell where the noise says so
   //  - gRefl goes out in the pixel's alpha (1 - strength): cft-post.js traces the mirror image there (screen-space reflections)
   const WATER = window.CFTWater;   // ponds and lakes: their shape and their look (cft-water.js)
-  const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}]; uniform float gDep[${NT}]; uniform float gDisp, gCau, gBio, gMir; uniform vec4 gFoot;
+  const WET_PARS = `uniform highp sampler2DArray groundMsk; uniform float gMOn; uniform float gPudK[${NT}]; uniform float gDep[${NT}]; uniform float gDisp, gCau, gBio, gMir; uniform vec4 gFoot; uniform vec4 gStep[10];
 float gWat = 0.0, gNight = 0.0;
 varying vec3 vGW; varying vec3 vGN;
-float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0, gSpk = 0.0; vec3 gRip = vec3(0.0);
+float gRgh = 0.85, gPud = 0.0, gShore = 0.0, gDamp = 0.0, gLeaf = 0.0, gSpk = 0.0, gGli = 0.0; vec3 gRip = vec3(0.0);
 vec2 gRings(vec2 p, float t) {   // expanding drop rings, one per cell
 	vec2 c = floor(p), f = fract(p) - 0.5; float h = gvh(c + 3.1), ph = fract(t * (0.7 + 0.5 * h) + h * 9.0);
 	vec2 d = f - (vec2(gvh(c + 7.7), gvh(c + 1.9)) - 0.5) * 0.5; float r = length(d);
@@ -125,11 +126,22 @@ ${WATER ? WATER.WAVES : ''}`;
 		gRgh = mix(gRgh, max(gRgh, 0.5), gShore * (1.0 - gPud));
 		gRgh = mix(gRgh, 0.07, smoothstep(0.02, 0.35, gPud));   // smooth right up to the shore (a half-rough rim drew a gold line round every puddle)
 		gRgh = clamp(gRgh + smoothstep(0.03, 0.25, lod) * 0.1, 0.05, 1.0);
-		if (gPud > 0.01) {
+		if (gPud > 0.01 || gDamp > 0.3) {
 			float t = cftEnv.x;
-			vec2 r = vec2(gvn(wp * 2.3 + t * 0.35) - 0.5, gvn(wp * 2.3 + 9.0 - t * 0.31) - 0.5) * 0.03;
+			vec2 r = gPud > 0.01 ? vec2(gvn(wp * 2.3 + t * 0.35) - 0.5, gvn(wp * 2.3 + 9.0 - t * 0.31) - 0.5) * 0.03 : vec2(0.0);
 			if (cftEnv.w > 0.01 && lod < 0.05) r += (gRings(wp * 3.1, t) + gRings(wp * 4.7 + 5.0, t * 1.2)) * 0.10 * cftEnv.w;
+			// where a foot or a tyre came down (2027-01-01): every ring is a slope with a sign, so two that meet cancel or add up, as in
+			// real water (the rendering kit's puddles); the wave runs out at 1.1 m/s and dies away
+			vec2 gst = vec2(0.0);
+			if (lod < 0.06) for (int i = 0; i < 10; i++) {
+				vec4 S = gStep[i]; if (S.w < 0.01 || S.z > 2.6) continue;
+				vec2 q = wp - S.xy; float R = length(q); if (R > 3.2) continue;
+				float f = R - S.z * 1.1, e = exp(-f * f * 9.0) * exp(-S.z * 1.5) * (1.0 - smoothstep(0.03, 0.06, lod));
+				gst += q / max(R, 0.03) * cos(f * 24.0) * e * S.w * 0.34;
+			}
+			r += gst;
 			gRip = vec3(r.x, 0.0, r.y);
+			gGli = clamp(dot(gst, normalize(wp - cameraPosition.xz)), -0.3, 0.3) * max(smoothstep(0.0, 0.35, gPud), 0.3 * gDamp);   // the far side of each ring shows brighter sky, the near side darker
 		}
 ${WATER ? WATER.COLOR : ''}
 	}`;
@@ -168,6 +180,7 @@ ${WATER ? WATER.COLOR : ''}
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	// the water lies flat before it turns to a mirror: rough stones under a thin glossy film sparkled white all along the shore
 	if (gShore > 0.01) normal = normalize(mix(normal, mat3(viewMatrix) * normalize(normalize(vGN) + gRip), gShore));
+	diffuseColor.rgb *= 1.0 + 2.0 * min(gGli, 0.0); totalEmissiveRadiance += max(gGli, 0.0) * 1.7 * mix(cftSunC.rgb, vec3(0.75, 0.9, 1.1) * dot(cftSunC.rgb, vec3(0.3333)), 0.6);
 	totalEmissiveRadiance += gSpk * cftSunC.rgb * 1.6 + gNight * mix(vec3(0.03, 0.55, 0.85), vec3(0.2, 1.35, 1.15), min(gNight, 1.0));`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n\t{ float rim = 1.0 - 0.9 * gShore * (1.0 - smoothstep(0.5, 1.0, gPud)); reflectedLight.directSpecular *= rim; reflectedLight.indirectSpecular *= rim; }   // the half-wet rim threw the low sun back as a gold lace round every puddle')
       .replace('#include <premultiplied_alpha_fragment>', `{

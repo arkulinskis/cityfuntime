@@ -2495,6 +2495,10 @@ D.TUNE = {
     webHop: 3.5, webAgain: 0.08, webHelp: [[0, -0.07], [0, 0.22], [0.22, 0.1], [-0.22, 0.1], [0.42, 0.25], [-0.42, 0.25], [0.7, 0.3], [-0.7, 0.3]],   // letting go: lift (m/s), seconds until the next web; where else it feels for a wall [turn, up] (rad)
     webRange: 42, webCd: 0.3, webSpeed: 230,   // web: how far it sticks, seconds between shots, how fast the strand flies (m/s)
     webV0: 9, webAcc: 70, webMax: 30, webLife: 3.2,   // the pull: start speed, speed gained per second, top speed, give up after (s)
+    // swinging (2027-01-01): R while you run or fall. on false = R always reels you in, as before. from = how fast you must run; grav / pump (W) /
+    // lean (A, D) / max = the pendulum (m/s2, m/s); clear = how high over the street you skim; lift = how far above the wall's own hook the
+    // rope may really hang (low houses); mid = how much of its distance to the side is left (0 = straight down the street); again = seconds of flight between two
+    swing: { on: true, from: 7, grav: 21, pump: 11, lean: 9, max: 27, clear: 1.5, reel: 9, minL: 5, hop: 9.5, secs: 6, range: 40, lift: 8, mid: 0.22, again: 0.2, kick: 12, off: 0.6, keep: 13, up: 7 },
     webStun: 2.2,                 // seconds a webbed figment is stuck
     guideR: 48, megaR: 260, rotR: 110, critterR: 26,  // how near something is when its rainbow guide runs (figment, MEGA, weird creature, new animal)
     guideCd: 7, guideMax: 80,     // seconds between ordinary guides (special ones always run), longest trail (m)

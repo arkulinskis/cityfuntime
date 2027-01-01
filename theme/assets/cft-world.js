@@ -111,9 +111,10 @@ function create(opts) {
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: skyTop }, mid: { value: skyMid }, low: { value: skyCol }, cftSun: { value: fxSun }, hzC: { value: fxHzC }, sunD: { value: new THREE.Vector3(0, 1, 0) }, moonD: { value: new THREE.Vector3(0, 1, 0) },
       sunC: { value: new THREE.Color(1, 0.9, 0.7) }, cLit: { value: cloudLit }, cShade: { value: cloudShade }, k: { value: new THREE.Vector4(1, 0, 0, 0.45) },
+      cA: { value: null }, cB: { value: null }, ph: { value: new THREE.Vector4(0, 0, 0, 0) }, ph2: { value: new THREE.Vector4(0, 0, 0, 0) },   // photo clouds: see CLOUDS
       show: { value: new THREE.Vector4(0, 0, 0, 0) }, mA: { value: new THREE.Vector3(0, 1, 0) }, mB: { value: new THREE.Vector3(0, 1, 0.1) } },   // k = sun on, night, time, cloud cover
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k, show; uniform vec3 mA, mB; varying vec3 vD;   // show = northern lights, rainbow, shooting star (0..1 each), its trail's place
+    fragmentShader: `uniform vec3 top, mid, low, sunD, moonD, sunC, cLit, cShade; uniform vec4 cftSun, hzC, k, show, ph, ph2; uniform sampler2D cA, cB; uniform vec3 mA, mB; varying vec3 vD;   // show = northern lights, rainbow, shooting star (0..1 each), its trail's place
       float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       float cl(vec2 p) { float a = n2(p) * 0.5; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.27; p = mat2(1.6, 1.2, -1.2, 1.6) * p; a += n2(p) * 0.15; p = mat2(1.6, 1.2, -1.2, 1.6) * p; return a + n2(p) * ${LOW ? '0.0' : '0.08'}; }
@@ -149,11 +150,28 @@ function create(opts) {
             }
           }
           if (show.z > 0.001) { vec3 ab = mB - mA; float u = clamp(dot(d - mA, ab) / dot(ab, ab), 0.0, 1.0), ds = length(d - mA - ab * u); c += vec3(0.85, 0.93, 1.0) * show.z * (u * u * (1.0 - smoothstep(0.0, 0.0008 + 0.0022 * u, ds)) + 0.3 * u * exp(-ds * 260.0)); }
+          if (ph.x < 0.99) {
           vec2 uv = d.xz / (h + 0.16) * 1.25 + vec2(k.z * 0.011, k.z * 0.006);
           vec2 to = cftSun.xz / (max(cftSun.y, 0.0) + 0.35); to *= 0.17 / max(length(to), 0.6);
           float a = cl(uv), dens = smoothstep(1.0 - k.w, 1.26 - k.w, a), lit = clamp(0.52 + (a - cl(uv + to)) * 3.4, 0.0, 1.0);
           vec3 cc = mix(cShade, cLit, lit) + sunC * (s8 * 0.5 + 0.08) * (1.0 - dens) * dens * 3.0 * k.x;
-          c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94);
+          c = mix(c, cc, dens * smoothstep(0.02, 0.2, h) * 0.94 * (1.0 - ph.x));
+          }
+          if (ph.x > 0.01) {   // photographed clouds (CLOUDS, below): where they are and how the light falls on them; the hour gives the colours
+            float az = atan(d.x, d.z) * 0.15915494, v = asin(clamp(h, 0.0, 1.0)) * 0.63661977;
+            vec2 wob = (vec2(n2(d.xz * 5.0 / (h + 0.3) + k.z * 0.05), n2(d.zx * 5.0 / (h + 0.3) - k.z * 0.04 + 7.0)) - 0.5) * vec2(0.0035, 0.009);   // they slowly boil
+            vec3 A = textureLod(cA, vec2(az - ph.y, v) + wob, 0.0).rgb, B = textureLod(cB, vec2(az - ph.z, v) + wob, 0.0).rgb;
+            float fine = (n2(d.xz / (h + 0.2) * 70.0) - 0.5) * 0.05;
+            float al = mix(A.r, B.r, ph.w), sh = mix(A.g, B.g, ph.w) + fine;
+            al = smoothstep(ph2.y, ph2.y + 0.5, al + fine);
+            al = mix(al, 1.0, smoothstep(1.0 - 1.4 * ph2.x, 1.35 - 1.35 * ph2.x, 0.35 + 0.55 * (1.0 - A.b) + fine)); sh = mix(sh, 0.16 + 0.62 * A.b, ph2.x);   // rain: the closed cover
+            float lit2 = smoothstep(0.2, 0.78, sh);
+            vec3 pc = mix(cShade, cLit, lit2) * (0.9 + 0.22 * smoothstep(0.55, 0.95, sh));
+            float s4 = sd * sd; s4 *= s4;
+            pc += sunC * ((s8 * 0.55 + s4 * 0.1 * ph2.z) * lit2 + (s8 * 0.5 + 0.05) * (1.0 - al) * al * 3.0) * k.x * (1.0 - ph2.x);   // the sun behind them: bright rims, and low in the evening a glow that spreads
+            pc = mix(pc, pc * mix(vec3(1.0), sunC * 1.25, 0.75), ph2.z * s4 * (1.0 - lit2 * 0.4));   // undersides catch the low sun
+            c = mix(c, mix(pc, hc, (1.0 - smoothstep(0.0, 0.14, h)) * 0.75), al * smoothstep(0.012, 0.05, h) * 0.97 * ph.x);
+          }
         }
         if (show.y > 0.01) {   // a rainbow after rain, where it really stands: 42 degrees round the point opposite the sun, the fainter second one at 51 with its colours turned round
           float an = degrees(acos(clamp(-dot(d, cftSun.xyz), -1.0, 1.0))), a = (an - 40.3) / 2.4, b = (53.6 - an) / 3.4;
@@ -168,6 +186,31 @@ function create(opts) {
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1700, 24, 12), skyMat);
   skyDome.renderOrder = 4; skyDome.frustumCulled = false; skyDome.raycast = () => {};
   scene.add(skyDome);
+  // CLOUDS (2027-01-01): real clouds, cut out of two Poly Haven panoramas (tools/sky_clouds.py; CC0) after the
+  // threejs-polyhaven-sky skill. clouds-a = fair weather (r where, g light) + a storm cover (b), clouds-b = evening. Each
+  // picture's own sun is in its middle, so the lit side is turned towards ours: all the way in the evening, a third of the
+  // way at noon (it would race). ph = [how much, turn of a, turn of b, a or b], ph2 = [storm, thinner, low sun, -].
+  // Until they have loaded, on phones, or with the switch 'sky' off, the drawn clouds stay. The dome never uses mipmaps:
+  // at 4096 wide the picture is always magnified.
+  const CLOUDS = { n: 0, k: 0 };
+  if (!LOW && renderer.capabilities.isWebGL2 && renderer.capabilities.maxTextureSize >= 4096) for (const [u, f] of [['cA', 'clouds-a.jpg?v=1'], ['cB', 'clouds-b.jpg?v=1']]) {
+    const url = (window.CFT_ASSET_BASE || '_/theme/') + f, fail = () => console.warn('[cft] ' + f + ' did not load; the drawn clouds stay.');
+    // decoded on another thread: as a plain picture (TextureLoader) it froze the game for 0.7 s just after the start
+    fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' })).then(bm => {
+      const t = new THREE.Texture(bm); Object.assign(t, { flipY: false, wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+      const t0 = performance.now(); if (renderer.initTexture) renderer.initTexture(t); CLOUDS.ms = Math.max(CLOUDS.ms || 0, Math.round(performance.now() - t0));
+      skyMat.uniforms[u].value = t; CLOUDS.n++;
+    }).catch(fail);
+  }
+  function cloudTick(dt) {
+    const on = CLOUDS.n === 2 && FXO.sky, U = skyMat.uniforms, wet = GFX ? rainNow : 0, low = W.lowSun || 0, day = W.dayNo || 0;
+    CLOUDS.k += ((on ? 1 : 0) - CLOUDS.k) * Math.min(1, dt ? dt * 1.5 : 1); U.ph.value.x = CLOUDS.k < 0.01 ? 0 : CLOUDS.k > 0.99 ? 1 : CLOUDS.k;
+    if (!on && !CLOUDS.k) return;
+    const az = Math.atan2(sunPos.x, sunPos.z) / 6.2831853, drift = (skyT % 86400) * 0.00002;
+    U.ph.value.y = az * 0.35 - 0.5 + hash(day * 7 + 5) * 0.12 + drift; U.ph.value.z = az - 0.5;
+    const eve = Math.max(smooth(0.25, 0.8, low), hash(day * 13 + 1) < 0.35 ? 1 : 0);   // one day in three is a day of small scattered clouds
+    U.ph.value.w = eve; U.ph2.value.set(smooth(0.12, 0.7, wet), 0.02 + 0.22 * hash(day * 3 + 2), low, 0);
+  }
   const starGeo = new THREE.BufferGeometry();
   {
     const sp = [];
@@ -188,11 +231,16 @@ function create(opts) {
   stars.frustumCulled = false;
   scene.add(stars);
   let skyT = 40;
+  // A ring in whatever puddle is there (cft-ground gStep): the one that is nearly gone makes room. k = how hard: a step 0.35, a landing 1, a tyre 0.5
+  let rippleN = 0;
+  const ripple = (x, z, k) => { if (!GFX) return; const L = GU.gStep.value; L[rippleN++ % L.length].set(x, z, 0, k); };
+  const wheelRings = (o, v, dt, r) => { o.ringT = (o.ringT || 0) - dt * Math.min(3, v / 4); if (o.ringT > 0 || v < 1.5) return; o.ringT = 0.34; o.ringS = -(o.ringS || 1); const y = o.ry0, c = Math.cos(y), s = Math.sin(y); ripple(o.rx0 + c * r * o.ringS + s * 1.1, o.rz0 - s * r * o.ringS + c * 1.1, Math.min(0.8, 0.3 + v * 0.03)); };
   function updateSky(dt) {
     GU.gEye.value = Math.max(1, camera.position.y - groundAt(camera.position.x, camera.position.z));
     skyDome.position.copy(camera.position); stars.position.copy(camera.position);
     skyT += dt; skyMat.uniforms.k.value.z = skyT % 4000; starT.value = skyT % 6283;
     showTick(dt);
+    cloudTick(dt);
     fxTick(dt);
   }
   // The sky show (2026-12-28): northern lights on about two clear nights in five, a shooting star every quarter minute or so on
@@ -228,7 +276,7 @@ function create(opts) {
     { k: 'caustics', n: 'Sunlight nets on water', min: 1 }, { k: 'bloom', n: 'Glow round lights', min: 1 }, { k: 'rays', n: 'Sun rays', min: 3 }, { k: 'ao', n: 'Soft shade in corners', min: 2 },
     { k: 'mist', n: 'Mist and haze', min: 1 }, { k: 'rim', n: 'Bright edges in the sun', min: 1 }, { k: 'wear', n: 'Peeling paint and moss', min: 1 }, { k: 'rooms', n: 'Rooms behind windows', min: 0 }, { k: 'grade', n: 'Colours of the hour', min: 1 },
     { k: 'gust', n: 'Gusts of wind', min: 1 }, { k: 'blur', n: 'Motion blur when you go fast', min: 2 }, { k: 'focus', n: 'Soft background in conversations', min: 2 },   // 2026-12-29
-    { k: 'ivy', n: 'Ivy on the walls', min: 1 }, { k: 'shade', n: 'Cloud shadows', min: 1 }, { k: 'skyshow', n: 'Northern lights, shooting stars, rainbows', min: 1 }, { k: 'drift', n: 'Leaves, butterflies, fireflies, flocks', min: 1 },   // 2026-12-28
+    { k: 'ivy', n: 'Ivy on the walls', min: 1 }, { k: 'shade', n: 'Cloud shadows', min: 1 }, { k: 'sky', n: 'Real clouds', min: 0 }, { k: 'skyshow', n: 'Northern lights, shooting stars, rainbows', min: 1 }, { k: 'drift', n: 'Leaves, butterflies, fireflies, flocks', min: 1 },   // 2026-12-28
   ];
   const FXO = {}; FX_LIST.forEach(f => { FXO[f.k] = true; });
   let fxSeen = false;
@@ -288,6 +336,7 @@ function create(opts) {
     GFX.U.uIvy.value = FXO.ivy ? 1 : 0; GFX.fx4[1] = FXO.shade && day ? 0.24 * up * (1 - Math.min(1, wet * 1.5)) : 0; GFX.fx4[2] = skyT * 0.022; GFX.fx4[3] = skyT * 0.012;   // the shadows drift the way the clouds do
     GU.gDisp.value = FXO.relief ? 1 : 0; GU.gCau.value = FXO.caustics ? 1 : 0; GU.gBio.value = FXO.sealight ? 1 : 0;
     const mir = FXO.mirror ? 1 : 0; if (GU.gMir.value !== mir || !fxSeen) { fxSeen = true; GU.gMir.value = mir; TEX.forEach((t, i) => { GU.gPudK.value[i] = mir * (t.pud || 0); }); }
+    for (const s of GU.gStep.value) s.z += dt;   // the rings in the puddles grow
     { const p = player.pos, F = GU.gFoot.value, v = dt > 0 ? Math.hypot(p.x - F.x, p.z - F.y) / dt : 0; F.x = p.x; F.y = p.z; F.z += ((v > 60 ? 0 : Math.min(1, 0.25 + v / 7)) - F.z) * Math.min(1, dt * 3); }
     if (AIR) AIR.state.mist = FXO.mist;
     if (POST) {
@@ -1454,7 +1503,7 @@ float cftWhole() {
   }
 
   // ---------------------------------------------------------------- state
-  const W = { THREE, scene, camera, renderer, places: [], placeIds: new Set(), onPlace: null };
+  const W = { THREE, scene, camera, renderer, places: [], placeIds: new Set(), onPlace: null, clouds: CLOUDS };
   Object.assign(W, CGW);   // colour blocks (defined with the materials, above)
   let origin = null, gen = 0;
   const tiles = new Map();
@@ -6956,6 +7005,42 @@ float cftWhole() {
     return W.dodge(-sy * f + cy * s, -cy * f - sy * s, Math.abs(s) > 0.3 ? Math.sign(s) : 0, input.sprint);
   };
   // the web lets go (cft-aim): the speed stays, a little lift comes with it
+  // SWINGING (2027-01-01): a real pendulum. W.tether = {swing: true, x, y, z = where the rope hangs, L = its length, t}. Gravity
+  // pulls, the rope only stops you from going further away than L (your speed along the arc stays), W pushes you on along
+  // the arc, A / D lean. The rope gets shorter where the street would come too near, so you always skim over it. At the far end of
+  // the arc it lets go by itself (W.onTetherEnd 'swing'; cft-aim.js throws the next one while R stays down). Numbers: D.TUNE.aim.swing.
+  const SW = Object.assign({ grav: 21, pump: 11, lean: 9, max: 27, clear: 1.5, reel: 9, minL: 5, hop: 9.5, secs: 6, off: 0.6, keep: 13, up: 7 }, (opts.tune && opts.tune.aim && opts.tune.aim.swing) || {});
+  function swingTick(t, dt, ctl, fwdIn, sideIn) {
+    const P = player.pos, v = player.vel, hy = 1.1 * CHAR_K, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+    const end = how => { W.tether = null; player.webAir = 2; if (W.onTetherEnd) W.onTetherEnd(how); return false; };
+    t.t += dt; player.grounded = false; player.fell = 0;
+    if (ctl && input.jump) { input.jump = false; player.jumps = 1; player.vy = Math.max(player.vy, 0) * 0.6 + SW.hop; return end('jump'); }
+    player.vy -= SW.grav * (W.gravMul || 1) * dt;
+    const h = Math.hypot(v.x, v.z);
+    if (ctl && (fwdIn || sideIn)) {
+      const go = h < SW.max ? fwdIn * (fwdIn > 0 ? SW.pump : SW.pump * 0.7) : 0, le = sideIn * SW.lean;
+      v.x += (-sy * go + cy * le) * dt; v.z += (-cy * go - sy * le) * dt;
+    }
+    const s = Math.hypot(v.x, player.vy, v.z), top = SW.max * 1.15; if (s > top) { const q = top / s; v.x *= q; v.z *= q; player.vy *= q; }
+    // the street under you and a little ahead: the rope must end above it
+    const gy = Math.max(surfaceAt(P.x, P.z, P.y + 0.6), surfaceAt(P.x + v.x * 0.35, P.z + v.z * 0.35, P.y + 0.6)), want = Math.max(SW.minL, Math.min(t.L0, t.y - gy - SW.clear - hy));
+    t.L = t.L > want ? Math.max(want, t.L - SW.reel * dt) : Math.min(want, t.L + 3 * dt);
+    let x = P.x + v.x * dt - t.x, y = P.y + player.vy * dt + hy - t.y, z = P.z + v.z * dt - t.z; const d = Math.hypot(x, y, z) || 1e-6;
+    if (d > t.L && dt > 0) {   // at the end of the rope: back onto the ball round its hook, and the speed is what that leaves
+      const q = Math.max(t.L, d - 14 * dt) / d; x *= q; y *= q; z *= q;
+      v.x = (x + t.x - P.x) / dt; player.vy = (y + t.y - hy - P.y) / dt; v.z = (z + t.z - P.z) / dt;
+    }
+    const ahead = h > 1 ? (x * v.x + z * v.z) / h : 0;   // how far past the hook you are, the way you fly
+    t.tx = -x; t.ty = -y; t.tz = -z;
+    if (player.vy > 4 && ahead > 0) t.up = true;
+    if (t.t > SW.secs || (t.t > 0.35 && ahead > t.L * SW.off && player.vy > -3) || (t.up && player.vy < 1.5)) {   // let go on the way up, and fly on: the speed of the climb goes forward, not into the sky
+      const all = Math.hypot(h, player.vy), go = Math.max(h, Math.min(SW.max, all * 0.88), SW.keep), k = h > 1 ? go / h : 0;
+      if (k) { v.x *= k; v.z *= k; } else { v.x = -sy * go; v.z = -cy * go; }
+      player.vy = Math.max(SW.up, Math.min(SW.up * 1.5, player.vy * 0.6)); return end('swing');
+    }
+    if (t.hit > 0.18) { t.hit = 0; return true; }
+    return false;
+  }
   W.webLetGo = function (hop) { W.tether = null; player.vy = Math.max(player.vy, 0) + (hop || 0); player.grounded = false; player.jumps = 1; player.noGrab = 0.35; player.webAir = 1.4; };
   W.dodging = () => player.dodge;
   W.iframe = () => { const g = player.dodge; return !!g && g.t < (g.roll ? 0.4 : 0.36); };
@@ -7247,6 +7332,7 @@ float cftWhole() {
         const c = player.crash, p = c ? 1 - c.t / DRIVE.crashSecs : 1; rideMesh.scale.z = rideMesh.scale.x * (c && !STILL ? 1 - 0.26 * Math.exp(-5 * p) * Math.cos(13 * p) : 1);   // squashed like a tin, and back
         const acc = (player.speed - (player.lastSpeed || 0)) / dt; player.lastSpeed = player.speed;
         W.rollCar(rideMesh, dt, player.speed, -(player.steer || 0) * 0.5, -(player.yawRate || 0) * player.speed, player.carAir ? 0 : acc);
+        if (!player.carAir) { player.rx0 = player.pos.x; player.rz0 = player.pos.z; player.ry0 = player.heading; wheelRings(player, Math.abs(player.speed), dt, 0.7); }
         if (AIR && !player.carAir) wheelDust(player.pos.x, player.pos.y, player.pos.z, player.heading, player.speed, dt, rideMesh.userData.car, player.drifting ? 4 : 1);
       }
       if (performance.now() - cam.lookT > 700) {
@@ -7267,7 +7353,7 @@ float cftWhole() {
       player.slope = slopeAlong(dirX, dirZ);
       const speed = (running && (!W.aiming || W.aimSoft) ? ride.run : ride.walk) * (W.speedMul || 1) * slopeMul(player.slope) * (W.aiming && !W.aimSoft ? 0.75 : 1);
       const tx = dirX * speed, tz = dirZ * speed;
-      const k = 1 - Math.exp(-(player.grounded ? (ride.mode === 'ride' ? 5.5 : 15) : player.webAir > 0 ? 0.35 : player.noGrab > 0 ? 0.6 : 3.5) * dt);   // just jumped off a wall, or let go of the web: momentum first
+      const k = W.tether && W.tether.swing ? 0 : 1 - Math.exp(-(player.grounded ? (ride.mode === 'ride' ? 5.5 : 15) : player.webAir > 0 ? 0.35 : player.noGrab > 0 ? 0.6 : 3.5) * dt);   // just jumped off a wall, or let go of the web: momentum first
       if (player.webAir > 0) player.webAir = player.grounded || W.tether ? 0 : player.webAir - dt;
       player.vel.x += (tx - player.vel.x) * k; player.vel.z += (tz - player.vel.z) * k;
       // climbing (2026-11-18, Breath of the Wild-style): hold forward against a building and you go up it, paying stamina
@@ -7280,7 +7366,8 @@ float cftWhole() {
       // Jump lets go with a hop; reaching the wall = grab it (climb) or pull up onto the roof.
       const teth = !cl && ride.mode === 'foot' ? W.tether : null;
       let tethD = Infinity;
-      if (teth) {
+      if (teth && teth.swing) { if (swingTick(teth, dt, ctl, fwdIn, sideIn)) tethD = 0; }   // 0 = you swung into a wall: hold on to it (below)
+      else if (teth) {
         teth.t = (teth.t || 0) + dt;
         const dx = teth.x - player.pos.x, dy = teth.y - (player.pos.y + 1.1 * CHAR_K), dz = teth.z - player.pos.z;
         tethD = Math.hypot(dx, dy, dz) || 1e-6;
@@ -7307,9 +7394,10 @@ float cftWhole() {
       const wnl = Math.hypot(wnx, wnz);
       if (wnl > 1e-4) { wnx /= wnl; wnz /= wnl; }
       const into = wnl > 1e-4 ? -(dirX * wnx + dirZ * wnz) : 0;   // how hard you push into the wall (1 = straight at it)
+      if (teth && teth.swing && W.tether === teth) { if (wallHit && wnl > 1e-4) { const n = player.vel.x * wnx + player.vel.z * wnz; if (n < 0) { player.vel.x -= wnx * n; player.vel.z -= wnz * n; } teth.hit = into > 0.55 || Math.hypot(player.vel.x, player.vel.z) < 3 ? (teth.hit || 0) + dt : 0; } else teth.hit = 0; }   // along a wall you slide; straight into it you grab it
       if (player.noGrab > 0) player.noGrab -= dt;   // just jumped off a wall: don't stick straight back onto it
       const stam = W.stam;
-      if (teth && W.tether === teth && (tethD < 1.6 || (wallHit && wnl > 1e-4 && tethD < 5.5) || teth.t > (teth.life || 3.2))) {
+      if (teth && W.tether === teth && (tethD < 1.6 || (wallHit && wnl > 1e-4 && tethD < 5.5) || (!teth.swing && teth.t > (teth.life || 3.2)))) {
         W.tether = null;
         let nx = wallHit && wnl > 1e-4 ? wnx : 0, nz = wallHit && wnl > 1e-4 ? wnz : 0;
         if (!nx && !nz) {   // there a frame before touching it: feel for the wall one step ahead
@@ -7489,7 +7577,7 @@ float cftWhole() {
       if (player.pos.y <= gy || (player.grounded && player.vy <= 0 && player.pos.y - gy < 0.35 + hs0 * dt * 2)) { player.pos.y = gy; player.vy = 0; player.grounded = true; }
       else player.grounded = false;
       if (player.climb && player.grounded && player.vy <= 0) player.climb = null;
-      if (wasAir && player.grounded && W.feet && ride.mode === 'foot' && (player.fell || 0) > 0.18) W.feet('land', Math.min(1, (player.fell || 0) / 1.2));
+      if (wasAir && player.grounded && W.feet && ride.mode === 'foot' && (player.fell || 0) > 0.18) { W.feet('land', Math.min(1, (player.fell || 0) / 1.2)); ripple(player.pos.x, player.pos.z, 1.2); }
       if (wasAir && player.grounded && MOTION && body && ride.mode === 'foot' && (player.fell || 0) > 0.12) MOTION.land(body.userData, Math.min(16, player.fell * 14));
       if (wasAir && player.grounded) { player.jumps = 0; player.chain = 0; if (player.fell > 0.45) W.burst(player.pos.x, gy + 0.1, player.pos.z, '💨', 3, { up: 0.3, spread: 2, size: 0.45, life: 0.45 }); player.fell = 0; }
       if (!player.grounded) player.fell = (player.fell || 0) + dt;
@@ -7509,7 +7597,7 @@ float cftWhole() {
     if (moved < 5 && !ride.kind && player.grounded && !player.climb && W.feet) {
       player.stepAcc = (player.stepAcc || 0) + moved;
       const stride = Math.max(1.1, Math.min(4, player.speed * 0.27));
-      if (player.stepAcc > stride) { player.stepAcc = 0; W.feet(player.running ? 'run' : 'step'); }
+      if (player.stepAcc > stride) { player.stepAcc = 0; W.feet(player.running ? 'run' : 'step'); player.stepSide = -(player.stepSide || 1); const e = 0.11 * player.stepSide; ripple(player.pos.x + Math.cos(player.face) * e, player.pos.z - Math.sin(player.face) * e, player.running ? 0.6 : 0.38); }
     } else if (!player.grounded) player.stepAcc = 0.6;
     flyTick(dt);
     // pose
@@ -7597,6 +7685,11 @@ float cftWhole() {
     avatar.rotation.y = player.face;
     avatar.rotation.x = player.pitch;
     avatar.rotation.z = 0;
+    { // on a swing the whole body hangs from the rope
+      const t = W.tether, on = t && t.swing && t.ty > 0, c = Math.cos(player.face), s = Math.sin(player.face), f = on ? -(t.tx * s + t.tz * c) : 0, r = on ? t.tx * c - t.tz * s : 0, q = Math.min(1, dt * 9);
+      player.hangX = (player.hangX || 0) + ((on ? -Math.max(-1.1, Math.min(1.1, Math.atan2(f, t.ty))) * 0.8 : 0) - (player.hangX || 0)) * q; player.hangZ = (player.hangZ || 0) + ((on ? -Math.max(-0.7, Math.min(0.7, Math.atan2(r, t.ty))) * 0.8 : 0) - (player.hangZ || 0)) * q;
+      if (ride.mode === 'foot' && Math.abs(player.hangX) + Math.abs(player.hangZ) > 0.01) { avatar.rotation.x += player.hangX; avatar.rotation.z += player.hangZ; }
+    }
     if (fly.k > 0.01 && ride.mode === 'foot' && !player.dodge && !player.climb) { // gliding: the whole figure leans and banks round its middle
       const c = 1.0 * CHAR_K; avatar.rotation.set(fly.pitch, player.face, fly.roll);
       const v = _sv.set(0, c, 0).applyQuaternion(avatar.quaternion);
@@ -8284,6 +8377,7 @@ float cftWhole() {
     // strong as the sun, so a patch in shade was hardly darker. By day the sun now does more and the sky less (lit ground
     // about as bright as before, shade clearly darker); the night is as it was. 2026-12-28 ("bring back shadows, the world looks bad
     // without them"): a cloud took 62% of the sun and every shadow under it with it: now 24%; the sky fills a little less.
+    W.lowSun = Math.min(1, lowSun);   // for the clouds (cloudTick)
     hemi.intensity = L.skyI * (GFX ? 0.5 + 0.9 * W.night + 0.75 * lowSun : 1) * (1 - (GFX ? FXO.bounce ? 0 : 0.24 : 0.15) * day);   // high quality: the sky's environment map does much of the fill
     hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd);
     // light that bounces off sunny walls and streets into the shade (2026-12-30, switch 'bounce'): by day the shade is a soft neutral
@@ -9590,6 +9684,7 @@ float cftWhole() {
     } else if (gov.fast > 8 * (1 + gov.ups) && PERF.level > 0) { gov.fast = 0; gov.ups++; applyPerf(PERF.level - 1); }   // each climb waits longer than the last: no see-saw
     else if (gov.fast > 8 * (1 + gov.ups) && !PERF.level && !gov.full) { gov.fast = 0; gov.full = true; gov.since = 0; refit(); }
   }
+  if (POST && POST.rings) POST.rings(GU.gStep);   // one list of rings for the water and for its mirror picture
   W.groundU = GU;   // the ground shader's values (tests)
   W.fxList = FX_LIST; W.fxOn = k => !!GFX && FXO[k] !== false; W.decal = addMark;
   W.decals = () => ({ marks: marks.length, stickers: stickers.length, drawn: POST ? POST.decals.length : 0 });
@@ -9772,7 +9867,7 @@ float cftWhole() {
     return { x: (_pj.x * (behind ? -1 : 1) + 1) / 2 * cssW / W.uiK, y: (1 - _pj.y * (behind ? -1 : 1)) / 2 * cssH / W.uiK, behind, w: cssW / W.uiK, h: cssH / W.uiK };
   };
   W.testCamera = updateCamera;   // tools/live/camwalk.js times it
-  W.render = () => { updateCamera(0.016); updateSky(0); draw(); };
+  W.render = blind => { updateCamera(0.016); updateSky(0); if (!blind) draw(); };   // blind: behind the loading screen (cft-game), where a draw would build every shader the slow way
   // Shader warm-up (2026-12-18, the user: "occasional 0 fps"). The stall finder (tools/live/perfrun.js) showed 2-5 s frames
   // the first time a kind of thing was drawn: the GPU driver (ANGLE on Windows) builds a shader, and the variant for the
   // shadow pass, only when something first needs it, e.g. the first realistic person within shadow range. So while the
@@ -9782,6 +9877,9 @@ float cftWhole() {
   W.warmUp = function (extra, max) {
     max = max || 9000;
     const t0 = performance.now(), objs = [];
+    try { W.frame(0.016, { simulate: false, life: false, render: false }); } catch (e) { /* the near trees and the grass are then made in the first frame */ }
+    const queue = () => { updatePools(); if (modelPeople.size) syncModels(0.016); renderer.compile(scene, camera); };   // what draw() puts in the scene first, then every shader in it
+    try { queue(); } catch (e) { /* again below */ }   // the city itself: its shaders build on the driver's own threads while the models download
     const people = [], add = o => { if (o) objs.push(o); return o; };
     if (!LOW && W.modelsOn() && Object.keys(W.crowdModels()).length) {
       for (const [seed, h] of [[7, 1], [11, 0.55]]) { try { people.push(add(W.realPerson(Object.assign(W.randomLook(seed), { h }), h < 1 ? 'kid' : null))); } catch (e) { /* no models */ } }
@@ -9793,7 +9891,7 @@ float cftWhole() {
     const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n] || monFailed.has(n)) && (!body || body.userData.model || !body.userData.modelId);
     return new Promise(resolve => {
       const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0 };
-      const done = () => { STRIKE.warm(false); for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
+      const twins = [], done = () => { STRIKE.warm(false); for (const t of twins) { if (t.parent) t.parent.remove(t); t.geometry.dispose(); } for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
       const go = () => {
         info.wait = Math.round(performance.now() - t0);
         try {
@@ -9805,7 +9903,16 @@ float cftWhole() {
           { const pane = new Merge().box(0.3, 0.3, 0.02, 0xbfe0ee).mesh(metroGlass()), tex = W.emojiTex('⭐');   // a metro entrance's glass, a shop sign and its awning
             for (const m of [new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshLambertMaterial({ map: tex }), new THREE.MeshLambertMaterial({ color: 0x888888 })]) add(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), seeThrough(m)));
             add(pane); }
+          // what only some blocks have (2027-01-01, measured): the first hedge you met built its leaves' shader in 0.4-0.7 s, the first club its four in 0.2 s
+          if (!LOW) for (const [g, m] of [[BUSH[2], MAT.hedge], [BUSH[0], MAT.bush]]) { const im = new THREE.InstancedMesh(cullGeo(g), m, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.setColorAt(0, new THREE.Color(0x5a8a4a)); add(im); }
+          { const tex = W.emojiTex('⭐'), box = new Merge().box(0.2, 0.2, 0.2, 0x888888).mesh(MAT.prop).geometry, flat = new THREE.PlaneGeometry(0.2, 0.2);
+            for (const [g, m] of [[box, new THREE.MeshLambertMaterial({ vertexColors: true })], [box, new THREE.MeshBasicMaterial({ vertexColors: true })], [flat, new THREE.MeshBasicMaterial({ map: tex })], [flat, new THREE.MeshLambertMaterial({ color: 0x888888 })]]) add(new THREE.Mesh(g, seeThrough(greyify(m, 'r'))));
+            add(new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: tex }))); }
           for (const o of extra || []) add(o);
+          // some people's vertex colours have an alpha, some don't: two shaders, 0.3-0.5 s each, and who walks past first is luck. So both (2027-01-01)
+          try { const kin = []; for (const g of people) g.traverse(o => { if (!kin.length && o.isSkinnedMesh && o.geometry.attributes.color && /soft0.35s/.test(o.material.customProgramCacheKey())) kin.push(o); });
+            for (const o of kin) { const c = o.geometry.attributes.color, n = c.count, size = c.itemSize === 4 ? 3 : 4, arr = new Float32Array(n * size).fill(1), g = o.geometry.clone(), twin = o.clone(); g.setAttribute('color', new THREE.BufferAttribute(arr, size)); twin.geometry = g; o.parent.add(twin); twins.push(twin); }
+          } catch (e) { console.warn('[cft] warm-up twin', e); }
           const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), sx = -fz, sz = fx;
           objs.forEach((o, i) => {
             const row = o.userData.warmFar ? (PERF.modelLoR + 1) / 2.5 : Math.floor(i / 6), col = i % 6 - 2.5, x = player.pos.x + fx * (5 + row * 2.5) + sx * col * 1.4, z = player.pos.z + fz * (5 + row * 2.5) + sz * col * 1.4;
@@ -9814,7 +9921,7 @@ float cftWhole() {
             if (!o.parent) scene.add(o);
           });
           if (GFX) { const f = GFX.flame(); f.position.set(player.pos.x + fx * 6, groundAt(player.pos.x + fx * 6, player.pos.z + fz * 6), player.pos.z + fz * 6); scene.add(f); objs.push(f); }
-          STRIKE.warm(true); renderer.compile(scene, camera);   // only queues the shaders: nothing waits for them yet
+          STRIKE.warm(true); queue();   // only queues the shaders: nothing waits for them yet
         } catch (e) { console.warn('[cft] warm-up', e); done(); return; }
         // KHR_parallel_shader_compile: the driver builds them on its own threads; we ask "finished?" (which never blocks)
         // between short sleeps, so the loading screen keeps moving, and draw only when all are built
@@ -9838,9 +9945,14 @@ float cftWhole() {
           done();
         };
         if (!ext) { drawAll(); return; }
+        let rounds = 0;
         const poll = () => {
           if (destroyed) return done();
-          if (performance.now() - c0 > 20000 || progs().every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) drawAll();
+          if (performance.now() - c0 > 90000 || progs().every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) {
+            const n = progs().length;   // the city went on being built meanwhile: queue what came in, until nothing new does
+            if (rounds++ < 6 && performance.now() - c0 < 60000) { try { queue(); } catch (e) { /* drawn below */ } }
+            if (progs().length > n) setTimeout(poll, 30); else drawAll();
+          }
           else setTimeout(poll, 30);
         };
         poll();

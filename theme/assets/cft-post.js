@@ -100,6 +100,7 @@ varying vec2 vUv;
 uniform sampler2D tColor, tDepth;
 uniform mat4 proj, projInv, camW;
 uniform vec3 upV;
+uniform vec4 gStep[10];   // rings in the puddles: the ground's own list (cft-ground.js)
 uniform float time;
 vec3 viewPos(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -122,6 +123,11 @@ void main() {
     float dist = -P.z, lost, ny = max(abs(dot(V, upV)), 0.03), pxm = dist * 0.0017 / ny; vec2 w = wWave(wp.xz, time, pxm, wRuf(wp.xz, time), lost);
     float j = hash12(gl_FragCoord.xy + 7.0) - 0.5; rip = -w + vec2(0.0); nl = 0.75;
     vec3 g = normalize(vec3(wp.x - camW[3].x, 0.0, wp.z - camW[3].z)); rip += g.xz * j * sqrt(lost) * 1.6;      // the waves too small to draw stretch the mirror image towards you
+  }
+  else for (int i = 0; i < 10; i++) {   // where a foot or a tyre came down: the picture in the puddle bends with the rings (2027-01-01)
+    vec4 S = gStep[i]; if (S.w < 0.01 || S.z > 2.6 || -P.z > 22.0) continue;
+    vec2 q = wp.xz - S.xy; float R0 = length(q), f = R0 - S.z * 1.1;
+    if (abs(f) < 1.0) rip += q / max(R0, 0.03) * cos(f * 24.0) * exp(-f * f * 9.0 - S.z * 1.5) * S.w * 4.5;
   }
   vec3 N = normalize(upV + (vec3(rip.x, 0.0, rip.y) * nl) * vm);
   vec3 R = reflect(V, N);
@@ -450,7 +456,8 @@ function create(renderer, opts) {
   const rayMat = mat(RAY_FS, { tDepth: { value: depthTex }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 }, amt: { value: 1 } });
   const rayBlurMat = mat(RAYBLUR_FS, { tSrc: { value: rtRay[0].texture }, sun: { value: new THREE.Vector2() } });
   const blurMat = mat(BLUR_FS, { tAO: { value: null }, tDepth: { value: depthTex }, dir: { value: new THREE.Vector2() }, near: { value: 0.3 }, far: { value: 2000 } });
-  const ssrMat = mat(SSR_FS, { tColor: { value: rtScene.texture }, tDepth: { value: depthTex }, proj: { value: null }, projInv: { value: null }, camW: { value: null }, upV: { value: new THREE.Vector3() }, time: { value: 0 } });
+  const ssrMat = mat(SSR_FS, { tColor: { value: rtScene.texture }, tDepth: { value: depthTex }, proj: { value: null }, projInv: { value: null }, camW: { value: null }, upV: { value: new THREE.Vector3() }, time: { value: 0 }, gStep: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 9, 0)) } });
+  P.rings = u => { ssrMat.uniforms.gStep = u; };
   const brightMat = mat(BRIGHT_FS, { tColor: { value: rtScene.texture }, px: { value: new THREE.Vector2() }, thr: { value: 0.8 } });
   const downMat = mat(DOWN_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
   const upMat = mat(UP_FS, { tSrc: { value: null }, tBase: { value: null }, px: { value: new THREE.Vector2() } });

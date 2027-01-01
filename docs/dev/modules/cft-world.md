@@ -688,3 +688,25 @@ without waiting. `W.preUpload(figure)` first puts its textures on the GPU one by
 ## Metro stations (2026-12-25)
 
 The map has a point per exit; `groupStations` joins them (same name within 320 m, or 50 to 90 m) and `metroTick` keeps ONE place per station in `W.places` (`pl.st`, id and name of its main exit). Once the streets round it are loaded `settle` finds room for the stairs beside a street with cars (`stairsSpot`, `stairsFit`: no wall, lane, parked car, prop, water or slope), sets `pl.spot` and moves `pl.pin` to the top of the stairs and calls `W.onMetro(pl, oldPin)`. Everything (prompt, guardian, arrow, maps, sign) uses `pl.pin`. `metroModel` = shaft, invisible lid, railing: the shaft is drawn first and the lid writes only depth, so no hole in the ground is needed. `inMetro` keeps people and coins off it (`clearAt`) and makes the railing solid (`W.plats`). `W.underAwning(x, z)`: under a shop awning.
+
+## Swinging, real clouds, rings in puddles, two late shaders (2027-01-01)
+
+- **`swingTick(t, dt, ctl, fwdIn, sideIn)`** moves you while `W.tether.swing`: gravity `SW.grav`, W pumps (`pump`), A / D lean
+  (`lean`), the rope is a ball round its hook and shortens (`reel`) until the bottom of the arc is `clear` m above the street. It
+  lets go by itself at `off` (sine of the angle past the hook) or at the top of the arc, and the speed of the climb goes forward (`keep`,
+  `up`): letting go later sent you 22 m/s up and 4 forward. Space jumps off (`hop`). A wall: you slide, after 0.18 s you hold on and climb.
+  All numbers: `D.TUNE.aim.swing`.
+- **`CLOUDS` / `cloudTick`**: photo clouds in the sky dome (`clouds-a.jpg` = fair + storm, `clouds-b.jpg` = evening; made by
+  `tools/sky_clouds.py` from three Poly Haven skies). Only the shapes and the light come from the photo; the hour still gives
+  the colours. Switch `sky` in `FX_LIST`; drawn clouds stay on phones, until loaded, or with the switch off.
+- **`ripple(x, z, k)`** puts a ring in the list `GU.gStep` (10, the oldest goes): steps, landings, the tyres of your car (`wheelRings`).
+  cft-ground draws slope and glint, cft-post's mirror pass (`POST.rings`) bends its picture with the same list.
+- **Warm-up**: a shader that only some blocks need must be in `W.warmUp` too. Hedges (`MAT.hedge`) cost 0.4 to 0.7 s at the first hedge,
+  the club front's four materials 0.2 s. To find the next one: wrap the renderer's "render buffer direct" call and note when its list of programs grows.
+- **The first visit** (2027-01-01, measured with a new browser profile: a returning browser keeps its shaders, so nobody at home
+  ever sees this). While loading, `W.render(true)` moves the camera but draws nothing: the loading screen covers everything, and a
+  draw builds each shader while the page stands still, and with one lamp instead of the later four, so everything was built twice.
+  `W.warmUp` now queues all shaders at once (`queue` = `updatePools` + `syncModels` + compile), asks again until nothing new
+  comes in, and only then draws. This needs the small change in `three.min.js` (the function "cftUL", see its head): r149's compile waited
+  for every single shader. Updating three.js: r158 and later have it built in.
+  **Adding a light to the scene after the loading screen rebuilds every shader**: make it at attach time with intensity 0.

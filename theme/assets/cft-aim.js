@@ -326,6 +326,7 @@ function attach(G, api) {
   // kind: 'web' (R) or 'foam' (Q); without one (the 🕸️ button on a phone) it is whichever you point at
   A.smart = function (down, kind) {
     if (!down) {
+      if (kind !== 'foam') webHeld = false;
       if (foamDown && kind !== 'web') { foamDown = false; if (G.camp) G.camp.power('foam', false); }
       if (strand && kind !== 'foam') letGo();
       return false;
@@ -335,12 +336,57 @@ function attach(G, api) {
     const q = smartLook(kind);
     api.bump('tooluses');
     if (q.k === 'foam' || kind === 'foam') { W.faceFor && W.faceFor(q.f ? Math.atan2(-(q.f.x - P().x), -(q.f.z - P().z)) : W.cam.yaw); foamDown = !!G.camp.power('foam', true); return foamDown; }
+    webHeld = true;
+    const sw = q.k === 'foe' ? null : swingSpot(); if (sw) return shootWeb(q, sw);
     return shootWeb(q);
   };
+  // ---- swinging (2027-01-01, Kyle's old roast "the web is a tow rope"): R while you run or are in the air, and not aiming (right mouse),
+  // hangs you from a wall ahead on your way (cft-world swingTick is the pendulum); standing still or aiming, R reels you in as always. Sides
+  // take turns. The web sticks where you see it; the rope really hangs a little nearer to the middle of the street and, on low houses,
+  // higher up, so you fly along the street and not round a lamp post. Keep R down and at the end of each arc the next one goes out.
+  const SWK = Object.assign({ on: false }, T.swing || {});
+  let webHeld = false, swSide = 1, swN = 0, againT = 0;
+  function swingSpot() {
+    const pl = W.player, p = pl.pos; if (!SWK.on || W.aiming || pl.climb || pl.vault || (pl.grounded && !(pl.speed > SWK.from || Math.hypot(pl.vel.x, pl.vel.z) > SWK.from))) return null;
+    const yaw = W.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), y0 = p.y + W.charH(1.4); let best = null, bs = -1e9;
+    for (const sd of [swSide, -swSide]) {
+      for (const a of [0.3, 0.55, 0.85, 1.15]) for (const e of [0.2, 0.42, 0.75]) {   // low first: most of the plateau is two floors high
+        const c = Math.cos(e), h = W.rayCast(p.x, y0, p.z, -Math.sin(yaw - a * sd) * c, Math.sin(e), -Math.cos(yaw - a * sd) * c, SWK.range, 0.5);
+        if (!h || h.kind !== 'wall' || h.y - p.y < 3.5) continue;
+        const f = (h.x - p.x) * fx + (h.z - p.z) * fz, s = Math.min(9, h.y - p.y) - Math.abs(f - 15) * 0.5 + (sd === swSide ? 3 : 0);
+        if (s > bs) { bs = s; best = { h, f, sd }; }
+      }
+      if (best && bs > 4) break;   // this side will do
+    }
+    if (!best) return null;
+    const { h, f, sd } = best, go = Math.max(9, Math.min(20, f)), lat = (h.x - p.x) * -fz + (h.z - p.z) * fx, gy = W.groundAt(p.x, p.z);   // lat: metres to your right
+    swSide = -sd;
+    return { h, x: p.x + fx * go - fz * lat * SWK.mid, y: Math.min(h.y + SWK.lift, Math.max(h.y, p.y + 9, gy + 12)), z: p.z + fz * go + fx * lat * SWK.mid };
+  }
+  A.swingSpot = swingSpot; A.swings = () => swN;
+  function swingOn(s) {   // the web stuck: off the ground, and into the arc
+    const pl = W.player, yaw = W.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), w = s.sw, v = pl.vel, go = v.x * fx + v.z * fz;
+    if (go < SWK.kick) { v.x += fx * (SWK.kick - Math.max(0, go)); v.z += fz * (SWK.kick - Math.max(0, go)); }
+    if (pl.grounded) { pl.pos.y += 0.1; pl.vy = Math.max(pl.vy, 7.5); pl.grounded = false; swN = 0; }
+    const L = Math.hypot(w.x - pl.pos.x, w.y - pl.pos.y - W.charH(1.1), w.z - pl.pos.z);
+    W.tether = { swing: true, x: w.x, y: w.y, z: w.z, L, L0: L, t: 0 }; pl.jumps = 1;
+  }
+  function swung() {   // one arc done
+    swN++; api.bump('webswings'); if (G.chaos) G.chaos.add('bounce');
+    if (swN === 3 || swN === 6 || swN % 10 === 0) { const p = P(); W.pop(p.x, p.y + 2.3, p.z, swN + ' SWINGS!', '#ffc21f', 0.9); G.addXp(Math.min(30, 3 * swN), 'explore'); }
+  }
+  function swingTick(dt) {
+    const pl = W.player; if (swN && pl.grounded) swN = 0;
+    if (!webHeld || !SWK.on) return;
+    if (quiet() || !onFoot() || F.dying) { webHeld = false; return; }
+    if (W.tether || strand || pl.grounded || pl.climb || pl.vault || W.aiming) { againT = SWK.again; return; }
+    if ((againT -= dt) > 0 || webCd > 0) return;
+    const sw = swingSpot(); if (sw) shootWeb({ k: '' }, sw); else againT = 0.12;   // nothing to hang from just now: keep looking
+  }
   // the web lets go the moment you do (2026-12-26, "that will allow the user to chain web swinging"): you keep your speed and a bit of lift
   function letGo() {
     const pulling = strand && strand.tether && W.tether === strand.tether, how = strand && strand.kind;
-    if (pulling) { W.webLetGo(T.webHop); if (G.chaos) G.chaos.add('bounce'); api.bump('webswings'); }
+    if (pulling) { const sg = strand.tether.swing; if (sg) { W.webLetGo(Math.max(1.5, T.webHop)); W.player.webAir = 2; swung(); dropStrand(); webCd = Math.min(webCd, T.webAgain); return; } W.webLetGo(T.webHop); if (G.chaos) G.chaos.add('bounce'); api.bump('webswings'); }
     if (pulling || how === 'wall') dropStrand();
     webCd = Math.min(webCd, T.webAgain);
   }
@@ -633,18 +679,19 @@ function attach(G, api) {
     W.scene.remove(strand.line); W.scene.remove(strand.end); if (strand.end.material) strand.end.material.dispose();
     strand = null;
   }
-  function shootWeb(q) {   // q: what smartLook saw
+  function shootWeb(q, sw) {   // q: what smartLook saw; sw: a place to swing from (swingSpot)
     if (webCd > 0) return false;
     q = q || smartLook();
     const p = P(), hp = handPos();
     let target = q.p, kind = q.k === 'foe' ? 'foe' : q.k === 'web' ? 'wall' : 'miss';
     if (kind === 'miss') { const ap = target || { x: p.x, y: p.y + 8, z: p.z }, d = Math.hypot(ap.x - hp.x, ap.y - hp.y, ap.z - hp.z), k = Math.min(1, T.webRange / Math.max(1, d)); target = { x: hp.x + (ap.x - hp.x) * k, y: hp.y + (ap.y - hp.y) * k, z: hp.z + (ap.z - hp.z) * k }; }
+    if (sw) { target = sw.h; kind = 'wall'; }
     dropStrand();
     if (W.tether) { W.tether = null; }
     const line = new THREE.Mesh(strandGeo, strandMat), end = W.emojiSprite('🕸️', kind === 'wall' ? 1.1 : 0.7);
     line.renderOrder = 4; end.visible = false;
     W.scene.add(line); W.scene.add(end);
-    strand = { line, end, x: target.x, y: target.y, z: target.z, kind, m: target.m || null, len: 0, t: 0, stuck: false, fade: 0 };
+    strand = { line, end, x: target.x, y: target.y, z: target.z, kind, m: target.m || null, len: 0, t: 0, stuck: false, fade: 0, sw: sw || null };
     webCd = T.webCd;
     W.castPose('web');
     if (G.sfx) G.sfx.swing();
@@ -665,6 +712,11 @@ function attach(G, api) {
         if (s.kind === 'wall') {
           const pl = W.player, on = pl.climb;
           if (on) { pl.climb = null; pl.noGrab = 0.3; pl.noClimb = Math.max(pl.noClimb || 0, 0.3); pl.pos.x += on.nx * 0.25; pl.pos.z += on.nz * 0.25; }   // off the wall and into the next swing
+          if (s.sw) {
+            swingOn(s); s.tether = W.tether; api.bump('webpulls');
+            tip('swing', '🕸️ You are swinging! Keep R down and W too: the webs go out by themselves. A / D or the mouse steer, Space jumps off. Standing still, R pulls you to the wall.');
+            return;
+          }
           const v0 = Math.max(T.webV0, Math.min(T.webMax, on ? 0 : Math.hypot(pl.vel.x, pl.vel.z, Math.max(0, pl.vy))));   // never slower than you were
           W.tether = { x: s.x, y: s.y, z: s.z, v0, acc: T.webAcc, max: T.webMax, life: T.webLife, t: 0 };
           s.tether = W.tether;
@@ -691,6 +743,7 @@ function attach(G, api) {
   }
   W.onTetherEnd = function (how) {
     const p = P();
+    if (strand && strand.sw && (how === 'swing' || how === 'jump')) { swung(); dropStrand(); againT = SWK.again; if (how === 'jump') webHeld = false; else return; }
     if (how === 'roof') { W.pop(p.x, p.y + 2.4, p.z, pick(['UP AND OVER!', 'ROOFTOP!', 'PARKOUR!!']), '#9fe3d0', 1); api.bump('webroofs'); if (G.chaos) G.chaos.add('bounce'); }
     else if (how === 'wall') { W.pop(p.x, p.y + 2.4, p.z, pick(['CLING!', 'STICKY!', 'SPIDER MODE']), '#ffffff', 0.8); if (G.chaos) G.chaos.add('bounce'); }
     else if (how === 'jump') { W.pop(p.x, p.y + 2.2, p.z, pick(['YEET!', 'WHEEE!', 'SWING!']), '#ffc21f', 0.8); if (G.chaos) G.chaos.add('bounce'); }
@@ -751,7 +804,7 @@ function attach(G, api) {
     if (gunCd > 0) gunCd -= dt;
     if (gunDown && (aiming || W.TOUCH) && gunCd <= 0) fireGun();
     if (toolDown && A.toolUse.tick) A.toolUse.tick(toolDown, dt);   // hold the left button: keep firing
-    strandTick(dt); pathTick(dt);
+    strandTick(dt); swingTick(dt); pathTick(dt);
     syncGun(); mainHud();
     if (paused || dreaming()) return;
     cacheTick(dt);
