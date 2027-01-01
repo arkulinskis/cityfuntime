@@ -5963,9 +5963,6 @@ float cftWhole() {
     boss2: 1,   // tools/models_boss2.py: the Watts knight, Baron von Bin, raccoons, lids, bags
     boss3: 1,   // tools/models_boss3.py: Captain Pressure, the Marble Mayor, Vendetta, Quackzilla's crest and jaw
     boss4: 1,   // tools/models_boss4.py: the Gnome King, Percy's things, Barkimedes, the fairies
-    boss5: 1,   // tools/models_boss5.py: the Wrecking Belle, the Chairman, General Delivery, their things (cft-rubble.js)
-    boss6: 1,   // tools/models_boss6.py: Judge Bench, Duke Detour, the Spokesman, their things
-    boss7: 1,   // tools/models_boss7.py: the Editor, the Couch Potentate, the Deep Friar, the Game Ogre, their things
     vil1: 1,   // tools/models_vil1.py: Careful's and the Greeners' things, the walking cone and hedge
     vil2: 1,   // tools/models_vil2.py: Buzz's poles and mast, the Odd Machines
     vil3: 1,   // tools/models_vil3.py: the book: Alice, Toad and his car, the bear, Holmes, Pinocchio
@@ -5974,6 +5971,13 @@ float cftWhole() {
     vil6: 1,   // tools/models_vil6.py: things of the new missions (cft-encore.js)
     vil7: 1,   // tools/models_vil7.py: creatures and sets of the new missions (cft-encore.js)
   };
+  // big ones, fetched only when one of theirs is on the way: [version, the pieces that ask for it] (six megabytes together)
+  const PACKS_ASK = {
+    boss5: [1, /^s_rb_(belle|ball|brick|wall|link|chair|board|papers|post|flag|letter|parcel|stamp|mailbag)/],   // tools/models_boss5.py: the Wrecking Belle, the Chairman, General Delivery, their things (cft-rubble.js)
+    boss6: [1, /^s_rb_(judge|gavel|book|bench|duke|tcone|sign|roller|fence|spoke|bigwheel|wheel)/],   // tools/models_boss6.py: Judge Bench, Duke Detour, the Spokesman
+    boss7: [1, /^s_rb_(editor|ed[la]|paper$|plane|headline|bundle|ink|couch|cushion|popcorn|tv|pause|friar|fry|pot|bun$|bell$|ogre|block|token)/],   // tools/models_boss7.py: the Editor, the Couch Potentate, the Deep Friar, the Game Ogre
+  };
+  W.askPiece = n => { for (const p in PACKS_ASK) if (PACKS_ASK[p][1].test(n)) loadPack(p, PACKS_ASK[p][0]); };
   const PIECE = {}, pieceWait = new Map(), piecePaint = new Map(), asked = new Set();
   W.piece = n => PIECE[n] || null;
   W.onPiece = (n, fn) => { if (PIECE[n]) fn(PIECE[n]); else { if (!pieceWait.has(n)) pieceWait.set(n, []); pieceWait.get(n).push(fn); } };
@@ -5986,7 +5990,7 @@ float cftWhole() {
     piecePaint.set(key, shared(g)); return g;
   };
   W.usePiece = function (mesh, n, paint) {
-    if (/^s_(gr_|rb_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
+    if (n.startsWith('s_rb_')) W.askPiece(n); else if (/^s_(gr_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
     W.onPiece(n, g => { const was = mesh.geometry; mesh.geometry = paint == null ? g : W.paintedPiece(n, paint); if (was && !SHARED.has(was)) was.dispose(); }); return mesh;
   };
   function loadPacks() {

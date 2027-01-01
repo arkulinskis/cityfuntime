@@ -390,7 +390,7 @@ window.CFTRubble = { attach(G, api) {
 
   // ------------------------------------------------------------------ what calls them
   const OF = {}; for (const id in T.BOSS) for (const q of T.BOSS[id].OF) OF[q] = id;
-  G.hook('onSmash', e => { if (!e || !F.mine()) return; if (OF[e.k]) api.bump('rb_' + OF[e.k]); if (has('spoke')) freewheel(); }, 'rubble');
+  G.hook('onSmash', e => { if (!e || !F.mine()) return; if (OF[e.k]) { api.bump('rb_' + OF[e.k]); if (!has(OF[e.k])) W.askPiece('s_rb_' + OF[e.k]); }   /* his model is here before he is */ if (has('spoke')) freewheel(); }, 'rubble');
 
   // ------------------------------------------------------------------ their presents. None of them needs a key
   S.has = has; const small = m => !(m.def.boss || m.guard || m.captain || m.champ || m.def.rare || m.introFoe || m.starer), foes = (x, z, r, not) => F.monsters.filter(m => m !== not && !m.dead && !m.hidden && !m.introFoe && !m.own && Math.hypot(m.x - x, m.z - z) < r);
@@ -398,7 +398,7 @@ window.CFTRubble = { attach(G, api) {
   const st = () => G.save.rubble || (G.save.rubble = {});
   // a house goes down (cft-wreck.js): curtain
   S.onWreck = function (b) {
-    api.bump('rb_belle'); if (!has('belle')) return; const r = T.curtain.r + Math.sqrt(b.area || 80) / 2, l = foes(b.cx, b.cz, r); if (!l.length) return;
+    api.bump('rb_belle'); if (!has('belle')) return void W.askPiece('s_rb_belle'); const r = T.curtain.r + Math.sqrt(b.area || 80) / 2, l = foes(b.cx, b.cz, r); if (!l.length) return;
     setTimeout(() => { if (!alive) return; for (const m of l) if (!m.dead && F.monsters.includes(m)) hitOn(m, { dmg: small(m) ? 1e7 : m.mhp * T.curtain.big, move: 'car', stun: 1.5, word: pick(T.WORDS.curtain) }); if (G.hero) G.hero.word('CURTAIN!', 'gold', l.length + (l.length === 1 ? ' figment' : ' figments') + ' under it', true); sfx('boom'); api.bump('curtains'); }, 700);
   };
   // your hits (cft-fun.js hitMonster, after it landed): every 4th one rings out, the nearly beaten go out, and they burn on

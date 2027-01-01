@@ -19,8 +19,8 @@ sys.path.insert(0, str(HERE.parent))
 import harness  # noqa: E402
 import slots  # noqa: E402
 
-SET = r"""(async () => { const G = window.__cft, W = G.W, s = G.save; G.ui.closeAll(); window.CFT_TEST = { calm: true, noLuck: true, outposts: false }; G.debugGod = true; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 13; s.settings.colour = false;
-  if (W.latePacks) W.latePacks(); for (let i = 0; i < 100 && W.packsReady && !OLD && !(W.packsReady() && W.packsReady(true)); i++) await new Promise(r => setTimeout(r, 100)); return 'INFO packs ' + [...(W.packs || [])].join(' '); })()"""
+SET = r"""(async () => { const G = window.__cft, W = G.W, s = G.save; G.ui.closeAll(); window.CFT_TEST = { calm: true, noLuck: true, outposts: false, payback: true }; G.debugGod = true; s.m['c1-couch'] = { s: 'done', done: 1 }; s.clock = 13; s.settings.colour = false;
+  if (W.latePacks) W.latePacks(); if (W.askPiece && !OLD) for (const q of ['belle', 'judge', 'ogre']) W.askPiece('s_rb_' + q); for (let i = 0; i < 100 && W.packsReady && !OLD && !(W.packsReady() && W.packsReady(true)); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1500)); return 'INFO packs ' + [...(W.packs || [])].join(' '); })()"""
 GO = r"""(async () => { const G = window.__cft, W = G.W, F = G.fun, K = G.camp, id = ID, p = W.player.pos, wait = ms => new Promise(r => setTimeout(r, ms)); G.ui.closeAll(); G.rt.busy = false; if (G.payback.boss) G.payback.leave(); if (K.megas) for (const m of K.megas.slice()) m.hp = 0; await wait(700); for (const m of F.monsters.slice()) F.removeMonster(m);
   let far = null, at = () => null; W.cine = null; if (id.startsWith('mega:')) { const k = id.slice(5); W.needMonster(k); for (let i = 0; i < 60 && !W.monsterReady(k); i++) await wait(100); const def = G.D.CAMPAIGN.MEGA.find(d => d.kind === k); for (const q of K.megas.slice()) K.test.removeMega(q); const m = def && K.spawnMega(p.x + 9, p.z, def); if (!m) return 'INFO ' + id + ' is no MEGA'; m.cd = 99; at = () => m; far = m; }
   else { for (let i = 0; i < 40 && G.payback.boss; i++) await wait(100); G.payback.start(id); at = () => G.payback.boss; }

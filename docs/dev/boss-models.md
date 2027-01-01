@@ -23,7 +23,7 @@ a door, a valve, a glowing bulb, an eye that is hidden) stays separate. Parts me
 The packs `boss1` to `boss4` are already listed in `PACKS_LATE` (cft-world.js); a missing one only warns.
 Budget: a whole boss 9,000 to 16,000 triangles, a thrown thing 300 to 1,200 (dozens at once: the low end), a pack under 900 KB.
 
-The ten of cft-rubble.js (2027-01-01) work the same way with the prefix `rb_`: packs boss5 (belle, chair, post), boss6 (judge, duke, spoke), boss7 (editor, couch, friar, ogre).
+The ten of cft-rubble.js (2027-01-01) work the same way with the prefix `rb_`: packs boss5 (belle, chair, post), boss6 (judge, duke, spoke), boss7 (editor, couch, friar, ogre), in `PACKS_ASK`: fetched when the first thing that calls one of them breaks, not by everybody. 27,000 to 38,000 triangles each; heads, lids and open mouths are pieces of their own, posed in cft-rubble.js (`play`).
 
 ## Figments (f1, f2)
 
