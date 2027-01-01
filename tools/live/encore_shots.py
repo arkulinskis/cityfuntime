@@ -1,6 +1,6 @@
 """The things you do in the villain missions (cft-encore.js), seen while they happen: two pictures each, one sheet per six.
 
-    CFT_GPU=1 python -I tools/live/encore_shots.py OUTDIR [MISSION,MISSION...] [--old]     --old = the simple shapes
+    CFT_GPU=1 python -I tools/live/encore_shots.py OUTDIR [MISSION,MISSION...] [--old] [--clean]     --old = the simple shapes, --clean = no buttons or bubbles (the fan guide)
 """
 import json
 import os
@@ -28,6 +28,9 @@ GO = r"""(async () => { const G = window.__cft, W = G.W, S = G.story, E = G.enco
   window.__cineT && clearInterval(window.__cineT); window.__cineT = setInterval(() => { W.cine = { pos: { x: best.x, y: Math.max(y + up, W.groundAt(best.x, best.z) + 1.3), z: best.z }, look: { x: at.x, y: y + lift, z: at.z }, fov: 52 }; }, 60); await wait(500); return 'INFO ' + id + ' ' + a + ' ok'; })()"""
 
 
+CLEAN = "(() => { const c = window.__cft.W.renderer.domElement; for (let n = c; n && n !== document.body; n = n.parentElement) for (const e of n.parentElement.children) if (e !== n) e.style.visibility = 'hidden'; return true; })()"
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     old = "--old" in sys.argv
@@ -41,7 +44,7 @@ def main():
              {"waitFor": "window.__cft && window.__cft.state() === 'play'", "timeout": 180000}, {"wait": 1500}, {"eval": SET.replace("OLD", "true" if old else "false")}]
     names = []
     for k in ids:
-        steps += [{"eval": GO.replace("ID", json.dumps(k))}, {"shot": k + "-a"}, {"wait": 700}, {"shot": k + "-b"}, {"eval": "clearInterval(window.__cineT); window.__cft.W.cine = null; true"}]
+        steps += [{"eval": GO.replace("ID", json.dumps(k))}] + ([{"eval": CLEAN}, {"wait": 300}] if "--clean" in sys.argv else []) + [{"shot": k + "-a"}, {"wait": 700}, {"shot": k + "-b"}, {"eval": "clearInterval(window.__cineT); window.__cft.W.cine = null; true"}]
         names += [k + "-a", k + "-b"]
     sf = out / "steps.json"
     sf.write_text(json.dumps(steps), encoding="utf-8")
