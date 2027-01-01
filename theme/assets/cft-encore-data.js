@@ -85,7 +85,7 @@ M('h3', 'h7', 12, 'Be Yourself, Take Nine', 'luna', 'park', { m: ['h3'], lvl: 7 
     'Star: You\'re going to buy bread. But why? Who hurt you? Was it the baker?',
     'Star: Just do exactly what I shout, and make it look like nobody told you.',
   ]),
-  A('takes', 'Do what the director shouts 🎬 ({n} takes left)', { at: 'here', n: 6 }),
+  A('takes', 'Do what the director shouts 🎬 ({n} takes left)', { n: 6 }),
   Q('take', 'star', 'here', 'The director has gone very quiet', [
     'Star: Cut. That last one. What did you DO?',
     'Star: Nothing? You did NOTHING? You just stood there, and a bus went past, and you scratched your ear.',
@@ -105,7 +105,7 @@ M('h6', 'h8', 12, 'The Queue', 'grandpa', 'post', { m: ['h6'], lvl: 9 }, [
   'I said there\'s a queue. They said "Yes, but I\'m the..." and I said yes, and there\'s a queue.',
   'They\'ve never stood in one. Go with them, would you? It\'s seven people. It\'s a Tuesday. It could take years.',
 ], [
-  A('queue', 'Stand in the queue, and keep The Main Character in it 📮 (E when they start, {n} in front of you)', { at: 'post', n: 7 }),
+  A('queue', 'Stand in the queue, and keep The Main Character in it 📮 (E, {n} in front of you)', { at: 'post', n: 7 }),
   Q('stamp', 'star', 'post', 'One stamp', [
     'Star: I was eighth. Then I was SEVENTH. I\'ve never been seventh at anything!',
     'Star: The woman in front has a cat with one eye. The man behind me hums. I didn\'t tell them who I was. Nobody asked. And it was...',
