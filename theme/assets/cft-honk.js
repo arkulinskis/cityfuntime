@@ -283,7 +283,12 @@
     img.closest('picture').insertAdjacentElement('afterend', cv);
     var stop = function () { dead = true; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); words.forEach(function (w) { w.style.transform = ''; w.className = 'land-word'; }); hero.classList.remove('is-live'); cv.remove(); if (scene) scene.traverse(function (n) { if (n.geometry) n.geometry.dispose(); if (n.material) { ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach(function (k) { if (n.material[k]) n.material[k].dispose(); }); n.material.dispose(); } }); R.dispose(); };
     listen(cv, 'webglcontextlost', function () { stop(); });   // the picture is still there
-    var went = Promise.all([fetch(base + 'land-street.json?v=5').then(function (r) { return r.json(); }), pic('land-street.webp?v=5'), pic('land-street-things.webp?v=5'), pic('land-street-sky.webp?v=5'), pic('land-street-depth.png?v=5'), glb('mon-goose.glb'), glb('land-car.glb?v=5')]).then(function (f) { if (dead) return; build(f); ready(); });
+    var went = Promise.all([fetch(base + 'land-street.json?v=5').then(function (r) { return r.json(); }), pic('land-street.webp?v=5'), pic('land-street-things.webp?v=5'), pic('land-street-sky.webp?v=5'), pic('land-street-depth.png?v=5'), glb('mon-goose.glb'), glb('land-car.glb?v=5')]).then(function (f) { 
+      if (dead) return; build(f);   // then the graphics card's part in small bites, so the page under it still scrolls (2027-01-01: it was one long stop)
+      var bite = function (fn) { return function () { return new Promise(function (ok) { setTimeout(ok, 30); }).then(function () { if (!dead) fn(); }); }; }, p = Promise.resolve();
+      [S.tSky, S.tBase, S.tThings].forEach(function (t) { p = p.then(bite(function () { R.initTexture(t); })); });
+      return p.then(bite(function () { R.compile(scene, cam); })).then(bite(ready));
+    });
     went.catch(function (e) { if (!dead) stop(); console.warn('Honkzilla stays a picture: ' + (e && e.message || e)); });
     listen(window, 'resize', function () { if (alive) size(); });
     listen(hero, 'pointermove', function (e) { var r = cv.getBoundingClientRect(); C.px = e.clientX - r.left; C.py = e.clientY - r.top; C.tx = clamp(C.px / r.width * 2 - 1, -1, 1); C.ty = clamp(C.py / r.height * 2 - 1, -1, 1); }, { passive: true });
