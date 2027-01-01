@@ -970,9 +970,13 @@ float cftWhole() {
 	cm = modelMatrix * instanceMatrix;
 	#endif
 	vec3 o = cm[3].xyz, d = cftSeeP.xyz - cameraPosition; float L = length(d.xz); if (cftSeeP.w < 0.01 || L < 0.6) return 0.0;
-	vec2 u = d.xz / L, q = o.xz - cameraPosition.xz, ax = normalize(cm[2].xz + vec2(1e-5, 0.0)); float al = abs(dot(ax, u)), ac = abs(ax.x * u.y - ax.y * u.x), s = dot(q, u), k = clamp(s / L, 0.0, 1.0);
-	float side = length(q - u * clamp(s, 0.0, L)) - (2.4 * ac + al), up = max(0.0, cameraPosition.y + d.y * k - o.y - 2.0);
-	return (1.0 - smoothstep(0.1, 0.8, max(side, 0.0) + up * 1.5)) * (1.0 - smoothstep(L - 1.3, L - 0.5, s - 2.4 * al - ac)) * cftSeeP.w;
+	// how many metres of the line from the lens to you run through this car's own box (2027-01-01, Kyle: "jump on the car, and it deletes the
+	// car": a car BESIDE you faded too, its box was rounded up to a diamond). h = half a car plus half of you
+	vec2 u = d.xz / L, q = o.xz - cameraPosition.xz, ax = normalize(cm[2].xz + vec2(1e-5, 0.0)), bx = vec2(-ax.y, ax.x), h = vec2(1.2, 2.5);
+	vec2 p = -vec2(dot(q, bx), dot(q, ax)), r = vec2(dot(u, bx), dot(u, ax)); r += (1.0 - step(vec2(1e-3), abs(r))) * 2e-3;
+	vec2 t1 = (-h - p) / r, t2 = (h - p) / r, lo = min(t1, t2), hi = max(t1, t2);
+	float a = max(max(lo.x, lo.y), 0.0), z = min(min(hi.x, hi.y), L - 0.45), up = max(0.0, cameraPosition.y + d.y * clamp(dot(q, u) / L, 0.0, 1.0) - o.y - 2.0);
+	return smoothstep(0.05, 0.6, z - a) * (1.0 - smoothstep(0.1, 0.8, up * 1.5)) * cftSeeP.w;
 }
 `,
     piece: 'varying float vWhole; attribute float cs; float cftWhole() { return cs; }\n',
@@ -9890,7 +9894,7 @@ float cftWhole() {
     const monNames = [...new Set(Object.keys(MON_MODELS).filter(k => !MON_LAZY.has(k)).flatMap(k => MON_MODELS[k]))];
     const ready = () => people.every(g => g.userData.model || !g.userData.modelId) && monNames.every(n => monSrc[n] || monFailed.has(n)) && (!body || body.userData.model || !body.userData.modelId);
     return new Promise(resolve => {
-      const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0 };
+      const info = W.warmInfo = { wait: 0, compile: 0, draw: 0, programs: 0, part: 0 };   // part = how far, for the loading bar: shaders built, and the clock for the few big ones at the end
       const twins = [], done = () => { STRIKE.warm(false); for (const t of twins) { if (t.parent) t.parent.remove(t); t.geometry.dispose(); } for (const o of objs) scene.remove(o); resolve(performance.now() - t0); };
       const go = () => {
         info.wait = Math.round(performance.now() - t0);
@@ -9908,6 +9912,12 @@ float cftWhole() {
           { const tex = W.emojiTex('⭐'), box = new Merge().box(0.2, 0.2, 0.2, 0x888888).mesh(MAT.prop).geometry, flat = new THREE.PlaneGeometry(0.2, 0.2);
             for (const [g, m] of [[box, new THREE.MeshLambertMaterial({ vertexColors: true })], [box, new THREE.MeshBasicMaterial({ vertexColors: true })], [flat, new THREE.MeshBasicMaterial({ map: tex })], [flat, new THREE.MeshLambertMaterial({ color: 0x888888 })]]) add(new THREE.Mesh(g, seeThrough(greyify(m, 'r'))));
             add(new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: tex }))); }
+          if (!LOW) {   // your first drive (2027-01-01, Kyle: "big freezes when you first take a car"): the stunt ramps' boards and signs, and a tree you knock over (0.2-0.6 s each)
+            const tex = W.emojiTex('⭐'), flat = new THREE.PlaneGeometry(0.2, 0.2), T = (TREE_HI || TREE)[0];
+            for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const m of [new THREE.MeshStandardMaterial({ map: tex, side }), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side })]) add(new THREE.Mesh(flat, m));
+            add(new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: 0x888888 })));
+            add(new THREE.Mesh(T.trunk, MAT.trunk)); add(new THREE.Mesh(T.crown, crownLoose(0x5e8f43)));
+          }
           for (const o of extra || []) add(o);
           // some people's vertex colours have an alpha, some don't: two shaders, 0.3-0.5 s each, and who walks past first is luck. So both (2027-01-01)
           try { const kin = []; for (const g of people) g.traverse(o => { if (!kin.length && o.isSkinnedMesh && o.geometry.attributes.color && /soft0.35s/.test(o.material.customProgramCacheKey())) kin.push(o); });
@@ -9948,6 +9958,7 @@ float cftWhole() {
         let rounds = 0;
         const poll = () => {
           if (destroyed) return done();
+          { const L = progs(), n = L.filter(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)).length; info.part = Math.max(info.part, 0.65 * n / Math.max(1, L.length) * (1 - Math.exp(-(performance.now() - c0) / 2500)) + 0.3 * (1 - Math.exp(-(performance.now() - c0) / 12000))); }
           if (performance.now() - c0 > 90000 || progs().every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) {
             const n = progs().length;   // the city went on being built meanwhile: queue what came in, until nothing new does
             if (rounds++ < 6 && performance.now() - c0 < 60000) { try { queue(); } catch (e) { /* drawn below */ } }

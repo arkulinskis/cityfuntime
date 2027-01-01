@@ -51,7 +51,7 @@ window.__gfxOut = []; window.__gfxDone = false;
         mirror: () => P.on.mirror, decals: () => P.on.decals, ao: () => P.on.ao, rays: () => P.on.rays, grade: () => P.on.grade, bloom: () => P.bloomOn, wear: () => U4.uFx.value > 0, rooms: () => U4.uRoom.value > 0,
         through: () => W.gfx.fx4[0] > 0, rim: () => W.gfx.sunC[3] > 0, mist: () => W.gfx.haze4[0] > 0, relief: () => W.groundU.gDisp.value > 0, caustics: () => W.groundU.gCau.value > 0, sealight: () => W.groundU.gBio.value > 0, fire: () => W.fxOn('fire'),
         ivy: () => U4.uIvy.value > 0, shade: () => W.fxOn('shade'), skyshow: () => W.fxOn('skyshow'), drift: () => W.fxOn('drift'), gust: () => W.fxOn('gust'), blur: () => P.on.blur, focus: () => P.on.focus,
-        near: () => W.gfx.haze4[2] > 0, bounce: () => W.gfx.haze4[3] > 0, glass: () => U4.uGlass.value > 0, crisp: () => P.on.crisp, lag: () => W.fxOn('lag') };
+        near: () => W.gfx.haze4[2] > 0, bounce: () => W.gfx.haze4[3] > 0, glass: () => U4.uGlass.value > 0, crisp: () => P.on.crisp, lag: () => W.fxOn('lag'), sky: () => W.fxOn('sky') };
       ok(W.fxList.every(f => seen[f.k]) && Object.keys(seen).length === W.fxList.length, 'the test knows every effect');
       const bad = [];
       for (const f of W.fxList) { const sel = '.cft-gfx [data-ge="' + f.k + '"]'; const a = !!seen[f.k]() && $(sel).getAttribute('aria-checked') === 'true';

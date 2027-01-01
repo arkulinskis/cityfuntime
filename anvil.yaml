@@ -455,7 +455,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=7b6ca21a91">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
     <meta name="cft-asset" content="_/theme/cft-honk.js?v=b4753a9838">
-    <meta name="cft-asset" content="_/theme/cft-content.js?v=4a8b92c5a4">
+    <meta name="cft-asset" content="_/theme/cft-content.js?v=09d80048dc">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=edcfbfe2b3">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
     <meta name="cft-asset" content="_/theme/cft-levels.js?v=ce17a5089a">
@@ -467,8 +467,8 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=8529cca8de">
     <meta name="cft-asset" content="_/theme/cft-figures.js?v=23a70b42d7">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=8229382bbc">
-    <meta name="cft-asset" content="_/theme/cft-fun.js?v=813fe98572">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=1054eab004">
+    <meta name="cft-asset" content="_/theme/cft-fun.js?v=c110ea70be">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=8257d86bbf">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=02e79eea9d">
     <meta name="cft-asset" content="_/theme/cft-chaos.js?v=7564c9855c">
@@ -543,7 +543,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-weird.js?v=7582e0dd76">
     <meta name="cft-asset" content="_/theme/cft-encore-data.js?v=ddfb277add">
     <meta name="cft-asset" content="_/theme/cft-encore.js?v=d8ae832abf">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=1319125c33">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=82e63a38d8">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

@@ -2333,6 +2333,7 @@ D.MOVES = {
 };
 
 D.TUNE = {
+  resistFrom: 4,   // figments resist the wrong kind of attack from this level of yours on (1 = always)
   turf: { gap: 11, reach: [45, 70, 110, 220] },   // a block's 4 posters: metres between two of them, and how far from the first (widens only where houses are few)
   learn: { calm: 1.1, vol: 1, soft: 0.3, perChar: 85, count: 0.6, xp: 40, smarts: 0.5, retry: 20, tellAt: 4 },   // cft-learn.js: quiet seconds before the lesson goes on, loudness, x that while a boss or your sweetheart speaks, ms a letter takes at most, share you must have heard, what a lesson pays, seconds before asking again, minutes of play until the tip
   faces: { near: 60, every: 0.45, calm: 24 },   // head shots for dialogs and name plates: people this near get theirs in advance (m), seconds between two, no figment this near (m)

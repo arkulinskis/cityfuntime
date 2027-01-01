@@ -3607,7 +3607,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const st = W.loadStatus(start.x, start.z, 260);
       if (st.total && st.built === st.total && !st.pending) { ok = true; break; }
       if (st.built !== lastBuilt) { lastBuilt = st.built; lastProg = performance.now(); }
-      U.loading(st.errors && !st.total ? 'The map server isn\'t answering. Retrying...' : 'Loading your neighbourhood... ' + st.built + ' / ' + Math.max(st.total, 1) + ' blocks', false, st.total ? st.built / st.total : null);
+      U.loading(st.errors && !st.total ? 'The map server isn\'t answering. Retrying...' : 'Loading your neighbourhood... ' + st.built + ' / ' + Math.max(st.total, 1) + ' blocks', false, st.total ? st.built / st.total * (WARM && !W.softwareGL ? 0.4 : 1) : null);   // one bar for both halves: the map, then the shaders (Kyle: "it goes backwards")
       // give up only when nothing has arrived for 30 s (a slow computer still building is not a broken map), or after 150 s
       if (performance.now() - lastProg > 30000 || performance.now() - t0 > 150000) break;
       await new Promise(r => requestAnimationFrame(r));
@@ -3637,7 +3637,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     // draw one of everything once while the loading screen is up, so the GPU builds its shaders now and not mid-play
     // (2026-12-18: first-time shaders froze the game for 2-5 s; cft-world W.warmUp)
     if (WARM && !W.softwareGL) {   // software rendering: each shader takes seconds, skip
-      U.loading('Warming up the city...');
+      U.loading('Warming up the city...', false, 0.4); const warmBar = setInterval(() => { if (alive && state === 'loading') U.loading('Warming up the city...', false, 0.4 + 0.6 * ((W.warmInfo || {}).part || 0)); }, 250);
       const extra = [];
       try { if (G.fun && W.foePlate) extra.push(W.foePlate()); } catch (e) { /* no plate */ }
       if (G.moves) extra.push(G.moves.sample());
@@ -3647,7 +3647,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (G.house) extra.push(G.house.sample());   // the chunks' wall + weird materials and the round
       if (G.build) extra.push(G.build.sample());
       if (G.babies) await new Promise(r => { const t = setTimeout(r, 6000); G.babies.sample(o => { if (o) extra.push(o); clearTimeout(t); r(); }); });
-      const ms = await W.warmUp(extra, 9000);
+      const ms = await W.warmUp(extra, 9000); clearInterval(warmBar);
       if (!alive) return;
       W.warmMs = Math.round(ms);   // the stall test (tools/live/perfrun.js) reports it
     }

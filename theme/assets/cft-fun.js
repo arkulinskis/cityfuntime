@@ -479,6 +479,7 @@ function attach(G, api) {
   F.removeMonster = (m, poof) => removeMonster(m, poof);
   F.hitMonster = (m, w, f) => hitMonster(m, w, f || { x: 0, z: 1 });  // outposts + tests
   F.weakMul = (m, type) => { const wk = (m.def && m.def.weak) || (D.MONSTERS[m.kind] || {}).weak; const v = wk && wk[type]; return typeof v === 'number' && v > 0 ? v : 1; };
+  const wants = m => { const wk = (m.def && m.def.weak) || (D.MONSTERS[m.kind] || {}).weak || {}, t = D.DMG_TYPES.filter(q => wk[q[0]] > 1).sort((a, b) => wk[b[0]] - wk[a[0]])[0]; return t ? ' · try ' + t[1] : ''; };   // what would work (Kyle, 2027-01-01: "with no hint")
   function bonkPed(ped, w) {
     if (ped.bonked && G.rt.t - ped.bonked < 4) return;
     ped.bonked = G.rt.t;
@@ -601,8 +602,9 @@ function attach(G, api) {
   function hitMonster(m, w, f) {
     if (m.dead || m.hidden) return;   // hidden: under the street (cft-moves burrow)
     // weaknesses (D.MONSTERS[kind].weak, 2026-11-21): bonk / shot / water / volt / fire / stomp
-    const wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
-    if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS', '#b0a9c8', 0.6); }
+    let wk = F.weakMul(m, w.type || (w.ranged === 'proj' || w.ranged === 'shot' ? 'shot' : 'bonk'));
+    if (wk < 1 && G.level() < D.TUNE.resistFrom) wk = 1;   // nothing resists a beginner: the first weapons are not your choice
+    if (wk !== 1) { w = Object.assign({}, w, { dmg: w.dmg * wk }); if (wk <= 0.85) W.pop(m.x - 0.6, m.obj.position.y + (m.obj.userData.h || 1.4) * (m.obj.userData.size || 1) + 1.9, m.z, 'RESISTS' + wants(m), '#b0a9c8', 0.6); }
     // on its guard or wide open (F.crack). The dream lets you mash; whatever the world does to them (fires, falling houses) ignores it
     const open = F.isOpen(m), guarded = !open && F.mine() && !m.introFoe && w.move !== 'car' && !(G.camp && G.camp.inIntro && G.camp.inIntro());
     if (m.held > G.rt.t && !w.auto && F.mine()) m.back = G.rt.t + D.FAMILY.back;   // you hit it: it remembers who it came for
