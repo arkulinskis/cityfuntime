@@ -2956,12 +2956,15 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     }
     dirty(true);
   }
-  async function sleep() {
-    const h = save.clock;
-    const until = 7, add = h < until ? until - h : 24 - h + until;
-    await U.fade(() => { advanceClock(add); save.energy = G.maxEnergy(); addHappy(2); }, 'Zzz...', '😴');
-    if (G.rpg) G.rpg.onSleep();
-    if (G.fun) G.fun.heal(1e9);
+  // o (cft-rest.js): hours (else until 7:00), fill (how much energy and health it gives, 1), rough (not in your bed: no double XP, no mission step), text
+  async function sleep(o) {
+    o = o || {}; const h = save.clock, fill = o.fill || 1;
+    const until = 7, add = o.hours || (h < until ? until - h : 24 - h + until);
+    await U.fade(() => { advanceClock(add); save.energy = Math.max(save.energy, G.maxEnergy() * fill); if (!o.rough) addHappy(2); }, o.text || 'Zzz...', '😴');
+    if (G.rpg && !o.rough) G.rpg.onSleep();
+    if (G.fun) G.fun.heal(G.fun.maxHp() * fill);
+    if (G.rest) G.rest.woke(o);
+    if (o.rough) { dirty(true); return; }
     if (G.life) G.life.woke();
     for (const id of G.activeMissions()) { const s = curStep(id); if (s && s.do === 'sleep') await completeStep(id); }
   }
@@ -3108,6 +3111,8 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     add(ki);
     const wk = G.wacky && G.wacky.interaction(p);  // the Don, the meatball (cft-wacky.js)
     add(wk);
+    const nb = !L.length && G.rest && G.rest.interaction(p);  // a nap on a bench (cft-rest.js)
+    add(nb);
     const ci = G.chaos && G.chaos.interaction(p);
     if (ci && (!L.length || !/^📸/.test(ci.t))) add(ci);   // a photo has its own button (P)
     // people on the street
@@ -3455,7 +3460,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function moodTick(dt) {
     if ((moodT -= dt) > 0 || !W.moodRest) return; moodT = 0.3;
     const F = G.fun, p = P(), hp = F && F.hp ? F.hp() / Math.max(1, F.maxHp()) : 1, foe = F && F.monsters && F.monsters.some(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 11);
-    W.moodRest(null, F && F.dying ? 'sad' : hp < 0.3 ? 'worried' : foe ? 'firm' : W.fly && W.fly.k > 0.4 || W.tether ? 'joy' : save.energy < 12 ? 'tired' : W.ride().kind ? 'smile' : save.happy > 70 ? 'smile' : save.happy < 25 ? 'sad' : 'calm');
+    W.moodRest(null, F && F.dying ? 'sad' : hp < 0.3 ? 'worried' : foe ? 'firm' : W.fly && W.fly.k > 0.4 || W.tether ? 'joy' : save.energy < 12 || (G.rest && G.rest.level() > 1) ? 'tired' : W.ride().kind ? 'smile' : save.happy > 70 ? 'smile' : save.happy < 25 ? 'sad' : 'calm');
   }
   function tick(dt, paused) {
     rt.t += dt; moodTick(dt);
@@ -3466,7 +3471,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       if (save.clock >= 24) newDay();
       const running = W.player.running && !save.equip.ride;
       const E = D.TUNE.energy, full = G.maxEnergy(), you = W.player;
-      save.energy = clamp(save.energy - (running ? E.run * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : E.idle) * dt, 0, full);
+      save.energy = clamp(save.energy - (running ? E.run * (1 - (G.rpg ? G.rpg.bonus('drain') : 0)) : E.idle) * (G.rest ? G.rest.drain() : 1) * dt, 0, full);
       rt.restT = running || you.climb || you.dodge || (W.swinging && W.swinging()) ? 0 : (rt.restT || 0) + dt;   // a breather: the first part comes back by itself
       if (rt.restT > E.wait && save.energy < full * E.upTo) save.energy = Math.min(full * E.upTo, save.energy + full * E.upTo / E.secs * dt);
       if (save.energy <= 0) rt.spent = true; else if (save.energy >= full * E.again) rt.spent = false;

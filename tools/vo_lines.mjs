@@ -92,6 +92,7 @@ if (!TALES && D.PAYBACK) {
   for (const [id, b] of [['percy', D.PAYBACK.agent], ['gnorbert', D.PAYBACK.king], ['barkimedes', D.PAYBACK.tree]]) for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene');
   for (const id in D.GRUDGE.BOSS) { const b = D.GRUDGE.BOSS[id]; for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene'); }   // cft-grudge-data.js
   for (const id in D.RUBBLE.BOSS) { const b = D.RUBBLE.BOSS[id]; for (const k in b.LINES) for (const l of b.LINES[k]) add(id, l, '', 'scene'); }   // cft-rubble-data.js
+  for (const id in D.REST.BOSS) { const b = D.REST.BOSS[id], v = D.REST.VOICE[id] || id; add(v, b.taunt, '', 'scene'); add(v, D.REST.see, '', 'scene'); add('sam', b.rumor, '', 'scene'); add('above', b.god, '', 'scene'); }   // cft-rest-data.js
 for (const k in D.TAXMAN.t.LINES) for (const l of D.TAXMAN.t.LINES[k]) add('taxman', l, '', 'scene');   // the tax man (cft-taxman-data.js)
   for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
 }

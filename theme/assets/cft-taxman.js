@@ -11,6 +11,7 @@
    save.taxman.paid, the millions already settled. Spending a million and earning it again brings nobody; an old save with five millions
    brings him once and is settled up to five; what he takes or pays never calls him again. Settled = you won or he did; leaving is not.
    Once you beat him he stays away for ten more millions (save.taxman.rest, D.TAXMAN.rest); if he wins he comes at the very next one.
+   HOW TO AVOID HIM: a gift to charity at any bank or community centre. He says so with his first letter (advice(), s.told), S.markers pins it on the map.
    THE FIGHT runs in cft-payback.js (order of attacks, covered until it is over, a third of his health per phase, he always finds you); here
    are his looks, his eleven powers and his three scenes (he lands; he saws your money in half; the receipt).
    THE LOSS is written to the save the moment you go down, then shown: a reload in the middle takes nothing twice and shows the receipt again.
@@ -442,9 +443,17 @@ window.CFTTaxman = { attach(G, api) {
     return waitT > T.patience || (onFoot() && !step());
   }
   function letter(i) { const n = T.NOTICE[i]; letters([16, 26, 36][i], 9); U.banner(n[0], n[1], i === 2 ? 'fail' : 'note'); U.log.add({ kind: 'street', e: '🧾', who: 'The Tax Man', text: n[1] }); synth().noise(0.6, 0.05, 1300, 1); if (G.sfx.low) G.sfx.low(3); }
+  // He says himself how to keep him away (2027-01-01, the user: "tax man should say what to do to avoid him.. like you should just pay a charity"): from the first
+  // letter on every bank and community centre takes a gift, the nearest one is on the map, and the gift sends him back (recount)
+  const till = () => { const p = P(); let b = null, bd = 1e9; for (const q of G.allPlaces()) if (q.kind === 'bank' || q.kind === 'community') { const d = Math.hypot(q.pin.x - p.x, q.pin.z - p.z); if (d < bd) { bd = d; b = q; } } return b ? { q: b, d: bd } : null; };
+  function advice() {
+    const s = st(), l = T.t.LINES.avoid[0], n = till(); s.told = 1; if (G.cine && G.cine.tell) G.cine.tell(ID, l, { pri: 5, keep: 14 }); U.log.add({ kind: 'street', e: '🧾', who: 'The Tax Man', text: l });
+    U.tip('🫙 To keep the Tax Man away: give what is over your million to charity, at any bank or community centre.' + (n ? ' The nearest is ' + (n.q.name || D.KINDS[n.q.kind].n) + ', ' + Math.round(n.d) + ' m from here (🫙 on the map).' : ''));
+  }
+  S.markers = list => { const s = st(); if (!s.due || s.on || s.test || S.on() || sc || total() < nextAt()) return; const n = till(); if (n) list.push({ x: n.q.pin.x, z: n.q.pin.z, color: '#35e06a', r: 9, emoji: '🫙', ring: '#1f1a3d', edge: true, top: true }); };
   function coming(dt) {
     const s = st(); if (s.left == null) { s.left = s.on ? T.again : T.notice; s.step = s.on ? 2 : 0; if (s.on) { letters(20, 9); U.banner(T.BACK[0], T.BACK[1], 'fail'); } }
-    if (!s.on || s.step < 2) { const all = T.notice; if (s.step < 1) { s.step = 1; letter(0); G.dirty(); } else if (s.step < 2 && s.left < Math.min(all * 0.5, s.all ? s.all * 0.5 : 1e9)) { s.step = 2; letter(1); } }
+    if (!s.on || s.step < 2) { const all = T.notice; if (s.step < 1) { s.step = 1; letter(0); advice(); G.dirty(); } else if (s.step < 2 && s.left < Math.min(all * 0.5, s.all ? s.all * 0.5 : 1e9)) { s.step = 2; letter(1); } }
     if (Y.boss) { pill.hidden = true; return; } if (s.left > T.countdown || fit()) s.left -= dt; else waitT += dt;
     if (s.step === 2 && s.left <= T.countdown) { s.step = 3; if (!s.on) letter(2); }
     const show = s.left <= T.countdown && free(); if (pill.hidden === show) pill.hidden = !show; if (show) { const n = Math.max(0, Math.ceil(s.left)) + ''; if (pill.lastChild.textContent !== n) { pill.lastChild.textContent = n; G.sfx.tick(); if (n % 2) smallStamp(); } }
@@ -464,7 +473,7 @@ window.CFTTaxman = { attach(G, api) {
   // the next million he comes for: the very next one, or T.rest further on once you beat him (saves from before that rule count from what they settled)
   const nextN = () => { const s = st(); if (s.won && s.rest == null) s.rest = (s.paid || 0) + T.rest; return Math.max((s.paid || 0) + 1, s.rest || 0); };
   const nextAt = () => nextN() * T.million, late = () => !!(st().on || S.on() || sc || pending);
-  S.canGive = () => { const m = G.save.m['s-charity']; return !!(st().given || st().auto || (m && m.s === 'done')); };
+  S.canGive = () => { const m = G.save.m['s-charity']; return !!(st().told || st().given || st().auto || (m && m.s === 'done')); };
   S.giving = () => ({ given: st().given || 0, auto: !!st().auto, limit: nextAt(), over: total() >= nextAt() ? Math.ceil(total() - nextAt() + T.give.slack) : 0, late: late() });
   S.give = function (n, quiet) {
     const g = G.save, s = st(); n = Math.floor(Math.min(n, total())); if (!(n > 0) || S.on() || sc || pending) return 0;

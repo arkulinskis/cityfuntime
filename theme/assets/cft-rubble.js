@@ -75,7 +75,8 @@ window.CFTRubble = { attach(G, api) {
     if (v && !dizzy) { const f = Math.sin(t * 9) > 0 ? 1 : 0; if (f !== s.foot) { s.foot = f; if (dist(B, P()) < 24) N.step(); } }
     // the pose he goes for, and how fast
     let q, quickly = 11; const done = B.leaving && Y.save()[B.id] === 'done';
-    if (done) q = [0.25, 0.3, 0.9, -0.45, -0.62 * Math.min(1, Math.max(0, 9.5 - B.leaving)), 0, 0.05, -0.35];   // beaten: a bow
+    if (B.point) { const j = Math.sin(Math.min(1, B.intro.t % 0.75 / 0.3) * Math.PI); q = [0.1, 0.45, 1.3 + j * 0.3, -0.02, -0.14 - j * 0.1, -0.12, 0, -0.3]; quickly = 18; }   // I see you
+    else if (done) q = [0.25, 0.3, 0.9, -0.45, -0.62 * Math.min(1, Math.max(0, 9.5 - B.leaving)), 0, 0.05, -0.35];   // beaten: a bow
     else if (dizzy) q = [0.4 + Math.sin(t * 7) * 0.5, 0.9, 0.4 - Math.sin(t * 7) * 0.5, 0.9, Math.sin(t * 4.3) * 0.12, Math.sin(t * 2.2) * 0.3, 0.05 + Math.abs(Math.sin(t * 6)) * 0.05, Math.sin(t * 5) * 0.25];
     else if (a) { q = DO[s.pose](Math.min(1, a.t / a.T), t, false); quickly = s.pose === 'hurl' || s.pose === 'push' ? 9 : 13; }
     else if (s.after > 0 && s.pose) { q = DO[s.pose](1, t, true); quickly = 24; }

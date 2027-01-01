@@ -102,6 +102,7 @@ VOICES = {
     "couch": ("am_santa*0.6+am_onyx*0.4", 0.9, 0.86),           # the Couch Potentate: horizontal
     "friar": ("am_santa*0.7+bm_george*0.3", 0.96, 1.0),         # the Deep Friar: warm, slow, smells of chips
     "ogre": ("am_onyx*0.5+am_fenrir*0.5", 1.02, 0.84),          # the Game Ogre: forty years of playing alone
+    "above": ("am_onyx*0.6+bm_george*0.4", 0.94, 0.84),        # the voice from above, in its cathedral (hall() below, as in voice_jokes.py)
     "gnorbert": ("bm_lewis*0.5+am_santa*0.5", 1.08, 1.3),      # King Gnorbert: very small, very royal
     "sockbaron": ("bm_fable*0.7+am_fenrir*0.3", 1.06, 1.0),
     "parking": ("bf_alice*0.7+af_river*0.3", 0.96, 1.0),
@@ -210,6 +211,11 @@ def render(kok, ln):
     if pitch != 1.0:   # rendered slow, played back faster = a higher voice at a normal pace
         a = signal.resample(a, int(len(a) / pitch)).astype(np.float32)
     a = trim(a)
+    if ln["speaker"] == "above":
+        from voice_jokes import hall   # it imports this file, so only here
+        a = np.concatenate([a, np.zeros(int(1.5 * SR), np.float32)])
+        a = (a * 0.8 + signal.fftconvolve(level(a, -19.0), hall(np.random.default_rng(7)))[: len(a)] * 0.5).astype(np.float32)
+        a[-int(0.8 * SR):] *= np.linspace(1, 0, int(0.8 * SR)) ** 1.5
     f = int(0.005 * SR), int(0.03 * SR)
     a[: f[0]] *= np.linspace(0, 1, f[0])
     a[-f[1]:] *= np.linspace(1, 0, f[1])

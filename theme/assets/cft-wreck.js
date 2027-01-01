@@ -387,7 +387,7 @@ function attach(G, api) {
         c.bt += dt; const k = Math.min(1, c.bt / c.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         p.lerpVectors(c.from, c.home, e); p.y += Math.sin(Math.PI * e) * 4; m.quaternion.slerpQuaternions(c.q0, rec.ob.q, e); c.size = c.s0 + (1 - c.s0) * e * e;   // small on its way, full size when it clicks in
         if (Math.random() < dt) W.burst(p.x, p.y, p.z, '✨', 1, { spread: 0.6, up: 0.6, size: 0.4, life: 0.6 });
-        if (k >= 1) { c.state = 'set'; c.size = 1; p.copy(c.home); m.quaternion.copy(rec.ob.q); c.sqv += 2; }
+        if (k >= 1) { c.state = 'set'; c.size = 1; p.copy(c.home); m.quaternion.copy(rec.ob.q); c.sqv += rec.fast ? 7 : 2; }
         break;
       }
       default: break;
@@ -701,6 +701,8 @@ function attach(G, api) {
     }
   }
 
+  // his boss is beaten: the pieces hurry home and snap into place like rubber (cft-rest.js)
+  X.hurry = function (rec) { if (rec.fast || rec.phase === 'act') return false; rec.fast = rec.t; for (const c of rec.chunks) if (c.state !== 'set' && !c.lift) { if (c.state !== 'home') goHome(rec, c); c.bt = 0; c.from = c.m.position.clone(); c.q0 = c.m.quaternion.clone(); c.s0 = c.size; c.dur = rnd(0.45, 0.85); } return true; };
   X.standUp = function (rec, quietly) {
     const i = downs.indexOf(rec); if (i >= 0) downs.splice(i, 1);
     rec.gone = true; W.scene.remove(rec.mesh); rec.mesh.geometry.dispose();
@@ -725,7 +727,7 @@ function attach(G, api) {
     for (let i = downs.length - 1; i >= 0; i--) {
       const rec = downs[i]; rec.t += dt;
       if (rec.phase === 'act') F.by(rec.src, () => act(rec, dt)); else for (const c of rec.chunks) F.by(c.thrown ? c.src || null : rec.src, () => tickChunk(rec, c, dt));   // a piece you kicked or threw is yours
-      if (rec.t >= TH.rebuild || (rec.t >= TH.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) { X.standUp(rec); continue; }
+      if (rec.t >= TH.rebuild || (rec.fast && rec.t > rec.fast + 1.7) || (rec.t >= TH.rebuild - 1 && rec.chunks.every(c => c.state === 'set'))) { X.standUp(rec); continue; }
       const busy = rec.phase === 'act' || rec.chunks.some(c => c.lift || c.state === 'fly' || c.state === 'float' || c.state === 'home' || c.state === 'sink' || (c.state === 'puff' && c.size > 0) || c.state === 'wait' || c.state === 'hinge' || c.lie < 1 || Math.abs(c.sq) > 0.01);
       if (busy || !rec.still) draw(rec);   // everything lies still: nothing to move
       rec.still = !busy;

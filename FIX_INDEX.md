@@ -109,6 +109,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Second helpings of the six villains and the quiet last chapter: the missions between and after, and what you do in them | `cft-encore.js`, words in `cft-encore-data.js` | `CFTEncore` (`G.encore`) | --encore |
 | Ten bosses that come when you wreck the city, and what they give you | `cft-rubble.js`, words in `cft-rubble-data.js` | `CFTRubble` (`G.rubble`) | --rubble |
 | A rubble boss comes too soon / too late, is too hard, opens too quickly; its present is too strong | `D.RUBBLE.BOSS.<id>` (`after` `OF` `SEQ` `open` `hits`), presents: the numbers at the top of `D.RUBBLE` | `BOSS.<id>.end` = its trick; `S.onWreck` `S.onHit` `S.coins` `S.cushion` `S.life` `parcelTick` `coneTick`, called from cft-wreck.js and cft-fun.js | --rubble |
+| Sleep: how tired you are, one boss per sleep, what comes back when you beat its boss, and who whispers how to beat it | `cft-rest.js`, words in `cft-rest-data.js` | `CFTRest` (`G.rest`) | --rest |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |
@@ -191,6 +192,8 @@ figment: hp, atk, speed, coins), `D.OUTPOSTS` (+bonus and cap per kind), `D.RPG`
 | Storm drains, manholes | "drain looks flat", "drain floats" | cft-world `drainMat` `drainOpening` `layPavements`, `W.drainsNear`; models drain0-2, manhole in tools/models_pave.py | | --holes |
 | Smooth faces near you, teeth, soft brows | "face has corners", "teeth look broken" | cft-faces `F.fine` `steps` `kindOf` `wearFine` `teeth`; distance in cft-figures `syncModels` | `MOODS` | --cine |
 | Edge smoothing Off / Light / Strong / Ultra | "jagged edges", "railings flicker" | cft-world `GFX_SWITCH.aa`, cft-post `P.setAA` `EDGE_FS` `DOWNS_FS`, cft-ui `AA_SAYS`; soft cut-out edges of hair and leaves: cft-gfx `X.softCut` `X.a2c` | | --gfxset |
+| Metro lines on the map | "lines between stations", "dashed" | cft-ui `metroNet` `metroPins`, cft-world `drawLines` | none | --rest |
+| Giant entrance, boss never opens | "he stands there and nothing happens", "can't beat him" | cft-payback `stage` `seen` `intro` `winded`; Sir Watts: `B.spot` `B.way` in cft-grudge.js | `D.REST.giant` | --rest |
 | Metro stations: one entrance each, rides | "prompt is not at the stairs", "sign in a house", "ride list empty" | cft-world `metroTick` `groupStations` `stairsSpot` `metroModel` (`W.stations`, `W.stationOf`), cft-game `toFront` `G.rides` `G.secondStation` `travel(q, msg, station)` | `PIT` | --combat |
 | The way home by metro | "the arrow goes out near the metro", "can't ride home" | cft-blocks `B.goal` `B.entrance` `madeStop`; `pl.noStairs` = ridden from the pavement (cft-world `settle`) | `D.TUNE.near.shop` | --blocks |
 | Metro guardians | "guardian too strong" | cft-fun `guardTick` `spawnGuardian` `freeStation` | `D.GUARDIANS` | --combat |

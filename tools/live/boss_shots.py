@@ -43,6 +43,13 @@ MOVE = r"""(async () => { const G = window.__cft, W = G.W, Y = G.payback, p = W.
 MOVES = ["up:0", "off:0", "up:1", "off:1", "up:2", "up:3", "off:3", "win", "dizzy", "beaten"]
 
 
+# --giant: the entrance (cft-payback.js intro): he stands there and you have not seen him (the eyes at the edge of the screen), he points, he rushes, he has landed
+GIANT = r"""(async () => { const G = window.__cft, W = G.W, Y = G.payback, p = W.player.pos, want = WANT, wait = ms => new Promise(r => setTimeout(r, ms)); W.cine = null; G.rt.hitstop = 0; G.fun.heal(9999); G.ui.closeAll(); G.rt.busy = false;
+  if (want === 'far') { if (Y.boss) Y.leave(); await wait(200); delete Y.save()[ID]; W.cam.yaw = W.player.face = 0; const b = Y.start(ID, false, true); if (!b || !b.intro) return 'INFO ' + ID + ' NO GIANT'; W.cam.yaw = Math.atan2(-(b.x - p.x), -(b.z - p.z)) + 1.5; await wait(900); return 'INFO ' + ID + ' at ' + Math.hypot(b.x - p.x, b.z - p.z).toFixed(0) + ' m'; }
+  const t0 = performance.now(), b = Y.boss; while (b && performance.now() - t0 < 9000) { await new Promise(requestAnimationFrame); W.cam.yaw = Math.atan2(-(b.x - p.x), -(b.z - p.z)); W.cam.pitch = 0.1; const I = b.intro; if (want === 'point' && I && I.p === 1 && I.t > 1.3) break; if (want === 'rush' && I && I.p === 2 && I.t > 0.5) break; if (want === 'here' && !I) { await wait(700); break; } } G.rt.hitstop = 1.2; await wait(150); return true; })()"""
+STAGES = ["far", "point", "rush", "here"]
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     old = "--old" in sys.argv
@@ -55,6 +62,12 @@ def main():
              {"eval": "(() => { const f = document.querySelector('.cft-start-form'); f.elements.name.value = 'Tester'; f.elements.q.value = '45.5262,-73.5695'; f.requestSubmit(); return true; })()"},
              {"waitFor": "window.__cft && window.__cft.state() === 'play'", "timeout": 180000}, {"wait": 1500}, {"eval": SET.replace("OLD", "true" if old else "false")}]
     names = ["%02d-%s" % (i, k.replace(":", "-")) for i, k in enumerate(ids)]
+    if "--giant" in sys.argv:
+        names = ["%s-%d-%s" % (k, i, m) for k in ids for i, m in enumerate(STAGES)]
+        for k in ids:
+            for i, m in enumerate(STAGES):
+                steps += [{"eval": GIANT.replace("ID", json.dumps(k)).replace("WANT", json.dumps(m))}, {"shot": "%s-%d-%s" % (k, i, m)}]
+        ids = []
     if "--moves" in sys.argv:
         todo = [(k, m) for k in ids for m in MOVES]
         names = ["%s-%d-%s" % (k, i, m.replace(":", "")) for k in ids for i, m in enumerate(MOVES)]

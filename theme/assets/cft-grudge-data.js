@@ -55,11 +55,11 @@ D.GRUDGE = {
       } }),
     watts: B({ n: 'Sir Watts-a-Lot', short: 'Sir Watts-a-Lot', e: '💡', chip: '⚡', from: 'The night', after: 12, warn: [6, 2], speed: 3.8, atk: 0.13,
       later: '💡 The last lamps on your street have gone out. Somebody made of lamp posts is waiting for the night.',
-      tag: '💥 SHORT CIRCUIT! HIT HIM!', intro: 'A knight made of lamp posts. Hide behind one of the four lamps: when his lightning hits it, he gets a short circuit.',
+      tag: '💥 SHORT CIRCUIT! HIT HIM!', intro: 'A knight made of lamp posts. When his lightning comes, run to the golden ring behind the lamp: it hits the lamp, and he gets a short circuit.',
       won: ['⚡ Night shift!', 'From dusk to dawn your hits now jump on to two more figments.'], TONK: ['CLANG!', 'INSULATED!', 'BZZT!'], HIT: ['ZAP!', 'BLOWN FUSE!', 'KAPOW!', 'LIGHTS OUT!'],
       WARN: ['💡 The street lamps have started to blink. It spells something. It spells your name.', '💡 One of the lamp posts moved last night. The footprints are square.'],
       SEQ: [['cone', 'bolt', 'sparks', 'bolt'], ['sparks', 'bolt', 'cone', 'stomp', 'bolt'], ['bolt', 'cone', 'bolt', 'sparks', 'stomp', 'bolt']],
-      HINT: { idle: 'Stay near a lamp!', bolt: 'Get behind a lamp: let his lightning hit it!', cone: 'Red: out of the light!', sparks: 'Red: off the sparks!', stomp: 'Jump the wave!' },
+      HINT: { idle: 'Stay near a lamp!', bolt: 'Into the golden ring, behind the lamp!', cone: 'Red: out of the light!', sparks: 'Red: off the sparks!', stomp: 'Jump the wave!' },
       LINES: {
         hello: ['Halt! I am Sir Watts-a-Lot, knight of the long dark street. You put out twelve of my lights. I counted them. In the dark.'], again: ['Good evening again. You are glowing. That is my job.', 'The night is long, and so am I.'],
         cone: ['Let there be light! On you!', 'I see you!', 'Step into the light. Or rather, do not.'], bolt: ['Lightning! By appointment!', 'En garde! Two hundred and forty volts!', 'Have at you!'], sparks: ['A shower! Of the other kind!', 'Sparks shall fly!'], stomp: ['The ground is not grounded!', 'Tremble, pavement!'],

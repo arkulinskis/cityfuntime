@@ -105,6 +105,14 @@ function attach(G) {
       ...Object.entries(G.D.RUBBLE.BOSS).map(([id, t]) => [t.e + ' ' + t.n, () => { story(); G.payback.leave(); delete G.payback.save()[id + '_p']; G.payback.start(id); }]),
       ['🎁 All ten presents on / off', () => { const p = G.payback.save(), on = p.belle !== 'done'; for (const id in G.D.RUBBLE.BOSS) p[id] = on ? 'done' : undefined; if (on) G.rubble.test.life0(); U.toast(on ? '🐞 All ten presents: no keys needed' : '🐞 Off again'); }],
     ] : []],
+    ['Sleep and giants', G.rest ? [   // cft-rest.js
+      ['👁️ A giant now (the next boss you have not beaten)', () => { story(); const sv = G.payback.save(), l = G.payback.ids().filter(id => D.REST.BOSS[id] && sv[id] !== 'done'), id = l[Math.floor(Math.random() * l.length)]; G.payback.leave(); if (id) G.payback.start(id, false, true); }],
+      ['📝 Three bosses on the list', () => { story(); const sv = G.payback.save(); for (const id of ['judge', 'post', 'belle']) { sv[id] = 'due'; G.rest.listed(id); } }],
+      ['⏰ Just woke up (the next one speaks in 5 s)', () => { story(); G.rest.woke({}); G.rest.test.callT = D.REST.call - 5; }],
+      ['🥱 A day later without sleep', () => { G.save.rest.at -= 24 * 60; U.toast('🐞 ' + G.rest.say()); }],
+      ['🗣️ A rumour for this fight', () => { if (G.payback.boss) G.rest.rumor(G.payback.boss); else U.toast('🐞 Start a fight first'); }],
+      ['🟦 Break what is near (beaten bosses: it comes back)', () => { const p = W.player.pos; for (let i = 0; i < 8; i++) { const e = W.nearestSmash(p.x, p.z, 40); if (e) W.hitProp(e, 99, { x: 1, z: 0 }); } }],
+    ] : []],
     ['The Tax Man', G.taxman ? [   // cft-taxman.js
       ['🧾 Tax Man now', () => { story(); G.taxman.now(); }],
       ['📨 His letters first (20 s)', () => { story(); G.taxman.notice(20); }],

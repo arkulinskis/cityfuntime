@@ -1631,19 +1631,47 @@ function create(G, root) {
     // every pin has a kind: 'keep' (always drawn), 'small', or a chip of the full map (MAP_KINDS); top = drawn from far away too
     if (G.parts) G.parts.markers(markers);   // every part's own pins: `pins` in the table of cft-parts.js
     if (G.story) G.story.rects(rects);   // taken blocks, the snail
+    const net = metroNet(); metroPins(markers, net);
     const ms = s.marks;   // your map markers: numbered, the one you're heading to is pink with a dashed line on the minimap
     if (ms) ms.list.forEach((m, i) => { const q = G.xz(m), on = ms.nav === i; markers.push({ x: q.x, z: q.z, color: on ? '#ff3d8b' : '#2bb3a3', r: on ? 8.5 : 7, letter: String(i + 1), ring: '#fff', edge: on, line: on, mark: i }); });
     const goal = G.rt.goal;
     if (goal && !goal.mark && !(badges && G.hero && G.hero.goalLetter && G.hero.goalLetter(goal))) markers.push({ x: goal.x, z: goal.z, color: '#6b4eff', r: 9, emoji: goal.e || '⭐', ring: '#ffc21f', edge: true });
-    return { markers, rects };
+    return { markers, rects, lines: net.lines };
+  }
+  // The metro on both maps (2027-01-01, the user: "a more visual indication on the map. Add a line connecting each station to two closest stations"): every
+  // station the city knows by now, a line from each to its two nearest, full when both are yours, dashed when one is still shut. Made again when one is added or freed.
+  let mnet = null;
+  function metroNet() {
+    const s = save(), L = G.W.stations ? G.W.stations() : [], key = L.length + '|' + s.metro.length + '|' + L.reduce((n, q) => n + (q.pl && q.pl.spot ? 1 : 0), 0) + '|' + Object.keys(s.fun && s.fun.cleared || {}).length; if (mnet && mnet.key === key) return mnet;
+    const st = []; for (const q of L) { const at = q.pl && !q.pl.gone ? q.pl.pin : q.main; if (!st.some(o => Math.hypot(o.x - at.x, o.z - at.z) < 60)) st.push({ x: at.x, z: at.z, name: q.name, open: false, q }); }
+    for (const m of s.metro) { const a = G.xz(m), of = G.W.stationOf && G.W.stationOf(Object.assign({ id: m.id, name: m.name }, a)), o = st.find(w => (of && w.q === of) || Math.hypot(w.x - a.x, w.z - a.z) < 120); if (o) o.open = true; else st.push({ x: a.x, z: a.z, name: m.name, open: true }); }
+    for (const o of st) if (!o.open && o.q && o.q.pl && G.fun && G.fun.metroOpen(o.q.pl)) o.open = true;
+    const lines = [], had = new Set(); st.forEach((a, i) => st.map((b, j) => [Math.hypot(a.x - b.x, a.z - b.z), j]).filter(e => e[1] !== i).sort((e, f) => e[0] - f[0]).slice(0, 2).forEach(([, j]) => { const k = Math.min(i, j) + '-' + Math.max(i, j); if (had.has(k)) return; had.add(k); const b = st[j]; lines.push({ x1: a.x, z1: a.z, x2: b.x, z2: b.z, open: a.open && b.open }); }));
+    return (mnet = { key, st, lines });
+  }
+  U.metroNet = metroNet;
+  function metroSign(open) {   // a station on the map: a white disc with a thick ring, a train in it, a skull at its corner while it is shut, its name on the big map
+    return (g, x, y, r, name) => {
+      g.beginPath(); g.arc(x, y, r * 1.18, 0, 6.29); g.fillStyle = '#1f1a3d'; g.fill(); g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fillStyle = '#ffffff'; g.fill(); g.beginPath(); g.arc(x, y, r * 0.84, 0, 6.29); g.lineWidth = r * 0.32; g.strokeStyle = open ? '#1971c2' : '#e03131'; g.stroke();
+      const w = r * 0.72, h = r * 0.84, c = open ? '#1971c2' : '#e03131'; g.fillStyle = c; g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - h / 2, w, h * 0.86, w * 0.26); else g.rect(x - w / 2, y - h / 2, w, h * 0.86); g.fill();   // the train, from the front
+      g.fillStyle = '#ffffff'; g.fillRect(x - w * 0.34, y - h * 0.32, w * 0.68, h * 0.28); g.beginPath(); g.arc(x - w * 0.24, y + h * 0.17, r * 0.075, 0, 6.29); g.arc(x + w * 0.24, y + h * 0.17, r * 0.075, 0, 6.29); g.fill();
+      if (!open && r > 7) { g.font = Math.round(r * 0.95) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💀', x + r * 0.95, y - r * 0.85); }
+      if (name) { g.font = '800 ' + Math.round(r * 1.02) + 'px Nunito, system-ui'; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = r * 0.32; g.lineJoin = 'round'; g.strokeStyle = '#ffffff'; g.strokeText(name, x, y + r * 1.35); g.fillStyle = open ? '#1864ab' : '#862e2e'; g.fillText(name, x, y + r * 1.35); }
+    };
+  }
+  const SIGN = [metroSign(false), metroSign(true)];
+  function metroPins(markers, net) {
+    const p = G.W.player.pos; let best = null, bd = 1e9; for (const o of net.st) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = o; } }
+    for (let i = markers.length - 1; i >= 0; i--) if (markers[i].kind === 'move' && /🚇|💀/.test(markers[i].emoji || '') && net.st.some(o => Math.hypot(o.x - markers[i].x, o.z - markers[i].z) < 60)) markers.splice(i, 1);   // the small round pins of before
+    for (const o of net.st) markers.push({ x: o.x, z: o.z, r: 8.5, color: o.open ? '#1971c2' : '#ff3b30', emoji: o.open ? '🚇' : '💀', name: o.name, paint: SIGN[o.open ? 1 : 0], metro: true, edge: o === best, kind: 'move', top: true });
   }
   // The round map stays calm (2026-12-25, toxic round 2): on its rim only missions, home, your marker, a MEGA and the two nearest
   // places you still have to free; zoomed out, the other pins are small dots.
   function calmPins(list) {
     const p = G.W.player.pos, small = mmRadius > 100;
-    const near = list.filter(m => m.edge && m.top && m.kind !== 'keep').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
+    const near = list.filter(m => m.edge && m.top && m.kind !== 'keep' && !m.metro).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
     for (const m of list) {
-      if (!m.kind || m.kind === 'keep') continue;
+      if (!m.kind || m.kind === 'keep' || m.metro) continue;
       if (m.edge && !near.includes(m)) m.edge = false;
       if (small && !m.top) { m.r = Math.min(m.r, m.kind === 'small' ? 2.4 : 3.6); m.ring = 'rgba(31,26,61,.55)'; }
     }
@@ -1653,7 +1681,7 @@ function create(G, root) {
     if (!mm.width || mm.width < 10) sizeMinimap();
     const d = minimapData(true);
     calmPins(d.markers);
-    G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
+    G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects, lines: d.lines, way: G.way && G.way.map() });
     const R = mmGeo.R; if (!R) return;
     const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 13;
     placeBadges($('[data-mmbadges]'), missionMarks(), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
@@ -1936,7 +1964,7 @@ function create(G, root) {
     const r = U.rect(cv), dpr = pxK();
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const d = bigMapData(), p = G.W.player.pos;
-    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
+    G.W.drawMap(cv, { cx: p.x, cz: p.z, scale: mapScale * dpr, markers: d.markers, rects: d.rects, lines: d.lines, way: G.way && G.way.map() });
   }
   function fmData(badges) {
     const d = minimapData(badges), s = save();
@@ -1984,7 +2012,7 @@ function create(G, root) {
       for (const b of chips.children) { const on = b.dataset.kind === fmKind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
       const d = fmData(true), m = G.marks();
       d.markers = mapPins(d.markers);
-      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects, way: G.way && G.way.map() });
+      G.W.drawMap(cv, { cx: c.x, cz: c.z, scale: fmScale * k, markers: d.markers, rects: d.rects, lines: fmKind === 'all' || fmKind === 'move' ? d.lines : null, way: G.way && G.way.map() });
       const top = U.rect(ov.el.querySelector('.cft-fm-top')), tk = U.rect(ov.el.querySelector('[data-fm-tasks]')), hw = r.width / 2, hh = r.height / 2;
       const x0 = -hw + 24, x1 = hw - 78, y0 = top.bottom - r.top - hh + 26, y1 = hh - 34, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, px = tk.right - r.left - hw + 26, py = tk.top - r.top - hh - 32;
       placeBadges(ov.el.querySelector('[data-fm-badges]'), missionMarks(), { tag: 'button', r: 15, gap: 22, dist: true, stem: 9,
@@ -1998,7 +2026,7 @@ function create(G, root) {
     const taskEl = ov.el.querySelector('[data-fm-tasks]');
     let taskKey = '';
     const KEY = '<p class="cft-fm-key"><span><i class="cft-mb">M</i> A mission. <i class="cft-mb on">M</i> The one you follow. Tap to go.</span>' +
-      '<span>🔴 Figments hold it: win it back. 💀 Closed station.</span><span>＋ Zoom in for every pin, or tap a button on top.</span></p>';
+      '<span>🔴 Figments hold it: win it back. 🚇 Blue line: ride it. Dashes and 💀: beat the station\'s guardian first.</span><span>＋ Zoom in for every pin, or tap a button on top.</span></p>';
     const bossList = () => (G.bosses ? G.bosses().slice(0, 8).map(b => Object.assign({ boss: b.id }, b, { id: 'boss@' + b.id })) : []);
     const taskList = () => (G.cinema ? G.cinema.task() : []).concat(G.club ? G.club.task() : []).concat(G.hero && G.hero.miniTasks ? G.hero.miniTasks() : []);
     function tasks() {
@@ -2577,7 +2605,7 @@ function create(G, root) {
     const s = save(), a = D.APARTMENTS[s.apt.tier];
     const fam = [s.partner ? D.CAST[s.partner].e + ' ' + D.CAST[s.partner].n : null].concat(s.kids.map(k => '🧒 ' + k.name)).concat(s.pets.map(p => (p.kind === 'dog' ? '🐕 ' : '🐈 ') + p.name)).filter(Boolean);
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>' + a.e + '</span><div><b>Home</b><small>' + esc(a.n) + ' · ' + esc(s.apt.label) + '</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div>' +
-      '<div class="cft-li"><span>😴</span><div><b>Sleep until 7:00</b><small>Fills your energy. Rent is paid at midnight.</small></div><button type="button" class="cft-btn sm primary" data-a="sleep">Sleep</button></div>' +
+      '<div class="cft-li"><span>😴</span><div><b>Sleep until 7:00</b><small>' + esc(G.rest ? G.rest.say() : 'Fills your energy.') + ' Rent is paid at midnight.</small></div><button type="button" class="cft-btn sm primary" data-a="sleep">Sleep</button></div>' +
       '<div class="cft-li"><span>🛋️</span><div><b>Relax for an hour</b><small>+15 ⚡, +2 😊</small></div><button type="button" class="cft-btn sm" data-a="relax">Relax</button></div>' +
       (fam.length ? '<div class="cft-li"><span>💞</span><div><b>Family time</b><small>' + esc(fam.join(' · ')) + '</small></div><button type="button" class="cft-btn sm" data-a="family">Hang out</button></div>' : '') +
       '<div class="cft-row"><button type="button" class="cft-btn" data-a="homes">🏠 Find a better place</button></div></div>', 'cft-center', { dismiss: true });

@@ -1262,7 +1262,7 @@ float cftWhole() {
   function hideBlob(e) {   // a smashed thing takes its footprint with it
     const at = e.s && e.s.blobAt && e.s.blobAt.get(e.key), im = at && e.s.blobIms && e.s.blobIms[at[0] ? 1 : 0];
     if (!im) return;
-    im.getMatrixAt(at[1], _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true; poolT = null;
+    im.getMatrixAt(at[1], _sm); e.blob = { im, i: at[1], m: _sm.clone() }; _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(at[1], _sm); im.instanceMatrix.needsUpdate = true; poolT = null;
   }
   // moving things: W.blob(obj, {r, w, l, k}) (r = radius; w/l = a car's width and length: car-shaped); registered once
   const DYN_MAX = 360, DYN_RECT = 64, dynBlobs = [];
@@ -2560,6 +2560,7 @@ float cftWhole() {
   // (the session): a new visit builds a new world, so the city is whole again.
   const cleared = new Set();   // trees that would stand right in front of a shop sign (clearFront): not drawn, not solid
   const propBuckets = new Map(), smashed = new Map(), WRECK_COL = 0x2b2a2e, ZERO3 = new THREE.Vector3(0, 0, 0);
+  const broke = (kind, x, z) => { const k = propKey(kind, x, z), v = smashed.get(k); if (v === true && W.comesBack && W.comesBack(kind)) { smashed.delete(k); return undefined; } return v; };   // W.comesBack: below
   const propKey = (kind, x, z) => kind + ':' + x.toFixed(1) + ',' + z.toFixed(1);
   function indexProp(s, kind, i, x, z, extra) {
     const e = Object.assign({ k: kind, s, i, x, z, key: propKey(kind, x, z) }, extra || {});
@@ -2938,6 +2939,18 @@ float cftWhole() {
     if (away) { smashed.set(e.key, 'away'); setInstance(e, im => { im.getMatrixAt(e.i, _sm); e.back = _sm.clone(); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); }); }
     else { smashed.delete(e.key); if (e.back) setInstance(e, im => im.setMatrixAt(e.i, e.back)); e.back = null; }
   };
+  // Once its boss is beaten a thing comes back like rubber (cft-rest.js says which and when): W.broken = what lies in pieces, W.regrow(e), W.comesBack(kind)
+  const growing = []; W.lifeT = () => life.t; W.buildingNear = (b, x, z) => { if (inRings(b.rings, x, z)) return 0; let m = 1e9; for (const p of b.rings) for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) { const ax = p[2 * j], az = p[2 * j + 1], ux = p[2 * i] - ax, uz = p[2 * i + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))); m = Math.min(m, Math.hypot(ax + ux * t - x, az + uz * t - z)); } return m; };   /* metres to its walls */ W.broken = new Set(); W.comesBack = null; W.growing = () => growing.length;
+  W.regrow = function (e, secs) { if (smashed.get(e.key) !== true) { W.broken.delete(e); return false; } smashed.delete(e.key); W.broken.delete(e); if (e.back && e.s && e.s.inst && secs) growing.push({ e, t: 0, secs }); else if (e.back) whole(e); return true; };
+  function whole(e) { if (e.back) setInstance(e, im => im.setMatrixAt(e.i, e.back)); e.back = null; const at = e.blob, im = at && at.im; if (im) { im.setMatrixAt(at.i, at.m); im.instanceMatrix.needsUpdate = true; poolT = null; e.blob = null; } }
+  function growTick(dt) {
+    for (let i = growing.length - 1; i >= 0; i--) {
+      const g = growing[i], e = g.e; g.t += dt; const k = g.t / g.secs; if (k >= 1 || !e.back) { growing.splice(i, 1); whole(e); if (e.k === 'tree') lodT = 0; continue; }
+      const d = Math.exp(-4.6 * k), up = Math.max(0.02, 1 - d * Math.cos(k * 19)), out = Math.max(0.02, 1 - d * Math.cos(k * 19 - 1.1));   // up first, then out: a stretch, a squash, a smaller stretch
+      g.up = up; g.out = out; if (e.k === 'tree') lodT = 0;   // the trees round you are drawn from a pool of their own
+      setInstance(e, im => { _sm.copy(e.back).decompose(_sp, _sq, _ss); _ss.x *= out; _ss.z *= out; _ss.y *= up; _sm.compose(_sp, _sq, _ss); im.setMatrixAt(e.i, _sm); });
+    }
+  }
   W.nearestKind = (x, z, R, k) => nearestIn(propBuckets, x, z, R, e => e.k === k && !smashed.has(e.key));
   W.nearestCar = (x, z, R) => nearestIn(carBuckets, x, z, R, c => !c.gone && !(c.prop && smashed.get(c.prop.key) === 'wreck'));
   W.isSmashed = key => smashed.has(key);
@@ -2969,6 +2982,7 @@ float cftWhole() {
     const car = e.k === 'car' || e.k === 'van';
     if (car && W.toughCars) { debris(e.x, y + 1.2, e.z, e.k, 4, dir); if (W.onTough) W.onTough(e); return 'hit'; }   // reinforced (cft-payback.js): it bounces, dents and stands
     smashed.set(e.key, car ? 'wreck' : true);
+    if (!car) { const g = growing.findIndex(q => q.e === e); if (g >= 0) { growing.splice(g, 1); whole(e); } e.brokeAt = life.t; W.broken.add(e); }
     if (car) {
       if (e.loose) { e.loose.traverse(o => { if (o.isMesh && o.material && o.material.vertexColors) { o.material = MAT.wreck; } }); e.loose.rotation.z = 0.12; e.loose.position.y -= 0.18; }
       else setInstance(e, im => { im.getMatrixAt(e.i, _sm); _sm.decompose(_sp, _sq, _ss); _sq.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.12))); _sp.y -= 0.18; _sm.compose(_sp, _sq, _ss); im.setMatrixAt(e.i, _sm); im.setColorAt(e.i, _c.setHex(WRECK_COL)); });
@@ -2976,7 +2990,7 @@ float cftWhole() {
       if (W.onWreckFire) W.onWreckFire(e.x, e.z);  // the campaign's real fire (it spreads; put it out)
       debris(e.x, y + 1.2, e.z, e.k, 14, dir);
     } else {
-      setInstance(e, im => { im.getMatrixAt(e.i, _sm); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); });
+      setInstance(e, im => { im.getMatrixAt(e.i, _sm); e.back = _sm.clone(); _sm.decompose(_sp, _sq, _ss); _sm.compose(_sp, _sq, ZERO3); im.setMatrixAt(e.i, _sm); });
       debris(e.x, y + (SMASH_Y[e.k] || 0.6), e.z, e.k, e.k === 'tree' || e.k === 'duckbig' || /^statue/.test(e.k) ? 14 : e.k === 'lamp' ? 10 : 8, dir);
       if (e.k === 'hydrant') geysers.push({ x: e.x, z: e.z, t: 0, life: 7 });
       if (e.k === 'tree') fallTree(e, dir);
@@ -2995,7 +3009,7 @@ float cftWhole() {
     for (const s of allSubs) if (s.group && !s.job && [...hurt].some(e => rectDist(s, e.x, e.z) < 1)) dropSub(s);
     const n = smashed.size;
     for (const e of hurt) if (e.car && e.car.gone && !e.loose) e.car.gone = false;   // a borrowed car is back at its kerb
-    smashed.clear(); propHp.clear();
+    smashed.clear(); propHp.clear(); W.broken.clear(); growing.length = 0;
     for (const pc of looseCars) { if (!pc.gone) removeObj(pc.loose); pc.gone = true; smashed.set(pc.prop.key, 'gone'); } looseCars.length = 0;   // cars you left somewhere
     marks.length = fires.length = geysers.length = 0;
     for (const d of debrisList) scene.remove(d.m); debrisList.length = 0;
@@ -3028,6 +3042,7 @@ float cftWhole() {
     fallen.push({ g, t: 0 });
   }
   function updateSmash(dt) {
+    if (growing.length) growTick(dt);
     for (let i = debrisList.length - 1; i >= 0; i--) {
       const d = debrisList[i];
       d.t += dt;
@@ -3815,7 +3830,7 @@ float cftWhole() {
       const pairOf = (T, k) => cnt[k] ? [new THREE.InstancedMesh(cullGeo(T.trunk), MAT.trunk, cnt[k]), new THREE.InstancedMesh(cullGeo(T.crown), MAT.crown, cnt[k])] : null;
       const ims = TREE.map(pairOf), los = TREE_LO ? TREE_LO.map(pairOf) : null;
       for (let i = 0; i < n; i++) {
-        const k = s.treeK[i] || 0, j = fill[k]++, m = treeMatrix(s, i, ccx, ccy, ccz), c = treeTint(s, i);
+        const k = s.treeK[i] || 0, j = fill[k]++, m = treeMatrix(s, i, ccx, ccy, ccz, true), c = treeTint(s, i);
         ims[k][0].setMatrixAt(j, m); ims[k][1].setMatrixAt(j, m);
         if (los) { los[k][0].setMatrixAt(j, m); los[k][1].setMatrixAt(j, m); }
         ims[k][1].setColorAt(j, c); if (los) los[k][1].setColorAt(j, c);
@@ -3851,7 +3866,7 @@ float cftWhole() {
       if (!cnt) return null;
       const im = new THREE.InstancedMesh(cullGeo(geo), mat, cnt), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
       for (let i = 0; i < cnt; i++) {
-        const x = list[i * stride], z = list[i * stride + 1], yaw = list[i * stride + 2], st = smashed.get(propKey(kind, x, z));
+        const x = list[i * stride], z = list[i * stride + 1], yaw = list[i * stride + 2], st = broke(kind, x, z);
         let pitch = 0, roll = 0, sink = 0;
         if (stride === 4) { const fx = -Math.sin(yaw), fz = -Math.cos(yaw); pitch = Math.atan((groundAt(x + fx * 1.6, z + fz * 1.6) - groundAt(x - fx * 1.6, z - fz * 1.6)) / 3.2); c.setHex(st === 'wreck' ? WRECK_COL : list[i * stride + 3]); im.setColorAt(i, c); }
         if (st === 'wreck') { roll = 0.12; sink = -0.18; }
@@ -3906,7 +3921,7 @@ float cftWhole() {
       const cnt = list.length / 5;
       const im = new THREE.InstancedMesh(cullGeo(geo), mat, cnt), flag = kind === 'flag', water = kind === 'floatduck' || kind === 'floatring' || kind === 'lilies' || kind === 'reeds';
       for (let i = 0; i < cnt; i++) {
-        const x = list[i * 5], z = list[i * 5 + 1], sc = list[i * 5 + 4], st = DECOR_HP[kind] && smashed.get(propKey(kind, x, z));
+        const x = list[i * 5], z = list[i * 5 + 1], sc = list[i * 5 + 4], st = DECOR_HP[kind] && broke(kind, x, z);
         de.set(0, list[i * 5 + 2], 0); dq.setFromEuler(de);
         dv.set(x - ccx, (flag || water ? groundAt(x, z) : standAt(x, z)) - ccy + (flag ? sc : kind === 'reeds' ? -0.05 : water ? 0.1 : 0), z - ccz);
         if (st) ds.set(0, 0, 0); else if (flag) ds.set(1, 1, 1); else ds.set(sc, sc, sc);
@@ -3948,10 +3963,10 @@ float cftWhole() {
   }
   // Tree i of sub-tile s: where it stands (relative to ox, oy, oz; scale 0 once smashed) and the colour of its leaves
   const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tc = new THREE.Color();
-  function treeMatrix(s, i, ox, oy, oz) {
+  function treeMatrix(s, i, ox, oy, oz, laid) {   // laid: the street is laid out, not the trees round you drawn again
     const sx = s.trees[2 * i], sz = s.trees[2 * i + 1], hh = Math.round(sx * 7 + sz * 13), size = (0.75 + hash(hh) * 0.6) * ((s.treeQ && s.treeQ.get(i)) || 1);
     _tq.setFromAxisAngle(_up, hash(hh + 1) * 6.28); _ts.set(size, size * (0.9 + hash(hh + 2) * 0.3), size);
-    const tk = propKey('tree', sx, sz); if (smashed.has(tk) || cleared.has(tk)) _ts.set(0, 0, 0);
+    const tk = propKey('tree', sx, sz); if ((laid ? broke('tree', sx, sz) : smashed.has(tk)) || cleared.has(tk)) _ts.set(0, 0, 0); else if (growing.length) { const g = growing.find(q => q.e.key === tk); if (g && g.up) { _ts.x *= g.out; _ts.z *= g.out; _ts.y *= g.up; } }
     return _tm.compose(_tv.set(sx - ox, groundAt(sx, sz) - 0.1 - oy, sz - oz), _tq, _ts);
   }
   function treeTint(s, i) {
@@ -9995,6 +10010,15 @@ float cftWhole() {
     g.restore();
   }
   // Rotating minimap. opts: {radius, way, markers:[{x,z,color,emoji,r,ring,edge}], rects:[{x0,z0,x1,z1,fill,stroke}], heading}
+  // metro lines: a white casing with the line in it, like a metro plan; to a station that is still shut: dashes. l: {x1, z1, x2, z2, open}
+  function drawLines(g, list, k, dpr, px, pz, reach) {
+    if (!list || !list.length) return; g.save(); g.lineCap = 'round';
+    for (const pass of [0, 1]) for (const l of list) {
+      if (reach != null && Math.min(Math.hypot(l.x1 - px, l.z1 - pz), Math.hypot(l.x2 - px, l.z2 - pz)) > reach && Math.abs((l.x2 - l.x1) * (l.z1 - pz) - (l.x1 - px) * (l.z2 - l.z1)) / (Math.hypot(l.x2 - l.x1, l.z2 - l.z1) || 1) > reach) continue;
+      g.lineWidth = (pass ? 3.6 : 6.4) * dpr / k; g.strokeStyle = pass ? (l.open ? '#1971c2' : '#5b7fa6') : '#ffffff'; g.setLineDash(pass && !l.open ? [7 * dpr / k, 6.5 * dpr / k] : []); g.beginPath(); g.moveTo(l.x1, l.z1); g.lineTo(l.x2, l.z2); g.stroke();
+    }
+    g.restore();
+  }
   W.drawMinimap = function (mm, o) {
     const g = mm.getContext('2d'), S = mm.width, R = S / 2;
     const k = R / o.radius, px = player.pos.x, pz = player.pos.z, yaw = cam.yaw;
@@ -10009,6 +10033,7 @@ float cftWhole() {
       g.fillStyle = r.fill; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
       if (r.stroke) { g.strokeStyle = r.stroke; g.lineWidth = 2 / k; g.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
     }
+    drawLines(g, o.lines, k, S / 210, px, pz, reach);
     g.restore();
     const sy = Math.sin(yaw), cy = Math.cos(yaw), dpr = S / 210;
     const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; };
@@ -10060,6 +10085,7 @@ float cftWhole() {
       g.drawImage(s.canvas, s.x0 - MM_MARGIN, s.z0 - MM_MARGIN, s.canvas.width, s.canvas.height);
     }
     for (const r of o.rects || []) { g.fillStyle = r.fill; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); if (r.stroke) { g.strokeStyle = r.stroke; g.lineWidth = 2 / k; g.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); } if (r.label && k > 0.25) { g.font = '700 ' + (12 / k) + 'px Nunito, system-ui'; g.fillStyle = 'rgba(31,26,61,.75)'; g.textAlign = 'center'; g.fillText(r.label, (r.x0 + r.x1) / 2, r.z0 + 16 / k); } }
+    drawLines(g, o.lines, k, Math.max(1, Wd / 600));
     g.restore();
     const dpr = Math.max(1, Wd / 600);
     drawWay(g, o.way, (x, z) => [Wd / 2 + (x - o.cx) * k, H / 2 + (z - o.cz) * k], 4 * dpr);

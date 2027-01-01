@@ -761,6 +761,12 @@ html.ui-modal-open { overflow: hidden; }
 .cft-fade { background: #000; animation: cft-fadein .8s forwards; display: grid; place-items: center; }
 @keyframes cft-fadein { from { background: rgba(0,0,0,0); } to { background: rgba(10,8,25,.96); } }
 .cft-fade { align-content: center; gap: 18px; }
+/* heavy eyes after two and a half days awake: two lids, once every while (cft-rest.js) */
+.cft-lid { position: absolute; left: -4%; right: -4%; height: 54%; background: #2a1c1a; pointer-events: none; z-index: 6; }
+.cft-lid[data-lid="0"] { top: 0; border-radius: 0 0 50% 50% / 0 0 26% 26%; transform: translateY(-102%); } .cft-lid[data-lid="1"] { bottom: 0; border-radius: 50% 50% 0 0 / 26% 26% 0 0; transform: translateY(102%); }
+.cft-lid.go[data-lid="0"] { animation: cft-lid0 .6s ease-in-out; } .cft-lid.go[data-lid="1"] { animation: cft-lid1 .6s ease-in-out; }
+@keyframes cft-lid0 { 45%, 58% { transform: translateY(0); } } @keyframes cft-lid1 { 45%, 58% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .cft-lid { display: none; } }
 .cft-night { position: relative; width: min(360px, 80vw); height: 240px; margin: 0 auto; }
 .cft-night .win { position: absolute; left: 50%; top: 0; width: 150px; height: 120px; margin-left: -75px; border: 7px solid #8a5a2b; border-radius: 10px; overflow: hidden; background: #16204a; animation: cft-dawn 2.6s .3s ease-in both; }
 .cft-night .win b { position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #8a5a2b; }

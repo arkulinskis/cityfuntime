@@ -42,3 +42,5 @@ Seagull sniper (it FLIES at 3.6 m); greenblob, pinkblob, spikyblob = slimes (spi
 Cheerful, rounded, absurd, a clear personality; sculpted eyes with lids and round pupils, real shapes for hats, straps, seams, buckles, stitches,
 dents, labels; no facets on the outline, no plain ball or box, nothing floating, no flat colours. Funny, never creepy; no real brands.
 Look at your own pictures from the front, 3/4, side and back, close to the face, and in action, and redo what is not good.
+
+Pictures of the entrance (the boss as a giant, pointing): `python tools/live/boss_shots.py --giant`.

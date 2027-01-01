@@ -13,6 +13,9 @@
    - Gnorbert: with the 13th gnome. 1 his throne, a toadstool: hit the fairies after their dive, then it folds. 2 you are tiny, his gnomes
      march in lanes with one gap. 3 the mushrooms bounce you, he hops. Walk away and he comes back another time.
    - Y.swarm() (G): gnomes run at the nearest figments, each takes a bite out of one and falls to bits.
+   THE ENTRANCE (2027-01-01, all bosses): start() puts him at stage() as a giant (D.REST.giant), intro() waits until you look (seen), he says I SEE YOU
+   and points, shrinks and rushes at you, then enters() begins the fight. nextOne() sends one boss per sleep (cft-rest.js). winded(): after two missed
+   chances he opens by himself, so nobody is unbeatable.
    Y.add(id, R, t): one more boss (cft-grudge.js has eight): R = {count(), make(t), r, h, acts, when, begin, tick, phase, end, anim, won, leave}, t = words
    and numbers like T.agent. Y.kit: what its attacks are made of.
    Y.start('agent' | 'king') · Y.meleeHit / Y.shotHit (cft-fun, cft-chaos) · Y.bar() the boss bar (cft-camp hud) · Y.fighting()
@@ -123,20 +126,69 @@ function attach(G, api) {
   function line(b, t, pri) { W.say(b.obj, t, clamp(1.2 + t.length * 0.062, 2, 7), true); if (G.cine && G.cine.tell) G.cine.tell(b.voice, t, { pri: pri || 2, keep: pri > 3 ? 14 : 2.2 }); }
 
   // ------------------------------------------------------------------ the fight
-  function start(id, again) {
+  const paced = () => !!G.rest && G.rest.paced();   // one of them per sleep (cft-rest.js)
+  // giant: he stands somewhere near, as tall as a house, until you look at him (intro), and only then the fight begins (enters)
+  function start(id, again, giant) {
     if (B || !alive) return null;
     const t = T[id], L = G.level(), s = st(), R = REG[id]; s[id] = 'on';
-    const obj = R ? R.make(t) : id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), at = id !== 'agent' ? arena() : front(6);
+    const obj = R ? R.make(t) : id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), spot = giant ? stage() : null, at = spot || (id !== 'agent' ? arena() : front(6)); giant = !!spot;
     B = { id, t, R, obj, voice: R ? id : VOICE[id], x: at.x, z: at.z, r: R ? R.r : id === 'agent' ? 0.7 : id === 'tree' ? 1.6 : 1.1, h: R ? R.h : id === 'agent' ? 2.6 : id === 'tree' ? 4.4 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[pk(id)] || 0, 0, 2), tg: [], win: null,
       i: 0, act: null, wait: again ? 1.6 : 3.4, open: 0, caught: 0, done: 0, tl: [], things: [], fairies: [], pads: [], t0: G.rt.t, hush: 0, far: 0, high: 0, w0: F.here() };
-    B.hp = 100 - B.ph * 33.4; B.atk = 1; W.scene.add(obj); put();
-    if (id === 'king') grow(); if (id === 'tree') { B.c = { x: B.x, z: B.z }; season(B.ph); } if (R) { B.c = { x: B.x, z: B.z }; look(1e3, 1); if (R.begin) R.begin(B); }
+    B.hp = 100 - B.ph * 33.4; B.atk = 1; W.scene.add(obj); put(); shoo(); if (obj.userData.sayX == null && id !== 'agent') { obj.userData.sayX = -(B.r + 2.2); obj.userData.sayY = B.h * 0.72; }   // words beside him: the bar at the top would cover them
     B.tag = W.label(R ? t.tag : id === 'agent' ? '💥 LOOPHOLE! HIT HIM!' : '💥 HE IS STUCK! HIT HIM!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); B.tag.visible = false; W.scene.add(B.tag);
+    if (!giant) { enters(again); return B; }
+    B.c = { x: B.x, z: B.z }; B.hid = true; B.intro = { p: 0, t: 0, seen: 0, stomp: 0.3, k: clamp(D.REST.giant.tall / B.h, 2.4, D.REST.giant.most) }; look(1e3, 1); grand(1, 0); sfx('boom');
+    G.dirty(); return B;
+  }
+  function enters(again) {   // here he is: his things come out, he says hello, and it begins
+    const { id, R, t } = B;
+    if (id === 'king') grow(); if (id === 'tree') { B.c = { x: B.x, z: B.z }; season(B.ph); } if (R) { B.c = { x: B.x, z: B.z }; look(1e3, 1); if (R.begin) R.begin(B); }
     shoo(); W.burst(B.x, gy(B.x, B.z) + 1, B.z, R ? t.chip : id === 'agent' ? '📄' : id === 'tree' ? '🍃' : '🍄', 14, { spread: 4, up: 6 }); sfx('boom'); W.shakeAt(B.x, B.z, 0.5, 40);
     U.banner(t.e + ' ' + t.n + (again ? ' is back' : ''), R ? t.intro : id === 'agent' ? 'You cannot run from him. Dodge the whole routine, then hit him in the loophole.' : id === 'tree' ? 'You felled one tree too many. Dodge until his branches get stuck, then hit him. Never let him have the sunbeam.' : 'Dodge his fairies and hit them when they land. Then his throne folds.', 'fail');
     if (again) say('again', 4); else line(B, T[id].LINES.hello[0], 4); if (T[id].LINES.hello[1] && !again) B.next = [T[id].LINES.hello[1], 6];
     if (B.ph && !again) phaseSet();
     G.dirty(); return B;
+  }
+  // ------------------------------------------------------------------ the giant entrance (2027-01-01, the user: "appear at a certain location as a giant.
+  // then when the person looks at it, it says, i see you and points. then shrinks and rushes towards the person"). Numbers: D.REST.giant
+  const _ev = new THREE.Vector3();
+  const clear = (ax, ay, az, bx, by, bz, pad) => { _ev.set(bx - ax, by - ay, bz - az); const L = _ev.length() || 1; _ev.divideScalar(L); return !W.rayCast(ax, ay, az, _ev.x, _ev.y, _ev.z, Math.max(0.6, L - (pad || 0))); };
+  function stage(ahead) {   // where he stands: open ground with nothing between you; a little beside where you look, so that you have to turn to him
+    const T0 = D.REST.giant, p = P(), y0 = gy(p.x, p.z) + 1.7, yaw = W.cam.yaw; let best = null, bs = -1e9;
+    for (const d of T0.at) for (let i = 0; i < 24; i++) {
+      const a = i / 24 * TAU, x = p.x - Math.sin(yaw + a) * d, z = p.z - Math.cos(yaw + a) * d, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      if (!W.clearAt(x, z, 1.5)) continue; let n = 0; for (let k = 0; k < 8; k++) if (W.heightAt(x + Math.cos(k * TAU / 8) * 3.6, z + Math.sin(k * TAU / 8) * 3.6)) n++;
+      const s = -n * 1.5 - Math.abs(d - T0.at[0]) * 0.1 - Math.abs(off - (ahead ? 0 : 0.95)) * (ahead ? 6 : 1.4); if (s <= bs) continue;
+      const y = gy(x, z); if (!clear(p.x, y0, p.z, x, y + T0.tall * 0.45, z, 2) || !clear(p.x, y0, p.z, x, y + T0.tall * 0.8, z, 2)) continue;
+      bs = s; best = { x, z };
+    }
+    return best;
+  }
+  const seen = () => { const y = gy(B.x, B.z) + D.REST.giant.tall * 0.72, q = W.project(B.x, y, B.z), c = W.camera.position; return !q.behind && q.x > q.w * 0.06 && q.x < q.w * 0.94 && q.y > -q.h * 0.1 && q.y < q.h * 0.9 && clear(c.x, c.y, c.z, B.x, y, B.z, 2.5); };
+  const grand = (k, pull) => { const s = B.obj.scale, w = k * (1 - pull * 0.2); s.x *= w; s.z *= w; s.y *= k * (1 + pull * 0.22); };   // on top of what anim() set; pull = stretched
+  const eye = document.createElement('div'); eye.className = 'cft-blip mega'; eye.hidden = true; eye.setAttribute('aria-hidden', 'true'); eye.innerHTML = '<i class="cft-blip-arrow"></i><b>👀</b><small></small>';
+  function pointer() {   // on the edge of the screen: somebody large is over there
+    const on = !!B && !!B.intro && B.intro.p === 0 && B.intro.seen <= 0; if (!eye.isConnected) { const box = U.canvas.parentElement.querySelector('[data-blips]'); if (!box) return; box.appendChild(eye); } if (eye.hidden === on) eye.hidden = !on; if (!on) return;
+    const q = W.project(B.x, gy(B.x, B.z) + 8, B.z), e = 44, cx = q.w / 2, cy = q.h / 2; let x = q.x, y = q.behind ? q.h + 200 : q.y; const out = q.behind || x < e || x > q.w - e || y < 110 || y > q.h - 165;
+    if (out) { const dx = x - cx, dy = y - cy, k = Math.min((cx - e) / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? cy - 110 : q.h - 165 - cy) / Math.max(1e-3, Math.abs(dy))); x = cx + dx * k; y = cy + dy * k; eye.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); }
+    eye.classList.toggle('off', out); eye.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; const m = Math.round(dist(B, P())) + ' m'; if (eye.children[2].textContent !== m) eye.children[2].textContent = m;
+  }
+  const jab = () => Math.sin(Math.min(1, (B.intro ? B.intro.t : 0) % 0.75 / 0.3) * Math.PI);   // you! you! you!
+  function intro(dt) {
+    const I = B.intro, T0 = D.REST.giant, p = P(), y = gy(B.x, B.z); I.t += dt; B.point = I.p === 1;
+    if (I.p < 2) { look(I.p ? 9 : 5, dt); anim(dt, 0); grand(I.k * Math.min(1, 0.3 + (I.grow = (I.grow || 0) + dt * 1.6)), 0); put(); }
+    if (I.p === 0) {
+      if ((I.stomp -= dt) <= 0) { I.stomp = 2.3; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; W.burst(B.x + Math.cos(a) * 3, y + 0.4, B.z + Math.sin(a) * 3, '💨', 1, { spread: 1.5, up: 1.5, size: 1.3, life: 0.8 }); } const v = clamp(1.2 - dist(B, p) / 90, 0.3, 1); synth().noise(0.5, 0.16 * v, 85, 0.7); synth().chirp(62, 34, 0.5, 'sine', 0.16 * v); }
+      const d = dist(B, p); if (d > T0.far || I.t > T0.lost) { const q = I.moved > 1 ? null : stage(true); if (q) { I.moved = (I.moved || 0) + 1; W.burst(B.x, y + 5, B.z, '💨', 8, { spread: 5, up: 3, size: 1.6 }); B.x = q.x; B.z = q.z; I.t = I.grow = 0; I.stomp = 0.2; look(1e3, 1); return; } I.seen = 1; }
+      I.seen = d < 12 || seen() ? I.seen + dt : Math.max(0, I.seen - dt);
+      if (I.seen > 0.35) { I.p = 1; I.t = 0; line(B, D.REST.see, 5); { const q = 0.45; pop(B.x + (p.x - B.x) * q, gy(p.x, p.z) + 4.6, B.z + (p.z - B.z) * q, 'I SEE YOU!', '#ff5c5c', 2.6); } synth().chirp(90, 320, 0.5, 'sawtooth', 0.05); }
+    } else if (I.p === 1) {
+      if (I.t > T0.point) { const q = B.id === 'agent' || (B.R && B.R.chase) ? front(6) : arena(); I.p = 2; I.t = 0; I.from = { x: B.x, z: B.z }; I.to = q; W.burst(B.x, y + 2, B.z, '💨', 14, { spread: 7, up: 4, size: 1.8 }); synth().chirp(160, 900, T0.rush, 'sawtooth', 0.045); synth().noise(T0.rush, 0.09, 700, 0.5); }
+    } else {
+      const k = Math.min(1, I.t / T0.rush), e = k * k * (3 - 2 * k); B.x = I.from.x + (I.to.x - I.from.x) * e; B.z = I.from.z + (I.to.z - I.from.z) * e; look(20, dt); anim(dt, 12); grand(I.k + (1 - I.k) * Math.min(1, e * 1.1), Math.sin(Math.PI * k)); put();
+      if ((I.puff = (I.puff || 0) - dt) <= 0) { I.puff = 0.07; W.burst(B.x, gy(B.x, B.z) + 0.5, B.z, '💨', 2, { spread: 2, up: 2, size: 1.2, life: 0.6 }); }
+      if (k >= 1) { B.intro = null; B.hid = B.point = false; B.x = I.to.x; B.z = I.to.z; B.t0 = G.rt.t; anim(dt, 0); put(); enters(false); }
+    }
   }
   function front(d) {   // a free spot before you
     const p = P(), y = W.player.face || 0;
@@ -298,7 +350,9 @@ function attach(G, api) {
   let sizeK = 1; function setSize(k) { sizeK = k; W.avatar.scale.setScalar(k); W.bigK = 0; }
 
   // ------------------------------------------------------------------ open, hit, next phase, beaten
-  function openUp() {
+  // nobody is unbeatable: whoever misses his weak moment twice (R.tries) gets a shorter one for nothing (2027-01-01, the user: "make sure they do actually become vulnerable")
+  function winded() { openUp(); B.open *= 0.8; pop(B.x, gy(B.x, B.z) + B.h + 2.2, B.z, B.R.winded || 'OUT OF BREATH!', '#35e06a', 1.9); }
+  function openUp() { B.tries = 0;
     wipe(); B.act = null; const o = B.t.open, n = B.t.SEQ[B.ph].length; B.open = o[0] + (o[1] - o[0]) * clamp(1 - B.caught / Math.max(1, n * 0.6), 0, 1); B.got = 0; B.i = 0; B.caught = 0; B.up = 0; B.fam = 0; B.win = null; B.tg.length = 0; if (B.R && B.R.opened) B.R.opened(B);
     if (B.obj.userData.brolly) { B.obj.userData.brolly.visible = false; W.burst(B.x, gy(B.x, B.z) + 3, B.z, '☂️', 1, { spread: 1, up: 6, size: 1.2, life: 1.4 }); }
     pop(B.x, gy(B.x, B.z) + B.h + 1, B.z, 'OPEN!', '#ffc21f', 1.8); synth().chirp(500, 1500, 0.3, 'sine', 0.06); say('open', 3); W.burst(B.x, gy(B.x, B.z) + B.h, B.z, '💫', 8, { spread: 2, up: 3 });
@@ -338,6 +392,7 @@ function attach(G, api) {
     for (let i = B.things.length - 1; i >= 0; i--) { const e = B.things[i]; e.t += dt; if (e.tick) e.tick(e, e.t / e.secs); if (e.t >= e.secs) { W.removeObj(e.o); B.things.splice(i, 1); } }
     if (B.next && (B.next[1] -= dt) <= 0) { line(B, B.next[0], 5); B.next = null; }
     if (B.id === 'king') { garden(dt); const w = B.tiny ? 0.5 : 1; if (w !== sizeK) setSize(Math.abs(w - sizeK) < 0.02 ? w : sizeK + (w - sizeK) * Math.min(1, dt * 5)); }
+    if (B.intro) return intro(dt);
     if (B.leaving) { B.leaving -= dt; look(6, dt); anim(dt, 0); put(); if (B.leaving <= 0 && !B.next) leave(); return; }
     if ((B.shooT = (B.shooT || 0) - dt) <= 0) { B.shooT = 1; shoo(); }
     if (B.R && B.R.tick) { B.R.tick(B, dt); if (!B || B.leaving) return; }
@@ -361,7 +416,7 @@ function attach(G, api) {
       look(8, dt); if (d > t.near && !B.up) go(dt, t.near);
       if ((B.wait -= dt) <= 0 && free()) {
         const S = t.SEQ[B.ph];
-        if (B.i >= S.length) { if (B.R && B.R.end) { B.R.end(B); return; } if (B.id === 'king' && !B.ph) { B.i = 0; if (B.fairies.every(f => f.out || f.down > 0)) { B.wait = 0.5; } } else { openUp(); return; } }
+        if (B.i >= S.length) { if (B.R && B.R.end) { if (D.REST.BOSS[B.id] && (B.tries = (B.tries || 0) + 1) > (B.R.tries == null ? 2 : B.R.tries)) return winded(); B.R.end(B); return; } if (B.id === 'king' && !B.ph) { B.i = 0; if (B.fairies.every(f => f.out || f.down > 0)) { B.wait = 0.5; } if ((B.tries = (B.tries || 0) + 1) > 2) { for (const f of B.fairies) if (!f.out) { f.out = true; W.removeObj(f.o); } B.act = null; fold(); return; } } else { openUp(); return; } }
         if (B.i < S.length && B.wait <= 0) { const id = S[B.i]; B.w0 = F.here(); B.act = ((B.R && B.R.acts[id]) || ACT[id])(B); B.act.t = 0; B.act.id = id; if (Math.random() < 0.6 || B.i === 0) say(id, 2); }
       }
     }
@@ -372,12 +427,12 @@ function attach(G, api) {
   function anim(dt, v, dizzy) {
     B.sq = Math.max(0, (B.sq || 0) - dt * 4);
     if (B.R) { B.R.anim(B, dt, v, dizzy); B.obj.scale.set(1 + B.sq * 0.08, 1 - B.sq * 0.12, 1 + B.sq * 0.08); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } return; }
-    if (B.id === 'agent') { W.animate(B.obj, v, dt); hold(B.obj); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
+    if (B.id === 'agent') { W.animate(B.obj, v, dt); if (B.point && B.obj.userData.armR) { B.obj.userData.armR.rotation.x = 1.45; B.obj.userData.armR.rotation.z = 0; if (B.obj.userData.elbowR) B.obj.userData.elbowR.rotation.x = 0.05; B.obj.userData.armR.rotation.x += jab() * 0.22; } hold(B.obj); const k = B.obj.userData.mk; B.obj.scale.set(k * (1 + B.sq * 0.12), k * (1 - B.sq * 0.14), k * (1 + B.sq * 0.12)); B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 7) * 0.14 : 0; if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
     else if (B.id === 'tree') {
       const u = B.obj.userData, t = G.rt.t; B.slam = Math.max(0, (B.slam || 0) - dt); u.g.rotation.z = dizzy ? Math.sin(t * 6) * 0.09 : v ? Math.sin(t * 5) * 0.07 : Math.sin(t * 1.3) * 0.02; u.g.position.y = v ? Math.abs(Math.sin(t * 5)) * 0.25 : 0; u.g.rotation.x = dizzy ? -0.16 : 0;
-      u.arms.forEach((a, i) => { const s = i ? 1 : -1, up = B.lift ? B.lift[i] : 0, to = dizzy ? 0.95 : B.slam > 0 ? 1.35 : up * 2.9; a.rotation.x += (to - a.rotation.x) * Math.min(1, dt * (B.slam > 0 ? 22 : 8)); a.rotation.z += ((dizzy ? 0.15 : B.spin > 0 ? 1.4 : 0.45 - up * 0.3) * s + Math.sin(t * 1.7 + i) * 0.05 - a.rotation.z) * Math.min(1, dt * 9); });
+      u.arms.forEach((a, i) => { const s = i ? 1 : -1, up = B.lift ? B.lift[i] : 0, to = B.point ? (i ? 1.5 + jab() * 0.2 : 0.2) : dizzy ? 0.95 : B.slam > 0 ? 1.35 : up * 2.9; a.rotation.x += (to - a.rotation.x) * Math.min(1, dt * (B.slam > 0 ? 22 : 8)); a.rotation.z += ((dizzy ? 0.15 : B.spin > 0 ? 1.4 : 0.45 - up * 0.3) * s + Math.sin(t * 1.7 + i) * 0.05 - a.rotation.z) * Math.min(1, dt * 9); });
       B.obj.scale.set(1 + B.sq * 0.06, 1 - B.sq * 0.08, 1 + B.sq * 0.06); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; }
-    } else { const h = v ? Math.abs(Math.sin(G.rt.t * 9)) * 0.35 : 0; B.obj.children[0].position.y = h; B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 6) * 0.25 : v ? Math.sin(G.rt.t * 9) * 0.1 : 0; B.obj.scale.set(1 + B.sq * 0.12, 1 - B.sq * 0.16, 1 + B.sq * 0.12); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
+    } else { const stick = B.obj.userData.stick; if (stick) stick.rotation.x += ((B.point ? -1.3 - jab() * 0.2 : 0) - stick.rotation.x) * Math.min(1, dt * 10); const h = v ? Math.abs(Math.sin(G.rt.t * 9)) * 0.35 : 0; B.obj.children[0].position.y = h; B.obj.rotation.z = dizzy ? Math.sin(G.rt.t * 6) * 0.25 : v ? Math.sin(G.rt.t * 9) * 0.1 : 0; B.obj.scale.set(1 + B.sq * 0.12, 1 - B.sq * 0.16, 1 + B.sq * 0.12); if (B.spin > 0) { B.spin -= dt; B.obj.rotation.y += dt * 16; } }
   }
   const HINT = { stamp: 'Red: step out of it!', tape: 'Red: stand between the strips!', fine: 'Yellow: do not move!', sweep: 'Violet: roll under it (Shift + A or D + Space)!', ring: 'Orange: run out of it!', dust: 'Red: out of the sparkles!', dive: 'Out of her way, then hit her!', march: 'Find the gap!', hop: 'Step away, then jump the wave!', slam: 'Red: step out of the branch!', roots: 'Red: off the roots!', acorns: 'Red: out from under the acorns!', cage: 'Orange: run out of it!', squirrels: 'Find the gap!', sun: 'Stand in the sunbeam before he drinks it!' };
   const hint = () => (B.leaving ? '' : B.R && !(B.open > 0) ? (B.win ? B.win.hint : B.act ? B.t.HINT[B.act.id] || HINT[B.act.id] || '' : B.t.HINT.idle || '') : B.open > 0 ? (B.R ? B.t.tag.replace(/^\S+ /, '') : B.id === 'agent' ? 'Loophole! Hit him!' : 'He is stuck! Hit him!') : B.act ? HINT[B.act.id] || '' : B.fairies.some(f => f.down > 0 && !f.out) ? 'Hit the dizzy fairy!' : '');
@@ -395,7 +450,7 @@ function attach(G, api) {
   const kit = { K, M, GEO, ACT, LOW, TAU, tele, lane, lead, land, follow, thing, wipe, quick, say, pop, sfx, synth, look, front, openUp, go, pick, rnd, clamp, dist, gy, P };
   const Y = {
     add, kit, has: id => st()[id] === 'done',
-    start: (id, again) => start(id, again), leave, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
+    start: (id, again, giant) => start(id, again, giant), leave, ids: () => IDS.slice(), come: id => { if (!B && !wait) wait = { id, t: D.REST.warn, first: true, giant: true }; }, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
     meleeHit(p, f, w) {   // a step short of him while he is open (or of a fairy): you lunge, like at a figment
       if (!B || B.leaving) return false; const r = (w.reach || 1.6) + 0.5, list = B.fairies.filter(e => !e.out && e.down > 0).map(e => ({ x: e.o.position.x, z: e.o.position.z })); for (const e of B.tg) list.push(e); if (!B.hid && (!list.length || B.open > 0 || dist(B, p) < r + B.r)) list.push(B); if (!list.length) return false;
       const q = list.sort((a, b) => dist(a, p) - dist(b, p))[0], d = dist(q, p), far = d - r; if (far > 0 && far < 3.4 && (q !== B || B.open > 0)) { const e = { x: p.x + (q.x - p.x) / d * far, z: p.z + (q.z - p.z) / d * far }; W.collide(e, 0.4); p.x = e.x; p.z = e.z; } if (dist(q, p) > r + 1) return false;
@@ -403,7 +458,7 @@ function attach(G, api) {
     },
     help: secs => { if (!B || B.leaving || !(B.open > 0) || (B.fam || 0) >= D.FAMILY.boss.most) return false; B.fam = (B.fam || 0) + secs; B.open += secs; return true; },   // your family keeps him busy a little longer (cft-family.js)
     shotHit: (s, o) => hitAt(o.x, o.z, 0.5, s.w, null, true, o.y),
-    bar: () => (B && !B.leaving ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: B.open > 0, hint: hint() || 'Dodge the whole routine, then he is open' } : null),
+    bar: () => (B && !B.leaving && !B.intro ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: B.open > 0, hint: hint() || 'Dodge the whole routine, then he is open' } : null),
   };
 
   // ------------------------------------------------------------------ the gnome charge (G)
@@ -452,6 +507,7 @@ function attach(G, api) {
     const s = st();
     for (const id of IDS) {
       const n = colOf(id), t = T[id]; if (prev[id] == null) { prev[id] = n; continue; } if (n <= prev[id]) continue; const was = prev[id]; prev[id] = n; if (s[id]) continue;
+      if (paced() && n > t.after) { s[id] = 'due'; G.rest.listed(id); continue; }
       if (REG[id] && n > t.after) { s[id] = 'due'; const R = REG[id]; if (R.when && !R.when()) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.later }); if (G.hero) G.hero.ticker(t.later.replace(/^\S+\s/, ''), t.from, t.e); } continue; }
       if (n > t.after) { wait = wait || { id, t: 2.5, first: true }; continue; }
       t.warn.forEach((k, i) => { if (was <= t.after - k && n > t.after - k) { U.log.add({ kind: 'street', e: t.e, who: '', text: t.WARN[i] }); if (G.hero) G.hero.ticker(t.WARN[i].replace(/^\S+\s/, ''), REG[id] ? t.from : id === 'agent' ? 'Post' : id === 'tree' ? 'The park' : 'The garden', t.WARN[i].split(' ')[0]); } });
@@ -460,14 +516,21 @@ function attach(G, api) {
   const later = {};   // you lost, or walked away: not before then
   function due(dt) {   // somebody is on their way, or waits for you outside
     const s = st(); if (B || G.rt.race || G.rt.chase || (G.camp && G.camp.megaNear(80))) return;
-    if (!wait) { if (s.agent === 'on') wait = { id: 'agent', t: 6, again: true }; else if (s.king === 'on') wait = { id: 'king', t: T.king.back, again: true }; else if (s.tree === 'on') wait = { id: 'tree', t: T.tree.back, again: true }; else { if (restT > 0) { restT -= dt; return; } const id = IDS.find(q => REG[q] && (s[q] === 'due' || s[q] === 'on') && (!REG[q].when || REG[q].when()) && !(later[q] > G.rt.t)); if (!id) return; wait = { id, t: 2.5, first: s[id] === 'due', again: s[id] !== 'due' }; } }
+    if (!wait) { if (s.agent === 'on') wait = { id: 'agent', t: 6, again: true }; else if (s.king === 'on') wait = { id: 'king', t: T.king.back, again: true }; else if (s.tree === 'on') wait = { id: 'tree', t: T.tree.back, again: true }; else { if (restT > 0) { restT -= dt; return; } if (paced()) return nextOne(s); const id = IDS.find(q => REG[q] && (s[q] === 'due' || s[q] === 'on') && (!REG[q].when || REG[q].when()) && !(later[q] > G.rt.t)); if (!id) return; wait = { id, t: 2.5, first: s[id] === 'due', again: s[id] !== 'due' }; } }
     if (wait.home) { const h = wait.home; wait.home = null; h.x = P().x; h.z = P().z; wait.from = { x: h.x, z: h.z }; }
     wait.t -= dt; if (wait.from && dist(wait.from, P()) > 9) wait.t = 0;
-    if (wait.t > 0 || P().y - gy(P().x, P().z) > 2.5) return; const w = wait; wait = null; start(w.id, !w.first);
+    if (wait.t > 0 || P().y - gy(P().x, P().z) > 2.5) return; const w = wait; wait = null; start(w.id, !w.first, w.giant); if (w.giant) G.rest.met();
+  }
+  // Paced (cft-rest.js): somebody you have not finished with comes back by himself; a new one only once per sleep, a minute after you woke up, and he says so first
+  function nextOne(s) {
+    const may = q => !REG[q] || !REG[q].when || REG[q].when(), on = IDS.filter(q => REG[q] && s[q] === 'on' && may(q));
+    if (on.length) { const id = on.find(q => !(later[q] > G.rt.t)); if (id) wait = { id, t: 2.5, first: false, again: true }; return; }
+    if (!G.rest.ready() || P().y - gy(P().x, P().z) > 2.5) return; const id = G.rest.order().find(q => s[q] === 'due' && may(q)); if (!id) return;
+    wait = { id, t: D.REST.warn, first: true, giant: true }; G.rest.taunt(id, REG[id] ? id : VOICE[id]);
   }
   // you went into a building or came out of one (cft-inside.js stops our clock): he is there at once
   Y.tick = function (dt, paused) {
-    if (!alive) return; hud(); watch(dt); if (cd > 0 && !paused) { cd = Math.max(0, cd - dt); if (!cd) { U.feed('🍄', 'The gnomes are ready again (G)'); } }
+    if (!alive) return; hud(); watch(dt); pointer(); if (cd > 0 && !paused) { cd = Math.max(0, cd - dt); if (!cd) { U.feed('🍄', 'The gnomes are ready again (G)'); } }
     if (F.dying) { if (B && !B.leaving) { const id = B.id; line(B, LN(B).won[0], 5); leave(); if (REG[id]) later[id] = G.rt.t + T[id].back; else { wait = { id, t: id === 'agent' ? 14 : T.king.back, home: {}, again: true }; if (id !== 'agent') wait.home = null; } outT = 1; } return; }
     if (outT && free()) { outT = 0; F.heal(9999); if (wait && wait.id === 'agent') U.tip('💼 Percy is waiting for you on the pavement. Have something to eat first: you start again where you were in the fight.'); }
     if (paused || !dt || !free()) return;
@@ -476,7 +539,7 @@ function attach(G, api) {
   };
   Y.outside = () => { if (wait && wait.id === 'agent') wait.t = 0; else if (st().agent === 'on' && !B) wait = { id: 'agent', t: 0.8, again: true }; };
   Y.markers = list => { if (B) list.push({ x: B.x, z: B.z, color: '#ff3b30', r: 7, emoji: B.t.e, ring: '#1f1a3d' }); };
-  Y.destroy = function () { leave(); alive = false; for (const g of swarmL) W.scene.remove(g.o); swarmL = []; W.toughCars = false; W.onTough = null; if (btn) btn.hidden = true; WINGM.dispose(); SUNM.dispose(); RINGM.dispose(); };
+  Y.destroy = function () { leave(); alive = false; eye.remove(); for (const g of swarmL) W.scene.remove(g.o); swarmL = []; W.toughCars = false; W.onTough = null; if (btn) btn.hidden = true; WINGM.dispose(); SUNM.dispose(); RINGM.dispose(); };
   Y.test = { ACT, models: { king: kingObj, agent: percy, tree: oak, fairy, gnome }, season: i => season(i), tough: reinforce, hurt: (w, s) => hurt(w || { word: '' }, null, s), openUp: () => openUp(), get wait() { return wait; }, set wait(v) { wait = v; }, get swarmN() { return swarmL.length; }, cool0: () => { cd = 0; }, targets, prev };
   if (st().agent === 'done') reinforce(); hud(true);
   return Y;

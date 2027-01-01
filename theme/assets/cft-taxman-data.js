@@ -11,7 +11,7 @@ D.TAXMAN = {
   million: 1000000,
   rest: 10,            // you beat him: he stays away until you have so many millions more than the most you had then (the user, 2027-01-01)
   savings: true,       // the bank counts too, and is halved too (false: only the money in your pocket)
-  notice: 75,          // seconds from the first letter to "he is here" (play time)
+  notice: 150,         // (75 until 2027-01-01: now there is time to walk to a bank) seconds from the first letter to "he is here" (play time)
   again: 25,           // the same when you left the game in the middle of the fight
   countdown: 10,       // the last seconds are counted on the screen
   patience: 150,       // so long he waits for a fitting moment (not driving, no mission step running); after that he comes anyway, as soon as you can stand
@@ -77,19 +77,20 @@ D.TAXMAN = {
       saw: ['Now hold still. This is the part I do for pleasure.'],
       half: ['Look at it sparkle! It never even knew it was yours!'],
       receipt: ['Sign here. And here. And smile, that will be extra.'],
-      bye: ['Lovely doing business with you. See you at the next million. I have already put it in my diary, in glitter.'],
+      bye: ['Lovely doing business with you. See you at the next million. Unless you give it to charity first. Then I may not touch it. I hate that rule.'],
+      avoid: ['Good news! I am coming for your million. Bad news, for me: if you give it to charity before I land, I may not touch a penny. Any bank takes it. Please do not do that.'],
       lost: ['Paid? In full? Nobody has ever paid in full. What do I do with my hands now?'],
       deal: ['Take my stamp. And three days without me. I shall lie in a meadow and count nothing. Perhaps one flower.'],
     } },
   // what is written, not spoken
   NOTICE: [
-    ['📨 A letter from the sky', 'It says: "Congratulations on your million. We are so happy for us." Signed, the Tax Man.'],
-    ['📮 Second notice', 'It says: "I am putting on my good hat." He is on his way.'],
+    ['📨 A letter from the sky', 'It says: "Congratulations on your million. We are so happy for us. P.S. Money you give to charity I may not touch. Any bank takes it. Please do not." Signed, the Tax Man.'],
+    ['📮 Second notice', 'It says: "I am putting on my good hat." Give what is over your million to charity at a bank, and he turns round.'],
     ['🧾 FINAL NOTICE', 'It says: "Look up."'],
   ],
   BACK: ['🧾 Unfinished business', 'The Tax Man has kept your place. He is on his way back.'],
   RECEIPT: { head: 'OFFICE OF EVERYTHING YOU HAVE', no: 'Receipt no. ', rows: ['BEFORE', 'TAKEN', 'LEFT'], extras: [['Smiling in public', 0], ['Use of the pavement', 0], ['One sunset, partly cloudy', 0], ['Breathing, both ways', 0]], incl: 'included',
-    foot: 'Your things and your homes are still yours. He comes back at your next million.', beat: 'You know his routine now. Next time he can be beaten.', btn: 'I acknowledge this' },
+    foot: 'Your things and your homes are still yours. He comes back at your next million. To keep him away, give to charity before you get there: at any bank or community centre, once or as a standing order.', beat: 'You know his routine now. Next time he can be beaten.', btn: 'I acknowledge this' },
 };
 D.RPG.ACH.push(
   { id: 'taxman1', cat: 'Monsters', e: '🧾', n: 'Paid in Full', d: 'Beat the Tax Man', k: 'taxdown', c: 1, pts: 50, title: 'the Untaxable' },
