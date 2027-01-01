@@ -6523,7 +6523,7 @@ float cftWhole() {
     const fig = obj.userData && obj.userData.kind === 'person' ? obj : obj.children.find(c => c.userData && c.userData.kind === 'person');
     if (fig === obj) { const k = obj.scale.y || 1; sp.position.set(0, 1.75 + 0.7 / k, 0); sp.scale.multiplyScalar(1 / k); }
     else if (fig) sp.position.set(0, fig.position.y + 1.75 * (fig.scale.y || 1) + 0.7, 0);
-    else sp.position.set(0, (obj.userData && obj.userData.sayY) || 2.45, 0);
+    else sp.position.set((obj.userData && obj.userData.sayX) || 0, (obj.userData && obj.userData.sayY) || 2.45, 0);   // sayX: beside a tall boss, or the bar at the top of the screen covers it
     obj.add(sp);
     const bub = { obj, sp, t: secs || 3, hush: !answer && !!W.sayGate }; bubbles.push(bub);
     if (W.onBubble) W.onBubble(obj, String(text));   // the message log (cft-ui.js)

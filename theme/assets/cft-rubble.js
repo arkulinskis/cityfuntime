@@ -386,7 +386,7 @@ window.CFTRubble = { attach(G, api) {
         jump: B => leap(B, 3.1, 16, '👾'),
       } },
   };
-  for (const id in BOSS) { const R = BOSS[id]; R.anim = play; R.count = () => cnt('rb_' + id); R.bump = 'rubbledown'; R.phase = B => { W.burst(B.x, gy(B.x, B.z) + 2, B.z, B.t.chip, 18, { spread: 9, up: 5 }); }; R.opened = R.shut = R.leave = clearOwn; Y.add(id, R, T.BOSS[id]); }
+  for (const id in BOSS) { const R = BOSS[id]; R.anim = play; const make = R.make; R.make = t => { const o = make(t); o.userData.sayX = -2.9; o.userData.sayY = R.h * 0.72; return o; };   /* his words beside him: the boss bar would cover them */ R.count = () => cnt('rb_' + id); R.bump = 'rubbledown'; R.phase = B => { W.burst(B.x, gy(B.x, B.z) + 2, B.z, B.t.chip, 18, { spread: 9, up: 5 }); }; R.opened = R.shut = R.leave = clearOwn; Y.add(id, R, T.BOSS[id]); }
 
   // ------------------------------------------------------------------ what calls them
   const OF = {}; for (const id in T.BOSS) for (const q of T.BOSS[id].OF) OF[q] = id;

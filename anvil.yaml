@@ -525,7 +525,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=8529cca8de">
     <meta name="cft-asset" content="_/theme/cft-figures.js?v=23a70b42d7">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=554998d359">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=b578ec42c4">
     <meta name="cft-asset" content="_/theme/cft-fun.js?v=f44aecf413">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=8257d86bbf">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=02e79eea9d">
@@ -602,7 +602,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-encore-data.js?v=ddfb277add">
     <meta name="cft-asset" content="_/theme/cft-encore.js?v=d8ae832abf">
     <meta name="cft-asset" content="_/theme/cft-rubble-data.js?v=d78fff1e33">
-    <meta name="cft-asset" content="_/theme/cft-rubble.js?v=92728a6dd6">
+    <meta name="cft-asset" content="_/theme/cft-rubble.js?v=8de56537f3">
     <meta name="cft-asset" content="_/theme/cft-game.js?v=602e7e852c">
 package_name: City_Fun_Time
 runtime_options:
