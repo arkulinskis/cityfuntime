@@ -98,7 +98,7 @@ window.__heroOut = []; window.__heroDone = false;
       { const slip = () => Math.abs(Math.atan2(Math.sin(W.player.heading - W.player.moveYaw), Math.cos(W.player.heading - W.player.moveYaw)));
         W.controls.enabled = true; W.player.speed = 16; W.input.hold = true; W.input.jump = true; W.input.r = 1;
         let mx = 0; for (let i = 0; i < 20; i++) { sim(1); mx = Math.max(mx, slip()); }
-        const hopped = !!W.carAir();
+        const hopped = !!W.carAir(); if (mx <= 0.2) info('drift: speed ' + W.player.speed.toFixed(1) + ', busy ' + G.rt.busy + ', state ' + G.state() + ', ride ' + W.ride().mode + ', moved ' + Math.hypot(W.player.pos.x - pc.x, W.player.pos.z - pc.z).toFixed(1) + ', on ' + (W.roadAt ? W.roadAt(W.player.pos.x, W.player.pos.z) : '?') + ', cine ' + !!W.cine + ', overlays ' + document.querySelectorAll('.cft-ov').length);
         W.input.hold = false; W.input.r = 0; sim(40);
         ok(mx > 0.2 && slip() < 0.06 && !hopped && !W.carAir(), 'Space held on the road drifts (slide ' + mx.toFixed(2) + ' rad, then ' + slip().toFixed(2) + '), no hop');
         W.player.speed = 0; sim(2); }
@@ -378,8 +378,8 @@ window.__heroOut = []; window.__heroDone = false;
     if (dbg) {
       dbg.open();
       const btns = [...document.querySelectorAll('.cft-dbg [data-a]')];
-      let errs = 0; const bad = []; const toast0 = U.toast; U.toast = t => { if (/Cannot|undefined|is not|Error/.test(t)) { errs++; bad.push(t); } };
-      for (const b of btns) { b.click(); sim(2); }
+      let errs = 0, now = ''; const bad = []; const toast0 = U.toast; U.toast = t => { if (/Cannot|undefined|is not|Error/.test(t)) { errs++; bad.push(now + ': ' + t); } };
+      for (const b of btns) { now = b.textContent.trim(); b.click(); sim(2); }
       U.toast = toast0; G.debugGod = false;
       const txt = dbg.info();
       ok(btns.length >= 20 && errs === 0, 'every panel button runs (' + btns.length + ')' + (bad.length ? ': ' + bad.join(' / ') : ''));
