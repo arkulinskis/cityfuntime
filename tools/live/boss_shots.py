@@ -35,11 +35,11 @@ MOVE = r"""(async () => { const G = window.__cft, W = G.W, Y = G.payback, p = W.
   const wait = ms => new Promise(r => setTimeout(r, ms)); if (!Y.boss || Y.boss.id !== id) { if (Y.boss) Y.leave(); await wait(300); G.ui.closeAll(); G.rt.busy = false; Y.start(id); await wait(500); } const b = Y.boss; if (!b) return 'INFO ' + id + ' DID NOT COME'; if (b.ph < 2) b.ph = 2;
   const S = b.t.SEQ[2], acts = [...new Set([].concat(...b.t.SEQ))]; let was = null, done = false; const [k, n] = want.split(':');
   if (k === 'dizzy') { b.win = null; b.act = null; b.hp = Math.max(b.hp, 1); if (b.R.opened) b.R.opened(b); b.open = 5; } if (k === 'beaten') { b.win = null; b.act = null; b.ph = 2; b.hp = 0.001; b.open = 5; Y.test.hurt({ word: '' }); }
-  while (performance.now() - t0 < 26000) { await new Promise(requestAnimationFrame); const B = Y.boss; if (!B) break; W.cam.yaw = Math.atan2(-(B.x - p.x), -(B.z - p.z)); const a = B.act;
+  while (performance.now() - t0 < 8000) { await new Promise(requestAnimationFrame); const B = Y.boss; if (!B) break; W.cam.yaw = Math.atan2(-(B.x - p.x), -(B.z - p.z)); const a = B.act;
     if (k === 'up' || k === 'off') { const i = acts[+n % acts.length]; if (!a && !B.win && was !== i) { B.t.SEQ[2] = [i]; B.i = 0; } if (k === 'up' && a && a.id === i && a.t / a.T > 0.72) done = true; if (k === 'off' && was === i && !a) { await wait(110); done = true; } was = a ? a.id : was; }
     if (k === 'win') { if (!B.win && !a) { B.i = 99; B.t.SEQ[2] = [acts[0]]; } if (B.win && B.win.t && !B.w1) { B.w1 = performance.now(); } if (B.w1 && performance.now() - B.w1 > 900) done = true; }
     if (k === 'dizzy' && performance.now() - t0 > 700) done = true; if (k === 'beaten' && performance.now() - t0 > 1300) done = true; if (done) break; }
-  b.t.SEQ[2] = S; G.rt.hitstop = 3; const B = Y.boss || b, o = B.obj, y = o.position.y, f = o.rotation.y + 0.35, h = B.h || 4, d = 6.2; W.cine = { pos: { x: B.x - Math.sin(f) * d, y: y + h * 0.6, z: B.z - Math.cos(f) * d }, look: { x: B.x, y: y + h * 0.52, z: B.z }, fov: 50, t: 1e9 }; await wait(260); return 'INFO ' + id + ' ' + want + (done ? '' : ' NOT SEEN') + (B.act ? ' ' + B.act.id : ''); })()"""
+  b.t.SEQ[2] = S; G.rt.hitstop = 3; const B = Y.boss || b, o = B.obj, y = o.position.y, f = o.rotation.y + 0.35, h = B.h || 4, d = 6.2; W.cine = { pos: { x: B.x - Math.sin(f) * d, y: y + h * 0.6, z: B.z - Math.cos(f) * d }, look: { x: B.x, y: y + h * 0.52, z: B.z }, fov: 50, t: 1e9 }; await wait(260); return 'INFO ' + id + ' ' + want + (done ? '' : ' NOT SEEN (wait ' + (B.wait || 0).toFixed(1) + ', i ' + B.i + ', ph ' + B.ph + ', busy ' + G.rt.busy + ', win ' + !!B.win + ', open ' + (B.open || 0).toFixed(1) + ', menu ' + G.ui.isOpen() + ', state ' + G.state() + ', clock ' + G.rt.t.toFixed(1) + ')') + (B.act ? ' ' + B.act.id : ''); })()"""
 MOVES = ["up:0", "off:0", "up:1", "off:1", "up:2", "up:3", "off:3", "win", "dizzy", "beaten"]
 
 
@@ -67,7 +67,7 @@ def main():
     sf.write_text(json.dumps(steps), encoding="utf-8")
     env = dict(os.environ, WINDOW="1100,760")
     r = subprocess.run(["node", str(HERE / "gldrive.mjs"), "http://127.0.0.1:%d/?fresh=1&music=0&nointro=1&noperf=1%s" % (server.server_address[1], "&nomodels=1" if old else ""), str(sf), str(out)],
-                       capture_output=True, text=True, env=env, encoding="utf-8", errors="replace", timeout=600)
+                       capture_output=True, text=True, env=env, encoding="utf-8", errors="replace", timeout=900)
     server.shutdown()
     for line in r.stdout.splitlines():
         if "INFO" in line or any(k in line for k in ("EXCEPTION", "TIMEOUT", "EVAL ERROR", "driver error")):
