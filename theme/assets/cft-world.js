@@ -2564,6 +2564,18 @@ float cftWhole() {
     return false;
   }
   W.boxInHouse = boxInHouse;
+  // Does a parked car's box touch one that already stands there? (2026-12-31, the user: "parked cars still clip through each other": every piece of
+  // street laid its own row without looking at the others, so rows met in each other at corners, on both halves of a split street and on narrow ones)
+  let carsLeftOut = 0;
+  function carClash(x, z, ux, uz, b) {
+    const me = { x, z, ux, uz, hl: b.hl + 0.3, hw: b.hw + 0.15 }, seen = new Set();
+    for (const i of [-2.5, 2.5]) for (const j of [-2.5, 2.5]) for (const c of carBuckets.get(bkey(x + i, z + j)) || []) {
+      if (seen.has(c)) continue; seen.add(c);
+      const k = carBox2(c); if (carHit(me, carBoxAt(c.x, c.z, c.ux, c.uz, k))) return true;
+    }
+    return false;
+  }
+  W.parkedNear = (x, z, r) => { const out = new Set(); for (const l of carBuckets.values()) for (const c of l) if (!c.gone && Math.hypot(c.x - x, c.z - z) < r) out.add(c); return { list: [...out], leftOut: carsLeftOut }; };   // tests
   // a house of the next sub-tile arrives after the cars of this one: those that stand in it leave
   function evictCars(s) {
     for (const b of s.buildings) {
@@ -2613,6 +2625,7 @@ float cftWhole() {
             const van = rnd() < 0.18, q2 = rnd(), sp = van ? null : q2 < 0.45 ? 0 : q2 < 0.78 ? 1 : 2;  // hatchback, saloon, SUV
             if (boxInHouse(x, z, ux, uz, CAR_BOX[van ? 3 : sp].hl + 0.2, CAR_BOX[van ? 3 : sp].hw + 0.2)) continue;   // the house stands over the kerb here
             if (Math.abs(groundAt(x + ux * 2, z + uz * 2) - groundAt(x - ux * 2, z - uz * 2)) > 1.3 || Math.abs(groundAt(x - uz, z + ux) - groundAt(x + uz, z - ux)) > 0.7) continue;   // nobody parks on the side of a trench (beside a tunnel mouth)
+            if (carClash(x, z, ux, uz, CAR_BOX[van ? 3 : sp])) { carsLeftOut++; continue; }
             const pc = { x, z, yaw, ux, uz, van, tint, sp };
             const list = van ? P.van : P['car' + sp];
             pc.prop = indexProp(s, van ? 'van' : 'car', list.length / 4, x, z, van ? { car: pc, tint } : { car: pc, tint, sp });

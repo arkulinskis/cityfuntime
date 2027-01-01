@@ -38,6 +38,11 @@ window.__trafficOut = []; window.__trafficDone = false;
     ok(C.cars < C.car * 0.002, 'no car stands in another one: ' + pc(C.cars, C.car) + ' of the time'); ok(C.parked < C.car * 0.01, 'none drives through a parked one: ' + pc(C.parked, C.car)); ok(C.house < C.car * 0.01, 'none sticks in a house: ' + pc(C.house, C.car));
     ok(C.car / C.frames > 8 && C.sp / C.car > 3, 'and the traffic flows'); ok(longest < 45, 'nobody waits for ever (' + longest.toFixed(0) + ' s)'); ok(C.jump === 0, 'no car jumps (' + C.jump + ')');
 
+    // parked cars: every pair in reach
+    { const { list: Q, leftOut } = W.parkedNear(p.x, p.z, 900); let bad = 0, deep = 0; const ex = [];
+      for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) { if (Math.abs(Q[i].x - Q[j].x) > 6 || Math.abs(Q[i].z - Q[j].z) > 6) continue; const d = depth(parked(Q[i]), parked(Q[j])); if (d > 0.02) { bad++; deep = Math.max(deep, d); if (ex.length < 4) ex.push(Q[i].x.toFixed(0) + ',' + Q[i].z.toFixed(0) + (Q[i].loose || Q[j].loose ? ' loose' : '')); } }
+      ok(Q.length > 40 && !bad, 'no parked car stands in another one: ' + bad + ' pairs of ' + Q.length + ' cars, deepest ' + deep.toFixed(2) + ' m ' + ex.join(' | ') + ' (' + leftOut + ' spots left empty)'); }
+
     // your own car: a driver who holds the gas and steers badly
     s.owned.car = true; const q0 = sp(0, 200); W.teleport(q0.x, q0.z, q0.yaw); G.stepSim(5); G.setRide('car'); G.stepSim(5);
     const Y = { f: 0, wall: 0, parked: 0, cars: 0, dw: 0, dp: 0, dc: 0, m: 0, lx: p.x, lz: p.z, sw: 0 };
