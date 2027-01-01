@@ -139,7 +139,7 @@ window.CFTRubble = { attach(G, api) {
   }
   const waves = (B, n, chip, gap) => ({ T: 0.9 + n * (gap || 0.75), hold: 1, n: 0, upd() { const at = 0.55 + this.n * (gap || 0.75); if (this.t > at && this.n < n) { this.n++; M.wave(B, { mul: 0.8, v: 9.5, R: 17 }, B.x, B.z); B.sq = 1; W.burst(B.x, gy(B.x, B.z) + 0.6, B.z, chip, 8, { spread: 5, up: 4 }); synth().noise(0.4, 0.09, 600, 0.4); } }, fire() {} });
   function orbit(B) {   // the ball on its chain, once or twice round her: jump it
-    const q = tele({ shape: 'circle', hue: 'jump', x: B.x, z: B.z, r: 9 }), o = new THREE.Group(), b = WBALL(), T0 = 1.3 * quick(), turns = 1 + (B.ph > 1 ? 1 : 0); b.position.set(0, 0.95, -7.5); o.add(b); for (let i = 1; i < 8; i++) { const c = K.shape('rb_link', m => { m.add(ring(0.2, 0.07), 0x6f7b8f, 0, 0, 0, HP, 0, 0); }); c.position.set(0, 0.95, -i * 0.85); c.rotation.z = i % 2 ? HP : 0; o.add(c); }
+    const q = tele({ shape: 'circle', hue: 'jump', x: B.x, z: B.z, r: 9 }), o = new THREE.Group(), b = WBALL(), T0 = 1.3 * quick(), turns = 1 + (B.ph > 1 ? 1 : 0); b.position.set(0, 0.95, -7.5); o.add(b); for (let i = 1; i < 15; i++) { const c = K.shape('rb_link', m => { m.add(ring(0.2, 0.07), 0x6f7b8f, 0, 0, 0, HP, 0, 0); }); c.position.set(0, 0.95, -i * 0.45); c.rotation.z = i % 2 ? HP : 0; o.add(c); }
     thing(o, 99); const e = B.things[B.things.length - 1]; let nn = 0;
     return { T: T0 * turns, hold: 1, upd() { const s = (this.t % T0) / T0; q.k = s; o.position.set(B.x, gy(B.x, B.z), B.z); o.rotation.y = B.obj.rotation.y - s * s * TAU; if (turns > 1 && this.t >= T0 && !nn) { nn = 1; land({ hue: 'jump', push: 8 }); sfx('whoosh'); } }, fire() { land({ hue: 'jump', push: 8 }); sfx('whoosh'); e.t = 0; e.secs = 0.35; e.tick = (c, s) => { c.o.rotation.y -= 0.3; c.o.scale.setScalar(Math.max(0.05, 1 - s)); }; } };
   }
@@ -291,7 +291,7 @@ window.CFTRubble = { attach(G, api) {
       },
       move(B, dt, v, dizzy) { const u = B.obj.userData; u.wheel.rotation.x -= dt * (dizzy ? 2 : v || B.win || (B.act && B.act.id === 'ride') ? 14 : 2.5); if (B.win) u.g.rotation.z = -0.22; },
       end(B) {   // rings round you: now near, now far
-        const p = P(); let a = Math.atan2(B.z - p.z, B.x - p.x), t = 0, rang = 0; moment(B, 8, 'He rides round you: hit him as he comes close!', 'HIT HIM AS HE PASSES!', 'circle', { still: true, hit() { G.sfx.bonk(); opened(B, 'WIPEOUT!'); }, miss() { B.obj.rotation.z = 0; },
+        const p = P(); let a = Math.atan2(B.z - p.z, B.x - p.x), t = 0, rang = 0; moment(B, 8, 'He rides round you: hit him as he comes close!', 'HIT HIM AS HE PASSES!', 'circle', { still: true, hit() { if (t < 0.9) return; G.sfx.bonk(); opened(B, 'WIPEOUT!'); }, miss() { B.obj.rotation.z = 0; },
           upd(dt) { t += dt; const p2 = P(), r = 4 - Math.sin(t * 2.1) * 2.1, w = (9.5 + B.ph) / Math.max(2.4, r); a += w * dt; const e = { x: p2.x + Math.cos(a) * r, z: p2.z + Math.sin(a) * r }, dx = e.x - B.x, dz = e.z - B.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, 15 * dt), q = { x: B.x + dx / d * s, z: B.z + dz / d * s }; W.collide(q, 0.6); B.x = q.x; B.z = q.z; B.v = 9; B.obj.rotation.y = Math.atan2(-dx, -dz); if (dist(B, p2) < 2.9 && G.rt.t > rang) { rang = G.rt.t + 1; synth().chirp(2100, 2100, 0.07, 'sine', 0.07); pop(B.x, gy(B.x, B.z) + 4, B.z, 'RING!', '#ffffff', 0.9); } } });
       },
       acts: {
