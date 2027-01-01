@@ -130,6 +130,10 @@
     },
     emojiFont: emojiFont,
     load: function (step) { return emoji.then(function () { return chain(ALL, step); }); },   // the 3D icons are drawn once: the font first
+    warm: function () {   // the visitor is about to play: have the engine's files come already, without running them yet
+      if (CFT._warm) return; CFT._warm = true;
+      ALL.forEach(function (n) { if (loaded[n]) return; var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = assetUrl(n); document.head.appendChild(l); });
+    },
     load3d: function () { return chain(['three.min.js', 'three-gltf.js', 'cft-honk.js']); },   // the live goose on the landing page (cft-land.js)
     key: function () { return 'save.' + (CFT.me ? CFT.me.id : 'guest'); },
     local: function (who) { return get(who ? 'save.' + who : CFT.key(), null); },

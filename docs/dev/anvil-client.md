@@ -210,7 +210,7 @@ the menu (listeners added on `show`, removed on `hide`).
 
 | Page | Address / who | What it does | Server / engine calls |
 |---|---|---|---|
-| `Landing` | `#landing`, anyone | Static marketing copy in the template; toggles `guest_cta`/`member_cta`; the YouTube cover swaps to a `youtube-nocookie` iframe on click (`YT_VIDEO`). | none |
+| `Landing` | `#landing`, anyone | Static marketing copy in the template; toggles `guest_cta`/`member_cta`; its hero is also in the page's head and shows before Anvil starts (see "The first screen"); the YouTube cover swaps to a `youtube-nocookie` iframe on click (`YT_VIDEO`). | none |
 | `Play` | `#play`, anyone | Full screen, **no Shell layout**; contains one `client_code/Components/Game`. | via Game |
 | `Life` | `#life`, user (the members' `HOME`) | `cft.prepare()` + `cft.view("life")`; welcome card (`welcome_box`, `adopt_note`) or the scrapbook (`_draw`). | `get_save`/`put_save` via the bridge |
 | `Quests` | `#quests/<all\|active\|open\|done\|locked>`, anyone | `cft.prepare()`, `cft.view("quests", filter)`; filter buttons use `router.replace`; `open_mission(id)` opens `client_code/Dialogs/Mission` with `alert(...)`; "track" → `cft.track`, "play" → `router.go("play")`. | bridge |
@@ -250,7 +250,7 @@ sequenceDiagram
     participant K as cft-kit.js (window.CFT)
     participant E as Engine (CFTGame.mount)
 
-    B->>B: head_html: app-kit.js, legal-kit.js, cft-kit.js (window.CFT), cft-asset metas
+    B->>B: head_html: app-kit.js, cft-kit.js (window.CFT), the first screen (#cft-boot), cft-asset metas
     B->>S: run startup module
     S->>SG: start() (error handler, idle listeners)
     S->>S: legal.setup(LEGAL_THEME)
@@ -309,3 +309,22 @@ sequenceDiagram
 - [ ] No edits to kit files (`client_code/legal.py`, `theme/assets/legal-kit.js`, `theme/assets/ark-music.js`).
 - [ ] `theme/assets` changed → `python tools/assets.py` was run and `anvil.yaml` hashes are in the diff.
 - [ ] `python tools/check.py` → ALL CHECKS PASSED; `python -I tools/ui_test.py` → ALL UI TESTS PASSED for page changes.
+
+## The first screen (2027-01-01)
+
+Anvil's runtime and the first trip to the server take one to several seconds before any Form can be drawn. Until then the script in
+`anvil.yaml` → `native_deps.head_html` (after `cft-kit.js`) shows `#cft-boot`:
+
+- **Address empty or `#landing`, and no member's save in this browser:** the landing page's own hero, from `<template id="cft-first">`.
+  `tools/assets.py` (`first_screen`) writes that template from `client_code/Pages/Landing` and `client_code/Layouts/Shell`: edit those,
+  then run it. It uses app.css, so it looks the same as the page that replaces it.
+- **Any other page, or a member:** the app's sign and a running bar, as before.
+
+The address box works at once: what was typed goes to `sessionStorage` (`cityfuntime.addr`), the address becomes `#play`, the engine
+starts loading beside Anvil, and the sign with the bar shows until the game page is there. When the real page mounts,
+`cft-land.js` calls `CFT_FIRST.give(root)`: it takes over the picture, the text, the cursor and how far you had scrolled.
+
+**Anvil's own cost** (nothing here can change it): the document with the whole app in it, its style sheets, jQuery, Skulpt, the runner,
+and `get_me`. Theme files are sent with `no-store`, so every visit fetches them again, and Anvil builds a page's template twice, so a
+plain `src` or `poster` is downloaded twice. That is why pictures on the landing page carry `data-src`, `data-srcset`, `data-poster` or
+`data-bg`; `cft-land.js` fetches them.

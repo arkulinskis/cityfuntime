@@ -7,10 +7,13 @@
          (data-ledge = ground, data-mons = who stands there first). Styles: app.css "landing".
          The goose at the top: a picture first, then the same scene live in 3D (theme/assets/cft-honk.js).
          The other monsters stay a secret (2026-12-27): dark shapes only, no names, no list.
-         Keep .lp-hero and its sign-up link (tests look for them). -->
+         Keep .lp-hero and its sign-up link (tests look for them).
+         FAST (2027-01-01): the hero below is also copied into the page's head by tools/assets.py (<template id="cft-first">), so it shows
+         before Anvil has started; after changing it run tools/assets.py. Pictures carry data-src / data-srcset / data-poster / data-bg and
+         are fetched by cft-land.js when they are near: Anvil builds a page twice, and a plain src was downloaded twice each time. -->
     <div class="page-landing" anvil:dom-node="land">
 <section class="lp-hero" data-hour="12,12.4">
-  <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=5"><img class="land-art" src="_/theme/land-goose.webp?v=5" srcset="_/theme/land-goose-s.webp?v=5 1440w, _/theme/land-goose.webp?v=5 2560w" sizes="100vw" width="2560" height="1259" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
+  <picture><source media="(max-width: 760px)" data-srcset="_/theme/land-goose-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-goose.webp?v=5" data-srcset="_/theme/land-goose-s.webp?v=5 1440w, _/theme/land-goose.webp?v=5 2560w" sizes="100vw" width="2560" height="1259" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
   <div class="land-copy"><div class="land-title">
     <h1>There's a giant goose on your street.</h1>
     <p class="lp-lead"><span>City Fun Time rebuilds your real neighbourhood in 3D, straight from the map. Then the monsters move in.</span></p>
@@ -24,13 +27,13 @@
 
 <section class="land-day" data-hours="12.5,17.2,18.6,19.4,20.1,21,22.5" aria-label="A day on your street">
   <div class="land-stage">
-    <picture><source media="(max-width: 760px)" srcset="_/theme/land-hour0-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour0.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt="A real city street in the game at noon, with you standing in the middle of the road"></picture>
-    <picture style="opacity:0"><source media="(max-width: 760px)" srcset="_/theme/land-hour1-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour1.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt=""></picture>
-    <picture style="opacity:0"><source media="(max-width: 760px)" srcset="_/theme/land-hour2-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour2.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt=""></picture>
-    <picture style="opacity:0"><source media="(max-width: 760px)" srcset="_/theme/land-hour3-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour3.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt=""></picture>
-    <picture style="opacity:0"><source media="(max-width: 760px)" srcset="_/theme/land-hour4-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour4.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt=""></picture>
-    <picture style="opacity:0"><source media="(max-width: 760px)" srcset="_/theme/land-hour5-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour5.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt=""></picture>
-    <picture style="opacity:0"><source media="(max-width: 760px)" srcset="_/theme/land-hour6-tall.webp?v=5"><img class="land-art" src="_/theme/land-hour6.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt=""></picture>
+    <picture><source media="(max-width: 760px)" data-srcset="_/theme/land-hour0-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour0.webp?v=5" width="1920" height="1200" decoding="async" alt="A real city street in the game at noon, with you standing in the middle of the road"></picture>
+    <picture style="opacity:0"><source media="(max-width: 760px)" data-srcset="_/theme/land-hour1-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour1.webp?v=5" width="1920" height="1200" decoding="async" alt=""></picture>
+    <picture style="opacity:0"><source media="(max-width: 760px)" data-srcset="_/theme/land-hour2-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour2.webp?v=5" width="1920" height="1200" decoding="async" alt=""></picture>
+    <picture style="opacity:0"><source media="(max-width: 760px)" data-srcset="_/theme/land-hour3-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour3.webp?v=5" width="1920" height="1200" decoding="async" alt=""></picture>
+    <picture style="opacity:0"><source media="(max-width: 760px)" data-srcset="_/theme/land-hour4-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour4.webp?v=5" width="1920" height="1200" decoding="async" alt=""></picture>
+    <picture style="opacity:0"><source media="(max-width: 760px)" data-srcset="_/theme/land-hour5-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour5.webp?v=5" width="1920" height="1200" decoding="async" alt=""></picture>
+    <picture style="opacity:0"><source media="(max-width: 760px)" data-srcset="_/theme/land-hour6-tall.webp?v=5"><img class="land-art" data-src="_/theme/land-hour6.webp?v=5" width="1920" height="1200" decoding="async" alt=""></picture>
     <ol class="land-says">
       <li class="on"><h2>This is your street.</h2><p><span>The real one. Buildings, parks, house numbers and shop names come straight from the map.</span></p></li>
       <li><h2>You start with $20 and a couch.</h2><p><span>The couch is Cousin Max's. 256 missions are waiting at real places near you.</span></p></li>
@@ -46,7 +49,7 @@
 <svg class="land-cut flip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 100 102 0"/><path d="M-2 100 102 0"/></svg>
 
 <section class="land-scene" data-hour="22.6,23">
-  <video muted loop playsinline preload="none" poster="_/theme/land-fight.webp?v=5" data-src="_/theme/land-fight.mp4?v=5" aria-label="At night, a player with a rubber chicken turns a crossing into a glowing dance floor and the monsters around them have to dance; then they swing a guitar and fire a gnome bazooka"></video>
+  <video muted loop playsinline preload="none" data-poster="_/theme/land-fight.webp?v=5" data-src="_/theme/land-fight.mp4?v=5" aria-label="At night, a player with a rubber chicken turns a crossing into a glowing dance floor and the monsters around them have to dance; then they swing a guitar and fire a gnome bazooka"></video>
   <div class="land-say"><h2>Hit them with whatever you've got.</h2><p><span>Twenty-five silly weapons, from a stale baguette to a gnome bazooka. Or play them a song they can't resist.</span></p></div>
   <span class="land-ground" data-ledge="0.04,0.96" data-mons="tomato,bin,rat"></span>
 </section>
@@ -54,24 +57,24 @@
 
 <section class="land-moon" data-hour="23,24.6">
   <div class="land-say mid"><h2>The goose is the polite one.</h2><p><span>Twenty-seven other kinds of trouble live in your city, and six people who think they run it. You'll know them when they bite.</span></p></div>
-  <ul class="land-roofs" role="img" aria-label="Eight dark shapes of monsters you have not met yet, on the roofs in front of a huge moon"><li style="--t:38"><i style="--x:233;--y:0;--w:218;--h:230"></i><b><em></em></b></li><li style="--t:24"><i style="--x:0;--y:0;--w:231;--h:230"></i><b></b></li><li style="--t:52"><i style="--x:453;--y:0;--w:120;--h:230"></i><b></b></li><li style="--t:16"><i style="--x:575;--y:0;--w:260;--h:222"></i><b><em></em></b></li><li style="--t:30"><i style="--x:262;--y:232;--w:260;--h:216"></i><b></b></li><li style="--t:46"><i style="--x:0;--y:232;--w:260;--h:217"></i><b><em></em></b></li><li style="--t:20"><i style="--x:524;--y:232;--w:260;--h:203"></i><b></b></li><li style="--t:40"><i style="--x:0;--y:451;--w:260;--h:163"></i><b></b></li></ul>
+  <ul class="land-roofs" data-bg="land-shadows.webp?v=5" role="img" aria-label="Eight dark shapes of monsters you have not met yet, on the roofs in front of a huge moon"><li style="--t:38"><i style="--x:233;--y:0;--w:218;--h:230"></i><b><em></em></b></li><li style="--t:24"><i style="--x:0;--y:0;--w:231;--h:230"></i><b></b></li><li style="--t:52"><i style="--x:453;--y:0;--w:120;--h:230"></i><b></b></li><li style="--t:16"><i style="--x:575;--y:0;--w:260;--h:222"></i><b><em></em></b></li><li style="--t:30"><i style="--x:262;--y:232;--w:260;--h:216"></i><b></b></li><li style="--t:46"><i style="--x:0;--y:232;--w:260;--h:217"></i><b><em></em></b></li><li style="--t:20"><i style="--x:524;--y:232;--w:260;--h:203"></i><b></b></li><li style="--t:40"><i style="--x:0;--y:451;--w:260;--h:163"></i><b></b></li></ul>
 </section>
 <svg class="land-cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 100 102 0"/><path d="M-2 100 102 0"/></svg>
 
 <section class="land-scene" data-hour="25,25.8">
-  <video muted loop playsinline preload="none" poster="_/theme/land-glide.webp?v=5" data-src="_/theme/land-glide.mp4?v=5" aria-label="The player glides over the lit city at night under a red cape"></video>
+  <video muted loop playsinline preload="none" data-poster="_/theme/land-glide.webp?v=5" data-src="_/theme/land-glide.mp4?v=5" aria-label="The player glides over the lit city at night under a red cape"></video>
   <div class="land-say"><h2>Stairs are for other people.</h2><p><span>Climb any wall. Sling a web at the next one. Step off the roof and open your cape.</span></p></div>
 </section>
 <svg class="land-cut flip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 100 102 0"/><path d="M-2 100 102 0"/></svg>
 
 <section class="land-scene" data-hour="25.9,26.7">
-  <video muted loop playsinline preload="none" poster="_/theme/land-car.webp?v=5" data-src="_/theme/land-car.mp4?v=5" aria-label="A yellow car drives over a boost pad and through burning rings on a street at night"></video>
+  <video muted loop playsinline preload="none" data-poster="_/theme/land-car.webp?v=5" data-src="_/theme/land-car.mp4?v=5" aria-label="A yellow car drives over a boost pad and through burning rings on a street at night"></video>
   <div class="land-say right"><h2>A perfectly normal commute.</h2><p><span>Get in a car and the street grows ramps, loops and rings of fire.</span></p></div>
 </section>
 <svg class="land-cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 100 102 0"/><path d="M-2 100 102 0"/></svg>
 
 <section class="land-scene" data-hour="26.8,28.4">
-  <img class="land-art" src="_/theme/land-lava.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt="The whole street has turned to glowing lava and giant donuts float on it">
+  <img class="land-art" data-src="_/theme/land-lava.webp?v=5" width="1920" height="1200" decoding="async" alt="The whole street has turned to glowing lava and giant donuts float on it">
   <div class="land-say"><h2>Some nights the floor is lava.</h2><p><span>Others it rains cats and dogs. Two dozen street events, no warning.</span></p></div>
   <span class="land-ground" data-ledge="0.02,0.98" data-mons="duck,tomato"></span>
 </section>
@@ -80,24 +83,24 @@
 <section class="land-dawn" data-hour="29.4,31.5">
   <div class="land-say mid"><h2>Same sun, any city.</h2><p><span>Type an address and the game builds it from OpenStreetMap, with the real hills. These four are all from the game.</span></p></div>
   <div class="land-posts">
-    <figure class="land-card-post a land-shot"><img src="_/theme/land-montreal.webp?v=5" width="1500" height="1031" loading="lazy" decoding="async" alt="Carré Saint-Louis in Montréal at sunrise, seen from above in the game"><figcaption>Carré Saint-Louis, Montréal</figcaption></figure>
-    <figure class="land-card-post b land-shot"><img src="_/theme/land-riga.webp?v=5" width="1100" height="756" loading="lazy" decoding="async" alt="The Freedom Monument in Riga with its canal and parks at dusk in the game"><figcaption>Freedom Monument, Riga</figcaption></figure>
-    <figure class="land-card-post c land-shot"><img src="_/theme/land-paris.webp?v=5" width="1100" height="756" loading="lazy" decoding="async" alt="Place des Vosges in Paris under a pink sky in the game"><figcaption>Place des Vosges, Paris</figcaption></figure>
-    <figure class="land-card-post d land-shot"><img src="_/theme/land-newyork.webp?v=5" width="1100" height="756" loading="lazy" decoding="async" alt="Washington Square Park in New York at night in the game"><figcaption>Washington Square, New York</figcaption></figure>
+    <figure class="land-card-post a land-shot"><img data-src="_/theme/land-montreal.webp?v=5" width="1500" height="1031" decoding="async" alt="Carré Saint-Louis in Montréal at sunrise, seen from above in the game"><figcaption>Carré Saint-Louis, Montréal</figcaption></figure>
+    <figure class="land-card-post b land-shot"><img data-src="_/theme/land-riga.webp?v=5" width="1100" height="756" decoding="async" alt="The Freedom Monument in Riga with its canal and parks at dusk in the game"><figcaption>Freedom Monument, Riga</figcaption></figure>
+    <figure class="land-card-post c land-shot"><img data-src="_/theme/land-paris.webp?v=5" width="1100" height="756" decoding="async" alt="Place des Vosges in Paris under a pink sky in the game"><figcaption>Place des Vosges, Paris</figcaption></figure>
+    <figure class="land-card-post d land-shot"><img data-src="_/theme/land-newyork.webp?v=5" width="1100" height="756" decoding="async" alt="Washington Square Park in New York at night in the game"><figcaption>Washington Square, New York</figcaption></figure>
   </div>
 </section>
 
 <section class="land-morning" data-hour="32,35.4">
   <div class="land-say mid"><h2>And Nonna Rosa still needs her basil.</h2></div>
-  <ul class="land-folk"><li><i style="--x:0;--y:0;--w:119;--h:441"></i><span>Cousin Max</span></li><li><i style="--x:893;--y:0;--w:196;--h:374"></i><span>Zoe</span></li><li><i style="--x:673;--y:0;--w:117;--h:378"></i><span>Priya</span></li><li><i style="--x:239;--y:0;--w:116;--h:425"></i><span>Jay</span></li><li><i style="--x:792;--y:0;--w:99;--h:375"></i><span>Nonna Rosa</span></li><li><i style="--x:460;--y:0;--w:211;--h:378"></i><span>Kai</span></li><li><i style="--x:1222;--y:0;--w:131;--h:361"></i><span>Luna</span></li><li><i style="--x:1091;--y:0;--w:129;--h:364"></i><span>Dmitri</span></li><li><i style="--x:1461;--y:0;--w:101;--h:328"></i><span>Noor</span></li><li><i style="--x:121;--y:0;--w:116;--h:430"></i><span>Benny</span></li><li><i style="--x:1355;--y:0;--w:104;--h:358"></i><span>Prof. Okafor</span></li><li><i style="--x:357;--y:0;--w:101;--h:381"></i><span>Sam</span></li></ul>
+  <ul class="land-folk" data-bg="land-people.webp?v=5"><li><i style="--x:0;--y:0;--w:119;--h:441"></i><span>Cousin Max</span></li><li><i style="--x:893;--y:0;--w:196;--h:374"></i><span>Zoe</span></li><li><i style="--x:673;--y:0;--w:117;--h:378"></i><span>Priya</span></li><li><i style="--x:239;--y:0;--w:116;--h:425"></i><span>Jay</span></li><li><i style="--x:792;--y:0;--w:99;--h:375"></i><span>Nonna Rosa</span></li><li><i style="--x:460;--y:0;--w:211;--h:378"></i><span>Kai</span></li><li><i style="--x:1222;--y:0;--w:131;--h:361"></i><span>Luna</span></li><li><i style="--x:1091;--y:0;--w:129;--h:364"></i><span>Dmitri</span></li><li><i style="--x:1461;--y:0;--w:101;--h:328"></i><span>Noor</span></li><li><i style="--x:121;--y:0;--w:116;--h:430"></i><span>Benny</span></li><li><i style="--x:1355;--y:0;--w:104;--h:358"></i><span>Prof. Okafor</span></li><li><i style="--x:357;--y:0;--w:101;--h:381"></i><span>Sam</span></li></ul>
   <span class="land-ground" data-ledge="0.02,0.98" data-mons="duck,cone"></span>
 </section>
 
 <section class="land-love" data-hour="35.5,42">
   <div class="land-say mid"><h2>Get married.<br>The cat has the rings.</h2><p><span>Bring flowers, be charming, propose somewhere nice, and the whole neighbourhood turns up to cry.</span></p></div>
   <div class="land-album">
-    <figure class="land-card-post w land-shot"><video muted loop playsinline preload="none" poster="_/theme/land-wedding.webp?v=5" data-src="_/theme/land-wedding.mp4?v=5" aria-label="A wedding in the park: the bride walks in, the couple kiss under an arch of flowers, she throws the bouquet and they dance under strings of lights"></video><figcaption>Everybody came</figcaption></figure>
-    <figure class="land-card-post m land-shot"><img src="_/theme/land-cinema.webp?v=5" width="1280" height="800" loading="lazy" decoding="async" alt="Two friends share popcorn in the red seats of a small cinema in the game"><figcaption>Sunday, at the movies</figcaption></figure>
+    <figure class="land-card-post w land-shot"><video muted loop playsinline preload="none" data-poster="_/theme/land-wedding.webp?v=5" data-src="_/theme/land-wedding.mp4?v=5" aria-label="A wedding in the park: the bride walks in, the couple kiss under an arch of flowers, she throws the bouquet and they dance under strings of lights"></video><figcaption>Everybody came</figcaption></figure>
+    <figure class="land-card-post m land-shot"><img data-src="_/theme/land-cinema.webp?v=5" width="1280" height="800" decoding="async" alt="Two friends share popcorn in the red seats of a small cinema in the game"><figcaption>Sunday, at the movies</figcaption></figure>
   </div>
 </section>
 
@@ -154,7 +157,7 @@
 <svg class="land-cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 100 102 0"/><path d="M-2 100 102 0"/></svg>
 
 <section class="land-scene land-end" data-hour="44.5,45.6">
-  <img class="land-art" src="_/theme/land-night.webp?v=5" width="1920" height="1200" loading="lazy" decoding="async" alt="At night the giant goose still stands in the street, lit by the shop windows">
+  <img class="land-art" data-src="_/theme/land-night.webp?v=5" width="1920" height="1200" decoding="async" alt="At night the giant goose still stands in the street, lit by the shop windows">
   <div class="land-say"><h2>The goose is still there.</h2><form class="land-form" data-land-form><label for="land-q2">Where do you live?</label><div><input id="land-q2" name="q" maxlength="160" placeholder="1234 Rue Saint-Denis, Montréal" autocomplete="street-address"><button class="ui-btn accent lg" type="submit">Play there</button></div></form><div class="lp-cta land-again"><a class="ui-btn accent lg" href="#play">Keep playing</a></div></div>
   <span class="land-ground" data-ledge="0.02,0.98" data-mons="duck,rat,duck"></span>
 </section>

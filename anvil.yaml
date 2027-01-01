@@ -363,7 +363,7 @@ metadata:
 name: City Fun Time
 native_deps:
   head_html: |
-    <script src="_/theme/legal-kit.js?v=2661181fc4"></script>
+    <script src="_/theme/legal-kit.js?v=2661181fc4" defer></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/cityfuntime.json and run seo.py, not here) -->
     <link rel="canonical" href="https://cityfuntime.com/">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -399,9 +399,21 @@ native_deps:
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#6b4eff">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- Fonts: the two files with the western letters at once (the same ones Google's list names), the list with all the others when the page
+         has loaded, so no text waits for a third server's style sheet (2027-01-01) -->
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="https://fonts.gstatic.com/s/fredoka/v17/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89U.woff2" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" href="https://fonts.gstatic.com/s/nunito/v32/XRXV3I6Li01BKofINeaB.woff2" crossorigin>
+    <style>
+    @font-face { font-family: "Fredoka"; font-weight: 500 700; font-display: swap; src: url(https://fonts.gstatic.com/s/fredoka/v17/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89U.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: "Nunito"; font-weight: 400 800; font-display: swap; src: url(https://fonts.gstatic.com/s/nunito/v32/XRXV3I6Li01BKofINeaB.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    </style>
+    <script>
+    window.addEventListener('load', function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap'; document.head.appendChild(l); });
+    </script>
+    <!-- the picture of the first screen, before anything else asks for the line -->
+    <link rel="preload" as="image" href="_/theme/land-goose-tall.webp?v=54fc3f8324" media="(max-width: 760px)" fetchpriority="high">
+    <link rel="preload" as="image" href="_/theme/land-goose-s.webp?v=cb0dc707e3" imagesrcset="_/theme/land-goose-s.webp?v=cb0dc707e3 1440w, _/theme/land-goose.webp?v=c04dc18a2d 2560w" imagesizes="100vw" media="(min-width: 760.02px)" fetchpriority="high">
     <link id="ui-favicon" rel="icon" type="image/svg+xml" href="_/theme/icon.svg?v=001b73603c">
     <link rel="apple-touch-icon" href="_/theme/icon-180.png?v=904c8c3644">
     <script>
@@ -421,25 +433,71 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=440937909b">
+    <link rel="stylesheet" href="_/theme/app.css?v=e6880be1df">
+    <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
+    <script src="_/theme/cft-kit.js?v=7fe4374403"></script>
+    <!-- first:start (made by tools/assets.py from Pages/Landing and Layouts/Shell: edit those, not this) -->
+    <template id="cft-first"><div class="ui-shell signed-out"><header class="ui-header"><div class="ui-header-in"><a class="ui-brand" href="#landing" aria-label="City Fun Time home">
+    <img src="_/theme/icon.svg" alt="" width="32" height="32"><span>City Fun Time</span>
+    </a><div class="ui-header-right"><div class="ui-row">
+    <a class="ui-btn ghost" href="#auth">Sign in</a>
+    <a class="ui-btn primary" href="#auth/signup">Get started</a>
+    </div></div></div></header><div class="page-landing"><section class="lp-hero">
+    <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=54fc3f8324"><img class="land-art" src="_/theme/land-goose.webp?v=c04dc18a2d" srcset="_/theme/land-goose-s.webp?v=cb0dc707e3 1440w, _/theme/land-goose.webp?v=c04dc18a2d 2560w" sizes="100vw" width="2560" height="1259" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
+    <div class="land-copy"><div class="land-title">
+    <h1>There's a giant goose on your street.</h1>
+    <p class="lp-lead"><span>City Fun Time rebuilds your real neighbourhood in 3D, straight from the map. Then the monsters move in.</span></p>
+    <div><form class="land-form" data-land-form><label for="first-q">Where do you live?</label><div><input id="first-q" name="q" maxlength="160" placeholder="1234 Rue Saint-Denis, Montréal" autocomplete="street-address"><button class="ui-btn accent lg" type="submit">Play there</button></div></form><div class="lp-cta land-again"><a class="ui-btn accent lg" href="#play">Keep playing</a></div>
+    <p class="land-small"><span>Free, in your browser. Nothing to download. <a href="#auth/signup">Create an account</a> only if you want your city saved in the cloud.</span></p></div>
+    </div></div>
+    <span class="land-ground"></span>
+    </section>
+    <svg class="land-cut" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-2 100 102 0"/><path d="M-2 100 102 0"/></svg></div></div></template>
+    <!-- first:end -->
     <script>
-    /* The page needs a moment before Anvil can draw it: say so from the first picture on (2026-12-30). Gone as soon as a page is there. */
+    /* Anvil needs a moment before it can draw a page (its own runtime, then a trip to the server). Until then:
+       on the landing page its real hero, from the template above, with an address box that already works (2027-01-01); cft-land.js takes the
+       picture, what you typed and where you were over (give). Anywhere else, and for members: the app's sign and a bar. */
     (function () {
-      var h = document.documentElement, b = document.createElement('div'), t0 = Date.now();
-      b.id = 'cft-boot'; b.setAttribute('role', 'status');
-      b.innerHTML = '<img src="_/theme/icon.svg" alt="" width="96" height="96"><b>City Fun Time</b><p>Opening the city...</p><span class="cf-load" aria-hidden="true"><i></i></span>';
+      var h = document.documentElement, b = document.createElement('div'), t0 = Date.now(), tpl = document.getElementById('cft-first'), front = false, left = false, iv;
+      var page = function () { return location.hash.replace(/^#?!?\/?/, '').split(/[/?]/)[0]; }, q = function (s) { return document.querySelector(s); };
+      var mine = function () { try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^cityfuntime\.save\./.test(k)) { if (k !== 'cityfuntime.save.guest') return 'member'; var g = true; } } return g ? 'guest' : ''; } catch (e) { return ''; } };
+      function plain() {
+        front = false; b.className = ''; b.setAttribute('role', 'status');
+        b.innerHTML = '<img src="_/theme/icon.svg" alt="" width="96" height="96"><b>City Fun Time</b><p>Opening the city...</p><span class="cf-load" aria-hidden="true"><i></i></span>';
+      }
+      function gone() { clearInterval(iv); h.classList.remove('cft-booting'); b.remove(); window.removeEventListener('hashchange', moved); }
+      function moved() { if (!front || page() === 'landing') return; left = true; plain(); if (page() === 'play') CFT.load().catch(function () { /* the game page says what went wrong */ }); }
+      function hero() {
+        front = true; b.className = 'ui is-front'; b.appendChild(tpl.content.cloneNode(true));
+        if (mine() === 'guest') b.querySelector('.page-landing').classList.add('has-life');
+        var f = b.querySelector('form'), s = document.createElement('span'); s.className = 'cf-wait'; s.setAttribute('role', 'status'); s.textContent = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Opening the city...' : 'The goose is waking up...'; b.querySelector('.lp-hero').appendChild(s);
+        f.addEventListener('focusin', function () { CFT.warm(); });
+        f.addEventListener('submit', function (e) { e.preventDefault(); try { sessionStorage.setItem('cityfuntime.addr', f.elements.q.value.trim().slice(0, 160)); } catch (x) { /* blocked */ } location.hash = '#play'; });
+        window.addEventListener('hashchange', moved);
+      }
+      b.id = 'cft-boot';
+      if (tpl && (page() === '' || page() === 'landing') && mine() !== 'member') hero(); else plain();
       h.appendChild(b); h.classList.add('cft-booting');
-      var iv = setInterval(function () {
-        var there = document.querySelector('.ui-main > *, .ui-main .page-landing, .cft-host');
-        if (!there && Date.now() - t0 < 30000) { if (Date.now() - t0 > 9000) b.querySelector('p').textContent = 'Still opening. The connection is slow.'; return; }
-        clearInterval(iv); h.classList.remove('cft-booting'); b.remove();
+      window.CFT_FIRST = {
+        give: function (root) {
+          if (!front) return; var a = b.querySelector('input'), z = root.querySelector('.lp-hero input'), p = b.querySelector('picture'), o = root.querySelector('.lp-hero picture'), y = b.scrollTop;
+          if (p && o) o.replaceWith(p);   // the same elements, so neither is fetched again
+          var i1 = b.querySelector('.ui-brand img'), sh = root.closest('.ui-shell'), i2 = sh && sh.querySelector('.ui-brand img'); if (i1 && i2) i2.replaceWith(i1);
+          if (a && z) { z.value = a.value; if (document.activeElement === a) { var i = a.selectionStart, k = a.selectionEnd; z.focus({ preventScroll: true }); z.setSelectionRange(i, k); } }
+          gone(); front = false; h.classList.add('cft-booting'); setTimeout(function () { h.classList.remove('cft-booting'); }, 900);   // Anvil's spinner is still turning for a moment
+          if (y) setTimeout(function () { window.scrollTo(0, y); }, 80);
+        }
+      };
+      iv = setInterval(function () {
+        var there = q('.cft-host') || (q('.ui-main > *') && !q('.ui-main .page-landing')) || (!front && !left && q('.ui-main .page-landing')), slow = Date.now() - t0;
+        if (!there && slow < 30000) { var w = b.querySelector('.cf-wait') || b.querySelector(':scope > p'); if (slow > 9000 && w) w.textContent = 'Still opening. The connection is slow.'; return; }
+        gone();
       }, 60);
     })();
     </script>
-    <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
-    <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/cft-kit.js?v=afa37c4e31"></script>
-    <script src="_/theme/cft-land.js?v=e560b9f1c5" defer></script>
+    <script src="_/theme/ark-music.js?v=4ee0f1e082" defer></script>
+    <script src="_/theme/cft-land.js?v=3ac5e372ac" defer></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a13f10ad8e">
     <meta name="cft-asset" content="_/theme/cft-volume.js?v=05f8507acf">
@@ -454,7 +512,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-hair.js?v=7a32816fdf">
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=7b6ca21a91">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
-    <meta name="cft-asset" content="_/theme/cft-honk.js?v=b4753a9838">
+    <meta name="cft-asset" content="_/theme/cft-honk.js?v=2c1356466f">
     <meta name="cft-asset" content="_/theme/cft-content.js?v=0aa3b6fc01">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=edcfbfe2b3">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">

@@ -6,6 +6,9 @@
      data-mons="duck,cone" who stands there first      data-hour="from,to": the clock
    Pictures: land-figures.webp + .json (tools/live/landing_shots.py takes them, landing_pack.py packs them).
    The goose at the top starts as a picture and comes alive (wake, cft-honk.js).
+   Pictures carry data-src / data-srcset / data-poster / data-bg and are fetched here when they are about a screen and a half away
+   (fetchPic); the hours of the day one after the other, as soon as the hero is there or you scroll. The hero itself is on the screen
+   before this page exists (CFT_FIRST, the script in anvil.yaml's head) and is handed over in mount.
    Reduced motion or data saver: nothing moves, the clips get play buttons, the day is one picture and a list.
    Knobs: T below. */
 (function () {
@@ -27,16 +30,36 @@
     var listen = function (el, ev, fn, o) { el.addEventListener(ev, fn, o); off.push(function () { el.removeEventListener(ev, fn, o); }); };
     var rnd = function (a, b) { return a + Math.random() * (b - a); }, pick = function (a) { return a[Math.random() * a.length | 0]; }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
+    var hoursNow = function () {};
+
     /* ---- "it is coming": a small sign on anything that is not there yet (.cf-wait in app.css) ---- */
     function sign(el, text) { if (el._wait) return; var s = el._wait = document.createElement('span'); s.className = 'cf-wait'; s.setAttribute('role', 'status'); s.textContent = text; el.appendChild(s); }
     function unsign(el) { clearTimeout(el._waitT); if (el._wait) el._wait.remove(); el._wait = null; }
     function soon(el, text, ms) { clearTimeout(el._waitT); el._waitT = setTimeout(function () { if (!dead) sign(el, text); }, ms); }   // only when it takes longer than a blink
+    function fetchPic(im) {   // an <img data-src>, with the phone's <source data-srcset> beside it
+      if (!im.dataset.src) return; var so = im.parentNode.querySelector('source[data-srcset]'); if (so) { so.srcset = so.dataset.srcset; so.removeAttribute('data-srcset'); }
+      if (im.dataset.srcset) im.srcset = im.dataset.srcset; im.src = im.dataset.src; im.removeAttribute('data-srcset'); im.removeAttribute('data-src');
+    }
+    function fetchBlob(el, url, use) {   // a clip's first picture, or one sheet many elements show: fetched once, with a sign until it is there
+      sign(el, 'Loading the picture'); fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (b) { if (dead) return; var u = URL.createObjectURL(b); off.push(function () { URL.revokeObjectURL(u); }); use(u); unsign(el); }).catch(function () { unsign(el); if (!dead) use(url); });
+    }
+    function near(el) {
+      if (el.dataset.bg) { var bg = '_/theme/' + el.dataset.bg; el.removeAttribute('data-bg'); fetchBlob(el, bg, function (u) { el.style.setProperty('--pic', 'url("' + new URL(u, document.baseURI).href + '")'); }); }
+      else if (el.dataset.poster) { var ps = el.dataset.poster; el.removeAttribute('data-poster'); fetchBlob(el.parentNode, ps, function (u) { el.poster = u; }); }
+      else fetchPic(el);
+    }
     function pictures() {
+      var hours = [].slice.call(root.querySelectorAll('.land-stage img')), io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); near(e.target); } }); }, { rootMargin: '150% 0px' });
+      off.push(function () { io.disconnect(); });
       root.querySelectorAll('.land-shot img, img.land-art').forEach(function (im) {
-        if (im.complete && im.naturalWidth) return; var el = im.closest('.land-shot, .land-stage, section'), hero = el.classList.contains('lp-hero'), done = function () { if (!hero) unsign(el); };
-        if (hero) return;   // the goose has its own sign (goose below)
-        listen(im, 'load', done); listen(im, 'error', done); sign(el, 'Loading the picture');
+        var el = im.closest('.land-shot, .land-stage, section'); if (el.classList.contains('lp-hero')) { fetchPic(im); return; }   // the goose has its own sign (goose below)
+        if (im.complete && im.naturalWidth) return; var done = function () { unsign(el); }; listen(im, 'load', done); listen(im, 'error', done); sign(el, 'Loading the picture');
+        if (hours.indexOf(im) < 0) io.observe(im);
       });
+      root.querySelectorAll('[data-poster], [data-bg]').forEach(function (el) { io.observe(el); });
+      if (still) { if (hours[3]) fetchPic(hours[3]); return; }   // the day is one picture then (.is-still in app.css)
+      var n = 0, next = function () { var im = hours[n++]; if (!im || dead) return; listen(im, 'load', next); listen(im, 'error', next); fetchPic(im); }, begun = false, begin = function () { if (begun || dead) return; begun = true; next(); next(); };
+      hoursNow = begin; listen(window, 'scroll', begin, { passive: true }); setTimeout(begin, 4000);
       root.querySelectorAll('video[data-src]').forEach(function (v) {
         var el = v.parentNode; if (still) return;
         listen(v, 'play', function () { if (v.readyState < 3) soon(el, 'Loading the clip', 250); }); listen(v, 'waiting', function () { soon(el, 'Loading the clip', 250); });
@@ -59,7 +82,6 @@
       var el = root.querySelector('.land-day'); if (still) { root.classList.add('is-still'); return; } if (!el) return;
       var st = el.firstElementChild, pics = el.querySelectorAll('picture'), says = el.querySelectorAll('.land-says li'), H = el.dataset.hours.split(',').map(Number), n = H.length, now = -1, queued = false;
       var clock = document.createElement('div'); clock.className = 'land-clock'; clock.setAttribute('aria-hidden', 'true'); clock.innerHTML = '<i></i><span></span>'; root.appendChild(clock); off.push(function () { clock.remove(); });
-      setTimeout(function () { if (!dead) pics.forEach(function (q) { q.querySelector('img').loading = 'eager'; }); }, 1500);   // the whole day is there before you scroll to it
       var marks = [].map.call(root.querySelectorAll('[data-hour]'), function (e) { return { el: e, h: e.dataset.hour.split(',').map(Number) }; }), shown = '';
       function tick() {
         queued = false; if (dead) return; var mid = innerHeight / 2, r = el.getBoundingClientRect(), hour = null, room = r.height - st.getBoundingClientRect().height, p = clamp(-r.top / room, 0, 1) * (n - 1), k = Math.min(n - 2, Math.floor(p)), t = clamp((p - k - 0.28) / 0.44, 0, 1); t = t * t * (3 - 2 * t);
@@ -236,12 +258,16 @@
     this.debug = function () { return { hero: hero, mons: mons, ledges: ledges, count: count, U: U, still: still, frame: frame, add: add, layer: layer, live: live }; };
     this.end = function () { dead = true; if (live) live.end(); live = null; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); if (layer) layer.remove(); if (hud) hud.remove(); root.classList.remove('is-still', 'at-form'); root.querySelectorAll('.land-shot, .land-stage, section').forEach(unsign); };
 
-    /* ---- the address box: what you typed waits on the start screen (cft-ui.js U.startScreen) ---- */
+    /* ---- the address box: what you typed waits on the start screen (cft-ui.js U.startScreen). The engine is fetched once you use the box,
+       not before: it is over a megabyte ---- */
+    root.querySelectorAll('[data-land-form]').forEach(function (f) { listen(f, 'focusin', function () { CFT.warm(); }); });
     try { if (localStorage.getItem('cityfuntime.save.guest')) root.classList.add('has-life'); } catch (e) { /* blocked */ }
-    root.querySelectorAll('[data-land-form]').forEach(function (f) { listen(f, 'submit', function (e) { e.preventDefault(); var b = f.querySelector('button'); if (b) { b.textContent = 'Opening...'; b.disabled = true; } try { sessionStorage.setItem('cityfuntime.addr', f.elements.q.value.trim().slice(0, 160)); } catch (x) { /* blocked */ } location.hash = '#play'; }); });
+    root.querySelectorAll('[data-land-form]').forEach(function (f) { listen(f, 'submit', function (e) { e.preventDefault(); var b = f.querySelector('button'); if (b) { b.textContent = 'Opening...'; b.disabled = true; } try { sessionStorage.setItem('cityfuntime.addr', f.elements.q.value.trim().slice(0, 160)); } catch (x) { /* blocked */ } CFT.warm(); location.hash = '#play'; }); });
 
+    if (window.CFT_FIRST) window.CFT_FIRST.give(root);
+    if (!still) root.classList.add('at-form');   // the clock and the counter stay off the address box until the observer in start() knows
     pictures(); clips(); day(); if (!still) goose(true);
-    var base = '_/theme/', im = new Image(), load = function () { if (dead) return; fetch(base + 'land-figures.json?v=5').then(function (r) { return r.json(); }).then(function (d) { data = d; im.onload = function () { if (!dead) { sheet = im; start(); } }; im.src = base + 'land-figures.webp?v=5'; }).catch(function () { goose(false); /* the page is fine without them */ }); };
+    var base = '_/theme/', im = new Image(), load = function () { if (dead) return; fetch(base + 'land-figures.json?v=5').then(function (r) { return r.json(); }).then(function (d) { data = d; im.onload = function () { if (!dead) { sheet = im; start(); hoursNow(); } }; im.src = base + 'land-figures.webp?v=5'; }).catch(function () { goose(false); /* the page is fine without them */ }); };
     if (document.readyState === 'complete') setTimeout(load, 60); else listen(window, 'load', function () { setTimeout(load, 60); });
   }
 
