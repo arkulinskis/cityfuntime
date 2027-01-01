@@ -709,10 +709,12 @@ C.attach = function (G) {
   Cn.tell = function (id, raw, o) {
     if (!alive) return null; o = o || {};
     const e = { own: id, clip: Cn.clip(id, raw, ''), raw, pri: o.pri || 2, keep: (o.keep || 12) * 1000, at: Date.now() };
-    Cn.tellLog.push({ id, raw, clip: !!e.clip }); if (Cn.tellLog.length > 40) Cn.tellLog.shift();
+    Cn.tellLog.push({ id, raw, clip: !!e.clip, at: Date.now() }); if (Cn.tellLog.length > 40) Cn.tellLog.shift();
     if (!e.clip) return e; shoutQ.push(e); if (shoutQ.length > 2) { shoutQ.sort((a, b) => b.pri - a.pri || b.at - a.at); shoutQ.length = 2; }
     if (!shoutBusy) nextShout(); return e;
   };
+  // how wide somebody's mouth is open right now, 0..1 (cft-rubble.js). With the voices off: as long as the line would take
+  let own = null; Cn.voiceOf = id => { if (own && own.id === id && !own.h.ended()) return own.h.env(); const l = Cn.tellLog[Cn.tellLog.length - 1]; return !voiceOn() && l && l.id === id && Date.now() - l.at < 600 + l.raw.length * 55 ? Math.abs(Math.sin(Date.now() / 90)) : 0; };
   Cn.tellLog = []; Cn.talking = () => shoutBusy || shoutQ.length > 0;
   Cn.shout = function (title, kind) {
     if (!alive || !shoutOn()) return null;
@@ -750,6 +752,7 @@ C.attach = function (G) {
       const h = shoutVq.playClip(clip);
       Cn.voiceLog.push({ who: e.own || 'announcer', t0: Date.now(), dur: clip ? clip.dur : 0 }); if (Cn.voiceLog.length > 40) Cn.voiceLog.shift();
       if (!h) { then(); return; }
+      own = { id: e.own, h };
       const t0 = Date.now(), lim = (clip.dur + 1.5) * 1000;
       const tick = () => { if (!alive) return; if (h.ended() || Date.now() - t0 > lim || Cn.playing) then(); else shoutT = setTimeout(tick, 120); };
       shoutT = setTimeout(tick, 150);

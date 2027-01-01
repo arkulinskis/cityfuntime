@@ -16,13 +16,82 @@
 'use strict';
 window.CFTRubble = { attach(G, api) {
   const W = G.W, U = G.ui, D = G.D, F = G.fun, THREE = W.THREE, T = D.RUBBLE, Y = G.payback, k = Y.kit, { K, M, GEO, ACT, LOW, TAU, pick, rnd, clamp, dist, gy, P, pop, sfx, synth, thing, tele, lane, lead, land, follow, quick } = k;
-  const { glove, boot, face, rig, anim, toYou, along, fly, fan, rows, rain, leap, closing } = G.grudge.kit, S = {};
+  const { glove, boot, face, rig, toYou, along, fly, fan, rows, rain, leap, closing } = G.grudge.kit, S = {};
   const cnt = n => (G.save.counters || {})[n] || 0, has = id => Y.has(id), CYL = GEO.CYL, BALL = GEO.SPHERE, CONE = GEO.CONE, HP = Math.PI / 2;
   const cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n || 14).toNonIndexed(), ring = (r, t) => new THREE.TorusGeometry(r, t, 8, 22).toNonIndexed();
   const limb = (n, c, len, w, hand) => K.shape('rb_' + n, m => { m.add(CYL, c, 0, -len / 2, 0, 0, 0, 0, w, len, w); m.add(BALL, c, 0, 0, 0, 0, 0, 0, w * 1.25, w * 1.25, w * 1.25); hand(m, -len); });
   const SCREEN = new THREE.MeshBasicMaterial({ color: 0x7dffb0, fog: false }), LIT = new THREE.MeshBasicMaterial({ color: 0xffc21f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, fog: false }), DULL = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, fog: false }), BEAM = new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, fog: false });
   const keep = W.keepGeo || (g => g), DISC = keep(new THREE.CircleGeometry(1, 36).rotateX(-HP)), PLANE = keep(new THREE.PlaneGeometry(1, 1)), FLAT = keep(new THREE.PlaneGeometry(1, 1).rotateX(-HP).translate(0, 0, -0.5));
   let alive = true;
+
+  // ------------------------------------------------------------------ how they move: a head that looks at you, lids, a mouth that follows the recorded voice, a pose for every kind of attack
+  // head (or, at [0, 0, 0], a face on the body): three pieces rb_<id>head, rb_<id>lids, rb_<id>mouth with the neck as origin. eye: [height, front, size] in the body's own metres
+  function top(id, at, eye, skin, make) {
+    const g = new THREE.Group(), off = m => ({ add: (q, c, a, y, z, ...r) => m.add(q, c, a - at[0], y - at[1], (z || 0) - at[2], ...r), box: (w, h, d, c, a, y, z, ...r) => m.box(w, h, d, c, a - at[0], y - at[1], (z || 0) - at[2], ...r) }), [y, z, s] = eye; g.position.set(at[0], at[1], at[2]);
+    if (make) g.add(K.shape('rb_' + id + 'head', m => make(off(m))));
+    const lids = K.shape('rb_' + id + 'lids', m => { const o = off(m); for (const q of [-1, 1]) o.add(BALL, skin, q * 0.24 * s, y, z - 0.03, 0, 0, 0, 0.36 * s, 0.42 * s, 0.26 * s); }), mouth = K.shape('rb_' + id + 'mouth', m => { const o = off(m); o.add(BALL, 0x3a0d12, 0, y - 0.46 * s, z - 0.06, 0, 0, 0, 0.5 * s, 0.4 * s, 0.14 * s); o.add(BALL, 0xff8f78, 0, y - 0.56 * s, z - 0.1, 0, 0, 0, 0.28 * s, 0.14 * s, 0.1 * s); });
+    lids.visible = mouth.visible = false; g.add(lids, mouth); g.userData = { lids, mouth, neck: !!make }; return g;
+  }
+  const POSE = {}; for (const [k, l] of Object.entries({ hurl: 'bricks boards letters books signs wheels planes cushions fries', slam: 'ball stamp gavel headline flop jump', push: 'walls march bags jury roller peloton press buns blocks', call: 'minutes parcels cones fence ink popcorn oil pixels', halt: 'order pause', spin: 'swing sweep', stomp: 'bells sauce', ride: 'ride' })) for (const id of l.split(' ')) POSE[id] = k;
+  // [left arm x, z, right arm x, z, lean (minus = towards you), twist, crouch, head up (minus = down)]: c = how far the attack is, t = seconds; after = it has just gone off
+  const DO = {
+    hurl: (c, t, after) => after ? [0.2, 0.4, 0.7, 0.05, -0.32, -0.6, 0.05, -0.1] : [0.9 + c * 0.5, 0.25, 1 + Math.min(1, c * 1.5) * 2.3, 0.45, 0.2 * c, 0.65 * c, 0.03, 0.1],
+    slam: (c, t, after) => after ? [0.75, 0.15, 0.75, 0.15, -0.42, 0, 0.2, -0.25] : [3 * Math.min(1, c * 1.6), 0.25, 3 * Math.min(1, c * 1.6), 0.25, 0.22 * c, 0, c < 0.35 ? 0.14 * c / 0.35 : 0, 0.35 * c],
+    push: (c, t, after) => after ? [1.55, 0.05, 1.55, 0.05, -0.38, 0, 0.1, 0.1] : [-0.7 * c, 0.55, -0.7 * c, 0.55, 0.2 * c, Math.sin(t * 20) * 0.03 * c, 0.1 * c, 0],
+    call: (c, t, after) => after ? [1.1, 0.9, 1.1, 0.9, -0.15, 0, 0.08, -0.2] : [2.5 + Math.sin(t * 15) * 0.2, 0.6, 2.5 + Math.cos(t * 15) * 0.2, 0.6, 0.16, 0, 0, 0.45],
+    halt: (c, t, after) => after ? [0.2, 0.8, 0.9, 0.3, 0.1, 0, 0, 0.1] : [0.35, 1.0, 1.6 + Math.sin(t * 3) * 0.04, 0.05, -0.2, -0.25, 0, -0.1],
+    spin: (c, t, after) => after ? [1, 1.3, 1, 1.3, 0, 0.8, 0.06, 0] : [0.5, 0.6 + c * 0.8, 0.5, 0.6 + c * 0.8, -0.1, -0.8 * c, 0.1 * c, 0],
+    stomp: (c, t) => { const k2 = Math.abs(Math.sin(t * 4.2)); return [1.2 + k2 * 1.6, 0.5, 1.2 + k2 * 1.6, 0.5, -0.1, Math.sin(t * 4.2) * 0.15, 0.16 * (1 - k2), 0.2]; },
+    ride: () => [1.25, 0.12, 1.25, 0.12, -0.42, 0, 0.05, 0.3],
+  };
+  // what each of them does while there is that one chance
+  const CHANCE = {
+    belle: (t) => [1.1, 0.5, 1.6 + Math.sin(t * 5) * 0.9, 0.3, 0.05, Math.sin(t * 5) * 0.35, 0, 0.35], chair: t => [0.3, 0.9, 1.5 + Math.abs(Math.sin(t * 6)) * 0.5, 0.15, -0.1, 0, 0, 0], post: t => [0.3, 0.9, 1.6, 0.5 + Math.sin(t * 6) * 0.15, -0.08, 0, 0, 0], judge: t => [0.35, 0.05, 0.35, 0.05, 0.1 + Math.sin(t * 1.5) * 0.05, 0, 0.06, -0.55 + Math.sin(t * 1.5) * 0.08],
+    duke: t => [0.35, 1, 0.35, 1, 0.08, Math.sin(t * 2) * 0.3, 0, 0.25], spoke: t => [1.2, 0.1, 1.9, 0.3, -0.2, 0, 0, 0.1 + Math.sin(t * 9) * 0.05], editor: t => [1.35, 0.2, 1.35, 0.2, 0.04, 0, 0, -0.15 + Math.sin(t * 1.2) * 0.1], couch: t => [0.5, 0.2, 1.3, 0.1 + Math.sin(t * 2) * 0.05, 0.06, 0, 0.05, 0.02],
+    friar: t => [1.1, -0.35 + Math.sin(t * 11) * 0.12, 1.1, -0.35 - Math.sin(t * 11) * 0.12, -0.1, 0, 0, -0.3], ogre: t => [1.2 + Math.sin(t * 24) * 0.06, -0.1, 1.2 + Math.cos(t * 21) * 0.06, -0.1, -0.16, Math.sin(t * 3) * 0.2, 0.04, -0.2],
+  };
+  const chirp = (...a) => synth().chirp(...a), hiss = (...a) => synth().noise(...a), tune = (l, w, v, gap) => l.forEach((f, i) => setTimeout(() => { if (alive) chirp(f, f, 0.16, w, v); }, i * (gap || 110)));
+  // each one's own noises: here they are, a step, ow, off balance, ha ha
+  const SND = {
+    belle: { hello: () => tune([523, 659, 784, 1046, 1318], 'sine', 0.06, 130), step: () => hiss(0.16, 0.08, 110, 0.5), ow: () => chirp(1300, 700, 0.3, 'sine', 0.07), reel: () => chirp(1500, 260, 0.9, 'sine', 0.07), ha: () => tune([880, 1046, 880, 1174], 'sine', 0.05, 90) },
+    chair: { hello: () => { for (let i = 0; i < 3; i++) setTimeout(() => { if (alive) { chirp(240, 110, 0.1, 'square', 0.08); } }, i * 190); }, step: () => chirp(190, 130, 0.05, 'square', 0.045), ow: () => { chirp(320, 120, 0.12, 'square', 0.07); hiss(0.1, 0.06, 1400, 0.5); }, reel: () => tune([392, 330, 262, 196], 'triangle', 0.06), ha: () => tune([262, 262, 330], 'triangle', 0.05, 90) },
+    post: { hello: () => tune([392, 523, 659, 523, 659, 784], 'triangle', 0.07, 120), step: () => chirp(420, 300, 0.05, 'triangle', 0.045), ow: () => { chirp(900, 420, 0.25, 'triangle', 0.08); }, reel: () => { hiss(0.5, 0.06, 2600, 0.5); tune([784, 659, 523, 392], 'triangle', 0.05); }, ha: () => tune([523, 659, 523], 'triangle', 0.05, 80) },
+    judge: { hello: () => { for (let i = 0; i < 2; i++) setTimeout(() => { if (alive) chirp(170, 80, 0.16, 'square', 0.1); }, i * 300); }, step: () => chirp(130, 95, 0.09, 'sawtooth', 0.025), ow: () => { chirp(240, 130, 0.14, 'sawtooth', 0.05); hiss(0.12, 0.06, 700, 0.6); }, reel: () => chirp(420, 90, 0.8, 'sawtooth', 0.035), ha: () => tune([147, 131, 147], 'sawtooth', 0.035, 130) },
+    duke: { hello: () => tune([440, 554, 659, 554, 880], 'sawtooth', 0.03, 130), step: () => hiss(0.07, 0.05, 420, 0.7), ow: () => chirp(520, 180, 0.2, 'sawtooth', 0.05), reel: () => { for (let i = 0; i < 4; i++) setTimeout(() => { if (alive) chirp(1100, 1100, 0.1, 'square', 0.03); }, i * 210); }, ha: () => tune([659, 554, 659], 'sawtooth', 0.025, 100) },
+    spoke: { hello: () => tune([2100, 2100, 1700, 2100], 'sine', 0.06, 100), step: () => chirp(1500, 1500, 0.018, 'square', 0.02), ow: () => { chirp(2100, 1900, 0.25, 'sine', 0.07); hiss(0.25, 0.05, 3000, 0.5); }, reel: () => { hiss(0.8, 0.07, 3400, 0.6); chirp(900, 200, 0.7, 'triangle', 0.05); }, ha: () => tune([2100, 2400], 'sine', 0.05, 90) },
+    editor: { hello: () => { for (let i = 0; i < 9; i++) setTimeout(() => { if (alive) hiss(0.03, 0.08, 1800 + (i % 3) * 300, 0.7); }, i * 70); setTimeout(() => { if (alive) chirp(2300, 2300, 0.4, 'sine', 0.05); }, 700); }, step: () => hiss(0.06, 0.045, 2000, 0.5), ow: () => { hiss(0.16, 0.09, 2500, 0.5); chirp(480, 300, 0.25, 'triangle', 0.05); }, reel: () => tune([440, 415, 392, 370, 349], 'triangle', 0.05, 150), ha: () => tune([330, 311, 294], 'triangle', 0.04, 150) },
+    couch: { hello: () => { chirp(90, 60, 0.5, 'sawtooth', 0.05); setTimeout(() => { if (alive) chirp(200, 520, 0.35, 'triangle', 0.06); }, 450); }, step: () => hiss(0.16, 0.07, 190, 0.6), ow: () => chirp(260, 620, 0.22, 'triangle', 0.07), reel: () => { for (let i = 0; i < 4; i++) setTimeout(() => { if (alive) chirp(240 + i * 30, 560 - i * 60, 0.16, 'triangle', 0.06); }, i * 170); }, ha: () => tune([165, 147, 165, 147], 'triangle', 0.06, 110) },
+    friar: { hello: () => { tune([196, 220, 262, 220], 'triangle', 0.06, 260); hiss(1.1, 0.045, 3600, 0.4); }, step: () => hiss(0.09, 0.05, 260, 0.6), ow: () => { hiss(0.3, 0.08, 4200, 0.4); chirp(300, 200, 0.16, 'triangle', 0.06); }, reel: () => tune([2400, 2400, 2400, 1800], 'sine', 0.05, 130), ha: () => tune([196, 220, 196], 'triangle', 0.06, 140) },
+    ogre: { hello: () => tune([131, 165, 196, 262, 330, 392], 'square', 0.045, 90), step: () => { hiss(0.1, 0.07, 150, 0.6); chirp(110, 80, 0.06, 'square', 0.03); }, ow: () => chirp(700, 90, 0.22, 'square', 0.05), reel: () => tune([392, 370, 349, 330, 165], 'square', 0.045, 140), ha: () => tune([523, 659, 784], 'square', 0.035, 70) },
+  };
+  // once a frame (R.anim)
+  function play(B, dt, v, dizzy) {
+    const u = B.obj.userData, t = G.rt.t, a = B.act, N = SND[B.id], s = u.play || (u.play = { blink: 1, hp: B.hp, flinch: 0, laugh: 0, hurt: cnt('hurt'), after: 0, pose: null, foot: 1, x: [0.12, 0.2, 0.12, 0.2, 0, 0, 0, 0], yaw: 0 }); if (!u.hi) { u.hi = 1; N.hello(); }
+    // what happened since the last frame
+    if (a) { s.pose = POSE[a.id] || 'call'; s.after = 0.42; } else s.after -= dt;
+    if (B.hp < s.hp) { s.flinch = 0.28; if (t > (s.owT || 0)) { s.owT = t + 0.5; N.ow(); } } s.hp = B.hp; s.flinch -= dt;
+    const hu = cnt('hurt'); if (hu > s.hurt && !dizzy) { s.laugh = 1.1; if (!B.win) N.ha(); } s.hurt = hu; s.laugh -= dt;
+    if (dizzy && !s.was) N.reel(); s.was = dizzy;
+    if (v && !dizzy) { const f = Math.sin(t * 9) > 0 ? 1 : 0; if (f !== s.foot) { s.foot = f; if (dist(B, P()) < 24) N.step(); } }
+    // the pose he goes for, and how fast
+    let q, quickly = 11; const done = B.leaving && Y.save()[B.id] === 'done';
+    if (done) q = [0.25, 0.3, 0.9, -0.45, -0.62 * Math.min(1, Math.max(0, 9.5 - B.leaving)), 0, 0.05, -0.35];   // beaten: a bow
+    else if (dizzy) q = [0.4 + Math.sin(t * 7) * 0.5, 0.9, 0.4 - Math.sin(t * 7) * 0.5, 0.9, Math.sin(t * 4.3) * 0.12, Math.sin(t * 2.2) * 0.3, 0.05 + Math.abs(Math.sin(t * 6)) * 0.05, Math.sin(t * 5) * 0.25];
+    else if (a) { q = DO[s.pose](Math.min(1, a.t / a.T), t, false); quickly = s.pose === 'hurl' || s.pose === 'push' ? 9 : 13; }
+    else if (s.after > 0 && s.pose) { q = DO[s.pose](1, t, true); quickly = 24; }
+    else if (B.win) q = CHANCE[B.id](t);
+    else if (s.laugh > 0) q = [0.5, 0.75, 0.5, 0.75, 0.2 + Math.sin(t * 22) * 0.05, 0, Math.abs(Math.sin(t * 11)) * 0.05, 0.4];
+    else q = v ? [-Math.sin(t * 9) * -0.55, 0.22, -Math.sin(t * 9) * 0.55, 0.22, -0.1, Math.sin(t * 9) * 0.09, 0, 0] : [0.12 + Math.sin(t * 2) * 0.08, 0.22, 0.2 + Math.sin(t * 2 + 1) * 0.08, 0.22, 0, Math.sin(t * 0.9) * 0.08, 0.012 + Math.sin(t * 2.4) * 0.012, 0];
+    const e = Math.min(1, dt * quickly), x = s.x; for (let i = 0; i < 8; i++) x[i] += (q[i] - x[i]) * e; const fl = Math.max(0, s.flinch) / 0.28;
+    u.arms.forEach((l, i) => { l.rotation.x = x[i * 2] + fl * 0.5; l.rotation.z = (i ? 1 : -1) * (x[i * 2 + 1] + fl * 0.5); });
+    u.legs.forEach((l, i) => { const k2 = s.pose === 'stomp' && a ? Math.max(0, Math.sin(t * 4.2 + i * Math.PI)) * 0.8 : v ? Math.sin(t * 9) * 0.7 * (i ? 1 : -1) : 0; l.rotation.x += (k2 - l.rotation.x) * Math.min(1, dt * 14); });
+    u.g.rotation.set(x[4] + fl * 0.28, x[5], dizzy ? Math.sin(t * 6) * 0.13 : v ? Math.sin(t * 9) * 0.05 : Math.sin(t * 1.4) * 0.015); u.g.scale.set(1 + x[6] * 0.5, 1 - x[6], 1 + x[6] * 0.5); u.g.position.y = v ? Math.abs(Math.sin(t * 9)) * 0.14 : 0;
+    // the face: looks at you, blinks, talks with the recorded voice
+    const h = u.head, f = h.userData, p = P(), env = G.cine && G.cine.voiceOf ? G.cine.voiceOf(B.id) : 0, nap = B.id === 'judge' && B.win;
+    if (f.neck) { const w = Math.atan2(B.x - p.x, B.z - p.z) - B.obj.rotation.y - x[5], d = dizzy || nap || done ? 0 : clamp(Math.atan2(Math.sin(w), Math.cos(w)), -0.75, 0.75); s.yaw += (d - s.yaw) * Math.min(1, dt * 7); h.rotation.set(x[7] - x[4] * 0.5 + env * 0.12 - fl * 0.3, s.yaw, dizzy ? Math.sin(t * 5) * 0.3 : Math.sin(t * 1.1) * 0.05 + env * Math.sin(t * 7) * 0.06); }
+    if ((s.blink -= dt) < -0.13) s.blink = rnd(1.6, 4.5); f.lids.visible = nap || fl > 0.2 || done || (dizzy ? Math.sin(t * 11) > 0.2 : s.blink < 0); f.mouth.visible = env > 0.18 || fl > 0.35 || (s.laugh > 0 && !a && Math.sin(t * 16) > -0.2);
+    if (B.R.move) B.R.move(B, dt, v, dizzy);
+  }
 
   // ------------------------------------------------------------------ what they throw and what stands about (modelled: tools/models_boss5..7.py)
   const BRICK = () => K.shape('rb_brick', m => { m.box(0.7, 0.42, 1.2, 0xb5523a, 0, 0, 0); m.box(0.72, 0.1, 1.22, 0xd9cdb8, 0, 0.18, 0); });
@@ -96,9 +165,9 @@ window.CFTRubble = { attach(G, api) {
         const body = K.shape('rb_belle', m => {
           m.add(cyl(0.5, 1.35, 1.9, 18), red, 0, 0.95, 0); for (let i = 0; i < 4; i++) m.add(CYL, 0xd9cdb8, 0, 0.25 + i * 0.45, 0, 0, 0, 0, 2.55 - i * 0.42, 0.06, 2.55 - i * 0.42); m.add(CYL, gold, 0, 1.92, 0, 0, 0, 0, 1.1, 0.14, 1.1);
           m.add(cyl(0.72, 0.5, 0.85, 16), 0x9c2f3f, 0, 2.35, 0); m.add(BALL, 0x9c2f3f, 0, 2.62, -0.25, 0, 0, 0, 1.25, 0.6, 0.8); m.add(CYL, skin, 0, 2.95, 0, 0, 0, 0, 0.34, 0.35, 0.34); for (let i = 0; i < 9; i++) m.add(BALL, 0xfff6e0, Math.sin(i * 0.3 - 1.2) * 0.34, 2.86 - Math.cos(i * 0.3 - 1.2) * 0.1, -0.15 - Math.cos(i * 0.3 - 1.2) * 0.25, 0, 0, 0, 0.1, 0.1, 0.1);
-          m.add(BALL, skin, 0, 3.4, 0, 0, 0, 0, 0.86, 0.9, 0.82); face(m, 3.45, -0.36, 0.66, { brow: 0x8a2a1c }); m.add(BALL, 0xe8453c, 0, 3.16, -0.4, 0, 0, 0, 0.3, 0.2, 0.12); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; m.add(BALL, i % 2 ? 0xd8602c : 0xb8431c, Math.sin(a) * 0.5, 3.72 + Math.cos(i) * 0.1, Math.cos(a) * 0.42 + 0.12, 0, 0, 0, 0.5, 0.5, 0.5); } m.add(BALL, 0xb8431c, 0, 4.1, 0.12, 0, 0, 0, 0.7, 0.6, 0.7); m.box(0.7, 0.3, 0.06, gold, 0, 3.95, -0.32);
+          }), head = top('belle', [0, 2.9, 0], [3.45, -0.36, 0.66], 0xf2c9a0, m => { m.add(BALL, skin, 0, 3.4, 0, 0, 0, 0, 0.86, 0.9, 0.82); face(m, 3.45, -0.36, 0.66, { brow: 0x8a2a1c }); m.add(BALL, 0xe8453c, 0, 3.16, -0.4, 0, 0, 0, 0.3, 0.2, 0.12); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; m.add(BALL, i % 2 ? 0xd8602c : 0xb8431c, Math.sin(a) * 0.5, 3.72 + Math.cos(i) * 0.1, Math.cos(a) * 0.42 + 0.12, 0, 0, 0, 0.5, 0.5, 0.5); } m.add(BALL, 0xb8431c, 0, 4.1, 0.12, 0, 0, 0, 0.7, 0.6, 0.7); m.box(0.7, 0.3, 0.06, gold, 0, 3.95, -0.32);
         }), ball = WBALL(); ball.scale.setScalar(0.62); ball.position.set(1.55, 0.62, -0.35);
-        return rig(4.4, { body: [body, ball], sh: [0.72, 2.6], arm: q => limb('bellearm' + (q > 0 ? 'c' : ''), skin, 1.0, 0.24, (m, y) => { glove(0xffffff, 0.32)(m, y); if (q > 0) m.add(CYL, 0x6f7b8f, 0, y - 0.35, 0, 0, 0, 0, 0.08, 0.7, 0.08); }), u: { ball } });
+        return rig(4.4, { body: [body, head, ball], sh: [0.72, 2.6], arm: q => limb('bellearm' + (q > 0 ? 'c' : ''), skin, 1.0, 0.24, (m, y) => { glove(0xffffff, 0.32)(m, y); if (q > 0) m.add(CYL, 0x6f7b8f, 0, y - 0.35, 0, 0, 0, 0, 0.08, 0.7, 0.08); }), u: { ball, head } });
       },
       move(B) { const u = B.obj.userData; u.ball.visible = !(B.win || (B.act && (B.act.id === 'ball' || B.act.id === 'swing'))); u.g.position.y += Math.sin(G.rt.t * 2.2) * 0.04; },
       end(B) {   // the ball comes at you: hit it back. Three of them
@@ -125,7 +194,7 @@ window.CFTRubble = { attach(G, api) {
           face(m, 2.35, -0.44, 0.85, { tache: 0xf4efe2, brow: 0xf4efe2 }); m.add(CONE, 0xc8362a, 0, 1.45, -0.72, Math.PI, 0, 0, 0.3, 0.7, 0.1); m.box(0.24, 0.16, 0.1, 0xc8362a, 0, 1.8, -0.68);
           m.add(CYL, 0x1f1a3d, 0, 3.15, 0, 0, 0, 0, 1.4, 0.1, 1.4); m.add(CYL, 0x1f1a3d, 0, 3.55, 0, 0, 0, 0, 0.9, 0.8, 0.9); m.add(CYL, gold, 0, 3.26, 0, 0, 0, 0, 0.94, 0.14, 0.94);
         });
-        return rig(4, { body, hip: [0.36, 0.85], leg: () => limb('chairleg', 0x3a3f5a, 0.7, 0.26, boot(0x1f1a3d, 0.34)), sh: [0.85, 2.3], arm: q => limb('chairarm' + (q > 0 ? 'g' : ''), 0x3a3f5a, 0.95, 0.22, (m, y) => { glove(0xf0c49a, 0.32)(m, y); if (q > 0) { m.add(CYL, 0x5a3418, 0, y, -0.45, HP, 0, 0, 0.1, 1.0, 0.1); m.add(CYL, wood, 0, y, -0.95, 0, 0, HP, 0.4, 0.7, 0.4); } }) });
+        const head = top('chair', [0, 0, 0], [2.35, -0.44, 0.85], 0x8a5a2b); return rig(4, { body: [body, head], u: { head }, hip: [0.36, 0.85], leg: () => limb('chairleg', 0x3a3f5a, 0.7, 0.26, boot(0x1f1a3d, 0.34)), sh: [0.85, 2.3], arm: q => limb('chairarm' + (q > 0 ? 'g' : ''), 0x3a3f5a, 0.95, 0.22, (m, y) => { glove(0xf0c49a, 0.32)(m, y); if (q > 0) { m.add(CYL, 0x5a3418, 0, y, -0.45, HP, 0, 0, 0.1, 1.0, 0.1); m.add(CYL, wood, 0, y, -0.95, 0, 0, HP, 0.4, 0.7, 0.4); } }) });
       },
       end(B) {   // the agenda: one, two, three in order
         const n = 3 + (B.ph > 1 ? 1 : 0), l = []; let i = 0, cool = 0; const pads = [];
@@ -151,7 +220,7 @@ window.CFTRubble = { attach(G, api) {
           for (const q of [-1, 1]) { m.box(0.45, 0.12, 0.7, gold, q * 0.85, 2.5, 0); for (let i = 0; i < 4; i++) m.box(0.06, 0.2, 0.06, 0xe0a010, q * 1.02, 2.38, -0.25 + i * 0.17); }
           m.add(CYL, blue, 0, 3.28, 0.02, 0, 0, 0, 1.15, 0.35, 1.05); m.add(CYL, blue, 0, 3.5, 0.02, 0, 0, 0, 1.5, 0.14, 1.35); m.box(0.95, 0.06, 0.45, 0x1f1a3d, 0, 3.14, -0.6, 0.2); m.box(0.34, 0.24, 0.05, gold, 0, 3.32, -0.54);
         }), flag = K.shape('rb_flag', m => { m.box(0.07, 0.8, 0.07, 0xd7dbe2, 0, 0.4, 0); m.box(0.08, 0.3, 0.5, gold, 0, 0.65, -0.2); }); flag.position.set(0.8, 2.0, 0.2);
-        return rig(3.9, { body: [body, flag], hip: [0.38, 0.95], leg: () => limb('postleg', blue, 0.78, 0.28, boot(0x1f1a3d, 0.36)), sh: [0.92, 2.25], arm: () => limb('postarm', blue, 0.95, 0.24, glove(0xffffff, 0.34)), u: { flag } });
+        const head = top('post', [0, 0, 0], [2.66, -0.55, 0.78], 0xd8262f); return rig(3.9, { body: [body, flag, head], hip: [0.38, 0.95], leg: () => limb('postleg', blue, 0.78, 0.28, boot(0x1f1a3d, 0.36)), sh: [0.92, 2.25], arm: () => limb('postarm', blue, 0.95, 0.24, glove(0xffffff, 0.34)), u: { flag, head } });
       },
       move(B, dt, v, dizzy) { const u = B.obj.userData; u.flag.rotation.x += ((B.win ? 0 : dizzy ? 2.4 : 1.5) - u.flag.rotation.x) * Math.min(1, dt * 9); },
       end(B) {   // your parcel: fetch it, bring it back
@@ -174,11 +243,11 @@ window.CFTRubble = { attach(G, api) {
         const robe = 0x2a2438, white = 0xf4efe2, wood = 0xa8774a, body = K.shape('rb_judge', m => {
           m.add(cyl(0.55, 1.05, 2.0, 18), robe, 0, 1.15, 0); m.add(BALL, robe, 0, 2.15, 0, 0, 0, 0, 1.5, 0.8, 1.0); for (const q of [-1, 1]) m.box(0.16, 0.6, 0.06, white, q * 0.12, 1.95, -0.52, 0.1, 0, q * 0.15); m.box(0.14, 1.6, 0.06, 0xb3122e, 0, 1.0, -0.86, 0.25);
           for (let i = 0; i < 3; i++) m.box(2.6, 0.13, 0.08, i % 2 ? wood : 0x9a6a3c, 0, 1.9 + i * 0.2, 0.62); for (const q of [-1, 1]) { m.box(0.1, 1.1, 0.1, 0x33373f, q * 1.05, 1.9, 0.68); m.add(BALL, 0xe0b040, q * 1.05, 2.5, 0.68, 0, 0, 0, 0.2, 0.2, 0.2); }
-          m.add(BALL, 0xe8b48c, 0, 2.95, 0, 0, 0, 0, 0.92, 0.98, 0.9); face(m, 3.0, -0.4, 0.72, { brow: white }); m.add(BALL, 0xd99a78, 0, 2.85, -0.46, 0, 0, 0, 0.26, 0.3, 0.24); m.add(BALL, white, 0, 3.35, 0.1, 0, 0, 0, 1.1, 0.6, 1.0); for (const q of [-1, 1]) for (let i = 0; i < 4; i++) m.add(CYL, white, q * (0.5 + i * 0.03), 3.15 - i * 0.25, 0.02, HP, 0, 0, 0.28, 0.5, 0.28);
+          }), head = top('judge', [0, 2.6, 0], [3.0, -0.4, 0.72], 0xe8b48c, m => { m.add(BALL, 0xe8b48c, 0, 2.95, 0, 0, 0, 0, 0.92, 0.98, 0.9); face(m, 3.0, -0.4, 0.72, { brow: white }); m.add(BALL, 0xd99a78, 0, 2.85, -0.46, 0, 0, 0, 0.26, 0.3, 0.24); m.add(BALL, white, 0, 3.35, 0.1, 0, 0, 0, 1.1, 0.6, 1.0); for (const q of [-1, 1]) for (let i = 0; i < 4; i++) m.add(CYL, white, q * (0.5 + i * 0.03), 3.15 - i * 0.25, 0.02, HP, 0, 0, 0.28, 0.5, 0.28);
         });
-        return rig(3.8, { body, sh: [0.8, 2.25], arm: q => limb('judgearm' + (q > 0 ? 'g' : ''), robe, 0.95, 0.34, (m, y) => { m.add(CYL, white, 0, y + 0.1, 0, 0, 0, 0, 0.4, 0.14, 0.4); glove(0xe8b48c, 0.3)(m, y); if (q > 0) { m.add(CYL, 0x7a4a24, 0, y, -0.5, HP, 0, 0, 0.1, 1.1, 0.1); m.add(CYL, 0x7a4a24, 0, y, -1.05, 0, 0, HP, 0.45, 0.8, 0.45); } }) });
+        return rig(3.8, { body: [body, head], u: { head }, sh: [0.8, 2.25], arm: q => limb('judgearm' + (q > 0 ? 'g' : ''), robe, 0.95, 0.34, (m, y) => { m.add(CYL, white, 0, y + 0.1, 0, 0, 0, 0, 0.4, 0.14, 0.4); glove(0xe8b48c, 0.3)(m, y); if (q > 0) { m.add(CYL, 0x7a4a24, 0, y, -0.5, HP, 0, 0, 0.1, 1.1, 0.1); m.add(CYL, 0x7a4a24, 0, y, -1.05, 0, 0, HP, 0.45, 0.8, 0.45); } }) });
       },
-      move(B, dt) { const u = B.obj.userData, to = B.win ? 0.3 : 0; u.g.rotation.x += (to - u.g.rotation.x) * Math.min(1, dt * 4); if (B.win && Math.random() < dt * 2.2) pop(B.x + rnd(-0.5, 0.5), gy(B.x, B.z) + 4, B.z, 'Zzz', '#bfe8ff', 0.8); },
+      move(B, dt) { if (B.win && Math.random() < dt * 2.2) pop(B.x + rnd(-0.5, 0.5), gy(B.x, B.z) + 4, B.z, 'Zzz', '#bfe8ff', 0.8); },
       end(B) {   // a nap: walk, don't run
         let loud = 0; moment(B, 8, 'He naps: WALK up to him, never run!', 'SHHH! WALK!', 'nap', { still: true, hit() { opened(B, 'WAKEY WAKEY!'); }, miss() { k.say('woke', 3); pop(B.x, gy(B.x, B.z) + 4.4, B.z, B.woke ? 'WHO RAN?' : 'I AM AWAKE!', '#ffffff', 1.3); B.woke = false; M.wave(B, { mul: 0.8, v: 9.5, R: 16 }, B.x, B.z); },
           upd(dt) { const v = W.player.vel, s = Math.hypot(v.x, v.z); loud = Math.max(0, loud + (s > D.WALK.walk * 1.25 ? dt : -dt * 0.5)); if (loud > 0.3 && dist(B, P()) < 16) { B.woke = true; B.win.t = 0; } } });
@@ -197,11 +266,11 @@ window.CFTRubble = { attach(G, api) {
           m.box(1.9, 0.2, 1.9, 0xe8590c, 0, 0.75, 0); m.add(cyl(0.38, 0.85, 2.6, 20), org, 0, 2.15, 0); for (const [y, r] of [[1.35, 1.6], [2.75, 1.0]]) m.add(CYL, white, 0, y, 0, 0, 0, 0, r, 0.34, r); face(m, 2.3, -0.58, 0.8, { tache: 0x3a2412 });
           m.add(ring(0.72, 0.16), 0xfff3e0, 0, 1.72, 0, HP, 0, 0); for (let i = 0; i < 8; i++) m.add(CONE, 0x1f1a3d, Math.sin(i / 8 * TAU) * 0.8, 1.68, Math.cos(i / 8 * TAU) * 0.8, 0, 0, 0, 0.07, 0.16, 0.07); m.box(1.5, 1.5, 0.1, 0xc8362a, 0, 1.45, 0.9, 0.16); m.add(CYL, 0xe0b040, 0, 3.45, 0, 0, 0, 0, 0.86, 0.22, 0.86); for (let i = 0; i < 6; i++) m.add(CONE, 0xffc21f, Math.sin(i / 6 * TAU) * 0.38, 3.68, Math.cos(i / 6 * TAU) * 0.38, 0, 0, 0, 0.18, 0.34, 0.18);
         }), lamp = new THREE.Mesh(keep(new THREE.SphereGeometry(0.16, 12, 8)), new THREE.MeshBasicMaterial({ color: 0xffa51f, fog: false })); lamp.position.y = 3.72;
-        return rig(4.1, { body: [body, lamp], hip: [0.4, 0.75], leg: () => limb('dukeleg', 0xf4efe2, 0.6, 0.26, boot(0x3a2412, 0.36)), sh: [0.78, 2.0], arm: q => limb('dukearm' + (q > 0 ? 's' : ''), org, 0.95, 0.24, (m, y) => { glove(0xfff3e0, 0.34)(m, y); if (q > 0) { m.add(CYL, 0xd7dbe2, 0, y + 0.4, -0.3, 0, 0, 0, 0.08, 2.2, 0.08); m.add(cyl(0.5, 0.5, 0.08, 8), 0xd8262f, 0, y + 1.6, -0.3, HP, 0, 0); m.box(0.6, 0.14, 0.1, white, 0, y + 1.6, -0.34); } }), u: { lamp } });
+        const head = top('duke', [0, 0, 0], [2.3, -0.58, 0.8], 0xff6a13); return rig(4.1, { body: [body, lamp, head], hip: [0.4, 0.75], leg: () => limb('dukeleg', 0xf4efe2, 0.6, 0.26, boot(0x3a2412, 0.36)), sh: [0.78, 2.0], arm: q => limb('dukearm' + (q > 0 ? 's' : ''), org, 0.95, 0.24, (m, y) => { glove(0xfff3e0, 0.34)(m, y); if (q > 0) { m.add(CYL, 0xd7dbe2, 0, y + 0.4, -0.3, 0, 0, 0, 0.08, 2.2, 0.08); m.add(cyl(0.5, 0.5, 0.08, 8), 0xd8262f, 0, y + 1.6, -0.3, HP, 0, 0); m.box(0.6, 0.14, 0.1, white, 0, y + 1.6, -0.34); } }), u: { lamp, head } });
       },
       move(B) { B.obj.userData.lamp.material.color.setHex(Math.sin(G.rt.t * 9) > 0 ? 0xffe27a : 0xc9660a); },
       end(B) {   // he shuts himself in: smash every barrier
-        const n = 4 + B.ph; let left = n; moment(B, 9 + B.ph, 'Smash every barrier round him!', 'SMASH THEM ALL!', 'wall', { still: false, upd() {} });
+        const n = 4 + B.ph; let left = n; moment(B, 10 + B.ph, 'Smash every barrier round him!', 'SMASH THEM ALL!', 'wall', { upd() {}, hit() { const q = P(), e = B.tg.slice().sort((a, b) => dist(a, q) - dist(b, q))[0]; if (e) e.hit(); } });   // a swing at him breaks the barrier before him
         for (let i = 0; i < n; i++) { const a = i / n * TAU, x = B.x + Math.sin(a) * 2.3, z = B.z + Math.cos(a) * 2.3, o = own(B, FENCE(), x, z); o.rotation.y = a; o.scale.setScalar(1.15); const tg = { x, z, r: 0.9, hit() { const j = B.tg.indexOf(tg); if (j < 0) return; B.tg.splice(j, 1); o.visible = false; left--; W.burst(x, gy(x, z) + 1, z, '🔶', 7, { spread: 4, up: 5 }); pop(x, gy(x, z) + 2.6, z, left ? left + ' LEFT!' : 'ALL CLEAR!', '#ffc21f', 1.2); sfx('thump'); G.sfx.bonk(); W.shake(0.14); if (!left) { clearOwn(B); opened(B, 'ROAD OPEN!'); } } }; B.tg.push(tg); W.burst(x, gy(x, z) + 0.5, z, '💨', 2, { spread: 1, up: 1 }); }
       },
       acts: {
@@ -215,12 +284,12 @@ window.CFTRubble = { attach(G, api) {
     spoke: { r: 0.9, h: 3.5,
       make() {
         const lycra = 0x2f9e6e, skin = 0xd9a06b, body = K.shape('rb_spoke', m => {
-          m.add(cyl(0.42, 0.34, 1.05, 14), lycra, 0, 2.35, 0, -0.15); m.box(0.5, 0.45, 0.06, 0xffffff, 0, 2.45, -0.44, -0.15); m.box(0.9, 0.16, 0.2, 0x1f1a3d, 0, 1.78, 0.05); m.add(CYL, skin, 0, 2.95, -0.05, 0, 0, 0, 0.24, 0.25, 0.24); m.add(BALL, skin, 0, 3.3, -0.08, 0, 0, 0, 0.72, 0.8, 0.72); face(m, 3.32, -0.42, 0.6, { tache: 0x3a2412 });
-          m.add(BALL, 0xe8453c, 0, 3.58, 0.02, 0, 0, 0, 0.9, 0.55, 1.05); for (const x of [-0.2, 0, 0.2]) m.box(0.08, 0.1, 0.9, 0xffffff, x, 3.82 - Math.abs(x) * 0.3, 0.02); for (const q of [-1, 1]) m.box(0.08, 1.0, 0.1, 0xd7dbe2, q * 0.2, 1.35, 0); m.add(CYL, 0x1f1a3d, 0, 1.68, 0.1, 0, 0, 0, 0.6, 0.12, 0.8);
+          m.add(cyl(0.42, 0.34, 1.05, 14), lycra, 0, 2.35, 0, -0.15); m.box(0.5, 0.45, 0.06, 0xffffff, 0, 2.45, -0.44, -0.15); m.box(0.9, 0.16, 0.2, 0x1f1a3d, 0, 1.78, 0.05); for (const q of [-1, 1]) m.box(0.08, 1.0, 0.1, 0xd7dbe2, q * 0.2, 1.35, 0); m.add(CYL, 0x1f1a3d, 0, 1.68, 0.1, 0, 0, 0, 0.6, 0.12, 0.8); }), head = top('spoke', [0, 2.9, -0.05], [3.32, -0.42, 0.6], 0xd9a06b, m => { m.add(CYL, skin, 0, 2.95, -0.05, 0, 0, 0, 0.24, 0.25, 0.24); m.add(BALL, skin, 0, 3.3, -0.08, 0, 0, 0, 0.72, 0.8, 0.72); face(m, 3.32, -0.42, 0.6, { tache: 0x3a2412 });
+          m.add(BALL, 0xe8453c, 0, 3.58, 0.02, 0, 0, 0, 0.9, 0.55, 1.05); for (const x of [-0.2, 0, 0.2]) m.box(0.08, 0.1, 0.9, 0xffffff, x, 3.82 - Math.abs(x) * 0.3, 0.02);
         }), wheel = new THREE.Group(), rim = K.shape('rb_bigwheel', m => { m.add(ring(0.82, 0.1), 0x23252c, 0, 0, 0, 0, HP, 0); m.add(ring(0.72, 0.04), 0xd7dbe2, 0, 0, 0, 0, HP, 0); for (let i = 0; i < 8; i++) m.box(0.03, 1.5, 0.03, 0xd7dbe2, 0, 0, 0, i / 8 * Math.PI, 0, 0); m.add(CYL, 0xffc21f, 0, 0, 0, 0, 0, HP, 0.3, 0.3, 0.3); for (const q of [-1, 1]) m.box(0.3, 0.06, 0.2, 0xe8453c, q * 0.35, q * 0.35, 0); }); wheel.add(rim); wheel.position.y = 0.92;
-        return rig(3.9, { body: [body, wheel], sh: [0.52, 2.7], arm: q => limb('spokearm' + (q > 0 ? 'm' : ''), lycra, 0.9, 0.2, (m, y) => { glove(0x1f1a3d, 0.28)(m, y); if (q > 0) m.add(CONE, 0xffc21f, 0, y, -0.5, HP, 0, 0, 0.6, 0.9, 0.6); }), u: { wheel } });
+        return rig(3.9, { body: [body, head, wheel], sh: [0.52, 2.7], arm: q => limb('spokearm' + (q > 0 ? 'm' : ''), lycra, 0.9, 0.2, (m, y) => { glove(0x1f1a3d, 0.28)(m, y); if (q > 0) m.add(CONE, 0xffc21f, 0, y, -0.5, HP, 0, 0, 0.6, 0.9, 0.6); }), u: { wheel, head } });
       },
-      move(B, dt, v, dizzy) { const u = B.obj.userData; u.wheel.rotation.x -= dt * (dizzy ? 2 : v || B.win || (B.act && B.act.id === 'ride') ? 14 : 2.5); u.g.rotation.x = dizzy ? 0 : B.win ? -0.18 : 0; if (B.win) u.g.rotation.z = -0.22; },
+      move(B, dt, v, dizzy) { const u = B.obj.userData; u.wheel.rotation.x -= dt * (dizzy ? 2 : v || B.win || (B.act && B.act.id === 'ride') ? 14 : 2.5); if (B.win) u.g.rotation.z = -0.22; },
       end(B) {   // rings round you: now near, now far
         const p = P(); let a = Math.atan2(B.z - p.z, B.x - p.x), t = 0, rang = 0; moment(B, 8, 'He rides round you: hit him as he comes close!', 'HIT HIM AS HE PASSES!', 'circle', { still: true, hit() { G.sfx.bonk(); opened(B, 'WIPEOUT!'); }, miss() { B.obj.rotation.z = 0; },
           upd(dt) { t += dt; const p2 = P(), r = 4 - Math.sin(t * 2.1) * 2.1, w = (9.5 + B.ph) / Math.max(2.4, r); a += w * dt; const e = { x: p2.x + Math.cos(a) * r, z: p2.z + Math.sin(a) * r }, dx = e.x - B.x, dz = e.z - B.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, 15 * dt), q = { x: B.x + dx / d * s, z: B.z + dz / d * s }; W.collide(q, 0.6); B.x = q.x; B.z = q.z; B.v = 9; B.obj.rotation.y = Math.atan2(-dx, -dz); if (dist(B, p2) < 2.9 && G.rt.t > rang) { rang = G.rt.t + 1; synth().chirp(2100, 2100, 0.07, 'sine', 0.07); pop(B.x, gy(B.x, B.z) + 4, B.z, 'RING!', '#ffffff', 0.9); } } });
@@ -237,11 +306,11 @@ window.CFTRubble = { attach(G, api) {
       make() {
         const skin = 0xe3c3a0, body = K.shape('rb_editor', m => {
           m.add(cyl(0.46, 0.58, 1.4, 14), 0xf4efe2, 0, 1.75, 0); m.box(0.9, 1.2, 0.06, 0x3a3f5a, 0, 1.55, -0.56, 0.08); for (const [x, y, s] of [[0.2, 1.7, 0.3], [-0.25, 1.35, 0.22], [0.1, 1.15, 0.18]]) m.add(BALL, 0x12162c, x, y, -0.6, 0, 0, 0, s, s, 0.05); m.add(CONE, 0x6b4eff, 0, 2.2, -0.5, Math.PI, 0, 0, 0.2, 0.6, 0.08);
-          m.add(CYL, skin, 0, 2.55, 0, 0, 0, 0, 0.28, 0.3, 0.28); m.add(BALL, skin, 0, 2.98, 0, 0, 0, 0, 0.8, 0.98, 0.78); face(m, 3.02, -0.34, 0.66, { brow: 0x6a6485 }); for (const q of [-1, 1]) { m.add(BALL, 0x28305a, q * 0.18, 2.72, -0.4, 0, 0, 0, 0.1, 0.24, 0.06); for (let i = 0; i < 3; i++) m.add(BALL, 0x8a8698, q * 0.42, 3.1 + i * 0.12, 0.05 + i * 0.05, 0, 0, 0, 0.24, 0.22, 0.3); } m.add(CYL, 0x35a05a, 0, 3.3, 0, 0, 0, 0, 0.9, 0.12, 0.9); m.box(0.8, 0.05, 0.5, 0x58d07f, 0, 3.26, -0.55, 0.15); m.add(CYL, 0xffc21f, 0.45, 3.1, -0.1, HP, 0, 0, 0.07, 0.6, 0.07);
+          }), head = top('editor', [0, 2.5, 0], [3.02, -0.34, 0.66], 0xe3c3a0, m => { m.add(CYL, skin, 0, 2.55, 0, 0, 0, 0, 0.28, 0.3, 0.28); m.add(BALL, skin, 0, 2.98, 0, 0, 0, 0, 0.8, 0.98, 0.78); face(m, 3.02, -0.34, 0.66, { brow: 0x6a6485 }); for (const q of [-1, 1]) { m.add(BALL, 0x28305a, q * 0.18, 2.72, -0.4, 0, 0, 0, 0.1, 0.24, 0.06); for (let i = 0; i < 3; i++) m.add(BALL, 0x8a8698, q * 0.42, 3.1 + i * 0.12, 0.05 + i * 0.05, 0, 0, 0, 0.24, 0.22, 0.3); } m.add(CYL, 0x35a05a, 0, 3.3, 0, 0, 0, 0, 0.9, 0.12, 0.9); m.box(0.8, 0.05, 0.5, 0x58d07f, 0, 3.26, -0.55, 0.15); m.add(CYL, 0xffc21f, 0.45, 3.1, -0.1, HP, 0, 0, 0.07, 0.6, 0.07);
         }), paper = PAPER(); paper.position.set(0, 2.1, -1.0); paper.scale.setScalar(1.15); paper.visible = false;
-        return rig(3.7, { body: [body, paper], hip: [0.26, 1.05], leg: () => limb('edleg', 0x4a4560, 0.9, 0.24, boot(0x1f1a3d, 0.34)), sh: [0.62, 2.25], arm: q => limb('edarm' + (q > 0 ? 'p' : ''), 0xf4efe2, 0.95, 0.2, (m, y) => { glove(skin, 0.28)(m, y); m.add(CYL, 0x1f1a3d, 0, y + 0.45, 0, 0, 0, 0, 0.24, 0.08, 0.24); if (q > 0) m.add(CYL, 0x35a05a, 0, y, -0.35, HP, 0, 0, 0.09, 0.9, 0.09); }), u: { paper } });
+        return rig(3.7, { body: [body, head, paper], hip: [0.26, 1.05], leg: () => limb('edleg', 0x4a4560, 0.9, 0.24, boot(0x1f1a3d, 0.34)), sh: [0.62, 2.25], arm: q => limb('edarm' + (q > 0 ? 'p' : ''), 0xf4efe2, 0.95, 0.2, (m, y) => { glove(skin, 0.28)(m, y); m.add(CYL, 0x1f1a3d, 0, y + 0.45, 0, 0, 0, 0, 0.24, 0.08, 0.24); if (q > 0) m.add(CYL, 0x35a05a, 0, y, -0.35, HP, 0, 0, 0.09, 0.9, 0.09); }), u: { paper, head } });
       },
-      move(B) { const u = B.obj.userData; u.paper.visible = !!B.win; if (B.win) u.arms.forEach((a, i) => { a.rotation.x = 1.35; a.rotation.z = (i ? 1 : -1) * 0.2; }); },
+      move(B) { const u = B.obj.userData; u.paper.visible = !!B.win; },
       end(B) {   // behind his paper: run round it
         moment(B, 8, 'He hides behind his paper: hit him from behind!', 'GET BEHIND HIM!', 'paper', { still: true, hit() { const p = P(), y = B.obj.rotation.y, d = dist(B, p) || 1, f = ((p.x - B.x) * -Math.sin(y) + (p.z - B.z) * -Math.cos(y)) / d; if (f < 0.05) return opened(B, 'PAGE TURNED!'); G.sfx.bonk(); pop(B.x, gy(B.x, B.z) + 3.8, B.z, pick(['PAPER!', 'READING!', 'PAGE ONE!']), '#ffffff', 1); if (Math.random() < 0.4) k.say('front', 2); },
           upd(dt) { const p = P(), w = Math.atan2(B.x - p.x, B.z - p.z), d = Math.atan2(Math.sin(w - B.obj.rotation.y), Math.cos(w - B.obj.rotation.y)), m = (1.25 + B.ph * 0.2) * dt; B.obj.rotation.y += clamp(d, -m, m); } });
@@ -258,9 +327,9 @@ window.CFTRubble = { attach(G, api) {
       make() {
         const plum = 0x8a4a86, dark = 0x6a3568, gold = 0xffc21f, body = K.shape('rb_couch', m => {
           m.box(2.9, 0.75, 1.3, plum, 0, 0.95, 0); m.box(2.7, 1.7, 0.5, plum, 0, 1.95, 0.55, -0.1); for (const q of [-1, 1]) { m.add(CYL, dark, q * 1.4, 1.45, -0.02, HP, 0, 0, 0.62, 1.45, 0.62); m.add(CYL, gold, q * 1.4, 1.45, -0.76, HP, 0, 0, 0.3, 0.06, 0.3); m.add(BALL, 0xd98fb0, q * 0.6, 1.4, -0.2, 0, 0, 0, 1.2, 0.5, 1.1); } for (let i = 0; i < 5; i++) m.add(BALL, gold, -1 + i * 0.5, 2.5, 0.22, 0, 0, 0, 0.1, 0.1, 0.08);
-          m.add(BALL, 0x5f9ea0, 0, 1.75, -0.1, 0, 0, 0, 1.5, 1.3, 1.1); m.add(BALL, 0xf0c49a, 0, 2.65, 0, 0, 0, 0, 0.95, 0.95, 0.85); m.add(BALL, 0xe8b48c, 0, 2.35, -0.18, 0, 0, 0, 0.9, 0.4, 0.7); face(m, 2.75, -0.38, 0.7, { brow: 0x6b4423, tache: 0x6b4423 }); m.add(CYL, gold, 0.12, 3.18, 0, 0, 0, -0.2, 0.7, 0.2, 0.7); for (let i = 0; i < 6; i++) m.add(CONE, 0xffd84a, 0.16 + Math.sin(i / 6 * TAU) * 0.3, 3.38, Math.cos(i / 6 * TAU) * 0.3, 0, 0, -0.2, 0.14, 0.28, 0.14);
+          m.add(BALL, 0x5f9ea0, 0, 1.75, -0.1, 0, 0, 0, 1.5, 1.3, 1.1); }), head = top('couch', [0, 2.3, 0], [2.75, -0.38, 0.7], 0xf0c49a, m => { m.add(BALL, 0xf0c49a, 0, 2.65, 0, 0, 0, 0, 0.95, 0.95, 0.85); m.add(BALL, 0xe8b48c, 0, 2.35, -0.18, 0, 0, 0, 0.9, 0.4, 0.7); face(m, 2.75, -0.38, 0.7, { brow: 0x6b4423, tache: 0x6b4423 }); m.add(CYL, gold, 0.12, 3.18, 0, 0, 0, -0.2, 0.7, 0.2, 0.7); for (let i = 0; i < 6; i++) m.add(CONE, 0xffd84a, 0.16 + Math.sin(i / 6 * TAU) * 0.3, 3.38, Math.cos(i / 6 * TAU) * 0.3, 0, 0, -0.2, 0.14, 0.28, 0.14);
         });
-        return rig(3.8, { body, hip: [0.95, 0.6], leg: () => limb('couchleg', 0x7a4a24, 0.5, 0.26, boot(0xff8fb8, 0.4)), sh: [0.85, 2.05], arm: q => limb('coucharm' + (q > 0 ? 'r' : ''), 0x5f9ea0, 0.8, 0.28, (m, y) => { glove(0xf0c49a, 0.32)(m, y); if (q > 0) { m.box(0.2, 0.14, 0.6, 0x23252c, 0, y, -0.35); for (let i = 0; i < 3; i++) m.add(BALL, [0xe8453c, 0x35e06a, 0xffc21f][i], 0, y + 0.08, -0.2 - i * 0.14, 0, 0, 0, 0.08, 0.05, 0.08); } }) });
+        return rig(3.8, { body: [body, head], u: { head }, hip: [0.95, 0.6], leg: () => limb('couchleg', 0x7a4a24, 0.5, 0.26, boot(0xff8fb8, 0.4)), sh: [0.85, 2.05], arm: q => limb('coucharm' + (q > 0 ? 'r' : ''), 0x5f9ea0, 0.8, 0.28, (m, y) => { glove(0xf0c49a, 0.32)(m, y); if (q > 0) { m.box(0.2, 0.14, 0.6, 0x23252c, 0, y, -0.35); for (let i = 0; i < 3; i++) m.add(BALL, [0xe8453c, 0x35e06a, 0xffc21f][i], 0, y + 0.08, -0.2 - i * 0.14, 0, 0, 0, 0.08, 0.05, 0.08); } }) });
       },
       end(B) {   // his programme: stand in front of the screen
         let q = null; for (let i = 0; i < 20 && !q; i++) { const a = B.obj.rotation.y + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3, x = B.x - Math.sin(a) * 7.5, z = B.z - Math.cos(a) * 7.5; if (W.clearAt(x, z, 1) && !F.walled({ x, z })) q = { x, z }; } q = q || spot(B, 6, 8); const L = dist(B, q) || 1, ux = (q.x - B.x) / L, uz = (q.z - B.z) / L, yaw = Math.atan2(-ux, -uz); let c = 0, said = false, glow = null, beam = null; B.tv = q;
@@ -279,9 +348,9 @@ window.CFTRubble = { attach(G, api) {
       make() {
         const robe = 0x7a5230, rope = 0xf0dcae, fry = 0xffc83d, skin = 0xefb98a, body = K.shape('rb_friar', m => {
           m.add(cyl(0.62, 1.1, 1.9, 18), robe, 0, 1.05, 0); m.add(BALL, robe, 0, 1.75, -0.1, 0, 0, 0, 1.75, 1.4, 1.55); m.add(ring(0.85, 0.07), rope, 0, 1.5, 0, HP, 0, 0); m.box(0.08, 0.8, 0.08, rope, 0.3, 1.05, -0.98, 0.1); m.add(ring(0.5, 0.2), 0x634225, 0, 2.45, 0.05, HP + 0.2, 0, 0); m.box(0.7, 0.9, 0.05, 0xffffff, 0, 1.5, -0.92, 0.05); m.add(BALL, 0xe8453c, 0.15, 1.6, -0.95, 0, 0, 0, 0.2, 0.14, 0.04);
-          m.add(BALL, skin, 0, 2.95, 0, 0, 0, 0, 1.05, 1.0, 0.98); face(m, 3.0, -0.44, 0.75, { brow: 0xb5772a }); for (const q of [-1, 1]) m.add(BALL, 0xff8f78, q * 0.32, 2.78, -0.4, 0, 0, 0, 0.24, 0.16, 0.1); for (let i = 0; i < 18; i++) { const a = 0.5 + i / 18 * (TAU - 1.0); m.box(0.13, 0.5 + (i % 3) * 0.12, 0.13, i % 2 ? fry : 0xf2b134, Math.sin(a + Math.PI) * 0.5, 3.35, Math.cos(a + Math.PI) * 0.5, Math.cos(a + Math.PI) * 0.35, 0, -Math.sin(a + Math.PI) * 0.35); }
+          }), head = top('friar', [0, 2.5, 0], [3.0, -0.44, 0.75], 0xefb98a, m => { m.add(BALL, skin, 0, 2.95, 0, 0, 0, 0, 1.05, 1.0, 0.98); face(m, 3.0, -0.44, 0.75, { brow: 0xb5772a }); for (const q of [-1, 1]) m.add(BALL, 0xff8f78, q * 0.32, 2.78, -0.4, 0, 0, 0, 0.24, 0.16, 0.1); for (let i = 0; i < 18; i++) { const a = 0.5 + i / 18 * (TAU - 1.0); m.box(0.13, 0.5 + (i % 3) * 0.12, 0.13, i % 2 ? fry : 0xf2b134, Math.sin(a + Math.PI) * 0.5, 3.35, Math.cos(a + Math.PI) * 0.5, Math.cos(a + Math.PI) * 0.35, 0, -Math.sin(a + Math.PI) * 0.35); }
         });
-        return rig(3.8, { body, hip: [0.35, 0.35], leg: () => limb('friarleg', skin, 0.2, 0.26, boot(0x5a3418, 0.34)), sh: [0.85, 2.15], arm: q => limb('friararm' + (q > 0 ? 'l' : ''), robe, 0.9, 0.36, (m, y) => { glove(skin, 0.32)(m, y); if (q > 0) { m.add(CYL, 0xd7dbe2, 0, y, -0.5, HP, 0, 0, 0.07, 1.2, 0.07); m.add(CYL, 0xaab2c0, 0, y, -1.2, 0, 0, 0, 0.5, 0.3, 0.5); } }) });
+        return rig(3.8, { body: [body, head], u: { head }, hip: [0.35, 0.35], leg: () => limb('friarleg', skin, 0.2, 0.26, boot(0x5a3418, 0.34)), sh: [0.85, 2.15], arm: q => limb('friararm' + (q > 0 ? 'l' : ''), robe, 0.9, 0.36, (m, y) => { glove(skin, 0.32)(m, y); if (q > 0) { m.add(CYL, 0xd7dbe2, 0, y, -0.5, HP, 0, 0, 0.07, 1.2, 0.07); m.add(CYL, 0xaab2c0, 0, y, -1.2, 0, 0, 0, 0.5, 0.3, 0.5); } }) });
       },
       move(B, dt) { if (B.win && Math.random() < dt * 2) W.burst(B.x, gy(B.x, B.z) + 3.4, B.z, '🫧', 1, { spread: 0.8, up: 1 }); },
       end(B) {   // the service bell: three rings, and it hops away each time
@@ -301,9 +370,9 @@ window.CFTRubble = { attach(G, api) {
       make() {
         const green = 0x6fae4a, hood = 0x5b3fc9, dark = 0x2a2438, body = K.shape('rb_ogre', m => {
           m.box(1.8, 1.75, 1.15, hood, 0, 1.9, 0); m.box(1.3, 1.0, 0.12, dark, 0, 2.05, -0.6); m.box(1.3, 0.16, 0.5, 0xffc21f, 0, 1.38, -0.75, 0.3); m.add(CYL, 0x23252c, -0.35, 1.55, -0.78, 0, 0, 0, 0.07, 0.3, 0.07); m.add(BALL, 0xe8453c, -0.35, 1.72, -0.78, 0, 0, 0, 0.2, 0.2, 0.2); for (let i = 0; i < 3; i++) m.add(CYL, [0xe8453c, 0x35e06a, 0x38bdf8][i], 0.1 + i * 0.2, 1.46, -0.85, 0.3, 0, 0, 0.15, 0.08, 0.15);
-          m.add(BALL, green, 0, 3.15, -0.05, 0, 0, 0, 1.35, 1.1, 1.1); m.add(BALL, hood, 0, 3.3, 0.25, 0, 0, 0, 1.55, 1.3, 1.1); m.add(BALL, 0x5f9a3e, 0, 2.9, -0.35, 0, 0, 0, 1.0, 0.5, 0.6); face(m, 3.25, -0.52, 0.9, { brow: 0x3f6b2a }); for (const q of [-1, 1]) { m.add(CONE, 0xfff6e0, q * 0.22, 3.0, -0.62, 0, 0, 0, 0.13, 0.26, 0.1); m.add(CONE, 0xf4e6c0, q * 0.55, 3.9, 0, 0, 0, q * -0.35, 0.3, 0.7, 0.3); m.add(CYL, 0x23252c, q * 0.75, 3.15, 0, 0, 0, HP, 0.5, 0.2, 0.5); } m.add(ring(0.78, 0.07), 0x23252c, 0, 3.15, 0, 0, 0, 0);
+          }), head = top('ogre', [0, 2.75, 0], [3.25, -0.52, 0.9], 0x6fae4a, m => { m.add(BALL, green, 0, 3.15, -0.05, 0, 0, 0, 1.35, 1.1, 1.1); m.add(BALL, hood, 0, 3.3, 0.25, 0, 0, 0, 1.55, 1.3, 1.1); m.add(BALL, 0x5f9a3e, 0, 2.9, -0.35, 0, 0, 0, 1.0, 0.5, 0.6); face(m, 3.25, -0.52, 0.9, { brow: 0x3f6b2a }); for (const q of [-1, 1]) { m.add(CONE, 0xfff6e0, q * 0.22, 3.0, -0.62, 0, 0, 0, 0.13, 0.26, 0.1); m.add(CONE, 0xf4e6c0, q * 0.55, 3.9, 0, 0, 0, q * -0.35, 0.3, 0.7, 0.3); m.add(CYL, 0x23252c, q * 0.75, 3.15, 0, 0, 0, HP, 0.5, 0.2, 0.5); } m.add(ring(0.78, 0.07), 0x23252c, 0, 3.15, 0, 0, 0, 0);
         }), screen = new THREE.Mesh(PLANE, SCREEN); screen.scale.set(1.08, 0.78, 1); screen.position.set(0, 2.08, -0.672); screen.rotation.y = Math.PI;
-        return rig(4.3, { body: [body, screen], hip: [0.45, 1.05], leg: () => limb('ogreleg', 0x3a3f5a, 0.85, 0.42, boot(0xe8453c, 0.46)), sh: [1.1, 2.5], arm: q => limb('ogrearm' + (q > 0 ? 'p' : ''), hood, 1.05, 0.38, (m, y) => { glove(green, 0.46)(m, y); if (q > 0) { m.box(0.75, 0.16, 0.45, 0xd7dbe2, 0, y, -0.4); m.box(0.24, 0.18, 0.08, 0x23252c, -0.2, y + 0.01, -0.42); m.box(0.08, 0.18, 0.24, 0x23252c, -0.2, y + 0.01, -0.42); } }), u: { screen } });
+        return rig(4.3, { body: [body, head, screen], hip: [0.45, 1.05], leg: () => limb('ogreleg', 0x3a3f5a, 0.85, 0.42, boot(0xe8453c, 0.46)), sh: [1.1, 2.5], arm: q => limb('ogrearm' + (q > 0 ? 'p' : ''), hood, 1.05, 0.38, (m, y) => { glove(green, 0.46)(m, y); if (q > 0) { m.box(0.75, 0.16, 0.45, 0xd7dbe2, 0, y, -0.4); m.box(0.24, 0.18, 0.08, 0x23252c, -0.2, y + 0.01, -0.42); m.box(0.08, 0.18, 0.24, 0x23252c, -0.2, y + 0.01, -0.42); } }), u: { screen, head } });
       },
       move(B, dt, v, dizzy) { B.obj.userData.screen.visible = !dizzy || Math.sin(G.rt.t * 20) > 0; },
       end(B) {   // the tokens: all of them, in time
@@ -317,7 +386,7 @@ window.CFTRubble = { attach(G, api) {
         jump: B => leap(B, 3.1, 16, '👾'),
       } },
   };
-  for (const id in BOSS) { const R = BOSS[id]; R.anim = anim; R.count = () => cnt('rb_' + id); R.bump = 'rubbledown'; R.phase = B => { W.burst(B.x, gy(B.x, B.z) + 2, B.z, B.t.chip, 18, { spread: 9, up: 5 }); }; R.opened = R.shut = R.leave = clearOwn; Y.add(id, R, T.BOSS[id]); }
+  for (const id in BOSS) { const R = BOSS[id]; R.anim = play; R.count = () => cnt('rb_' + id); R.bump = 'rubbledown'; R.phase = B => { W.burst(B.x, gy(B.x, B.z) + 2, B.z, B.t.chip, 18, { spread: 9, up: 5 }); }; R.opened = R.shut = R.leave = clearOwn; Y.add(id, R, T.BOSS[id]); }
 
   // ------------------------------------------------------------------ what calls them
   const OF = {}; for (const id in T.BOSS) for (const q of T.BOSS[id].OF) OF[q] = id;
