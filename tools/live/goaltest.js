@@ -35,7 +35,7 @@ window.__goalOut = []; window.__goalDone = false;
           placed++;
           for (let k = 0; k < 14 && !rt.goal; k++) sim(10);
           g = rt.goal;
-          if (!g) none.push(tag); else if (!isFinite(g.x + g.z) || (far(g) < 200 && !W.clearAt(g.x, g.z, 0.2))) bad.push(tag + ' in a wall');
+          if (!g) none.push(tag); else if (/* the coin on the roof is meant to be up there */ !isFinite(g.x + g.z) || (far(g) < 200 && !W.clearAt(g.x, g.z, 0.2) && !(tag.startsWith('c1-couch/1') && W.roofAt(g.x, g.z) != null))) bad.push(tag + ' in a wall');
           // its place is wiped (a broken save, a bug nobody knows yet): it comes back by itself
           const ms = s.m[m.id];
           if (ms && ms.s === 'active' && ms.tg) { ms.tg = { lat: null, lon: null, name: 'x' }; rt.goalDirty = true; sim(130); if (!rt.goal || !isFinite(rt.goal.x + rt.goal.z)) back.push(tag); }

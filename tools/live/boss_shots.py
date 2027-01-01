@@ -1,8 +1,8 @@
 """Every called boss in a real fight in the street: one picture each while it attacks, and what a frame costs.
 
-    CFT_GPU=1 python -I tools/live/boss_shots.py OUTDIR [ID,ID...] [--old]
+    CFT_GPU=1 python -I tools/live/boss_shots.py OUTDIR [ID,ID...] [--old | --moves]
 
-ID    king agent tree meter loo watts duck bin vend press mayor, or mega:KIND (a figment as a MEGA). --old = the simple shapes.
+ID    king agent tree meter loo watts duck bin vend press mayor, or mega:KIND (a figment as a MEGA). --old = the simple shapes. --moves = ten moments of each (cft-rubble.js).
 INFO lines: milliseconds between frames (median, slowest 5%) and the triangles of the whole picture.
 """
 import json
@@ -30,6 +30,19 @@ GO = r"""(async () => { const G = window.__cft, W = G.W, F = G.fun, K = G.camp, 
   const b = at(); return 'INFO ' + id + (b ? '' : ' DID NOT COME') + ' frame ' + ts[ts.length >> 1].toFixed(1) + ' ms, slow ' + ts[Math.floor(ts.length * 0.95)].toFixed(1) + ' ms, ' + W.renderer.info.render.triangles + ' triangles'; })()"""
 
 
+# --moves: one boss of cft-rubble.js, frozen in the middle of each thing it does, seen from the front: each attack winding up and just gone off, the one chance, off balance, beaten
+MOVE = r"""(async () => { const G = window.__cft, W = G.W, Y = G.payback, p = W.player.pos, id = ID, want = WANT, t0 = performance.now(); W.cine = null; G.rt.hitstop = 0; G.fun.heal(9999); p.inv = 1;
+  const wait = ms => new Promise(r => setTimeout(r, ms)); if (!Y.boss || Y.boss.id !== id) { if (Y.boss) Y.leave(); await wait(300); G.ui.closeAll(); G.rt.busy = false; Y.start(id); await wait(500); } const b = Y.boss; if (!b) return 'INFO ' + id + ' DID NOT COME'; if (b.ph < 2) b.ph = 2;
+  const S = b.t.SEQ[2], acts = [...new Set([].concat(...b.t.SEQ))]; let was = null, done = false; const [k, n] = want.split(':');
+  if (k === 'dizzy') { b.win = null; b.act = null; b.hp = Math.max(b.hp, 1); if (b.R.opened) b.R.opened(b); b.open = 5; } if (k === 'beaten') { b.win = null; b.act = null; b.ph = 2; b.hp = 0.001; b.open = 5; Y.test.hurt({ word: '' }); }
+  while (performance.now() - t0 < 26000) { await new Promise(requestAnimationFrame); const B = Y.boss; if (!B) break; W.cam.yaw = Math.atan2(-(B.x - p.x), -(B.z - p.z)); const a = B.act;
+    if (k === 'up' || k === 'off') { const i = acts[+n % acts.length]; if (!a && !B.win && was !== i) { B.t.SEQ[2] = [i]; B.i = 0; } if (k === 'up' && a && a.id === i && a.t / a.T > 0.72) done = true; if (k === 'off' && was === i && !a) { await wait(110); done = true; } was = a ? a.id : was; }
+    if (k === 'win') { if (!B.win && !a) { B.i = 99; B.t.SEQ[2] = [acts[0]]; } if (B.win && B.win.t && !B.w1) { B.w1 = performance.now(); } if (B.w1 && performance.now() - B.w1 > 900) done = true; }
+    if (k === 'dizzy' && performance.now() - t0 > 700) done = true; if (k === 'beaten' && performance.now() - t0 > 1300) done = true; if (done) break; }
+  b.t.SEQ[2] = S; G.rt.hitstop = 3; const B = Y.boss || b, o = B.obj, y = o.position.y, f = o.rotation.y + 0.35, h = B.h || 4, d = 6.2; W.cine = { pos: { x: B.x - Math.sin(f) * d, y: y + h * 0.6, z: B.z - Math.cos(f) * d }, look: { x: B.x, y: y + h * 0.52, z: B.z }, fov: 50, t: 1e9 }; await wait(260); return 'INFO ' + id + ' ' + want + (done ? '' : ' NOT SEEN') + (B.act ? ' ' + B.act.id : ''); })()"""
+MOVES = ["up:0", "off:0", "up:1", "off:1", "up:2", "up:3", "off:3", "win", "dizzy", "beaten"]
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     old = "--old" in sys.argv
@@ -42,6 +55,12 @@ def main():
              {"eval": "(() => { const f = document.querySelector('.cft-start-form'); f.elements.name.value = 'Tester'; f.elements.q.value = '45.5262,-73.5695'; f.requestSubmit(); return true; })()"},
              {"waitFor": "window.__cft && window.__cft.state() === 'play'", "timeout": 180000}, {"wait": 1500}, {"eval": SET.replace("OLD", "true" if old else "false")}]
     names = ["%02d-%s" % (i, k.replace(":", "-")) for i, k in enumerate(ids)]
+    if "--moves" in sys.argv:
+        todo = [(k, m) for k in ids for m in MOVES]
+        names = ["%s-%d-%s" % (k, i, m.replace(":", "")) for k in ids for i, m in enumerate(MOVES)]
+        for (k, m), n in zip(todo, names):
+            steps += [{"eval": MOVE.replace("ID", json.dumps(k)).replace("WANT", json.dumps(m))}, {"shot": n}]
+        ids = []
     for k, n in zip(ids, names):
         steps += [{"eval": GO.replace("ID", json.dumps(k))}, {"shot": n}]
     sf = out / "steps.json"
