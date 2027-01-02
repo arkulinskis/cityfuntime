@@ -367,7 +367,7 @@ function attach(G, api) {
         const q = L.props[i];
         if (!q.fall) continue;
         q.fall += dt; const e = Math.min(1, q.fall * 2.2);
-        if (b.side === 'fine') { q.obj.scale.set(1 + e * 0.4, Math.max(0.03, 1 - e), 1 + e * 0.4); } else if (b.side === 'green') { q.obj.scale.set(Math.max(0.05, 1 - e), 1 + Math.sin(e * 3.14) * 3, 1); }   // a lawn rolls itself up else { q.obj.rotation.x = e * e * 1.5; }
+        if (b.side === 'fine') { q.obj.scale.set(1 + e * 0.4, Math.max(0.03, 1 - e), 1 + e * 0.4); } else if (b.side === 'green') { q.obj.scale.set(Math.max(0.05, 1 - e), 1 + Math.sin(e * 3.14) * 3, 1); } else { q.obj.rotation.x = e * e * 1.5; }   // (a lawn rolls itself up)
         if (q.fall > 1.1) { W.removeObj(q.obj); L.props.splice(i, 1); }
       }
       npcTick(L, b, dt);
@@ -800,9 +800,20 @@ function attach(G, api) {
   S.shotHit = (s, o) => { const v = Math.hypot(s.vx || 0, s.vz || 0) || 1; return o.y < P().y + 6 && hitAt({ x: o.x, z: o.z }, { x: (s.vx || 0) / v, z: (s.vz || 0) / v }, 0.4); };
   S.markers = function (out) {
     const s = st(), p = P();
-    for (const key in s.blocks) { const b = s.blocks[key], d = T.SIDES[b.side]; b.props.forEach(q => { if (q[2]) return; const a = xz(q); if (dist(a, p) < 700) out.push({ x: a.x, z: a.z, color: d.col, r: 5.5, emoji: d.e, ring: '#1f1a3d' }); }); }
+    for (const key in s.blocks) { const b = s.blocks[key], d = T.SIDES[b.side]; const on = key === W.blockOf(p.x, p.z).key, near = on && nearProp(b, p);   // in a taken block all of them, however far; the nearest also on the rim of the round map
+      b.props.forEach(q => { if (q[2]) return; const a = xz(q), one = near && near.q === q; if (on || dist(a, p) < 700) out.push({ x: a.x, z: a.z, color: one ? '#e0301e' : '#ffffff', r: one ? 10 : 8, emoji: d.e, ring: one ? '#ffffff' : '#e0301e', edge: !!one, kind: 'keep', top: true }); }); }
     if (snail.obj && dist(snail, p) < 400) out.push({ x: snail.x, z: snail.z, color: '#c06a90', r: 7, emoji: '🐌', ring: ended('club') ? '#20c997' : '#ff3b30', edge: dist(snail, p) < SN.warn });
   };
+  function nearProp(b, p) { let r = null; for (const q of b.props) { if (q[2]) continue; const a = xz(q), d = dist(a, p); if (!r || d < r.d) r = { q, x: a.x, z: a.z, d }; } return r; }
+  // while you are in a taken block: who has it, what is left to do and where (2027-01-02, the user: "just a text hint (while in the area) and map markers")
+  let hintT = 0;
+  S.takenNear = () => { const p = P(), b = !G.dreaming() && st().blocks[W.blockOf(p.x, p.z).key], n = b && left(b) > 0 && nearProp(b, p); return n ? { x: n.x, z: n.z, d: n.d, e: T.SIDES[b.side].e } : null; };
+  function takenHint(dt) {
+    hintT -= dt; if (hintT > 0) return; hintT = 0.15;
+    const p = P(), b = !G.dreaming() && st().blocks[W.blockOf(p.x, p.z).key], n = b && left(b) > 0 && nearProp(b, p); if (!n) return U.taken(null);
+    const d = T.SIDES[b.side], k = left(b), m = Math.round(n.d / 5) * 5;
+    U.taken({ e: d.e, t: d.n + ' took over', s: d.verb.replace(/^\S+ /, '').replace(/ the .*$/, '') + ' ' + k + (downs(b) ? ' more ' : ' ') + d.prop + (k > 1 ? 's' : '') + ' to get your colours back', d: n.d < 8 ? 'here' : m + ' m', a: Math.atan2(n.x - p.x, -(n.z - p.z)) + W.cam.yaw });
+  }
   S.rects = function (out) { const s = st(); for (const key in s.blocks) { const [bx, bz] = parse(key), c = W.blockCentre(bx, bz), h = W.BLOCK / 2, col = T.SIDES[s.blocks[key].side].col; out.push({ x0: c.x - h, z0: c.z - h, x1: c.x + h, z1: c.z + h, fill: col + '4d', stroke: col }); } };
 
   // ------------------------------------------------------------------ what the endings (and the villains) do to the numbers
@@ -859,7 +870,7 @@ function attach(G, api) {
     if (!paused && ended('care') === 'aid' && F.hp() > 0 && F.hp() < F.maxHp() * 0.4) { F.heal(dt * F.maxHp() * 0.03); if (!(S.aidT > G.rt.t)) { S.aidT = G.rt.t + 45; U.toast('🩹 Somebody in one helmet sticks a dinosaur plaster on you.'); } }
     if (!paused) for (let i = laterList.length - 1; i >= 0; i--) { const q = laterList[i]; q[0] -= dt; if (q[0] <= 0) { laterList.splice(i, 1); q[1](); } }
     slowT -= dt; const slow = slowT <= 0; if (slow) slowT = 0.5;
-    blocksTick(paused ? 0 : dt, slow);
+    blocksTick(paused ? 0 : dt, slow); takenHint(dt);
     snailTick(dt, paused);
     if (slow) decoTick();
     for (const who in S.figs) { const f = S.figs[who]; if (!f.obj.userData.cine && isPerson(f.obj)) W.animate(f.obj, 0, dt); else if (f.obj.userData.mkind) W.animateMonster(f.obj, dt, 0);   // (the goose)

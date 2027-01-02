@@ -483,6 +483,7 @@ function create(G, root) {
             </button>
           </div>
         </div>
+        <div class="cft-taken" data-taken hidden><i aria-hidden="true"></i><span><b></b><em></em></span><strong></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21z"/></svg></div>
         <!-- what is happening, under the ticket and as wide (2026-12-31, the user: "put the happenings and notifications on the left, not the right under the map") -->
         <div class="cft-tc"></div>
         <div class="cft-foe" data-foe hidden><b data-foename></b><div class="cft-bar foe"><i data-foebar></i></div></div>
@@ -745,6 +746,11 @@ function create(G, root) {
   U.toast = text => words.toast(text);             // an answer or a warning: at once
   U.tip = (text, undo) => { if (G.dreaming && G.dreaming()) { if (undo) undo(); return; } words.tip(text, undo); };   // something to learn: not in the nightmare, and when it is quiet; undo() if it never got shown
   U.feed = (e, text) => words.feed(e, text);
+  U.taken = h => {   // you stand in a block a villain has taken (cft-story.js takenHint): {e, t, s, d: distance, a: where, from the camera} | null
+    const el = $('[data-taken]'); if (!el) return; if (el.hidden !== !h) el.hidden = !h; if (!h) return;
+    [['i', h.e], ['b', h.t], ['em', h.s], ['strong', h.d]].forEach(q => { const c = el.querySelector(q[0]); if (c.textContent !== q[1]) c.textContent = q[1]; });
+    el.querySelector('svg').style.transform = 'rotate(' + h.a.toFixed(2) + 'rad)';
+  };
   U.clearBanners = () => words.clear();            // tests: start from an empty queue
   // the fever dream (G.dreaming, 2026-11-27): no achievement, level, borough, discovery or "done" banners while it runs
   const DREAM_QUIET = { ach: 1, level: 1, boro: 1, done: 1 };
@@ -1592,7 +1598,7 @@ function create(G, root) {
       const m = q.m; seen.add(m.key);
       let el = set.get(m.key);
       if (!el) { el = document.createElement(o.tag || 'span'); if (o.tag === 'button') el.type = 'button'; el.innerHTML = '<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M9 0-4-7.5v15z"/></svg><b></b><small></small>'; box.appendChild(el); set.set(m.key, el); }
-      const cls = 'cft-mb' + (m.on ? ' on' : m.open ? '' : ' act') + (m.mark ? ' mark' : '') + (q.edge ? ' edge' : '') + (m.l.length > 1 ? ' two' : ''); if (el.className !== cls) el.className = cls;
+      const cls = 'cft-mb' + (m.on ? ' on' : m.open ? '' : ' act') + (m.mark ? ' mark' : '') + (m.foe ? ' foe' : '') + (q.edge ? ' edge' : '') + (m.l.length > 1 ? ' two' : ''); if (el.className !== cls) el.className = cls;
       el.dataset.key = m.key;
       const an = Math.atan2(q.oy - (q.edge ? 0 : q.y), q.ox - (q.edge ? 0 : q.x)), lx = q.x - Math.cos(an) * q.r * 2.1, ly = q.y - Math.sin(an) * q.r * 1.75;   // (lx, ly) = where its distance is written
       const g0 = m.on && G.rt.goal, d = g0 && g0.d != null && Math.hypot(g0.x - m.x, g0.z - m.z) < 12 ? g0.d : Math.hypot(m.x - p.x, m.z - p.z), far = (q.edge && (m.on || o.dist)) || (o.stem && m.on), dt = far && !said.some(w => Math.abs(w.x - q.x) < 44 && Math.abs(w.y - q.y) < 26) && !L.some(w => w !== q && Math.abs(w.x - lx) < w.r + 16 && Math.abs(w.y - ly) < w.r + 7) ? fmtDist(d) : '';
@@ -1686,7 +1692,8 @@ function create(G, root) {
     const R = mmGeo.R; if (!R) return;
     const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 13;
     const mk = save().marks, mine = !mk ? [] : mk.list.map((m, i) => { const q = G.xz(m); return { key: 'mark' + i, x: q.x, z: q.z, l: String(i + 1), mark: true, on: mk.nav === i, open: true }; });   // the numbers you put on the big map: always here, far ones on the rim with their distance (2027-01-01)
-    placeBadges($('[data-mmbadges]'), missionMarks().concat(mine), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
+    const taken = G.story && G.story.takenNear && G.story.takenNear();   // the nearest thing to knock over in a block a villain has
+    placeBadges($('[data-mmbadges]'), missionMarks().concat(mine, taken ? [{ key: 'taken', x: taken.x, z: taken.z, l: taken.e, foe: true, open: true }] : []), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
       project: (x, z) => { const dx = x - p.x, dz = z - p.z; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; },
       inside: (x, y) => Math.hypot(x, y) < R - 10, border: (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l * lim, y / l * lim]; } });
   }

@@ -53,12 +53,15 @@ window.__storyOut = []; window.__storyDone = false;
     ok(JSON.stringify(W.blockColor(bx, bz)) === lv0, 'the colour you earned is untouched underneath: ' + lv0 + ' -> ' + JSON.stringify(W.blockColor(bx, bz)));
     const L = S.test.live[key];
     ok(L && L.props.length === b.props.length, 'the sheets stand in the street');
+    { const h = document.querySelector('[data-taken]'), pins = []; S.markers(pins); sim(12); ok(!h.hidden && /3 beige sheets/.test(h.textContent) && /\d m|here/.test(h.textContent), 'a hint says who took the block and what to do: ' + h.textContent.trim());
+      const own = pins.filter(m => m.emoji === T.SIDES.fine.e); ok(own.length === b.props.length && own.filter(m => m.edge).length === 1 && own.every(m => m.kind === 'keep' && m.top && m.r > 4), 'every sheet is a pin on the map, the nearest one on its rim'); }
     const q0 = L.props[0]; go({ x: q0.x + 1.6, z: q0.z }); sim(3);
     const it = S.interaction(p); ok(it && /beige/i.test(it.t), 'E offers to pull one down: ' + (it && it.t));
     const m0 = s.money; it.fn(); sim(3);
     ok(b.props.filter(x => x[2]).length === 1, 'E pulls it down');
     { const q = L.props.find(x => !x.fall); go({ x: q.x, z: q.z + 1.6 }); W.player.face = 0; sim(2); clear(); let hit = 0; for (let i = 0; i < 30 && !hit; i++) { W.player.face = Math.atan2(-(q.x - p.x), -(q.z - p.z)); F.attack(); sim(3); hit = b.props.filter(x => x[2]).length > 1; } ok(hit, 'a swing of your weapon works too'); }
     S.pull(key, b.props.findIndex(x => !x[2])); sim(40);
+    sim(12); ok(document.querySelector('[data-taken]').hidden, 'and the hint goes away when it is over');
     ok(!s.story.blocks[key] && s.money > m0, 'three of ' + b.props.length + ' are enough: the block is yours again, paid, no fights');
     sim(90); ok(!S.test.tints[key], 'the beige rolls away');
     { S.takeOver('fine', p.x, p.z, { quiet: true }); sim(90); const t0 = S.test.tints[key] && S.test.tints[key].t; S.takeOver('club', p.x, p.z, { quiet: true }); sim(90); const t1 = S.test.tints[key]; ok(t0 && t1 && t1.t === G.D.STORY.SIDES.club.tint && t1.t !== t0 && t1.k > 0.9, 'another villain taking the same block brings their own colours'); delete s.story.blocks[key]; sim(150); }
