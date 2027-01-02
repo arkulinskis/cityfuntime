@@ -21,10 +21,18 @@ if (what === 'ufo') {
   const q = wide(); LS.hour(21.4); W.teleport(q.x, q.z, q.yaw); F.startEvent('ufo'); await LS.settle(2000); const e = F.event;
   for (let i = 0; i < 6; i++) { const a = i * 1.05; W.teleport(e.x + Math.cos(a) * 13, e.z + Math.sin(a) * 13); LS.look(e.x, e.z, 7, -0.16); LS.step(12); LS.clear(); LS.look(e.x, e.z, 7, -0.16); LS.step(2); await LS.shot('night/ufo' + i, 1920, 1200); }
 }
-if (what === 'goose') {   // still there: the same bird from the pavement, by night
-  LS.hour(+A); const q = W.randomWalkSpot(0, 0, 80, 300, (x, z, sg) => sg.car && sg.w >= 10 && sg.L > 70) || W.nearestWalk(0, 0, 200); W.teleport(q.x, q.z, q.yaw); await LS.settle(3000); LS.clear(); LS.noBeams();
-  const ax = -Math.sin(q.yaw), az = -Math.cos(q.yaw), rx = -az, rz = ax, m = G.camp.spawnMega(p.x + ax * 34, p.z + az * 34, D.CAMPAIGN.MEGA.find(x => x.id === 'honk')); m.cd = 99; LS.step(8); W.pop = () => null; LS.nobody = true; const g = W.groundAt(m.x, m.z); let n = 0;
-  for (const [d, side, h, ly, off, fov] of [[38, 0, 1.6, 12, 11, 58], [42, 3, 1.4, 12, 12, 56], [46, -2, 2.4, 12, 14, 54], [40, 0, 1.4, 13, -12, 58]]) { LS.step(2); p.x = m.x - ax * 75; p.z = m.z - az * 75; const x = m.x - ax * d + rx * side, z = m.z - az * d + rz * side; LS.eye(x, W.groundAt(x, z) + h, z, m.x - rx * off, g + ly, m.z - rz * off, fov); still(); LS.noBeams(); W.scene.traverse(o => { if (o.isSprite && o.getWorldPosition(new THREE.Vector3()).y > g + 11 && Math.hypot(o.matrixWorld.elements[12] - m.x, o.matrixWorld.elements[14] - m.z) < 12) o.layers.disableAll(); }); await LS.shot('night/goose' + A + '_' + n++, 2200, 1375); }
+if (what === 'goose') {   // still there: the same bird by night, in the middle of six streets, turned to the words on the right
+  LS.hour(+A); W.pop = () => null; LS.nobody = true; const used = [];
+  for (let n = 0; n < 6; n++) {
+    let sg = null; const q = W.randomWalkSpot(0, 0, 60, 420, (x, z, g) => { const ok = g.car && g.w >= 11 && g.L > 80 && used.every(u => Math.hypot(u.x1 - g.x1, u.z1 - g.z1) > 30); if (ok) sg = g; return ok; }); if (!q || !sg) continue; used.push(sg);
+    const L = Math.hypot(sg.x2 - sg.x1, sg.z2 - sg.z1), ax = (sg.x2 - sg.x1) / L, az = (sg.z2 - sg.z1) / L, rx = -az, rz = ax, mx = (sg.x1 + sg.x2) / 2, mz = (sg.z1 + sg.z2) / 2;
+    W.teleport(mx - ax * 30, mz - az * 30, Math.atan2(-ax, -az)); await LS.settle(3000); LS.clear(); LS.noBeams();
+    const m = G.camp.spawnMega(mx + ax * 8, mz + az * 8, D.CAMPAIGN.MEGA.find(x => x.id === 'honk')); m.cd = 99; LS.step(6);
+    for (const [k, d] of [[0, 29], [1, 32]]) { p.x = mx - ax * 90; p.z = mz - az * 90; const g = W.groundAt(m.x, m.z), x = m.x - ax * d + rx * 2.5, z = m.z - az * d + rz * 2.5;
+      const turn = k ? -0.85 : -0.5, fx = -ax * Math.cos(turn) - rx * Math.sin(turn), fz = -az * Math.cos(turn) - rz * Math.sin(turn), set = () => { m.obj.rotation.y = Math.atan2(fx, fz) + Math.PI; m.obj.updateMatrixWorld(true); }; set(); LS.eye(x, W.groundAt(x, z) + 1.6, z, m.x + rx * 9, g + 11, m.z + rz * 9, 60); still(); set();
+      LS.noBeams(); W.scene.traverse(o => { if (o.isSprite) o.layers.disableAll(); }); await LS.shot('night/goose' + A + '_' + n + k, 2200, 1375); }
+    if (G.camp.clearMega) G.camp.clearMega(); m.obj.visible = false; m.hp = 0;
+  }
 }
 if (what === 'above') {
   W.avatar.visible = false; LS.hour(+B); W.teleport(0, 0, 0); const g = W.groundAt(0, 0), at = a => LS.eye(Math.sin(a) * 130, g + 48, Math.cos(a) * 130, 0, g + 16, 0, 50); at(0.6); for (let i = 0; i < 14; i++) { await LS.settle(900); W.pumpAt(0, 0, 400); }

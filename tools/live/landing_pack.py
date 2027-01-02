@@ -84,7 +84,7 @@ def figures():
     add("guitar", frames("hero/guitar")[:18], .12, 2.9, 30, S, 0)
     add("roll", frames("hero/roll")[:18:2], .12, 2.9, 15, S, 0)
     glide = frames("hero/glide"); add("glide", glide[4:28:3], .35, 3.6, 10, S * 3.6 / 2.9, 1)
-    info = {"duck": 1.93, "goose": 1.94, "cone": 1.34, "bin": 1.41, "rat": 2.44, "tomato": 1.73, "hermit": 2.62, "cart": 1.53, "pothole": 2.21, "stoplight": 2.54}
+    info = {"duck": 1.93, "goose": 1.62, "cone": 1.34, "bin": 1.41, "rat": 2.44, "tomato": 1.73, "hermit": 2.62, "cart": 1.53, "pothole": 2.21, "stoplight": 2.54}
     for k, tall in info.items():
         fs = frames("mon/" + k); s, n = loop(fs, 8, 20); print(k, s, n)
         add(k, fs[s:s + n:2] if n > 9 else fs[s:s + n], .1, tall, 10 if n > 9 else 20, min(1, 132 * tall / 320), 1)

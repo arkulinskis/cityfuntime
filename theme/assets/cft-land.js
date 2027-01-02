@@ -267,7 +267,7 @@
     if (window.CFT_FIRST) window.CFT_FIRST.give(root);
     if (!still) root.classList.add('at-form');   // the clock and the counter stay off the address box until the observer in start() knows
     pictures(); clips(); day(); if (!still) goose(true);
-    var base = '_/theme/', im = new Image(), load = function () { if (dead) return; fetch(base + 'land-figures.json?v=5').then(function (r) { return r.json(); }).then(function (d) { data = d; im.onload = function () { if (!dead) { sheet = im; start(); hoursNow(); } }; im.src = base + 'land-figures.webp?v=5'; }).catch(function () { goose(false); /* the page is fine without them */ }); };
+    var base = '_/theme/', im = new Image(), load = function () { if (dead) return; fetch(base + 'land-figures.json?v=6').then(function (r) { return r.json(); }).then(function (d) { data = d; im.onload = function () { if (!dead) { sheet = im; start(); hoursNow(); } }; im.src = base + 'land-figures.webp?v=6'; }).catch(function () { goose(false); /* the page is fine without them */ }); };
     if (document.readyState === 'complete') setTimeout(load, 60); else listen(window, 'load', function () { setTimeout(load, 60); });
   }
 

@@ -81,11 +81,13 @@
     }
     function goose(gl) {
       var o3 = gl.scene; lit(o3); var box = new THREE.Box3().setFromObject(o3); G.k = info.h / (box.max.y - box.min.y); G.g = new THREE.Group(); G.b = new THREE.Group(); G.b.add(o3); G.g.add(G.b); G.b.scale.setScalar(G.k); o3.position.y = -box.min.y; scene.add(G.g);
-      ['n1', 'head', 'beak', 'wingL', 'wingR'].forEach(function (n) { G[n] = o3.getObjectByName(n); }); G.head0 = G.head.position.clone(); G.neckDir = G.head0.clone().normalize(); G.neckLen = G.head0.length();
-      G.tip = new V3(0, 0.0, 0.42);   // the tip of the beak, from the head
+      ['n1', 'n2', 'n3', 'head', 'beak', 'wingL', 'wingR', 'handL', 'handR', 'secL', 'secR'].forEach(function (n) { G[n] = o3.getObjectByName(n); }); G.head0 = G.head.position.clone(); G.neckDir = G.head0.clone().normalize(); G.neckLen = G.head0.length();
+      // n2 and n3, the middle of the neck, hang on n1 like the head does: how far along the neck each sits. What the tricks turn starts every frame from the clip's own pose (clean)
+      G.mid = [G.n2, G.n3].map(function (b) { return { b: b, f: b.position.dot(G.neckDir) / G.neckLen }; }); G.clean = [G.n1, G.n2, G.n3, G.head, G.wingL, G.wingR, G.handL, G.handR, G.secL, G.secR].map(function (b) { return { b: b, p: b.position.clone(), q: b.quaternion.clone() }; });
+      G.tip = new V3(0, 0.025, 0.62);   // the tip of the beak, from the head
       G.mix = new THREE.AnimationMixer(o3); G.act = {}; gl.animations.forEach(function (a) { G.act[a.name] = G.mix.clipAction(a); }); G.act.Idle.play(); G.act.Walk.play(); G.act.Walk.setEffectiveWeight(0);
       // what the tricks set: where it stands, which way it faces, where the beak wants to be (reach 0..1), what it looks at
-      Object.assign(G, { off: new V3(), offTo: new V3(), yaw: 0.95, yawTo: 0.95, jaw: 0.04, jawTo: 0.04, reach: 0, at: new V3(), look: new V3(), lookK: 0, lookTo: 0, roll: 0, rollTo: 0, up: 0, flap: 0, squash: 0, gulp: 0, stoop: 0, front: 0, neck: 1, walk: 0, speed: 7 });
+      Object.assign(G, { off: new V3(), offTo: new V3(), yaw: 0.6, yawTo: 0.6, jaw: 0.04, jawTo: 0.04, reach: 0, at: new V3(), look: new V3(), lookK: 0, lookTo: 0, roll: 0, rollTo: 0, up: 0, flap: 0, squash: 0, gulp: 0, stoop: 0, front: 0, neck: 1, walk: 0, speed: 7 });
     }
     var bk = new V3(), v4 = new V3(), v5 = new V3();
     function face(a) { return v1.copy(S.ax).multiplyScalar(-Math.cos(a)).addScaledVector(S.rx, Math.sin(a)); }   // 0 = at you, + = to your right
@@ -94,12 +96,12 @@
       var gap = v2.copy(G.offTo).sub(G.off), far = gap.length(), step = Math.min(far, G.speed * dt * (0.35 + Math.min(1, far / 4))); if (far > 1e-3) G.off.addScaledVector(gap, step / far);
       G.walk += ((far > 0.25 ? 1 : 0) - G.walk) * k; G.act.Walk.setEffectiveWeight(G.walk); G.act.Idle.setEffectiveWeight(1 - G.walk); G.act.Walk.timeScale = 1 + G.speed / 9;
       G.yaw += (G.yawTo - G.yaw) * (1 - Math.exp(-dt * 6)); G.jaw += (G.jawTo - G.jaw) * kq; G.roll += (G.rollTo - G.roll) * k; G.lookK += (G.lookTo - G.lookK) * k;
-      G.mix.update(dt);
+      G.clean.forEach(function (c) { c.b.position.copy(c.p); c.b.quaternion.copy(c.q); }); G.mix.update(dt); G.clean.forEach(function (c) { c.p.copy(c.b.position); c.q.copy(c.b.quaternion); });
       var f = face(G.yaw); G.g.position.copy(G.off); G.g.position.y = G.up; G.g.rotation.y = Math.atan2(f.x, f.z);
       var sy = 1 - G.squash; G.b.scale.set(G.k / Math.sqrt(sy), G.k * sy, G.k / Math.sqrt(sy));
-      G.wingL.rotation.z -= G.flap; G.wingR.rotation.z += G.flap;
+      if (G.flap > 0.001) wings(G.flap);
       G.beak.rotation.x = G.jaw;
-      G.head.position.copy(G.head0).multiplyScalar(G.neck); G.head.scale.setScalar(1); G.n1.scale.setScalar(1);
+      if (G.neck !== 1) { G.head.position.multiplyScalar(G.neck); G.mid.forEach(function (m) { m.b.position.multiplyScalar(G.neck); }); } G.head.scale.setScalar(1); G.n1.scale.setScalar(1);
       if (G.gulp > 0) { var s = 1 + 0.32 * Math.sin(Math.min(1, G.gulp) * Math.PI); G.n1.scale.set(s, 1, s); G.head.scale.set(1 / s, 1, 1 / s); }
       G.g.updateMatrixWorld(true);
       beakAt(bk); var sc = screen(bk), top = 0.2 * C.H, st = clamp((top - sc.y) / (0.16 * C.H), 0, 1); G.stoop += (st - G.stoop) * (1 - Math.exp(-dt * 10));
@@ -108,6 +110,13 @@
       if (G.reach > 0.001) stretch(G.at, G.reach);
       if (G.jaw > 0.1) { G.head.quaternion.multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), -G.jaw * 0.4)); G.head.updateMatrixWorld(true); }
       if (G.roll) { G.head.quaternion.multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), G.roll)); G.head.updateMatrixWorld(true); }
+    }
+    // folded (0) to wide open (1): out to the side, up, and the long feathers fan out (the same as the clips of tools/figment_goose.py)
+    function wings(f) {
+      [[G.wingL, G.handL, G.secL, 1], [G.wingR, G.handR, G.secR, -1]].forEach(function (w) {
+        w[0].quaternion.premultiply(q1.setFromAxisAngle(v1.set(0, 1, 0), 1.45 * f * w[3])).premultiply(q1.setFromAxisAngle(v1.set(0, 0, 1), -0.5 * f * w[3]));
+        w[1].quaternion.multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), 0.77 * f)); w[2].quaternion.multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), -0.7 * f));
+      });
     }
     // turn the head (only) towards a point, right side up whatever the neck does; mild = like an animal, no further round than it can
     function aimHead(p, w, mild) {
@@ -120,7 +129,7 @@
       // head-on (G.front 0..1): the head hangs straight in front of the camera, looking in; the neck goes to where the head is
       var par = G.n1.parent, tip = G.tip.length(), fr = G.front * w; v4.copy(p); if (fr > 0) { v5.copy(p).sub(cam.position).normalize(); v4.addScaledVector(v5, tip * G.k * fr); v5.copy(cam.position); }
       M4.copy(par.matrixWorld).invert(); v1.copy(v4).applyMatrix4(M4).sub(G.n1.position); var len = Math.max(0.12, v1.length() - tip * 0.9 * (1 - fr)); v2.copy(v1).normalize(); q2.setFromUnitVectors(G.neckDir, v2);
-      G.n1.quaternion.slerp(q2, w); G.head.position.copy(G.neckDir).multiplyScalar(G.neckLen * (G.neck + (len / G.neckLen - G.neck) * w)); G.n1.updateMatrixWorld(true); aimHead(fr > 0 ? v5.lerp(p, 1 - G.front) : p, w, false);
+      G.n1.quaternion.slerp(q2, w); G.head.position.lerp(v5.copy(G.neckDir).multiplyScalar(len), w); G.mid.forEach(function (m) { m.b.position.lerp(v5.copy(G.neckDir).multiplyScalar(len * m.f), w); m.b.quaternion.slerp(q2.identity(), w); }); if (fr > 0) v5.copy(cam.position); G.n1.updateMatrixWorld(true); aimHead(fr > 0 ? v5.lerp(p, 1 - G.front) : p, w, false);
     }
     function beakAt(t) { return t.copy(G.tip).applyMatrix4(G.head.matrixWorld); }
 
@@ -283,7 +292,7 @@
     img.closest('picture').insertAdjacentElement('afterend', cv);
     var stop = function () { dead = true; cancelAnimationFrame(raf); off.forEach(function (f) { f(); }); words.forEach(function (w) { w.style.transform = ''; w.className = 'land-word'; }); hero.classList.remove('is-live'); cv.remove(); if (scene) scene.traverse(function (n) { if (n.geometry) n.geometry.dispose(); if (n.material) { ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach(function (k) { if (n.material[k]) n.material[k].dispose(); }); n.material.dispose(); } }); R.dispose(); };
     listen(cv, 'webglcontextlost', function () { stop(); });   // the picture is still there
-    var went = Promise.all([fetch(base + 'land-street.json?v=5').then(function (r) { return r.json(); }), pic('land-street.webp?v=5'), pic('land-street-things.webp?v=5'), pic('land-street-sky.webp?v=5'), pic('land-street-depth.png?v=5'), glb('mon-goose.glb'), glb('land-car.glb?v=5')]).then(function (f) { 
+    var went = Promise.all([fetch(base + 'land-street.json?v=5').then(function (r) { return r.json(); }), pic('land-street.webp?v=5'), pic('land-street-things.webp?v=5'), pic('land-street-sky.webp?v=5'), pic('land-street-depth.png?v=5'), glb('mon-goose.glb?v=5'), glb('land-car.glb?v=5')]).then(function (f) { 
       if (dead) return; build(f);   // then the graphics card's part in small bites, so the page under it still scrolls (2027-01-01: it was one long stop)
       var bite = function (fn) { return function () { return new Promise(function (ok) { setTimeout(ok, 30); }).then(function () { if (!dead) fn(); }); }; }, p = Promise.resolve();
       [S.tSky, S.tBase, S.tThings].forEach(function (t) { p = p.then(bite(function () { R.initTexture(t); })); });

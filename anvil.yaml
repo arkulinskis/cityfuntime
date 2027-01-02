@@ -412,8 +412,8 @@ native_deps:
     window.addEventListener('load', function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap'; document.head.appendChild(l); });
     </script>
     <!-- the picture of the first screen, before anything else asks for the line -->
-    <link rel="preload" as="image" href="_/theme/land-goose-tall.webp?v=54fc3f8324" media="(max-width: 760px)" fetchpriority="high">
-    <link rel="preload" as="image" href="_/theme/land-goose-s.webp?v=cb0dc707e3" imagesrcset="_/theme/land-goose-s.webp?v=cb0dc707e3 1440w, _/theme/land-goose.webp?v=c04dc18a2d 2560w" imagesizes="100vw" media="(min-width: 760.02px)" fetchpriority="high">
+    <link rel="preload" as="image" href="_/theme/land-goose-tall.webp?v=5dee6be687" media="(max-width: 760px)" fetchpriority="high">
+    <link rel="preload" as="image" href="_/theme/land-goose-s.webp?v=64a75983e9" imagesrcset="_/theme/land-goose-s.webp?v=64a75983e9 1440w, _/theme/land-goose.webp?v=cbe0e16727 2560w" imagesizes="100vw" media="(min-width: 760.02px)" fetchpriority="high">
     <link id="ui-favicon" rel="icon" type="image/svg+xml" href="_/theme/icon.svg?v=001b73603c">
     <link rel="apple-touch-icon" href="_/theme/icon-180.png?v=904c8c3644">
     <script>
@@ -443,7 +443,7 @@ native_deps:
     <a class="ui-btn ghost" href="#auth">Sign in</a>
     <a class="ui-btn primary" href="#auth/signup">Get started</a>
     </div></div></div></header><div class="page-landing"><section class="lp-hero">
-    <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=54fc3f8324"><img class="land-art" src="_/theme/land-goose.webp?v=c04dc18a2d" srcset="_/theme/land-goose-s.webp?v=cb0dc707e3 1440w, _/theme/land-goose.webp?v=c04dc18a2d 2560w" sizes="100vw" width="2560" height="1259" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
+    <picture><source media="(max-width: 760px)" srcset="_/theme/land-goose-tall.webp?v=5dee6be687"><img class="land-art" src="_/theme/land-goose.webp?v=cbe0e16727" srcset="_/theme/land-goose-s.webp?v=64a75983e9 1440w, _/theme/land-goose.webp?v=cbe0e16727 2560w" sizes="100vw" width="2560" height="1259" alt="A goose taller than the buildings stands in the middle of a street in City Fun Time" fetchpriority="high"></picture>
     <div class="land-copy"><div class="land-title">
     <h1>There's a giant goose on your street.</h1>
     <p class="lp-lead"><span>City Fun Time rebuilds your real neighbourhood in 3D, straight from the map. Then the monsters move in.</span></p>
@@ -497,7 +497,7 @@ native_deps:
     })();
     </script>
     <script src="_/theme/ark-music.js?v=4ee0f1e082" defer></script>
-    <script src="_/theme/cft-land.js?v=3ac5e372ac" defer></script>
+    <script src="_/theme/cft-land.js?v=6ab2e2619a" defer></script>
     <!-- the game engine, loaded only when a page needs it (cft-kit.js reads these; tools/assets.py keeps ?v= current) -->
     <meta name="cft-asset" content="_/theme/three.min.js?v=a00442f772">
     <meta name="cft-asset" content="_/theme/cft-volume.js?v=05f8507acf">
@@ -512,7 +512,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-hair.js?v=7a32816fdf">
     <meta name="cft-asset" content="_/theme/cft-cape.js?v=7b6ca21a91">
     <meta name="cft-asset" content="_/theme/three-gltf.js?v=a19eaa4fef">
-    <meta name="cft-asset" content="_/theme/cft-honk.js?v=2c1356466f">
+    <meta name="cft-asset" content="_/theme/cft-honk.js?v=ecb6391dff">
     <meta name="cft-asset" content="_/theme/cft-content.js?v=e4e2555f1e">
     <meta name="cft-asset" content="_/theme/cft-tiles.js?v=edcfbfe2b3">
     <meta name="cft-asset" content="_/theme/cft-addr.js?v=bedc0a18ce">
@@ -524,9 +524,9 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-street-outfits.js?v=4b5a359bbd">
     <meta name="cft-asset" content="_/theme/cft-trees.js?v=598549beed">
     <meta name="cft-asset" content="_/theme/cft-ground.js?v=8529cca8de">
-    <meta name="cft-asset" content="_/theme/cft-figures.js?v=68aef3d2d1">
-    <meta name="cft-asset" content="_/theme/cft-world.js?v=09ea372ac7">
-    <meta name="cft-asset" content="_/theme/cft-fun.js?v=959f7f67a6">
+    <meta name="cft-asset" content="_/theme/cft-figures.js?v=742fc3408f">
+    <meta name="cft-asset" content="_/theme/cft-world.js?v=ef0c53a79d">
+    <meta name="cft-asset" content="_/theme/cft-fun.js?v=b0e636898c">
     <meta name="cft-asset" content="_/theme/cft-rpg.js?v=dea04a0a57">
     <meta name="cft-asset" content="_/theme/cft-hero.js?v=9c2f25b658">
     <meta name="cft-asset" content="_/theme/cft-chaos.js?v=7564c9855c">
@@ -549,7 +549,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-aim.js?v=5cdf0a9c22">
     <meta name="cft-asset" content="_/theme/cft-blocks.js?v=47a1009aba">
     <meta name="cft-asset" content="_/theme/cft-color.js?v=3a9ba185dc">
-    <meta name="cft-asset" content="_/theme/cft-story.js?v=643fc20b2e">
+    <meta name="cft-asset" content="_/theme/cft-story.js?v=86045eeb5d">
     <meta name="cft-asset" content="_/theme/cft-super.js?v=7fdfddfb42">
     <meta name="cft-asset" content="_/theme/cft-payback-data.js?v=17ecc473d5">
     <meta name="cft-asset" content="_/theme/cft-payback.js?v=4623641d89">

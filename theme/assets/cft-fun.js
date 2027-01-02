@@ -920,7 +920,7 @@ function attach(G, api) {
         if (m.home && Math.hypot(m.x - m.home.x, m.z - m.home.z) > (m.guard ? 2.5 : 6)) walk(m, m.home.x, m.home.z, sp, dt, m.r);
         else walk(m, m.x + Math.cos(m.wanderA) * 4, m.z + Math.sin(m.wanderA) * 4, sp, dt, m.r);
       }
-      m.obj.userData.act = m.wind > 0 || m.mv ? 'wind' : null;   // animated figment models play their attack while winding up
+      m.obj.userData.act = m.mv && m.mv.K.snd === 'honk' ? 'honk' : m.wind > 0 || m.mv ? 'wind' : null;   // animated figment models play their attack while winding up
       if (!iceT) W.animateMonster(m.obj, dt, sp);
       if (m.mv && !iceT) G.moves.pose(m, dt);
       if (def.gait && !iceT && G.foes) G.foes.sway(m, dt, sp);
