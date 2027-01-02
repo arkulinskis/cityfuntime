@@ -24,6 +24,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 <!-- new notes go here, numbered on: "- [ ] 12. (combat) ...", then a line "  info: ..." when you pasted note info -->
 
 ## Done
+- [x] 221. (missions) "the quest where you turn the nob. i was not able to grab onto it ... clicking E just made me talk to her" → E takes the yellow handle before any talking (`only: true`, cft-game.js `findAll`), W pushes it down, S lets it up, it stops at four by itself, a card says what to do; walking about turns nothing any more. cft-encore.js act `dial`. `--encore` (z-knob).
 - [x] 220. (bosses) "let the tax man focus only on live cash on the character" → `D.TAXMAN.savings: false`: only the pocket counts and is halved; spend it or bank it in time and he turns round. `--taxman`.
 - [x] 219. (money) "not have any money come into my account anymore ... it goes into nona rosa's when enabled", "automatically deposit money into my bank savings and investments" → `G.earn(n)` is the one gate for income, cft-bank.js shares it out; the bank shows all four totals, the shares and the fund. `--bank`.
 - [x] 218. (family) "is a baby a baby or a toddler?" → one rule, `D.calc.baby` / `G.isBaby(i)`: the youngest is the baby (crib at home, stroller outside, pushed by your partner; without your partner it stays at home), all others are toddlers on foot. The second child now comes before the first day of school. Sculpted crib, stroller, baby awake and asleep: tools/models_family.py. `--doing`, `--home`, `--family`.

@@ -38,6 +38,7 @@ function poses(B) {
     eSwing(u, t, J) { const c = t % 1.25, a = ease(0, 0.45, c) * (1 - ease(0.5, 0.68, c)), h = ease(0.5, 0.68, c) * (1 - ease(0.9, 1.25, c)); stand(u, t, J, { w: 0.17, step: 0.12 }); J.B.y = -a * 0.75 + h * 0.85; J.AR.x = 1.0 + a * 1.3 + h * 0.25; J.AR.z = 0.25 + a * 0.4 - h * 0.7; J.ER.x = 0.9 * a + 0.12; J.AL.x = 1.0 + a * 0.9 + h * 0.2; J.AL.z = 0.35 - h * 0.1; J.EL.x = 0.9 * a + 0.4; J.B.x = -0.1 - h * 0.18; J.H.y = a * 0.55 - h * 0.6; },   // a frying pan, both hands
     eLower(u, t, J) { stand(u, t, J); const b = sin(t * 2.4); J.AR.x = 0.18; J.AL.x = 0.12; J.B.x = -0.16 + b * 0.03; J.H.x = -0.32 + b * 0.03; J.EL.x = J.ER.x = 0.2; },
     ePush(u, t, J) { stand(u, t, J, { step: 0.2 }); J.B.x = -0.45; J.AL.x = J.AR.x = 1.5; J.EL.x = J.ER.x = 0.25; J.H.x = 0.25; },
+    eHeave(u, t, J) { stand(u, t, J); const a = sin(t * 6.5); J.B.x = -0.5; J.AL.x = J.AR.x = 1.55; J.EL.x = J.ER.x = 0.2; J.H.x = 0.3; J.L.x = a * 0.6 - 0.1; J.R.x = -a * 0.6 - 0.1; J.KL.x = -0.25 - max(0, -a) * 0.7; J.KR.x = -0.25 - max(0, a) * 0.7; u.body.position.y -= 0.05 + abs(a) * 0.03; },   // pushing it round
     eWhisper(u, t, J) { bow(u, 0.3, J, { step: 0.08 }); J.AR.x = 1.3; J.AR.z = -0.05; J.ER.x = 1.7; J.AL.x = 0.2; J.H.x = 0.08; J.H.y = 0.2; },
     eWater(u, t, J) { stand(u, t, J); J.AR.x = 1.05 + sin(t * 2) * 0.05; J.AR.z = 0.05 + sin(t * 1.4) * 0.12; J.ER.x = 0.35; J.AL.z = -0.6; J.EL.z = 1.2; J.B.x = -0.12; J.H.x = -0.25; },
     eProud(u, t, J) { stand(u, t, J, { w: 0.13 }); const h = abs(sin(t * 6)) * 0.03; u.body.position.y += h; J.AL.z = -0.75; J.EL.z = 1.25; J.AR.z = 0.75; J.ER.z = -1.25; J.B.x = 0.1; J.H.x = 0.16; },
@@ -508,27 +509,43 @@ window.CFTEncore = { attach(G, api) {
   });
 
   // ------------------------------------------------------------------ the big knob
-  const RK = 3.1;
+  // (2027-01-01, the user: "i was not able to grab onto it and was not sure what to do ... clicking E just made me talk to her"): E takes the free handle before
+  // any talking (only: cft-game.js findAll), then forward pushes the number down, back lets it up again, and a card says which. Nothing turns without your hands on it
+  const RK = 3.1, STEP = 27.5 * Math.PI / 180;
+  const grip = (r, k) => { const b = -r.val * STEP, o = k == null ? 0.52 : k; return { x: r.c.x - sin(b) * RK + cos(b) * o, z: r.c.z - cos(b) * RK - sin(b) * o, yaw: b + Math.PI / 2 }; };   // where you stand: behind the free handle
+  const touch = () => matchMedia('(pointer: coarse)').matches;
+  function help(r, t, h) { if (!r.card) { r.card = document.createElement('div'); r.card.className = 'cft-snag'; r.card.setAttribute('role', 'status'); r.card.innerHTML = '<b></b><span></span>'; const sh = U.canvas.parentElement; (sh.querySelector('.cft-hud') || sh).appendChild(r.card); } const k = t + h; if (r.cardK === k) return; r.cardK = k; r.card.children[0].textContent = t; r.card.children[1].textContent = h; }
+  function letGo(r) { if (!r.held) return; r.held = false; if (W.pose === 'ePush' || W.pose === 'eHeave') W.pose = null; }
   act('dial', {
     e: '🎚️', room: 4.2, near: 34, far: 70,
     left: (step, ms, r) => (r.val == null ? 11 : Math.round(r.val)),
     set(r) {
       const base = put(r, en('knobbase', m => m.add(GEO.CYL, 0x3a3f4c, 0, 0.06, 0, 0, 0, 0, 7.8, 0.12, 7.8)), r.c.x, r.c.z); r.k = put(r, en('knob', m => { m.add(GEO.CYL, 0x5b6480, 0, 0.5, 0, 0, 0, 0, 4.6, 0.8, 4.6); m.box(0.2, 0.05, 1.8, 0xffffff, 0, 0.93, -1.2); m.box(6.2, 0.12, 0.12, 0xc99a5b, 0, 0.95, 0); m.box(0.12, 0.12, 6.2, 0xc99a5b, 0, 0.95, 0); }), r.c.x, r.c.z, gy(r.c.x, r.c.z) + 0.1); r.base = base;
       for (let i = 0; i <= 11; i++) { const l = W.label(String(i), { size: 60, height: i === 4 ? 0.95 : 0.7, bg: 'rgba(0,0,0,0)', fg: i === 0 ? '#d9ccb4' : i < 4 ? '#9fe6ff' : i < 7 ? '#7fe08a' : i < 10 ? '#ffc21f' : '#ff5a4a', stroke: '#1f1a3d' }), a = -i * 27.5 * Math.PI / 180; put(r, l, r.c.x - sin(a) * 3.6, r.c.z - cos(a) * 3.6, gy(r.c.x, r.c.z) + 0.75); }
-      r.val = 11; r.list = ['max', 'rosa', 'busker'].map((w, i) => Object.assign(person(r, w, r.c.x, r.c.z), { h: i + 1, say: 2 + i * 4 })); r.low = false; r.ok = 0; r.zero = 0; U.toast('🎚️ Get hold of the free handle and walk round with it. Anti-clockwise is down.');
+      r.val = 11; r.list = ['max', 'rosa', 'busker'].map((w, i) => Object.assign(person(r, w, r.c.x, r.c.z), { h: i + 1, say: 2 + i * 4 })); r.low = false; r.ok = 0; r.zero = 0;
+      r.ball = put(r, en('knobgrip', m => { m.add(GEO.SPHERE, 0xffc21f, 0, 0, 0, 0, 0, 0, 0.42, 0.42, 0.42); m.add(GEO.CYL, 0xff8a1a, 0, 0, 0.3, Math.PI / 2, 0, 0, 0.2, 0.34, 0.2); }), r.c.x, r.c.z); r.sign = put(r, W.label('E', { size: 60, height: 0.8, bg: '#ffc21f', fg: '#1f1a3d', border: '#1f1a3d' }), r.c.x, r.c.z);
     },
     tick(r, dt, ms, step) {
-      const p = P(), dx = p.x - r.c.x, dz = p.z - r.c.z, d = hypot(dx, dz), yaw = () => -r.val * 27.5 * Math.PI / 180, a = atan2(-dx, -dz), ha = r.c && yaw();
-      // you push the handle in front of you: the knob goes round as fast as you do
-      let turn = 0; if (d > 1.6 && d < 4.4 && onFoot() && r.fin == null) { if (r.pa != null) { const w = atan2(sin(a - r.pa), cos(a - r.pa)); if (abs(w) < 0.5) turn = w; } r.pa = a; } else r.pa = null;
-      const v0 = r.val; if (turn) r.val = clamp(r.val - turn / (27.5 * Math.PI / 180) * 0.62, 0, 11); const dv = r.val - v0; r.sp = (r.sp || 0) + ((abs(dv) / max(dt, 1e-3)) - (r.sp || 0)) * min(1, dt * 6);
+      const p = P(), d = dist(r.c);
+      const I = W.input, pl = W.player; if (r.held && (I.jump || !onFoot() || d > 6 || r.fin != null)) letGo(r);
+      const push = r.held ? clamp((I.f ? 1 : 0) - (I.b ? 1 : 0) + (abs(I.jy) > 0.25 ? I.jy : 0), -1, 1) : 0, slow = r.low && r.val > 3 && r.val < 5.4 ? 0.45 : 1;   // it goes heavy round the four: easy to stop there
+      r.w = (r.w || 0) + (push * 1.9 * slow - (r.w || 0)) * min(1, dt * (push ? 5 : 14)); if (!push && abs(r.w) < 0.05) r.w = 0;
+      const v0 = r.val; if (r.fin == null) r.val = clamp(r.val - r.w * dt, 0, r.low ? 4 : 11);   // on the way back it stops at the four by itself
+      const dv = r.val - v0; r.sp = (r.sp || 0) + ((abs(dv) / max(dt, 1e-3)) - (r.sp || 0)) * min(1, dt * 6);
+      const ha = -r.val * STEP, hx = r.c.x - sin(ha) * RK, hz = r.c.z - cos(ha) * RK, hy = gy(r.c.x, r.c.z) + 1.08;
+      r.ball.position.set(hx, hy, hz); r.ball.rotation.y = ha; r.ball.scale.setScalar(r.held ? 0.85 : 1 + sin(now() * 5) * 0.14); r.sign.visible = !r.held && r.fin == null; r.sign.position.set(hx, hy + 0.85 + sin(now() * 3) * 0.1, hz);
+      if (r.held) { const g = grip(r); r.gt = min(1, (r.gt || 0) + dt * 3.5); const k = r.gt < 1 ? min(1, dt * 12) : 1; p.x += (g.x - p.x) * k; p.z += (g.z - p.z) * k; pl.vel.set(0, 0, 0); pl.speed = 0; pl.face = pl.heading = g.yaw; W.pose = abs(r.w) > 0.25 ? 'eHeave' : 'ePush'; }
+      const n = Math.round(r.val), go = touch() ? ['Stick up', 'Stick down', 'the stick'] : ['W', 'S', 'the keys'];
+      if (r.fin != null) { if (r.card) r.card.hidden = true; }
+      else { if (d < 12) help(r, '🎚️ ' + n + ' of 11', !r.held ? (d < 5.6 ? (touch() ? 'Tap the button' : 'Press E') + ' to grab the yellow handle.' : 'Go to the yellow handle.') : !r.low ? 'Hold ' + go[0] + ' to push it down, all the way.' : r.val < 3.4 ? 'Nought is too quiet. Hold ' + go[1] + ' until it says 4.' : 'That is it! Let go of ' + go[2] + '.'); if (r.card) r.card.hidden = d >= 12; }
       r.k.rotation.y = ha; if (abs(dv) > 0.001 && (r.tk = (r.tk || 0) + abs(dv)) > 0.25) { r.tk = 0; chirp(140 + r.val * 40, 130 + r.val * 40, 0.05, 'square', 0.03); }
-      const still = r.val < 0.35; r.list.forEach(q => { const b = ha + q.h * Math.PI / 2, sgn = dv > 0 ? 1 : -1; q.x = r.c.x - sin(b) * RK - cos(b) * 0.55 * (r.dir || -1) * -1; q.z = r.c.z - cos(b) * RK + sin(b) * 0.55 * (r.dir || -1) * -1; if (abs(dv) > 0.0005) r.dir = -sgn; at(q); q.obj.position.y = gy(r.c.x, r.c.z) + 0.12; q.obj.rotation.y = b + (r.dir === 1 ? Math.PI / 2 : -Math.PI / 2); if (r.sp > 0.15) anim(q, 1.5, dt); else anim(q, 0, dt, still ? 'cFrozen' : 'ePush'); q.say -= dt; if (q.say < 0 && !still) { q.say = rnd(7, 13); say(q.obj, pick(r.low ? L.dial.up : L.dial.push), 2.2); } });
-      if (still) { r.zero += dt; if (r.zero > 0.5 && !r.low) { r.low = true; ms.k = 2; for (const q of r.list) say(q.obj, L.dial.zero[q.h - 1], 3); U.banner('🤍 Nought', L.dial.none, 'fail'); later(3.4, () => { if (r.c) { U.toast('🎚️ ' + L.dial.back); } }); } }
+      const still = r.val < 0.35; r.list.forEach(q => { const b = ha + q.h * Math.PI / 2; q.x = r.c.x - sin(b) * RK + cos(b) * 0.52; q.z = r.c.z - cos(b) * RK - sin(b) * 0.52; at(q); q.obj.position.y = gy(r.c.x, r.c.z) + 0.12; q.obj.rotation.y = b + Math.PI / 2; anim(q, 0, dt, r.sp > 0.15 ? 'eHeave' : still ? 'cFrozen' : 'ePush'); q.say -= dt; if (q.say < 0 && !still) { q.say = rnd(7, 13); say(q.obj, pick(r.low ? L.dial.up : L.dial.push), 2.2); } });
+      if (still) { r.zero += dt; if (r.zero > 0.5 && !r.low) { r.low = true; ms.k = 2; for (const q of r.list) say(q.obj, L.dial.zero[q.h - 1], 3); U.banner('🤍 Nought', L.dial.none, 'fail'); later(3.4, () => { if (r.c) U.toast('🎚️ ' + L.dial.back); }); } }
       const nz = clamp(r.val / 11, 0, 1); if ((r.fx = (r.fx || 0) - dt) < 0 && !still) { r.fx = 0.35 + (1 - nz) * 1.6; const b = rnd(0, 6.28); W.burst(r.c.x + cos(b) * 2, gy(r.c.x, r.c.z) + 1.2, r.c.z + sin(b) * 2, r.val > 7 ? pick(['💥', '📢', '🚨']) : r.val > 2 ? '🎵' : '〰️', 1 + Math.round(nz * 2), { spread: 1 + nz * 4, up: 2 + nz * 5 }); if (r.val > 7) shake(0.05); }
-      if (r.fin == null) { const good = r.low && r.val > 3.3 && r.val < 5.2; r.ok = good && abs(dv) < 0.004 ? r.ok + dt : 0; if (good && r.ok > 0.05 && !r.hint) { r.hint = 1; U.toast('🎚️ There. Let go for a moment.'); } if (r.ok > 1.6) { ms.k = step.n; pop(r.c, 3.4, 'FOUR.', '#7fe08a', 2); W.colorWave(r.c.x, r.c.z, { max: 160, life: 3 }); G.sfx.done(); G.dirty(); for (const q of r.list) say(q.obj, q.who === 'busker' ? L.dial.good : 'Oh, that\'s nice.', 3); } }
+      if (r.fin == null) { const good = r.low && r.val > 3.3 && r.val < 5.2; r.ok = good && abs(dv) < 0.004 ? r.ok + dt : 0; if (r.ok > 1.1) { ms.k = step.n; pop(r.c, 3.4, 'FOUR.', '#7fe08a', 2); W.colorWave(r.c.x, r.c.z, { max: 160, life: 3 }); G.sfx.done(); G.dirty(); for (const q of r.list) say(q.obj, q.who === 'busker' ? L.dial.good : 'Oh, that\'s nice.', 3); } }
     },
-    goal: r => { const b = -r.val * 27.5 * Math.PI / 180; return dist(r.c) > 5 ? { x: r.c.x - sin(b) * RK, z: r.c.z - cos(b) * RK, label: 'the free handle', e: '🎚️' } : null; }, fin: 3,
+    use(r) { if (r.held) return { only: true, t: '🎚️ Let go of the handle', fn: () => letGo(r) }; return dist(r.c) < 5.6 && { only: true, t: '🎚️ Grab the handle', fn: () => { if (!onFoot()) { U.toast('🎚️ You need both feet on the ground for this. Get off first (V).'); return; } r.held = true; r.gt = 0; r.w = 0; W.player.vel.set(0, 0, 0); G.sfx.tick(); for (const q of r.list) say(q.obj, pick(L.dial.push), 2); } }; },
+    goal: r => { const g = grip(r); return !r.held && dist(r.c) > 5 ? { x: g.x, z: g.z, label: 'the yellow handle', e: '🎚️' } : null; }, fin: 3, end(r) { letGo(r); if (r.card) { r.card.remove(); r.card = null; } },
   });
 
   // ------------------------------------------------------------------ two words

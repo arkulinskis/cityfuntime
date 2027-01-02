@@ -3049,6 +3049,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function findAll() {
     const L = [], add = x => { if (x) L.push(x); }, p = P(), sit = G.life && G.life.interaction(p);
     if (sit) return [sit];
+    const hand = G.story && G.story.interaction(p); if (hand && hand.only) return [hand];   // something to get hold of: before talking to whoever walks with you (the big knob, cft-encore.js)
     const sni = G.snag && G.snag.interaction(p);   // a thing that puts up a fight: E is part of it
     if (sni) return [sni];
     if (G.snag && G.snag.ownsE(p)) return [];   // you are hammering E in a game: a passer-by must not start a talk

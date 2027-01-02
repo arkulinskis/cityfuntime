@@ -346,7 +346,7 @@ M('z-tea', 'z-knob', 14, 'Down Is Not Off', 'busker', 'park', { m: ['z-tea'] }, 
   'It\'s on eleven. It\'s been on eleven since you moved here, now that I think about it.',
   'I gave it a push. It\'s heavy. It wants three or four people. Max is there, and Rosa has taken off her good shoes.',
 ], [
-  A('dial', 'Take a handle and walk the big knob down. Down. Not off 🎚️', { at: 'park', n: 4 }),
+  A('dial', 'Grab the yellow handle and push the big knob down. Down. Not off 🎚️', { at: 'park', n: 4 }),
   Q('level', 'busker', 'here', 'Read the number 🎚️', [
     'Four. Four\'s good. I can hear you, and I can hear the pigeons, and I can hear myself think. I\'m thinking about a sandwich.',
     'You went right down to nought back there, did you notice? I was playing the best bit of the solo, and it wasn\'t there. It was horrible. It was so TIDY.',
