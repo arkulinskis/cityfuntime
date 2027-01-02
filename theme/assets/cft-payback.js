@@ -474,7 +474,7 @@ function attach(G, api) {
   const kit = { K, M, GEO, ACT, LOW, TAU, tele, lane, lead, land, follow, thing, wipe, quick, say, pop, sfx, synth, look, front, openUp, go, pick, rnd, clamp, dist, gy, P };
   const Y = {
     add, kit, has: id => st()[id] === 'done',
-    start: (id, again, giant) => start(id, again, giant), leave, lecture: said => { if (B && !B.intro && !B.leaving) lecture(said); }, ids: () => IDS.slice(), come: id => { if (!B && !wait) wait = { id, t: D.REST.warn, first: true, giant: true }; }, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
+    start: (id, again, giant) => start(id, again, giant), leave, lecture: said => { if (B && !B.intro && !B.leaving) lecture(said); }, hush: () => { if (B && B.intro && B.intro.p === 3) begins(); },   /* enough talk, now (tests, the debug panel) */ ids: () => IDS.slice(), come: id => { if (!B && !wait) wait = { id, t: D.REST.warn, first: true, giant: true }; }, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
     meleeHit(p, f, w) {   // a step short of him while he is open (or of a fairy): you lunge, like at a figment
       if (!B || B.leaving) return false; const r = (w.reach || 1.6) + 0.5, list = B.fairies.filter(e => !e.out && e.down > 0).map(e => ({ x: e.o.position.x, z: e.o.position.z })); for (const e of B.tg) list.push(e); if (!B.hid && (!list.length || B.open > 0 || dist(B, p) < r + B.r)) list.push(B); if (!list.length) return false;
       const q = list.sort((a, b) => dist(a, p) - dist(b, p))[0], d = dist(q, p), far = d - r; if (far > 0 && far < 3.4 && (q !== B || B.open > 0)) { const e = { x: p.x + (q.x - p.x) / d * far, z: p.z + (q.z - p.z) / d * far }; W.collide(e, 0.4); p.x = e.x; p.z = e.z; } if (dist(q, p) > r + 1) return false;

@@ -500,7 +500,7 @@ window.CFTTaxman = { attach(G, api) {
   S.now = () => { if (sc) return false; Y.leave(); const s = st(); s.test = !s.due; s.due = Math.max(1, s.due || 0, millions()); s.left = 0; s.step = 3; return arrive(false); };
   S.notice = secs => { const s = st(); s.test = !s.due; s.due = Math.max(1, s.due || 0, millions()); s.left = s.all = secs; s.step = 0; delete s.on; };
   S.lose = () => { if (sc) return false; if (total() < 100) G.save.money = 1234567; if (!S.on()) { S.now(); if (sc) close(); } return S.lost(); };
-  S.win = () => { if (sc && !sc.loss) close(); if (!S.on()) { S.now(); if (sc) close(); } if (!B) return false; B.ph = 2; k.openUp(); B.hp = 0.5; Y.test.hurt({ word: 'CRIT', stun: 2 }); return true; };
+  S.win = () => { if (sc && !sc.loss) close(); if (!S.on()) { S.now(); if (sc) close(); } if (!B) return false; Y.hush(); B.ph = 2; k.openUp(); B.hp = 0.5; Y.test.hurt({ word: 'CRIT', stun: 2 }); return true; };
   S.test = { ACT, get sc() { return sc; }, get b() { return B; }, get pending() { return pending; }, fit, millions, settle, triple: () => triple(B), storm: () => storm(), close: () => close(), step, arrive, get wait() { return waitT; }, set wait(v) { waitT = v; }, deducted, get tiny() { return tiny; }, set tiny(v) { tiny = v; }, make, animate };
   S.destroy = function () {
     if (sc) { sc.end = null; close(); } alive = false; for (const e of fx) W.scene.remove(e.o); fx = []; if (sheets) W.scene.remove(sheets.o); giveBack(); window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip); for (const f of dead) f(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); sub.remove(); pill.remove(); big.remove();
