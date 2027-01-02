@@ -105,7 +105,7 @@ Use `python -I tools/where.py --toc theme/assets/cft-ui.js` for exact current ra
 
 ### Phone apps (`APPS`, line ~866) and their views
 
-Order in `APPS` = order on the home screen. Each view returns an HTML string; clicks are handled in `onPhoneClick` by `data-act` / `data-app` / `data-set` / `data-follow`.
+`APP_GROUPS` = the categories of the home screen and the order in them (2027-01-01: What to do, You and your things, People home and work, The city, Dexes and collections, Help and settings; five to a row); `APPS` is the flat list. Each view returns an HTML string; clicks are handled in `onPhoneClick` by `data-act` / `data-app` / `data-set` / `data-follow`.
 
 | id | Icon / title | Function (approx. line) | Data source |
 |---|---|---|---|
@@ -115,7 +115,7 @@ Order in `APPS` = order on the home screen. Each view returns an HTML string; cl
 | `wardrobe` | 👕 Wardrobe | no view: `onPhoneClick` closes the phone and calls `U.wardrobe()` | |
 | `hero` | 🧙 Character | `VIEWS.hero` (1131) | `G.rpg.view()` (titles, pending rewards, gear, talents) |
 | `rep` | 🤝 Reputation | `VIEWS.rep` (1153) | `G.rpg.view().factions` |
-| `ach` | 🏆 Achievements | `VIEWS.ach` (1160) | `G.rpg.view().ach` |
+| `ach` | 🏆 Trophies (page: Achievements) | `VIEWS.ach` (1160) | `G.rpg.view().ach` |
 | `bag` | 🎒 Bag | `VIEWS.bag` (952) | `s.bag`, `D.ITEMS`, `D.VEHICLES`, `G.owned` |
 | `people` | 💞 People | `VIEWS.people` (984) | `s.partner/kids/pets/friends/rel`, `D.CAST`, `D.FRIEND_PERKS` |
 | `homes` | 🏠 Homes | `VIEWS.homes` (1002) | `D.APARTMENTS`, `s.apt` |
@@ -124,8 +124,10 @@ Order in `APPS` = order on the home screen. Each view returns an HTML string; cl
 | `street` | 👑 Street life | `VIEWS.street` (1035) | `G.fun.summary()`, `G.hero.summary()` |
 | `chaos` | 🤪 Chaos | `VIEWS.chaos` (1070) | `G.chaos.summary()` |
 | `stunt` | 🏁 Stunts | `VIEWS.stunt` (1101) | `G.stunt.summary()` |
-| `dex` | 📸 Dex | `VIEWS.dex` (1059) | `G.chaos.summary()`, `G.chaos.dexPics()` |
-| `colour` | 🎨 Colour | `VIEWS.colour` (1084) | `G.color.summary()` |
+| `vdex` | 🦹 Villains (page: Villain Dex) | `VIEWS.vdex` | `G.villains.view()` (cft-villains.js): who comes for smashing what, how close, the arrow to the next thing |
+| `story` | 🎭 Takeovers | `VIEWS.story` | `G.story.view()` |
+| `dex` | 📸 Creatures (page: Creature Dex) | `VIEWS.dex` (1059) | `G.chaos.summary()`, `G.chaos.dexPics()` |
+| `colour` | 🌈 Colour | `VIEWS.colour` (1084) | `G.color.summary()` |
 | `camp` | 🌀 Campaign | `VIEWS.camp` (1111) | `G.camp.summary()` |
 | `album` | 🎴 Album | `VIEWS.album` (1167) | `s.stickers`, `G.STICKERS`, `D.STICKER_SETS`, `G.setDone` |
 | `diary` | 📔 Diary | `VIEWS.diary` (1175) | `s.log` |
@@ -221,11 +223,11 @@ cft-ui reads no `D.TUNE` numbers. It reads content tables: `D.CAST` (names, emoj
 ## 8. How to modify safely (recipes)
 
 **Add a phone app**
-1. Add `['myapp', '🧩', 'My app']` to `APPS` (~866). `render()` looks the title up in `APPS`: a view id missing from `APPS` throws.
+1. Add `['myapp', '🧩', 'My app']` to its category in `APP_GROUPS` (at most five in one: a name of up to 11 letters, a longer title for the page as the 4th entry). `render()` looks the title up in `APPS`: a view id missing there throws.
 2. Add `VIEWS.myapp = function () { ... return html; }` near the related views. Return a `.cft-empty` card if your `G.<module>` may be missing. Escape every player/content string with `esc()`.
 3. Buttons: `data-act="myaction" data-id="..."` and a `case 'myaction':` in `onPhoneClick` (~1213); call `U.refreshPhone()` after changing state, `G.dirty()` after writing the save.
 4. Optional badge: add to the `badge` object in `homeScreen`.
-5. When does it turn up? Add it to `APP_WHEN` (condition, tip) or to `DAY1`. No entry = it shows at once. One new app per `D.TUNE.words.appGap` s of play; it goes to the end and keeps that place (`appList`, `save.appSpots`).
+5. When does it turn up? Add it to `APP_WHEN` (condition, tip) or to `DAY1`. No entry = it shows at once. One new app per `D.TUNE.words.appGap` s of play; it always stands at its own place in its category.
 6. Add the id to a test (gametest.js line ~181 list or your feature's suite) and check the phone at 390 px.
 
 **Add a HUD counter**

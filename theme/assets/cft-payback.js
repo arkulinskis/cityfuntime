@@ -464,6 +464,7 @@ function attach(G, api) {
   // ------------------------------------------------------------------ the gnome charge (G)
   Y.hasSwarm = () => st().king === 'done';
   Y.cool = () => cd;
+  Y.count = id => colOf(id); Y.words = id => T[id];   // how much of it you smashed, and its words (T[id].after: one more calls it): cft-villains.js
   // photosynthesis (cft-fun.js heals you faster): outside, in daylight
   Y.sunny = () => { const h = save().clock; return st().tree === 'done' && h >= T.sun.from && h < T.sun.to && !(G.inside && G.inside.on); };
   G.hook('onSmash', e => { if (e && e.k === 'tree' && F.mine()) api.bump('trees_down'); }, 'payback');

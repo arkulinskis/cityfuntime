@@ -74,6 +74,7 @@ const LIST = [
   { name: 'rubble', is: 'CFTRubble', needs: 'payback grudge', data: 'RUBBLE', tick: 'play' },   // Ten bosses that come when you wreck the city, and what they give you
   { name: 'rest', is: 'CFTRest', needs: 'payback', data: 'REST', tick: 'play' },   // Sleep: how tired you are, one boss per sleep, what comes back when you beat its boss, and who whispers how to beat it
   { name: 'bank', is: 'CFTBank', data: 'BANK', tick: 'play' },   // Where every dollar you earn goes: pocket, savings, investments, Nonna Rosa's kitchen
+  { name: 'villains', is: 'CFTVillains', needs: 'payback', data: 'VILLAINS', tick: 'play' },   // The villain dex: everybody who comes when you wreck the city, how close each one is, what to smash next and where
   // new parts go here (tools/new_part.py)
   { name: 'city', is: 'CFTCity', tick: 'menu', before: 'roofs' },                             // the sounds of the city; attached late: it listens to what the others hook
   { name: 'debug', is: 'CFTDebug' },                                                          // the play-test panel (?debug=1)

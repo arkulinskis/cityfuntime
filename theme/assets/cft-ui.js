@@ -1524,7 +1524,8 @@ function create(G, root) {
         const q = $('[data-quest]'); let count = ''; const th = shell.classList.contains('touch');
         if (goal && goal.mark) { setText('qt', '[data-qtitle]', '📍 ' + goal.label); setText('qs', '[data-qstep]', (th ? 'Your map marker' : 'Your map marker · M to change it') + (id ? ' · then back to ' + G.getM(id).title : '')); q.classList.add('idle'); }
         else if (id) { const sp = G.stepParts(id); setText('qt', '[data-qtitle]', G.getM(id).title); count = sp[1]; setText('qs', '[data-qstep]', U.touchWords(sp[0])); q.classList.remove('idle'); }
-        else if (goal && !goal.card) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', th ? 'Tap the Talk button when you get there' : 'Press E when you get there'); q.classList.add('idle'); }
+        else if (!goal && G.villains && G.villains.card()) { const vc = G.villains.card(); setText('qt', '[data-qtitle]', vc.t); setText('qs', '[data-qstep]', vc.s); q.classList.add('idle'); }   /* on the look-out, none near */
+        else if (goal && !goal.card) { setText('qt', '[data-qtitle]', goal.label); setText('qs', '[data-qstep]', goal.sub || (th ? 'Tap the Talk button when you get there' : 'Press E when you get there')); q.classList.add('idle'); }
         else if (G.camp && G.camp.goalCard && G.camp.goalCard()) { const gc = G.camp.goalCard(); setText('qt', '[data-qtitle]', gc.t); setText('qs', '[data-qstep]', U.touchWords(gc.s)); q.classList.add('idle'); }
         else { setText('qt', '[data-qtitle]', 'Free roam'); setText('qs', '[data-qstep]', 'Open your phone ' + (th ? '📱' : '(Tab)') + ' for quests and odd jobs'); q.classList.add('idle'); }
         { const gl = G.hero && G.hero.goalLetter ? G.hero.goalLetter(goal) : null, q2 = $('[data-qletter]'), t = gl ? gl.l : ''; if (q2.textContent !== t) { q2.textContent = t; q2.hidden = !t; } }   // the same letter as on the maps
@@ -1808,10 +1809,16 @@ function create(G, root) {
   document.addEventListener('pointerlockchange', onLock);
 
   // ------------------------------------------------------------------ the phone
-  const APPS = [
-    ['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['me', '🧑', 'Me'], ['wardrobe', '👕', 'Wardrobe'], ['hero', '🧙', 'Character'], ['rep', '🤝', 'Reputation'], ['ach', '🏆', 'Achievements'], ['bag', '🎒', 'Bag'], ['people', '💞', 'People'], ['homes', '🏠', 'Homes'],
-    ['business', '💼', 'Business'], ['turf', '🎨', 'Turf'], ['street', '👑', 'Street life'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts'], ['build', '🔨', 'Build'], ['foes', '👾', 'Figments'], ['dex', '📸', 'Dex'], ['colour', '🎨', 'Colour'], ['story', '🎭', 'Villains'], ['camp', '🌀', 'Campaign'], ['album', '🎴', 'Album'], ['diary', '📔', 'Diary'], ['msgs', '💬', 'Messages'], ['learn', '🎓', 'Learn'], ['settings', '⚙️', 'Settings'],
-  ];
+  // In categories (2027-01-01, the user: "Review the phone menu to have clear categories too"): five to a row, so a category is
+  // one row. [id, emoji, name under the button, name at the top of its page if that is longer]. A new app: put it where it belongs.
+  const APP_GROUPS = [
+    ['now', 'What to do', [['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['msgs', '💬', 'Messages'], ['camp', '🌀', 'Campaign'], ['diary', '📔', 'Diary']]],
+    ['you', 'You and your things', [['me', '🧑', 'Me'], ['hero', '🧙', 'Character'], ['wardrobe', '👕', 'Wardrobe'], ['bag', '🎒', 'Bag'], ['build', '🔨', 'Build']]],
+    ['life', 'People, home and work', [['people', '💞', 'People'], ['street', '👑', 'Street life'], ['rep', '🤝', 'Reputation'], ['homes', '🏠', 'Homes'], ['business', '💼', 'Business']]],
+    ['city', 'The city', [['colour', '🌈', 'Colour'], ['turf', '🎨', 'Turf'], ['story', '🎭', 'Takeovers'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts']]],
+    ['dex', 'Dexes and collections', [['vdex', '🦹', 'Villains', 'Villain Dex'], ['foes', '👾', 'Figments', 'Figment Dex'], ['dex', '📸', 'Creatures', 'Creature Dex'], ['album', '🎴', 'Album', 'Sticker Album'], ['ach', '🏆', 'Trophies', 'Achievements']]],
+    ['sys', 'Help and settings', [['learn', '🎓', 'Learn'], ['settings', '⚙️', 'Settings']]],
+  ], APPS = [].concat(...APP_GROUPS.map(g => g[2]));
   // The phone starts with the apps that matter on day one (2026-12-25, toxic round 2: "24 apps, all open from second one").
   // The others turn up when they first matter, one at a time, each with one short tip. save.apps = {id: 1 new, 2 opened};
   // a save from before gets everything it has a use for, without a word. "Show all apps" at the end of the home screen.
@@ -1834,6 +1841,7 @@ function create(G, root) {
     chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'Your best mayhem so far, and your aura'],
     turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'Take over the city block by block, tag by tag'],
     homes: [(s, c, L) => s.apt.tier > 0 || (s.homes || []).length > 1 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
+    vdex: [() => !!G.villains && G.villains.started(), 'Who gets cross when you smash things, and what to smash to call them'],
     story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Somebody wants your city. Choose a side, or none'],
   };
   let appT = 0;
@@ -1845,7 +1853,7 @@ function create(G, root) {
   function goalApp(id) { for (const m of G.activeMissions()) { const st = G.curStep(m); if (st && (st.do === 'own' ? OWN_APP[st.what] : st.do === 'tag' ? 'turf' : null) === id) return true; } return false; }
   const appShown = id => DAY1.has(id) || !APP_WHEN[id] || !!save().settings.allApps || !!apps()[id] || goalApp(id);
   U.appShown = appShown;
-  // every app keeps its place (toxic round 4): the order in which they turned up, in save.appSpots; a new one goes to the end
+  // the order in which they turned up (save.appSpots): which one is the newest. Where they stand: APP_GROUPS, always the same
   function appList() {
     const s = save(), at = Array.isArray(s.appSpots) ? s.appSpots : (s.appSpots = []);
     for (const day1 of [true, false]) for (const a of APPS) if (DAY1.has(a[0]) === day1 && appShown(a[0]) && !at.includes(a[0])) at.push(a[0]);
@@ -1902,15 +1910,16 @@ function create(G, root) {
     el.addEventListener('input', e => { const k = e.target.dataset.vol; if (k) { window.CFTVolume.set(k, e.target.value / 100); e.target.nextElementSibling.textContent = e.target.value + '%'; } });
     el.addEventListener('change', e => { const k = e.target.dataset.vol; if (k === 'sfx') G.sfx.coin ? G.sfx.coin() : 0; else if (k === 'speech' && G.cine) G.cine.sample(); });
     el.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
-    render(app || null);
+    phoneApp = null; render(app || null);
   };
   function render(app) {
     if (!phoneOv) return;
+    if (app === 'vdex' && phoneApp !== 'vdex' && G.villains) G.villains.opened();
     if (app === 'map') { phoneOv.close(); U.fullMap(); return; }   // the phone's Map app opens the full-screen map
     phoneApp = app;
     if (app && !DAY1.has(app)) { const g = apps(); if (g[app] !== 2) { g[app] = 2; G.dirty(); } }   // opened from a button on the screen: it is on the phone from now on
     const s = save(), body = phoneOv.el.querySelector('[data-pbody]');
-    phoneOv.el.querySelector('[data-ptitle]').textContent = app ? APPS.find(a => a[0] === app)[2] : '📱 ' + s.name + '\'s phone';
+    phoneOv.el.querySelector('[data-ptitle]').textContent = app ? (a => a[3] || a[2])(APPS.find(a => a[0] === app)) : '📱 ' + s.name + '\'s phone';
     phoneOv.el.querySelector('[data-pmoney]').textContent = G.fmt$(s.money);
     phoneOv.el.querySelector('[data-home]').style.visibility = app ? 'visible' : 'hidden';
     body.innerHTML = app ? (VIEWS[app] ? VIEWS[app]() : '') : homeScreen();
@@ -1923,10 +1932,11 @@ function create(G, root) {
   function homeScreen() {
     const s = save(), act = G.activeMissions().length, open = G.openMissions().length;
     // a number only when there is something to do in there right now: a mission to choose, a till to empty, a talent point to spend
-    const badge = { quests: act ? 0 : open, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length, hero: G.rpg ? G.rpg.badge() : 0, turf: G.bosses().filter(b => b.ok).length };
+    const badge = { quests: act ? 0 : open, business: Object.values(s.biz).filter(b => !b.mgr && b.till > 5).length, hero: G.rpg ? G.rpg.badge() : 0, turf: G.bosses().filter(b => b.ok).length, vdex: G.villains ? G.villains.waiting() : 0 };
     const got = apps(), list = appList(), fresh = (list.filter(a => got[a[0]] === 1).pop() || [])[0], hidden = APPS.filter(a => !DAY1.has(a[0]) && !got[a[0]]).length;
-    return '<div class="cft-apps">' + list.map(a => '<button type="button" class="cft-app" data-app="' + a[0] + '"><span>' + a[1] + '</span><b>' + a[2] + '</b>' +
-      (a[0] === fresh ? '<i>new</i>' : badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>').join('') + '</div>' +
+    const tile = a => '<button type="button" class="cft-app" data-app="' + a[0] + '"><span>' + a[1] + '</span><b>' + a[2] + '</b>' +
+      (a[0] === fresh ? '<i>new</i>' : badge[a[0]] ? '<i>' + badge[a[0]] + '</i>' : '') + '</button>';
+    return APP_GROUPS.map(g => { const l = g[2].filter(a => list.includes(a)); return l.length ? '<section class="cft-agroup ' + g[0] + '" aria-label="' + g[1] + '"><h4>' + g[1] + '</h4><div class="cft-apps">' + l.map(tile).join('') + '</div></section>' : ''; }).join('') +
       '<div class="cft-pcard"><b>☀️ Day ' + s.day + ' · ' + fmtClock(s.clock) + '</b><span>' + esc(s.apt.label || '') + ' · ' + esc(D.APARTMENTS[s.apt.tier].n) + '</span></div>' +
       '<div class="cft-row"><button type="button" class="cft-btn" data-act="help">🎮 Controls</button><button type="button" class="cft-btn" data-act="exit">💾 Save & exit</button></div>' +
       (hidden ? '<label class="cft-check cft-allapps"><input type="checkbox" data-set="allApps" ' + (s.settings.allApps ? 'checked' : '') + '> Show all apps <small>(' + hidden + ' more turn up as you play)</small></label>' : '');
@@ -2275,7 +2285,7 @@ function create(G, root) {
     const fly = v.fly === 'jet' ? '🫘 Bean jetpack: hold Space in the air (refills on the ground). Golden ⭕ sky hoops pay out.' : v.fly === 'glide' ? '🦇 Swoop Jacket: hold Space while falling, no stamina needed. Golden ⭕ sky hoops pay out.' : 'Nothing yet. Hardware stores sell the 🫘 Bean jetpack, clothes shops the 🦇 Swoop Jacket (back slot).';
     return '<div class="cft-pcard cft-aura"><b>😎 ' + v.aura.toLocaleString() + ' aura</b><span>Best mayhem: ' + (v.best ? v.best.toLocaleString() + ' pts (rank ' + esc(v.bestRank) + ')' : 'none yet') + '</span>' +
       '<small>Chain chaos without stopping (bonks, smashes, stunts, piñatas, launches, photos) and watch the meter at the top climb D → SSS. Stop for a few seconds and it cashes in. Getting pooped on by a seagull costs aura. Such is life.</small></div>' +
-      '<div class="cft-sec"><h4>📸 The Dex · ' + v.dexGot + ' / ' + v.dexAll + '</h4><p class="muted small">Snap creatures with E when one is close. Your photos and what is left: the 📸 Dex app.</p><button type="button" class="cft-btn sm" data-app="dex">Open the Dex</button></div>' +
+      '<div class="cft-sec"><h4>📸 The Dex · ' + v.dexGot + ' / ' + v.dexAll + '</h4><p class="muted small">Snap creatures with E when one is close. Your photos and what is left: 📱 Creatures.</p><button type="button" class="cft-btn sm" data-app="dex">Open the Dex</button></div>' +
       '<div class="cft-sec"><h4>🎯 Distance weapons</h4>' + (v.ranged.length ? '<div class="cft-chips">' + v.ranged.map(k => '<button type="button" class="cft-chipb ' + ((G.aim ? G.aim.gun() : s.equip.weapon) === k ? 'on' : '') + '" data-act="weapon" data-id="' + k + '">' + D.ITEMS[k].e + ' ' + esc(D.ITEMS[k].n) + ' ' + D.pathIcon(D.pathOf(D.ITEMS[k].weapon), true) + '</button>').join('') + '</div>' : '') +
       '<p class="muted small">' + (v.ranged.length ? 'Tap one to use it, or scroll to it. Hold the right button to aim, left click fires. Settings (L): which ones you carry.' : 'Shooters lie around town (🎯 on the map, under an orange beam). Toy shops 🎈, fast food 🥤🌭, gift shops 🎉💨, groceries 🍌, clothes 👕 and hardware stores 🥔🍄 sell them too.') +
       ' Figments throw things too: dodge right through it and it flies back at them. 🔁</p></div>' +
@@ -2283,7 +2293,9 @@ function create(G, root) {
       '<div class="cft-sec"><h4>Chaos so far</h4><div class="cft-grid2">' + v.stats.map(x => '<div class="cft-mini"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></div>';
   };
   // ---- colour blocks (cft-color.js, 2026-11-21): 2 km squares that start grey and get their colour back layer by layer
-  // the three villains (cft-story.js, 2026-12-25)
+  // the Villain Dex (cft-villains.js, 2027-01-01): who comes when you smash things
+  VIEWS.vdex = () => (G.villains && G.payback ? G.villains.view(esc) : '<div class="cft-empty">🦹<p>The villains are still getting dressed.</p></div>');
+  // Takeovers: the villains with a story of their own (cft-story.js, 2026-12-25)
   VIEWS.story = () => (G.story ? G.story.view(esc) : '<div class="cft-empty">🎭<p>The villains are still getting dressed.</p></div>');
   VIEWS.colour = function () {
     if (!G.color) return '<div class="cft-empty">🎨<p>The colours are still loading.</p></div>';
@@ -2481,6 +2493,7 @@ function create(G, root) {
     switch (act) {
       case 'learn': G.learn.act(b.dataset.v); U.refreshPhone(); break;
       case 'super': G.super.act(b.dataset.v); U.refreshPhone(); break;
+      case 'villain': { const r = G.villains.act(b.dataset.v); if (r === true) { phoneOv.close(); break; } U.refreshPhone(); if (r === 'top') phoneOv.el.querySelector('[data-pbody]').scrollTop = 0; break; }
       case 'story': if (G.story.act(b.dataset.v)) phoneOv.close(); else U.refreshPhone(); break;
       case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;
       case 'track': G.track(id); U.refreshPhone(); break;

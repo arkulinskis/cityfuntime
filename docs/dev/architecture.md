@@ -108,81 +108,83 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 29 | cft-rubble-data.js | adds `D.RUBBLE` | words and numbers of cft-rubble.js | its header |
 | 30 | cft-rest-data.js | adds `D.REST` | words and numbers of cft-rest.js | its header |
 | 31 | cft-bank-data.js | adds `D.BANK` | words and numbers of cft-bank.js | its header |
-| 32 | cft-blocks-data.js | `D.BLOCKS` | which story and which missions live in which 2 km block (since 2026-12-29) | [cft-blocks](modules/cft-blocks.md) |
-| 33 | cft-street-lines.js | `D.STREET` | plug-in list: what people say in the street | [street-life](street-life.md) |
-| 34 | cft-tiles.js | `TileMaker` | MVT/protobuf decoder → sub-tiles | [cft-tiles](modules/cft-tiles.md) |
-| 35 | cft-addr.js | `CFTAddr` | start screen address lookup + check (since 2026-11-27) | [cft-addr](modules/cft-addr.md) |
-| 36 | cft-levels.js | `CFTLevels` | heights of bridges and tunnels, what you stand on and bump into there (since 2026-12-28) | [cft-levels](modules/cft-levels.md) |
-| 37 | cft-streets.js | `CFTStreets` | pavement, kerb and corner shapes (since 2026-12-16) | [cft-streets](modules/cft-streets.md) |
-| 38 | cft-street-acts.js | `CFTStreetActs` | plug-in list: activities, poses, street scenes | [street-life](street-life.md) |
-| 39 | cft-crowd.js | `CFTCrowd` | what passers-by do: habits, errands, meetings, street scenes (since 2026-12-27) | its header |
-| 40 | cft-motion.js | `CFTMotion` | how movement feels: steady frame clock, gliding over kerbs, landings, sideways stops, idle habits, gaze (since 2026-12-29) | [cft-motion](modules/cft-motion.md) |
-| 41 | cft-street-outfits.js | `CFTStreetOutfits` | plug-in list: costumes and accessories | [street-life](street-life.md) |
-| 42 | cft-trees.js | `CFTTrees` | tree and bush geometry, before cft-world | [cft-trees](modules/cft-trees.md) |
-| 43 | cft-strike.js | `CFTStrike` | your attack chains, hit effects (since 2026-12-24) | [cft-strike](modules/cft-strike.md) |
-| 44 | cft-ground.js | `CFTGround` | the surface of the ground: photos, wet look, layer order, road and area styles (out of cft-world 2026-12-28) | its header |
-| 45 | cft-figures.js | `CFTFigures` | people, animals and figments: how they look and move (out of cft-world 2026-12-28) | its header |
-| 46 | cft-world.js | `CFTWorld` | the 3D city, player movement, camera, rides | [cft-world](modules/cft-world.md) |
-| 47 | cft-ui.js | `CFTUI` | HUD, feed, dialogs, phone, panels, minigames | [cft-ui](modules/cft-ui.md) |
-| 48 | cft-fun.js | `CFTFun` | street life + combat | [cft-fun](modules/cft-fun.md) |
-| 49 | cft-rpg.js | `CFTRpg` | loot, talents, reputation | [cft-rpg](modules/cft-rpg.md) |
-| 50 | cft-hero.js | `CFTHero` | hype, swagger, outposts, borrowed cars | [cft-hero](modules/cft-hero.md) |
-| 51 | cft-chaos.js | `CFTChaos` | decor toys, mayhem, ranged, flying, Dex | [cft-chaos](modules/cft-chaos.md) |
-| 52 | cft-camp.js | `CFTCamp` | campaign: intro, crazy list, cap, ammo, powers, MEGA | [cft-camp](modules/cft-camp.md) |
-| 53 | cft-wild.js | `CFTWild` | stamina, climbing, updrafts, dodge | [cft-wild](modules/cft-wild.md) |
-| 54 | cft-roofs.js | `CFTRoofs` | ten weird rooftops: placed by building id, E actions, platforms (since 2026-12-28) | its header |
-| 55 | cft-jokevo.js | `CFT_JOKEVO` | the jokes' clips (generated, never hand-edit) | its header |
-| 56 | cft-jokes.js | `CFTJokes` | jokes from above between two errands | its header |
-| 57 | cft-finder.js | `CFTFinder` | Rex, the sniffer dog you rent: chase him to a hidden package (since 2026-12-29) | its header |
-| 58 | cft-snag-more.js | adds to `CFTSnag` | ten more of the short games | its header |
-| 59 | cft-snag.js | `CFTSnag` | sixteen short games played round mission pickups (six here, ten in cft-snag-more.js, loaded just before) | its header |
-| 60 | cft-npcvo.js | `CFT_NPCVO` | which speech bubbles have a clip (generated, never hand-edit) | its header |
-| 61 | cft-voices.js | `CFTVoices` | speech bubbles out loud, a pitch and a quirk per person | its header |
-| 62 | cft-city.js | `CFTCity` | the sounds of the city: loops that follow what is near, one-off sounds, what you smash (since 2026-12-28) | sources: [city-sounds](city-sounds.md) |
-| 63 | cft-moves.js | `CFTMoves` | figment attack patterns, shapes on the ground (since 2026-12-24) | [cft-moves](modules/cft-moves.md) |
-| 64 | cft-foes.js | `CFTFoes` | which figments you meet at your level, introductions, crews, colours and sizes (since 2026-12-25; loaded before cft-wacky) | [cft-foes](modules/cft-foes.md) |
-| 65 | cft-weird.js | `CFTWeird` | thirteen more wacky street events, a plug-in list for cft-wacky.js (since 2026-12-31) | [cft-wacky](modules/cft-wacky.md) |
-| 66 | cft-wacky.js | `CFTWacky` | ten wacky street events (since 2026-12-24) | [cft-wacky](modules/cft-wacky.md) |
-| 67 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
-| 68 | cft-blocks.js | `CFTBlocks` | a story per 2 km block: survey, tickets, whose missions show where (since 2026-12-29) | [cft-blocks](modules/cft-blocks.md) |
-| 69 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
-| 70 | cft-story.js | `CFTStory` | the three villains: takeovers, the snail, scenes with decisions | [cft-story](modules/cft-story.md) |
-| 71 | cft-payback.js | `CFTPayback` | the insurance man, the gnome king, the gnome charge (since 2026-12-30) | its header |
-| 72 | cft-focus.js | `CFTFocus` | time stops while you aim, once every creature is photographed (since 2026-12-30) | its header |
-| 73 | cft-partner.js | `CFTPartner` | what your sweetheart says about what you do (since 2026-12-30) | its header |
-| 74 | cft-super.js | `CFTSuper` | super powers from odd cans (Z), made better with character points | its header |
-| 75 | cft-street-moments.js | `CFTStreetMoments` | plug-in list: whimsical moments | [street-life](street-life.md) |
-| 76 | cft-rogues.js | `CFTRogues` | adds to `G.story`: things in the street, bosses and mission steps of chapters 16-19 | its header |
-| 77 | cft-surprise.js | `CFTSurprise` | runs the small things that just happen near you (cft-street-moments.js) | its header |
-| 78 | cft-inside.js | `CFTInside` | a room inside a building: own scene, drawn instead of the city (since 2026-12-29) | [cft-inside](modules/cft-inside.md) |
-| 79 | cft-cinema.js | `CFTCinema` | the cinemas: icon, marquee, ticket window, hall, films, dates (since 2026-12-29) | [cft-cinema](modules/cft-cinema.md) |
-| 80 | cft-home.js | `CFTHome` | your homes from the inside (since 2026-12-30) | its header |
-| 81 | cft-tale.js | `CFTTale` | The Runaway Book: eight public domain characters and the last battle | its header |
-| 82 | cft-life.js | `CFTLife` | the five needs: chapters, how loud the figments get, the ending (since 2026-12-26) | [cft-life](modules/cft-life.md) |
-| 83 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
-| 84 | cft-wreck.js | `CFTWreck` | how buildings go down, cracks, chains (since 2026-12-24) | [cft-wreck](modules/cft-wreck.md) |
-| 85 | cft-house.js | `CFTHouse` | house gun, telekinesis | [cft-house](modules/cft-house.md) |
-| 86 | cft-build.js | `CFTBuild` | building, gadgets, rooftop base, siren (since 2026-12-24) | [cft-build](modules/cft-build.md) |
-| 87 | cft-babies.js | `CFTBabies` | baby minions that carry you | [cft-babies](modules/cft-babies.md) |
-| 88 | cft-vo.js | `CFT_VO` | generated voice clip table (never hand-edit) | [cft-cine](modules/cft-cine.md) |
-| 89 | cft-talevo.js | adds to `CFT_VO` | The Runaway Book's clips (generated, never hand-edit) | its header |
-| 90 | cft-show-scenes.js | `CFTShows` | plug-in list: the big animated scenes | [big-scenes](big-scenes.md) |
-| 91 | cft-show.js | `CFTShow` | the big animated scenes: the engine | [big-scenes](big-scenes.md) |
-| 92 | cft-cine.js | `CFTCine` | voiced cinematic scenes | [cft-cine](modules/cft-cine.md) |
-| 93 | cft-dance.js | `CFTDance` | the arrow game: you do the moves beside the card (since 2026-12-30) | its header |
-| 94 | cft-learn.js | `CFTLearn` | real lessons in your ears instead of the music (since 2026-12-30) | its header |
-| 95 | cft-debug.js | `CFTDebug` | play-test panel (`?debug=1`) | [cft-debug](modules/cft-debug.md) |
-| 96 | cft-doing.js | `CFTDoing` | What missions talk about, seen: what you carry, hand over, eat, push and put down (since 2026-12-30) | its header |
-| 97 | cft-family.js | `CFTFamily` | Your family and pets help you in a fight (since 2026-12-30) | its header |
-| 98 | cft-grudge.js | `CFTGrudge` | Eight more bosses you call by smashing things, and what they give you (since 2026-12-30) | its header |
-| 99 | cft-taxman.js | `CFTTaxman` | The tax man: a boss for every million you earn, and half your money if he wins (since 2026-12-31) | its header |
-| 100 | cft-club.js | `CFTClub` | Dance clubs around the city: walk in, dance with falling arrows (since 2026-12-31) | its header |
-| 101 | cft-encore.js | `CFTEncore` | Second helpings of the six villains and the quiet last chapter: the missions between and after, and what you do in them (since 2026-12-31) | its header |
-| 102 | cft-rubble.js | `CFTRubble` | Ten bosses that come when you wreck the city, and what they give you (since 2027-01-01) | its header |
-| 103 | cft-rest.js | `CFTRest` | Sleep: how tired you are, one boss per sleep, what comes back when you beat its boss, and who whispers how to beat it (since 2027-01-01) | its header |
-| 104 | cft-bank.js | `CFTBank` | Where every dollar you earn goes: pocket, savings, investments, Nonna Rosa's kitchen (since 2027-01-01) | its header |
-| 105 | cft-parts.js | `CFTParts` | the table of every part that plugs into `G`: attach, tick, pins, leave (since 2026-12-30) | its header |
-| 106 | cft-game.js | `CFTGame` | the rules object `G`, loop, saves, missions (last: uses all above) | [cft-game](modules/cft-game.md) |
+| 32 | cft-villains-data.js | adds `D.VILLAINS` | words and numbers of cft-villains.js | its header |
+| 33 | cft-blocks-data.js | `D.BLOCKS` | which story and which missions live in which 2 km block (since 2026-12-29) | [cft-blocks](modules/cft-blocks.md) |
+| 34 | cft-street-lines.js | `D.STREET` | plug-in list: what people say in the street | [street-life](street-life.md) |
+| 35 | cft-tiles.js | `TileMaker` | MVT/protobuf decoder → sub-tiles | [cft-tiles](modules/cft-tiles.md) |
+| 36 | cft-addr.js | `CFTAddr` | start screen address lookup + check (since 2026-11-27) | [cft-addr](modules/cft-addr.md) |
+| 37 | cft-levels.js | `CFTLevels` | heights of bridges and tunnels, what you stand on and bump into there (since 2026-12-28) | [cft-levels](modules/cft-levels.md) |
+| 38 | cft-streets.js | `CFTStreets` | pavement, kerb and corner shapes (since 2026-12-16) | [cft-streets](modules/cft-streets.md) |
+| 39 | cft-street-acts.js | `CFTStreetActs` | plug-in list: activities, poses, street scenes | [street-life](street-life.md) |
+| 40 | cft-crowd.js | `CFTCrowd` | what passers-by do: habits, errands, meetings, street scenes (since 2026-12-27) | its header |
+| 41 | cft-motion.js | `CFTMotion` | how movement feels: steady frame clock, gliding over kerbs, landings, sideways stops, idle habits, gaze (since 2026-12-29) | [cft-motion](modules/cft-motion.md) |
+| 42 | cft-street-outfits.js | `CFTStreetOutfits` | plug-in list: costumes and accessories | [street-life](street-life.md) |
+| 43 | cft-trees.js | `CFTTrees` | tree and bush geometry, before cft-world | [cft-trees](modules/cft-trees.md) |
+| 44 | cft-strike.js | `CFTStrike` | your attack chains, hit effects (since 2026-12-24) | [cft-strike](modules/cft-strike.md) |
+| 45 | cft-ground.js | `CFTGround` | the surface of the ground: photos, wet look, layer order, road and area styles (out of cft-world 2026-12-28) | its header |
+| 46 | cft-figures.js | `CFTFigures` | people, animals and figments: how they look and move (out of cft-world 2026-12-28) | its header |
+| 47 | cft-world.js | `CFTWorld` | the 3D city, player movement, camera, rides | [cft-world](modules/cft-world.md) |
+| 48 | cft-ui.js | `CFTUI` | HUD, feed, dialogs, phone, panels, minigames | [cft-ui](modules/cft-ui.md) |
+| 49 | cft-fun.js | `CFTFun` | street life + combat | [cft-fun](modules/cft-fun.md) |
+| 50 | cft-rpg.js | `CFTRpg` | loot, talents, reputation | [cft-rpg](modules/cft-rpg.md) |
+| 51 | cft-hero.js | `CFTHero` | hype, swagger, outposts, borrowed cars | [cft-hero](modules/cft-hero.md) |
+| 52 | cft-chaos.js | `CFTChaos` | decor toys, mayhem, ranged, flying, Dex | [cft-chaos](modules/cft-chaos.md) |
+| 53 | cft-camp.js | `CFTCamp` | campaign: intro, crazy list, cap, ammo, powers, MEGA | [cft-camp](modules/cft-camp.md) |
+| 54 | cft-wild.js | `CFTWild` | stamina, climbing, updrafts, dodge | [cft-wild](modules/cft-wild.md) |
+| 55 | cft-roofs.js | `CFTRoofs` | ten weird rooftops: placed by building id, E actions, platforms (since 2026-12-28) | its header |
+| 56 | cft-jokevo.js | `CFT_JOKEVO` | the jokes' clips (generated, never hand-edit) | its header |
+| 57 | cft-jokes.js | `CFTJokes` | jokes from above between two errands | its header |
+| 58 | cft-finder.js | `CFTFinder` | Rex, the sniffer dog you rent: chase him to a hidden package (since 2026-12-29) | its header |
+| 59 | cft-snag-more.js | adds to `CFTSnag` | ten more of the short games | its header |
+| 60 | cft-snag.js | `CFTSnag` | sixteen short games played round mission pickups (six here, ten in cft-snag-more.js, loaded just before) | its header |
+| 61 | cft-npcvo.js | `CFT_NPCVO` | which speech bubbles have a clip (generated, never hand-edit) | its header |
+| 62 | cft-voices.js | `CFTVoices` | speech bubbles out loud, a pitch and a quirk per person | its header |
+| 63 | cft-city.js | `CFTCity` | the sounds of the city: loops that follow what is near, one-off sounds, what you smash (since 2026-12-28) | sources: [city-sounds](city-sounds.md) |
+| 64 | cft-moves.js | `CFTMoves` | figment attack patterns, shapes on the ground (since 2026-12-24) | [cft-moves](modules/cft-moves.md) |
+| 65 | cft-foes.js | `CFTFoes` | which figments you meet at your level, introductions, crews, colours and sizes (since 2026-12-25; loaded before cft-wacky) | [cft-foes](modules/cft-foes.md) |
+| 66 | cft-weird.js | `CFTWeird` | thirteen more wacky street events, a plug-in list for cft-wacky.js (since 2026-12-31) | [cft-wacky](modules/cft-wacky.md) |
+| 67 | cft-wacky.js | `CFTWacky` | ten wacky street events (since 2026-12-24) | [cft-wacky](modules/cft-wacky.md) |
+| 68 | cft-aim.js | `CFTAim` | shooter slot, aim camera, web tether | [cft-aim](modules/cft-aim.md) |
+| 69 | cft-blocks.js | `CFTBlocks` | a story per 2 km block: survey, tickets, whose missions show where (since 2026-12-29) | [cft-blocks](modules/cft-blocks.md) |
+| 70 | cft-color.js | `CFTColor` | colour blocks (grey until freed) | [cft-color](modules/cft-color.md) |
+| 71 | cft-story.js | `CFTStory` | the three villains: takeovers, the snail, scenes with decisions | [cft-story](modules/cft-story.md) |
+| 72 | cft-payback.js | `CFTPayback` | the insurance man, the gnome king, the gnome charge (since 2026-12-30) | its header |
+| 73 | cft-focus.js | `CFTFocus` | time stops while you aim, once every creature is photographed (since 2026-12-30) | its header |
+| 74 | cft-partner.js | `CFTPartner` | what your sweetheart says about what you do (since 2026-12-30) | its header |
+| 75 | cft-super.js | `CFTSuper` | super powers from odd cans (Z), made better with character points | its header |
+| 76 | cft-street-moments.js | `CFTStreetMoments` | plug-in list: whimsical moments | [street-life](street-life.md) |
+| 77 | cft-rogues.js | `CFTRogues` | adds to `G.story`: things in the street, bosses and mission steps of chapters 16-19 | its header |
+| 78 | cft-surprise.js | `CFTSurprise` | runs the small things that just happen near you (cft-street-moments.js) | its header |
+| 79 | cft-inside.js | `CFTInside` | a room inside a building: own scene, drawn instead of the city (since 2026-12-29) | [cft-inside](modules/cft-inside.md) |
+| 80 | cft-cinema.js | `CFTCinema` | the cinemas: icon, marquee, ticket window, hall, films, dates (since 2026-12-29) | [cft-cinema](modules/cft-cinema.md) |
+| 81 | cft-home.js | `CFTHome` | your homes from the inside (since 2026-12-30) | its header |
+| 82 | cft-tale.js | `CFTTale` | The Runaway Book: eight public domain characters and the last battle | its header |
+| 83 | cft-life.js | `CFTLife` | the five needs: chapters, how loud the figments get, the ending (since 2026-12-26) | [cft-life](modules/cft-life.md) |
+| 84 | cft-stunt.js | `CFTStunt` | car stunt courses | [cft-stunt](modules/cft-stunt.md) |
+| 85 | cft-wreck.js | `CFTWreck` | how buildings go down, cracks, chains (since 2026-12-24) | [cft-wreck](modules/cft-wreck.md) |
+| 86 | cft-house.js | `CFTHouse` | house gun, telekinesis | [cft-house](modules/cft-house.md) |
+| 87 | cft-build.js | `CFTBuild` | building, gadgets, rooftop base, siren (since 2026-12-24) | [cft-build](modules/cft-build.md) |
+| 88 | cft-babies.js | `CFTBabies` | baby minions that carry you | [cft-babies](modules/cft-babies.md) |
+| 89 | cft-vo.js | `CFT_VO` | generated voice clip table (never hand-edit) | [cft-cine](modules/cft-cine.md) |
+| 90 | cft-talevo.js | adds to `CFT_VO` | The Runaway Book's clips (generated, never hand-edit) | its header |
+| 91 | cft-show-scenes.js | `CFTShows` | plug-in list: the big animated scenes | [big-scenes](big-scenes.md) |
+| 92 | cft-show.js | `CFTShow` | the big animated scenes: the engine | [big-scenes](big-scenes.md) |
+| 93 | cft-cine.js | `CFTCine` | voiced cinematic scenes | [cft-cine](modules/cft-cine.md) |
+| 94 | cft-dance.js | `CFTDance` | the arrow game: you do the moves beside the card (since 2026-12-30) | its header |
+| 95 | cft-learn.js | `CFTLearn` | real lessons in your ears instead of the music (since 2026-12-30) | its header |
+| 96 | cft-debug.js | `CFTDebug` | play-test panel (`?debug=1`) | [cft-debug](modules/cft-debug.md) |
+| 97 | cft-doing.js | `CFTDoing` | What missions talk about, seen: what you carry, hand over, eat, push and put down (since 2026-12-30) | its header |
+| 98 | cft-family.js | `CFTFamily` | Your family and pets help you in a fight (since 2026-12-30) | its header |
+| 99 | cft-grudge.js | `CFTGrudge` | Eight more bosses you call by smashing things, and what they give you (since 2026-12-30) | its header |
+| 100 | cft-taxman.js | `CFTTaxman` | The tax man: a boss for every million you earn, and half your money if he wins (since 2026-12-31) | its header |
+| 101 | cft-club.js | `CFTClub` | Dance clubs around the city: walk in, dance with falling arrows (since 2026-12-31) | its header |
+| 102 | cft-encore.js | `CFTEncore` | Second helpings of the six villains and the quiet last chapter: the missions between and after, and what you do in them (since 2026-12-31) | its header |
+| 103 | cft-rubble.js | `CFTRubble` | Ten bosses that come when you wreck the city, and what they give you (since 2027-01-01) | its header |
+| 104 | cft-rest.js | `CFTRest` | Sleep: how tired you are, one boss per sleep, what comes back when you beat its boss, and who whispers how to beat it (since 2027-01-01) | its header |
+| 105 | cft-bank.js | `CFTBank` | Where every dollar you earn goes: pocket, savings, investments, Nonna Rosa's kitchen (since 2027-01-01) | its header |
+| 106 | cft-villains.js | `CFTVillains` | The villain dex: everybody who comes when you wreck the city, how close each one is, what to smash next and where (since 2027-01-01) | its header |
+| 107 | cft-parts.js | `CFTParts` | the table of every part that plugs into `G`: attach, tick, pins, leave (since 2026-12-30) | its header |
+| 108 | cft-game.js | `CFTGame` | the rules object `G`, loop, saves, missions (last: uses all above) | [cft-game](modules/cft-game.md) |
 
 `cft-wiki.js` (`CFTWiki`, Admin > Balance) is loaded separately by `CFT.mountWiki`. Pages that only need data (Life,
 Quests, Album) load `DATA` = cft-content + cft-game.

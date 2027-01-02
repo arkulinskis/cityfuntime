@@ -433,9 +433,9 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="xz9nut9" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=515b94de11">
+    <link rel="stylesheet" href="_/theme/app.css?v=a4c347e822">
     <script src="_/theme/app-kit.js?v=9ddf8e5515"></script>
-    <script src="_/theme/cft-kit.js?v=022285ffd1"></script>
+    <script src="_/theme/cft-kit.js?v=b41dc844c2"></script>
     <!-- first:start (made by tools/assets.py from Pages/Landing and Layouts/Shell: edit those, not this) -->
     <template id="cft-first"><div class="ui-shell signed-out"><header class="ui-header"><div class="ui-header-in"><a class="ui-brand" href="#landing" aria-label="City Fun Time home">
     <img src="_/theme/icon.svg" alt="" width="32" height="32"><span>City Fun Time</span>
@@ -552,7 +552,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-story.js?v=8499adc187">
     <meta name="cft-asset" content="_/theme/cft-super.js?v=7fdfddfb42">
     <meta name="cft-asset" content="_/theme/cft-payback-data.js?v=17ecc473d5">
-    <meta name="cft-asset" content="_/theme/cft-payback.js?v=e523b4fe1b">
+    <meta name="cft-asset" content="_/theme/cft-payback.js?v=7dd0f56fb3">
     <meta name="cft-asset" content="_/theme/cft-focus.js?v=66e52ba3e2">
     <meta name="cft-asset" content="_/theme/cft-partner.js?v=aa62a50095">
     <meta name="cft-asset" content="_/theme/cft-street-moments.js?v=c82d5568ec">
@@ -582,8 +582,8 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-learn.js?v=d40d867cc6">
     <meta name="cft-asset" content="_/theme/cft-debug.js?v=5329e7402e">
     <meta name="cft-asset" content="_/theme/cft-wiki.js?v=13a9915cd4">
-    <meta name="cft-asset" content="_/theme/cft-ui.js?v=a47079b081">
-    <meta name="cft-asset" content="_/theme/cft-parts.js?v=1f08e8aaca">
+    <meta name="cft-asset" content="_/theme/cft-ui.js?v=c3486b38f2">
+    <meta name="cft-asset" content="_/theme/cft-parts.js?v=00a8e2edab">
     <meta name="cft-asset" content="_/theme/cft-quiz-data.js?v=fd13c7bf1a">
     <meta name="cft-asset" content="_/theme/cft-doing-data.js?v=9d2282e0d0">
     <meta name="cft-asset" content="_/theme/cft-doing.js?v=61214c8c61">
@@ -607,7 +607,9 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-rest.js?v=2f278afadf">
     <meta name="cft-asset" content="_/theme/cft-bank-data.js?v=cf91338c38">
     <meta name="cft-asset" content="_/theme/cft-bank.js?v=d424f98917">
-    <meta name="cft-asset" content="_/theme/cft-game.js?v=d82f9f1205">
+    <meta name="cft-asset" content="_/theme/cft-villains-data.js?v=1a566ac4b0">
+    <meta name="cft-asset" content="_/theme/cft-villains.js?v=9fd175d198">
+    <meta name="cft-asset" content="_/theme/cft-game.js?v=e41ec2b63d">
 package_name: City_Fun_Time
 runtime_options:
   client_version: '3'

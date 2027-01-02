@@ -11,7 +11,7 @@ a side in the data, a prop, a boss, and acts. Only the act a mission is in tidie
 | Files | `theme/assets/cft-story.js` (engine, ~870 lines), `theme/assets/cft-story-data.js` (text, cast, 19 missions, numbers, ~500 lines) |
 | Global it exports | `window.CFTStory = { attach }`; the data file only adds to `window.CFT_DATA` (`D.STORY`, `D.CAST`, `D.MISSIONS`, `D.CHAPTERS`) |
 | How it is attached | cft-game.js `startWorld`, right after `G.color`: `G.story = window.CFTStory.attach(G, api)`; api = `bump`, `spawnPickup`, `setBusy`, `completeStep` |
-| Who calls it | cft-game.js (mission steps, `newDay`, interaction, tick, cast figures, multipliers), cft-fun.js (`meleeHit`, `figMul`, `dmgMul`), cft-chaos.js (`shotHit`), cft-camp.js (`onSecret`, the office boss), cft-ui.js (phone app "Villains", map markers and block rectangles) |
+| Who calls it | cft-game.js (mission steps, `newDay`, interaction, tick, cast figures, multipliers), cft-fun.js (`meleeHit`, `figMul`, `dmgMul`), cft-chaos.js (`shotHit`), cft-camp.js (`onSecret`, the office boss), cft-ui.js (phone app "Takeovers", map markers and block rectangles) |
 | World API it drives | `W.setBlockTint`, `W.skyTint`, `W.blockOf`, `W.blockCentre`, `W.roofAt`, `W.say` |
 | State | `save.story` |
 | Test flags | `python -I tools/live/game_test.py --story OUTDIR` (`tools/live/storytest.js`), pictures `--storyshots OUTDIR` |

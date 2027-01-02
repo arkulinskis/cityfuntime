@@ -3406,6 +3406,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (rt.race) { const c = rt.race.cps[rt.race.i]; return c ? { x: c.x, z: c.z, label: 'Checkpoint ' + (rt.race.i + 1), e: '🏁' } : null; }
     if (rt.chase) return { x: rt.chase.obj.position.x, z: rt.chase.obj.position.z, label: rt.chase.name, e: '🏃' };
     const dog = G.finder && G.finder.goal(); if (dog) return dog;   // Rex runs, you follow (cft-finder.js)
+    const wreck = !save.track && !rt.pinGoal && !(save.marks && save.marks.nav != null) && G.villains && G.villains.hunting(); if (wreck) return G.villains.goal();   // what to smash next (the Villain Dex)
     const nav = navGoal();
     if (nav) return nav;
     const id = save.track;
