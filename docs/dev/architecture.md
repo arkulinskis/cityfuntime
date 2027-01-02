@@ -122,7 +122,7 @@ saves), [modules/cft-game.md](modules/cft-game.md) (mount, loop).
 | 43 | cft-motion.js | `CFTMotion` | how movement feels: steady frame clock, gliding over kerbs, landings, sideways stops, idle habits, gaze (since 2026-12-29) | [cft-motion](modules/cft-motion.md) |
 | 44 | cft-street-outfits.js | `CFTStreetOutfits` | plug-in list: costumes and accessories | [street-life](street-life.md) |
 | 45 | cft-clothes.js | `CFTClothes` | the tailor: sews and dyes clothes, paints the shirt symbol out (since 2027-01-02) | [cft-clothes](modules/cft-clothes.md) |
-| 46 | cft-cast-outfits.js | `CFTCastOutfits` | plug-in list: what everybody with a name wears | [cft-clothes](modules/cft-clothes.md) |
+| 46 | cft-cast-outfits.js | `CFTCastOutfits` | plug-in list: what everybody with a name and every crew boss wears | [cft-clothes](modules/cft-clothes.md) |
 | 47 | cft-trees.js | `CFTTrees` | tree and bush geometry, before cft-world | [cft-trees](modules/cft-trees.md) |
 | 48 | cft-strike.js | `CFTStrike` | your attack chains, hit effects (since 2026-12-24) | [cft-strike](modules/cft-strike.md) |
 | 49 | cft-ground.js | `CFTGround` | the surface of the ground: photos, wet look, layer order, road and area styles (out of cft-world 2026-12-28) | its header |
