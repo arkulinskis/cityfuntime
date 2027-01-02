@@ -71,7 +71,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Bridges and tunnels: heights, walls, what is under and over | `cft-levels.js` | `L.solve` `L.floor`; drawn by cft-world `levelMeshes` | levels_test.js, bridge_shots.py |
 | Pavements, kerbs, junctions | `cft-streets.js` | pure geometry | --holes |
 | Street phrases, activities, whimsical moments, outfits (lists: how to add in docs/dev/street-life.md) | `cft-street-lines.js` `cft-street-acts.js` `cft-street-moments.js` `cft-street-outfits.js` | the header of each file | --streetshots (pictures), --rogues |
-| What everybody with a name wears (docs/dev/modules/cft-clothes.md) | `cft-cast-outfits.js` (list) | one block per `D.CAST` id | --outfits, cast_shots.py (pictures) |
+| What everybody with a name and every crew boss wears (docs/dev/modules/cft-clothes.md) | `cft-cast-outfits.js` (list) | one block per `D.CAST` id, `crew:` + id | --outfits, cast_shots.py (pictures) |
 | How clothes are sewn and dyed, the symbol on shirts | `cft-clothes.js` | `W.tailor`: `heal` `style` `wear` | --outfits |
 | Big scenes: wedding, baby, coronation, gig (docs/dev/big-scenes.md) | `cft-show-scenes.js` (list), `cft-show.js` (engine) | `CFTShow` (`G.show`) | --cine, --showshots (pictures) |
 | What passers-by do: habits, errands, meetings, street scenes | `cft-crowd.js` | `CFTCrowd` (`W.crowd`) | --crowdposes, --ground (pictures) |

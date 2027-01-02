@@ -1406,7 +1406,7 @@ function mount(root, opts) {
     return dressed(look, id);
   }
   G.castLook = castLook;
-  G.bossObj = crew => W.realPerson(Object.assign(W.randomLook(crew.id.length * 99), crew.look), null, D.OWN_LOOK['crew:' + crew.id]);   // a crew's boss
+  G.bossObj = crew => { const id = 'crew:' + crew.id, l = Object.assign(W.randomLook(crew.id.length * 99), crew.look); W.crowdFor(l, null, { match: true, own: D.OWN_LOOK[id] }); return W.person(dressed(l, id)); };   // a crew's boss, in the clothes of the crew
   // after you change who you are: the givers are made again (one of them may get a model back, or lose it)
   G.refreshCast = () => { faces.clear(); for (const a of rt.actors.values()) W.scene.remove(a.obj); rt.actors.clear(); rt.actorTimer = 0; refreshFollowers(); };
   // Faces (2026-12-25, "Cousin Max has two heads"): a head shot of the very figure that stands in the street, one per person,
