@@ -552,6 +552,17 @@ html.ui-modal-open { overflow: hidden; }
 .land-folk i { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: var(--pic, none) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(2000px * var(--k)) auto; transform-origin: 50% 100%; }
 .land-folk span { white-space: nowrap; font-size: 1.12rem; }
 
+/* the people, in the clothes they wear in the game (landing/stills.js PART=cast, landing_pack.py people) */
+.land-crowd { position: relative; background: #ffd23f; border-top: 3px solid var(--ink); padding-bottom: 96px; } .land-crowd .land-say { padding-top: 76px; } .ui .land-crowd .land-say h2 { max-width: none; }
+.land-cast { --k: .68; list-style: none; margin: 34px auto 0; padding: 0 clamp(16px, 3vw, 48px); max-width: 1640px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 26px 20px; }
+.land-cast li { display: flex; flex-direction: column; background: #fff; border: 3px solid var(--ink); border-radius: 8px; box-shadow: 6px 6px 0 var(--ink); padding: 8px 8px 14px; color: var(--ink); transition: transform .25s var(--ease-out); }
+.land-cast li:nth-child(3n+1) { transform: rotate(-1.2deg); } .land-cast li:nth-child(4n+3) { transform: rotate(1.1deg); }
+.land-cast div { display: grid; justify-items: center; align-items: end; height: 262px; padding-bottom: 8px; margin-bottom: 11px; background: var(--c); border-radius: 3px; overflow: hidden; }
+.land-cast i { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); background: var(--pic, none) no-repeat calc(var(--x) * var(--k) * -1px) calc(var(--y) * var(--k) * -1px) / calc(2000px * var(--k)) auto; transform-origin: 50% 100%; }
+.land-cast b { font: 700 1.12rem/1.15 var(--font-display); padding: 0 4px; } .land-cast span { font-size: .95rem; line-height: 1.35; padding: 4px 4px 0; text-wrap: pretty; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .land-cast li:hover { transform: rotate(0) scale(1.03); z-index: 3; } .land-cast li:hover i { animation: land-hop .5s var(--ease-out); } }
+@media (max-width: 1240px) { .land-cast { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 940px; } }
+@media (max-width: 760px) { .land-cast { --k: .6; grid-template: repeat(2, auto) / none; grid-auto-flow: column; grid-auto-columns: 158px; gap: 18px 14px; overflow-x: auto; padding-block: 6px 16px; scroll-snap-type: x proximity; scroll-padding-left: 16px; } .land-cast.no { grid-template-rows: auto; } .land-cast li { scroll-snap-align: start; } .land-cast div { height: 232px; } .land-cast li { box-shadow: 4px 4px 0 var(--ink); } .land-crowd .land-say { padding-top: 52px; } }
 .land-love { position: relative; background: #ff9ec2; border-top: 3px solid var(--ink); padding-bottom: 100px; } .land-love .land-say { padding-top: 76px; } .ui .land-love .land-say h2 { max-width: none; }
 .land-album { max-width: 1360px; margin: 48px auto 0; padding: 0 clamp(20px, 4vw, 48px); display: grid; grid-template-columns: 1.55fr 1fr; gap: 34px; align-items: end; }
 .land-album .w { transform: rotate(-1.2deg); } .land-album .w video { aspect-ratio: 16 / 9; } .land-album .m { transform: rotate(2.6deg); margin-bottom: 40px; }

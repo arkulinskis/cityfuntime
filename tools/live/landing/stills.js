@@ -24,7 +24,10 @@ if (what === 'goose') {   // the top of the page: the goose on the left glares a
 }
 if (what === 'cast') {   // the neighbours, standing about
   W.avatar.visible = false; const q = wide(); LS.hour(8); W.teleport(q.x, q.z, q.yaw); let i = 0; const pose = { max: 'wave', zoe: 'cheer', kai: 'cheer', priya: 'phone', luna: 'wave', rosa: 'talk' };
-  for (const who of ['max', 'rosa', 'priya', 'dmitri', 'luna', 'kai', 'jay', 'zoe', 'sam', 'okafor', 'benny', 'noor']) { const o = W.person(G.castLook(who)); o.position.set(p.x, p.y, p.z); o.rotation.y = 0; W.scene.add(o); for (let k = 0; k < 60 && !o.userData.model; k++) { LS.step(1); LS.draw(); await wait(60); } for (let k = 0; k < 40; k++) { W.animate(o, 0, 1 / 30, pose[who] || null); LS.step(1); }
+  const ALL = ['max', 'rosa', 'priya', 'dmitri', 'luna', 'kai', 'jay', 'zoe', 'sam', 'okafor', 'benny', 'noor',   // the morning row
+    'vera', 'coco', 'tiny', 'mayor', 'tomas', 'ollie', 'bouchard', 'chad', 'grandpa', 'busker', 'robin', 'kim', 'marcel', 'benedetto', 'tourist', 'thief',   // the album
+    'fine', 'careful', 'evergreen', 'gwen', 'glenn', 'buddy', 'sockbaron', 'parking', 'moonman', 'decaf', 'mime', 'adjuster'];
+  for (const who of ALL) { const o = (G.story && G.story.castObj(who)) || W.person(G.castLook(who)); o.position.set(p.x, p.y, p.z); o.rotation.y = 0; W.scene.add(o); for (let k = 0; k < 60 && !o.userData.model; k++) { LS.step(1); LS.draw(); await wait(60); } for (let k = 0; k < 40; k++) { W.animate(o, 0, 1 / 30, pose[who] || null); LS.step(1); }
     await LS.save(LS.cut([o], { at: o.position, yaw: 0, angle: 1.25 + (i++ % 3 - 1) * 0.3, size: 720, tall: 2.3, foot: 0.06, solid: true }), 'cast/' + who + '.png'); W.scene.remove(o); }
 }
 if (what === 'lava') {

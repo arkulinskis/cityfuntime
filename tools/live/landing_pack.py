@@ -96,14 +96,27 @@ def figures():
     print("json", (OUT / "land-figures.json").stat().st_size // 1024, "KB")
 
 
+ROW = ["max", "zoe", "priya", "jay", "rosa", "kai", "luna", "dmitri", "noor", "benny", "okafor", "sam"]   # the morning row
+CAST = ["vera", "coco", "tiny", "mayor", "tomas", "ollie", "bouchard", "tourist", "chad", "grandpa", "busker", "robin", "kim", "marcel", "benedetto", "thief",
+        "fine", "careful", "evergreen", "gwen", "buddy", "sockbaron", "parking", "moonman"]   # "They all need a favour"
+
+
 def people():
-    for src, name, h in (("cast", "people", 0.78),):
+    """land-people.webp and land-cast.webp, and where each person is on them, written into the page (the --x --y --w --h of its <i data-who>)."""
+    import re
+    page = OUT.parents[1] / "client_code" / "Pages" / "Landing" / "form_template.html"
+    html = page.read_bytes().decode("utf-8")
+    for who, name, h in ((ROW, "people", 0.78), (CAST, "cast", 0.66)):
         items = []
-        for f in sorted((CUT / src).glob("*.png")):
-            im = Image.open(f).convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox())
-            items.append((f.stem, lift(im.resize((max(1, round(im.width * h)), max(1, round(im.height * h))), Image.LANCZOS), 1.3, 1.06)))
+        for k in who:
+            im = Image.open(CUT / "cast" / (k + ".png")).convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox())
+            items.append((k, lift(im.resize((max(1, round(im.width * h)), max(1, round(im.height * h))), Image.LANCZOS), 1.3, 1.06)))
         at, size = pack(items, 2000, OUT / ("land-%s.webp" % name), 84)
-        print(json.dumps({"size": size, "at": at}))
+        for k, (x, y, w, hh) in at.items():
+            html, n = re.subn(r'<i data-who="%s"[^>]*>' % k, '<i data-who="%s" style="--x:%d;--y:%d;--w:%d;--h:%d">' % (k, x, y, w, hh), html)
+            assert n == 1, k
+        print(name, size)
+    page.write_bytes(html.encode("utf-8"))
 
 
 def stills():
