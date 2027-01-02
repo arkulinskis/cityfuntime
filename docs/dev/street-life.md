@@ -37,6 +37,7 @@ is over. Whatever went in through `put` is cleared up by itself. See it now: `?d
 
 It is shaped to the body that wears it, so it fits all 41 bodies. `cloth()` follows the body, `lathe()` turns a shape, `strap()` is a band.
 `w: 0` keeps it for scenes that ask for it (the wedding dress and the suit).
+People with a name have clothes of their own: [cft-clothes](modules/cft-clothes.md).
 
 ## A new body
 
