@@ -805,7 +805,7 @@ M('c8-school', 8, 'First Day of School', 'sam', 'home', { m: ['c8-second'], lvl:
   'Sam: Can you believe it? {kid} starts school today! Walk them to {place}.',
 ], [{ do: 'escort', who: 'kid', to: 'school', text: 'Walk {kid} to school 🎒' }],
 ['{kid}: Bye! Love you! Don\'t embarrass me!'], { xp: 600, happy: 12 });
-M('c8-teddy', 8, 'Lost: Mr. Snuggles', 'sam', 'home', { m: ['c8-school'] }, [
+M('c8-teddy', 8, 'Lost: Mr. Snuggles', 'sam', 'home', { m: ['c8-school'], kids: 2 }, [
   '{kid} lost Mr. Snuggles the teddy bear on the way home and won\'t stop crying. Search the neighbourhood!',
 ], [{ do: 'collect', what: 'teddy', n: 1, near: 'here', far: true, text: 'Find Mr. Snuggles 🧸' }, { do: 'go', to: 'home', text: 'Bring Mr. Snuggles home' }],
 ['{kid}: MR. SNUGGLES! You saved him! You\'re the best!'], { xp: 500, happy: 15 });
@@ -959,11 +959,11 @@ S('s-sam-movie', 'Movie Night', 'sam', 'flowers', { m: ['c5-ask'] }, ['Sam: Movi
   [{ do: 'escort', who: 'sam', to: 'cinema', text: 'Take Sam to {place} 🍿' }, { do: 'count', key: 'samfilm', n: 1, text: 'See a movie with Sam (E at the door, then pick Sam) 🎬' }], ['Sam: You picked the scary one. I knew you would.'], { xp: 220, rel: { sam: 15 }, happy: 10 });
 S('s-sam-anniv', 'Anniversary', 'sam', 'flowers', { m: ['c8-wedding'] }, ['Sam (in a text): Happy anniversary!! Don\'t you dare forget. 💕'],
   [{ do: 'buy', item: 'necklace', text: 'Buy a necklace 📿' }, { do: 'escort', who: 'sam', to: 'restaurant', text: 'Anniversary dinner at {place}' }], ['Sam: You remembered! And the necklace! I love you.'], { xp: 600, rel: { sam: 20 }, happy: 15, items: { necklace: -1 } });
-S('s-kid-icecream', 'Ice Cream Promise', 'sam', 'home', { m: ['c8-school'] }, ['{kid}: You PROMISED ice cream if I was good at the dentist. I was SO good.'],
+S('s-kid-icecream', 'Ice Cream Promise', 'sam', 'home', { m: ['c8-school'], kids: 2 }, ['{kid}: You PROMISED ice cream if I was good at the dentist. I was SO good.'],
   [{ do: 'escort', who: 'kid', to: 'icecream', text: 'Take {kid} for ice cream 🍦' }], ['{kid}: Best. Day. Ever.'], { xp: 300, happy: 12 });
-S('s-kid-science', 'Science Fair', 'sam', 'home', { m: ['c8-school'] }, ['{kid}: My science fair project needs batteries and a library book! Help!'],
+S('s-kid-science', 'Science Fair', 'sam', 'home', { m: ['c8-school'], kids: 2 }, ['{kid}: My science fair project needs batteries and a library book! Help!'],
   [{ do: 'collect', what: 'battery', n: 3, near: 'here', text: 'Find 3 batteries 🔋' }, { do: 'go', to: 'library', text: 'Borrow a book at {place}' }, { do: 'go', to: 'home', text: 'Bring it all home' }], ['{kid}: First prize!! The volcano erupted AND made toast.'], { xp: 400, happy: 15, stats: { smarts: 1 } });
-S('s-kid-kite', 'Up, Up and Away', 'sam', 'home', { m: ['c8-school'] }, ['{kid}: Can we fly a kite? Pleeeease?'],
+S('s-kid-kite', 'Up, Up and Away', 'sam', 'home', { m: ['c8-school'], kids: 2 }, ['{kid}: Can we fly a kite? Pleeeease?'],
   [{ do: 'buy', item: 'kite', text: 'Buy a kite 🪁 at a toy shop' }, { do: 'escort', who: 'kid', to: 'park', text: 'Fly it with {kid} at {place}' }], ['{kid}: It went SO high! Higher than a bird!'], { xp: 300, happy: 15, items: { kite: -1 } });
 S('s-tourist', 'Lost Tourist', 'tourist', 'metro', { m: ['c1-coffee'] }, ['Tourist: Excuse me! I\'m trying to find a famous landmark here. My map is upside down. Or I am. Help?'],
   [{ do: 'escort', who: 'tourist', to: 'landmark', text: 'Guide the tourist to {place}' }], ['Tourist: Wonderful! Your city is lovely. Here, a tip!'], { money: 45, xp: 130, stats: { charm: 0.5 } });
@@ -2933,8 +2933,8 @@ for (const k in D.WEAPON_DEFAULTS.melee) if (typeof D.SLAP[k] !== 'number') D.SL
 // ======================================================== the formulas (one copy: the game and the Admin > Balance wiki both use them)
 D.calc = {
   // A baby or a toddler? One rule for the whole game (the user, 2027-01-01): the youngest is the baby (crib at home, stroller outside, never on foot), all the others
-  // are toddlers who walk. The next baby makes the one before a toddler. A first child who already went to school (older saves) stays one
-  baby: (s, i) => i === (s.kids || []).length - 1 && !(i === 0 && s.m && s.m['c8-school']),
+  // are toddlers who walk. Only the next baby makes the one before a toddler: days and missions never do (also in older saves, where the only child already went to school)
+  baby: (s, i) => i === (s.kids || []).length - 1,
   // everything that makes you faster for good, added up -> what you really get: always less than cap, each bit less than the one before
   speedMore(more) { const c = D.TUNE.speed.cap; return more > 0 ? c * (1 - Math.exp(-more / c)) : more; },
   P: () => D.TUNE.player,

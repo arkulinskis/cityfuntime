@@ -24,6 +24,7 @@ ranged weapons · shooters/flyers · jetpack/glide · toys · critters/Dex · fa
 <!-- new notes go here, numbered on: "- [ ] 12. (combat) ...", then a line "  info: ..." when you pasted note info -->
 
 ## Done
+- [x] 222. (family) "why is the kid in my save a toddler and not in the crib, i only have one" → the save was fine; `D.calc.baby` had an exception (an only child who finished "First Day of School" stayed a toddler). Removed: only a second child makes the first a toddler. Ice cream, science fair, kite and teddy missions now wait for two children (`kids: 2`; `G.openMissions` hides open ones in older saves). `--doing`, `--home`.
 - [x] 221. (missions) "the quest where you turn the nob. i was not able to grab onto it ... clicking E just made me talk to her" → E takes the yellow handle before any talking (`only: true`, cft-game.js `findAll`), W pushes it down, S lets it up, it stops at four by itself, a card says what to do; walking about turns nothing any more. cft-encore.js act `dial`. `--encore` (z-knob).
 - [x] 220. (bosses) "let the tax man focus only on live cash on the character" → `D.TAXMAN.savings: false`: only the pocket counts and is halved; spend it or bank it in time and he turns round. `--taxman`.
 - [x] 219. (money) "not have any money come into my account anymore ... it goes into nona rosa's when enabled", "automatically deposit money into my bank savings and investments" → `G.earn(n)` is the one gate for income, cft-bank.js shares it out; the bank shows all four totals, the shares and the fund. `--bank`.
