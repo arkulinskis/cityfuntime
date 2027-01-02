@@ -382,7 +382,7 @@ D.CROWD_MODELS = {
 // as they are. Test: --rpg (looks). On low quality everybody wears their built look.
 D.OWN_LOOK = {
   rosa: { w: 13, dye: -1 }, okafor: { w: 9, dye: 0xf7f3ff, m: 0 }, priya: { w: 12, dye: -1 }, dmitri: { w: 15, dye: 0xff8a1f, m: 2 }, luna: { w: 10, dye: 0xff3d8b, m: 3 },
-  kai: { w: 8, dye: 0xffd21f, m: 1 }, jay: { w: 2, dye: 0x8b5cff, m: 2 }, zoe: { w: 0, dye: 0x8b5cff, m: 0 }, sam: { w: 4, dye: 0xff3d8b, m: 2 }, bouchard: { w: 9, dye: -1 },
+  kai: { w: 8, dye: 0xffd21f, m: 1 }, jay: { w: 2, dye: 0x8b5cff, m: 2 }, zoe: { w: 0, dye: 0x8b5cff, m: 0 }, sam: { w: 4, dye: 0xff3d8b, m: 2 }, 'sam:bf': { b: 'm16', w: 5, dye: 0xff3d8b, m: 2 }, bouchard: { w: 9, dye: -1 },
   busker: { b: 'm2', w: 1, dye: 0xffd21f, m: 3, gl: 1 }, noor: { b: 'w4', w: 7, dye: 0x22d3c5, m: 2 }, benny: { b: 'm3', w: 5, dye: 0xff8a1f, m: 0, fb: 1 }, ollie: { b: 'm1', w: 14, dye: 0xff8a1f, m: 0 },
   tiny: { b: 'm7', w: 9, dye: -1, sh: 0x2b2f3a, fb: 1 },
   tomas: { b: 'm11', w: 3, dye: 0xf7f3ff, m: 3, fb: 1 }, chad: { b: 'm10', w: 11, dye: 0xffd21f, m: 0, gl: 1 }, tourist: { b: 'w8', w: 8, dye: -1 }, grandpa: { b: 'm12', w: 15, dye: -1, gl: 1 },

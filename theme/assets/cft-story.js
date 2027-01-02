@@ -161,7 +161,7 @@ function attach(G, api) {
     const c = D.CAST[id];
     if (!c) return null;
     if (c.me) return wash(you(), c.wash);
-    if (c.body) return wash(body(c.body, c.look), c.wash);
+    if (c.body) return wash(body(c.body, W.tailor ? W.tailor.style(Object.assign({}, c.look), id) : c.look), c.wash);
     if (c.model === 'snail' && G.chaos) { const o = G.chaos.model('snail'); o.scale.multiplyScalar(2.1); return o; }
     if (c.model === 'goose') return W.monster('goose');
     if (c.model && S.props[c.model]) return S.props[c.model]();

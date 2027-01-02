@@ -890,6 +890,7 @@ function create(X) {
         else if (/body/i.test(m.name || '') && GFX && GFX.softHairline) GFX.softHairline(m);
       });
       gl.scene.traverse(o => { if (o.isSkinnedMesh) { const lo = loSkin(o.geometry); if (lo) { const pair = [o.geometry, lo]; loGeoOf.set(o.geometry, pair); loGeoOf.set(lo, pair); } } });
+      if (TAILOR) TAILOR.heal(id, gl.scene);   // no more round symbol in the shirts
       // its pictures go to the graphics card first, one at a time: the first look at somebody new was a stutter
       const go = () => { if (X.destroyed()) return; const cbs = castWait[id] || []; delete castWait[id]; castSrc[id] = { scene: gl.scene }; cbs.forEach(f => f(castSrc[id])); };
       if (W.preUpload) W.preUpload(gl.scene).then(go, go); else go();
@@ -1144,6 +1145,7 @@ function create(X) {
         const t = u.silly && u.silly !== 'balloon' && !look.outfit ? sillyTopper(u.silly, src.top) : null;
         if (t) { t.scale.setScalar(u.model.k); bones.Head.add(t); }
       }
+      if (look && look.clothes && !look.outfit && TAILOR) TAILOR.wear(look.clothes, id, src, obj, u, !!modelEntry(id).crowd);   // a costume (wedding) wins
       modelPeople.add(g);
     });
   }
@@ -1406,6 +1408,8 @@ function create(X) {
   }
   function hairRest(hair) { const b = hair.userData.bend; for (const a of [b.o, b.ov, b.q, b.qv, b.pv, b.U.uBend.value, b.U.uTip.value]) a.set(0, 0, 0); b.wv = b.tw = b.twv = b.U.uWave.value = b.U.uTwist.value = 0; }
   const loGeoOf = new Map();   // full skin geometry -> [full, light] (userData doesn't survive a clone with geometries in it)
+  // clothes of their own for everybody with a name (cft-clothes.js sews, cft-cast-outfits.js says what): look.clothes = their D.CAST id
+  const TAILOR = W.tailor = window.CFTClothes ? window.CFTClothes.create({ THREE, LOW, GFX, W, shared, lo: loGeoOf }) : null;
   W.lightSkin = o => (loOf(o) || [])[1] || null;   // tests: the light version of somebody's skin
   function loOf(o) { return loGeoOf.get(o.userData.faceOf || o.geometry) || null; }
   // faces that feel something (cft-faces.js): W.mood(figure or null = you, mood, seconds) and W.moodRest(figure or null, mood) = how
@@ -1450,7 +1454,7 @@ function create(X) {
       if (m.sh !== sh) { m.sh = sh; m.obj.traverse(o => { if (o.isMesh) o.castShadow = sh && !o.userData.noShadow; }); }
       const B = m.bones;
       m.obj.position.y = u.lift.position.y;
-      if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; } }
+      if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; if (m.cutY) TAILOR.boots(m, on || d >= 60); } }
       for (const [j, b] of MODEL_JOINTS) if (B[b] && u[j]) B[b].quaternion.copy(u[j].quaternion);
       if (u.clap != null || m.clapW > 0) clapHands(m, B, u.clap, dt);
       const S = u.sp, V = m.sp || (m.sp = { x: 0, y: 0, z: 0 }), sk = Math.min(1, dt * 16);   // cft-motion.js: the chest against the hips, eased so a change of pose never snaps the back

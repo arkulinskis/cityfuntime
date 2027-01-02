@@ -1393,15 +1393,16 @@ function mount(root, opts) {
     return null;
   }
   G.castModelFor = castModelFor;
+  const dressed = (look, id) => W.tailor ? W.tailor.style(look, id) : look;   // their own clothes (cft-cast-outfits.js)
   function castLook(id) {
     const c = D.CAST[id];
     if (!c) return W.randomLook(id.length * 977);
-    if (id === 'sam' && save.pref === 'bf' && c.lookB) return Object.assign(W.randomLook(5), c.lookB);
+    if (id === 'sam' && save.pref === 'bf' && c.lookB) { const l = Object.assign(W.randomLook(5), c.lookB); W.crowdFor(l, null, { match: true, own: D.OWN_LOOK['sam:bf'] }); return dressed(l, id); }
     const look = Object.assign(W.randomLook(id.length * 131 + id.charCodeAt(0)), c.look || {}), mid = castModelFor(id);
     const own = D.OWN_LOOK[id];
     if (mid) { look.model = mid; look.h = 1; if (own && W.modelsOn()) W.ownHair(look, own); }   // the model has its own height
     else if (!c.kid) W.crowdFor(look, c.elder ? 'elder' : null, { match: true, own });   // no Actor Troop model: the closest townsperson
-    return look;
+    return dressed(look, id);
   }
   G.castLook = castLook;
   G.bossObj = crew => W.realPerson(Object.assign(W.randomLook(crew.id.length * 99), crew.look), null, D.OWN_LOOK['crew:' + crew.id]);   // a crew's boss
