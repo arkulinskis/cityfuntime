@@ -36,6 +36,7 @@ function attach(G, api) {
   const word = (t, tone, sub, big) => { if (G.hero) G.hero.word(t, tone, sub, big); };
   const mayhem = k => { if (G.chaos) G.chaos.add(k); };
   const free = () => !!(G.camp && G.camp.inIntro());   // the opening: stamina is free
+  const tireless = kind => kind !== 'airaim' && !!(G.rubble && G.rubble.tireless());   // the Spokesman's present (cft-rubble.js): only aiming in slow motion still costs something
   const tip = (k, text) => { const s = st(); if (s.tips[k]) return; s.tips[k] = 1; U.tip(text, () => { delete s.tips[k]; }); G.dirty(); };
   function st() {
     const s = save();
@@ -51,13 +52,13 @@ function attach(G, api) {
   const COST = { climb: T.climb, hang: T.hang, glide: T.glide, airaim: T.airAim };
   W.stam = {
     can(kind) {
-      if (free()) return true;
+      if (free() || tireless(kind)) return true;
       if (X.tired) return false;
       if (kind !== 'climbjump' && X.stam <= 0.5) { W.stam.use(kind, 1e3); return false; }   // the last drop: exhausted
       return X.stam > (kind === 'climbjump' ? T.climbJump : 0.5);
     },
     use(kind, dt) {
-      if (free()) return true;
+      if (free() || tireless(kind)) return true;
       if (kind === 'climbjump') { if (X.tired || X.stam < T.climbJump) return false; X.stam -= T.climbJump; regenWait = T.regenDelay; return true; }
       X.stam = Math.max(0, X.stam - (COST[kind] || 0) * (dt || 0));
       regenWait = T.regenDelay;
@@ -84,7 +85,7 @@ function attach(G, api) {
   dfg.style.strokeDasharray = CIRC;
   function drawDonut(dt) {
     const k = X.stam / T.stamMax, pl = W.player;
-    if (k < 0.999 || pl.climb || gliding) shownT = 0.8; else shownT -= dt;
+    if (k < 0.999 || ((pl.climb || gliding) && !tireless())) shownT = 0.8; else shownT -= dt;
     const show = shownT > 0 && G.state() === 'play' && !U.isOpen();
     if (donut.hidden === show) donut.hidden = !show;
     if (!show) return;

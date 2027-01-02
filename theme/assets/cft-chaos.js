@@ -638,6 +638,7 @@ function attach(G, api) {
     if (!g || !ctl || pl.grounded || !onFoot() || hideT > 0) return grav;
     if (!inp.hold) return grav;
     if (g === 'jet') {
+      if (G.rubble && G.rubble.tireless()) fuel = 1;   // the Spokesman's present
       if (fuel <= 0 || pl.vy > 7) return grav;
       fuel = Math.max(0, fuel - dt / T.jetFuel);
       flying = 'jet';

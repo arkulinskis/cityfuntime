@@ -93,7 +93,7 @@ D.RUBBLE = {
       } }),
     spoke: B({ n: 'The Spokesman', short: 'The Spokesman', e: '🚲', chip: '⚙️', from: 'The bike rack', after: 6, OF: ['bikes'], warn: [3, 1], speed: 5, near: 7,
       tag: '💥 OFF HIS BIKE! HIT HIM!', intro: 'He speaks for all the bicycles you have bent. He never stops talking, and he never stops pedalling. When he rides rings round you, hit him as he comes close.',
-      won: ['🚲 Freewheel!', 'Smash anything and you run 30 percent faster for 5 seconds.'], TONK: ['RING RING!', 'NO COMMENT!', 'HELMET!'], HIT: ['FLAT TYRE!', 'BUCKLED!', 'KAPOW!', 'OFF THE RECORD!'],
+      won: ['🚲 Freewheel!', 'You never get tired of climbing or flying any more, and a jetpack never runs out. Smash something and you also run faster for 5 seconds.'], TONK: ['RING RING!', 'NO COMMENT!', 'HELMET!'], HIT: ['FLAT TYRE!', 'BUCKLED!', 'KAPOW!', 'OFF THE RECORD!'],
       WARN: ['🚲 Bicycle bells in the night. Dozens of them. They ring in turn, like a question.', '🚲 A note, tied to your door with a bent spoke: "The bicycles wish to make a statement."'],
       SEQ: [['wheels', 'ride', 'wheels'], ['ride', 'bells', 'wheels', 'peloton'], ['peloton', 'ride', 'wheels', 'bells', 'ride']],
       HINT: { idle: 'Wait until he rides rings round you!', wheels: 'Red: stand between the wheels!', ride: 'Red: out of his lane!', bells: 'Jump the waves!', peloton: 'Find the gap!' },

@@ -9,7 +9,7 @@ import html
 import anvil
 import anvil.server
 
-VER = {"js": "4d8bb1cb24", "css": "fea6648204", "data": "0d39ccf241", "img": "81c6b3a64f"}
+VER = {"js": "0f74771383", "css": "fea6648204", "data": "ae198c4ee9", "img": "81c6b3a64f"}
 SITE = "https://cityfuntime.com"
 # page: (name in the menu, browser title, description, heading, first line)
 TABS = {

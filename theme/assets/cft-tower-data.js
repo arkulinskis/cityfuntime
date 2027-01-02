@@ -1,6 +1,6 @@
 /* cft-tower-data.js (2027-01-01): words and numbers for cft-tower.js, the Tower. The user: "it can be a massive tower where every achievement is a
    purchasable floor. cost(n) = 100,000 x 1.035^(n-1) ... Each floor has a texture around it matching the achievement, as well as windows. It can be
-   weird and funky." Only data: the pages outside the game load it too.
+   weird and funky." Since 2027-01-02 (the user): 1 million each for the first 10 floors, 2 for the next 10, 3 for the next 10 and so on. Only data: the pages outside the game load it too.
      LOOK['category:id' or id] = 'pattern colourA colourB window extra corner'
        pattern   cft-tower.js PAT (what the wall is made of)          window   sq tall arch port heart star dia slit tv egg cross odd
        extra     cft-tower.js EXTRA (what sticks out of it)            corner   a street thing on the corner balconies (W.DECOR_KINDS), - = none
@@ -9,7 +9,7 @@
 'use strict';
 const D = window.CFT_DATA;
 const T = D.TOWER = {
-  price: 100000, grow: 1.035, H: 3.4, W: 14, legs: 5, near: 170,
+  price: 1e6, tier: 10, H: 3.4, W: 14, legs: 5, near: 170,
   marks: [[10, '💡', 'A belt of lights winds up the whole Tower'], [25, '🦆', 'A very large duck moves in and circles the top'], [50, '🎆', 'Fireworks over the roof, every night'], [75, '💎', 'A ring of crystals floats round the crown'], [100, '🏆', 'The cup on the roof is now the size of a house']],
   CAT: {
     'Growing up': 'rays ffd166 f78c3b arch lights sunflower', Exploration: 'map f3e3c3 4f9d8a port bunting planter', Monsters: 'scales 6fbf4a 2f6b3a tv teeth mushroom', Loot: 'gems 7b61ff 3b2a7a dia lights crystal',
@@ -62,11 +62,11 @@ T.MISSION = { id: 'c7-tower', ch: 7, title: 'Above Your Means', giver: 'vera', a
   'And then you stand on top of everything you ever did, and you look down. That is what it is for.',
 ], steps: [
   { do: 'choice', who: 'vera', at: 'here', text: 'Ask Vera what it costs 📐', say: [
-    'The first floor is one hundred thousand dollars. That includes the land. And four shoes.',
+    'The first floor is one million dollars. That includes the land. And four shoes.',
     'Yes, shoes. A tower that has no shoes cannot stand on a hill, or a road, or somebody\'s garage. Mine stands anywhere.',
-    'Every floor after that costs a little more. It is further to carry.',
+    'The first ten floors cost a million each. The next ten cost two million each. Then three. It is further to carry.',
   ] },
-  { do: 'story', act: 'towersite', text: 'Choose a place for your Tower, anywhere you like 🏗️ ($100,000, land and shoes included)', n: 1 },
+  { do: 'story', act: 'towersite', text: 'Choose a place for your Tower, anywhere you like 🏗️ ($1,000,000, land and shoes included)', n: 1 },
   { do: 'story', act: 'towerride', text: 'Take the lift up to the roof 🛗', n: 1 },
 ], outro: [
   'Look at it! It is standing! I never know until they do.',

@@ -10,7 +10,7 @@
      judge   benches          he naps: walk up, never run                 friar   café tables      ring his bell three times
      duke    cones, barriers  smash every barrier round him               ogre    power cabinets   collect all the tokens in time
    The presents, all without a key: S.onWreck (cft-wreck) · S.onHit: motion, verdict, sauce (cft-fun hitMonster) · parcels · decoy cones (W.onDodge) ·
-   freewheel (F.boost) · S.coins (cft-fun smashProp) · S.cushion and S.life (cft-fun F.hurt).
+   freewheel (F.boost) · S.tireless (cft-wild W.stam, cft-chaos jetpack) · S.coins (cft-fun smashProp) · S.cushion and S.life (cft-fun F.hurt).
    In the save: counters rb_<id> (what you smashed since this update), save.payback[id] = 'due' | 'on' | 'done', save.rubble = {life: when}. */
 (function () {
 'use strict';
@@ -414,6 +414,7 @@ window.CFTRubble = { attach(G, api) {
   };
   function burnTick(dt) { for (const [m, b] of burns) { if (m.dead || !F.monsters.includes(m)) { burns.delete(m); continue; } if ((b.t -= dt) > 0) continue; b.t = T.sauce.every; W.burst(m.x, m.obj.position.y + 1, m.z, '🔥', 2, { spread: 1, up: 2, size: 0.4 }); busy = true; try { F.hitMonster(m, { dmg: m.mhp * T.sauce.share * (small(m) ? 1 : 0.4), knock: 0, type: 'fire', auto: true, quiet: true, word: pick(T.WORDS.sauce) }, { x: 0, z: 1 }); } finally { busy = false; } if (--b.n <= 0) burns.delete(m); } }
   // smashing pays double, and sends you off at a run
+  S.tireless = () => has('spoke');   // the Spokesman's present: climbing, gliding and the jetpack cost nothing
   S.coins = () => (has('editor') ? T.paper.mul : 1);
   function freewheel() { if (W.ride().mode === 'drive') return; const was = F.boost > 0.5; F.boost = Math.max(F.boost || 0, T.wheel.secs); F.boostMul = Math.max(was ? F.boostMul : 1, T.wheel.mul); if (!was) { const p = P(); pop(p.x, p.y + 2.8, p.z, pick(T.WORDS.wheel), '#7dff6a', 1); synth().chirp(700, 1200, 0.18, 'sine', 0.04); api.bump('freewheels'); } }
   // F.hurt (cft-fun.js): softer, and once in a while not the end

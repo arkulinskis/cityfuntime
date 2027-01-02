@@ -1,5 +1,5 @@
-/* cft-tower.js (2027-01-01): the Tower. Every achievement you earned is a floor you can buy; each costs 3.5 % more than the one before
-   (D.TOWER.price, .grow), each has its own painted wall, windows and things sticking out of it. It stands on four shoes, so it stands anywhere:
+/* cft-tower.js (2027-01-01): the Tower. Every achievement you earned is a floor you can buy; 1 million each for the first ten, 2 for the next ten, and so on
+   (D.TOWER.price, .tier), each has its own painted wall, windows and things sticking out of it. It stands on four shoes, so it stands anywhere:
    over a street (the traffic goes under it) or over somebody's house. A glass lift takes you to the roof.
 
      G.tower = CFTTower.attach(G, api)   its row: cft-parts.js     words, looks, mission: D.TOWER (cft-tower-data.js)     test: --tower (tools/live/thetowertest.js)
@@ -134,7 +134,7 @@ window.CFTTower = { paint, attach(G, api) {
   const seen = {}; for (const a of D.RPG.ACH) seen[a.id] = (seen[a.id] || 0) + 1;
   const keyOf = a => (seen[a.id] > 1 ? a.cat + ':' + a.id : a.id), BY = {}; for (const a of D.RPG.ACH) BY[keyOf(a)] = a;
   const lookOf = k => { const a = BY[k]; return (T.LOOK[k] || T.LOOK[a.cat + ':' + a.id] || T.LOOK[a.id] || T.CAT[a.cat] || T.CAT.Chaos).split(' '); };
-  S.BY = BY; S.price = n => Math.round(T.price * Math.pow(T.grow, n - 1));
+  S.BY = BY; S.price = n => T.price * Math.ceil(n / T.tier);
   S.keys = () => { const s = st(), got = (G.save.rpg && G.save.rpg.ach) || {}; return Object.keys(BY).map(key => ({ key, a: BY[key], got: !!got[BY[key].id], own: s.fl.includes(key) })); };
   S.sale = () => S.keys().filter(q => q.got && !q.own);
   S.funds = () => Math.floor(G.save.money) + Math.floor(G.save.savings || 0) + Math.floor(G.save.invest || 0);
