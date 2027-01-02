@@ -862,7 +862,8 @@ function attach(G, api) {
     blocksTick(paused ? 0 : dt, slow);
     snailTick(dt, paused);
     if (slow) decoTick();
-    for (const who in S.figs) { const f = S.figs[who]; if (!f.obj.userData.cine && isPerson(f.obj)) W.animate(f.obj, 0, dt); if (!paused) f.t += dt; if (f.t > 14 && !W.cine) { W.burst(f.x, f.obj.position.y + 1, f.z, '💨', 4, { spread: 1.5, up: 2 }); dropFig(who); } }
+    for (const who in S.figs) { const f = S.figs[who]; if (!f.obj.userData.cine && isPerson(f.obj)) W.animate(f.obj, 0, dt); else if (f.obj.userData.mkind) W.animateMonster(f.obj, dt, 0);   // (the goose)
+      if (!paused) f.t += dt; if (f.t > 14 && !W.cine) { W.burst(f.x, f.obj.position.y + 1, f.z, '💨', 4, { spread: 1.5, up: 2 }); dropFig(who); } }
     if (hereT > 0) hereT -= dt;
     if (slow && !paused && hereT <= 0) for (const id of G.activeMissions()) { const q = G.curStep(id); if (q && q.do === 'choice' && q.at === 'here') { hereT = 6; G.triggerStep(id); break; } }
     const b = save().stunt && save().stunt.best, s = save().story;

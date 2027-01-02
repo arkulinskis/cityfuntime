@@ -37,6 +37,8 @@ made of a lost sock; ghostskull = Static wisp; ninja = Trash bandit, a raccoon t
 Rooftop gargoyle, stone with moss; orc = Brick brute, walking brickwork; alien = Spitball gremlin; fatpigeon = Pigeonzilla; pigeon =
 Seagull sniper (it FLIES at 3.6 m); greenblob, pinkblob, spikyblob = slimes (spikyblob is also King Blob, 2.7 times as big, a crown is put on by the code: check).
 
+The goose (`tools/figment_goose.py`, 2027-01-02) is the star and has more than the others: about 15,000 triangles, a seventh clip `Honk` (played by `W.animateMonster` when he speaks, `W.say`, or for a move whose `snd` is `honk`), and feathers whose UV is cut by hand. cft-honk.js (the landing page) moves his bones itself: `n1` > `head` > `beak`, `n2` `n3` (the middle of the neck), `wing` `hand` `sec` + L / R. After a new export raise `MON_V.goose` in cft-world.js and the same number in cft-honk.js, then make the landing picture again (`tools/live/honk_shots.py OUT first`, `tools/live/landing_pack.py OUT goose`).
+
 ## The bar
 
 Cheerful, rounded, absurd, a clear personality; sculpted eyes with lids and round pupils, real shapes for hats, straps, seams, buckles, stitches,

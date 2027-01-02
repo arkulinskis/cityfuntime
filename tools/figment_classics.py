@@ -1,5 +1,5 @@
-"""The first figments (2026-11: cone, bin, cart, tomato, Wi-Fi, rat, spider, goose) remodelled with the same kit: the same
-jokes and sizes as the boxes they replace (cft-world.js W.monster still builds those until the models are in)."""
+"""The first figments (2026-11: cone, bin, cart, tomato, Wi-Fi, rat, spider) remodelled with the same kit: the same
+jokes and sizes as the boxes they replace; the goose has a file of his own, tools/figment_goose.py (cft-world.js W.monster still builds those until the models are in)."""
 import math
 
 from figment_models import STRIKE, basics, cos, sin, words  # noqa: F401
@@ -186,29 +186,4 @@ def spider():
     basics(f, "root", idle, walk, run, atk=atk); return f
 
 
-def goose():
-    f = K.Fig("goose", 1.45); f.bone("root", (0, 0.1, 0.5), (0, 0.1, 0.9)); f.bone("n1", (0, -0.25, 0.75), (0, -0.35, 1.05), "root"); f.bone("head", (0, -0.36, 1.16), (0, -0.6, 1.3), "n1"); f.bone("beak", (0, -0.5, 1.2), (0, -0.8, 1.17), "head")
-    wht, gry, ora, mou = f.mat("#eeeae4", "feather"), f.mat("#b9b4b0", "feather"), f.mat("#ff8c1a", "plastic"), f.mat("#a3122b", "skin")
-    f.fuse(wht, ["root", "n1"], [f.ball(wht, "root", (0, 0.12, 0.6), (0.34, 0.46, 0.3)), f.ball(wht, "root", (0, 0.5, 0.72), (0.2, 0.26, 0.14), (24, 0, 0)), f.ball(wht, "root", (0, -0.2, 0.64), (0.27, 0.24, 0.27))], 0.04, 5, 560, 0.02, 8)
-    f.tube(wht, ["root", "n1", "head"], [(0, -0.22, 0.62), (0, -0.36, 0.82), (0, -0.38, 1.0), (0, -0.35, 1.15), (0, -0.4, 1.27)], [0.2, 0.135, 0.105, 0.1, 0.12], 10); f.ball(wht, "head", (0, -0.45, 1.29), (0.155, 0.19, 0.145), seg=12)
-    f.lathe(ora, "head", [(0.1, 0), (0.085, 0.1), (0.06, 0.22), (0.03, 0.28), (0, 0.29)], (0, -0.57, 1.28), (94, 0, 0), 10, (1, 0.6, 1)); f.lathe(ora, "beak", [(0.085, 0), (0.07, 0.1), (0.045, 0.2), (0, 0.24)], (0, -0.57, 1.215), (90, 0, 0), 10, (1, 0.35, 1)); f.ball(mou, "beak", (0, -0.62, 1.235), (0.06, 0.13, 0.02), seg=8)
-    for i in range(4): [f.lathe(f.mat("#fff3cf", "food"), "head", [(0.012, 0), (0, 0.035)], (s * (0.075 - 0.012 * i), -0.62 - 0.045 * i, 1.25), (180, 0, 0), 4) for s in (-1, 1)]   # yes, geese have teeth
-    for s in (-1, 1): f.eye("head", (s * 0.105, -0.53, 1.36), 0.065, "#ff3a1a", (s * 0.5, -1, 0), 0.4, lid=gry, lidcut=0.0, lidrot=-16); f.box(f.mat("#2b2730", "feather"), "head", (s * 0.085, -0.6, 1.435), (0.13, 0.03, 0.035), (0, 26 * s, 0), 0.01)
-    f.lathe(f.mat("#e3233b", "cloth"), "n1", [(0.13, -0.05), (0.165, 0), (0.13, 0.05)], (0, -0.37, 0.9), (6, 0, 0), 14); f.sheet(f.mat("#e3233b", "cloth"), "n1", [[(0.08 + 0.05 * k + 0.03 * i, -0.24 + 0.1 * i, 0.9 - 0.02 * i + 0.02 * math.sin(i * 2)) for k in (0, 1, 2)] for i in range(4)], 0.015)
-    for s, n in ((-1, "L"), (1, "R")):
-        f.bone("wing" + n, (s * 0.28, -0.08, 0.78), (s * 0.4, 0.4, 0.7), "root")
-        # a folded wing: shoulder, a row of short feathers, then long ones that fan out past the tail
-        f.ball(gry, "wing" + n, (s * 0.325, 0.02, 0.74), (0.055, 0.2, 0.15), (-14, 0, s * 6), seg=10)
-        for q in range(4): f.ball(wht if q % 2 else gry, "wing" + n, (s * (0.35 - 0.012 * q), 0.12 + 0.075 * q, 0.73 - 0.012 * q), (0.03, 0.17, 0.085), (-22 + 5 * q, 0, s * 5), seg=8)
-        for q in range(5): f.ball(f.mat("#8d8a92", "feather") if q % 2 else gry, "wing" + n, (s * (0.335 - 0.012 * q), 0.3 + 0.03 * q, 0.6 + 0.052 * q), (0.022, 0.27, 0.05), (4 + 5 * q, 0, -s * 5), seg=8)
-        f.bone("leg" + n, (s * 0.14, 0.08, 0.36), (s * 0.14, 0.05, 0), "root"); f.tube(ora, "leg" + n, [(s * 0.14, 0.08, 0.38), (s * 0.15, 0.1, 0.2), (s * 0.15, 0.05, 0.03)], [0.045, 0.028, 0.03], 6); f.sheet(ora, "leg" + n, [[(s * 0.15 + x * w, y, 0.03) for x in (-1, 0, 1)] for y, w in ((0.08, 0.03), (-0.04, 0.09), (-0.14, 0.12))], 0.03)
-    W = lambda a: {"wingL": {"r": (0, a, -a * 0.3)}, "wingR": {"r": (0, -a, a * 0.3)}}
-    idle = lambda t: {"n1": {"r": (6 * sin(t), 0, 10 * sin(t, 1, 0.2))}, "head": {"r": (-5 * sin(t), 0, 14 * sin(t, 1, 0.3))}, **W(3 + 3 * sin(t, 2))}
-    walk = lambda t: {"root": {"r": (0, 9 * sin(t), 5 * sin(t)), "l": (0, 0, 0.03 * abs(sin(t)))}, "n1": {"r": (8 * sin(t, 2), 0, 0)}, "head": {"r": (-8 * sin(t, 2), 0, 0)}, **biped(t, 32), **W(6)}
-    run = lambda t: {"root": {"r": (12, 8 * sin(t), 0), "l": (0, 0, 0.07 * abs(sin(t)))}, "n1": {"r": (48, 0, 0)}, "head": {"r": (-52, 0, 0)}, "beak": {"r": (26, 0, 0)}, **biped(t, 50), **W(75 + 28 * sin(t, 2))}
-
-    def atk(t): k = STRIKE(t); return {"root": {"r": (-18 * k, 0, 0), "l": (0, 0.06 * k, 0)}, "n1": {"r": (-22 * k if k > 0 else -52 * k, 0, 0)}, "head": {"r": (12 * k if k > 0 else 46 * k, 0, 0)}, "beak": {"r": (32 * min(1, abs(k)), 0, 0)}, **W(80 * min(1, abs(k)) + 12 * sin(t, 5))}
-    basics(f, "root", idle, walk, run, atk=atk); return f
-
-
-MODELS = {"cone": cone, "bin": bin_, "cart": cart, "tomato": tomato, "wifi": wifi, "rat": rat, "spider": spider, "goose": goose}
+MODELS = {"cone": cone, "bin": bin_, "cart": cart, "tomato": tomato, "wifi": wifi, "rat": rat, "spider": spider}

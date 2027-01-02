@@ -5899,6 +5899,7 @@ float cftWhole() {
     for (const k of monWanted) W.needMonster(k);
   }
   // one at a time, small ones first in line; an asked-for one jumps the queue
+  const MON_V = { goose: 5 };   // a remodelled one gets a new number, so nobody keeps the old file (the goose: cft-honk.js asks for the same)
   let monLoader = null; const monQ = [], monAsked = new Set(), monWanted = new Set(), monFailed = new Set(); let monBusy = 0;
   function loadMon(name, first) { if (monAsked.has(name)) return; monAsked.add(name); if (first) monQ.unshift(name); else monQ.push(name); nextMon(); }
   W.needMonster = kind => { const l = MON_MODELS[kind]; if (!l || (l.every(n => monAsked.has(n)))) return; if (!monLoader) { monWanted.add(kind); return; } for (const n of l) loadMon(n, true); };
@@ -5911,7 +5912,7 @@ float cftWhole() {
     if (monBusy >= 4 || !monQ.length || destroyed) return;
     const name = monQ.shift(); monBusy++;
     const over = () => { monBusy--; nextMon(); };
-    monLoader.load('_/theme/mon-' + name + '.glb?v=4', gl => {
+    monLoader.load('_/theme/mon-' + name + '.glb?v=' + (MON_V[name] || 4), gl => {
       if (destroyed) return;
       const sc = gl.scene, texs = [];
       sc.traverse(o => {
@@ -5936,7 +5937,7 @@ float cftWhole() {
       const clip = n => gl.animations.find(a => a.name === n) || null;
       const any = (...ns) => { for (const n of ns) { const c = clip(n); if (c) return c; } return null; };
       const rec = { scene: sc, h0: Math.max(0.2, box.max.y - box.min.y), y0: box.min.y,
-        clips: { idle: any('Idle', 'Flying_Idle'), walk: any('Walk', 'Flying_Idle'), run: any('Run', 'Fast_Flying', 'Walk'), atk: any('Punch', 'Bite_Front', 'Headbutt', 'Weapon'), hit: any('HitReact', 'HitRecieve') } };
+        clips: { idle: any('Idle', 'Flying_Idle'), walk: any('Walk', 'Flying_Idle'), run: any('Run', 'Fast_Flying', 'Walk'), atk: any('Punch', 'Bite_Front', 'Headbutt', 'Weapon'), hit: any('HitReact', 'HitRecieve'), honk: any('Honk') } };
       // its pictures go to the graphics card one per breath, not all in the frame it first appears
       const up = () => { if (destroyed) return; const t = texs.shift(); if (t) { try { renderer.initTexture(t); } catch (e) { /* the first draw does it */ } setTimeout(up, 40); return; } monSrc[name] = rec; over(); for (const f of creWait.get(name) || []) f(); creWait.delete(name); };
       up();
@@ -6045,7 +6046,7 @@ float cftWhole() {
     const k = h / src.h0;
     obj.scale.setScalar(k); obj.position.y = -src.y0 * k; obj.rotation.y = Math.PI;   // glTF faces +z, figments face -z
     const mixer = new THREE.AnimationMixer(obj), acts = {};
-    for (const c in src.clips) if (src.clips[c]) { acts[c] = mixer.clipAction(src.clips[c]); if (c === 'atk' || c === 'hit') { acts[c].setLoop(THREE.LoopOnce, 1); acts[c].clampWhenFinished = true; } }
+    for (const c in src.clips) if (src.clips[c]) { acts[c] = mixer.clipAction(src.clips[c]); if (c === 'atk' || c === 'hit' || c === 'honk') { acts[c].setLoop(THREE.LoopOnce, 1); acts[c].clampWhenFinished = true; } }
     const mm = { obj, mixer, acts, cur: null, h, name, once: 0 }; mm.play = (c, secs) => { if (acts[c]) { playMon(mm, c, 0.12); mm.once = secs || 0.8; } };
     if (kind === 'stoplight') mm.lamps = lampsFor(obj);
     playMon(mm, 'idle', 0);
@@ -6079,7 +6080,8 @@ float cftWhole() {
     if (u.model) {
       const mm = u.model, A = mm.acts;
       if (mm.lamps) { const on = u.lamp != null ? u.lamp : Math.floor(u.phase * 0.12) % 3; mm.lamps.forEach((l, i) => { l.visible = i === on; if (i === on) l.scale.setScalar(u.lamp != null ? 0.85 + 0.2 * Math.sin(u.phase * 5) : 0.5); }); }
-      const want = u.hurt > 0 && A.hit ? 'hit' : u.act === 'wind' && A.atk ? 'atk' : speed > 4.2 ? 'run' : speed > 0.25 ? 'walk' : 'idle';
+      if (u.honk > 0) u.honk -= dt;
+      const want = u.hurt > 0 && A.hit ? 'hit' : A.honk && (u.act === 'honk' || (u.honk > 0 && !u.act)) ? 'honk' : (u.act === 'wind' || u.act === 'honk') && A.atk ? 'atk' : speed > 4.2 ? 'run' : speed > 0.25 ? 'walk' : 'idle';
       playMon(mm, want, 0.18);
       const loco = want === 'walk' || want === 'run';
       mm.mixer.update(dt * (loco ? Math.max(0.6, Math.min(1.8, speed / (want === 'run' ? 5.5 : 2.6))) : 1));
@@ -6536,6 +6538,7 @@ float cftWhole() {
   // raw: the line before a name was filled in (its voice is found by it). Out loud: W.onSay (cft-voices.js)
   W.say = function (obj, text, secs, answer, raw) {
     if (!answer && W.sayGate && !W.sayGate(obj)) return;
+    if (obj.userData && obj.userData.model && obj.userData.model.acts && obj.userData.model.acts.honk) obj.userData.honk = 0.95;   // the goose says it with all of himself
     const old = bubbles.find(b => b.obj === obj);
     if (old) { obj.remove(old.sp); bubbles.splice(bubbles.indexOf(old), 1); }
     const sp = W.label(text, { bg: 'rgba(255,255,255,.95)', fg: '#1f1a3d', size: 34, height: 0.55, border: '#1f1a3d', wrap: LB.wrap });
