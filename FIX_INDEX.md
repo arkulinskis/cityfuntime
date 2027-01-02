@@ -112,6 +112,8 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | Sleep: how tired you are, one boss per sleep, what comes back when you beat its boss, and who whispers how to beat it | `cft-rest.js`, words in `cft-rest-data.js` | `CFTRest` (`G.rest`) | --rest |
 | Where every dollar you earn goes: pocket, savings, investments, Nonna Rosa's kitchen | `cft-bank.js`, words in `cft-bank-data.js` | `CFTBank` (`G.bank`) | --bank |
 | The villain dex: everybody who comes when you wreck the city, how close each one is, what to smash next and where | `cft-villains.js`, words in `cft-villains-data.js` | `CFTVillains` (`G.villains`) | --villains |
+| The Tower: every achievement you earned is a floor you can buy | "the floor looks wrong", "can't place it", "lift", "it is not solid", "too expensive" | `cft-tower.js` `S.put` `S.buy` `S.pay` `S.ride` `PAT` `EXTRA` `restack`, looks and price `D.TOWER` in `cft-tower-data.js`, solid: cft-world `W.addBlock` `W.dropBlock`, scene: cft-show-scenes `towerTalk` | --tower |
+| Parades: ten million turns a beaten villain into a real parade | "the parade doesn't come", "what my partner says", "the float looks wrong" | `cft-parade.js` `S.hire` `S.start` `road` `line` `march` `S.float` `S.balloon`, who is in it and what is said `D.PARADE` in `cft-parade-data.js`, the boss on the float: cft-payback `Y.puppet`, scene: cft-show-scenes `seen` | --parade |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |

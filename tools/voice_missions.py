@@ -72,6 +72,8 @@ VOICES = {
     "adjuster": ("bm_daniel*0.5+bm_lewis*0.5", 0.93, 1.0),  # has a form for this
     "marcel": ("bm_george*0.5+am_onyx*0.5", 0.92, 1.0),
     "benedetto": ("bm_lewis*0.6+am_onyx*0.4", 0.88, 1.02),   # upstairs from Rosa, gelato, eighty and unhurried
+    "vera": ("bf_isabella*0.4+bf_alice*0.6", 1.02, 0.98),       # Vera Plumb, architect: certain of everything except whether it stands
+    "coco": ("af_bella*0.5+af_aoede*0.5", 1.1, 1.02),          # Coco Confetti, party planner: glitter, out loud
     "robin": ("af_kore*0.5+am_echo*0.5", 1.02, 1.0),          # new on the steps, has a pan
     "star": ("am_puck*0.5+af_heart*0.5", 1.1, 1.0),         # The Main Character: neither, both, and delighted
     "evergreen": ("bf_alice*0.5+af_bella*0.5", 1.04, 1.0),  # the Club, radiant

@@ -7934,6 +7934,15 @@ float cftWhole() {
     return true;
   };
   W.smashedCount = () => downB.size;
+  // A building of ours, not of the map (2027-01-01, cft-tower.js): {id, p: its corners [x, z, ...], m: how high its belly is (2.5 or more: people and
+  // cars pass under it), h: its roof, both over base}. Walls, roof, climbing, hooks and camera treat it like any other; nothing smashes it (no b.sub).
+  W.addBlock = function (o) {
+    let p = o.p; if (signedArea(p) > 0) p = reversed(p); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+    const b = { id: o.id, p, hs: null, rings: [p], h: o.h, m: Math.max(2.5, o.m), g: 0, base: o.base, lo: o.base, x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, area: Math.abs(signedArea(p)), sub: null, si: -1, gone: false, own: true };
+    addToBuckets(upBuckets, x0 - 1, z0 - 1, x1 + 1, z1 + 1, b); return b;
+  };
+  W.dropBlock = function (b) { for (const l of upBuckets.values()) { const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); } };
   // the standing building whose footprint holds (x, z) (or is nearest within r), and every one within r of (x, z), nearest first
   W.buildingAt = function (x, z, r) {
     const list = W.standingNear(x, z, r || 0.01);

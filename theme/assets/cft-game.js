@@ -93,6 +93,7 @@ function reqMet(s, m) {
   for (const id of r.m || []) if (!s.m[id] || s.m[id].s !== 'done') return false;
   if (r.lvl && levelOf(s.xp) < r.lvl) return false;
   if (r.partner && !s.partner) return false;
+  if (r.foe && !(s.taxman && s.taxman.won > 0) && !Object.keys(s.payback || {}).some(k => s.payback[k] === 'done')) return false;   // somebody has to be beaten first (the party planner)
   if (r.married && !s.married) return false;
   if (r.kids && s.kids.length < r.kids) return false;
   if (r.stat) for (const k of Object.keys(r.stat)) if ((s.stats[k] || 0) < r.stat[k]) return false;
@@ -3049,6 +3050,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function findAll() {
     const L = [], add = x => { if (x) L.push(x); }, p = P(), sit = G.life && G.life.interaction(p);
     if (sit) return [sit];
+    const twi = G.tower && G.tower.interaction(p); if (twi && twi.only) return [twi];   // where shall the Tower stand? (cft-tower.js)
     const hand = G.story && G.story.interaction(p); if (hand && hand.only) return [hand];   // something to get hold of: before talking to whoever walks with you (the big knob, cft-encore.js)
     const sni = G.snag && G.snag.interaction(p);   // a thing that puts up a fight: E is part of it
     if (sni) return [sni];
@@ -3077,6 +3079,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (best) add({ t: '💬 Talk to ' + (best.who === 'boss' ? crewAt(best.turf).boss : D.CAST[best.who].n), fn: () => talkTo(best) });
     const don = G.wacky && G.wacky.faced(p);   // you look the Don in the eye: he comes before shops and cars (cft-wacky.js)
     if (don) return [don];
+    if (twi) return [twi]; const pai = G.parade && G.parade.interaction && G.parade.interaction(p); if (pai) return [pai];   // the lift of the Tower; the planner's whistle (cft-parade.js)
     const spi = G.surprise && G.surprise.interaction(p); if (spi) return [spi];   // a ringing phone box, a hand in a manhole (cft-surprise.js)
     const sti = G.story && G.story.interaction(p);   // a beige sheet, a sunset lamp, a friend with a trumpet (cft-story.js)
     add(sti);

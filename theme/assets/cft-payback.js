@@ -463,6 +463,12 @@ function attach(G, api) {
 
   // ------------------------------------------------------------------ the gnome charge (G)
   Y.hasSwarm = () => st().king === 'done';
+  // one of them as a puppet, with nobody to fight (the floats of cft-parade.js): {obj, h: metres tall, tick(dt, speed)}. He waves, he looks about
+  Y.puppet = function (id) {
+    const R = REG[id]; if (!T[id]) return null; const o = R ? R.make(T[id]) : id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), g = new THREE.Group(); g.add(o);
+    const b = { id, t: T[id], R, obj: o, x: 0, z: 0, r: R ? R.r : 1.2, h: R ? R.h : id === 'agent' ? 2.6 : id === 'tree' ? 7 : 3, hp: 100, mhp: 100, ph: 0, tg: [], tl: [], things: [], fairies: [], pads: [], act: null, win: null, open: 0, sq: 0, i: 0, intro: { t: 0 }, c: { x: 0, z: 0 }, up: 0 }; let t = 0;
+    return { obj: g, h: b.h, tick(dt, v) { const was = B, p = g.getWorldPosition(_ev); b.x = p.x; b.z = p.z; t += dt; b.intro.t = t; b.point = t % 5 > 3.4; B = b; try { anim(dt, v || 0, false); } catch (e) { b.R = b.R && { anim() {} }; } B = was; } };
+  };
   Y.cool = () => cd;
   Y.count = id => colOf(id); Y.words = id => T[id];   // how much of it you smashed, and its words (T[id].after: one more calls it): cft-villains.js
   // photosynthesis (cft-fun.js heals you faster): outside, in daylight

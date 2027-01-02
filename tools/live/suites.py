@@ -56,6 +56,8 @@ SUITES = {
     "rest":     ("resttest.js", "__restDone", "__restOut", 300000, True),
     "bank":     ("banktest.js", "__bankDone", "__bankOut", 300000, True),
     "villains": ("villainstest.js", "__villainsDone", "__villainsOut", 300000, True),
+    "tower":    ("thetowertest.js", "__towerDone", "__towerOut", 300000, True),
+    "parade":   ("paradetest.js", "__paradeDone", "__paradeOut", 300000, True),
     # new suites go here (tools/new_part.py)
 }
 BY_HAND = {"bridgetest.js": "tools/live/bridge_shots.py", "upaimtest.js": "game_test.py --eval tools/live/upaimtest.js"}

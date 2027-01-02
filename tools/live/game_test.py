@@ -19,6 +19,7 @@
     CFT_GPU=1 python -I tools/live/game_test.py --foeshots [OUTDIR]   pictures: every colour and size, day and night, an introduction, the phone page
     python -I tools/live/game_test.py --life [OUTDIR]     only lifetest.js (the five needs: quiet, loud, quiet again, the cards, the ending; praise that names what you did)
     python -I tools/live/game_test.py --wacky [OUTDIR]    only wackytest.js (the ten wacky street events: each starts, its twist works, pays, ends, leaves nothing behind)
+    python -I tools/live/game_test.py --tower [OUTDIR]   only thetowertest.js (the Tower you buy floor by floor); --parade = paradetest.js
     python -I tools/live/game_test.py --towers [OUTDIR]   only towertest.js (tall buildings are solid from the foot to the top; CFT_START="lat,lon" = another city)
     python -I tools/live/game_test.py --city [OUTDIR]     only citytest.js (the sounds of the city: what is heard where, and what stays silent)
     python -I tools/live/game_test.py --tale [OUTDIR]     only taletest.js (The Runaway Book: every storybook mission, the looks, the voices, the three waves)
@@ -837,6 +838,8 @@ elif "--showshots" in flags:   # the big scenes (cft-show-scenes.js): two pictur
     for _i in _ids:
         if _only and _i.split(":")[0] not in _only: continue
         _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("'%s': {" % _i)[1].split("\n    // =====")[0].split("\n    '")[0]))   # this scene only
+        _pl = __import__("re").search(r"plan: (\w+) \}", _src.split("'%s': {" % _i)[1].split("\n    '")[0])
+        if not _n and _pl: _n = len(__import__("re").findall(r"\n        \{ (?:secs|line):", _src.split("  function %s(" % _pl[1])[1].split("\n  }")[0]))   # its beats are made by a function
         steps += [{"eval": "window.__show('%s')" % _i}]
         for _k in range(_n):
             steps += [{"eval": "window.__beat(%d, 0.3)" % _k}, {"shot": "%s-%02da" % (_i.split(":")[0], _k)}, {"eval": "window.__beat(%d, 0.85)" % _k}, {"shot": "%s-%02db" % (_i.split(":")[0], _k)}]

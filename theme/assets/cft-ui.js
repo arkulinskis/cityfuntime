@@ -1814,7 +1814,8 @@ function create(G, root) {
   const APP_GROUPS = [
     ['now', 'What to do', [['quests', '📜', 'Quests'], ['map', '🗺️', 'Map'], ['msgs', '💬', 'Messages'], ['camp', '🌀', 'Campaign'], ['diary', '📔', 'Diary']]],
     ['you', 'You and your things', [['me', '🧑', 'Me'], ['hero', '🧙', 'Character'], ['wardrobe', '👕', 'Wardrobe'], ['bag', '🎒', 'Bag'], ['build', '🔨', 'Build']]],
-    ['life', 'People, home and work', [['people', '💞', 'People'], ['street', '👑', 'Street life'], ['rep', '🤝', 'Reputation'], ['homes', '🏠', 'Homes'], ['business', '💼', 'Business']]],
+    ['life', 'People', [['people', '💞', 'People'], ['street', '👑', 'Street life'], ['rep', '🤝', 'Reputation']]],
+    ['own', 'Home and money', [['homes', '🏠', 'Homes'], ['business', '💼', 'Business'], ['tower', '🏢', 'Tower', 'The Tower'], ['parade', '🎺', 'Parades']]],
     ['city', 'The city', [['colour', '🌈', 'Colour'], ['turf', '🎨', 'Turf'], ['story', '🎭', 'Takeovers'], ['chaos', '🤪', 'Chaos'], ['stunt', '🏁', 'Stunts']]],
     ['dex', 'Dexes and collections', [['vdex', '🦹', 'Villains', 'Villain Dex'], ['foes', '👾', 'Figments', 'Figment Dex'], ['dex', '📸', 'Creatures', 'Creature Dex'], ['album', '🎴', 'Album', 'Sticker Album'], ['ach', '🏆', 'Trophies', 'Achievements']]],
     ['sys', 'Help and settings', [['learn', '🎓', 'Learn'], ['settings', '⚙️', 'Settings']]],
@@ -1841,11 +1842,13 @@ function create(G, root) {
     chaos: [(s, c, L) => c('rankA') > 0 || L >= 5, 'Your best mayhem so far, and your aura'],
     turf: [(s, c, L) => c('tags') > 0 || Object.values(s.turf).some(t => t.own) || L >= 5, 'Take over the city block by block, tag by tag'],
     homes: [(s, c, L) => s.apt.tier > 0 || (s.homes || []).length > 1 || s.money >= 600 || L >= 5, 'You could afford a better place to live'],
+    tower: [s => !!G.tower && (!!(s.tower && s.tower.at) || !!s.m['c7-tower']), 'Every achievement is a floor you can buy'],
+    parade: [s => !!G.parade && !!s.m['c7-parade'], 'Real versions of everybody you have beaten, for ten million each'],
     vdex: [() => !!G.villains && G.villains.started(), 'Who gets cross when you smash things, and what to smash to call them'],
     story: [s => any(s.m) && !!D.STORY && Object.values(D.STORY.LINES).some(l => l.some(k => s.m[k])), 'Somebody wants your city. Choose a side, or none'],
   };
   let appT = 0;
-  function appReady(id) { const s = save(), w = APP_WHEN[id], L = G.level(); if (!w || L >= 10) return true; try { return !!w[0](s, k => s.counters[k] || 0, L); } catch (e) { console.error('[cft] app ' + id, e); return true; } }
+  function appReady(id) { const s = save(), w = APP_WHEN[id], L = G.level(); if (!w || L >= 10 && id !== 'tower' && id !== 'parade') return true; try { return !!w[0](s, k => s.counters[k] || 0, L); } catch (e) { console.error('[cft] app ' + id, e); return true; } }
   function apps() { const s = save(); if (!s.apps) { s.apps = {}; for (const a of APPS) if (!DAY1.has(a[0]) && appReady(a[0])) s.apps[a[0]] = 2; } return s.apps; }
   // a goal that is done in an app brings that app with it, whatever your level or money (2026-12-28, the user: "i can't find
   // Homes in my phone menu, so i can't complete one of the missions"): no waiting for its turn either
@@ -2295,6 +2298,8 @@ function create(G, root) {
   // ---- colour blocks (cft-color.js, 2026-11-21): 2 km squares that start grey and get their colour back layer by layer
   // the Villain Dex (cft-villains.js, 2027-01-01): who comes when you smash things
   VIEWS.vdex = () => (G.villains && G.payback ? G.villains.view(esc) : '<div class="cft-empty">🦹<p>The villains are still getting dressed.</p></div>');
+  VIEWS.tower = () => (G.tower ? G.tower.view(esc) : '');   // what money is for (cft-tower.js, cft-parade.js)
+  VIEWS.parade = () => (G.parade ? G.parade.view(esc) : '');
   // Takeovers: the villains with a story of their own (cft-story.js, 2026-12-25)
   VIEWS.story = () => (G.story ? G.story.view(esc) : '<div class="cft-empty">🎭<p>The villains are still getting dressed.</p></div>');
   VIEWS.colour = function () {
@@ -2493,6 +2498,7 @@ function create(G, root) {
     switch (act) {
       case 'learn': G.learn.act(b.dataset.v); U.refreshPhone(); break;
       case 'super': G.super.act(b.dataset.v); U.refreshPhone(); break;
+      case 'tower': case 'parade': { const part = G[b.dataset.act]; if (part && part.act(b.dataset.v) === true) phoneOv.close(); else U.refreshPhone(); break; }
       case 'villain': { const r = G.villains.act(b.dataset.v); if (r === true) { phoneOv.close(); break; } U.refreshPhone(); if (r === 'top') phoneOv.el.querySelector('[data-pbody]').scrollTop = 0; break; }
       case 'story': if (G.story.act(b.dataset.v)) phoneOv.close(); else U.refreshPhone(); break;
       case 'gobase': phoneOv.close(); if (G.build) G.build.goBase(); break;

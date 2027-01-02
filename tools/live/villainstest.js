@@ -31,7 +31,7 @@ window.__villainsOut = []; window.__villainsDone = false;
     { V.stop(); const k = D.VILLAINS.look; D.VILLAINS.look = D.VILLAINS.houses = 0.01; V.hunt('duck'); G.stepSim(40); ok(!G.currentGoal() && /^Look for giant ducks/.test(V.card().t), 'none near: the card says what to look for, and no arrow leads elsewhere'); D.VILLAINS.look = k; D.VILLAINS.houses = 130; V.stop(); V.hunt(q); }
     s.payback[q] = 'due'; G.stepSim(40); ok(!V.hunting(), 'called: the arrow stops'); V.hunt('bin'); G.rt.pinGoal = Object.assign(G.ll(W.player.pos.x + 200, W.player.pos.z), { name: 'x' }); G.stepSim(40); ok(!V.hunting(), 'another goal ends it too'); G.rt.pinGoal = null;
     // the phone's categories
-    s.settings.allApps = true; U.phone(); const gs = [...document.querySelectorAll('.cft-agroup')]; ok(gs.length === 6 && gs.every(x => x.querySelector('h4').textContent && x.querySelectorAll('.cft-app').length <= 5), 'six categories, one row each: ' + gs.map(x => x.querySelector('h4').textContent).join(' · '));
+    s.settings.allApps = true; U.phone(); const gs = [...document.querySelectorAll('.cft-agroup')]; ok(gs.length === 7 && gs.every(x => x.querySelector('h4').textContent && x.querySelectorAll('.cft-app').length <= 5), 'seven categories, one row each: ' + gs.map(x => x.querySelector('h4').textContent).join(' · '));
     const cut = [...document.querySelectorAll('.cft-app b')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent); ok(!cut.length, 'no name is cut off ' + cut.join());
     U.closeAll(); ok(!G.parts.broken.some(b => b.part === 'villains'), 'and ticks');
   } catch (e) { ok(false, 'ERROR ' + (e.stack || e)); }

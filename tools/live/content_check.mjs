@@ -31,7 +31,7 @@ for (const [k, it] of Object.entries(D.ITEMS)) if (it.weapon && !(D.ARSENAL.some
 for (const m of D.MISSIONS) for (const s of m.steps) if (s.get && s.get.gear && !(D.ITEMS[s.get.gear] && D.ITEMS[s.get.gear].type === 'gear')) bad.push(m.id + ': hands over unknown gear ' + s.get.gear);
 const kind = (k, where) => { if (k && !D.KINDS[k] && !TARGETS.includes(k)) bad.push(where + ': unknown place ' + k); };
 D.CHAPTERS.forEach((c, i) => { if (D.CHAPTERS.findIndex(o => o.id === c.id) !== i) bad.push('two chapters have the number ' + c.id); });
-const STORY_ACTS = new Set(['unfine', 'basement', 'review', 'tail', 'duel', 'sit', 'meet', 'diary', 'rescue', 'lastmetre',
+const STORY_ACTS = new Set(['towersite', 'towerride', 'hireparade', 'watchparade', 'unfine', 'basement', 'review', 'tail', 'duel', 'sit', 'meet', 'diary', 'rescue', 'lastmetre',
   'unwrap', 'slow', 'heist', 'reckless', 'greener', 'boxes', 'hedge', 'heads', 'streak', 'hold', 'plugs', 'odd',
   'giggles', 'band', 'takes', 'queue', 'puff', 'gifts', 'whatif', 'falls', 'fronts', 'plants', 'pairs', 'whisper', 'noises', 'chores', 'circle', 'dial', 'badday', 'tame', 'newone']), KEYS = {};   // cft-story.js
 for (const m of D.MISSIONS) {

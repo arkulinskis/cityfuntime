@@ -20,7 +20,7 @@
 (function () {
 'use strict';
 window.CFTShows = function (K) {
-  const { TAU, ease } = K, B = K.B, { sin, cos, abs, max, beat, ik, stand, bow, sitLegs, G } = B, PI = Math.PI;
+  const { TAU, ease, D } = K, B = K.B, { sin, cos, abs, max, beat, ik, stand, bow, sitLegs, G } = B, PI = Math.PI;
   const BABY = (s, i) => window.CFT_DATA.calc.baby(s, i), LAST = s => s.kids.length > 0 && BABY(s, s.kids.length - 1);   // still a baby? It lies in the stroller then
 
   // ------------------------------------------------------------------ tunes (all of them old enough to belong to everybody)
@@ -197,14 +197,67 @@ window.CFTShows = function (K) {
   Object.assign(props, {
     n5floor(m, o) { const w = N5.W[o.k] * 2, h = N5.H, c = o.s === 'g' ? 0xd99a1e : o.s === 'p' ? 0x77718a : N5.C[o.k], ice = o.s === 'g' ? 0xa5843c : o.s === 'p' ? 0x8f8a9e : 0x94866c, r = w / 2; m.box(w, h - 0.02, w, c, 0, h / 2, 0); m.box(w + 0.08, 0.07, w + 0.08, ice, 0, h - 0.035, 0);   // a block of cake with icing that runs over the edge
       for (const [ux, uz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let i = 0; i < w * 3.2; i++) { const q = -r + 0.14 + i / (w * 3.2) * (w - 0.1), l = 0.05 + abs(sin(i * 2.7 + o.k)) * 0.07; m.add(G.SPHERE, ice, ux * (r + 0.02) + (uz ? q : 0), h - 0.07, uz * (r + 0.02) + (ux ? q : 0), 0, 0, 0, 0.19, l * 2, 0.1); } },
+    paStreet(m) {   // a piece of street with pavements, a line of little flags over it, on a cloud
+      m.box(34, 0.16, 6.4, 0x4a4f5c, 0, -0.1, 0); for (const q of [-1, 1]) { m.box(34, 0.24, 3.4, 0xa39c90, 0, -0.12 + 0.02, q * 4.9); m.box(34, 0.26, 0.22, 0xbdb5a6, 0, -0.1, q * 3.3); } for (let i = -8; i <= 8; i++) m.box(1.1, 0.02, 0.14, 0xfff6e0, i * 2, -0.01, 0);
+      for (let k = 0; k < 40; k++) { const a = k * 2.4, s = 4 + abs(sin(k * 3.1)) * 2.5; m.add(G.SPHERE, k % 3 ? 0xf4f6fb : 0xe3e9f4, (k - 20) * 0.9, -1.4 - abs(sin(k * 1.9)) * 0.8, sin(a) * 4.4, 0, k, 0, s, s * 0.45, s); }
+      for (const x of [-8.5, 8.5]) { for (const q of [-1, 1]) { m.add(G.CYL, 0xff5c8a, x, 3, q * 6.2, 0, 0, 0, 0.14, 6, 0.14); m.add(G.SPHERE, 0xffc21f, x, 6.1, q * 6.2, 0, 0, 0, 0.4, 0.4, 0.4); } for (let i = 0; i < 16; i++) { const z = -6 + i * 0.8, y = 5.9 - sin(i / 15 * PI) * 0.7; m.add(G.CONE, [0xff5c8a, 0xffe14d, 0x35c06a, 0x38bdf8, 0x9b5cf6][i % 5], x, y - 0.25, z, PI, PI / 2, 0, 0.55, 0.55, 0.06); } }
+    },
     n5plate(m) { m.add(G.CYL, 0x50647a, 0, -0.1, 0, 0, 0, 0, 10.4, 0.2, 10.4); m.add(G.CYL, 0xd99a1e, 0, -0.16, 0, 0, 0, 0, 10.8, 0.12, 10.8); for (let k = 0; k < 30; k++) { const a = k * 2.4, r = 1 + Math.sqrt(k / 30) * 4.4, s = 2.6 + abs(sin(k * 3.1)) * 1.8; m.add(G.SPHERE, k % 3 ? 0x707a8a : 0x626e82, cos(a) * r, -1.1 - abs(sin(k * 1.9)) * 0.9 + r * 0.09, sin(a) * r, 0, k, 0, s, s * 0.55, s); } },   // a cake plate on a cloud
   });
+
+  // Vera's drawing: the floors of things you really did fall onto it, one after another
+  function towerTalk(G2) {
+    const got = G2 && G2.tower ? G2.tower.keys().slice().sort((a, b) => (b.got ? 1 : 0) - (a.got ? 1 : 0)).map(q => q.key).slice(0, 7) : [], K1 = 0.105, H1 = 3.4 * K1;
+    const fall = (S, i, t) => { const m = S.F && S.F[i]; if (!m || t < 0) return; S.show('f' + i); const e = Math.min(1, t / 0.55), y = 0.09 + i * H1; S.move('f' + i, 0, y + 3.2 * (1 - e * e), 0, (1 - e) * 1.6 + sin(i * 2.1) * 0.07); m.scale.set(K1 * (1 + (e >= 1 ? Math.max(0, 0.16 - (t - 0.55) * 0.7) : 0)), K1 * (1 - (e >= 1 ? Math.max(0, 0.2 - (t - 0.55) * 0.9) : 0)), K1 * (1 + (e >= 1 ? Math.max(0, 0.16 - (t - 0.55) * 0.7) : 0))); if (e >= 1) S.once('l' + i, () => { S.sfx('pop'); S.fx('✨', 0, y + 0.3, 0, 4, { spread: 2, up: 2, size: 0.4 }); }); };
+    return { lines: D.TOWER.MISSION.intro,
+      setup(S) { S.F = G2.tower.mini(got).map((g, i) => { g.scale.setScalar(K1); S.mesh('f' + i, g, [0, 0, 6]); S.show('f' + i, false); return g; });
+        const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#2459a8'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(255,255,255,.28)'; for (let i = 0; i <= 512; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(150, 150, 212, 212); g.setLineDash([14, 10]); g.strokeRect(118, 118, 276, 276); for (const [x, y] of [[150, 150], [362, 150], [150, 362], [362, 362]]) { g.beginPath(); g.ellipse(x, y, 26, 40, 0, 0, TAU); g.stroke(); } g.fillStyle = '#fff'; g.font = '700 30px Fredoka, system-ui'; g.textAlign = 'center'; g.fillText('4 shoes', 256, 92); g.fillText('and then UP', 256, 452);
+        const sheet = new window.THREE.Mesh(new window.THREE.PlaneGeometry(3, 3).rotateX(-PI / 2), new window.THREE.MeshLambertMaterial({ map: new window.THREE.CanvasTexture(c) })); sheet.userData.own = 1; S.mesh('sheet', sheet, [0, 0, 0.05]); S.sheet = sheet; S.mood('vera', 'joy'); },
+      beats: [
+        { secs: 2.8, cam: { a: [0.4, 3.4, 7.4], b: [0.2, 2.3, 5.6], la: [0, 0.9, 0], fa: 50, fb: 44 }, start(S) { S.pose('vera', 'cBow' in B ? 'cBow' : 'cHips'); S.sfx('whoosh'); }, tick(S, t) { const k = ease(0.3, 1.5, t); S.sheet.scale.set(1, 1, Math.max(0.02, k)); } },
+        { line: 0, cam: { a: [-0.5, 1.5, 3.1], b: [-0.9, 1.5, 2.6], la: 'vera', fa: 40, fb: 33 }, start(S) { S.pose('vera', 'cPoint'); } },
+        { line: 1, cam: { a: [0.6, 1.5, 3.3], b: [0.9, 1.5, 2.9], la: 'me', fa: 38, fb: 32 }, start(S) { S.pose('me', 'cText'); S.hold('me', 'phone'); S.pose('vera', 'cFold'); } },
+        { line: 2, cam: { a: [0.3, 1.5, 5.4], b: [0.1, 1.6, 4.6], la: [0, 0.9, 0], fa: 44, fb: 40 }, start(S) { S.hold('me', null); S.pose('me', 'sGasp'); S.face(['me', 'vera'], [0, 0]); S.pose('vera', 'cConduct'); }, tick(S, t) { for (let i = 0; i < 4; i++) fall(S, i, t - 0.5 - i * 0.8); } },
+        { line: 3, cam: { a: [-1.9, 1.3, 3.3], b: [-1.3, 1.7, 3.2], la: [0, 1.1, 0], fa: 44, fb: 42 }, start(S) { S.pose('vera', 'cLost'); S.pose('me', 'cLaugh'); }, tick(S, t) { for (let i = 0; i < 7; i++) fall(S, i, i < 4 ? 9 : t - 0.3 - (i - 4) * 0.6); } },
+        { line: 4, cam: { a: [2.4, 0.8, 3.0], b: [0.4, 3.9, 4.4], la: [0, 1.0, 0], lb: [0, 2.0, 0], fa: 46, fb: 50 }, start(S) { S.pose('vera', 'cHips'); S.pose('me', 'cheer'); S.mood('me', 'joy'); S.tune(TUNE.fanfare, { bpm: 110 }); }, tick(S, t) { for (let i = 0; i < 7; i++) fall(S, i, 9); S.every('p', 0.3, () => S.paper(S.rand(-1.5, 1.5), 4, S.rand(-1, 1), 3, { up: 1 })); } },
+      ] };
+  }
+  // the first parade: for once somebody else sees what you see
+  const SEES = ['Sam: So that is what you see. How interesting!', 'Sam: You are very talented.', 'Sam: You have a wonderful imagination.'];
+  function seen(G2) {
+    const love = G2 && !G2.save.partner ? 'max' : 'sam', id = (G2 && G2.save.parade && G2.save.parade.last) || 'agent', d = D.PARADE.SHOW[id] || D.PARADE.STORY[id];
+    const X = [-13, 15]; let T0 = 0; const roll = (S, x, dt) => { S.fx0 = x; S.move('float', x, 0, -4.7, -PI / 2 - 0.35); S.FL.tick(dt, S.tt, 1.5); S.BL.forEach((b, i) => { S.move('b' + i, x + 5 + i * 2.6, 3.7 + sin(S.tt * 1.5 + i) * 0.3, -4.6 + (i % 2 ? 0.9 : -0.9), -PI / 2 - 0.5); b.tick(dt, S.tt, i); }); S.BT.forEach((b, i) => S.move('t' + i, x - 4.4 - i * 1.25, abs(sin(S.tt * 5 + i)) * 0.45, -4.7 + (i % 2 ? 0.8 : -0.8), -PI / 2 - 0.6)); };
+    return { lines: SEES.map(l => (love === 'max' ? l.replace('Sam:', 'Max:') : l)).concat(D.PARADE.MISSION.outro),
+      setup(S) { S.tt = 0; S.FL = G2.parade.float(id); S.mesh('float', S.FL.obj, [-13, -3.3, 0]); S.BL = d.figs.map((k, i) => { const b = G2.parade.balloon(k, 1.9); S.mesh('b' + i, b.obj, [-9, -3, 3.7]); return b; }); S.BT = [0, 1, 2, 3].map(i => { const b = G2.parade.bit(d.bits[i % d.bits.length], 1.0); S.mesh('t' + i, b, [-16, -3, 0]); return b; }); S.mood(S.crowd([love]), 'joy'); S.x = -9; roll(S, S.x, 0.01); },
+      tick(S, t, dt) { S.tt += dt; S.x += dt * 1.15 * (S.x > -1.5 && S.x < 0.6 ? 0.25 : 0.8); roll(S, Math.min(S.x, X[1]), dt); S.every('conf', 0.22, () => S.paper(S.rand(-6, 6), 5.5, Math.random() < 0.6 ? S.rand(-7, -4.5) : S.rand(3, 5), 3, { up: 1, spread: 1 })); },
+      beats: [
+        { secs: 4.6, cam: { a: [2.2, 1.9, 6.6], b: [0.9, 1.75, 5.0], la: [-2.2, 2.9, -4.6], lb: [-0.8, 3.0, -4.6], fa: 58, fb: 54 }, start(S) { S.tune(TUNE.polka, { bpm: 150, vol: 0.05 }); S.pose(love, 'cListen'); } },
+        { secs: 2.6, cam: { a: [0.5, 1.5, -2.0], b: [0.5, 1.48, -1.3], la: love, fa: 42, fb: 34 }, start(S) { S.pose(love, 'sGasp'); S.mood(love, 'surprised'); } },
+        { line: 0, cam: { a: [0.2, 1.5, -1.3], b: [0.3, 1.5, -1.0], la: love, fa: 36, fb: 31 }, start(S) { S.pose(love, 'cListen'); S.mood(love, 'joy'); } },
+        { secs: 3.4, cam: { a: [1.6, 0.6, 0.0], b: [1.0, 0.9, -0.3], la: (t, k, S) => [S.fx0 * 0.8, 3.2, -4.7], fa: 62, fb: 56 }, start(S) { S.pose('e1', 'cHail'); S.firework(-4, -9, 12); S.firework(4, -9, 13); } },
+        { line: 1, cam: { a: [-0.9, 1.52, -1.15], b: [-0.7, 1.5, -0.85], la: love, fa: 38, fb: 33 }, start(S) { S.face(love, 'me'); S.face('me', love); S.pose(love, 'cClap'); S.pose('me', 'sSwoon'); } },
+        { line: 2, cam: { a: [1.5, 1.5, -1.4], b: [1.1, 1.48, -1.2], la: 'me', fa: 42, fb: 37 }, start(S) { S.pose(love, 'sSwoon'); S.mood('me', love === 'sam' ? 'love' : 'joy'); S.pose('me', 'cHips'); } },
+        { secs: 2.8, cam: { a: [0.3, 1.5, -2.3], b: [0.1, 1.7, -2.8], la: [0, 1.15, 0.6], fa: 42, fb: 48 }, start(S) { S.at('me', -0.24, 0.6); S.at(love, 0.24, 0.6); S.face('me', love); S.face(love, 'me'); S.pose(['me', love], 'cHug'); S.pose(['e0', 'e1', 'e2', 'e3'], 'sJump'); S.fx(love === 'sam' ? '💗' : '🎉', 0, 2, 0.6, 6, { spread: 1.5, up: 3 }); } },
+        { line: 3, cam: { a: [1.3, 1.5, -1.5], b: [1.6, 1.5, -1.1], la: 'coco', fa: 42, fb: 36 }, start(S) { S.pose('coco', 'cheer'); S.pose(['me', love], 'cListen'); S.face('coco', 'me'); } },
+        { line: 4, cam: { a: [1.2, 1.6, -0.5], b: [1.5, 1.55, -0.4], la: 'coco', fa: 38, fb: 33 }, start(S) { S.pose('coco', 'cConduct'); } },
+        { secs: 3.2, cam: { a: [0, 2.2, 5.4], b: [0, 3.0, 7.4], la: [0, 2.9, -4.7], fa: 56, fb: 62 }, start(S) { S.hour(20.0); S.x = -1.6; S.at('me', -0.45, 0.6); S.at(love, 0.5, 0.6); S.face(['me', love, 'coco'], [0, -6]); S.pose(['me', love], 'cheer'); S.pose('coco', 'sJump'); S.tune(TUNE.fanfare, { bpm: 120 }); }, tick(S, t) { fireworks(S, 0.5, 9); } },
+      ] };
+  }
 
   const scenes = {
     'needs:scene': Object.assign({ card: ['🎂', 'The five floors'], who: 'max', sky: 46, r: 6, hour: 11,
       cast: { max: { at: [-3.1, 1.3], face: 'me' }, me: { at: n5top(0).slice(0, 2), face: 'max', pose: 'cListen' } },
       things: [['plate', 'n5plate', [0, 0]]].concat(...[0, 1, 2, 3, 4].map(k => ['c', 'g', 'p'].map(s => [s + k, 'n5floor', [0, N5.Z, k * N5.H], { tint: { k, s }, hide: 1 }]))),
       all: [N5.INTRO, N5.END].concat(N5.FLOOR, N5.HERE, N5.PART), plan: needs }, needs(null, 'tour')),
+
+    // ================================================================== what money is for (cft-tower.js, cft-parade.js, 2027-01-01)
+    'c7-tower:intro': { ...towerTalk(null), card: ['📐', 'Vera has a drawing'], sky: 40, r: 6, hour: 10.5,
+      cast: { vera: { at: [-2.1, 0.9], face: 'me', pose: 'cHips' }, me: { at: [2.0, 1.1], face: 'vera', pose: 'cListen' } },
+      things: [['plate', 'n5plate', [0, 0]]], all: D.TOWER.MISSION.intro, plan: towerTalk },
+    'c7-parade:outro': { ...seen(null), card: ['🎊', 'Everybody can see them'], sky: 34, r: 6, hour: 15.5, who: 'coco',
+      cast: { me: { at: [-0.45, 0.6], face: [0, -6], pose: 'cHips' }, sam: { at: [0.5, 0.6], face: [0, -6], pose: 'cListen', if: s => !!s.partner }, max: { at: [0.5, 0.6], face: [0, -6], pose: 'cListen', if: s => !s.partner }, coco: { at: [3.4, 0.2], face: [0, -6], pose: 'cConduct' },
+        e0: { extra: 7611, at: [-3.2, 0.9], face: [0, -6], pose: 'cheer' }, e1: { extra: 7614, kid: 1, at: [-2.2, 0.5], face: [0, -6], pose: 'sJump' }, e2: { extra: 7618, at: [6.1, 0.9], face: [0, -6], pose: 'cClap' }, e3: { extra: 7621, at: [-4.6, 0.6], face: [0, -6], pose: 'cClap' }, e4: { extra: 7627, at: [-3.9, -8.7], face: [0, 6], pose: 'cheer' }, e5: { extra: 7631, at: [3.6, -8.8], face: [0, 6], pose: 'sJump' }, e6: { extra: 7634, kid: 1, at: [0.4, -8.7], face: [0, 6], pose: 'cheer' } },
+      things: [['street', 'paStreet', [0, -4.4]]], all: SEES.concat(SEES.map(l => l.replace('Sam:', 'Max:')), D.PARADE.MISSION.outro), plan: seen },
 
     // ================================================================== yes
     'c5-ask:outro': {

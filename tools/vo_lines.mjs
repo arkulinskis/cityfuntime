@@ -95,6 +95,7 @@ if (!TALES && D.PAYBACK) {
   for (const id in D.REST.BOSS) { const b = D.REST.BOSS[id], v = D.REST.VOICE[id] || id; add(v, b.taunt, '', 'scene'); add(v, D.REST.see, '', 'scene'); add('sam', b.rumor, '', 'scene'); add('above', b.god, '', 'scene'); }   // cft-rest-data.js
 for (const k in D.TAXMAN.t.LINES) for (const l of D.TAXMAN.t.LINES[k]) add('taxman', l, '', 'scene');   // the tax man (cft-taxman-data.js)
   for (const k in D.SWEET.EV) for (const l of D.SWEET.EV[k].l) add('sam', l, '', 'scene');
+  for (const l of D.PARADE.SAY) { add('sam', l, '', 'scene'); add('max', l, '', 'scene'); } for (const l of D.PARADE.COCO) add('coco', l, '', 'scene');   // cft-parade-data.js
 }
 if (!TALES && D.CLUB) for (const id in D.CLUB.SAY) for (const l of D.CLUB.SAY[id]) add(id, l, '', 'scene');   // inside a dance club (cft-club.js)
 // the announcer (C.SHOUT): every good-news banner said out loud, then a cheer

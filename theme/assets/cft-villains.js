@@ -63,6 +63,7 @@ window.CFTVillains = { attach(G, api) {
 
   // ------------------------------------------------------------------ the page
   const face = (id, c) => { const i = V.FACES.indexOf(id); return '<i class="cft-vface ' + (c || '') + '" style="background-position:' + (i % 6) * 20 + '% ' + (Math.floor(i / 6) * 100 / 3).toFixed(2) + '%"></i>'; };
+  S.face = face;
   const bar = (n, all) => '<div class="cft-bar"><i style="width:' + Math.min(100, n / all * 100).toFixed(1) + '%"></i></div>', up = s => s.charAt(0).toUpperCase() + s.slice(1);
   const gift = q => V.WON[q.id] || (q.t.won && q.t.won[1]) || '';
   function big(q, esc) {   // the one you look at, at the top
