@@ -136,7 +136,8 @@ SEO = {
   "https://arvifun.com/",
   "Games, creative studios and apps for doing things together with friends and family."
  ],
- "updated": "2026-12-27",
+ "sitemap_extra": ["/guide", "/guide/play", "/guide/missions", "/guide/villains", "/guide/bosses", "/guide/figments", "/guide/events", "/guide/crews", "/guide/weapons", "/guide/people", "/guide/money", "/guide/city", "/guide/collect"],
+ "updated": "2027-01-02",
  "icon": "icon-512.png",
  "colors": {
   "bg": "#6b4eff",

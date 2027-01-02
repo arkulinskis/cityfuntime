@@ -440,6 +440,7 @@ native_deps:
     <template id="cft-first"><div class="ui-shell signed-out"><header class="ui-header"><div class="ui-header-in"><a class="ui-brand" href="#landing" aria-label="City Fun Time home">
     <img src="_/theme/icon.svg" alt="" width="32" height="32"><span>City Fun Time</span>
     </a><div class="ui-header-right"><div class="ui-row">
+    <a class="ui-btn ghost" href="/guide">Game guide</a>
     <a class="ui-btn ghost" href="#auth">Sign in</a>
     <a class="ui-btn primary" href="#auth/signup">Get started</a>
     </div></div></div></header><div class="page-landing"><section class="lp-hero">
