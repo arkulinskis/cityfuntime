@@ -614,7 +614,7 @@ native_deps:
     <meta name="cft-asset" content="_/theme/cft-parade-data.js?v=615bc06774">
     <meta name="cft-asset" content="_/theme/cft-parade.js?v=506f6f6266">
     <meta name="cft-asset" content="_/theme/cft-game.js?v=b77989f1bb">
-    <meta name="cft-asset" content="_/theme/cft-clothes.js?v=ec0602d49e">
+    <meta name="cft-asset" content="_/theme/cft-clothes.js?v=cf47b11b9b">
     <meta name="cft-asset" content="_/theme/cft-cast-outfits.js?v=2fa674d9c4">
 package_name: City_Fun_Time
 runtime_options:

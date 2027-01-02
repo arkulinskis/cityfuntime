@@ -147,7 +147,7 @@ window.__funOut = []; window.__funDone = false;
     go(pd.obj.position.x + 1, pd.obj.position.z); sim(1);
     const it = G.peek();
     ok(!!it && /stranger/.test(it.t), 'next to a passer-by, E offers to talk: ' + (it && it.t));
-    Math.random = () => 0.01;                    // charm always works in tests
+    let nth = 0; Math.random = () => 0.01 + (nth = (nth + 1) % 997) * 1e-6;  /* never twice the same: three.js makes its ids with it, and a model that loads now would mix up its materials */                    // charm always works in tests
     const pj = F.pedMenu(pd); await drain(/joke/); await pj; await sleep(4700);
     ok(c('jokes') === 1, 'told a joke (they laughed)');
     const pf = F.pedMenu(pd); await drain(/Flirt/); await pf; await sleep(3300);

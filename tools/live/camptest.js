@@ -162,7 +162,8 @@ window.__campOut = []; window.__campDone = false;
     ok(s.camp.ammo === 0 && c('shots') === shots0, 'out of ammo: no shot (you bonk with it instead)');
     K.collect({ type: 'ammo' });
     ok(s.camp.ammo >= T.ammoCrate, 'an ammo crate refills (' + s.camp.ammo + ')');
-    sim(120);
+    K.test.crates.forEach(k => { k.dead = 0.0001; }); K.test.crates.length = 0;   // the old ones were placed round where you stood before this test moved you
+    sim(240);
     const cr = K.test.crates.filter(k => !k.dead);
     ok(cr.length > 0 && cr.every(k => Math.hypot(k.x - pp.x, k.z - pp.z) > T.crateMin * 0.7), 'ammo crates wait around town, away from you (' + cr.length + ', nearest ' + Math.round(Math.min(...cr.map(k => Math.hypot(k.x - pp.x, k.z - pp.z)))) + ' m)');
     s.equip.weapon = null;
