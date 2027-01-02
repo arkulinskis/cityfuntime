@@ -667,7 +667,7 @@ function mount(root, opts) {
   G.getM = getM;
   G.activeMissions = () => Object.keys(save.m).filter(id => save.m[id].s === 'active' && getM(id));
   // the campaign (cft-camp.js) keeps the map tidy: 1 mission first, then 3, never more than 5 on the map (open + active)
-  G.openMissions = () => { let all = Object.keys(save.m).filter(id => save.m[id].s === 'open' && getM(id) && ((getM(id).req || {}).kids || 0) <= save.kids.length); /* an only child is a baby: what a toddler asks for waits */ if (G.blocks) all = G.blocks.pick(all); return G.camp ? G.camp.capOpen(all) : all; };
+  G.openMissions = () => { let all = Object.keys(save.m).filter(id => save.m[id].s === 'open' && getM(id)); if (G.blocks) all = G.blocks.pick(all); return G.camp ? G.camp.capOpen(all) : all; };
   // the story has started (the first mission is done), or the campaign's opening chaos is running
   G.storyOn = () => !!((save.m['c1-couch'] && save.m['c1-couch'].s === 'done') || (G.camp && G.camp.inIntro()));
   // a crazy thing from the campaign's list (D.CAMPAIGN.WILD) is switched on: every finished mission adds one
