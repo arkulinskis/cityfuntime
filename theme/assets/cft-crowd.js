@@ -55,10 +55,11 @@ function create(ctx) {
   const G = Object.assign({ RING: new THREE.TorusGeometry(0.42, 0.08, 8, 22).toNonIndexed() }, G0);   // the shapes a thing is made of
   const ACTS = window.CFTStreetActs({ THREE, TAU, sin, cos, max, min, abs, floor: Math.floor, rand, pick, ease, beat, ARM, ik, stand, bow, level, sitLegs, sit, to, G, burst: (...a) => W.burst(...a) });
   const P = ACTS.poses, LOOKS = ACTS.looks, MAKE = ACTS.props, SCENES = ACTS.scenes, LOWP = {}; for (const k of ACTS.low) LOWP[k] = true;
+  const FAM = { stroller: 1, babyup: 1, babyzz: 1, crib: 1 };   // sculpted with each other (tools/models_family.py, its own pack)
   function thing(kind, col) {
     const key = kind + (col || ''); let g = geos[key];
     if (!g) { const m = mk(); MAKE[kind](m, col); g = geos[key] = W.keepGeo(m.build()); }
-    const o = new THREE.Mesh(g, MAT.vc); o.castShadow = !ctx.LOW; return W.handPiece(o, 'h_c_' + kind, col);   // the modelled one (tools/models_hand.py) as soon as it is in
+    const o = new THREE.Mesh(g, MAT.vc); o.castShadow = !ctx.LOW; return W.handPiece(o, (FAM[kind] ? 's_fam_' : 'h_c_') + kind, col);   // the modelled one (tools/models_hand.py) as soon as it is in
   }
   function hold(p, kind, col) {
     const u = p.fig.userData; if (u.heldK === (kind || null)) return;

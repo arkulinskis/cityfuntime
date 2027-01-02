@@ -801,7 +801,7 @@ M('c8-stroll', 8, 'Stroller Derby', 'sam', 'home', { m: ['c8-baby'] }, [
   'Sam: The baby only sleeps when we\'re moving. Take them for a long walk, 1 km on foot. Bring the family along.',
 ], [{ do: 'walk', m: 1000, text: 'Walk 1 km on foot with the family' }],
 ['Sam: Out like a light. You\'re a natural parent.'], { xp: 500, happy: 10, stats: { fit: 1 } });
-M('c8-school', 8, 'First Day of School', 'sam', 'home', { m: ['c8-stroll'], lvl: 14 }, [
+M('c8-school', 8, 'First Day of School', 'sam', 'home', { m: ['c8-second'], lvl: 14 }, [
   'Sam: Can you believe it? {kid} starts school today! Walk them to {place}.',
 ], [{ do: 'escort', who: 'kid', to: 'school', text: 'Walk {kid} to school 🎒' }],
 ['{kid}: Bye! Love you! Don\'t embarrass me!'], { xp: 600, happy: 12 });
@@ -817,7 +817,7 @@ M('c8-picnic', 8, 'Family Picnic', 'sam', 'home', { m: ['c8-stroll'] }, [
   'Sam: Picnic day! Get a picnic basket at a grocery store, then take the whole family to a park.',
 ], [{ do: 'buy', item: 'picnic', text: 'Buy a picnic basket 🧺' }, { do: 'go', to: 'park', family: true, text: 'Picnic at {place} with the family' }],
 ['Sam: Sun, sandwiches and the people I love. Perfect day.'], { xp: 600, happy: 20, items: { picnic: -1 } });
-M('c8-second', 8, 'Double Trouble', 'sam', 'home', { m: ['c8-teddy'] }, [
+M('c8-second', 8, 'Double Trouble', 'sam', 'home', { m: ['c8-stroll'] }, [
   'Sam: Sooo... what do you think about baby number two? We\'d need a bigger place, a loft or better.',
 ], [{ do: 'own', what: 'apt', n: 4, text: 'Move to a loft or better' }, { do: 'escort', who: 'sam', to: 'clinic', text: 'Get Sam to {place}!' }],
 ['Two kids! Twice the love, half the sleep. 👶👶'], { xp: 2500, happy: 25, kid: true });
@@ -1331,8 +1331,8 @@ S('s-king-blob', 'Long Wobble the King', 'bouchard', 'community', { m: ['s-night
 S('s-charity', 'Too Many Zeros', 'rosa', 'community', { m: ['c2-room'] }, ['Rosa: I run a kitchen here. Everybody eats, nobody pays, and the pot has a hole in it.',
   'Rosa: And you, you are getting rich. I hear a man in a tall hat visits people with a million. He takes half! So do not have a million. Have friends.'],
   [{ do: 'pay', money: 100, at: 'community', text: 'Give $100 for a new pot at {place} 🍲' }, { do: 'deliver', item: 'sauce', to: 'addr', n: 3, text: 'Bring lunch to 3 neighbours ({n} left)' },
-   { do: 'choice', key: 'charity', who: 'rosa', at: 'community', text: 'Tell Rosa how it went', say: ['Rosa: They ate? All of it? Good. Now, listen. I have a very big jar.', 'Rosa: When your money comes near a million, the extra can fall in the jar by itself. The man in the hat finds nothing to count.'],
-     q: 'Give away whatever would make you a millionaire?', opts: [{ v: 'auto', t: '🫙 Yes, straight into the jar', reply: ['Rosa: Good. You sleep well, the street eats well, and he can go and count pigeons.'] }, { v: 'self', t: '✋ I will give when I want to', reply: ['Rosa: Also good. The jar is here, and at the bank. It does not run away.'] }] }],
+   { do: 'choice', key: 'charity', who: 'rosa', at: 'community', text: 'Tell Rosa how it went', say: ['Rosa: They ate? All of it? Good. Now, listen. I have a very big jar.', 'Rosa: If you like, everything you earn falls in the jar by itself. The man in the hat finds nothing to count.'],
+     q: 'Let everything you earn go to the kitchen? (Any bank can change it back.)', opts: [{ v: 'auto', t: '🫙 Yes, straight into the jar', reply: ['Rosa: Good. You sleep well, the street eats well, and he can go and count pigeons.'] }, { v: 'self', t: '✋ I will give when I want to', reply: ['Rosa: Also good. The jar is here, and at the bank. It does not run away.'] }] }],
   ['Rosa: You can change your mind any day, here or at the bank. Now sit. You are too thin.'], { xp: 300, happy: 10, rel: { rosa: 10 } });
 S('s-soup', 'The Street Remembers', 'rosa', 'bakery', { m: ['c1-rosa'] }, ['Rosa: You see the people on the corners, yes? Marcel, Dolores, the Captain? They are neighbours too.',
   'Rosa: A coin, a sandwich, five minutes of listening. Help three of them. This is how a street stays a street.'],
@@ -2932,6 +2932,9 @@ for (const k in D.WEAPON_DEFAULTS.melee) if (typeof D.SLAP[k] !== 'number') D.SL
 
 // ======================================================== the formulas (one copy: the game and the Admin > Balance wiki both use them)
 D.calc = {
+  // A baby or a toddler? One rule for the whole game (the user, 2027-01-01): the youngest is the baby (crib at home, stroller outside, never on foot), all the others
+  // are toddlers who walk. The next baby makes the one before a toddler. A first child who already went to school (older saves) stays one
+  baby: (s, i) => i === (s.kids || []).length - 1 && !(i === 0 && s.m && s.m['c8-school']),
   // everything that makes you faster for good, added up -> what you really get: always less than cap, each bit less than the one before
   speedMore(more) { const c = D.TUNE.speed.cap; return more > 0 ? c * (1 - Math.exp(-more / c)) : more; },
   P: () => D.TUNE.player,

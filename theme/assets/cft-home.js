@@ -117,6 +117,7 @@ function attach(G, api) {
       document.addEventListener('keyup', up, true); window.addEventListener('blur', calm);
     };
 
+    const baby = s.kids.length && G.isBaby(s.kids.length - 1), crib = tier && (baby || own('crib') && tier > 1);   // a baby always has its crib, in every home of yours
     // ---- where everything goes: [x, z, angle] per thing you own (or that belongs to the place)
     function PLAN() {
       const q = {}, tv = R.tv, bx = w / 2 - (tier > 1 && own('bed') ? 1.25 : 0.95);
@@ -129,7 +130,7 @@ function attach(G, api) {
       if (own('plant_home') || tier === 3) q.plant = [bx - (own('bed') ? 1.35 : 0.95), 0.45];
       if (own('art') && tier > 1) q.art = [R.art || 0, 0];
       if (own('aquarium') && tier > 1) q.aquarium = [-w / 2 + 0.36, 2.5];
-      if (own('crib') && tier > 1) q.crib = [w / 2 - 0.6, 3.25];
+      if (crib) q.crib = [w / 2 - 0.6, 3.25];
       if (own('piano') && tier > 2) q.piano = [-w / 2 + (tier > 3 ? 2.5 : 1.9), d - (tier > 3 ? 2.6 : 2.2)];
       if (own('hottub') && tier > 3) q.hottub = [w / 2 - 2.6, d - 1.9];
       for (const [i, id] of ['bicycle', 'kickscooter', 'skateboard'].entries()) if (own(id)) q['ride' + i] = [id, -w / 2 + 0.3, d - 2.35 - i * 0.62];
@@ -193,10 +194,10 @@ function attach(G, api) {
           const fish = [0xff7a1f, 0xffd23f, 0xff5c8a, 0x7a5cff, 0xff7a1f].map((c, i) => { const p = K.parts(), b = ball(0.06, 10); b.scale(0.5, 0.75, 1.2); p.add(b, c, 0, 0, 0); const tl = new THREE.ConeGeometry(0.05, 0.08, 4); tl.rotateX(Math.PI / 2); tl.scale(0.3, 1, 1); p.add(tl, c, 0, 0, 0.095); p.add(ball(0.012, 6), 0x111111, 0.026, 0.015, -0.045); p.add(ball(0.012, 6), 0x111111, -0.026, 0.015, -0.045); const m = p.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.i = i; scene.add(m); return m; });
           ticks.push(dt => { rush = Math.max(0, rush - dt); for (const m of fish) { const i = m.userData.i, q = t * (0.5 + i * 0.13) + i * 2, zz = rush ? Math.sin(q * 3) * 0.12 : Math.sin(q) * 0.5, dir = rush ? Math.cos(q * 3) : Math.cos(q); m.position.set(x + Math.sin(q * 1.7) * 0.1, rush ? 1.2 + Math.sin(t * 9 + i) * 0.03 : 0.85 + i * 0.07 + Math.sin(q * 2.3) * 0.04, z + zz); m.rotation.y = dir > 0 ? Math.PI : 0; } });
           spot('aquarium', x + 0.65, z, 0.85, '🐠 Feed the fish', () => { rush = 4; say(daily('fish', 2) ? 'They remember you. For three seconds, but still.' : 'Seconds! They act like they never eat.'); chirp(700, 1100, 0.15, 'sine', 0.07); }); },
-        crib(x, z) { shadow(x, z, 1.4, 1.7); solid(x, z, 0.8, 1.2); for (const q of [-1, 1]) { add(rbox(0.76, 0.05, 0.05, 0.02), 0xffffff, x, 0.92, z + q * 0.58); add(rbox(0.76, 0.05, 0.05, 0.02), 0xffffff, x, 0.3, z + q * 0.58); add(rbox(0.05, 0.05, 1.16, 0.02), 0xffffff, x + q * 0.38, 0.92, z); add(rbox(0.05, 0.05, 1.16, 0.02), 0xffffff, x + q * 0.38, 0.3, z); for (let i = 0; i < 7; i++) add(cyl(0.013, 0.013, 0.6, 6), 0xffffff, x + q * 0.38, 0.61, z - 0.48 + i * 0.16); for (const r of [-1, 1]) add(cyl(0.03, 0.03, 1.0, 8), 0xffffff, x + q * 0.38, 0.5, z + r * 0.58); } add(rbox(0.7, 0.12, 1.1, 0.05), 0xbfe3ff, x, 0.4, z); add(rbox(0.66, 0.08, 0.7, 0.04), 0xffd1e3, x, 0.48, z + 0.16);
-          const mob = new THREE.Group(); mob.position.set(x, 1.5, z); scene.add(mob); ['🌙', '⭐', '🦆'].forEach((e, i) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.font = '46px "cft-emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 35); }), transparent: true })); q.scale.setScalar(0.2); q.position.set(Math.cos(i / 3 * TAU) * 0.22, 0, Math.sin(i / 3 * TAU) * 0.22); mob.add(q); }); ticks.push(dt => { mob.rotation.y += dt * 0.7; });
+        crib(x, z) { shadow(x, z, 1.4, 1.7); solid(x, z, 0.8, 1.2); const bed = W.crowd.make('crib'); bed.position.set(x, 0, z); scene.add(bed);   // tools/models_family.py
+          const mob = new THREE.Group(); mob.position.set(x, 1.72, z); scene.add(mob); ['🌙', '⭐', '🦆'].forEach((e, i) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.font = '46px "cft-emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 35); }), transparent: true })); q.scale.setScalar(0.2); q.position.set(Math.cos(i / 3 * TAU) * 0.22, 0, Math.sin(i / 3 * TAU) * 0.22); mob.add(q); }); ticks.push(dt => { mob.rotation.y += dt * 0.7; });
           // the youngest lies in it (2026-12-30): awake until you sing, then asleep, breathing
-          let sung = -99; const kid = s.kids[s.kids.length - 1], lay = kid && s.day - kid.born <= 12 && W.crowd && W.crowd.make ? ['babyup', 'babyzz'].map(k => { const o = W.crowd.make(k); o.position.set(x, 0.42, z); o.rotation.y = 0; scene.add(o); return o; }) : null;
+          let sung = -99; const kid = s.kids[s.kids.length - 1], lay = kid && baby ? ['babyup', 'babyzz'].map(k => { const o = W.crowd.make(k); o.position.set(x, 0.5, z); scene.add(o); return o; }) : null;
           if (lay) ticks.push(() => { const zz = t - sung > 1.6 && t - sung < 90 || s.clock > 20 || s.clock < 7; lay[0].visible = !zz; lay[1].visible = zz; lay[1].scale.y = 1 + Math.sin(t * 1.6) * 0.05; lay[0].rotation.z = Math.sin(t * 3) * 0.05; });
           spot('crib', x - 0.75, z, 0.8, '🍼 Lullaby', () => { sung = t; [523, 659, 784, 659, 523, 392].forEach((f, i) => setTimeout(() => chirp(f, f, 0.5, 'sine', 0.07), i * 330)); say(s.kids.length ? s.kids[s.kids.length - 1].name + ' hums along, off key. Just like you.' : 'You sing to the empty crib. It is good practice.'); daily('crib', 2); }); },
         piano(x, z) { const g = at(x, z, Math.PI), B = 0x16131c; shadow(x, z, 2.6, 2.6); solid(x, z - 0.1, 1.55, 1.5); const sh = new THREE.Shape(); sh.moveTo(-0.75, 0.4); sh.lineTo(0.75, 0.4); sh.lineTo(0.75, -0.2); sh.bezierCurveTo(0.75, -0.7, 0.15, -0.5, 0.05, -1.0); sh.bezierCurveTo(-0.05, -1.3, -0.75, -1.3, -0.75, -0.8); sh.closePath(); const body = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, curveSegments: 14 }); body.rotateX(Math.PI / 2);
@@ -231,7 +232,7 @@ function attach(G, api) {
       const { add, rbox, sheet, emo } = k, items = Object.keys(s.owned).filter(q => s.owned[q] && D.ITEMS[q] && (D.ITEMS[q].type === 'gear' || D.ITEMS[q].type === 'vehicle' || D.ITEMS[q].type === 'license')).sort((a, b) => D.ITEMS[b].p - D.ITEMS[a].p), rows = h > 3.2 ? 3 : 2, y0 = 1.35;
       const put = (side, z, i, e, name) => { const y = y0 + (i % rows) * 0.52, x = side * (w / 2 - 0.03); add(rbox(0.05, 0.46, 0.46, 0.015), [0xd9a441, 0x6b4eff, 0xf4efe6][(i + (side > 0 ? 1 : 0)) % 3], x, y, z, 0, false); sheet(0.37, 0.37, emo(e, ['#fff8ea', '#ffe9f1', '#e6f6ff', '#eafbe4'][i % 4]), x - side * 0.03, y, z, 0, -side * Math.PI / 2); o.frames.push({ side, z, name }); };
       o.frames = []; let i = 0; const left = [], right = [];
-      for (let z = (own('aquarium') && tier > 1 ? 3.6 : 1.7); z < d - 2.1; z += 0.56) left.push(z); const film = (G.cinema ? G.cinema.films : []).filter(f => (s.cinema && s.cinema.seen || {})[f.id]).slice(0, tier ? 3 : 1), z0 = own('crib') && tier > 1 ? 4.4 : 2.8; for (let z = z0 + film.length * 0.74; z < d - (tier === 5 ? 4.8 : 0.5); z += 0.56) right.push(z);
+      for (let z = (own('aquarium') && tier > 1 ? 3.6 : 1.7); z < d - 2.1; z += 0.56) left.push(z); const film = (G.cinema ? G.cinema.films : []).filter(f => (s.cinema && s.cinema.seen || {})[f.id]).slice(0, tier ? 3 : 1), z0 = crib ? 4.4 : 2.8; for (let z = z0 + film.length * 0.74; z < d - (tier === 5 ? 4.8 : 0.5); z += 0.56) right.push(z);
       const slots = left.flatMap(z => [...Array(rows)].map((_, r) => [-1, z, r])).concat(right.flatMap(z => [...Array(rows)].map((_, r) => [1, z, r])));
       for (const q of items) { const sl = slots[i]; if (!sl) break; put(sl[0], sl[1], sl[2], D.ITEMS[q].e, D.ITEMS[q].e + ' ' + D.ITEMS[q].n); i++; }
       o.shown = i;
@@ -245,7 +246,7 @@ function attach(G, api) {
       if (tier === 0) put(G.makeCastObj('max'), D.CAST.max.n, -w / 2 + 2.3, 1.7, Math.PI + 0.4, X.max);
       else {
         if (s.partner && D.CAST[s.partner]) { const n = D.CAST[s.partner].n, f = G.makeCastObj(s.partner); if (sofa && sofa.free[0] != null) put(f, n, sofa.free[0], sofa.z, 0, X.love, true); else put(f, n, R.tv - 1.2, 2, Math.PI, X.love); }
-        s.kids.slice(0, 3).forEach((q, i) => put(G.makeCastObj(i ? 'kid:' + i : 'kid'), q.name, R.tv - 0.7 + i * 0.7, 1.75, Math.PI * (0.8 + i * 0.2), X.kid, false, 'walk'));
+        s.kids.slice(0, 3).forEach((q, i) => !G.isBaby(i) && put(G.makeCastObj(i ? 'kid:' + i : 'kid'), q.name, R.tv - 0.7 + i * 0.7, 1.75, Math.PI * (0.8 + i * 0.2), X.kid, false, 'walk'));
       }
       s.pets.slice(0, 3).forEach((q, i) => put(W.animal(q.kind, q.kind === 'dog' ? 0xf0e6d6 : 0xff9a3d), q.name, R.tv + 0.9 - i * 1.4, d - 1.6, 1, q.kind === 'dog' ? X.dog : X.cat, false, 'pet'));
     }

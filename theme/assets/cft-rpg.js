@@ -144,7 +144,7 @@ function attach(G, api) {
     if (r.loot.length >= X.BAG) { // bag full: the worst thing you aren't wearing is sold
       const spare = r.loot.filter(x => !equipped(x.id)).sort((a, b) => a.q - b.q || score(a) - score(b))[0];
       if (spare && (spare.q < it.q || (spare.q === it.q && score(spare) <= score(it)))) { sell(spare.id, true); U.feed('🎒', 'Bag full: sold ' + spare.n + ' for ' + fmt$(sellPrice(spare))); }
-      else { save().money += sellPrice(it); U.feed('🎒', 'Bag full: sold ' + it.n + ' for ' + fmt$(sellPrice(it))); return it; }
+      else { G.earn(sellPrice(it)); U.feed('🎒', 'Bag full: sold ' + it.n + ' for ' + fmt$(sellPrice(it))); return it; }
     }
     it.fresh = 1;
     r.loot.push(it);
@@ -188,7 +188,7 @@ function attach(G, api) {
     const it = r.loot[i], v = sellPrice(it);
     for (const s of X.SLOTS.concat(GEAR)) if (r.eq[s] === id) { r.eq[s] = null; if (s !== 'weapon') W.setLook(G.playerLook()); }
     r.loot.splice(i, 1);
-    save().money += v;
+    G.earn(v);
     if (it.q === 0) bump('junksold');
     if (!silent) { G.sfx.cash(); U.hud.bump('money'); }
     mark(); G.dirty();

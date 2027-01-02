@@ -56,7 +56,7 @@ def summarize(d):
     turf = d.get("turf") or {}
     turfs = sum(1 for t in turf.values() if isinstance(t, dict) and t.get("own"))
     biz = d.get("biz") or {}
-    worth = _num(d.get("money")) + _num(d.get("savings"))
+    worth = _num(d.get("money")) + _num(d.get("savings")) + _num(d.get("invest"))
     for bid, b in biz.items():
         cost = BIZ_COST.get(bid, 0)
         lvl = int(_num((b or {}).get("lvl", 1), 1, 5))

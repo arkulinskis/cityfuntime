@@ -737,7 +737,7 @@ function create(X) {
   W.animate = function (g, speed, dt, pose) {
     const u = g.userData;
     if (u.kind === 'animal' || !u.footL || !u.body) return animatePose(g, speed, dt, pose);
-    dt = Math.min(dt, 0.1);
+    dt = Math.min(dt, 0.1); u.clap = null;
     const key = pose || 'move';
     if (u.poseKey !== key) {
       if (u.poseKey !== undefined && dt > 0) { u.blendFrom = jointSnap(u, u.blendFrom || new Float32Array(JOINT_KEYS.length * 3 + 6)); u.blendT = 0; }
@@ -808,6 +808,56 @@ function create(X) {
   // frame is drawn (syncModels in draw), so walking, fighting, climbing, riding, talking all work unchanged. The Actor
   // Troop rig uses our conventions (faces -z, right hand +x, +x swings a limb forward, elbows +x, knees -x). The mouth
   // (W.mouth) swings LipLower like Actor Troop does; the eyes blink now and then.
+  // Clapping (2027-01-01, the user: "make the palms touch. keep fingers straight during the clap"): a pose sets u.clap = how far each palm is from
+  // the middle in metres (0 = they touch), every time it runs; W.animate clears it. The arms are solved from the shoulders to where the hands must
+  // be, so it fits every build; the hands stand upright, palm to palm, the fingers in one straight line up and forward.
+  const CLAP_UP = 0.8, _ch = { S: new THREE.Vector3(), W: new THREE.Vector3(), E: new THREE.Vector3(), D: new THREE.Vector3(), P: new THREE.Vector3(), X: new THREE.Vector3(), Y: new THREE.Vector3(), Z: new THREE.Vector3(), a: new THREE.Matrix4(), b: new THREE.Matrix4(), QH: new THREE.Quaternion(), QA: new THREE.Quaternion(), QF: new THREE.Quaternion(), q: new THREE.Quaternion() };
+  function boneBasis(out, along) { const { X, Y, Z } = _ch; Y.copy(along).normalize().negate(); X.set(1, 0, 0).addScaledVector(Y, -Y.x).normalize(); Z.crossVectors(X, Y); return out.makeBasis(X, Y, Z); }   // y against the bone, x as near to sideways as it goes
+  function boneTurn(out, rest, along) { boneBasis(_ch.a, along); boneBasis(_ch.b, rest); return out.setFromRotationMatrix(_ch.a.multiply(_ch.b.transpose())); }
+  function clapHands(m, B, gap, dt) {
+    const w = m.clapW = gap == null ? Math.max(0, m.clapW - dt * 7) : Math.min(1, (m.clapW || 0) + dt * 7); if (gap != null) m.clapGap = gap; flatHands(m, w > 0);
+    const L = B.LeftUpperArm, R = B.RightUpperArm; if (!L || !R || !B.LeftHand || !B.RightHand) return;
+    const c = _ch, k = w * w * (3 - 2 * w), mx = (L.position.x + R.position.x) / 2, my = (L.position.y + R.position.y) / 2, mz = (L.position.z + R.position.z) / 2;
+    for (const [A, E, H, sd] of [[L, B.LeftLowerArm, B.LeftHand, -1], [R, B.RightLowerArm, B.RightHand, 1]]) {
+      const a = E.position.length(), f = H.position.length(), len = a + f; c.S.copy(A.position);
+      c.W.set(mx + sd * (f * CLAP_PALM + m.clapGap / (m.k || 1)), my - len * 0.3, mz - len * 0.58);
+      c.D.subVectors(c.W, c.S); const d = Math.min(c.D.length(), len * 0.995), ca = Math.max(-1, Math.min(1, (a * a + d * d - f * f) / (2 * a * d))); c.D.normalize();
+      c.P.set(sd * 0.55, -1, 0.1).addScaledVector(c.D, -c.P.dot(c.D)).normalize();   // the elbow hangs down and a little out
+      c.E.copy(c.S).addScaledVector(c.D, a * ca).addScaledVector(c.P, a * Math.sqrt(1 - ca * ca));
+      boneTurn(c.QA, E.position, c.P.subVectors(c.E, c.S)); boneTurn(c.QF, H.position, c.P.subVectors(c.W, c.E));
+      c.QH.setFromAxisAngle(XAX, Math.PI / 2 + CLAP_UP);
+      c.QH.premultiply(c.q.copy(c.QF).invert()); c.QF.premultiply(c.q.copy(c.QA).invert());
+      A.quaternion.slerp(c.QA, k); E.quaternion.slerp(c.QF, k); H.quaternion.identity().slerp(c.QH, k);
+    }
+  }
+  const CLAP_PALM = 0.006;   // the face of the flat palm, from the line of the bones, in forearms
+  // The hands are sculpted a little curled and have no finger bones. For a clap the skin gets a copy with flat hands: palm and fingers
+  // are moved into one plane (the thumb goes along as it is). Made once per model, in use only while the hands clap.
+  const flatOf = new WeakMap(), flatFrom = new WeakMap(), _fv = new THREE.Vector3(), _fm = new THREE.Matrix4(), _fi = new THREE.Matrix4();
+  function flatGeo(o) {
+    const g = o.geometry; if (flatOf.has(g)) return flatOf.get(g); flatOf.set(g, null);
+    const A = g.attributes, sk = o.skeleton; if (!A.skinIndex || !A.skinWeight || !sk) return null; let pos = null;
+    for (const name of ['LeftHand', 'RightHand']) {
+      const b = sk.bones.findIndex(q => q.name === name); if (b < 0) continue; _fm.multiplyMatrices(sk.boneInverses[b], o.bindMatrix); _fi.copy(_fm).invert();
+      const P = []; let L = 0;
+      for (let i = 0; i < A.position.count; i++) { let w = 0; for (const k of ['X', 'Y', 'Z', 'W']) if (A.skinIndex['get' + k](i) === b) w += A.skinWeight['get' + k](i); if (w < 0.02) continue; _fv.fromBufferAttribute(A.position, i).applyMatrix4(_fm); P.push({ i, w, x: _fv.x, y: _fv.y, z: _fv.z }); if (w > 0.5) L = Math.max(L, -_fv.y); }
+      if (P.length < 60 || !(L > 0)) continue;
+      // how far the palm side stands out round every place (a little wider than a finger), smoothed: taken away, palm and fingers lie in one plane
+      const sd = name === 'LeftHand' ? 1 : -1, flat = P.filter(q => q.w > 0.5 && !(q.z < -0.28 * L && -q.y < 0.66 * L)), r1 = (0.075 * L) ** 2, r2 = (0.1 * L) ** 2; if (flat.length < 40) continue;
+      for (const q of flat) { let m = -9; for (const o of flat) { const d = (o.y - q.y) ** 2 + (o.z - q.z) ** 2; if (d < r1 && o.x * sd > m) m = o.x * sd; } q.m = m; }
+      const out = q => { let a = 0, n = 0, near = 9, m = 0; for (const o of flat) { const d = (o.y - q.y) ** 2 + (o.z - q.z) ** 2; if (d < near) { near = d; m = o.m; } if (d < r2) { const k = (1 - d / r2) ** 2; a += o.m * k; n += k; } } return n > 0.01 ? a / n : m; };
+      const root = out({ y: -0.4 * L, z: -0.16 * L }), sm = (v, lo, hi) => { const k = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return k * k * (3 - 2 * k); }, bend = q => { const th = sm(-q.z / L, 0.18, 0.3) * (1 - sm(-q.y / L, 0.62, 0.72)); return th >= 1 ? root : out(q) * (1 - th) + root * th; };   // the thumb moves in one piece
+      if (!pos) { pos = new Float32Array(A.position.count * 3); for (let i = 0; i < A.position.count; i++) { pos[i * 3] = A.position.getX(i); pos[i * 3 + 1] = A.position.getY(i); pos[i * 3 + 2] = A.position.getZ(i); } }
+      for (const q of P) { const u = Math.max(0, -q.y / L), k = Math.min(1, u / 0.25) * q.w; _fv.set(q.x - sd * bend(q) * k, q.y, q.z).applyMatrix4(_fi); pos[q.i * 3] = _fv.x; pos[q.i * 3 + 1] = _fv.y; pos[q.i * 3 + 2] = _fv.z; }
+    }
+    if (!pos) return null;
+    const f = new THREE.BufferGeometry(); for (const k in A) f.setAttribute(k, A[k]); f.setAttribute('position', new THREE.BufferAttribute(pos, 3)); f.setIndex(g.index); for (const q of g.groups) f.addGroup(q.start, q.count, q.materialIndex); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; f.userData = g.userData;
+    flatFrom.set(f, g); flatOf.set(g, f); if (loGeoOf.has(g)) loGeoOf.set(f, loGeoOf.get(g)); return f;
+  }
+  function flatHands(m, on) {
+    if (!m.handSkins) { m.handSkins = []; m.obj.traverse(o => { if (o.isSkinnedMesh) m.handSkins.push(o); }); }
+    for (const o of m.handSkins) { const was = flatFrom.get(o.geometry); if (on) { if (!was) { const f = flatGeo(o); if (f) o.geometry = f; } } else if (was) o.geometry = was; }
+  }
   const MODEL_JOINTS = [['body', 'Hips'], ['head', 'Head'], ['legL', 'LeftUpperLeg'], ['kneeL', 'LeftLowerLeg'], ['legR', 'RightUpperLeg'],
     ['kneeR', 'RightLowerLeg'], ['footL', 'LeftFoot'], ['footR', 'RightFoot'], ['armL', 'LeftUpperArm'], ['elbowL', 'LeftLowerArm'], ['armR', 'RightUpperArm'], ['elbowR', 'RightLowerArm']];
   const castSrc = {}, castWait = {}, modelPeople = new Set(), _mv = new THREE.Vector3(), XAX = new THREE.Vector3(1, 0, 0);
@@ -1402,6 +1452,7 @@ function create(X) {
       m.obj.position.y = u.lift.position.y;
       if (m.skates) { const on = !u.skOff && d < 60; if (m.skOn !== on) { m.skOn = on; for (const sk of m.skates) sk.visible = on; } }
       for (const [j, b] of MODEL_JOINTS) if (B[b] && u[j]) B[b].quaternion.copy(u[j].quaternion);
+      if (u.clap != null || m.clapW > 0) clapHands(m, B, u.clap, dt);
       const S = u.sp, V = m.sp || (m.sp = { x: 0, y: 0, z: 0 }), sk = Math.min(1, dt * 16);   // cft-motion.js: the chest against the hips, eased so a change of pose never snaps the back
       V.x += ((S ? S.x : 0) - V.x) * sk; V.y += ((S ? S.y : 0) - V.y) * sk; V.z += ((S ? S.z : 0) - V.z) * sk;
       const tx = V.x + (u.tw ? u.tw.x : 0), ty = V.y + (u.tw ? u.tw.y : 0), tz = V.z;

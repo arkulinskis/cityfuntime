@@ -249,7 +249,7 @@ function attach(G, api) {
       const u = g.userData; W.animate(g, 0, dt, 'sit'); if (!u.head) return; const H = u.head.rotation, tw = q.x + t * 0.5;
       H.y = q.yaw + Math.sin(tw * 0.7) * 0.05; H.x = (q.r == null ? 0.1 : clamp(0.16 - q.r * 0.02, 0, 0.16)) + Math.sin(tw) * 0.02; u.body.rotation.x = -0.1;
       if (q.corn > 0) { const k = Math.sin(clamp(1 - q.corn / 1.7, 0, 1) * Math.PI); u.armR.rotation.x = mix(0.62, 1.0, k); u.armR.rotation.z = mix(0, -0.38, k); u.elbowR.rotation.x = mix(0.75, 2.25, k); H.x -= 0.1 * k; q.corn -= dt; }
-      if (clap > 0 && g.visible) { const c = Math.sin(t * 17 + q.x * 5); u.armL.rotation.x = u.armR.rotation.x = 1.0; u.armL.rotation.z = 0.28 + c * 0.13; u.armR.rotation.z = -0.28 - c * 0.13; u.elbowL.rotation.x = u.elbowR.rotation.x = 1.15; }
+      if (clap > 0 && g.visible) { const c = Math.sin(t * 17 + q.x * 5); u.armL.rotation.x = u.armR.rotation.x = 1.0; u.armL.rotation.z = 0.28 + c * 0.13; u.armR.rotation.z = -0.28 - c * 0.13; u.elbowL.rotation.x = u.elbowR.rotation.x = 1.15; u.clap = Math.max(0, 0.07 - c * 0.085); }
     }
     const meQ = { x: 1, yaw: 0, corn: 0 }, palQ = { x: 5, yaw: 0, corn: 0 };
     o.tick = function (dt) {

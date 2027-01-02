@@ -7,7 +7,7 @@
      .now() .notice(secs) .lose() .win()   the play-test panel's buttons       .lost()   cft-fun F.hurt asks: is it him? Then no blackout, but the scene
      .shown             the money the ticket shows while he takes it (else null)   .interest() x your savings' interest   .stamp(m, w) his present
      .destroy()         leaving the game: take down what you put up (meshes, page elements, listeners)
-   WHEN: the highest million you ever had (pocket + savings, looked at twice a second, so nobody who hands out money has to know him) against
+   WHEN: the highest million you ever carried (only the cash in your pocket since 2027-01-01, the bank is not his business; T.savings; looked at twice a second, so nobody who hands out money has to know him) against
    save.taxman.paid, the millions already settled. Spending a million and earning it again brings nobody; an old save with five millions
    brings him once and is settled up to five; what he takes or pays never calls him again. Settled = you won or he did; leaving is not.
    Once you beat him he stays away for ten more millions (save.taxman.rest, D.TAXMAN.rest); if he wins he comes at the very next one.
@@ -448,7 +448,7 @@ window.CFTTaxman = { attach(G, api) {
   const till = () => { const p = P(); let b = null, bd = 1e9; for (const q of G.allPlaces()) if (q.kind === 'bank' || q.kind === 'community') { const d = Math.hypot(q.pin.x - p.x, q.pin.z - p.z); if (d < bd) { bd = d; b = q; } } return b ? { q: b, d: bd } : null; };
   function advice() {
     const s = st(), l = T.t.LINES.avoid[0], n = till(); s.told = 1; if (G.cine && G.cine.tell) G.cine.tell(ID, l, { pri: 5, keep: 14 }); U.log.add({ kind: 'street', e: '🧾', who: 'The Tax Man', text: l });
-    U.tip('🫙 To keep the Tax Man away: give what is over your million to charity, at any bank or community centre.' + (n ? ' The nearest is ' + (n.q.name || D.KINDS[n.q.kind].n) + ', ' + Math.round(n.d) + ' m from here (🫙 on the map).' : ''));
+    U.tip('🫙 To keep the Tax Man away: do not carry a million in cash. Give what is over to charity at any bank or community centre, or put it into savings: he only counts your pocket.' + (n ? ' The nearest is ' + (n.q.name || D.KINDS[n.q.kind].n) + ', ' + Math.round(n.d) + ' m from here (🫙 on the map).' : ''));
   }
   S.markers = list => { const s = st(); if (!s.due || s.on || s.test || S.on() || sc || total() < nextAt()) return; const n = till(); if (n) list.push({ x: n.q.pin.x, z: n.q.pin.z, color: '#35e06a', r: 9, emoji: '🫙', ring: '#1f1a3d', edge: true, top: true }); };
   function coming(dt) {
@@ -469,21 +469,20 @@ window.CFTTaxman = { attach(G, api) {
   };
 
   // ------------------------------------------------------------------ giving it away (mission s-charity): under the next million he has nothing to come for
-  // In the save: save.taxman.given (all you gave), .auto (the standing order), .nudge (Rosa's hint was shown)
+  // In the save: save.taxman.given (all you gave), .auto (the order: everything you earn goes there), .nudge (Rosa's hint was shown)
   // the next million he comes for: the very next one, or T.rest further on once you beat him (saves from before that rule count from what they settled)
   const nextN = () => { const s = st(); if (s.won && s.rest == null) s.rest = (s.paid || 0) + T.rest; return Math.max((s.paid || 0) + 1, s.rest || 0); };
   const nextAt = () => nextN() * T.million, late = () => !!(st().on || S.on() || sc || pending);
   S.canGive = () => { const m = G.save.m['s-charity']; return !!(st().told || st().given || st().auto || (m && m.s === 'done')); };
   S.giving = () => ({ given: st().given || 0, auto: !!st().auto, limit: nextAt(), over: total() >= nextAt() ? Math.ceil(total() - nextAt() + T.give.slack) : 0, late: late() });
   S.give = function (n, quiet) {
-    const g = G.save, s = st(); n = Math.floor(Math.min(n, total())); if (!(n > 0) || S.on() || sc || pending) return 0;
+    const g = G.save, s = st(); n = Math.floor(Math.min(n, (g.money || 0) + (g.savings || 0))); if (!(n > 0) || S.on() || sc || pending) return 0;
     const a = Math.min(n, Math.floor(g.money || 0)); g.money -= a; g.savings = Math.max(0, (g.savings || 0) - (n - a)); s.given = (s.given || 0) + n; G.bump('given', n);
     if (!quiet) { let h = 0; for (const q of T.give.happy) if (n >= q[0]) h = q[1]; G.addHappy(h); } U.feed('🫙', fmt(n) + ' for Nonna Rosa\'s kitchen'); U.hud.bump('money'); recount(); G.dirty(true); return n;
   };
-  S.standing = on => { const s = st(); if (on) s.auto = 1; else delete s.auto; if (on) skim(); G.dirty(true); };
+  S.standing = on => { const s = st(); if (on) s.auto = 1; else delete s.auto; G.dirty(true); };   // on: what you earn goes to her and not to your pocket (G.earn -> cft-bank.js take)
   // his letters are out, but there is no million any more: he turns round. Not once the fight has begun
-  function recount() { const s = st(); if (!s.due || late()) return; const n = millions(); if (n >= nextN()) { s.due = n; return; } delete s.due; delete s.left; delete s.step; delete s.all; delete s.test; waitT = 0; pill.hidden = true; U.banner('🫙 Nothing to count', 'You gave it away, so the Tax Man turned round at the corner. He looked very sad.', 'done'); }
-  function skim() { if (st().auto && !late() && total() >= nextAt()) S.give(total() - nextAt() + T.give.slack, true); }
+  function recount() { const s = st(); if (!s.due || late()) return; const n = millions(); if (n >= nextN()) { s.due = n; return; } delete s.due; delete s.left; delete s.step; delete s.all; delete s.test; waitT = 0; pill.hidden = true; U.banner('🫙 Nothing to count', 'You do not carry a million any more, so the Tax Man turned round at the corner. He looked very sad.', 'done'); }
 
   // ------------------------------------------------------------------ every frame
   S.tick = function (dt, still) {
@@ -494,7 +493,7 @@ window.CFTTaxman = { attach(G, api) {
     if (still || !dt || G.state() !== 'play') { pill.hidden = true; return; }
     const s = st(); if (s.receipt && !s.receipt.seen && free()) { const rc = s.receipt; S.shown = null; receipt(rc, () => { finish(rc); }); return; }   // you closed the game in the middle of it
     if (calm()) return;
-    if ((lookT -= dt) <= 0) { lookT = 0.5; if (!G.dreaming()) { skim(); if (!s.nudge && !S.canGive() && total() >= nextAt() * 0.7 && G.save.m['c2-room'] && G.save.m['c2-room'].s === 'done') { s.nudge = 1; U.log.add({ kind: 'street', e: '🫙', who: 'Nonna Rosa', text: 'You are nearly a millionaire, and a man in a tall hat likes millionaires. Come and see me at the community centre first: "Too Many Zeros".' }); U.feed('🫙', 'A message from Nonna Rosa'); } } const n = millions(); if (!G.dreaming() && n >= nextN() && n > (s.due || 0)) { const first = !s.due; s.due = n; if (first) { delete s.left; waitT = 0; G.dirty(true); } } }
+    if ((lookT -= dt) <= 0) { lookT = 0.5; if (!G.dreaming()) { if (!s.nudge && !S.canGive() && total() >= nextAt() * 0.7 && G.save.m['c2-room'] && G.save.m['c2-room'].s === 'done') { s.nudge = 1; U.log.add({ kind: 'street', e: '🫙', who: 'Nonna Rosa', text: 'You are nearly a millionaire, and a man in a tall hat likes millionaires. Come and see me at the community centre first: "Too Many Zeros".' }); U.feed('🫙', 'A message from Nonna Rosa'); } } if (s.due && !s.test) recount(); /* spent, or put into the bank */ const n = millions(); if (!G.dreaming() && n >= nextN() && n > (s.due || 0)) { const first = !s.due; s.due = n; if (first) { delete s.left; waitT = 0; G.dirty(true); } } }
     if (s.due && !S.on()) coming(dt); else pill.hidden = true;
   };
   // ---- the play-test panel

@@ -61,7 +61,7 @@ window.CFTStreetActs = function (K) {
     cHug(u, t, J) { stand(u, t, J, { step: 0.04 }); J.B.x = -0.12; J.AL.x = 1.25; J.AR.x = 1.4; J.AL.z = -0.12; J.AR.z = 0.12; J.EL.x = 0.65; J.ER.x = 0.6; J.EL.z = 0.7; J.ER.z = -0.7; J.H.z = 0.2; J.B.z += sin(t * 2) * 0.04; J.AR.x += abs(sin(t * 6)) * 0.08; },
     cShake(u, t, J) { stand(u, t, J, { step: 0.06 }); J.AR.x = 0.85 + sin(t * 9) * 0.06; J.AR.z = -0.02; J.ER.x = 0.55 + sin(t * 9) * 0.14; J.B.x = -0.07; J.H.x = -abs(sin(t * 4.5)) * 0.1; },
     cFive(u, t, J) { stand(u, t, J, { step: 0.08 }); const s = ease(0, 0.35, t) * (1 - ease(0.9, 1.4, t)); J.AR.x = 0.2 + 1.95 * s; J.AR.z = 0.05; J.ER.x = 0.5 * (1 - 0.6 * s); J.B.y = 0.18 * s; J.H.x = 0.08 * s; u.body.position.y += 0.05 * s; },
-    cClap(u, t, J) { stand(u, t, J); const c = abs(sin(t * 5.5 + u.seed)); J.AL.x = J.AR.x = 0.95; J.EL.x = J.ER.x = 1.1; J.AL.z = 0.26 - c * 0.26; J.AR.z = -0.26 + c * 0.26; J.H.z = sin(t * 1.4) * 0.1; J.H.x = 0.04; },
+    cClap(u, t, J) { stand(u, t, J); const c = abs(sin(t * 5.5 + u.seed)); J.AL.x = J.AR.x = 0.95; J.EL.x = J.ER.x = 1.1; J.AL.z = 0.26 - c * 0.26; J.AR.z = -0.26 + c * 0.26; u.clap = max(0, 0.13 - c * 0.15); J.H.z = sin(t * 1.4) * 0.1; J.H.x = 0.04; },
     cGroove(u, t, J) { // small dancing on the spot
       const s = sin(t * 5.2 + u.seed), c = cos(t * 5.2 + u.seed); ik(u, s * 0.05, -0.05 - abs(c) * 0.04, 0, 0.13, 0); J.B.z = -s * 0.07; J.B.y = s * 0.14; J.AL.x = 0.7 + c * 0.3; J.AR.x = 0.7 - c * 0.3; J.EL.x = J.ER.x = 1.35; J.H.x = -abs(c) * 0.12; J.H.z = s * 0.1;
     },

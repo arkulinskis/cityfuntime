@@ -31,7 +31,7 @@ function newSave(o) {
   return {
     v: 1, created: Date.now(), updated: Date.now(), playMs: 0, name: o.name || 'You', look: o.look || null, pref: null,
     home, apt: { tier: 0, lat: home.lat, lon: home.lon, label: home.short || home.label },
-    pos: null, money: 20, savings: 0, xp: 0, energy: 100, happy: 55, maxE: 0,
+    pos: null, money: 20, savings: 0, invest: 0, xp: 0, energy: 100, happy: 55, maxE: 0,
     stats: { fit: 1, charm: 1, smarts: 1, style: 1, cred: 1 },
     day: 1, clock: 8, gameMin: 0, bag: {}, owned: {}, equip: {}, m: {}, track: null, spots: {}, castAt: {}, vplaces: [],
     jobs: { day: 0, list: [] }, dyn: {}, stickers: {}, turf: {}, biz: {}, rel: {}, friends: {}, partner: null, engaged: false, married: false,
@@ -77,7 +77,7 @@ function summary(s) {
   const storyDone = Object.keys(s.m || {}).filter(id => MISSION[id] && s.m[id].s === 'done').length;
   const turfs = Object.values(s.turf || {}).filter(t => t.own).length;
   const biz = Object.keys(s.biz || {});
-  let worth = (s.money || 0) + (s.savings || 0);
+  let worth = (s.money || 0) + (s.savings || 0) + (s.invest || 0);
   biz.forEach(id => { worth += bizValue(id, s.biz[id]); });
   const apt = D.APARTMENTS[(s.apt && s.apt.tier) || 0];
   if (apt && !apt.rent) worth += apt.cost;
@@ -289,11 +289,13 @@ function mount(root, opts) {
   function log(text, e) { save.log.unshift({ d: save.day, h: Math.floor(save.clock), t: text, e: e || '•' }); if (save.log.length > 40) save.log.length = 40; }
   G.log = log;
   const LUCKY = /^(mayhem|car stunt|demolition|tip for|for the photo|for another photo|sky hoop|from the mystery crate|in the hat|a gift|from the six-seven)/;
+  // Everything you EARN goes through here: cft-bank.js shares it out (savings, investments, Nonna Rosa's kitchen). Returns what reached the pocket
+  const earn = G.earn = n => { const v = n > 0 && G.bank ? G.bank.take(n) : n; save.money = Math.max(0, save.money + v); return v; };
   function addMoney(n, why) {
     if (n > 0 && G.life && LUCKY.test(why || '')) n = Math.ceil(n * G.life.pay());   // a new life counts its dollars (D.LIFE.PAY)
-    save.money = Math.max(0, save.money + n);
+    earn(n);
     if (n > 0) save.counters.earned = (save.counters.earned || 0) + n;
-    if (why) U.feed(n >= 0 ? '💵' : '💸', (n >= 0 ? '+' : '') + fmt$(n) + ' ' + why);
+    if (why) U.feed(n < 0 ? '💸' : G.bank && G.bank.rosa() ? '🫙' : '💵', (n >= 0 ? '+' : '') + fmt$(n) + ' ' + why);
     U.hud.bump('money');
     dirty();
   }
@@ -1467,7 +1469,7 @@ function mount(root, opts) {
     if (c && c.animal) return W.animal(c.animal, c.color);
     if (id === 'kid' || (id && id.startsWith('kid:'))) {
       const k = save.kids[id === 'kid' ? 0 : +id.split(':')[1]] || { seed: 1, name: 'Kid' };
-      return W.realPerson(Object.assign(W.randomLook(k.seed), { h: save.day - k.born > 12 ? 0.68 : 0.5, hat: null, bag: null }), 'kid');
+      return W.realPerson(Object.assign(W.randomLook(k.seed), { h: id === 'kid' && save.m['c8-school'] ? 0.68 : 0.5, hat: null, bag: null }), 'kid');
     }
     const o = W.person(castLook(id)); if (c && c.big) o.scale.multiplyScalar(c.big); return o;   // Tiny is not (cft-club.js)
   }
@@ -1481,7 +1483,9 @@ function mount(root, opts) {
     rt.escorts[id] = { who, obj, name };
     refreshFollowers();
   }
-  // Rebuilds who walks behind you: escorts first, then partner, kids, pets, one friend.
+  // Rebuilds who walks behind you: escorts first, then partner, kids, pets, one friend. A baby is only there while its stroller is (cft-doing.js pramTick):
+  // its figure is never shown, but it is somebody who can scream (cft-family.js)
+  G.isBaby = i => D.calc.baby(save, i);
   function refreshFollowers() {
     if (!W) return;
     const list = [], seen = new Set();
@@ -1490,9 +1494,10 @@ function mount(root, opts) {
     for (const id of Object.keys(rt.escorts)) { const e = rt.escorts[id]; add(e.who, () => e.obj); }
     const f = save.settings.follow;
     if (save.partner && f.partner) add(save.partner, () => makeCastObj(save.partner));
-    if (f.kids) save.kids.forEach((k, i) => add(i === 0 ? 'kid' : 'kid:' + i, () => makeCastObj(i === 0 ? 'kid' : 'kid:' + i)));
+    if (f.kids) save.kids.forEach((k, i) => (!G.isBaby(i) || (G.doing && G.doing.babyOut())) && add(i === 0 ? 'kid' : 'kid:' + i, () => makeCastObj(i === 0 ? 'kid' : 'kid:' + i)));
     if (f.pets) save.pets.forEach((p, i) => add('pet:' + i, () => W.animal(p.kind, p.kind === 'dog' ? 0xf0e6d6 : 0xff9a3d)));
     if (f.friend && save.friends[f.friend]) add(f.friend, () => makeCastObj(f.friend));
+    for (const e of list) { const i = e.who === 'kid' ? 0 : /^kid:/.test(e.who) ? +e.who.slice(4) : -1; if (i >= 0) e.obj.userData.tucked = G.isBaby(i) && !rt.escorts[e.who]; }
     for (const e of list) if (!Object.values(rt.escorts).some(x => x.who === e.who)) e.obj.userData.maxSpeed = null;
     rt.followers = list;
     W.setFollowers(list.map(e => e.obj));
@@ -1891,7 +1896,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     } }
     if (pk.loot) { bump('chests'); if (G.rpg) G.rpg.drop('chest'); }
     if (pk.wallet && G.fun) G.fun.gotWallet();
-    if (pk.money) { const amt = Math.round(rnd(pk.money[0], pk.money[1]) * (1 + G.level() * 0.06) * (1 + (G.rpg ? G.rpg.bonus('coin') : 0))); save.money += amt; bump('coins', k.type === 'coin' ? 1 : 0); U.feed(pk.e, '+' + fmt$(amt)); U.hud.bump('money'); G.sfx.coin(); }
+    if (pk.money) { const amt = Math.round(rnd(pk.money[0], pk.money[1]) * (1 + G.level() * 0.06) * (1 + (G.rpg ? G.rpg.bonus('coin') : 0))); earn(amt); bump('coins', k.type === 'coin' ? 1 : 0); U.feed(pk.e, '+' + fmt$(amt)); U.hud.bump('money'); G.sfx.coin(); }
     if (pk.energy) { addEnergy(pk.energy * G.foodMul()); U.feed(pk.e, '+' + Math.round(pk.energy * G.foodMul()) + ' ⚡'); G.sfx.pick(); }
     if (pk.stat) { addStat(pk.stat, 0.25); G.sfx.pick(); }
     if (pk.item) giveItem(pk.item, 1);
@@ -2449,11 +2454,11 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
   function accrue(min) { // business + turf income for `min` game minutes
     for (const id of Object.keys(save.biz)) {
       const b = save.biz[id], inc = G.bizIncome(id) * min / 60;
-      if (b.mgr) { save.money += inc; b.earned += inc; bump('earned', inc); }
+      if (b.mgr) { earn(inc); b.earned += inc; bump('earned', inc); }
       else b.till = Math.min(G.bizCap(id), (b.till || 0) + inc);
     }
     const turfInc = G.turfIncome() * min / 60;
-    if (turfInc) { save.money += turfInc; bump('earned', turfInc); }
+    if (turfInc) { earn(turfInc); bump('earned', turfInc); }
   }
   G.startRush = function (id) {
     const b = save.biz[id], d = BIZ[id];
@@ -2931,9 +2936,10 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
       const parts = [];
       if (rent) {
         if (save.money >= rent) { save.money -= rent; parts.push('rent ' + fmt$(-rent)); }
+        else if (save.money + (save.savings || 0) >= rent) { save.savings -= rent - save.money; save.money = 0; parts.push('rent ' + fmt$(-rent) + ' (the bank helped)'); }   // your earnings may all go to the bank or to Rosa
         else { save.money = 0; addHappy(-10); parts.push('rent was late 😟'); log('Couldn\'t pay the rent', '😟'); }
       }
-      if (save.savings > 0) { const i = Math.round(save.savings * (0.01 + (G.rpg ? G.rpg.bonus('interest') : 0)) * (G.taxman ? G.taxman.interest() : 1)); save.savings += i; parts.push('interest +' + fmt$(i)); }
+      if (G.bank) G.bank.newDay(parts);   // interest, and the day of the fund
       // rival tags expire into lost blocks
       for (const id of Object.keys(save.turf)) {
         const t = save.turf[id];
@@ -3675,7 +3681,7 @@ rt.raceEnd = RC.show; U.raceClock({ big: MEDAL[medal][0] + ' ' + U.fmtRace(t, 1)
     if (phone) setTimeout(() => { if (alive) boot.done(); }, 10000);
     if (died && W.perf().low) U.toast('The full graphics were too much for this phone last time, so this is the lighter city. Open the game again to retry.');
     if (U.applySettings) U.applySettings();  // the saved map size
-    if (off > 1) { save.money += off; U.banner('🧑‍💼 Welcome back!', 'Your managers earned ' + fmt$(off) + ' while you were away.', 'done'); }
+    if (off > 1) { earn(off); U.banner('🧑‍💼 Welcome back!', 'Your managers earned ' + fmt$(off) + ' while you were away.', 'done'); }
     if (save.camp && save.camp.intro === 'todo' && /[?&]nointro=1/.test(location.search)) save.camp.intro = 'done';  // the test harness skips the opening
     if (G.camp && G.camp.introPending()) G.camp.startIntro();   // a new game: five immortal minutes of chaos first
     else if (!save.m['c1-couch'] || save.m['c1-couch'].s === 'open') U.keysCard();

@@ -40,6 +40,8 @@ window.__homeOut = []; window.__homeDone = false;
       if (n === 2) { const day = s.day; t.go('bed'); await sleep(120); t.act('use'); await until(() => s.day > day, 5000); ok(s.day === day + 1 && G.inside.on, 'a night in your own bed'); }
       ok(!bad.length, D.APARTMENTS[n].n + ': ' + ids.length + ' things to do, ' + t.room.shown + ' in frames' + (bad.length ? ' BAD ' + bad.join(' | ') : '')); G.inside.leave(); await until(() => !G.home.on, 4000);
     }
+    // the youngest is a baby: in the crib and nowhere else, crib bought or not; the older one walks about (2027-01-01)
+    { delete s.owned.crib; s.kids = [{ name: 'Mia', seed: 4, born: -20 }, { name: 'Bo', seed: 9, born: -20 }]; for (const n of [1, 3]) { G.home.enter({ id: 't', tier: n, label: 'Test' }); await until(() => G.inside.on, 3000); await sleep(350); const t = T(); ok(t.spots().includes('crib') && t.folk().includes('Mia') && !t.folk().includes('Bo'), D.APARTMENTS[n].n + ': the baby lies in its crib, the toddler walks: ' + t.folk()); G.inside.leave(); await until(() => !G.home.on, 4000); } }
     U.phone('homes'); await sleep(300); ok(/Rue Vieille/.test(document.body.innerText) && /Far Street/.test(document.body.innerText), 'the phone lists them'); U.closeAll();
     ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
   } catch (e) { ok(false, 'broke: ' + e.message + ' ' + String(e.stack).slice(0, 300)); }

@@ -156,7 +156,7 @@ function attach(G) {
     };
     try {
       for (const id in def.cast) { const c = def.cast[id]; if (c.if && !c.if(G.save)) continue; S.add(id, c); }
-      for (const t of def.things || []) S.thing(t[0], t[1], t[2], t[3]);
+      for (const t of def.things || []) if (!t[3] || !t[3].if || t[3].if(G.save)) S.thing(t[0], t[1], t[2], t[3]);
     } catch (e) { console.error('[cft] show ' + id, e); s.close(); Q.why = 'broken'; return null; }   // the ordinary scene plays then
     return s;
   };

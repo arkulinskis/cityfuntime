@@ -17,7 +17,7 @@ window.CFTFamily = { attach(G, api) {
   const W = G.W, U = G.ui, D = G.D, F = G.fun, T = D.FAMILY, { P, pick, rnd, clamp, gy, dist, calm, synth } = CFTParts.tools(G), S = { log: [] };
   const st = new Map(), flying = [];   // who -> their clocks; what is in the air
   let talkT = 4, busyT = 0, fought = 0, kissT = 0;
-  const kindOf = f => { const s = G.save, w = String(f.who); if (w.startsWith('pet:')) { const p = s.pets[+w.slice(4)]; return p && p.kind === 'cat' ? 'cat' : 'dog'; } if (w === 'kid' || w.startsWith('kid:')) { const k = s.kids[w === 'kid' ? 0 : +w.slice(4)]; return k && s.day - k.born > 12 ? 'kid' : 'baby'; } if (w === s.partner) return 'partner'; return s.settings.follow.friend === w ? 'friend' : null; };
+  const kindOf = f => { const s = G.save, w = String(f.who); if (w.startsWith('pet:')) { const p = s.pets[+w.slice(4)]; return p && p.kind === 'cat' ? 'cat' : 'dog'; } if (w === 'kid' || w.startsWith('kid:')) { const i = w === 'kid' ? 0 : +w.slice(4); return !G.isBaby(i) ? 'kid' : f.obj.userData.tucked && G.doing && G.doing.pram() ? 'baby' : null; } if (w === s.partner) return 'partner'; return s.settings.follow.friend === w ? 'friend' : null; };
   // what you are fighting: a figment near you, a giant, or a boss who is open
   function foes() {
     const p = P(), l = F.monsters.filter(m => !m.dead && !m.hidden && !m.introFoe && !m.starer && !m.own && dist(m, p) < T.r).map(m => ({ m, x: m.x, z: m.z, r: m.r || 0.6, y: m.obj.position.y, h: 1.2 }));

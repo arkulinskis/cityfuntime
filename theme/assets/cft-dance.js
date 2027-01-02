@@ -44,13 +44,14 @@ function pose(u, dt) {
   let e = 0, m = d.m;
   if (d.st === 'move') { const k = d.t / T.move; e = k < 0.16 ? ease(k / 0.16) * 1.06 : k < 0.62 ? 1 : 1 - ease((k - 0.62) / 0.38); if (k >= 1) d.st = 'groove'; }
   else if (d.st === 'miss') { const k = d.t / 0.75, w = Math.sin(d.t * 24) * (1 - k); m = d.w; Object.assign(m, { lx: 0.5, lz: 0.1, lk: -0.7, rx: -0.2, rz: 0.2, rk: -0.2, ax: 0.6 + w * 0.7, az: 1.35, ae: 0.3, cx: 0.6 - w * 0.7, cz: 1.35, ce: 0.3, bx: 0.16, bt: 0, bz: w * 0.3, hx: -0.15, hy: 0, hz: -w * 0.3, by: 0 }); e = k < 0.15 ? k / 0.15 : 1 - ease((k - 0.5) / 0.5); if (k >= 1) d.st = 'groove'; }
-  else if (d.st === 'show') { m = d.w; Object.assign(m, P0); d.fn(d.beat == null ? d.ph / Math.PI : d.beat, m, d); e = ease(d.t / 0.2); }   // a move of somebody else's making: fn(beat, m) writes the limbs into m
+  else if (d.st === 'show') { m = d.w; Object.assign(m, P0); m.clap = null; d.fn(d.beat == null ? d.ph / Math.PI : d.beat, m, d); e = ease(d.t / 0.2); }   // a move of somebody else's making: fn(beat, m) writes the limbs into m
   else if (d.st === 'win') { m = Math.floor(d.t / 0.55) % 2 ? M.up[1] : M.up[0]; if (d.lift) m = L.up[0]; e = ease(Math.min(1, d.t / 0.15)); }
   else if (d.st === 'lose') { m = d.w; Object.assign(m, P0, { ax: 0.12, az: 0.02, ae: 0.1, cx: 0.12, cz: 0.02, ce: 0.1, bx: -0.24, hx: -0.55, hy: Math.sin(d.t * 5) * 0.3 }); e = ease(d.t / 0.4); }
   for (const k in g) { const to = m && m[k] !== undefined ? m[k] : m ? P0[k] : 0; o[k] += (g[k] + (to - g[k]) * e - o[k]) * Math.min(1, dt * 26); }
   const LL = u.legL.rotation, RR = u.legR.rotation, B = u.body;
   LL.x = o.lx; LL.z = -o.lz; RR.x = o.rx; RR.z = o.rz; u.kneeL.rotation.x = o.lk; u.kneeR.rotation.x = o.rk;
   if (u.footL) { u.footL.rotation.x = -(o.lx + o.lk) * 0.9; u.footR.rotation.x = -(o.rx + o.rk) * 0.9; u.footL.rotation.z = o.lz * 0.8; u.footR.rotation.z = -o.rz * 0.8; }
+  if (m && m.clap != null) u.clap = m.clap;   // the palms meet: clapHands in cft-figures.js
   u.armL.rotation.x = o.ax; u.armL.rotation.z = -o.az; u.armR.rotation.x = o.cx; u.armR.rotation.z = o.cz; u.elbowL.rotation.x = o.ae; u.elbowR.rotation.x = o.ce;
   B.rotation.set(o.bx, o.bt, o.bz); u.head.rotation.x = o.hx; u.head.rotation.y = o.hy; u.head.rotation.z = o.hz;
   // the lower foot stays on the ground: hips come down by what the bent or spread leg is shorter

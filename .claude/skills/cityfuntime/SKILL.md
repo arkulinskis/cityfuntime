@@ -120,7 +120,7 @@ tools/                check.py, assets.py, ui_test.py + ui/, live/ (harness.py, 
 ```
 
 **The save** (`newSave` in cft-game.js; JSON, ≤ 400k chars; the server stores it whole and validates little): name, look, pref,
-home {lat, lon, label, short} (= world origin), apt, pos, money, savings, xp, energy, happy, stats {fit, charm, smarts, style,
+home {lat, lon, label, short} (= world origin), apt, pos, money, savings, invest, xp, energy, happy, stats {fit, charm, smarts, style,
 cred}, day, clock, bag, owned, equip {head, face, body, back, feet, weapon, hand, wrist, pocket (shop gear by wardrobe slot, since 2026-11-17), ride, lastRide}, m {missionId: {s, st,
 p, b, tg, items, deadline}}, track, spots, castAt, vplaces, jobs, dyn, stickers, turf, biz, rel, friends, partner, engaged,
 married, kids, pets, counters, metro, log, settings, and **fun** {hearts, king ('King' | 'Queen' | 'Monarch' | null), folk

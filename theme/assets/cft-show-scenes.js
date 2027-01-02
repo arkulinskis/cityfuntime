@@ -21,6 +21,7 @@
 'use strict';
 window.CFTShows = function (K) {
   const { TAU, ease } = K, B = K.B, { sin, cos, abs, max, beat, ik, stand, bow, sitLegs, G } = B, PI = Math.PI;
+  const BABY = (s, i) => window.CFT_DATA.calc.baby(s, i), LAST = s => s.kids.length > 0 && BABY(s, s.kids.length - 1);   // still a baby? It lies in the stroller then
 
   // ------------------------------------------------------------------ tunes (all of them old enough to belong to everybody)
   const TUNE = {
@@ -270,8 +271,8 @@ window.CFTShows = function (K) {
     },
     'c8-picnic:outro': {
       card: ['🧺', 'The good spot, before anybody else'], r: 3.8, hour: 13.5,
-      cast: { me: { at: [-0.75, 0.15], face: [0.2, 0.6], pose: 'ground' }, sam: { at: [0.75, 0.05], face: [-0.2, 0.6], pose: 'ground' }, kid: { at: [0.05, -0.65], face: [0, 3], pose: 'ground', if: s => s.kids.length > 0 } },
-      things: [['b', 'blanket', [0, 0]], ['bask', 'picnicbag', [-0.25, 0.5, 0.42], { turn: 0.4 }], ['dish', 'loaf', [0.3, 0.55, 0.12], { turn: 0.8, k: 1.1 }], ['cake', 'cake', [0.1, 0.3], { k: 0.14 }], ['kite', 'kite', [2.4, -2.6, 3.6]], ['bu', 'bush', [-2.3, -1.9]], ['bu2', 'bush', [2.4, -2.0]]],
+      cast: { me: { at: [-0.75, 0.15], face: [0.2, 0.6], pose: 'ground' }, sam: { at: [0.75, 0.05], face: [-0.2, 0.6], pose: 'ground' }, kid: { at: [0.05, -0.65], face: [0, 3], pose: 'ground', if: s => s.kids.length > 0 && !BABY(s, 0) } },
+      things: [['b', 'blanket', [0, 0]], ['bask', 'picnicbag', [-0.25, 0.5, 0.42], { turn: 0.4 }], ['dish', 'loaf', [0.3, 0.55, 0.12], { turn: 0.8, k: 1.1 }], ['cake', 'cake', [0.1, 0.3], { k: 0.14 }], ['kite', 'kite', [2.4, -2.6, 3.6]], ['bu', 'bush', [-2.3, -1.9]], ['bu2', 'bush', [2.4, -2.0]], ['pram', 'stroller', [0.1, -1.25], { turn: PI, if: LAST }], ['bb', 'babyup', [0.1, -1.25, 0.78], { turn: PI, if: LAST }]],
       lines: ['Sam: Sun, sandwiches and the people I love. Perfect day.'],
       tick(S, t) { S.move('kite', 2.4 + sin(t * 0.9) * 0.6, 3.5 + sin(t * 1.4) * 0.3, -2.6, sin(t) * 0.3); S.every('b', 1.6, () => S.fx('🦋', S.rand(-1.6, 1.6), 1.0, S.rand(-1, 0.4), 1, { up: 0.9, spread: 1, grav: 0, life: 2.4, size: 0.28 })); },
       beats: [

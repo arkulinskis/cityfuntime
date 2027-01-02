@@ -400,17 +400,17 @@ function attach(G, api) {
   // ------------------------------------------------------------------ one move a day
   S.newDay = function (parts) {
     const s = st(), lv = G.level();
-    if (s.signed) { const n = Object.values(s.blocks).filter(b => b.side === 'fine').length; if (n) { const c = Math.round(T.PAY * n * (1 + lv * 0.08)); save().money += c; parts.push('🤍 Fine, Inc. +' + G.fmt$(c)); } }
+    if (s.signed) { const n = Object.values(s.blocks).filter(b => b.side === 'fine').length; if (n) { const c = Math.round(T.PAY * n * (1 + lv * 0.08)); G.earn(c); parts.push('🤍 Fine, Inc. +' + G.fmt$(c)); } }
     if (s.trial) { const c = Math.min(7, save().money); save().money -= c; parts.push('🧖 Evergreen Club -$7'); }
     if (s.end.fine === 'street') { G.addHappy(8); parts.push('🎺 Mo played you awake'); }
     if (s.end.star === 'swap') G.addHappy(-3);
     if (s.end.star === 'home') { G.addHappy(3); parts.push('🍽️ one clean dish'); }
     if (s.end.green === 'pot') { G.addHappy(5); parts.push('🪴 your own side of the street'); }
     if (s.end.buzz === 'one') { G.addHappy(6); parts.push('📞 somebody rang, just to say hey'); }
-    const gift = (e, t) => { const c = 20 + 8 * lv; save().money += c; parts.push(e + ' ' + t + ' +' + G.fmt$(c)); };
+    const gift = (e, t) => { const c = 20 + 8 * lv; G.earn(c); parts.push(e + ' ' + t + ' +' + G.fmt$(c)); };
     if (s.end.green === 'door') gift('🥧', 'on your doorstep');
     if (s.end.buzz === 'steps') gift('🪜', 'from the brothers');
-    if (s.end.care === 'tuesday' && save().day % 7 === 2) { const c = 90 + 30 * lv; save().money += c; parts.push('🦺 You counted the cones +' + G.fmt$(c)); }
+    if (s.end.care === 'tuesday' && save().day % 7 === 2) { const c = 90 + 30 * lv; G.earn(c); parts.push('🦺 You counted the cones +' + G.fmt$(c)); }
     if (s.quiet || G.dreaming() || calm() && !S.force) return;
     if (s.end.star === 'let') help(parts);
     const sides = Object.keys(T.SIDES).filter(awake);
@@ -446,7 +446,7 @@ function attach(G, api) {
   function help(parts) {
     const s = st(), l = helpable(); if (!l.length) return;
     const id = pick(l), m = G.getM(id), c = Math.round(G.payOf({ money: (m.reward || {}).money || 40 }).money / 2);
-    save().m[id] = { s: 'done', done: day(), by: 'star' }; s.helped.push(id); save().money += c;
+    save().m[id] = { s: 'done', done: day(), by: 'star' }; s.helped.push(id); G.earn(c);
     const t = T.HELPED.replace('{t}', m.title);
     U.feed('🌟', t); ticker('"You\'re welcome."', 'The Main Character', '🌟'); G.log('Somebody finished "' + m.title + '" for you', '🌟');
     s.today = t; parts.push('🌟 +' + G.fmt$(c) + ' for something you didn\'t do');

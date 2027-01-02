@@ -54,7 +54,7 @@ Totals: **32 callables** (the count `tools/testing/test_server.py` prints as "AL
 | `admin_set_player` | `save_id, hidden=None, rename=None` | `C.ok()`; fail if missing | admin | writes `saves.hidden`, or `saves.name` + `data.name` = "Player" |
 
 Helpers: `summarize(d)` computes the leaderboard columns from a save (missions done excluding ids starting "job-" or "rush-",
-owned turfs, net worth = money + savings + business costs (`BIZ_COST`, `UPGRADE`) + home value (`APT_VALUE`)); `level_of(xp)`
+owned turfs, net worth = money + savings + invest + business costs (`BIZ_COST`, `UPGRADE`) + home value (`APT_VALUE`)); `level_of(xp)`
 uses the published balance values `TUNE.player.xpBase` / `TUNE.player.xpExp` (defaults 60 / 1.8) so it matches the game;
 `_clean(data)` validates and trims `name` to 20 chars; `store(user, data, is_demo)` writes the row; `player_count()`.
 `BIZ_COST` mirrors prices in `theme/assets/cft-content.js`: keep them in step when business prices change.

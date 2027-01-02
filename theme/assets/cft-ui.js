@@ -1591,7 +1591,7 @@ function create(G, root) {
       const m = q.m; seen.add(m.key);
       let el = set.get(m.key);
       if (!el) { el = document.createElement(o.tag || 'span'); if (o.tag === 'button') el.type = 'button'; el.innerHTML = '<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M9 0-4-7.5v15z"/></svg><b></b><small></small>'; box.appendChild(el); set.set(m.key, el); }
-      const cls = 'cft-mb' + (m.on ? ' on' : m.open ? '' : ' act') + (q.edge ? ' edge' : '') + (m.l.length > 1 ? ' two' : ''); if (el.className !== cls) el.className = cls;
+      const cls = 'cft-mb' + (m.on ? ' on' : m.open ? '' : ' act') + (m.mark ? ' mark' : '') + (q.edge ? ' edge' : '') + (m.l.length > 1 ? ' two' : ''); if (el.className !== cls) el.className = cls;
       el.dataset.key = m.key;
       const an = Math.atan2(q.oy - (q.edge ? 0 : q.y), q.ox - (q.edge ? 0 : q.x)), lx = q.x - Math.cos(an) * q.r * 2.1, ly = q.y - Math.sin(an) * q.r * 1.75;   // (lx, ly) = where its distance is written
       const g0 = m.on && G.rt.goal, d = g0 && g0.d != null && Math.hypot(g0.x - m.x, g0.z - m.z) < 12 ? g0.d : Math.hypot(m.x - p.x, m.z - p.z), far = (q.edge && (m.on || o.dist)) || (o.stem && m.on), dt = far && !said.some(w => Math.abs(w.x - q.x) < 44 && Math.abs(w.y - q.y) < 26) && !L.some(w => w !== q && Math.abs(w.x - lx) < w.r + 16 && Math.abs(w.y - ly) < w.r + 7) ? fmtDist(d) : '';
@@ -1680,11 +1680,12 @@ function create(G, root) {
     if (!G.W) return;
     if (!mm.width || mm.width < 10) sizeMinimap();
     const d = minimapData(true);
-    calmPins(d.markers);
+    calmPins(d.markers); for (const m of d.markers) if (m.mark != null) m.hide = true;   // drawn as badges below, over everything else
     G.W.drawMinimap(mm, { radius: mmRadius, markers: d.markers, rects: d.rects, lines: d.lines, way: G.way && G.way.map() });
     const R = mmGeo.R; if (!R) return;
     const k = R / mmRadius, p = G.W.player.pos, sy = Math.sin(G.W.cam.yaw), cy = Math.cos(G.W.cam.yaw), lim = R - 13;
-    placeBadges($('[data-mmbadges]'), missionMarks(), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
+    const mk = save().marks, mine = !mk ? [] : mk.list.map((m, i) => { const q = G.xz(m); return { key: 'mark' + i, x: q.x, z: q.z, l: String(i + 1), mark: true, on: mk.nav === i, open: true }; });   // the numbers you put on the big map: always here, far ones on the rim with their distance (2027-01-01)
+    placeBadges($('[data-mmbadges]'), missionMarks().concat(mine), { r: Math.max(8.5, Math.min(12, R * 0.12)), gap: 3, dist: R >= 62, solid: mmGeo.solid,
       project: (x, z) => { const dx = x - p.x, dz = z - p.z; return [(dx * cy - dz * sy) * k, (dx * sy + dz * cy) * k]; },
       inside: (x, y) => Math.hypot(x, y) < R - 10, border: (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l * lim, y / l * lim]; } });
   }
@@ -2157,7 +2158,7 @@ function create(G, root) {
     let h = '';
     if (s.partner) h += '<div class="cft-sec"><h4>💘 ' + (s.married ? 'Married to' : s.engaged ? 'Engaged to' : 'Your ' + (s.pref === 'bf' ? 'boyfriend' : 'girlfriend')) + '</h4>' + person(s.partner, s.married ? 'Spouse' : s.engaged ? 'Fiancé(e) 💍' : 'Dating') +
       '<label class="cft-check"><input type="checkbox" data-follow="partner" ' + (f.partner ? 'checked' : '') + '> Walks with you</label></div>';
-    if (s.kids.length) h += '<div class="cft-sec"><h4>👶 Kids</h4>' + s.kids.map(k => '<div class="cft-li"><span>' + (s.day - k.born > 12 ? '🧒' : '👶') + '</span><div><b>' + esc(k.name) + '</b><small>' + (s.day - k.born) + ' days old</small></div></div>').join('') +
+    if (s.kids.length) h += '<div class="cft-sec"><h4>👶 Kids</h4>' + s.kids.map((k, i) => '<div class="cft-li"><span>' + (G.isBaby(i) ? '👶' : '🧒') + '</span><div><b>' + esc(k.name) + '</b><small>' + (s.day - k.born) + ' days old</small></div></div>').join('') +
       '<label class="cft-check"><input type="checkbox" data-follow="kids" ' + (f.kids ? 'checked' : '') + '> Walk with you</label></div>';
     if (s.pets.length) h += '<div class="cft-sec"><h4>🐾 Pets</h4>' + s.pets.map(p => '<div class="cft-li"><span>' + (p.kind === 'dog' ? '🐕' : '🐈') + '</span><div><b>' + esc(p.name) + '</b><small>Since day ' + p.since + '</small></div></div>').join('') +
       '<label class="cft-check"><input type="checkbox" data-follow="pets" ' + (f.pets ? 'checked' : '') + '> Follow you</label></div>';
@@ -2210,7 +2211,7 @@ function create(G, root) {
     if (!G.babies) return '';
     const s = save(), list = G.babies.list(), walk = !!s.settings.follow.kids, on = list.filter(b => b.follow).length + (walk ? s.kids.length : 0), pt = s.partner && D.CAST[s.partner];
     // your own children with your partner come first (2026-12-30, the user: "i have one baby with me but it says 0")
-    return '<div class="cft-sec"><h4>👶 Baby squad (' + on + ' with you)</h4>' + s.kids.map(k => '<div class="cft-li"><span>' + (s.day - k.born > 12 ? '🧒' : '👶') + '</span><div><b>' + esc(k.name) + '</b><small>' + (pt ? 'With ' + esc(pt.n) + ' · ' : '') + (s.day - k.born) + ' days old</small></div>' +
+    return '<div class="cft-sec"><h4>👶 Baby squad (' + on + ' with you)</h4>' + s.kids.map((k, i) => '<div class="cft-li"><span>' + (G.isBaby(i) ? '👶' : '🧒') + '</span><div><b>' + esc(k.name) + '</b><small>' + (pt ? 'With ' + esc(pt.n) + ' · ' : '') + (s.day - k.born) + ' days old · ' + (G.isBaby(i) ? 'in the stroller when ' + (pt ? esc(pt.n) : 'your partner') + ' comes along, else in the crib' : 'a toddler, on foot') + '</small></div>' +
         '<button type="button" class="cft-btn sm' + (walk ? ' primary' : '') + '" data-act="kidsfollow">' + (walk ? 'With you' : 'At home') + '</button></div>').join('') + (list.length ? list.map(b =>
       '<div class="cft-li"><span>👶</span><div><b>' + esc(b.name) + '</b><small>With ' + esc(b.fromName || 'a sweetheart') + ' · born day ' + b.born + ' · can\'t be hurt, bonks figments for you</small></div>' +
       '<button type="button" class="cft-btn sm' + (b.follow ? ' primary' : '') + '" data-act="babyfollow" data-id="' + b.id + '">' + (b.follow ? 'With you' : 'At home') + '</button></div>').join('')
@@ -2618,34 +2619,15 @@ function create(G, root) {
       if (b.dataset.a === 'homes') { ov.close(); U.phone('homes'); }
     });
   };
-  U.bankPanel = function (pl) {
-    const draw = ov => {
-      const s = save();
-      ov.el.querySelector('[data-body]').innerHTML = '<div class="cft-grid2"><div class="cft-mini"><small>Pocket</small><b>' + G.fmt$(s.money) + '</b></div><div class="cft-mini"><small>Savings (1%/day)</small><b>' + G.fmt$(s.savings) + '</b></div></div>' +
-        '<div class="cft-row"><button type="button" class="cft-btn sm" data-a="dep" data-v="0.5">Deposit half</button><button type="button" class="cft-btn sm" data-a="dep" data-v="1">Deposit all</button><button type="button" class="cft-btn sm" data-a="wd">Withdraw all</button></div>' +
-        '<p class="muted small">Savings earn 1% interest every game day. Missions count money in your pocket, so withdraw before big purchases.</p>' +
-        (G.taxman && G.taxman.canGive() ? '<div class="cft-row"><button type="button" class="cft-btn sm" data-a="give">🫙 Give to Nonna Rosa\'s kitchen</button></div>' : '');
-    };
-    const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🏦</span><div><b>' + esc(pl.name || 'Bank') + '</b><small>Savings account</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div><div data-body></div></div>', 'cft-center', { dismiss: true });
-    ov.el.querySelector('[data-x]').onclick = () => ov.close();
-    ov.el.addEventListener('click', e => {
-      const b = e.target.closest('[data-a]'); if (!b) return;
-      const s = save();
-      if (b.dataset.a === 'give') { ov.close(); U.givePanel(); return; }
-      if (b.dataset.a === 'dep') { const v = Math.floor(s.money * +b.dataset.v); s.money -= v; s.savings += v; }
-      if (b.dataset.a === 'wd') { s.money += s.savings; s.savings = 0; }
-      G.sfx.cash(); G.dirty(); draw(ov);
-    });
-    draw(ov);
-  };
-  // Nonna Rosa's jar: give money away, by hand or with a standing order that keeps you under the next million (G.taxman.give, cft-taxman.js)
+  U.bankPanel = pl => G.bank.panel(pl);   // cft-bank.js
+  // Nonna Rosa's jar: give money away by hand (G.taxman.give), or let everything you earn go there (G.taxman.standing; cft-bank.js G.earn)
   U.givePanel = function () {
     const X = G.taxman, draw = ov => {
       const s = save(), q = X.giving(), all = s.money + (s.savings || 0), l = [1000, 10000, 100000].filter(v => v <= all).map(v => [v, 'Give ' + G.fmt$(v)]); if (q.over > 0) l.push([q.over, 'Give ' + G.fmt$(q.over) + ' and stay under ' + G.fmt$(q.limit)]);
       ov.el.querySelector('[data-body]').innerHTML = '<div class="cft-grid2"><div class="cft-mini"><small>You have (pocket and bank)</small><b>' + G.fmt$(all) + '</b></div><div class="cft-mini"><small>You gave so far</small><b>' + G.fmt$(q.given) + '</b></div></div>' +
         '<div class="cft-row">' + (l.length ? l.map(v => '<button type="button" class="cft-btn sm" data-give="' + v[0] + '">' + v[1] + '</button>').join('') : '<span class="muted">Come back with $1,000 or more.</span>') + '</div>' +
-        '<div class="cft-row"><button type="button" class="cft-btn sm' + (q.auto ? ' primary' : '') + '" data-auto aria-pressed="' + q.auto + '">🫙 Standing order: ' + (q.auto ? 'on' : 'off') + '</button></div>' +
-        '<p class="muted small">' + (q.late ? 'The Tax Man has already begun with you. Giving does not send him home any more.' : 'The Tax Man comes when you reach ' + G.fmt$(q.limit) + '. With the standing order the extra goes into the jar and you never get there. Switch it off when you save up for something bigger.') + '</p>';
+        '<div class="cft-row"><button type="button" class="cft-btn sm' + (q.auto ? ' primary' : '') + '" data-auto aria-pressed="' + q.auto + '">🫙 Everything I earn goes here: ' + (q.auto ? 'on' : 'off') + '</button></div>' +
+        '<p class="muted small">' + (q.late ? 'The Tax Man has already begun with you. Giving does not send him home any more.' : 'The Tax Man comes when you carry ' + G.fmt$(q.limit) + ' in your pocket. He does not look into the bank. With the order on, what you earn goes into the jar and not into your pocket' + (G.bank.split(100).rosa < 100 ? ', after your shares for savings and investments' : '') + '. Switch it off when you need cash.') + '</p>';
     };
     const ov = overlay('<div class="cft-card cft-shop"><div class="cft-shop-h"><span>🫙</span><div><b>Nonna Rosa\'s jar</b><small>Everybody eats, nobody pays</small></div><button type="button" class="cft-pbtn" data-x>✕</button></div><div data-body></div></div>', 'cft-center', { dismiss: true });
     ov.el.querySelector('[data-x]').onclick = () => ov.close();

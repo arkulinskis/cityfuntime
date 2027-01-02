@@ -183,14 +183,13 @@ window.CFTDoing = { props, poses, attach(G, api) {
 
   // ================================================================== the stroller
   const pram = { obj: null, up: null, zz: null, by: null, held: false, still: 0, stir: 0, cryT: 0, yaw: 0 };
-  const babyK = (k, i) => G.save.day - k.born <= 12 && (i > 0 || !G.save.m['c8-school']);
   function pramTick(dt) {
-    const s = G.save, id = 'c8-stroll', q = step(id), mine = !!(q && q.s && q.s.do === 'walk'), tucked = new Set(); let by = null, fig = null;
+    const s = G.save, id = 'c8-stroll', q = step(id), mine = !!(q && q.s && q.s.do === 'walk'); let by = null, fig = null;
     if (s.kids.length) {
-      const f = G.rt.followers.find(a => a.who === s.partner), i = s.kids.length - 1, baby = babyK(s.kids[i], i) || mine;
-      if (mine && W.ride().mode === 'foot') { by = 'me'; tucked.add(i); } else if (!mine && baby && s.settings.follow.kids && f && f.obj.visible && W.ride().mode !== 'drive') { by = 'them'; fig = f.obj; tucked.add(i); } else if (baby && mine) tucked.add(i);
-      for (const a of G.rt.followers) if (a.who === 'kid' || String(a.who).startsWith('kid:')) a.obj.userData.tucked = tucked.has(a.who === 'kid' ? 0 : +a.who.slice(4));
+      const f = G.rt.followers.find(a => a.who === s.partner), i = s.kids.length - 1, baby = G.isBaby(i) || mine;
+      if (mine && W.ride().mode === 'foot') by = 'me'; else if (!mine && baby && s.settings.follow.kids && f && f.obj.visible && W.ride().mode !== 'drive') { by = 'them'; fig = f.obj; }
     }
+    if (by) pram.outT = 3; else pram.outT = max(0, (pram.outT || 0) - dt); const out = pram.outT > 0; if (out !== !!pram.out) { pram.out = out; G.refreshFollowers(); }   // no stroller: the baby is at home, in its crib
     if (pram.fig && pram.fig !== fig) { delete pram.fig.userData.after; pram.fig = null; } if (fig && !pram.fig) { pram.fig = fig; fig.userData.after = u => { if (!u.armL || !u.elbowL) return; u.armL.rotation.set(0.86, 0, 0.05); u.armR.rotation.set(0.86, 0, -0.05); u.elbowL.rotation.set(0.42, 0, 0); u.elbowR.rotation.set(0.42, 0, 0); }; }
     if (!by) { if (pram.obj) { W.scene.remove(pram.obj); pram.obj = null; } pram.by = null; pram.held = false; return; }
     if (!pram.obj) { const g = pram.obj = new THREE.Group(), b = make('stroller'); g.add(b); for (const k of ['up', 'zz']) { const o = pram[k] = make('baby' + k); o.position.set(0, 0.78, -0.02); o.rotation.x = 0.12; g.add(o); } g.scale.setScalar(CK()); W.scene.add(g); pram.fresh = true; }
@@ -313,7 +312,7 @@ window.CFTDoing = { props, poses, attach(G, api) {
     carryTick(); stageTick(dt); if (!(n && n.block)) pramTick(dt);
   };
   S.state = () => ({ carry: cr.obj ? cr.kind : null, how: cr.how, stage: [...stages.values()].map(g => g.kind), pram: !!pram.obj, by: pram.by, held: pram.held, baby: pram.obj ? { mood: pram.mood, asleep: pram.zz.visible } : null, now: S.now && S.now.id, left: left.length });
-  S.pram = () => pram.obj;
+  S.pram = () => pram.obj; S.babyOut = () => !!pram.out;
   S.destroy = function () { gone = true; window.removeEventListener('keydown', skip, true); window.removeEventListener('pointerdown', skip, true); W.onPose = null; if (S.now && S.now.block) { W.cine = null; } off(cr.obj); if (pram.obj) W.scene.remove(pram.obj); for (const [id, g] of stages) drop(id, g); for (const a of left) W.scene.remove(a.o); };
   return S;
 } };

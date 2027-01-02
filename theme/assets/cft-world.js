@@ -5988,6 +5988,7 @@ float cftWhole() {
   };
   // big ones, fetched only when one of theirs is on the way: [version, the pieces that ask for it] (six megabytes together)
   const PACKS_ASK = {
+    family: [1, /^s_fam_/],   // tools/models_family.py: the crib, the stroller, the baby awake and asleep (from the first child on)
     boss5: [1, /^s_rb_(belle|ball|brick|wall|link|chair|board|papers|post|flag|letter|parcel|stamp|mailbag)/],   // tools/models_boss5.py: the Wrecking Belle, the Chairman, General Delivery, their things (cft-rubble.js)
     boss6: [1, /^s_rb_(judge|gavel|book|bench|duke|tcone|sign|roller|fence|spoke|bigwheel|wheel)/],   // tools/models_boss6.py: Judge Bench, Duke Detour, the Spokesman
     boss7: [1, /^s_rb_(editor|ed[la]|paper$|plane|headline|bundle|ink|couch|cushion|popcorn|tv|pause|friar|fry|pot|bun$|bell$|ogre|block|token)/],   // tools/models_boss7.py: the Editor, the Couch Potentate, the Deep Friar, the Game Ogre
@@ -6005,7 +6006,7 @@ float cftWhole() {
     piecePaint.set(key, shared(g)); return g;
   };
   W.usePiece = function (mesh, n, paint) {
-    if (n.startsWith('s_rb_')) W.askPiece(n); else if (/^s_(gr_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
+    if (/^s_(rb|fam)_/.test(n)) W.askPiece(n); else if (/^s_(gr_|gnome|percy|oak|fairy|en_|tl_|tax|odd|scratch|buzz|mega|mast|cone|hedge|phonesign|streakflame|bigplug|spanner|bigcone|bubblewrap|hazbox|rentlawn|doormat)/.test(n)) W.latePacks();
     W.onPiece(n, g => { const was = mesh.geometry; mesh.geometry = paint == null ? g : W.paintedPiece(n, paint); if (was && !SHARED.has(was)) was.dispose(); }); return mesh;
   };
   function loadPacks() {
@@ -10045,6 +10046,7 @@ float cftWhole() {
       g.beginPath(); g.moveTo(R, R); g.lineTo(R + sx, R + sz); g.stroke(); g.restore();
     }
     for (const mk of o.markers || []) {
+      if (mk.hide) continue;   // your own numbers: badges over the map (cft-ui.js drawMinimap)
       let [sx, sz] = toScreen(mk.x, mk.z);
       const d = Math.hypot(sx, sz), lim = R - 10 * dpr, edge = d > lim;
       if (edge && !mk.edge) continue;

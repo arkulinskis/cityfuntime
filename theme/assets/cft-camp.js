@@ -311,7 +311,7 @@ function attach(G, api) {
       dreamSave = null;
     } else if (c.snap) for (const k of DREAM_KEYS) { if (c.snap[k] === null) delete s[k]; else s[k] = c.snap[k]; }
     delete c.snap;
-    s.xp = 0; s.money = 0; s.savings = 0;
+    s.xp = 0; s.money = 0; s.savings = 0; s.invest = 0;
     if (s.rpg) s.rpg.rested = 0;
     s.energy = G.maxEnergy();
     if (s.fun) s.fun.hp = F.maxHp();

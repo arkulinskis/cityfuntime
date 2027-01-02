@@ -2383,3 +2383,12 @@ button.cft-mb:hover { filter: brightness(1.1); z-index: 3; } button.cft-mb:focus
 @media (prefers-reduced-motion: reduce) { .cft-born { animation: none; } .cft-sw2 input, .cft-sw2 input::after, .cft-rig { transition: none; } }
 @media (max-width: 420px) { .cft-rigs { grid-template-columns: 1fr; } .cft-rooms button { font-size: .66rem; } }
 .cft [data-room] .cft-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 44px; } .cft [data-room] .cft-row > span:first-child { text-align: left; } .cft-rig i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #fff; border: 2px solid #1f1a3d; }
+
+/* your own numbers from the big map, on the round map (2027-01-01) */
+.cft-mb.mark { background: #2bb3a3; color: #fff; } .cft-mb.mark svg { fill: #2bb3a3; } .cft-mb.mark.on { background: #ff3d8b; } .cft-mb.mark.on svg { fill: #ff3d8b; } .cft-mbs .cft-mb.mark.on::before { border-color: #ff3d8b; }
+
+/* the bank (cft-bank.js, 2027-01-01) */
+.cft-bk-h { margin: 14px 0 6px; font-size: 15px; } .cft-bk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 6px 0; font-weight: 700; }
+.cft-bk-row .cft-seg button { min-height: 40px; min-width: 46px; } .cft-bk-row .cft-seg button:first-child { border-left: 0; }
+.cft-fund { display: flex; gap: 4px; height: 84px; border: 2px solid #1f1a3d; border-radius: 10px; background: linear-gradient(#f4f1ff 49.5%, #1f1a3d 49.5% 50.5%, #f4f1ff 50.5%); padding: 0 6px; }
+.cft-fund i { position: relative; flex: 1; max-width: 26px; } .cft-fund b { position: absolute; left: 0; right: 0; border-radius: 3px; } .cft-fund .up b { bottom: 50%; background: #16945a; } .cft-fund .dn b { top: 50%; background: #d92b3a; }

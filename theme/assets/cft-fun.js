@@ -1758,7 +1758,7 @@ function attach(G, api) {
         c.rotation.y = 0; c.material.rotation = Math.sin(G.rt.t * 3 + i) * 0.3;
         if (Math.hypot(c.position.x - p.x, c.position.z - p.z) < 1.5 && Math.abs(c.position.y - (p.y + 1)) < 1.6) {
           const amt = Math.round(4 * (1 + G.level() * 0.08));
-          save().money += amt; U.feed('🪙', '+' + fmt$(amt) + ' (air coin)'); U.hud.bump('money'); G.sfx.coin();
+          G.earn(amt); U.feed('🪙', '+' + fmt$(amt) + ' (air coin)'); U.hud.bump('money'); G.sfx.coin();
           W.burst(c.position.x, c.position.y, c.position.z, '✨', 4, { spread: 1.5, up: 1, size: 0.4, life: 0.5 });
           W.scene.remove(c); c.material.dispose(); q.coins.splice(i, 1);
         }
@@ -2034,8 +2034,8 @@ function attach(G, api) {
       if (c.love >= 55 && Math.random() < 0.4) gifts += Math.round(rnd(5, 14) * (1 + lv * 0.1));
     }
     countSweet();
-    if (gifts) { s.money += gifts; parts.push('💕 gifts ' + fmt$(gifts)); }
-    if (f.king) { const t = Math.round((20 + Math.min(100, f.hearts) * 0.6) * (1 + lv * 0.1)); s.money += t; parts.push('👑 tribute ' + fmt$(t)); }
+    if (gifts) { G.earn(gifts); parts.push('💕 gifts ' + fmt$(gifts)); }
+    if (f.king) { const t = Math.round((20 + Math.min(100, f.hearts) * 0.6) * (1 + lv * 0.1)); G.earn(t); parts.push('👑 tribute ' + fmt$(t)); }
   };
   F.summary = function () {
     const s = save(), f = fun(), p = P(), c = s.counters;

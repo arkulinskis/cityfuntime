@@ -7,10 +7,10 @@
 'use strict';
 const D = window.CFT_DATA;
 D.TAXMAN = {
-  // ---- when he comes. The million that counts is the highest you ever had (pocket + savings): save.taxman.paid = how many are settled
+  // ---- when he comes. The million that counts is the highest you ever carried (pocket only): save.taxman.paid = how many are settled
   million: 1000000,
   rest: 10,            // you beat him: he stays away until you have so many millions more than the most you had then (the user, 2027-01-01)
-  savings: true,       // the bank counts too, and is halved too (false: only the money in your pocket)
+  savings: false,      // only the cash you carry counts and is halved (true: the bank too, as until 2027-01-01)
   notice: 150,         // (75 until 2027-01-01: now there is time to walk to a bank) seconds from the first letter to "he is here" (play time)
   again: 25,           // the same when you left the game in the middle of the fight
   countdown: 10,       // the last seconds are counted on the screen
@@ -27,7 +27,7 @@ D.TAXMAN = {
   known: { hits: 12, hitsLess: 1.5, hitsMin: 7, atk: 0.17, atkLess: 0.015, atkMin: 0.12, open: [4.2, 6], pierce: 0.5, quick: 0.5, refund: 0.6,   // Less: for every further time he beat you
     hitsWon: 1, atkWon: 0.015,                // and a little harder again for every time you beat him
     intro: 'You know this routine now, and he is out of surprises: he hits softer, his ink runs out for longer, and good weapons bite deep.' },
-  // giving it away (mission s-charity, Nonna Rosa's kitchen): at a bank or a community centre. The standing order gives away what would make the next million
+  // giving it away (mission s-charity, Nonna Rosa's kitchen): at a bank or a community centre. Her order takes everything you earn from then on (cft-bank.js)
   give: { slack: 25000, happy: [[1, 1], [1000, 3], [100000, 8]] },
   refund: 0.35,                               // your health back when a phase is over: a tax refund
   deduct: 6,                                  // seconds a deduction (your weapon, or half your size) lasts
@@ -85,12 +85,12 @@ D.TAXMAN = {
   // what is written, not spoken
   NOTICE: [
     ['📨 A letter from the sky', 'It says: "Congratulations on your million. We are so happy for us. P.S. Money you give to charity I may not touch. Any bank takes it. Please do not." Signed, the Tax Man.'],
-    ['📮 Second notice', 'It says: "I am putting on my good hat." Give what is over your million to charity at a bank, and he turns round.'],
+    ['📮 Second notice', 'It says: "I am putting on my good hat." Give what is over your million to charity, or put it in the bank, and he turns round.'],
     ['🧾 FINAL NOTICE', 'It says: "Look up."'],
   ],
   BACK: ['🧾 Unfinished business', 'The Tax Man has kept your place. He is on his way back.'],
   RECEIPT: { head: 'OFFICE OF EVERYTHING YOU HAVE', no: 'Receipt no. ', rows: ['BEFORE', 'TAKEN', 'LEFT'], extras: [['Smiling in public', 0], ['Use of the pavement', 0], ['One sunset, partly cloudy', 0], ['Breathing, both ways', 0]], incl: 'included',
-    foot: 'Your things and your homes are still yours. He comes back at your next million. To keep him away, give to charity before you get there: at any bank or community centre, once or as a standing order.', beat: 'You know his routine now. Next time he can be beaten.', btn: 'I acknowledge this' },
+    foot: 'Your things and your homes are still yours. So is everything in the bank: he only counts your pocket. He comes back when you carry your next million. To keep him away, use the bank: savings, investments, or Nonna Rosa\'s kitchen.', beat: 'You know his routine now. Next time he can be beaten.', btn: 'I acknowledge this' },
 };
 D.RPG.ACH.push(
   { id: 'taxman1', cat: 'Monsters', e: '🧾', n: 'Paid in Full', d: 'Beat the Tax Man', k: 'taxdown', c: 1, pts: 50, title: 'the Untaxable' },

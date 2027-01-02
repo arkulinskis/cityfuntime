@@ -270,7 +270,7 @@ function attach(G, api) {
     // what the crowd does while you are busy
     bounce(b, m) { const q = Math.abs(wob(b)); Object.assign(m, { ax: 1.4 + wob(b) * 0.3, cx: 1.4 - wob(b) * 0.3, az: 0.3, cz: 0.3, ae: 1.7, ce: 1.7, lx: 0.12 + q * 0.12, rx: 0.12 + q * 0.12, lk: -0.24 - q * 0.24, rk: -0.24 - q * 0.24, bt: wob(b, 0.5) * 0.2, hx: q * 0.12 }); },
     wave(b, m) { const s = wob(b, 0.5); Object.assign(m, { ax: 2.75, cx: 2.75, az: 0.25 - s * 0.32, cz: 0.25 + s * 0.32, ae: 0.2, ce: 0.2, bz: s * 0.12, lk: -0.16, rk: -0.16, lx: 0.08, rx: 0.08, lz: 0.16, rz: 0.16, hz: -s * 0.12 }); },
-    clap(b, m) { const c = Math.max(0, Math.cos(b * TAU)); Object.assign(m, { ax: 1.5, cx: 1.5, az: 0.12 - c * 0.35, cz: 0.12 - c * 0.35, ae: 0.75, ce: 0.75, lx: 0.1, rx: 0.1, lk: -0.2 - c * 0.15, rk: -0.2 - c * 0.15 }); },
+    clap(b, m) { const c = Math.max(0, Math.cos(b * TAU)); Object.assign(m, { clap: Math.max(0, 0.13 - c * 0.15), ax: 1.5, cx: 1.5, az: 0.12 - c * 0.35, cz: 0.12 - c * 0.35, ae: 0.75, ce: 0.75, lx: 0.1, rx: 0.1, lk: -0.2 - c * 0.15, rk: -0.2 - c * 0.15 }); },
     skate(b, m) { const s = wob(b, 0.5); Object.assign(m, { lx: 0.25 + s * 0.4, rx: 0.25 - s * 0.4, lk: -0.55, rk: -0.55, lz: 0.1 + Math.max(0, -s) * 0.25, rz: 0.1 + Math.max(0, s) * 0.25, ax: 0.25 - s * 0.5, cx: 0.25 + s * 0.5, az: 0.5, cz: 0.5, ae: 0.7, ce: 0.7, bx: -0.28, bz: s * 0.1, hx: 0.25 }); },
     scratch(b, m) { Object.assign(m, { ax: 1.1 + wob(b, 2) * 0.12, cx: 1.1, az: 0.05, cz: 0.05, ae: 0.7, ce: 0.7, hx: -0.1 + Math.abs(wob(b)) * 0.2, bt: wob(b, 0.5) * 0.12 }); },
   };
