@@ -144,7 +144,7 @@ detail near you, lighter stand-ins further away.
 **The main character update** (2026-11-17; for people unwinding after a tough day: everyone adores you):
 - **Blocks and parries:** every figment winds up before it strikes (a red ❗ and a ring on the ground that shrinks to its
   reach and flashes white at the last moment). The shield is gone since 2026-12-26: **dodge** (A or D + Space, or step out
-  of reach) and the figment is **wide open**, glowing gold; dodge in that last moment for a **PERFECT DODGE** that opens
+  of reach) and the figment is **wide open**, little stars spinning round its head; dodge in that last moment for a **PERFECT DODGE** that opens
   all of them; hits while it recovers are **OPENINGS**; quick hits build
   combos; a little aim assist and lunge. Luck plays a part too (lucky dodges, guard breaks, crits). A bit more Diablo:
   more figments by day and night.

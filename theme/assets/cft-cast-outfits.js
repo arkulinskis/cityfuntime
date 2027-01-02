@@ -52,7 +52,9 @@ window.CFTCastOutfits = function () {
   const O = {
     /* ------------------------------------------------------------------ the friends */
     /* laid-back, guitar, a couch: a soft flannel shirt left open over a washed henley, a woven guitar strap, a pick on a cord */
-    max: { dye: { top: [0xeadfc6, 'knit'], legs: [0x4b5f7d, 'denim'] }, look: { coat: 0x8a4a2c, logo: null },
+    // wild + dye (and named + hatted: nothing on top) = the hair they had before they got clothes (2027-01-02). Without it cft-hair.js picks one from the
+    // shirt's colour, and the new shirt gave Max a mad professor's for his dreads. Everybody without a row in D.OWN_LOOK needs this
+    max: { dye: { top: [0xeadfc6, 'knit'], legs: [0x4b5f7d, 'denim'] }, look: { coat: 0x8a4a2c, logo: null, named: true, wild: 6, dye: -1, hatted: true },
       make(g, b) {
         const e = y => 0.3 + 0.1 * ease(y, b.waist, b.hip);
         jacket(g, b, { col: 0xa8452c, col2: 0x26352b, fab: 'plaid', hem: b.crotch + 0.0, edge: e, off: 0.02, flare: 0.016, sleeve: 1.28, arm: t => 0.02 + 0.008 * ease(t, 0.8, 1.2), crease: 0.006 });
@@ -303,7 +305,7 @@ window.CFTCastOutfits = function () {
         for (let i = 0; i < 17; i++) { const a = mix(-0.9, 0.9, i / 16); g.blob(0.0155, 0.0155, 0.0155, g.at(a, b.top - 0.02 - (1 - (a / 0.9) ** 2) * 0.05, 0.012, 0), { col: 0xffffff, gl: 0.9 }); } g.patch(-0.8, b.hip - 0.04, 0.13, 0.13, { col: 0xfff3d8, off: 0.032, k: 0.7, fab: 'quilt', puff: 0.01 }); { const p = g.at(-0.8, b.hip + 0.04, 0.046, 0.7); g.blob(0.055, 0.075, 0.03, p, { col: 0x8fd0a0, gl: 0.9, e: 0.5, keep: 1 }); g.turned([[0.017, 0], [0.017, 0.022], [0.001, 0.024]], [p[0], p[1] + 0.036, p[2]], { col: GOLD, gl: 2, fix: p, keep: 1 }); } } },
 
     /* two helmets, in case: hi vis over padding over a harness, pads, arm bands for the water, the spare helmet on the belt */
-    careful: { dye: { top: [0xff8a1f, 'plain'], legs: 'off' }, look: { coat: 0xff7a1a, stripes: 0xf7f7e6, logo: null },
+    careful: { dye: { top: [0xff8a1f, 'plain'], legs: 'off' }, look: { coat: 0xff7a1a, stripes: 0xf7f7e6, logo: null, wild: 9, dye: -1 },
       make(g, b) {
         const C = 0xff7a1a, R = 0xf6f8e8; g.pants({ col: C, top: b.waist, t1: 1.84, off: t => 0.03 + 0.012 * t, crease: 0.009 }); for (const t of [0.55, 0.68]) g.leg({ t0: t + 0.62, t1: t + 0.7, off: t2 => 0.05 + 0.006, col: R, gl: 0.7, crease: 0.001 }); g.leg({ t0: 0.84, t1: 1.13, off: 0.052, col: 0x2a2e38, fab: 'quilt', crease: 0.002 });
         jacket(g, b, { col: C, fab: 'quilt', hem: b.hip - 0.07, edge: () => 0.012, off: 0.036, k: 0.85, crease: 0.006, sleeve: 1.86, arm: t => 0.034 }); g.collar({ kind: 'stand', col: 0xffd21f, h: 0.065, open: 0.05, off: 0.032, fab: 'quilt' }); for (const y of [b.hip - 0.02, b.waist + 0.03]) g.wrap({ y0: y, y1: y + 0.045, off: 0.0415, k: 0.85, crease: 0.004, col: R, gl: 0.7, rim: 0.002 }); for (const s of [1, -1]) g.band([[s * 0.55, b.waist + 0.06], [s * 0.6, b.bust], [s * 0.75, b.top - 0.045], [s * 1.5, b.top - 0.016, 0.006], [s * 2.4, b.top - 0.05], [s * 2.6, b.waist + 0.06]], 0.045, { col: R, gl: 0.7, off: 0.045, k: 0.85 });
@@ -389,7 +391,7 @@ window.CFTCastOutfits = function () {
         g.scarf({ col: 0x8c2f39, r: 0.026 }); g.band([[-0.45, b.top - 0.06, 0.012], [0, b.top - 0.1, 0.018], [0.45, b.top - 0.06, 0.012]], t => 0.03 + 0.075 * sin(t * PI), { col: 0x8c2f39, off: 0.02, k: 0.3 }); { const p = g.at(2.3, b.hip - 0.02, 0.06, 0.65); for (let i = 0; i < 4; i++) g.cord(ROUND.map(r => [p[0] - 0.012 * (i % 2), p[1] + r[1] * (0.075 - i * 0.003), p[2] + r[0] * 0.055 + i * 0.004 - 0.006]), 0.0078, { col: i % 2 ? 0xc9a468 : 0xb8925a, loop: true, fix: p, keep: i < 2, fab: 'knit' }); } belt(g, b.hip + 0.01, 0.036, 0.026, 0x1c1d24); { const p = g.at(0.62, b.bust + 0.012, 0.042, 0.6); g.cord(ROUND.map(r => [p[0] + r[0] * 0.016, p[1] + r[1] * 0.011, p[2]]), 0.0036, { col: GOLD, gl: 2, loop: true, fix: p }); } } },   /* somebody's ring */
 
     /* separated from their parents: a yellow raincoat, a tag with the address on it, a tiny rucksack, striped sleeves */
-    lostkid: { dye: { top: [0x3c7fb8, 'stripe', WHITE], legs: [0x3a5f8f, 'denim'] }, look: { coat: 0xffc21f, bag: 0xe8453c, logo: null },
+    lostkid: { dye: { top: [0x3c7fb8, 'stripe', WHITE], legs: [0x3a5f8f, 'denim'] }, look: { coat: 0xffc21f, bag: 0xe8453c, logo: null, wild: 0, dye: -1 },
       make(g, b) {
         const C = 0xffc21f; jacket(g, b, { col: C, hem: b.crotch - 0.08, edge: y => 0.012 + 0.24 * ease(y, b.bust, b.top), off: 0.02, k: 0.85, flare: 0.045, sleeve: 1.4, arm: t => 0.022 + 0.008 * t, crease: 0.006, gl: 0.65 }); g.hood({ col: C, gl: 0.6 }); cuffs(g, 1.42, 0x3c7fb8, { col2: WHITE, fab: 'stripe', fine: 1.5, off: 0.034 }); g.sleeve({ t0: 1.3, t1: 1.92, off: 0.008, col: 0x3c7fb8, col2: WHITE, fab: 'stripe', crease: 0.003 });
         for (let i = 0; i < 4; i++) { const y = mix(b.hip - 0.03, b.bust + 0.0, i / 3), p = g.at(0, y, 0.012, g.s.coat); g.cord([[p[0] - 0.026, p[1], p[2]], [p[0] + 0.026, p[1], p[2]]], 0.0062, { col: 0x6b3e20, fix: p, keep: 1 }); g.cord([[p[0] - 0.036, p[1] + 0.006, p[2] + 0.004], [p[0], p[1] + 0.003, p[2] - 0.006], [p[0] + 0.036, p[1] + 0.006, p[2] + 0.004]], 0.003, { col: 0x2a2e38, fix: p }); } for (const s of [1, -1]) { flapPocket(g, s * 0.72, b.hip - 0.02, 0.085, 0.085, 0, { col: 0xf0b010, k: g.s.coat, off: 0.006, gl: 0.6 }); g.band([[s * 0.8, b.waist + 0.02], [s * 0.72, b.bust], [s * 0.85, b.top - 0.04], [s * 1.5, b.top - 0.014, 0.006], [s * 2.3, b.top - 0.04]], 0.03, { col: 0xd8342a, off: 0.008, k: g.s.coat, th: 0.008 }); }

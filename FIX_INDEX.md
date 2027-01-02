@@ -116,6 +116,7 @@ All in `theme/assets/`. Every row names one file, the way in, and the test suite
 | The villain dex: everybody who comes when you wreck the city, how close each one is, what to smash next and where | `cft-villains.js`, words in `cft-villains-data.js` | `CFTVillains` (`G.villains`) | --villains |
 | The Tower: every achievement you earned is a floor you can buy | "the floor looks wrong", "can't place it", "lift", "it is not solid", "too expensive" | `cft-tower.js` `S.put` `S.buy` `S.pay` `S.ride` `PAT` `EXTRA` `restack`, looks and price `D.TOWER` in `cft-tower-data.js`, solid: cft-world `W.addBlock` `W.dropBlock`, scene: cft-show-scenes `towerTalk` | --tower |
 | Parades: ten million turns a beaten villain into a real parade | "the parade doesn't come", "what my partner says", "the float looks wrong" | `cft-parade.js` `S.hire` `S.start` `road` `line` `march` `S.float` `S.balloon`, who is in it and what is said `D.PARADE` in `cft-parade-data.js`, the boss on the float: cft-payback `Y.puppet`, scene: cft-show-scenes `seen` | --parade |
+| The stage a boss stands on: the city goes grey and dim, a small light comes on under its feet, and it tells you what it thinks of you before it fights | `cft-spot.js`, words in `cft-spot-data.js` | `CFTSpot` (`G.spot`) | --spot |
 | Play-test panel (?debug=1) | `cft-debug.js` | `ACTIONS` | none |
 | Balance wiki in Admin | `cft-wiki.js` | pages from the data | none |
 | The landing page's little game | `cft-land.js` | `CFTLand.mount`, knobs `T` | landing_shots.py |

@@ -834,7 +834,8 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
   const cgData = new Uint8Array(CG_N * CG_N * 8);
   const cgTex = new THREE.DataTexture(cgData, CG_N, CG_N * 2, THREE.RGBAFormat);
   cgTex.magFilter = cgTex.minFilter = THREE.NearestFilter; cgTex.needsUpdate = true;
-  const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 },
+  const CGU = { cftSat: { value: cgTex }, cftGrid: { value: new THREE.Vector4(2000, CG_N, 0, 0) }, cftWave: { value: new THREE.Vector4(0, 0, 0, 0) }, cftOff: { value: 0 }, cftGloom: { value: new THREE.Vector2(0, 0) },   // a boss is on stage (cft-spot.js): how grey, how dim
+   
     // the colour you carry (2026-12-24): x, z, radius, strength; T = time, how bright its edge is (fxTick)
     cftAura: { value: new THREE.Vector4(0, 0, 20, 1) }, cftAuraT: { value: new THREE.Vector2() },
     // the city dances (cft-wacky.js): lean x and z per metre of height, the height it starts at, stretch per metre. All 0 = still
@@ -842,7 +843,7 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
   CGW.sway = CGU.cftSway.value;
   CGW.fxq = q => { if (q !== undefined) PERF.fxq = q; return PERF.fxq == null ? 3 : PERF.fxq; };   // effects quality 0-3 (tests, the perf levels)
   CGW.setAura = k => { auraK = k; CGU.cftAura.value.w = k; };
-  const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; uniform vec4 cftAura; uniform vec2 cftAuraT; varying vec2 vCftW;
+  const CG_FRAG = `uniform sampler2D cftSat; uniform vec4 cftGrid; uniform vec4 cftWave; uniform float cftOff; uniform vec2 cftGloom; uniform vec4 cftAura; uniform vec2 cftAuraT; varying vec2 vCftW;
 `;
   function cgPatch(sh, ch) {
     if (!sh.vertexShader.includes('#include <project_vertex>') || !sh.fragmentShader.includes('#include <fog_fragment>')) return;
@@ -879,7 +880,7 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
 		held = (1.0 - smoothstep(-3.0, 0.0, ae + cftAura.z * 0.62)) * cftAura.w;   // on a villain's street the pool is squeezed small
 		aglow = (exp(-ae * ae * 5.0) + 0.3 * exp(-abs(ae) * 0.9)) * cftAuraT.y * cftAura.w * (1.0 - was) * (1.0 - cftOff);
 	}
-	cs = clamp(max(cs, cftOff), 0.0, 1.0);
+	cs = clamp(max(cs, cftOff), 0.0, 1.0) * (1.0 - cftGloom.x); aglow *= 1.0 - cftGloom.x; rim *= 1.0 - cftGloom.x;
 	float cl = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
 	// freed colour pops: a little richer than the source against the grey (not with the full-colour setting)
 	// silver, not dead grey (2026-12-24): more contrast, cool shadows, bright highlights
@@ -892,10 +893,11 @@ float cftGust(vec2 p) { float a = dot(p, cftGale.xy), b = dot(p, vec2(-cftGale.y
 	gl_FragColor.rgb = max(mix(gy, gl_FragColor.rgb, cs * (1.0 + 0.16 * (1.0 - cftOff))), 0.0);
 	// a villain's colours lie over everything except the pool you carry with you and a passing wave of colour
 	if (vt.a > 0.0) {
-		float vk = vt.a * (1.0 - held) * (1.0 - clamp(cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)), 0.0, 1.0));
+		float vk = vt.a * (1.0 - cftGloom.x) * (1.0 - held) * (1.0 - clamp(cftWave.w * smoothstep(cftWave.z - 26.0, cftWave.z - 3.0, wd) * (1.0 - smoothstep(cftWave.z, cftWave.z + 3.0, wd)), 0.0, 1.0));
 		float vl = pow(max(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0001), 0.88);
 		gl_FragColor.rgb = mix(gl_FragColor.rgb, vl * vt.rgb * 2.0, vk);
 	}
+	gl_FragColor.rgb *= 1.0 - cftGloom.y;
 	gl_FragColor.rgb += rim * 0.22 * (gl_FragColor.rgb + 0.08);
 	gl_FragColor.rgb += aglow * vec3(1.0, 0.66, 0.3) * (0.1 + 0.55 * cl);
 }
@@ -997,6 +999,10 @@ float cftWhole() {
   CGW.skyTint = { r: 1, g: 1, b: 1, k: 0 };   // the sky over a taken block leans towards the villain's colour
   CGW.blockColor = function (bx, bz) { const i = bx + (CG_N >> 1), j = bz + (CG_N >> 1); if (i < 0 || j < 0 || i >= CG_N || j >= CG_N) return [0, 0, 0, 0]; const o = (j * CG_N + i) * 4; return [cgData[o] / 255, cgData[o + 1] / 255, cgData[o + 2] / 255, cgData[o + 3] / 255]; };
   CGW.colorOff = function (off) { CGU.cftOff.value = off ? 1 : 0; };
+  // a boss is on stage: everything the colour blocks grey goes grey and a little darker, whatever your colours say; k 0 = as before (cft-spot.js)
+  CGW.setGloom = function (k, dim) { CGU.cftGloom.value.set(k, k * (dim || 0)); };
+  CGW.gloom = () => CGU.cftGloom.value.x;
+  const gloomy = c => { const g = CGU.cftGloom.value; if (g.x > 0) { const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114, k = 1 - g.y; c.r = (c.r + (l - c.r) * g.x) * k; c.g = (c.g + (l - c.g) * g.x) * k; c.b = (c.b + (l * 1.04 - c.b) * g.x) * k; } return c; };
   CGW.colorIsOff = () => CGU.cftOff.value > 0.5;
   // a ring of full colour running out from (x, z): something was freed here
   const cgWaves = [];
@@ -8364,7 +8370,7 @@ float cftWhole() {
     const t = (h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]);
     ca.setHex(SKY[i][1]); cb.setHex(SKY[i + 1][1]);
     skyCol.copy(ca).lerp(cb, t);
-    skyCol0(skyCol);   // since 2026-12-24 the sky keeps its colours over a grey block (a touch paler until the block is freed)
+    skyCol0(skyCol); gloomy(skyCol);   // since 2026-12-24 the sky keeps its colours over a grey block (a touch paler until the block is freed)
     scene.background.copy(skyCol);
     scene.fog.color.copy(skyCol);
     const day = smooth(5.5, 8, h) * (1 - smooth(18.3, 21, h));
@@ -8412,7 +8418,7 @@ float cftWhole() {
     const tt = (h - SKY_TOP[i][0]) / (SKY_TOP[i + 1][0] - SKY_TOP[i][0]);
     ca.setHex(SKY_TOP[i][1]); cb.setHex(SKY_TOP[i + 1][1]);
     skyTop.copy(ca).lerp(cb, tt);
-    skyCol0(skyTop);
+    skyCol0(skyTop); gloomy(skyTop);
     sunPos.set(Math.cos(a) * 0.75, Math.sin(a), 0.42).normalize();
     {   // the dome's sun, moon and clouds (2026-12-24)
       const u = skyMat.uniforms, wet = GFX ? rainNow : 0, up = smooth(-0.1, 0.06, sunPos.y);
@@ -8425,6 +8431,7 @@ float cftWhole() {
       cloudShade.copy(skyCol).lerp(cb.setHex(0x7f93b8), 0.5).lerp(cb.setHex(0x8a5a90), 0.5 * lowSun).multiplyScalar((1 - 0.72 * W.night) * (1 - 0.35 * wet));
       // the haze towards the sun: the horizon's colour washed with sunlight; at night a hint of moon
       if (GFX) { cb.copy(skyCol).lerp(_c.setHex(L.sun), 0.35 + 0.4 * lowSun).multiplyScalar(1.05 + 0.14 * lowSun); if (W.night > 0.8) cb.copy(skyCol).lerp(_c.setHex(0x7d92d8), 0.3); GFX.hazeC[0] = cb.r; GFX.hazeC[1] = cb.g; GFX.hazeC[2] = cb.b; }
+      if (CGU.cftGloom.value.x > 0) { gloomy(skyMid); gloomy(cloudLit); gloomy(cloudShade); gloomy(u.sunC.value); if (GFX) { gloomy(_c.setRGB(GFX.hazeC[0], GFX.hazeC[1], GFX.hazeC[2])); GFX.hazeC[0] = _c.r; GFX.hazeC[1] = _c.g; GFX.hazeC[2] = _c.b; } }   // a boss is on stage (W.setGloom)
       if (POST) {   // split tone of the hour: cool shadows, warm lights; stronger in the golden hour, blue at night
         const w = [day * (1 - Math.min(1, lowSun)), Math.min(1, lowSun), W.night * (1 - Math.min(1, lowSun))], mixT = (a, b, c) => a.map((v, j) => v * w[0] + b[j] * w[1] + c[j] * w[2]);
         POST.shT = mixT(FXO.bounce ? [0.0, 0.0, 0.008] : [-0.006, 0.0, 0.02], [0.006, 0.0, 0.024], [-0.008, 0.004, 0.03]); POST.hiT = mixT([0.014, 0.006, -0.012], [0.045, 0.01, -0.035], [0.03, 0.012, -0.012]);

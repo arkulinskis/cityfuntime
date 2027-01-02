@@ -77,6 +77,7 @@ const LIST = [
   { name: 'villains', is: 'CFTVillains', needs: 'payback', data: 'VILLAINS', tick: 'play' },   // The villain dex: everybody who comes when you wreck the city, how close each one is, what to smash next and where
   { name: 'tower', is: 'CFTTower', needs: 'story', data: 'TOWER', tick: 'play', pins: 'keep' },   // The Tower: every achievement you earned is a floor you can buy (mission, free placing, elevator)
   { name: 'parade', is: 'CFTParade', needs: 'payback tower', data: 'PARADE', tick: 'play' },   // Parades: ten million turns a beaten villain into a real parade (party planner mission, floats, your partner sees it)
+  { name: 'spot', is: 'CFTSpot', needs: 'payback', data: 'SPOT', tick: 'play' },   // The stage a boss stands on: the city goes grey and dim, a small light comes on under its feet, and it tells you what it thinks of you before it fights
   // new parts go here (tools/new_part.py)
   { name: 'city', is: 'CFTCity', tick: 'menu', before: 'roofs' },                             // the sounds of the city; attached late: it listens to what the others hook
   { name: 'debug', is: 'CFTDebug' },                                                          // the play-test panel (?debug=1)

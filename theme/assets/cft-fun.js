@@ -17,7 +17,7 @@
    Dodge first (2026-12-26, the user: "make monster defence high before so they are harder to kill, then if i dodged
    successfully they become vulnerable"; the shield is gone: "it is hard to use"): a figment is on its guard (D.COMBAT.tough of
    every hit gets through) until its attack misses you; then it is WIDE OPEN (F.crack: m.open, x D.COMBAT.open, any weapon) for
-   a few seconds: it glows gold and says so (openLook). Hits during a monster's recovery are OPENINGS (x1.35), unless it just hit you.
+   a few seconds: stars spin round its head and it says so (openLook). Hits during a monster's recovery are OPENINGS (x1.35), unless it just hit you.
    Fair fights (2026-12-26): no figment in or through a standing building (keepOut, nookTick, walled); only a dodge you made counts
    (F.moved, F.awake); up to level 3 one against one (F.rookie); a lesson's partner and a night visitor come to you (comeTick). Quick hits build a combo. F swings also smash street
    furniture and parked cars (W.hitProp); driving into a monster knocks it flat. Hype events go to G.hero. */
@@ -207,43 +207,43 @@ function attach(G, api) {
     m.openAt = G.rt.t; m.tonk = 0; m.hitYou = false;
     api.bump('opened');
     if (G.sfx.tick) G.sfx.tick();
-    if (!fun().openTip) { fun().openTip = 1; U.tip('💫 You dodged it, and now it is wide open: while it glows gold, hit it with anything you have.', () => { delete fun().openTip; }); }
+    if (!fun().openTip) { fun().openTip = 1; U.tip('💫 You dodged it, and now it is wide open: while the stars spin round its head, hit it with anything you have.', () => { delete fun().openTip; }); }
   };
   // it doesn't start another attack in the first moment of being open (cft-moves asks too)
   F.justOpen = m => F.isOpen(m) && G.rt.t - (m.openAt || 0) < or(CB.openCalm, 1);
-  // What "open" looks like (2026-12-26, "I can't tell the two gold rings apart"): the ring under it, a soft gold glow round it, its
-  // own body pulsing gold and WIDE OPEN! over its head. All of it goes the moment it closes.
-  const OPEN_COL = new THREE.Color(0xffb81f);
-  const OPEN_HALO = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,214,96,.9)'); g.addColorStop(0.5, 'rgba(255,184,31,.4)'); g.addColorStop(1, 'rgba(255,170,0,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  })();
+  // What "open" looks like (2026-12-26, "I can't tell the two gold rings apart"): the ring under it, WIDE OPEN! over
+  // its head, and (2027-01-02, the user: the gold "distracts from their design ... give them a little spinning stars around their head to indicate they are
+  // confused") a wreath of small stars that spins round its head. Nothing on its body: it keeps its own colours. All of it goes the moment it closes.
+  const OPEN_N = 5, OPEN_STARS = (() => {   // five fat little stars on a ring of radius 1, one mesh
+    const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.5 : 1; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } sh.closePath();
+    const one = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 1, steps: 1 }).toNonIndexed(); one.translate(0, 0, -0.11); one.scale(0.33, 0.33, 0.33);
+    const pos = [], col = [], n = one.attributes.normal, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (let s = 0; s < OPEN_N; s++) for (let i = 0; i < one.attributes.position.count; i++) {
+      const a = s / OPEN_N * Math.PI * 2, l = 0.72 + 0.28 * Math.max(0, n.getY(i) * 0.6 + Math.abs(n.getZ(i)) * 0.7), c = s % 2 ? [1, 0.93, 0.62] : [1, 0.79, 0.16];
+      v.fromBufferAttribute(one.attributes.position, i).add({ x: 0, y: s % 2 ? 0.07 : -0.05, z: 1 }).applyAxisAngle(up, a); pos.push(v.x, v.y, v.z); col.push(c[0] * l, c[1] * l, c[2] * l);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); one.dispose(); return (W.keepGeo || (q => q))(g);
+  })(), OPEN_SM = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   function openLook(m) {
-    const ring = new THREE.Mesh(OPEN_G, OPEN_M), halo = new THREE.Sprite(OPEN_HALO), word = W.label('WIDE OPEN!', { bg: 'rgba(31,26,61,.0)', fg: '#ffd23f', stroke: '#1f1a3d', size: 64, height: 0.7, depthTest: false, sign: true });
-    ring.renderOrder = halo.renderOrder = 4; ring.frustumCulled = false;
-    m.openFx = { ring, halo, word }; W.scene.add(ring, halo, word);
-    if (W.hitFlash) W.hitFlash(m.obj, 0.001);   // its own copies of its materials, so only this one glows
+    const ring = new THREE.Mesh(OPEN_G, OPEN_M), stars = new THREE.Mesh(OPEN_STARS, OPEN_SM), word = W.label('WIDE OPEN!', { bg: 'rgba(31,26,61,.0)', fg: '#ffd23f', stroke: '#1f1a3d', size: 64, height: 0.7, depthTest: false, sign: true });
+    ring.renderOrder = 4; ring.frustumCulled = false;
+    m.openFx = { ring, stars, word, t: 0 }; W.scene.add(ring, stars, word);
   }
   function shutLook(m) {
     const q = m.openFx; if (!q) return;
-    m.openFx = null; W.scene.remove(q.ring, q.halo, q.word); q.word.material.dispose();
-    for (const mt of m.obj.userData.flashMats || []) { mt.emissive.copy(mt.userData.e0); mt.emissiveIntensity = mt.userData.ei0; }
+    m.openFx = null; W.scene.remove(q.ring, q.stars, q.word); q.word.material.dispose();
   }
   function openTick() {
-    const beat = 0.5 + 0.5 * Math.sin(G.rt.t * 8);
-    OPEN_HALO.opacity = 0.45 + 0.3 * beat;
+    const beat = 0.5 + 0.5 * Math.sin(G.rt.t * 8), t = G.rt.t;
     for (const m of F.monsters) {
       const q = m.openFx; if (!q) continue;
       if (!F.isOpen(m)) { shutLook(m); continue; }
-      const u = m.obj.userData, h = (u.h || 1.4) * (u.size || 1), left = m.open - G.rt.t, r = (m.r + 0.55) * (1 + 0.06 * Math.sin(G.rt.t * 11)) * Math.min(1, 0.4 + left * 0.6), hs = Math.max(h, m.r * 2) * (1.7 + 0.15 * beat), ws = 0.7 * (1 + 0.08 * beat);
+      const u = m.obj.userData, h = (u.h || 1.4) * (u.size || 1), left = m.open - t, r = (m.r + 0.55) * (1 + 0.06 * Math.sin(t * 11)) * Math.min(1, 0.4 + left * 0.6), ws = 0.7 * (1 + 0.08 * beat);
+      q.t = Math.min(1, q.t + 0.09); const sr = clamp(m.r * 0.95, 0.46, 1.9) * q.t * Math.min(1, 0.35 + left * 1.3);
       q.ring.position.set(m.x, W.standAt(m.x, m.z) + 0.12, m.z); q.ring.scale.set(r, 1, r);
-      q.halo.position.set(m.x, m.obj.position.y + h * 0.5, m.z); q.halo.scale.set(hs, hs, 1);
+      q.stars.position.set(m.x, m.obj.position.y + h * 1.02, m.z); q.stars.scale.setScalar(sr); q.stars.rotation.set(Math.sin(t * 2.6) * 0.16, t * 4.2, Math.cos(t * 2.6) * 0.16);   // round its head, a little drunk
       q.word.position.set(m.x, m.obj.position.y + h + 1.45, m.z); q.word.scale.set(ws * q.word.material.map.userData.aspect, ws, 1);
-      q.ring.visible = q.halo.visible = !m.hidden; q.word.visible = !m.hidden && !(m.held > G.rt.t);   // held by your family: the glow says it (five words on top of each other said nothing)
-      if (!(u.flash > 0.15)) for (const mt of u.flashMats || []) { mt.emissive.copy(mt.userData.e0).lerp(OPEN_COL, 0.3 + 0.3 * beat); mt.emissiveIntensity = mt.userData.ei0 + 0.25 + 0.35 * beat; }
+      q.ring.visible = q.stars.visible = !m.hidden; q.word.visible = !m.hidden && !(m.held > t);   // held by your family: the stars say it (five words on top of each other said nothing)
     }
   }
   // The real reach (2026-11-21, the user: "a visual indication how far the melee attack reaches... I don't think the end of the

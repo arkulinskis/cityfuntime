@@ -59,6 +59,7 @@ SUITES = {
     "tower":    ("thetowertest.js", "__towerDone", "__towerOut", 300000, True),
     "parade":   ("paradetest.js", "__paradeDone", "__paradeOut", 300000, True),
     "outfits":  ("outfitstest.js", "__outfitsDone", "__outfitsOut", 300000, True),
+    "spot":     ("spottest.js", "__spotDone", "__spotOut", 300000, True),
     # new suites go here (tools/new_part.py)
 }
 BY_HAND = {"bridgetest.js": "tools/live/bridge_shots.py", "upaimtest.js": "game_test.py --eval tools/live/upaimtest.js"}

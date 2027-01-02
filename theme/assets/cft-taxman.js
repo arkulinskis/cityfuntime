@@ -327,7 +327,7 @@ window.CFTTaxman = { attach(G, api) {
     phase(b) { if (b.lastPh === b.ph) return; b.lastPh = b.ph; if (b.ph) { F.heal(F.maxHp() * (ez ? ez.refund : T.refund)); const p = P(); pop(p.x, p.y + 2.9, p.z, 'TAX REFUND! +❤️', '#20c997', 1.6); b.obj.userData.talk = 4; W.burst(b.x, gy(b.x, b.z) + 3, b.z, '🧾', 26, { spread: 9, up: 9, grav: 4, life: 2.2 }); } },
     tick(b, dt) { windTick(dt); if (B !== b) return; copyTick(dt); if ((b.clearT = (b.clearT || 0) - dt) <= 0) { b.clearT = 1.5; for (const m of F.monsters.slice()) if (!m.guard && !m.outpost && !m.event && !m.own && !m.dead && dist(m, b) < 45) F.shoo(m); }   /* he works alone */ },
     anim(b, dt, v, dizzy) { const u = b.obj.userData; u.slam = Math.max(0, (u.slam || 0) - dt); const id = u.slam > 0 ? 'slam' : b.act ? b.act.id : b.win ? 'triple' : null; animate(b.obj, dt, { v: b.act ? 0 : v, dizzy: dizzy || b.leaving > 0, act: id, c: b.act ? Math.min(1, b.act.t / b.act.T) : 0 }); b.obj.updateMatrixWorld(); b.scarf.at(); },
-    won, leave(b) { calmDown(); clearDebt(); unfold(); b.scarf.off(); giveBack(); B = null; },
+    won, leave(b) { calmDown(); clearDebt(); unfold(); if (b.scarf) b.scarf.off(); giveBack(); B = null; },
   };
   Y.add(ID, R, T.t);
   S.on = () => !!B && !B.leaving; S.frozen = () => !!(sc && sc.loss);   // cft-game step(): people and cars stand still too
@@ -371,7 +371,7 @@ window.CFTTaxman = { attach(G, api) {
       animate(b.obj, dt, { act: t < 1.2 ? 'open' : t > 2.7 && t < 4 ? 'bow' : null, c: 0, tip: t > 2.8 && t < 4.1 ? Math.sin((t - 2.8) / 1.3 * Math.PI) * 0.4 : 0 }); b.obj.updateMatrixWorld(); b.scarf.at(t < 0.05);
       const s2 = 0.55 + t * 0.03, back = tall() ? 9.5 : 7.2, a = yaw + Math.PI + s2 * 0.8 * (this.side || 1); if (!this.side) { this.side = 1; for (const q of [1, -1]) { const a2 = yaw + Math.PI + 0.5 * q; if (!W.heightAt(x + Math.sin(a2) * back, z + Math.cos(a2) * back)) { this.side = q; break; } } }
       cam(x + Math.sin(a) * back, y + 1.0, z + Math.cos(a) * back, x, y + 2.3 + Math.max(0, 1 - t) * 6 - ease(t / 2) * 0.2, z, 50, null, Math.atan2(p.x - x, p.z - z)); return t > (again ? 5 : 7.2) || (this.skip && t > 1.6);
-    }, end() { if (B) { B.obj.position.y = y; B.wait = 1; } } });
+    }, end() { if (B) { B.obj.position.y = y; B.wait = 1; if (!again) Y.lecture(); } } });
     return true;
   }
   // ---- time stops: your balance stands in the street, he saws it in half with the red tape, one half runs into his briefcase

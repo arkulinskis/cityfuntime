@@ -36,7 +36,7 @@ window.CFTFamily = { attach(G, api) {
     if (api.bump) api.bump('familybonks'); S.log.push({ who, word }); if (S.log.length > 60) S.log.shift();
   }
   function keep(t) { F.crack(t.m, 'family'); t.m.held = G.rt.t + 0.5; t.m.heldBy = t.by; }
-  function tip() { const f = G.save.fun; if (f.famTip) return; f.famTip = 1; U.tip('💛 Your family keeps figments busy: whatever they touch swings at them, misses and is wide open. Hit the gold ones!', () => { delete f.famTip; }); }
+  function tip() { const f = G.save.fun; if (f.famTip) return; f.famTip = 1; U.tip('💛 Your family keeps figments busy: whatever they touch swings at them, misses and is wide open. Hit the ones with stars round their heads!', () => { delete f.famTip; }); }
   // the figment's side of it (cft-fun.js monster tick): it swings at whoever touched it and makes a fool of itself
   S.held = function (m, dt, walk) {
     const o = m.heldBy && m.heldBy.position; if (!o) return 0;

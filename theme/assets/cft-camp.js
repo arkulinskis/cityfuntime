@@ -1245,6 +1245,7 @@ function attach(G, api) {
       return;
     }
     if (d > 480 || (m.t > 420 && d > 150)) { removeMega(m); return; }
+    if (G.spot && d < D.SPOT.mega.far && m.open && !F.dying) G.spot.want(m, D.SPOT.mega.grey, m.r, m.h);   // on stage (cft-spot.js)
     if (!simple(m)) openEarly(m);
     if (m.dead) return;
     const want = Math.atan2(-(p.x - m.x), -(p.z - m.z));
@@ -1263,6 +1264,9 @@ function attach(G, api) {
         tread(m);
         if (d < 60) sfx('thump');
         if (G.wreck && !m.intro && !(window.CFT_TEST && window.CFT_TEST.calm)) G.wreck.mega(m, m.x, m.z, m.r * 0.5);   // it walks through houses (cft-wreck.js)
+      }
+      if (m.mock !== 0 && d < 42 && m.open && !quiet() && !F.dying) {   // the first time it is close: it only looks at you, and lets itself be looked at (D.SPOT.mega)
+        const Q = D.SPOT; if (m.mock == null) { m.mock = Q.mega.secs; W.say(m.obj, pick(Q.MEGA), 4.5, true); } m.mock = Math.max(0, m.mock - dt); m.cd = Math.max(m.cd, 0.8);
       }
       m.cd -= dt;
       if (m.cd <= 0 && d < 42 && (m.open || m.hid > 10) && !quiet() && !F.dying) {   // no blows out of nowhere from behind a house

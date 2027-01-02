@@ -16,6 +16,7 @@
    THE ENTRANCE (2027-01-01, all bosses): start() puts him at stage() as a giant (D.REST.giant), intro() waits until you look (seen), he says I SEE YOU
    and points, shrinks and rushes at you, then enters() begins the fight. nextOne() sends one boss per sleep (cft-rest.js). winded(): after two missed
    chances he opens by himself, so nobody is unbeatable.
+   Then it TALKS (2027-01-02, lecture()): what it thinks of you, no attack; hit it to cut it short. All the while the city is grey and a light shines up at it (cft-spot.js).
    Y.add(id, R, t): one more boss (cft-grudge.js has eight): R = {count(), make(t), r, h, acts, when, begin, tick, phase, end, anim, won, leave}, t = words
    and numbers like T.agent. Y.kit: what its attacks are made of.
    Y.start('agent' | 'king') · Y.meleeHit / Y.shotHit (cft-fun, cft-chaos) · Y.bar() the boss bar (cft-camp hud) · Y.fighting()
@@ -130,11 +131,11 @@ function attach(G, api) {
   // giant: he stands somewhere near, as tall as a house, until you look at him (intro), and only then the fight begins (enters)
   function start(id, again, giant) {
     if (B || !alive) return null;
-    const t = T[id], L = G.level(), s = st(), R = REG[id]; s[id] = 'on';
+    const t = T[id], L = G.level(), s = st(), R = REG[id], talks = !!giant; s[id] = 'on';
     const obj = R ? R.make(t) : id === 'agent' ? percy() : id === 'tree' ? oak() : kingObj(), spot = giant ? stage() : null, at = spot || (id !== 'agent' ? arena() : front(6)); giant = !!spot;
     B = { id, t, R, obj, voice: R ? id : VOICE[id], x: at.x, z: at.z, r: R ? R.r : id === 'agent' ? 0.7 : id === 'tree' ? 1.6 : 1.1, h: R ? R.h : id === 'agent' ? 2.6 : id === 'tree' ? 4.4 : 3, mega: true, own: true, kind: id, lvl: L + 2, stun: 0, hp: 100, mhp: 100, def: { n: t.n, e: t.e }, ph: clamp(s[pk(id)] || 0, 0, 2), tg: [], win: null,
       i: 0, act: null, wait: again ? 1.6 : 3.4, open: 0, caught: 0, done: 0, tl: [], things: [], fairies: [], pads: [], t0: G.rt.t, hush: 0, far: 0, high: 0, w0: F.here() };
-    B.hp = 100 - B.ph * 33.4; B.atk = 1; W.scene.add(obj); put(); shoo(); if (obj.userData.sayX == null && id !== 'agent') { obj.userData.sayX = -(B.r + 2.2); obj.userData.sayY = B.h * 0.72; }   // words beside him: the bar at the top would cover them
+    B.talks = talks; B.hp = 100 - B.ph * 33.4; B.atk = 1; W.scene.add(obj); put(); shoo(); if (obj.userData.sayX == null && id !== 'agent') { obj.userData.sayX = -(B.r + 2.2); obj.userData.sayY = B.h * 0.72; }   // words beside him: the bar at the top would cover them
     B.tag = W.label(R ? t.tag : id === 'agent' ? '💥 LOOPHOLE! HIT HIM!' : '💥 HE IS STUCK! HIT HIM!', { bg: '#ffc21f', fg: '#1f1a3d', size: 44, height: 0.8, border: '#1f1a3d', depthTest: false, sign: true }); B.tag.visible = false; W.scene.add(B.tag);
     if (!giant) { enters(again); return B; }
     B.c = { x: B.x, z: B.z }; B.hid = true; B.intro = { p: 0, t: 0, seen: 0, stomp: 0.3, k: clamp(D.REST.giant.tall / B.h, 2.4, D.REST.giant.most) }; look(1e3, 1); grand(1, 0); sfx('boom');
@@ -147,7 +148,28 @@ function attach(G, api) {
     U.banner(t.e + ' ' + t.n + (again ? ' is back' : ''), R ? t.intro : id === 'agent' ? 'You cannot run from him. Dodge the whole routine, then hit him in the loophole.' : id === 'tree' ? 'You felled one tree too many. Dodge until his branches get stuck, then hit him. Never let him have the sunbeam.' : 'Dodge his fairies and hit them when they land. Then his throne folds.', 'fail');
     if (again) say('again', 4); else line(B, T[id].LINES.hello[0], 4); if (T[id].LINES.hello[1] && !again) B.next = [T[id].LINES.hello[1], 6];
     if (B.ph && !again) phaseSet();
+    if (B.talks && !again) lecture(T[id].LINES.hello[0]);
     G.dirty(); return B;
+  }
+  // ------------------------------------------------------------------ before the fight it tells you what it thinks of you (2027-01-02, the user: "have them not
+  // attack for a bit. Maybe they can criticise the character for a bit and act antagonistic before attacking"). Words: D.SPOT.SCOLD. intro p 3: it stands
+  // there, turns this way and that, points at you, and does nothing else. A hit of yours cuts it short
+  const TS = D.SPOT, lasts = t => { const c = G.cine && G.cine.clip && G.cine.clip(B.voice, t, ''); return Math.max(c ? c.dur + 0.5 : 0, clamp(1.4 + t.length * 0.055, 2.4, 7)); };
+  function lecture(said) {
+    const l = (TS.SCOLD[B.id] || []).slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+    if (B.next) { l.unshift(B.next[0]); B.next = null; } l.length = Math.min(l.length, TS.lines);
+    B.intro = { p: 3, t: 0, all: 0, l, left: said ? lasts(said) : 0.3 }; B.point = false;
+  }
+  function begins(rude) {   // enough talk
+    B.intro = null; B.point = false; B.t0 = G.rt.t; B.wait = Math.max(0.4, TS.after); pop(B.x, gy(B.x, B.z) + (B.up || 0) + B.h + 1, B.z, rude ? pick(TS.RUDE) : TS.GO, '#ff5c5c', 1.7); synth().chirp(120, 380, 0.35, 'sawtooth', 0.05);
+  }
+  function lecturing(dt) {
+    const I = B.intro, d = dist(B, P()); I.t += dt; I.all += dt; I.left -= dt; B.point = I.t > 0.25 && I.t < 1.75;
+    if ((B.shooT = (B.shooT || 0) - dt) <= 0) { B.shooT = 1; shoo(); }
+    if (d > TS.gone) return begins();
+    if (I.left <= 0) { if (!I.l.length) return begins(); const t = I.l.shift(); I.t = 0; I.left = lasts(t); I.now = t; if (typeof B.obj.userData.talk === 'number') B.obj.userData.talk = I.left; line(B, t, 5); }
+    const p = P(), w = Math.atan2(B.x - p.x, B.z - p.z) + (B.point ? 0 : Math.sin(I.all * 0.9) * 0.6), a = w - B.obj.rotation.y; B.obj.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 5);   // so that you see it from the side too
+    if (d > TS.near + B.r + 1 && !B.up) go(dt, TS.near + B.r); anim(dt, B.v || 0); B.v = 0; put();
   }
   // ------------------------------------------------------------------ the giant entrance (2027-01-01, the user: "appear at a certain location as a giant.
   // then when the person looks at it, it says, i see you and points. then shrinks and rushes towards the person"). Numbers: D.REST.giant
@@ -175,6 +197,7 @@ function attach(G, api) {
   }
   const jab = () => Math.sin(Math.min(1, (B.intro ? B.intro.t : 0) % 0.75 / 0.3) * Math.PI);   // you! you! you!
   function intro(dt) {
+    if (B.intro.p === 3) return lecturing(dt);
     const I = B.intro, T0 = D.REST.giant, p = P(), y = gy(B.x, B.z); I.t += dt; B.point = I.p === 1;
     if (I.p < 2) { look(I.p ? 9 : 5, dt); anim(dt, 0); grand(I.k * Math.min(1, 0.3 + (I.grow = (I.grow || 0) + dt * 1.6)), 0); put(); }
     if (I.p === 0) {
@@ -359,7 +382,7 @@ function attach(G, api) {
   }
   function shut() { B.open = 0; B.wait = 0.9; if (B.R && B.R.shut) B.R.shut(B); if (B.obj.userData.brolly) B.obj.userData.brolly.visible = true; if (B.id === 'king' && !B.ph) { B.throne.visible = true; B.throne.position.set(B.x, gy(B.x, B.z), B.z); B.up = 2.05; fairies(3); } }
   function hurt(w, f, shot) {
-    if (!B || B.leaving) return true; if (B.win && B.win.hit && !(B.open > 0)) { B.win.hit(w, shot); return true; } const y = gy(B.x, B.z) + (B.up || 0) + B.h * 0.75;
+    if (!B || B.leaving) return true; if (B.intro) { if (B.intro.p === 3 && B.intro.all > TS.deaf) begins(true); return true; } if (B.win && B.win.hit && !(B.open > 0)) { B.win.hit(w, shot); return true; } const y = gy(B.x, B.z) + (B.up || 0) + B.h * 0.75;
     if (!(B.open > 0)) { pop(B.x, y + 0.9, B.z, B.R ? pick(B.t.TONK) : B.id === 'agent' ? pick(['NOT COVERED!', 'TONK!', 'EXCLUDED!']) : B.id === 'tree' ? pick(['TOCK!', 'SOLID OAK!', 'JUST BARK!']) : pick(['TONK!', 'TOO HIGH!', 'ROYAL TONK!']), '#cfc9de', 0.9); G.sfx.bonk(); if (G.rt.t > B.hush) { B.hush = G.rt.t + 7; say('covered', 2); } return true; }
     // what counts is that you hit him, not what with: `hits` good ones a phase; quick shots count for less, crits for more
     const k = (B.R && B.R.worth ? B.R.worth(shot) : shot ? 0.45 : 1) * (/CRIT|COUNTER|KABONK/.test(w.word || '') ? 1.5 : 1) * clamp((w.stun || 0) > 1 ? 1.25 : 1, 1, 1.25), floor = 100 - (B.ph + 1) * 33.4;
@@ -392,6 +415,7 @@ function attach(G, api) {
     for (let i = B.things.length - 1; i >= 0; i--) { const e = B.things[i]; e.t += dt; if (e.tick) e.tick(e, e.t / e.secs); if (e.t >= e.secs) { W.removeObj(e.o); B.things.splice(i, 1); } }
     if (B.next && (B.next[1] -= dt) <= 0) { line(B, B.next[0], 5); B.next = null; }
     if (B.id === 'king') { garden(dt); const w = B.tiny ? 0.5 : 1; if (w !== sizeK) setSize(Math.abs(w - sizeK) < 0.02 ? w : sizeK + (w - sizeK) * Math.min(1, dt * 5)); }
+    if (G.spot && !B.leaving) { const I = B.intro, k = I && I.p < 2 ? I.k : 1; if (dist(B, p) < 110 && !F.dying) G.spot.want(B, I && !I.p ? TS.wait : TS.grey, B.r * k, B.h * k); }   // the city goes grey, a light comes on under it (cft-spot.js)
     if (B.intro) return intro(dt);
     if (B.leaving) { B.leaving -= dt; look(6, dt); anim(dt, 0); put(); if (B.leaving <= 0 && !B.next) leave(); return; }
     if ((B.shooT = (B.shooT || 0) - dt) <= 0) { B.shooT = 1; shoo(); }
@@ -450,7 +474,7 @@ function attach(G, api) {
   const kit = { K, M, GEO, ACT, LOW, TAU, tele, lane, lead, land, follow, thing, wipe, quick, say, pop, sfx, synth, look, front, openUp, go, pick, rnd, clamp, dist, gy, P };
   const Y = {
     add, kit, has: id => st()[id] === 'done',
-    start: (id, again, giant) => start(id, again, giant), leave, ids: () => IDS.slice(), come: id => { if (!B && !wait) wait = { id, t: D.REST.warn, first: true, giant: true }; }, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
+    start: (id, again, giant) => start(id, again, giant), leave, lecture: said => { if (B && !B.intro && !B.leaving) lecture(said); }, ids: () => IDS.slice(), come: id => { if (!B && !wait) wait = { id, t: D.REST.warn, first: true, giant: true }; }, fighting: () => !!B && !B.leaving, get boss() { return B; }, save: st,
     meleeHit(p, f, w) {   // a step short of him while he is open (or of a fairy): you lunge, like at a figment
       if (!B || B.leaving) return false; const r = (w.reach || 1.6) + 0.5, list = B.fairies.filter(e => !e.out && e.down > 0).map(e => ({ x: e.o.position.x, z: e.o.position.z })); for (const e of B.tg) list.push(e); if (!B.hid && (!list.length || B.open > 0 || dist(B, p) < r + B.r)) list.push(B); if (!list.length) return false;
       const q = list.sort((a, b) => dist(a, p) - dist(b, p))[0], d = dist(q, p), far = d - r; if (far > 0 && far < 3.4 && (q !== B || B.open > 0)) { const e = { x: p.x + (q.x - p.x) / d * far, z: p.z + (q.z - p.z) / d * far }; W.collide(e, 0.4); p.x = e.x; p.z = e.z; } if (dist(q, p) > r + 1) return false;
@@ -458,7 +482,7 @@ function attach(G, api) {
     },
     help: secs => { if (!B || B.leaving || !(B.open > 0) || (B.fam || 0) >= D.FAMILY.boss.most) return false; B.fam = (B.fam || 0) + secs; B.open += secs; return true; },   // your family keeps him busy a little longer (cft-family.js)
     shotHit: (s, o) => hitAt(o.x, o.z, 0.5, s.w, null, true, o.y),
-    bar: () => (B && !B.leaving && !B.intro ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: B.open > 0, hint: hint() || 'Dodge the whole routine, then he is open' } : null),
+    bar: () => (B && !B.leaving && B.intro && B.intro.p === 3 ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: false, hint: TS.HINT } : B && !B.leaving && !B.intro ? { name: B.t.e + ' ' + (B.t.short || B.t.n), p: B.hp / 100, open: B.open > 0, hint: hint() || 'Dodge the whole routine, then he is open' } : null),
   };
 
   // ------------------------------------------------------------------ the gnome charge (G)
